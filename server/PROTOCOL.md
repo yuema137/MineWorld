@@ -337,6 +337,14 @@ position in the list, never by looking one up by type and target (`docs/DECISION
   "payload": { "bell": "low" } }
 ```
 
+A component record's payload is its owning pack's, specified with that pack
+(`docs/MODULE_SPEC.md`). Two records name places: `naming`'s `display-name` about the place the observer
+stands in, `{ "name": …, "forms": { "zh_Hans": … } }`, and `naming`'s `door-names` about the same place,
+the name over each doorway, `{ "leads_to": [ { "to": <PlaceId>, "name": …, "forms": { … } } ] }`; `forms`
+is absent when the world's author wrote none, and a client only selects among the forms written, never
+translating (`docs/DECISIONS.md` `ARC-363`, `ARC-70`). Both reach exactly the observers who see the place's
+tags: its own record, and `passages`' `to_tags`.
+
 `seq` counts frames on this connection, from 1. It exists because `Observation.at` is a `WorldTime`
 in whole seconds, so several frames of a 10 Hz stream carry the same instant and could not otherwise
 be ordered (`spike/FINDINGS.md` F7). A client should treat a lower `seq` as stale. A gap in `seq`
