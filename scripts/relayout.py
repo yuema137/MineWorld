@@ -68,6 +68,8 @@ PRESERVE_END = "relayout: preserve-end"
 P1_SITES = (
     ("tests/acceptance/tests/precursor_vocabulary.rs", "const ALLOWED: &[Allowed] = &[", "];", "//"),
     ("tests/acceptance/tests/ac1_composability.rs", "fn the_allowed_set_is_arc_35_item_2() {", "}", "//"),
+    # a synthetic `cargo metadata` fixture (`/r/persistence/…`) and the messages derived from it
+    ("tests/acceptance/tests/ac1_composability.rs", "fn a_dev_edge_is_no_linked_path_but_is_still_a_dependent() {", "}", "//"),
 )
 
 PATHCHARS = r"[^\s\"'`)\]<>,;|(]"
@@ -487,13 +489,13 @@ def mark_preserved(root: Path, layout: Layout) -> list[str]:
         if not path.exists():
             continue
         lines = path.read_text().split("\n")
-        if any(PRESERVE_BEGIN in line for line in lines):
-            continue
         try:
             start = next(i for i, line in enumerate(lines) if line.strip() == opener.strip()
                          or line.lstrip().startswith(opener))
         except StopIteration:
             raise SystemExit(f"relayout: P-1 site moved: {old_file}: {opener!r}") from None
+        if start > 0 and PRESERVE_BEGIN in lines[start - 1]:
+            continue
         indent = lines[start][: len(lines[start]) - len(lines[start].lstrip())]
         end = next(i for i in range(start + 1, len(lines))
                    if lines[i] == indent + closer)
