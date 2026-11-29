@@ -7,7 +7,10 @@
 //!            the target stands at a position in a shaped place            TargetUnavailable
 //!            the declared requirement: same place, within 1 000 mm        TooFarAway
 //! resolve    person-shoved { by, person }, then presence's arrivals() for the target 500 mm on,
-//!            straight away from the shover — resolved by the registered resolvers like any arrival
+//!            straight away from the shover — resolved by the registered resolvers like any arrival;
+//!            where that lands the target at no point a route can start from ([`Starts`], Q-S34d1-3),
+//!            the shove is shortened in 50 mm steps to the farthest such point, and with none it moves
+//!            nobody (person-shoved alone)
 //! ```
 //!
 //! Bodies never writes a position: presence records the shoved person's arrival, and presence's
@@ -23,10 +26,14 @@ use mineworld_presence::{Arrived, Presence, PresenceSystem, arrivals};
 
 use crate::action::{Shove, shove_requirement};
 use crate::anchoring::holds;
+use crate::codec;
 use crate::component::PlaceShape;
 use crate::event::{PersonShoved, person_shoved};
+use crate::footprint::Placed;
 use crate::geometry::{Point, SHOVE_DISTANCE, distance2, scaled_down};
 use crate::launch::{read, standing};
+use crate::objects::lying_in;
+use crate::route::Starts;
 use crate::system::refused;
 
 /// Whether `target` is somebody a person could shove: a living Person other than `actor`.
@@ -88,16 +95,18 @@ pub(crate) fn resolve(
         floor + 1
     }
     .max(1);
-    let on = at.plus(scaled_down(d, i64::from(SHOVE_DISTANCE.value()), length));
     let local = there.local().expect("a position, checked by validate");
-    let to = Location::in_place(there.place()).with_local(LocalPosition::new(
-        Millimetres::new(on.x),
-        Millimetres::new(on.y),
-        local.z(),
-    ));
-    let to = match there.facing() {
-        Some(facing) => to.with_facing(facing),
-        None => to,
+    let toward = |distance: i32| {
+        let on = at.plus(scaled_down(d, i64::from(distance), length));
+        let to = Location::in_place(there.place()).with_local(LocalPosition::new(
+            Millimetres::new(on.x),
+            Millimetres::new(on.y),
+            local.z(),
+        ));
+        match there.facing() {
+            Some(facing) => to.with_facing(facing),
+            None => to,
+        }
     };
     let person = |entity| {
         PersonId::new(entity, EntityType::Person)
@@ -105,14 +114,50 @@ pub(crate) fn resolve(
     };
     let (by, shoved) = (person(intent.actor())?, person(target)?);
     let mut facts = vec![person_shoved(by, shoved, there.place())];
-    facts.extend(arrivals(world, shoved, to).map_err(|reason| {
+    // The full shove, as presence's resolvers resolve it. A person moved by someone else lands only where
+    // a route can start (Q-S34d1-3, `ARC-330` note 2026-11-29): otherwise the shove is shortened to the
+    // farthest such point along its line, and with none it moves nobody.
+    let full = arrivals(world, shoved, toward(SHOVE_DISTANCE.value())).map_err(|reason| {
         KernelError::FactRefusedByOwner {
             system: PresenceSystem::ID,
             event_type: Arrived::EVENT_TYPE,
             reason,
         }
-    })?);
+    })?;
+    let starts_at = |emitted: &[Emission]| -> bool {
+        let room = world
+            .component::<PlaceShape>(there.place().entity_id())
+            .expect("a shaped place, checked by validate")
+            .room();
+        let placed: Vec<Placed> = lying_in(world, there.place())
+            .into_iter()
+            .map(|(_, placed)| placed)
+            .collect();
+        landed(emitted).is_some_and(|reached| Starts::new(&room, &placed).from(reached))
+    };
+    if starts_at(&full) {
+        facts.extend(full);
+        return Ok(facts);
+    }
+    let shorter = (1..SHOVE_DISTANCE.value() / SHORTEN_STEP)
+        .rev()
+        .map(|steps| steps * SHORTEN_STEP)
+        .filter_map(|distance| arrivals(world, shoved, toward(distance)).ok())
+        .find(|emitted| starts_at(emitted));
+    facts.extend(shorter.unwrap_or_default());
     Ok(facts)
+}
+
+/// How much shorter each try of a shortened shove is, in millimetres (Q-S34d1-3 for `shove`).
+const SHORTEN_STEP: i32 = 50;
+
+/// Where the shoved person's own arrival puts them: the first `arrived` [`arrivals`] returns, in the
+/// planner's points.
+fn landed(emitted: &[Emission]) -> Option<Point> {
+    let first = emitted.first()?;
+    let arrived: Arrived = codec::event_payload(first.record()).ok()?;
+    let local = arrived.location().local()?;
+    Some(Point::new(local.x().value(), local.y().value()))
 }
 
 fn ground(location: &Location) -> Point {
