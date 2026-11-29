@@ -550,6 +550,42 @@ a bounded scheduling change: the move, the docs of C1 and C2 are unchanged and s
 MODULE_SPEC §3.2, README, CLAUDE.md §1); C2 (`--stage spike` exists but was not exercised); V-3, V-6 to
 V-9 and V-11 (CI and the three-OS release dry run, at the window).
 
+### 10.2 Red-team review of #598 (`_reviews/relayout-598.md`, CHANGES) and its dispositions (2026-11-29)
+
+Every finding is a bounded tool fix or a site fix under §8; none touches scope, an invariant or a contract.
+§10.1's claim "one positive and one negative case per class" was overstated: K-3 had no negative case
+and nothing tested the multi-line form, `--reverse`, `--exists` or K-9. Those cases are added below.
+
+**Layout of the tool.** The tool is now split in three: `scripts/relayout.py` (the engine and modes),
+`scripts/relayout_patches.py` (the reviewed source patches as pure text transforms, with a preflight) and
+`scripts/relayout_selftest.py`. This answers L-9's size note. The tool is still temporary (§6).
+
+| Finding | Disposition |
+| --- | --- |
+| **H-1** silent-skip scan roots `structure.rs:48` `["kernel", "contracts"]` and `currency_names.rs:64` `[…, "server"]` | New rule **K-11 (folder list)**: a code line whose quoted strings are two or more folder names of the tree, at least one moved, has the moved ones rewritten (`"crates/kernel"`, `"crates/contracts"`, `"crates/server"`). A single quoted name (the `server` subcommand) is never rewritten. `--exists` also reports a quoted moved-folder name on a scan-root line (a `ROOT`/`REPOSITORY`/`parents[n]` expression, `read_dir`, `ls-files`, `tracked(`, `crate_dir`, `sources(`), unless its rewritten form is already on the line. Self-tests prove both H-1 sites are rewritten and, if left, reported, and that the subcommand is neither. These sites now go through the tool, not a hand-fix list. |
+| **M-1** no dirty-tree guard; no moved-state guard | Every writing mode refuses a dirty tree unless `--allow-dirty` is passed. Rewriting, `--check` and `--exists` refuse unless the tree is moved: no map source tracked, every destination tracked. Run on `main` before the move, the tool now prints "the tree is unmoved …" and exits 2 (verified). |
+| **M-2** `path:line` / `path::item` mentions | `_clean` strips a `:<line>[-<line>]`, `::item` or `:ident` suffix before the existence test. The re-run rewrites 716 references (698 before). |
+| **M-3** `--reverse` left the K-3 joins | K-3 is built from every map entry, single- or multi-segment, so the inverse map reverses `ROOT / "scripts" / "bundle"`, `ROOT / "bin" / "mineworld-slice"` and the `FRAMES` joins. Verified: move, commit, `--reverse --move`. The tree equals the start except the K-9 patch and the P-1 markers, which a `git revert` of the move undoes, as §6 says. |
+| **M-4** self-test gaps | Added: the bare `"server"` subcommand and `"server":` key as negatives; the multi-line join; a reverse round trip of every positive case; `--exists` on the H-1 sites; K-9 and P-1 applied to the real source at HEAD, each idempotent. Now 51 checks. |
+| **L-1** multi-line K-3 separator | The separator is the join's own (newline and indent kept). `--list` prints before/after as JSON strings (one record per line). |
+| **L-2** Windows I/O | All reads and writes use `encoding="utf-8", errors="surrogateescape", newline=""`. |
+| **L-3** symlinks | Never read or written through (`os.path.islink`). |
+| **L-4** `workspace_root` | Normalised to `<root>`. |
+| **L-5** provenance line `clients/agent/tests/fixtures/SOURCE.md` | Preserved (`PRESERVE_LINES`, P-1 kind): it states what the old tree held. |
+| **L-6** half-applied tree on an error | `--move` runs every patch in memory first (`relayout_patches.preflight`) and writes nothing if an anchor is missing. With M-1's clean-tree rule, `git reset --hard` and `git clean -fd` undo any failure (docstring). |
+| **L-7** nesting on a partly moved tree | `--move` refuses a tree where a source and its destination are both tracked ("partly moved"). |
+| **L-8** bare launcher commands in `HUMAN_REVIEW_QUEUE.md` | Hand-fix sites in the tool (`HAND_SITES`), reversible. |
+| **L-9** K-9 applied by the tool; A-RL-3 integration test | **Bounded deviation, recorded:** design K-9 says the depth change is a reviewed hand edit. The tool applies the exact reviewed text, from `relayout_patches.py`, so every branch gets the identical edit, and the preflight refuses if the source has moved on. A-RL-3's integration test is added now: `tools/cli/tests/requirements.rs` `the_reference_worlds_resolve_their_workspace_packs_bundled`. It holds before and after the move. |
+| INFO: the P-1 marker between `#[test]` and `fn` | The marker now goes above the attributes. |
+| INFO: `ci_changes.py:213` synthetic `kernel/NOTES.md` | Left: a synthetic self-test path, not a tree reference. The 44/44 self-test is unchanged. |
+
+**Re-run of the dry run (local, 2026-11-29; tool at this PR's head; throwaway detached tree, removed):**
+- `--move`: 716 references rewritten, the 3 launcher roots, K-9, and 3 P-1 sites.
+- `--check`: 0 remaining. `--exists`: 0.
+- `--reverse --move` round trip as above.
+- The tool's own self-test: 51/51.
+- The cargo results (A-RL-3 test before and after the move; the H-1 tests scanning files again) are in the PR.
+
 ---
 
 ## 11. Risks and red-team trace
