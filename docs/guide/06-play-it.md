@@ -37,12 +37,13 @@ corner-shop is a valid World Pack.
 ```console
 $ mineworld server corner-shop --town
 [mineworld] Corner Shop (corner-shop) — 11 system(s), 3 seat(s)
+[world] time scale 1 (by default)
 [mineworld] listening on http://127.0.0.1:7878 (ws://127.0.0.1:7878/ws), protocol [..]
 [mineworld] 8 entities, 11 system(s), seats: ana, ben, cai
 [mineworld] world instance [..]
 [mineworld] invite [..] — join with: 127.0.0.1:7878 seat=ana invite=[..]
 ...
-[mineworld] hold 30 s, time scale 1, request budget 10/s burst 20 per seat, 3 seat(s) driven in-server (town: seed 0, pace 5 wall s)
+[mineworld] hold 30 s, time scale 1, request budget 10/s burst 20 per seat, 3 seat(s) driven in-server (town: seed 0, cadence 5 wall s)
 ```
 
 **You should see** a line starting `[mineworld] invite`. The long code after `invite` is the
@@ -71,6 +72,11 @@ invite your server printed instead of `INVITE`:
 
 `mineworld-2d` is a `bash` script. On Windows, the 2D client's own page,
 [`clients/2d/README.md`](../../clients/2d/README.md), says what it needs there.
+
+**Known problem ([#585](https://github.com/yuema137/MineWorld/issues/585)).** On this build the 2D client
+refuses the Corner Shop with `FAR_FIELD_WORLD_UNKNOWN` or `FAR_FIELD_MISSING`: the client draws a distant view
+around every world and has none for a world you made yourself. A step that gives your world its distant view is
+coming; until then this step cannot be completed.
 
 **You should see** a window with Ben's home drawn from above, at an angle, with Ben and Cai in it and
 a door. You are Ben now; the rule lets go of him while you hold his seat. Click somewhere to walk.
