@@ -5,7 +5,7 @@ Continuation aid only. The design and the live ledger are
 
 ```text
 Worktree:   /Users/yuema137/mineworld-worktrees/impl-s30h1-2 (held by one session)
-Branch:     mvp0/pr-s30h1-2, from origin/main @ c373b802
+Branch:     mvp0/pr-s30h1-2; origin/main @ d5074152 (after S30-k1, #580) merged in at 5821b18d
 Old WIP:    mvp0/pr-s30h1 @ 2b0217c2 (2026-10-27, unreviewed; reconciled into C1, §16 D-h1-1)
 Target dir: /Users/yuema137/mineworld-worktrees/_targets/impl-s30h1-2 (delete after each test cycle)
 Heavy jobs: /Users/yuema137/mineworld-worktrees/cast-slots/with-slot.sh
@@ -16,25 +16,16 @@ Heavy jobs: /Users/yuema137/mineworld-worktrees/cast-slots/with-slot.sh
 | Commit | State |
 | --- | --- |
 | C0 base and ledger | done |
-| C1 engine: `keeps`, `mapping`, `map`, upstream provenance | done, validated locally (§16) |
-| C2 optional-pack check | done (fast: scan, self-test; run/without wiring with C5/C7, D-h1-3) |
+| C1 engine: `keeps`, `mapping`, `map`, upstream provenance | done |
+| C2 optional-pack check | done |
 | C3 verbatim import and tool | done |
 | C4 overlay, mask, mapping, priors | done (graph not committed; two priors profiles, D-h1-4) |
-| C5 fixtures, declared checks, sizes | done; **F-h1-2 material stop: holder block over the §5.16 bounds** |
-| C6 specification sync, `DEP-69` | not started |
-| C7 close-out | not started |
-
-## Coordination
-
-- S30-k1 (`impl-s30k1-2`) edits `authoring/attributes/src/{context.rs, lib.rs}` and `tools/cli/src/attributes.rs`
-  too; this part's edits there are additive. Whichever merges second resolves mechanically.
+| C5 fixtures, declared checks, sizes | done; F-h1-2 ruled ("2 按 1"): default mask cut to 38, holder ≤ 16 KiB (C5b) |
+| C6 specification sync, `DEP-69` | done |
+| C7 close-out | main merged, pushed; CI on the exact head; nightly `optional-linux` evidence after merge (F-13c-8) |
 
 ## Next step
 
-Wait for the operator's ruling on F-h1-2 (§16; recommendation (a)). Then C6 per §9.1 (MODULE_SPEC §§2, 4.1:
-`keeps`, `mapping`, `map`, upstream provenance, `mappings/`; `DEP-69`; dated notes under ARC-122, ARC-126, DEP-66,
-including D-h1-4 … D-h1-7 and the priors from the graph), then C7 (the nightly `without` job and the graph re-check
-job in `.github/workflows/nightly.yml`, CI on the exact head, one nightly dispatch, un-draft). The priors re-check
-needs the graph: fetch it read-only at the pin (the sparse partial clone in §16 C4) and run `import.py --check
---graph <file>`; without it `--check` verifies the priors by digest. `backends-core-100-world.txt` prints the
-`mineworld` backend's version line: a `person-attributes` version bump (S30-k1) updates that one line.
+Watch CI on the head, then report MERGE-READY. After merge: the first night's `optional-linux` verdict is
+AC-h1-8's evidence (or push `scratch/s30h1-optional-nightly` before). `backends-core-100-world.txt` prints the
+`mineworld` backend's version line: a `person-attributes` version bump updates that one line.

@@ -409,8 +409,8 @@ jobs:
           if-no-files-found: warn
 
   # ------------------------------------------------------------------------------------ optional
-  # Optional packs (S30-h1 §5.10, X-S30-19, Q-S30h-9): each pack's nightly checks (the MatrAIx pack's graph
-  # re-check, fetched read-only at its pinned commit), then the workspace with every optional pack removed.
+  # Optional packs (S30-h1 §5.10, X-S30-19, Q-S30h-9): each pack's nightly checks (an upstream file
+  # re-fetched read-only at its pinned commit and its conversion re-checked), then the workspace with every optional pack removed.
   optional-linux:
     name: optional-linux
     needs: gate

@@ -201,8 +201,8 @@ LAYERS.update({
         ["uv", "run", "--locked", "pytest", "cognition/lm-controller", "-m", "scale"],
         ["python3", "scripts/check_scratch.py", "left", "--target-dir", "target"],
     ],
-    # Optional packs (S30-h1 §5.10, Q-S30h-8, Q-S30h-9): each pack's slow or networked checks (the MatrAIx
-    # pack re-fetches its upstream graph at the pin and re-checks its converted priors), then the copy of HEAD
+    # Optional packs (S30-h1 §5.10, Q-S30h-8, Q-S30h-9): each pack's slow or networked checks (an upstream
+    # file re-fetched at its pinned commit and its conversion re-checked), then the copy of HEAD
     # without every optional pack and its dependents formats, lints and passes the workspace's tests (X-S30-19).
     "optional": [
         ["python3", "scripts/check_optional_packs.py", "nightly"],
