@@ -58,6 +58,8 @@ translated. `words.gd` keeps its API and delegates loading and the fallback to
 `clients/shared/settings/text.gd`. The translation comparison above is confirmed for both clients by
 step-20 §4.1.
 
+*Note 2026-11-28 (S30-k1, `ARC-129`).* World text a server renders is never translated by a client: where a block offers several server-rendered forms (attribute text, schema 3), the client selects one by the player's language setting, and none of it passes through `tr()`. Message keys and gettext remain the mechanism for UI text only.
+
 **Note 2026-11-27 — world-authored forms are selected, never translated (PR PDN, `ARC-363`).** A World
 Pack may write a place's or a person's name in other languages itself (`name: { default, forms: {
 zh_Hans: … } }`). Those forms are world content, not client wording: they travel in the observation, and a

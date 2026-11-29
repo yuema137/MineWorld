@@ -119,7 +119,7 @@ The data directories the `attributes` System Pack owns, and the format of each, 
 | `vocabularies/` | value vocabularies a `set` or `category` attribute draws from | §4.1 "Vocabularies" |
 | `masks/` | masks: named selections over a backend's catalogue | §4.1 "Backends and masks" |
 | `mappings/` | a backend's views of built-in attributes | §4.1 "Backends and masks" |
-| `labels/` | per-locale labels, phrases and words (S30-k) | §4.1 "Rendering" |
+| `labels/` | per-locale labels, phrases, words, flags and bands, `labels/<locale>.yaml` (S30-k, `ARC-129`) | §4.1 "Rendering" |
 
 A **backend pack** also carries `backend.yaml` at its root, the backend contract (`ARC-126`; §4.1 "Backends
 and masks").
@@ -1604,6 +1604,23 @@ renders at its scale with its unit, a `set` as a list joined with "and", a `perc
 Rendering is deterministic and bounded, and English by default; locale label packs (`labels/<locale>.yaml`,
 keyed by attribute and value, S30-k) replace label, phrase and words, falling back to English.
 
+*Note 2026-11-28 (S30-k1, `ARC-129`; `pr-s30k-localisation.md` §§5.1–5.4).* **Locales as implemented.** A
+`Locale` is `<language>[_<Script>][_<REGION>]`, canonical with `_` (`zh_Hans`); a person may type `-`
+(`zh-Hans`), normalised on parse. A label file `labels/<locale>.yaml` (`format: 1`; `locale` equal to the file's
+stem; `en` refused as `EnglishIsTheDeclaration`, since English is the declaration) gives the locale's joining
+`words` (`list`, `and`, `join`, `more`, `pair`, `yes`, `no`, all required in some file of the locale) and per
+attribute `label`, `phrase`, `words`, `flag` (a true flag's words) and `perceived_as` (one per band). Refusals
+keep file, line and column: `BadLabelFile`, `BadLabel`, `UnknownAttribute` (an id the mask or backend removed is
+accepted and ignored), `OutOfDomain`, `DuplicateLabel` (two non-world files giving one field). Files merge per field
+in the seam's collection order; the world's files win over every pack's. Labels are presentation data: they live in
+the `attributes` context, never in `attributes-composed`, a fact, a digest or a resume comparison; adding,
+removing or editing a label file moves no digest. The server renders every offered locale with the one renderer,
+**all or nothing per entry**: an entry missing its label, phrase or any word it needs carries nothing for that
+locale, and readers show it in English, whole. A quantity keeps ASCII digits; the byte bound and cut mark are the
+English ones. `mineworld attributes check <world> --locale <locale>` lists every missing piece
+(`missing <locale> <id> <piece>`) and a summary line, or `<locale>: not offered`; a missing piece is not an error.
+`mineworld attributes show … --locale <locale>` prints that locale with English fallbacks marked `(en)`.
+
 *The person file's section* (`ARC-122`, `ARC-123`). `attributes:` in `people/<key>.yaml` maps attribute ids
 (qualified, or short where unique) to either a **value** — written in the kind's own form: a slug, a number in
 the declared unit, `true`/`false`, a list of slugs, a string, or an instant — or a **restriction** the sampler
@@ -1876,6 +1893,20 @@ holder. `persona` is named an owner in §3.1 but is not one yet: the review of Q
 `motivated` reads the observer's own disclosed `level` or `category` attributes through an optional `attributes`
 parameter (`{ attribute, option, by: { <slug>: <per mille> } }`, at most 8), adding a consideration only when the
 value is disclosed and named.
+
+*Note 2026-11-28 (S30-k1, `ARC-129`; `pr-s30k-localisation.md` §§5.5–5.6).* **Schema 3** replaces schema 2,
+always, even when no locale is offered. Each entry adds `texts` (locale → text) and, **in the holder's view only**,
+`labels` (locale → label); both are omitted when empty. The block adds `words` (locale → the reader's `join`,
+`more`, `pair`, `yes`, `no`), omitted when no locale is offered. Every schema-2 field keeps its meaning and English
+value. **Readers select; the world and the server never do.** Each reader (Rust `Disclosed::reading`, Python
+`mineworld_sdk.attributes`, GDScript `MineWorldAttributes`) picks its wanted locale if offered, else the one
+offered locale with the same language part (`zh_CN` → `zh_Hans`), else English; per entry it takes `texts[L]`
+and `labels[L]`, else the English ones; composition words come from `words[L]`. With `en` every output equals
+schema 2's. The locale comes from the player's language setting (both clients, re-composed on a language change;
+never through `tr()`), `[controller] locale` with a per-seat override (cognition), or `--locale` (the MCP adapter,
+`attributes show`); the default is `en` everywhere. An owner renders its own block with the same labels: a
+`SystemPack` may build its perception provider from the composition's owner contexts (`provider_in`,
+`ARC-121`), holding immutable presentation data and no state.
 
 *Persistence* (`ARC-120`, `ARC-123`):
 
