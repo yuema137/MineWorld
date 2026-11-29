@@ -370,6 +370,9 @@ LAYERS["python"] = [
     *PYTHON_STATIC,
     # The real_server tests start the real binary; they fail, never skip, without it (D-P3-10).
     ["cargo", "build", "-p", "mineworld-cli"],
+    # Each optional pack's declared binary checks (S30-h1 §5.10 step 3, D-h1-3): here, where the debug binary is
+    # built on all three platforms; seconds. `core` runs its tests from an archive and has no binary to hand.
+    [sys.executable, "scripts/check_optional_packs.py", "run", "--binary", "target/debug/mineworld"],
     ["uv", "run", "--locked", "pytest", "sdk/python"],
     ["uv", "run", "--locked", "pytest", "cognition/lm-controller"],
     ["uv", "run", "--locked", "pytest", "clients/agent"],

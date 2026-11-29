@@ -20,7 +20,7 @@ Heavy jobs: /Users/yuema137/mineworld-worktrees/cast-slots/with-slot.sh
 | C2 optional-pack check | done (fast: scan, self-test; run/without wiring with C5/C7, D-h1-3) |
 | C3 verbatim import and tool | done |
 | C4 overlay, mask, mapping, priors | done (graph not committed; two priors profiles, D-h1-4) |
-| C5 fixtures, declared checks, sizes | next |
+| C5 fixtures, declared checks, sizes | done; **F-h1-2 material stop: holder block over the §5.16 bounds** |
 | C6 specification sync, `DEP-69` | not started |
 | C7 close-out | not started |
 
@@ -31,8 +31,10 @@ Heavy jobs: /Users/yuema137/mineworld-worktrees/cast-slots/with-slot.sh
 
 ## Next step
 
-C5 per §9.1: `.checks/core-100-world` (profile `matraix-core-100-priors`, D-h1-4) and `.checks/all-world`
-(profile `matraix-world-priors`), each a copy of the S30-e backends fixture world requiring the pack; declared
-checks with hand-checked expected files in `.optional.yaml`; `run --binary` wired into `core` (D-h1-3); §5.16's
-sizes into §16. The priors re-check needs the graph: fetch it read-only at the pin (the sparse partial clone in
-§16 C4) and run `import.py --check --graph <file>`; without it `--check` verifies the priors by digest.
+Wait for the operator's ruling on F-h1-2 (§16; recommendation (a)). Then C6 per §9.1 (MODULE_SPEC §§2, 4.1:
+`keeps`, `mapping`, `map`, upstream provenance, `mappings/`; `DEP-69`; dated notes under ARC-122, ARC-126, DEP-66,
+including D-h1-4 … D-h1-7 and the priors from the graph), then C7 (the nightly `without` job and the graph re-check
+job in `.github/workflows/nightly.yml`, CI on the exact head, one nightly dispatch, un-draft). The priors re-check
+needs the graph: fetch it read-only at the pin (the sparse partial clone in §16 C4) and run `import.py --check
+--graph <file>`; without it `--check` verifies the priors by digest. `backends-core-100-world.txt` prints the
+`mineworld` backend's version line: a `person-attributes` version bump (S30-k1) updates that one line.

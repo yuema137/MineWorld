@@ -1,0 +1,2 @@
+alice: attributes-matraix 98 core 2; sampled 97
+bob: attributes-matraix 98 core 2; sampled 97

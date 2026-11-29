@@ -18,8 +18,9 @@ standard library reads it (§16 D-h1-2):
                                                               may_name paths is free of the pack's words
     python3 scripts/check_optional_packs.py --self-test       a planted tree: a word in a forbidden file fails,
                                                               in an allowed one passes; malformed files fail
-    python3 scripts/check_optional_packs.py run --binary B    every declared check, `mineworld` replaced by B;
-                                                              a declared `expect` file is compared byte for byte
+    python3 scripts/check_optional_packs.py run --binary B    every declared check, `mineworld` replaced by B and
+                                                              `python3` by this interpreter; a declared `expect`
+                                                              file is compared byte for byte
     python3 scripts/check_optional_packs.py without [--keep]  a detached copy of HEAD with every optional pack
                                                               and its dependents deleted builds and tests
 
@@ -228,12 +229,14 @@ def command_run(binary: str) -> int:
     if not packs:
         print("[optional] 0 optional packs: no declared checks")
         return 0
+    if Path(f"{binary}.exe").is_file() and not Path(binary).is_file():
+        binary = f"{binary}.exe"  # Windows: target/debug/mineworld is mineworld.exe
     failed = 0
     for pack in packs:
         for check in pack.checks:
-            command = [
-                binary if part == "mineworld" else part for part in check.command
-            ]
+            # `python3` is this interpreter: Windows runners have no `python3` on PATH.
+            replace = {"mineworld": binary, "python3": sys.executable}
+            command = [replace.get(part, part) for part in check.command]
             print(f"[optional] {pack.path}: $ {' '.join(check.command)}", flush=True)
             done = subprocess.run(command, cwd=ROOT, capture_output=True, check=False)
             if done.returncode != 0:

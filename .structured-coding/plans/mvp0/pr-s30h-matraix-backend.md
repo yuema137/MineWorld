@@ -992,7 +992,8 @@ the pack carries upstream's), D-h-9 (the demo stays at `worlds/matraix-demo` and
 | h1 | C2 | (this commit) | [x] | [x] | [x] |
 | h1 | C3 | (this commit) | [x] | [x] | [x] |
 | h1 | C4 | (this commit) | [x] | [x] | [x] |
-| h1 | C5 … C7 | | [ ] | [ ] | [ ] |
+| h1 | C5 | (this commit) | [x] | [x] (AC-h1-9 FAIL, F-h1-2) | [x] |
+| h1 | C6, C7 | | [ ] | [ ] | [ ] |
 | h2 | C0 … C3 | | [ ] | [ ] | [ ] |
 | h3 | C0 … C4 | | [ ] | [ ] | [ ] |
 
@@ -1097,6 +1098,41 @@ surfaces, `motivated`'s decision lists, S31's notices); every mapping row was co
 by the tool's `MappingUncovered`/`MappingValueUnknown`, the target by the engine's load checks: `attributes check`
 clean); no MatrAIx word outside the pack (`scan`).
 
+**h1-C5 (2026-11-28).** Three fixture worlds in `.checks/` (copies of the S30-e backends fixture world, two people):
+`core-100-world` (`backend: matraix`, default mask, profile `matraix-core-100-priors`; Alice states
+`lstyle_sleep_schedule: early-bird` and `core.natal-sex`, Bob `core.birth` and `lstyle_smoking: regular`),
+`all-world` (mask `all`, profile `matraix-world-priors`) and `mineworld-variant` (`backend: mineworld`, mask `core`,
+no MatrAIx requirement; Alice states `core.chronotype: early-bird`). `.checks/counts.py` (stdlib) prints each
+person's resolved values by namespace. Eleven declared checks in `.optional.yaml`, nine with an expected file in
+`.checks/expected/`, each line read by hand against the catalogue and §8: core-100 "98 + 55, 153 attribute(s);
+clean" and "98 MatrAIx values, 97 sampled" per person (AC-h1-2); all "1240 + 55 = 1295; clean" and 1,239 per person,
+1,238 sampled (AC-h1-3: ≥ 1,000); `backends` lists the three `keeps` and 27 views "provided" (AC-h1-4, AC-h1-5's
+presence); `show`: Alice's holder line "their sleep schedule is Early bird; an early bird; female" — the
+`core.chronotype` view rendered, never in her values — and Bob's observer line "their smoking / vaping is Regular;
+in their thirties; a smoker" (the perceivable `lstyle_smoking`, its perceivable view `core.smoking` and the kept
+`core.age-band`); the variant composes `core` only (93, with reader lines) and Alice's holder line there is "an
+early bird; female", the same view text under both backends. `run` wiring (D-h1-3): `scripts/ci_layer.py`'s `python`
+layer runs `check_optional_packs.py run --binary target/debug/mineworld` right after its `cargo build -p
+mineworld-cli`, on Linux, macOS and Windows (`core` runs from an archive and has no binary); `run` now maps a
+declared `python3` to its own interpreter and finds `mineworld.exe` on Windows.
+
+Local: `check_optional_packs.py run --binary <debug>` 11/11 PASS in 2.7 s; `--self-test` PASS; `scan` PASS (5,376
+files); a planted wrong expected count turns `run` red ("stdout differs"), restored, `cmp` equal, green;
+`ci_changes.py --self-test` 44 PASS; `test_ci_execution.py` OK; ruff clean on the changed scripts;
+`check_scratch.py scan` PASS.
+
+Sizes (§5.16; debug binary, macOS arm64). Catalogue 660 KB in 42 files; `attributes check` 0.07 s (core-100) and
+0.10 s (all); `run --days 1` 0.6 s and 2.6 s. `attributes-composed`: 254,339 B (core-100), 2,167,894 B (all). One
+person's `traits-stated`: 24,579 B (98 values), 291,322 B (1,239). The disclosed blocks, measured as `show --json`'s
+entries for a scratch copy whose Bob states every value `resolve` drew, serialised as a schema-2 payload: under
+`matraix-core-100` the observer's block is 737 B (4 entries; ≤ 2,048 B: **PASS**) and the holder's **27,192 B (129
+entries; the fixed bound is ≤ 16 KiB: FAIL)**; under `all` the observer's is 915 B and the holder's **272,235 B (1,271
+entries; over 64 KiB: a material stop, §5.16)**. See F-h1-2.
+
+Review (C5): every expected file was read line by line against the catalogue and §8 before it was committed (none
+asserts more than it was checked for); the fixtures name the pack only inside it (`scan`); the checks run only
+the commands a tracked `.optional.yaml` lists.
+
 ### Mutations
 
 | Id | Planted | Red test | Restored |
@@ -1152,6 +1188,16 @@ F-S30h-1 … F-S30h-13 (§3.3), recorded at design time.
   not ordered (`lstyle_punctuality`'s `unpredictable`), so they stay `category` in upstream order — `map` accepts
   either (`MappingKind`). Levels are the ordinal mapping sources, every `big5_*` and `skill_*` of the mask, and
   `age_bracket` (the band derivation needs one).
+- **F-h1-2 (MATERIAL STOP, §5.16 and §13; operator decision needed before C6/C7).** The holder's own `traits` block
+  is about 210 B per entry. Under `matraix-core-100` it is 27,192 B for 129 entries (98 MatrAIx, 27 views, the kept
+  and appearance `core` ones), over the ≤ 16 KiB fixed for AC-h1-9; under `all` it is 272,235 B, over the 64 KiB
+  that §5.16 names a material stop ("R-S30-3's per-seat cap is then a separate PR"). The observer's block holds
+  (737 B, 915 B). Smallest reviewable options: (a) accept AC-h1-9 as measured for this optional pack — the holder
+  block is the seat's own sheet, uncapped today, and `all` is opt-in — and open R-S30-3's per-seat cap as the
+  separate PR §5.16 names; (b) shrink the default mask (≈ 16 KiB holds about 78 entries; the 27 views and the core
+  ones already take about 31); (c) a holder-block budget by `prompt_rank` now, an engine change outside h1's scope.
+  Recommendation: (a). C5 is committed with the evidence; C6 (spec sync, `DEP-69`) and C7 (un-draft) wait for the
+  ruling.
 - **Review note (size).** `.tools/import.py` is 600 lines after `ruff format` (a review trigger, §4): one offline
   tool with one pipeline (verify, exclude, plan the overlay, write five generated kinds); the overlay's rules live
   in one `Plan` class. h2's graph conversion is the point at which the graph code moves to its own module.
