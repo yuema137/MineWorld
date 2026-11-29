@@ -17,11 +17,14 @@
           "description": "The name in the world's own language, shown when no form matches the reader's."
         },
         "forms": {
-          "additionalProperties": {
-            "$ref": "#/$defs/Name"
-          },
+          "additionalProperties": false,
           "default": {},
           "description": "The name in other languages, by catalog stem (`zh_Hans`, `fr`, `pt_BR`): at most 16, none equal to `default`. Absent, none.",
+          "patternProperties": {
+            "^[a-z]{2,3}(_[A-Z][a-z]{3})?(_([A-Z]{2}|[0-9]{3}))?$": {
+              "$ref": "#/$defs/Name"
+            }
+          },
           "type": "object"
         }
       },

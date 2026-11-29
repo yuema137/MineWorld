@@ -42,7 +42,7 @@ The long form of a `name:` section: the default name and its forms in other lang
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
 | `default` | [Name](#section-name-name) | yes | — | — | The name in the world's own language, shown when no form matches the reader's. |
-| `forms` | mapping: each key is text, each value is [Name](#section-name-name) | no | `{}` | — | The name in other languages, by catalog stem (`zh_Hans`, `fr`, `pt_BR`): at most 16, none equal to `default`. Absent, none. |
+| `forms` | mapping: each key matches `^[a-z]{2,3}(_[A-Z][a-z]{3})?(_([A-Z]{2}\|[0-9]{3}))?$`, each value is [Name](#section-name-name) | no | `{}` | — | The name in other languages, by catalog stem (`zh_Hans`, `fr`, `pt_BR`): at most 16, none equal to `default`. Absent, none. |
 
 <a id="section-persona"></a>
 

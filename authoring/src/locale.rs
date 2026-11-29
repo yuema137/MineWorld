@@ -174,5 +174,23 @@ impl<'de> Deserialize<'de> for Locale {
     }
 }
 
+/// A locale is written in canonical form (`ARC-129`), the stem of a gettext catalog.
+impl schemars::JsonSchema for Locale {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        std::borrow::Cow::Borrowed("Locale")
+    }
+
+    fn json_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        schemars::json_schema!({
+            "type": "string",
+            "pattern": "^[a-z]{2,3}(_[A-Z][a-z]{3})?(_([A-Z]{2}|[0-9]{3}))?$",
+            "description": "A locale in canonical form, the stem of a gettext catalog: a language of 2 or \
+                            3 lower-case letters, then optionally _ and a 4-letter script in title case, \
+                            then optionally _ and a 2-letter region in upper case or 3 digits (en, \
+                            zh_Hans, pt_BR, es_419).",
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests;
