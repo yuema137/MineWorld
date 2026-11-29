@@ -369,17 +369,24 @@ evidence in §13.
 #### C2 — The recorded-agent scenario
 - Scope: `clients/agent/tests/test_play_sit_mcp.py` (new); the renamed-seats variant built in the test from
   a posture world, as `test_play_station_mcp.py` builds its generated world.
-- [ ] Implementation: SD-d-7 steps 1–7 and adversaries (a), (b).
-- [ ] Validation: CI's `real_server` job on the exact head; AC-d-7, AC-d-8; AC-d-9 by `git diff --stat
-  origin/main -- clients/agent/src/mineworld_agent/mcp_server.py clients/agent/src/mineworld_agent/player.py`
-  empty.
-- [ ] Review: the script holds no world, place or key; every oracle is a server answer.
+- [x] Implementation: SD-d-7 steps 1–7 and adversaries (a), (b), in `test_play_sit_mcp.py`, over every world under
+  `worlds/` whose `systems:` names `posture` (today Lakeside, Market Town, Social Café) and the renamed-seats variant
+  of the first (Lakeside). Two MCP sessions (D-d2-5); the dated rule's "not offered" arm is
+  `test_a_seat_with_no_offer_may_be_chosen`. Deviations D-d2-5 … D-d2-7.
+- [x] Validation: AC-d-7, AC-d-8 locally, twice, with a main-equivalent binary (E-d2-2): 6 passed both times;
+  CI's `real_server` job on the exact head is the gate (recorded at handoff). AC-d-9: `git diff --stat origin/main
+  -- …/mcp_server.py …/player.py` empty (0 lines).
+- [x] Review: the script holds no world, place, person or seat key (worlds by `systems:`, seats by
+  `here.seats`, people by the names the view shows, seats of a manifest by `seats:`); every oracle is a server
+  answer (an outcome, a view, `mineworld perceived`).
 
 #### C3 — Docs
-- [ ] Implementation: the agent reference pages, if generated from the models, regenerated; `ARC-147` note
-  line for the view.
-- [ ] Validation: the reference-page tests (`test_reference_pages.py`, `test_markdown_reference.py`) pass.
-- [ ] Review: the words match the view's field names.
+- [x] Implementation: `docs/reference/agent-tools.{json,md}` regenerated in C1 (the generated pages); a dated
+  note on `ARC-147` for the view and the scenario.
+- [x] Validation: `test_reference_pages.py`, `test_markdown_reference.py`, `test_cli.py` pass (inside E-d2-1's 308);
+  `check_decision_ids.py`, `check_doc_headings.py` PASS.
+- [x] Review: the note's words match the field names (`MeLine.seated`, `PersonLine.seated`, `Here.seats`,
+  `OfferLine.seat`, `PageRef(list="seats")`).
 
 ## 9. Test ownership
 
@@ -464,6 +471,19 @@ and joins the scenario by discovery (Q-S34d-3).
   it), so `test_reference_pages.py::test_the_packaged_chapter_is_the_chapter` and
   `test_mcp_resources.py::test_the_guide_resource_is_chapter_14` fail on main. Copied again in its own commit; it
   is not this PR's behaviour, it keeps the PR's `python` layer green.
+- **D-d2-5. The second seat is a second MCP session, not a plain client "over HTTP".** Step 5 asks that a second
+  seat see `PersonLine.seated` for the agent; that line is the agent view's, so the second seat reads it through
+  the same adapter (its own grant and handle). It must also find the agent's place, and only the view's names can
+  say where the agent is without a key: it explores exits until a person with the agent's name is listed.
+- **D-d2-6. Adversary (b)'s answer is the adapter's `refused`, with the server's `target_unavailable` in the
+  view.** Posture checks reach before occupancy (`sit_verdict`, audit 2), so the agent first walks to the taken
+  seat; there its `sit` offer is refused `target_unavailable`. `attempt` on an offer shown unavailable is refused
+  by the adapter before any request (`offers.attempt`, `player.py`, which AC-d-9 keeps unchanged), so the act's
+  outcome is `refused` and the server's verdict is read from the offer. The agent is not moved and not seated.
+- **D-d2-7. The scenario re-chooses when a seat is taken while it walks** (at most 5 choices). Residents act
+  (`--town`); in the renamed Lakeside run a resident took the chosen bakery chair before the agent arrived
+  (`target_unavailable`). Choosing again by the same rule (which skips that seat) is what the rule says an agent
+  does; failing would make the test depend on residents' timing.
 - **D-d2-4. The view tests are in a new file**, `tests/test_seats_view.py`, beside `test_needs_view.py` and
   `test_notices_view.py`, rather than in `test_view.py`, whose fixtures are Market Town's (no sit points recorded).
 
@@ -477,6 +497,19 @@ E-d2-1  C1, working tree on 73e0f91a (not yet committed), macOS, Python 3.14 (uv
                                                                                          PASS 308 passed, 1 skipped
   mutations X-d-5, X-d-6: each RED as named in C1's validation, reverted (cmp equal), GREEN
   fixtures: recorded 2026-11-29 by fixtures/record_seats.py; provenance and hashes in fixtures/SOURCE.md
+
+E-d2-2  C2, working tree on 14c107ef, macOS; MINEWORLD_BIN = the recording binary (server/systems/worlds
+        identical to origin/main @ 73e0f91a; its cognition/ carries S34-d1's uncommitted changes, which only
+        steer residents under --town)
+  uv run --locked pytest clients/agent/tests/test_play_sit_mcp.py                         PASS 6 passed, 104.2 s
+  (again)                                                                                  PASS 6 passed, 103.9 s
+  worlds: lakeside, market-town, social-cafe, renamed-seats (of lakeside); plus the discovery and "not offered"
+  arms. Earlier attempts, recorded: (1) adversary (b) asserted target_unavailable from afar -> FAIL, the verdict
+  was too_far_away (reach is checked first): fixed by walking to the taken seat (D-d2-6); (2) Market Town's sit
+  offers were past the first page of offers -> the script now joins every page of offers and seats; (3) the
+  renamed Lakeside run found its chosen chair taken on arrival -> re-choose (D-d2-7).
+  AC-d-9: git diff --stat origin/main -- mcp_server.py player.py                           PASS (empty)
+  CI real_server on the exact head: pending (recorded at handoff)
 ```
 
 ## 14. Operator questions (each with a recommended answer)
