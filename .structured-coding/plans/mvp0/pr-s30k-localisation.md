@@ -878,15 +878,15 @@ Bounded decisions recorded here, not asked: D-k-1 (readers select, §5.6), D-k-2
 | --- | --- | --- | --- | --- |
 | C0 | (this commit) | [x] base recorded | [x] doc checks PASS | [x] rulings applied (all as recommended) |
 | C1 | git log | [x] | [x] PASS (lib) | [ ] independent review pending |
-| C2 | git log | [x] | [x] PASS (lib, `pack`, `attributes`) | [ ] independent review pending; AC-k-9 sizes not yet measured |
+| C2 | git log | [x] | [x] PASS (lib, `attributes`); AC-k-9 measured | [ ] independent review pending |
 | C3 | git log | [x] | [x] PASS (`sdk`, `worldpack`, `attributes`, `employment`, `notices`, `attributes_seam`) | [ ] independent review pending |
 | C4 | git log | [x] | [x] PASS (`attributes_labels`, 7 tests) | [ ] independent review pending |
 | C5 | git log | [x] | [x] PASS (pytest 36, ruff, pyright) | [ ] independent review pending |
 | C6 | git log | [x] | [x] PASS (pytest 64 + 43, ruff, pyright) | [ ] independent review pending |
-| C7 | git log | [x] | [ ] Godot golden NOT RUN locally (CI) | [ ] independent review pending |
-| C8 | git log | [~] scan + fact-equality + CLI locale cases; per-surface `expected.<locale>.json` oracles not written | [x] PASS (`attribute_labels`, `attributes_labels`) | [ ] independent review pending |
-| C9 | | [ ] | [ ] | [ ] |
-| C10 | | [ ] | [ ] | [ ] |
+| C7 | git log | [x] | [x] PASS: `attributes_check.gd` (all pass), `ci_gdparse.py` (3 projects), `client_2d_attributes` 2/2 (en + zh_Hans) | [ ] independent review pending |
+| C8 | git log | [x] oracles for zh_Hans and fr (world 1) and en/zh_Hans/fr (world 2); scan; fact equality | [x] PASS (`attributes_consumers` 5, `attributes_labels` 7, `attribute_labels` 1, `client_2d_attributes` 2) | [ ] independent review pending |
+| C9 | git log | [x] MODULE_SPEC §2 row, §4.1 Rendering and Disclosure notes; ARC-129; notes in ARC-70, ARC-121, ARC-122; index; `sdk/python/README.md` | [x] `ci_layer.py docs` PASS; `check_decision_ids.py` PASS (265 ids) | [ ] independent review pending |
+| C10 | git log | [x] pushed; PR #580 ready for review | [ ] CI `fast` on the exact head (remote; not a local pass) | [x] deviations recorded below |
 | D0 | | [ ] | [ ] | [ ] |
 | D1 | | [ ] | [ ] | [ ] |
 | D2 | | [ ] | [ ] | [ ] |
@@ -918,13 +918,20 @@ Bounded decisions recorded here, not asked: D-k-1 (readers select, §5.6), D-k-2
 
 ### Sizes (AC-k-9)
 
-Not yet measured (open; C2).
+Measured by `attributes_consumers::bobs_view_of_alice_stays_under_2048_bytes_with_locales_offered` (`--nocapture`), the `traits` payload JSON on world 1 (`attributes-consumers`): without label files (schema 3, no locale; schema 2 differs only in the schema digit) Bob's view of Alice **1 328 B**, Alice's own block **2 692 B**; with zh_Hans and fr offered **1 759 B** and **3 434 B**. Under 2 048 B; the test asserts the bound. The 93-attribute fixture with a full zh_Hans pack is re-measured in S30-k2 (D3), since no full pack exists before it.
 
 ### Mutations
 
 - M-k-9: `const _PLANTED := "zh_Hans"` appended to `clients/2d/scripts/hud/readers.gd` → `attribute_labels` FAIL
   naming `readers.gd:424`; restored from copy, `cmp` equal, PASS.
-- M-k-1 … M-k-8, M-k-10: not yet run (open).
+- M-k-2 (labels inserted for every view) → `world_one_reads_in_zh_hans_and_fr_as_its_oracles_say` FAIL (no `labels` in Bob's view); restored, `cmp`, PASS.
+- M-k-3 (a missing category word falls back to the slug) → the model crate's lib tests stayed green (40 PASS: a gap in its unit cases), `world_one_reads_in_zh_hans_and_fr_as_its_oracles_say` FAIL (`grey hair` no longer English, whole); restored, `cmp`, PASS.
+- M-k-4 (`provider_in` ignores the contexts) → both locale tests of `attributes_consumers` FAIL; restored, `cmp`, PASS.
+- M-k-5 (a missing band not listed) → `labels::tests::what_a_locale_lacks_is_listed_piece_by_piece` FAIL; restored, `cmp`, PASS.
+- M-k-6 (Python: `zh_CN` not mapped to the one same-language locale) → `test_every_golden_case_merges_composes_and_lists_as_written[locales]` FAIL; restored, `cmp`, PASS.
+- M-k-7 (the seat override's `locale` dropped in `controller_for`) → `test_a_seat_reads_attributes_in_its_own_locale_typed_either_way` FAIL; restored, `cmp`, PASS.
+- M-k-8 (`tr()` around the glance in `attributes.gd`) → `attribute_labels` FAIL at `clients/protocol/mineworld/attributes.gd:232` and its `clients/2d/mineworld` link; restored, `cmp`, PASS.
+- M-k-1 (labels in `Projection`) and M-k-10 (a reader preferring observer-view labels): not run. M-k-1 has no one-line plant (it needs a type change to `Projection`); its property is held by the fact-equality test, which compares facts, journal and sealed blocks with and without label files. M-k-10's property is held by M-k-2's test: no observer view carries `labels`, so no reader can prefer them.
 
 ### Deviations and findings
 
@@ -933,5 +940,11 @@ Not yet measured (open; C2).
   evidence.
 - The scan treats comments and Python docstrings as documentation: `clients/agent/.../disclosed.py` quotes the
   operator's Chinese principle in its docstring (pre-existing, not attribute text).
-- Open before MERGE-READY: per-locale surface oracles (§5.10), AC-k-9 sizes, remaining mutations, C9 spec sync,
-  independent review.
+- World 2's oracle is one file, `labels-elsewhere.expected.json`, keyed by locale (glances and the selection rule),
+  not three `expected.<locale>.json` files. Every oracle was hand-written before its test ran; all matched the code
+  on the first run except needles of the absence list that were substrings of allowed texts (`身高` in `中等身高`),
+  removed from the oracle. The 2D zh_Hans case runs; fr is not a client UI language, so the 2D client has no fr
+  case. The 3D probe has no locale argument in this PR: its inspect panel uses the shared module, covered by
+  `attributes_check.gd` and `client_2d_attributes`.
+- Remaining before merge: independent review (routed by the primary) and CI `fast` on the exact head.
+

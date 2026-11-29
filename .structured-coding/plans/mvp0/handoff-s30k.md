@@ -7,12 +7,12 @@ Continuation aid only. The authority is [`pr-s30k-localisation.md`](pr-s30k-loca
 
 - PR: S30-k1 (mechanism), branch `mvp0/pr-s30k1-labels`, worktree `/Users/yuema137/mineworld-worktrees/impl-s30k1-2`
   (the old `mvp0/pr-s30k1` / `impl-s30k1` is superseded; its WIP was rebased here).
-- Base: `origin/main @ bdb83457`. C1–C8 committed; see §16 for what is open.
+- Base: `origin/main @ bdb83457`. C1–C10 committed; see §16.
 - S30-k2 (zh_Hans data and checkpoint) starts after S30-k1 merges, from §9.2.
 
 ## Next action
 
-Close §16's open items (surface oracles, AC-k-9 sizes, mutations, C9 spec sync, review), then C10.
+PR #580 is ready for review: the independent review and CI `fast` on the exact head remain (§16).
 
 ## Facts recorded at C0
 
