@@ -1,7 +1,9 @@
 # PR FE-c — Residents' chance buying under a per-person daily cap
 
-**Lifecycle:** `DRAFT — FREEZE-READY` (2026-11-28). Not frozen. Implementation needs the operator's answers to §1 and a
-`DESIGN FROZEN` header written by the primary after that ruling, then a filled execution contract (§9).
+**Lifecycle:** `DESIGN FROZEN — 2026-11-28`. Operator ruling, 2026-11-28 (relayed by the coordinator), quoted: "4A".
+This means FE-c freezes with Q-FEc-1 (b), the USD 7 rolling 7-day window, and every other §1 question answered as
+recommended: Q-FEc-2 (a), Q-FEc-3 no chance food, Q-FEc-4 the min(50 %, 60 %) gate, Q-FEc-5 yes. Implementation
+starts after FE-b merges, dispatched by the coordinator; the execution contract (§9) is filled at dispatch.
 
 **Origin:** FE-b Q-FEb-1, ruled 2026-11-28 "A now, C next"
 ([`pr-fe-b-market-town-food-content.md`](pr-fe-b-market-town-food-content.md) §1, §5.5; red-team
