@@ -247,7 +247,7 @@ attributes:
     since: 1.0.0
   pref_big_group_vs_one_on_one:
     group: behaviour
-    facets: [category.behavior-preferences, decision]
+    facets: [category.behavior-preferences]
     kind: { category: [loves-big-groups, group-leaning, either, 1-on-1-leaning, one-on-one-only] }
     visibility: learnable
     mutability: fixed
@@ -412,7 +412,7 @@ attributes:
     since: 1.0.0
   pref_routine_vs_variety:
     group: behaviour
-    facets: [category.behavior-preferences, decision]
+    facets: [category.behavior-preferences]
     kind: { category: [craves-routine, routine-leaning, balanced, variety-leaning, craves-variety] }
     visibility: learnable
     mutability: fixed

@@ -4,7 +4,7 @@ attributes:
   lstyle_household_size:
     group: background
     facets: [category.demographic-family, decision, prompt]
-    prompt_rank: 290
+    prompt_rank: 260
     kind: { category: [lives-alone, 2-people, 3-4-people, 5-people, communal] }
     visibility: learnable
     mutability: fixed

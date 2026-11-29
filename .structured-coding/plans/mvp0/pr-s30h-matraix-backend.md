@@ -1198,6 +1198,17 @@ F-S30h-1 … F-S30h-13 (§3.3), recorded at design time.
   ones already take about 31); (c) a holder-block budget by `prompt_rank` now, an engine change outside h1's scope.
   Recommendation: (a). C5 is committed with the evidence; C6 (spec sync, `DEP-69`) and C7 (un-draft) wait for the
   ruling.
+  *Ruled 2026-11-28 (operator, relayed by the primary: "2 按 1" — option 1 of the relayed choice).* Keep the frozen
+  16 KiB bound on the holder's own block; shrink the default mask so that block fits, choosing the most-used
+  attributes and recording the selection rule; mask `all` stays opt-in and its size belongs to R-S30-3's separate
+  per-seat cap PR (§5.16), outside this PR. **Selection rule, as built** (`overlay.yaml`, tested by
+  `test_the_default_mask_follows_its_selection_rule`): (1) every source of a mapped built-in (27) — each feeds a
+  `core` view that decision lists, S30-f's surfaces and S31's notices already read, the most-used readers; then
+  (2) every other Appendix A dimension read by two or more readers (11: `big5_friendliness`, `big5_cheerfulness`,
+  `big5_sympathy`, `cog_conflict_approach`, `lstyle_household_size`, `lstyle_commute_mode`, `lstyle_shopping_style`,
+  `skill_negotiation`, `demo_children_count`, `demo_employment_status`, `socioeconomic_band`), in Appendix A order;
+  single-reader dimensions are left to `all`. 38 entries; `gender_identity` (one reader, private) leaves the mask.
+  The measurement is in §16 h1-C5b.
 - **Review note (size).** `.tools/import.py` is 600 lines after `ruff format` (a review trigger, §4): one offline
   tool with one pipeline (verify, exclude, plan the overlay, write five generated kinds); the overlay's rules live
   in one `Plan` class. h2's graph conversion is the point at which the graph code moves to its own module.

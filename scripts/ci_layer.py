@@ -201,6 +201,14 @@ LAYERS.update({
         ["uv", "run", "--locked", "pytest", "cognition/lm-controller", "-m", "scale"],
         ["python3", "scripts/check_scratch.py", "left", "--target-dir", "target"],
     ],
+    # Optional packs (S30-h1 §5.10, Q-S30h-8, Q-S30h-9): each pack's slow or networked checks (the MatrAIx
+    # pack re-fetches its upstream graph at the pin and re-checks its converted priors), then the copy of HEAD
+    # without every optional pack and its dependents formats, lints and passes the workspace's tests (X-S30-19).
+    "optional": [
+        ["python3", "scripts/check_optional_packs.py", "nightly"],
+        ["python3", "scripts/check_optional_packs.py", "without"],
+        ["python3", "scripts/check_scratch.py", "left", "--target-dir", "target"],
+    ],
     # The unchanged default suite sampled twice more on this commit (flakes); every sample runs.
     "core-repeat": [
         ["cargo", "test", "--workspace", "--no-run"],

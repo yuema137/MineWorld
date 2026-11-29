@@ -243,8 +243,7 @@ attributes:
     since: 1.0.0
   topic_cooking:
     group: lifestyle
-    facets: [category.interests-topics, prompt]
-    prompt_rank: 410
+    facets: [category.interests-topics]
     kind: { category: [passionate, interested, neutral, indifferent, averse] }
     visibility: learnable
     mutability: fixed
@@ -394,7 +393,7 @@ attributes:
     since: 1.0.0
   topic_fishing:
     group: lifestyle
-    facets: [category.interests-topics, decision]
+    facets: [category.interests-topics]
     kind: { category: [passionate, interested, neutral, indifferent, averse] }
     visibility: learnable
     mutability: fixed
@@ -949,8 +948,7 @@ attributes:
     since: 1.0.0
   topic_sports:
     group: lifestyle
-    facets: [category.interests-topics, prompt]
-    prompt_rank: 420
+    facets: [category.interests-topics]
     kind: { category: [passionate, interested, neutral, indifferent, averse] }
     visibility: learnable
     mutability: fixed

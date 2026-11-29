@@ -11,7 +11,8 @@ standard library reads it (§16 D-h1-2):
       "words": ["<a word only this pack and its allowed paths may name, matched in any case>"],
       "may_name": ["<a tracked file, or a directory ending in />"],
       "dependents": ["<a path that needs the pack, deleted with it>"],
-      "checks": [["mineworld", "attributes", "check", "..."], {"command": [...], "expect": "<file>"}]
+      "checks": [["mineworld", "attributes", "check", "..."], {"command": [...], "expect": "<file>"}],
+      "nightly": [["python3", "..."]]          (optional: slow or networked commands, run only at night)
     }
 
     python3 scripts/check_optional_packs.py scan              every tracked file outside each pack and its
@@ -21,6 +22,7 @@ standard library reads it (§16 D-h1-2):
     python3 scripts/check_optional_packs.py run --binary B    every declared check, `mineworld` replaced by B and
                                                               `python3` by this interpreter; a declared `expect`
                                                               file is compared byte for byte
+    python3 scripts/check_optional_packs.py nightly           every declared nightly command exits 0
     python3 scripts/check_optional_packs.py without [--keep]  a detached copy of HEAD with every optional pack
                                                               and its dependents deleted builds and tests
 
@@ -69,6 +71,8 @@ class Optional:
     may_name: list[str]
     dependents: list[str]
     checks: list[Check]
+    nightly: list[list[str]]
+    """Commands too slow or networked for a pull request (an upstream re-fetch), run by `nightly`."""
 
 
 def strings(value: object, field: str, where: str, *, empty: bool = True) -> list[str]:
@@ -105,11 +109,21 @@ def load(root: Path, relative: str) -> Optional:
         raise Malformed(
             f"{where}: not readable as JSON-compatible YAML: {error}"
         ) from error
-    if not isinstance(document, dict) or set(document) != KEYS:
+    if not isinstance(document, dict) or not KEYS <= set(document) <= KEYS | {
+        "nightly"
+    }:
         found = (
             sorted(document) if isinstance(document, dict) else type(document).__name__
         )
-        raise Malformed(f"{where}: the keys are exactly {sorted(KEYS)}, found {found}")
+        raise Malformed(
+            f"{where}: the keys are exactly {sorted(KEYS)} and optionally 'nightly', found {found}"
+        )
+    nightly = document.get("nightly", [])
+    if not isinstance(nightly, list):
+        raise Malformed(f"{where}: 'nightly' is a list of commands")
+    nightly_commands = [
+        strings(entry, "nightly", where, empty=False) for entry in nightly
+    ]
     if document["format"] != 1:
         raise Malformed(f"{where}: format is 1")
     directory = Path(relative).parent
@@ -144,7 +158,14 @@ def load(root: Path, relative: str) -> Optional:
             raise Malformed(
                 f"{where}: the expected file '{check.expect}' does not exist"
             )
-    return Optional(f"{directory.as_posix()}/", words, may_name, dependents, checks)
+    return Optional(
+        f"{directory.as_posix()}/",
+        words,
+        may_name,
+        dependents,
+        checks,
+        nightly_commands,
+    )
 
 
 def declarations(tracked: list[str]) -> list[str]:
@@ -257,6 +278,25 @@ def command_run(binary: str) -> int:
                 )
     print(
         f"[optional] {'FAIL' if failed else 'PASS'}: {failed} failing declared check(s)"
+    )
+    return 1 if failed else 0
+
+
+def command_nightly() -> int:
+    """Every pack's declared `nightly` commands, `python3` replaced by this interpreter; each must exit 0."""
+    failed = 0
+    for pack in all_packs(ROOT):
+        for declared in pack.nightly:
+            command = [
+                sys.executable if part == "python3" else part for part in declared
+            ]
+            print(f"[optional] {pack.path}: $ {' '.join(declared)}", flush=True)
+            status = subprocess.run(command, cwd=ROOT, check=False).returncode
+            if status != 0:
+                failed += 1
+                print(f"[optional] FAIL exit {status}")
+    print(
+        f"[optional] {'FAIL' if failed else 'PASS'}: {failed} failing nightly command(s)"
     )
     return 1 if failed else 0
 
@@ -387,6 +427,18 @@ def self_test() -> int:
             {**declaration, "checks": [[]]},
             "names at least one",
         ),
+        (
+            "a nightly command list passes",
+            allowed_files,
+            {**declaration, "nightly": [["python3", "tool.py", "--check"]]},
+            None,
+        ),
+        (
+            "a malformed nightly command fails",
+            allowed_files,
+            {**declaration, "nightly": "python3 tool.py"},
+            "'nightly' is a list of commands",
+        ),
     ]
     failed = 0
     for name, files, declared, expected in cases:
@@ -420,6 +472,8 @@ def main(arguments: list[str]) -> int:
         return command_run(arguments[2])
     if arguments in (["without"], ["without", "--keep"]):
         return command_without("--keep" in arguments)
+    if arguments == ["nightly"]:
+        return command_nightly()
     print(__doc__)
     return 2
 

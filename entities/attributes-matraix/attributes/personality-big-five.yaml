@@ -18,7 +18,7 @@ attributes:
     since: 1.0.0
   big5_activity_level:
     group: psychology
-    facets: [category.personality-big-five, decision]
+    facets: [category.personality-big-five]
     kind: { level: [very-low, low, average, high, very-high] }
     visibility: learnable
     mutability: fixed
@@ -63,8 +63,7 @@ attributes:
     since: 1.0.0
   big5_anger:
     group: psychology
-    facets: [category.personality-big-five, speech]
-    prompt_rank: 512
+    facets: [category.personality-big-five]
     kind: { level: [very-low, low, average, high, very-high] }
     visibility: learnable
     mutability: fixed
@@ -79,8 +78,7 @@ attributes:
     since: 1.0.0
   big5_anxiety:
     group: psychology
-    facets: [category.personality-big-five, prompt]
-    prompt_rank: 240
+    facets: [category.personality-big-five]
     kind: { level: [very-low, low, average, high, very-high] }
     visibility: learnable
     mutability: fixed
@@ -95,7 +93,7 @@ attributes:
     since: 1.0.0
   big5_artistic_interest:
     group: psychology
-    facets: [category.personality-big-five, decision]
+    facets: [category.personality-big-five]
     kind: { level: [very-low, low, average, high, very-high] }
     visibility: learnable
     mutability: fixed
@@ -110,8 +108,7 @@ attributes:
     since: 1.0.0
   big5_assertiveness:
     group: psychology
-    facets: [category.personality-big-five, speech]
-    prompt_rank: 504
+    facets: [category.personality-big-five]
     kind: { level: [very-low, low, average, high, very-high] }
     visibility: learnable
     mutability: fixed
@@ -126,7 +123,7 @@ attributes:
     since: 1.0.0
   big5_cautiousness:
     group: psychology
-    facets: [category.personality-big-five, decision]
+    facets: [category.personality-big-five]
     kind: { level: [very-low, low, average, high, very-high] }
     visibility: learnable
     mutability: fixed
@@ -157,7 +154,7 @@ attributes:
     since: 1.0.0
   big5_cooperation:
     group: psychology
-    facets: [category.personality-big-five, decision]
+    facets: [category.personality-big-five]
     kind: { level: [very-low, low, average, high, very-high] }
     visibility: learnable
     mutability: fixed
@@ -187,7 +184,7 @@ attributes:
     since: 1.0.0
   big5_dutifulness:
     group: psychology
-    facets: [category.personality-big-five, decision]
+    facets: [category.personality-big-five]
     kind: { level: [very-low, low, average, high, very-high] }
     visibility: learnable
     mutability: fixed
@@ -217,7 +214,7 @@ attributes:
     since: 1.0.0
   big5_excitement_seeking:
     group: psychology
-    facets: [category.personality-big-five, decision]
+    facets: [category.personality-big-five]
     kind: { level: [very-low, low, average, high, very-high] }
     visibility: learnable
     mutability: fixed
@@ -264,8 +261,7 @@ attributes:
     since: 1.0.0
   big5_imagination:
     group: psychology
-    facets: [category.personality-big-five, prompt]
-    prompt_rank: 250
+    facets: [category.personality-big-five]
     kind: { level: [very-low, low, average, high, very-high] }
     visibility: learnable
     mutability: fixed
@@ -295,8 +291,7 @@ attributes:
     since: 1.0.0
   big5_intellect:
     group: psychology
-    facets: [category.personality-big-five, speech]
-    prompt_rank: 516
+    facets: [category.personality-big-five]
     kind: { level: [very-low, low, average, high, very-high] }
     visibility: learnable
     mutability: fixed
@@ -326,8 +321,7 @@ attributes:
     since: 1.0.0
   big5_modesty:
     group: psychology
-    facets: [category.personality-big-five, speech]
-    prompt_rank: 508
+    facets: [category.personality-big-five]
     kind: { level: [very-low, low, average, high, very-high] }
     visibility: learnable
     mutability: fixed
@@ -357,7 +351,7 @@ attributes:
     since: 1.0.0
   big5_orderliness:
     group: psychology
-    facets: [category.personality-big-five, decision]
+    facets: [category.personality-big-five]
     kind: { level: [very-low, low, average, high, very-high] }
     visibility: learnable
     mutability: fixed
@@ -372,8 +366,7 @@ attributes:
     since: 1.0.0
   big5_self_consciousness:
     group: psychology
-    facets: [category.personality-big-five, speech]
-    prompt_rank: 520
+    facets: [category.personality-big-five]
     kind: { level: [very-low, low, average, high, very-high] }
     visibility: learnable
     mutability: fixed
@@ -388,7 +381,7 @@ attributes:
     since: 1.0.0
   big5_self_discipline:
     group: psychology
-    facets: [category.personality-big-five, decision]
+    facets: [category.personality-big-five]
     kind: { level: [very-low, low, average, high, very-high] }
     visibility: learnable
     mutability: fixed

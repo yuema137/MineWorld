@@ -7,8 +7,10 @@
                                                                 commit into .upstream/, verify them, regenerate
     python3 -I .tools/import.py --check [--graph <file>]         regenerate into a temporary directory and compare
                                                                 byte for byte with the pack; exit 1 on a difference
+    python3 -I .tools/import.py --check --fetch-graph           the same, the graph fetched read-only with `git` at
+                                                                the pinned commit (the nightly's re-check)
 
-Standard library only; offline; it never runs upstream code. `.upstream/` holds upstream's files byte for byte;
+Standard library only; offline except `--fetch-graph`; it never runs upstream code. `.upstream/` holds upstream's files byte for byte;
 everything the loader reads is a pure function of them and the overlay (I-h-3). The overlay is written in YAML's
 JSON-compatible form so the standard library reads it (S30-h1 §16 D-h1-2).
 
@@ -36,6 +38,7 @@ import hashlib
 import json
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 from decimal import Decimal
@@ -577,7 +580,7 @@ def options(arguments: list[str]) -> dict[str, str | bool] | None:
     rest = list(arguments)
     while rest:
         flag = rest.pop(0)
-        if flag == "--check" and flag not in result:
+        if flag in ("--check", "--fetch-graph") and flag not in result:
             result[flag] = True
         elif flag in ("--upstream", "--graph") and flag not in result and rest:
             result[flag] = rest.pop(0)
@@ -585,7 +588,32 @@ def options(arguments: list[str]) -> dict[str, str | bool] | None:
             return None
     if "--check" in result and "--upstream" in result:
         return None
+    if "--fetch-graph" in result and ("--graph" in result or "--check" not in result):
+        return None
     return result
+
+
+def fetch_graph(overlay: dict, directory: Path) -> Path:
+    """`--check --fetch-graph` (the nightly's re-check, Q-S30h-9): the graph alone, read-only, from a partial
+    sparse clone of the upstream at the pinned commit into `directory`. No upstream code is run."""
+    upstream, path = overlay["upstream"], overlay["priors"]["graph"]["path"]
+    clone = directory / "upstream"
+    for command in (
+        [
+            "git",
+            "clone",
+            "-q",
+            "--filter=blob:none",
+            "--no-checkout",
+            f"https://{upstream['source']}",
+            str(clone),
+        ],
+        ["git", "-C", str(clone), "sparse-checkout", "set", "--no-cone", f"/{path}"],
+        ["git", "-C", str(clone), "checkout", "-q", upstream["commit"]],
+    ):
+        if subprocess.run(command, check=False).returncode != 0:
+            raise ImportRefused(f"GraphUnavailable: `{' '.join(command)}` failed")
+    return clone / path
 
 
 def main(arguments: list[str]) -> int:
@@ -596,7 +624,12 @@ def main(arguments: list[str]) -> int:
     graph = Path(str(chosen["--graph"])) if "--graph" in chosen else None
     try:
         if chosen.get("--check"):
-            differences = check(PACK, graph)
+            with tempfile.TemporaryDirectory(
+                prefix="mineworld-import-graph-"
+            ) as scratch:
+                if chosen.get("--fetch-graph"):
+                    graph = fetch_graph(read_overlay(), Path(scratch))
+                differences = check(PACK, graph)
             for difference in differences:
                 print(f"[import] FAIL {difference}")
             if differences:

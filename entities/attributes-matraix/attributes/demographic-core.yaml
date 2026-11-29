@@ -56,7 +56,7 @@ attributes:
   demo_children_count:
     group: background
     facets: [category.demographic-core, decision, prompt]
-    prompt_rank: 440
+    prompt_rank: 340
     kind: { category: [none, expecting, 1-child, 2-children, 3-children, adult-children] }
     visibility: learnable
     mutability: fixed
@@ -121,7 +121,7 @@ attributes:
   demo_employment_status:
     group: background
     facets: [category.demographic-core, decision, prompt]
-    prompt_rank: 450
+    prompt_rank: 350
     kind: { category: [full-time, part-time, self-employed, gig-freelance, student, unemployed, retired, homemaker] }
     visibility: learnable
     mutability: fixed
@@ -204,8 +204,7 @@ attributes:
     since: 1.0.0
   demo_housing_status:
     group: background
-    facets: [category.demographic-core, prompt]
-    prompt_rank: 460
+    facets: [category.demographic-core]
     kind: { category: [own-outright, mortgage, renting, living-with-family, shared-housing, temporary-transitional] }
     visibility: learnable
     mutability: fixed
@@ -222,7 +221,7 @@ attributes:
   demo_marital_status:
     group: background
     facets: [category.demographic-core, prompt]
-    prompt_rank: 430
+    prompt_rank: 330
     kind: { category: [single, in-a-relationship, engaged, married, domestic-partnership, separated, divorced, widowed] }
     visibility: learnable
     mutability: fixed
@@ -373,8 +372,7 @@ attributes:
     since: 1.0.0
   register:
     group: background
-    facets: [category.demographic-core, speech]
-    prompt_rank: 564
+    facets: [category.demographic-core]
     kind: { category: [formal-standard, colloquial, regional-dialect, code-switching, technical-jargon] }
     visibility: learnable
     mutability: fixed

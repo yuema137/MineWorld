@@ -3,7 +3,7 @@ format: 1
 attributes:
   lstyle_work_schedule:
     group: behaviour
-    facets: [category.behavior-work, decision]
+    facets: [category.behavior-work]
     kind: { category: [9-to-5, flexible-hours, shift-work, on-call, freelance, unemployed] }
     visibility: learnable
     mutability: fixed

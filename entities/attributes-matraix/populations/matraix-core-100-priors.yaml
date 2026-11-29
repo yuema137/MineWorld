@@ -12,64 +12,19 @@ sources:
     url: https://github.com/MatrAIx-ai/MatrAIx-Persona-8B/blob/3633d8dab149a9482a71b024418a49ae828cc941/persona/synthesis/graph/full_dag.json
     status: authored
 distributions:
-  attributes-matraix.big5_activity_level:
-    prior: { "very-low": 0.065, "low": 0.24, "average": 0.39, "high": 0.24, "very-high": 0.065 }
-    source: matraix-node-priors
   attributes-matraix.big5_adventurousness:
     prior: { "very-low": 0.065, "low": 0.24, "average": 0.39, "high": 0.24, "very-high": 0.065 }
     source: matraix-node-priors
   attributes-matraix.big5_altruism:
     prior: { "very-low": 0.065, "low": 0.24, "average": 0.39, "high": 0.24, "very-high": 0.065 }
     source: matraix-node-priors
-  attributes-matraix.big5_anger:
-    prior: { "very-low": 0.065, "low": 0.24, "average": 0.39, "high": 0.24, "very-high": 0.065 }
-    source: matraix-node-priors
-  attributes-matraix.big5_anxiety:
-    prior: { "very-low": 0.065, "low": 0.24, "average": 0.39, "high": 0.24, "very-high": 0.065 }
-    source: matraix-node-priors
-  attributes-matraix.big5_artistic_interest:
-    prior: { "very-low": 0.065, "low": 0.24, "average": 0.39, "high": 0.24, "very-high": 0.065 }
-    source: matraix-node-priors
-  attributes-matraix.big5_assertiveness:
-    prior: { "very-low": 0.065, "low": 0.24, "average": 0.39, "high": 0.24, "very-high": 0.065 }
-    source: matraix-node-priors
-  attributes-matraix.big5_cautiousness:
-    prior: { "very-low": 0.065, "low": 0.24, "average": 0.39, "high": 0.24, "very-high": 0.065 }
-    source: matraix-node-priors
   attributes-matraix.big5_cheerfulness:
-    prior: { "very-low": 0.065, "low": 0.24, "average": 0.39, "high": 0.24, "very-high": 0.065 }
-    source: matraix-node-priors
-  attributes-matraix.big5_cooperation:
-    prior: { "very-low": 0.065, "low": 0.24, "average": 0.39, "high": 0.24, "very-high": 0.065 }
-    source: matraix-node-priors
-  attributes-matraix.big5_dutifulness:
-    prior: { "very-low": 0.065, "low": 0.24, "average": 0.39, "high": 0.24, "very-high": 0.065 }
-    source: matraix-node-priors
-  attributes-matraix.big5_excitement_seeking:
     prior: { "very-low": 0.065, "low": 0.24, "average": 0.39, "high": 0.24, "very-high": 0.065 }
     source: matraix-node-priors
   attributes-matraix.big5_friendliness:
     prior: { "very-low": 0.065, "low": 0.24, "average": 0.39, "high": 0.24, "very-high": 0.065 }
     source: matraix-node-priors
   attributes-matraix.big5_gregariousness:
-    prior: { "very-low": 0.065, "low": 0.24, "average": 0.39, "high": 0.24, "very-high": 0.065 }
-    source: matraix-node-priors
-  attributes-matraix.big5_imagination:
-    prior: { "very-low": 0.065, "low": 0.24, "average": 0.39, "high": 0.24, "very-high": 0.065 }
-    source: matraix-node-priors
-  attributes-matraix.big5_intellect:
-    prior: { "very-low": 0.065, "low": 0.24, "average": 0.39, "high": 0.24, "very-high": 0.065 }
-    source: matraix-node-priors
-  attributes-matraix.big5_modesty:
-    prior: { "very-low": 0.065, "low": 0.24, "average": 0.39, "high": 0.24, "very-high": 0.065 }
-    source: matraix-node-priors
-  attributes-matraix.big5_orderliness:
-    prior: { "very-low": 0.065, "low": 0.24, "average": 0.39, "high": 0.24, "very-high": 0.065 }
-    source: matraix-node-priors
-  attributes-matraix.big5_self_consciousness:
-    prior: { "very-low": 0.065, "low": 0.24, "average": 0.39, "high": 0.24, "very-high": 0.065 }
-    source: matraix-node-priors
-  attributes-matraix.big5_self_discipline:
     prior: { "very-low": 0.065, "low": 0.24, "average": 0.39, "high": 0.24, "very-high": 0.065 }
     source: matraix-node-priors
   attributes-matraix.big5_sympathy:
@@ -81,23 +36,8 @@ distributions:
   attributes-matraix.cog_conflict_approach:
     prior: { "confronting": 0.2, "collaborative": 0.2, "compromising": 0.2, "avoidant": 0.2, "accommodating": 0.2 }
     source: matraix-node-priors
-  attributes-matraix.cog_curiosity:
-    prior: { "very-high": 0.06, "high": 0.235, "moderate": 0.43, "low": 0.23, "none": 0.045 }
-    source: matraix-node-priors
-  attributes-matraix.cog_decision_speed:
-    prior: { "snap-decisions": 0.2, "quick": 0.2, "balanced": 0.2, "deliberate": 0.2, "agonizes": 0.2 }
-    source: matraix-node-priors
-  attributes-matraix.cog_directness:
-    prior: { "blunt": 0.2, "direct": 0.2, "balanced": 0.2, "indirect": 0.2, "evasive": 0.2 }
-    source: matraix-node-priors
-  attributes-matraix.cog_emotional_expressiveness:
-    prior: { "very-high": 0.06, "high": 0.235, "moderate": 0.43, "low": 0.23, "none": 0.045 }
-    source: matraix-node-priors
   attributes-matraix.cog_formality:
     prior: { "slangy": 0.2, "casual": 0.2, "neutral": 0.2, "formal": 0.2, "very-formal": 0.2 }
-    source: matraix-node-priors
-  attributes-matraix.cog_humor:
-    prior: { "dry": 0.2, "sarcastic": 0.2, "playful": 0.2, "wholesome": 0.2, "serious": 0.2 }
     source: matraix-node-priors
   attributes-matraix.cog_optimism:
     prior: { "none": 0.045, "low": 0.23, "moderate": 0.43, "high": 0.235, "very-high": 0.06 }
@@ -105,59 +45,14 @@ distributions:
   attributes-matraix.cog_patience:
     prior: { "none": 0.045, "low": 0.23, "moderate": 0.43, "high": 0.235, "very-high": 0.06 }
     source: matraix-node-priors
-  attributes-matraix.cog_politeness:
-    prior: { "very-polite": 0.2, "polite": 0.2, "neutral": 0.2, "brusque": 0.2, "rude": 0.2 }
-    source: matraix-node-priors
-  attributes-matraix.cog_question_asking:
-    prior: { "asks-constantly": 0.25, "asks-often": 0.25, "sometimes": 0.25, "rarely-asks": 0.25 }
-    source: matraix-node-priors
-  attributes-matraix.cog_storytelling:
-    prior: { "very-high": 0.06, "high": 0.235, "moderate": 0.43, "low": 0.23, "none": 0.045 }
-    source: matraix-node-priors
-  attributes-matraix.cog_verbosity:
-    prior: { "terse": 0.2, "concise": 0.2, "balanced": 0.2, "wordy": 0.2, "rambling": 0.2 }
-    source: matraix-node-priors
   attributes-matraix.demo_children_count:
     prior: { "none": 0.6, "expecting": 0.015, "1-child": 0.09, "2-children": 0.12, "3-children": 0.11, "adult-children": 0.065 }
     source: matraix-node-priors
   attributes-matraix.demo_employment_status:
     prior: { "full-time": 0.245, "part-time": 0.075, "self-employed": 0.075, "gig-freelance": 0.035, "student": 0.33, "unemployed": 0.05, "retired": 0.105, "homemaker": 0.085 }
     source: matraix-node-priors
-  attributes-matraix.demo_housing_status:
-    prior: { "own-outright": 0.17, "mortgage": 0.14, "renting": 0.285, "living-with-family": 0.235, "shared-housing": 0.115, "temporary-transitional": 0.055 }
-    source: matraix-node-priors
   attributes-matraix.demo_marital_status:
     prior: { "single": 0.535, "in-a-relationship": 0.085, "engaged": 0.015, "married": 0.285, "domestic-partnership": 0.02, "separated": 0.012, "divorced": 0.027, "widowed": 0.021 }
-    source: matraix-node-priors
-  attributes-matraix.gender_identity:
-    prior: { "woman": 0.495, "man": 0.498, "non-binary": 0.003, "self-described": 0.002, "prefer-not-to-say": 0.002 }
-    source: matraix-node-priors
-  attributes-matraix.habit_journaling:
-    prior: { "daily": 0.06, "weekly": 0.165, "monthly": 0.165, "rarely": 0.345, "never": 0.265 }
-    source: matraix-node-priors
-  attributes-matraix.habit_morning_walk:
-    prior: { "daily": 0.06, "weekly": 0.165, "monthly": 0.165, "rarely": 0.345, "never": 0.265 }
-    source: matraix-node-priors
-  attributes-matraix.habit_naps:
-    prior: { "daily": 0.06, "weekly": 0.165, "monthly": 0.165, "rarely": 0.345, "never": 0.265 }
-    source: matraix-node-priors
-  attributes-matraix.hob_birdwatching:
-    prior: { "avid": 0.035, "active": 0.11, "occasional": 0.23, "curious": 0.29, "never": 0.335 }
-    source: matraix-node-priors
-  attributes-matraix.hob_bread_baking:
-    prior: { "avid": 0.035, "active": 0.11, "occasional": 0.23, "curious": 0.29, "never": 0.335 }
-    source: matraix-node-priors
-  attributes-matraix.hob_karaoke:
-    prior: { "avid": 0.035, "active": 0.11, "occasional": 0.23, "curious": 0.29, "never": 0.335 }
-    source: matraix-node-priors
-  attributes-matraix.hob_kayaking:
-    prior: { "avid": 0.012, "active": 0.045, "occasional": 0.125, "curious": 0.26, "never": 0.558 }
-    source: matraix-node-priors
-  attributes-matraix.hob_vegetable_gardening:
-    prior: { "avid": 0.035, "active": 0.11, "occasional": 0.23, "curious": 0.29, "never": 0.335 }
-    source: matraix-node-priors
-  attributes-matraix.hob_woodworking:
-    prior: { "avid": 0.012, "active": 0.045, "occasional": 0.125, "curious": 0.26, "never": 0.558 }
     source: matraix-node-priors
   attributes-matraix.lstyle_alcohol_use:
     prior: { "never": 0.385, "rarely": 0.205, "socially": 0.265, "regularly": 0.12, "heavily": 0.025 }
@@ -165,14 +60,8 @@ distributions:
   attributes-matraix.lstyle_caffeine:
     prior: { "none": 0.155, "low": 0.27, "moderate": 0.405, "high": 0.17 }
     source: matraix-node-priors
-  attributes-matraix.lstyle_coffee_ritual:
-    prior: { "home-brew": 0.32, "cafe-regular": 0.115, "office-coffee": 0.125, "tea-instead": 0.3, "none": 0.14 }
-    source: matraix-node-priors
   attributes-matraix.lstyle_commute_mode:
     prior: { "car": 0.3, "public-transit": 0.245, "bike": 0.075, "walk": 0.165, "remote": 0.115, "rideshare": 0.1 }
-    source: matraix-node-priors
-  attributes-matraix.lstyle_cooking_freq:
-    prior: { "daily": 0.395, "weekly": 0.34, "monthly": 0.105, "rarely": 0.12, "never": 0.04 }
     source: matraix-node-priors
   attributes-matraix.lstyle_diet_type:
     prior: { "omnivore": 0.73, "flexitarian": 0.095, "vegetarian": 0.085, "vegan": 0.025, "pescatarian": 0.03, "keto-low-carb": 0.035 }
@@ -180,38 +69,20 @@ distributions:
   attributes-matraix.lstyle_exercise_freq:
     prior: { "never": 0.105, "rarely": 0.27, "monthly": 0.145, "weekly": 0.355, "daily": 0.125 }
     source: matraix-node-priors
-  attributes-matraix.lstyle_fashion_sense:
-    prior: { "trend-setter": 0.035, "trend-follower": 0.145, "classic": 0.215, "practical": 0.405, "indifferent": 0.2 }
-    source: matraix-node-priors
   attributes-matraix.lstyle_frugality:
     prior: { "frugal-saver": 0.37, "balanced": 0.415, "spender": 0.165, "splurger": 0.05 }
     source: matraix-node-priors
   attributes-matraix.lstyle_giving:
     prior: { "never": 0.295, "rare": 0.365, "occasional": 0.255, "regular-donor": 0.085 }
     source: matraix-node-priors
-  attributes-matraix.lstyle_hobby_intensity:
-    prior: { "obsessive": 0.03, "dedicated": 0.145, "casual": 0.42, "dabbler": 0.265, "none": 0.14 }
-    source: matraix-node-priors
   attributes-matraix.lstyle_household_size:
     prior: { "lives-alone": 0.145, "2-people": 0.205, "3-4-people": 0.395, "5-people": 0.23, "communal": 0.025 }
-    source: matraix-node-priors
-  attributes-matraix.lstyle_morning_routine:
-    prior: { "highly-structured": 0.1, "loosely-structured": 0.335, "rushed": 0.245, "slow": 0.195, "none": 0.125 }
-    source: matraix-node-priors
-  attributes-matraix.lstyle_music_listening:
-    prior: { "all-day": 0.15, "daily": 0.47, "sometimes": 0.315, "rarely": 0.065 }
     source: matraix-node-priors
   attributes-matraix.lstyle_news_freq:
     prior: { "avoids-news": 0.12, "rarely": 0.26, "weekly": 0.28, "daily": 0.27, "constant": 0.07 }
     source: matraix-node-priors
-  attributes-matraix.lstyle_payment_pref:
-    prior: { "credit-card": 0.185, "debit-card": 0.25, "mobile-wallet": 0.235, "cash": 0.275, "bnpl": 0.04, "crypto": 0.015 }
-    source: matraix-node-priors
   attributes-matraix.lstyle_pet_ownership:
     prior: { "dog": 0.22, "cat": 0.145, "multiple-pets": 0.075, "other": 0.06, "none": 0.5 }
-    source: matraix-node-priors
-  attributes-matraix.lstyle_planning_horizon:
-    prior: { "day-to-day": 0.295, "weekly": 0.31, "monthly": 0.21, "yearly": 0.125, "multi-year": 0.06 }
     source: matraix-node-priors
   attributes-matraix.lstyle_punctuality:
     prior: { "always-early": 0.09, "on-time": 0.515, "usually-late": 0.27, "unpredictable": 0.125 }
@@ -231,49 +102,13 @@ distributions:
   attributes-matraix.lstyle_social_battery:
     prior: { "strong-introvert": 0.105, "introvert": 0.235, "ambivert": 0.345, "extrovert": 0.22, "strong-extrovert": 0.095 }
     source: matraix-node-priors
-  attributes-matraix.lstyle_tidiness:
-    prior: { "spotless": 0.06, "tidy": 0.245, "lived-in": 0.43, "cluttered": 0.215, "chaotic": 0.05 }
-    source: matraix-node-priors
-  attributes-matraix.lstyle_vacation_style:
-    prior: { "adventure": 0.135, "relaxation": 0.225, "culture": 0.15, "luxury": 0.045, "budget-backpacking": 0.12, "staycation": 0.325 }
-    source: matraix-node-priors
-  attributes-matraix.lstyle_volunteering:
-    prior: { "daily": 0.015, "weekly": 0.06, "monthly": 0.13, "rarely": 0.355, "never": 0.44 }
-    source: matraix-node-priors
-  attributes-matraix.lstyle_work_schedule:
-    prior: { "9-to-5": 0.28, "flexible-hours": 0.19, "shift-work": 0.175, "on-call": 0.055, "freelance": 0.105, "unemployed": 0.195 }
-    source: matraix-node-priors
-  attributes-matraix.pref_big_group_vs_one_on_one:
-    prior: { "loves-big-groups": 0.078403, "group-leaning": 0.243735, "either": 0.355724, "1-on-1-leaning": 0.243735, "one-on-one-only": 0.078403 }
-    source: matraix-node-priors
   attributes-matraix.pref_indoor_vs_outdoor:
     prior: { "strongly-indoor": 0.078403, "indoor-leaning": 0.243735, "either": 0.355724, "outdoor-leaning": 0.243735, "strongly-outdoor": 0.078403 }
-    source: matraix-node-priors
-  attributes-matraix.pref_routine_vs_variety:
-    prior: { "craves-routine": 0.078403, "routine-leaning": 0.243735, "balanced": 0.355724, "variety-leaning": 0.243735, "craves-variety": 0.078403 }
-    source: matraix-node-priors
-  attributes-matraix.register:
-    prior: { "formal-standard": 0.23, "colloquial": 0.4, "regional-dialect": 0.19, "code-switching": 0.14, "technical-jargon": 0.04 }
-    source: matraix-node-priors
-  attributes-matraix.skill_active_listening:
-    prior: { "none": 0.145, "beginner": 0.32, "intermediate": 0.345, "advanced": 0.155, "master": 0.035 }
     source: matraix-node-priors
   attributes-matraix.skill_baking:
     prior: { "none": 0.335, "beginner": 0.34, "intermediate": 0.235, "advanced": 0.075, "master": 0.015 }
     source: matraix-node-priors
-  attributes-matraix.skill_budgeting:
-    prior: { "none": 0.145, "beginner": 0.32, "intermediate": 0.345, "advanced": 0.155, "master": 0.035 }
-    source: matraix-node-priors
   attributes-matraix.skill_cooking:
-    prior: { "none": 0.145, "beginner": 0.32, "intermediate": 0.345, "advanced": 0.155, "master": 0.035 }
-    source: matraix-node-priors
-  attributes-matraix.skill_diy_repair:
-    prior: { "none": 0.335, "beginner": 0.34, "intermediate": 0.235, "advanced": 0.075, "master": 0.015 }
-    source: matraix-node-priors
-  attributes-matraix.skill_drawing:
-    prior: { "none": 0.335, "beginner": 0.34, "intermediate": 0.235, "advanced": 0.075, "master": 0.015 }
-    source: matraix-node-priors
-  attributes-matraix.skill_driving:
     prior: { "none": 0.145, "beginner": 0.32, "intermediate": 0.345, "advanced": 0.155, "master": 0.035 }
     source: matraix-node-priors
   attributes-matraix.skill_gardening:
@@ -285,24 +120,9 @@ distributions:
   attributes-matraix.skill_painting:
     prior: { "none": 0.335, "beginner": 0.34, "intermediate": 0.235, "advanced": 0.075, "master": 0.015 }
     source: matraix-node-priors
-  attributes-matraix.skill_photography:
-    prior: { "none": 0.335, "beginner": 0.34, "intermediate": 0.235, "advanced": 0.075, "master": 0.015 }
-    source: matraix-node-priors
   attributes-matraix.skill_selling:
-    prior: { "none": 0.335, "beginner": 0.34, "intermediate": 0.235, "advanced": 0.075, "master": 0.015 }
-    source: matraix-node-priors
-  attributes-matraix.skill_storytelling:
     prior: { "none": 0.335, "beginner": 0.34, "intermediate": 0.235, "advanced": 0.075, "master": 0.015 }
     source: matraix-node-priors
   attributes-matraix.socioeconomic_band:
     prior: { "low-income": 0.335, "lower-middle": 0.33, "middle": 0.215, "upper-middle": 0.095, "high-income": 0.025 }
-    source: matraix-node-priors
-  attributes-matraix.topic_cooking:
-    prior: { "passionate": 0.1, "interested": 0.33, "neutral": 0.355, "indifferent": 0.165, "averse": 0.05 }
-    source: matraix-node-priors
-  attributes-matraix.topic_fishing:
-    prior: { "passionate": 0.045, "interested": 0.185, "neutral": 0.405, "indifferent": 0.27, "averse": 0.095 }
-    source: matraix-node-priors
-  attributes-matraix.topic_sports:
-    prior: { "passionate": 0.1, "interested": 0.33, "neutral": 0.355, "indifferent": 0.165, "averse": 0.05 }
     source: matraix-node-priors

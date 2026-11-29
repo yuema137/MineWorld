@@ -94,7 +94,7 @@ attributes:
   cog_conflict_approach:
     group: behaviour
     facets: [category.linguistic-communication, decision, speech]
-    prompt_rank: 556
+    prompt_rank: 530
     kind: { category: [confronting, collaborative, compromising, avoidant, accommodating] }
     visibility: learnable
     mutability: fixed
@@ -109,7 +109,7 @@ attributes:
     since: 1.0.0
   cog_curiosity:
     group: behaviour
-    facets: [category.linguistic-communication, decision]
+    facets: [category.linguistic-communication]
     kind: { category: [very-high, high, moderate, low, none] }
     visibility: learnable
     mutability: fixed
@@ -124,7 +124,7 @@ attributes:
     since: 1.0.0
   cog_decision_speed:
     group: behaviour
-    facets: [category.linguistic-communication, decision]
+    facets: [category.linguistic-communication]
     kind: { category: [snap-decisions, quick, balanced, deliberate, agonizes] }
     visibility: learnable
     mutability: fixed
@@ -154,8 +154,7 @@ attributes:
     since: 1.0.0
   cog_directness:
     group: behaviour
-    facets: [category.linguistic-communication, speech]
-    prompt_rank: 532
+    facets: [category.linguistic-communication]
     kind: { category: [blunt, direct, balanced, indirect, evasive] }
     visibility: learnable
     mutability: fixed
@@ -184,8 +183,7 @@ attributes:
     since: 1.0.0
   cog_emotional_expressiveness:
     group: behaviour
-    facets: [category.linguistic-communication, speech]
-    prompt_rank: 552
+    facets: [category.linguistic-communication]
     kind: { category: [very-high, high, moderate, low, none] }
     visibility: learnable
     mutability: fixed
@@ -231,7 +229,7 @@ attributes:
   cog_formality:
     group: behaviour
     facets: [category.linguistic-communication, speech]
-    prompt_rank: 528
+    prompt_rank: 510
     kind: { level: [slangy, casual, neutral, formal, very-formal] }
     visibility: learnable
     mutability: fixed
@@ -246,8 +244,7 @@ attributes:
     since: 1.0.0
   cog_humor:
     group: behaviour
-    facets: [category.linguistic-communication, speech]
-    prompt_rank: 536
+    facets: [category.linguistic-communication]
     kind: { category: [dry, sarcastic, playful, wholesome, serious] }
     visibility: learnable
     mutability: fixed
@@ -322,7 +319,7 @@ attributes:
   cog_optimism:
     group: behaviour
     facets: [category.linguistic-communication, prompt, speech]
-    prompt_rank: 260
+    prompt_rank: 240
     kind: { level: [none, low, moderate, high, very-high] }
     visibility: learnable
     mutability: fixed
@@ -338,7 +335,7 @@ attributes:
   cog_patience:
     group: behaviour
     facets: [category.linguistic-communication, decision, speech]
-    prompt_rank: 544
+    prompt_rank: 520
     kind: { level: [none, low, moderate, high, very-high] }
     visibility: learnable
     mutability: fixed
@@ -368,8 +365,7 @@ attributes:
     since: 1.0.0
   cog_politeness:
     group: behaviour
-    facets: [category.linguistic-communication, speech]
-    prompt_rank: 540
+    facets: [category.linguistic-communication]
     kind: { category: [very-polite, polite, neutral, brusque, rude] }
     visibility: learnable
     mutability: fixed
@@ -414,8 +410,7 @@ attributes:
     since: 1.0.0
   cog_question_asking:
     group: behaviour
-    facets: [category.linguistic-communication, speech]
-    prompt_rank: 560
+    facets: [category.linguistic-communication]
     kind: { category: [asks-constantly, asks-often, sometimes, rarely-asks] }
     visibility: learnable
     mutability: fixed
@@ -472,8 +467,7 @@ attributes:
     since: 1.0.0
   cog_storytelling:
     group: behaviour
-    facets: [category.linguistic-communication, speech]
-    prompt_rank: 548
+    facets: [category.linguistic-communication]
     kind: { category: [very-high, high, moderate, low, none] }
     visibility: learnable
     mutability: fixed
@@ -502,8 +496,7 @@ attributes:
     since: 1.0.0
   cog_verbosity:
     group: behaviour
-    facets: [category.linguistic-communication, speech]
-    prompt_rank: 524
+    facets: [category.linguistic-communication]
     kind: { category: [terse, concise, balanced, wordy, rambling] }
     visibility: learnable
     mutability: fixed

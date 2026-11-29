@@ -12,6 +12,9 @@
     "tests/acceptance/tests/attribute_consumers.rs"
   ],
   "dependents": [],
+  "nightly": [
+    ["python3", "-I", "entities/attributes-matraix/.tools/import.py", "--check", "--fetch-graph"]
+  ],
   "checks": [
     ["python3", "-I", "entities/attributes-matraix/.tools/import.py", "--check"],
     ["python3", "-I", "-m", "unittest", "discover", "-s", "entities/attributes-matraix/.tools", "-p", "test_*.py"],

@@ -153,8 +153,7 @@ attributes:
     since: 1.0.0
   habit_journaling:
     group: behaviour
-    facets: [category.behavior-habits, prompt]
-    prompt_rank: 340
+    facets: [category.behavior-habits]
     kind: { category: [daily, weekly, monthly, rarely, never] }
     visibility: learnable
     mutability: fixed
@@ -214,7 +213,7 @@ attributes:
     since: 1.0.0
   habit_morning_walk:
     group: behaviour
-    facets: [category.behavior-habits, decision]
+    facets: [category.behavior-habits]
     kind: { category: [daily, weekly, monthly, rarely, never] }
     visibility: learnable
     mutability: fixed
@@ -259,7 +258,7 @@ attributes:
     since: 1.0.0
   habit_naps:
     group: behaviour
-    facets: [category.behavior-habits, decision]
+    facets: [category.behavior-habits]
     kind: { category: [daily, weekly, monthly, rarely, never] }
     visibility: learnable
     mutability: fixed

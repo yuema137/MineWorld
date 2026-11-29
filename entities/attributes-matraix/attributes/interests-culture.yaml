@@ -648,7 +648,7 @@ attributes:
     since: 1.0.0
   lstyle_coffee_ritual:
     group: lifestyle
-    facets: [category.interests-culture, decision]
+    facets: [category.interests-culture]
     kind: { category: [home-brew, cafe-regular, office-coffee, tea-instead, none] }
     visibility: learnable
     mutability: fixed
@@ -664,7 +664,7 @@ attributes:
   lstyle_commute_mode:
     group: lifestyle
     facets: [category.interests-culture, decision, prompt]
-    prompt_rank: 300
+    prompt_rank: 270
     kind: { category: [car, public-transit, bike, walk, remote, rideshare] }
     visibility: learnable
     mutability: fixed
@@ -680,7 +680,7 @@ attributes:
     since: 1.0.0
   lstyle_cooking_freq:
     group: lifestyle
-    facets: [category.interests-culture, decision]
+    facets: [category.interests-culture]
     kind: { category: [daily, weekly, monthly, rarely, never] }
     visibility: learnable
     mutability: fixed
@@ -710,8 +710,7 @@ attributes:
     since: 1.0.0
   lstyle_fashion_sense:
     group: lifestyle
-    facets: [category.interests-culture, prompt]
-    prompt_rank: 310
+    facets: [category.interests-culture]
     kind: { category: [trend-setter, trend-follower, classic, practical, indifferent] }
     visibility: learnable
     mutability: fixed
@@ -769,7 +768,7 @@ attributes:
     since: 1.0.0
   lstyle_hobby_intensity:
     group: lifestyle
-    facets: [category.interests-culture, decision]
+    facets: [category.interests-culture]
     kind: { category: [obsessive, dedicated, casual, dabbler, none] }
     visibility: learnable
     mutability: fixed
@@ -800,7 +799,7 @@ attributes:
     since: 1.0.0
   lstyle_morning_routine:
     group: lifestyle
-    facets: [category.interests-culture, decision]
+    facets: [category.interests-culture]
     kind: { category: [highly-structured, loosely-structured, rushed, slow, none] }
     visibility: learnable
     mutability: fixed
@@ -815,8 +814,7 @@ attributes:
     since: 1.0.0
   lstyle_music_listening:
     group: lifestyle
-    facets: [category.interests-culture, prompt]
-    prompt_rank: 320
+    facets: [category.interests-culture]
     kind: { category: [all-day, daily, sometimes, rarely] }
     visibility: learnable
     mutability: fixed
@@ -845,7 +843,7 @@ attributes:
     since: 1.0.0
   lstyle_payment_pref:
     group: lifestyle
-    facets: [category.interests-culture, notices]
+    facets: [category.interests-culture]
     kind: { category: [credit-card, debit-card, mobile-wallet, cash, bnpl, crypto] }
     visibility: learnable
     mutability: fixed
@@ -862,7 +860,7 @@ attributes:
   lstyle_pet_ownership:
     group: lifestyle
     facets: [category.interests-culture, prompt]
-    prompt_rank: 280
+    prompt_rank: 250
     kind: { category: [dog, cat, multiple-pets, other, none] }
     visibility: learnable
     mutability: fixed
@@ -877,7 +875,7 @@ attributes:
     since: 1.0.0
   lstyle_planning_horizon:
     group: lifestyle
-    facets: [category.interests-culture, decision]
+    facets: [category.interests-culture]
     kind: { category: [day-to-day, weekly, monthly, yearly, multi-year] }
     visibility: learnable
     mutability: fixed
@@ -1058,8 +1056,7 @@ attributes:
     since: 1.0.0
   lstyle_tidiness:
     group: lifestyle
-    facets: [category.interests-culture, prompt]
-    prompt_rank: 270
+    facets: [category.interests-culture]
     kind: { category: [spotless, tidy, lived-in, cluttered, chaotic] }
     visibility: learnable
     mutability: fixed
@@ -1089,8 +1086,7 @@ attributes:
     since: 1.0.0
   lstyle_vacation_style:
     group: lifestyle
-    facets: [category.interests-culture, prompt]
-    prompt_rank: 330
+    facets: [category.interests-culture]
     kind: { category: [adventure, relaxation, culture, luxury, budget-backpacking, staycation] }
     visibility: learnable
     mutability: fixed
@@ -1106,7 +1102,7 @@ attributes:
     since: 1.0.0
   lstyle_volunteering:
     group: lifestyle
-    facets: [category.interests-culture, decision]
+    facets: [category.interests-culture]
     kind: { category: [daily, weekly, monthly, rarely, never] }
     visibility: learnable
     mutability: fixed

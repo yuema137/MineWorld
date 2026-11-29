@@ -216,7 +216,20 @@ class OverlayTest(PlantedCase):
         self.planted.overlay["levels"]["lstyle_caffeine"] = ["none", "low", "high"]
         self.assertTrue(self.refusal().startswith("LevelOrderMismatch"))
 
-    def test_the_default_mask_names_98_kept_dimensions_with_reader_lines(self) -> None:
+    def test_the_default_mask_follows_its_selection_rule(self) -> None:
+        """F-h1-2 (the operator, 2026-11-28): every mapping source, then every dimension read by two or more
+        readers — so the holder's own block fits in 16 KiB."""
+        masks = self.planted.overlay["masks"]
+        entries = masks[masks["default"]]
+        sources = {view["from"] for view in self.planted.overlay["mapping"].values()}
+        named = {identifier for identifier, _ in entries}
+        self.assertLessEqual(sources, named)
+        for identifier, why in entries:
+            if identifier not in sources:
+                self.assertGreaterEqual(len(why.split(": ", 1)[0].split(", ")), 2, why)
+        self.assertEqual(len(entries), 38)
+
+    def test_the_default_mask_names_38_kept_dimensions_with_reader_lines(self) -> None:
         text = (tool.PACK / "masks" / "matraix-core-100.yaml").read_text(
             encoding="utf-8"
         )
@@ -225,7 +238,7 @@ class OverlayTest(PlantedCase):
             for line in text.splitlines()
             if line.startswith("  - { id: attributes-matraix.")
         ]
-        self.assertEqual(len(entries), 98)
+        self.assertEqual(len(entries), 38)
         backend = (tool.PACK / "backends" / "matraix.yaml").read_text(encoding="utf-8")
         self.assertIn(
             "masks: { default: matraix-core-100, ships: [matraix-core-100] }\n", backend
@@ -286,11 +299,11 @@ class OverlayTest(PlantedCase):
                 )
                 self.assertEqual(total, tool.MILLION, row)
             self.assertNotIn("age_bracket", text)
-        # every kept dimension but the derived age_bracket; the default mask's 98
+        # every kept dimension but the derived age_bracket; the default mask's 38
         self.assertEqual(
             counts,
             {
-                "populations/matraix-core-100-priors.yaml": 98,
+                "populations/matraix-core-100-priors.yaml": 38,
                 "populations/matraix-world-priors.yaml": 1240 - 1,
             },
         )

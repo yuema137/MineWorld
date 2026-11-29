@@ -3,8 +3,7 @@ format: 1
 attributes:
   skill_active_listening:
     group: capability
-    facets: [category.expertise-skills, speech]
-    prompt_rank: 576
+    facets: [category.expertise-skills]
     kind: { level: [none, beginner, intermediate, advanced, master] }
     visibility: learnable
     mutability: fixed
@@ -35,7 +34,7 @@ attributes:
   skill_baking:
     group: capability
     facets: [category.expertise-skills, decision, prompt]
-    prompt_rank: 360
+    prompt_rank: 290
     kind: { level: [none, beginner, intermediate, advanced, master] }
     visibility: learnable
     mutability: fixed
@@ -50,7 +49,7 @@ attributes:
     since: 1.0.0
   skill_budgeting:
     group: capability
-    facets: [category.expertise-skills, notices]
+    facets: [category.expertise-skills]
     kind: { level: [none, beginner, intermediate, advanced, master] }
     visibility: learnable
     mutability: fixed
@@ -126,7 +125,7 @@ attributes:
   skill_cooking:
     group: capability
     facets: [category.expertise-skills, decision, prompt]
-    prompt_rank: 350
+    prompt_rank: 280
     kind: { level: [none, beginner, intermediate, advanced, master] }
     visibility: learnable
     mutability: fixed
@@ -231,7 +230,7 @@ attributes:
     since: 1.0.0
   skill_diy_repair:
     group: capability
-    facets: [category.expertise-skills, decision]
+    facets: [category.expertise-skills]
     kind: { level: [none, beginner, intermediate, advanced, master] }
     visibility: learnable
     mutability: fixed
@@ -246,8 +245,7 @@ attributes:
     since: 1.0.0
   skill_drawing:
     group: capability
-    facets: [category.expertise-skills, prompt]
-    prompt_rank: 400
+    facets: [category.expertise-skills]
     kind: { level: [none, beginner, intermediate, advanced, master] }
     visibility: learnable
     mutability: fixed
@@ -262,7 +260,7 @@ attributes:
     since: 1.0.0
   skill_driving:
     group: capability
-    facets: [category.expertise-skills, decision]
+    facets: [category.expertise-skills]
     kind: { level: [none, beginner, intermediate, advanced, master] }
     visibility: learnable
     mutability: fixed
@@ -383,7 +381,7 @@ attributes:
   skill_gardening:
     group: capability
     facets: [category.expertise-skills, decision, prompt]
-    prompt_rank: 380
+    prompt_rank: 310
     kind: { level: [none, beginner, intermediate, advanced, master] }
     visibility: learnable
     mutability: fixed
@@ -534,7 +532,7 @@ attributes:
   skill_negotiation:
     group: capability
     facets: [category.expertise-skills, notices, speech]
-    prompt_rank: 568
+    prompt_rank: 540
     kind: { level: [none, beginner, intermediate, advanced, master] }
     visibility: learnable
     mutability: fixed
@@ -580,7 +578,7 @@ attributes:
   skill_painting:
     group: capability
     facets: [category.expertise-skills, decision, prompt]
-    prompt_rank: 390
+    prompt_rank: 320
     kind: { level: [none, beginner, intermediate, advanced, master] }
     visibility: learnable
     mutability: fixed
@@ -625,7 +623,7 @@ attributes:
     since: 1.0.0
   skill_photography:
     group: capability
-    facets: [category.expertise-skills, decision]
+    facets: [category.expertise-skills]
     kind: { level: [none, beginner, intermediate, advanced, master] }
     visibility: learnable
     mutability: fixed
@@ -776,7 +774,7 @@ attributes:
   skill_selling:
     group: capability
     facets: [category.expertise-skills, decision, prompt]
-    prompt_rank: 370
+    prompt_rank: 300
     kind: { level: [none, beginner, intermediate, advanced, master] }
     visibility: learnable
     mutability: fixed
@@ -851,8 +849,7 @@ attributes:
     since: 1.0.0
   skill_storytelling:
     group: capability
-    facets: [category.expertise-skills, speech]
-    prompt_rank: 572
+    facets: [category.expertise-skills]
     kind: { level: [none, beginner, intermediate, advanced, master] }
     visibility: learnable
     mutability: fixed
