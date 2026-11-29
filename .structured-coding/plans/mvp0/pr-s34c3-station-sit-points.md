@@ -416,9 +416,9 @@ locally; full suites run at the milestone.
 
 ### C0 — Design (this file), docs only
 - Goal: the reviewable design, before any code.
-- [ ] Implementation: this file.
-- [ ] Validation: `python3 scripts/check_doc_headings.py`.
-- [ ] Review: every audit row cites a line on the base; §3 lists every frozen text touched.
+- [x] Implementation: this file (frozen e950e49b, #527; dated notes #528).
+- [x] Validation: `python3 scripts/check_doc_headings.py` PASS at freeze and on this branch.
+- [x] Review: done at freeze (#527); §3's frozen texts are the ones amended in C1.
 
 ### C1 — Posture: cap 512 and nearby offers (only after Q-S34c3-1 and -2 are ruled)
 - Goal: SD-c3-1, SD-c3-2. One commit because the cap without the filter would put 340 offers in a frame.
@@ -427,10 +427,10 @@ locally; full suites run at the milestone.
   (`sit-points:` paragraph, S-1); `step-34-posture.md` §5.1, §6.3 and `ARC-147` (dated amendments quoting
   the ruling).
 - Unchanged: `sit_verdict`, dispatch, disclosure, `SystemVersion`, every refusal.
-- [ ] Implementation: SD-c3-1; SD-c3-2 with the filter before the verdict and the compile-time assertion.
-- [ ] Validation: `cargo test -p mineworld-posture` (section, offers_nearby, refusals, sitting, worlds,
+- [x] Implementation: SD-c3-1; SD-c3-2 with the filter before the verdict and the compile-time assertion (eedbc7a7).
+- [x] Validation (§13 C1 evidence): `cargo test -p mineworld-posture` (section, offers_nearby, refusals, sitting, worlds,
   shipped); AC-c3-1, -2 (variant half), -4; X-c3-1…5 planted one at a time, each red, reverted.
-- [ ] Review: offer order still key order; an observer without `local` gets no `sit`; the frozen-text
+- [x] Review: offer order still key order; an observer without `local` gets no `sit`; the frozen-text
   amendments quote the ruling and change nothing else.
 
 ### C2 — The generator, the catalogue and the subcommand
@@ -438,11 +438,11 @@ locally; full suites run at the milestone.
 - Files: `systems/posture/src/generate.rs`, `systems/posture/seating.yaml` (or the ruled home),
   `systems/posture/tests/generate.rs`; `tools/cli/src/sit_points.rs`, `main.rs` (one subcommand),
   `tools/cli/tests/sit_points_cli.rs`; the generated CLI reference page.
-- [ ] Implementation: the rule of §5.3 steps 1–7; the subcommand's three modes; the marker; text-only
+- [x] Implementation (f9e68842, c3e895cc): the rule of §5.3 steps 1–7; the subcommand's three modes; the marker; text-only
   replacement of the marked section.
-- [ ] Validation: AC-c3-5, -6, -7; X-c3-6, -7, -8, -10 red then reverted; `--write` on a file with a
+- [x] Validation (§13 C2 evidence): AC-c3-5, -6, -7; X-c3-6, -7, -8, -10 red then reverted; `--write` on a file with a
   hand-authored section is refused naming the file; `mineworld reference --check docs/reference`.
-- [ ] Review: no kind, key, world or place in code (grep the diff); every number traces to bodies' or
+- [x] Review: no kind, key, world or place in code (grep of the added lines under `systems/posture/src` and `tools/cli/src`: none); every number traces to bodies' or
   posture's constants or the catalogue; the report names every dropped seat.
 
 ### C3 — The halls' data, the drift check, depictions, docs
