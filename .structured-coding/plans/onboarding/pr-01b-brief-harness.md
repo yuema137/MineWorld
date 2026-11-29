@@ -333,8 +333,13 @@ Fix (C0, a bounded ON-a docs edit, pending Q-OB-14):
 
 ### 3.9 What stays unchanged
 
-ON-1/2/3 rounds, their scoring and their ledger; the Claude command and allowlist; the guard; the ceilings; CI never
-runs an agent.
+ON-1/2/3 rounds, their scoring and their ledger; the Claude command and allowlist; the ceilings; CI never runs an
+agent. Two changes reach ON-x rounds too, and are stated here rather than hidden (R-b1):
+- the process-group kill (§3.4, B-6) applies to every round, because killing only the direct child was a defect for
+  ON-x as well;
+- the guard is unchanged for ON-x rounds; its refusal of `mineworld server` applies to brief rounds only (B-10).
+
+The auth check, `--milestone`, `rounds.log` and the caps apply to brief rounds only.
 
 ---
 
@@ -372,7 +377,16 @@ Also `README.md` usage, and the bounded ON-a docs fixes:
 - `worlds_in` both layouts, exactly one world;
 - diff confinement in `audit.py`;
 - gaps from `brief.md`;
-- `summary.json` schema 2 skeleton (`times`, `interventions: null`).
+- `summary.json` schema 2 skeleton (`times`, `interventions: null`);
+- **the spending safeguards of §3.7 for the Claude runner (R-b1):**
+  - the auth-mode check and its attestation fallback (`--auth-confirmed`, B-9);
+  - `--milestone` (required for `--brief`), the append-only `rounds.log` written at round start, and the cap refusal
+    (B-3);
+  - rate-limit detection, recorded `INCONCLUSIVE` with no retry;
+  - the process-group kill at `WALL_SECONDS` (B-6);
+  - the guard's refusal of `mineworld server` in brief rounds (B-10).
+
+  The Codex halves (its auth status, its rate-limit event, its process tree) are C3's.
 
 Tests: a fake-agent fixture `tests/fixtures/br1/` (a tiny world plus `brief.md`).
 
@@ -385,8 +399,18 @@ Tests: a fake-agent fixture `tests/fixtures/br1/` (a tiny world plus `brief.md`)
   - confinement in both directions (B-7): writes to `work/worlds/<id>-look`, `work/saves`, `work/entities` and
     `work/STATUS` are **not** void; a write into `guide/` **is** void; a stray file elsewhere under `work/` is
     void or flagged as Q-OB-13 rules;
-  - a gap without a class is flagged.
-- [ ] Review: ON-1/2/3 paths unchanged (existing tests green).
+  - a gap without a class is flagged;
+  - safeguards (R-b1), each with the fake agent:
+    - a fourth round for one CLI in one milestone is refused;
+    - a round with a different `--model` in the same milestone still counts: the cap is not reset;
+    - a round with no recognised auth status and no `--auth-confirmed` is refused; the attestation path (status
+      output recorded, `--auth-confirmed` given) is accepted and recorded;
+    - a fake agent that spawns a long-lived child is killed with its child at the wall limit (the child's pid is
+      gone afterwards);
+    - `mineworld server` through the guard is refused (exit 126) in a brief round and allowed in an ON-x round;
+    - a fake rate-limit result event is recorded `INCONCLUSIVE`, and the agent is started exactly once.
+- [ ] Review: ON-1/2/3 paths unchanged (existing tests green); no safeguard can be bypassed by an argument other
+      than the recorded `--rerun-of`/`--fix` and `--auth-confirmed`.
 
 ### C2 — Post-round checks
 
@@ -423,7 +447,9 @@ The far-field rule is `NOT YET DRAWN` plus the refusal.
 - [ ] Implementation: only after `codex exec --help` (operator's installed version) and the docs are recorded in the
       ledger; otherwise stop and report (§3.4).
 - [ ] Validation: the command builder's tests (flags present, no bypass, env allowlist); the guard half of the escape
-      test in CI; the CLI half is operator-run in ON-g.
+      test in CI; the CLI half is operator-run in ON-g. Codex safeguards (R-b1) with the fake agent: the auth check
+      or its attestation, the cap counted with Claude's log per CLI, the Codex rate-limit event → `INCONCLUSIVE`, and
+      the process-tree kill.
 - [ ] Review: equal strictness item by item against §3.2's Claude list.
 
 ### C4 — Interventions and the ledger
@@ -455,6 +481,10 @@ dry-run row marked DRY).
 - **AC-ONb-4** 2D/3D on a world without a far field is `NOT YET DRAWN` with the refusal line, never PASS (INV-ON-6).
 - **AC-ONb-5** Codex: either an allowlist with the escape test's guard half green, or a recorded stop with the
   missing flags.
+- **AC-ONb-6** The spending safeguards hold in code, each shown by its fake-agent test (C1, C3): a fourth round per
+  CLI per milestone is refused and a model change does not reset the count; a round without a recognised
+  subscription status or `--auth-confirmed` is refused; the wall limit kills the agent's whole process tree; `server`
+  is refused in brief rounds; a rate-limit hit is `INCONCLUSIVE` with no retry.
 
 ## 6. Test ownership
 
@@ -483,18 +513,18 @@ ENDPOINT AUTHORITY:        commit, push, PR, CI repair: proposed autonomous (sou
                            quoted) · real agent rounds: none in ON-b · merge: operator only
 ```
 
-## 8. Freeze questions (with recommendations)
+## 8. Freeze questions (with recommendations; all pending operator)
 
 | # | Question | Recommendation |
 | --- | --- | --- |
-| Q-OB-1 | Scored agent sees `ONBOARDING.md` + `BRIEF.md` + the stripped brief, not `briefs/`? | **Yes** (step §5). 建议：只给这三样，不给其他 brief 的说明。 |
-| Q-OB-2 | Checks run after the agent exits, by the harness, on a copy, model-free (not by the agent)? | **Yes.** Evidence never comes from the agent's claims (A4). 建议：由 harness 事后检查。 |
-| Q-OB-3 | Until ON-c1 lands, 2D/3D are `NOT YET DRAWN` with the refusal, and BR-1/BR-2 cannot pass A5b — the step's gate then waits for ON-c? | **Yes.** No shortcut (INV-ON-6). 建议：是，等 ON-c。 |
-| Q-OB-4 | Interventions entered by the operator after each round (`record.py`), ledger refuses a row without them? | **Yes.** 建议：是，每轮后由操作员录入。 |
-| Q-OB-5 | Evidence outside Git (`_evidence/onboarding/`), ledger in `.structured-coding/plans/onboarding/rounds.md` with SHA-256? | **Yes**: transcripts may hold personal paths. 建议：证据放仓库外，台账在仓库内。 |
-| Q-OB-6 | Codex: build `codex-allowlist` only from verified flags; stop and report if it cannot match Claude's strictness? | **Yes.** 建议：先核实 `codex exec --help`，做不到同等严格就停下汇报。 |
-| Q-OB-8 | The vendor-terms confirmation (step §8.1) is a precondition for ON-g, not ON-b (ON-b runs no real agent)? | **Yes.** 建议：ON-b 不跑真 agent；条款确认放在 ON-g 前。 |
-| Q-OB-9 | Implementer. | **Opus** for C1–C3; Haiku may take C4 under review. 建议：C1–C3 用 Opus。 |
+| Q-OB-1 | **Pending operator.** Scored agent sees `ONBOARDING.md` + `BRIEF.md` + the stripped brief, not `briefs/`? | **Yes** (step §5). 建议：只给这三样，不给其他 brief 的说明。 |
+| Q-OB-2 | **Pending operator.** Checks run after the agent exits, by the harness, on a copy, model-free (not by the agent)? | **Yes.** Evidence never comes from the agent's claims (A4). 建议：由 harness 事后检查。 |
+| Q-OB-3 | **Pending operator.** Until ON-c1 lands, 2D/3D are `NOT YET DRAWN` with the refusal, and BR-1/BR-2 cannot pass A5b — the step's gate then waits for ON-c? | **Yes.** No shortcut (INV-ON-6). 建议：是，等 ON-c。 |
+| Q-OB-4 | **Pending operator.** Interventions entered by the operator after each round (`record.py`), ledger refuses a row without them? | **Yes.** 建议：是，每轮后由操作员录入。 |
+| Q-OB-5 | **Pending operator.** Evidence outside Git (`_evidence/onboarding/`), ledger in `.structured-coding/plans/onboarding/rounds.md` with SHA-256? | **Yes**: transcripts may hold personal paths. 建议：证据放仓库外，台账在仓库内。 |
+| Q-OB-6 | **Pending operator.** Codex: build `codex-allowlist` only from verified flags; stop and report if it cannot match Claude's strictness? | **Yes.** 建议：先核实 `codex exec --help`，做不到同等严格就停下汇报。 |
+| Q-OB-8 | **Pending operator.** The vendor-terms confirmation (step §8.1) is a precondition for ON-g, not ON-b (ON-b runs no real agent)? | **Yes.** 建议：ON-b 不跑真 agent；条款确认放在 ON-g 前。 |
+| Q-OB-9 | **Pending operator.** Implementer. | **Opus** for C1–C3; Haiku may take C4 under review. 建议：C1–C3 用 Opus。 |
 | Q-OB-10 | **Pending operator.** May the onboarding harness become a Python workspace member that uses the already-locked `mcp` client to play through the public `mineworld-agent mcp`, instead of borrowing `clients/agent`'s private test helpers? | Reviewer: **yes** (`mcp>=2.2,<2.3` is already locked for `clients/agent`; C2 then changes `pyproject.toml`, `uv.lock`, `ci_layer.py` and PROTOCOL §9). |
 | Q-OB-11 | **Pending operator.** Should the post-round checks get their own 2-hour limit per round, separate from the agent's 1 hour, with BR-2's 365-day run counted as a failure if it does not finish in time? | Reviewer: **yes, after a measured run.** C2 times a 365-day run on a world of BR-2's size and reports if it takes more than half the ceiling. |
 | Q-OB-12 | **Pending operator.** Which model should each agent CLI be scored with, and are the CLI version and model frozen for a whole milestone? | Reviewer: Claude Code with an explicit Opus-class `--model`, and Codex's default model, both recorded exactly (the resolved model id from the transcript's init event) and frozen per milestone. A model change does not reset the round cap. |
