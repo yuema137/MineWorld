@@ -1,0 +1,36 @@
+{
+ "about": "S30-k1 oracle (pr-s30k-localisation.md §5.10), written by hand from attributes-consumers/labels/zh_Hans.yaml and the English oracle: every surface in zh_Hans. core.hair-colour has no word for grey (the deliberate gap), so Alice's hair is English, whole; an entry with no zh_Hans label is English, whole (D-k-2). Never produced by the code under test.",
+ "locale": "zh_Hans",
+ "alice_seen_by_bob": {
+  "glance": "六十多岁，中等身高，身材偏瘦，grey hair，戴眼镜，有雀斑，她",
+  "inspect": ["六十多岁", "中等身高", "身材偏瘦", "grey hair", "戴眼镜", "有雀斑", "她"]
+ },
+ "bob_seen_by_alice": {
+  "glance": "个子高，黑色头发"
+ },
+ "alice_own": {
+  "about": "有雀斑，她，works as barista，62 years old，speaks english and spanish，无宗教信仰",
+  "manner": "她，speaks english and spanish，high formality，a dry sense of humour",
+  "sheet": [
+   "年龄段：六十多岁",
+   "身高：1.660米",
+   "体型：身材偏瘦",
+   "Hair colour: grey hair",
+   "眼镜：戴眼镜",
+   "雀斑：有雀斑",
+   "代词：她",
+   "Occupation: works as barista",
+   "Age: 62 years old",
+   "Languages spoken: speaks english and spanish",
+   "宗教：无宗教信仰",
+   "Formality: high formality",
+   "Humour: a dry sense of humour",
+   "Birth: -1960000000",
+   "Chronotype: an early bird",
+   "Natal sex: female"
+  ]
+ },
+ "absent_from_bob": {
+  "texts": ["无宗教信仰", "秘密", "重大", "年龄段", "体型", "发色", "代词", "宗教", "1.660米"]
+ }
+}
