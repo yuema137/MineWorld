@@ -1,0 +1,18 @@
+{
+ "about": "S30-k1 oracle (pr-s30k-localisation.md §5.10, AC-k-3), written by hand from labels-elsewhere/: each person's glance of the other, per locale, and the locale a reader asking for another is given. Never produced by the code under test.",
+ "ines_seen_by_tomas": {
+  "en": "auburn hair, sure-footed on deck",
+  "zh_Hans": "赤褐色头发，在甲板上稳如老水手",
+  "fr": "cheveux auburn, sûr de lui sur le pont"
+ },
+ "tomas_seen_by_ines": {
+  "en": "black hair, unsteady on deck",
+  "zh_Hans": "黑色头发，在甲板上站不稳",
+  "fr": "cheveux noirs, chancelant sur le pont"
+ },
+ "selection": {
+  "zh_CN": "zh_Hans",
+  "zh-Hans": "zh_Hans",
+  "de": "en"
+ }
+}

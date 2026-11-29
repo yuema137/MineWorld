@@ -1,0 +1,3 @@
+Social Cafe 2D stills, before (origin/main 805498ce) vs after (this branch), same server binary and steps-cafe.json.
+Pixels differing by more than 2%: only the HUD text at y 60-70 (clock and world id); below the HUD none.
+cafe: AE below HUD (any difference) 10.97 px; station: 9457 px below 2% (sub-threshold shading), 0 above 2%.

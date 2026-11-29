@@ -1,0 +1,36 @@
+{
+ "about": "S30-k1 oracle (pr-s30k-localisation.md §5.10), written by hand from attributes-consumers/labels/fr.yaml (three entries): every other entry is English, whole (D-k-2). Never produced by the code under test.",
+ "locale": "fr",
+ "alice_seen_by_bob": {
+  "glance": "la soixantaine, of average height, slim build, grey hair, porte des lunettes, a des taches de rousseur, she/her",
+  "inspect": ["la soixantaine", "of average height", "slim build", "grey hair", "porte des lunettes", "a des taches de rousseur", "she/her"]
+ },
+ "bob_seen_by_alice": {
+  "glance": "tall, black hair"
+ },
+ "alice_own": {
+  "about": "a des taches de rousseur, she/her, works as barista, 62 years old, speaks english and spanish, not religious",
+  "manner": "she/her, speaks english and spanish, high formality, a dry sense of humour",
+  "sheet": [
+   "Tranche d'âge : la soixantaine",
+   "Stature: 1.660 m tall",
+   "Build: slim build",
+   "Hair colour: grey hair",
+   "Lunettes : porte des lunettes",
+   "Taches de rousseur : a des taches de rousseur",
+   "Pronouns: she/her",
+   "Occupation: works as barista",
+   "Age: 62 years old",
+   "Languages spoken: speaks english and spanish",
+   "Religion: not religious",
+   "Formality: high formality",
+   "Humour: a dry sense of humour",
+   "Birth: -1960000000",
+   "Chronotype: an early bird",
+   "Natal sex: female"
+  ]
+ },
+ "absent_from_bob": {
+  "texts": ["Tranche d'âge", "Lunettes", "Taches de rousseur"]
+ }
+}
