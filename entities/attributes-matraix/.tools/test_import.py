@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import shutil
 import tempfile
 import unittest
@@ -44,16 +45,38 @@ class Planted:
         path.write_text(json.dumps(document), encoding="utf-8")
         self.overlay["upstream"]["files"][tool.SCHEMA] = tool.sha256(path)
 
-    def generate(self) -> dict[str, int]:
+    def generate(self, graph: Path | None = None) -> dict[str, int]:
         self.write_overlay()
-        out = Path(self.directory.name) / "out"
-        return tool.generate(self.pack, out)
+        return tool.generate(self.pack, self.out, graph)
+
+    @property
+    def out(self) -> Path:
+        return Path(self.directory.name) / "out"
+
+    def graph(self) -> Path:
+        """A small stand-in for upstream's graph: every kept dimension a node whose prior weighs its values
+        1, 2, 3, … in upstream order (not summing to 1), its digest pinned in the overlay."""
+        schema = json.loads((self.pack / tool.SCHEMA).read_text(encoding="utf-8"))
+        nodes = [
+            {
+                "id": dimension["id"],
+                "prior": {
+                    value: 0.1 * (index + 1)
+                    for index, value in enumerate(dimension["values"])
+                },
+            }
+            for dimension in schema["dimensions"]
+        ]
+        path = Path(self.directory.name) / "graph.json"
+        path.write_text(json.dumps({"nodes": nodes}), encoding="utf-8")
+        self.overlay["priors"]["graph"]["sha256"] = tool.sha256(path)
+        return path
 
     def close(self) -> None:
         self.directory.cleanup()
 
 
-class ImportTest(unittest.TestCase):
+class PlantedCase(unittest.TestCase):
     def setUp(self) -> None:
         self.planted = Planted()
 
@@ -65,6 +88,8 @@ class ImportTest(unittest.TestCase):
             self.planted.generate()
         return str(raised.exception)
 
+
+class ImportTest(PlantedCase):
     def test_the_committed_pack_is_the_import_byte_for_byte(self) -> None:
         self.assertEqual(tool.check(tool.PACK), [])
 
@@ -136,7 +161,9 @@ class ImportTest(unittest.TestCase):
 
     def test_no_declaration_carries_a_default(self) -> None:
         for path in (tool.PACK / "attributes").glob("*.yaml"):
-            self.assertNotIn("\n    default:", path.read_text(encoding="utf-8"), path.name)
+            self.assertNotIn(
+                "\n    default:", path.read_text(encoding="utf-8"), path.name
+            )
 
     def test_generation_is_deterministic(self) -> None:
         self.planted.generate()
@@ -146,6 +173,154 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(
             first, tool.generated_files(Path(self.planted.directory.name) / "out")
         )
+
+
+class OverlayTest(PlantedCase):
+    """§§5.4–5.7 and Appendices A, B: what the overlay adds, and each refusal by name."""
+
+    def mask(self) -> list[list[str]]:
+        masks = self.planted.overlay["masks"]
+        return masks[masks["default"]]
+
+    def test_an_excluded_dimension_named_by_the_mask_is_refused(self) -> None:
+        schema = json.loads((tool.PACK / tool.SCHEMA).read_text(encoding="utf-8"))
+        excluded = next(
+            d
+            for d in schema["dimensions"]
+            if d.get("source_origin", {}).get("license") not in (None, "MIT")
+        )
+        self.mask()[0] = [excluded["id"], "DM: planted"]
+        refusal = self.refusal()
+        self.assertTrue(refusal.startswith("ExcludedDimensionNamed"), refusal)
+        self.assertIn(excluded["id"], refusal)
+
+    def test_an_unknown_id_named_by_the_mapping_is_refused(self) -> None:
+        self.planted.overlay["mapping"]["core.chronotype"]["from"] = "no_such_dimension"
+        self.assertTrue(self.refusal().startswith("UnknownDimension"))
+
+    def test_a_mask_over_its_cap_is_refused(self) -> None:
+        self.planted.overlay["masks"]["cap"] = len(self.mask()) - 1
+        self.assertTrue(self.refusal().startswith("MaskOverCap"))
+
+    def test_a_mask_entry_without_a_reader_line_is_refused(self) -> None:
+        self.mask()[0][1] = "warmth to strangers"
+        self.assertTrue(self.refusal().startswith("NotAReaderLine"))
+
+    def test_a_mapping_missing_a_source_value_is_refused(self) -> None:
+        del self.planted.overlay["mapping"]["core.chronotype"]["values"]["irregular"]
+        refusal = self.refusal()
+        self.assertTrue(refusal.startswith("MappingUncovered"), refusal)
+        self.assertIn("irregular", refusal)
+
+    def test_a_level_order_that_is_not_the_values_is_refused(self) -> None:
+        self.planted.overlay["levels"]["lstyle_caffeine"] = ["none", "low", "high"]
+        self.assertTrue(self.refusal().startswith("LevelOrderMismatch"))
+
+    def test_the_default_mask_names_98_kept_dimensions_with_reader_lines(self) -> None:
+        text = (tool.PACK / "masks" / "matraix-core-100.yaml").read_text(
+            encoding="utf-8"
+        )
+        entries = [
+            line
+            for line in text.splitlines()
+            if line.startswith("  - { id: attributes-matraix.")
+        ]
+        self.assertEqual(len(entries), 98)
+        backend = (tool.PACK / "backends" / "matraix.yaml").read_text(encoding="utf-8")
+        self.assertIn(
+            "masks: { default: matraix-core-100, ships: [matraix-core-100] }\n", backend
+        )
+        self.assertIn(
+            "keeps: [core.natal-sex, core.ancestry, core.age-band]\n", backend
+        )
+        self.assertIn("mapping: matraix\n", backend)
+
+    def test_private_dimensions_carry_no_reader_facet_and_no_rank(self) -> None:
+        private = 0
+        for path in (tool.PACK / "attributes").glob("*.yaml"):
+            for block in re.split(r"\n  (?=[a-z])", path.read_text(encoding="utf-8"))[
+                1:
+            ]:
+                if "\n    visibility: private\n" in block:
+                    private += 1
+                    facets = block.split("facets: [", 1)[1].split("]", 1)[0].split(", ")
+                    self.assertEqual(len(facets), 1, block.splitlines()[0])
+                    self.assertTrue(facets[0].startswith("category."))
+                    self.assertNotIn("prompt_rank", block)
+        self.assertEqual(private, 15 + 25)
+
+    def test_a_masked_dimension_carries_its_readers_and_a_level_order(self) -> None:
+        text = (tool.PACK / "attributes" / "interests-culture.yaml").read_text(
+            encoding="utf-8"
+        )
+        block = text.split("\n  lstyle_smoking:\n", 1)[1].split("\n  lstyle_", 1)[0]
+        self.assertIn("facets: [category.interests-culture, observed, prompt]", block)
+        self.assertIn("prompt_rank: 100", block)
+        self.assertIn("kind: { level: [never, former, occasional, regular] }", block)
+        self.assertIn("visibility: perceivable", block)
+
+    def test_the_mapping_reads_the_source_in_order(self) -> None:
+        text = (tool.PACK / "mappings" / "matraix.yaml").read_text(encoding="utf-8")
+        self.assertIn(
+            "  core.chronotype:\n    from: lstyle_sleep_schedule\n    values: { early-bird: early-bird, "
+            "night-owl: night-owl, irregular: neutral, flexible: neutral, shift-based: neutral }\n",
+            text,
+        )
+        self.assertEqual(text.count("\n    from: "), 27)
+
+    def test_priors_from_the_graph_sum_to_one_in_millionths(self) -> None:
+        graph = self.planted.graph()
+        self.planted.generate(graph)
+        counts = {}
+        for relative in tool.priors_files(self.planted.overlay):
+            text = (self.planted.out / relative).read_text(encoding="utf-8")
+            rows = [
+                line for line in text.splitlines() if line.startswith("    prior: ")
+            ]
+            counts[relative] = len(rows)
+            for row in rows:
+                cells = row.split("{ ", 1)[1].rsplit(" }", 1)[0].split(", ")
+                total = sum(
+                    round(float(cell.rsplit(": ", 1)[1]) * tool.MILLION)
+                    for cell in cells
+                )
+                self.assertEqual(total, tool.MILLION, row)
+            self.assertNotIn("age_bracket", text)
+        # every kept dimension but the derived age_bracket; the default mask's 98
+        self.assertEqual(
+            counts,
+            {
+                "populations/matraix-core-100-priors.yaml": 98,
+                "populations/matraix-world-priors.yaml": 1240 - 1,
+            },
+        )
+
+    def test_largest_remainder_breaks_ties_to_the_lower_index(self) -> None:
+        from fractions import Fraction
+
+        self.assertEqual(tool.micro_shares([Fraction(1)] * 3), [333334, 333333, 333333])
+        self.assertEqual(tool.decimal_text(205000), "0.205")
+        self.assertEqual(tool.decimal_text(0), "0")
+        self.assertEqual(tool.decimal_text(tool.MILLION), "1")
+
+    def test_a_graph_other_than_the_pinned_one_is_a_provenance_mismatch(self) -> None:
+        graph = self.planted.graph()
+        self.planted.overlay["priors"]["graph"]["sha256"] = "0" * 64
+        with self.assertRaises(tool.ImportRefused) as raised:
+            self.planted.generate(graph)
+        self.assertTrue(str(raised.exception).startswith("ProvenanceMismatch"))
+
+    def test_without_the_graph_the_priors_are_checked_by_digest(self) -> None:
+        self.assertEqual(tool.check(tool.PACK), [])
+        self.planted.overlay["priors"]["sha256"][
+            "populations/matraix-world-priors.yaml"
+        ] = "0" * 64
+        self.planted.write_overlay()
+        for directory in (*tool.GENERATED, tool.PRIORS):
+            shutil.copytree(tool.PACK / directory, self.planted.pack / directory)
+        differences = tool.check(self.planted.pack)
+        self.assertEqual(len(differences), 1, differences)
+        self.assertIn("is not the overlay's", differences[0])
 
 
 if __name__ == "__main__":

@@ -5,8 +5,10 @@ version: 1.0.0
 license: MIT
 attribution: "Optional person-generation backend built on the MatrAIx persona schema (Li, Hao et al., 2026, arXiv 2608.04205; MIT), imported unchanged."
 catalogues: [behavior-habits, behavior-preferences, behavior-time, behavior-work, demographic-core, demographic-cultural, demographic-family, demographic-life-events, developer-agent-adoption, developer-ai-adoption, developer-ai-workflow-tasks, developer-code-maintenance, developer-community-behavior, developer-open-source-behavior, developer-professional-context, developer-technology-evaluation, expertise-domains, expertise-skills, health-fitness, health-lifestyle, health-physical, interests-culture, interests-food, interests-hobbies, interests-media, interests-sports, interests-topics, learning-academic, learning-style, linguistic-communication, linguistic-language, personality-big-five, personality-character, personality-mbti, professional-career, professional-industry, risk-decision, skills-programming, skills-tools, state-emotional, values-motivation, worldview-beliefs]
-masks: { default: all }
+masks: { default: matraix-core-100, ships: [matraix-core-100] }
 sampling: [profile]
+keeps: [core.natal-sex, core.ancestry, core.age-band]
+mapping: matraix
 provenance:
   source: github.com/MatrAIx-ai/MatrAIx-Persona-8B
   version: "schema 1.0"
