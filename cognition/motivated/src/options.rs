@@ -552,7 +552,7 @@ pub fn base(choice: &Choice, settings: &Settings) -> u32 {
         Choice::Sleep(_) => weights.sleep,
         Choice::Sit(_) => weights.sit,
         Choice::SeekSeat(_) => weights.seek_seat,
-        // Weighted like `sit` (Q-S34d1-2 ruling): staying on a seat is the same choice as taking one.
-        Choice::StaySeated => weights.sit,
+        // Its own weight, by default `sit`'s (Q-S34d1-2 ruling): staying on a seat is the choice of taking one.
+        Choice::StaySeated => weights.stay_seated,
     }
 }

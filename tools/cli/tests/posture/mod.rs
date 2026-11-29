@@ -19,7 +19,7 @@
 
 #![allow(dead_code)]
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use mineworld_bodies::{GaveWay, PersonShoved};
 use mineworld_contracts::{Causation, EntityId, EventEnvelope};
@@ -349,11 +349,6 @@ impl Ledger {
         let mut lengths: Vec<i64> = self.spells.iter().map(|spell| spell.seconds).collect();
         lengths.sort_unstable();
         lengths.get(lengths.len() / 2).copied().unwrap_or(0)
-    }
-
-    /// The persons who sat at least once, by how many spells they began.
-    pub fn sitters(&self) -> BTreeSet<EntityId> {
-        self.seated.keys().copied().collect()
     }
 }
 

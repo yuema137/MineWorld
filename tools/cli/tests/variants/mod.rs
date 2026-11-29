@@ -199,6 +199,14 @@ pub fn renamed_seats(base: &str) -> Variant {
     let variant = copied(base, "renamed-seats");
     sit_points(&variant, |lines| {
         let n = lines.len();
+        let mut groups: Vec<String> = Vec::new();
+        for line in lines {
+            if let Some(group) = flow_value(line, "group")
+                && !groups.iter().any(|known| known == group)
+            {
+                groups.push(group.to_owned());
+            }
+        }
         let mut renamed: Vec<String> = lines
             .iter()
             .enumerate()
@@ -211,9 +219,12 @@ pub fn renamed_seats(base: &str) -> Variant {
                     1,
                 );
                 if let Some(group) = flow_value(&line, "group").map(str::to_owned) {
+                    // One new name per authored group, by its first appearance: distinct groups stay
+                    // distinct and share nothing with the authored names.
+                    let index = groups.iter().position(|known| *known == group).unwrap_or(0);
                     line = line.replacen(
                         &format!("group: {group}"),
-                        &format!("group: renamed-{}", group.len()),
+                        &format!("group: renamed-g{index:02}"),
                         1,
                     );
                 }

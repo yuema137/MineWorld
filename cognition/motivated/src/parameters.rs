@@ -51,7 +51,7 @@ struct RawRule {
 
 /// The options a `base` entry may name (§5.4; `commute`, `ARC-282`; `sleep`, `ARC-286`; `sit` and
 /// `seek-seat`, S34-d1 SD-d-4).
-const OPTIONS: [&str; 15] = [
+const OPTIONS: [&str; 16] = [
     "agenda",
     "stay",
     "greet",
@@ -67,6 +67,7 @@ const OPTIONS: [&str; 15] = [
     "sleep",
     "sit",
     "seek-seat",
+    "stay-seated",
 ];
 
 /// The roles a `roles` entry may name (§5.4).
@@ -354,6 +355,7 @@ fn set_base<E: DeError>(base: &mut Base, name: &str, value: u32) -> Result<(), E
         "sleep" => &mut base.sleep,
         "sit" => &mut base.sit,
         "seek-seat" => &mut base.seek_seat,
+        "stay-seated" => &mut base.stay_seated,
         _ => {
             return Err(E::custom(format!(
                 "'{name}' is not an option; the options are {}",

@@ -158,6 +158,13 @@
           "minimum": 0,
           "type": "integer"
         },
+        "stay-seated": {
+          "description": "Stay seated where my day keeps me, in a world with `posture` (S34-d1, Q-S34d1-2): by default the same weight as `sit` (the operator's ruling, 2026-11-27), and a decision list may set it apart.",
+          "format": "uint32",
+          "maximum": 1000,
+          "minimum": 0,
+          "type": "integer"
+        },
         "wander": {
           "description": "Wander to a point nearby.",
           "format": "uint32",

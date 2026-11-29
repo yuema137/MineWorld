@@ -99,8 +99,13 @@ pub fn seats(observation: &Observation<Value>) -> Vec<Seat> {
     else {
         return Vec::new();
     };
-    let points: Vec<DisclosedPoint> =
-        serde_json::from_value(record.payload().clone()).unwrap_or_default();
+    // A `sit-points` record this controller cannot read (another schema version) offers it no seat to walk
+    // to: the person still sits on an available `sit` offer, which carries its own request, and a test
+    // over the shipped worlds (`posture_life`, AC-d-3) fails loudly if seats stop being read at all.
+    let points: Vec<DisclosedPoint> = match serde_json::from_value(record.payload().clone()) {
+        Ok(points) => points,
+        Err(_unreadable) => return Vec::new(),
+    };
     points
         .into_iter()
         .map(|point| Seat {

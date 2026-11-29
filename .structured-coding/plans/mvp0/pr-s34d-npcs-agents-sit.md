@@ -775,6 +775,42 @@ Baselines: `scripts/baselines.txt` `[world market-town]` and `[world social-cafe
 `reason S34-d1 #551` line from a local long record of 916bcb96 (`ci_parity.py record --profile long`, 2 619 s;
 `baseline write` to a copy, the two sections spliced); bodies-yard and Lakeside left as main has them.
 
+#### Red-team review of d1bf56b4 (CHANGES; `_reviews/s34d1-551.md`) and its fixes
+
+- **HIGH-1, fixed.** Merge 916bcb96 committed conflict markers in `docs/decisions/ARC-147.md`. The markers are
+  gone and both notes are kept, the S34-d1 note first (S34-b A1 answers its storage finding); the S34-d1 note is
+  rewritten to state the 2026-11-27 rulings and the post-#576 save result instead of the superseded "still never
+  sits". New fast-layer check `scripts/check_conflict_markers.py` (scan of every `git ls-files` text file for
+  `^<<<<<<< `, `^=======$`, `^>>>>>>> `, plus `--self-test`), registered in `scripts/ci_layer.py`'s `fast`
+  layer. Evidence: it names the three lines of the committed ARC-147 (FAIL), passes on the fixed tree (0 of
+  5 352 files), self-test 4/4.
+- **MEDIUM-1, fixed.** `[world lakeside]` re-recorded with a `reason S34-d1 #551` line from the same long record of
+  916bcb96 (Lakeside installs posture since #553, so this PR changes it; the earlier "inert there" line no longer
+  holds for Lakeside). `baseline check` of that record now names neither market-town, social-cafe nor lakeside.
+  bodies-yard is still main's.
+- **MEDIUM-2, recorded.** ASRB-1 headroom after this PR is about **0.6 MiB** (seed 7: 95.40 of 96 MiB, 99.4 %;
+  seed 11: 94.79). The bound is unchanged; the coordinator takes ASRB-1 to the operator before the FE-b, FE-c and SD
+  lanes, which all add Market Town facts.
+- **MEDIUM-3, recorded.** `posture_life_long` (the 30-day set AC-d-3 and AC-d-5 are defined on) is `#[ignore]`d and
+  no automated job runs it: it needs the milestone profile (Q-S34d-6). The coordinator routes it to the CI lane.
+- **MEDIUM-4, recorded.** AC-d-6's no-posture fixtures (D-d1-2) are honest for this PR (recorded with main's
+  `cognition/` on the PR head; the red team re-ran that check: PASS) but become a change detector after merge: any
+  trajectory-moving PR must re-record them, and that re-record no longer compares against a base without the rest
+  band. A later replacement is an in-binary check that a no-posture run records no `sit`, `stand` or `sat-down`,
+  beside `rest_tests::without_posture_the_band_takes_no_part`.
+- **LOW-1.** Since Lakeside joined, `worlds[0]` is Lakeside, so `renamed-seats` and `one-seat` derive from
+  Lakeside; the "(of market-town)" labels in the C1 and C4 tables describe the runs of those dates only.
+- **LOW-2.** AC-d-4's diagnosis: the motivated model's spells (median 7 consults, 105 min at pace 900) do cover a
+  whole hour, so the 0 % samples mean they fall **outside 09:00-18:00** — the motivated model sits in its leisure
+  hours, not in the sampled day. The follow-up is the operator's accepted item from 2026-11-27; owner: the
+  coordinator's ready queue (no id yet).
+- **LOW-3, fixed.** `rest.rs` `seats()`: an unreadable `sit-points` record is handled by an explicit branch with its
+  reason (no seat to walk to; available offers still sit; AC-d-3 fails loudly if seats stop being read).
+  `stay-seated` is now a decision-list option with its own weight, `Base::stay_seated`, default 1 000 = `sit`'s
+  (the ruling), listed in `OPTIONS` (16). The dead `Ledger::sitters()` is removed. `renamed_seats` gives each
+  authored group its own new name (`renamed-gNN` by first appearance), so distinct groups stay distinct.
+- **LOW-4.** Existing oversized functions (`paced.rs` `decide`, `options.rs` `choices`): no action here.
+
 #### C5 — Docs
 - [x] Implementation: dated notes on `ARC-147` (NPCs sit through a rest band; why no stillness gate; the
   measured before and after; the two escalations) and `ARC-151` (`sit`, `stand` decided by name); the rule
