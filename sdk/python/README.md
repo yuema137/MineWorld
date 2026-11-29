@@ -32,6 +32,9 @@ asyncio.run(main())
 
 `mineworld_sdk.attributes` reads the attributes an entity discloses and composes them by facet and
 byte budget (the rule: S30-f §5.4, `.structured-coding/plans/mvp0/pr-s30f-attribute-consumers.md`).
+Read in a language the world offers with `disclosed.reading("zh_Hans")` passed to `compose`, `inspect` or
+`sheet`; English otherwise
+([`ARC-129`](../../docs/decisions/ARC-129.md)).
 
 `SeatSession` is the same for one connection only. The protocol:
 [`server/PROTOCOL.md`](../../server/PROTOCOL.md). The designs: `.structured-coding/plans/mvp0/`

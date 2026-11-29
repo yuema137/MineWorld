@@ -330,6 +330,11 @@ pub struct ToldAboutSelf {
 
 ### 5.5 The holder's block, schema 3 (model crate `render.rs`; Q-S30i-1)
 
+*Correction 2026-11-28 (bounded; recorded by S30-k1, `pr-s30k-localisation.md` §11 R-S30i-k-2).* S30-k1 (#580) took
+**schema 3** for localisation (`texts`, holder-only `labels`, block `words`). This PR therefore uses **schema 4**:
+k1's schema 3 plus the holder-only `tellable`. Read every "schema 3" in this design as "schema 4"; the readers move
+from 3 to 4 and the golden is edited from k1's schema-3 cases. Scope, invariants and acceptance are unchanged.
+
 ```json
 { "schema": 3,
   "entries": [

@@ -16,6 +16,8 @@ extends RefCounted
 ## The component a place discloses its sit points in (the posture pack's `sit-points`). Named here, in the
 ## sitting module, so no client script outside it holds the literal (I-e-4).
 const DISCLOSED := "sit-points"
+## The component that says where a person sits (the posture pack's `posture-state`), named here for the same reason.
+const POSTURE := "posture-state"
 
 var sit_type: String
 var stand_type: String
@@ -52,6 +54,15 @@ func walk_ended(observation, completed: bool) -> Dictionary:
 		return {}
 	var offer := _offer_for(observation, String(walking["point"]))
 	return {} if offer.is_empty() else {"submit": offer}
+
+
+## Whether the observer is seated at `point` now (its disclosed `posture-state`). A click on that seat is a no-op:
+## standing up only to sit down again would churn two requests for nothing.
+func is_current_seat(observation, point: String) -> bool:
+	var posture: Variant = observation.component_value(observation.observer(), POSTURE)
+	if typeof(posture) != TYPE_DICTIONARY or typeof(posture.get("seated")) != TYPE_DICTIONARY:
+		return false
+	return String(posture["seated"].get("point", "")) == point
 
 
 ## The player leaves the seat: the offered complete stand, if the frame has one.

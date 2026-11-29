@@ -38,12 +38,13 @@ corner-shop is a valid World Pack.
 ```console
 $ mineworld server corner-shop --town
 [mineworld] Corner Shop (corner-shop) — 11 system(s), 3 seat(s)
+[world] time scale 1 (by default)
 [mineworld] listening on http://127.0.0.1:7878 (ws://127.0.0.1:7878/ws), protocol [..]
 [mineworld] 8 entities, 11 system(s), seats: ana, ben, cai
 [mineworld] world instance [..]
 [mineworld] invite [..] — join with: 127.0.0.1:7878 seat=ana invite=[..]
 ...
-[mineworld] hold 30 s, time scale 1, request budget 10/s burst 20 per seat, 3 seat(s) driven in-server (town: seed 0, pace 5 wall s)
+[mineworld] hold 30 s, time scale 1, request budget 10/s burst 20 per seat, 3 seat(s) driven in-server (town: seed 0, cadence 5 wall s)
 ```
 
 **你应该看到**有一行以 `[mineworld] invite` 开头。`invite` 后面那一长串就是 invite 码，玩家要用它才能加入。
@@ -70,6 +71,10 @@ server 会一直开着，直到你按 Ctrl+C。先别关它，再开一个终端
 
 `mineworld-2d` 是一个 `bash` 脚本。Windows 上要准备什么，看 2D client 自己的说明
 [`clients/2d/README.md`](../../clients/2d/README.md)。
+
+**已知问题（[#585](https://github.com/yuema137/MineWorld/issues/585)）。** 这个版本的 2D client 会拒绝打开
+Corner Shop，报 `FAR_FIELD_WORLD_UNKNOWN` 或 `FAR_FIELD_MISSING`：client 会在每个世界周围画远景，而你自己做的世界
+还没有远景。给世界配远景的步骤正在做；在那之前，这一步做不完。
 
 **你应该看到**一个窗口，斜着从上往下画出 Ben 的家，里面有 Ben、Cai 和一扇门。
 现在你就是 Ben 了：你占着他的 seat，规则就不再管他。点一个地方，Ben 就走过去。
