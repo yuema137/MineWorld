@@ -1,5 +1,9 @@
 # A bottle of juice.
 tags: [drink, cold]
 item: { category: drink, name: Juice }
-# What eating one does to hunger (`needs` section, ARC-285; step-35 §5.5, pr-s35-nd §2.3).
-needs: { nourishment: { hunger: 100 } }
+# What eating one whole serving gives (`needs` section in the food-energy model; FE-a §3.2, FE-b design §3).
+# One inventory unit is one whole serving. Sources and status: .structured-coding/plans/mvp0/pr-fe-b-market-town-food-content.md §3.
+# kcal: Mott's apple juice label, 240 ml = 120 kcal; USDA FDC 167771 cross-check 114.
+# Price (store): Target "Mott's 100% Original Apple Juice - 6pk/8 fl oz Bottles" $4.99 / 6 = 83
+# (2026-11-23, 2026-11-28). Status: Sourced - national online, no store; normalized multipack.
+needs: { nourishment: { energy_kcal: 120, serving: { label: "1 apple-juice bottle (8 fl oz)", quantity: { unit: ml, amount: 240 } } } }

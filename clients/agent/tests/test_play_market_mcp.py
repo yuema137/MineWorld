@@ -92,13 +92,15 @@ def market_g(root: Path, *, crowns: bool = False) -> Path:
         "holdings: { candle: 1, flowers: 2 }",
     )
     _edit(
-        grace, "economy: { wallet: 200000 }", "economy: { wallet: 200000, asks: { flowers: 450 } }"
+        grace,
+        "economy: { wallet: 2500000 }",
+        "economy: { wallet: 2500000, asks: { flowers: 450 } }",
     )
     _append(grace, "notices: { subscribe: [news.daily, prices.ingredients] }\n")
     _edit(
         world / "organizations" / "corner-store.yaml",
-        "    prices: { apple: 55, bread: 130, milk: 45, juice: 40 }\n",
-        "    prices: { apple: 55, bread: 130, milk: 45, juice: 40 }\n    keepers: [felix]\n",
+        "    prices: { apple: 79, bread: 267, milk: 155, juice: 83 }\n",
+        "    prices: { apple: 79, bread: 267, milk: 155, juice: 83 }\n    keepers: [felix]\n",
     )
     _with_notices(world, "posture", NOTICES.format(news="visitor", prices="felix"))
     if crowns:
@@ -284,7 +286,9 @@ async def _buys_from_both(
     every = await _every_offer(session, transcript, handle, view)
     grace_ref = _person(view, "Grace")["ref"]
     coffee = next(
-        o for o in every if o["action_type"] == "buy" and o["item_name"]["text"] == "Coffee"
+        o
+        for o in every
+        if o["action_type"] == "buy" and o["item_name"]["text"] == "Coffee (black)"
     )
     flowers = next(o for o in every if o["action_type"] == "buy" and o["target"] == grace_ref)
     wallet = view["me"]["wallet"]["minor"]
@@ -305,7 +309,7 @@ async def _buys_from_both(
         == wallet - coffee["price"]["minor"] - flowers["price"]["minor"]
     )
     held = {c["name"]["text"]: c["count"] for c in after["me"]["holdings"] if c.get("name")}
-    assert held.get("Coffee") == 1 and held.get("Flowers") == 1, held
+    assert held.get("Coffee (black)") == 1 and held.get("Flowers") == 1, held
 
     inspected = await call(session, transcript, "inspect", {"handle": handle, "ref": grace_ref})
     components = {c["component"] for c in inspected["components"]}

@@ -68,16 +68,46 @@ fn read(pack: &Path) -> Result<WorldPack, mineworld_worldpack::PackError> {
     WorldPack::read_with(pack.to_path_buf(), &roots)
 }
 
+/// The genesis `funded` balance of `holder` in the pack at `pack`.
+fn genesis_of_visitor(pack: &Path, holder: u64) -> u64 {
+    read(pack)
+        .expect("reads")
+        .load(mineworld_contracts::WorldTime::EPOCH)
+        .expect("loads")
+        .genesis()
+        .iter()
+        .filter_map(market::market_fact)
+        .find_map(|fact| match fact {
+            market::MarketFact::Funded { holder: who, balance } if who.raw() == holder => Some(balance),
+            _ => None,
+        })
+        .expect("the holder is funded")
+}
+
 /// E3: both food-energy copies — two currencies, two daily uses — run two days through the real
 /// controllers: people buy and eat, every sale is atomic (price, item and payment move together), the
 /// pack states only its genesis facts, and the reserve is never read back as money.
+///
+/// FE-b NE-3: the real Market Town too, whose visitor starts with USD 10,000 (1 000 000 ¢).
 #[test]
 fn two_food_energy_worlds_buy_and_eat_through_the_real_owners() {
-    for (name, copy) in [
+    let real = market::Town::read(Path::new(MARKET_TOWN));
+    let visitor = real.id("visitor").raw();
+    let mut packs: Vec<(&str, headless::Scratch)> = [
         ("food-energy-dollars", DOLLARS),
         ("food-energy-shells", SHELLS),
-    ] {
-        let pack = food_energy(name, Path::new(MARKET_TOWN), copy);
+    ]
+    .into_iter()
+    .map(|(name, copy)| (name, food_energy(name, Path::new(MARKET_TOWN), copy)))
+    .collect();
+    let reference = fresh("food-energy-market-town").within("market-town");
+    market::copy_tree(Path::new(MARKET_TOWN), &reference);
+    packs.push(("food-energy-market-town", reference));
+    for (name, pack) in &packs {
+        if *name == "food-energy-market-town" {
+            let funded = genesis_of_visitor(pack, visitor);
+            assert_eq!(funded, 1_000_000, "the visitor starts with USD 10,000");
+        }
         let saves = fresh(&format!("{name}-save"));
         let save = saves.join("world");
         run_pack(&pack, 5, 2, Some(&save));
@@ -110,17 +140,30 @@ fn two_food_energy_worlds_buy_and_eat_through_the_real_owners() {
 
 /// E4: a food-energy world run one day and resumed to two is the world run two days straight — the
 /// same facts byte for byte; no regrant, no duplicate meal, no wall-time drain.
+/// FE-b NE-5 on the real Market Town too: the save after day 1 holds purchases, meals, reserves mid-way
+/// through their drain and people asleep, and resuming it is the same history.
 #[test]
 fn a_food_energy_world_resumed_has_the_history_of_one_never_stopped() {
-    let pack = food_energy("food-energy-resume", Path::new(MARKET_TOWN), DOLLARS);
-    let saves = fresh("food-energy-resume-saves");
-    let straight = saves.join("straight");
-    run_pack(&pack, 9, 2, Some(&straight));
-    let split = saves.join("split");
-    run_pack(&pack, 9, 1, Some(&split));
-    let resumed = run_pack(&pack, 9, 2, Some(&split));
-    assert!(resumed.contains("resumed"), "{resumed}");
-    Tables::read(&split).assert_same_history(&Tables::read(&straight), "food-energy resume");
+    let copy = food_energy("food-energy-resume", Path::new(MARKET_TOWN), DOLLARS);
+    for (name, pack) in [("copy", &*copy), ("market-town", Path::new(MARKET_TOWN))] {
+        let saves = fresh(&format!("food-energy-resume-saves-{name}"));
+        let straight = saves.join("straight");
+        run_pack(pack, 9, 2, Some(&straight));
+        let split = saves.join("split");
+        run_pack(pack, 9, 1, Some(&split));
+        let day_one = facts(&split);
+        assert!(
+            count(&day_one, "sold") > 0 && count(&day_one, "items-consumed") > 0,
+            "{name}: the day-1 save holds purchases and meals"
+        );
+        assert!(
+            count(&day_one, "fell-asleep") > 0,
+            "{name}: and somebody asleep"
+        );
+        let resumed = run_pack(pack, 9, 2, Some(&split));
+        assert!(resumed.contains("resumed"), "{name}: {resumed}");
+        Tables::read(&split).assert_same_history(&Tables::read(&straight), "food-energy resume");
+    }
 }
 
 /// E1 (configuration half): the loader refuses each model contradiction naming the file, the owner's
@@ -248,19 +291,27 @@ fn contradictory_authored_genesis_stops_the_binary_with_owner_code_subject_and_f
     }
 }
 
-/// E5: the reference Market Town (unitless) still reads and loads, its people unitless.
+/// E5: a unitless world (Commute Town, which FE-b leaves unitless) still reads and loads, its people
+/// unitless; Market Town, food-energy since FE-b, loads with every person on the kcal reserve.
 #[test]
 fn the_unitless_reference_world_is_unchanged() {
-    let pack = read(Path::new(MARKET_TOWN)).expect("reads");
-    let loaded = pack
-        .load(mineworld_contracts::WorldTime::EPOCH)
-        .expect("loads");
-    let world = loaded.world();
-    let unitless = world
-        .read()
-        .components::<mineworld_needs::Needs>()
-        .all(|(_, needs)| matches!(needs.hunger(), mineworld_needs::Hunger::Unitless(_)));
-    assert!(unitless, "every Market Town person is unitless");
+    for (world, food_energy) in [(COMMUTE, false), (MARKET_TOWN, true)] {
+        let pack = read(Path::new(world)).expect("reads");
+        let loaded = pack
+            .load(mineworld_contracts::WorldTime::EPOCH)
+            .expect("loads");
+        let people: Vec<bool> = loaded
+            .world()
+            .read()
+            .components::<mineworld_needs::Needs>()
+            .map(|(_, needs)| matches!(needs.hunger(), mineworld_needs::Hunger::Unitless(_)))
+            .collect();
+        assert!(!people.is_empty(), "{world}: people have needs");
+        assert!(
+            people.iter().all(|unitless| *unitless != food_energy),
+            "{world}: every person on one model (food energy: {food_energy})"
+        );
+    }
 }
 
 /// The needs configured fact as an earlier build stated it: schema 1, with neither food-energy

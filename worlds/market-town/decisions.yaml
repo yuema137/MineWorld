@@ -1,0 +1,16 @@
+# Market Town's decision list (`docs/MODULE_SPEC.md` §4.1, ARC-84, ARC-85): which model decides each seat,
+# and with which parameters. Every seat runs `rule`, the paced rule controller, as without this file.
+#
+# One parameter differs from the defaults (FE-b Q-FEb-1, operator ruling 2026-11-28, option A): nobody buys
+# by chance. A rule-driven resident then buys only food, only when hungry, one serving at a time, so money
+# is provably enough: the visitor's USD 10,000 lasts at least to day 312 and every jobless resident's
+# USD 25,000 at least to day 780 (pr-fe-b-market-town-food-content.md §5.2). The cost: residents never buy
+# coffee, tea or newspapers by themselves; players still do. A per-day chance budget is the planned
+# follow-up (option C).
+#
+# `--decisions FILE` replaces this file, and a `motivated` or LM seat decides for itself: the guarantee
+# covers this file's rule seats only (Q-FEb-7).
+models:
+  rule:
+    parameters:
+      needs: { chance_spend_permille: 0 }

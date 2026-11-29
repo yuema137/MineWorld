@@ -438,7 +438,7 @@ async fn an_observer_in_the_cafe_is_disclosed_the_catalogue_of_kinds() {
         ("bread", "food", "Bread"),
         ("cake", "food", "Cake"),
         ("candle", "goods", "Candle"),
-        ("coffee", "drink", "Coffee"),
+        ("coffee", "drink", "Coffee (black)"),
         ("croissant", "food", "Croissant"),
         ("flowers", "goods", "Flowers"),
         ("juice", "drink", "Juice"),
@@ -451,7 +451,7 @@ async fn an_observer_in_the_cafe_is_disclosed_the_catalogue_of_kinds() {
         ("scarf", "goods", "Scarf"),
         ("soap", "goods", "Soap"),
         ("soup", "food", "Soup"),
-        ("tea", "drink", "Tea"),
+        ("tea", "drink", "Tea (plain)"),
         ("umbrella", "goods", "Umbrella"),
     ];
     let pack = town("market-town");

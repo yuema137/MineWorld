@@ -3,5 +3,9 @@
 # it makes this kind one the town's systems may hold and give. A file without it is an inert entity.
 tags: [food, fruit]
 item: { category: food, name: Apple }
-# What eating one does to hunger (`needs` section, ARC-285; step-35 §5.5, pr-s35-nd §2.3).
-needs: { nourishment: { hunger: 200 } }
+# What eating one whole serving gives (`needs` section in the food-energy model; FE-a §3.2, FE-b design §3).
+# One inventory unit is one whole serving. Sources and status: .structured-coding/plans/mvp0/pr-fe-b-market-town-food-content.md §3.
+# kcal: USDA FDC 171688 "Apples, raw, with skin" 52 kcal/100 g x small (149 g) = 77.5 -> 77.
+# Price (store): Target "Gala Apple - each" $0.79, read 2026-11-23 and 2026-11-28. Status: Sourced -
+# national online, no store.
+needs: { nourishment: { energy_kcal: 77, serving: { label: "1 small Gala apple", quantity: { unit: g, amount: 149 } } } }

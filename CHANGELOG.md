@@ -21,6 +21,12 @@ First pre-alpha. Packaged clients for macOS, Windows and Linux are not yet publi
 
 ### Changed
 
+- Market Town eats real food: hunger is a 2000 kcal/day reserve, each food carries its kcal per whole
+  serving, and prices are dated US observations (a $8.00 grilled cheese of 520 kcal, a $2.67 loaf of
+  1 508 kcal; black coffee and plain tea are 0 kcal). Residents buy food only when hungry and nothing by
+  chance, so coffee, tea and newspapers are bought by players. The visitor starts with $10,000 and no
+  income (about 325 days of café food); jobless residents have $25,000; Alice, Felix and Ivan earn $17.75 an
+  hour. Market Town saves from before this change do not load; start a new world (FE-b, #PR).
 - On macOS the packaged clients render through Vulkan (MoltenVK) instead of Godot's Metal driver. A first
   launch with a cold shader cache now reaches the 3D first view in about 47 s instead of about 164 s; the
   picture is unchanged (`DEP-164`, #569).

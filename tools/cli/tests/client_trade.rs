@@ -108,8 +108,8 @@ impl Variant {
         );
         edit(
             &grace,
-            "economy: { wallet: 200000 }",
-            "economy: { wallet: 200000, asks: { flowers: 450 } }",
+            "economy: { wallet: 2500000 }",
+            "economy: { wallet: 2500000, asks: { flowers: 450 } }",
         );
         // Grace waits 1 m north of the visitor in the café, so the drive need not walk; 1 m east
         // would stand her inside the window bench's solid (`bodies-in-solid`).
@@ -143,8 +143,8 @@ impl Variant {
         );
         edit(
             &ivan,
-            "economy: { wallet: 200000 }",
-            "economy: { wallet: 200000, asks: { umbrella: 12500 } }",
+            "economy: { wallet: 1000000 }",
+            "economy: { wallet: 1000000, asks: { umbrella: 12500 } }",
         );
         v
     }
@@ -339,7 +339,7 @@ async fn buying_from_grace_and_a_refused_row_is_still_sent() {
     let poor = Variant::crown("trade-e4-poor");
     edit(
         &poor.dir.join("people/visitor.yaml"),
-        "economy: { wallet: 200000 }",
+        "economy: { wallet: 1000000 }",
         "economy: { wallet: 100 }",
     );
     let save = SaveDir::new("trade-e4-poor");

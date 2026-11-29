@@ -155,7 +155,9 @@ pub fn food_energy(name: &str, world: &Path, copy: FoodEnergyCopy) -> Scratch {
             let rewritten: Vec<String> = text
                 .lines()
                 .map(|line| {
-                    if line == "needs: {}" {
+                    // A person in any form — `needs: {}`, unitless levels, or a food-energy world's
+                    // own form (Market Town since FE-b) — restated at this copy's initial reserve.
+                    if directory == "people" && line.starts_with("needs:") {
                         people += 1;
                         format!(
                             "needs: {{ food_energy: {{ initial_kcal: {} }} }}",
@@ -164,6 +166,12 @@ pub fn food_energy(name: &str, world: &Path, copy: FoodEnergyCopy) -> Scratch {
                     } else if let Some(item) = energy_item(line) {
                         items += 1;
                         item
+                    } else if directory == "items"
+                        && line.starts_with("needs: { nourishment: { energy_kcal: ")
+                    {
+                        // Already kcal per serving (Market Town since FE-b): kept as authored.
+                        items += 1;
+                        line.to_owned()
                     } else {
                         line.to_owned()
                     }
