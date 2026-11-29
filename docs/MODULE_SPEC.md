@@ -160,6 +160,22 @@ entities/attributes-matraix/    an optional backend pack, not installed by defau
   it, and its contents — the verbatim import, the overlay, the licence exclusions, its masks and mapping — are
   recorded in `DEP-66`.
 
+*Note 2026-11-28 (S30-h1; `DEP-69`).* The optional pack as built:
+
+```text
+entities/attributes-matraix/    id attributes-matraix (the namespace); backend id matraix; license MIT
+  pack.yaml  LICENSE  NOTICE  CITATION.cff  README.md
+  .optional.yaml                the words it owns, the paths that may name them, its declared checks
+  .upstream/                    upstream's dimensions.json and six label packs, byte for byte (never loaded)
+  .tools/                       import.py (offline, standard library), overlay.yaml, test_import.py
+  .checks/                      fixture worlds and expected outputs of the declared checks
+  backends/matraix.yaml         generated: keeps, mapping, upstream provenance
+  attributes/<category>.yaml    generated: 42 files, 1,240 declarations
+  masks/matraix-core-100.yaml   generated: the default mask, 38 entries
+  mappings/matraix.yaml         generated: 27 views of built-ins
+  populations/matraix-{world,core-100}-priors.yaml   generated from the upstream graph (not committed)
+```
+
 ---
 
 # 3. System Pack
@@ -1819,6 +1835,23 @@ not a load refusal).
 | `sampling` | the modes it supports, from the engine's closed list: `profile` (§ "Population profiles") and, optionally, `log-linear` (a backend-supplied factor model executed by MineWorld's engine in fixed point) | `UnsupportedSampling { backend, mode }` |
 | `provenance` | upstream source, version, commit and file digests | `ProvenanceMismatch { file, expected, found }` (CI re-verifies) |
 | `mapping` | how the built-in ids that Systems and consumers read are provided under this backend: a `derived` view per built-in, value by value, in `mappings/` | `MissingUnderBackend { attribute, backend }`, at the reader's install |
+
+*Note 2026-11-28 (S30-h1, `ARC-126`'s note of this date; supersedes item (a)'s "`mapping` present is
+`BackendMalformed`" and "`provenance` other than `{ source: mineworld }`", kept above for the record).* The contract
+adds two fields. **`keeps: [<core id>]`** — `core` attributes a foreign backend leaves in the composed catalogue as
+MineWorld declares them, with their derivation sources (D-e-1); each must be one the backend would otherwise
+remove, and not also a mapping target (`BackendMalformed { field: keeps }`). **`mapping: <stem>`** names
+`mappings/<stem>.yaml` (`format: 1`, `backend`, `views: { <core id>: { from: <backend attribute>, values: { <source
+value>: <target value> } } }`); under that backend each view puts back the removed target with its own declaration,
+`mutability: derived` and the derivation **`map`**, computed per read and never stored or stated. Refused by name at
+load: `MappingTargetNotRemoved`, `MappingTargetOwned`, `MappingSourceUnknown`, `MappingKind` (source `category` or
+`level`; target `category`, `level` or `flag`), `MappingUncovered`, `MappingValueUnknown`, `MappingWidens` (a view is
+never wider than its source), `DuplicateAttribute`. A masked-out source leaves its view absent, and `attributes
+backends` lists each view as provided or not. **`provenance`** is `{ source: mineworld }` or the upstream shape
+`{ source, version, commit (40 hex), files: { <path>: <64-hex SHA-256> } }`, checked for shape at load; the digests,
+and `version`/`license` against `pack.yaml`, are checked by the pack's own import check (`ProvenanceMismatch`
+there), since the loader never reads `.upstream/`. A profile may not name what the world's mask leaves out, so a
+backend that ships priors ships one profile per mask.
 
 - **No backend runs code.** A backend is data, executed by the model crate's engine; a new sampling mode is a
   model-crate change, reviewed as such.
