@@ -7,7 +7,7 @@
 //! (only a `--solo` world may), the scale `GET /admin/clock` reports after a restart, `welcome.took_over`,
 //! and the wallet and holdings a seat's own observation discloses. The stub does what needs the
 //! capability, which never leaves its memory; it records only status codes and scales.
-use super::living::{http, join, until};
+use super::living::{http, join, leave, until};
 use super::*;
 
 pub const PROBE: &str = "MINEWORLD_LAUNCH_SOLO_PROBE";
@@ -87,10 +87,7 @@ fn consume_own(address: &str, seat: &str, invite: &str) {
             result["result"]["accepted"].is_object(),
             "consuming accepted: {result}"
         );
-        socket
-            .send(Message::Text(json!({"t":"leave"}).to_string().into()))
-            .await
-            .unwrap();
+        leave(socket).await;
     });
 }
 
@@ -122,10 +119,7 @@ fn self_view(address: &str, seat: &str, invite: &str) -> (Value, Value) {
                 .unwrap_or_else(|| panic!("its own {kind} is disclosed to the seat"))
         };
         let owned = json!({"wallet": pick("wallet"), "holdings": pick("holdings")});
-        socket
-            .send(Message::Text(json!({"t":"leave"}).to_string().into()))
-            .await
-            .unwrap();
+        leave(socket).await;
         (welcome["took_over"].clone(), owned)
     })
 }
