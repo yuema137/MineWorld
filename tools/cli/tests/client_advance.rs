@@ -1,0 +1,210 @@
+//! N2-C4 (pr-nightlife §6, Gate2): the 2D reference client sleeps until morning by the world's own
+//! `sleep-until` offer and asks the host to run the night through the shared host module
+//! (`clients/shared/HOST.md` §3.7) — against the real binary, a `--solo` Market Town with every other Person
+//! hosted. The oracle is the server's own admin status and clock, never the client's report alone.
+//!
+//! The admin token reaches the client process only (`Drive::start_env`), as a launcher hands it (§6).
+//!
+//! ```text
+//! cargo test -p mineworld-cli --test client_advance -- --ignored --test-threads=1   (needs Godot 4.7)
+//! ```
+
+mod godot2d;
+mod headless;
+mod support;
+
+use std::time::{Duration, Instant};
+
+use godot2d::worlds::steps_file;
+use godot2d::{Drive, MARKET_TOWN, World, passed, tagged};
+use serde_json::{Value, json};
+use support::{Client, SaveDir, admin};
+
+const TOKEN: &str = "client-advance-token-3c9a";
+/// 23:00 on day 0, and 07:00 the next morning.
+const ELEVEN_PM: i64 = 23 * 3_600;
+const NEXT_SEVEN: i64 = 31 * 3_600;
+
+/// A `--solo` Market Town with every other Person hosted, its day run fast until 23:00 (a solo world may), then
+/// the ordinary 12×.
+async fn night_town(save: &SaveDir) -> World {
+    let world = World::start(
+        &[
+            "server",
+            MARKET_TOWN,
+            "--town",
+            "--solo",
+            "--save",
+            save.path(),
+            "--admin-token",
+            TOKEN,
+            "--time-scale",
+            "3600",
+        ],
+        None,
+    )
+    .await;
+    let deadline = Instant::now() + Duration::from_secs(60);
+    while world.status().await["at"].as_i64().expect("at") < ELEVEN_PM {
+        assert!(Instant::now() < deadline, "the day did not pass");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    let slowed = admin(
+        world.address,
+        "POST",
+        "/admin/clock",
+        Some(TOKEN),
+        r#"{"time_scale": 12}"#,
+    )
+    .await;
+    assert_eq!(slowed.status, 200, "{:?}", slowed.body);
+    world
+}
+
+/// The steps to bed: awake first if Carol's controller had put her to sleep, then the offer, as a player.
+fn to_bed() -> Vec<Value> {
+    vec![
+        json!({ "open": "self" }),
+        json!({ "choose": { "action_type": "wake" }, "optional": true }),
+        json!({ "await": { "offered": { "action_type": "sleep-until" } } }),
+        json!({ "open": "self" }),
+        json!({ "choose": { "action_type": "sleep-until" } }),
+    ]
+}
+
+async fn run(world: &World, name: &str, steps: Vec<Value>) -> Vec<String> {
+    let dir = mineworld_test_support::scratch!(empty name);
+    let path = steps_file(&dir, &Value::Array(steps));
+    let arguments = ["--drive=steps".to_owned(), format!("--steps={path}")];
+    let borrowed: Vec<&str> = arguments.iter().map(String::as_str).collect();
+    let drive = Drive::start_env(
+        world.address,
+        "carol",
+        &borrowed,
+        &[("MINEWORLD_ADMIN_TOKEN", TOKEN)],
+    );
+    let (status, lines) = drive.finish().await;
+    assert!(status.success() && passed(&lines), "the drive passes");
+    lines
+}
+
+/// The server's status of the operation the client started.
+async fn server_status(world: &World, advance: &Value) -> Value {
+    let operation = advance["operation"].as_str().expect("an operation id");
+    let answer = admin(
+        world.address,
+        "GET",
+        &format!("/admin/advance/{operation}"),
+        Some(TOKEN),
+        "",
+    )
+    .await;
+    assert_eq!(answer.status, 200, "{:?}", answer.body);
+    answer.body
+}
+
+async fn clock(world: &World) -> Value {
+    admin(world.address, "GET", "/admin/clock", Some(TOKEN), "")
+        .await
+        .body
+}
+
+/// Sleep → advance → morning: the client shows the run (the asleep panel's row and "Stop fast-forward"),
+/// the server ends it `woke` no later than the alarm, and the day length is the one before the night.
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_advance -- --ignored"]
+async fn the_2d_client_sleeps_until_morning_and_the_night_runs_fast() {
+    let save = SaveDir::new("client-advance-morning");
+    let world = night_town(&save).await;
+    let started = Instant::now();
+    let mut steps = to_bed();
+    steps.extend([
+        json!({ "advance": "running" }),
+        json!({ "advance": "ended" }),
+    ]);
+    let lines = run(&world, "client-advance-morning", steps).await;
+    let advances = tagged(&lines, "ADVANCE ");
+    assert!(
+        advances[0]["ran"] == json!(true) && advances[0]["stop_shown"] == json!(true),
+        "running, with its panel row and stop button: {advances:?}"
+    );
+    let ended = advances.last().expect("an end");
+    assert_eq!(ended["outcome"], json!("woke"), "{ended}");
+    let status = server_status(&world, ended).await;
+    assert_eq!(status["outcome"], json!("woke"), "{status}");
+    let after = clock(&world).await;
+    let at = after["at"].as_i64().expect("at");
+    assert!(
+        at > 24 * 3_600 && at <= NEXT_SEVEN + 120,
+        "the morning (or an earlier wake), never past the alarm: {at}"
+    );
+    assert_eq!(after["time_scale"], json!(12), "day length unchanged");
+    assert_eq!(after["paused"], json!(false));
+    eprintln!(
+        "night to {at} in {:?} wall, client included",
+        started.elapsed()
+    );
+}
+
+/// "Stop fast-forward": the server ends it `cancelled` and submits nothing — the player is still asleep — and
+/// the player then gets up through their own `wake` offer.
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_advance -- --ignored"]
+async fn the_2d_client_stops_the_fast_forward_and_stays_asleep() {
+    let save = SaveDir::new("client-advance-cancel");
+    let world = night_town(&save).await;
+    // Pressed the moment it runs: a whole night takes about a wall second.
+    let mut steps = vec![json!({ "advance": "arm_stop" })];
+    steps.extend(to_bed());
+    steps.extend([
+        json!({ "advance": "ended" }),
+        json!({ "await": { "component": "asleep", "of": "self", "present": true } }),
+        json!({ "open": "self" }),
+        json!({ "choose": { "action_type": "wake" } }),
+        json!({ "await": { "component": "asleep", "of": "self", "present": false } }),
+    ]);
+    let lines = run(&world, "client-advance-cancel", steps).await;
+    let advances = tagged(&lines, "ADVANCE ");
+    let ended = advances.last().expect("an end");
+    // The alarm may beat the stop on a fast machine; only a cancelled end is this test's evidence.
+    assert_eq!(ended["outcome"], json!("cancelled"), "{advances:?}");
+    let status = server_status(&world, ended).await;
+    assert_eq!(status["outcome"], json!("cancelled"), "{status}");
+    assert_eq!(clock(&world).await["time_scale"], json!(12));
+}
+
+/// Q-L4 A: another connected controller — a second client on Bob — and the advance is refused by name; the
+/// player sleeps at the ordinary pace and nothing is recorded.
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_advance -- --ignored"]
+async fn a_second_client_makes_the_fast_forward_unavailable_by_name() {
+    let save = SaveDir::new("client-advance-second");
+    let world = night_town(&save).await;
+    let mut bob = Client::connect(world.address).await;
+    let _ = bob.join("bob").await;
+    let mut steps = to_bed();
+    steps.extend([
+        json!({ "await": { "component": "asleep", "of": "self", "present": true } }),
+        json!({ "advance": "ended" }),
+    ]);
+    let lines = run(&world, "client-advance-second", steps).await;
+    let ended = tagged(&lines, "ADVANCE ").pop().expect("an answer");
+    assert_eq!(ended["state"], json!("unavailable"), "{ended}");
+    assert_eq!(
+        ended["message"],
+        json!("ui.night.unavailable.other_controller_connected")
+    );
+    let unknown = admin(
+        world.address,
+        "GET",
+        &format!(
+            "/admin/advance/{}",
+            ended["operation"].as_str().expect("an id")
+        ),
+        Some(TOKEN),
+        "",
+    )
+    .await;
+    assert_eq!(unknown.status, 404, "a refused start records nothing");
+    drop(bob);
+}

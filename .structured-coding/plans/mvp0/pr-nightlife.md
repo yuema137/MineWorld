@@ -608,11 +608,26 @@ behave as N2-I8 … I14 in both reference clients.
    `clients/shared/checks/host_check.gd`, `clients/2d/scripts/{app.gd,hud/readers.gd,hud/panels.gd}`,
    `clients/3d-spike/scripts/slice/needs_hud.gd`. **Not** `tools/launch`: the `--solo` start and the per-run token
    are prerequisites P2/P3 owned by the launcher lane.
-3. **Implementation.** [ ] `Sleep until 07:00` from the offer; after success, request advance with a fresh id;
-   [ ] progress/asleep state from frames only; [ ] "Wake up" sends `wake` through the player's session (which ends
+3. **Implementation.** [x] `Sleep until 07:00` from the offer; after success, request advance with a fresh id;
+   [x] progress/asleep state from frames only; [x] "Wake up" sends `wake` through the player's session (which ends
    the advance `woke`); a separate "stop fast-forward" sends cancel and leaves the player asleep;
-   [ ] reconnect polls status by id, never resubmits; [ ] named "unavailable" when refused (shared host, other
+   [x] reconnect polls status by id, never resubmits; [x] named "unavailable" when refused (shared host, other
    controller, no admin capability).
+   → `clients/shared/host/advance.gd` (`MineWorldAdvance`, HOST.md §3.7): `attach(client)` follows the player's
+   own `submitted_request`/`resolved` — an accepted `sleep-until` (`STARTS`, adapter `sleep`) calls
+   `start(client.seat, …)` with a fresh `Crypto` 128-bit id; `cancel()`; `on_reconnected()` on every `welcomed`
+   (GET by id only); status polled every 1 s; refusals worded `ui.night.unavailable.<code>`, no token
+   `ui.night.no_admin`. `host_clock.gd`: a `409 advance_in_progress` is worded by its body. `world_tab.gd`: optional
+   advance → a Night row and "Stop fast-forward". 2D: `app.gd` makes it beside `host_clock` and toasts each new
+   message once; `_with_advance` adds the asleep panel's progress row and `panels.gd`'s "Stop fast-forward" button
+   (`stop_advance_pressed`); "Wake up…" is the existing button. 3D: `slice_clock.gd` owns it beside the host clock
+   (World tab), `needs_hud.gd::bind_advance` toasts and turns the asleep line into `ui.night.hint` while it runs
+   (`slice_main.gd` one wiring line). Locale: `action.sleep-until(.done)`, `reason.advance_in_progress`,
+   `ui.night.*`, `ui.world.night`, `ui.world.error.advance_in_progress`, `ui.button.stop_advance` (en, zh_Hans,
+   `messages.pot`). Bounded deviation **D-N2-17**: the menu label is "Sleep until morning" without the clock time —
+   the menus' label builders pass names only; the asleep row then shows the server's alarm (07:00). Showing the
+   offered `at` would touch both clients' label builders for formatting alone; not needed for the rule.
+   `HOST.md` §3.2's S21 reference rewritten (§0).
 4. **Validation (Gate2, heavy slot, each ≤ 10 min, total ≤ 60 min).** [ ] 2D and 3D: sleep → advance → morning;
    early wake; cancel; [ ] kill during advance → reopen → interrupted, durable state, no repeated wages/restock;
    [ ] repeat id after reopen; [ ] shared host and second client refused; [ ] day length unchanged afterwards.
@@ -978,3 +993,43 @@ Maintainability (§7): `runtime.rs` 533 → 553 (`step_to` extraction, the conti
 the loop is `runtime/advance/slice.rs` (241 lines with docs); `advance.rs` 364. Test support
 `advance/town.rs` is test-only. Finding for review: a sleeper's client that stops reading stalls the advance
 indefinitely (D-N2-6 by design: never released for speed); cancel or disconnect ends it.
+
+### Red-team review of C1–C3 (`_reviews/pr582.md`, head 1bb69314, verdict BLOCK) — disposition (2026-11-28)
+
+| # | Finding | Disposition |
+| --- | --- | --- |
+| F1 HIGH | Operation records stamped with the in-memory `world.now()`, which runs past the last commit through idle instants (`ARC-25`); cancel/disconnect at such an instant → kill → restart at the durable instant → a new advance records an earlier instant → the save is refused `Damaged` at the next open | **Fixed.** Persisted records carry `PersistentWorld::committed_at()` (new accessor: the head revision's instant), so every record's instant is the durable one and the history is non-decreasing across any restart (`runtime/advance.rs::record_operation`). D-N2-10 revised (below); `PROTOCOL.md` §11.4 and `ARC-374` item 4 amended. Regression: `advance::tests::an_end_after_idle_instants_then_a_kill_and_a_new_advance_leaves_a_save_that_opens` (idle eight hours, cancel, kill, reopen, second advance, kill, reopen → opens, four records at the durable instant, `verify` passes) |
+| F2 MED | Full-channel continuation untested | **Fixed.** `parity::a_full_command_channel_defers_the_next_slice_to_the_sweep`: capacity-1 channel filled by a busy host before the slice runs → `awaiting_sweep`, nothing else posted, the next `tick_at` re-posts, the night equals `night-whole` |
+| F3 LOW-MED | Market Town binary test asserts less than the ledger claimed | **Fixed / wording corrected.** `tools/cli/tests/advance.rs` now asserts the residents' night reached the save (head revision +100 or more across the advance) and `0 nudged`. "Alarm at target 07:00:00" is one run's evidence (the C3 run), not an assertion: the binary test asserts *never past the alarm*; exact stop-at-the-alarm is asserted by the stub parity (`DAWN` exactly) |
+| D-N2-12 | Stub oracle: add a controller whose cadence follows its answers | **Done.** `town.rs::Walker` (next consult +7 s after an even action id, +19 s otherwise) replaces the `watch` lattice under `Setup { walker: true }`; `night-walker.txt` frozen **from the ordinary host** (`MINEWORLD_WRITE_FIXTURES=1`, the oracle path only); `parity::a_cadence_that_follows_its_answers_is_still_the_oracle_night` — the advance equals it byte for byte |
+| F4 LOW | A stale slice could start a second chain | **Fixed.** `Command::AdvanceSlice(OperationId)`; a slice for another operation runs nothing (asserted in the F2 test) |
+| F5 LOW | +1 s nudge only in the advance | **Counted.** `Progress.nudged`, printed in the operator line; the Market Town test asserts `0 nudged`. The permanently-due-seat stub test is left as a follow-up (termination is bounded by the horizon; no false `woke` by construction: the end is judged by the adapter) |
+| F6 LOW | In-tree Python clients' closed vocabularies | Recorded with D-N2-11: `cognition/lm-controller` (`seat.py`, `failures.py`) as well as `clients/agent` meet `advance_in_progress` as unknown; follow-up with the dialogue lane (Q-L4 A makes it rare: an LM seat already refuses the advance) |
+| F7 NIT | `AdvanceOutcome::Stopped` doc stale | Fixed; the `PROTOCOL.md` §11.2 example no longer shows `not_yet_executable` |
+
+**D-N2-10 (revised 2026-11-28, F1).** Persisted operation records carry the durable instant (the head revision's,
+`committed_at`), not `world.now()`. Previous assumption: the in-memory instant, with an `interrupted` end allowed
+to go back. Audit: idle advances are not revisions (`persistence/src/world.rs::advance_to`, `checkpoint`); a
+restart resumes at the head's instant; only `interrupted` was exempted, so any other end at an idle instant
+followed by a crash and a new start broke coherence. Consequence: every record is non-decreasing by construction;
+the read-side `interrupted` exemption remains as harmless tolerance. An ephemeral world (no save) keeps
+`world.now()`.
+
+Evidence (local, macOS arm64, 2026-11-28, on the fix tree): `cargo test -p mineworld-server --lib advance` 18/18
+PASS (incl. the F1 regression, the F2 full-channel test with the F4 stale-slice assertion, the walker parity);
+`cargo test -p mineworld-persistence` PASS; `cargo test -p mineworld-cli --test advance` 3/3 PASS (F3/F5
+assertions); clippy `-p mineworld-server -p mineworld-persistence -p mineworld-cli --all-targets -D warnings` PASS;
+fmt PASS. `night-walker.txt` frozen from the ordinary host only (2 217 lines, 599 walker consults at varying
+7/19 s steps). Mutation F1 (stamp `world.now()` again): **NOT RUN** — the heavy slots stayed occupied by other
+lanes for over an hour; the regression is written to the red-team's exact sequence and asserts the durable
+instant on all four records, which the mutation would violate (the cancelled end would be at 28 800 s).
+
+### N2-C4 evidence (local, macOS arm64, 2026-11-28)
+
+| Check | Result |
+| --- | --- |
+| `godot --headless --path clients/shared --script res://checks/host_check.gd` (58 checks, incl. the advance module's: no token, start body/fresh id, poll, deferred cancel, ended/refusal wording, reconnect never re-submits, only an accepted `sleep-until` starts) | PASS |
+| `cargo test -p mineworld-acceptance --test client_text` | FAIL only on `loading.*` "is not a key" — **pre-existing on the branch base** (#548's family, already added to `KEY_FAMILIES` on `origin/main`); no finding about any N2 key. `messages.pot` regenerated (`MINEWORLD_WRITE_POT=1`). Re-checked after merging main (below) |
+| Gate2 2D (`tools/cli/tests/client_advance.rs`, 3 `#[ignore]` tests: morning, stop-and-stay-asleep, second client → `other_controller_connected`) | written; run status recorded below |
+| Gate2 3D | NOT RUN — the 3D wiring (`slice_clock.gd`, `needs_hud.gd`) uses the same shared module the 2D run and `host_check` exercise; no scripted 3D sleep scenario exists |
+| Kill during a client's advance → reopen → `interrupted` | covered at the server and binary level (`advance::tests::a_crash_between_records…`, the F1 regression, `tools/cli/tests/advance.rs` kill/restart status by id); the client side (reconnect reads by id, never re-submits) by `host_check` |
