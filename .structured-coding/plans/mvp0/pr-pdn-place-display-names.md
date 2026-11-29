@@ -122,9 +122,14 @@ type, but no shipped person uses it (§9 OQ-5).
 A new fact, `place-named`, owned by `naming`:
 
 ```text
-place-named   { place: PlaceId, name: Name, forms: { Locale: Name } }   public, about the place
+place-named   { place: PlaceId, name: Name, forms: { Locale: Name } }   system-internal, about the place
               forms omitted from the bytes when empty
 ```
+
+*Corrected 2026-11-29 (#588 review M-1; §7 F-4).* This line first said "public", which contradicted §3
+constraint 4 and AC-PDN-2: a public fact reaches every observer through the perceived stream, a third route.
+`place-named` is system-internal, as section-seeded `economy` and `attributes` facts are; `Locale` is
+`mineworld-authoring`'s (§7 F-5).
 
 `named` (persons) is unchanged byte for byte, so every existing save's person facts and the 300-day digests
 of worlds without place names are unchanged (§9 OQ-2 compares one generalised fact).
@@ -395,6 +400,26 @@ all C4 content, goldens and baselines.
   calls `form_for` directly.
 - F-3. `PlaceLine.name` serialized `"name": null` on every place line and pushed the agent page-budget test
   over (`test_notices_view` 64-byte names). Fixed with `exclude_if`, as the view's other optional fields.
+- F-4 (red-team review of 32b1519c, M-1). Previous assumption: §4.2 declared `place-named` public, and the
+  implementation followed it. Audit: `presence::audience::admits` delivers a Public fact to every observer,
+  so the perceived stream, its resume backfill and `mineworld perceived` gave every seat every place's name
+  and forms, which is a third route that §3 constraint 4 and AC-PDN-2 forbid. `place_names.rs` checked only
+  components, so it missed this. Correction: `place-named` is `Visibility::SystemInternal`. Validation:
+  `tests/places.rs` `no_observer_perceives_a_place_named_fact` (`perceived_by`) and `place_names.rs` now
+  also asserts that no `observation.events` entry is a `place-named` fact. Consequence: fact counts are
+  unchanged, so the 30-day goldens stand, but journal and sealed digests move. Every world's baseline is
+  re-recorded in one pass after #551.
+- F-5 (review M-2; R-PDN-k-1). S30-k1 (#580) merged first with `mineworld_authoring::Locale`. PDN now
+  uses it. `mineworld_naming::Locale` and `InvalidLocale` are removed, so `es_419` is now accepted. The
+  selection rule lives in one place per language: Rust `Locale::matching`, which `Locale::select` reuses
+  after its English short-circuit; GDScript `clients/protocol/mineworld/locale.gd`, used by `form_for` and
+  `MineWorldAttributes.reading`; Python `mineworld_sdk.locale.matching`, used by `door_names.form` and
+  `attributes.reading`. All three are held to `authoring/tests/fixtures/locale-selection.json`. That golden
+  includes the trap: an English reader of a non-English default gets the `en` form. Recorded in ARC-363.
+- F-6 (review L-1 to L-5). The 3D probe now also prints DOOR_LABELS in zh_Hans, and the test checks both.
+  The place-name parser moved to `tools/cli/tests/support/names.rs`. The owner-side refusal for an Item
+  subject is tested again. The `door-names` table carries movement's comment. The 17-forms refusal asserts
+  its position. Existing debt, not fixed here: the 3D café sign art hard-codes "THE DAILY BEAN" (follow-up issue #599).
 - D-1. The long form is a named struct `NameWithForms`, not an anonymous enum variant, so the generated
   section reference names its type (it rendered as an empty heading).
 - D-2. Social Café carries the same zh_Hans forms as Market Town: ARC-35 check 3 requires Market Town's
