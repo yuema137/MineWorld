@@ -812,6 +812,11 @@ stdlib only; registered with the scripts' self-tests in `fast` (`scripts/ci_laye
   --seat ben` is refused by the 2D client: `FAR_FIELD_WORLD_UNKNOWN: no world key` (run 46127041129, Linux and macOS).
   A reader's own world (Corner Shop) has no far field. Owner decision: give reader-made worlds a default far field the
   client accepts, or have 06.3 pass a `--world-key` that has one. Until then the cold-start check stays red at 06.3.
+  Audit, 2026-11-28 (coordinator asked for a guide-only fix under QON-4): no reusable setting-type far field exists.
+  The 2D far fields (`presentation/mineworld-default/2D/far_field/*.yaml`) are one per bundled world, scoped to it
+  (`scope.world`) and sourced from real places; `load_pack` takes one pack with no layering; the archetype seeds, the
+  world-local pack scaffold and the ch. 06 correction are ON-c scope (onboarding step-01 §9), pending the presentation
+  owners' review. Stopped and reported; chapter 06 unchanged.
 - **F-25g-6 (R-b):** at read time the dry run `40447534966` had `bundle (linux-x86_64)` failed and no artifact;
   B's first evidence needs a green run.
 
