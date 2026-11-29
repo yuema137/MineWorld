@@ -16,9 +16,10 @@ Contract:            pr-nightlife-contract.md "Contract N2"; endpoint = PR READY
 - N2-C2: committed (advance contract, lifecycle, durable identity; no loop).
 - N2-C3: committed; PR opened for red-team on C1–C3.
 - Red-team #582 (BLOCK, F1–F7 + D-N2-12): fixed in 4ced0043 (disposition in pr-nightlife.md §12).
-- N2-C4: committed d930a17c + Gate2 2D test fix; Gate2 2D PASS 3/3; 3D Gate2 NOT RUN (shared module, wiring only).
-- Open: F1 mutation run (slots were busy); long records (baselines re-record + AC-S35-8) on the final head;
-  red-team review of C4; operator review. #582 still draft.
+- N2-C4: d930a17c, d92aec67, 84afe082. Gate2 6/6 PASS (2D morning/stop/second-client/kill, 3D morning/stop);
+  F1 mutation caught; red-team re-review PASS-WITH-NOTES, N3–N6 done, N1 filed as #602 (follow-up PR).
+- Open: long records (baselines re-record + AC-S35-8) on the final head — HELD by the coordinator (Market Town
+  golden token #551 → PDN → FE-b → N2; wait for the ping); operator review. #582 still draft.
 - Cargo target is deleted after each test cycle (coordinator rule, 2026-11-28): expect a cold rebuild.
 
 ## Next action
