@@ -260,6 +260,164 @@ enum Raw {
     Bands(Vec<String>),
 }
 
+impl Raw {
+    /// The text of a text field; a band list has none.
+    fn text(&self) -> String {
+        match self {
+            Self::Text(text) => text.clone(),
+            Self::Bands(_) => String::new(),
+        }
+    }
+}
+
+/// The checks of one attribute field against the catalogue, refusing at the place its id was first
+/// written, in the file that gave the field.
+struct FieldCheck<'a> {
+    catalogue: &'a Catalogue,
+    written_at: &'a BTreeMap<String, At>,
+    path: &'a Path,
+}
+
+impl FieldCheck<'_> {
+    /// The refusal `{at}: <what>` for `id`.
+    fn refuse(&self, id: &str, what: String) -> LabelRefusal {
+        let at = self
+            .written_at
+            .get(id)
+            .map(|at| format!("{at}: "))
+            .unwrap_or_default();
+        refusal(self.path, format!("{at}{what}"))
+    }
+
+    /// `id`'s declaration; `None` for an id the world's mask or backend removed (accepted, ignored).
+    fn declaration(&self, id: &str) -> Result<Option<&Declaration>, LabelRefusal> {
+        let parsed = QualifiedId::new(id).ok();
+        if let Some(declaration) = parsed.as_ref().and_then(|id| self.catalogue.get(id)) {
+            return Ok(Some(declaration));
+        }
+        if parsed.is_some_and(|id| self.catalogue.removed().contains_key(&id)) {
+            return Ok(None);
+        }
+        let known = self
+            .catalogue
+            .attributes()
+            .map(|declaration| declaration.id.as_str());
+        Err(self.refuse(
+            id,
+            format!(
+                "UnknownAttribute: '{id}' is declared by no catalogue of this world (nearest: {})",
+                nearest(id, known).join(", ")
+            ),
+        ))
+    }
+
+    fn bad(&self, id: &str, why: String) -> LabelRefusal {
+        self.refuse(id, format!("BadLabel: '{id}' {why}"))
+    }
+
+    /// Checks one attribute field and records it in `attributes`.
+    fn apply(
+        &self,
+        field: &Field,
+        raw: Raw,
+        attributes: &mut BTreeMap<QualifiedId, AttributeLabels>,
+    ) -> Result<(), LabelRefusal> {
+        let (Field::Label(id)
+        | Field::Phrase(id)
+        | Field::Flag(id)
+        | Field::Word(id, _)
+        | Field::Bands(id)) = field
+        else {
+            return Ok(());
+        };
+        let Some(declaration) = self.declaration(id)? else {
+            return Ok(());
+        };
+        let entry = attributes.entry(declaration.id.clone()).or_default();
+        match field {
+            Field::Joining(_) => {}
+            Field::Label(_) => entry.label = Some(raw.text()),
+            Field::Phrase(_) => entry.phrase = Some(raw.text()),
+            Field::Flag(_) => {
+                if !matches!(declaration.kind, Kind::Flag) {
+                    let kind = declaration.kind.name();
+                    return Err(self.bad(
+                        id,
+                        format!("field 'flag' is only for a flag, and it is a {kind}"),
+                    ));
+                }
+                entry.flag = Some(raw.text());
+            }
+            Field::Word(_, slug) => {
+                let value = self.word_value(declaration, id, slug)?;
+                entry.words.insert(value, raw.text());
+            }
+            Field::Bands(_) => {
+                let Raw::Bands(bands) = raw else {
+                    return Ok(());
+                };
+                self.check_bands(declaration, id, bands.len())?;
+                entry.perceived_as = Some(bands);
+            }
+        }
+        Ok(())
+    }
+
+    /// The value `slug` of `declaration`'s domain, refused when the kind has no words or no such value.
+    fn word_value(
+        &self,
+        declaration: &Declaration,
+        id: &str,
+        slug: &str,
+    ) -> Result<ValueSlug, LabelRefusal> {
+        let Some(values) = declaration.kind.values() else {
+            let kind = declaration.kind.name();
+            return Err(self.bad(
+                id,
+                format!("field 'words' is only for a category, level or set, and it is a {kind}"),
+            ));
+        };
+        values
+            .iter()
+            .find(|value| value.as_str() == slug)
+            .cloned()
+            .ok_or_else(|| {
+                self.refuse(
+                    id,
+                    format!(
+                        "OutOfDomain: '{id}' has no value '{slug}' (nearest: {})",
+                        nearest(slug, values.iter().map(ValueSlug::as_str)).join(", ")
+                    ),
+                )
+            })
+    }
+
+    /// Refuses a band list on an attribute without bands, or of another length than declared.
+    fn check_bands(
+        &self,
+        declaration: &Declaration,
+        id: &str,
+        given: usize,
+    ) -> Result<(), LabelRefusal> {
+        let declared = declaration.perceived_as.as_ref().map_or(0, Vec::len);
+        if declared == 0 {
+            return Err(self.bad(
+                id,
+                "field 'perceived_as' is only for an attribute declared with bands".to_owned(),
+            ));
+        }
+        if given != declared {
+            return Err(self.bad(
+                id,
+                format!(
+                    "field 'perceived_as' lists {given} band(s), and the declaration has {declared}"
+                ),
+            ));
+        }
+        Ok(())
+    }
+}
+
 /// One locale's merge in progress: each field with its value and origin, and each id with the place
 /// it was first written, for a refusal.
 #[derive(Default)]
@@ -391,7 +549,8 @@ impl Labels {
         Ok(locale)
     }
 
-    /// One locale's merge, checked against the catalogue.
+    /// One locale's merge, checked against the catalogue: each field by [`FieldCheck`], then the
+    /// joining words, all seven required.
     fn checked(
         locale: &Locale,
         merge: Merging,
@@ -402,129 +561,16 @@ impl Labels {
         let mut first_file: Option<PathBuf> = None;
         for (field, (raw, origin)) in merge.fields {
             first_file.get_or_insert_with(|| origin.path.clone());
-            let text = |raw: &Raw| match raw {
-                Raw::Text(text) => text.clone(),
-                Raw::Bands(_) => String::new(),
+            let check = FieldCheck {
+                catalogue,
+                written_at: &merge.written_at,
+                path: &origin.path,
             };
-            let id_of = |id: &str| -> Result<Option<&Declaration>, LabelRefusal> {
-                let at = merge
-                    .written_at
-                    .get(id)
-                    .map(|at| format!("{at}: "))
-                    .unwrap_or_default();
-                let parsed = QualifiedId::new(id).ok();
-                if let Some(declaration) = parsed.as_ref().and_then(|id| catalogue.get(id)) {
-                    return Ok(Some(declaration));
-                }
-                if parsed.is_some_and(|id| catalogue.removed().contains_key(&id)) {
-                    return Ok(None);
-                }
-                let known = catalogue
-                    .attributes()
-                    .map(|declaration| declaration.id.as_str());
-                Err(refusal(
-                    &origin.path,
-                    format!(
-                        "{at}UnknownAttribute: '{id}' is declared by no catalogue of this world (nearest: {})",
-                        nearest(id, known).join(", ")
-                    ),
-                ))
-            };
-            let bad = |id: &str, why: String| {
-                let at = merge
-                    .written_at
-                    .get(id)
-                    .map(|at| format!("{at}: "))
-                    .unwrap_or_default();
-                refusal(&origin.path, format!("{at}BadLabel: '{id}' {why}"))
-            };
-            match &field {
-                Field::Joining(name) => {
-                    joining.insert(name, Word(text(&raw)));
-                }
-                Field::Label(id) => {
-                    if let Some(declaration) = id_of(id)? {
-                        let entry = attributes.entry(declaration.id.clone()).or_default();
-                        entry.label = Some(text(&raw));
-                    }
-                }
-                Field::Phrase(id) => {
-                    if let Some(declaration) = id_of(id)? {
-                        let entry = attributes.entry(declaration.id.clone()).or_default();
-                        entry.phrase = Some(text(&raw));
-                    }
-                }
-                Field::Flag(id) => {
-                    if let Some(declaration) = id_of(id)? {
-                        if !matches!(declaration.kind, Kind::Flag) {
-                            return Err(bad(
-                                id,
-                                format!(
-                                    "field 'flag' is only for a flag, and it is a {}",
-                                    declaration.kind.name()
-                                ),
-                            ));
-                        }
-                        let entry = attributes.entry(declaration.id.clone()).or_default();
-                        entry.flag = Some(text(&raw));
-                    }
-                }
-                Field::Word(id, slug) => {
-                    if let Some(declaration) = id_of(id)? {
-                        let Some(values) = declaration.kind.values() else {
-                            return Err(bad(
-                                id,
-                                format!(
-                                    "field 'words' is only for a category, level or set, and it is a {}",
-                                    declaration.kind.name()
-                                ),
-                            ));
-                        };
-                        let Some(value) = values.iter().find(|value| value.as_str() == slug) else {
-                            let at = merge
-                                .written_at
-                                .get(id)
-                                .map(|at| format!("{at}: "))
-                                .unwrap_or_default();
-                            return Err(refusal(
-                                &origin.path,
-                                format!(
-                                    "{at}OutOfDomain: '{id}' has no value '{slug}' (nearest: {})",
-                                    nearest(slug, values.iter().map(ValueSlug::as_str)).join(", ")
-                                ),
-                            ));
-                        };
-                        let entry = attributes.entry(declaration.id.clone()).or_default();
-                        entry.words.insert(value.clone(), text(&raw));
-                    }
-                }
-                Field::Bands(id) => {
-                    if let Some(declaration) = id_of(id)? {
-                        let Raw::Bands(bands) = raw else {
-                            continue;
-                        };
-                        let declared = declaration.perceived_as.as_ref().map_or(0, Vec::len);
-                        if declared == 0 {
-                            return Err(bad(
-                                id,
-                                "field 'perceived_as' is only for an attribute declared with bands"
-                                    .to_owned(),
-                            ));
-                        }
-                        if bands.len() != declared {
-                            return Err(bad(
-                                id,
-                                format!(
-                                    "field 'perceived_as' lists {} band(s), and the declaration has {declared}",
-                                    bands.len()
-                                ),
-                            ));
-                        }
-                        let entry = attributes.entry(declaration.id.clone()).or_default();
-                        entry.perceived_as = Some(bands);
-                    }
-                }
+            if let Field::Joining(name) = field {
+                joining.insert(name, Word(raw.text()));
+                continue;
             }
+            check.apply(&field, raw, &mut attributes)?;
         }
         let mut take = |name: &'static str| {
             joining.remove(name).ok_or_else(|| {
