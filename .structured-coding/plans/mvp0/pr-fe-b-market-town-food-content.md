@@ -335,3 +335,64 @@ tests.
 | 6 | Non-top shelves grow for no buyer | Non-top kinds cut to ≤ 12 per shift (coffee 12, others 6; apple 12); shelf counts at days 30 and 300 printed. |
 | 7 | 0-kcal coffee OK | Names "Coffee (black)", "Tea (plain)"; 0-kcal capture row in NE-7. |
 | 8 | No conservation test | FB-C1 gated wallet-sum invariant. |
+
+## 10. Execution ledger (implementation session, 2026-11-28)
+
+Session: fresh Claude Opus 5.5 execution session; worktree `/Users/yuema137/mineworld-worktrees/impl-fe-b`, branch
+`mvp0/pr-fe-b`, base `origin/main` `7cd6c728`; handoff [`handoff-fe-b.md`](handoff-fe-b.md).
+
+### 10.1 Deviations
+
+- **D-FEb-0 (bounded; worktree/branch names).** The contract names `fe-b-content` / `feat/fe-b-market-town-food`;
+  the coordinator's dispatch named `impl-fe-b` / `mvp0/pr-fe-b`. The dispatch is followed; nothing else differs.
+- **D-FEb-1 (bounded; AC-1 check 3).** `tests/acceptance/tests/ac1_composability.rs` check 3 compares Market Town
+  with Social Café key by key and refused the new `decisions:` key ("`decisions` differs") and file ("present in one
+  pack only"). The design did not foresee it. The operator's Q-FEb-1 ruling requires Market Town's own decision list,
+  and a decision list is host configuration that is never seeded, journaled or saved (MODULE_SPEC §4.1, ARC-84), so it
+  is not part of the measured market delta. Check 3 now admits, in Market Town only, the `decisions:` key and the one
+  file it names; Social Café carrying the key is refused by name. Recorded as an `ARC-35` note (2026-11-28). Checks 1
+  and 2 are untouched. Flagged for the operator's review because it widens an acceptance instrument.
+- **D-FEb-2 (bounded; one-line sections).** `fixture/needs.rs::without_needs` and `save_creation.rs` rewrite lines
+  starting `needs:`, so the item files keep the food-energy form on one line (a flow mapping), not as a block.
+- **D-FEb-3 (bounded; pre-existing breakage repaired).** `fixture/needs.rs::food_energy` matched only `needs: {}`
+  person lines, which Market Town lost in #564 (`needs: { hunger: 510, tiredness: 0 }`), so FE-a's `food_energy.rs`
+  tests on Market Town copies already failed their own precondition on main (deferred test layer). The fixture now
+  restates any person `needs:` line and keeps items already in kcal; E5 reads Commute Town as the unitless world and
+  Market Town as food-energy.
+- **D-FEb-4 (bounded; FB-A1 base).** FB-A1's "base" is `origin/main` `7cd6c728`'s Market Town content (exported with
+  `git archive`) run by this branch's binary: FE-b changes no production code, so the base binary would be the same
+  program; `c373b802` → `7cd6c728` changed no Market Town or controller path (C0 §1).
+- **D-FEb-5 (bounded; kcal oracle shared).** The two-model hunger replay lives in `tools/cli/tests/energy/mod.rs`,
+  shared by `needs_town.rs` and `food_liquidity.rs`, instead of being duplicated.
+
+### 10.2 Commit plan state
+
+| Commit | Implementation | Validation | Review |
+| --- | --- | --- | --- |
+| C0 `f195836c` | [x] sources re-read 2026-11-28, no price change; P1–P4 re-audited; literals and `--decisions` tests listed ([`fe-evidence/fe-b-sources-20261128.md`](fe-evidence/fe-b-sources-20261128.md)) | [x] arithmetic re-derived by the fast bound test (below) | [x] self (premises against code) |
+| C1 `02ee5905` | [x] §4 content; decisions.yaml + key; README, CHANGELOG, MODULE_SPEC; literal fixtures; ARC-35 note (D-FEb-1) | [x] `mineworld validate` PASS; `mineworld decisions` 11 seats rule; `ac1_composability check_3` PASS; `food_energy` 7/7 PASS (E3/E4 on the real town) | [x] self; independent red-team pending (C4) |
+| C2 `6c4fa71f` (+ diagnostics) | [x] two-model replay (`energy/mod.rs`), `food_liquidity.rs` | [x] literal kcal replay test PASS; bound test PASS (visitor margin 38 400 ¢); croissant-450 negative PASS (bound refuses) | [x] self |
+| C3 | [x] NE-3/NE-5 rows (E3/E4 on the real town), broke rows, NE-7 stills, §5.4 runs | see §10.3 | — |
+| C4 | [ ] independent red-team review; [ ] step/progress updates (primary) | — | — |
+
+### 10.3 Acceptance evidence (§5.4), head after merging main `ce86831a` (#576 seated routing included)
+
+Debug-profile binary (opt-level 1), `CARGO_TARGET_DIR=_targets/fe-b`, all runs through `cast-slots/with-slot.sh`.
+
+| ID | Result | Numbers |
+| --- | --- | --- |
+| Bound (fast) | **PASS** | ρ_max 400/250 = 1.600 ¢/kcal, p_max 800 ¢; every seat's 300-day bound 961 600 ¢ ≤ 1 000 000 (visitor/workers) or 2 500 000; employers fund 1 000 shifts; café sandwich 66 ≥ 11·6, store bread 33 ≥ 11·3, openings 132 / 66; chance 0 for all 11 rule seats. Negative (croissant 450): visitor bound exceeds the wallet → refused. |
+| FB-L1 | **PASS** (3 seeds) | 0 breaches with G; G per seat ≤ 4; no wallet below 79 ¢; zero `wage-unpaid`. Lowest wallet: visitor 857 913 ¢ (seed 1), 869 965 (seed 7), 861 325 (seed 42), all on day 300. |
+| FB-C1 | **PASS** (3 seeds) | wallets total 56 900 000 ¢ after every post-genesis fact; snapshot wallets equal the replay, total = genesis (first run's FAIL was the check reading mid-genesis; fixed to start after genesis). |
+| FB-L2 P1 | **PASS** (3 seeds) | 0 non-food buys, 0 buys at a reserve above 800 kcal. P3 sequencing (reported): 0 buys with an uneaten purchase. |
+| FB-S1 | **PASS** (3 seeds) | 0 failures (a zero-length genesis "spell" was a check defect, fixed). Shelves day 300 (seed 7): café sandwich 19 028, other café kinds 1 806–3 612; store bread 5 401, apple 3 624, milk/juice 1 812 — unsold growth as Q-FEb-6 accepted. |
+| FB-N1 | **FAIL** (seed 1); PASS seeds 7, 42 | hana famished 69.7 h from day 244 19:36. Located: her walk started day 244 11:45, stopped short 12:15, then **no walk, sleep or wake for 76.8 h** (no `walk-ended`), until day 247 16:30; she then walked to the store and ate. `idle_spells_are_recorded` (seed 1): every other seat's longest idle spell ≤ 9.2 h; on the base content (7cd6c728) every seat ≤ 8.8 h. A seat that stops acting after a stopped-short walk is a movement/controller stall, not food or money; FE-b's content changes the trajectory that reaches it. Threshold not retuned. **Returned to the operator.** |
+| S35 AC-Nd-2 | **FAIL** (Market Town); Commute Town PASS | "≥ 2 nourishing items on each of days 2–3": 8 of 11 seats ate once on one of those days (e.g. `[2, 2, 1]`, `[1, 1, 2]`): a whole 1 508 kcal loaf feeds most of a day (Q-FEb-3). Sleep at 03:00 PASS for all; no buy refused. As §5.4 foresaw, reported and **returned to the operator**, not retuned. |
+| S35 AC-S35-5 (7 days) | **PASS** | needs states only its genesis facts in both towns. |
+| FB-H1 (recorded) | — | seed 7 at day 300: visitor 869 965 ¢, 443 ¢/day over days 271–300 → insolvent ≈ day 2 263; jobless 2 234 209–2 380 924 ¢, 389–843 ¢/day → days 2 950–6 420; workers rising (wages). Employers net −12 802 (café), −4 829 (store), −8 845 (news) ¢/day. Residents eat mostly store bread (0.22 ¢/kcal), so real spend is far below the worst-case bound. |
+| FB-A1 (recorded) | — | seed 7, 30 days. Base: 2 094 purchases (69.8/day), 87 non-food (coffee 38, tea 31, newspaper 18), gifts 23.0/day, consumptions 69.5/day. Head: 543 purchases (18.1/day: bread 15.2, sandwich 2.9), **0 non-food**, gifts 28.4/day, consumptions 18.5/day (one meal is now a whole serving). |
+| FB-M1 (recorded) | — | all-motivated, seed 7, 30 days: 0 purchases, 0 consumptions on **both** the head and the base content (3-day check, identical activity counts): motivated seats in Market Town never buy or eat, before FE-b too — a pre-existing gap, not FE-b's. |
+| NE-3 / NE-5 | **PASS** | `food_energy` E3 (real town, visitor funded 1 000 000 ¢: people buy, every sale atomic, eat) and E4 (day-1 save with sales, meals, sleepers; resumed = straight). |
+| NE-7 | **PASS** | real Market Town, seat alice, Godot 4.7.2 windowed, en and zh_Hans, 2D and 3D: `Hunger: fine — 1499 / 2000 kcal` → after the 250 kcal croissant `1749` → after "Coffee (black)" unchanged (`1748/1749`) → after a server restart on the same save `1748/1749`; the café lists "$8.00 Sandwich", "Coffee (black) $3.50", "Tea (plain) $3.25". Stills: `fe-evidence/fe-b/{2d,3d}-{en,zh}-*.jpg`. Item names stay English in zh_Hans (authored names; pre-existing). |
+| NE-3 broke row | **PASS** | 2D `client_trade::buying_from_grace_and_a_refused_row_is_still_sent` (visitor at 100: refused row shown, nothing moves) and 3D `client_3d_market::a_poor_visitor_still_sees_every_buy` (wallet one cent short of a coffee), both on Market Town copies with this PR's content. |
+| CP-4 | see §10.4 | — |

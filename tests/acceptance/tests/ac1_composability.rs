@@ -1430,8 +1430,7 @@ fn world_delta_failures(root: &Path) -> Result<Vec<String>, String> {
         .and_then(Value::as_str)
         .map(str::to_owned);
 
-    let not_configuration =
-        |name: &String| name != "README.md" && Some(name) != decisions.as_ref();
+    let not_configuration = |name: &String| name != "README.md" && Some(name) != decisions.as_ref();
     let ours: BTreeSet<String> = entries(&social)?
         .into_iter()
         .filter(not_configuration)

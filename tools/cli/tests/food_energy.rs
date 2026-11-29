@@ -78,7 +78,10 @@ fn genesis_of_visitor(pack: &Path, holder: u64) -> u64 {
         .iter()
         .filter_map(market::market_fact)
         .find_map(|fact| match fact {
-            market::MarketFact::Funded { holder: who, balance } if who.raw() == holder => Some(balance),
+            market::MarketFact::Funded {
+                holder: who,
+                balance,
+            } if who.raw() == holder => Some(balance),
             _ => None,
         })
         .expect("the holder is funded")
@@ -110,7 +113,7 @@ fn two_food_energy_worlds_buy_and_eat_through_the_real_owners() {
         }
         let saves = fresh(&format!("{name}-save"));
         let save = saves.join("world");
-        run_pack(&pack, 5, 2, Some(&save));
+        run_pack(pack, 5, 2, Some(&save));
         let history = facts(&save);
         let sales = sales_are_atomic(&history);
         assert!(sales > 0, "{name}: somebody bought something");

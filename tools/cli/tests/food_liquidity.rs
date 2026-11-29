@@ -31,7 +31,9 @@ use serde_json::Value;
 
 use energy::{DAY, HOUR, Hunger, Model};
 use headless::{Tables, fresh, mineworld, stderr, stdout};
-use market::{Ledger, MARKET_TOWN, MarketFact, Town, market_fact, run_market, state_matches_replay};
+use market::{
+    Ledger, MARKET_TOWN, MarketFact, Town, market_fact, run_market, state_matches_replay,
+};
 
 /// The rule controller's fetch and eat line (`needs.fetch_from`, `eat_from`; defaults, which the pack's
 /// list leaves alone): hunger ≥ 600 of 1 000.
@@ -217,9 +219,15 @@ impl Genesis {
         let rho = food
             .iter()
             .map(|(_, _, price, kcal)| (*price, self.useful(*kcal)))
-            .max_by(|(p1, k1), (p2, k2)| (i128::from(*p1) * i128::from(*k2)).cmp(&(i128::from(*p2) * i128::from(*k1))))
+            .max_by(|(p1, k1), (p2, k2)| {
+                (i128::from(*p1) * i128::from(*k2)).cmp(&(i128::from(*p2) * i128::from(*k1)))
+            })
             .expect("food is sold");
-        let most = food.iter().map(|(_, _, price, _)| *price).max().expect("food is sold");
+        let most = food
+            .iter()
+            .map(|(_, _, price, _)| *price)
+            .max()
+            .expect("food is sold");
         (rho, most)
     }
 
@@ -273,11 +281,7 @@ fn bound_failures(pack: &Path) -> Vec<String> {
         price as f64 / useful as f64,
         genesis.daily_kcal
     );
-    let seats: Vec<u64> = town
-        .seat_ids()
-        .iter()
-        .map(|(_, id)| id.raw())
-        .collect();
+    let seats: Vec<u64> = town.seat_ids().iter().map(|(_, id)| id.raw()).collect();
     for seat in &seats {
         let initial = genesis.initial_kcal[seat];
         let bound = genesis.scaled_bound(initial, DAYS * DAY, 0);
@@ -312,7 +316,10 @@ fn bound_failures(pack: &Path) -> Vec<String> {
     }
     let seats = i64::try_from(seats.len()).expect("fits");
     for shop in genesis.prices.keys() {
-        if !genesis.prices[shop].keys().any(|item| genesis.kcal.get(item).copied().unwrap_or(0) > 0) {
+        if !genesis.prices[shop]
+            .keys()
+            .any(|item| genesis.kcal.get(item).copied().unwrap_or(0) > 0)
+        {
             continue;
         }
         let (item, demand) = genesis.top_kind(*shop, seats);
@@ -362,7 +369,11 @@ fn chance_buying_is_off(pack: &Path) -> Vec<String> {
     assert!(output.status.success(), "{}", stderr(&output));
     let document: Value = serde_json::from_str(&stdout(&output)).expect("JSON");
     let seats = document["seats"].as_array().expect("seats");
-    if seats.len() != 11 || seats.iter().any(|seat| seat["model"]["id"].as_str() != Some("rule")) {
+    if seats.len() != 11
+        || seats
+            .iter()
+            .any(|seat| seat["model"]["id"].as_str() != Some("rule"))
+    {
         failures.push(format!("not every one of 11 seats runs rule: {seats:?}"));
     }
     failures
@@ -390,7 +401,9 @@ fn a_croissant_above_its_ceiling_breaks_the_margin() {
     std::fs::write(&cafe, dearer).expect("writes");
     let failures = bound_failures(&scratch);
     assert!(
-        failures.iter().any(|failure| failure.starts_with("visitor:")),
+        failures
+            .iter()
+            .any(|failure| failure.starts_with("visitor:")),
         "the visitor's margin is negative: {failures:#?}"
     );
 }
@@ -427,11 +440,21 @@ fn proof(town: &Town, seed: u64, facts: &[EventEnvelope], save: &Path) -> bool {
     let mut reserve: BTreeMap<u64, Hunger> = genesis
         .initial_kcal
         .iter()
-        .map(|(person, kcal)| (*person, Hunger::new(model, start, genesis.daily_kcal - kcal)))
+        .map(|(person, kcal)| {
+            (
+                *person,
+                Hunger::new(model, start, genesis.daily_kcal - kcal),
+            )
+        })
         .collect();
     let mut ledger = Ledger::default();
     let money = genesis.wallets.values().sum::<i64>();
-    let cheapest = genesis.food().iter().map(|(_, _, price, _)| *price).min().expect("food");
+    let cheapest = genesis
+        .food()
+        .iter()
+        .map(|(_, _, price, _)| *price)
+        .min()
+        .expect("food");
     let mut spent: BTreeMap<u64, i64> = BTreeMap::new();
     let mut gifts: BTreeMap<u64, i64> = BTreeMap::new();
     let mut lowest: BTreeMap<u64, (i64, i64)> = BTreeMap::new();
@@ -447,7 +470,11 @@ fn proof(town: &Town, seed: u64, facts: &[EventEnvelope], save: &Path) -> bool {
     let shops: Vec<(u64, u64, i64)> = genesis
         .prices
         .keys()
-        .filter(|shop| genesis.prices[shop].keys().any(|item| genesis.kcal.get(item).copied().unwrap_or(0) > 0))
+        .filter(|shop| {
+            genesis.prices[shop]
+                .keys()
+                .any(|item| genesis.kcal.get(item).copied().unwrap_or(0) > 0)
+        })
         .map(|shop| {
             let (item, demand) = genesis.top_kind(*shop, i64::try_from(seats.len()).expect("fits"));
             (*shop, item, demand)
@@ -475,18 +502,48 @@ fn proof(town: &Town, seed: u64, facts: &[EventEnvelope], save: &Path) -> bool {
         for day in [30, 300] {
             let mark = start + day * DAY;
             if at >= mark && !shelves_at.contains_key(&day) {
-                shelves_at.insert(day, ledger.non_empty_holdings().into_iter().map(|(k, v)| (k.raw(), v.into_iter().map(|(i, c)| (i.raw(), c)).collect())).collect());
+                shelves_at.insert(
+                    day,
+                    ledger
+                        .non_empty_holdings()
+                        .into_iter()
+                        .map(|(k, v)| (k.raw(), v.into_iter().map(|(i, c)| (i.raw(), c)).collect()))
+                        .collect(),
+                );
             }
         }
         let value = payload(fact);
         // FB-N1's located report: what each seat did, by slug and place.
         let slug = fact.event_type().as_str();
-        if matches!(slug, "sold" | "items-consumed" | "fell-asleep" | "woke" | "person-entered-place" | "walk-started" | "walk-ended" | "sat-down" | "stood-up" | "stopped-short") {
-            let who = id_of(&value["buyer"]).or_else(|| id_of(&value["holder"])).or_else(|| id_of(&value["person"]));
+        if matches!(
+            slug,
+            "sold"
+                | "items-consumed"
+                | "fell-asleep"
+                | "woke"
+                | "person-entered-place"
+                | "walk-started"
+                | "walk-ended"
+                | "sat-down"
+                | "stood-up"
+                | "stopped-short"
+        ) {
+            let who = id_of(&value["buyer"])
+                .or_else(|| id_of(&value["holder"]))
+                .or_else(|| id_of(&value["person"]));
             if let Some(who) = who.filter(|who| seats.contains_key(who)) {
                 let at_day = at % DAY;
-                let place = id_of(&value["place"]).or_else(|| id_of(&value["to"]["place"])).map_or(String::new(), |place| format!(" #{place}"));
-                timeline.entry(who).or_default().push((at, format!("{:02}:{:02} {slug}{place}", at_day / HOUR, at_day % HOUR / 60)));
+                let place = id_of(&value["place"])
+                    .or_else(|| id_of(&value["to"]["place"]))
+                    .map_or(String::new(), |place| format!(" #{place}"));
+                timeline.entry(who).or_default().push((
+                    at,
+                    format!(
+                        "{:02}:{:02} {slug}{place}",
+                        at_day / HOUR,
+                        at_day % HOUR / 60
+                    ),
+                ));
             }
         }
         match fact.event_type().as_str() {
@@ -511,7 +568,11 @@ fn proof(town: &Town, seed: u64, facts: &[EventEnvelope], save: &Path) -> bool {
                 if seats.contains_key(&buyer) {
                     let kcal = genesis.kcal.get(&item).copied().unwrap_or(0);
                     if kcal <= 0 {
-                        not_food.push(format!("#{} {} bought #{item}", fact.id().raw(), seats[&buyer]));
+                        not_food.push(format!(
+                            "#{} {} bought #{item}",
+                            fact.id().raw(),
+                            seats[&buyer]
+                        ));
                     }
                     let level = reserve.get_mut(&buyer).expect("a seat has needs");
                     level.advance(at);
@@ -542,7 +603,10 @@ fn proof(town: &Town, seed: u64, facts: &[EventEnvelope], save: &Path) -> bool {
             "items-produced" => {
                 let holder = id_of(&value["holder"]).expect("a holder");
                 let item = id_of(&value["item"]).expect("an item");
-                if shops.iter().any(|(shop, top, _)| *shop == holder && *top == item) {
+                if shops
+                    .iter()
+                    .any(|(shop, top, _)| *shop == holder && *top == item)
+                {
                     *made_on.entry((holder, day_of(at))).or_default() +=
                         value["count"].as_i64().unwrap_or(0);
                 }
@@ -580,7 +644,8 @@ fn proof(town: &Town, seed: u64, facts: &[EventEnvelope], save: &Path) -> bool {
                         *monthly_spend.entry(from.raw()).or_default() += amount;
                     }
                     let given = gifts.get(&from.raw()).copied().unwrap_or(0);
-                    let bound = genesis.scaled_bound(genesis.initial_kcal[&from.raw()], at - start, given);
+                    let bound =
+                        genesis.scaled_bound(genesis.initial_kcal[&from.raw()], at - start, given);
                     if i128::from(*total) * genesis.scale() > bound {
                         over_bound.push(format!(
                             "#{} {} spent {total} ¢ by day {}, over the bound {} ¢ (G {given})",
@@ -591,7 +656,9 @@ fn proof(town: &Town, seed: u64, facts: &[EventEnvelope], save: &Path) -> bool {
                         ));
                     }
                     let balance = i64::try_from(ledger.wallets[&from]).expect("fits");
-                    let low = lowest.entry(from.raw()).or_insert((balance, day_of(at - start) + 1));
+                    let low = lowest
+                        .entry(from.raw())
+                        .or_insert((balance, day_of(at - start) + 1));
                     if balance < low.0 {
                         *low = (balance, day_of(at - start) + 1);
                     }
@@ -599,8 +666,13 @@ fn proof(town: &Town, seed: u64, facts: &[EventEnvelope], save: &Path) -> bool {
             }
             let sum: u64 = ledger.wallets.values().sum();
             // After genesis, whose `funded` facts build the total one by one.
-            if *fact.caused_by() != Causation::WorldGenesis && i64::try_from(sum).expect("fits") != money {
-                not_conserved.push(format!("#{}: wallets total {sum}, genesis {money}", fact.id().raw()));
+            if *fact.caused_by() != Causation::WorldGenesis
+                && i64::try_from(sum).expect("fits") != money
+            {
+                not_conserved.push(format!(
+                    "#{}: wallets total {sum}, genesis {money}",
+                    fact.id().raw()
+                ));
             }
             // Shelf spells: a top kind at 0, from when until when.
             for (shop, _, _) in &shops {
@@ -621,7 +693,11 @@ fn proof(town: &Town, seed: u64, facts: &[EventEnvelope], save: &Path) -> bool {
             }
         }
     }
-    let last = ledger.non_empty_holdings().into_iter().map(|(k, v)| (k.raw(), v.into_iter().map(|(i, c)| (i.raw(), c)).collect())).collect();
+    let last = ledger
+        .non_empty_holdings()
+        .into_iter()
+        .map(|(k, v)| (k.raw(), v.into_iter().map(|(i, c)| (i.raw(), c)).collect()))
+        .collect();
     shelves_at.entry(DAYS).or_insert(last);
     for (shop, from) in empty_since {
         empty_spells.entry(shop).or_default().push((from, end));
@@ -658,11 +734,18 @@ fn proof(town: &Town, seed: u64, facts: &[EventEnvelope], save: &Path) -> bool {
         let base = midnight + day * DAY;
         let (from, until) = (base + 6 * HOUR, base + 22 * HOUR);
         let both_empty = shops.iter().all(|(shop, _, _)| {
-            overlaps(empty_spells.get(shop).map_or(&[][..], Vec::as_slice), from, until)
+            overlaps(
+                empty_spells.get(shop).map_or(&[][..], Vec::as_slice),
+                from,
+                until,
+            )
         });
         if both_empty && shops.len() > 1 {
             // Located: a shared instant, not two disjoint spells.
-            let spells: Vec<&Vec<(i64, i64)>> = shops.iter().filter_map(|(s, _, _)| empty_spells.get(s)).collect();
+            let spells: Vec<&Vec<(i64, i64)>> = shops
+                .iter()
+                .filter_map(|(s, _, _)| empty_spells.get(s))
+                .collect();
             let shared = spells[0].iter().any(|(a, b)| {
                 spells[1].iter().any(|(c, d)| {
                     let (lo, hi) = ((*a).max(*c).max(from), (*b).min(*d).min(until));
@@ -680,8 +763,14 @@ fn proof(town: &Town, seed: u64, facts: &[EventEnvelope], save: &Path) -> bool {
                 continue;
             }
             for (open, close) in &genesis.hours[shop] {
-                if overlaps(empty_spells.get(shop).map_or(&[][..], Vec::as_slice), base + open, base + close) {
-                    stock_failures.push(format!("day {day}: shop #{shop}'s top kind out in its hours"));
+                if overlaps(
+                    empty_spells.get(shop).map_or(&[][..], Vec::as_slice),
+                    base + open,
+                    base + close,
+                ) {
+                    stock_failures.push(format!(
+                        "day {day}: shop #{shop}'s top kind out in its hours"
+                    ));
                 }
             }
         }
@@ -693,10 +782,15 @@ fn proof(town: &Town, seed: u64, facts: &[EventEnvelope], save: &Path) -> bool {
         level.close(end);
         if seats.contains_key(&person) && level.longest > 24 * HOUR {
             let (from, to) = level.worst;
-            let seen: Vec<&(i64, String)> = timeline
-                .get(&person)
-                .map(|events| events.iter().filter(|(at, _)| *at >= from - 6 * HOUR && *at <= to).collect())
-                .unwrap_or_default();
+            // The last eight things the seat did before the spell, and the first four after it began.
+            let none = Vec::new();
+            let events = timeline.get(&person).unwrap_or(&none);
+            let split = events.partition_point(|(at, _)| *at < from);
+            let seen: Vec<&(i64, String)> = events
+                [split.saturating_sub(8)..(split + 4).min(events.len())]
+                .iter()
+                .filter(|(at, _)| *at <= to)
+                .collect();
             famished.push(format!(
                 "{} famished {:.1} h from day {} {:02}:{:02} (wallet {}); around it {seen:?}",
                 seats[&person],
@@ -704,7 +798,11 @@ fn proof(town: &Town, seed: u64, facts: &[EventEnvelope], save: &Path) -> bool {
                 from / DAY,
                 from % DAY / HOUR,
                 from % HOUR / 60,
-                ledger.wallets.get(&EntityId::from_raw(person)).copied().unwrap_or(0)
+                ledger
+                    .wallets
+                    .get(&EntityId::from_raw(person))
+                    .copied()
+                    .unwrap_or(0)
             ));
         }
     }
@@ -713,7 +811,11 @@ fn proof(town: &Town, seed: u64, facts: &[EventEnvelope], save: &Path) -> bool {
     holds &= verdict(
         &format!("seed {seed} FB-L1 spend within ρ_max·(D·t + C − R₀) + p_max·(1 + G)"),
         over_bound.is_empty(),
-        &format!("{} breach(es) {:?}; G per seat {gifts:?}", over_bound.len(), over_bound.iter().take(5).collect::<Vec<_>>()),
+        &format!(
+            "{} breach(es) {:?}; G per seat {gifts:?}",
+            over_bound.len(),
+            over_bound.iter().take(5).collect::<Vec<_>>()
+        ),
     );
     let below: Vec<String> = lowest
         .iter()
@@ -748,7 +850,11 @@ fn proof(town: &Town, seed: u64, facts: &[EventEnvelope], save: &Path) -> bool {
     holds &= verdict(
         &format!("seed {seed} FB-S1 top kinds stocked"),
         stock_failures.is_empty(),
-        &format!("{} failure(s) {:?}", stock_failures.len(), stock_failures.iter().take(5).collect::<Vec<_>>()),
+        &format!(
+            "{} failure(s) {:?}",
+            stock_failures.len(),
+            stock_failures.iter().take(5).collect::<Vec<_>>()
+        ),
     );
     holds &= verdict(
         &format!("seed {seed} FB-N1 nobody famished > 24 h"),
@@ -760,7 +866,10 @@ fn proof(town: &Town, seed: u64, facts: &[EventEnvelope], save: &Path) -> bool {
             .iter()
             .map(|(shop, _, _)| format!("#{shop} {:?}", shelves.get(shop)))
             .collect();
-        println!("RECORDED seed {seed} shelves at day {day}: {}", shown.join("; "));
+        println!(
+            "RECORDED seed {seed} shelves at day {day}: {}",
+            shown.join("; ")
+        );
     }
     // FB-H1: wallets, the last 30 days' spend, and the projected insolvency day.
     let (min_seat, (min_balance, min_day)) = lowest
@@ -800,7 +909,12 @@ fn three_hundred_days_keep_every_rule_seat_solvent_fed_and_stocked() {
     // MINEWORLD_FB_SEEDS=1,7 narrows a diagnosis; the acceptance is the three seeds.
     let seeds: Vec<u64> = std::env::var("MINEWORLD_FB_SEEDS").map_or_else(
         |_| vec![1, 7, 42],
-        |seeds| seeds.split(',').map(|seed| seed.trim().parse().expect("a seed")).collect(),
+        |seeds| {
+            seeds
+                .split(',')
+                .map(|seed| seed.trim().parse().expect("a seed"))
+                .collect()
+        },
     );
     let saves: Vec<(u64, headless::Scratch)> = seeds
         .into_iter()
@@ -827,7 +941,15 @@ fn record_aliveness(label: &str, pack: &Path, decisions: Option<&str>) {
     let pack_text = pack.to_str().expect("a path").to_owned();
     let save_text = save.to_str().expect("a path").to_owned();
     let mut arguments = vec![
-        "run", &pack_text, "--headless", "--seed", "7", "--days", "30", "--save", &save_text,
+        "run",
+        &pack_text,
+        "--headless",
+        "--seed",
+        "7",
+        "--days",
+        "30",
+        "--save",
+        &save_text,
     ];
     if let Some(decisions) = decisions {
         arguments.extend(["--decisions", decisions]);
@@ -870,7 +992,10 @@ fn record_aliveness(label: &str, pack: &Path, decisions: Option<&str>) {
             }
             "items-transferred"
                 if matches!(fact.caused_by(), Causation::Action(_))
-                    && town.people.iter().any(|p| Some(p.raw()) == id_of(&value["from"])) =>
+                    && town
+                        .people
+                        .iter()
+                        .any(|p| Some(p.raw()) == id_of(&value["from"])) =>
             {
                 given += 1;
             }
@@ -890,9 +1015,15 @@ fn record_aliveness(label: &str, pack: &Path, decisions: Option<&str>) {
     }
     // The sold facts that are gifts' halves are not gifts: `given` counts people's hand-overs only.
     let sales: u64 = by_kind.values().sum();
-    println!("RECORDED FB-A1 {label}: {sales} purchases in 30 days ({:.1}/day)", sales as f64 / 30.0);
+    println!(
+        "RECORDED FB-A1 {label}: {sales} purchases in 30 days ({:.1}/day)",
+        sales as f64 / 30.0
+    );
     for ((shop, kind), count) in &by_kind {
-        println!("RECORDED FB-A1 {label}:   {shop} {kind}: {count} ({:.2}/day)", *count as f64 / 30.0);
+        println!(
+            "RECORDED FB-A1 {label}:   {shop} {kind}: {count} ({:.2}/day)",
+            *count as f64 / 30.0
+        );
     }
     println!(
         "RECORDED FB-A1 {label}: non-food purchases (coffee, tea, newspaper) {non_food} in days 1–30; \
@@ -919,4 +1050,61 @@ fn all_motivated_market_town_is_recorded() {
         "/../../cognition/motivated/examples/social-cafe-all-motivated.yaml"
     );
     record_aliveness("all-motivated", Path::new(MARKET_TOWN), Some(all_motivated));
+}
+
+/// FB-N1's diagnosis (recorded): each seat's longest spell without a walk, a sleep or a wake over 300
+/// days of seed `MINEWORLD_FB_SEEDS` (first; default 1), for this head and, with
+/// MINEWORLD_FB_BASE_WORLD, the base world — whether a seat that stops acting is FE-b's or older.
+#[test]
+#[ignore = "diagnosis (FE-b FB-N1): longest idle spell per seat, 300 days"]
+fn idle_spells_are_recorded() {
+    let seed: u64 = std::env::var("MINEWORLD_FB_SEEDS")
+        .ok()
+        .and_then(|seeds| seeds.split(',').next()?.trim().parse().ok())
+        .unwrap_or(1);
+    let mut worlds = vec![("head", std::path::PathBuf::from(MARKET_TOWN))];
+    if let Some(base) = std::env::var_os("MINEWORLD_FB_BASE_WORLD") {
+        worlds.push(("base", base.into()));
+    }
+    for (label, pack) in worlds {
+        let save = fresh(&format!("food-liquidity-idle-{label}"));
+        market::run_pack(&pack, seed, 300, Some(&save));
+        let town = Town::read(&pack);
+        let seats: BTreeMap<u64, String> = town
+            .seat_ids()
+            .into_iter()
+            .map(|(seat, id)| (id.raw(), seat))
+            .collect();
+        let mut last: BTreeMap<u64, i64> = BTreeMap::new();
+        let mut longest: BTreeMap<u64, (i64, i64)> = BTreeMap::new();
+        for fact in facts_of(&save) {
+            if !matches!(
+                fact.event_type().as_str(),
+                "walk-started" | "fell-asleep" | "woke"
+            ) {
+                continue;
+            }
+            let Some(person) = id_of(&payload(&fact)["person"]).filter(|p| seats.contains_key(p))
+            else {
+                continue;
+            };
+            let at = fact.at().seconds();
+            if let Some(before) = last.insert(person, at) {
+                let spell = longest.entry(person).or_insert((0, 0));
+                if at - before > spell.0 {
+                    *spell = (at - before, before);
+                }
+            }
+        }
+        for (person, (spell, from)) in &longest {
+            println!(
+                "RECORDED idle {label} seed {seed} {}: longest {:.1} h from day {} {:02}:{:02}",
+                seats[person],
+                *spell as f64 / HOUR as f64,
+                from / DAY,
+                from % DAY / HOUR,
+                from % HOUR / 60
+            );
+        }
+    }
 }
