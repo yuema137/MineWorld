@@ -458,3 +458,15 @@ Everything else is implemented and evidenced; the PR is open as a draft (#597). 
   - Optional controller-side robustness (rule controller, separate design): after k consecutive `no-route` refusals,
     take one direct `move` out.
 - **FB-M1 issue filed:** #600 (all-motivated seats never buy or eat; pre-existing).
+
+### 10.7 Operator rulings, 2026-11-29 (relayed by the coordinator)
+
+- **2A — D-FEb-1 accepted.** Market Town's own decision list stays admitted by AC-1 check 3, as the ARC-35 note
+  of 2026-11-28 says; the note now records the acceptance.
+- **1A — food is eaten by the portion.** One eat consumes at most about one meal's worth, and the rest stays in
+  the eater's holdings. This is an FE-a engine amendment with its own lane (design and implementation). FE-b's
+  content does not change; the AC-Nd-2 rerun waits for that amendment.
+- **3A — keep the 96 MiB save bound and reduce redundant facts.** Owned by another lane; not FE-b's.
+- **FB-N1 seed 1** is being fixed in bodies (`fix/shove-starts`: a shove lands its target only where a route can
+  start; ARC-330 note of 2026-11-29). The seed-1 proof is re-run on FE-b with that fix merged locally; the result
+  is recorded here once it lands.
