@@ -301,6 +301,9 @@ Operator, 2026-11-28 (relayed by the coordinator), quoted: **"8A"**. That is rea
 shipped cast as it is; S32 becomes post-MVP unless the operator says otherwise." S32-h is therefore removed from the
 start condition. The cast is measured as shipped and not packed by this PR.
 
+Operator, 2026-11-29 (relayed by the coordinator), Q-S33j-2: **Lakeside ships in the release as a playable world.**
+§16.4 item 1 (with 1a–1c: the `modern-goods` Entity Pack, the pack roots in `package.py` and the launcher, and
+the `fishing` System Pack's licence) is therefore in scope without condition.
 ### 16.2 What the decoupling alone removes
 
 Only AC-j-1's second clause, "`3d.pck` within its ruled limit". That clause depends on the cast's packing (A-4: the
@@ -319,11 +322,9 @@ independent of S32-h.
 ### 16.4 Proposed revised scope (replaces §2.1 items 1–3 and 6; items 4, 5 and 7 stay)
 
 1. **Ship Lakeside in the bundle, with every pack it requires (revised after the red-team review
-   `_reviews/s33j-amend.md`, MAJOR).** *Conditional on Q-S33j-2:* if the operator rules not to ship Lakeside, items
-   1, 1a and 1b drop, and with them the bundle half of items 2–3. The removal test then runs on the development tree
-   only.
-   **Operator question Q-S33j-2:** does the release ship Lakeside as a playable world? *Recommendation:* yes; it is
-   step-33's outcome 7.
+   `_reviews/s33j-amend.md`, MAJOR).**
+   **Ruled (Q-S33j-2):** the operator, 2026-11-29 (relayed by the coordinator): Lakeside **ships in the release
+   as a playable world**. Items 1, 1a, 1b and 1c below are therefore in scope unconditionally.
    - **1 (world).** Add `lakeside` to `package.py`'s `WORLDS`, the bundle's list of shipped worlds. This is
      release content, not packaging logic. The world pack is 35 KB.
    - **1a (Entity Pack).** Lakeside requires `modern-goods` (`worlds/lakeside/world.yaml` `requires:`), and the
