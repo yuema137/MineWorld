@@ -317,6 +317,11 @@ Spend: $0.00 of the cap. Mutations: M-h-1, M-h-2 (none run yet). Findings: F-S33
     cannot hold. The test now asserts the measured behaviour: the doorway is still shown and the reports are
     equal. The `--drop-doorway` negative, which passed above, is what proves a dropped doorway is caught. This
     goes back to the coordinator as an acceptance change (#596).
+  - **Ruled 2026-11-29 (operator, relayed by the coordinator): "5A".** The changed AC-h-4 is accepted. With a
+    place removed from the 3D depiction, the 3D client still shows its doorway (`ARC-52` point 5), and the test
+    asserts exactly that (`lakeside_without_the_bakery_depiction_still_shows_its_doorway`). AC-h-4 now reads:
+    "M-h-1 (the 3D depiction's bakery entry removed) → the 3D client still shows the bakery's doorway and the
+    reports stay equal; a dropped doorway is caught by the `--drop-doorway` negative."
 
 
 **Design review (2026-10-18).** One independent Opus reviewer, verdict REQUEST CHANGES, no blockers; the price
