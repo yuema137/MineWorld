@@ -10,6 +10,12 @@ use std::io;
 use std::path::Path;
 use std::time::Duration;
 
+/// Where a failed removal records why: `<container>/<name>.remove-error`, beside the tree it names, so the
+/// reason outlives the test runner's output capture (`scripts/check_scratch.py left` prints it).
+pub fn error_record(container: &Path, name: &str) -> std::path::PathBuf {
+    container.join(format!("{name}.remove-error"))
+}
+
 /// Attempts before removal gives up. The waits between them add up to a little under three seconds.
 const ATTEMPTS: u32 = 8;
 

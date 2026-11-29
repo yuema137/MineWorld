@@ -158,6 +158,7 @@ impl Scratch {
         }
         // A stale directory of the same name can only be left by a dead process whose pid was reused.
         let _ = remove::remove_tree(&path);
+        let _ = std::fs::remove_file(remove::error_record(&container, name));
         let made = match shape {
             Shape::Absent => std::fs::create_dir_all(&container),
             Shape::Empty => std::fs::create_dir_all(&path),
@@ -218,11 +219,13 @@ impl Drop for Scratch {
         if kept {
             eprintln!("[scratch] kept {}", self.owned.display());
         } else if let Err(error) = remove::remove_tree(&self.owned) {
-            // Past the test harness's capture, so a passing test's log still says why its scratch stayed.
+            // A runner captures a passing test's output (nextest's `success-output = "never"`), so the reason
+            // is also written beside the tree, where `scripts/check_scratch.py left` prints it with the entry.
             let line = format!(
                 "[scratch] could not remove {}: {error}\n",
                 self.owned.display()
             );
+            let _ = std::fs::write(remove::error_record(&self.container, &self.name), &line);
             let _ = std::io::Write::write_all(&mut std::io::stderr(), line.as_bytes());
         }
         let last = live.get_mut(&self.container).is_some_and(|names| {
