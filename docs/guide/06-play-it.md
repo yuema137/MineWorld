@@ -73,6 +73,11 @@ invite your server printed instead of `INVITE`:
 `mineworld-2d` is a `bash` script. On Windows, the 2D client's own page,
 [`clients/2d/README.md`](../../clients/2d/README.md), says what it needs there.
 
+**Known problem ([#585](https://github.com/yuema137/MineWorld/issues/585)).** On this build the 2D client
+refuses the Corner Shop with `FAR_FIELD_WORLD_UNKNOWN` or `FAR_FIELD_MISSING`: the client draws a distant view
+around every world and has none for a world you made yourself. A step that gives your world its distant view is
+coming; until then this step cannot be completed.
+
 **You should see** a window with Ben's home drawn from above, at an angle, with Ben and Cai in it and
 a door. You are Ben now; the rule lets go of him while you hold his seat. Click somewhere to walk.
 Walk through the door into the shop. Click Ana for what you can do with her, such as talk. Click

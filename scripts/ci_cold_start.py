@@ -32,7 +32,8 @@ an expression interpolated into a script.
         14's substitutes only; run after the guide phase, so it cannot hide a gap in the pages.
     python3 scripts/ci_cold_start.py find-bundle --github-output FILE
         Layer B's release run: RELEASE_RUN_ID if given, else the newest successful run of the release
-        workflow on main (`gh run list`). Writes `run-id=` (empty when there is none).
+        workflow on main (`gh run list`). Writes `run-id=` (empty when there is none). A failed query also
+        leaves it empty, so layer B shows NOT RUN; the log then says the query failed.
     python3 scripts/ci_cold_start.py unpack --archive-dir DIR --dest DIR --github-output FILE
         Unpacks the one bundle archive of DIR as a player would, into DEST, and writes `bundle=` (the
         unpacked folder holding runtime/).
@@ -434,6 +435,12 @@ def find_bundle(github_output: str) -> int:
         runs = json.loads(listed.stdout or "[]") if listed.returncode == 0 else []
         run_id = str(runs[0]["databaseId"]) if runs else ""
         print(listed.stderr, end="")
+        if listed.returncode != 0:
+            # A failed query (network, token, rate limit) also leaves no run id, so layer B reports NOT RUN. That is
+            # a lookup failure, not evidence that no Release run exists: the line below says which it was.
+            print(
+                f"the GitHub query for a Release run failed (exit {listed.returncode}); layer B will report NOT RUN"
+            )
     if run_id and not run_id.isdigit():
         raise SystemExit(f"release-run-id {run_id!r} is not a run id")
     print(f"release run: {run_id or 'none'}")
@@ -587,19 +594,25 @@ def summary(
     return 0
 
 
-def verdicts(folder: Path) -> int:
+def verdict_table(folder: Path) -> tuple[str, bool]:
+    """Every leg's verdict file under `folder` as a table, and whether the run is red. Green only on PASS and on
+    NOT RUN (layer B without a Release run: listed, not failed, nothing claimed; coordinator, 2026-11-28). A FAIL,
+    an INCONCLUSIVE, an empty file and no file at all are red."""
     rows = ["| leg | verdict |", "| --- | --- |"]
     red = False
     files = sorted(folder.rglob("verdict-*.txt"))
     for path in files:
         verdict = path.read_text(encoding="utf-8").strip() or "INCONCLUSIVE"
         rows.append(f"| {path.stem.removeprefix('verdict-')} | {verdict} |")
-        # NOT RUN (layer B without a Release run) is listed, not failed: nothing was claimed (coordinator, 2026-11-28).
         red = red or not (verdict == "PASS" or verdict.startswith("NOT RUN"))
     if not files:
         rows.append("| (no leg reported) | INCONCLUSIVE |")
         red = True
-    text = "\n".join(rows)
+    return "\n".join(rows), red
+
+
+def verdicts(folder: Path) -> int:
+    text, red = verdict_table(folder)
     print(text)
     step_summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if step_summary:
@@ -856,6 +869,34 @@ def self_test() -> int:
         "FAIL (budget 1:00)" in render("a", "linux", guide, [], 1, 750.0),
         "AD-7: a one-minute budget fails",
     )
+
+    with tempfile.TemporaryDirectory() as folder:
+        legs = Path(folder)
+
+        def legs_with(**verdicts_by_leg: str) -> tuple[str, bool]:
+            for old in legs.glob("verdict-*.txt"):
+                old.unlink()
+            for leg, verdict in verdicts_by_leg.items():
+                (legs / f"verdict-{leg}.txt").write_text(
+                    verdict + "\n", encoding="utf-8"
+                )
+            return verdict_table(legs)
+
+        check(not legs_with(a_linux="PASS", a_macos="PASS")[1], "all PASS is green")
+        check(
+            legs_with(a_linux="PASS", a_macos="FAIL (guide failure)")[1],
+            "one FAIL is red",
+        )
+        check(
+            legs_with(a_linux="PASS", b_linux="INCONCLUSIVE (x)")[1],
+            "INCONCLUSIVE is red",
+        )
+        check(
+            not legs_with(a_linux="PASS", b_linux="NOT RUN (no Release run)")[1],
+            "NOT RUN is listed, not red",
+        )
+        check(legs_with(a_linux="")[1], "an empty verdict file is red")
+        check(legs_with()[1], "no verdict file at all is red")
 
     clean_job = "  cold-start-a:\n    steps:\n      - run: python3 x\n"
     workflow = (

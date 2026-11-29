@@ -816,7 +816,13 @@ stdlib only; registered with the scripts' self-tests in `fast` (`scripts/ci_laye
   The 2D far fields (`presentation/mineworld-default/2D/far_field/*.yaml`) are one per bundled world, scoped to it
   (`scope.world`) and sourced from real places; `load_pack` takes one pack with no layering; the archetype seeds, the
   world-local pack scaffold and the ch. 06 correction are ON-c scope (onboarding step-01 §9), pending the presentation
-  owners' review. Stopped and reported; chapter 06 unchanged.
+  owners' review. Stopped and reported.
+- **Red-team follow-ups, 2026-11-28.** (1) The coordinator's planted mutation in `verdicts()` (a `FAIL` verdict
+  counted green) survived the self-test. `verdict_table()` is now a pure function with six cases (all PASS, one FAIL,
+  INCONCLUSIVE, NOT RUN, an empty file, no file); re-planting the same mutation turns `--self-test` red ("FAIL one
+  FAIL is red"), and the restored file passes. (2) Chapter 06.3 carries a known-problem note pointing to #585 (both
+  languages). (3) A failed GitHub query in `find-bundle` leaves no run id, so layer B shows NOT RUN; the script now
+  logs that the query failed, and its usage text says so.
 - **F-25g-6 (R-b):** at read time the dry run `40447534966` had `bundle (linux-x86_64)` failed and no artifact;
   B's first evidence needs a green run.
 
