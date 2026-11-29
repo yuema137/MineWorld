@@ -342,6 +342,38 @@ fn an_existing_world_resolves_with_every_system_bundled() {
     assert!(!out.contains("  requires"), "{out}");
 }
 
+/// Repo-layout RL1 A-RL-3 (`pr-rl1-top-level-layout.md` Q-RL-8): wherever `mineworld-packages` sits in
+/// the workspace, every System Pack compiled from this workspace resolves `bundled` for Market Town and
+/// Lakeside, and the one Lakeside requires from another repository resolves `third-party`. Holds before
+/// the move (`packages/`) and after it (`crates/packages`, `FRAMEWORK_DEPTH = 2`); a wrong depth makes
+/// every pack third-party and refuses both worlds (`ThirdPartyNotRequired`).
+#[test]
+fn the_reference_worlds_resolve_their_workspace_packs_bundled() {
+    let roots = [
+        "--packs".to_owned(),
+        format!("{REPOSITORY}/entities"),
+        "--packs".to_owned(),
+        format!("{REPOSITORY}/presentation/mineworld-default"),
+    ];
+    for world in ["market-town", "lakeside"] {
+        let path = format!("{REPOSITORY}/worlds/{world}");
+        let mut arguments = vec!["packs", "resolve", path.as_str()];
+        arguments.extend(roots.iter().map(String::as_str));
+        let (ok, out, err) = mineworld(&arguments);
+        assert!(ok, "{world}: {err}");
+        let systems: Vec<&str> = out.lines().filter(|l| l.starts_with("  system     ")).collect();
+        assert!(!systems.is_empty(), "{world}: {out}");
+        let third: Vec<&&str> = systems.iter().filter(|l| !l.ends_with("(bundled)")).collect();
+        match world {
+            "market-town" => assert!(third.is_empty(), "market-town: every system bundled: {third:?}"),
+            _ => assert!(
+                third.len() == 1 && third[0].contains("third-party"),
+                "lakeside: exactly its one required pack from another repository is third-party: {third:?}"
+            ),
+        }
+    }
+}
+
 /// FQ-b1: a world `mineworld create` writes is a valid pack.
 #[test]
 fn a_created_world_is_a_valid_pack() {
