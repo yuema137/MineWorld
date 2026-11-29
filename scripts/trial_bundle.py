@@ -14,7 +14,8 @@ bundle's layout, contents and budget. It adds only what a local trial needs and 
    the size and SHA-256 of every bundle file.
 
     python3 scripts/trial_bundle.py --root DIR [--rev REV] [--godot BIN] [--godot-notices DIR]
-                                    [--smoke] [--keep-source] [--manifest-only]
+                                    [--smoke] [--first-view] [--keep-source] [--manifest-only]
+    python3 scripts/trial_bundle.py --measure TRIAL      time the 3D first view of a trial already built
 
 Everything goes to `DIR/<YYYYMMDD>-<sha8>/`:
 
@@ -36,7 +37,9 @@ import hashlib
 import json
 import os
 import platform
+import plistlib
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -118,6 +121,55 @@ def files_of(bundle: Path) -> list[dict[str, object]]:
     return listed
 
 
+def first_view(bundle: Path, user: Path, wait: float = 180.0) -> dict[str, object]:
+    """Opens the 3D launcher once, as the operator's START-HERE line does, on its own save folder; after `wait`
+    seconds asks the 3D client to quit as a player would (an Apple Event `quit`, so the client leaves and the
+    launcher saves and stops the server), then reads the logs. The exported client buffers its standard output
+    and writes it when it exits, so its `[startup]` lines (`clients/shared/loading/loading.gd`) are read
+    afterwards: `client scene visible`, or `client scene ready (window not drawing)` when the window was
+    covered, gives the client's milliseconds from its own start to its first view. The window opens on this
+    machine's screen while it runs."""
+    executable = next((bundle / "MineWorld 3D.app" / "Contents" / "MacOS").iterdir())
+    child = subprocess.Popen([str(executable), f"--user-dir={user}", "--no-dialog"],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(wait)
+    identifier = plistlib.loads((bundle / "runtime" / "clients" / "MineWorld.app" / "Contents" /
+                                 "Info.plist").read_bytes())["CFBundleIdentifier"]
+    subprocess.run(["osascript", "-e", f'tell application id "{identifier}" to quit'], capture_output=True,
+                   timeout=30, check=False)
+    try:
+        child.wait(timeout=60)
+        quit_cleanly = True
+    except subprocess.TimeoutExpired:
+        child.send_signal(signal.SIGINT)
+        child.wait()
+        quit_cleanly = False
+
+    def lines(pattern: str, needle: str) -> list[str]:
+        return [text for log in (user / "logs").glob(pattern)
+                for text in log.read_text(encoding="utf-8", errors="replace").splitlines() if needle in text]
+    ready = [t for t in lines("*-client-3d.log", "[startup]") if "client scene" in t]
+    return {"first_view_line": ready[0] if ready else None,
+            "client_world": lines("*-client-3d.log", "[slice] world"),
+            "server_world": lines("*-server.log", "market-town")[:1],
+            "saves": sorted(p.name for p in (user / "saves").iterdir()) if (user / "saves").is_dir() else [],
+            "launcher_log": lines("*-launch.log", ""), "quit_cleanly": quit_cleanly}
+
+
+def measure(trial: Path) -> int:
+    """`--measure`: the first-view check on a trial folder already built, recorded in its manifest."""
+    manifest = json.loads((trial / "manifest.json").read_text(encoding="utf-8"))
+    bundles = sorted((trial / "bundle").glob(f"MineWorld-*-{TARGET}"))
+    if len(bundles) != 1:
+        print(f"trial_bundle.py: {trial} holds no single bundle", file=sys.stderr)
+        return 1
+    result = first_view(bundles[0], trial / f"first-view-{int(time.time())}")
+    manifest.setdefault("first_view_3d_runs", []).append(result)
+    (trial / "manifest.json").write_text(json.dumps(manifest, indent=1) + "\n", encoding="utf-8")
+    print(json.dumps(result, indent=1))
+    return 0 if result["first_view_line"] and result["client_world"] else 1
+
+
 # Every mode plays Market Town in the trial, so a world played in 2D continues in 3D. Since #561 the 3D and
 # 2D + 3D launchers default to Social Café until the packaged 3D Market Town passes the Q-LS7 timing gate
 # (tools/launch/LAUNCHER.md §§2, 6); this override is the documented way to choose the world.
@@ -157,16 +209,24 @@ def start_here(bundle_name: str, sha: str, subject: str) -> str:
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--root", required=True, help="the folder that holds every trial, one folder each")
+    parser.add_argument("--root", help="the folder that holds every trial, one folder each")
+    parser.add_argument("--measure", metavar="TRIAL",
+                        help="only time the 3D first view of an existing trial folder's bundle, into its manifest")
     parser.add_argument("--rev", default="origin/main", help="the commit to build (default origin/main)")
     parser.add_argument("--godot", default=os.environ.get("GODOT", "godot"))
     parser.add_argument("--godot-notices", help="a folder with Godot's LICENSE.txt and COPYRIGHT.txt "
                         "(default: package.py fetches them with gh)")
     parser.add_argument("--smoke", action="store_true", help="run package.py smoke on the bundle")
+    parser.add_argument("--first-view", action="store_true",
+                        help="open the 3D launcher once on Market Town and time its first view (opens a window)")
     parser.add_argument("--keep-source", action="store_true", help="keep the checkout after the build")
     parser.add_argument("--manifest-only", action="store_true",
                         help="remove the bundle once the manifest is written (a timed dry run)")
     args = parser.parse_args(argv)
+    if args.measure:
+        return measure(Path(args.measure).resolve())
+    if not args.root:
+        parser.error("--root is required unless --measure is given")
     if platform.system() != "Darwin":
         print("trial_bundle.py: the trial bundle is macos-universal; run it on macOS", file=sys.stderr)
         return 1
@@ -199,6 +259,8 @@ def main(argv: list[str]) -> int:
             record.run("smoke", [sys.executable, "scripts/package.py", "smoke", str(bundle),
                                  "--modes", "2d,3d,both"], cwd=source)
         (bundle / "runtime" / "launch.toml").write_text(LAUNCH_TOML, encoding="utf-8")
+        if args.first_view:
+            manifest["first_view_3d"] = first_view(bundle, out / "first-view-data")
         files = files_of(bundle)
         manifest.update(bundle=str(bundle), bundle_bytes=sum(int(f["bytes"]) for f in files),
                         bundle_files=len(files), files=files)
