@@ -9,9 +9,9 @@ Implementation base:    origin/main @ 0b2faf2f (#382)
 Start condition:        this design frozen (met 2026-10-27). S34-c1 is merged (#368). S34-c2 (Lakeside) is not
                         required to start: Lakeside joins every test of this PR by discovery when it lands (Q-S34d-3)
 Execution contract:     §12
-Lifecycle:              FROZEN 2026-10-27 (header reconciled 2026-11-27). S34-d1: PR #551, all rulings applied
-                        (§13); AC-d-4 an accepted follow-up; WAITS for the S34-b route-around amendment, then
-                        re-measures ASRB-1 and re-records baselines. S34-d2: not started
+Lifecycle:              FROZEN 2026-10-27 (header reconciled 2026-11-27). S34-d1: PR #551 READY FOR OPERATOR REVIEW
+                        (2026-11-28, after #576): ASRB-1 within 96 MiB on two seeds; baselines re-recorded;
+                        AC-d-4 an accepted follow-up. S34-d2: not started
 ```
 
 **Dated note, 2026-10-27 (operator ruling Q-S34c3-3; SD-c3-5 in
@@ -754,6 +754,26 @@ journal sits facing away from the point and is named (`posture::tests::a_sit_fac
   seated, staying person stays" as a third motivated option weighted like `sit`; then measure once and
   record, without further tuning. *Alternative:* accept AC-d-4 as a follow-up, leaving the motivated model
   seat-capable but rarely seated.
+
+#### After #576 (route around seated people, bodies v9): ASRB-1 re-measured, baselines re-recorded
+
+Merged origin/main (392b3e99 and after; 916bcb96). Local, Darwin/arm64, release build of 916bcb96:
+
+| Seed | 300-day Market Town save | Bound (unchanged) | Verdict |
+| --- | --- | --- | --- |
+| 7 | 100 036 608 B = 95.40 MiB | 96 MiB | **PASS** |
+| 11 | 99 393 536 B = 94.79 MiB | 96 MiB | **PASS** |
+
+`cargo test -p mineworld-cli --test market_town` (seed 7): ASRB-1 95.4 MiB, ASRB-2 0.270 MiB/day (bound 0.28),
+ASRB-3 22.6 MiB — **PASS**; `posture_life` long and short, `decisions`, `rule-controller` 98, `motivated` 56,
+`posture` tests — **PASS** apart from the no-posture fixtures, which #576 moved (bodies v9 routes every walk);
+they were re-recorded with main's controllers checked out (this PR's restored afterwards), as before. The decisions
+golden re-captured. AC-d-4 stays an accepted follow-up, printed ESCALATED and not asserted (operator 2026-11-27,
+"存档选 C，AC-d-4 后续处理"); Lakeside's motivated runs now show seating in 61 of 300 samples (20 %).
+
+Baselines: `scripts/baselines.txt` `[world market-town]` and `[world social-cafe]` re-recorded with a
+`reason S34-d1 #551` line from a local long record of 916bcb96 (`ci_parity.py record --profile long`, 2 619 s;
+`baseline write` to a copy, the two sections spliced); bodies-yard and Lakeside left as main has them.
 
 #### C5 — Docs
 - [x] Implementation: dated notes on `ARC-147` (NPCs sit through a rest band; why no stillness gate; the

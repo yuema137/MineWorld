@@ -57,12 +57,13 @@ reason N1 #552 (ARC-364, operator ruling Q-L1; coordinator 2026-11-27): Market T
 reason N1 #552 merged with main a2be71e4 (after FE-a #555, needs v2): re-recorded again from a long-profile record of ae34d202 (Market Town only, --root, Darwin/arm64, 1674 s) by ci_parity baseline write
 reason world-begins #564 (ARC-371, operator ruling 2026-11-27 "新世界早上 7 点开始"): the world begins at 07:00, so genesis and every later fact move; recorded from a long-profile record of e12492b3 (merge with main 8745f572, after #557 bodies v8; market-town only, ci_parity record --root, Darwin/arm64) and written by ci_parity baseline write
 reason world-begins #564 follow-up: Market Town's residents begin rested at 07:00 (needs hunger 510, tiredness 0); re-recorded from a long-profile record of 27665e68 (market-town only, --root, Darwin/arm64) by ci_parity baseline write
-summary-300 401 0481bb30f3b646b24fa99ac95736b66e9206c2a021e708584d89abc7756cb2f8
-summary-1000 1127 3f91a50fb689eb1f64e13b514f96ac0454e59ab4bf1b3f39aaa7d0db70e49b90
-summary-300s 400 a5f23d5b9b8d204d99313f1f3c51356d01606588ddaa2fce3d4b7f1372c4ce74
-facts-300s 10560 ab2fa7ab48fdba48174a5f0fb94a0a74615da79a3e78e2fe31fb8e58c6f73123
-journal-300s 7361 29b1db9b7b2bf8e91b57c2c971c7e70cd976061996d8f16b48ce63437b6b3da0
-sealed-300s 262 eb55d78fc1250998e4d7f96a174aa7036b357fca83a2720724ecf023bce99cb0
+reason S34-d1 #551 (pr-s34d-npcs-agents-sit.md): the paced rule's rest band sits people and holds a seated, staying person's consult; sit and stand are decided by name; motivated sit/seek-seat/stay-seated (operator rulings 2026-11-27); after #576's route-around (bodies v9). Recorded from a local long record of 916bcb96 (Darwin/arm64); only market-town and social-cafe written
+summary-300 401 a5f85fbdfc9940f3ff33e7aa5f0bd0626528b968b8e08a4365203f797d864e65
+summary-1000 1127 fb5a61084235c78a37d2afd42bcb17c9aa159fb67d24ecbbf1467c98b0d659e7
+summary-300s 400 e728eb8c5cd913bc52613c6dbbd1cf0d511df52e4f3f9f2943cb56d6bbfa2dcd
+facts-300s 9131 3454dd28a7f1dec2a43d5165fb41f4d3c8cfed52119cde5a321ce75b500639df
+journal-300s 6398 0234e1a23331db5e20824503ac6f54c477159b5e2caba61e9873179adac45ee8
+sealed-300s 275 c86cf300b44a7756096c0194746dbeb143e12ae7c71da334f72870efc34fe01b
 [world social-cafe]
 reason 13c #162: journal-300s re-recorded on main 9f853e1 (after #153, #157, #159); journal bytes moved in every world, summaries and facts did not (F-13c-impl-3)
 reason FG-a: re-recorded on mvp0/pr-fg-a eadc5df. Summaries and facts-300s were stale on main 6306977 (nightly issue #170, walking towns) and now equal that commit's own record; journal-300s moves at its genesis row only, which carries the composition (relationships v3, conversation v4, acquaintance-forgotten declared); no fact or summary moved by FG-a (pr-fg-a FA-1, F-FGA-16)
@@ -79,9 +80,10 @@ reason 12d #171 merged after S26-a #206: bodies, persona and appearance together
 reason fix-activity-double-draw #274 (operator ruling 2026-10-18, F-S27b-5, ARC-151): the paced rule's offered band no longer draws the actions the rule decides by name (leave, join, accept, decline, invite, talk, walk), so members leave once per decision, not twice; median activity 60 minutes again, as before S27-b; all six keys moved; bodies-yard unchanged; re-recorded from a local long record of the merge with main 44f050e3 (after 12d #171; 51f6f08, Darwin/arm64); still starts activities (group-activity-started 9579 in the 300-day run)
 reason milestone F re-record (2026-10-20, one re-record for the step): every key re-recorded from the nightly long record of main f92e3cad (parity-long-mac, run 39407548463, Darwin/arm64; verdict PASS), after TW-e's calendar in social-cafe (ARC-269), LE-a's genesis rows, economy SystemVersion 3, S35's sleep and needs content, S29's station and S34-c1's posture with its sit points; no number edited by hand
 reason world-begins #564 (ARC-371, operator ruling 2026-11-27 "新世界早上 7 点开始"): the world begins at 07:00, so genesis and every later fact move; recorded from a long-profile record of e12492b3 (merge with main 8745f572, after #557 bodies v8; social-cafe only, ci_parity record --root, Darwin/arm64) and written by ci_parity baseline write
-summary-300 362 c12fd6ea918878e97b9cdc78cd428941ced533a9c566c4117471f8952e6f9d68
-summary-1000 1086 1dbfa45bf7ca58453f85cc30c903cde3f819bfd6516352ba2de87190af0690b5
-summary-300s 361 2f167cd338a4aeee91b29e9bdcb8a6679dc8a194854a1ae37b68dfc4aef6dbdc
-facts-300s 9408 a4b2cc4b20273b16b925b20c80f3b0eb7f67298fcf2fdec108f148ddcf40ac0c
-journal-300s 6464 efd84d1fdd32cadee792db553162bdc298df49bbc14c7163148c456428906c73
-sealed-300s 186 2dec00e90f41b14c694c2d5f10b2f923af8c2c05039d44e09cf3dce4a011cd7b
+reason S34-d1 #551 (pr-s34d-npcs-agents-sit.md): the paced rule's rest band sits people and holds a seated, staying person's consult; sit and stand are decided by name; motivated sit/seek-seat/stay-seated (operator rulings 2026-11-27); after #576's route-around (bodies v9). Recorded from a local long record of 916bcb96 (Darwin/arm64); only market-town and social-cafe written
+summary-300 360 11b6a700ba9c4a4a28954a6c058059df266af560cd8b869f61e0a971027bb0ca
+summary-1000 1085 e2fb47d185ac6486656b63cd618742903d141ab3675ed02ac1336c3c28ea9f7f
+summary-300s 359 fabbe772485105014af3f222a7469183c62adb5835d093acea519381606a9712
+facts-300s 8119 808c227be167cf248b3d73b881665c353c51d16fab0f02d80f4bac51674394fb
+journal-300s 5637 1ad8b939b1b0a17e6523b03558cda41fc061bae5a898ca1e80402ad2d91d3626
+sealed-300s 199 dfa068b16333c81a397449e67fc52e9e8d348773b64be6cc95c40ab56ad27223
