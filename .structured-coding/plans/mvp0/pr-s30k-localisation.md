@@ -774,6 +774,10 @@ touched crates; `ruff` and `pyright` on the touched Python packages; heavy jobs 
   and attributes. Whichever PR lands second reuses the first's.
 - **R-S30i-k-1 (S30-i).** A told attribute ("I'm a night owl") is speech, in the speaker's words; it is not re-rendered
   in the listener's locale.
+- **R-S30i-k-2 (S30-i; added 2026-11-28 after the #580 red-team review).** S30-k1 implements the disclosed block
+  as **schema 3** (`texts`, holder-only `labels`, block `words`). S30-i, frozen with its own "schema 3" (`tellable`),
+  lands after and therefore uses **schema 4**, a superset of k1's schema 3 that adds the holder-only `tellable`; its
+  three readers and the composition golden move from 3 to 4. A bounded correction note is dated in S30-i's design.
 - **R-S30e-k-1 (S30-e owner).** "1 children" (F-S30k-6) is an English data defect; fix the phrase or record it.
 
 ## 12. Edits to parent documents (owner: the primary session)
@@ -946,5 +950,30 @@ Measured by `attributes_consumers::bobs_view_of_alice_stays_under_2048_bytes_wit
   removed from the oracle. The 2D zh_Hans case runs; fr is not a client UI language, so the 2D client has no fr
   case. The 3D probe has no locale argument in this PR: its inspect panel uses the shared module, covered by
   `attributes_check.gd` and `client_2d_attributes`.
+- **Red-team review of #580 @ `9b1d39bd` (`_reviews/pr580.md`, BLOCK on records; dispositions 2026-11-28):**
+  - (1, HIGH) `docs/reference/cli.md` regenerated for `attributes show/check --locale`;
+    `cargo test -p mineworld-cli --test reference` PASS.
+  - (2) Schema collision with frozen S30-i: recorded as §11 R-S30i-k-2 and a dated correction in
+    `pr-s30i-learnable-attributes.md` §5.5 (S30-i becomes schema 4).
+  - (4) `Labels::checked` (~155 lines) refactored: the per-field checks moved into `FieldCheck`
+    (`refuse`, `declaration`, `apply`, `word_value`, `check_bands`), and `checked` is now a ~45-line driver. The
+    refusal texts and the order of checks are unchanged; `-p mineworld-attributes-model --lib` PASS.
+  - (5) **Bounded API deviation from §5.9:** readers do not take `locale` per call (`compose(…, locale, words)`).
+    A `Reading` is chosen once per block: Rust `Disclosed::reading` with `compose_in`, `inspect_in` and `sheet_in`;
+    Python `Disclosed.reading` / `reading(wanted, offered)` passed to `compose`, `inspect` and `sheet`; GDScript
+    `reading` / `reading_of`. The §5.6 rule is the same, applied once. Parity is held by the golden's `locales`
+    case in all three readers. English calls are unchanged.
+  - (6) **Scope of the I-k-4 scan, accepted reading:** `attribute_labels` scans the attribute modules
+    (`authoring/attributes/src`, `systems/attributes/src`), every reader file whose name holds `attribute` or
+    `disclosed` (SDK, cognition, agent, protocol module), and both clients' attribute panels. It skips comments and
+    Python docstrings. It does not scan every `src/`, `scripts/` and `mineworld/` file: help strings
+    (`config.py` `locale` description, the agent's `--locale` help, the CLI's doc comment) name `zh_Hans` as a typed
+    example, not as logic, and the client UI catalogs legitimately hold locale names.
+  - (3, 7, 8) Follow-ups for S30-k2: resume of a bare save with `labels/` added, read through a seated client; the
+    refusal line prefix taken from the first file that wrote the id; `check --locale zh_CN` says `not offered` while
+    readers select zh_Hans (document it in `--help`). AC-k-9 is re-measured with the full pack as a k2 gate.
+  - Overlap with #583 (MatrAIx backend): textual conflicts in `authoring/attributes/src/{context.rs, declaration.rs}`
+    and `systems/attributes/src/data.rs`, all additive (labels beside mappings); resolve by keeping both.
+    R-S30h-k-1 becomes live once both land.
 - Remaining before merge: independent review (routed by the primary) and CI `fast` on the exact head.
 
