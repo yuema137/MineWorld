@@ -66,6 +66,18 @@ func _init() -> void:
 	_check(choice.has("submit") and choice["submit"]["action_type"] == STAND, "leave: the offered stand is sent", str(choice))
 	_check(chain.leave(near).is_empty(), "leave with no offered stand: nothing")
 
+	# Another seat clicked while seated (S34-e follow-up): the client sends the offered stand first, then the
+	# chain walks, since a seated observer is offered no sit; arrival, standing, sends that point's offer.
+	var seated_only := _frame(PLACE, [], [_stand(true)])
+	choice = chain.leave(seated_only)
+	_check(choice.get("submit", {}).get("action_type", "") == STAND, "reseat: the offered stand goes first", str(choice))
+	choice = chain.choose(seated_only, "stool-1")
+	_check(choice.has("walk") and choice["walk"]["local"] == AT and not choice.has("submit"),
+		"reseat: seated, no sit is offered, so the chain walks to the point", str(choice))
+	choice = chain.walk_ended(arrived, true)
+	_check(choice.get("submit", {}) == arrived.complete_affordances(SIT, "")[0],
+		"reseat: arrival, now standing, sends the point's newest offer", str(choice))
+
 	print("sit_chain_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	quit(0 if _fails == 0 else 1)
 
