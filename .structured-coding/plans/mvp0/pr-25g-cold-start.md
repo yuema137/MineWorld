@@ -773,6 +773,19 @@ stdlib only; registered with the scripts' self-tests in `fast` (`scripts/ci_laye
   "Desktop development with C++" first (both languages). (3) The default guide test was run on the final content (below).
 - **Deviation (coordinator, 2026-11-28):** a layer B leg with no Release run reports `NOT RUN` and does not turn the
   workflow red (§7.1 had it INCONCLUSIVE-red); a found run whose bundle fails is still red.
+- **Pre-merge run 3** (red-team approved, final code head 677a438e), run `46127041129`. Guide phase **PASS on all
+  three OS** again (zero to Corner Shop: Linux 5:15, macOS 9:30, Windows 13:11; budget 60:00). `cold-start-a (windows)`
+  **green end to end**. Substitutes now confirm the fixes: 06.2 serve PASS, 14.2 serve PASS, 14.10 new grant PASS
+  on all three; 14.3 install and 14.4–14.7 recorded MCP session **PASS on macOS** with the `.python-version` pin (the
+  failure of run 2 is gone), and on Linux. Layer B: `NOT RUN` on all three (no Release run), green as decided.
+  Remaining red: `substitute 06.3 2D --drive=walk` FAIL on Linux and macOS, for a real guide defect (F-25g-8): the
+  2D client refuses to join a world it has no far field for — `FAR_FIELD_WORLD_UNKNOWN: no world key: start the
+  client with --world-key=<key>` — and chapter 06.3's command, as written, names none. Not fixed here: which far field
+  a reader's own world gets is an ownership decision of the presentation packs (the "always a far field" rule), not
+  a guide-runner change. The workflow therefore stays red on A Linux/macOS until that is decided — the check is doing
+  its job. No further cold-start run is authorized.
+- **Local, final code head 677a438e:** `cargo clippy -p mineworld-cli --tests -D warnings` clean; `cargo test -p
+  mineworld-cli --test guide` 56 passed, 0 failed, 1 ignored (131.7 s, macOS arm64). Build cache removed afterwards.
 - **Machine note:** the local disk reached 100 % during validation (`No space left on device` in a scratch folder);
   this session removed only its own finished target folder (`_targets/fix-client-leave`).
 
@@ -795,6 +808,10 @@ stdlib only; registered with the scripts' self-tests in `fast` (`scripts/ci_laye
   and `python-fcl==0.7.0.11` (uv.lock) has no cp315 wheel, so chapter 14.3 fails for a reader whose newest Python is
   3.15. Owner decision: pin the workspace's interpreter (`requires-python` upper bound or `.python-version`) or have
   14.3 say `uv sync --python 3.12`. Not changed here (a dependency/ownership decision outside 25g).
+- **F-25g-8 (2D client / presentation packs / S25 guide):** chapter 06.3's `./mineworld-2d --server … --invite …
+  --seat ben` is refused by the 2D client: `FAR_FIELD_WORLD_UNKNOWN: no world key` (run 46127041129, Linux and macOS).
+  A reader's own world (Corner Shop) has no far field. Owner decision: give reader-made worlds a default far field the
+  client accepts, or have 06.3 pass a `--world-key` that has one. Until then the cold-start check stays red at 06.3.
 - **F-25g-6 (R-b):** at read time the dry run `40447534966` had `bundle (linux-x86_64)` failed and no artifact;
   B's first evidence needs a green run.
 
