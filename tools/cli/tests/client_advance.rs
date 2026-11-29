@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 
 use godot2d::worlds::steps_file;
 use godot2d::{Drive, MARKET_TOWN, World, passed, tagged};
+use mineworld_contracts::EntityId;
 use serde_json::{Value, json};
 use support::{Client, SaveDir, admin};
 
@@ -58,7 +59,57 @@ async fn night_town(save: &SaveDir) -> World {
     )
     .await;
     assert_eq!(slowed.status, 200, "{:?}", slowed.body);
+    carol_home(&world).await;
     world
+}
+
+/// Carol at home in the apartments, where she may sleep: at 23:00 her controller may have her elsewhere (a
+/// first run found her in the street). A test connection walks her home and leaves, so the seat is hosted
+/// again — and free for the client — with Carol where the sleep pack's place rule admits sleep.
+async fn carol_home(world: &World) {
+    let mut carol = Client::connect(world.address).await;
+    let (me, _) = carol.join("carol").await;
+    let _ = carol.submit(act(me, "wake", json!({}))).await;
+    let seen = carol.observation().await;
+    if let Some(home) = residential_passage(&serde_json::to_value(&seen).expect("json"))
+        && seen
+            .self_location()
+            .map(|location| location.place().entity_id())
+            != Some(home)
+    {
+        carol.walk_there(me, home, None).await;
+    }
+    carol.send(json!({ "t": "leave" })).await;
+}
+
+fn residential_passage(observation: &Value) -> Option<EntityId> {
+    observation["entities"]
+        .as_array()?
+        .iter()
+        .flat_map(|entity| entity["components"].as_array().into_iter().flatten())
+        .filter(|component| component["component_type"] == json!("passages"))
+        .flat_map(|component| {
+            component["payload"]["leads_to"]
+                .as_array()
+                .into_iter()
+                .flatten()
+        })
+        .find(|passage| {
+            passage["to_tags"]
+                .as_array()
+                .is_some_and(|tags| tags.contains(&json!("residential")))
+        })
+        .and_then(|passage| serde_json::from_value(passage["to"]["entity"].clone()).ok())
+}
+
+fn act(actor: EntityId, action: &str, payload: Value) -> Value {
+    json!({
+        "actor": actor,
+        "action_type": action,
+        "target": null,
+        "payload": { "action_type": action, "payload": payload },
+        "actor_location": null,
+    })
 }
 
 /// The steps to bed: awake first if Carol's controller had put her to sleep, then the offer, as a player.
@@ -73,7 +124,8 @@ fn to_bed() -> Vec<Value> {
 }
 
 async fn run(world: &World, name: &str, steps: Vec<Value>) -> Vec<String> {
-    let dir = mineworld_test_support::scratch!(empty name);
+    let steps_name = format!("{name}-steps");
+    let dir = mineworld_test_support::scratch!(empty & steps_name);
     let path = steps_file(&dir, &Value::Array(steps));
     let arguments = ["--drive=steps".to_owned(), format!("--steps={path}")];
     let borrowed: Vec<&str> = arguments.iter().map(String::as_str).collect();
