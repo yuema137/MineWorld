@@ -1,0 +1,15 @@
+{
+ "about": "Sitting down on, sitting on and getting up from a chair-height seat (S34-f C1, DEP-165): CMU take 114_05 'Sitting in chair' (subject 114, 120 fps), B. Hahne's 2010 BVH conversion. Frame ranges chosen from the take's hips-height profile and viewed (pr-s34f ledger): StandUp from the last still seated frame before the rise to the first still standing frame; SitDown from the last still standing frame to the first still seated frame; SitIdle looped inside the quiet seated stretch whose best loop closes tightest (31.7 deg summed over the joints; 841..1201 closed at 92.0 deg). face_frame: a frame of that stretch. Notice: assets/characters/LICENSE.cmu-mocap.txt.",
+ "take": "CMU 114_05",
+ "source": "https://github.com/meshula/cmu-mocap/blob/09a07f54f3bbb58797325f009282d0b2048a2871/data/114/114_05.bvh",
+ "sha256": "55e702a0a1e212202bf273b83cd107becd6a536059f0bb305899ccfa02e9c38d",
+ "rig": "cmu",
+ "scale": 0.056444,
+ "name": "sit_chair_lib",
+ "face_frame": 400,
+ "actions": [
+  {"name": "SitDown", "kind": "frames", "frames": [1849, 2209]},
+  {"name": "SitIdle", "kind": "frames", "frames": [241, 541], "loop": true},
+  {"name": "StandUp", "kind": "frames", "frames": [1573, 1813]}
+ ]
+}

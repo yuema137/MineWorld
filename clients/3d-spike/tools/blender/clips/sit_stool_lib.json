@@ -1,0 +1,15 @@
+{
+ "about": "Sitting down on, sitting on and getting up from a high stool (S34-f C1, DEP-165): CMU take 13_01 'sit on high stool, stand up' (subject 13, 120 fps), B. Hahne's 2010 BVH conversion. Frame ranges chosen from the take's hips-height profile and viewed (pr-s34f ledger): SitDown from the last still standing frame at the stool to the first still seated frame; SitIdle looped inside the quiet seated stretch; StandUp from the last still seated frame to the first frame standing at full height. face_frame: a frame of the seated stretch. Notice: assets/characters/LICENSE.cmu-mocap.txt.",
+ "take": "CMU 13_01",
+ "source": "https://github.com/meshula/cmu-mocap/blob/09a07f54f3bbb58797325f009282d0b2048a2871/data/013/13_01.bvh",
+ "sha256": "f9e1fa1da61569a14ca8ecd7bd7782e02a55e6189351148e958c9b75ab89889f",
+ "rig": "cmu",
+ "scale": 0.056444,
+ "name": "sit_stool_lib",
+ "face_frame": 720,
+ "actions": [
+  {"name": "SitDown", "kind": "frames", "frames": [349, 601]},
+  {"name": "SitIdle", "kind": "frames", "frames": [601, 865], "loop": true},
+  {"name": "StandUp", "kind": "frames", "frames": [865, 1033]}
+ ]
+}

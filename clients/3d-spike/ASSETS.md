@@ -238,9 +238,24 @@ manifest — scene, stature, material, surface, measured clip speeds — is
 The standing loop every body plays (`Human` `Stand`, PR S26-c-pose, `DEP-146`): the `Neutral` style's idle take
 (`Neutral_ID.bvh`) of the 100STYLE dataset by Ian Mason, Sebastian Starke and Taku Komura (2022),
 <https://www.ianxmason.com/100style/>, licensed CC BY 4.0. Converted offline by
-`tools/blender/stand_from_bvh.py` (the standing part looped, the fourth chest joint folded away, renamed to the
+`tools/blender/clip_from_bvh.py` with `clips/stand_lib.json` (until 2026-11-28 `stand_from_bvh.py`, which it replaces and
+rebuilds byte for byte; the standing part looped, the fourth chest joint folded away, renamed to the
 bone map, the root's drift removed) and imported through `vitruvian_bonemap.tres` like every body. Attribution and
 the list of changes travel with the clip in `LICENSE.100style.txt`. Credit: *The 100STYLE Dataset - Ian Mason.*
+
+### CMU Graphics Lab Motion Capture Database — CMU's terms, not relicensed — `assets/characters/sit_*_lib.glb`
+
+The clips for sitting down, sitting and getting up (`Human` `SitDown`, `SitIdle`, `StandUp`; PR S34-f, `DEP-165`).
+- **Chair set** (`sit_chair_lib.glb` + `sit_chair_lib.json`): take 114_05 "Sitting in chair".
+- **High-stool set** (`sit_stool_lib.glb` + `sit_stool_lib.json`): take 13_01 "sit on high stool, stand up".
+- **Source and conversion.** Both come from the CMU Graphics Lab Motion Capture Database, <http://mocap.cs.cmu.edu>,
+  as Bruce Hahne's 2010 BVH conversion. `tools/blender/clip_from_bvh.py` converts them offline with the frame ranges
+  in `tools/blender/clips/`. It imports them through `vitruvian_bonemap.tres` like every body.
+- **Terms.** The data may be used in products but not resold, even converted. So it is **not relicensed MIT** (`DEP-8`
+  as amended 2026-11-28). CMU's terms, its acknowledgement, the takes with their SHA-256 and the changes travel with
+  the clips in `LICENSE.cmu-mocap.txt`.
+- **Acknowledgement:** *The data used in this project was obtained from mocap.cs.cmu.edu. The database was created
+  with funding from NSF EIA-0196217.*
 
 ### Quaternius Universal Animation Library (Standard) — CC0 — `assets/characters/`
 

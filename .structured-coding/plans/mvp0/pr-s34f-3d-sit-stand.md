@@ -7,12 +7,14 @@ Design revision:        revision 2 (2026-10-26), DESIGN FROZEN 2026-10-27 (opera
 Approved by / evidence: the operator, 2026-10-27 (primary session, 21:11 UTC): §14 answered as recommended,
                         including the CMU mocap licence exception, whose recommendation was conditional on the
                         operator reading http://mocap.cs.cmu.edu/faqs.php; committing CMU-derived clips waits
-                        for the operator's confirmation of that reading (not recorded as of 2026-11-27)
+                        for the operator's confirmation of that reading. CONFIRMED 2026-11-28: the operator read
+                        the terms and accepted reading A ("6 我看过条款 A", 2026-11-28 decisions batch); recorded
+                        in `DEP-8` (amended 2026-11-28) and `DEP-165`. The condition is met; C1 may proceed
 Audit base:             origin/main @ 0b2faf2f (after #462 S33-f, #368 S34-c1, #363 S34-b, #301 S34-a)
 Start condition:        S34-e merged (the shared walk-then-sit chain in clients/shared/sitting/, and the
                         2D half of AC-S34-8); #460 (16f-d2) merged or this branch rebased on it (§2.3)
 Execution contract:     §12
-Lifecycle:              FROZEN 2026-10-27 (header reconciled 2026-11-27); not yet implemented
+Lifecycle:              FROZEN 2026-10-27 (header reconciled 2026-11-27); IN IMPLEMENTATION from 2026-11-28 (branch mvp0/pr-s34f-3d-sit-stand)
 ```
 
 **Effort:** `mvp0`, release-blocking · **Step:** [`step-34-posture.md`](step-34-posture.md) §§8.2, 8.3, 9.1,
@@ -529,3 +531,30 @@ the animations in code"): it breaks the standing rule "tools first, no hand-tuni
 - states that a `DEP-` record is needed and does not write it.
 
 Implementation evidence: none yet.
+
+**2026-11-28, implementation (C1, recorded clips).** Owner: Claude (Opus 5.5), worktree
+`mineworld-worktrees/impl-s34f`, base `origin/main @ 6b7e856f`.
+
+- **Licence.** The operator's `DEP-8` ruling (2026-11-28, reading A) is recorded as an amendment of `DEP-8` and in
+  `DEP-165` (the id the coordinator left to this PR: the next free one). `LICENSE.cmu-mocap.txt` ships beside the
+  clips (I-34f-9). No spend; the Quaternius fallback was not used.
+- **Source.** B. Hahne's 2010 BVH conversion, mirrored at `github.com/meshula/cmu-mocap` @ `09a07f54` (downloaded
+  through `gh api`). Candidates downloaded and hashed: 114_04, 114_05, 114_06, 114_16, 13_01–13_03, 14_27, 14_28.
+- **Takes and frames, chosen from each take's hips-height profile** (`_scratch/s34f/tools/hips_track.py`) **and loop
+  quality** (`loop_scan.py`, the same closest-pose measure the script uses):
+  - chair, 114_05 (one take holds all three): `StandUp` 1573–1813 (last still seated frame to first still standing
+    frame); `SitDown` 1849–2209 (last still standing to first still seated); `SitIdle` in 241–541, looped
+    356–506. 841–1201 was tried first: its best loop closes at 92.0° summed over the joints against 31.7°.
+  - high stool, 13_01: `SitDown` 349–601, `SitIdle` in 601–865 (looped 705–837, closing 64.1°; 14_27's quiet
+    stretch was scanned and closes at 111°+), `StandUp` 865–1033.
+- **Bounded deviation: two GLBs, not one `sit_lib.glb`.** Subjects 114 and 13 have different skeletons, so a single
+  GLB would need two armatures. Each set is one take of one performer, in its own file: `sit_chair_lib.glb` and
+  `sit_stool_lib.glb`. Each has a sidecar JSON with the hips path and the take's seated hips height (SD-34f-1's
+  "root path kept as data").
+- **Conversion.** `clip_from_bvh.py` (replaces `stand_from_bvh.py`) with specs in `tools/blender/clips/`.
+  `clips/stand_lib.json` rebuilds `stand_lib.glb` **byte-equal** (`cmp`; Blender 5.2.2 LTS; the old script had
+  also been re-run and was byte-equal) → AC-34f-8 PASS for `stand_lib`.
+  - The CMU rig's extra joints are folded in world space: both hip joints, `Neck1`, the fingers and the thumbs.
+  - The take is turned about +z so the seated performer faces the rest's facing: chair −1.2°, stool +26.0°.
+  - Godot imports both through `vitruvian_bonemap.tres`: `ci_gdparse clients/3d-spike` PASS, import 69 s.
+

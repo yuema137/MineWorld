@@ -59,6 +59,20 @@ ARC-55's default pack allow-list is unchanged. A **pack** that carries an OFL fo
 world-level policy that allows `OFL-1.1` (ARC-55 point 5). This exception covers fonts bundled with
 MineWorld's own clients.
 
+**Amended 2026-11-28 — the CMU motion capture reading (operator ruling, 2026-11-28 decisions batch,
+"6 我看过条款 A"; `DEP-165`).**
+- **The problem.** CMU's notice lets its data go into products but forbids reselling the data, even converted.
+  That term travels with the data, so CMU-derived clips cannot be relicensed under MIT.
+- **The ruling.** The operator read the terms at source and ruled that CMU-derived clips are admitted as an
+  exception of the font exception's kind, under these conditions:
+  1. motion data only;
+  2. the clip ships beside a notice that carries CMU's terms, CMU's requested acknowledgement, the takes with their
+     SHA-256 and the changes made (`clients/3d-spike/assets/characters/LICENSE.cmu-mocap.txt`);
+  3. the clip is not relicensed;
+  4. every take admitted is named in `DEP-165`.
+- **Reading the table.** The CMU row below is read with this amendment: "free for any use" means use, including in
+  a product. It does not mean relicensing.
+
 ### Approved, licences confirmed from primary sources
 
 | Source | Licence | For |
