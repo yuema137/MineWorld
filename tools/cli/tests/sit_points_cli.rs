@@ -62,13 +62,20 @@ fn spots(text: &str) -> Vec<(i32, i32, i32)> {
             .parse()
             .expect("an integer")
     };
-    let mut found: Vec<(i32, i32, i32)> = text
+    // Only the `sit-points:` list: a furnishing line also starts `- { key:` and has an `at:`.
+    let section = text
         .lines()
+        .skip_while(|line| !line.starts_with("sit-points:"))
+        .skip(1)
+        .take_while(|line| {
+            line.starts_with("  ") || line.trim().is_empty() || line.starts_with('#')
+        });
+    let mut found: Vec<(i32, i32, i32)> = section
         .filter(|line| line.trim_start().starts_with("- { key:") && line.contains("at:"))
         .map(|line| {
             (
-                number(line, "x:"),
-                number(line, "y:"),
+                number(line, "{ x:"),
+                number(line, ", y:"),
                 number(line, "facing:"),
             )
         })

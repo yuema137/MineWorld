@@ -532,7 +532,7 @@ X-c3-1 drop the radius filter                -> offers_nearby: 2 FAILED     (rev
 X-c3-2 OFFER_RADIUS 1 000 mm                 -> E0080 compile-time assertion (reverted)
 X-c3-3 radius from the place's origin       -> offers_nearby: 2 FAILED     (reverted)
 X-c3-5 SIT_POINTS_MAX back to 64              -> offers_nearby and section FAILED, "at most 64 … lists 512"
-X-c3-4 (distance order)                       NOT RUN; the exact key-order list assert in offers_nearby owns it
+X-c3-4 offers sorted by distance              -> offers_nearby: 1 FAILED     (reverted, cmp equal)
 ```
 
 **C2 evidence.**
@@ -542,8 +542,19 @@ cargo test -p mineworld-posture --test generate                          PASS 5 
 X-c3-6 offset 250 instead of PERSON_RADIUS + GAP  -> generate: 3 FAILED   (reverted, cmp equal)
 X-c3-7 doorways ignored                            -> generate: 1 FAILED
 X-c3-10 n = floor(L/pitch) − 1                      -> generate: 4 FAILED
-X-c3-8 (a kind compared in code): owned by renaming_keys_and_kinds_changes_only_keys_and_groups; not planted
-cargo test -p mineworld-cli --test sit_points_cli                         (pending, recorded below)
+X-c3-8 a kind name compared in code            -> generate: 1 FAILED (renaming_keys_and_kinds…) (reverted)
+cargo test -p mineworld-cli --test sit_points_cli                         PASS 3 (incl. AC-c3-6's Lakeside dry run:
+        the pier, square, halt and platform benches give exactly the points S34-c2 authored, apart from keys)
+mineworld reference --out docs/reference; --check                         PASS (cli.md gains `sit-points`)
+Finding: the test's first line parser read `y:` inside `key:`; it now reads only the `sit-points:` list
+and the fields `{ x:`, `, y:`, `facing:`.
+```
+
+**Held for the SC/MT golden token (not on this branch yet):** C3 (both towns' station and platform sections
+written by `mineworld sit-points --write`, the drift check in `worlds.rs`, the hall scenario in `shipped.rs`,
+X-c3-9 on the committed data) and C4 (baselines), after FE-b and N2 merge.
+
+```text
 ```
 
 Finding: in key order `bench.w.0.10` follows `bench.w.0.1` (string order); the generator keeps
