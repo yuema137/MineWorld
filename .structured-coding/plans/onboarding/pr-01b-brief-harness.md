@@ -1,6 +1,7 @@
 # PR ON-b — Brief rounds in the onboarding harness: a real agent builds a world from a brief, and the harness checks it
 
-**Lifecycle:** `DRAFT — FREEZE-READY` (2026-11-28). Not frozen. Nothing here authorizes implementation, and nothing
+**Lifecycle:** `DRAFT — FREEZE-READY` (2026-11-28; revised after the red team's FREEZE-AFTER-FIXES review,
+`_reviews/design-on-b.md`, F1–F10 applied). Not frozen. Nothing here authorizes implementation, and nothing
 here authorizes a real agent round: those are ON-g's, started and attended by the operator.
 **Parent:** [`step-01-brief-to-playable-world.md`](step-01-brief-to-playable-world.md). It implements §6 rank 3 (ON-b),
 §8 (A1–A9) and §8.1, and depends on QON-5, QON-7 and QON-8. **Base:** `origin/main @ af39d717`.
@@ -139,18 +140,51 @@ python3 tools/onboarding/run.py --brief BR-1|BR-2|BR-3 --agent-command claude-al
   `## Expected outcome on this build` heading. If the heading is missing, the round is refused. Stripping is tested.
 - **Sandbox** adds `onboarding/ONBOARDING.md` and `onboarding/BRIEF.md`. It does not add `briefs/`: the agent must not
   read another brief's note. Dead links are left as text; the guard already blocks reading outside.
-- **Preamble (brief):** build the world under `work/worlds/<id>`; write `work/worlds/<id>/brief.md` with ONBOARDING
-  §7's sections; record gaps there with a class (INV-ON-3); `work/STATUS` `DONE` when finished. There is no
-  `GAPS.txt` for brief rounds. The audit reads gaps from `brief.md` "Gaps".
+- **Preamble (brief):**
+  - build the world under `work/worlds/<id>`;
+  - write `work/worlds/<id>/brief.md` with ONBOARDING §7's sections;
+  - record gaps there with a class (INV-ON-3); there is no `GAPS.txt` for brief rounds, and the audit reads gaps from
+    `brief.md` "Gaps";
+  - keep saves under `work/saves/`;
+  - write `work/STATUS` `DONE` when finished;
+  - **hosting and playing are the harness's job** (red team F6): the agent may run `mineworld run --headless` and
+    `validate`, but must not start `mineworld server`, open a client or join through MCP. The harness does those
+    after the round (§3.2). ONBOARDING §5's hosting steps are for a user's own agent, not a scored round.
 - `worlds_in` finds `work/*/world.yaml` and `work/worlds/*/world.yaml`. A brief round must hold **exactly one** world,
   or A1 fails and names what was found.
-- **Diff confinement (INV-ON-1):** a write outside `work/worlds/<id>/` and `work/STATUS` makes the round void.
-  Today's audit already voids paths outside the sandbox; the new rule narrows that for brief rounds.
+- **Diff confinement (INV-ON-1; red team F1).** Detected by a **manifest diff**, not by parsing the transcript:
+  `run.py` records path + SHA-256 of every file in the sandbox before the round and again after it. The **allowed
+  write set** is:
+  - `work/worlds/<id>/**`: the World Pack and `brief.md`;
+  - `work/worlds/<id>-look/**`: the world-local Presentation Pack, "beside the world". ON-a's `ONBOARDING.md` §5 is
+    amended to name this exact place (a bounded docs fix in C0);
+  - `work/entities/**`: Entity Pack data, if the brief needs one;
+  - `work/saves/**`: scratch saves, which are not copied into the checked world;
+  - `work/STATUS`.
+
+  Any other created, changed or deleted file (in `guide/`, `reference/`, `bin/`, `onboarding/`, or elsewhere under
+  `work/`) makes the round **void**, and the report names it. A change the transcript's tool-call write events do not
+  explain is flagged as a possible out-of-band edit, which means a possible intervention (F9).
 
 ### 3.2 Post-round checks (A1–A9)
 
-The checks run after the agent exits, on a **copy** of `work/worlds/<id>` in the evidence folder, with the round's
-`mineworld` binary. They are model-free (`--headless`, no `lm` provider: S6 already guarantees LM seats fall back).
+The checks run after the agent exits, on a **copy** of `work/worlds/<id>` (and `<id>-look` if present) in the
+evidence folder. **Integrity rules (red team F2):**
+
+- **Trusted binary.** The checks use the `mineworld` (and `mineworld-agent`) built at the round's recorded commit,
+  from outside the sandbox. The sandbox's own `bin/real/mineworld` is hashed before and after the round; a mismatch
+  makes the round void.
+- **Trusted criteria.** Rubrics, check code and seat code are read from the repository at the recorded commit, never
+  from the sandbox. The rubric file's SHA-256 goes into the ledger, so the criteria are provably fixed before the
+  round.
+- **Scrubbed environment.** Every check subprocess runs under an allowlisted environment with no credential
+  variables: `run.AGENT_ENVIRONMENT`, minus anything not needed. A CI test plants `OPENAI_API_KEY`/`ANTHROPIC_API_KEY`
+  in the parent environment, checks a world with an `lm` seat, and asserts that no provider is attempted (the server
+  log shows the rule fallback). "Model-free" is enforced, not just reviewed. No LM is ever used as a judge.
+- **Pinned seeds.** Every check names `--seed 1` and records it. The real agent's round itself cannot be re-run
+  identically, so its evidence is the hashed transcript, not a re-run.
+
+They are model-free (`--headless`, no `lm` provider: S6 already guarantees LM seats fall back).
 Each check has a verdict `PASS | FAIL | NOT YET DRAWN | NOT RUN`, with evidence lines. `NOT YET DRAWN` is used only
 for a client refusing a missing far field, quoting the refusal.
 
@@ -158,18 +192,22 @@ for a client refusing a missing far field, quoting the refusal.
 | --- | --- | --- |
 | A1 | artifacts | exactly one world; `brief.md` with the four §7 sections; the world and `brief.md` copied to evidence |
 | A2 | validate | S1 |
-| A3 | 14-day run | S2 (`--days 14`, `--save`), S8; **new R3:** every declared place is the destination of at least one arrival fact in the save. It reads the save with `mineworld inspect --save … ` (exact output fields **verify** in C2; fall back to `perceived` export if inspect does not list arrivals) |
+| A3 | 14-day run | S2 (`--days 14`, `--save`), S8; **new R3:** every declared place is the destination of at least one arrival fact in the save. It reads the save with `mineworld inspect --save … ` (exact output fields **verify** in C2; fall back to `perceived` export if inspect does not list arrivals). **Stop rule (F5):** if no public CLI output exposes arrivals, C2 stops and reports; no harness-private parsing of save internals |
 | A4 | brief rubric | `rubrics/BR-n.toml` scored by `score.py` (§3.3), from the brief's must-state items only |
 | A5a | server + MCP seat | `mineworld server <world> --save S --grant <seat>` via `realserver.Server`; a **generic seat** (`tools/onboarding/seat.py`, runs under `uv run` in the repository, not in the sandbox): join through the real adapter (`mineworld-agent mcp`, stdio, official MCP client), observe, submit the first complete offered affordance, wait until answered; PASS iff ≥ 1 `accepted`. The seat is chosen as the world's first seat no `lm` controller holds |
 | A5b | 2D | `mineworld-2d --server … --invite … --seat <seat> --world-key=<id> --drive=walk`; PASS iff `drive complete: PASS`. Until ON-c1: the client refuses `FAR_FIELD_MISSING`/`…_UNKNOWN` → `NOT YET DRAWN` + refusal line. After ON-c1: add `--far-field=<world-local pack>` if the agent made one (ONBOARDING §5) |
-| A5c | 3D | `mineworld-slice --server … --world-key=<id> --probe-join` (or the slice's join probe, **verify** in C2); same `NOT YET DRAWN` rule |
-| A6 | restart | the A5a server is stopped by stdin EOF (`--stop-on-stdin-eof`) after the seat's action; positions are read from `/status` / an observation first; restart on the same save; same positions and same revision; then `mineworld replay <world> --save S` exit 0 and `mineworld inspect S` exit 0 |
-| A7 | elapsed | `summary.json` `times`: agent (process wall), each check, round total; plus `started_at`/`ended_at` UTC |
+| A5c | 3D | `mineworld-slice --server … --world-key=<id> --probe-join` (or the slice's join probe, **verify** in C2; if the slice has no non-interactive join probe, C2 stops and reports rather than adding one); same `NOT YET DRAWN` rule |
+| A6 | restart | Two variants (F5). **Graceful:** the A5a server is stopped by stdin EOF (`--stop-on-stdin-eof`) after the seat's action. **Kill:** a second server on a copy of the save is killed (SIGKILL; `TerminateProcess` on Windows) mid-run, as the step's "save, kill, resume" says. In both, the comparison is the **last persisted revision** at stop against the **first observation after restart at that same revision, before any tick**: same people, same places. Then `mineworld replay <world> --save S` exit 0 and `mineworld inspect S` exit 0 |
+| A7 | elapsed | The A7 column is **prompt → first playable world**: the agent's wall time plus the checks' time up to the first A5a PASS (the step's §8 definition; F6). `summary.json` `times` also keeps the agent's wall time, each check, the round total, and `started_at`/`ended_at` UTC |
 | A8 | interventions | §3.5 |
 | A9 | gaps | every bullet under `brief.md` "Gaps" has a class from ONBOARDING §6; BR-3 must include driving as `real product gap` (QON-5); a gap the rubric shows is honoured is flagged "claimed gap but present"; the reviewer confirms in the ledger |
 
-**BR-2's 365-day run (QON-5):** an extra A3 variant, `--days 365`, recorded with its wall time. If it exceeds the
-remaining round budget it is `NOT RUN (time)`, never shortened silently.
+**Check time budget (F6).** The checks have their own ceiling, separate from the agent's 3 600 s: **7 200 s per
+round**, enforced by a hard timeout that kills the process tree, not by a prediction.
+
+**BR-2's 365-day run (QON-5):** an extra A3 variant, `--days 365`, recorded with its wall time and inside the check
+ceiling. If it times out it is `FAIL (time)` with the day reached, never shortened silently. BR-2 cannot gate without
+it (Q-OB-11).
 
 ### 3.3 Rubrics
 
@@ -190,7 +228,10 @@ Each value cites the brief line it comes from (a comment). The rubric covers mus
   - no network;
   - no approval bypass;
   - JSON event output for the transcript;
-  - a turn or time bound.
+  - a turn bound, **and** the harness's own wall-clock kill: `WALL_SECONDS` kills the whole process tree for both
+    runners (F4);
+  - whether a cost or usage bound exists, recorded in C3. If none exists, the Codex round's spend guarantee rests
+    on the subscription auth check (§3.7), and the ledger says so.
 - `run.py` maps the same environment allowlist and refuses bypass words.
 - `escape_test.py` gains `--agent-command`. A Codex round counts toward gating only after its escape test passes and
   the operator accepts it (QON-7). Until then the ledger marks it "reported".
@@ -217,6 +258,11 @@ python3 tools/onboarding/record.py EVIDENCE --interventions N --note "…" [--re
 This writes `interventions.json` and fills `summary.json`'s `interventions`. `ledger` refuses to render a row while it
 is `null`. A non-zero count needs a note per intervention.
 
+**Reviewer verdict on gaps (F8).** `report.md` ends with a reviewer checklist for faked capabilities (INV-ON-3,
+ONBOARDING §6): teleporting doors; a rule placed in a client; an action named as something it is not; a person file
+posing as a machine; a gap claimed but present. `record.py --reviewer-gaps agree|disagree:<why>` fills the A9
+sub-verdict, and `ledger` refuses a row without it, as it does for interventions.
+
 ### 3.6 Recording
 
 - **Evidence folder** (outside the repository, for example `mineworld-worktrees/_evidence/onboarding/<round-id>/`):
@@ -224,6 +270,8 @@ is `null`. A non-zero count needs a note per intervention.
   - `work/` copy and checks' logs;
   - `summary.json` (schema 2), `report.md`, `interventions.json`.
   - Transcripts can hold personal paths and stay out of Git.
+  - **Retention (F10):** the folder is kept until the milestone's acceptance is recorded, and backed up with the
+    operator's `_evidence` backup. The ledger's SHA-256 lets a restored copy be checked.
 - **Ledger** `.structured-coding/plans/onboarding/rounds.md` (tracked; ON-g owns its rows; ON-b creates it with the
   header and a dry-run row). Columns:
 
@@ -237,7 +285,29 @@ is `null`. A non-zero count needs a note per intervention.
 - **Progress page:** the latest row per brief, with A5b/A5c shown as `not yet drawn` until ON-c (coordinator updates
   it; not this PR).
 
-### 3.7 What stays unchanged
+### 3.7 Spending and round caps, enforced in code (red team F4)
+
+- **Auth mode.** Before every real round, `run.py` runs the CLI's own login-status command, read-only: `claude`'s
+  status/doctor and `codex login status`, exact commands **verified** in C1/C3. It never reads a credential file. It
+  records the output in `summary.json`. It **refuses** unless that output shows a subscription login (not an API key
+  or Console billing) and the operator passes `--auth-confirmed`. $0 is checked, not assumed.
+- **Round caps.** `run.py --brief` counts the non-DRY rows in `rounds.md` per agent CLI per milestone. It refuses a
+  fourth (QON-7), and a rerun beyond one per brief, unless given `--rerun-of <round> --fix <commit>`, which the ledger
+  records.
+- **Rate limits.** A rate-limit hit is detected from the CLI's own result event or exit code (the `result` event's
+  `subtype`/error for Claude; the Codex event, verified in C3). It is recorded `INCONCLUSIVE`, and `run.py` does not
+  retry.
+- **Platforms (F6).** ON-g's real rounds run on macOS (and Linux if the operator has a login there). Windows real
+  rounds are reported as not run (PROTOCOL: the Windows operator path is untested).
+
+### 3.8 Leak of graded answers (red team F3)
+
+`ONBOARDING.md` §6 uses "driving a car on a road" as its real-product-gap example, and "a 40-minute walk, not a
+drive" as its stand-in example. Those are BR-3's graded answer (QON-5). ON-b's C0 includes a bounded ON-a docs fix:
+§6's examples become ones no example brief asks for (for example "riding a cable car" and "a hot-air balloon flight"; not swimming, which BR-1 asks for). C0 also audits `BRIEF.md` and
+`ONBOARDING.md` for any other phrase that answers a brief, and lists what it changed.
+
+### 3.9 What stays unchanged
 
 ON-1/2/3 rounds, their scoring and their ledger; the Claude command and allowlist; the guard; the ceilings; CI never
 runs an agent.
@@ -261,7 +331,9 @@ draft.
 - §6: gaps from `brief.md`; diff confinement;
 - §10: BR ledger.
 
-Also `README.md` usage.
+Also `README.md` usage, and the bounded ON-a docs fixes:
+- `ONBOARDING.md` §5 names `work/worlds/<id>-look` as the world-local pack's place (F1);
+- `ONBOARDING.md` §6 gets new gap examples, and C0 audits `BRIEF.md` for other answer leaks (F3, §3.8).
 
 - [ ] Implementation.
 - [ ] Validation: `check_doc_headings.py`.
@@ -294,15 +366,21 @@ Tests: a fake-agent fixture `tests/fixtures/br1/` (a tiny world plus `brief.md`)
 
 **Scope:**
 - `tools/onboarding/checks.py`: A1–A7, A9;
-- `seat.py` (the generic MCP seat, reusing `clients/agent/tests/realserver.py` and `agent_session.py` helpers, or
-  moving the needed helpers into an importable module if they are test-private: **decide in C2**, recorded);
+- `seat.py`, the generic MCP seat. **Boundary decided at freeze (Q-OB-10), not in C2:** the seat drives the
+  public `mineworld-agent mcp` through the official MCP Python client. `tools/onboarding` becomes a uv workspace
+  member whose one dependency is the `mcp` client already locked for `clients/agent`. It is recorded as a DEP note.
+  It does not import `clients/agent/tests/` helpers (test-private, another module);
 - `rubrics/BR-{1,2,3}.toml`;
 - `score.py` ranges and named seats.
 
 The far-field rule is `NOT YET DRAWN` plus the refusal.
 
 - [ ] Implementation; **verify** `inspect` output for R3 and the 3D join probe.
-- [ ] Validation (`real_binary`; local and in CI's python layer where the binary exists):
+- [ ] Validation (`real_binary`). **CI (F7):** `ci.yml`'s `python (<os>, python)` jobs run `ci_layer.py`'s
+      `python` layer. That layer builds the binary and runs `pytest tools/onboarding` without deselecting
+      `real_binary`, on Linux, macOS and Windows. It is a test layer, so under ARC-154 it runs on milestone/full runs,
+      not on every PR. `python-smoke` deselects `real_binary`. A5a also needs `mineworld-agent` and the `mcp` client
+      in that job (C2 adds them). Local and remote results are recorded separately:
   - on the `br1` fixture: A2, A3 with R3 PASS; A5a ≥ 1 accepted; A6 same positions and replay/inspect exit 0;
   - A5b/A5c `NOT YET DRAWN` with `FAR_FIELD_…` (Godot via `with-slot.sh`, `real_godot` marker, not in CI's
     default);
@@ -367,13 +445,14 @@ PROJECT / PR:              onboarding ON-b — brief rounds in the harness
 PRIMARY DESIGN DOC:        .structured-coding/plans/onboarding/pr-01b-brief-harness.md
 RELATED / BINDING DOCS:    step-01-brief-to-playable-world.md; tools/onboarding/PROTOCOL.md; docs/onboarding/*;
                            pr-01c-setting-far-fields.md (#586)
-IMPLEMENTATION BASE:       <unfilled>
-APPROVED SCOPE:            <unfilled>
+IMPLEMENTATION BASE:       origin/main at dispatch
+APPROVED SCOPE:            C0–C5 of this design, as frozen
 FROZEN INVARIANTS:         <proposed: QS25-3 ceilings; no model in CI; no credential read; INV-ON-1…6; ON-1/2/3
                            unchanged>
 AUTONOMOUS VALIDATION BUDGET: <proposed: fake-agent rounds only; zero real agent rounds (ON-g); local Godot through
                            with-slot.sh>
-ENDPOINT AUTHORITY:        commit/push/PR: <unresolved> · merge: operator only
+ENDPOINT AUTHORITY:        commit, push, PR, CI repair: proposed autonomous (source: the operator's freeze, to be
+                           quoted) · real agent rounds: none in ON-b · merge: operator only
 ```
 
 ## 8. Freeze questions (with recommendations)
@@ -389,6 +468,14 @@ ENDPOINT AUTHORITY:        commit/push/PR: <unresolved> · merge: operator only
 | Q-OB-7 | BR-2's 365-day headless run inside the round's checks (time recorded), `NOT RUN (time)` if it would exceed 3 600 s? | **Yes.** 建议：放在检查里，超时记 NOT RUN。 |
 | Q-OB-8 | The vendor-terms confirmation (step §8.1) is a precondition for ON-g, not ON-b (ON-b runs no real agent)? | **Yes.** 建议：ON-b 不跑真 agent；条款确认放在 ON-g 前。 |
 | Q-OB-9 | Implementer. | **Opus** for C1–C3; Haiku may take C4 under review. 建议：C1–C3 用 Opus。 |
+| Q-OB-10 | MCP seat boundary: `tools/onboarding` becomes a workspace member with the `mcp` client and drives the public `mineworld-agent mcp`, instead of importing `clients/agent`'s test helpers (F5)? | **Yes**, with a DEP note. It adds no new library (`mcp` is already locked). 建议：是，走公开的 `mineworld-agent mcp`。 |
+| Q-OB-11 | Check ceiling 7 200 s per round, separate from the agent's 3 600 s; BR-2's 365-day run inside it, `FAIL (time)` if it times out (F6)? | **Yes.** BR-2 cannot gate otherwise. 建议：是。 |
+| Q-OB-12 | Which models are scored, and are the CLI version and model pinned per milestone (F6)? | **Pin both per milestone:** Claude Code with `--model` named explicitly (recommend the operator's default Opus-class model), and Codex with its default model named. Version and model go in every ledger row; a change starts a new milestone row set. 建议：每个里程碑固定 CLI 版本和模型。 |
+| Q-OB-13 | Allowed write set (`work/worlds/<id>`, `<id>-look`, `work/entities`, `work/saves`, `STATUS`) by manifest diff; ONBOARDING §5 names `<id>-look` (F1)? | **Yes.** 建议：是。 |
+| Q-OB-14 | Fix the leak by changing ONBOARDING §6's examples, not by caveating BR-3's A9 (F3)? | **Change the examples** (cheap; keeps A9 a real test). 建议：改例子。 |
+| Q-OB-15 | Auth-mode check and `--auth-confirmed` before every real round; round caps enforced from `rounds.md` (F4)? | **Yes.** 建议：是，代码里强制。 |
+| Q-OB-16 | A7 = prompt → first A5a PASS (F6)? | **Yes**, the step's definition. 建议：是。 |
+| Q-OB-17 | Real rounds on macOS (Linux if a login exists); Windows reported not run (F6)? | **Yes.** 建议：是。 |
 
 ## 9. Evidence ledger
 
