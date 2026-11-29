@@ -6,7 +6,7 @@ pub mod evidence;
 pub mod people;
 
 use std::hash::{BuildHasher, Hasher};
-use std::net::{SocketAddr, TcpListener};
+use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -366,28 +366,25 @@ pub fn keep_cassette(root: &Path, phase: &str) {
     }
 }
 
-/// The counted warm-up (§6): one Ollama load request with an empty prompt, which loads the model and generates
-/// nothing, made before cognition starts. Returns the calls it counts for (1).
+/// The counted warm-up (§6 as amended in §11.5, operator 2026-11-28): one request of the real prompt shape about a
+/// neutral moment, built and sent by the shipped code (`cognition/lm-controller/tests/gate_warmup.py`), before
+/// cognition starts. Returns the calls it counts for (1).
 pub async fn warm_up(base_url: &str, model: &str) -> u64 {
-    let authority = base_url
-        .trim_start_matches("http://")
-        .split('/')
-        .next()
-        .expect("an authority");
-    let address: SocketAddr = authority
-        .replace("localhost", "127.0.0.1")
-        .parse()
-        .expect("a loopback IP:port base URL");
-    assert!(address.ip().is_loopback(), "the gate's model is local");
-    let body = json!({ "model": model, "prompt": "", "stream": false, "keep_alive": "30m" });
     let started = Instant::now();
-    let answer = admin(address, "POST", "/api/generate", None, &body.to_string()).await;
+    let output = std::process::Command::new(crate::support::cognition::interpreter())
+        .arg(
+            crate::support::cognition::repository()
+                .join("cognition/lm-controller/tests/gate_warmup.py"),
+        )
+        .args([base_url, model])
+        .output()
+        .expect("the warm-up runs");
     println!(
-        "[correction] warm-up: HTTP {} in {:?}: {}",
-        answer.status,
+        "[correction] warm-up ({:?}): {}{}",
         started.elapsed(),
-        answer.body
+        String::from_utf8_lossy(&output.stdout).trim(),
+        String::from_utf8_lossy(&output.stderr).trim()
     );
-    assert_eq!(answer.status, 200, "the model loaded");
+    assert!(output.status.success(), "the warm-up reached the model");
     1
 }

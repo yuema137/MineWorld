@@ -1077,3 +1077,15 @@ needed; the deadline policy is unchanged):
 
 `seat.py` 769 → 772 (+3, the preemption call; recorded amendment growth). The gate is not rerun; the operator decides
 on a real-prompt warm-up and one more bounded run.
+
+### 11.5 Third gate run: real-prompt warm-up (operator ruling, 2026-11-28)
+
+**Ruling.** Operator, 2026-11-28, relayed by the primary coordinator: "预热用真实提示，再跑一次" ("warm up with the real
+prompt, then run once more"). The counted warm-up (§6 row 0) is amended: instead of an empty Ollama load request it is
+one request of the real prompt shape — built by the shipped `build_request` (same system rules, sections, output schema,
+sampling) and sent once by the shipped OpenAI-compatible adapter — about a neutral moment (Alice at her counter, nobody
+to talk to, no memory, a `feeling` trigger); its answer is printed and never used (`tests/gate_warmup.py`, run by the
+harness). It still counts as 1 of the cap of 8. Everything else is unchanged: Q-D3 caps, the trigger table (§6 with the
+`feeling` row; `feeling = false` in the gate configuration; greetings only within talking range, A4), the PASS rubric
+(a)–(f) and the judges (red team first, then the operator). Pre-registered expectation: warm-up 1 + ledger ≤ 7; the
+harness stops before an eighth call. One run, no rerun.
