@@ -26,7 +26,7 @@ First pre-alpha. Packaged clients for macOS, Windows and Linux are not yet publi
   1 508 kcal; black coffee and plain tea are 0 kcal). Residents buy food only when hungry and nothing by
   chance, so coffee, tea and newspapers are bought by players. The visitor starts with $10,000 and no
   income (about 325 days of café food); jobless residents have $25,000; Alice, Felix and Ivan earn $17.75 an
-  hour. Market Town saves from before this change do not load; start a new world (FE-b, #PR).
+  hour. Market Town saves from before this change do not load; start a new world (FE-b, #597).
 - On macOS the packaged clients render through Vulkan (MoltenVK) instead of Godot's Metal driver. A first
   launch with a cold shader cache now reaches the 3D first view in about 47 s instead of about 164 s; the
   picture is unchanged (`DEP-164`, #569).

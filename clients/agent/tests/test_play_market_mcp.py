@@ -286,9 +286,7 @@ async def _buys_from_both(
     every = await _every_offer(session, transcript, handle, view)
     grace_ref = _person(view, "Grace")["ref"]
     coffee = next(
-        o
-        for o in every
-        if o["action_type"] == "buy" and o["item_name"]["text"] == "Coffee (black)"
+        o for o in every if o["action_type"] == "buy" and o["item_name"]["text"] == "Coffee (black)"
     )
     flowers = next(o for o in every if o["action_type"] == "buy" and o["target"] == grace_ref)
     wallet = view["me"]["wallet"]["minor"]
