@@ -272,7 +272,10 @@ async fn another_seat_clicked_while_seated_stands_by_request_first() {
             .iter()
             .filter_map(|r| r["request"]["action_type"].as_str().map(str::to_owned))
             .collect();
-        let sit = actions.iter().position(|a| a == "sit").expect("first sit sent");
+        let sit = actions
+            .iter()
+            .position(|a| a == "sit")
+            .expect("first sit sent");
         assert_eq!(
             actions[sit + 1..].first().map(String::as_str),
             Some("stand"),
