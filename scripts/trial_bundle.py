@@ -206,10 +206,110 @@ def start_here(bundle_name: str, sha: str, subject: str) -> str:
               "这是本地试玩包，不是正式发布。精确版本、每一步命令和文件校验见 manifest.json。", ""]
     return "\n".join(lines)
 
+def place_bundle(source: Path, out: Path) -> Path:
+    """Moves the one bundle `package.py assemble` left in `source` to `out/bundle/`."""
+    built = sorted((source / "target" / "package" / TARGET).glob(f"MineWorld-*-{TARGET}"))
+    if len(built) != 1:
+        raise Failure(f"expected one assembled bundle, found {[p.name for p in built]}")
+    bundle = out / "bundle" / built[0].name
+    bundle.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(built[0]), bundle)
+    return bundle
+
+
+def finish(out: Path, bundle: Path, sha: str, subject: str, manifest: dict[str, object],
+           measure_first_view: bool = False) -> None:
+    """Everything after the build: the trial's launch.toml, the optional first view, the file listing and
+    START-HERE.txt."""
+    (bundle / "runtime" / "launch.toml").write_text(LAUNCH_TOML, encoding="utf-8")
+    if measure_first_view:
+        manifest["first_view_3d"] = first_view(bundle, out / "first-view-data")
+    files = files_of(bundle)
+    manifest.update(bundle=str(bundle), bundle_bytes=sum(int(f["bytes"]) for f in files),
+                    bundle_files=len(files), files=files)
+    (out / "START-HERE.txt").write_text(start_here(bundle.name, sha, subject), encoding="utf-8")
+
+
+def launch_worlds(text: str) -> dict[str, str]:
+    """Each section's `world` in a launch.toml, read by LAUNCHER.md §6's grammar (whole-line comments, quoted
+    values), for the self-test."""
+    worlds, section = {}, None
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("[") and line.endswith("]"):
+            section = line[1:-1]
+            continue
+        key, _, value = (part.strip() for part in line.partition("="))
+        if section is None or not value.startswith('"') or not value.endswith('"'):
+            raise ValueError(f"not LAUNCHER.md §6 grammar: {raw!r}")
+        if key == "world":
+            worlds[section] = value[1:-1]
+    return worlds
+
+
+def self_test() -> int:
+    """The script's own parts, with package.py's build and smoke stubbed by a planted bundle; no Git, Godot or
+    Cargo is run. Exits non-zero naming the first broken guarantee."""
+    import tempfile
+    problems: list[str] = []
+    with tempfile.TemporaryDirectory(prefix="trial-bundle-self-test-") as temp:
+        root = Path(temp)
+        out, source = root / "20990101-abcdef12", root / "20990101-abcdef12" / "source"
+        name = f"MineWorld-0.0.0-{TARGET}"
+        planted = source / "target" / "package" / TARGET / name
+        (planted / "runtime" / "worlds" / "market-town").mkdir(parents=True)
+        (planted / "runtime" / "worlds" / "market-town" / "world.yaml").write_bytes(b"name: Market Town\n")
+        for _label, app, _key in MODES:
+            (planted / f"{app}.app" / "Contents" / "MacOS").mkdir(parents=True)
+        record = Recorder(out / "logs")
+        record.run("stub-pass", [sys.executable, "-c", "pass"], cwd=root)
+        try:
+            record.run("stub-fail", [sys.executable, "-c", "raise SystemExit(3)"], cwd=root)
+            problems.append("a failing step did not stop the build")
+        except Failure:
+            pass
+        if [s["exit"] for s in record.steps] != [0, 3]:
+            problems.append(f"steps record exits {[s['exit'] for s in record.steps]}, not [0, 3]")
+        manifest: dict[str, object] = {}
+        bundle = place_bundle(source, out)
+        finish(out, bundle, "abcdef12" * 5, "a subject", manifest)
+
+        worlds = launch_worlds((bundle / "runtime" / "launch.toml").read_text(encoding="utf-8"))
+        if worlds != {key: "market-town" for _label, _app, key in MODES}:
+            problems.append(f"launch.toml does not put every mode in Market Town: {worlds}")
+
+        text = (out / "START-HERE.txt").read_text(encoding="utf-8")
+        if str(root) in text or "/Users/" in text or "/home/" in text:
+            problems.append("START-HERE.txt names an absolute path")
+        starts = [line for line in text.splitlines() if line.startswith("open -n ")]
+        expected = [f"open -n 'bundle/{name}/{app}.app' --args --user-dir=\"$PWD/trial-data\""
+                    for _label, app, _key in MODES]
+        if starts != expected:
+            problems.append(f"START-HERE.txt start lines are not the three relative, shared-save lines: {starts}")
+
+        listed = {f["path"]: f for f in manifest.get("files", [])}  # type: ignore[union-attr]
+        world = listed.get("runtime/worlds/market-town/world.yaml")
+        if not world or world["sha256"] != hashlib.sha256(b"name: Market Town\n").hexdigest() \
+                or world["bytes"] != len(b"name: Market Town\n"):
+            problems.append("the manifest does not list a planted file with its size and SHA-256")
+        if "runtime/launch.toml" not in listed:
+            problems.append("the manifest does not list launch.toml")
+        if manifest.get("bundle_files") != len(listed) or \
+                manifest.get("bundle_bytes") != sum(int(f["bytes"]) for f in listed.values()):
+            problems.append("the manifest's totals disagree with its file list")
+    for problem in problems:
+        print(f"trial_bundle.py --self-test: FAIL: {problem}", file=sys.stderr)
+    if not problems:
+        print("trial_bundle.py --self-test: PASS")
+    return 1 if problems else 0
+
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--root", help="the folder that holds every trial, one folder each")
+    parser.add_argument("--self-test", action="store_true", help="check this script's own parts and exit")
     parser.add_argument("--measure", metavar="TRIAL",
                         help="only time the 3D first view of an existing trial folder's bundle, into its manifest")
     parser.add_argument("--rev", default="origin/main", help="the commit to build (default origin/main)")
@@ -223,6 +323,8 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--manifest-only", action="store_true",
                         help="remove the bundle once the manifest is written (a timed dry run)")
     args = parser.parse_args(argv)
+    if args.self_test:
+        return self_test()
     if args.measure:
         return measure(Path(args.measure).resolve())
     if not args.root:
@@ -249,22 +351,11 @@ def main(argv: list[str]) -> int:
         if args.godot_notices:
             assemble += ["--godot-notices", str(Path(args.godot_notices).resolve())]
         record.run("assemble", assemble, cwd=source)
-        built = sorted((source / "target" / "package" / TARGET).glob(f"MineWorld-*-{TARGET}"))
-        if len(built) != 1:
-            raise Failure(f"expected one assembled bundle, found {[p.name for p in built]}")
-        bundle = out / "bundle" / built[0].name
-        bundle.parent.mkdir(parents=True, exist_ok=True)
-        shutil.move(str(built[0]), bundle)
+        bundle = place_bundle(source, out)
         if args.smoke:
             record.run("smoke", [sys.executable, "scripts/package.py", "smoke", str(bundle),
                                  "--modes", "2d,3d,both"], cwd=source)
-        (bundle / "runtime" / "launch.toml").write_text(LAUNCH_TOML, encoding="utf-8")
-        if args.first_view:
-            manifest["first_view_3d"] = first_view(bundle, out / "first-view-data")
-        files = files_of(bundle)
-        manifest.update(bundle=str(bundle), bundle_bytes=sum(int(f["bytes"]) for f in files),
-                        bundle_files=len(files), files=files)
-        (out / "START-HERE.txt").write_text(start_here(bundle.name, sha, subject), encoding="utf-8")
+        finish(out, bundle, sha, subject, manifest, args.first_view)
         verdict = "PASS"
     except (Failure, OSError, subprocess.CalledProcessError) as error:
         manifest["failure"] = str(error)
