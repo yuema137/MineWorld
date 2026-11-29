@@ -314,9 +314,13 @@ with `--far-field`, and **the same shots of the source world** (`social-cafe`, `
   - four views at the origin eye (`VP-plain-1`, 1.66 m), on bearings 0°, 90°, 180° and 270°;
   - one view from above the origin, which ART_DIRECTION requires ("from above as from the street").
 
-  The source worlds (`social-cafe`, `lakeside`) are shot **from the same five positions**: the same list is passed
-  to the probe for them, not their own depiction viewpoints. Each pair therefore compares like with like. The ID
-  render (`ARC-290`) comes from `--farfield` (the check's `_id_criteria`), for both sides.
+  **Mechanism (R-c1):** C3 adds a `--farfield-shots=plain` mode to the slice's far-field probe
+  (`slice_far_field_check.gd`). In that mode the probe ignores the depiction's `farfield_shots` list and renders this
+  fixed five-shot list, whatever the world. The source worlds (`social-cafe`, `lakeside`) and the candidate (the
+  Corner Shop with `--far-field`) are all shot with `--farfield-shots=plain`, never with their own depiction
+  viewpoints, so each pair compares like with like. A C3 check runs both and asserts that the two shot lists the
+  probe reports (name, position, direction) are **identical**. The ID render (`ARC-290`) comes from `--farfield` (the
+  check's `_id_criteria`), for both sides.
 - **Close-ups at native resolution:** a band end, the shoreline, and the massing ring at the bearing where the
   source's filled slot was. That is where an F2 hole would show.
 - **A side-by-side sheet per pair** (candidate | source), posted on the progress page (section 新用户上手检验).
@@ -384,7 +388,7 @@ draft.
     in a pack root. `mineworld validate` passes, so there is no `FAR_FIELD_SLOT` for `settlement: kind: none` (F2).
     The repository's world files are untouched (AC-OC1-3; N4);
   - `scope.world` = `corner-shop`; sources carry the note; slots are `unplaced`;
-  - the printed paths are absolute; `--list` prints the reach and the largest radius.
+  - the printed paths are absolute; `--list` prints the reach and the source-world extent.
 - [ ] Validation, negative cases:
   - unknown setting;
   - missing world;
@@ -482,7 +486,7 @@ PROJECT / PR:              onboarding ON-c1 — setting far fields and guide ch.
 PRIMARY DESIGN DOC:        .structured-coding/plans/onboarding/pr-01c-setting-far-fields.md
 RELATED / BINDING DOCS:    step-01-brief-to-playable-world.md (QON-4, §9); docs/MODULE_SPEC.md §6.1.1; ARC-102,
                            ARC-143, ARC-290; ART_DIRECTION.md; VISUAL_FIDELITY.md; GUIDE_FORMAT.md; pr-25g-cold-start.md;
-                           _reviews/design-on-c1.md (red team, findings F1–F9 applied)
+                           _reviews/design-on-c1.md (F1–F9, N1–N4) and _reviews/on-c1-b-rereview.md (C1-A–C1-E, R-c1, R-c2) applied
 IMPLEMENTATION BASE:       origin/main at dispatch (#570 merged at af39d717)
 APPROVED SCOPE:            C0–C5 of this design, as frozen
 FROZEN INVARIANTS:         ARC-102 refusal reachable without --far-field; no setting in any simulation file; settings
@@ -496,19 +500,19 @@ ENDPOINT AUTHORITY:        commit, push, PR create/update, CI repair: proposed a
 POST-MERGE SYNC OWNER:     the coordinator (step-01 and the progress page); this PR's ledger by its implementer
 ```
 
-## 9. Freeze questions (with recommendations)
+## 9. Freeze questions (with recommendations; all pending operator)
 
 | # | Question | Recommendation |
 | --- | --- | --- |
-| Q-OC-1 | Mechanism: an author picks a setting, a command writes the world's own far-field files, and the clients read them through an explicit `--far-field` (option D), rather than a fallback or a `setting:` line in `world.yaml`? | **Yes, D.** It keeps `ARC-102` and `ARC-143`, and simulation stays unaware. 建议：用 D——作者选，命令生成该世界自己的远景文件，客户端显式读取。 |
-| Q-OC-2 | First set: `coast` and `lake-hills` now (both from reviewed, cited far fields), with `city`, `mountain-valley` and `plain` in ON-c2 derived from public data? | **Yes.** No invented content now. ON-c2 brings a derivation recipe per setting (USGS 3DEP / OSM heights), USD 0. 建议：先上两个已审过的，城市/山谷/平原放 ON-c2。 |
-| Q-OC-3 | Corner Shop's setting in the guide: `coast`? | **`coast`.** The shop sits by San Diego Bay, like the sample café; it reads as a small seaside town. 建议：用海岸。 |
-| Q-OC-4 | Command name `mineworld far-field <world> --setting <s> --into <dir>`? | **Yes.** It names what it writes; `mineworld create --presentation` (the step's wording) is kept for ON-c3's full world-local pack. 建议：用 `mineworld far-field`。 |
-| Q-OC-5 | Embed the settings in the binary? | **Yes.** It works the same in the clone and the bundle; a release pins the reviewed set. 建议：嵌入二进制。 |
-| Q-OC-6 | Should the review stills (§4.5) gate merge? | **Yes.** They are put on the progress page, and the operator judges both settings before merge. 建议：要，合并前看图。 |
-| Q-OC-7 | Implementer. `CLAUDE.md` §3.4's ruling of 2026-11-27 binds: Claude subagents, preferring Opus 5.5, with a lighter model only for small, fully specified mechanical tasks. The memory "design on Opus, implement on Haiku" is consistent with it only for such tasks. | **Opus 5.5 for C2–C3** (CLI, two clients, the plain shot set). **Haiku only for C1 and C4**, which are mechanical (derivation script runs, the guide and mirror edits, expected-run lines), reviewed by Opus. 建议：C2–C3 用 Opus 5.5；C1、C4 机械部分可用 Haiku，由 Opus 复核。 |
-| Q-OC-8 | The output is a minimal valid Presentation Pack (with `manifest.yaml` and `authors`, setting recorded in `SETTING.md`), not a new directory type (F1)? | **Yes.** `packs validate` accepts it as it is today, with no new validator. 建议：生成最小的合法 Presentation Pack。 |
-| Q-OC-9 | Settings store every slot as `unplaced` (F2), the plain depiction keeps its one existing origin eye (no new eyes, C1-B) and gains a world-independent shot set (C1-A)? The reach is printed, not refused (N1)? | **Yes.** Unplaced slots avoid a hole pointing at a station that does not exist; the existing origin eye already caps the ring; new eyes would break FF-RING and change `bodies-yard`. 建议：两项都要。 |
+| Q-OC-1 | **Pending operator.** Mechanism: an author picks a setting, a command writes the world's own far-field files, and the clients read them through an explicit `--far-field` (option D), rather than a fallback or a `setting:` line in `world.yaml`? | **Yes, D.** It keeps `ARC-102` and `ARC-143`, and simulation stays unaware. 建议：用 D——作者选，命令生成该世界自己的远景文件，客户端显式读取。 |
+| Q-OC-2 | **Pending operator.** First set: `coast` and `lake-hills` now (both from reviewed, cited far fields), with `city`, `mountain-valley` and `plain` in ON-c2 derived from public data? | **Yes.** No invented content now. ON-c2 brings a derivation recipe per setting (USGS 3DEP / OSM heights), USD 0. 建议：先上两个已审过的，城市/山谷/平原放 ON-c2。 |
+| Q-OC-3 | **Pending operator.** Corner Shop's setting in the guide: `coast`? | **`coast`.** The shop sits by San Diego Bay, like the sample café; it reads as a small seaside town. 建议：用海岸。 |
+| Q-OC-4 | **Pending operator.** Command name `mineworld far-field <world> --setting <s> --into <dir>`? | **Yes.** It names what it writes; `mineworld create --presentation` (the step's wording) is kept for ON-c3's full world-local pack. 建议：用 `mineworld far-field`。 |
+| Q-OC-5 | **Pending operator.** Embed the settings in the binary? | **Yes.** It works the same in the clone and the bundle; a release pins the reviewed set. 建议：嵌入二进制。 |
+| Q-OC-6 | **Pending operator.** Should the review stills (§4.5) gate merge? | **Yes.** They are put on the progress page, and the operator judges both settings before merge. 建议：要，合并前看图。 |
+| Q-OC-7 | **Pending operator.** Implementer. `CLAUDE.md` §3.4's ruling of 2026-11-27 binds: Claude subagents, preferring Opus 5.5, with a lighter model only for small, fully specified mechanical tasks. The memory "design on Opus, implement on Haiku" is consistent with it only for such tasks. | **Opus 5.5 for C2–C3** (CLI, two clients, the plain shot set). **Haiku only for C1 and C4**, which are mechanical (derivation script runs, the guide and mirror edits, expected-run lines), reviewed by Opus. 建议：C2–C3 用 Opus 5.5；C1、C4 机械部分可用 Haiku，由 Opus 复核。 |
+| Q-OC-8 | **Pending operator.** The output is a minimal valid Presentation Pack (with `manifest.yaml` and `authors`, setting recorded in `SETTING.md`), not a new directory type (F1)? | **Yes.** `packs validate` accepts it as it is today, with no new validator. 建议：生成最小的合法 Presentation Pack。 |
+| Q-OC-9 | **Pending operator.** Settings store every slot as `unplaced` (F2), the plain depiction keeps its one existing origin eye (no new eyes, C1-B) and gains a world-independent shot set (C1-A)? The reach is printed, not refused (N1)? | **Yes.** Unplaced slots avoid a hole pointing at a station that does not exist; the existing origin eye already caps the ring; new eyes would break FF-RING and change `bodies-yard`. 建议：两项都要。 |
 
 ## 10. Evidence ledger
 
