@@ -1159,8 +1159,9 @@ provenance; the old note's refusals kept visible and marked superseded); `DEP-69
 **h1-C7 (2026-11-29).** `origin/main @ d5074152` (after S30-k1, #580) merged into the branch (`5821b18d`; a merge,
 not a rebase, because a force push is not authorized for this session): three additive conflicts (`context.rs`,
 `declaration.rs`, `systems/attributes/src/data.rs`: S30-k1's `labels/` beside this part's `mappings/`) resolved by
-keeping both. Local on that resolution (validated on the identical tree rebased onto `6b7e856f`; the two later
-main commits touch plan documents only; own target dir, heavy slot): `cargo fmt --all
+keeping both. Local on that resolution (validated on the identical tree rebased onto `6b7e856f`; the later main
+commits touch a plan document and `nightly.yml`'s parity timeouts, merged cleanly beside the `optional-linux` job,
+`ci_nightly.py --self-test` and `check_ci_pins.py` PASS after the merge; own target dir, heavy slot): `cargo fmt --all
 --check` clean; `cargo clippy -p mineworld-attributes-model -p mineworld-attributes -p mineworld-cli --all-targets -D
 warnings` clean; `cargo test -p mineworld-attributes-model --lib` 47/47; `-p mineworld-cli --test attributes` 4/4,
 `--test attributes_builtin` 8/8, `--test attributes_resolve` 6/6, `--test entity_packs` 5/5, `--test packs` 7/7 PASS;
