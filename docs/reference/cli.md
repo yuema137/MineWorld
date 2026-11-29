@@ -157,6 +157,7 @@ Every person's resolved values with their origin, and the holder's and another o
 | `<world>` | yes | — | The World Pack directory. |
 | `--person KEY` | no | — | Only this person, by authoring key. |
 | `--json` | no | `false` | One JSON document. |
+| `--locale LOCALE` | no | — | Print the lines in this locale (`zh_Hans`, `zh-Hans`), English fallbacks marked `(en)`. |
 | `--packs DIR` … | no | — | A directory whose immediate subdirectories are packs, searched for the world's requires:. Repeat it for more; MINEWORLD_PACKS adds more after these. |
 
 ## `mineworld attributes check`
@@ -166,6 +167,7 @@ Everything catalogue validates, restrictions never drawn, counts, verify marks, 
 | Argument | Required | Default | Description |
 | --- | --- | --- | --- |
 | `<world>` | yes | — | The World Pack directory. |
+| `--locale LOCALE` … | no | — | Also list what the world's label packs lack in this locale; repeatable. |
 | `--packs DIR` … | no | — | A directory whose immediate subdirectories are packs, searched for the world's requires:. Repeat it for more; MINEWORLD_PACKS adds more after these. |
 
 ## `mineworld attributes backends`

@@ -93,6 +93,7 @@ The `[controller]` table: the consult's bounds and the seat's timing (pr-s10-p6 
 | `horizon_minutes` | whole number | no | `60` | >= 15, <= 480 | World minutes before a punctual next part of the day begins at which the seat is first asked to think about it (the `upcoming` trigger), from 15 to 480. |
 | `reask_minutes` | whole number | no | `15` | >= 5, <= 120 | World minutes between two `upcoming` asks while the seat has not set out, arrived, or seen the part begin, from 5 to 120. |
 | `feeling` | true or false | no | `true` | none | Whether a change of the seat's need words, or waking, asks the model to think (the `feeling` trigger, S35 N-e). `false` pins it off, as a bounded live check does (DM-20261128-4 A3). |
+| `locale` | text | no | `"en"` | none | The language the seat reads people's attribute text in (who I am, how I speak, who I see), such as `zh_Hans` (`zh-Hans` is accepted): the world's offered locale of it, else English. The prompt's own frame stays English. |
 
 ## `[memory]`
 

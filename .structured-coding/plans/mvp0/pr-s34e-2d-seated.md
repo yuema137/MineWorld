@@ -1120,6 +1120,15 @@ restored byte for byte):
   for a seated observer and answers `{walk}`. `app.gd`'s seat-click path does not call `_leave_seat()`,
   so the server auto-stands with `Moved` instead of `Requested`. Fix by standing first and adding one
   chain-check arm.
+  **Fixed 2026-11-28** (`fix/s34-bench-reverse-and-reseat`): `_on_sit_clicked` sends the offered stand
+  first (§5.5); `sit_chain_check.gd` has the reseat arm. A new live test,
+  `client_2d_sit.rs::another_seat_clicked_while_seated_stands_by_request_first`, passed in Café and
+  Market. Every stand is `requested`, and `stand` is the first request after the sit. The planted
+  mutant (no stand first) goes RED: `[walk-to, …, sit, walk-to, …, sit]`.
+  Red-team follow-ups (`_reviews/pr589.md`): a click on the seat the player already sits on is now a no-op
+  (`MineWorldSitChain.is_current_seat`, read from the observer's disclosed posture; three new check arms).
+  `sit_chain_check.gd` and `client_2d_sit.rs` already run in CI: they are in `scripts/ci_godot.py`'s Godot
+  test list as `client_sit_checks` and `client_2d_sit`.
 - A missing depiction file under an explicit `--root` should record a `problem` and warn.
 - The 2D `Seating.SIT_PACK` should come from the selected pack.
 - Wire `check_packaged_seating.py` into the package or release lane.
