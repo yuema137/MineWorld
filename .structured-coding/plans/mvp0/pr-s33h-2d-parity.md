@@ -277,5 +277,47 @@ STOP CONDITION:          train-ready
 
 Spend: $0.00 of the cap. Mutations: M-h-1, M-h-2 (none run yet). Findings: F-S33h-1…F-S33h-3.
 
+**Execution, 2026-11-28/29 (worktree `impl-s33h`, branch `mvp0/pr-s33h`, base `origin/main @ 35111b0e`).**
+
+- **Rulings.** "7A" (2026-11-28): the US$8.00 cap is reconfirmed. The coordinator scoped the work to sprites,
+  bindings, the Lakeside parity case and `ARC-174`. Lakeside's Chinese place names stay with the operator (#596
+  §16.3 item 1).
+- **C0 audit.**
+  - Price re-read 2026-11-28 at <https://developers.openai.com/api/docs/pricing>: `gpt-image-2.5-flare` text
+    input $5.00, image input $8.00, image output $30.00 per 1M tokens. These are unchanged from A-7.
+  - F-S33h-2 resolved without code: `presentation.gd::best_key` picks the most specific key and, among equals,
+    the first tag in the place's own order (`ARC-196`). The boathouse (`boathouse, residential`) therefore takes
+    `facade:boathouse` once bound.
+  - **Bounded correction:** the well is a world furnishing (`worlds/lakeside/places/square.yaml` `kind: well`), and
+    the `people` set already binds `furnishing.well` (to `planter`). The well's role is therefore
+    `furnishing.well` in the `town` set, not `prop:well`. The lime has no furnishing (only a trunk solid), so it
+    is placed as dressing.
+- **Spend ledger (per call; the next call is refused when the running total plus a worst-case round of 20 ×
+  $0.10 would pass $8.00).**
+
+  | # | When | Call | Result | Cost | Running total |
+  | --- | --- | --- | --- | --- | --- |
+  | 1–20 | 2026-11-28 | `batch recipes/lakeside_2d.yaml`, round 1 (20 candidates) | all 401 `expired_secret_key`; nothing generated | $0.00 | $0.00 |
+  | 21 | 2026-11-28 | `--only prop_lakeside_well_1` (diagnosis) | 401 `expired_secret_key` | $0.00 | $0.00 |
+  | 22 | 2026-11-29 | `--only prop_lakeside_well_1` (re-probe) | 401 `expired_secret_key` | $0.00 | $0.00 |
+
+  **Blocked:** the OpenAI key in the sourced secrets file has expired. The key was never read or printed; the
+  error text was shown with any key pattern redacted. C3 and C4 (sprites, bindings, shots) wait for the operator to
+  renew the key. Round 1 then costs ≈ $1.54 (20 × $0.077).
+- **Done without spend:** the recipe (`tools/asset_generation/recipes/lakeside_2d.yaml`, dry run: 20 candidates);
+  `ARC-174`; the Lakeside parity cases in `shown_parity.rs` (`lakeside_lane_one_world_two_views`, and M-h-1 as
+  `lakeside_without_the_bakery_depiction_still_shows_its_doorway`). Results:
+- **Parity (local, Godot 4.7.2, macOS, via the slot wrapper).**
+  - `lakeside_lane_one_world_two_views` PASS: equal, with 1 place, 7 doorways, 1 person and 6 offers. AC-e-7
+    negatives: 3D and 2D, each with doorway 4 → 1 dropped, are named.
+  - M-h-1 **FINDING (AC-h-4 escalated):** with the bakery's place entry removed from a copy of the 3D depiction
+    (`--slice-depiction-file`), the 3D client **still reports the bakery's doorway**, and the reports are equal.
+    Since 16f-b (`ARC-52` point 5) a place the depiction does not draw is drawn plainly from the disclosure, so a
+    depiction gap cannot hide a doorway. AC-h-4 as frozen ("the parity test fails naming `bakery`") therefore
+    cannot hold. The test now asserts the measured behaviour: the doorway is still shown and the reports are
+    equal. The `--drop-doorway` negative, which passed above, is what proves a dropped doorway is caught. This
+    goes back to the coordinator as an acceptance change (#596).
+
+
 **Design review (2026-10-18).** One independent Opus reviewer, verdict REQUEST CHANGES, no blockers; the price
 arithmetic confirmed. Applied before the PR opened: M-h-1 names the 3D depiction, not the stub.
