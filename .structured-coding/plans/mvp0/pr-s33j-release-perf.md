@@ -318,10 +318,40 @@ independent of S32-h.
 
 ### 16.4 Proposed revised scope (replaces §2.1 items 1–3 and 6; items 4, 5 and 7 stay)
 
-1. **Ship Lakeside in the bundle.** Add `lakeside` to `package.py`'s `WORLDS`, the bundle's list of shipped worlds;
-   this is release content, not packaging logic. Lakeside's world pack is 35 KB. Its 3D data already ships.
+1. **Ship Lakeside in the bundle, with every pack it requires (revised after the red-team review
+   `_reviews/s33j-amend.md`, MAJOR).** *Conditional on Q-S33j-2:* if the operator rules not to ship Lakeside, items
+   1, 1a and 1b drop, and with them the bundle half of items 2–3. The removal test then runs on the development tree
+   only.
    **Operator question Q-S33j-2:** does the release ship Lakeside as a playable world? *Recommendation:* yes; it is
    step-33's outcome 7.
+   - **1 (world).** Add `lakeside` to `package.py`'s `WORLDS`, the bundle's list of shipped worlds. This is
+     release content, not packaging logic. The world pack is 35 KB.
+   - **1a (Entity Pack).** Lakeside requires `modern-goods` (`worlds/lakeside/world.yaml` `requires:`), and the
+     data packs are found only through pack roots named on the command line (`world.yaml:12-15`, `ARC-54`).
+     - `package.py` gains `ENTITY_PACKS`, the Entity Packs the shipped worlds require. It is computed at package
+       time from every shipped world's `requires:` resolved against `entities/`, never listed by world name. Each
+       one is copied with `copy_tracked` to `runtime/entities/<pack>`.
+     - Today that is `modern-goods`, plus whatever the other shipped worlds' `requires:` name. C0 lists them.
+     - The Presentation Pack root already exists in the bundle: `runtime/presentation/mineworld-default/{2D,3D}`,
+       from `PACK_2D_PARTS` and `PACK_3D_PARTS`. C0 checks that its `pack.yaml` files resolve
+       `mineworld-default-2d/-3d` from that root.
+   - **1b (pack roots).** Nothing in the bundle passes pack roots today (`tools/launch/src/children.rs:55-60`
+     starts `server <world> --listen … --save … --stop-on-stdin-eof`; F-RC-7 hit the same gap).
+     - The launcher adds `--packs <runtime>/entities --packs <runtime>/presentation/mineworld-default` to every
+       server start, for every world: roots are harmless to a world that requires nothing from them.
+     - `bundle.rs` names the two roots beside `server()`.
+     - `package.py`'s own `probe` server starts pass the same roots.
+     - `PLAY.txt` and `LAUNCHER.md` show the same flags for a hand-started server.
+   - **1c (the `fishing` System Pack).** No runtime plugin loading is involved.
+     - `acme-fishing` is a Rust crate linked into the server binary: `systems/installed/Cargo.toml:33` pins it as
+       a git dependency at a fixed `rev` (`ARC-33`, `ARC-66`), and `worldpack` depends on
+       `mineworld-installed-systems`. The release binary that `package.py` builds
+       (`cargo build --release --locked -p mineworld-cli`) therefore already serves `fishing`, exactly as on the
+       development tree, pinned by `Cargo.lock`.
+     - What the bundle adds is its licence: C0 reads the pinned commit's licence, and `package.py`'s notices
+       include it beside the other third-party notices (`check_contents` refuses a bundle without it).
+     - The release build needs network access to the pinned git revision; CI's packaging job already builds the
+       workspace, so no new fetch step is added. C0 confirms this on the three OSes.
 2. **Size gate, reinterpreted for data.** Lakeside's own footprint in the bundle is its world pack plus the
    Presentation Pack files that only Lakeside uses. C0 lists them: the depiction's referenced assets, minus those
    another shipped world also references. The gate is ≤ 16 MB, the target ≤ 12 MB, the step §8.2 numbers. A
@@ -348,15 +378,17 @@ independent of S32-h.
 | --- | --- |
 | AC-j-1′ | Lakeside's bundle footprint (item 2) ≤ 16 MB on the macOS, Linux and Windows bundles. `3d.pck`'s size is printed beside its ruled limit, recorded only (§16.2). |
 | AC-j-2′ | §16.4 item 3's five rows pass on three OSes. |
-| AC-j-3′ | Mutation: drop `lakeside` from `WORLDS` → a bundle content check fails, naming `worlds/lakeside`. Mutation: an asset only Lakeside references is counted twice → the footprint check fails. |
+| AC-j-3′ | (a) The packaged bundle on each OS holds `runtime/worlds/lakeside`, `runtime/entities/modern-goods` and the fishing licence, and `mineworld validate runtime/worlds/lakeside --packs runtime/entities --packs runtime/presentation/mineworld-default` (the bundle's server) passes. (b) The launcher starts Lakeside from the bundle, and its server log shows the world loaded with `fishing` installed. Mutations, each refused by name: `lakeside` dropped from `WORLDS` (`worlds/lakeside` missing); `modern-goods` left out of `ENTITY_PACKS` (the bundle's validate fails naming `modern-goods`); the launcher's `--packs` removed (the launcher test fails naming the unresolved requirement); an asset only Lakeside references counted twice (the footprint check fails). |
 
 AC-j-4 and AC-j-5 are unchanged.
 
 ### 16.6 Revised commit plan (replaces §9 C1–C4)
 
-C0 base and audit (the footprint list) · C1 `WORLDS` and the footprint gate in `package.py`, with its self-test ·
+C0 base and audit (the footprint list; the Entity Packs the shipped worlds require; the fishing licence) · C1
+`WORLDS`, `ENTITY_PACKS`, the fishing notice and the footprint gate in `package.py`, with its self-test · C1b the
+launcher's pack roots (`tools/launch`, `bundle.rs`, `children.rs`, `PLAY.txt`, `LAUNCHER.md`) and a launcher test ·
 C2 `lakeside_removal.rs` · C3 the operator's items (§5.4) · C4 records (§16.4 item 4) · C5 close-out (`full-ci`).
-Size: ≈ +60 lines of Python and ≈ +250 lines of test.
+Size: ≈ +90 lines of Python, ≈ +40 lines of launcher Rust, ≈ +300 lines of test.
 
 ### 16.7 What the implementation session did instead of implementing
 
