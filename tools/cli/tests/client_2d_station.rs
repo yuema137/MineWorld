@@ -72,18 +72,6 @@ async fn drive(world: &str, seat: &str, key: &str) -> Vec<String> {
     lines
 }
 
-/// The default name a world's author gave `place` in its file (`name.default`, or the short form).
-fn authored_name(world: &Path, place: &str) -> String {
-    let text =
-        std::fs::read_to_string(world.join("places").join(format!("{place}.yaml"))).expect("reads");
-    let file: Value = serde_saphyr::from_str(&text).expect("a place file");
-    file["name"]["default"]
-        .as_str()
-        .or_else(|| file["name"].as_str())
-        .expect("the place is named")
-        .to_owned()
-}
-
 fn one(lines: &[String], key: &str) -> Value {
     evidence(lines, key)
         .into_iter()
@@ -278,7 +266,7 @@ async fn r5_tag_order() {
         })
         .unwrap_or_default();
     for place in ["station-tickets", "station-platform"] {
-        let name = authored_name(&copy, place);
+        let name = support::names::place(&copy, place).default;
         assert!(
             labels.iter().any(|l| l.contains(&name)),
             "{name}: {labels:?}"

@@ -28,33 +28,6 @@ fn world(key: &str) -> String {
     format!("{}/../../worlds/{key}", env!("CARGO_MANIFEST_DIR"))
 }
 
-/// Every default name and form a world's place files author.
-fn authored_names(key: &str) -> BTreeSet<String> {
-    let mut names = BTreeSet::new();
-    let places = std::path::Path::new(&world(key)).join("places");
-    for entry in std::fs::read_dir(places).expect("a places directory") {
-        let text = std::fs::read_to_string(entry.expect("an entry").path()).expect("reads");
-        let file: Value = serde_saphyr::from_str(&text).expect("a place file");
-        match &file["name"] {
-            Value::String(name) => {
-                names.insert(name.clone());
-            }
-            Value::Object(long) => {
-                names.insert(long["default"].as_str().expect("a default").to_owned());
-                for form in long["forms"]
-                    .as_object()
-                    .into_iter()
-                    .flat_map(|f| f.values())
-                {
-                    names.insert(form.as_str().expect("a form").to_owned());
-                }
-            }
-            other => panic!("{key}: every shipped place is named, found {other}"),
-        }
-    }
-    names
-}
-
 fn component<'a>(
     observation: &'a WireObservation,
     entity: mineworld_contracts::EntityId,
@@ -79,6 +52,14 @@ fn targets(payload: Option<&Value>) -> BTreeSet<String> {
 
 /// The three claims of the module comment, for one observation.
 fn check(key: &str, seat: &str, observation: &WireObservation, names: &BTreeSet<String>) {
+    // `place-named` is system-internal (#588 review M-1): never a perceived fact.
+    for event in observation.events() {
+        assert_ne!(
+            event.envelope().event_type().as_str(),
+            "place-named",
+            "{key}/{seat}: a place's name as a fact"
+        );
+    }
     let places: Vec<_> = observation
         .entities()
         .iter()
@@ -130,7 +111,10 @@ fn check(key: &str, seat: &str, observation: &WireObservation, names: &BTreeSet<
 #[tokio::test]
 async fn a_place_name_reaches_exactly_the_observers_its_tags_reach_over_a_hosted_day() {
     for key in WORLDS {
-        let names = authored_names(key);
+        let names: BTreeSet<String> = support::names::places(std::path::Path::new(&world(key)))
+            .iter()
+            .flat_map(|name| name.every_spelling().map(str::to_owned).collect::<Vec<_>>())
+            .collect();
         let pack = world(key);
         let server = Server::start(&[
             "server",

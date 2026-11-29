@@ -1018,19 +1018,12 @@ async fn the_3d_market_asks_what_the_2d_market_asks() {
 
 /// AC-PDN-5, 3D (`pr-pdn-place-display-names.md`, `ARC-363`): the slice labels the visitor's place and
 /// the doorways of it by the names Market Town's author wrote — the place's `display-name`, and the
-/// naming pack's `door-names` over each doorway — read here from the place files, not from the client.
+/// naming pack's `door-names` over each doorway — in English and in zh_Hans (Market Town writes a
+/// zh_Hans form for every place). Expected names are read from the place files, not from the client.
 #[tokio::test]
 #[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_3d_market -- --ignored"]
 async fn the_slice_labels_places_by_the_authors_names() {
-    let mut defaults = std::collections::BTreeSet::new();
-    for entry in std::fs::read_dir(Path::new(MARKET_TOWN).join("places")).expect("places") {
-        let text = std::fs::read_to_string(entry.expect("an entry").path()).expect("reads");
-        let file: Value = serde_saphyr::from_str(&text).expect("a place file");
-        let default = file["name"]["default"]
-            .as_str()
-            .or_else(|| file["name"].as_str());
-        defaults.insert(default.expect("every place is named").to_owned());
-    }
+    let authored = support::names::places(Path::new(MARKET_TOWN));
     let save = SaveDir::new("3d-market-names");
     let mut world = World::start(&owned(&hosted(MARKET_TOWN, &save)), None).await;
     let (status, lines) = play(
@@ -1043,20 +1036,31 @@ async fn the_slice_labels_places_by_the_authors_names() {
     world.kill();
     assert!(status.success() && passed(&lines), "the probe passes");
     let labels = tagged(&lines, "DOOR_LABELS ");
-    let first = labels.first().expect("a DOOR_LABELS report");
-    assert_eq!(first["language"], "en");
-    let here = first["here"].as_str().expect("here");
-    assert!(
-        defaults.contains(here),
-        "my place reads {here:?}, one of {defaults:?}"
-    );
-    let doors = first["doors"].as_array().expect("doors");
-    assert!(!doors.is_empty(), "the café has a doorway");
-    for door in doors {
-        let text = door["text"].as_str().expect("text");
+    let languages: Vec<&str> = labels
+        .iter()
+        .take(2)
+        .filter_map(|l| l["language"].as_str())
+        .collect();
+    assert_eq!(languages, ["en", "zh_Hans"], "one report per language");
+    for report in labels.iter().take(2) {
+        let language = report["language"].as_str().expect("a language");
+        let names: std::collections::BTreeSet<&str> = authored
+            .iter()
+            .map(|name| name.written_in(language))
+            .collect();
+        let here = report["here"].as_str().expect("here");
         assert!(
-            defaults.contains(text),
-            "a doorway reads {text:?}, one of {defaults:?}"
+            names.contains(here),
+            "{language}: my place reads {here:?}, one of {names:?}"
         );
+        let doors = report["doors"].as_array().expect("doors");
+        assert!(!doors.is_empty(), "the café has a doorway");
+        for door in doors {
+            let text = door["text"].as_str().expect("text");
+            assert!(
+                names.contains(text),
+                "{language}: a doorway reads {text:?}, one of {names:?}"
+            );
+        }
     }
 }

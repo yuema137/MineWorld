@@ -598,23 +598,6 @@ async fn the_town_lives_without_us() {
     }
 }
 
-/// Every name `world`'s place files author for `language`: the zh_Hans form where one is written, else
-/// the default name.
-fn authored_names(world: &str, language: &str) -> BTreeSet<String> {
-    let mut names = BTreeSet::new();
-    for entry in std::fs::read_dir(std::path::Path::new(world).join("places")).expect("places") {
-        let text = std::fs::read_to_string(entry.expect("an entry").path()).expect("reads");
-        let file: Value = serde_saphyr::from_str(&text).expect("a place file");
-        let default = file["name"]["default"]
-            .as_str()
-            .or_else(|| file["name"].as_str())
-            .expect("every shipped place is named");
-        let form = file["name"]["forms"][language].as_str();
-        names.insert(form.unwrap_or(default).to_owned());
-    }
-    names
-}
-
 /// AC-PDN-5 (`pr-pdn-place-display-names.md`, `ARC-363`): the I panel and the door labels show the names
 /// the world's author gave, in the selected language when the author wrote a form for it. Market Town
 /// writes zh_Hans forms, so in zh_Hans the forms show; Lakeside writes none, so its default names show in
@@ -640,7 +623,10 @@ async fn places_are_shown_by_the_authors_names_in_the_selected_language() {
         assert_eq!(reports.len(), 2, "en and zh_Hans");
         for report in reports {
             let language = report["language"].as_str().expect("a language");
-            let names = authored_names(world, language);
+            let names: BTreeSet<String> = support::names::places(std::path::Path::new(world))
+                .iter()
+                .map(|name| name.written_in(language).to_owned())
+                .collect();
             let here = report["here"].as_str().expect("my place's label");
             assert!(
                 names.contains(here),
