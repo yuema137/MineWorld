@@ -78,6 +78,14 @@ func _init() -> void:
 	_check(choice.get("submit", {}) == arrived.complete_affordances(SIT, "")[0],
 		"reseat: arrival, now standing, sends the point's newest offer", str(choice))
 
+	# The seat one already sits on: no stand, no walk, no sit (a no-op, not a churn).
+	var on_stool := _frame(PLACE, [], [_stand(true)])
+	on_stool.frame["entities"][1]["components"] = [{"component_type": MineWorldSitChain.POSTURE,
+		"payload": {"seated": {"place": PLACE, "point": "stool-1", "since": 90}}}]
+	_check(chain.is_current_seat(on_stool, "stool-1"), "own seat: recognised from the disclosed posture")
+	_check(not chain.is_current_seat(on_stool, "stool-2"), "another seat is not one's own")
+	_check(not chain.is_current_seat(seated_only, "stool-1"), "no disclosed posture: not one's own seat")
+
 	print("sit_chain_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	quit(0 if _fails == 0 else 1)
 
@@ -117,6 +125,9 @@ class Seen:
 
 	func _init(the_frame: Dictionary) -> void:
 		frame = the_frame
+
+	func observer() -> String:
+		return String(frame["observer"])
 
 	func place() -> String:
 		return String(frame["self_location"]["place"]["entity"])

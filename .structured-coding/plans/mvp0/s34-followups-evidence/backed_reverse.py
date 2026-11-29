@@ -5,7 +5,9 @@ from the other side the back stands on the far edge instead, behind the seat. Th
 back slats and two back posts by the seat's depth, the offset from its near edge to its far edge (+26, -10;
 the seat plank `35,125 ... 61,115`), and draws them before the seat planks, so the seat covers their foot.
 Every other element is unchanged. Each moved element is matched exactly once. Standard library only.
+Input pinned: svg/bench.svg at git blob 5d20c799ae780c50f7bd011096bbbfc31298d0fa; the script refuses any other input.
 Usage: backed_reverse.py <bench.svg> <bench_backed_reverse.svg>"""
+import hashlib
 import re
 import sys
 
@@ -36,6 +38,9 @@ def moved(element: str) -> str:
 
 src, dst = sys.argv[1], sys.argv[2]
 text = open(src).read()
+BLOB = "5d20c799ae780c50f7bd011096bbbfc31298d0fa"
+raw = open(src, "rb").read()
+assert hashlib.sha1(b"blob %d\0" % len(raw) + raw).hexdigest() == BLOB, "bench.svg changed: re-derive and re-pin"
 for element in BACK:
     assert text.count(element) == 1, element
     text = text.replace(element, "")
