@@ -10,8 +10,9 @@ use thiserror::Error;
 
 use crate::key::{SitGroupKey, SitPointKey};
 
-/// Most sit points one place holds (`ARC-147`, SD-a-1).
-pub const SIT_POINTS_MAX: usize = 64;
+/// Most sit points one place holds (`ARC-147`, SD-a-1; raised from 64 to 512 by S34-c3, Q-S34c3-2, so a
+/// station hall's benches, about 340 seats, fit with room).
+pub const SIT_POINTS_MAX: usize = 512;
 
 /// The nearest two sit points of one place may stand, centre to centre: two seated people never
 /// overlap. Posture's own constant (`ARC-147`): `2 × PERSON_RADIUS + GAP` on the 12d values, which

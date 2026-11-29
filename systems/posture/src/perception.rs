@@ -2,7 +2,8 @@
 //!
 //! ```text
 //! offers      against nobody   standing: one complete sit { point } per sit point of the observer's
-//!                              place, in key order, refused for the reason dispatch would give;
+//!                              place within OFFER_RADIUS (5 m) of them, in key order, refused for
+//!                              the reason dispatch would give (S34-c3 SD-c3-2);
 //!                              seated: one complete stand {}
 //! discloses   about a place    its SitPoints, to whoever perceives the place
 //!             about a person   their posture-state, to whoever perceives them
@@ -15,11 +16,11 @@ use mineworld_kernel::WorldRead;
 use mineworld_presence::{Offer, PerceptionProvider};
 use serde_json::Value;
 
-use crate::action::{Sit, Stand, sit_requirement, stand_requirement};
+use crate::action::{OFFER_RADIUS, Sit, Stand, sit_requirement, stand_requirement};
 use crate::codec;
 use crate::component::Posture;
 use crate::point::SitPoints;
-use crate::system::{PostureSystem, located, person, seated, sit_verdict};
+use crate::system::{PostureSystem, located, person, seated, sit_verdict, within};
 
 impl PerceptionProvider for PostureSystem {
     fn offers(
@@ -43,8 +44,14 @@ impl PerceptionProvider for PostureSystem {
         let Some(points) = world.component::<SitPoints>(place.entity_id()) else {
             return Vec::new();
         };
+        // Only the points near me (SD-c3-2): the distance test runs before the verdict, so the occupancy scans
+        // run only for them. Without a position nothing is near; dispatch still answers `TooFarAway`.
+        let Some(mine) = here.local() else {
+            return Vec::new();
+        };
         points
             .iter()
+            .filter(|point| within(mine, point.at(), OFFER_RADIUS))
             .map(|point| {
                 let offer = Offer::complete(&Sit::new(point.key().clone()), sit_requirement(place))
                     .expect("a sit payload encodes");

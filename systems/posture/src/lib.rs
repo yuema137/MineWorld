@@ -29,6 +29,7 @@
 
 mod anchoring;
 mod codec;
+pub mod generate;
 mod interactions;
 mod key;
 mod perception;
@@ -40,7 +41,9 @@ pub mod component;
 pub mod event;
 pub mod system;
 
-pub use action::{REACH, Sit, Stand, sit_requirement, stand_requirement};
+pub use action::{
+    OFFER_RADIUS, REACH, REACH_MAX_MM, Sit, Stand, sit_requirement, stand_requirement,
+};
 pub use component::Posture;
 pub use event::{PlaceSitPoints, SatDown, StandCause, StoodUp};
 pub use interactions::{PostureParameters, PosturePartial};

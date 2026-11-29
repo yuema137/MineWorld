@@ -68,16 +68,23 @@ fn a_duplicate_key_is_refused_naming_the_key() {
 }
 
 #[test]
-fn sixty_five_points_are_refused_and_sixty_four_accepted() {
-    let row = |index: i32| point(&format!("bench.{index}"), index * 1_000, 0);
-    let sixty_four: Vec<String> = (0..64).map(row).collect();
-    assert_eq!(
-        decode(&list(&sixty_four)).expect("64 is the bound").len(),
-        64
+fn five_hundred_thirteen_points_are_refused_and_five_hundred_twelve_accepted() {
+    // S34-c3 SD-c3-1 (Q-S34c3-2): the cap is 512. A lattice 1 000 mm apart, 50 to a row.
+    let at = |index: i32| {
+        point(
+            &format!("seat.{index}"),
+            (index % 50) * 1_000,
+            (index / 50) * 1_000,
+        )
+    };
+    let bound: Vec<String> = (0..512).map(at).collect();
+    assert_eq!(decode(&list(&bound)).expect("512 is the bound").len(), 512);
+    let over: Vec<String> = (0..513).map(at).collect();
+    let error = decode(&list(&over)).expect_err("513 is refused");
+    assert!(
+        error.contains("at most 512") && error.contains("513"),
+        "{error}"
     );
-    let sixty_five: Vec<String> = (0..65).map(row).collect();
-    let error = decode(&list(&sixty_five)).expect_err("65 is refused");
-    assert!(error.contains("at most 64"), "{error}");
 }
 
 #[test]

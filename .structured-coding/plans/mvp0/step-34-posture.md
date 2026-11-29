@@ -277,6 +277,10 @@ a duplicate key, more than 64 points per place, a coordinate beyond ± 100 000 m
 than SD-S34-4's spacing cannot be constructed. A point inside a solid is refused at load through bodies'
 seam (§7.1).
 
+**Dated amendment, 2026-11-29 (S34-c3, operator ruling Q-S34c3-2 of 2026-10-27, confirmed 2026-11-27: "cap
+512").** The cap is 512 points per place, not 64: a station hall's benches hold about 340 (S34-c3 §5.1).
+Nothing else in this section changes; no schema or `SystemVersion` changes.
+
 ### 5.2 Posture (on a Person; owned by `posture`) — SD-S34-5
 
 ```text
@@ -370,6 +374,14 @@ non-configurable).
   offer is what a controller may attempt.
 - For a **seated** observer: one complete `stand {}` offer; no `sit` offers (they would all be `Busy`).
 - Nothing is offered about other people: one does not sit "on" Alice.
+
+**Dated amendment, 2026-11-29 (S34-c3 SD-c3-2, operator ruling Q-S34c3-1 of 2026-10-27, confirmed 2026-11-27:
+"5 m constant").** A standing observer is offered `sit` only for the sit points of their place within
+`OFFER_RADIUS` (5 000 mm) of their own position, in key order, each with its refusal as above; an observer
+with no position is offered none. Every point stays disclosed in `sit-points`. Dispatch is unchanged: a
+`sit` for a far point answers `TooFarAway`. `OFFER_RADIUS` is never below the largest `reach` a list may set
+(1 500 mm), so no point dispatch would accept is left unoffered. Consumers walk to a disclosed point that is
+not offered (SD-c3-5, ruling Q-S34c3-3).
 
 ### 6.4 Standing up because the person moved (F-S34-3) — SD-S34-6
 

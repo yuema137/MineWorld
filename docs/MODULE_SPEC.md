@@ -920,7 +920,7 @@ passages:                  # optional. Requires the `movement` system.
 ```
 
 **`sit-points:` — a place's sit points** (`ARC-147`, `CORE_CONCEPTS.md` §6.4). Owned by the `posture`
-System Pack, carried by a place file only, optional, and a list of at most 64 entries. Each entry is
+System Pack, carried by a place file only, optional, and a list of at most 512 entries (64 until S34-c3, Q-S34c3-2). Each entry is
 `{ key, at: { x, y }, facing, group? }`:
 
 - `key` — a slug of 1 to 48 bytes of `a`–`z`, `0`–`9`, `-` and `.`, unique within the place.
@@ -929,7 +929,7 @@ System Pack, carried by a place file only, optional, and a list of at most 64 en
 - `facing` — integer millidegrees, the yaw a seated person faces (`0` faces north; `90 000` faces east).
 - `group` — optional slug naming the furniture the point belongs to.
 
-Entries are sorted by `key` once loaded. A duplicate key, a seventy-first point, a coordinate beyond the
+Entries are sorted by `key` once loaded. A duplicate key, a 513th point, a coordinate beyond the
 bound, two points closer than 510 mm centre to centre, an unknown field, or the section in a person's,
 an item's or an organization's file is refused by the loader at its line, naming the problem. The
 section is seeded as the posture-owned genesis fact `place-sit-points` and reduced into the place's
