@@ -86,3 +86,16 @@ changes are host records), `INV-TWc-1` (a hosted cadence is unchanged by a live 
 "doze" is `POST /admin/clock {"time_scale": n}` with n > 24 on a `--solo` world, restored by the client
 (no route names an instant or an arrival). `ARC-67`'s FX-24 remains the feasibility test; its remedy is content,
 never a controller that reads the scale.
+
+**Note of 2026-11-29 (#602, amends item 8; item 7 unchanged).** A persisted world's host clock now starts at
+`max(world.now(), the latest host record's at)` — any record, not only `Stopped`. Defect: a pause or rescale at an
+instant the clock reached past the head (instants that fire nothing are not revisions, `ARC-25`), then a kill,
+made the restart write `Started` at the head instant, earlier than that record; item 7's rule (`at` never
+decreases) then refused the save as damaged at the next open. Why the new start is sound: a host record names the
+head revision at the time it was written, so nothing fired between that head's instant and the record's — anything
+that fired would have been a revision first — and later commits are at later instants; starting the clock at the
+latest record's instant therefore skips no due work, exactly the reasoning item 8 already used for `Stopped`.
+Considered and rejected: stamping pacing records with the durable instant (the `ARC-374` F1 fix for host
+operations) — a `Stopped` record's instant *is* the resume point item 8 relies on, so it must stay the clock's
+instant; and exempting `Started` from item 7 — it would let the restarted clock run backwards past an instant the
+journal records. Regression: `server/src/runtime/tests.rs::a_pause_past_the_head_then_a_kill_leaves_a_save_that_opens_twice`.

@@ -59,13 +59,16 @@ pub(crate) struct Start {
 
 /// Resolves a start (`ARC-69` items 8 and 9). `now` is the world's own instant: the epoch for a world that is
 /// not persisted, and the save's head for one that is; `journal` is empty for the former.
+///
+/// The clock starts no earlier than **any** host record's instant (`ARC-69` item 8 as amended for #602), not
+/// only the last `Stopped`: a record's instant was reached by the host clock with nothing committed after the
+/// head it names (whatever fired would have been a revision first), so the world from its head to that instant
+/// fires nothing, and starting there keeps the journal's instants non-decreasing (item 7). Starting at the head
+/// instead would write a `Started` earlier than a pause or rescale made past the head, and the next open would
+/// refuse the save as damaged.
 pub(crate) fn resolve(choice: TimeScaleChoice, journal: &[HostRecord], now: WorldTime) -> Start {
-    let stopped = journal
-        .iter()
-        .filter(|record| matches!(record.change, PacingChange::Stopped))
-        .map(|record| record.at)
-        .max();
-    let at = stopped.map_or(now, |stopped| stopped.max(now));
+    let latest = journal.iter().map(|record| record.at).max();
+    let at = latest.map_or(now, |latest| latest.max(now));
     if let Some(scale) = choice.flag {
         return Start {
             at,
@@ -202,7 +205,8 @@ mod tests {
         );
     }
 
-    /// M-TWc-5: a restart resumes no earlier than the last stop, so the HUD never runs backwards.
+    /// M-TWc-5: a restart resumes no earlier than the last stop — and, since #602, no earlier than any host
+    /// record — so the HUD never runs backwards and the journal's instants never decrease.
     #[test]
     fn a_restart_resumes_no_earlier_than_the_last_stop() {
         let journal = [
@@ -217,14 +221,14 @@ mod tests {
         );
         assert_eq!(
             restart.at,
-            WorldTime::from_seconds(500),
-            "the stop at 500 is later than the world's own 100"
+            WorldTime::from_seconds(900),
+            "the latest record (a start at 900, after the stop at 500) is later than the world's own 100 (#602)"
         );
         let saved_past_stop = resolve(
             TimeScaleChoice::default(),
             &journal,
-            WorldTime::from_seconds(700),
+            WorldTime::from_seconds(1_000),
         );
-        assert_eq!(saved_past_stop.at, WorldTime::from_seconds(700));
+        assert_eq!(saved_past_stop.at, WorldTime::from_seconds(1_000));
     }
 }

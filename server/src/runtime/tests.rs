@@ -551,3 +551,63 @@ fn a_persisted_session_is_a_function_of_its_journal_not_of_tick_timing() {
         let _ = std::fs::remove_dir_all(directory);
     }
 }
+
+/// Reopens the save in `directory` with an un-hosted roster, as a restarted `mineworld server` does; the
+/// error, if the save cannot be hosted.
+fn reopen(directory: &Path) -> Result<WorldRuntime, String> {
+    let backend =
+        SqliteBackend::open(directory, Durability::ProcessCrash).map_err(|e| e.to_string())?;
+    let (persisted, _) =
+        PersistentWorld::resume(Box::new(backend), World::new()).map_err(|e| e.to_string())?;
+    let hosted = HostedWorld::persisted(persisted, 64)
+        .map_err(|e| e.to_string())?
+        .seating(SeatRoster::new([key("paced"), key("reactive")]));
+    let config = HostConfig {
+        time_scale: TimeScaleChoice {
+            flag: Some(scale(12)),
+            pack: None,
+        },
+        ..HostConfig::default()
+    };
+    WorldRuntime::new_at(hosted, Arc::new(config), Instant::now()).map_err(|e| format!("{e:?}"))
+}
+
+/// #602 (red-team #582 re-review N1, the F1 class in the host journal): the clock runs past the save's head
+/// through instants that fire nothing (no revision, `ARC-25`), the host pauses there, and the process is killed.
+/// The restart records `Started` at the durable instant it resumes at — earlier than the `Paused` record — and
+/// the save must still open afterwards, and `verify` must still pass.
+#[test]
+fn a_pause_past_the_head_then_a_kill_leaves_a_save_that_opens_twice() {
+    let directory = scratch("pause-past-head");
+    {
+        let mut idle = town(Some(&directory), false);
+        // Thirty wall seconds at 12×, nobody asking anything: six world minutes, no revision.
+        run(&mut idle, &steady(), &[(30_000, Event::Pause)], 30);
+        let paused = journal(&idle)
+            .last()
+            .map(|record| (record.change, record.at.seconds()))
+            .expect("a record");
+        assert_eq!(paused.0, PacingChange::Paused);
+        assert!(
+            paused.1 >= 300,
+            "paused past the head, which is still genesis: {paused:?}"
+        );
+        // Killed: no shutdown, no `Stopped` record, no checkpoint.
+        drop(idle);
+    }
+    let first = reopen(&directory).expect("the first restart hosts the save");
+    drop(first);
+    let second = reopen(&directory);
+    assert!(
+        second.is_ok(),
+        "the second restart must host the save: {:?}",
+        second.err()
+    );
+    drop(second);
+    let verified = mineworld_persistence::verify(
+        &SqliteBackend::open(&directory, Durability::ProcessCrash).expect("opens"),
+        World::new(),
+    );
+    assert!(verified.is_ok(), "{verified:?}");
+    let _ = std::fs::remove_dir_all(&directory);
+}
