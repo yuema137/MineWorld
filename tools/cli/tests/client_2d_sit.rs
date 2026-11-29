@@ -240,3 +240,62 @@ async fn occupied_seat_is_sent_once_and_server_reason_is_shown() {
         );
     }
 }
+
+/// S34-e follow-up: clicking another seat while seated stands the player up by request first (§5.5), then
+/// walks there and sends that seat's offer. Before the fix the walk alone auto-stood them (`moved`).
+#[tokio::test]
+#[ignore = "requires Godot; run at the S34-e milestone"]
+async fn another_seat_clicked_while_seated_stands_by_request_first() {
+    for key in ["social-cafe", "market-town"] {
+        let pack = format!("{}/../../worlds/{key}", env!("CARGO_MANIFEST_DIR"));
+        let save = SaveDir::new(&format!("s34e-reseat-{key}"));
+        let world = World::start(&["server", &pack, "--save", save.path()], None).await;
+        let steps = json!([
+            {"click_sit": "nearest-far"},
+            {"await": {"component": "posture-state"}},
+            {"click_sit": "nearest-other"},
+            {"sleep": 1.0}
+        ]);
+        let world_key = format!("--world-key={key}");
+        let (drive, _steps) = start(
+            world.address,
+            "visitor",
+            &format!("s34e-reseat-steps-{key}"),
+            &steps,
+            &["--presentation=none", "--settings=none", &world_key],
+        );
+        let (status, lines) = drive.finish().await;
+        assert!(status.success() && passed(&lines), "{key}: {lines:#?}");
+        let requests = tagged(&lines, "REQUEST ");
+        let actor = requests[0]["request"]["actor"].as_str().unwrap().to_owned();
+        let actions: Vec<_> = requests
+            .iter()
+            .filter_map(|r| r["request"]["action_type"].as_str().map(str::to_owned))
+            .collect();
+        let sit = actions
+            .iter()
+            .position(|a| a == "sit")
+            .expect("first sit sent");
+        assert_eq!(
+            actions[sit + 1..].first().map(String::as_str),
+            Some("stand"),
+            "the stand is the first request after sitting: {actions:?}"
+        );
+        assert!(
+            actions[sit + 2..].contains(&"walk-to".to_owned()),
+            "then the walk: {actions:?}"
+        );
+        let recorded = facts(&save);
+        let stood: Vec<_> = recorded
+            .iter()
+            .filter(|(kind, value)| {
+                kind == "stood-up" && value["person"]["entity"] == actor.as_str()
+            })
+            .map(|(_, value)| value["cause"].clone())
+            .collect();
+        assert!(
+            !stood.is_empty() && stood.iter().all(|cause| cause == "requested"),
+            "{key}: stood up by request, never by a move: {stood:?}"
+        );
+    }
+}
