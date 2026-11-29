@@ -21,11 +21,16 @@ First pre-alpha. Packaged clients for macOS, Windows and Linux are not yet publi
 
 ### Changed
 
+- On macOS the packaged clients render through Vulkan (MoltenVK) instead of Godot's Metal driver. A first
+  launch with a cold shader cache now reaches the 3D first view in about 47 s instead of about 164 s; the
+  picture is unchanged (`DEP-164`, #569).
 - The packaged 2D launcher plays Market Town as the visitor instead of Carol. An existing 2D save resumes with
   Carol driven by the town; `seat = "carol"` in `runtime/launch.toml` keeps playing her. A packaged 2D or 3D
   run started alone is now a single-player (`--solo`) world. 2D + 3D and smoke runs are not. Smoke checks
   ignore `launch.toml`. 3D and 2D + 3D stay on Social Café until the packaged 3D Market Town timing passes
   (#561).
+- Walkers plan their route round seated people instead of being stopped short at them stride after stride;
+  saves of worlds with bodies made by earlier builds no longer load (bodies version 9) (S34-b A1).
 - Saves of worlds with bodies made by earlier builds no longer load: bodies is now version 8, and a version-7 save is
   refused by name. Keep the previous build to play them (#557).
 - Saves of worlds that enable `needs` made by earlier builds no longer load: keep the previous build to play
@@ -36,6 +41,10 @@ First pre-alpha. Packaged clients for macOS, Windows and Linux are not yet publi
 
 ### Fixed
 
+- `uv sync` in a fresh clone no longer picks Python 3.15, for which `python-fcl` ships no build: the Python
+  packages now require Python 3.12 to 3.14. Guide chapter 01 now gives the install commands for
+  Git LFS and Rust and names the C compiler a build needs; the server lines shown in chapters 06 and 14 match the
+  server again (#570).
 - A person who steps aside for a walker, or is nudged, is never left in a gap too tight for the route planner, from
   which every later walk was refused `no-route` (#557).
 - `run --save` and `server --save` create a new save only after the world has assembled and begun, so a world
