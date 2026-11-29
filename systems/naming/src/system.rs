@@ -59,6 +59,8 @@ impl System for NamingSystem {
 
     fn install(&self, tables: &mut Declarations<'_, Self>) -> Result<(), KernelError> {
         tables.component::<DisplayName>()?;
+        // Declared only so that perception keeps the record (`owned_by_an_enabled_system`, movement's
+        // `Ways` precedent): no row is ever written; `door-names` is computed at disclosure.
         tables.component::<DoorNames>()
     }
 

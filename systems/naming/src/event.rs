@@ -115,9 +115,13 @@ impl PlaceNamed {
         &self.forms
     }
 
-    /// As a fact ready to record: public, about the place.
+    /// As a fact ready to record: system-internal, about the place. Never perceived as a fact, so a
+    /// place's name reaches an observer only by the two routes its tags take — the place's own
+    /// `display-name` and the `door-names` over a doorway — and by no third (`ARC-363` item 3; as
+    /// section-seeded `economy` and `attributes` facts are). The reduction and [`names_in`](crate::names_in)
+    /// read the log, not perception.
     pub fn emission(&self) -> Emission {
-        Emission::new::<Self>(codec::encode(self), Visibility::Public)
+        Emission::new::<Self>(codec::encode(self), Visibility::SystemInternal)
             .about(vec![self.place.entity_id()])
     }
 }
