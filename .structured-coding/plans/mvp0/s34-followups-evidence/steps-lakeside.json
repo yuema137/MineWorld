@@ -1,1 +1,1 @@
-[{"walk_into": "station"}, {"click_floor": "centre"}, {"sleep": 8}, {"shoot": "halt"}, {"walk_into": "station-platform"}, {"click_floor": "centre"}, {"sleep": 10}, {"shoot": "platform"}]
+[{"walk_into": "station"}, {"click_floor": "centre"}, {"sleep": 8}, {"shoot": "halt"}, {"walk_into": "platform"}, {"click_floor": "centre"}, {"sleep": 10}, {"shoot": "platform"}]
