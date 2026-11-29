@@ -3,9 +3,12 @@ pr-pdn C3). The payload literal has the shape `systems/naming/tests/places.rs` p
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
 
 from mineworld_sdk import door_names
+from mineworld_sdk.locale import matching
 from mineworld_sdk.wire.contract import Observation
 from mineworld_sdk.wire.ids import EntityId, JsonValue
 
@@ -65,11 +68,24 @@ def test_the_door_names_of_my_place_are_read_in_order_and_malformed_entries_skip
     assert door_names.of(_observation(None, [_record(payload)])) == ()
 
 
-def test_a_form_is_selected_by_locale_then_language_then_the_default() -> None:
-    forms = {"zh_Hans": "铜壶", "pt_BR": "Chaleira", "pt_PT": "Chaleira PT"}
-    assert door_names.form("Kettle", forms, "zh_Hans") == "铜壶"
-    assert door_names.form("Kettle", forms, "zh") == "铜壶", "the one form of that language"
-    assert door_names.form("Kettle", forms, "pt") == "Kettle", "two forms of pt: neither is picked"
-    assert door_names.form("Kettle", forms, "fr") == "Kettle"
-    assert door_names.form("Kettle", forms, None) == "Kettle"
-    assert door_names.form("Kettle", {}, "zh_Hans") == "Kettle"
+GOLDEN = (
+    Path(__file__).resolve().parents[3]
+    / "authoring"
+    / "tests"
+    / "fixtures"
+    / "locale-selection.json"
+)
+
+
+def test_the_one_selection_rule_holds_the_shared_golden() -> None:
+    """The cases `authoring/src/locale/tests.rs` and `clients/protocol/checks/names_check.gd` hold too
+    (ARC-129, ARC-363); an English reader of a name whose default is another language gets its `en` form."""
+    golden = json.loads(GOLDEN.read_text(encoding="utf-8"))
+    assert len(golden["matching"]) >= 10
+    for case in golden["matching"]:
+        assert matching(case["wanted"], case["offered"]) == case["matched"], case
+    for case in golden["names"]:
+        assert door_names.form(case["default"], case["forms"], case["locale"]) == case["shown"], (
+            case
+        )
+    assert door_names.form("Kettle", {"zh_Hans": "铜壶"}, None) == "Kettle"

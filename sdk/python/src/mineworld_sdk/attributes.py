@@ -31,6 +31,7 @@ from typing import Annotated, Literal, cast
 
 from pydantic import AfterValidator, BeforeValidator, Field, ValidationError
 
+from mineworld_sdk.locale import matching
 from mineworld_sdk.wire.contract import I64, U32, PerceivedEntity, WireModel
 from mineworld_sdk.wire.ids import JsonValue
 
@@ -283,14 +284,10 @@ def reading(wanted: str, offered: Mapping[str, ReaderWords]) -> Reading:
     else the one offered locale with the same language, when exactly one has it; else English."""
     locale = parse_locale(wanted)
     if locale == ENGLISH:
+        # English is the declarations: it never selects a translation (`ARC-129`).
         return ENGLISH_READING
-    if locale in offered:
-        return Reading(locale, offered[locale])
-    language = locale.split("_")[0]
-    same = [candidate for candidate in offered if candidate.split("_")[0] == language]
-    if len(same) == 1:
-        return Reading(same[0], offered[same[0]])
-    return ENGLISH_READING
+    matched = matching(locale, offered)
+    return ENGLISH_READING if matched is None else Reading(matched, offered[matched])
 
 
 def _block(payload: JsonValue) -> Block | None:

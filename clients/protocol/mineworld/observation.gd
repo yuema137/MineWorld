@@ -1,6 +1,8 @@
 class_name MineWorldObservation
 extends RefCounted
 
+const LocaleRule := preload("res://mineworld/locale.gd")
+
 ## One observation, read the way a client is allowed to read it.
 ##
 ## This is a **reader**, not a model. Every method here looks something up in the frame the server
@@ -213,24 +215,18 @@ func door_names() -> Dictionary:
 	return out
 
 
-## The form of a disclosed name (`{name, forms}`) for `locale`: the form written for that locale; else
-## the one form written for its language part (`zh` for `zh_Hans`), when exactly one form has it; else
-## the default name; else `""`.
+## The form of a disclosed name (`{name, forms}`) for `locale`, by the one selection rule (`locale.gd`,
+## `ARC-129`, `ARC-363`): the form of the matching offered locale, else the default name; else `""`. An
+## English reader gets an `en` form when the world's author wrote one.
 static func form_for(named: Dictionary, locale: String) -> String:
 	var name: Variant = named.get("name", "")
 	var fallback: String = name if typeof(name) == TYPE_STRING else ""
 	var forms: Variant = named.get("forms", {})
-	if typeof(forms) != TYPE_DICTIONARY or (forms as Dictionary).is_empty() or locale == "":
+	if typeof(forms) != TYPE_DICTIONARY:
 		return fallback
-	var exact: Variant = forms.get(locale)
-	if typeof(exact) == TYPE_STRING and exact != "":
-		return exact
-	var language := locale.split("_")[0]
-	var found: Array = []
-	for written in forms:
-		if String(written).split("_")[0] == language and typeof(forms[written]) == TYPE_STRING:
-			found.append(forms[written])
-	return String(found[0]) if found.size() == 1 else fallback
+	var matched := LocaleRule.matching(locale, (forms as Dictionary).keys())
+	var form: Variant = forms.get(matched) if matched != "" else null
+	return form if typeof(form) == TYPE_STRING and form != "" else fallback
 
 
 ## An identity from a typed reference `{ "entity": id, … }` or a bare identity string.

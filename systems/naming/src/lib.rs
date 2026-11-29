@@ -35,8 +35,5 @@ pub mod system;
 pub use component::DisplayName;
 pub use door::{DoorName, DoorNames};
 pub use event::{Named, PlaceNamed};
-pub use name::{
-    FORMS_MAX, Forms, InvalidLocale, InvalidName, Locale, NAME_MAX_BYTES, Name, NameSpec,
-    NameWithForms,
-};
+pub use name::{FORMS_MAX, Forms, InvalidName, NAME_MAX_BYTES, Name, NameSpec, NameWithForms};
 pub use system::{BIOGRAPHICAL, NamingSystem, names_in};

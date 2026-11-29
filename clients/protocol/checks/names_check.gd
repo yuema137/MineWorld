@@ -10,6 +10,10 @@ extends SceneTree
 # one `[names] PASS|FAIL <claim>: <observed>` line per claim and exits 1 if any fails.
 
 const Observation := preload("res://mineworld/observation.gd")
+const LocaleRule := preload("res://mineworld/locale.gd")
+
+## The shared golden the Rust and Python selectors also read (`ARC-129`, `ARC-363`).
+const GOLDEN := "../../authoring/tests/fixtures/locale-selection.json"
 
 const ME := "17"
 const HERE := "7001"
@@ -23,6 +27,7 @@ func _init() -> void:
 	_shown_names()
 	_door_names()
 	_nothing_named()
+	_golden()
 	print("[names] %s — %d failure(s)" % ["PASS" if _failures == 0 else "FAIL", _failures])
 	quit(0 if _failures == 0 else 1)
 
@@ -78,3 +83,18 @@ func _nothing_named() -> void:
 	var obs := _observation([])
 	_claim("no display-name: shown_name is empty", obs.shown_name(HERE, "zh_Hans"), "")
 	_claim("no door-names: an empty map", obs.door_names(), {})
+
+
+func _golden() -> void:
+	var path := ProjectSettings.globalize_path("res://").path_join(GOLDEN)
+	var golden: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(golden) != TYPE_DICTIONARY:
+		_claim("the shared golden reads", path, "a JSON object")
+		return
+	for case in golden["matching"]:
+		var matched: Variant = case["matched"]
+		_claim("matching %s among %s" % [case["wanted"], case["offered"]],
+			LocaleRule.matching(case["wanted"], case["offered"]), "" if matched == null else matched)
+	for case in golden["names"]:
+		_claim("%s in %s" % [case["default"], case["locale"]],
+			Observation.form_for({"name": case["default"], "forms": case["forms"]}, case["locale"]), case["shown"])

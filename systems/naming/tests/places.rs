@@ -243,8 +243,8 @@ fn a_malformed_name_section_is_refused_with_its_rule_and_position() {
     let cases: &[(&str, &str)] = &[
         ("\"\"", "a name must be"),
         ("default: \"\"", "a name must be"),
-        ("default: Hall\nforms:\n  zh-Hans: 大厅", "a locale must be"),
-        ("default: Hall\nforms:\n  ZH: 大厅", "a locale must be"),
+        ("default: Hall\nforms:\n  zh-Hans: 大厅", "is not a locale"),
+        ("default: Hall\nforms:\n  ZH: 大厅", "is not a locale"),
         (
             "default: Hall\nforms:\n  fr: Hall",
             "repeats the default name",
@@ -276,10 +276,100 @@ fn a_malformed_name_section_is_refused_with_its_rule_and_position() {
     ] {
         seventeen.push_str(&format!("  {code}: Hall {code}\n"));
     }
-    let error = decode(&seventeen).expect_err("17 forms").to_string();
+    let error = in_file(&seventeen).expect_err("17 forms").to_string();
+    assert!(
+        error.contains("line"),
+        "the 17th form is refused at its position: {error}"
+    );
     assert!(error.contains("at most 16"), "{error}");
-    for locale in ["en", "zh_Hans", "pt_BR", "sr_Latn_RS", "fil"] {
+    for locale in ["en", "zh_Hans", "pt_BR", "es_419", "sr_Latn_RS", "fil"] {
         let text = format!("default: Hall\nforms:\n  {locale}: Other");
         assert!(decode(&text).is_ok(), "{locale} is a catalog stem");
+    }
+}
+
+/// M-1 of #588's review (`ARC-363` item 3): `place-named` is system-internal, so no observer learns a
+/// place's name from the fact stream — neither live nor from `perceived_by`, which a resumed `perceived`
+/// stream and `mineworld perceived` both run. The name still reaches state and `names_in`.
+#[test]
+fn no_observer_perceives_a_place_named_fact() {
+    let yard = yard(NAMES);
+    for observer in ["ana", "ben", "cy"] {
+        let perceived: Vec<&str> =
+            mineworld_presence::audience::perceived_by(&yard.genesis, yard.id(observer), None)
+                .map(|fact| fact.event_type().as_str())
+                .collect();
+        assert!(!perceived.is_empty(), "{observer} perceives genesis facts");
+        assert!(
+            !perceived.contains(&"place-named"),
+            "{observer}: {perceived:?}"
+        );
+    }
+    assert_eq!(
+        names_in(&yard.genesis).len(),
+        3,
+        "the log still names all three"
+    );
+}
+
+/// L-3 of #588's review: the owner refuses a `name:` seeded for a subject that is neither a person nor
+/// a place, whatever the loader admitted (`section.rs`'s own type check).
+#[test]
+fn a_name_seeded_for_neither_a_person_nor_a_place_is_refused_by_its_owner() {
+    let mut world = World::new();
+    world.install(PresenceSystem).expect("presence");
+    world.install(NamingSystem).expect("naming");
+    let mut keys = BTreeMap::new();
+    let cup = world
+        .create_entity(key("cup"), EntityType::Item)
+        .expect("an item");
+    keys.insert(key("cup"), cup);
+    let authored = decode("Test Cup").expect("a valid section");
+    let read = world.read();
+    let seeding = Seeding::new(&read, &keys);
+    assert_eq!(
+        NamingSystem::seed(&seeding, cup, &authored).expect_err("not a person or a place"),
+        mineworld_contracts::Rejection::PreconditionFailed
+    );
+}
+
+/// M-2 of #588's review: a name's form is chosen by `mineworld-authoring`'s one rule,
+/// [`Locale::matching`](mineworld_authoring::Locale::matching), else the default — the cases every
+/// reader (GDScript `form_for`, Python `door_names.form`) holds too, English included: an English
+/// reader of a name whose default is another language gets its `en` form.
+#[test]
+fn a_form_is_chosen_by_the_shared_rule_for_every_golden_case() {
+    let golden: Value = serde_json::from_str(include_str!(
+        "../../../authoring/tests/fixtures/locale-selection.json"
+    ))
+    .expect("the golden is JSON");
+    for case in golden["names"].as_array().expect("name cases") {
+        let spec: NameSpec =
+            serde_json::from_value::<BTreeMap<String, Value>>(case["forms"].clone())
+                .map(|forms| {
+                    let mut text = format!(
+                        "default: {}\nforms:\n",
+                        case["default"].as_str().expect("default")
+                    );
+                    for (locale, form) in &forms {
+                        text.push_str(&format!("  {locale}: {}\n", form.as_str().expect("a form")));
+                    }
+                    if forms.is_empty() {
+                        text = format!("default: {}\n", case["default"].as_str().expect("default"));
+                    }
+                    decode(&text).expect("a valid section")
+                })
+                .expect("forms");
+        let wanted = mineworld_authoring::Locale::parse(case["locale"].as_str().expect("locale"))
+            .expect("valid");
+        let forms = spec.forms();
+        let shown = wanted
+            .matching(forms.keys())
+            .map_or(spec.default_name(), |locale| &forms[locale]);
+        assert_eq!(
+            shown.as_str(),
+            case["shown"].as_str().expect("shown"),
+            "{case}"
+        );
     }
 }

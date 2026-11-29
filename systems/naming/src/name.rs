@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use mineworld_authoring::Locale;
 use serde::de::{self, DeserializeSeed, Deserializer, MapAccess, Visitor};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -87,95 +88,9 @@ impl core::fmt::Display for Name {
 /// The most forms one name may carry besides its default.
 pub const FORMS_MAX: usize = 16;
 
-/// What a locale key may not be.
-#[derive(Debug, Clone, PartialEq, Eq, Error)]
-#[error(
-    "a locale must be a catalog stem such as en, zh_Hans, pt_BR or sr_Latn_RS (2 or 3 lower-case \
-     letters, then optionally _ and a script such as Hans, then optionally _ and a region such as BR), \
-     but got {locale:?}"
-)]
-pub struct InvalidLocale {
-    /// What was offered.
-    pub locale: String,
-}
-
-/// A language a name is written in, spelled as the stem of a gettext catalog (`ARC-70`): `en`,
-/// `zh_Hans`, `fr`, `pt_BR`.
-///
-/// The catalog stem and not a BCP 47 tag, so a client compares it directly with the locale its
-/// settings report, with no conversion table. Checked when read: 2 or 3 lower-case letters, then
-/// optionally `_` and a four-letter script (`Hans`), then optionally `_` and a two-letter region (`BR`).
-#[derive(
-    Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, schemars::JsonSchema,
-)]
-#[serde(try_from = "String", into = "String")]
-#[schemars(example = &"zh_Hans")]
-pub struct Locale(String);
-
-impl Locale {
-    /// A locale, refused unless it is spelled as a catalog stem.
-    ///
-    /// # Errors
-    ///
-    /// [`InvalidLocale`] naming what was offered.
-    pub fn new(locale: impl Into<String>) -> Result<Self, InvalidLocale> {
-        let locale = locale.into();
-        if is_catalog_stem(&locale) {
-            Ok(Self(locale))
-        } else {
-            Err(InvalidLocale { locale })
-        }
-    }
-
-    /// The locale.
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-/// `^[a-z]{2,3}(_[A-Z][a-z]{3})?(_[A-Z]{2})?$`, without a regular-expression engine.
-fn is_catalog_stem(locale: &str) -> bool {
-    let mut parts = locale.split('_');
-    let language = parts.next().unwrap_or_default();
-    if !(2..=3).contains(&language.len()) || !language.bytes().all(|b| b.is_ascii_lowercase()) {
-        return false;
-    }
-    let is_script = |part: &str| {
-        part.len() == 4
-            && part.as_bytes()[0].is_ascii_uppercase()
-            && part.bytes().skip(1).all(|b| b.is_ascii_lowercase())
-    };
-    let is_region = |part: &str| part.len() == 2 && part.bytes().all(|b| b.is_ascii_uppercase());
-    let rest: Vec<&str> = parts.collect();
-    match rest.as_slice() {
-        [] => true,
-        [one] => is_script(one) || is_region(one),
-        [script, region] => is_script(script) && is_region(region),
-        _ => false,
-    }
-}
-
-impl TryFrom<String> for Locale {
-    type Error = InvalidLocale;
-
-    fn try_from(value: String) -> Result<Self, Self::Error> {
-        Self::new(value)
-    }
-}
-
-impl From<Locale> for String {
-    fn from(value: Locale) -> Self {
-        value.0
-    }
-}
-
-impl core::fmt::Display for Locale {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-/// A name's forms in other languages, by locale: at most [`FORMS_MAX`], each a [`Name`].
+/// A name's forms in other languages, by locale: at most [`FORMS_MAX`], each a [`Name`]. The locale is
+/// `mineworld-authoring`'s one `Locale` (`ARC-129`, `ARC-363`): a gettext catalog stem such as `en`,
+/// `zh_Hans`, `pt_BR` or `es_419`, written in its canonical form.
 pub type Forms = BTreeMap<Locale, Name>;
 
 /// A `name:` section as authored: one name, or a default name with its forms in other languages.

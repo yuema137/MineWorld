@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from mineworld_sdk.locale import matching
 from mineworld_sdk.wire.contract import Observation, PerceivedEntity
 from mineworld_sdk.wire.ids import EntityId, JsonValue
 
@@ -35,15 +36,11 @@ class DoorName:
 
 
 def form(name: str, forms: dict[str, str], locale: str | None) -> str:
-    """The form of a name for `locale` (a catalog stem such as `zh_Hans`): the form written for it, else the
-    one form written for its language part (`zh`), when exactly one is, else the default `name`."""
-    if not locale or not forms:
-        return name
-    if locale in forms:
-        return forms[locale]
-    language = locale.split("_")[0]
-    found = [written for key, written in forms.items() if key.split("_")[0] == language]
-    return found[0] if len(found) == 1 else name
+    """The form of a name for `locale` (a catalog stem such as `zh_Hans`), by the one selection rule
+    (`mineworld_sdk.locale.matching`, ARC-129, ARC-363): the matching form, else the default `name`. An English
+    reader gets an `en` form when the world's author wrote one."""
+    matched = matching(locale, forms) if locale else None
+    return forms[matched] if matched is not None and forms[matched] else name
 
 
 def read(payload: JsonValue) -> tuple[DoorName, ...]:

@@ -114,10 +114,22 @@ impl Locale {
     /// The locale a reader wanting `self` reads among `offered` (`ARC-129`; PDN's rule): `self` when it
     /// is offered; else the one offered locale with the same language, when exactly one has it; else
     /// `None`, which means English.
+    ///
+    /// For text whose declarations are English (attributes): `en` never selects a translation. Text whose
+    /// default may be in any language (a place's name, `ARC-363`) uses [`Locale::matching`], where an
+    /// English reader still gets an `en` form.
     pub fn select<'a>(&self, offered: impl IntoIterator<Item = &'a Self>) -> Option<&'a Self> {
         if self.is_english() {
             return None;
         }
+        self.matching(offered)
+    }
+
+    /// The one selection rule (`ARC-129`, `ARC-363`): `self` when it is offered; else the one offered
+    /// locale with the same language, when exactly one has it; else `None` — the caller's default.
+    /// Mirrored by `clients/protocol/mineworld/locale.gd` and `mineworld_sdk.locale`, all three held to
+    /// `authoring/tests/fixtures/locale-selection.json`.
+    pub fn matching<'a>(&self, offered: impl IntoIterator<Item = &'a Self>) -> Option<&'a Self> {
         let mut same_language = Vec::new();
         for locale in offered {
             if locale == self {
