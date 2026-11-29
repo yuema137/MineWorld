@@ -10,7 +10,7 @@ version = "0.1.0"
 description = "Ask a language model through one provider-neutral interface, with budgets and recorded replay."
 readme = "README.md"
 license = "MIT"
-requires-python = ">=3.12"
+requires-python = ">=3.12,<3.15"  # python-fcl (DEP-143) has no 3.15 build
 dependencies = [
     # EntityKey (a seat's key) and JsonValue; one way: mineworld-sdk never imports this package (I-2).
     "mineworld-sdk",

@@ -760,11 +760,11 @@ stdlib only; registered with the scripts' self-tests in `fast` (`scripts/ci_laye
     14.2 gains a `...` between the first line and `listening on`. **Not re-run:** the two-run budget is spent, so these
     page edits are unverified by a cold-start run; the default guide test does not run operator-only blocks.
 - **Budget used:** two full runs plus one cancelled start; roughly 2 × (3 harness + 3 A + 3 short B) jobs.
-- **Coordinator decisions, 2026-11-28.** (a) F-25g-7 is resolved here: a root `.python-version` of `3.12` (CI's pin
-  everywhere: `setup-uv` `python-version: "3.12"`, pyright `pythonVersion = "3.12"`). With it, `uv python find` in
-  `clients/agent` gives CPython 3.12. `uv lock --check` reports the lock unchanged, so no `requires-python` upper bound
-  was added: the coordinator allowed the version file "and/or" the bound, and the bound would have required
-  regenerating the lock. Recorded as a dated note on `DEP-143`; CHANGELOG "Fixed" line (#570). (b) Layer B is
+- **Coordinator decisions, 2026-11-28.** (a) F-25g-7: first a root `.python-version` of `3.12` (677a438e). Run 3
+  confirmed it on macOS (14.3–14.7 PASS), but `fast` then failed at `uv sync --locked` (run 46228849268): its
+  container has no 3.12 and forbids downloads. Replaced by the coordinator's other option: `requires-python =
+  ">=3.12,<3.15"` in the three members, and `uv.lock` regenerated (no version changed; cp315 wheels and `< '3.15'`
+  markers dropped). The bound is **not** confirmed by a cold-start run: none is authorized after run 3. Recorded as a dated note on `DEP-143`; CHANGELOG "Fixed" line (#570). (b) Layer B is
   **NOT RUN**, not failed: it needs a successful Release run, and a release needs operator authorization (a milestone
   item). (c) The red team (`_reviews/pr570.md`) approved one more cold-start run on the final head.
 - **Red-team fixes.** (1) A missing Godot on Linux or macOS layer A is now a FAILED `substitute 06.3`, never NOT
@@ -804,7 +804,7 @@ stdlib only; registered with the scripts' self-tests in `fast` (`scripts/ci_laye
   must say where the pack comes from, or the bundle ships it.
 - **F-25g-5 (S25 guide):** README's quick start installs Git LFS and runs `git lfs pull`; chapter 01 does neither.
   The two front doors disagree on prerequisites (Q-25g-2).
-- **F-25g-7 (Python workspace / S25 guide) — resolved in this PR by `.python-version` (§14.1):** on `macos-26`, `uv sync` in a fresh clone picks the image's CPython 3.15,
+- **F-25g-7 (Python workspace / S25 guide) — resolved in this PR by `requires-python` `<3.15` (§14.1):** on `macos-26`, `uv sync` in a fresh clone picks the image's CPython 3.15,
   and `python-fcl==0.7.0.11` (uv.lock) has no cp315 wheel, so chapter 14.3 fails for a reader whose newest Python is
   3.15. Owner decision: pin the workspace's interpreter (`requires-python` upper bound or `.python-version`) or have
   14.3 say `uv sync --python 3.12`. Not changed here (a dependency/ownership decision outside 25g).

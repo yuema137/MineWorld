@@ -11,7 +11,7 @@ version = "0.1.0"
 description = "Play one or more seats of a MineWorld world from a program, exactly as a human client does."
 readme = "README.md"
 license = "MIT"
-requires-python = ">=3.12"
+requires-python = ">=3.12,<3.15"  # python-fcl (DEP-143) has no 3.15 build
 dependencies = [
     # ResumingSeat, offers and the wire models; one way: mineworld-sdk never imports this package.
     "mineworld-sdk",
