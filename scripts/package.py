@@ -546,6 +546,17 @@ def godot_notices(given: str | None, into: Path) -> None:
             raise Failure(f"Godot's {name} does not match its pinned SHA-256")
 
 
+def renderer_notices(target: Target, into: Path) -> None:
+    """On macOS, MoltenVK's licence beside Godot's notices (DEP-164): Godot's COPYRIGHT.txt omits it."""
+    if not target.macos:
+        return
+    source, digest = MOLTENVK_NOTICE
+    if hashlib.sha256((ROOT / source).read_bytes()).hexdigest() != digest:
+        raise Failure(f"{source} does not match its pinned SHA-256")
+    into.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(ROOT / source, into / "MoltenVK-LICENSE.txt")
+
+
 def licences(bundle: Path, godot_dir: str | None, target: Target) -> None:
     """LICENSES/: Rust notices (DEP-38), Godot's (DEP-41), on macOS MoltenVK's (DEP-164), the font's, the
     asset records (as .txt)."""
@@ -555,11 +566,7 @@ def licences(bundle: Path, godot_dir: str | None, target: Target) -> None:
          "-c", "packaging/about.toml", "packaging/about.hbs",
          "-o", str(out / "THIRD_PARTY_RUST.html")], cwd=ROOT)
     godot_notices(godot_dir, out / "godot")
-    if target.macos:
-        source, digest = MOLTENVK_NOTICE
-        if hashlib.sha256((ROOT / source).read_bytes()).hexdigest() != digest:
-            raise Failure(f"{source} does not match its pinned SHA-256")
-        shutil.copy2(ROOT / source, out / "godot" / "MoltenVK-LICENSE.txt")
+    renderer_notices(target, out / "godot")
     (out / "fonts").mkdir(parents=True, exist_ok=True)
     shutil.copy2(ROOT / "clients/shared/settings/fonts/OFL.txt", out / "fonts" / "OFL.txt")
     assets = out / "assets"
@@ -1219,6 +1226,14 @@ def self_test() -> int:
         cases.append(("read_pck reads a written pack",
                       read_pck(pack) == [("scenes/a.scn", 10), ("shaders/b.gdshader", 3000)]))
         cases.append(("a clean bundle passes A-R3", check_contents(bundle) == []))
+        for name, target in TARGETS.items():
+            notices = Path(tmp) / "notices" / name
+            renderer_notices(target, notices)
+            moltenvk = notices / "MoltenVK-LICENSE.txt"
+            shipped = (moltenvk.is_file()
+                       and hashlib.sha256(moltenvk.read_bytes()).hexdigest() == MOLTENVK_NOTICE[1])
+            cases.append((f"{name}: MoltenVK's licence ships iff the target is macOS (DEP-164)",
+                          shipped == target.macos and (moltenvk.exists() == target.macos)))
         (bundle / "shots").mkdir()
         (bundle / "shots" / "x.png").write_bytes(b"x")
         cases.append(("a planted shots/x.png fails A-R3 (A-R3)", len(check_contents(bundle)) == 1))
