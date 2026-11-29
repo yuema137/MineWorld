@@ -593,7 +593,7 @@
           },
           "Here": {
             "additionalProperties": false,
-            "description": "What is in the seat's place: its people, things, exits and seats, each by reference.",
+            "description": "What is in the seat's place: its people, things, exits and sit points, each by reference.",
             "properties": {
               "exits": {
                 "items": {
@@ -607,10 +607,10 @@
                 },
                 "type": "array"
               },
-              "seats": {
-                "description": "The sit points of my place, in key order, when posture discloses them; paged like the other lists\n(`PageRef(list=\"seats\")`) and left out when none. A seat listed here with no `sit` offer is out of offer\nrange: `walk_to` its `position` first.",
+              "sit_points": {
+                "description": "The sit points of my place, in key order, when posture discloses them; paged like the other lists\n(`PageRef(list=\"sit_points\")`) and left out when none. A sit point listed here with no `sit` offer is out of offer\nrange: `walk_to` its `position` first.",
                 "items": {
-                  "$ref": "#/$defs/SeatLine"
+                  "$ref": "#/$defs/SitPointLine"
                 },
                 "type": "array"
               },
@@ -942,7 +942,7 @@
                   }
                 ],
                 "default": null,
-                "description": "The seat I sit on, when posture discloses one; left out when I stand."
+                "description": "The sit point I sit on, when posture discloses one; left out when I stand."
               },
               "subscriptions": {
                 "description": "The notice topics I subscribe to (the notices pack's `subscriptions`, mine alone); left out when none.",
@@ -1227,7 +1227,7 @@
               "requirement": {
                 "$ref": "#/$defs/RequirementLine"
               },
-              "seat": {
+              "sit_point": {
                 "anyOf": [
                   {
                     "pattern": "^[a-z0-9.-]{1,48}$",
@@ -1238,7 +1238,7 @@
                   }
                 ],
                 "default": null,
-                "description": "For a `sit`: the sit point its payload names, one of `here.seats`; left out for every other offer."
+                "description": "For a `sit`: the sit point its payload names, one of `here.sit_points`; left out for every other offer."
               },
               "target": {
                 "anyOf": [
@@ -1287,7 +1287,7 @@
                   "attributes",
                   "asks",
                   "notices",
-                  "seats"
+                  "sit_points"
                 ],
                 "type": "string"
               },
@@ -1399,7 +1399,7 @@
                   }
                 ],
                 "default": null,
-                "description": "The seat this person sits on, when posture discloses one; left out when they stand."
+                "description": "The sit point this person sits on, when posture discloses one; left out when they stand."
               },
               "walking": {
                 "anyOf": [
@@ -1720,37 +1720,12 @@
             ],
             "type": "string"
           },
-          "SeatLine": {
-            "additionalProperties": false,
-            "description": "One sit point of my place, as posture discloses it (`sit-points`). Whether it is free is never shown\nhere: the `sit` offer for it carries the server's verdict (`OfferLine.seat`).",
-            "properties": {
-              "point": {
-                "description": "The sit point's key: the `seat` of the `sit` offer for it.",
-                "pattern": "^[a-z0-9.-]{1,48}$",
-                "type": "string"
-              },
-              "position": {
-                "$ref": "#/$defs/Point",
-                "description": "Where a seated person is, in my place's frame: `walk_to` it to come within reach."
-              },
-              "words": {
-                "$ref": "#/$defs/WorldText",
-                "description": "The seat in words: its group as the world author named it, else its key."
-              }
-            },
-            "required": [
-              "point",
-              "words",
-              "position"
-            ],
-            "type": "object"
-          },
           "SeatedLine": {
             "additionalProperties": false,
             "description": "posture's `posture-state`: seated on a sit point of the person's place, since `since`.",
             "properties": {
               "point": {
-                "description": "The sit point's key, as `Here.seats` and a `sit` offer's `seat` name it.",
+                "description": "The sit point's key, as `Here.sit_points` and a `sit` offer's `sit_point` name it.",
                 "pattern": "^[a-z0-9.-]{1,48}$",
                 "type": "string"
               },
@@ -1760,13 +1735,38 @@
               },
               "words": {
                 "$ref": "#/$defs/WorldText",
-                "description": "The seat in words: its group as the world author named it (`window-stools` is \"window stools\"), else\nits key."
+                "description": "The sit point in words: its group as the world author named it (`window-stools` is \"window stools\"),\nelse its key."
               }
             },
             "required": [
               "point",
               "words",
               "since"
+            ],
+            "type": "object"
+          },
+          "SitPointLine": {
+            "additionalProperties": false,
+            "description": "One sit point of my place, as posture discloses it (`sit-points`). Whether it is free is never shown\nhere: the `sit` offer for it carries the server's verdict (`OfferLine.sit_point`).",
+            "properties": {
+              "point": {
+                "description": "The sit point's key: the `sit_point` of the `sit` offer for it.",
+                "pattern": "^[a-z0-9.-]{1,48}$",
+                "type": "string"
+              },
+              "position": {
+                "$ref": "#/$defs/Point",
+                "description": "Where a seated person is, in my place's frame: `walk_to` it to come within reach."
+              },
+              "words": {
+                "$ref": "#/$defs/WorldText",
+                "description": "The sit point in words: its group as the world author named it, else its key."
+              }
+            },
+            "required": [
+              "point",
+              "words",
+              "position"
             ],
             "type": "object"
           },
@@ -2211,7 +2211,7 @@
                   "attributes",
                   "asks",
                   "notices",
-                  "seats"
+                  "sit_points"
                 ],
                 "type": "string"
               },
@@ -2755,7 +2755,7 @@
           },
           "Here": {
             "additionalProperties": false,
-            "description": "What is in the seat's place: its people, things, exits and seats, each by reference.",
+            "description": "What is in the seat's place: its people, things, exits and sit points, each by reference.",
             "properties": {
               "exits": {
                 "items": {
@@ -2769,10 +2769,10 @@
                 },
                 "type": "array"
               },
-              "seats": {
-                "description": "The sit points of my place, in key order, when posture discloses them; paged like the other lists\n(`PageRef(list=\"seats\")`) and left out when none. A seat listed here with no `sit` offer is out of offer\nrange: `walk_to` its `position` first.",
+              "sit_points": {
+                "description": "The sit points of my place, in key order, when posture discloses them; paged like the other lists\n(`PageRef(list=\"sit_points\")`) and left out when none. A sit point listed here with no `sit` offer is out of offer\nrange: `walk_to` its `position` first.",
                 "items": {
-                  "$ref": "#/$defs/SeatLine"
+                  "$ref": "#/$defs/SitPointLine"
                 },
                 "type": "array"
               },
@@ -3104,7 +3104,7 @@
                   }
                 ],
                 "default": null,
-                "description": "The seat I sit on, when posture discloses one; left out when I stand."
+                "description": "The sit point I sit on, when posture discloses one; left out when I stand."
               },
               "subscriptions": {
                 "description": "The notice topics I subscribe to (the notices pack's `subscriptions`, mine alone); left out when none.",
@@ -3389,7 +3389,7 @@
               "requirement": {
                 "$ref": "#/$defs/RequirementLine"
               },
-              "seat": {
+              "sit_point": {
                 "anyOf": [
                   {
                     "pattern": "^[a-z0-9.-]{1,48}$",
@@ -3400,7 +3400,7 @@
                   }
                 ],
                 "default": null,
-                "description": "For a `sit`: the sit point its payload names, one of `here.seats`; left out for every other offer."
+                "description": "For a `sit`: the sit point its payload names, one of `here.sit_points`; left out for every other offer."
               },
               "target": {
                 "anyOf": [
@@ -3449,7 +3449,7 @@
                   "attributes",
                   "asks",
                   "notices",
-                  "seats"
+                  "sit_points"
                 ],
                 "type": "string"
               },
@@ -3561,7 +3561,7 @@
                   }
                 ],
                 "default": null,
-                "description": "The seat this person sits on, when posture discloses one; left out when they stand."
+                "description": "The sit point this person sits on, when posture discloses one; left out when they stand."
               },
               "walking": {
                 "anyOf": [
@@ -3882,37 +3882,12 @@
             ],
             "type": "string"
           },
-          "SeatLine": {
-            "additionalProperties": false,
-            "description": "One sit point of my place, as posture discloses it (`sit-points`). Whether it is free is never shown\nhere: the `sit` offer for it carries the server's verdict (`OfferLine.seat`).",
-            "properties": {
-              "point": {
-                "description": "The sit point's key: the `seat` of the `sit` offer for it.",
-                "pattern": "^[a-z0-9.-]{1,48}$",
-                "type": "string"
-              },
-              "position": {
-                "$ref": "#/$defs/Point",
-                "description": "Where a seated person is, in my place's frame: `walk_to` it to come within reach."
-              },
-              "words": {
-                "$ref": "#/$defs/WorldText",
-                "description": "The seat in words: its group as the world author named it, else its key."
-              }
-            },
-            "required": [
-              "point",
-              "words",
-              "position"
-            ],
-            "type": "object"
-          },
           "SeatedLine": {
             "additionalProperties": false,
             "description": "posture's `posture-state`: seated on a sit point of the person's place, since `since`.",
             "properties": {
               "point": {
-                "description": "The sit point's key, as `Here.seats` and a `sit` offer's `seat` name it.",
+                "description": "The sit point's key, as `Here.sit_points` and a `sit` offer's `sit_point` name it.",
                 "pattern": "^[a-z0-9.-]{1,48}$",
                 "type": "string"
               },
@@ -3922,13 +3897,38 @@
               },
               "words": {
                 "$ref": "#/$defs/WorldText",
-                "description": "The seat in words: its group as the world author named it (`window-stools` is \"window stools\"), else\nits key."
+                "description": "The sit point in words: its group as the world author named it (`window-stools` is \"window stools\"),\nelse its key."
               }
             },
             "required": [
               "point",
               "words",
               "since"
+            ],
+            "type": "object"
+          },
+          "SitPointLine": {
+            "additionalProperties": false,
+            "description": "One sit point of my place, as posture discloses it (`sit-points`). Whether it is free is never shown\nhere: the `sit` offer for it carries the server's verdict (`OfferLine.sit_point`).",
+            "properties": {
+              "point": {
+                "description": "The sit point's key: the `sit_point` of the `sit` offer for it.",
+                "pattern": "^[a-z0-9.-]{1,48}$",
+                "type": "string"
+              },
+              "position": {
+                "$ref": "#/$defs/Point",
+                "description": "Where a seated person is, in my place's frame: `walk_to` it to come within reach."
+              },
+              "words": {
+                "$ref": "#/$defs/WorldText",
+                "description": "The sit point in words: its group as the world author named it, else its key."
+              }
+            },
+            "required": [
+              "point",
+              "words",
+              "position"
             ],
             "type": "object"
           },
@@ -7533,7 +7533,7 @@
           },
           "Here": {
             "additionalProperties": false,
-            "description": "What is in the seat's place: its people, things, exits and seats, each by reference.",
+            "description": "What is in the seat's place: its people, things, exits and sit points, each by reference.",
             "properties": {
               "exits": {
                 "items": {
@@ -7547,10 +7547,10 @@
                 },
                 "type": "array"
               },
-              "seats": {
-                "description": "The sit points of my place, in key order, when posture discloses them; paged like the other lists\n(`PageRef(list=\"seats\")`) and left out when none. A seat listed here with no `sit` offer is out of offer\nrange: `walk_to` its `position` first.",
+              "sit_points": {
+                "description": "The sit points of my place, in key order, when posture discloses them; paged like the other lists\n(`PageRef(list=\"sit_points\")`) and left out when none. A sit point listed here with no `sit` offer is out of offer\nrange: `walk_to` its `position` first.",
                 "items": {
-                  "$ref": "#/$defs/SeatLine"
+                  "$ref": "#/$defs/SitPointLine"
                 },
                 "type": "array"
               },
@@ -7913,7 +7913,7 @@
                   }
                 ],
                 "default": null,
-                "description": "The seat I sit on, when posture discloses one; left out when I stand."
+                "description": "The sit point I sit on, when posture discloses one; left out when I stand."
               },
               "subscriptions": {
                 "description": "The notice topics I subscribe to (the notices pack's `subscriptions`, mine alone); left out when none.",
@@ -8255,7 +8255,7 @@
               "requirement": {
                 "$ref": "#/$defs/RequirementLine"
               },
-              "seat": {
+              "sit_point": {
                 "anyOf": [
                   {
                     "pattern": "^[a-z0-9.-]{1,48}$",
@@ -8266,7 +8266,7 @@
                   }
                 ],
                 "default": null,
-                "description": "For a `sit`: the sit point its payload names, one of `here.seats`; left out for every other offer."
+                "description": "For a `sit`: the sit point its payload names, one of `here.sit_points`; left out for every other offer."
               },
               "target": {
                 "anyOf": [
@@ -8344,7 +8344,7 @@
                   "attributes",
                   "asks",
                   "notices",
-                  "seats"
+                  "sit_points"
                 ],
                 "type": "string"
               },
@@ -8456,7 +8456,7 @@
                   }
                 ],
                 "default": null,
-                "description": "The seat this person sits on, when posture discloses one; left out when they stand."
+                "description": "The sit point this person sits on, when posture discloses one; left out when they stand."
               },
               "walking": {
                 "anyOf": [
@@ -9028,31 +9028,6 @@
             ],
             "type": "object"
           },
-          "SeatLine": {
-            "additionalProperties": false,
-            "description": "One sit point of my place, as posture discloses it (`sit-points`). Whether it is free is never shown\nhere: the `sit` offer for it carries the server's verdict (`OfferLine.seat`).",
-            "properties": {
-              "point": {
-                "description": "The sit point's key: the `seat` of the `sit` offer for it.",
-                "pattern": "^[a-z0-9.-]{1,48}$",
-                "type": "string"
-              },
-              "position": {
-                "$ref": "#/$defs/Point",
-                "description": "Where a seated person is, in my place's frame: `walk_to` it to come within reach."
-              },
-              "words": {
-                "$ref": "#/$defs/WorldText",
-                "description": "The seat in words: its group as the world author named it, else its key."
-              }
-            },
-            "required": [
-              "point",
-              "words",
-              "position"
-            ],
-            "type": "object"
-          },
           "SeatLost": {
             "additionalProperties": false,
             "description": "The seat ended while the act was in flight; the handle is gone after this answer.",
@@ -9094,7 +9069,7 @@
             "description": "posture's `posture-state`: seated on a sit point of the person's place, since `since`.",
             "properties": {
               "point": {
-                "description": "The sit point's key, as `Here.seats` and a `sit` offer's `seat` name it.",
+                "description": "The sit point's key, as `Here.sit_points` and a `sit` offer's `sit_point` name it.",
                 "pattern": "^[a-z0-9.-]{1,48}$",
                 "type": "string"
               },
@@ -9104,13 +9079,38 @@
               },
               "words": {
                 "$ref": "#/$defs/WorldText",
-                "description": "The seat in words: its group as the world author named it (`window-stools` is \"window stools\"), else\nits key."
+                "description": "The sit point in words: its group as the world author named it (`window-stools` is \"window stools\"),\nelse its key."
               }
             },
             "required": [
               "point",
               "words",
               "since"
+            ],
+            "type": "object"
+          },
+          "SitPointLine": {
+            "additionalProperties": false,
+            "description": "One sit point of my place, as posture discloses it (`sit-points`). Whether it is free is never shown\nhere: the `sit` offer for it carries the server's verdict (`OfferLine.sit_point`).",
+            "properties": {
+              "point": {
+                "description": "The sit point's key: the `sit_point` of the `sit` offer for it.",
+                "pattern": "^[a-z0-9.-]{1,48}$",
+                "type": "string"
+              },
+              "position": {
+                "$ref": "#/$defs/Point",
+                "description": "Where a seated person is, in my place's frame: `walk_to` it to come within reach."
+              },
+              "words": {
+                "$ref": "#/$defs/WorldText",
+                "description": "The sit point in words: its group as the world author named it, else its key."
+              }
+            },
+            "required": [
+              "point",
+              "words",
+              "position"
             ],
             "type": "object"
           },

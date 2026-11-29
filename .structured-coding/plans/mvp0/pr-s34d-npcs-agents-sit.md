@@ -235,6 +235,12 @@ them.
   - A `sit` offer → `OfferLine.seat`: the key its payload names, read by one function in `disclosed.py`
     the way `buy_price` reads a `buy` payload.
   - The module table in `disclosed.py` gains the two rows.
+  - **Correction, 2026-11-29 (S34-d2 review; the coordinator's ruling to follow the binding glossary, CLAUDE.md §2.1
+    rule 3).** `CORE_CONCEPTS.md` §6.4 reserves "seat" for a player's or an agent's seat ("sit point is the term;
+    'seat' is not"), and the agent schema already uses `seat` that way (`join.seat`, `SeatLost`). The names above
+    are therefore implemented as `Here.sit_points` of `SitPointLine { point, words, position }` and
+    `OfferLine.sit_point`, paged as `PageRef(list="sit_points")`. `MeLine.seated`, `PersonLine.seated` and
+    `SeatedLine` keep their names: "seated" is posture's state, not the noun. Meaning and shape are unchanged.
 - **SD-d-6. The long-run test (S34-d1).** For each world found (§I-d-1) and each variant, for seeds 7 and
   11: `mineworld run <world> --headless --seed s --days 30 --save S` with the default decision list, and
   again with every seat put on `motivated` by `--seat-model` (seats read from `world.yaml`), and once at
@@ -459,10 +465,10 @@ and joins the scenario by discovery (Q-S34d-3).
 
 **Deviations (bounded, recorded per working rules §15).**
 
-- **D-d2-1. `Here.seats` is a paged list.** SD-d-5 says "a list". S34-c3 (frozen, Q-S34c3-2) raises the cap to 512
+- **D-d2-1. `Here.sit_points` (first written `Here.seats`, D-d2-8) is a paged list.** SD-d-5 says "a list". S34-c3 (frozen, Q-S34c3-2) raises the cap to 512
   points per place, and `sit-points` stays disclosed whole (I-c3-7); a station hall's ~340 seats are about 40 KiB,
-  over the view's 8 KiB cap. So the seats page like every other list (step-27 §5.10): `ListName` gains `"seats"`,
-  `Caps.seats = 24`, and a change of seats answers a whole view (as the paged lists of `me` do). It adds one value
+  over the view's 8 KiB cap. So the sit points page like every other list (step-27 §5.10): `ListName` gains
+  `"sit_points"`, `Caps.sit_points = 24`, and a change of seats answers a whole view (as the paged lists of `me` do). It adds one value
   to `observe`'s `page.list` and changes no tool or act kind (I-d-3 holds).
 - **D-d2-2. `words` is `WorldText` (kind `label`), not a bare string.** A seat's group is world-authored text;
   `test_world_text.py` requires every such string to be `WorldText`.
@@ -480,11 +486,23 @@ and joins the scenario by discovery (Q-S34d-3).
   seat; there its `sit` offer is refused `target_unavailable`. `attempt` on an offer shown unavailable is refused
   by the adapter before any request (`offers.attempt`, `player.py`, which AC-d-9 keeps unchanged), so the act's
   outcome is `refused` and the server's verdict is read from the offer. The agent is not moved and not seated.
+  **Amended after review (2026-11-29):** the act's code is asserted (`not_offered`), and the server path is
+  exercised over the wire too: a plain client on a third seat sends `sit` straight to the server, past every
+  offer check, for the taken sit point and for a key the place does not disclose; the server rejects them
+  (`too_far_away` or `target_unavailable`, and `no_supported_interaction`) and nobody is seated. The adapter's
+  check stays a convenience; the server is the authority (`server_refuses` in `test_play_sit_mcp.py`).
 - **D-d2-7. The scenario re-chooses when a seat is taken while it walks** (at most 5 choices). Residents act
   (`--town`); in the renamed Lakeside run a resident took the chosen bakery chair before the agent arrived
   (`target_unavailable`). Choosing again by the same rule (which skips that seat) is what the rule says an agent
   does; failing would make the test depend on residents' timing.
-- **D-d2-4. The view tests are in a new file**, `tests/test_seats_view.py`, beside `test_needs_view.py` and
+- **D-d2-8. Sit-point terms, not "seat" (review F1, coordinator's ruling).** The public agent schema uses the
+  glossary's term: `Here.sit_points`, `SitPointLine`, `OfferLine.sit_point`, `PageRef(list="sit_points")`,
+  `Caps.sit_points`; recorded as a correction under SD-d-5. `docs/reference/agent-tools.{json,md}` regenerated.
+  The schema's other `seat`s (`join.seat`, the `seats` tool, `SeatLost`) are the player's seat, as §6.4 says.
+- **D-d2-9. One addition to an MCP tool's input schema (review F4):** `observe`'s `page.list` (and the
+  `PageRef` every result carries) gains the value `"sit_points"`. No tool, act kind or argument is added or
+  removed (I-d-3); it is named for the merge review.
+- **D-d2-4. The view tests are in a new file**, `tests/test_sit_points_view.py` (first `test_seats_view.py`), beside `test_needs_view.py` and
   `test_notices_view.py`, rather than in `test_view.py`, whose fixtures are Market Town's (no sit points recorded).
 
 **Validation.**

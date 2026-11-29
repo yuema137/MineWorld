@@ -28,7 +28,7 @@ a component not disclosed to this observer, or a shape a newer pack writes. Noth
 | `needs`          | needs          | the holder           | `MeLine.needs`               |
 | `asleep`         | sleep          | the sleeper sees `alarm`; anyone perceiving sees `since` | `MeLine.asleep`, `PersonLine.asleep` |
 | `posture-state`  | posture        | anyone perceiving the person | `MeLine.seated`, `PersonLine.seated` |
-| `sit-points`     | posture        | anyone in the place  | `Here.seats`; each `SeatedLine.words` |
+| `sit-points`     | posture        | anyone in the place  | `Here.sit_points`; each `SeatedLine.words` |
 | `traits`         | attributes     | the holder: every non-hidden entry; anyone else: perceivable ones | `MeLine.attributes`, `PersonLine.description` |
 | an owner's `attributes` member | the owning pack | as `traits` | `MeLine.attributes`, `PersonLine.description` |
 
@@ -43,8 +43,8 @@ called by the tags its listing entry carries ([`loose_tags`]), as a place is. An
 The handle's `Lexicon` keeps every catalogue name and the newest `currency` it was disclosed (`lexicon.py`), so
 a name learned in one place still names the kind elsewhere, and every amount is formatted from the world.
 
-A seat is named in one place only: the `sit` offer's own payload ([`sit_seat`]), as a price is. Whether a seat is
-free is never read or computed here; the `sit` offer for it carries the server's verdict (`I-S34-4`).
+A sit point is named in one place only: the `sit` offer's own payload ([`sit_point_of`]), as a price is. Whether a sit
+point is free is never read or computed here; the `sit` offer for it carries the server's verdict (`I-S34-4`).
 
 A price is read from one place only: the `buy` offer's own payload ([`buy_price`], pr-s31g SD-S31g-3), the
 price the world settles at. The `shop` listing is not read for prices.
@@ -86,7 +86,7 @@ from mineworld_agent.models import (
     ProposalLine,
     ProposalsLine,
     SeatedLine,
-    SeatLine,
+    SitPointLine,
     WealthLine,
     WeatherLine,
     WorldText,
@@ -633,12 +633,12 @@ def _sit_point(value: JsonValue) -> str | None:
     return value if isinstance(value, str) and SIT_POINT.fullmatch(value) else None
 
 
-def seats(refs: RefTable, place: PerceivedEntity | None) -> list[SeatLine]:
+def sit_points(refs: RefTable, place: PerceivedEntity | None) -> list[SitPointLine]:
     """My place's sit points (posture's `sit-points`, `[{ key, at: { x, y }, facing, group? }]`), in the order
     disclosed, which is key order. An entry that does not read is skipped; nothing about who sits is shown."""
     if place is None:
         return []
-    lines: list[SeatLine] = []
+    lines: list[SitPointLine] = []
     for entry in _list(payload(place, "sit-points")):
         found = _obj(entry)
         at = None if found is None else _obj(found.get("at"))
@@ -648,23 +648,23 @@ def seats(refs: RefTable, place: PerceivedEntity | None) -> list[SeatLine]:
             continue
         group = _sit_point(found.get("group"))
         lines.append(
-            SeatLine(
+            SitPointLine(
                 point=key,
-                words=_seat_words(key, group),
+                words=_sit_point_words(key, group),
                 position=Point(place=refs.ref(place.id), x_mm=x, y_mm=y),
             )
         )
     return lines
 
 
-def _seat_words(key: str, group: str | None) -> WorldText:
-    """A seat in words: its group with its hyphens as spaces (`window-stools` is "window stools"), else its key."""
+def _sit_point_words(key: str, group: str | None) -> WorldText:
+    """A sit point in words: its group with its hyphens as spaces (`window-stools` is "window stools"), else its key."""
     return _label(key if group is None else group.replace("-", " "))
 
 
 def seated(entity: PerceivedEntity | None, words: dict[str, WorldText]) -> SeatedLine | None:
-    """The seat `entity` sits on (posture's `posture-state`, `{ seated: { place, point, since } }`), named by
-    `words` (my place's seats, by key) or else by its key; `None` when it stands or the record does not read."""
+    """The sit point `entity` sits on (posture's `posture-state`, `{ seated: { place, point, since } }`), named by
+    `words` (my place's sit points, by key) or else by its key; `None` when it stands or the record does not read."""
     found = _obj(payload(entity, "posture-state"))
     row = None if found is None else _obj(found.get("seated"))
     point = None if row is None else _sit_point(row.get("point"))
@@ -674,7 +674,7 @@ def seated(entity: PerceivedEntity | None, words: dict[str, WorldText]) -> Seate
     return SeatedLine(point=point, words=words.get(point, _label(point)), since=since)
 
 
-def sit_seat(action_type: str, value: JsonValue) -> str | None:
+def sit_point_of(action_type: str, value: JsonValue) -> str | None:
     """The sit point of posture's `sit` payload (`{ point }`), read by name; `None` for anything else."""
     found = _obj(value)
     if action_type != SIT or found is None:

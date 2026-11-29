@@ -31,7 +31,7 @@ A re-recording that changes these files is a reviewed change: update the hashes 
 
 ## Seat observations (S34-d2, `pr-s34d-npcs-agents-sit.md` C1, AC-d-10)
 
-Written by `record_seats.py`, read by `test_seats_view.py`.
+Written by `record_seats.py`, read by `test_sit_points_view.py`.
 
 | File | What it is | sha256 |
 | --- | --- | --- |

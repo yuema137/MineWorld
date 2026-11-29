@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 from recorded import Raw, component, decoded, raw
 
-from mineworld_agent.models import InboxCounts, View
+from mineworld_agent.models import InboxCounts, View, json_bytes
 from mineworld_agent.refs import RefTable
 from mineworld_agent.view import Caps, Moment, Rendered, delta_of, page_of, render, view_of
 
@@ -58,13 +58,13 @@ def seated_row(value: Raw, entity_id: str) -> Raw | None:
 
 
 @pytest.mark.parametrize("name", PLACES)
-def test_here_lists_my_places_seats_as_disclosed(name: str) -> None:
+def test_here_lists_my_places_sit_points_as_disclosed(name: str) -> None:
     value = raw(name)
     view = whole(value)
     points = written_seats(value)
     assert points, f"{name} records no sit-points"
-    assert [s.point for s in view.here.seats] == [p["key"] for p in points]
-    for line, point in zip(view.here.seats, points, strict=True):
+    assert [s.point for s in view.here.sit_points] == [p["key"] for p in points]
+    for line, point in zip(view.here.sit_points, points, strict=True):
         assert (line.position.x_mm, line.position.y_mm) == (point["at"]["x"], point["at"]["y"])
         assert view.me.place is not None and line.position.place == view.me.place.ref
         assert line.words.text == words_of(point)
@@ -80,10 +80,10 @@ def test_a_sit_offer_names_the_seat_its_payload_names_and_no_other_offer_names_o
     # Every offer, not one page of them: a view shows the offers that fit its cap.
     for line, affordance in zip(rendered(value).offers, value["affordances"], strict=True):
         if affordance["action_type"] == "sit":
-            assert line.seat == affordance["payload"]["point"]
-            assert line.seat in keys
+            assert line.sit_point == affordance["payload"]["point"]
+            assert line.sit_point in keys
         else:
-            assert line.seat is None
+            assert line.sit_point is None
     assert any(a["action_type"] == "sit" for a in value["affordances"]) == (name != SEATED)
 
 
@@ -123,23 +123,23 @@ def test_my_own_seat_and_my_stand_offer() -> None:
     ]
 
 
-def test_seats_page_at_their_limit_and_every_seat_appears_once() -> None:
+def test_sit_points_page_at_their_limit_and_every_sit_point_appears_once() -> None:
     value = raw(WATCHING)
     points = [p["key"] for p in written_seats(value)]
-    caps = Caps(seats=2)
+    caps = Caps(sit_points=2)
     first = whole(value, caps)
-    assert [s.point for s in first.here.seats] == points[:2]
-    shown = [s.point for s in first.here.seats]
-    pages = [p for p in first.more if p.list == "seats"]
+    assert [s.point for s in first.here.sit_points] == points[:2]
+    shown = [s.point for s in first.here.sit_points]
+    pages = [p for p in first.more if p.list == "sit_points"]
     held = rendered(value)
     while pages:
         page = page_of(held, pages[0], MOMENT, INBOX, caps)
-        shown += [s.point for s in page.here.seats]
-        pages = [p for p in page.more if p.list == "seats"]
+        shown += [s.point for s in page.here.sit_points]
+        pages = [p for p in page.more if p.list == "sit_points"]
     assert shown == points
 
 
-def test_a_change_of_seats_answers_a_whole_view() -> None:
+def test_a_change_of_sit_points_answers_a_whole_view() -> None:
     value = raw(WATCHING)
     fewer = copy.deepcopy(value)
     place = my_place(fewer)
@@ -164,5 +164,60 @@ def test_shapes_the_view_does_not_know_are_left_out() -> None:
             affordance["payload"] = {"point": 7}
     view = whole(value)
     assert all(line.seated is None for line in view.here.people)
-    assert [s.point for s in view.here.seats] == [p["key"] for p in written_seats(raw(WATCHING))]
-    assert all(line.seat is None for line in view.offers)
+    assert [s.point for s in view.here.sit_points] == [
+        p["key"] for p in written_seats(raw(WATCHING))
+    ]
+    assert all(line.sit_point is None for line in view.offers)
+
+
+def test_the_largest_place_pages_under_the_cap_and_lists_every_sit_point_once() -> None:
+    # The worst case the cap allows (S34-c3: 512 sit points a place) with a crowd: 512 sit points, one `sit` offer
+    # for each, and 30 more people. Every page fits the byte cap, and every sit point and offer appears once.
+    value = copy.deepcopy(raw(WATCHING))
+    place = my_place(value)
+    points = [
+        {
+            "key": f"hall-bench.{n:03}",
+            "group": "hall-bench",
+            "at": {"x": 300 + (n % 25) * 1200, "y": 300 + (n // 25) * 1200},
+            "facing": 0,
+        }
+        for n in range(512)
+    ]
+    for record in place["components"]:
+        if record["component_type"] == "sit-points":
+            record["payload"] = points
+    template = next(a for a in value["affordances"] if a["action_type"] == "sit")
+    value["affordances"] = [a for a in value["affordances"] if a["action_type"] != "sit"] + [
+        {**copy.deepcopy(template), "payload": {"point": p["key"]}} for p in points
+    ]
+    person = next(
+        e
+        for e in value["entities"]
+        if e["entity_type"] == "person" and e["id"] != value["observer"]
+    )
+    for n in range(30):
+        extra = copy.deepcopy(person)
+        extra["id"] = str(50_000 + n)
+        for record in extra["components"]:
+            record["entity"] = extra["id"]
+        value["entities"].append(extra)
+    held = rendered(value)
+    first = view_of(held, MOMENT, INBOX, Caps())
+    sizes = [json_bytes(first)]
+    shown_points = [s.point for s in first.here.sit_points]
+    shown_offers = [o.n for o in first.offers]
+    pages = [p for p in first.more if p.list in {"sit_points", "offers"}]
+    while pages:
+        page = pages.pop(0)
+        view = page_of(held, page, MOMENT, INBOX, Caps())
+        sizes.append(json_bytes(view))
+        shown_points += [s.point for s in view.here.sit_points] if page.list == "sit_points" else []
+        shown_offers += [o.n for o in view.offers] if page.list == "offers" else []
+        pages += [p for p in view.more if p.list == page.list]
+    assert max(sizes) <= Caps().max_bytes, max(sizes)
+    assert shown_points == [p["key"] for p in points]
+    assert shown_offers == list(range(1, len(value["affordances"]) + 1))
+    print(
+        f"[sit-points] largest place: {len(sizes)} pages, largest {max(sizes)} bytes of {Caps().max_bytes}"
+    )
