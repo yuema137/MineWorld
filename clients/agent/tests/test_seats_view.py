@@ -118,7 +118,9 @@ def test_my_own_seat_and_my_stand_offer() -> None:
     row = seated_row(value, value["observer"])
     assert row is not None and view.me.seated is not None
     assert (view.me.seated.point, view.me.seated.since) == (row["point"], row["since"])
-    assert [o.action_type for o in rendered(value).offers if o.action_type in {"sit", "stand"}] == ["stand"]
+    assert [o.action_type for o in rendered(value).offers if o.action_type in {"sit", "stand"}] == [
+        "stand"
+    ]
 
 
 def test_seats_page_at_their_limit_and_every_seat_appears_once() -> None:
