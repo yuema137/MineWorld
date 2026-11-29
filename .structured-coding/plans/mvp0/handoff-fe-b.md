@@ -17,4 +17,4 @@ Continuation aid only; the authority is [`pr-fe-b-market-town-food-content.md`](
 - **Validation budget:** targeted tests through `cast-slots/with-slot.sh`; no local full-workspace run; CI `fast`
   on the exact head is the gate.
 - **Stop conditions:** contract "STOP CONDITIONS".
-- **Current checkpoint / next actions:** see the design's §10 execution ledger (kept current).
+- **Current checkpoint (2026-11-29):** PR #597 (draft) open, fast green; all evidence in design §10; two gated FAILs (FB-N1 seed 1, S35 AC-Nd-2) returned to the operator. Next: operator rulings, then the red-team review (C4).

@@ -395,4 +395,29 @@ Debug-profile binary (opt-level 1), `CARGO_TARGET_DIR=_targets/fe-b`, all runs t
 | NE-3 / NE-5 | **PASS** | `food_energy` E3 (real town, visitor funded 1 000 000 ¢: people buy, every sale atomic, eat) and E4 (day-1 save with sales, meals, sleepers; resumed = straight). |
 | NE-7 | **PASS** | real Market Town, seat alice, Godot 4.7.2 windowed, en and zh_Hans, 2D and 3D: `Hunger: fine — 1499 / 2000 kcal` → after the 250 kcal croissant `1749` → after "Coffee (black)" unchanged (`1748/1749`) → after a server restart on the same save `1748/1749`; the café lists "$8.00 Sandwich", "Coffee (black) $3.50", "Tea (plain) $3.25". Stills: `fe-evidence/fe-b/{2d,3d}-{en,zh}-*.jpg`. Item names stay English in zh_Hans (authored names; pre-existing). |
 | NE-3 broke row | **PASS** | 2D `client_trade::buying_from_grace_and_a_refused_row_is_still_sent` (visitor at 100: refused row shown, nothing moves) and 3D `client_3d_market::a_poor_visitor_still_sees_every_buy` (wallet one cent short of a coffee), both on Market Town copies with this PR's content. |
-| CP-4 | see §10.4 | — |
+| CP-4 | **PASS** | `market_town.rs` (seed 7 × 300 + four 30-day runs incl. kill-resume and seed 8; ASRB bounds) 265 s; `market_composition` PASS; `town_bodies` 11/11 PASS (300 days, nobody overlaps). |
+
+### 10.4 Static checks, CI and baselines
+
+- `cargo fmt --all --check` clean; `cargo clippy -p mineworld-cli -p mineworld-acceptance --all-targets -D warnings`
+  clean (one `needless_borrow` fixed). CI `fast` on the first PR head failed on `ruff format` of the agent test
+  (fixed in the next commit).
+- `scripts/baselines.txt` `[world market-town]`: re-recorded after merging main `35111b0e` (after #576) from a
+  long-profile record (`ci_parity record --root` of a root holding only `worlds/market-town`, `entities`,
+  `presentation/mineworld-default`; debug-profile binary, Darwin/arm64, 1 037 s, record of `341e1e2d`): **all six
+  keys moved** (summary-300 401→402 lines, summary-1000 1127→1126, summary-300s 400→401, facts-300s 10 560→7 698,
+  journal-300s 7 361→5 729, sealed-300s 262→201); only `[world market-town]` written, with its reason line.
+
+### 10.5 Lifecycle
+
+**NOT READY — two gated §5.4/S35 FAILs returned to the operator** (FB-N1 seed 1; S35 AC-Nd-2 on Market Town).
+Everything else is implemented and evidenced; the PR is open as a draft (#597). Operator decisions requested:
+
+1. **AC-Nd-2 (≥ 2 nourishing items each day).** With whole servings in kcal (a 1 508 kcal loaf, Q-FEb-3), a
+   resident can be fed by one loaf a day. Options: (a) accept that the "≥ 2 meals" count does not apply to a
+   food-energy world and restate AC-Nd-2 for kcal (e.g. no seat below 200 kcal for > 24 h, which FB-N1 already
+   gates); (b) keep it and change content (e.g. a half-loaf serving), which reopens Q-FEb-3.
+2. **FB-N1 seed 1.** A seat stopped acting for 76.8 h after a walk that stopped short (no `walk-ended`, no sleep);
+   a movement/controller stall, not food or money, that FE-b's trajectory reaches on seed 1 (base content: none).
+   Options: (a) fix the stall in its owning PR (movement/rule controller), then re-run FB-N1; (b) accept FE-b with
+   FB-N1 recorded as blocked on that fix.

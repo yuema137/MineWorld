@@ -57,12 +57,13 @@ reason N1 #552 (ARC-364, operator ruling Q-L1; coordinator 2026-11-27): Market T
 reason N1 #552 merged with main a2be71e4 (after FE-a #555, needs v2): re-recorded again from a long-profile record of ae34d202 (Market Town only, --root, Darwin/arm64, 1674 s) by ci_parity baseline write
 reason world-begins #564 (ARC-371, operator ruling 2026-11-27 "新世界早上 7 点开始"): the world begins at 07:00, so genesis and every later fact move; recorded from a long-profile record of e12492b3 (merge with main 8745f572, after #557 bodies v8; market-town only, ci_parity record --root, Darwin/arm64) and written by ci_parity baseline write
 reason world-begins #564 follow-up: Market Town's residents begin rested at 07:00 (needs hunger 510, tiredness 0); re-recorded from a long-profile record of 27665e68 (market-town only, --root, Darwin/arm64) by ci_parity baseline write
-summary-300 401 0481bb30f3b646b24fa99ac95736b66e9206c2a021e708584d89abc7756cb2f8
-summary-1000 1127 3f91a50fb689eb1f64e13b514f96ac0454e59ab4bf1b3f39aaa7d0db70e49b90
-summary-300s 400 a5f23d5b9b8d204d99313f1f3c51356d01606588ddaa2fce3d4b7f1372c4ce74
-facts-300s 10560 ab2fa7ab48fdba48174a5f0fb94a0a74615da79a3e78e2fe31fb8e58c6f73123
-journal-300s 7361 29b1db9b7b2bf8e91b57c2c971c7e70cd976061996d8f16b48ce63437b6b3da0
-sealed-300s 262 eb55d78fc1250998e4d7f96a174aa7036b357fca83a2720724ecf023bce99cb0
+reason FE-b #597 (operator ruling 2026-11-28 "FE-b 按推荐"): Market Town eats in kcal (food-energy needs, 2000 kcal/day, residents at 1500 kcal), with dated US prices, M1 wallets, wages and production, and its own decisions.yaml turning chance buying off for rule seats, so genesis and every later fact move: all six keys moved; recorded from a long-profile record of 341e1e2d (merge with main 35111b0e, after #576 seated routing, whose drift is absorbed here; market-town only, ci_parity record --root, debug-profile binary, Darwin/arm64, 1037 s); the six keys spliced into [world market-town] by hand from ci_parity baseline write's output, no number edited; no other world written
+summary-300 402 cfe23f4f1f4c95e7114daf428091589ded80e346ced74f56066f33f968c74b67
+summary-1000 1126 14f83a25fdc6fc91a0290c18dee25450accc7831601170d525e9ff36daa38f84
+summary-300s 401 b881ac223c6df8b54245cc3736b5bf950cf8f1cced7ecbc73784f920a6d00ba6
+facts-300s 7698 4cdc5b60dbe7d51c962c8ed5edc2d301248f73b7dfced5fd9c4a6a0b9afea4af
+journal-300s 5729 375c1af9c8ffbca00e336c40bb32ccad70820b141bc3b21da14f358ea728418b
+sealed-300s 201 e8a195eeaac04c1f34d26b38647c86291c389dc07c665df1aaf01fa4966946cb
 [world social-cafe]
 reason 13c #162: journal-300s re-recorded on main 9f853e1 (after #153, #157, #159); journal bytes moved in every world, summaries and facts did not (F-13c-impl-3)
 reason FG-a: re-recorded on mvp0/pr-fg-a eadc5df. Summaries and facts-300s were stale on main 6306977 (nightly issue #170, walking towns) and now equal that commit's own record; journal-300s moves at its genesis row only, which carries the composition (relationships v3, conversation v4, acquaintance-forgotten declared); no fact or summary moved by FG-a (pr-fg-a FA-1, F-FGA-16)
