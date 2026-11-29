@@ -1,7 +1,7 @@
 # PR ON-c1 — Setting far fields: a reviewed set a new world picks, and guide chapter 06 made playable
 
 **Lifecycle:** `DRAFT — FREEZE-READY` (2026-11-28; revised the same day after the red team's FREEZE-AFTER-FIXES review,
-`_reviews/design-on-c1.md`, F1–F9 applied; round 2, N1–N4 applied). Not frozen; nothing here authorizes implementation.
+`_reviews/design-on-c1.md`, F1–F9 applied; round 2, N1–N4 applied; re-review `_reviews/on-c1-b-rereview.md`, C1-A–C1-E applied). Not frozen; nothing here authorizes implementation.
 **Parent:** [`step-01-brief-to-playable-world.md`](step-01-brief-to-playable-world.md) — QON-4, §9 row ON-c (this is
 the first slice of ON-c; the rest of ON-c is listed in §2.3 as later PRs). **Issue:** #585 (guide ch. 06.3: the 2D
 client refuses the Corner Shop). **Found by:** S25 PR 25g's cold-start check (#570, run `46127041129`, F-25g-8).
@@ -163,7 +163,9 @@ Python). No decision record is needed for a dependency. One ARC record is needed
     `lakeside`);
   - its open obligations (for `coast`: "approximate; replaced by RL-e (USGS 3DEP)");
   - what kind of world it suits;
-  - its reach (`boundary.reach_m`, 2D and 3D) and the **largest world radius** it serves;
+  - its reach (`boundary.reach_m`, 2D and 3D), and, as a **stated, reviewed figure**, the extent of its source
+    world (the farthest place of `social-cafe` or `lakeside` from that world's origin, measured once in the source
+    world's reviewed stills and cited). It is guidance for authors, not a check (N1);
   - the source's slot texts (red team F2, F7).
 
 A setting is **derived** from a reviewed far field. `coast` comes from `social-cafe`'s 2D and 3D files; `lake-hills`
@@ -211,7 +213,7 @@ mineworld far-field --list
   The two dimensions also measure from different origins: 3D from the street centre, 2D from the hub's extent
   centre. A CLI copy of that layout rule would drift from the clients'.
 
-  The command prints the setting's `reach_m` (2D and 3D) and the largest world radius `SETTING.md` states. It says
+  The command prints the setting's `reach_m` (2D and 3D) and the source-world extent `SETTING.md` states. It says
   the reach is not checked against the world. A layout-free check (a lower bound along passages, owned with the
   semantic layout) is filed as an issue for the far-field owner. Until it exists, the §4.5 stills ("no gap or wall at
   any extreme") are the evidence for a given world.
@@ -236,16 +238,18 @@ That is a world whose settlement wants its own station or landmark in the far fi
   today. `--far-field` together with `--presentation=none` is refused as contradictory.
 - **3D** (`slice_main.gd:_load_far_field`): the same, `--far-field=<dir>`. `--slice-far-field-file=` keeps precedence
   for the probes (documented).
-- **3D massing caps for a plain-drawn world (red team F3).** Today ring roofs are capped only against `protected_eyes`
-  from a depiction (`far_field_view.gd:123-139, 796-802`). A world with no depiction gets uncapped massing. C3 adds
-  protected eyes for plain drawing, **fixed when the ring is built** (red team N2). A plain world discloses a place
-  only once it has been stood in (`ARC-52`), so "each disclosed place" would grow during play. The eyes are:
-  - the entry place's centre;
-  - the ring's inner edge at `reach_m` on each 45° bearing;
+- **3D massing caps for a plain-drawn world: no change (red team F3, N2, re-review C1-B).** Plain drawing already
+  passes one protected eye, `VP-plain-1`, at the origin at the camera's eye height of 1.66 m
+  (`plain_depiction.gd:29-35, 57-60`; `camera_rig.gd:32`). It is set when the ring is built and never rebuilt, so N2's
+  concern (eyes that grow as places are disclosed, `ARC-52`) is already met by existing code.
 
-  all at 1.6 m, the eye height the client already uses for the player. They are known without any disclosure, and
-  the ring is never rebuilt. The §4.5 stills check that no roof hides the silhouette. C3's review checks that the
-  massing does not change while walking.
+  An earlier revision added eyes at `reach_m` on eight bearings. That is withdrawn:
+  - those eyes stand about 10 m from the ring's first boxes, so `_cap` would flatten or remove them
+    (`far_field_view.gd:803-819`), the FF-RING failure recorded at `:826-829`;
+  - they would also change `bodies-yard`, an existing plain-drawn world with a reviewed far field.
+
+  C3 makes **no** change to the eyes. The residual risk, a roof hiding the silhouette when seen from a place far from
+  the origin, is covered by still question 3 (§4.5).
 - **Path resolution (red team F4):** `--far-field=` takes an absolute path or a path **relative to the caller's
   working directory**. The launchers resolve it to an absolute path *before* they change into the checkout, and pass
   the absolute path to Godot. A missing directory is refused before Godot starts:
@@ -304,10 +308,15 @@ with `--far-field`, and **the same shots of the source world** (`social-cafe`, `
     is not part of acceptance.
 - **2D:** `mineworld-2d --drive=farfield --capture` at the four reachable extremes (the clear-colour rule,
   `clients/2d/PRESENTATION.md` §8).
-- **3D:** `mineworld-slice --farfield-shots`:
-  - front, rear and two sides from the street at eye height;
-  - **one from above**, which ART_DIRECTION requires ("from above as from the street");
-  - the ID render (`ARC-290`).
+- **3D (re-review C1-A).** `--farfield-shots` renders only a depiction's `farfield_shots` list
+  (`slice_far_field_check.gd:111-117`), and the plain depiction declares none (`plain_depiction.gd:57-63`). So C3 adds
+  a **world-independent shot set to the plain depiction**:
+  - four views at the origin eye (`VP-plain-1`, 1.66 m), on bearings 0°, 90°, 180° and 270°;
+  - one view from above the origin, which ART_DIRECTION requires ("from above as from the street").
+
+  The source worlds (`social-cafe`, `lakeside`) are shot **from the same five positions**: the same list is passed
+  to the probe for them, not their own depiction viewpoints. Each pair therefore compares like with like. The ID
+  render (`ARC-290`) comes from `--farfield` (the check's `_id_criteria`), for both sides.
 - **Close-ups at native resolution:** a band end, the shoreline, and the massing ring at the bearing where the
   source's filled slot was. That is where an F2 hole would show.
 - **A side-by-side sheet per pair** (candidate | source), posted on the progress page (section 新用户上手检验).
@@ -396,7 +405,7 @@ draft.
 - `clients/2d/PRESENTATION.md`, `clients/3d-spike/PRESENTATION.md`.
 
 - [ ] Implementation: §4.3.
-- [ ] Implementation also covers the plain-drawing protected eyes (§4.3, F3) and the launchers' path resolution (F4).
+- [ ] Implementation also covers the plain depiction's shot set (§4.5, C1-A) and the launchers' path resolution (F4). No change to protected eyes (C1-B).
 - [ ] Validation:
   - the Godot cases through `with-slot.sh` (local, macOS), and once on CI's Godot jobs (nightly group or a scratch
     push) on Linux and macOS;
@@ -404,7 +413,7 @@ draft.
     starts;
   - default parity: every existing `client_far_field.rs` case unchanged.
 - [ ] Review: no code path reads `--far-field` when it is absent; `--presentation=none` together with `--far-field`
-      is refused; protected eyes for plain drawing change nothing for a depicted world.
+      is refused; the plain shot set changes no depicted world's shots; `bodies-yard`'s far-field checks unchanged.
 
 ### C4 — Guide chapter 06 (fixes #585)
 
@@ -412,7 +421,11 @@ draft.
 - `docs/guide/06-play-it.md` and its mirror (§4.4);
 - `tools/cli/tests/guide/expected_run.toml`;
 - 25g's substitute (`tools/cli/tests/guide/substitutes.rs`: arguments from the page);
-- `docs/reference/cli.md` (generated) for the new command.
+- `docs/reference/cli.md` (generated) for the new command;
+- `docs/onboarding/ONBOARDING.md` §5 (re-review C1-D): replace "copy `mineworld-greybox/3D` and pass
+  `--presentation`" with `mineworld far-field <id> --setting <s> --into worlds/<id>-look`, then open the clients with
+  `--world-key=<id> --far-field=worlds/<id>-look/2D` (or `/3D`). This matches ON-b's allowed write set and its A5b rule
+  (`pr-01b-brief-harness.md` §3.1, §3.2).
 
 - [ ] Implementation.
 - [ ] Validation:
@@ -445,10 +458,10 @@ draft.
   `kernel/`, `server/` is empty).
 - **AC-OC1-4** Each setting is derived from a reviewed far field and differs from it only in {scope, the setting
   note, slots → `unplaced`}, with a test that fails on any other drift. No new uncited value.
-- **AC-OC1-7** The generated packs pass `mineworld packs validate` unchanged, and `mineworld validate` passes on the
-  world with the pack in a pack root (F1, F2).
 - **AC-OC1-5** The operator judged the §4.5 stills for both settings.
 - **AC-OC1-6** The default guide test passes with ch. 06's new blocks; mirror parity holds.
+- **AC-OC1-7** The generated packs pass `mineworld packs validate` unchanged, and `mineworld validate` passes on the
+  world with the pack in a pack root (F1, F2).
 
 ## 7. Test ownership
 
@@ -493,9 +506,9 @@ POST-MERGE SYNC OWNER:     the coordinator (step-01 and the progress page); this
 | Q-OC-4 | Command name `mineworld far-field <world> --setting <s> --into <dir>`? | **Yes.** It names what it writes; `mineworld create --presentation` (the step's wording) is kept for ON-c3's full world-local pack. 建议：用 `mineworld far-field`。 |
 | Q-OC-5 | Embed the settings in the binary? | **Yes.** It works the same in the clone and the bundle; a release pins the reviewed set. 建议：嵌入二进制。 |
 | Q-OC-6 | Should the review stills (§4.5) gate merge? | **Yes.** They are put on the progress page, and the operator judges both settings before merge. 建议：要，合并前看图。 |
-| Q-OC-7 | Implementer. Two standing rulings bear on this: `CLAUDE.md` §3.4 (2026-11-23: delegated agents use GPT-6.1 Sol, medium) and the later operator memory "design on Opus, implement on Haiku". Which governs this PR? | **Follow the later ruling.** Haiku implements against this frozen design, with an Opus reviewer for C2–C3 (CLI, two clients, the eye caps). If §3.4 still governs, say so and the dispatch follows it. Whichever is chosen is recorded in `CLAUDE.md` §3.4 or as a dated note there, so the tracked text and the ruling agree (N4). 建议：按较新的“Opus 设计、Haiku 实现”，C2–C3 由 Opus 复核。 |
+| Q-OC-7 | Implementer. `CLAUDE.md` §3.4's ruling of 2026-11-27 binds: Claude subagents, preferring Opus 5.5, with a lighter model only for small, fully specified mechanical tasks. The memory "design on Opus, implement on Haiku" is consistent with it only for such tasks. | **Opus 5.5 for C2–C3** (CLI, two clients, the plain shot set). **Haiku only for C1 and C4**, which are mechanical (derivation script runs, the guide and mirror edits, expected-run lines), reviewed by Opus. 建议：C2–C3 用 Opus 5.5；C1、C4 机械部分可用 Haiku，由 Opus 复核。 |
 | Q-OC-8 | The output is a minimal valid Presentation Pack (with `manifest.yaml` and `authors`, setting recorded in `SETTING.md`), not a new directory type (F1)? | **Yes.** `packs validate` accepts it as it is today, with no new validator. 建议：生成最小的合法 Presentation Pack。 |
-| Q-OC-9 | Settings store every slot as `unplaced` (F2), and the 3D client protects a fixed set of eyes for plain-drawn worlds (entry place and the ring's inner edge, F3/N2)? The reach is printed, not refused (N1)? | **Yes to both.** Otherwise a hole would point at a station that does not exist, and uncapped roofs could hide the silhouette. 建议：两项都要。 |
+| Q-OC-9 | Settings store every slot as `unplaced` (F2), the plain depiction keeps its one existing origin eye (no new eyes, C1-B) and gains a world-independent shot set (C1-A)? The reach is printed, not refused (N1)? | **Yes.** Unplaced slots avoid a hole pointing at a station that does not exist; the existing origin eye already caps the ring; new eyes would break FF-RING and change `bodies-yard`. 建议：两项都要。 |
 
 ## 10. Evidence ledger
 
