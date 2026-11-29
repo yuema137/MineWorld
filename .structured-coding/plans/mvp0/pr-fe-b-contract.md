@@ -1,6 +1,7 @@
 # PR FE-b — execution contract
 
-**Lifecycle:** `DRAFT — FREEZE-READY`, revision 2 (2026-11-28). Becomes `FROZEN` only when the operator answers
+**Lifecycle:** `FROZEN` (2026-11-28), with the design DESIGN FROZEN; operator ruling quoted: "FE-b 按推荐" (every §1 question as
+recommended; Q-FEb-5 = M1; Q-FEb-8 grants the authority below). Becomes `FROZEN` only when the operator answers
 [`pr-fe-b-market-town-food-content.md`](pr-fe-b-market-town-food-content.md) §1 and the primary marks the design
 `DESIGN FROZEN`. The generic body this specializes is `.claude/skills/structured-coding/prompts/implementation-working-rules.md`
 §1 onward (read in full by the executor; not copied here).

@@ -1,6 +1,9 @@
 # PR FE-b — Market Town food-energy content: sourced prices and kcal, wallets, wages, stock, liquidity proof
 
-**Lifecycle:** `DRAFT — FREEZE-READY`, revision 2 (2026-11-28; revision 1 2026-11-27). Not frozen. Implementation needs the operator's answers to §1 and
+**Lifecycle:** `DESIGN FROZEN — 2026-11-28` (revision 2; revision 1 2026-11-27). Operator ruling, 2026-11-28 (relayed
+by the coordinator), quoted: "FE-b 按推荐" — every question in §1 answered with its recommendation: Q-FEb-1 A now (C, the
+$1/day cap, as the next follow-up); Q-FEb-2 yes; Q-FEb-3 keep the loaf; Q-FEb-4 yes; Q-FEb-5 M1 now (M2 later);
+Q-FEb-6 yes; Q-FEb-7 accept the scope; Q-FEb-8 yes. Red-team pre-freeze fixes applied in revision 2 (§9). Not frozen. Implementation needs the operator's answers to §1 and
 a `DESIGN FROZEN` header written by the primary after that ruling; the execution contract is
 [`pr-fe-b-contract.md`](pr-fe-b-contract.md) (`DRAFT`).
 
@@ -26,7 +29,7 @@ café (lower place id), where the most filling item is the USD 8.00 grilled chee
 sandwiches, about **USD 30.80 a day**; the *worst* diet (croissants) is USD 32.00 a day; a store-bread diet would be
 USD 4.46 a day. Residents without a job have no income in this town.
 
-| # | Question | Recommendation |
+| # | Question | Recommendation (ruled 2026-11-28: as recommended) |
 | --- | --- | --- |
 | **Q-FEb-1** | **Chance buying: proof versus a livelier town.** Today residents sometimes buy a random thing on offer (coffee, tea, a newspaper). With USD 10,000+ wallets that has no upper limit, so no money guarantee is possible. Choose: **(A)** set it to 0 for Market Town (a `decisions.yaml`). Money becomes provable (§5.2). Cost: in headless or hosted runs **no resident ever buys coffee, tea or a newspaper**; the newsstand sells only to players. Hungry residents still buy food. **(B)** keep it and accept seed-only evidence (no proof). **(C)** a follow-up controller PR adds a per-person daily cap on chance spending, e.g. **USD 1/day**: about three resident coffees or newspapers a day town-wide, and the proof still holds (visitor to day 300 with USD 84 left; savers to day 757). C needs its own design before it ships. | **A now, and commission C as the next controller PR.** C3 records purchases by kind before/after so you see the loss in numbers (§5.4 FB-A1). |
 | **Q-FEb-2** | **Black coffee and plain tea count as 0 kcal.** USDA: ~1 kcal per 100 g, ~4 kcal a cup; US labels round under 5 kcal to 0 (21 CFR 101.9(c)(1)). At 4–5 kcal, rule residents would buy coffee after coffee in a café whose food has sold out. Items are labelled "Coffee (black)" and "Tea (plain)". | **Yes, 0 kcal.** |
