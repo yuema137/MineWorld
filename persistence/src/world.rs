@@ -259,6 +259,12 @@ impl PersistentWorld {
         self.revision
     }
 
+    /// The world's instant at the newest committed revision — the durable instant a restart resumes at.
+    /// The in-memory clock may be later: an advance that fired nothing is not a revision (`ARC-25`).
+    pub const fn committed_at(&self) -> WorldTime {
+        self.committed_at
+    }
+
     /// Which world this is.
     pub const fn instance(&self) -> u128 {
         self.instance

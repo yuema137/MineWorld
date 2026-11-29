@@ -244,8 +244,9 @@ pub(crate) enum Command {
     },
     /// Stop the world thread, answering once it has checkpointed and reported.
     Shutdown(oneshot::Sender<()>),
-    /// Run the next slice of a single-player advance: posted by the world thread to itself (N2-I12).
-    AdvanceSlice,
+    /// Run the next slice of a single-player advance: posted by the world thread to itself (N2-I12). Tagged
+    /// with its operation, so a slice left queued by an advance that has since ended runs nothing.
+    AdvanceSlice(mineworld_persistence::OperationId),
 }
 
 /// The handle every part of the transport holds. Cheap to clone; the world is elsewhere.

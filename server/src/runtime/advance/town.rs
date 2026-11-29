@@ -354,6 +354,56 @@ impl HostedController for Probe {
     fn rescaled(&mut self, _pending: WorldTime, _scale: NonZeroU32) {}
 }
 
+/// A hosted walker (red-team #582 on D-N2-12): its next consult depends on its last **answer**, as the CLI's
+/// walker paces a stride or a step by what the world answered — not a fixed lattice. After an answer whose
+/// action id is even it looks again `short` world seconds later, otherwise `long`.
+struct Walker {
+    seat: &'static str,
+    first: i64,
+    short: i64,
+    long: i64,
+    stepping: bool,
+    log: Log,
+}
+
+impl HostedController for Walker {
+    fn next_consult(&self, after: WorldTime) -> WorldTime {
+        let after = after.seconds();
+        if after < self.first {
+            return WorldTime::from_seconds(self.first);
+        }
+        WorldTime::from_seconds(after + if self.stepping { self.short } else { self.long })
+    }
+
+    fn decide(&mut self, observation: &WireObservation) -> Option<ActionRequest> {
+        let at = observation.at().seconds();
+        self.log
+            .borrow_mut()
+            .push(format!("consult {} {at}", self.seat));
+        Some(request(observation.observer(), None, &Chime {}))
+    }
+
+    fn answered(&mut self, answer: &HostedAnswer) {
+        let line = match answer {
+            HostedAnswer::Answered(submitted) => {
+                self.stepping = submitted.action_id().raw() % 2 == 0;
+                format!(
+                    "  answered {} {:?}",
+                    submitted.action_id().raw(),
+                    submitted.result()
+                )
+            }
+            HostedAnswer::Refused(code) => {
+                self.stepping = false;
+                format!("  refused {code:?}")
+            }
+        };
+        self.log.borrow_mut().push(line);
+    }
+
+    fn rescaled(&mut self, _pending: WorldTime, _scale: NonZeroU32) {}
+}
+
 /// Every fact is learned by every observer: the sleeper's perceived stream carries the whole night.
 struct LearnsEverything;
 
@@ -393,6 +443,10 @@ pub(super) struct Setup {
     pub(super) nudge_at: Option<i64>,
     /// The perceived stream's bound, which N2-I13 slices against.
     pub(super) perceived_backlog: usize,
+    /// The `watch` seat is a [`Walker`] (a cadence that follows its answers) instead of a lattice probe.
+    pub(super) walker: bool,
+    /// The world thread's channel capacity (`COMMAND_BACKLOG` in the host); 1 lets a test fill it.
+    pub(super) channel: usize,
 }
 
 impl Default for Setup {
@@ -400,6 +454,8 @@ impl Default for Setup {
         Self {
             nudge_at: None,
             perceived_backlog: HostConfig::default().perceived_backlog,
+            walker: false,
+            channel: 256,
         }
     }
 }
@@ -451,6 +507,22 @@ pub(super) fn night(save: &Path, setup: Setup) -> Night {
     ] {
         let log = Rc::clone(&log);
         let nudge = setup.nudge_at.filter(|_| nudges).map(|at| (at, sleeper_id));
+        if setup.walker && seat == "watch" {
+            hosted = hosted.hosting(
+                EntityKey::new(seat).expect("a key"),
+                move |binding: HostedBinding| {
+                    Box::new(Walker {
+                        seat,
+                        first: binding.at.seconds() + offset,
+                        short: 7,
+                        long: 19,
+                        stepping: false,
+                        log: Rc::clone(&log),
+                    })
+                },
+            );
+            continue;
+        }
         hosted = hosted.hosting(
             EntityKey::new(seat).expect("a key"),
             move |binding: HostedBinding| {
@@ -475,7 +547,7 @@ pub(super) fn night(save: &Path, setup: Setup) -> Night {
         ..HostConfig::default()
     };
     let base = Instant::now();
-    let (sender, receiver) = mpsc::channel(256);
+    let (sender, receiver) = mpsc::channel(setup.channel);
     let mut runtime = WorldRuntime::new_at(hosted, Arc::new(config), base)
         .expect("starts")
         .continuing_through(sender.downgrade());
@@ -548,6 +620,16 @@ impl Night {
         lines
     }
 
+    /// The world thread's next queued command, if any (a test serving the queue by hand).
+    pub(super) fn next_command(&mut self) -> Option<Command> {
+        self.commands.1.try_recv().ok()
+    }
+
+    /// Puts an unrelated command on the world thread's queue, as a busy host would; whether it fit.
+    pub(super) fn fill(&self) -> bool {
+        self.commands.0.try_send(Command::Sweep).is_ok()
+    }
+
     /// Reads everything waiting on the sleeper's stream, as a client that keeps up does. Returns how many
     /// frames it read.
     pub(super) fn drain(&mut self) -> usize {
@@ -569,10 +651,10 @@ impl Night {
                 self.drain();
             }
             match self.commands.1.try_recv() {
-                Ok(Command::AdvanceSlice) => {
+                Ok(Command::AdvanceSlice(operation)) => {
                     run += 1;
                     idle = 0;
-                    self.runtime.advance_slice();
+                    self.runtime.advance_slice(operation);
                 }
                 Ok(_) => {}
                 Err(_) => {

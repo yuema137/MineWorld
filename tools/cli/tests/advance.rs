@@ -308,5 +308,16 @@ async fn a_market_town_night_runs_to_morning_within_a_minute() {
     );
     assert_eq!(after["time_scale"], json!(12), "no rescale");
     assert_eq!(after["paused"], json!(false));
+    // Red-team #582 F3, F5: the residents' night was really run — their strides, consults and processes were
+    // committed to the save as revisions — and no instant came from the one-second nudge, which the oracle
+    // does not have.
+    let revisions = |summary: &Value| summary["revision"].as_u64().expect("a persisted head");
+    assert!(
+        revisions(&after) >= revisions(&before) + 100,
+        "the residents' night is in the save: revision {} → {} ({line})",
+        revisions(&before),
+        revisions(&after)
+    );
+    assert!(line.contains(", 0 nudged"), "no nudged instant: {line}");
     drop(carol);
 }

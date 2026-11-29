@@ -23,7 +23,7 @@ use std::fmt;
 use std::time::{Duration, Instant};
 
 use mineworld_contracts::WorldTime;
-use mineworld_persistence::AdvanceOutcome;
+use mineworld_persistence::{AdvanceOutcome, OperationId};
 use tokio::sync::mpsc;
 
 use super::super::WorldRuntime;
@@ -46,14 +46,17 @@ pub(crate) struct Progress {
     pub(crate) high_water: usize,
     /// Slices ended early to let a sweep drain the sleeper's stream.
     pub(crate) yielded: u64,
+    /// Instants reached by the one-second nudge past a seat that stayed due without being consulted (red-team
+    /// #582 F5): the ordinary host has no such rule, so a night with any is outside the oracle's proof.
+    pub(crate) nudged: u64,
 }
 
 impl fmt::Display for Progress {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "{} instants in {} slices, {} yielded to delivery, sleeper stream high-water {}",
-            self.instants, self.slices, self.yielded, self.high_water
+            "{} instants in {} slices, {} yielded to delivery, sleeper stream high-water {}, {} nudged",
+            self.instants, self.slices, self.yielded, self.high_water, self.nudged
         )
     }
 }
@@ -69,11 +72,15 @@ enum Ended {
 }
 
 impl WorldRuntime {
-    /// Runs one slice of the running advance, if one runs.
-    pub(in crate::runtime) fn advance_slice(&mut self) {
+    /// Runs one slice of the running advance `operation`, if it is the one running: a slice queued for an
+    /// advance that has since ended is ignored, so one advance never has two chains (red-team #582 F4).
+    pub(in crate::runtime) fn advance_slice(&mut self, operation: OperationId) {
         let Some(running) = &mut self.advancing else {
             return;
         };
+        if running.operation != operation {
+            return;
+        }
         running.awaiting_sweep = false;
         running.progress.slices += 1;
         let ended = self.run_slice();
@@ -121,9 +128,12 @@ impl WorldRuntime {
             if self.stopped.is_some() {
                 return Ended::With(AdvanceOutcome::Failed);
             }
-            let Some(next) = self.next_instant() else {
+            let Some((next, nudged)) = self.next_instant() else {
                 return Ended::With(self.unbounded_end());
             };
+            if nudged && let Some(running) = &mut self.advancing {
+                running.progress.nudged += 1;
+            }
             self.step_to(next);
             if self.stopped.is_some() {
                 return Ended::With(AdvanceOutcome::Failed);
@@ -152,8 +162,8 @@ impl WorldRuntime {
 
     /// The next instant to complete (N2-I5): the earliest of the kernel's queue, the hosted consults and the
     /// adapter's horizon; never before the world's instant and never one already completed. `None` when the
-    /// occurrence has ended or nothing at all is due.
-    fn next_instant(&self) -> Option<WorldTime> {
+    /// occurrence has ended or nothing at all is due. The flag says the instant is the one-second nudge.
+    fn next_instant(&self) -> Option<(WorldTime, bool)> {
         let running = self.advancing.as_ref()?;
         let world = self.world.world();
         let horizon = running
@@ -163,15 +173,18 @@ impl WorldRuntime {
             .into_iter()
             .flatten()
             .min()?;
-        let mut next = due.max(world.now());
+        let next = due.max(world.now());
         if let Some(cursor) = running.cursor
             && next <= cursor
         {
             // A seat that cannot be consulted stays due; the night still moves one second on, as the ordinary
             // host's next tick would, and never spins on one instant.
-            next = WorldTime::from_seconds(cursor.seconds().saturating_add(1));
+            return Some((
+                WorldTime::from_seconds(cursor.seconds().saturating_add(1)),
+                true,
+            ));
         }
-        Some(next)
+        Some((next, false))
     }
 
     /// Whether the sleeper is still in the occurrence identified at the start.
@@ -223,11 +236,14 @@ impl WorldRuntime {
 
     /// Posts the next slice to this thread's own channel. A full channel leaves it to the next sweep.
     pub(in crate::runtime) fn post_slice(&mut self) {
+        let Some(operation) = self.advancing.as_ref().map(|running| running.operation) else {
+            return;
+        };
         let posted = self
             .continuation
             .as_ref()
             .and_then(mpsc::WeakSender::upgrade)
-            .is_some_and(|commands| commands.try_send(Command::AdvanceSlice).is_ok());
+            .is_some_and(|commands| commands.try_send(Command::AdvanceSlice(operation)).is_ok());
         if !posted && let Some(running) = &mut self.advancing {
             running.awaiting_sweep = true;
         }

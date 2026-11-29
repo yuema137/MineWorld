@@ -300,7 +300,7 @@ fn an_admitted_advance_runs_once_and_a_repeat_is_idempotent() {
         Ok(running.clone())
     );
     assert_eq!(solo.operations.len(), 1, "a repeat records nothing");
-    solo.advance_slice();
+    solo.advance_slice(op(7));
     let status = solo.advance_status(op(7)).expect("known");
     assert_eq!(ended(&status), Some((AdvanceOutcome::Stopped, None)));
     assert_eq!(solo.world.world().now(), before, "no time moved");
@@ -435,6 +435,58 @@ fn a_crash_between_records_is_interrupted_at_the_next_start() {
     let _sleeper = seat(&mut reopened, "sleeper", 1);
     let status = advance(&mut reopened, request(0xabc, "sleeper", "keyed")).expect("known");
     assert_eq!(ended(&status), Some((AdvanceOutcome::Interrupted, None)));
+    drop(reopened);
+    let verified = mineworld_persistence::verify(
+        &SqliteBackend::open(&directory, Durability::ProcessCrash).expect("opens"),
+        composed(true),
+    );
+    assert!(verified.is_ok(), "{verified:?}");
+    let _ = std::fs::remove_dir_all(&directory);
+}
+
+/// Red-team #582 F1: an advance that ends (here `cancelled`) after the clock idled past the last revision, a
+/// kill with no checkpoint, a restart at the durable instant, and a second advance must leave a save that
+/// still opens and verifies: every record carries the durable instant, never the idle in-memory one.
+#[test]
+fn an_end_after_idle_instants_then_a_kill_and_a_new_advance_leaves_a_save_that_opens() {
+    let directory = scratch("idle-end");
+    {
+        let mut solo = host(Some(&directory), true, true);
+        let sleeper = seat(&mut solo, "sleeper", 1);
+        start_running(&mut solo, 0xa1, &sleeper);
+        let Hosted::Persisted(world) = &mut solo.world else {
+            panic!("persisted");
+        };
+        // Nothing is due: the clock moves eight hours and no revision is written (ARC-25).
+        let _idle = world
+            .advance_to(WorldTime::from_seconds(8 * 3_600))
+            .expect("an idle advance");
+        assert_eq!(world.world().now(), WorldTime::from_seconds(8 * 3_600));
+        assert_eq!(world.committed_at(), WorldTime::EPOCH);
+        let cancelled = solo.control(ControlCommand::AdvanceCancel(op(0xa1)));
+        assert!(
+            matches!(&cancelled, ControlAnswer::Advance(Ok(status))
+                if ended(status) == Some((AdvanceOutcome::Cancelled, None))),
+            "{cancelled:?}"
+        );
+        // Killed: no shutdown, no checkpoint.
+        drop(solo);
+    }
+    {
+        let mut reopened = resume(&directory);
+        let sleeper = seat(&mut reopened, "sleeper", 1);
+        start_running(&mut reopened, 0xa2, &sleeper);
+        drop(reopened);
+    }
+    let reopened = resume(&directory);
+    let Hosted::Persisted(world) = &reopened.world else {
+        panic!("persisted");
+    };
+    let records = world
+        .operations()
+        .expect("the history is coherent and the save opens");
+    assert_eq!(records.len(), 4, "start, cancelled, start, interrupted");
+    assert!(records.iter().all(|record| record.at == WorldTime::EPOCH));
     drop(reopened);
     let verified = mineworld_persistence::verify(
         &SqliteBackend::open(&directory, Durability::ProcessCrash).expect("opens"),

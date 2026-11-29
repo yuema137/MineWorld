@@ -905,8 +905,7 @@ POST /admin/stop  {}                 → 202 { "stopping": true }
 POST /admin/advance { "operation": "0123456789abcdef0123456789abcdef", "seat": "visitor",
                       "until": "sleep" }
                                      → 200 { "operation": "0123…cdef", "seat": "visitor", "until": "sleep",
-                                             "state": "ended", "outcome": "stopped",
-                                             "reason": "not_yet_executable" }
+                                             "state": "running" }
 GET  /admin/advance/0123456789abcdef0123456789abcdef         → 200 (the same status)
 POST /admin/advance/0123456789abcdef0123456789abcdef/cancel  → 200 (the status after cancelling)
 ```
@@ -995,7 +994,8 @@ releases ended holds, and never consults or advances the world itself.
 Each advance's lifecycle is written to the save as **host records** in a table of their own,
 `host_operations`, created by the first advance: `advance_started { operation, seat, adapter, prior_scale }`
 before the first instant and `advance_ended { operation, outcome, reason }` after the last, each with the
-world's instant and the save's head. A binary from before N2 reads past the table; `verify` checks that the
+save's head and its **durable** instant — the instant of that head, which a restart resumes at, never a later
+instant the clock reached through instants that fired nothing (those are not revisions, `ARC-25`). A binary from before N2 reads past the table; `verify` checks that the
 history is coherent (an operation starts once, ends once after its start, one at a time; revisions and
 instants never decrease, except that an `interrupted` end states the durable instant the world resumed at)
 and never re-executes it. A record the save cannot take stops the world.

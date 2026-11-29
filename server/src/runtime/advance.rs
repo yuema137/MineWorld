@@ -339,15 +339,22 @@ impl WorldRuntime {
 
     /// Writes one operation record — to the save first, for a persisted world — and keeps it. The caller
     /// stops the world when the save cannot take it (N2-I8: a persistence failure fail-stops).
+    ///
+    /// A persisted record is stamped with the **durable** instant (the head revision's), never the in-memory
+    /// one: an advance through idle instants moves the clock without a revision (`ARC-25`), and a record at
+    /// such an instant would be later than what a restart resumes at, so a record after the restart would go
+    /// back in time and the save could no longer open (red-team #582 F1, D-N2-10 revised).
     fn record_operation(&mut self, event: OperationEvent) -> Result<(), PersistError> {
-        let at = self.world.world().now();
         let record = match &mut self.world {
-            Hosted::Ephemeral(_) => OperationRecord {
-                at,
+            Hosted::Ephemeral(world) => OperationRecord {
+                at: world.now(),
                 revision: WorldRevision::from_raw(0),
                 event,
             },
-            Hosted::Persisted(world) => world.record_operation(event, at)?,
+            Hosted::Persisted(world) => {
+                let at = world.committed_at();
+                world.record_operation(event, at)?
+            }
         };
         self.operations.push(record);
         Ok(())

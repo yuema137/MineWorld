@@ -96,7 +96,7 @@ pub enum AdvanceOutcome {
     Cancelled,
     /// The sleeper's connection went: it left, dropped, was kicked or released, or lagged.
     Disconnected,
-    /// The host stopped it: a graceful stop, or a request it could not yet execute.
+    /// The host stopped it: a graceful stop, or nothing left that could ever end the state it waits on.
     Stopped,
     /// The process hosting it ended before it did; recorded at the next start (N2-I8).
     Interrupted,

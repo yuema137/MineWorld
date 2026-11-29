@@ -226,7 +226,7 @@ fn a_world_that_stopped_mid_advance_fails_it_and_never_retries() {
     let reached = night.runtime.world.world().now();
     night.pump(true, 1);
     assert!(night.runtime.advancing.is_none());
-    night.runtime.advance_slice();
+    night.runtime.advance_slice(op(7));
     assert_eq!(
         night.runtime.world.world().now(),
         reached,
@@ -251,4 +251,92 @@ fn a_world_that_stopped_mid_advance_fails_it_and_never_retries() {
 
 fn op(value: u128) -> mineworld_persistence::OperationId {
     mineworld_persistence::OperationId::from_raw(value)
+}
+
+/// D-N2-12 strengthened (red-team #582): with a hosted walker whose next consult follows its last answer — not
+/// a fixed lattice — the ordinary host still reproduces its own frozen night, and the advance reproduces it.
+#[test]
+fn a_cadence_that_follows_its_answers_is_still_the_oracle_night() {
+    let walker = Setup {
+        walker: true,
+        ..Setup::default()
+    };
+    let mut ordinary_night = night(&scratch("oracle-walker"), walker);
+    let visited = ordinary(&mut ordinary_night);
+    assert_eq!(visited.last().copied(), Some(DAWN));
+    let trace = ordinary_night.trace();
+    let frozen_walker = frozen("night-walker", &trace);
+    assert_eq!(trace, frozen_walker);
+    let steps = trace
+        .windows(2)
+        .filter(|pair| pair[0].starts_with("consult watch") && pair[1].starts_with("  answered"))
+        .count();
+    assert!(steps > 10, "the walker is consulted and answered: {steps}");
+
+    let mut advanced = night(&scratch("advance-walker"), walker);
+    let status = advanced.advanced(6, true, 100_000);
+    assert_eq!(status.ended, Some((AdvanceOutcome::Woke, None)));
+    assert_eq!(advanced.trace(), frozen_walker);
+}
+
+/// Red-team #582 F2 (N2-I12): when the world thread's channel is full, the continuation is not lost — the slice
+/// waits for the next sweep, which posts it — and the night is still the oracle's.
+#[test]
+fn a_full_command_channel_defers_the_next_slice_to_the_sweep() {
+    let mut night = night(
+        &scratch("advance-full"),
+        Setup {
+            channel: 1,
+            ..Setup::default()
+        },
+    );
+    let asked = super::AdvanceRequest {
+        operation: op(7),
+        seat: mineworld_contracts::EntityKey::new("sleeper").expect("a key"),
+        until: "rest".to_owned(),
+    };
+    let status = night.runtime.request_advance(asked).expect("admitted");
+    assert_eq!(status.ended, None);
+    // The first slice is queued; the host takes it, and a busy host fills the one free place before it runs.
+    assert!(matches!(
+        night.next_command(),
+        Some(crate::host::Command::AdvanceSlice(posted)) if posted == op(7)
+    ));
+    assert!(night.fill(), "the channel has room for one");
+    night.drain();
+    night.runtime.advance_slice(op(7));
+    let awaiting = night
+        .runtime
+        .advancing
+        .as_ref()
+        .map(|running| running.awaiting_sweep);
+    assert_eq!(
+        awaiting,
+        Some(true),
+        "the continuation did not fit: it waits"
+    );
+    assert!(matches!(
+        night.next_command(),
+        Some(crate::host::Command::Sweep)
+    ));
+    assert!(night.next_command().is_none(), "nothing else was posted");
+    // The ticker's sweep posts the slice that did not fit.
+    night.runtime.tick_at(night.base);
+    assert!(matches!(
+        night.next_command(),
+        Some(crate::host::Command::AdvanceSlice(posted)) if posted == op(7)
+    ));
+    // F4: a slice tagged for another operation (one that has ended) runs nothing.
+    let reached = night.runtime.world.world().now();
+    night.runtime.advance_slice(op(99));
+    assert_eq!(
+        night.runtime.world.world().now(),
+        reached,
+        "a stale slice runs nothing"
+    );
+    night.runtime.advance_slice(op(7));
+    night.pump(true, 100_000);
+    let status = night.runtime.advance_status(op(7)).expect("known");
+    assert_eq!(status.ended, Some((AdvanceOutcome::Woke, None)));
+    assert_eq!(night.trace(), frozen("night-whole", &[]));
 }

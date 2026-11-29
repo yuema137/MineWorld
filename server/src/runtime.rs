@@ -232,7 +232,7 @@ impl WorldRuntime {
                     let _ = reply.send(answer);
                 }
                 Command::Sweep => self.tick(),
-                Command::AdvanceSlice => self.advance_slice(),
+                Command::AdvanceSlice(operation) => self.advance_slice(operation),
                 Command::Control { command, reply } => {
                     let _ = reply.send(self.control(command));
                 }
