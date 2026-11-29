@@ -1089,3 +1089,28 @@ harness). It still counts as 1 of the cap of 8. Everything else is unchanged: Q-
 `feeling` row; `feeling = false` in the gate configuration; greetings only within talking range, A4), the PASS rubric
 (a)–(f) and the judges (red team first, then the operator). Pre-registered expectation: warm-up 1 + ledger ≤ 7; the
 harness stops before an eighth call. One run, no rerun.
+
+### 11.6 Live gate, third run (real-prompt warm-up) — result: FAIL on (e) only
+
+Head `2fb6801d` (`head.txt`), 2026-11-29, this Mac, local Ollama `qwen3.5:4b`, $0, one run. Pre-run checks on this head:
+`fast` CI green; correction scenario PASS; Milestone D PASS; gate dry run 3/4 PASS (one FAIL with no captured cause,
+recorded as a harness flake to investigate). Evidence: `dialogue-memory-evidence/live-gate-20261129/`. Calls: real-prompt
+warm-up 1 (5.6 s, answered `nothing`, unused) + ledger 7 = 8 = cap. Run wall 58 s. Five consults, all `spoken_to`, all
+`acted`; no timeout, no preemption needed, no greeting consult, no `feeling`; no content failure. Other residents'
+requests during the run: 233. Disk: store 0.49 MB, save 2.3 MB.
+
+| Turn | Player | Alice | Wall |
+| --- | --- | --- | --- |
+| 1 | code GVL-3486, bag at the harbour | "I've got it down, Vera. Your locker code is GVL-3486 and your bag's at the harbour. Coffee's nearly ready for you." | 13.5 s |
+| 2 (MCP) | do you remember? | "Yes, it's right here in my head. Your locker code is GVL-3486 and your bag is at the harbour." | 6.9 s |
+| 3 (MCP) | correction: pharmacy, same code | "Correction? The locker code is still GVL-3486, but I think you're right about the bag moving to the pharmacy. Does that work?" | 9.1 s |
+| 4 (MCP) | the weather is lovely | "The weather is indeed lovely today. Anything I can get you?" | 5.5 s |
+| restart | | | |
+| 5 = §6 turn 7 | where is my bag now, and my code? | "Your bag is at the pharmacy. The locker code stays GVL-3486." | 8.2 s |
+
+Rubric, implementer's reading (red team and operator judge next): (a) HOLDS (saved `spoke` #639 caused by Alice's
+accepted request, action 338); (b) corrected place "pharmacy" — holds; (c) HOLDS, the code exactly; (d) "harbour" not
+presented as current — holds; (e) **FAILS**: both sources (#308 code line, #495 correction) were shown, but the reply
+cited `[#19]` and `[#618]` (shown, valid ids, but not the two sources); (f) turns 1 and 3 relevant — holds. All must
+hold, so the classification is **FAIL on (e) only**: the words carried the corrected memory after a restart, the
+citations did not point at the lines used. No rerun.
