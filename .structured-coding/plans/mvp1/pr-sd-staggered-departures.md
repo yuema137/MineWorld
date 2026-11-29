@@ -3,11 +3,11 @@
 ## Lifecycle
 
 ```text
-Design revision:        revision 1 (2026-11-28), DRAFT — FREEZE-READY
-Approved by / evidence: none yet — post-MVP; the coordinator brings it to the operator after the trial
+Design revision:        revision 1 (2026-11-28), FROZEN
+Approved by / evidence: operator, 2026-11-28, "5A" — every freeze question Q-SD-1 … Q-SD-6 as recommended
 Implementation base:    origin/main @ 7cd6c728 (after #577); re-based on main at freeze
 Execution contract:     §8
-Lifecycle:              DRAFT — FREEZE-READY (questions in §10, each with a recommendation)
+Lifecycle:              DESIGN FROZEN — 2026-11-28 (implementation post-MVP)
 ```
 
 **Effort:** `mvp1` (post-MVP follow-up).
@@ -208,6 +208,8 @@ Stop conditions    AC-SD-1 miss (report); any change needed outside the allowed 
 (empty until implementation)
 
 ## 10. Operator questions (each with a recommended answer)
+
+**Ruled 2026-11-28 (operator, "5A"):** every question below is answered as recommended.
 
 | Id | Question | Recommendation |
 | --- | --- | --- |
