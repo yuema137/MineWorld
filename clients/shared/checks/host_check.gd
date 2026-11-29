@@ -203,6 +203,14 @@ func _advance_refused_and_reconnected() -> void:
 	for sent in _sent:
 		posts += 1 if sent[1] == "/admin/advance" else 0
 	_check(_sent.size() == 3 and posts == 2, "advance: never re-submitted after a reconnect")
+	advance.start("carol", "sleep")
+	advance.answered(200, _status(advance.operation, "running"))
+	advance.on_reconnected()
+	advance.answered(404, "{\"error\":\"unknown_operation\"}")
+	var sent_then := _sent.size()
+	advance.tick(5.0)
+	_check(not advance.is_running() and advance.message == "ui.night.unavailable.unknown_operation"
+		and _sent.size() == sent_then, "advance: a world with no record of it ends the reading (N5)")
 	for outcome in ["woke", "cancelled", "disconnected", "stopped", "interrupted", "failed"]:
 		_check(MineWorldText.text("ui.night.ended." + outcome) != "ui.night.ended." + outcome,
 			"advance: %s is worded" % outcome)

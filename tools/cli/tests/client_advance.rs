@@ -10,6 +10,7 @@
 //! ```
 
 mod godot2d;
+mod godot3d;
 mod headless;
 mod support;
 
@@ -79,6 +80,20 @@ async fn carol_home(world: &World) {
     {
         carol.walk_there(me, home, None).await;
     }
+    // Wherever she started, she must end in a residential place, or the test's precondition is named here
+    // rather than surfacing later as a refused `sleep-until` (red-team #582 re-review N6).
+    // The precondition itself, from the world: the sleep pack offers `sleep-until` available where she stands
+    // (its place rule admits sleep only in a residential place). `observation_where` names it on a timeout.
+    carol
+        .observation_where(
+            "Carol home, where sleep-until is offered available",
+            |seen| {
+                seen.affordances().iter().any(|offer| {
+                    offer.action_type().as_str() == "sleep-until" && offer.is_available()
+                })
+            },
+        )
+        .await;
     carol.send(json!({ "t": "leave" })).await;
 }
 
@@ -259,4 +274,122 @@ async fn a_second_client_makes_the_fast_forward_unavailable_by_name() {
     .await;
     assert_eq!(unknown.status, 404, "a refused start records nothing");
     drop(bob);
+}
+
+/// The 3D client, the same steps (13b's format, `slice_probe_market.gd`): B opens my menu, the shared module
+/// asks for the advance, the needs HUD's asleep line says how to wake or stop (`ui.night.hint`).
+fn run_3d(world: &World, name: &str, steps: Vec<Value>) -> Vec<String> {
+    let (status, lines) = godot3d::play_env(
+        "market-town",
+        world.address,
+        "carol",
+        name,
+        &Value::Array(steps),
+        &[],
+        &[("MINEWORLD_ADMIN_TOKEN", TOKEN)],
+    );
+    assert!(
+        status.success() && godot3d::passed(&lines),
+        "the 3D run passes"
+    );
+    lines
+}
+
+/// Sleep → advance → morning in 3D, with the asleep line's hint shown while it runs.
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_advance -- --ignored"]
+async fn the_3d_client_sleeps_until_morning_and_the_night_runs_fast() {
+    let save = SaveDir::new("client-advance-3d-morning");
+    let world = night_town(&save).await;
+    let mut steps = to_bed();
+    steps.extend([
+        json!({ "advance": "running" }),
+        json!({ "advance": "ended" }),
+    ]);
+    let lines = run_3d(&world, "client-advance-3d-morning-steps", steps);
+    let advances = tagged(&lines, "ADVANCE ");
+    assert!(
+        advances[0]["ran"] == json!(true) && advances[0]["stop_shown"] == json!(true),
+        "running, with the asleep line's hint: {advances:?}"
+    );
+    let ended = advances.last().expect("an end");
+    assert_eq!(ended["outcome"], json!("woke"), "{ended}");
+    assert_eq!(server_status(&world, ended).await["outcome"], json!("woke"));
+    let after = clock(&world).await;
+    let at = after["at"].as_i64().expect("at");
+    assert!(at > 24 * 3_600 && at <= NEXT_SEVEN + 120, "{at}");
+    assert_eq!(after["time_scale"], json!(12), "day length unchanged");
+}
+
+/// "Stop fast-forward" in 3D (the World tab's call): `cancelled`, still asleep, then up by the `wake` offer.
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_advance -- --ignored"]
+async fn the_3d_client_stops_the_fast_forward_and_stays_asleep() {
+    let save = SaveDir::new("client-advance-3d-cancel");
+    let world = night_town(&save).await;
+    let mut steps = vec![json!({ "advance": "arm_stop" })];
+    steps.extend(to_bed());
+    steps.extend([
+        json!({ "advance": "ended" }),
+        json!({ "await": { "component": "asleep", "of": "self", "present": true } }),
+        json!({ "open": "self" }),
+        json!({ "choose": { "action_type": "wake" } }),
+        json!({ "await": { "component": "asleep", "of": "self", "present": false } }),
+    ]);
+    let lines = run_3d(&world, "client-advance-3d-cancel-steps", steps);
+    let ended = tagged(&lines, "ADVANCE ").pop().expect("an end");
+    assert_eq!(ended["outcome"], json!("cancelled"), "{ended}");
+    assert_eq!(
+        server_status(&world, &ended).await["outcome"],
+        json!("cancelled")
+    );
+}
+
+/// N2-C4 item 4: the host is killed while the client's advance runs. On restart the operation is recorded
+/// `interrupted`, nothing resumes, and the client — reconnected — reads that by the same id and never asks
+/// again; the night is not finished in the background.
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_advance -- --ignored"]
+async fn a_host_killed_during_the_advance_reopens_it_interrupted() {
+    let save = SaveDir::new("client-advance-kill");
+    let mut world = night_town(&save).await;
+    let mut steps = to_bed();
+    steps.extend([
+        json!({ "advance": "running" }),
+        json!({ "advance": "ended" }),
+    ]);
+    let steps_dir = mineworld_test_support::scratch!(empty "client-advance-kill-steps");
+    let path = steps_file(&steps_dir, &Value::Array(steps));
+    let arguments = ["--drive=steps".to_owned(), format!("--steps={path}")];
+    let borrowed: Vec<&str> = arguments.iter().map(String::as_str).collect();
+    let drive = Drive::start_env(
+        world.address,
+        "carol",
+        &borrowed,
+        &[("MINEWORLD_ADMIN_TOKEN", TOKEN)],
+    );
+    drive
+        .until("the advance running", |lines| {
+            tagged(lines, "ADVANCE ")
+                .first()
+                .is_some_and(|advance| advance["state"] == json!("running"))
+        })
+        .await;
+    let killed = world.kill();
+    let started = tagged(&drive.lines(), "ADVANCE ")[0].clone();
+    eprintln!("killed during the advance: {killed}");
+    world.restart().await;
+    let (status, lines) = drive.finish().await;
+    assert!(status.success() && passed(&lines), "the drive passes");
+    let ended = tagged(&lines, "ADVANCE ").pop().expect("an end");
+    assert_eq!(
+        ended["operation"], started["operation"],
+        "the same operation, read by its id"
+    );
+    let recorded = server_status(&world, &started).await;
+    // The kill races the night's end (a night takes about two wall seconds): only an interrupted end is
+    // this test's evidence.
+    assert_eq!(recorded["outcome"], json!("interrupted"), "{recorded}");
+    assert_eq!(ended["outcome"], json!("interrupted"), "{ended}");
+    assert_eq!(ended["message"], json!("ui.night.ended.interrupted"));
 }

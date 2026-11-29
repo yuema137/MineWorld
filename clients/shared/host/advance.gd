@@ -160,6 +160,11 @@ func answered(status: int, body: String) -> void:
 		# The start was refused, or never answered: the player sleeps at the ordinary pace.
 		state = "unavailable"
 		message = "ui.night.unavailable." + _code(status, view)
+	elif state == "running" and _code(status, view) == "unknown_operation":
+		# The world has no record of it (an unsaved world that restarted): nothing will ever end it, so stop
+		# reading — never poll forever (red-team #582 re-review N5).
+		state = "ended"
+		message = "ui.night.unavailable.unknown_operation"
 	elif state == "running":
 		# A status read or a cancel that failed (a reconnect in progress, say): keep reading.
 		message = "ui.night.unavailable." + _code(status, view)
