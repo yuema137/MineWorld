@@ -332,22 +332,27 @@ def rewrite_text(layout: Layout, cur_file: str, text: str) -> tuple[str, list[Ed
                     position = line.find(site[1])
                     if not any(start <= position < end for start, end in links):
                         sites.append(site)
-        new_line = line
+        new_line, seen = line, set()
         for kind, before, after in sites:
-            if before in new_line and before != after:
-                if kind == "K-6 dockerignore":
-                    new_line = new_line.replace(before, after)
-                else:
-                    new_line = _replace_token(new_line, before, after)
-                edits.append(Edit(kind, index + 1, before, after))
+            if before == after or (before, after) in seen:
+                continue
+            seen.add((before, after))
+            if kind == "K-6 dockerignore":
+                new_line = after if new_line.strip() == before else new_line
+            else:
+                new_line = _replace_token(new_line, before, after)
+            edits.append(Edit(kind, index + 1, before, after))
         lines[index] = new_line
     return "\n".join(lines), edits
 
 
 def _replace_token(line: str, before: str, after: str) -> str:
-    """Replace `before` where it stands as a whole token (not inside a longer path)."""
-    pattern = re.compile(r"(?:(?<![\w./-])|(?<=\$WORKSPACE/))" + re.escape(before) if before[0] not in "\"'/.]" else re.escape(before))
-    return pattern.sub(lambda _m: after, line, count=1)
+    """Replace every whole-token occurrence of `before` in one pass (a replacement is never rescanned)."""
+    if before[0] in "\"'/]":
+        pattern = re.compile(re.escape(before))
+    else:
+        pattern = re.compile(r"(?:(?<![\w./-])|(?<=\$WORKSPACE/))" + re.escape(before))
+    return pattern.sub(lambda _m: after, line)
 
 
 # --- K-9 (Q-RL-8 A) and the launchers' root, as reviewed patches --------------------------------------
@@ -564,7 +569,9 @@ def exists_check(root: Path, mapping: dict[str, str]) -> list[str]:
     for path in files:
         if not path.endswith((".rs", ".py", ".gd", ".sh", ".yml", ".yaml", ".toml")) and posixpath.basename(path) not in LAUNCHERS:
             continue
-        if not is_text(root, path) or layout.backward(path).startswith(SKIP_PREFIXES):
+        old_path = layout.backward(path)
+        if (not is_text(root, path) or old_path in SKIP_FILES
+                or old_path.startswith(SKIP_PREFIXES + LINKS_ONLY_PREFIXES)):
             continue
         lines = (root / path).read_text(errors="surrogateescape").split("\n")
         keep = _preserved_lines(lines)
@@ -660,6 +667,8 @@ def self_test() -> int:
         ("docs/X.md", "a [link](../server/PROTOCOL.md)", "a [link](../crates/server/PROTOCOL.md)"),  # K-1 link
         ("docs/X.md", "prose server/PROTOCOL.md", "prose crates/server/PROTOCOL.md"),
         ("crates/server/README.md", "[x](../docs/X.md)", "[x](../../docs/X.md)"),  # moved file's link
+        ("crates/server/README.md", "[`../docs/X.md`](../docs/X.md)",
+         "[`../../docs/X.md`](../../docs/X.md)"),  # one token twice on a line
         ("crates/worldpack/tests/social_cafe.rs",
          'const PACK: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../worlds/social-cafe");',
          'const PACK: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../worlds/social-cafe");'),  # K-2
