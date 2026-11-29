@@ -421,3 +421,40 @@ Everything else is implemented and evidenced; the PR is open as a draft (#597). 
    a movement/controller stall, not food or money, that FE-b's trajectory reaches on seed 1 (base content: none).
    Options: (a) fix the stall in its owning PR (movement/rule controller), then re-run FB-N1; (b) accept FE-b with
    FB-N1 recorded as blocked on that fix.
+
+### 10.6 FB-N1 seed 1: root cause (diagnosis 2026-11-29, coordinator's request; nothing fixed here)
+
+- **Reproduction.** Run `mineworld run worlds/market-town --headless --seed 1 --days 248 --save S` on head `f37ed5fa`,
+  then `mineworld perceived worlds/market-town --save S --person hana --json`.
+  - **Day 244, 12:15.** grace (#16) `shove`s hana (#17) in the workplace (#9). The arrival puts her at **(8708, −1333)**,
+    and a `stopped-short` follows (wanted (8650, −1350)).
+  - **Then, for 76 h,** hana talks and joins group activities, and her agenda moves on (coffee, home, work). She has no
+    `walk-started`, no `fell-asleep` and no `items-consumed`.
+  - **Day 247, 16:18.** She `gave-way` for dev (#13), which moves her to (8700, −2050). Her next `walk-to` at 16:30 is
+    accepted.
+  - **Rejections.** The run's `walk-to rejected no-route ("no way leads there inside the place")` count is 680 at day 244
+    and 924 at day 247: +244 in the three frozen days, against about 2.8 a day before.
+- **Cause (bodies; shove).** The workplace's desk solid is `{ x 6500…8400, y −2000…−1200 }` and its floor ends at
+  x 9000 (`worlds/market-town/places/workplace.yaml:33,38`).
+  - **Why no route starts there.** The planner grows every obstacle and shrinks the floor by GROWN = 310 mm
+    (`systems/bodies/src/route.rs:54–61`). The 600 mm slot between the desk and the east wall therefore has no free
+    planner point: the grown desk reaches x 8710, while the shrunk floor ends at x 8690. From (8708, −1333) the
+    nearest free point is ≥ 443 mm away, which is beyond GROWN. `begin` (`route.rs:264–269`) returns None, so
+    `walk::begin` refuses every walk `no-route` (`systems/movement/src/walk.rs:404–406`).
+  - **Why a shove can put her there.** The resolver admits a body there, because it needs only R − tolerance.
+  - **The missing guard.** Q-S34d1-3 added the guard "a person moved by someone else is only ever moved to a point a
+    route can start from" (`Starts`, `route.rs:271–319`). It covers nudges (`stride.rs:166`, `Nudged::startable`
+    at `stride.rs:413–421`) and give-way (`doorway.rs:92,126`; `entry.rs:66`). It does **not** cover `shove`:
+    `systems/bodies/src/shove.rs:88–112` sends the shoved person's arrival 500 mm on through presence's resolvers,
+    and `startable` checks only the *displaced* people (`nudged.moved`), never the arriving person. For a shove,
+    that arriving person is the one moved by someone else.
+  - **Status.** Pre-existing and latent: FE-b's content only changed the trajectory that reaches it (the base content,
+    seed 1, has no such spell).
+- **Proposed fix (owner: bodies; outside FE-b).**
+  - In `shove::resolve`, apply the same `Starts` rule to the shoved person's resolved point. If that point is not
+    startable, shorten the shove to the farthest startable point along its line. Failing that, degrade to "blocked
+    at first contact": the `person-shoved` fact with no arrival.
+  - Regression test: a room with a solid 600 mm from a wall; a shove into the slot; the next `walk-to` is accepted.
+  - Optional controller-side robustness (rule controller, separate design): after k consecutive `no-route` refusals,
+    take one direct `move` out.
+- **FB-M1 issue filed:** #600 (all-motivated seats never buy or eat; pre-existing).
