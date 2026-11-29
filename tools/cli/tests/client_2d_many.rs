@@ -597,3 +597,64 @@ async fn the_town_lives_without_us() {
         );
     }
 }
+
+/// Every name `world`'s place files author for `language`: the zh_Hans form where one is written, else
+/// the default name.
+fn authored_names(world: &str, language: &str) -> BTreeSet<String> {
+    let mut names = BTreeSet::new();
+    for entry in std::fs::read_dir(std::path::Path::new(world).join("places")).expect("places") {
+        let text = std::fs::read_to_string(entry.expect("an entry").path()).expect("reads");
+        let file: Value = serde_saphyr::from_str(&text).expect("a place file");
+        let default = file["name"]["default"]
+            .as_str()
+            .or_else(|| file["name"].as_str())
+            .expect("every shipped place is named");
+        let form = file["name"]["forms"][language].as_str();
+        names.insert(form.unwrap_or(default).to_owned());
+    }
+    names
+}
+
+/// AC-PDN-5 (`pr-pdn-place-display-names.md`, `ARC-363`): the I panel and the door labels show the names
+/// the world's author gave, in the selected language when the author wrote a form for it. Market Town
+/// writes zh_Hans forms, so in zh_Hans the forms show; Lakeside writes none, so its default names show in
+/// both languages. Expected names are read from the worlds' place files, never from the client.
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_2d_many -- --ignored"]
+async fn places_are_shown_by_the_authors_names_in_the_selected_language() {
+    for (world, seat) in [(MARKET_TOWN, "visitor"), (LAKESIDE, "alba")] {
+        let save = SaveDir::new("2d-many-names");
+        let mut server = World::start(&args(&hosted(world, &save, &[])), None).await;
+        let key = world_key(world);
+        let (status, lines) =
+            Drive::start(server.address, seat, &["--drive=town", "--hold=5", &key])
+                .finish()
+                .await;
+        server.kill();
+        assert!(
+            status.success() && passed(&lines),
+            "{world}: the drive passes"
+        );
+        let shown = tagged(&lines, "SHOWN ").pop().expect("a SHOWN report");
+        let reports = shown["named"].as_array().expect("named reports");
+        assert_eq!(reports.len(), 2, "en and zh_Hans");
+        for report in reports {
+            let language = report["language"].as_str().expect("a language");
+            let names = authored_names(world, language);
+            let here = report["here"].as_str().expect("my place's label");
+            assert!(
+                names.contains(here),
+                "{world} {language}: I panel {here:?} in {names:?}"
+            );
+            let doors = report["doorway_labels"].as_array().expect("labels");
+            assert!(!doors.is_empty(), "{world}: doorways");
+            for door in doors {
+                let text = door["text"].as_str().expect("text");
+                assert!(
+                    names.iter().any(|name| text.contains(name.as_str())),
+                    "{world} {language}: {text:?} names one of {names:?}"
+                );
+            }
+        }
+    }
+}

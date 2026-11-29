@@ -44,6 +44,18 @@ fn args(owned: &[String]) -> Vec<&str> {
     owned.iter().map(String::as_str).collect()
 }
 
+/// The default name market-town's author gave `place` in its file (`name.default`, or the short form).
+fn authored_name(place: &str) -> String {
+    let text =
+        std::fs::read_to_string(format!("{MARKET_TOWN}/places/{place}.yaml")).expect("reads");
+    let file: Value = serde_saphyr::from_str(&text).expect("a place file");
+    file["name"]["default"]
+        .as_str()
+        .or_else(|| file["name"].as_str())
+        .expect("the place is named")
+        .to_owned()
+}
+
 /// A save's facts, decoded.
 fn facts(save: &SaveDir) -> Vec<EventEnvelope> {
     Tables::read(std::path::Path::new(save.path()))
@@ -84,7 +96,9 @@ async fn walks_from_the_apartments_into_the_cafe() {
     );
     let visited = places(&lines);
     assert_eq!(visited.len(), 3, "apartments, street, café: {visited:?}");
-    // R-PK-1: on the street, before going in, the café's doorway already reads its name.
+    // R-PK-1: on the street, before going in, the café's doorway already reads its name — the one the
+    // world's author gave it (ARC-363), read from the place's file, not from the client.
+    let door = format!("door to {}", authored_name("cafe"));
     let from_street = tagged(&lines, "SHOWN ")
         .into_iter()
         .filter(|shown| shown["place"] == visited[1].as_str())
@@ -93,11 +107,11 @@ async fn walks_from_the_apartments_into_the_cafe() {
         from_street.iter().any(|shown| {
             shown["doorway_labels"].as_array().is_some_and(|labels| {
                 labels.iter().any(|label| {
-                    label["to"] == visited[2].as_str() && label["text"] == "door to café"
+                    label["to"] == visited[2].as_str() && label["text"] == door.as_str()
                 })
             })
         }),
-        "from the street the café's doorway reads 'door to café': {from_street:?}"
+        "from the street the café's doorway reads '{door}': {from_street:?}"
     );
     let observer = evidence(&lines, "welcome")[0]["observer"]
         .as_str()

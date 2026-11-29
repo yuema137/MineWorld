@@ -936,3 +936,48 @@ async fn the_3d_market_asks_what_the_2d_market_asks() {
         }
     }
 }
+
+/// AC-PDN-5, 3D (`pr-pdn-place-display-names.md`, `ARC-363`): the slice labels the visitor's place and
+/// the doorways of it by the names Market Town's author wrote — the place's `display-name`, and the
+/// naming pack's `door-names` over each doorway — read here from the place files, not from the client.
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_3d_market -- --ignored"]
+async fn the_slice_labels_places_by_the_authors_names() {
+    let mut defaults = std::collections::BTreeSet::new();
+    for entry in std::fs::read_dir(Path::new(MARKET_TOWN).join("places")).expect("places") {
+        let text = std::fs::read_to_string(entry.expect("an entry").path()).expect("reads");
+        let file: Value = serde_saphyr::from_str(&text).expect("a place file");
+        let default = file["name"]["default"]
+            .as_str()
+            .or_else(|| file["name"].as_str());
+        defaults.insert(default.expect("every place is named").to_owned());
+    }
+    let save = SaveDir::new("3d-market-names");
+    let mut world = World::start(&owned(&hosted(MARKET_TOWN, &save)), None).await;
+    let (status, lines) = play(
+        world.address,
+        "visitor",
+        "3d-market-names-steps",
+        &json!([]),
+        &[],
+    );
+    world.kill();
+    assert!(status.success() && passed(&lines), "the probe passes");
+    let labels = tagged(&lines, "DOOR_LABELS ");
+    let first = labels.first().expect("a DOOR_LABELS report");
+    assert_eq!(first["language"], "en");
+    let here = first["here"].as_str().expect("here");
+    assert!(
+        defaults.contains(here),
+        "my place reads {here:?}, one of {defaults:?}"
+    );
+    let doors = first["doors"].as_array().expect("doors");
+    assert!(!doors.is_empty(), "the café has a doorway");
+    for door in doors {
+        let text = door["text"].as_str().expect("text");
+        assert!(
+            defaults.contains(text),
+            "a doorway reads {text:?}, one of {defaults:?}"
+        );
+    }
+}

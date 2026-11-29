@@ -72,6 +72,18 @@ async fn drive(world: &str, seat: &str, key: &str) -> Vec<String> {
     lines
 }
 
+/// The default name a world's author gave `place` in its file (`name.default`, or the short form).
+fn authored_name(world: &Path, place: &str) -> String {
+    let text =
+        std::fs::read_to_string(world.join("places").join(format!("{place}.yaml"))).expect("reads");
+    let file: Value = serde_saphyr::from_str(&text).expect("a place file");
+    file["name"]["default"]
+        .as_str()
+        .or_else(|| file["name"].as_str())
+        .expect("the place is named")
+        .to_owned()
+}
+
 fn one(lines: &[String], key: &str) -> Value {
     evidence(lines, key)
         .into_iter()
@@ -229,7 +241,8 @@ async fn r4_landmark_elsewhere() {
     fixtures_shut(&lines);
 }
 
-/// R-5 (V3): every station place lists its tags in reverse: the same pictures, specs and names.
+/// R-5 (V3): every station place lists its tags in reverse: the same pictures, specs and names. The door
+/// labels carry the names the world's author gave the places (ARC-363), read from the copy's files.
 #[tokio::test]
 #[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_2d_station -- --ignored"]
 async fn r5_tag_order() {
@@ -264,10 +277,12 @@ async fn r5_tag_order() {
                 .collect()
         })
         .unwrap_or_default();
-    assert!(
-        labels.iter().any(|l| l.contains("ticket office")),
-        "{labels:?}"
-    );
-    assert!(labels.iter().any(|l| l.contains("platform")), "{labels:?}");
+    for place in ["station-tickets", "station-platform"] {
+        let name = authored_name(&copy, place);
+        assert!(
+            labels.iter().any(|l| l.contains(&name)),
+            "{name}: {labels:?}"
+        );
+    }
     fixtures_shut(&lines);
 }

@@ -190,7 +190,7 @@ func display_name(id: String) -> String:
 ## (`{ "name": "The Copper Kettle", "forms": { "zh_Hans": "铜壶咖啡馆" } }`, `ARC-363`). The world's
 ## author wrote every form; a client only selects one and never translates (`ARC-70`).
 func shown_name(id: String, locale: String) -> String:
-	return MineWorldObservation.form_for(component(id, "display-name"), locale)
+	return form_for(component(id, "display-name"), locale)
 
 
 ## The names over the doorways of the observer's place: `{to id: {name, forms}}`, from the `naming`
