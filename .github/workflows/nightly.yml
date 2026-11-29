@@ -79,7 +79,9 @@ jobs:
     needs: gate
     if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',parity-long,')
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    # Capacity only (2026-11-28): market-town alone recorded 3 958 s on Linux in nightly 45275929439 and the
+    # small worlds now take ~1.5x that night's time (46174840614), so 90 min cancelled the leg twice.
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -117,7 +119,9 @@ jobs:
     needs: gate
     if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',parity-long,')
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 90
+    # Capacity only (2026-11-28): market-town alone recorded 3 958 s on Linux in nightly 45275929439 and the
+    # small worlds now take ~1.5x that night's time (46174840614), so 90 min cancelled the leg twice.
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -188,7 +192,9 @@ jobs:
     needs: gate
     if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',parity-long,')
     runs-on: windows-2025
-    timeout-minutes: 90
+    # Capacity only (2026-11-28): market-town alone recorded 3 958 s on Linux in nightly 45275929439 and the
+    # small worlds now take ~1.5x that night's time (46174840614), so 90 min cancelled the leg twice.
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
