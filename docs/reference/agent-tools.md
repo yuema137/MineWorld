@@ -625,12 +625,13 @@ My food-energy reserve in kcal, as `needs` computed it for me now.
 
 ### Model Here
 
-What is in the seat's place: its people, things and exits, each by reference.
+What is in the seat's place: its people, things, exits and seats, each by reference.
 
 | Field | Type | Required | Bounds and default | Description |
 | --- | --- | --- | --- | --- |
 | `exits` | array of [`ExitLine`](#model-exitline) | yes |  | — |
 | `people` | array of [`PersonLine`](#model-personline) | yes |  | — |
+| `seats` | array of [`SeatLine`](#model-seatline) | no |  | The sit points of my place, in key order, when posture discloses them; paged like the other lists (`PageRef(list="seats")`) and left out when none. A seat listed here with no `sit` offer is out of offer range: `walk_to` its `position` first. |
 | `things` | array of [`ThingLine`](#model-thingline) | yes |  | — |
 
 ### Model InboxCounts
@@ -718,6 +719,7 @@ The seat's own person as this agent sees it: state, wallet, holdings and commitm
 | `position` | [`Point`](#model-point) or null | yes |  | — |
 | `proposals` | [`ProposalsLine`](#model-proposalsline) or null | no | default `null` | The price proposals I may answer and the ones I made (economy's `proposals`, mine alone); left out when there are none. |
 | `ref` | string | yes | matches `^E[1-9][0-9]{0,8}$` | — |
+| `seated` | [`SeatedLine`](#model-seatedline) or null | no | default `null` | The seat I sit on, when posture discloses one; left out when I stand. |
 | `subscriptions` | array of string | no |  | The notice topics I subscribe to (the notices pack's `subscriptions`, mine alone); left out when none. |
 | `walking` | [`WalkLine`](#model-walkline) or null | yes |  | — |
 | `wallet` | [`Amount`](#model-amount) or null | no | default `null` | My money (economy's `wallet`), when disclosed. |
@@ -820,6 +822,7 @@ One affordance of the observation, numbered within its view, in the observation'
 | `price` | [`Amount`](#model-amount) or null | no | default `null` | For a `buy`: the price its payload carries, the one the world settles at (a shop's or a person's). `None` for every other offer. |
 | `reference` | [`Amount`](#model-amount) or null | no | default `null` | For a `buy`: that kind's reference value, when the currency names one; left out otherwise. |
 | `requirement` | [`RequirementLine`](#model-requirementline) | yes |  | — |
+| `seat` | string or null | no | matches `^[a-z0-9.-]{1,48}$`; default `null` | For a `sit`: the sit point its payload names, one of `here.seats`; left out for every other offer. |
 | `target` | string or null | yes | matches `^E[1-9][0-9]{0,8}$` | — |
 | `unavailable` | [`ReasonLine`](#model-reasonline) or null | yes |  | — |
 
@@ -833,7 +836,7 @@ Where a paged list of a view continues: pass it back as `observe(page=…)`.
 
 | Field | Type | Required | Bounds and default | Description |
 | --- | --- | --- | --- | --- |
-| `list` | one of `people`, `things`, `offers`, `acquaintances`, `invitations`, `attributes`, `asks`, `notices` | yes |  | — |
+| `list` | one of `people`, `things`, `offers`, `acquaintances`, `invitations`, `attributes`, `asks`, `notices`, `seats` | yes |  | — |
 | `start` | integer | yes | ≥ 0 | — |
 | `view` | integer | yes | ≥ 1 | — |
 
@@ -852,6 +855,7 @@ A person in the seat's place or among its acquaintances, by reference.
 | `name` | [`WorldText`](#model-worldtext) or null | yes |  | — |
 | `position` | [`Point`](#model-point) or null | no | default `null` | — |
 | `ref` | string | yes | matches `^E[1-9][0-9]{0,8}$` | — |
+| `seated` | [`SeatedLine`](#model-seatedline) or null | no | default `null` | The seat this person sits on, when posture discloses one; left out when they stand. |
 | `walking` | [`WalkLine`](#model-walkline) or null | no | default `null` | — |
 
 ### Model PlaceLine
@@ -1043,6 +1047,16 @@ Kind `say`: speak to a person in the seat's place, by reference.
 | `to` | string | yes | matches `^E[1-9][0-9]{0,8}$` | The reference, such as `E2`, of the person to speak to. |
 | `words` | string | yes |  | The player's own words, 1 to 480 UTF-8 bytes. |
 
+### Model SeatLine
+
+One sit point of my place, as posture discloses it (`sit-points`). Whether it is free is never shown here: the `sit` offer for it carries the server's verdict (`OfferLine.seat`).
+
+| Field | Type | Required | Bounds and default | Description |
+| --- | --- | --- | --- | --- |
+| `point` | string | yes | matches `^[a-z0-9.-]{1,48}$` | The sit point's key: the `seat` of the `sit` offer for it. |
+| `position` | [`Point`](#model-point) | yes |  | Where a seated person is, in my place's frame: `walk_to` it to come within reach. |
+| `words` | [`WorldText`](#model-worldtext) | yes |  | The seat in words: its group as the world author named it, else its key. |
+
 ### Model SeatLost
 
 The seat ended while the act was in flight; the handle is gone after this answer.
@@ -1051,6 +1065,16 @@ The seat ended while the act was in flight; the handle is gone after this answer
 | --- | --- | --- | --- | --- |
 | `kind` | `seat_lost` | no | default `seat_lost` | — |
 | `reason` | one of `taken_over`, `superseded`, `kicked`, `world_stopped`, `unauthorized`, `protocol_mismatch`, `seat_occupied`, `unknown_seat`, `seat_not_in_world`, `invalid_nickname`, `cursor_unavailable`, `world_changed`, `protocol_violation`, `gave_up`, `not_granted`, `idle_released` | yes |  | — |
+
+### Model SeatedLine
+
+posture's `posture-state`: seated on a sit point of the person's place, since `since`.
+
+| Field | Type | Required | Bounds and default | Description |
+| --- | --- | --- | --- | --- |
+| `point` | string | yes | matches `^[a-z0-9.-]{1,48}$` | The sit point's key, as `Here.seats` and a `sit` offer's `seat` name it. |
+| `since` | integer | yes |  | The world instant the person sat down, in world seconds. |
+| `words` | [`WorldText`](#model-worldtext) | yes |  | The seat in words: its group as the world author named it (`window-stools` is "window stools"), else its key. |
 
 ### Model SetPriceAct
 

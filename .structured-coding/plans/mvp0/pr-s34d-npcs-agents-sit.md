@@ -350,10 +350,21 @@ evidence in §13.
 - Scope: `clients/agent/src/mineworld_agent/disclosed.py`, `models.py`, `view.py`; a recorded observation
   fixture captured from a real Social Café server and one from the renamed-seats variant
   (`tests/fixtures/`, with `SOURCE.md` lines); `tests/test_view.py`.
-- [ ] Implementation: SD-d-5's three reads and lines; the module table rows.
-- [ ] Validation: view tests with expected values from the fixtures' raw JSON (AC-d-10); X-d-5 and X-d-6
-  planted, red, reverted; `ruff` and `pyright` clean as the agent package's checks require.
-- [ ] Review: no occupancy computed; unknown shapes give `None`, as every other read.
+- [x] Implementation: SD-d-5's three reads and lines; the module table rows. `disclosed.py` `seats`, `seated`,
+  `sit_seat` (and `SIT_POINT`); `models.py` `SeatLine`, `SeatedLine`, `SitPointName`, `MeLine.seated`,
+  `PersonLine.seated`, `OfferLine.seat`, `Here.seats`, `ListName` + `"seats"`; `view.py` wiring, the seats window,
+  `Caps.seats = 24`, and a change of seats answering a whole view. Fixtures `social-cafe-seats.json`,
+  `social-cafe-seated.json`, `renamed-seats.json` by `fixtures/record_seats.py`; the variant builder
+  `tests/seats_variant.py`; tests in a new `tests/test_seats_view.py` (D-d2-4). Generated references
+  `docs/reference/agent-tools.{json,md}` regenerated (the closed tool list's schema gains the new fields).
+- [x] Validation: view tests with expected values from the fixtures' raw JSON (AC-d-10): 11 passed. X-d-5
+  (`PersonLine.seated` read from the observer) → `test_another_persons_seat_is_read_from_that_person` red;
+  X-d-6 (`OfferLine.seat` dropped) → `test_a_sit_offer_names_…` red (2 cases); both reverted, `cmp` equal, green.
+  `ruff check`, `ruff format --check`, `pyright` (strict) clean on `clients/agent`. `pytest clients/agent -m "not
+  real_server"`: 308 passed, 1 skipped (§13 E-d2-1).
+- [x] Review: no occupancy computed (no `taken` flag; occupancy is the offer's verdict); unknown shapes give
+  `None` or are skipped (`test_shapes_the_view_does_not_know_are_left_out`); `words` is `WorldText` (label), so
+  `test_world_text.py`'s rule holds.
 
 #### C2 — The recorded-agent scenario
 - Scope: `clients/agent/tests/test_play_sit_mcp.py` (new); the renamed-seats variant built in the test from
@@ -433,7 +444,40 @@ POST-MERGE SYNC OWNER:  the implementation session owns this file's ledger; the 
 
 ## 13. Evidence ledger
 
-(empty until implementation)
+### S34-d2 (branch `mvp0/pr-s34d2`, base `origin/main @ 73e0f91a`, #579)
+
+Implemented by the coordinator's dispatch of 2026-11-29 ("Take #1 yourself: implement S34-d2") in a fresh
+worktree. Handoff: [`handoff-s34d2.md`](handoff-s34d2.md). S34-c2 (#553) has merged, so Lakeside is a posture world
+and joins the scenario by discovery (Q-S34d-3).
+
+**Deviations (bounded, recorded per working rules §15).**
+
+- **D-d2-1. `Here.seats` is a paged list.** SD-d-5 says "a list". S34-c3 (frozen, Q-S34c3-2) raises the cap to 512
+  points per place, and `sit-points` stays disclosed whole (I-c3-7); a station hall's ~340 seats are about 40 KiB,
+  over the view's 8 KiB cap. So the seats page like every other list (step-27 §5.10): `ListName` gains `"seats"`,
+  `Caps.seats = 24`, and a change of seats answers a whole view (as the paged lists of `me` do). It adds one value
+  to `observe`'s `page.list` and changes no tool or act kind (I-d-3 holds).
+- **D-d2-2. `words` is `WorldText` (kind `label`), not a bare string.** A seat's group is world-authored text;
+  `test_world_text.py` requires every such string to be `WorldText`.
+- **D-d2-3. The packaged guide chapter copy.** `clients/agent/.../resources/play-as-an-agent.md` differed from
+  `docs/guide/14-play-as-an-agent.md` on `origin/main @ 73e0f91a` (c77fa76c re-recorded the chapter without copying
+  it), so `test_reference_pages.py::test_the_packaged_chapter_is_the_chapter` and
+  `test_mcp_resources.py::test_the_guide_resource_is_chapter_14` fail on main. Copied again in its own commit; it
+  is not this PR's behaviour, it keeps the PR's `python` layer green.
+- **D-d2-4. The view tests are in a new file**, `tests/test_seats_view.py`, beside `test_needs_view.py` and
+  `test_notices_view.py`, rather than in `test_view.py`, whose fixtures are Market Town's (no sit points recorded).
+
+**Validation.**
+
+```text
+E-d2-1  C1, working tree on 73e0f91a (not yet committed), macOS, Python 3.14 (uv --locked)
+  uv run --locked ruff check clients/agent; ruff format --check; pyright clients/agent   PASS (0 errors)
+  uv run --locked pytest clients/agent/tests/test_seats_view.py                          PASS 11 passed
+  MINEWORLD_BIN=<recording binary> uv run --locked pytest clients/agent -m "not real_server"
+                                                                                         PASS 308 passed, 1 skipped
+  mutations X-d-5, X-d-6: each RED as named in C1's validation, reverted (cmp equal), GREEN
+  fixtures: recorded 2026-11-29 by fixtures/record_seats.py; provenance and hashes in fixtures/SOURCE.md
+```
 
 ## 14. Operator questions (each with a recommended answer)
 
