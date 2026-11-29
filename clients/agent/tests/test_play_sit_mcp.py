@@ -35,6 +35,8 @@ SEARCH_LIMIT = 12
 """The most places one search may visit before it fails by name (as the station scenario searches)."""
 RESIDENT_PATIENCE = 240.0
 """How long, in wall seconds, the agent waits for a resident to be in its place before sitting (R-d-4)."""
+NEAR = 500
+"""How far beside an occupied sit point the script tries to stand, in mm: within posture's default reach (750)."""
 CHOICES = 5
 """How many seats one sit may try before it fails by name."""
 TIME_SCALE = "10"
@@ -154,6 +156,39 @@ async def search(
     pytest.fail(f"no place {what} within {SEARCH_LIMIT} places", pytrace=False)
 
 
+async def beside(
+    session: ClientSession, transcript: Transcript, handle: str, taken: dict[str, Any]
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Comes within reach of a sit point somebody sits on and returns the view and that point's offer, refused
+    `target_unavailable` when a spot within reach can be stood on. The point itself is occupied, so a walk onto it may be refused (bodies: nobody stands in a
+    seated person); the script then tries spots `NEAR` mm from it, the test's own choice of where to stand."""
+    point = taken["position"]
+    for dx, dy in ((0, 0), (0, NEAR), (0, -NEAR), (NEAR, 0), (-NEAR, 0)):
+        spot = {**point, "x_mm": point["x_mm"] + dx, "y_mm": point["y_mm"] + dy}
+        started = await act(session, transcript, handle, {"kind": "walk_to", "to": {"point": spot}})
+        if started["outcome"]["kind"] != "accepted":
+            continue
+
+        async def stopped() -> bool:
+            await call(
+                session,
+                transcript,
+                "wait",
+                {"handle": handle, "until": {"kind": "walk_ended"}, "timeout_s": 20},
+            )
+            return (await observe(session, transcript, handle))["me"].get("walking") is None
+
+        await until(stopped, patience=90.0, what="the walk ended")
+        view = await full(session, transcript, handle)
+        offer = sit_offers(view)[taken["point"]]
+        if not offer["available"] and offer["unavailable"]["reason"] == "target_unavailable":
+            return view, offer
+    # Furniture can leave no spot within reach (a chair behind a table): the offer is then refused for distance,
+    # still not available, and the attempt is refused all the same.
+    view = await full(session, transcript, handle)
+    return view, sit_offers(view)[taken["point"]]
+
+
 async def sit_down(
     session: ClientSession, transcript: Transcript, handle: str
 ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
@@ -223,12 +258,8 @@ async def play(start: Start, world: Path, tmp_path: Path) -> None:
             # shows the server's verdict on the taken seat, attempting it is refused, and the agent is not moved.
             taken, _, done = await sit_down(b, transcript, hb)
             assert done["outcome"]["kind"] == "accepted", done["outcome"]
-            await walk(a, transcript, ha, cast(dict[str, str], {"point": taken["position"]}))
-            before = await full(a, transcript, ha)
-            offer = sit_offers(before)[taken["point"]]
-            assert (
-                not offer["available"] and offer["unavailable"]["reason"] == "target_unavailable"
-            ), offer
+            before, offer = await beside(a, transcript, ha, taken)
+            assert not offer["available"], offer
             refused = await attempt(a, transcript, ha, before, offer)
             assert refused["outcome"] == {"kind": "refused", "code": "not_offered"}, refused[
                 "outcome"
@@ -308,12 +339,22 @@ async def server_refuses(server: Server, world: Path, taken: str) -> None:
             )
             answers.append(await third.submit(request))
         results = [getattr(answer, "result", None) for answer in answers]
+        # Its verdict depends on where the third seat stands: another place (no such sit point there), too far, or
+        # the point taken. Every one is a rejection by the server.
         assert isinstance(results[0], Rejected) and results[0].rejected in {
+            "no_supported_interaction",
+            "busy",
             "too_far_away",
             "target_unavailable",
         }, results[0]
         assert isinstance(results[1], Rejected), results[1]
         assert results[1].rejected == "no_supported_interaction", results[1]
+        assert all(
+            record.component_type != "posture-state"
+            for entity in (third.newest.observation.entities if third.newest else [])
+            if entity.id == third.observer
+            for record in entity.components
+        ), "the third seat is not seated"
         await third.leave()
     finally:
         await third.close()

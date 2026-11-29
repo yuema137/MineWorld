@@ -527,7 +527,20 @@ E-d2-2  C2, working tree on 14c107ef, macOS; MINEWORLD_BIN = the recording binar
   offers were past the first page of offers -> the script now joins every page of offers and seats; (3) the
   renamed Lakeside run found its chosen chair taken on arrival -> re-choose (D-d2-7).
   AC-d-9: git diff --stat origin/main -- mcp_server.py player.py                           PASS (empty)
-  CI real_server on the exact head: pending (recorded at handoff)
+  CI real_server on the exact head: SKIPPED by the PR profile (impact selection, deferred); see E-d2-3
+
+E-d2-3  review fixes (sit-point terms, server refusal, worst case), macOS, a CLEAN debug build of this head
+        (cargo build -p mineworld-cli at 9628971f into _targets/s34d2; no uncommitted change anywhere;
+        server/systems/cognition identical to origin/main @ 73e0f91a)
+  MINEWORLD_BIN=<clean> uv run --locked pytest clients/agent  (every test, real_server included)
+      on 9628971f: 337 passed, 1 skipped, 1 FAILED (Lakeside: the third seat stood in another place, so the
+      server answered no_supported_interaction for the taken key, a rejection the test had not listed)
+  then, with the test fixed (any server rejection; "busy" when the third seat is walking; the approach to the
+  taken point tries spots 500 mm beside it, since a walk onto an occupied point is refused precondition_failed
+  by bodies, and falls back to the distance verdict when furniture leaves no spot within reach):
+  test_play_sit_mcp.py + test_sit_points_view.py                                            PASS 18 passed, twice
+  worst case (512 sit points, 512 sit offers, 30 more people): 45 pages, largest 8 161 of 8 192 bytes
+  ruff, ruff format, pyright (strict)                                                       PASS
 ```
 
 ## 14. Operator questions (each with a recommended answer)
