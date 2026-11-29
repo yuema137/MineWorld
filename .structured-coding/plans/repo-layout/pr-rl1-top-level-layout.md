@@ -509,6 +509,47 @@ MERGE:                  operator authorization only
 | V-1 … V-12 | — | — |
 | LLM review C1 / C2 (findings, dispositions) | — | — |
 
+### 10.1 Pre-window dry run (2026-11-28; coordinator-directed, nothing moved on any pushed branch)
+
+`scripts/relayout.py` is committed ahead of the quiet window, on branch `tools/relayout-script`, by itself.
+The design put it in C1; landing it early only adds the tool, which is inert until `--move` runs. That is
+a bounded scheduling change: the move, the docs of C1 and C2 are unchanged and still land in the window.
+
+**Base.** origin/main `7cd6c728`.
+
+**Dry run.** A throwaway local branch, `scratch/relayout-dry-run`, at the tool's head `912aa8af`, ran
+`python3 scripts/relayout.py --move`. It was never pushed and has been deleted.
+
+**Tool.** One path map (§1.4).
+- The rewrite kinds are K-1 to K-8. Relative literals are re-resolved from the directory they are
+  relative to: the crate root beside `CARGO_MANIFEST_DIR`, the Godot project for `.gd`, otherwise the
+  file's own directory. A token is rewritten only if it named an existing path before the move.
+- The preserve list is P-1 to P-4. The P-1 markers are inserted by `--move`.
+- Two reviewed patches: K-9 (Q-RL-8 A: `FRAMEWORK_DEPTH = 2`, its doc comments, A-RL-3's test cases in
+  `identity.rs`) and the launchers' root (`$here/..`).
+- Self-test: 28/28 cases, one positive and one negative per class, each re-run to prove idempotence.
+
+| Check | Result |
+| --- | --- |
+| Moves | 7 crates → `crates/`; 3 launchers → `bin/` (all `100755`); `packaging/` → `scripts/bundle/` |
+| Rewrites | 698 references in 562 files (design estimate ~720) |
+| Root shape | 30 visible entries; 29 after C2 retires `spike/` (A-RL-1 holds at C2) |
+| V-2 `--check` | 0 rewrites remain (idempotent) — **PASS** |
+| V-10 `--exists` | 0 literals that resolved before the move resolve nowhere — **PASS** |
+| V-1 `cargo metadata` normalised (`--normalise-metadata`) | identical; `Cargo.lock` byte-identical — **PASS** |
+| `cargo check --workspace --all-targets` | exit 0 — **PASS** |
+| Targeted tests, base vs head (`--no-fail-fast`) | packages, worldpack, server, attributes-model, authoring, persistence, contracts, kernel: 81 binaries, 633 passed, 0 failed, both; acceptance `ac1_composability`, `precursor_vocabulary`, `package_sources`, `client_text`, `configuration_vocabulary`, `seam_vocabulary`: 6 binaries, 42 passed, both; `SKIPPED:` 0 and 0 — **PASS** |
+| CLI K-4 sites (`client_depiction`, `client_far_field`, `request_rate_2d`) | 12 tests, all `#[ignore]` in a plain run, at base and head — **INCONCLUSIVE** locally; covered by V-3 in CI |
+| A-RL-3 / I-RL-3: System Packs still bundled | `identity.rs` at depth two passes; `mineworld validate` and a 1-day `run` of `worlds/market-town` and `worlds/lakeside` (with the `--packs entities --packs presentation/mineworld-default` the launchers pass, as at base) succeed: no `ThirdPartyNotRequired` — **PASS** |
+| V-5 links | 278 relative Markdown links unresolved at base, 278 at head, none new after path mapping — **PASS** (the 278 are pre-existing, mostly patterns and anchors) |
+| V-4 scanners | `check_secrets`, `check_client_rules` exit 0 at both; `ci_changes --self-test` 44/44 at both; `check_scratch` exits 2 (usage) at both. The scanned-set comparison and the synthetic all-files diff were **not run** (left for the window). |
+| Over-match found and fixed | `ac1_composability.rs::a_dev_edge_is_no_linked_path_but_is_still_a_dependent` derives `(persistence/)` from a synthetic `cargo metadata` fixture (`/r/persistence/…`). It is added to P-1's marked sites as a P-1-kind literal (§8 bounded correction). |
+| Tool bugs found and fixed | a token appearing twice on one line was rewritten twice; `--exists` read plans; P-1 marking skipped a second site in the same file |
+
+**Not done in the dry run, by design:** C1's docs (ARCHITECTURE §14, the layout record, `ARC-54` note,
+MODULE_SPEC §3.2, README, CLAUDE.md §1); C2 (`--stage spike` exists but was not exercised); V-3, V-6 to
+V-9 and V-11 (CI and the three-OS release dry run, at the window).
+
 ---
 
 ## 11. Risks and red-team trace
