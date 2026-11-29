@@ -1,7 +1,7 @@
 # PR ON-c1 — Setting far fields: a reviewed set a new world picks, and guide chapter 06 made playable
 
 **Lifecycle:** `DRAFT — FREEZE-READY` (2026-11-28; revised the same day after the red team's FREEZE-AFTER-FIXES review,
-`_reviews/design-on-c1.md`, F1–F9 applied). Not frozen; nothing here authorizes implementation.
+`_reviews/design-on-c1.md`, F1–F9 applied; round 2, N1–N4 applied). Not frozen; nothing here authorizes implementation.
 **Parent:** [`step-01-brief-to-playable-world.md`](step-01-brief-to-playable-world.md) — QON-4, §9 row ON-c (this is
 the first slice of ON-c; the rest of ON-c is listed in §2.3 as later PRs). **Issue:** #585 (guide ch. 06.3: the 2D
 client refuses the Corner Shop). **Found by:** S25 PR 25g's cold-start check (#570, run `46127041129`, F-25g-8).
@@ -206,11 +206,15 @@ mineworld far-field --list
   `packs validate` accepts for that dimension.
 - Validates what it wrote with the same code as `packs validate` (style manifest, then `far_field::check_pack`) before
   reporting success.
-- **Reach (red team F3):** if the world declares place geometry (`place-shape`), the command computes the world's
-  radius from the origin. It **refuses** when any place lies beyond the setting's `reach_m` (exit 2, naming the place
-  and both distances). With no geometry it prints the setting's largest world radius and says it could not check.
-  A general `reach_m`-versus-world check in `mineworld validate` is filed as an issue for the far-field owner, not
-  done here.
+- **Reach (red team F3, revised by N1):** the command does **not** compute where the world's places lie. Where
+  places sit relative to one another is presentation: clients glue frames at passages (`ARC-45` point 1, `ARC-52`).
+  The two dimensions also measure from different origins: 3D from the street centre, 2D from the hub's extent
+  centre. A CLI copy of that layout rule would drift from the clients'.
+
+  The command prints the setting's `reach_m` (2D and 3D) and the largest world radius `SETTING.md` states. It says
+  the reach is not checked against the world. A layout-free check (a lower bound along passages, owned with the
+  semantic layout) is filed as an issue for the far-field owner. Until it exists, the §4.5 stills ("no gap or wall at
+  any extreme") are the evidence for a given world.
 - Prints, with absolute paths:
   `wrote /abs/DIR/2D and /abs/DIR/3D: the <s> setting (<place>) around world key <id>; open the clients with --world-key=<id> --far-field=/abs/DIR/2D (2D) or /abs/DIR/3D (3D)`.
 - **Refuses**, exit 2, naming the cause:
@@ -234,8 +238,14 @@ That is a world whose settlement wants its own station or landmark in the far fi
   for the probes (documented).
 - **3D massing caps for a plain-drawn world (red team F3).** Today ring roofs are capped only against `protected_eyes`
   from a depiction (`far_field_view.gd:123-139, 796-802`). A world with no depiction gets uncapped massing. C3 adds
-  protected eyes for plain drawing: each disclosed place's centre at the eye height the client already uses for the
-  player, 1.6 m. The cap then works as it does for the slice. The §4.5 stills check that no roof hides the silhouette.
+  protected eyes for plain drawing, **fixed when the ring is built** (red team N2). A plain world discloses a place
+  only once it has been stood in (`ARC-52`), so "each disclosed place" would grow during play. The eyes are:
+  - the entry place's centre;
+  - the ring's inner edge at `reach_m` on each 45° bearing;
+
+  all at 1.6 m, the eye height the client already uses for the player. They are known without any disclosure, and
+  the ring is never rebuilt. The §4.5 stills check that no roof hides the silhouette. C3's review checks that the
+  massing does not change while walking.
 - **Path resolution (red team F4):** `--far-field=` takes an absolute path or a path **relative to the caller's
   working directory**. The launchers resolve it to an absolute path *before* they change into the checkout, and pass
   the absolute path to Godot. A missing directory is refused before Godot starts:
@@ -286,8 +296,12 @@ That is a world whose settlement wants its own station or landmark in the far fi
 before anything is measured (red team F6). They are taken for each setting (`coast`, `lake-hills`) on the Corner Shop
 with `--far-field`, and **the same shots of the source world** (`social-cafe`, `lakeside`):
 
-- **Lighting:** one fixed sun for every shot of a pair: the same `WorldTime`, 10:00 on day 1, passed to both clients.
-  One dusk pair (18:30) for `coast`, because the sea horizon reads differently then.
+- **Lighting (revised by N3):** use what exists, with no new flag.
+  - 3D pairs: the slice's existing `--sun=fixed` (`mineworld-slice:57`, the ARC-13 golden hour), identical for
+    source and candidate.
+  - 2D pairs: the 2D client's default lighting.
+  - A dusk pair is optional, and only when both worlds include the `calendar` pack. The Corner Shop does not, so it
+    is not part of acceptance.
 - **2D:** `mineworld-2d --drive=farfield --capture` at the four reachable extremes (the clear-colour rule,
   `clients/2d/PRESENTATION.md` §8).
 - **3D:** `mineworld-slice --farfield-shots`:
@@ -357,8 +371,9 @@ draft.
   - `corner-shop --setting coast` writes both packs (`pack.yaml` with `authors`, `manifest.yaml`, `far_field/`,
     `SETTING.md`);
   - `mineworld packs validate` accepts each, as is (F1);
-  - **world-aware:** with the generated 3D pack placed in a pack root that the world `requires`,
-    `mineworld validate corner-shop` passes, so no `FAR_FIELD_SLOT` for `settlement: kind: none` (F2);
+  - **world-aware:** on a scratch **copy** of the world, edited to `requires:` the generated 3D pack, which is placed
+    in a pack root. `mineworld validate` passes, so there is no `FAR_FIELD_SLOT` for `settlement: kind: none` (F2).
+    The repository's world files are untouched (AC-OC1-3; N4);
   - `scope.world` = `corner-shop`; sources carry the note; slots are `unplaced`;
   - the printed paths are absolute; `--list` prints the reach and the largest radius.
 - [ ] Validation, negative cases:
@@ -366,7 +381,7 @@ draft.
   - missing world;
   - existing file without `--force`;
   - a world with slots, refused by name;
-  - a world with a place beyond `reach_m`, refused naming the place and both distances;
+  - the reach line is printed, with "not checked against the world" (N1);
   - `id` ≠ folder name, which warns.
 - [ ] Review: no path is written outside `--into`; exit codes match the CLI's convention.
 
@@ -478,9 +493,9 @@ POST-MERGE SYNC OWNER:     the coordinator (step-01 and the progress page); this
 | Q-OC-4 | Command name `mineworld far-field <world> --setting <s> --into <dir>`? | **Yes.** It names what it writes; `mineworld create --presentation` (the step's wording) is kept for ON-c3's full world-local pack. 建议：用 `mineworld far-field`。 |
 | Q-OC-5 | Embed the settings in the binary? | **Yes.** It works the same in the clone and the bundle; a release pins the reviewed set. 建议：嵌入二进制。 |
 | Q-OC-6 | Should the review stills (§4.5) gate merge? | **Yes.** They are put on the progress page, and the operator judges both settings before merge. 建议：要，合并前看图。 |
-| Q-OC-7 | Implementer. Two standing rulings bear on this: `CLAUDE.md` §3.4 (2026-11-23: delegated agents use GPT-6.1 Sol, medium) and the later operator memory "design on Opus, implement on Haiku". Which governs this PR? | **Follow the later ruling.** Haiku implements against this frozen design, with an Opus reviewer for C2–C3 (CLI, two clients, the eye caps). If §3.4 still governs, say so and the dispatch follows it. 建议：按较新的“Opus 设计、Haiku 实现”，C2–C3 由 Opus 复核。 |
+| Q-OC-7 | Implementer. Two standing rulings bear on this: `CLAUDE.md` §3.4 (2026-11-23: delegated agents use GPT-6.1 Sol, medium) and the later operator memory "design on Opus, implement on Haiku". Which governs this PR? | **Follow the later ruling.** Haiku implements against this frozen design, with an Opus reviewer for C2–C3 (CLI, two clients, the eye caps). If §3.4 still governs, say so and the dispatch follows it. Whichever is chosen is recorded in `CLAUDE.md` §3.4 or as a dated note there, so the tracked text and the ruling agree (N4). 建议：按较新的“Opus 设计、Haiku 实现”，C2–C3 由 Opus 复核。 |
 | Q-OC-8 | The output is a minimal valid Presentation Pack (with `manifest.yaml` and `authors`, setting recorded in `SETTING.md`), not a new directory type (F1)? | **Yes.** `packs validate` accepts it as it is today, with no new validator. 建议：生成最小的合法 Presentation Pack。 |
-| Q-OC-9 | Settings store every slot as `unplaced` (F2), and the 3D client protects eyes at plain-drawn places (F3)? | **Yes to both.** Otherwise a hole would point at a station that does not exist, and uncapped roofs could hide the silhouette. 建议：两项都要。 |
+| Q-OC-9 | Settings store every slot as `unplaced` (F2), and the 3D client protects a fixed set of eyes for plain-drawn worlds (entry place and the ring's inner edge, F3/N2)? The reach is printed, not refused (N1)? | **Yes to both.** Otherwise a hole would point at a station that does not exist, and uncapped roofs could hide the silhouette. 建议：两项都要。 |
 
 ## 10. Evidence ledger
 
