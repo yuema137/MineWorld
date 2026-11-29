@@ -15,7 +15,8 @@ Start condition:        R-a merged (`scripts/package.py`, export presets); S32-h
 Execution contract:     §12
 Implementer:            Haiku-class from this commit plan (step-33 §12.1); the perf session and the walk are the
                         operator's
-Lifecycle:              DESIGN FROZEN 2026-10-19
+Lifecycle:              DESIGN FROZEN 2026-10-19; AMENDMENT 1 PROPOSED 2026-11-28 (§16), awaiting review — no
+                        implementation until it is accepted
 ```
 
 **Effort:** `mvp0`, release-blocking · **Step:** [`step-33-lakeside-3d.md`](step-33-lakeside-3d.md) §§1 (outcomes
@@ -284,3 +285,80 @@ Mutations: M-j-1, X-5 (none run yet). Findings: F-S33j-1…F-S33j-3.
 
 **Design review (2026-10-18).** One independent Opus reviewer, verdict REQUEST CHANGES overall, no finding on this
 file; R-a's anchors confirmed.
+
+---
+
+## 16. Amendment 1 — decoupled from S32-h, re-based on the data-drawn Lakeside (PROPOSED 2026-11-28)
+
+**Status:** proposed by the implementation session, **awaiting the coordinator's review and, where marked, the
+operator's**. §§0–15 stay visible as frozen. Where this section and §§1–14 differ, this section is the proposal and
+nothing is implemented until it is accepted.
+
+### 16.1 The ruling recorded
+
+Operator, 2026-11-28 (relayed by the coordinator), quoted: **"8A"**. That is ready-queue
+(`_planning/ready-queue-20261127.md`) question 6, answered with its recommendation: "decouple. S33-j measures the
+shipped cast as it is; S32 becomes post-MVP unless the operator says otherwise." S32-h is therefore removed from the
+start condition. The cast is measured as shipped and not packed by this PR.
+
+### 16.2 What the decoupling alone removes
+
+Only AC-j-1's second clause, "`3d.pck` within its ruled limit". That clause depends on the cast's packing (A-4: the
+3D export was already over its limit, and S32-h was to repack the cast). Under the ruling, the clause becomes
+**recorded, not gated**: C3 prints `3d.pck`'s measured size beside its ruled limit. Every other part of §2.1 is
+independent of S32-h.
+
+### 16.3 Why the rest cannot be implemented as frozen (material; audit at `origin/main @ 35111b0e`)
+
+| # | The frozen premise | Repository truth now | Effect |
+| --- | --- | --- | --- |
+| M-1 | Lakeside's look is a bespoke script, `scripts/worlds/lakeside/` (S33-c §5.3, R-S33j-c-1). The export moves it into `3d-lakeside.pck`. | Lakeside is drawn **from data**: `presentation/mineworld-default/3D/depictions/lakeside.yaml` (41 KB), `sit_points/lakeside.yaml`, `far_field/lakeside.yaml`, read by the generic builders (`ARC-177`, 16f-c). No `scripts/depictions/lakeside/` exists. `ARC-146`'s note of 2026-10-21 says it directly: "a world drawn from data never needs a `.pck` … S33-j's split concerns only the worlds that still have a bespoke script". | §2.1 items 1–2 (a `world-lakeside` preset, `--export-pack`, `3d-lakeside.pck`) have nothing to package. Q-S33j-1 and `ARC-176` are moot. |
+| M-2 | Without the file, 3D `lakeside` **refuses** `PRESENTATION_WORLD_MISSING` (AC-S33-4 row 4, I-j-4 "no fallback depiction"). | The operator's Q-16f-1 (A), recorded in `ARC-52` point 5 and `ARC-146`'s 2026-10-20 note, replaced the refusal: a world key with no depiction is **drawn plainly** from the server's disclosure (`SlicePlainDepiction`). The refusal remains only for a key that is not a world key (`registry.gd:18–24`). | §5.3 row 4 and I-j-4 contradict a later operator ruling. |
+| M-3 | The release bundle already carries the Lakeside world. | `scripts/package.py:70` `WORLDS = ("social-cafe", "market-town", "bodies-yard")`. The **Lakeside world pack is not in the bundle**. Its 3D data already ships, because `PACK_3D_PARTS` copies every `depictions/`, `sit_points/` and `far_field/` file. | A player of the release cannot host Lakeside. This is the real packaging gap. |
+
+### 16.4 Proposed revised scope (replaces §2.1 items 1–3 and 6; items 4, 5 and 7 stay)
+
+1. **Ship Lakeside in the bundle.** Add `lakeside` to `package.py`'s `WORLDS`, the bundle's list of shipped worlds;
+   this is release content, not packaging logic. Lakeside's world pack is 35 KB. Its 3D data already ships.
+   **Operator question Q-S33j-2:** does the release ship Lakeside as a playable world? *Recommendation:* yes; it is
+   step-33's outcome 7.
+2. **Size gate, reinterpreted for data.** Lakeside's own footprint in the bundle is its world pack plus the
+   Presentation Pack files that only Lakeside uses. C0 lists them: the depiction's referenced assets, minus those
+   another shipped world also references. The gate is ≤ 16 MB, the target ≤ 12 MB, the step §8.2 numbers. A
+   `package.py` check computes it from the depiction files, so no world key is written in code (I-j-2 holds).
+   `3d.pck` is recorded only (§16.2).
+3. **The removal test (X-5) under ARC-52 point 5.** `tools/cli/tests/lakeside_removal.rs` (`#[ignore]`, nightly,
+   three OSes), on the packaged bundle:
+   - (1) the headless `lakeside` digest is equal with and without Lakeside's Presentation Pack files;
+   - (2) 2D `lakeside` passes with and without them;
+   - (3) 3D `social-cafe` passes without them;
+   - (4) **3D `lakeside` without them is drawn plainly** (the start line names "the world's disclosure … drawn
+     plainly"), with no crash and no other world's depiction;
+   - (5) with them, `--link` passes.
+
+   Row 4 replaces "refuses by name" and follows the later ruling (M-2). I-j-4 becomes "no other world's depiction
+   is ever drawn for Lakeside".
+4. **Records.** No `ARC-176`. A dated note in `ARC-146` says S33-j shipped no `.pck`, because Lakeside is
+   data-drawn, and names the gate of item 2. `docs/MODULE_SPEC.md` §6 is checked against `ARC-177`.
+5. **Unchanged:** the perf session (AC-j-4) and the walk (AC-j-5) for the operator, §5.4.
+
+### 16.5 Revised acceptance (replaces AC-j-1 … AC-j-3)
+
+| ID | Criterion |
+| --- | --- |
+| AC-j-1′ | Lakeside's bundle footprint (item 2) ≤ 16 MB on the macOS, Linux and Windows bundles. `3d.pck`'s size is printed beside its ruled limit, recorded only (§16.2). |
+| AC-j-2′ | §16.4 item 3's five rows pass on three OSes. |
+| AC-j-3′ | Mutation: drop `lakeside` from `WORLDS` → a bundle content check fails, naming `worlds/lakeside`. Mutation: an asset only Lakeside references is counted twice → the footprint check fails. |
+
+AC-j-4 and AC-j-5 are unchanged.
+
+### 16.6 Revised commit plan (replaces §9 C1–C4)
+
+C0 base and audit (the footprint list) · C1 `WORLDS` and the footprint gate in `package.py`, with its self-test ·
+C2 `lakeside_removal.rs` · C3 the operator's items (§5.4) · C4 records (§16.4 item 4) · C5 close-out (`full-ci`).
+Size: ≈ +60 lines of Python and ≈ +250 lines of test.
+
+### 16.7 What the implementation session did instead of implementing
+
+Nothing outside this document changed. It stops here for review (the coordinator's instruction: "if … the decoupled
+scope changes the design materially, write the smallest amendment and stop").
