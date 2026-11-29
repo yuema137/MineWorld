@@ -15,14 +15,22 @@ First pre-alpha. Packaged clients for macOS, Windows and Linux are not yet publi
 - Food energy: a world may choose `hunger_model: food-energy`, so hunger is a kcal reserve (2000 kcal per world
   day by default, configurable per world and per actor class) that food refills by its kcal per serving
   (#555).
+- A world may state the time of day it begins, `begins: "HH:MM"` in `world.yaml`; Market Town, Social Café and
+  Lakeside now begin at 07:00, with residents rested and ready for breakfast. A save keeps the start it was
+  created with (#564).
 
 ### Changed
 
+- On macOS the packaged clients render through Vulkan (MoltenVK) instead of Godot's Metal driver. A first
+  launch with a cold shader cache now reaches the 3D first view in about 47 s instead of about 164 s; the
+  picture is unchanged (`DEP-164`, #569).
 - The packaged 2D launcher plays Market Town as the visitor instead of Carol. An existing 2D save resumes with
   Carol driven by the town; `seat = "carol"` in `runtime/launch.toml` keeps playing her. A packaged 2D or 3D
   run started alone is now a single-player (`--solo`) world. 2D + 3D and smoke runs are not. Smoke checks
   ignore `launch.toml`. 3D and 2D + 3D stay on Social Café until the packaged 3D Market Town timing passes
   (#561).
+- Walkers plan their route round seated people instead of being stopped short at them stride after stride;
+  saves of worlds with bodies made by earlier builds no longer load (bodies version 9) (S34-b A1).
 - Saves of worlds with bodies made by earlier builds no longer load: bodies is now version 8, and a version-7 save is
   refused by name. Keep the previous build to play them (#557).
 - Saves of worlds that enable `needs` made by earlier builds no longer load: keep the previous build to play
