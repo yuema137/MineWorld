@@ -73,6 +73,7 @@ mod perceived;
 mod reference;
 mod run;
 mod serve;
+mod sit_points;
 
 // Where `run` and `replay` find it since it moved beside `persisted` (step-12 D-SD1).
 pub(crate) use serve::saved_genesis;
@@ -296,6 +297,30 @@ enum Subcommand {
     Packs {
         #[command(subcommand)]
         command: PacksCommand,
+    },
+    /// Write, check or print a place's sit points from its own furniture and the seating catalogue
+    /// (S34-c3). Touches only the generated section of a place file; refuses a hand-authored one.
+    #[command(group(clap::ArgGroup::new("mode").required(true).args(["write", "check", "print"])))]
+    SitPoints {
+        /// The World Pack directory.
+        world: PathBuf,
+        /// Only these places (repeatable); every place when absent.
+        #[arg(long, value_name = "KEY", value_parser = seat)]
+        place: Vec<EntityKey>,
+        /// A seating catalogue whose rows add kinds or replace the shipped ones by kind.
+        #[arg(long, value_name = "FILE")]
+        seating: Option<PathBuf>,
+        /// Replace each generated section, or add one to a place with seats and none.
+        #[arg(long)]
+        write: bool,
+        /// Regenerate every generated section; exit 1 naming each place and key that differs.
+        #[arg(long)]
+        check: bool,
+        /// Print each place's generated section and its dropped seats; write nothing.
+        #[arg(long)]
+        print: bool,
+        #[command(flatten)]
+        packs: PackDirs,
     },
     /// Write the configuration reference generated from this build's code — every field a World
     /// Pack's files may set — or check a directory against it (ARC-90). Loads no world.
@@ -734,6 +759,30 @@ async fn main() -> ExitCode {
                 .roots()
                 .and_then(|roots| packs::resolve(&world, &roots)),
         },
+        Subcommand::SitPoints {
+            world,
+            place,
+            seating,
+            write,
+            check,
+            print: _,
+            packs,
+        } => packs.roots().and_then(|roots| {
+            let mode = if write {
+                sit_points::Mode::Write
+            } else if check {
+                sit_points::Mode::Check
+            } else {
+                sit_points::Mode::Print
+            };
+            sit_points::sit_points(&sit_points::Request {
+                world: &world,
+                roots: &roots,
+                places: &place,
+                seating: seating.as_deref(),
+                mode,
+            })
+        }),
         Subcommand::Reference { out, check } => {
             let target = match (out, check) {
                 (Some(dir), _) => reference::Target::Out(dir),

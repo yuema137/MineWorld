@@ -513,7 +513,42 @@ Escalate:               any change to dispatch, disclosure or SystemVersion; a d
 
 ## 13. Evidence ledger
 
-(empty until implementation)
+Branch `mvp0/pr-s34c3`, worktree `/Users/yuema137/mineworld-worktrees/impl-s34c3`, base `origin/main @ 45b6a49f`
+(#584). Dispatched 2026-11-29 by the coordinator: "the S34-c3 generator half … generator code + tests now; hold
+the data/baseline commit (Market Town/Social Café goldens) until FE-b and N2 merge".
+
+**Sequencing deviation (bounded; the dispatch's gate).** This branch carries C1 (cap and nearby offers) and C2
+(generator, catalogue, subcommand). C3's data (the halls' generated sections), its drift check (`worlds.rs`
+check 4) and hall scenario (`shipped.rs`), and C4's baselines are **held** until FE-b and N2 have merged, because
+they re-record the Social Café and Market Town goldens those lanes also move. C1 alone moves no golden: the rule
+and motivated controllers draw only from *available* complete offers, and a point beyond 5 m is never available
+(reach ≤ 1 500 mm), so their pools, draws and facts are unchanged; every existing posture test passes unchanged.
+
+**C1 evidence (working tree on 45b6a49f, macOS).**
+
+```text
+cargo test -p mineworld-posture (every target)                          PASS (incl. section 9, offers_nearby 3)
+X-c3-1 drop the radius filter                -> offers_nearby: 2 FAILED     (reverted, cmp equal)
+X-c3-2 OFFER_RADIUS 1 000 mm                 -> E0080 compile-time assertion (reverted)
+X-c3-3 radius from the place's origin       -> offers_nearby: 2 FAILED     (reverted)
+X-c3-5 SIT_POINTS_MAX back to 64              -> offers_nearby and section FAILED, "at most 64 … lists 512"
+X-c3-4 (distance order)                       NOT RUN; the exact key-order list assert in offers_nearby owns it
+```
+
+**C2 evidence.**
+
+```text
+cargo test -p mineworld-posture --test generate                          PASS 5 (200 seeded places)
+X-c3-6 offset 250 instead of PERSON_RADIUS + GAP  -> generate: 3 FAILED   (reverted, cmp equal)
+X-c3-7 doorways ignored                            -> generate: 1 FAILED
+X-c3-10 n = floor(L/pitch) − 1                      -> generate: 4 FAILED
+X-c3-8 (a kind compared in code): owned by renaming_keys_and_kinds_changes_only_keys_and_groups; not planted
+cargo test -p mineworld-cli --test sit_points_cli                         (pending, recorded below)
+```
+
+Finding: in key order `bench.w.0.10` follows `bench.w.0.1` (string order); the generator keeps
+`<furnishing>.<i>` as §5.3 fixes, and tests compare positions, not the key order of seats.
+
 
 ## 14. Operator questions (each with a recommendation)
 

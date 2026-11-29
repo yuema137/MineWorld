@@ -1,0 +1,14 @@
+# The seating catalogue (S34-c3 SD-c3-4, Q-S34c3-5): which furnishing kinds are seats, and how a seat is laid
+# out on them. Read only by `mineworld sit-points`, which writes a place's `sit-points:` section from its own
+# `body: furnishings`; never read by the server. A kind not listed here is not a seat.
+#
+#   kind    a furnishing kind, as bodies' `furnishings` name it
+#   form    bench: people sit side by side along the front face (the only form, Q-S34c3-6)
+#   pitch   millimetres per person along the front, 510 to 1200; 600 when absent (SD-c-2, Q-S34c3-4)
+#
+# A world that brings its own kinds passes its own file with `--seating FILE`; its rows add kinds or replace
+# these by kind.
+- { kind: bench.station, form: bench }
+- { kind: bench.platform, form: bench }
+- { kind: bench.pier, form: bench }
+- { kind: bench.park, form: bench }
