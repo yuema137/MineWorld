@@ -248,20 +248,31 @@ class Pending:
         """Runs the consult on `current`, abandoning it (cancelled, `None`) as soon as a person's newer words wait in the
         slot and would supersede it: `current` is not someone's words, or is older words of the same speaker. The
         player's line then gets the model next instead of queueing behind an answer that would be dropped (red team
-        #565, gate 2). Another speaker's line waits its turn. A started model call is charged on cancellation (C1)."""
+        #565, gate 2). Another speaker's line waits its turn. A started model call is charged on cancellation (C1).
+
+        Cancelled itself (a stop, D-P6-43), it cancels and awaits the consult before re-raising, so no consult outlives
+        its seat (red team, gate 3: an orphan ran on after the stop and its started call went uncharged)."""
         task = asyncio.ensure_future(consult)
-        while True:
-            if self._preempts(current):
-                self.preempted += 1
-                task.cancel()
-                await asyncio.gather(task, return_exceptions=True)
-                return None
-            self._changed.clear()
-            changed = asyncio.ensure_future(self._changed.wait())
-            await asyncio.wait({task, changed}, return_when=asyncio.FIRST_COMPLETED)
-            if task.done():
+        changed: asyncio.Future[Any] | None = None
+        try:
+            while True:
+                if self._preempts(current):
+                    self.preempted += 1
+                    task.cancel()
+                    await asyncio.gather(task, return_exceptions=True)
+                    return None
+                self._changed.clear()
+                changed = asyncio.ensure_future(self._changed.wait())
+                await asyncio.wait({task, changed}, return_when=asyncio.FIRST_COMPLETED)
+                if task.done():
+                    return task.result()
+        except asyncio.CancelledError:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+            raise
+        finally:
+            if changed is not None:
                 changed.cancel()
-                return task.result()
 
     def counts(self) -> dict[str, int]:
         """The slot's counters, as the decision log names them."""
