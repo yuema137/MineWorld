@@ -1,0 +1,59 @@
+# Scratch only (#609): which merge between 10-26 (30021293, last pass) and 10-27 (7525d49c) makes the 3D
+# slice's landmark mode hang on exit under lavapipe. Every candidate in parallel; each job imports the
+# candidate's 3D client and runs scripts/ff609/probe.sh against it. Never merged.
+name: ff609-bisect
+on: push
+permissions:
+  contents: read
+jobs:
+  probe:
+    name: probe ${{ matrix.sha }}
+    strategy:
+      fail-fast: false
+      matrix:
+        sha:
+          - 30021293890812e82eed5ee8acde82743250435f
+          - e0e2ba79aff90051953ebde817333da1dcd98af0
+          - bf38faebe1eb32f6311e4e41d6efe06f89879abc
+          - 8be7b293488b85be78758e0bbca156e883097442
+          - 882c3f59d83113fa8f2effe3659f9fde182bd107
+          - a23e73d79f6bc5502892f0638745ad713332b436
+          - 474d8bb80bb31ef725324c2d926100c30bdeec06
+          - 35ee888908ed28d708acec54d6c92d45294290db
+          - 4f576cd1292d0591b8971d7fb9b339a391ff2121
+          - c5a28dfcb9806de7d552fcd13367d679fd457609
+          - ec41b5f8c9f84bcaab3967c5e94fddcc425e376e
+          - 8478dc0e8ed56615caba45091de449e4be6d9803
+          - 43679f440317129ac3c8f95bd20545a527c84a6c
+          - f4804420a441bd2ed1295e094c020d76d7c87976
+          - b6be8230766cd971bdeb46e4b4b28b418bc78a05
+          - 4e20b342c6e7fc9f3a0200644b9203eab96fa47e
+          - b802154185488f79411db2b30a4dae9d02b806c4
+          - 1d5b7b5622ad1a2fe6510b67ebb6b84d7b061919
+          - 76274bd7fcccf94f593882099993d0fad9221522
+          - 7525d49cd739337cda039ca173ba21170af6c1cb
+          - bb662ef70f8b03341b31192e2459077e58481a16
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Godot (the pinned build)
+        run: python3 scripts/ci_godot.py fetch --dest "$HOME/.mineworld-godot" --github-env "$GITHUB_ENV" --github-path "$GITHUB_PATH"
+      - name: Xvfb, lavapipe, gdb
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends xvfb mesa-vulkan-drivers libvulkan1 \
+            libgl1-mesa-dri libxcursor1 libxinerama1 libxrandr2 libxi6 gdb
+          Xvfb :99 -screen 0 1920x1080x24 > "$RUNNER_TEMP/xvfb.log" 2>&1 &
+          echo "DISPLAY=:99" >> "$GITHUB_ENV"
+          sleep 3
+      - name: Check out the candidate
+        run: |
+          git fetch --no-tags --depth 1 https://github.com/${{ github.repository }} ${{ matrix.sha }}
+          git worktree add --detach "$RUNNER_TEMP/cand" FETCH_HEAD
+      - name: Import its 3D client
+        run: timeout 1800 godot --headless --path "$RUNNER_TEMP/cand/clients/3d-spike" --import > "$RUNNER_TEMP/import.log" 2>&1 || tail -20 "$RUNNER_TEMP/import.log"
+      - name: Probe
+        run: bash scripts/ff609/probe.sh "$RUNNER_TEMP/cand"
