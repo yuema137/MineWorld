@@ -7,6 +7,10 @@ Q-SJ-3 answered as recommended (`--sit-points` rename with bare `--seat` refused
 `drawn=none`; 3D keeps the default `visitor` seat). Lane brief `_planning/LANE_BRIEF_20261129.md`; implementation
 runs in a fresh execution session under the §9 contract.
 
+**Implementation 2026-11-30:** C1–C3 implemented on `feat/slice-join-hosted` (worktree
+`/Users/yuema137/mineworld-worktrees/impl-sj`, base `origin/main` `7b092d2a`); local evidence in §7, bounded
+discoveries in §7.1. READY FOR OPERATOR REVIEW once red-team review and the PR's CI are recorded; not merged.
+
 Base: `origin/main` `0bd0f0d7` (merge of #616). Branch `docs/pr-design-slice-join-hosted`, worktree
 `/Users/yuema137/mineworld-worktrees/slice-join-hosted`.
 
@@ -175,22 +179,22 @@ Behaviour:
    (`--seat` → `--sit-points`); `clients/3d-spike/README.md` join line if it shows a form. Unchanged: every
    `--slice-*` flag the client reads; `--world` hosting.
 3. **Implementation.**
-   - [ ] `while/shift` loop preserving every existing case and its side effects (`continue` cases keep not
+   - [x] `while/shift` loop preserving every existing case and its side effects (`continue` cases keep not
          forwarding).
-   - [ ] space forms for `--server`, `--invite`, `--seat`, `--nickname`; `--sit-points`; refusals (missing
+   - [x] space forms for `--server`, `--invite`, `--seat`, `--nickname`; `--sit-points`; refusals (missing
          value, bare `--seat`, server without invite).
-   - [ ] usage header and the rejoin hint (`:511`) show both forms.
-   - [ ] `ci_layer.py` caller.
+   - [x] usage header and the rejoin hint (`:511`) show both forms.
+   - [x] `ci_layer.py` caller.
 4. **Validation.** Launcher-level, no Godot needed for the refusal cases (`GODOT=/usr/bin/true` makes the
    launcher's PATH check pass and the Godot call a no-op; the argument vector is checked by a small
    `GODOT=<script that prints its argv>` stub kept under the evidence directory, not in the product):
-   - [ ] E-1's exact line forwards `--server=127.0.0.1:7989 --invite=<T> --world-key=market-town --seat=visitor`
+   - [x] E-1's exact line forwards `--server=127.0.0.1:7989 --invite=<T> --world-key=market-town --seat=visitor`
          and no stray argument.
-   - [ ] `=` forms forward byte-identical vectors to `origin/main` for: play, `--world`, `--world --link`,
+   - [x] `=` forms forward byte-identical vectors to `origin/main` for: play, `--world`, `--world --link`,
          `--world=lakeside --sit-points` (vs old `--seat`), `--observe`, `--perf` (default parity).
-   - [ ] negative: `--server X` without invite → exit 2 and the message; `--seat` last → exit 2; `--seat
+   - [x] negative: `--server X` without invite → exit 2 and the message; `--seat` last → exit 2; `--seat
          --link` → exit 2 naming `--sit-points`; `--invite` last → exit 2.
-   - [ ] real run: E-1's line against the §1 server joins (`seated as visitor` in the client log).
+   - [x] real run: E-1's line against the §1 server joins (`seated as visitor` in the client log).
 5. **Acceptance.** All of 4 recorded with outputs; `shellcheck` clean if installed (else NOT RUN, stated).
 6. **Failure cases.** Missing values and the collision stop with exit 2 and a message; nothing falls back.
 7. **Commands/evidence.** recorded in §7.
@@ -203,20 +207,20 @@ Behaviour:
    (`--join-check`, `--join-wait=`); possibly a public accessor on `SliceLink`; the launcher usage header;
    `clients/3d-spike/README.md` one line under scripted checks.
 3. **Implementation.**
-   - [ ] the check per §3.2; JSON line built with `JSON.stringify`.
-   - [ ] registration in the existing probe dispatch; no change to other modes.
-   - [ ] launcher flags.
+   - [x] the check per §3.2; JSON line built with `JSON.stringify`.
+   - [x] registration in the existing probe dispatch; no change to other modes.
+   - [x] launcher flags.
 4. **Validation (Godot via `with-slot.sh`, local).**
-   - [ ] positive, three worlds on the server path, hosted externally as in §1: Market Town (`--solo --town`,
+   - [x] positive, three worlds on the server path, hosted externally as in §1: Market Town (`--solo --town`,
          the trial shape), Social Café, Lakeside (packs as `mineworld-slice:355–357`) → exit 0, `JOIN-CHECK`
          line, `drawn` recorded per world.
-   - [ ] positive, `--world --join-check` (self-hosted) → exit 0.
-   - [ ] negative: wrong invite → non-zero (exit 3 if it routes through the refusal path, else 1), no token in
+   - [x] positive, `--world --join-check` (self-hosted) → exit 0.
+   - [x] negative: wrong invite → non-zero (exit 3 if it routes through the refusal path, else 1), no token in
          output; a closed port → `FAIL: not seated after <n> s`, exit 1 (with `--join-wait=5`); a world key with
          no far field (an ON-b-style fresh world, or a temp copy of a world with `far_field/` removed) →
          exit 3, `FAR_FIELD_…`; a held seat (a second check on the same seat while the first holds it) →
          non-zero with the server's refusal code.
-   - [ ] no perturbation: the server's facts for the checked seat between join and leave contain no
+   - [x] no perturbation: the server's facts for the checked seat between join and leave contain no
          client-submitted intent (`mineworld inspect` / transcript of the run's save shows no
          move/act from that connection).
 5. **Acceptance.** The listed exits observed with logs; the existing `--world --link` still prints
@@ -227,10 +231,10 @@ Behaviour:
 
 ### C3 — CI wiring (small)
 
-- [ ] `scripts/ci_layer.py` clients layer: one `--world=market-town --join-check` entry (self-hosted, so CI
+- [x] `scripts/ci_layer.py` clients layer: one `--world=market-town --join-check` entry (self-hosted, so CI
       needs no external server), parsed by `ci_godot.py`'s existing exit-code verdict. Relevant-per-PR
       selection (`ci_changes.py` `CLIENT_FILES`) already covers `mineworld-slice`.
-- [ ] Validation: `python3 scripts/ci_godot.py slice --world=market-town --join-check` locally via
+- [x] Validation: `python3 scripts/ci_godot.py slice --world=market-town --join-check` locally via
       `with-slot.sh` → PASS.
 
 ## 5. Tests and gates
@@ -255,9 +259,78 @@ Behaviour:
 | Item | Result | Where |
 | --- | --- | --- |
 | §1 E-1 / E-2 / E-3 on `0bd0f0d7` | recorded above | `slice-join-hosted-evidence/` |
-| C1 | NOT RUN (design not frozen) | — |
-| C2 | NOT RUN | — |
-| C3 | NOT RUN | — |
+| C1 argv: E-1's exact line → `--server=127.0.0.1:7989 --invite=T --world-key=market-town --seat=visitor`, nothing stray; `--nickname Ann` → `--nickname=Ann` | PASS | `argv-parity.log` (stub `argv-stub.sh`, script `argv-parity.sh`) |
+| C1 argv parity with `origin/main` (`=` forms): play, `=`-form join, `--nickname=`, `--observe` (external), `--perf`, `--world=lakeside --shots`, `--farfield`, `--market --frames`, `--world`, `--world --link`, `--world=lakeside --sit-points` vs old `--seat`, `--world=market-town --observe`, `--world --street` | PASS (13/13 identical after normalising port, invite, perf timestamp) | `argv-parity.log` |
+| C1 refusals: `--server X` without invite (both forms) → exit 2 + the 2D message; `--seat` last → exit 2; `--world=lakeside --seat --link` → exit 2 naming `--sit-points`; `--invite` last, `--server --invite T`, `--nickname` last → exit 2 | PASS | `argv-parity.log` |
+| C1 real run: the trial's 2D line given to `./mineworld-slice`, windowed, against the §1 server shape (`--solo --town --save`, invite env) | PASS: `seated as visitor`, `in the High Street [place 8]`, 7 figures; stopped at the 60 s limit (exit 124, as E-2) | `sj-window-client.log`, `run-sj.sh window` |
+| C1 `shellcheck` | NOT RUN (not installed on this host) | — |
+| C2 positive, hosted externally (§1 shape): Market Town | PASS exit 0, `JOIN-CHECK {"drawn":"street","figures":5,"observer":"20","place":"8","seat":"visitor"}`, then `closing left` | `sj-market-client.log` |
+| C2 positive: Social Café | PASS exit 0, `drawn":"room"`, place 2, 3 figures | `sj-cafe-client.log` |
+| C2 positive: Lakeside (packs as the launcher hosts it), `--seat alba` | PASS exit 0, `drawn":"room"`, place 3, 5 figures | `sj-lakeside-client.log` |
+| C2 Lakeside with the default seat (no `visitor` seat there, Q-SJ-3) | exit 3, `[mineworld-slice] JOIN_REFUSED: unknown_seat: …` | `sj-lakeside-visitor-client.log` |
+| C2 positive, self-hosted `--world=market-town --join-check` (also C3) | PASS exit 0, place 2 drawn as room | `sj-ci-join-check.log` |
+| C2 negative: wrong invite | exit 3, `JOIN_REFUSED: unauthorized`; invite lines in output 0 | `sj-bad-invite-client.log` |
+| C2 negative: closed port, `--join-wait=5` | exit 1, `FAIL: not seated after 0 s (not seated; the connection ended)` (the socket failure ends the wait early) | `sj-closed-port-client.log` |
+| C2 negative: world key with no far field (`--world-key=no-such-world`) | exit 3, `FAR_FIELD_MISSING` before the join | `sj-unknown-key-client.log` |
+| C2 negative: held seat (windowed player holds `visitor`, a check asks for it) | exit 3, `JOIN_REFUSED: seat_occupied` | `sj-held-client.log`, `sj-held-holder.log` |
+| C2 no perturbation: the Market Town save after the check | PASS: the journal holds no `move` request (only the town controllers' `walk-step`, `walk-to`, `eat`, `drink`, `give`); every fact caused | `sj-market-inspect.txt` |
+| I-4 no secrets: invite lines in each client's output before cleaning | 0 in every run | `run-sj.sh` (`client.log.invite`) |
+| C2 regression: `ci_godot.py slice --world --link` | PASS (`all link checks pass`, exit 0, 116 s) | local run, log not kept |
+| C3 `ci_godot.py slice --world=market-town --join-check` via `with-slot.sh` | PASS (`probe probe: PASS (exit 0, 16 s)`) | `sj-ci-join-check.log` |
+| C3 `ci_layer.py --list clients-probes`, `--self-test`; `scripts/test_ci_execution.py` | PASS (both new entries listed; self-test passed; 6 passed) | local |
+| Godot `SCRIPT ERROR` / parse errors in every kept log | none (only the existing headless `Not supported by this display server`) | `sj-*.log` |
+| Remote CI | NOT RUN at the time of writing (the PR's relevant clients layer runs on the exact head) | — |
+
+Godot runs used: 12 of the 20 budgeted (plus two `--import` passes of the fresh worktree).
+
+### 7.2 The CI negative and its mutation check (D-SJ-9, 2026-11-30)
+
+| Item | Result | Where |
+| --- | --- | --- |
+| `scripts/ci_join_refusal.py` via `with-slot.sh`, self-hosted Market Town, wrong invite | PASS: exit 3, `[mineworld-slice] JOIN_REFUSED: unauthorized: …`, no invite in the output | `sj-ci-join-refusal.log` |
+| Mutation, planted locally and not committed: `_join_refusal()` always returns `""` | The new case FAILS as intended: the client exits 1 (`FAIL: not seated after 0 s (not seated; the connection ended)`), and the script reports `exit 1, expected 3` and `no line beginning '[mineworld-slice] JOIN_REFUSED: unauthorized'`. The mutation was then reverted and the tree is clean apart from this change. | local run, log not kept |
+| `ci_layer.py --list clients-probes` | lists the new entry | local |
+
+### 7.1 Bounded discoveries and decisions at implementation (no frozen invariant changed)
+
+- **D-SJ-1 (server join refusal → exit 3).** A server-side join refusal (`refused` with no token, then
+  `closing`) only reached the link's status line; nothing exited 3. The check now routes it through
+  `SliceMain._refuse` as `[mineworld-slice] JOIN_REFUSED: <server code>: the server refused the join as
+  <seat>`, the same printed/shown/exit-3 path as every refusal by name (§3.2 step 3).
+- **D-SJ-2 (leave, not drop).** The check gives the seat back with the shared client's `leave_world()`
+  rather than `disconnect_from_world()`: since S11-B a dropped socket's seat is held for a resume, which would
+  keep the seat from its controller and contradict I-2's "exactly as after any player leaves". Logs show
+  `closing left`.
+- **D-SJ-3 (summary line).** `ci_godot.py`'s verdict needs exactly one `all <mode> checks pass` line and
+  never decides on the exit status alone, so the check also prints `all join checks pass` after its
+  `JOIN-CHECK` and human lines.
+- **D-SJ-4 (no new accessor).** The wait uses the existing `SliceLink.has_first_view()` (seated, a
+  latest observation, a current place, reconciliation done); `slice_link.gd` is unchanged.
+- **D-SJ-5 (registration).** A sibling harness, `SliceProbeJoin extends SliceProbeWorld` with
+  `JOIN_MODES := ["join-check"]`, registered in `SliceMain._start_probe`, `_scripted` and `harness_flags`
+  exactly as `SliceProbeSeat`; `slice_probe_world.gd` is unchanged.
+- **D-SJ-6 (far-field negative).** The "no far field" case uses a world key nothing presents
+  (`no-such-world`) instead of a temporary world copy: the refusal is the same `FAR_FIELD_MISSING` path.
+- **D-SJ-7 (trial-luna text).** `trial-luna/trial/` (untracked, the operator's trial folder) has no
+  README or guide; `play.sh` launches the 2D client only and shows no 3D command, so nothing there changed.
+  The repository's other 3D join lines (`docs/HUMAN_REVIEW_QUEUE.md`, `docs/onboarding/ONBOARDING.md`) use
+  `=` forms, which still work.
+- **D-SJ-9 (red-team MEDIUM, 2026-11-30, `_reviews/630-20261130.md`).** The only CI entry was the happy path,
+  so a regression in refusal handling went unseen. Added `scripts/ci_join_refusal.py` to `clients-probes`.
+  It self-hosts Market Town on an OS-chosen port, reads the server's own invite from its join line, and joins
+  with a different invite through `./mineworld-slice --server … --invite … --join-check`. PASS requires exit 3,
+  a line starting `[mineworld-slice] JOIN_REFUSED: unauthorized`, and neither invite in the client's output.
+  The review also flagged the probe's `_exit_code = 3` as redundant beside `_refuse`'s own `quit(3)`. It is
+  kept, with a comment, so the probe's final quit cannot overwrite the 3. Evidence is in §7.2.
+- **D-SJ-10 (known debt, red-team LOW).** The invite is passed to Godot as a command-line argument
+  (`--invite=TOKEN`), so another local user can see it in `ps` while the client runs. The 2D client has the
+  same exposure, and it is not output, so I-4 holds. Proposed follow-up, not in this PR: the shared
+  client reads the invite from an environment variable (for example `MINEWORLD_INVITE`, which the 2D launcher
+  already honours) or from stdin, and both launchers stop forwarding it as an argument. That touches the
+  shared protocol module and both launchers, so it belongs in its own PR.
+- **D-SJ-8 (C-4 observed again).** Self-hosted (no `--town`) Market Town seats `visitor` in place 2 (drawn as
+  room); the hosted `--town` run found it in place 8 (street). Neither run hit The Flats this time; C-4 stays
+  out of scope.
 
 ## 8. Operator questions
 
