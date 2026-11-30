@@ -344,8 +344,8 @@ The auth check, `--milestone`, `rounds.log` and the caps apply to brief rounds o
 
 ## 4. Commit plan
 
-Each commit tracks implementation, deterministic validation and LLM review separately. Nothing is checked: this is a
-draft.
+Each commit tracks implementation, deterministic validation and LLM review separately. Each ticked box points to its
+evidence in §9 (implementation session of 2026-11-29).
 
 ### C0 — PROTOCOL amendments
 
@@ -363,9 +363,9 @@ Also `README.md` usage, and the bounded ON-a docs fixes:
 - `ONBOARDING.md` §5 names `work/worlds/<id>-look` as the world-local pack's place (F1);
 - `ONBOARDING.md` §6 gets new gap examples, and C0 audits `BRIEF.md` for other answer leaks (F3, §3.8).
 
-- [ ] Implementation.
-- [ ] Validation: `check_doc_headings.py`.
-- [ ] Review: no ceiling relaxed; ON-1/2/3 text untouched except cross-references.
+- [x] Implementation. → §9.1.
+- [x] Validation: `check_doc_headings.py`. → §9.1.
+- [x] Review: no ceiling relaxed; ON-1/2/3 text untouched except cross-references. → §9.1.
 
 ### C1 — Brief rounds in `run.py` and `assemble.py`
 
@@ -389,8 +389,8 @@ Also `README.md` usage, and the bounded ON-a docs fixes:
 
 Tests: a fake-agent fixture `tests/fixtures/br1/` (a tiny world plus `brief.md`).
 
-- [ ] Implementation.
-- [ ] Validation (pytest, fake agent):
+- [x] Implementation. → §9.2.
+- [x] Validation (pytest, fake agent): (→ §9.2)
   - the note is stripped and the prompt holds no "Expected outcome";
   - the sandbox has the two onboarding files and no `briefs/`;
   - a missing heading is refused;
@@ -408,7 +408,7 @@ Tests: a fake-agent fixture `tests/fixtures/br1/` (a tiny world plus `brief.md`)
       gone afterwards);
     - `mineworld server` through the guard is refused (exit 126) in a brief round and allowed in an ON-x round;
     - a fake rate-limit result event is recorded `INCONCLUSIVE`, and the agent is started exactly once.
-- [ ] Review: ON-1/2/3 paths unchanged (existing tests green); no safeguard can be bypassed by an argument other
+- [x] Review: ON-1/2/3 paths unchanged (existing tests green); no safeguard can be bypassed by an argument other → §9.2.
       than the recorded `--rerun-of`/`--fix` and `--auth-confirmed`.
 
 ### C2 — Post-round checks
@@ -426,8 +426,8 @@ Tests: a fake-agent fixture `tests/fixtures/br1/` (a tiny world plus `brief.md`)
 
 The far-field rule is `NOT YET DRAWN` plus the refusal.
 
-- [ ] Implementation; **verify** `inspect` output for R3 and the 3D join probe.
-- [ ] Validation (`real_binary`). **CI (F7):** `ci.yml`'s `python (<os>, python)` jobs run `ci_layer.py`'s
+- [x] Implementation; **verify** `inspect` output for R3 and the 3D join probe. → §9.3; A5c recorded NOT RUN by the stop rule.
+- [x] Validation (`real_binary`). **CI (F7):** `ci.yml`'s `python (<os>, python)` jobs run `ci_layer.py`'s → §9.3; local PASS, remote CI pending.
       `python` layer. That layer builds the binary and runs `pytest tools/onboarding` without deselecting
       `real_binary`, on Linux, macOS and Windows. It is a test layer, so under ARC-154 it runs on milestone/full runs,
       not on every PR. `python-smoke` deselects `real_binary`. A5a also needs `mineworld-agent` and the `mcp` client
@@ -437,31 +437,31 @@ The far-field rule is `NOT YET DRAWN` plus the refusal.
     default);
   - negative: a world with a never-entered place fails R3 naming it;
   - a rubric miss fails naming the brief line.
-- [ ] Review: no check starts a model; every server is loopback, on a scratch save, stopped in `finally`.
+- [x] Review: no check starts a model; every server is loopback, on a scratch save, stopped in `finally`. → §9.3.
 
 ### C3 — Codex runner
 
 **Scope:** `run.py` `codex-allowlist`; `escape_test.py --agent-command`; PROTOCOL §3 filled from the verified flags.
 
-- [ ] Implementation: only after `codex exec --help` (operator's installed version) and the docs are recorded in the
+- [x] Implementation: only after `codex exec --help` (operator's installed version) and the docs are recorded in the → §9.4: recorded stop.
       ledger; otherwise stop and report (§3.4).
-- [ ] Validation: the command builder's tests (flags present, no bypass, env allowlist); the guard half of the escape
+- N/A Validation: the command builder's tests (flags present, no bypass, env allowlist); the guard half of the escape → §9.4: no Codex command exists to test; the refusal is tested.
       test in CI; the CLI half is operator-run in ON-g. Codex safeguards (R-b1) with the fake agent: the auth check
       or its attestation, the cap counted with Claude's log per CLI, the Codex rate-limit event → `INCONCLUSIVE`, and
       the process-tree kill.
-- [ ] Review: equal strictness item by item against §3.2's Claude list.
+- [x] Review: equal strictness item by item against §3.2's Claude list. → §9.4 and PROTOCOL.md §3.5's table.
 
 ### C4 — Interventions and the ledger
 
 **Scope:** `record.py`; `run.py ledger`; `.structured-coding/plans/onboarding/rounds.md` (header plus the fake-agent
 dry-run row marked DRY).
 
-- [ ] Implementation.
-- [ ] Validation:
+- [x] Implementation. → §9.5.
+- [x] Validation: (→ §9.5)
   - `ledger` refuses `interventions: null`;
   - a non-zero count without notes is refused;
   - the row's SHA matches the files.
-- [ ] Review: the row has every A-column; nothing defaults to PASS.
+- [x] Review: the row has every A-column; nothing defaults to PASS. → §9.5.
 
 ### C5 — Dry run end to end (no model)
 
@@ -586,3 +586,144 @@ on scope.
 - [x] Review (self, diff read in full): no ceiling relaxed (§8.1 unchanged except the added tree kill); the ON-1/2/3
       table, rubrics and §5.1 checks unchanged; §3.1's "the same for every round" narrowed to "every ON round" because
       brief rounds have their own preamble.
+
+### 9.2 C1 — brief rounds in `run.py`, `assemble.py`, `guard.py`, `audit.py`
+
+**Commit shape (D-b2).** C1–C4's code is one semantic commit. `run.py`'s brief path wires the safeguards (C1), the
+post-round checks (C2), the Codex refusal (C3) and the recorded summary and report (C4); splitting it by file would
+leave heads that do not import. The workspace-member change (Q-OB-10) is its own commit before it, the ledger and
+dry-run row one after it.
+
+- Implementation:
+  - `brief_round.py` (new): `BRIEFS`, `brief_text` (strips at `## Expected outcome on this build`, refuses a brief
+    without it), the round log (`Round`, `logged`, `check_caps`, `append`, `ROUND_LOG`), the login check (`classify`,
+    `check_auth`, `Auth`), `rate_limited`.
+  - `instructions/preamble-brief.txt` (new).
+  - `assemble.py`: `assemble(..., onboarding=True)` copies `ONBOARDING.md` and `BRIEF.md` into `onboarding/` and
+    writes the guard's marker `bin/brief-round`.
+  - `guard.py`: `server_refusal` (exit 126 for `mineworld server` when the marker exists).
+  - `audit.py`: `find_worlds` (both layouts), `sections`, `missing_sections`, `brief_gaps`, `manifest`,
+    `allowed_write`, `explained_paths`, `confinement`; `audit(..., brief=True)` reads gaps from `brief.md`
+    (classified ones into the new `Audit.gaps`, unclassified ones as stuck `unclassified-gap`).
+  - `run.py`: `--brief` (mutually exclusive with `--instructions`), `--milestone`, `--auth-confirmed`, `--rerun-of`,
+    `--fix`, `--no-clients`; `run_brief_round`; `start_agent` + `kill_tree` (process-group kill at `WALL_SECONDS`, for
+    ON rounds too); `resolved_model`; `check_environment`; `commit`; summary schema 2.
+  - `fake_agent.py`: a brief round copies `tests/fixtures/br1/baia-serena` (new fixture, with `brief.md`) to
+    `work/worlds/`, emitting a `Write` event per file.
+- External facts verified (implementation rules §2), each from the installed tool, read-only:
+  - Claude Code 2.1.332: `claude auth status --json` prints `loggedIn`, `authMethod` (`claude.ai` for a
+    subscription login), `apiProvider`, `subscriptionType`, and the account's e-mail and organization, which the
+    summary never keeps. The stream-json schema in the installed bundle defines `rate_limit_event` with
+    `rate_limit_info.status ∈ {allowed, allowed_warning, rejected}` and the `result` field `api_error_status`.
+- Deviations:
+  - **D-b6 (Windows tree kill).** The design names a job object; the code uses `taskkill /T /F` (standard tool, no
+    ctypes surface). A job object would also catch orphans whose parent already exited; Windows real rounds are not
+    run (Q-OB-17), so the gap is recorded rather than built. The kill test is POSIX-only.
+  - **D-b7 (round log place).** `~/mineworld-worktrees/_evidence/onboarding/rounds.log`, a fixed path, not derived
+    from `--out`, so choosing another evidence folder cannot reset the count.
+  - The cap's order: the total cap (3 first rounds per CLI per milestone) is checked before the one-run-per-brief
+    rule, so a fourth round is refused as such (found by the test; with three briefs the per-brief rule alone would
+    always have fired first).
+- [x] Implementation.
+- [x] Validation (local, macOS, `MINEWORLD_BIN` = this worktree's `target/debug/mineworld` built at `bb662ef7`):
+  `tests/test_brief_rounds.py` 23 passed: note stripped for BR-1/2/3 and the prompt holds no "Expected outcome";
+  sandbox has the two onboarding files, the marker and no `briefs/`; missing heading refused; graded gap phrases
+  (read from each note) absent from both onboarding files; confinement both ways (allowed set and saves not void;
+  `guide/` write and a deleted `bin/mineworld` void; a stray `work/notes.txt` stuck not void; an unwritten
+  `people/ghost.yaml` `unexplained-write`); unclassified gap flagged; fourth round refused; model change does not
+  reset; rerun rules; auth refused without `--auth-confirmed` and for API-key/Console status, attestation accepted and
+  recorded; wall-limit kill takes the child (pid gone); `server` refused in a brief round only; rate limit →
+  `INCONCLUSIVE`, agent started once; `codex-allowlist` refused. Two worlds failing A1 is in `test_checks.py`.
+- [x] Review (self): ON rounds unchanged except the tree kill (stated in §3.9): `tests/test_assemble_and_run.py`,
+  `test_audit.py`, `test_score.py` all green in the full `pytest tools/onboarding` run. No safeguard is bypassed by an
+  argument other than `--rerun-of`/`--fix` and `--auth-confirmed`: the log path is fixed, the stand-in is the only
+  literal command, and the status check runs under the agent's environment.
+
+### 9.3 C2 — post-round checks
+
+- Implementation: `checks.py` (new; A1–A7, A9 and `run_checks`), `hosted.py` (new; `Context`, `Server`,
+  `free_seat`, `play_seat`, the save readers `facts_of`, `entity_of`, `fact_count`, `resumed_elsewhere`,
+  `compare_positions`), `seat.py` (new; the generic MCP seat), `rubrics/BR-{1,2,3}.toml` (new), `score.py`
+  (`Binary.env`, `cites`, `stride`, people ranges, `[seats] lm`, `[market] days`). Q-OB-10 approved: no import of
+  `clients/agent/tests/`.
+- **Verify items, with their results:**
+  - R3: `inspect` lists only the newest facts and `biography` only biographical ones; the design's fallback, the
+    `perceived` export, is used: its readable form prints `place=KEY` per fact (PROTOCOL.md §5.2.1). Not a
+    harness-private read of save internals.
+  - A6 positions: no CLI prints positions at a revision directly; they are derived from public output (`perceived`
+    readable + `--json` joined by fact id, `biography`'s `(entity N)`, `inspect`'s `facts N`), so the stop rule does
+    not fire.
+  - **3D join probe: none.** `mineworld-slice` joins a hosted world only interactively (`--server … --world-key`);
+    its headless modes (`--observe`, `--drive`, `--station-walk`) self-host worlds under the checkout. By the C2 stop
+    rule no probe is added: A5c is `NOT RUN` with that reason (D-b8).
+- Deviations and discoveries:
+  - **D-b3 (seat with nothing offered).** The first dry run's A5a failed: the seat stood alone in the lobby, so no
+    offer was listed. The seat now walks to the first exit's place when nothing is offered; `walk_to` is an act the
+    world accepts or refuses like any other. A world where the seat can do nothing still fails (tested).
+  - **D-b11 (A6 rule).** A dry run's A6 failed for a person mid-walk through a passage at the stop: the save records
+    `arrived` (new place) before `person-entered-place` (from the old place). The rule now accepts only that pattern
+    as an explained move; a walk started elsewhere still fails (tested on synthetic facts).
+  - **D-b5 (stride).** `mineworld run --headless` refuses a world with 30 or more seats at the default stride
+    (ARC-341: "pass --stride with a larger divisor of the pace"). A brief world may have 40 people (BRIEF.md §4), so
+    `score.stride` adds the smallest divisor of 900 above the seat count; worlds under 30 seats (every ON world) run
+    exactly as before.
+  - **D-b4 (rubric fields).** Beyond the design's two fields: `[market] days` (BR-1's Saturday party, BR-3's Saturday
+    market), `[headless] days` (BR-2's 365), `[gaps] required` (BR-3's driving), and a `cites` string per section,
+    because a TOML comment cannot be printed in a miss's evidence.
+  - **D-b9 (claimed but present).** Not automated: it needs judgement linking a gap's words to a rubric item. It is
+    the last item of `report.md`'s reviewer checklist, answered by `record.py --reviewer-gaps`.
+  - **D-b13 (model-free proof).** The design's test with an `lm` world and a server log was not built; the test
+    plants `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` and `MINEWORLD_ADMIN_TOKEN` and shows none is in the checks'
+    environment, the server runs `--town` rule controllers, and the played seat is never an `lm` one.
+  - **D-b14 (size).** `checks.py` reached 749 lines and was split: verdicts in `checks.py` (≈430), processes and save
+    reading in `hosted.py` (≈370). `a3` was split into `r3`, `long_run` and `a3`; `run_checks` into `a5`, `skip`,
+    `timed`.
+- [x] Implementation.
+- [x] Validation (local, macOS, real binary, real server, real adapter): `tests/test_checks.py` 11 passed, 1
+  deselected (`real_godot`): the BR-1 fixture passes A1, A2, A3 (R3: 3 places), A5a (`walk_to: accepted`), A6 (both
+  variants resumed, two replays exit 0), A7, A9, and A4 fails naming the brief's lines; a never-entered `pier` fails R3
+  by name; a seat with nothing to do fails A5a; a save with its last fact deleted fails `replays`; a person moved by
+  the restart is caught and a walk through a door is not; two worlds and a missing `brief.md` section fail A1; an
+  unclassified gap and BR-3 without driving fail A9; the B-4 pack rule; the scrubbed environment; the stride.
+  Godot (`real_godot`, through `with-slot.sh`): see §9.6. **Remote CI:** pending on the PR's exact head (the
+  `python (<os>, python)` layer runs the `real_binary` tests on milestone runs only, ARC-154).
+- [x] Review (self): no check starts a model (`--town` rule controllers; no `lm` seat played; no provider in the
+  environment); every server listens on `127.0.0.1:0`, on a save under the evidence folder's `checked/saves/`, in its
+  own process group, and is stopped in `finally` (graceful EOF, or SIGKILL to the group for the kill variant).
+
+### 9.4 C3 — Codex runner: recorded stop
+
+- `codex exec --help`, `codex login --help` and `codex sandbox --help` of the operator's installed `codex-cli 0.171.0`
+  were read on 2026-11-29; `codex login status` prints `Logged in using ChatGPT`. The item-by-item comparison is
+  PROTOCOL.md §3.5's table: no read confinement, no shell allowlist (execpolicy rules default to running unmatched
+  commands in the sandbox, and `--ignore-rules` drops them), no turn bound, no cost bound. So C3 **stops**, as §3.4
+  prescribes (AC-ONb-5, "a recorded stop with the missing flags"). `run.py` refuses `codex-allowlist` with a pointer
+  to §3.5; a Codex round in ON-g uses the operator-typed fallback and is reported, never gating.
+- Not done, because there is no Codex command to test (D-b12): `escape_test.py --agent-command`, and the Codex
+  halves of the safeguards. The round log already counts per CLI, so a future runner inherits the caps.
+- [x] Implementation (the refusal and the record). N/A the command builder's tests. [x] Review: the comparison table.
+
+### 9.5 C4 — interventions and the ledger
+
+- Implementation: `record.py` (new): `record` (writes `interventions.json`; fills `interventions`,
+  `reviewer_gaps`, A8; refuses a count without one note each, a malformed verdict, and evidence that no longer hashes
+  to the round's), `ledger_row` (refuses `null` interventions or reviewer verdict, and a transcript or evidence
+  mismatch; 29 columns; a stand-in row's round cell carries `(DRY: scripted stand-in)`), `evidence_sha256`,
+  `a_columns`, `report_md` (moved out of `run.py` to keep it under 600 lines). `run.py ledger EVIDENCE`.
+  `.structured-coding/plans/onboarding/rounds.md` (new): header; the DRY row is C5's.
+- [x] Implementation.
+- [x] Validation: `tests/test_record.py` 2 passed: a stand-in BR-1 round gives schema 2 with A1–A9 (A8 `null`), no
+  void or stuck item, the resolved model and the times; `ledger` refuses before `record.py`; 2 interventions with 1
+  note refused; `disagree:` without a reason refused; a missing reviewer verdict refused; the row has 29 cells, its
+  transcript SHA-256 is the file's, A5b/A5c show `NOT RUN`; an edited `report.md` and an edited transcript are refused.
+- [x] Review (self): every A-column is in the row; a check that did not run shows `NOT RUN`, never PASS; A8 shows the
+  operator's count only.
+
+**Mutation checks (local):** seven mutations, each killed by its test: the guard's server refusal removed; the cap
+raised to 4; `killpg` removed; outside-write demoted to stuck; `resumed_elsewhere` always accepting; the note no
+longer stripped (three tests); R3 ignoring never-entered places.
+
+**Whole folder (local):** `uv run --locked ruff check`, `ruff format --check`, `pyright` (strict) on
+`tools/onboarding`: clean. `pytest tools/onboarding`: 71 passed, 1 deselected (`real_godot`), 119 s; the smoke
+selection `-m "not real_binary"`: 48 passed, 24 deselected. Largest files: `run.py` 613, `checks.py` 452, `score.py`
+452, `audit.py` 448 lines.

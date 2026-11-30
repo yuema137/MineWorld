@@ -5,8 +5,8 @@ onboarding test's allowed set, preamble, rubrics, audit items, void rule, budget
 `.structured-coding/plans/mvp0/step-25-creator-docs.md` §9 and §10.3 (PR 25f), whose invariants INV-S25-6 and
 INV-S25-7 this file makes exact. **Amended by** ON-b (`.structured-coding/plans/onboarding/pr-01b-brief-harness.md`,
 frozen 2026-11-29): brief rounds, the post-round checks A1–A9, the spending safeguards and the brief-round ledger.
-**Executed by** `assemble.py`, `run.py`, `score.py`, `audit.py`, `checks.py`, `seat.py` and `record.py` in this
-folder; **tested by** `tests/` (no test starts an agent or calls a model).
+**Executed by** `assemble.py`, `run.py`, `brief_round.py`, `score.py`, `audit.py`, `checks.py`, `hosted.py`,
+`seat.py` and `record.py` in this folder; **tested by** `tests/` (no test starts an agent or calls a model).
 
 The onboarding test asks one question: can a newcomer who has only the guide and the generated reference make the
 world they were asked for? The newcomer is a fresh language-model agent, because it can be given no other source, and
@@ -296,10 +296,13 @@ Each value carries a comment citing the brief line it comes from. A rubric cover
   after the round; a mismatch voids the round (§6).
 - **Trusted criteria.** Rubrics, check code and seat code are read from the repository, never from the sandbox. The
   rubric file's SHA-256 is recorded in `summary.json` and the ledger.
-- **Scrubbed environment.** Every check subprocess runs under `run.AGENT_ENVIRONMENT` (plus `PATH` and the Python
-  interpreter's own variables for the seat), so no API key or token reaches a server or a seat. A test plants
-  `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` and shows they reach no check subprocess. No language model is ever used
-  as a judge, and no check starts one.
+- **Scrubbed environment.** Every check subprocess runs under `run.check_environment()`: the variables
+  `run.AGENT_ENVIRONMENT` names and a `PATH` of system folders only (never the sandbox's `bin/`). The server alone
+  also gets a fresh invite the harness generates, and the seat's adapter the server's grant for its seat. So no API
+  key or token of the operator's reaches a server, a seat or a client. A test plants `OPENAI_API_KEY`,
+  `ANTHROPIC_API_KEY` and `MINEWORLD_ADMIN_TOKEN` and shows none is in that environment. No language model is ever
+  used as a judge, and no check starts one: the server runs with `--town` (rule controllers), and a seat an `lm`
+  model holds is never the one played.
 - **Pinned seed.** Every run names `--seed 1`.
 
 Each check has one verdict: `PASS`, `FAIL`, `NOT YET DRAWN` (only for a client that refuses a world for a missing far
@@ -311,7 +314,7 @@ field, with the refusal line quoted) or `NOT RUN` (with the reason), and evidenc
 | A2 | validate | S1 |
 | A3 | headless run | S2 (`--days 14`) and S8, run with `--save`, and **R3**: every declared place is the place of at least one arrival fact in that save, read with `mineworld perceived --json` (§5.2.1). With `[headless] days` (BR-2), a second run of that many days, timed, inside the check ceiling; if it does not finish it is `FAIL (time)` with the day reached |
 | A4 | brief rubric | every rubric check of §5.1 passes (S3–S6, P1 as the rubric names them), from the binary's output and the pack's files only |
-| A5a | server and MCP seat | `mineworld server <world> --listen 127.0.0.1:0 --save S --grant <seat> --town --stop-on-stdin-eof`; `seat.py` joins `<seat>` through the real `mineworld-agent mcp` adapter (stdio, the official MCP client), observes, attempts the first offered affordance it is offered, and passes iff at least one attempt is `accepted`. The seat is the world's first seat no `lm` model holds |
+| A5a | server and MCP seat | `mineworld server <world> --listen 127.0.0.1:0 --save S --grant <seat> --town --cadence 1 --stop-on-stdin-eof`; `seat.py` joins `<seat>` through the real `mineworld-agent mcp` adapter (stdio, the official MCP client), observes, and attempts the offers the view lists, available and complete, in order; when nothing is offered (alone in a place) it walks to the first exit's place, an act the world accepts or refuses like any other. It passes iff at least one act is `accepted` (at most 8 tried). The seat is the world's first seat no `lm` model holds |
 | A5b | 2D | `./mineworld-2d` joins the A5a server with `--drive=walk` and passes iff it prints `drive complete: PASS`. A refusal for a missing or unknown far field is `NOT YET DRAWN` with the refusal line. Pack use: `work/worlds/<id>-look/2D` holding only `pack.yaml`, `manifest.yaml`, `far_field/` and `SETTING.md` is passed as `--far-field=`; a full Presentation Pack that passes `packs validate` as `--presentation=`; otherwise the client's refusal is recorded. Without Godot, or on Windows, `NOT RUN` |
 | A5c | 3D | the same rule for `./mineworld-slice`; `NOT RUN` with the reason where the slice has no non-interactive join probe (§5.2.2) |
 | A6 | restart | **graceful:** the A5a server stops at the end of its standard input; **kill:** a second server on a copy of that save is killed (SIGKILL; `TerminateProcess` on Windows) after it has run. For each, positions are read offline from the save before restart and compared with the positions after a restart, every person who moved being explained by an arrival fact after the stop (§5.2.1). Then `mineworld replay <world> --save S` and `mineworld inspect S` exit 0 |
@@ -325,9 +328,25 @@ enforced by a hard timeout that kills each check's process tree. A check started
 
 #### 5.2.1 Reading arrivals and positions from a save
 
-R3 and A6 read the save only through public CLI output (ON-b §3.2 stop rules). The exact commands and fields were
-verified in ON-b C2 and are recorded in ON-b's evidence ledger (§9 of the PR design); `checks.py` names them in one
-place (`arrivals`).
+R3 and A6 read the save only through public CLI output (ON-b §3.2 stop rules), verified in ON-b C2 against the
+binary of `origin/main @ bb662ef7`. `hosted.py` names them in one place:
+
+- **Arrivals (R3).** `mineworld perceived <world> --save S --person P` prints one line per perceived fact,
+  `ID AT TYPE place=KEY caused_by=…`. A person always perceives their own facts. R3 takes, over every person of
+  `validate`'s `people` line, the `place=` of each `person-entered-place` line (the presence System Pack's arrival
+  fact). `inspect` lists only the newest facts and `biography` only biographical ones, so neither serves.
+- **Where a person is.** The same command with `--json` gives each fact's `subjects` and, for
+  `person-entered-place`, the place it came `from`, by entity id; the readable form gives the place by key. They are
+  joined by fact id. A person's entity id is read from `biography`'s header, `KEY (entity N)`. A person is where
+  their newest fact with a place, up to the boundary, was.
+- **The boundary.** `inspect S --last 0` prints `facts N`; fact ids run 1 … N, so "after the stop" is every fact with
+  an id above N.
+- **Resumed where they were.** After the restart, a person's first fact with a place must be in the place they were
+  in; or, when they were mid-walk through a passage, only `arrived` facts (the movement System Pack's walk steps) in
+  the new place may come before the `person-entered-place` fact whose origin is the place they were in. Any other
+  first fact elsewhere (a walk started from another place) means the restart moved them: `FAIL`, naming the person.
+  A person with no fact after the restart is counted as not verified; `A6` needs at least one verified person and no
+  moved one, in both variants.
 
 #### 5.2.2 The clients
 
@@ -442,7 +461,7 @@ python3 tools/onboarding/run.py --brief BR-1 --agent-command claude-allowlist --
    the operator's attestation, recorded with the status output (ON-b B-9). The stand-in reports a scripted
    subscription status.
 3. **Beyond the round caps (QON-7, ON-b B-3).** When a round starts, before the agent starts, `run.py` appends one
-   JSON line to the append-only round log `~/mineworld-worktrees/_evidence/onboarding/rounds.log` (`run.ROUND_LOG`):
+   JSON line to the append-only round log `~/mineworld-worktrees/_evidence/onboarding/rounds.log` (`brief_round.ROUND_LOG`):
    UTC time, milestone, agent CLI (`claude`, or `stand-in`), brief, round id (the `--out` folder's name), model,
    `rerun-of` and `fix`. It counts that log, never the hand-pasted ledger, per agent CLI per milestone, whatever the
    model or CLI version. It refuses: a fourth first round; a second first round of one brief; a rerun without both
@@ -468,7 +487,10 @@ strict) and its tests (`pytest tools/onboarding`; `-m "not real_binary"` where n
 `scripts/ci_layer.py`. Those tests include the guard's half of the planted escape test (§3.4) and the refusals of
 §3.2 (an agent command other than the two, a bypass flag, a variable outside the allowlist), the brief-round
 safeguards of §8.4 with the stand-in, and each post-round check of §5.2 on fixture worlds with the real binary (no
-model, no agent). Client checks (A5b, A5c) need Godot and are not in CI's default (`real_godot` marker).
+model, no agent). Client checks (A5b, A5c) need Godot and are not in CI's default (`real_godot` marker, deselected
+by `pytest.ini`; `-m real_godot` locally, through the shared heavy-job slots). Since ON-b (Q-OB-10) this folder is a
+uv workspace member that is not a package (`pyproject.toml`): its only dependencies are the MCP seat's, the
+`mineworld-agent` adapter and the `mcp` client already locked for it.
 
 ## 10. The rounds ledgers
 
