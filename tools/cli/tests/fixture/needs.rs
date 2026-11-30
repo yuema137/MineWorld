@@ -122,6 +122,28 @@ fn food_energy_section(daily_kcal: u32) -> String {
     )
 }
 
+/// A person's food-energy form: unitless `hunger` (or no level at all) replaced by
+/// `food_energy.initial_kcal`, an authored `tiredness` kept as written (Market Town's people begin rested,
+/// `ARC-371`). `None` for any other line.
+fn energy_person(line: &str, initial_kcal: u32) -> Option<String> {
+    let energy = format!("food_energy: {{ initial_kcal: {initial_kcal} }}");
+    if line == "needs: {}" {
+        return Some(format!("needs: {{ {energy} }}"));
+    }
+    let fields = line.strip_prefix("needs: { hunger: ")?.strip_suffix(" }")?;
+    let (hunger, rest) = fields.split_once(',').unwrap_or((fields, ""));
+    if hunger.trim().parse::<u32>().is_err() {
+        return None;
+    }
+    match rest.trim() {
+        "" => Some(format!("needs: {{ {energy} }}")),
+        tiredness if tiredness.starts_with("tiredness: ") => {
+            Some(format!("needs: {{ {energy}, {tiredness} }}"))
+        }
+        _ => None,
+    }
+}
+
 /// An item's food-energy form: its unitless amount reused as synthetic kcal per one serving.
 fn energy_item(line: &str) -> Option<String> {
     let amount: String = line
@@ -136,7 +158,7 @@ fn energy_item(line: &str) -> Option<String> {
 }
 
 /// A copy of the world at `world` named `name` switched to the food-energy model: its
-/// `configure/needs.yaml` replaced, every person's `needs: {}` given `food_energy`, every item's
+/// `configure/needs.yaml` replaced, every person's unitless hunger replaced by `food_energy` (tiredness kept), every item's
 /// unitless nourishment rewritten as kcal per serving, and optionally a whole-unit currency. Fails if
 /// the world carries none of those lines: a switch of nothing proves nothing.
 pub fn food_energy(name: &str, world: &Path, copy: FoodEnergyCopy) -> Scratch {
@@ -155,12 +177,9 @@ pub fn food_energy(name: &str, world: &Path, copy: FoodEnergyCopy) -> Scratch {
             let rewritten: Vec<String> = text
                 .lines()
                 .map(|line| {
-                    if line == "needs: {}" {
+                    if let Some(person) = energy_person(line, copy.initial_kcal) {
                         people += 1;
-                        format!(
-                            "needs: {{ food_energy: {{ initial_kcal: {} }} }}",
-                            copy.initial_kcal
-                        )
+                        person
                     } else if let Some(item) = energy_item(line) {
                         items += 1;
                         item

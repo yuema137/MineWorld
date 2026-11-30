@@ -11,8 +11,10 @@ mod support;
 use std::path::Path;
 
 use headless::fresh;
-use mineworld_attributes_model::Disclosed;
-use mineworld_attributes_model::disclosed::{compose, inspect, sheet};
+use mineworld_attributes_model::disclosed::{
+    compose, compose_in, inspect, inspect_in, sheet, sheet_in,
+};
+use mineworld_attributes_model::{Disclosed, Locale, Traits};
 use mineworld_contracts::{Component, EntityId, EntityType};
 use mineworld_naming::DisplayName;
 use mineworld_server::WireObservation;
@@ -222,5 +224,162 @@ async fn a_masked_out_attribute_is_on_no_surface() {
             &everything_about(observation, subject),
             &oracle["masked"]["absent_everywhere"],
         );
+    }
+}
+
+const ELSEWHERE: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/fixtures/labels-elsewhere"
+);
+
+/// S30-k1 AC-k-3 … AC-k-5 (`pr-s30k-localisation.md` §5.10): the same observations read in a locale, each
+/// surface equal to its hand-written oracle; Bob's view of Alice carries no `labels` and nothing private
+/// in any locale; English stays the S30-f oracle (the test above).
+#[tokio::test]
+async fn world_one_reads_in_zh_hans_and_fr_as_its_oracles_say() {
+    let server = Server::start(&["server", WORLD, "--packs", ENTITIES]).await;
+    let bobs = seated(&server, "bob").await;
+    let own = seated(&server, "alice").await;
+    let alice = person_named(&bobs, "Alice Moreau");
+    let bob = person_named(&own, "Bob Achterberg");
+    let of_alice = disclosed(&bobs, alice);
+    let me = disclosed(&own, own.observer());
+    let of_bob = disclosed(&own, bob);
+    let about_alice = everything_about(&bobs, alice);
+    assert!(
+        !about_alice.contains("\"labels\""),
+        "another observer's view carries no labels"
+    );
+    for oracle in [
+        include_str!("fixtures/attributes-consumers.expected.zh_Hans.json"),
+        include_str!("fixtures/attributes-consumers.expected.fr.json"),
+    ] {
+        let oracle: Value = serde_json::from_str(oracle).expect("the oracle is JSON");
+        let locale = Locale::parse(oracle["locale"].as_str().expect("a locale")).expect("valid");
+        let reading = of_alice.reading(&locale);
+        assert_eq!(reading.locale(), Some(&locale), "{locale} is offered");
+        assert_eq!(
+            compose_in(&reading, of_alice.entries(), Some("observed"), Some(GLANCE)),
+            oracle["alice_seen_by_bob"]["glance"]
+                .as_str()
+                .expect("glance"),
+            "{locale}: Bob's glance of Alice"
+        );
+        assert_eq!(
+            inspect_in(&reading, of_alice.entries()),
+            strings(&oracle["alice_seen_by_bob"]["inspect"]),
+            "{locale}: Bob's inspect list of Alice"
+        );
+        let mine = me.reading(&locale);
+        assert_eq!(
+            compose_in(&mine, me.entries(), Some("prompt"), Some(ABOUT)),
+            oracle["alice_own"]["about"].as_str().expect("about"),
+            "{locale}: who I am"
+        );
+        assert_eq!(
+            compose_in(&mine, me.entries(), Some("speech"), Some(MANNER)),
+            oracle["alice_own"]["manner"].as_str().expect("manner"),
+            "{locale}: how I speak"
+        );
+        assert_eq!(
+            sheet_in(&mine, me.entries()),
+            strings(&oracle["alice_own"]["sheet"]),
+            "{locale}: the own sheet"
+        );
+        assert_eq!(
+            compose_in(
+                &of_bob.reading(&locale),
+                of_bob.entries(),
+                Some("observed"),
+                Some(GLANCE)
+            ),
+            oracle["bob_seen_by_alice"]["glance"]
+                .as_str()
+                .expect("glance"),
+            "{locale}: Alice's glance of Bob"
+        );
+        for needle in strings(&oracle["absent_from_bob"]["texts"]) {
+            assert!(
+                !about_alice.contains(&needle),
+                "{locale}: '{needle}' must not reach Bob"
+            );
+        }
+    }
+}
+
+/// AC-k-3: a second world adds its languages and translates its own attribute with files only; a locale
+/// is selected by the §5.6 rule.
+#[tokio::test]
+async fn world_two_reads_its_own_attribute_in_every_offered_locale() {
+    let oracle: Value =
+        serde_json::from_str(include_str!("fixtures/labels-elsewhere.expected.json"))
+            .expect("the oracle is JSON");
+    let server = Server::start(&["server", ELSEWHERE, "--packs", ENTITIES]).await;
+    let tomas = seated(&server, "tomas").await;
+    let ines = seated(&server, "ines").await;
+    let of_ines = disclosed(&tomas, person_named(&tomas, "Ines Duarte"));
+    let of_tomas = disclosed(&ines, person_named(&ines, "Tomas Lind"));
+    for (block, key) in [
+        (&of_ines, "ines_seen_by_tomas"),
+        (&of_tomas, "tomas_seen_by_ines"),
+    ] {
+        for (locale, expected) in oracle[key].as_object().expect("per locale") {
+            let reading = block.reading(&Locale::parse(locale).expect("valid"));
+            assert_eq!(
+                compose_in(&reading, block.entries(), Some("observed"), Some(GLANCE)),
+                expected.as_str().expect("a glance"),
+                "{key} in {locale}"
+            );
+        }
+    }
+    for (wanted, chosen) in oracle["selection"].as_object().expect("selection") {
+        let reading = of_ines.reading(&Locale::parse(wanted).expect("valid"));
+        assert_eq!(
+            reading.locale().map_or("en", Locale::as_str),
+            chosen.as_str().expect("a locale"),
+            "{wanted} selects {chosen}"
+        );
+    }
+}
+
+/// The bytes of everything `observation` discloses about `subject` in its `traits` component.
+fn traits_bytes(observation: &WireObservation, subject: EntityId) -> usize {
+    observation
+        .entity(subject)
+        .and_then(|entity| {
+            entity
+                .components()
+                .iter()
+                .find(|record| *record.component_type() == Traits::COMPONENT_TYPE)
+                .map(|record| {
+                    serde_json::to_string(record.payload())
+                        .expect("encodes")
+                        .len()
+                })
+        })
+        .unwrap_or(0)
+}
+
+/// AC-k-9 (R-k-2): Bob's view of Alice and Alice's own block, without label files and with zh_Hans and fr
+/// offered; Bob's view stays under 2 048 B. The sizes are printed for the ledger (`--nocapture`).
+#[tokio::test]
+async fn bobs_view_of_alice_stays_under_2048_bytes_with_locales_offered() {
+    let root = fresh("s30k-sizes");
+    let bare = root.join("attributes-consumers");
+    copy_tree(Path::new(WORLD), &bare);
+    std::fs::remove_dir_all(bare.join("labels")).expect("the labels are removed");
+    let bare = bare.to_str().expect("utf-8").to_owned();
+    for (case, world) in [("no locale", bare.as_str()), ("zh_Hans + fr", WORLD)] {
+        let server = Server::start(&["server", world, "--packs", ENTITIES]).await;
+        let bobs = seated(&server, "bob").await;
+        let observed = traits_bytes(&bobs, person_named(&bobs, "Alice Moreau"));
+        let own = seated(&server, "alice").await;
+        let holder = traits_bytes(&own, own.observer());
+        eprintln!("AC-k-9 {case}: Bob's view of Alice {observed} B; Alice's own block {holder} B");
+        assert!(
+            observed > 0 && holder > 0,
+            "{case}: both blocks are disclosed"
+        );
+        assert!(observed < 2048, "{case}: Bob's view is {observed} B");
     }
 }

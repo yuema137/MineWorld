@@ -456,10 +456,15 @@ func open_menu_at(at: Vector2, walk_otherwise: bool) -> void:
 
 
 ## A click on a sit point: the chain says whether the sit is sent now or the walk to the seat comes first, from the
-## server's verdict alone (S34-e §5.2). Its answer is carried out as given.
+## server's verdict alone (S34-e §5.2). Its answer is carried out as given. Seated, the offered stand goes first,
+## as for a floor click (§5.5), so the server stands the player up by request before the walk; a seated player
+## is offered no sit, so the chain walks to the seat and sends its newest offer on arrival. A click on the seat the player
+## already sits on does nothing.
 func _on_sit_clicked(point: String) -> void:
-	if latest != null:
-		_carry_out(chain.choose(latest, point))
+	if latest == null or chain.is_current_seat(latest, point):
+		return
+	_leave_seat()
+	_carry_out(chain.choose(latest, point))
 
 
 ## The walk to a seat ended: the chain sends the sit when the walk completed (one try, never a retry).

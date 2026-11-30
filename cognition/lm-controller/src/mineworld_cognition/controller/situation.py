@@ -18,7 +18,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from mineworld_sdk import ways
+from mineworld_sdk import door_names, ways
 from mineworld_sdk.wire.contract import Observation, PlaceId
 from mineworld_sdk.wire.ids import ActionTypeId, EntityId, JsonValue
 from pydantic import Field
@@ -119,9 +119,12 @@ class Situation(CognitionModel):
     """Whether sleep offers me `sleep` now (S35 N-e): the act takes `minutes`, so its offer is never complete."""
 
     @staticmethod
-    def of(observation: Observation, names: NameBook, *, stride_s: int = 1) -> Situation:
+    def of(
+        observation: Observation, names: NameBook, *, stride_s: int = 1, locale: str = "en"
+    ) -> Situation:
         """`stride_s` is the world seconds between two strides of this seat's walk: `time_scale` for a seat
-        whose walk is paced at one `walk-step` per wall second."""
+        whose walk is paced at one `walk-step` per wall second. `locale` is the seat's language for the
+        people's descriptions (S30-k): the world's offered locale of it, else English."""
         _learn(observation, names)
         people = _people(observation)
         labels = _labels(people, names)
@@ -133,7 +136,7 @@ class Situation(CognitionModel):
                     label=labels[entity],
                     entity=entity,
                     asleep=_asleep_record(observation, entity) is not None,
-                    description=description(observation, entity),
+                    description=description(observation, entity, locale),
                 )
                 for entity in people
                 if entity != observation.observer and _is_at(observation, entity, here_id)
@@ -397,9 +400,11 @@ def _plans(next_part: NextPart | None, places: tuple[Place, ...]) -> tuple[str, 
 
 
 def _learn(observation: Observation, names: NameBook) -> None:
-    """Teaches every disclosed display name first (R-P6-2), in observation order; then labels each place that
-    has no name yet by its disclosed tags (D-P6-43): a perceived place's own tags, and each doorway's
-    `to_tags`. A display name always wins over a tag label, and a tag label never replaces a name."""
+    """Teaches every disclosed display name first (R-P6-2), in observation order; then the name over each
+    doorway of the observer's place (`door-names`, ARC-363); then labels each place that has no name yet by
+    its disclosed tags (D-P6-43): a perceived place's own tags, and each doorway's `to_tags`. A name always
+    wins over a tag label, and a tag label never replaces a name. The default name is taught, never a form
+    in another language: a seat has no language setting yet (pr-pdn OQ-3)."""
     for entity in observation.entities:
         for record in entity.components:
             if record.component_type != DISPLAY_NAME_COMPONENT:
@@ -407,6 +412,8 @@ def _learn(observation: Observation, names: NameBook) -> None:
             name = _display_name(record.payload)
             if name is not None:
                 names.learn(entity.id, name)
+    for door in door_names.of(observation):
+        names.learn(door.to, door.name)
     for entity in observation.entities:
         if entity.entity_type == PLACE:
             _learn_tags(names, entity.id, entity.tags)

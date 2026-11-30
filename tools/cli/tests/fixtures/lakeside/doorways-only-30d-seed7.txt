@@ -1,37 +1,38 @@
 # recorded 2026-10-20 at S33-b C1 30b7c521 (the doorway move, before any body)
 # reason 2026-10-26: re-recorded at main 3f288d1e. First moved by #439 (210ec53c, ARC-75 amendment 1: a walk to a person ends at a stand point on the walker's side of a counter); the summary at 210ec53c equals main's. No bodies or doorway change: person-entered-place stays 2402.
 # reason 2026-11-27: re-recorded by PR world-begins (ARC-371): Lakeside begins at 07:00, so every day's count moves; captured from this test's own output on the merge with main 8745f572. No bodies or doorway change.
+# reason 2026-11-28: re-recorded by PR PDN (ARC-363): Lakeside names its ten places, so genesis gains ten place-named facts; every day's count is exactly 10 higher, with a 'facts place-named 10' line; captured from this test's own output on the merge with main 805498ce. No bodies or doorway change.
 [mineworld] run Lakeside (lakeside): seats alba, bruno, celia, dario, elin, finn, greta, hugo, ines, nils; seed 7; to day 30; pace 900s; in memory
-day 1  revision -  facts 2585
-day 2  revision -  facts 5038
-day 3  revision -  facts 7460
-day 4  revision -  facts 9870
-day 5  revision -  facts 12296
-day 6  revision -  facts 14729
-day 7  revision -  facts 17183
-day 8  revision -  facts 19614
-day 9  revision -  facts 21987
-day 10  revision -  facts 24374
-day 11  revision -  facts 26822
-day 12  revision -  facts 29198
-day 13  revision -  facts 31638
-day 14  revision -  facts 34009
-day 15  revision -  facts 36372
-day 16  revision -  facts 38823
-day 17  revision -  facts 41250
-day 18  revision -  facts 43643
-day 19  revision -  facts 46156
-day 20  revision -  facts 48590
-day 21  revision -  facts 51042
-day 22  revision -  facts 53484
-day 23  revision -  facts 55910
-day 24  revision -  facts 58283
-day 25  revision -  facts 60698
-day 26  revision -  facts 63089
-day 27  revision -  facts 65441
-day 28  revision -  facts 67759
-day 29  revision -  facts 70186
-day 30  revision -  facts 72586
+day 1  revision -  facts 2595
+day 2  revision -  facts 5048
+day 3  revision -  facts 7470
+day 4  revision -  facts 9880
+day 5  revision -  facts 12306
+day 6  revision -  facts 14739
+day 7  revision -  facts 17193
+day 8  revision -  facts 19624
+day 9  revision -  facts 21997
+day 10  revision -  facts 24384
+day 11  revision -  facts 26832
+day 12  revision -  facts 29208
+day 13  revision -  facts 31648
+day 14  revision -  facts 34019
+day 15  revision -  facts 36382
+day 16  revision -  facts 38833
+day 17  revision -  facts 41260
+day 18  revision -  facts 43653
+day 19  revision -  facts 46166
+day 20  revision -  facts 48600
+day 21  revision -  facts 51052
+day 22  revision -  facts 53494
+day 23  revision -  facts 55920
+day 24  revision -  facts 58293
+day 25  revision -  facts 60708
+day 26  revision -  facts 63099
+day 27  revision -  facts 65451
+day 28  revision -  facts 67769
+day 29  revision -  facts 70196
+day 30  revision -  facts 72596
 consults   54903
 requests   accept-invitation accepted 955
 requests   decline-invitation accepted 405
@@ -67,6 +68,7 @@ facts      left-group-activity 580
 facts      named 10
 facts      passage-opened 9
 facts      person-entered-place 2414
+facts      place-named 10
 facts      relationship-changed 187
 facts      routine-assigned 10
 facts      spoke 8896
@@ -75,4 +77,4 @@ facts      walk-ended 9906
 facts      walk-started 9906
 activity   days 1-30  alba move 2502 talk 983  bruno move 2627 talk 904  celia move 2953 talk 937  dario move 2252 talk 936  elin move 2564 talk 901  finn move 2314 talk 977  greta move 3063 talk 896  hugo move 2964 talk 637  ines move 2620 talk 871  nils move 2244 talk 854
 faults     0
-history    72586 facts, fingerprint 8c3d9972a5dbac5f (FNV-1a 64, for reading; not evidence)
+history    72596 facts, fingerprint 6d86db8fbc5de28f (FNV-1a 64, for reading; not evidence)

@@ -99,6 +99,7 @@
         "furnishing.bench": "bench",
         "furnishing.bench.park": "bench_backless",
         "furnishing.bench.pier": "bench_backless",
+        "furnishing.bench.platform": "bench_backed",
         "furnishing.well": "planter",
         "furnishing.pump": "signpost",
         "furnishing.boat": "gen_int_banquette",
@@ -361,6 +362,28 @@
       ],
       "file": "art/svg/bench.svg",
       "ink": "prop",
+      "scale": 0.26
+    },
+    "bench_backed": {
+      "anchor": [
+        150.0,
+        198.0
+      ],
+      "file": "art/svg/bench.svg",
+      "front_md": 0,
+      "ink": "prop",
+      "reverse": "bench_backed_reverse",
+      "scale": 0.26
+    },
+    "bench_backed_reverse": {
+      "anchor": [
+        150.0,
+        198.0
+      ],
+      "file": "art/svg/bench_backed_reverse.svg",
+      "front_md": 180000,
+      "ink": "prop",
+      "reverse": "bench_backed",
       "scale": 0.26
     },
     "bench_backless": {

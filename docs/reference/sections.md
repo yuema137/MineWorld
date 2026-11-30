@@ -10,18 +10,39 @@ Each section a System Pack of this build owns: the key it is written under in a 
 
 ## `name`
 
-Written under the key `name` in `people/<key>.yaml`.
+Written under the key `name` in `people/<key>.yaml`, `places/<key>.yaml`.
 Read by the `naming` system (package `mineworld-naming`), which a world enables in `systems:`. A file whose world does not enable it is refused.
 
-A person's name, as people say it, such as Alice Moreau: 1 to 64 bytes in any script, with no control character and no space at either end.
+A `name:` section as authored: one name, or a default name with its forms in other languages.
 
-**Type:** text.
+**Type:** [Name](#section-name-name) or [NameWithForms](#section-name-namewithforms).
 
 Example:
 
 ```yaml
-name: Ana Lee
+name: The Copper Kettle
 ```
+
+### Types used above
+
+<a id="section-name-name"></a>
+
+#### `Name`
+
+A name, as people say it, such as Alice Moreau or The Copper Kettle: 1 to 64 bytes in any script, with no control character and no space at either end.
+
+**Type:** text.
+
+<a id="section-name-namewithforms"></a>
+
+#### `NameWithForms`
+
+The long form of a `name:` section: the default name and its forms in other languages.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `default` | [Name](#section-name-name) | yes | — | — | The name in the world's own language, shown when no form matches the reader's. |
+| `forms` | mapping: each key matches `^[a-z]{2,3}(_[A-Z][a-z]{3})?(_([A-Z]{2}\|[0-9]{3}))?$`, each value is [Name](#section-name-name) | no | `{}` | — | The name in other languages, by catalog stem (`zh_Hans`, `fr`, `pt_BR`): at most 16, none equal to `default`. Absent, none. |
 
 <a id="section-persona"></a>
 
