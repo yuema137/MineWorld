@@ -1,15 +1,18 @@
-"""The scripted, model-free MCP seat of a brief round's A5a check (PROTOCOL.md §5.2): it plays one seat of a hosted
-world through the public `mineworld-agent mcp` adapter, over stdio, with the official MCP client, exactly as an
-outside agent would, and reports whether the world accepted one of its acts.
+"""The scripted, model-free seat of a brief round's A5a check (PROTOCOL.md §5.2): it plays one seat of a hosted world
+through `mineworld_agent`'s public `Player`, the library the `mineworld-agent mcp` adapter serves (ARC-96), and
+reports whether the world accepted one of its acts.
 
-    MINEWORLD_GRANT=… python tools/onboarding/seat.py --server ws://127.0.0.1:PORT/ws --seat SEAT \
+    MINEWORLD_GRANT=… uv run python tools/onboarding/seat.py --server ws://127.0.0.1:PORT/ws --seat SEAT \
         --state-dir DIR --log FILE
 
-It joins, observes, and attempts the offers the view lists, available and complete, in the view's order, until one
-is `accepted` or `ATTEMPTS` have been tried; then it leaves. It prints one JSON line: `accepted`, `attempts`
-(each offer's action type and outcome), `seconds` to the first accepted act, and `place` (the seat's place's
-reference in the first view). It decides nothing a model would: the first offer that can be sent is sent.
-Run with the workspace's interpreter (`uv run`), where `mcp` and `mineworld-agent` are installed (Q-OB-10).
+It joins, observes, and attempts the offers the view lists, available and complete, in the view's order; when nothing
+is offered (alone in a place) it walks to the first exit's place. It stops at the first `accepted` act or after
+`ATTEMPTS`, then leaves. It prints one JSON line: `accepted`, `attempts` (each act's kind and outcome), `seconds` to the
+first accepted act, and `place` (the seat's place's reference in the first view). It decides nothing a model would.
+
+It never imports the MCP SDK: `mcp` belongs to `clients/agent` alone and is imported by its one adapter module
+(INV-S27-9, ARC-96). `Player` is what that adapter calls for every tool, so the seat exercises the same join, view,
+offer and act path. Run with the workspace's interpreter (`uv run`), where `mineworld-agent` is installed.
 """
 
 from __future__ import annotations
@@ -21,110 +24,73 @@ import os
 import sys
 import time
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
-from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import stdio_client
-from mcp.types import CallToolResult, TextContent
+from mineworld_agent import (
+    AttemptArgs,
+    JoinArgs,
+    LeaveArgs,
+    ObserveArgs,
+    Player,
+    PlayerConfig,
+    View,
+    WalkToArgs,
+)
+from mineworld_sdk.wire.frames import Invite
 
-# At most this many offers are attempted before the seat gives up.
+# At most this many acts are tried before the seat gives up.
 ATTEMPTS = 8
-# The variable the adapter reads its seat grant from (clients/agent's `__main__.GRANT_VARIABLE`).
+# The variable the seat's grant comes in (the same one `mineworld-agent mcp` reads).
 GRANT = "MINEWORLD_GRANT"
 
 
-def text_of(answer: CallToolResult) -> str:
-    first = answer.content[0] if answer.content else None
-    return first.text if isinstance(first, TextContent) else ""
+def next_act(view: View, handle: str, tried: set[tuple[str, str | None]]) -> tuple[str, Any] | None:
+    """The first offer not yet tried that can be sent as it is; else a walk to the first exit's place; else None."""
+    for offer in view.offers:
+        key = (str(offer.action_type), offer.target)
+        if offer.available and offer.complete and key not in tried:
+            tried.add(key)
+            return key[0], AttemptArgs(handle=handle, view=view.view, offer=offer.n)
+    for exit_line in view.here.exits:
+        key = ("walk_to", exit_line.leads_to.ref)
+        if key not in tried:
+            tried.add(key)
+            return "walk_to", WalkToArgs.model_validate({"handle": handle, "to": {"place": key[1]}})
+    return None
 
 
-async def call(session: ClientSession, tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
-    """One tool call's structured answer; a refused call raises with the adapter's own text."""
-    answer = await session.call_tool(tool, arguments)
-    if answer.is_error:
-        raise RuntimeError(f"{tool} refused: {text_of(answer)[:300]}")
-    return cast(dict[str, Any], answer.structured_content or {})
-
-
-async def play(server: str, seat: str, state: Path, log: Path) -> dict[str, Any]:
-    environment = {
-        name: value for name, value in os.environ.items() if not name.startswith("MINEWORLD_")
-    }
+async def play(server: str, seat: str, state: Path) -> dict[str, Any]:
     grant = os.environ.get(GRANT)
-    if grant is None:
+    if not grant:
         return {"accepted": False, "error": f"no {GRANT} in the environment"}
-    environment[GRANT] = grant
-    parameters = StdioServerParameters(
-        command=sys.executable,
-        args=["-m", "mineworld_agent", "mcp", "--server", server, "--state-dir", str(state)],
-        env=environment,
-    )
+    config = PlayerConfig(server=server, state_dir=state)
     started = time.monotonic()
     attempts: list[dict[str, Any]] = []
-    with log.open("w", encoding="utf-8") as errlog:
-        async with stdio_client(parameters, errlog=errlog) as (read, write):
-            async with ClientSession(read, write) as session:
-                await session.initialize()
-                joined = await call(session, "join", {"seat": seat, "nickname": "onboarding-check"})
-                handle = str(joined["handle"])
-                place: str | None = None
-                tried: set[tuple[str, str | None]] = set()
-                accepted_after: float | None = None
-                while len(attempts) < ATTEMPTS and accepted_after is None:
-                    view = cast(
-                        dict[str, Any], (await call(session, "observe", {"handle": handle}))["view"]
-                    )
-                    me = cast(dict[str, Any], view.get("me", {}))
-                    if place is None and me.get("place"):
-                        place = str(cast(dict[str, Any], me["place"]).get("ref"))
-                    offers = [
-                        cast(dict[str, Any], offer)
-                        for offer in cast(list[object], view.get("offers", []))
-                        if isinstance(offer, dict)
-                    ]
-                    fresh = [
-                        offer
-                        for offer in offers
-                        if offer.get("available")
-                        and offer.get("complete")
-                        and (str(offer.get("action_type")), offer.get("target")) not in tried
-                    ]
-                    if fresh:
-                        offer = fresh[0]
-                        tried.add((str(offer.get("action_type")), offer.get("target")))
-                        kind = str(offer.get("action_type"))
-                        act: dict[str, Any] = {
-                            "kind": "attempt",
-                            "view": int(view["view"]),
-                            "offer": int(offer["n"]),
-                        }
-                    else:
-                        # Nothing is offered here (alone in a place: nobody to talk to). Walking to the first
-                        # exit's place is an act the world accepts or refuses like any other.
-                        exits = cast(dict[str, Any], view.get("here", {})).get("exits", [])
-                        place_to = next(
-                            (
-                                str(
-                                    cast(
-                                        dict[str, Any], cast(dict[str, Any], e).get("leads_to")
-                                    ).get("ref")
-                                )
-                                for e in cast(list[object], exits)
-                                if isinstance(e, dict)
-                            ),
-                            None,
-                        )
-                        if place_to is None or ("walk_to", place_to) in tried:
-                            break
-                        tried.add(("walk_to", place_to))
-                        kind = "walk_to"
-                        act = {"kind": "walk_to", "to": {"place": place_to}}
-                    answered = await call(session, "act", {"handle": handle, "act": act})
-                    outcome = cast(dict[str, Any], answered.get("outcome", {}))
-                    attempts.append({"action_type": kind, "outcome": outcome.get("kind")})
-                    if outcome.get("kind") == "accepted":
-                        accepted_after = time.monotonic() - started
-                await call(session, "leave", {"handle": handle})
+    accepted_after: float | None = None
+    async with Player(config, Invite(grant)) as player:
+        joined = await player.join(JoinArgs(seat=seat, nickname="onboarding-check"))
+        handle = joined.handle
+        place = joined.view.me.place.ref if joined.view.me.place is not None else None
+        tried: set[tuple[str, str | None]] = set()
+        while len(attempts) < ATTEMPTS and accepted_after is None:
+            observed = (await player.observe(ObserveArgs(handle=handle))).view
+            if not isinstance(
+                observed, View
+            ):  # a delta; `observe` without `since_view` gives a whole view
+                break
+            chosen = next_act(observed, handle, tried)
+            if chosen is None:
+                break
+            kind, arguments = chosen
+            result = (
+                await player.attempt(arguments)
+                if isinstance(arguments, AttemptArgs)
+                else await player.walk_to(arguments)
+            )
+            attempts.append({"action_type": kind, "outcome": result.outcome.kind})
+            if result.outcome.kind == "accepted":
+                accepted_after = time.monotonic() - started
+        await player.leave(LeaveArgs(handle=handle))
     return {
         "accepted": accepted_after is not None,
         "attempts": attempts,
@@ -134,9 +100,7 @@ async def play(server: str, seat: str, state: Path, log: Path) -> dict[str, Any]
 
 
 def main(arguments: list[str]) -> int:
-    parser = argparse.ArgumentParser(
-        description="Play one seat through mineworld-agent mcp (PROTOCOL.md §5.2)."
-    )
+    parser = argparse.ArgumentParser(description="Play one seat through mineworld_agent's Player.")
     parser.add_argument("--server", required=True)
     parser.add_argument("--seat", required=True)
     parser.add_argument("--state-dir", type=Path, required=True)
@@ -144,9 +108,10 @@ def main(arguments: list[str]) -> int:
     options = parser.parse_args(arguments)
     options.state_dir.mkdir(parents=True, exist_ok=True)
     try:
-        result = asyncio.run(play(options.server, options.seat, options.state_dir, options.log))
+        result = asyncio.run(play(options.server, options.seat, options.state_dir))
     except Exception as error:  # the check records any failure as evidence, never a crash
         result = {"accepted": False, "error": f"{type(error).__name__}: {error}"[:400]}
+    options.log.write_text(json.dumps(result) + "\n", encoding="utf-8")
     print(json.dumps(result))
     return 0 if result.get("accepted") else 1
 

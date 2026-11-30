@@ -1,5 +1,5 @@
 """ON-b C2: the post-round checks A1-A9 on fixture worlds, with the real binary, the real server and the real
-`mineworld-agent mcp` adapter (PROTOCOL.md §5.2). No agent, no model. Each check is shown to pass on the BR-1 fixture
+`mineworld_agent` `Player` (PROTOCOL.md §5.2). No agent, no model. Each check is shown to pass on the BR-1 fixture
 and to bite on a planted defect (AC-ONb-2).
 """
 

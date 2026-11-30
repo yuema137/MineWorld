@@ -130,6 +130,20 @@
           "minimum": 0,
           "type": "integer"
         },
+        "seek-seat": {
+          "description": "Walk to a free seat out of reach, in a world with `posture` (S34-d1 SD-d-4): a short walk.",
+          "format": "uint32",
+          "maximum": 1000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sit": {
+          "description": "Sit on a free seat within reach, in a world with `posture` (S34-d1 SD-d-4): a way of staying.",
+          "format": "uint32",
+          "maximum": 1000,
+          "minimum": 0,
+          "type": "integer"
+        },
         "sleep": {
           "description": "Go to sleep where the world allows it, in a world with `needs` (`ARC-286`).",
           "format": "uint32",
@@ -139,6 +153,13 @@
         },
         "stay": {
           "description": "Do nothing.",
+          "format": "uint32",
+          "maximum": 1000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "stay-seated": {
+          "description": "Stay seated where my day keeps me, in a world with `posture` (S34-d1, Q-S34d1-2): by default the same weight as `sit` (the operator's ruling, 2026-11-27), and a decision list may set it apart.",
           "format": "uint32",
           "maximum": 1000,
           "minimum": 0,

@@ -36,7 +36,10 @@ platform. The repository-scan suite (`tests/acceptance`) joins every non-empty R
     python3 scripts/ci_impact.py --base SHA --head SHA     print the selection of a real diff
     python3 scripts/ci_impact.py --self-test               synthetic cases (also run by ci_changes.py)
 
-Standard library only, like ci_changes.py: it runs on the bare runner.
+Standard library only, like ci_changes.py: it runs on the bare runner. Python >= 3.11 (`ci_shard.py` reads TOML
+with `tomllib`): the hosted runners have it; where the system Python is older (macOS's 3.9), run it as
+`uv run python scripts/ci_impact.py ...`. The self-test's synthetic workspace and cases are in
+`ci_impact_selftest.py`.
 """
 
 from __future__ import annotations
@@ -46,7 +49,6 @@ import math
 import posixpath
 import re
 import subprocess
-import tempfile
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -73,6 +75,8 @@ PYTHON_AREAS = tuple(dict.fromkeys(area for area, _ in ci_layer.PYTHON_AREA_COMM
 # The areas whose tests start the real `mineworld` binary (real_server / real_binary markers).
 BINARY_AREAS = tuple(area for area in PYTHON_AREAS if area not in ci_layer.PYTHON_NO_BINARY)
 PYTHON_ROOT_FILES = frozenset({"pyproject.toml", "uv.lock", ".python-version"})
+# The area whose tests scan the whole repository's Python manifests (`test_mcp_confined.py`, INV-S27-9).
+CONFINEMENT_AREA = "clients/agent"
 # The package that builds the `mineworld` binary. Every Godot client test and every Python real_server test
 # drives it, so a selection that reaches this package (any crate it links, by reverse dependency) also runs
 # the Godot client tests and the binary-driving Python areas (red-team M-1).
@@ -398,6 +402,12 @@ def flag_data(selection: Selection, path: str) -> bool:
             selection.python.add(area)
             selection.reasons.append(f"{path}: Python area {area}")
             claimed = True
+    if posixpath.basename(path) == "pyproject.toml" and CONFINEMENT_AREA not in selection.python:
+        # clients/agent's confinement test (INV-S27-9, test_mcp_confined.py) reads every pyproject.toml in the
+        # repository: a member's manifest that declares `mcp` breaks it (#631).
+        selection.python.add(CONFINEMENT_AREA)
+        selection.reasons.append(f"{path}: {CONFINEMENT_AREA}'s confinement test reads every pyproject.toml")
+        claimed = True
     root = content_root(path)
     if root is not None:
         selection.godot = True
@@ -493,204 +503,19 @@ def changed_lines(base: str, head: str) -> list[str]:
 
 
 # ------------------------------------------------------------------------------------------ self-test
+# The synthetic workspace and the cases live in ci_impact_selftest.py; these two names stay here for callers.
 
 
 def synthetic() -> Workspace:
-    """A workspace of MineWorld's shape: a hub (kernel), a leaf System Pack, the installed set, the CLI
-    that links everything, the server, the scan suite and a dev-only test helper."""
+    import ci_impact_selftest  # beside this script; imported late: it imports this module
 
-    def package(name, directory, tests=(), deps=(), lib=True, binary=False, homes=None):
-        targets = [{"kind": ["lib"], "name": name, "src_path": f"/w/{directory}/src/lib.rs"}] if lib else []
-        if binary:
-            targets.append({"kind": ["bin"], "name": name, "src_path": f"/w/{directory}/src/main.rs"})
-        for test in tests:
-            home = (homes or {}).get(test, f"tests/{test}.rs")
-            targets.append({"kind": ["test"], "name": test, "src_path": f"/w/{directory}/{home}"})
-        return {"name": name, "manifest_path": f"/w/{directory}/Cargo.toml", "targets": targets,
-                "dependencies": [{"name": d, "path": f"/w/{p}"} for d, p in deps] + [{"name": "serde"}]}
+    return ci_impact_selftest.synthetic()
 
-    return Workspace.from_metadata({"workspace_root": "/w", "packages": [
-        package("mw-contracts", "contracts", ["schema"]),
-        package("mw-kernel", "kernel", ["clock"], [("mw-contracts", "contracts")]),
-        package("mw-economy", "systems/economy", ["ledger"], [("mw-kernel", "kernel")]),
-        package("mw-weather", "systems/weather", [], [("mw-kernel", "kernel")]),
-        package("mw-installed", "systems/installed", [], [("mw-economy", "systems/economy"),
-                                                          ("mw-weather", "systems/weather"),
-                                                          ("mw-posture", "systems/posture")]),
-        package("mw-server", "server", ["handshake"], [("mw-kernel", "kernel")]),
-        package("mw-cli", "tools/cli", ["market_town", "guide", "client_2d", "milestone_d", "speech_both_ways"],
-                [("mw-installed", "systems/installed"), ("mw-server", "server"), ("mw-support", "tests/support")],
-                lib=False, binary=True, homes={"guide": "tests/guide/main.rs"}),
-        package("mw-support", "tests/support", ["scratch"]),
-        package("mw-acceptance", "tests/acceptance", ["client_rules"], [("mw-kernel", "kernel")]),
-        package("mw-posture", "systems/posture", ["worlds"], [("mw-kernel", "kernel")]),
-    ]})
-
-
-SYNTHETIC_READERS = {
-    # Content roots are searched by the root's own name (B-2): an include_str! fixture in a crate's source,
-    # a directory-listing test, a CLI test.
-    # As git grep -w finds them: "worlds", join("../../worlds"), concat!(…, "/../../worlds/…").
-    "word:worlds": ["systems/weather/src/fixture.rs", "tools/cli/tests/market_town.rs",
-                    "systems/posture/tests/worlds.rs", "tools/cli/tests/guide.rs"],
-    "clients/2d": ["tools/cli/tests/client_2d.rs", "tools/cli/src/launch.rs", "tools/cli/tests/godot2d/mod.rs"],
-    "clients/shared": ["tests/acceptance/tests/client_rules.rs"],
-    "mod godot2d;": ["tools/cli/tests/client_2d.rs"],
-    "docs/guide": ["tools/cli/tests/guide/page_run.rs", "kernel/src/lib.rs"],
-    "scripts/depiction_variant.py": ["tools/cli/tests/guide.rs"],
-    "sdk/python": [],
-}
-
-def cases() -> list[tuple[str, list[str], list[str], dict]]:
-    """(name, paths, changed lines, expected facts). Facts: full (bool), packages (exact set), tests (subset
-    that must be selected), notests, absent (packages that must not be), python (exact set), python_has
-    (subset), godot, removability, platforms, shards (exact count)."""
-    binary = set(BINARY_AREAS)
-    return [
-        ("single crate: a leaf System Pack reaches the binary, so Godot and Python run (M-1)",
-         ["systems/weather/src/lib.rs"], [],
-         {"full": False, "packages": {"mw-weather", "mw-installed", "mw-cli", "mw-acceptance"},
-          "absent": {"mw-kernel", "mw-economy", "mw-server"}, "python": binary, "godot": True, "platforms": False}),
-        ("kernel: every dependent, transitively", ["kernel/src/lib.rs"], [],
-         {"full": False, "packages": {"mw-kernel", "mw-economy", "mw-weather", "mw-installed", "mw-server",
-                                      "mw-cli", "mw-acceptance", "mw-posture"}, "absent": {"mw-contracts", "mw-support"},
-          "godot": True, "python": binary}),
-        ("contracts: the clients and the SDK run (M-1)", ["contracts/src/lib.rs"], [],
-         {"full": False, "godot": True, "python": binary}),
-        ("one test file: that target only", ["tools/cli/tests/market_town.rs"], [],
-         {"full": False, "packages": {"mw-acceptance"}, "tests": {"market_town"}, "notests": {"guide", "client_2d"},
-          "godot": False, "python": set()}),
-        ("B-1: a Godot test file runs the Godot client tests", ["tools/cli/tests/client_2d.rs"], [],
-         {"full": False, "tests": {"client_2d"}, "godot": True, "absent": {"mw-cli"}}),
-        ("B-1: an LM-only test file runs its Python area", ["tools/cli/tests/milestone_d.rs"], [],
-         {"full": False, "tests": {"milestone_d"}, "python": {"cognition/lm-controller"}, "godot": False}),
-        ("B-1: a test file only a nightly layer runs: full", ["tools/cli/tests/speech_both_ways.rs"], [],
-         {"full": True}),
-        ("a test target's module directory", ["tools/cli/tests/guide/page_run.rs"], [],
-         {"full": False, "tests": {"guide"}, "notests": {"market_town"}}),
-        ("a shared Godot test module: its targets and the Godot tests", ["tools/cli/tests/godot2d/mod.rs"], [],
-         {"full": False, "tests": {"client_2d"}, "notests": {"market_town", "guide"}, "godot": True}),
-        ("a shared test module nobody declares: every target, a nightly one among them: full",
-         ["tools/cli/tests/common/mod.rs"], [], {"full": True}),
-        ("a dev-only helper reaches its users", ["tests/support/src/lib.rs"], [],
-         {"full": False, "packages": {"mw-support", "mw-cli", "mw-acceptance"}, "absent": {"mw-kernel"}}),
-        ("python-only: the SDK", ["sdk/python/mineworld/client.py"], [],
-         {"full": False, "packages": set(), "python": {"sdk/python"}, "godot": False, "removability": True,
-          "shards": 0}),
-        ("python-only: the lock", ["uv.lock"], [],
-         {"full": False, "packages": set(), "python": set(PYTHON_AREAS)}),
-        ("Godot-only: the 2D client; the CLI source that launches it reaches the binary",
-         ["clients/2d/scripts/app.gd"], [],
-         {"full": False, "godot": True, "tests": {"client_2d"}, "absent": {"mw-kernel"}, "platforms": False}),
-        ("Godot-only: a shared client file", ["clients/shared/hud/hud.gd"], [],
-         {"full": False, "godot": True, "python": set(), "absent": {"mw-cli", "mw-kernel"}}),
-        ("Godot-only: a launcher", ["mineworld-slice"], [], {"full": False, "godot": True}),
-        ("docs-only", ["docs/MVP.md", "README.md"], [], {"full": False, "packages": set(), "shards": 0,
-                                                        "godot": False, "python": set()}),
-        ("workflow change: full", [".github/workflows/ci.yml"], [], {"full": True}),
-        ("a CI script: full", ["scripts/ci_layer.py"], [], {"full": True}),
-        ("the lock file: full", ["Cargo.lock"], [], {"full": True}),
-        ("a script fast self-tests: fast covers it", ["scripts/check_cast.py"], [],
-         {"full": False, "packages": set(), "shards": 0}),
-        ("M-5: a script fast does not run: its Rust readers", ["scripts/depiction_variant.py"], [],
-         {"full": False, "tests": {"guide"}}),
-        ("M-5: a script nothing in fast or Rust names: full", ["scripts/far_field_variant.py"], [], {"full": True}),
-        ("B-2, D-1: a world file: include_str! fixtures, relative-path and directory readers, Godot, Python",
-         ["worlds/market-town/configure/weather.yaml"], [],
-         {"full": False, "tests": {"market_town", "worlds", "guide"}, "godot": True, "python_has": binary,
-          "packages_has": {"mw-weather"}}),
-        ("B-2: presentation adds the character pipeline", ["presentation/mineworld-default/3D/x.yaml"], [],
-         {"full": False, "godot": True, "python_has": {"tools/character_pipeline"}}),
-        ("unknown path: full", ["mystery/thing.bin"], [], {"full": True}),
-        ("a specification a guide page links: the guide test", ["docs/MODULE_SPEC.md"], [],
-         {"full": False, "tests": {"guide"}, "notests": {"market_town"}, "absent": {"mw-cli"}}),
-        ("the server: Rust, Python drivers and Godot", ["server/src/lib.rs"], [],
-         {"full": False, "packages": {"mw-server", "mw-cli", "mw-acceptance"}, "python": binary, "godot": True}),
-        ("platform path in a package: macOS and Windows run", ["kernel/src/windows.rs"], [],
-         {"full": False, "platforms": True}),
-        ("D-2: a platform file nothing reads: full", ["tools/install.ps1"], [], {"full": True}),
-        ("platform line: a cfg(windows) branch", ["kernel/src/lib.rs"], ["#[cfg(windows)]"],
-         {"full": False, "platforms": True}),
-        ("M-2: a nested cfg", ["kernel/src/lib.rs"], ['#[cfg(all(unix, not(target_os = "macos")))]'],
-         {"platforms": True}),
-        ("M-2: a platform module import", ["kernel/src/lib.rs"], ["use std::os::unix::fs::PermissionsExt;"],
-         {"platforms": True}),
-        ("M-2: a GDScript platform branch", ["clients/shared/hud/hud.gd"], ['if OS.get_name() == "Windows":'],
-         {"platforms": True}),
-        ("no platform marker: Linux only", ["kernel/src/lib.rs"], ["let x = 1;"], {"platforms": False}),
-        ("M-3: a new reader of the 3D client runs removability", ["tools/cli/tests/market_town.rs"],
-         ['let scene = root.join("clients/3d-spike/scenes/slice.tscn");'], {"removability": True}),
-        ("a crate manifest: removability", ["systems/economy/Cargo.toml"], [],
-         {"full": False, "removability": True, "packages": {"mw-economy", "mw-installed", "mw-cli",
-                                                             "mw-acceptance"}}),
-    ]
 
 def self_test(is_docs: Callable[[str], bool] | None = None) -> int:
-    if is_docs is None:
-        import ci_changes  # beside this script; imported late: it imports this module
-        is_docs = ci_changes.is_docs
-    workspace = synthetic()
-    failed = 0
-    for name, paths, lines, expected in cases():
-        got = select(paths, workspace, lambda prefix: SYNTHETIC_READERS.get(prefix, []), lines, is_docs)
-        core = got.core(workspace)
-        problems = []
-        if "full" in expected and bool(got.full) != expected["full"]:
-            problems.append(f"full={got.full}")
-        if "packages" in expected and got.packages != expected["packages"]:
-            problems.append(f"packages={sorted(got.packages)}")
-        if not expected.get("packages_has", set()) <= got.packages:
-            problems.append(f"packages={sorted(got.packages)}")
-        if not expected.get("python_has", set()) <= got.python:
-            problems.append(f"python={sorted(got.python)}")
-        if not expected.get("absent", set()).isdisjoint(got.packages):
-            problems.append(f"selected {sorted(expected['absent'] & got.packages)}")
-        if not expected.get("tests", set()) <= set(core["owners"]):
-            problems.append(f"tests={sorted(core['owners'])}")
-        if not expected.get("notests", set()).isdisjoint(core["owners"]):
-            problems.append(f"extra tests={sorted(expected['notests'] & set(core['owners']))}")
-        for flag in ("python", "godot", "removability", "platforms"):
-            if flag in expected and getattr(got, flag) != expected[flag]:
-                problems.append(f"{flag}={getattr(got, flag)}")
-        if "shards" in expected and len(got.shards(workspace)) != expected["shards"]:
-            problems.append(f"shards={got.shards(workspace)}")
-        failed += bool(problems)
-        print(f"[self-test] {'FAIL' if problems else 'ok  '} impact: {name}{': ' + '; '.join(problems) if problems else ''}")
-    # The real reader search (git grep) on a throwaway repository: a content root is matched as a whole word,
-    # so a relative path `join("../../worlds")` and `"/../../worlds/x"` are readers and `networlds_fixture`
-    # is not (E4 delta D-1). The synthetic reader map above cannot catch a regression here.
-    with tempfile.TemporaryDirectory() as directory:
-        repo = Path(directory)
-        files = {
-            "a/tests/relative.rs": 'let w = root.join("../../worlds");\n',
-            "b/tests/concat.rs": 'concat!(env!("CARGO_MANIFEST_DIR"), "/../../worlds/market-town");\n',
-            "c/src/substring.rs": "fn networlds_fixture() {}\nlet worldsmith = 1;\n",
-        }
-        for name, text in files.items():
-            (repo / name).parent.mkdir(parents=True, exist_ok=True)
-            (repo / name).write_text(text, encoding="utf-8")
-        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
-        subprocess.run(["git", "add", "."], cwd=repo, check=True)
-        found = sorted(git_readers(f"{WORD}worlds", repo))
-        good = found == ["a/tests/relative.rs", "b/tests/concat.rs"]
-        failed += not good
-        print(f"[self-test] {'ok  ' if good else 'FAIL'} impact: git grep matches a content root as a whole word: {found}")
-    # The shard count follows ARC-110's weights: a hub-sized selection takes the full run's six shards.
-    heavy = Selection(tests={unit: {"mw-cli"} for unit in ci_shard.WEIGHTS if unit not in (ci_shard.DOC, ci_shard.LIB_BINS)})
-    count = len(heavy.shards(workspace))
-    good = count == MAX_SHARDS
-    failed += not good
-    print(f"[self-test] {'ok  ' if good else 'FAIL'} impact: every weighed unit takes {MAX_SHARDS} shards ({count})")
-    # The partition stays complete: each shard's units together are the selection's.
-    sel = select(["kernel/src/lib.rs"], workspace, lambda prefix: [], [], is_docs)
-    core = sel.core(workspace)
-    parts = ci_shard.partition(core["units"], 3, ci_shard.WEIGHTS)
-    good = sorted(u for part in parts for u in part) == sorted(core["units"])
-    failed += not good
-    print(f"[self-test] {'ok  ' if good else 'FAIL'} impact: a selection partitions completely")
-    total = len(cases()) + 3
-    print(f"[self-test] impact {'passed' if not failed else f'FAILED: {failed} case(s)'}: {total} case(s)")
-    return 1 if failed else 0
+    import ci_impact_selftest
+
+    return ci_impact_selftest.self_test(is_docs)
 
 
 def main(arguments: list[str]) -> int:
