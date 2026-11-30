@@ -1136,6 +1136,9 @@ G-13 to each body's own hips-over-seat), or keep P-4 as is and record I-34f-5's 
   format drift in these two files; one E501 fewer now).
 - Pose sheet: NOT RUN (it now stages `joint_angles.gd` and the ranges file; P-4 itself is decision 6).
 
+- Commits: `c7519796` (code), `a920badb` (records), `1778adbf` (this ledger); pushed head `1778adbf`. PR #608 body
+  updated. Remote CI: not consulted.
+
 **Exact next steps.** (1) Operator/coordinator: decision 4 (street benches: art, world data, or accept), decision 6
 (P-4 / G-13 amendment), S34-g (server seat fit). (2) C7 item 4: per non-cut point, each body plays the three clips
 with the fit; at 30 samples/s skin the body's vertices (`SkinArrays`, as `SeatContact`) and test them against the drawn
