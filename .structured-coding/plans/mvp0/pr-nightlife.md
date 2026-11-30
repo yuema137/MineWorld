@@ -15,7 +15,8 @@ Start condition (N2):   N1 merged; N2-C1 … N2-C3 then start on main; N2-C4 add
 Execution contract:     .structured-coding/plans/mvp0/pr-nightlife-contract.md (contracts N1 and N2)
 Parent:                 operator-playable-mvp-20261123.md §§2–5 (requirements); overall.md
 Supersedes as authority: the recovered Codex drafts listed in §1.5 (evidence only, not ledgers)
-Lifecycle:              FROZEN (2026-11-27); N1 merged (#552); N2 implementation in progress (mvp0/pr-nightlife-n2, §12)
+Lifecycle:              FROZEN (2026-11-27); N1 merged (#552); N2 PR #582 READY FOR OPERATOR REVIEW (2026-11-30, §12;
+                        N1-C3's packaged launcher night check deferred to P1)
 ```
 
 ## 0. Operator rulings (2026-11-27)
@@ -454,6 +455,12 @@ residents eat across a night/morning, and save/restart reproduces the hours.
    resident home → sleep → wake → work; [x] N1-I7 counts from the event log; [x] Social Café unchanged (removal
    witness, absent hours); [x] save/reopen reproduces hours; [ ] packaged launcher night check when P1 has landed
    (Gate2, one heavy slot, ≤ 10 min) — **INCONCLUSIVE — prerequisite P1** (launcher lane; not run).
+   **DEFERRED to P1 (2026-11-30, header "Start condition (N1)": recorded INCONCLUSIVE until P1).** Status of P1 on
+   main at 3b9e34c5: the launcher starts Market Town for the 2D mode (`tools/launch/src/config.rs`, 58f29926),
+   while 3D and Both stay on Social Café until the Q-LS7 gate (7ebe740e); P1's "non-Alice resident walks home,
+   sleeps, wakes and commutes" in a packaged run is not evidenced by the launcher lane. The packaged night check
+   is not run here; it belongs to the launcher lane's P1 completion. The unpackaged equivalents are covered:
+   N2-C4 Gate2 (2D + 3D clients, real binary, `--solo --town` Market Town, 6/6) and AC-S35-8 on the final head.
    Evidence (local, 2026-11-27, macOS arm64): `cargo test -p mineworld-cli --test shop_hours` 3/3 PASS —
    ruled hours read back from `shop-opened`; 98 shop sales, none outside its shop's hours (hours parsed in-test
    from the fact, independent of economy's code); 29 evening sales (16:00–22:00), 15 day-1 breakfast sales
@@ -466,9 +473,10 @@ residents eat across a night/morning, and save/restart reproduces the hours.
    pre-N1 Market Town save: `shop_hours.rs::a_market_town_save_from_before_hours_resumes_without_drift`.
    Behaviour is otherwise unchanged in this window: the same request counts with and without hours (rule,
    seed 7, 2 days: buy 98, eat 92, sleep 33 …); only the genesis `shop-opened` bytes differ.
-   **Long records (F7):** [ ] re-record `scripts/baselines.txt [world market-town]` — **NOT DONE: deferred to the
-   primary** (dispatch rule "report before re-recording any world golden"). Every Market Town key will move
-   (genesis `shop-opened` bytes); the baselines are read by the nightly, not by `fast`. [ ] AC-S35-8 — see §11.
+   **Long records (F7):** [x] re-record `scripts/baselines.txt [world market-town]` — first deferred to the
+   primary (dispatch rule "report before re-recording any world golden"); done in N1 (#552) under coordinator
+   ruling 1 ("Market Town baselines re-recorded", §11) and again after main a2be71e4. [x] AC-S35-8 — PASS on N1's
+   final head (§11, 4807b618 and ae34d202).
 5. **Acceptance.** Sales close at authored times; residents eat across the night/morning; AC-S35-8 measured PASS on
    the final head — see §11.
 6. **Failure/edges.** Closure that starves a routine is a content defect (none observed: every routine visits shops
@@ -518,13 +526,17 @@ behave as N2-I8 … I14 in both reference clients.
    [x] `Busy` while asleep; [x] regional morning override; [x] alarm holder-only in disclosures;
    [x] all four wake ways end a `sleep-until`; [x] save mid-sleep → reopen → alarm fires; [x] pre-N2 Market Town
    save → named drift refusal (N2-I14); [x] rhythm regression (N2-I1b): same seed, same decisions, asleep share at
-   14:00 and 17:00 unchanged (evidence §12); [ ] long records as N1-C3 (baselines re-record + AC-S35-8 once on the final head, same
-   slot rule, ≤ 60 min for N2).
+   14:00 and 17:00 unchanged (evidence §12); [x] long records as N1-C3 (baselines re-record + AC-S35-8 once on the final head, same
+   slot rule, ≤ 60 min for N2) — baselines re-recorded at 3f1316b2 from a long record of f77f4e45 (3 487 s, priority
+   slot; only Market Town's summaries' fingerprint line and `sealed-300s` move; §12 "Baselines re-recorded after
+   #605"); AC-S35-8 PASS on the final head 3f1316b2 (§12 "Final head").
 5. **Acceptance.** No client arithmetic exists; the offered `at` validates unchanged at dispatch or is refused as stale.
 6. **Failure/edges.** Overflowing `at` refused; a world without `sleep` offers nothing; shared worlds offer it too.
 7. **Commands/evidence.** `cargo test -p mineworld-sleep`; targeted `mineworld-cli` offer tests. Run: §12.
-8. **Boundary.** World rule plus the two controllers' exclusion, no server. [ ] independent review of admission
-   order, privacy and the controllers' unchanged behaviour (PR-level red-team, §12); [x] diff/ledger.
+8. **Boundary.** World rule plus the two controllers' exclusion, no server. [x] independent review of admission
+   order, privacy and the controllers' unchanged behaviour (PR-level red-team, §12) — `_reviews/pr582.md` (head
+   1bb69314, BLOCK on F1, F2–F7, D-N2-12; dispositions §12) and `_reviews/n2-582-rereview.md` (head d92aec67,
+   PASS-WITH-NOTES; F1 mutation caught); [x] diff/ledger.
 
 ### N2-C2 — advance contract, lifecycle and durable identity (no loop)
 
@@ -563,7 +575,9 @@ behave as N2-I8 … I14 in both reference clients.
 6. **Failure/edges.** Journal write failure fail-stops; unknown record kind is a named recovery error.
 7. **Commands/evidence.** `cargo test -p mineworld-persistence --test host_journal`; `cargo test -p mineworld-server`
    filtered to admin/host/advance; `cargo test -p mineworld-cli --test <hosted target>`. NOT RUN.
-8. **Boundary.** [ ] independent auth/privacy/recovery review (PR-level red-team, §12); [x] diff/ledger.
+8. **Boundary.** [x] independent auth/privacy/recovery review (PR-level red-team, §12) — `_reviews/pr582.md`
+   (head 1bb69314; F1 durable-instant BLOCK and F2–F7 dispositioned in §12) and `_reviews/n2-582-rereview.md` (head
+   d92aec67, PASS-WITH-NOTES: F1 fixed at the only stamp point across every restart path); [x] diff/ledger.
 
 ### N2-C3 — exact-due execution
 
@@ -597,8 +611,9 @@ behave as N2-I8 … I14 in both reference clients.
    by slice + horizon); overflow; queue saturation — none spins or reports morning.
 7. **Commands/evidence.** `cargo test -p mineworld-server` filtered to runtime/advance; focused CLI hosted cadence
    tests. Record fixture hash, visited-instant count, wall vs world time. NOT RUN.
-8. **Boundary.** [ ] independent red-team review (missed stride, horizon skip, first wake, same instant, join race,
-   durability) — PR-level, requested on opening; [x] runtime.rs growth reviewed — orchestration lives in
+8. **Boundary.** [x] independent red-team review (missed stride, horizon skip, first wake, same instant, join race,
+   durability) — PR-level: `_reviews/pr582.md` (head 1bb69314) and `_reviews/n2-582-rereview.md` (head d92aec67,
+   PASS-WITH-NOTES; mutation log `_reviews/n2-582-rereview-mutation.log`); [x] runtime.rs growth reviewed — orchestration lives in
    `advance/slice.rs`; [x] diff/ledger.
 
 ### N2-C4 — both clients and real recovery
@@ -643,7 +658,11 @@ behave as N2-I8 … I14 in both reference clients.
    wall-time simulation.
 7. **Commands/evidence.** Launcher/client lifecycle commands predeclared at the execution head; logs, screenshots,
    world cursor. NOT RUN.
-8. **Boundary.** [ ] independent client-authority/privacy/restart/maintainability review; [ ] diff/ledger.
+8. **Boundary.** [x] independent client-authority/privacy/restart/maintainability review —
+   `_reviews/n2-582-rereview.md` (head d92aec67: d930a17c clients and d92aec67 Gate2 fix; PASS-WITH-NOTES — clients
+   only send intents/admin requests, `advance.gd` holds no game rule); 84afe082's `advance.gd` / `host_check.gd`
+   edits are under red-team review on the final head (coordinator, 2026-11-30); [x] diff/ledger (§12 N2-C4 evidence
+   and its dispositions).
 
 ## 7. Test ownership, review and load
 
@@ -1097,3 +1116,15 @@ arm64, CAST_PRIORITY=1:
 - On f77f4e45: `decisions` 7/7 PASS (golden unchanged); `posture_life` 7 PASS (1 ignored); **AC-S35-8 PASS** every row
   (Market Town seeds 1/7/42: asleep 03:00 1000 ‰, 14:00 0 ‰; sleep 7.45 / 7.46 / 7.48 h; TV 281 / 242 / 263 ‰; longest
   famished 7.3 / 15.2 / 15.2 h; Commute Town sleep 7.13 h, longest famished ≤ 0.4 h).
+
+### Final head — AC-S35-8 re-run and ready (2026-11-30)
+
+- **AC-S35-8** `needs_town::the_towns_sleep_at_night_and_eat_at_meal_times` (release, `--ignored`, priority slot) on
+  **3f1316b2**: **PASS**, 1/1 test, every row (92 s). Market Town seeds 1/7/42: asleep 03:00 1000 ‰, 14:00 0 ‰; sleep
+  7.45 / 7.46 / 7.48 h; TV(food, ATUS) 281 / 242 / 263 ‰; longest famished 7.3 / 15.2 / 15.2 h. Commute Town seeds
+  1/7/42: asleep 03:00 1000 ‰, 14:00 0 ‰; sleep 7.13 h; TV 268 / 273 / 262 ‰; longest famished 0.2 / 0.4 / 0.4 h.
+- Stale boxes closed with their evidence (N1-C3 long records, N2-C1 long records, the independent-review boxes of
+  N2-C1 … N2-C4 pointing to `_reviews/pr582.md` and `_reviews/n2-582-rereview.md`); N1-C3's packaged launcher night
+  check stays open and is marked DEFERRED to P1 with its reason. 84afe082's `advance.gd` / `host_check.gd` edits and
+  a `sleep-until` mutation are with the red team on the final head.
+- Remote CI on the final head: not recorded here (the coordinator's gate).
