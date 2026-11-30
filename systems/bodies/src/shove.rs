@@ -161,7 +161,8 @@ fn startable_arrival(
 }
 
 /// Where the shoved person's own arrival puts them: the first `arrived` [`arrivals`] returns, in the
-/// planner's points.
+/// planner's points. First by presence's contract: `arrivals` states `arrived { person, reached }` before
+/// any other person moved or `stopped-short` (`mineworld_presence::arrivals`, its fact order, item 4).
 fn landed(emitted: &[Emission]) -> Option<Point> {
     let first = emitted.first()?;
     let arrived: Arrived = codec::event_payload(first.record()).ok()?;
