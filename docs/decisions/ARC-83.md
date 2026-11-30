@@ -185,7 +185,10 @@ with `ci_parity.py baseline`.
   - A scheduled run or a plain dispatch does not count. A newer red or running release gate refuses even when an
     older one was green.
   - `verify-tag` gains `actions: read`. A dry run does not read the gate, as it reads no check runs.
-  - This applies to every tag run, release candidates included, because the ruling says every release.
+  - Final tags only (primary ruling 2026-11-30, amending the first draft of this note): a release candidate
+    (`v…-rc.N`) is not a release, and a 6-hour gate per candidate is too costly. `verify-tag` does not read the
+    gate for a candidate and prints `rc: weekly gate not required`, so the exemption shows in the log. A final
+    tag must have the green `release: true` run on the tagged commit.
 - **Verdict and issue.** Each weekly job writes `verdict-<job>.txt` (`ci_nightly.py verdict`), and the job's
   conclusion is its layer's. A `report` job (`needs` the three jobs, `if: always()`, `issues: write`) runs
   `ci_nightly.py report --suite weekly`. That shares the nightly's code path (one `Suite` per workflow):
@@ -210,7 +213,9 @@ with `ci_parity.py baseline`.
     issue, and a scratch week touches none.
   - `ci_release.py --self-test` checks that a green gate passes. These are refused: none, scheduled-only,
     plain-dispatch-only, red, running, and an older green under a newer cancelled gate. A tag run without the
-    gate is refused, and weekly.yml's run-name still matches.
+    gate is refused, and weekly.yml's run-name still matches. Two more cases: a release candidate does not read
+    the gate (a reader that raises) and prints the exemption; a final tag prints the gate's verdict and not the
+    exemption.
   - Mutations caught:
     - dropping the gate from `verify_tag` fails the tag case;
     - dropping `--suite weekly` fails the report-job case;

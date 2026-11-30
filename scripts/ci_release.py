@@ -18,9 +18,9 @@ calls these):
     python3 scripts/ci_release.py verify-tag --tag T --commit C [--dry] [--repo OWNER/NAME] [--output FILE]
         A tag run: T is "v" + Cargo.toml's [workspace.package] version (package.py's parser), optionally
         "-rc.N"; C is an ancestor of origin/main; C's latest `fast` and `test` check runs concluded
-        `success`; and C's latest Weekly run dispatched with `release: true` (weekly.yml, run-name
-        WEEKLY_RELEASE_RUN_NAME: the 100-person memory scale gate, ARC-83 note of 2026-11-30) concluded
-        `success`. A dry run (`--dry`, a dispatch or a branch push): the would-be tag "v<version>" is
+        `success`; and, for a final tag (not "-rc.N"), C's latest Weekly run dispatched with `release: true`
+        (weekly.yml, run-name WEEKLY_RELEASE_RUN_NAME: the 100-person memory scale gate, ARC-83 note of
+        2026-11-30) concluded `success`. A release candidate prints "rc: weekly gate not required". A dry run (`--dry`, a dispatch or a branch push): the would-be tag "v<version>" is
         checked by the same rule; ancestry, check runs and the weekly release gate are not read. One line
         per check; exits 1 naming the first failure. `--output` appends tag, version, dry, prerelease and
         epoch (C's committer time, the archives' SOURCE_DATE_EPOCH) in GITHUB_OUTPUT's `key=value` form.
@@ -50,7 +50,9 @@ shapes `publish.yml` is written in (section 3), and the self-test plants each sh
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
+import io
 import json
 import re
 import subprocess
@@ -439,6 +441,8 @@ REQUIRED_CHECKS = ("fast", "test")  # ci.yml's required checks by name (ARC-48)
 # which the API returns as `display_title`; the self-test checks weekly.yml still says it.
 WEEKLY_WORKFLOW = ".github/workflows/weekly.yml"
 WEEKLY_RELEASE_RUN_NAME = "Weekly memory scale (release gate)"
+# A release candidate (`-rc.N`) is exempt; verify-tag says so in this line (primary ruling 2026-11-30).
+RC_EXEMPT = "rc: weekly gate not required"
 NOTES_TEMPLATE = ROOT / "packaging" / "release-notes.txt.in"
 CHANGELOG = ROOT / "CHANGELOG.md"
 NO_CHANGELOG = "See the commit history."
@@ -541,7 +545,11 @@ def verify_tag(tag: str, commit: str, dry: bool, repo: str, fetch=fetch_check_ru
         print(f"verify-tag: {commit} is on origin/main")
         for name in REQUIRED_CHECKS:
             print("verify-tag: " + check_runs(fetch(repo, commit, name), name))
-        print("verify-tag: " + weekly_release_gate(weekly(repo, commit)))
+        # Final tags only (primary ruling 2026-11-30): a candidate is not a release, and the gate is a 6-hour run.
+        if prerelease:
+            print(f"verify-tag: {RC_EXEMPT}")
+        else:
+            print("verify-tag: " + weekly_release_gate(weekly(repo, commit)))
     else:
         print("verify-tag: dry run, so the ancestry, the check runs and the weekly release gate are not read")
     return {"tag": tag, "version": version, "dry": "true" if dry else "false",
@@ -752,7 +760,27 @@ def rb_self_test() -> list[str]:
     judged("A-R2: v9.9.9 is refused before anything else is read", f"v9.9.9 is not v{version}" in why, why)
     why = refusal(lambda: verify_tag(f"v{version}", "c0ffee", False, "o/r", fetch=lambda r, c, n: replies[n],
                                      ancestor=lambda c: True, weekly=lambda r, c: {"workflow_runs": []}))
-    judged("a tag run without a green release-gate weekly run is refused", "weekly release gate" in why, why)
+    judged("a final tag run without a green release-gate weekly run is refused", "weekly release gate" in why, why)
+
+    gate_reads: list[str] = []
+
+    def gate_reader(_repo: str, commit: str) -> dict:
+        gate_reads.append(commit)
+        return weekly_green
+    printed = io.StringIO()
+    with contextlib.redirect_stdout(printed):
+        rc = verify_tag(f"v{version}-rc.1", "c0ffee", False, "o/r", fetch=lambda r, c, n: replies[n],
+                        ancestor=lambda c: True, weekly=gate_reader)
+    judged("a release candidate is exempt: the gate is not read, and the exemption is printed",
+           rc["prerelease"] == "true" and not gate_reads and f"verify-tag: {RC_EXEMPT}" in printed.getvalue(),
+           f"gate reads {gate_reads}; printed {printed.getvalue()!r}")
+    printed = io.StringIO()
+    with contextlib.redirect_stdout(printed):
+        final = verify_tag(f"v{version}", "c0ffee", False, "o/r", fetch=lambda r, c, n: replies[n],
+                           ancestor=lambda c: True, weekly=lambda r, c: weekly_green)
+    judged("a final tag is gated: the gate's verdict is printed and the exemption is not",
+           final["prerelease"] == "false" and "weekly release gate: success (run 5)" in printed.getvalue()
+           and RC_EXEMPT not in printed.getvalue(), printed.getvalue())
 
     def no_network(*_):
         raise AssertionError("a dry run read the check runs")

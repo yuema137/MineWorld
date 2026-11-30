@@ -43,8 +43,9 @@ separate and is not decided here.
 - Each job has 360 minutes, GitHub's limit for a hosted job, so the projected 5.1 h on Linux fits.
 - Each job runs `ci_layer.py`'s `memory-scale-100` layer and writes its verdict file. A `report` job judges the
   week through `ci_nightly.py`'s shared report code and keeps the issue "Weekly memory scale is red on main".
-- "Before every release" is checked: `release.yml`'s `verify-tag` refuses a tag whose commit has no green
-  `release: true` Weekly run (`ci_release.py` `weekly_release_gate`).
+- "Before every release" is checked: `release.yml`'s `verify-tag` refuses a final tag whose commit has no green
+  `release: true` Weekly run (`ci_release.py` `weekly_release_gate`). A release candidate (`-rc.N`) is exempt,
+  and `verify-tag` prints `rc: weekly gate not required` (primary ruling 2026-11-30).
 - `nightly.yml` and `ci_nightly.py` `JOBS` no longer list the 100-person jobs. Its `KNOWN_REDS` entry is
   removed.
 - `ci_nightly.py --self-test` pins all of this: the weekly jobs exist, the schedule is one day a week, there is a

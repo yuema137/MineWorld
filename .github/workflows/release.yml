@@ -10,8 +10,9 @@
 # ci_parity.py (AC-8). This file only puts tools in place and calls them.
 #
 # Runs:
-#   push of a tag v*            the release: verify-tag checks the tag, ancestry, green checks and a green
-#                               `release: true` Weekly run on the commit (ARC-83 note of 2026-11-30); a draft.
+#   push of a tag v*            the release: verify-tag checks the tag, ancestry, green checks and, for a
+#                               final tag (not -rc.N), a green `release: true` Weekly run on the commit (ARC-83
+#                               note of 2026-11-30); a draft.
 #   workflow_dispatch           a dry run on any ref; with `draft: true`, a draft named test-<run id>
 #                               (deleted by hand afterwards). A dispatch needs this file on main (F-13c-8).
 #   push to release-dry-run/**  the same dry run, for evidence before this file is on main; never a draft.
