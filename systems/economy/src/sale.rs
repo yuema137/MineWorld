@@ -12,7 +12,7 @@
 use mineworld_contracts::{
     EntityId, Event, ItemId, Location, PlaceId, Rejection, SpatialRequirement, Visibility,
 };
-use mineworld_inventory::{Holdings, InventorySystem, ItemsTransferred};
+use mineworld_inventory::{InventorySystem, ItemsTransferred};
 use mineworld_kernel::{Emission, KernelError, SystemIdentity, WorldRead};
 use mineworld_presence::{Offer, Presence};
 
@@ -143,10 +143,9 @@ pub(crate) fn judge_goods(world: &WorldRead<'_>, sale: &Sale) -> Result<(), Reje
     if balance(world, buyer) < sale.price {
         return Err(code::refusal(INSUFFICIENT_FUNDS));
     }
-    if world
-        .component::<Holdings>(from)
-        .is_none_or(|held| held.count(sale.item) == 0)
-    {
+    // Intact units only: a person seller's opened unit is never sold (`ARC-375`); a shop's operator
+    // never eats, so for a shop this is its count.
+    if mineworld_inventory::intact(world, from, sale.item) == 0 {
         return Err(code::refusal(OUT_OF_STOCK));
     }
     if !mineworld_inventory::can_take(world, buyer, 1) {
