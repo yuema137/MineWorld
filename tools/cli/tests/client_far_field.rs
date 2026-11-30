@@ -417,21 +417,20 @@ const CORNER_SHOP: &str = concat!(
     "/../../docs/guide/examples/corner-shop"
 );
 
-/// The guide's Corner Shop (read only: nothing here writes into it) and the coast setting chosen for it by
-/// the real `mineworld far-field` into `root`: (the world, the 2D pack, the 3D pack).
-fn corner_shop_with_coast(root: &Path) -> (PathBuf, PathBuf, PathBuf) {
-    let world = PathBuf::from(CORNER_SHOP);
+/// The coast chosen for the guide's Corner Shop by the real `mineworld far-field`: (2D pack, 3D pack).
+fn coast_for_corner_shop(root: &Path) -> (PathBuf, PathBuf) {
     let look = root.join("corner-shop-look");
+    let into = look.to_str().expect("UTF-8");
     let output = headless::mineworld(&[
         "far-field",
-        world.to_str().expect("UTF-8"),
+        CORNER_SHOP,
         "--setting",
         "coast",
         "--into",
-        look.to_str().expect("UTF-8"),
+        into,
     ]);
     assert!(output.status.success(), "{}", headless::stderr(&output));
-    (world, look.join("2D"), look.join("3D"))
+    (look.join("2D"), look.join("3D"))
 }
 
 /// AC-OC1-1 (2D) and AC-OC1-2: the Corner Shop, hosted, with the coast chosen through `--far-field`, never
@@ -440,9 +439,8 @@ fn corner_shop_with_coast(root: &Path) -> (PathBuf, PathBuf, PathBuf) {
 #[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_far_field -- --ignored"]
 async fn two_d_a_chosen_far_field_closes_the_corner_shop_and_its_absence_is_refused() {
     let root = headless::fresh("on-c1-2d");
-    let (world, two_d, _) = corner_shop_with_coast(&root);
-    let world = world.to_str().expect("UTF-8").to_owned();
-    let hosted = World::start(&["server", world.as_str()], None).await;
+    let (two_d, _) = coast_for_corner_shop(&root);
+    let hosted = World::start(&["server", CORNER_SHOP], None).await;
     let chosen = format!("--far-field={}", two_d.display());
     let (status, lines) = Drive::start_with(
         hosted.address,
@@ -484,7 +482,7 @@ async fn two_d_a_chosen_far_field_closes_the_corner_shop_and_its_absence_is_refu
 fn three_d_a_chosen_far_field_closes_the_corner_shop_and_its_absence_is_refused() {
     import(CLIENT_3D);
     let root = headless::fresh("on-c1-3d");
-    let (_, _, three_d) = corner_shop_with_coast(&root);
+    let (_, three_d) = coast_for_corner_shop(&root);
     let chosen = format!("--far-field={}", three_d.display());
     let (done, lines) = godot(
         &[
@@ -542,15 +540,6 @@ fn three_d_a_chosen_far_field_closes_the_corner_shop_and_its_absence_is_refused(
     );
 }
 
-/// The `farfield shot` lines a `--slice-farfield-shots` run printed: (name, position, yaw, pitch).
-fn shot_lines(lines: &[String]) -> Vec<String> {
-    lines
-        .iter()
-        .filter_map(|l| l.strip_prefix("farfield shot "))
-        .map(|rest| rest.split_whitespace().collect::<Vec<_>>().join(" "))
-        .collect()
-}
-
 /// ON-c1 §4.5 (R-c1): the world-independent shot set renders the same five shots, from the same eyes,
 /// for a depicted source world (Social Café's street) and for the Corner Shop with the setting derived
 /// from it, so each review pair compares like with like.
@@ -559,7 +548,7 @@ fn shot_lines(lines: &[String]) -> Vec<String> {
 fn the_plain_shot_set_is_the_same_for_a_setting_and_its_source_world() {
     import(CLIENT_3D);
     let root = headless::fresh("on-c1-shots");
-    let (_, _, three_d) = corner_shop_with_coast(&root);
+    let (_, three_d) = coast_for_corner_shop(&root);
     let chosen = format!("--far-field={}", three_d.display());
     let mut listed = Vec::new();
     for extra in [vec![], vec!["--world-key=corner-shop", chosen.as_str()]] {
@@ -579,7 +568,12 @@ fn the_plain_shot_set_is_the_same_for_a_setting_and_its_source_world() {
         arguments.extend(extra);
         let (done, lines) = godot(&arguments, SLICE_LIMIT);
         assert_eq!(done, Some(true), "the shots ran:\n{}", lines.join("\n"));
-        let shots = shot_lines(&lines);
+        // each `farfield shot <name> at <position> yaw <y> pitch <p>` line, spacing aside
+        let shots: Vec<String> = lines
+            .iter()
+            .filter_map(|l| l.strip_prefix("farfield shot "))
+            .map(|rest| rest.split_whitespace().collect::<Vec<_>>().join(" "))
+            .collect();
         assert_eq!(shots.len(), 5, "five shots:\n{}", lines.join("\n"));
         listed.push(shots);
     }
