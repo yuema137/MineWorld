@@ -104,6 +104,10 @@ def scan() -> int:
     return 0
 
 
+# The record a scratch guard writes beside a tree it could not remove (tests/support/src/remove.rs).
+REMOVE_ERROR = ".remove-error"
+
+
 def size(path: Path) -> int:
     if path.is_symlink() or not path.is_dir():
         return path.lstat().st_size
@@ -132,6 +136,11 @@ def left(target: Path, temporary: Path) -> int:
         for entry in sorted(scratch_root.iterdir()):
             # A helper container is listed by the scratches in it, which carry the tests' names.
             inside = sorted(entry.iterdir()) if entry.name.startswith("mineworld-scratch-") else []
+            # A failed removal's reason (`<name>.remove-error`, tests/support/src/remove.rs) is printed with
+            # the tree it names, not listed as an entry of its own; alone, it is an entry like any other.
+            names = {path.name for path in inside}
+            inside = [path for path in inside
+                      if not (path.name.endswith(REMOVE_ERROR) and path.name[: -len(REMOVE_ERROR)] in names)]
             entries += inside or [entry]
     if temporary.is_dir():
         entries += sorted(temporary.glob("mineworld-*"))
@@ -142,6 +151,10 @@ def left(target: Path, temporary: Path) -> int:
             bytes_ = size(entry)
             total += bytes_
             print(f"  {human(bytes_):>10}  {entry}", file=sys.stderr)
+            record = entry.with_name(entry.name + REMOVE_ERROR)
+            if record.is_file():
+                for line in record.read_text(encoding="utf-8", errors="replace").splitlines():
+                    print(f"              {line}", file=sys.stderr)
         print(f"{len(entries)} entries, {human(total)} in total", file=sys.stderr)
         return 1
     print(f"no scratch left under {scratch_root} or as {temporary}/mineworld-*")

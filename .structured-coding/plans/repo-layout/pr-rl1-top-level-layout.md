@@ -10,6 +10,9 @@ in its own worktree. The implementation base is `origin/main` at the start of th
 §10. Superseded lifecycles: DRAFT — FREEZE-READY revision 2 (`bba8033f`, red-team PASS with two
 non-blocking leftovers, applied in revision 3); revision 1 (`c9ea0a12`, red-team NOT-READY, findings
 F-1 … F-10 traced in §11). Merge requires the operator's explicit authorization.
+**Amendment proposed 2026-11-29 (DRAFT, not frozen):** [`pr-rl1b-root-cleanup.md`](pr-rl1b-root-cleanup.md)
+(RL1b, a 21-entry root after the operator's 2026-11-29 request). Until it is frozen this design stands as
+written.
 **Requirement (operator, 2026-11-27):** "现在这个repo顶层的文件和文件夹太多了，很杂乱，你需要好好organize"
 ("the repository's top level has too many files and folders and is messy; organize it properly").
 **Effort:** `repo-layout`, one PR. This file is the step design and the PR design at once (the skill's
@@ -508,6 +511,102 @@ MERGE:                  operator authorization only
 | Hand-fixed sites | — | — |
 | V-1 … V-12 | — | — |
 | LLM review C1 / C2 (findings, dispositions) | — | — |
+
+### 10.1 Pre-window dry run (2026-11-28; coordinator-directed, nothing moved on any pushed branch)
+
+`scripts/relayout.py` is committed ahead of the quiet window, on branch `tools/relayout-script`, by itself.
+The design put it in C1; landing it early only adds the tool, which is inert until `--move` runs. That is
+a bounded scheduling change: the move, the docs of C1 and C2 are unchanged and still land in the window.
+
+**Base.** origin/main `7cd6c728`.
+
+**Dry run.** A throwaway local branch, `scratch/relayout-dry-run`, at the tool's head `912aa8af`, ran
+`python3 scripts/relayout.py --move`. It was never pushed and has been deleted.
+
+**Tool.** One path map (§1.4).
+- The rewrite kinds are K-1 to K-8. Relative literals are re-resolved from the directory they are
+  relative to: the crate root beside `CARGO_MANIFEST_DIR`, the Godot project for `.gd`, otherwise the
+  file's own directory. A token is rewritten only if it named an existing path before the move.
+- The preserve list is P-1 to P-4. The P-1 markers are inserted by `--move`.
+- Two reviewed patches: K-9 (Q-RL-8 A: `FRAMEWORK_DEPTH = 2`, its doc comments, A-RL-3's test cases in
+  `identity.rs`) and the launchers' root (`$here/..`).
+- Self-test: 28/28 cases, one positive and one negative per class, each re-run to prove idempotence.
+
+| Check | Result |
+| --- | --- |
+| Moves | 7 crates → `crates/`; 3 launchers → `bin/` (all `100755`); `packaging/` → `scripts/bundle/` |
+| Rewrites | 698 references in 562 files (design estimate ~720) |
+| Root shape | 30 visible entries; 29 after C2 retires `spike/` (A-RL-1 holds at C2) |
+| V-2 `--check` | 0 rewrites remain (idempotent) — **PASS** |
+| V-10 `--exists` | 0 literals that resolved before the move resolve nowhere — **PASS** |
+| V-1 `cargo metadata` normalised (`--normalise-metadata`) | identical; `Cargo.lock` byte-identical — **PASS** |
+| `cargo check --workspace --all-targets` | exit 0 — **PASS** |
+| Targeted tests, base vs head (`--no-fail-fast`) | packages, worldpack, server, attributes-model, authoring, persistence, contracts, kernel: 81 binaries, 633 passed, 0 failed, both; acceptance `ac1_composability`, `precursor_vocabulary`, `package_sources`, `client_text`, `configuration_vocabulary`, `seam_vocabulary`: 6 binaries, 42 passed, both; `SKIPPED:` 0 and 0 — **PASS** |
+| CLI K-4 sites (`client_depiction`, `client_far_field`, `request_rate_2d`) | 12 tests, all `#[ignore]` in a plain run, at base and head — **INCONCLUSIVE** locally; covered by V-3 in CI |
+| A-RL-3 / I-RL-3: System Packs still bundled | `identity.rs` at depth two passes; `mineworld validate` and a 1-day `run` of `worlds/market-town` and `worlds/lakeside` (with the `--packs entities --packs presentation/mineworld-default` the launchers pass, as at base) succeed: no `ThirdPartyNotRequired` — **PASS** |
+| V-5 links | 278 relative Markdown links unresolved at base, 278 at head, none new after path mapping — **PASS** (the 278 are pre-existing; some are regex patterns read as links, e.g. `docs/reference/world-pack.md`) |
+| V-4 scanners | `check_secrets`, `check_client_rules` exit 0 at both; `ci_changes --self-test` 44/44 at both; `check_scratch` exits 2 (usage) at both. The scanned-set comparison and the synthetic all-files diff were **not run** (left for the window). |
+| Over-match found and fixed | `ac1_composability.rs::a_dev_edge_is_no_linked_path_but_is_still_a_dependent` derives `(persistence/)` from a synthetic `cargo metadata` fixture (`/r/persistence/…`). It is added to P-1's marked sites as a P-1-kind literal (§8 bounded correction). |
+| Tool bugs found and fixed | a token appearing twice on one line was rewritten twice; `--exists` read plans; P-1 marking skipped a second site in the same file |
+
+**Not done in the dry run, by design:** C1's docs (ARCHITECTURE §14, the layout record, `ARC-54` note,
+MODULE_SPEC §3.2, README, CLAUDE.md §1); C2 (`--stage spike` exists but was not exercised); V-3, V-6 to
+V-9 and V-11 (CI and the three-OS release dry run, at the window).
+
+### 10.2 Red-team review of #598 (`_reviews/relayout-598.md`, CHANGES) and its dispositions (2026-11-29)
+
+Every finding is a bounded tool fix or a site fix under §8; none touches scope, an invariant or a contract.
+§10.1's claim "one positive and one negative case per class" was overstated: K-3 had no negative case
+and nothing tested the multi-line form, `--reverse`, `--exists` or K-9. Those cases are added below.
+
+**Layout of the tool.** The tool is now split in three: `scripts/relayout.py` (the engine and modes),
+`scripts/relayout_patches.py` (the reviewed source patches as pure text transforms, with a preflight) and
+`scripts/relayout_selftest.py`. This answers L-9's size note. The tool is still temporary (§6).
+
+| Finding | Disposition |
+| --- | --- |
+| **H-1** silent-skip scan roots `structure.rs:48` `["kernel", "contracts"]` and `currency_names.rs:64` `[…, "server"]` | New rule **K-11 (folder list)**: a code line whose quoted strings are two or more folder names of the tree, at least one moved, has the moved ones rewritten (`"crates/kernel"`, `"crates/contracts"`, `"crates/server"`). A single quoted name (the `server` subcommand) is never rewritten. `--exists` also reports a quoted moved-folder name on a scan-root line (a `ROOT`/`REPOSITORY`/`parents[n]` expression, `read_dir`, `ls-files`, `tracked(`, `crate_dir`, `sources(`), unless its rewritten form is already on the line. Self-tests prove both H-1 sites are rewritten and, if left, reported, and that the subcommand is neither. These sites now go through the tool, not a hand-fix list. |
+| **M-1** no dirty-tree guard; no moved-state guard | Every writing mode refuses a dirty tree unless `--allow-dirty` is passed. Rewriting, `--check` and `--exists` refuse unless the tree is moved: no map source tracked, every destination tracked. Run on `main` before the move, the tool now prints "the tree is unmoved …" and exits 2 (verified). |
+| **M-2** `path:line` / `path::item` mentions | `_clean` strips a `:<line>[-<line>]`, `::item` or `:ident` suffix before the existence test. The re-run rewrites 716 references (698 before). |
+| **M-3** `--reverse` left the K-3 joins | K-3 is built from every map entry, single- or multi-segment, so the inverse map reverses `ROOT / "scripts" / "bundle"`, `ROOT / "bin" / "mineworld-slice"` and the `FRAMES` joins. Verified: move, commit, `--reverse --move`. The tree equals the start except the K-9 patch and the P-1 markers, which a `git revert` of the move undoes, as §6 says. |
+| **M-4** self-test gaps | Added: the bare `"server"` subcommand and `"server":` key as negatives; the multi-line join; a reverse round trip of every positive case; `--exists` on the H-1 sites; K-9 and P-1 applied to the real source at HEAD, each idempotent. Now 51 checks. |
+| **L-1** multi-line K-3 separator | The separator is the join's own (newline and indent kept). `--list` prints before/after as JSON strings (one record per line). |
+| **L-2** Windows I/O | All reads and writes use `encoding="utf-8", errors="surrogateescape", newline=""`. |
+| **L-3** symlinks | Never read or written through (`os.path.islink`). |
+| **L-4** `workspace_root` | Normalised to `<root>`. |
+| **L-5** provenance line `clients/agent/tests/fixtures/SOURCE.md` | Preserved (`PRESERVE_LINES`, P-1 kind): it states what the old tree held. |
+| **L-6** half-applied tree on an error | `--move` runs every patch in memory first (`relayout_patches.preflight`) and writes nothing if an anchor is missing. With M-1's clean-tree rule, `git reset --hard` and `git clean -fd` undo any failure (docstring). |
+| **L-7** nesting on a partly moved tree | `--move` refuses a tree where a source and its destination are both tracked ("partly moved"). |
+| **L-8** bare launcher commands in `HUMAN_REVIEW_QUEUE.md` | Hand-fix sites in the tool (`HAND_SITES`), reversible. |
+| **L-9** K-9 applied by the tool; A-RL-3 integration test | **Bounded deviation, recorded:** design K-9 says the depth change is a reviewed hand edit. The tool applies the exact reviewed text, from `relayout_patches.py`, so every branch gets the identical edit, and the preflight refuses if the source has moved on. A-RL-3's integration test is added now: `tools/cli/tests/requirements.rs` `the_reference_worlds_resolve_their_workspace_packs_bundled`. It holds before and after the move. |
+| INFO: the P-1 marker between `#[test]` and `fn` | The marker now goes above the attributes. |
+| INFO: `ci_changes.py:213` synthetic `kernel/NOTES.md` | Left: a synthetic self-test path, not a tree reference. The 44/44 self-test is unchanged. |
+
+**Re-run of the dry run (local, 2026-11-29; tool at this PR's head; throwaway detached tree, removed):**
+- `--move`: 716 references rewritten, the 3 launcher roots, K-9, and 3 P-1 sites.
+- `--check`: 0 remaining. `--exists`: 0.
+- `--reverse --move` round trip as above.
+- The tool's own self-test: 51/51.
+- Cargo, through `with-slot.sh`, own target directory:
+  - Before the move (this branch): `cargo test -p mineworld-cli --test requirements
+    the_reference_worlds_resolve` **PASS** (1 passed).
+  - After `--move` (commit `c7e59b07`, detached scratch tree): the same test **PASS** (1 passed);
+    `-p mineworld-packages --test identity` **PASS** (7 passed: A-RL-3's unit cases at depth two);
+    `-p mineworld-acceptance --test currency_names` **PASS** (2 passed);
+    `-p mineworld-attributes-model --test structure` **PASS** (2 passed).
+  - The last two are H-1's tests, now pointed at `crates/server`, `crates/kernel` and `crates/contracts`,
+    which exist. Their scanned-file counts are not printed by the tests; that the scan roots exist after
+    the move is shown by `--exists` 0 and the K-11 self-test.
+
+### 10.3 Sites added to the relayout verification list after the dry run
+
+Sites that reach a moved path and arrived on `main`, or are pending, after §10.1–§10.2. At the window each
+must be shown rewritten by the tool (or hand-fixed and listed under "Hand-fixed sites"), with `--check` 0 and
+`--exists` 0 covering it, and its owning check run after the move.
+
+| Site | Reference | Expected after the move | Status |
+| --- | --- | --- | --- |
+| `entities/attributes-matraix/.checks/holder_bytes.py` (`RENDER`, lines 25–31) | `Path(__file__).resolve().parents[3] / "authoring" / "attributes" / "src" / "render.rs"` — a multi-line K-3 join from the repository root (`parents[3]` of `entities/attributes-matraix/.checks/`) to `authoring/` | `… / "crates" / "authoring" / "attributes" / "src" / "render.rs"`; the depth `parents[3]` is unchanged because the script itself does not move. Verify by running `holder_bytes.py` after the move: it must read `SCHEMA` (one match), not fail on a missing file | **pending** — arrives with #583 (S30-h1, branch `mvp0/pr-s30h1-2`); not on `main` at `0bd0f0d7` (added 2026-11-29) |
 
 ---
 

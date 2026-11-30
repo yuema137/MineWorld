@@ -28,3 +28,32 @@ therefore the densest recorded market-town observation (≈ 25 KiB as the server
 also exercised by a synthetic crowd built from it (`recorded.py` `crowd`: 200 people, things and offers).
 
 A re-recording that changes these files is a reviewed change: update the hashes and say why.
+
+## Sit-point observations (S34-d2, `pr-s34d-npcs-agents-sit.md` C1, AC-d-10)
+
+Written by `record_sit_points.py` (first named `record_seats.py`), read by `test_sit_points_view.py`.
+
+| File | What it is | sha256 |
+| --- | --- | --- |
+| `social-cafe-sit-points.json` (first named `social-cafe-seats.json`, same bytes) | the visitor's first observation in the Social Café café, the wanderer already seated on the café's first sit point: 9 sit points, 9 `sit` offers (all refused `too_far_away`), 20 offers | `585da86b87f3e3041681b2e75f564d35e4da47cb1cf4d4326ba3bbfce6b0bbbb` |
+| `social-cafe-seated.json` | the wanderer's, just after sitting: its own `posture-state`, a `stand` offer and no `sit` offer, 12 offers | `9a152fd0093af1ef14cbf02636df9fe082bccab36fe89f25c99e2e061b10d154` |
+| `renamed-sit-points.json` | the visitor's first observation on the renamed-sit-points variant of Social Café (`tests/sit_points_variant.py`): the same 9 points under keys `point-NN` and groups `renamed-group-N`, 20 offers | `83c56d0efa4beae6cfd739411816b0ccd380bb9b61578ab581a2464ea0b0abeb` |
+
+**Re-recorded 2026-11-29 (review N-1)** with a clean debug build of this branch (`mvp0/pr-s34d2` at `ec610563`,
+which merges `origin/main` with #580; no uncommitted change): `social-cafe-sit-points.json` and
+`social-cafe-seated.json` came out byte-identical to the first recording; `renamed-sit-points.json` replaces
+`renamed-seats.json`, whose keys (`seat-NN`) and groups (`renamed-seats-N`) called sit points seats.
+
+**Source.** Recorded 2026-11-29 with the debug `mineworld` binary of the S34-d1 worktree
+(`mvp0/pr-s34d1` at `916bcb96`, which merges `origin/main @ 392b3e99`, plus uncommitted changes under
+`cognition/` only; binary sha256 prefix `943007452de51830`). Its `server/`, `systems/`, `worlds/social-cafe`,
+`tools/cli/src`, `persistence/`, `kernel/` and `contracts/` are identical to `origin/main @ 73e0f91a`, this branch's
+base; the server runs without `--town`, so no controller acts. Command, from the repository root:
+
+```sh
+MINEWORLD_BIN=<target>/debug/mineworld uv run --locked python clients/agent/tests/fixtures/record_sit_points.py
+```
+
+It runs `mineworld server worlds/social-cafe --listen 127.0.0.1:0` (no town): the wanderer walks to the café's
+first disclosed sit point by its `at`, stepping until the `sit` offer for it is available, and sits; then the
+visitor joins. A second server on the renamed-sit-points variant gives the visitor's first observation there.

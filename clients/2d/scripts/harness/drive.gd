@@ -539,8 +539,20 @@ func _report_shown() -> void:
 			affordances.append_array(_menu_report(observation, id))
 	print("SHOWN ", JSON.stringify({"place": here, "places": places,
 		"doorways": app.places.drawn_doorways(), "doorway_labels": app.places.door_labels(),
-		"people": people, "objects": objects, "affordances": affordances}))
+		"people": people, "objects": objects, "affordances": affordances,
+		"named": [_named_in("en"), _named_in("zh_Hans")]}))
 	report_identity()
+
+
+## My place's I-panel label and the door labels of its doorways in `locale`, the language restored after
+## (`ARC-363`, pr-pdn AC-PDN-5): the world's own forms are selected by the language, never translated.
+func _named_in(locale: String) -> Dictionary:
+	var start := MineWorldText.language()
+	MineWorldText.set_language(locale)
+	var out := {"language": locale, "here": app.readers.place(app.latest.place()),
+		"doorway_labels": app.places.door_labels()}
+	MineWorldText.set_language(start)
+	return out
 
 
 ## One subject's menu as `open` would build it: each offer with the server's verdict, in the server's
