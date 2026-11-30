@@ -133,12 +133,25 @@ def _records(record: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in record.read_text(encoding="utf-8").splitlines()]
 
 
-def _alive(pid: int) -> bool:
-    """Whether `pid` still runs: a zombie nobody has reaped yet is dead (psutil, DEP-165)."""
+def _process(pid: int) -> psutil.Process | None:
+    """The process `pid` names, held from now on so that a reused pid is never taken for it; `None` once gone."""
     try:
-        return psutil.Process(pid).status() != psutil.STATUS_ZOMBIE
+        return psutil.Process(pid)
+    except psutil.NoSuchProcess:
+        return None
+
+
+def _alive(process: psutil.Process | None) -> bool:
+    """Whether `process` still runs (psutil, DEP-165): the same process (`is_running` compares its creation
+    time) and not a zombie nobody has reaped yet. A process we may not inspect counts as alive."""
+    if process is None:
+        return False
+    try:
+        return process.is_running() and process.status() != psutil.STATUS_ZOMBIE
     except psutil.NoSuchProcess:
         return False
+    except psutil.AccessDenied:
+        return True
 
 
 def test_no_secret_reaches_the_cli_and_its_directory_is_empty_and_removed(
@@ -314,11 +327,11 @@ def test_the_timeout_kills_the_whole_tree(tmp_path: Path) -> None:
         f"elapsed {elapsed:.3f} s; the child's record written {recorded} s after the call began"
     )
     (seen,) = _records(record)
-    pids = {"child": seen["pid"], "grandchild": seen["grandchild"]}
+    processes = {"child": _process(seen["pid"]), "grandchild": _process(seen["grandchild"])}
     deadline = time.monotonic() + 3
-    while time.monotonic() < deadline and any(_alive(pid) for pid in pids.values()):
+    while time.monotonic() < deadline and any(_alive(p) for p in processes.values()):
         time.sleep(0.05)
-    assert {name: pid for name, pid in pids.items() if _alive(pid)} == {}
+    assert [name for name, p in processes.items() if _alive(p)] == []
 
 
 def test_the_bridges_own_bound_also_kills_the_tree(tmp_path: Path) -> None:
@@ -326,10 +339,11 @@ def test_the_bridges_own_bound_also_kills_the_tree(tmp_path: Path) -> None:
     backend = _direct(record, mode="hang", request_timeout_s=1)
     assert run_loop(backend.complete(request("hang"))) == BackendFailure(reason="timeout")
     (seen,) = _records(record)
+    grandchild = _process(seen["grandchild"])
     deadline = time.monotonic() + 3
-    while time.monotonic() < deadline and _alive(seen["grandchild"]):
+    while time.monotonic() < deadline and _alive(grandchild):
         time.sleep(0.05)
-    assert not _alive(seen["grandchild"])
+    assert not _alive(grandchild)
 
 
 def test_budgets_bound_the_bridge_before_the_spawn(tmp_path: Path) -> None:
