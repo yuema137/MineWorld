@@ -1200,3 +1200,37 @@ genesis (as Dev and Erin are held in the second-seat mode), so Bob never walks i
 other residents still act. A dry-run assertion would pin the phase-1 consults: exactly Vera's four `spoken_to` lines plus
 at most one arrival (`consults_before_restart ≤ 5`), so the live budget is warm-up 1 + 5 + post-restart ≤ 2 = 8 with turn
 7 reachable. Patch kept at `/Users/yuema137/mineworld-worktrees/_scratch/dialogue-b/option1-hold-bob.patch`.
+
+### 11.8 Amendment of §6 "Pinned scenario" — Bob held for the gate (operator ruling Q-DM-G4 = A, 2026-11-29)
+
+**Ruling.** Operator, 2026-11-29, relayed by the primary coordinator: Q-DM-G4 = A (red-team R1 option 1). In the gate
+scenario a plain client holds Bob from genesis until the full stop before the restart, as Dev and Erin are held in the
+second-seat mode, so nobody drives him: he stays where the pack puts him and never walks up to Alice or speaks to her,
+which is what took her calls; the other residents keep acting.
+
+**Correction to the prepared patch (bounded discovery, 2026-11-29).** The patch kept as `option1-hold-bob.patch` bound the
+hold to `let _bob` inside `position`, so the client was dropped when `position` returned and the pack's rule controller
+took Bob back: five dry runs of the patch all consulted 7 times before the restart, the journal of a kept run shows Bob
+(entity 11) sent `walk-to` at t25332 and `arrived` (#252) by Alice, and one run also had the visitor's rule controller
+answer Alice between the window and the agent. The hold now lives in `Positioned::bob` and is released after cognition
+stops. Bob's genesis stool (`worlds/market-town/people/bob.yaml`) is 2.4 m from Alice, so a held Bob stays a silent
+bystander at the counter rather than being moved out of the café; nothing that drives him remains, so he raises no
+trigger. After the restart Bob is driven by the pack's rule controller again, unchanged from the frozen scenario. The caps (≤ 8 calls incl. the warm-up, ledger 7 per
+wall hour, 30 000 tokens, ≤ 180 s inference, ≤ 20 s per reply, $0) and the rubric (a)–(f) and judges are **unchanged**.
+The harness asserts in gate mode that at most 5 consults happen before the restart (Vera's four lines plus at most one
+arrival), so the expected budget is warm-up 1 + ≤ 5 + ≤ 2 after the restart ≤ 8 with turn 7 reachable.
+Implementation: `tools/cli/tests/correction_memory.rs::position` (`hold(&hosting.server, "bob")` in gate mode, kept in
+`Positioned::bob`, released in `before_the_restart` after `cognition.stop()`) and the assertion after phase 1, whose
+failure message lists every consulted trigger (event, kind, speaker, words, world second).
+
+**Dry-run evidence after the correction (scripted model, no model call, $0, macOS; logs in
+`/Users/yuema137/mineworld-worktrees/_scratch/dialogue-b/g4/fix1-4.log`).** Bob raised no trigger in 4 of 4 runs. The
+assertion held in **1 of 4**: run 3 consulted 5 times before the restart (Vera's arrival and four lines) and once after,
+ledger 7, every machine check (a), (c), (e) holding. Runs 1, 2 and 4 consulted **6** times before the restart: the
+sixth is `spoken_to` from Vera, *"I remember you. You said "Noted." …"* (`act.rs::reply_to`), said by the visitor's
+pack rule controller in the moments between the window leaving and the MCP agent taking the seat — the frozen
+window → agent hand-off of §6, not Bob. **Open, for the operator (Q-DM-G5):** (A) accept 6 before the restart and
+relax the assertion to ≤ 6 — the live budget is then warm-up 1 + 6 + 1 = 8, exactly at the cap, with no headroom for a
+second consult after the restart (none was seen in 9 dry runs: 8 earlier and run 3); (B) keep ≤ 5 and change the
+hand-off so no rule controller drives the visitor between the window and the agent (a §6 scenario change); (C) keep
+everything and accept that the gate harness aborts before the restart in about 3 of 4 runs. Recommendation: (A).

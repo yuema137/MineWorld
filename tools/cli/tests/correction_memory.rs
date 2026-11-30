@@ -103,6 +103,9 @@ struct Positioned {
     alice: Held,
     window: Held,
     pair: Option<(Held, Held)>,
+    /// The gate only (§11.8): Bob, held from genesis until the full stop, so his rule controller never walks him
+    /// up to Alice or speaks to her. The hold must outlive `position`: a dropped client hands him back.
+    bob: Option<Held>,
 }
 
 /// Positioning (§6): plain clients hold Alice and the visitor (and Dev and Erin) from genesis, so nobody they
@@ -129,6 +132,13 @@ async fn position(mode: &Mode) -> (Run, Hosting, Positioned) {
             hold(&hosting.server, "dev").await,
             hold(&hosting.server, "erin").await,
         ))
+    } else {
+        None
+    };
+    // §11.8 (operator ruling Q-DM-G4 = A): in the gate, a person holds Bob from genesis until the full stop, so he
+    // never walks up to Alice and never speaks to her; the call budget then holds Vera's turns only.
+    let bob = if mode.gate() {
+        Some(hold(&hosting.server, "bob").await)
     } else {
         None
     };
@@ -186,6 +196,7 @@ async fn position(mode: &Mode) -> (Run, Hosting, Positioned) {
             alice,
             window,
             pair,
+            bob,
         },
     )
 }
@@ -199,6 +210,7 @@ async fn before_the_restart(mode: &Mode, run: &mut Run, hosting: Hosting, people
         alice,
         mut window,
         pair,
+        bob,
     } = people;
     let config = mode.write_config(&run.root, &hosting.server, "1", "store");
     let mut cognition = Cognition::start(&run.root, &mode.program(), &config, &[]);
@@ -246,6 +258,9 @@ async fn before_the_restart(mode: &Mode, run: &mut Run, hosting: Hosting, people
         agent.leave();
     }
     cognition.stop();
+    if let Some(bob) = bob {
+        leave(bob).await;
+    }
     hosting.stop().await;
     keep_cassette(&run.root, "1");
 }
@@ -441,6 +456,27 @@ async fn corrected(mode: &Mode) -> Run {
     before_the_restart(mode, &mut run, hosting, people).await;
     let before = store_rows(&run.store, "alice");
     run.logged_before = decisions(&run.store, "alice").len();
+    if mode.gate() {
+        let triggers: Vec<String> = decisions(&run.store, "alice")
+            .iter()
+            .map(|consult| {
+                let trigger = &consult["input"]["trigger"];
+                format!(
+                    "#{} {}:{}:{} @{}",
+                    trigger["event"],
+                    trigger["kind"],
+                    trigger["speaker"],
+                    trigger["words"],
+                    consult["input"]["situation"]["at"]
+                )
+            })
+            .collect();
+        assert!(
+            run.logged_before <= 5,
+            "R1 option 1: before the restart only Vera's four lines and at most one arrival are consulted; \
+             consulted {triggers:?}"
+        );
+    }
     after_the_restart(mode, &mut run, before).await;
     if let Mode::Scripted { sink, .. } = mode {
         assert!(
