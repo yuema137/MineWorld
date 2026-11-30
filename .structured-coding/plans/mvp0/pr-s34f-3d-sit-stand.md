@@ -406,15 +406,15 @@ Each commit tracks Implementation, Validation and Review separately.
 
 ### C1 — Recorded sitting clips (needs the `DEP-` ruling, Q-S34f-2)
 - **Goal:** the motion comes from real people. **Files:** `clients/3d-spike/tools/blender/clip_from_bvh.py` (generalized from `stand_from_bvh.py`, which it replaces), `assets/characters/sit_lib.glb` and its `.import`, `assets/characters/LICENSE.cmu-mocap.txt`, `clients/3d-spike/ASSETS.md`, the `DEP-` record with the coordinator's id.
-- [ ] Implementation: SD-34f-1. Download the chosen takes (no purchase), record each file's SHA-256 and source URL; pick and record frame ranges; build `sit_lib.glb`.
-- [ ] Validation: `clip_from_bvh.py` rebuilds `stand_lib.glb` byte-equivalent and `sit_lib.glb` reproducibly (AC-34f-8); Godot imports `sit_lib.glb` through `vitruvian_bonemap.tres` with no unmapped bone.
+- [x] Implementation: SD-34f-1. Download the chosen takes (no purchase), record each file's SHA-256 and source URL; pick and record frame ranges; build `sit_lib.glb`. Done in `1fc7bf15` (two GLBs, bounded deviation, §15).
+- [ ] Validation: `clip_from_bvh.py` rebuilds `stand_lib.glb` byte-equivalent and `sit_lib.glb` reproducibly (AC-34f-8); Godot imports `sit_lib.glb` through `vitruvian_bonemap.tres` with no unmapped bone. Partial: `stand_lib.glb` byte-equal PASS and both sit GLBs import (`ci_gdparse` PASS), §15; a recorded byte-equal rebuild of the two sit GLBs is NOT RUN (not in the ledger).
 - [ ] Review: no rotation is written by the script except the world-space fold and the rename; the notice ships with the clip (I-34f-9).
 
 ### C2 — Playing and fitting the clips in `human.gd`
 - **Files:** `clients/3d-spike/scripts/human.gd`, `foot_grounding.gd` only if a call site is needed.
-- [ ] Implementation: SD-34f-2: the state machine; the three fits; the set choice from `seat_height_m`; cached hips-over-seat; `animate` flags; `is_settling()`; delete `_sit_clip()`.
-- [ ] Validation: the pose sheet's P-4 re-rendered from `SitIdle`; G-13 passes on all 22 bodies (I-34f-5); `--seat` on Lakeside passes; X-34f-6 and X-34f-7 red with C3's run.
-- [ ] Review: I-34f-7 — the diff keys, searches or solves no bone rotation; every number traces to the seat, the body or the take.
+- [x] Implementation: SD-34f-2: the state machine; the three fits; the set choice from `seat_height_m`; cached hips-over-seat; `animate` flags; `is_settling()`; delete `_sit_clip()`. Committed as C2 (§15, 2026-11-29 entry); the feet fit needed `GroundContact.lift_hips` (bounded deviation, §15).
+- [ ] Validation: the pose sheet's P-4 re-rendered from `SitIdle`; G-13 passes on all 22 bodies (I-34f-5); `--seat` on Lakeside passes; X-34f-6 and X-34f-7 red with C3's run. `ci_gdparse` PASS. G-13 on the first two bodies: **FAIL** for the protagonist at the chair seat (−26.1 mm at the seated loop's first frame), PASS for bob-achterberg and for both at the stool (§15). P-4 re-render, the 22-body run, `--seat` on Lakeside, X-34f-6/-7: NOT RUN.
+- [ ] Review: I-34f-7 — the diff keys, searches or solves no bone rotation; every number traces to the seat, the body or the take. Self-review done: the clip is only moved (`_inst.position`) and grounded by `DEP-144`'s IK; `_sit_clip` deleted; `SEAT_XFADE_S` (0.2 s) is a blend time, not a pose. Independent review pending.
 
 ### C3 — The joint-limit gate on the clips
 - **Files:** `tools/character_pipeline/godot/stand_gates.gd` (or a sibling `clip_gates.gd` sharing its swing–twist code), `pose_sheet.gd` (run the gates over the three clips), `scripts/check_cast.py`, `PIPELINE.md` §15.
@@ -557,4 +557,41 @@ Implementation evidence: none yet.
   - The CMU rig's extra joints are folded in world space: both hip joints, `Neck1`, the fingers and the thumbs.
   - The take is turned about +z so the seated performer faces the rest's facing: chair −1.2°, stool +26.0°.
   - Godot imports both through `vitruvian_bonemap.tres`: `ci_gdparse clients/3d-spike` PASS, import 69 s.
+
+**2026-11-29, implementation (C2, playing and fitting; C3 probe started).** Owner: Claude (Opus 5.5), replacing the
+session that died with uncommitted C2/C4 work (preserved: backup at `_backup-20261129/s34f.diff`, reviewed and
+finished here, not discarded). S34-e has merged (#544), so §13's wait on it is lifted for C5 and C8.
+
+- **C2 as found and finished.** The previous session's `human.gd`: an `AnimationNodeStateMachine` (`move`,
+  `<set>_down/_idle/_up` per set, at-end advance, `SEAT_XFADE_S` 0.2 s), `sit_on(surface_y, animate, depth_m)`,
+  `stand(animate, depth_m)`, `is_settling()`, the `seat_settled` signal, per-set hips-over-seat measured once in
+  the seated loop, the set chosen from each take's own seated hips height (sidecar) scaled to the body, `_sit_clip`
+  deleted. Corrected here: `_set_for_surface` scaled an already world-metre hips-over-seat by the body scale.
+- **Bounded deviation: the feet fit needed one flag outside C2's file list.** As found, sitting switched
+  `GroundContact` and `FootGrounding` off, so fit (3) (I-34f-7 (c), `DEP-144` keeps planted feet on the floor) was
+  missing. `FootGrounding` is driven by `GroundContact`'s `settled` callback and stands down with it, so the only
+  way to keep the IK while the seat (not the floor) carries the body is a `GroundContact.lift_hips` flag: off
+  while seated, the hips are not lifted but support points are still measured and the IK still aims. `human.gd`
+  `_ground_feet` sets it; the IK is held off while a set's seated pose is measured (the take's own pose). No
+  rotation is authored; the IK is the adopted `DEP-144` tool. Without foot grounding the old behaviour stands.
+- **Bounded deviation: C3's probe runs in the client project, as `cast.py feet` does, not in the pose sheet.**
+  `clients/3d-spike/tools/sit_gates.gd` + `mwcast/sit_gates.py` + `cast.py sit-gates`; check_cast's new rule is
+  **CC-13** (CC-12 is the S33-g `casts` rule). The pose sheet's staged project does not carry the sitting clips,
+  `seat_contact.gd` or the foot grounding; the feet probe already runs in the client. Consequence: the arm rows of
+  `stand_gates.gd` are not re-measured on the sitting clips (recorded in PIPELINE.md §15.3).
+- **ROM bounds fixed before any measurement** (`mwcast/sit_gates.py` `ROM_DEG`): hip −17.4…120, abduction −20…40,
+  rotation ±45, knee 0…135, ankle −50…12.7, trunk −25…80. AAOS values read from Hendriks et al. 2020 SDC1 (AAOS
+  table: hip ext 20, flex 120, abd 40, add 20; knee 0–135; ankle PF 50, DF 20); CDC from the CDC Joint ROM Study
+  page (Soucie et al. 2011; 20–44 means: hip ext men 17.4, ankle DF men 12.7). Hip rotation and trunk flexion: no
+  primary source read (AAOS 1965 values second-hand) — **inconclusive** sources, flagged.
+- **First probe run (2 bodies, protagonist and bob-achterberg; chair 0.45/0.45, stool 0.6893/0.477), working tree
+  on `1fc7bf15` + this diff: FAIL, and INCONCLUSIVE as a gate.** 61 misses. Readings that are plausible: knee
+  0.2…86.6 (chair) / 0.2…72.2 (stool); ankle dorsiflexion up to 17.7 (chair) and 23.4 (stool) — over CDC's 12.7 and,
+  for the stool, AAOS's 20; feet 7–24 mm under the floor in SitDown/StandUp with the IK on (`floor.sink.foot` 5 mm);
+  seated contact −26.1…+5.2 mm (protagonist, chair: G-13 FAIL), −10.4…+6.0 (bob, chair), −14.3…−8.8 (stool).
+  Readings that are measurement defects, not motion: trunk flexion jumping −175…+163 between neighbouring frames
+  and hip flexion 158 while seated, and hip adduction −24…−27 on standing frames, identical across bodies — the
+  pelvis-frame reading (`_turn(Hips)`) is wrong. Being traced; no bound or take is changed on these numbers.
+  The check_cast CC-13 rule and its self-test cases exist (`--self-test`: 44 cases, all as expected) but are not
+  wired to the manifests until a passing run is recorded.
 

@@ -36,6 +36,20 @@ const MESHY_MATERIAL := "MW_Meshy"
 ## The standing loop every body plays: the 100STYLE `Neutral` idle (CC BY 4.0, `DEP-146`, `LICENSE.100style.txt`),
 ## retargeted at import through the same bone map and humanoid profile as every body (PR S26-c-pose).
 const STAND_LIB := "res://assets/characters/stand_lib.glb"
+## Sitting down, sitting and getting up: recorded CMU motion capture takes, one per seat kind (`DEP-165`,
+## `LICENSE.cmu-mocap.txt`; PR S34-f C1), converted by `tools/blender/clip_from_bvh.py`. Each set is one take of one
+## performer: a chair-height seat (114_05) and a high stool (13_01). Beside each GLB its sidecar (`.json`) holds the
+## take's seated hips height and, per transition, the hips' horizontal path, which the clips do not play (SD-34f-2).
+const SIT_SETS := {
+	"chair": "res://assets/characters/sit_chair_lib.glb",
+	"stool": "res://assets/characters/sit_stool_lib.glb",
+}
+## The clips of each set, as each GLB names them.
+const SIT_CLIPS := ["SitDown", "SitIdle", "StandUp"]
+## The cross-fade between a transition's clip and the state it leaves or enters: the engine's own state-machine
+## blend (`xfade_time`), long enough to hide the seam between a recorded clip's first frame and whatever pose the
+## body is in, short against the clips (2-3 s).
+const SEAT_XFADE_S := 0.2
 const CLIPS := "res://assets/characters/quaternius_ual.glb"
 const TEX := "res://assets/characters/vitruvian/textures/"
 
@@ -82,6 +96,23 @@ var _feet: FootGrounding
 var _speed := 0.0
 var _sitting := false
 var _seat_y := 0.45
+## The seat being sat on or left: the set (`SIT_SETS` key), the phase ("" standing, "down", "idle", "up",
+## "measure"), and how far forward of the body's node the clip's own path starts or ends (Human-local metres,
+## the depth the depiction asks for; 0: no slide).
+var _seat_set := "chair"
+var _seat_phase := ""
+var _seat_depth := 0.0
+## Whether the sitting-down clip has been entered since it was requested (until then the seated loop the state
+## machine may still show from a measurement is not the transition's end).
+var _seat_left_move := false
+## Per set, measured once on this body in the seated loop's first frame: the hips joint's height in skeleton space
+## and how far it stands above the body's own lowest seat vertex (`SeatContact`).
+var _seat_hips: Dictionary = {}
+var _seat_over: Dictionary = {}
+## Emitted when a sitting-down or getting-up transition ends, with the body's horizontal offset from this node
+## (world metres) at that moment: after getting up the body stands where the take's path left it, and the owner of
+## the node moves the node there (the offset is then cleared).
+signal seat_settled(phase: String, offset: Vector3)
 ## The imported GLB instance, held typed: `get_child(0)` is a bare Node and
 ## reaching through it for `.position` silently loses the type, which once
 ## failed compilation and degraded the whole scene.
@@ -465,9 +496,13 @@ func _build_tree(inst: Node, _grip: bool, body: Body, lib_key: Variant = null) -
 		# duplicated because the imported library is shared and read-only, and
 		# a clip of our own has to go into it
 		var lib := ap.get_animation_library(ap.get_animation_library_list()[0]).duplicate()
-		lib.add_animation("Sit", _sit_clip())
 		# the recorded standing loop; the protagonist's strap grip is `Posture`'s additive layer on her left arm
 		lib.add_animation("Stand", _stand_clip())
+		# the recorded sitting clips, `<set>_<clip>`
+		for kind: String in SIT_SETS:
+			var clips_of := _sit_clips(kind)
+			for clip: String in clips_of:
+				lib.add_animation("%s_%s" % [kind, clip], clips_of[clip])
 		clips.queue_free()
 		_libs[lib_key] = lib
 
@@ -502,34 +537,38 @@ func _build_tree(inst: Node, _grip: bool, body: Body, lib_key: Variant = null) -
 		space.add_blend_point(n, pair[1], -1, pair[0])
 
 	var scaler := AnimationNodeTimeScale.new()
-	var sit_node := AnimationNodeAnimation.new()
-	sit_node.animation = "Sit"
-	# Sitting is a state of the tree, not a correction applied to its output.
-	# The obvious design -- let the tree run and override the legs in a
-	# SkeletonModifier3D -- cannot work here: the AnimationTree writes every
-	# bone after the modifier, so the override was silently discarded and the
-	# figure sat with its legs straight. Measured as a thigh euler of
-	# (0, 0, -180) where (82, 0, -4) had been set. Fighting the evaluation
-	# order loses; the pose has to arrive through the tree.
-	var mode := AnimationNodeTransition.new()
-	mode.input_count = 2
-	mode.set_input_name(0, "move")
-	mode.set_input_name(1, "sit")
-	mode.xfade_time = 0.0
+	var move := AnimationNodeBlendTree.new()
+	move.add_node("Locomotion", space, Vector2(0, 0))
+	move.add_node("Rate", scaler, Vector2(300, 0))
+	move.connect_node("Rate", 0, "Locomotion")
+	move.connect_node("output", 0, "Rate")
 
-	var tree_root := AnimationNodeBlendTree.new()
-	tree_root.add_node("Locomotion", space, Vector2(0, 0))
-	tree_root.add_node("Rate", scaler, Vector2(300, 0))
-	tree_root.add_node("Sit", sit_node, Vector2(300, 200))
-	tree_root.add_node("Mode", mode, Vector2(600, 0))
-	tree_root.connect_node("Rate", 0, "Locomotion")
-	tree_root.connect_node("Mode", 0, "Rate")
-	tree_root.connect_node("Mode", 1, "Sit")
-	tree_root.connect_node("output", 0, "Mode")
+	# Sitting is a state of the tree, not a correction applied to its output: the AnimationTree writes every
+	# bone after a SkeletonModifier3D, so an override there is silently discarded (measured: a thigh euler of
+	# (0, 0, -180) where (82, 0, -4) had been set). The engine's own state machine plays the recorded clips
+	# (SD-34f-2): per set, `<set>_down` -> `<set>_idle` at the clip's end, `<set>_idle` -> `<set>_up` on request,
+	# `<set>_up` -> `move` at the clip's end; `move` <-> `<set>_idle` directly for a seat taken or left without
+	# a transition (a person first seen seated, the probes).
+	var machine := AnimationNodeStateMachine.new()
+	machine.add_node("move", move, Vector2(0, 0))
+	var row := 1
+	for kind: String in SIT_SETS:
+		for pair in [["down", "SitDown"], ["idle", "SitIdle"], ["up", "StandUp"]]:
+			var n := AnimationNodeAnimation.new()
+			n.animation = "%s_%s" % [kind, pair[1]]
+			machine.add_node("%s_%s" % [kind, pair[0]], n, Vector2(300 * row, 200 * (["down", "idle", "up"].find(pair[0]))))
+		_seat_transition(machine, "move", kind + "_down", false)
+		_seat_transition(machine, kind + "_down", kind + "_idle", true)
+		_seat_transition(machine, kind + "_idle", kind + "_up", false)
+		_seat_transition(machine, kind + "_up", "move", true)
+		_seat_transition(machine, "move", kind + "_idle", false, 0.0)
+		_seat_transition(machine, kind + "_idle", "move", false, 0.0)
+		row += 1
+	_seat_transition(machine, "Start", "move", false, 0.0)
 
 	_tree = AnimationTree.new()
 	_tree.name = "AnimationTree"
-	_tree.tree_root = tree_root
+	_tree.tree_root = machine
 	# The node has to be in the tree before either path can be resolved.
 	inst.add_child(_tree)
 	_tree.anim_player = _tree.get_path_to(player)
@@ -537,43 +576,51 @@ func _build_tree(inst: Node, _grip: bool, body: Body, lib_key: Variant = null) -
 	set_gait(0.0)
 
 
-## A seated pose, authored as a one-key looping clip so the AnimationTree can
-## play it like any other.
-##
-## Quaternius ships Sitting_Enter/Idle/Exit in the paid tier only. A two-key
-## pose is still a clip, and being a clip is the whole point: it goes through
-## the same evaluation the locomotion does instead of trying to outrun it.
-##
-## Every bone the pose needs is keyed, including the arms. A track the clip
-## does not carry falls back to the rest pose, and the retargeted rest pose has
-## the arms horizontal -- so a seated figure with unkeyed arms sits in a T.
-static func _sit_clip() -> Animation:
-	var pose := {
-		"Hips": Vector3(-6, 0, 0), "Spine": Vector3(4, 0, 0), "Chest": Vector3(3, 0, 0),
-		"LeftUpperLeg": Vector3(82, 0, -4), "RightUpperLeg": Vector3(82, 0, 4),
-		"LeftLowerLeg": Vector3(100, 0, 0), "RightLowerLeg": Vector3(100, 0, 0),
-		# knee bend swept rather than guessed: the foot clearance bottoms out
-		# near +0.06 m around 100 degrees and does not improve past it
-		"LeftFoot": Vector3(-26, 0, 0), "RightFoot": Vector3(-26, 0, 0),
-		# Brought all the way down: the rest pose these start from is a T, so
-		# this is ~90 degrees of travel, not a nudge. The axis was swept rather
-		# than assumed -- X lowers the arm, Z swings it out to the side, and
-		# guessing Z first produced a figure sitting with its arms held out.
-		"LeftUpperArm": Vector3(-76, 0, 9), "RightUpperArm": Vector3(-76, 0, -9),
-		"LeftLowerArm": Vector3(-22, 0, 8), "RightLowerArm": Vector3(-22, 0, -8),
-	}
-	var a := Animation.new()
-	a.length = 2.0
-	a.loop_mode = Animation.LOOP_LINEAR
-	for bone: String in pose:
-		var ti := a.add_track(Animation.TYPE_ROTATION_3D)
-		# the same addressing the imported clips use, so it resolves the same way
-		a.track_set_path(ti, "%%GeneralSkeleton:%s" % bone)
-		var e: Vector3 = pose[bone]
-		var q := Quaternion(Basis.from_euler(Vector3(
-			deg_to_rad(e.x), deg_to_rad(e.y), deg_to_rad(e.z))))
-		a.rotation_track_insert_key(ti, 0.0, q)
-	return a
+## One transition of the seat state machine: `at_end` advances by itself when the clip ends (a transition clip
+## into the state it leads to); otherwise it is travelled on request.
+static func _seat_transition(machine: AnimationNodeStateMachine, from: String, to: String, at_end: bool,
+		xfade := SEAT_XFADE_S) -> void:
+	var t := AnimationNodeStateMachineTransition.new()
+	t.xfade_time = xfade
+	if at_end:
+		t.switch_mode = AnimationNodeStateMachineTransition.SWITCH_MODE_AT_END
+		t.advance_mode = AnimationNodeStateMachineTransition.ADVANCE_MODE_AUTO
+	else:
+		t.advance_mode = AnimationNodeStateMachineTransition.ADVANCE_MODE_ENABLED
+	machine.add_transition(from, to, t)
+
+
+## Set -> {clip name -> Animation}, and set -> the parsed sidecar.
+static var _sit_anims: Dictionary = {}
+static var _sit_data: Dictionary = {}
+
+
+## A set's recorded clips (`SIT_SETS`), retargeted by the import like every clip. The seated loop loops; the two
+## transitions play once.
+static func _sit_clips(kind: String) -> Dictionary:
+	if not _sit_anims.has(kind):
+		var scene := (load(SIT_SETS[kind]) as PackedScene).instantiate()
+		var ap := scene.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+		var lib := ap.get_animation_library(ap.get_animation_library_list()[0])
+		var out := {}
+		for clip: String in SIT_CLIPS:
+			var a := (lib.get_animation(clip) as Animation).duplicate()
+			a.loop_mode = Animation.LOOP_LINEAR if clip == "SitIdle" else Animation.LOOP_NONE
+			out[clip] = a
+		scene.queue_free()
+		_sit_anims[kind] = out
+	return _sit_anims[kind]
+
+
+## A set's sidecar (`clip_from_bvh.py`): the take's rest and seated hips heights, and per transition its hips path.
+static func sit_data(kind: String) -> Dictionary:
+	if not _sit_data.has(kind):
+		var path: String = (SIT_SETS[kind] as String).get_basename() + ".json"
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+		_sit_data[kind] = parsed if typeof(parsed) == TYPE_DICTIONARY else {}
+		if _sit_data[kind].is_empty():
+			push_error("human.gd: no sidecar at %s" % path)
+	return _sit_data[kind]
 
 
 static func euler_q(e: Vector3) -> Quaternion:
@@ -659,8 +706,8 @@ func set_gait(speed_mps: float) -> void:
 		var jog := want >= (_walk_mps + _jog_mps) * 0.5
 		blend = _jog_mps if jog else _walk_mps
 		rate = want / blend
-	_tree.set("parameters/Locomotion/blend_position", blend)
-	_tree.set("parameters/Rate/scale", rate)
+	_tree.set("parameters/move/Locomotion/blend_position", blend)
+	_tree.set("parameters/move/Rate/scale", rate)
 	if _ground:
 		# standing and walking, a foot is always on the floor: hold it there; a jog leaves the floor on purpose
 		_ground.pin = 1.0 - smoothstep(_walk_mps, _jog_mps, blend)
@@ -699,65 +746,242 @@ func _player() -> AnimationPlayer:
 	return null
 
 
-## Sit on something `seat_y` high.
-##
-## The pose comes from the tree (see `_sit_clip`); this only switches the tree
-## into it, stands the standing-posture correction down, and puts the hips on
-## the seat.
+## Sit with the `Hips` joint `seat_y` high, at once (the seated loop of the set whose take sits that high; no
+## transition). The pose sheet and the preview use it; a seat surface goes through [method sit_on].
 func sit(seat_y := 0.45) -> void:
-	_sitting = true
+	_seat_set = _set_for_hips(seat_y)
+	_enter_seat()
 	_seat_y = seat_y
-	if _posture:
-		# the standing correction tucks arms and thighs in and fights the pose
-		_posture.active = false
-	if _ground:
-		# seated, the contact is the seat (`_place_on_seat`), not the floor
-		_ground.active = false
-	if _feet:
-		_feet.set_enabled(false)
-	if _tree:
-		_tree.set("parameters/Mode/transition_request", "sit")
+	_seat_phase = "idle"
+	_seat_depth = 0.0
+	_play("%s_idle" % _seat_set, true)
 	if is_inside_tree():
 		_settle_seat()
 
 
-## Sit with the body's own seat (its lowest buttock or thigh vertex, `SeatContact`) on a surface
-## `surface_y` high, in the body's parent's frame: `sit` puts the `Hips` joint at a height; this sits,
-## measures once the pose is written how far the joint stands above the seat vertices, and raises it by
-## that (S33-f). Awaitable; returns the hips-over-seat height used, or -1 when it could not be measured
-## (then the joint is at `surface_y`, as `sit` puts it).
-func sit_on(surface_y: float) -> float:
-	sit(surface_y)
-	if not is_inside_tree():
+## Sit with the body's own seat (its lowest buttock or thigh vertex, `SeatContact`) on a surface `surface_y` high,
+## in the body's parent's frame (S33-f; S34-f SD-34f-2). The body's node stands at the pelvis point, facing the
+## seat's facing. `animate`: the recorded `SitDown` plays, the body starting `depth_m` in front of the node (where
+## the person stood, the sit point's `at`) and following the take's own path to the seat; otherwise the seated loop
+## starts at once. Awaitable; returns the hips-over-seat height used, or -1 when it could not be measured (then the
+## joint is at `surface_y`).
+##
+## Fit, never author (I-34f-7): the clip is moved, never posed. The pelvis is offset vertically so the body's own
+## seat vertex lands on the surface (blended in step with the take's own pelvis descent), the take's horizontal path
+## is scaled to the depth, and nothing else.
+func sit_on(surface_y: float, animate := false, depth_m := 0.0) -> float:
+	if not is_inside_tree() or _tree == null:
+		sit(surface_y)
 		return -1.0
-	await get_tree().process_frame
-	await get_tree().process_frame
-	var over := SeatContact.hips_over_seat(self)
-	if over > 0.0:
-		_seat_y = surface_y + over
-		_place_on_seat()
+	_enter_seat()
+	await _measure_seat("chair")
+	var over := await _measure_seat(_set_for_surface(surface_y))
+	_seat_y = surface_y + (over if over > 0.0 else 0.0)
+	_seat_depth = depth_m / maxf(scale.y, 0.01) if animate else 0.0
+	if animate:
+		_seat_phase = "down"
+		_seat_left_move = false
+		_play("%s_down" % _seat_set, false)
+	else:
+		_seat_phase = "idle"
+		_play("%s_idle" % _seat_set, true)
+		_fit_seat()
 	return over
 
 
-## Stand again after `sit`: the tree back to moving, the standing corrections back on, the soles on the
-## floor.
-func stand() -> void:
+## Stand again after sitting. `animate`: the recorded `StandUp` plays and the body follows the take's path out to
+## `depth_m` in front of the node; at its end [signal seat_settled] reports where the body stands. Otherwise the
+## body stands at once on the node.
+func stand(animate := false, depth_m := 0.0) -> void:
 	if not _sitting:
 		return
-	_sitting = false
-	if _posture:
-		_posture.active = true
-	if _ground:
-		_ground.active = true
-		if _inst != null:
-			_inst.position.y = -_ground.sole_y
-	if _tree:
-		_tree.set("parameters/Mode/transition_request", "move")
+	if animate and _tree != null and _seat_phase in ["idle", "down"]:
+		_seat_depth = depth_m / maxf(scale.y, 0.01)
+		_seat_phase = "up"
+		_play("%s_up" % _seat_set, false)
+		return
+	_leave_seat()
+	_play("move", true)
 
 
-## Whether the body is seated.
+## Whether the body is seated (or sitting down or getting up).
 func is_sitting() -> bool:
 	return _sitting
+
+
+## Whether a transition is running (sitting down, getting up, or the first measurement of a set), so a caller does
+## not start another.
+func is_settling() -> bool:
+	return _seat_phase in ["down", "up", "measure"]
+
+
+## The seat set whose take sits nearest a hips height `hips_y` (world metres): each take's own seated hips height,
+## scaled from its performer to this body by the two rest hips heights, the boundary their midpoint (SD-34f-2: no
+## world or kind name decides it).
+func _set_for_hips(hips_y: float) -> String:
+	var body_h := _rest_hips_y() * scale.y
+	var best := "chair"
+	var gap := INF
+	for kind: String in SIT_SETS:
+		var d := sit_data(kind)
+		if d.is_empty():
+			continue
+		var take_hips := float(d["seated_hips_height_m"]) / float(d["rest_hips_height_m"]) * body_h
+		if absf(take_hips - hips_y) < gap:
+			gap = absf(take_hips - hips_y)
+			best = kind
+	return best
+
+
+## The set for a seat surface: the hips height the body would sit at, with the seat raised by its hips-over-seat in
+## the chair set's loop (measured on this body; the stool's differs by millimetres, and the choice is between seats
+## tens of centimetres apart).
+func _set_for_surface(surface_y: float) -> String:
+	var over: float = _seat_over.get("chair", 0.0)
+	return _set_for_hips(surface_y + over)
+
+
+## Measure, once per set on this body, the seated loop's hips height and hips-over-seat: the loop is started hidden
+## for the two frames the tree needs to write the pose. Selects the set. Returns the hips-over-seat (world metres),
+## or -1.
+func _measure_seat(kind: String) -> float:
+	_seat_set = kind
+	if not _seat_over.has(kind):
+		var was := _seat_phase
+		_seat_phase = "measure"
+		var shown := _inst.visible
+		_inst.visible = false
+		# the take's own seated pose is measured, before any fit: no foot IK on it
+		if _feet:
+			_feet.set_enabled(false)
+		_play("%s_idle" % kind, true)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		_seat_hips[kind] = skeleton.get_bone_global_pose(skeleton.find_bone("Hips")).origin.y
+		_seat_over[kind] = SeatContact.hips_over_seat(self)
+		if _feet:
+			_feet.set_enabled(true)
+		_inst.visible = shown
+		_seat_phase = was
+		# back to standing, so a transition starts from the standing state the body was drawn in
+		_play("move", true)
+		await get_tree().process_frame
+	return _seat_over[kind]
+
+
+## The standing corrections stood down: seated, the contact is the seat, not the floor, and the standing posture
+## tucks arms and thighs in against the clip. The fit's third part (I-34f-7 (c)): with foot grounding on, the hips
+## are no longer lifted to the floor, but `FootGrounding`'s IK (`DEP-144`) keeps the recorded planted feet on it
+## after the pelvis has been moved to the seat; a body sitting is still, so both feet count as planted.
+func _enter_seat() -> void:
+	_sitting = true
+	if _posture:
+		_posture.active = false
+	_ground_feet(true)
+
+
+## The seat fit's feet: `seated` stops the hips lift and keeps the IK on the planted feet; without foot grounding
+## the floor contact simply stands down, as before S34-f.
+func _ground_feet(seated: bool) -> void:
+	if _ground == null:
+		return
+	if _feet == null:
+		_ground.active = not seated
+		_ground.lift_hips = true
+		return
+	_ground.active = true
+	_ground.lift_hips = not seated
+	if seated:
+		_feet.body_speed = 0.0
+	_feet.set_enabled(true)
+
+
+## Standing again: the corrections back on, the soles on the floor, the body back on its node.
+func _leave_seat() -> void:
+	_sitting = false
+	_seat_phase = ""
+	_seat_depth = 0.0
+	if _posture:
+		_posture.active = true
+	_ground_feet(false)
+	if _ground:
+		_ground.active = true
+	if _inst != null:
+		_inst.position = Vector3(0.0, -_ground.sole_y if _ground else 0.0, 0.0)
+
+
+func _play(state: String, at_once: bool) -> void:
+	if _tree == null:
+		return
+	var playback := _tree.get("parameters/playback") as AnimationNodeStateMachinePlayback
+	if playback == null:
+		return
+	if at_once:
+		playback.start(state)
+	else:
+		playback.travel(state)
+
+
+## The fit of the playing seat clip, every frame (I-34f-7): (1) height: the pelvis offset blends from the standing
+## offset (soles on the floor) to the seated one (the body's seat vertex on the surface) in step with the clip's own
+## hips, between the rest hips height and the seated loop's; (2) depth: the take's own horizontal path (sidecar, in
+## rest hips heights; the import normalised the hips the same way), its forward part scaled so the transition starts
+## or ends `_seat_depth` in front of the node. And the phase advances when the state machine has left the clip.
+func _fit_seat() -> void:
+	if _inst == null or skeleton == null or _tree == null or _seat_phase in ["", "measure"]:
+		return
+	var playback := _tree.get("parameters/playback") as AnimationNodeStateMachinePlayback
+	var state := String(playback.get_current_node())
+	if _seat_phase == "down" and state == "%s_idle" % _seat_set and _seat_left_move:
+		_seat_phase = "idle"
+		seat_settled.emit("down", Vector3.ZERO)
+	elif _seat_phase == "up" and state == "move":
+		var offset := global_transform.basis * Vector3(_inst.position.x, 0.0, _inst.position.z)
+		_leave_seat()
+		seat_settled.emit("up", offset)
+		return
+	if state == "%s_down" % _seat_set:
+		_seat_left_move = true
+	var hi := skeleton.find_bone("Hips")
+	var h_rest := _rest_hips_y()
+	var h_seat: float = _seat_hips.get(_seat_set, h_rest)
+	var h_now := skeleton.get_bone_global_pose(hi).origin.y
+	var blend := 1.0
+	if _seat_phase != "idle" and h_rest - h_seat > 1e-4:
+		blend = clampf((h_rest - h_now) / (h_rest - h_seat), 0.0, 1.0)
+	var y_stand := -_ground.sole_y if _ground else 0.0
+	var y_seat := _seat_y / maxf(scale.y, 0.01) - h_seat
+	var pos := Vector3(0.0, lerpf(y_stand, y_seat, blend), 0.0)
+	if _seat_phase in ["down", "up"] and _seat_depth > 0.0:
+		var clip := "SitDown" if _seat_phase == "down" else "StandUp"
+		var path: Array = sit_data(_seat_set).get("actions", {}).get(clip, {}).get("hips_path", [])
+		if path.size() >= 2:
+			var here := _path_at(path, playback.get_current_play_position())
+			var end: Array = path[0] if _seat_phase == "down" else path[path.size() - 1]
+			var far := -float(end[2]) * h_rest   # the take's own forward distance at the far end, skeleton units
+			var k := _seat_depth / far if far > 1e-3 else 0.0
+			pos.x = here.x * h_rest
+			pos.z = -here.y * h_rest * k
+	_inst.position = pos
+
+
+## The sidecar path at `t` seconds, linearly between its samples: (lateral, Blender-forward) in rest hips heights.
+static func _path_at(path: Array, t: float) -> Vector2:
+	var i := 0
+	while i < path.size() - 2 and float(path[i + 1][0]) < t:
+		i += 1
+	var a: Array = path[i]
+	var b: Array = path[i + 1]
+	var span := maxf(float(b[0]) - float(a[0]), 1e-6)
+	var w := clampf((t - float(a[0])) / span, 0.0, 1.0)
+	return Vector2(lerpf(a[1], b[1], w), lerpf(a[2], b[2], w))
+
+
+## The skeleton's rest hips height (skeleton space).
+func _rest_hips_y() -> float:
+	var hi := skeleton.find_bone("Hips") if skeleton else -1
+	return skeleton.get_bone_global_rest(hi).origin.y if hi >= 0 else 1.0
+
 
 
 func _ready() -> void:
@@ -770,6 +994,8 @@ func _ready() -> void:
 ## One blink: 70 ms closing, 30 ms shut, 120 ms opening -- the lid comes down
 ## faster than it goes up. Every 2.4-5.5 s, and one time in six a double.
 func _process(delta: float) -> void:
+	if _sitting:
+		_fit_seat()
 	if _blink_idx < 0:
 		return
 	if blink_hold >= 0.0:
@@ -802,6 +1028,7 @@ func _process(delta: float) -> void:
 func _settle_seat() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
+	_seat_hips[_seat_set] = skeleton.get_bone_global_pose(skeleton.find_bone("Hips")).origin.y
 	_place_on_seat()
 
 
