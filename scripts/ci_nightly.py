@@ -64,6 +64,15 @@ JOBS = (
     *((f"memory-scale-{gate}-{os_name}", "memory-scale") for os_name in ("linux", "mac", "windows")
       for gate in ("12", "100")),
 )
+# Reds whose cause is measured and recorded, waiting for a ruling. Each row still counts red (the night is RED
+# while one is); the summary names the explanation first and lists them under "Known reds". Remove an entry
+# when its ruling lands.
+KNOWN_REDS = {
+    "memory-scale-100-linux": (
+        "the 100-person gate does not fit 240 min on Linux: QS28g-2 puts all 100 seats in one home, absorbed by "
+        "one process (~3.3 h at ~3 500 facts/s); awaiting the operator's ruling (ARC-83 note of 2026-11-30)"
+    ),
+}
 # The flake samples of one OS: the nightly's repeat job (or its shards, which together run the whole suite,
 # ARC-149), and `main`'s push run's job of the same suite.
 REPEAT_OS = (("repeat-linux", ("repeat-linux",), "test"), ("repeat-mac", ("repeat-mac",), "test-macos"),
@@ -251,7 +260,19 @@ def read_verdict(path: Path) -> tuple[str, list[str]] | None:
     return (found if found in VERDICTS else "INCONCLUSIVE"), detail
 
 
+def known_red(row: Row) -> Row:
+    """A row of KNOWN_REDS that is not green carries its explanation first. It stays red: an explained red is
+    still not a pass, and only the ruling it waits for removes it from KNOWN_REDS."""
+    if row.job in KNOWN_REDS and row.verdict not in ("PASS", "skipped"):
+        row.detail = [f"known red: {KNOWN_REDS[row.job]}", *row.detail]
+    return row
+
+
 def classify_jobs(needs: dict[str, dict[str, object]], groups: list[str], artifacts: Path) -> list[Row]:
+    return [known_red(row) for row in _classify_jobs(needs, groups, artifacts)]
+
+
+def _classify_jobs(needs: dict[str, dict[str, object]], groups: list[str], artifacts: Path) -> list[Row]:
     rows = []
     for job, group in JOBS:
         if group not in groups:
@@ -444,6 +465,10 @@ def render_report(rows: list[Row], env: dict[str, str], main_line: str, flakes: 
     for row in rows:
         detail = "; ".join(row.detail)[:500].replace("|", "\\|")
         out.append(f"| {row.job} | {row.verdict} | {row.wall} | {detail} |")
+    known = [f"- **{row.job}** ({row.verdict}): {KNOWN_REDS[row.job]}" for row in rows
+             if row.job in KNOWN_REDS and row.verdict not in ("PASS", "skipped")]
+    if known:
+        out += ["", "### Known reds (explained, awaiting a ruling; still red)", *known]
     out += ["", f"**ci.yml's own push run for this commit:** {main_line}", "", "### Flake candidates", *flakes,
             "", "### Baseline drift", *drift, "", "### Benchmark", *bench, "", f"### Trend (last {TREND_NIGHTS} nights)",
             *trend, ""]
@@ -593,6 +618,22 @@ def self_test_verdicts() -> list[tuple[str, bool]]:
         needs = {"gate": {"result": "success"}, "stability-linux": {"result": "cancelled"},
                  "stability-mac": {"result": "success"}, "stability-windows": {"result": "failure"}}
         rows = {row.job: row for row in classify_jobs(needs, ["stability"], artifacts)}
+        scale = {row.job: row for row in classify_jobs({"memory-scale-100-linux": {"result": "cancelled"}},
+                                                        ["memory-scale"], artifacts)}
+        known_row, plain_row = scale["memory-scale-100-linux"], scale["memory-scale-100-mac"]
+        green = known_red(Row("memory-scale-100-linux", "memory-scale", "PASS", []))
+        text = render_report(list(scale.values()), {}, "", [], [], [], [], True)
+        cases += [
+            ("every known red is a job of JOBS", set(KNOWN_REDS) <= {job for job, _ in JOBS}),
+            ("a known red that is not green names its explanation first",
+             known_row.verdict == "INCONCLUSIVE" and known_row.detail[0].startswith("known red: ")),
+            ("a known red still makes the night red", red([known_row], "success")),
+            ("a known red that passes carries no note", green.detail == []),
+            ("a job that is not a known red carries no note",
+             not any(line.startswith("known red") for line in plain_row.detail)),
+            ("the summary lists the known reds",
+             "### Known reds" in text and "- **memory-scale-100-linux** (INCONCLUSIVE):" in text),
+        ]
         cases += [
             ("a job outside tonight's groups is skipped, not red",
              rows["clients-linux"].verdict == "skipped" and not red([rows["clients-linux"], rows["stability-mac"]], "success")),

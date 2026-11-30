@@ -145,3 +145,12 @@ with `ci_parity.py baseline`.
   (per-block homes on Linux, a longer job, or a smaller horizon), and this note does not decide it.
   On Windows (per-block homes, parallel workers) the 100-person gate finished in about 3 h on 2026-10-28
   (40728302629). It failed there on the harness's `GetProcessMemoryInfo` argument types, which #633 fixes.
+- **No silent skip (red-team nit, 2026-11-30).** The layers name node ids, not `-m scale` over the member, so
+  the `memory-scale-12` layer first runs `scripts/check_scale_named.py`. It collects the member's `scale` tests
+  (`pytest -m scale --collect-only`) and fails when a collected test is named by no `memory-scale-*` layer, when
+  a layer names a test that is not collected, or when two layers name one test. A mutation (a third `scale`
+  test) fails it by name.
+- **Known red.** `ci_nightly.py` `KNOWN_REDS` holds `memory-scale-100-linux` with this note's explanation. While
+  that job is not green, its row's detail starts with `known red: …`, and the summary lists it under "Known reds
+  (explained, awaiting a ruling; still red)". It still counts red, and the night stays RED. The entry is removed
+  when the operator rules.

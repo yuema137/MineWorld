@@ -198,6 +198,8 @@ LAYERS.update({
     # per gate, each its own nightly job (ARC-83 note of 2026-11-30): together, the 100-person gate outran the
     # job after the 12-person gate failed, and pytest never printed why.
     "memory-scale-12": [
+        # Every `scale` test is named by exactly one of these layers: a new one is never skipped unseen.
+        ["python3", "scripts/check_scale_named.py"],
         ["cargo", "build", "--release", "--locked", "-p", "mineworld-cli"],
         ["uv", "run", "--locked", "pytest", f"{MEMORY_SCALE}::test_twelve_people_for_three_hundred_days", "-m", "scale"],
         ["python3", "scripts/check_scratch.py", "left", "--target-dir", "target"],
