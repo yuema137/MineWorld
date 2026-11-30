@@ -46,6 +46,10 @@ var _skips := 0
 var _clip_runs := 0
 var _clip_cut := 0
 var _clip_groups := {}
+## What is drawn in the place being checked (its furnishings and place art), for the seated feet's floor.
+var _drawn: Array = []
+## Seated-feet rows not judged (the body beyond the IK's camera distance), never counted as passes.
+var _feet_skips := 0
 
 
 static func requested() -> bool:
@@ -111,6 +115,7 @@ func _seat_check() -> void:
 		print("FAIL: no body was seated at any point")
 	print("\nrows     %d" % _rows)
 	print("skipped  %d places not drawn (never counted as passes)" % _skips)
+	print("feet     %d seated-feet rows not judged, beyond the IK's camera distance or on the high-stool take (never counted as passes)" % _feet_skips)
 	if _clips_cover() != "":
 		print("clips    %d body runs (cover %s), %d points cut (never counted as passes)" % [_clip_runs,
 			_clips_cover(), _clip_cut])
@@ -183,6 +188,7 @@ func _place_rows(link: SliceLink, bodies: Array) -> void:
 	if current != null and current.models != null:
 		for m: Dictionary in current.models.placed:
 			drawn.append(m["root"])
+	_drawn = drawn
 	var points := _arg("--slice-seat-points=")
 	for key: String in keys:
 		if points != "" and not key.begins_with(points):
@@ -255,8 +261,10 @@ func _clip_rows(key: String, group: String, bodies: Array, at: Vector3, yaw: flo
 		_clip_runs += 1
 		var fails: Array = r["fails"]
 		if fails.is_empty() and int(r["samples"]) > 0:
-			print("clips    %s with %s: %d samples, deepest %.1f mm (%.1f s)" % [key, b[0], r["samples"],
-				r["worst_mm"], (Time.get_ticks_msec() - began) / 1000.0])
+			print("clips    %s with %s: %d samples against %d drawn triangles, the hips %.2f m at most from the pelvis point, the lowest seat vertex %+.1f mm from the drawn seat, %d vertex samples inside (the seat's contact), deepest %.1f mm (%.1f s)" % [
+				key, b[0], r["samples"], r["triangles"], float(r.get("travel_m", 0.0)), float(r.get("seat_low_mm", INF)),
+				r["inside"], r["worst_mm"],
+				(Time.get_ticks_msec() - began) / 1000.0])
 			continue
 		_fails += 1
 		if fails.is_empty():
@@ -313,16 +321,29 @@ func _shot(key: String, bodies: Array, at: Vector3, yaw: float, height: float) -
 	var cam := Camera3D.new()
 	cam.fov = 50.0
 	slice.link.world_root.add_child(cam)
-	cam.global_position = at + fwd * 2.6 + side * 1.4 + Vector3(0, 1.35, 0)
-	cam.look_at(at + Vector3(0, 0.55, 0), Vector3.UP)
 	var was := get_viewport().get_camera_3d()
-	cam.make_current()
-	await _hold(0.6)
-	await RenderingServer.frame_post_draw
 	DirAccess.make_dir_recursive_absolute(dir)
-	var path := dir.path_join("%s-%s.png" % [SliceWorlds.key(), key])
-	get_viewport().get_texture().get_image().save_png(path)
-	print("SHOT     %s with %s: %s" % [key, b[0], path])
+	# the review view (in front and to one side), then an orthographic view from the side, level, 1.2 m tall from the
+	# floor up: the floor is a line across it and the soles stand on that line or above it, whatever the lighting or the
+	# perspective (a run at `--render-cost=low` draws no shadows, and a still from above reads a foot as floating)
+	for view: Array in [["", at + fwd * 2.6 + side * 1.4 + Vector3(0, 1.35, 0), at + Vector3(0, 0.55, 0)],
+			["-side", at + side * 3.0 + Vector3(0, 0.55, 0), at + Vector3(0, 0.55, 0)]]:
+		cam.projection = Camera3D.PROJECTION_ORTHOGONAL if view[0] == "-side" else Camera3D.PROJECTION_PERSPECTIVE
+		cam.size = 1.2
+		# the side view sees only a slab 0.25 m either side of the body (the bench's standards and the street between
+		# would hide the feet)
+		cam.near = 2.75 if view[0] == "-side" else 0.05
+		cam.far = 3.25 if view[0] == "-side" else 4000.0
+		cam.global_position = view[1]
+		cam.look_at(view[2], Vector3.UP)
+		cam.make_current()
+		await _hold(0.6)
+		await RenderingServer.frame_post_draw
+		var path := dir.path_join("%s-%s%s.png" % [SliceWorlds.key(), key, view[0]])
+		get_viewport().get_texture().get_image().save_png(path)
+		print("SHOT     %s with %s: %s" % [key, b[0], path])
+	var feet := await _feet_on_drawn_floor(n, _drawn)
+	print("SHOT     feet over the drawn floor (m) L %s R %s (%s)" % [feet["left"], feet["right"], n.body.ik_state()])
 	if was != null:
 		was.make_current()
 	cam.queue_free()
@@ -384,8 +405,117 @@ func _row(point: String, name: String, spec: Dictionary, at: Vector3, yaw: float
 			_fails += 1
 		print("%s %s with %s: contact %.3f m, drawn seat %.3f m, %+.1f mm (%s)" % ["ok      " if ok else "FAIL:",
 			point, name, low - at.y, top - at.y, err, n.body.ik_state()])
+		await _feet_row(point, name, n)
 	n.queue_free()
 	await get_tree().process_frame
+
+
+## The seated feet's row (S34-f, 2026-11-30): seated on the chair take (whose performer rests the feet on the floor,
+## `Human.SIT_FEET_ON_FLOOR`), each foot rests on the floor under it -- the floor as drawn there, else the collider --
+## no higher than `floor.float.planted` over it, no deeper than `floor.sink.foot` into it (both from
+## `contact_tolerances.json`, read by `SliceClipContact`; none here). A foot with no floor under it fails. A body on
+## the high-stool take, or beyond the IK's camera distance, is `SKIP`ped and counted, never passed.
+func _feet_row(point: String, name: String, n: NPC) -> void:
+	var bounds := SliceClipContact.new()
+	if bounds.problem != "":
+		_fails += 1
+		print("FAIL: %s with %s: seated feet unjudged: %s" % [point, name, bounds.problem])
+		return
+	if not n.body.feet_near():
+		# beyond the IK's camera distance (`ik_distance_m`, where a planted float is under half a pixel by its own
+		# reason) the feet are not grounded and not judged: said, and counted, never a pass
+		_feet_skips += 1
+		print("SKIP     %s with %s: seated feet not judged (%s)" % [point, name, n.body.ik_state()])
+		return
+	if not bool(Human.SIT_FEET_ON_FLOOR.get(n.body.seat_set(), false)):
+		# the high-stool take rests the feet on the stool's footrest, not on the floor: not judged against it, said
+		_feet_skips += 1
+		print("SKIP     %s with %s: seated feet not judged (the %s take rests them off the floor)" % [point, name,
+			n.body.seat_set()])
+		return
+	var feet := await _feet_on_drawn_floor(n, _drawn)
+	var bad := []
+	var parts := []
+	for side: String in ["left", "right"]:
+		var f: Dictionary = feet[side]
+		# the floor as drawn where the place's art or furnishings draw it, else the collider the feet's rays meet
+		var drawn_y: float = f["drawn"]
+		var floor_y: float = drawn_y if drawn_y < INF else float(f["collider"])
+		var gap: float = float(f["low"]) - floor_y if floor_y < INF else INF
+		parts.append("%s %s (drawn floor %s, collider %s)" % [side[0].to_upper(),
+			"no floor under it" if gap == INF else "%+.1f mm" % (gap * 1000.0),
+			"-" if drawn_y == INF else "%+.0f mm" % (drawn_y * 1000.0),
+			"-" if float(f["collider"]) == INF else "%+.0f mm" % (float(f["collider"]) * 1000.0)])
+		if gap == INF or gap > bounds.float_m or gap < -bounds.sink_m:
+			bad.append(side)
+	if not bad.is_empty():
+		_fails += 1
+	print("%s %s with %s: seated feet over the floor %s (floor.float.planted %.0f mm, floor.sink.foot %.0f mm)" % [
+		"ok      " if bad.is_empty() else "FAIL:", point, name, ", ".join(PackedStringArray(parts)),
+		bounds.float_m * 1000.0, bounds.sink_m * 1000.0])
+
+
+## Each foot of a seated body against the floor drawn under it (S34-f, the seated feet): per side, the foot's lowest
+## support point (`GroundContact`'s, the cast pipeline's step-26 G-4 measure, read inside the skeleton's update, after
+## every modifier, `low`) and, under it, the highest drawn floor triangle (the place's furnishings and place art, lower
+## than LOWEST_SEAT over the body's floor; `drawn`) and the collider the IK's rays meet (`Build.LAYER_WORLD`;
+## `collider`): the floor as drawn first, so a collider that is not where the floor is drawn is caught too. Each in
+## metres over the body's floor (its node's height); INF for none.
+func _feet_on_drawn_floor(n: NPC, drawn: Array) -> Dictionary:
+	var h := n.body
+	await h.skeleton.skeleton_updated
+	var by: Dictionary = h._ground.points_by_side() if h._ground != null else {}
+	var to_world := h.global_transform
+	var floor_y := n.global_position.y
+	var space := h.get_world_3d().direct_space_state
+	var out := {}
+	for side: String in ["left", "right"]:
+		var pts: PackedVector3Array = by.get(side, PackedVector3Array())
+		if pts.is_empty():
+			out[side] = {"low": INF, "collider": INF, "drawn": INF}
+			continue
+		var low := pts[0]
+		for p in pts:
+			if p.y < low.y:
+				low = p
+		var w := to_world * low
+		var ground := _drawn_floor(drawn, w, floor_y)
+		var q := PhysicsRayQueryParameters3D.create(Vector3(w.x, floor_y + LOWEST_SEAT, w.z),
+			Vector3(w.x, floor_y - LOWEST_SEAT, w.z), Build.LAYER_WORLD)
+		var hit := space.intersect_ray(q)
+		out[side] = {"low": w.y - floor_y,
+			"collider": (hit["position"] as Vector3).y - floor_y if not hit.is_empty() else INF,
+			"drawn": ground - floor_y if ground < INF else INF}
+	return out
+
+
+## The highest drawn triangle straight under `p`'s plan position lower than LOWEST_SEAT over `floor_y` (world y), INF
+## for none: the floor as drawn there.
+static func _drawn_floor(drawn: Array, p: Vector3, floor_y: float) -> float:
+	var best := -INF
+	var from := Vector3(p.x, floor_y + LOWEST_SEAT, p.z)
+	for root: Variant in drawn:
+		if not (root is Node3D) or not is_instance_valid(root):
+			continue
+		for mi: MeshInstance3D in (root as Node3D).find_children("*", "MeshInstance3D", true, false):
+			if mi.mesh == null or not mi.is_visible_in_tree():
+				continue
+			var box := mi.global_transform * mi.get_aabb()
+			if p.x < box.position.x or p.x > box.end.x or p.z < box.position.z or p.z > box.end.z:
+				continue
+			if box.position.y > floor_y + LOWEST_SEAT:
+				continue
+			var faces := mi.mesh.get_faces()
+			var xf := mi.global_transform
+			for k in range(0, faces.size(), 3):
+				var hit: Variant = Geometry3D.ray_intersects_triangle(from, Vector3.DOWN, xf * faces[k],
+					xf * faces[k + 1], xf * faces[k + 2])
+				if hit == null:
+					hit = Geometry3D.ray_intersects_triangle(from, Vector3.DOWN, xf * faces[k], xf * faces[k + 2],
+						xf * faces[k + 1])
+				if hit != null:
+					best = maxf(best, (hit as Vector3).y)
+	return best if best > -INF else INF
 
 
 ## The drawn seat's height (world y) under `at`: the highest triangle of the drawn furnishings and place art

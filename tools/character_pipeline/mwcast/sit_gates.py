@@ -59,6 +59,10 @@ ROM_DEG: dict[str, tuple[float, float]] = {
 # seat.
 SEAT_MM = 20.0
 SINK = "floor.sink.foot"
+# The seated-feet row (PR S34-f session 4): seated and still on a set whose take rests the feet on the floor (the
+# client's `Human.SIT_FEET_ON_FLOOR`), no planted foot higher over it than this region's bound.
+FLOAT = "floor.float.planted"
+FEET_ON_FLOOR = ("chair",)
 # The frames of `SitDown` drawn while the engine's cross-fade out of the standing loop still runs (the probe's
 # `SitDown.xfade` record; `sit_gates.gd` `XFADE`) blend the standing loop with the take. By the operator's ruling of
 # 2026-11-29 (PR S34-f §5.3, §15; PIPELINE.md §15.3) they are judged by the standing loop's own gate rows: the ground
@@ -149,7 +153,9 @@ def tally(report: Mapping[str, object], found: Sequence[Failure]) -> tuple[int, 
     return passes, cut, len(missed)
 
 
-def failures(body: str, seats: Sequence[Mapping[str, object]], sink_mm: float) -> list[Failure]:
+def failures(
+    body: str, seats: Sequence[Mapping[str, object]], sink_mm: float, float_mm: float
+) -> list[Failure]:
     """Every miss of one body: each recorded extreme against its bound. A measure that is missing fails. A `cut`
     seat is skipped (`is_cut`); a seat recorded cut whose flexion does not pass the range is a miss."""
     out: list[Failure] = []
@@ -180,6 +186,12 @@ def failures(body: str, seats: Sequence[Mapping[str, object]], sink_mm: float) -
                     if span[2] > hi:
                         out.append(Failure(body, label, clip, key, span[2], int(span[3]), bound))
             out += _ground(body, label, clip, c, sink_mm)
+            if clip == "SitIdle" and seat.get("set") in FEET_ON_FLOOR:
+                for side in SIDES:
+                    span = _span(c, f"{side}_foot_mm")
+                    if span is not None and span[2] > float_mm:
+                        bound = f"+{float_mm} mm ({FLOAT})"
+                        out.append(Failure(body, label, clip, f"{side} foot over the floor (mm)", span[2], int(span[3]), bound))
             if clip == "SitIdle":
                 span = _span(c, "seat_contact_mm")
                 if span is None:
@@ -233,9 +245,10 @@ def _ground(
 
 def judge(report: Mapping[str, object], tolerances: Tolerances) -> list[Failure]:
     sink = tolerances.bound(SINK)
+    float_mm = tolerances.bound(FLOAT)
     out: list[Failure] = []
     for row in cast(list[dict[str, object]], report["bodies"]):
-        out += failures(str(row["id"]), cast(list[dict[str, object]], row["seats"]), sink)
+        out += failures(str(row["id"]), cast(list[dict[str, object]], row["seats"]), sink, float_mm)
     return out
 
 
@@ -348,7 +361,8 @@ def write(
             "tolerances": ground.TOLERANCES,
             "tolerances_sha256": tolerances.sha256,
             "pass": not failures(
-                body.id, cast(list[dict[str, object]], row["seats"]), tolerances.bound(SINK)
+                body.id, cast(list[dict[str, object]], row["seats"]), tolerances.bound(SINK),
+                tolerances.bound(FLOAT),
             ),
             "measured_by": (
                 "tools/character_pipeline/cast.py sit-gates (clients/3d-spike/tools/sit_gates.gd, every "

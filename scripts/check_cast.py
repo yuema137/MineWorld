@@ -557,6 +557,9 @@ def sit_ranges_failures(doc: object) -> list[str]:
 # by the standing loop's own rows only, the ground row here (operator ruling 2026-11-29; PR S34-f §5.3;
 # `mwcast/sit_gates.py` XFADE). Only those frames.
 SIT_XFADE = "SitDown.xfade"
+# The sets whose take rests the feet on the floor while seated (the client's `Human.SIT_FEET_ON_FLOOR`; the high
+# stool's performer rests them on its footrest): only there are a seated body's feet judged against the floor's float.
+SIT_FEET_ON_FLOOR = ("chair",)
 
 
 def sit_failures(gates: object, bounds: Bounds | None = None) -> list[str]:
@@ -616,7 +619,8 @@ def sit_failures(gates: object, bounds: Bounds | None = None) -> list[str]:
                             f"outside {lo}..{hi}"
                         )
             failures += _sit_ground(label, clip, cd, sink)
-            if clip == "SitIdle":
+            if clip == "SitIdle" and s.get("set") in SIT_FEET_ON_FLOOR:
+                failures += _sit_feet_float(label, cd, b["floor.float.planted"])
                 span = cd.get("seat_contact_mm")
                 if not (isinstance(span, list) and len(cast(list[object], span)) == 4):
                     failures.append(f"CC-13 {label} SitIdle seat contact: no measurement")
@@ -626,6 +630,20 @@ def sit_failures(gates: object, bounds: Bounds | None = None) -> list[str]:
                         failures.append(
                             f"CC-13 {label} SitIdle seat contact {v[0]}..{v[2]} mm outside +-{SIT_SEAT_MM} (G-13)"
                         )
+    return failures
+
+
+def _sit_feet_float(label: str, cd: dict[str, object], float_mm: float) -> list[str]:
+    """CC-13's seated-feet row (PR S34-f, session 4): seated and still, each planted foot rests on the floor -- its
+    lowest support point no higher than `floor.float.planted` over it on any frame of the seated loop."""
+    failures: list[str] = []
+    for side in ("left", "right"):
+        span = cd.get(f"{side}_foot_mm")
+        if isinstance(span, list) and len(cast(list[object], span)) == 4 and cast(list[float], span)[2] > float_mm:
+            failures.append(
+                f"CC-13 {label} SitIdle {side} foot {cast(list[float], span)[2]} mm over the floor "
+                f"beyond floor.float.planted {float_mm} mm"
+            )
     return failures
 
 
@@ -957,7 +975,8 @@ def self_test() -> int:
             for joint in SIT_ROM_DEG:
                 if joint != "spine_flexion":
                     clip[f"{side}_{joint}"] = [1.0, 1, 10.0, 2]
-            clip[f"{side}_foot_mm"] = [-1.0, 3, 40.0, 4]
+            # a transition lifts a foot; seated and still, the feet rest on the floor
+            clip[f"{side}_foot_mm"] = [-1.0, 3, 2.0 if idle else 40.0, 4]
         if idle:
             clip["seat_contact_mm"] = [-5.0, 1, 5.0, 2]
         return clip
@@ -965,7 +984,8 @@ def self_test() -> int:
     def sit_block(**change: list[float]) -> dict[str, object]:
         clips = {c: sit_clip(c == "SitIdle") for c in SIT_CLIPS}
         for key, value in change.items():
-            clips["SitDown" if key != "seat_contact_mm" else "SitIdle"][key] = value
+            idle = key == "seat_contact_mm" or key.startswith("idle_")
+            clips["SitIdle" if idle else "SitDown"][key.removeprefix("idle_")] = value
         return {
             "tolerances_sha256": bounds.sha256,
             "seats": [{"height_m": 0.45, "depth_m": 0.45, "set": "chair", "clips": clips}],
@@ -979,6 +999,7 @@ def self_test() -> int:
         ("ankle past dorsiflexion", {"right_ankle_dorsiflexion": [0.0, 1, 18.0, 9]}, "right_ankle_dorsiflexion"),
         ("foot through the floor", {"left_foot_mm": [-9.0, 7, 40.0, 4]}, "left foot"),
         ("seat off by 25 mm", {"seat_contact_mm": [-5.0, 1, 25.0, 2]}, "seat contact"),
+        ("seated foot hanging 36 mm", {"idle_left_foot_mm": [36.1, 6, 42.4, 23]}, "floor.float.planted"),
     )
     for label, change, word in sit_misses:
         if not any(word in f for f in sit_failures(sit_block(**change), bounds)):
@@ -1017,7 +1038,7 @@ def self_test() -> int:
     if not sit_failures(stale_sit, bounds) or not sit_failures(None, bounds):
         print("self-test: a sit block under other bounds, or a missing one, should fail")
         return 1
-    print(f"self-test: {len(cases) + 33} cases, all as expected")
+    print(f"self-test: {len(cases) + 34} cases, all as expected")
     return 0
 
 

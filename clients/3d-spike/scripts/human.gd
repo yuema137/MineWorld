@@ -44,6 +44,11 @@ const SIT_SETS := {
 	"chair": "res://assets/characters/sit_chair_lib.glb",
 	"stool": "res://assets/characters/sit_stool_lib.glb",
 }
+## Where each set's performer rests the feet while seated, as the takes are recorded (CMU's trial descriptions, C1's
+## viewing): on the floor in front of the chair (114_05 "sitting in chair"), on the high stool's footrest (13_03 "sit
+## on high stool"). The seat probe judges a seated body's feet against the floor only where the take's rest on it
+## (S34-f session 4; `scripts/check_cast.py` SIT_FEET_ON_FLOOR, the same fact).
+const SIT_FEET_ON_FLOOR := {"chair": true, "stool": false}
 ## The clips of each set, as each GLB names them.
 const SIT_CLIPS := ["SitDown", "SitIdle", "StandUp"]
 ## The cross-fade between a transition's clip and the state it leaves or enters: the engine's own state-machine
@@ -484,6 +489,17 @@ func feet_on_floor() -> bool:
 	if _feet == null or not _feet.enabled:
 		return true
 	return _feet.near and bool(_feet.feet["left"]["hit"]) and bool(_feet.feet["right"]["hit"])
+
+
+## Whether the body is within the foot grounding's camera distance (`ik_distance_m`), or has no foot grounding: where
+## a probe judges the drawn feet. False only for a body the IK stands down for by distance.
+func feet_near() -> bool:
+	return _feet == null or _feet.near
+
+
+## The seat set being played or held ("chair" or "stool"; meaningful while sitting).
+func seat_set() -> String:
+	return _seat_set
 
 
 ## The foot grounding's state, for a probe's line: "ik off", or whether the IK acts ("near") or stands down beyond

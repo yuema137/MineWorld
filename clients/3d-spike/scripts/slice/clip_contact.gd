@@ -7,7 +7,8 @@
 ## (Σ w · pose(bone) · bind, `SeatContact`'s skinning, `SkinArrays`' checked read-back), then judged against the
 ## drawn triangles near the seat (the place's furnishings and place art):
 ##
-##   - inside a drawn solid (an odd number of drawn triangles above the vertex, rays straight up) and deeper than
+##   - inside a drawn solid (the first drawn triangle straight above the vertex faces up, so it is seen from behind:
+##     `_inside`) and deeper than
 ##     `item.overlap.parts` (the distance to the nearest drawn triangle, searched within DEPTH_SEARCH_M; deeper is
 ##     reported as "beyond" it) fails, naming the bone, the clip, the frame and the furnishing met -- unless the
 ##     triangle above it is the seat surface under the pelvis (horizontal, within SEAT_MM of the drawn seat) and
@@ -48,6 +49,8 @@ const FOOT_BONES := ["LeftFoot", "RightFoot", "LeftToes", "RightToes"]
 
 var overlap_m := -1.0
 var sink_m := -1.0
+## How far a planted foot may float over the floor (`floor.float.planted`): the seat probe's seated-feet row.
+var float_m := -1.0
 var problem := ""
 
 
@@ -59,7 +62,7 @@ func _init() -> void:
 		problem = "no tolerance file at %s" % path
 		return
 	var regions: Dictionary = data["regions"]
-	for pair in [["item.overlap.parts", "overlap_m"], ["floor.sink.foot", "sink_m"]]:
+	for pair in [["item.overlap.parts", "overlap_m"], ["floor.sink.foot", "sink_m"], ["floor.float.planted", "float_m"]]:
 		var r: Variant = regions.get(pair[0])
 		if typeof(r) != TYPE_DICTIONARY or not r.has("bound_mm"):
 			problem = "no region %s in %s" % [pair[0], path]
@@ -74,7 +77,9 @@ func _init() -> void:
 func judge(probe: Node, n: NPC, at: Vector3, floor_y: float, height: float, depth: float, seat_top: float,
 		drawn: Array, label: String) -> Dictionary:
 	# `deepest`: the deepest finding of each kind, so the run names it whatever the order ({kind: [mm, text]})
-	var out := {"samples": 0, "worst_mm": 0.0, "fails": [], "deepest": {}}
+	# `triangles`: how many drawn triangles were judged against; `inside`: vertex samples found inside them (the seat's
+	# own contact included), so a run that judged nothing near the body says so
+	var out := {"samples": 0, "worst_mm": 0.0, "fails": [], "deepest": {}, "triangles": 0, "inside": 0}
 	if problem != "":
 		out["fails"].append(problem)
 		return out
@@ -82,14 +87,23 @@ func judge(probe: Node, n: NPC, at: Vector3, floor_y: float, height: float, dept
 	var sk := h.skeleton
 	var poses: Array = []   # [time, skeleton global transform, [bone global poses]]
 	var clock := {"t": 0.0, "clip": "SitDown"}
-	var record := func() -> void:
+	# The bones as drawn are read inside the skeleton's update: outside it a skeleton's poses are the animation's,
+	# before its modifiers (`GroundContact`, the foot IK) -- Godot restores them after `skeleton_updated`, and the skin
+	# is drawn from the modified ones. Reading them at `frame_pre_draw` judged the unmodified legs (session 3's feet
+	# "147 mm below the floor"). The node's transform is read at `frame_pre_draw`, after the frame's fit moved it.
+	var last := {"bones": [], "low": {}}
+	var on_update := func() -> void:
 		var bones: Array[Transform3D] = []
 		for b in sk.get_bone_count():
 			bones.append(sk.get_bone_global_pose(b))
+		last["bones"] = bones
 		# the feet against the floor by the cast pipeline's own measure (step-26 G-4, `GroundContact`'s support points,
 		# as the clips' gate C3 reads them): metres above the body's floor, per side
-		var low: Dictionary = h._ground.lowest_by_side() if h._ground != null else {}
-		poses.append([clock["t"], clock["clip"], sk.global_transform, bones, low])
+		last["low"] = h._ground.lowest_by_side() if h._ground != null else {}
+	var record := func() -> void:
+		if (last["bones"] as Array).is_empty():
+			return
+		poses.append([clock["t"], clock["clip"], sk.global_transform, last["bones"], last["low"]])
 	var ticker := func(dt: float) -> void: clock["t"] = float(clock["t"]) + dt
 	var done := {"down": false, "up": false}
 	var settled := func(phase: String, _offset: Vector3) -> void: done[phase] = true
@@ -97,10 +111,11 @@ func judge(probe: Node, n: NPC, at: Vector3, floor_y: float, height: float, dept
 	# the poses are recorded from the first frame of the clip on: the measurements `sit_on` makes first play the clips
 	# hidden on this body, and are not the drawn motion
 	await h.sit_on(height, true, depth)
+	sk.skeleton_updated.connect(on_update)
 	RenderingServer.frame_pre_draw.connect(record)
 	if h.seat_cut(height):
 		out["fails"].append("%s: the seat is cut for this body; no clip is played (not a pass)" % label)
-		_disconnect(sk, h, record, settled)
+		_disconnect(sk, h, record, settled, on_update)
 		return out
 	var waited := 0.0
 	while not done["down"] and waited < 20.0:
@@ -120,10 +135,12 @@ func judge(probe: Node, n: NPC, at: Vector3, floor_y: float, height: float, dept
 		await probe.get_tree().process_frame
 		ticker.call(probe.get_process_delta_time())
 		waited += probe.get_process_delta_time()
-	_disconnect(sk, h, record, settled)
+	_disconnect(sk, h, record, settled, on_update)
 	if not done["down"] or not done["up"]:
 		out["fails"].append("%s: a clip did not end within 20 s (down %s, up %s)" % [label, done["down"], done["up"]])
 	var solid := _solids(drawn, at, floor_y)
+	out["triangles"] = (solid["faces"] as PackedVector3Array).size() / 3
+	var hips := sk.find_bone("Hips")
 	var skin := _skin_data(h)
 	if skin.has("unreadable"):
 		out["fails"].append("%s: its skin did not read back whole; unmeasured" % label)
@@ -138,6 +155,9 @@ func judge(probe: Node, n: NPC, at: Vector3, floor_y: float, height: float, dept
 		var clip: String = p[1]
 		frame[clip] = int(frame.get(clip, -1)) + 1
 		out["samples"] = int(out["samples"]) + 1
+		# how far the hips travel from the pelvis point along the floor (the slide the take's path scales)
+		var hips_w: Vector3 = (p[2] as Transform3D) * ((p[3] as Array)[hips] as Transform3D).origin
+		out["travel_m"] = maxf(float(out.get("travel_m", 0.0)), Vector2(hips_w.x - at.x, hips_w.z - at.z).length())
 		var where := "%s %s frame %d" % [label, clip, frame[clip]]
 		for side: String in (p[4] as Dictionary):
 			var sunk := -float(p[4][side])
@@ -148,7 +168,9 @@ func judge(probe: Node, n: NPC, at: Vector3, floor_y: float, height: float, dept
 	return out
 
 
-func _disconnect(sk: Skeleton3D, h: Human, record: Callable, settled: Callable) -> void:
+func _disconnect(sk: Skeleton3D, h: Human, record: Callable, settled: Callable, on_update: Callable) -> void:
+	if sk.skeleton_updated.is_connected(on_update):
+		sk.skeleton_updated.disconnect(on_update)
 	if RenderingServer.frame_pre_draw.is_connected(record):
 		RenderingServer.frame_pre_draw.disconnect(record)
 	if h.seat_settled.is_connected(settled):
@@ -198,9 +220,11 @@ func _solids(drawn: Array, at: Vector3, floor_y: float) -> Dictionary:
 		for cx in range(floori(lo.x / CELL_M), floori(hi.x / CELL_M) + 1):
 			for cz in range(floori(lo.y / CELL_M), floori(hi.y / CELL_M) + 1):
 				var key := Vector2i(cx, cz)
+				# a plain Array: a packed array read out of a Dictionary is a copy, and appending to it left every cell
+				# empty, so the inside test and the depth search met no triangle at all (session 4, `inside_test.gd`)
 				if not grid.has(key):
-					grid[key] = PackedInt32Array()
-				(grid[key] as PackedInt32Array).append(k / 3)
+					grid[key] = []
+				(grid[key] as Array).append(k / 3)
 	return {"faces": faces, "owner": owner, "grid": grid}
 
 
@@ -279,6 +303,8 @@ func _judge_pose(solid: Dictionary, skin: Dictionary, skg: Transform3D,
 				var w := bw[i * per + k]
 				if w > 0.0:
 					p += (mats[bi[i * per + k]] * v[i]) * w
+			if bone_of[i] in SeatContact.SEAT_BONES:
+				out["seat_low_mm"] = minf(float(out.get("seat_low_mm", INF)), (p.y - seat_top) * 1000.0)
 			var sink := floor_y - p.y
 			# a foot is judged by its support points (above); any other part below the floor is a clip
 			if sink > sink_m and not (bone_of[i] in FOOT_BONES):
@@ -289,11 +315,12 @@ func _judge_pose(solid: Dictionary, skin: Dictionary, skg: Transform3D,
 			var hit := _inside(solid, p)
 			if hit.is_empty():
 				continue
+			out["inside"] = int(out["inside"]) + 1
 			var bn2 := bone_of[i]
 			var above: Vector3 = hit["position"]
 			if absf((hit["normal"] as Vector3).y) > 0.99 and absf(above.y - seat_top) * 1000.0 <= SEAT_MM \
-					and bn2 in SeatContact.SEAT_BONES:
-				continue   # resting on the seat under the pelvis: G-13's contact
+					and bn2 in SeatContact.SEAT_BONES and (seat_top - p.y) * 1000.0 <= SEAT_MM:
+				continue   # resting on the seat under the pelvis, within G-13's bound of its top: G-13's contact
 			var depth := _depth(solid, p)
 			if depth > overlap_m:
 				var was: Array = worst_clip.get(bn2, [0.0, Vector3.ZERO])
@@ -325,14 +352,17 @@ static func _owner_at(solid: Dictionary, tri: int) -> String:
 	return String(solid["owner"][tri]) if tri >= 0 else "?"
 
 
-## The lowest drawn triangle straight above `p` ({position, normal, tri}) when `p` is inside the drawn solids (an
-## odd number of drawn triangles above it), else {}.
+## The lowest drawn triangle straight above `p` ({position, normal, tri}) when `p` is inside the drawn solids, else {}.
+## Inside: that triangle faces up (its outward normal, by Godot's clockwise front faces, has y > 0), so the ray from
+## `p` meets it from behind. One triangle decides, so an unclosed mesh (a seat with no underside, a chair modelled as
+## open shells) is judged, which the odd-crossings count it replaced could not be. (Session 3's miss of the café chair
+## under X-34f-2 was the empty grid of `_solids`, fixed with it.) The winding was checked on `BoxMesh.get_faces()`:
+## `(c - a) x (b - a)` points out on all 12 triangles; the test itself on a box at known points (session 4).
 static func _inside(solid: Dictionary, p: Vector3) -> Dictionary:
 	var cell: Variant = solid["grid"].get(Vector2i(floori(p.x / CELL_M), floori(p.z / CELL_M)))
 	if cell == null:
 		return {}
 	var faces: PackedVector3Array = solid["faces"]
-	var crossings := 0
 	var first := {}
 	for tri: int in cell:
 		var a := faces[tri * 3]
@@ -344,10 +374,9 @@ static func _inside(solid: Dictionary, p: Vector3) -> Dictionary:
 			hit = Geometry3D.ray_intersects_triangle(p, Vector3.UP, a, c, b)
 		if hit == null:
 			continue
-		crossings += 1
 		if first.is_empty() or (hit as Vector3).y < (first["position"] as Vector3).y:
-			first = {"position": hit, "normal": (b - a).cross(c - a).normalized(), "tri": tri}
-	return first if crossings % 2 == 1 else {}
+			first = {"position": hit, "normal": (c - a).cross(b - a).normalized(), "tri": tri}
+	return first if not first.is_empty() and (first["normal"] as Vector3).y > 0.0 else {}
 
 
 ## How deep `p` is inside the drawn solids: the distance to the nearest drawn triangle within DEPTH_SEARCH_M (INF
