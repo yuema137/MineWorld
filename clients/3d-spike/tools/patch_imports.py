@@ -88,7 +88,8 @@ character base colour, not only the cast's, so the town body's albedo maps
 (the `albedo` role: `face_bc.jpg` was 2048², `hair_strands.png` 2048×1024) take
 the same `CHARACTER_BASE_COLOUR_PX` cap.
 
-The operator's 2026-10-27 ruling (option A) restores the *protagonist's* base
+The operator's ruling (asked 2026-10-27 as option A, given 2026-11-29: "更加精细")
+restores the *protagonist's* base
 colour to 2048², because the player looks at her more than at anyone else; every
 other character keeps 1024². The cap is therefore chosen by the character's role,
 not by a file name: the client's resource index
@@ -142,7 +143,7 @@ BASIS = {
 # colour, overriding Q-S26-5). A map already this small or smaller is untouched:
 # Godot's size_limit only scales down.
 CHARACTER_BASE_COLOUR_PX = "1024"
-# The protagonist role's edge (DEP-162, operator ruling 2026-10-27, option A): her
+# The protagonist role's edge (DEP-162 dated note, operator ruling 2026-11-29): her
 # authored 2048² map ships unscaled.
 PROTAGONIST_BASE_COLOUR_PX = "2048"
 PROTAGONIST = "protagonist"

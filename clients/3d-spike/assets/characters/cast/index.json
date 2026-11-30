@@ -3,6 +3,8 @@
   "characters": {
     "vera-lindgren": {
       "body": "reference",
+      "role": "protagonist",
+      "scene": "res://assets/characters/meshy_d/meshy_d.glb",
       "ground": {
         "rest_mm": -0.0,
         "stand": {

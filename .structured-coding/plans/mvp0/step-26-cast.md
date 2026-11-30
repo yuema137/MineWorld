@@ -1281,6 +1281,10 @@ the `cast_albedo` role and the town body's `albedo` role, so a character added l
 setting. Measured `3d.pck` 236.4 MB on macOS universal, Linux x86_64 and Windows x86_64 (hard 250). Archives:
 344.6 / 312.1 / 322.2 MB (hard 400). The numbers are in `DEP-162`.
 
+**Amended (operator ruling 2026-11-29, dated note in `DEP-162`):** the protagonist's base colour ships at 2048²
+(`protagonist_albedo`, chosen by her `role` in the client's index); every other character keeps 1024². +2.81 MB in
+the pack, inside the 250 MB hard limit.
+
 **Repository growth.** An accepted character commits ≈ 10 MB once (texture stored once, A-7 fixed); 21
 characters ≈ 210 MB of history, against `.git`'s 654 MB today (A-27). Rejected runs never enter the
 repository. **Ruled (Q-S26-10):** accepted characters only, the texture stored once, no Git LFS.
