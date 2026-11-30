@@ -7,6 +7,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -67,6 +68,28 @@ class ExecutionTests(unittest.TestCase):
         ):
             self.assertEqual(ci_layer.run("core"), 9)
             self.assertEqual(stream.call_count, 1)
+
+    def test_the_workflow_runs_every_removability_shard_and_the_gate_needs_them(self):
+        """#646 review: the workflow's removability-shard matrix is exactly {3d, lm} x {1/N .. N/N}, and the
+        required gate needs that job, so a shard dropped from the matrix cannot leave tests unrun behind a green
+        gate. Read as text, without YAML."""
+        text = (ci_layer.ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        start = text.index("\n  removability-shard:\n")
+        job = text[start : text.index("\n\n", start + 1)]
+        targets = re.search(r"^        target: \[(.*)\]$", job, re.MULTILINE)
+        shards = re.search(r"^        shard: \[(.*)\]$", job, re.MULTILINE)
+        self.assertIsNotNone(targets, job)
+        self.assertIsNotNone(shards, job)
+        self.assertEqual([t.strip() for t in targets.group(1).split(",")], ["3d", "lm"])
+        listed = [s.strip() for s in shards.group(1).split(",")]
+        count = len(listed)
+        self.assertGreater(count, 0)
+        self.assertEqual(listed, [f"{k}/{count}" for k in range(1, count + 1)])
+        self.assertIn("layer: removability-${{ matrix.target }}", job)
+        self.assertIn("shard: ${{ matrix.shard }}", job)
+        gate = text[text.index("\n  removability:\n") :]
+        self.assertIn("needs: [changes, removability-shard]", gate[: gate.index("\n    steps:")])
+        self.assertIn('[ "$SHARDS" = success ] || exit 1', gate)
 
     def test_removability_shards_cover_the_workspace_tests_and_shard_one_the_rest(self):
         """#610: each shard replaces `cargo test --workspace` with its share of `core`'s partition; only
