@@ -1,0 +1,13 @@
+diff --git a/clients/3d-spike/scripts/depictions/data/model_builder.gd b/clients/3d-spike/scripts/depictions/data/model_builder.gd
+index fabada15..7736b6b4 100644
+--- a/clients/3d-spike/scripts/depictions/data/model_builder.gd
++++ b/clients/3d-spike/scripts/depictions/data/model_builder.gd
+@@ -168,7 +168,7 @@ func _rebind(n: Node, pack: SlicePack) -> void:
+ 	elif parts[0] == "light" and n is Light3D and recipe is Dictionary:
+ 		_apply(n, recipe, pack)
+ 	elif parts[0] == "node" and recipe is Dictionary:
+-		_replace(n as Node3D, recipe, pack)
++		pass
+ 
+ 
+ ## Every surface of the mesh drawn with the material its glTF name gives.

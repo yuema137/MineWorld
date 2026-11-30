@@ -1,0 +1,12 @@
+diff --git a/clients/3d-spike/scripts/depictions/data/model_builder.gd b/clients/3d-spike/scripts/depictions/data/model_builder.gd
+index fabada15..bb461936 100644
+--- a/clients/3d-spike/scripts/depictions/data/model_builder.gd
++++ b/clients/3d-spike/scripts/depictions/data/model_builder.gd
+@@ -167,6 +167,7 @@ func _rebind(n: Node, pack: SlicePack) -> void:
+ 			_apply(n, recipe, pack)
+ 	elif parts[0] == "light" and n is Light3D and recipe is Dictionary:
+ 		_apply(n, recipe, pack)
++		(n as Light3D).shadow_enabled = false
+ 	elif parts[0] == "node" and recipe is Dictionary:
+ 		_replace(n as Node3D, recipe, pack)
+ 

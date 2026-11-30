@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        exp: [none, e5-pipeline-cache-off, e6-mesa-cache-off, e7-models-hidden, e8-no-rebind]
+        exp: [r1-no-reflection-probe, r2-no-light-shadows, r3-no-label3d, r4-no-lights, r5-no-node-replace]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
