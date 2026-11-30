@@ -117,6 +117,11 @@ class ExecutionTests(unittest.TestCase):
         commands = ci_shard.commands(
             [ci_shard.LIB_BINS, "x", "launcher", ci_shard.DOC], archive=Path("a")
         )
+        # An archive shard fetches the dependencies first: tests that run Cargo offline read them (run
+        # 46513284829, test-windows (5/8), attempt 2).
+        fetch, *commands = commands
+        self.assertEqual(fetch, ["cargo", "fetch", "--locked"])
+        self.assertNotIn(fetch, ci_shard.commands([ci_shard.LIB_BINS, "x"]))
         self.assertEqual(len(commands), 3)
         self.assertEqual(commands[0][:3], ["cargo", "nextest", "run"])
         self.assertNotIn("--workspace", commands[0])

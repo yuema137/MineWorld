@@ -194,6 +194,13 @@ def commands(shard: list[str], runner: str = "nextest", archive: Path | None = N
     result: list[list[str]] = []
     if archive is not None and runner != "nextest":
         raise ValueError("archives are only supported by the nextest runner")
+    if archive is not None:
+        # An archive shard builds nothing, so nothing has fetched the dependencies; yet tests that run Cargo
+        # `--offline` (rapier_pin's `cargo tree`, the compile_fail suites) read them from CARGO_HOME. They were
+        # there only when a cache happened to be restored: test-windows (5/8) of run 46513284829, attempt 2,
+        # restored none and failed "can't checkout ... you are in the offline mode". Fetch first (a no-op when
+        # the cache holds them).
+        result.append(["cargo", "fetch", "--locked"])
     tested = [unit for unit in shard if unit != DOC]
     where = scope_flags(shard, scope, tested)
     if archive is None and (targets or custom):
