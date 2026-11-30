@@ -1,6 +1,8 @@
 # Launcher amendment — packaged play may use a hosted (online) model, with the key from local config only, a mandatory spend cap, and rule fallback
 
-## DRAFT — not frozen; implementation not authorized
+## DESIGN FROZEN 2026-11-29 (operator approved in the primary session: every question answered as recommended)
+
+**Ruled 2026-11-29 (operator, primary session):** every question below is answered as recommended.
 
 ```text
 Design revision:        HB-20261129-2 (red-team FREEZE-AFTER-FIXES applied: _reviews/616-20261129.md; §7.3)
@@ -19,8 +21,13 @@ Audit base:             origin/main @ ef370b48; #565 (mvp0/pr-dialogue-b) @ 2001
 Depends on:             #565 merged (it introduces supervised cognition, the profile, the status line and ARC-372)
 Start condition:        this amendment FROZEN (Q-HB1 … Q-HB6 answered) AND #565 merged
 Execution contract:     §8 (filled at freeze)
-Lifecycle:              DRAFT
+Lifecycle:              DESIGN FROZEN 2026-11-29 (Q-HB1 … Q-HB6 as recommended; operator: "几个问题都按照你的推荐来就行了，不用问我")
 ```
+
+**Freeze notes (2026-11-29, primary).** Red-team re-check FREEZE-READY (`_reviews/616-20261129.md` addendum). Bounded
+corrections carried into C2: (1) if actual usage exceeds the reserved worst case, settle at the actual cost and log
+the violation — settlement never under-counts; (2) the framing-bound check also runs in the live gate AT-HB9, because
+the committed cassettes come from local tokenizers.
 
 **In one paragraph.** Today a packaged player can talk to a resident only through a local model: the supervised
 cognition child's preflight refuses any backend that is not on loopback (`backend_not_loopback`). Tonight's trial
