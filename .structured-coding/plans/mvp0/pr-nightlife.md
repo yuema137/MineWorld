@@ -1189,3 +1189,8 @@ offered anywhere the visitor can reach? Answer: **yes — PASS, no fix needed.**
   connection leaving and the client joining. `carol_home` therefore leaves her in an ordinary `sleep` (60 min) at home
   when it runs before 23:00; the client's `to_bed` already wakes her first. Runs: kill test **8/8 PASS**; all six
   `client_advance` Gate2 tests (2D + 3D) PASS; clippy `-p mineworld-cli --tests -D warnings` PASS.
+- **Boundary mutation (`candidate >= earliest` in `morning_after`, coordinator) now caught.** New
+  `sleep::until::exactly_the_shortest_sleep_before_the_morning_the_offer_is_still_for_tomorrows`: at 06:45:00
+  (morning − shortest exactly) the offer is refused and its verdict names tomorrow's 07:00 (198 000), per N2-I2's
+  "strictly more than `shortest_minutes`". Mutant: `until` 12 passed, **1 FAILED** (this test); restored:
+  `mineworld-sleep` all targets PASS (until 13/13), clippy `-D warnings` PASS.
