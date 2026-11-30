@@ -514,6 +514,86 @@ def stand_failures(gates: object) -> list[str]:
     return failures
 
 
+# PR S34-f C3 (SD-34f-3, I-34f-8): the bounds the probe's `sit_gates` block is re-checked against, the same table as
+# `tools/character_pipeline/mwcast/sit_gates.py` ROM_DEG, where each range's source stands (AAOS normal values,
+# Greene & Heckman 1994; CDC's Soucie et al. 2011 where stricter). G-13's seat contact bound and the recorded
+# clips beside them.
+SIT_ROM_DEG = {
+    "hip_flexion": (-17.4, 120.0),
+    "hip_abduction": (-20.0, 40.0),
+    "hip_rotation": (-45.0, 45.0),
+    "knee_flexion": (0.0, 135.0),
+    "ankle_dorsiflexion": (-50.0, 12.7),
+    "spine_flexion": (-25.0, 80.0),
+}
+SIT_SEAT_MM = 20.0
+SIT_CLIPS = ("SitDown", "SitIdle", "StandUp")
+
+
+def sit_failures(gates: object, bounds: Bounds | None = None) -> list[str]:
+    """CC-13: on every frame of the recorded sitting clips, at every recorded seat, with the fit applied, every
+    lower-body joint angle inside SIT_ROM_DEG, no foot under the floor by more than `floor.sink.foot` of the
+    tolerance file (measured under that file's hash), and the seated loop's lowest seat vertex within G-13's
+    SIT_SEAT_MM of the seat. Recomputed from the recorded extremes, never from the block's own verdict."""
+    if not isinstance(gates, dict):
+        return ["no sit_gates block (run `tools/character_pipeline/cast.py sit-gates --write`)"]
+    g = cast(dict[str, object], gates)
+    b = bounds or Bounds.load()
+    if g.get("tolerances_sha256") != b.sha256:
+        return ["CC-13 sit_gates: measured under another tolerance file (re-run cast.py sit-gates --write)"]
+    sink = b["floor.sink.foot"]
+    seats = g.get("seats")
+    if not isinstance(seats, list) or not seats:
+        return ["CC-13 sit_gates.seats is missing"]
+    failures: list[str] = []
+    for seat in cast(list[object], seats):
+        if not isinstance(seat, dict):
+            failures.append("CC-13 sit_gates: a seat is not an object")
+            continue
+        s = cast(dict[str, object], seat)
+        label = f"seat {s.get('height_m')}/{s.get('depth_m')}/{s.get('set')}"
+        clips = s.get("clips")
+        for clip in SIT_CLIPS:
+            c = cast(dict[str, object], clips).get(clip) if isinstance(clips, dict) else None
+            if not isinstance(c, dict) or not cast(dict[str, object], c).get("frames"):
+                failures.append(f"CC-13 {label} {clip}: no frames")
+                continue
+            cd = cast(dict[str, object], c)
+            for joint, (lo, hi) in SIT_ROM_DEG.items():
+                keys = [joint] if joint == "spine_flexion" else [f"left_{joint}", f"right_{joint}"]
+                for key in keys:
+                    span = cd.get(key)
+                    if not (isinstance(span, list) and len(cast(list[object], span)) == 4):
+                        failures.append(f"CC-13 {label} {clip} {key}: no measurement")
+                        continue
+                    v = cast(list[float], span)
+                    if v[0] < lo or v[2] > hi:
+                        failures.append(
+                            f"CC-13 {label} {clip} {key} {v[0]}..{v[2]} deg (frames {v[1]:.0f}, {v[3]:.0f}) "
+                            f"outside {lo}..{hi}"
+                        )
+            for side in ("left", "right"):
+                span = cd.get(f"{side}_foot_mm")
+                if not (isinstance(span, list) and len(cast(list[object], span)) == 4):
+                    failures.append(f"CC-13 {label} {clip} {side} foot: no measurement")
+                elif cast(list[float], span)[0] < -sink:
+                    failures.append(
+                        f"CC-13 {label} {clip} {side} foot {cast(list[float], span)[0]} mm under the floor "
+                        f"beyond floor.sink.foot {sink} mm"
+                    )
+            if clip == "SitIdle":
+                span = cd.get("seat_contact_mm")
+                if not (isinstance(span, list) and len(cast(list[object], span)) == 4):
+                    failures.append(f"CC-13 {label} SitIdle seat contact: no measurement")
+                else:
+                    v = cast(list[float], span)
+                    if max(abs(v[0]), abs(v[2])) > SIT_SEAT_MM:
+                        failures.append(
+                            f"CC-13 {label} SitIdle seat contact {v[0]}..{v[2]} mm outside +-{SIT_SEAT_MM} (G-13)"
+                        )
+    return failures
+
+
 def reference_failures() -> list[tuple[str, str]]:
     """CC-9 for the bodies the 3D client's index draws itself (the protagonist): the measurement is there."""
     if not INDEX_3D.is_file():
@@ -813,7 +893,45 @@ def self_test() -> int:
     if not ground_failures(None):
         print("self-test: a manifest without a ground block should fail")
         return 1
-    print(f"self-test: {len(cases) + 21} cases, all as expected")
+    # CC-13 (PR S34-f C3): a passing sitting block, then one miss of each kind, each named
+    def sit_clip(idle: bool) -> dict[str, object]:
+        clip: dict[str, object] = {"frames": 30, "spine_flexion": [0.0, 1, 30.0, 2]}
+        for side in ("left", "right"):
+            for joint in SIT_ROM_DEG:
+                if joint != "spine_flexion":
+                    clip[f"{side}_{joint}"] = [1.0, 1, 10.0, 2]
+            clip[f"{side}_foot_mm"] = [-1.0, 3, 40.0, 4]
+        if idle:
+            clip["seat_contact_mm"] = [-5.0, 1, 5.0, 2]
+        return clip
+
+    def sit_block(**change: list[float]) -> dict[str, object]:
+        clips = {c: sit_clip(c == "SitIdle") for c in SIT_CLIPS}
+        for key, value in change.items():
+            clips["SitDown" if key != "seat_contact_mm" else "SitIdle"][key] = value
+        return {
+            "tolerances_sha256": bounds.sha256,
+            "seats": [{"height_m": 0.45, "depth_m": 0.45, "set": "chair", "clips": clips}],
+        }
+
+    if sit_failures(sit_block(), bounds):
+        print(f"self-test: a passing sit block should pass: {sit_failures(sit_block(), bounds)}")
+        return 1
+    sit_misses = (
+        ("knee past full extension", {"left_knee_flexion": [-20.0, 45, 90.0, 2]}, "left_knee_flexion"),
+        ("ankle past dorsiflexion", {"right_ankle_dorsiflexion": [0.0, 1, 18.0, 9]}, "right_ankle_dorsiflexion"),
+        ("foot through the floor", {"left_foot_mm": [-9.0, 7, 40.0, 4]}, "left foot"),
+        ("seat off by 25 mm", {"seat_contact_mm": [-5.0, 1, 25.0, 2]}, "seat contact"),
+    )
+    for label, change, word in sit_misses:
+        if not any(word in f for f in sit_failures(sit_block(**change), bounds)):
+            print(f"self-test: a sit block with a {label} should fail naming {word}")
+            return 1
+    stale_sit = {**sit_block(), "tolerances_sha256": "0" * 64}
+    if not sit_failures(stale_sit, bounds) or not sit_failures(None, bounds):
+        print("self-test: a sit block under other bounds, or a missing one, should fail")
+        return 1
+    print(f"self-test: {len(cases) + 28} cases, all as expected")
     return 0
 
 

@@ -655,6 +655,51 @@ manifest `stance` block): the operator rejected hand-tuned pose numbers and sear
   missing palm or reach measurement. A miss fails the build. CC-10 judges the rest and stand arm depths (§15.1).
 - Arms the protagonist's grip holds are recorded but not gated.
 
+### 15.3 The sitting clips and their gates (CC-13)
+
+Authority: PR S34-f (`.structured-coding/plans/mvp0/pr-s34f-3d-sit-stand.md` §§5.2–5.3, SD-34f-2, SD-34f-3;
+I-34f-5, I-34f-7, I-34f-8; AC-34f-6).
+
+**The motion.** `Human` plays recorded CMU motion capture (`DEP-165`): `SitDown`, `SitIdle`, `StandUp` of a
+chair-height take (114_05, `sit_chair_lib.glb`) and of a high-stool take (13_01, `sit_stool_lib.glb`). The set is
+chosen per seat from the seat height against each take's own seated hips height (scaled to the body). Code only
+fits a clip to a seat (I-34f-7): the pelvis is offset vertically so the body's own seat vertex (`SeatContact`)
+lands on the seat, blended in step with the take's pelvis descent; the take's horizontal hips path is scaled to the
+seat's depth; and `FootGrounding`'s IK (`DEP-144`) keeps the planted feet on the floor (`GroundContact.lift_hips`
+is off while seated, so the seat, not the floor, carries the body). No bone rotation is keyed, searched or solved.
+
+**The probe** (`clients/3d-spike/tools/sit_gates.gd`, run by `cast.py sit-gates`, headless, in the client
+project as `cast.py feet` runs). Every body the client draws (`mwcast/ground.py bodies()`) sits down, holds the
+seated loop once and stands up at each seat (`--seats height:depth,...`; default the 0.45 m chair seat and Social
+Café's depicted 0.6893 m bar stool), foot grounding on, a `LAYER_WORLD` floor under it. Every drawn frame, after
+every modifier, it records the extreme of:
+- **ROM**, per side, by geometry on the posed skeleton less the rest (the retargeted rest is the humanoid
+  profile's: legs straight down, feet forward, trunk upright): hip flexion/extension (the thigh in the pelvis's
+  sagittal plane), hip abduction/adduction (the thigh's angle out of that plane), hip rotation (the thigh's twist),
+  knee flexion (signed about the pelvis's lateral axis, so hyperextension is negative), ankle dorsiflexion (the
+  change of the shin–foot angle), and trunk flexion (the upper chest's up axis in the pelvis's frame). Ranges
+  (`mwcast/sit_gates.py` `ROM_DEG`, each with its source there): hip −17.4…120 (extension CDC, flexion AAOS),
+  abduction −20…40 (AAOS), rotation ±45 (AAOS 1965, read second-hand: inconclusive), knee 0…135 (AAOS), ankle
+  −50…12.7 (plantarflexion AAOS, dorsiflexion CDC), trunk −25…80 (AAOS 1965, second-hand: inconclusive). AAOS:
+  Greene & Heckman 1994, as tabulated by Hendriks et al. 2020; CDC: Soucie et al. 2011, the lower of the women's
+  and men's means at 20–44, where stricter.
+- **Ground.** Each foot's lowest support point (`GroundContact`'s) against the floor: no sink beyond
+  `floor.sink.foot` of `contact_tolerances.json`.
+- **G-13.** In the seated loop, the lowest seat vertex within ±20 mm of the seat.
+The arm rows of §15.2 are not re-measured on the sitting clips (their measurement lives in `stand_gates.gd`, which
+the client project does not hold).
+
+**Generated variant (AC-34f-6).** `cast.py sit-gates --sweep <seed>` draws three chair seats across 0.42–0.47 m
+(`VISUAL_SLICE.md` §3.4) and depths across the depiction files' range.
+
+**Plants (the design's §8).** `--plant-knee 20` (X-34f-5: the left knee of one chair `SitDown` key 20° past full
+extension), `--plant-lift 2` (X-34f-6: the fit's seated pelvis offset doubled), `--no-ik` (X-34f-7: no foot
+grounding). A planted run is never recorded.
+
+**Recording and re-checking.** `cast.py sit-gates --write` records the per-seat, per-clip extremes (each with the
+frame it occurred on), the ranges, the tolerance file's hash and the verdict as the body's `sit_gates` block (the
+manifest; the reference body's index entry). `scripts/check_cast.py` CC-13 re-judges every recorded extreme in CI.
+
 ## 16. Route B and the garment pipeline (S32-p)
 
 Status: S32-p, 2026-10-18. Authority: `.structured-coding/plans/mvp0/pr-s32p-wardrobe-pilot.md` (frozen design, live

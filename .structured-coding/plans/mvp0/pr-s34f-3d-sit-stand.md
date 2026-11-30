@@ -418,9 +418,9 @@ Each commit tracks Implementation, Validation and Review separately.
 
 ### C3 — The joint-limit gate on the clips
 - **Files:** `tools/character_pipeline/godot/stand_gates.gd` (or a sibling `clip_gates.gd` sharing its swing–twist code), `pose_sheet.gd` (run the gates over the three clips), `scripts/check_cast.py`, `PIPELINE.md` §15.
-- [ ] Implementation: SD-34f-3: hip, knee, ankle, spine rows with citations; every frame, all 22 bodies, both sets, the fit applied; the ground gate and G-13 on the same run; the seeded seat-height and depth sweep (AC-34f-6's variant).
-- [ ] Validation: AC-34f-6 passes; X-34f-5 red naming the joint and range, reverted; recorded numbers re-checked by `check_cast.py --self-test`.
-- [ ] Review: each new bound has its source beside it; no bound was widened after a measurement.
+- [x] Implementation: SD-34f-3: hip, knee, ankle, spine rows with citations; every frame, all 22 bodies, both sets, the fit applied; the ground gate and G-13 on the same run; the seeded seat-height and depth sweep (AC-34f-6's variant). As `clients/3d-spike/tools/sit_gates.gd` + `mwcast/sit_gates.py` + `cast.py sit-gates [--sweep SEED] [--write] [--no-ik|--plant-knee DEG|--plant-lift F]` + check_cast **CC-13** + PIPELINE.md §15.3 (bounded deviation: client-project probe, §15). CC-13 is not yet wired to the manifests (nothing recorded).
+- [ ] Validation: AC-34f-6 passes; X-34f-5 red naming the joint and range, reverted; recorded numbers re-checked by `check_cast.py --self-test`. `check_cast.py --self-test` PASS (44 cases, incl. CC-13: knee 20° past extension, ankle, sunk foot, seat +25 mm, stale hash). Two-body run **FAIL** (61 misses) because the converted clips' pelvis channel is impossible (C1 defect, §15); the 22-body run, the sweep and X-34f-5/-6/-7: NOT RUN (meaningless until C1 is repaired).
+- [ ] Review: each new bound has its source beside it; no bound was widened after a measurement. Bounds and sources were fixed before the first run and are unchanged; hip rotation and trunk ranges are flagged as second-hand sources.
 
 ### C4 — Other people sit and stand
 - **Files:** `slice/figures.gd`, `slice/seating.gd`.
@@ -591,7 +591,16 @@ finished here, not discarded). S34-e has merged (#544), so §13's wait on it is 
   seated contact −26.1…+5.2 mm (protagonist, chair: G-13 FAIL), −10.4…+6.0 (bob, chair), −14.3…−8.8 (stool).
   Readings that are measurement defects, not motion: trunk flexion jumping −175…+163 between neighbouring frames
   and hip flexion 158 while seated, and hip adduction −24…−27 on standing frames, identical across bodies — the
-  pelvis-frame reading (`_turn(Hips)`) is wrong. Being traced; no bound or take is changed on these numbers.
+  pelvis-frame reading looked wrong. **Traced (2026-11-29): the reading is right; the clip is wrong.** A per-frame
+  trace of the protagonist (chair `SitDown`) shows the `Hips` bone turning forward to 84° (euler x) while the
+  upper chest turns only 27–29°, i.e. 55° of lumbar extension and a thigh at 121–132° to the pelvis. The review
+  stills (`tools/sit_frames.gd`, 0.45/0.45, windowed) confirm it by eye: the seated body leans far back with the
+  knees drawn up and the arms held out, and the first `SitDown` frame kicks a leg up. So the retargeted pelvis
+  channel of the converted takes is anatomically impossible — a **C1 conversion defect** (`clip_from_bvh.py`: the
+  CMU root's rotation as mapped onto `Hips`, after the world-space fold of the hip joints), not a property of the
+  takes, and the same in both sets. The gate does its job (FAIL). No bound is widened and no take is edited; the
+  fix is to repair the conversion and rebuild the GLBs (C1 re-opened), then re-run this gate. Not attempted in
+  this session (budget).
   The check_cast CC-13 rule and its self-test cases exist (`--self-test`: 44 cases, all as expected) but are not
   wired to the manifests until a passing run is recorded.
 

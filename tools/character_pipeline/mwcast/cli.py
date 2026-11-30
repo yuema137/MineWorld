@@ -9,7 +9,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
+import random
 import sys
 import time
 from collections.abc import Sequence
@@ -26,6 +28,12 @@ from mwcast.scratch import ScratchError, resolve_scratch
 from mwcast.wardrobe import cli as wardrobe_cli
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+# The sitting-clip gates' seats (PR S34-f §5.3), height:depth in metres: a chair-height seat at 0.45 m
+# (VISUAL_SLICE.md §3.4; ADA 2010 §903.5, as lakeside.yaml cites) and Social Café's depicted bar stool
+# (`sit_points/social-cafe.yaml` window-stools: seat 0.6893 m, the pelvis 0.477 m behind the point).
+SIT_SEATS = "0.45:0.45,0.6893:0.477"
+# AC-34f-6's generated variant: chair seat heights across VISUAL_SLICE.md §3.4's range.
+SWEEP_HEIGHTS_M = (0.42, 0.47)
 MODEL_LIBRARY = REPO_ROOT / "clients/3d-spike/assets/models"
 
 SUBCOMMANDS: dict[str, str] = {
@@ -40,6 +48,7 @@ SUBCOMMANDS: dict[str, str] = {
     "pose-sheet": "the step-26 §6.4 pose sheet of one rigged character (Godot 4.7, windowed)",
     "ground": "the ground contact of every body the 3D client draws (Godot 4.7, headless; §15.1)",
     "feet": "planted feet on uneven ground with runtime foot grounding (S36-P4; Godot 4.7, headless)",
+    "sit-gates": "joint limits, feet and seat contact over the sitting clips (S34-f C3; Godot 4.7, headless)",
     "contact": "C-1 limb in trunk at rest, and C-2 garment layer order with --outfit (S36-P1)",
     "contact-items": "C-3 floor rest and C-4 part overlap over every prop of a model library (S36-P1)",
     "contact-scene": "the drawn props of a props dump against their place's solids and support (S36-P5)",
@@ -160,6 +169,25 @@ def build_parser() -> argparse.ArgumentParser:
             )
             subparser.add_argument("--only", nargs="*", default=None, metavar="ID")
             subparser.add_argument("--tolerances", type=Path, default=None, help="a pack's tightening file")
+        if name == "sit-gates":
+            subparser.add_argument("--out", type=Path, required=True)
+            subparser.add_argument("--only", nargs="*", default=None, metavar="ID")
+            subparser.add_argument(
+                "--seats",
+                default=SIT_SEATS,
+                help="height:depth pairs in metres, comma-separated (default: S34-f §5.3's chair and stool)",
+            )
+            subparser.add_argument(
+                "--sweep",
+                type=int,
+                default=None,
+                metavar="SEED",
+                help="AC-34f-6's generated variant: seeded seats",
+            )
+            subparser.add_argument("--write", action="store_true")
+            subparser.add_argument("--no-ik", action="store_true", help="X-34f-7: foot grounding off")
+            subparser.add_argument("--plant-knee", type=float, default=0.0, metavar="DEG", help="X-34f-5")
+            subparser.add_argument("--plant-lift", type=float, default=1.0, metavar="FACTOR", help="X-34f-6")
         if name == "contact":
             subparser.add_argument("asset", type=Path)
             subparser.add_argument("--outfit", type=Path, default=None, help="outfit_manifest.json (C-2)")
@@ -496,6 +524,68 @@ def _ground(args: argparse.Namespace) -> int:
     return 1 if failing else 0
 
 
+def _depiction_depths() -> list[float]:
+    """Every depicted seat's depth from its sit point, metres (`presentation/*/3D/sit_points/*.yaml`, JSON
+    text): format 2's `seat_displacement_m` length, format 1's `seat_offset_m` magnitude."""
+    depths: list[float] = []
+    for path in sorted((REPO_ROOT / "presentation").glob("*/3D/sit_points/*.yaml")):
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        for point in cast(list[dict[str, object]], doc.get("points", [])):
+            shift = point.get("seat_displacement_m")
+            if isinstance(shift, dict):
+                d = cast(dict[str, float], shift)
+                depths.append(math.hypot(float(d.get("east", 0.0)), float(d.get("north", 0.0))))
+            elif isinstance(point.get("seat_offset_m"), (int, float)):
+                depths.append(abs(float(cast(float, point["seat_offset_m"]))))
+    return [d for d in depths if d > 0.0]
+
+
+def _sit_gates(args: argparse.Namespace) -> int:
+    from mwcast import sit_gates
+    from mwcast.tolerances import ToleranceError, Tolerances
+
+    chosen = ground.bodies(REPO_ROOT)
+    if args.only:
+        chosen = [b for b in chosen if b.id in set(args.only)]
+    seats = [(float(p.split(":")[0]), float(p.split(":")[1])) for p in str(args.seats).split(",")]
+    if args.sweep is not None:
+        # AC-34f-6's generated variant: chair seats drawn across VISUAL_SLICE.md §3.4's 0.42-0.47 m, depths
+        # across the depiction files' range
+        rng = random.Random(int(args.sweep))
+        depths = _depiction_depths()
+        seats = [
+            (round(rng.uniform(*SWEEP_HEIGHTS_M), 3), round(rng.uniform(min(depths), max(depths)), 3))
+            for _ in range(3)
+        ]
+    plants: list[str] = []
+    if args.no_ik:
+        plants.append("--no-ik")
+    if args.plant_knee:
+        plants += ["--plant-knee", repr(float(args.plant_knee))]
+    if args.plant_lift != 1.0:
+        plants += ["--plant-lift", repr(float(args.plant_lift))]
+    if plants and args.write:
+        print("sit-gates: a planted run is never recorded; drop --write or the plant", file=sys.stderr)
+        return 2
+    try:
+        tolerances = Tolerances.load()
+        report = sit_gates.run(REPO_ROOT, Path(args.out), chosen, seats, os.environ, plants)
+        found = sit_gates.judge(report, tolerances)
+    except (sit_gates.SitGatesError, pose_sheet.PoseSheetError, ToleranceError) as exc:
+        print(f"sit-gates: {exc}", file=sys.stderr)
+        return 1
+    lines = [sit_gates.table(report), *(f.line() for f in found[:200])]
+    rows = cast(list[dict[str, object]], report["bodies"])
+    status = "PASS" if not found else "FAIL"
+    lines.append(f"sit-gates: {status}; {len(rows)} bodies, seats {seats}, {len(found)} misses")
+    print("\n".join(lines))
+    (Path(args.out) / "verdict.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    if args.write:
+        for path in sit_gates.write(REPO_ROOT, report, chosen, tolerances):
+            print(f"sit-gates: wrote {path}")
+    return 0 if not found else 1
+
+
 def _feet(args: argparse.Namespace) -> int:
     from mwcast.tolerances import ToleranceError, Tolerances
 
@@ -690,6 +780,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _ground(args)
     if command == "feet":
         return _feet(args)
+    if command == "sit-gates":
+        return _sit_gates(args)
     if command == "walk-sheets":
         return _walk_sheets(args)
     print(f"cast.py {command}: not yet implemented in this commit", file=sys.stderr)

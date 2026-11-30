@@ -1,0 +1,286 @@
+"""The sitting-clip gates over every body the 3D client draws (PR S34-f C3, SD-34f-3; AC-34f-6, I-34f-5,
+I-34f-8).
+
+`clients/3d-spike/tools/sit_gates.gd` sits every body down, holds the seated loop and stands it up again with
+the recorded CMU clips and the fit of SD-34f-2 applied (`Human.sit_on(height, True, depth)`), at each seat
+given, with the runtime foot grounding on, and records per body, seat and clip the extreme of every measure
+over every frame: the lower body's joint angles, each foot's lowest support point against the floor, and, in
+the seated loop, the lowest seat vertex against the seat. This module judges those records:
+
+- **ROM** (I-34f-8): every joint angle inside the range of `ROM_DEG`, each with its source beside it;
+- **ground** (step-26 §15.1): no foot's lowest support point below the floor by more than `floor.sink.foot` of
+  the tolerance file (never a literal; I-S36-2);
+- **G-13** (I-34f-5): in the seated loop, the lowest seat vertex within `SEAT_MM` of the seat surface.
+
+`--write` records each body's block (`sit_gates`) in its manifest, or in the index entry of a reference body,
+where `scripts/check_cast.py` (CC-13) re-judges it from the recorded numbers. A planted run is never recorded.
+
+Standard library only.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import cast
+
+from mwcast import ground, pose_sheet
+from mwcast.tolerances import Tolerances
+
+PROBE = "res://tools/sit_gates.gd"
+IMPORT_TIMEOUT_S = 3600
+PROBE_TIMEOUT_S = 3600
+CLIPS = ("SitDown", "SitIdle", "StandUp")
+SIDES = ("left", "right")
+
+# The normal ranges, degrees from the clinical zero, (lowest, highest): extension, adduction, plantarflexion
+# or external rotation negative. AAOS normal values (Greene & Heckman, *The Clinical Measurement of Joint
+# Motion*, AAOS 1994), read from the AAOS table of Hendriks et al., Plast Reconstr Surg Glob Open 8(6), 2020,
+# Supplementary Digital Content 1 (hip extension 20, flexion 120, abduction 40, adduction 20; knee extension
+# 0, flexion 135; ankle plantarflexion 50, dorsiflexion 20). Where CDC's reference values (Soucie et al.,
+# Haemophilia 17(3):500-507, 2011; CDC Joint Range of Motion Study table, the lower of the women's and men's
+# means at 20-44 years) are stricter, theirs apply: hip extension 17.4 (men; AAOS 20) and ankle dorsiflexion
+# 12.7 (men; AAOS 20). CDC's knee flexion 137.7, knee extension 1.0, hip flexion 130.4 and plantarflexion 54.6
+# are not stricter. Hip rotation and trunk flexion are not in either table: AAOS's hip internal and external
+# rotation 45 each and thoracolumbar flexion 80 / extension 25 (AAOS, *Joint Motion: Method of Measuring and
+# Recording*, 1965) were read second-hand only; their status is inconclusive until the primary text is read
+# (PR S34-f §15).
+ROM_DEG: dict[str, tuple[float, float]] = {
+    "hip_flexion": (-17.4, 120.0),
+    "hip_abduction": (-20.0, 40.0),
+    "hip_rotation": (-45.0, 45.0),
+    "knee_flexion": (0.0, 135.0),
+    "ankle_dorsiflexion": (-50.0, 12.7),
+    "spine_flexion": (-25.0, 80.0),
+}
+# G-13, the seat contact (step-26 §6.1; `pose_sheet.gd` SEAT_MM): the lowest seat vertex within this of the
+# seat.
+SEAT_MM = 20.0
+SINK = "floor.sink.foot"
+
+
+class SitGatesError(Exception):
+    """The probe wrote nothing, or its file is malformed."""
+
+
+@dataclass(frozen=True)
+class Failure:
+    body: str
+    seat: str
+    clip: str
+    what: str
+    value: float
+    frame: int
+    bound: str
+
+    def line(self) -> str:
+        return (
+            f"FAIL {self.body} seat {self.seat} {self.clip} frame {self.frame}: "
+            f"{self.what} {self.value:+.1f} outside {self.bound}"
+        )
+
+
+def _span(clip: Mapping[str, object], key: str) -> list[float] | None:
+    value = clip.get(key)
+    if isinstance(value, list) and len(cast(list[object], value)) == 4:
+        return [float(cast(float, v)) for v in cast(list[object], value)]
+    return None
+
+
+def seat_label(seat: Mapping[str, object]) -> str:
+    height = float(cast(float, seat["height_m"]))
+    depth = float(cast(float, seat["depth_m"]))
+    return f"{height:.3f}m/{depth:.3f}m/{seat['set']}"
+
+
+def failures(body: str, seats: Sequence[Mapping[str, object]], sink_mm: float) -> list[Failure]:
+    """Every miss of one body: each recorded extreme against its bound. A measure that is missing fails."""
+    out: list[Failure] = []
+    for seat in seats:
+        label = seat_label(seat)
+        clips = cast(Mapping[str, Mapping[str, object]], seat.get("clips", {}))
+        for clip in CLIPS:
+            c = clips.get(clip)
+            if c is None or int(cast(int, c.get("frames", 0))) <= 0:
+                out.append(Failure(body, label, clip, "no frames", 0.0, -1, "a measured clip"))
+                continue
+            for joint, (lo, hi) in ROM_DEG.items():
+                keys = ["spine_flexion"] if joint == "spine_flexion" else [f"{s}_{joint}" for s in SIDES]
+                for key in keys:
+                    span = _span(c, key)
+                    if span is None:
+                        out.append(Failure(body, label, clip, f"{key}: no measurement", 0.0, -1, "a reading"))
+                        continue
+                    bound = f"{lo}..{hi} deg (ROM_DEG, mwcast/sit_gates.py)"
+                    if span[0] < lo:
+                        out.append(Failure(body, label, clip, key, span[0], int(span[1]), bound))
+                    if span[2] > hi:
+                        out.append(Failure(body, label, clip, key, span[2], int(span[3]), bound))
+            for side in SIDES:
+                span = _span(c, f"{side}_foot_mm")
+                if span is None:
+                    out.append(
+                        Failure(body, label, clip, f"{side} foot: no measurement", 0.0, -1, "a reading")
+                    )
+                elif span[0] < -sink_mm:
+                    out.append(
+                        Failure(
+                            body,
+                            label,
+                            clip,
+                            f"{side} foot under the floor (mm)",
+                            span[0],
+                            int(span[1]),
+                            f"-{sink_mm} mm ({SINK})",
+                        )
+                    )
+            if clip == "SitIdle":
+                span = _span(c, "seat_contact_mm")
+                if span is None:
+                    out.append(
+                        Failure(body, label, clip, "seat contact: no measurement", 0.0, -1, "a reading")
+                    )
+                else:
+                    for value, frame in ((span[0], span[1]), (span[2], span[3])):
+                        if abs(value) > SEAT_MM:
+                            out.append(
+                                Failure(
+                                    body,
+                                    label,
+                                    clip,
+                                    "seat contact (mm)",
+                                    value,
+                                    int(frame),
+                                    f"+-{SEAT_MM} mm (G-13)",
+                                )
+                            )
+    return out
+
+
+def judge(report: Mapping[str, object], tolerances: Tolerances) -> list[Failure]:
+    sink = tolerances.bound(SINK)
+    out: list[Failure] = []
+    for row in cast(list[dict[str, object]], report["bodies"]):
+        out += failures(str(row["id"]), cast(list[dict[str, object]], row["seats"]), sink)
+    return out
+
+
+def table(report: Mapping[str, object]) -> str:
+    """Per body and seat: the worst of each measure over the three clips."""
+    head = ["body", "seat"] + [k for k in ROM_DEG] + ["foot_min_mm", "seat_mm"]
+    lines = ["  ".join(head)]
+    for row in cast(list[dict[str, object]], report["bodies"]):
+        for seat in cast(list[dict[str, object]], row["seats"]):
+            clips = cast(Mapping[str, Mapping[str, object]], seat["clips"])
+            cells = [str(row["id"]), seat_label(seat)]
+            for joint in ROM_DEG:
+                keys = ["spine_flexion"] if joint == "spine_flexion" else [f"{s}_{joint}" for s in SIDES]
+                spans = [s for c in clips.values() for k in keys if (s := _span(c, k)) is not None]
+                cells.append(
+                    f"{min(s[0] for s in spans):.1f}..{max(s[2] for s in spans):.1f}" if spans else "-"
+                )
+            feet = [
+                s for c in clips.values() for k in ("left_foot_mm", "right_foot_mm") if (s := _span(c, k))
+            ]
+            cells.append(f"{min(s[0] for s in feet):.1f}" if feet else "-")
+            idle = _span(clips.get("SitIdle", {}), "seat_contact_mm")
+            cells.append(f"{idle[0]:+.1f}..{idle[2]:+.1f}" if idle else "-")
+            lines.append("  ".join(cells))
+    return "\n".join(lines)
+
+
+def run(
+    repo_root: Path,
+    out: Path,
+    chosen: Sequence[ground.Body],
+    seats: Sequence[tuple[float, float]],
+    environ: Mapping[str, str],
+    plants: Sequence[str] = (),
+) -> dict[str, object]:
+    """Import the client project (a no-op when it is current) and run the probe; return its `sit.json`."""
+    godot = pose_sheet.find_godot(environ)
+    project = repo_root / pose_sheet.CLIENT
+    out.mkdir(parents=True, exist_ok=True)
+    listing = [
+        {"id": b.id, "reference": True}
+        if b.manifest is None
+        else {"id": b.id, "manifest": str(b.manifest.resolve())}
+        for b in chosen
+    ]
+    bodies = out / "bodies.json"
+    bodies.write_text(json.dumps(listing, indent=2) + "\n", encoding="utf-8")
+    result = out / "sit.json"
+    result.unlink(missing_ok=True)
+    pose_sheet.run_logged(
+        [godot, "--headless", "--path", str(project), "--import"], out / "import.log", IMPORT_TIMEOUT_S
+    )
+    command = [
+        godot,
+        "--headless",
+        "--path",
+        str(project),
+        "--fixed-fps",
+        "30",
+        "--script",
+        PROBE,
+        "--",
+        "--bodies",
+        str(bodies.resolve()),
+        "--out",
+        str(out.resolve()),
+        "--seats",
+        ",".join(f"{h}:{d}" for h, d in seats),
+        *plants,
+    ]
+    pose_sheet.run_logged(command, out / "probe.log", PROBE_TIMEOUT_S)
+    if not result.exists():
+        raise SitGatesError(f"Godot wrote no {result}; see {out / 'probe.log'}")
+    return cast(dict[str, object], json.loads(result.read_text(encoding="utf-8")))
+
+
+def write(
+    repo_root: Path, report: Mapping[str, object], chosen: Sequence[ground.Body], tolerances: Tolerances
+) -> list[Path]:
+    """Record each body's `sit_gates` block. A planted run is refused."""
+    plants = cast(dict[str, float], report.get("plants", {}))
+    if (
+        not report.get("ik", False)
+        or float(plants.get("knee_deg", 0.0)) != 0.0
+        or float(plants.get("lift_factor", 1.0)) != 1.0
+    ):
+        raise SitGatesError(f"a planted run (ik {report.get('ik')}, {plants}) is never recorded")
+    rows = {str(r["id"]): r for r in cast(list[dict[str, object]], report["bodies"])}
+    index_path = repo_root / pose_sheet.CLIENT / ground.INDEX
+    index = json.loads(index_path.read_text())
+    written: list[Path] = []
+    for body in chosen:
+        row = rows.get(body.id)
+        if row is None:
+            continue
+        block = {
+            "seats": row["seats"],
+            "rom_deg": {k: list(v) for k, v in ROM_DEG.items()},
+            "seat_mm": SEAT_MM,
+            "tolerances": ground.TOLERANCES,
+            "tolerances_sha256": tolerances.sha256,
+            "pass": not failures(
+                body.id, cast(list[dict[str, object]], row["seats"]), tolerances.bound(SINK)
+            ),
+            "measured_by": (
+                "tools/character_pipeline/cast.py sit-gates (clients/3d-spike/tools/sit_gates.gd, every "
+                "frame of SitDown, SitIdle and StandUp, the fit applied, foot grounding on; "
+                f"Godot {report['godot']})"
+            ),
+        }
+        if body.manifest is None:
+            index["characters"][body.id]["sit_gates"] = block
+            continue
+        manifest = json.loads(body.manifest.read_text())
+        manifest["sit_gates"] = block
+        body.manifest.write_text(json.dumps(manifest, indent=2) + "\n")
+        written.append(body.manifest)
+    index_path.write_text(json.dumps(index, indent=2) + "\n")
+    written.append(index_path)
+    return written
