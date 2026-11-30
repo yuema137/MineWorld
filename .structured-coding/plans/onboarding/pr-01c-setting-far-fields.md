@@ -501,7 +501,11 @@ draft.
       3D `--farfield-shots=plain --sun=fixed` (five views + four ID frames each side; the five shot lines identical),
       2D `--drive=farfield --capture` at the four extremes (all four runs `all farfield2d checks pass`). 26
       side-by-side sheets posted to `~/mineworld-demos/progress/index.html` (section 需要你看的画面 · ON-c1),
-      files `visual/evidence-20261129/on-c1/`. **Operator's answers: pending.**
+      files `visual/evidence-20261129/on-c1/`. **Operator's ruling (Q-OC-6, 2026-11-29, relayed by the
+      coordinator): "远景 可以缩"** — the far field drawn around the Corner Shop is accepted as the reviewed
+      settings; F-OC1-1 is to be fixed by cutting the plain drawing's 400 m ground back to the setting's reach, so
+      the bay and the lake show in 3D, accepting that Bodies Yard's picture changes. Done in a separate follow-up
+      PR (not this one), so #619 merges on its own once its cold start passes.
       Deviation (bounded): close-ups are the 960×540 regression views themselves (the probe's fixed sec.7 save
       size), not separate native-resolution crops; the ring at the old slot bearing is the W view (coast, 270°)
       and the E view (lake-hills, 90°).
