@@ -11,7 +11,9 @@ joints folded away), its units, and the actions to cut. Nothing here is a pose n
 1. checks the take's SHA-256 against the spec and imports it with Blender's own BVH importer;
 2. makes a copy of its skeleton without the joints the humanoid profile does not have, every remaining bone
    following the recording in world space (Copy Transforms, baked with visual keying), so no rotation of the
-   recording is lost;
+   recording is lost; for a spec with `rest_frame`, that copy's rest is the performer's own standing pose at that
+   frame (turned rigidly about the vertical to the rest's facing), because the client retargets each frame as a
+   rotation from the rest and the CMU conversion's rest is not a standing pose (PR S34-f C1 repair);
 3. renames the bones to the `mixamorig_*` names the 3D client's bone map (`vitruvian_bonemap.tres`) maps onto
    `SkeletonProfileHumanoid`, so the clips retarget through the same import path as every body;
 4. cuts each action from the take. Two kinds:
@@ -204,6 +206,38 @@ if "face_frame" in spec:
     turn = rest - facing(lt, rt)
     print(f"{tag}: the take turned {math.degrees(turn):+.1f} deg about +z so the performer faces the rest's facing "
           f"at frame {spec['face_frame']}")
+
+if "rest_frame" in spec:
+    # The rest becomes the performer's own standing pose at `rest_frame` (S34-f C1 repair). The client retargets
+    # each frame as a rotation from the rest (Godot's rest fixer keeps the pose relative to the rest), and every
+    # body's rest is a neutral standing pose. The CMU conversion's rest is not one: its hip joints sit 27 deg in
+    # front of the root, so the recording turns the root ~27 deg while the performer stands upright, and a body
+    # played from that rest stood with its pelvis pitched by that much. The standing frame is a recorded pose,
+    # turned rigidly about the vertical to face the rest's facing and set back over the rest hips; no joint
+    # rotation is written. The motion is baked in world space below, so it is the same whatever the rest is.
+    thigh_l = next(k for k, v in NAMES.items() if v == "LeftUpLeg")
+    thigh_r = next(k for k, v in NAMES.items() if v == "RightUpLeg")
+    face_rest = facing(eb[thigh_l].head, eb[thigh_r].head)
+    scene.frame_set(spec["rest_frame"])
+    lt = src.pose.bones[thigh_l].matrix.translation
+    rt = src.pose.bones[thigh_r].matrix.translation
+    rest_turn = face_rest - facing(lt, rt)
+    hips_now = src_hips.matrix.translation
+    shift = Matrix.Translation(Vector((eb["Hips"].head.x, eb["Hips"].head.y, 0.0)))
+    place = shift @ Matrix.Rotation(rest_turn, 4, "Z") @ Matrix.Translation(Vector((-hips_now.x, -hips_now.y, 0.0)))
+    for b in eb:
+        b.use_connect = False
+    for b in eb:
+        length = b.length
+        b.matrix = place @ src.pose.bones[b.name].matrix
+        b.length = length
+    relift = -min(min(b.head.z, b.tail.z) for b in eb)
+    for b in eb:
+        b.head.z += relift
+        b.tail.z += relift
+    rest_hips_h = eb["Hips"].head.z
+    print(f"{tag}: rest set to the standing pose at frame {spec['rest_frame']} (turned {math.degrees(rest_turn):+.1f} "
+          f"deg, lifted {relift:+.3f} m; hips rest height {rest_hips_h:.3f} m)")
 
 bpy.ops.object.mode_set(mode="POSE")
 for pb in tgt.pose.bones:

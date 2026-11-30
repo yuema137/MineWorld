@@ -30,6 +30,7 @@ Changes made (by MineWorld, clients/3d-spike/tools/blender/clip_from_bvh.py, wit
 clients/3d-spike/tools/blender/clips/sit_chair_lib.json and sit_stool_lib.json): three frame ranges of each take
 cut out (sitting down, sitting -- looped --, getting up); the take turned about the vertical so the seated
 performer faces the client's forward; the hip, second neck, finger and thumb joints folded into their neighbours
-in world space; the joints renamed to the client's bone map; the hips' horizontal path taken off the clips and
+in world space; the skeleton's rest pose set to the performer's own standing pose at the first frame of sitting
+down (the recording is baked in world space, so its motion is unchanged); the joints renamed to the client's bone map; the hips' horizontal path taken off the clips and
 written to the sidecar JSON (the seated loop's drift removed instead); the units converted to metres; the result
 exported as glTF. No rotation of the recording was edited. No warranty is given by CMU or by the converter.

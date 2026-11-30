@@ -407,7 +407,7 @@ Each commit tracks Implementation, Validation and Review separately.
 ### C1 — Recorded sitting clips (needs the `DEP-` ruling, Q-S34f-2)
 - **Goal:** the motion comes from real people. **Files:** `clients/3d-spike/tools/blender/clip_from_bvh.py` (generalized from `stand_from_bvh.py`, which it replaces), `assets/characters/sit_lib.glb` and its `.import`, `assets/characters/LICENSE.cmu-mocap.txt`, `clients/3d-spike/ASSETS.md`, the `DEP-` record with the coordinator's id.
 - [x] Implementation: SD-34f-1. Download the chosen takes (no purchase), record each file's SHA-256 and source URL; pick and record frame ranges; build `sit_lib.glb`. Done in `1fc7bf15` (two GLBs, bounded deviation, §15).
-- [ ] Validation: `clip_from_bvh.py` rebuilds `stand_lib.glb` byte-equivalent and `sit_lib.glb` reproducibly (AC-34f-8); Godot imports `sit_lib.glb` through `vitruvian_bonemap.tres` with no unmapped bone. Partial: `stand_lib.glb` byte-equal PASS and both sit GLBs import (`ci_gdparse` PASS), §15; a recorded byte-equal rebuild of the two sit GLBs is NOT RUN (not in the ledger).
+- [ ] Validation: `clip_from_bvh.py` rebuilds `stand_lib.glb` byte-equivalent and `sit_lib.glb` reproducibly (AC-34f-8); Godot imports `sit_lib.glb` through `vitruvian_bonemap.tres` with no unmapped bone. Partial: `stand_lib.glb` byte-equal PASS and both sit GLBs import (`ci_gdparse` PASS), §15. 2026-11-29 (C1 repair, §15): the sit GLBs and sidecars rebuild byte-equal (PASS, before the repair, from `1fc7bf15`'s script); after the repair `stand_lib.glb` is still byte-equal (PASS) and the converted clips keep the take's segment tilts within 1.2° (PASS); the repaired sit GLBs' own byte-equal rebuild: NOT RUN.
 - [ ] Review: no rotation is written by the script except the world-space fold and the rename; the notice ships with the clip (I-34f-9).
 
 ### C2 — Playing and fitting the clips in `human.gd`
@@ -419,7 +419,7 @@ Each commit tracks Implementation, Validation and Review separately.
 ### C3 — The joint-limit gate on the clips
 - **Files:** `tools/character_pipeline/godot/stand_gates.gd` (or a sibling `clip_gates.gd` sharing its swing–twist code), `pose_sheet.gd` (run the gates over the three clips), `scripts/check_cast.py`, `PIPELINE.md` §15.
 - [x] Implementation: SD-34f-3: hip, knee, ankle, spine rows with citations; every frame, all 22 bodies, both sets, the fit applied; the ground gate and G-13 on the same run; the seeded seat-height and depth sweep (AC-34f-6's variant). As `clients/3d-spike/tools/sit_gates.gd` + `mwcast/sit_gates.py` + `cast.py sit-gates [--sweep SEED] [--write] [--no-ik|--plant-knee DEG|--plant-lift F]` + check_cast **CC-13** + PIPELINE.md §15.3 (bounded deviation: client-project probe, §15). CC-13 is not yet wired to the manifests (nothing recorded).
-- [ ] Validation: AC-34f-6 passes; X-34f-5 red naming the joint and range, reverted; recorded numbers re-checked by `check_cast.py --self-test`. `check_cast.py --self-test` PASS (44 cases, incl. CC-13: knee 20° past extension, ankle, sunk foot, seat +25 mm, stale hash). Two-body run **FAIL** (61 misses) because the converted clips' pelvis channel is impossible (C1 defect, §15); the 22-body run, the sweep and X-34f-5/-6/-7: NOT RUN (meaningless until C1 is repaired).
+- [ ] Validation: AC-34f-6 passes; X-34f-5 red naming the joint and range, reverted; recorded numbers re-checked by `check_cast.py --self-test`. `check_cast.py --self-test` PASS (44 cases, incl. CC-13: knee 20° past extension, ankle, sunk foot, seat +25 mm, stale hash). Two-body run **FAIL** (61 misses) because the converted clips' pelvis channel is impossible (C1 defect, §15); the 22-body run, the sweep and X-34f-5/-6/-7: NOT RUN (meaningless until C1 is repaired). After the C1 repair (§15, 2026-11-29 late): two-body run **FAIL, 20 misses** (from 61): trunk −18…+47°, hip flexion ≤114.3° now plausible; left: chair G-13 +25…+66 mm, feet −10…−37 mm in the transitions, chair hip rotation −59°, ankle dorsiflexion up to 13.6°.
 - [ ] Review: each new bound has its source beside it; no bound was widened after a measurement. Bounds and sources were fixed before the first run and are unchanged; hip rotation and trunk ranges are flagged as second-hand sources.
 
 ### C4 — Other people sit and stand
@@ -603,4 +603,43 @@ finished here, not discarded). S34-e has merged (#544), so §13's wait on it is 
   this session (budget).
   The check_cast CC-13 rule and its self-test cases exist (`--self-test`: 44 cases, all as expected) but are not
   wired to the manifests until a passing run is recorded.
+
+**2026-11-29 (late), C1 repair (conversion), C3 re-run.** Owner: Claude (Opus 5.5), continuing on `8bbcb8cd`.
+
+- **The earlier diagnosis was checked and corrected.** (1) The Blender conversion is faithful: the converted
+  `SitDown` re-imported into Blender against the BVH (`_scratch/s34f/tools/cmp_bvh_glb.py`) has the same trunk,
+  thigh and shank tilts at frames +0/+120/+240/+360 within 0.1–1.2°. (2) The BVH itself turns its root 27° forward
+  while the performer stands upright (frame 1849: `Hips` 27.3° from rest, chest 16° the other way;
+  `_scratch/s34f/tools/root_track.py`), rising to 84° mid-descent: the "84°" of the earlier trace is the raw root
+  channel. The cause: in this conversion's rest the hip joints sit 0.83 forward / 1.64 down of the root
+  (atan = 26.8°) and both legs are splayed 20°, so the rest is not a standing pose. (3) Godot's rest fixer keeps
+  each frame as a rotation **from the rest** (the rest's rotations are replaced by the profile's axes, the pose
+  converted so the shape is kept), and every body's rest is a neutral standing pose; so a body played the CMU
+  root's offset from that non-standing rest as a pelvis pitch, and the legs' splay as adduction. Defect class:
+  the conversion's choice of rest (C1), as suspected, but not the rotation mapping.
+- **Attempt 1, rejected:** turning on the body's own `fix_silhouette` in the two `.import` files (every body
+  imports with it; the clip libraries did not). Two-body run: 54 misses (abduction fixed, pelvis not: the root's
+  27° is not a silhouette fault). Kept, because with the repaired rest (arms down) it brings the libraries' arm
+  rests to the profile's T-pose, as the bodies'.
+- **Repair:** `clip_from_bvh.py` gains a spec field `rest_frame`: the target skeleton's rest becomes the
+  performer's own standing pose at that frame, turned rigidly about the vertical to the rest's facing and set
+  back over the rest hips (no joint rotation written; the motion is baked in world space as before, so it is
+  unchanged). Chair `rest_frame` 1849, stool 349: each set's `SitDown` first frame, the last still standing frame
+  chosen in C1. Rest hips heights 0.912 → 0.961 m (chair), 0.986 → 1.012 m (stool); rest turned +3.0° / +36.8°.
+  `stand_lib.json` has no `rest_frame`: **`stand_lib.glb` rebuilt byte-equal (`cmp`, PASS)**. Before the repair
+  the two sit GLBs and sidecars were also rebuilt byte-equal from `1fc7bf15`'s script (PASS). Notice updated
+  (`LICENSE.cmu-mocap.txt`: the rest change).
+- **Two-body gate run after the repair (vera-lindgren, bob-achterberg; chair 0.45/0.45, stool 0.6893/0.477):
+  FAIL, 20 misses** (from 61). Now plausible: hip flexion −16…114°, abduction −20…18°, knee 0…93°, trunk −18…+47°.
+  Left:
+  - chair `SitIdle` G-13: +25.5…+64.7 mm (vera), +39.1…+65.8 mm (bob) — the body sits above the seat, rising
+    within the loop (a fit question: the offset is measured on the loop's first frame with the IK off and held);
+  - feet under the floor in `SitDown`/`StandUp`: chair −13…−37 mm, stool −9.5…−10.7 mm (`floor.sink.foot` 5 mm);
+  - chair left hip rotation −59.0° / −58.8° (`SitIdle`, `StandUp`) against ±45 (a second-hand bound, flagged);
+  - ankle dorsiflexion 13.1–13.6° against CDC's 12.7.
+  INCONCLUSIVE as to the take: G-13 and the feet are the fit's (C2) until shown otherwise; hip rotation and
+  ankle may be the take's. No bound widened, no take edited.
+- C6 scope finding (not resolved here): S34-e (#544) already ships `sit_points/social-cafe.yaml` and
+  `market-town.yaml` on main, format 2 (`seat_displacement_m`, "drawing anchors, not body-fit/contact
+  acceptance (S34-f)"). C6's "write them with a committed tool" overlaps; the coordinator decides C6's scope.
 
