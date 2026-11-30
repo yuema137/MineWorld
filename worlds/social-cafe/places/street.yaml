@@ -13,6 +13,12 @@
 # opens onto the street's west end, past the forecourt, and the ticket bay and the platform open off
 # the hall (docs/MODULE_SPEC.md §4.3).
 
+# What people call it (`naming`, `ARC-363`), with its form in Simplified Chinese.
+name:
+  default: High Street
+  forms:
+    zh_Hans: 大街
+
 tags:
   - street
   - public

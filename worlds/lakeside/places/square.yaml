@@ -4,6 +4,9 @@
 # opening onto the lane is on its south edge. Millimetres from the opening's frame: x east, y north
 # (docs/CORE_CONCEPTS.md §6.1).
 
+# What people call it (`naming`, `ARC-363`).
+name: Well Square
+
 tags:
   - square
   - public

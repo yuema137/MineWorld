@@ -991,6 +991,17 @@ none). Nothing else of the destination is disclosed: not its contents, occupants
 `Passages` has no `to_tags`; the field exists only in the disclosure. `component_type` is `passages` and
 `schema_version` is `1`.
 
+**What a place discloses about the names over its doorways** (`DECISIONS.md` `ARC-363`). When the world
+enables `naming`, the same observers are told `door-names` about the same place: `{ "leads_to": [ { "to":
+<PlaceId>, "name": <name>, "forms": { <locale>: <name> } } ] }`, one entry per doorway whose destination
+has a display name, in `passages` order, `forms` absent when the author wrote none. It carries the
+destination's name and nothing else, and it is absent — not empty — when no destination is named.
+`naming` owns it and never stores it; it reads `movement`'s `Passages` to build it, so `movement` does not
+depend on `naming`. A place's own `display-name` (`{ "name": …, "forms": { … } }`, `forms` absent when
+empty) reaches whoever stands in it. A client selects the form for its language — the locale's own, else
+the only form of its language part (`zh` for `zh_Hans`), else `name` — and never translates (`ARC-70`).
+`ways` discloses no tags and no names.
+
 Passages are also what a **walk** follows (`DECISIONS.md` `ARC-75`). Besides `move`, the `movement`
 system provides `walk-to { to: { place: <Location> } | { person: <PersonId> } }` — go to a point in this
 place or in any place joined to it by a chain of passages, to a place without a position (enter it), or
@@ -1041,8 +1052,14 @@ is declared and of the kind the owner requires. A seeded fact must be in the own
 or the pack is refused. MVP-0 has ten sections:
 
 ```text
-name      naming     people   a display name: 1–64 bytes, no control characters, no surrounding
-                              whitespace. Public: disclosed to whoever perceives the person
+name      naming     people,  a display name: 1–64 bytes, no control characters, no surrounding
+                     places   whitespace; either that one string, or { default: <name>, forms:
+                              { <locale>: <name> } } with at most 16 forms, each locale a gettext
+                              catalog stem (`en`, `zh_Hans`, `pt_BR`), none equal to the default;
+                              unknown keys refused, with line and column. A person's seeds `named`, a
+                              place's `place-named`. Public: disclosed to whoever perceives the
+                              subject, and a place's also over the doorways leading to it (below;
+                              `ARC-31`, `ARC-363`)
 persona   persona    people   { summary: <1–280 bytes, required, non-empty>, traits: [ <≤ 32 bytes
                               each> ] (at most 8), speech: <≤ 160 bytes> }, traits and speech
                               optional; unknown keys refused, with line and column. Disclosed to the

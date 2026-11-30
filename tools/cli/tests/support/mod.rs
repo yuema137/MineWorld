@@ -25,6 +25,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio_tungstenite::tungstenite::Message;
 
+pub mod names;
 pub mod ticks;
 
 /// How long a test waits for the server to come up, and for a frame to arrive.

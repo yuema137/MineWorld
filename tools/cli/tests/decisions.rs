@@ -133,7 +133,9 @@ fn list_file(name: &str, contents: &str) -> (mineworld_test_support::Scratch, St
 /// (among them S29's station places, LE, S35 N-f/N-g's doorways and give-way) moved the café; the
 /// golden already differed at b13b8ade, before S35 N-f merged. Re-captured by PR world-begins (ARC-371,
 /// 2026-11-27): Social Café now begins at 07:00, so every day's count moves; captured from this build's
-/// own `run` on the merge with main 8745f572.
+/// own `run` on the merge with main 8745f572. Re-captured by PR PDN (ARC-363): Social Café names its
+/// nine places, so genesis gains nine `place-named` facts and every day's count is exactly 9 higher, with
+/// a `facts place-named 9` line; nothing else moved (pr-pdn §7).
 #[test]
 fn with_no_decision_list_run_prints_what_the_base_printed() {
     let (ok, stdout, stderr) =
