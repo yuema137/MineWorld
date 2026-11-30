@@ -125,28 +125,43 @@ class MemorySection(CognitionModel):
             out.append(heading + "\n" + "".join(t + "\n" for t in mine))
 
     def quoted(self, quote: str) -> tuple[str, ...]:
-        """The distinct tokens of the citable lines (every section but `UNCITED`) that `holds` the quote
-        (DM-20261128-4 A2', §11.12 to §11.14). Empty when none does, and for a quote of fewer than `QUOTE_MIN_WORDS`
-        words; more than one when the quote does not tell lines apart."""
+        """The distinct tokens of the citable lines (`citable`) that `holds` the quote (DM-20261128-4 A2', §11.12
+        to §11.14, §11.17). Empty when none does, and for a quote of fewer than `QUOTE_MIN_WORDS` words; more than
+        one when the quote does not tell lines apart."""
         wanted = normal_words(quote).split()
         if len(wanted) < QUOTE_MIN_WORDS:
             return ()
         tokens: dict[str, None] = {}
         for line in self.lines:
-            if line.level not in UNCITED and holds(line.text, wanted):
+            if citable(line) and holds(line.text, wanted):
                 tokens.setdefault(line.citation.token(), None)
         return tuple(tokens)
 
+    def quotes_my_own(self, quote: str) -> bool:
+        """Whether the quote is held only by lines of my own acts or words (`SectionLine.mine`), which are never
+        evidence of what someone told me (§11.17): the audit's reason for refusing it."""
+        wanted = normal_words(quote).split()
+        return len(wanted) >= QUOTE_MIN_WORDS and any(
+            line.mine and line.level not in UNCITED and holds(line.text, wanted)
+            for line in self.lines
+        )
+
     def citations(self, *, for_model: bool = False) -> tuple[EventRange, ...]:
-        """Every range any line cites, sorted. `for_model`: only the citable lines (every section but
-        `UNCITED`), which are what a decision's `recalls` may resolve to (P6; DM-20261128-4 A5, A2')."""
+        """Every range any line cites, sorted. `for_model`: only the citable lines (`citable`), which are what a
+        decision's `recalls` may resolve to (P6; DM-20261128-4 A5, A2'; §11.17)."""
         ranges = {
             (r.first, r.last): r
             for line in self.lines
-            if not (for_model and line.level in UNCITED)
+            if not for_model or citable(line)
             for r in line.citation.ranges
         }
         return tuple(sorted(ranges.values(), key=lambda r: (event_key(r.first), event_key(r.last))))
+
+
+def citable(line: SectionLine) -> bool:
+    """Whether a recall may resolve to the line: not a "People I know" line (`UNCITED`, A5) and not a record of my
+    own act or words (`mine`, §11.17)."""
+    return line.level not in UNCITED and not line.mine
 
 
 WORD = re.compile(r"\w+")
@@ -215,11 +230,11 @@ class _Section:
         self.lines: list[SectionLine] = []
         self.full = False
 
-    def offer(self, text: str, citation: Citation) -> bool:
+    def offer(self, text: str, citation: Citation, *, mine: bool = False) -> bool:
         """Adds the line if it fits the section's bounds; once one does not, the section is full."""
         if self.full:
             return False
-        line = SectionLine(level=self.level, text=cut(text, citation), citation=citation)
+        line = SectionLine(level=self.level, text=cut(text, citation), citation=citation, mine=mine)
         size = len(line.render().encode("utf-8")) + 1
         if len(self.lines) == self.budget.lines or self.used + size > self.budget.bytes:
             self.full = True
@@ -258,7 +273,7 @@ def _with(
     section = _Section("with", budgets, speaker)
     kinds = ",".join("?" * len(EXCHANGE_KINDS))
     sql = (
-        "SELECT a.event_key, f.at, a.gist FROM access a JOIN fact f ON f.event_key = a.event_key "
+        "SELECT a.event_key, f.at, a.gist, a.mine FROM access a JOIN fact f ON f.event_key = a.event_key "
         "JOIN fact_who w ON w.event_key = a.event_key AND w.role IN (1, 3) AND w.entity = ? "
         f"WHERE a.seat = ? AND f.kind IN ({kinds}) AND f.at <= ? AND a.event_key != ? "
         "AND EXISTS (SELECT 1 FROM fact_who m WHERE m.event_key = a.event_key "
@@ -278,15 +293,15 @@ def _with(
         query.speaker,
         me,
     )
-    rows: list[tuple[str, int, str]] = store.connection.execute(
+    rows: list[tuple[str, int, str, int]] = store.connection.execute(
         sql + "ASC LIMIT ?", (*arguments, WITH_FIRST)
     ).fetchall()
     rows += store.connection.execute(
         sql + "DESC LIMIT ?", (*arguments, max(0, section.budget.lines - WITH_FIRST))
     ).fetchall()
-    for key, at, gist in sorted(set(rows)):
+    for key, at, gist, mine in sorted(set(rows)):
         if not section.offer(
-            f"Day {day_number(at)} {clock(at)}: {gist}", Citation.of(event_of(key))
+            f"Day {day_number(at)} {clock(at)}: {gist}", Citation.of(event_of(key)), mine=bool(mine)
         ):
             break
     return section.lines
@@ -402,16 +417,18 @@ def _recent(
     window_s: int,
 ) -> list[SectionLine]:
     section = _Section("L0", budgets)
-    rows: list[tuple[str, int, str]] = store.connection.execute(
-        "SELECT a.event_key, f.at, a.gist FROM access a JOIN fact f ON f.event_key = a.event_key "
+    rows: list[tuple[str, int, str, int]] = store.connection.execute(
+        "SELECT a.event_key, f.at, a.gist, a.mine FROM access a JOIN fact f ON f.event_key = a.event_key "
         "WHERE a.seat = ? AND a.salience = 'notable' AND f.at > ? AND f.at <= ? "
         "ORDER BY a.event_key DESC",
         (store.seat_id, query.at - window_s, query.at),
     ).fetchall()
-    for key, at, gist in rows:
+    for key, at, gist, mine in rows:
         if any(first <= key <= last for first, last in covered):
             continue
         event = event_of(key)
-        if not section.offer(f"Day {day_number(at)} {clock(at)}: {gist}", Citation.of(event)):
+        if not section.offer(
+            f"Day {day_number(at)} {clock(at)}: {gist}", Citation.of(event), mine=bool(mine)
+        ):
             break
     return section.lines

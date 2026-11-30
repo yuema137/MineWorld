@@ -974,6 +974,58 @@ def test_a_greeting_nobody_can_hear_waits_and_is_offered_when_the_person_comes_w
     run(scenario())
 
 
+def test_a_person_already_in_reach_who_shifts_is_not_greeted_but_one_who_comes_in_is() -> None:
+    """§11.17, the sixth gate: after the restart Vera stood at the counter, in reach, and a 60 mm shift was disclosed
+    as `arrived`; a fresh process greeted her and the ledger refused the call. An arrival of someone the last
+    observation already let me talk to is a step within reach, not someone coming in; someone out of reach who
+    then comes in is still greeted."""
+    from mineworld_cognition.controller.triggers import Greetings, Pending
+
+    vera, bob = EntityId("20"), EntityId("7")
+
+    def talk_to(*people: EntityId) -> Observation:
+        return Observation.model_validate(
+            {
+                "observer": "1",
+                "at": 100,
+                "self_location": None,
+                "entities": [],
+                "relations": [],
+                "events": [],
+                "affordances": [
+                    {
+                        "action_type": "talk",
+                        "target": person,
+                        "available": True,
+                        "unavailable_reason": None,
+                        "requirement": {
+                            "place": "any",
+                            "within_range": None,
+                            "requires_line_of_access": False,
+                            "requires_target_available": True,
+                        },
+                    }
+                    for person in people
+                ],
+            }
+        )
+
+    greetings, pending = Greetings(), Pending()
+    greetings.offer(talk_to(vera), pending, 1.0)
+    greetings.arrived(Trigger(event=EventId("648"), kind="arrived", speaker=vera, words=""), 100)
+    greetings.offer(talk_to(vera), pending, 2.0)
+    assert vera not in greetings.greeted, "a shift within reach is no arrival"
+    bob_came = Trigger(event=EventId("650"), kind="arrived", speaker=bob, words="")
+    greetings.arrived(bob_came, 100)
+    greetings.offer(talk_to(vera, bob), pending, 3.0)
+    assert greetings.greeted == {bob: 100}, "someone who comes into reach is greeted"
+
+    async def take() -> Trigger:
+        return (await asyncio.wait_for(pending.take(), 0.5)).trigger
+
+    assert run(take()) == bob_came
+
+
 def test_a_persons_newer_words_abandon_a_consult_their_answer_would_not_serve() -> None:
     """Red team #565, gate 2: each player line waited 10 to 15 s behind a consult whose answer was then dropped. A
     consult on an arrival, or on older words of the same speaker, is abandoned (cancelled, counted) the moment that

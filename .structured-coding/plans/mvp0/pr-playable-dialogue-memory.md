@@ -1719,3 +1719,74 @@ question was correct, grammar-constrained, and within the time bound.
 **Latency probe after the gate (`latency-probe-after.txt`):** at load 6.53 → 7.21 (the machine was still quiet),
 three replays of the turn-7 request took 5.8, 6.2 and 6.6 s. The probe at load about 75 (§11.14) took 25–30 s. In
 play, replies take about 6–12 s on a quiet Mac and can pass 20 s when other heavy jobs run.
+
+### 11.17 Three bounded corrections within the frozen design (coordinator, 2026-11-30, after the sixth gate)
+
+Scope, caps (`CALL_CAP` 8, ledger 7 per wall hour), rubric (a)–(f), the loud budget rule and the model binding are
+unchanged. Each correction tightens the existing contract toward its stated intent.
+
+**(1) My own lines are context, never evidence of what someone told me.** Criterion (e) asks for the lines that hold
+what Vera told Alice. In the sixth gate the code was cited through Alice's own reply #516 ("Yes, I do. My locker code
+is VKZ-7999 and your bag is at the bakery."), which also repeats the superseded place.
+- `SectionLine.mine` (default false, left out of logs when false) carries the store's `access.mine`: true for a record
+  of my own act or words (a `spoke` I said, `spoke` renderer `speaker == me`). The `with` and L0 reads select it.
+- `retrieve.citable(line)` = not `UNCITED` and not `mine`. `MemorySection.quoted` resolves only to citable lines, and
+  `citations(for_model=True)` (the harness's shown set) lists only citable lines.
+- A quote held only by my own lines is refused with the audit outcome **`own_line`**
+  (`Quoted.outcome`, `MemorySection.quotes_my_own`).
+- My lines stay in the prompt for context. One prompt rule is added: "Lines where "I said" something, or did
+  something, are your own: they are there to remind you, never quote them in recalls." Prompt goldens are updated.
+- A side benefit: a quote that both Vera's line and my echo of it hold now resolves to Vera's line instead of being
+  ambiguous.
+- Tests:
+  - `test_my_own_words_are_shown_but_never_citable` (store-level: ingest, retrieve, the `mine` mark, citations,
+    quotes).
+  - `test_gate6_my_own_reply_is_refused_as_evidence_of_what_vera_said`. Its fixture is the sixth gate's logged turn-7
+    section with Alice's lines marked as the store now marks them. The gate's raw answer resolves to #628 and #524,
+    and #516 is refused as `own_line`.
+
+**(2) An arrival needs someone coming in; a shift within reach is no greeting.**
+- *Source, traced:* the post-restart greeting (#648) was the controller's. Presence discloses every position change as
+  `arrived`, and Vera's position moved from (6000, 6250) to (6060, 6250) without a walk (the cause of the 60 mm shift
+  was not established; the scratch save was deleted). The fresh cognition process has no greeting memory, so
+  `triggers.detect` raised an `arrived` trigger, `Greetings` offered it because she was in reach, and the ledger at
+  its ceiling refused it. The server is right to disclose the move, so the fix belongs in the controller. The same
+  rule also removes the phase-1 re-entry greeting on the window→agent seat hand-off, which preempted consults in
+  earlier runs.
+- *Fix, generic:* `Greetings` remembers who the last observation let me talk to (`_reach`, updated in `offer`).
+  `arrived()` ignores an arrival of someone who was already in reach; anyone else waits, as before, until they are in
+  reach. Phase-2 expectation unchanged: at most 1 greeting.
+- *Test:* `test_a_person_already_in_reach_who_shifts_is_not_greeted_but_one_who_comes_in_is`; the A4 test still
+  passes.
+
+**(3) Charge only requests sent.**
+- `gateway._cut` now returns 0–2: the requests the backend began to send during a call cut by a timeout or a
+  cancellation. A call cut before any request left is charged nothing; on a timeout it is reported as
+  `queue_timeout`. A request in flight is charged as before. A backend that keeps no count is charged 1, as before.
+- *Precision, recorded:* the HTTP adapter counts a request when it hands it to the HTTP client
+  (`requests_sent += 1`, then `post`).
+- *Evidence that the sixth gate's two preempted consults were truly in flight, so they stay charged under this rule:*
+  Ollama's log (`/opt/homebrew/var/log/ollama.log`) has, in the gate's window (02:33:49–02:34:54 PT): 8 POSTs,
+  namely 6 answered with 200 and two that ended with 500 after about 0.2 s (02:34:06 and 02:34:19), when the client
+  closed. That is 8 = warm-up 1 + ledger 7. Their cause was the re-entry and hand-off triggers that (2) removes.
+- *Test:* `test_a_consult_cancelled_before_its_request_left_is_not_charged_one_in_flight_is`.
+
+**Mutations (`mutations17.log`): 5 killed, 1 equivalent.** Killed: own lines citable; retrieval drops the mark;
+arrivals within reach wait; reach never remembered; an unsent cancelled call charged. The survivor, "the cancel
+branch charges even when nothing was sent", is equivalent: it writes a ledger row of 0 calls, which every window
+counts as 0. It is recorded, not hidden.
+
+**For the red team, also:** the §11.15 sampling pin is in a reviewed Modelfile (a derived Ollama tag), not in each
+request, because the OpenAI-compatible endpoint cannot carry `min_p` or `repeat_penalty` and the `Sampling` contract
+does not name them.
+
+**Validation (`validate17.log`, macOS, $0, no model call):**
+- cargo fmt, build, clippy `-D warnings`: clean.
+- Milestone D, correction scenario and `price_reporter_lm` (2/2) scripted runs: PASS.
+- Gate dry runs `g12_1..4`: **4/4 PASS**, with (a), (c), (e) holding. Before the restart, 4, 4, 4 and 5 consults:
+  Vera's lines plus, in one run, the hand-off reply. **No arrival consult in any run**; the hand-off re-entry greeting
+  is gone. After the restart: no walk, 0 greetings.
+- Cognition suite: 828 passed, 3 skipped; 3 failed, all replay tests, as expected after the prompt rule change. The
+  Milestone D cassette and decision log were re-recorded with the scripted stub over loopback (no model) and the
+  price-clerk cassette with `PRICE_REPORTER_RECORD=1`; the replays then PASS (6 + 1 skipped).
+- ruff, strict pyright: clean.

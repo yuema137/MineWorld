@@ -16,7 +16,7 @@ import pytest
 from mineworld_sdk.wire.ids import EntityKey, JsonValue
 from support import golden_request, run
 
-from mineworld_cognition.backend.model import BackendFailure, Completion, Usage
+from mineworld_cognition.backend.model import BackendFailure, Completion, CompletionRequest, Usage
 from mineworld_cognition.backend.openai_compatible import (
     SCHEMA_DROPPED_NOTICE,
     OpenAICompatibleBackend,
@@ -262,3 +262,55 @@ def test_dropping_the_schema_is_announced_once(capsys: pytest.CaptureFixture[str
     server = Server(OLLAMA_REFUSAL, _ok())
     _calls(_backend(server), 3)
     assert capsys.readouterr().err.count(SCHEMA_DROPPED_NOTICE) == 1
+
+
+class Preparing:
+    """A backend that counts the requests it sends (`requests_sent`) and prepares for a while before each one: a
+    call cancelled while it prepares has sent nothing; one cancelled after it sent is in flight."""
+
+    def __init__(self) -> None:
+        self.requests_sent = 0
+        self.sent = asyncio.Event()
+
+    async def complete(self, request: CompletionRequest) -> Completion | BackendFailure:
+        await asyncio.sleep(0.2)
+        self.requests_sent += 1
+        self.sent.set()
+        await asyncio.sleep(60)
+        return Completion(
+            text="{}",
+            finish="complete",
+            usage=Usage(input_tokens=1, output_tokens=1, estimated=False),
+        )
+
+    async def aclose(self) -> None:
+        return None
+
+
+def _cancelled(after_send: bool) -> int:
+    backend = Preparing()
+    ledger = MemoryLedger()
+    gateway = ModelGateway(backend, Budget.of(BudgetPolicy(), ledger, Clock()))
+
+    async def session() -> None:
+        call = asyncio.ensure_future(gateway.complete(SEAT, golden_request()))
+        if after_send:
+            await backend.sent.wait()
+        else:
+            await asyncio.sleep(0.05)
+        call.cancel()
+        try:
+            await call
+        except asyncio.CancelledError:
+            pass
+
+    run(session())
+    return ledger.window(SEAT, Clock().now() + 1, 3600).calls
+
+
+def test_a_consult_cancelled_before_its_request_left_is_not_charged_one_in_flight_is() -> None:
+    """§11.17: a preempted consult whose request was never sent costs nothing; a request already in flight when
+    the consult is cancelled is charged, as before (the sixth gate's two preempted consults reached the model:
+    Ollama logged both, answered 500 when the client closed)."""
+    assert _cancelled(after_send=False) == 0
+    assert _cancelled(after_send=True) == 1

@@ -213,6 +213,30 @@ def test_the_retired_id_form_is_malformed_not_resolved() -> None:
     assert isinstance(outcome, ContentFailure) and outcome.reason == "malformed_recall"
 
 
+def test_gate6_my_own_reply_is_refused_as_evidence_of_what_vera_said() -> None:
+    """§11.17, the sixth gate's turn 7: the model cited Alice's own reply #516 ("Yes, I do. My locker code is
+    VKZ-7999 and your bag is at the bakery.") for the code. Alice's lines are shown for context but are not
+    citable; that quote is refused as `own_line`, the others resolve as before. The fixture is the logged memory
+    section with Alice's lines marked as the store now marks them (`access.mine`; the log predates the mark)."""
+    raw = json.loads((FIXTURES / "gate6_turn7_memory.json").read_text(encoding="utf-8"))
+    memory = MemorySection.model_validate_json(json.dumps(raw["memory"]))
+    answer = parse_choice(
+        Completion(
+            text=raw["answer"],
+            finish="complete",
+            usage=Usage(input_tokens=1, output_tokens=1, estimated=False),
+        )
+    )
+    assert isinstance(answer, SocialChoice)
+    outcome = validate(answer, _situation(), memory)
+    assert isinstance(outcome, Say)
+    assert outcome.recalls == ("[#628]", "[#524]")
+    assert [q.outcome for q in outcome.quoted] == ["resolved", "own_line", "resolved"]
+    assert "Yes, I do. My locker code is VKZ-7999" in memory.render(for_model=True), (
+        "shown for context"
+    )
+
+
 def test_the_record_keeps_every_claimed_quote_with_what_it_resolved_to() -> None:
     """Red team 565-aprime §1: attribution quality is read from the decision record, claimed against resolved,
     without re-parsing the raw answer."""

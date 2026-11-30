@@ -26,7 +26,9 @@ CITATION = re.compile(r"\[#[^\]]*\]")
 DELIMITERS = ("<<<", ">>>")
 WORDS_MAX_BYTES = 480
 
-QuoteOutcome = Literal["resolved", "no_line", "ambiguous"]
+QuoteOutcome = Literal["resolved", "no_line", "ambiguous", "own_line"]
+"""`own_line` (§11.17): the quote is held only by a record of my own act or words, never evidence of what someone
+told me."""
 
 
 class Quoted(CognitionModel):
@@ -229,7 +231,9 @@ def _recalls(
             tokens.setdefault(found[0], None)
             claimed.append(Quoted(quote=quote, resolved=found[0], outcome="resolved"))
         else:
-            outcome: QuoteOutcome = "no_line" if not found else "ambiguous"
+            outcome: QuoteOutcome = (
+                "ambiguous" if found else "own_line" if memory.quotes_my_own(quote) else "no_line"
+            )
             claimed.append(Quoted(quote=quote, resolved=None, outcome=outcome))
     return tuple(tokens), tuple(claimed)
 

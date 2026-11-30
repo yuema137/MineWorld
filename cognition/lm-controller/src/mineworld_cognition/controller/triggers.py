@@ -301,15 +301,23 @@ class Greetings:
     def __init__(self) -> None:
         self.greeted: dict[EntityId, int] = {}
         self._waiting: dict[EntityId, tuple[Trigger, int]] = {}
+        self._reach: set[EntityId] = set()
+        """Who the last observation let me talk to (§11.17): an `arrived` fact for one of them is a step within
+        reach, not someone coming in."""
 
     def arrived(self, trigger: Trigger, at: int) -> None:
-        if trigger.speaker is not None:
+        """Holds the arrival until the person is in reach, unless they already were: presence discloses every
+        position change as `arrived`, and a person already within talking range who shifts, sits or is nudged has
+        not come in (§11.17; the sixth gate greeted Vera after a restart for a 60 mm shift at the counter)."""
+        if trigger.speaker is not None and trigger.speaker not in self._reach:
             self._waiting[trigger.speaker] = (trigger, at)
 
     def offer(self, observation: Observation, pending: Pending, received_at: float) -> None:
-        """Offers the waiting arrivals of the people `observation` lets me talk to now."""
-        for trigger in self.in_reach(talkable(observation), observation.at):
+        """Offers the waiting arrivals of the people `observation` lets me talk to now, and remembers who that is."""
+        reach = talkable(observation)
+        for trigger in self.in_reach(reach, observation.at):
             pending.offer(trigger, observation.at, received_at)
+        self._reach = reach
 
     def in_reach(self, talkable: set[EntityId], now_at: int) -> list[Trigger]:
         """The waiting arrivals of people I may talk to now, marked greeted at `now_at` and no longer waiting."""
