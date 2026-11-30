@@ -283,3 +283,4 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [DEP-162](DEP-162.md) | Cast base colours ship at 1024² (Basis UASTC, RDO 1.0); amends Q-S26-5 and `DEP-160` |
 | [DEP-163](DEP-163.md) | cargo-nextest runs the `core` suite in CI |
 | [DEP-164](DEP-164.md) | The macOS bundle renders through Vulkan (MoltenVK), not Godot's Metal driver |
+| [DEP-165](DEP-165.md) | psutil for test-side process inspection |
