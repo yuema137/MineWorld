@@ -5,7 +5,8 @@
 //!
 //! - 06.2, 14.2, 14.10: the server, started with the page's own command line and matched against the page's
 //!   own lines (the same `...` and `[..]` rules as every console block), then stopped as an operator does.
-//! - 06.3 (Linux and macOS): the 2D client's `--drive=walk`, headless, joined to that server as Ben.
+//! - 06.4 (Linux and macOS): the page's own 2D command (its `--world-key` and `--far-field` included), with
+//!   the server's invite and `--drive=walk`, headless, joined to that server as Ben, in chapter 06's folder.
 //! - 14.3: the page's own shell block (`uv sync`, `uv run mineworld-agent --help`) and its console block.
 //! - 14.4–14.7: the recorded agent session replayed through the real MCP adapter against a real server
 //!   (`clients/agent/tests/test_agent_session.py`).
@@ -23,6 +24,9 @@ use super::cold_start::{Config, Layer};
 use super::command::{self, Rules};
 use super::page::{self, Body, Directive, Family};
 use super::page_run;
+
+/// The chapter 06 step whose first `sh` block joins the world in the 2D client (ON-c1 §4.4).
+const STEP_06_4: &str = "Step 6.4";
 
 /// How long a server may take to print the lines the page shows.
 const SERVE_WITHIN: Duration = Duration::from_secs(120);
@@ -119,23 +123,23 @@ fn chapter_06(config: &Config, outcomes: &mut Vec<Outcome>) {
         (Some(running), Layer::A, Some(godot)) if !cfg!(windows) => {
             let invite = running.invite.clone();
             let address = running.address.clone();
-            timed(outcomes, "substitute 06.3 2D --drive=walk", || {
+            timed(outcomes, "substitute 06.4 2D --drive=walk", || {
                 drive(config, godot, &address, &invite)
             });
         }
         (_, Layer::A, _) if cfg!(windows) => not_covered(
             outcomes,
-            "06.3 on Windows",
+            "06.4 on Windows",
             "mineworld-2d is a bash script; chapter 06 sends Windows readers to clients/2d/README.md",
         ),
         (_, Layer::B, _) => not_covered(
             outcomes,
-            "06.3 from the bundle",
-            "chapter 06's download branch (R-d) does not yet say how a bundle reader joins",
+            "06.4 from the bundle",
+            "the bundle's launcher cannot pass a far field yet (ON-c3, #617)",
         ),
-        (None, _, _) => not_covered(outcomes, "06.3", "the 06.2 server did not start"),
+        (None, _, _) => not_covered(outcomes, "06.4", "the 06.2 server did not start"),
         // A Godot install that failed is a failed substitute, never a gap (red team on #570).
-        (Some(_), Layer::A, None) => timed(outcomes, "substitute 06.3 2D --drive=walk", || {
+        (Some(_), Layer::A, None) => timed(outcomes, "substitute 06.4 2D --drive=walk", || {
             Err(
                 "no Godot was installed for it: the workflow's Godot step failed or named none"
                     .to_owned(),
@@ -443,25 +447,34 @@ fn bounded(mut command: Command, within: Duration) -> Result<(String, i32), Stri
     }
 }
 
-/// 06.3: the page's `./mineworld-2d --server … --invite … --seat ben`, plus `--drive=walk`, in the clone.
+/// 06.4: the page's own first `sh` block of the step, exactly as written — `"$HOME/MineWorld/mineworld-2d"
+/// --server … --invite INVITE --seat ben --world-key=corner-shop --far-field=corner-shop-look/2D` — with
+/// `INVITE` replaced by the 06.2 server's invite and `--drive=walk` appended, run in chapter 06's folder, as
+/// a reader in their second terminal runs it (ON-c1 §4.4, red team F4). Its `--world-key` and `--far-field`
+/// therefore come from the page, never from here.
 fn drive(config: &Config, godot: &Path, address: &str, invite: &str) -> Result<String, String> {
-    let clone = config.clone.as_deref().ok_or("layer a names its clone")?;
+    config.clone.as_deref().ok_or("layer a names its clone")?;
     if address.is_empty() || invite.is_empty() {
         return Err("the 06.2 server printed no join line with an invite".to_owned());
     }
+    let page = operator_shell(&config.guide, "06-play-it", STEP_06_4, Family::Posix)?;
+    let line = page
+        .lines()
+        .map(str::trim)
+        .find(|line| line.contains("mineworld-2d"))
+        .ok_or_else(|| format!("06-play-it {STEP_06_4} has no mineworld-2d line"))?;
+    if !line.contains("INVITE") {
+        return Err(format!(
+            "06-play-it {STEP_06_4}'s command has no INVITE to replace: {line}"
+        ));
+    }
+    let typed = format!("{} --drive=walk", line.replace("INVITE", invite));
+    let folder = config.scratch_root.join("after-06-play-it");
     let mut command = Command::new("bash");
     command
-        .arg("./mineworld-2d")
-        .args([
-            "--server",
-            address,
-            "--invite",
-            invite,
-            "--seat",
-            "ben",
-            "--drive=walk",
-        ])
-        .current_dir(clone)
+        .arg("-c")
+        .arg(&typed)
+        .current_dir(&folder)
         .env("GODOT", godot);
     let (output, code) = bounded(command, DRIVE_WITHIN)?;
     if code == 0
