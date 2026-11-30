@@ -38,12 +38,6 @@ use godot2d::{SLICE_3D_CI, World, passed};
 use serde_json::json;
 use support::{INVITE, SaveDir};
 
-const WORLD: &str = "social-cafe";
-const OBSERVER_SEAT: &str = "wanderer";
-const SITTER_SEAT: &str = "visitor";
-/// A café point the 3D client animates: its pelvis lies behind the point along its facing (§5.4).
-const POINT: &str = "table-2.2";
-
 /// The 3D observer: its printed lines, gathered as they come.
 struct Observer {
     child: Child,
@@ -51,7 +45,7 @@ struct Observer {
 }
 
 impl Observer {
-    fn spawn(server: std::net::SocketAddr, until: &std::path::Path) -> Self {
+    fn spawn(server: std::net::SocketAddr, scene: &Scene, until: &std::path::Path) -> Self {
         let mut child = Command::new(godot3d::imported())
             .args([
                 "--headless",
@@ -63,8 +57,8 @@ impl Observer {
             .arg("--slice-observe")
             .arg("--observe-here")
             .arg(format!("--server={server}"))
-            .arg(format!("--seat={OBSERVER_SEAT}"))
-            .arg(format!("--world-key={WORLD}"))
+            .arg(format!("--seat={}", scene.observer_seat))
+            .arg(format!("--world-key={}", scene.world))
             .arg(format!("--invite={INVITE}"))
             .arg("--nickname=observer-3d")
             .arg("--settings=none")
@@ -160,40 +154,100 @@ fn drawn_in_order(lines: &[String], person: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// AC-34f-1 in Social Café: a café point the 3D client animates.
 #[tokio::test]
 #[ignore = "requires Godot 4.7: cargo test -p mineworld-cli --test client_3d_sit_observer -- --ignored"]
 async fn a_3d_client_draws_another_person_sit_down_and_stand_up() {
-    let pack = format!("{}/../../worlds/{WORLD}", env!("CARGO_MANIFEST_DIR"));
+    seen_sitting(&Scene {
+        world: "social-cafe",
+        observer_seat: "wanderer",
+        sitter_seat: "visitor",
+        point: "table-2.2",
+        walk_into: None,
+    })
+    .await;
+}
+
+/// AC-34f-1 in Lakeside: the observer stands on the pier (nils starts there); the sitter walks in from the
+/// cottages through the lane (the 2D harness's `walk_into`) and sits on the pier bench.
+#[tokio::test]
+#[ignore = "requires Godot 4.7: cargo test -p mineworld-cli --test client_3d_sit_observer -- --ignored"]
+async fn a_3d_client_draws_another_person_sit_down_and_stand_up_on_the_pier() {
+    seen_sitting(&Scene {
+        world: "lakeside",
+        observer_seat: "nils",
+        sitter_seat: "alba",
+        point: "pier-bench.2",
+        walk_into: Some("pier"),
+    })
+    .await;
+}
+
+/// One world's run: who watches, who sits where, and the place the sitter first walks into (if any).
+struct Scene {
+    world: &'static str,
+    observer_seat: &'static str,
+    sitter_seat: &'static str,
+    /// a point the 3D client animates: its pelvis lies behind the point along its facing (§5.4)
+    point: &'static str,
+    walk_into: Option<&'static str>,
+}
+
+async fn seen_sitting(scene: &Scene) {
+    let pack = format!(
+        "{}/../../worlds/{}",
+        env!("CARGO_MANIFEST_DIR"),
+        scene.world
+    );
     let save = SaveDir::new("s34f-sit-observer");
-    let world = World::start(&["server", &pack, "--save", save.path()], None).await;
+    // the repository's pack roots, as an operator gives them: Lakeside requires packs outside the build (ARC-54)
+    let roots: Vec<String> = ["entities", "presentation/mineworld-default"]
+        .iter()
+        .map(|root| format!("{}/../../{root}", env!("CARGO_MANIFEST_DIR")))
+        .collect();
+    let mut served = vec!["server", pack.as_str(), "--save", save.path()];
+    for root in &roots {
+        served.extend(["--packs", root.as_str()]);
+    }
+    let world = World::start(&served, None).await;
 
     let scratch = mineworld_test_support::scratch!(empty "s34f-sit-observer-done");
     let done = scratch.join("done");
-    let observer = Observer::spawn(world.address, &done);
+    let observer = Observer::spawn(world.address, scene, &done);
     observer
         .until("stood ready", |l| {
             l.iter().any(|x| x.starts_with("OBSERVE READY "))
         })
         .await;
 
-    let steps = json!([
-        {"click_sit": POINT},
-        {"await": {"component": "posture-state"}},
-        {"report_posture": true},
-        // stands only once the observer has drawn the sitting-down clip to its end (the test writes the mark)
-        {"after": "drawn-seated"},
-        {"open": "self"},
-        {"choose": {"action_type": "stand"}},
-        {"await": {"component": "posture-state", "present": false}},
-        {"report_posture": true}
-    ]);
-    let world_key = format!("--world-key={WORLD}");
+    let mut steps: Vec<serde_json::Value> = scene
+        .walk_into
+        .map(|tag| json!({"walk_into": tag}))
+        .into_iter()
+        .collect();
+    steps.extend(
+        json!([
+            {"click_sit": scene.point},
+            {"await": {"component": "posture-state"}},
+            {"report_posture": true},
+            // stands only once the observer has drawn the sitting-down clip to its end (the test writes the mark)
+            {"after": "drawn-seated"},
+            {"open": "self"},
+            {"choose": {"action_type": "stand"}},
+            {"await": {"component": "posture-state", "present": false}},
+            {"report_posture": true}
+        ])
+        .as_array()
+        .cloned()
+        .expect("an array"),
+    );
+    let world_key = format!("--world-key={}", scene.world);
     let sync = format!("--sync={}", scratch.to_str().expect("UTF-8"));
     let (drive, _steps) = start(
         world.address,
-        SITTER_SEAT,
+        scene.sitter_seat,
         "s34f-sit-observer-steps",
-        &steps,
+        &serde_json::Value::Array(steps),
         &["--presentation=none", "--settings=none", &world_key, &sync],
     );
     observer
@@ -233,7 +287,7 @@ async fn a_3d_client_draws_another_person_sit_down_and_stand_up() {
         id(&stood[0].1["person"]),
         "the same person sat and stood"
     );
-    assert_eq!(sat[0].1["point"], POINT, "the point the test named");
+    assert_eq!(sat[0].1["point"], scene.point, "the point the test named");
     eprintln!("AC-34f-1 sitter {person}");
     if let Err(step) = drawn_in_order(&printed, &person) {
         panic!("AC-34f-1: {step}");
