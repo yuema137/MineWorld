@@ -751,6 +751,12 @@ msgstr "这里没有什么能做到这件事"
 msgid "reason.target_unavailable"
 msgstr "不可用"
 
+msgid "reason.sit.target_unavailable"
+msgstr "这个座位已经有人了"
+
+msgid "reason.sit.too_far_away"
+msgstr "那个座位太远了"
+
 msgid "reason.unavailable"
 msgstr "做不到"
 
