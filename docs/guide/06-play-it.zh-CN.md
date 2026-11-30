@@ -9,7 +9,8 @@ Ana 和 Cai 照常过他们的一天，Ben 的一天由你来过。
 
 接着用[第 05 章](05-one-shop.zh-CN.md)的 `corner-shop` 文件夹。
 
-跑教程的测试会检查第 6.1 和 6.3 步。第 6.2 和 6.4 步要开窗口，要有人坐在键盘前，所以由你自己检查。
+跑教程的测试会检查第 6.1 和 6.2 步。第 6.3 和 6.4 步要有一个开着的 server、要开窗口、要有人坐在键盘前，
+所以由你自己检查。
 
 ### Step 6.1 — 看看你能玩谁
 
@@ -28,7 +29,32 @@ corner-shop is a valid World Pack.
 
 **你应该看到**这三个 seat。
 
-### Step 6.2 — 把世界开起来
+### Step 6.2 — 给你的世界配上远景
+
+世界总是带着**远景**画出来的：在你能走到的地方之外，地平线上的山、水和城镇。client 从不凭空编一个远景，
+所以你自己做的世界在你选定之前没有远景。你从一小组**设定（setting）**里选一个真实的地方围在你的世界周围，
+每个设定都是一个已经画好、审过的真实地方。Corner Shop 在海边，所以选 `coast`：圣迭戈湾，和示例小镇一样。
+
+**照着做。** 在 `corner-shop` 所在的文件夹里：
+
+```console
+$ mineworld far-field corner-shop --setting coast --into corner-shop-look
+wrote [..]/corner-shop-look/2D and [..]/corner-shop-look/3D: the coast setting (San Diego Bay) around world key corner-shop; open the clients with --world-key=corner-shop --far-field=[..]/corner-shop-look/2D (2D) or [..]/corner-shop-look/3D (3D)
+  reach      2D 60 m, 3D 100 m from the origin; the source world's extent is in SETTING.md (not checked against the world: judge its extremes in the clients)
+```
+
+**你应该看到**它写了两个文件夹，每个 client 一个。每个都是一个小小的 **Presentation Pack**，里面只装着你这个世界的
+远景；里面的 `SETTING.md` 写明这是哪个地方。`mineworld far-field --list` 会列出所有设定。
+
+像检查任何 pack 一样检查 2D 那个：
+
+```console
+$ mineworld packs validate corner-shop-look/2D
+...
+corner-shop-look/2D is a valid presentation-pack.
+```
+
+### Step 6.3 — 把世界开起来
 
 **照着做。** 启动一个 server。server 是一个一直开着的程序：世界在里面不停地跑，玩家连上它就能加入。
 加上 `--town`，没人占着的 seat 就交给那条简单的规则来操控，和 `run` 一样。
@@ -50,35 +76,10 @@ $ mineworld server corner-shop --town
 **你应该看到**有一行以 `[mineworld] invite` 开头。`invite` 后面那一长串就是 invite 码，玩家要用它才能加入。
 最后一行说的是：在有玩家接手之前，三个 seat 都由规则操控。从现在起，世界里的时间和现实一样快。
 
-server 会一直开着，直到你按 Ctrl+C。先别关它，再开一个终端，做下一步。
+server 会一直开着，直到你按 Ctrl+C。先别关它，在同一个文件夹里再开一个终端，做下一步。
 
 不加 `--save` 的话，世界每次都从头开始。想让它两次之间接着跑，就加上 `--save saves/play`，
 和[第 04 章](04-three-people.zh-CN.md#step-45--跑一天并且存下来)里一样。
-
-### Step 6.3 — 给你的世界配上远景
-
-世界总是带着**远景**画出来的：在你能走到的地方之外，地平线上的山、水和城镇。client 从不凭空编一个远景，
-所以你自己做的世界在你选定之前没有远景。你从一小组**设定（setting）**里选一个真实的地方围在你的世界周围，
-每个设定都是一个已经画好、审过的真实地方。Corner Shop 在海边，所以选 `coast`：圣迭戈湾，和示例小镇一样。
-
-**照着做。** 在第二个终端里，在 `corner-shop` 所在的同一个文件夹里：
-
-```console
-$ mineworld far-field corner-shop --setting coast --into corner-shop-look
-wrote [..]/corner-shop-look/2D and [..]/corner-shop-look/3D: the coast setting (San Diego Bay) around world key corner-shop; open the clients with --world-key=corner-shop --far-field=[..]/corner-shop-look/2D (2D) or [..]/corner-shop-look/3D (3D)
-  reach      2D 60 m, 3D 100 m from the origin; the source world's extent is in SETTING.md (not checked against the world: judge its extremes in the clients)
-```
-
-**你应该看到**它写了两个文件夹，每个 client 一个。每个都是一个小小的 **Presentation Pack**，里面只装着你这个世界的
-远景；里面的 `SETTING.md` 写明这是哪个地方。`mineworld far-field --list` 会列出所有设定。
-
-像检查任何 pack 一样检查 2D 那个：
-
-```console
-$ mineworld packs validate corner-shop-look/2D
-...
-corner-shop-look/2D is a valid presentation-pack.
-```
 
 ### Step 6.4 — 以 Ben 的身份走一走
 

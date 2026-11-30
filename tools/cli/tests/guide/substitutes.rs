@@ -3,7 +3,7 @@
 //! is reported under its own name: a substitute never turns a page's operator-only block into a pass. None
 //! starts a language model (INV-S25-6).
 //!
-//! - 06.2, 14.2, 14.10: the server, started with the page's own command line and matched against the page's
+//! - 06.3, 14.2, 14.10: the server, started with the page's own command line and matched against the page's
 //!   own lines (the same `...` and `[..]` rules as every console block), then stopped as an operator does.
 //! - 06.4 (Linux and macOS): the page's own 2D command (its `--world-key` and `--far-field` included), with
 //!   the server's invite and `--drive=walk`, headless, joined to that server as Ben, in chapter 06's folder.
@@ -112,8 +112,8 @@ fn not_covered(outcomes: &mut Vec<Outcome>, name: &str, why: &str) {
 fn chapter_06(config: &Config, outcomes: &mut Vec<Outcome>) {
     let folder = config.scratch_root.join("after-06-play-it");
     let mut server = None;
-    timed(outcomes, "substitute 06.2 serve", || {
-        let block = operator_block(&config.guide, "06-play-it", "Step 6.2")?;
+    timed(outcomes, "substitute 06.3 serve", || {
+        let block = operator_block(&config.guide, "06-play-it", "Step 6.3")?;
         let started = Server::start(&config.binary, &folder, &block)?;
         let detail = started.output.clone();
         server = Some(started);
@@ -137,7 +137,7 @@ fn chapter_06(config: &Config, outcomes: &mut Vec<Outcome>) {
             "06.4 from the bundle",
             "the bundle's launcher cannot pass a far field yet (ON-c3, #617)",
         ),
-        (None, _, _) => not_covered(outcomes, "06.4", "the 06.2 server did not start"),
+        (None, _, _) => not_covered(outcomes, "06.4", "the 06.3 server did not start"),
         // A Godot install that failed is a failed substitute, never a gap (red team on #570).
         (Some(_), Layer::A, None) => timed(outcomes, "substitute 06.4 2D --drive=walk", || {
             Err(
@@ -148,7 +148,7 @@ fn chapter_06(config: &Config, outcomes: &mut Vec<Outcome>) {
         _ => {}
     }
     if let Some(running) = server {
-        timed(outcomes, "06.2 stop (Ctrl+C)", || running.stop());
+        timed(outcomes, "06.3 stop (Ctrl+C)", || running.stop());
     }
 }
 
@@ -449,13 +449,13 @@ fn bounded(mut command: Command, within: Duration) -> Result<(String, i32), Stri
 
 /// 06.4: the page's own first `sh` block of the step, exactly as written — `"$HOME/MineWorld/mineworld-2d"
 /// --server … --invite INVITE --seat ben --world-key=corner-shop --far-field=corner-shop-look/2D` — with
-/// `INVITE` replaced by the 06.2 server's invite and `--drive=walk` appended, run in chapter 06's folder, as
+/// `INVITE` replaced by the 06.3 server's invite and `--drive=walk` appended, run in chapter 06's folder, as
 /// a reader in their second terminal runs it (ON-c1 §4.4, red team F4). Its `--world-key` and `--far-field`
 /// therefore come from the page, never from here.
 fn drive(config: &Config, godot: &Path, address: &str, invite: &str) -> Result<String, String> {
     config.clone.as_deref().ok_or("layer a names its clone")?;
     if address.is_empty() || invite.is_empty() {
-        return Err("the 06.2 server printed no join line with an invite".to_owned());
+        return Err("the 06.3 server printed no join line with an invite".to_owned());
     }
     let page = operator_shell(&config.guide, "06-play-it", STEP_06_4, Family::Posix)?;
     let line = page

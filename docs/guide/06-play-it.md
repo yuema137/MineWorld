@@ -7,8 +7,8 @@ keeps running while you play: Ana and Cai keep their day, and Ben's is yours.
 
 You keep working with the `corner-shop` folder from [chapter 05](05-one-shop.md).
 
-The test that runs this guide checks steps 6.1 and 6.3. Steps 6.2 and 6.4 need a window and a person
-at the keyboard, so you check them yourself.
+The test that runs this guide checks steps 6.1 and 6.2. Steps 6.3 and 6.4 need a running server, a
+window and a person at the keyboard, so you check them yourself.
 
 ### Step 6.1 — See who you can play
 
@@ -27,7 +27,34 @@ corner-shop is a valid World Pack.
 
 **You should see** the three seats.
 
-### Step 6.2 — Host the world
+### Step 6.2 — Give your world a distant view
+
+A world is always drawn with a **distant view**: the hills, the water and the town on the horizon, past
+the places you can walk to. The clients never invent one, so a world you made has none until you choose it.
+You choose which real place surrounds yours from a small set of **settings**, each a real place already
+drawn and checked. Corner Shop sits by the sea, so choose `coast`: San Diego Bay, like the sample town.
+
+**Do this.** In the same folder as `corner-shop`:
+
+```console
+$ mineworld far-field corner-shop --setting coast --into corner-shop-look
+wrote [..]/corner-shop-look/2D and [..]/corner-shop-look/3D: the coast setting (San Diego Bay) around world key corner-shop; open the clients with --world-key=corner-shop --far-field=[..]/corner-shop-look/2D (2D) or [..]/corner-shop-look/3D (3D)
+  reach      2D 60 m, 3D 100 m from the origin; the source world's extent is in SETTING.md (not checked against the world: judge its extremes in the clients)
+```
+
+**You should see** that it wrote two folders, one for each client. Each is a small **Presentation Pack**
+that holds only your world's distant view; `SETTING.md` in it says which place it is.
+`mineworld far-field --list` shows every setting.
+
+Check the 2D one as you would any pack:
+
+```console
+$ mineworld packs validate corner-shop-look/2D
+...
+corner-shop-look/2D is a valid presentation-pack.
+```
+
+### Step 6.3 — Host the world
 
 **Do this.** Start a **server**: the program that keeps the world running and lets players join.
 `--town` lets the simple rule drive every seat that no player holds, as `run` does.
@@ -50,38 +77,11 @@ $ mineworld server corner-shop --town
 **invite**: a player needs it to join. The last line says the rule drives all three seats until a
 player takes one. Time in the world now passes as fast as real time.
 
-The server keeps running until you press Ctrl+C. Leave it running, and open a second terminal for
-the next step.
+The server keeps running until you press Ctrl+C. Leave it running, and open a second terminal in the
+same folder for the next step.
 
 Without `--save`, the world starts again from the beginning each time. To keep it between runs, add
 `--save saves/play`, as in [chapter 04](04-three-people.md#step-45--run-a-day-and-keep-it).
-
-### Step 6.3 — Give your world a distant view
-
-A world is always drawn with a **distant view**: the hills, the water and the town on the horizon, past
-the places you can walk to. The clients never invent one, so a world you made has none until you choose it.
-You choose which real place surrounds yours from a small set of **settings**, each a real place already
-drawn and checked. Corner Shop sits by the sea, so choose `coast`: San Diego Bay, like the sample town.
-
-**Do this.** In the second terminal, in the same folder as `corner-shop`:
-
-```console
-$ mineworld far-field corner-shop --setting coast --into corner-shop-look
-wrote [..]/corner-shop-look/2D and [..]/corner-shop-look/3D: the coast setting (San Diego Bay) around world key corner-shop; open the clients with --world-key=corner-shop --far-field=[..]/corner-shop-look/2D (2D) or [..]/corner-shop-look/3D (3D)
-  reach      2D 60 m, 3D 100 m from the origin; the source world's extent is in SETTING.md (not checked against the world: judge its extremes in the clients)
-```
-
-**You should see** that it wrote two folders, one for each client. Each is a small **Presentation Pack**
-that holds only your world's distant view; `SETTING.md` in it says which place it is.
-`mineworld far-field --list` shows every setting.
-
-Check the 2D one as you would any pack:
-
-```console
-$ mineworld packs validate corner-shop-look/2D
-...
-corner-shop-look/2D is a valid presentation-pack.
-```
 
 ### Step 6.4 — Walk around as Ben
 
