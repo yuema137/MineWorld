@@ -615,15 +615,23 @@ def is_test(command: list[str]) -> bool:
 
 
 def stream(command: list[str]) -> tuple[int, list[str]]:
-    """Echo output as it arrives; retain only failure/status lines for diagnostics."""
+    """Echo output as it arrives; retain only failure/status lines for diagnostics.
+
+    The output is read as bytes and echoed unchanged, and decoded as UTF-8 (undecodable bytes replaced)
+    only to match the lines kept: a text pipe would decode with the locale's code page, cp1252 on the
+    Windows runners, and a test printing Chinese stopped the whole layer with UnicodeDecodeError
+    (nightly 46296821527, clients-windows). `ci_repeat.py` reads its command the same way."""
     process = subprocess.Popen(
         resolved(command), cwd=ROOT, env={**os.environ, **COMMAND_ENVIRONMENT},
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
     )
     lines: list[str] = []
     assert process.stdout is not None
-    for line in process.stdout:
-        print(line, end="", flush=True)
+    for raw in process.stdout:
+        sys.stdout.flush()
+        sys.stdout.buffer.write(raw)
+        sys.stdout.buffer.flush()
+        line = raw.decode("utf-8", errors="replace")
         clean = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", line).rstrip("\r\n")
         if CARGO_RUNNING.match(clean) or TEST_FAILED.match(clean) or NEXTEST_FAILED.match(clean):
             lines.append(clean)
