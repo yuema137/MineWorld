@@ -36,12 +36,30 @@ from mineworld_agent import (
     View,
     WalkToArgs,
 )
+from mineworld_agent.models import AgentModel, json_bytes, render_text
 from mineworld_sdk.wire.frames import Invite
 
 # At most this many acts are tried before the seat gives up.
 ATTEMPTS = 8
 # The variable the seat's grant comes in (the same one `mineworld-agent mcp` reads).
 GRANT = "MINEWORLD_GRANT"
+
+
+class OverCap(Exception):
+    """A result the `mineworld-agent mcp` adapter would refuse for its size (`mcp_server._answer`)."""
+
+
+def checked[R: AgentModel](tool: str, result: R, limit: int) -> R:
+    """The adapter's own result check, applied here without the MCP SDK (red-team review of #631): a result whose
+    structured JSON or text rendering exceeds the byte cap is answered `internal` over MCP, so a world that produces
+    one cannot be played by an outside agent, and A5a fails naming the tool and the size."""
+    structured = json_bytes(result)
+    text = len(render_text(result).encode("utf-8"))
+    if structured > limit or text > limit:
+        raise OverCap(
+            f"the {tool} result is {structured} B as JSON and {text} B as text, over the adapter's cap of {limit} B"
+        )
+    return result
 
 
 def next_act(view: View, handle: str, tried: set[tuple[str, str | None]]) -> tuple[str, Any] | None:
@@ -59,38 +77,49 @@ def next_act(view: View, handle: str, tried: set[tuple[str, str | None]]) -> tup
     return None
 
 
-async def play(server: str, seat: str, state: Path) -> dict[str, Any]:
+async def play(server: str, seat: str, state: Path, limit: int | None = None) -> dict[str, Any]:
+    """Plays the seat. `limit` is the result cap; by default the one `mineworld-agent mcp` applies with the same
+    default configuration (`max_result_bytes`). A test passes a smaller one to show every result is checked."""
     grant = os.environ.get(GRANT)
     if not grant:
         return {"accepted": False, "error": f"no {GRANT} in the environment"}
     config = PlayerConfig(server=server, state_dir=state)
+    limit = config.max_result_bytes if limit is None else limit
     started = time.monotonic()
     attempts: list[dict[str, Any]] = []
     accepted_after: float | None = None
-    async with Player(config, Invite(grant)) as player:
-        joined = await player.join(JoinArgs(seat=seat, nickname="onboarding-check"))
-        handle = joined.handle
-        place = joined.view.me.place.ref if joined.view.me.place is not None else None
-        tried: set[tuple[str, str | None]] = set()
-        while len(attempts) < ATTEMPTS and accepted_after is None:
-            observed = (await player.observe(ObserveArgs(handle=handle))).view
-            if not isinstance(
-                observed, View
-            ):  # a delta; `observe` without `since_view` gives a whole view
-                break
-            chosen = next_act(observed, handle, tried)
-            if chosen is None:
-                break
-            kind, arguments = chosen
-            result = (
-                await player.attempt(arguments)
-                if isinstance(arguments, AttemptArgs)
-                else await player.walk_to(arguments)
+    place: str | None = None
+    try:
+        async with Player(config, Invite(grant)) as player:
+            joined = checked(
+                "join", await player.join(JoinArgs(seat=seat, nickname="onboarding-check")), limit
             )
-            attempts.append({"action_type": kind, "outcome": result.outcome.kind})
-            if result.outcome.kind == "accepted":
-                accepted_after = time.monotonic() - started
-        await player.leave(LeaveArgs(handle=handle))
+            handle = joined.handle
+            place = joined.view.me.place.ref if joined.view.me.place is not None else None
+            tried: set[tuple[str, str | None]] = set()
+            while len(attempts) < ATTEMPTS and accepted_after is None:
+                seen = checked("observe", await player.observe(ObserveArgs(handle=handle)), limit)
+                if not isinstance(
+                    seen.view, View
+                ):  # `observe` without `since_view` gives a whole view
+                    break
+                chosen = next_act(seen.view, handle, tried)
+                if chosen is None:
+                    break
+                kind, arguments = chosen
+                result = checked(
+                    kind,
+                    await player.attempt(arguments)
+                    if isinstance(arguments, AttemptArgs)
+                    else await player.walk_to(arguments),
+                    limit,
+                )
+                attempts.append({"action_type": kind, "outcome": result.outcome.kind})
+                if result.outcome.kind == "accepted":
+                    accepted_after = time.monotonic() - started
+            checked("leave", await player.leave(LeaveArgs(handle=handle)), limit)
+    except OverCap as error:
+        return {"accepted": False, "attempts": attempts, "error": str(error), "place": place}
     return {
         "accepted": accepted_after is not None,
         "attempts": attempts,

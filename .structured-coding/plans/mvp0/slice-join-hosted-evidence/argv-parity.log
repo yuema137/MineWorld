@@ -1,0 +1,78 @@
+== = forms: byte-identical vectors to origin/main ==
+PARITY  old [] == new []
+PARITY  old [--server=127.0.0.1:7989 --invite=T --world-key=market-town --seat=visitor] == new [--server=127.0.0.1:7989 --invite=T --world-key=market-town --seat=visitor]
+PARITY  old [--server=127.0.0.1:7989 --invite=T --world-key=market-town --seat=visitor --nickname=Ann] == new [--server=127.0.0.1:7989 --invite=T --world-key=market-town --seat=visitor --nickname=Ann]
+PARITY  old [--server=127.0.0.1:7989 --invite=T --world-key=market-town --observe --observe-log=/x --watch=10] == new [--server=127.0.0.1:7989 --invite=T --world-key=market-town --observe --observe-log=/x --watch=10]
+PARITY  old [--perf] == new [--perf]
+PARITY  old [--world=lakeside --shots] == new [--world=lakeside --shots]
+PARITY  old [--farfield] == new [--farfield]
+PARITY  old [--market --frames] == new [--market --frames]
+PARITY  old [--world] == new [--world]
+PARITY  old [--world --link] == new [--world --link]
+PARITY  old [--world=lakeside --seat] == new [--world=lakeside --sit-points]
+PARITY  old [--world=market-town --observe --observe-log=/x] == new [--world=market-town --observe --observe-log=/x]
+PARITY  old [--world --street] == new [--world --street]
+
+== SJ: the space forms ==
+--- new: ./mineworld-slice --server 127.0.0.1:7989 --invite T --world-key=market-town --seat visitor
+--path
+/Users/yuema137/mineworld-worktrees/impl-sj/clients/3d-spike
+res://scenes/slice.tscn
+--
+--server=127.0.0.1:PORT
+--invite=T
+--world-key=market-town
+--seat=visitor
+exit 0
+--- new: ./mineworld-slice --server 127.0.0.1:7989 --invite T --world-key=market-town --seat visitor --nickname Ann
+--path
+/Users/yuema137/mineworld-worktrees/impl-sj/clients/3d-spike
+res://scenes/slice.tscn
+--
+--server=127.0.0.1:PORT
+--invite=T
+--world-key=market-town
+--seat=visitor
+--nickname=Ann
+exit 0
+--- new: ./mineworld-slice --server 127.0.0.1:7989 --invite T --world-key=market-town --join-check --join-wait=5
+--headless
+--path
+/Users/yuema137/mineworld-worktrees/impl-sj/clients/3d-spike
+res://scenes/slice.tscn
+--
+--server=127.0.0.1:PORT
+--invite=T
+--world-key=market-town
+--slice-join-check
+--join-wait=5
+--settings=none
+exit 0
+
+== SJ: refusals (exit 2, nothing started) ==
+--- new: ./mineworld-slice --server 127.0.0.1:7989 --world-key=market-town
+error: joining 127.0.0.1:PORT needs the invite its server printed: --invite TOKEN
+exit 2
+--- new: ./mineworld-slice --server=127.0.0.1:7989 --world-key=market-town
+error: joining 127.0.0.1:PORT needs the invite its server printed: --invite TOKEN
+exit 2
+--- new: ./mineworld-slice --world-key=market-town --server 127.0.0.1:7989 --invite T --seat
+error: --seat needs the seat to join as: --seat NAME or --seat=NAME
+       (the sit-point check is --sit-points)
+exit 2
+--- new: ./mineworld-slice --world=lakeside --seat --link
+error: --seat needs the seat to join as: --seat NAME or --seat=NAME
+       (the sit-point check is --sit-points)
+exit 2
+--- new: ./mineworld-slice --server 127.0.0.1:7989 --invite
+error: --invite needs a value: --invite VALUE or --invite=VALUE
+exit 2
+--- new: ./mineworld-slice --server --invite T
+error: --server needs a value: --server VALUE or --server=VALUE
+exit 2
+--- new: ./mineworld-slice --nickname
+error: --nickname needs a value: --nickname VALUE or --nickname=VALUE
+exit 2
+--- new: ./mineworld-slice --join-check
+error: --join-check needs --server ADDR --invite TOKEN, or --world[=<pack>]
+exit 2
