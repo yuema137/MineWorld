@@ -4,6 +4,9 @@
 # Q-S33b-2 (A)); its door onto the lane is on its south wall. Millimetres from the door's frame: x east,
 # y north (docs/CORE_CONCEPTS.md §6.1).
 
+# What people call it (`naming`, `ARC-363`).
+name: The Boathouse
+
 tags:
   - boathouse
   - residential

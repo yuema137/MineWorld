@@ -1,0 +1,9 @@
+[mineworld] Market Town (market-town) — 22 system(s), 11 seat(s)
+[mineworld] created /Users/yuema137/mineworld-worktrees/_scratch/slice-join-hosted/observe/save/world.sqlite: a new world, 229 genesis fact(s) at revision 1
+[world] time scale 12 (from world.yaml)
+[mineworld] listening on http://127.0.0.1:7989 (ws://127.0.0.1:7989/ws), protocol 2
+[mineworld] 48 entities, 22 system(s), seats: alice, bob, carol, dev, erin, felix, grace, hana, ivan, visitor, wanderer
+[mineworld] world instance 0000000018ecbe77913510e855ba0000
+[mineworld] join with: 127.0.0.1:7989 seat=alice invite=<the invite you gave>
+[mineworld] no admin surface (no --admin-token)
+[mineworld] hold 30 s, time scale 12, request budget 10/s burst 20 per seat, 11 seat(s) driven in-server (town: seed 0, cadence 5 wall s)

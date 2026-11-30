@@ -33,6 +33,12 @@ final-status-level = "fail"
 # Reported, never killed: a slow test is information for the weights (ARC-110), not a failure.
 slow-timeout = { period = "300s" }
 
+[[profile.ci.overrides]]
+# The guide's run writes its counts and every block that did not run to stderr, and GUIDE_FORMAT.md §11 item 3
+# requires every CI log to show them, also when the test passes: `success-output = "never"` above hid them.
+filter = "package(mineworld-cli) & binary(=guide) & test(=the_guide_in_this_repository_runs_green)"
+success-output = "immediate"
+
 [profile.ci.junit]
 # target/nextest/ci/junit.xml: every test's own time, the source of ci_shard.py's weights (`--weigh`).
 path = "junit.xml"
