@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+import psutil
 import pytest
 from mineworld_sdk.wire.ids import EntityKey, JsonValue
 from support import request
@@ -133,38 +134,11 @@ def _records(record: Path) -> list[dict[str, Any]]:
 
 
 def _alive(pid: int) -> bool:
-    if sys.platform == "win32":
-        import ctypes
-        from ctypes import wintypes
-
-        # Declared types: without them ctypes returns a HANDLE as a C int, truncating it, and passes it back
-        # truncated (the bug class #633 fixed in scale_harness.py).
-        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
-        kernel32.OpenProcess.restype = wintypes.HANDLE
-        kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
-        kernel32.WaitForSingleObject.restype = wintypes.DWORD
-        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
-        kernel32.CloseHandle.restype = wintypes.BOOL
-        handle = kernel32.OpenProcess(
-            0x00100000 | 0x1000, False, pid
-        )  # SYNCHRONIZE | QUERY_LIMITED
-        if not handle:
-            return False
-        try:
-            return kernel32.WaitForSingleObject(handle, 0) == 0x102  # WAIT_TIMEOUT: still running
-        finally:
-            kernel32.CloseHandle(handle)
+    """Whether `pid` still runs: a zombie nobody has reaped yet is dead (psutil, DEP-165)."""
     try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
+        return psutil.Process(pid).status() != psutil.STATUS_ZOMBIE
+    except psutil.NoSuchProcess:
         return False
-    except PermissionError:
-        return True
-    stat_file = Path(f"/proc/{pid}/stat")
-    if stat_file.exists():  # Linux: a zombie nobody has reaped yet is dead
-        return stat_file.read_text().rsplit(")", 1)[1].split()[0] != "Z"
-    return True
 
 
 def test_no_secret_reaches_the_cli_and_its_directory_is_empty_and_removed(

@@ -17,6 +17,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+import psutil
 import pytest
 
 import assemble
@@ -446,14 +447,18 @@ def test_the_wall_limit_kills_the_agent_and_its_children(
     assert code == -1 and time.monotonic() - started < 30
     child = int((tmp_path / "work" / "child.pid").read_text(encoding="utf-8"))
     deadline = time.monotonic() + 10
-    alive = True
-    while alive and time.monotonic() < deadline:
-        try:
-            os.kill(child, 0)
-            time.sleep(0.1)
-        except ProcessLookupError:
-            alive = False
-    assert not alive, f"the agent's child {child} outlived the wall-clock kill"
+    while _alive(child) and time.monotonic() < deadline:
+        time.sleep(0.1)
+    assert not _alive(child), f"the agent's child {child} outlived the wall-clock kill"
+
+
+def _alive(pid: int) -> bool:
+    """Whether `pid` still runs. A zombie is dead: in CI's toolchain container no init reaps the killed child
+    of an agent the harness itself reaped, so the pid stays in the table as a zombie (psutil, DEP-165)."""
+    try:
+        return psutil.Process(pid).status() != psutil.STATUS_ZOMBIE
+    except psutil.NoSuchProcess:
+        return False
 
 
 @pytest.mark.real_binary
