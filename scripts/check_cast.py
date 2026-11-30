@@ -555,6 +555,13 @@ def sit_failures(gates: object, bounds: Bounds | None = None) -> list[str]:
             failures.append("CC-13 sit_gates: a seat is not an object")
             continue
         s = cast(dict[str, object], seat)
+        if s.get("cut"):
+            # a seat below the body's knee is `cut` for it (operator ruling 2026-11-30, PR S34-f §5.4): taken in one
+            # frame, no clip measured. Re-judged from the recorded numbers: the knee must stand above the seat.
+            knee, height = s.get("knee_height_m"), s.get("height_m")
+            if not (isinstance(knee, (int, float)) and isinstance(height, (int, float)) and knee > height):
+                failures.append(f"CC-13 seat {height}: recorded cut, but the knee height {knee} is not above it")
+            continue
         label = f"seat {s.get('height_m')}/{s.get('depth_m')}/{s.get('set')}"
         clips = s.get("clips")
         fade = cast(dict[str, object], clips).get(SIT_XFADE) if isinstance(clips, dict) else None
@@ -631,6 +638,8 @@ def reference_failures() -> list[tuple[str, str]]:
                         f"{INDEX_3D}: {character}: {detail}",
                     )
                 )
+            for detail in sit_failures(entry.get("sit_gates")):
+                failures.append(("CC-13", f"{INDEX_3D}: {character}: {detail}"))
     return failures
 
 
@@ -674,6 +683,8 @@ def character_failures(path: Path, data: dict[str, object]) -> list[tuple[str, s
                 for detail in stand_failures(cast(dict[str, object], parsed).get("stand_gates")):
                     rule = detail.split(" ")[0] if detail.startswith("CC-") else "CC-11"
                     failures.append((rule, f"{manifest}: {detail}"))
+                for detail in sit_failures(cast(dict[str, object], parsed).get("sit_gates")):
+                    failures.append(("CC-13", f"{manifest}: {detail}"))
     return failures + reference_failures()
 
 
@@ -955,11 +966,19 @@ def self_test() -> int:
     ):
         print("self-test: the cross-fade record should pass a straight knee and fail a sunk foot")
         return 1
+    # a `cut` seat (below the knee): passes with the knee above the seat, fails when the knee is not above it
+    cut_ok = sit_block()
+    cast(list[object], cut_ok["seats"]).append({"height_m": 0.42, "depth_m": 0.5, "cut": True, "knee_height_m": 0.44})
+    cut_bad = sit_block()
+    cast(list[object], cut_bad["seats"]).append({"height_m": 0.46, "depth_m": 0.5, "cut": True, "knee_height_m": 0.44})
+    if sit_failures(cut_ok, bounds) or not any("recorded cut" in f for f in sit_failures(cut_bad, bounds)):
+        print("self-test: a cut seat below the knee should pass, and one above the knee should fail")
+        return 1
     stale_sit = {**sit_block(), "tolerances_sha256": "0" * 64}
     if not sit_failures(stale_sit, bounds) or not sit_failures(None, bounds):
         print("self-test: a sit block under other bounds, or a missing one, should fail")
         return 1
-    print(f"self-test: {len(cases) + 30} cases, all as expected")
+    print(f"self-test: {len(cases) + 32} cases, all as expected")
     return 0
 
 
