@@ -1178,3 +1178,25 @@ goldens regenerated and diff-reviewed; targeted suites (replays, choice incl. th
 `test_the_model_sees_no_token_on_a_line_about_a_person_and_may_not_cite_one`, attributes, openai adapter, config,
 reference, provider scan, model/key, budget, seat, parts, retrieve, home goldens, inspect) 159+10 PASS; correction
 scenario PASS; gate dry run PASS with (a)(c)(e) holding; Milestone D PASS; ruff, strict pyright clean.
+
+**Corrections after the red team's follow-up review of `68afbb58` (shutdown fix PASS, A5 PASS; rerun held for an
+operator ruling on call headroom, finding R1).**
+
+- *Dry runs.* "8/8 PASS … (a)(c)(e) holding" above is imprecise: `the_bounded_live_gate` asserts only the call cap, so
+  all 8 test runs passed, but the rubric's machine checks held in **7 of 8**; in run 8 the budget refused turn 7 (seven
+  consults before the restart: Vera's four lines plus arrivals and Bob's line), so (a), (c), (e) failed there for budget
+  reasons. No orphan error in any of the eight runs.
+- *Scope of the A5 refusal.* An id of a "People I know" line is refused as `forged_recall` **only when it is shown nowhere
+  else** in the prompt; an id that also lies in a shown episode range or is the trigger's own line stays citable (gate 3's
+  exact answer, `#19` inside `[#9-75]` and `#618` the trigger line, would still validate and still fail (e)).
+- `inspect/report.py`: `RecallReport.section` no longer claims to be byte for byte what a consult receives (the prompt
+  omits "People I know" tokens).
+- Harness: `support::cognition::cited` (the "shown" set of (e) and of Milestone D's IC-8) now excludes "People I know"
+  lines, i.e. the `for_model` view the model saw.
+
+**Prepared, not applied (needs an operator ruling on frozen §6): option 1 of R1 — keep Bob out of Alice's range.**
+In `tools/cli/tests/correction_memory.rs::position`, the gate mode would also `hold(&hosting.server, "bob")` from
+genesis (as Dev and Erin are held in the second-seat mode), so Bob never walks into the café and never speaks to Alice;
+other residents still act. A dry-run assertion would pin the phase-1 consults: exactly Vera's four `spoken_to` lines plus
+at most one arrival (`consults_before_restart ≤ 5`), so the live budget is warm-up 1 + 5 + post-restart ≤ 2 = 8 with turn
+7 reachable. Patch kept at `/Users/yuema137/mineworld-worktrees/_scratch/dialogue-b/option1-hold-bob.patch`.

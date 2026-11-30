@@ -265,7 +265,8 @@ class RecallReport(CognitionModel):
     stack: tuple[str, ...]
     stack_source: Source
     section: str
-    """`MemorySection.render()`, byte for byte: what a consult with these inputs receives."""
+    """`MemorySection.render()`, the full render with every token. A consult's prompt shows the same lines, except that
+    "People I know" lines carry no token there (`render(for_model=True)`, DM-20261128-4 A5)."""
     trace: tuple[TraceLine, ...] = ()
 
     def text(self) -> str:
