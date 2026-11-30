@@ -1,6 +1,8 @@
 # LM social layer — the LM Controller speaks; the seat's rule controller keeps walking the routine
 
-## DRAFT — not frozen; implementation not authorized
+## DESIGN FROZEN 2026-11-29 (operator approved in the primary session: every question answered as recommended)
+
+**Ruled 2026-11-29 (operator, primary session):** every question below is answered as recommended.
 
 ```text
 Design revision:        SL-20261129-2 (red-team FREEZE-AFTER-FIXES applied: _reviews/615-20261129.md F1–F8; §8.2)
@@ -16,8 +18,13 @@ Depends on:             #565 (dialogue PR-B) merged — it owns the supervised c
                         merges only after #616's implementation PR
 Start condition:        this design FROZEN by the operator (questions Q-SL1 … Q-SL6 answered) AND #565 merged
 Execution contract:     §9 (filled at freeze)
-Lifecycle:              DRAFT
+Lifecycle:              DESIGN FROZEN 2026-11-29 (Q-SL1 … Q-SL6 as recommended; operator: "几个问题都按照你的推荐来就行了，不用问我")
 ```
+
+**Freeze notes (2026-11-29, primary).** Red-team re-check FREEZE-READY (`_reviews/615-20261129.md` addendum). Bounded
+additions carried into implementation: (1) AT-SL12 gains a per-resident clause — every resident with ≥ 3 lines in
+the rule-only baseline has ≥ 1 line in layered mode — beside the 0.5× floor; (2) the live trial reports the
+layered/baseline ratio without pass/fail, since the scripted backend over-talks and proves plumbing, not live quietness.
 
 **What this design does, in one paragraph.** In the 2026-11-29 trial, all ten Market Town residents were assigned to
 the LM Controller and the town stood still: an LM seat walks only when the model answers `go`, and while the LM
