@@ -57,15 +57,15 @@ fn walk(setting: &Value, source: &Value, path: &str, note: &str) -> Option<Strin
         });
     }
     // every slot unplaced, whatever the source's
-    if let Some(slot) = path.strip_prefix("/skyline/slots/") {
-        if !slot.contains('/') {
-            return (setting != &serde_json::json!({"state": "unplaced"}))
-                .then(|| format!("{path}: {setting} is not unplaced"));
-        }
+    if let Some(slot) = path.strip_prefix("/skyline/slots/")
+        && !slot.contains('/')
+    {
+        return (setting != &serde_json::json!({"state": "unplaced"}))
+            .then(|| format!("{path}: {setting} is not unplaced"));
     }
     match (setting, source) {
         (Value::Object(ours), Value::Object(theirs)) => {
-            for key in theirs.keys().filter(|key| !ours.contains_key(*key)) {
+            if let Some(key) = theirs.keys().find(|key| !ours.contains_key(*key)) {
                 return Some(format!("{path}/{key}: missing from the setting"));
             }
             for (key, value) in ours {
@@ -163,11 +163,14 @@ fn each_setting_is_its_reviewed_source_but_for_scope_note_and_slots() {
     }
 }
 
+/// A change planted in a setting, and the field the check must name for it.
+type Mutation = (&'static str, fn(&mut Value));
+
 #[test]
 fn the_drift_check_names_every_other_difference() {
     let (ours, theirs) = pair("coast", "social-cafe", "3D");
     assert_eq!(drift(&ours, &theirs, "coast"), None);
-    let cases: [(&str, fn(&mut Value)); 6] = [
+    let cases: [Mutation; 6] = [
         ("/datum_m", |field| field["datum_m"] = serde_json::json!(19)),
         ("/terrain_silhouettes/1/profile/1/height_m", |field| {
             field["terrain_silhouettes"][1]["profile"][1]["height_m"] = serde_json::json!(252);
