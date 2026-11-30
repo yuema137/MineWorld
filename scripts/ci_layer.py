@@ -28,6 +28,8 @@ command's exit status. Nothing is retried and no failure is ignored (ARC-48).
                                                    a pull request's impact selection (scripts/ci_impact.py,
                                                    ARC-154's note of 2026-11-27): `-p` per selected package
     python3 scripts/ci_layer.py python --areas A,B  the `python` layer over those areas only (impact)
+    python3 scripts/ci_layer.py python --shard K/N  shard K of N of the full `python` layer (#611;
+                                                   scripts/ci_python_shard.py says which units)
     python3 scripts/ci_layer.py <layer> <layer>...  several layers in order; the first failure stops them
                                                    (macOS's two jobs, ARC-110)
     python3 scripts/ci_layer.py --list <layer> [--shard K/N]
@@ -54,6 +56,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import ci_archive  # noqa: E402
+import ci_python_shard  # noqa: E402  (the shards of `python`, #611)
 import ci_results  # noqa: E402
 import ci_shard  # noqa: E402  (beside this script; the shards of `core`, ARC-110)
 
@@ -416,6 +419,23 @@ def python_commands(areas: set[str] | None) -> list[list[str]]:
     ]
 
 
+def python_shard_commands(shard: str) -> list[list[str]]:
+    """Shard K of N of the full `python` layer (#611; scripts/ci_python_shard.py places the units): shard 1
+    runs the static checks (the others only `uv sync --locked`, their first), every shard builds the binary when a command it holds needs it, runs its units,
+    and closes with the scratch check."""
+    indices, count = ci_shard.parse_shard(shard)
+    lm, others = ci_python_shard.shard_commands(PYTHON_AREA_COMMANDS, ROOT, indices, count)
+    no_binary = {tuple(command) for area, command in PYTHON_AREA_COMMANDS if area in PYTHON_NO_BINARY}
+    needs_binary = bool(lm) or any(tuple(command) not in no_binary for command in others)
+    return [
+        *(PYTHON_STATIC if 1 in indices else [PYTHON_STATIC[0]]),
+        *([["cargo", "build", "-p", "mineworld-cli"]] if needs_binary else []),
+        *lm,
+        *others,
+        [sys.executable, "scripts/check_scratch.py", "left", "--target-dir", "target"],
+    ]
+
+
 LAYERS["python"] = python_commands(None)
 # IC-7 (S10 P7): a copy of the checkout without `cognition/lm-controller/` and its workspace line still
 # syncs, builds and passes — the SDK, the agent library, and the whole Rust workspace, Milestone D's
@@ -580,7 +600,9 @@ def result(layer: str, line: str) -> None:
 # (ARC-149): shard K builds its targets, then samples its tests twice through ci_repeat.py.
 # `clients` shards its Godot test targets by ci_godot.py's GODOT_WEIGHTS (the nightly's Linux jobs, which
 # outran 75 minutes unsharded beside the probes); its build, coverage and scratch checks run in every shard.
-SHARDABLE = {"core", "core-repeat", "clients"}
+# `python` shards its area commands and lm-controller's test files by ci_python_shard.py's weights (#611: one
+# Windows job outran 75 minutes).
+SHARDABLE = {"core", "core-repeat", "clients", "python"}
 GODOT_TESTS_COMMAND = ["python3", "scripts/ci_godot.py", "tests"]
 
 
@@ -611,6 +633,8 @@ def commands_of(layer: str, shard: str | None, archive: Path | None = None, sele
         shard = "1/1"
     if shard is None:
         return LAYERS[layer]
+    if layer == "python":
+        return python_shard_commands(shard)
     if layer == "clients":
         return [[*command, "--shard", shard] if command == GODOT_TESTS_COMMAND else command
                 for command in LAYERS[layer]]

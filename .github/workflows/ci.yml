@@ -684,8 +684,11 @@ jobs:
   # (rust-toolchain.toml) and uv (DEP-26) on the runner, and Python from uv, at the floor
   # `requires-python` declares (ARC-48's note of 2026-10-08). macOS installs them the same way as Windows;
   # it ran inside `test-macos (b)` until the ARC-110 re-weigh note of 2026-10-21.
+  # Three shards per platform (#611): one job ran out its 75 minutes on Windows (lm-controller alone took
+  # 3 772 s in run 46100024262); scripts/ci_python_shard.py spreads the area commands and lm-controller's
+  # test files by measured weight, about 1 600 Linux seconds of tests per shard.
   python:
-    name: python (${{ matrix.os }}, ${{ matrix.layer }})
+    name: python (${{ matrix.os }}, ${{ matrix.shard }})
     needs: changes
     if: >-
       needs.changes.outputs.code == 'true' && needs.changes.outputs.mode == 'full' && (
@@ -699,7 +702,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-2025, macos-26]
-        layer: [python]
+        shard: [1/3, 2/3, 3/3]
     runs-on: ${{ matrix.os }}
     # 75 (S10 P7, D-P7-10): Milestone D adds two 100-simulated-day tests (the store bound and the fallback
     # bound), about 10 minutes each on windows-2025; with them the cognition suite alone took 38 minutes (run 39009565380:
@@ -713,19 +716,20 @@ jobs:
       - if: runner.os == 'Linux'
         uses: ./.github/actions/layer
         with:
-          layer: ${{ matrix.layer }}
+          layer: python
+          shard: ${{ matrix.shard }}
       - if: runner.os != 'Linux'
         uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
         with:
           version: "0.12.5"
           python-version: "3.12"
           enable-cache: false
-      - if: runner.os != 'Linux' && matrix.layer == 'python'
+      - if: runner.os != 'Linux'
         name: Install the pinned Rust toolchain (rust-toolchain.toml)
         run: rustup toolchain install
       - if: runner.os != 'Linux'
-        name: Run layer ${{ matrix.layer }}
-        run: uv run --locked python scripts/ci_layer.py ${{ matrix.layer }}
+        name: Run layer python shard ${{ matrix.shard }}
+        run: uv run --locked python scripts/ci_layer.py python --shard ${{ matrix.shard }}
 
   # IC-7 (S10 P7, step-17 §3.16.1): the LM controller is removable by deletion. A copy of the checkout
   # without cognition/lm-controller/ and its uv workspace line syncs, builds and passes the SDK's, the
