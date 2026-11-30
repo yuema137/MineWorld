@@ -281,9 +281,21 @@ pub struct Run {
     pub logged_before: usize,
     pub observations: Vec<(String, Value)>,
     pub stopped_at: Option<usize>,
+    /// Whether a cognition process announced that it dropped the output schema (§11.15): the run was then
+    /// unconstrained, which the live gate does not certify.
+    pub schema_dropped: bool,
 }
 
+/// The notice `backend/openai_compatible.py` prints once when a server refuses the output schema
+/// (`SCHEMA_DROPPED_NOTICE`).
+pub const SCHEMA_DROPPED: &str = "structured output dropped";
+
 impl Run {
+    /// Records whether this cognition process dropped the output schema, from its output.
+    pub fn saw_schema_drop(&mut self, output: &[String]) {
+        self.schema_dropped |= output.iter().any(|line| line.contains(SCHEMA_DROPPED));
+    }
+
     pub fn note(&mut self, what: &str, value: Value) {
         println!("[correction] {what}: {value}");
         self.observations.push((what.to_owned(), value));

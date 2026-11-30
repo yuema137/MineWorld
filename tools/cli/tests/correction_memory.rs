@@ -35,8 +35,10 @@
 //! ```
 //!
 //! `MINEWORLD_CORRECTION_GATE_BASE_URL` and `MINEWORLD_CORRECTION_GATE_MODEL` override the local binding
-//! (`http://127.0.0.1:11434/v1`, `qwen3.5:4b-q4_K_M`: the same weights in a build Ollama can grammar-constrain,
-//! §11.14); `MINEWORLD_CORRECTION_GATE_DRY=1` runs the same harness, gate
+//! (`http://127.0.0.1:11434/v1`, `qwen3.5:4b-q4_K_M-mwgate`: the same Qwen3.5-4B model, its Q4_K_M GGUF build,
+//! which Ollama can grammar-constrain, with the first build's sampling defaults pinned by
+//! `cognition/lm-controller/tests/fixtures/ollama/qwen3.5-4b-q4km-gate.Modelfile`, §11.14 and §11.15);
+//! `MINEWORLD_CORRECTION_GATE_DRY=1` runs the same harness, gate
 //! configuration and evidence with the scripted model instead (no warm-up, no model call).
 
 mod correction;
@@ -177,6 +179,7 @@ async fn position(mode: &Mode) -> (Run, Hosting, Positioned) {
         logged_before: 0,
         observations: Vec::new(),
         stopped_at: None,
+        schema_dropped: false,
         directory,
     };
     run.note(
@@ -263,6 +266,7 @@ async fn before_the_restart(mode: &Mode, run: &mut Run, hosting: Hosting, people
         agent.leave();
     }
     cognition.stop();
+    run.saw_schema_drop(&cognition.output());
     if let Some(bob) = bob {
         leave(bob).await;
     }
@@ -327,6 +331,7 @@ async fn after_the_restart(
     };
     run.turn(&hosting.server, &mut player, LAST).await;
     cognition.stop();
+    run.saw_schema_drop(&cognition.output());
     if let Some(bob) = bob {
         leave(bob).await;
     }
@@ -589,7 +594,7 @@ async fn the_bounded_live_gate() {
             base_url: std::env::var("MINEWORLD_CORRECTION_GATE_BASE_URL")
                 .unwrap_or_else(|_| "http://127.0.0.1:11434/v1".to_owned()),
             model: std::env::var("MINEWORLD_CORRECTION_GATE_MODEL")
-                .unwrap_or_else(|_| "qwen3.5:4b-q4_K_M".to_owned()),
+                .unwrap_or_else(|_| "qwen3.5:4b-q4_K_M-mwgate".to_owned()),
         }
     };
     let started = Instant::now();
@@ -605,6 +610,7 @@ async fn the_bounded_live_gate() {
             "attempts": consult["record"]["attempts"] })).collect::<Vec<_>>(),
         "other_resident_actions": if run.turns.len() == 5 { others_acted(&run, &facts) } else { 0 },
         "run_wall_s": started.elapsed().as_secs(),
+        "schema_dropped": run.schema_dropped,
     });
     write_evidence(&run, &out, &checks, calls);
     for (check, holds, detail) in &checks {
@@ -635,5 +641,11 @@ async fn the_bounded_live_gate() {
         refused.is_empty(),
         "GATE FAILED ON BUDGET: the ledger refused {} consult(s) past its ceiling: {refused:?}",
         refused.len()
+    );
+    // §11.15 (red team 565-g6 §2b): the gate certifies grammar-constrained output; a session that dropped the
+    // schema ran unconstrained, which is what failed the fifth gate.
+    assert!(
+        !run.schema_dropped,
+        "GATE FAILED: a cognition process dropped the output schema and ran unconstrained"
     );
 }

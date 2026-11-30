@@ -114,6 +114,7 @@ class ModelGateway:
             limit = min(limit, timeout_s)
         budget.reservations.hold(seat, held)
         started: int | None = None
+        before = requests_begun(self._backend)
         try:
             async with asyncio.timeout(limit) as bound:
                 async with budget.limiter:
@@ -121,10 +122,11 @@ class ModelGateway:
                     started = budget.clock.now()
                     answer = await self._backend.complete(request)
         except TimeoutError:
-            answer = BackendFailure(reason="timeout")
+            answer = BackendFailure(reason="timeout", requests=_cut(self._backend, before))
         except asyncio.CancelledError:
             if started is not None:
-                budget.ledger.charge(seat, started, calls=1, tokens=0, estimated=False)
+                cut = _cut(self._backend, before)
+                budget.ledger.charge(seat, started, calls=cut, tokens=0, estimated=False)
             raise
         finally:
             budget.reservations.release(seat, held)
@@ -154,6 +156,24 @@ class ModelGateway:
 
     def __repr__(self) -> str:
         return f"ModelGateway({self._backend!r})"
+
+
+def requests_begun(backend: object) -> int | None:
+    """A backend's running count of requests begun (`requests_sent`), when it keeps one: the HTTP adapter does, and
+    the recording wrapper forwards it. `None` for a backend that sends one request per call."""
+    sent = getattr(backend, "requests_sent", None)
+    return sent if isinstance(sent, int) else None
+
+
+def _cut(backend: object, before: int | None) -> int:
+    """What a call cut by a timeout or a cancellation is charged: the requests the backend began during it, at
+    least 1 and at most 2 (red team 565-g6 §2b: a cut repeat without the schema is charged as two). With two calls
+    in flight on one backend the difference can include the other's request: an over-charge, never an
+    under-charge."""
+    after = requests_begun(backend)
+    if before is None or after is None:
+        return 1
+    return min(2, max(1, after - before))
 
 
 def _still_open(bound: asyncio.Timeout) -> None:

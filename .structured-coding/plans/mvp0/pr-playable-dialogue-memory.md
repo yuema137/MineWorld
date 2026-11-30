@@ -1577,7 +1577,8 @@ or 400 that names structured output, retry that one call once without the schema
 session; the extra call is charged and counts against the ledger. `max_calls` stays 1, `CALL_CAP` stays 8. Every
 other frozen §6 bound is unchanged.
 
-**§6 model binding: same weights, different quantization.** `qwen3.5:4b` (Ollama tag; quantization `nvfp4`,
+**§6 model binding: the same Qwen3.5-4B model, a Q4_K_M GGUF build (the old tag is nvfp4)** (wording per red team
+565-g6 §1; the gate binds the pinned tag of §11.15). `qwen3.5:4b` (Ollama tag; quantization `nvfp4`,
 architecture `qwen3_5`, engine without grammar support) is replaced by **`qwen3.5:4b-q4_K_M`** (Ollama library tag,
 pulled 2026-11-30, id `d8b0f5e9760c`, 3.3 GB; quantization `Q4_K_M`, architecture `qwen35`, served by the llama.cpp
 runner, which honours `format`). Recorded honestly: `ollama show` reports 4.2 B parameters for the new build against
@@ -1636,3 +1637,34 @@ Planted mutations: **5/5 killed** (`mutations_fallback.log`). A hosted backend w
 **Validation (macOS, $0; `validate14.log`).** cargo fmt, build, clippy `-D warnings`: clean. Milestone D scripted
 PASS; correction scenario PASS; `price_reporter_lm` PASS (2/2); cognition suite **824 passed, 3 skipped**; ruff,
 strict pyright clean; gate dry runs `g10_1..4` **4/4 PASS**, (a), (c), (e) holding in each. Remote CI not run.
+
+### 11.15 Red-team follow-ups on `41263cc7` (PASS, `_reviews/565-g6-20261130.md`) applied before the sixth gate
+
+- **Parameter gap explained (red team):** the Q4_K_M build lists 4.2 B plus a separate 333.51 M vision projector, about
+  4.5 B, which is the count the nvfp4 build reports. Same model.
+- **Sampling pinned.** `ollama show --parameters`: the nvfp4 build sets top_k 20, top_p 0.95, min_p 0, presence 1.5,
+  repeat 1, temperature 1; the Q4_K_M build lists no `min_p` or `repeat_penalty`, so the engine's defaults would apply.
+  The OpenAI-compatible endpoint the controller uses carries temperature, seed and the output limit per request, but
+  cannot carry `min_p` or `repeat_penalty`, and the `Sampling` contract does not name them. They are therefore pinned
+  in a reviewed Modelfile (`cognition/lm-controller/tests/fixtures/ollama/qwen3.5-4b-q4km-gate.Modelfile`):
+  `FROM qwen3.5:4b-q4_K_M`, the nvfp4 build's six lines stated explicitly. Built locally as
+  **`qwen3.5:4b-q4_K_M-mwgate`** (id `06dfb72c7196`; base `qwen3.5:4b-q4_K_M` id `d8b0f5e9760c`). It is the gate's
+  default model. Temperature (0.7), seed and 256 tokens still come from each request.
+- **Schema drop visible, gate fails on it (MEDIUM).** The adapter prints `SCHEMA_DROPPED_NOTICE` ("[cognition]
+  structured output dropped: …") once to stderr when it drops the schema. The harness reads each cognition process's
+  output after its stop (`Run::saw_schema_drop`), records `schema_dropped` in the evidence and fails with "GATE
+  FAILED: a cognition process dropped the output schema and ran unconstrained".
+- **Cut repeat charged as two (LOW).** The adapter counts every request it begins (`requests_sent`), and the
+  recording wrapper forwards the count. On a timeout or a cancellation the gateway charges the requests begun during
+  the call (`gateway._cut`: at least 1, at most 2). With two calls in flight it can over-charge, never under-charge.
+  Tests: a repeat cut by the bound → charged 2; one cut by a stop → charged 2; the notice is printed once.
+  Fallback mutations: **8/8 killed** (`mutations_fallback2.log`: the five earlier plus a cut repeat charged one, no
+  notice, and the count not kept).
+- **Gate run conditions.** It runs in a quiet window: it waits until the 1-minute load average stays below 8 for two
+  minutes, and asks the coordinator if that does not happen within two hours. The evidence records the load averages
+  before and after and the latency of every call (cassette `meta.latency_ms`, turn walls in `run.log`). The 20 s
+  per-reply bound is unchanged. After the gate, one latency probe is taken at whatever load the machine then has.
+- Validation (`validate15.log`): cargo fmt, build, clippy clean; Milestone D, correction scenario, `price_reporter_lm`
+  PASS; gate dry runs `g11_1..4` **4/4 PASS** with (a), (c), (e) holding; cognition suite 826 passed, 3 skipped, 1
+  failed: the provider scan caught "OpenAI-compatible" in a new `gateway.py` docstring, which was reworded ("the HTTP
+  adapter"); the scan and the fallback tests then PASS (14); ruff, pyright clean.

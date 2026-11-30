@@ -21,6 +21,7 @@ the integer of a delta-seconds `Retry-After` (pr-s10-p6 F-P6-2).
 from __future__ import annotations
 
 import json
+import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
 
@@ -116,6 +117,9 @@ def _parse(payload: JsonValue, request: CompletionRequest) -> Completion | Backe
     return Completion(text=content, finish=finish, usage=counted)
 
 
+SCHEMA_DROPPED_NOTICE = "[cognition] structured output dropped: the server refused the output schema, so this session asks without it"
+"""Printed once per backend when the schema is dropped (red team 565-g6 §2b): an unconstrained session must be
+visible, and the live gate fails on it (`correction_memory.rs`)."""
 SCHEMA_REFUSED_STATUS = frozenset({400, 501})
 SCHEMA_WORDS = ("structured output", "response_format", "json_schema")
 """What a refusal must name to count as "this server cannot constrain output" (§11.13 item 4): Ollama answers 501
@@ -162,6 +166,9 @@ class OpenAICompatibleBackend:
             follow_redirects=False,
             transport=transport,
         )
+        self.requests_sent = 0
+        """Every request this backend has begun to send, for the gateway's charge of a call cut mid-flight
+        (`gateway.requests_begun`; red team 565-g6 §2b): never fewer than were sent."""
 
     async def complete(self, request: CompletionRequest) -> Completion | BackendFailure:
         first = await self._send(request)
@@ -169,6 +176,7 @@ class OpenAICompatibleBackend:
             return first
         # The server cannot constrain output: once more without the schema, and never send it again this session.
         self._config = self._config.model_copy(update={"structured_output": "none"})
+        print(SCHEMA_DROPPED_NOTICE, file=sys.stderr, flush=True)
         second = await self._send(request)
         if isinstance(second, _SchemaRefused):
             second = BackendFailure(reason="http_status", status=second.status)
@@ -178,6 +186,7 @@ class OpenAICompatibleBackend:
         self, request: CompletionRequest
     ) -> Completion | BackendFailure | _SchemaRefused:
         content = json.dumps(request_body(self._config, request), ensure_ascii=False).encode()
+        self.requests_sent += 1
         try:
             response = await self._client.post(self._url, content=content)
         except httpx2.TimeoutException:
