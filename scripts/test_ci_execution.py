@@ -113,6 +113,23 @@ class ExecutionTests(unittest.TestCase):
                         tested += [ci_shard.DOC] if "--doc" in command else []
         self.assertEqual(sorted(tested), sorted(units))
 
+    def test_a_cargo_cache_restores_only_its_own_layer(self):
+        """#655 review: `native-<os>-core-` prefix-matched `native-<os>-core-archive-<hash>`, so a shard restored the
+        archive job's cache. The layer name ends at `@`, which no layer name holds: every Cargo cache key is
+        `<prefix>@<hash>` and its restore key is exactly `<prefix>@`."""
+        names = [".github/actions/layer/action.yml", ".github/actions/native/action.yml", ".github/workflows/cold-start.yml"]
+        for name in names:
+            text = (ci_layer.ROOT / name).read_text(encoding="utf-8")
+            keys = re.findall(r"^\s+key: ((?:cargo|native)-.*)$", text, re.MULTILINE)
+            restores = re.findall(r"^\s+restore-keys: ((?:cargo|native)-.*)$", text, re.MULTILINE)
+            self.assertTrue(keys, name)
+            self.assertEqual(len(keys), len(restores), name)
+            for key, restore in zip(keys, restores, strict=True):
+                self.assertTrue(restore.endswith("@"), (name, restore))
+                self.assertEqual(key[: len(restore)], restore, (name, key))
+                self.assertNotIn("@", restore[:-1], (name, restore))
+        self.assertTrue(all("@" not in layer for layer in ci_layer.LAYERS))
+
     def test_archive_has_no_regular_cargo_build(self):
         commands = ci_shard.commands(
             [ci_shard.LIB_BINS, "x", "launcher", ci_shard.DOC], archive=Path("a")
