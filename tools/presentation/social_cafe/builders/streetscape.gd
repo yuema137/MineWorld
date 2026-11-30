@@ -354,11 +354,12 @@ static func _part_bounds(set: Node3D, part: String) -> AABB:
 ## (`sit-points`, 600 mm apart, 260 mm in front of the box; S34-c). The drawn bench is the station's furnishing
 ## piece (`StationPieces.bench_row`: slatted seat, back, iron standards) built to the solid's length and depth,
 ## its back on the side its sit points face away from, its seat at BENCH_SEAT_M. The collider is the solid.
-## Its standards and armrests (coordinator decision D-s4-2, 2026-11-30) stand where the sitters' hands and feet
+## Its standards and armrests (coordinator decisions D-s4-2, 2026-11-30) stand where the sitters' hands and feet
 ## do not go: of the piece's own end positions and the points halfway between neighbouring sitters, a standard (the
 ## iron leg) only where every sitter's feet zone leaves room for it, and an armrest and back post on it only where
-## every sitter's hands zone does -- the zones the recorded sitting clips are measured to sweep on every body at this
-## seat height (`sit_zones.json`, `cast.py sit-gates --zones --write`; [method _layout]). No position is typed.
+## every sitter's hands zone does -- the zones the recorded seated loop is measured to hold on every body at this
+## seat height (`sit_zones.json`, `cast.py sit-gates --zones --write`; [method _layout]); where no standard is clear,
+## the two end standards and no armrest (D-s4-2 (b)). No position is typed.
 const BENCHES := [
 	[[-19400, -150, -17500, 550, 840], 180000, [[-19050, -410], [-18450, -410], [-17850, -410]]],
 	[[-7400, -10350, -5500, -9650, 840], 0, [[-7050, -9390], [-6450, -9390], [-5850, -9390]]],
@@ -424,11 +425,14 @@ static func _reach_over(bands: Dictionary, band: float, span: Vector2) -> float:
 
 
 ## One street bench's standards and armrests ([constant BENCHES] row `b`), x along the piece from its middle:
-## {standards, arms, clear}. The candidates are the piece's end positions (`StationPieces.END_INSET` in from its ends)
-## and the points halfway between neighbouring sitters (their `at`s along the bench); a candidate is a standard where
-## it is clear of every sitter's feet zone by half the standard's width, and carries an armrest where it is clear of
-## every sitter's hands zone by half the armrest's width. `clear`: the least margin left (metres), negative when a
-## bench has no standard at all or the zones are not measured -- the export's SCALE row refuses it.
+## {standards, arms, clear, fallback}. The candidates are the piece's end positions (`StationPieces.END_INSET` in from
+## its ends) and the points halfway between neighbouring sitters (their `at`s along the bench); a candidate is a
+## standard where it is clear of every sitter's feet zone by half the standard's width, and carries an armrest where
+## it is clear of every sitter's hands zone by half the armrest's width. Where no candidate is clear of the feet zone,
+## the bench stands on its two end standards with no armrest (coordinator decision 2026-11-30, D-s4-2 (b);
+## `fallback` true): the no-clipping gate over the played clips (S34-f §5.7 item 4) then judges what the sitters'
+## feet meet. `clear`: the least margin the zone-placed parts leave (metres; INF when none was placed by the zones),
+## negative only when the zones are not measured -- the export's SCALE row refuses that.
 static func _layout(b: Array) -> Dictionary:
 	var box: Array = b[0]
 	var lo := MineWorldSpace.to_3d({"x": box[0], "y": box[1]})
@@ -450,7 +454,7 @@ static func _layout(b: Array) -> Dictionary:
 	cands.append(ends[1])
 	var z := _zones()
 	if z.is_empty():
-		return {"standards": ends, "arms": [], "clear": -1.0}
+		return {"standards": ends, "arms": [], "clear": -1.0, "fallback": true}
 	var standards: Array = []
 	var arms: Array = []
 	var clear := INF
@@ -468,16 +472,20 @@ static func _layout(b: Array) -> Dictionary:
 			arms.append(x)
 			clear = minf(clear, arm_room)
 	if standards.is_empty():
-		return {"standards": ends, "arms": [], "clear": -1.0}
-	return {"standards": standards, "arms": arms, "clear": clear}
+		return {"standards": ends, "arms": [], "clear": INF, "fallback": true}
+	return {"standards": standards, "arms": arms, "clear": clear, "fallback": false}
 
 
-## The least room any street bench's standards and armrests leave the sitters' zones (metres; [method _layout]):
-## the export's SCALE row, which refuses a bench with no standard clear of its sitters, or unmeasured zones.
+## The least room any street bench's zone-placed standards and armrests leave the sitters' zones (metres; [method
+## _layout]): the export's SCALE row, which refuses unmeasured zones. A bench on its end standards (D-s4-2 (b)) adds
+## nothing here; it is printed, and item 4 judges it.
 static func bench_clearance() -> float:
 	var least := INF
 	for b: Array in BENCHES:
-		least = minf(least, float(_layout(b)["clear"]))
+		var lay := _layout(b)
+		if lay["fallback"]:
+			print("streetscape: a street bench stands on its end standards %s with no armrest: no standard position is clear of the sitters' measured feet zone (D-s4-2 (b))" % [lay["standards"]])
+		least = minf(least, float(lay["clear"]))
 	return least
 
 
