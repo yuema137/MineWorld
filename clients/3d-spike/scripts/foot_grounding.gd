@@ -60,6 +60,9 @@ var body_speed := 0.0:
 		if absf(v - body_speed) > 1e-4 and _limit != null:
 			(_limit as LimitAngularVelocityModifier3D).reset()
 		body_speed = v
+## False while the animation itself moves the legs of a body that stays put (a seat transition, `Human.sit_on`):
+## like a body in motion, last frame's residual then belongs to another pose and is not carried.
+var pose_still := true
 
 ## Per side: the ground under the foot in the floor node's frame (`y`, the hit point `p`, the normal `n`), whether a
 ## ray hit, whether the foot is planted, its IK influence, whether its ground is out of reach, and the last raise.
@@ -184,6 +187,9 @@ func set_enabled(on: bool) -> void:
 	if not on:
 		contact.ground_left = 0.0
 		contact.ground_right = 0.0
+		# what was carried belongs to the pose drawn before; it must not act on the next one
+		for side: String in SIDES:
+			feet[side]["bias"] = 0.0
 
 
 ## The support points a foot's rays go through: its lowest, and its extremes in eight horizontal directions (the
@@ -416,7 +422,7 @@ func _apply_tilt() -> void:
 			continue
 		var left_under := _need(drawn[side], Basis(), Vector3.ZERO, f["planes"], f["reach"])
 		# only for a body standing still: in motion last frame's residual belongs to another pose
-		if body_speed >= STANDING_MPS:
+		if body_speed >= STANDING_MPS or not pose_still:
 			f["bias"] = 0.0
 		elif left_under > -INF and (f["planted"] or left_under > 0.0):
 			f["bias"] = clampf(float(f.get("bias", 0.0)) + left_under, -BIAS_MAX_M, BIAS_MAX_M)

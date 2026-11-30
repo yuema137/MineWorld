@@ -16,7 +16,8 @@
 ## the sit point to the pelvis point, metres. It measures and records; it decides nothing: `cast.py sit-gates`
 ## judges `<out>/sit.json` against the cited ranges and the tolerance file (`mwcast/sit_gates.py`). The plants are
 ## the planted mutations of the design (§8): `--no-ik` skips the foot grounding (X-34f-7), `--plant-knee` turns
-## the left knee of one frame of the chair `SitDown` this many degrees past full extension (X-34f-5), and
+## the left knee of one frame of the chair `SitDown` this many degrees past full extension, after every modifier
+## (X-34f-5), and
 ## `--plant-lift` multiplies the fit's vertical pelvis offset's seated value (X-34f-6, e.g. 2).
 extends SceneTree
 
@@ -72,11 +73,12 @@ func _run() -> void:
 	var planted := false
 	for entry: Dictionary in listing:
 		_h = _build_body(entry)
+		_h.skeleton.skeleton_updated.connect(_on_updated)
+		await _frames_n(30)
+		# after the body's own modifiers exist, so the plant is the skeleton's last
 		if _args.has("plant-knee") and not planted:
 			_plant_knee(float(_args["plant-knee"]))
 			planted = true
-		_h.skeleton.skeleton_updated.connect(_on_updated)
-		await _frames_n(30)
 		var rows: Array = []
 		for seat: Array in seats:
 			rows.append(await _sit_once(float(seat[0]), float(seat[1])))
@@ -287,21 +289,32 @@ static func _twist(q: Quaternion, axis: Vector3) -> float:
 	return rad_to_deg(wrapf(2.0 * atan2(Vector3(t.x, t.y, t.z).dot(axis), t.w), -PI, PI))
 
 
-## X-34f-5: in the chair `SitDown` (the shared clip every body plays), the left knee of the key nearest the clip's
-## middle turned to `deg` past full extension (the rest's straight knee, bent the other way about the profile's
-## flexion axis).
+## X-34f-5: in the chair `SitDown`, on the clip's middle frame, the left knee turned to `deg` past full extension
+## (the rest's straight knee, bent the other way about the profile's flexion axis). It acts as the last modifier
+## of the skeleton, after the foot grounding's IK, so the IK cannot absorb it and the drawn frame carries it.
 func _plant_knee(deg: float) -> void:
-	var a: Animation = Human._sit_clips("chair")["SitDown"]
-	var sk := _h.skeleton
-	var rest := sk.get_bone_rest(sk.find_bone("LeftLowerLeg")).basis.get_rotation_quaternion()
-	for t in a.get_track_count():
-		if a.track_get_type(t) == Animation.TYPE_ROTATION_3D and String(a.track_get_path(t)).ends_with(":LeftLowerLeg"):
-			var k := a.track_find_key(t, a.length * 0.5, Animation.FIND_MODE_NEAREST)
-			a.track_set_key_value(t, k, rest * Quaternion(Vector3.RIGHT, deg_to_rad(-deg)))
-			print("sit_gates: PLANTED left knee %.0f deg past full extension at SitDown key %d (t %.2f s)"
-				% [deg, k, a.track_get_key_time(t, k)])
+	var plant := KneePlant.new()
+	plant.gates = self
+	plant.deg = deg
+	plant.frame = int(round((Human._sit_clips("chair")["SitDown"] as Animation).length * FPS * 0.5))
+	_h.skeleton.add_child(plant)
+	print("sit_gates: PLANTED left knee %.0f deg past full extension at chair SitDown frame %d, after the IK"
+		% [deg, plant.frame])
+
+
+class KneePlant:
+	extends SkeletonModifier3D
+	var gates: Object
+	var deg := 0.0
+	var frame := 0
+
+	func _process_modification() -> void:
+		if gates._clip != "SitDown" or gates._frame != frame or gates._h._seat_set != "chair":
 			return
-	printerr("sit_gates: no LeftLowerLeg rotation track in the chair SitDown")
+		var sk := get_skeleton()
+		var i := sk.find_bone("LeftLowerLeg")
+		var rest := sk.get_bone_rest(i).basis.get_rotation_quaternion()
+		sk.set_bone_pose_rotation(i, rest * Quaternion(Vector3.RIGHT, deg_to_rad(-deg)))
 
 
 func _frames_n(n: int) -> void:
