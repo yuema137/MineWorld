@@ -9,8 +9,8 @@ use serde_json::{Value, json};
 use super::{LAST, Run};
 use crate::support::MARKET_PACK;
 use crate::support::cognition::{
-    Spoken, actor_of, cited, decisions, home_file, perceived, recall_ids, recall_names, recalls,
-    shown_lines, spoken, store_rows,
+    Spoken, actor_of, cited, decisions, home_file, id_of, perceived, recall_ids, recall_names,
+    recalls, shown_lines, spoken, store_rows,
 };
 
 /// The store resumed: the creation marker is the one it had, every row taken before is the same row after, and
@@ -84,11 +84,20 @@ pub fn machine_checks(run: &Run, facts: &Facts) -> Vec<(&'static str, bool, Stri
         )];
     };
     let reply = last.reply.clone().unwrap_or_default();
-    let fact = facts.alice_lines.iter().find(|fact| fact.words == reply);
+    let consult = last.consult.clone().unwrap_or(Value::Null);
+    // §11.20: the reply's `spoke` is the one the world accepted for this consult (`said`), never the first line with
+    // the same words (the seventh gate's turn 7 repeated turn 3's words exactly).
+    let said: BTreeSet<u64> = consult["said"]
+        .as_array()
+        .map(|events| events.iter().map(id_of).collect())
+        .unwrap_or_default();
+    let fact = facts
+        .alice_lines
+        .iter()
+        .find(|fact| said.contains(&fact.id) && fact.words == reply);
     let caused = fact
         .and_then(|fact| fact.action)
         .is_some_and(|action| actor_of(&run.save, action) == run.alice.to_string());
-    let consult = last.consult.clone().unwrap_or(Value::Null);
     let (code_line, correction_line) = (facts.by_turn[0].id, facts.by_turn[2].id);
     let shown = if consult.is_null() {
         BTreeSet::new()

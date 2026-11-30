@@ -1865,3 +1865,73 @@ evidence of what Vera told her, so no recall remains.
   correctness across the restart.
 - The 4B model's attribution keeps choosing the line closest to its answer. This time that was its own previous
   reply, which the §11.17 rule rightly refuses.
+
+### 11.20 Amendment: a quote of my own line is traced back to its sources (operator ruling Q-DM-G8 = A, 2026-11-30)
+
+**Ruling, verbatim as relayed by the primary coordinator.** Operator, 2026-11-30, reply **"全都同意"** ("I agree to
+all of it") to option A: when Alice quotes her own earlier line, follow that line's own recorded citations back to the
+original speaker's lines, recursively, and judge criterion (e) against those sources. The rubric itself is unchanged.
+Requirements relayed:
+- bounded depth and a cycle guard;
+- the trace must end at another person's line, or the citation fails;
+- the chain is recorded in the evidence;
+- tests: the seventh gate's turn-7 case and a cycle case;
+- the harness's (a) check matches by the consult's own action, not by the first text match.
+
+**Where "recorded citations" come from (design, recorded before use).**
+- Before this amendment a line I said kept no record of what it rested on. The memory store holds the `spoke` fact,
+  not the consult's recalls.
+- The decision log already records each consult's resolved `recalls`. What it lacked was the link to the event the
+  world created, so `DecisionRecord.said` now records the events the world accepted for the consult's request (from
+  `Accepted.accepted.events`; left out when empty, so older logs parse).
+- `controller/provenance.py::SaidFrom` maps each event of an acted `say` to that consult's recalls.
+  - It is rebuilt from the seat's log and the rotated `.1` when the seat opens, so it **survives a restart**.
+  - It is extended after each consult and capped at `KEPT = 4096` entries.
+  - A line older than the log's rotation has no record, and a quote of it fails (`own_line`). The trace fails closed
+    and never guesses.
+- No memory-store schema change. The seat annotates its own lines in the recalled section with `SectionLine.cites`
+  (left out when empty), so the logged decision input shows each line's recorded citations.
+
+**Resolution (`memory/retrieve.py`, `controller/validate.py`).**
+- A quote that no citable line holds, but exactly one line of mine holds, is traced: `MemorySection.trace` follows
+  that line's `cites`.
+  - A cite naming a shown citable line of another person is a **source**.
+  - A cite naming another line of mine is followed in turn, at most `TRACE_DEPTH = 3` lines of mine deep and never
+    twice (the cycle guard).
+  - A cite naming no shown line contributes nothing.
+- If sources are reached, the quote's outcome is **`traced`**; its `sources` become recalls; `chain` records every
+  token visited, in order, starting at my line.
+- If none are reached (a cycle, too deep, or nothing shown), the outcome is `own_line` with the chain.
+- Criterion (e) is then judged against the recalls, the traced sources included, exactly as before.
+
+**Gate 7's case, honestly.** Turn 7 quoted Alice's turn-3 reply #591. That reply's consult cited only the correction
+#542, so the trace gives sources `[#542]` and chain `[#591] → [#542]`. The code line #399 is **not** reached, because
+turn 3 never cited it. Under this amendment, gate 7 would still fail (e), but on a narrower ground: one source cited,
+not zero. The test asserts exactly that (`test_gate7_my_own_reply_is_traced_back_to_what_vera_said`; its fixture is
+the logged turn-7 section, with Alice's lines carrying the recalls their consults logged).
+
+**Harness (a) check fixed (`evidence.rs::machine_checks`).** The reply's `spoke` is the fact the world accepted for the
+turn-7 consult (`said`) whose words are the reply. It is no longer the first fact with those words. The harness's shown
+set (`support::cognition::cited`) also excludes lines of mine, matching `citations(for_model=True)`.
+
+**Tests:**
+- `test_gate7_my_own_reply_is_traced_back_to_what_vera_said`.
+- `test_a_trace_through_my_own_lines_ends_at_another_persons_line_and_guards_cycles`: two lines of mine, then Vera's;
+  a two-line cycle ends with no source and the quote is `own_line` with its chain.
+- `test_a_trace_is_bounded_and_needs_shown_lines`: three deep reaches; four does not; an unshown cite gives nothing.
+- `test_provenance.py`: the index is rebuilt from the log across rotation and annotates only my lines; a decision with
+  no `said` adds nothing.
+
+**Mutations (`mutations20.log`): 7/7 killed.** They were: depth unbounded, no cycle guard, a trace may end at my own
+line, traced sources not used as recalls, no trace at all, provenance ignores accepted events, rotated log not read.
+
+**Validation (`validate20.log`, macOS, $0, no model call):**
+- cargo fmt, build, clippy `-D warnings`: clean.
+- Cognition suite: **837 passed**, 3 skipped. ruff, strict pyright: clean.
+- Correction scenario and `price_reporter_lm` PASS.
+- Gate dry runs `g14_1..4` **4/4 PASS**, with (a), (c), (e) holding. (a) now names the `spoke` the world accepted for
+  the turn-7 consult.
+- Milestone D first FAILED its IC-8 check ("the context of Alice's 3D reply holds the 2D line #121"). IC-8 read the
+  harness's *citable* set, which since §11.17 leaves out Alice's own 2D reply #121, though that reply is still in her
+  context. IC-8 now reads the new `support::cognition::in_context` (every non-"People I know" line, hers included),
+  while (e)'s citable set stays `cited`. Milestone D then **PASS**.

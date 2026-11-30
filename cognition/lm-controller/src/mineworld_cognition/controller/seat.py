@@ -79,6 +79,7 @@ from mineworld_cognition.controller.log import (
 from mineworld_cognition.controller.memory_view import recall_view
 from mineworld_cognition.controller.persona import Persona
 from mineworld_cognition.controller.prompt import Trigger
+from mineworld_cognition.controller.provenance import SaidFrom
 from mineworld_cognition.controller.retry import BoundRetry, RetryRegistry
 from mineworld_cognition.controller.situation import WALKING_COMPONENT, Situation, anchors_of
 from mineworld_cognition.controller.triggers import (
@@ -200,6 +201,7 @@ class SeatRunner:
         self._fill = config.fill
         self._resume_path = store_dir / f"{key}.resume"
         self._log = DecisionLog(store_dir / f"{key}.decisions.jsonl")
+        self._said_from = SaidFrom.from_logs(store_dir / f"{key}.decisions.jsonl")
         self._cursor = _StoreCursor()
         self._held: HeldSeat | None = None
         self._store: SeatView | None = None
@@ -620,8 +622,9 @@ class SeatRunner:
                     error=defect.error,
                 )
             )
-        memory = recalled.section
+        memory = self._said_from.annotate(recalled.section)
         answers: list[str] = []
+        said: list[EventId] = []
 
         async def submit(request: ActionRequest) -> Answered | RefusedRequest | Expired:
             walk = request.action_type == WALK_TO
@@ -631,6 +634,8 @@ class SeatRunner:
             if isinstance(answer, Expired):
                 return answer
             answers.append(_answer_kind(answer))
+            if isinstance(answer, Answered) and isinstance(answer.result, Accepted):
+                said.extend(answer.result.accepted.events)
             if walk and _accepted(answer) and self._pacer is not None:
                 await self._pacer.start()
             return answer
@@ -669,6 +674,7 @@ class SeatRunner:
             ),
             record,
             tuple(answers),
+            tuple(said),
         )
         return record
 
@@ -717,6 +723,7 @@ class SeatRunner:
         inputs: DecisionInput,
         record: ConsultRecord,
         answers: tuple[str, ...],
+        said: tuple[EventId, ...] = (),
     ) -> None:
         self._consult_count += 1
         decision = DecisionRecord(
@@ -725,8 +732,10 @@ class SeatRunner:
             input=inputs,
             record=record,
             answers=answers,
+            said=said,
         )
         self._log.append(decision)
+        self._said_from.add(decision)
         self._records.append(decision)
         outcome = breaker_outcome(record)
         if outcome is not None:

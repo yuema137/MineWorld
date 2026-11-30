@@ -48,8 +48,8 @@ use mineworld_contracts::EntityId;
 use mineworld_server::{ServerFrame, WorldSummary};
 use serde_json::{Value, json};
 use support::cognition::{
-    Cognition, Program, actor_of, cited, decisions, id_of, perceived, recall_names, repository,
-    seat_taken, spoken, store_rows, write_seats,
+    Cognition, Program, actor_of, decisions, id_of, in_context, perceived, recall_names,
+    repository, seat_taken, spoken, store_rows, write_seats,
 };
 use support::{
     Client, INVITE, SaveDir, Server, may_talk_to, own_history, run_command, tagged, talk,
@@ -385,7 +385,7 @@ async fn she_remembers(model: &Model) -> Run {
         .find(|consult| id_of(&consult["input"]["trigger"]["event"]) == visitor_3d.id)
         .unwrap_or_else(|| panic!("a consult on the 3D line {}: {log:?}", visitor_3d.id));
     assert_eq!(consult["record"]["outcome"], "acted");
-    let context = cited(consult);
+    let context = in_context(consult);
     for id in [two_d_ids.0, two_d_ids.1] {
         assert!(
             context.contains(&id),

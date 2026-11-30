@@ -237,6 +237,75 @@ def test_gate6_my_own_reply_is_refused_as_evidence_of_what_vera_said() -> None:
     )
 
 
+def test_gate7_my_own_reply_is_traced_back_to_what_vera_said() -> None:
+    """§11.20 (operator ruling 2026-11-30, "全都同意"), the seventh gate's turn 7: the model's only quote was Alice's
+    own turn-3 reply #591. That reply's recorded citations (its consult cited the correction #542) are followed
+    back, so the quote stands for #542, Vera's line; the chain is in the record. The fixture is the logged turn-7
+    section with Alice's lines marked as the store marks them and each carrying the recalls its consult logged."""
+    raw = json.loads((FIXTURES / "gate7_turn7_memory.json").read_text(encoding="utf-8"))
+    memory = MemorySection.model_validate_json(json.dumps(raw["memory"]))
+    answer = parse_choice(
+        Completion(
+            text=raw["answer"],
+            finish="complete",
+            usage=Usage(input_tokens=1, output_tokens=1, estimated=False),
+        )
+    )
+    assert isinstance(answer, SocialChoice)
+    outcome = validate(answer, _situation(), memory)
+    assert isinstance(outcome, Say)
+    assert outcome.recalls == ("[#542]",)
+    traced = outcome.quoted[0]
+    assert (
+        traced.outcome == "traced"
+        and traced.chain == ("[#591]", "[#542]")
+        and traced.sources == ("[#542]",)
+    )
+    assert "#399" not in "".join(outcome.recalls), (
+        "turn 3 cited only the correction: the code line is not reached"
+    )
+
+
+def _said(event: str, words: str, cites: tuple[str, ...]) -> SectionLine:
+    line = _line("with", f"Day 1 08:00: I said to Vera: «{words}»", event)
+    return line.model_copy(update={"mine": True, "cites": cites})
+
+
+def test_a_trace_through_my_own_lines_ends_at_another_persons_line_and_guards_cycles() -> None:
+    vera = _line("with", "Day 1 07:59: Vera said to me: «my locker code is QRT-1234»", "100")
+    first = _said("200", "I noted your code", ("[#100]",))
+    second = _said("300", "As I said, I noted your code earlier today", ("[#200]",))
+    memory = MemorySection(lines=(vera, first, second), speaker="Vera Lindgren")
+    assert memory.trace(second) == (("[#100]",), ("[#300]", "[#200]", "[#100]")), (
+        "two of mine, then Vera's"
+    )
+    loop_a = _said("400", "round and round we go", ("[#500]",))
+    loop_b = _said("500", "and round again we go", ("[#400]",))
+    looping = MemorySection(lines=(loop_a, loop_b), speaker="Vera Lindgren")
+    assert looping.trace(loop_a) == ((), ("[#400]", "[#500]")), "a cycle ends with no source"
+    outcome = validate(_say("round and round we go"), _situation(), looping)
+    assert isinstance(outcome, Say) and outcome.recalls == ()
+    assert outcome.quoted[0].outcome == "own_line" and outcome.quoted[0].chain == (
+        "[#400]",
+        "[#500]",
+    )
+
+
+def test_a_trace_is_bounded_and_needs_shown_lines() -> None:
+    vera = _line("with", "Day 1 07:59: Vera said to me: «my locker code is QRT-1234»", "100")
+    deep = [
+        _said(str(200 + i), f"step number {i} of mine", (f"[#{199 + i}]",)) for i in range(1, 5)
+    ]
+    deep[0] = deep[0].model_copy(update={"cites": ("[#100]",)})
+    memory = MemorySection(lines=(vera, *deep), speaker="Vera Lindgren")
+    assert memory.trace(deep[2])[0] == ("[#100]",), "three lines of mine deep reaches Vera"
+    assert memory.trace(deep[3])[0] == (), "four is past TRACE_DEPTH"
+    unshown = _said("600", "something you told me before", ("[#9999]",))
+    assert MemorySection(lines=(unshown,)).trace(unshown)[0] == (), (
+        "a cite naming no shown line gives nothing"
+    )
+
+
 def test_the_record_keeps_every_claimed_quote_with_what_it_resolved_to() -> None:
     """Red team 565-aprime §1: attribution quality is read from the decision record, claimed against resolved,
     without re-parsing the raw answer."""

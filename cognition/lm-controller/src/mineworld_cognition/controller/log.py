@@ -21,7 +21,7 @@ from mineworld_sdk.errors import MineWorldError
 from mineworld_sdk.session import Answered, RefusedRequest
 from mineworld_sdk.wire.contract import Accepted, ActionRequest, ActionResult, Observation, Rejected
 from mineworld_sdk.wire.frames import RefusalCode
-from mineworld_sdk.wire.ids import ActionId, EntityKey
+from mineworld_sdk.wire.ids import ActionId, EntityKey, EventIdField
 from pydantic import Field
 
 from mineworld_cognition.backend.model import CognitionModel, CompletionRequest
@@ -71,6 +71,10 @@ class DecisionInput(CognitionModel):
     """Who I am and how I speak (S30-f §5.6); empty in a log written before them, and then left out."""
 
 
+def _nothing_said(value: tuple[object, ...]) -> bool:
+    return not value
+
+
 class DecisionRecord(CognitionModel):
     kind: Literal["decision"] = "decision"
     seat: str
@@ -79,6 +83,9 @@ class DecisionRecord(CognitionModel):
     record: ConsultRecord
     answers: tuple[str, ...]
     """The world's answer to each submit, in order: `accepted`, `rejected`, `unavailable`, or `refused:<code>`."""
+    said: tuple[EventIdField, ...] = Field(default=(), exclude_if=_nothing_said)
+    """The events the world accepted for this consult's request (§11.20): what links a line I said back to the
+    recalls I cited for it (`controller.provenance`). Left out when empty, so older logs parse unchanged."""
 
 
 class Counters(CognitionModel):

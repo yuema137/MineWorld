@@ -26,17 +26,25 @@ CITATION = re.compile(r"\[#[^\]]*\]")
 DELIMITERS = ("<<<", ">>>")
 WORDS_MAX_BYTES = 480
 
-QuoteOutcome = Literal["resolved", "no_line", "ambiguous", "own_line"]
-"""`own_line` (§11.17): the quote is held only by a record of my own act or words, never evidence of what someone
-told me."""
+QuoteOutcome = Literal["resolved", "no_line", "ambiguous", "own_line", "traced"]
+"""`own_line` (§11.17): the quote is held only by a record of my own act or words, and its recorded citations lead
+to no other person's shown line. `traced` (§11.20): held by one line of mine whose recorded citations led back to
+other people's shown lines (`sources`)."""
+
+
+def _empty(value: tuple[str, ...]) -> bool:
+    return not value
 
 
 class Quoted(CognitionModel):
-    """One recall the model claimed (DM-20261128-4 A2'): its quote, and the token it resolved to, if any."""
+    """One recall the model claimed (DM-20261128-4 A2'): its quote, and the token it resolved to, if any; for a
+    traced quote (§11.20), the tokens visited (`chain`, starting at my own line) and the sources reached."""
 
     quote: str
     resolved: str | None
     outcome: QuoteOutcome
+    chain: tuple[str, ...] = Field(default=(), exclude_if=_empty)
+    sources: tuple[str, ...] = Field(default=(), exclude_if=_empty)
 
 
 def _no_quotes(value: tuple[Quoted, ...]) -> bool:
@@ -230,12 +238,27 @@ def _recalls(
         if len(found) == 1:
             tokens.setdefault(found[0], None)
             claimed.append(Quoted(quote=quote, resolved=found[0], outcome="resolved"))
-        else:
-            outcome: QuoteOutcome = (
-                "ambiguous" if found else "own_line" if memory.quotes_my_own(quote) else "no_line"
-            )
-            claimed.append(Quoted(quote=quote, resolved=None, outcome=outcome))
+            continue
+        if found:
+            claimed.append(Quoted(quote=quote, resolved=None, outcome="ambiguous"))
+            continue
+        claimed.append(_traced(quote, memory, tokens))
     return tuple(tokens), tuple(claimed)
+
+
+def _traced(quote: str, memory: MemorySection, tokens: dict[str, None]) -> Quoted:
+    """A quote no citable line holds: if exactly one line of mine holds it, that line's recorded citations are
+    followed back to another person's lines (operator ruling 2026-11-30, §11.20), which become recalls; a trace that
+    reaches none is `own_line`, and a quote no line holds is `no_line`."""
+    own = memory.own_lines_holding(quote)
+    if len(own) != 1:
+        return Quoted(quote=quote, resolved=None, outcome="own_line" if own else "no_line")
+    sources, chain = memory.trace(own[0])
+    if not sources:
+        return Quoted(quote=quote, resolved=None, outcome="own_line", chain=chain)
+    for source in sources:
+        tokens.setdefault(source, None)
+    return Quoted(quote=quote, resolved=None, outcome="traced", chain=chain, sources=sources)
 
 
 def _with_recalls(

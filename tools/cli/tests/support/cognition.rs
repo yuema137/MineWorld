@@ -347,15 +347,28 @@ pub fn home_file(store: &Path) -> PathBuf {
 }
 
 /// Every Event ID of a citable line a consult's prompt showed (`MemorySection.citations(for_model=True)`): "People I
-/// know" lines are not citable (DM-20261128-4 A5), so their ranges are not counted as shown. Since A2' the prompt
-/// shows no tokens at all; a recall is resolved from the model's quote to one of these lines.
+/// know" lines (DM-20261128-4 A5) and lines of the seat's own acts or words (`mine`, §11.17) are not citable, so
+/// their ranges are not counted as shown. Since A2' the prompt shows no tokens at all; a recall is resolved from the
+/// model's quote to one of these lines, directly or traced through a line of mine (§11.20).
 pub fn cited(consult: &Value) -> BTreeSet<u64> {
+    line_ids(consult, |line| {
+        line["level"] != "L3" && line["mine"] != true
+    })
+}
+
+/// Every Event ID a consult's context held outside "People I know", the seat's own lines included: what Milestone
+/// D's IC-8 asks of the 3D reply's context (her own 2D reply is context, though not citable, §11.17).
+pub fn in_context(consult: &Value) -> BTreeSet<u64> {
+    line_ids(consult, |line| line["level"] != "L3")
+}
+
+fn line_ids(consult: &Value, keep: impl Fn(&Value) -> bool) -> BTreeSet<u64> {
     let mut ids = BTreeSet::new();
     for line in consult["input"]["memory"]["lines"]
         .as_array()
         .expect("lines")
         .iter()
-        .filter(|line| line["level"] != "L3")
+        .filter(|line| keep(line))
     {
         for range in line["citation"]["ranges"].as_array().expect("ranges") {
             ids.extend(id_of(&range["first"])..=id_of(&range["last"]));

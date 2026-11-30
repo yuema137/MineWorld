@@ -29,6 +29,8 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
+from mineworld_sdk.wire.ids import EventId
+
 from mineworld_cognition.backend.model import CognitionModel
 from mineworld_cognition.compress.chapters import chapters
 from mineworld_cognition.compress.episodes import load_episodes
@@ -146,6 +148,59 @@ class MemorySection(CognitionModel):
             for line in self.lines
         )
 
+    def own_lines_holding(self, quote: str) -> tuple[SectionLine, ...]:
+        """The lines of mine (`SectionLine.mine`, not `UNCITED`) that `holds` the quote, one per token."""
+        wanted = normal_words(quote).split()
+        if len(wanted) < QUOTE_MIN_WORDS:
+            return ()
+        found: dict[str, SectionLine] = {}
+        for line in self.lines:
+            if line.mine and line.level not in UNCITED and holds(line.text, wanted):
+                found.setdefault(line.citation.token(), line)
+        return tuple(found.values())
+
+    def trace(self, line: SectionLine) -> tuple[tuple[str, ...], tuple[str, ...]]:
+        """(sources, chain) for a line of mine (operator ruling 2026-11-30, §11.20): its recorded citations
+        (`SectionLine.cites`) followed back, recursively, to shown citable lines of another person.
+
+        A cite naming a line of mine is followed in turn, at most `TRACE_DEPTH` lines deep, never twice (the cycle
+        guard). A cite naming no shown line, or ending only in lines of mine, gives nothing: the trace must end at
+        another person's line or it fails. `chain` is every token visited, in order, for the evidence."""
+        sources: dict[str, None] = {}
+        chain: list[str] = []
+        seen: set[str] = set()
+
+        def follow(current: SectionLine, depth: int) -> None:
+            token = current.citation.token()
+            if token in seen:
+                return
+            seen.add(token)
+            chain.append(token)
+            for cite in current.cites:
+                target = self._shown(cite)
+                if target is None:
+                    continue
+                if citable(target):
+                    sources.setdefault(target.citation.token(), None)
+                    if target.citation.token() not in chain:
+                        chain.append(target.citation.token())
+                elif target.mine and depth < TRACE_DEPTH:
+                    follow(target, depth + 1)
+
+        follow(line, 1)
+        return tuple(sources), tuple(chain)
+
+    def _shown(self, token: str) -> SectionLine | None:
+        """The shown line a recorded token names: its first event inside the line's cited ranges."""
+        inner = token.strip("[]").split(",", 1)[0].lstrip("#").split("-", 1)[0]
+        if not inner.isdigit():
+            return None
+        key = event_key(EventId(inner))
+        for line in self.lines:
+            if any(event_key(r.first) <= key <= event_key(r.last) for r in line.citation.ranges):
+                return line
+        return None
+
     def citations(self, *, for_model: bool = False) -> tuple[EventRange, ...]:
         """Every range any line cites, sorted. `for_model`: only the citable lines (`citable`), which are what a
         decision's `recalls` may resolve to (P6; DM-20261128-4 A5, A2'; §11.17)."""
@@ -174,6 +229,8 @@ def normal_words(text: str) -> str:
     return " ".join(WORD.findall(unicodedata.normalize("NFKC", text).casefold()))
 
 
+TRACE_DEPTH = 3
+"""How many lines of mine a trace may pass through (§11.20): my reply, a reply it rested on, and one more."""
 QUOTE_MIN_WORDS = 2
 """The fewest words a quote may have (red team 565-aprime §2): one word alone is too weak to name a line."""
 SPEECH_OPEN = "«"
