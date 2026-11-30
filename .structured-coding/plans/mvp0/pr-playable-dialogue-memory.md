@@ -1452,3 +1452,39 @@ Validation after the merge and (a)–(c): `uv sync --locked`; build; clippy `-D 
 (2/2); Milestone D scripted PASS; correction scenario PASS; cognition suite 813 passed, 3 skipped (before (b)–(c));
 quote and choice tests 25 passed after (c); `test_supervised_process` PASS 2/2 after (b); ruff, strict pyright clean;
 gate dry runs `g8_1..4` **4/4 PASS**, no post-restart walk, 0 greetings.
+
+### 11.11 Live gate, fifth run (A2′ quotes, positioning fix) — result: FAIL, turn 7 unanswered (invalid act)
+
+Head `7facb568` (`head.txt`), 2026-11-29, this Mac, local Ollama `qwen3.5:4b`, $0, one run (red-team PASS of
+`57a59628`; follow-ups (a)–(c) on this head). Evidence: `dialogue-memory-evidence/live-gate-20261129-e/` (`run.log`
+is the transcript). Calls: real-prompt warm-up 1 (4.9 s) + ledger 6 = **7 ≤ 8**. The ledger's 6 = 5 answered model
+calls + 1 preempted consult in phase 1 (charged). No budget refusal. Phase 1 consulted 4 times, exactly Vera's four
+lines: no arrival, no hand-off reply, Bob silent. After the restart she was already at the counter
+(`walked_to_the_counter: false`, 0 greetings), 1 consult. Run wall 47 s. Other residents' requests: 183. Disk: store
+0.43 MB, save 2.1 MB.
+
+| Turn | Player | Alice | Wall | Quotes → resolved |
+| --- | --- | --- | --- | --- |
+| 1 | code OFJ-7126, bag at the theatre | "You're just in time for the first pour. That's a good memory to keep safe." | 8.6 s | the line itself → #296 (trigger) |
+| 2 (MCP) | do you remember? | "Yes, I did. Your locker is OFJ-7126 and your bag is at the theatre." | 8.1 s | "my locker code is OFJ-7126 and my bag is at the theatre." → **#296 (the source)** |
+| 3 (MCP) | correction: pharmacy, same code | "The correction's in my register already. Pharmacy it is." | 6.3 s | the line itself → #438 (trigger) |
+| 4 (MCP) | the weather is lovely | "The coffee's hot and the weather's fine too." | 4.6 s | the line itself → #482 (trigger) |
+| restart | | | | |
+| 5 = §6 turn 7 | where is my bag now, and my code? | **no reply** | 6.6 s | (answer invalid) |
+
+**Turn 7.** The model's raw answer (decision log, `attempts[0].text`):
+`{"act": "try", "to": null, "words": "", "offer": 1, "recalls": [{"quote": "The correction's in my register already.
+Pharmacy it is."}]}`. `"try"` is not an act (the prompt lists "say, attempt or nothing"), so the answer failed the
+schema (`content`/`schema`). With `max_calls = 1` there is no re-ask, so the consult fell back (`fell_back`, cause
+`cap`) and Alice said nothing. Its one quote would have resolved (Alice's own reply #481, verbatim; neither source), but no proposal
+existed.
+
+**Rubric:** (a) FAILS (no saved reply); (b), (c), (d) cannot hold without a reply; (c) FAILS by machine; (e) FAILS by
+machine (no recalls); (f) turn 1 is generic (does not take up the code or the bag), turn 3 relevant. **Classification:
+FAIL** (§6: the question was asked and the model answered invalidly; not a stall, not a missing prerequisite). No rerun.
+
+**What this run does show, honestly:** quoting works mechanically with this model. 5 of 5 claimed quotes were verbatim
+and resolved to exactly one line, none was ambiguous or unmatched, and in turn 2 the model quoted the **source** line,
+not the trigger. It still quotes the trigger line whenever the trigger itself carries the facts (turns 1, 3, 4).
+The new failure is a different 4B weakness: an off-schema act with no grammar constraint (`structured_output = "none"`)
+and no re-ask (`max_calls = 1`), both frozen §6 settings.
