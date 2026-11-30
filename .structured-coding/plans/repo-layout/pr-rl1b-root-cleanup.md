@@ -1,7 +1,9 @@
 # PR RL1b — Amendment to RL1: a root of about twenty entries
 
-**`DRAFT — FREEZE-READY revision 2 (operator rulings recorded in §0.1; red-team fixes applied, §10). Not frozen
-until the coordinator records the freeze. Nothing here authorizes implementation.`**
+**`DESIGN FROZEN 2026-11-29 — revision 2, operator approved in the primary session ("好的 同意", then "可以" to the
+§0.1 rulings: move after the MVP trial; non-pack crates to crates/; cargo-deny at .cargo/; rewrite exceptions;
+user-visible bin/ and packs/worlds/ paths). Red-team fixes applied (§10). Implementation runs in a fresh execution
+session; the move itself waits for the post-trial window.`**
 
 Revision 1 (`6750c10d`) received red-team verdict FREEZE-AFTER-FIXES
 (`/Users/yuema137/mineworld-worktrees/_reviews/629-20261129.md`). Revision 2 applies the operator's rulings
