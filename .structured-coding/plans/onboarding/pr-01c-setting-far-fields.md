@@ -646,6 +646,27 @@ POST-MERGE SYNC OWNER:     the coordinator (step-01, progress page); this ledger
 - **D-8 Follow-up issues filed** (design §4.2, §4.4): #617 (ON-c3: the bundle's launcher passes a chosen far
   field), #618 (a layout-free reach check, for the far-field owner), #621 (guide 14.9's join lacks a far field).
 
+- **D-10 The walk scenario on a two-place world (found by the cold-start run).** Previous assumption: the 2D
+  `--drive=walk` scenario fits the Corner Shop. Audit: cold-start run `46362068172`, Linux layer a, on `41dd1ad7`:
+  the page's 6.4 command loaded the chosen far field (`[mineworld-2d] far field from …/after-06-play-it/
+  corner-shop-look/2D (--far-field)`), joined as Ben and walked home → shop with every stride accepted, then failed
+  `[FAIL] walk  the street discloses no other doorway`: `drive.gd` `_walk` assumes start → street → a third place
+  (market-town). The substitute could never have reached this before, because #585 refused the world first.
+  Corrected: `_walk` ends in the second place when the world's disclosed places are exactly two joined by one
+  doorway (`_two_places`, `_walk_ends_in`: strides accepted, one place change, facing, gait, seated); any other
+  street without a second doorway is still refused, and the three-place path is unchanged. Validation: the walk
+  on the Corner Shop with the page's command, and market-town's `walks_from_the_apartments_into_the_cafe`,
+  locally (below); the cold-start run is not repeated without the coordinator (the budget is one run).
+
+- **D-11 `mineworld-2d` exited 1 after every join (pre-existing, found by D-10's local re-run).** With the
+  two-place walk, the Corner Shop drive printed `drive complete: PASS` but the launcher exited 1. Audit: its
+  `cleanup` EXIT trap ends with `[ -n "$scratch" ] && rm …`; with no scratch (a join) the function returns 1, and
+  under `set -euo pipefail` a failing command inside the EXIT trap replaces the exit status (reproduced with a
+  four-line probe script: `exit 0` → status 1). The cold-start substitute requires status 0, so 6.4 could never
+  have passed through the launcher. Fix: `cleanup` uses `if` and returns 0. `mineworld-slice`'s trap is a
+  different form and keeps the status (probed: 0). Pinned: `the_launchers_resolve_…` now asserts the
+  launcher exits 0 after a stand-in Godot that exits 0.
+
 ### 10.3 Validation record
 
 | What | Head | Result | Evidence |

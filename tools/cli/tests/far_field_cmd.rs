@@ -228,6 +228,12 @@ fn the_launchers_resolve_a_relative_far_field_and_refuse_a_missing_one() {
         }
         let given = run("look/2D");
         let printed = stdout(&given);
+        // a join that hosts nothing exits with the client's own status (D-11: its EXIT trap returned 1)
+        assert!(
+            given.status.success(),
+            "{launcher} exits 0 after a client that exited 0: {}",
+            stderr(&given)
+        );
         let passed: Vec<&str> = printed
             .lines()
             .filter_map(|line| line.strip_prefix("ARG --far-field="))

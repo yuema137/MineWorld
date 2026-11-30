@@ -175,9 +175,12 @@ stop_server() {
   kill "$server_pid" 2>/dev/null || true
   wait "$server_pid" 2>/dev/null || true
 }
+# Returns 0 whatever it finds: under `set -e` a non-zero status inside the EXIT trap replaces the client's own
+# exit status, so a join (no server, no scratch) used to exit 1 after a passing drive (ON-c1 D-11).
 cleanup() {
-  [ -n "$server_pid" ] && stop_server
-  [ -n "$scratch" ] && rm -rf "$scratch"
+  if [ -n "$server_pid" ]; then stop_server; fi
+  if [ -n "$scratch" ]; then rm -rf "$scratch"; fi
+  return 0
 }
 trap cleanup EXIT
 
