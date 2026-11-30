@@ -403,6 +403,22 @@ ZONE_SIDES = {
 # where it meets drawn furniture by the no-clipping gate over the played clips (S34-f §5.7 item 4), not by
 # these zones.
 ZONE_CLIP = "SitIdle"
+# The strict reading of D-s6-1 (operator, 2026-11-30): the seat's front edge and its backrest are allowed
+# contact surfaces bound by `item.overlap.parts`, so a bench's back and its end standards are drawn clear of
+# where the played clips (all three, every frame) put the trunk and the legs. The frames of `SitDown` under
+# the cross-fade out of the standing loop (`SitDown.xfade`, §5.3) are the standing loop's, drawn in front of
+# the seat, and are left out.
+PLAYED_CLIPS = ("SitDown", "SitIdle", "StandUp")
+
+
+def _merge_bins(entry: dict[str, object], name: str, bins: object, step: float) -> None:
+    """Fold a record's per-band maxima (band index -> mm) into `entry[name]` (band near edge, m -> m)."""
+    if not isinstance(bins, Mapping) or step <= 0.0:
+        return
+    into = cast(dict[str, float], entry.setdefault(name, {}))
+    for k, mm in cast(Mapping[str, float], bins).items():
+        edge = f"{int(k) * step:.2f}"
+        into[edge] = round(max(into.get(edge, 0.0), float(mm) / 1000.0), 4)
 
 
 def zones(report: Mapping[str, object]) -> list[dict[str, object]]:
@@ -431,13 +447,15 @@ def zones(report: Mapping[str, object]) -> list[dict[str, object]]:
                     own[name] = round(float(cast(list[float], span)[2]) / 1000.0, 4)
             cast(dict[str, object], entry["by_body"])[str(row["id"])] = own
             for kind in ("arm", "leg"):
-                bins = clip.get(f"{kind}_bins")
-                if not isinstance(bins, Mapping) or step <= 0.0:
+                _merge_bins(entry, f"{kind}_lateral_by_forward_m", clip.get(f"{kind}_bins"), step)
+            # the played clips, every frame of the three (D-s6-1): the trunk behind the pelvis point by height
+            # over the seat (a back's setback), the shins and feet to either side by forward band (standards)
+            records = cast(Mapping[str, Mapping[str, object]], seat.get("clips", {}))
+            for name, record in records.items():
+                if name not in PLAYED_CLIPS:
                     continue
-                into = cast(dict[str, float], entry.setdefault(f"{kind}_lateral_by_forward_m", {}))
-                for k, mm in cast(Mapping[str, float], bins).items():
-                    edge = f"{int(k) * step:.2f}"
-                    into[edge] = round(max(into.get(edge, 0.0), float(mm) / 1000.0), 4)
+                _merge_bins(entry, "trunk_back_by_height_m", record.get("trunk_bins"), step)
+                _merge_bins(entry, "leg_played_lateral_by_forward_m", record.get("leg_bins"), step)
             cast(list[str], entry["bodies"]).append(str(row["id"]))
     return [by_height[h] for h in sorted(by_height)]
 
@@ -467,8 +485,13 @@ def write_zones(repo_root: Path, report: Mapping[str, object]) -> Path:
             "A seat furnishing's standards and armrests are drawn outside these zones (PR S34-f, coordinator "
             "decisions D-s4-2, 2026-11-30). The same, per band of how far forward of the pelvis point a "
             "vertex is (arm_lateral_by_forward_m, leg_lateral_by_forward_m: the band's near edge, metres, "
-            "band_m wide), so a part is kept clear only of what reaches where it stands. The measure is "
-            "checked against Godot's own skinning and a T-pose's span (sit_gates.gd --zones-check)."
+            "band_m wide), so a part is kept clear only of what reaches where it stands. Over every frame of "
+            "the three played clips (SitDown, SitIdle, StandUp; D-s6-1, strict reading, 2026-11-30): "
+            "trunk_back_by_height_m, per band of height over the seat, the farthest hips, spine, chest, "
+            "shoulder or neck vertex behind the pelvis point (a bench's back is drawn behind it); "
+            "leg_played_lateral_by_forward_m, the shins' and feet's lateral reach per forward band (a "
+            "bench's end standards stand clear of it). The measure is checked against Godot's own skinning "
+            "and a T-pose's span (sit_gates.gd --zones-check)."
         ),
         "measured_by": (
             "tools/character_pipeline/cast.py sit-gates --zones --write "
@@ -508,6 +531,7 @@ def write(
             for clip in cast(dict[str, dict[str, object]], seat.get("clips", {})).values():
                 clip.pop("arm_bins", None)
                 clip.pop("leg_bins", None)
+                clip.pop("trunk_bins", None)
         block = {
             "seats": seats,
             "rom_deg": {k: list(v) for k, v in ROM_DEG.items()},

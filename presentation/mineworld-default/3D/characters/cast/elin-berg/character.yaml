@@ -315,8 +315,8 @@
         "depth_m": 0.45,
         "height_m": 0.45,
         "reach_m": {
-          "chair": 0.3868,
-          "stool": 0.4243
+          "chair": 0.386792,
+          "stool": 0.424278
         },
         "unreached": true
       },
@@ -325,8 +325,8 @@
         "depth_m": 0.477,
         "height_m": 0.6893,
         "reach_m": {
-          "chair": 0.3868,
-          "stool": 0.4243
+          "chair": 0.386792,
+          "stool": 0.424278
         },
         "unreached": true
       }

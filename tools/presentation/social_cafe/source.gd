@@ -149,7 +149,7 @@ func scale_rows() -> Array:
 		["street bench seat height", SliceStreetscape.BENCH_SEAT_M, 0.42, 0.47],
 		# D-s4-2: the standards and armrests a street bench's sitters' measured hands and feet zones place leave those
 		# zones room (metres of margin; inf: none placed by the zones, the end standards of D-s4-2 (b), judged by the
-		# no-clipping gate; negative: the zones unmeasured)
+		# no-clipping gate; negative: the zones unmeasured, or a standard the played legs leave no room for, D-s6-1)
 		["street bench clear of sitters", SliceStreetscape.bench_clearance(), 0.0, INF],
 	]
 

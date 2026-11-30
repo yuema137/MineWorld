@@ -386,7 +386,7 @@ static func _seating_and_bins(g: Node3D) -> void:
 		var basis := Basis(Vector3.UP, yaw)
 		var lay := _layout(b)
 		var n := StationPieces.bench_row(g, length, depth, BENCH_SEAT_M, StationPieces.style_of("timber"),
-			lay["standards"], lay["arms"])
+			lay["standards"], lay["arms"], lay["setback"], lay["fronts"])
 		n.transform = Transform3D(basis, Vector3(c.x, WALK, c.z))
 		Build.box_blocker(g, Vector3(c.x, WALK + size.y * 0.5, c.z), size)
 
@@ -420,6 +420,11 @@ static func bench_clearance() -> float:
 		var lay := _layout(b)
 		if lay["fallback"]:
 			print("streetscape: a street bench stands on its end standards %s with no armrest: no standard position is clear of the sitters' measured feet zone (D-s4-2 (b))" % [lay["standards"]])
+		# D-s6-1: the back behind the played clips' trunk, each leg clear of the played legs
+		print("streetscape: a street bench's back set back %.4f m, its standards' legs end %s m forward of the seat's middle, legless %s (D-s6-1)" % [
+			float(lay["setback"]), lay["fronts"], lay["legless"]])
+		if not (lay["legless"] as Array).is_empty():
+			least = minf(least, -1.0)
 		least = minf(least, float(lay["clear"]))
 	return least
 

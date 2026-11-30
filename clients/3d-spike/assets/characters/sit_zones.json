@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "about": "Where the recorded seated loop (SitIdle of sit_chair_lib.glb, sit_stool_lib.glb) puts the hands and the feet round a seat, per seat height: the farthest forearm, hand or finger vertex above the seat to either side of the pelvis point (arm_lateral_m), and the farthest shin, foot or toe vertex below the seat to either side (leg_lateral_m) and forward (leg_forward_m), over every frame of the seated loop with the fit applied, on every body that sits there (a cut pair sits in one frame and is left out); by_body keeps each body's own per side. The transitions are judged where they meet drawn furniture by the no-clipping gate over the played clips, not here. A seat furnishing's standards and armrests are drawn outside these zones (PR S34-f, coordinator decisions D-s4-2, 2026-11-30). The same, per band of how far forward of the pelvis point a vertex is (arm_lateral_by_forward_m, leg_lateral_by_forward_m: the band's near edge, metres, band_m wide), so a part is kept clear only of what reaches where it stands. The measure is checked against Godot's own skinning and a T-pose's span (sit_gates.gd --zones-check).",
+  "about": "Where the recorded seated loop (SitIdle of sit_chair_lib.glb, sit_stool_lib.glb) puts the hands and the feet round a seat, per seat height: the farthest forearm, hand or finger vertex above the seat to either side of the pelvis point (arm_lateral_m), and the farthest shin, foot or toe vertex below the seat to either side (leg_lateral_m) and forward (leg_forward_m), over every frame of the seated loop with the fit applied, on every body that sits there (a cut pair sits in one frame and is left out); by_body keeps each body's own per side. The transitions are judged where they meet drawn furniture by the no-clipping gate over the played clips, not here. A seat furnishing's standards and armrests are drawn outside these zones (PR S34-f, coordinator decisions D-s4-2, 2026-11-30). The same, per band of how far forward of the pelvis point a vertex is (arm_lateral_by_forward_m, leg_lateral_by_forward_m: the band's near edge, metres, band_m wide), so a part is kept clear only of what reaches where it stands. Over every frame of the three played clips (SitDown, SitIdle, StandUp; D-s6-1, strict reading, 2026-11-30): trunk_back_by_height_m, per band of height over the seat, the farthest hips, spine, chest, shoulder or neck vertex behind the pelvis point (a bench's back is drawn behind it); leg_played_lateral_by_forward_m, the shins' and feet's lateral reach per forward band (a bench's end standards stand clear of it). The measure is checked against Godot's own skinning and a T-pose's span (sit_gates.gd --zones-check).",
   "measured_by": "tools/character_pipeline/cast.py sit-gates --zones --write (clients/3d-spike/tools/sit_gates.gd; Godot 4.7.2-stable (official))",
   "band_m": 0.05,
   "seats": [
@@ -34,8 +34,8 @@
           "arm_left_m": 0.3267,
           "arm_right_m": 0.3716,
           "leg_left_m": 0.1844,
-          "leg_right_m": 0.1775,
-          "leg_forward_m": 0.5954
+          "leg_right_m": 0.1774,
+          "leg_forward_m": 0.5955
         },
         "alba-ferreira": {
           "set": "chair",
@@ -43,7 +43,7 @@
           "arm_right_m": 0.352,
           "leg_left_m": 0.3154,
           "leg_right_m": 0.3032,
-          "leg_forward_m": 0.4768
+          "leg_forward_m": 0.4767
         },
         "alice-moreau": {
           "set": "chair",
@@ -51,7 +51,7 @@
           "arm_right_m": 0.3357,
           "leg_left_m": 0.2151,
           "leg_right_m": 0.1891,
-          "leg_forward_m": 0.5493
+          "leg_forward_m": 0.5495
         },
         "bob-achterberg": {
           "set": "chair",
@@ -66,16 +66,16 @@
           "arm_left_m": 0.333,
           "arm_right_m": 0.3851,
           "leg_left_m": 0.265,
-          "leg_right_m": 0.2294,
-          "leg_forward_m": 0.5281
+          "leg_right_m": 0.229,
+          "leg_forward_m": 0.5282
         },
         "carol-mensah": {
           "set": "chair",
           "arm_left_m": 0.2993,
           "arm_right_m": 0.3503,
           "leg_left_m": 0.2242,
-          "leg_right_m": 0.2119,
-          "leg_forward_m": 0.5167
+          "leg_right_m": 0.2121,
+          "leg_forward_m": 0.5166
         },
         "celia-okafor": {
           "set": "chair",
@@ -106,8 +106,8 @@
           "arm_left_m": 0.3064,
           "arm_right_m": 0.3561,
           "leg_left_m": 0.2336,
-          "leg_right_m": 0.2007,
-          "leg_forward_m": 0.5337
+          "leg_right_m": 0.201,
+          "leg_forward_m": 0.5335
         },
         "felix-okafor": {
           "set": "chair",
@@ -115,14 +115,14 @@
           "arm_right_m": 0.392,
           "leg_left_m": 0.2684,
           "leg_right_m": 0.2471,
-          "leg_forward_m": 0.6167
+          "leg_forward_m": 0.6163
         },
         "finn-halvorsen": {
           "set": "chair",
           "arm_left_m": 0.3742,
           "arm_right_m": 0.4233,
           "leg_left_m": 0.2913,
-          "leg_right_m": 0.2549,
+          "leg_right_m": 0.2551,
           "leg_forward_m": 0.5414
         },
         "grace-liu": {
@@ -130,7 +130,7 @@
           "arm_left_m": 0.2508,
           "arm_right_m": 0.309,
           "leg_left_m": 0.2135,
-          "leg_right_m": 0.1798,
+          "leg_right_m": 0.1796,
           "leg_forward_m": 0.5072
         },
         "hana-sato": {
@@ -139,7 +139,7 @@
           "arm_right_m": 0.284,
           "leg_left_m": 0.2923,
           "leg_right_m": 0.3118,
-          "leg_forward_m": 0.4325
+          "leg_forward_m": 0.4321
         },
         "hugo-marchetti": {
           "set": "chair",
@@ -178,7 +178,7 @@
           "arm_left_m": 0.3444,
           "arm_right_m": 0.3921,
           "leg_left_m": 0.2561,
-          "leg_right_m": 0.2307,
+          "leg_right_m": 0.231,
           "leg_forward_m": 0.5556
         },
         "wes-calloway": {
@@ -223,6 +223,49 @@
         "0.60": 0.2733,
         "0.10": 0.2948,
         "0.65": 0.2051
+      },
+      "trunk_back_by_height_m": {
+        "0.05": 0.1595,
+        "0.10": 0.2134,
+        "0.15": 0.2466,
+        "0.20": 0.3105,
+        "0.25": 0.3231,
+        "0.30": 0.3227,
+        "0.35": 0.3206,
+        "0.40": 0.3163,
+        "0.45": 0.313,
+        "0.50": 0.2901,
+        "0.55": 0.2935,
+        "0.60": 0.2895,
+        "0.65": 0.2807,
+        "0.70": 0.2892,
+        "0.75": 0.2857,
+        "0.80": 0.2776,
+        "0.85": 0.25,
+        "0.90": 0.2285,
+        "0.95": 0.09,
+        "1.00": 0.0,
+        "1.05": 0.0,
+        "1.10": 0.0,
+        "0.00": 0.0918,
+        "1.15": 0.0,
+        "1.20": 0.0
+      },
+      "leg_played_lateral_by_forward_m": {
+        "0.25": 0.4859,
+        "0.30": 0.4824,
+        "0.35": 0.4801,
+        "0.40": 0.4753,
+        "0.45": 0.4472,
+        "0.50": 0.3933,
+        "0.55": 0.293,
+        "0.20": 0.4893,
+        "0.10": 0.4709,
+        "0.15": 0.489,
+        "0.60": 0.2779,
+        "0.05": 0.4278,
+        "0.00": 0.2579,
+        "0.65": 0.2524
       }
     }
   ]

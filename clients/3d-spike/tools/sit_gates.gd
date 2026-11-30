@@ -259,7 +259,10 @@ func _on_updated() -> void:
 			_keep("%s_foot_mm" % side, float(low[side]) * 1000.0)
 	if _clip == "SitIdle":
 		_keep("seat_contact_mm", (SeatContact.lowest(_h) - _height) * 1000.0)
-	if _args.has("zones"):
+	# the zones are measured from the node (the pelvis point) while the body is on its way into, on, or out of the seat;
+	# the frame after `StandUp` has the body back on its node, which the drawer moves to where the body stood in the
+	# same call (`SliceFigures._on_settled`), so that frame is not a drawn pose round the seat (session 11)
+	if _args.has("zones") and _h.is_sitting():
 		_keep_zones()
 	_worst[_rec]["frames"] = int(_worst[_rec]["frames"]) + 1
 	_frame += 1
@@ -273,6 +276,13 @@ func _on_updated() -> void:
 ## armrests are drawn outside these zones (`tools/presentation/.../streetscape.gd`, `sit_zones.json`).
 const ARM_BONES := ["LowerArm", "Hand", "Thumb", "Index", "Middle", "Ring", "Little"]
 const LEG_BONES := ["LowerLeg", "Foot", "Toes"]
+## The trunk (PR S34-f D-s6-1, strict reading, 2026-11-30): the hips, spine, chest, shoulders and neck -- what a
+## backrest meets. `trunk_bins`: per band of height over the seat (band k spans k..k+1 times ZONE_BIN_M), the farthest
+## any of their vertices reaches behind the pelvis point, mm; a bench's back is drawn behind it
+## (`StationPieces.bench_back_setback`).
+const TRUNK_BONES := ["Hips", "Spine", "Chest", "Shoulder", "Neck"]
+## A zone point's kind, by its index in this list (`_zone_points`).
+const ZONE_KINDS := ["arm", "leg", "trunk"]
 var _zone_skin := {}
 ## The zones are also kept per band of how far forward of the pelvis point a vertex is (`arm_bins`, `leg_bins`: band
 ## index -> farthest to either side, mm; band k spans k..k+1 times this), so a furnishing part is kept clear only of
@@ -296,6 +306,9 @@ func _zone_kind(bone: String) -> String:
 	for b: String in LEG_BONES:
 		if bone.contains(b):
 			return "leg"
+	for b: String in TRUNK_BONES:
+		if bone.contains(b):
+			return "trunk"
 	return ""
 
 
@@ -317,7 +330,7 @@ func _zone_picks() -> Array:
 	return _zone_skin["picks"]
 
 
-## This frame's skinned forearm/hand/finger (kind 0) and shin/foot/toe (kind 1) vertices as drawn, in the body's own
+## This frame's skinned forearm/hand/finger (kind 0), shin/foot/toe (kind 1) and trunk (kind 2) vertices as drawn, in the body's own
 ## frame from its node: a flat list of [kind, lateral (signed, + the body's left: the node faces +z, so its +x is
 ## the body's left), forward, height over the node], metres. The skinning is SliceClipContact's (A-4), checked
 ## against Godot's own mesh in the bind pose by `--zones-check`.
@@ -352,7 +365,7 @@ func _zone_points() -> PackedFloat32Array:
 				if w > 0.0:
 					p += (mats[bi[i * per + k]] * v[i]) * w
 			var rel := p - o
-			out.append_array([0.0 if kind[n] == "arm" else 1.0, rel.dot(side_axis), rel.dot(fwd), rel.y])
+			out.append_array([ZONE_KINDS.find(kind[n]), rel.dot(side_axis), rel.dot(fwd), rel.y])
 	return out
 
 
@@ -364,19 +377,24 @@ func _keep_zones() -> void:
 	var pts := _zone_points()
 	var most := {"arm_left": 0.0, "arm_right": 0.0, "leg_left": 0.0, "leg_right": 0.0}
 	var leg_z := -INF
+	var back := -INF
 	var j := 0
 	while j < pts.size():
-		var is_arm := pts[j] == 0.0
+		var kind := int(pts[j])
 		var lat := pts[j + 1]
 		var ahead := pts[j + 2]
 		var up := pts[j + 3]
 		j += 4
 		var side := "left" if lat > 0.0 else "right"
 		var bin := floori(ahead / ZONE_BIN_M)
-		if is_arm and up > _height:
+		if kind == 2:
+			if up > _height:
+				back = maxf(back, -ahead)
+				_bin("trunk_bins", floori((up - _height) / ZONE_BIN_M), -ahead)
+		elif kind == 0 and up > _height:
 			most["arm_" + side] = maxf(most["arm_" + side], absf(lat))
 			_bin("arm_bins", bin, absf(lat))
-		elif not is_arm and up < _height:
+		elif kind == 1 and up < _height:
 			most["leg_" + side] = maxf(most["leg_" + side], absf(lat))
 			leg_z = maxf(leg_z, ahead)
 			_bin("leg_bins", bin, absf(lat))
@@ -386,6 +404,8 @@ func _keep_zones() -> void:
 	_keep("leg_lateral_mm", maxf(most["leg_left"], most["leg_right"]) * 1000.0)
 	if leg_z > -INF:
 		_keep("leg_forward_mm", leg_z * 1000.0)
+	if back > -INF:
+		_keep("trunk_back_mm", back * 1000.0)
 	var hips := _h.skeleton.find_bone("Hips")
 	if hips >= 0:
 		var hp := _h.skeleton.global_transform * _h.skeleton.get_bone_global_pose(hips).origin - _h.global_position
@@ -475,6 +495,9 @@ func _extents() -> Dictionary:
 	var skin := {"arm_left": 0.0, "arm_right": 0.0, "leg_left": 0.0, "leg_right": 0.0}
 	var j := 0
 	while j < pts.size():
+		if int(pts[j]) == 2:   # the trunk: not a limb's span
+			j += 4
+			continue
 		var key := ("arm_" if pts[j] == 0.0 else "leg_") + ("left" if pts[j + 1] > 0.0 else "right")
 		skin[key] = maxf(skin[key], absf(pts[j + 1]))
 		j += 4
@@ -484,7 +507,7 @@ func _extents() -> Dictionary:
 	var side_axis := _h.global_transform.basis.x.normalized()
 	for b in sk.get_bone_count():
 		var k := _zone_kind(sk.get_bone_name(b))
-		if k == "":
+		if k == "" or k == "trunk":
 			continue
 		var p := sk.global_transform * sk.get_bone_global_pose(b).origin - _h.global_position
 		var lat := p.dot(side_axis)
