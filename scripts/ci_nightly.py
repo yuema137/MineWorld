@@ -251,6 +251,30 @@ class Row:
     wall: str = ""
 
 
+def artifact_dir(artifacts: Path, name: str) -> Path:
+    """Where the report job's download put artifact `name`. `download-artifact` with a pattern extracts each
+    match into `<path>/<name>/`, except when exactly one artifact matches: then it extracts that one straight
+    into `<path>/` (a single-group scratch night, run 46444219556). The flat layout is taken as `name`'s only when
+    its own verdict file (`verdict-<job>.txt`, which every nightly job uploads) lies there, so another job's
+    files are never read as this one's."""
+    folder = artifacts / name
+    job = name.removeprefix("nightly-")
+    if not folder.is_dir() and (artifacts / f"verdict-{job}.txt").is_file():
+        return artifacts
+    return folder
+
+
+def artifact_folders(artifacts: Path, prefix: str) -> list[tuple[str, Path]]:
+    """Every downloaded artifact whose name begins with `prefix`, with its folder, in either layout (see
+    `artifact_dir`): its own `<path>/<name>/`, or `<path>/` for the single artifact whose verdict lies there."""
+    found = [(path.name, path) for path in sorted(artifacts.glob(f"{prefix}*")) if path.is_dir()]
+    for verdict_file in sorted(artifacts.glob("verdict-*.txt")):
+        name = "nightly-" + verdict_file.name.removeprefix("verdict-").removesuffix(".txt")
+        if name.startswith(prefix) and not (artifacts / name).is_dir():
+            found.append((name, artifacts))
+    return found
+
+
 def read_verdict(path: Path) -> tuple[str, list[str]] | None:
     if not path.is_file():
         return None
@@ -279,7 +303,7 @@ def _classify_jobs(needs: dict[str, dict[str, object]], groups: list[str], artif
             rows.append(Row(job, group, "skipped", ["not in tonight's groups"]))
             continue
         result = str(needs.get(job, {}).get("result", "absent from needs"))
-        found = read_verdict(artifacts / f"nightly-{job}" / f"verdict-{job}.txt")
+        found = read_verdict(artifact_dir(artifacts, f"nightly-{job}") / f"verdict-{job}.txt")
         if found is None:
             rows.append(Row(job, group, "INCONCLUSIVE", [f"no verdict artifact (job result: {result})"]))
         elif result == "cancelled":
@@ -324,7 +348,11 @@ def merged_samples(parts: list[list[Sample]]) -> list[Sample]:
 def flake_section(artifacts: Path, main_samples: dict[str, Sample | None]) -> list[str]:
     lines = []
     for job, shards, main_job in REPEAT_OS:
-        paths = [path for shard in shards for path in sorted((artifacts / f"nightly-{shard}").glob("repeat*.txt"))]
+        paths = [
+            path
+            for shard in shards
+            for path in sorted(artifact_dir(artifacts, f"nightly-{shard}").glob("repeat*.txt"))
+        ]
         if not paths:
             continue
         samples = merged_samples([parse_repeat(path.read_text(encoding="utf-8")) for path in paths])
@@ -377,16 +405,22 @@ def sample_of_job(repo: str, job: dict[str, object]) -> Sample | None:
 
 def benchmark_section(artifacts: Path) -> list[str]:
     lines = ["| leg | world | run | days | seconds | ms / world-day | save |", "| --- | --- | --- | --- | --- | --- | --- |"]
-    for path in sorted(artifacts.glob("nightly-parity-long-*/timings-parity-long.json")):
+    for name, folder in artifact_folders(artifacts, "nightly-parity-long-"):
+        path = folder / "timings-parity-long.json"
+        if not path.is_file():
+            continue
         timings = json.loads(path.read_text(encoding="utf-8"))
-        leg = path.parent.name.removeprefix("nightly-")
+        leg = name.removeprefix("nightly-")
         for world, runs in sorted(timings.get("worlds", {}).items()):
             for run in runs:
                 size = f"{run['save_bytes'] / 1024**3:.2f} GiB" if run.get("save_bytes") else ""
                 lines.append(f"| {leg} | {world} | {run['run']} | {run['days']} | {run['seconds']} | "
                              f"{1000 * run['seconds'] / run['days']:.0f} | {size} |")
-    for path in sorted(artifacts.glob("nightly-stability-*/timings-stability-replay.json")):
-        leg = path.parent.name.removeprefix("nightly-")
+    for name, folder in artifact_folders(artifacts, "nightly-stability-"):
+        path = folder / "timings-stability-replay.json"
+        if not path.is_file():
+            continue
+        leg = name.removeprefix("nightly-")
         for world, run in sorted(json.loads(path.read_text(encoding="utf-8")).get("worlds", {}).items()):
             lines.append(f"| {leg} | {world} | save + replay | {run['days']} | {run['run_seconds']} + "
                          f"{run['replay_seconds']} | {1000 * run['run_seconds'] / run['days']:.0f} | "
@@ -579,12 +613,39 @@ def self_test() -> int:
         cases.append(("MN-6 an unknown group is an error", "nonsense" in str(unmet)))
     cases += self_test_verdicts()
     cases += self_test_workflow()
+    cases += self_test_layout()
     failed = 0
     for name, good in cases:
         failed += not good
         print(f"[self-test] {'ok  ' if good else 'FAIL'} {name}")
     print(f"[self-test] {'passed' if not failed else f'FAILED: {failed} case(s)'}")
     return 0 if not failed else 1
+
+
+def self_test_layout() -> list[tuple[str, bool]]:
+    """Both layouts `download-artifact` leaves: one folder per artifact, or a single artifact flat in the root
+    (run 46444219556, where a one-group night read INCONCLUSIVE although its verdict was PASS)."""
+    timings = {"worlds": {"w": {"days": 10, "run_seconds": 5, "replay_seconds": 2, "save_bytes": 1}}}
+    with tempfile.TemporaryDirectory(prefix="mineworld-nightly-layout-") as scratch:
+        flat = Path(scratch) / "flat"
+        flat.mkdir()
+        (flat / "verdict-stability-mac.txt").write_text("verdict PASS\n", encoding="utf-8")
+        (flat / "timings-stability-replay.json").write_text(json.dumps(timings), encoding="utf-8")
+        rows = {row.job: row for row in classify_jobs({"stability-mac": {"result": "success"}}, ["stability"], flat)}
+        nested = Path(scratch) / "nested"
+        (nested / "nightly-stability-mac").mkdir(parents=True)
+        (nested / "nightly-stability-mac" / "verdict-stability-mac.txt").write_text("verdict PASS\n", encoding="utf-8")
+        nested_rows = {row.job: row for row in classify_jobs({}, ["stability"], nested)}
+        flat_bench = benchmark_section(flat)
+        return [
+            ("a single artifact extracted flat is read: its verdict is PASS", rows["stability-mac"].verdict == "PASS"),
+            ("the flat artifact is not read as another job's",
+             rows["stability-linux"].verdict == "INCONCLUSIVE"
+             and "no verdict artifact" in rows["stability-linux"].detail[0]),
+            ("one folder per artifact is still read", nested_rows["stability-mac"].verdict == "PASS"),
+            ("a flat artifact's timings are named by its own leg",
+             any(line.startswith("| stability-mac | w | save + replay |") for line in flat_bench)),
+        ]
 
 
 def self_test_workflow() -> list[tuple[str, bool]]:
