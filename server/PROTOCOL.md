@@ -934,8 +934,9 @@ resuming continues it from that instant (§5.9).
 Pacing changes — pause, resume, rescale — are **host records**, not facts: each is written to the save's
 host journal (`ARC-69` item 6), a table of its own that the input journal, the facts and the snapshots never
 reference. A save that is never hosted has no such table, and `verify` never re-executes it (`ARC-25`).
-Because the record carries the world's instant, a restarted world resumes its clock from the last stop
-rather than from its last revision (`ARC-69` item 8).
+Because the record carries the world's instant, a restarted world resumes its clock no earlier than its latest
+host record — the last stop, or a pause or rescale made after it — rather than from its last revision (`ARC-69`
+item 8, as amended for #602), so the journal's instants never decrease.
 
 A pause is not persisted: a server restarted while paused starts running (the world did not age while
 no process hosted it). A kicked player may rejoin at once with the invite: there is no ban without
