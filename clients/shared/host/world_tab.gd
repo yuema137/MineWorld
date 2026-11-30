@@ -14,12 +14,17 @@ var _note: Label
 var _message: Label
 var _titles: Array[Label] = []
 var _title_keys: Array[String] = []
+## The single-player advance (N2, `HOST.md` §3.7), when the client has one: its state and "Stop fast-forward".
+var _advance: MineWorldAdvance = null
+var _night: Label = null
+var _stop_advance: Button = null
 
 
-func _init(menu: MineWorldSettingsMenu, host: MineWorldHostClock) -> void:
+func _init(menu: MineWorldSettingsMenu, host: MineWorldHostClock, advance: MineWorldAdvance = null) -> void:
 	name = "World"
 	_menu = menu
 	_host = host
+	_advance = advance
 	add_theme_constant_override("separation", 10)
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -41,6 +46,12 @@ func _init(menu: MineWorldSettingsMenu, host: MineWorldHostClock) -> void:
 	add_child(_note)
 	_message = Label.new()
 	add_child(_message)
+	if _advance != null:
+		_night = _row(grid, "ui.world.night")
+		_stop_advance = Button.new()
+		_stop_advance.pressed.connect(_advance.cancel)
+		add_child(_stop_advance)
+		_advance.changed.connect(render)
 	_menu.rendered.connect(render)
 	_host.changed.connect(render)
 	render()
@@ -76,3 +87,7 @@ func render() -> void:
 	_note.visible = not host
 	_note.text = MineWorldText.text("ui.world.read_only")
 	_message.text = MineWorldText.text(_host.message) if _host.message != "" else ""
+	if _advance != null:
+		_night.text = MineWorldText.text(_advance.message) if _advance.message != "" else ""
+		_stop_advance.visible = _advance.is_running()
+		_stop_advance.text = MineWorldText.text("ui.button.stop_advance")

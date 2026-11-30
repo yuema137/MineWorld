@@ -869,6 +869,8 @@ func _link() -> void:
 		# the standalone slice's and is not edited.
 		_hud_connected = hud.add_line(MineWorldText.text("hint.connected"))
 	clock.attach_client(link.client, _hud_time)
+	if _needs != null:
+		_needs.bind_advance(clock.advance)
 	_offers()
 
 
