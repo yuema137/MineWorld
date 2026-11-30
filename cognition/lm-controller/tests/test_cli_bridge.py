@@ -135,8 +135,17 @@ def _records(record: Path) -> list[dict[str, Any]]:
 def _alive(pid: int) -> bool:
     if sys.platform == "win32":
         import ctypes
+        from ctypes import wintypes
 
-        kernel32 = ctypes.windll.kernel32
+        # Declared types: without them ctypes returns a HANDLE as a C int, truncating it, and passes it back
+        # truncated (the bug class #633 fixed in scale_harness.py).
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        kernel32.OpenProcess.restype = wintypes.HANDLE
+        kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        kernel32.WaitForSingleObject.restype = wintypes.DWORD
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        kernel32.CloseHandle.restype = wintypes.BOOL
         handle = kernel32.OpenProcess(
             0x00100000 | 0x1000, False, pid
         )  # SYNCHRONIZE | QUERY_LIMITED
