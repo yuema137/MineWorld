@@ -1,0 +1,12 @@
+diff --git a/clients/3d-spike/scripts/depictions/data/model_builder.gd b/clients/3d-spike/scripts/depictions/data/model_builder.gd
+index fabada15..d6b6566b 100644
+--- a/clients/3d-spike/scripts/depictions/data/model_builder.gd
++++ b/clients/3d-spike/scripts/depictions/data/model_builder.gd
+@@ -69,6 +69,7 @@ func build(g: Node3D, models: Array, depiction: SliceDataDepiction) -> Array:
+ 		scene.name = "Model_%s" % asset
+ 		g.add_child(scene)
+ 		_rebind(scene, pack)
++		scene.visible = false
+ 		var entrances := {}
+ 		for e in meta.get("semantic_bindings", {}).get("entrances", []):
+ 			var n := scene.find_child(str(e), true, false) as Node3D

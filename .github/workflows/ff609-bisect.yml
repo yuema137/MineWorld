@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        exp: [none, e1-no-restore, e2-clear-caches, e3-frames-before-quit, e4-no-models]
+        exp: [none, e5-pipeline-cache-off, e6-mesa-cache-off, e7-models-hidden, e8-no-rebind]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -29,9 +29,11 @@ jobs:
           echo "DISPLAY=:99" >> "$GITHUB_ENV"
           sleep 3
       - name: Apply the experiment
-        if: matrix.exp != 'none'
+        if: matrix.exp != 'none' && matrix.exp != 'e6-mesa-cache-off'
         run: git apply "scripts/ff609/patches/${{ matrix.exp }}.diff" && git diff --stat
       - name: Import the 3D client
         run: timeout 1800 godot --headless --path clients/3d-spike --import > "$RUNNER_TEMP/import.log" 2>&1 || tail -20 "$RUNNER_TEMP/import.log"
       - name: Probe
-        run: bash scripts/ff609/probe.sh "$GITHUB_WORKSPACE"
+        run: |
+          if [ "${{ matrix.exp }}" = e6-mesa-cache-off ]; then export MESA_SHADER_CACHE_DISABLE=true; fi
+          bash scripts/ff609/probe.sh "$GITHUB_WORKSPACE"
