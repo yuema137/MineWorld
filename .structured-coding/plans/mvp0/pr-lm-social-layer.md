@@ -3,7 +3,7 @@
 ## DRAFT — not frozen; implementation not authorized
 
 ```text
-Design revision:        SL-20261129-1 (draft for operator review and red-team review)
+Design revision:        SL-20261129-2 (red-team FREEZE-AFTER-FIXES applied: _reviews/615-20261129.md F1–F8; §8.2)
 Effort:                 mvp0
 Author:                 design lane (delegated Claude subagent), 2026-11-29, for the primary coordinator
 Audit base:             origin/main @ ef370b48 (2026-11-29); PR-B branch origin/mvp0/pr-dialogue-b @ 200131d5 (#565, open);
@@ -12,7 +12,8 @@ Parents:                step-17-cognition.md §3.4.5, §3.4.6, QS10-8; pr-s10-p6
                         "(c) idle handback as a follow-up after Milestone D"); step-12-server.md I-3;
                         operator trial 2026-11-29 (trial-luna)
 Depends on:             #565 (dialogue PR-B) merged — it owns the supervised cognition child and the shipped
-                        decisions file this design edits
+                        decisions file this design edits. Merge order with #616 (hosted backends): §3.6 — SL-b
+                        merges only after #616's implementation PR
 Start condition:        this design FROZEN by the operator (questions Q-SL1 … Q-SL6 answered) AND #565 merged
 Execution contract:     §9 (filled at freeze)
 Lifecycle:              DRAFT
@@ -38,7 +39,7 @@ today remains available per seat, unchanged.
 | --- | --- | --- | --- |
 | **Q-SL1 [architecture — amends frozen I-3]** | Where do routine and social control compose? | **(S)** in the server: the seat keeps its hosted rule controller, and the LM process attaches as a *delegate* limited to declared action types; the server arbitrates (§3). **(C)** in the cognition process: run the Rust rule controller next to the LM (a PyO3 module or a `mineworld` sidecar subprocess) and arbitrate in Python; the server is untouched. **(H)** "idle handback" (QP6-3 (c)): the LM holds the seat only during a conversation and hands it back otherwise. **(P)** port a minimal routine policy to Python (QS10-8). | **(S).** It is the only option in which the routine controller is literally never replaced: it stays bound on the world thread, deterministic and journaled. It needs a dated amendment of step-12 `I-3` ("at most one controller drives a seat") to "at most one controller drives each action type of a seat; the partition is declared and disjoint" — a frozen invariant, hence this question. (C) duplicates the rule's host (pace lattice, "one consult per pace" property of `ARC-27`) outside the server and adds a Rust↔Python bridge (`ARC-372` keeps Python out of the Rust build); (H) flickers, and a handed-back LM seat perceives nothing, so it cannot notice the next conversation; (P) was rejected by QS10-8 and duplicates a policy DL-a made pluggable. |
 | **Q-SL2 [behaviour]** | What may the LM delegate drive by default? | (a) `talk` only; (b) `talk` plus group-activity `invite`/`accept`/`decline`; (c) everything social including commerce `attempt`s | **(a) `talk` only**, configurable per model in `decisions.yaml` (`delegate: [talk, …]`). This is exactly "what to say, whom to talk to". Invitations stay routine, as step-17 T2 already ruled. A world that wants more lists more action types; the server needs no change for it. |
-| **Q-SL3 [behaviour]** | While the delegate is attached, does the rule controller's own speech stay silent? | (a) silent while attached, back when detached; (b) the rule keeps speaking and the LM adds lines | **(a).** Otherwise a resident answers twice (template now, model seconds later). With (a), when the rule's turn would have been a reply, that consult does nothing, so the resident lingers one pace in the conversation instead of walking off — the rule's own precedence ("being spoken to comes first") is preserved, and a due commute still wins because it ranks above replies in `paced.rs`. |
+| **Q-SL3 [behaviour]** | While the delegate is attached, does the rule controller's own speech stay silent? | (a) silent while attached, back when detached; (b) the rule keeps speaking and the LM adds lines | **(a).** Otherwise a resident answers twice (template now, model seconds later). With (a), when the rule's turn would have been a reply, that consult does nothing, so the resident lingers one pace in the conversation instead of walking off — the rule's own precedence ("being spoken to comes first") is preserved, and a due commute still wins because it ranks above replies in `paced.rs`. The linger bound is in §3.3. The cost is that residents are quieter; AT-SL12 measures it against the rule-only baseline. **Also confirm the proposed floor: layered ≥ 0.5 × rule-only lines per resident-hour.** |
 | **Q-SL4 [scope]** | Should the server forward a withheld rule `talk` to the delegate as a cue ("your routine would greet Bob now")? | (a) no, the LM's own triggers (`spoken_to`, `arrived`, `feeling`, `due`) start its speech; (b) yes, a new `cue` frame | **(a) in this design;** (b) as a later design if residents prove too quiet. The trial showed luna residents talking from their own triggers. (b) is a protocol addition with no evidence yet that it is needed. |
 | **Q-SL5 [packaging]** | Does the shipped packaged decision list (`packaging/decisions/market-town-alice-lm.yaml`, #565) switch Alice to the layered mode? | (a) yes; (b) keep exclusive, layered only by opt-in | **(a).** In exclusive mode packaged Alice does not keep her day either (QP6-3 (a)); layered is what the operator asked for. Exclusive stays available in any operator-written list. |
 | **Q-SL6 [scope]** | Is the mode chosen per model (`models: lm: { delegate: … }`) or per seat? | (a) per model, like parameters (MODULE_SPEC §4.1 rule 3); (b) per seat | **(a).** One block per model per file is the existing rule; a world that wants both modes uses two model entries once a second external id exists. No evidence asks for per-seat today. |
@@ -145,8 +146,13 @@ Transitions (the world thread's `SeatTable` stays the only writer):
 | `connected` | `leave` / hold end | `hosted` | primary built afresh (today's rule) |
 
 Amended `I-3` (dated note, step-12): *"At most one controller drives each action type of a seat at any instant. A
-seat's action types are partitioned between its primary controller and at most one delegate, by a set declared before
-the server starts; the partition is disjoint and total. `SeatTable` is the only writer of bindings."*
+seat's action types are partitioned between its primary controller and at most one delegate. (a) The delegated set is
+fixed for the whole run by the decision list the server loaded; a connection can neither choose nor widen it — `join`
+carries only `delegate: true`, never a set, and adding a set to `join` requires amending this invariant. (b) The
+partition is disjoint and total. (c) A plain join (a human, an MCP agent, any connection that does not send
+`delegate: true`) takes every action type of the seat: an attached delegate is closed first, then the primary is
+unbound. (d) A seat with a declared set and no attached delegate is exactly `hosted`: nothing is withheld. `SeatTable`
+is the only writer of bindings."* (Red-team F2, 2026-11-29.)
 
 ### 3.3 Arbitration — who wins (the server)
 
@@ -160,6 +166,13 @@ already enter through the world thread's one queue.
 3. **Delegate, delegated type** → submitted through the session path (actor check, budget, `ActionId`, journal).
 4. **Delegate, any other type** → refused before the world with `not_delegated` (new code; the request never reaches
    a System). The cognition runner treats it as a defect of its own (it should never build one) and counts it.
+**The linger bound (red-team F5).** A withheld rule reply costs the resident at most one pace for each line it heard,
+and only when the rule's `ANSWERS` draw chose to reply. `answer()` replies only to a line heard in the last pace
+window. A failed draw falls through to the lower rungs. Asleep, a due commute and eating rank above replies in
+`paced.rs`, so a conversation can never hold a resident past them. Two layered residents whose models keep answering
+each other cannot pin each other away from bed or agenda for longer than the draws allow. AT-SL1 exercises exactly this
+ping-pong: every resident is layered, and the scripted backend always answers when spoken to.
+
 5. **Conflicts inside the world** (the rule walks Alice away while the LM is mid-sentence; the LM speaks to someone
    now out of range) are resolved by the owning Systems exactly as for any two requests: the conversation pack
    answers `TooFarAway` or `Unavailable`, the LM treats that as a semantic failure (`ARC-73`), and the routine is never
@@ -196,6 +209,14 @@ Rules added to §4.1:
 
 When the assignment says `delegate` for a seat, `SeatRunner`:
 
+- **first checks that it can drive every delegated action type (red-team F3).** The runner can drive a closed list:
+  `talk` (its `say` branch) and the action type of each filler configured for the seat (`fill`). If the assignment
+  delegates any other type (for example `delegate: [talk, walk-to]`), the runner does not join that seat. It logs
+  `assignment_mismatch` with the undrivable type ids, and the seat stays `hosted`, so the primary keeps the whole seat
+  and the resident keeps walking. Without this check, delegating a movement type would withhold every primary walk
+  while nobody submits one: the frozen town of 2026-11-29, reachable through configuration. Driving another type
+  takes a reviewed runner change that adds its schema branch to the list. The server stays ignorant: it still treats
+  the ids as opaque;
 - joins with `delegate: true` (SDK `join` gains the optional field; absent = today);
 - builds the choice schema from the delegated set only: `say` iff `talk` is delegated; `attempt`/`fill` only for
   offers whose action type is delegated; **never `go` or `sleep`** (movement and sleep are not delegable by this
@@ -222,6 +243,15 @@ schema filter.
 | Breaker open | Detached for the breaker cooldown (3 600 world s, QP6-7); rule speech meanwhile. |
 | `calls_per_wall_hour` / `tokens_per_wall_day` exhausted | Detached until the window frees (existing `budget` outcome). |
 | Spend cap reached (hosted-backend design) | Detached for the rest of the run; the process reports `degraded`. |
+
+**Spend and merge order (red-team F6).** Ten layered residents at `calls_per_wall_hour = 120` each can make up to
+1 200 calls per wall hour. Only the per-seat call and token windows bound that, not money. The dollar cap is
+`pr-launcher-hosted-backends.md` (#616). Order:
+- Design documents: #615 and #616 may merge in either order.
+- Implementation: #565 merges first. SL-a (Rust) may merge any time after #565. **SL-b (Python, which makes layered
+  seats live) merges only after #616's implementation PR has merged**, so no layered seat ever runs on a hosted backend
+  without the cap. If SL-b is ready first, it waits.
+- Until then, layered seats are exercised only with scripted, replayed or local backends.
 | Cognition process killed | The socket drops; the seat returns to `hosted` at once (no hold, §3.2); the rule speaks again at its next pace. |
 | No cognition process at all | Exactly today's `server --town`: the rule drives the seat. |
 
@@ -239,7 +269,33 @@ The world clock never waits; no consult blocks a tick (`ARCHITECTURE.md` §9).
   server's runtime tests drive a scripted delegate session at fixed world instants under the paused / stepped clock
   (`ARC-44`), twice, and compare.
 
-### 3.8 Replaceability per Person
+### 3.8 Who reads seat state, and what changes for each (red-team F1)
+
+The new frame fields are additive within revision 2, as S27-a's were (`PROTOCOL.md` §10). The new `join.delegate`
+field and the codes `not_delegable` and `not_delegated` reach only a client that sends `delegate`. **The new seat
+state is different.** `delegated` appears in the admin surface's closed state vocabulary, which every admin reader
+sees, whether or not it uses delegates. Audit of origin/main @ ef370b48 (`grep -rn "SeatState\|admin/seats"` over
+`*.rs`, `*.py`, `*.gd`, `*.ts`, `*.md`, excluding plans and build output):
+
+| Reader / producer | What it does with seat state | Change in C3 |
+| --- | --- | --- |
+| `server/src/seats.rs` `SeatState`, `report`, `state_of` | producer (serde `tag = "state"`) | add `Delegated { session, withheld }` |
+| `server/src/admin.rs` `merge_state`, `GET /admin/seats`, `POST /admin/seats/{seat}/release` answer | serialises the state | serialise `delegated`, `session`, `withheld`; release of a delegated seat → closes the delegate `kicked`, answer `released: true, state: "hosted"` |
+| `server/src/admin.rs` `GET /admin/sessions` | lists sessions and their credential | a delegate session gains `"delegate": true` |
+| `server/tests/admin.rs`, `server/src/seats/tests.rs` | assert the closed set | add delegated cases |
+| `tools/cli/tests/admin.rs` | asserts states over a real binary | add a delegated case |
+| `tools/cli/tests/inv9_closed_vocabulary.rs` | asserts the admin vocabulary is closed and exactly listed | extend the listed vocabulary with `delegated` (deliberate, reviewed change of a closed set) |
+| `server/PROTOCOL.md` §11.2, `server/README.md` example, `docs/decisions/ARC-44.md` | documentation | state the new value; ARC-44 gets a dated note |
+| `clients/agent/.../state.py` `SeatState` | **unrelated** (the MCP agent's local resume file, same class name) | none |
+| 2D/3D clients, `clients/protocol`, `clients/shared` (`host_clock.gd`), the launcher, the Python and Rust SDKs | read `/admin/clock` and `/admin/stop` only; none reads `/admin/seats` (grep: no hit) | none, proved by the C0 re-grep on the frozen base |
+
+The admin surface is not versioned by `protocol` (`ARC-44`). Adding a state value is a change to a closed vocabulary,
+so every in-repository reader is updated in the same commit, with a test. §11.2 gains the sentence: "an admin tool
+outside this repository must treat an unknown `state` as opaque". If the C0 re-grep finds a reader that rejects unknown
+states and cannot be updated in C3, the design stops and asks for a `protocol` bump instead. That would be a material
+deviation.
+
+### 3.9 Replaceability per Person
 
 Per seat, the decision list chooses `rule`, `motivated`, exclusive `lm`, or layered `lm` over `rule`/`motivated`. A
 human, an MCP agent or another external controller may take any of them over through the existing join; release
@@ -279,8 +335,13 @@ holdings and history never depend on which controller drove (dialogue invariant 
 | **AT-SL8 no model, no change** | With no cognition process, a layered decision list produces the same journal as the rule-only list for the same seed and stepped clock (the primary is the same model; nothing is withheld without a delegate). | Rust test, byte compare |
 | **AT-SL9 schema** | In delegate mode with `delegate: [talk]`, the `CompletionRequest`'s schema enum is exactly `["say", "nothing"]`; no request ever carries `go`/`sleep`; golden fixture committed. | Python test |
 | **AT-SL10 30 % garbage** | The P6 garbage scenario (`tests/garbage.py`) in delegate mode: world facts valid, every consult resolves, every resident keeps walking. | Python real-binary test |
+| **AT-SL11 undrivable delegate set** | `delegate: [talk, walk-to]` for every resident: the runner joins no seat and logs `assignment_mismatch` naming `walk-to`; `GET /admin/seats` shows every resident `hosted`; AT-SL1's walking check passes. | Python real-binary test |
+| **AT-SL12 quietness, measured (red-team F4)** | Lines per resident-hour, counted as accepted `talk` facts by actor, are recorded in AT-SL1 for the rule-only baseline and for the layered run. The scripted backend answers `say` on `spoken_to` and `arrived` triggers, as the live controller is prompted to. Floor: layered ≥ 0.5 × baseline over the window, for the town as a whole; the per-resident table goes in the ledger. The floor is a proposal for the operator to confirm at freeze (see Q-SL3). Below the floor, the design returns with Q-SL4 (b). | same harness |
 
-Mutation checks (planted, red, reverted; recorded): (M1) withhold disabled → AT-SL3 red; (M2) refusal rule 4 disabled
+AT-SL2 (the planted contrast) runs in CI with the rest of the real-binary suite, not once (red-team F8).
+
+Mutation checks (planted, red, reverted; recorded): (M5) the runner accepts a delegated `walk-to` without the F3
+check → AT-SL11 red; (M1) withhold disabled → AT-SL3 red; (M2) refusal rule 4 disabled
 → AT-SL4 red; (M3) runner offers `go` in delegate mode → AT-SL9 red; (M4) delegate drop leaves a hold → AT-SL5 red.
 
 ---
@@ -294,8 +355,9 @@ the `main` SHA that contains SL-a.
 
 1. **Goal.** Write the contract before the code (`CLAUDE.md` §2.2): bindings, arbitration, decision-list key.
 2. **Scope.** `server/PROTOCOL.md` §4.2 (five states, §3.2 table), §6 (rule 4 refusal), §10 table rows (`join.delegate`,
-   `not_delegable`, `not_delegated`, `SeatState::delegated`; additive within revision 2 because each reaches only a
-   client that sends `delegate`, the S27-a precedent), §11.2; `docs/MODULE_SPEC.md` §4.1 and §5 LM Controller;
+   `not_delegable`, `not_delegated`. The frame fields are additive within revision 2, because each reaches only a
+   client that sends `delegate`, as with S27-a. The admin state `delegated` is **not** covered by that argument; it is
+   handled by §3.8's reader table), §11.2 (with the "unknown state is opaque" sentence); `ARC-44` dated note; `docs/MODULE_SPEC.md` §4.1 and §5 LM Controller;
    dated amendment of `I-3` in `step-12-server.md`; new `docs/decisions/ARC-<next>.md` "A seat's action types may be
    split between its in-server controller and one delegate" (options S/C/H/P of Q-SL1 with verdicts) and
    `INDEX.md`; dated note on `ARC-73` (handback in layered mode = detach). Non-goals: no code.
@@ -347,10 +409,10 @@ the `main` SHA that contains SL-a.
 2. **Scope.** `sdk/python` join field and codes; `controller/assignment.py` (format 4), new `controller/delegate.py`,
    `controller/seat.py` (no net growth), `controller/choice.py`; tests and a schema golden. Non-goal: exclusive mode.
 3. **Plan.** [ ] SDK [ ] assignment [ ] schema filter [ ] trigger filter [ ] no pacer [ ] detach-as-handback
-   [ ] `not_delegable` handling.
+   [ ] `not_delegable` handling [ ] drivable-type check before join (§3.5, F3).
 4. **Validation.** AT-SL9; unit-of-behaviour tests through `tests/scripted_seat.py` (a fake server): detach on each
    fallback outcome, rejoin after `handback_s`, never `go`; exclusive-mode goldens byte-identical (default parity).
-5. **Acceptance.** AT-SL9 and M3; exclusive-mode `prompt_request*.json` and `social_choice.schema.json` unchanged.
+5. **Acceptance.** AT-SL9, M3, and M5 (unit level, fake server); exclusive-mode `prompt_request*.json` and `social_choice.schema.json` unchanged.
 6. **Edge cases.** Assignment says delegate but server refuses (`not_delegable`) → stop, log, no exclusive retry.
 7. **Evidence.** `uv run pytest cognition/lm-controller/tests -k "delegate or assignment or choice"` counts, wall time.
 8. **Boundary.** No server change.
@@ -361,9 +423,9 @@ the `main` SHA that contains SL-a.
 2. **Scope.** `tools/cli/tests/` (real-binary layered harness reusing `tools/cli/tests/support/cognition.rs` from
    #565), fixture `all-layered.yaml`, `packaging/decisions/market-town-alice-lm.yaml` (Q-SL5),
    `cognition/lm-controller/README.md`, `tools/launch/LAUNCHER.md` §10 wording.
-3. **Plan.** [ ] AT-SL1 + calibration [ ] AT-SL2 contrast [ ] AT-SL5 [ ] AT-SL10 [ ] packaged list [ ] docs.
+3. **Plan.** [ ] AT-SL1 + calibration [ ] AT-SL2 contrast [ ] AT-SL5 [ ] AT-SL10 [ ] AT-SL11 [ ] AT-SL12 [ ] packaged list [ ] docs.
 4. **Validation.** Real-binary tests with the scripted backend, ≤ 10 min each, one heavy slot.
-5. **Acceptance.** AT-SL1, 2, 5, 10 pass; packaged smoke unchanged (smoke ignores the profile).
+5. **Acceptance.** AT-SL1, 2, 5, 10, 11, 12 pass; merged only after #616's implementation (§3.6); packaged smoke unchanged (smoke ignores the profile).
 6. **Edge cases.** Slow CI runners: bounds are world-time based, wall bounds only for the kill gap.
 7. **Evidence.** Test names, counts, wall times; the AT-SL1 per-resident table in the ledger.
 8. **Boundary.** No live model. An optional live check with a real model is a separate, operator-approved gate.
@@ -374,7 +436,7 @@ the `main` SHA that contains SL-a.
 
 | Risk | Mitigation |
 | --- | --- |
-| Residents become quieter (the rule's greetings are withheld; the LM greets only on its triggers) | Measure lines per resident-hour in AT-SL1 (scripted) and in the next live trial; Q-SL4 (b) is the prepared follow-up. |
+| Residents become quieter. While a delegate is attached, the rule's replies, greetings and initiative `talk` are all withheld. With every resident layered, all speech depends on the model's triggers; the trial's rule residents, who started conversations, are gone. | AT-SL12 measures lines per resident-hour against the rule-only baseline, with a floor; the next live trial repeats the measurement; Q-SL4 (b) is the prepared follow-up. |
 | A conversation is cut by a due commute | Intended: the routine wins (requirement). The rule already lingers on a reply turn (Q-SL3). |
 | `I-3` amendment weakens a safety property | The partition is declared before start, disjoint and total; the race test proves one owner per partition; a human join still takes the whole seat. |
 | Per-seat request budget (`ARC-97`) is shared by primary and delegate | The primary is not a session and is not budgeted; only the delegate's requests count. Recorded in C1. |
@@ -384,7 +446,20 @@ the `main` SHA that contains SL-a.
 ### 8.1 Progress
 
 - [x] Draft written (SL-20261129-1), audit on `origin/main @ ef370b48` and #565 @ `200131d5`.
-- [ ] Red-team review of the draft.
+- [x] Red-team review of the draft: FREEZE-AFTER-FIXES (`_reviews/615-20261129.md`); fixes applied in SL-20261129-2 (§8.2).
+
+### 8.2 Red-team dispositions (SL-20261129-2)
+
+| Finding | Disposition |
+| --- | --- |
+| F1 "additive" claim false for the admin state | Fixed: §3.8 lists every reader and producer of seat state, with its change; C1 wording corrected |
+| F2 I-3 missing clauses | Fixed: clauses (a) the set is fixed by the decision list, `join` never carries a set; (c) a plain join takes the whole seat; (d) no delegate means exactly `hosted` |
+| F3 delegating a movement type freezes the town | Fixed: §3.5 drivable-type check before join; AT-SL11; M5 |
+| F4 quietness under-stated | Fixed: AT-SL12 measures against the rule-only baseline, floor proposed in Q-SL3 |
+| F5 linger bound | Fixed: stated in §3.3, proved by AT-SL1 |
+| F6 spend and merge order | Fixed: §3.6 merge order (SL-b after #616's implementation); header cross-reference |
+| F7 `seats/delegate.rs` decision | Kept: decided at C3 by the ~550-line trigger |
+| F8 AT-SL2 in CI | Fixed: stated under §5 |
 - [ ] Operator answers Q-SL1 … Q-SL6.
 - [ ] DESIGN FROZEN.
 
