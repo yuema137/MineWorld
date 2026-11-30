@@ -75,6 +75,8 @@ PYTHON_AREAS = tuple(dict.fromkeys(area for area, _ in ci_layer.PYTHON_AREA_COMM
 # The areas whose tests start the real `mineworld` binary (real_server / real_binary markers).
 BINARY_AREAS = tuple(area for area in PYTHON_AREAS if area not in ci_layer.PYTHON_NO_BINARY)
 PYTHON_ROOT_FILES = frozenset({"pyproject.toml", "uv.lock", ".python-version"})
+# The area whose tests scan the whole repository's Python manifests (`test_mcp_confined.py`, INV-S27-9).
+CONFINEMENT_AREA = "clients/agent"
 # The package that builds the `mineworld` binary. Every Godot client test and every Python real_server test
 # drives it, so a selection that reaches this package (any crate it links, by reverse dependency) also runs
 # the Godot client tests and the binary-driving Python areas (red-team M-1).
@@ -400,6 +402,12 @@ def flag_data(selection: Selection, path: str) -> bool:
             selection.python.add(area)
             selection.reasons.append(f"{path}: Python area {area}")
             claimed = True
+    if posixpath.basename(path) == "pyproject.toml" and CONFINEMENT_AREA not in selection.python:
+        # clients/agent's confinement test (INV-S27-9, test_mcp_confined.py) reads every pyproject.toml in the
+        # repository: a member's manifest that declares `mcp` breaks it (#631).
+        selection.python.add(CONFINEMENT_AREA)
+        selection.reasons.append(f"{path}: {CONFINEMENT_AREA}'s confinement test reads every pyproject.toml")
+        claimed = True
     root = content_root(path)
     if root is not None:
         selection.godot = True
