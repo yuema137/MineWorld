@@ -1950,4 +1950,28 @@ line, traced sources not used as recalls, no trace at all, provenance ignores ac
 - **Tests:** `test_a_fresh_world_in_the_same_store_does_not_inherit_the_old_worlds_citations` (two instances, colliding
   #700). The no-instance cases are covered in `test_a_decision_of_no_instance_said_nothing_or_cited_nothing_adds_nothing`.
 - **Mutations (`mutations21.log`): 9/9 killed**, including "instance ignored" and "unbound index keeps records".
-- **Validation:** see `validate21.log` (summarized in the coordinator report).
+- **Validation (`validate21.log`):** cargo fmt, build, clippy clean; Milestone D, correction scenario and
+  `price_reporter_lm` PASS; cognition suite 838 passed, 3 skipped; ruff, strict pyright clean; gate dry runs
+  `g15_1..4` **4/4 PASS**, with (a), (c), (e) holding.
+
+### 11.22 Live gate, eighth run — result: INCONCLUSIVE (machine load rose to 119 during the run; 5 of 6 calls cut at 20 s)
+
+Head `e9fee5cb` (`head.txt`), 2026-11-30, local Ollama `qwen3.5:4b-q4_K_M-mwgate` (pin verified; `model.txt`), $0,
+one run. Evidence: `dialogue-memory-evidence/live-gate-20261130-h/`, which includes `ollama-requests.txt`, Ollama's
+own request log for the window.
+- **The quiet window held only at the start.** The runner waited 930 s until the 1-minute load average had stayed
+  below 8 for two minutes. When the gate began the load averages were 9.37 / 9.17 / 9.94, and when it ended, 201 s
+  later, **119.62 / 52.87 / 27.45** (`load.txt`). Other lanes' heavy jobs started during the run.
+- **Calls:** warm-up 1 + ledger 7 = 8 = cap. Ollama logged 8 requests:
+  - the warm-up, 200 in 49.2 s (it was 7–18 s in a quiet window);
+  - five requests cut by the controller at the 20 s consult deadline (500 after about 20 s);
+  - one preempted consult (500 after 1.8 s);
+  - one answered, 200 in 18.9 s (turn 4: "Lovely morning indeed.");
+  - one short 500 after 0.65 s, which accounts for the 8th.
+- **Outcomes:** turns 1, 2, 3 and 5 (§6 turn 7) fell back on the deadline (`timeouts 3` + `1`); only turn 4 was
+  answered. `schema_dropped: false`; 0 greetings after the restart.
+- **Rubric:** (a), (c), (e) cannot hold, since no turn-7 reply exists. (b), (d), (f) are not assessable.
+- **Classification: INCONCLUSIVE** under §6's outcome rule ("stall before turn 7 ⇒ INCONCLUSIVE"). The stall is the
+  shared machine's load (warm-up 49 s against 7–18 s quiet; every model call at or past the 20 s bound), not an
+  answer the model gave. No conclusion about the model or the amendments can be drawn from this run. A rerun needs
+  the other lanes paused for its duration, not only a quiet start.
