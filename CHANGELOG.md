@@ -18,6 +18,10 @@ First pre-alpha. Packaged clients for macOS, Windows and Linux are not yet publi
 - A world may state the time of day it begins, `begins: "HH:MM"` in `world.yaml`; Market Town, Social Café and
   Lakeside now begin at 07:00, with residents rested and ready for breakfast. A save keeps the start it was
   created with (#564).
+- Food is eaten by the portion: in a food-energy world a food bigger than one meal (`meal_kcal`, 600 kcal by
+  default) is eaten over several meals, one equal portion per eat, and stays in your hands until the last
+  portion. A part-eaten food cannot be given, put down or sold; the HUDs show how many portions are left
+  (`ARC-375`).
 
 ### Changed
 
@@ -27,6 +31,8 @@ First pre-alpha. Packaged clients for macOS, Windows and Linux are not yet publi
   chance, so coffee, tea and newspapers are bought by players. The visitor starts with $10,000 and no
   income (about 325 days of café food); jobless residents have $25,000; Alice, Felix and Ivan earn $17.75 an
   hour. Market Town saves from before this change do not load; start a new world (FE-b, #597).
+- Saves of Lakeside and Market Town made by an earlier build no longer load; play them with the build that
+  made them (food eaten by the portion changes `inventory`, `consumption` and `needs`, `ARC-375`).
 - On macOS the packaged clients render through Vulkan (MoltenVK) instead of Godot's Metal driver. A first
   launch with a cold shader cache now reaches the 3D first view in about 47 s instead of about 164 s; the
   picture is unchanged (`DEP-164`, #569).
@@ -47,6 +53,9 @@ First pre-alpha. Packaged clients for macOS, Windows and Linux are not yet publi
 
 ### Fixed
 
+- A person shoved into a narrow gap (a desk 600 mm from a wall) is no longer stuck there unable to walk anywhere: a
+  shove now lands its target only where a walk can start, shortening the shove or not moving them otherwise (bodies
+  v10; ARC-330 note of 2026-11-29). Saves from before do not load.
 - `uv sync` in a fresh clone no longer picks Python 3.15, for which `python-fcl` ships no build: the Python
   packages now require Python 3.12 to 3.14. Guide chapter 01 now gives the install commands for
   Git LFS and Rust and names the C compiler a build needs; the server lines shown in chapters 06 and 14 match the

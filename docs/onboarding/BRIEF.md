@@ -72,11 +72,11 @@ limits. They follow what has been measured so far. No capacity above the scale g
 
 The operator named the three example worlds (2026-11-27): "1. 海边度假村 2. 纽约一样的大都市 3. 意大利山村，需要开车走山路才能去别人家那种" (1. a seaside resort; 2. a big city like New York; 3. an Italian mountain village where you have to drive mountain roads to reach other people's homes).
 
-| Brief | Shape | What it shows |
+| Brief | Shape | What kind of world |
 | --- | --- | --- |
-| [`briefs/seaside-resort.md`](briefs/seaside-resort.md) | the eight-heading skeleton | a world built almost entirely from bundled packs |
-| [`briefs/metropolis.md`](briefs/metropolis.md) | free prose | scale: building a declared slice, and saying what the full city needs |
-| [`briefs/mountain-village.md`](briefs/mountain-village.md) | free prose | a required capability that does not exist yet (driving), reported as a gap, never faked |
+| [`briefs/seaside-resort.md`](briefs/seaside-resort.md) | the eight-heading skeleton | a holiday resort on the coast, with staff and guests |
+| [`briefs/metropolis.md`](briefs/metropolis.md) | free prose | a large, crowded city |
+| [`briefs/mountain-village.md`](briefs/mountain-village.md) | free prose | a hilltop village whose families live spread out along a valley |
 
 Each example ends with a dated note, "Expected outcome on this build". The brief above that note is the user's text;
 the note is not. When a step closes a gap that a note names, that step's post-merge update corrects the note. Trust

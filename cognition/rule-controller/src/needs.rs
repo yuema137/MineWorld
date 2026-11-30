@@ -435,9 +435,32 @@ pub struct Felt {
     /// tells an apple from a coffee before buying. Empty when `needs` does not disclose it.
     #[serde(default)]
     pub kinds: Vec<Nourishing>,
+    /// Which model my hunger is in; unitless when not said (schema 1).
+    #[serde(default)]
+    pub hunger_model: FeltModel,
+}
+
+/// The hunger model my `needs` record names (`ARC-370`), read by its slug.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum FeltModel {
+    /// A deficit: S35's model, and schema 1's only one.
+    #[default]
+    Unitless,
+    /// A kcal reserve.
+    FoodEnergy,
 }
 
 impl Felt {
+    /// How much one of `item` would nourish me by the world's every-kind list (`kinds`), falling back
+    /// to what I carry: 0 when neither names it.
+    pub fn kind_score(&self, item: ItemId) -> u16 {
+        self.kinds
+            .iter()
+            .find(|entry| entry.item == item)
+            .map_or_else(|| self.nourishment_of(item), |entry| entry.hunger)
+    }
+
     /// How much one of `item` would nourish me: 0 when `needs` names no nourishment for it.
     pub fn nourishment_of(&self, item: ItemId) -> u16 {
         self.nourishment
@@ -447,10 +470,11 @@ impl Felt {
     }
 }
 
-/// The `needs` record's schemas this controller reads (`ARC-370`): 1 (S35's deficits) and 2 (either
-/// hunger model). In both, `hunger` is the normalized deficit 0 … 1 000 and each kind's `hunger` the
-/// score food is ranked by, so the same fields decode; any other schema is not read at all.
-const NEEDS_SCHEMAS: [u32; 2] = [1, 2];
+/// The `needs` record's schemas this controller reads (`ARC-370`, `ARC-375`): 1 (S35's deficits), 2
+/// (either hunger model) and 3 (2 plus `portions` on a kind's entry, which no decision reads). In all,
+/// `hunger` is the normalized deficit 0 … 1 000 and each kind's `hunger` the score food is ranked by,
+/// so the same fields decode (unknown fields are ignored); any other schema is not read at all.
+const NEEDS_SCHEMAS: [u32; 3] = [1, 2, 3];
 
 /// My own needs, if the observation discloses them in a schema this controller reads.
 pub fn own(observation: &Observation<Value>) -> Option<Felt> {

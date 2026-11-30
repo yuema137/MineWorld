@@ -1010,8 +1010,9 @@ fn the_guide_in_this_repository_runs_green() {
         &repo,
         Mode::from_env(),
     );
-    // Written past the test harness's capture, so every CI log shows the counts and every block that did not
-    // run, by name, even when the test passes (§11).
+    // Written past libtest's capture, and shown by nextest's `ci` profile on a pass through this test's own
+    // `success-output` override (.config/nextest.toml), so every CI log shows the counts and every block that did
+    // not run, by name, even when the test passes (§11 item 3).
     let _ = std::io::Write::write_all(
         &mut std::io::stderr(),
         format!("{}\n", summary.render()).as_bytes(),

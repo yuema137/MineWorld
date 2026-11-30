@@ -148,6 +148,8 @@ func _start_probe() -> void:
 			probe = SliceProbeTown.new()
 		elif SliceProbeSeat.requested():
 			probe = SliceProbeSeat.new()
+		elif SliceProbeJoin.requested():
+			probe = SliceProbeJoin.new()
 		elif SliceProbeWorld.requested():
 			probe = SliceProbeWorld.new()
 		else:
@@ -242,13 +244,19 @@ func _decor() -> void:
 ## `--slice-far-field-file=<path>` draws another far-field file on this street instead -- another
 ## world's, or a generated variant -- validated exactly as the pack's own (its scope must equal its
 ## file's stem). It is how the rendered check is proven not to depend on one world's numbers
-## (RL-e0b; `scripts/far_field_variant.py` writes rotated variants).
+## (RL-e0b; `scripts/far_field_variant.py` writes rotated variants). It keeps precedence over
+## `--far-field=<pack-dir>`, which reads the world's far field from that pack instead of the presentation
+## pack, by the same loader and codes (`DECISIONS.md` ARC-376: a world's chosen setting, written by
+## `mineworld far-field`); nothing else comes from that pack.
 func _load_far_field() -> bool:
 	var dir := SlicePack.current.dir
 	var file := ""
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--slice-far-field-file="):
 			file = arg.trim_prefix("--slice-far-field-file=")
+		elif arg.begins_with("--far-field="):
+			dir = SlicePack.resolve(arg.trim_prefix("--far-field="))
+			print("far field from the pack %s (--far-field)" % dir)
 	if file == "":
 		far_field = MineWorldFarField.load_for(dir, depiction.far_field_key() if depiction != null else "",
 			"3d")
@@ -264,7 +272,7 @@ func _load_far_field() -> bool:
 ## Whether a scripted probe mode, standalone or connected, runs this session.
 static func _scripted() -> bool:
 	return SliceProbe.scripted() or SliceProbeWorld.requested() or SliceProbeTown.requested() \
-		or SliceProbeMarket.requested() or SliceProbeSeat.requested() \
+		or SliceProbeMarket.requested() or SliceProbeSeat.requested() or SliceProbeJoin.requested() \
 		or SliceProbeGeometry.requested() or SliceProbeBodies.requested() or SliceProbeProps.requested()
 
 
@@ -273,7 +281,7 @@ static func harness_flags() -> PackedStringArray:
 	var out := PackedStringArray()
 	for mode in SliceProbe.MODES + SliceProbeWorld.WORLD_MODES + SliceProbeTown.TOWN_MODES \
 			+ SliceProbeMarket.MARKET_MODES + SliceProbeGeometry.GEOMETRY_MODES + SliceProbeBodies.BODIES_MODES \
-			+ SliceProbeProps.PROPS_MODES + SliceProbeSeat.SEAT_MODES:
+			+ SliceProbeProps.PROPS_MODES + SliceProbeSeat.SEAT_MODES + SliceProbeJoin.JOIN_MODES:
 		out.append("slice-" + mode)
 	return out
 
@@ -703,7 +711,7 @@ func _process(_d: float) -> void:
 		_hud_looking.text = _looking_line()
 		hud.set_aiming(link.aiming != "")
 	if _hud_glance != null and link != null:
-		_hud_glance.text = MineWorldAttributes.glance(_aimed_record())
+		_hud_glance.text = MineWorldAttributes.glance(_aimed_record(), MineWorldText.language())
 	if _inspect != null and link != null:
 		if Input.is_action_pressed("inspect") and not (talk_line != null and talk_line.is_open()):
 			var aimed := _aimed_person()
@@ -861,6 +869,8 @@ func _link() -> void:
 		# the standalone slice's and is not edited.
 		_hud_connected = hud.add_line(MineWorldText.text("hint.connected"))
 	clock.attach_client(link.client, _hud_time)
+	if _needs != null:
+		_needs.bind_advance(clock.advance)
 	_offers()
 
 

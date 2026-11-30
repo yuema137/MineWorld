@@ -1015,3 +1015,52 @@ async fn the_3d_market_asks_what_the_2d_market_asks() {
         }
     }
 }
+
+/// AC-PDN-5, 3D (`pr-pdn-place-display-names.md`, `ARC-363`): the slice labels the visitor's place and
+/// the doorways of it by the names Market Town's author wrote — the place's `display-name`, and the
+/// naming pack's `door-names` over each doorway — in English and in zh_Hans (Market Town writes a
+/// zh_Hans form for every place). Expected names are read from the place files, not from the client.
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_3d_market -- --ignored"]
+async fn the_slice_labels_places_by_the_authors_names() {
+    let authored = support::names::places(Path::new(MARKET_TOWN));
+    let save = SaveDir::new("3d-market-names");
+    let mut world = World::start(&owned(&hosted(MARKET_TOWN, &save)), None).await;
+    let (status, lines) = play(
+        world.address,
+        "visitor",
+        "3d-market-names-steps",
+        &json!([]),
+        &[],
+    );
+    world.kill();
+    assert!(status.success() && passed(&lines), "the probe passes");
+    let labels = tagged(&lines, "DOOR_LABELS ");
+    let languages: Vec<&str> = labels
+        .iter()
+        .take(2)
+        .filter_map(|l| l["language"].as_str())
+        .collect();
+    assert_eq!(languages, ["en", "zh_Hans"], "one report per language");
+    for report in labels.iter().take(2) {
+        let language = report["language"].as_str().expect("a language");
+        let names: std::collections::BTreeSet<&str> = authored
+            .iter()
+            .map(|name| name.written_in(language))
+            .collect();
+        let here = report["here"].as_str().expect("here");
+        assert!(
+            names.contains(here),
+            "{language}: my place reads {here:?}, one of {names:?}"
+        );
+        let doors = report["doors"].as_array().expect("doors");
+        assert!(!doors.is_empty(), "the café has a doorway");
+        for door in doors {
+            let text = door["text"].as_str().expect("text");
+            assert!(
+                names.contains(text),
+                "{language}: a doorway reads {text:?}, one of {names:?}"
+            );
+        }
+    }
+}

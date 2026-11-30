@@ -181,6 +181,12 @@ fn model_contradictions_in_configure_are_refused_by_name() {
             "parameters[0]",
         ),
         (
+            "unitless-meal",
+            "parameters:\n  - { meal_kcal: 600 }\n",
+            "needs-model-parameter-conflict",
+            "parameters[0]",
+        ),
+        (
             "energy-rate",
             "parameters:\n  - { hunger_model: food-energy, energy_kcal_per_day: 2000 }\n  - { hunger_per_hour: 100 }\n",
             "needs-model-parameter-conflict",

@@ -23,6 +23,7 @@ from mineworld_sdk.wire.ids import JsonValue
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from mineworld_agent.food_energy import FoodEnergyLine
+from mineworld_agent.portions import OpenedLine
 from mineworld_agent.roles import RoleTag
 
 # ── Shared vocabulary ─────────────────────────────────────────────────────────────────────────────
@@ -198,9 +199,24 @@ class Point(AgentModel):
 
 
 ListName = Literal[
-    "people", "things", "offers", "acquaintances", "invitations", "attributes", "asks", "notices"
+    "people",
+    "things",
+    "offers",
+    "acquaintances",
+    "invitations",
+    "attributes",
+    "asks",
+    "notices",
+    "sit_points",
 ]
 """A paged list of a view."""
+
+SIT_POINT_PATTERN = r"^[a-z0-9.-]{1,48}$"
+"""A sit point's or sit group's key, as posture checks it (`systems/posture/src/key.rs`)."""
+
+SitPointName = Annotated[str, StringConstraints(pattern=SIT_POINT_PATTERN)]
+"""A sit point's key, unique within its place: 1 to 48 bytes of `a-z`, `0-9`, `-` and `.`
+(`systems/posture/src/key.rs`). A sit point is data of a place, never an entity (`ARC-147`)."""
 
 
 class PageRef(AgentModel):
@@ -230,6 +246,9 @@ class PlaceLine(AgentModel):
     """A place the seat is in or walks to, by reference."""
 
     ref: Ref
+    name: WorldText | None = Field(default=None, exclude_if=lambda value: value is None)
+    """The place's name, as its world author wrote it (the default form): disclosed for the place I stand in
+    and over each of its doorways (`ARC-363`). Absent when the world names it nowhere I was told."""
     roles: list[RoleTag] = Field(default_factory=list[RoleTag])
     """The place's role tags (`CORE_CONCEPTS.md` §6.6: station, stop, platform, ticket-office, landmark), in
     that order. A role tag says what the place is; it grants nothing. Empty for most places."""
@@ -400,6 +419,9 @@ class ItemCount(AgentModel):
     count: int
     reference: Amount | None = Field(default=None, exclude_if=lambda value: value is None)
     """For my holdings: the kind's reference value, when the currency names one; left out otherwise."""
+    opened: OpenedLine | None = Field(default=None, exclude_if=lambda value: value is None)
+    """For my holdings: the unit of this kind I have started eating (one of `count`), which I cannot give,
+    put down or sell; left out when none is open (ARC-375)."""
 
 
 class JobLine(AgentModel):
@@ -505,6 +527,30 @@ class AsleepLine(AgentModel):
     """The world instant the alarm rings, when I am the sleeper; `None` for anyone else."""
 
 
+class SeatedLine(AgentModel):
+    """posture's `posture-state`: seated on a sit point of the person's place, since `since`."""
+
+    point: SitPointName
+    """The sit point's key, as `Here.sit_points` and a `sit` offer's `sit_point` name it."""
+    words: WorldText
+    """The sit point in words: its group as the world author named it (`window-stools` is "window stools"),
+    else its key."""
+    since: int
+    """The world instant the person sat down, in world seconds."""
+
+
+class SitPointLine(AgentModel):
+    """One sit point of my place, as posture discloses it (`sit-points`). Whether it is free is never shown
+    here: the `sit` offer for it carries the server's verdict (`OfferLine.sit_point`)."""
+
+    point: SitPointName
+    """The sit point's key: the `sit_point` of the `sit` offer for it."""
+    words: WorldText
+    """The sit point in words: its group as the world author named it, else its key."""
+    position: Point
+    """Where a seated person is, in my place's frame: `walk_to` it to come within reach."""
+
+
 AttributeKind = Literal["category", "level", "quantity", "flag", "set", "text", "instant"]
 """An attribute's kind, as the disclosed block names it (`MODULE_SPEC.md` §4.1)."""
 
@@ -577,6 +623,8 @@ class MeLine(AgentModel):
     """How I feel: my needs and the pack's word for each, when needs discloses them (holder only)."""
     asleep: AsleepLine | None = None
     """Whether I sleep, since when, and my alarm, when sleep discloses it (`alarm` is mine alone)."""
+    seated: SeatedLine | None = Field(default=None, exclude_if=lambda value: value is None)
+    """The sit point I sit on, when posture discloses one; left out when I stand."""
     acquaintances: list[AcquaintanceLine] = Field(default_factory=list[AcquaintanceLine])
     """Paged like the other lists (`PageRef(list="acquaintances")`). Always empty in a `ViewDelta`'s
     `me`: a change to it answers a whole view."""
@@ -602,6 +650,8 @@ class PersonLine(AgentModel):
     doing: DoingLine | None = None
     asleep: AsleepLine | None = None
     """Whether this person sleeps and since when; `alarm` is `None` (the alarm is the sleeper's own)."""
+    seated: SeatedLine | None = Field(default=None, exclude_if=lambda value: value is None)
+    """The sit point this person sits on, when posture discloses one; left out when they stand."""
     description: WorldText | None = Field(default=None, exclude_if=lambda value: value is None)
     """How this person looks to me: the world's phrases for what an observer notices, most salient first,
     within 160 bytes (S30-f §5.4, "who I see"); left out when the world discloses none. `inspect` lists
@@ -675,14 +725,22 @@ class OfferLine(AgentModel):
     """For a `buy`: the name of the one item kind it sells, when a catalogue named it; left out otherwise."""
     reference: Amount | None = Field(default=None, exclude_if=lambda value: value is None)
     """For a `buy`: that kind's reference value, when the currency names one; left out otherwise."""
+    sit_point: SitPointName | None = Field(default=None, exclude_if=lambda value: value is None)
+    """For a `sit`: the sit point its payload names, one of `here.sit_points`; left out for every other offer."""
 
 
 class Here(AgentModel):
-    """What is in the seat's place: its people, things and exits, each by reference."""
+    """What is in the seat's place: its people, things, exits and sit points, each by reference."""
 
     people: list[PersonLine]
     things: list[ThingLine]
     exits: list[ExitLine]
+    sit_points: list[SitPointLine] = Field(
+        default_factory=list[SitPointLine], exclude_if=lambda value: not value
+    )
+    """The sit points of my place, in key order, when posture discloses them; paged like the other lists
+    (`PageRef(list="sit_points")`) and left out when none. A sit point listed here with no `sit` offer is out of offer
+    range: `walk_to` its `position` first."""
 
 
 class InboxCounts(AgentModel):

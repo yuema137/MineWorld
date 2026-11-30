@@ -40,7 +40,7 @@ func learn(obs: MineWorldObservation) -> void:
 	for entry in catalogue(obs):
 		_names[entry["item"]] = entry["name"]
 	for id in obs.ids():
-		var shown := obs.display_name(id).strip_edges()
+		var shown := obs.shown_name(id, MineWorldText.language()).strip_edges()
 		if shown != "":
 			_names[id] = shown
 
@@ -132,9 +132,11 @@ func _rows(kind: String, payload: Variant, obs: MineWorldObservation) -> Variant
 			var worth := MineWorldTrade.wealth_of(obs)
 			return PackedStringArray([money(worth["amount"])]) if not worth.is_empty() else null
 		"holdings":
+			# A started unit adds its portions left (`ARC-375`), worded by the shared trade module.
+			var opened := MineWorldTrade.opened_of(obs)
 			return _list(payload.get("held"), func(h: Dictionary) -> String:
-				return MineWorldText.text("ui.row.holding", {"item": name_of(ref(h.get("item"))),
-					"count": int(h.get("count", 0))}))
+				return MineWorldTrade.holding_words(name_of(ref(h.get("item"))), int(h.get("count", 0)),
+					opened.get(ref(h.get("item")))))
 		"shop":
 			var listing := MineWorldTrade.listing_of(obs)
 			if listing.is_empty():

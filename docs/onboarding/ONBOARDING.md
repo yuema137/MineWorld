@@ -83,17 +83,20 @@ in later iterations. Never claim a scale that has not been run.
   invite. Stop it with Ctrl-C. Starting it again on the same save resumes the same world.
 - **Drawing the world (both clients).** A client draws a world only with a Presentation Pack that carries
   `far_field/<world-id>.yaml` for it. There is no fallback far field (`docs/MODULE_SPEC.md` §6.1.1). The bundled packs
-  carry far fields for the bundled worlds only. The intended route for a new world is a **world-local Presentation
-  Pack** beside the world: for 3D, a copy of `presentation/mineworld-greybox/3D` (MIT); for 2D, a 2D pack. Each needs a
-  `far_field/<world-id>.yaml` adapted from an existing far field of a similar setting and checked with
-  `mineworld packs validate <pack-dir>`. You may write such a pack, because it is data, not code. This route has not
-  yet been exercised end to end, and a planned scaffold will make it one step. If a client still refuses the world,
-  report "not yet drawn" and the refusal line. `./mineworld-2d --presentation=none` is a diagnostic drawing only. It
-  is never "playing", and you must never report it as such.
-- **2D:** `./mineworld-2d --world worlds/<id> --presentation=<2D pack>`, or join a hosted world as in chapter 06.
+  carry far fields for the bundled worlds only. A new world gets its far field by **choosing a setting**, a real
+  place's reviewed far field (`docs/decisions/ARC-376.md`): `mineworld far-field --list` shows them, and
+  `mineworld far-field worlds/<id> --setting <setting> --into worlds/<id>-look` writes the world-local packs
+  `worlds/<id>-look/2D` and `worlds/<id>-look/3D` beside the world, already checked as `mineworld packs validate`
+  checks a pack. Choose the setting the brief's place is closest to, and say which in `brief.md`; never write a far
+  field's numbers yourself. A town (`settlement: { kind: town }`) is refused, because a setting cannot fill its
+  station and landmark slots; report that world as "not yet drawn" with the refusal line. If a client still refuses
+  the world, report "not yet drawn" and the refusal line. `./mineworld-2d --presentation=none` is a diagnostic
+  drawing only. It is never "playing", and you must never report it as such.
+- **2D:** host with `mineworld server`, then join as in [chapter 06](../guide/06-play-it.md):
+  `./mineworld-2d --server <address> --invite <invite> --seat <seat> --world-key=<id> --far-field=worlds/<id>-look/2D`.
 - **3D:** host with `mineworld server`, then
-  `./mineworld-slice --server=<address> --invite=<invite> --world-key=<id> --presentation=<3D pack>`. The 3D client
-  joins any hosted world, and draws a place that has no depiction plainly, from the world's own shapes.
+  `./mineworld-slice --server=<address> --invite=<invite> --seat=<seat> --world-key=<id> --far-field=worlds/<id>-look/3D`.
+  The 3D client joins any hosted world, and draws a place that has no depiction plainly, from the world's own shapes.
   `./mineworld-slice --world=<id>` self-hosts only worlds under the checkout's `worlds/`.
 - **Platforms.** `mineworld` runs on macOS, Linux and Windows. `./mineworld-2d` and `./mineworld-slice` are bash
   scripts in a checkout (macOS, Linux). On Windows, use the downloadable bundle's launchers, or the `mineworld` binary
@@ -108,7 +111,7 @@ Classify the request and write it under "Gaps" in `brief.md`:
 
 | Class | Meaning | What you do |
 | --- | --- | --- |
-| **real product gap** | no installed pack offers it (example: driving a car on a road; booking a hotel room) | Report it. You may offer a **stand-in**, but only one built from existing capabilities, labelled as a stand-in everywhere it appears (for example, "a 40-minute walk, not a drive"). |
+| **real product gap** | no installed pack offers it (example: a hot-air balloon flight; a game of tennis) | Report it. You may offer a **stand-in**, but only one built from existing capabilities, labelled as a stand-in everywhere it appears (for example, "a picnic on the hill, not a balloon flight"). |
 | **content gap** | the capability exists but the bundled data lacks it (example: no book among `modern-goods`) | Author the content in the world, or say which Entity Pack would hold it. |
 | **outside the product** | not something a MineWorld world can be | Say so plainly. |
 

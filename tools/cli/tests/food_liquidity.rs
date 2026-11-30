@@ -192,9 +192,12 @@ impl Genesis {
         genesis
     }
 
-    /// The useful kcal of one purchase: `min(K, C − R_fetch)` (FE-b §5.2, P2–P3).
+    /// The useful kcal of one purchase: `K`, the whole unit, since FE-d (`pr-fe-d-eat-by-portion.md`
+    /// §3.7 (a), the authority for the restated P3): every nourishing portion is eaten by the eat band at a
+    /// reserve ≤ 800 kcal, so a portion (≤ meal_kcal ≤ 1 200 of headroom) is never capped and a unit gives
+    /// exactly `K`. Formerly `min(K, C − R_fetch)` (FE-b §5.2, P2–P3), when a unit was eaten whole.
     fn useful(&self, kcal: i64) -> i64 {
-        kcal.min(self.daily_kcal * FETCH_FROM / 1_000)
+        kcal
     }
 
     /// Every food kind sold, with its price and kcal.
@@ -253,7 +256,8 @@ impl Genesis {
             .filter_map(|item| Some((*item, *self.kcal.get(item)?)))
             .max_by_key(|(item, kcal)| (*kcal, std::cmp::Reverse(*item)))
             .expect("a shop that sells food");
-        // u(K) = ⌊(D + R_fetch)/min(K, C − R_fetch)⌋ + 1 (§5.3: 2 800 / min(K, 1 200) + 1 at D 2 000).
+        // u(K) = ⌊(D + R_fetch)/useful(K)⌋ + 1: ⌊2 800 / K⌋ + 1 at D 2 000 since FE-d §3.7 (a) (FE-b
+        // §5.3 had min(K, 1 200)).
         let fetch_reserve = self.daily_kcal * (1_000 - FETCH_FROM) / 1_000;
         let per_seat = (self.daily_kcal + fetch_reserve) / self.useful(kcal) + 1;
         (item, seats * per_seat)
@@ -462,6 +466,8 @@ fn proof(town: &Town, seed: u64, facts: &[EventEnvelope], save: &Path) -> bool {
     let mut not_conserved = Vec::new();
     let mut not_food = Vec::new();
     let mut not_hungry = Vec::new();
+    // FE-d §3.7 (a): nourishing eats by a seat above the eat line (gated).
+    let mut nibbled = Vec::new();
     let mut unpaid = 0;
     // P3 sequencing (reported): units each seat bought and has not eaten, with the buy's fact id.
     let mut uneaten: BTreeMap<u64, Vec<(u64, u64)>> = BTreeMap::new();
@@ -519,6 +525,7 @@ fn proof(town: &Town, seed: u64, facts: &[EventEnvelope], save: &Path) -> bool {
             slug,
             "sold"
                 | "items-consumed"
+                | "portion-used"
                 | "fell-asleep"
                 | "woke"
                 | "person-entered-place"
@@ -547,16 +554,37 @@ fn proof(town: &Town, seed: u64, facts: &[EventEnvelope], save: &Path) -> bool {
             }
         }
         match fact.event_type().as_str() {
-            "items-consumed" => {
+            "items-consumed" | "portion-used" => {
                 let holder = id_of(&value["holder"]).expect("a holder");
                 let item = id_of(&value["item"]).expect("an item");
-                let count = value["count"].as_i64().unwrap_or(1);
+                let kcal = genesis.kcal.get(&item).copied().unwrap_or(0);
+                // One eat: a whole unit (`count` of them), or portion j = of − left of a unit divided
+                // into `of`, ⌊K·j/of⌋ − ⌊K·(j−1)/of⌋ kcal (FE-d §3.1); the unit is gone at left 0.
+                let (eats, fed, gone) = if slug == "portion-used" {
+                    let of = value["of"].as_i64().expect("of");
+                    let left = value["left"].as_i64().expect("left");
+                    let j = of - left;
+                    (1, kcal * j / of - kcal * (j - 1) / of, left == 0)
+                } else {
+                    (value["count"].as_i64().unwrap_or(1), kcal, true)
+                };
                 if let Some(level) = reserve.get_mut(&holder) {
-                    for _ in 0..count {
-                        level.eat(at, genesis.kcal.get(&item).copied().unwrap_or(0));
+                    for _ in 0..eats {
+                        // FE-d §3.7 (a), gated: a seat eats food that feeds it only at a reserve ≤
+                        // 800 kcal (zero-kcal drinks are not counted).
+                        if kcal > 0 && seats.contains_key(&holder) && !level.hungry(at) {
+                            nibbled.push(format!(
+                                "#{} {} ate #{item} at {} kcal",
+                                fact.id().raw(),
+                                seats[&holder],
+                                level.available_kcal()
+                            ));
+                        }
+                        level.eat(at, fed);
                     }
                 }
-                if let Some(bought) = uneaten.get_mut(&holder)
+                if gone
+                    && let Some(bought) = uneaten.get_mut(&holder)
                     && let Some(index) = bought.iter().position(|(kind, _)| *kind == item)
                 {
                     bought.remove(index);
@@ -842,6 +870,15 @@ fn proof(town: &Town, seed: u64, facts: &[EventEnvelope], save: &Path) -> bool {
             not_hungry.len()
         ),
     );
+    holds &= verdict(
+        &format!("seed {seed} FE-d (a) every nourishing eat by a seat at a reserve ≤ 800 kcal"),
+        nibbled.is_empty(),
+        &format!(
+            "{} above the line {:?}",
+            nibbled.len(),
+            nibbled.iter().take(5).collect::<Vec<_>>()
+        ),
+    );
     println!(
         "RECORDED seed {seed} FB-L2 P3 sequencing: {} buy(s) with an uneaten purchase {:?}",
         sequencing.len(),
@@ -999,7 +1036,8 @@ fn record_aliveness(label: &str, pack: &Path, decisions: Option<&str>) {
             {
                 given += 1;
             }
-            "items-consumed" => eaten += 1,
+            // An eat: a whole unit or, since FE-d, one portion (Q-FEd-8).
+            "items-consumed" | "portion-used" => eaten += 1,
             _ => {}
         }
         if let Some(market) = market_fact(fact) {

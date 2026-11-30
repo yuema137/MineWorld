@@ -86,3 +86,28 @@ changes are host records), `INV-TWc-1` (a hosted cadence is unchanged by a live 
 "doze" is `POST /admin/clock {"time_scale": n}` with n > 24 on a `--solo` world, restored by the client
 (no route names an instant or an arrival). `ARC-67`'s FX-24 remains the feasibility test; its remedy is content,
 never a controller that reads the scale.
+
+**Note, 2026-11-27 (`ARC-374`).** Item 5 is amended: `--solo` now widens **two** permissions — scales above 24, and
+the single-player advance operation (`POST /admin/advance`); the advance loop is reachable only through the second.
+World rules, authority and persistence remain one path; shared worlds never advance. The advance's lifecycle is kept
+in its own `host_operations` table beside the host journal (item 6's table and `PacingChange` are unchanged).
+
+**Note of 2026-11-29 (#602, amends item 8; item 7 unchanged).** A persisted world's host clock now starts at
+`max(world.now(), the latest host record's at)` — any record, not only `Stopped`. Defect: a pause or rescale at an
+instant the clock reached past the head (instants that fire nothing are not revisions, `ARC-25`), then a kill,
+made the restart write `Started` at the head instant, earlier than that record; item 7's rule (`at` never
+decreases) then refused the save as damaged at the next open. What the new start keeps and gives up (corrected
+after the #604 review): a host record names the head revision at the time it was written, so nothing was
+**committed** after that head (anything that fired would have been a revision first), and later commits are at
+later instants. Kernel work due between the world's own instant when the record was written and the record's
+instant (the clock is read without first advancing the world) had not fired yet; it is not lost — the first sweep
+after the restart fires it, once, at its own instant. Hosted consults and F-13 reactions in that window are not
+replayed (the controllers bind at the start instant). This is exactly what item 8 already accepted for `Stopped`,
+which is stamped the same way; host-clock behaviour only, never authoritative state.
+Considered and rejected: stamping pacing records with the durable instant (the `ARC-374` F1 fix for host
+operations) — a `Stopped` record's instant *is* the resume point item 8 relies on, so it must stay the clock's
+instant; and exempting `Started` from item 7 — it would let the restarted clock run backwards past an instant the
+journal records. Regressions (`server/src/runtime/tests.rs`): `a_pause_past_the_head_then_a_kill_leaves_a_save_that_opens_twice`
+(the save opens) and `due_before_the_pause::work_due_between_the_head_and_a_pause_fires_once_at_its_own_instant_after_a_kill`
+(a deferred fact due at 200 s, a sweep at 120 s, a pause at 240 s, a kill: after the restart the first sweep fires it
+once, stating 200 s, and `verify` passes).

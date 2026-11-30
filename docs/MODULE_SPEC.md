@@ -119,7 +119,7 @@ The data directories the `attributes` System Pack owns, and the format of each, 
 | `vocabularies/` | value vocabularies a `set` or `category` attribute draws from | §4.1 "Vocabularies" |
 | `masks/` | masks: named selections over a backend's catalogue | §4.1 "Backends and masks" |
 | `mappings/` | a backend's views of built-in attributes | §4.1 "Backends and masks" |
-| `labels/` | per-locale labels, phrases and words (S30-k) | §4.1 "Rendering" |
+| `labels/` | per-locale labels, phrases, words, flags and bands, `labels/<locale>.yaml` (S30-k, `ARC-129`) | §4.1 "Rendering" |
 
 A **backend pack** also carries `backend.yaml` at its root, the backend contract (`ARC-126`; §4.1 "Backends
 and masks").
@@ -549,8 +549,9 @@ mineworld-kernel       System, WorldView, WorldRead, Emission, ProcessKind, owne
 mineworld-contracts    identifiers, Action, Event, Rejection, Visibility, SpatialRequirement
 mineworld-authoring    AuthoredSection, Seeding, Reference, ContentKind
 mineworld-presence     Presence, Offer, PerceptionProvider — the seam every pack offers through
-mineworld-inventory    produce, consume, transfer, transfer_in_place, can_take, capacity — published for
-                       packs that change holdings
+mineworld-inventory    produce, consume, transfer, transfer_in_place, can_take, capacity, use_portion,
+                       admit_portion, intact, Portions — published for packs that change holdings
+                       (the last four additive, `ARC-375`)
 ```
 
 A consuming build maps each name to its own source in one `[patch.crates-io]` table, in
@@ -976,6 +977,17 @@ none). Nothing else of the destination is disclosed: not its contents, occupants
 `Passages` has no `to_tags`; the field exists only in the disclosure. `component_type` is `passages` and
 `schema_version` is `1`.
 
+**What a place discloses about the names over its doorways** (`DECISIONS.md` `ARC-363`). When the world
+enables `naming`, the same observers are told `door-names` about the same place: `{ "leads_to": [ { "to":
+<PlaceId>, "name": <name>, "forms": { <locale>: <name> } } ] }`, one entry per doorway whose destination
+has a display name, in `passages` order, `forms` absent when the author wrote none. It carries the
+destination's name and nothing else, and it is absent — not empty — when no destination is named.
+`naming` owns it and never stores it; it reads `movement`'s `Passages` to build it, so `movement` does not
+depend on `naming`. A place's own `display-name` (`{ "name": …, "forms": { … } }`, `forms` absent when
+empty) reaches whoever stands in it. A client selects the form for its language — the locale's own, else
+the only form of its language part (`zh` for `zh_Hans`), else `name` — and never translates (`ARC-70`).
+`ways` discloses no tags and no names.
+
 Passages are also what a **walk** follows (`DECISIONS.md` `ARC-75`). Besides `move`, the `movement`
 system provides `walk-to { to: { place: <Location> } | { person: <PersonId> } }` — go to a point in this
 place or in any place joined to it by a chain of passages, to a place without a position (enter it), or
@@ -1026,8 +1038,14 @@ is declared and of the kind the owner requires. A seeded fact must be in the own
 or the pack is refused. MVP-0 has ten sections:
 
 ```text
-name      naming     people   a display name: 1–64 bytes, no control characters, no surrounding
-                              whitespace. Public: disclosed to whoever perceives the person
+name      naming     people,  a display name: 1–64 bytes, no control characters, no surrounding
+                     places   whitespace; either that one string, or { default: <name>, forms:
+                              { <locale>: <name> } } with at most 16 forms, each locale a gettext
+                              catalog stem (`en`, `zh_Hans`, `pt_BR`), none equal to the default;
+                              unknown keys refused, with line and column. A person's seeds `named`, a
+                              place's `place-named`. Public: disclosed to whoever perceives the
+                              subject, and a place's also over the doorways leading to it (below;
+                              `ARC-31`, `ARC-363`)
 persona   persona    people   { summary: <1–280 bytes, required, non-empty>, traits: [ <≤ 32 bytes
                               each> ] (at most 8), speech: <≤ 160 bytes> }, traits and speech
                               optional; unknown keys refused, with line and column. Disclosed to the
@@ -1060,7 +1078,12 @@ holdings  inventory  people,  { <item key>: <count ≥ 1> }: what the person or 
                      places   A place's holdings are what was put down in it (`put-down`, `ARC-360`) and
                               are disclosed to whoever perceives the place; a person's and an
                               organization's to the holder only (`ARC-37`). Each disclosed record
-                              carries `capacity` when the holder is bounded
+                              carries `capacity` when the holder is bounded. A person's partly eaten
+                              units are inventory's `opened-units { opened: [{ item, left, of }] }`,
+                              disclosed beside `holdings` to the person alone; an opened unit is
+                              still one unit of the count and takes a hand, and only intact units
+                              are given, put down, sold or used whole (`inventory-unit-opened`,
+                              `ARC-375`)
 economy   economy    people,  One section, three carriers (`ARC-38`, `ARC-112`, `ARC-113`). Integer minor
                      organi-  units only; the world's currency is economy's configuration (below). Unknown
                      zations, keys refused, with line and column.
@@ -1230,7 +1253,8 @@ item     { nourishment: { energy_kcal: <0 … 100 000>,
                           serving: { label: <1 … 128 bytes, no control characters>,
                                      quantity: { unit: g | ml, amount: <1 … 100 000> } } } }
          the energy of one whole serving; one inventory unit is one whole serving. `label` is display text,
-         never parsed.
+         never parsed. A serving bigger than the world's `meal_kcal` is eaten by the portion (§4.2, `ARC-375`):
+         the unit is still what is bought, priced, held and stocked.
 ```
 
 The unitless and food-energy keys are exclusive in one section (`hunger` with `food_energy`, `nourishment.hunger`
@@ -1588,6 +1612,23 @@ renders at its scale with its unit, a `set` as a list joined with "and", a `perc
 Rendering is deterministic and bounded, and English by default; locale label packs (`labels/<locale>.yaml`,
 keyed by attribute and value, S30-k) replace label, phrase and words, falling back to English.
 
+*Note 2026-11-28 (S30-k1, `ARC-129`; `pr-s30k-localisation.md` §§5.1–5.4).* **Locales as implemented.** A
+`Locale` is `<language>[_<Script>][_<REGION>]`, canonical with `_` (`zh_Hans`); a person may type `-`
+(`zh-Hans`), normalised on parse. A label file `labels/<locale>.yaml` (`format: 1`; `locale` equal to the file's
+stem; `en` refused as `EnglishIsTheDeclaration`, since English is the declaration) gives the locale's joining
+`words` (`list`, `and`, `join`, `more`, `pair`, `yes`, `no`, all required in some file of the locale) and per
+attribute `label`, `phrase`, `words`, `flag` (a true flag's words) and `perceived_as` (one per band). Refusals
+keep file, line and column: `BadLabelFile`, `BadLabel`, `UnknownAttribute` (an id the mask or backend removed is
+accepted and ignored), `OutOfDomain`, `DuplicateLabel` (two non-world files giving one field). Files merge per field
+in the seam's collection order; the world's files win over every pack's. Labels are presentation data: they live in
+the `attributes` context, never in `attributes-composed`, a fact, a digest or a resume comparison; adding,
+removing or editing a label file moves no digest. The server renders every offered locale with the one renderer,
+**all or nothing per entry**: an entry missing its label, phrase or any word it needs carries nothing for that
+locale, and readers show it in English, whole. A quantity keeps ASCII digits; the byte bound and cut mark are the
+English ones. `mineworld attributes check <world> --locale <locale>` lists every missing piece
+(`missing <locale> <id> <piece>`) and a summary line, or `<locale>: not offered`; a missing piece is not an error.
+`mineworld attributes show … --locale <locale>` prints that locale with English fallbacks marked `(en)`.
+
 *The person file's section* (`ARC-122`, `ARC-123`). `attributes:` in `people/<key>.yaml` maps attribute ids
 (qualified, or short where unique) to either a **value** — written in the kind's own form: a slug, a number in
 the declared unit, `true`/`false`, a list of slugs, a string, or an instant — or a **restriction** the sampler
@@ -1861,6 +1902,20 @@ holder. `persona` is named an owner in §3.1 but is not one yet: the review of Q
 parameter (`{ attribute, option, by: { <slug>: <per mille> } }`, at most 8), adding a consideration only when the
 value is disclosed and named.
 
+*Note 2026-11-28 (S30-k1, `ARC-129`; `pr-s30k-localisation.md` §§5.5–5.6).* **Schema 3** replaces schema 2,
+always, even when no locale is offered. Each entry adds `texts` (locale → text) and, **in the holder's view only**,
+`labels` (locale → label); both are omitted when empty. The block adds `words` (locale → the reader's `join`,
+`more`, `pair`, `yes`, `no`), omitted when no locale is offered. Every schema-2 field keeps its meaning and English
+value. **Readers select; the world and the server never do.** Each reader (Rust `Disclosed::reading`, Python
+`mineworld_sdk.attributes`, GDScript `MineWorldAttributes`) picks its wanted locale if offered, else the one
+offered locale with the same language part (`zh_CN` → `zh_Hans`), else English; per entry it takes `texts[L]`
+and `labels[L]`, else the English ones; composition words come from `words[L]`. With `en` every output equals
+schema 2's. The locale comes from the player's language setting (both clients, re-composed on a language change;
+never through `tr()`), `[controller] locale` with a per-seat override (cognition), or `--locale` (the MCP adapter,
+`attributes show`); the default is `en` everywhere. An owner renders its own block with the same labels: a
+`SystemPack` may build its perception provider from the composition's owner contexts (`provider_in`,
+`ARC-121`), holding immutable presentation data and no state.
+
 *Persistence* (`ARC-120`, `ARC-123`):
 
 | Fact | Owner | When | Payload | Audience |
@@ -2094,7 +2149,7 @@ is byte-identical to one written before they existed.
 
 *`configure/sleep.yaml`* — owned by `sleep`.
 
-- **Actions.** The pack provides `sleep { for: <minutes> }` and `wake { }`. Only `sleep` is an action of the
+- **Actions.** The pack provides `sleep { for: <minutes> }`, `sleep-until { at: <instant> }` and `wake { }`. Only `sleep` is an action of the
   section, with roles `actor` and `place` (regional). `wake` is not: getting up is never forbidden, and a rule
   naming `wake` is refused at load as an action the section does not declare. `for` must lie within
   `shortest_minutes` … `longest_minutes` as the list gives them for the actor at their place; outside, the
@@ -2102,6 +2157,16 @@ is byte-identical to one written before they existed.
   example "for must be 15 … 600 minutes, not 841" — not at load. The bounds in force are disclosed to the
   person themself as the computed record `sleep-terms { shortest_minutes, longest_minutes }`, so no controller
   or client hard-codes them.
+- **`sleep-until { at }`** (`ARC-373`, pr-nightlife N2-I1/N2-I2). The same sleep with an exact alarm: `at` itself.
+  It is `sleep` in every other respect — one admission in one order, the same place ruling and parameters, resolved
+  with `sleep`'s action type, the same Process, alarm privacy and four ways to end — so every `{ action: sleep, … }`
+  rule governs it and it is not an action of the section (a rule naming `sleep-until` is refused at load). `at − now`
+  must lie within `shortest_minutes` … `longest_minutes` **in seconds**; a past, present, too near, too far or
+  overflowing `at` is refused `sleep-for-out-of-bound`. The pack offers it **complete**: `at` is the first instant at
+  `morning_minute` strictly more than `shortest_minutes` ahead, offered only when it is within `longest_minutes` and
+  the place allows sleep, and otherwise refused exactly as dispatch would refuse it; so no client or controller
+  computes the target. It is a world rule in every world; only the host's *advance* (`server/PROTOCOL.md` §11) is
+  single-player. The hosted rule and motivated controllers never take it by chance (N2-I1b).
 - **Where one may sleep.** Two levels. When the world's list has a rule that matches the request, or states
   `default: forbid`, the list decides. Otherwise the pack's own fallback applies: `sleep` is allowed at places
   tagged `residential`, a tag in the `sleep` pack's vocabulary, so it needs no class in
@@ -2118,6 +2183,7 @@ is byte-identical to one written before they existed.
   | `woken_by_talk` | `true` or `false` | `true` | being spoken to wakes a sleeper (`woke` with `reason: addressed`) |
   | `longest_minutes` | 60 … 840 | 840 | the longest `for`; an upper bound, not a norm |
   | `shortest_minutes` | 15 … 120 | 15 | the shortest `for`, a nap |
+  | `morning_minute` | 0 … 1439 | 420 | the morning `sleep-until` is offered for, a minute of the day (420 is 07:00; operator ruling Q-L2) |
 
 - **Facts and consequences.** `fell-asleep { person, place }` (audience: the place's occupants; it carries no
   alarm, which only the holder's disclosure shows) and `woke { person, slept, reason }`. A third fact,
@@ -2224,6 +2290,36 @@ refused.
   is version 2. A save of a needs-enabled world made by an earlier build is refused with the first applicable
   explicit error (configuration drift on `needs-interactions-configured`, else `PersistedSystemOutdated`), its
   committed contents logically unchanged; play it with the build that made it.
+
+- **Food is eaten by the portion** (*added 2026-11-29*, step FE, PR FE-d; `ARC-375`; operator ruling 1A).
+  One more parameter:
+
+  | Field | Bound | Default | Meaning and source |
+  | --- | --- | --- | --- |
+  | `meal_kcal` | 1 … 100 000; base only; food-energy only | 600 | the most food energy one eat takes. 600 is the main-meal figure of Public Health England's "400-600-600" guidance (gov.uk news story, 6 March 2018: "Aim for 400 calories at breakfast, and 600 for lunch and dinner") inside the 2 000 kcal reference day: a game default, not personal advice |
+
+  In `unitless`, `meal_kcal` is refused wherever written (`needs-model-parameter-conflict`). It is base only
+  because a kind's portions are the same for every eater; an actor class whose daily use is below `meal_kcal`
+  may meet a portion larger than its capacity, which the cap clamps (no refusal).
+
+  **The portion rule.** A food-energy kind of `K` kcal is eaten in `n = max(1, ⌈K/M⌉)` equal portions, `M` the
+  world's `meal_kcal` (`n = 1` for `K ≤ M`, for `K = 0`, in a unitless world and in a world without `needs`).
+  `n` is computed by `needs`, never authored, and is a property of the kind. Portions are numbered `j = 1 … n`
+  in the order eaten; portion `j` is `k_j = ⌊K·j/n⌋ − ⌊K·(j−1)/n⌋` kcal (in `u64`), so every `k_j ≤ ⌈K/n⌉ ≤ M`
+  and the portions of one unit add up to exactly `K`. With `M = 600`, a 1 508 kcal loaf is 3 portions of 502,
+  503 and 503 kcal. One `eat`/`drink` of a kind with `n = 1` is the whole-unit consumption above, unchanged
+  (`items-consumed`); for `n ≥ 2` it uses one portion of the eater's opened unit of the kind, opening an intact
+  one first, and states inventory's `portion-used { holder, item, of: n, left }` instead — one fact per eat,
+  never both. The fold is `N' = min(C·86 400, N(t) + k_j·86 400)` with `j = of − left`. A `portion-used`
+  whose `of` is not the kind's `n` is refused by `needs` (`needs-portion-count-differs`), a bug guard: `M` and
+  every `K` are genesis facts, so `n` never changes for a save's life and an opened unit can always be eaten
+  to the end. The motivation score stays that of the whole kind.
+
+  **The record is schema 3**: each `kinds[]` and `nourishment[]` entry adds `portions` (an integer ≥ 2) only
+  when the kind is eaten in two or more, so a reader says "a loaf feeds 3 meals" without computing it. Schema 3
+  is schema 2 plus that field; readers accept 1, 2 and 3. `NeedsSystem` is version 3; the configured fact and
+  `needs-interactions` are schema 3; `Needs` is schema 3 with its stored shape unchanged, because a disclosed
+  record is labelled with its component's schema. Saves from earlier builds are refused as above.
 
 ```yaml
 # configure/needs.yaml — a world without the sleep pack, where tiredness only rises
@@ -3314,6 +3410,52 @@ The reference clients prove the far field by rendering (`DECISIONS.md` ARC-103):
 frames with the far field shown and hidden from fixed viewpoints, and the 2D client counts clear-colour
 pixels at the reachable extremes.
 
+**Settings (`DECISIONS.md` ARC-376).** A world the bundled packs do not present gets its far field by
+**choosing a setting**: a real place's far field, already cited and reviewed, held once as a template in
+both dimensions. Nothing chooses for the author, and no fallback exists: a world without a chosen far field
+is refused exactly as above.
+
+```text
+presentation/settings/<setting>/
+  2d.yaml       a 2D far field in the format above, scope {"world": "{world}"}
+  3d.yaml       a 3D far field in the format above, scope {"world": "{world}"}
+  SETTING.md    first line: the place, its reach and what it suits; then the source of every value,
+                the review record it inherits, its open obligations, the source world's extent and
+                the source's slot texts
+```
+
+1. A setting is **derived** from a reviewed world far field by `scripts/far_field_variant.py --setting`,
+   which writes the placeholder scope, turns every slot `unplaced`, and appends `; setting <setting>` to
+   every citation (`source`, `datum_source`, `visibility_source`). It may differ from its source in exactly
+   those three ways; a test refuses any other difference, naming the field, and requires each setting's 2D
+   water sectors to overlap its 3D ones. The set is embedded in the `mineworld` binary, so the clone and the
+   bundle offer the same reviewed settings.
+2. `mineworld far-field <WORLD> --setting <SETTING> --into <DIR> [--force]` reads `<WORLD>/world.yaml`,
+   then writes `<DIR>/2D` and `<DIR>/3D`. Each is a **minimal valid Presentation Pack**: `pack.yaml`
+   (`id: <id>-far-field-2d|3d`, `type: presentation-pack`, `version: 0.1.0`, `mineworld: "^0.1"`,
+   `license: MIT`, `authors: [MineWorld contributors]`), `manifest.yaml` (`id`, `dimension: [2d]` or
+   `[3d]`), `far_field/<id>.yaml` and a copy of `SETTING.md`. The far-field file's scope is the world's id,
+   and every citation ends `; setting <setting>, chosen for <id>`. The command validates what it wrote as
+   `mineworld packs validate` does before it reports success, prints the setting's reach (not checked
+   against the world's layout; it warns, by place and with exit status unchanged, when a place's own known
+   points — its doorways and the people who start in it — span more than twice the smaller reach, a lower
+   bound that holds however the clients lay the world out; operator, Q-OC-9, 2026-11-30), and refuses with exit 2, naming the cause: an unknown setting, an
+   unreadable world, an existing target without `--force`, and a world whose `settlement:` is a town (a
+   setting has no slot layout for its station and landmark: write its far field by hand). `mineworld
+   far-field --list` prints each setting's first `SETTING.md` line.
+3. The world names no setting. `world.yaml` and every simulation contract stay unaware of it; the
+   world-local pack's `SETTING.md` records which setting it came from.
+
+**The `--far-field` source.** Both reference clients take `--far-field=<pack-dir>`: the far field is read
+from `<pack-dir>/far_field/<world-key>.yaml` **instead of** the Presentation Pack's, by the same shared
+loader, refused by the same codes, with the refusal naming the file read. Art, depictions, daylight and
+everything else still come from the Presentation Pack: it is one explicit source, not pack layering.
+`<pack-dir>` must be a directory that `mineworld packs validate` accepts for the client's dimension. The
+launchers (`mineworld-2d`, `mineworld-slice`) resolve a relative `<pack-dir>` against the caller's working
+directory, refuse a missing directory before the client starts, and pass the absolute path on. Without the
+flag nothing changes. The 2D client refuses `--far-field` together with `--presentation=none` (a plain
+drawing has no far field). The 3D slice's probe override `--slice-far-field-file=<path>` keeps precedence.
+
 ## 6.1.2 Depictions (optional, 3D)
 
 A world's 3D look may be written as data in a 3D Presentation Pack (`DECISIONS.md` ARC-177):
@@ -3509,6 +3651,8 @@ mineworld inspect <save-directory> [--last N]
 mineworld biography <world> --save DIR --person KEY [--json] [--packs DIR]...
 mineworld perceived <world> --save DIR --person KEY [--since ID] [--json] [--packs DIR]...
 mineworld create <directory>
+mineworld far-field <world> --setting SETTING --into DIR [--force] [--packs DIR]...
+mineworld far-field --list
 mineworld packs list [--packs DIR]...
 mineworld packs show <id> [--packs DIR]...
 mineworld packs validate <directory> [--packs DIR]...
@@ -3535,6 +3679,7 @@ lists the world's item kinds composed with every required Entity Pack's (`ARC-71
 | `biography` | Prints a Person's objective biography, derived from a save's fact log without resuming or writing it ([`DECISIONS.md`](DECISIONS.md) `ARC-29`). Described below. |
 | `perceived` | Prints the facts a Person perceived, judged from a save's fact log by the same audience rule the server's `perceived` stream uses, without resuming or writing the save ([`DECISIONS.md`](DECISIONS.md) `ARC-43`). Described below. |
 | `create` | Writes a new, minimal World Pack into a directory that does not exist yet. Described below. |
+| `far-field` | Gives a world its far field from a reviewed setting (`DECISIONS.md` `ARC-376`): writes `<DIR>/2D` and `<DIR>/3D`, each a minimal valid Presentation Pack holding `far_field/<id>.yaml`, validates them as `packs validate` does, and prints their absolute paths for the clients' `--far-field`. Every refusal exits 2. Specified in §6.1.1, "Settings". `--list` prints the settings. |
 | `attributes` | A world's attribute catalogue (S30-c, `ARC-122`): `catalogue <world> [--json] [--facet F]` prints the declarations in effect in catalogue order and a count per namespace; `show <world> [--person KEY] [--json]` prints each person's resolved values with their origin (`authored` or `default`) and the holder's and another observer's rendered lines at the epoch; `check <world>` validates as `catalogue` does (a refusal exits 1, as every load refusal does), then lists restrictions no profile draws, the counts, and every pack's `uses:`. Reads the pack only; nothing printed reaches a fact. |
 | `attributes resolve`, `attributes lock` | `resolve <world> [--json] [--person KEY] [--facet F] [--salt N] [--synthetic N]` prints every person's resolved values with their origins (`authored`, `ruled`, `locked`, `role`, `sampled { stratum, draw }`, `default`), the profile's header, sources, distributions, per-stratum support and realised-against-target counts, and the `verify` marks; one canonical JSON document, no float (S30-d, `ARC-123`). `lock <world> --person KEY --attribute ID --origin ruled|locked --at YYYY-MM-DD [--by TEXT] [--value V]` writes or replaces one entry of `locks/<name>.yaml` in its one canonical form; without `--value` it pins the value `resolve` gives now; a world naming no `lock:` is refused. |
 | `attributes backends` | `backends <world>` prints the backends the world's required packs provide (id, version, pack, licence, attribution, masks and the default, sampling modes, provenance), marking the one the world uses, then its `backend:` and `mask:` lines; `catalogue` and `check` print the same two lines in their header, and `check` adds the `verify` marks and the built-in catalogue's count with each reader line (S30-e, `ARC-126`). |

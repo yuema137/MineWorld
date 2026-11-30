@@ -162,6 +162,23 @@ func _print_identity(link: SliceLink) -> void:
 				people[id] = obs.display_name(id)
 	print("IDENTITY_WORLD ", JSON.stringify({"instance": link.instance, "revision": link.client.revision,
 		"people": people, "events_seen": _events_seen}))
+	# The name over each doorway of the observer's place, in the selected language and then in zh_Hans,
+	# the language restored after (`ARC-363`, AC-PDN-5); a doorway the world names nowhere keeps its
+	# depicted label, or "" when none is drawn.
+	if obs != null:
+		var start := MineWorldText.language()
+		for language in [start, "zh_Hans"]:
+			MineWorldText.set_language(language)
+			var doors := []
+			for p in link.layout.passages.get(obs.place(), []):
+				var to := String(p.get("to", ""))
+				var drawn := ""
+				if link.layout.doors.has(to):
+					drawn = str(SliceDoors.rows[link.layout.doors[to]][2])
+				doors.append({"to": to, "text": link.door_text(to, drawn)})
+			print("DOOR_LABELS ", JSON.stringify({"place": obs.place(),
+				"here": link.display_label(obs.place()), "language": language, "doors": doors}))
+		MineWorldText.set_language(start)
 
 
 func _fail(what: String, why: String) -> void:
@@ -253,7 +270,15 @@ func _step(i: int, step: Dictionary, link: SliceLink, menu: SliceOfferMenu) -> S
 	if step.has("walk_near"):
 		return await _walk_near(String(step["walk_near"]), link)
 	if step.has("choose"):
+		if step.get("optional", false) and menu.is_open() \
+				and not menu.entries.any(func(e: Dictionary) -> bool: return _matches(e, step["choose"])):
+			menu.close()
+			return ""
 		return await _choose(i, step["choose"], link, menu, String(step.get("input", "")))
+	if step.has("await"):
+		return await _await_component(step["await"], link)
+	if step.has("advance"):
+		return await _advance_step(String(step["advance"]))
 	if step.has("gate"):
 		return await _gate(link, menu)
 	if step.has("say"):
@@ -740,3 +765,72 @@ func _write_requests() -> void:
 			if file != null:
 				file.store_string(JSON.stringify(_requests, "  "))
 				file.close()
+
+
+## N2-C4 (13b's step format): `{"await": {"component": c, "of": "self", "present": bool}}` until the newest
+## observation has (or lacks) that component on me.
+func _await_component(condition: Dictionary, link: SliceLink) -> String:
+	if condition.has("offered"):
+		var want: Dictionary = condition["offered"]
+		var offered := func() -> bool:
+			var obs: MineWorldObservation = link.client.latest
+			return obs != null and not obs.affordances(String(want.get("action_type", "")),
+				want.get("target")).is_empty()
+		if not await _until(offered, STEP_LIMIT_S):
+			return "never offered within %d s: %s" % [STEP_LIMIT_S, JSON.stringify(condition)]
+		return ""
+	if not condition.has("component"):
+		return "unknown condition %s" % JSON.stringify(condition)
+	var present: bool = condition.get("present", true)
+	var check := func() -> bool:
+		var obs: MineWorldObservation = link.client.latest
+		return obs != null \
+			and (obs.component_value(obs.observer(), String(condition["component"])) != null) == present
+	if not await _until(check, STEP_LIMIT_S):
+		return "never true within %d s: %s" % [STEP_LIMIT_S, JSON.stringify(condition)]
+	return ""
+
+
+var _advance_ran := false
+var _hint_shown := false
+var _stop_armed := false
+var _advance_wired := false
+
+
+## N2-C4: the night's fast-forward as the slice shows it — the shared module (`slice.clock.advance`), the
+## World tab's stop (`MineWorldAdvance.cancel`, the button's own call) and the needs HUD's asleep line.
+## `"arm_stop"` presses stop the moment it runs; `"running"` waits until it was seen running with the
+## `ui.night.hint` line; `"ended"` waits for the end or a refusal. Each prints `ADVANCE {…}`.
+func _advance_step(want: String) -> String:
+	var advance: MineWorldAdvance = slice.clock.advance
+	if not _advance_wired:
+		_advance_wired = true
+		advance.changed.connect(func() -> void:
+			_advance_ran = _advance_ran or advance.state == "running"
+			if _stop_armed and advance.state == "running":
+				_stop_armed = false
+				advance.cancel())
+	var hint := func() -> bool:
+		var needs: Variant = slice.get("_needs")
+		var line: Variant = needs.get("_wake_hint") if needs != null else null
+		return line != null and (line as Label).visible \
+			and (line as Label).text == MineWorldText.text("ui.night.hint")
+	var seen := func() -> bool:
+		_hint_shown = _hint_shown or (advance.is_running() and hint.call())
+		return _advance_ran and _hint_shown
+	match want:
+		"arm_stop":
+			_stop_armed = true
+			return ""
+		"running":
+			if not await _until(seen, STEP_LIMIT_S):
+				return "the advance never ran with its hint: %s %s" % [advance.state, advance.message]
+		"ended":
+			if not await _until(func() -> bool: return not advance.is_running(), STEP_LIMIT_S * 4):
+				return "the advance never ended"
+		_:
+			return "unknown advance step %s" % want
+	print("ADVANCE ", JSON.stringify({"state": advance.state, "outcome": advance.outcome,
+		"message": advance.message, "operation": advance.operation, "ran": _advance_ran,
+		"stop_shown": _hint_shown, "t_ms": Time.get_ticks_msec()}))
+	return ""

@@ -10,6 +10,8 @@ pub const HOUR: i64 = 3_600;
 pub const HUNGER_AWAKE: i64 = 120;
 pub const HUNGER_ASLEEP: i64 = 30;
 pub const FAMISHED: i64 = 900;
+/// The rule controller's eat band line (`NeedsPolicy::eat_from`, SD-Nc-5), on the unitless scale.
+pub const EAT_FROM: i64 = 600;
 
 /// Hunger replayed from the facts in one of the two models a world configures (`ARC-370`):
 ///
@@ -49,6 +51,16 @@ impl Model {
         match self {
             Self::Unitless => 1_000 * HOUR,
             Self::FoodEnergy { daily_kcal } => daily_kcal * DAY,
+        }
+    }
+
+    /// The least deficit at the rule controller's eat line (hunger ≥ `eat_from` 600, SD-Nc-5): a reserve
+    /// at or below 800 kcal at 2 000 a day. What makes an eat a hungry one (Q-FEd-8's report).
+    fn eat_line(self) -> i64 {
+        match self {
+            Self::Unitless => EAT_FROM * HOUR,
+            // ⌈6·most/10⌉: hunger = ⌊1000·deficit/most⌋ ≥ 600 ⇔ 10·deficit ≥ 6·most.
+            Self::FoodEnergy { .. } => (6 * self.most() + 9) / 10,
         }
     }
 
@@ -113,6 +125,12 @@ impl Hunger {
     pub fn turn(&mut self, at: i64, asleep: bool) {
         self.advance(at);
         self.asleep = asleep;
+    }
+
+    /// Whether the replayed hunger at `at` is at or above the eat band's line (Q-FEd-8's report).
+    pub fn hungry(&mut self, at: i64) -> bool {
+        self.advance(at);
+        self.level >= self.model.eat_line()
     }
 
     pub fn eat(&mut self, at: i64, fed: i64) {

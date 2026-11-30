@@ -18,7 +18,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from mineworld_sdk import ways
+from mineworld_sdk import door_names, ways
 from mineworld_sdk.wire.contract import Observation, PlaceId
 from mineworld_sdk.wire.ids import ActionTypeId, EntityId, JsonValue
 from pydantic import Field
@@ -34,6 +34,11 @@ PLACE = "place"
 AGENDA_COMPONENT = "agenda"
 WALKING_COMPONENT = "walking"
 NEEDS_COMPONENT = "needs"
+NEEDS_SCHEMAS = (2, 3)
+"""The `needs` record schemas a food-energy reserve is read from: 2 (ARC-370) and 3, which is 2 plus
+`portions` on a kind's entry (ARC-375)."""
+OPENED_COMPONENT = "opened-units"
+ITEM_CATALOGUE = "item-catalogue"
 ASLEEP_COMPONENT = "asleep"
 EMPLOYMENT_COMPONENT = "employment"
 SHIFT_LABEL = "work"
@@ -65,6 +70,15 @@ class FoodEnergy(CognitionModel):
     available_kcal: int
     capacity_kcal: int
     use_kcal_per_world_day: int
+
+
+class OpenedFood(CognitionModel):
+    """A food I have started eating, as inventory's `opened-units` discloses it to me (ARC-375): its name
+    from the place's `item-catalogue`, and how many of its portions remain. Passed on, never computed."""
+
+    name: str
+    left: int
+    of: int
 
 
 class Offer(CognitionModel):
@@ -111,6 +125,8 @@ class Situation(CognitionModel):
     food_energy: FoodEnergy | None = Field(default=None, exclude_if=lambda value: value is None)
     """My food-energy reserve, in a world whose hunger is one (ARC-370); `None` otherwise, and then left out
     of the log so an older log reads the same."""
+    opened: tuple[OpenedFood, ...] = Field(default=(), exclude_if=lambda value: not value)
+    """The foods I have started eating (ARC-375); empty, and left out of the log, when none."""
     asleep_since: int | None = None
     """When I fell asleep, in world seconds, while sleep discloses me as asleep; `None` when I am awake."""
     alarm: int | None = None
@@ -119,9 +135,12 @@ class Situation(CognitionModel):
     """Whether sleep offers me `sleep` now (S35 N-e): the act takes `minutes`, so its offer is never complete."""
 
     @staticmethod
-    def of(observation: Observation, names: NameBook, *, stride_s: int = 1) -> Situation:
+    def of(
+        observation: Observation, names: NameBook, *, stride_s: int = 1, locale: str = "en"
+    ) -> Situation:
         """`stride_s` is the world seconds between two strides of this seat's walk: `time_scale` for a seat
-        whose walk is paced at one `walk-step` per wall second."""
+        whose walk is paced at one `walk-step` per wall second. `locale` is the seat's language for the
+        people's descriptions (S30-k): the world's offered locale of it, else English."""
         _learn(observation, names)
         people = _people(observation)
         labels = _labels(people, names)
@@ -133,7 +152,7 @@ class Situation(CognitionModel):
                     label=labels[entity],
                     entity=entity,
                     asleep=_asleep_record(observation, entity) is not None,
-                    description=description(observation, entity),
+                    description=description(observation, entity, locale),
                 )
                 for entity in people
                 if entity != observation.observer and _is_at(observation, entity, here_id)
@@ -185,6 +204,7 @@ class Situation(CognitionModel):
             walking=_component(observation, WALKING_COMPONENT) is not None,
             feelings=_feelings(observation),
             food_energy=_food_energy(observation),
+            opened=_opened(observation),
             asleep_since=None if my_sleep is None else my_sleep.since,
             alarm=None if my_sleep is None else my_sleep.alarm,
             sleep_offered=any(
@@ -270,8 +290,8 @@ KCAL_MAX = 100_000
 
 
 def _food_energy(observation: Observation) -> FoodEnergy | None:
-    """My reserve from a schema-2 food-energy `needs` record; `None` for any other schema, model or a block
-    that does not read (ARC-370). Bounds are checked; nothing is computed."""
+    """My reserve from a schema-2 or -3 food-energy `needs` record; `None` for any other schema, model or a
+    block that does not read (ARC-370, ARC-375). Bounds are checked; nothing is computed."""
     schema = next(
         (
             record.schema_version
@@ -283,7 +303,11 @@ def _food_energy(observation: Observation) -> FoodEnergy | None:
         None,
     )
     needs = _component(observation, NEEDS_COMPONENT)
-    if schema != 2 or not isinstance(needs, dict) or needs.get("hunger_model") != "food-energy":
+    if (
+        schema not in NEEDS_SCHEMAS
+        or not isinstance(needs, dict)
+        or needs.get("hunger_model") != "food-energy"
+    ):
         return None
     block = needs.get("food_energy")
     if not isinstance(block, dict) or block.get("unit") != "kcal":
@@ -296,6 +320,55 @@ def _food_energy(observation: Observation) -> FoodEnergy | None:
     if not (1 <= capacity <= KCAL_MAX and 1 <= use <= KCAL_MAX and 0 <= available <= capacity):
         return None
     return FoodEnergy(available_kcal=available, capacity_kcal=capacity, use_kcal_per_world_day=use)
+
+
+OPENED_MOST = 3
+"""The most started foods a situation carries: one prompt line's worth (ARC-375)."""
+
+PORTIONS_MAX = 100_000
+"""The most portions `inventory` divides a unit into (`MAX_PORTIONS`)."""
+
+
+def _opened(observation: Observation) -> tuple[OpenedFood, ...]:
+    """My started foods from inventory's `opened-units`, named by the first `item-catalogue` perceived; an
+    entry that does not read, or whose kind is not named, is left out. Bounds are checked; nothing is
+    computed."""
+    record = _component(observation, OPENED_COMPONENT)
+    entries = record.get("opened") if isinstance(record, dict) else None
+    if not isinstance(entries, list):
+        return ()
+    names = _item_names(observation)
+    found: list[OpenedFood] = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        item = entry.get("item")
+        entity = item.get("entity") if isinstance(item, dict) else None
+        name = names.get(EntityId(entity)) if isinstance(entity, str) else None
+        left, of = _whole(entry.get("left")), _whole(entry.get("of"))
+        if name is None or left is None or of is None:
+            continue
+        if 1 <= left < of <= PORTIONS_MAX:
+            found.append(OpenedFood(name=name, left=left, of=of))
+    return tuple(found[:OPENED_MOST])
+
+
+def _item_names(observation: Observation) -> dict[EntityId, str]:
+    """Every kind's name from the first `item-catalogue` record perceived (a place's)."""
+    for entity in observation.entities:
+        for record in entity.components:
+            if record.component_type != ITEM_CATALOGUE or not isinstance(record.payload, dict):
+                continue
+            kinds = record.payload.get("kinds")
+            names: dict[EntityId, str] = {}
+            for kind in kinds if isinstance(kinds, list) else []:
+                item = kind.get("item") if isinstance(kind, dict) else None
+                entity_id = item.get("entity") if isinstance(item, dict) else None
+                name = kind.get("name") if isinstance(kind, dict) else None
+                if isinstance(entity_id, str) and isinstance(name, str) and name:
+                    names[EntityId(entity_id)] = name
+            return names
+    return {}
 
 
 def _next_part(
@@ -397,9 +470,11 @@ def _plans(next_part: NextPart | None, places: tuple[Place, ...]) -> tuple[str, 
 
 
 def _learn(observation: Observation, names: NameBook) -> None:
-    """Teaches every disclosed display name first (R-P6-2), in observation order; then labels each place that
-    has no name yet by its disclosed tags (D-P6-43): a perceived place's own tags, and each doorway's
-    `to_tags`. A display name always wins over a tag label, and a tag label never replaces a name."""
+    """Teaches every disclosed display name first (R-P6-2), in observation order; then the name over each
+    doorway of the observer's place (`door-names`, ARC-363); then labels each place that has no name yet by
+    its disclosed tags (D-P6-43): a perceived place's own tags, and each doorway's `to_tags`. A name always
+    wins over a tag label, and a tag label never replaces a name. The default name is taught, never a form
+    in another language: a seat has no language setting yet (pr-pdn OQ-3)."""
     for entity in observation.entities:
         for record in entity.components:
             if record.component_type != DISPLAY_NAME_COMPONENT:
@@ -407,6 +482,8 @@ def _learn(observation: Observation, names: NameBook) -> None:
             name = _display_name(record.payload)
             if name is not None:
                 names.learn(entity.id, name)
+    for door in door_names.of(observation):
+        names.learn(door.to, door.name)
     for entity in observation.entities:
         if entity.entity_type == PLACE:
             _learn_tags(names, entity.id, entity.tags)
