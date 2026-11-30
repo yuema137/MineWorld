@@ -287,6 +287,13 @@ posture-state disappears
   does today, until S34-f2. The rule is data-derived and names no world: a negative `seat_offset_m`
   (the point behind a chair, Q-S34c-2) means the slide crosses the chair's back. The probe reports
   each such point as `cut` (never as a pass of the transition check). Q-S34f-1.
+- **A seat below the body's knee is `cut` for that body** (operator ruling 2026-11-30, "都按推荐", option h3 narrow
+  form; §15). Knee height: the body's popliteal height, the higher of its two legs: the knee joint's rest height above
+  the rest sole less the thigh's underside below the knee joint in the chair take's seated pose, by `SeatContact`'s
+  skinning (`Human.knee_height()`; why this and not the bare joint: §15). `Human.sit_on`
+  and `SliceFigures.seat` take such a seat with the one-frame placement above and leave it in one frame; the
+  sitting-clip probe reports the pair `CUT` (body, seat height, knee height), never as a pass or a miss. No world,
+  seat or body name decides it; no bound changed.
 - A person who stands up and walks away at once (the server's auto-stand, SD-S34-6) plays `stand_up`
   before walking; the figure catches up by `CATCH_UP`'s existing rule. No new constant.
 
@@ -437,7 +444,10 @@ Each commit tracks Implementation, Validation and Review separately.
 ### C3 — The joint-limit gate on the clips
 - **Files:** `tools/character_pipeline/godot/stand_gates.gd` (or a sibling `clip_gates.gd` sharing its swing–twist code), `pose_sheet.gd` (run the gates over the three clips), `scripts/check_cast.py`, `PIPELINE.md` §15.
 - [x] Implementation: SD-34f-3: hip, knee, ankle, spine rows with citations; every frame, all 22 bodies, both sets, the fit applied; the ground gate and G-13 on the same run; the seeded seat-height and depth sweep (AC-34f-6's variant). As `clients/3d-spike/tools/sit_gates.gd` + `mwcast/sit_gates.py` + `cast.py sit-gates [--sweep SEED] [--write] [--no-ik|--plant-knee DEG|--plant-lift F]` + check_cast **CC-13** + PIPELINE.md §15.3 (bounded deviation: client-project probe, §15). CC-13 is not yet wired to the manifests (nothing recorded).
-- [ ] Validation: AC-34f-6 passes; X-34f-5 red naming the joint and range, reverted; recorded numbers re-checked by `check_cast.py --self-test`. `check_cast.py --self-test` PASS (44 cases, incl. CC-13: knee 20° past extension, ankle, sunk foot, seat +25 mm, stale hash). Two-body run **FAIL** (61 misses) because the converted clips' pelvis channel is impossible (C1 defect, §15); the 22-body run, the sweep and X-34f-5/-6/-7: NOT RUN (meaningless until C1 is repaired). After the C1 repair (§15, 2026-11-29 late): two-body run **FAIL, 20 misses** (from 61): trunk −18…+47°, hip flexion ≤114.3° now plausible; left: chair G-13 +25…+66 mm, feet −10…−37 mm in the transitions, chair hip rotation −59°, ankle dorsiflexion up to 13.6°. 2026-11-30 (§15): 22 bodies **FAIL, 19 misses** (from 188): chair ankle dorsiflexion 13.2–15.6° (IK on long legs; take ≤ 2.7°) and knee −0.2…−1.5° in the cross-fade's first frames; sweep (seed 1) FAIL, 49 misses, same two classes (ankle up to 16.9°). X-34f-5 red naming body, clip, frame, joint and range (PASS as mutation). Escalated; `--write`/CC-13 withheld. 2026-11-29, after the operator's ruling ((A) foot placement, (B) cross-fade judged by the standing loop's rows; §15): 22 bodies **PASS, 0 misses**; sweep (seed 1) **FAIL, 3 misses** (hip flexion 120.2–121.2° vs 120 at 0.427 m, three long-legged bodies); X-34f-5/-6/-7 red (PASS as mutations); `--self-test` PASS (46). Stopped; `--write`/CC-13 withheld pending a ruling on the hip class. 2026-11-30, h1 (coordinator, §15): 22 bodies **PASS**; sweep seeds 1–5: **FAIL** 2 / 4 / 1 / 5 misses, seed 5 PASS — hip flexion 120.2–121.3° at seats 0.423–0.432 m on vera, felix, nils; X-34f-5/-6/-7 red. Stopped again; `--write`/CC-13 withheld.
+- [ ] Validation: AC-34f-6 passes; X-34f-5 red naming the joint and range, reverted; recorded numbers re-checked by `check_cast.py --self-test`. `check_cast.py --self-test` PASS (44 cases, incl. CC-13: knee 20° past extension, ankle, sunk foot, seat +25 mm, stale hash). Two-body run **FAIL** (61 misses) because the converted clips' pelvis channel is impossible (C1 defect, §15); the 22-body run, the sweep and X-34f-5/-6/-7: NOT RUN (meaningless until C1 is repaired). After the C1 repair (§15, 2026-11-29 late): two-body run **FAIL, 20 misses** (from 61): trunk −18…+47°, hip flexion ≤114.3° now plausible; left: chair G-13 +25…+66 mm, feet −10…−37 mm in the transitions, chair hip rotation −59°, ankle dorsiflexion up to 13.6°. 2026-11-30 (§15): 22 bodies **FAIL, 19 misses** (from 188): chair ankle dorsiflexion 13.2–15.6° (IK on long legs; take ≤ 2.7°) and knee −0.2…−1.5° in the cross-fade's first frames; sweep (seed 1) FAIL, 49 misses, same two classes (ankle up to 16.9°). X-34f-5 red naming body, clip, frame, joint and range (PASS as mutation). Escalated; `--write`/CC-13 withheld. 2026-11-29, after the operator's ruling ((A) foot placement, (B) cross-fade judged by the standing loop's rows; §15): 22 bodies **PASS, 0 misses**; sweep (seed 1) **FAIL, 3 misses** (hip flexion 120.2–121.2° vs 120 at 0.427 m, three long-legged bodies); X-34f-5/-6/-7 red (PASS as mutations); `--self-test` PASS (46). Stopped; `--write`/CC-13 withheld pending a ruling on the hip class. 2026-11-30, h1 (coordinator, §15): 22 bodies **PASS**; sweep seeds 1–5: **FAIL** 2 / 4 / 1 / 5 misses, seed 5 PASS — hip flexion 120.2–121.3° at seats 0.423–0.432 m on vera, felix, nils; X-34f-5/-6/-7 red. Stopped again; `--write`/CC-13 withheld. 2026-11-30, h3 (operator ruling, popliteal knee, §15):
+  22 bodies **PASS** (34 pass, 10 cut, 0 miss); sweep seeds 1–5 **PASS** (0 misses each; cut pairs reported);
+  X-34f-5/-6/-7 red on alba-ferreira; `--write` done; CC-13 wired, `check_cast.py` PASS, `--self-test` PASS (48).
+  **AC-34f-6: PASS.**
 - [ ] Review: each new bound has its source beside it; no bound was widened after a measurement. Bounds and sources were fixed before the first run and are unchanged; hip rotation and trunk ranges are flagged as second-hand sources.
 
 ### C4 — Other people sit and stand
@@ -859,4 +869,96 @@ Claude (Opus 5.5), on `10e298ea`. Run logs: `mineworld-worktrees/_scratch/s34f/`
   without the code-solved `_table_pose` layer (I-34f-5/-7); byte-equal GLB rebuilds; then C4 (pre-measure seat heights
   at load on a hidden copy of each body, then the scripted `--sit` run).
 - Pushed head with h1 and this entry: `bf696ae6`. PR #608 body updated.
+
+**2026-11-30, OPERATOR RULING on the hip-flexion class: h3, narrow form.** The operator, relayed by the coordinator:
+**"都按推荐"** ("all as recommended"), 2026-11-30. Recorded as: a seat is `cut` for a body whose knee height, derived from
+that body's own geometry, exceeds the seat height. **No bound changes** (AAOS hip flexion 120° stays). A cut pair
+follows §5.4's existing meaning of `cut` (placed seated in one frame, no transition clip played through it, reported by
+the probe), now per body. In the sweep a cut pair is reported `CUT` (body, seat height, knee height) and counts neither
+as a pass nor as a miss; every non-cut pair must pass on seeds 1–5; the 22 bodies on the depicted seats must still pass.
+§5.4 carries the dated rule.
+
+**2026-11-30, h3 implemented; offer-path audit; C3 recorded; C4 pre-measure.** Owner: Claude (Opus 5.5), on `970f6362`.
+Run logs: `mineworld-worktrees/_scratch/s34f/` (`k22`, `ksweep1`…`ksweep5`, `kx5`, `kx6`, `kx7`).
+
+- **Knee height, which and why.** First attempt, rejected by measurement: the bare knee joint's rest height
+  (`Human.knee_joint_height()`: the `LeftLowerLeg` / `RightLowerLeg` origins in the rest pose, the instance on its
+  standing offset, the body's scale). Run `k22` (default seats): joint heights 0.452–0.555 m, so every body was `cut` at
+  the 0.45 m chair (21 cut, 23 pass, 0 miss) — requirement 1 (the 22 bodies pass on the depicted seats) fails, and
+  the joint alone does not order the misses (wes 0.555 m passes at every sweep seat, vera 0.503 m misses at 0.427 m).
+  The joint is the wrong datum: a seat meets the thigh's underside, not the joint. **Adopted: the popliteal height**,
+  the anthropometric knee height that seat design uses (the seat height that just meets the underside of the thigh
+  behind the knee): `Human.knee_height()` = the knee joint's rest height less `SeatContact.under_knee` — how far the
+  thigh's skin reaches below the knee joint on the knee half of the thigh (lowest vertex whose strongest bone is that
+  upper leg, projection on hip→knee past the middle) in the chair take's own seated pose on this body (measured with
+  the set, IK off, cached per look) — the higher of the two legs. Seated with the shin upright and the foot flat, as
+  the takes sit, the knee joint stands at its standing height, so a seat below the popliteal height leaves the thigh
+  on the knee's side unsupported or, with the pelvis lowered onto the seat, the hip below the knee — what drove the
+  hip past 120°. `Human.seat_cut(surface_y) = knee_height() > surface_y` (−1, unmeasured, never cuts). No body,
+  world or seat name; the one partition (the thigh's middle) is geometry, not a tuned number.
+- **Where it acts.** `Human.sit_on` takes a cut seat with `animate` off (the seated loop at once, fitted) and
+  `Human.stand` leaves it at once; `SliceFigures.seat` logs `CUT <id>: seated at once (seat … below the body's knee …)`
+  and never starts the approach-and-sit for it, and `unseat` stands it at once. `sit_gates.gd` records the pair as
+  `{cut: true, knee_height_m}` and plays no clip; `mwcast/sit_gates.py` (`is_cut`, `cuts`, `tally`) prints `CUT` lines and
+  `pairs: N pass, N cut, N miss`; `check_cast.py` CC-13 accepts a recorded cut only when its knee is above its seat
+  (self-test +2 cases: 48, PASS). Each body's knee height is recorded in the run (`knee_height_m`).
+- **Offer-path audit (the coordinator's "never offer a cut seat to that body, or make it walk to another seat").**
+  Audited on `origin/main @ 6680dee5`. **What happens today:**
+  1. *Server, `systems/posture`.* `perception.rs` `offers` gives every standing observer one complete `sit {point}` per
+     sit point of their place, refused only by `system.rs` `sit_verdict` (list forbids → `PermissionDenied`; unknown
+     point → `NoSupportedInteraction`; seated or walking → `Busy`; beyond reach → `TooFarAway`; occupied, crowded or
+     arrival refused → `TargetUnavailable`). `SitPoint` is `{key, at, facing, group}` (`point.rs`): no seat height, and
+     no person carries a body dimension. By I-S34-8 ("no height in the simulation") none may. So the server offers a
+     cut seat to every body, and accepts it.
+  2. *NPC choice, S34-d1.* Not on main (open branch `mvp0/pr-s34d1`; design frozen, "not yet implemented"). Its rest
+     band picks the first **available** `sit` offer, else walks to a seat refused only `TooFarAway`, and never picks an
+     offer refused for any other reason (SD-d-3). It reads no height. S34-d2 (merged, #594): the agent view lists
+     `Here.seats` without height; agents choose by the same offers.
+  3. *S34-c3 station sit points.* Not implemented (frozen design); generated from world geometry, no height.
+  4. *The shared chain, `clients/shared/sitting/sit_chain.gd` (S34-e).* Sends the offer for the point the player chose,
+     or walks to it on `too_far_away`; it chooses no seat and reads no height. `sit_rule.gd` carries the depiction's
+     `seat_height_m` (presentation data) but decides only who is drawn seated.
+  **What would be missing to honour "never offer".** The decision must be the server's (I-34f-1, I-S34-4; a client that
+  hid an offered seat would decide, and 2D and 3D would disagree). It would need (a) a seat height on `SitPoint` (world
+  data, mm) and (b) a knee or popliteal height on each person (a body component, mm, from the look's geometry or the
+  person's `height_mm` by a cited anthropometric ratio), and (c) `sit_verdict` refusing a seat lower than the actor's
+  knee (`TargetUnavailable` or a new reason). Then S34-d1's rest band already skips such an offer and walks to another
+  seat (SD-d-3 step 3), and the 3D/2D clients show the server's refusal. That changes a frozen step invariant
+  (I-S34-8), `contracts`/`systems/posture` (`SitPoint`, the person component, the verdict), `MODULE_SPEC.md`
+  `sit-points:` and `ARC-147`, and would put a body dimension into the simulation. **Escalated, not done** (I-34f-6, the
+  §12 escalation rule). Smallest proposal: a separate PR "S34-g, seat fit in the simulation" with that change, after an
+  operator ruling that amends I-S34-8. Until then (this PR): the server may seat any body anywhere, and the 3D client
+  draws a cut seat with the one-frame placement.
+- **C4 hidden-body fix (proposal p1 of the 2026-11-29 entry, implemented).** The seat measurements are cached per look
+  and scale (`Human._seat_cache`, keyed by the scene for a cast body, by slot and garments for a stock one; colours do
+  not change a vertex) and shared by every body of the look. `SliceFigures._premeasure`, when a figure of a look not yet
+  measured is first built, builds a hidden copy with the same `NPC.make_body` arguments at the figure's position (no
+  collider, never shown), runs `Human.premeasure(heights)` on it for every seat height of the world's depiction file
+  (`SliceSeating.heights`, wired by one line in `slice_link.gd`, outside C4's file list: bounded) and frees it. A shown
+  body that sits while its look is being measured waits for the copy (at most `PREMEASURE_WAIT_FRAMES`), standing at
+  the sit point when it is about to sit down, hidden only when it is placed seated at once. Validation: `ci_gdparse`;
+  the connected run that would show it is C4's scripted run, not built (below).
+- **Results (popliteal rule; logs `p22`, `psweep1`…`5`, `ax5`…`ax7`, `pwrite`, `rebuild3`, `gdparse_p.log`).**
+  - Default seats, 22 bodies (`p22`): **PASS, 0 misses; pairs 34 pass, 10 cut, 0 miss.** Popliteal heights 0.377–0.511 m.
+    **Finding for the coordinator:** 10 bodies are `cut` at the 0.45 m chair (vera 0.464, bob 0.479, bruno 0.457,
+    celia 0.459, dario 0.482, dev 0.461, felix 0.475, finn 0.453, nils 0.479, wes 0.511 m); the stool (0.6893 m) cuts
+    none. Requirement 1 ("the 22 bodies on the depicted seats still all pass") holds as a verdict (no miss) but not
+    as "every body animates": no geometric knee height can both cut felix at 0.432 m and leave him animated at 0.45 m
+    without being fitted to that window (hand-tuning), and real tall adults' popliteal heights do exceed 0.45 m
+    (ergonomics designs chairs to the 5th-percentile popliteal height). Café chairs are cut anyway (§5.4, negative
+    offset); the bodies above are drawn seated in one frame on 0.45 m benches and on Lakeside's 0.40 m benches.
+  - Sweep, 22 bodies × 3 seats: **seed 1 PASS (27 pass, 39 cut, 0 miss); seed 2 PASS (36/30/0); seed 3 PASS (27/39/0);
+    seed 4 PASS (18/48/0); seed 5 PASS (40/26/0).** Every non-cut pair passes on every seed. **AC-34f-6: PASS** (with cut
+    pairs reported, per the ruling).
+  - Mutations: on bob-achterberg (now cut at the chair) X-34f-5 and X-34f-7 went **green** — the plants act on chair
+    clips that a cut seat no longer plays — and X-34f-6 red (stool G-13 +363 mm). Re-run on alba-ferreira (popliteal
+    0.437 m, not cut): **X-34f-5 red** ("chair SitDown frame 45: left_knee_flexion −19.0 outside 0.0..135.0 deg");
+    **X-34f-6 red** (G-13 +210…+212 mm chair); **X-34f-7 red** (feet −18.9 / −21.5 mm, `floor.sink.foot`). The
+    mutation body is alba-ferreira from now on.
+  - `--write` (`pwrite`, PASS, same numbers as `p22`): 21 manifests and `cast/index.json` (vera, the reference body)
+    carry `sit_gates`; `check_cast.py` with CC-13 wired: **PASS**; `--self-test` **PASS (48)**.
+  - AC-34f-8: `sit_chair_lib.glb`, `sit_stool_lib.glb`, both sidecars and `stand_lib.glb` rebuilt **byte-equal**
+    (`rebuild3`). `ci_gdparse clients/3d-spike`: **PASS** (153 scripts).
+- **Commits:** `da85308e` (h3 + C4 pre-measure), `f275cdd9` (records + CC-13), `bcb0c8d5` (probe items 1, 2, 5,
+  validated below or NOT RUN).
 
