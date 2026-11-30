@@ -6,7 +6,9 @@
 `tools/onboarding/PROTOCOL.md` §§3, 7 and 8 are the authority. It never runs under CI (INV-S25-6), refuses to start
 without a budget and an agent command, runs only the allowlisted agent or the scripted stand-in, and never reads,
 prints or copies a key: the agent's environment holds only the variables `AGENT_ENVIRONMENT` names, so no key or token
-reaches it and it can only use the operator's own login. Standard library only.
+reaches it and it can only use the operator's own login. Standard library only itself, but a brief round's A5a check
+starts `seat.py`, which needs the workspace member's environment (`mcp`, `mineworld-agent`): run it with
+`uv run python tools/onboarding/run.py …`, never the system `python3`.
 """
 
 from __future__ import annotations
@@ -435,6 +437,9 @@ def run_brief_round(options: argparse.Namespace) -> dict[str, Any]:
         fix=options.fix,
     )
     brief_round.check_caps(brief_round.logged(brief_round.ROUND_LOG), wanted)
+    if cli == "claude":
+        # A real agent: only for the operator at a terminal (PROTOCOL.md §8.4), before anything is made.
+        brief_round.operator_gate(options.brief, options.milestone, os.environ, sys.stdin, input)
     sandbox = Path(tempfile.mkdtemp(prefix="mw-onboard-")).resolve() / "sandbox"
     environment = agent_environment(sandbox)
     if cli == "claude":

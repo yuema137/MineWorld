@@ -758,6 +758,35 @@ Validation:
 - **A5b (`real_godot`):** `pytest tools/onboarding/tests/test_checks.py -m real_godot` → 1 passed (6.96 s): the 2D
   drive joined the A5a-style server and the client refused the fixture world for its missing far field, so A5b is
   `NOT YET DRAWN` with the refusal line, never PASS (INV-ON-6, AC-ONb-4).
+### 9.7 Red-team review of #624 at `ce836176` (PASS-WITH-NITS, `_reviews/624-20261129.md`) and its fixes
+
+1. **M-1, operator gate.** `--auth-confirmed` is a flag any shell can pass. Added `brief_round.operator_gate`, called
+   for `claude-allowlist` before anything is made: it refuses when an agent-session marker is set (`CLAUDECODE`,
+   `CLAUDE_CODE_ENTRYPOINT`, `CLAUDE_CODE_SESSION_ID`, `CODEX_SANDBOX`, `CODEX_SANDBOX_NETWORK_DISABLED`,
+   `CODEX_THREAD_ID`, `AI_AGENT`), when standard input is not a terminal, and unless `I attend <brief> for
+   <milestone>` is typed back. The stand-in is exempt. The remaining limits are stated in PROTOCOL.md §8.4 item 2a:
+   a pseudo-terminal plus cleared variables defeats it, and the markers may change with a CLI release; the binding
+   rule stays ON-g's attended operation. Tests: `test_a_real_round_needs_the_operator_typing_at_a_terminal_…`
+   (every marker, no TTY, three wrong phrases, the right one) and `test_a_real_round_from_inside_an_agent_session_…`
+   (refused before the evidence folder or the round log exists). Mutations: dropping the marker check, and dropping
+   the TTY check, each killed. Local: `pytest tools/onboarding -m "not real_binary"` 50 passed; ruff, pyright clean.
+   The change sits before assembly, so the `real_binary` results of §9.2–9.6 are unaffected (not re-run: this
+   worktree's build cache was deleted per the lane brief).
+2. **`seat.py` needs `uv run`.** Stated in `run.py`'s docstring and `README.md`; `seat.py`'s docstring already said it.
+3. **ONBOARDING.md §5 and ON-c1.** The `worlds/<id>-look` line is a contract statement owned by ON-c1's design (far
+   fields and setting packs). **Whichever of ON-b and ON-c1 merges second adopts ON-c1's wording** for that line
+   (ON-c1 C4: `mineworld far-field <id> --setting <s> --into worlds/<id>-look`, clients opened with
+   `--far-field=worlds/<id>-look/2D` or `/3D`). The path itself is the same in both, so `checks.pack_flag` needs no
+   change either way.
+4. **Does CI run the `real_binary` onboarding tests on this PR? No.** The `python (<os>, python)` job, which runs
+   `pytest tools/onboarding` unfiltered, is full-mode only (ARC-154); on a component PR only `fast` runs. The
+   impact-selected per-PR mode is the CI economy lane's: open PR #540 (`ci-econ-impact-select`) already lists
+   `tools/onboarding` among `ci_layer.PYTHON_AREA_COMMANDS` and among the binary-driving areas, so after #540 merges,
+   a change under `tools/onboarding/` runs this layer per PR. ON-b does not duplicate that mode in a second place
+   (it would conflict with #540's `ci_changes.py`/`ci_layer.py`). Until then the `real_binary` evidence is the local
+   run of §9.5 (71 passed) and the milestone run. Note for #540: ON-b edits `ci_layer.py`'s comment above
+   `PYTHON_TOOLS` (lines 326–329); a textual conflict there is a comment-only merge.
+
 - **Remote CI on `3bd0fc26`** (PR #624): `changes`, `fast` (ruff, ruff format, pyright, doc checks), `removability`,
   `test`, `test-macos`, `test-windows`: pass; the `python (<os>, python)` test layer is skipped on component PRs
   (ARC-154) and runs at the milestone.

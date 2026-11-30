@@ -460,6 +460,19 @@ python3 tools/onboarding/run.py --brief BR-1 --agent-command claude-allowlist --
    `--auth-confirmed`, and never when the status is not a subscription. With an unknown status, `--auth-confirmed` is
    the operator's attestation, recorded with the status output (ON-b B-9). The stand-in reports a scripted
    subscription status.
+2a. **Without the operator at a terminal (red-team review of #624, M-1).** `--auth-confirmed` is a flag, which any
+   shell can pass. So a round with the real agent (`claude-allowlist`) also requires, before anything is made: no
+   agent-session marker in the environment (`brief_round.AGENT_SESSION_MARKERS`: `CLAUDECODE`,
+   `CLAUDE_CODE_ENTRYPOINT`, `CLAUDE_CODE_SESSION_ID`, `CODEX_SANDBOX`, `CODEX_SANDBOX_NETWORK_DISABLED`,
+   `CODEX_THREAD_ID`, `AI_AGENT`); an interactive standard input (`isatty`); and the phrase
+   `I attend <brief> for <milestone>` typed back at the prompt. The stand-in needs none of these, so CI and the dry
+   run stay non-interactive. **Limits, stated plainly:** this stops a coding agent or a script from starting a billed
+   round by accident or by following a stale instruction; it does not stop someone who sets out to defeat it. An
+   agent CLI that sets none of the listed variables, or a process that clears them and runs `run.py` under a
+   pseudo-terminal (`script`, `expect`) and types the phrase, passes. The markers are those seen on 2026-11-29 and can
+   change with a CLI release. That only the operator starts a real round therefore remains, in the end, the
+   operating rule of ON-g (attended, at most three per CLI per milestone), which this gate and the round log make
+   hard to break by mistake and easy to audit afterwards.
 3. **Beyond the round caps (QON-7, ON-b B-3).** When a round starts, before the agent starts, `run.py` appends one
    JSON line to the append-only round log `~/mineworld-worktrees/_evidence/onboarding/rounds.log` (`brief_round.ROUND_LOG`):
    UTC time, milestone, agent CLI (`claude`, or `stand-in`), brief, round id (the `--out` folder's name), model,

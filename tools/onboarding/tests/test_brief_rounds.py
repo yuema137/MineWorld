@@ -7,12 +7,14 @@ No test starts an agent or calls a model: the agents here are the scripted stand
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
 import re
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -363,6 +365,41 @@ def test_a_round_without_a_confirmed_subscription_login_is_refused(
     monkeypatch.setattr(brief_round, "STAND_IN_STATUS", status)
     with pytest.raises(brief_round.Refused, match=refusal):
         run.run_round(brief_options(tmp_path, auth_confirmed=confirmed))
+    assert not (tmp_path / "evidence").exists() and not round_log.exists()
+
+
+class Terminal(io.StringIO):
+    """A standard input that says it is a terminal, holding what the operator types."""
+
+    def isatty(self) -> bool:
+        return True
+
+
+def test_a_real_round_needs_the_operator_typing_at_a_terminal_outside_any_agent_session() -> None:
+    """Red-team M-1 on #624: `--auth-confirmed` is a flag any shell can pass, so a real round also needs an
+    interactive standard input, no agent-session marker, and the round's phrase typed back."""
+    phrase = brief_round.confirmation_phrase("BR-1", "M1")
+
+    def typed(text: str) -> Callable[[str], str]:
+        return lambda _prompt: text
+
+    brief_round.operator_gate("BR-1", "M1", {}, Terminal(), typed(phrase))
+    for marker in brief_round.AGENT_SESSION_MARKERS:
+        with pytest.raises(brief_round.Refused, match="agent session"):
+            brief_round.operator_gate("BR-1", "M1", {marker: "1"}, Terminal(), typed(phrase))
+    with pytest.raises(brief_round.Refused, match="not a terminal"):
+        brief_round.operator_gate("BR-1", "M1", {}, io.StringIO(phrase), typed(phrase))
+    for wrong in ("", "yes", brief_round.confirmation_phrase("BR-2", "M1")):
+        with pytest.raises(brief_round.Refused, match="phrase was not typed"):
+            brief_round.operator_gate("BR-1", "M1", {}, Terminal(), typed(wrong))
+
+
+def test_a_real_round_from_inside_an_agent_session_is_refused_before_anything_is_made(
+    tmp_path: Path, round_log: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("CLAUDECODE", "1")
+    with pytest.raises(brief_round.Refused, match="agent session"):
+        run.run_round(brief_options(tmp_path, agent_command="claude-allowlist"))
     assert not (tmp_path / "evidence").exists() and not round_log.exists()
 
 

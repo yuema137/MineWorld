@@ -11,8 +11,9 @@ uv run python tools/onboarding/run.py --instructions ON-1 --agent-command claude
     --binary target/debug/mineworld --out /tmp/onboarding-round-1
 ```
 
-A brief round (the operator attends it; at most three per agent CLI per milestone), then what only the operator
-knows, then the ledger row:
+A brief round (the operator attends it, in their own terminal, and types a confirmation phrase; at most three per
+agent CLI per milestone), then what only the operator knows, then the ledger row. Always through `uv run`: the
+round's MCP seat needs the workspace's `mcp` and `mineworld-agent`.
 
 ```sh
 uv run python tools/onboarding/run.py --brief BR-1 --agent-command claude-allowlist --budget 5 --milestone M \

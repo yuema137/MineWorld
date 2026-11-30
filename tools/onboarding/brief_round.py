@@ -11,9 +11,10 @@ import datetime
 import json
 import re
 import subprocess
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TextIO
 
 import audit
 
@@ -218,6 +219,55 @@ def check_auth(output: str, confirmed: bool) -> Auth:
             f"--auth-confirmed is required: the operator confirms the subscription login (status: {status}, {kept})"
         )
     return Auth(status=status, fields=kept, confirmed=True)
+
+
+# ── The operator at the keyboard (red-team review of #624, M-1) ──────────────────────────────────
+
+# Variables an agent CLI sets in the shells it runs, seen on 2026-11-29: Claude Code 2.1.332 sets `CLAUDECODE`,
+# `CLAUDE_CODE_ENTRYPOINT` and `CLAUDE_CODE_SESSION_ID`; Codex sets `CODEX_SANDBOX` and
+# `CODEX_SANDBOX_NETWORK_DISABLED` inside its sandbox, and `CODEX_THREAD_ID`; `AI_AGENT` is a generic marker
+# some agent hosts set. Any one of them refuses a real round.
+AGENT_SESSION_MARKERS = (
+    "CLAUDECODE",
+    "CLAUDE_CODE_ENTRYPOINT",
+    "CLAUDE_CODE_SESSION_ID",
+    "CODEX_SANDBOX",
+    "CODEX_SANDBOX_NETWORK_DISABLED",
+    "CODEX_THREAD_ID",
+    "AI_AGENT",
+)
+
+
+def confirmation_phrase(brief: str, milestone: str) -> str:
+    return f"I attend {brief} for {milestone}"
+
+
+def operator_gate(
+    brief: str,
+    milestone: str,
+    environ: Mapping[str, str],
+    stdin: TextIO,
+    ask: Callable[[str], str],
+) -> None:
+    """A real round starts only for a person at a terminal (PROTOCOL.md §8.4): refused inside an agent session
+    (its markers), without an interactive standard input, or unless the round's phrase is typed back. A gate
+    against a session starting a billed round by accident, not against someone who sets out to forge a terminal."""
+    found = [name for name in AGENT_SESSION_MARKERS if environ.get(name)]
+    if found:
+        raise Refused(
+            f"run from inside an agent session ({', '.join(found)} set); a real round is started by the operator "
+            "in their own terminal"
+        )
+    if not stdin.isatty():
+        raise Refused(
+            "standard input is not a terminal; a real round is started by the operator, typing"
+        )
+    phrase = confirmation_phrase(brief, milestone)
+    typed = ask(
+        f"[onboarding] a real {brief} round on your subscription login. Type '{phrase}' to start: "
+    )
+    if typed.strip() != phrase:
+        raise Refused("the confirmation phrase was not typed; nothing was started")
 
 
 # ── Rate limits ───────────────────────────────────────────────────────────────────────────────────
