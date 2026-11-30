@@ -153,6 +153,42 @@ fn when_the_morning_is_too_far_the_offer_is_refused_as_validate_refuses_it() {
     }
 }
 
+/// Within `shortest_minutes` of the morning (06:52:30 with the default 15, half of it before 07:00), today's
+/// 07:00 is too near, so the offer names **tomorrow's** 07:00 (N2-I2: the first morning more than
+/// `shortest_minutes` ahead). That is more than `longest_minutes` (840 at most) ahead, so the offer is refused
+/// as validate refuses it — and its verdict names the instant it was computed for: tomorrow's 07:00, never
+/// today's. No allowed bounds make it complete there (tomorrow's morning is at least 22 h away). Red-team
+/// #582 re-review: `morning_after` ignoring `shortest_minutes` survived every test before this one.
+#[test]
+fn within_the_shortest_sleep_of_the_morning_the_offer_is_for_tomorrows_morning() {
+    const SHORTEST: i64 = 15 * 60;
+    let mut town = Town::new(Kind::FlatAndPark);
+    let now = WorldTime::from_seconds(MORNING_1 - SHORTEST / 2);
+    assert_eq!(now, hms(1, 6, 52, 30));
+    town.pass_to(now);
+    let affordance = offer(&town, "ana");
+    assert!(!affordance.is_available(), "{affordance:?}");
+    let reason = affordance.unavailable_reason().expect("a reason");
+    assert!(out_of_bound(reason), "{reason:?}");
+    let named = match reason {
+        Rejection::System {
+            detail: Some(detail),
+            ..
+        } => detail.clone(),
+        other => panic!("an out-of-bound verdict with its detail: {other:?}"),
+    };
+    let tomorrow = MORNING_1 + DAY;
+    assert!(
+        named.ends_with(&format!("not {tomorrow}")),
+        "the offer is computed for tomorrow's 07:00 ({tomorrow}), not today's ({MORNING_1}): {named}"
+    );
+    // Today's 07:00, asked by hand, is too near: refused, nothing recorded.
+    let ana = town.person("ana");
+    let (result, facts) = town.submit_now(ana, None, until(MORNING_1));
+    assert!(out_of_bound(&refusal(&result)), "{result:?}");
+    assert!(facts.is_empty(), "a refusal records nothing");
+}
+
 /// The bounds are `shortest_minutes … longest_minutes` ahead, inclusive, in seconds; a past, present,
 /// too near, too far or overflowing `at` is out of bound and records nothing.
 #[test]
