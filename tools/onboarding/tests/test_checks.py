@@ -5,6 +5,7 @@ and to bite on a planted defect (AC-ONb-2).
 
 from __future__ import annotations
 
+import asyncio
 import shutil
 import sqlite3
 import sys
@@ -89,6 +90,39 @@ def test_a_place_nobody_enters_fails_r3_naming_it(tmp_path: Path, binary: Path) 
     row = checks.a3(ctx, scored, ctx.run("validate", ctx.world.name)[1])
     assert row.verdict == checks.FAIL
     assert "R3 never entered: pier" in row.evidence, row.evidence
+
+
+@pytest.mark.real_binary
+def test_a_view_over_the_adapters_byte_cap_is_refused(tmp_path: Path, binary: Path) -> None:
+    """Red-team review of #631: the seat applies `mineworld-agent mcp`'s own result check (`json_bytes`,
+    `render_text` against the cap) without the MCP SDK. A real view of the fixture world fits the adapter's default
+    cap, and the same view is refused, naming the tool and its size, under a cap it exceeds."""
+    from mineworld_agent import JoinArgs, ObserveArgs, Player, PlayerConfig
+    from mineworld_sdk.wire.frames import Invite
+
+    import seat
+
+    ctx = context(tmp_path, binary, work_with(tmp_path))
+    server = hosted.Server(ctx, ctx.out / "saves" / "cap", "--grant", "anna")
+
+    async def observed() -> tuple[object, int]:
+        grant = server.grant("anna")
+        assert grant is not None
+        config = PlayerConfig(server=server.url)
+        async with Player(config, Invite(grant)) as player:
+            joined = await player.join(JoinArgs(seat="anna", nickname="cap-check"))
+            return await player.observe(ObserveArgs(handle=joined.handle)), config.max_result_bytes
+
+    try:
+        view, limit = asyncio.run(observed())
+    finally:
+        server.stop()
+    assert isinstance(view, seat.AgentModel)
+    assert seat.checked("observe", view, limit) is view
+    with pytest.raises(
+        seat.OverCap, match=r"the observe result is \d+ B as JSON and \d+ B as text, over"
+    ):
+        seat.checked("observe", view, 200)
 
 
 @pytest.mark.real_binary

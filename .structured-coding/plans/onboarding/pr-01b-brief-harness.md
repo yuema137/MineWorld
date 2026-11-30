@@ -813,3 +813,12 @@ passed; `pytest tools/onboarding` (real_binary included, through `with-slot.sh`)
 A5a still accepting an act through `Player`; `ruff check`, `ruff format --check`, `pyright` clean. Mutations: a direct
 `import mcp` re-added to `seat.py` fails `test_no_file_outside_the_member_imports_mcp`; `mcp` re-added to the
 member's `pyproject.toml` fails `test_mcp_is_a_dependency_of_the_member_alone`. Both killed.
+
+**Follow-up (red-team review of #631, `_reviews/631-20261130.md`).** Item 1 (MEDIUM): with the MCP framing gone,
+A5a no longer checked the adapter's per-world result step, `mcp_server._answer`, which refuses a result whose
+`json_bytes` or `render_text` exceeds `max_result_bytes`. `seat.checked` now applies that same check, using
+`mineworld_agent.models`' mcp-free `json_bytes` and `render_text` against `PlayerConfig().max_result_bytes`, to every
+result (join, observe, each act, leave). An over-cap result fails A5a, naming the tool and both sizes. Test:
+`test_a_view_over_the_adapters_byte_cap_is_refused` takes a real view of the BR-1 fixture world, which fits the default
+cap, and shows the same view refused under a 200 B cap. Item 2 (LOW): PROTOCOL.md §5.2's A5a row is now headed
+"server and agent-library seat", and it states the size check. Branch `fix/onboarding-seat-byte-cap`.
