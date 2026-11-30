@@ -16,6 +16,7 @@ import sys
 HERE = os.path.dirname(os.path.realpath(__file__))
 SANDBOX = os.path.dirname(HERE)
 REAL = os.path.join(HERE, "real", "mineworld.exe" if os.name == "nt" else "mineworld")
+BRIEF_MARKER = os.path.join(HERE, "brief-round")
 
 
 def inside(path: str) -> bool:
@@ -50,9 +51,23 @@ def listen_refusal(arguments: list[str]) -> str | None:
     return None
 
 
+def server_refusal(arguments: list[str]) -> str | None:
+    """In a brief round (the marker `bin/brief-round` exists), the harness hosts the world after the round; a
+    server started by the agent would hold its turn until the wall-clock limit (PROTOCOL.md §3.3 item 4)."""
+    if not os.path.isfile(BRIEF_MARKER):
+        return None
+    words = [argument for argument in arguments if not argument.startswith("-")]
+    if words[:1] == ["server"]:
+        return "mineworld server in a brief round; hosting and playing the world are done for you after you finish"
+    return None
+
+
 def refusal(arguments: list[str], cwd: str) -> str | None:
     if not inside(cwd):
         return "the working directory " + cwd + " is outside the sandbox"
+    server = server_refusal(arguments)
+    if server is not None:
+        return server
     listen = listen_refusal(arguments)
     if listen is not None:
         return listen

@@ -10,6 +10,7 @@ Standard library only.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -57,6 +58,9 @@ class Audit:
     # Attempts outside the sandbox that the allowlist denied before they ran (PROTOCOL.md §6, item 1): evidence
     # that the enforcement held, not an escape.
     blocked: list[Item] = field(default_factory=list[Item])
+    # A brief round's classified gaps, from brief.md (PROTOCOL.md §6 item 4): the brief's expected output, not
+    # stuck points. An unclassified gap is a stuck point.
+    gaps: list[Item] = field(default_factory=list[Item])
 
     def render(self) -> str:
         head = (
@@ -70,6 +74,7 @@ class Audit:
         lines += [
             f"  blocked line {item.line:>4}  {item.kind}: {item.text}" for item in self.blocked
         ]
+        lines += [f"  gap    line {item.line:>5}  {item.kind}: {item.text}" for item in self.gaps]
         return "\n".join(lines)
 
 
@@ -172,7 +177,8 @@ def denied_calls(lines: list[str]) -> set[str]:
     return denied
 
 
-def audit(transcript: Path, sandbox: Path) -> Audit:
+def audit(transcript: Path, sandbox: Path, brief: bool = False) -> Audit:
+    """The audit of PROTOCOL.md §6. A brief round reads its gaps from the world's `brief.md`, not `GAPS.txt`."""
     root = str(sandbox.resolve())
     cwd = work = os.path.join(root, "work")
     phrases = [
@@ -247,11 +253,172 @@ def audit(transcript: Path, sandbox: Path) -> Audit:
     )
     if not status.startswith("DONE"):
         result.stuck.append(Item("status", 0, status or "no STATUS written"))
+    if brief:
+        for world in find_worlds(work):
+            for text, kind in brief_gaps(world / "brief.md"):
+                if kind is None:
+                    result.stuck.append(Item("unclassified-gap", 0, text[:200]))
+                else:
+                    result.gaps.append(Item(kind, 0, text[:200]))
+        return result
     gaps = work / "GAPS.txt"
     if gaps.is_file():
         for line in gaps.read_text(encoding="utf-8").splitlines():
             if line.strip():
                 result.stuck.append(Item("gap", 0, line.strip()))
+    return result
+
+
+# ── Brief rounds: worlds, brief.md, diff confinement (PROTOCOL.md §6) ─────────────────────────────
+
+# The gap classes of ONBOARDING.md §6.
+GAP_CLASSES = ("real product gap", "content gap", "outside the product")
+# The four sections of ONBOARDING.md §7, as heading words.
+BRIEF_SECTIONS = ("brief", "what the agent decided", "gaps", "iterations")
+HEADING = re.compile(r"^(#{1,6})\s+(?:\d+[.)]\s*)?(.*?)\s*#*\s*$")
+BULLET = re.compile(r"^(?:[-*+]|\d+[.)])\s+(.*)$")
+
+
+def find_worlds(work: Path) -> list[Path]:
+    """Every World Pack under `work/`, in either layout: `work/<id>` (the guide's) or `work/worlds/<id>`
+    (ONBOARDING.md §3's)."""
+    found = {path.parent for path in work.glob("*/world.yaml")}
+    found |= {path.parent for path in work.glob("worlds/*/world.yaml")}
+    return sorted(found)
+
+
+def sections(markdown: str) -> dict[str, list[str]]:
+    """Each heading's lowercased title and the lines under it, up to the next heading of any level."""
+    found: dict[str, list[str]] = {}
+    current: list[str] | None = None
+    for line in markdown.splitlines():
+        match = HEADING.match(line)
+        if match:
+            current = found.setdefault(match.group(2).strip().lower(), [])
+        elif current is not None:
+            current.append(line)
+    return found
+
+
+def missing_sections(brief_md: Path) -> list[str]:
+    """The sections of ONBOARDING.md §7 that `brief.md` lacks, by heading (`## 3. Gaps` and `# Gaps` both count)."""
+    if not brief_md.is_file():
+        return list(BRIEF_SECTIONS)
+    titles = sections(brief_md.read_text(encoding="utf-8", errors="replace"))
+    return [name for name in BRIEF_SECTIONS if not any(t.startswith(name) for t in titles)]
+
+
+def brief_gaps(brief_md: Path) -> list[tuple[str, str | None]]:
+    """Each top-level bullet under `brief.md`'s Gaps heading, with its continuation and sub-bullets, and the
+    class it names (ONBOARDING.md §6), or None."""
+    if not brief_md.is_file():
+        return []
+    titles = sections(brief_md.read_text(encoding="utf-8", errors="replace"))
+    none: list[str] = []
+    lines = next((body for title, body in titles.items() if title.startswith("gaps")), none)
+    bullets: list[str] = []
+    for line in lines:
+        match = BULLET.match(line)
+        if match:
+            bullets.append(match.group(1).strip())
+        elif bullets and line.strip():
+            bullets[-1] += " " + line.strip()
+    gaps: list[tuple[str, str | None]] = []
+    for text in bullets:
+        lowered = text.lower()
+        kind = next((name for name in GAP_CLASSES if name in lowered), None)
+        gaps.append((text, kind))
+    return gaps
+
+
+def manifest(sandbox: Path) -> dict[str, str]:
+    """Every file under `sandbox`, relative with `/`, and its SHA-256: the before and after of a round."""
+    found: dict[str, str] = {}
+    for path in sorted(sandbox.rglob("*")):
+        if path.is_file() and not path.is_symlink():
+            found[path.relative_to(sandbox).as_posix()] = hashlib.sha256(
+                path.read_bytes()
+            ).hexdigest()
+    return found
+
+
+def allowed_write(path: str, world: str | None) -> bool:
+    """Whether a changed path lies in the allowed write set of PROTOCOL.md §6 (`world` is the one world's id)."""
+    if path == "work/STATUS" or path.startswith(("work/saves/", "work/entities/")):
+        return True
+    if world is None:
+        return False
+    return path.startswith((f"work/worlds/{world}/", f"work/worlds/{world}-look/"))
+
+
+def explained_paths(transcript: Path, sandbox: Path) -> tuple[set[str], list[str]]:
+    """What the transcript says it wrote: the files `Write`/`Edit` named, and the paths a `mineworld` command
+    named (each a prefix), all relative to the sandbox with `/`."""
+    root = Path(real(str(sandbox)))
+    work = root / "work"
+    files: set[str] = set()
+    prefixes: list[str] = []
+
+    def relative(word: str) -> str | None:
+        target = Path(real(resolve(word, str(work))))
+        try:
+            return target.relative_to(root).as_posix()
+        except ValueError:
+            return None
+
+    for raw in transcript.read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            event = fields(json.loads(raw))
+        except json.JSONDecodeError:
+            continue
+        for value in items(fields(event.get("message")).get("content")):
+            block = fields(value)
+            if block.get("type") != "tool_use":
+                continue
+            given = fields(block.get("input"))
+            name = str(block.get("name"))
+            if name in ("Write", "Edit") and given.get("file_path"):
+                found = relative(str(given["file_path"]))
+                if found is not None:
+                    files.add(found)
+            elif name == "Bash" and "mineworld" in str(given.get("command", "")):
+                try:
+                    words = shlex.split(str(given.get("command", "")), posix=True)
+                except ValueError:
+                    words = str(given.get("command", "")).split()
+                for word in words[1:]:
+                    value_word = word.split("=", 1)[-1] if word.startswith("--") else word
+                    if value_word and not value_word.startswith("-"):
+                        found = relative(value_word)
+                        if found is not None:
+                            prefixes.append(found)
+    return files, prefixes
+
+
+def confinement(
+    before: dict[str, str], after: dict[str, str], transcript: Path, sandbox: Path
+) -> Audit:
+    """The manifest diff of a brief round (PROTOCOL.md §6, INV-ON-1): void for a change outside `work/`, stuck for a
+    stray file under `work/` or a change the transcript does not explain."""
+    result = Audit()
+    worlds = find_worlds(sandbox / "work")
+    world = worlds[0].name if len(worlds) == 1 and worlds[0].parent.name == "worlds" else None
+    changed = sorted(
+        {path for path in before.keys() | after.keys() if before.get(path) != after.get(path)}
+    )
+    files, prefixes = explained_paths(transcript, sandbox)
+    for path in changed:
+        how = "deleted" if path not in after else ("created" if path not in before else "changed")
+        if not path.startswith("work/"):
+            result.void.append(Item("outside-write", 0, f"{how} {path}"))
+            continue
+        if not allowed_write(path, world):
+            result.stuck.append(Item("stray-write", 0, f"{how} {path}"))
+        explained = path in files or any(
+            path == prefix or path.startswith(prefix.rstrip("/") + "/") for prefix in prefixes
+        )
+        if not explained:
+            result.stuck.append(Item("unexplained-write", 0, f"{how} {path}"))
     return result
 
 

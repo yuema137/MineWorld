@@ -63,6 +63,9 @@ LAYERS: dict[str, list[list[str]]] = {
         ["python3", "scripts/check_decision_ids.py"],
         ["python3", "scripts/check_ci_pins.py"],
         ["python3", "scripts/check_scratch.py", "scan"],
+        # No unresolved merge-conflict marker in a tracked text file (red-team HIGH-1 on #551).
+        ["python3", "scripts/check_conflict_markers.py", "--self-test"],
+        ["python3", "scripts/check_conflict_markers.py"],
         # AC-S26-9 (step-26 §5.5): no committed key, no secrets path in a runtime directory (S26-b1).
         ["python3", "scripts/check_secrets.py", "--self-test"],
         ["python3", "scripts/check_secrets.py", "scan"],
@@ -323,9 +326,10 @@ NIGHTLY_LAYERS = {
 # The workspace's members (root pyproject.toml): the SDK (S10 P3), the cognition package (S10 P5a) and the
 # agent player library (S27-c).
 PYTHON_MEMBERS = ["sdk/python", "cognition/lm-controller", "clients/agent"]
-# The onboarding harness (S25 PR 25f, tools/onboarding/PROTOCOL.md §9): standard-library scripts, not a workspace
-# member (no dependency, nothing in uv.lock), held to the same static checks; its tests run with the workspace's
-# pytest. Its own tests never start an agent or call a model (INV-S25-6).
+# The onboarding harness (S25 PR 25f, tools/onboarding/PROTOCOL.md §9): scripts run by path, and since ON-b
+# (Q-OB-10) a workspace member that is not a package, whose only dependencies are the scripted seat's (mineworld-agent's
+# Player and mineworld-sdk; never `mcp`, INV-S27-9); held to the same static checks; its tests run with the workspace's pytest. Its own tests
+# never start an agent or call a model (INV-S25-6); its real_binary tests start the real server and the real adapter.
 # The world tiler (pr-s28g §5.2) joins them: one script over PyYAML (the root dev group) and its tests.
 PYTHON_TOOLS = ["tools/onboarding", "tools/worldgen"]
 PYTHON_STATIC: list[list[str]] = [

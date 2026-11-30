@@ -68,8 +68,8 @@ fn an_unknown_directory_is_refused_listing_the_ones_this_build_knows() {
     assert_eq!(*path, scratch.path("the-world/extras"));
     assert_eq!(
         known,
-        "attributes, backends, configure, data, items, locks, masks, organizations, people, places, populations, vocabularies",
-        "the format's directories and the installed attributes pack's two"
+        "attributes, backends, configure, data, items, labels, locks, masks, organizations, people, places, populations, vocabularies",
+        "the format's directories and the ones the installed packs own (labels/: S30-k1, #580)"
     );
     let message = refusal.to_string();
     assert!(
@@ -111,6 +111,6 @@ fn a_required_entity_pack_is_held_to_the_same_rule() {
     assert_eq!(*path, scratch.path("root/schemas-only/schemas"));
     assert_eq!(
         known,
-        "attributes, backends, items, locks, masks, populations, vocabularies"
+        "attributes, backends, items, labels, locks, masks, populations, vocabularies"
     );
 }

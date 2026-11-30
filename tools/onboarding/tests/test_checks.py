@@ -1,0 +1,244 @@
+"""ON-b C2: the post-round checks A1-A9 on fixture worlds, with the real binary, the real server and the real
+`mineworld_agent` `Player` (PROTOCOL.md §5.2). No agent, no model. Each check is shown to pass on the BR-1 fixture
+and to bite on a planted defect (AC-ONb-2).
+"""
+
+from __future__ import annotations
+
+import shutil
+import sqlite3
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+import checks
+import hosted
+import run
+import score
+
+FIXTURE = Path(__file__).resolve().parent / "fixtures" / "br1" / "baia-serena"
+BRIEF_MD = (FIXTURE / "brief.md").read_text(encoding="utf-8")
+
+
+def work_with(tmp_path: Path, world: Path = FIXTURE, name: str = "baia-serena") -> Path:
+    work = tmp_path / "work"
+    shutil.copytree(world, work / "worlds" / name)
+    return work
+
+
+def context(tmp_path: Path, binary: Path, work: Path, rubric: str = "BR-1") -> checks.Context:
+    checked = tmp_path / "checked"
+    world, look, packs, found = checks.copy_world(work, checked)
+    assert world is not None and len(found) == 1
+    return hosted.Context(
+        binary,
+        world,
+        look,
+        packs,
+        checked,
+        run.check_environment(),
+        score.load_rubric(rubric),
+        time.monotonic() + 600,
+    )
+
+
+@pytest.mark.real_binary
+def test_the_br1_fixture_passes_the_hosted_checks_and_fails_the_rubric_naming_the_brief(
+    tmp_path: Path, binary: Path
+) -> None:
+    rows = checks.run_checks(
+        work_with(tmp_path),
+        tmp_path / "checked",
+        binary,
+        score.load_rubric("BR-1"),
+        run.check_environment(),
+        clients=False,
+    )
+    verdicts = {name: row.verdict for name, row in rows.items()}
+    for name in ("A1", "A2", "A3", "A5a", "A6", "A7", "A9"):
+        assert verdicts[name] == checks.PASS, (name, rows[name].evidence)
+    assert any("R3 every place entered (3)" in line for line in rows["A3"].evidence)
+    assert any(": accepted" in line for line in rows["A5a"].evidence), rows["A5a"].evidence
+    assert sum("resumed where they were" in line for line in rows["A6"].evidence) == 2
+    assert (
+        sum(line.startswith("replay ") and "exited 0" in line for line in rows["A6"].evidence) == 2
+    )
+    # The fixture is a three-person slice, not the brief's resort: A4 fails and names the brief's lines.
+    assert verdicts["A4"] == checks.FAIL
+    a4 = " ".join(rows["A4"].evidence)
+    assert "(brief: seaside-resort.md, People: Around 25)" in a4, a4
+    assert "(brief: seaside-resort.md, Minds: Marco on a local model" in a4, a4
+    assert (verdicts["A5b"], verdicts["A5c"]) == (checks.NOT_RUN, checks.NOT_RUN)
+
+
+@pytest.mark.real_binary
+def test_a_place_nobody_enters_fails_r3_naming_it(tmp_path: Path, binary: Path) -> None:
+    work = work_with(tmp_path)
+    world = work / "worlds" / "baia-serena"
+    (world / "places" / "pier.yaml").write_text("tags:\n  - pier\n", encoding="utf-8")
+    text = (world / "world.yaml").read_text(encoding="utf-8")
+    (world / "world.yaml").write_text(
+        text.replace("  - bar\n", "  - bar\n  - pier\n", 1), encoding="utf-8"
+    )
+    ctx = context(tmp_path, binary, work)
+    scored = checks.by_id(
+        score.score(ctx.world, ctx.rubric, score.Binary(binary, ctx.packs, ctx.env)).checks
+    )
+    row = checks.a3(ctx, scored, ctx.run("validate", ctx.world.name)[1])
+    assert row.verdict == checks.FAIL
+    assert "R3 never entered: pier" in row.evidence, row.evidence
+
+
+@pytest.mark.real_binary
+def test_a_seat_with_nothing_to_do_accepts_no_action(tmp_path: Path, binary: Path) -> None:
+    """A world of one person alone in one place: nothing is offered and no exit leads anywhere, so A5a fails."""
+    lonely = tmp_path / "lonely"
+    shutil.copytree(FIXTURE, lonely)
+    for place in ("beach", "bar"):
+        (lonely / "places" / f"{place}.yaml").unlink()
+    for person in ("marco", "luca"):
+        (lonely / "people" / f"{person}.yaml").unlink()
+    (lonely / "places" / "lobby.yaml").write_text("tags:\n  - lobby\n", encoding="utf-8")
+    world_yaml = (lonely / "world.yaml").read_text(encoding="utf-8")
+    for line in ("  - beach\n", "  - bar\n", "  - marco\n", "  - luca\n"):
+        world_yaml = world_yaml.replace(line, "")
+    (lonely / "world.yaml").write_text(world_yaml, encoding="utf-8")
+    ctx = context(tmp_path, binary, work_with(tmp_path, lonely, "lonely"))
+    rows: dict[str, checks.Row] = {}
+    checks.a5(ctx, "anna", ctx.out / "saves" / "a5", rows, clients=False)
+    assert rows["A5a"].verdict == checks.FAIL, rows["A5a"].evidence
+    assert rows["A7"].verdict == checks.NOT_RUN
+
+
+@pytest.mark.real_binary
+def test_a_save_that_does_not_replay_fails(tmp_path: Path, binary: Path) -> None:
+    ctx = context(tmp_path, binary, work_with(tmp_path))
+    save = ctx.out / "saves" / "planted"
+    code, _ = ctx.run(
+        "run", ctx.world.name, "--headless", "--seed", "1", "--days", "1", "--save", str(save)
+    )
+    assert code == 0
+    assert checks.replays(ctx, save)[0]
+    with sqlite3.connect(save / "world.sqlite") as database:
+        database.execute("DELETE FROM facts WHERE event_id = (SELECT MAX(event_id) FROM facts)")
+    ok, line = checks.replays(ctx, save)
+    assert not ok and "exited 1" in line, line
+
+
+def fact(number: int, kind: str, place: str, came_from: int | None = None) -> hosted.Fact:
+    return hosted.Fact(
+        id=number, type=kind, place=place, subjects=(5,), came_from=came_from, place_entity=None
+    )
+
+
+def test_a_person_moved_by_the_restart_is_caught_and_a_walk_through_a_door_is_not() -> None:
+    names: dict[int, str | None] = {1: "bar", 2: "beach"}
+    # Resumed where they were: the first fact after the stop is in the same place.
+    assert hosted.resumed_elsewhere("beach", [fact(30, "walk-started", "beach")], names) is None
+    # Mid-walk through the passage when stopped: they arrive in the bar, then enter it from the beach.
+    walked = [fact(28, "arrived", "bar"), fact(29, hosted.ENTERED, "bar", came_from=2)]
+    assert hosted.resumed_elsewhere("beach", walked, names) is None
+    # Moved by the restart: the first thing they do is start a walk somewhere else.
+    moved = [fact(31, "walk-started", "bar"), fact(40, hosted.ENTERED, "beach", came_from=1)]
+    problem = hosted.resumed_elsewhere("beach", moved, names)
+    assert problem is not None and "at beach when stopped" in problem and "bar" in problem
+    # An entry from a third place does not explain it either.
+    assert hosted.resumed_elsewhere("lobby", walked, names) is not None
+
+
+def test_a_world_at_the_brief_cap_runs_with_a_stride_that_fits_its_seats() -> None:
+    """BRIEF.md §4 allows 40 people; `mineworld run --headless` consults at most 29 seats at its default stride and
+    refuses more (ARC-341), so the checks pass the smallest divisor of the 900 s pace above the seat count."""
+
+    def validated(seats: int) -> str:
+        return "  seats      " + ", ".join(f"p{n}" for n in range(seats)) + "\n"
+
+    assert score.stride(validated(3)) == [] and score.stride(validated(29)) == []
+    assert score.stride(validated(30)) == ["--stride", "36"]
+    assert score.stride(validated(40)) == ["--stride", "45"]
+
+
+def test_two_worlds_fail_a1(tmp_path: Path) -> None:
+    work = work_with(tmp_path)
+    shutil.copytree(FIXTURE, work / "worlds" / "second")
+    world, _, _, found = checks.copy_world(work, tmp_path / "checked")
+    row = checks.a1(work, world, found)
+    assert row.verdict == checks.FAIL and "found 2" in row.evidence[0], row.evidence
+
+
+def test_a1_needs_brief_md_s_four_sections(tmp_path: Path) -> None:
+    work = work_with(tmp_path)
+    brief = work / "worlds" / "baia-serena" / "brief.md"
+    brief.write_text(BRIEF_MD.replace("## 4. Iterations", "## 4. History"), encoding="utf-8")
+    world, _, _, found = checks.copy_world(work, tmp_path / "checked")
+    row = checks.a1(work, world, found)
+    assert row.verdict == checks.FAIL and "iterations" in row.evidence[0], row.evidence
+
+
+def test_a9_needs_every_gap_classified_and_br3_s_driving_gap(tmp_path: Path) -> None:
+    world = tmp_path / "world"
+    world.mkdir()
+    rubric = score.load_rubric("BR-3")
+    (world / "brief.md").write_text(BRIEF_MD, encoding="utf-8")
+    row = checks.a9(world, rubric)
+    assert row.verdict == checks.FAIL and any("driv" in line for line in row.evidence), row.evidence
+    driving = BRIEF_MD.replace(
+        "## 4. Iterations",
+        "- Driving the valley road: real product gap; a long walk stands in.\n\n## 4. Iterations",
+    )
+    (world / "brief.md").write_text(driving, encoding="utf-8")
+    assert checks.a9(world, rubric).verdict == checks.PASS
+    unclassified = driving.replace("- Swimming: real product gap;", "- Swimming;")
+    (world / "brief.md").write_text(unclassified, encoding="utf-8")
+    row = checks.a9(world, rubric)
+    assert row.verdict == checks.FAIL and any("name no class" in line for line in row.evidence)
+
+
+def test_the_world_local_pack_is_passed_as_the_client_expects(tmp_path: Path) -> None:
+    """ON-b B-4: a far field alone is `--far-field=`, a whole Presentation Pack `--presentation=`, nothing is
+    nothing (the client's own refusal is recorded)."""
+    look = tmp_path / "resort-look"
+    assert checks.pack_flag(None, "2D")[0] is None
+    far = look / "2D"
+    (far / "far_field").mkdir(parents=True)
+    (far / "pack.yaml").write_text("x\n", encoding="utf-8")
+    (far / "SETTING.md").write_text("x\n", encoding="utf-8")
+    assert checks.pack_flag(look, "2D")[0] == f"--far-field={far}"
+    (far / "depictions").mkdir()
+    assert checks.pack_flag(look, "2D")[0] == f"--presentation={far}"
+    assert checks.pack_flag(look, "3D")[0] is None
+
+
+def test_no_key_or_token_reaches_a_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    """PROTOCOL.md §5.2: the checks' environment is the agent's allowlist; a key planted in the harness's own
+    environment reaches no server, seat or client, and the sandbox's guard is not on PATH."""
+    monkeypatch.setenv("OPENAI_API_KEY", "placeholder-not-a-key")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "placeholder-not-a-key")
+    monkeypatch.setenv("MINEWORLD_ADMIN_TOKEN", "placeholder-not-a-token")
+    environment = run.check_environment()
+    assert "placeholder-not-a-key" not in environment.values()
+    assert not any(name.startswith(("OPENAI", "ANTHROPIC", "MINEWORLD")) for name in environment)
+    assert all("sandbox" not in folder for folder in environment["PATH"].split(run.os.pathsep))
+
+
+@pytest.mark.real_godot
+@pytest.mark.real_binary
+def test_the_2d_client_refuses_a_world_without_a_far_field_and_is_not_yet_drawn(
+    tmp_path: Path, binary: Path
+) -> None:
+    """INV-ON-6, AC-ONb-4: a new world has no far field, so the 2D drive is `NOT YET DRAWN` with the refusal,
+    never PASS. Local only (Godot, through the shared heavy-job slots); not in CI's default."""
+    if sys.platform == "win32" or shutil.which("godot") is None:
+        pytest.skip("NOT RUN: no Godot on this machine")
+    ctx = context(tmp_path, binary, work_with(tmp_path))
+    server = hosted.Server(ctx, ctx.out / "saves" / "a5b", "--grant", "anna")
+    try:
+        row = checks.a5b(ctx, server, "anna", enabled=True)
+    finally:
+        server.stop()
+    assert row.verdict == checks.NOT_YET_DRAWN, row.evidence
+    assert any("FAR_FIELD" in line or "far field" in line.lower() for line in row.evidence), (
+        row.evidence
+    )
