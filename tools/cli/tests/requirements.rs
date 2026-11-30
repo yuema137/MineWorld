@@ -371,7 +371,10 @@ fn the_reference_worlds_resolve_their_workspace_packs_bundled() {
             .filter(|l| !l.ends_with("(bundled)"))
             .collect();
         match world {
-            "market-town" => assert!(third.is_empty(), "market-town: every system bundled: {third:?}"),
+            "market-town" => assert!(
+                third.is_empty(),
+                "market-town: every system bundled: {third:?}"
+            ),
             _ => assert!(
                 third.len() == 1 && third[0].contains("third-party"),
                 "lakeside: exactly its one required pack from another repository is third-party: {third:?}"
