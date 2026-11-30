@@ -56,8 +56,8 @@ const SHOT_QUALITY := 0.85
 ## between them. It fails closed: a view that does not settle within SETTLE_MAX_FRAMES, or during whose
 ## taking any pipeline compiled (a pending compilation draws the same fallback in two frames, so "agree"
 ## alone could settle on it), is taken again; after SHOT_ATTEMPTS the run stops `INCONCLUSIVE` with exit
-## 3 and that view is not saved. 50 dB is below JPEG q85's own noise, so a settled frame saves the same
-## JPEG as any later one.
+## 3 and no shot is written (the previous set stays whole). 50 dB is below JPEG q85's own noise, so a
+## settled frame saves the same JPEG as any later one.
 const SETTLED_PSNR_DB := 50.0
 const SETTLE_MAX_FRAMES := 60
 const SHOT_ATTEMPTS := 2
@@ -136,6 +136,9 @@ func shots() -> void:
 	for s in views:
 		await _render(s[1], float(s[2]), float(s[3]), "S")
 	print("[farfield] warm-up: %d pipeline compilations" % (_pipeline_compilations() - before_warm))
+	# Every view is held until all have settled, then all are written: a stopped run leaves the previous
+	# set whole, never a mix of old and new shots.
+	var taken: Array[Image] = []
 	for s in views:
 		var img: Image = null
 		for attempt in SHOT_ATTEMPTS:
@@ -150,7 +153,7 @@ func shots() -> void:
 			img = null
 		if img == null:
 			# Fail closed: a fallback frame is never saved as a regression view (#514).
-			print("INCONCLUSIVE far-field shot %s not settled in %d attempts; no shot saved for it, the run stops"
+			print("INCONCLUSIVE far-field shot %s not settled in %d attempts; no shot saved, the run stops"
 				% [s[0], SHOT_ATTEMPTS])
 			_teardown()
 			probe.get_tree().quit(3)
@@ -158,8 +161,10 @@ func shots() -> void:
 			await probe.get_tree().process_frame
 			return
 		img.resize(SHOT_SAVE.x, SHOT_SAVE.y, Image.INTERPOLATE_LANCZOS)
-		var path := "%s/%s.jpg" % [dir, s[0]]
-		img.save_jpg(path, SHOT_QUALITY)
+		taken.append(img)
+	for i in views.size():
+		var s: Array = views[i]
+		taken[i].save_jpg("%s/%s.jpg" % [dir, s[0]], SHOT_QUALITY)
 		print("farfield shot %-22s at %s yaw %.0f pitch %.0f" % [s[0], s[1], s[2], s[3]])
 	_teardown()
 
