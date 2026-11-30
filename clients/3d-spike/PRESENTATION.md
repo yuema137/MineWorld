@@ -678,3 +678,15 @@ of their disclosed position once they have not moved for 2 s of world time, unle
 entity id is drawn there already (step-33 SD-S33-7). Neither client holds a copy of the rule
 (`client_rules.rs`, I-f-6); `tools/cli/tests/client_sit_rule.rs` checks that both clients draw the same person
 on a contested seat.
+
+**Disclosed points first (PR S34-f).** Where a place discloses `sit-points`, the disclosed points are the list: a
+disclosed point with no row here fails `--sit-points` by name (world, place, key), and every row is checked against
+what is drawn (pelvis over the drawn seat with margin, every body within ±20 mm of `seat_height_m`, seated feet on
+the floor). Social Café's and Market Town's files are written from world data by
+`tools/presentation/sit_point_depictions.py` (the furnishing on each point's facing line: its key, the signed
+offset, the catalogue's seat height, else the 0.45 m bench default); a value the probe refuses is fixed in the world
+data or the catalogue, never in the output by hand. How a row is played: a seat whose pelvis lies behind its point
+on the point's facing line, within the takes' own sideways travel, is sat on by the recorded clips
+(`SliceSeating.slide_of`); any other (a chair's point behind the chair, `table-2.2`'s point to the side) is `cut`,
+taken in one frame, until S34-f2. Each depicted point of the drawn place also carries a pick volume on
+`Build.LAYER_TARGET` (`SlicePlayerSeat`), so E sits on the seat the reticle meets.

@@ -187,6 +187,30 @@ engineering log.**
 | **VIS-2D-1** | a complete playable 2D scene materially matching the references, with at least one real enterable interior |
 | **VIS-3D-1** | a rigged humanoid intentionally matching the designated character reference, shown clearly in the runtime |
 | **VIS-3D-2** | a small complete 3D environment: that character, outdoor space, enterable building, real interior, lighting, materials, movement, camera modes |
+| **VIS-POSTURE** | sitting and standing in the 3D client (AC-S34-12, PR S34-f AC-34f-7): the player sits with E and stands by moving or with E, seen in third person and from the seated eye; another person is seen walking to a bench, sitting down and getting up by recorded motion; a taken seat is refused in words; a seated person on the Lakeside pier |
+
+### VIS-POSTURE: the operator's test list (PR S34-f)
+
+Run each with `./mineworld-slice --world=<world>` (the 3D client against a hosted world).
+
+1. **Social Café, the street bench.** Walk out onto the High Street, look at a free place on a street bench and
+   press E. Expected: the body sits down by the recorded clip; V to third person shows it seated on the bench;
+   first person, the eye is low, at the head. Press W: nothing moves until the world stands you up, then the
+   getting-up clip plays and you walk.
+2. **E to stand.** Sit again, press E: you stand up.
+3. **A far seat.** Look at a bench across the street and press E: you walk there by the world's route and sit.
+4. **A taken seat.** With another person seated (a second client, or a resident), press E on their place: the HUD
+   says "Sit down: the world said no — that seat is taken" and nothing else is sent.
+5. **Watching someone.** Stay on the street while a resident or a second client sits on a bench: they walk to it,
+   turn, sit down and later get up and walk on.
+6. **Lakeside.** On the pier, a seated person is drawn seated on the pier bench.
+
+Known limitations, by decision: the café's chairs and stools are taken in one frame (`cut`) until S34-f2 adds the
+pull-out-and-tuck-in motion (Q-S34f-1, D-s6-2); a short body on a bench its legs do not reach from, or a body whose
+hip the clips would bend past AAOS's 120°, is also placed in one frame; the server still offers such seats (it knows
+no bodies) — S34-g; brushing of calves on a seat's front edge, a chest on a backrest and feet on a bench's end
+standard during the transitions is awaiting the operator's ruling D-s6-1, and the no-clipping gate over the clips
+(`--sit-points` item 4) is not in CI until then.
 
 Everything needed to make those runnable and technically correct is handled autonomously **before**
 the operator is asked.

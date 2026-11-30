@@ -471,9 +471,17 @@ defect recorded, §15 session 7); Lakeside re-run **PASS**.
 
 ### C5 — The player
 - **Files:** `slice/slice_link.gd`, `slice/seating.gd`, `slice/intents.gd` (only if the chain needs a send helper), `player.gd`, `correction.gd` (suspension while seated), the HUD catalog files.
-- [ ] Implementation: SD-34f-5.
-- [ ] Validation: AC-34f-2 and -3 on Social Café and Market Town; X-34f-3 red then reverted.
-- [ ] Review: I-34f-1 — grep the diff for any distance or occupancy test; refusals come only from the server.
+- [x] Implementation: SD-34f-5. Session 8: `slice/player_seat.gd` (`SlicePlayerSeat`: pick volumes on the new
+  `Build.LAYER_TARGET`, E through S34-e's chain, the paced far-seat walk, the player's body seated from its own
+  `posture-state`, hold/release), `player.gd` (`held`, `move_wished`, the eye at the `Head` bone), `camera_rig.gd`
+  (`eye_height`), `targeting.gd` (the layer, `sit_point`), `intents.gd` (`SIT`, `STAND`, `walk_step`), `slice_link.gd`
+  (`press_e`, no `move` and no correction while held or walking, `adopt_server_position`, `_reason_of`), catalog keys
+  `reason.sit.target_unavailable` / `reason.sit.too_far_away` (en, zh_Hans, pot). Bounded deviations, §15 session 8.
+- [x] Validation: AC-34f-2 and -3 on Social Café and Market Town; X-34f-3 red then reverted. Session 8:
+  `client_3d_sit_player.rs` (`--slice-sit-play`, `slice_probe_sit.gd`) **PASS on both worlds** (§15 session 8);
+  X-34f-3 **RED** ("drawn SEATED on a seat the world refused"), reverted.
+- [ ] Review: I-34f-1 — grep the diff for any distance or occupancy test; refusals come only from the server. Self-review
+  done (§15 session 8); independent review pending.
 
 ### C6 — Depiction files from world data
 - **Files:** `tools/presentation/sit_point_depictions.py` and its test; `presentation/mineworld-default/3D/sit_points/social-cafe.yaml`, `market-town.yaml`.
@@ -521,9 +529,12 @@ defect recorded, §15 session 7); Lakeside re-run **PASS**.
 
 ### C9 — Docs and VIS-POSTURE
 - **Files:** `docs/ACCEPTANCE.md` (a `VIS-POSTURE` row), `docs/HUMANOID_PROFILE.md` (the sitting clips, their fit, the cached hips-over-seat), `clients/3d-spike/PRESENTATION.md` §10 (disclosed points first; the tool), `clients/3d-spike/README.md` (one line: how to sit), `docs/decisions/ARC-147.md` (dated note), `python3 -I scripts/check_decision_ids.py --write-index`.
-- [ ] Implementation: as listed; a short operator test list for `VIS-POSTURE`.
-- [ ] Validation: doc scripts PASS.
-- [ ] Review: no spec text contradicts step §8; the README stays short.
+- [x] Implementation: as listed; a short operator test list for `VIS-POSTURE`. Session 8 (ACCEPTANCE §7 row and
+  test list with the known limitations; HUMANOID_PROFILE §4 "Sitting"; PRESENTATION §10 "Disclosed points first";
+  README's E row; ARC-147 note 2026-11-30).
+- [x] Validation: doc scripts PASS. Session 8: `check_decision_ids.py --write-index` (271 ids, index current),
+  `check_doc_headings.py` PASS.
+- [ ] Review: no spec text contradicts step §8; the README stays short. Self-review done; independent review pending.
 
 ## 11. Decisions proposed
 
@@ -1919,4 +1930,66 @@ on `origin/main` itself the world files (`worlds/*/places/cafe.yaml`, ARC-363's 
 Regenerating S34-B's measured fixture is S34-e's generator's work, not done here (reported to the coordinator).
 **C4, AC-34f-1 (`client_3d_sit_observer.rs`, both scenes): PASS** -- Social Café `street-bench-north.2`: `SIT_DOWN`,
 `SAT`, `STAND_UP`, `STOOD` for the sitter in order, no `CUT`; Lakeside `pier-bench.2` the same; `cargo fmt --check`
-PASS. AC-34f-1: **PASS on both worlds** again.
+PASS. AC-34f-1: **PASS on both worlds** again. Commits: `26d82bb0` (fix and check), `4a7bb03a` (ledger), pushed.
+
+**Session 8, C5 (the player) and C9 (docs).**
+
+Implementation as §10 C5 lists. Decisions and bounded deviations (none touches the server, a contract, a System or
+`clients/shared/sitting/`):
+
+- **The 3D client had no follower for a server walk** (premise of §5.5 "the body follows the server's walk exactly as
+  it does for any `walk-to`": the 3D player never sent `walk-to`; only probes did, walking the waypoints themselves,
+  which ends the server's walk). The far seat is therefore paced as the 2D walker paces it (`ADOPTION.md` §4.2: one
+  `walk-step` per wall second while the observer's own `walking` is disclosed; `UNSEEN_PATIENCE_MS` 5 s, the SDK
+  pacer's), the link sending no `move` while it lasts, the body drawn by the correction rule where each observation
+  puts it; on the record's end, `chain.walk_ended(obs, true)` sends the newest offer once.
+- **The pick volume** sits on a new layer, `Build.LAYER_TARGET` (128), which only the targeting ray masks (on
+  `LAYER_OBJECTS` the player's body would collide with it). It spans the seat and the floor in front of it, from the
+  pelvis to the point's `at`, a person wide (`Player.CAPSULE_RADIUS`), from the floor to a person's width above the
+  seat: E on the front of a taken seat meets the seat, not the sitter's capsule. Sizes are the depiction's and the
+  person's; no rule.
+- **The player's own body** uses the figures' rules unchanged: the same pose (`SliceSeating.pose_of`), the same
+  slide and `cut` (`slide_of`, `Human.seat_cut`), animated only when the player was seen standing before (a player
+  first seen seated is drawn seated at once). While seated or rising the controller is `held` (no stride, jump or
+  gait; the first-person eye at the `Head` bone, `CameraRig.eye_height`), the link reports no `move` and the
+  correction rule is not consulted; on `STOOD` the body is put where the world holds it (`adopt_server_position`, the
+  first view's path). E while seated and the first movement key both send the offered `stand` once.
+- **Refusals in the player's language:** `_offer_answered` words a rejection by `reason.<action>.<code>` where the
+  catalog has one, else `reason.<code>`; two keys (`reason.sit.target_unavailable` "that seat is taken",
+  `reason.sit.too_far_away`), en and zh_Hans, `messages.pot` by its template's rule.
+- **Size:** `slice_link.gd` grows by ~35 lines to ~1 020 (existing debt past the 800-line warning); the seat logic
+  lives in its own file (`player_seat.gd`, ~280 lines) so the link only routes to it.
+
+Validation (local, through `with-slot.sh`): `ci_gdparse` PASS (160 scripts). `client_3d_sit_player.rs`, the real 3D
+client (`--slice-sit-play`, `slice_probe_sit.gd`) against a real server with a real 2D client sitting on the taken
+seat, **PASS on Social Café and on Market Town** (`c5b.log`), each world: taken `street-bench-north.2` -- sent
+exactly `[sit]`, answered `rejected target_unavailable`, HUD "Sit down: the world said no — that seat is taken",
+never drawn seated; near `street-bench-north.3` -- sent `[sit, stand]`, drawn seated only in the frame the
+observation disclosed it, `SAT` at the clip's end on the chair set, first-person eye 1.660 → 1.152 m at the head bone
+(1.152 m, within 0.5 mm), the movement key moved the body 0.000 m before the world stood it up, `STOOD`; far
+`street-bench-south.1` -- `walk-to`, 12 `walk-step`s, `sit`, then E: `stand`. The server's save: the 3D player's
+`sat-down` exactly `[north.3, south.1]` and two `stood-up`. X-34f-3 (draw seated on the press): **RED**, "FAIL taken
+street-bench-north.2: drawn SEATED on a seat the world refused" (the first form of the probe checked only after a
+second and missed it, since the next observation stood the body again; strengthened to watch every frame), reverted.
+First runs found two probe defects, fixed: it stood two body widths off (server `too_far_away`, 750 mm reach), so the
+chain walked first; it took the last answer instead of the `sit`'s. Final run (`c5final.log`, both worlds) **PASS**
+as above. Then `client_text` (AC-SET-3) **FAIL** on `player_seat.gd`'s log helper `_say(` (a UI sink name, the
+literal " CUT"), and clippy **FAIL** (`manual_contains` in the new test): the helper renamed `_log_line` (it prints;
+it shows nothing) and `contains` used. After: `client_text` **PASS** (6), `cargo clippy -p mineworld-cli --tests -D
+warnings` **PASS**, `cargo fmt --check` PASS, `ci_gdparse` PASS (160). The rename is an identifier only; the C5 run
+was not repeated after it.
+
+**C8 not done (budget), exact next step.** S34-e left no 2D sit frame on main. (1) Add `--sit-record=<file>` to
+`slice_probe_sit.gd` (write `[{flavour: "3d", request, token}]` for the `sit` request, the form of
+`clients/protocol/evidence/request-3d.json`) and a case that crosses into the café (`_cross(link, <the café place>)`)
+and does the near case on `window-stools.1` (a `cut` seat: the frame is the same); run it as seat `visitor` on a fresh
+Social Café server and commit `request-3d-sit.json` and the transcript. (2) The 2D frame from the 2D harness
+(`--drive=steps`, `click_sit window-stools.1`, seat `visitor`, fresh server, its `REQUEST` line) as
+`request-2d-sit.json`. (3) A case in `ac13_semantic_parity.rs` comparing the two by `semantic_core`/`differing_fields`
+(permitting only `actor_location`, as the talk case does). (4) `cargo test -p mineworld-cli --test ac13_semantic_parity`
+through `with-slot.sh`.
+
+**Not changed, reported:** `client_sit_checks`'s S34-B pose case fails on `origin/main` already (fixture hashes of
+world files and `contact.json`); this branch adds `furnishings.gd` and `station/pieces.gd` to that list. The C5 test
+and the C4 test are `#[ignore]`d Godot targets not yet listed in `scripts/ci_godot.py` (as C4's was not); listing them
+is the coordinator's CI call.

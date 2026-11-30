@@ -195,6 +195,29 @@ run has a flight phase where neither foot is planted. The 21% walk residual is a
 through stance plus sampling noise; it is not gross skating, but it is not zero either
 and a foot-lock IK pass is where it would go next.
 
+### Sitting: recorded clips, fitted to the seat (PR S34-f)
+
+Sitting down, the seated loop and standing up are recorded motion capture (CMU subjects 114 for the chair set and
+13 for the stool set; notice and takes in `clients/3d-spike/assets/characters/LICENSE.cmu-mocap.txt`, `DEP-165`),
+converted by `clients/3d-spike/tools/blender/clip_from_bvh.py` into `sit_chair_lib.glb` and `sit_stool_lib.glb`
+(sidecars `*.json`: the take's seat height, rest hips height and hips path), and retargeted through the same
+`BoneMap` as every clip. `Human` plays them in an `AnimationNodeStateMachine` (`move`, `<set>_down`, `<set>_idle`,
+`<set>_up`). Code fits a clip to a seat and never authors motion (I-34f-7): (a) the pelvis is moved vertically so the
+body's own lowest seat vertex (`SeatContact`) lands on the depiction's `seat_height_m`; (b) the take's horizontal
+hips path is scaled to the seat's depth; (c) `DEP-144`'s foot IK keeps the planted feet on the floor; (d) a raised
+planted foot steps forward along the floor by the distance that keeps the shin's posed tilt
+(`FootGrounding.seat_advance`). The set is chosen per seat by the body's own reach on each set.
+
+Each body measures each seat height once per look (`Human.premeasure`, cached): its reach on each set, the grounded
+hips-over-seat, and the highest hip flexion over the three clips played hidden with the fit. A seat whose clips
+would bend the hip past AAOS's 120°, or that the legs reach the floor from on neither set, is `cut` for that body:
+drawn seated in one frame, no clip played through it. **The measurement is taken on the body's own level floor at
+any camera distance** (`FootGrounding.reference_floor`), the surroundings the seat gate (`tools/sit_gates.gd`)
+measures in, so the client and the gate cannot disagree about a seat (a look once measured on a 0.14 m pavement read
+138.7° where the gate reads 116.5°; `scripts/checks/seat_measure_check.gd` pins it). The joint-limit, ground and
+contact gates over every frame of the three clips on every cast body are `cast.py sit-gates`, re-checked in CI by
+`check_cast.py` CC-13 (`tools/character_pipeline/PIPELINE.md` §15.3).
+
 ---
 
 ## 5. What a second character costs
