@@ -89,3 +89,7 @@ on the diagonals.
 - **Stills refreshed on the merged heads** (before #619 `a842826c`, after #628 `be021432`): 15 sheets,
   `progress/visual/evidence-20261130/on-c1b/`; same picture as the first set (lake visible south; bay as its
   geometric band; foreground ring visible from above around bodies-yard and the Corner Shop).
+
+### Final head (2026-11-30)
+
+main (with #619 merged) merged in (`f1695804`, no force-push). `Drive::finish_or_stall` gives `two_d_clear_colour_is_never_visible` an outer guard: no new line for 60 s, or past 150 s, kills the client and reports `INCONCLUSIVE …` instead of hanging (`b82262a7`; `client_far_field.rs` now 808 lines, existing debt at the 800-line trigger). Local macOS, slot, display held awake (`caffeinate`), head `b82262a7`: `two_d_clear_colour_is_never_visible` **PASS**; `three_d_a_chosen_far_field_closes_the_corner_shop_and_its_absence_is_refused` **PASS** with `plain-ground half-extent 100.05 x 100.05 m, reach 100.00 m   ok` (log `_scratch/on-c1/logs/final628-godot.log`).
