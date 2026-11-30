@@ -66,4 +66,26 @@ on the diagonals.
 
 ## 6. Evidence ledger
 
-Filled during implementation.
+### Red-team round (2026-11-30, `_reviews/628-20261129.md`: PASS-WITH-NITS, merge after #619)
+
+- **Order:** #619 is still open, so it was merged into this branch (no rebase: no force-push). #619 itself first
+  merged main (`a842826c`), resolving `slice_far_field_check.gd` against #514's settled shots; this branch then
+  merged #619 (`91dd47a7`, `be021432`, `faa9f2e8`), keeping both added blocks.
+- **Finding 1 (MEDIUM) → FF-PLAIN-GROUND.** The rendered far-field check (`_plain_ground_check`) now asserts for a
+  plain-drawn world that the ground mesh's plan half-extent (`SlicePlainDepiction.ground_half_extent`) equals
+  `boundary.reach_m` within 1 % on both axes, and fails by name; the Corner Shop 3D case requires its verdict line.
+  **Planted mutations, executed** (local macOS, slot, `_scratch/on-c1/review2.sh`, head `91dd47a7`):
+  rim × 4.0 → `FAIL farfield plain-ground: half-extent 400.21 x 400.21 m, reach 100.00 m` (test exit 101, killed);
+  rim × 0.5 → `… 50.03 x 50.03 m …` (killed). Reverted; tree clean. Unmutated: `plain-ground half-extent
+  100.05 x 100.05 m, reach 100.00 m   ok`.
+- **Finding 2 (LOW) → fixed.** The 96-gon circumscribes the circle: rim = `reach_m / cos(π/96)` (+0.05 %).
+- **Godot on the merged head.** `review2.sh` on `91dd47a7`: 9/12 PASS; 3 INCONCLUSIVE late in the run — the
+  display stopped drawing (`INCONCLUSIVE window not drawing: … 120 s without a drawn frame`, two 2D clients
+  hung mid-capture, one slice aborted in `NSApplication terminate`). Re-run with the display held awake
+  (`caffeinate`, `review3.sh`, `be021432`): the plain shot set, both 3D Corner Shop cases and the new 2D
+  Corner Shop case PASS; `two_d_clear_colour_is_never_visible` hung again mid-capture on social-cafe's
+  third view (an existing case; no 2D code differs from #619, where it passed 12/12 on 2026-11-29). Classified
+  INCONCLUSIVE (host rendering under load), re-tried on #619's head in `run3.sh`; see the PR.
+- **Stills refreshed on the merged heads** (before #619 `a842826c`, after #628 `be021432`): 15 sheets,
+  `progress/visual/evidence-20261130/on-c1b/`; same picture as the first set (lake visible south; bay as its
+  geometric band; foreground ring visible from above around bodies-yard and the Corner Shop).
