@@ -20,6 +20,11 @@ const STANDARD_PITCH := 1.5
 ## A seat's depth and its back's height above the seat (design; VISUAL_SLICE §3.4 seats 0.42-0.47 m).
 const SEAT_DEPTH := 0.42
 const BACK_RISE := 0.42
+## A standard's iron leg and back post, and its armrest, across the bench (design); how far the end standards stand
+## in from the bench's ends.
+const STANDARD_W := 0.05
+const ARMREST_W := 0.06
+const END_INSET := 0.04
 ## The ticket window's openings: width and height above the counter (design).
 const OPENING := Vector2(0.80, 0.85)
 ## Text: the board's heading and body size, metres per line (design: legible at 5 m).
@@ -79,9 +84,11 @@ static func furnishing(parent: Node3D, piece: String, size: Vector2, height: flo
 ## A long oak bench `length` x `depth`, seat at `seat_h`, its back on the +Z side: a slatted seat, a
 ## back to `seat_h + BACK_RISE`, and an iron standard with an armrest every STANDARD_PITCH at most.
 ## `standards`, when given, places the standards there instead (x along the bench from its middle): a bench
-## whose sitting places are disclosed puts them at its ends and between the places, never under one.
+## whose sitting places are disclosed puts them where its sitters' feet do not go. `armrests`, when given, lists
+## the standards (x) that carry an armrest and a back post, where its sitters' hands do not go; otherwise every
+## standard does.
 static func bench_row(parent: Node3D, length: float, depth: float, seat_h: float, style: Dictionary,
-		standards: Array = []) -> Node3D:
+		standards: Array = [], armrests: Variant = null) -> Node3D:
 	var n := _root(parent, "bench_row")
 	var seat_z := -depth * 0.5 + SEAT_DEPTH * 0.5 + 0.02
 	for k in 3:
@@ -96,15 +103,29 @@ static func bench_row(parent: Node3D, length: float, depth: float, seat_h: float
 	if xs.is_empty():
 		var count := maxi(2, int(ceil(length / STANDARD_PITCH)) + 1)
 		for i in count:
-			xs.append(-length * 0.5 + 0.04 + (length - 0.08) * float(i) / float(count - 1))
+			xs.append(-length * 0.5 + END_INSET + (length - 2.0 * END_INSET) * float(i) / float(count - 1))
+	var arms: Array = xs if armrests == null else armrests
 	for x in xs:
-		Build.box(n, Vector3(x, (seat_h - 0.04) * 0.5, seat_z), Vector3(0.05, seat_h - 0.04, SEAT_DEPTH - 0.04),
+		Build.box(n, Vector3(x, (seat_h - 0.04) * 0.5, seat_z), Vector3(STANDARD_W, seat_h - 0.04, SEAT_DEPTH - 0.04),
 			style["metal"])
-		Build.box(n, Vector3(x, seat_h + BACK_RISE * 0.5, back_z), Vector3(0.05, BACK_RISE + 0.04, 0.05),
+		if not arms.has(x):
+			continue
+		Build.box(n, Vector3(x, seat_h + BACK_RISE * 0.5, back_z), Vector3(STANDARD_W, BACK_RISE + 0.04, STANDARD_W),
 			style["metal"])
-		Build.box(n, Vector3(x, seat_h + 0.22, seat_z), Vector3(0.06, 0.04, SEAT_DEPTH), style["metal"])
+		Build.box(n, Vector3(x, seat_h + 0.22, seat_z), Vector3(ARMREST_W, 0.04, SEAT_DEPTH), style["metal"])
 	n.set_meta("seat_h", seat_h)
 	return n
+
+
+## Where a bench row's parts stand, front to back, as seen by a sitter whose pelvis is over the seat's middle:
+## metres forward of it (+ toward the front edge) -- the iron leg under the seat, and the armrest over it together
+## with the back post behind the back ([method bench_row]'s own geometry).
+static func bench_leg_span() -> Vector2:
+	return Vector2(-(SEAT_DEPTH - 0.04) * 0.5, (SEAT_DEPTH - 0.04) * 0.5)
+
+
+static func bench_arm_span() -> Vector2:
+	return Vector2(-(SEAT_DEPTH * 0.5 + 0.03 + STANDARD_W * 0.5), SEAT_DEPTH * 0.5)
 
 
 # --- kiosk -----------------------------------------------------------------------------------------

@@ -147,6 +147,9 @@ func scale_rows() -> Array:
 		["walkable street length", SliceStreet.X_MAX - SliceStreet.X_MIN, 45.0, 70.0],
 		["counter working height", SliceCafeInterior.COUNTER_TOP, 1.00, 1.10],
 		["street bench seat height", SliceStreetscape.BENCH_SEAT_M, 0.42, 0.47],
+		# D-s4-2: every street bench has a standard, and its standards and armrests leave its sitters' measured hands
+		# and feet zones room (metres of margin; negative: none, or the zones unmeasured)
+		["street bench clear of sitters", SliceStreetscape.bench_clearance(), 0.0, INF],
 	]
 
 
