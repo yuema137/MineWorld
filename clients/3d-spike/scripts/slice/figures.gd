@@ -72,8 +72,8 @@ var _fresh := {}
 ## on a surface `height` above the floor. A person already in view walks to the sit point `point`, turns to the
 ## seat's facing and plays the recorded sitting-down clip from the point onto the seat (`Human.sit_on`, the clip's
 ## own path scaled to `depth`). Placed at once instead: a person first seen seated, a seat without a point, and a
-## seat whose pelvis is not behind its point (`depth` <= 0: the slide would pass through a chair's back; `cut`,
-## Q-S34f-1).
+## seat the recorded slide cannot carry the body onto (`depth` <= 0, `SliceSeating.slide_of`: the pelvis not behind
+## its point, where the slide would pass through a chair's back, or off the point's facing line; `cut`, Q-S34f-1, D-s6-2).
 func seat(id: String, at: Vector3, yaw: float, height: float, point := Vector3.INF, depth := 0.0) -> void:
 	var n: NPC = nodes.get(id)
 	if n == null:
@@ -99,7 +99,7 @@ func seat(id: String, at: Vector3, yaw: float, height: float, point := Vector3.I
 			print("[figures] CUT %s: seated at once (on a %.3f m seat the clips bend the hip to %.1f deg)"
 				% [id, height, n.body.seat_flexion(height)])
 		elif depth <= 0.0 and point != Vector3.INF:
-			print("[figures] CUT %s: seated at once (the pelvis is not behind the point)" % id)
+			print("[figures] CUT %s: seated at once (the recorded slide cannot carry the body from the point onto the seat)" % id)
 		n.global_position = at
 		n.rotation.y = yaw
 		if n.body != null:

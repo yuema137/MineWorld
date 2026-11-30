@@ -3,8 +3,8 @@
 //!
 //! ```text
 //! mineworld server worlds/social-cafe --save DIR                          the world, persisted
-//! godot clients/3d-spike … --slice-observe --observe-here --seat=wanderer   the real 3D client, standing in its
-//!                                                                         own place, logging its figures
+//! godot clients/3d-spike … --slice-observe [--observe-here] --seat=wanderer the real 3D client, on the street (or
+//!                                                                         in its own place), logging its figures
 //! godot clients/2d … --drive=steps --seat=visitor                         the real 2D client: click a seat,
 //!                                                                         walk, sit; stand from its own menu
 //! ```
@@ -55,7 +55,7 @@ impl Observer {
                 "--",
             ])
             .arg("--slice-observe")
-            .arg("--observe-here")
+            .args(scene.observe_here.then_some("--observe-here"))
             .arg(format!("--server={server}"))
             .arg(format!("--seat={}", scene.observer_seat))
             .arg(format!("--world-key={}", scene.world))
@@ -154,16 +154,19 @@ fn drawn_in_order(lines: &[String], person: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// AC-34f-1 in Social Café: a café point the 3D client animates.
+/// AC-34f-1 in Social Café: the observer walks out onto the street (the probe's default), the sitter walks out
+/// through the café's door and sits on the street bench. (The café's chairs are `cut` until S34-f2: their pelvis is
+/// in front of or to the side of their point, `SliceSeating.slide_of`, D-s6-2.)
 #[tokio::test]
 #[ignore = "requires Godot 4.7: cargo test -p mineworld-cli --test client_3d_sit_observer -- --ignored"]
 async fn a_3d_client_draws_another_person_sit_down_and_stand_up() {
     seen_sitting(&Scene {
         world: "social-cafe",
         observer_seat: "wanderer",
+        observe_here: false,
         sitter_seat: "visitor",
-        point: "table-2.2",
-        walk_into: None,
+        point: "street-bench-north.2",
+        walk_into: Some("street"),
     })
     .await;
 }
@@ -176,6 +179,7 @@ async fn a_3d_client_draws_another_person_sit_down_and_stand_up_on_the_pier() {
     seen_sitting(&Scene {
         world: "lakeside",
         observer_seat: "nils",
+        observe_here: true,
         sitter_seat: "alba",
         point: "pier-bench.2",
         walk_into: Some("pier"),
@@ -187,8 +191,10 @@ async fn a_3d_client_draws_another_person_sit_down_and_stand_up_on_the_pier() {
 struct Scene {
     world: &'static str,
     observer_seat: &'static str,
+    /// the observer stays in its own place (`--observe-here`) instead of walking out onto the street
+    observe_here: bool,
     sitter_seat: &'static str,
-    /// a point the 3D client animates: its pelvis lies behind the point along its facing (§5.4)
+    /// a point the 3D client animates: its pelvis lies behind the point on its facing line (§5.4, D-s6-2)
     point: &'static str,
     walk_into: Option<&'static str>,
 }

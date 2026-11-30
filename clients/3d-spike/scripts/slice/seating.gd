@@ -40,7 +40,7 @@ func observe(obs, figures: SliceFigures, layout: SliceLayout) -> Dictionary:
 		var point: Vector3 = layout.to_scene(here, {"x": pose["at"].x, "y": pose["at"].y})
 		# a facing as a figure's yaw, as `SliceLink` turns a disclosed facing
 		var yaw := MineWorldSpace.yaw_to_3d_radians({"yaw": pose["facing"]}) + PI
-		figures.seat(id, at, yaw, float(pose["seat_height_m"]), point, depth_of(pose))
+		figures.seat(id, at, yaw, float(pose["seat_height_m"]), point, slide_of(pose))
 	return seated
 
 
@@ -62,6 +62,51 @@ static func depth_of(pose: Dictionary) -> float:
 	var yaw := deg_to_rad(float(pose["facing"]) / 1000.0)
 	var d: Vector2 = pose["at"] - pose["pelvis"]
 	return d.dot(Vector2(sin(yaw), cos(yaw))) / 1000.0
+
+
+## How far the pelvis lies to the side of the sit point's facing line, metres (unsigned).
+static func side_of(pose: Dictionary) -> float:
+	var yaw := deg_to_rad(float(pose["facing"]) / 1000.0)
+	var d: Vector2 = pose["pelvis"] - pose["at"]
+	return absf(d.x * cos(yaw) - d.y * sin(yaw)) / 1000.0
+
+
+## The depth the recorded slide is played over (S34-f SD-34f-4, I-34f-7 (b)), or 0 where it cannot carry the body
+## from the point onto the seat, so the seat is `cut` (taken at once, Q-S34f-1; D-s6-2): the pelvis not behind the
+## point ([method depth_of] <= 0), or off the point's facing line by more than the takes' own sideways travel
+## ([method side_travel]). The fit only scales the take's root path along the facing (I-34f-7 (b)); a pelvis to the
+## side of the point (a chair approached from its side) would be reached by a sideways jump no take records.
+static func slide_of(pose: Dictionary) -> float:
+	var depth := depth_of(pose)
+	if side_of(pose) > side_travel():
+		return 0.0
+	return depth
+
+
+static var _side_travel := -1.0
+
+
+## The most the recorded sitting-down or getting-up slide moves the hips sideways, metres in the performers' own
+## size: over every set's `SitDown` and `StandUp` (the sidecar's `hips_path`, lateral, in rest hips heights), the
+## span of the lateral times the take's `rest_hips_height_m`. Data of the takes; no number typed.
+static func side_travel() -> float:
+	if _side_travel >= 0.0:
+		return _side_travel
+	_side_travel = 0.0
+	for kind: String in Human.SIT_SETS:
+		var data := Human.sit_data(kind)
+		var h := float(data.get("rest_hips_height_m", 0.0))
+		for clip: String in ["SitDown", "StandUp"]:
+			var path: Array = data.get("actions", {}).get(clip, {}).get("hips_path", [])
+			if path.is_empty():
+				continue
+			var lo := INF
+			var hi := -INF
+			for p: Array in path:
+				lo = minf(lo, float(p[1]))
+				hi = maxf(hi, float(p[1]))
+			_side_travel = maxf(_side_travel, (hi - lo) * h)
+	return _side_travel
 
 
 ## Where a person seated at `point` is drawn: { pelvis: Vector2 (mm, the place's frame), facing (mdeg),
