@@ -2,9 +2,10 @@
 
 ## Status and authority
 
-**DRAFT — not frozen.** Prepared 2026-11-29 by a lane agent at the coordinator's request
-(lane brief `_planning/LANE_BRIEF_20261129.md`). Implementation needs an operator-approved `DESIGN FROZEN`
-header and the execution contract in §9. Until then nothing below authorizes code changes.
+**DESIGN FROZEN 2026-11-29** — operator approved in the primary session (reply "可以"): Q-SJ-1, Q-SJ-2 and
+Q-SJ-3 answered as recommended (`--sit-points` rename with bare `--seat` refused; the join check passes with
+`drawn=none`; 3D keeps the default `visitor` seat). Lane brief `_planning/LANE_BRIEF_20261129.md`; implementation
+runs in a fresh execution session under the §9 contract.
 
 Base: `origin/main` `0bd0f0d7` (merge of #616). Branch `docs/pr-design-slice-join-hosted`, worktree
 `/Users/yuema137/mineworld-worktrees/slice-join-hosted`.
@@ -241,6 +242,8 @@ Behaviour:
 - Full workspace suites: NOT RUN locally (R-LOAD-1); CI's relevant clients layer on the exact head.
 
 ## 6. Review questions for the red team
+
+**Ruled 2026-11-29 (operator, primary session):** every question below is answered as recommended.
 
 - Does any existing caller rely on bare `--seat` other than `ci_layer.py:261`? (`git grep` at freeze found only
   that and the usage header.)
