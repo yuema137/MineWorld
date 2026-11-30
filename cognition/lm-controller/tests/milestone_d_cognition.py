@@ -10,7 +10,7 @@ The model is `remembers`, a pure function of the request (step-17 §3.11.3: "it 
 newest remembered line and cites its Event ID"). It reads only what the request shows a model: the people it may talk
 to, and the lines under WHAT I REMEMBER (shown without tokens since DM-20261128-4 A2'). It quotes the **earliest**
 line it is shown as said to it (by the line's `Day N HH:MM` time, then its place in the prompt), and cites it by
-quoting the whole line, so a reply in the 3D view can only mention the 2D conversation if the memory the controller
+quoting the words said in it, so a reply in the 3D view can only mention the 2D conversation if the memory the controller
 assembled holds it. It has no other source: no save, no log, no store.
 """
 
@@ -42,11 +42,14 @@ def remembers(request: CompletionRequest) -> Completion | BackendFailure:
     if speaker is None or speaker not in talk_to(user) or not lines:
         return answer({"act": "nothing", "to": None, "words": "", "offer": None, "recalls": []})
     words, line = lines[0]
+    # The reply echoes all but the first word: a verbatim echo of the whole line would hold every word of it, and a
+    # quote of a line that another shown line holds whole names neither (DM-20261128-4 A2', quotes inside «…»).
+    echo = words.split(" ", 1)[-1]
     return answer(
         {
             "act": "say",
             "to": speaker,
-            "words": f'I remember you told me: "{words}"',
+            "words": f'I remember you told me: "…{echo}"',
             "offer": None,
             "recalls": [cited(line)],
         }
@@ -54,8 +57,9 @@ def remembers(request: CompletionRequest) -> Completion | BackendFailure:
 
 
 def cited(line: str) -> dict[str, str]:
-    """A shown line as the answer cites it (DM-20261128-4 A2'): the whole line quoted, which names one line."""
-    return {"quote": line}
+    """A shown line as the answer cites it (DM-20261128-4 A2'): the words said in it, inside `«…»`, quoted whole,
+    since a quote is matched against the words said, never the time or attribution prefix."""
+    return {"quote": line.split("«", 1)[-1].rsplit("»", 1)[0]}
 
 
 def speaker_of(user: str) -> str | None:

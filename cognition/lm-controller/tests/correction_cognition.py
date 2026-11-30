@@ -9,8 +9,8 @@ The model is `corrects`, a pure function of the request that answers **only from
 
 - a line I am told that is not a question is acknowledged ("Noted."), citing nothing;
 - a question is answered from the lines under WHAT I REMEMBER that the asker said to me: the newest line that states
-  where their bag is, and the newest line that states their locker code, each cited by quoting that whole line
-  (DM-20261128-4 A2'). A fact that is not shown is not known: with neither shown it says so and cites nothing.
+  where their bag is, and the newest line that states their locker code, each cited by quoting the words said in that
+  line (DM-20261128-4 A2'). A fact that is not shown is not known: with neither shown it says so and cites nothing.
 
 The words it reads are the scenario's (`correction_memory.rs` `Lines`): "my locker code is <CODE>" and "my bag is
 [now] at the <PLACE>". "Newest" is the line's shown `Day N HH:MM` time, then its place in the prompt (the prompt shows

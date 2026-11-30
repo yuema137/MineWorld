@@ -114,6 +114,31 @@ def test_a_quote_no_line_holds_is_rejected() -> None:
     assert _recalls(memory, "rrection: my bag is now") == (), "a cut word is not a word of the line"
 
 
+def test_a_quote_is_matched_against_the_words_said_not_the_time_or_who_said_them() -> None:
+    """Red team 565-aprime §2: `Day 1 07:07: Vera Lindgren said to me: «…»` — only the words inside `«…»` count, so a
+    quote cannot resolve on the time or the attribution, nor span the boundary."""
+    memory = _gate4()
+    assert _recalls(memory, "07:07: Vera Lindgren said to me") == ()
+    assert _recalls(memory, "said to me: «Correction: my bag") == ()
+    assert _recalls(memory, "Correction: my bag") == ("[#459]",)
+
+
+def test_a_one_word_quote_names_no_line() -> None:
+    """Red team 565-aprime §2: at least two words; "story" alone resolved to one of Alice's lines in gate 4's block."""
+    memory = _gate4()
+    assert _recalls(memory, "Please") == (), "one word, though only #308 holds it"
+    assert _recalls(memory, "Correction: my") == ("[#459]",), "two words that name one line resolve"
+
+
+def test_a_line_cut_before_its_closing_mark_matches_what_follows_the_opening_mark() -> None:
+    cut_line = _line(
+        "with", "Day 1 08:00: Vera said to me: «the oven in the back is on and the…", "500"
+    )
+    memory = MemorySection(lines=(cut_line,), speaker="Vera Lindgren")
+    assert _recalls(memory, "oven in the back") == ("[#500]",)
+    assert _recalls(memory, "Vera said to me the oven") == ()
+
+
 def test_the_trigger_line_resolves_to_the_trigger_and_nothing_else() -> None:
     """The line just heard is a shown memory line (#607 under "The last day"): quoting it cites it, which criterion
     (e) then counts as neither source."""

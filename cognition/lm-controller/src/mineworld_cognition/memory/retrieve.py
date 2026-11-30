@@ -125,15 +125,19 @@ class MemorySection(CognitionModel):
             out.append(heading + "\n" + "".join(t + "\n" for t in mine))
 
     def quoted(self, quote: str) -> tuple[str, ...]:
-        """The distinct tokens of the citable lines (every section but `UNCITED`) whose words contain `quote`, as
-        a whole run of words after `normal_words` (DM-20261128-4 A2'). Empty when nothing contains it; more
-        than one when the quote does not tell lines apart. A quote with no word matches nothing."""
+        """The distinct tokens of the citable lines (every section but `UNCITED`) whose matchable words
+        (`matchable`) contain `quote` as a whole run of words after `normal_words` (DM-20261128-4 A2'). Empty
+        when nothing contains it, and for a quote of fewer than `QUOTE_MIN_WORDS` words; more than one when the
+        quote does not tell lines apart."""
         wanted = normal_words(quote)
-        if not wanted:
+        if len(wanted.split()) < QUOTE_MIN_WORDS:
             return ()
         tokens: dict[str, None] = {}
         for line in self.lines:
-            if line.level not in UNCITED and f" {wanted} " in f" {normal_words(line.text)} ":
+            if (
+                line.level not in UNCITED
+                and f" {wanted} " in f" {normal_words(matchable(line.text))} "
+            ):
                 tokens.setdefault(line.citation.token(), None)
         return tuple(tokens)
 
@@ -157,6 +161,25 @@ def normal_words(text: str) -> str:
     letters and digits kept and joined by single spaces; punctuation, quote marks, dashes and spacing dropped.
     `«Same locker code.»` and `same locker code` are equal; `EZY-0795` is `ezy 0795`."""
     return " ".join(WORD.findall(unicodedata.normalize("NFKC", text).casefold()))
+
+
+QUOTE_MIN_WORDS = 2
+"""The fewest words a quote may have (red team 565-aprime §2): one word alone is too weak to name a line."""
+SPEECH_OPEN = "«"
+SPEECH_CLOSE = "»"
+
+
+def matchable(text: str) -> str:
+    """The part of a memory line a quote is matched against (red team 565-aprime §2): the words said, inside
+    `«…»`, when the line reports speech, so a quote never resolves on the time or the attribution prefix (`Day 1
+    07:07: Vera said to me:`); a line cut before its closing `»` keeps everything after `«`. A line that reports
+    no speech (an episode, a fact) is matched whole."""
+    opened = text.find(SPEECH_OPEN)
+    if opened < 0:
+        return text
+    rest = text[opened + len(SPEECH_OPEN) :]
+    closed = rest.rfind(SPEECH_CLOSE)
+    return rest if closed < 0 else rest[:closed]
 
 
 def cut(text: str, citation: Citation) -> str:

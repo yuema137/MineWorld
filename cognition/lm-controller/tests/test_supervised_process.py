@@ -64,18 +64,22 @@ model             = "{model}"
 structured_output = "none"
 
 [controller]
-consult_deadline_s = 120
-
-[budgets]
-call_timeout_s = 120
-
-[retry.transport]
-policy = "fixed"
-parameters = {{ attempts = 1 }}
+consult_deadline_s = 20
 """
-"""One held call can neither time out nor be retried inside the test's window, however loaded the machine: under
-load a timed-out attempt and a cancelled retry were each charged, 2 against the 1 request the stub saw (red team
-565-aprime §3; safe over-charging, a timing assumption of the test, not of the gateway)."""
+
+
+def _preempted_consults(store: Path) -> int:
+    """`preempted_consults` from Alice's counters line in her decision log. Under load a resident's newer line can
+    preempt the held consult: the next consult takes the in-flight slot (the call counts as started) and the stop
+    cancels it before its request leaves, so it is charged without reaching the model, the safe direction (seen
+    as 2 charged against 1 request; red team 565-aprime §3, diagnosed 2026-11-29)."""
+    total = 0
+    for log in store.rglob("alice.decisions.jsonl"):
+        for line in log.read_text(encoding="utf-8").splitlines():
+            entry = json.loads(line)
+            if entry.get("kind") == "counters":
+                total += int(entry.get("preempted_consults", 0))
+    return total
 
 
 class _HeldModel:
@@ -246,8 +250,13 @@ def test_closing_stdin_stops_a_supervised_process_mid_request_and_the_town_keeps
             charged = ledger.execute(
                 "SELECT COALESCE(SUM(calls), 0) FROM budget_ledger"
             ).fetchone()[0]
-        assert charged == 1, (
-            "the cancelled in-flight call is charged once (ARC-57 note of 2026-11-27)"
+        preempted = _preempted_consults(store)
+        assert asked <= charged <= asked + preempted, (
+            "the cancelled in-flight call is charged once (ARC-57 note of 2026-11-27); a consult a newer line"
+            " preempted may add one started call that never reached the model (red team 565-aprime §3)",
+            charged,
+            asked,
+            preempted,
         )
 
         stderr = process.stderr.read() if process.stderr is not None else ""

@@ -1441,7 +1441,8 @@ before the gate, with `origin/main` merged (`d9b9db1d`, bringing #590's `--town`
 - (b) `test_supervised_process` pins `consult_deadline_s = 120`, `[budgets] call_timeout_s = 120` and
   `[retry.transport]` `fixed`, 1 attempt. One held call can then neither time out nor be retried in the test's window.
   Under load, a timed-out attempt and a cancelled retry had each been charged (2 against 1 request). That
-  over-charges in the safe direction; the gateway is unchanged.
+  over-charges in the safe direction; the gateway is unchanged. *Superseded by §11.12: the mechanism was a
+  preempted consult, not a timeout; the pins are reverted.*
 - (c) Every proposal records `quoted`: each quote the answer claimed, with `resolved` (the token, or `null`) and
   `outcome` (`resolved`, `no_line`, `ambiguous`). It is left out of a logged record when empty, so older records and
   goldens are unchanged. Test: `test_the_record_keeps_every_claimed_quote_with_what_it_resolved_to`.
@@ -1488,3 +1489,32 @@ and resolved to exactly one line, none was ambiguous or unmatched, and in turn 2
 not the trigger. It still quotes the trigger line whenever the trigger itself carries the facts (turns 1, 3, 4).
 The new failure is a different 4B weakness: an off-schema act with no grammar constraint (`structured_output = "none"`)
 and no re-ask (`max_calls = 1`), both frozen §6 settings.
+
+### 11.12 Post-gate follow-up: quotes match only the words said, at least two words (red team 565-aprime §2)
+
+Made after the fifth gate, as instructed (the matching was not changed before it ran).
+
+- `memory/retrieve.py`: `MemorySection.quoted` matches a quote against `matchable(line.text)`. For a line that reports
+  speech, that is the words inside `«…»`; for a line cut before its closing `»`, everything after `«`; for a line
+  without speech (an episode, a fact), the whole text. A quote can therefore no longer resolve on the time or the
+  attribution prefix (`Day 1 07:07: Vera said to me:`) or span that boundary. `QUOTE_MIN_WORDS = 2`: a quote of fewer
+  than two words, after `normal_words`, names no line. `EZY-0795` normalizes to two words.
+- Consequence, recorded: a line whose words another shown line repeats whole (an echo such as "You said «…»") can no
+  longer be named by any quote of it, since every quote is ambiguous. Before this change the attribution prefix told
+  the two apart. The Milestone D scripted model echoed the 2D line whole, so its reply now echoes all but the first
+  word (`milestone_d_cognition.remembers`) and quotes the words said (`cited`). The cassette and decision log were
+  re-recorded over loopback with no model (`record_md.sh`). The correction scenario's scripted model quotes the words
+  said in each line. If the red team prefers, the alternative is to match the whole line but require at least two of
+  the matched words to lie inside `«…»`; that rule keeps echoed lines nameable.
+- Unit tests added: quotes on the prefix or across it name nothing, a one-word quote names nothing, a cut line matches
+  after `«`. Planted mutations: **10/10 killed** (`mutations2.log`: the seven earlier plus one-word quotes allowed,
+  prefix matched, cut line unmatched).
+- `test_supervised_process`, diagnosed: (b)'s pins did not remove the "2 charged, 1 request" result, which still
+  appeared in batch runs (2 of 5). The failing run's decision log showed `preempted_consults: 1`. Under load a
+  resident's newer line preempted Alice's held consult. The next consult took the in-flight slot, which counts as
+  started (`gateway.complete` sets `started` once the slot is taken), and the stop cancelled it before its request
+  left, so it was charged without reaching the model. That is safe over-charging, and the gateway is unchanged. The
+  pins are reverted. The test now asserts `asked ≤ charged ≤ asked + preempted_consults` from Alice's counters.
+- Validation: quote, choice and replay tests PASS (28 + 1 skipped); Milestone D scripted PASS; correction scenario
+  PASS; targeted cognition suites (seat, scopes, person scope, render, inspect, fill) PASS; ruff, strict pyright clean;
+  gate dry runs `g9_1..4` **4/4 PASS** (run before the Milestone D stub change, which does not affect the gate harness).
