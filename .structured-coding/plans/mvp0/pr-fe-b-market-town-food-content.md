@@ -468,5 +468,6 @@ Everything else is implemented and evidenced; the PR is open as a draft (#597). 
   content does not change; the AC-Nd-2 rerun waits for that amendment.
 - **3A — keep the 96 MiB save bound and reduce redundant facts.** Owned by another lane; not FE-b's.
 - **FB-N1 seed 1** is being fixed in bodies (`fix/shove-starts`: a shove lands its target only where a route can
-  start; ARC-330 note of 2026-11-29). The seed-1 proof is re-run on FE-b with that fix merged locally; the result
-  is recorded here once it lands.
+  start; ARC-330 note of 2026-11-29). The seed-1 proof was re-run on FE-b `113373da` merged locally with #605
+  (`540d3880`; merge `63ad47be`, not pushed): **every §5.4 check PASS on seed 1, FB-N1 included** (nobody
+  famished > 24 h; lowest wallet visitor 855 753 ¢ on day 300; 390 s). FB-N1 is closed once #605 merges.
