@@ -1198,9 +1198,17 @@ same worktree, after the previous session stopped; its uncommitted fixes were re
   check` clean on the pack; `check_optional_packs.py run --binary target/debug/mineworld` 12/12 PASS (the new check
   among them), `--self-test` PASS, `scan` PASS (5,459 files); `check_doc_headings.py` PASS. Rust unchanged since
   h1-C7 (no `.rs` file in these commits); the binary was rebuilt from this head for the run.
-- **AC-h1-8 (nightly `optional-linux`): NOT RUN** at this commit. It runs on the push of
-  `scratch/s30h1-optional-nightly` at this head; its result is recorded here when it has run, and the scratch
-  branch is deleted afterwards.
+- **AC-h1-8 (nightly `optional-linux`), first run: FAIL, not from this pack.** Run 46355502976 on `2291a93e`
+  (`scratch/s30h1-optional-nightly`): `nightly` (`import.py --check --fetch-graph`) PASS; `without`: fmt and clippy
+  PASS, `cargo test --workspace` failed on one test, `decisions::with_no_decision_list_run_prints_what_the_base_printed`
+  (a 30-day Social Café golden; day 5 onward differs). Local cross-check: the same test fails on main itself at the
+  branch's base `d5074152` and again at `363c2b4b` (separate checkout and target directory), and this branch's
+  `run worlds/social-cafe --headless --seed 7 --days 30` output is byte-identical to `363c2b4b`'s. A main
+  regression of that golden on this platform, not an effect of the pack or of its removal; reported to the
+  primary. `origin/main @ 363c2b4b` merged into the branch (a merge, no force push): after a clean rebuild, cli
+  `attributes` 4/4, `attributes_builtin` 8/8, `attributes_resolve` 6/6, `entity_packs` 5/5, `packs` 7/7, decisions
+  6/7 (that golden only); declared checks 12/12 PASS; decision ids and doc headings PASS. AC-h1-8 is re-run on the
+  merge head and stays **not PASS** until `without` is green.
 - **Named follow-up FU-h1-1 (R-S30-3's per-seat cap PR).** Two holder-block cases are unbounded by this PR and
   belong there, by name: (a) a world offering a second locale adds labels and texts to every holder entry (about
   18.2 KB measured by the red team with one locale, over 16 KiB); (b) mask `all` (opt-in), about 271 KB. The row in
