@@ -46,7 +46,12 @@ async def warm(base_url: str, model: str) -> int:
     )
     backend = build_backend(
         BackendConfig.model_validate(
-            {"base_url": base_url, "model": model, "structured_output": "none", "reasoning": "off"}
+            {
+                "base_url": base_url,
+                "model": model,
+                "structured_output": "json_schema",
+                "reasoning": "off",
+            }
         ),
         None,
     )
@@ -56,6 +61,14 @@ async def warm(base_url: str, model: str) -> int:
     elapsed = time.monotonic() - started
     if isinstance(answer, BackendFailure):
         print(f"[warm-up] failed after {elapsed:.1f} s: {answer.reason}", flush=True)
+        return 1
+    if answer.requests != 1:
+        # §11.14: the gate counts the warm-up as one call; a refused schema would have cost two and leaves the
+        # gate on an unconstrained model, so the gate stops here instead of running on a different setup.
+        print(
+            "[warm-up] the server refused the output schema: the gate's setup does not hold",
+            flush=True,
+        )
         return 1
     print(
         f"[warm-up] answered in {elapsed:.1f} s ({answer.usage.output_tokens} tokens): {answer.text!r}",

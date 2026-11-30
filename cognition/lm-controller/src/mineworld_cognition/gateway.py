@@ -12,7 +12,8 @@
    miss raises `CassetteMiss`, which is never an outcome;
 6. the charge, dated when the call reached the backend: one call, and the reported usage (or the estimate,
    flagged); a failure, a timeout or a cancellation charges the call and no tokens. A cancellation is
-   charged, then raised.
+   charged, then raised. A call the backend had to send twice (`requests == 2`: the server refused the output
+   schema and the call went again without it, §11.13 item 4) is charged as two calls.
 
 Every exit releases the reservation and the slot it took (ARC-57 dated note 2026-11-27).
 
@@ -130,13 +131,13 @@ class ModelGateway:
         if started is None:
             return Failed(BackendFailure(reason="queue_timeout"))
         if isinstance(answer, BackendFailure):
-            budget.ledger.charge(seat, started, calls=1, tokens=0, estimated=False)
+            budget.ledger.charge(seat, started, calls=answer.requests, tokens=0, estimated=False)
             return Failed(answer)
         usage = answer.usage
         budget.ledger.charge(
             seat,
             started,
-            calls=1,
+            calls=answer.requests,
             tokens=usage.input_tokens + usage.output_tokens,
             estimated=usage.estimated,
         )

@@ -35,7 +35,8 @@
 //! ```
 //!
 //! `MINEWORLD_CORRECTION_GATE_BASE_URL` and `MINEWORLD_CORRECTION_GATE_MODEL` override the local binding
-//! (`http://127.0.0.1:11434/v1`, `qwen3.5:4b`); `MINEWORLD_CORRECTION_GATE_DRY=1` runs the same harness, gate
+//! (`http://127.0.0.1:11434/v1`, `qwen3.5:4b-q4_K_M`: the same weights in a build Ollama can grammar-constrain,
+//! §11.14); `MINEWORLD_CORRECTION_GATE_DRY=1` runs the same harness, gate
 //! configuration and evidence with the scripted model instead (no warm-up, no model call).
 
 mod correction;
@@ -588,7 +589,7 @@ async fn the_bounded_live_gate() {
             base_url: std::env::var("MINEWORLD_CORRECTION_GATE_BASE_URL")
                 .unwrap_or_else(|_| "http://127.0.0.1:11434/v1".to_owned()),
             model: std::env::var("MINEWORLD_CORRECTION_GATE_MODEL")
-                .unwrap_or_else(|_| "qwen3.5:4b".to_owned()),
+                .unwrap_or_else(|_| "qwen3.5:4b-q4_K_M".to_owned()),
         }
     };
     let started = Instant::now();

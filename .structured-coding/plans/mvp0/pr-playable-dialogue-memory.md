@@ -1567,3 +1567,72 @@ operator, smallest first:
 
 The quote-matching side effect of §11.12 (a line another shown line repeats whole can no longer be cited) is sent to
 the red team with this record, as asked.
+
+### 11.14 Amendment of §6 model binding and setup; schema clean-degrade; quote matching revised (operator ruling Q-DM-G7, 2026-11-30)
+
+**Ruling.** Operator, 2026-11-30, reply "都按推荐" ("all as recommended"), relayed by the primary coordinator: §11.13
+option 1 **plus** item 4. Download a grammar-capable build of the same weights through Ollama ($0), confirm by probe
+that `json_schema` works on it, then turn on `structured_output = "json_schema"`. Add the clean-degrade code: on a 501
+or 400 that names structured output, retry that one call once without the schema and stop sending the schema for the
+session; the extra call is charged and counts against the ledger. `max_calls` stays 1, `CALL_CAP` stays 8. Every
+other frozen §6 bound is unchanged.
+
+**§6 model binding: same weights, different quantization.** `qwen3.5:4b` (Ollama tag; quantization `nvfp4`,
+architecture `qwen3_5`, engine without grammar support) is replaced by **`qwen3.5:4b-q4_K_M`** (Ollama library tag,
+pulled 2026-11-30, id `d8b0f5e9760c`, 3.3 GB; quantization `Q4_K_M`, architecture `qwen35`, served by the llama.cpp
+runner, which honours `format`). Recorded honestly: `ollama show` reports 4.2 B parameters for the new build against
+4.5 B for the `nvfp4` build. Both are published as Qwen3.5-4B. The cause of the difference in the count (packaging, or
+which tensors each build includes) was **not verified**; the red team may ask for it. Decoding settings stay as §6 has them
+(temperature, the seed from `sampling_seed`, 256 output tokens, `reasoning = "off"`). Bound in
+`correction_memory.rs` (the gate's default model) and documented in its header.
+
+**Probe before switching (local, $0, outside any gate; `probe_schema.py`, `probe_schema_q4.log`).** The fifth gate's
+recorded turn-7 request, sent through the shipped adapter with `structured_output = "json_schema"`, gave 4/4 valid
+choices (`"act": "say"`, all keys present, quotes as `{"quote": …}`), against 0/3 (HTTP 501) on the `nvfp4` build. The
+turn-1 request gave 3/3 valid choices. Latency: 3.6–5.6 s with a normal machine load. Two of the first four took
+25–30 s while the machine's load average was about 75 (other lanes' builds), so the ≤ 20 s per-reply bound depends on
+machine load. The gate runs under the shared slot rule.
+
+**Observation that changed the matching rule.** On the turn-1 probe the model quoted the whole line, prefix included
+(`"Vera Lindgren said to me: «Please remember this: my locker code is OFJ-7126 and my bag is …"`). Under §11.12
+(match only inside `«…»`) that quote resolves to nothing. **Revised rule (the alternative already put to the red team
+in §11.12): `holds`.** A line holds a quote when the quote's normalized words occur as a whole run of the line's
+normalized words, prefix included, **and** at least `QUOTE_MIN_WORDS` (2) of the matched words lie inside the words said
+(`said_span`: inside `«…»`; after `«` when the line was cut; the whole text for a line without speech). Consequences:
+- A quote never resolves on the time or attribution alone (red team 565-aprime §2 still holds).
+- The model's natural whole-line quote resolves.
+- An echoed line ("I said to Vera: «You told me: …»") is named by its attribution, so the §11.12 side effect is gone.
+- The Milestone D stub's partial echo (§11.12) stays; it is harmless.
+
+Tests updated, including `test_an_echoed_line_is_named_by_its_attribution`. Planted mutations: **11/11 killed**
+(`mutations3.log`).
+
+**Clean degrade (item 4).** `backend/openai_compatible.py`: when a request that carried a schema is answered 400 or 501
+with a body naming structured output (`structured output`, `response_format` or `json_schema`), the adapter:
+1. sends the same call once more without `response_format`;
+2. switches its own config to `structured_output = "none"` for the rest of the session;
+3. returns the second result with `requests = 2`.
+
+`Completion.requests` and `BackendFailure.requests` (default 1, left out of serialized records when 1, so cassettes
+and logs are unchanged) are a provider-neutral count. `ModelGateway.complete` charges `calls = requests`. The body is
+read only to recognize the refusal and is never kept or reported (AP5-9). Any other 400 or 501 is an ordinary
+`http_status` failure, unrepeated. The gate's warm-up fails the gate loudly if its call needed the repeat, since the
+setup would no longer hold. Tests (`test_schema_fallback.py`, 6) cover:
+- 501 → repeated, charged 2, never sent again in the session;
+- a 400 naming `response_format` → the same;
+- an unrelated 400 or 501 → not repeated;
+- a repeat that also fails → one failure charged 2;
+- a backend configured `none` → never sends a schema;
+- the controller schema closes the act set: every enum act parses, `"try"` is not in it, and the fifth gate's raw
+  answer is refused (`schema`).
+
+Planted mutations: **5/5 killed** (`mutations_fallback.log`). A hosted backend without schema support is set
+`structured_output = "none"` (or `json_object`) by its preset and never sends a schema. One that is set
+`json_schema` but refuses it now degrades as above rather than failing every consult.
+
+**Gate configuration.** `tools/cli/tests/correction/mod.rs` writes `structured_output = "json_schema"`. The warm-up
+(`gate_warmup.py`) sends the real prompt with the same setting.
+
+**Validation (macOS, $0; `validate14.log`).** cargo fmt, build, clippy `-D warnings`: clean. Milestone D scripted
+PASS; correction scenario PASS; `price_reporter_lm` PASS (2/2); cognition suite **824 passed, 3 skipped**; ruff,
+strict pyright clean; gate dry runs `g10_1..4` **4/4 PASS**, (a), (c), (e) holding in each. Remote CI not run.

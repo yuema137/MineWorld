@@ -115,12 +115,32 @@ def test_a_quote_no_line_holds_is_rejected() -> None:
 
 
 def test_a_quote_is_matched_against_the_words_said_not_the_time_or_who_said_them() -> None:
-    """Red team 565-aprime §2: `Day 1 07:07: Vera Lindgren said to me: «…»` — only the words inside `«…»` count, so a
-    quote cannot resolve on the time or the attribution, nor span the boundary."""
+    """Red team 565-aprime §2, §11.14: `Day 1 07:07: Vera Lindgren said to me: «…»` — a quote may include the prefix,
+    as a model copies a whole line, but at least two of its words must be words said, so it never resolves on the
+    time or the attribution alone."""
     memory = _gate4()
     assert _recalls(memory, "07:07: Vera Lindgren said to me") == ()
-    assert _recalls(memory, "said to me: «Correction: my bag") == ()
+    assert _recalls(memory, "Vera Lindgren said to me: «Correction") == (), (
+        "one word said is not enough"
+    )
+    assert _recalls(memory, "Vera Lindgren said to me: «Correction: my bag") == ("[#459]",)
     assert _recalls(memory, "Correction: my bag") == ("[#459]",)
+    whole = (
+        "Day 1 07:04: Vera Lindgren said to me: «Please remember this: my locker code is EZY-0795 and my bag is"
+        " at the bakery.»"
+    )
+    assert _recalls(memory, whole) == ("[#308]",), "the whole line as shown, prefix included"
+
+
+def test_an_echoed_line_is_named_by_its_attribution() -> None:
+    """§11.14: Alice's reply repeats Vera's words whole. The words alone are in both lines (ambiguous); with who said
+    them, each line is named."""
+    said = _line("with", "Day 1 08:00: Vera said to me: «the oven is on»", "300")
+    echo = _line("with", "Day 1 08:01: I said to Vera: «You told me: the oven is on»", "301")
+    memory = MemorySection(lines=(said, echo), speaker="Vera Lindgren")
+    assert _recalls(memory, "the oven is on") == ()
+    assert _recalls(memory, "Vera said to me: «the oven is on»") == ("[#300]",)
+    assert _recalls(memory, "I said to Vera: «You told me: the oven") == ("[#301]",)
 
 
 def test_a_one_word_quote_names_no_line() -> None:
@@ -136,7 +156,7 @@ def test_a_line_cut_before_its_closing_mark_matches_what_follows_the_opening_mar
     )
     memory = MemorySection(lines=(cut_line,), speaker="Vera Lindgren")
     assert _recalls(memory, "oven in the back") == ("[#500]",)
-    assert _recalls(memory, "Vera said to me the oven") == ()
+    assert _recalls(memory, "Vera said to me the") == (), "one word said"
 
 
 def test_the_trigger_line_resolves_to_the_trigger_and_nothing_else() -> None:

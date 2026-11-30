@@ -180,7 +180,7 @@ impl Mode {
              store = \"{store}\"\ndecisions_json = \"seats.json\"\nseats = [{}]\n\n\
              [recording]\n{recording}\n\n\
              [tiers]\nsocial = \"local\"\nordinary_decision = \"none\"\nmajor_decision = \"none\"\nsummarize = \"none\"\n\n\
-             [backends.local]\n{backend}\nstructured_output = \"none\"\nreasoning = \"off\"\n\n\
+             [backends.local]\n{backend}\nstructured_output = \"json_schema\"\nreasoning = \"off\"\n\n\
              [controller]\nconsult_deadline_s = 20\nseat_retry_s = 1\n{controller}{budgets}",
             server.address,
             seats.join(", "),

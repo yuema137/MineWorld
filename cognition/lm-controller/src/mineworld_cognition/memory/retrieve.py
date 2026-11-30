@@ -125,19 +125,15 @@ class MemorySection(CognitionModel):
             out.append(heading + "\n" + "".join(t + "\n" for t in mine))
 
     def quoted(self, quote: str) -> tuple[str, ...]:
-        """The distinct tokens of the citable lines (every section but `UNCITED`) whose matchable words
-        (`matchable`) contain `quote` as a whole run of words after `normal_words` (DM-20261128-4 A2'). Empty
-        when nothing contains it, and for a quote of fewer than `QUOTE_MIN_WORDS` words; more than one when the
-        quote does not tell lines apart."""
-        wanted = normal_words(quote)
-        if len(wanted.split()) < QUOTE_MIN_WORDS:
+        """The distinct tokens of the citable lines (every section but `UNCITED`) that `holds` the quote
+        (DM-20261128-4 A2', §11.12 to §11.14). Empty when none does, and for a quote of fewer than `QUOTE_MIN_WORDS`
+        words; more than one when the quote does not tell lines apart."""
+        wanted = normal_words(quote).split()
+        if len(wanted) < QUOTE_MIN_WORDS:
             return ()
         tokens: dict[str, None] = {}
         for line in self.lines:
-            if (
-                line.level not in UNCITED
-                and f" {wanted} " in f" {normal_words(matchable(line.text))} "
-            ):
+            if line.level not in UNCITED and holds(line.text, wanted):
                 tokens.setdefault(line.citation.token(), None)
         return tuple(tokens)
 
@@ -169,17 +165,35 @@ SPEECH_OPEN = "«"
 SPEECH_CLOSE = "»"
 
 
-def matchable(text: str) -> str:
-    """The part of a memory line a quote is matched against (red team 565-aprime §2): the words said, inside
-    `«…»`, when the line reports speech, so a quote never resolves on the time or the attribution prefix (`Day 1
-    07:07: Vera said to me:`); a line cut before its closing `»` keeps everything after `«`. A line that reports
-    no speech (an episode, a fact) is matched whole."""
+def holds(text: str, wanted: list[str]) -> bool:
+    """Whether a memory line holds a quote's normalized words (`wanted`) as a whole run of its own words, with at
+    least `QUOTE_MIN_WORDS` of the matched words inside the words said (`said_span`). The whole line may be quoted,
+    its `Day 1 07:07: Vera said to me:` prefix included, as a model copies it (§11.14), and that prefix still tells an
+    echoed line from its echo; but a quote never resolves on the time or the attribution alone (red team
+    565-aprime §2)."""
+    words = normal_words(text).split()
+    first, end = said_span(text)
+    size = len(wanted)
+    for start in range(len(words) - size + 1):
+        if words[start : start + size] == wanted:
+            inside = min(start + size, end) - max(start, first)
+            if inside >= QUOTE_MIN_WORDS:
+                return True
+    return False
+
+
+def said_span(text: str) -> tuple[int, int]:
+    """The word positions `[first, end)` of the words said in a line, in `normal_words(text)`: those inside `«…»` (to
+    the end of the line when it was cut before `»`); a line that reports no speech (an episode, a fact) is all
+    said."""
     opened = text.find(SPEECH_OPEN)
     if opened < 0:
-        return text
+        return 0, len(normal_words(text).split())
+    first = len(normal_words(text[:opened]).split())
     rest = text[opened + len(SPEECH_OPEN) :]
     closed = rest.rfind(SPEECH_CLOSE)
-    return rest if closed < 0 else rest[:closed]
+    said = rest if closed < 0 else rest[:closed]
+    return first, first + len(normal_words(said).split())
 
 
 def cut(text: str, citation: Citation) -> str:
