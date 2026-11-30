@@ -1054,3 +1054,28 @@ instant on all four records, which the mutation would violate (the cancelled end
 | N4 LOW: D-N2-17 not in the table | Row added |
 | N5 LOW: `404 unknown_operation` polled forever | Fixed in `advance.gd`; `host_check` case. `STARTS` coupling and the "(B)" in `ui.night.hint`: accepted as noted (a trigger, not a rule; follow-up: an offer-carried hint) |
 | N6 LOW: evidence gaps | 3D Gate2 run (PASS 2/2); kill during a client's advance run (PASS); `carol_home` asserts its precondition; F5 permanently-due-seat stub test stays a follow-up |
+
+### Merge of `origin/main` 9d8ef203 (after #551 S34-d1, #639 D-d1-4) — prepared for the baseline re-record (2026-11-30)
+
+Merged as 12ca8636. Conflicts, each resolved by keeping both sides: `DECIDED_BY_NAME` in the paced rule (N2's
+`SleepUntil` beside S34-d1's `sit` and `stand`, now 13 entries); the motivated model's offered-choice filter (both
+exclusions); `docs/decisions/ARC-69.md` (the 2026-11-27 ARC-374 note and #602's 2026-11-29 note, in date order).
+
+Local, macOS arm64, release, one priority slot (`_targets/nightlife-n2`):
+
+| Check | Result |
+| --- | --- |
+| `cargo fmt --check`; clippy `-D warnings` (cli, rule-controller, motivated, server; all targets) | PASS |
+| rule-controller 98, motivated 56, sleep, persistence (all targets) | PASS |
+| `mineworld-server` (all targets, incl. `advance`) | PASS |
+| cli: sleep_until, sleep_sections, needs_sections, food_energy, shop_hours, advance 3/3, host_clock, admin, server_command, decisions 7/7, activity_length, market_town (ASRB 1/1) | PASS |
+| cli `posture_life` | PASS after re-recording the Market Town no-posture fixture (below) |
+| `mineworld-acceptance --test client_text` | PASS 6/6 |
+| **AC-S35-8** `needs_town::the_towns_sleep_at_night_and_eat_at_meal_times` (`--ignored`) | **PASS** every row. Market Town seeds 1/7/42: asleep 03:00 1000 ‰, 14:00 0 ‰; sleep 7.45 / 7.46 / 7.48 h; TV 281 / 242 / 263 ‰; longest famished 7.3 / 15.2 / 15.2 h. Commute Town seeds 1/7: sleep 7.13 h, longest famished 0.2 / 0.4 h |
+| `needs_town` others: `market_town_without_the_packs_is_the_base_town`, `motivated_towns_sleep_by_the_two_process_model_and_go_for_food` | FAIL — **pre-existing on main**: the same two tests fail identically on main 9d8ef203 (motivated towns eat 0 meals; sleep 9.73 h), run in the same session; not this PR's |
+| Gate2 `client_advance` (`--ignored`, 2D + 3D, headless Godot) | PASS 6/6 (55 s) |
+
+- No-posture fixture (AC-d-6, D-d1-2): `market-town-seed-7-3-days.txt` re-recorded with
+  `MINEWORLD_WRITE_NO_POSTURE=1`; every count is unchanged and only the history fingerprint moves (this PR's
+  history bytes, as the baselines). Social Café and Lakeside unchanged.
+- `scripts/baselines.txt`: **not re-recorded yet** — held by the coordinator until #605's baselines are on main.
