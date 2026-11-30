@@ -48,6 +48,11 @@ OUT = ROOT / "artifacts" / "nightly"
 MAIN = "refs/heads/main"
 WORKFLOW = "nightly.yml"
 GROUPS = ("parity-long", "stability", "clients", "repeat", "memory-scale", "optional")
+# The flake samples of one OS: the nightly's repeat shards, which together run the whole suite (ARC-149 item 7;
+# every OS since ARC-110's note of 2026-11-30), and `main`'s push run's job of the same suite.
+REPEAT_SHARDS = (("linux", 3, "test"), ("mac", 3, "test-macos"), ("windows", 5, "test-windows"))
+REPEAT_OS = tuple((f"repeat-{os_name}", tuple(f"repeat-{os_name}-{k}" for k in range(1, count + 1)), main_job)
+                  for os_name, count, main_job in REPEAT_SHARDS)
 # Every job between the gate and the report, with its group: a job missing from `needs` is a red row,
 # never an absent one.
 JOBS = (
@@ -57,18 +62,23 @@ JOBS = (
     ("clients-linux", "clients"), ("clients-linux-2", "clients"), ("clients-mac", "clients"),
     ("clients-windows", "clients"),
     ("farfield-windows", "clients"), ("speech-linux", "clients"),
-    ("repeat-linux", "repeat"), ("repeat-mac", "repeat"),
-    ("repeat-windows-1", "repeat"), ("repeat-windows-2", "repeat"),
-    # pr-s28g: the memory scale gates, 12 and 100 people for 300 days.
-    ("memory-scale-linux", "memory-scale"), ("memory-scale-mac", "memory-scale"),
-    ("memory-scale-windows", "memory-scale"),
+    *((job, "repeat") for _, shards, _ in REPEAT_OS for job in shards),
+    # pr-s28g: the memory scale gates, 12 and 100 people for 300 days, one job per gate and OS (ARC-83 note of
+    # 2026-11-30).
+    *((f"memory-scale-{gate}-{os_name}", "memory-scale") for os_name in ("linux", "mac", "windows")
+      for gate in ("12", "100")),
     # S30-h1: optional packs' nightly checks and the workspace without them (X-S30-19).
     ("optional-linux", "optional"),
 )
-# The flake samples of one OS: the nightly's repeat job (or its shards, which together run the whole suite,
-# ARC-149), and `main`'s push run's job of the same suite.
-REPEAT_OS = (("repeat-linux", ("repeat-linux",), "test"), ("repeat-mac", ("repeat-mac",), "test-macos"),
-             ("repeat-windows", ("repeat-windows-1", "repeat-windows-2"), "test-windows"))
+# Reds whose cause is measured and recorded, waiting for a ruling. Each row still counts red (the night is RED
+# while one is); the summary names the explanation first and lists them under "Known reds". Remove an entry
+# when its ruling lands.
+KNOWN_REDS = {
+    "memory-scale-100-linux": (
+        "the 100-person gate does not fit 240 min on Linux: QS28g-2 puts all 100 seats in one home, absorbed by "
+        "one process (~3.3 h at ~3 500 facts/s); awaiting the operator's ruling (ARC-83 note of 2026-11-30)"
+    ),
+}
 TREND_NIGHTS = 14
 ISSUE_TITLE = "Nightly CI is red on main"
 VERDICTS = ("PASS", "FAIL", "INCONCLUSIVE")
@@ -252,7 +262,19 @@ def read_verdict(path: Path) -> tuple[str, list[str]] | None:
     return (found if found in VERDICTS else "INCONCLUSIVE"), detail
 
 
+def known_red(row: Row) -> Row:
+    """A row of KNOWN_REDS that is not green carries its explanation first. It stays red: an explained red is
+    still not a pass, and only the ruling it waits for removes it from KNOWN_REDS."""
+    if row.job in KNOWN_REDS and row.verdict not in ("PASS", "skipped"):
+        row.detail = [f"known red: {KNOWN_REDS[row.job]}", *row.detail]
+    return row
+
+
 def classify_jobs(needs: dict[str, dict[str, object]], groups: list[str], artifacts: Path) -> list[Row]:
+    return [known_red(row) for row in _classify_jobs(needs, groups, artifacts)]
+
+
+def _classify_jobs(needs: dict[str, dict[str, object]], groups: list[str], artifacts: Path) -> list[Row]:
     rows = []
     for job, group in JOBS:
         if group not in groups:
@@ -445,6 +467,10 @@ def render_report(rows: list[Row], env: dict[str, str], main_line: str, flakes: 
     for row in rows:
         detail = "; ".join(row.detail)[:500].replace("|", "\\|")
         out.append(f"| {row.job} | {row.verdict} | {row.wall} | {detail} |")
+    known = [f"- **{row.job}** ({row.verdict}): {KNOWN_REDS[row.job]}" for row in rows
+             if row.job in KNOWN_REDS and row.verdict not in ("PASS", "skipped")]
+    if known:
+        out += ["", "### Known reds (explained, awaiting a ruling; still red)", *known]
     out += ["", f"**ci.yml's own push run for this commit:** {main_line}", "", "### Flake candidates", *flakes,
             "", "### Baseline drift", *drift, "", "### Benchmark", *bench, "", f"### Trend (last {TREND_NIGHTS} nights)",
             *trend, ""]
@@ -554,12 +580,31 @@ def self_test() -> int:
     except Unmet as unmet:
         cases.append(("MN-6 an unknown group is an error", "nonsense" in str(unmet)))
     cases += self_test_verdicts()
+    cases += self_test_workflow()
     failed = 0
     for name, good in cases:
         failed += not good
         print(f"[self-test] {'ok  ' if good else 'FAIL'} {name}")
     print(f"[self-test] {'passed' if not failed else f'FAILED: {failed} case(s)'}")
     return 0 if not failed else 1
+
+
+def self_test_workflow() -> list[tuple[str, bool]]:
+    """The workflow and JOBS name the same jobs: a job the report does not need is a red row, and a job JOBS
+    does not list is never judged. Read as text (the job keys and the report's `needs` list), without YAML."""
+    text = (ROOT / ".github" / "workflows" / WORKFLOW).read_text(encoding="utf-8")
+    keys = set(re.findall(r"^  ([a-z0-9-]+):\n    name: \1$", text, re.MULTILINE))
+    report = text[text.index("\n  report:\n"):]
+    needs_block = report[report.index("    needs:\n") + len("    needs:\n"):]
+    needs = re.findall(r"^      - ([a-z0-9-]+)$", needs_block[:needs_block.index("\n    if:")], re.MULTILINE)
+    jobs = {job for job, _ in JOBS}
+    return [
+        ("every job of JOBS is a job of the workflow", jobs <= keys),
+        ("the report needs the gate and exactly JOBS", needs[:1] == ["gate"] and set(needs[1:]) == jobs
+         and len(needs) == len(jobs) + 1),
+        ("every repeat shard of an OS is in JOBS",
+         all(job in jobs for _, shards, _ in REPEAT_OS for job in shards)),
+    ]
 
 
 def self_test_verdicts() -> list[tuple[str, bool]]:
@@ -594,6 +639,22 @@ def self_test_verdicts() -> list[tuple[str, bool]]:
         needs = {"gate": {"result": "success"}, "stability-linux": {"result": "cancelled"},
                  "stability-mac": {"result": "success"}, "stability-windows": {"result": "failure"}}
         rows = {row.job: row for row in classify_jobs(needs, ["stability"], artifacts)}
+        scale = {row.job: row for row in classify_jobs({"memory-scale-100-linux": {"result": "cancelled"}},
+                                                        ["memory-scale"], artifacts)}
+        known_row, plain_row = scale["memory-scale-100-linux"], scale["memory-scale-100-mac"]
+        green = known_red(Row("memory-scale-100-linux", "memory-scale", "PASS", []))
+        text = render_report(list(scale.values()), {}, "", [], [], [], [], True)
+        cases += [
+            ("every known red is a job of JOBS", set(KNOWN_REDS) <= {job for job, _ in JOBS}),
+            ("a known red that is not green names its explanation first",
+             known_row.verdict == "INCONCLUSIVE" and known_row.detail[0].startswith("known red: ")),
+            ("a known red still makes the night red", red([known_row], "success")),
+            ("a known red that passes carries no note", green.detail == []),
+            ("a job that is not a known red carries no note",
+             not any(line.startswith("known red") for line in plain_row.detail)),
+            ("the summary lists the known reds",
+             "### Known reds" in text and "- **memory-scale-100-linux** (INCONCLUSIVE):" in text),
+        ]
         cases += [
             ("a job outside tonight's groups is skipped, not red",
              rows["clients-linux"].verdict == "skipped" and not red([rows["clients-linux"], rows["stability-mac"]], "success")),

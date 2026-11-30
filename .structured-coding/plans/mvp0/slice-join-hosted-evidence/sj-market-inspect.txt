@@ -1,0 +1,74 @@
+save       <out>/market/save/world.sqlite (format 4)
+world      market-town, instance 0000000018ecc266c418baa864540000
+systems    presence v3, movement v3, conversation v4, group-activity v3, relationships v3, naming v1, schedule v1, bodies v9, persona v1, appearance v1, item v2, inventory v1, item-transfer v1, economy v5, employment v2, consumption v1, calendar v1, weather v1, happenings v1, sleep v1, needs v2, posture v2
+head       revision 123 at t25428 (day 1, 07:03:48)
+journal    genesis 1
+journal    request drink accepted 1
+journal    request eat accepted 2
+journal    request give accepted 1
+journal    request walk-step accepted 103
+journal    request walk-to accepted 15
+snapshots  2 kept (zstd): r1 50664 B, r64 51602 B
+log        no block sealed; live r1–r123
+facts      370
+           agenda-changed 12
+           appeared 12
+           arrived 118
+           body-formed 4
+           calendar-configured 1
+           currency-declared 1
+           day-began 1
+           economy-configured 1
+           funded 15
+           gave-way 3
+           happenings-configured 1
+           hired 3
+           item-kind-declared 20
+           items-consumed 3
+           items-transferred 1
+           listed 11
+           named 12
+           needs-assigned 12
+           needs-interactions-configured 1
+           nourishment-assigned 10
+           object-placed 4
+           passage-opened 8
+           person-entered-place 6
+           persona-authored 9
+           place-named 9
+           place-shaped 9
+           place-sit-points 3
+           routine-assigned 12
+           shop-opened 3
+           sleep-interactions-configured 1
+           stocked 39
+           walk-ended 7
+           walk-started 15
+           weather-changed 1
+           weather-configured 1
+           weather-day 1
+causes     action 126
+causes     event 34
+causes     world genesis 210
+last       20 fact(s)
+  #351      t25416      arrived                caused by action 108
+  #352      t25416      arrived                caused by action 109
+  #353      t25416      arrived                caused by action 110
+  #354      t25416      person-entered-place   caused by event #353
+  #355      t25416      arrived                caused by action 111
+  #356      t25416      arrived                caused by action 112
+  #357      t25428      arrived                caused by action 113
+  #358      t25428      walk-ended             caused by event #357
+  #359      t25428      arrived                caused by action 114
+  #360      t25428      arrived                caused by action 114
+  #361      t25428      gave-way               caused by event #360
+  #362      t25428      arrived                caused by action 115
+  #363      t25428      walk-ended             caused by event #362
+  #364      t25428      arrived                caused by action 116
+  #365      t25428      arrived                caused by action 117
+  #366      t25428      arrived                caused by action 118
+  #367      t25428      arrived                caused by action 119
+  #368      t25428      arrived                caused by action 120
+  #369      t25428      arrived                caused by action 121
+  #370      t25428      arrived                caused by action 122
+AC-9       every cause resolves: 370 fact(s) checked; 0 caused by a process or a system tick are counted, not resolved — the log alone cannot

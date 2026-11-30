@@ -1,10 +1,11 @@
 """ON-b C2: the post-round checks A1-A9 on fixture worlds, with the real binary, the real server and the real
-`mineworld-agent mcp` adapter (PROTOCOL.md §5.2). No agent, no model. Each check is shown to pass on the BR-1 fixture
+`mineworld_agent` `Player` (PROTOCOL.md §5.2). No agent, no model. Each check is shown to pass on the BR-1 fixture
 and to bite on a planted defect (AC-ONb-2).
 """
 
 from __future__ import annotations
 
+import asyncio
 import shutil
 import sqlite3
 import sys
@@ -89,6 +90,96 @@ def test_a_place_nobody_enters_fails_r3_naming_it(tmp_path: Path, binary: Path) 
     row = checks.a3(ctx, scored, ctx.run("validate", ctx.world.name)[1])
     assert row.verdict == checks.FAIL
     assert "R3 never entered: pier" in row.evidence, row.evidence
+
+
+@pytest.mark.real_binary
+def test_a_view_over_the_adapters_byte_cap_is_refused(tmp_path: Path, binary: Path) -> None:
+    """Red-team review of #631: the seat applies `mineworld-agent mcp`'s own result check (`json_bytes`,
+    `render_text` against the cap) without the MCP SDK. A real view of the fixture world fits the adapter's default
+    cap, and the same view is refused, naming the tool and its size, under a cap it exceeds."""
+    from mineworld_agent import JoinArgs, ObserveArgs, Player, PlayerConfig
+    from mineworld_sdk.wire.frames import Invite
+
+    import seat
+
+    ctx = context(tmp_path, binary, work_with(tmp_path))
+    server = hosted.Server(ctx, ctx.out / "saves" / "cap", "--grant", "anna")
+
+    async def observed() -> tuple[object, int]:
+        grant = server.grant("anna")
+        assert grant is not None
+        config = PlayerConfig(server=server.url)
+        async with Player(config, Invite(grant)) as player:
+            joined = await player.join(JoinArgs(seat="anna", nickname="cap-check"))
+            return await player.observe(ObserveArgs(handle=joined.handle)), config.max_result_bytes
+
+    try:
+        view, limit = asyncio.run(observed())
+    finally:
+        server.stop()
+    assert isinstance(view, seat.AgentModel)
+    assert seat.checked("observe", view, limit) is view
+    # The exact boundary: a cap equal to the larger of the two sizes passes, one byte less fails.
+    structured = seat.json_bytes(view)
+    text = len(seat.render_text(view).encode("utf-8"))
+    largest = max(structured, text)
+    assert seat.checked("observe", view, largest) is view
+    with pytest.raises(
+        seat.OverCap,
+        match=rf"the observe result is {structured} B as JSON and {text} B as text, over",
+    ):
+        seat.checked("observe", view, largest - 1)
+
+
+def test_each_half_of_the_byte_cap_refuses_on_its_own(monkeypatch: pytest.MonkeyPatch) -> None:
+    """On one result one size is always the larger, so the smaller one's comparison could be dropped unseen. Each
+    comparison is shown to refuse alone: with the text measured as empty, the JSON size decides; with the JSON
+    measured as zero, the text decides."""
+    from mineworld_agent import JoinArgs
+
+    import seat
+
+    result = JoinArgs(seat="anna", nickname="cap-check")
+
+    def no_text(_result: object) -> str:
+        return ""
+
+    def no_json(_result: object) -> int:
+        return 0
+
+    structured = seat.json_bytes(result)
+    text = len(seat.render_text(result).encode("utf-8"))
+    with monkeypatch.context() as patch:
+        patch.setattr(seat, "render_text", no_text)
+        assert seat.checked("join", result, structured) is result
+        with pytest.raises(seat.OverCap, match=rf"{structured} B as JSON and 0 B as text"):
+            seat.checked("join", result, structured - 1)
+    with monkeypatch.context() as patch:
+        patch.setattr(seat, "json_bytes", no_json)
+        assert seat.checked("join", result, text) is result
+        with pytest.raises(seat.OverCap, match=rf"0 B as JSON and {text} B as text"):
+            seat.checked("join", result, text - 1)
+
+
+@pytest.mark.real_binary
+def test_a5a_fails_naming_the_tool_whose_answer_is_over_the_cap(
+    tmp_path: Path, binary: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The check is wired into the seat's play, not only callable: at a tiny cap the very first result, `join`'s,
+    is refused, and A5a's answer names it."""
+    import seat
+
+    ctx = context(tmp_path, binary, work_with(tmp_path))
+    server = hosted.Server(ctx, ctx.out / "saves" / "tiny-cap", "--grant", "anna")
+    try:
+        grant = server.grant("anna")
+        assert grant is not None
+        monkeypatch.setenv(seat.GRANT, grant)
+        played = asyncio.run(seat.play(server.url, "anna", tmp_path / "state", limit=64))
+    finally:
+        server.stop()
+    assert played["accepted"] is False and played["attempts"] == [], played
+    assert str(played["error"]).startswith("the join result is"), played
 
 
 @pytest.mark.real_binary

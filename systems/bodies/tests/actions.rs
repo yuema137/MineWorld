@@ -12,8 +12,10 @@ use mineworld_bodies::{How, Kick, Shove, Throw, Toward};
 use mineworld_contracts::{
     ActionRecord, ActionResult, Causation, LocalPosition, Millimetres, Rejection,
 };
+use mineworld_movement::{Destination, WalkTo};
 use support::{
-    GAP, Moved, Plan, R, TOL, Thing, Xy, Yard, assert_holds, ball, cafe, cube, encode, object_moved,
+    GAP, Moved, Plan, R, TOL, Thing, Xy, Yard, assert_holds, ball, cafe, cube, encode,
+    object_moved, shape,
 };
 
 const FLOOR: (i32, i32, i32, i32) = (0, 0, 8_320, 10_320);
@@ -984,4 +986,55 @@ fn nothing_is_offered_in_a_place_without_a_shape_or_to_a_positionless_observer()
         bodies_affordances(&yard, "ghost").is_empty(),
         "positionless"
     );
+}
+
+/// Q-S34d1-3 for `shove` (FE-b FB-N1, Market Town seed 1, day 244): a person shoved by somebody else
+/// lands only where a route can start. A desk stands 600 mm from the east wall, as the workplace's
+/// does: the slot between them holds a body (500 mm) but no planner point (obstacles grown and the
+/// floor shrunk by 310 mm). "b" stands at the slot's mouth and "a" shoves b into it. A full shove
+/// would leave b 500 mm deep, where no free planner point lies within the start snap, and every walk
+/// from there was refused `no-route` (hana, 76.8 h). The shove is shortened to the farthest point
+/// along its line, in 50 mm steps, from which a route starts — 150 mm here — and b's next walk is
+/// accepted.
+#[test]
+fn a_shoved_person_can_still_set_off() {
+    let room = shape((0, 0, 9_000, 7_000), &[((6_500, 3_000, 8_400, 3_800), 750)]);
+    let mut yard = Yard::new(&Plan::room(
+        room,
+        &[("a", (8_700, 4_700)), ("b", (8_700, 4_000))],
+    ));
+    let moved = shove(&mut yard, "a", "b");
+    assert_eq!(shoved_facts(&moved), ["person-shoved", "arrived"]);
+    let b = yard.point("b").expect("b stands in the room");
+    println!("b shoved to {b:?}");
+    let west = yard.at("room", (500, 500));
+    let walk = yard.submit(
+        "b",
+        ActionRecord::new::<WalkTo>(encode(&WalkTo::new(Destination::Place(west)))),
+    );
+    assert!(
+        walk.accepted(),
+        "b, shoved to {b:?}, can still set off: {:?}",
+        walk.result
+    );
+    assert_eq!(
+        b,
+        (8_700, 3_850),
+        "shortened to the farthest start, 150 mm on"
+    );
+}
+
+/// With no point along the shove's line a route can start from, the shove moves nobody: the same desk,
+/// b already 100 mm inside the slot and shoved deeper, where every point of the line lies beyond the
+/// planner's start snap — `person-shoved` alone, and b stays where b stood.
+#[test]
+fn a_shove_with_no_startable_landing_moves_nobody() {
+    let room = shape((0, 0, 9_000, 7_000), &[((6_500, 3_000, 8_400, 3_800), 750)]);
+    let mut yard = Yard::new(&Plan::room(
+        room,
+        &[("a", (8_700, 4_300)), ("b", (8_700, 3_700))],
+    ));
+    let moved = shove(&mut yard, "a", "b");
+    assert_eq!(shoved_facts(&moved), ["person-shoved"]);
+    assert_eq!(yard.point("b"), Some((8_700, 3_700)), "b unmoved");
 }

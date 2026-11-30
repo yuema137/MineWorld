@@ -15,14 +15,31 @@
 class_name SlicePlainDepiction
 extends SliceDepiction
 
-## The plain ground's side, metres: past every world's places, inside the far field's foreground.
-const GROUND_SIZE := 400.0
 ## The ground stands this far below a place's floor, so a shell's floor slab never fights it.
 const GROUND_BELOW := 0.02
+## The plain ground's colour.
+const GROUND_PAINT := Color(0.50, 0.52, 0.46)
+## Segments of the plain ground's disc (the far-field view's near disc uses 128 for a larger radius).
+const GROUND_SEGMENTS := 96
 ## Eye height of the one protected far-field viewpoint, metres (`SliceWorld`'s standing eye).
 const EYE := 1.66
+## The world-independent far-field shots (ON-c1 §4.5, re-review C1-A): four eye-level views from the
+## origin's eye, due north, east, south and west (the camera's yaw is the bearing negated), and one from
+## 40 m above the origin looking down at the ring (ART_DIRECTION: "from above as from the street"; the
+## height and pitch of Lakeside's ring aerial, `ff_l6_ring_aerial`). `--slice-farfield-shots-set=plain`
+## renders them for any world, depicted or not, so a setting and its source world are shot alike; this
+## depiction's own `farfield_shots` stay empty.
+const SHOT_SET := [
+	["ff_plain_n", Vector3(0.0, EYE, 0.0), 0.0, 2.0],
+	["ff_plain_e", Vector3(0.0, EYE, 0.0), -90.0, 2.0],
+	["ff_plain_s", Vector3(0.0, EYE, 0.0), 180.0, 2.0],
+	["ff_plain_w", Vector3(0.0, EYE, 0.0), 90.0, 2.0],
+	["ff_plain_above", Vector3(0.0, 40.0, 0.0), 0.0, -27.0],
+]
 
 var _root: Node3D = null
+## The plain ground's mesh, which the far-field check measures (`ground_half_extent`).
+var _ground: MeshInstance3D = null
 
 
 func build(root: Node3D, far_field: MineWorldFarField, _connected: bool) -> Node3D:
@@ -33,10 +50,51 @@ func build(root: Node3D, far_field: MineWorldFarField, _connected: bool) -> Node
 	for vp in far_field_viewpoints("protected"):
 		eyes.append(vp[1])
 	SliceFarFieldView.build(g, far_field, eyes)
-	Build.ground(g, Vector3(0.0, -GROUND_BELOW, 0.0), GROUND_SIZE, GROUND_SIZE,
-		Mats.paint(Color(0.50, 0.52, 0.46), 0.95))
+	_plain_ground(g, float(far_field.boundary()["reach_m"]))
 	_root = g
 	return g
+
+
+## The plain ground: a disc of the far field's `reach_m`, which by the far-field contract holds every reachable
+## point (`MODULE_SPEC.md` §6.1.1). It ends where the far field's foreground begins, so the foreground and its
+## water are seen past it (ON-c1b; the operator's ruling on Q-OC-6: a 400 m square here hid the bay and the lake).
+func _plain_ground(parent: Node3D, reach_m: float) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	var c := Vector3(0.0, -GROUND_BELOW, 0.0)
+	# the polygon circumscribes the circle of reach_m, so a point at reach_m is never past its edge
+	var rim := reach_m / cos(PI / GROUND_SEGMENTS)
+	for i in GROUND_SEGMENTS:
+		var a0 := TAU * i / GROUND_SEGMENTS
+		var a1 := TAU * (i + 1) / GROUND_SEGMENTS
+		# centre, then two rim points clockwise as seen from above, so the front face is up
+		for v in [c, c + Vector3(sin(a0), 0.0, -cos(a0)) * rim, c + Vector3(sin(a1), 0.0, -cos(a1)) * rim]:
+			st.set_uv(Vector2(v.x, v.z))
+			st.add_vertex(v)
+	var mi := MeshInstance3D.new()
+	mi.name = "ground"   # as `Build.ground` named the square it replaces
+	mi.mesh = st.commit()
+	mi.material_override = Mats.paint(GROUND_PAINT, 0.95)
+	parent.add_child(mi)
+	_ground = mi
+	var body := StaticBody3D.new()
+	body.collision_layer = Build.LAYER_WORLD
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(2.0 * reach_m, 0.4, 2.0 * reach_m)
+	shape.shape = box
+	body.add_child(shape)
+	body.position = Vector3(0.0, -GROUND_BELOW - 0.2, 0.0)
+	parent.add_child(body)
+
+
+## The plain ground's half-extent in plan (x, z), metres, from its mesh's bounds; ZERO before `build`.
+func ground_half_extent() -> Vector2:
+	if _ground == null or _ground.mesh == null:
+		return Vector2.ZERO
+	var size := _ground.mesh.get_aabb().size
+	return Vector2(size.x, size.z) * 0.5
 
 
 func place_volumes() -> Array[Area3D]:

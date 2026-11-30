@@ -2,7 +2,7 @@
 
 They run outside the sandbox, on a copy of the world, with the trusted binary given to `run.py`, under the scrubbed
 environment `run.py` passes in, with seed 1, inside their own wall-clock ceiling. Each reads only what the binary,
-the server, the MCP seat and the clients print, and the pack's own files; none reads the agent's claims, and none
+the server, the scripted seat and the clients print, and the pack's own files; none reads the agent's claims, and none
 starts a language model. ON-b (`.structured-coding/plans/onboarding/pr-01b-brief-harness.md` §3.2) is the design.
 """
 
@@ -363,7 +363,7 @@ def skip(rows: dict[str, Row], names: tuple[str, ...], reason: str) -> None:
 
 
 def a5(ctx: Context, seat: str, save: Path, rows: dict[str, Row], clients: bool) -> None:
-    """A5a (server, MCP seat), A5b (2D, on the same server) and A7 (A5a's own time to the first accepted act);
+    """A5a (server, scripted seat), A5b (2D, on the same server) and A7 (A5a's own time to the first accepted act);
     the server is stopped at the end of its standard input in `finally` (the graceful half of A6)."""
     started = time.monotonic()
     try:
@@ -392,7 +392,7 @@ def a5(ctx: Context, seat: str, save: Path, rows: dict[str, Row], clients: bool)
         rows["A5a"] = Row(
             "A5a",
             PASS if played.get("accepted") else FAIL,
-            [f"seat {seat} through mineworld-agent mcp: {said}"],
+            [f"seat {seat} through mineworld_agent Player: {said}"],
             round(time.monotonic() - started, 1),
         )
         rows["A7"] = (

@@ -59,6 +59,19 @@ Write a new, minimal World Pack into a directory that does not exist yet; its na
 | --- | --- | --- | --- |
 | `<directory>` | yes | — | The directory to create, such as worlds/my-town. |
 
+## `mineworld far-field`
+
+Give a world its distant view: write its far field from a reviewed setting into two Presentation Packs, DIR/2D and DIR/3D, for the clients' --far-field (ARC-376)
+
+| Argument | Required | Default | Description |
+| --- | --- | --- | --- |
+| `<world>` | no | — | The World Pack directory, such as corner-shop. |
+| `--setting SETTING` | no | — | The setting to choose (see --list) |
+| `--into DIR` | no | — | The directory to write the two packs into. |
+| `--force` | no | `false` | Replace files the command wrote before. |
+| `--list` | no | `false` | Print each setting: its place, reach and what it suits. |
+| `--packs DIR` … | no | — | A directory whose immediate subdirectories are packs, searched for the world's requires:. Repeat it for more; MINEWORLD_PACKS adds more after these. |
+
 ## `mineworld inspect`
 
 Say what a save holds, and check that every fact in it has a cause — without resuming or writing it
