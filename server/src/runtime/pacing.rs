@@ -61,11 +61,12 @@ pub(crate) struct Start {
 /// not persisted, and the save's head for one that is; `journal` is empty for the former.
 ///
 /// The clock starts no earlier than **any** host record's instant (`ARC-69` item 8 as amended for #602), not
-/// only the last `Stopped`: a record's instant was reached by the host clock with nothing committed after the
-/// head it names (whatever fired would have been a revision first), so the world from its head to that instant
-/// fires nothing, and starting there keeps the journal's instants non-decreasing (item 7). Starting at the head
-/// instead would write a `Started` earlier than a pause or rescale made past the head, and the next open would
-/// refuse the save as damaged.
+/// only the last `Stopped`, so the journal's instants never decrease (item 7). Starting at the head instead would
+/// write a `Started` earlier than a pause or rescale made past the head, and the next open would refuse the save
+/// as damaged. What this gives up, exactly as item 8 already did for `Stopped`: a record names the head it was
+/// written at, so nothing was **committed** after it; kernel work due between the world's instant when the
+/// record was written and the record's instant had not fired yet, and fires — at its own instant — on the first
+/// sweep after the restart; hosted consults and F-13 reactions in that window are not replayed.
 pub(crate) fn resolve(choice: TimeScaleChoice, journal: &[HostRecord], now: WorldTime) -> Start {
     let latest = journal.iter().map(|record| record.at).max();
     let at = latest.map_or(now, |latest| latest.max(now));
@@ -230,5 +231,21 @@ mod tests {
             WorldTime::from_seconds(1_000),
         );
         assert_eq!(saved_past_stop.at, WorldTime::from_seconds(1_000));
+    }
+
+    /// A `Stopped` later than every other record is still the start (item 8's original case, under #602's rule).
+    #[test]
+    fn a_stop_after_a_pause_is_the_start() {
+        let journal = [
+            record(0, started(12)),
+            record(300, PacingChange::Paused),
+            record(500, PacingChange::Stopped),
+        ];
+        let restart = resolve(
+            TimeScaleChoice::default(),
+            &journal,
+            WorldTime::from_seconds(100),
+        );
+        assert_eq!(restart.at, WorldTime::from_seconds(500));
     }
 }
