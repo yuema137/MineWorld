@@ -309,7 +309,10 @@ impl Run {
         let n = self.turns.len() + 1;
         if self.stopped_at.is_some() || self.ledger_calls() + self.warmed + 1 > CALL_CAP {
             self.stopped_at.get_or_insert(n);
-            println!("[correction] turn {n} not said: the call cap of {CALL_CAP} would be passed");
+            eprintln!(
+                "[correction] BUDGET: turn {n} not said: call {} would pass the cap of {CALL_CAP}",
+                self.ledger_calls() + self.warmed + 1
+            );
             return;
         }
         let world_at = now(server).await;

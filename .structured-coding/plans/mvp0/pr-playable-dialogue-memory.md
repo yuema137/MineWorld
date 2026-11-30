@@ -1215,12 +1215,14 @@ took Bob back: five dry runs of the patch all consulted 7 times before the resta
 answer Alice between the window and the agent. The hold now lives in `Positioned::bob` and is released after cognition
 stops. Bob's genesis stool (`worlds/market-town/people/bob.yaml`) is 2.4 m from Alice, so a held Bob stays a silent
 bystander at the counter rather than being moved out of the café; nothing that drives him remains, so he raises no
-trigger. After the restart Bob is driven by the pack's rule controller again, unchanged from the frozen scenario. The caps (≤ 8 calls incl. the warm-up, ledger 7 per
+trigger. After the restart Bob is held again before cognition starts (red-team quick check of `e92e09f7`, should-fix:
+an unheld Bob could spend phase 2's budget) and released after cognition stops. The caps (≤ 8 calls incl. the warm-up, ledger 7 per
 wall hour, 30 000 tokens, ≤ 180 s inference, ≤ 20 s per reply, $0) and the rubric (a)–(f) and judges are **unchanged**.
 The harness asserts in gate mode that at most 5 consults happen before the restart (Vera's four lines plus at most one
 arrival), so the expected budget is warm-up 1 + ≤ 5 + ≤ 2 after the restart ≤ 8 with turn 7 reachable.
 Implementation: `tools/cli/tests/correction_memory.rs::position` (`hold(&hosting.server, "bob")` in gate mode, kept in
-`Positioned::bob`, released in `before_the_restart` after `cognition.stop()`) and the assertion after phase 1, whose
+`Positioned::bob`, released in `before_the_restart` after `cognition.stop()`; held again in `after_the_restart`) and the
+assertion after phase 1, whose
 failure message lists every consulted trigger (event, kind, speaker, words, world second).
 
 **Dry-run evidence after the correction (scripted model, no model call, $0, macOS; logs in
@@ -1234,3 +1236,24 @@ relax the assertion to ≤ 6 — the live budget is then warm-up 1 + 6 + 1 = 8, 
 second consult after the restart (none was seen in 9 dry runs: 8 earlier and run 3); (B) keep ≤ 5 and change the
 hand-off so no rule controller drives the visitor between the window and the agent (a §6 scenario change); (C) keep
 everything and accept that the gate harness aborts before the restart in about 3 of 4 runs. Recommendation: (A).
+
+**Ruling Q-DM-G5 = A (operator standing instruction, 2026-11-29: "几个问题都按照你的推荐来就行了，不用问我" — "follow your
+recommendations on these questions, no need to ask me"; applied by the primary coordinator).** The before-restart
+assertion is ≤ 6 (Vera's arrival, her four lines, and the visitor's hand-off reply). The live budget is warm-up 1 + ≤ 6 +
+1 after the restart = 8, exactly the cap; caps, rubric (a)–(f) and judges are unchanged. **The cap is never exceeded
+silently:** the cognition ledger refuses an eighth model call per wall hour, `Run::turn` refuses to say a turn whose
+consult would be call 9 (and prints `BUDGET:` on stderr), and `the_bounded_live_gate` then fails with
+`GATE FAILED ON BUDGET` after writing the evidence, so a budget shortfall is a recorded gate FAIL, never a pass with a
+turn missing. It fails the same way when any consult's outcome is `budget` (the ledger refused it).
+
+**Residual risk, measured (dry runs `g5_1..4`, before Bob's post-restart hold).** 4/4 passed the test; in `g5_1` phase 1
+took 6 consults and, after the restart, Vera's walk to the counter raised an `arrived` consult (#284; greetings are not
+remembered across a process restart), so turn 5's consult was refused by the ledger (`budget`) and (a), (c), (e) failed.
+Bob's hold does not affect this path. With the live warm-up the harness would refuse turn 5 instead. Either way the gate
+now fails loudly on budget; the observed rate of "6 before + arrival after" is 1 in 4 runs (0 in the 9 earlier runs).
+On the final harness (Bob held in both phases, budget assertions; dry runs `g6_1..4`): 3/4 PASS with (a), (c), (e)
+holding; `g6_3` took 6 before and Vera's post-restart arrival after, and failed with `GATE FAILED ON BUDGET: the ledger
+refused 1 consult(s)` — the loud failure working as specified. Across `g5`+`g6`, a post-restart arrival consult occurred
+in 3 of 8 runs and broke the budget in 2 of 8 (both with 6 before the restart). A bounded way to remove it, not applied
+(it changes the §6 choreography and needs a ruling): skip the post-restart `walk_there` when Vera already stands within
+`COUNTER_MM` of `AT_THE_COUNTER`, or persist greetings across the cognition restart.

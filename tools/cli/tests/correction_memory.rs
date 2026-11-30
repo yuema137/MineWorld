@@ -103,8 +103,9 @@ struct Positioned {
     alice: Held,
     window: Held,
     pair: Option<(Held, Held)>,
-    /// The gate only (§11.8): Bob, held from genesis until the full stop, so his rule controller never walks him
-    /// up to Alice or speaks to her. The hold must outlive `position`: a dropped client hands him back.
+    /// The gate only (§11.8): Bob, held from genesis until the full stop (and held again after the restart), so
+    /// his rule controller never walks him up to Alice or speaks to her. The hold must outlive `position`: a
+    /// dropped client hands him back.
     bob: Option<Held>,
 }
 
@@ -292,6 +293,13 @@ async fn after_the_restart(
     before: (String, Option<u64>, Vec<(i64, u64)>),
 ) {
     let hosting = Hosting::start(&run.decisions, &run.save, &PLAYED.to_string()).await;
+    // §11.8: in the gate Bob stays held after the restart too, before cognition starts, so phase 2 holds Vera's
+    // arrival and last line only.
+    let bob = if mode.gate() {
+        Some(hold(&hosting.server, "bob").await)
+    } else {
+        None
+    };
     let mut window = hold(&hosting.server, "visitor").await;
     assert_eq!(window.id, run.visitor, "the same visitor after the restart");
     let config = mode.write_config(&run.root, &hosting.server, "2", "store");
@@ -308,6 +316,9 @@ async fn after_the_restart(
     };
     run.turn(&hosting.server, &mut player, LAST).await;
     cognition.stop();
+    if let Some(bob) = bob {
+        leave(bob).await;
+    }
     let after = store_rows(&run.store, "alice");
     keep_cassette(&run.root, "2");
     run.note(
@@ -472,9 +483,9 @@ async fn corrected(mode: &Mode) -> Run {
             })
             .collect();
         assert!(
-            run.logged_before <= 5,
-            "R1 option 1: before the restart only Vera's four lines and at most one arrival are consulted; \
-             consulted {triggers:?}"
+            run.logged_before <= 6,
+            "§11.8 (Q-DM-G4 = A, Q-DM-G5 = A): before the restart only Vera's four lines, at most one arrival and \
+             the visitor's hand-off reply are consulted; consulted {triggers:?}"
         );
     }
     after_the_restart(mode, &mut run, before).await;
@@ -578,4 +589,25 @@ async fn the_bounded_live_gate() {
     }
     println!("[correction] evidence in {}", out.display());
     assert!(ledger + warmed <= CALL_CAP, "the call cap held");
+    // §11.8 (Q-DM-G5 = A): the budget is exactly the cap, so a turn the cap refused is a loud gate failure, never a
+    // quiet pass with a turn missing. The evidence above is already written.
+    assert!(
+        run.stopped_at.is_none(),
+        "GATE FAILED ON BUDGET: turn {:?} would have needed call {} of a cap of {CALL_CAP} \
+         (ledger {ledger} + warm-up {warmed}); it was not said",
+        run.stopped_at,
+        ledger + warmed + 1
+    );
+    // The ledger's own refusal (outcome `budget`) is the same shortfall seen from cognition: a consult that would
+    // have been past the hourly ceiling was answered without the model.
+    let refused: Vec<Value> = decisions(&run.store, "alice")
+        .iter()
+        .filter(|consult| consult["record"]["outcome"] == "budget")
+        .map(|consult| consult["input"]["trigger"].clone())
+        .collect();
+    assert!(
+        refused.is_empty(),
+        "GATE FAILED ON BUDGET: the ledger refused {} consult(s) past its ceiling: {refused:?}",
+        refused.len()
+    );
 }
