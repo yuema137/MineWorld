@@ -341,6 +341,10 @@ Table 1 (238, 210, 331, 124, 387 before exclusions) in §16; the table is review
   `core` mask's form (`DM: when they rise and go home`). No `core` id; no private dimension except
   `gender_identity` and `socioeconomic_band`, both `ME` only. The import refuses a mask over 100 entries
   (`MaskOverCap`), mirroring `check_core`'s rule for this pack.
+- *Amended 2026-11-29 by the operator's ruling on F-h1-2 (§16):* the 98 rows of Appendix A are the mask's
+  **candidates**, kept in `overlay.yaml`; the tool derives the default mask from them — every source of a mapped
+  built-in, then every other candidate whose reader line names two or more codes — 38 entries, so the holder's
+  own block fits in 16 KiB. `gender_identity` (one code) is no longer in it. The 100 in the name is the cap.
 - **`all`** is the engine's built-in mask: every one of the 1,240.
 - **`demo_ethnicity_broad`** is not in `matraix-core-100`: `core.ancestry` (kept, Q-S30h-4) is the casting parent, and
   two ethnicity attributes would disagree. It is in `all`.
@@ -516,7 +520,7 @@ on Linux only, and its output is committed; worlds load only the integers.
 | --- | --- | --- |
 | G-1 determinism | `resolve --json` of a 200-person adult fixture under `log-linear`, mask `matraix-core-100`, is byte-identical on Linux, macOS and Windows CI, and across two runs | the three CI artifacts' SHA-256 |
 | G-2 load time | `factors/matraix.yaml` ≤ 8 MB; `mineworld validate` of that fixture under `log-linear` takes ≤ 3 s more than under `profile` on the CI Linux runner (median of three) | the CI log |
-| G-3 fidelity | for every value of every one of the 98 masked attributes, the share among 2,000 synthetic adults differs by ≤ 2 pp from a float reference that implements §5.11's formula independently in Python (`.tools/reference.py`), driven by the same per-(person, node) uniform draws (common random numbers) | the report table; the worst cell |
+| G-3 fidelity | for every value of every one of the 98 masked attributes (38 since F-h1-2: the default mask's entries, §5.6's amendment), the share among 2,000 synthetic adults differs by ≤ 2 pp from a float reference that implements §5.11's formula independently in Python (`.tools/reference.py`), driven by the same per-(person, node) uniform draws (common random numbers) | the report table; the worst cell |
 
 The reference is not the code under test (test rules §25): it is written from the file's stated formula, in floats,
 by a different hand from the Rust engine. Running upstream's own sampler is Q-S30h-6's option (b).
@@ -638,6 +642,12 @@ Each names a second world or a generated variant (charter).
 | AC-h1-8 (X-S30-19) | The `without` job is green on h1's final head; a planted core test that loads `attributes-matraix` turns it red | the planted test |
 | AC-h1-9 | Sizes recorded (§5.16); the `core-100` thresholds hold | both fixtures |
 | AC-h1-10 | Every reference world, the `decisions` golden and S30-e/S30-f's tests are unchanged | — |
+
+*Amended 2026-11-29 by the operator's ruling on F-h1-2 (§16; the original rows kept above for the record):*
+AC-h1-2 reads "38 MatrAIx values per person" (the derived default mask; profile `matraix-core-100-priors`,
+D-h1-4; two people, the S30-e fixture's); AC-h1-3's counter-case reads "≤ 38 + core"; AC-h1-9's holder bound under
+the default mask is 16 KiB for English-only rendering, asserted by the declared check `holder_bytes.py`, the
+per-locale case belonging to R-S30-3's per-seat cap PR; under `all` the sizes are recorded only.
 
 **S30-h2** (only if the gate passes; otherwise AC-h2-0 alone)
 
@@ -995,7 +1005,8 @@ the pack carries upstream's), D-h-9 (the demo stays at `worlds/matraix-demo` and
 | h1 | C5 | `aca3ec93` | [x] | [x] (AC-h1-9 FAIL, F-h1-2) | [x] |
 | h1 | C5b (F-h1-2 ruling; nightly job) | `ac385f05` | [x] | [x] (AC-h1-9 PASS) | [x] |
 | h1 | C6 | `b5bd3d55` | [x] | [x] | [x] |
-| h1 | C7 | (this commit) | [x] | [ ] CI on the exact head; nightly dispatch needs the workflow on main (F-13c-8) | [x] |
+| h1 | C7 | `73e40123` | [x] | [x] local; CI `fast` on `f057ce6c` | [x] |
+| h1 | C7b (red-team fixes: F1 check, F4 pin, F2/F3 text) | (this commit) | [x] | [x] local (h1-C7b); [ ] AC-h1-8 NOT RUN until the scratch nightly runs | [x] |
 | h2 | C0 … C3 | | [ ] | [ ] | [ ] |
 | h3 | C0 … C4 | | [ ] | [ ] | [ ] |
 
@@ -1165,9 +1176,35 @@ commits touch a plan document and `nightly.yml`'s parity timeouts, merged cleanl
 --check` clean; `cargo clippy -p mineworld-attributes-model -p mineworld-attributes -p mineworld-cli --all-targets -D
 warnings` clean; `cargo test -p mineworld-attributes-model --lib` 47/47; `-p mineworld-cli --test attributes` 4/4,
 `--test attributes_builtin` 8/8, `--test attributes_resolve` 6/6, `--test entity_packs` 5/5, `--test packs` 7/7 PASS;
-the declared checks 11/11 PASS on that binary. CI on the exact head in the PR. The nightly dispatch (AC-h1-8) cannot run before merge: `nightly.yml` is dispatchable only from main
-(F-13c-8), and `scratch/**-nightly` branches are the pre-merge path — the first night after merge, or a
-`scratch/s30h1-optional-nightly` push, is the evidence; recorded as pending, not PASS.
+the declared checks 11/11 PASS on that binary. CI on the exact head in the PR. *Corrected 2026-11-29 (red team F2):* the earlier text said AC-h1-8 could not run before merge.
+That holds only for `workflow_dispatch` (F-13c-8). `nightly.yml` also runs on a push to `scratch/**-nightly`,
+one group by the branch's suffix, so `scratch/s30h1-optional-nightly` (authorised by the primary) runs
+`optional-linux` before merge. The results are in "h1-C7b" below.
+
+**h1-C7b (2026-11-29, red-team review `_reviews/583-20261129.md`, BLOCK at `f057ce6c`).** Owner: Claude (Opus 5.5),
+same worktree, after the previous session stopped; its uncommitted fixes were reviewed and kept.
+- **F1, the 16 KiB check.** `.checks/holder_bytes.py`, declared in `.optional.yaml` with the expected file
+  `expected/holder-bytes-core-100-world.txt`: every value `resolve` draws is stated in a scratch copy of
+  `core-100-world`, `show --json`'s holder entries are serialised compactly in the renderer's envelope, and the
+  script exits 1 when a block exceeds 16,384 B (English-only rendering). Measured on this head's binary: alice
+  **13,506 B (67 entries)**, bob **13,757 B (69 entries)**, equal to h1-C5b. The envelope's schema is read from
+  `authoring/attributes/src/render.rs`'s `pub const SCHEMA` (review item 4), and the person file is rewritten by
+  removing only its top-level `attributes:` block, every other section kept as written (item 3).
+- **F4, mask completeness.** The default mask is derived by `import.py` from the 98 candidates by the rule, and
+  `test_the_candidates_and_their_reader_codes_are_the_reviewed_appendix_a` pins every candidate's id, order and
+  reader codes to Appendix A, so an invented code fails the rule tests themselves, not only the byte comparison
+  (M-h-6).
+- **Local results (PASS from read output).** `import.py --check` PASS; unittest 26/26 OK; `ruff format` / `ruff
+  check` clean on the pack; `check_optional_packs.py run --binary target/debug/mineworld` 12/12 PASS (the new check
+  among them), `--self-test` PASS, `scan` PASS (5,459 files); `check_doc_headings.py` PASS. Rust unchanged since
+  h1-C7 (no `.rs` file in these commits); the binary was rebuilt from this head for the run.
+- **AC-h1-8 (nightly `optional-linux`): NOT RUN** at this commit. It runs on the push of
+  `scratch/s30h1-optional-nightly` at this head; its result is recorded here when it has run, and the scratch
+  branch is deleted afterwards.
+- **Named follow-up FU-h1-1 (R-S30-3's per-seat cap PR).** Two holder-block cases are unbounded by this PR and
+  belong there, by name: (a) a world offering a second locale adds labels and texts to every holder entry (about
+  18.2 KB measured by the red team with one locale, over 16 KiB); (b) mask `all` (opt-in), about 271 KB. The row in
+  step-30's risk table is the primary's to add (the step document is the primary's).
 
 ### Mutations
 
@@ -1177,6 +1214,8 @@ the declared checks 11/11 PASS on that binary. CI on the exact head in the PR. T
 | M-h-2 | `MappingWidens` check disabled | `mapping::tests::a_view_wider_than_its_source_is_refused` FAILED | `cmp` equal; green |
 | M-h-3 | one excluded dimension let through (its `source_origin` removed, digest re-pinned) | planted as `test_one_excluded_dimension_let_through_fails_the_count` → `ExcludedCount` | test-owned plant |
 | M-h-4 | a value slug collision (a value upper-cased onto its neighbour) | planted as `test_a_value_slug_collision_is_refused` → `ValueSlugCollision` | test-owned plant |
+| M-h-5 | `holder_bytes.py` `BOUND` lowered to 13,600 B (between the two measured blocks) | the script exits 1 (bob 13,757 B over); `check_optional_packs.py run` "FAIL exit 1 … 1 failing declared check(s)" | the clean file copied back; 12/12 PASS |
+| M-h-6 | red team F4's swap in a scratch copy: `gender_identity`'s reader line in `masks.candidates` made `"CV, ME: planted"`, the pack regenerated by `import.py` (so the byte comparison agrees) | `test_the_candidates_and_their_reader_codes_are_the_reviewed_appendix_a` FAILED ("First differing element 96: ('gender_identity', 'CV, ME')"), with the 38-count tests | scratch copy deleted |
 | AC-h1-7 | `// matraix` appended to `authoring/attributes/src/lib.rs` | `check_optional_packs.py scan` FAIL "authoring/attributes/src/lib.rs:79: names 'matraix'", exit 1 | `cmp` equal; scan green |
 
 ### Deviations and findings
@@ -1245,13 +1284,28 @@ F-S30h-1 … F-S30h-13 (§3.3), recorded at design time.
   `skill_negotiation`, `demo_children_count`, `demo_employment_status`, `socioeconomic_band`), in Appendix A order;
   single-reader dimensions are left to `all`. 38 entries; `gender_identity` (one reader, private) leaves the mask.
   The measurement is in §16 h1-C5b.
-- **Review note (size).** `.tools/import.py` is 600 lines after `ruff format` (a review trigger, §4): one offline
+- **Recorded debt (red team F6, F7, 2026-11-29; new in this PR, not moved here).** (1) `Catalogue::views` in
+  `authoring/attributes/src/catalogue.rs` is about 110 lines, inside a file that was already 1,194 lines on main (existing
+  debt; it grows to 1,345). It is one cohesive checker of the mapping rules, and its natural home is `mapping.rs`,
+  which owns the shape; the move is a follow-up refactor. (2) `backend.rs` `Provenance` keeps its two exclusive
+  shapes as one struct of `Option`s checked at runtime; an enum (`MineWorld` | `Upstream {…}`) would make the
+  invalid states unrepresentable (§4 rule 7). `Backend.mapping` and `Mapping.backend` are checked strings, not
+  typed stems. (3) `mapping.rs` qualifies a target without the `core.` prefix as `core.<target>`, so a foreign
+  namespace fails later as "declared by no catalogue" rather than up front. (4) The `without` job runs the Rust
+  workspace's fmt, clippy and tests only (ARC-347's command list). The Python SDK, the cognition tests and the 3D
+  client are not run without the pack, so I-h-1's "every test" is the Rust workspace's.
+- **Review note (size).** `.tools/import.py` is 672 lines at the red-team fixes (600 at C4) after `ruff format` (a review trigger, §4): one offline
   tool with one pipeline (verify, exclude, plan the overlay, write five generated kinds); the overlay's rules live
   in one `Plan` class. h2's graph conversion is the point at which the graph code moves to its own module.
 
 ---
 
 ## Appendix A — `matraix-core-100`: 98 dimensions, each with its reader
+
+*Amended 2026-11-29 (F-h1-2):* these 98 rows are the mask's candidates, kept verbatim in `overlay.yaml`
+(`masks.candidates`, the nine textless rows given a text at C4); the default mask is the 38 the rule derives
+from them (§5.6). The reader codes are counted from each row's written line: a hand-reviewed proxy for "most-used",
+not a count of consumers in code.
 
 Reader codes as in step-30 §6.1. Every id is upstream's, in namespace `attributes-matraix`. A `→` names the built-in
 the mapping derives from it (Appendix B).
