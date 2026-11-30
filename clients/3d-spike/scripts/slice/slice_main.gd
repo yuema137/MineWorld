@@ -148,6 +148,8 @@ func _start_probe() -> void:
 			probe = SliceProbeTown.new()
 		elif SliceProbeSeat.requested():
 			probe = SliceProbeSeat.new()
+		elif SliceProbeJoin.requested():
+			probe = SliceProbeJoin.new()
 		elif SliceProbeWorld.requested():
 			probe = SliceProbeWorld.new()
 		else:
@@ -264,7 +266,7 @@ func _load_far_field() -> bool:
 ## Whether a scripted probe mode, standalone or connected, runs this session.
 static func _scripted() -> bool:
 	return SliceProbe.scripted() or SliceProbeWorld.requested() or SliceProbeTown.requested() \
-		or SliceProbeMarket.requested() or SliceProbeSeat.requested() \
+		or SliceProbeMarket.requested() or SliceProbeSeat.requested() or SliceProbeJoin.requested() \
 		or SliceProbeGeometry.requested() or SliceProbeBodies.requested() or SliceProbeProps.requested()
 
 
@@ -273,7 +275,7 @@ static func harness_flags() -> PackedStringArray:
 	var out := PackedStringArray()
 	for mode in SliceProbe.MODES + SliceProbeWorld.WORLD_MODES + SliceProbeTown.TOWN_MODES \
 			+ SliceProbeMarket.MARKET_MODES + SliceProbeGeometry.GEOMETRY_MODES + SliceProbeBodies.BODIES_MODES \
-			+ SliceProbeProps.PROPS_MODES + SliceProbeSeat.SEAT_MODES:
+			+ SliceProbeProps.PROPS_MODES + SliceProbeSeat.SEAT_MODES + SliceProbeJoin.JOIN_MODES:
 		out.append("slice-" + mode)
 	return out
 

@@ -91,6 +91,13 @@
 #                                     connect to a running world, with the invite its server printed and
 #                                     the world's key (the depiction to draw it with); the same line as
 #                                     ./mineworld-2d. Each value also takes the =form (--server=host:port)
+#   ./mineworld-slice --server host:port --invite TOKEN --world-key=KEY [--seat NAME] --join-check
+#                     [--join-wait=<s>]   headless: join, report the seat, its place, how the depiction
+#                                     draws it and the people perceived (a JOIN-CHECK line), then leave;
+#                                     submits nothing. Exit 0 seated, 3 refused by name (a far field or
+#                                     depiction missing, or the server refusing the join), 1 otherwise
+#                                     (not seated within --join-wait, default 30 s). --world[=<pack>]
+#                                     --join-check hosts the world here first
 #   ./mineworld-slice --settings=<path>|none   another settings file, or the defaults; play uses the
 #                                     shared per-user file (clients/shared/SETTINGS.md §4); every
 #                                     scripted mode uses none
@@ -180,6 +187,7 @@ server_given=0
 server_addr=""
 invite_given=0
 market=0
+join_check=0
 # A flag that takes the next argument as its value (`--server ADDR`, as ./mineworld-2d accepts): the value
 # must be there and must not be another flag. The launcher never guesses one (SJ §3.1).
 value_of() {
@@ -221,6 +229,10 @@ while [ $# -gt 0 ]; do
     --geometry)                            args+=("--slice-geometry"); scripted=1; headless=1; continue ;;
     # S33-f: windowed, since the seat contact skins the bodies' vertices, which a headless run lacks
     --sit-points)                          args+=("--slice-seat"); scripted=1; continue ;;
+    # SJ C2: seated in the world given, then leave -- headless, world-agnostic, no intent submitted
+    --join-check)                          join_check=1; args+=("--slice-join-check"); scripted=1; headless=1
+                                           continue ;;
+    --join-wait=*)                         args+=("$a") ;;
     --props)                               args+=("--slice-props"); scripted=1; headless=1; continue ;;
     --bodies)                              bodies=1; args+=("--slice-bodies"); scripted=1; continue ;;
     --rules)                               rules=1; args+=("--slice-rules"); scripted=1; headless=1; continue ;;
@@ -261,6 +273,10 @@ if [ -n "$trials" ] && [ "$perf" != "1" ]; then
 fi
 if [ "$server_given" = "1" ] && [ "$world" = "0" ] && [ "$invite_given" = "0" ]; then
   echo "error: joining $server_addr needs the invite its server printed: --invite TOKEN" >&2
+  exit 2
+fi
+if [ "$join_check" = "1" ] && [ "$server_given" = "0" ] && [ "$world" = "0" ]; then
+  echo "error: --join-check needs --server ADDR --invite TOKEN, or --world[=<pack>]" >&2
   exit 2
 fi
 [ "$street" = "1" ] && [ "$frames" = "0" ] && headless=1
