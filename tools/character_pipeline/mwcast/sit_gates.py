@@ -59,16 +59,17 @@ ROM_DEG: dict[str, tuple[float, float]] = {
 # seat.
 SEAT_MM = 20.0
 SINK = "floor.sink.foot"
-# The seated-feet row (PR S34-f session 4): seated and still on a set whose take rests the feet on the floor (the
-# client's `Human.SIT_FEET_ON_FLOOR`), no planted foot higher over it than this region's bound.
+# The seated-feet row (PR S34-f session 4): seated and still on a set whose take rests the feet on the floor
+# (the client's `Human.SIT_FEET_ON_FLOOR`), no planted foot higher over it than this region's bound.
 FLOAT = "floor.float.planted"
 # Both takes rest the feet on the floor (PR S34-f §15 session 5: 13_03's seated ankles 0.052-0.061 m).
 FEET_ON_FLOOR = ("chair", "stool")
-# The frames of `SitDown` drawn while the engine's cross-fade out of the standing loop still runs (the probe's
-# `SitDown.xfade` record; `sit_gates.gd` `XFADE`) blend the standing loop with the take. By the operator's ruling of
-# 2026-11-29 (PR S34-f §5.3, §15; PIPELINE.md §15.3) they are judged by the standing loop's own gate rows: the ground
-# row of step-26 §15.1 here (§15.2's arm rows are measured on the `Stand` loop itself by `stand_gates.gd`), and not
-# by ROM_DEG or G-13. Explicitly and only those frames: every other frame of `SitDown` is in the `SitDown` record.
+# The frames of `SitDown` drawn while the engine's cross-fade out of the standing loop still runs (the
+# probe's `SitDown.xfade` record; `sit_gates.gd` `XFADE`) blend the standing loop with the take. By the
+# operator's ruling of 2026-11-29 (PR S34-f §5.3, §15; PIPELINE.md §15.3) they are judged by the standing
+# loop's own gate rows: the ground row of step-26 §15.1 here (§15.2's arm rows are measured on the `Stand`
+# loop itself by `stand_gates.gd`), and not by ROM_DEG or G-13. Explicitly and only those frames: every other
+# frame of `SitDown` is in the `SitDown` record.
 XFADE = "SitDown.xfade"
 
 
@@ -111,7 +112,8 @@ def is_cut(seat: Mapping[str, object]) -> bool:
     the body's hip past the cited range (the client's `Human.seat_cut`, measured by the client before it
     sits; coordinator decision (iii) of 2026-11-30, the reading of the operator's h3 ruling, PR S34-f §5.4,
     §15): the game takes it in one frame and plays no clip through it, so nothing else is measured. It counts
-    neither as a pass nor as a miss, and only while the recorded flexion passes `ROM_DEG["hip_flexion"]`'s end."""
+    neither as a pass nor as a miss, and only while the recorded flexion passes `ROM_DEG["hip_flexion"]`'s
+    end."""
     if not seat.get("cut"):
         return False
     if seat.get("unreached"):
@@ -129,7 +131,8 @@ def unreached(seat: Mapping[str, object]) -> bool:
     if not isinstance(reach, Mapping) or not reach:
         return False
     height = float(cast(float, seat["height_m"]))
-    return all(isinstance(r, (int, float)) and 0.0 <= float(r) < height for r in reach.values())
+    reaches = cast(Mapping[str, object], reach).values()
+    return all(isinstance(r, (int, float)) and 0.0 <= float(r) < height for r in reaches)
 
 
 @dataclass(frozen=True)
@@ -177,8 +180,8 @@ def tally(report: Mapping[str, object], found: Sequence[Failure]) -> tuple[int, 
 def failures(
     body: str, seats: Sequence[Mapping[str, object]], sink_mm: float, float_mm: float
 ) -> list[Failure]:
-    """Every miss of one body: each recorded extreme against its bound. A measure that is missing fails. A `cut`
-    seat is skipped (`is_cut`); a seat recorded cut whose flexion does not pass the range is a miss."""
+    """Every miss of one body: each recorded extreme against its bound. A measure that is missing fails. A
+    `cut` seat is skipped (`is_cut`); a seat recorded cut whose flexion does not pass the range is a miss."""
     out: list[Failure] = []
     for seat in seats:
         label = seat_label(seat)
@@ -216,7 +219,17 @@ def failures(
                     span = _span(c, f"{side}_foot_mm")
                     if span is not None and span[2] > float_mm:
                         bound = f"+{float_mm} mm ({FLOAT})"
-                        out.append(Failure(body, label, clip, f"{side} foot over the floor (mm)", span[2], int(span[3]), bound))
+                        out.append(
+                            Failure(
+                                body,
+                                label,
+                                clip,
+                                f"{side} foot over the floor (mm)",
+                                span[2],
+                                int(span[3]),
+                                bound,
+                            )
+                        )
             if clip == "SitIdle":
                 span = _span(c, "seat_contact_mm")
                 if span is None:
@@ -244,9 +257,7 @@ def failures(
     return out
 
 
-def _ground(
-    body: str, label: str, clip: str, c: Mapping[str, object], sink_mm: float
-) -> list[Failure]:
+def _ground(body: str, label: str, clip: str, c: Mapping[str, object], sink_mm: float) -> list[Failure]:
     """The ground row (step-26 §15.1): each foot's lowest support point no deeper than `floor.sink.foot`."""
     out: list[Failure] = []
     for side in SIDES:
@@ -387,9 +398,10 @@ ZONE_SIDES = {
     "leg_right_mm": "leg_right_m",
     "leg_forward_mm": "leg_forward_m",
 }
-# The held pose only (coordinator decision 2026-11-30, D-s4-2 (a)): a seat furnishing is kept clear of where the
-# hands and feet rest while seated, the seated loop. The transitions' sweep (SitDown, StandUp) is judged where it
-# meets drawn furniture by the no-clipping gate over the played clips (S34-f §5.7 item 4), not by these zones.
+# The held pose only (coordinator decision 2026-11-30, D-s4-2 (a)): a seat furnishing is kept clear of where
+# the hands and feet rest while seated, the seated loop. The transitions' sweep (SitDown, StandUp) is judged
+# where it meets drawn furniture by the no-clipping gate over the played clips (S34-f §5.7 item 4), not by
+# these zones.
 ZONE_CLIP = "SitIdle"
 
 
@@ -409,13 +421,13 @@ def zones(report: Mapping[str, object]) -> list[dict[str, object]]:
                 continue
             for key, name in ZONE_KEYS.items():
                 span = clip.get(key)
-                if isinstance(span, list) and len(span) == 4:
+                if isinstance(span, list) and len(cast(list[object], span)) == 4:
                     most = float(cast(list[float], span)[2]) / 1000.0
                     entry[name] = round(max(float(cast(float, entry.get(name, 0.0))), most), 4)
             own: dict[str, object] = {"set": str(seat.get("set", ""))}
             for key, name in ZONE_SIDES.items():
                 span = clip.get(key)
-                if isinstance(span, list) and len(span) == 4:
+                if isinstance(span, list) and len(cast(list[object], span)) == 4:
                     own[name] = round(float(cast(list[float], span)[2]) / 1000.0, 4)
             cast(dict[str, object], entry["by_body"])[str(row["id"])] = own
             for kind in ("arm", "leg"):
@@ -445,21 +457,22 @@ def write_zones(repo_root: Path, report: Mapping[str, object]) -> Path:
     doc = {
         "format": 1,
         "about": (
-            "Where the recorded seated loop (SitIdle of sit_chair_lib.glb, sit_stool_lib.glb) puts the hands "
-            "and the feet round a seat, per seat height: the farthest forearm, hand or finger vertex above the "
-            "seat to either side of the pelvis point (arm_lateral_m), and the farthest shin, foot or toe vertex "
-            "below the seat to either side (leg_lateral_m) and forward (leg_forward_m), over every frame of the "
-            "seated loop with the fit applied, on every body that sits there (a cut pair sits in one frame and "
-            "is left out); by_body keeps each body's own per side. The transitions are judged where they meet "
-            "drawn furniture by the no-clipping gate over the played clips, not here. A seat furnishing's "
-            "standards and armrests are drawn outside these zones (PR S34-f, coordinator decisions D-s4-2, "
-            "2026-11-30). The same, per band of how far forward of the pelvis point a vertex is "
-            "(arm_lateral_by_forward_m, leg_lateral_by_forward_m: the band's near edge, metres, band_m wide), so a "
-            "part is kept clear only of what reaches where it stands. The measure is checked against Godot's own "
-            "skinning and a T-pose's span (sit_gates.gd --zones-check)."
+            "Where the recorded seated loop (SitIdle of sit_chair_lib.glb, sit_stool_lib.glb) puts the "
+            "hands and the feet round a seat, per seat height: the farthest forearm, hand or finger vertex "
+            "above the seat to either side of the pelvis point (arm_lateral_m), and the farthest shin, foot "
+            "or toe vertex below the seat to either side (leg_lateral_m) and forward (leg_forward_m), over "
+            "every frame of the seated loop with the fit applied, on every body that sits there (a cut pair "
+            "sits in one frame and is left out); by_body keeps each body's own per side. The transitions are "
+            "judged where they meet drawn furniture by the no-clipping gate over the played clips, not here. "
+            "A seat furnishing's standards and armrests are drawn outside these zones (PR S34-f, coordinator "
+            "decisions D-s4-2, 2026-11-30). The same, per band of how far forward of the pelvis point a "
+            "vertex is (arm_lateral_by_forward_m, leg_lateral_by_forward_m: the band's near edge, metres, "
+            "band_m wide), so a part is kept clear only of what reaches where it stands. The measure is "
+            "checked against Godot's own skinning and a T-pose's span (sit_gates.gd --zones-check)."
         ),
         "measured_by": (
-            "tools/character_pipeline/cast.py sit-gates --zones --write (clients/3d-spike/tools/sit_gates.gd; "
+            "tools/character_pipeline/cast.py sit-gates --zones --write "
+            "(clients/3d-spike/tools/sit_gates.gd; "
             f"Godot {report['godot']})"
         ),
         "band_m": float(cast(float, report.get("zone_bin_m", 0.0))),
@@ -502,7 +515,9 @@ def write(
             "tolerances": ground.TOLERANCES,
             "tolerances_sha256": tolerances.sha256,
             "pass": not failures(
-                body.id, cast(list[dict[str, object]], row["seats"]), tolerances.bound(SINK),
+                body.id,
+                cast(list[dict[str, object]], row["seats"]),
+                tolerances.bound(SINK),
                 tolerances.bound(FLOAT),
             ),
             "measured_by": (

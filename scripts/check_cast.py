@@ -514,18 +514,15 @@ def stand_failures(gates: object) -> list[str]:
     return failures
 
 
-# PR S34-f C3 (SD-34f-3, I-34f-8): the bounds the probe's `sit_gates` block is re-checked against, the same table as
-# `tools/character_pipeline/mwcast/sit_gates.py` ROM_DEG, where each range's source stands (AAOS normal values,
-# Greene & Heckman 1994; CDC's Soucie et al. 2011 where stricter). G-13's seat contact bound and the recorded
-# clips beside them.
-SIT_ROM_DEG = {
-    "hip_flexion": (-17.4, 120.0),
-    "hip_abduction": (-20.0, 40.0),
-    "hip_rotation": (-45.0, 45.0),
-    "knee_flexion": (0.0, 135.0),
-    "ankle_dorsiflexion": (-50.0, 12.7),
-    "spine_flexion": (-25.0, 80.0),
-}
+# PR S34-f C3 (SD-34f-3, I-34f-8): the bounds the probe's `sit_gates` block is re-checked against and the rule that
+# accepts a recorded `cut`, imported from `tools/character_pipeline/mwcast/sit_gates.py` (ROM_DEG, where each range's
+# source stands: AAOS normal values, Greene & Heckman 1994; CDC's Soucie et al. 2011 where stricter; `is_cut`), so
+# each exists in one place (red-team review of #608, 2026-11-30). That module is standard library only. G-13's seat
+# contact bound and the recorded clips beside them.
+sys.path.insert(0, str(ROOT / "tools" / "character_pipeline"))
+from mwcast.sit_gates import ROM_DEG as SIT_ROM_DEG  # noqa: E402
+from mwcast.sit_gates import is_cut  # noqa: E402
+
 SIT_SEAT_MM = 20.0
 SIT_CLIPS = ("SitDown", "SitIdle", "StandUp")
 # The 3D client's copy of the same table, which it reads to cut a seat for a body (PR S34-f §5.4): it must equal
@@ -586,21 +583,14 @@ def sit_failures(gates: object, bounds: Bounds | None = None) -> list[str]:
         if s.get("cut"):
             # a seat where the played clips would bend the hip past its range is `cut` for the body (PR S34-f §5.4,
             # coordinator decision (iii) of 2026-11-30): taken in one frame, no clip measured. Re-judged from the
-            # recorded numbers: the recorded flexion must pass SIT_ROM_DEG's hip flexion end.
+            # recorded numbers by `sit_gates.is_cut`: the recorded flexion must pass SIT_ROM_DEG's hip flexion end, or
+            # (D-s4-1, 2026-11-30) every recorded reach must lie below the seat.
             flex, height = s.get("seat_flexion_deg"), s.get("height_m")
-            if s.get("unreached"):
-                # D-s4-1 (2026-11-30): the legs reach the floor from neither set -- every recorded reach below the seat
-                reach = s.get("reach_m")
-                ok = (
-                    isinstance(reach, dict)
-                    and bool(reach)
-                    and isinstance(height, (int, float))
-                    and all(isinstance(r, (int, float)) and 0.0 <= r < height for r in cast(dict[str, object], reach).values())
-                )
-                if not ok:
-                    failures.append(f"CC-13 seat {height}: recorded cut by reach, but a set reaches it ({reach})")
+            if is_cut(s):
                 continue
-            if not (isinstance(flex, (int, float)) and flex > SIT_ROM_DEG["hip_flexion"][1]):
+            if s.get("unreached"):
+                failures.append(f"CC-13 seat {height}: recorded cut by reach, but a set reaches it ({s.get('reach_m')})")
+            else:
                 failures.append(
                     f"CC-13 seat {height}: recorded cut, but the hip flexion {flex} is not past "
                     f"{SIT_ROM_DEG['hip_flexion'][1]}"
