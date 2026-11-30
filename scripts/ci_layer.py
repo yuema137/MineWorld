@@ -63,6 +63,9 @@ LAYERS: dict[str, list[list[str]]] = {
         ["python3", "scripts/check_decision_ids.py"],
         ["python3", "scripts/check_ci_pins.py"],
         ["python3", "scripts/check_scratch.py", "scan"],
+        # No unresolved merge-conflict marker in a tracked text file (red-team HIGH-1 on #551).
+        ["python3", "scripts/check_conflict_markers.py", "--self-test"],
+        ["python3", "scripts/check_conflict_markers.py"],
         # AC-S26-9 (step-26 §5.5): no committed key, no secrets path in a runtime directory (S26-b1).
         ["python3", "scripts/check_secrets.py", "--self-test"],
         ["python3", "scripts/check_secrets.py", "scan"],
@@ -168,6 +171,7 @@ LAYERS: dict[str, list[list[str]]] = {
 # Layer 4, nightly (docs/DECISIONS.md ARC-83; .github/workflows/nightly.yml). None of these runs on a
 # pull request or in `core`; each writes its result to artifacts/nightly/ for the night's verdict.
 NIGHTLY_OUT = "artifacts/nightly"
+MEMORY_SCALE = "cognition/lm-controller/tests/test_memory_scale.py"
 LAYERS.update({
     # AC-8 at the long horizon on a native runner (macOS, Windows); the Linux legs record from the
     # runtime image instead (ARC-49's legs, the long profile).
@@ -190,10 +194,20 @@ LAYERS.update({
     ],
     # The memory scale gates (pr-s28g §5.5): 12 people and the tiled 100-person café, each for 300 days, through
     # the release binary (the gates set MINEWORLD_BIN to it) and the shipped memory code. `-m scale` replaces the
-    # member's `addopts` expression; the timings land in artifacts/nightly/timings-memory-scale.json.
-    "memory-scale": [
+    # member's `addopts` expression; the timings land in artifacts/nightly/timings-memory-scale.json. One layer
+    # per gate, each its own nightly job (ARC-83 note of 2026-11-30): together, the 100-person gate outran the
+    # job after the 12-person gate failed, and pytest never printed why.
+    "memory-scale-12": [
+        # Every `scale` test is named by exactly one of these layers: a new one is never skipped unseen.
+        ["python3", "scripts/check_scale_named.py"],
         ["cargo", "build", "--release", "--locked", "-p", "mineworld-cli"],
-        ["uv", "run", "--locked", "pytest", "cognition/lm-controller", "-m", "scale"],
+        ["uv", "run", "--locked", "pytest", f"{MEMORY_SCALE}::test_twelve_people_for_three_hundred_days", "-m", "scale"],
+        ["python3", "scripts/check_scratch.py", "left", "--target-dir", "target"],
+    ],
+    "memory-scale-100": [
+        ["cargo", "build", "--release", "--locked", "-p", "mineworld-cli"],
+        ["uv", "run", "--locked", "pytest", f"{MEMORY_SCALE}::test_a_hundred_people_for_three_hundred_days", "-m",
+         "scale"],
         ["python3", "scripts/check_scratch.py", "left", "--target-dir", "target"],
     ],
     # The unchanged default suite sampled twice more on this commit (flakes); every sample runs.
@@ -258,7 +272,12 @@ LAYERS.update({
         ["python3", "scripts/ci_godot.py", "slice", "--world=lakeside", "--geometry"],
         # S33-f (AC-f-2, AC-S33-3): every Lakeside sit point holds every body this checkout can build
         # within 20 mm of the drawn seat; bodies a checkout without LFS lacks are reported SKIP
-        ["python3", "scripts/ci_godot.py", "slice", "--world=lakeside", "--seat"],
+        ["python3", "scripts/ci_godot.py", "slice", "--world=lakeside", "--sit-points"],
+        # SJ C3: the world-agnostic join check (seated, a place disclosed, then leave; nothing submitted),
+        # self-hosted so CI needs no external server
+        ["python3", "scripts/ci_godot.py", "slice", "--world=market-town", "--join-check"],
+        # and its refusal path: a wrong invite exits 3 with a JOIN_REFUSED line and no invite in the output
+        ["python3", "scripts/ci_join_refusal.py"],
         # S33-i's agent + 3D observer pair is its own layer, `agent-observer`, so that Windows runs it too.
         # S15 12e: bodies in the 3D client (step-11 §22.4; the QE-9 requirement on 13c's clients job)
         ["python3", "scripts/ci_godot.py", "slice", "--world", "--geometry"],
@@ -312,7 +331,7 @@ LAYERS.update({
 # INCONCLUSIVE and one that ran and failed is FAIL (I-13c-3). Per-PR layers write nothing.
 NIGHTLY_LAYERS = {
     "parity-long", "stability", "core-repeat", "clients", "clients-probes", "agent-observer", "farfield-3d",
-    "memory-scale", "speech",
+    "memory-scale-12", "memory-scale-100", "speech",
 }
 
 # The Python workspace (sdk/python; DECISIONS.md DEP-26, ARC-48's note of 2026-10-08). Its tests never
@@ -323,9 +342,10 @@ NIGHTLY_LAYERS = {
 # The workspace's members (root pyproject.toml): the SDK (S10 P3), the cognition package (S10 P5a) and the
 # agent player library (S27-c).
 PYTHON_MEMBERS = ["sdk/python", "cognition/lm-controller", "clients/agent"]
-# The onboarding harness (S25 PR 25f, tools/onboarding/PROTOCOL.md §9): standard-library scripts, not a workspace
-# member (no dependency, nothing in uv.lock), held to the same static checks; its tests run with the workspace's
-# pytest. Its own tests never start an agent or call a model (INV-S25-6).
+# The onboarding harness (S25 PR 25f, tools/onboarding/PROTOCOL.md §9): scripts run by path, and since ON-b
+# (Q-OB-10) a workspace member that is not a package, whose only dependencies are the scripted seat's (mineworld-agent's
+# Player and mineworld-sdk; never `mcp`, INV-S27-9); held to the same static checks; its tests run with the workspace's pytest. Its own tests
+# never start an agent or call a model (INV-S25-6); its real_binary tests start the real server and the real adapter.
 # The world tiler (pr-s28g §5.2) joins them: one script over PyYAML (the root dev group) and its tests.
 PYTHON_TOOLS = ["tools/onboarding", "tools/worldgen"]
 PYTHON_STATIC: list[list[str]] = [
@@ -429,7 +449,7 @@ LAYERS["python-smoke"] = [
 COMMAND_ENVIRONMENT = {"PYRIGHT_PYTHON_GLOBAL_NODE": "0", "PYRIGHT_PYTHON_IGNORE_WARNINGS": "1"}
 
 # Layers whose disk use is worth recording (step-14 A13-3: free disk and the size of target/).
-MEASURES_DISK = {"core", "parity-long", "stability", "core-repeat", "memory-scale"}
+MEASURES_DISK = {"core", "parity-long", "stability", "core-repeat", "memory-scale-12", "memory-scale-100"}
 
 ENVIRONMENT: list[list[str]] = [
     ["rustc", "-V"],
@@ -611,15 +631,23 @@ def is_test(command: list[str]) -> bool:
 
 
 def stream(command: list[str]) -> tuple[int, list[str]]:
-    """Echo output as it arrives; retain only failure/status lines for diagnostics."""
+    """Echo output as it arrives; retain only failure/status lines for diagnostics.
+
+    The output is read as bytes and echoed unchanged, and decoded as UTF-8 (undecodable bytes replaced)
+    only to match the lines kept: a text pipe would decode with the locale's code page, cp1252 on the
+    Windows runners, and a test printing Chinese stopped the whole layer with UnicodeDecodeError
+    (nightly 46296821527, clients-windows). `ci_repeat.py` reads its command the same way."""
     process = subprocess.Popen(
         resolved(command), cwd=ROOT, env={**os.environ, **COMMAND_ENVIRONMENT},
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
     )
     lines: list[str] = []
     assert process.stdout is not None
-    for line in process.stdout:
-        print(line, end="", flush=True)
+    for raw in process.stdout:
+        sys.stdout.flush()
+        sys.stdout.buffer.write(raw)
+        sys.stdout.buffer.flush()
+        line = raw.decode("utf-8", errors="replace")
         clean = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", line).rstrip("\r\n")
         if CARGO_RUNNING.match(clean) or TEST_FAILED.match(clean) or NEXTEST_FAILED.match(clean):
             lines.append(clean)

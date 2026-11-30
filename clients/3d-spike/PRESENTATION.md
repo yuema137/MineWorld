@@ -63,6 +63,19 @@ furnishing bindings (§5) and, for a world drawn from data, its depiction file
 (`depictions/<world-key>.yaml`, §7; `ARC-177`) and the place assets it places (`assets/places/`, §8; loaded
 from 16f-d2), and a world's sit-point depictions (`sit_points/<world-key>.yaml`, §10; `ARC-145`).
 
+**A world's chosen far field (`--far-field=<pack-dir>`, `ARC-376`).** A world this pack does not present
+gets its far field from a setting its author chose: `mineworld far-field <world> --setting <s> --into <dir>`
+writes `<dir>/3D`, a minimal Presentation Pack holding `far_field/<world-key>.yaml` (`MODULE_SPEC.md`
+§6.1.1, "Settings"). With `--far-field=<dir>/3D` (absolute, or relative to the repository root when Godot is
+started directly) the slice reads the far field from that pack **instead of** the presentation pack, by the
+same loader and codes; the depiction, cast, furnishings and everything else still come from the presentation
+pack. `mineworld-slice` resolves a relative `--far-field` against the folder it was started in, refuses a
+missing directory before Godot starts (exit 2) and passes the absolute path on. The probes' override
+`--slice-far-field-file=<path>` keeps precedence. `./mineworld-slice --farfield-shots=plain` renders the
+world-independent far-field shots (`SlicePlainDepiction.SHOT_SET`: four views from the origin's eye, one from
+40 m above, and an ID-colour frame of each eye-level view) for any world, so a setting and the world it came
+from are compared from the same eyes.
+
 ## 2. `characters/cast.yaml`
 
 YAML's JSON-compatible subset: one JSON object, no comments (`DEP-16`). Godot's built-in `JSON` parser

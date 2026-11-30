@@ -258,6 +258,50 @@ fn described_identity(identity: &Identity, origin: &Origin) -> String {
     out
 }
 
+/// A Presentation Pack's content, after its package fields: its style manifest, then a far field per
+/// presented world, then its optional shells, place assets and depictions. `packs validate` runs it, and
+/// `mineworld far-field` runs it on the packs it writes (`ARC-376`), so both judge a pack alike.
+pub(crate) fn presentation_content(dir: &Path, pack: &str) -> Result<(), String> {
+    let dimensions = check_style_manifest(dir).map_err(refused)?;
+    // Every Presentation Pack carries a far field per presented world, each file checked against the
+    // sections its dimensions require (MODULE_SPEC §6.1.1, ARC-102).
+    if !dir.join(far_field::FAR_FIELD_DIR).is_dir() {
+        return Err(refused(PackageError::FarFieldMissing {
+            pack: pack.to_owned(),
+            scope: far_field::NO_DIRECTORY.to_owned(),
+        }));
+    }
+    far_field::check_pack(dir, &dimensions).map_err(refused)?;
+    // A 3D pack's optional place shells (`places/shells.yaml`, ARC-52).
+    shells::check_pack(dir).map_err(refused)?;
+    // A 3D pack's place assets, each a .glb with its asset.yaml (PACKAGE_FORMAT §3, 16f-d1), before the
+    // depiction files that place them.
+    place_asset::check_pack(dir).map_err(refused)?;
+    // A 3D pack may carry depiction files; each is checked when the folder exists (MODULE_SPEC §6.1.2,
+    // ARC-177).
+    depiction::check_pack(dir).map_err(refused)?;
+    Ok(())
+}
+
+/// A Presentation Pack's package fields, all required, judged by the default licence policy and its own
+/// framework range, then its content ([`presentation_content`]): what `packs validate` checks of a pack
+/// that is not a World Pack or an Entity Pack.
+pub(crate) fn presentation_pack(dir: &Path) -> Result<(), String> {
+    let identity = read_pack_file(dir).map_err(refused)?;
+    LicencePolicy::default()
+        .judge(identity.id.as_str(), &identity.license)
+        .map_err(refused)?;
+    identity.require_framework().map_err(refused)?;
+    if identity.kind != PackType::PresentationPack {
+        return Err(format!(
+            "[mineworld] {} is a {}, not a presentation-pack",
+            dir.display(),
+            identity.kind
+        ));
+    }
+    presentation_content(dir, identity.id.as_str())
+}
+
 /// `mineworld packs validate <directory>`: one data pack, its package fields all required, its licence
 /// judged by the default policy (a World Pack's by its own, ARC-55 note), then its content — a world read (its requirements resolved in the
 /// roots) and loaded as `validate` does; a presentation pack's style manifest.
@@ -293,25 +337,7 @@ pub fn validate(dir: &Path, roots: &PackRoots) -> Result<(), String> {
                 // An Entity Pack's kinds, read against this build's whole installed set (ARC-71).
                 PackType::EntityPack => Some(validate_entity_pack(dir).map_err(described)?),
                 _ => {
-                    let dimensions = check_style_manifest(dir).map_err(refused)?;
-                    // Every Presentation Pack carries a far field per presented world, each file
-                    // checked against the sections its dimensions require (MODULE_SPEC §6.1.1,
-                    // ARC-102).
-                    if !dir.join(far_field::FAR_FIELD_DIR).is_dir() {
-                        return Err(refused(PackageError::FarFieldMissing {
-                            pack: identity.id.to_string(),
-                            scope: far_field::NO_DIRECTORY.to_owned(),
-                        }));
-                    }
-                    far_field::check_pack(dir, &dimensions).map_err(refused)?;
-                    // A 3D pack's optional place shells (`places/shells.yaml`, ARC-52).
-                    shells::check_pack(dir).map_err(refused)?;
-                    // A 3D pack's place assets, each a .glb with its asset.yaml (PACKAGE_FORMAT §3,
-                    // 16f-d1), before the depiction files that place them.
-                    place_asset::check_pack(dir).map_err(refused)?;
-                    // A 3D pack may carry depiction files; each is checked when the folder exists
-                    // (MODULE_SPEC §6.1.2, ARC-177).
-                    depiction::check_pack(dir).map_err(refused)?;
+                    presentation_content(dir, identity.id.as_str())?;
                     None
                 }
             };

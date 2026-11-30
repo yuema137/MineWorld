@@ -64,6 +64,9 @@ mineworld-sdk = { workspace = true }
 dev = [
     "pytest>=8.4",
     "pytest-socket>=0.8,<0.9",
+    # Test-side process inspection only (a child's liveness, zombies included), never imported by the package
+    # (DEP-165).
+    "psutil>=7.1,<8",
     "ruff>=0.16",
     "pyright[nodejs]>=1.1.414",
 ]

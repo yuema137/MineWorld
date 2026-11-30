@@ -48,6 +48,9 @@ First pre-alpha. Packaged clients for macOS, Windows and Linux are not yet publi
 
 ### Fixed
 
+- A person shoved into a narrow gap (a desk 600 mm from a wall) is no longer stuck there unable to walk anywhere: a
+  shove now lands its target only where a walk can start, shortening the shove or not moving them otherwise (bodies
+  v10; ARC-330 note of 2026-11-29). Saves from before do not load.
 - `uv sync` in a fresh clone no longer picks Python 3.15, for which `python-fcl` ships no build: the Python
   packages now require Python 3.12 to 3.14. Guide chapter 01 now gives the install commands for
   Git LFS and Rust and names the C compiler a build needs; the server lines shown in chapters 06 and 14 match the

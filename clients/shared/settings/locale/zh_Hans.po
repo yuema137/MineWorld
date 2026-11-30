@@ -162,6 +162,90 @@ msgstr "服务器没有及时回应。"
 msgid "ui.world.error.unreachable"
 msgstr "无法连接服务器。"
 
+msgid "ui.world.error.advance_in_progress"
+msgstr "正在快进夜晚，请在结束后再试。"
+
+msgid "ui.world.night"
+msgstr "夜晚"
+
+msgid "ui.night.no_admin"
+msgstr "本游戏无法快进：夜晚按平常的速度过去。"
+
+msgid "ui.night.asking"
+msgstr "正在请求世界快进夜晚…"
+
+msgid "ui.night.running"
+msgstr "正在快进夜晚…"
+
+msgid "ui.night.hint"
+msgstr "正在快进夜晚。在你的菜单（B）中起床；在 设置 › 世界 中停止快进。"
+
+msgid "ui.night.ended.woke"
+msgstr "夜晚过去了。"
+
+msgid "ui.night.ended.cancelled"
+msgstr "已停止快进。你仍在睡觉。"
+
+msgid "ui.night.ended.disconnected"
+msgstr "快进已停止：连接中断。"
+
+msgid "ui.night.ended.disconnected.lagged"
+msgstr "快进已停止：本游戏跟不上世界。"
+
+msgid "ui.night.ended.stopped"
+msgstr "快进已停止：世界正在停止。"
+
+msgid "ui.night.ended.interrupted"
+msgstr "世界关闭时快进被中断。"
+
+msgid "ui.night.ended.failed"
+msgstr "快进失败：世界无法保存。"
+
+msgid "ui.night.unavailable.not_solo"
+msgstr "只有单人世界可以快进：夜晚按平常的速度过去。"
+
+msgid "ui.night.unavailable.seat_mismatch"
+msgstr "无法快进：本游戏没有占用你的席位。"
+
+msgid "ui.night.unavailable.other_controller_connected"
+msgstr "无法快进：另有控制者已连接。夜晚按平常的速度过去。"
+
+msgid "ui.night.unavailable.paused"
+msgstr "世界暂停时无法快进。"
+
+msgid "ui.night.unavailable.not_asleep"
+msgstr "无法快进：你没有在睡觉。"
+
+msgid "ui.night.unavailable.busy"
+msgstr "无法快进：另一个快进正在进行。"
+
+msgid "ui.night.unavailable.unknown_adapter"
+msgstr "这个世界无法快进。"
+
+msgid "ui.night.unavailable.operation_conflict"
+msgstr "快进被拒绝：该请求已被使用。"
+
+msgid "ui.night.unavailable.advance_in_progress"
+msgstr "正在快进夜晚。"
+
+msgid "ui.night.unavailable.unknown_operation"
+msgstr "世界没有这次快进的记录。"
+
+msgid "ui.night.unavailable.unauthorized"
+msgstr "无法快进：主机令牌被拒绝。"
+
+msgid "ui.night.unavailable.malformed"
+msgstr "无法快进：服务器无法理解请求。"
+
+msgid "ui.night.unavailable.world_stopped"
+msgstr "无法快进：世界已停止。"
+
+msgid "ui.night.unavailable.timeout"
+msgstr "快进：服务器没有及时回应。"
+
+msgid "ui.night.unavailable.unreachable"
+msgstr "快进：无法连接服务器。"
+
 msgid "ui.settings.keep_running"
 msgstr "关闭游戏时"
 
@@ -646,6 +730,12 @@ msgstr "起床"
 msgid "action.wake.done"
 msgstr "你醒了"
 
+msgid "action.sleep-until"
+msgstr "睡到早上"
+
+msgid "action.sleep-until.done"
+msgstr "你睡下了，直到早上"
+
 msgid "action.penalize"
 msgstr "处罚{target}"
 
@@ -808,6 +898,9 @@ msgstr "无法恢复会话"
 msgid "reason.paused"
 msgstr "世界已暂停"
 
+msgid "reason.advance_in_progress"
+msgstr "正在快进夜晚"
+
 msgid "reason.cursor_unavailable"
 msgstr "无法从该进度继续"
 
@@ -905,6 +998,9 @@ msgstr "自 {since} 起在睡"
 
 msgid "ui.button.wake"
 msgstr "起床…"
+
+msgid "ui.button.stop_advance"
+msgstr "停止快进"
 
 msgid "ui.row.agenda-next"
 msgstr "接下来：{from}，{label}，在{place}"
