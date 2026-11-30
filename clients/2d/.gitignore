@@ -22,6 +22,8 @@ shots/social-cafe/*
 shots/lakeside/*
 !shots/lakeside/farfield/
 !shots/lakeside/station/
+# S33-h: Lakeside's village drawn by its own façades (the lane, the square, the shore, the pier; en and zh_Hans)
+!shots/lakeside/village/
 !shots/bodies-yard/
 shots/bodies-yard/*
 !shots/bodies-yard/farfield/
