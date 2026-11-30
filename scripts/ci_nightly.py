@@ -637,7 +637,20 @@ def self_test_layout() -> list[tuple[str, bool]]:
         (nested / "nightly-stability-mac" / "verdict-stability-mac.txt").write_text("verdict PASS\n", encoding="utf-8")
         nested_rows = {row.job: row for row in classify_jobs({}, ["stability"], nested)}
         flat_bench = benchmark_section(flat)
+        # A flat repeat sample (not named after its job) is read for its own shard only: the root holds
+        # repeat-linux-1's verdict, so the other OSes' shards find nothing (#647 review).
+        repeat = Path(scratch) / "repeat"
+        repeat.mkdir()
+        (repeat / "verdict-repeat-linux-1.txt").write_text("verdict PASS\n", encoding="utf-8")
+        (repeat / "repeat.txt").write_text(
+            "run nightly-1 status 0 seconds 1.0 ran yes scratch clean\n", encoding="utf-8"
+        )
+        flakes = flake_section(repeat, {})
         return [
+            ("a flat repeat sample is read for its own OS",
+             any(line.startswith("- **repeat-linux**: none (1 samples") for line in flakes)),
+            ("a flat repeat sample is not read for another OS",
+             not any(line.startswith(("- **repeat-mac**", "- **repeat-windows**")) for line in flakes)),
             ("a single artifact extracted flat is read: its verdict is PASS", rows["stability-mac"].verdict == "PASS"),
             ("the flat artifact is not read as another job's",
              rows["stability-linux"].verdict == "INCONCLUSIVE"
