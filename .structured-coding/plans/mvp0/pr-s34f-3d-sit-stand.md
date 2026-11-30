@@ -1005,4 +1005,5 @@ Run logs: `mineworld-worktrees/_scratch/s34f/` (`k22`, `ksweep1`…`ksweep5`, `k
   scripted `--sit` run (AC-34f-1) needs a person who really sits on a server. NPCs do not sit on main (S34-d1 is
   unmerged), so the script must seat a second client over HTTP, or wait for S34-d1. (6) C5, C8 (S34-e's 2D frame is
   on main via #544), C9.
+- Pushed head with the C7 runs recorded: `c77b0301`. PR #608 body updated. Build cache (`target/`) removed.
 
