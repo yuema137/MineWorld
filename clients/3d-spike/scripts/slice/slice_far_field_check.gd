@@ -44,6 +44,23 @@ const SECTOR_NAMES := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 const SHOT_SIZE := Vector2i(1600, 900)
 const SHOT_SAVE := Vector2i(960, 540)
 const SHOT_QUALITY := 0.85
+## WHEN A VIEW IS SAVED (issue #514). Godot (4.4+) compiles the specialised render pipelines a view first
+## needs in the background and draws with fallbacks meanwhile; meshes built at run time, which the engine
+## did not see at load, are not precompiled. Until those compilations land the frame is not the picture:
+## on `main @ 64557fc1` (the café built by script) the first view, ff_1, came out with the street furniture
+## west of the café nearly black (foreground luminance 0.008 against 0.201) for 1 to 4 drawn frames, and it
+## turned right as the specialisation counter rose (140 or 165 -> 189). The shots took the first frame, so
+## ff_1 alone, and only on some runs, carried that false shade: F-d2-6's "too dark tree shade", measured
+## against such a capture. So `shots` draws every view once first (the warm-up starts those compilations),
+## then saves each view once two consecutive frames agree to SETTLED_PSNR_DB with no pipeline compiled
+## between them. It fails closed: a view that does not settle within SETTLE_MAX_FRAMES, or during whose
+## taking any pipeline compiled (a pending compilation draws the same fallback in two frames, so "agree"
+## alone could settle on it), is taken again; after SHOT_ATTEMPTS the run stops `INCONCLUSIVE` with exit
+## 3 and no shot is written (the previous set stays whole). 50 dB is below JPEG q85's own noise, so a
+## settled frame saves the same JPEG as any later one.
+const SETTLED_PSNR_DB := 50.0
+const SETTLE_MAX_FRAMES := 60
+const SHOT_ATTEMPTS := 2
 ## The flag that renders the world-independent shot set instead of the depiction's (ON-c1 §4.5).
 const PLAIN_SET_FLAG := "--slice-farfield-shots-set=plain"
 
@@ -123,23 +140,56 @@ func shots() -> void:
 	var dir := "res://shots/%s/%s" % [probe.slice.far_field.path.get_file().get_basename(),
 		"farfield-plain" if plain else "farfield"]
 	DirAccess.make_dir_recursive_absolute(dir)
-	var listed: Array = SlicePlainDepiction.SHOT_SET if plain \
+	var views: Array = SlicePlainDepiction.SHOT_SET if plain \
 		else SliceWorlds.current.viewpoints().get("farfield_shots", [])
-	for s in listed:
-		await _save_shot(dir, s[0], s[1], float(s[2]), float(s[3]), "S")
+	var before_warm := _pipeline_compilations()
+	for s in views:
+		await _render(s[1], float(s[2]), float(s[3]), "S")
+	print("[farfield] warm-up: %d pipeline compilations" % (_pipeline_compilations() - before_warm))
+	# Every view is held until all have settled, then all are written: a stopped run leaves the previous
+	# set whole, never a mix of old and new shots.
+	var taken: Array[Image] = []
+	for s in views:
+		var img: Image = null
+		for attempt in SHOT_ATTEMPTS:
+			var before := _pipeline_compilations()
+			img = await _settled(await _render(s[1], float(s[2]), float(s[3]), "S"), s[0])
+			var late := _pipeline_compilations() - before
+			if img != null and late == 0:
+				break
+			print("[farfield] shot %s attempt %d: %s" % [s[0], attempt + 1,
+				"not settled after %d frames" % SETTLE_MAX_FRAMES if img == null
+				else "%d pipeline compilations while it was taken" % late])
+			img = null
+		if img == null:
+			# Fail closed: a fallback frame is never saved as a regression view (#514).
+			print("INCONCLUSIVE far-field shot %s not settled in %d attempts; no shot saved, the run stops"
+				% [s[0], SHOT_ATTEMPTS])
+			_teardown()
+			probe.get_tree().quit(3)
+			# The quit takes effect at the end of this frame; nothing after it runs.
+			await probe.get_tree().process_frame
+			return
+		img.resize(SHOT_SAVE.x, SHOT_SAVE.y, Image.INTERPOLATE_LANCZOS)
+		taken.append(img)
+	for i in views.size():
+		var s: Array = views[i]
+		taken[i].save_jpg("%s/%s.jpg" % [dir, s[0]], SHOT_QUALITY)
 		print("farfield shot %-22s at %s yaw %.0f pitch %.0f" % [s[0], s[1], s[2], s[3]])
 	if plain:
 		var ids := SliceFarFieldIds.new(probe.slice.far_field)
 		var undo := _id_state_on(ids)
-		for s in listed:
+		# review evidence only (no regression view is judged from them): taken once each, after every view
+		# above was drawn and settled, so the pipelines they share are already compiled
+		for s in views:
 			if float(s[3]) >= 0.0:
 				await _save_shot(dir, "%s_id" % s[0], s[1], float(s[2]), float(s[3]), "I")
 		undo.call()
 	_teardown()
 
 
-## One regression view, saved as `<dir>/<name>.jpg` (not `_shot`: `SliceLandmarkCheck`, a subclass, owns
-## that name).
+## One review frame (the plain set's ID frames), saved as `<dir>/<name>.jpg` (not `_shot`:
+## `SliceLandmarkCheck`, a subclass, owns that name).
 func _save_shot(dir: String, name: String, pos: Vector3, yaw: float, pitch: float, mode: String) -> void:
 	var img := await _render(pos, yaw, pitch, mode)
 	img.resize(SHOT_SAVE.x, SHOT_SAVE.y, Image.INTERPOLATE_LANCZOS)
@@ -235,6 +285,40 @@ func _render(pos: Vector3, yaw_deg: float, pitch_deg: float, mode: String) -> Im
 	var img := _sv.get_texture().get_image()
 	img.convert(Image.FORMAT_RGB8)
 	return img
+
+
+## The view `first` was drawn from, once it stops changing: draws on until two consecutive frames agree
+## to SETTLED_PSNR_DB with no pipeline compiled between them (see SETTLED_PSNR_DB), at most
+## SETTLE_MAX_FRAMES more, and returns the last; null when it did not settle.
+func _settled(first: Image, view_id: String) -> Image:
+	var img := first
+	img.convert(Image.FORMAT_RGB8)
+	var compiled := _pipeline_compilations()
+	for i in SETTLE_MAX_FRAMES:
+		await _drawn()
+		var next := _sv.get_texture().get_image()
+		next.convert(Image.FORMAT_RGB8)
+		var psnr: float = next.compute_image_metrics(img, false).get("peak_snr", 0.0)
+		var now := _pipeline_compilations()
+		img = next
+		var quiet := now == compiled
+		compiled = now
+		if psnr >= SETTLED_PSNR_DB and quiet:
+			print("[farfield] shot %s settled after %d more frames" % [view_id, i + 1])
+			return img
+	return null
+
+
+## Every render pipeline compiled so far, of all kinds (Godot's pipeline-compilation monitors).
+static func _pipeline_compilations() -> int:
+	var total := 0
+	for kind in [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS,
+			RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH,
+			RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE,
+			RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW,
+			RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION]:
+		total += RenderingServer.get_rendering_info(kind)
+	return total
 
 
 ## Waits for the next drawn frame, or stops the run with `INCONCLUSIVE window not drawing` when the window
