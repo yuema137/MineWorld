@@ -447,6 +447,10 @@ LAYERS["removability"] = [
     [sys.executable, "scripts/ci_removability.py", "--target", "3d", "--no-godot"],
     [sys.executable, "scripts/ci_removability.py"],
 ]
+# Each target on its own, so CI runs them as separate sharded jobs (#610: both serially outran 75 minutes);
+# `--shard K/N` is passed through to ci_removability.py.
+LAYERS["removability-3d"] = [LAYERS["removability"][0]]
+LAYERS["removability-lm"] = [LAYERS["removability"][1]]
 # No Rust build: the tests that need the binary — the SDK's real_server tests and the cognition
 # package's real_binary AC-10 scenario (pr-s10-p4 §5.10) — are deselected by name, visibly, here and
 # nowhere else. A `-m` on the command line replaces the member's `addopts` `-m "not live_model"` rather
@@ -600,7 +604,9 @@ def result(layer: str, line: str) -> None:
 # (ARC-149): shard K builds its targets, then samples its tests twice through ci_repeat.py.
 # `clients` shards its Godot test targets by ci_godot.py's GODOT_WEIGHTS (the nightly's Linux jobs, which
 # outran 75 minutes unsharded beside the probes); its build, coverage and scratch checks run in every shard.
-SHARDABLE = {"core", "core-repeat", "clients"}
+# `removability-3d` and `removability-lm` pass the shard to ci_removability.py, which runs `core`'s partition of
+# the workspace's tests in its copy (#610).
+SHARDABLE = {"core", "core-repeat", "clients", "removability-3d", "removability-lm"}
 GODOT_TESTS_COMMAND = ["python3", "scripts/ci_godot.py", "tests"]
 
 
@@ -634,6 +640,8 @@ def commands_of(layer: str, shard: str | None, archive: Path | None = None, sele
     if layer == "clients":
         return [[*command, "--shard", shard] if command == GODOT_TESTS_COMMAND else command
                 for command in LAYERS[layer]]
+    if layer in ("removability-3d", "removability-lm"):
+        return [[*command, "--shard", shard] for command in LAYERS[layer]]
     runner = "cargo" if layer == "core-repeat" else "nextest"
     source = archive if layer == "core" else None
     units = ci_archive.verify(source)["units"] if source is not None else None

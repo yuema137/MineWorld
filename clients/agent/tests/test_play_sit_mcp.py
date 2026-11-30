@@ -340,38 +340,54 @@ async def play(start: Start, world: Path, tmp_path: Path) -> None:
                 resident_here, patience=RESIDENT_PATIENCE, what="a resident came to the place"
             )
 
-            # Steps 2-3: the agent picks a sit point by the dated rule, among those with a neighbour within reach
-            # (so the second seat can take the neighbour next to it), and walks to it: its offer is available.
+            # Steps 2-3: the agent picks a sit point by the dated rule, among those with a free neighbour within
+            # reach (so the second seat can take the neighbour next to it), and walks to it: its offer is available.
             def with_neighbour(view: Json) -> Json | None:
-                return choose(view, lambda point: bool(neighbours(view, point)))
-
-            reached = await come_to(a, transcript, ha, with_neighbour)
-            assert reached is not None, "the agent reached no sit point with a neighbour"
-            chosen = reached[0]
+                offers = sit_offers(view)
+                return choose(
+                    view,
+                    lambda point: any(
+                        reachable(offers.get(n["point"])) for n in neighbours(view, point)
+                    ),
+                )
 
             # Adversary (b): the second seat takes a neighbour of the agent's sit point. The agent, within reach of
             # it, is told by the server that it is taken; attempting it is refused, and the agent is not moved.
             # Which neighbour is read from the live state: residents walk to seats round the agent and may have
             # nudged it (`gave-way`) since it arrived, so the neighbour is one within reach of where the agent
-            # stands now, nearest first, not only of its sit point.
-            here = {"position": (await observe(a, transcript, ha))["me"]["position"]}
+            # stands now, nearest first, not only of its sit point. Residents also sit (the rest band, S34-d1):
+            # one may take the agent's only free neighbour while the second seat sets off (macOS CI, lakeside's
+            # long table, scratch run 46449623778). The agent then walks to another sit point with a free
+            # neighbour, at most `CHOICES` times; each pair is the same scenario, so nothing is relaxed.
+            pair: tuple[Json, Json, tuple[Json, Json, Json]] | None = None
+            for _ in range(CHOICES):
+                reached = await come_to(a, transcript, ha, with_neighbour)
+                assert reached is not None, "the agent reached no sit point with a free neighbour"
+                chosen = reached[0]
+                here = {"position": (await observe(a, transcript, ha))["me"]["position"]}
 
-            def a_neighbour(view: Json) -> Json | None:
-                near_me = sorted(
-                    (
-                        p
-                        for p in neighbours(view, chosen)
-                        if apart(here, p) <= NEIGHBOUR_MM**2
-                        and reachable(sit_offers(view).get(p["point"]))
-                    ),
-                    key=lambda p: apart(here, p),
-                )
-                return near_me[0] if near_me else None
+                def a_neighbour(
+                    view: Json, chosen: Json = chosen, here: Json = here
+                ) -> Json | None:
+                    near_me = sorted(
+                        (
+                            p
+                            for p in neighbours(view, chosen)
+                            if apart(here, p) <= NEIGHBOUR_MM**2
+                            and reachable(sit_offers(view).get(p["point"]))
+                        ),
+                        key=lambda p: apart(here, p),
+                    )
+                    return near_me[0] if near_me else None
 
-            taken = await come_to(b, transcript, hb, a_neighbour)
-            assert taken is not None, (
-                f"the second seat could take no neighbour of the agent's sit point within reach of {here}"
+                taken = await come_to(b, transcript, hb, a_neighbour)
+                if taken is not None:
+                    pair = (chosen, here, taken)
+                    break
+            assert pair is not None, (
+                f"in {CHOICES} sit points, the second seat could take no neighbour of the agent's within reach"
             )
+            chosen, here, taken = pair
             done = await attempt(b, transcript, hb, taken[1], taken[2])
             assert done["outcome"]["kind"] == "accepted", done["outcome"]
             # Read live again: a nudge while the second seat walked may have moved the agent out of reach. Then,
