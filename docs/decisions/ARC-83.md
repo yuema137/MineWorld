@@ -123,3 +123,25 @@ with `ci_parity.py baseline`.
   minutes and must shrink to Linux-only and weekly.
 - GitHub disables a schedule after 60 days without repository activity; `MVP_STATUS.md`'s S13 row names
   the nightly, so a silent stop shows as a stale date.
+
+## ARC-83 note — one memory-scale job per gate (2026-11-30)
+
+- **Why.** Every `memory-scale-*` job was cancelled at its 240-minute cap in nightlies 46174840614 and
+  46296821527, so the gates never reached a verdict. In 46296821527 one pytest run held both gates (pr-s28g §5.5).
+  `test_twelve_people_for_three_hundred_days` reported FAILED after 57 min on Linux, 65 min on macOS and 46 min on
+  Windows. `test_a_hundred_people_for_three_hundred_days` then ran until the cap. pytest prints a failure's
+  reason only at the end of the session, so the night never said which S-n check the 12-person gate broke.
+- **Change.** `ci_layer.py` has the layers `memory-scale-12` and `memory-scale-100`, one gate each (the test's
+  node id, still `-m scale`). The nightly runs `memory-scale-12-<os>` (120 min) and `memory-scale-100-<os>`
+  (240 min, as QS28g-2 set) on Linux, macOS and Windows. Both stay in the `memory-scale` group. The native jobs
+  share one Cargo cache (`cache: memory-scale`).
+- **Measured.** 12-person gate (`timings-memory-scale.json`, 46296821527):
+  - Linux: run 220 s, absorb 1697 s, rebuild 1473 s, 6.0 M facts.
+  - macOS: run 286 s, absorb 1801 s, rebuild 1782 s.
+- **Open: the 100-person gate on Linux does not fit 240 min.** QS28g-2 puts all 100 seats in one home on Linux,
+  and one process absorbs that home. The 12-person absorb ran at about 3 500 facts/s, and 100 people hold about
+  8.3 times the facts. The absorb alone is therefore about 3.3 h, plus the run and the rebuilds. In 46296821527
+  the gate ran 178 min on Linux without finishing. That is a question for the pr-s28g owner and the operator
+  (per-block homes on Linux, a longer job, or a smaller horizon), and this note does not decide it.
+  On Windows (per-block homes, parallel workers) the 100-person gate finished in about 3 h on 2026-10-28
+  (40728302629). It failed there on the harness's `GetProcessMemoryInfo` argument types, which #633 fixes.

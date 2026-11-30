@@ -59,9 +59,10 @@ JOBS = (
     ("farfield-windows", "clients"), ("speech-linux", "clients"),
     ("repeat-linux", "repeat"), ("repeat-mac", "repeat"),
     ("repeat-windows-1", "repeat"), ("repeat-windows-2", "repeat"),
-    # pr-s28g: the memory scale gates, 12 and 100 people for 300 days.
-    ("memory-scale-linux", "memory-scale"), ("memory-scale-mac", "memory-scale"),
-    ("memory-scale-windows", "memory-scale"),
+    # pr-s28g: the memory scale gates, 12 and 100 people for 300 days, one job per gate and OS (ARC-83 note of
+    # 2026-11-30).
+    *((f"memory-scale-{gate}-{os_name}", "memory-scale") for os_name in ("linux", "mac", "windows")
+      for gate in ("12", "100")),
 )
 # The flake samples of one OS: the nightly's repeat job (or its shards, which together run the whole suite,
 # ARC-149), and `main`'s push run's job of the same suite.
