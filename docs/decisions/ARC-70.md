@@ -57,3 +57,5 @@ readable form; a raw key is never shown. World content, stdout logs and evidence
 translated. `words.gd` keeps its API and delegates loading and the fallback to
 `clients/shared/settings/text.gd`. The translation comparison above is confirmed for both clients by
 step-20 §4.1.
+
+*Note 2026-11-28 (S30-k1, `ARC-129`).* World text a server renders is never translated by a client: where a block offers several server-rendered forms (attribute text, schema 3), the client selects one by the player's language setting, and none of it passes through `tr()`. Message keys and gettext remain the mechanism for UI text only.
