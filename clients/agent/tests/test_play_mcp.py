@@ -552,6 +552,7 @@ async def play(town: Server, tmp_path: Path, launch: Launch) -> None:
                 )
                 answered[:] = [said]
                 outcome = said["outcome"]
+                print(f"SCRATCH step 10 said to {offer['target']}: {outcome}", file=sys.stderr)
                 return not (
                     outcome["kind"] == "rejected" and outcome.get("reason") == "too_far_away"
                 )

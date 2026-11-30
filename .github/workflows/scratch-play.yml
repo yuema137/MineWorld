@@ -1,0 +1,24 @@
+name: scratch-play
+on:
+  push:
+    branches: [scratch/playmcp-linux]
+permissions:
+  contents: read
+jobs:
+  play:
+    name: play (${{ matrix.variant }}, ${{ matrix.copy }})
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [playbase, playfix]
+        copy: [1, 2, 3, 4]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/layer
+        with:
+          layer: ${{ matrix.variant }}

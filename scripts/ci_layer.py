@@ -386,6 +386,15 @@ CAST_DIRECTOR_CHECK = [
 # lint or type error blocks a merge like a Rust one. The `python` layers keep them too, so that they are
 # also judged on Windows and macOS, where `fast` does not run (D-P3-11, AP-12).
 LAYERS["fast"] += PYTHON_STATIC
+# Scratch only (test_play_mcp too_far_away on Linux): the unfixed script and the fixed one, five times each.
+_PLAY = ["uv", "run", "--locked", "pytest", "-q", "-rA", "-s"]
+LAYERS["playbase"] = [["cargo", "build", "-p", "mineworld-cli"]] + [
+    [*_PLAY, "clients/agent/tests/test_play_base.py"] for _ in range(5)
+]
+LAYERS["playfix"] = [["cargo", "build", "-p", "mineworld-cli"]] + [
+    [*_PLAY, "clients/agent/tests/test_play_mcp.py", "clients/agent/tests/test_play_http.py"]
+    for _ in range(5)
+]
 LAYERS["python"] = [
     *PYTHON_STATIC,
     # The real_server tests start the real binary; they fail, never skip, without it (D-P3-10).
