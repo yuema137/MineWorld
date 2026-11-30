@@ -811,6 +811,28 @@ Baselines: `scripts/baselines.txt` `[world market-town]` and `[world social-cafe
   authored group its own new name (`renamed-gNN` by first appearance), so distinct groups stay distinct.
 - **LOW-4.** Existing oversized functions (`paced.rs` `decide`, `options.rs` `choices`): no action here.
 
+#### After PDN #588 (place names): merged, re-measured, baselines re-recorded (2026-11-29)
+
+Merged origin/main twice (c8bc56a2 after #588; c0477379 at ef370b48, docs only). The merge with #588 took
+main's `scripts/baselines.txt`, which dropped this PR's earlier `reason S34-d1 #551` lines, so all three posture
+worlds are re-recorded here. Local, Darwin/arm64, each heavy job through `cast-slots/with-slot.sh`
+(CAST_PRIORITY=1):
+
+- `cargo test -p mineworld-cli --test posture_life --test decisions --test market_town` on c0477379 with the
+  re-recorded fixtures: decisions 7/7, market_town 1/1, posture_life 7/7 (1 ignored: `posture_life_long`) —
+  **PASS**. AC-d-4 still printed ESCALATED (accepted follow-up).
+- **ASRB-1 (seed 7): 100 122 624 B = 95.49 MiB against the unchanged 96 MiB bound — PASS** (was 95.40 MiB;
+  PDN added +0.08 MiB; headroom ≈ 0.5 MiB). ASRB-2 0.270 MiB/day (bound 0.28) PASS; ASRB-3 22.6 MiB PASS.
+  Seed 11: NOT RUN this time.
+- No-posture fixtures (AC-d-6) and the decisions golden re-recorded: the fixtures move only by PDN's genesis
+  `place-named` facts (fact counts, one row, fingerprint); behaviour rows unchanged.
+- `ci_parity.py record --profile long` of c0477379 (5 494 s), then `baseline write`: lakeside, market-town and
+  social-cafe moved in all six keys, each with a `reason S34-d1 #551` line; bodies-yard equal to its committed
+  section. The 300-day saves in the same record: market-town 100 122 624 B, social-cafe 74 981 376 B, lakeside
+  62 210 048 B, bodies-yard 71 057 408 B.
+- Main after c0477379 (0bd0f0d7: relayout tooling, a requirements test, docs) changes no simulation code, so
+  the record stands.
+
 #### C5 — Docs
 - [x] Implementation: dated notes on `ARC-147` (NPCs sit through a rest band; why no stillness gate; the
   measured before and after; the two escalations) and `ARC-151` (`sit`, `stand` decided by name); the rule
