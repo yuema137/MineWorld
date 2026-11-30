@@ -1194,3 +1194,26 @@ offered anywhere the visitor can reach? Answer: **yes — PASS, no fix needed.**
   (morning − shortest exactly) the offer is refused and its verdict names tomorrow's 07:00 (198 000), per N2-I2's
   "strictly more than `shortest_minutes`". Mutant: `until` 12 passed, **1 FAILED** (this test); restored:
   `mineworld-sleep` all targets PASS (until 13/13), clippy `-D warnings` PASS.
+
+### Post-merge follow-ups (#648 and its nits, 2026-11-30)
+
+#540's full run (46477653701) found two main regressions from #582 that #582's impact-selected CI never reached;
+both fixed in #648 (`fix/n2-followups`): I-S14-1 `client_rules` (the clients spelled `sleep-until` / `sleep`) and the
+N2-I1b rhythm golden (`sleep_until.rs`, captured before #551, #605, #639; the property re-verified on 73730c9d by a
+with/without-offer build pair, identical; the golden re-recorded from the without-offer build). The nits PR
+(`fix/n2-followups-nits`) has `host_check.gd` iterate `MineWorldAdvance.STARTS` and check it holds exactly one entry,
+and quotes the one-line withholding patch verbatim in the fixture's `SOURCE.md`.
+
+**Operator decision candidate — the server discloses advance triggers and adapters (not decided; not implemented).**
+- Today `clients/shared/host/advance.gd` keeps one map, `STARTS = {"sleep-until": "sleep"}`: which accepted action
+  starts a host advance, and the stop adapter `until` that `POST /admin/advance` names (`server/PROTOCOL.md` §11.4,
+  N2-I4). It is admitted in `client_rules`' `ACTION_LITERALS` with its reason, because no offer, disclosure or admin
+  route carries either word: an offer carries only `{action_type, target, payload, availability, requirement}`, and
+  `sleep-until`'s payload `{at}` is submitted back as the action itself.
+- Candidate: the server discloses them, e.g. a token-guarded `GET /admin/advance` capability answering
+  `[{ "after": "<action type>", "until": "<adapter>" }]` from the registered adapters (the extension catalog, N2-I4),
+  or the sleep pack disclosing its adapter on a `sleep-until` sleep. Then no client names a domain action and a new
+  advance-capable pack needs no client edit.
+- Cost: a public protocol addition (§11.4) and `advance.gd` reading it at setup; frozen contracts change, so it is the
+  operator's to rule. Recommendation: rule on it before a second advance-capable pack exists; until then the one
+  admitted map is the smallest honest state.
