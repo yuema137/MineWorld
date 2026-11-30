@@ -1217,6 +1217,12 @@ same worktree, after the previous session stopped; its uncommitted fixes were re
   `ok` and none failed: INCONCLUSIVE. The `without` job runs the whole workspace unsharded on one runner,
   as R-h-9 foresaw. Bounded correction to this PR's own job: `optional-linux`'s `timeout-minutes` 120 → 240,
   with the measurements in a comment. `ci_nightly.py --self-test` and `check_ci_pins.py` PASS.
+- **AC-h1-8, run four (2026-11-30), on `bc696ce3`: the job is green, the verdict INCONCLUSIVE.** Run 46414521743:
+  `optional-linux` success in 162 min. `[optional] PASS: 0 failing nightly command(s)` and `[optional] PASS:
+  everything builds and passes without entities/attributes-matraix` (`without` exit 0 after 9,495.6 s). The night's
+  verdict still read INCONCLUSIVE ("layer optional never started"), because `optional` was missing from
+  `ci_layer.py`'s `NIGHTLY_LAYERS`, so the layer never wrote `artifacts/nightly/layer-optional.txt` (a defect in
+  this PR's C5b wiring). Fixed by adding it. AC-h1-8 is PASS only when the final head's full run shows the verdict.
 - **Named follow-up FU-h1-1 (R-S30-3's per-seat cap PR).** Two holder-block cases are unbounded by this PR and
   belong there, by name: (a) a world offering a second locale adds labels and texts to every holder entry (about
   18.2 KB measured by the red team with one locale, over 16 KiB); (b) mask `all` (opt-in), about 271 KB. The row in

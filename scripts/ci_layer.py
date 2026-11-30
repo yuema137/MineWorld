@@ -325,7 +325,7 @@ LAYERS.update({
 # INCONCLUSIVE and one that ran and failed is FAIL (I-13c-3). Per-PR layers write nothing.
 NIGHTLY_LAYERS = {
     "parity-long", "stability", "core-repeat", "clients", "clients-probes", "agent-observer", "farfield-3d",
-    "memory-scale", "speech",
+    "memory-scale", "speech", "optional",
 }
 
 # The Python workspace (sdk/python; DECISIONS.md DEP-26, ARC-48's note of 2026-10-08). Its tests never
