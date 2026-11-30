@@ -674,7 +674,18 @@ def self_test_workflow() -> list[tuple[str, bool]]:
     needs_block = report[report.index("    needs:\n") + len("    needs:\n"):]
     needs = re.findall(r"^      - ([a-z0-9-]+)$", needs_block[:needs_block.index("\n    if:")], re.MULTILINE)
     jobs = {job for job, _ in JOBS}
+    # Every layer a nightly job runs (`layer:`) and every layer its verdict reads (`--layer`) records its result:
+    # one missing from ci_layer.py's NIGHTLY_LAYERS writes no layer-<layer>.txt, so a green job reads "layer never
+    # started" (S30-h1, run 46414521743). NIGHTLY_LAYERS is read as text, like the workflow: ci_layer.py needs a
+    # newer Python than this script does.
+    layer_source = (ROOT / "scripts" / "ci_layer.py").read_text(encoding="utf-8")
+    recorded_block = re.search(r"^NIGHTLY_LAYERS = \{\n(.*?)^\}", layer_source, re.MULTILINE | re.DOTALL)
+    recorded = set(re.findall(r'"([a-z0-9-]+)"', recorded_block.group(1))) if recorded_block else set()
+    run = set(re.findall(r"^ {10}layer: ([a-z0-9-]+)$", text, re.MULTILINE))
+    judged = set(re.findall(r"--layer ([a-z0-9-]+)", text))
     return [
+        ("every layer a nightly job runs or judges records its result (NIGHTLY_LAYERS)",
+         bool(recorded) and bool(run) and (run | judged) <= recorded),
         ("every job of JOBS is a job of the workflow", jobs <= keys),
         ("the report needs the gate and exactly JOBS", needs[:1] == ["gate"] and set(needs[1:]) == jobs
          and len(needs) == len(jobs) + 1),
