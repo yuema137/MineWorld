@@ -47,6 +47,7 @@ while nobody plays her. `--save` keeps the world's record, so you can read it la
 ```console
 $ mineworld server corner-shop --packs packs --town --agent ana --grant ben --save saves/agent
 [mineworld] Corner Shop (corner-shop) — [..]
+...
 [mineworld] listening on http://127.0.0.1:7878 (ws://127.0.0.1:7878/ws), protocol [..]
 ...
 [mineworld] grant ben [..] — join with: 127.0.0.1:7878 seat=ben invite=[..]
@@ -642,7 +643,7 @@ biography  ben "Ben Okafor" (entity [..]) in corner-shop: [..]
 An agent and people play in the same world at once. Each one holds a seat.
 
 **Do this.** While your agent plays Ben, a friend joins as Cai with the 2D client and the invite,
-as in [chapter 06](06-play-it.md#step-63--walk-around-as-ben):
+as in [chapter 06](06-play-it.md#step-64--walk-around-as-ben):
 
 <!-- guide: operator-only -->
 

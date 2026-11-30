@@ -42,6 +42,9 @@
     "food_apple_01": {
       "mount": "surface"
     },
+    "football": {
+      "mount": "floor"
+    },
     "grass_medium_01": {
       "mount": "ground",
       "rest_mm": 0.0,

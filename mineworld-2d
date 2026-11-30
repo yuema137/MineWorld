@@ -26,6 +26,11 @@
 #                                               each found by its tag (S29-f)
 #   ./mineworld-2d --server ADDRESS --invite TOKEN --world-key=KEY
 #                                               a joined world is named for its far field
+#   ./mineworld-2d … --far-field=<pack-dir>     read the world's far field from this pack instead of
+#                                               the presentation pack (ARC-376; the pack `mineworld
+#                                               far-field` writes, e.g. corner-shop-look/2D); relative to
+#                                               the folder you are in. A missing directory is refused
+#                                               before Godot starts. Hosting a world adds none.
 #   ./mineworld-2d --settings=<path>|none       another settings file, or the defaults; play uses the
 #                                               shared per-user file (clients/shared/SETTINGS.md §4),
 #                                               every scripted run uses none
@@ -70,7 +75,22 @@ world_key=""
 capture=0
 res=""
 settings=""
+far_field=""
 args=()
+# A directory named on the command line, as an absolute path: an absolute one stays, a relative one is read
+# from the folder this script was started in. A missing one is refused, naming its absolute path. In Git
+# Bash the path is written C:/… for Godot.
+resolve_dir() {
+  local given="$2" absolute
+  case "$given" in /*) absolute="$given" ;; *) absolute="$PWD/$given" ;; esac
+  if [ ! -d "$absolute" ]; then
+    echo "$1: --far-field: no directory $absolute" >&2
+    return 1
+  fi
+  absolute="$(cd "$absolute" && pwd)"
+  if command -v cygpath >/dev/null 2>&1; then absolute="$(cygpath -m "$absolute")"; fi
+  printf '%s\n' "$absolute"
+}
 while [ $# -gt 0 ]; do
   case "$1" in
     --world)         world="$2"; shift ;;
@@ -89,12 +109,20 @@ while [ $# -gt 0 ]; do
     --drive=farfield) drive=1; farfield=1; args+=("$1") ;;
     --drive|--drive=*) drive=1; args+=("$1") ;;
     --world-key=*)   world_key="${1#--world-key=}"; args+=("$1") ;;
+    --far-field)     far_field="$2"; shift ;;
+    --far-field=*)   far_field="${1#--far-field=}" ;;
     --capture)       capture=1; args+=("$1") ;;
     --settings=*)    settings="$1"; args+=("$1") ;;
     *)               args+=("$1") ;;
   esac
   shift
 done
+# --far-field=<pack-dir> (ARC-376): resolved before anything else, against the folder this script was
+# started in, and passed on absolute; a missing directory is refused before Godot starts.
+if [ -n "$far_field" ]; then
+  far_field="$(resolve_dir mineworld-2d "$far_field")" || exit 2
+  args+=("--far-field=$far_field")
+fi
 
 # The shared client modules are symlinks (clients/2d/mineworld, clients/2d/mineworld_settings). A
 # checkout that did not create them (Windows without core.symlinks) has text files in their place.
@@ -147,9 +175,12 @@ stop_server() {
   kill "$server_pid" 2>/dev/null || true
   wait "$server_pid" 2>/dev/null || true
 }
+# Returns 0 whatever it finds: under `set -e` a non-zero status inside the EXIT trap replaces the client's own
+# exit status, so a join (no server, no scratch) used to exit 1 after a passing drive (ON-c1 D-11).
 cleanup() {
-  [ -n "$server_pid" ] && stop_server
-  [ -n "$scratch" ] && rm -rf "$scratch"
+  if [ -n "$server_pid" ]; then stop_server; fi
+  if [ -n "$scratch" ]; then rm -rf "$scratch"; fi
+  return 0
 }
 trap cleanup EXIT
 

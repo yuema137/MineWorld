@@ -19,6 +19,7 @@ use mineworld_relationships::Acquaintances;
 use mineworld_rule_controller::commute::{self, Commute, Mode};
 use mineworld_rule_controller::fetch;
 use mineworld_rule_controller::needs::{self, Felt};
+use mineworld_rule_controller::rest::{self, Rest, Seat};
 use mineworld_rule_controller::{act, boss, read};
 use mineworld_schedule::Agenda;
 use mineworld_sleep::{Sleep, SleepUntil};
@@ -70,6 +71,13 @@ pub enum Choice {
     Penalize(usize),
     /// Go to sleep here for this many minutes, where the world offers `sleep` (`ARC-286`).
     Sleep(u16),
+    /// Sit: attempt the available complete `sit` offer at this index of the observation's affordances
+    /// (S34-d1 SD-d-4).
+    Sit(usize),
+    /// Walk to this free seat of my place, out of reach or out of offer range (S34-d1 SD-d-4).
+    SeekSeat(Seat),
+    /// Seated where my day keeps me: stay seated; submits nothing (Q-S34d1-2, ruled 2026-11-27).
+    StaySeated,
 }
 
 /// A punctual next part of my day I am not at yet, and how urgent setting out for it is (§0.4).
@@ -386,8 +394,23 @@ pub fn choices(context: &Context<'_>) -> Vec<Choice> {
             // Offered complete with the next morning (pr-nightlife N2-I1b, F1): this model sleeps by
             // `Choice::Sleep`, never until 07:00 by chance.
             && *affordance.action_type() != SleepUntil::ACTION_TYPE
+            // Sitting is its own two options below, and nobody stands by chance (S34-d1 SD-d-4, F-d-7).
+            && ![rest::SIT, rest::STAND].contains(&affordance.action_type().as_str())
         {
             choices.push(Choice::Offered(index));
+        }
+    }
+    // Where my day keeps me, `rule`'s rest rule says which seat, if any: one available here, else the
+    // nearest free one to walk to; never while a commute presses. No seat disclosed and no `sit` offered,
+    // nothing is added.
+    if !away_from_agenda && !pressing && rest::seated(observation) {
+        choices.push(Choice::StaySeated);
+    }
+    if !away_from_agenda && !pressing {
+        match rest::choose(observation) {
+            Some(Rest::Sit(index)) => choices.push(Choice::Sit(index)),
+            Some(Rest::SeekSeat(seat)) => choices.push(Choice::SeekSeat(seat)),
+            None => {}
         }
     }
     for (index, _) in &context.penalties {
@@ -460,6 +483,9 @@ pub fn request(
             affordance.request(me, encoded)
         }
         Choice::Sleep(minutes) => Some(act::request(me, &Sleep::new(*minutes))),
+        Choice::StaySeated => None,
+        Choice::Sit(index) => rest::request(observation, &Rest::Sit(*index))?,
+        Choice::SeekSeat(seat) => rest::request(observation, &Rest::SeekSeat(seat.clone()))?,
         Choice::Wander => {
             let here = context.here?;
             let from = here.local()?;
@@ -505,6 +531,9 @@ pub const fn option_name(choice: &Choice) -> &'static str {
         Choice::Commute(_) => "commute",
         Choice::Penalize(_) => "penalize",
         Choice::Sleep(_) => "sleep",
+        Choice::Sit(_) => "sit",
+        Choice::SeekSeat(_) => "seek-seat",
+        Choice::StaySeated => "stay-seated",
     }
 }
 
@@ -524,5 +553,9 @@ pub fn base(choice: &Choice, settings: &Settings) -> u32 {
         Choice::Commute(_) => weights.commute,
         Choice::Penalize(_) => weights.penalize,
         Choice::Sleep(_) => weights.sleep,
+        Choice::Sit(_) => weights.sit,
+        Choice::SeekSeat(_) => weights.seek_seat,
+        // Its own weight, by default `sit`'s (Q-S34d1-2 ruling): staying on a seat is the choice of taking one.
+        Choice::StaySeated => weights.stay_seated,
     }
 }

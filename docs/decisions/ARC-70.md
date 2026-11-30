@@ -57,3 +57,14 @@ readable form; a raw key is never shown. World content, stdout logs and evidence
 translated. `words.gd` keeps its API and delegates loading and the fallback to
 `clients/shared/settings/text.gd`. The translation comparison above is confirmed for both clients by
 step-20 §4.1.
+
+*Note 2026-11-28 (S30-k1, `ARC-129`).* World text a server renders is never translated by a client: where a block offers several server-rendered forms (attribute text, schema 3), the client selects one by the player's language setting, and none of it passes through `tr()`. Message keys and gettext remain the mechanism for UI text only.
+
+**Note 2026-11-27 — world-authored forms are selected, never translated (PR PDN, `ARC-363`).** A World
+Pack may write a place's or a person's name in other languages itself (`name: { default, forms: {
+zh_Hans: … } }`). Those forms are world content, not client wording: they travel in the observation, and a
+client only *selects* one by its language setting — the form written for that catalog stem, else the only
+form of its language part (`zh` for `zh_Hans`), else the default name. The language fallback of this
+record (chosen language, then English) does not apply to them, and a client never machine-translates a
+name. Catalog stems are the shared vocabulary, so no conversion table exists between a world's forms and
+a client's locale.

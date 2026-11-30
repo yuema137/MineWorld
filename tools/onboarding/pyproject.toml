@@ -1,0 +1,24 @@
+# The onboarding harness (tools/onboarding/PROTOCOL.md §9): a workspace member that is not a package (ON-b Q-OB-10,
+# ruled 2026-11-29). Its scripts are run by path; this file only declares what the brief round's scripted seat
+# (`seat.py`) needs: `mineworld_agent`'s public `Player` and the SDK's `Invite`. Never the MCP SDK: `mcp` is a
+# dependency of clients/agent alone, imported by its one adapter module (INV-S27-9, ARC-96). Everything else here is
+# standard library. Adding a dependency is a decision, not an edit.
+
+[project]
+name = "mineworld-onboarding"
+version = "0.1.0"
+description = "The onboarding harness: guide and brief rounds, their scorer, audit and post-round checks."
+requires-python = ">=3.12,<3.15"
+dependencies = [
+    # The seat plays through `Player`, the library `mineworld-agent mcp` serves (S27-c, ARC-96).
+    "mineworld-agent",
+    # The seat's credential type, `Invite` (DEP-44).
+    "mineworld-sdk",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+mineworld-agent = { workspace = true }
+mineworld-sdk = { workspace = true }

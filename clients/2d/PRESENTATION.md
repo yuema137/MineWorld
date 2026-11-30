@@ -130,8 +130,9 @@ uses `/`. Unknown keys are ignored with a warning, so a newer pack degrades rath
 **A furnishing sprite's orientation (S34-c2).** A sprite may state `front_md`, the plan facing (millidegrees,
 `docs/CORE_CONCEPTS.md` §6.1) its drawn front faces. It may also name a `reverse` sprite: the same piece
 seen from its other side, whose front faces `front_md` + 180 000. The `reverse` may be its own id for a
-piece that looks the same from both sides, such as `bench_backless`. On this projection a mirror swaps the
-plan's x and y, so a mirrored view faces 90 000 − its front. The client draws a furnishing with whichever
+piece that looks the same from both sides, such as `bench_backless`. `bench_backed` (`front_md` 0: `bench.svg` draws the back on the seat's south edge) and its reverse `bench_backed_reverse` (derived, `art/PROVENANCE.md`) draw Lakeside's `bench.platform`. On this projection a mirror swaps the
+plan's x and y, and the plan's +y is south, so a mirrored view faces 270 000 − its front (a north-facing view
+mirrored faces west). The client draws a furnishing with whichever
 of these two to four views faces nearest the furnishing's disclosed `facing`. A long piece therefore lies
 along its footprint whichever way it faces. A sprite without `front_md` keeps the old rule (mirrored when
 the facing points screen-left). The choice is presentation only: it reads the disclosed facing and
@@ -377,6 +378,17 @@ presents; `mineworld-2d` passes the basename of its `--world` directory, and a `
 `FAR_FIELD_WORLD_UNKNOWN`; a key the pack has no file for refuses with `FAR_FIELD_MISSING`. A refusal
 prints `[mineworld-2d] FAR_FIELD_<CODE>: <detail>`, shows the same line on screen, does not enter the
 world, and in a scripted or harness mode exits with status 3. There is no fallback far field.
+
+**A world's chosen far field (`--far-field=<pack-dir>`, `ARC-376`).** A world the pack does not present
+(the guide's Corner Shop, any world an author writes) gets its far field from a setting the author chose:
+`mineworld far-field <world> --setting <s> --into <dir>` writes `<dir>/2D`, a minimal Presentation Pack
+holding `far_field/<world-key>.yaml` (`MODULE_SPEC.md` §6.1.1, "Settings"). With `--far-field=<dir>/2D` the
+client reads `far_field/<world-key>.yaml` from that pack **instead of** the presentation pack, by the same
+loader and codes; a refusal names the file it read. Everything else (art, wording, daylight) still comes
+from the presentation pack. `mineworld-2d` resolves a relative `--far-field` against the folder it was
+started in, refuses a missing directory before Godot starts (`mineworld-2d: --far-field: no directory
+<abs>`, exit 2), and passes the absolute path on; when it hosts a world it adds none. `--far-field` with
+`--presentation=none` is refused as contradictory.
 
 **The plain-drawing exemption.** `--presentation=none` (§6) is a diagnostic drawing with no Presentation
 Pack and therefore no far field; it prints

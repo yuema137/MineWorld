@@ -56,6 +56,8 @@ shared modules.
 ./mineworld-slice --world               # host worlds/social-cafe locally and play it (needs cargo)
 ./mineworld-slice --world=market-town   # the same town with a market: buy, hand over, eat, drink
 ./mineworld-slice                       # the slice alone: a showcase, not the world
+# join a world someone else runs: the same line as ./mineworld-2d, with the invite its server printed
+./mineworld-slice --server 127.0.0.1:7979 --invite TOKEN --world-key=market-town --seat visitor
 ```
 
 Connected, everything you see of the world comes from the server: walk out of the café and the
@@ -92,7 +94,9 @@ Scripted checks, each against its own local server: `--world --link`, `--world -
 kick, throw, shove), `--world --rules` (the same requests with and without bodies) and
 `--world=market-town --market --steps=<file>` (the menus played; `tools/cli/tests/client_3d_market.rs`
 writes the steps). What each one checks: `.structured-coding/plans/mvp0/step-15-demo-3d.md` §§19–20, 22
-and `step-11-bodies.md` §22.
+and `step-11-bodies.md` §22. `--server ADDR --invite TOKEN --world-key=KEY --join-check` joins a running
+world headless, prints one `JOIN-CHECK` line and leaves without acting: exit 0 seated, 3 refused, 1
+failed (`.structured-coding/plans/mvp0/pr-slice-join-hosted.md` §3.2).
 
 The current mode is named in the corner of the screen. `F5` is free here: it is
 the Godot *editor's* run shortcut, not a game binding, and the running game has

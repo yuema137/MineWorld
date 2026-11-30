@@ -104,3 +104,64 @@ fn bob_sees_alices_glance_and_inspect_list_and_alice_her_own_sheet() {
         );
     });
 }
+
+/// S30-k1 C8 (`pr-s30k-localisation.md` §5.10): with the player's language set to zh_Hans, the same
+/// surfaces equal the zh_Hans oracle — re-read from the server's texts, never through `tr()`.
+#[test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_2d_attributes -- --ignored"]
+fn in_zh_hans_bob_and_alice_read_the_zh_hans_oracle() {
+    let runtime = tokio::runtime::Runtime::new().expect("a runtime");
+    runtime.block_on(async {
+        let oracle: Value = serde_json::from_str(include_str!(
+            "fixtures/attributes-consumers.expected.zh_Hans.json"
+        ))
+        .expect("the oracle is JSON");
+        let scratch = headless::fresh("s30k-2d-zh-settings");
+        std::fs::create_dir_all(scratch.path()).expect("a scratch folder");
+        let file = scratch.path().join("settings.cfg");
+        std::fs::write(
+            &file,
+            "[meta]\nversion=1\n[general]\nlanguage=\"zh_Hans\"\n",
+        )
+        .expect("the settings file writes");
+        let settings = format!("--settings={}", file.display());
+        let world = World::start(&["server", WORLD, "--packs", ENTITIES], None).await;
+        let alice = alices_id(&world).await;
+
+        let steps = json!([{ "open": alice }, { "report": true }]);
+        let (status, lines) = play(
+            world.address,
+            "bob",
+            "s30k-2d-bob",
+            &steps,
+            &[settings.as_str()],
+        )
+        .await;
+        assert!(status.success() && passed(&lines), "Bob's drive passed");
+        let menu = menus(&lines, &alice).pop().expect("Alice's menu was drawn");
+        assert_eq!(menu["glance"], oracle["alice_seen_by_bob"]["glance"]);
+        assert_eq!(
+            strings(&menu["inspect"]),
+            strings(&oracle["alice_seen_by_bob"]["inspect"])
+        );
+
+        let drive = Drive::start(
+            world.address,
+            "alice",
+            &["--drive=panels", settings.as_str()],
+        );
+        let (status, lines) = drive.finish().await;
+        assert!(status.success(), "Alice's panels drive ran");
+        let last = tagged(&lines, "PANELS ")
+            .into_iter()
+            .rfind(|record| record["final"] == true)
+            .expect("a final PANELS line");
+        let mut shown = strings(&panel(&last, "traits").expect("the traits panel")["rows"]);
+        let work = strings(&panel(&last, "employment").expect("the work panel")["rows"]);
+        let mut expected = strings(&oracle["alice_own"]["sheet"]);
+        shown.extend(work.into_iter().filter(|row| expected.contains(row)));
+        shown.sort();
+        expected.sort();
+        assert_eq!(shown, expected, "Alice's own sheet in zh_Hans");
+    });
+}

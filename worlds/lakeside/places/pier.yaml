@@ -4,6 +4,9 @@
 # bench and the pavilion) at the south end. Millimetres from the deck's south-west corner: x east,
 # y north (docs/CORE_CONCEPTS.md §6.1). The village's landmark (step-29 Q-S29-3).
 
+# What people call it (`naming`, `ARC-363`).
+name: The Pier
+
 tags:
   - pier
   - public

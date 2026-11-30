@@ -206,6 +206,46 @@ impl Drive {
         }
     }
 
+    /// Waits for the run to end by itself, within `limit`, and returns how and what it printed; a client that
+    /// prints nothing new for `stall` (a window the OS stopped drawing: covered, minimised or the display
+    /// asleep) or outlives `limit` is killed and reported as an `INCONCLUSIVE …` reason instead, so a
+    /// display stall never hangs a test or passes for a failure of the client.
+    pub async fn finish_or_stall(
+        mut self,
+        stall: Duration,
+        limit: Duration,
+    ) -> Result<(ExitStatus, Vec<String>), String> {
+        let deadline = Instant::now() + limit;
+        let (mut seen, mut since) = (0, Instant::now());
+        loop {
+            if let Some(status) = self.child.try_wait().expect("the process can be waited on") {
+                tokio::time::sleep(Duration::from_millis(200)).await;
+                return Ok((status, self.lines()));
+            }
+            let printed = self.lines().len();
+            if printed != seen {
+                (seen, since) = (printed, Instant::now());
+            }
+            let why = if since.elapsed() > stall {
+                Some(format!("printed nothing for {} s", stall.as_secs()))
+            } else if Instant::now() > deadline {
+                Some(format!("still running after {} s", limit.as_secs()))
+            } else {
+                None
+            };
+            if let Some(why) = why {
+                let _ = self.child.kill();
+                let _ = self.child.wait();
+                return Err(format!(
+                    "INCONCLUSIVE: the 2D client {why} (a display that stopped drawing stalls a \
+                     windowed capture); it printed:\n{}",
+                    self.lines().join("\n")
+                ));
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    }
+
     /// `SIGKILL`: no goodbye, no close frame — the client simply stops existing.
     pub fn kill(&mut self) -> ExitStatus {
         self.child.kill().expect("SIGKILL is delivered");
