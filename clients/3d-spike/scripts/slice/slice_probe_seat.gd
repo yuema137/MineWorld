@@ -215,7 +215,8 @@ func _row(point: String, name: String, spec: Dictionary, at: Vector3, yaw: float
 	n.global_position = at
 	n.rotation.y = yaw
 	await n.body.sit_on(height)
-	await get_tree().process_frame
+	# read once the seated pose has settled (the foot grounding's IK ramps in and lifts the thighs, PR S34-f §15)
+	await n.body.seat_settled_pose()
 	if n.body.seat_cut(height):
 		# drawn seated in one frame (operator ruling 2026-11-30): its contact is still judged below; no clip plays
 		print("CUT      %s with %s: seat %.3f m below the knee %.3f m (one-frame placement)" % [point, name, height,

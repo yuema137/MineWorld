@@ -825,6 +825,22 @@ func sit_on(surface_y: float, animate := false, depth_m := 0.0) -> float:
 	return over
 
 
+## Awaitable: until the seated pose has settled after [method sit_on] -- the tree, the pelvis offset and the foot
+## grounding's IK, which ramps in over some frames and lifts the thighs as it does -- by the rule
+## [method _measure_seat_grounded] uses: the body's lowest seat vertex unchanged (0.5 mm) over two frames running,
+## after at least ten frames and at most forty. A check of the seated contact reads it after this, not at once.
+func seat_settled_pose() -> void:
+	var low := INF
+	var calm := 0
+	for k in 40:
+		await skeleton.skeleton_updated
+		var now := SeatContact.lowest(self)
+		calm = calm + 1 if absf(now - low) < 0.0005 else 0
+		low = now
+		if k >= 9 and calm >= 2:
+			return
+
+
 ## Stand again after sitting. `animate`: the recorded `StandUp` plays and the body follows the take's path out to
 ## `depth_m` in front of the node; at its end [signal seat_settled] reports where the body stands. Otherwise the
 ## body stands at once on the node.
