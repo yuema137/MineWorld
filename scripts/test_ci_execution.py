@@ -18,6 +18,7 @@ from unittest.mock import patch
 
 import ci_archive
 import ci_layer
+import ci_python_shard
 import ci_removability
 import ci_results
 import ci_shard
@@ -68,6 +69,70 @@ class ExecutionTests(unittest.TestCase):
         ):
             self.assertEqual(ci_layer.run("core"), 9)
             self.assertEqual(stream.call_count, 1)
+
+    def test_python_shards_together_run_the_layer_once(self):
+        """#611: every area command and every lm-controller test file runs in exactly one shard, a new
+        test file included, and shard 1 alone runs the static checks."""
+        lm_pytest = ["uv", "run", "--locked", "pytest", ci_python_shard.LM]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in ["test_home_retention_real.py", "test_ac10.py", "test_brand_new.py"]:
+                path = root / ci_python_shard.LM / "tests" / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("", encoding="utf-8")
+            with patch.object(ci_layer, "ROOT", root):
+                shards = [ci_layer.commands_of("python", f"{k}/3") for k in (1, 2, 3)]
+                both = ci_layer.commands_of("python", "1,3/3")
+            on_disk = ci_python_shard.lm_files(root)
+        files: list[str] = []
+        others: list[list[str]] = []
+        for commands in shards:
+            for command in commands:
+                if command[:4] == lm_pytest[:4] and command[4].startswith(f"{ci_python_shard.LM}/tests/"):
+                    files += command[4:]
+                elif command in [c for _, c in ci_layer.PYTHON_AREA_COMMANDS]:
+                    others.append(command)
+            self.assertEqual(commands[0], ["uv", "sync", "--locked"])
+            self.assertEqual(commands[-1][1:3], ["scripts/check_scratch.py", "left"])
+        self.assertEqual(sorted(files), on_disk)
+        self.assertEqual(len(files), 3)
+        expected = [c for _, c in ci_layer.PYTHON_AREA_COMMANDS if c != lm_pytest]
+        self.assertEqual(sorted(map(tuple, others)), sorted(map(tuple, expected)))
+        self.assertTrue(all(command in shards[0] for command in ci_layer.PYTHON_STATIC))
+        self.assertFalse(any(ci_layer.PYTHON_STATIC[1] in commands for commands in shards[1:]))
+
+        def units(commands: list[list[str]]) -> set[str]:
+            found = set()
+            for command in commands:
+                if command[:4] == lm_pytest[:4] and command[4].startswith(f"{ci_python_shard.LM}/tests/"):
+                    found |= set(command[4:])
+                elif command in expected:
+                    found.add(" ".join(command))
+            return found
+
+        self.assertEqual(units(both), units(shards[0]) | units(shards[2]))
+
+    def test_the_workflow_runs_every_python_shard_on_every_os(self):
+        """#622 review: the python job's matrix is exactly {ubuntu, windows, macos} x {1/N .. N/N}, and every leg
+        passes its shard to the layer, so a shard dropped from the matrix cannot leave a Python area unrun on a
+        full run. Read as text, without YAML."""
+        text = (ci_layer.ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        start = text.index("\n  python:\n")
+        job = text[start : text.index("\n\n", start + 1)]
+        oses = re.search(r"^        os: \[(.*)\]$", job, re.MULTILINE)
+        shards = re.search(r"^        shard: \[(.*)\]$", job, re.MULTILINE)
+        self.assertIsNotNone(oses, job)
+        self.assertIsNotNone(shards, job)
+        self.assertEqual(
+            sorted(o.strip() for o in oses.group(1).split(",")),
+            ["macos-26", "ubuntu-24.04", "windows-2025"],
+        )
+        listed = [s.strip() for s in shards.group(1).split(",")]
+        count = len(listed)
+        self.assertGreater(count, 0)
+        self.assertEqual(listed, [f"{k}/{count}" for k in range(1, count + 1)])
+        self.assertIn("shard: ${{ matrix.shard }}", job)
+        self.assertIn("python --shard ${{ matrix.shard }}", job)
 
     def test_the_workflow_runs_every_removability_shard_and_the_gate_needs_them(self):
         """#646 review: the workflow's removability-shard matrix is exactly {3d, lm} x {1/N .. N/N}, and the
