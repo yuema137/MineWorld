@@ -663,6 +663,17 @@ POST-MERGE SYNC OWNER:     the coordinator (step-01, progress page); this ledger
   on the Corner Shop with the page's command, and market-town's `walks_from_the_apartments_into_the_cafe`,
   locally (below); the cold-start run is not repeated without the coordinator (the budget is one run).
 
+- **D-12 Reach warning (red team #619 MEDIUM; operator ruling 2026-11-30, "都按推荐", relayed by the
+  coordinator).** Q-OC-9 stands: the reach is printed, never refused. Added, as recommended: a **warning only**
+  (exit status unchanged) when a place's own known points — its doorways (`here` of its passages, `there` of
+  others' passages into it) and the people who start in it — span more than twice the smaller of the setting's
+  2D and 3D reach. Half that span is a lower bound on the place's half-diagonal however the clients lay the world
+  out, so a warning is never false; it is not a full extent check (#618 stays open for that).
+  `far_field_cmd.rs` `reach_warnings`; `MODULE_SPEC` §6.1.1 item 2; test
+  `a_place_wider_than_the_reach_is_warned_about_and_never_refused` (Corner Shop: no warning; Cai moved 300 m:
+  warning naming `home`, exit 0, packs written). Also: main merged into this branch (`a842826c`), resolving
+  `slice_far_field_check.gd` against #514's settled shots (the plain set is the view list of that flow).
+  Reviewer mutation (the setting lookup `!=`): `far_field_cmd` 2 of 4 FAIL — killed; reverted.
 - **D-11 `mineworld-2d` exited 1 after every join (pre-existing, found by D-10's local re-run).** With the
   two-place walk, the Corner Shop drive printed `drive complete: PASS` but the launcher exited 1. Audit: its
   `cleanup` EXIT trap ends with `[ -n "$scratch" ] && rm …`; with no scratch (a join) the function returns 1, and

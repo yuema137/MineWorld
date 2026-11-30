@@ -256,6 +256,47 @@ fn the_launchers_resolve_a_relative_far_field_and_refuse_a_missing_one() {
     }
 }
 
+/// Q-OC-9 as ruled 2026-11-30: a place whose own known points span more than twice the setting's reach is
+/// warned about by name, and the command still succeeds (exit 0); the guide's Corner Shop draws no warning.
+#[test]
+fn a_place_wider_than_the_reach_is_warned_about_and_never_refused() {
+    let root = fresh("far-field-reach-warning");
+    let world = corner_shop(&root);
+    let quiet = mineworld(&[
+        "far-field",
+        path(&world),
+        "--setting",
+        "coast",
+        "--into",
+        path(&root.join("quiet")),
+    ]);
+    assert!(quiet.status.success(), "{}", stderr(&quiet));
+    assert!(!stdout(&quiet).contains("warning"), "{}", stdout(&quiet));
+
+    // Cai now starts 300 m across the home: the home spans about 296 m, more than twice coast's 60 m
+    let cai = world.join("people/cai.yaml");
+    let text = std::fs::read_to_string(&cai).expect("cai.yaml");
+    assert!(text.contains("x: 7000"), "{text}");
+    std::fs::write(&cai, text.replace("x: 7000", "x: 300000")).expect("edited");
+    let warned = mineworld(&[
+        "far-field",
+        path(&world),
+        "--setting",
+        "coast",
+        "--into",
+        path(&root.join("warned")),
+    ]);
+    assert_eq!(warned.status.code(), Some(0), "{}", stderr(&warned));
+    let printed = stdout(&warned);
+    assert!(
+        printed.contains("  warning    the place home spans at least 296 m")
+            && printed.contains("the coast setting's reach of 60 m"),
+        "{printed}"
+    );
+    assert!(!printed.contains("place shop"), "the shop fits: {printed}");
+    assert!(root.join("warned/2D/far_field/corner-shop.yaml").is_file());
+}
+
 #[test]
 fn list_prints_every_setting_with_its_reach() {
     let output = mineworld(&["far-field", "--list"]);
