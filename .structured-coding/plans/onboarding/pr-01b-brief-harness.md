@@ -749,10 +749,15 @@ Validation:
 
 - [x] C5 dry run.
 
-**Still open at this checkpoint** (recorded, not hidden):
+**Measured after the PR opened** (both through `with-slot.sh`, binary of `bb662ef7`, debug build):
 
-- **Q-OB-11 measurement:** a 365-day run of a BR-2-sized world (40 people, 10 places; `--stride 45`) is queued
-  through `with-slot.sh`; a 7-day run of it took 2.0 s on the debug build, so the linear estimate is about 105 s,
-  far under half the 7 200 s ceiling. The measured figure is added here when the slot frees.
-- **A5b on Godot (`real_godot`):** queued through `with-slot.sh`; the result is added here.
-- **Remote CI:** on the PR's exact head.
+- **Q-OB-11:** a 365-day `run --headless --seed 1 --stride 45` of a generated BR-2-sized world (40 people, 10 places
+  in a street, presence/movement/conversation) exited 0 with 365 day lines and `faults 0`, 3 713 989 facts, in
+  **233 s wall** (138 s user). That is 3 % of the 7 200 s check ceiling, well under half, so the ceiling stands as
+  ruled. A world with more packs will be slower; ON-g's first BR-2 round records its own figure in A3's evidence.
+- **A5b (`real_godot`):** `pytest tools/onboarding/tests/test_checks.py -m real_godot` → 1 passed (6.96 s): the 2D
+  drive joined the A5a-style server and the client refused the fixture world for its missing far field, so A5b is
+  `NOT YET DRAWN` with the refusal line, never PASS (INV-ON-6, AC-ONb-4).
+- **Remote CI on `3bd0fc26`** (PR #624): `changes`, `fast` (ruff, ruff format, pyright, doc checks), `removability`,
+  `test`, `test-macos`, `test-windows`: pass; the `python (<os>, python)` test layer is skipped on component PRs
+  (ARC-154) and runs at the milestone.
