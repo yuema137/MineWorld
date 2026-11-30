@@ -194,7 +194,8 @@ func _place_rows(link: SliceLink, bodies: Array) -> void:
 	_drawn = drawn
 	var points := _arg("--slice-seat-points=")
 	for key: String in keys:
-		if points != "" and not key.begins_with(points):
+		# a comma list of key prefixes
+		if points != "" and not Array(points.split(",")).any(func(p: String) -> bool: return key.begins_with(p)):
 			_mark_seen(link, tags, key)
 			print("FILTERED %s (a partial run, not the gate)" % key)
 			continue
@@ -261,6 +262,11 @@ func _clip_rows(key: String, group: String, bodies: Array, at: Vector3, yaw: flo
 			b[0]])
 		n.queue_free()
 		await get_tree().process_frame
+		if r.get("cut", false):
+			_clip_cut += 1
+			print("CUT      %s with %s: the seat is cut for this body (one-frame placement, §5.4); no clip plays, not a pass"
+				% [key, b[0]])
+			continue
 		_clip_runs += 1
 		var fails: Array = r["fails"]
 		if fails.is_empty() and int(r["samples"]) > 0:
@@ -329,8 +335,13 @@ func _shot(key: String, bodies: Array, at: Vector3, yaw: float, height: float) -
 	# the review view (in front and to one side), then an orthographic view from the side, level, 1.2 m tall from the
 	# floor up: the floor is a line across it and the soles stand on that line or above it, whatever the lighting or the
 	# perspective (a run at `--render-cost=low` draws no shadows, and a still from above reads a foot as floating)
-	for view: Array in [["", at + fwd * 2.6 + side * 1.4 + Vector3(0, 1.35, 0), at + Vector3(0, 0.55, 0)],
-			["-side", at + side * 3.0 + Vector3(0, 0.55, 0), at + Vector3(0, 0.55, 0)]]:
+	var views: Array = [["", at + fwd * 2.6 + side * 1.4 + Vector3(0, 1.35, 0), at + Vector3(0, 0.55, 0)],
+			["-side", at + side * 3.0 + Vector3(0, 0.55, 0), at + Vector3(0, 0.55, 0)]]
+	# `--slice-seat-shot-wide`: also the place round the seat, three-quarter from above (the same framing as the
+	# review view, four times as far), for a still of the ground and furniture round a seat
+	if OS.get_cmdline_user_args().has("--slice-seat-shot-wide"):
+		views.append(["-wide", at + fwd * 10.4 + side * 5.6 + Vector3(0, 5.4, 0), at + Vector3(0, 0.55, 0)])
+	for view: Array in views:
 		cam.projection = Camera3D.PROJECTION_ORTHOGONAL if view[0] == "-side" else Camera3D.PROJECTION_PERSPECTIVE
 		cam.size = 1.2
 		# the side view sees only a slab 0.25 m either side of the body (the bench's standards and the street between
