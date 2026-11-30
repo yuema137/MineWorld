@@ -208,6 +208,118 @@ msgstr ""
 msgid "ui.world.error.unreachable"
 msgstr ""
 
+#. The night is being fast-forwarded; try again when it is over.
+msgid "ui.world.error.advance_in_progress"
+msgstr ""
+
+#. Night
+msgid "ui.world.night"
+msgstr ""
+
+#. Fast-forward is not available in this game: the night passes at the usual pace.
+msgid "ui.night.no_admin"
+msgstr ""
+
+#. Asking the world to fast-forward the night…
+msgid "ui.night.asking"
+msgstr ""
+
+#. Fast-forwarding the night…
+msgid "ui.night.running"
+msgstr ""
+
+#. Fast-forwarding the night. Wake up from your menu (B); stop the fast-forward in Settings › World.
+msgid "ui.night.hint"
+msgstr ""
+
+#. The night is over.
+msgid "ui.night.ended.woke"
+msgstr ""
+
+#. Fast-forward stopped. You are still asleep.
+msgid "ui.night.ended.cancelled"
+msgstr ""
+
+#. Fast-forward stopped: the connection was lost.
+msgid "ui.night.ended.disconnected"
+msgstr ""
+
+#. Fast-forward stopped: this game fell behind the world.
+msgid "ui.night.ended.disconnected.lagged"
+msgstr ""
+
+#. Fast-forward stopped: the world is stopping.
+msgid "ui.night.ended.stopped"
+msgstr ""
+
+#. Fast-forward was interrupted when the world closed.
+msgid "ui.night.ended.interrupted"
+msgstr ""
+
+#. Fast-forward failed: the world could not be saved.
+msgid "ui.night.ended.failed"
+msgstr ""
+
+#. Fast-forward is only for a single-player world: the night passes at the usual pace.
+msgid "ui.night.unavailable.not_solo"
+msgstr ""
+
+#. Fast-forward is not available: this game does not hold your seat.
+msgid "ui.night.unavailable.seat_mismatch"
+msgstr ""
+
+#. Fast-forward is not available: another controller is connected. The night passes at the usual pace.
+msgid "ui.night.unavailable.other_controller_connected"
+msgstr ""
+
+#. Fast-forward is not available while the world is paused.
+msgid "ui.night.unavailable.paused"
+msgstr ""
+
+#. Fast-forward is not available: you are not asleep.
+msgid "ui.night.unavailable.not_asleep"
+msgstr ""
+
+#. Fast-forward is not available: another fast-forward is running.
+msgid "ui.night.unavailable.busy"
+msgstr ""
+
+#. Fast-forward is not available in this world.
+msgid "ui.night.unavailable.unknown_adapter"
+msgstr ""
+
+#. Fast-forward was refused: the request was already used.
+msgid "ui.night.unavailable.operation_conflict"
+msgstr ""
+
+#. The night is being fast-forwarded.
+msgid "ui.night.unavailable.advance_in_progress"
+msgstr ""
+
+#. The world has no record of this fast-forward.
+msgid "ui.night.unavailable.unknown_operation"
+msgstr ""
+
+#. Fast-forward is not available: the host token was refused.
+msgid "ui.night.unavailable.unauthorized"
+msgstr ""
+
+#. Fast-forward is not available: the server did not understand the request.
+msgid "ui.night.unavailable.malformed"
+msgstr ""
+
+#. Fast-forward is not available: the world has stopped.
+msgid "ui.night.unavailable.world_stopped"
+msgstr ""
+
+#. Fast-forward: the server did not answer in time.
+msgid "ui.night.unavailable.timeout"
+msgstr ""
+
+#. Fast-forward: the server could not be reached.
+msgid "ui.night.unavailable.unreachable"
+msgstr ""
+
 #. When I close the game
 msgid "ui.settings.keep_running"
 msgstr ""
@@ -848,6 +960,14 @@ msgstr ""
 msgid "action.wake.done"
 msgstr ""
 
+#. Sleep until morning
+msgid "action.sleep-until"
+msgstr ""
+
+#. You went to sleep until morning
+msgid "action.sleep-until.done"
+msgstr ""
+
 #. Penalize {target}
 msgid "action.penalize"
 msgstr ""
@@ -1072,6 +1192,10 @@ msgstr ""
 msgid "reason.paused"
 msgstr ""
 
+#. the night is being fast-forwarded
+msgid "reason.advance_in_progress"
+msgstr ""
+
 #. cursor unavailable
 msgid "reason.cursor_unavailable"
 msgstr ""
@@ -1198,6 +1322,10 @@ msgstr ""
 
 #. Wake up…
 msgid "ui.button.wake"
+msgstr ""
+
+#. Stop fast-forward
+msgid "ui.button.stop_advance"
 msgstr ""
 
 #. Next: {label} at {place}, {from}

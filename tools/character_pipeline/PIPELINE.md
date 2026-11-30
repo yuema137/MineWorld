@@ -660,7 +660,7 @@ manifest `stance` block): the operator rejected hand-tuned pose numbers and sear
 Authority: PR S34-f (`.structured-coding/plans/mvp0/pr-s34f-3d-sit-stand.md` §§5.2–5.3, SD-34f-2, SD-34f-3;
 I-34f-5, I-34f-7, I-34f-8; AC-34f-6).
 
-**The motion.** `Human` plays recorded CMU motion capture (`DEP-165`): `SitDown`, `SitIdle`, `StandUp` of a
+**The motion.** `Human` plays recorded CMU motion capture (`DEP-166`): `SitDown`, `SitIdle`, `StandUp` of a
 chair-height take (114_05, `sit_chair_lib.glb`) and of a high-stool take (13_03, `sit_stool_lib.glb`). The set is
 chosen per seat from the seat height against each take's own seated hips height (scaled to the body). Code only
 fits a clip to a seat (I-34f-7): the pelvis is offset vertically so the body's own seat vertex (`SeatContact`)

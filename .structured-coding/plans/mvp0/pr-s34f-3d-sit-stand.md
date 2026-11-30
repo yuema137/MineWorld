@@ -9,7 +9,7 @@ Approved by / evidence: the operator, 2026-10-27 (primary session, 21:11 UTC): �
                         operator reading http://mocap.cs.cmu.edu/faqs.php; committing CMU-derived clips waits
                         for the operator's confirmation of that reading. CONFIRMED 2026-11-28: the operator read
                         the terms and accepted reading A ("6 我看过条款 A", 2026-11-28 decisions batch); recorded
-                        in `DEP-8` (amended 2026-11-28) and `DEP-165`. The condition is met; C1 may proceed
+                        in `DEP-8` (amended 2026-11-28) and `DEP-166`. The condition is met; C1 may proceed
 Audit base:             origin/main @ 0b2faf2f (after #462 S33-f, #368 S34-c1, #363 S34-b, #301 S34-a)
 Start condition:        S34-e merged (the shared walk-then-sit chain in clients/shared/sitting/, and the
                         2D half of AC-S34-8); #460 (16f-d2) merged or this branch rebased on it (§2.3)
@@ -614,7 +614,7 @@ Implementation evidence: none yet.
 `mineworld-worktrees/impl-s34f`, base `origin/main @ 6b7e856f`.
 
 - **Licence.** The operator's `DEP-8` ruling (2026-11-28, reading A) is recorded as an amendment of `DEP-8` and in
-  `DEP-165` (the id the coordinator left to this PR: the next free one). `LICENSE.cmu-mocap.txt` ships beside the
+  `DEP-166` (the id the coordinator left to this PR: the next free one). `LICENSE.cmu-mocap.txt` ships beside the
   clips (I-34f-9). No spend; the Quaternius fallback was not used.
 - **Source.** B. Hahne's 2010 BVH conversion, mirrored at `github.com/meshula/cmu-mocap` @ `09a07f54` (downloaded
   through `gh api`). Candidates downloaded and hashed: 114_04, 114_05, 114_06, 114_16, 13_01–13_03, 14_27, 14_28.
@@ -756,7 +756,7 @@ diagnostics `diag_sit.log`, `diag_dario.log`, `diag_finn.log`; BVH tools `tools/
   `rest_frame` 320 (the last frame standing with both feet flat before the descent), `SitDown` 320–580 (580: both
   feet settled; ending at 560 left a +20…+32 mm seat-contact transient at SitIdle's start), `SitIdle` 580–895
   (loop 657..814, 64.6°), `StandUp` 895–1065 (last still seated frame to full height before a foot lifts). Recorded
-  ankle ≤ 7.1°. Notice, `DEP-165` (with the reason) and `ASSETS.md` name 13_03 and its SHA-256 `90a36a4e…c276`.
+  ankle ≤ 7.1°. Notice, `DEP-166` (with the reason) and `ASSETS.md` name 13_03 and its SHA-256 `90a36a4e…c276`.
   14_27/14_28 not needed.
 - **Transition feet diagnosed (`--no-ik` vs IK, 2 bodies) — the fit's, fixed in C2.** (1) With the IK, feet
   −13…−25 mm at `SitDown` frames 3–6: the set's hidden measurement leaked its seated pose into the first frames and

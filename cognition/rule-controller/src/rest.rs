@@ -8,7 +8,9 @@
 //! a sit { point } offer     one complete offer per sit point, available or refused with posture's verdict
 //! ```
 //!
-//! It acts only when I am not walking and my day keeps me here (no agenda, or at my agenda's place):
+//! It acts only when I am not walking, I am part of no group activity (a member's consult stays with the
+//! activity, as no doorway is drawn for it; D-d1-4, AC-FAD-1), and my day keeps me here (no agenda, or at my
+//! agenda's place):
 //!
 //! ```text
 //! 1  an available sit offer                    attempt the first, in observation order

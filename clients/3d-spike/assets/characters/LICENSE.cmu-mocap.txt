@@ -20,7 +20,7 @@ Lab Motion Capture Database.
                projects worldwide."
                This data is therefore NOT relicensed under MineWorld's MIT licence. It keeps CMU's terms above;
                anyone who takes these clips out of MineWorld takes them under the same terms, and may not sell
-               the data itself. (MineWorld's DEP-8, as ruled by the operator on 2026-11-28; DEP-165.)
+               the data itself. (MineWorld's DEP-8, as ruled by the operator on 2026-11-28; DEP-166.)
 
   Acknowledgement (as CMU asks):
                The data used in this project was obtained from mocap.cs.cmu.edu.

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Recorded clips from a BVH take -> one GLB of named actions, retargetable through the client's bone map
-(PR S26-c-pose, `DEP-146`; PR S34-f C1, `DEP-165`). Replaces `stand_from_bvh.py`, whose steps it keeps unchanged.
+(PR S26-c-pose, `DEP-146`; PR S34-f C1, `DEP-166`). Replaces `stand_from_bvh.py`, whose steps it keeps unchanged.
 
     blender --background --factory-startup --python-exit-code 1 --python clip_from_bvh.py -- \
         <spec.json> <take.bvh> <out.glb> [<out.json>]

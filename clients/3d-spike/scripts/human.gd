@@ -36,7 +36,7 @@ const MESHY_MATERIAL := "MW_Meshy"
 ## The standing loop every body plays: the 100STYLE `Neutral` idle (CC BY 4.0, `DEP-146`, `LICENSE.100style.txt`),
 ## retargeted at import through the same bone map and humanoid profile as every body (PR S26-c-pose).
 const STAND_LIB := "res://assets/characters/stand_lib.glb"
-## Sitting down, sitting and getting up: recorded CMU motion capture takes, one per seat kind (`DEP-165`,
+## Sitting down, sitting and getting up: recorded CMU motion capture takes, one per seat kind (`DEP-166`,
 ## `LICENSE.cmu-mocap.txt`; PR S34-f C1), converted by `tools/blender/clip_from_bvh.py`. Each set is one take of one
 ## performer: a chair-height seat (114_05) and a high stool (13_03). Beside each GLB its sidecar (`.json`) holds the
 ## take's seated hips height and, per transition, the hips' horizontal path, which the clips do not play (SD-34f-2).

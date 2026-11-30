@@ -198,7 +198,7 @@ and a foot-lock IK pass is where it would go next.
 ### Sitting: recorded clips, fitted to the seat (PR S34-f)
 
 Sitting down, the seated loop and standing up are recorded motion capture (CMU subjects 114 for the chair set and
-13 for the stool set; notice and takes in `clients/3d-spike/assets/characters/LICENSE.cmu-mocap.txt`, `DEP-165`),
+13 for the stool set; notice and takes in `clients/3d-spike/assets/characters/LICENSE.cmu-mocap.txt`, `DEP-166`),
 converted by `clients/3d-spike/tools/blender/clip_from_bvh.py` into `sit_chair_lib.glb` and `sit_stool_lib.glb`
 (sidecars `*.json`: the take's seat height, rest hips height and hips path), and retargeted through the same
 `BoneMap` as every clip. `Human` plays them in an `AnimationNodeStateMachine` (`move`, `<set>_down`, `<set>_idle`,

@@ -245,7 +245,7 @@ the list of changes travel with the clip in `LICENSE.100style.txt`. Credit: *The
 
 ### CMU Graphics Lab Motion Capture Database — CMU's terms, not relicensed — `assets/characters/sit_*_lib.glb`
 
-The clips for sitting down, sitting and getting up (`Human` `SitDown`, `SitIdle`, `StandUp`; PR S34-f, `DEP-165`).
+The clips for sitting down, sitting and getting up (`Human` `SitDown`, `SitIdle`, `StandUp`; PR S34-f, `DEP-166`).
 - **Chair set** (`sit_chair_lib.glb` + `sit_chair_lib.json`): take 114_05 "Sitting in chair".
 - **High-stool set** (`sit_stool_lib.glb` + `sit_stool_lib.json`): take 13_03 "sit on high stool, stand up".
 - **Source and conversion.** Both come from the CMU Graphics Lab Motion Capture Database, <http://mocap.cs.cmu.edu>,

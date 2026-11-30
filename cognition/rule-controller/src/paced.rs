@@ -75,6 +75,7 @@ use mineworld_group_activity::{
 // The seeded draws, moved verbatim to the trait crate every model shares (DL-a SD-DLa-2).
 use mineworld_decision::{Draw, mix};
 use mineworld_movement::{Destination, Passage, WalkStep, WalkTo};
+use mineworld_sleep::SleepUntil;
 use serde_json::Value;
 
 use crate::act::{GREETINGS, Walked, head_for, record, reply_to, walk_to};
@@ -121,7 +122,7 @@ const DOOR_WINDOW: i64 = 21_600;
 /// Every action type this rule builds a request for by name: its own bands decide them, so the generic
 /// offered band leaves them out of its draw (`offered.rs`, `DECISIONS.md` `ARC-151`). A band that comes to
 /// decide another action by name adds its type here.
-pub(crate) const DECIDED_BY_NAME: [ActionTypeId; 12] = [
+pub(crate) const DECIDED_BY_NAME: [ActionTypeId; 13] = [
     Talk::ACTION_TYPE,
     WalkTo::ACTION_TYPE,
     WalkStep::ACTION_TYPE,
@@ -133,6 +134,9 @@ pub(crate) const DECIDED_BY_NAME: [ActionTypeId; 12] = [
     // The hands of `item-transfer`, by slug: only the fetch band puts down or picks up (S35 N-h R4).
     ActionTypeId::from_static(crate::fetch::PUT_DOWN),
     ActionTypeId::from_static(crate::fetch::PICK_UP),
+    // Offered complete with the next morning (pr-nightlife N2-I1b, F1): residents sleep by `sleep` in the needs
+    // band, never fourteen hours until 07:00 by chance.
+    SleepUntil::ACTION_TYPE,
     // posture's, by slug: only the rest band sits, and nobody stands by chance (S34-d1 SD-d-3, F-d-2).
     ActionTypeId::from_static(crate::rest::SIT),
     ActionTypeId::from_static(crate::rest::STAND),
@@ -347,8 +351,12 @@ impl PacedRuleController {
             return social;
         }
         // Staying where my day keeps me: sit where the world lets me, or walk to a free seat
-        // (`rest.rs`, S34-d1). No sit point disclosed and no `sit` offered, no draw is taken.
-        if let Some(decided) = rest::band(observation, &draw, mine.is_none() || at_agenda) {
+        // (`rest.rs`, S34-d1). No sit point disclosed and no `sit` offered, no draw is taken. Never while
+        // part of an activity, as no doorway is then (below): a member's consult stays with the
+        // activity's talk and walks, so the band neither takes its draw nor sends it to a seat
+        // (AC-FAD-1; bounded correction D-d1-4).
+        let staying = !member && (mine.is_none() || at_agenda);
+        if let Some(decided) = rest::band(observation, &draw, staying) {
             return decided;
         }
         // What the world offers complete — an action of a pack this controller was never compiled
