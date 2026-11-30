@@ -196,6 +196,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-364](ARC-364.md) | A shop sells only inside its authored daily hours |
 | [ARC-370](ARC-370.md) | Food energy is a kcal reserve variant of `needs`' one hunger state; invalid authored genesis is a domain-neutral kernel error; a new save is created only after a valid genesis |
 | [ARC-371](ARC-371.md) | A world states the time of day it begins (`world.yaml` `begins:`) |
+| [ARC-375](ARC-375.md) | Food is eaten by the portion: inventory owns partly used units in a domain-neutral vocabulary, needs computes the portions, consumption states one fact per eat |
 
 ## DEP — Dependencies, and building our own instead
 
