@@ -1286,3 +1286,74 @@ cited only `[#607]` — the trigger line itself (Vera's question), which §11.7 
 turns 1 and 3 — turn 3 holds; turn 1 acknowledges "that locker code you mentioned" without restating it, for the judges.
 Per reply ≤ 20 s holds (max 17.9 s). All must hold, so the classification is **FAIL on (e)**: the words carried the
 corrected memory across the restart, the citation did not point at the lines used. No rerun.
+
+#### 11.9.1 Root-cause analysis of the (e) failures (read-only, 2026-11-29; no rerun, no model call, $0)
+
+Requested by the coordinator after the fourth gate failure, the second on citations. Sources: the gate-4 cassette
+`live-gate-20261129-d/cassette-2.jsonl` (the exact request the model received and its raw answer), the decision logs
+of gates 2–4, `controller/validate.py::_recalls`, `memory/retrieve.py::MemorySection.render/citations` and the gate's
+`cognition-2.toml`.
+
+**(1) Why the reply cites only #607.**
+
+- *What reached the model.* One system message (persona, rules, the citation rule "Each recall is an object
+  {"memory": N}, where N is the number in the token [#N] at the end of a memory line you rely on", and the A5 rule "cite
+  the [#N] of the lines under "What <that person> and I said to each other before" that hold those facts") and one user
+  message. Under `WHAT I REMEMBER`, the first section, "What Vera Lindgren and I said to each other before", holds six
+  lines, each ending in its token, including verbatim `«Please remember this: my locker code is EZY-0795 and my bag is
+  at the bakery.» [#308]` and `«Correction: my bag is now at the library, not the bakery. Same locker code.» [#459]`.
+  "People I know" lines carry no token (A5). The section "The last day" begins with `«Where is my bag now, and what is
+  my locker code?» [#607]`, the trigger line itself, which is repeated (without a token) under `WHAT JUST HAPPENED`.
+  28 distinct tokens were shown. Prompt 5 863 characters, 2 000 input tokens, 62 output tokens.
+- *Could the 4B model see #308 and #459?* **Yes.** Both are present verbatim, first in the memory block, with their
+  tokens. The prompt was not truncated: across gates 2–4 the input-token count tracks prompt length (≈ 2.8 characters
+  per token; gate 3's last prompt was 2 108 tokens, past 2 048), so 2 000 here is a coincidence, not a context cap.
+  The answer's words prove it read them: "library" and "EZY-0795" occur only in #308/#459 and Alice's own lines.
+- *How the citation is extracted.* The model answered `"recalls": [{"memory": 607}]` in its JSON (raw text in the
+  cassette). `validate._recalls` accepts any `{"memory": N}` whose N lies in a range of `MemorySection.citations
+  (for_model=True)` and keeps it as the token `[#607]`. #607 was shown, so it is valid; the extraction is faithful. No
+  `malformed_recall` or `forged_recall` happened in gate 4. `structured_output = "none"`, so nothing constrained the
+  JSON, and format was never the failure.
+- *Root cause.* The model treats "the memory I rely on" as **the line it is answering**. In gate 4, 4 of the 5 acted
+  consults cite exactly their own trigger event (308→[#308], 459→[#459], 514→[#514], 607→[#607]); the fifth cites
+  Alice's previous reply. In gate 3, consults 3 and 4 cite their trigger (495, 563) and the last cites the trigger #618
+  beside #19. A5 removed the earlier attractors (a real example id, citable ids on people lines, 6 of 10 answers in gates
+  2–3 citing 12 or 19), and the attractor moved to the next most salient token: the trigger line, shown with a token at
+  the top of "The last day". Each prompt fix so far has moved the attractor rather than removed it. The underlying
+  defect is that provenance is asked of the model as a side task: a 4B model reliably uses the right facts in its
+  words (b, c, d held in gates 3 and 4) but does not reliably report which line ids it used.
+
+**(2) The four candidate fixes.**
+
+| Fix | Frozen scope? | Criterion (e)? | Product? | Assessment |
+| --- | --- | --- | --- | --- |
+| (a) Grounded citations: the controller derives citations from the shown lines the reply demonstrably uses | Yes: amends DM-20261128-4 A2 (the model writes `{"memory": N}`) and §6's statement that (e) is "cited by valid recalls" | Yes: (e) becomes "both sources are shown and the reply is grounded in them", measured by the controller, not by the model's ids | Yes: every consult records `grounded` provenance; the model's own `recalls` are kept as `claimed` for audit | Addresses the root cause. Deterministic, testable without a model, independent of model size, and closer to (e)'s purpose (the answer comes from the right sources). Risk: a content matcher can be fooled by common words; mitigated by matching only distinctive tokens absent from the trigger. |
+| (b) Structured output for citations | No for setup: §6 lists `structured_output = "none"` as a starting candidate; constraining `recalls` to an enum of shown ids is a cognition change | No | Small (Ollama honours `response_format` JSON schema) | Does not address the root cause: the format was never wrong (0 malformed recalls in gate 4); an enum of shown ids still admits #607. Removing the trigger's id from the enum is a prompt-attractor move by other means. |
+| (c) Larger local model (8B class, fits 24 GB), measured on recorded prompts only | Yes: §6 binds `qwen3.5:4b`; Q-D3 lists "a larger local model" as an operator choice; a ~5 GB download needs its own approval | No | Changes the recommended default model if adopted | Plausibly better at following the citation rule, but unproven. It would likely break the ≤ 20 s per-reply bound: the 4B took 15.7 s on this 2 000-token prompt, and an 8B is roughly twice as slow on this Mac. Useful as a measurement, not as the fix. |
+| (d) Formal gate on `gpt-5.6-luna` | Yes: Q-D3 is local, $0, no cloud; needs an operator ruling and spend from the US$100 ledger (cents) | No | No (the local default stays broken) | Would probably pass (e), but proves the pipeline with a capable hosted model while the default local experience keeps failing (e). It changes what the gate certifies. |
+
+**Recommendation (1)–(2): (a), grounded citations, with the model's recalls kept as `claimed`.** Smallest change:
+in `controller/validate.py`, after a `say` is accepted, compute `grounded` = the shown lines of the first section
+("What <that person> and I said to each other before") **spoken by that person**, excluding the trigger line, that
+share with the reply's `words` at least one distinctive token. A distinctive token is a word of ≥ 4 characters or an
+alphanumeric code that is absent from the trigger words and from a small stop list. Record `grounded` beside the
+model's `recalls` (renamed `claimed` in the decision record) in the proposal. Amend (e) to "both source lines are shown
+and in `grounded`". On gate 4's evidence this gives {#308 ("EZY-0795"), #459 ("library")}; on gate 3's {#308
+("GVL-3486"), #495 ("pharmacy")}. About 40 lines plus unit tests on the recorded gate-3/4 prompts, a harness change to
+check (e) against `grounded`, and an amendment record. It needs an operator ruling (frozen A2 and (e)). (c) is worth
+running later as an offline measurement on recorded prompts only, under its own download approval. (b) and (d) are not
+recommended.
+
+**(3) Post-restart arrival-consult budget risk.** §6's frozen table, row 6, expects this greeting ("Restart; player
+re-enters; T3 fires once (greeted set is process memory) | 1"), and the frozen row 1 expects **no** arrival before the
+restart ("the player stands at the counter within `conversation` reach"). The budget broke because the harness walks
+Vera to the counter **after** cognition takes the seat in phase 1 (an unplanned arrival consult) and the window-to-agent
+hand-off adds a rule-controller reply, which together spent the spare. Keeping greetings across the restart would
+contradict row 6. It is also a real product question, because a cognition restart re-greets everyone who comes back
+within `greet_cooldown_s`, so it deserves its own design, not a gate patch. **Recommendation: neither as posed; the
+harness-only form of "skip the walk".** Put Vera at the counter before cognition starts in phase 1 (move the
+`walk_there` in `before_the_restart` ahead of `Cognition::start`). In phase 2, skip the walk when she already stands
+within `COUNTER_MM` of `AT_THE_COUNTER`. This restores row 1 exactly and keeps row 6's one greeting when she does move.
+Expected budget: warm-up 1 + 4 (+ ≤ 1 hand-off reply) + ≤ 1 greeting + 1 = ≤ 8. To verify with dry runs only: whether
+cognition's first absorbed batch replays an arrival that happened before it joined. Persisting greetings goes to the
+backlog as a product item.
