@@ -19,6 +19,10 @@ mineworld-sdk = { workspace = true }
 mineworld-inventory = { path = "../inventory" }
 # ItemKind's category: what is edible or drinkable is this pack's rule about item's attribute.
 mineworld-item = { path = "../item" }
+# Needs' published `portions(world, item)`: how many portions a kind is eaten in (ARC-375). A sibling
+# pack, named by path (MODULE_SPEC §3.1); no registry dependency, so a world without needs eats whole
+# units as before. Needs' dev-dependency on this crate is the only cycle, which Cargo permits.
+mineworld-needs = { path = "../needs" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 

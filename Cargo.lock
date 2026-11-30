@@ -1063,6 +1063,7 @@ dependencies = [
  "mineworld-item",
  "mineworld-kernel",
  "mineworld-movement",
+ "mineworld-needs",
  "mineworld-presence",
  "mineworld-rule-controller",
  "mineworld-sdk",

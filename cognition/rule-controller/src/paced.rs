@@ -345,10 +345,12 @@ impl PacedRuleController {
         // What the world offers complete — an action of a pack this controller was never compiled
         // against — sometimes (`offered.rs`, `ARC-34`). Nothing complete offered, nothing changes; what
         // the bands above decide by name is not drawn a second time (`ARC-151`).
+        // Q-FEd-7 (a), `ARC-375`: with a food-energy bar, food that nourishes me is the eat band's alone.
         let beyond = |affordance: &Affordance<Value>| {
-            self.needs
-                .as_ref()
-                .is_some_and(|needs| needs.beyond_chance_budget(observation, affordance))
+            self.needs.as_ref().is_some_and(|needs| {
+                needs.beyond_chance_budget(observation, affordance)
+                    || NeedsPolicy::nourishes_by_chance(observation, affordance)
+            })
         };
         if let Some(offered) =
             offered::attempt(observation, &draw, &DECIDED_BY_NAME, &beyond, &self.pricing)

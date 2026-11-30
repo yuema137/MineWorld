@@ -269,13 +269,56 @@ fn a_food_energy_record_ranks_food_as_before_and_an_unknown_schema_is_not_read()
     let after = policy.eat(&energy.build()).expect("schema 2 eats");
     assert_eq!(after, before);
     assert_eq!(eaten(&after), json!("8"));
+    // Schema 3 (`ARC-375`) is 2 plus `portions` on a kind's entry, which changes no decision.
+    let mut portioned = energy.clone();
+    portioned.schema = 3;
+    assert_eq!(policy.eat(&portioned.build()), Some(before));
     let mut unknown = energy;
-    unknown.schema = 3;
+    unknown.schema = 4;
     assert!(
         policy.eat(&unknown.build()).is_none(),
-        "schema 3 is not read"
+        "schema 4 is not read"
     );
     assert!(crate::needs::own(&unknown.build()).is_none());
+}
+
+/// Q-FEd-7 (a), `ARC-375`: a food-energy seat carrying an opened loaf between meals (hunger 250, below
+/// the eat band) is never given a chance `eat` of it, over every seed; the same seat still drinks a
+/// zero-kcal coffee by chance; and a unitless seat, and one without needs, still pick the loaf by
+/// chance, exactly as before.
+#[test]
+fn a_food_energy_seat_eats_food_only_from_the_eat_band_but_still_drinks_coffee_by_chance() {
+    let mut view = View::at(AFTERNOON).feeling(250, 0);
+    view.nourishment = vec![(7, 754), (9, 0)];
+    view.meals = vec![("eat", 7), ("drink", 9)];
+    view.sleep_offered = false;
+    let picks = |view: &View| {
+        let observation = view.build();
+        (0..SEEDS * 4)
+            .filter_map(|seed| controller(seed).decide(&observation))
+            .filter(|request| matches!(kind(request), "eat" | "drink"))
+            .map(|request| (kind(&request).to_owned(), eaten(&request)))
+            .collect::<Vec<_>>()
+    };
+    let energy = picks(&view.clone().in_food_energy());
+    assert!(
+        !energy.iter().any(|(slug, _)| slug == "eat"),
+        "no chance eat of food that feeds me: {energy:?}"
+    );
+    assert!(
+        energy.contains(&("drink".to_owned(), json!("9"))),
+        "the coffee is still drunk by chance"
+    );
+    for (what, other) in [
+        ("unitless", view.clone()),
+        ("without needs", view.clone().without_needs()),
+    ] {
+        let chosen = picks(&other);
+        assert!(
+            chosen.contains(&("eat".to_owned(), json!("7"))),
+            "{what}: the loaf is still a chance pick: {chosen:?}"
+        );
+    }
 }
 
 #[test]

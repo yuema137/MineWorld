@@ -43,7 +43,7 @@ fn cast(kind: Kind) -> ([&'static str; 3], [&'static str; 2]) {
     match kind {
         Kind::FlatAndCafe => (["ana", "ben", "cy"], ["soup", "apple"]),
         Kind::NightShift => (["dee", "eli", "fay"], ["stew", "bread"]),
-        Kind::FoodEnergy => (["gus", "hal", "ivy"], ["loaf", "water"]),
+        Kind::FoodEnergy | Kind::Portions => (["gus", "hal", "ivy"], ["loaf", "water"]),
     }
 }
 
