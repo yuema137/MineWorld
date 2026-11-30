@@ -17,7 +17,9 @@ while kill -0 "$pid" 2>/dev/null; do
   if [ -n "$passed_at" ] && [ $((now - passed_at)) -ge 180 ]; then
     echo "::group::slice log"; cat "$log"; echo "::endgroup::"
     echo "::group::native stacks of $pid"
-    sudo gdb -p "$pid" -batch -ex "set pagination off" -ex "info threads" -ex "thread apply all bt" 2>&1 | head -600
+    sudo env DEBUGINFOD_URLS=https://debuginfod.ubuntu.com timeout 900 gdb -iex "set debuginfod enabled on" \
+      -p "$pid" -batch -ex "set pagination off" -ex "info threads" -ex "thread apply all bt" 2>&1 \
+      | grep -v -E '^(Download|Reading|warning: could not)' | head -900
     echo "::endgroup::"
     kill -9 "$pid"
     echo "RESULT HUNG: alive $((now - passed_at)) s after the checks passed ($((now - start)) s in all)"

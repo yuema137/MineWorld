@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        exp: [r17-no-label3d-no-library, r19-no-label3d-no-physics, r20-no-library-no-physics, r13-all-light-shadows-off]
+        exp: [none]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
