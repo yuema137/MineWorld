@@ -327,7 +327,11 @@ fn distance_squared(a: LocalPosition, b: LocalPosition) -> i64 {
 }
 
 /// Whether `a` is within `range` of `b` on the floor, inclusive.
-fn within(a: LocalPosition, b: LocalPosition, range: mineworld_contracts::Millimetres) -> bool {
+pub(crate) fn within(
+    a: LocalPosition,
+    b: LocalPosition,
+    range: mineworld_contracts::Millimetres,
+) -> bool {
     distance_squared(a, b) <= squared(range.value())
 }
 

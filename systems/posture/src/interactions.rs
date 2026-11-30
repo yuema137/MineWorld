@@ -38,7 +38,7 @@ mineworld_sdk::parameters! {
     /// What a world may choose about sitting.
     pub struct PostureParameters, partial PosturePartial {
         /// Millimetres a person may stand from a sit point and still sit on it.
-        reach: u32 = 750, 300 ..= 1_500;
+        reach: u32 = 750, 300 ..= crate::action::REACH_MAX_MM;
     }
 }
 

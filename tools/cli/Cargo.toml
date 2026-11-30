@@ -35,6 +35,11 @@ mineworld-naming = { workspace = true }
 # `mineworld packs`: package identities, checked by the crate that says what a package is (ARC-53).
 mineworld-packages = { workspace = true }
 mineworld-persistence = { workspace = true }
+# `mineworld sit-points`: posture's own generator and seating catalogue write a place's sit points (S34-c3).
+mineworld-posture = { workspace = true }
+# `mineworld sit-points` reads the seating catalogue as the loader reads YAML (DEP-10): the workspace's own
+# parser, already a dependency of the loader.
+serde-saphyr = { workspace = true }
 mineworld-presence = { workspace = true }
 mineworld-rule-controller = { workspace = true }
 mineworld-server = { workspace = true }

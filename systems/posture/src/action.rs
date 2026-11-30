@@ -16,6 +16,18 @@ use crate::system::PostureSystem;
 /// turn (`step-34-posture.md` Q-S34-8). The compiled default of the section's `reach`.
 pub const REACH: Millimetres = Millimetres::new(750);
 
+/// The largest `reach` a world's list may set, in millimetres: the upper bound of the section's parameter.
+pub const REACH_MAX_MM: u32 = 1_500;
+
+/// How far from a standing person a sit point may be and still be offered (`sit`), in millimetres: 5 m
+/// (S34-c3 SD-c3-2, Q-S34c3-1). Farther points stay disclosed in the place's `sit-points`; a client walks to
+/// one and is offered it there. A constant, not a list parameter, so no genesis fact changes.
+pub const OFFER_RADIUS: Millimetres = Millimetres::new(5_000);
+
+// I-c3-1: no admissible sit is hidden. Every point dispatch could accept (within the largest reach) is
+// within the offer radius.
+const _: () = assert!(OFFER_RADIUS.value() >= REACH_MAX_MM as i32);
+
 /// Sit down on the sit point `point` of the place the actor is in.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

@@ -416,9 +416,9 @@ locally; full suites run at the milestone.
 
 ### C0 — Design (this file), docs only
 - Goal: the reviewable design, before any code.
-- [ ] Implementation: this file.
-- [ ] Validation: `python3 scripts/check_doc_headings.py`.
-- [ ] Review: every audit row cites a line on the base; §3 lists every frozen text touched.
+- [x] Implementation: this file (frozen e950e49b, #527; dated notes #528).
+- [x] Validation: `python3 scripts/check_doc_headings.py` PASS at freeze and on this branch.
+- [x] Review: done at freeze (#527); §3's frozen texts are the ones amended in C1.
 
 ### C1 — Posture: cap 512 and nearby offers (only after Q-S34c3-1 and -2 are ruled)
 - Goal: SD-c3-1, SD-c3-2. One commit because the cap without the filter would put 340 offers in a frame.
@@ -427,10 +427,10 @@ locally; full suites run at the milestone.
   (`sit-points:` paragraph, S-1); `step-34-posture.md` §5.1, §6.3 and `ARC-147` (dated amendments quoting
   the ruling).
 - Unchanged: `sit_verdict`, dispatch, disclosure, `SystemVersion`, every refusal.
-- [ ] Implementation: SD-c3-1; SD-c3-2 with the filter before the verdict and the compile-time assertion.
-- [ ] Validation: `cargo test -p mineworld-posture` (section, offers_nearby, refusals, sitting, worlds,
+- [x] Implementation: SD-c3-1; SD-c3-2 with the filter before the verdict and the compile-time assertion (eedbc7a7).
+- [x] Validation (§13 C1 evidence): `cargo test -p mineworld-posture` (section, offers_nearby, refusals, sitting, worlds,
   shipped); AC-c3-1, -2 (variant half), -4; X-c3-1…5 planted one at a time, each red, reverted.
-- [ ] Review: offer order still key order; an observer without `local` gets no `sit`; the frozen-text
+- [x] Review: offer order still key order; an observer without `local` gets no `sit`; the frozen-text
   amendments quote the ruling and change nothing else.
 
 ### C2 — The generator, the catalogue and the subcommand
@@ -438,11 +438,11 @@ locally; full suites run at the milestone.
 - Files: `systems/posture/src/generate.rs`, `systems/posture/seating.yaml` (or the ruled home),
   `systems/posture/tests/generate.rs`; `tools/cli/src/sit_points.rs`, `main.rs` (one subcommand),
   `tools/cli/tests/sit_points_cli.rs`; the generated CLI reference page.
-- [ ] Implementation: the rule of §5.3 steps 1–7; the subcommand's three modes; the marker; text-only
+- [x] Implementation (f9e68842, c3e895cc): the rule of §5.3 steps 1–7; the subcommand's three modes; the marker; text-only
   replacement of the marked section.
-- [ ] Validation: AC-c3-5, -6, -7; X-c3-6, -7, -8, -10 red then reverted; `--write` on a file with a
+- [x] Validation (§13 C2 evidence): AC-c3-5, -6, -7; X-c3-6, -7, -8, -10 red then reverted; `--write` on a file with a
   hand-authored section is refused naming the file; `mineworld reference --check docs/reference`.
-- [ ] Review: no kind, key, world or place in code (grep the diff); every number traces to bodies' or
+- [x] Review: no kind, key, world or place in code (grep of the added lines under `systems/posture/src` and `tools/cli/src`: none); every number traces to bodies' or
   posture's constants or the catalogue; the report names every dropped seat.
 
 ### C3 — The halls' data, the drift check, depictions, docs
@@ -513,7 +513,110 @@ Escalate:               any change to dispatch, disclosure or SystemVersion; a d
 
 ## 13. Evidence ledger
 
-(empty until implementation)
+Branch `mvp0/pr-s34c3`, worktree `/Users/yuema137/mineworld-worktrees/impl-s34c3`, base `origin/main @ 45b6a49f`
+(#584). Dispatched 2026-11-29 by the coordinator: "the S34-c3 generator half … generator code + tests now; hold
+the data/baseline commit (Market Town/Social Café goldens) until FE-b and N2 merge".
+
+**Sequencing deviation (bounded; the dispatch's gate).** This branch carries C1 (cap and nearby offers) and C2
+(generator, catalogue, subcommand). C3's data (the halls' generated sections), its drift check (`worlds.rs`
+check 4) and hall scenario (`shipped.rs`), and C4's baselines are **held** until FE-b and N2 have merged, because
+they re-record the Social Café and Market Town goldens those lanes also move. C1 alone moves no golden: the rule
+and motivated controllers draw only from *available* complete offers, and a point beyond 5 m is never available
+(reach ≤ 1 500 mm), so their pools, draws and facts are unchanged; every existing posture test passes unchanged.
+
+**C1 evidence (working tree on 45b6a49f, macOS).**
+
+```text
+cargo test -p mineworld-posture (every target)                          PASS (incl. section 9, offers_nearby 3)
+X-c3-1 drop the radius filter                -> offers_nearby: 2 FAILED     (reverted, cmp equal)
+X-c3-2 OFFER_RADIUS 1 000 mm                 -> E0080 compile-time assertion (reverted)
+X-c3-3 radius from the place's origin       -> offers_nearby: 2 FAILED     (reverted)
+X-c3-5 SIT_POINTS_MAX back to 64              -> offers_nearby and section FAILED, "at most 64 … lists 512"
+X-c3-4 offers sorted by distance              -> offers_nearby: 1 FAILED     (reverted, cmp equal)
+```
+
+**C2 evidence.**
+
+```text
+cargo test -p mineworld-posture --test generate                          PASS 5 (200 seeded places)
+X-c3-6 offset 250 instead of PERSON_RADIUS + GAP  -> generate: 3 FAILED   (reverted, cmp equal)
+X-c3-7 doorways ignored                            -> generate: 1 FAILED
+X-c3-10 n = floor(L/pitch) − 1                      -> generate: 4 FAILED
+X-c3-8 a kind name compared in code            -> generate: 1 FAILED (renaming_keys_and_kinds…) (reverted)
+cargo test -p mineworld-cli --test sit_points_cli                         PASS 3 (incl. AC-c3-6's Lakeside dry run:
+        the pier, square, halt and platform benches give exactly the points S34-c2 authored, apart from keys)
+mineworld reference --out docs/reference; --check                         PASS (cli.md gains `sit-points`)
+Finding: the test's first line parser read `y:` inside `key:`; it now reads only the `sit-points:` list
+and the fields `{ x:`, `, y:`, `facing:`.
+```
+
+**Red-team review of d7c1f9f9 (BLOCK, `_reviews/603-20261129.md`), dispositions (2026-11-29).**
+
+- **Item 1 (clippy `manual_unwrap_or_default`, `fast` red) — fixed** by item 2's restructure: the CLI reads a
+  place file's section as `Found::{Absent, Hand, Generated(start, end)}`; only a marker with no list after it
+  is an error, and nothing is swallowed. Clippy also flagged `type_complexity` in `tests/generate.rs` (an alias
+  `Rect`). `cargo clippy -p mineworld-posture -p mineworld-cli --all-targets -D warnings`: clean.
+- **Item 2 (a deleted marker escaped `--check`) — fixed.** A place named by `--place` that has catalogued seats
+  and no generated section fails `--check`, naming the place ("no generated sit-points section (the marker is
+  missing or was edited by hand)"). A whole-world scan still passes a hand-authored section, because Lakeside's
+  bench places keep the sections S34-c2 authored by hand (SD-c3-3: a hand section is never the tool's; AC-c3-6
+  compares them to the generator by position). The C3 drift check therefore names the generated places
+  explicitly. Test: `sit_points_cli.rs` (the marker lines deleted → `--check --place station-platform` fails);
+  planted mutation X-c3-11 (the rule disabled) turns it red.
+- **Item 3 (AC-c3-4 weaker than frozen) — implemented as frozen.** `offers_nearby.rs`
+  `no_point_dispatch_would_accept_is_left_unoffered`: 10 worlds, each with a seeded `reach` in 300 … 1 500 set
+  by the list, 100 seeded observers each (1 000 in all) over the 512-point hall; for every observer, every point
+  it is **not** offered is submitted as `sit` through dispatch, and each must be `Rejected` with no fact. More
+  than 400 000 dispatch answers per run (asserted); 3.3 s.
+- **Item 4 (doorways from a neighbour's `there` untested) — tested, and the redundant loop removed.**
+  Movement opens every passage on both sides (`passage-opened` inserts a `Passage` into each place, `here` and
+  `there` swapped), so a doorway written only in the neighbour's file is already the place's own `here`; the
+  loop over other places' `there` only repeated it (which is why the reviewer's mutation A would survive).
+  `doorways()` now reads the place's own passages only, with that reason in its doc. New test
+  `a_doorway_written_only_in_the_neighbours_file_still_drops_the_seat_on_it` (the hall's file has no passage;
+  the yard's `there` lies on seat 3) → seat 3 dropped `on-doorway to yard`.
+- **Item 5 (drop reason lost the passage) — fixed:** `DropReason::OnDoorway(EntityKey)` prints
+  `on-doorway to <place>`; `generate()` takes `Doorway { at, to }`.
+- **Item 6 (typing) — fixed:** `SeatingRow.kind`, `Seating::row`, `InvalidSeating::Pitch.kind` and
+  `Generated.not_seats` use bodies' `FurnishingKind`; `Dropped.furnishing` is `FurnishingKey`;
+  `DropReason::TooClose` carries a `SitPointKey`. The silent `i32` saturation is now an `expect` with its
+  reason (a kept seat lies inside the floor, whose corners are `i32`).
+- **Item 7 (`--write` with zero points left an empty `sit-points:`) — fixed:** the generated section is
+  removed and the file is otherwise byte-equal; `--check` then passes (`sit_points_cli.rs`).
+- **Item 8 ("C1 moves no golden" rested on posture's suite alone) — the cross-crate runs are named below.**
+
+```text
+review fixes, working tree on d7c1f9f9, macOS, CARGO_TARGET_DIR=_targets/s34c3 (with-slot.sh)
+cargo clippy -p mineworld-posture -p mineworld-cli --all-targets -- -D warnings      PASS
+cargo test -p mineworld-posture (every target)                                      PASS (generate 6, offers_nearby 3,
+                                                                                    section 9, shipped 3, worlds 2, …)
+cargo test -p mineworld-cli --test sit_points_cli                                   PASS 3
+X-c3-11 the missing-marker rule disabled (`if true`) -> sit_points_cli: write_adds_… FAILED (line 177; reverted)
+X-c3-12 doorways() returns none                     -> generate: 2 FAILED (a_seat_that_cannot_stand…, and
+        a_doorway_written_only_in_the_neighbours_file…); reverted, 6 passed
+cross-crate runs behind "C1 moves no golden" (the offer lists of C1):
+  cargo test -p mineworld-cli --test lakeside_sit_points --test sit_point_depictions        PASS 3, 2
+  cargo test -p mineworld-cli --test client_2d_sit --test client_sit_checks --test client_sit_rule
+        0 run: all #[ignore] ("requires Godot; run at the S34-e milestone") -> NOT RUN (INCONCLUSIVE)
+  cargo test -p mineworld-acceptance --test client_rules                                   PASS 13
+  uv run pytest clients/agent/tests/test_item_names.py test_needs_view.py                  PASS 29
+        (they read the recorded observation fixtures, which list `sit` offers; C1 does not re-record them)
+  Not run here: the agent suite's real_server sit scenario (#594 runs it on its own head) and the LM-controller
+  prompt goldens; neither records a `sit` offer beyond 5 m. CI on the exact head remains the gate.
+Process note: the first cross-crate pass reused a binary built while X-c3-11 was planted (the revert restored
+an older mtime, so cargo did not rebuild); sit_points_cli was rerun after `touch` and passed 3.
+```
+
+**Held for the SC/MT golden token (not on this branch yet):** C3 (both towns' station and platform sections
+written by `mineworld sit-points --write`, the drift check in `worlds.rs`, the hall scenario in `shipped.rs`,
+X-c3-9 on the committed data) and C4 (baselines), after FE-b and N2 merge.
+
+```text
+```
+
+Finding: in key order `bench.w.0.10` follows `bench.w.0.1` (string order); the generator keeps
+`<furnishing>.<i>` as §5.3 fixes, and tests compare positions, not the key order of seats.
+
 
 ## 14. Operator questions (each with a recommendation)
 

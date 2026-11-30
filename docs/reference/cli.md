@@ -247,6 +247,20 @@ A world's composition: every requirement and the pack that met it, every enabled
 | `<world>` | yes | — | The World Pack directory. |
 | `--packs DIR` … | no | — | A directory whose immediate subdirectories are packs, searched for the world's requires:. Repeat it for more; MINEWORLD_PACKS adds more after these. |
 
+## `mineworld sit-points`
+
+Write, check or print a place's sit points from its own furniture and the seating catalogue (S34-c3). Touches only the generated section of a place file; refuses a hand-authored one
+
+| Argument | Required | Default | Description |
+| --- | --- | --- | --- |
+| `<world>` | yes | — | The World Pack directory. |
+| `--place KEY` … | no | — | Only these places (repeatable); every place when absent. |
+| `--seating FILE` | no | — | A seating catalogue whose rows add kinds or replace the shipped ones by kind. |
+| `--write` | no | `false` | Replace each generated section, or add one to a place with seats and none. |
+| `--check` | no | `false` | Regenerate every generated section; exit 1 naming each place and key that differs. |
+| `--print` | no | `false` | Print each place's generated section and its dropped seats; write nothing. |
+| `--packs DIR` … | no | — | A directory whose immediate subdirectories are packs, searched for the world's requires:. Repeat it for more; MINEWORLD_PACKS adds more after these. |
+
 ## `mineworld reference`
 
 Write the configuration reference generated from this build's code — every field a World Pack's files may set — or check a directory against it (ARC-90). Loads no world
