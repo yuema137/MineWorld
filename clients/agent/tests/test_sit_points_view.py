@@ -1,7 +1,7 @@
-"""The view's seats (pr-s34d S34-d2, SD-d-5, AC-d-10): my place's sit points, who sits where, and which seat a
+"""The view's sit points (pr-s34d S34-d2, SD-d-5, AC-d-10): my place's sit points, who sits where, and which sit point a
 `sit` offer is for. Expected values come from the recorded observations' raw JSON (`fixtures/SOURCE.md`), never
 from `view.py`: the Social Café café with the wanderer seated, the wanderer's own seated observation, and the
-renamed-seats variant, whose keys and groups are not the shipped ones.
+renamed-sit-points variant, whose keys and groups are not the shipped ones.
 """
 
 from __future__ import annotations
@@ -20,10 +20,10 @@ MOMENT = Moment(at=0, time_scale=1, paused=False, since=None)
 INBOX = InboxCounts(unread=0, dropped=0)
 SEATED = "social-cafe-seated"
 """The wanderer's own observation, seated."""
-WATCHING = "social-cafe-seats"
+WATCHING = "social-cafe-sit-points"
 """The visitor's, in the same café, with the wanderer seated."""
-RENAMED = "renamed-seats"
-"""The visitor's first observation on the renamed-seats variant."""
+RENAMED = "renamed-sit-points"
+"""The visitor's first observation on the renamed-sit-points variant."""
 PLACES = (WATCHING, RENAMED, SEATED)
 
 
@@ -41,7 +41,7 @@ def my_place(value: Raw) -> Raw:
     return found
 
 
-def written_seats(value: Raw) -> list[Raw]:
+def written_sit_points(value: Raw) -> list[Raw]:
     points: list[Raw] = component(my_place(value), "sit-points")
     return points
 
@@ -61,7 +61,7 @@ def seated_row(value: Raw, entity_id: str) -> Raw | None:
 def test_here_lists_my_places_sit_points_as_disclosed(name: str) -> None:
     value = raw(name)
     view = whole(value)
-    points = written_seats(value)
+    points = written_sit_points(value)
     assert points, f"{name} records no sit-points"
     assert [s.point for s in view.here.sit_points] == [p["key"] for p in points]
     for line, point in zip(view.here.sit_points, points, strict=True):
@@ -72,11 +72,11 @@ def test_here_lists_my_places_sit_points_as_disclosed(name: str) -> None:
 
 
 @pytest.mark.parametrize("name", PLACES)
-def test_a_sit_offer_names_the_seat_its_payload_names_and_no_other_offer_names_one(
+def test_a_sit_offer_names_the_sit_point_its_payload_names_and_no_other_offer_names_one(
     name: str,
 ) -> None:
     value = raw(name)
-    keys = {p["key"] for p in written_seats(value)}
+    keys = {p["key"] for p in written_sit_points(value)}
     # Every offer, not one page of them: a view shows the offers that fit its cap.
     for line, affordance in zip(rendered(value).offers, value["affordances"], strict=True):
         if affordance["action_type"] == "sit":
@@ -87,7 +87,7 @@ def test_a_sit_offer_names_the_seat_its_payload_names_and_no_other_offer_names_o
     assert any(a["action_type"] == "sit" for a in value["affordances"]) == (name != SEATED)
 
 
-def test_another_persons_seat_is_read_from_that_person() -> None:
+def test_another_persons_sit_point_is_read_from_that_person() -> None:
     value = raw(WATCHING)
     refs = RefTable()
     view = view_of(render(decoded(value), refs, 1, True), MOMENT, INBOX, Caps())
@@ -99,7 +99,7 @@ def test_another_persons_seat_is_read_from_that_person() -> None:
     assert sitting, "the recorded café shows nobody seated"
     assert view.me.seated is None
     by_ref = {line.ref: line for line in view.here.people}
-    words = {p["key"]: words_of(p) for p in written_seats(value)}
+    words = {p["key"]: words_of(p) for p in written_sit_points(value)}
     for entity_id in sitting:
         row = seated_row(value, entity_id)
         assert row is not None
@@ -112,7 +112,7 @@ def test_another_persons_seat_is_read_from_that_person() -> None:
             assert line.seated is None
 
 
-def test_my_own_seat_and_my_stand_offer() -> None:
+def test_my_own_sit_point_and_my_stand_offer() -> None:
     value = raw(SEATED)
     view = whole(value)
     row = seated_row(value, value["observer"])
@@ -125,7 +125,7 @@ def test_my_own_seat_and_my_stand_offer() -> None:
 
 def test_sit_points_page_at_their_limit_and_every_sit_point_appears_once() -> None:
     value = raw(WATCHING)
-    points = [p["key"] for p in written_seats(value)]
+    points = [p["key"] for p in written_sit_points(value)]
     caps = Caps(sit_points=2)
     first = whole(value, caps)
     assert [s.point for s in first.here.sit_points] == points[:2]
@@ -165,7 +165,7 @@ def test_shapes_the_view_does_not_know_are_left_out() -> None:
     view = whole(value)
     assert all(line.seated is None for line in view.here.people)
     assert [s.point for s in view.here.sit_points] == [
-        p["key"] for p in written_seats(raw(WATCHING))
+        p["key"] for p in written_sit_points(raw(WATCHING))
     ]
     assert all(line.sit_point is None for line in view.offers)
 

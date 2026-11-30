@@ -29,15 +29,20 @@ also exercised by a synthetic crowd built from it (`recorded.py` `crowd`: 200 pe
 
 A re-recording that changes these files is a reviewed change: update the hashes and say why.
 
-## Seat observations (S34-d2, `pr-s34d-npcs-agents-sit.md` C1, AC-d-10)
+## Sit-point observations (S34-d2, `pr-s34d-npcs-agents-sit.md` C1, AC-d-10)
 
-Written by `record_seats.py`, read by `test_sit_points_view.py`.
+Written by `record_sit_points.py` (first named `record_seats.py`), read by `test_sit_points_view.py`.
 
 | File | What it is | sha256 |
 | --- | --- | --- |
-| `social-cafe-seats.json` | the visitor's first observation in the Social Café café, the wanderer already seated on the café's first sit point: 9 sit points, 9 `sit` offers (all refused `too_far_away`), 20 offers | `585da86b87f3e3041681b2e75f564d35e4da47cb1cf4d4326ba3bbfce6b0bbbb` |
+| `social-cafe-sit-points.json` (first named `social-cafe-seats.json`, same bytes) | the visitor's first observation in the Social Café café, the wanderer already seated on the café's first sit point: 9 sit points, 9 `sit` offers (all refused `too_far_away`), 20 offers | `585da86b87f3e3041681b2e75f564d35e4da47cb1cf4d4326ba3bbfce6b0bbbb` |
 | `social-cafe-seated.json` | the wanderer's, just after sitting: its own `posture-state`, a `stand` offer and no `sit` offer, 12 offers | `9a152fd0093af1ef14cbf02636df9fe082bccab36fe89f25c99e2e061b10d154` |
-| `renamed-seats.json` | the visitor's first observation on the renamed-seats variant of Social Café (`tests/seats_variant.py`): the same 9 points under other keys and groups, 20 offers | `f24cdcc89541fffadbd5b5015f8e947e7025176f4714d09aa8b0fd74773be3fc` |
+| `renamed-sit-points.json` | the visitor's first observation on the renamed-sit-points variant of Social Café (`tests/sit_points_variant.py`): the same 9 points under keys `point-NN` and groups `renamed-group-N`, 20 offers | `83c56d0efa4beae6cfd739411816b0ccd380bb9b61578ab581a2464ea0b0abeb` |
+
+**Re-recorded 2026-11-29 (review N-1)** with a clean debug build of this branch (`mvp0/pr-s34d2` at `ec610563`,
+which merges `origin/main` with #580; no uncommitted change): `social-cafe-sit-points.json` and
+`social-cafe-seated.json` came out byte-identical to the first recording; `renamed-sit-points.json` replaces
+`renamed-seats.json`, whose keys (`seat-NN`) and groups (`renamed-seats-N`) called sit points seats.
 
 **Source.** Recorded 2026-11-29 with the debug `mineworld` binary of the S34-d1 worktree
 (`mvp0/pr-s34d1` at `916bcb96`, which merges `origin/main @ 392b3e99`, plus uncommitted changes under

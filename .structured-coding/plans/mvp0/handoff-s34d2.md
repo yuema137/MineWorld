@@ -1,4 +1,4 @@
-# Handoff — S34-d2 (agents see seats; recorded MCP sit scenario)
+# Handoff — S34-d2 (agents see sit points; recorded MCP sit scenario)
 
 A continuation aid, not a design authority. The authority is
 [`pr-s34d-npcs-agents-sit.md`](pr-s34d-npcs-agents-sit.md) (§§1 items 6–8, 5 SD-d-5 and SD-d-7, 6 AC-d-7 to

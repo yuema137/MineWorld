@@ -210,7 +210,10 @@ ListName = Literal[
 ]
 """A paged list of a view."""
 
-SitPointName = Annotated[str, StringConstraints(pattern=r"^[a-z0-9.-]{1,48}$")]
+SIT_POINT_PATTERN = r"^[a-z0-9.-]{1,48}$"
+"""A sit point's or sit group's key, as posture checks it (`systems/posture/src/key.rs`)."""
+
+SitPointName = Annotated[str, StringConstraints(pattern=SIT_POINT_PATTERN)]
 """A sit point's key, unique within its place: 1 to 48 bytes of `a-z`, `0-9`, `-` and `.`
 (`systems/posture/src/key.rs`). A sit point is data of a place, never an entity (`ARC-147`)."""
 

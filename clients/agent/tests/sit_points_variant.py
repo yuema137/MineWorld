@@ -1,8 +1,9 @@
-"""The renamed-seats variant (pr-s34d SD-d-6): a posture world whose sit points carry other keys and other
-groups, written in reverse order. A view or a script that names a seat by its key would fail on it.
+"""Reading World Pack manifests for the sit-point scenario, and the renamed-sit-points variant (pr-s34d SD-d-6):
+a posture world whose sit points carry other keys and other groups, written in reverse order. A view or a script
+that names a sit point by its key would fail on it.
 
-Built at test time into a scratch folder, never checked in. Only `sit-points:` entries change; the rest of
-every file is copied as it is, so positions, facings and spacing stay what posture already accepts.
+The variant is built at test time into a scratch folder, never checked in. Only `sit-points:` entries change;
+the rest of every file is copied as it is, so positions, facings and spacing stay what posture already accepts.
 """
 
 from __future__ import annotations
@@ -19,22 +20,18 @@ ENTRY = re.compile(
 second when present."""
 
 
-def posture_worlds(root: Path) -> list[Path]:
-    """Every World Pack under `root` whose `systems:` names `posture`, found by reading its manifest."""
-    found: list[Path] = []
-    for manifest in sorted(root.glob("*/world.yaml")):
-        lines = manifest.read_text(encoding="utf-8").splitlines()
-        if _systems(lines) and "posture" in _systems(lines):
-            found.append(manifest.parent)
-    return found
-
-
-def _systems(lines: list[str]) -> list[str]:
-    """The `systems:` list of a manifest, written as a block list (`  - name`)."""
+def manifest_list(world: Path, key: str) -> list[str]:
+    """A top-level block list of a world's `world.yaml` (`systems:`, `seats:`, `population:`), in its order.
+    Every shipped manifest writes these as `  - name` lines; a flow-style list is refused by name rather than
+    misread."""
     names: list[str] = []
     inside = False
-    for line in lines:
-        if line.startswith("systems:"):
+    for line in (world / "world.yaml").read_text(encoding="utf-8").splitlines():
+        if line.startswith(f"{key}:"):
+            if line.strip() != f"{key}:":
+                raise ValueError(
+                    f"{world.name}: `{key}:` is not a block list; this reader takes `  - name` lines"
+                )
             inside = True
             continue
         if inside:
@@ -45,24 +42,16 @@ def _systems(lines: list[str]) -> list[str]:
     return names
 
 
-def seats_of(world: Path) -> list[str]:
-    """The seats a manifest lists (`seats:`), in its order."""
-    lines = (world / "world.yaml").read_text(encoding="utf-8").splitlines()
-    seats: list[str] = []
-    inside = False
-    for line in lines:
-        if line.startswith("seats:"):
-            inside = True
-            continue
-        if inside:
-            if line.startswith("  - "):
-                seats.append(line[4:].split("#")[0].strip())
-            elif line.strip() and not line.startswith(" "):
-                break
-    return seats
+def posture_worlds(root: Path) -> list[Path]:
+    """Every World Pack under `root` whose `systems:` names `posture`, found by reading its manifest."""
+    return [
+        manifest.parent
+        for manifest in sorted(root.glob("*/world.yaml"))
+        if "posture" in manifest_list(manifest.parent, "systems")
+    ]
 
 
-def renamed_seats(source: Path, target: Path) -> Path:
+def renamed_sit_points(source: Path, target: Path) -> Path:
     """A copy of the world `source` at `target`, every place's sit points renamed and reversed."""
     shutil.copytree(source, target)
     for place in sorted((target / "places").glob("*.yaml")):
@@ -87,8 +76,8 @@ def _renamed(text: str) -> str:
         group = match.group("group")
         renamed_group = None
         if group is not None:
-            renamed_group = groups.setdefault(group, f"renamed-seats-{len(groups) + 1}")
-        key = f"seat-{len(entries) - index:02d}"
+            renamed_group = groups.setdefault(group, f"renamed-group-{len(groups) + 1}")
+        key = f"point-{len(entries) - index:02d}"
         grouped = "" if renamed_group is None else f", group: {renamed_group}"
         written.append(f"{match.group('indent')}key: {key}{grouped}{match.group('rest')}")
     return "\n".join(lines[:start] + written + lines[end:])

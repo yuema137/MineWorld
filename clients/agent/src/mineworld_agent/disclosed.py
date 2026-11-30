@@ -64,6 +64,7 @@ from mineworld_agent.food_energy import NEEDS_SCHEMAS, food_energy
 from mineworld_agent.lexicon import Currency, Lexicon
 from mineworld_agent.models import (
     NEED_LEVEL_MAX,
+    SIT_POINT_PATTERN,
     TOPIC_PATTERN,
     AcquaintanceLine,
     AgendaLine,
@@ -95,8 +96,8 @@ from mineworld_agent.refs import RefTable
 
 type Json = dict[str, JsonValue]
 
-SIT_POINT = re.compile(r"[a-z0-9.-]{1,48}")
-"""A sit point's or sit group's key, as posture checks it (`systems/posture/src/key.rs`)."""
+SIT_POINT = re.compile(SIT_POINT_PATTERN)
+"""A sit point's or sit group's key: the models' own pattern (`SitPointName`)."""
 
 
 def payload(entity: PerceivedEntity | None, component: str) -> JsonValue:

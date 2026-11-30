@@ -998,8 +998,8 @@
         "y": 2144
        },
        "facing": 180000,
-       "group": "renamed-seats-4",
-       "key": "seat-01"
+       "group": "renamed-group-4",
+       "key": "point-01"
       },
       {
        "at": {
@@ -1007,8 +1007,8 @@
         "y": 2165
        },
        "facing": 180000,
-       "group": "renamed-seats-4",
-       "key": "seat-02"
+       "group": "renamed-group-4",
+       "key": "point-02"
       },
       {
        "at": {
@@ -1016,8 +1016,8 @@
         "y": 2183
        },
        "facing": 180000,
-       "group": "renamed-seats-4",
-       "key": "seat-03"
+       "group": "renamed-group-4",
+       "key": "point-03"
       },
       {
        "at": {
@@ -1025,8 +1025,8 @@
         "y": 3060
        },
        "facing": 81406,
-       "group": "renamed-seats-3",
-       "key": "seat-04"
+       "group": "renamed-group-3",
+       "key": "point-04"
       },
       {
        "at": {
@@ -1034,8 +1034,8 @@
         "y": 3240
        },
        "facing": 261406,
-       "group": "renamed-seats-3",
-       "key": "seat-05"
+       "group": "renamed-group-3",
+       "key": "point-05"
       },
       {
        "at": {
@@ -1043,8 +1043,8 @@
         "y": 4460
        },
        "facing": 102605,
-       "group": "renamed-seats-2",
-       "key": "seat-06"
+       "group": "renamed-group-2",
+       "key": "point-06"
       },
       {
        "at": {
@@ -1052,8 +1052,8 @@
         "y": 5148
        },
        "facing": 282605,
-       "group": "renamed-seats-2",
-       "key": "seat-07"
+       "group": "renamed-group-2",
+       "key": "point-07"
       },
       {
        "at": {
@@ -1061,8 +1061,8 @@
         "y": 7980
        },
        "facing": 85416,
-       "group": "renamed-seats-1",
-       "key": "seat-08"
+       "group": "renamed-group-1",
+       "key": "point-08"
       },
       {
        "at": {
@@ -1070,8 +1070,8 @@
         "y": 8640
        },
        "facing": 265416,
-       "group": "renamed-seats-1",
-       "key": "seat-09"
+       "group": "renamed-group-1",
+       "key": "point-09"
       }
      ]
     }
@@ -1462,7 +1462,7 @@
     "requires_target_available": false
    },
    "payload": {
-    "point": "seat-01"
+    "point": "point-01"
    }
   },
   {
@@ -1482,7 +1482,7 @@
     "requires_target_available": false
    },
    "payload": {
-    "point": "seat-02"
+    "point": "point-02"
    }
   },
   {
@@ -1502,7 +1502,7 @@
     "requires_target_available": false
    },
    "payload": {
-    "point": "seat-03"
+    "point": "point-03"
    }
   },
   {
@@ -1522,7 +1522,7 @@
     "requires_target_available": false
    },
    "payload": {
-    "point": "seat-04"
+    "point": "point-04"
    }
   },
   {
@@ -1542,7 +1542,7 @@
     "requires_target_available": false
    },
    "payload": {
-    "point": "seat-05"
+    "point": "point-05"
    }
   },
   {
@@ -1562,7 +1562,7 @@
     "requires_target_available": false
    },
    "payload": {
-    "point": "seat-06"
+    "point": "point-06"
    }
   },
   {
@@ -1582,7 +1582,7 @@
     "requires_target_available": false
    },
    "payload": {
-    "point": "seat-07"
+    "point": "point-07"
    }
   },
   {
@@ -1602,7 +1602,7 @@
     "requires_target_available": false
    },
    "payload": {
-    "point": "seat-08"
+    "point": "point-08"
    }
   },
   {
@@ -1622,7 +1622,7 @@
     "requires_target_available": false
    },
    "payload": {
-    "point": "seat-09"
+    "point": "point-09"
    }
   },
   {

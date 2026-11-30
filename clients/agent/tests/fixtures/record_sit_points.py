@@ -1,17 +1,17 @@
-"""Records the seat observations the view tests read (pr-s34d S34-d2 C1, AC-d-10; how and when: `SOURCE.md`).
+"""Records the sit-point observations the view tests read (pr-s34d S34-d2 C1, AC-d-10; how and when: `SOURCE.md`).
 
-Run by hand, never by a test: `uv run --locked python clients/agent/tests/fixtures/record_seats.py` from the
+Run by hand, never by a test: `uv run --locked python clients/agent/tests/fixtures/record_sit_points.py` from the
 repository root, with the binary built (`cargo build -p mineworld-cli`, or `MINEWORLD_BIN`). It starts the real
-`mineworld server worlds/social-cafe` (no `--town`: only the two seats act, so the scene is the one written
+`mineworld server worlds/social-cafe` (no `--town`: only the two player seats act, so the scene is the one written
 here), joins the visitor and the wanderer through the SDK exactly as a client does, and writes each
 observation as the server sent it:
 
-- `social-cafe-seated.json`: the wanderer's, after walking to the café's first seat by its disclosed `at` and
+- `social-cafe-seated.json`: the wanderer's, after walking to the café's first sit point by its disclosed `at` and
   sitting on it: its own `posture-state` and the `stand` offer;
-- `social-cafe-seats.json`: the visitor's, in the same café at the same moment: the place's `sit-points`, the
-  wanderer's `posture-state`, and one `sit` offer per seat with the server's verdict on each;
-- `renamed-seats.json`: the visitor's first observation on the renamed-seats variant of Social Café
-  (`tests/seats_variant.py`), whose sit points carry other keys and groups.
+- `social-cafe-sit-points.json`: the visitor's, in the same café at the same moment: the place's `sit-points`, the
+  wanderer's `posture-state`, and one `sit` offer per sit point with the server's verdict on each;
+- `renamed-sit-points.json`: the visitor's first observation on the renamed-sit-points variant of Social Café
+  (`tests/sit_points_variant.py`), whose sit points carry other keys and groups.
 """
 
 from __future__ import annotations
@@ -31,11 +31,11 @@ from mineworld_sdk.wire.ids import ActionTypeId, JsonValue
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from fixtures.record import INVITE, REPOSITORY, binary, seat, write
-from seats_variant import renamed_seats
+from sit_points_variant import renamed_sit_points
 
 LISTENING = re.compile(r"listening on (?P<http>http://\S+) \((?P<url>ws://[^)\s]+)\)")
 STEPS = 200
-"""The most `walk-step`s one walk to a seat may take before the recording fails by name."""
+"""The most `walk-step`s one walk to a sit point may take before the recording fails by name."""
 
 
 def sit_points(observation: Observation) -> list[dict[str, JsonValue]]:
@@ -87,7 +87,7 @@ async def scene(url: str) -> None:
     write("social-cafe-seated.json", seen.frame.observation)
     visitor = await seat(url, "visitor")
     looked = await visitor.changed()
-    write("social-cafe-seats.json", looked.frame.observation)
+    write("social-cafe-sit-points.json", looked.frame.observation)
     await visitor.leave()
     await wanderer.leave()
 
@@ -95,12 +95,12 @@ async def scene(url: str) -> None:
 async def first_look(url: str) -> None:
     visitor = await seat(url, "visitor")
     seen = await visitor.changed()
-    write("renamed-seats.json", seen.frame.observation)
+    write("renamed-sit-points.json", seen.frame.observation)
     await visitor.leave()
 
 
 def start(world: Path) -> tuple[subprocess.Popen[str], str]:
-    """`mineworld server <world> --listen 127.0.0.1:0`, with no town: only the recorded seats act."""
+    """`mineworld server <world> --listen 127.0.0.1:0`, with no town: only the recorded player seats act."""
     environment = dict(os.environ)
     environment["MINEWORLD_INVITE"] = INVITE
     process = subprocess.Popen(
@@ -127,7 +127,9 @@ def main() -> None:
         process.kill()
         process.wait()
     with tempfile.TemporaryDirectory() as scratch:
-        world = renamed_seats(REPOSITORY / "worlds" / "social-cafe", Path(scratch) / "social-cafe")
+        world = renamed_sit_points(
+            REPOSITORY / "worlds" / "social-cafe", Path(scratch) / "social-cafe"
+        )
         process, url = start(world)
         try:
             asyncio.run(first_look(url), loop_factory=asyncio.SelectorEventLoop)

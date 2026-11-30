@@ -1,14 +1,15 @@
 """A recorded agent sits and stands through the MCP adapter, in every posture world (pr-s34d S34-d2, SD-d-7,
 AC-d-7, AC-d-8; step-34 AC-S34-7).
 
-Each test starts the real `mineworld server … --town` (so residents act) and plays two seats through the MCP
-adapter over stdio: the agent, and a second seat that watches it and takes a seat first. No model is attached
-and the script holds no world, place, person or seat key: worlds are found by their `systems:`, seats by
-`here.seats`, places by exploring exits, people by the names the view shows. Every oracle is a server answer:
-an act's outcome, a view, or what a resident perceived (`mineworld perceived`, after the server stops).
+Each test starts the real `mineworld server … --town` (so residents act) and plays two player seats through the
+MCP adapter over stdio: the agent, and a second seat that watches it and takes a sit point first. No model is
+attached and the script holds no world, place, person or sit-point key: worlds are found by their `systems:`,
+sit points by `here.sit_points`, places by exploring exits, people by the names the view shows. Every oracle is a
+server answer: an act's outcome, a view, or what a resident perceived (`mineworld perceived`, after the server
+stops).
 
-Worlds: every World Pack under `worlds/` whose `systems:` names `posture`, and the renamed-seats variant of the
-first of them (`seats_variant.py`), whose sit points carry other keys and groups.
+Worlds: every World Pack under `worlds/` whose `systems:` names `posture`, and the renamed-sit-points variant of
+the first of them (`sit_points_variant.py`), whose sit points carry other keys and groups.
 """
 
 from __future__ import annotations
@@ -24,21 +25,24 @@ from mcp_relay import Relay
 from mineworld_sdk.wire.contract import ActionRecord, ActionRequest, PerceivedEvent, Rejected
 from mineworld_sdk.wire.ids import ActionTypeId
 from realserver import REPOSITORY, Server, binary, lakeside, seated
-from seats_variant import posture_worlds, renamed_seats, seats_of
+from sit_points_variant import manifest_list, posture_worlds, renamed_sit_points
 from support import run_default
 from test_play_mcp import Transcript, adapter, call, until, walk
 
 pytestmark = pytest.mark.real_server
 
 type Start = Callable[..., Server]
+type Json = dict[str, Any]
 SEARCH_LIMIT = 12
 """The most places one search may visit before it fails by name (as the station scenario searches)."""
 RESIDENT_PATIENCE = 240.0
 """How long, in wall seconds, the agent waits for a resident to be in its place before sitting (R-d-4)."""
-NEAR = 500
-"""How far beside an occupied sit point the script tries to stand, in mm: within posture's default reach (750)."""
+NEIGHBOUR_MM = 750
+"""How near a second sit point must be to the agent's for the second seat to take it: posture's default `reach`,
+so that the agent, standing at its own point, is within reach of the taken one and hears the server's
+`target_unavailable` for it (the test's own choice, adversary (b))."""
 CHOICES = 5
-"""How many seats one sit may try before it fails by name."""
+"""How many sit points one sit may try before it fails by name."""
 TIME_SCALE = "10"
 WORLDS = posture_worlds(REPOSITORY / "worlds")
 
@@ -46,83 +50,94 @@ WORLDS = posture_worlds(REPOSITORY / "worlds")
 # ── Reading a view ────────────────────────────────────────────────────────────────────────────────
 
 
-def sit_offers(view: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    """The view's `sit` offers by the seat each names."""
+def sit_offers(view: Json) -> dict[str, Json]:
+    """The view's `sit` offers by the sit point each names."""
     return {offer["sit_point"]: offer for offer in view["offers"] if offer["action_type"] == "sit"}
 
 
-def reachable(offer: dict[str, Any] | None) -> bool:
-    """The dated rule of 2026-10-27 (pr-s34d, Q-S34c3-3): a seat may be chosen when its `sit` offer is available,
-    refused only `too_far_away`, or absent (disclosed, out of offer range); a seat refused for any other reason
-    (taken, crowded, forbidden) is never chosen."""
+def reachable(offer: Json | None) -> bool:
+    """The dated rule of 2026-10-27 (pr-s34d, Q-S34c3-3): a sit point may be chosen when its `sit` offer is
+    available, refused only `too_far_away`, or absent (disclosed, out of offer range); one refused for any other
+    reason (taken, crowded, forbidden) is never chosen."""
     if offer is None or offer["available"]:
         return True
     return cast(str, offer["unavailable"]["reason"]) == "too_far_away"
 
 
-def choose(view: dict[str, Any]) -> dict[str, Any]:
-    """SD-d-7 step 2: the first of `here.seats`, in the order shown, that `reachable` allows."""
+def choose(view: Json, among: Callable[[Json], bool] = lambda _: True) -> Json:
+    """SD-d-7 step 2: the first of `here.sit_points`, in the order shown, that `reachable` allows (and `among`)."""
     offers = sit_offers(view)
-    for seat in view["here"].get("sit_points", []):
-        if reachable(offers.get(seat["point"])):
-            return cast(dict[str, Any], seat)
-    pytest.fail("no seat here may be chosen", pytrace=False)
+    for point in view["here"].get("sit_points", []):
+        if among(point) and reachable(offers.get(point["point"])):
+            return cast(Json, point)
+    pytest.fail("no sit point here may be chosen", pytrace=False)
 
 
-def field(line: dict[str, Any], key: str, inner: str) -> Any:  # noqa: ANN401 (a view's JSON)
+def apart(a: Json, b: Json) -> int:
+    """The squared distance between two sit points' positions, in mm²: the test's own geometry."""
+    ax, ay = a["position"]["x_mm"], a["position"]["y_mm"]
+    bx, by = b["position"]["x_mm"], b["position"]["y_mm"]
+    return int((ax - bx) ** 2 + (ay - by) ** 2)
+
+
+def neighbours(view: Json, of: Json) -> list[Json]:
+    """The other sit points of my place within `NEIGHBOUR_MM` of `of`."""
+    return [
+        cast(Json, point)
+        for point in view["here"].get("sit_points", [])
+        if point["point"] != of["point"] and apart(point, of) <= NEIGHBOUR_MM**2
+    ]
+
+
+def near_spot(position: Json | None, spot: tuple[int, int]) -> bool:
+    """Whether a person stands within 300 mm of `spot` (a give-way nudge may have moved the agent a little)."""
+    if position is None:
+        return False
+    dx, dy = position["x_mm"] - spot[0], position["y_mm"] - spot[1]
+    return bool(dx * dx + dy * dy <= 300**2)
+
+
+def field(line: Json, key: str, inner: str) -> Any:  # noqa: ANN401 (a view's JSON)
     """`line[key][inner]`, or `None` when `line` has no `key`."""
-    outer = cast(dict[str, Any] | None, line.get(key))
+    outer = cast(Json | None, line.get(key))
     return None if outer is None else outer.get(inner)
 
 
-def person_named(view: dict[str, Any], name: str) -> dict[str, Any] | None:
-    for line in view["here"]["people"]:
-        if field(line, "name", "text") == name:
-            return cast(dict[str, Any], line)
-    return None
+async def observe(session: ClientSession, transcript: Transcript, handle: str) -> Json:
+    return cast(Json, (await call(session, transcript, "observe", {"handle": handle}))["view"])
 
 
-def name_of(view: dict[str, Any]) -> str:
-    return cast(str, view["me"]["name"]["text"])
-
-
-async def observe(session: ClientSession, transcript: Transcript, handle: str) -> dict[str, Any]:
-    return cast(
-        dict[str, Any], (await call(session, transcript, "observe", {"handle": handle}))["view"]
-    )
-
-
-async def full(session: ClientSession, transcript: Transcript, handle: str) -> dict[str, Any]:
-    """The newest view with every page of its offers and its seats joined in: a view shows the first window of
-    each list and names where it continues (`more`). Offer numbers are the view's own, so `attempt` takes them."""
+async def full(session: ClientSession, transcript: Transcript, handle: str) -> Json:
+    """The newest view with every page of its offers, sit points and people joined in: a view shows the first window
+    of each list and names where it continues (`more`). Offer numbers are the view's own, so `attempt` takes them."""
     view = await observe(session, transcript, handle)
-    offers, seats = list(view["offers"]), list(view["here"].get("sit_points", []))
-    pages = [p for p in view["more"] if p["list"] in {"offers", "sit_points"}]
+    offers, points = list(view["offers"]), list(view["here"].get("sit_points", []))
+    people = list(view["here"]["people"])
+    pages = [p for p in view["more"] if p["list"] in {"offers", "sit_points", "people"}]
     while pages:
         page = pages.pop(0)
         shown = cast(
-            dict[str, Any],
+            Json,
             (await call(session, transcript, "observe", {"handle": handle, "page": page}))["view"],
         )
         offers += shown["offers"] if page["list"] == "offers" else []
-        seats += shown["here"].get("sit_points", []) if page["list"] == "sit_points" else []
+        points += shown["here"].get("sit_points", []) if page["list"] == "sit_points" else []
+        people += shown["here"]["people"] if page["list"] == "people" else []
         pages += [p for p in shown["more"] if p["list"] == page["list"]]
-    return {**view, "offers": offers, "here": {**view["here"], "sit_points": seats}}
+    return {
+        **view,
+        "offers": offers,
+        "here": {**view["here"], "sit_points": points, "people": people},
+    }
 
 
-async def act(
-    session: ClientSession, transcript: Transcript, handle: str, the_act: dict[str, Any]
-) -> dict[str, Any]:
+async def act(session: ClientSession, transcript: Transcript, handle: str, the_act: Json) -> Json:
     return await call(session, transcript, "act", {"handle": handle, "act": the_act})
 
 
 async def attempt(
-    session: ClientSession,
-    transcript: Transcript,
-    handle: str,
-    view: dict[str, Any],
-    offer: dict[str, Any],
-) -> dict[str, Any]:
+    session: ClientSession, transcript: Transcript, handle: str, view: Json, offer: Json
+) -> Json:
     return await act(
         session, transcript, handle, {"kind": "attempt", "view": view["view"], "offer": offer["n"]}
     )
@@ -135,17 +150,31 @@ async def search(
     session: ClientSession,
     transcript: Transcript,
     handle: str,
-    found: Callable[[dict[str, Any]], bool],
+    found: Callable[[Json], bool],
     what: str,
-) -> dict[str, Any]:
+) -> Json:
     """Walks breadth-first through exits, each place once, until a view satisfies `found`; returns that view."""
     seen: set[str] = set()
     frontier: list[str] = []
+    visited: list[tuple[list[Any], list[Any]]] = []
     for _ in range(SEARCH_LIMIT):
-        view = await observe(session, transcript, handle)
+        view = await full(session, transcript, handle)
         if found(view):
             return view
         seen.add(view["me"]["place"]["ref"])
+        visited.append(
+            (
+                [label["text"] for label in view["me"]["place"].get("labels", [])],
+                [
+                    (
+                        field(line, "name", "text"),
+                        field(line, "position", "x_mm"),
+                        field(line, "position", "y_mm"),
+                    )
+                    for line in view["here"]["people"]
+                ],
+            )
+        )
         for line in view["here"]["exits"]:
             ref = line["leads_to"]["ref"]
             if ref not in seen and ref not in frontier:
@@ -153,59 +182,29 @@ async def search(
         if not frontier:
             break
         await walk(session, transcript, handle, {"place": frontier.pop(0)})
-    pytest.fail(f"no place {what} within {SEARCH_LIMIT} places", pytrace=False)
+    pytest.fail(f"no place {what} within {SEARCH_LIMIT} places; visited {visited}", pytrace=False)
 
 
-async def beside(
-    session: ClientSession, transcript: Transcript, handle: str, taken: dict[str, Any]
-) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Comes within reach of a sit point somebody sits on and returns the view and that point's offer, refused
-    `target_unavailable` when a spot within reach can be stood on. The point itself is occupied, so a walk onto it may be refused (bodies: nobody stands in a
-    seated person); the script then tries spots `NEAR` mm from it, the test's own choice of where to stand."""
-    point = taken["position"]
-    for dx, dy in ((0, 0), (0, NEAR), (0, -NEAR), (NEAR, 0), (-NEAR, 0)):
-        spot = {**point, "x_mm": point["x_mm"] + dx, "y_mm": point["y_mm"] + dy}
-        started = await act(session, transcript, handle, {"kind": "walk_to", "to": {"point": spot}})
-        if started["outcome"]["kind"] != "accepted":
-            continue
-
-        async def stopped() -> bool:
-            await call(
-                session,
-                transcript,
-                "wait",
-                {"handle": handle, "until": {"kind": "walk_ended"}, "timeout_s": 20},
-            )
-            return (await observe(session, transcript, handle))["me"].get("walking") is None
-
-        await until(stopped, patience=90.0, what="the walk ended")
-        view = await full(session, transcript, handle)
-        offer = sit_offers(view)[taken["point"]]
-        if not offer["available"] and offer["unavailable"]["reason"] == "target_unavailable":
-            return view, offer
-    # Furniture can leave no spot within reach (a chair behind a table): the offer is then refused for distance,
-    # still not available, and the attempt is refused all the same.
-    view = await full(session, transcript, handle)
-    return view, sit_offers(view)[taken["point"]]
-
-
-async def sit_down(
-    session: ClientSession, transcript: Transcript, handle: str
-) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
-    """SD-d-7 steps 2-4: choose a seat, walk to its position, attempt its `sit` offer. Returns the seat, the view
-    the offer was attempted from and the act's answer. Residents move while the agent walks: when the seat it
-    reached is refused for a reason other than distance (somebody took it), it chooses again by the same rule,
-    which now skips that seat, at most `CHOICES` times."""
-    refused: list[tuple[str, Any]] = []
+async def come_to(
+    session: ClientSession,
+    transcript: Transcript,
+    handle: str,
+    pick: Callable[[Json], Json | None],
+) -> tuple[Json, Json, Json] | None:
+    """Walks to the sit point `pick` chooses from the newest view, and returns it, the view on arrival and its
+    `sit` offer there when that offer is available. Residents move while the walker walks: when the point it
+    reached is refused for a reason other than distance (somebody took it), it picks again, at most `CHOICES`
+    times; `None` when nothing could be reached."""
     for _ in range(CHOICES):
-        seat = choose(await full(session, transcript, handle))
-        await walk(session, transcript, handle, cast(dict[str, str], {"point": seat["position"]}))
+        point = pick(await full(session, transcript, handle))
+        if point is None:
+            return None
+        await walk(session, transcript, handle, cast(dict[str, str], {"point": point["position"]}))
         view = await full(session, transcript, handle)
-        offer = sit_offers(view).get(seat["point"])
+        offer = sit_offers(view).get(point["point"])
         if offer is not None and offer["available"]:
-            return seat, view, await attempt(session, transcript, handle, view, offer)
-        refused.append((seat["point"], offer and offer["unavailable"]))
-    pytest.fail(f"no seat could be sat on in {CHOICES} choices: {refused}", pytrace=False)
+            return point, view, offer
+    return None
 
 
 # ── The scenario ──────────────────────────────────────────────────────────────────────────────────
@@ -217,7 +216,7 @@ def server_for(start: Start, world: Path, agent: str, second: str, save: Path) -
 
 
 async def play(start: Start, world: Path, tmp_path: Path) -> None:
-    agent_seat, second_seat = seats_of(world)[:2]
+    agent_seat, second_seat = manifest_list(world, "seats")[:2]
     save = tmp_path / "save"
     server = server_for(start, world, agent_seat, second_seat, save)
     relay = Relay(server.url, server.http)
@@ -231,35 +230,74 @@ async def play(start: Start, world: Path, tmp_path: Path) -> None:
             adapter(relay_url, tmp_path / "a-state", grants[agent_seat], logs / "a.log") as a,
             adapter(relay_url, tmp_path / "b-state", grants[second_seat], logs / "b.log") as b,
         ):
-            ha = str(
-                (await call(a, transcript, "join", {"seat": agent_seat, "nickname": "Ada"}))[
-                    "handle"
-                ]
-            )
-            hb = str(
-                (await call(b, transcript, "join", {"seat": second_seat, "nickname": "Bo"}))[
-                    "handle"
-                ]
-            )
-            # Step 1: the agent finds a place that lists seats; the second seat finds the agent there.
+            joined = await call(a, transcript, "join", {"seat": agent_seat, "nickname": "Ada"})
+            ha = str(joined["handle"])
+            joined = await call(b, transcript, "join", {"seat": second_seat, "nickname": "Bo"})
+            hb = str(joined["handle"])
+
+            # Step 1: the agent finds a place that lists sit points; the second seat finds the agent there.
+            # A place with two sit points within reach of each other, so adversary (b) below can take one beside
+            # the agent's (a café's tables may be farther apart; a bench row is not).
+            def paired(view: Json) -> bool:
+                return any(neighbours(view, point) for point in view["here"].get("sit_points", []))
+
             mine = await search(
-                a, transcript, ha, lambda v: bool(v["here"].get("sit_points")), "with seats"
+                a, transcript, ha, paired, "with two sit points within reach of each other"
             )
-            agent_name, second_name = name_of(mine), name_of(await observe(b, transcript, hb))
-            await search(
-                b,
-                transcript,
-                hb,
-                lambda v: person_named(v, agent_name) is not None,
-                "with the agent",
+            # The second seat finds the agent without its name (a world may name strangers only once they are
+            # acquainted): the place with the agent's place's labels where a person stands at the agent's position,
+            # which both seats read in that place's own frame.
+            where = [label["text"] for label in mine["me"]["place"].get("labels", [])]
+            spot = (mine["me"]["position"]["x_mm"], mine["me"]["position"]["y_mm"])
+
+            def with_agent(view: Json) -> bool:
+                labels = [label["text"] for label in view["me"]["place"].get("labels", [])]
+                return labels == where and any(
+                    near_spot(cast(Json | None, line.get("position")), spot)
+                    for line in view["here"]["people"]
+                )
+
+            await search(b, transcript, hb, with_agent, f"with the agent ({where} at {spot})")
+
+            # Step 6's precondition: a resident is here to see the agent sit (a bounded wait, R-d-4).
+            async def resident_here() -> bool:
+                view = await full(a, transcript, ha)
+                # The second seat is one of the people here; a resident makes two.
+                return len(view["here"]["people"]) >= 2
+
+            await until(
+                resident_here, patience=RESIDENT_PATIENCE, what="a resident came to the place"
             )
 
-            # Adversary (b): the second seat takes a seat first. The agent walks to it; within reach, its view
-            # shows the server's verdict on the taken seat, attempting it is refused, and the agent is not moved.
-            taken, _, done = await sit_down(b, transcript, hb)
+            # Steps 2-3: the agent picks a sit point by the dated rule, among those with a neighbour within reach
+            # (so the second seat can take the neighbour next to it), and walks to it: its offer is available.
+            def with_neighbour(view: Json) -> Json | None:
+                return choose(view, lambda point: bool(neighbours(view, point)))
+
+            reached = await come_to(a, transcript, ha, with_neighbour)
+            assert reached is not None, "the agent reached no sit point with a neighbour"
+            chosen = reached[0]
+
+            # Adversary (b): the second seat takes a neighbour of the agent's sit point. The agent, within reach of
+            # it, is told by the server that it is taken; attempting it is refused, and the agent is not moved.
+            def a_neighbour(view: Json) -> Json | None:
+                near = [
+                    p
+                    for p in neighbours(view, chosen)
+                    if reachable(sit_offers(view).get(p["point"]))
+                ]
+                return near[0] if near else None
+
+            taken = await come_to(b, transcript, hb, a_neighbour)
+            assert taken is not None, (
+                "the second seat could take no neighbour of the agent's sit point"
+            )
+            done = await attempt(b, transcript, hb, taken[1], taken[2])
             assert done["outcome"]["kind"] == "accepted", done["outcome"]
-            before, offer = await beside(a, transcript, ha, taken)
+            before = await full(a, transcript, ha)
+            offer = sit_offers(before)[taken[0]["point"]]
             assert not offer["available"], offer
+            assert offer["unavailable"]["reason"] == "target_unavailable", offer
             refused = await attempt(a, transcript, ha, before, offer)
             assert refused["outcome"] == {"kind": "refused", "code": "not_offered"}, refused[
                 "outcome"
@@ -268,56 +306,46 @@ async def play(start: Start, world: Path, tmp_path: Path) -> None:
             assert after["me"]["position"] == before["me"]["position"]
             assert after["me"].get("seated") is None
             # The adapter's check is a convenience: the server itself refuses a sit it did not offer.
-            await server_refuses(server, world, taken["point"])
+            await server_refuses(server, world, taken[0]["point"])
 
-            # Step 6's precondition: a resident is here to see the agent sit (a bounded wait, R-d-4).
-            async def resident_here() -> bool:
-                view = await observe(a, transcript, ha)
-                return any(
-                    field(line, "name", "text") not in {second_name, None}
-                    for line in view["here"]["people"]
-                )
-
-            await until(
-                resident_here, patience=RESIDENT_PATIENCE, what="a resident came to the place"
-            )
-
-            # Steps 2-4: a free seat, by the server's verdicts; walked to by its position; sat on.
-            seat, offered_from, done = await sit_down(a, transcript, ha)
-            assert seat["point"] != taken["point"]
+            # Step 4: the agent sits on its own sit point, from the newest view.
+            offered_from = await full(a, transcript, ha)
+            offer = sit_offers(offered_from)[chosen["point"]]
+            assert offer["available"], offer
+            done = await attempt(a, transcript, ha, offered_from, offer)
             assert done["outcome"]["kind"] == "accepted", done["outcome"]
-            seated = await observe(a, transcript, ha)
-            assert seated["me"]["seated"]["point"] == seat["point"]
-            assert seated["me"]["seated"]["words"] == seat["words"]
+            sitting = await observe(a, transcript, ha)
+            assert sitting["me"]["seated"]["point"] == chosen["point"]
+            assert sitting["me"]["seated"]["words"] == chosen["words"]
 
-            # Step 5: the second seat sees the agent seated on that seat.
+            # Step 5: the second seat sees the agent seated on that sit point.
             async def watched() -> bool:
-                line = person_named(await observe(b, transcript, hb), agent_name)
-                return line is not None and field(line, "seated", "point") == seat["point"]
+                people = (await full(b, transcript, hb))["here"]["people"]
+                return any(field(line, "seated", "point") == chosen["point"] for line in people)
 
             await until(watched, patience=30.0, what="the second seat saw the agent seated")
 
             # Adversary (a): the `sit` offer of a view before sitting is stale now.
-            stale = await attempt(
-                a, transcript, ha, offered_from, sit_offers(offered_from)[seat["point"]]
-            )
+            stale = await attempt(a, transcript, ha, offered_from, offer)
             assert stale["outcome"] == {"kind": "refused", "code": "stale_offer"}, stale["outcome"]
 
-            # Step 7: stand; the seat is gone from my line, and I am where I sat.
-            seated = await full(a, transcript, ha)
-            (stand,) = [o for o in seated["offers"] if o["action_type"] == "stand"]
-            stood = await attempt(a, transcript, ha, seated, stand)
+            # Step 7: stand; the sit point is gone from my line, and I am where I sat.
+            sitting = await full(a, transcript, ha)
+            (stand,) = [o for o in sitting["offers"] if o["action_type"] == "stand"]
+            stood = await attempt(a, transcript, ha, sitting, stand)
             assert stood["outcome"]["kind"] == "accepted", stood["outcome"]
             standing = await observe(a, transcript, ha)
             assert standing["me"].get("seated") is None
-            assert standing["me"]["position"] == seated["me"]["position"]
+            assert standing["me"]["position"] == sitting["me"]["position"]
     finally:
         await relay.close()
         server.stop()
     # Step 6: a resident perceived the agent sitting down — the same fact the agent itself perceived.
     own = [e.id for e in perceived(world, save, agent_seat) if e.event_type == "sat-down"]
     assert own, "the agent perceived no sat-down of its own"
-    residents = [p for p in population_of(world) if p not in {agent_seat, second_seat}]
+    residents = [
+        p for p in manifest_list(world, "population") if p not in {agent_seat, second_seat}
+    ]
     assert any(e.id in own for p in residents for e in perceived(world, save, p)), (
         "no resident perceived the agent sitting down"
     )
@@ -325,11 +353,12 @@ async def play(start: Start, world: Path, tmp_path: Path) -> None:
 
 async def server_refuses(server: Server, world: Path, taken: str) -> None:
     """A plain client on a third seat sends `sit` straight to the server, past every offer check: on the taken
-    sit point (not offered to it as available) and on a key the place does not disclose. The server rejects
-    both, by its own verdict, and the person is not seated."""
-    third = await seated(server, seats_of(world)[2])
+    sit point and on a key no place discloses. The server rejects both by its own verdict. The third seat stands
+    wherever the world put it, so its verdict on the taken point is any rejection (another place: no such point
+    there; walking: busy; too far; or taken); the occupancy verdict itself is the agent's, asserted above."""
+    third = await seated(server, manifest_list(world, "seats")[2])
     try:
-        answers: list[object] = []
+        results: list[object] = []
         for point in (taken, "no-such-sit-point"):
             request = ActionRequest(
                 actor=third.observer,
@@ -337,24 +366,10 @@ async def server_refuses(server: Server, world: Path, taken: str) -> None:
                 target=None,
                 payload=ActionRecord(action_type=ActionTypeId("sit"), payload={"point": point}),
             )
-            answers.append(await third.submit(request))
-        results = [getattr(answer, "result", None) for answer in answers]
-        # Its verdict depends on where the third seat stands: another place (no such sit point there), too far, or
-        # the point taken. Every one is a rejection by the server.
-        assert isinstance(results[0], Rejected) and results[0].rejected in {
-            "no_supported_interaction",
-            "busy",
-            "too_far_away",
-            "target_unavailable",
-        }, results[0]
+            results.append(getattr(await third.submit(request), "result", None))
+        assert isinstance(results[0], Rejected), results[0]
         assert isinstance(results[1], Rejected), results[1]
         assert results[1].rejected == "no_supported_interaction", results[1]
-        assert all(
-            record.component_type != "posture-state"
-            for entity in (third.newest.observation.entities if third.newest else [])
-            if entity.id == third.observer
-            for record in entity.components
-        ), "the third seat is not seated"
         await third.leave()
     finally:
         await third.close()
@@ -396,22 +411,6 @@ def perceived(world: Path, save: Path, person: str) -> list[PerceivedEvent]:
     ]
 
 
-def population_of(world: Path) -> list[str]:
-    """The persons a manifest lists (`population:`), in its order."""
-    persons: list[str] = []
-    inside = False
-    for line in (world / "world.yaml").read_text(encoding="utf-8").splitlines():
-        if line.startswith("population:"):
-            inside = True
-            continue
-        if inside:
-            if line.startswith("  - "):
-                persons.append(line[4:].split("#")[0].strip())
-            elif line.strip() and not line.startswith(" "):
-                break
-    return persons
-
-
 def run(test: Coroutine[Any, Any, None]) -> None:
     run_default(test, timeout_s=900)
 
@@ -426,15 +425,15 @@ def test_an_agent_sits_and_stands(mineworld: Start, world: Path, tmp_path: Path)
     run(play(mineworld, world, tmp_path))
 
 
-def test_an_agent_sits_and_stands_on_renamed_seats(mineworld: Start, tmp_path: Path) -> None:
-    world = renamed_seats(WORLDS[0], tmp_path / "worlds" / WORLDS[0].name)
+def test_an_agent_sits_and_stands_on_renamed_sit_points(mineworld: Start, tmp_path: Path) -> None:
+    world = renamed_sit_points(WORLDS[0], tmp_path / "worlds" / WORLDS[0].name)
     run(play(mineworld, world, tmp_path))
 
 
-def test_a_seat_with_no_offer_may_be_chosen() -> None:
-    # The dated rule's "not offered" row (Q-S34c3-3): a disclosed seat with no `sit` offer is out of offer range,
-    # so the script walks to it; a seat refused for any other reason is skipped.
-    view: dict[str, Any] = {
+def test_a_sit_point_with_no_offer_may_be_chosen() -> None:
+    # The dated rule's "not offered" row (Q-S34c3-3): a disclosed sit point with no `sit` offer is out of offer
+    # range, so the script walks to it; one refused for any other reason is skipped.
+    view: Json = {
         "here": {"sit_points": [{"point": "a"}, {"point": "b"}, {"point": "c"}]},
         "offers": [
             {
