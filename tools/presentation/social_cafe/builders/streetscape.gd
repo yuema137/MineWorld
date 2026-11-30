@@ -347,12 +347,51 @@ static func _part_bounds(set: Node3D, part: String) -> AABB:
 	return xf * mi.get_aabb()
 
 
+## The street's benches are drawn from the world's own bench definition (PR S34-f C6, coordinator decision
+## 2026-11-30): the bench's solid box and the sit points along it, as disclosed in
+## `worlds/social-cafe/places/street.yaml` (Market Town shares the file), street millimetres:
+## [min x, min y, max x, max y, height], the facing of the bench's three sit points and their `at`s
+## (`sit-points`, 600 mm apart, 260 mm in front of the box; S34-c). The drawn bench is the station's furnishing
+## piece (`StationPieces.bench_row`: slatted seat, back, iron standards) built to the solid's length and depth,
+## its back on the side its sit points face away from, its seat at BENCH_SEAT_M, its standards at its ends and
+## halfway between neighbouring sit points (never under a sitter). The collider is the solid.
+const BENCHES := [
+	[[-19400, -150, -17500, 550, 840], 180000, [[-19050, -410], [-18450, -410], [-17850, -410]]],
+	[[-7400, -10350, -5500, -9650, 840], 0, [[-7050, -9390], [-6450, -9390], [-5850, -9390]]],
+]
+## 0.45 m: within VISUAL_SLICE sec.3.4 (0.42-0.47 m) and the 2010 ADA Standards sec.903.5 (bench seat
+## 17-19 in, 430-485 mm above the finish floor), as `sit_points/lakeside.yaml` cites.
+const BENCH_SEAT_M := 0.45
+## Where the street place's (0, 0) stands in the scene; `source.gd`'s FRAME_ORIGIN is this one.
+const FRAME_ORIGIN := Vector3(3.45, 0.0, -4.90)
+
+
 static func _seating_and_bins(g: Node3D) -> void:
-	var warm := Color(1.02, 0.96, 0.88)
-	Props.place(g, "painted_wooden_bench", Vector3(-15.0, WALK, -5.10), 0.0, warm)
-	Build.box_blocker(g, Vector3(-15.0, WALK + 0.42, -5.10), Vector3(1.9, 0.84, 0.7))
-	Props.place(g, "painted_wooden_bench", Vector3(-3.0, WALK, 5.10), PI, warm)
-	Build.box_blocker(g, Vector3(-3.0, WALK + 0.42, 5.10), Vector3(1.9, 0.84, 0.7))
+	for b: Array in BENCHES:
+		var box: Array = b[0]
+		var lo := MineWorldSpace.to_3d({"x": box[0], "y": box[1]})
+		var hi := MineWorldSpace.to_3d({"x": box[2], "y": box[3]})
+		var c := FRAME_ORIGIN + (lo + hi) * 0.5
+		var size := Vector3(absf(hi.x - lo.x), float(box[4]) / 1000.0, absf(hi.z - lo.z))
+		# the piece faces -Z at yaw 0 (its back on +Z), as `furnishings.yaml`'s `bench.station` (front_md 0)
+		var yaw := deg_to_rad(-float(b[1]) / 1000.0)
+		var along_x := absf(sin(yaw)) < 0.7
+		var length := size.x if along_x else size.z
+		var depth := size.z if along_x else size.x
+		var basis := Basis(Vector3.UP, yaw)
+		# the standards: the piece's own end positions, and halfway between neighbouring sit points
+		var along: Array = []
+		for p: Array in b[2]:
+			var at := FRAME_ORIGIN + MineWorldSpace.to_3d({"x": p[0], "y": p[1]})
+			along.append((at - c).dot(basis.x))
+		along.sort()
+		var standards: Array = [-length * 0.5 + 0.04, length * 0.5 - 0.04]
+		for k in range(1, along.size()):
+			standards.insert(standards.size() - 1, (float(along[k - 1]) + float(along[k])) * 0.5)
+		var n := StationPieces.bench_row(g, length, depth, BENCH_SEAT_M, StationPieces.style_of("timber"),
+			standards)
+		n.transform = Transform3D(basis, Vector3(c.x, WALK, c.z))
+		Build.box_blocker(g, Vector3(c.x, WALK + size.y * 0.5, c.z), size)
 
 
 ## The fingerpost from `01` and `02`, and the street-name plate from `05`.

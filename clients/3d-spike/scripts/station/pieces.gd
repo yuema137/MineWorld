@@ -78,7 +78,10 @@ static func furnishing(parent: Node3D, piece: String, size: Vector2, height: flo
 
 ## A long oak bench `length` x `depth`, seat at `seat_h`, its back on the +Z side: a slatted seat, a
 ## back to `seat_h + BACK_RISE`, and an iron standard with an armrest every STANDARD_PITCH at most.
-static func bench_row(parent: Node3D, length: float, depth: float, seat_h: float, style: Dictionary) -> Node3D:
+## `standards`, when given, places the standards there instead (x along the bench from its middle): a bench
+## whose sitting places are disclosed puts them at its ends and between the places, never under one.
+static func bench_row(parent: Node3D, length: float, depth: float, seat_h: float, style: Dictionary,
+		standards: Array = []) -> Node3D:
 	var n := _root(parent, "bench_row")
 	var seat_z := -depth * 0.5 + SEAT_DEPTH * 0.5 + 0.02
 	for k in 3:
@@ -89,9 +92,12 @@ static func bench_row(parent: Node3D, length: float, depth: float, seat_h: float
 	for k in 3:
 		var y := seat_h + 0.10 + k * 0.12
 		Build.box(n, Vector3(0, y, back_z + k * 0.012), Vector3(length - 0.06, 0.09, 0.025), style["wood"])
-	var count := maxi(2, int(ceil(length / STANDARD_PITCH)) + 1)
-	for i in count:
-		var x := -length * 0.5 + 0.04 + (length - 0.08) * float(i) / float(count - 1)
+	var xs: Array = standards.duplicate()
+	if xs.is_empty():
+		var count := maxi(2, int(ceil(length / STANDARD_PITCH)) + 1)
+		for i in count:
+			xs.append(-length * 0.5 + 0.04 + (length - 0.08) * float(i) / float(count - 1))
+	for x in xs:
 		Build.box(n, Vector3(x, (seat_h - 0.04) * 0.5, seat_z), Vector3(0.05, seat_h - 0.04, SEAT_DEPTH - 0.04),
 			style["metal"])
 		Build.box(n, Vector3(x, seat_h + BACK_RISE * 0.5, back_z), Vector3(0.05, BACK_RISE + 0.04, 0.05),

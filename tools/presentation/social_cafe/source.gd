@@ -73,7 +73,7 @@ const PERF_VIEWS := [
 const PERF_BREAKDOWN := ["street wide", "cafe frontage", "interior"]
 
 ## The street's frame in the slice's scene, where the street's (0, 0) stands.
-const FRAME_ORIGIN := Vector3(3.45, 0.0, -4.90)
+const FRAME_ORIGIN := SliceStreetscape.FRAME_ORIGIN
 ## The café's façade position.
 const CAFE_AT := Vector3(6.0, SliceStreet.WALK_Y, SliceStreet.NORTH_FACE)
 ## The scene volumes of the two rooms (`SliceWorld`): names the doors' registry rows carry.
@@ -146,6 +146,7 @@ func scale_rows() -> Array:
 		["kerb upstand", SliceStreet.KERB_H, 0.10, 0.16],
 		["walkable street length", SliceStreet.X_MAX - SliceStreet.X_MIN, 45.0, 70.0],
 		["counter working height", SliceCafeInterior.COUNTER_TOP, 1.00, 1.10],
+		["street bench seat height", SliceStreetscape.BENCH_SEAT_M, 0.42, 0.47],
 	]
 
 
