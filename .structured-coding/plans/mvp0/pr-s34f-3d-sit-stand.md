@@ -464,7 +464,7 @@ Each commit tracks Implementation, Validation and Review separately.
 ### C4 — Other people sit and stand
 - **Files:** `slice/figures.gd`, `slice/seating.gd`.
 - [x] Implementation: SD-34f-4, including the first-seen and `cut` rules. The previous session's diff, committed after review (2026-11-29): `seat(id, at, yaw, height, point, depth)` walks a figure already in view to its point, turns, then plays `SitDown`; a figure first seen seated (`_fresh`), a seat without a point and `depth <= 0` (`cut`, logged `CUT`) are placed at once; `unseat` plays `StandUp` and walking resumes at `seat_settled("up")`; `SliceSeating.depth_of` reads the depth along the facing from the shared rule's `at` and pelvis.
-- [ ] Validation: the scripted run on Social Café and on Lakeside logs walk, turn, `sit_down`, `stand_up` per AC-34f-1. `ci_gdparse` PASS only; the scripted run (`--sit`) does not exist yet: NOT RUN. Session 4: `--street --watch=300` with the server's `--town`: no person sat in 300 s, so watching cannot show AC-34f-1; a sitter is needed (§15 session 4). Session 5: `client_3d_sit_observer.rs` (2D sitter through the server, 3D observer): **Social Café `table-2.2` PASS** (SIT_DOWN, SAT, STAND_UP, STOOD in order; found and fixed a stand-during-measurement race); Lakeside: NOT RUN. Session 6: **Lakeside `pier-bench.2` PASS** (the sitter walks in from the cottages; SIT_DOWN, SAT, STAND_UP, STOOD in order, one `sat-down`, one `stood-up`). **AC-34f-1: PASS on both worlds.** Session 7: `table-2.2` is cut (D-s6-2), so the Social Café scene moved to the street
+- [x] Validation: the scripted run on Social Café and on Lakeside logs walk, turn, `sit_down`, `stand_up` per AC-34f-1. **Session 8: PASS on both** (`26d82bb0`: the runtime measure fixed to the gate's surroundings, `seat_measure_check` added; §15 session 8). `ci_gdparse` PASS only; the scripted run (`--sit`) does not exist yet: NOT RUN. Session 4: `--street --watch=300` with the server's `--town`: no person sat in 300 s, so watching cannot show AC-34f-1; a sitter is needed (§15 session 4). Session 5: `client_3d_sit_observer.rs` (2D sitter through the server, 3D observer): **Social Café `table-2.2` PASS** (SIT_DOWN, SAT, STAND_UP, STOOD in order; found and fixed a stand-during-measurement race); Lakeside: NOT RUN. Session 6: **Lakeside `pier-bench.2` PASS** (the sitter walks in from the cottages; SIT_DOWN, SAT, STAND_UP, STOOD in order, one `sat-down`, one `stood-up`). **AC-34f-1: PASS on both worlds.** Session 7: `table-2.2` is cut (D-s6-2), so the Social Café scene moved to the street
 bench: **FAIL** (the sitter drawn `CUT` by a runtime hip-flexion measure of 138.7° that the probe and C3 do not see;
 defect recorded, §15 session 7); Lakeside re-run **PASS**.
 - [ ] Review: `_process` still skips seated figures; `_leave` unseats; no position reaches the server. Self-review: `_process` skips seated figures except the `approach` walk; `_leave` calls `unseat` (a seated figure leaving starts `StandUp` and is then dropped — its `seat_settled` finds no node and clears the entry); positions are drawing only. Open: a figure leaving while rising keeps playing the clip as it walks; to settle in C4's scripted run.
@@ -1872,3 +1872,51 @@ targeting layer `SliceTargeting` reads) and the kind `"sit_point"` in `SliceLink
 suspended while seated; HUD catalog keys for the refusals; X-34f-3 (draw seated on the press) red. (3) C8 from a real
 C5 run (`request-3d-sit.json`), with a 2D frame and comparison case (S34-e left none on main), `cargo test -p
 mineworld-cli --test ac13_semantic_parity`. (4) C9 docs. (5) The operator's D-s6-1 ruling, then item 4 into CI.
+
+**2026-11-30 (session 8), the Social Café C4 defect: a seat measured on the pavement.** Owner: Claude (Opus 5.5),
+continuing on `dc6e8f9c`. Run logs and scripts: `mineworld-worktrees/_scratch/s34f/s8/`.
+
+```text
+Previous assumption:
+  The client's runtime cut (`Human.seat_flexion`, read by `SliceFigures.seat`) and the seat gate (`tools/sit_gates.gd`,
+  C3) measure a body on a seat the same way: both call `Human.premeasure`.
+Audit evidence:
+  Same call, different surroundings. The gate measures on a level `LAYER_WORLD` slab at y = 0 with no camera. The
+  client measures a look with a hidden copy standing where the figure first appeared (`SliceFigures._premeasure`),
+  and `FootGrounding` grounds that copy's feet on whatever its rays meet there, and stands down beyond
+  `ik_distance_m` of the camera. In the C4 run the sitter appeared at the Flats' door on the High Street's pavement,
+  0.14 m above the carriageway its node stands on (`SliceFarFieldView.PAVEMENT_M`), so the IK raised the seated feet
+  by 0.14 m: the seat measured as a 0.31 m one. `flex_diag.gd` (the reference body as the figures build it, 1.72 m,
+  on the street bench's 0.4475 m): level floor 116.5 deg; the whole floor +0.14 m 138.6 deg (the run's 138.7); one
+  foot on it 136.5; one foot 0.14 m lower 112.7; camera 25 m away (IK off) 102.1 (and not cached for the look).
+  Not the take, not the set (chair in every case), not the fit, not the frame rate (116.5 with and without
+  `--fixed-fps 30`), not the cross-fade. Residual, separate: the gate builds the reference body at
+  `Human.CANONICAL_HEIGHT` (1.767 m, 117.7 deg) where the client builds it at 1.72 m (116.5 deg); the gate is the
+  stricter of the two; recorded, not changed (its records are C3's).
+Corrected understanding:
+  A body's measurement of a seat must be a function of the body and the seat only.
+Implementation consequence:
+  `FootGrounding.reference_floor`: while `Human` measures itself hidden (`_measure_seat_grounded`,
+  `_measure_seat_flexion`, through `Human._reference_floor`), the ground under both feet is the floor node's own
+  level plane (y = 0) and the IK acts at any camera distance -- the gate's surroundings. The measurements are then
+  cached unconditionally (the "kept only where the feet stood on a drawn floor" rule and `_flex_here` are gone: the
+  case they guarded cannot occur). The drawing of a seated body is unchanged (it still grounds on the drawn floor).
+Validation consequence:
+  `clients/3d-spike/scripts/checks/seat_measure_check.gd`, run by `client_sit_checks.rs`
+  (`the_3d_client_measures_a_seat_the_same_wherever_the_body_stands`): the reference body measured on the Social Café
+  and Lakeside depiction heights in the gate's surroundings and on a pavement (`PAVEMENT_M`), with one foot on it,
+  with no floor and beyond `ik_distance_m`; reach and grounded hips-over-seat within 0.5 mm, flexion within 0.1 deg
+  (the gate's recorded precision), or `[FAIL]` naming the surroundings, seat and quantity.
+```
+
+Results (local, through `with-slot.sh`): `seat_measure_check` **PASS** (5 heights, 4 surroundings). Mutation
+(`Human._reference_floor` a no-op): **RED**, 32 disagreements, e.g. "pavement, seat 0.4475 m: hip flexion 138.6241
+where the gate's surroundings give 116.5358" (the defect's number), reverted, PASS again. `client_sit_checks` through
+cargo: the new case **PASS**; `the_shared_pose_keeps_legacy_outputs_and_validates_vectors` **FAIL**, pre-existing and
+not this change: S34-e's `tools/cli/tests/fixtures/seat-surfaces.json` pins the SHA-256 of its measurement sources, and
+on `origin/main` itself the world files (`worlds/*/places/cafe.yaml`, ARC-363's `fe41c84c`, and Lakeside's) and
+`contact.json` no longer match it; this branch adds `furnishings.gd` and `station/pieces.gd` (session 7) to that list.
+Regenerating S34-B's measured fixture is S34-e's generator's work, not done here (reported to the coordinator).
+**C4, AC-34f-1 (`client_3d_sit_observer.rs`, both scenes): PASS** -- Social Café `street-bench-north.2`: `SIT_DOWN`,
+`SAT`, `STAND_UP`, `STOOD` for the sitter in order, no `CUT`; Lakeside `pier-bench.2` the same; `cargo fmt --check`
+PASS. AC-34f-1: **PASS on both worlds** again.
