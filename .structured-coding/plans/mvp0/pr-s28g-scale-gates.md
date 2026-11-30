@@ -41,7 +41,10 @@ separate and is not decided here.
   on `workflow_dispatch` with the boolean input `release` (the pre-release gate), and on a push to
   `scratch/**-weekly` (pre-merge evidence).
 - Each job has 360 minutes, GitHub's limit for a hosted job, so the projected 5.1 h on Linux fits.
-- Each job runs `ci_layer.py`'s `memory-scale-100` layer and writes its verdict file.
+- Each job runs `ci_layer.py`'s `memory-scale-100` layer and writes its verdict file. A `report` job judges the
+  week through `ci_nightly.py`'s shared report code and keeps the issue "Weekly memory scale is red on main".
+- "Before every release" is checked: `release.yml`'s `verify-tag` refuses a tag whose commit has no green
+  `release: true` Weekly run (`ci_release.py` `weekly_release_gate`).
 - `nightly.yml` and `ci_nightly.py` `JOBS` no longer list the 100-person jobs. Its `KNOWN_REDS` entry is
   removed.
 - `ci_nightly.py --self-test` pins all of this: the weekly jobs exist, the schedule is one day a week, there is a

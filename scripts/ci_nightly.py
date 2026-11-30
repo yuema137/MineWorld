@@ -22,6 +22,11 @@
         `-issue-nightly` branch). Exits 1 iff the night is red.
         Environment: NEEDS (toJSON(needs)), GATE_RUN, GATE_GROUPS, GATE_REASON, GATE_ISSUE, SHA, REF, REPO,
         RUN_ID, SERVER_URL, GH_TOKEN, GITHUB_STEP_SUMMARY.
+    python3 scripts/ci_nightly.py report --artifacts DIR --suite weekly
+        The weekly memory-scale gate (`weekly.yml`, ARC-83 note of 2026-11-30) through the same verdicts,
+        rows and issue code: one row per WEEKLY_JOBS job, then the issue (label `weekly` on main, titled
+        WEEKLY_ISSUE_TITLE; none on a scratch branch). Exits 1 iff the week is red.
+        Environment: NEEDS, SHA, REF, REPO, RUN_ID, SERVER_URL, GH_TOKEN, RELEASE, GITHUB_STEP_SUMMARY.
     python3 scripts/ci_nightly.py --self-test
         The gate's decisions on recorded `gh api` answers (MN-6) and the verdict and report classifications.
 
@@ -69,6 +74,10 @@ JOBS = (
 )
 WEEKLY_WORKFLOW = "weekly.yml"
 WEEKLY_JOBS = tuple(f"memory-scale-100-{os_name}" for os_name in ("linux", "mac", "windows"))
+WEEKLY_ISSUE_TITLE = "Weekly memory scale is red on main"
+# The run-name of a weekly run dispatched with `release: true` (weekly.yml); ci_release.py's verify-tag looks
+# for a green run of this name on the tagged commit.
+WEEKLY_RELEASE_RUN_NAME = "Weekly memory scale (release gate)"
 # Reds whose cause is measured and recorded, waiting for a ruling. Each row still counts red (the night is RED
 # while one is); the summary names the explanation first and lists them under "Known reds". Remove an entry
 # when its ruling lands.
@@ -76,6 +85,22 @@ WEEKLY_JOBS = tuple(f"memory-scale-100-{os_name}" for os_name in ("linux", "mac"
 KNOWN_REDS: dict[str, str] = {}
 TREND_NIGHTS = 14
 ISSUE_TITLE = "Nightly CI is red on main"
+
+
+@dataclass(frozen=True)
+class Suite:
+    """A workflow whose jobs the report judges: its jobs with their groups, the artifact prefix its jobs upload
+    under, and its one issue. The nightly and the weekly share every verdict, row and issue rule."""
+    name: str
+    jobs: tuple[tuple[str, str], ...]
+    prefix: str
+    issue_title: str
+    label: str
+
+
+NIGHTLY = Suite("Nightly", JOBS, "nightly-", ISSUE_TITLE, "nightly")
+WEEKLY = Suite("Weekly memory scale", tuple((job, "memory-scale") for job in WEEKLY_JOBS), "weekly-",
+               WEEKLY_ISSUE_TITLE, "weekly")
 VERDICTS = ("PASS", "FAIL", "INCONCLUSIVE")
 
 
@@ -248,14 +273,14 @@ class Row:
     wall: str = ""
 
 
-def artifact_dir(artifacts: Path, name: str) -> Path:
+def artifact_dir(artifacts: Path, name: str, prefix: str = "nightly-") -> Path:
     """Where the report job's download put artifact `name`. `download-artifact` with a pattern extracts each
     match into `<path>/<name>/`, except when exactly one artifact matches: then it extracts that one straight
     into `<path>/` (a single-group scratch night, run 46444219556). The flat layout is taken as `name`'s only when
     its own verdict file (`verdict-<job>.txt`, which every nightly job uploads) lies there, so another job's
     files are never read as this one's."""
     folder = artifacts / name
-    job = name.removeprefix("nightly-")
+    job = name.removeprefix(prefix)
     if not folder.is_dir() and (artifacts / f"verdict-{job}.txt").is_file():
         return artifacts
     return folder
@@ -289,18 +314,20 @@ def known_red(row: Row) -> Row:
     return row
 
 
-def classify_jobs(needs: dict[str, dict[str, object]], groups: list[str], artifacts: Path) -> list[Row]:
-    return [known_red(row) for row in _classify_jobs(needs, groups, artifacts)]
+def classify_jobs(needs: dict[str, dict[str, object]], groups: list[str], artifacts: Path,
+                  suite: Suite = NIGHTLY) -> list[Row]:
+    return [known_red(row) for row in _classify_jobs(needs, groups, artifacts, suite)]
 
 
-def _classify_jobs(needs: dict[str, dict[str, object]], groups: list[str], artifacts: Path) -> list[Row]:
+def _classify_jobs(needs: dict[str, dict[str, object]], groups: list[str], artifacts: Path,
+                   suite: Suite) -> list[Row]:
     rows = []
-    for job, group in JOBS:
+    for job, group in suite.jobs:
         if group not in groups:
             rows.append(Row(job, group, "skipped", ["not in tonight's groups"]))
             continue
         result = str(needs.get(job, {}).get("result", "absent from needs"))
-        found = read_verdict(artifact_dir(artifacts, f"nightly-{job}") / f"verdict-{job}.txt")
+        found = read_verdict(artifact_dir(artifacts, f"{suite.prefix}{job}", suite.prefix) / f"verdict-{job}.txt")
         if found is None:
             rows.append(Row(job, group, "INCONCLUSIVE", [f"no verdict artifact (job result: {result})"]))
         elif result == "cancelled":
@@ -487,12 +514,11 @@ def drift_section(repo: str, ref: str, sha: str, run_id: str, artifacts: Path) -
                     "```text", *located.stdout.splitlines()[:60], "```"]
 
 
-def render_report(rows: list[Row], env: dict[str, str], main_line: str, flakes: list[str], drift: list[str],
-                  bench: list[str], trend: list[str], is_red: bool) -> str:
+def render_rows(suite: Suite, rows: list[Row], env: dict[str, str], is_red: bool, run_line: str) -> list[str]:
+    """The heading, the run line and one table row per job; the known reds after it. Every suite's report."""
     run_url = f"{env.get('SERVER_URL', '')}/{env.get('REPO', '')}/actions/runs/{env.get('RUN_ID', '')}"
-    out = [f"## Nightly {'RED' if is_red else 'green'} on {env.get('SHA', '')[:12]} ({env.get('REF', '')})", "",
-           f"Run: {run_url}. Gate: {env.get('GATE_REASON', '')}.", "",
-           "| job | verdict | wall | detail |", "| --- | --- | --- | --- |"]
+    out = [f"## {suite.name} {'RED' if is_red else 'green'} on {env.get('SHA', '')[:12]} ({env.get('REF', '')})", "",
+           f"Run: {run_url}. {run_line}", "", "| job | verdict | wall | detail |", "| --- | --- | --- | --- |"]
     for row in rows:
         detail = "; ".join(row.detail)[:500].replace("|", "\\|")
         out.append(f"| {row.job} | {row.verdict} | {row.wall} | {detail} |")
@@ -500,6 +526,12 @@ def render_report(rows: list[Row], env: dict[str, str], main_line: str, flakes: 
              if row.job in KNOWN_REDS and row.verdict not in ("PASS", "skipped")]
     if known:
         out += ["", "### Known reds (explained, awaiting a ruling; still red)", *known]
+    return out
+
+
+def render_report(rows: list[Row], env: dict[str, str], main_line: str, flakes: list[str], drift: list[str],
+                  bench: list[str], trend: list[str], is_red: bool) -> str:
+    out = render_rows(NIGHTLY, rows, env, is_red, f"Gate: {env.get('GATE_REASON', '')}.")
     out += ["", f"**ci.yml's own push run for this commit:** {main_line}", "", "### Flake candidates", *flakes,
             "", "### Baseline drift", *drift, "", "### Benchmark", *bench, "", f"### Trend (last {TREND_NIGHTS} nights)",
             *trend, ""]
@@ -522,13 +554,19 @@ def walls(repo: str, run_id: str) -> dict[str, str]:
     return found
 
 
-def handle_issue(repo: str, label: str, is_red: bool, body: str, sha: str, run_id: str) -> None:
+def issue_title(suite: Suite, label: str) -> str:
+    """The suite's own title on main; on a scratch label, marked as scratch evidence."""
+    return suite.issue_title if label == suite.label else f"{suite.issue_title} (scratch evidence, {label})"
+
+
+def handle_issue(repo: str, label: str, is_red: bool, body: str, sha: str, run_id: str,
+                 suite: Suite = NIGHTLY) -> None:
     gh("label", "create", label, "-R", repo, "--force", "--color", "B60205",
-       "--description", "The nightly workflow (ARC-83) is red")
+       "--description", f"The {suite.name} workflow (ARC-83) is red")
     listed = json.loads(gh("issue", "list", "-R", repo, "--label", label, "--state", "open", "--json", "number"))
     open_issue = str(listed[0]["number"]) if listed else None
     action = decide_issue(is_red, open_issue)
-    title = ISSUE_TITLE if label == "nightly" else f"{ISSUE_TITLE} (scratch evidence, {label})"
+    title = issue_title(suite, label)
     if action == "create":
         gh("issue", "create", "-R", repo, "--label", label, "--title", title, "--body", body[:60000])
     elif action == "comment":
@@ -571,6 +609,33 @@ def report(artifacts: Path) -> int:
     return 1 if is_red else 0
 
 
+def weekly_label(ref: str) -> str:
+    """The weekly's issue label: `weekly` on main; none on a scratch branch (its evidence is the run itself)."""
+    return WEEKLY.label if ref == MAIN else ""
+
+
+def weekly_report(artifacts: Path) -> int:
+    """The week (weekly.yml): WEEKLY's rows through the nightly's verdict files and rules, and the same issue
+    handling under its own label. Every weekly job always runs, so there is no gate and every row is judged."""
+    env = dict(os.environ)
+    needs = json.loads(env.get("NEEDS", "{}") or "{}")
+    rows = classify_jobs(needs, ["memory-scale"], artifacts, WEEKLY)
+    repo, sha, run_id, ref = env.get("REPO", ""), env.get("SHA", ""), env.get("RUN_ID", ""), env.get("REF", "")
+    measured = walls(repo, run_id)
+    for row in rows:
+        row.wall = measured.get(row.job, "")
+    is_red = red(rows, "success")
+    gate_line = ("Pre-release gate (`release: true`)." if env.get("RELEASE") == "true"
+                 else "Weekly schedule or a plain dispatch.")
+    body = "\n".join([*render_rows(WEEKLY, rows, env, is_red, gate_line), ""])
+    print(body, flush=True)
+    if env.get("GITHUB_STEP_SUMMARY"):
+        Path(env["GITHUB_STEP_SUMMARY"]).write_text(body, encoding="utf-8")
+    if label := weekly_label(ref):
+        handle_issue(repo, label, is_red, body, sha, run_id, WEEKLY)
+    return 1 if is_red else 0
+
+
 # ------------------------------------------------------------------------------------------- self-test
 
 
@@ -609,6 +674,7 @@ def self_test() -> int:
     except Unmet as unmet:
         cases.append(("MN-6 an unknown group is an error", "nonsense" in str(unmet)))
     cases += self_test_verdicts()
+    cases += self_test_weekly_report()
     cases += self_test_workflow()
     cases += self_test_layout()
     failed = 0
@@ -692,14 +758,51 @@ def self_test_weekly(nightly_keys: set[str], jobs: set[str]) -> list[tuple[str, 
     weekly = len(fields) == 1 and len(fields[0]) == 5 and fields[0][2] == "*" and fields[0][3] == "*" and \
         fields[0][4].isdigit() and fields[0][0].isdigit() and fields[0][1].isdigit()
     layers = re.findall(r"^          layer: (\S+)$", text, re.MULTILINE)
+    report = text[text.index("\n  report:\n"):] if "\n  report:\n" in text else ""
+    needs = re.findall(r"^      - ([a-z0-9-]+)$", report.split("    if:", 1)[0], re.MULTILINE)
     return [
-        ("the 100-person jobs are the weekly workflow's jobs", keys == set(WEEKLY_JOBS)),
+        ("the 100-person jobs and the report are the weekly workflow's jobs", keys == {*WEEKLY_JOBS, "report"}),
+        ("the weekly report needs every weekly job, always runs, may write the issue, and runs the weekly suite",
+         needs == list(WEEKLY_JOBS) and "    if: always()\n" in report and "      issues: write\n" in report
+         and "run: python3 scripts/ci_nightly.py report --artifacts reports --suite weekly\n" in report
+         and "          pattern: weekly-*\n" in report),
         ("the weekly workflow is scheduled once a week, on one day", weekly),
         ("the weekly workflow takes a `release` dispatch input",
          re.search(r"^  workflow_dispatch:\n    inputs:\n      release:\n", text, re.MULTILINE) is not None),
         ("every weekly job runs the memory-scale-100 layer, with 360 minutes",
          layers == ["memory-scale-100"] * len(WEEKLY_JOBS) and text.count("    timeout-minutes: 360\n") == len(WEEKLY_JOBS)),
         ("no 100-person job is nightly", not (set(WEEKLY_JOBS) & (nightly_keys | jobs))),
+    ]
+
+
+def self_test_weekly_report() -> list[tuple[str, bool]]:
+    """The weekly report judges WEEKLY_JOBS by the nightly's own rules and raises the weekly issue on main."""
+    with tempfile.TemporaryDirectory(prefix="mineworld-weekly-selftest-") as tmp:
+        artifacts = Path(tmp)
+        for job, verdict_line in (("memory-scale-100-linux", "verdict PASS"), ("memory-scale-100-mac", "verdict FAIL")):
+            (artifacts / f"weekly-{job}").mkdir()
+            (artifacts / f"weekly-{job}" / f"verdict-{job}.txt").write_text(verdict_line + "\n", encoding="utf-8")
+        needs = {job: {"result": "success"} for job in WEEKLY_JOBS}
+        rows = {row.job: row for row in classify_jobs(needs, ["memory-scale"], artifacts, WEEKLY)}
+        green = {job: {"result": "success"} for job in WEEKLY_JOBS}
+        for job in WEEKLY_JOBS:
+            (artifacts / f"weekly-{job}").mkdir(exist_ok=True)
+            (artifacts / f"weekly-{job}" / f"verdict-{job}.txt").write_text("verdict PASS\n", encoding="utf-8")
+        all_green = classify_jobs(green, ["memory-scale"], artifacts, WEEKLY)
+    body = "\n".join(render_rows(WEEKLY, list(rows.values()), {"SHA": "a" * 40}, True, "x"))
+    return [
+        ("the weekly rows are exactly WEEKLY_JOBS", list(rows) == list(WEEKLY_JOBS)),
+        ("a weekly verdict file is read under its weekly- artifact",
+         rows["memory-scale-100-linux"].verdict == "PASS" and rows["memory-scale-100-mac"].verdict == "FAIL"),
+        ("a weekly job without a verdict is INCONCLUSIVE", rows["memory-scale-100-windows"].verdict == "INCONCLUSIVE"),
+        ("a red or inconclusive week is red, and an all-green week is not",
+         red(list(rows.values()), "success") and not red(all_green, "success")),
+        ("a red week on main opens the weekly issue under its own title",
+         weekly_label(MAIN) == "weekly" and decide_issue(True, None) == "create"
+         and issue_title(WEEKLY, weekly_label(MAIN)) == WEEKLY_ISSUE_TITLE),
+        ("a scratch week touches no issue", weekly_label("refs/heads/scratch/ms100-weekly") == ""),
+        ("the weekly summary is headed as the weekly's", body.startswith("## Weekly memory scale RED on aaaaaaaaaaaa")),
+        ("the nightly keeps its own issue title", issue_title(NIGHTLY, "nightly") == ISSUE_TITLE),
     ]
 
 
@@ -799,10 +902,13 @@ def main(arguments: list[str]) -> int:
             return verdict(arguments[1:])
         if arguments[:1] == ["report"] and len(arguments) == 3 and arguments[1] == "--artifacts":
             return report(Path(arguments[2]))
+        if arguments[:1] == ["report"] and arguments[1::2] == ["--artifacts", "--suite"] and arguments[4:] == ["weekly"]:
+            return weekly_report(Path(arguments[2]))
     except Unmet as unmet:
         print(f"[nightly] FAIL {unmet}", file=sys.stderr)
         return 1
-    print("usage: ci_nightly.py gate --github-output FILE | verdict … | report --artifacts DIR | --self-test",
+    print("usage: ci_nightly.py gate --github-output FILE | verdict … | report --artifacts DIR [--suite weekly]"
+          " | --self-test",
           file=sys.stderr)
     return 2
 

@@ -18,10 +18,12 @@ calls these):
     python3 scripts/ci_release.py verify-tag --tag T --commit C [--dry] [--repo OWNER/NAME] [--output FILE]
         A tag run: T is "v" + Cargo.toml's [workspace.package] version (package.py's parser), optionally
         "-rc.N"; C is an ancestor of origin/main; C's latest `fast` and `test` check runs concluded
+        `success`; and C's latest Weekly run dispatched with `release: true` (weekly.yml, run-name
+        WEEKLY_RELEASE_RUN_NAME: the 100-person memory scale gate, ARC-83 note of 2026-11-30) concluded
         `success`. A dry run (`--dry`, a dispatch or a branch push): the would-be tag "v<version>" is
-        checked by the same rule; ancestry and check runs are not read. One line per check; exits 1 naming
-        the first failure. `--output` appends tag, version, dry, prerelease and epoch (C's committer time,
-        the archives' SOURCE_DATE_EPOCH) in GITHUB_OUTPUT's `key=value` form.
+        checked by the same rule; ancestry, check runs and the weekly release gate are not read. One line
+        per check; exits 1 naming the first failure. `--output` appends tag, version, dry, prerelease and
+        epoch (C's committer time, the archives' SOURCE_DATE_EPOCH) in GITHUB_OUTPUT's `key=value` form.
     python3 scripts/ci_release.py sums --out FILE PATH [PATH ...]
         `sha256sum`'s format, sorted by file name: one line per PATH, named by its base name.
     python3 scripts/ci_release.py sums --check FILE [FILE ...]
@@ -432,6 +434,11 @@ def self_test() -> list[str]:
 
 VERSION_SHAPE = re.compile(r"^\d+\.\d+\.\d+$")
 REQUIRED_CHECKS = ("fast", "test")  # ci.yml's required checks by name (ARC-48)
+# Before every release (operator ruling 2026-11-30; ARC-83 note): the tagged commit's latest Weekly run that was
+# dispatched with `release: true` is green. weekly.yml names such a run WEEKLY_RELEASE_RUN_NAME (its run-name),
+# which the API returns as `display_title`; the self-test checks weekly.yml still says it.
+WEEKLY_WORKFLOW = ".github/workflows/weekly.yml"
+WEEKLY_RELEASE_RUN_NAME = "Weekly memory scale (release gate)"
 NOTES_TEMPLATE = ROOT / "packaging" / "release-notes.txt.in"
 CHANGELOG = ROOT / "CHANGELOG.md"
 NO_CHANGELOG = "See the commit history."
@@ -483,11 +490,41 @@ def fetch_check_runs(repo: str, commit: str, name: str) -> dict:
         raise Refused(f"check {name}: gh api returned no JSON ({error})") from error
 
 
+def weekly_release_gate(reply: dict) -> str:
+    """The verdict on the release gate from `GET …/actions/workflows/weekly.yml/runs?head_sha=C`: the newest
+    `release: true` dispatch on C must be completed and green. A plain or scheduled weekly run does not count."""
+    runs = [run for run in reply.get("workflow_runs", [])
+            if run.get("display_title") == WEEKLY_RELEASE_RUN_NAME and run.get("event") == "workflow_dispatch"]
+    if not runs:
+        raise Refused("weekly release gate: no Weekly run dispatched with `release: true` on this commit "
+                      "(dispatch weekly.yml with release: true, then tag; ARC-83 note of 2026-11-30)")
+    latest = max(runs, key=lambda run: run.get("id", 0))
+    if latest.get("status") != "completed" or latest.get("conclusion") != "success":
+        raise Refused(f"weekly release gate: run {latest.get('id')} is {latest.get('status')}, conclusion "
+                      f"{latest.get('conclusion')}, not success")
+    return f"weekly release gate: success (run {latest.get('id')})"
+
+
+def fetch_weekly_runs(repo: str, commit: str) -> dict:
+    api = f"repos/{repo}/actions/workflows/weekly.yml/runs?head_sha={commit}&per_page=100"
+    try:
+        out = subprocess.run(["gh", "api", api], capture_output=True, text=True)
+    except OSError as error:
+        raise Refused(f"weekly release gate: could not start gh: {error}") from error
+    if out.returncode != 0:
+        raise Refused(f"weekly release gate: gh api failed ({out.stderr.strip() or out.returncode}); never passed on an unknown")
+    try:
+        return json.loads(out.stdout)
+    except ValueError as error:
+        raise Refused(f"weekly release gate: gh api returned no JSON ({error})") from error
+
+
 def git(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True)
 
 
-def verify_tag(tag: str, commit: str, dry: bool, repo: str, fetch=fetch_check_runs, ancestor=None) -> dict:
+def verify_tag(tag: str, commit: str, dry: bool, repo: str, fetch=fetch_check_runs, ancestor=None,
+               weekly=fetch_weekly_runs) -> dict:
     """Every rule of R-b §3.3, in order; returns the outputs. Raises Refused on the first failure."""
     try:
         version = package.workspace_version()
@@ -504,8 +541,9 @@ def verify_tag(tag: str, commit: str, dry: bool, repo: str, fetch=fetch_check_ru
         print(f"verify-tag: {commit} is on origin/main")
         for name in REQUIRED_CHECKS:
             print("verify-tag: " + check_runs(fetch(repo, commit, name), name))
+        print("verify-tag: " + weekly_release_gate(weekly(repo, commit)))
     else:
-        print("verify-tag: dry run, so the ancestry and the check runs are not read")
+        print("verify-tag: dry run, so the ancestry, the check runs and the weekly release gate are not read")
     return {"tag": tag, "version": version, "dry": "true" if dry else "false",
             "prerelease": "true" if prerelease else "false"}
 
@@ -670,25 +708,55 @@ def rb_self_test() -> list[str]:
         why = refusal(lambda reply=reply: check_runs(reply, "test"))
         judged(f"{label} is refused", expected in why, why or "accepted")
 
+    def weekly_run(run_id: int, title: str, event: str, status: str, conclusion: str | None) -> dict:
+        return {"id": run_id, "display_title": title, "event": event, "status": status, "conclusion": conclusion}
+    gate_name = WEEKLY_RELEASE_RUN_NAME
+    weekly_green = {"workflow_runs": [weekly_run(5, gate_name, "workflow_dispatch", "completed", "success")]}
+    judged("a green release-gate weekly run passes", weekly_release_gate(weekly_green).endswith("success (run 5)"))
+    for label, reply, expected in (
+        ("no weekly run", {"workflow_runs": []}, "no Weekly run dispatched with `release: true`"),
+        ("only a scheduled weekly run, green",
+         {"workflow_runs": [weekly_run(6, "Weekly memory scale", "schedule", "completed", "success")]},
+         "no Weekly run dispatched"),
+        ("a plain dispatch, green", {"workflow_runs": [weekly_run(6, "Weekly memory scale", "workflow_dispatch",
+                                                                  "completed", "success")]}, "no Weekly run dispatched"),
+        ("a red release gate", {"workflow_runs": [weekly_run(7, gate_name, "workflow_dispatch", "completed", "failure")]},
+         "conclusion failure"),
+        ("a release gate still running",
+         {"workflow_runs": [weekly_run(7, gate_name, "workflow_dispatch", "in_progress", None)]}, "in_progress"),
+        ("an older green gate under a newer red one",
+         {"workflow_runs": [weekly_run(7, gate_name, "workflow_dispatch", "completed", "success"),
+                            weekly_run(8, gate_name, "workflow_dispatch", "completed", "cancelled")]}, "run 8"),
+    ):
+        why = refusal(lambda reply=reply: weekly_release_gate(reply))
+        judged(f"weekly release gate: {label} is refused", expected in why, why or "accepted")
+    weekly_text = (ROOT / WEEKLY_WORKFLOW).read_text(encoding="utf-8")
+    judged("weekly.yml names a release dispatch WEEKLY_RELEASE_RUN_NAME",
+           f"run-name: ${{{{ inputs.release && '{gate_name}' ||" in weekly_text, "run-name differs")
+
     version = package.workspace_version()
     replies = {"fast": green, "test": {"check_runs": [run_json("test", "completed", "success", 8)]}}
-    outputs = verify_tag(f"v{version}", "c0ffee", False, "o/r", fetch=lambda r, c, n: replies[n], ancestor=lambda c: True)
+    outputs = verify_tag(f"v{version}", "c0ffee", False, "o/r", fetch=lambda r, c, n: replies[n], ancestor=lambda c: True,
+                     weekly=lambda r, c: weekly_green)
     judged("a tag run on main with fast and test green passes", outputs["dry"] == "false" and outputs["tag"] == f"v{version}",
            outputs)
     why = refusal(lambda: verify_tag(f"v{version}", "c0ffee", False, "o/r", fetch=lambda r, c, n: replies[n],
-                                     ancestor=lambda c: False))
+                                     ancestor=lambda c: False, weekly=lambda r, c: weekly_green))
     judged("a tag on a commit not on main is refused", "not an ancestor of origin/main" in why, why)
     failing = dict(replies, test={"check_runs": [run_json("test", "completed", "failure", 9)]})
     why = refusal(lambda: verify_tag(f"v{version}", "c0ffee", False, "o/r", fetch=lambda r, c, n: failing[n],
-                                     ancestor=lambda c: True))
+                                     ancestor=lambda c: True, weekly=lambda r, c: weekly_green))
     judged("a tag run with a red test is refused", "check test" in why, why)
     why = refusal(lambda: verify_tag("v9.9.9", "c0ffee", False, "o/r", fetch=lambda r, c, n: replies[n],
-                                     ancestor=lambda c: True))
+                                     ancestor=lambda c: True, weekly=lambda r, c: weekly_green))
     judged("A-R2: v9.9.9 is refused before anything else is read", f"v9.9.9 is not v{version}" in why, why)
+    why = refusal(lambda: verify_tag(f"v{version}", "c0ffee", False, "o/r", fetch=lambda r, c, n: replies[n],
+                                     ancestor=lambda c: True, weekly=lambda r, c: {"workflow_runs": []}))
+    judged("a tag run without a green release-gate weekly run is refused", "weekly release gate" in why, why)
 
     def no_network(*_):
         raise AssertionError("a dry run read the check runs")
-    dry = verify_tag("v9.9.9", "c0ffee", True, "o/r", fetch=no_network, ancestor=no_network)
+    dry = verify_tag("v9.9.9", "c0ffee", True, "o/r", fetch=no_network, ancestor=no_network, weekly=no_network)
     judged("a dry run checks the would-be tag and reads neither ancestry nor checks",
            dry["tag"] == f"v{version}" and dry["dry"] == "true", dry)
 

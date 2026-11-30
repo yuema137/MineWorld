@@ -176,10 +176,25 @@ with `ci_parity.py baseline`.
   - schedule `41 3 * * 0` (Sundays 03:41 UTC);
   - `workflow_dispatch` with the boolean input `release` (the run-name then says "release gate");
   - a push to `scratch/**-weekly` for pre-merge evidence, as the nightly's scratch branches do (F-13c-8).
-  Before every release, the releaser dispatches it with `release: true` and requires every job green.
-  `release.yml` is not changed here.
-- **Verdict.** Each weekly job writes `verdict-<job>.txt` (`ci_nightly.py verdict`), and the job's conclusion is
-  its layer's. The weekly has no report job and opens no issue. The nightly's issue stays the nightly's.
+- **Before every release, checked.** The releaser dispatches the Weekly workflow with `release: true` on the
+  commit to be tagged. `release.yml`'s `verify-tag` then refuses a tag unless that commit's newest `release: true`
+  Weekly run concluded `success`.
+  - `ci_release.py` `weekly_release_gate` reads `GET …/actions/workflows/weekly.yml/runs?head_sha=C` and matches
+    the run-name `Weekly memory scale (release gate)` (the API's `display_title`) and the event
+    `workflow_dispatch`.
+  - A scheduled run or a plain dispatch does not count. A newer red or running release gate refuses even when an
+    older one was green.
+  - `verify-tag` gains `actions: read`. A dry run does not read the gate, as it reads no check runs.
+  - This applies to every tag run, release candidates included, because the ruling says every release.
+- **Verdict and issue.** Each weekly job writes `verdict-<job>.txt` (`ci_nightly.py verdict`), and the job's
+  conclusion is its layer's. A `report` job (`needs` the three jobs, `if: always()`, `issues: write`) runs
+  `ci_nightly.py report --suite weekly`. That shares the nightly's code path (one `Suite` per workflow):
+  - artifacts are read by `artifact_dir` and verdict files by `read_verdict`;
+  - rows come from `classify_jobs`, the verdict from `red`, the table from `render_rows`, and the issue from
+    `handle_issue` with `decide_issue`.
+  - A red or inconclusive week on `main` opens, or comments on, the issue "Weekly memory scale is red on main"
+    (label `weekly`), and a green week closes it. A scratch run opens no issue. The nightly's issue is
+    unchanged.
 - **Pinned.** `ci_nightly.py --self-test` checks:
   - the weekly workflow's jobs are exactly the three 100-person jobs;
   - its only schedule is one day a week;
@@ -188,3 +203,15 @@ with `ci_parity.py baseline`.
   - no 100-person job is in `nightly.yml` or `JOBS`.
   Planted mutations caught: a daily cron fails the schedule case; main's nightly (with the 100-person jobs)
   fails the nightly case and the `needs` case.
+- **Pinned, report and release gate.**
+  - `ci_nightly.py --self-test` checks that the weekly `report` job needs exactly the three jobs, always runs,
+    may write issues, and runs `--suite weekly` on `weekly-*` artifacts. On planted artifacts, the weekly rows
+    read `weekly-` verdicts, a missing one is INCONCLUSIVE, the week is red, a red week on main opens the weekly
+    issue, and a scratch week touches none.
+  - `ci_release.py --self-test` checks that a green gate passes. These are refused: none, scheduled-only,
+    plain-dispatch-only, red, running, and an older green under a newer cancelled gate. A tag run without the
+    gate is refused, and weekly.yml's run-name still matches.
+  - Mutations caught:
+    - dropping the gate from `verify_tag` fails the tag case;
+    - dropping `--suite weekly` fails the report-job case;
+    - reading weekly verdicts under the nightly prefix fails two weekly-report cases.
