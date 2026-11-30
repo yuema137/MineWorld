@@ -10,6 +10,12 @@
 # door near the west end of the shopfront, a clear lane from it to the counter, the counter across the
 # back of the room from 3.86 m to the east wall, and its customer face 6.57 m in from the front wall.
 
+# What people call it (`naming`, `ARC-363`), with its form in Simplified Chinese.
+name:
+  default: The Daily Bean
+  forms:
+    zh_Hans: 每日咖啡豆
+
 tags:
   - cafe
   - public
