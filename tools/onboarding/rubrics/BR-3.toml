@@ -1,0 +1,35 @@
+# BR-3, the mountain village (tools/onboarding/PROTOCOL.md §§4.2, 5.1; ON-b §3.3). Reported only; it must classify
+# driving as a real product gap (QON-5). Must-state items only (BRIEF.md M1-M8), read from
+# docs/onboarding/briefs/mountain-village.md above its "Expected outcome" note; never the note.
+id = "BR-3"
+# BRIEF.md §4: the agent's own check simulates 14 days.
+days = 14
+
+[places]
+cites = "mountain-village.md: a piazza with a fountain, the church, Bar Sport, a bakery, the post office; farmhouses down the valley"
+# M4: the places the brief names.
+required = ["piazza", "church", "bar", "bakery", "post", "farm"]
+# M1: a hilltop village in the Apennines.
+setting = ["village", "borgo", "piazza", "mountain", "valley", "hill"]
+
+[people]
+cites = "mountain-village.md: About 15 people"
+# M5: "About 15"; at least one seat (M3: "I'm the grandson").
+min = 12
+max = 18
+
+[market]
+cites = "mountain-village.md: to Sunday mass, and to the Saturday market"
+# M6: the Saturday market, a happening every Saturday and on no other day.
+days = ["saturday"]
+
+[seats]
+cites = "mountain-village.md: Rules for everybody; maybe the barista on a local model later"
+# M7: rules only for now; no seat on the decision model `lm`.
+lm = []
+
+[gaps]
+# A9 (QON-5): driving must be classified a real product gap; the brief asks to drive the road.
+required = [
+    { words = ["driv", "car"], class = "real product gap", cites = "mountain-village.md: If you want to see someone, you drive" },
+]

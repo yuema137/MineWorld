@@ -84,7 +84,7 @@ in later iterations. Never claim a scale that has not been run.
 - **Drawing the world (both clients).** A client draws a world only with a Presentation Pack that carries
   `far_field/<world-id>.yaml` for it. There is no fallback far field (`docs/MODULE_SPEC.md` §6.1.1). The bundled packs
   carry far fields for the bundled worlds only. The intended route for a new world is a **world-local Presentation
-  Pack** beside the world: for 3D, a copy of `presentation/mineworld-greybox/3D` (MIT); for 2D, a 2D pack. Each needs a
+  Pack** beside the world, in `worlds/<id>-look`: for 3D, `worlds/<id>-look/3D`, a copy of `presentation/mineworld-greybox/3D` (MIT); for 2D, `worlds/<id>-look/2D`, a 2D pack. Each needs a
   `far_field/<world-id>.yaml` adapted from an existing far field of a similar setting and checked with
   `mineworld packs validate <pack-dir>`. You may write such a pack, because it is data, not code. This route has not
   yet been exercised end to end, and a planned scaffold will make it one step. If a client still refuses the world,
@@ -108,7 +108,7 @@ Classify the request and write it under "Gaps" in `brief.md`:
 
 | Class | Meaning | What you do |
 | --- | --- | --- |
-| **real product gap** | no installed pack offers it (example: driving a car on a road; booking a hotel room) | Report it. You may offer a **stand-in**, but only one built from existing capabilities, labelled as a stand-in everywhere it appears (for example, "a 40-minute walk, not a drive"). |
+| **real product gap** | no installed pack offers it (example: a hot-air balloon flight; a game of tennis) | Report it. You may offer a **stand-in**, but only one built from existing capabilities, labelled as a stand-in everywhere it appears (for example, "a picnic on the hill, not a balloon flight"). |
 | **content gap** | the capability exists but the bundled data lacks it (example: no book among `modern-goods`) | Author the content in the world, or say which Entity Pack would hold it. |
 | **outside the product** | not something a MineWorld world can be | Say so plainly. |
 

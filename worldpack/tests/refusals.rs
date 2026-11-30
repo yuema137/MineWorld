@@ -829,12 +829,18 @@ fn an_invalid_section_is_refused_by_its_owners_type_at_its_line() {
     );
 }
 
+/// `appearance` is carried by people only. (This used `naming`'s `name:` until PDN, `ARC-363`, let a place
+/// carry a name too.)
 #[test]
 fn a_section_in_a_kind_of_file_its_owner_does_not_allow_is_refused() {
-    let fixture = with_naming("section-in-a-place", true, "location:\n  place: cafe\n");
+    let fixture = with_appearance(
+        "section-in-a-place",
+        true,
+        "appearance: { look: alice-moreau }\nlocation:\n  place: cafe\n",
+    );
     fixture.write(
         "places/cafe.yaml",
-        "tags: [cafe]\nname: The Copper Kettle\n",
+        "tags: [cafe]\nappearance: { look: alice-moreau }\n",
     );
 
     let refusal = fixture.refusal();
@@ -850,7 +856,7 @@ fn a_section_in_a_kind_of_file_its_owner_does_not_allow_is_refused() {
         panic!("got: {refusal}");
     };
     assert_eq!(*subject, key("cafe"));
-    assert_eq!(section.as_str(), "name");
+    assert_eq!(section.as_str(), "appearance");
     assert_eq!(*kind, ContentKind::Place);
     assert_eq!(carried_by, "person");
     assert!(path.ends_with("places/cafe.yaml"));
@@ -1198,7 +1204,10 @@ fn a_section_an_item_may_not_carry_is_refused_naming_the_kinds_that_may() {
     assert_eq!(*subject, key("lantern"));
     assert_eq!(section.as_str(), "name");
     assert_eq!(*kind, ContentKind::Item);
-    assert_eq!(carried_by, "person");
+    assert_eq!(
+        carried_by, "person and place",
+        "naming's kinds since PDN (ARC-363)"
+    );
     assert!(path.ends_with("items/lantern.yaml"));
 }
 

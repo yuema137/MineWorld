@@ -20,6 +20,10 @@ REPO = Path(__file__).resolve().parents[2]
 # The bundled data packs the sandbox carries, by their folder in the repository, which is also their folder in the
 # sandbox (PROTOCOL.md §2).
 DATA_PACKS = ("entities/modern-goods",)
+# A brief round's instruction files, from docs/onboarding/; never briefs/ (PROTOCOL.md §2 rule 5).
+ONBOARDING_FILES = ("ONBOARDING.md", "BRIEF.md")
+# The marker file, in bin/ where the agent cannot write, that tells the guard this is a brief round.
+BRIEF_MARKER = "brief-round"
 
 
 class Refused(Exception):
@@ -47,8 +51,10 @@ def copy_tree(source: Path, target: Path, keep: Callable[[Path], bool] | None = 
         shutil.copyfile(item, destination)
 
 
-def assemble(sandbox: Path, binary: Path, repo: Path = REPO) -> list[str]:
-    """Builds the sandbox and returns every file in it, relative and with `/`, sorted."""
+def assemble(sandbox: Path, binary: Path, repo: Path = REPO, onboarding: bool = False) -> list[str]:
+    """Builds the sandbox and returns every file in it, relative and with `/`, sorted. With `onboarding` (a brief
+    round, PROTOCOL.md §2 rule 5), it adds the two onboarding instruction files, never the briefs, and the marker
+    by which the guard refuses `mineworld server` (§3.3 item 4)."""
     if sandbox.exists():
         raise Refused(f"{sandbox} exists; a sandbox is always assembled fresh")
     if not binary.is_file():
@@ -74,6 +80,14 @@ def assemble(sandbox: Path, binary: Path, repo: Path = REPO) -> list[str]:
     shutil.copyfile(Path(__file__).resolve().parent / "guard.py", guard)
     for executable in (target, guard):
         executable.chmod(executable.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    if onboarding:
+        (sandbox / "onboarding").mkdir()
+        for name in ONBOARDING_FILES:
+            shutil.copyfile(repo / "docs" / "onboarding" / name, sandbox / "onboarding" / name)
+        (sandbox / "bin" / BRIEF_MARKER).write_text(
+            "A brief round: the guard refuses `mineworld server` (PROTOCOL.md §3.3).\n",
+            encoding="utf-8",
+        )
     (sandbox / "work").mkdir()
     return listing(sandbox)
 
@@ -100,9 +114,10 @@ def main(arguments: list[str]) -> int:
     parser.add_argument("sandbox", type=Path)
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--repo", type=Path, default=REPO)
+    parser.add_argument("--onboarding", action="store_true", help="a brief round's sandbox")
     options = parser.parse_args(arguments)
     try:
-        files = assemble(options.sandbox, options.binary, options.repo)
+        files = assemble(options.sandbox, options.binary, options.repo, options.onboarding)
     except Refused as error:
         print(f"[assemble] refused: {error}", file=sys.stderr)
         return 2
