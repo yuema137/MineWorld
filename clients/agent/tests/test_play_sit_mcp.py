@@ -150,7 +150,7 @@ async def search(
     session: ClientSession,
     transcript: Transcript,
     handle: str,
-    found: Callable[[Json], bool],
+    found: Callable[[Json], Coroutine[Any, Any, bool]],
     what: str,
 ) -> Json:
     """Walks breadth-first through exits, each place once, until a view satisfies `found`; returns that view."""
@@ -159,7 +159,7 @@ async def search(
     visited: list[tuple[list[Any], list[Any]]] = []
     for _ in range(SEARCH_LIMIT):
         view = await full(session, transcript, handle)
-        if found(view):
+        if await found(view):
             return view
         seen.add(view["me"]["place"]["ref"])
         visited.append(
@@ -238,7 +238,7 @@ async def play(start: Start, world: Path, tmp_path: Path) -> None:
             # Step 1: the agent finds a place that lists sit points; the second seat finds the agent there.
             # A place with two sit points within reach of each other, so adversary (b) below can take one beside
             # the agent's (a café's tables may be farther apart; a bench row is not).
-            def paired(view: Json) -> bool:
+            async def paired(view: Json) -> bool:
                 return any(neighbours(view, point) for point in view["here"].get("sit_points", []))
 
             mine = await search(
@@ -246,19 +246,27 @@ async def play(start: Start, world: Path, tmp_path: Path) -> None:
             )
             # The second seat finds the agent without its name (a world may name strangers only once they are
             # acquainted): the place with the agent's place's labels where a person stands at the agent's position,
-            # which both seats read in that place's own frame.
+            # which both seats read in that place's own frame. The position is the agent's newest, read when the
+            # second seat looks: residents passing may have nudged the agent since it arrived (`gave-way`).
             where = [label["text"] for label in mine["me"]["place"].get("labels", [])]
-            spot = (mine["me"]["position"]["x_mm"], mine["me"]["position"]["y_mm"])
 
-            def with_agent(view: Json) -> bool:
+            async def with_agent(view: Json) -> bool:
                 labels = [label["text"] for label in view["me"]["place"].get("labels", [])]
-                return labels == where and any(
-                    near_spot(cast(Json | None, line.get("position")), spot)
-                    for line in view["here"]["people"]
-                )
+                if labels != where:
+                    return False
+                for _ in range(3):  # a nudge may fall between the two reads: read both again
+                    me = (await observe(a, transcript, ha))["me"]
+                    spot = (me["position"]["x_mm"], me["position"]["y_mm"])
+                    if any(
+                        near_spot(cast(Json | None, line.get("position")), spot)
+                        for line in view["here"]["people"]
+                    ):
+                        return True
+                    view = await full(b, transcript, hb)
+                return False
 
             try:
-                await search(b, transcript, hb, with_agent, f"with the agent ({where} at {spot})")
+                await search(b, transcript, hb, with_agent, f"with the agent ({where})")
             except pytest.fail.Exception as failed:
                 now = await full(a, transcript, ha)
                 pytest.fail(
