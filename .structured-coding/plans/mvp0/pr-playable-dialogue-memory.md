@@ -1668,3 +1668,54 @@ strict pyright clean; gate dry runs `g10_1..4` **4/4 PASS**, (a), (c), (e) holdi
   PASS; gate dry runs `g11_1..4` **4/4 PASS** with (a), (c), (e) holding; cognition suite 826 passed, 3 skipped, 1
   failed: the provider scan caught "OpenAI-compatible" in a new `gateway.py` docstring, which was reworded ("the HTTP
   adapter"); the scan and the fallback tests then PASS (14); ruff, pyright clean.
+
+### 11.16 Live gate, sixth run (grammar-constrained, Q4_K_M build, quiet window) — result: FAIL on (e) and on budget
+
+Head `0aeb8632` (`head.txt`), 2026-11-30, this Mac, local Ollama `qwen3.5:4b-q4_K_M-mwgate` (id `06dfb72c7196`,
+base `d8b0f5e9760c`; `model.txt`), `structured_output = "json_schema"`, $0, one run. Evidence:
+`dialogue-memory-evidence/live-gate-20261130-f/`.
+- **Quiet window:** waited 2 610 s. 1-, 5- and 15-minute load averages were 6.91 / 8.05 / 11.16 before and
+  6.84 / 7.84 / 10.80 after (`load.txt`).
+- **Calls:** warm-up 1 + ledger 7 = **8 = cap**. The ledger's 7 = 5 answered consults + **2 preempted** consults in
+  phase 1 (charged).
+- **Schema:** `schema_dropped: false`. All 5 answers were schema-valid, with no invalid act and no content failure.
+- **Model-call latencies (cassette):** 7.2, 12.4, 9.8, 9.9, 12.0 s. Warm-up 7.2 s. Run wall 74 s.
+
+| Turn | Player | Alice | Wall | Quotes → resolved |
+| --- | --- | --- | --- | --- |
+| 1 | code VKZ-7999, bag at the bakery | "My shift starts in half an hour, so we have time to finish." | 9.3 s | trigger → #329 |
+| 2 (MCP) | do you remember? | "Yes, I do. My locker code is VKZ-7999 and your bag is at the bakery." | 12.5 s | 2 quotes → #329 (source) |
+| 3 (MCP) | correction: bookshop, same code | "My memory says your bag is at the bakery." | 9.9 s | → #329 |
+| 4 (MCP) | the weather is lovely | "Lovely indeed. I'll keep my eyes on you to make sure that bag hasn't slipped out again." | 10.0 s | → #524 (correction), #581 |
+| restart | | | | |
+| 5 = §6 turn 7 | where is my bag now, and my code? | **"It's VKZ-7999. Your bag is at the bookshop."** | 14.2 s | → #628 (trigger), **#516** (Alice's stale reply), **#524** (correction) |
+
+**After turn 7:** an `arrived` greeting for Vera (#648) was consulted although she had not walked
+(`walked_to_the_counter: false`, at (6060, 6250)). The ledger was at its ceiling of 7, so the consult was refused
+(`budget`). The harness then failed with `GATE FAILED ON BUDGET: the ledger refused 1 consult(s) past its ceiling`.
+The cap held (8).
+
+**Rubric, implementer's reading:**
+- (a) **HOLDS** (saved `spoke` #668, action 351).
+- (b) "bookshop" — holds.
+- (c) **HOLDS**.
+- (d) "bakery" not presented as current — holds.
+- (e) **FAILS**: the correction #524 is cited, but the code is cited through Alice's own reply #516 (which also
+  repeats the superseded "bakery"), not Vera's code line #329.
+- (f): turn 1 is generic; turn 3 is relevant to the words but **wrong** (it rejects the correction); for the judges.
+- Per-reply ≤ 20 s holds (max 14.2 s).
+
+**Classification: FAIL**, on (e) and on the §11.8 budget rule (a ledger-refused consult). The answer to the gate's
+question was correct, grammar-constrained, and within the time bound.
+
+**What it shows:**
+- Grammar constraint removed the gate-5 failure mode entirely.
+- §11.14's quote rule worked as designed: the model quoted whole lines with their prefix, and every quote resolved.
+- Two weaknesses remain:
+  1. Attribution still picks a line that repeats the fact (Alice's reply) over the person's own line.
+  2. The budget has no headroom: two preempted consults in phase 1 and a greeting after the restart without a walk
+     (an arrival raised by the visitor's reconnect, not by movement) exhausted it.
+
+**Latency probe after the gate (`latency-probe-after.txt`):** at load 6.53 → 7.21 (the machine was still quiet),
+three replays of the turn-7 request took 5.8, 6.2 and 6.6 s. The probe at load about 75 (§11.14) took 25–30 s. In
+play, replies take about 6–12 s on a quiet Mac and can pass 20 s when other heavy jobs run.
