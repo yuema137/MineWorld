@@ -1385,6 +1385,18 @@
                 },
                 "type": "array"
               },
+              "name": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/WorldText"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "The place's name, as its world author wrote it (the default form): disclosed for the place I stand in\nand over each of its doorways (`ARC-363`). Absent when the world names it nowhere I was told."
+              },
               "ref": {
                 "pattern": "^E[1-9][0-9]{0,8}$",
                 "type": "string"
@@ -3450,6 +3462,18 @@
                   "$ref": "#/$defs/WorldText"
                 },
                 "type": "array"
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/WorldText"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "The place's name, as its world author wrote it (the default form): disclosed for the place I stand in\nand over each of its doorways (`ARC-363`). Absent when the world names it nowhere I was told."
               },
               "ref": {
                 "pattern": "^E[1-9][0-9]{0,8}$",
@@ -8250,6 +8274,18 @@
                   "$ref": "#/$defs/WorldText"
                 },
                 "type": "array"
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/WorldText"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "The place's name, as its world author wrote it (the default form): disclosed for the place I stand in\nand over each of its doorways (`ARC-363`). Absent when the world names it nowhere I was told."
               },
               "ref": {
                 "pattern": "^E[1-9][0-9]{0,8}$",

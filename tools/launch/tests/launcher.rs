@@ -115,6 +115,21 @@ fn main() -> ExitCode {
 // ---------------------------------------------------------------------------------------------------
 // The stub client.
 
+/// A probe's panic, as the `.failed` record the test prints: the client's own stderr is not kept, so a
+/// failing probe would otherwise say only that it failed.
+fn failure(payload: &(dyn std::any::Any + Send)) -> String {
+    let message = payload
+        .downcast_ref::<String>()
+        .cloned()
+        .or_else(|| {
+            payload
+                .downcast_ref::<&str>()
+                .map(|text| (*text).to_owned())
+        })
+        .unwrap_or_else(|| "a panic without a message".to_owned());
+    format!("FAIL: {message}")
+}
+
 fn stub(record: &Path) -> ExitCode {
     let mut all = std::env::args();
     let program = all.next().unwrap_or_default();
@@ -136,15 +151,17 @@ fn stub(record: &Path) -> ExitCode {
     fs::rename(&partial, record.join(format!("{label}.args"))).expect("the record is renamed");
 
     if let Ok(phase) = std::env::var(living::PROBE)
-        && panic::catch_unwind(|| living::child(record, &label, &arguments, &phase)).is_err()
+        && let Err(payload) =
+            panic::catch_unwind(|| living::child(record, &label, &arguments, &phase))
     {
-        fs::write(record.join(format!("{label}.failed")), "FAIL").unwrap();
+        fs::write(record.join(format!("{label}.failed")), failure(&*payload)).unwrap();
         return ExitCode::FAILURE;
     }
     if let Ok(phase) = std::env::var(solo::PROBE)
-        && panic::catch_unwind(|| solo::child(record, &label, &arguments, &phase)).is_err()
+        && let Err(payload) =
+            panic::catch_unwind(|| solo::child(record, &label, &arguments, &phase))
     {
-        fs::write(record.join(format!("{label}.failed")), "FAIL").unwrap();
+        fs::write(record.join(format!("{label}.failed")), failure(&*payload)).unwrap();
         return ExitCode::FAILURE;
     }
     if arguments.iter().any(|arg| arg == "--headless") {

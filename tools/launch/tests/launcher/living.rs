@@ -182,6 +182,26 @@ pub(super) async fn join(address: &str, seat: &str, invite: &str) -> (Socket, Va
     (socket, welcome)
 }
 
+/// Leaves the seat and waits for the server to close the connection. The server releases the seat
+/// before it closes (`server/src/session.rs`), so the next `join` of the same seat is never refused as
+/// still taken; a slow runner showed that race (`protocol request refused`, launcher solo on Windows).
+pub(super) async fn leave(mut socket: Socket) {
+    socket
+        .send(Message::Text(json!({"t":"leave"}).to_string().into()))
+        .await
+        .unwrap();
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(40);
+    loop {
+        let next = tokio::time::timeout_at(deadline, socket.next())
+            .await
+            .expect("the server closes a connection that left within 40 s");
+        match next {
+            None | Some(Err(_)) | Some(Ok(Message::Close(_))) => return,
+            Some(Ok(_)) => {}
+        }
+    }
+}
+
 pub(super) async fn until(socket: &mut Socket, predicate: impl Fn(&Value) -> bool) -> Value {
     let deadline = tokio::time::Instant::now() + Duration::from_secs(40);
     loop {

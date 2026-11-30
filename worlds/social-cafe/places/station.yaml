@@ -7,6 +7,12 @@
 # south end, and the platform through the west wall. Each passage is stated once; the bay's and the
 # platform's are in their own files.
 
+# What people call it (`naming`, `ARC-363`), with its form in Simplified Chinese.
+name:
+  default: Station Hall
+  forms:
+    zh_Hans: 车站候车厅
+
 tags:
   - station
   - public

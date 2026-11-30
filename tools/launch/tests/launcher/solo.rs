@@ -7,7 +7,7 @@
 //! (only a `--solo` world may), the scale `GET /admin/clock` reports after a restart, `welcome.took_over`,
 //! and the wallet and holdings a seat's own observation discloses. The stub does what needs the
 //! capability, which never leaves its memory; it records only status codes and scales.
-use super::living::{http, join, until};
+use super::living::{http, join, leave, until};
 use super::*;
 
 pub const PROBE: &str = "MINEWORLD_LAUNCH_SOLO_PROBE";
@@ -24,6 +24,18 @@ pub fn child(record: &Path, label: &str, args: &[String], phase: &str) {
     let (status, clock) = http(address, Some(&admin), "/admin/clock", None);
     assert_eq!(status, 200, "GET /admin/clock");
     let before = clock["time_scale"].as_u64().expect("a scale");
+    if phase == "first" && value("--seat=") == "carol" {
+        // The player's own state, changed by one of their own actions (a drink or a meal from what
+        // they carry), so that a save reset to genesis cannot pass the comparison after the resume.
+        // Done before the fast-forward below: at 25x the town drives Carol through her 07:00 morning
+        // (ARC-371) and she may eat what she carries before this probe joins, on a slow runner first.
+        let (seat, invite) = (value("--seat="), value("--invite="));
+        let genesis = self_view(address, seat, invite).1;
+        consume_own(address, seat, invite);
+        let view = self_view(address, seat, invite);
+        assert_ne!(genesis, view.1, "consuming changed the holdings");
+        fs::write(record.join("carol.before"), view.1.to_string()).unwrap();
+    }
     // "first": try a fast-forward and leave it set, so the next run shows whether it survived.
     let fast = if phase == "first" {
         http(
@@ -41,16 +53,6 @@ pub fn child(record: &Path, label: &str, args: &[String], phase: &str) {
         format!("{fast} {before}"),
     )
     .unwrap();
-    if phase == "first" && value("--seat=") == "carol" {
-        // The player's own state, changed by one of their own actions (a drink or a meal from what
-        // they carry), so that a save reset to genesis cannot pass the comparison after the resume.
-        let (seat, invite) = (value("--seat="), value("--invite="));
-        let genesis = self_view(address, seat, invite).1;
-        consume_own(address, seat, invite);
-        let view = self_view(address, seat, invite);
-        assert_ne!(genesis, view.1, "consuming changed the holdings");
-        fs::write(record.join("carol.before"), view.1.to_string()).unwrap();
-    }
 }
 
 /// Joins `seat`, consumes the first thing its own affordances offer to drink or eat, and leaves once
@@ -85,10 +87,7 @@ fn consume_own(address: &str, seat: &str, invite: &str) {
             result["result"]["accepted"].is_object(),
             "consuming accepted: {result}"
         );
-        socket
-            .send(Message::Text(json!({"t":"leave"}).to_string().into()))
-            .await
-            .unwrap();
+        leave(socket).await;
     });
 }
 
@@ -120,10 +119,7 @@ fn self_view(address: &str, seat: &str, invite: &str) -> (Value, Value) {
                 .unwrap_or_else(|| panic!("its own {kind} is disclosed to the seat"))
         };
         let owned = json!({"wallet": pick("wallet"), "holdings": pick("holdings")});
-        socket
-            .send(Message::Text(json!({"t":"leave"}).to_string().into()))
-            .await
-            .unwrap();
+        leave(socket).await;
         (welcome["took_over"].clone(), owned)
     })
 }
@@ -177,7 +173,8 @@ pub fn market_town_by_default_solo_alone_and_a_carol_save_resumes_as_the_visitor
     assert!(first.status.success(), "{}", finished(&first));
     assert!(
         !bundle.record().join("2d.failed").exists(),
-        "{}",
+        "{}\n{}",
+        fs::read_to_string(bundle.record().join("2d.failed")).unwrap_or_default(),
         bundle.launch_logs()
     );
     assert_eq!(bundle.record_of("2d").user("seat"), "carol");

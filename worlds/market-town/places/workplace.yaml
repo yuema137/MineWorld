@@ -9,6 +9,12 @@
 # with employment state, which is a System Pack this world does not install (`docs/CORE_CONCEPTS.md`
 # §1). People who come here are where they are; nobody here is employed.
 
+# What people call it (`naming`, `ARC-363`), with its form in Simplified Chinese.
+name:
+  default: Brightwork Studio
+  forms:
+    zh_Hans: 明工工作室
+
 tags:
   - workplace
   - office
