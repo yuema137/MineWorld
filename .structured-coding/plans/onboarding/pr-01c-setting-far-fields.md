@@ -710,3 +710,5 @@ guide page, its tests, the reference page and docs; the Rust/Godot code paths va
 apart from one clap doc string (`743be6f6`), re-validated by the `reference` test on `748965e7`.
 
 Later commits on #619 after `c5b504e0` are text only: `03289568` renumbers the decision record ARC-375 → ARC-376 (FE-d #620 holds 375) in comments, docs, the clap help string and the generated `cli.md`; `214a45a6` and this one are ledger entries.
+
+**Validation after D-12 and the main merge (local macOS, slot, `_scratch/on-c1/run3.sh`, head `05fe5920`):** `far_field_cmd` 5/5 (the reach-warning test included; its first run failed only because the scratch folder name holds the word "warning", fixed in `05fe5920`), `far_field_settings` 4/4, guide 56/56 (170 blocks), `client_far_field` 2D cases 2/2 (`two_d_a_chosen_far_field_…`, `two_d_clear_colour_is_never_visible`); on `a842826c`: the plain shot set and the Corner Shop 3D case 2/2 with #514's settled shots. Reviewer mutation (setting lookup `!=`): killed, 2 of 4 FAIL, reverted.
