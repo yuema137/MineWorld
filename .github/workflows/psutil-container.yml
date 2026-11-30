@@ -1,0 +1,39 @@
+# Scratch only (DEP-165): the two liveness tests inside CI's toolchain container, where no init reaps orphans.
+# `old` restores main's onboarding test (os.kill), to show the zombie; `new` is this branch. Never merged.
+name: psutil-container
+on: push
+permissions:
+  contents: read
+jobs:
+  container:
+    name: container (${{ matrix.variant }})
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [old, new]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - name: main's onboarding test (old)
+        if: matrix.variant == 'old'
+        run: git checkout origin/main -- tools/onboarding/tests/test_brief_rounds.py
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the toolchain image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: toolchain
+          load: true
+          tags: mineworld-toolchain:ci
+          cache-from: type=gha,scope=toolchain
+      - name: The liveness tests in the container, as the python layer runs them
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" \
+            --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" --workdir "$GITHUB_WORKSPACE" --env HOME=/tmp \
+            mineworld-toolchain:ci sh -c 'uv sync --locked && uv run --locked pytest -v \
+              tools/onboarding/tests/test_brief_rounds.py::test_the_wall_limit_kills_the_agent_and_its_children \
+              cognition/lm-controller/tests/test_cli_bridge.py'
