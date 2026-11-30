@@ -82,13 +82,20 @@ func seat(id: String, at: Vector3, yaw: float, height: float, point := Vector3.I
 	if was != null and was["state"] != "rising" and (was["at"] as Vector3).is_equal_approx(at) \
 			and is_equal_approx(was["height"], height):
 		return
-	var animate := not _fresh.has(id) and point != Vector3.INF and depth > 0.0 and n.body != null
+	# `cut` for this body: a seat below its knee (operator ruling 2026-11-30; `Human.seat_cut`)
+	var cut := n.body != null and n.body.seat_cut(height)
+	var animate := not _fresh.has(id) and point != Vector3.INF and depth > 0.0 and n.body != null and not cut
 	_seated[id] = {"at": at, "yaw": yaw, "height": height, "point": point, "depth": depth,
-		"state": "approach" if animate else "seated"}
-	if n.body != null and not n.body.seat_settled.is_connected(_on_settled):
+		"state": "approach" if animate else "seated", "cut": cut or (depth <= 0.0 and point != Vector3.INF)}
+	# one connection per body: a bound callable is not the plain one `is_connected` would compare
+	if n.body != null and not n.body.has_meta("figures_settled"):
+		n.body.set_meta("figures_settled", true)
 		n.body.seat_settled.connect(_on_settled.bind(id))
 	if not animate:
-		if depth <= 0.0 and point != Vector3.INF:
+		if cut:
+			print("[figures] CUT %s: seated at once (seat %.3f m below the body's knee %.3f m)"
+				% [id, height, n.body.knee_height()])
+		elif depth <= 0.0 and point != Vector3.INF:
 			print("[figures] CUT %s: seated at once (the pelvis is not behind the point)" % id)
 		n.global_position = at
 		n.rotation.y = yaw
@@ -106,7 +113,7 @@ func unseat(id: String) -> void:
 	if s["state"] == "rising":
 		return
 	if s["state"] == "seated" and n != null and n.body != null and float(s["depth"]) > 0.0 \
-			and n.body.is_sitting() and not _fresh.has(id):
+			and n.body.is_sitting() and not _fresh.has(id) and not s.get("cut", false):
 		s["state"] = "rising"
 		print("[figures] STAND_UP %s" % id)
 		n.body.stand(true, float(s["depth"]))
@@ -159,6 +166,7 @@ func observe(seen: Dictionary) -> Dictionary:
 			nodes[id] = n
 			n.global_position = at
 			n.rotation.y = s["yaw"]
+			_premeasure(id, String(n.get_meta("character", "")), at)
 			_goal[id] = {"at": at, "yaw": s["yaw"], "speed": 0.0, "changed": now}
 			placements.append({"id": id, "gap": 0.0, "first": true, "at": at})
 			arrived.append(id)
@@ -304,6 +312,34 @@ func _build(id: String, s: Dictionary) -> NPC:
 	MineWorldText.mark_world_text(label)
 	n.add_child(label)
 	return n
+
+
+## The seat heights this world depicts (metres, distinct), set by the link from the depiction file
+## (`SliceSeating.heights`): every body is measured for them before it first sits.
+var seat_heights: Array = []
+
+
+## When a look is first drawn, a hidden copy of the same body (`NPC.make_body` with the same arguments) measures it on
+## every depicted seat height (`Human.premeasure`), then is freed: the shown body of that look, and every later one,
+## sits without hiding to measure (S34-f C4; §15, the hidden-body finding). The copy stands where the figure does, so
+## its feet meet the same floor; it has no collider and is never shown.
+func _premeasure(id: String, character: String, at: Vector3) -> void:
+	var n: NPC = nodes.get(id)
+	if seat_heights.is_empty() or n == null or n.body == null or n.body.seats_measured(seat_heights):
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(id)
+	var copy := NPC.make_body(rng, NPC.Pose.STAND, 1.72, cast.body_for(character) if cast != null else {})
+	copy.name = "Measure_" + id
+	copy.visible = false
+	world_root.add_child(copy)
+	copy.global_position = at
+	if copy.body == null:
+		copy.queue_free()
+		return
+	await copy.body.premeasure(seat_heights)
+	if is_instance_valid(copy):
+		copy.queue_free()
 
 
 ## OVERHEAD TEXT (names, the Zz). Godot's own screen-space label, not a world-sized sign: a world-

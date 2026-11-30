@@ -111,6 +111,17 @@ var _seat_hips: Dictionary = {}
 var _seat_over: Dictionary = {}
 ## "<set>@<surface mm>" -> the hips-over-seat as drawn with the feet grounded ([method _measure_seat_grounded]).
 var _seat_grounded: Dictionary = {}
+## The seat measurements of one look at one scale ("<look>@<scale>" -> { over, hips, grounded, busy }), shared by every
+## body drawn with that look (S34-f C4): a hidden copy measures them when the look is first drawn
+## ([method premeasure]), so the shown body never hides to measure. `busy` counts measurements under way.
+static var _seat_cache := {}
+## What decides this body's geometry: the scene and, for the stock bodies, the slot and the optional garments
+## (colours do not change a vertex). Set by [method build] / [method build_character].
+var _look := ""
+## [method knee_joint_height], measured once.
+var _knee_m := {}
+## Whether the seat being sat on was `cut` for this body ([method seat_cut]): then it is also left in one frame.
+var _seat_was_cut := false
 ## Emitted when a sitting-down or getting-up transition ends, with the body's horizontal offset from this node
 ## (world metres) at that moment: after getting up the body stands where the take's path left it, and the owner of
 ## the node moves the node there (the offset is then cleared).
@@ -327,6 +338,7 @@ static func build(height_m: float, skin: Color, hair: Color,
 	h.add_child(inst)
 	h._inst = inst
 	h._body = body
+	h._look = "stock:%d:hoodie%d:pack%d" % [body, int(hoodie.a > 0.0), int(pack.a > 0.0)]
 	h.scale = Vector3.ONE * (height_m / CANONICAL_HEIGHT)
 
 	h.skeleton = inst.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
@@ -430,6 +442,7 @@ static func build_character(m: Dictionary) -> Human:
 	h.add_child(inst)
 	h._inst = inst
 	h._body = Body.TOWN
+	h._look = path
 	h.scale = Vector3.ONE
 	var clips: Dictionary = m["clips"]
 	h._walk_mps = float(clips["walk_mps"])
@@ -775,8 +788,27 @@ func sit_on(surface_y: float, animate := false, depth_m := 0.0) -> float:
 	if not is_inside_tree() or _tree == null:
 		sit(surface_y)
 		return -1.0
+	# a hidden copy of this look may be measuring it ([method premeasure]): wait for it rather than hide this body
+	# Meanwhile a body about to sit down stands where the clip will start (the sit point, `depth_m` in front of the
+	# node); one to be placed seated at once is not drawn standing in the seat.
+	var entry := _bind_seat_cache()
+	if int(entry["busy"]) > 0:
+		var shown := _inst.visible
+		if animate:
+			_inst.position = Vector3(0.0, -_ground.sole_y if _ground else 0.0, depth_m / maxf(scale.y, 0.01))
+		else:
+			_inst.visible = false
+		for i in PREMEASURE_WAIT_FRAMES:
+			if int(entry["busy"]) <= 0:
+				break
+			await get_tree().process_frame
+		_inst.visible = shown
 	_enter_seat()
 	await _measure_seat("chair")
+	# a seat below this body's knee is `cut` for it: taken in one frame, no clip played through it ([method seat_cut])
+	_seat_was_cut = seat_cut(surface_y)
+	if _seat_was_cut:
+		animate = false
 	var over := await _measure_seat(_set_for_surface(surface_y))
 	if over > 0.0 and _feet != null:
 		over = await _measure_seat_grounded(surface_y, over)
@@ -799,13 +831,122 @@ func sit_on(surface_y: float, animate := false, depth_m := 0.0) -> float:
 func stand(animate := false, depth_m := 0.0) -> void:
 	if not _sitting:
 		return
-	if animate and _tree != null and _seat_phase in ["idle", "down"]:
+	if animate and _tree != null and _seat_phase in ["idle", "down"] and not _seat_was_cut:
 		_seat_depth = depth_m / maxf(scale.y, 0.01)
 		_seat_phase = "up"
 		_play("%s_up" % _seat_set, false)
 		return
 	_leave_seat()
 	_play("move", true)
+	if animate and _seat_was_cut:
+		# a cut seat is left in one frame; a caller that asked for the clip still hears that standing ended
+		seat_settled.emit("up", Vector3.ZERO)
+
+
+## The body's knee height for seating (the popliteal height: the seat height that just meets the underside of the
+## thigh behind the knee), world metres above the floor, the higher of the two legs: the knee joint's height in the
+## rest pose ([method knee_joint_height]) less how far the thigh's underside reaches below the knee joint in the chair
+## take's seated pose on this body (`SeatContact.under_knee`, the take's own pose, measured with the seat set in
+## [method _measure_seat]). Seated with the shin upright and the foot flat, as the recorded takes sit, the knee joint
+## stands at its standing height, so a seat below the popliteal height lifts the thigh off it at the knee or, with
+## the pelvis lowered onto it, puts the hip below the knee (operator ruling 2026-11-30, PR S34-f §15). -1 until the
+## chair set is measured on this body's look, or when the skeleton has no knee.
+func knee_height() -> float:
+	var joint := knee_joint_height()
+	var under: Dictionary = _bind_seat_cache().get("under_knee", {})
+	var best := -1.0
+	for side: String in under:
+		best = maxf(best, float(joint.get(side, -1.0)) - float(under[side]))
+	return best
+
+
+## Awaitable: [method knee_height], measuring the chair set on this body first when its look has not been measured.
+func measure_knee() -> float:
+	if is_inside_tree() and _tree != null:
+		_bind_seat_cache()
+		await _measure_seat("chair")
+	return knee_height()
+
+
+## Each knee joint's height in the rest pose ({ "Left": m, "Right": m }, world metres above the floor its soles stand
+## on): the `LeftLowerLeg` / `RightLowerLeg` origins in the rest, which the retarget makes the standard humanoid's
+## standing pose (legs straight down, `docs/HUMANOID_PROFILE.md`), the scene instance on its standing offset (the rest
+## sole on the floor, [method _stand_on_soles]), at the body's own scale. Cached.
+func knee_joint_height() -> Dictionary:
+	if not _knee_m.is_empty() or skeleton == null or _inst == null:
+		return _knee_m
+	var chain := Transform3D.IDENTITY
+	var n: Node = skeleton
+	while n != _inst and n != null:
+		chain = (n as Node3D).transform * chain
+		n = n.get_parent()
+	var standing := Transform3D(_inst.transform.basis, Vector3(0.0, -_ground.sole_y if _ground else 0.0, 0.0))
+	for side: String in ["Left", "Right"]:
+		var i := skeleton.find_bone(side + "LowerLeg")
+		if i >= 0:
+			_knee_m[side] = (standing * chain * skeleton.get_bone_global_rest(i)).origin.y * scale.y
+	return _knee_m
+
+
+## The most frames [method sit_on] waits for a hidden copy's measurement of its look before measuring itself (a copy
+## freed mid-way never finishes): a measurement takes at most two sets' four frames plus four rounds of forty frames
+## per seat height, and the depiction files hold two or three heights.
+const PREMEASURE_WAIT_FRAMES := 600
+
+
+## This body's entry in [member _seat_cache], its measurement dictionaries bound to the shared ones.
+func _bind_seat_cache() -> Dictionary:
+	var key := "%s@%.4f" % [_look, scale.y]
+	if not _seat_cache.has(key):
+		_seat_cache[key] = {"over": {}, "hips": {}, "grounded": {}, "busy": 0}
+	var e: Dictionary = _seat_cache[key]
+	_seat_over = e["over"]
+	_seat_hips = e["hips"]
+	_seat_grounded = e["grounded"]
+	return e
+
+
+## Whether every seat height of `heights` is already measured for this look (so no copy is needed).
+func seats_measured(heights: Array) -> bool:
+	var e := _bind_seat_cache()
+	if (e["over"] as Dictionary).size() < SIT_SETS.size():
+		return false
+	for h: float in heights:
+		var kind := _set_for_surface(h)
+		if not (e["grounded"] as Dictionary).has("%s@%d" % [kind, roundi(h * 1000.0)]):
+			return false
+	return true
+
+
+## Measure, on this body, every seat set and every seat height of `heights` (metres) as [method sit_on] would, into
+## the look's shared cache. Meant for a hidden copy of a body (S34-f C4: never shown, freed afterwards), so the shown
+## bodies of the look sit without hiding to measure; awaitable. Cut seats ([method seat_cut]) are measured too: they
+## are still drawn seated, in one frame.
+func premeasure(heights: Array) -> void:
+	if not is_inside_tree() or _tree == null:
+		return
+	var e := _bind_seat_cache()
+	e["busy"] = int(e["busy"]) + 1
+	_inst.visible = false
+	_enter_seat()
+	for kind: String in SIT_SETS:
+		await _measure_seat(kind)
+	for h: float in heights:
+		var kind := _set_for_surface(h)
+		var over: float = _seat_over.get(kind, -1.0)
+		_seat_set = kind
+		if over > 0.0 and _feet != null:
+			await _measure_seat_grounded(h, over)
+	_leave_seat()
+	_play("move", true)
+	e["busy"] = int(e["busy"]) - 1
+
+
+## Whether a seat surface `surface_y` metres high is `cut` for this body (operator ruling 2026-11-30, h3 narrow form;
+## PR S34-f §5.4, §15): its knee height exceeds the seat. A cut seat is taken in one frame -- the seated loop at once,
+## no recorded transition played through it -- as §5.4's chair `cut` already is; the seat itself stays the server's.
+func seat_cut(surface_y: float) -> bool:
+	return knee_height() > surface_y
 
 
 ## Whether the body is seated (or sitting down or getting up).
@@ -863,6 +1004,9 @@ func _measure_seat(kind: String) -> float:
 		await get_tree().process_frame
 		_seat_hips[kind] = skeleton.get_bone_global_pose(skeleton.find_bone("Hips")).origin.y
 		_seat_over[kind] = SeatContact.hips_over_seat(self)
+		if kind == "chair":
+			# the thigh under the knee in the chair take's seated pose: [method knee_height]
+			_bind_seat_cache()["under_knee"] = SeatContact.under_knee(self)
 		# back to standing, so a transition starts from the standing state the body was drawn in: still hidden, and
 		# with the IK still off, until the tree has written the standing pose again (two frames, as above), so
 		# neither the drawing nor the IK's carried residual keeps anything of the measured seated pose

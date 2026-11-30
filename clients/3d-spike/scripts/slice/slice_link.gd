@@ -169,6 +169,7 @@ func start(address: String, seat: String, invite: String, nickname: String) -> v
 	_figures.world_root = world_root
 	_figures.layout = layout
 	_figures.cast = cast
+	_figures.seat_heights = seating.heights()
 	add_child(_figures)
 	figures = _figures.nodes
 	objects = SliceObjects.new()

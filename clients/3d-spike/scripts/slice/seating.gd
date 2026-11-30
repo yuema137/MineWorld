@@ -44,6 +44,17 @@ func observe(obs, figures: SliceFigures, layout: SliceLayout) -> Dictionary:
 	return seated
 
 
+## The distinct seat heights of this world's depiction file, metres (what a body is measured for before it first
+## sits, `SliceFigures._premeasure`).
+func heights() -> Array:
+	var out: Array = []
+	for p: Dictionary in rule.points:
+		var h := float(p.get("seat_height_m", 0.45))
+		if not out.has(h):
+			out.append(h)
+	return out
+
+
 ## How far the pelvis sits behind the sit point's `at` along the point's facing, metres (S34-f SD-34f-4): positive
 ## for a bench or a stool whose seat is behind the point, negative for a chair in front of it (Q-S34c-2), where
 ## sitting down would slide through the chair's back, so the seat is taken at once (`cut`, Q-S34f-1).

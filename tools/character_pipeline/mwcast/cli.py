@@ -574,10 +574,15 @@ def _sit_gates(args: argparse.Namespace) -> int:
     except (sit_gates.SitGatesError, pose_sheet.PoseSheetError, ToleranceError) as exc:
         print(f"sit-gates: {exc}", file=sys.stderr)
         return 1
-    lines = [sit_gates.table(report), *(f.line() for f in found[:200])]
+    cut = sit_gates.cuts(report)
+    lines = [sit_gates.table(report), *(c.line() for c in cut), *(f.line() for f in found[:200])]
     rows = cast(list[dict[str, object]], report["bodies"])
     status = "PASS" if not found else "FAIL"
-    lines.append(f"sit-gates: {status}; {len(rows)} bodies, seats {seats}, {len(found)} misses")
+    passes, n_cut, n_missed = sit_gates.tally(report, found)
+    lines.append(
+        f"sit-gates: {status}; {len(rows)} bodies, seats {seats}; pairs: {passes} pass, {n_cut} cut, "
+        f"{n_missed} miss; {len(found)} misses"
+    )
     print("\n".join(lines))
     (Path(args.out) / "verdict.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
     if args.write:

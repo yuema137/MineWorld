@@ -98,14 +98,63 @@ def _span(clip: Mapping[str, object], key: str) -> list[float] | None:
 def seat_label(seat: Mapping[str, object]) -> str:
     height = float(cast(float, seat["height_m"]))
     depth = float(cast(float, seat["depth_m"]))
-    return f"{height:.3f}m/{depth:.3f}m/{seat['set']}"
+    return f"{height:.3f}m/{depth:.3f}m/{seat.get('set', 'cut')}"
+
+
+def is_cut(seat: Mapping[str, object]) -> bool:
+    """A seat below the body's knee is `cut` for it (the client's `Human.seat_cut`; operator ruling 2026-11-30, PR
+    S34-f §5.4, §15): the game takes it in one frame and plays no clip through it, so nothing is measured. It counts
+    neither as a pass nor as a miss, and only while the recorded knee really stands above the seat."""
+    if not seat.get("cut"):
+        return False
+    knee = seat.get("knee_height_m")
+    return isinstance(knee, (int, float)) and float(knee) > float(cast(float, seat["height_m"]))
+
+
+@dataclass(frozen=True)
+class Cut:
+    body: str
+    height_m: float
+    knee_height_m: float
+
+    def line(self) -> str:
+        return f"CUT {self.body} seat {self.height_m:.3f} m: knee {self.knee_height_m:.3f} m above it"
+
+
+def cuts(report: Mapping[str, object]) -> list[Cut]:
+    """Every cut body/seat pair of a run, named."""
+    return [
+        Cut(str(row["id"]), float(cast(float, s["height_m"])), float(cast(float, s["knee_height_m"])))
+        for row in cast(list[dict[str, object]], report["bodies"])
+        for s in cast(list[dict[str, object]], row["seats"])
+        if is_cut(s)
+    ]
+
+
+def tally(report: Mapping[str, object], found: Sequence[Failure]) -> tuple[int, int, int]:
+    """(passes, cut, misses) over the body/seat pairs of a run: a pair misses when any of its rows does."""
+    missed = {(f.body, f.seat) for f in found}
+    passes = cut = 0
+    for row in cast(list[dict[str, object]], report["bodies"]):
+        for s in cast(list[dict[str, object]], row["seats"]):
+            if is_cut(s):
+                cut += 1
+            elif (str(row["id"]), seat_label(s)) not in missed:
+                passes += 1
+    return passes, cut, len(missed)
 
 
 def failures(body: str, seats: Sequence[Mapping[str, object]], sink_mm: float) -> list[Failure]:
-    """Every miss of one body: each recorded extreme against its bound. A measure that is missing fails."""
+    """Every miss of one body: each recorded extreme against its bound. A measure that is missing fails. A `cut`
+    seat is skipped (`is_cut`); a seat recorded cut whose knee is not above it is a miss."""
     out: list[Failure] = []
     for seat in seats:
         label = seat_label(seat)
+        if seat.get("cut"):
+            if not is_cut(seat):
+                knee = float(cast(float, seat.get("knee_height_m", 0.0)))
+                out.append(Failure(body, label, "-", "recorded cut, knee height", knee, -1, "above the seat"))
+            continue
         clips = cast(Mapping[str, Mapping[str, object]], seat.get("clips", {}))
         for clip in CLIPS:
             c = clips.get(clip)
@@ -190,6 +239,9 @@ def table(report: Mapping[str, object]) -> str:
     lines = ["  ".join(head)]
     for row in cast(list[dict[str, object]], report["bodies"]):
         for seat in cast(list[dict[str, object]], row["seats"]):
+            if seat.get("cut"):
+                lines.append(f"{row['id']}  {seat_label(seat)}  cut (knee {seat.get('knee_height_m')} m)")
+                continue
             clips = cast(Mapping[str, Mapping[str, object]], seat["clips"])
             cells = [str(row["id"]), seat_label(seat)]
             for joint in ROM_DEG:

@@ -9,6 +9,8 @@
 ## - the planted feet against the floor: each foot's lowest support point (`GroundContact`'s), metres above y = 0;
 ## - in the seated loop, G-13's seat contact: the body's lowest seat vertex (`SeatContact`) against the seat.
 ##
+## A seat below the body's knee (`Human.seat_cut`) is not sat on here: the row says `cut` with the knee height.
+##
 ##     godot --headless --path clients/3d-spike --fixed-fps 30 -s tools/sit_gates.gd -- \
 ##         --bodies <json> --out <dir> --seats <h:d,h:d,...> [--no-ik] [--plant-knee <deg>] [--plant-lift <m>]
 ##
@@ -85,7 +87,8 @@ func _run() -> void:
 		for seat: Array in seats:
 			rows.append(await _sit_once(float(seat[0]), float(seat[1])))
 		_h.skeleton.skeleton_updated.disconnect(_on_updated)
-		bodies.append({"id": entry["id"], "seats": rows})
+		bodies.append({"id": entry["id"], "knee_height_m": snappedf(_h.knee_height(), 0.0001),
+			"knee_joint_height_m": _h.knee_joint_height(), "seats": rows})
 		print("sit_gates: %s %s" % [entry["id"], JSON.stringify(rows)])
 		_h.queue_free()
 		await _frames_n(2)
@@ -129,7 +132,14 @@ func _build_body(entry: Dictionary) -> Human:
 
 
 ## One seat: sit down, the seated loop once, get up; returns { height_m, depth_m, set, clips: { clip -> worst } }.
+## A seat below the body's knee is `cut` for it, by the client's own rule (`Human.seat_cut`, operator ruling
+## 2026-11-30): the game takes it in one frame and plays no clip through it, so no clip is measured here; the row
+## says `cut` with the knee height, and `mwcast/sit_gates.py` counts it neither as a pass nor as a miss.
 func _sit_once(height: float, depth: float) -> Dictionary:
+	await _h.measure_knee()
+	if _h.seat_cut(height):
+		print("sit_gates: CUT seat %.3f m below the knee %.3f m" % [height, _h.knee_height()])
+		return {"height_m": height, "depth_m": depth, "cut": true, "knee_height_m": snappedf(_h.knee_height(), 0.0001)}
 	_h.global_position = Vector3.ZERO
 	_h.rotation = Vector3.ZERO
 	await _frames_n(10)
