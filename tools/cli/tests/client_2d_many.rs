@@ -600,8 +600,8 @@ async fn the_town_lives_without_us() {
 
 /// AC-PDN-5 (`pr-pdn-place-display-names.md`, `ARC-363`): the I panel and the door labels show the names
 /// the world's author gave, in the selected language when the author wrote a form for it. Market Town
-/// writes zh_Hans forms, so in zh_Hans the forms show; Lakeside writes none, so its default names show in
-/// both languages. Expected names are read from the worlds' place files, never from the client.
+/// and Lakeside (S33-h C2′) write zh_Hans forms, so in zh_Hans the forms show and in en the default
+/// names. Expected names are read from the worlds' place files, never from the client.
 #[tokio::test]
 #[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_2d_many -- --ignored"]
 async fn places_are_shown_by_the_authors_names_in_the_selected_language() {
