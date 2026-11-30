@@ -25,6 +25,8 @@ const GROUND_SEGMENTS := 96
 const EYE := 1.66
 
 var _root: Node3D = null
+## The plain ground's mesh, which the far-field check measures (`ground_half_extent`).
+var _ground: MeshInstance3D = null
 
 
 func build(root: Node3D, far_field: MineWorldFarField, _connected: bool) -> Node3D:
@@ -48,11 +50,13 @@ func _plain_ground(parent: Node3D, reach_m: float) -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_normal(Vector3.UP)
 	var c := Vector3(0.0, -GROUND_BELOW, 0.0)
+	# the polygon circumscribes the circle of reach_m, so a point at reach_m is never past its edge
+	var rim := reach_m / cos(PI / GROUND_SEGMENTS)
 	for i in GROUND_SEGMENTS:
 		var a0 := TAU * i / GROUND_SEGMENTS
 		var a1 := TAU * (i + 1) / GROUND_SEGMENTS
 		# centre, then two rim points clockwise as seen from above, so the front face is up
-		for v in [c, c + Vector3(sin(a0), 0.0, -cos(a0)) * reach_m, c + Vector3(sin(a1), 0.0, -cos(a1)) * reach_m]:
+		for v in [c, c + Vector3(sin(a0), 0.0, -cos(a0)) * rim, c + Vector3(sin(a1), 0.0, -cos(a1)) * rim]:
 			st.set_uv(Vector2(v.x, v.z))
 			st.add_vertex(v)
 	var mi := MeshInstance3D.new()
@@ -60,6 +64,7 @@ func _plain_ground(parent: Node3D, reach_m: float) -> void:
 	mi.mesh = st.commit()
 	mi.material_override = Mats.paint(GROUND_PAINT, 0.95)
 	parent.add_child(mi)
+	_ground = mi
 	var body := StaticBody3D.new()
 	body.collision_layer = Build.LAYER_WORLD
 	var shape := CollisionShape3D.new()
@@ -69,6 +74,14 @@ func _plain_ground(parent: Node3D, reach_m: float) -> void:
 	body.add_child(shape)
 	body.position = Vector3(0.0, -GROUND_BELOW - 0.2, 0.0)
 	parent.add_child(body)
+
+
+## The plain ground's half-extent in plan (x, z), metres, from its mesh's bounds; ZERO before `build`.
+func ground_half_extent() -> Vector2:
+	if _ground == null or _ground.mesh == null:
+		return Vector2.ZERO
+	var size := _ground.mesh.get_aabb().size
+	return Vector2(size.x, size.z) * 0.5
 
 
 func place_volumes() -> Array[Area3D]:

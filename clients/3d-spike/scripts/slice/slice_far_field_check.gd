@@ -119,6 +119,7 @@ func run() -> void:
 				var above := _band(shown, hidden, sky[i], e_h, e_h + ABOVE_TO)
 				fails += _judge(where, "above", above, N_ABOVE)
 	fails += await _id_criteria(kept, sky)
+	fails += _plain_ground_check()
 	restore.call()
 	_teardown()
 	print("\n%s" % ("all farfield checks pass" if fails == 0 else "%d FARFIELD CHECKS FAILED" % fails))
@@ -167,6 +168,27 @@ func shots() -> void:
 		taken[i].save_jpg("%s/%s.jpg" % [dir, s[0]], SHOT_QUALITY)
 		print("farfield shot %-22s at %s yaw %.0f pitch %.0f" % [s[0], s[1], s[2], s[3]])
 	_teardown()
+
+
+## FF-PLAIN-GROUND (ON-c1b, the operator's ruling on Q-OC-6): a world drawn plainly has its ground end at the
+## far field's `boundary.reach_m`, so the foreground and its water are seen past it (a 400 m square hid them).
+## Its half-extent in plan must equal `reach_m` within PLAIN_GROUND_TOL on both axes (the 96-gon circumscribes
+## the circle: 0.05 % over). Prints one verdict line for a plain world; nothing for a depicted one. Returns
+## the number of failures.
+const PLAIN_GROUND_TOL := 0.01
+func _plain_ground_check() -> int:
+	var plain := SliceWorlds.current as SlicePlainDepiction
+	if plain == null:
+		return 0
+	var reach := float(probe.slice.far_field.boundary()["reach_m"])
+	var half := plain.ground_half_extent()
+	var ok := absf(half.x - reach) <= PLAIN_GROUND_TOL * reach and absf(half.y - reach) <= PLAIN_GROUND_TOL * reach
+	if ok:
+		print("[farfield] plain-ground half-extent %.2f x %.2f m, reach %.2f m   ok" % [half.x, half.y, reach])
+		return 0
+	print("FAIL farfield plain-ground: half-extent %.2f x %.2f m, reach %.2f m (tolerance %d %%)"
+		% [half.x, half.y, reach, int(PLAIN_GROUND_TOL * 100)])
+	return 1
 
 
 # --- rendering -----------------------------------------------------------------------------------
