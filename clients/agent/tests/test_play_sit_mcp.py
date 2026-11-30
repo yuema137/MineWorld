@@ -52,6 +52,9 @@ CHOICES = 5
 """How many sit points one sit may try before it fails by name."""
 TIME_SCALE = "10"
 WORLDS = posture_worlds(REPOSITORY / "worlds")
+JUDGED_BESIDE_TAKEN: dict[str, bool] = {}
+"""Per scenario run (by world path), whether `server_refuses` judged the third seat on the taken point itself: it
+is asserted only beside the occupant, so the suite asserts that this happened in at least one world."""
 
 
 # ── Reading a view ────────────────────────────────────────────────────────────────────────────────
@@ -246,7 +249,18 @@ async def come_to(
 
 
 def server_for(start: Start, world: Path, agent: str, second: str, save: Path) -> Server:
-    flags = ["--town", "--grant", agent, "--grant", second, "--time-scale", TIME_SCALE]
+    third = manifest_list(world, "seats")[2]
+    flags = [
+        "--town",
+        "--grant",
+        agent,
+        "--grant",
+        second,
+        "--grant",
+        third,
+        "--time-scale",
+        TIME_SCALE,
+    ]
     return start(str(world), *packs_for(world, *flags, "--save", str(save)))
 
 
@@ -285,23 +299,30 @@ async def play(start: Start, world: Path, tmp_path: Path) -> None:
             # second seat looks: residents passing may have nudged the agent since it arrived (`gave-way`).
             where = [label["text"] for label in mine["me"]["place"].get("labels", [])]
 
-            async def with_agent(view: Json) -> bool:
-                labels = [label["text"] for label in view["me"]["place"].get("labels", [])]
-                if labels != where:
+            def with_agent(
+                session: ClientSession, handle: str
+            ) -> Callable[[Json], Coroutine[Any, Any, bool]]:
+                """Whether `session`'s view (`handle`) is the agent's place with a person at its newest position."""
+
+                async def found(view: Json) -> bool:
+                    labels = [label["text"] for label in view["me"]["place"].get("labels", [])]
+                    if labels != where:
+                        return False
+                    for _ in range(3):  # a nudge may fall between the two reads: read both again
+                        me = (await observe(a, transcript, ha))["me"]
+                        spot = (me["position"]["x_mm"], me["position"]["y_mm"])
+                        if any(
+                            near_spot(cast(Json | None, line.get("position")), spot)
+                            for line in view["here"]["people"]
+                        ):
+                            return True
+                        view = await full(session, transcript, handle)
                     return False
-                for _ in range(3):  # a nudge may fall between the two reads: read both again
-                    me = (await observe(a, transcript, ha))["me"]
-                    spot = (me["position"]["x_mm"], me["position"]["y_mm"])
-                    if any(
-                        near_spot(cast(Json | None, line.get("position")), spot)
-                        for line in view["here"]["people"]
-                    ):
-                        return True
-                    view = await full(b, transcript, hb)
-                return False
+
+                return found
 
             try:
-                await search(b, transcript, hb, with_agent, f"with the agent ({where})")
+                await search(b, transcript, hb, with_agent(b, hb), f"with the agent ({where})")
             except pytest.fail.Exception as failed:
                 now = await full(a, transcript, ha)
                 pytest.fail(
@@ -371,8 +392,20 @@ async def play(start: Start, world: Path, tmp_path: Path) -> None:
             after = await observe(a, transcript, ha)
             assert after["me"]["position"] == before["me"]["position"]
             assert after["me"].get("seated") is None
-            # The adapter's check is a convenience: the server itself refuses a sit it did not offer.
-            await server_refuses(server, world, taken[0]["point"])
+            # The adapter's check is a convenience: the server itself refuses a sit it did not offer. A third
+            # seat is first walked into the agent's place by its own adapter (found as the second seat found the
+            # agent), so that the plain client's `sit` names the taken point itself, not a same-key point of
+            # another place (red-team #639).
+            third_seat = manifest_list(world, "seats")[2]
+            async with adapter(
+                relay_url, tmp_path / "c-state", grants[third_seat], logs / "c.log"
+            ) as c:
+                joined = await call(c, transcript, "join", {"seat": third_seat, "nickname": "Cy"})
+                hc = str(joined["handle"])
+                await search(c, transcript, hc, with_agent(c, hc), f"with the agent ({where})")
+                JUDGED_BESIDE_TAKEN[str(world)] = await server_refuses(
+                    server, third_seat, taken[0]["point"]
+                )
 
             # Step 4: the agent sits on its own sit point, from the newest view, standing within its reach (it may
             # have stepped toward the taken one above, or been nudged since).
@@ -432,18 +465,18 @@ def occupant(entity: PerceivedEntity) -> tuple[PlaceId, str] | None:
     return None
 
 
-async def server_refuses(server: Server, world: Path, taken: str) -> None:
-    """A plain client on a third seat sends `sit` straight to the server, past every offer check: on the taken
-    sit point and on a key no place discloses. The server rejects both by its own verdict. The third seat stands
-    wherever the world put it, so its verdict on the taken point is any rejection (another place: no such point
-    there; walking: busy; too far; or taken); the occupancy verdict itself is the agent's, asserted above.
+async def server_refuses(server: Server, seat: str, taken: str) -> bool:
+    """A plain client takes over `seat` (walked into the taken point's place by its adapter) and sends `sit`
+    straight to the server, past every offer check: on the taken sit point and on a key no place discloses. The
+    server rejects both by its own verdict; on the taken point any rejection (too far, or taken), the occupancy
+    verdict itself being the agent's, asserted above.
 
     A sit point's key is its place's own (a renamed world repeats `point-NN` in every place), so in another place
-    the same key may name that place's free point, which the server rightly lets the third seat take. Since
-    residents sit, where the third seat stands is read live: it is judged on the taken point only when it
-    perceives that point's occupant in its own place (`posture-state`'s `seated { place, point }`); elsewhere the
-    key names a different point and the first request is not asserted."""
-    third = await seated(server, manifest_list(world, "seats")[2])
+    the same key names that place's own point, which the server may rightly let the seat take. Where the seat
+    stands is therefore read live: it is judged on the taken point only when it perceives that point's occupant
+    in its own place (`posture-state`'s `seated { place, point }`). Returns whether it was, which the suite
+    asserts happened (`test_the_third_seat_was_judged_on_the_taken_point_in_some_world`)."""
+    third = await seated(server, seat, take_over=True)
     try:
         frame = third.newest or await third.changed()
         here = frame.observation.self_location
@@ -464,6 +497,7 @@ async def server_refuses(server: Server, world: Path, taken: str) -> None:
         assert isinstance(results[1], Rejected), results[1]
         assert results[1].rejected == "no_supported_interaction", results[1]
         await third.leave()
+        return beside_taken
     finally:
         await third.close()
 
@@ -521,6 +555,17 @@ def test_an_agent_sits_and_stands(mineworld: Start, world: Path, tmp_path: Path)
 def test_an_agent_sits_and_stands_on_renamed_sit_points(mineworld: Start, tmp_path: Path) -> None:
     world = renamed_sit_points(WORLDS[0], tmp_path / "worlds" / WORLDS[0].name)
     run(play(mineworld, world, tmp_path))
+
+
+def test_the_third_seat_was_judged_on_the_taken_point_in_some_world() -> None:
+    # Red-team #639 nit: `server_refuses` asserts the third seat's verdict on the taken point only beside its
+    # occupant, so across every posture world and the renamed variant that assertion must have run at least
+    # once, or the adversary is vacuous. Runs after the scenarios above (file order); needs all of them.
+    if len(JUDGED_BESIDE_TAKEN) < len(WORLDS) + 1:
+        pytest.skip(
+            f"needs every scenario of this file in this session; ran {sorted(JUDGED_BESIDE_TAKEN)}"
+        )
+    assert any(JUDGED_BESIDE_TAKEN.values()), JUDGED_BESIDE_TAKEN
 
 
 def test_a_sit_point_with_no_offer_may_be_chosen() -> None:
