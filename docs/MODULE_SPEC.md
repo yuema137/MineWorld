@@ -3361,6 +3361,50 @@ The reference clients prove the far field by rendering (`DECISIONS.md` ARC-103):
 frames with the far field shown and hidden from fixed viewpoints, and the 2D client counts clear-colour
 pixels at the reachable extremes.
 
+**Settings (`DECISIONS.md` ARC-375).** A world the bundled packs do not present gets its far field by
+**choosing a setting**: a real place's far field, already cited and reviewed, held once as a template in
+both dimensions. Nothing chooses for the author, and no fallback exists: a world without a chosen far field
+is refused exactly as above.
+
+```text
+presentation/settings/<setting>/
+  2d.yaml       a 2D far field in the format above, scope {"world": "{world}"}
+  3d.yaml       a 3D far field in the format above, scope {"world": "{world}"}
+  SETTING.md    first line: the place, its reach and what it suits; then the source of every value,
+                the review record it inherits, its open obligations, the source world's extent and
+                the source's slot texts
+```
+
+1. A setting is **derived** from a reviewed world far field by `scripts/far_field_variant.py --setting`,
+   which writes the placeholder scope, turns every slot `unplaced`, and appends `; setting <setting>` to
+   every citation (`source`, `datum_source`, `visibility_source`). It may differ from its source in exactly
+   those three ways; a test refuses any other difference, naming the field, and requires each setting's 2D
+   water sectors to overlap its 3D ones. The set is embedded in the `mineworld` binary, so the clone and the
+   bundle offer the same reviewed settings.
+2. `mineworld far-field <WORLD> --setting <SETTING> --into <DIR> [--force]` reads `<WORLD>/world.yaml`,
+   then writes `<DIR>/2D` and `<DIR>/3D`. Each is a **minimal valid Presentation Pack**: `pack.yaml`
+   (`id: <id>-far-field-2d|3d`, `type: presentation-pack`, `version: 0.1.0`, `mineworld: "^0.1"`,
+   `license: MIT`, `authors: [MineWorld contributors]`), `manifest.yaml` (`id`, `dimension: [2d]` or
+   `[3d]`), `far_field/<id>.yaml` and a copy of `SETTING.md`. The far-field file's scope is the world's id,
+   and every citation ends `; setting <setting>, chosen for <id>`. The command validates what it wrote as
+   `mineworld packs validate` does before it reports success, prints the setting's reach (not checked
+   against the world's layout), and refuses with exit 2, naming the cause: an unknown setting, an
+   unreadable world, an existing target without `--force`, and a world whose `settlement:` is a town (a
+   setting has no slot layout for its station and landmark: write its far field by hand). `mineworld
+   far-field --list` prints each setting's first `SETTING.md` line.
+3. The world names no setting. `world.yaml` and every simulation contract stay unaware of it; the
+   world-local pack's `SETTING.md` records which setting it came from.
+
+**The `--far-field` source.** Both reference clients take `--far-field=<pack-dir>`: the far field is read
+from `<pack-dir>/far_field/<world-key>.yaml` **instead of** the Presentation Pack's, by the same shared
+loader, refused by the same codes, with the refusal naming the file read. Art, depictions, daylight and
+everything else still come from the Presentation Pack: it is one explicit source, not pack layering.
+`<pack-dir>` must be a directory that `mineworld packs validate` accepts for the client's dimension. The
+launchers (`mineworld-2d`, `mineworld-slice`) resolve a relative `<pack-dir>` against the caller's working
+directory, refuse a missing directory before the client starts, and pass the absolute path on. Without the
+flag nothing changes. The 2D client refuses `--far-field` together with `--presentation=none` (a plain
+drawing has no far field). The 3D slice's probe override `--slice-far-field-file=<path>` keeps precedence.
+
 ## 6.1.2 Depictions (optional, 3D)
 
 A world's 3D look may be written as data in a 3D Presentation Pack (`DECISIONS.md` ARC-177):

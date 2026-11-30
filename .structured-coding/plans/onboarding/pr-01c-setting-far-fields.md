@@ -352,9 +352,15 @@ draft.
 
 **Non-goals:** no change to the far-field format or its codes.
 
-- [ ] Implementation: the spec sections and the record.
-- [ ] Validation: `check_doc_headings.py`; `check_decision_ids.py --write-index`.
-- [ ] Review: no sentence lets a client or server pick a setting; the world file never names one.
+- [x] Implementation: the spec sections and the record. `docs/MODULE_SPEC.md` §6.1.1 gains "Settings
+      (`DECISIONS.md` ARC-375)" and "The `--far-field` source"; `docs/decisions/ARC-375.md` (number: ARC-372…374
+      are claimed by open PRs #565 and #582, so 375); dated notes on `ARC-102` and `ARC-143`; `INDEX.md`
+      regenerated.
+- [x] Validation: `check_doc_headings.py` PASS (257 numbered sections across 357 documents, none duplicated);
+      `check_decision_ids.py --write-index` PASS (270 decision ids, all distinct; index current).
+- [x] Review: the spec and the record say "Nothing chooses for the author", "Neither a client nor the server
+      ever picks a setting, and no simulation file names one", "The world names no setting"; the only
+      selection is the author's command. No change to the far-field format or its codes (non-goal kept).
 
 ### C1 — The settings
 
@@ -518,4 +524,24 @@ POST-MERGE SYNC OWNER:     the coordinator (step-01 and the progress page); this
 
 ## 10. Evidence ledger
 
-Empty until implementation is authorized.
+### 10.1 Execution contract as confirmed (implementation session, 2026-11-29)
+
+```text
+PROJECT / PR:              onboarding ON-c1 — setting far fields and guide ch. 06
+PRIMARY DESIGN DOC:        this file
+IMPLEMENTATION BRANCH:     onboarding/pr-on-c1 (worktree /Users/yuema137/mineworld-worktrees/impl-on-c1)
+IMPLEMENTATION BASE:       origin/main @ 1c7b6f40 (#614), which contains #570 (af39d717) and this design (#586)
+APPROVED SCOPE:            C0–C5 as frozen
+ENDPOINT AUTHORITY:        implementation, local validation, semantic commits, branch push, PR create/update,
+                           CI repair: authorized (source: the operator's freeze, "几个问题都按照你的推荐来就行了",
+                           2026-11-29, relayed by the coordinator's dispatch: "Push the branch and open a PR.
+                           Don't merge it.") · merge: operator only, after the §4.5 stills are judged (Q-OC-6)
+HEAVY JOBS:                cargo and Godot only through cast-slots/with-slot.sh; target/ deleted after
+POST-MERGE SYNC OWNER:     the coordinator (step-01, progress page); this ledger by this implementer
+```
+
+### 10.2 Bounded deviations
+
+- **D-1 Branch name.** The header's `Branch:` is the design-doc branch (`docs/pr-design-on-c-setting-far-fields`,
+  merged as #586). Reusing a merged docs branch for a code PR would mislabel it, so the implementation branch is
+  `onboarding/pr-on-c1`. No content consequence.
