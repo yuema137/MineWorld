@@ -265,7 +265,12 @@ LAYERS.update({
         ["python3", "scripts/ci_godot.py", "slice", "--world=lakeside", "--geometry"],
         # S33-f (AC-f-2, AC-S33-3): every Lakeside sit point holds every body this checkout can build
         # within 20 mm of the drawn seat; bodies a checkout without LFS lacks are reported SKIP
-        ["python3", "scripts/ci_godot.py", "slice", "--world=lakeside", "--seat"],
+        ["python3", "scripts/ci_godot.py", "slice", "--world=lakeside", "--sit-points"],
+        # SJ C3: the world-agnostic join check (seated, a place disclosed, then leave; nothing submitted),
+        # self-hosted so CI needs no external server
+        ["python3", "scripts/ci_godot.py", "slice", "--world=market-town", "--join-check"],
+        # and its refusal path: a wrong invite exits 3 with a JOIN_REFUSED line and no invite in the output
+        ["python3", "scripts/ci_join_refusal.py"],
         # S33-i's agent + 3D observer pair is its own layer, `agent-observer`, so that Windows runs it too.
         # S15 12e: bodies in the 3D client (step-11 §22.4; the QE-9 requirement on 13c's clients job)
         ["python3", "scripts/ci_godot.py", "slice", "--world", "--geometry"],
@@ -650,15 +655,23 @@ def is_test(command: list[str]) -> bool:
 
 
 def stream(command: list[str]) -> tuple[int, list[str]]:
-    """Echo output as it arrives; retain only failure/status lines for diagnostics."""
+    """Echo output as it arrives; retain only failure/status lines for diagnostics.
+
+    The output is read as bytes and echoed unchanged, and decoded as UTF-8 (undecodable bytes replaced)
+    only to match the lines kept: a text pipe would decode with the locale's code page, cp1252 on the
+    Windows runners, and a test printing Chinese stopped the whole layer with UnicodeDecodeError
+    (nightly 46296821527, clients-windows). `ci_repeat.py` reads its command the same way."""
     process = subprocess.Popen(
         resolved(command), cwd=ROOT, env={**os.environ, **COMMAND_ENVIRONMENT},
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
     )
     lines: list[str] = []
     assert process.stdout is not None
-    for line in process.stdout:
-        print(line, end="", flush=True)
+    for raw in process.stdout:
+        sys.stdout.flush()
+        sys.stdout.buffer.write(raw)
+        sys.stdout.buffer.flush()
+        line = raw.decode("utf-8", errors="replace")
         clean = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", line).rstrip("\r\n")
         if CARGO_RUNNING.match(clean) or TEST_FAILED.match(clean) or NEXTEST_FAILED.match(clean):
             lines.append(clean)
