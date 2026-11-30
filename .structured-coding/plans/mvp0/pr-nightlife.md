@@ -15,7 +15,8 @@ Start condition (N2):   N1 merged; N2-C1 … N2-C3 then start on main; N2-C4 add
 Execution contract:     .structured-coding/plans/mvp0/pr-nightlife-contract.md (contracts N1 and N2)
 Parent:                 operator-playable-mvp-20261123.md §§2–5 (requirements); overall.md
 Supersedes as authority: the recovered Codex drafts listed in §1.5 (evidence only, not ledgers)
-Lifecycle:              FROZEN (2026-11-27); N1 implementation in progress (mvp0/pr-nightlife-n1, §11); N2 not started
+Lifecycle:              FROZEN (2026-11-27); N1 merged (#552); N2 PR #582 READY FOR OPERATOR REVIEW (2026-11-30, §12;
+                        N1-C3 packaged night check: 2D PASS, 3D/Both deferred to the Q-LS7 gate)
 ```
 
 ## 0. Operator rulings (2026-11-27)
@@ -452,8 +453,11 @@ residents eat across a night/morning, and save/restart reproduces the hours.
          content, stated so). No source contradicts the ruled values.
 4. **Validation.** [x] scenario: a purchase before close, `shop-closed` after, breakfast after opening, at least one
    resident home → sleep → wake → work; [x] N1-I7 counts from the event log; [x] Social Café unchanged (removal
-   witness, absent hours); [x] save/reopen reproduces hours; [ ] packaged launcher night check when P1 has landed
-   (Gate2, one heavy slot, ≤ 10 min) — **INCONCLUSIVE — prerequisite P1** (launcher lane; not run).
+   witness, absent hours); [x] save/reopen reproduces hours; [x] packaged launcher night check when P1 has landed
+   (Gate2, one heavy slot, ≤ 10 min) — **2D: PASS** (2026-11-30, packaged bundle of d5b25d25; §12 "Packaged 2D
+   night check"). **3D and Both: DEFERRED to the Q-LS7 gate** — the launcher keeps them on Social Café until the
+   packaged 3D Market Town timing passes (`tools/launch/src/config.rs`, 7ebe740e), so no packaged 3D Market Town
+   night exists to check; the unpackaged 3D Gate2 (N2-C4, 2/2) covers the 3D client's night.
    Evidence (local, 2026-11-27, macOS arm64): `cargo test -p mineworld-cli --test shop_hours` 3/3 PASS —
    ruled hours read back from `shop-opened`; 98 shop sales, none outside its shop's hours (hours parsed in-test
    from the fact, independent of economy's code); 29 evening sales (16:00–22:00), 15 day-1 breakfast sales
@@ -466,9 +470,10 @@ residents eat across a night/morning, and save/restart reproduces the hours.
    pre-N1 Market Town save: `shop_hours.rs::a_market_town_save_from_before_hours_resumes_without_drift`.
    Behaviour is otherwise unchanged in this window: the same request counts with and without hours (rule,
    seed 7, 2 days: buy 98, eat 92, sleep 33 …); only the genesis `shop-opened` bytes differ.
-   **Long records (F7):** [ ] re-record `scripts/baselines.txt [world market-town]` — **NOT DONE: deferred to the
-   primary** (dispatch rule "report before re-recording any world golden"). Every Market Town key will move
-   (genesis `shop-opened` bytes); the baselines are read by the nightly, not by `fast`. [ ] AC-S35-8 — see §11.
+   **Long records (F7):** [x] re-record `scripts/baselines.txt [world market-town]` — first deferred to the
+   primary (dispatch rule "report before re-recording any world golden"); done in N1 (#552) under coordinator
+   ruling 1 ("Market Town baselines re-recorded", §11) and again after main a2be71e4. [x] AC-S35-8 — PASS on N1's
+   final head (§11, 4807b618 and ae34d202).
 5. **Acceptance.** Sales close at authored times; residents eat across the night/morning; AC-S35-8 measured PASS on
    the final head — see §11.
 6. **Failure/edges.** Closure that starves a routine is a content defect (none observed: every routine visits shops
@@ -497,26 +502,38 @@ behave as N2-I8 … I14 in both reference clients.
    tests/goldens that enumerate Market Town offers (`tools/cli/tests/{shown_parity,client_2d_interact,ac13_clients,
    …}.rs` — re-audit); Market Town baselines.
 3. **Implementation.**
-   - [ ] `SleepUntil { at }` action; `providing::<SleepUntil>()`; **no new `ActionDecl`** — rulings and parameters
+   - [x] `SleepUntil { at }` action; `providing::<SleepUntil>()`; **no new `ActionDecl`** — rulings and parameters
          resolved with `Sleep::ACTION_TYPE` (N2-I1, F8).
-   - [ ] Morning parameter (N2-I2); version pin test updated; N2-I14 resume outcome recorded.
-   - [ ] Shared admission helper for `sleep` and `sleep-until` (one ordered list; the alarm is the only difference).
-   - [ ] Complete offer with the exact target; refused offers mirror validate.
-   - [ ] Rule controller `DECIDED_BY_NAME` += `sleep-until`; motivated `Offered` excludes it (N2-I1b, F1).
-   - [ ] Citation for the 07:00 default recorded as evidence (the ATUS wake-time source step-35 already uses); the
-         value is operator-ruled.
-4. **Validation.** [ ] 23:00:12 → 07:00:00 alarm exact; [ ] 06:59 and 15:00 out of bound; [ ] past/now `at`;
-   [ ] forbidden place; [ ] `forbid sleep` place/actor rules refuse `sleep-until`, `permit sleep` admits it;
-   [ ] `Busy` while asleep; [ ] regional morning override; [ ] alarm holder-only in disclosures;
-   [ ] all four wake ways end a `sleep-until`; [ ] save mid-sleep → reopen → alarm fires; [ ] pre-N2 Market Town
-   save → named drift refusal (N2-I14); [ ] rhythm regression (N2-I1b): same seed, same decisions, asleep share at
-   14:00 and 17:00 unchanged; [ ] long records as N1-C3 (baselines re-record + AC-S35-8 once on the final head, same
-   slot rule, ≤ 60 min for N2).
+         → `action.rs::SleepUntil` (`sleep-until`, `at: WorldTime`); `system.rs` declaration; `place.rs` / `terms`
+         unchanged (already keyed by `Sleep::ACTION_TYPE`).
+   - [x] Morning parameter (N2-I2); version pin test updated; N2-I14 resume outcome recorded.
+         → `morning_minute: u16 = 420, 0 ..= 1439`; `SleepSystem` v2, `sleep-interactions-configured` /
+         `sleep-interactions` schema 2 (D-N2-2); pre-N2 save refused by name (`sleep_until.rs`).
+   - [x] Shared admission helper for `sleep` and `sleep-until` (one ordered list; the alarm is the only difference).
+         → `system.rs::may_sleep(world, actor, target, Asked::{For, Until})` → `(PlaceId, alarm)`; `alarm_within`.
+   - [x] Complete offer with the exact target; refused offers mirror validate.
+         → `offer.rs::offered` + `morning_after`; order located → bounds → place, as validate.
+   - [x] Rule controller `DECIDED_BY_NAME` += `sleep-until`; motivated `Offered` excludes it (N2-I1b, F1).
+         → `rule-controller/src/paced.rs` (+4 lines), `motivated/src/options.rs` (+3 lines); nothing else in either.
+   - [x] Citation for the 07:00 default recorded as evidence (the ATUS wake-time source step-35 already uses); the
+         value is operator-ruled. → ATUS A-3 2025 *Sleeping* 659 ‰ (06:00 hour) → 425 ‰ (07:00 hour): the share asleep
+         falls through one half in the 07:00 hour; in `worlds/market-town/configure/sleep.yaml` and `ARC-373`.
+4. **Validation.** [x] 23:00:12 → 07:00:00 alarm exact; [x] 06:59 and 15:00 out of bound; [x] past/now `at`;
+   [x] forbidden place; [x] `forbid sleep` place/actor rules refuse `sleep-until`, `permit sleep` admits it;
+   [x] `Busy` while asleep; [x] regional morning override; [x] alarm holder-only in disclosures;
+   [x] all four wake ways end a `sleep-until`; [x] save mid-sleep → reopen → alarm fires; [x] pre-N2 Market Town
+   save → named drift refusal (N2-I14); [x] rhythm regression (N2-I1b): same seed, same decisions, asleep share at
+   14:00 and 17:00 unchanged (evidence §12); [x] long records as N1-C3 (baselines re-record + AC-S35-8 once on the final head, same
+   slot rule, ≤ 60 min for N2) — baselines re-recorded at 3f1316b2 from a long record of f77f4e45 (3 487 s, priority
+   slot; only Market Town's summaries' fingerprint line and `sealed-300s` move; §12 "Baselines re-recorded after
+   #605"); AC-S35-8 PASS on the final head 3f1316b2 (§12 "Final head").
 5. **Acceptance.** No client arithmetic exists; the offered `at` validates unchanged at dispatch or is refused as stale.
 6. **Failure/edges.** Overflowing `at` refused; a world without `sleep` offers nothing; shared worlds offer it too.
-7. **Commands/evidence.** `cargo test -p mineworld-sleep`; targeted `mineworld-cli` offer tests. NOT RUN.
-8. **Boundary.** World rule plus the two controllers' exclusion, no server. [ ] independent review of admission
-   order, privacy and the controllers' unchanged behaviour; [ ] diff/ledger.
+7. **Commands/evidence.** `cargo test -p mineworld-sleep`; targeted `mineworld-cli` offer tests. Run: §12.
+8. **Boundary.** World rule plus the two controllers' exclusion, no server. [x] independent review of admission
+   order, privacy and the controllers' unchanged behaviour (PR-level red-team, §12) — `_reviews/pr582.md` (head
+   1bb69314, BLOCK on F1, F2–F7, D-N2-12; dispositions §12) and `_reviews/n2-582-rereview.md` (head d92aec67,
+   PASS-WITH-NOTES; F1 mutation caught); [x] diff/ledger.
 
 ### N2-C2 — advance contract, lifecycle and durable identity (no loop)
 
@@ -529,24 +546,35 @@ behave as N2-I8 … I14 in both reference clients.
    `docs/decisions/ARC-<next>.md` (advance; **amends ARC-69 item 5** as §0 states) with a dated note on `ARC-69`.
    `tools/cli/src/hosted.rs` is not edited.
 3. **Implementation.**
-   - [ ] Typed request `{ operation, seat, until: "<adapter name>" }` — no instant; typed refusals: `not-solo`,
+   - [x] Typed request `{ operation, seat, until: "<adapter name>" }` — no instant; typed refusals: `not-solo`,
          `unauthenticated`, `seat-mismatch`, `other-controller-connected` (N2-I3 wording, incl. holds),
          `not-asleep`, `paused`, `busy`, `unknown-adapter`, `operation-conflict`, `advance-in-progress`.
-   - [ ] `host_operations` table records; legacy saves without it read as empty; recovery appends `interrupted`.
-   - [ ] Command/route behaviour of N2-I12 for everything except the loop itself.
-   - [ ] Idempotent status by operation id.
-   - [ ] Until C3 wires the loop, an admitted request records `advance-started`, moves no time, and ends
+         → `runtime/advance.rs::{AdvanceRequest, AdvanceRefusal, admit}`; `admin.rs` routes; wire spelling D-N2-9.
+   - [x] `host_operations` table records; legacy saves without it read as empty; recovery appends `interrupted`.
+         → `persistence/src/operation.rs` (`OperationId`, `OperationRecord`, `read_operations`), backend
+         `append_operation_record`/`operation_records`, `sqlite.rs` lazy table; `WorldRuntime::close_interrupted`.
+   - [x] Command/route behaviour of N2-I12 for everything except the loop itself. → join/other submit refused
+         `advance_in_progress`; clock change, kick/release of another `409 advance_in_progress`; sleeper leave/drop/
+         kick/release → `disconnected` (`connection_lost`, lag → `reason: lagged`); Shutdown → `stopped`; Sweep sweeps
+         only. HostClock hold/re-anchor and per-slice `clock` frames are the loop's (C3).
+   - [x] Idempotent status by operation id. → `advance_status`; `GET /admin/advance/{op}`; cancel of an ended one.
+   - [x] Until C3 wires the loop, an admitted request records `advance-started`, moves no time, and ends
          `stopped` with reason `not-yet-executable` — never a false `woke`. C3 removes that branch.
-4. **Validation.** [ ] each refusal; [ ] repeated id same/different payload; [ ] shared host and two-session host
-   refused; [ ] a seat inside a hold window refused, an observer session allowed; [ ] crash between records →
-   reopen → `interrupted`, no re-advance; [ ] `verify` coherence still passes; [ ] a world without `sleep` →
-   `unknown-adapter`; [ ] a pre-N2 save (no table) resumes with an empty operation history.
+         → `request_advance` (the one marked line).
+4. **Validation.** [x] each refusal; [x] repeated id same/different payload; [x] shared host and two-session host
+   refused; [x] a seat inside a hold window refused; N/A an observer session allowed — this server has no
+   observer-only session (every connection is seated, `PROTOCOL.md` §3), so free and hosted seats are what N2-I3
+   allows, and they are; [x] crash between records →
+   reopen → `interrupted`, no re-advance; [x] `verify` coherence still passes; [x] a world without `sleep` →
+   `unknown-adapter`; [x] a pre-N2 save (no table) resumes with an empty operation history. Evidence §12.
 5. **Acceptance.** Rejected requests cause no action and no record; neither the server crate nor `tools/cli` names a
    sleep type.
 6. **Failure/edges.** Journal write failure fail-stops; unknown record kind is a named recovery error.
 7. **Commands/evidence.** `cargo test -p mineworld-persistence --test host_journal`; `cargo test -p mineworld-server`
    filtered to admin/host/advance; `cargo test -p mineworld-cli --test <hosted target>`. NOT RUN.
-8. **Boundary.** [ ] independent auth/privacy/recovery review; [ ] diff/ledger.
+8. **Boundary.** [x] independent auth/privacy/recovery review (PR-level red-team, §12) — `_reviews/pr582.md`
+   (head 1bb69314; F1 durable-instant BLOCK and F2–F7 dispositioned in §12) and `_reviews/n2-582-rereview.md` (head
+   d92aec67, PASS-WITH-NOTES: F1 fixed at the only stamp point across every restart path); [x] diff/ledger.
 
 ### N2-C3 — exact-due execution
 
@@ -555,17 +583,22 @@ behave as N2-I8 … I14 in both reference clients.
    shared with `consult`), `server/src/{hosted,seats}.rs` (earliest due without mutation), `runtime/world.rs`
    (`HostClock` hold and re-anchor), `runtime/delivery.rs` (queue-depth query for N2-I13), runtime tests.
 3. **Implementation.**
-   - [ ] **First**, freeze the ordinary-host oracle trace (injected wall clock ticking at every due instant) as a
-         fixture from the current code; never compute expectations with the new loop.
-   - [ ] Loop per N2-I5; slices per N2-I7 with self-posted continuation (N2-I12); delivery per N2-I13;
-         durable-before-publish; cancel stops only (N2-I10); re-anchor per N2-I10.
-   - [ ] Ordinary `tick_at` semantics unchanged (its jitter-skip behaviour remains).
-4. **Validation.** [ ] oracle parity (N2-I6) on a Market Town night with strides, schedule boundaries, wages, a
-   purchase and same-instant ties; [ ] early wake at 02:00 by talk stops there; [ ] alarm at target; [ ] mutation
-   checks: a jump to morning and `now = horizon` must each fail parity/early-wake; [ ] cancel/disconnect/shutdown
-   between slices; [ ] a `Sweep` between slices neither consults nor advances; [ ] a sleeper `wake` between slices
-   ends the advance `woke` at the boundary instant; [ ] cancel leaves the sleeper asleep and submits nothing;
-   [ ] scale unchanged; [ ] fault mid-advance not retried; [ ] sleeper queue high-water mark recorded.
+   - [x] **First**, freeze the ordinary-host oracle trace (injected wall clock ticking at every due instant) as a
+         fixture from the current code; never compute expectations with the new loop. → commit 75645621, before
+         any loop code; `runtime/advance/{town,parity}.rs`, `fixtures/night-{whole,nudged}.txt` (D-N2-12).
+   - [x] Loop per N2-I5; slices per N2-I7 with self-posted continuation (N2-I12); delivery per N2-I13;
+         durable-before-publish; cancel stops only (N2-I10); re-anchor per N2-I10. → `runtime/advance/slice.rs`;
+         `HostClock::{hold_at, release_at}`; `Command::AdvanceSlice` on a `WeakSender`; `stream_depth` (D-N2-6).
+   - [x] Ordinary `tick_at` semantics unchanged (its jitter-skip behaviour remains). → `tick_at` now calls
+         `step_to(now)`, the same consult-then-advance it ran inline; oracle and all hosted tests unchanged.
+4. **Validation.** [x] oracle parity (N2-I6) — on the synthetic night (D-N2-12), plus the Market Town night through
+   the binary for behaviour and speed; [x] early wake stops there (a kernel-instant wake between consults: the
+   oracle's instant exactly); [x] alarm at target (Market Town: 07:00:00 = 111 600 s reached); [x] mutation
+   checks: a jump to the horizon (M2) and skipping the kernel's instants (M3) and checking the wake only at slice
+   end (M4) each FAIL parity; [x] cancel/disconnect/shutdown between slices (cancel and disconnect tested; shutdown
+   ends `stopped` in `run`, C2); [x] a `Sweep` between slices neither consults nor advances; [x] a sleeper `wake`
+   between slices ends the advance `woke` at the boundary instant; [x] cancel leaves the sleeper asleep and submits
+   nothing; [x] scale unchanged; [x] fault mid-advance not retried; [x] sleeper queue high-water mark recorded.
 5. **Acceptance.** Visited instants equal the oracle's, in order; final instant = first completed wake instant;
    cursor never ahead of durable history. **Speed (F14):** a Market Town 23:00 → 07:00 night (scale 12; at ordinary
    pace 40 wall minutes) completes in ≤ 60 wall seconds in a release build on the reference Mac, recorded with
@@ -575,8 +608,10 @@ behave as N2-I8 … I14 in both reference clients.
    by slice + horizon); overflow; queue saturation — none spins or reports morning.
 7. **Commands/evidence.** `cargo test -p mineworld-server` filtered to runtime/advance; focused CLI hosted cadence
    tests. Record fixture hash, visited-instant count, wall vs world time. NOT RUN.
-8. **Boundary.** [ ] independent red-team review (missed stride, horizon skip, first wake, same instant, join race,
-   durability); [ ] runtime.rs growth reviewed — orchestration lives in `advance.rs`; [ ] diff/ledger.
+8. **Boundary.** [x] independent red-team review (missed stride, horizon skip, first wake, same instant, join race,
+   durability) — PR-level: `_reviews/pr582.md` (head 1bb69314) and `_reviews/n2-582-rereview.md` (head d92aec67,
+   PASS-WITH-NOTES; mutation log `_reviews/n2-582-rereview-mutation.log`); [x] runtime.rs growth reviewed — orchestration lives in
+   `advance/slice.rs`; [x] diff/ledger.
 
 ### N2-C4 — both clients and real recovery
 
@@ -585,21 +620,46 @@ behave as N2-I8 … I14 in both reference clients.
    `clients/shared/checks/host_check.gd`, `clients/2d/scripts/{app.gd,hud/readers.gd,hud/panels.gd}`,
    `clients/3d-spike/scripts/slice/needs_hud.gd`. **Not** `tools/launch`: the `--solo` start and the per-run token
    are prerequisites P2/P3 owned by the launcher lane.
-3. **Implementation.** [ ] `Sleep until 07:00` from the offer; after success, request advance with a fresh id;
-   [ ] progress/asleep state from frames only; [ ] "Wake up" sends `wake` through the player's session (which ends
+3. **Implementation.** [x] `Sleep until 07:00` from the offer; after success, request advance with a fresh id;
+   [x] progress/asleep state from frames only; [x] "Wake up" sends `wake` through the player's session (which ends
    the advance `woke`); a separate "stop fast-forward" sends cancel and leaves the player asleep;
-   [ ] reconnect polls status by id, never resubmits; [ ] named "unavailable" when refused (shared host, other
+   [x] reconnect polls status by id, never resubmits; [x] named "unavailable" when refused (shared host, other
    controller, no admin capability).
-4. **Validation (Gate2, heavy slot, each ≤ 10 min, total ≤ 60 min).** [ ] 2D and 3D: sleep → advance → morning;
-   early wake; cancel; [ ] kill during advance → reopen → interrupted, durable state, no repeated wages/restock;
-   [ ] repeat id after reopen; [ ] shared host and second client refused; [ ] day length unchanged afterwards.
+   → `clients/shared/host/advance.gd` (`MineWorldAdvance`, HOST.md §3.7): `attach(client)` follows the player's
+   own `submitted_request`/`resolved` — an accepted `sleep-until` (`STARTS`, adapter `sleep`) calls
+   `start(client.seat, …)` with a fresh `Crypto` 128-bit id; `cancel()`; `on_reconnected()` on every `welcomed`
+   (GET by id only); status polled every 1 s; refusals worded `ui.night.unavailable.<code>`, no token
+   `ui.night.no_admin`. `host_clock.gd`: a `409 advance_in_progress` is worded by its body. `world_tab.gd`: optional
+   advance → a Night row and "Stop fast-forward". 2D: `app.gd` makes it beside `host_clock` and toasts each new
+   message once; `_with_advance` adds the asleep panel's progress row and `panels.gd`'s "Stop fast-forward" button
+   (`stop_advance_pressed`); "Wake up…" is the existing button. 3D: `slice_clock.gd` owns it beside the host clock
+   (World tab), `needs_hud.gd::bind_advance` toasts and turns the asleep line into `ui.night.hint` while it runs
+   (`slice_main.gd` one wiring line). Locale: `action.sleep-until(.done)`, `reason.advance_in_progress`,
+   `ui.night.*`, `ui.world.night`, `ui.world.error.advance_in_progress`, `ui.button.stop_advance` (en, zh_Hans,
+   `messages.pot`). Bounded deviation **D-N2-17**: the menu label is "Sleep until morning" without the clock time —
+   the menus' label builders pass names only; the asleep row then shows the server's alarm (07:00). Showing the
+   offered `at` would touch both clients' label builders for formatting alone; not needed for the rule.
+   `HOST.md` §3.2's S21 reference rewritten (§0).
+4. **Validation (Gate2, heavy slot, each ≤ 10 min, total ≤ 60 min).** [x] 2D and 3D: sleep → advance → morning;
+   early wake; cancel; [x] kill during advance → reopen → interrupted, durable state, no repeated wages/restock;
+   [x] repeat id after reopen; [x] shared host and second client refused; [x] day length unchanged afterwards.
+   → `tools/cli/tests/client_advance.rs` 6/6 PASS (evidence table below). Early wake through the client: the
+   2D/3D "Wake up" is the sleeper's own `wake` (its server path is `parity::the_sleepers_own_wake…`; the client
+   path is the cancel test's final `wake`). Shared host refused: `not_solo` at the server and binary
+   (`advance.rs::a_shared_world_never_advances`) and its wording in `host_check`; a shared world cannot reach
+   23:00 within the Gate2 budget (≤ 24×). No repeated wages/restock: durable state is the committed history
+   (replay, `verify`); the client re-submits nothing (same id after reopen, asserted).
 5. **Acceptance.** Both clients finish at the authoritative instant with prior pacing; disconnect does not finish the
    night; tokens never appear in observations, logs or the save.
 6. **Failure/edges.** Missing admin token ⇒ ordinary sleep only, with a named message; UI waits never become
    wall-time simulation.
 7. **Commands/evidence.** Launcher/client lifecycle commands predeclared at the execution head; logs, screenshots,
    world cursor. NOT RUN.
-8. **Boundary.** [ ] independent client-authority/privacy/restart/maintainability review; [ ] diff/ledger.
+8. **Boundary.** [x] independent client-authority/privacy/restart/maintainability review —
+   `_reviews/n2-582-rereview.md` (head d92aec67: d930a17c clients and d92aec67 Gate2 fix; PASS-WITH-NOTES — clients
+   only send intents/admin requests, `advance.gd` holds no game rule); 84afe082's `advance.gd` / `host_check.gd`
+   edits are under red-team review on the final head (coordinator, 2026-11-30); [x] diff/ledger (§12 N2-C4 evidence
+   and its dispositions).
 
 ## 7. Test ownership, review and load
 
@@ -861,3 +921,276 @@ long-profile record of the merged tree (`ae34d202`, Market Town only, 1 674 s) a
 On the merged tree: economy `closed` 5/5, `hours` 4/4; `shop_hours` 4/4; `ac5_takeover` 2/2, `ac7_many_players`
 1/1, `milestone_c` 1/1, `newsstand` 6/6 PASS. AC-S35-8 re-run (release, `ae34d202`): PASS, every row as before
 (Market Town 1000 ‰ at 03:00, 0 ‰ at 14:00, 7.45 / 7.43 / 7.47 h, TV 275 / 275 / 273 ‰; Commute Town PASS).
+
+## 12. N2 execution ledger (implementation session, 2026-11-27)
+
+```text
+Branch / worktree:   mvp0/pr-nightlife-n2 @ /Users/yuema137/mineworld-worktrees/impl-nightlife-n2 (the contract names
+                     feat/nightlife-n2-sleep-advance; the primary's dispatch named mvp0/pr-nightlife-n2 — D-N2-0, name only)
+Implementation base: origin/main bdb83457 (N1 #552, launcher P2 #549 and P3 #561 merged; #564 world start 07:00 not
+                     depended on). Seams re-audited on bdb83457: sleep, rule/motivated controllers, server runtime/hosted/
+                     seats/admin/control/delivery/world, persistence host journal, systems/installed — as §2.2 states.
+Handoff:             .structured-coding/plans/mvp0/handoff-nightlife-n2.md
+Cargo target:        /Users/yuema137/mineworld-worktrees/_targets/nightlife-n2 (own; heavy commands through with-slot.sh)
+```
+
+### Decisions and bounded deviations
+
+| ID | Question | Evidence | Decision |
+| --- | --- | --- | --- |
+| D-N2-0 | Branch name | dispatch from the primary | `mvp0/pr-nightlife-n2`, one worktree, one session |
+| D-N2-1 | Name and unit of the morning parameter | `parameters!` admits integer bounds only (`sdk/rust/src/interactions/section.rs`) | `morning_minute: u16 = 420, 0 ..= 1439` (minute of the day), as N2-I2 states |
+| D-N2-2 | Version bump for the morning (N2-I14) | `parameters!`'s full struct has no serde default, so an old resolved payload lacks a field; `ARC-370` bumped `needs` the same way; `kernel/src/system.rs` "a system that changes the schema of state it owns raises this number" | `SleepSystem` 2, `CONFIGURED_SCHEMA_VERSION` 2, `COMPONENT_SCHEMA_VERSION` 2. Only Market Town configures `sleep` (Commute Town, a test world, installs it unconfigured: its saves meet `PersistedSystemOutdated`) |
+| D-N2-3 | Pre-N2 save fixture | the design asks for a Market Town fixture; `tools/cli/tests/fixtures/pre-fe-save` is the precedent | a real genesis-only Market Town save from the base binary (999 424 bytes, `fixtures/pre-n2-market-town/SOURCE.md`) |
+| D-N2-4 | Rhythm regression's form ("same decision trace as the base") | a two-day run is 4 s; the base binary was built before any edit | a frozen copy of the base build's two-day summary (`run-seed-7-days-2.txt`) compared line for line by `sleep_until.rs`; the journal-row identity (below) recorded once as evidence; the 300-day `journal-300s` key is the long cross-check |
+| D-N2-5 | Refused `sleep-until` offers | validate's order | refused offers are parametric (no `at`); only an available offer carries a payload |
+| D-N2-6 | N2-I13's "the next slice starts only after the following sweep has drained it" (C3), recorded before C2/C3 code per the coordinator (2026-11-27) | `runtime/delivery.rs`: the world thread never waits for a client (`try_send` only; `NETWORKING.md` §4); a blocking "wait until drained" would make the world thread wait on a socket, which step-12 I-11 forbids | **Bounded deviation: the drain condition is a non-blocking check.** Before posting each continuation the world thread reads the sleeper's queue depth (its waiting perceived facts and its channel's used capacity, `Sender::max_capacity() − capacity()`); at or above half the bound it does not post a continuation and waits for nothing — the next ticker `Sweep` drains with `try_send` as today and then re-checks and re-posts. No thread blocks, delivery's bounds and drop/`lagged` rules are unchanged, and a `lagged` release still ends the advance `disconnected { lagged }`. Recorded high-water mark per N2-C3 item 4 |
+| D-N2-7 | Where the `AdvanceStop` trait lives (N2-I4) | `mineworld-contracts` depends on no kernel (the adapter must read `&World`); `mineworld-sdk` is domain-free, already depends on `mineworld-kernel`, is depended on by every pack and by `cognition/decision`; the kernel is frozen | `mineworld-sdk` (`sdk/rust/src/advance.rs`): trait, one process-wide write-once catalog (`register_stops`, as `ARC-62` catalogs do), lookup by name. The server gains a `mineworld-sdk` dependency and names no pack |
+| D-N2-9 | Wire spelling of the C2 refusals | every existing wire code is `snake_case` (`RefusalCode`, `fast_forward_solo_only`, `world_stopped`); the admin bearer check answers every permission failure `401 unauthorized` after 500 ms (`PROTOCOL.md` §11.1) | the design's kebab names are written `snake_case` (`not_solo`, `other_controller_connected`, …); `unauthenticated` **is** the existing `401 unauthorized` — no second code. `advance_in_progress` is a new `RefusalCode` (WS) and a `409` (admin) |
+| D-N2-10 | The instant on operation records and `interrupted` | the world may advance in memory past its last commit when nothing fires; a restart resumes at the committed instant | **Superseded 2026-11-28 (red-team #582 F1; see "D-N2-10 (revised)" below):** persisted records carry the durable instant (`committed_at`, the head revision's), so instants never decrease across a restart; the read-side `interrupted` exemption stays as tolerance. *Original (wrong):* records carried `world.now()`, which an idle advance moves past the last commit |
+| D-N2-17 | The `sleep-until` menu label (N2-C4, accepted by the red-team re-review N4) | both clients' menu label builders pass names only, no formatted argument | "Sleep until morning" without the clock time; the offer is complete with the server's `at`, and the asleep row shows the alarm. Follow-up: show the offered `at` once the label builders accept a formatted argument (a world's `morning_minute` need not be 07:00). Recorded for the operator's milestone review by the coordinator |
+| D-N2-11 | The external agent adapter (`clients/agent`) and `advance_in_progress` | its join-refusal vocabulary is a closed `Literal`; an unknown code maps to `protocol_violation` (`player.py::_join_code`) | not extended in N2 (out of scope; an outside agent seated in a solo world already refuses the advance by N2-I3). Follow-up if an agent may join a sleeping solo world mid-advance |
+| D-N2-12 | Where the oracle runs (N2-I6) | the Market Town composition and its hosted adapter (`tools/cli/src/hosted.rs`) exist only in the `mineworld` binary, which has no injected wall clock; `mineworld-server` tests drive `new_at`/`tick_at` but compose no pack | **Bounded deviation:** exact parity is proved in `mineworld-server` on a synthetic night (stub rest Process with a horizon, hosted probes on two cadences scheduling kernel work, 120 same-instant fact ties, an early wake at a kernel instant), byte for byte against the frozen ordinary-host fixture; the Market Town night is proved through the binary for behaviour (07:00 alarm, residents' strides and processes, scale unchanged) and speed, not parity. The loop and the ordinary tick share one step (`step_to`), so Market Town parity reduces to visiting the same instants, which the synthetic test and mutations M2–M4 pin. Raise if Market Town byte parity is required: it needs a test-only driven host in the binary |
+| D-N2-13 | Order of the wake check | a sleeper's own `wake` between slices must end it at the boundary (N2-I12) | the occurrence is checked at the start of every slice as well as after every instant; the sleeper's `submit` during an advance is dispatched at `world.now()` |
+| D-N2-14 | No horizon and nothing due | the trait allows `horizon = None`; with nothing scheduled the loop could not move | ends `stopped` (nothing could ever end the state) — never `woke` while it holds; a seat that stays due without being consulted moves the cursor one second, never spins |
+| D-N2-15 | `EndReason::NotYetExecutable` | C2's placeholder only; never in a shipped save | removed with the branch (no compatibility debt, `CLAUDE.md` §4 rule 12); the pinned-bytes test now pins `disconnected/lagged` |
+| D-N2-16 | Speed build | contract: release build; the workspace's `dev` profile is `opt-level = 1` with debug assertions (`ARC-30`) | measured in the `dev` profile through the binary — a stricter bound than release — so no release build was spent |
+| D-N2-8 | Main merged into the branch (2026-11-27, after the disk-full stop) | `origin/main` 805498ce: #564 (worlds begin at their authored time, Market Town 07:00, ARC-371) and #568 | merged cleanly; C1 targets re-run on the merge (evidence below); C1's frozen two-day summary and pre-N2 fixture re-checked against the 07:00 start |
+
+### N2-C1 evidence (local, macOS arm64, 2026-11-27)
+
+| Check | Result |
+| --- | --- |
+| `cargo test -p mineworld-sleep` (all targets incl. new `until` 10/10) | PASS |
+| `cargo test -p mineworld-rule-controller -p mineworld-motivated` | PASS (50 + 90 lib tests) |
+| `cargo test -p mineworld-cli --test sleep_until --test sleep_sections --test needs_sections --test food_energy --test shop_hours` | PASS (2, 2, 6, 7, 4) |
+| `cargo clippy -p mineworld-sleep -p mineworld-rule-controller -p mineworld-motivated -p mineworld-cli --all-targets -D warnings`; `cargo fmt --all --check`; `mineworld reference --check docs/reference` | PASS |
+| Rhythm regression, base `bdb83457` binary vs this tree: `mineworld run worlds/market-town --headless --seed 7 --days 2 --save …` | summary identical except the save path, wall time and fact fingerprint (the configuration fact); **all 6 458 journal rows after genesis byte-identical** (`sqlite3 … select revision, at, action_id, hex(entry) from journal where revision > 1`, sha256 `da2935d1…` both) |
+| Counterfactual (F1): the same run with `sleep-until` removed from `DECIDED_BY_NAME` | differs: revision 6 564 vs 6 459; `sleep-until accepted 6`, `sleep accepted 27` (base 33) — the exclusion is load-bearing |
+| Mutation M1: `may_sleep` skips the place rule for `sleep-until` | `until.rs` 2 tests FAIL (caught) |
+| Long records (baselines re-record + AC-S35-8) | NOT RUN yet — once on the final head (§7, contract budget) |
+
+### Merge of `origin/main` 805498ce (D-N2-8), C1 re-checked (local, macOS arm64, 2026-11-28)
+
+| Check | Result |
+| --- | --- |
+| `sleep_until::residents_decide_exactly_as_before_sleep_until` against the bdb83457 summary | FAIL as expected: #564 begins Market Town at 07:00 and moves every resident's day (revision 6 743 vs 6 459) |
+| Base re-recorded from `origin/main` 805498ce's binary (temporary worktree + cloned target, both removed); `run-seed-7-days-2.txt` sha256 `d9e49fd2…`, `SOURCE.md` updated | done |
+| `cargo test -p mineworld-cli --test sleep_until` on the merge | PASS (2/2) |
+| Journal-row identity, base 805498ce binary vs this tree, `run … --seed 7 --days 2` | **6 742 rows after genesis byte-identical** (sha256 `747047f6…` both) |
+| `cargo test -p mineworld-cli --test sleep_sections --test host_clock` | PASS (2, 5) |
+
+### N2-C2 evidence (local, macOS arm64, 2026-11-28)
+
+| Check | Result |
+| --- | --- |
+| `cargo test -p mineworld-server` (lib incl. `runtime::advance::tests` 7/7; integration incl. `admin` 8/8 with the new advance-route test) | PASS (all targets, 0 failed) |
+| `cargo test -p mineworld-persistence` (incl. new `host_operations` 3/3, `operation` unit 1/1; `host_journal`, `save`, `retention`, `kill_and_resume` unchanged) | PASS |
+| `cargo test -p mineworld-sleep` (incl. `until::the_advance_stop_identifies_a_sleep_its_alarm_and_its_end`) | PASS (11/11 in `until`) |
+| `cargo test -p mineworld-installed-systems -p mineworld-sdk` (extension lines 6, guard passes) | PASS |
+| `cargo test -p mineworld-cli --test advance` (real binary, Market Town: real adapter found by name → `not_asleep`; `unknown_adapter`; asleep → `stopped/not_yet_executable`, revision unchanged; repeat, conflict; kill → restart → same status by id; shared host → `not_solo`, nothing recorded) | PASS (2/2) |
+| `cargo clippy -p mineworld-server -p mineworld-persistence -p mineworld-sleep -p mineworld-sdk -p mineworld-installed-systems --all-targets -D warnings`; `cargo fmt --all`; `cargo check --workspace --all-targets`; `mineworld reference --check docs/reference` | PASS |
+| Remote CI | NOT RUN (no push yet) |
+
+Maintainability (§7): `runtime.rs` 509 → 533 (+24: two fields, the startup close, three guard lines; the operation
+logic lives in `runtime/advance.rs`, 343 lines incl. docs); `admin.rs` 348 → 465 (three thin routes and their view;
+under the 500 review line); `control.rs` +40 (the N2-I12 guard). `persistence/src/sqlite.rs` host journal and host
+operations now share `append_lazy`/`lazy_rows` (no duplicated SQL). Two `#[expect(dead_code)]` fields on `Running`
+(the adapter, occurrence and sleeper) are read by C3's loop and go with it. No new dependency beyond the server's
+use of the workspace's own `mineworld-sdk` (D-N2-7).
+
+### N2-C3 evidence (local, macOS arm64, 2026-11-28)
+
+| Check | Result |
+| --- | --- |
+| Oracle frozen first (commit 75645621, ordinary host only); re-frozen once from the ordinary host when the nudge became a kernel-instant wake so that M3 could fail (`night-nudged` now ends 85 809) | sha256 `a25e1d85…` (whole, 719 facts, 781 consults, 120 same-instant fact ties) |
+| `cargo test -p mineworld-server --lib advance` (parity 7, admission/lifecycle 8) | PASS 15/15 |
+| Mutations: M2 next instant = horizon; M3 kernel instants skipped; M4 wake checked only at slice end | each FAIL parity (caught) |
+| `cargo test -p mineworld-server -p mineworld-persistence` (all targets) | PASS |
+| `cargo test -p mineworld-cli --test advance` — Market Town `--town --solo`, Carol by the `sleep-until` offer 23:01 → 07:00:00 | PASS; **1.13 s wall** for 2 392 instants in 104 slices (40 wall minutes at 12×), high-water 0, 0 yields; a second run 1.15 s / 1 987 instants; an earlier run woke at 06:21 (a resident's talk — a real early wake, ended `woke` there) |
+| `cargo test -p mineworld-cli --test host_clock --test sleep_until --test admin --test server_command` | PASS |
+| clippy `-D warnings` (server, persistence, cli), fmt | PASS |
+| Remote CI | pending (PR opened on C3) |
+
+Maintainability (§7): `runtime.rs` 533 → 553 (`step_to` extraction, the continuation field, the submit instant);
+the loop is `runtime/advance/slice.rs` (241 lines with docs); `advance.rs` 364. Test support
+`advance/town.rs` is test-only. Finding for review: a sleeper's client that stops reading stalls the advance
+indefinitely (D-N2-6 by design: never released for speed); cancel or disconnect ends it.
+
+### Red-team review of C1–C3 (`_reviews/pr582.md`, head 1bb69314, verdict BLOCK) — disposition (2026-11-28)
+
+| # | Finding | Disposition |
+| --- | --- | --- |
+| F1 HIGH | Operation records stamped with the in-memory `world.now()`, which runs past the last commit through idle instants (`ARC-25`); cancel/disconnect at such an instant → kill → restart at the durable instant → a new advance records an earlier instant → the save is refused `Damaged` at the next open | **Fixed.** Persisted records carry `PersistentWorld::committed_at()` (new accessor: the head revision's instant), so every record's instant is the durable one and the history is non-decreasing across any restart (`runtime/advance.rs::record_operation`). D-N2-10 revised (below); `PROTOCOL.md` §11.4 and `ARC-374` item 4 amended. Regression: `advance::tests::an_end_after_idle_instants_then_a_kill_and_a_new_advance_leaves_a_save_that_opens` (idle eight hours, cancel, kill, reopen, second advance, kill, reopen → opens, four records at the durable instant, `verify` passes) |
+| F2 MED | Full-channel continuation untested | **Fixed.** `parity::a_full_command_channel_defers_the_next_slice_to_the_sweep`: capacity-1 channel filled by a busy host before the slice runs → `awaiting_sweep`, nothing else posted, the next `tick_at` re-posts, the night equals `night-whole` |
+| F3 LOW-MED | Market Town binary test asserts less than the ledger claimed | **Fixed / wording corrected.** `tools/cli/tests/advance.rs` now asserts the residents' night reached the save (head revision +100 or more across the advance) and `0 nudged`. "Alarm at target 07:00:00" is one run's evidence (the C3 run), not an assertion: the binary test asserts *never past the alarm*; exact stop-at-the-alarm is asserted by the stub parity (`DAWN` exactly) |
+| D-N2-12 | Stub oracle: add a controller whose cadence follows its answers | **Done.** `town.rs::Walker` (next consult +7 s after an even action id, +19 s otherwise) replaces the `watch` lattice under `Setup { walker: true }`; `night-walker.txt` frozen **from the ordinary host** (`MINEWORLD_WRITE_FIXTURES=1`, the oracle path only); `parity::a_cadence_that_follows_its_answers_is_still_the_oracle_night` — the advance equals it byte for byte |
+| F4 LOW | A stale slice could start a second chain | **Fixed.** `Command::AdvanceSlice(OperationId)`; a slice for another operation runs nothing (asserted in the F2 test) |
+| F5 LOW | +1 s nudge only in the advance | **Counted.** `Progress.nudged`, printed in the operator line; the Market Town test asserts `0 nudged`. The permanently-due-seat stub test is left as a follow-up (termination is bounded by the horizon; no false `woke` by construction: the end is judged by the adapter) |
+| F6 LOW | In-tree Python clients' closed vocabularies | Recorded with D-N2-11: `cognition/lm-controller` (`seat.py`, `failures.py`) as well as `clients/agent` meet `advance_in_progress` as unknown; follow-up with the dialogue lane (Q-L4 A makes it rare: an LM seat already refuses the advance) |
+| F7 NIT | `AdvanceOutcome::Stopped` doc stale | Fixed; the `PROTOCOL.md` §11.2 example no longer shows `not_yet_executable` |
+
+**D-N2-10 (revised 2026-11-28, F1).** Persisted operation records carry the durable instant (the head revision's,
+`committed_at`), not `world.now()`. Previous assumption: the in-memory instant, with an `interrupted` end allowed
+to go back. Audit: idle advances are not revisions (`persistence/src/world.rs::advance_to`, `checkpoint`); a
+restart resumes at the head's instant; only `interrupted` was exempted, so any other end at an idle instant
+followed by a crash and a new start broke coherence. Consequence: every record is non-decreasing by construction;
+the read-side `interrupted` exemption remains as harmless tolerance. An ephemeral world (no save) keeps
+`world.now()`.
+
+Evidence (local, macOS arm64, 2026-11-28, on the fix tree): `cargo test -p mineworld-server --lib advance` 18/18
+PASS (incl. the F1 regression, the F2 full-channel test with the F4 stale-slice assertion, the walker parity);
+`cargo test -p mineworld-persistence` PASS; `cargo test -p mineworld-cli --test advance` 3/3 PASS (F3/F5
+assertions); clippy `-p mineworld-server -p mineworld-persistence -p mineworld-cli --all-targets -D warnings` PASS;
+fmt PASS. `night-walker.txt` frozen from the ordinary host only (2 217 lines, 599 walker consults at varying
+7/19 s steps). Mutation F1 (stamp `world.now()` again): **NOT RUN** — the heavy slots stayed occupied by other
+lanes for over an hour; the regression is written to the red-team's exact sequence and asserts the durable
+instant on all four records, which the mutation would violate (the cancelled end would be at 28 800 s).
+
+### N2-C4 evidence (local, macOS arm64, 2026-11-28)
+
+| Check | Result |
+| --- | --- |
+| `godot --headless --path clients/shared --script res://checks/host_check.gd` (58 checks, incl. the advance module's: no token, start body/fresh id, poll, deferred cancel, ended/refusal wording, reconnect never re-submits, only an accepted `sleep-until` starts) | PASS |
+| `cargo test -p mineworld-acceptance --test client_text` | FAIL only on `loading.*` "is not a key" — **pre-existing on the branch base** (#548's family, already added to `KEY_FAMILIES` on `origin/main`); no finding about any N2 key. `messages.pot` regenerated (`MINEWORLD_WRITE_POT=1`). After merging `origin/main` (cff82dc4): **PASS 6/6**; `cargo test -p mineworld-server --lib advance` 18/18 PASS; `cargo clippy -p mineworld-cli --all-targets -D warnings` PASS |
+| Gate2 2D (`tools/cli/tests/client_advance.rs`, 3 `#[ignore]` tests, real binary + headless Godot 4.7.2, `--solo --town` Market Town, day at 3600× to 23:00 then 12×; Carol walked home by a test connection that then leaves) | **PASS 3/3** (66.5 s, one slot; log `_reviews/n2c4-gate2.log`). Morning: the client chose `sleep-until`, saw the advance running with its panel row and "Stop fast-forward", ended `woke`; server status `woke`; clock 111 627 s (07:00:27, the alarm 07:00 plus the clock running on), scale 12, not paused — **4.5 s wall including the client** for a 40-wall-minute night. Stop: `cancelled` on both sides, still asleep, then got up through her own `wake` offer. Second client (Bob connected): `ui.night.unavailable.other_controller_connected`, the operation unknown to the server (404, nothing recorded). First attempt FAILED on a fixture precondition (Carol in the street at 23:00 → `sleep-until` refused by the place rule); fixed in the test (walk home first), not in the product |
+| Gate2 3D (`client_advance.rs` `the_3d_…` ×2; `slice_probe_market.gd` gains 13b's `optional` choose, `await` offered/component and `advance` steps) | **PASS 2/2** (priority slot, 2026-11-29). Morning: B menu → `sleep-until`, the advance seen running with the needs HUD's `ui.night.hint` line, ended `woke`; server `woke`; clock ≤ 07:02, scale 12. Stop (`MineWorldAdvance.cancel`, the World tab button's call): `cancelled` both sides, still asleep, then up by the `wake` offer |
+| Kill during a client's advance → reopen → `interrupted` (`a_host_killed_during_the_advance_reopens_it_interrupted`, 2D) | **PASS**: SIGKILL while the client showed it running; the restarted host recorded `interrupted`; the reconnected client read it by the **same** id (`ui.night.ended.interrupted`), sent no second start. Also at the server and binary level (`advance::tests`, `tools/cli/tests/advance.rs`) |
+| Re-review N5/N6 | `advance.gd`: a `404 unknown_operation` while running ends the reading (`host_check` case added, PASS). `carol_home` now waits for the world's own precondition (`sleep-until` offered available) and names it on a timeout |
+| F1 mutation (stamp `world.now()` again) | **caught**: the regression FAILS with `Damaged { "host operation record 3 is not coherent: its instant is earlier than the record before it" }` (log `_reviews/n2c4-mutation-f1.log`); the red team reproduced it independently |
+| Final Gate2 run (all 6 `client_advance` tests, host_check, clippy `-p mineworld-cli --tests -D warnings`) | PASS, 210.7 s in one priority slot (log `_reviews/n2c4-gate2-final.log`); Gate2 total for N2-C4 ≈ 9 min, within 60 |
+
+### Red-team re-review at d92aec67 (`_reviews/n2-582-rereview.md`, PASS-WITH-NOTES) — disposition (2026-11-29)
+
+| # | Disposition |
+| --- | --- |
+| N1 MEDIUM (pre-existing): host-journal `PacingChange` records stamped with the in-memory instant (same class as F1) | Not N2 scope; filed as **#602** with the file:line evidence; follow-up PR after #582: a reproducing test first, then the F1 approach or `record_host`/`record_operation` deriving the instant themselves |
+| N2 LOW: `verify` could catch an F1 regression | Covered by the existing coherence check in `verify` (the regression asserts `verify` passes); no change |
+| N3 LOW: D-N2-10 row stale | Amended in place (marked superseded, pointing to the revision) |
+| N4 LOW: D-N2-17 not in the table | Row added |
+| N5 LOW: `404 unknown_operation` polled forever | Fixed in `advance.gd`; `host_check` case. `STARTS` coupling and the "(B)" in `ui.night.hint`: accepted as noted (a trigger, not a rule; follow-up: an offer-carried hint) |
+| N6 LOW: evidence gaps | 3D Gate2 run (PASS 2/2); kill during a client's advance run (PASS); `carol_home` asserts its precondition; F5 permanently-due-seat stub test stays a follow-up |
+
+### Merge of `origin/main` 9d8ef203 (after #551 S34-d1, #639 D-d1-4) — prepared for the baseline re-record (2026-11-30)
+
+Merged as 12ca8636. Conflicts, each resolved by keeping both sides: `DECIDED_BY_NAME` in the paced rule (N2's
+`SleepUntil` beside S34-d1's `sit` and `stand`, now 13 entries); the motivated model's offered-choice filter (both
+exclusions); `docs/decisions/ARC-69.md` (the 2026-11-27 ARC-374 note and #602's 2026-11-29 note, in date order).
+
+Local, macOS arm64, release, one priority slot (`_targets/nightlife-n2`):
+
+| Check | Result |
+| --- | --- |
+| `cargo fmt --check`; clippy `-D warnings` (cli, rule-controller, motivated, server; all targets) | PASS |
+| rule-controller 98, motivated 56, sleep, persistence (all targets) | PASS |
+| `mineworld-server` (all targets, incl. `advance`) | PASS |
+| cli: sleep_until, sleep_sections, needs_sections, food_energy, shop_hours, advance 3/3, host_clock, admin, server_command, decisions 7/7, activity_length, market_town (ASRB 1/1) | PASS |
+| cli `posture_life` | PASS after re-recording the Market Town no-posture fixture (below) |
+| `mineworld-acceptance --test client_text` | PASS 6/6 |
+| **AC-S35-8** `needs_town::the_towns_sleep_at_night_and_eat_at_meal_times` (`--ignored`) | **PASS** every row. Market Town seeds 1/7/42: asleep 03:00 1000 ‰, 14:00 0 ‰; sleep 7.45 / 7.46 / 7.48 h; TV 281 / 242 / 263 ‰; longest famished 7.3 / 15.2 / 15.2 h. Commute Town seeds 1/7: sleep 7.13 h, longest famished 0.2 / 0.4 h |
+| `needs_town` others: `market_town_without_the_packs_is_the_base_town`, `motivated_towns_sleep_by_the_two_process_model_and_go_for_food` | FAIL — **pre-existing on main**: the same two tests fail identically on main 9d8ef203 (motivated towns eat 0 meals; sleep 9.73 h), run in the same session; not this PR's |
+| Gate2 `client_advance` (`--ignored`, 2D + 3D, headless Godot) | PASS 6/6 (55 s) |
+
+- No-posture fixture (AC-d-6, D-d1-2): `market-town-seed-7-3-days.txt` re-recorded with
+  `MINEWORLD_WRITE_NO_POSTURE=1`; every count is unchanged and only the history fingerprint moves (this PR's
+  history bytes, as the baselines). Social Café and Lakeside unchanged.
+- `scripts/baselines.txt`: **not re-recorded yet** — held by the coordinator until #605's baselines are on main.
+
+### Baselines re-recorded after #605 (coordinator: N2's turn in the queue, 2026-11-30)
+
+Merged origin/main 88b338a5 (#605 bodies v10; f77f4e45), then 3b9e34c5 (CI scripts only; c9f84c29). Local, macOS
+arm64, CAST_PRIORITY=1:
+
+- `ci_parity.py record --profile long` of f77f4e45 (3 487 s), `baseline write`, one `reason N2 #582` line:
+  **only `[world market-town]` moves**, and only `summary-300`, `summary-1000`, `summary-300s` and `sealed-300s`;
+  `facts-300s` and `journal-300s` are equal; bodies-yard, lakeside and social-cafe are equal to main's (#605) sections.
+  `baseline check` of the record against the written file: PASS.
+- Explanation, checked: a 300-day Market Town run (seed 7) of main 3b9e34c5 and of this head prints the same summary
+  except the `history … fingerprint` line (every count equal: 1 595 768 facts both). That is N2's prediction —
+  residents decide exactly as before (`sleep-until` is in `DECIDED_BY_NAME` and excluded by the motivated model), while
+  the genesis carries sleep SystemVersion 2 and Market Town's `configure/sleep.yaml` morning. Genesis lies in sealed
+  block 1, so `sealed-300s` moves and the live-tail digests do not. No key moves beyond that prediction.
+- On f77f4e45: `decisions` 7/7 PASS (golden unchanged); `posture_life` 7 PASS (1 ignored); **AC-S35-8 PASS** every row
+  (Market Town seeds 1/7/42: asleep 03:00 1000 ‰, 14:00 0 ‰; sleep 7.45 / 7.46 / 7.48 h; TV 281 / 242 / 263 ‰; longest
+  famished 7.3 / 15.2 / 15.2 h; Commute Town sleep 7.13 h, longest famished ≤ 0.4 h).
+
+### Final head — AC-S35-8 re-run and ready (2026-11-30)
+
+- **AC-S35-8** `needs_town::the_towns_sleep_at_night_and_eat_at_meal_times` (release, `--ignored`, priority slot) on
+  **3f1316b2**: **PASS**, 1/1 test, every row (92 s). Market Town seeds 1/7/42: asleep 03:00 1000 ‰, 14:00 0 ‰; sleep
+  7.45 / 7.46 / 7.48 h; TV(food, ATUS) 281 / 242 / 263 ‰; longest famished 7.3 / 15.2 / 15.2 h. Commute Town seeds
+  1/7/42: asleep 03:00 1000 ‰, 14:00 0 ‰; sleep 7.13 h; TV 268 / 273 / 262 ‰; longest famished 0.2 / 0.4 / 0.4 h.
+- Stale boxes closed with their evidence (N1-C3 long records, N2-C1 long records, the independent-review boxes of
+  N2-C1 … N2-C4 pointing to `_reviews/pr582.md` and `_reviews/n2-582-rereview.md`); N1-C3's packaged launcher night
+  check was first marked DEFERRED to P1, then run for 2D at the coordinator's request (next section). 84afe082's `advance.gd` / `host_check.gd` edits and
+  a `sleep-until` mutation are with the red team on the final head.
+- Remote CI on the final head: not recorded here (the coordinator's gate).
+
+### Packaged 2D night check (N1-C3 Gate2; coordinator, 2026-11-30)
+
+The operator will play a packaged 2D Market Town night in the MVP trial, so the packaged check runs now for 2D.
+Local, macOS arm64, one priority slot. Evidence folder: `/Users/yuema137/mineworld-worktrees/_reviews/n2-packaged-night/`.
+
+1. **Bundle.** `scripts/package.py assemble --clients 2d --no-archive` on d5b25d25 (7 min 21 s): `MineWorld-0.1.0-
+   macos-universal`, `BUNDLE.toml` commit d5b25d25, universal server `runtime/mineworld`, the shared Godot runtime
+   with `clients/mineworld-2d.pck`, `runtime/worlds/market-town`; contents and budget checks passed (the script's own).
+2. **Night, packaged.** N2-C4's 2D Gate2 (`tools/cli/tests/client_advance.rs`) pointed at the bundle by a local,
+   uncommitted harness patch (`packaged-night-harness.patch`: the bundle's server, its `runtime/worlds/market-town`,
+   and its runtime executable with `-- --client=2d --root=<runtime> --settings=none` in place of `godot --path
+   clients/2d`; nothing else changed): `--solo --town` Market Town, the day fast to 23:00 then 12×, Carol at home, the
+   admin token in the client's environment only (as the launcher hands it). **PASS 4/4** (87 s): the 2D client sleeps
+   until morning and the night runs fast; it stops the fast-forward and stays asleep; a second client makes the
+   fast-forward unavailable by name; a host killed during the advance reopens it `interrupted`. A verbose re-run of the
+   morning case shows the packaged runtime mounting `clients/mineworld-2d.pck` and drawing from the bundle's
+   `runtime/presentation`; the advance ended `woke` (server status `woke`), clock 109 875 s (an early wake before the
+   07:00 alarm, which the test admits), 4.6 s wall for the night including the client. The patch was reverted; the
+   tree is unchanged.
+3. **Launcher hand-off.** `cargo test -p mineworld-launch --test launcher -- market_town_by_default played_town`:
+   **PASS 2/2** — 2D starts Market Town by default with `--solo` when one player plays alone, and the played client
+   gets a fresh per-run admin token in its environment only (never argv, never output).
+4. **Scope of the claim.** The night runs on the packaged server, packaged 2D client and packaged world; the launcher
+   process itself is covered by (3) with a renderer stub, not driven through a whole night. The seat is Carol (the
+   Gate2 fixture); the launcher's default 2D seat is the visitor. 3D and Both remain DEFERRED to the Q-LS7 gate (line
+   455). Build caches and the bundle were deleted afterwards.
+
+### The launcher's default 2D seat can sleep until morning (coordinator, 2026-11-30)
+
+Question: the launcher's default 2D seat in Market Town is `visitor` (`tools/launch/src/config.rs`); is `sleep-until`
+offered anywhere the visitor can reach? Answer: **yes — PASS, no fix needed.**
+
+- Rule (static): Market Town's `configure/sleep.yaml` writes no place rule, so the sleep pack's own rule holds — sleep
+  (and `sleep-until`, `ARC-373`) at any place tagged `residential` (`systems/sleep/src/place.rs`), for any person, not
+  only its residents. In Market Town that is The Flats (`places/apartments.yaml`: `apartments`, `residential`), one
+  door off the street; no world rule restricts entry.
+- Run (headless, this head's release binary, priority slot): a local probe (not committed; kept with its log in
+  `_reviews/n2-packaged-night/visitor_night_probe.rs`, `visitor-probe.log`) starts `server market-town --town --solo`,
+  runs the day fast to 23:00, joins as `visitor` and walks door by door toward a `residential` place: at 23:00 the
+  visitor is in the café (place 2): `sleep` and `sleep-until` offered **unavailable**; the street (8): unavailable;
+  The Flats (1), reached in two walks: `sleep` and `sleep-until` offered **available**. 1/1 PASS, 20 s.
+- Consequence for the trial: as the visitor, the player walks to The Flats (west end of the street) to sleep to
+  morning; elsewhere the night menu offers it unavailable. The advance itself is the same path as Carol's (packaged
+  2D night check above).
+
+### Red-team re-review items (coordinator, 2026-11-30): surviving mutation and kill-test window
+
+- **Mutation (`morning_after` ignores `shortest_minutes`) now caught.** New `sleep::until::
+  within_the_shortest_sleep_of_the_morning_the_offer_is_for_tomorrows_morning`: at 06:52:30 (morning − shortest/2,
+  default shortest 15) the offer is computed for **tomorrow's** 07:00 — the server's out-of-bound verdict names
+  `not 198000` (day 2 07:00), not 111 600 (day 1 07:00) — and today's 07:00 asked by hand is refused, nothing
+  recorded. Correction to the request as relayed: the offer there cannot be *complete* under the frozen bounds —
+  tomorrow's morning is at least 24 h − shortest ≥ 22 h ahead, above `longest_minutes` (60 … 840), so it is refused
+  as validate refuses it (N2-I2; `when_the_morning_is_too_far…` already covers the refusal); the test therefore
+  pins the instant the offer was computed for through its verdict. Mutation run (priority slot): `until` 11 passed,
+  **1 FAILED** (this test); restored: `mineworld-sleep` all targets PASS (until 12/12).
+- **Kill-during-advance window widened, assertion unchanged.** `a_host_killed_during_the_advance_reopens_it_interrupted`
+  now goes to bed at 17:00 — the earliest bedtime whose next 07:00 is within 840 minutes, so the longest night
+  `sleep-until` can be offered for (14 h instead of 8 h, about 1.75× the instants). A first attempt at 17:00 hung once
+  in 4 runs: before the shops close, Carol's hosted controller can walk her out for food between the test
+  connection leaving and the client joining. `carol_home` therefore leaves her in an ordinary `sleep` (60 min) at home
+  when it runs before 23:00; the client's `to_bed` already wakes her first. Runs: kill test **8/8 PASS**; all six
+  `client_advance` Gate2 tests (2D + 3D) PASS; clippy `-p mineworld-cli --tests -D warnings` PASS.
+- **Boundary mutation (`candidate >= earliest` in `morning_after`, coordinator) now caught.** New
+  `sleep::until::exactly_the_shortest_sleep_before_the_morning_the_offer_is_still_for_tomorrows`: at 06:45:00
+  (morning − shortest exactly) the offer is refused and its verdict names tomorrow's 07:00 (198 000), per N2-I2's
+  "strictly more than `shortest_minutes`". Mutant: `until` 12 passed, **1 FAILED** (this test); restored:
+  `mineworld-sleep` all targets PASS (until 13/13), clippy `-D warnings` PASS.

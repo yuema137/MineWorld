@@ -12,6 +12,9 @@ const Words := preload("res://scripts/hud/words.gd")
 signal changed(panels: Array)
 ## The player pressed "Wake up…" in the asleep panel: the app opens their own menu.
 signal wake_pressed
+## The player pressed "Stop fast-forward" in the asleep panel while the night runs fast (N2): the host stops
+## it, and the player stays asleep.
+signal stop_advance_pressed
 
 ## The panels of the newest observation, as `readers.gd` built them.
 var current: Array = []
@@ -47,7 +50,7 @@ func _column(offset: Vector2) -> VBoxContainer:
 func show_panels(panels: Array) -> void:
 	current = panels
 	var signature := JSON.stringify(panels.map(func(p: Dictionary) -> Array:
-		return [p["component"], p["title"], p["rows"], p.get("bars"), p.get("button")]))
+		return [p["component"], p["title"], p["rows"], p.get("bars"), p.get("button"), p.get("advancing")]))
 	if signature == _signature:
 		return
 	_signature = signature
@@ -92,6 +95,11 @@ func _box(panel: Dictionary) -> PanelContainer:
 		wake.text = Words.text("ui.button.wake")
 		wake.pressed.connect(func() -> void: wake_pressed.emit())
 		lines.add_child(wake)
+	if panel.get("advancing", false):
+		var stop := Button.new()
+		stop.text = Words.text("ui.button.stop_advance")
+		stop.pressed.connect(func() -> void: stop_advance_pressed.emit())
+		lines.add_child(stop)
 	return box
 
 

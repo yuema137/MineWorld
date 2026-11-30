@@ -108,16 +108,33 @@ impl Drive {
     /// The same with other engine arguments before the project's: `&[]` for a real window (S20
     /// AC-SET-11, where the display settings are the property under test).
     pub fn start_with(server: SocketAddr, seat: &str, arguments: &[&str], engine: &[&str]) -> Self {
-        Self::launch(server, Some(seat), arguments, engine)
+        Self::launch(server, Some(seat), arguments, engine, &[])
+    }
+
+    /// [`Drive::start`] with environment variables for the client process only — the admin token a
+    /// launcher hands its client (`clients/shared/HOST.md` §6), never this test process's own environment.
+    pub fn start_env(
+        server: SocketAddr,
+        seat: &str,
+        arguments: &[&str],
+        environment: &[(&str, &str)],
+    ) -> Self {
+        Self::launch(server, Some(seat), arguments, &["--headless"], environment)
     }
 
     /// The client started with no `--seat`, so it shows its join screen (PR 13e, `ARC-344`); a
     /// `--drive=join` scenario operates the screen.
     pub fn start_seatless(server: SocketAddr, arguments: &[&str]) -> Self {
-        Self::launch(server, None, arguments, &["--headless"])
+        Self::launch(server, None, arguments, &["--headless"], &[])
     }
 
-    fn launch(server: SocketAddr, seat: Option<&str>, arguments: &[&str], engine: &[&str]) -> Self {
+    fn launch(
+        server: SocketAddr,
+        seat: Option<&str>,
+        arguments: &[&str],
+        engine: &[&str],
+        environment: &[(&str, &str)],
+    ) -> Self {
         let binary = imported();
         // The world the client presents, for its far field (RL-e0 SD-FF-7): Market Town (or a copy
         // of it, or the stub standing in for it) unless the caller names another.
@@ -135,6 +152,7 @@ impl Drive {
             .arg("--nickname=client-2d-test")
             .args(world_key)
             .args(arguments)
+            .envs(environment.iter().copied())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
             .spawn()
