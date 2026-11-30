@@ -154,7 +154,7 @@ fn drawn_in_order(lines: &[String], person: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// AC-34f-1 in Social Café: the observer walks out onto the street (the probe's default), the sitter walks out
+/// AC-34f-1 in Social Café: the observer stands on the street where its seat starts, the sitter walks out
 /// through the café's door and sits on the street bench. (The café's chairs are `cut` until S34-f2: their pelvis is
 /// in front of or to the side of their point, `SliceSeating.slide_of`, D-s6-2.)
 #[tokio::test]
@@ -162,8 +162,9 @@ fn drawn_in_order(lines: &[String], person: &str) -> Result<(), String> {
 async fn a_3d_client_draws_another_person_sit_down_and_stand_up() {
     seen_sitting(&Scene {
         world: "social-cafe",
-        observer_seat: "wanderer",
-        observe_here: false,
+        // ivan starts on the street; the probe's straight walk out of the café is stopped by the window stools
+        observer_seat: "ivan",
+        observe_here: true,
         sitter_seat: "visitor",
         point: "street-bench-north.2",
         walk_into: Some("street"),

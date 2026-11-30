@@ -223,27 +223,54 @@ func _place_rows(link: SliceLink, bodies: Array) -> void:
 		if not _over_seat(drawn, at, yaw, height, top, key):
 			continue
 		print("seat     %s: drawn seat %.3f m above the floor, depiction %.3f m" % [key, top - at.y, height])
+		# the bodies are judged as a viewer near the seat sees them: from the review view's place (the foot grounding
+		# stands down beyond `ik_distance_m` from the active camera, and the probe's own body may stand further off --
+		# the platform's north bench is 20.4-21.6 m from its door, PR S34-f D-s6 fix (1))
+		var view := _view_near(at, yaw)
 		for b in bodies:
 			await _row(key, b[0], b[1], at, yaw, height, top)
 		await _clip_rows(key, String(dep.get("group", key.rsplit(".", true, 1)[0])), bodies, at, yaw, height, top, drawn,
-			SliceSeating.depth_of(pose))
+			pose)
+		_view_back(view)
+
+
+## A camera at the review view of a seat (in front and to one side, as [method _shot] frames it), made current; with
+## the camera it replaced, for [method _view_back].
+func _view_near(at: Vector3, yaw: float) -> Array:
+	var was := get_viewport().get_camera_3d()
+	var fwd := Vector3(sin(yaw), 0.0, cos(yaw))
+	var side := Vector3(fwd.z, 0.0, -fwd.x)
+	var cam := Camera3D.new()
+	slice.link.world_root.add_child(cam)
+	cam.global_position = at + fwd * 2.6 + side * 1.4 + Vector3(0, 1.35, 0)
+	cam.look_at(at + Vector3(0, 0.55, 0), Vector3.UP)
+	cam.make_current()
+	return [cam, was]
+
+
+func _view_back(view: Array) -> void:
+	if view[1] != null and is_instance_valid(view[1]):
+		(view[1] as Camera3D).make_current()
+	(view[0] as Camera3D).queue_free()
 
 
 ## Item 4, the no-clipping gate over the played clips (`SliceClipContact`), asked for by `--slice-seat-clips=<cover>`:
 ##   all     every body at every point not cut;
 ##   groups  every body at the first point of each group (PR S34-f §13's mitigation of its cost), and one body (the
 ##           last in the list: the cast's own looks sort before the town figure is placed first) at the group's others.
-## A point whose pelvis is not behind its point (`depth` <= 0, Q-S34f-1) is `CUT`: no clip plays there, and it is
-## never counted as a pass. Rows: `clips    <point> with <body>: <n> samples, deepest <d> mm` or a FAIL per finding.
+## A point the recorded slide cannot carry the body onto (`SliceSeating.slide_of` 0: the pelvis not behind its point,
+## Q-S34f-1, or off its facing line beyond the takes' sideways travel, D-s6-2) is `CUT`: no clip plays there, and it
+## is never counted as a pass. Rows: `clips    <point> with <body>: <n> samples, deepest <d> mm` or a FAIL per finding.
 func _clip_rows(key: String, group: String, bodies: Array, at: Vector3, yaw: float, height: float, top: float,
-		drawn: Array, depth: float) -> void:
+		drawn: Array, pose: Dictionary) -> void:
 	var cover := _clips_cover()
 	if cover == "":
 		return
+	var depth := SliceSeating.slide_of(pose)
 	if depth <= 0.0:
 		_clip_cut += 1
-		print("CUT      %s: the pelvis is not behind the point (%.3f m); no clip plays (Q-S34f-1), not a pass" % [
-			key, depth])
+		print("CUT      %s: the recorded slide cannot carry the body onto the seat (depth %.3f m behind the point, %.3f m to the side of its line, the takes' sideways travel %.3f m); no clip plays (Q-S34f-1, D-s6-2), not a pass" % [
+			key, SliceSeating.depth_of(pose), SliceSeating.side_of(pose), SliceSeating.side_travel()])
 		return
 	var which: Array = bodies
 	if cover == "groups" and _clip_groups.has(group):

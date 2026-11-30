@@ -391,48 +391,9 @@ static func _seating_and_bins(g: Node3D) -> void:
 		Build.box_blocker(g, Vector3(c.x, WALK + size.y * 0.5, c.z), size)
 
 
-## Where the recorded sitting clips put the hands and the feet round a seat BENCH_SEAT_M high (`sit_zones.json`, the
-## measured seat height nearest it), as far as they reach where each part of the bench stands: {arm, leg} metres to
-## either side of the pelvis point -- the hands' over the armrest's and back post's span front to back
-## (`StationPieces.bench_arm_span`), the feet's over the leg's (`bench_leg_span`), the pelvis over the seat's middle
-## (the depiction's anchor) -- or {} when not measured.
-const ZONES := "res://assets/characters/sit_zones.json"
-
-
-static func _zones() -> Dictionary:
-	var doc: Variant = JSON.parse_string(FileAccess.get_file_as_string(ZONES))
-	if typeof(doc) != TYPE_DICTIONARY or typeof(doc.get("seats")) != TYPE_ARRAY or float(doc.get("band_m", 0.0)) <= 0.0:
-		return {}
-	var best: Dictionary = {}
-	for s: Dictionary in doc["seats"]:
-		if best.is_empty() or absf(float(s["height_m"]) - BENCH_SEAT_M) < absf(float(best["height_m"]) - BENCH_SEAT_M):
-			best = s
-	if best.is_empty() or not best.has("arm_lateral_by_forward_m") or not best.has("leg_lateral_by_forward_m"):
-		return {}
-	var band := float(doc["band_m"])
-	return {"arm": _reach_over(best["arm_lateral_by_forward_m"], band, StationPieces.bench_arm_span()),
-		"leg": _reach_over(best["leg_lateral_by_forward_m"], band, StationPieces.bench_leg_span())}
-
-
-## The farthest to either side over the bands (near edge -> metres, `band` wide) that overlap `span` (forward, m).
-static func _reach_over(bands: Dictionary, band: float, span: Vector2) -> float:
-	var most := 0.0
-	for edge: String in bands:
-		var e := float(edge)
-		if e < span.y and e + band > span.x:
-			most = maxf(most, float(bands[edge]))
-	return most
-
-
 ## One street bench's standards and armrests ([constant BENCHES] row `b`), x along the piece from its middle:
-## {standards, arms, clear, fallback}. The candidates are the piece's end positions (`StationPieces.END_INSET` in from
-## its ends) and the points halfway between neighbouring sitters (their `at`s along the bench); a candidate is a
-## standard where it is clear of every sitter's feet zone by half the standard's width, and carries an armrest where
-## it is clear of every sitter's hands zone by half the armrest's width. Where no candidate is clear of the feet zone,
-## the bench stands on its two end standards with no armrest (coordinator decision 2026-11-30, D-s4-2 (b);
-## `fallback` true): the no-clipping gate over the played clips (S34-f §5.7 item 4) then judges what the sitters'
-## feet meet. `clear`: the least margin the zone-placed parts leave (metres; INF when none was placed by the zones),
-## negative only when the zones are not measured -- the export's SCALE row refuses that.
+## {standards, arms, clear, fallback}, by the rule every bench row with disclosed sitters follows
+## (`StationPieces.bench_layout`, the sitters' measured zones at BENCH_SEAT_M, `StationPieces.bench_zones`).
 static func _layout(b: Array) -> Dictionary:
 	var box: Array = b[0]
 	var lo := MineWorldSpace.to_3d({"x": box[0], "y": box[1]})
@@ -447,33 +408,7 @@ static func _layout(b: Array) -> Dictionary:
 		var at := FRAME_ORIGIN + MineWorldSpace.to_3d({"x": p[0], "y": p[1]})
 		along.append((at - c).dot(basis.x))
 	along.sort()
-	var ends: Array = [-length * 0.5 + StationPieces.END_INSET, length * 0.5 - StationPieces.END_INSET]
-	var cands: Array = [ends[0]]
-	for k in range(1, along.size()):
-		cands.append((float(along[k - 1]) + float(along[k])) * 0.5)
-	cands.append(ends[1])
-	var z := _zones()
-	if z.is_empty():
-		return {"standards": ends, "arms": [], "clear": -1.0, "fallback": true}
-	var standards: Array = []
-	var arms: Array = []
-	var clear := INF
-	for x: float in cands:
-		var gap := INF
-		for p: float in along:
-			gap = minf(gap, absf(x - p))
-		var leg_room := gap - float(z["leg"]) - StationPieces.STANDARD_W * 0.5
-		if leg_room < 0.0:
-			continue
-		standards.append(x)
-		clear = minf(clear, leg_room)
-		var arm_room := gap - float(z["arm"]) - StationPieces.ARMREST_W * 0.5
-		if arm_room >= 0.0:
-			arms.append(x)
-			clear = minf(clear, arm_room)
-	if standards.is_empty():
-		return {"standards": ends, "arms": [], "clear": INF, "fallback": true}
-	return {"standards": standards, "arms": arms, "clear": clear, "fallback": false}
+	return StationPieces.bench_layout(length, along, StationPieces.bench_zones(BENCH_SEAT_M))
 
 
 ## The least room any street bench's zone-placed standards and armrests leave the sitters' zones (metres; [method

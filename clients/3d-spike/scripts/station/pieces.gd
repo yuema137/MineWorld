@@ -70,10 +70,16 @@ static func live_box(parent: Node3D, centre: Vector3, size: Vector3, mat: Materi
 ## A world furnishing drawn by a piece (`furniture/furnishings.yaml`'s `piece`): `size` = (length,
 ## depth) of its footprint in the piece's own frame, `height` = its solid's height. Null for a name no
 ## builder has. The piece's footprint is the solid's: nothing is added beyond it but a back's lean.
-static func furnishing(parent: Node3D, piece: String, size: Vector2, height: float, style: Dictionary) -> Node3D:
+## `sitters`: where the place's disclosed sit points put sitters on this piece (x along it from its middle, metres); a
+## bench row then stands its standards and armrests clear of their measured zones ([method bench_layout]).
+static func furnishing(parent: Node3D, piece: String, size: Vector2, height: float, style: Dictionary,
+		sitters: Array = []) -> Node3D:
 	match piece:
 		"bench_row":
-			return bench_row(parent, size.x, size.y, height, style)
+			if sitters.is_empty():
+				return bench_row(parent, size.x, size.y, height, style)
+			var lay := bench_layout(size.x, sitters, bench_zones(height))
+			return bench_row(parent, size.x, size.y, height, style, lay["standards"], lay["arms"])
 		"kiosk":
 			return kiosk(parent, size, height, style)
 	return null
@@ -126,6 +132,79 @@ static func bench_leg_span() -> Vector2:
 
 static func bench_arm_span() -> Vector2:
 	return Vector2(-(SEAT_DEPTH * 0.5 + 0.03 + STANDARD_W * 0.5), SEAT_DEPTH * 0.5)
+
+
+## Where the recorded sitting clips put the hands and the feet round a seat `seat_h` high (`sit_zones.json`, the
+## measured seat height nearest it; the seated loop, PR S34-f D-s4-2), as far as they reach where each part of a bench
+## row stands: {arm, leg} metres to either side of the pelvis point -- the hands' over the armrest's and back post's
+## span front to back ([method bench_arm_span]), the feet's over the leg's ([method bench_leg_span]) -- or {} when not
+## measured.
+const ZONES := "res://assets/characters/sit_zones.json"
+
+
+static func bench_zones(seat_h: float) -> Dictionary:
+	var doc: Variant = JSON.parse_string(FileAccess.get_file_as_string(ZONES)) if FileAccess.file_exists(ZONES) else null
+	if typeof(doc) != TYPE_DICTIONARY or typeof(doc.get("seats")) != TYPE_ARRAY or float(doc.get("band_m", 0.0)) <= 0.0:
+		return {}
+	var best: Dictionary = {}
+	for s: Dictionary in doc["seats"]:
+		if best.is_empty() or absf(float(s["height_m"]) - seat_h) < absf(float(best["height_m"]) - seat_h):
+			best = s
+	if best.is_empty() or not best.has("arm_lateral_by_forward_m") or not best.has("leg_lateral_by_forward_m"):
+		return {}
+	var band := float(doc["band_m"])
+	return {"arm": _reach_over(best["arm_lateral_by_forward_m"], band, bench_arm_span()),
+		"leg": _reach_over(best["leg_lateral_by_forward_m"], band, bench_leg_span())}
+
+
+## The farthest to either side over the bands (near edge -> metres, `band` wide) that overlap `span` (forward, m).
+static func _reach_over(bands: Dictionary, band: float, span: Vector2) -> float:
+	var most := 0.0
+	for edge: String in bands:
+		var e := float(edge)
+		if e < span.y and e + band > span.x:
+			most = maxf(most, float(bands[edge]))
+	return most
+
+
+## A bench row's standards and armrests for sitters at `along` (their pelvis points, x along the piece from its
+## middle), the piece `length` long: {standards, arms, clear, fallback}. The candidates are the piece's end positions
+## ([constant END_INSET] in from its ends) and the points halfway between neighbouring sitters; a candidate is a
+## standard where it is clear of every sitter's feet zone (`zones`, [method bench_zones]) by half the standard's width,
+## and carries an armrest where it is clear of every sitter's hands zone by half the armrest's width. Where no
+## candidate is clear of the feet zone, or the zones are not measured, the bench stands on its two end standards with
+## no armrest (coordinator decision 2026-11-30, D-s4-2 (b); `fallback` true): the no-clipping gate over the played
+## clips (PR S34-f §5.7 item 4) then judges what the sitters' feet meet. `clear`: the least margin the zone-placed
+## parts leave (metres; INF when none was placed by the zones), negative when the zones are not measured.
+static func bench_layout(length: float, along: Array, zones: Dictionary) -> Dictionary:
+	var ends: Array = [-length * 0.5 + END_INSET, length * 0.5 - END_INSET]
+	if zones.is_empty():
+		return {"standards": ends, "arms": [], "clear": -1.0, "fallback": true}
+	var sitters := along.duplicate()
+	sitters.sort()
+	var cands: Array = [ends[0]]
+	for k in range(1, sitters.size()):
+		cands.append((float(sitters[k - 1]) + float(sitters[k])) * 0.5)
+	cands.append(ends[1])
+	var standards: Array = []
+	var arms: Array = []
+	var clear := INF
+	for x: float in cands:
+		var gap := INF
+		for p: float in sitters:
+			gap = minf(gap, absf(x - p))
+		var leg_room := gap - float(zones["leg"]) - STANDARD_W * 0.5
+		if leg_room < 0.0:
+			continue
+		standards.append(x)
+		clear = minf(clear, leg_room)
+		var arm_room := gap - float(zones["arm"]) - ARMREST_W * 0.5
+		if arm_room >= 0.0:
+			arms.append(x)
+			clear = minf(clear, arm_room)
+	if standards.is_empty():
+		return {"standards": ends, "arms": [], "clear": INF, "fallback": true}
+	return {"standards": standards, "arms": arms, "clear": clear, "fallback": false}
 
 
 # --- kiosk -----------------------------------------------------------------------------------------
