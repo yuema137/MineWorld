@@ -98,6 +98,14 @@
 #                                     depiction missing, or the server refusing the join), 1 otherwise
 #                                     (not seated within --join-wait, default 30 s). --world[=<pack>]
 #                                     --join-check hosts the world here first
+#   --far-field=<pack-dir>            read the world's far field from this pack instead of the
+#                                     presentation pack (ARC-376; the pack `mineworld far-field` writes,
+#                                     e.g. corner-shop-look/3D); relative to the folder you are in.
+#                                     A missing directory is refused before Godot starts
+#   ./mineworld-slice --farfield-shots=plain   the world-independent far-field shots (four views from
+#                                     the origin's eye and one from above, each with an ID-colour frame)
+#                                     into clients/3d-spike/shots/<world>/farfield-plain/, whatever the
+#                                     world (ON-c1 §4.5: a setting beside the world it came from)
 #   ./mineworld-slice --settings=<path>|none   another settings file, or the defaults; play uses the
 #                                     shared per-user file (clients/shared/SETTINGS.md §4); every
 #                                     scripted mode uses none
@@ -130,6 +138,27 @@ if ! command -v "$godot_bin" >/dev/null 2>&1; then
   echo "       or set GODOT=/path/to/godot." >&2
   exit 1
 fi
+
+# A directory named on the command line, as an absolute path: an absolute one stays, a relative one is read
+# from the folder this script was started in. A missing one is refused, naming its absolute path. In Git
+# Bash the path is written C:/… for Godot.
+resolve_dir() {
+  local given="$2" absolute
+  case "$given" in /*) absolute="$given" ;; *) absolute="$PWD/$given" ;; esac
+  if [ ! -d "$absolute" ]; then
+    echo "$1: --far-field: no directory $absolute" >&2
+    return 1
+  fi
+  absolute="$(cd "$absolute" && pwd)"
+  if command -v cygpath >/dev/null 2>&1; then absolute="$(cygpath -m "$absolute")"; fi
+  printf '%s\n' "$absolute"
+}
+# --far-field=<pack-dir> (ARC-376): resolved first, against the folder this script was started in, and
+# passed on absolute (below); a missing directory is refused before Godot runs at all.
+far_field=""
+for a in "$@"; do
+  case "$a" in --far-field=*) far_field="$(resolve_dir mineworld-slice "${a#--far-field=}")" || exit 2 ;; esac
+done
 
 # Godot resolves global class names outside the editor only from its resource
 # cache. Build it on the first run, and rebuild whenever a script is newer than
@@ -258,6 +287,10 @@ while [ $# -gt 0 ]; do
     --observe)                             args+=("--slice-observe"); scripted=1; headless=1; continue ;;
     --station-kit-file=*)                  args+=("--slice-station-kit-file=${a#--station-kit-file=}") ;;
     --far-field-file=*)                    args+=("--slice-far-field-file=${a#--far-field-file=}") ;;
+    # ARC-376: the world's chosen far field, from a pack `mineworld far-field` wrote (resolved above)
+    --far-field=*)                         continue ;;
+    # ON-c1 §4.5: the world-independent shot set, whatever the world (the review stills of a setting)
+    --farfield-shots=plain)                args+=("--slice-farfield-shots" "--slice-farfield-shots-set=plain"); scripted=1; ontop=1; continue ;;
     --depiction-file=*)                    args+=("--slice-depiction-file=${a#--depiction-file=}") ;;
     --settings=*)                          settings="$a"; args+=("$a") ;;
     --gi=*)                                gi="${a#--gi=}"; gi_given=1; args+=("$a") ;;
@@ -279,6 +312,7 @@ if [ "$join_check" = "1" ] && [ "$server_given" = "0" ] && [ "$world" = "0" ]; t
   echo "error: --join-check needs --server ADDR --invite TOKEN, or --world[=<pack>]" >&2
   exit 2
 fi
+[ -n "$far_field" ] && args+=("--far-field=$far_field")
 [ "$street" = "1" ] && [ "$frames" = "0" ] && headless=1
 [ "$market" = "1" ] && [ "$frames" = "0" ] && headless=1
 [ "$bodies" = "1" ] && [ "$frames" = "0" ] && headless=1

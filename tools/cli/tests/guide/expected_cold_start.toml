@@ -2,18 +2,19 @@
 # expected_run.toml is (§11.1). In cold-start mode the `cold-start` blocks run, so only operator-only blocks are
 # not run; their substitutes are reported separately (§4.7 rule 11).
 #
-# [a]: every page, from the clean runner (layer A). minimum_passed is the default run's 164 plus the two
+# [a]: every page, from the clean runner (layer A). minimum_passed is the default run's 166 plus the two
 # cold-start blocks of chapter 01 that run on each system (one install block, one `git lfs pull` block).
 # [b]: chapters 02-06 with the bundled binary (layer B).
 
 [a]
-minimum_passed = 166
+minimum_passed = 168
 not_run = [
   "01-get-mineworld | Step 1.5 — Or download a ready-made program | operator-only",
   "01-get-mineworld | Step 1.5 — Or download a ready-made program | operator-only",
   "01-get-mineworld | Step 1.5 — Or download a ready-made program | operator-only",
-  "06-play-it | Step 6.2 — Host the world | operator-only",
-  "06-play-it | Step 6.3 — Walk around as Ben | operator-only",
+  "06-play-it | Step 6.3 — Host the world | operator-only",
+  "06-play-it | Step 6.4 — Walk around as Ben | operator-only",
+  "06-play-it | Step 6.4 — Walk around as Ben | operator-only",
   "14-play-as-an-agent | Step 14.2 — Start the world with a seat grant | operator-only",
   "14-play-as-an-agent | Step 14.3 — Install the agent adapter | operator-only",
   "14-play-as-an-agent | Step 14.3 — Install the agent adapter | operator-only",
@@ -33,9 +34,11 @@ not_run = [
 ]
 
 [b]
-# Counted from the pages: chapters 02-06 hold 50 executed blocks, two of them operator-only (6.2, 6.3).
-minimum_passed = 48
+# Counted from the pages: chapters 02-06 hold 53 executed blocks, three of them operator-only (6.3, and 6.4's
+# 2D and 3D commands).
+minimum_passed = 50
 not_run = [
-  "06-play-it | Step 6.2 — Host the world | operator-only",
-  "06-play-it | Step 6.3 — Walk around as Ben | operator-only",
+  "06-play-it | Step 6.3 — Host the world | operator-only",
+  "06-play-it | Step 6.4 — Walk around as Ben | operator-only",
+  "06-play-it | Step 6.4 — Walk around as Ben | operator-only",
 ]
