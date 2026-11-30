@@ -471,3 +471,32 @@ Everything else is implemented and evidenced; the PR is open as a draft (#597). 
   start; ARC-330 note of 2026-11-29). The seed-1 proof was re-run on FE-b `113373da` merged locally with #605
   (`540d3880`; merge `63ad47be`, not pushed): **every §5.4 check PASS on seed 1, FB-N1 included** (nobody
   famished > 24 h; lowest wallet visitor 855 753 ¢ on day 300; 390 s). FB-N1 is closed once #605 merges.
+
+### 10.8 AC-S35-8 and the wake spread (2026-11-30)
+
+**Measured.** On FE-b + FE-d + main (local merge `b927190a`), AC-S35-8's eating TV on Market Town was 349 / 354 / 351 ‰
+(seeds 1 / 7 / 42; bound ≤ 350, unchanged), every other row PASS. Isolation and bisect (release, 30 days):
+
+| tree | TV ‰ | meals per person per day |
+| --- | --- | --- |
+| FE-b head `7d0511d6` alone, no main merge, no FE-d | 375 / 396 / 413 | 1.66 |
+| FE-b + main at #594, #551, #639, #605, #582 | 375–415 (within ±30 of each other) | 1.65–1.68 |
+| FE-b + FE-d + main | 349 / 354 / 351 | 3.88–3.90 |
+| main alone (Market Town unitless) | 281 / 242 / 263 | 5.5–6.2 |
+
+So the cause is FE-b's content itself, not a main merge, and FE-d lowers it. The 275 / 275 / 273 ‰ once quoted
+came from N1's ledger (`pr-nightlife.md`, head `4807b618`, before FE-b's content) and never measured FE-b.
+Mechanism: every resident wakes at `night.until` (06:00) together, below the eat line, and eats at once — 06:00 holds
+219 ‰ of a day's eating against ATUS's 18 ‰ — and after it each person eats on their own reserve's clock.
+
+**Operator ruling, 2026-11-30 ("全都同意", relayed by the coordinator).** Option (2): a seeded per-person wake spread in
+`rule`'s needs policy over the ATUS 06:00–09:00 window (BLS American Time Use Survey Table A-3, 2023: 66.6 % asleep at
+06:00, 42.9 % at 07:00, 23.8 % at 08:00; https://www.bls.gov/tus/tables/a3-2023.htm). The 350 ‰ bound is unchanged;
+an asleep reserve drain (option 1, FAO/WHO/UNU 2004 Table 5.1) is not adopted — prototyped, it raised TV to 439–449 ‰.
+It lands as its own PR off main (`fix/wake-spread`, rule controller: `needs.wake_spread_minutes`, Market Town 180;
+design `pr-s35-nc-controllers.md` amendment W); the FE stage is then rebased on it. The prototype measured TV 303 /
+305 / 308 ‰ with it.
+
+**Open design item (not FE-b's scope): lunch and dinner peaks.** With any variant the town eats about half of ATUS's
+share at 12:00 (≈ 50 against 108 ‰) and 18:00 (≈ 50 against 115 ‰): eating follows each reserve, not mealtimes. Restoring
+them needs a mealtime element in the rule's eat decision — its own design, owner the rule controller.
