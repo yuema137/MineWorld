@@ -1,7 +1,7 @@
 # PR ON-c1 — Setting far fields: a reviewed set a new world picks, and guide chapter 06 made playable
 
-**Lifecycle:** `DRAFT — FREEZE-READY` (2026-11-28; revised the same day after the red team's FREEZE-AFTER-FIXES review,
-`_reviews/design-on-c1.md`, F1–F9 applied; round 2, N1–N4 applied; re-review `_reviews/on-c1-b-rereview.md`, C1-A–C1-E applied). Not frozen; nothing here authorizes implementation.
+**Lifecycle:** `DESIGN FROZEN 2026-11-29 (operator approved in the primary session: every question answered as recommended)` (operator, 2026-11-29: "几个问题都按照你的推荐来就行了"). History: freeze-ready 2026-11-28 after the red team's FREEZE-AFTER-FIXES review,
+`_reviews/design-on-c1.md`, F1–F9 applied; round 2, N1–N4 applied; re-review `_reviews/on-c1-b-rereview.md`, C1-A–C1-E applied. Implementation requires a fresh execution session.
 **Parent:** [`step-01-brief-to-playable-world.md`](step-01-brief-to-playable-world.md) — QON-4, §9 row ON-c (this is
 the first slice of ON-c; the rest of ON-c is listed in §2.3 as later PRs). **Issue:** #585 (guide ch. 06.3: the 2D
 client refuses the Corner Shop). **Found by:** S25 PR 25g's cold-start check (#570, run `46127041129`, F-25g-8).
@@ -501,6 +501,8 @@ POST-MERGE SYNC OWNER:     the coordinator (step-01 and the progress page); this
 ```
 
 ## 9. Freeze questions (with recommendations; all pending operator)
+
+**Ruled 2026-11-29 (operator, primary session):** every question below is answered as recommended.
 
 | # | Question | Recommendation |
 | --- | --- | --- |
