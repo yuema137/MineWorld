@@ -1518,3 +1518,52 @@ Made after the fifth gate, as instructed (the matching was not changed before it
 - Validation: quote, choice and replay tests PASS (28 + 1 skipped); Milestone D scripted PASS; correction scenario
   PASS; targeted cognition suites (seat, scopes, person scope, render, inspect, fill) PASS; ruff, strict pyright clean;
   gate dry runs `g9_1..4` **4/4 PASS** (run before the Milestone D stub change, which does not affect the gate harness).
+
+### 11.13 Amendment of §6 setup: grammar-constrained output (operator ruling Q-DM-G6 = A, 2026-11-30) — BLOCKED
+
+**Ruling.** Operator, 2026-11-30, reply "a", relayed by the primary coordinator: turn on grammar-constrained output
+(`structured_output = "json_schema"`) for the controller's local Ollama path. `max_calls` stays 1 and `CALL_CAP` stays
+8. Requirements as relayed: the schema comes from the controller's own output types (`choice_schema`); the backend
+adapter maps it to the provider's form; every valid act expressible and every invalid act impossible; a unit test
+that the schema rejects `"act": "try"`; scripted tests; 4 dry runs; a hosted backend without schema support must
+degrade cleanly.
+
+**What already exists (audited).** `choice_schema` (`controller/choice.py`) is a closed schema built from the
+controller's output types: `act` an enum of the acts the request offers (`say`, `attempt`, `nothing`, plus `go`/`sleep`
+when offered; the fill schema for fillers), `additionalProperties: false`, every key required, `recalls` items
+`{"quote": string}`. `build_request` attaches it to every consult request. `backend/openai_compatible.py` maps it, when
+`structured_output = "json_schema"`, to `response_format: {"type": "json_schema", "json_schema": {"name": "answer",
+"schema": …, "strict": true}}`. No provider concept enters the cognition contracts.
+
+**Measured blocker (2026-11-30, local, $0, outside any gate; scripts and logs in
+`/Users/yuema137/mineworld-worktrees/_scratch/dialogue-b/g4/probe_*.py`, `probe_schema.log`).** The fifth gate's
+recorded turn-7 request (`live-gate-20261129-e/cassette-2.jsonl`) was replayed through the shipped adapter with
+`structured_output = "json_schema"`. Ollama `0.40.2` answered **HTTP 501 `{"error": {"message": "structured output is
+unavailable"}}`** three times out of three. The native endpoint `/api/chat` refuses the same way, both with `format` set
+to the schema and with `format: "json"`. `ollama show qwen3.5:4b` reports architecture `qwen3_5`, quantization
+**`nvfp4`**, and capabilities completion, vision, thinking, tools, with no structured output. The installed build of the
+§6 model therefore cannot be grammar-constrained by Ollama. Turning the setting on would make **every** consult fail
+with `http_status` 501 and fall back to the rule controller, a strictly worse gate.
+
+**Degradation today, recorded.** A server that refuses `response_format` yields `BackendFailure(reason="http_status",
+status=501)`, a transport failure: the consult retries per the transport layer, then falls back to the rule controller.
+Nothing crashes, but there is no automatic "retry without the schema". A hosted backend whose preset says
+`structured_output = "none"` (or `json_object`) never sends a schema and is validated by `validate` exactly as now
+(`"act": "try"` → `content`/`schema` → re-ask or fallback).
+
+**Stopped here (material: the ruling cannot be implemented as stated with the frozen model build).** Choices for the
+operator, smallest first:
+1. **Same model, a grammar-capable build.** Pull a GGUF quantization of Qwen3.5-4B (e.g. a `q4_K_M` tag) that Ollama
+   serves on its llama.cpp engine, which honours `format`. It is a local download of a few GB at $0, but it changes the
+   §6 model binding from the `nvfp4` build to another build of the same weights. It needs download approval, and a
+   compatibility probe (this script) before any gate.
+2. **One re-ask on a schema failure** (operator option B): `max_calls = 2` for content failures only, within `CALL_CAP`
+   8 (the fifth gate used 7). That changes the frozen `max_calls`.
+3. **A larger or different local model** that Ollama can constrain (option C), with the same download and binding
+   questions.
+4. **Clean-degrade code, any option:** on a 501 or 400 that names structured output, the adapter retries the one call
+   without `response_format` and marks the backend schema-less for the session. That is a product change to
+   `openai_compatible.py`, and the extra call counts against the ledger. Not done without a ruling.
+
+The quote-matching side effect of §11.12 (a line another shown line repeats whole can no longer be cited) is sent to
+the red team with this record, as asked.
