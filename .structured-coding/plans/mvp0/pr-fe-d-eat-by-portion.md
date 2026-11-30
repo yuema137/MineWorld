@@ -453,6 +453,46 @@ clients/agent/LM ≈ +150, docs ≈ +200. Five commits. No change under `worlds/
   `economy/src/offer.rs:43–80`, `sale.rs:140–152`, `systems/needs/Cargo.toml`) were re-read at `407369f6`. The audit
   found a dev-dependency cycle needs ↔ consumption (integration tests only), recorded in §2. Docs only: no build, test,
   heavy slot or model run (operator deprioritised food for tonight).
+- 2026-11-29, execution session (worktree `/Users/yuema137/mineworld-worktrees/impl-fe-d`, branch `mvp0/pr-fe-d`,
+  base `origin/main @ ef370b48`; FE-b not merged, so the PR is based on main). Local results only, macOS arm64,
+  heavy jobs through the cast slots at priority:
+  - [x] C0 implementation: `ARC-375` (next free id after the in-flight 372–374), notes on `ARC-370` and `ARC-38`,
+    `MODULE_SPEC` (§4.1 holdings, the item form, the published crate list, §4.2 `meal_kcal` and the portion
+    rule), the FE-a §3 note marked frozen. AC-1 check 2 re-confirmed at the base (`FRAMEWORK` and
+    `GENERIC_PACKS` unchanged). Validation: `check_doc_headings.py` PASS, `check_decision_ids.py` PASS.
+  - [x] C1 inventory: `Portions`, `OpenedUnits`, `portion-used`, `admit_portion`/`use_portion`, `intact`,
+    `inventory-unit-opened`, disclosure, VERSION 2. `cargo test -p mineworld-inventory` PASS (new
+    `tests/portions.rs` 3 tests; `persisted.rs` adds the D-E3 save-between-portions test, PASS).
+  - [x] C2 movers: item-transfer give offers refused with the code; economy `asks_view`, `judge_goods`
+    `out-of-stock`, listing and the list offer read `intact`; haggle/proposal audited (they reach stock only
+    through `judge_goods`); `wealth()` comment. `item-transfer --test opened/give/hands` PASS, `economy
+    --test opened/sale` PASS (the person-seller test of §3.3).
+  - [x] C3 needs/consumption/controller: D-E1 literal oracle (unit and through the owners, `needs --test
+    portions`), the extreme case, unitless and needs-less whole units, the forged wrong `of` refused
+    `needs-portion-count-differs`; consumption VERSION 2; rule controller schema 3 and Q-FEd-7 (a), with a
+    mutation check (predicate disabled → the new test FAILs). `cargo test -p mineworld-needs -p
+    mineworld-consumption -p mineworld-rule-controller --lib` PASS; clippy `-D warnings` on the six crates
+    PASS; fmt PASS. References regenerated (`mineworld reference`, `mineworld-agent schema`).
+  - [x] C4 views and oracles: agent `ItemCount.opened` and needs schema 3; LM situation `opened` and one bounded
+    line, schema 3 reserve; Godot `MineWorldTrade.opened_of`/`holding_words`, `ui.row.holding.opened` en and
+    zh_Hans, `needs.gd` schema 3. Python: ruff PASS, pyright strict PASS, `test_needs_view.py` 29 PASS,
+    `test_needs_prompt.py` + `test_controller_choice.py` 17 PASS. Godot 4.7.2: `trade_check` PASS, protocol
+    `needs_check` PASS, `ci_gdparse.py` PASS (shared, 2D, 3D), `check_client_rules.py` PASS. CLI oracles:
+    `market/mod.rs` replays `portion-used`; `needs_town.rs` counts a nourishing portion as an eat (Q-FEd-8) and
+    reports each day's eats made hungry. `cli --test food_energy` 7 PASS, `--test needs_town` 2 PASS (AC-Nd-2 on
+    main's unitless content), `--test market_town` PASS (300 days, 879 s).
+  - [x] D-E4: a Lakeside save written by the base build (ef370b48, 1 day, seed 7) is refused by this build with
+    "system 'inventory' is v2 here, but the save was written by the older v1"; the file's SHA-1 is unchanged.
+    Lakeside baselines will move in `sealed-300s` (the genesis composition carries inventory v2 and the new
+    declarations); re-recorded in the baseline queue, not here.
+  - Bounded discovery, resolved: the `needs` record's schema label comes from its component
+    (`ComponentRecord::new`), so record schema 3 needs `Needs` at schema 3 with an unchanged stored shape; §3.4's
+    "Needs 2" row is corrected by `ARC-375`. No contract, ownership or scope change.
+  - NOT RUN here (the coordinator's slot runs, on a local merge of the FE-b head, which needs its own oracles
+    (`energy/mod.rs`, `food_liquidity.rs`) taught `portion-used` at the FE-b rebase): D-Nd2 on FE-b content,
+    D-S35, D-FB, D-S1 (FE-b-head byte baseline first), D-V stills. D-R independent review: pending.
+  - Size: `rule-controller/src/needs.rs` 782 → 806 lines and `tools/cli/tests/needs_town.rs` 779 → 816 (existing
+    files past the 800 trigger; growth only in the reader and the meal recording, recorded as existing debt).
 
 ## 10. Review disposition (red team, `_reviews/fe-d-606.md`, head `4fa76908`, FREEZE-AFTER-FIXES)
 
