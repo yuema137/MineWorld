@@ -1,9 +1,9 @@
 {
   "about": "Independent pre-authoring S34-B geometry/engine measurements at 4ce72437; no expected target is derived from depiction displacement. Central drawing anchors only; S34-f owns body/foot/arm clearance. Original measurement reports reviewed PASS; operator approved 2026-11-22. Triangle coordinates are source mesh metres normalized to whole-mesh XZ center/lowest Y; engine import differs <0.066 mm. Legacy executable outputs captured before code change.",
   "source_sha256": {
-    "worlds/social-cafe/places/cafe.yaml": "9cd9c3ffb6a4b2ede28d775965de786b03a46148ea5e7247851e5aaf8baec0c0",
-    "worlds/market-town/places/cafe.yaml": "9cd9c3ffb6a4b2ede28d775965de786b03a46148ea5e7247851e5aaf8baec0c0",
-    "clients/3d-spike/assets/models/contact.json": "529d8a8e59e8ebb44d2897acb6868436d438dd640342131d93ff943c81ddce6b",
+    "worlds/social-cafe/places/cafe.yaml": "01ee513ea54c10038a889b20c97ac6e3247d2fca1fbd692fbae3c2187249f218",
+    "worlds/market-town/places/cafe.yaml": "01ee513ea54c10038a889b20c97ac6e3247d2fca1fbd692fbae3c2187249f218",
+    "clients/3d-spike/assets/models/contact.json": "732ff8dfca0d3538007a57917cf2e5e486208688875d8b34543a2977085c0645",
     "clients/3d-spike/scripts/slice/dressing.gd": "d287550e7693ba914c96fa31797917e4283343a3a47c269a85a0670e17d36a3b",
     "clients/3d-spike/scripts/slice/settle.gd": "b1bceda65064507458c8689d9f4f96c63bbc5479030f9d696461eadb3c606f59",
     "clients/3d-spike/scripts/slice/furnishings.gd": "c3300275b48be5d2c67b7b385d6558e26dcf6232a1bed90e2defbdec4ae4080c",
@@ -19,11 +19,11 @@
     "clients/3d-spike/assets/models/bar_chair_round_01/bar_chair_round_01.bin": "2bda85d89beb91097998b25293f10e72686b972aecffd2c14d1b5412cc1da276",
     "clients/3d-spike/assets/models/bar_chair_round_01/bar_chair_round_01.gltf.import": "ecd308a8c9e903333c53cbd700e76f6f37a9f8afd9c128440533ba2d377bf7bb",
     "clients/3d-spike/scripts/station/pieces.gd": "aebb795f51acc36d4edb3e8607ae0d8e022e7d2c9ba9f75d23b816617005d110",
-    "worlds/lakeside/places/bakery.yaml": "4e28b7d47baa0724dba8ab842e959830c3794b23e240678c7c5896157d5b274a",
-    "worlds/lakeside/places/pier.yaml": "efead271a6431191ed5ffa7f45a2580b6aec1671975c664eb3ca860df7eab2f5",
-    "worlds/lakeside/places/square.yaml": "f4038e8450bb94270872fae12fbe3d3e227f21ba111ae0f3d631ec0918e94a22",
-    "worlds/lakeside/places/station.yaml": "9aced02badf9f14bdebaa985a5e76c4ca0597c5731ef0c4b435d29c674d9ee29",
-    "worlds/lakeside/places/station-platform.yaml": "fd56a933ff14ddf9415de3432a224fdc3254848811eb8dca6cb6c5c5836f67ad"
+    "worlds/lakeside/places/bakery.yaml": "9f53a5a9e6d5f65cf41aafc03cfc3845497130a98c13520e373eed236d8b5eb6",
+    "worlds/lakeside/places/pier.yaml": "fc286e82a03a8bf863072fe11d805d6152cbe13c06813a2ae3cc935007965e13",
+    "worlds/lakeside/places/square.yaml": "1ea5fc6270f5c6087b4ee6abdd654651f5ce8eec1dc2760cba9522b6966106fd",
+    "worlds/lakeside/places/station.yaml": "75d80cb81c30960866674f34ad84b629d02526db3dd94c8312cf8d3237804f96",
+    "worlds/lakeside/places/station-platform.yaml": "3d06017bacaf1234d224f219309670b6b0541c1ddfd4bcc1aacdbbf503008d4b"
   },
   "measurement_artifacts_sha256": {
     "engine.gd": "733c6ec1161f53462469b63d50d32e7721f8060e10c66a10c97d6f64754853fb",

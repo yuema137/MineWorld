@@ -48,6 +48,11 @@ OUT = ROOT / "artifacts" / "nightly"
 MAIN = "refs/heads/main"
 WORKFLOW = "nightly.yml"
 GROUPS = ("parity-long", "stability", "clients", "repeat", "memory-scale")
+# The flake samples of one OS: the nightly's repeat shards, which together run the whole suite (ARC-149 item 7;
+# every OS since ARC-110's note of 2026-11-30), and `main`'s push run's job of the same suite.
+REPEAT_SHARDS = (("linux", 3, "test"), ("mac", 3, "test-macos"), ("windows", 5, "test-windows"))
+REPEAT_OS = tuple((f"repeat-{os_name}", tuple(f"repeat-{os_name}-{k}" for k in range(1, count + 1)), main_job)
+                  for os_name, count, main_job in REPEAT_SHARDS)
 # Every job between the gate and the report, with its group: a job missing from `needs` is a red row,
 # never an absent one.
 JOBS = (
@@ -57,8 +62,7 @@ JOBS = (
     ("clients-linux", "clients"), ("clients-linux-2", "clients"), ("clients-mac", "clients"),
     ("clients-windows", "clients"),
     ("farfield-windows", "clients"), ("speech-linux", "clients"),
-    ("repeat-linux", "repeat"), ("repeat-mac", "repeat"),
-    ("repeat-windows-1", "repeat"), ("repeat-windows-2", "repeat"),
+    *((job, "repeat") for _, shards, _ in REPEAT_OS for job in shards),
     # pr-s28g: the memory scale gates, 12 and 100 people for 300 days, one job per gate and OS (ARC-83 note of
     # 2026-11-30).
     *((f"memory-scale-{gate}-{os_name}", "memory-scale") for os_name in ("linux", "mac", "windows")
@@ -73,10 +77,6 @@ KNOWN_REDS = {
         "one process (~3.3 h at ~3 500 facts/s); awaiting the operator's ruling (ARC-83 note of 2026-11-30)"
     ),
 }
-# The flake samples of one OS: the nightly's repeat job (or its shards, which together run the whole suite,
-# ARC-149), and `main`'s push run's job of the same suite.
-REPEAT_OS = (("repeat-linux", ("repeat-linux",), "test"), ("repeat-mac", ("repeat-mac",), "test-macos"),
-             ("repeat-windows", ("repeat-windows-1", "repeat-windows-2"), "test-windows"))
 TREND_NIGHTS = 14
 ISSUE_TITLE = "Nightly CI is red on main"
 VERDICTS = ("PASS", "FAIL", "INCONCLUSIVE")
@@ -578,12 +578,31 @@ def self_test() -> int:
     except Unmet as unmet:
         cases.append(("MN-6 an unknown group is an error", "nonsense" in str(unmet)))
     cases += self_test_verdicts()
+    cases += self_test_workflow()
     failed = 0
     for name, good in cases:
         failed += not good
         print(f"[self-test] {'ok  ' if good else 'FAIL'} {name}")
     print(f"[self-test] {'passed' if not failed else f'FAILED: {failed} case(s)'}")
     return 0 if not failed else 1
+
+
+def self_test_workflow() -> list[tuple[str, bool]]:
+    """The workflow and JOBS name the same jobs: a job the report does not need is a red row, and a job JOBS
+    does not list is never judged. Read as text (the job keys and the report's `needs` list), without YAML."""
+    text = (ROOT / ".github" / "workflows" / WORKFLOW).read_text(encoding="utf-8")
+    keys = set(re.findall(r"^  ([a-z0-9-]+):\n    name: \1$", text, re.MULTILINE))
+    report = text[text.index("\n  report:\n"):]
+    needs_block = report[report.index("    needs:\n") + len("    needs:\n"):]
+    needs = re.findall(r"^      - ([a-z0-9-]+)$", needs_block[:needs_block.index("\n    if:")], re.MULTILINE)
+    jobs = {job for job, _ in JOBS}
+    return [
+        ("every job of JOBS is a job of the workflow", jobs <= keys),
+        ("the report needs the gate and exactly JOBS", needs[:1] == ["gate"] and set(needs[1:]) == jobs
+         and len(needs) == len(jobs) + 1),
+        ("every repeat shard of an OS is in JOBS",
+         all(job in jobs for _, shards, _ in REPEAT_OS for job in shards)),
+    ]
 
 
 def self_test_verdicts() -> list[tuple[str, bool]]:
