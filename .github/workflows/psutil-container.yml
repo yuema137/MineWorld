@@ -34,6 +34,6 @@ jobs:
         run: |
           docker run --rm --user "$(id -u):$(id -g)" \
             --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" --workdir "$GITHUB_WORKSPACE" --env HOME=/tmp \
-            mineworld-toolchain:ci sh -c 'uv sync --locked && uv run --locked pytest -v \
+            mineworld-toolchain:ci python3 scripts/pid1_run.py sh -c 'uv sync --locked && exec uv run --locked pytest -v \
               tools/onboarding/tests/test_brief_rounds.py::test_the_wall_limit_kills_the_agent_and_its_children \
               cognition/lm-controller/tests/test_cli_bridge.py'
