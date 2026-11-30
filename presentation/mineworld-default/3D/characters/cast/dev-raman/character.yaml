@@ -313,6 +313,12 @@
       {
         "clips": {
           "SitDown": {
+            "arm_lateral_mm": [
+              282.4,
+              32,
+              376.7,
+              64
+            ],
             "frames": 79,
             "left_ankle_dorsiflexion": [
               -4.1,
@@ -349,6 +355,18 @@
               8,
               90.0,
               86
+            ],
+            "leg_forward_mm": [
+              503.1,
+              13,
+              565.1,
+              38
+            ],
+            "leg_lateral_mm": [
+              234.8,
+              86,
+              244.5,
+              20
             ],
             "right_ankle_dorsiflexion": [
               -11.1,
@@ -394,6 +412,12 @@
             ]
           },
           "SitDown.xfade": {
+            "arm_lateral_mm": [
+              216.7,
+              1,
+              342.1,
+              7
+            ],
             "frames": 10,
             "left_ankle_dorsiflexion": [
               -4.3,
@@ -430,6 +454,18 @@
               2,
               90.2,
               87
+            ],
+            "leg_forward_mm": [
+              190.4,
+              0,
+              615.7,
+              2
+            ],
+            "leg_lateral_mm": [
+              234.7,
+              87,
+              254.5,
+              1
             ],
             "right_ankle_dorsiflexion": [
               -11.6,
@@ -475,6 +511,12 @@
             ]
           },
           "SitIdle": {
+            "arm_lateral_mm": [
+              320.1,
+              0,
+              339.5,
+              13
+            ],
             "frames": 15,
             "left_ankle_dorsiflexion": [
               -5.6,
@@ -510,6 +552,18 @@
               87.6,
               14,
               89.9,
+              0
+            ],
+            "leg_forward_mm": [
+              525.9,
+              0,
+              546.8,
+              13
+            ],
+            "leg_lateral_mm": [
+              222.0,
+              3,
+              250.2,
               0
             ],
             "right_ankle_dorsiflexion": [
@@ -562,6 +616,12 @@
             ]
           },
           "StandUp": {
+            "arm_lateral_mm": [
+              291.3,
+              40,
+              427.3,
+              19
+            ],
             "frames": 57,
             "left_ankle_dorsiflexion": [
               -5.6,
@@ -598,6 +658,18 @@
               56,
               90.0,
               12
+            ],
+            "leg_forward_mm": [
+              87.6,
+              56,
+              562.6,
+              39
+            ],
+            "leg_lateral_mm": [
+              225.5,
+              5,
+              252.4,
+              56
             ],
             "right_ankle_dorsiflexion": [
               -12.7,
@@ -645,346 +717,22 @@
         },
         "depth_m": 0.45,
         "height_m": 0.45,
+        "reach_m": {
+          "chair": 0.4858,
+          "stool": 0.4817
+        },
         "seat_flexion_deg": 110.5,
         "set": "chair"
       },
       {
-        "clips": {
-          "SitDown": {
-            "frames": 53,
-            "left_ankle_dorsiflexion": [
-              -8.0,
-              60,
-              1.8,
-              29
-            ],
-            "left_foot_mm": [
-              41.7,
-              8,
-              248.6,
-              57
-            ],
-            "left_hip_abduction": [
-              9.1,
-              14,
-              14.8,
-              52
-            ],
-            "left_hip_flexion": [
-              20.9,
-              47,
-              38.8,
-              23
-            ],
-            "left_hip_rotation": [
-              -14.6,
-              51,
-              -2.8,
-              10
-            ],
-            "left_knee_flexion": [
-              27.5,
-              10,
-              65.1,
-              50
-            ],
-            "right_ankle_dorsiflexion": [
-              -19.1,
-              40,
-              -2.0,
-              60
-            ],
-            "right_foot_mm": [
-              104.2,
-              8,
-              280.3,
-              52
-            ],
-            "right_hip_abduction": [
-              10.8,
-              8,
-              18.7,
-              40
-            ],
-            "right_hip_flexion": [
-              17.6,
-              13,
-              37.1,
-              29
-            ],
-            "right_hip_rotation": [
-              13.2,
-              8,
-              34.5,
-              59
-            ],
-            "right_knee_flexion": [
-              20.0,
-              8,
-              76.8,
-              53
-            ],
-            "spine_flexion": [
-              25.7,
-              8,
-              42.2,
-              58
-            ]
-          },
-          "SitDown.xfade": {
-            "frames": 10,
-            "left_ankle_dorsiflexion": [
-              -13.0,
-              62,
-              4.3,
-              0
-            ],
-            "left_foot_mm": [
-              7.8,
-              0,
-              221.8,
-              61
-            ],
-            "left_hip_abduction": [
-              0.9,
-              0,
-              13.6,
-              61
-            ],
-            "left_hip_flexion": [
-              -8.2,
-              0,
-              26.2,
-              61
-            ],
-            "left_hip_rotation": [
-              -11.2,
-              61,
-              -2.1,
-              2
-            ],
-            "left_knee_flexion": [
-              5.7,
-              5,
-              59.1,
-              61
-            ],
-            "right_ankle_dorsiflexion": [
-              -8.2,
-              6,
-              3.7,
-              0
-            ],
-            "right_foot_mm": [
-              6.4,
-              1,
-              234.7,
-              61
-            ],
-            "right_hip_abduction": [
-              0.4,
-              1,
-              11.2,
-              61
-            ],
-            "right_hip_flexion": [
-              -6.7,
-              1,
-              23.4,
-              61
-            ],
-            "right_hip_rotation": [
-              4.5,
-              2,
-              33.9,
-              61
-            ],
-            "right_knee_flexion": [
-              5.8,
-              1,
-              65.5,
-              61
-            ],
-            "spine_flexion": [
-              8.7,
-              1,
-              42.7,
-              62
-            ]
-          },
-          "SitIdle": {
-            "frames": 40,
-            "left_ankle_dorsiflexion": [
-              -9.7,
-              0,
-              -8.8,
-              24
-            ],
-            "left_foot_mm": [
-              202.4,
-              6,
-              206.9,
-              23
-            ],
-            "left_hip_abduction": [
-              11.4,
-              39,
-              12.8,
-              15
-            ],
-            "left_hip_flexion": [
-              24.6,
-              38,
-              27.7,
-              7
-            ],
-            "left_hip_rotation": [
-              -10.3,
-              12,
-              -8.7,
-              19
-            ],
-            "left_knee_flexion": [
-              55.7,
-              1,
-              56.2,
-              28
-            ],
-            "right_ankle_dorsiflexion": [
-              -4.2,
-              27,
-              -2.5,
-              0
-            ],
-            "right_foot_mm": [
-              211.9,
-              27,
-              216.2,
-              7
-            ],
-            "right_hip_abduction": [
-              7.8,
-              34,
-              9.6,
-              1
-            ],
-            "right_hip_flexion": [
-              22.8,
-              0,
-              25.6,
-              39
-            ],
-            "right_hip_rotation": [
-              29.7,
-              38,
-              32.6,
-              0
-            ],
-            "right_knee_flexion": [
-              61.2,
-              0,
-              61.9,
-              10
-            ],
-            "seat_contact_mm": [
-              -4.2,
-              0,
-              -0.4,
-              28
-            ],
-            "spine_flexion": [
-              43.3,
-              0,
-              48.5,
-              30
-            ]
-          },
-          "StandUp": {
-            "frames": 40,
-            "left_ankle_dorsiflexion": [
-              -10.0,
-              4,
-              4.6,
-              33
-            ],
-            "left_foot_mm": [
-              0.0,
-              39,
-              224.9,
-              8
-            ],
-            "left_hip_abduction": [
-              7.4,
-              39,
-              15.2,
-              28
-            ],
-            "left_hip_flexion": [
-              -6.1,
-              39,
-              29.6,
-              20
-            ],
-            "left_hip_rotation": [
-              -14.1,
-              35,
-              -8.3,
-              16
-            ],
-            "left_knee_flexion": [
-              14.1,
-              39,
-              67.0,
-              11
-            ],
-            "right_ankle_dorsiflexion": [
-              -3.4,
-              1,
-              4.0,
-              12
-            ],
-            "right_foot_mm": [
-              0.0,
-              39,
-              234.7,
-              10
-            ],
-            "right_hip_abduction": [
-              2.1,
-              39,
-              9.6,
-              0
-            ],
-            "right_hip_flexion": [
-              12.2,
-              39,
-              28.7,
-              23
-            ],
-            "right_hip_rotation": [
-              14.9,
-              39,
-              32.3,
-              14
-            ],
-            "right_knee_flexion": [
-              33.1,
-              39,
-              70.2,
-              11
-            ],
-            "spine_flexion": [
-              18.6,
-              39,
-              47.5,
-              0
-            ]
-          }
-        },
+        "cut": true,
         "depth_m": 0.477,
         "height_m": 0.6893,
-        "seat_flexion_deg": 38.8,
-        "set": "stool"
+        "reach_m": {
+          "chair": 0.4858,
+          "stool": 0.4817
+        },
+        "unreached": true
       }
     ],
     "rom_deg": {

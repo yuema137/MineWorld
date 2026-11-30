@@ -44,12 +44,13 @@ const SIT_SETS := {
 	"chair": "res://assets/characters/sit_chair_lib.glb",
 	"stool": "res://assets/characters/sit_stool_lib.glb",
 }
-## Where each set's performer rests the feet while seated, as the takes are recorded (CMU's trial descriptions, C1's
-## viewing): on the floor in front of the chair (114_05 "sitting in chair"), on the high stool's footrest (13_03 "sit
-## on high stool"). The fit keeps a still seated body's planted feet on the floor, and the seat probe judges them
-## against it, only where the take's rest on it (S34-f session 4; `scripts/check_cast.py` SIT_FEET_ON_FLOOR, the same
-## fact).
-const SIT_FEET_ON_FLOOR := {"chair": true, "stool": false}
+## Where each set's performer rests the feet while seated, as the takes are recorded (forward kinematics over the BVH,
+## `feet_track.py`, PR S34-f §15 session 5): on the floor in both -- 114_05's seated stretch 1460-1575 has both ankles
+## 0.056-0.062 m over the take's floor, 13_03's 580-895 0.052-0.061 m, as both performers stand (0.054-0.064 m). (The
+## stool rung of 13_03's second stretch is not in the clips; session 4's "footrest" reading was wrong.) The fit keeps
+## a still seated body's planted feet on the floor, and the seat probe judges them against it, where the take rests
+## them on it (`scripts/check_cast.py` SIT_FEET_ON_FLOOR, the same fact).
+const SIT_FEET_ON_FLOOR := {"chair": true, "stool": true}
 ## The clips of each set, as each GLB names them.
 const SIT_CLIPS := ["SitDown", "SitIdle", "StandUp"]
 ## The cross-fade between a transition's clip and the state it leaves or enters: the engine's own state-machine
@@ -124,6 +125,8 @@ var _seat_left_move := false
 ## and how far it stands above the body's own lowest seat vertex (`SeatContact`).
 var _seat_hips: Dictionary = {}
 var _seat_over: Dictionary = {}
+## Per set, measured with them: the body's reach on that take ([method seat_reach]).
+var _seat_reach: Dictionary = {}
 ## "<set>@<surface mm>" -> the hips-over-seat as drawn with the feet grounded ([method _measure_seat_grounded]).
 var _seat_grounded: Dictionary = {}
 ## The seat measurements of one look at one scale ("<look>@<scale>" -> { over, hips, grounded, busy }), shared by every
@@ -850,15 +853,20 @@ func sit_on(surface_y: float, animate := false, depth_m := 0.0) -> float:
 			await get_tree().process_frame
 		_inst.visible = shown
 	_enter_seat()
-	await _measure_seat("chair")
+	# every set first: the set a seat takes is chosen by this body's reach on each ([method _set_for_surface])
+	for kind: String in SIT_SETS:
+		await _measure_seat(kind)
 	var over := await _measure_seat(_set_for_surface(surface_y))
 	_seat_surface = surface_y
 	_seat_over_take = over
-	if over > 0.0 and _feet != null:
+	# a seat this body's legs do not reach from is `cut` whatever the clips do: no grounded measurement (the IK could
+	# only pull the hanging legs, and the pelvis with them, down) and no clip measurement
+	var reached := not seat_unreached(surface_y)
+	if reached and over > 0.0 and _feet != null:
 		over = await _measure_seat_grounded(surface_y, over)
 	_seat_over_ik = over
 	_seat_ik_on = true
-	if over > 0.0:
+	if reached and over > 0.0:
 		await _measure_seat_flexion(surface_y, over)
 	# a seat where the played clips would bend this body's hip past its range is `cut` for it: taken in one frame, no
 	# clip played through it ([method seat_cut])
@@ -932,9 +940,37 @@ var _flex_here := {}
 ## applied, would bend this body's hip past the cited range's end (`JointAngles.ranges()`, `hip_flexion` max; AAOS
 ## 120°). A cut seat is taken in one frame -- the seated loop at once, no recorded transition played through it -- as
 ## §5.4's chair `cut` already is; the seat itself stays the server's. Unmeasured: not cut. No bound is set here.
+##
+## Also `cut` (coordinator decision D-s4-1, 2026-11-30): a seat this body's legs reach the floor from on neither take
+## ([method seat_unreached]) -- its seated feet would hang over the floor.
 func seat_cut(surface_y: float) -> bool:
+	if seat_unreached(surface_y):
+		return true
 	var bound: Array = JointAngles.ranges().get("hip_flexion", [])
 	return bound.size() == 2 and seat_flexion(surface_y) > float(bound[1])
+
+
+## This body's reach on the seat set `kind` (metres), or -1 while that set is not measured on it: the seat height
+## from which the take's own seated pose, on this body's legs, just stands the soles on the floor -- the height of
+## the body's lowest seat vertex (`SeatContact`) over its lowest sole (`GroundContact`'s support points) in the
+## take's seated loop, IK off ([method _measure_seat]). Both takes rest the feet on the floor
+## ([constant SIT_FEET_ON_FLOOR]); on a seat higher than the reach the feet hang by the difference, on a lower one the
+## foot grounding raises them (`DEP-144`, fit (c) and (d)).
+func seat_reach(kind: String) -> float:
+	_bind_seat_cache()
+	return float(_seat_reach.get(kind, -1.0))
+
+
+## Whether this body's legs reach the floor from a seat `surface_y` high on no seat set (D-s4-1): every set measured
+## and every reach below the seat. Unmeasured: false.
+func seat_unreached(surface_y: float) -> bool:
+	_bind_seat_cache()
+	if _seat_reach.size() < SIT_SETS.size():
+		return false
+	for kind: String in SIT_SETS:
+		if float(_seat_reach[kind]) < 0.0 or float(_seat_reach[kind]) >= surface_y:
+			return false
+	return true
 
 
 ## The most frames [method sit_on] waits for a hidden copy's measurement of its look before measuring itself (a copy
@@ -948,9 +984,10 @@ const PREMEASURE_WAIT_FRAMES := 2400
 func _bind_seat_cache() -> Dictionary:
 	var key := "%s@%.4f" % [_look, scale.y]
 	if not _seat_cache.has(key):
-		_seat_cache[key] = {"over": {}, "hips": {}, "grounded": {}, "flex": {}, "busy": 0}
+		_seat_cache[key] = {"over": {}, "hips": {}, "reach": {}, "grounded": {}, "flex": {}, "busy": 0}
 	var e: Dictionary = _seat_cache[key]
 	_seat_over = e["over"]
+	_seat_reach = e["reach"]
 	_seat_hips = e["hips"]
 	_seat_grounded = e["grounded"]
 	return e
@@ -968,6 +1005,8 @@ func seats_measured(heights: Array) -> bool:
 		return false
 	for h: float in heights:
 		var key := _seat_key(h)
+		if seat_unreached(h):
+			continue
 		if not (e["grounded"] as Dictionary).has(key) or not (e["flex"] as Dictionary).has(key):
 			return false
 	return true
@@ -993,6 +1032,8 @@ func premeasure(heights: Array) -> void:
 		var over: float = _seat_over.get(_seat_set, -1.0)
 		_seat_surface = h
 		_seat_over_take = over
+		if seat_unreached(h):
+			continue
 		if over > 0.0 and _feet != null:
 			over = await _measure_seat_grounded(h, over)
 		_seat_over_ik = over
@@ -1102,12 +1143,26 @@ func _set_for_hips(hips_y: float) -> String:
 	return best
 
 
-## The set for a seat surface: the hips height the body would sit at, with the seat raised by its hips-over-seat in
-## the chair set's loop (measured on this body; the stool's differs by millimetres, and the choice is between seats
-## tens of centimetres apart).
+## The set for a seat surface `surface_y` high, by this body's leg length against the seat (coordinator decision
+## D-s4-1, 2026-11-30): the set whose take sits nearest this body's hips height on this seat ([method _set_for_hips],
+## the take's seated hips height scaled by this body's own, with the chair loop's hips-over-seat), where this body's
+## reach on it ([method seat_reach]) is at least the seat -- the legs stand the feet on the floor, the foot grounding
+## raising them by the difference. Where it is not, of the other sets that reach, the one with the least to raise;
+## where none reaches, the one with the most reach (the seat is then `cut`, [method seat_unreached]). Before the sets
+## are measured on this body: by hips height alone. No world, kind or body name decides it.
 func _set_for_surface(surface_y: float) -> String:
-	var over: float = _seat_over.get("chair", 0.0)
-	return _set_for_hips(surface_y + over)
+	var near := _set_for_hips(surface_y + float(_seat_over.get("chair", 0.0)))
+	if _seat_reach.size() < SIT_SETS.size() or float(_seat_reach[near]) >= surface_y:
+		return near
+	var best := ""
+	var most := ""
+	for kind: String in SIT_SETS:
+		var r := float(_seat_reach[kind])
+		if most == "" or r > float(_seat_reach[most]):
+			most = kind
+		if r >= surface_y and (best == "" or r < float(_seat_reach[best])):
+			best = kind
+	return best if best != "" else most
 
 
 ## Measure, once per set on this body, the seated loop's hips height and hips-over-seat: the loop is started hidden
@@ -1128,6 +1183,7 @@ func _measure_seat(kind: String) -> float:
 		await get_tree().process_frame
 		_seat_hips[kind] = skeleton.get_bone_global_pose(skeleton.find_bone("Hips")).origin.y
 		_seat_over[kind] = SeatContact.hips_over_seat(self)
+		_seat_reach[kind] = _reach_now()
 		# back to standing, so a transition starts from the standing state the body was drawn in: still hidden, and
 		# with the IK still off, until the tree has written the standing pose again (two frames, as above), so
 		# neither the drawing nor the IK's carried residual keeps anything of the measured seated pose
@@ -1139,6 +1195,19 @@ func _measure_seat(kind: String) -> float:
 		_inst.visible = shown
 		_seat_phase = was
 	return _seat_over[kind]
+
+
+## The body's reach in its current (seated, unfitted) pose ([method seat_reach]): its lowest seat vertex over its
+## lowest sole, world metres; -1 where either cannot be measured.
+func _reach_now() -> float:
+	var seat := SeatContact.lowest(self)
+	if _ground == null or seat == INF:
+		return -1.0
+	var sole := _ground.lowest()
+	if sole == INF:
+		return -1.0
+	# the support points are in the floor node's frame (this node: upright, turned about the vertical only)
+	return seat - (global_transform * Vector3(0.0, sole, 0.0)).y
 
 
 ## The standing corrections stood down: seated, the contact is the seat, not the floor, and the standing posture
@@ -1301,7 +1370,9 @@ func _fit_seat() -> void:
 	# foot forward along the floor (`FootGrounding.seat_advance`)
 	if _feet:
 		_feet.seat_share = blend
-		_feet.seat_feet_on_floor = bool(SIT_FEET_ON_FLOOR.get(_seat_set, false))
+		# not where the legs reach the floor from neither set (D-s4-1, a `cut`): lowering the feet onto it there would
+		# pull the legs, and the pelvis with them, into the seat
+		_feet.seat_feet_on_floor = bool(SIT_FEET_ON_FLOOR.get(_seat_set, false)) and not seat_unreached(_seat_surface)
 	if _seat_phase in ["down", "up"] and _seat_depth > 0.0:
 		var clip := "SitDown" if _seat_phase == "down" else "StandUp"
 		var path: Array = sit_data(_seat_set).get("actions", {}).get(clip, {}).get("hips_path", [])

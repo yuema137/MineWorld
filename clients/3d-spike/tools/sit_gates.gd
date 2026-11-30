@@ -95,7 +95,7 @@ func _run() -> void:
 		await _frames_n(2)
 	var report := {"format": 1, "godot": Engine.get_version_info()["string"], "fps": FPS,
 		"ik": Human.foot_grounding, "plants": {"knee_deg": float(_args.get("plant-knee", 0.0)),
-		"lift_factor": float(_args.get("plant-lift", 1.0))}, "bodies": bodies}
+		"lift_factor": float(_args.get("plant-lift", 1.0))}, "bodies": bodies, "zone_bin_m": ZONE_BIN_M}
 	var f := FileAccess.open(out.path_join("sit.json"), FileAccess.WRITE)
 	f.store_string(JSON.stringify(report, "  "))
 	f.close()
@@ -142,10 +142,17 @@ func _sit_once(height: float, depth: float) -> Dictionary:
 	_h.global_position = Vector3.ZERO
 	_h.rotation = Vector3.ZERO
 	await _h.premeasure([height])
+	# the body's reach on each set (`Human.seat_reach`, D-s4-1): which set the seat takes, and whether the legs reach
+	var reach := {}
+	for kind: String in Human.SIT_SETS:
+		reach[kind] = snappedf(_h.seat_reach(kind), 0.0001)
+	if _h.seat_unreached(height):
+		print("sit_gates: CUT seat %.3f m: the legs reach the floor from neither set (%s)" % [height, reach])
+		return {"height_m": height, "depth_m": depth, "cut": true, "unreached": true, "reach_m": reach}
 	var flex := snappedf(_h.seat_flexion(height), 0.1)
 	if _h.seat_cut(height):
 		print("sit_gates: CUT seat %.3f m: the played clips bend the hip to %.1f deg" % [height, flex])
-		return {"height_m": height, "depth_m": depth, "cut": true, "seat_flexion_deg": flex}
+		return {"height_m": height, "depth_m": depth, "cut": true, "seat_flexion_deg": flex, "reach_m": reach}
 	_h.global_position = Vector3.ZERO
 	_h.rotation = Vector3.ZERO
 	await _frames_n(10)
@@ -166,7 +173,8 @@ func _sit_once(height: float, depth: float) -> Dictionary:
 	while _h.is_sitting():
 		await process_frame
 	_begin("")
-	return {"height_m": height, "depth_m": depth, "set": kind, "seat_flexion_deg": flex, "clips": _worst.duplicate(true)}
+	return {"height_m": height, "depth_m": depth, "set": kind, "seat_flexion_deg": flex, "reach_m": reach,
+		"clips": _worst.duplicate(true)}
 
 
 func _begin(clip: String) -> void:
@@ -226,8 +234,106 @@ func _on_updated() -> void:
 			_keep("%s_foot_mm" % side, float(low[side]) * 1000.0)
 	if _clip == "SitIdle":
 		_keep("seat_contact_mm", (SeatContact.lowest(_h) - _height) * 1000.0)
+	if _args.has("zones"):
+		_keep_zones()
 	_worst[_rec]["frames"] = int(_worst[_rec]["frames"]) + 1
 	_frame += 1
+
+
+## `--zones` (PR S34-f, coordinator decision D-s4-2, 2026-11-30): where the played clips put the hands and the feet
+## round the seat, from the skinned vertices as drawn (SliceClipContact's skinning, every frame, after every
+## modifier), in the body's own frame from its node (the pelvis point): `arm_lateral_mm`, the farthest any forearm,
+## hand or finger vertex above the seat reaches to either side; `leg_lateral_mm` and `leg_forward_mm`, the farthest
+## any shin, foot or toe vertex below the seat reaches to either side and forward. A seat furnishing's standards and
+## armrests are drawn outside these zones (`tools/presentation/.../streetscape.gd`, `sit_zones.json`).
+const ARM_BONES := ["LowerArm", "Hand", "Thumb", "Index", "Middle", "Ring", "Little"]
+const LEG_BONES := ["LowerLeg", "Foot", "Toes"]
+var _zone_skin := {}
+## The zones are also kept per band of how far forward of the pelvis point a vertex is (`arm_bins`, `leg_bins`: band
+## index -> farthest to either side, mm; band k spans k..k+1 times this), so a furnishing part is kept clear only of
+## what reaches where the part is (a standard under the seat, an armrest over it). A few centimetres: a slat's width,
+## as the clip gate's plan grid (`SliceClipContact.CELL_M`).
+const ZONE_BIN_M := SliceClipContact.CELL_M
+
+
+func _bin(key: String, bin: int, lat: float) -> void:
+	var w: Dictionary = _worst[_rec]
+	if not w.has(key):
+		w[key] = {}
+	var bins: Dictionary = w[key]
+	bins[bin] = maxf(float(bins.get(bin, 0.0)), snappedf(lat * 1000.0, 0.1))
+
+
+func _zone_kind(bone: String) -> String:
+	for b: String in ARM_BONES:
+		if bone.contains(b):
+			return "arm"
+	for b: String in LEG_BONES:
+		if bone.contains(b):
+			return "leg"
+	return ""
+
+
+func _keep_zones() -> void:
+	if _zone_skin.get("body") != _h:
+		var data := SliceClipContact._skin_data(_h)
+		var picks: Array = []
+		for s: Dictionary in data.get("surfaces", []):
+			var idx := PackedInt32Array()
+			var kind := PackedStringArray()
+			var bone_of: PackedStringArray = s["bone"]
+			for i in bone_of.size():
+				var k := _zone_kind(bone_of[i])
+				if k != "":
+					idx.append(i)
+					kind.append(k)
+			picks.append({"s": s, "idx": idx, "kind": kind})
+		_zone_skin = {"body": _h, "picks": picks}
+	var sk := _h.skeleton
+	var skg := sk.global_transform
+	var basis := _h.global_transform.basis
+	var side_axis := basis.x.normalized()
+	var fwd := basis.z.normalized()
+	var o := _h.global_position
+	var poses := {}
+	var arm_x := 0.0
+	var leg_x := 0.0
+	var leg_z := -INF
+	for pick: Dictionary in _zone_skin["picks"]:
+		var s: Dictionary = pick["s"]
+		var mats: Array[Transform3D] = []
+		for b in (s["bind_bone"] as Array).size():
+			var bone: int = s["bind_bone"][b]
+			if not poses.has(bone):
+				poses[bone] = sk.get_bone_global_pose(bone)
+			mats.append(skg * (poses[bone] as Transform3D) * (s["bind_pose"][b] as Transform3D))
+		var v: PackedVector3Array = s["v"]
+		var bi: PackedInt32Array = s["bi"]
+		var bw: PackedFloat32Array = s["bw"]
+		var per: int = s["per"]
+		var idx: PackedInt32Array = pick["idx"]
+		var kind: PackedStringArray = pick["kind"]
+		for n in idx.size():
+			var i := idx[n]
+			var p := Vector3.ZERO
+			for k in per:
+				var w := bw[i * per + k]
+				if w > 0.0:
+					p += (mats[bi[i * per + k]] * v[i]) * w
+			var rel := p - o
+			var lat := absf(rel.dot(side_axis))
+			var bin := floori(rel.dot(fwd) / ZONE_BIN_M)
+			if kind[n] == "arm" and p.y > o.y + _height:
+				arm_x = maxf(arm_x, lat)
+				_bin("arm_bins", bin, lat)
+			elif kind[n] == "leg" and p.y < o.y + _height:
+				leg_x = maxf(leg_x, lat)
+				leg_z = maxf(leg_z, rel.dot(fwd))
+				_bin("leg_bins", bin, lat)
+	_keep("arm_lateral_mm", arm_x * 1000.0)
+	_keep("leg_lateral_mm", leg_x * 1000.0)
+	if leg_z > -INF:
+		_keep("leg_forward_mm", leg_z * 1000.0)
 
 
 ## X-34f-5: in the chair `SitDown`, on the clip's middle frame, the left knee turned to `deg` past full extension

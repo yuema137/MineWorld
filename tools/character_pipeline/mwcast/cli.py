@@ -185,6 +185,11 @@ def build_parser() -> argparse.ArgumentParser:
                 help="AC-34f-6's generated variant: seeded seats",
             )
             subparser.add_argument("--write", action="store_true")
+            subparser.add_argument(
+                "--zones",
+                action="store_true",
+                help="also measure the hands' and feet's zones (with --write: sit_zones.json)",
+            )
             subparser.add_argument("--no-ik", action="store_true", help="X-34f-7: foot grounding off")
             subparser.add_argument("--plant-knee", type=float, default=0.0, metavar="DEG", help="X-34f-5")
             subparser.add_argument("--plant-lift", type=float, default=1.0, metavar="FACTOR", help="X-34f-6")
@@ -567,6 +572,8 @@ def _sit_gates(args: argparse.Namespace) -> int:
     if plants and args.write:
         print("sit-gates: a planted run is never recorded; drop --write or the plant", file=sys.stderr)
         return 2
+    if args.zones:
+        plants = [*plants, "--zones"]
     try:
         tolerances = Tolerances.load()
         report = sit_gates.run(REPO_ROOT, Path(args.out), chosen, seats, os.environ, plants)
@@ -588,6 +595,8 @@ def _sit_gates(args: argparse.Namespace) -> int:
     if args.write:
         for path in sit_gates.write(REPO_ROOT, report, chosen, tolerances):
             print(f"sit-gates: wrote {path}")
+        if args.zones:
+            print(f"sit-gates: wrote {sit_gates.write_zones(REPO_ROOT, report)}")
     return 0 if not found else 1
 
 

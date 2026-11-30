@@ -62,7 +62,8 @@ SINK = "floor.sink.foot"
 # The seated-feet row (PR S34-f session 4): seated and still on a set whose take rests the feet on the floor (the
 # client's `Human.SIT_FEET_ON_FLOOR`), no planted foot higher over it than this region's bound.
 FLOAT = "floor.float.planted"
-FEET_ON_FLOOR = ("chair",)
+# Both takes rest the feet on the floor (PR S34-f §15 session 5: 13_03's seated ankles 0.052-0.061 m).
+FEET_ON_FLOOR = ("chair", "stool")
 # The frames of `SitDown` drawn while the engine's cross-fade out of the standing loop still runs (the probe's
 # `SitDown.xfade` record; `sit_gates.gd` `XFADE`) blend the standing loop with the take. By the operator's ruling of
 # 2026-11-29 (PR S34-f §5.3, §15; PIPELINE.md §15.3) they are judged by the standing loop's own gate rows: the ground
@@ -113,8 +114,22 @@ def is_cut(seat: Mapping[str, object]) -> bool:
     neither as a pass nor as a miss, and only while the recorded flexion passes `ROM_DEG["hip_flexion"]`'s end."""
     if not seat.get("cut"):
         return False
+    if seat.get("unreached"):
+        return unreached(seat)
     flex = seat.get("seat_flexion_deg")
     return isinstance(flex, (int, float)) and float(flex) > ROM_DEG["hip_flexion"][1]
+
+
+def unreached(seat: Mapping[str, object]) -> bool:
+    """Also `cut` (coordinator decision D-s4-1, 2026-11-30; the client's `Human.seat_unreached`): the
+    body's reach on every set (`reach_m`: the seat height from which the take's seated pose, on this body,
+    just stands the soles on the floor) is below the seat -- its legs reach the floor from neither take.
+    Re-judged from the recorded reaches."""
+    reach = seat.get("reach_m")
+    if not isinstance(reach, Mapping) or not reach:
+        return False
+    height = float(cast(float, seat["height_m"]))
+    return all(isinstance(r, (int, float)) and 0.0 <= float(r) < height for r in reach.values())
 
 
 @dataclass(frozen=True)
@@ -124,6 +139,8 @@ class Cut:
     flexion_deg: float
 
     def line(self) -> str:
+        if self.flexion_deg != self.flexion_deg:  # NaN: cut because the legs do not reach
+            return f"CUT {self.body} seat {self.height_m:.3f} m: the legs reach the floor from neither set"
         return (
             f"CUT {self.body} seat {self.height_m:.3f} m: the played clips bend the hip to "
             f"{self.flexion_deg:.1f} deg (range ends at {ROM_DEG['hip_flexion'][1]:.1f})"
@@ -133,7 +150,11 @@ class Cut:
 def cuts(report: Mapping[str, object]) -> list[Cut]:
     """Every cut body/seat pair of a run, named."""
     return [
-        Cut(str(row["id"]), float(cast(float, s["height_m"])), float(cast(float, s["seat_flexion_deg"])))
+        Cut(
+            str(row["id"]),
+            float(cast(float, s["height_m"])),
+            float(cast(float, s.get("seat_flexion_deg", "nan"))),
+        )
         for row in cast(list[dict[str, object]], report["bodies"])
         for s in cast(list[dict[str, object]], row["seats"])
         if is_cut(s)
@@ -163,6 +184,10 @@ def failures(
         label = seat_label(seat)
         if seat.get("cut"):
             if not is_cut(seat):
+                if seat.get("unreached"):
+                    why = "every set's reach below the seat"
+                    out.append(Failure(body, label, "-", "recorded cut, reach", 0.0, -1, why))
+                    continue
                 flex = float(cast(float, seat.get("seat_flexion_deg", 0.0)))
                 bound = f"above {ROM_DEG['hip_flexion'][1]} (ROM_DEG)"
                 out.append(Failure(body, label, "-", "recorded cut, hip flexion", flex, -1, bound))
@@ -260,7 +285,12 @@ def table(report: Mapping[str, object]) -> str:
         for seat in cast(list[dict[str, object]], row["seats"]):
             if seat.get("cut"):
                 flex = seat.get("seat_flexion_deg")
-                lines.append(f"{row['id']}  {seat_label(seat)}  cut (hip flexion {flex} deg)")
+                why = (
+                    f"legs reach neither set, reach {seat.get('reach_m')}"
+                    if seat.get("unreached")
+                    else f"hip flexion {flex} deg"
+                )
+                lines.append(f"{row['id']}  {seat_label(seat)}  cut ({why})")
                 continue
             clips = cast(Mapping[str, Mapping[str, object]], seat["clips"])
             cells = [str(row["id"]), seat_label(seat)]
@@ -335,6 +365,86 @@ def run(
     return cast(dict[str, object], json.loads(result.read_text(encoding="utf-8")))
 
 
+# Where the played clips put the hands and the feet round a seat (PR S34-f, coordinator decision D-s4-2,
+# 2026-11-30): the probe's `--zones` records, per body, seat and clip, the farthest forearm/hand/finger vertex
+# above the seat to either side (`arm_lateral_mm`) and the farthest shin/foot/toe vertex below it to either
+# side and forward (`leg_lateral_mm`, `leg_forward_mm`), from the pelvis point. The zones file keeps, per
+# seat height, the most over every body that plays the clips there (a `cut` pair plays none); the street
+# bench's generator draws its standards and armrests outside them
+# (`tools/presentation/social_cafe/builders/streetscape.gd`).
+ZONES = "clients/3d-spike/assets/characters/sit_zones.json"
+ZONE_KEYS = {
+    "arm_lateral_mm": "arm_lateral_m",
+    "leg_lateral_mm": "leg_lateral_m",
+    "leg_forward_mm": "leg_forward_m",
+}
+
+
+def zones(report: Mapping[str, object]) -> list[dict[str, object]]:
+    """Per seat height of a `--zones` run: the most of each zone measure over the bodies and clips."""
+    by_height: dict[float, dict[str, object]] = {}
+    step = float(cast(float, report.get("zone_bin_m", 0.0)))
+    for row in cast(list[dict[str, object]], report["bodies"]):
+        for seat in cast(list[dict[str, object]], row["seats"]):
+            if seat.get("cut"):
+                continue
+            height = float(cast(float, seat["height_m"]))
+            entry = by_height.setdefault(height, {"height_m": height, "bodies": []})
+            for clip in cast(Mapping[str, Mapping[str, object]], seat.get("clips", {})).values():
+                for key, name in ZONE_KEYS.items():
+                    span = clip.get(key)
+                    if isinstance(span, list) and len(span) == 4:
+                        most = float(cast(list[float], span)[2]) / 1000.0
+                        entry[name] = round(max(float(cast(float, entry.get(name, 0.0))), most), 4)
+                for kind in ("arm", "leg"):
+                    bins = clip.get(f"{kind}_bins")
+                    if not isinstance(bins, Mapping) or step <= 0.0:
+                        continue
+                    into = cast(dict[str, float], entry.setdefault(f"{kind}_lateral_by_forward_m", {}))
+                    for k, mm in cast(Mapping[str, float], bins).items():
+                        edge = f"{int(k) * step:.2f}"
+                        into[edge] = round(max(into.get(edge, 0.0), float(mm) / 1000.0), 4)
+            cast(list[str], entry["bodies"]).append(str(row["id"]))
+    return [by_height[h] for h in sorted(by_height)]
+
+
+def write_zones(repo_root: Path, report: Mapping[str, object]) -> Path:
+    """Write the zones file from a `--zones` run (refused for a planted run, or one without zones)."""
+    plants = cast(dict[str, float], report.get("plants", {}))
+    if (
+        not report.get("ik", False)
+        or float(plants.get("knee_deg", 0.0)) != 0.0
+        or float(plants.get("lift_factor", 1.0)) != 1.0
+    ):
+        raise SitGatesError("a planted run is never recorded")
+    seats = zones(report)
+    if not seats or any(not all(n in s for n in ZONE_KEYS.values()) for s in seats):
+        raise SitGatesError("no zone records: run cast.py sit-gates --zones")
+    doc = {
+        "format": 1,
+        "about": (
+            "Where the recorded sitting clips (sit_chair_lib.glb, sit_stool_lib.glb) put the hands and the "
+            "feet round a seat, per seat height: the farthest forearm, hand or finger vertex above the seat to "
+            "either side of the pelvis point (arm_lateral_m), and the farthest shin, foot or toe vertex below "
+            "the seat to either side (leg_lateral_m) and forward (leg_forward_m), over every frame of SitDown, "
+            "SitIdle and StandUp with the fit applied, on every body that plays them there. A seat furnishing's "
+            "standards and armrests are drawn outside these zones (PR S34-f, coordinator decision D-s4-2, "
+            "2026-11-30). The same, per band of how far forward of the pelvis point a vertex is "
+            "(arm_lateral_by_forward_m, leg_lateral_by_forward_m: the band's near edge, metres, band_m wide), so a "
+            "part is kept clear only of what reaches where it stands."
+        ),
+        "measured_by": (
+            "tools/character_pipeline/cast.py sit-gates --zones --write (clients/3d-spike/tools/sit_gates.gd; "
+            f"Godot {report['godot']})"
+        ),
+        "band_m": float(cast(float, report.get("zone_bin_m", 0.0))),
+        "seats": seats,
+    }
+    path = repo_root / ZONES
+    path.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+    return path
+
+
 def write(
     repo_root: Path, report: Mapping[str, object], chosen: Sequence[ground.Body], tolerances: Tolerances
 ) -> list[Path]:
@@ -354,8 +464,14 @@ def write(
         row = rows.get(body.id)
         if row is None:
             continue
+        # the zones' per-band records go to the zones file only (`write_zones`), not into every manifest
+        seats = json.loads(json.dumps(row["seats"]))
+        for seat in seats:
+            for clip in cast(dict[str, dict[str, object]], seat.get("clips", {})).values():
+                clip.pop("arm_bins", None)
+                clip.pop("leg_bins", None)
         block = {
-            "seats": row["seats"],
+            "seats": seats,
             "rom_deg": {k: list(v) for k, v in ROM_DEG.items()},
             "seat_mm": SEAT_MM,
             "tolerances": ground.TOLERANCES,
