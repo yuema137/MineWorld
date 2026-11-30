@@ -59,6 +59,9 @@
     "states": { "kiosk": "kiosk" }
   },
   "outdoor": {
+    "square": { "width_m": 12.0, "depth_m": 12.0, "door_from_left_m": 6.0, "dressing": [
+      { "role": "prop:lime-tree", "along_m": -6.0, "in_m": 8.6 }
+    ] },
     "park": { "width_m": 20.0, "depth_m": 15.0, "door_from_left_m": 19.0, "dressing": [
       { "role": "prop:tree_a", "along_m": -4.0, "in_m": 4.0 },
       { "role": "prop:tree_c", "along_m": 3.0, "in_m": 6.5 },

@@ -292,18 +292,35 @@ Spend: $0.00 of the cap. Mutations: M-h-1, M-h-2 (none run yet). Findings: F-S33
     the `people` set already binds `furnishing.well` (to `planter`). The well's role is therefore
     `furnishing.well` in the `town` set, not `prop:well`. The lime has no furnishing (only a trunk solid), so it
     is placed as dressing.
-- **Spend ledger (per call; the next call is refused when the running total plus a worst-case round of 20 ×
-  $0.10 would pass $8.00).**
+- **Budget ruling, 2026-11-29 (operator, relayed by the coordinator), quoted:** "我给你100美元的budget，不需要限制在8美元"
+  ("I give you a US$100 budget; no need to stay within $8"). The cap is now **US$100.00 total** for generation,
+  replacing Q-S33h-1's $8.00. Spend for quality where it helps, not for its own sake.
+- **Spend ledger (per call; the next call is refused when the running total plus that round's worst case, 20 ×
+  $0.10, would pass the cap: $8.00 until 2026-11-29, then $100.00).**
 
   | # | When | Call | Result | Cost | Running total |
   | --- | --- | --- | --- | --- | --- |
   | 1–20 | 2026-11-28 | `batch recipes/lakeside_2d.yaml`, round 1 (20 candidates) | all 401 `expired_secret_key`; nothing generated | $0.00 | $0.00 |
   | 21 | 2026-11-28 | `--only prop_lakeside_well_1` (diagnosis) | 401 `expired_secret_key` | $0.00 | $0.00 |
   | 22 | 2026-11-29 | `--only prop_lakeside_well_1` (re-probe) | 401 `expired_secret_key` | $0.00 | $0.00 |
+  | 23–42 | 2026-11-29 | `batch recipes/lakeside_2d.yaml`, round 1, after the operator renewed the key (20 candidates, 1024², quality high, two style references) | 20 produced, 0 failed; sidecars `candidates/lakeside/*.provenance.yaml` | $1.54 (20 × ≈$0.077) | **$1.54** |
 
-  **Blocked:** the OpenAI key in the sourced secrets file has expired. The key was never read or printed; the
-  error text was shown with any key pattern redacted. C3 and C4 (sprites, bindings, shots) wait for the operator to
-  renew the key. Round 1 then costs ≈ $1.54 (20 × $0.077).
+  Calls 1–22 failed with an expired key (no cost); the key was never read or printed, and error text was shown with
+  any key pattern redacted. The operator renewed the key on 2026-11-29.
+- **Round 1 picks (implementer, from `candidates/lakeside/contact_sheet.png`; operator acceptance pending at the
+  contact-sheet gate):** bakery `_1` (shop window and awning), boathouse `_1`, cottage row `_3` (gate centred in the
+  wall), well `_2`, lime `_2` (rounded crown). Every candidate was usable, so no reroll was needed. They were
+  fitted by `mineworld_gen/fit.py` to `art/generated/sib_{building_bakery, building_boathouse, building_cottage_row,
+  prop_well, tree_lime}.png` at 64 px per metre. Heights are design values, approximate: bakery 9.0 m, boathouse
+  8.0, cottage row 5.0, well with its frame 2.0, lime 12.0. The bakery and the cottage row come out about 6 m wide,
+  as S33-d §5.5 gives.
+- **Bindings (C4):** the `town` set binds `facade:bakery`, `facade:boathouse`, `facade:cottages`,
+  `furnishing.well` (the world furnishing; see the bounded correction above) and `prop:lime-tree`. The square is
+  drawn outdoors (`renderer/godot.yaml` `outdoor.square`), with the lime as its dressing at the trunk's place
+  (square frame (12 000, 9 000) mm from the opening at (6 000, 400): 6.0 m along, 8.6 m in). Before this, the
+  square was drawn as a generic room (a wooden floor with interior fittings) and its well as a planter.
+- **Stills (operator review):** `~/mineworld-demos/progress/visual/s33h-lakeside-2d/{before,after}/lakeside_2d_{start,
+  lane,square}.png`.
 - **Done without spend:** the recipe (`tools/asset_generation/recipes/lakeside_2d.yaml`, dry run: 20 candidates);
   `ARC-174`; the Lakeside parity cases in `shown_parity.rs` (`lakeside_lane_one_world_two_views`, and M-h-1 as
   `lakeside_without_the_bakery_depiction_still_shows_its_doorway`). Results:
