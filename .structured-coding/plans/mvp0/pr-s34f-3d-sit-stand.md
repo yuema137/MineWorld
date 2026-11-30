@@ -356,6 +356,14 @@ In a place that discloses `sit-points`, the probe's list is the **disclosed** po
    `item.overlap.parts` in `contact_tolerances.json` fails; feet below the floor by more than
    `floor.sink.foot` fail. Bounds come from the tolerance file; none is set in code. A failure names world,
    key, body, clip, frame and the furnishing met.
+   **Amendment (operator ruling D-s6-1, 2026-11-30, verbatim: "全都同意" — approved as proposed; the coordinator's
+   reading, confirmed the same day, is the strict one):** the drawn seat's front edge and its backrest are named
+   allowed contact surfaces, like the seat surface under the pelvis. They change the classification only: a graze
+   on them within `item.overlap.parts` (2 mm) is reported as seat contact, not as a hit on other furniture. The depth
+   bound does not change: penetration deeper than `item.overlap.parts` still fails on them, so the calves 17–22.5 mm
+   into the seat's front edge and the chest 12.5 mm into the backrest still fail. They are fixed in the art
+   (the backrest's setback or recline from the measured seated chest zone; the end standards from the knee zone) and
+   in the fit (amended I-34f-7), or `cut` by a derived rule where no take clears. A bound is never widened.
 5. A place the slice does not draw is reported `SKIP <place> not drawn`, never passed.
 
 In a place that discloses none (Lakeside before S34-c2), the probe keeps S33-f's behaviour over the
@@ -2050,7 +2058,7 @@ is the coordinator's CI call.
 | AC-34f-1 other people sit and stand | `client_3d_sit_observer`: Social Café street bench and Lakeside pier, `SIT_DOWN`/`SAT`/`STAND_UP`/`STOOD` in order (sessions 8, 9) | PASS |
 | AC-34f-2 the player sits by E, stands by moving | `client_3d_sit_player`, Social Café and Market Town: drawn seated only once disclosed, eye at the head bone, 0.000 m moved before standing (sessions 8, 9) | PASS |
 | AC-34f-3 taken seat and far seat | same runs: one `sit`, `rejected target_unavailable` shown; far seat `walk-to` then `sit` | PASS |
-| AC-34f-4 `--seat` gate | items 1-3 and 5 plus the seated-feet row PASS on Social Café, Market Town and Lakeside, all in CI. The depiction tool is tested on a seeded moved-bench variant (C6). Item 4 (no clipping over the played clips) is built but not in CI | PASS for items 1-3 and 5; **item 4 pending D-s6-1**; the probe over the generated variant: NOT RUN |
+| AC-34f-4 `--seat` gate | items 1-3 and 5 plus the seated-feet row PASS on Social Café, Market Town and Lakeside, all in CI. The depiction tool is tested on a seeded moved-bench variant (C6). Item 4 (no clipping over the played clips) is built but not in CI. **Generated variant (session 10):** `sit_point_variant.py` seeds 1 and 2 of Market Town, items 1-3 and 5 PASS (345 rows each); X-S34-6 on the variant RED | PASS for items 1-3 and 5, the generated variant included; **item 4: D-s6-1 ruled strict (2026-11-30), its fixes open (§15 session 10)** |
 | AC-34f-5 (AC-S34-8) | `ac13_semantic_parity` over the two real frames (session 9) | PASS |
 | AC-34f-6 joint limits | 22 bodies 20 pass / 24 cut / 0 miss; sweeps 1-5 PASS; CC-13 in CI (session 7) | PASS |
 | AC-34f-7 VIS-POSTURE | operator test list, `docs/ACCEPTANCE.md` §7 | the operator's hand check (milestone) |
@@ -2076,3 +2084,103 @@ coordinator arranges it. A milestone CI run on the exact head is the coordinator
 - The stool take's chin-up.
 - S34-c3: sit points in the station halls.
 - After D-s6-1: item 4 into CI.
+
+**2026-11-30 (session 10): the generated variant (AC-34f-4), the D-s6-1 ruling, and the red-team review's nits.**
+Owner: Claude (Opus 5.5), continuing on `7fe918eb`. Logs and one-off scripts: `mineworld-worktrees/_scratch/s34f/s10/`.
+
+- **The generated variant (AC-34f-4's last row, items 1-3 and 5).** No generator existed (searched for a variant,
+  a seeded world copier and `--variant`; only C6's synthetic test benches and `scripts/far_field_variant.py`, which
+  is for far fields). New: `tools/presentation/sit_point_variant.py <world> <seed> <out>`. It writes a scratch copy
+  outside the repository (it refuses a path inside): `worlds/<world>` and the 3D pack. Every furnished seat group is
+  moved with its sit points by one translation drawn by `random.Random(seed)`: a table and its chairs (`ARC-332`
+  group), or a stool. A sit point belongs to the furnishing whose solid is nearest. The translation is drawn uniformly
+  from those that keep the group on the floor, and a draw is kept only if the world's load rules hold: no overlap with
+  another solid, and every standing point (sit points, doorway points, the people placed there) 260 mm from every
+  solid and from the walls (S34-b's rule as the place files state it). The furnishing lines, solids and sit points
+  move together, through world data only. The depiction rows C6's tool writes (`prop: ""`) are removed and written
+  again by C6's tool on the copy (`sit_point_depictions.py` gains `--root DIR`). S34-e's rows are drawing anchors
+  relative to their point, so a translated seat keeps its row. **What does not move: the street benches.** They are
+  baked into `social-cafe-street.glb` from the constant table in `streetscape.gd` (C6, decision 4), not drawn from
+  world data. A world-data move would leave the drawn bench behind, so the generator leaves them. Their rows come back
+  byte-equal to the committed ones, which the test checks. Moving them would need a seeded re-export of the street art.
+  That is outside this narrow task; it is recorded here as the variant's limit.
+  The test (`tools/presentation/test_sit_point_variant.py`, 3 PASS under `python3 -I`) checks: one translation per
+  group, with its points and furnishing lines; the load rules after the move; same seed, same copy, and another seed
+  gives another; and the real Market Town copy's C6 rows equal the repository's. ruff (`check`, `format --check`)
+  PASS. Like the C6 tests, it is not wired into a CI layer.
+  Moves. **Seed 1:** `seating.back` (+1861, −3881) mm, `seating.east` (−2417, −553), `seating.north` (−797, +1117),
+  `stool.1` (+2121, +399), `stool.2` (−3570, +1855), `stool.3` (+1202, +2737). **Seed 2:** `seating.back` (+1445,
+  −4415), `seating.east` (−1063, −198), `seating.north` (−3207, +869), `stool.1` (+1007, +6773), `stool.2` (−1744,
+  +7263), `stool.3` (+916, +3118). The server loaded both copies (48 entities, its load rules held).
+  Run: `run-seat.sh` hosts the copy with `target/debug/mineworld server` (as the launcher does: `--agent alice`, port
+  0, only its own PID stopped). Then `ci_godot.py slice --limit 2400 --server=… --invite=… --world-key=market-town
+  --presentation=<copy>/presentation/mineworld-default/3D --sit-points` runs through `with-slot.sh`. The client draws
+  the moved furnishings from the disclosure and the rows from the copy's pack. **Seed 1: PASS, 345 rows**, 0
+  failures, 0 places skipped, 93 seated-feet rows `CUT` by reach (509 s). **Seed 2: PASS, 345 rows**, the same counts
+  (512 s). **X-S34-6 on the variant** (`mutate_x_s34_6.py`: seed 1's copy, `window-stools.1`'s anchor 0.20 m further
+  along its displacement, on the moved stool; run with `--slice-seat-points=window-stools`): **RED**, "FAIL:
+  window-stools.1: the pelvis is not over the drawn seat with margin: +100 mm along the facing meets no seat". The
+  mutated copy was a separate copy, so the unmutated seed-1 run above is the revert. Item 4 is not run on the variant
+  (D-s6-1, below), and the variant is not in CI.
+- **D-s6-1 ruled, 2026-11-30.** The operator's words, verbatim: "全都同意" (approved as proposed). The coordinator
+  confirmed the **strict reading** the same day (recorded as §5.7 item 4's amendment). The seat's front edge and the
+  backrest are named allowed contact surfaces, but still bound by `item.overlap.parts` (2 mm). Only the
+  classification changes: a graze there is seat contact, not a hit on other furniture. So the calves (17–22.5 mm into
+  the front edge in `StandUp`), the chest (12.5 mm into the backrest) and the knees on end standards (25 mm) still
+  fail. They are to be fixed: the backrest's setback or recline from a measured seated chest zone (the way standards
+  and armrests come from the hand and foot zones), the end standards from the knee zone, and the calves through the
+  fit (amended I-34f-7), or by a derived `cut` where no take clears. A bound is never widened. **Status: not done
+  this session** (budget: the variant and the review's nits came first; see the next steps).
+- **Red-team review (`_reviews/608-20261130.md`, PASS-WITH-NITS), its three findings.**
+  1. **The cut rule was in two places (MEDIUM).** `scripts/check_cast.py` now imports `ROM_DEG` and `is_cut` from
+     `mwcast/sit_gates.py` (stdlib only). A new `tools/character_pipeline/tests/test_sit_gates_cut.py` pins both
+     directions and that check_cast's names are the same objects. Mutants planted in `is_cut` (`mutate_is_cut.py`):
+     **always-true RED** (pytest "assert not True" on an inside-the-range cut; check_cast `--self-test` "a seat cut
+     by reach should pass only…"). **Always-false RED** (pytest "assert False"; the self-test the same). Both
+     restored (no diff). While there: `mwcast/sit_gates.py` had 18 ruff E501 and 3 pyright errors that this branch
+     introduced. They are fixed with no behaviour change: the recorded `about` text is byte-equal (same md5 of the
+     joined string). After: the pipeline's ruff, `ruff format --check` and pyright (`mwcast`, `tests`, `cast.py`)
+     PASS; pytest `tools/character_pipeline/tests` **253 passed**; check_cast `--self-test` 51 PASS; check_cast
+     PASS.
+  2. **NOTICE (MEDIUM).** A third exception paragraph names `sit_chair_lib.glb`, `sit_stool_lib.glb` and their
+     sidecars. It gives CMU's acknowledgement and terms, says the MIT licence does not cover them, and points to
+     `clients/3d-spike/assets/characters/LICENSE.cmu-mocap.txt`, DEP-8 and DEP-166.
+  3. **Size: `human.gd`.** The seat logic is now `clients/3d-spike/scripts/human_seat.gd` (`class_name HumanSeat`,
+     `RefCounted`). `Human` owns one (`var seat := HumanSeat.new(self)`) and keeps one-line delegators for its public
+     seat calls (`sit`, `sit_on`, `stand`, `seat_*`, `premeasure`, `seats_measured`, `is_sitting`, `is_settling`), as
+     `foot_grounding.gd` and `joint_angles.gd` are done. The move was mechanical (`split_human.py`): the same
+     declarations, with references to the body rewritten through `h.` and `Human.`. The only hand edit renames a loop
+     variable `h` to `height` in two loops that shadowed the body. The tree building, the clip library, `SIT_SETS`,
+     `sit_data` and `_play` stay in `Human`. Callers that reached into the private seat state follow it:
+     `sit_gates.gd`, `sit_frames.gd`, `seat_measure_check.gd`, `foot_grounding.gd`'s two comments. The pose sheet's
+     copied-file list gains `human_seat.gd`.
+     **Sizes (lines, `origin/main` → now):** `human.gd` 831 → 1510 (session 9) → **897**; `human_seat.gd` **693**;
+     `check_cast.py` 849 → 1087; `slice_probe_seat.gd` 203 → 599; `tools/sit_gates.gd` 543 (new); `mwcast/sit_gates.py`
+     538 (new); `clip_contact.gd` 437 (new); `player_seat.gd` 291 (new); `station/pieces.gd` 284 → 390;
+     `slice/figures.gd` 301 → 398; `slice_link.gd` 983 → 1024 (existing debt, +41); `foot_grounding.gd` 432 → 507.
+     Checked for a natural split, none taken. `check_cast.py`'s growth is CC-13, one rule set in a script whose every
+     rule set lives in the one file; splitting out only CC-13 would break that pattern (existing-file debt growth,
+     recorded). `slice_probe_seat.gd`, both `sit_gates` files and `clip_contact.gd` are each one cohesive probe or
+     gate, under 600 lines.
+     **No behaviour change, shown on the moved code** (through `with-slot.sh`): `ci_gdparse clients/3d-spike`
+     **PASS (162 scripts)**; `--sit-points` on Social Café **PASS, 345 rows** (503 s); C4 `client_3d_sit_observer`
+     **5 passed**; C5 `client_3d_sit_player` **3 passed**; `client_sit_checks` **4 passed** (ignored included, the S34-B pose case and `seat_measure_check` among them); the 22-body sit gate
+     (`cast.py sit-gates --zones --write --out …`) **PASS, 22 bodies, 20 pass / 24 cut / 0 miss**, the committed
+     verdicts exactly. The re-recorded numbers differ from the committed records only by the real-time sampling's
+     jitter (`compare_records.py --values`): every recorded extreme within 0.9 mm (`leg_forward_mm`), angles within
+     0.1°, reaches within 0.05 mm, the zones within 0.4 mm. Only the frame index of an extreme moves. The committed
+     records are therefore kept, not re-committed. `check_cast.py` PASS on them. The pose-sheet's pytest
+     (`test_pose_sheet.py`, copied files) is in the 253 passed above.
+- Remote CI: not consulted. No server, contract, System or `clients/shared/sitting/` change.
+
+**Exact next steps (D-s6-1 fixes, in order).** (1) The allowed-surface classification in `clip_contact.gd`. A finding
+whose nearest drawn triangle is the seat's own (the owner of the face under the pelvis), ahead of the pelvis within
+G-13's band of the seat top, is named "the seat's front edge". One behind the pelvis and above that band is named "the
+backrest". No depth changes. (2) A seated chest zone in `tools/sit_gates.gd` `--zones` (spine and chest vertices
+behind the pelvis point, per seat height and band, over `SitDown` and `SitIdle`), recorded in `sit_zones.json` (22
+bodies). Then `StationPieces.bench_row` places the back behind it, or reclines it; the street art is re-exported; the
+furnished benches follow at runtime. (3) A knee zone, the same way, for `bench_layout`'s end standards. (4) The calves
+in `StandUp`: measure the front-edge clearance per body over the fit (pelvis height, feet stepped back along the floor
+before rising); where no take clears, `cut` by that measured rule. (5) Item 4 on the three worlds, then the
+`--sit-points` lines in `ci_layer.py` with `--slice-seat-clips`; X-34f-2 red, reverted; item 4 on the variant
+(`run-seat.sh <copy> <logs> --slice-seat-clips=groups`).
