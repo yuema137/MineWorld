@@ -3388,7 +3388,9 @@ presentation/settings/<setting>/
    `[3d]`), `far_field/<id>.yaml` and a copy of `SETTING.md`. The far-field file's scope is the world's id,
    and every citation ends `; setting <setting>, chosen for <id>`. The command validates what it wrote as
    `mineworld packs validate` does before it reports success, prints the setting's reach (not checked
-   against the world's layout), and refuses with exit 2, naming the cause: an unknown setting, an
+   against the world's layout; it warns, by place and with exit status unchanged, when a place's own known
+   points — its doorways and the people who start in it — span more than twice the smaller reach, a lower
+   bound that holds however the clients lay the world out; operator, Q-OC-9, 2026-11-30), and refuses with exit 2, naming the cause: an unknown setting, an
    unreadable world, an existing target without `--force`, and a world whose `settlement:` is a town (a
    setting has no slot layout for its station and landmark: write its far field by hand). `mineworld
    far-field --list` prints each setting's first `SETTING.md` line.

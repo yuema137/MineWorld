@@ -171,7 +171,77 @@ pub fn choose(request: &Request<'_>, roots: &PackRoots) -> Result<(), String> {
         "  reach      {} (not checked against the world: judge its extremes in the clients)",
         reach(setting)
     );
+    for warning in reach_warnings(&world, setting) {
+        println!("  warning    {warning}");
+    }
     Ok(())
+}
+
+/// The places whose own known points already span more than the setting's reach (the smaller of 2D and
+/// 3D): a warning each, never a refusal (Q-OC-9 as ruled 2026-11-30). A place's points are the doorways
+/// stated in its frame (its own passages' `here`, others' `there`) and the people who start in it; half the
+/// largest distance between two of them is a lower bound on the place's half-diagonal, wherever the clients
+/// lay it out, so a warning is never false. A place with fewer than two known points says nothing.
+fn reach_warnings(world: &WorldPack, setting: &Setting) -> Vec<String> {
+    let of = |template: &str| -> Option<f64> {
+        serde_json::from_str::<Value>(template)
+            .ok()?
+            .pointer("/boundary/reach_m")?
+            .as_f64()
+    };
+    let Some(reach) = of(setting.two_d)
+        .into_iter()
+        .chain(of(setting.three_d))
+        .reduce(f64::min)
+    else {
+        return Vec::new();
+    };
+    let metres = |p: &mineworld_worldpack::format::AuthoredPosition| {
+        (
+            f64::from(p.x.value()) / 1000.0,
+            f64::from(p.y.value()) / 1000.0,
+        )
+    };
+    let mut points: std::collections::BTreeMap<&str, Vec<(f64, f64)>> = Default::default();
+    for (key, place) in world.places() {
+        for passage in &place.passages {
+            if let Some(here) = &passage.here {
+                points.entry(key.as_str()).or_default().push(metres(here));
+            }
+            if let Some(there) = &passage.there {
+                points
+                    .entry(passage.to.as_str())
+                    .or_default()
+                    .push(metres(there));
+            }
+        }
+    }
+    for person in world.people().values() {
+        if let Some(location) = &person.location
+            && let Some(position) = &location.position
+        {
+            points
+                .entry(location.place.as_str())
+                .or_default()
+                .push(metres(position));
+        }
+    }
+    let mut warnings = Vec::new();
+    for (place, known) in points {
+        let span = known
+            .iter()
+            .flat_map(|a| known.iter().map(move |b| (a.0 - b.0).hypot(a.1 - b.1)))
+            .fold(0.0, f64::max);
+        if span / 2.0 > reach {
+            warnings.push(format!(
+                "the place {place} spans at least {span:.0} m between its own doorways and starting people, \
+                 so it reaches past the {} setting's reach of {reach:.0} m from any origin: its far field may \
+                 show a gap or a wall (MODULE_SPEC §6.1.1, Settings)",
+                setting.name
+            ));
+        }
+    }
+    warnings
 }
 
 /// The four files of one dimension's pack.
