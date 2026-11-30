@@ -87,6 +87,11 @@ changes are host records), `INV-TWc-1` (a hosted cadence is unchanged by a live 
 (no route names an instant or an arrival). `ARC-67`'s FX-24 remains the feasibility test; its remedy is content,
 never a controller that reads the scale.
 
+**Note, 2026-11-27 (`ARC-374`).** Item 5 is amended: `--solo` now widens **two** permissions — scales above 24, and
+the single-player advance operation (`POST /admin/advance`); the advance loop is reachable only through the second.
+World rules, authority and persistence remain one path; shared worlds never advance. The advance's lifecycle is kept
+in its own `host_operations` table beside the host journal (item 6's table and `PacingChange` are unchanged).
+
 **Note of 2026-11-29 (#602, amends item 8; item 7 unchanged).** A persisted world's host clock now starts at
 `max(world.now(), the latest host record's at)` — any record, not only `Stopped`. Defect: a pause or rescale at an
 instant the clock reached past the head (instants that fire nothing are not revisions, `ARC-25`), then a kill,

@@ -63,10 +63,20 @@ JOBS = (
     ("clients-windows", "clients"),
     ("farfield-windows", "clients"), ("speech-linux", "clients"),
     *((job, "repeat") for _, shards, _ in REPEAT_OS for job in shards),
-    # pr-s28g: the memory scale gates, 12 and 100 people for 300 days.
-    ("memory-scale-linux", "memory-scale"), ("memory-scale-mac", "memory-scale"),
-    ("memory-scale-windows", "memory-scale"),
+    # pr-s28g: the memory scale gates, 12 and 100 people for 300 days, one job per gate and OS (ARC-83 note of
+    # 2026-11-30).
+    *((f"memory-scale-{gate}-{os_name}", "memory-scale") for os_name in ("linux", "mac", "windows")
+      for gate in ("12", "100")),
 )
+# Reds whose cause is measured and recorded, waiting for a ruling. Each row still counts red (the night is RED
+# while one is); the summary names the explanation first and lists them under "Known reds". Remove an entry
+# when its ruling lands.
+KNOWN_REDS = {
+    "memory-scale-100-linux": (
+        "the 100-person gate does not fit 240 min on Linux: QS28g-2 puts all 100 seats in one home, absorbed by "
+        "one process (~3.3 h at ~3 500 facts/s); awaiting the operator's ruling (ARC-83 note of 2026-11-30)"
+    ),
+}
 TREND_NIGHTS = 14
 ISSUE_TITLE = "Nightly CI is red on main"
 VERDICTS = ("PASS", "FAIL", "INCONCLUSIVE")
@@ -241,6 +251,30 @@ class Row:
     wall: str = ""
 
 
+def artifact_dir(artifacts: Path, name: str) -> Path:
+    """Where the report job's download put artifact `name`. `download-artifact` with a pattern extracts each
+    match into `<path>/<name>/`, except when exactly one artifact matches: then it extracts that one straight
+    into `<path>/` (a single-group scratch night, run 46444219556). The flat layout is taken as `name`'s only when
+    its own verdict file (`verdict-<job>.txt`, which every nightly job uploads) lies there, so another job's
+    files are never read as this one's."""
+    folder = artifacts / name
+    job = name.removeprefix("nightly-")
+    if not folder.is_dir() and (artifacts / f"verdict-{job}.txt").is_file():
+        return artifacts
+    return folder
+
+
+def artifact_folders(artifacts: Path, prefix: str) -> list[tuple[str, Path]]:
+    """Every downloaded artifact whose name begins with `prefix`, with its folder, in either layout (see
+    `artifact_dir`): its own `<path>/<name>/`, or `<path>/` for the single artifact whose verdict lies there."""
+    found = [(path.name, path) for path in sorted(artifacts.glob(f"{prefix}*")) if path.is_dir()]
+    for verdict_file in sorted(artifacts.glob("verdict-*.txt")):
+        name = "nightly-" + verdict_file.name.removeprefix("verdict-").removesuffix(".txt")
+        if name.startswith(prefix) and not (artifacts / name).is_dir():
+            found.append((name, artifacts))
+    return found
+
+
 def read_verdict(path: Path) -> tuple[str, list[str]] | None:
     if not path.is_file():
         return None
@@ -250,14 +284,26 @@ def read_verdict(path: Path) -> tuple[str, list[str]] | None:
     return (found if found in VERDICTS else "INCONCLUSIVE"), detail
 
 
+def known_red(row: Row) -> Row:
+    """A row of KNOWN_REDS that is not green carries its explanation first. It stays red: an explained red is
+    still not a pass, and only the ruling it waits for removes it from KNOWN_REDS."""
+    if row.job in KNOWN_REDS and row.verdict not in ("PASS", "skipped"):
+        row.detail = [f"known red: {KNOWN_REDS[row.job]}", *row.detail]
+    return row
+
+
 def classify_jobs(needs: dict[str, dict[str, object]], groups: list[str], artifacts: Path) -> list[Row]:
+    return [known_red(row) for row in _classify_jobs(needs, groups, artifacts)]
+
+
+def _classify_jobs(needs: dict[str, dict[str, object]], groups: list[str], artifacts: Path) -> list[Row]:
     rows = []
     for job, group in JOBS:
         if group not in groups:
             rows.append(Row(job, group, "skipped", ["not in tonight's groups"]))
             continue
         result = str(needs.get(job, {}).get("result", "absent from needs"))
-        found = read_verdict(artifacts / f"nightly-{job}" / f"verdict-{job}.txt")
+        found = read_verdict(artifact_dir(artifacts, f"nightly-{job}") / f"verdict-{job}.txt")
         if found is None:
             rows.append(Row(job, group, "INCONCLUSIVE", [f"no verdict artifact (job result: {result})"]))
         elif result == "cancelled":
@@ -302,7 +348,11 @@ def merged_samples(parts: list[list[Sample]]) -> list[Sample]:
 def flake_section(artifacts: Path, main_samples: dict[str, Sample | None]) -> list[str]:
     lines = []
     for job, shards, main_job in REPEAT_OS:
-        paths = [path for shard in shards for path in sorted((artifacts / f"nightly-{shard}").glob("repeat*.txt"))]
+        paths = [
+            path
+            for shard in shards
+            for path in sorted(artifact_dir(artifacts, f"nightly-{shard}").glob("repeat*.txt"))
+        ]
         if not paths:
             continue
         samples = merged_samples([parse_repeat(path.read_text(encoding="utf-8")) for path in paths])
@@ -355,16 +405,22 @@ def sample_of_job(repo: str, job: dict[str, object]) -> Sample | None:
 
 def benchmark_section(artifacts: Path) -> list[str]:
     lines = ["| leg | world | run | days | seconds | ms / world-day | save |", "| --- | --- | --- | --- | --- | --- | --- |"]
-    for path in sorted(artifacts.glob("nightly-parity-long-*/timings-parity-long.json")):
+    for name, folder in artifact_folders(artifacts, "nightly-parity-long-"):
+        path = folder / "timings-parity-long.json"
+        if not path.is_file():
+            continue
         timings = json.loads(path.read_text(encoding="utf-8"))
-        leg = path.parent.name.removeprefix("nightly-")
+        leg = name.removeprefix("nightly-")
         for world, runs in sorted(timings.get("worlds", {}).items()):
             for run in runs:
                 size = f"{run['save_bytes'] / 1024**3:.2f} GiB" if run.get("save_bytes") else ""
                 lines.append(f"| {leg} | {world} | {run['run']} | {run['days']} | {run['seconds']} | "
                              f"{1000 * run['seconds'] / run['days']:.0f} | {size} |")
-    for path in sorted(artifacts.glob("nightly-stability-*/timings-stability-replay.json")):
-        leg = path.parent.name.removeprefix("nightly-")
+    for name, folder in artifact_folders(artifacts, "nightly-stability-"):
+        path = folder / "timings-stability-replay.json"
+        if not path.is_file():
+            continue
+        leg = name.removeprefix("nightly-")
         for world, run in sorted(json.loads(path.read_text(encoding="utf-8")).get("worlds", {}).items()):
             lines.append(f"| {leg} | {world} | save + replay | {run['days']} | {run['run_seconds']} + "
                          f"{run['replay_seconds']} | {1000 * run['run_seconds'] / run['days']:.0f} | "
@@ -443,6 +499,10 @@ def render_report(rows: list[Row], env: dict[str, str], main_line: str, flakes: 
     for row in rows:
         detail = "; ".join(row.detail)[:500].replace("|", "\\|")
         out.append(f"| {row.job} | {row.verdict} | {row.wall} | {detail} |")
+    known = [f"- **{row.job}** ({row.verdict}): {KNOWN_REDS[row.job]}" for row in rows
+             if row.job in KNOWN_REDS and row.verdict not in ("PASS", "skipped")]
+    if known:
+        out += ["", "### Known reds (explained, awaiting a ruling; still red)", *known]
     out += ["", f"**ci.yml's own push run for this commit:** {main_line}", "", "### Flake candidates", *flakes,
             "", "### Baseline drift", *drift, "", "### Benchmark", *bench, "", f"### Trend (last {TREND_NIGHTS} nights)",
             *trend, ""]
@@ -553,12 +613,56 @@ def self_test() -> int:
         cases.append(("MN-6 an unknown group is an error", "nonsense" in str(unmet)))
     cases += self_test_verdicts()
     cases += self_test_workflow()
+    cases += self_test_layout()
     failed = 0
     for name, good in cases:
         failed += not good
         print(f"[self-test] {'ok  ' if good else 'FAIL'} {name}")
     print(f"[self-test] {'passed' if not failed else f'FAILED: {failed} case(s)'}")
     return 0 if not failed else 1
+
+
+def self_test_layout() -> list[tuple[str, bool]]:
+    """Both layouts `download-artifact` leaves: one folder per artifact, or a single artifact flat in the root
+    (run 46444219556, where a one-group night read INCONCLUSIVE although its verdict was PASS)."""
+    timings = {"worlds": {"w": {"days": 10, "run_seconds": 5, "replay_seconds": 2, "save_bytes": 1}}}
+    with tempfile.TemporaryDirectory(prefix="mineworld-nightly-layout-") as scratch:
+        flat = Path(scratch) / "flat"
+        flat.mkdir()
+        (flat / "verdict-stability-mac.txt").write_text("verdict PASS\n", encoding="utf-8")
+        (flat / "timings-stability-replay.json").write_text(json.dumps(timings), encoding="utf-8")
+        rows = {row.job: row for row in classify_jobs({"stability-mac": {"result": "success"}}, ["stability"], flat)}
+        nested = Path(scratch) / "nested"
+        (nested / "nightly-stability-mac").mkdir(parents=True)
+        (nested / "nightly-stability-mac" / "verdict-stability-mac.txt").write_text("verdict PASS\n", encoding="utf-8")
+        nested_rows = {row.job: row for row in classify_jobs({}, ["stability"], nested)}
+        flat_bench = benchmark_section(flat)
+        # A flat repeat sample (not named after its job) is read for its own shard only: the root holds
+        # repeat-linux-1's verdict, so the other OSes' shards find nothing (#647 review).
+        repeat = Path(scratch) / "repeat"
+        repeat.mkdir()
+        (repeat / "verdict-repeat-linux-1.txt").write_text("verdict PASS\n", encoding="utf-8")
+        (repeat / "repeat.txt").write_text(
+            "run nightly-1 status 0 seconds 1.0 ran yes scratch clean\n", encoding="utf-8"
+        )
+        flakes = flake_section(repeat, {})
+        return [
+            ("a flat artifact of one kind is listed under no other prefix",
+             artifact_folders(flat, "nightly-repeat") == [] and artifact_folders(flat, "nightly-parity-long-") == []
+             and artifact_folders(flat, "nightly-stability-") == [("nightly-stability-mac", flat)]),
+            ("a flat stability artifact yields no repeat row", flake_section(flat, {}) == ["- none (no repeat group tonight)"]),
+            ("a flat repeat sample is read for its own OS",
+             any(line.startswith("- **repeat-linux**: none (1 samples") for line in flakes)),
+            ("a flat repeat sample is not read for another OS",
+             not any(line.startswith(("- **repeat-mac**", "- **repeat-windows**")) for line in flakes)),
+            ("a single artifact extracted flat is read: its verdict is PASS", rows["stability-mac"].verdict == "PASS"),
+            ("the flat artifact is not read as another job's",
+             rows["stability-linux"].verdict == "INCONCLUSIVE"
+             and "no verdict artifact" in rows["stability-linux"].detail[0]),
+            ("one folder per artifact is still read", nested_rows["stability-mac"].verdict == "PASS"),
+            ("a flat artifact's timings are named by its own leg",
+             any(line.startswith("| stability-mac | w | save + replay |") for line in flat_bench)),
+        ]
 
 
 def self_test_workflow() -> list[tuple[str, bool]]:
@@ -611,6 +715,22 @@ def self_test_verdicts() -> list[tuple[str, bool]]:
         needs = {"gate": {"result": "success"}, "stability-linux": {"result": "cancelled"},
                  "stability-mac": {"result": "success"}, "stability-windows": {"result": "failure"}}
         rows = {row.job: row for row in classify_jobs(needs, ["stability"], artifacts)}
+        scale = {row.job: row for row in classify_jobs({"memory-scale-100-linux": {"result": "cancelled"}},
+                                                        ["memory-scale"], artifacts)}
+        known_row, plain_row = scale["memory-scale-100-linux"], scale["memory-scale-100-mac"]
+        green = known_red(Row("memory-scale-100-linux", "memory-scale", "PASS", []))
+        text = render_report(list(scale.values()), {}, "", [], [], [], [], True)
+        cases += [
+            ("every known red is a job of JOBS", set(KNOWN_REDS) <= {job for job, _ in JOBS}),
+            ("a known red that is not green names its explanation first",
+             known_row.verdict == "INCONCLUSIVE" and known_row.detail[0].startswith("known red: ")),
+            ("a known red still makes the night red", red([known_row], "success")),
+            ("a known red that passes carries no note", green.detail == []),
+            ("a job that is not a known red carries no note",
+             not any(line.startswith("known red") for line in plain_row.detail)),
+            ("the summary lists the known reds",
+             "### Known reds" in text and "- **memory-scale-100-linux** (INCONCLUSIVE):" in text),
+        ]
         cases += [
             ("a job outside tonight's groups is skipped, not red",
              rows["clients-linux"].verdict == "skipped" and not red([rows["clients-linux"], rows["stability-mac"]], "success")),

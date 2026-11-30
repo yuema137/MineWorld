@@ -14,6 +14,7 @@ extends Node2D
 ## settings_menu  the shared settings menu (S20, `res://mineworld_settings`, `clients/shared/SETTINGS.md`)
 ## world_time  the world's time, date and sun (TW-e, `res://mineworld_world_time`, `WORLD_TIME.md`)
 ## host_clock  host commands and the World tab (SET-c, `res://mineworld_host`, `HOST.md`)
+## advance     the single-player night fast-forward after `sleep-until` (N2, `HOST.md` §3.7)
 ## ```
 ##
 ## Arguments (after `--`): `--server=host:port`, `--seat=key`, `--invite=TOKEN` (the server's, from
@@ -106,6 +107,9 @@ var far_field: MineWorldFarField = null
 ## The world's time between frames (TW-e), fed from the link; the HUD and the tint read it.
 var world_time := MineWorldWorldTime.new()
 var host_clock: MineWorldHostClock
+var advance: MineWorldAdvance
+## The advance message last toasted, so each is told once.
+var _advance_told := ""
 var daylight: Node
 var hosted_here := false
 ## Wall seconds left to wait for the host to stop before quitting anyway; < 0 when not closing.
@@ -340,7 +344,13 @@ func _hud() -> void:
 	host_clock = MineWorldHostClock.new()
 	add_child(host_clock)
 	host_clock.setup("http://" + String(options.get("server", "127.0.0.1:7878")))
-	settings_menu.add_tab("ui.settings.tab.world", MineWorldWorldTab.new(settings_menu, host_clock))
+	advance = MineWorldAdvance.new()
+	add_child(advance)
+	advance.setup("http://" + String(options.get("server", "127.0.0.1:7878")))
+	advance.attach(link.client)
+	advance.changed.connect(_on_advance_changed)
+	panels.stop_advance_pressed.connect(advance.cancel)
+	settings_menu.add_tab("ui.settings.tab.world", MineWorldWorldTab.new(settings_menu, host_clock, advance))
 	settings_menu.quit_requested.connect(close_game)
 	settings_menu.opened.connect(func() -> void: walker.process_mode = Node.PROCESS_MODE_DISABLED)
 	settings_menu.closed.connect(func() -> void: walker.process_mode = Node.PROCESS_MODE_INHERIT)
@@ -611,7 +621,7 @@ func _on_observed(observation: MineWorldObservation) -> void:
 	trade_panel.refresh(observation)
 	_show_prices(observation)
 	board_panel.refresh(observation)
-	panels.show_panels(readers.panels(observation))
+	panels.show_panels(_with_advance(readers.panels(observation)))
 	for late in MineWorldNeeds.lateness(observation):
 		_notice_lateness(late)
 	_tell_took_over(observation)
@@ -670,6 +680,34 @@ func _shade() -> void:
 		world.modulate = Color(0.62, 0.66, 0.82)
 	else:
 		world.modulate = Color.WHITE
+
+
+## The night's fast-forward changed (N2, `HOST.md` §3.7): each new message is told once, and the asleep
+## panel gains or loses its progress row and "Stop fast-forward". The world's time while it runs is the
+## HUD clock's, from `clock` frames; nothing here estimates it.
+func _on_advance_changed() -> void:
+	if advance.message != _advance_told:
+		_advance_told = advance.message
+		if advance.message != "" and advance.message != "ui.night.asking":
+			toasts.toast({"kind": "notice", "action_type": "", "target": null}, Words.text(advance.message))
+	if latest != null:
+		panels.show_panels(_with_advance(readers.panels(latest)))
+
+
+## The readers' panels, with the asleep panel marked while an advance runs (`panels.gd` draws its button).
+func _with_advance(built: Array) -> Array:
+	if advance == null or not advance.is_running():
+		return built
+	var out: Array = []
+	for panel: Dictionary in built:
+		if panel["component"] == "asleep":
+			panel = panel.duplicate(true)
+			var rows := PackedStringArray(panel["rows"])
+			rows.append(Words.text("ui.night.running"))
+			panel["rows"] = rows
+			panel["advancing"] = true
+		out.append(panel)
+	return out
 
 
 ## A `clock` frame: the world-time estimate and the host module re-anchor (PROTOCOL.md §5.9).

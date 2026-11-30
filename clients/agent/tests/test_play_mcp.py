@@ -282,6 +282,75 @@ async def paged_offer_of(
     raise AssertionError("the offers never ended")
 
 
+async def paged_offers_of(
+    session: ClientSession,
+    transcript: Transcript,
+    handle: str,
+    view: dict[str, Any],
+    action_type: str,
+) -> list[dict[str, Any]]:
+    """Every available offer of `action_type`, over every page of the view's offers."""
+    found: list[dict[str, Any]] = []
+    for _ in range(50):
+        found += [
+            cast(dict[str, Any], offer)
+            for offer in view["offers"]
+            if offer["action_type"] == action_type and offer["available"]
+        ]
+        pages = [page for page in view.get("more", []) if page["list"] == "offers"]
+        if not pages:
+            return found
+        view = (await call(session, transcript, "observe", {"handle": handle, "page": pages[0]}))[
+            "view"
+        ]
+    raise AssertionError("the offers never ended")
+
+
+Look = Callable[[], Awaitable[tuple[dict[str, Any], list[dict[str, Any]]]]]
+"""A fresh view and its available `talk` offers."""
+
+
+def _placed(view: dict[str, Any], ref: str) -> tuple[Any, Any]:
+    """Where the speaker and the person `ref` stand in `view` (None for a person not shown)."""
+    person = next((p for p in view["here"]["people"] if p["ref"] == ref), None)
+    return view["me"].get("position"), None if person is None else person.get("position")
+
+
+async def say_in_reach(
+    look: Look, say: Callable[[str], Awaitable[dict[str, Any]]], *, patience: float
+) -> dict[str, Any]:
+    """Say a line to the first person a fresh view offers `talk` to, and return the server's answer.
+
+    Whom is read from the live state: residents come and go round the counter, and on Linux CI the one Alice's view
+    offered had walked out of reach by the time she spoke (`rejected { too_far_away }`, run 46477653701). That
+    refusal alone re-picks, and only when a fresh view shows that someone moved: the person is no longer offered, or
+    the person or the speaker stands elsewhere. A refusal while the same person is still offered from the same
+    places is an offer the dispatch disagrees with (ARC-34: offer = dispatch), and fails with both."""
+    answered: list[dict[str, Any]] = []
+
+    async def spoke() -> bool:
+        before, talk = await look()
+        if not talk:
+            return False
+        offer = talk[0]
+        target = str(offer["target"])
+        said = await say(target)
+        answered[:] = [said]
+        outcome = said["outcome"]
+        if not (outcome["kind"] == "rejected" and outcome.get("reason") == "too_far_away"):
+            return True
+        after, still = await look()
+        offered = any(other["target"] == target for other in still)
+        if offered and _placed(after, target) == _placed(before, target):
+            raise AssertionError(
+                f"offer = dispatch (ARC-34): {offer} was refused {outcome} while still offered, nobody moved"
+            )
+        return False
+
+    await until(spoke, patience=patience, what="Alice said her line to someone")
+    return answered[-1]
+
+
 def person_ref(view: dict[str, Any], name: str) -> str | None:
     for person in view["here"]["people"]:
         if person["name"]["text"].startswith(name):
@@ -530,24 +599,20 @@ async def play(town: Server, tmp_path: Path, launch: Launch) -> None:
             )
             assert alice_join["took_over"] == "hosted", alice_join["took_over"]
             as_alice = str(alice_join["handle"])
-            talk: list[dict[str, Any]] = []
 
-            async def someone_to_talk_to() -> bool:
+            async def look() -> tuple[dict[str, Any], list[dict[str, Any]]]:
                 seen = (await call(session, transcript, "observe", {"handle": as_alice}))["view"]
-                offer = await paged_offer_of(session, transcript, as_alice, seen, "talk")
-                talk[:] = [] if offer is None else [offer]
-                return offer is not None
+                return seen, await paged_offers_of(session, transcript, as_alice, seen, "talk")
 
-            await until(someone_to_talk_to, patience=PATIENCE, what="Alice had someone to talk to")
-            answered = await call(
-                session,
-                transcript,
-                "act",
-                {
-                    "handle": as_alice,
-                    "act": {"kind": "say", "to": talk[0]["target"], "words": ALICE_LINE},
-                },
-            )
+            async def say(target: str) -> dict[str, Any]:
+                return await call(
+                    session,
+                    transcript,
+                    "act",
+                    {"handle": as_alice, "act": {"kind": "say", "to": target, "words": ALICE_LINE}},
+                )
+
+            answered = await say_in_reach(look, say, patience=PATIENCE)
             assert answered["outcome"]["kind"] == "accepted", answered["outcome"]
             await call(session, transcript, "leave", {"handle": as_alice})
         hosted = await seated(town, "alice")

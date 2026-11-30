@@ -67,6 +67,20 @@ pub fn play_in(
     steps: &Value,
     extra: &[&str],
 ) -> (ExitStatus, Vec<String>) {
+    play_env(world_key, server, seat, name, steps, extra, &[])
+}
+
+/// [`play_in`] with environment variables for the client process only — the admin token a launcher hands
+/// its client (`clients/shared/HOST.md` §6), never this test process's own environment.
+pub fn play_env(
+    world_key: &str,
+    server: SocketAddr,
+    seat: &str,
+    name: &str,
+    steps: &Value,
+    extra: &[&str],
+    environment: &[(&str, &str)],
+) -> (ExitStatus, Vec<String>) {
     let dir = mineworld_test_support::scratch!(empty name);
     let path = dir.join("steps.json");
     std::fs::write(&path, serde_json::to_string_pretty(steps).expect("JSON"))
@@ -89,6 +103,7 @@ pub fn play_in(
         .arg("--nickname=client-3d-test")
         .arg(format!("--steps={}", path.to_str().expect("a UTF-8 path")))
         .args(extra)
+        .envs(environment.iter().copied())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
