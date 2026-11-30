@@ -639,6 +639,25 @@ finished here, not discarded). S34-e has merged (#544), so §13's wait on it is 
   - ankle dorsiflexion 13.1–13.6° against CDC's 12.7.
   INCONCLUSIVE as to the take: G-13 and the feet are the fit's (C2) until shown otherwise; hip rotation and
   ankle may be the take's. No bound widened, no take edited.
+- **All 22 bodies after the repair (`dd18654b` content; `cast.py sit-gates`, default seats, 63 s): FAIL, 188
+  misses.** By class: chair `SitIdle` G-13 32; chair left hip rotation 38 (`SitIdle`, `StandUp`); chair feet
+  under the floor 57 (`SitDown` both feet, `StandUp` left); stool `StandUp` left ankle dorsiflexion 18 and right
+  foot 15; knee −1.5…(slight hyperextension) 17 over both sets; 6 others. Not recorded (`--write` withheld: a
+  failing run is not recorded; CC-13 stays unwired).
+- **Finding: the chair take's seated stretch has a crossed leg.** In `SitIdle` (114_05 356–506) and at `StandUp`'s
+  first frame the left foot is 395 mm above the floor and the left hip turned −57…−59°: the performer sits with
+  the left leg crossed. That is the take, not the conversion, and it explains the hip-rotation misses and plausibly
+  the G-13 rise (+25…+66 mm). Under §5.1 the chair `SitIdle`/`StandUp` must be picked again.
+- **X-34f-5** (`--plant-knee 20`, bob-achterberg): red, 9 misses against 8 unplanted, but the added miss is the
+  left foot −50.0 mm at `SitDown` frame 47, not the knee naming the AAOS range: the plant is applied before the
+  foot IK, which absorbs it. **INCONCLUSIVE** as the design's mutation (it must name the joint and range); the
+  plant has to act after the IK. X-34f-6/-7: NOT RUN.
+- **Next step (exact):** (1) re-pick the chair `SitIdle` and `StandUp` from a stretch with both feet on the floor
+  (check the BVH foot heights first: 114_05 841–1201, or 114_04 / 114_06), record why, rebuild, re-run two bodies;
+  (2) if the stool `StandUp` ankle (13.4–13.7° vs 12.7) persists, try 13_02/13_03, then 14_27/14_28; (3) the
+  transitions' feet −10…−37 mm and the knee −1.5° are then the fit's (C2: foot IK during `SitDown`/`StandUp`) —
+  diagnose with `--no-ik` against IK on; (4) then 22 bodies, `--sweep`, `--write`, CC-13 wiring; X-34f-5 plant
+  after the IK. Run logs: `_scratch/s34f/gates3`, `gates22`, `x5`.
 - C6 scope finding (not resolved here): S34-e (#544) already ships `sit_points/social-cafe.yaml` and
   `market-town.yaml` on main, format 2 (`seat_displacement_m`, "drawing anchors, not body-fit/contact
   acceptance (S34-f)"). C6's "write them with a committed tool" overlaps; the coordinator decides C6's scope.
