@@ -51,9 +51,9 @@ which merges `origin/main` with #580; no uncommitted change): `social-cafe-sit-p
 base; the server runs without `--town`, so no controller acts. Command, from the repository root:
 
 ```sh
-MINEWORLD_BIN=<target>/debug/mineworld uv run --locked python clients/agent/tests/fixtures/record_seats.py
+MINEWORLD_BIN=<target>/debug/mineworld uv run --locked python clients/agent/tests/fixtures/record_sit_points.py
 ```
 
 It runs `mineworld server worlds/social-cafe --listen 127.0.0.1:0` (no town): the wanderer walks to the café's
 first disclosed sit point by its `at`, stepping until the `sit` offer for it is available, and sits; then the
-visitor joins. A second server on the renamed-seats variant gives the visitor's first observation there.
+visitor joins. A second server on the renamed-sit-points variant gives the visitor's first observation there.

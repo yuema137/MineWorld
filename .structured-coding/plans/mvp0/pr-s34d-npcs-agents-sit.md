@@ -381,8 +381,10 @@ evidence in §13.
   `worlds/` whose `systems:` names `posture` (today Lakeside, Market Town, Social Café) and the renamed-sit-points variant
   of the first (Lakeside). Two MCP sessions (D-d2-5); the dated rule's "not offered" arm is
   `test_a_seat_with_no_offer_may_be_chosen`. Deviations D-d2-5 … D-d2-7.
-- [x] Validation: AC-d-7, AC-d-8 locally, twice, with a main-equivalent binary (E-d2-2): 6 passed both times;
-  CI's `real_server` job on the exact head is the gate (recorded at handoff). AC-d-9: `git diff --stat origin/main
+- [ ] Validation: AC-d-7, AC-d-8 locally, twice, with a main-equivalent binary (E-d2-2): 6 passed both times;
+  CI's `real_server` job on the exact head is the gate (recorded at handoff). **Reopened (review, 2026-11-29):**
+  E-d2-2/E-d2-3 predate the N-2 rewrite and the merge of main; this stays open until a `real_server` run on the
+  final head is recorded (E-d2-4). AC-d-9: `git diff --stat origin/main
   -- …/mcp_server.py …/player.py` empty (0 lines).
 - [x] Review: the script holds no world, place, person or seat key (worlds by `systems:`, sit points by
   `here.sit_points`, people by the names the view shows, seats of a manifest by `seats:`); every oracle is a server

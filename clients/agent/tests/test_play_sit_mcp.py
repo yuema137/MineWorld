@@ -257,7 +257,14 @@ async def play(start: Start, world: Path, tmp_path: Path) -> None:
                     for line in view["here"]["people"]
                 )
 
-            await search(b, transcript, hb, with_agent, f"with the agent ({where} at {spot})")
+            try:
+                await search(b, transcript, hb, with_agent, f"with the agent ({where} at {spot})")
+            except pytest.fail.Exception as failed:
+                now = await full(a, transcript, ha)
+                pytest.fail(
+                    f"{failed}; the agent now: {now['me']}; it sees {now['here']['people']}",
+                    pytrace=False,
+                )
 
             # Step 6's precondition: a resident is here to see the agent sit (a bounded wait, R-d-4).
             async def resident_here() -> bool:
