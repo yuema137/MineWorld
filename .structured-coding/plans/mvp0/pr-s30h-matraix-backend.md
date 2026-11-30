@@ -1223,6 +1223,23 @@ same worktree, after the previous session stopped; its uncommitted fixes were re
   verdict still read INCONCLUSIVE ("layer optional never started"), because `optional` was missing from
   `ci_layer.py`'s `NIGHTLY_LAYERS`, so the layer never wrote `artifacts/nightly/layer-optional.txt` (a defect in
   this PR's C5b wiring). Fixed by adding it. AC-h1-8 is PASS only when the final head's full run shows the verdict.
+- **Final head `82296a5c` (main merged after #636; conflicts in nightly.yml, ci_nightly.py, ci_layer.py resolved by
+  re-applying only this branch's own delta onto main's files, checked line for line).**
+  - **AC-h1-8: PASS.** Nightly run 46444219556, `optional-linux` 115.9 min. Its own verdict file reads `verdict PASS`
+    (downloaded and read: `layer-optional.txt` "started / passed in 6593 s"). The night's report row still says "no
+    verdict artifact", which is a defect in the report job, not this job's. With one artifact matched,
+    `download-artifact`'s `pattern` extracts into `reports/` itself, not `reports/nightly-<job>/` (log: "Starting
+    download of artifact to: …/reports"), so every single-group scratch night reads INCONCLUSIVE. Reported to the
+    primary for the CI lane.
+  - **Full CI (milestone dispatch) run 46444558547: FAIL, one cause in this PR.**
+    `reference::every_printed_example_decodes_and_an_unlisted_key_is_refused_as_predicted` built its in-context
+    world requiring every Entity Pack that owns the section's directories. With this pack present, that world has
+    two attributes backends, so it is refused `AmbiguousBackend`. That is the engine's rule (F-S30e-8); the test
+    was wrong. The helper now leaves out optional packs (`.optional.yaml`; it names no pack): `--test reference`
+    9/9 PASS, scan PASS. The other reds are not from this pack: python `test_play_sit_mcp` (sit points), onboarding
+    `test_the_wall_limit_kills_the_agent_and_its_children`, and removability's guide link to
+    `clients/3d-spike/PRESENTATION.md` (the 3D client is removed in that checkout). This PR touches none of their
+    files; reported to the primary.
 - **Named follow-up FU-h1-1 (R-S30-3's per-seat cap PR).** Two holder-block cases are unbounded by this PR and
   belong there, by name: (a) a world offering a second locale adds labels and texts to every holder entry (about
   18.2 KB measured by the red team with one locale, over 16 KiB); (b) mask `all` (opt-in), about 271 KB. The row in
