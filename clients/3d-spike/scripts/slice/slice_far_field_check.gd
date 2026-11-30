@@ -53,10 +53,14 @@ const SHOT_QUALITY := 0.85
 ## ff_1 alone, and only on some runs, carried that false shade: F-d2-6's "too dark tree shade", measured
 ## against such a capture. So `shots` draws every view once first (the warm-up starts those compilations),
 ## then saves each view once two consecutive frames agree to SETTLED_PSNR_DB with no pipeline compiled
-## between them, and says so if any pipeline was still compiled during the saving pass. 50 dB is below
-## JPEG q85's own noise, so a settled frame saves the same JPEG as any later one.
+## between them. It fails closed: a view that does not settle within SETTLE_MAX_FRAMES, or during whose
+## taking any pipeline compiled (a pending compilation draws the same fallback in two frames, so "agree"
+## alone could settle on it), is taken again; after SHOT_ATTEMPTS the run stops `INCONCLUSIVE` with exit
+## 3 and that view is not saved. 50 dB is below JPEG q85's own noise, so a settled frame saves the same
+## JPEG as any later one.
 const SETTLED_PSNR_DB := 50.0
 const SETTLE_MAX_FRAMES := 60
+const SHOT_ATTEMPTS := 2
 
 var probe: SliceProbe
 
@@ -131,17 +135,32 @@ func shots() -> void:
 	var before_warm := _pipeline_compilations()
 	for s in views:
 		await _render(s[1], float(s[2]), float(s[3]), "S")
-	var before := _pipeline_compilations()
-	print("[farfield] warm-up: %d pipeline compilations" % (before - before_warm))
+	print("[farfield] warm-up: %d pipeline compilations" % (_pipeline_compilations() - before_warm))
 	for s in views:
-		var img := await _settled(await _render(s[1], float(s[2]), float(s[3]), "S"), s[0])
+		var img: Image = null
+		for attempt in SHOT_ATTEMPTS:
+			var before := _pipeline_compilations()
+			img = await _settled(await _render(s[1], float(s[2]), float(s[3]), "S"), s[0])
+			var late := _pipeline_compilations() - before
+			if img != null and late == 0:
+				break
+			print("[farfield] shot %s attempt %d: %s" % [s[0], attempt + 1,
+				"not settled after %d frames" % SETTLE_MAX_FRAMES if img == null
+				else "%d pipeline compilations while it was taken" % late])
+			img = null
+		if img == null:
+			# Fail closed: a fallback frame is never saved as a regression view (#514).
+			print("INCONCLUSIVE far-field shot %s not settled in %d attempts; no shot saved for it, the run stops"
+				% [s[0], SHOT_ATTEMPTS])
+			_teardown()
+			probe.get_tree().quit(3)
+			# The quit takes effect at the end of this frame; nothing after it runs.
+			await probe.get_tree().process_frame
+			return
 		img.resize(SHOT_SAVE.x, SHOT_SAVE.y, Image.INTERPOLATE_LANCZOS)
 		var path := "%s/%s.jpg" % [dir, s[0]]
 		img.save_jpg(path, SHOT_QUALITY)
 		print("farfield shot %-22s at %s yaw %.0f pitch %.0f" % [s[0], s[1], s[2], s[3]])
-	var late := _pipeline_compilations() - before
-	if late > 0:
-		print("[farfield] %d pipeline compilations while the shots were saved: a shot may show a fallback" % late)
 	_teardown()
 
 
@@ -238,9 +257,10 @@ func _render(pos: Vector3, yaw_deg: float, pitch_deg: float, mode: String) -> Im
 
 ## The view `first` was drawn from, once it stops changing: draws on until two consecutive frames agree
 ## to SETTLED_PSNR_DB with no pipeline compiled between them (see SETTLED_PSNR_DB), at most
-## SETTLE_MAX_FRAMES more, and returns the last.
+## SETTLE_MAX_FRAMES more, and returns the last; null when it did not settle.
 func _settled(first: Image, view_id: String) -> Image:
 	var img := first
+	img.convert(Image.FORMAT_RGB8)
 	var compiled := _pipeline_compilations()
 	for i in SETTLE_MAX_FRAMES:
 		await _drawn()
@@ -254,8 +274,7 @@ func _settled(first: Image, view_id: String) -> Image:
 		if psnr >= SETTLED_PSNR_DB and quiet:
 			print("[farfield] shot %s settled after %d more frames" % [view_id, i + 1])
 			return img
-	print("[farfield] shot %s not settled after %d more frames: saved as drawn" % [view_id, SETTLE_MAX_FRAMES])
-	return img
+	return null
 
 
 ## Every render pipeline compiled so far, of all kinds (Godot's pipeline-compilation monitors).
