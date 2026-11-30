@@ -1433,3 +1433,22 @@ to the trigger (#N of the line just heard) and counts as neither source.
   **no arrival from before the join was replayed**. The remaining arrival is the visitor's re-entry when the MCP agent
   takes her seat, and the sixth is the hand-off reply. After the restart: `walked_to_the_counter: false` (she stood at
   (6000, 6250) in the café), 0 greetings, 1 consult. Ledger at most 7, so ≤ 8 with the warm-up.
+
+**Red-team check of `57a59628`: PASS** (`/Users/yuema137/mineworld-worktrees/_reviews/565-aprime-20261129.md`). Applied
+before the gate, with `origin/main` merged (`d9b9db1d`, bringing #590's `--town` fix that `price_reporter_lm` needed):
+
+- (a) Harness: the post-restart walk, when taken, targets `Run::cafe` (the café's frame), not her current place.
+- (b) `test_supervised_process` pins `consult_deadline_s = 120`, `[budgets] call_timeout_s = 120` and
+  `[retry.transport]` `fixed`, 1 attempt. One held call can then neither time out nor be retried in the test's window.
+  Under load, a timed-out attempt and a cancelled retry had each been charged (2 against 1 request). That
+  over-charges in the safe direction; the gateway is unchanged.
+- (c) Every proposal records `quoted`: each quote the answer claimed, with `resolved` (the token, or `null`) and
+  `outcome` (`resolved`, `no_line`, `ambiguous`). It is left out of a logged record when empty, so older records and
+  goldens are unchanged. Test: `test_the_record_keeps_every_claimed_quote_with_what_it_resolved_to`.
+- Deferred by instruction until after the gate (separate follow-up commit): match quotes only inside `«…»` and require
+  at least 2 words.
+
+Validation after the merge and (a)–(c): `uv sync --locked`; build; clippy `-D warnings`; `price_reporter_lm` PASS
+(2/2); Milestone D scripted PASS; correction scenario PASS; cognition suite 813 passed, 3 skipped (before (b)–(c));
+quote and choice tests 25 passed after (c); `test_supervised_process` PASS 2/2 after (b); ruff, strict pyright clean;
+gate dry runs `g8_1..4` **4/4 PASS**, no post-restart walk, 0 greetings.

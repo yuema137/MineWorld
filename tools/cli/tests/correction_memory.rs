@@ -314,9 +314,10 @@ async fn after_the_restart(
         i64::from(spot.0 - AT_THE_COUNTER.0).pow(2) + i64::from(spot.1 - AT_THE_COUNTER.1).pow(2);
     let walked = place != run.cafe || off > COUNTER_MM * COUNTER_MM;
     if walked {
+        // To the counter in the café's own frame, wherever she stands (red team 565-aprime nit).
         window
             .client
-            .walk_there(window.id, place, Some(AT_THE_COUNTER))
+            .walk_there(window.id, run.cafe, Some(AT_THE_COUNTER))
             .await;
     }
     let mut player = Player::Window {

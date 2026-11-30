@@ -64,8 +64,18 @@ model             = "{model}"
 structured_output = "none"
 
 [controller]
-consult_deadline_s = 20
+consult_deadline_s = 120
+
+[budgets]
+call_timeout_s = 120
+
+[retry.transport]
+policy = "fixed"
+parameters = {{ attempts = 1 }}
 """
+"""One held call can neither time out nor be retried inside the test's window, however loaded the machine: under
+load a timed-out attempt and a cancelled retry were each charged, 2 against the 1 request the stub saw (red team
+565-aprime §3; safe over-charging, a timing assumption of the test, not of the gateway)."""
 
 
 class _HeldModel:

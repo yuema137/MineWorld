@@ -17,7 +17,7 @@ from mineworld_sdk.wire.ids import EventId, JsonValue
 from mineworld_cognition.backend.model import Completion, Usage
 from mineworld_cognition.controller.choice import ContentFailure, SocialChoice, parse_choice
 from mineworld_cognition.controller.situation import Person, Situation
-from mineworld_cognition.controller.validate import Say, validate
+from mineworld_cognition.controller.validate import Quoted, Say, validate
 from mineworld_cognition.memory.records import Citation, EventRange
 from mineworld_cognition.memory.retrieve import MemorySection, SectionLine
 
@@ -166,3 +166,30 @@ def test_the_retired_id_form_is_malformed_not_resolved() -> None:
     assert isinstance(parsed, SocialChoice)
     outcome = validate(parsed, _situation(), _gate4())
     assert isinstance(outcome, ContentFailure) and outcome.reason == "malformed_recall"
+
+
+def test_the_record_keeps_every_claimed_quote_with_what_it_resolved_to() -> None:
+    """Red team 565-aprime §1: attribution quality is read from the decision record, claimed against resolved,
+    without re-parsing the raw answer."""
+    outcome = validate(
+        _say("my locker code is EZY-0795", "locker code is EZY-0795", "my bag is at the garage"),
+        _situation(),
+        _gate4(),
+    )
+    assert isinstance(outcome, Say)
+    assert outcome.recalls == ("[#308]",)
+    assert outcome.quoted == (
+        Quoted(quote="my locker code is EZY-0795", resolved="[#308]", outcome="resolved"),
+        Quoted(quote="locker code is EZY-0795", resolved=None, outcome="ambiguous"),
+        Quoted(quote="my bag is at the garage", resolved=None, outcome="no_line"),
+    )
+    logged = outcome.model_dump(mode="json")
+    assert logged["quoted"][1] == {
+        "quote": "locker code is EZY-0795",
+        "resolved": None,
+        "outcome": "ambiguous",
+    }
+    bare = validate(_say(), _situation(), _gate4())
+    assert isinstance(bare, Say) and "quoted" not in bare.model_dump(mode="json"), (
+        "a proposal without quotes is logged as before"
+    )

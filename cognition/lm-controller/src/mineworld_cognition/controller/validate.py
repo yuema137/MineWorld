@@ -14,6 +14,7 @@ import re
 from typing import Literal
 
 from mineworld_sdk.wire.ids import ActionTypeId, EntityId, JsonValue
+from pydantic import Field
 
 from mineworld_cognition.backend.model import CognitionModel
 from mineworld_cognition.controller.choice import WORDS_MAX_CHARS, ContentFailure, SocialChoice
@@ -25,18 +26,37 @@ CITATION = re.compile(r"\[#[^\]]*\]")
 DELIMITERS = ("<<<", ">>>")
 WORDS_MAX_BYTES = 480
 
+QuoteOutcome = Literal["resolved", "no_line", "ambiguous"]
+
+
+class Quoted(CognitionModel):
+    """One recall the model claimed (DM-20261128-4 A2'): its quote, and the token it resolved to, if any."""
+
+    quote: str
+    resolved: str | None
+    outcome: QuoteOutcome
+
+
+def _no_quotes(value: tuple[Quoted, ...]) -> bool:
+    """`quoted` is left out of a logged record when empty, so a record without quotes is written as before."""
+    return not value
+
 
 class Say(CognitionModel):
     kind: Literal["say"]
     to: EntityId
     words: str
     recalls: tuple[str, ...]
+    quoted: tuple[Quoted, ...] = Field(default=(), exclude_if=_no_quotes)
+    """Every quote the answer claimed, resolved or rejected (DM-20261128-4 A2')."""
 
 
 class Attempt(CognitionModel):
     kind: Literal["attempt"]
     offer: Offer
     recalls: tuple[str, ...]
+    quoted: tuple[Quoted, ...] = Field(default=(), exclude_if=_no_quotes)
+    """Every quote the answer claimed, resolved or rejected (DM-20261128-4 A2')."""
     amount: int | None = None
     """The amount chosen for an offer with an `up_to`; `None` takes the offer as it stands."""
 
@@ -47,6 +67,8 @@ class Go(CognitionModel):
     kind: Literal["go"]
     place: EntityId
     recalls: tuple[str, ...]
+    quoted: tuple[Quoted, ...] = Field(default=(), exclude_if=_no_quotes)
+    """Every quote the answer claimed, resolved or rejected (DM-20261128-4 A2')."""
 
 
 class Sleep(CognitionModel):
@@ -55,11 +77,15 @@ class Sleep(CognitionModel):
     kind: Literal["sleep"]
     minutes: int
     recalls: tuple[str, ...]
+    quoted: tuple[Quoted, ...] = Field(default=(), exclude_if=_no_quotes)
+    """Every quote the answer claimed, resolved or rejected (DM-20261128-4 A2')."""
 
 
 class Nothing(CognitionModel):
     kind: Literal["nothing"]
     recalls: tuple[str, ...]
+    quoted: tuple[Quoted, ...] = Field(default=(), exclude_if=_no_quotes)
+    """Every quote the answer claimed, resolved or rejected (DM-20261128-4 A2')."""
 
 
 class Fill(CognitionModel):
@@ -71,6 +97,8 @@ class Fill(CognitionModel):
     target: EntityId | None
     payload: JsonValue
     recalls: tuple[str, ...]
+    quoted: tuple[Quoted, ...] = Field(default=(), exclude_if=_no_quotes)
+    """Every quote the answer claimed, resolved or rejected (DM-20261128-4 A2')."""
 
 
 Proposal = Say | Attempt | Go | Sleep | Fill | Nothing
@@ -180,12 +208,15 @@ def _fill(choice: SocialChoice, fillables: tuple[Fillable, ...]) -> Fill | Conte
     )
 
 
-def _recalls(recalls: list[JsonValue], memory: MemorySection) -> tuple[str, ...] | ContentFailure:
-    """The recalls as the tokens of the lines they quote (DM-20261128-4 A2'), or `malformed_recall` for a shape
-    other than `{"quote": "<words>"}` (never repaired). A quote is resolved by `MemorySection.quoted`: one line
-    → that line's token; no line, or several, → the recall is rejected and left out, the answer itself stands.
-    The model's own recalls stay in the decision log's raw answer (`attempts[].text`) for audit."""
+def _recalls(
+    recalls: list[JsonValue], memory: MemorySection
+) -> tuple[tuple[str, ...], tuple[Quoted, ...]] | ContentFailure:
+    """The recalls as the tokens of the lines they quote (DM-20261128-4 A2'), with every quote the model claimed
+    and what it resolved to; or `malformed_recall` for a shape other than `{"quote": "<words>"}` (never
+    repaired). A quote is resolved by `MemorySection.quoted`: one line → that line's token; no line, or several,
+    → the recall is rejected and left out of `recalls` (kept in `quoted`), and the answer itself stands."""
     tokens: dict[str, None] = {}
+    claimed: list[Quoted] = []
     for recall in recalls:
         quote = recall.get("quote") if isinstance(recall, dict) and len(recall) == 1 else None
         if not isinstance(quote, str) or not quote.strip():
@@ -196,8 +227,14 @@ def _recalls(recalls: list[JsonValue], memory: MemorySection) -> tuple[str, ...]
         found = memory.quoted(quote)
         if len(found) == 1:
             tokens.setdefault(found[0], None)
-    return tuple(tokens)
+            claimed.append(Quoted(quote=quote, resolved=found[0], outcome="resolved"))
+        else:
+            outcome: QuoteOutcome = "no_line" if not found else "ambiguous"
+            claimed.append(Quoted(quote=quote, resolved=None, outcome=outcome))
+    return tuple(tokens), tuple(claimed)
 
 
-def _with_recalls(proposal: Proposal, recalls: tuple[str, ...]) -> Proposal:
-    return proposal.model_copy(update={"recalls": recalls})
+def _with_recalls(
+    proposal: Proposal, recalls: tuple[tuple[str, ...], tuple[Quoted, ...]]
+) -> Proposal:
+    return proposal.model_copy(update={"recalls": recalls[0], "quoted": recalls[1]})

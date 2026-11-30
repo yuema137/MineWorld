@@ -25,7 +25,7 @@ from mineworld_cognition.controller.intent import SemanticFailure, build
 from mineworld_cognition.controller.persona import Persona
 from mineworld_cognition.controller.prompt import Replan, Trigger, build_request, sampling_seed
 from mineworld_cognition.controller.situation import Offer, Person, Situation
-from mineworld_cognition.controller.validate import Attempt, Nothing, Say, validate
+from mineworld_cognition.controller.validate import Attempt, Nothing, Quoted, Say, validate
 from mineworld_cognition.memory.records import Citation
 from mineworld_cognition.memory.retrieve import MemorySection, SectionLine
 
@@ -143,7 +143,13 @@ def test_valid_answers_become_proposals_with_ids_not_labels() -> None:
         situation,
         memory,
     )
-    assert say == Say(kind="say", to=BOB, words="hello", recalls=("[#1890]",))
+    assert say == Say(
+        kind="say",
+        to=BOB,
+        words="hello",
+        recalls=("[#1890]",),
+        quoted=(Quoted(quote="Bob said hello", resolved="[#1890]", outcome="resolved"),),
+    )
     attempt = validate(_choice(_answer(act="attempt", offer=1)), situation, memory)
     assert isinstance(attempt, Attempt) and attempt.offer.number == 1
     nothing = validate(_choice(_answer()), situation, memory)
