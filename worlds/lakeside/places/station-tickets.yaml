@@ -3,6 +3,9 @@
 # 600 mm counter on its far wall: 42 points, 37 needed; Q-S29a-6). Its door is 0.4 m inside its south edge
 # (Q-S33e-3). Shut: no shop is declared here, so nothing is sold and nothing pretends to be.
 
+# What people call it (`naming`, `ARC-363`).
+name: Halt Ticket Window
+
 tags:
   - station
   - ticket-office

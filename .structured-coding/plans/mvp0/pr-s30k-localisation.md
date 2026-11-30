@@ -774,6 +774,10 @@ touched crates; `ruff` and `pyright` on the touched Python packages; heavy jobs 
   and attributes. Whichever PR lands second reuses the first's.
 - **R-S30i-k-1 (S30-i).** A told attribute ("I'm a night owl") is speech, in the speaker's words; it is not re-rendered
   in the listener's locale.
+- **R-S30i-k-2 (S30-i; added 2026-11-28 after the #580 red-team review).** S30-k1 implements the disclosed block
+  as **schema 3** (`texts`, holder-only `labels`, block `words`). S30-i, frozen with its own "schema 3" (`tellable`),
+  lands after and therefore uses **schema 4**, a superset of k1's schema 3 that adds the holder-only `tellable`; its
+  three readers and the composition golden move from 3 to 4. A bounded correction note is dated in S30-i's design.
 - **R-S30e-k-1 (S30-e owner).** "1 children" (F-S30k-6) is an English data defect; fix the phrase or record it.
 
 ## 12. Edits to parent documents (owner: the primary session)
@@ -876,17 +880,17 @@ Bounded decisions recorded here, not asked: D-k-1 (readers select, §5.6), D-k-2
 
 | Commit | SHA | Implementation | Validation | Review |
 | --- | --- | --- | --- | --- |
-| C0 | | [ ] | [ ] | [ ] |
-| C1 | | [ ] | [ ] | [ ] |
-| C2 | | [ ] | [ ] | [ ] |
-| C3 | | [ ] | [ ] | [ ] |
-| C4 | | [ ] | [ ] | [ ] |
-| C5 | | [ ] | [ ] | [ ] |
-| C6 | | [ ] | [ ] | [ ] |
-| C7 | | [ ] | [ ] | [ ] |
-| C8 | | [ ] | [ ] | [ ] |
-| C9 | | [ ] | [ ] | [ ] |
-| C10 | | [ ] | [ ] | [ ] |
+| C0 | (this commit) | [x] base recorded | [x] doc checks PASS | [x] rulings applied (all as recommended) |
+| C1 | git log | [x] | [x] PASS (lib) | [ ] independent review pending |
+| C2 | git log | [x] | [x] PASS (lib, `attributes`); AC-k-9 measured | [ ] independent review pending |
+| C3 | git log | [x] | [x] PASS (`sdk`, `worldpack`, `attributes`, `employment`, `notices`, `attributes_seam`) | [ ] independent review pending |
+| C4 | git log | [x] | [x] PASS (`attributes_labels`, 7 tests) | [ ] independent review pending |
+| C5 | git log | [x] | [x] PASS (pytest 36, ruff, pyright) | [ ] independent review pending |
+| C6 | git log | [x] | [x] PASS (pytest 64 + 43, ruff, pyright) | [ ] independent review pending |
+| C7 | git log | [x] | [x] PASS: `attributes_check.gd` (all pass), `ci_gdparse.py` (3 projects), `client_2d_attributes` 2/2 (en + zh_Hans) | [ ] independent review pending |
+| C8 | git log | [x] oracles for zh_Hans and fr (world 1) and en/zh_Hans/fr (world 2); scan; fact equality | [x] PASS (`attributes_consumers` 5, `attributes_labels` 7, `attribute_labels` 1, `client_2d_attributes` 2) | [ ] independent review pending |
+| C9 | git log | [x] MODULE_SPEC §2 row, §4.1 Rendering and Disclosure notes; ARC-129; notes in ARC-70, ARC-121, ARC-122; index; `sdk/python/README.md` | [x] `ci_layer.py docs` PASS; `check_decision_ids.py` PASS (265 ids) | [ ] independent review pending |
+| C10 | git log | [x] pushed; PR #580 ready for review | [ ] CI `fast` on the exact head (remote; not a local pass) | [x] deviations recorded below |
 | D0 | | [ ] | [ ] | [ ] |
 | D1 | | [ ] | [ ] | [ ] |
 | D2 | | [ ] | [ ] | [ ] |
@@ -895,16 +899,81 @@ Bounded decisions recorded here, not asked: D-k-1 (readers select, §5.6), D-k-2
 
 ### Evidence
 
-(empty)
+- **C0 (S30-k1, 2026-10-27).** Base `origin/main @ 315a50a9` (#513). §15 ruled as recommended (header). PDN: only
+  its design merged (#499), no `Locale` in code, so C1 adds it to `mineworld-authoring`. S31-b2: design only;
+  the one caller of `disclose_owned` is `systems/employment/src/system.rs` `discloses`. Anchors A-k-1 … A-k-24
+  re-read; the cited files hold the cited facts (line numbers drifted by a few lines only; no fact moved).
+  `python3 scripts/check_doc_headings.py` → PASS (254 sections, none duplicated);
+  `python3 scripts/check_decision_ids.py` → PASS (257 ids, index current).
+- **C1–C8 (S30-k1, resumed 2026-11-27/28, worktree `impl-s30k1-2`, branch `mvp0/pr-s30k1-labels`, base
+  `origin/main @ bdb83457`).** The 2026-10-27 work was preserved as a WIP commit and rebased; the semantic commits
+  regroup it by plan commit. Local results, one command each (R-LOAD-1, no workspace run):
+  `cargo test -p mineworld-authoring --lib`, `-p mineworld-attributes-model`, `-p mineworld-attributes`,
+  `-p mineworld-employment`, `-p mineworld-notices`, `-p mineworld-sdk --lib`, `-p mineworld-worldpack --lib`,
+  `-p mineworld-cli --test attributes --test attributes_consumers --test client_2d_attributes --test attributes_builtin
+  --test attributes_labels`, `-p mineworld-acceptance --test attributes_seam --test newcomers_refusals --test
+  attribute_labels --test attribute_consumers` → all PASS. Python: `sdk/python` 36 PASS; `cognition/lm-controller`
+  (attributes, config, memory_render, choice, record_replay) 64 PASS; `clients/agent` (info, view) 43 PASS; ruff and
+  pyright clean. `cargo fmt --all --check` PASS; clippy on touched crates recorded in the PR. Godot checks NOT RUN
+  locally (CI).
+- AC-k-6 fact half: `labels_never_reach_a_fact_and_a_label_edit_resumes_without_drift` — `labels-elsewhere` with and
+  without `labels/` gives equal facts, journal and sealed blocks at day 1 and after a resume to day 2 following a
+  label edit; `show` then serves the edited words.
 
 ### Sizes (AC-k-9)
 
-(empty)
+Measured by `attributes_consumers::bobs_view_of_alice_stays_under_2048_bytes_with_locales_offered` (`--nocapture`), the `traits` payload JSON on world 1 (`attributes-consumers`): without label files (schema 3, no locale; schema 2 differs only in the schema digit) Bob's view of Alice **1 328 B**, Alice's own block **2 692 B**; with zh_Hans and fr offered **1 759 B** and **3 434 B**. Under 2 048 B; the test asserts the bound. The 93-attribute fixture with a full zh_Hans pack is re-measured in S30-k2 (D3), since no full pack exists before it.
 
 ### Mutations
 
-(empty)
+- M-k-9: `const _PLANTED := "zh_Hans"` appended to `clients/2d/scripts/hud/readers.gd` → `attribute_labels` FAIL
+  naming `readers.gd:424`; restored from copy, `cmp` equal, PASS.
+- M-k-2 (labels inserted for every view) → `world_one_reads_in_zh_hans_and_fr_as_its_oracles_say` FAIL (no `labels` in Bob's view); restored, `cmp`, PASS.
+- M-k-3 (a missing category word falls back to the slug) → the model crate's lib tests stayed green (40 PASS: a gap in its unit cases), `world_one_reads_in_zh_hans_and_fr_as_its_oracles_say` FAIL (`grey hair` no longer English, whole); restored, `cmp`, PASS.
+- M-k-4 (`provider_in` ignores the contexts) → both locale tests of `attributes_consumers` FAIL; restored, `cmp`, PASS.
+- M-k-5 (a missing band not listed) → `labels::tests::what_a_locale_lacks_is_listed_piece_by_piece` FAIL; restored, `cmp`, PASS.
+- M-k-6 (Python: `zh_CN` not mapped to the one same-language locale) → `test_every_golden_case_merges_composes_and_lists_as_written[locales]` FAIL; restored, `cmp`, PASS.
+- M-k-7 (the seat override's `locale` dropped in `controller_for`) → `test_a_seat_reads_attributes_in_its_own_locale_typed_either_way` FAIL; restored, `cmp`, PASS.
+- M-k-8 (`tr()` around the glance in `attributes.gd`) → `attribute_labels` FAIL at `clients/protocol/mineworld/attributes.gd:232` and its `clients/2d/mineworld` link; restored, `cmp`, PASS.
+- M-k-1 (labels in `Projection`) and M-k-10 (a reader preferring observer-view labels): not run. M-k-1 has no one-line plant (it needs a type change to `Projection`); its property is held by the fact-equality test, which compares facts, journal and sealed blocks with and without label files. M-k-10's property is held by M-k-2's test: no observer view carries `labels`, so no reader can prefer them.
 
 ### Deviations and findings
 
-(empty)
+- The fact-equality half of AC-k-6 lives in `tools/cli/tests/attributes_labels.rs` (it needs the real binary and a
+  save), not in `tests/acceptance/tests/attribute_labels.rs`, which holds the I-k-4 / I-k-8 scan. Bounded; same
+  evidence.
+- The scan treats comments and Python docstrings as documentation: `clients/agent/.../disclosed.py` quotes the
+  operator's Chinese principle in its docstring (pre-existing, not attribute text).
+- World 2's oracle is one file, `labels-elsewhere.expected.json`, keyed by locale (glances and the selection rule),
+  not three `expected.<locale>.json` files. Every oracle was hand-written before its test ran; all matched the code
+  on the first run except needles of the absence list that were substrings of allowed texts (`身高` in `中等身高`),
+  removed from the oracle. The 2D zh_Hans case runs; fr is not a client UI language, so the 2D client has no fr
+  case. The 3D probe has no locale argument in this PR: its inspect panel uses the shared module, covered by
+  `attributes_check.gd` and `client_2d_attributes`.
+- **Red-team review of #580 @ `9b1d39bd` (`_reviews/pr580.md`, BLOCK on records; dispositions 2026-11-28):**
+  - (1, HIGH) `docs/reference/cli.md` regenerated for `attributes show/check --locale`;
+    `cargo test -p mineworld-cli --test reference` PASS.
+  - (2) Schema collision with frozen S30-i: recorded as §11 R-S30i-k-2 and a dated correction in
+    `pr-s30i-learnable-attributes.md` §5.5 (S30-i becomes schema 4).
+  - (4) `Labels::checked` (~155 lines) refactored: the per-field checks moved into `FieldCheck`
+    (`refuse`, `declaration`, `apply`, `word_value`, `check_bands`), and `checked` is now a ~45-line driver. The
+    refusal texts and the order of checks are unchanged; `-p mineworld-attributes-model --lib` PASS.
+  - (5) **Bounded API deviation from §5.9:** readers do not take `locale` per call (`compose(…, locale, words)`).
+    A `Reading` is chosen once per block: Rust `Disclosed::reading` with `compose_in`, `inspect_in` and `sheet_in`;
+    Python `Disclosed.reading` / `reading(wanted, offered)` passed to `compose`, `inspect` and `sheet`; GDScript
+    `reading` / `reading_of`. The §5.6 rule is the same, applied once. Parity is held by the golden's `locales`
+    case in all three readers. English calls are unchanged.
+  - (6) **Scope of the I-k-4 scan, accepted reading:** `attribute_labels` scans the attribute modules
+    (`authoring/attributes/src`, `systems/attributes/src`), every reader file whose name holds `attribute` or
+    `disclosed` (SDK, cognition, agent, protocol module), and both clients' attribute panels. It skips comments and
+    Python docstrings. It does not scan every `src/`, `scripts/` and `mineworld/` file: help strings
+    (`config.py` `locale` description, the agent's `--locale` help, the CLI's doc comment) name `zh_Hans` as a typed
+    example, not as logic, and the client UI catalogs legitimately hold locale names.
+  - (3, 7, 8) Follow-ups for S30-k2: resume of a bare save with `labels/` added, read through a seated client; the
+    refusal line prefix taken from the first file that wrote the id; `check --locale zh_CN` says `not offered` while
+    readers select zh_Hans (document it in `--help`). AC-k-9 is re-measured with the full pack as a k2 gate.
+  - Overlap with #583 (MatrAIx backend): textual conflicts in `authoring/attributes/src/{context.rs, declaration.rs}`
+    and `systems/attributes/src/data.rs`, all additive (labels beside mappings); resolve by keeping both.
+    R-S30h-k-1 becomes live once both land.
+- Remaining before merge: independent review (routed by the primary) and CI `fast` on the exact head.
+

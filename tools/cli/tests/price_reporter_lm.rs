@@ -3,7 +3,7 @@
 //!
 //! ```text
 //! arm D   mineworld run <W6> --headless --seed 7 --days 2 --save D --decisions <clerk on price-reporter>
-//! arm L   mineworld server <W6> --save L --solo --time-scale 1440 --decisions <clerk on lm, fallback
+//! arm L   mineworld server <W6> --save L --solo --time-scale 1440 --town --decisions <clerk on lm, fallback
 //!         price-reporter>; tests/price_reporter_cognition.py holds the clerk's seat (the shipped controller,
 //!         a scripted model); a protocol client on the visitor's seat buys bread three times beside the clerk;
 //!         the clerk's first LM notice is waited for (≤ 150 s wall), then both processes are killed
@@ -315,6 +315,9 @@ async fn same_kind_of_notice(clerk: Clerk) {
         TIME_SCALE,
         "--cadence",
         CADENCE,
+        // `--decisions` chooses how in-server seats decide, so the server refuses it without `--town`
+        // (QDLa-1, `check_decision_flags`); arm D's `run` drives every seat the same way.
+        "--town",
         "--decisions",
         lm.to_str().expect("UTF-8"),
     ])

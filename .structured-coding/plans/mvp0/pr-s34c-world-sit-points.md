@@ -388,6 +388,11 @@ ruled with S34-c3's freeze) widen S34-c2. Every prerequisite is merged: S33-b #3
   - **Known, not this PR's:** the halt's `bench.platform` rows (facing 0 in the waiting room, 90 000 on the
     platform) draw the backed `bench` sprite across their footprints on main already. They need a reverse
     view of the backed bench, which is art for the S34-e/S34-f lanes; recorded as a follow-up.
+    **Resolved 2026-11-28** (`fix/s34-bench-reverse-and-reseat`): `bench.platform` binds `bench_backed`
+    (`bench.svg`, `front_md` 0) with a derived reverse (`s34-followups-evidence/backed_reverse.py`). The
+    mirrored view of a `front_md` sprite now faces 270 000 − front: the old 90 000 − front was 180° off,
+    which `bench_backless` (its own reverse) could not show. Stills: `s34-followups-evidence/`
+    (halt, platform). Café: only HUD pixels differ (`cafe-2d-diff.txt`).
   - *Validation* (head working tree, Godot 4.7): all PASS.
     - `cargo test -p mineworld-cli --test client_2d_station --test furnishings --test client_sit_checks
       --test client_sit_rule -- --include-ignored`: 5 + 5 + 3 + 3 passed. `r3_lakeside` drives the 2D

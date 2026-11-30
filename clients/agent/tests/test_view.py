@@ -107,6 +107,30 @@ def test_exits_are_movement_s_passages(name: str) -> None:
     assert view.me.place is not None and view.me.place.ref == view.me.position.place  # type: ignore[union-attr]
 
 
+def test_a_named_place_and_the_names_over_its_doorways_are_shown() -> None:
+    """ARC-363: my place's `display-name` and the naming pack's `door-names` name the place lines; a doorway
+    the world names nowhere, and every place of the recorded (unnamed) street, stay unnamed."""
+    assert whole("market-town-street").me.place.name is None  # type: ignore[union-attr]
+    assert all(line.leads_to.name is None for line in whole("market-town-street").here.exits)
+    value = raw("market-town-street")
+    here = value["self_location"]["place"]["entity"]
+    street = entity(value, here)
+    passages = component(street, "passages")["leads_to"]
+    first, rest = passages[0]["to"], passages[1:]
+    street["components"] += [
+        {"entity": here, "component_type": "display-name", "schema_version": 1,
+         "payload": {"name": "Test Street", "forms": {"zh_Hans": "测试街"}}},
+        {"entity": here, "component_type": "door-names", "schema_version": 1,
+         "payload": {"leads_to": [{"to": first, "name": "Test Kettle"}]}},
+    ]  # fmt: skip
+    view = view_of(render(decoded(value), RefTable(), 1, True), MOMENT, INBOX, CAPS)
+    assert view.me.place is not None and view.me.place.name is not None
+    assert (view.me.place.name.text, view.me.place.name.kind) == ("Test Street", "name")
+    named = view.here.exits[0].leads_to.name
+    assert named is not None and named.text == "Test Kettle"
+    assert [line.leads_to.name for line in view.here.exits[1:]] == [None] * len(rest)
+
+
 def test_my_own_walk_is_shown() -> None:
     value = raw("market-town-walking")
     walking = component(entity(value, value["observer"]), "walking")

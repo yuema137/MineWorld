@@ -337,6 +337,14 @@ position in the list, never by looking one up by type and target (`docs/DECISION
   "payload": { "bell": "low" } }
 ```
 
+A component record's payload is its owning pack's, specified with that pack
+(`docs/MODULE_SPEC.md`). Two records name places: `naming`'s `display-name` about the place the observer
+stands in, `{ "name": …, "forms": { "zh_Hans": … } }`, and `naming`'s `door-names` about the same place,
+the name over each doorway, `{ "leads_to": [ { "to": <PlaceId>, "name": …, "forms": { … } } ] }`; `forms`
+is absent when the world's author wrote none, and a client only selects among the forms written, never
+translating (`docs/DECISIONS.md` `ARC-363`, `ARC-70`). Both reach exactly the observers who see the place's
+tags: its own record, and `passages`' `to_tags`.
+
 `seq` counts frames on this connection, from 1. It exists because `Observation.at` is a `WorldTime`
 in whole seconds, so several frames of a 10 Hz stream carry the same instant and could not otherwise
 be ordered (`spike/FINDINGS.md` F7). A client should treat a lower `seq` as stale. A gap in `seq`
@@ -934,8 +942,9 @@ resuming continues it from that instant (§5.9).
 Pacing changes — pause, resume, rescale — are **host records**, not facts: each is written to the save's
 host journal (`ARC-69` item 6), a table of its own that the input journal, the facts and the snapshots never
 reference. A save that is never hosted has no such table, and `verify` never re-executes it (`ARC-25`).
-Because the record carries the world's instant, a restarted world resumes its clock from the last stop
-rather than from its last revision (`ARC-69` item 8).
+Because the record carries the world's instant, a restarted world resumes its clock no earlier than its latest
+host record — the last stop, or a pause or rescale made after it — rather than from its last revision (`ARC-69`
+item 8, as amended for #602), so the journal's instants never decrease.
 
 A pause is not persisted: a server restarted while paused starts running (the world did not age while
 no process hosted it). A kicked player may rejoin at once with the invite: there is no ban without

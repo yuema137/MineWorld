@@ -132,6 +132,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-125](ARC-125.md) | Apparent descriptors are perceivable attributes; `look` stays opaque (amends `ARC-91` item 3) |
 | [ARC-126](ARC-126.md) | Person-generation backends and masks are data; the MineWorld backend is the default; a backend runs no code |
 | [ARC-128](ARC-128.md) | Runtime sampling for predeclared people admitted later |
+| [ARC-129](ARC-129.md) | Attribute localisation: label packs are presentation data, the server renders every offered locale, readers select |
 | [ARC-138](ARC-138.md) | Route B: a modular character is a Meshy base-layer body, a hidden `hm08` fitting template registered to it, and separately generated parts |
 | [ARC-140](ARC-140.md) | The runtime garment format: a neutral-rest mesh plus a `.mhclo`-style binding to the `hm08` template, fitted at load (format part) |
 | [ARC-141](ARC-141.md) | The S26 gates restated per assembled outfit, the wardrobe gates W-1…W-12 and the no-stock scan V-1 |
@@ -190,6 +191,8 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-350](ARC-350.md) | Offers are ordered by the category each pack declares for its actions |
 | [ARC-360](ARC-360.md) | Putting things down, seeing shelves, keeping shifts |
 | [ARC-361](ARC-361.md) | Nobody trapped in a pocket or a doorway, and chance purchases within a budget |
+| [ARC-362](ARC-362.md) | The onboarding cold-start check: a clean runner, the guide in cold-start mode, the bundle check |
+| [ARC-363](ARC-363.md) | Places have display names, authored in the World Pack and localisable |
 | [ARC-364](ARC-364.md) | A shop sells only inside its authored daily hours |
 | [ARC-370](ARC-370.md) | Food energy is a kcal reserve variant of `needs`' one hunger state; invalid authored genesis is a domain-neutral kernel error; a new save is created only after a valid genesis |
 | [ARC-371](ARC-371.md) | A world states the time of day it begins (`world.yaml` `begins:`) |
