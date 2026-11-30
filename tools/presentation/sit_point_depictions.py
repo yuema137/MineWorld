@@ -25,7 +25,7 @@ the `--seat` gate's item 1. This tool adds the missing rows, measured the same w
 Every number is world data, the depiction, the drawn mesh, or a bound the gate already uses; the tool names no
 world, place, key or model. Rows already in the file are kept unchanged (S34-e's measured anchors).
 
-    python3 -I tools/presentation/sit_point_depictions.py <world> [--write]
+    python3 -I tools/presentation/sit_point_depictions.py <world> [--write] [--root DIR]
 
 Without `--write` it prints the rows it would add. Standard library only.
 """
@@ -398,9 +398,20 @@ def fill(world: str, write: bool) -> int:
 
 
 def main(argv: list[str]) -> int:
+    """`--root DIR`: read the world and the pack from a tree laid out as the repository (`worlds/<world>`,
+    `presentation/mineworld-default/3D`) -- a generated variant's scratch copy (`sit_point_variant.py`); the 3D
+    client's library models are still read from this repository."""
+    global ROOT, PACK
     if not argv or argv[0].startswith("-"):
         print(__doc__)
         return 2
+    if "--root" in argv[1:]:
+        at = argv.index("--root", 1)
+        if at + 1 >= len(argv):
+            print("--root needs a directory")
+            return 2
+        ROOT = Path(argv[at + 1]).resolve()
+        PACK = ROOT / "presentation" / "mineworld-default" / "3D"
     return fill(argv[0], "--write" in argv[1:])
 
 
