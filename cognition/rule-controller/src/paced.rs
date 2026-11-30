@@ -347,8 +347,12 @@ impl PacedRuleController {
             return social;
         }
         // Staying where my day keeps me: sit where the world lets me, or walk to a free seat
-        // (`rest.rs`, S34-d1). No sit point disclosed and no `sit` offered, no draw is taken.
-        if let Some(decided) = rest::band(observation, &draw, mine.is_none() || at_agenda) {
+        // (`rest.rs`, S34-d1). No sit point disclosed and no `sit` offered, no draw is taken. Never while
+        // part of an activity, as no doorway is then (below): a member's consult stays with the
+        // activity's talk and walks, so the band neither takes its draw nor sends it to a seat
+        // (AC-FAD-1; bounded correction D-d1-4).
+        let staying = !member && (mine.is_none() || at_agenda);
+        if let Some(decided) = rest::band(observation, &draw, staying) {
             return decided;
         }
         // What the world offers complete — an action of a pack this controller was never compiled
