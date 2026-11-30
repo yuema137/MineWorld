@@ -29,7 +29,14 @@ N2-I14, and the N2 binary still refuses it by the drift on `sleep`.
 (bodies v10) and #639 (the rest band leaves activity members alone) moved every resident's day after the 2026-11-28
 recording, so the golden failed (day 1 revision 3395 / facts 4775 recorded, 3625 / 5074 printed). Since no binary
 without `sleep-until` exists on main any more, the base is now **this commit's own build with the `sleep-until` offer
-withheld**: `systems/sleep/src/offer.rs` `offered()` returning `vec![sleep]` instead of `vec![sleep, until]` (a local,
-uncommitted build), then `mineworld run worlds/market-town --headless --seed 7 --days 2 --save <dir>`, its stdout
-with the three lines named above removed. The same run of the unmodified build printed the identical 85 compared
-lines (N2-I1b holds on `73730c9d`: offering `sleep-until` changes no decision); its sha256 is the one in the table.
+withheld** (a local, uncommitted build), then `mineworld run worlds/market-town --headless --seed 7 --days 2 --save
+<dir>`, its stdout with the three lines named above removed. The withholding patch, verbatim — the one line, the last
+of `offered()` in `systems/sleep/src/offer.rs` (line 109 at `73730c9d`):
+
+```diff
+-    vec![sleep, until]
++    { let _ = until; vec![sleep] }
+```
+
+The same run of the unmodified build printed the identical 85 compared lines (N2-I1b holds on `73730c9d`: offering
+`sleep-until` changes no decision); its sha256 is the one in the table.
