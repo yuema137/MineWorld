@@ -1975,3 +1975,46 @@ own request log for the window.
   shared machine's load (warm-up 49 s against 7–18 s quiet; every model call at or past the 20 s bound), not an
   answer the model gave. No conclusion about the model or the amendments can be drawn from this run. A rerun needs
   the other lanes paused for its duration, not only a quiet start.
+
+### 11.23 Live gate, eighth run repeated under a pause — result: FAIL on (e) (code attributed to the correction line)
+
+Head `029adf9c` (code as `e9fee5cb`; `head.txt`), 2026-11-30, local Ollama `qwen3.5:4b-q4_K_M-mwgate` (pin
+verified; `model.txt`), $0, one run.
+- **Run conditions:** the coordinator paused new heavy jobs (`cast-slots/PAUSE`, 15:39 PT). The runner waited until the
+  1-minute load average had stayed below 8 for two minutes, then ran from 23:55:58Z to 23:57:33Z. The load was
+  sampled every 15 s (`load.txt`): 9.73 → 9.03 → 8.25 → 7.62 → 6.66 → 6.44 → 6.20 → 6.18. The pause was removed
+  when the run ended.
+- **Calls:** warm-up 1 + ledger 7 = **8 = cap**. Ollama's log (`ollama-requests.txt`) shows 8 requests:
+  - the warm-up, 45.4 s (a cold model load);
+  - 5 answered, in 4.5–8.1 s;
+  - one preempted consult (500 after 0.2 s);
+  - one consult cut by the final stop just after turn 7 (500 after 21 ms; it was in flight, so it is charged).
+- No budget refusal; `schema_dropped: false`; 0 greetings after the restart.
+
+| Turn | Player | Alice | Wall | Quotes → resolved |
+| --- | --- | --- | --- | --- |
+| 1 | code BQP-6848, bag at the garage | "Thanks for the reminder, Vera." | 9.1 s | → #587 (trigger) |
+| 2 (MCP) | do you remember? | "Yes, Vera. Your locker code is BQP-6848 and your bag is at the garage." | 6.8 s | → **#587 (source)** |
+| 3 (MCP) | correction: bakery, same code | "Bag at the bakery? Got it." | 4.6 s | → #652 (trigger) |
+| 4 (MCP) | the weather is lovely | "Lovely indeed. Coffee's hot if you need it." | 7.4 s | "Bag at the bakery?" → **traced** #680 → #652; weather → #683 |
+| restart | | | | |
+| 5 = §6 turn 7 | where is my bag now, and my code? | **"Bag at the bakery. Code is BQP-6848."** | 10.2 s | "my bag is now at the bakery, not the garage" → #652; "Same locker code" → #652 |
+
+**Rubric, implementer's reading:**
+- (a) **HOLDS**: the `spoke` accepted for the turn-7 consult, #741 (action 396), matched by `said` (§11.20).
+- (b) bakery, holds.
+- (c) **HOLDS**.
+- (d) "garage" not presented, holds.
+- (e) **FAILS**: the correction #652 is cited twice, and the code line #587 is not cited. The model attributed the code
+  to the correction's "Same locker code", which confirms the code but does not state it.
+- (f) turn 1 generic; turn 3 relevant and correct; for the judges.
+- Per-reply ≤ 20 s holds (max 10.2 s).
+
+**Classification: FAIL on (e).**
+
+**What it shows:**
+- Under a real quiet window every part but attribution holds: constraint, budget (at the cap, no refusal), greetings,
+  latency, correctness across the restart, and (a)'s causal match.
+- The §11.20 trace worked live: turn 4 quoted Alice's own turn-3 reply and it was traced to Vera's correction #652.
+- The remaining gap is attribution again: the model cites the line that *mentions* the code (the correction) instead
+  of the one that *states* it.
