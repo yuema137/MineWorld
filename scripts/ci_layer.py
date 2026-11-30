@@ -63,6 +63,9 @@ LAYERS: dict[str, list[list[str]]] = {
         ["python3", "scripts/check_decision_ids.py"],
         ["python3", "scripts/check_ci_pins.py"],
         ["python3", "scripts/check_scratch.py", "scan"],
+        # No unresolved merge-conflict marker in a tracked text file (red-team HIGH-1 on #551).
+        ["python3", "scripts/check_conflict_markers.py", "--self-test"],
+        ["python3", "scripts/check_conflict_markers.py"],
         # AC-S26-9 (step-26 §5.5): no committed key, no secrets path in a runtime directory (S26-b1).
         ["python3", "scripts/check_secrets.py", "--self-test"],
         ["python3", "scripts/check_secrets.py", "scan"],
