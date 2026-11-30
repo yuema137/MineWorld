@@ -199,14 +199,16 @@ func _plain_ground_check() -> int:
 	var plain := SliceWorlds.current as SlicePlainDepiction
 	if plain == null:
 		return 0
-	var reach := float(probe.slice.far_field.boundary()["reach_m"])
+	# The far field's presentation radius (its boundary), not an interaction rule (I-S14-1).
+	var far_edge_m := float(probe.slice.far_field.boundary()["reach_m"])
 	var half := plain.ground_half_extent()
-	var ok := absf(half.x - reach) <= PLAIN_GROUND_TOL * reach and absf(half.y - reach) <= PLAIN_GROUND_TOL * reach
+	var ok := absf(half.x - far_edge_m) <= PLAIN_GROUND_TOL * far_edge_m \
+		and absf(half.y - far_edge_m) <= PLAIN_GROUND_TOL * far_edge_m
 	if ok:
-		print("[farfield] plain-ground half-extent %.2f x %.2f m, reach %.2f m   ok" % [half.x, half.y, reach])
+		print("[farfield] plain-ground half-extent %.2f x %.2f m, reach %.2f m   ok" % [half.x, half.y, far_edge_m])
 		return 0
 	print("FAIL farfield plain-ground: half-extent %.2f x %.2f m, reach %.2f m (tolerance %d %%)"
-		% [half.x, half.y, reach, int(PLAIN_GROUND_TOL * 100)])
+		% [half.x, half.y, far_edge_m, int(PLAIN_GROUND_TOL * 100)])
 	return 1
 
 

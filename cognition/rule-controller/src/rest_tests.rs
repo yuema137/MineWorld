@@ -6,10 +6,11 @@
 
 use mineworld_contracts::{
     Action, Affordance, ComponentRecord, EntityId, EntityType, LocalPosition, Location,
-    Millimetres, Observation, PerceivedEntity, PlaceId, Rejection, SimDuration, SpatialRequirement,
-    WorldTime,
+    Millimetres, Observation, PerceivedEntity, PlaceId, ProcessId, Rejection, SimDuration,
+    SpatialRequirement, WorldTime,
 };
 use mineworld_decision::Draw;
+use mineworld_group_activity::{ActivityKind, Participation};
 use mineworld_movement::{Destination, Move, WalkTo, Walking, move_offer_requirement};
 use serde_json::{Value, json};
 
@@ -279,4 +280,44 @@ fn seated_and_staying_holds_the_consult_on_the_same_draw_and_seeks_no_seat() {
     for seed in 0..SEEDS {
         assert_eq!(rest::band(&seated, &Draw::new(seed, &seated), false), None);
     }
+}
+
+#[test]
+fn a_group_activity_member_gets_no_rest_band() {
+    // D-d1-4 (AC-FAD-1): a member's consult stays with the activity. The same view — an available seat at my
+    // feet, no agenda — sits on some seeds for a non-member and on none for a member.
+    let free = view(&[Point("mine", 0, 0)], vec![sit("mine", None)], false);
+    let participation = Participation::new(
+        ProcessId::from_raw(9),
+        ActivityKind::new("coffee").expect("a kind"),
+        WorldTime::from_seconds(NOW - 100),
+    );
+    let me = PerceivedEntity::new(id(ME), EntityType::Person)
+        .at(Location::in_place(hall()).with_local(at(0, 0)))
+        .with_components(vec![ComponentRecord::new::<Participation>(
+            id(ME),
+            serde_json::to_value(&participation).expect("encodes"),
+        )]);
+    let member = Observation::new(id(ME), WorldTime::from_seconds(NOW))
+        .at_location(Location::in_place(hall()).with_local(at(0, 0)))
+        .perceiving(vec![free.entities()[0].clone(), me])
+        .offering(free.affordances().to_vec());
+    let sits = |observation: &Observation<Value>| {
+        (0..SEEDS)
+            .filter(|&seed| {
+                PacedRuleController::new(seed, SimDuration::from_seconds(PACE))
+                    .decide(observation)
+                    .is_some_and(|request| request.payload().action_type().as_str() == rest::SIT)
+            })
+            .count()
+    };
+    assert!(
+        sits(&free) > 0,
+        "the instrument sees a sit: a non-member sits on some seed"
+    );
+    assert_eq!(
+        sits(&member),
+        0,
+        "a member is never seated by the rest band"
+    );
 }
