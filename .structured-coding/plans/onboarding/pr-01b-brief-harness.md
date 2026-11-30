@@ -1,9 +1,8 @@
 # PR ON-b — Brief rounds in the onboarding harness: a real agent builds a world from a brief, and the harness checks it
 
-**Lifecycle:** `DRAFT — FREEZE-READY` (2026-11-28; revised after the red team's FREEZE-AFTER-FIXES review,
-`_reviews/design-on-b.md`, F1–F10 applied; re-review `_reviews/on-c1-b-rereview.md`, B-1–B-10 applied). Not
-frozen. Nothing here authorizes implementation, and nothing
-here authorizes a real agent round: those are ON-g's, started and attended by the operator.
+**Lifecycle:** `DESIGN FROZEN 2026-11-29 (operator approved in the primary session: every question answered as recommended)` (operator, 2026-11-29: "几个问题都按照你的推荐来就行了"). History: freeze-ready 2026-11-28 after the red team's FREEZE-AFTER-FIXES review,
+`_reviews/design-on-b.md`, F1–F10 applied; re-review `_reviews/on-c1-b-rereview.md`, B-1–B-10 applied.
+Implementation requires a fresh execution session. Nothing here authorizes a real agent round: those are ON-g's, started and attended by the operator.
 **Parent:** [`step-01-brief-to-playable-world.md`](step-01-brief-to-playable-world.md). It implements §6 rank 3 (ON-b),
 §8 (A1–A9) and §8.1, and depends on QON-5, QON-7 and QON-8. **Base:** `origin/main @ af39d717`.
 **Branch:** `docs/pr-design-on-b-brief-harness`.
@@ -514,6 +513,8 @@ ENDPOINT AUTHORITY:        commit, push, PR, CI repair: proposed autonomous (sou
 ```
 
 ## 8. Freeze questions (with recommendations; all pending operator)
+
+**Ruled 2026-11-29 (operator, primary session):** every question below is answered as recommended.
 
 | # | Question | Recommendation |
 | --- | --- | --- |
