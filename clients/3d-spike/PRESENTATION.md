@@ -163,7 +163,18 @@ The reference body (`vera-lindgren`) is not described by a manifest yet: the cli
 her measured `ground` and `stand_gates`, and `grip` (the side her strap grip holds: `human.gd`'s additive layer, not
 the clip, so that arm is not gated). It also carries `role` (`"protagonist"`) and `scene` (her body's `res://` path),
 which `tools/patch_imports.py` reads to give the base colour beside that scene the protagonist's shipped size
-(2048², `DEP-162`, operator ruling 2026-10-27); every other body ships 1024².
+(2048², `DEP-162` dated note, operator ruling 2026-11-29); every other body ships 1024².
+
+**Hands.** Fingers are posed from measured joint angles, never authored ones: `scripts/hand_pose.gd` holds the relaxed
+hand of Neff and Seidel (AMDO 2006, Appendix Table 2): `REST` with the fingers' plane level, `HANGING` the same hand
+hung straight down. The two clips the client makes itself, `Stand` (the recorded idle, which has no finger tracks)
+and `Sit`, get one held `HANGING` key per finger joint (`human.gd` `_with_hands`), so every body, cast, protagonist
+and town, stands and sits with a relaxed hand instead of the open, flat hand of its rest pose. The protagonist's
+strap grip flexes her left hand to `REST` (`Posture.holding_strap`, rest-relative, released with the grip). The UAL
+clips keep their own fingers (`Walk`, `Jog_Fwd`). Flexion is a rotation about the bone's +X: under the import's
+`overwrite_axis` the humanoid profile's rule is "+X rotation bends the joint like a muscle contracting" (Godot's
+*Retargeting 3D skeletons*); a finger turned about Z swings sideways into its neighbour. The pose sheet's `P-9`
+frames show each hand close up (`tools/character_pipeline/PIPELINE.md` §15).
 
 
 ## 2.2 How a body stands on the ground (the grounding chain)
