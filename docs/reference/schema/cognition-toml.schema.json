@@ -32,6 +32,16 @@
           "title": "Model",
           "type": "string"
         },
+        "output_limit": {
+          "default": "max_tokens",
+          "description": "The request field that carries the output-token cap: `max_tokens`, which local servers expect, or `max_completion_tokens`, which OpenAI's current models require (they refuse `max_tokens`). The `openai` preset fills `max_completion_tokens`. Not allowed with `kind = \"anthropic\"`.",
+          "enum": [
+            "max_tokens",
+            "max_completion_tokens"
+          ],
+          "title": "Output Limit",
+          "type": "string"
+        },
         "preset": {
           "anyOf": [
             {

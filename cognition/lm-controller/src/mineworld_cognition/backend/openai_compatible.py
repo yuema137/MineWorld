@@ -51,7 +51,7 @@ def request_body(config: BackendConfig, request: CompletionRequest) -> dict[str,
         "messages": [
             {"role": message.role, "content": message.text} for message in request.messages
         ],
-        "max_tokens": request.sampling.max_output_tokens,
+        config.output_limit: request.sampling.max_output_tokens,
         "stream": False,
     }
     if config.temperature == "send":
