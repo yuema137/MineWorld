@@ -21,7 +21,7 @@ from mineworld_sdk.errors import MineWorldError
 from mineworld_sdk.session import Answered, RefusedRequest
 from mineworld_sdk.wire.contract import Accepted, ActionRequest, ActionResult, Observation, Rejected
 from mineworld_sdk.wire.frames import RefusalCode
-from mineworld_sdk.wire.ids import ActionId, EntityKey, EventIdField
+from mineworld_sdk.wire.ids import ActionId, EntityKey, EventIdField, WorldInstanceIdField
 from pydantic import Field
 
 from mineworld_cognition.backend.model import CognitionModel, CompletionRequest
@@ -75,6 +75,10 @@ def _nothing_said(value: tuple[object, ...]) -> bool:
     return not value
 
 
+def _no_instance(value: object) -> bool:
+    return value is None
+
+
 class DecisionRecord(CognitionModel):
     kind: Literal["decision"] = "decision"
     seat: str
@@ -86,6 +90,9 @@ class DecisionRecord(CognitionModel):
     said: tuple[EventIdField, ...] = Field(default=(), exclude_if=_nothing_said)
     """The events the world accepted for this consult's request (§11.20): what links a line I said back to the
     recalls I cited for it (`controller.provenance`). Left out when empty, so older logs parse unchanged."""
+    world_instance: WorldInstanceIdField | None = Field(default=None, exclude_if=_no_instance)
+    """The world instance the consult ran in (red team 565-attrA): event ids restart in a fresh world, so `said`
+    means something only within its instance. Left out when unknown, so older logs parse unchanged."""
 
 
 class Counters(CognitionModel):

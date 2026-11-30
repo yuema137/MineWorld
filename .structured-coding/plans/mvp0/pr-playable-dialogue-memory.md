@@ -1935,3 +1935,19 @@ line, traced sources not used as recalls, no trace at all, provenance ignores ac
   harness's *citable* set, which since §11.17 leaves out Alice's own 2D reply #121, though that reply is still in her
   context. IC-8 now reads the new `support::cognition::in_context` (every non-"People I know" line, hers included),
   while (e)'s citable set stays `cited`. Milestone D then **PASS**.
+
+### 11.21 Red-team check of `8f641018` (`_reviews/565-attrA-20261130.md`): PASS-WITH-NITS; MEDIUM fixed
+
+- **Cross-instance contamination (MEDIUM), fixed.** The decision log is per store dir and seat key, while event ids
+  restart in a fresh world instance. A store dir reused for a fresh world (`--fresh`, or the launcher's per-world
+  `cognition/<world>/`) would have let a new line of mine with a colliding event id inherit the old world's citations,
+  which is fabricated provenance.
+  - `DecisionRecord.world_instance` is recorded from the welcome, and left out when unknown, so older logs parse.
+  - `SaidFrom(instance)` keeps only records of its own instance. A record of another instance, or of none, is never
+    used, and an index with no instance keeps nothing.
+  - The seat builds the index in `_hold_store`, the first moment the welcome names the instance. Before that it is
+    empty.
+- **Tests:** `test_a_fresh_world_in_the_same_store_does_not_inherit_the_old_worlds_citations` (two instances, colliding
+  #700). The no-instance cases are covered in `test_a_decision_of_no_instance_said_nothing_or_cited_nothing_adds_nothing`.
+- **Mutations (`mutations21.log`): 9/9 killed**, including "instance ignored" and "unbound index keeps records".
+- **Validation:** see `validate21.log` (summarized in the coordinator report).

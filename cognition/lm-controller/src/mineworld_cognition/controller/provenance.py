@@ -15,6 +15,8 @@ from collections import OrderedDict
 from collections.abc import Iterable
 from pathlib import Path
 
+from mineworld_sdk.wire.ids import WorldInstanceId
+
 from mineworld_cognition.controller.log import DecisionRecord, read_decisions
 from mineworld_cognition.controller.validate import Say
 from mineworld_cognition.memory.retrieve import MemorySection
@@ -24,15 +26,18 @@ KEPT = 4096
 
 
 class SaidFrom:
-    """Event id of a line I said → the recall tokens of the consult that said it."""
+    """Event id of a line I said → the recall tokens of the consult that said it, within one world instance: event
+    ids restart in a fresh world, so a record of another instance (or of none) is never used (red team 565-attrA)."""
 
-    def __init__(self) -> None:
+    def __init__(self, instance: WorldInstanceId | None = None) -> None:
+        self._instance = instance
         self._cites: OrderedDict[str, tuple[str, ...]] = OrderedDict()
 
     @classmethod
-    def from_logs(cls, log: Path) -> SaidFrom:
-        """Rebuilt from `log` and its rotated `<log>.1`, oldest first. A missing or unreadable file adds nothing."""
-        index = cls()
+    def from_logs(cls, log: Path, instance: WorldInstanceId) -> SaidFrom:
+        """Rebuilt from `log` and its rotated `<log>.1`, oldest first, keeping only `instance`'s records. A missing
+        or unreadable file adds nothing."""
+        index = cls(instance)
         for path in (Path(f"{log}.1"), log):
             try:
                 records = read_decisions(path) if path.exists() else []
@@ -46,10 +51,13 @@ class SaidFrom:
             self.add(record)
 
     def add(self, record: DecisionRecord) -> None:
-        """Keeps the recalls of an acted `say` for each event the world accepted for it."""
+        """Keeps the recalls of an acted `say` for each event the world accepted for it, when the record is of this
+        index's world instance; an index of no instance keeps nothing."""
         proposal = record.record.proposal
         if (
-            record.record.outcome != "acted"
+            self._instance is None
+            or record.world_instance != self._instance
+            or record.record.outcome != "acted"
             or not isinstance(proposal, Say)
             or not proposal.recalls
         ):

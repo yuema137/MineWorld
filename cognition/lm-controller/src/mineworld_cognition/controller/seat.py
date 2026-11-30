@@ -201,7 +201,8 @@ class SeatRunner:
         self._fill = config.fill
         self._resume_path = store_dir / f"{key}.resume"
         self._log = DecisionLog(store_dir / f"{key}.decisions.jsonl")
-        self._said_from = SaidFrom.from_logs(store_dir / f"{key}.decisions.jsonl")
+        self._said_from = SaidFrom()
+        """Built from the log once the welcome names the world instance (`_hold_store`); empty until then."""
         self._cursor = _StoreCursor()
         self._held: HeldSeat | None = None
         self._store: SeatView | None = None
@@ -284,6 +285,10 @@ class SeatRunner:
                 world_instance=seat.instance, seat=self._key, self_entity=seat.observer
             )
             self._store_dir.mkdir(parents=True, exist_ok=True)
+            # §11.20, red team 565-attrA: what my lines rested on, from this world instance's records only.
+            self._said_from = SaidFrom.from_logs(
+                self._store_dir / f"{self._key}.decisions.jsonl", seat.instance
+            )
             self._held = held = await self._homes.hold(identity)
             self._store = held.view
             # pr-s28d §5.9: the stack decides which scope rows the seat has; a change is logged once. Binding
@@ -733,6 +738,7 @@ class SeatRunner:
             record=record,
             answers=answers,
             said=said,
+            world_instance=seat.instance,
         )
         self._log.append(decision)
         self._said_from.add(decision)
