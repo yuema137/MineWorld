@@ -40,8 +40,9 @@ fn without(system: &str) -> Scratch {
 }
 
 /// [`without`], and with the section `system` owns removed from every person's and place's file: a world that
-/// does not enable a section's owner refuses the section (`MODULE_SPEC.md` §4.1 rule 6).
-fn without_owning(system: &str, section: Option<&str>) -> Scratch {
+/// does not enable a section's owner refuses the section (`MODULE_SPEC.md` §4.1 rule 6). `section` is the
+/// section's key and how many place files carry it.
+fn without_owning(system: &str, section: Option<(&str, usize)>) -> Scratch {
     let copy = fresh(&format!("composition-without-{system}")).within("social-cafe");
     copy_dir(Path::new(PACK), &copy);
     let manifest = copy.join("world.yaml");
@@ -49,7 +50,7 @@ fn without_owning(system: &str, section: Option<&str>) -> Scratch {
     let line = format!("  - {system}\n");
     assert!(text.contains(&line), "the pack enables {system}");
     std::fs::write(&manifest, text.replace(&line, "")).expect("world.yaml writes");
-    if let Some(section) = section {
+    if let Some((section, places)) = section {
         let mut removed = 0;
         for entry in std::fs::read_dir(copy.join("people")).expect("people/ lists") {
             let path = entry.expect("an entry").path();
@@ -61,12 +62,18 @@ fn without_owning(system: &str, section: Option<&str>) -> Scratch {
         assert_eq!(removed, 12, "every person carried a `{section}:` section");
         // A place may carry the section too: since PDN (`ARC-363`) every place names itself under
         // `name:`, which `naming` owns.
+        let mut placed = 0;
         for entry in std::fs::read_dir(copy.join("places")).expect("places/ lists") {
             let path = entry.expect("an entry").path();
             let text = std::fs::read_to_string(&path).expect("reads");
-            let (kept, _) = strip_section(&text, section);
+            let (kept, found) = strip_section(&text, section);
+            placed += usize::from(found);
             std::fs::write(&path, kept).expect("writes");
         }
+        assert_eq!(
+            placed, places,
+            "the places that carried a `{section}:` section"
+        );
     }
     copy
 }
@@ -242,7 +249,7 @@ fn without_appearance_every_other_system_is_unchanged() {
     let full_facts = social::facts_of(&Tables::read(&full_save));
     social::precondition(&full_facts, 30, true);
 
-    let pack = without_owning("appearance", Some("appearance"));
+    let pack = without_owning("appearance", Some(("appearance", 0)));
     let save = fresh("composition-no-appearance-save");
     let printed = run_pack(&pack, 7, &save);
     assert_eq!(
@@ -304,7 +311,7 @@ fn without_naming_every_other_system_is_unchanged_but_for_the_names_people_say()
     let full = run(7, DAYS, Some(&full_save));
     let full_facts = social::facts_of(&Tables::read(&full_save));
 
-    let pack = without_owning("naming", Some("name"));
+    let pack = without_owning("naming", Some(("name", 9)));
     let save = fresh("composition-no-naming-save");
     let printed = run_pack(&pack, 7, &save);
     assert_eq!(
@@ -425,7 +432,7 @@ fn spoken(fact: &EventEnvelope) -> String {
 /// it did before agendas existed is C7's frozen-binary parity, made on such a copy (step-09 §9 E-C7).
 #[test]
 fn without_schedule_the_world_runs_and_nobody_keeps_a_day() {
-    let pack = without_owning("schedule", Some("routine"));
+    let pack = without_owning("schedule", Some(("routine", 0)));
     let save = fresh("composition-no-schedule-save");
     let printed = run_pack(&pack, 7, &save);
     assert_eq!(
