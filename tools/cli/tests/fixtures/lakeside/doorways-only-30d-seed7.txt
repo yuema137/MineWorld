@@ -2,6 +2,7 @@
 # reason 2026-10-26: re-recorded at main 3f288d1e. First moved by #439 (210ec53c, ARC-75 amendment 1: a walk to a person ends at a stand point on the walker's side of a counter); the summary at 210ec53c equals main's. No bodies or doorway change: person-entered-place stays 2402.
 # reason 2026-11-27: re-recorded by PR world-begins (ARC-371): Lakeside begins at 07:00, so every day's count moves; captured from this test's own output on the merge with main 8745f572. No bodies or doorway change.
 # reason 2026-11-28: re-recorded by PR PDN (ARC-363): Lakeside names its ten places, so genesis gains ten place-named facts; every day's count is exactly 10 higher, with a 'facts place-named 10' line; captured from this test's own output on the merge with main 805498ce. No bodies or doorway change.
+# reason 2026-11-29: re-recorded by #613 at main 6191246e (PDN merged). PDN's capture above predates its own later commits (8e1298ac, one Locale for names; 11f57fc2, place-named system-internal), which change fact bytes but no count: every line is the same but the history fingerprint (6d86db8fbc5de28f -> c20e387b12279317). Taken from CI's own Linux output of this test (milestone run 46355920823, head 8dc2c877). No bodies or doorway change.
 [mineworld] run Lakeside (lakeside): seats alba, bruno, celia, dario, elin, finn, greta, hugo, ines, nils; seed 7; to day 30; pace 900s; in memory
 day 1  revision -  facts 2595
 day 2  revision -  facts 5048
@@ -77,4 +78,4 @@ facts      walk-ended 9906
 facts      walk-started 9906
 activity   days 1-30  alba move 2502 talk 983  bruno move 2627 talk 904  celia move 2953 talk 937  dario move 2252 talk 936  elin move 2564 talk 901  finn move 2314 talk 977  greta move 3063 talk 896  hugo move 2964 talk 637  ines move 2620 talk 871  nils move 2244 talk 854
 faults     0
-history    72596 facts, fingerprint 6d86db8fbc5de28f (FNV-1a 64, for reading; not evidence)
+history    72596 facts, fingerprint c20e387b12279317 (FNV-1a 64, for reading; not evidence)
