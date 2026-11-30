@@ -56,6 +56,8 @@ shared modules.
 ./mineworld-slice --world               # host worlds/social-cafe locally and play it (needs cargo)
 ./mineworld-slice --world=market-town   # the same town with a market: buy, hand over, eat, drink
 ./mineworld-slice                       # the slice alone: a showcase, not the world
+# join a world someone else runs: the same line as ./mineworld-2d, with the invite its server printed
+./mineworld-slice --server 127.0.0.1:7979 --invite TOKEN --world-key=market-town --seat visitor
 ```
 
 Connected, everything you see of the world comes from the server: walk out of the café and the

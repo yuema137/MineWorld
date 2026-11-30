@@ -258,7 +258,7 @@ LAYERS.update({
         ["python3", "scripts/ci_godot.py", "slice", "--world=lakeside", "--geometry"],
         # S33-f (AC-f-2, AC-S33-3): every Lakeside sit point holds every body this checkout can build
         # within 20 mm of the drawn seat; bodies a checkout without LFS lacks are reported SKIP
-        ["python3", "scripts/ci_godot.py", "slice", "--world=lakeside", "--seat"],
+        ["python3", "scripts/ci_godot.py", "slice", "--world=lakeside", "--sit-points"],
         # S33-i's agent + 3D observer pair is its own layer, `agent-observer`, so that Windows runs it too.
         # S15 12e: bodies in the 3D client (step-11 §22.4; the QE-9 requirement on 13c's clients job)
         ["python3", "scripts/ci_godot.py", "slice", "--world", "--geometry"],

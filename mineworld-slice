@@ -67,9 +67,10 @@
 #                                              walls; --watch=<s> (default 60); --frames: windowed,
 #                                              with frames; the world is saved under shots/slice/
 #   ./mineworld-slice --world --settings       windowed: the settings menu's checks (S20)
-#   ./mineworld-slice --world=lakeside --seat  windowed: every sit point of the world's sit-point
-#                                              depictions holds every body within 20 mm of the
-#                                              drawn seat (S33-f AC-f-2)
+#   ./mineworld-slice --world=lakeside --sit-points   windowed: every sit point of the world's
+#                                              sit-point depictions holds every body within 20 mm
+#                                              of the drawn seat (S33-f AC-f-2). A bare --seat is
+#                                              refused: --seat NAME is the seat to join as (SJ)
 #   ./mineworld-slice --world --geometry       headless: the scene's walls against the server's
 #                                              disclosed ones, both directions, 150 mm (S15 12e)
 #   ./mineworld-slice --world --props          headless: every drawn prop of the café, the street and
@@ -86,9 +87,10 @@
 #   --save=DIR --time-scale=N                  passed to the hosted server (scripted modes)
 #   ./mineworld-slice --world --cast           windowed: every perceived person as their own cast
 #                                              character, one frame each and the room (S26-c1)
-#   ./mineworld-slice --server=host:port --invite=TOKEN --world-key=KEY [--seat=visitor] [--nickname=NAME]
+#   ./mineworld-slice --server host:port --invite TOKEN --world-key=KEY [--seat visitor] [--nickname NAME]
 #                                     connect to a running world, with the invite its server printed and
-#                                     the world's key (the depiction to draw it with)
+#                                     the world's key (the depiction to draw it with); the same line as
+#                                     ./mineworld-2d. Each value also takes the =form (--server=host:port)
 #   ./mineworld-slice --settings=<path>|none   another settings file, or the defaults; play uses the
 #                                     shared per-user file (clients/shared/SETTINGS.md §4); every
 #                                     scripted mode uses none
@@ -174,19 +176,51 @@ settings=""
 fresh=0
 world_key=""
 seat_given=0
-for a in "$@"; do
+server_given=0
+server_addr=""
+invite_given=0
+market=0
+# A flag that takes the next argument as its value (`--server ADDR`, as ./mineworld-2d accepts): the value
+# must be there and must not be another flag. The launcher never guesses one (SJ §3.1).
+value_of() {
+  if [ "$2" -lt 1 ] || [ "${3#--}" != "$3" ]; then
+    echo "error: $1 needs a value: $1 VALUE or $1=VALUE" >&2
+    exit 2
+  fi
+}
+# One pass, consuming a flag's value where it takes one (SJ C1). Every value form is forwarded to Godot as
+# its `=` form, which is all the client reads (`SliceLink.*_from_args`).
+while [ $# -gt 0 ]; do
+  a="$1"
+  shift
   case "$a" in
+    --server)                              value_of "$a" $# "${1-}"; server_given=1; server_addr="$1"
+                                           args+=("--server=$1"); shift; continue ;;
+    --server=*)                            server_given=1; server_addr="${a#--server=}"; args+=("$a") ;;
+    --invite)                              value_of "$a" $# "${1-}"; invite_given=1; args+=("--invite=$1"); shift
+                                           continue ;;
+    --invite=*)                            invite_given=1; args+=("$a") ;;
+    --nickname)                            value_of "$a" $# "${1-}"; args+=("--nickname=$1"); shift; continue ;;
+    # Q-SJ-1: `--seat NAME` is the seat to join as; the sit-point check is --sit-points, and a bare --seat
+    # is refused rather than silently starting that check
+    --seat)
+      if [ $# -lt 1 ] || [ "${1#--}" != "$1" ]; then
+        echo "error: --seat needs the seat to join as: --seat NAME or --seat=NAME" >&2
+        echo "       (the sit-point check is --sit-points)" >&2
+        exit 2
+      fi
+      seat_given=1; args+=("--seat=$1"); shift; continue ;;
     --world)                               world=1; continue ;;
     --world=*)                             world=1; pack="${a#--world=}"; continue ;;
     --world-key=*)                         world_key="${a#--world-key=}"; args+=("$a") ;;
     --seat=*)                              seat_given=1; args+=("$a") ;;
-    --market)                              args+=("--slice-market"); scripted=1 ;;
+    --market)                              market=1; args+=("--slice-market"); scripted=1 ;;
     --fresh)                               fresh=1; continue ;;
     --save=*)                              save_dir="${a#--save=}"; continue ;;
     --time-scale=*)                        time_scale="${a#--time-scale=}"; continue ;;
     --geometry)                            args+=("--slice-geometry"); scripted=1; headless=1; continue ;;
     # S33-f: windowed, since the seat contact skins the bodies' vertices, which a headless run lacks
-    --seat)                                args+=("--slice-seat"); scripted=1; continue ;;
+    --sit-points)                          args+=("--slice-seat"); scripted=1; continue ;;
     --props)                               args+=("--slice-props"); scripted=1; headless=1; continue ;;
     --bodies)                              bodies=1; args+=("--slice-bodies"); scripted=1; continue ;;
     --rules)                               rules=1; args+=("--slice-rules"); scripted=1; headless=1; continue ;;
@@ -225,10 +259,12 @@ if [ -n "$trials" ] && [ "$perf" != "1" ]; then
   echo "error: --trials= needs --perf" >&2
   exit 2
 fi
+if [ "$server_given" = "1" ] && [ "$world" = "0" ] && [ "$invite_given" = "0" ]; then
+  echo "error: joining $server_addr needs the invite its server printed: --invite TOKEN" >&2
+  exit 2
+fi
 [ "$street" = "1" ] && [ "$frames" = "0" ] && headless=1
-for a in "$@"; do
-  [ "$a" = "--market" ] && [ "$frames" = "0" ] && headless=1
-done
+[ "$market" = "1" ] && [ "$frames" = "0" ] && headless=1
 [ "$bodies" = "1" ] && [ "$frames" = "0" ] && headless=1
 if [ "$farfield" = "1" ] && [ "$gi_given" = "0" ]; then
   args+=("--gi=none")
@@ -508,7 +544,7 @@ set -e
 if [ "$code" = "10" ] && [ "$hosted_here" = "1" ]; then
   trap - EXIT
   echo "the town keeps running on $address (log: $log)."
-  echo "Rejoin with ./mineworld-slice --server=$address --invite=<the invite in the log's join line>;"
+  echo "Rejoin with ./mineworld-slice --server $address --invite <the invite in the log's join line>;"
   echo "stop it with: kill -INT $server_pid"
   exit 0
 fi
