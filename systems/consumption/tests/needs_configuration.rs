@@ -1,6 +1,7 @@
 //! `configure/needs.yaml` (SD-Nb-4): each bound refused at its line, the base-only fields refused under
 //! a role, what the section requires, and the night-shift's actor-scoped rates in force.
 
+#[path = "needs_world/mod.rs"]
 mod support;
 
 use mineworld_contracts::SystemId;

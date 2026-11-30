@@ -9,6 +9,7 @@
 //! only at a nourishing meal, at falling asleep or at waking (M-Nb-3's byte check). The script moves
 //! nobody: each person with needs starts in the residential place, where sleep is allowed.
 
+#[path = "needs_world/mod.rs"]
 mod support;
 
 use std::collections::BTreeMap;

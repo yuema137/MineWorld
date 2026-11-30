@@ -130,9 +130,37 @@ impl Opened {
 ///
 /// Written only by this pack's reduction of `portion-used`; built only through
 /// [`OpenedUnits::setting`] and [`OpenedUnits::closing`], which keep the order and the invariants.
+///
+/// Decoding (a snapshot, a save) checks the list as well as each entry: strictly in item order, so at most
+/// one per kind. An unsorted or duplicated list — a corrupt or hand-edited save — is refused with a named
+/// error rather than loaded, so a lookup by binary search can never silently miss.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "RawOpenedUnits")]
 pub struct OpenedUnits {
     opened: Vec<Opened>,
+}
+
+#[derive(Deserialize)]
+struct RawOpenedUnits {
+    opened: Vec<Opened>,
+}
+
+impl TryFrom<RawOpenedUnits> for OpenedUnits {
+    type Error = String;
+
+    fn try_from(raw: RawOpenedUnits) -> Result<Self, Self::Error> {
+        if let Some(pair) = raw
+            .opened
+            .windows(2)
+            .find(|pair| pair[0].item >= pair[1].item)
+        {
+            return Err(format!(
+                "opened-units must list each kind once, in item order: {} then {}",
+                pair[0].item, pair[1].item
+            ));
+        }
+        Ok(Self { opened: raw.opened })
+    }
 }
 
 owned_component! {
@@ -340,5 +368,31 @@ mod tests {
         assert!(opened(2, 3).is_ok());
         assert!(opened(3, 3).is_err(), "left below of");
         assert!(opened(0, 3).is_err(), "at least one left");
+    }
+
+    /// A saved `opened-units` list is refused unless it is strictly in item order — unsorted or with a kind
+    /// twice — with an error naming the rule, so a corrupt save never loads into a list whose binary
+    /// search would silently miss; a sorted list loads, and an empty one is an empty value.
+    #[test]
+    fn a_saved_list_out_of_order_or_with_a_kind_twice_is_refused_by_name() {
+        let item = |raw| ItemId::new(EntityId::from_raw(raw), EntityType::Item).expect("an item");
+        let entry =
+            |raw, left: u32| serde_json::json!({ "item": item(raw), "left": left, "of": 3 });
+        let list = |entries: Vec<serde_json::Value>| {
+            serde_json::from_value::<OpenedUnits>(serde_json::json!({ "opened": entries }))
+        };
+        let sorted = list(vec![entry(4, 2), entry(9, 1)]).expect("a sorted list loads");
+        assert_eq!(sorted.of(item(9)).map(|o| o.left().get()), Some(1));
+        for (what, entries) in [
+            ("unsorted", vec![entry(9, 1), entry(4, 2)]),
+            ("a kind twice", vec![entry(4, 2), entry(4, 1)]),
+        ] {
+            let refused = list(entries).expect_err(what).to_string();
+            assert!(
+                refused.contains("opened-units must list each kind once, in item order"),
+                "{what}: {refused}"
+            );
+        }
+        assert!(list(Vec::new()).expect("empty").is_empty());
     }
 }

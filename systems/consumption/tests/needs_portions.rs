@@ -4,6 +4,7 @@
 //! Every expected number is a literal worked by hand: the loaf is ⌈1 508/600⌉ = 3 portions of
 //! ⌊1 508/3⌋ = 502, ⌊3 016/3⌋ − 502 = 503 and 1 508 − 1 005 = 503 kcal, in the order eaten.
 
+#[path = "needs_world/mod.rs"]
 mod support;
 
 use mineworld_contracts::{

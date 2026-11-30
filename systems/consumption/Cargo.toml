@@ -35,3 +35,10 @@ serde-saphyr = { workspace = true }
 # The unchanged paced controller eats and drinks without knowing either action (ARC-34). A
 # dependency from a market pack's tests to the controller, the direction ARC-35 check 2 allows.
 mineworld-rule-controller = { workspace = true }
+# Needs' integration tests live here (`tests/needs_*.rs`, `tests/needs_world/`), not in needs: they eat
+# through this pack, which depends on needs (`portions`, ARC-375), so a dev-dependency from needs back to
+# consumption would be a crate cycle. They also sleep with sleep and restart a saved world with
+# persistence.
+mineworld-sleep = { path = "../sleep" }
+mineworld-persistence = { workspace = true }
+mineworld-test-support = { workspace = true }

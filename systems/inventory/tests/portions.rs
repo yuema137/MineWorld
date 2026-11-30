@@ -9,8 +9,8 @@ use mineworld_contracts::{
     ActionResult, Causation, Component, EntityId, Event, ItemId, Rejection, Visibility,
 };
 use mineworld_inventory::{
-    InventorySystem, OpenedUnits, PERSON_CAPACITY, PortionUsed, Portions, UNIT_OPENED, can_take,
-    intact, use_portion,
+    InventorySystem, OpenedUnits, PERSON_CAPACITY, PortionUsed, Portions, UNIT_OPENED,
+    admit_consumption, admit_transfer, can_take, consume, intact, transfer, use_portion,
 };
 use mineworld_kernel::{Dispatched, KernelError, SystemIdentity};
 use support::{Bite, Change, Pass, Town, Way, begun_with_workshop, bite, change, pass, state};
@@ -235,4 +235,88 @@ fn a_portion_stated_past_the_constructor_is_refused_by_the_owner() {
         [(1, 3)],
         "an honest forged fact reduces"
     );
+}
+
+/// Inventory's own rule, asked directly and at reduction (`ARC-375`): with only an opened coffee,
+/// `admit_transfer`, `transfer`, `admit_consumption` and `consume` refuse `inventory-unit-opened`, and an
+/// `items-transferred` of it stated past the constructor is refused by the owner and writes nothing; with
+/// an intact coffee beside it, one moves and two do not. Checked here so inventory's tests, not only a
+/// mover's, catch a rule that forgets the opened unit.
+#[test]
+fn admit_transfer_refuses_to_move_an_opened_unit() {
+    let mut town = begun_with_workshop();
+    let (alice, bob, coffee) = (town.id("alice"), town.id("bob"), town.item("coffee"));
+    let opened_code = Rejection::System {
+        code: UNIT_OPENED,
+        detail: Some("an opened unit stays with its holder until it is used up".to_owned()),
+    };
+    accepted(&bite(&mut town.world, alice, &honest(alice, coffee, 3), 1).expect("answers"));
+    {
+        let read = town.world.read();
+        assert_eq!(
+            admit_transfer(&read, alice, bob, coffee, 1),
+            Ok(()),
+            "one intact"
+        );
+        assert_eq!(
+            admit_transfer(&read, alice, bob, coffee, 2),
+            Err(opened_code.clone())
+        );
+        assert_eq!(
+            admit_consumption(&read, alice, coffee, 2),
+            Err(opened_code.clone())
+        );
+    }
+    accepted(
+        &pass(
+            &mut town.world,
+            alice,
+            &Pass {
+                to: bob,
+                item: coffee,
+                count: 1,
+                forged: false,
+            },
+            2,
+        )
+        .expect("answers"),
+    );
+    {
+        let read = town.world.read();
+        assert_eq!(
+            admit_transfer(&read, alice, bob, coffee, 1),
+            Err(opened_code.clone())
+        );
+        assert_eq!(
+            transfer(&read, alice, bob, coffee, 1).expect_err("the constructor refuses it"),
+            opened_code
+        );
+        assert_eq!(
+            admit_consumption(&read, alice, coffee, 1),
+            Err(opened_code.clone())
+        );
+        assert_eq!(
+            consume(&read, alice, coffee, 1).expect_err("the constructor refuses it"),
+            opened_code
+        );
+    }
+    let before = state(&town.world);
+    match pass(
+        &mut town.world,
+        alice,
+        &Pass {
+            to: bob,
+            item: coffee,
+            count: 1,
+            forged: true,
+        },
+        3,
+    ) {
+        Err(KernelError::FactRefusedByOwner { system, reason, .. }) => {
+            assert_eq!(system, InventorySystem::ID);
+            assert_eq!(reason, opened_code, "refused at reduction too");
+        }
+        other => panic!("the owner must refuse a forged move of the opened unit, got {other:?}"),
+    }
+    assert_eq!(state(&town.world), before, "nothing written");
 }

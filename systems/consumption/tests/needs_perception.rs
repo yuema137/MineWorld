@@ -3,6 +3,7 @@
 //! with a meal and a night's sleep on the way. ana and ben (dee and eli) share a place, so a record that
 //! widened to the place would reach the other; cy (fay) has no needs at all.
 
+#[path = "needs_world/mod.rs"]
 mod support;
 
 use mineworld_contracts::ItemId;

@@ -491,6 +491,17 @@ clients/agent/LM ≈ +150, docs ≈ +200. Five commits. No change under `worlds/
   - NOT RUN here (the coordinator's slot runs, on a local merge of the FE-b head, which needs its own oracles
     (`energy/mod.rs`, `food_liquidity.rs`) taught `portion-used` at the FE-b rebase): D-Nd2 on FE-b content,
     D-S35, D-FB, D-S1 (FE-b-head byte baseline first), D-V stills. D-R independent review: pending.
+  - Red-team review of #620 (`_reviews/620-20261129.md`, PASS-WITH-NITS; both reviewer mutations killed),
+    fixes at the coordinator's request: (1) MEDIUM, the consumption ↔ needs crate cycle is gone. Needs'
+    integration tests moved to `systems/consumption/tests/needs_*.rs` and `needs_world/` (`git mv`), and needs
+    has no dev-dependencies. `tests/acceptance` and `tools/cli` were ruled out, since AC-1 check 2 bullet 1
+    allows only `systems/` to depend on a market pack. `cargo tree -p mineworld-needs -e normal,dev` names
+    no consumption; `ac1_composability check_2` PASS; all moved tests PASS (31 + 1 ignored). (2) LOW,
+    `OpenedUnits` decodes through `try_from`, refusing an unsorted or duplicated list by name; a unit test
+    covers it. (3) An inventory-level test, `admit_transfer_refuses_to_move_an_opened_unit`: the rule
+    asked directly, through the constructors, and at reduction. Mutation (the intact check disabled) →
+    the test FAILs. The remaining debt (consumption's code edge, the coupled record version) is recorded
+    in `ARC-375`.
   - Size: `rule-controller/src/needs.rs` 782 → 806 lines and `tools/cli/tests/needs_town.rs` 779 → 816 (existing
     files past the 800 trigger; growth only in the reader and the meal recording, recorded as existing debt).
 
