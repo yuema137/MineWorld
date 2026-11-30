@@ -17,6 +17,18 @@ MineWorld's MIT licence does not cover it. It is bundled, unmodified, as the cli
 CJK fallback font and is never distributed on its own (docs/DECISIONS.md, DEP-8's font
 exception, and DEP-36).
 
+A third exception, of the font exception's kind: the sitting clips
+clients/3d-spike/assets/characters/sit_chair_lib.glb and sit_stool_lib.glb, and their
+sidecars sit_chair_lib.json and sit_stool_lib.json, are made from motion capture data
+of the CMU Graphics Lab Motion Capture Database (http://mocap.cs.cmu.edu; takes 114_05
+and 13_03). The data used in this project was obtained from mocap.cs.cmu.edu. The
+database was created with funding from NSF EIA-0196217. The data keeps CMU's terms: it
+may be used in research and in commercial products, but may not be resold directly,
+even in converted form. MineWorld's MIT licence does not cover it. Sources, checksums,
+terms and the changes MineWorld made are in
+clients/3d-spike/assets/characters/LICENSE.cmu-mocap.txt (docs/DECISIONS.md, DEP-8 and
+DEP-166).
+
 Bundled assets keep the status recorded for each of them. None is under a licence
 that forbids redistribution. Third-party assets are CC0 1.0. AI-generated assets
 are owned output under their generator's terms, and they are distributed under
