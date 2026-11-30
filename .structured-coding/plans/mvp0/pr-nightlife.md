@@ -1170,3 +1170,22 @@ offered anywhere the visitor can reach? Answer: **yes — PASS, no fix needed.**
 - Consequence for the trial: as the visitor, the player walks to The Flats (west end of the street) to sleep to
   morning; elsewhere the night menu offers it unavailable. The advance itself is the same path as Carol's (packaged
   2D night check above).
+
+### Red-team re-review items (coordinator, 2026-11-30): surviving mutation and kill-test window
+
+- **Mutation (`morning_after` ignores `shortest_minutes`) now caught.** New `sleep::until::
+  within_the_shortest_sleep_of_the_morning_the_offer_is_for_tomorrows_morning`: at 06:52:30 (morning − shortest/2,
+  default shortest 15) the offer is computed for **tomorrow's** 07:00 — the server's out-of-bound verdict names
+  `not 198000` (day 2 07:00), not 111 600 (day 1 07:00) — and today's 07:00 asked by hand is refused, nothing
+  recorded. Correction to the request as relayed: the offer there cannot be *complete* under the frozen bounds —
+  tomorrow's morning is at least 24 h − shortest ≥ 22 h ahead, above `longest_minutes` (60 … 840), so it is refused
+  as validate refuses it (N2-I2; `when_the_morning_is_too_far…` already covers the refusal); the test therefore
+  pins the instant the offer was computed for through its verdict. Mutation run (priority slot): `until` 11 passed,
+  **1 FAILED** (this test); restored: `mineworld-sleep` all targets PASS (until 12/12).
+- **Kill-during-advance window widened, assertion unchanged.** `a_host_killed_during_the_advance_reopens_it_interrupted`
+  now goes to bed at 17:00 — the earliest bedtime whose next 07:00 is within 840 minutes, so the longest night
+  `sleep-until` can be offered for (14 h instead of 8 h, about 1.75× the instants). A first attempt at 17:00 hung once
+  in 4 runs: before the shops close, Carol's hosted controller can walk her out for food between the test
+  connection leaving and the client joining. `carol_home` therefore leaves her in an ordinary `sleep` (60 min) at home
+  when it runs before 23:00; the client's `to_bed` already wakes her first. Runs: kill test **8/8 PASS**; all six
+  `client_advance` Gate2 tests (2D + 3D) PASS; clippy `-p mineworld-cli --tests -D warnings` PASS.
