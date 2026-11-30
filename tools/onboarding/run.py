@@ -7,7 +7,7 @@
 without a budget and an agent command, runs only the allowlisted agent or the scripted stand-in, and never reads,
 prints or copies a key: the agent's environment holds only the variables `AGENT_ENVIRONMENT` names, so no key or token
 reaches it and it can only use the operator's own login. Standard library only itself, but a brief round's A5a check
-starts `seat.py`, which needs the workspace member's environment (`mcp`, `mineworld-agent`): run it with
+starts `seat.py`, which needs the workspace member's environment (`mineworld-agent`): run it with
 `uv run python tools/onboarding/run.py …`, never the system `python3`.
 """
 

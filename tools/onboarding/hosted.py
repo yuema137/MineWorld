@@ -1,5 +1,5 @@
 """What the post-round checks run and read (PROTOCOL.md §5.2): the trusted binary in a context with its scrubbed
-environment and ceiling, a loopback server on a scratch save, the scripted MCP seat, and a save read back through
+environment and ceiling, a loopback server on a scratch save, the scripted seat, and a save read back through
 public CLI output only (§5.2.1). `checks.py` turns what these return into verdicts.
 """
 
@@ -81,7 +81,7 @@ class Context:
         return done.returncode, done.stdout + done.stderr
 
 
-# ── A5a: a server and a scripted MCP seat ─────────────────────────────────────────────────────────
+# ── A5a: a server and a scripted seat ─────────────────────────────────────────────────────────────
 
 
 class Server:
@@ -215,7 +215,7 @@ def free_seat(ctx: Context) -> str | None:
 
 
 def play_seat(ctx: Context, server: Server, seat: str, grant: str, log: Path) -> dict[str, Any]:
-    """Runs `seat.py` through the real `mineworld-agent mcp` adapter; its JSON answer, or an error."""
+    """Runs `seat.py`, which plays through `mineworld_agent`'s `Player` (never the MCP SDK, ARC-96); its JSON answer, or an error."""
     environment = dict(ctx.env)
     environment["MINEWORLD_GRANT"] = grant
     command = [

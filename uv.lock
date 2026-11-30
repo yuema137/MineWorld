@@ -448,14 +448,14 @@ name = "mineworld-onboarding"
 version = "0.1.0"
 source = { virtual = "tools/onboarding" }
 dependencies = [
-    { name = "mcp" },
     { name = "mineworld-agent" },
+    { name = "mineworld-sdk" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "mcp", specifier = ">=2.2,<2.3" },
     { name = "mineworld-agent", editable = "clients/agent" },
+    { name = "mineworld-sdk", editable = "sdk/python" },
 ]
 
 [[package]]
