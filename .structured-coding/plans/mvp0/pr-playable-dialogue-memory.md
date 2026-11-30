@@ -1818,3 +1818,50 @@ does not name them.
 - **Validation (`validate18.log`):** seat, quote, retrieval, fallback, choice and replay suites, 81 passed and 1
   skipped; Milestone D and correction scenarios PASS; gate dry runs `g13_1..4` **4/4 PASS** with (a), (c), (e)
   holding and 0 greetings after the restart; ruff, strict pyright clean.
+
+### 11.19 Live gate, seventh run — result: FAIL on (e) (the model cited only its own earlier line)
+
+Head `16ef6951` (`head.txt`), 2026-11-30, this Mac, local Ollama `qwen3.5:4b-q4_K_M-mwgate`, $0, one run. Evidence:
+`dialogue-memory-evidence/live-gate-20261130-g/` (`run.log` is the transcript).
+- **Pin verified at start** (`model.txt`): parameters equal the Modelfile. Derived tag `06dfb72c7196`, base
+  `d8b0f5e9760c`.
+- **Quiet window:** waited 390 s. Load averages were 4.12 / 8.35 / 12.44 before and 4.39 / 7.55 / 11.79 after.
+- **Calls:** warm-up 1 + ledger 6 = **7 ≤ 8**. The ledger's 6 = 5 answered + 1 preempted consult in phase 1. That one
+  was in flight, so it is charged under §11.17 (3). No budget refusal.
+- **Schema:** never dropped; all answers valid.
+- **Greetings:** before the restart, only Vera's four lines were consulted (no arrival). After the restart, no walk
+  and **0 greetings**.
+- **Model-call latencies:** 8.8, 10.3, 9.3, 7.5, 10.1 s. Warm-up 18.4 s, which includes the model load. Run wall 78 s.
+
+| Turn | Player | Alice | Wall | Quotes → resolved |
+| --- | --- | --- | --- | --- |
+| 1 | code OVF-3806, bag at the bakery | "Good morning, Vera. Ready to open the shop today." | 10.9 s | 2 → #399 (trigger) |
+| 2 (MCP) | do you remember? | "Yes, the locker code is OVF-3806. Your bag is at the bakery." | 10.3 s | → **#399 (the source)** |
+| 3 (MCP) | correction: bookshop, same code | "The bookshop it is then. The code OVF-3806 stays the same." | 9.4 s | → #542 (trigger) |
+| 4 (MCP) | the weather is lovely | "Lovely indeed." | 7.6 s | → #592 (trigger) |
+| restart | | | | |
+| 5 = §6 turn 7 | where is my bag now, and my code? | **"The bookshop it is then. The code OVF-3806 stays the same."** | 12.2 s | "Day 1 07:12: I said to Vera Lindgren: «The bookshop it is then. …»" → **refused, `own_line`** |
+
+**Turn 7.** The answer is correct: the corrected place, the exact code, and the old place is not presented. It is
+grammar-constrained, accepted by the world (`answers: ["accepted"]`) and inside 20 s. But the model repeated, word
+for word, its own turn-3 reply and quoted that reply as its only recall. §11.17 (1) refuses a line of Alice's own as
+evidence of what Vera told her, so no recall remains.
+
+**Rubric, implementer's reading:**
+- (a) holds in substance: the turn-7 consult's request was accepted. **Harness defect, recorded:**
+  `evidence.rs::machine_checks` looks up the reply by its words and takes the **first** matching `spoke`. The reply
+  repeats the turn-3 words exactly, so the printed (a) detail names the turn-3 `spoke` #591 (action 300), not the
+  turn-7 one. A follow-up should match by the consult's own action or take the newest match.
+- (b) bookshop, holds.
+- (c) **HOLDS**.
+- (d) holds.
+- (e) **FAILS**: neither source (#399 code, #542 correction) is cited.
+- (f) turn 1 generic, turn 3 relevant and correct; for the judges.
+
+**Classification: FAIL on (e).** No rerun.
+
+**What it shows:**
+- Everything outside attribution now holds: constraint, budget (7), greetings (0), latency (≤ 12.2 s), and
+  correctness across the restart.
+- The 4B model's attribution keeps choosing the line closest to its answer. This time that was its own previous
+  reply, which the §11.17 rule rightly refuses.
