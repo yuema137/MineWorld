@@ -1079,3 +1079,21 @@ Local, macOS arm64, release, one priority slot (`_targets/nightlife-n2`):
   `MINEWORLD_WRITE_NO_POSTURE=1`; every count is unchanged and only the history fingerprint moves (this PR's
   history bytes, as the baselines). Social Café and Lakeside unchanged.
 - `scripts/baselines.txt`: **not re-recorded yet** — held by the coordinator until #605's baselines are on main.
+
+### Baselines re-recorded after #605 (coordinator: N2's turn in the queue, 2026-11-30)
+
+Merged origin/main 88b338a5 (#605 bodies v10; f77f4e45), then 3b9e34c5 (CI scripts only; c9f84c29). Local, macOS
+arm64, CAST_PRIORITY=1:
+
+- `ci_parity.py record --profile long` of f77f4e45 (3 487 s), `baseline write`, one `reason N2 #582` line:
+  **only `[world market-town]` moves**, and only `summary-300`, `summary-1000`, `summary-300s` and `sealed-300s`;
+  `facts-300s` and `journal-300s` are equal; bodies-yard, lakeside and social-cafe are equal to main's (#605) sections.
+  `baseline check` of the record against the written file: PASS.
+- Explanation, checked: a 300-day Market Town run (seed 7) of main 3b9e34c5 and of this head prints the same summary
+  except the `history … fingerprint` line (every count equal: 1 595 768 facts both). That is N2's prediction —
+  residents decide exactly as before (`sleep-until` is in `DECIDED_BY_NAME` and excluded by the motivated model), while
+  the genesis carries sleep SystemVersion 2 and Market Town's `configure/sleep.yaml` morning. Genesis lies in sealed
+  block 1, so `sealed-300s` moves and the live-tail digests do not. No key moves beyond that prediction.
+- On f77f4e45: `decisions` 7/7 PASS (golden unchanged); `posture_life` 7 PASS (1 ignored); **AC-S35-8 PASS** every row
+  (Market Town seeds 1/7/42: asleep 03:00 1000 ‰, 14:00 0 ‰; sleep 7.45 / 7.46 / 7.48 h; TV 281 / 242 / 263 ‰; longest
+  famished 7.3 / 15.2 / 15.2 h; Commute Town sleep 7.13 h, longest famished ≤ 0.4 h).
