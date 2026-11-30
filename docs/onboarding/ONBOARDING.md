@@ -111,7 +111,7 @@ Classify the request and write it under "Gaps" in `brief.md`:
 
 | Class | Meaning | What you do |
 | --- | --- | --- |
-| **real product gap** | no installed pack offers it (example: driving a car on a road; booking a hotel room) | Report it. You may offer a **stand-in**, but only one built from existing capabilities, labelled as a stand-in everywhere it appears (for example, "a 40-minute walk, not a drive"). |
+| **real product gap** | no installed pack offers it (example: a hot-air balloon flight; a game of tennis) | Report it. You may offer a **stand-in**, but only one built from existing capabilities, labelled as a stand-in everywhere it appears (for example, "a picnic on the hill, not a balloon flight"). |
 | **content gap** | the capability exists but the bundled data lacks it (example: no book among `modern-goods`) | Author the content in the world, or say which Entity Pack would hold it. |
 | **outside the product** | not something a MineWorld world can be | Say so plainly. |
 

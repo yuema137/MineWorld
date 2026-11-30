@@ -1,0 +1,29 @@
+# BR-2, the big city (tools/onboarding/PROTOCOL.md §§4.2, 5.1; ON-b §3.3). Gating as a declared slice, played, and as
+# a 365-day headless run (QON-5). Must-state items only (BRIEF.md M1-M8), read from
+# docs/onboarding/briefs/metropolis.md above its "Expected outcome" note; never the note.
+id = "BR-2"
+# BRIEF.md §4: the agent's own check simulates 14 days.
+days = 14
+
+[places]
+cites = "metropolis.md: a 24-hour deli on the corner, a diner, a subway entrance, an office tower, a small park"
+# M4: the places the brief names.
+required = ["deli", "diner", "subway", "office", "park"]
+# M1: a big city of avenues and streets.
+setting = ["street", "avenue", "city", "corner", "block"]
+
+[people]
+cites = "metropolis.md: Start with whatever is realistic for my laptop (BRIEF.md §4: at most 40 people)"
+# M5/M8: a declared slice within the first-iteration cap; at least one seat (M3: "I just moved here").
+min = 6
+max = 40
+
+[seats]
+cites = "metropolis.md: No paid AI for the residents"
+# M7: rules only; no seat on the decision model `lm`.
+lm = []
+
+[headless]
+cites = "metropolis.md: my research agent to run it headless for a year"
+# M2: a 365-day headless run, inside the check ceiling (PROTOCOL.md §5.2 A3).
+days = 365

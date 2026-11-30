@@ -1,0 +1,31 @@
+# A fixture for tools/onboarding/checks.py: a small stand-in for a BR-1 world, written by the scripted agent.
+world:
+  id: baia-serena
+  name: Baia Serena
+  version: 0.1.0
+  license: MIT
+
+mineworld: "^0.1"
+
+systems:
+  - presence
+  - movement
+  - conversation
+
+places:
+  - lobby
+  - beach
+  - bar
+
+population:
+  - marco
+  - anna
+  - luca
+
+seats:
+  - marco
+  - anna
+  - luca
+
+settlement:
+  kind: none
