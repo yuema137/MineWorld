@@ -175,6 +175,7 @@ LAYERS: dict[str, list[list[str]]] = {
 # Layer 4, nightly (docs/DECISIONS.md ARC-83; .github/workflows/nightly.yml). None of these runs on a
 # pull request or in `core`; each writes its result to artifacts/nightly/ for the night's verdict.
 NIGHTLY_OUT = "artifacts/nightly"
+MEMORY_SCALE = "cognition/lm-controller/tests/test_memory_scale.py"
 LAYERS.update({
     # AC-8 at the long horizon on a native runner (macOS, Windows); the Linux legs record from the
     # runtime image instead (ARC-49's legs, the long profile).
@@ -197,10 +198,20 @@ LAYERS.update({
     ],
     # The memory scale gates (pr-s28g §5.5): 12 people and the tiled 100-person café, each for 300 days, through
     # the release binary (the gates set MINEWORLD_BIN to it) and the shipped memory code. `-m scale` replaces the
-    # member's `addopts` expression; the timings land in artifacts/nightly/timings-memory-scale.json.
-    "memory-scale": [
+    # member's `addopts` expression; the timings land in artifacts/nightly/timings-memory-scale.json. One layer
+    # per gate, each its own nightly job (ARC-83 note of 2026-11-30): together, the 100-person gate outran the
+    # job after the 12-person gate failed, and pytest never printed why.
+    "memory-scale-12": [
+        # Every `scale` test is named by exactly one of these layers: a new one is never skipped unseen.
+        ["python3", "scripts/check_scale_named.py"],
         ["cargo", "build", "--release", "--locked", "-p", "mineworld-cli"],
-        ["uv", "run", "--locked", "pytest", "cognition/lm-controller", "-m", "scale"],
+        ["uv", "run", "--locked", "pytest", f"{MEMORY_SCALE}::test_twelve_people_for_three_hundred_days", "-m", "scale"],
+        ["python3", "scripts/check_scratch.py", "left", "--target-dir", "target"],
+    ],
+    "memory-scale-100": [
+        ["cargo", "build", "--release", "--locked", "-p", "mineworld-cli"],
+        ["uv", "run", "--locked", "pytest", f"{MEMORY_SCALE}::test_a_hundred_people_for_three_hundred_days", "-m",
+         "scale"],
         ["python3", "scripts/check_scratch.py", "left", "--target-dir", "target"],
     ],
     # The unchanged default suite sampled twice more on this commit (flakes); every sample runs.
@@ -324,7 +335,7 @@ LAYERS.update({
 # INCONCLUSIVE and one that ran and failed is FAIL (I-13c-3). Per-PR layers write nothing.
 NIGHTLY_LAYERS = {
     "parity-long", "stability", "core-repeat", "clients", "clients-probes", "agent-observer", "farfield-3d",
-    "memory-scale", "speech",
+    "memory-scale-12", "memory-scale-100", "speech",
 }
 
 # The Python workspace (sdk/python; DECISIONS.md DEP-26, ARC-48's note of 2026-10-08). Its tests never
@@ -461,7 +472,7 @@ LAYERS["python-smoke"] = [
 COMMAND_ENVIRONMENT = {"PYRIGHT_PYTHON_GLOBAL_NODE": "0", "PYRIGHT_PYTHON_IGNORE_WARNINGS": "1"}
 
 # Layers whose disk use is worth recording (step-14 A13-3: free disk and the size of target/).
-MEASURES_DISK = {"core", "parity-long", "stability", "core-repeat", "memory-scale"}
+MEASURES_DISK = {"core", "parity-long", "stability", "core-repeat", "memory-scale-12", "memory-scale-100"}
 
 ENVIRONMENT: list[list[str]] = [
     ["rustc", "-V"],

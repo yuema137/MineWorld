@@ -17,6 +17,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+import psutil
 import pytest
 
 import assemble
@@ -444,16 +445,34 @@ def test_the_wall_limit_kills_the_agent_and_its_children(
         dict(os.environ),
     )
     assert code == -1 and time.monotonic() - started < 30
-    child = int((tmp_path / "work" / "child.pid").read_text(encoding="utf-8"))
+    pid = int((tmp_path / "work" / "child.pid").read_text(encoding="utf-8"))
+    child = _process(pid)
     deadline = time.monotonic() + 10
-    alive = True
-    while alive and time.monotonic() < deadline:
-        try:
-            os.kill(child, 0)
-            time.sleep(0.1)
-        except ProcessLookupError:
-            alive = False
-    assert not alive, f"the agent's child {child} outlived the wall-clock kill"
+    while _alive(child) and time.monotonic() < deadline:
+        time.sleep(0.1)
+    assert not _alive(child), f"the agent's child {pid} outlived the wall-clock kill"
+
+
+def _process(pid: int) -> psutil.Process | None:
+    """The process `pid` names, held from now on so that a reused pid is never taken for it; `None` once gone."""
+    try:
+        return psutil.Process(pid)
+    except psutil.NoSuchProcess:
+        return None
+
+
+def _alive(process: psutil.Process | None) -> bool:
+    """Whether `process` still runs (psutil, DEP-165): the same process (`is_running` compares its creation
+    time) and not a zombie. In CI's toolchain container no init reaps the killed child of an agent the harness
+    itself reaped, so its pid stays in the table as a zombie. A process we may not inspect counts as alive."""
+    if process is None:
+        return False
+    try:
+        return process.is_running() and process.status() != psutil.STATUS_ZOMBIE
+    except psutil.NoSuchProcess:
+        return False
+    except psutil.AccessDenied:
+        return True
 
 
 @pytest.mark.real_binary
