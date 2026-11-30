@@ -5,11 +5,11 @@ Lab Motion Capture Database.
   Source:      CMU Graphics Lab Motion Capture Database, http://mocap.cs.cmu.edu
                Takes used:
                  114_05  "Sitting in chair"                (subject 114) -> sit_chair_lib.glb
-                 13_01   "sit on high stool, stand up"     (subject 13)  -> sit_stool_lib.glb
+                 13_03   "sit on high stool, stand up"     (subject 13)  -> sit_stool_lib.glb
                As BVH: Bruce Hahne's MotionBuilder-friendly BVH conversion (2010 release), as mirrored at
                https://github.com/meshula/cmu-mocap, commit 09a07f54f3bbb58797325f009282d0b2048a2871:
                  data/114/114_05.bvh  SHA-256 55e702a0a1e212202bf273b83cd107becd6a536059f0bb305899ccfa02e9c38d
-                 data/013/13_01.bvh   SHA-256 f9e1fa1da61569a14ca8ecd7bd7782e02a55e6189351148e958c9b75ab89889f
+                 data/013/13_03.bvh   SHA-256 90a36a4e5386adf80fa0872c800dcdde6865084862369c2090258a52eaddc276
                The conversion's READMEFIRST states: "CMU places no restrictions on the use of the original
                dataset, and I (Bruce) place no additional restrictions on the use of this particular BVH
                conversion."

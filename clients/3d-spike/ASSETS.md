@@ -247,7 +247,7 @@ the list of changes travel with the clip in `LICENSE.100style.txt`. Credit: *The
 
 The clips for sitting down, sitting and getting up (`Human` `SitDown`, `SitIdle`, `StandUp`; PR S34-f, `DEP-165`).
 - **Chair set** (`sit_chair_lib.glb` + `sit_chair_lib.json`): take 114_05 "Sitting in chair".
-- **High-stool set** (`sit_stool_lib.glb` + `sit_stool_lib.json`): take 13_01 "sit on high stool, stand up".
+- **High-stool set** (`sit_stool_lib.glb` + `sit_stool_lib.json`): take 13_03 "sit on high stool, stand up".
 - **Source and conversion.** Both come from the CMU Graphics Lab Motion Capture Database, <http://mocap.cs.cmu.edu>,
   as Bruce Hahne's 2010 BVH conversion. `tools/blender/clip_from_bvh.py` converts them offline with the frame ranges
   in `tools/blender/clips/`. It imports them through `vitruvian_bonemap.tres` like every body.

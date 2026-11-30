@@ -661,7 +661,7 @@ Authority: PR S34-f (`.structured-coding/plans/mvp0/pr-s34f-3d-sit-stand.md` Â§Â
 I-34f-5, I-34f-7, I-34f-8; AC-34f-6).
 
 **The motion.** `Human` plays recorded CMU motion capture (`DEP-165`): `SitDown`, `SitIdle`, `StandUp` of a
-chair-height take (114_05, `sit_chair_lib.glb`) and of a high-stool take (13_01, `sit_stool_lib.glb`). The set is
+chair-height take (114_05, `sit_chair_lib.glb`) and of a high-stool take (13_03, `sit_stool_lib.glb`). The set is
 chosen per seat from the seat height against each take's own seated hips height (scaled to the body). Code only
 fits a clip to a seat (I-34f-7): the pelvis is offset vertically so the body's own seat vertex (`SeatContact`)
 lands on the seat, blended in step with the take's pelvis descent; the take's horizontal hips path is scaled to the
