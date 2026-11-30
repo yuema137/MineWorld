@@ -26,10 +26,18 @@ const TOKEN: &str = "client-advance-token-3c9a";
 /// 23:00 on day 0, and 07:00 the next morning.
 const ELEVEN_PM: i64 = 23 * 3_600;
 const NEXT_SEVEN: i64 = 31 * 3_600;
+/// 17:00 on day 0: the earliest bedtime whose next 07:00 is within the default `longest_minutes` (840, 14 h,
+/// inclusive), so the longest night `sleep-until` can be offered for (`configure/sleep.yaml`).
+const FIVE_PM: i64 = 17 * 3_600;
 
 /// A `--solo` Market Town with every other Person hosted, its day run fast until 23:00 (a solo world may), then
 /// the ordinary 12×.
 async fn night_town(save: &SaveDir) -> World {
+    night_town_from(save, ELEVEN_PM).await
+}
+
+/// [`night_town`] with its day run fast until `bedtime` instead.
+async fn night_town_from(save: &SaveDir, bedtime: i64) -> World {
     let world = World::start(
         &[
             "server",
@@ -47,7 +55,7 @@ async fn night_town(save: &SaveDir) -> World {
     )
     .await;
     let deadline = Instant::now() + Duration::from_secs(60);
-    while world.status().await["at"].as_i64().expect("at") < ELEVEN_PM {
+    while world.status().await["at"].as_i64().expect("at") < bedtime {
         assert!(Instant::now() < deadline, "the day did not pass");
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
@@ -94,6 +102,15 @@ async fn carol_home(world: &World) {
             },
         )
         .await;
+    // Before the shops close (an early bedtime) her hosted controller may walk her out for food between this
+    // connection leaving and the client joining; asleep, she stays (the client's `to_bed` wakes her first).
+    if world.status().await["at"].as_i64().expect("at") < ELEVEN_PM {
+        let (_, slept) = carol.submit(act(me, "sleep", json!({ "for": 60 }))).await;
+        assert!(
+            matches!(slept, mineworld_contracts::ActionResult::Accepted { .. }),
+            "{slept:?}"
+        );
+    }
     carol.send(json!({ "t": "leave" })).await;
 }
 
@@ -352,7 +369,10 @@ async fn the_3d_client_stops_the_fast_forward_and_stays_asleep() {
 #[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_advance -- --ignored"]
 async fn a_host_killed_during_the_advance_reopens_it_interrupted() {
     let save = SaveDir::new("client-advance-kill");
-    let mut world = night_town(&save).await;
+    // The longest night `sleep-until` can be offered for (17:00 → 07:00, 14 h): the kill must land while the
+    // night runs, and an 8 h night from 23:00 lasts about two wall seconds, which load can outrun (red-team
+    // #582 re-review). The assertion below is unchanged.
+    let mut world = night_town_from(&save, FIVE_PM).await;
     let mut steps = to_bed();
     steps.extend([
         json!({ "advance": "running" }),
@@ -387,7 +407,7 @@ async fn a_host_killed_during_the_advance_reopens_it_interrupted() {
         "the same operation, read by its id"
     );
     let recorded = server_status(&world, &started).await;
-    // The kill races the night's end (a night takes about two wall seconds): only an interrupted end is
+    // The kill races the night's end (the 14 h night above widens that window): only an interrupted end is
     // this test's evidence.
     assert_eq!(recorded["outcome"], json!("interrupted"), "{recorded}");
     assert_eq!(ended["outcome"], json!("interrupted"), "{ended}");
