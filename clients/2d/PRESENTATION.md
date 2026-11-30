@@ -379,7 +379,7 @@ presents; `mineworld-2d` passes the basename of its `--world` directory, and a `
 prints `[mineworld-2d] FAR_FIELD_<CODE>: <detail>`, shows the same line on screen, does not enter the
 world, and in a scripted or harness mode exits with status 3. There is no fallback far field.
 
-**A world's chosen far field (`--far-field=<pack-dir>`, `ARC-375`).** A world the pack does not present
+**A world's chosen far field (`--far-field=<pack-dir>`, `ARC-376`).** A world the pack does not present
 (the guide's Corner Shop, any world an author writes) gets its far field from a setting the author chose:
 `mineworld far-field <world> --setting <s> --into <dir>` writes `<dir>/2D`, a minimal Presentation Pack
 holding `far_field/<world-key>.yaml` (`MODULE_SPEC.md` §6.1.1, "Settings"). With `--far-field=<dir>/2D` the

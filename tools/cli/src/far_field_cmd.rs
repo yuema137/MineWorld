@@ -1,5 +1,5 @@
 //! `mineworld far-field` — a world chooses its far field from a reviewed set of settings (`DECISIONS.md`
-//! `ARC-375`, `MODULE_SPEC.md` §6.1.1 "Settings").
+//! `ARC-376`, `MODULE_SPEC.md` §6.1.1 "Settings").
 //!
 //! ```text
 //! mineworld far-field <WORLD> --setting <SETTING> --into <DIR> [--force]
@@ -184,7 +184,7 @@ fn pack_files(
     let pack_id = format!("{id}-far-field-{}", target.dimension);
     let pack_file = format!(
         "# The far field of the world {id}, the setting {setting} chosen for it by `mineworld far-field`\n\
-         # (docs/decisions/ARC-375.md). SETTING.md beside this file says which place it is.\n\
+         # (docs/decisions/ARC-376.md). SETTING.md beside this file says which place it is.\n\
          id: {pack_id}\n\
          type: presentation-pack\n\
          version: 0.1.0\n\

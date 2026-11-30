@@ -20,7 +20,7 @@ extends Node2D
 ## its join line), `--nickname=NAME`, `--presentation=<dir>|none`, `--no-wording`,
 ## `--variant=<set>`, `--drive[=scenario]`, `--capture`, `--shots=<dir>`, `--settings=<path>|none`,
 ## `--world-key=<key>` (the World Pack the far field is read for, RL-e0), `--far-field=<pack-dir>` (read
-## the far field from this pack instead of the presentation pack, ARC-375), `--hosted-here` (the local
+## the far field from this pack instead of the presentation pack, ARC-376), `--hosted-here` (the local
 ## launcher hosts this world: closing stops it unless the player keeps it running, `HOST.md` §5)
 ## (`--drive` and `--capture` mean `none` unless a path is given: a harness never reads the player's
 ## settings), `--root=<dir>` (the folder standing for the repository root, for an exported client;
@@ -236,7 +236,7 @@ func _on_link_ended(code: String) -> void:
 ## The far field of the world this client presents (RL-e0, `clients/2d/PRESENTATION.md` §8), read
 ## from the pack before anything is drawn. The world is named by `--world-key=<key>` (the launcher
 ## passes its `--world` directory's name). `--far-field=<pack-dir>` reads it from that pack instead of the
-## presentation pack, by the same loader and codes (`DECISIONS.md` ARC-375: a world's chosen setting,
+## presentation pack, by the same loader and codes (`DECISIONS.md` ARC-376: a world's chosen setting,
 ## written by `mineworld far-field`); nothing else comes from that pack. A missing or faulty far field is
 ## refused by name: printed, shown, and in a harness run the process exits 3; the world is not entered.
 ## Plain drawing has no Presentation Pack and so no far field, and says so; asking it for one is refused.

@@ -3,7 +3,7 @@ coast: San Diego Bay, seen from the mesa above the waterfront (reach 2D 60 m, 3D
 # Setting `coast` — San Diego Bay
 
 A setting is a real place's far field, already cited and reviewed, which any world may choose with
-`mineworld far-field <world> --setting coast --into <dir>` (`docs/decisions/ARC-375.md`,
+`mineworld far-field <world> --setting coast --into <dir>` (`docs/decisions/ARC-376.md`,
 `docs/MODULE_SPEC.md` §6.1.1 "Settings"). Nothing chooses it for a world.
 
 ## The place

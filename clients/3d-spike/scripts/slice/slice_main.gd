@@ -244,7 +244,7 @@ func _decor() -> void:
 ## file's stem). It is how the rendered check is proven not to depend on one world's numbers
 ## (RL-e0b; `scripts/far_field_variant.py` writes rotated variants). It keeps precedence over
 ## `--far-field=<pack-dir>`, which reads the world's far field from that pack instead of the presentation
-## pack, by the same loader and codes (`DECISIONS.md` ARC-375: a world's chosen setting, written by
+## pack, by the same loader and codes (`DECISIONS.md` ARC-376: a world's chosen setting, written by
 ## `mineworld far-field`); nothing else comes from that pack.
 func _load_far_field() -> bool:
 	var dir := SlicePack.current.dir

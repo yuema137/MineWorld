@@ -19,7 +19,7 @@ street, S14 16f-d2): data, so the client keeps no list of which world borrows wh
 
     python3 scripts/far_field_variant.py <file> 0 presentation/settings/<setting> --setting=<setting>
 
-writes a *setting* (`docs/decisions/ARC-375.md`, MODULE_SPEC §6.1.1 "Settings"): the reviewed far field of a
+writes a *setting* (`docs/decisions/ARC-376.md`, MODULE_SPEC §6.1.1 "Settings"): the reviewed far field of a
 world, reusable by any world that chooses it, as `2d.yaml` or `3d.yaml` (by the file's sections). It differs
 from its source in exactly three ways, which `tools/cli/tests/far_field_settings.rs` holds: the scope is the
 placeholder `{world}`; every slot is `unplaced` (a source's filled slots name its own places, refused in a world
@@ -89,7 +89,7 @@ def _cite(node: object, note: str) -> None:
 
 
 def as_setting(data: dict, setting: str) -> dict:
-    """A world's reviewed far field as the setting `setting` (ARC-375): placeholder scope, every slot
+    """A world's reviewed far field as the setting `setting` (ARC-376): placeholder scope, every slot
     unplaced, every citation noted."""
     data["scope"] = {"world": SETTING_SCOPE}
     skyline = data.get("skyline")

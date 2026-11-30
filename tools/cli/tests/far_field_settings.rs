@@ -1,4 +1,4 @@
-//! The reviewed settings (`docs/decisions/ARC-375.md`, `MODULE_SPEC.md` §6.1.1 "Settings") stay their
+//! The reviewed settings (`docs/decisions/ARC-376.md`, `MODULE_SPEC.md` §6.1.1 "Settings") stay their
 //! sources: each setting's far field may differ from the reviewed world far field it was derived from only
 //! in its placeholder scope, a `; setting <name>` note on every citation, and slots turned `unplaced`
 //! (ON-c1 AC-OC1-4). Any other difference fails, naming the field, so a correction to the source (RL-e's

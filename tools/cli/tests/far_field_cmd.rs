@@ -1,4 +1,4 @@
-//! `mineworld far-field` (ON-c1 C2, `docs/decisions/ARC-375.md`), run as the real binary on the guide's
+//! `mineworld far-field` (ON-c1 C2, `docs/decisions/ARC-376.md`), run as the real binary on the guide's
 //! Corner Shop: it writes two minimal Presentation Packs that `mineworld packs validate` accepts as they are,
 //! a world that requires the 3D one validates, and every refusal names its cause and exits 2.
 

@@ -196,7 +196,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-364](ARC-364.md) | A shop sells only inside its authored daily hours |
 | [ARC-370](ARC-370.md) | Food energy is a kcal reserve variant of `needs`' one hunger state; invalid authored genesis is a domain-neutral kernel error; a new save is created only after a valid genesis |
 | [ARC-371](ARC-371.md) | A world states the time of day it begins (`world.yaml` `begins:`) |
-| [ARC-375](ARC-375.md) | A new world's far field is chosen from a reviewed set of settings and written into its own pack; clients read it through `--far-field` |
+| [ARC-376](ARC-376.md) | A new world's far field is chosen from a reviewed set of settings and written into its own pack; clients read it through `--far-field` |
 
 ## DEP — Dependencies, and building our own instead
 

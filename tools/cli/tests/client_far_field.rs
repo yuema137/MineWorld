@@ -410,7 +410,7 @@ fn the_two_validators_agree() {
     );
 }
 
-// ── ON-c1: a world's chosen far field (ARC-375) ─────────────────────────────────────────────────────
+// ── ON-c1: a world's chosen far field (ARC-376) ─────────────────────────────────────────────────────
 
 const CORNER_SHOP: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),

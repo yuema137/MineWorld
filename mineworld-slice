@@ -90,7 +90,7 @@
 #                                     connect to a running world, with the invite its server printed and
 #                                     the world's key (the depiction to draw it with)
 #   --far-field=<pack-dir>            read the world's far field from this pack instead of the
-#                                     presentation pack (ARC-375; the pack `mineworld far-field` writes,
+#                                     presentation pack (ARC-376; the pack `mineworld far-field` writes,
 #                                     e.g. corner-shop-look/3D); relative to the folder you are in.
 #                                     A missing directory is refused before Godot starts
 #   ./mineworld-slice --farfield-shots=plain   the world-independent far-field shots (four views from
@@ -144,7 +144,7 @@ resolve_dir() {
   if command -v cygpath >/dev/null 2>&1; then absolute="$(cygpath -m "$absolute")"; fi
   printf '%s\n' "$absolute"
 }
-# --far-field=<pack-dir> (ARC-375): resolved first, against the folder this script was started in, and
+# --far-field=<pack-dir> (ARC-376): resolved first, against the folder this script was started in, and
 # passed on absolute (below); a missing directory is refused before Godot runs at all.
 far_field=""
 for a in "$@"; do
@@ -241,7 +241,7 @@ for a in "$@"; do
     --observe)                             args+=("--slice-observe"); scripted=1; headless=1; continue ;;
     --station-kit-file=*)                  args+=("--slice-station-kit-file=${a#--station-kit-file=}") ;;
     --far-field-file=*)                    args+=("--slice-far-field-file=${a#--far-field-file=}") ;;
-    # ARC-375: the world's chosen far field, from a pack `mineworld far-field` wrote (resolved above)
+    # ARC-376: the world's chosen far field, from a pack `mineworld far-field` wrote (resolved above)
     --far-field=*)                         continue ;;
     # ON-c1 §4.5: the world-independent shot set, whatever the world (the review stills of a setting)
     --farfield-shots=plain)                args+=("--slice-farfield-shots" "--slice-farfield-shots-set=plain"); scripted=1; ontop=1; continue ;;

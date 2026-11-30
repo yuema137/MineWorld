@@ -84,7 +84,7 @@ in later iterations. Never claim a scale that has not been run.
 - **Drawing the world (both clients).** A client draws a world only with a Presentation Pack that carries
   `far_field/<world-id>.yaml` for it. There is no fallback far field (`docs/MODULE_SPEC.md` §6.1.1). The bundled packs
   carry far fields for the bundled worlds only. A new world gets its far field by **choosing a setting**, a real
-  place's reviewed far field (`docs/decisions/ARC-375.md`): `mineworld far-field --list` shows them, and
+  place's reviewed far field (`docs/decisions/ARC-376.md`): `mineworld far-field --list` shows them, and
   `mineworld far-field worlds/<id> --setting <setting> --into worlds/<id>-look` writes the world-local packs
   `worlds/<id>-look/2D` and `worlds/<id>-look/3D` beside the world, already checked as `mineworld packs validate`
   checks a pack. Choose the setting the brief's place is closest to, and say which in `brief.md`; never write a far

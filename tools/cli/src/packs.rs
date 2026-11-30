@@ -260,7 +260,7 @@ fn described_identity(identity: &Identity, origin: &Origin) -> String {
 
 /// A Presentation Pack's content, after its package fields: its style manifest, then a far field per
 /// presented world, then its optional shells, place assets and depictions. `packs validate` runs it, and
-/// `mineworld far-field` runs it on the packs it writes (`ARC-375`), so both judge a pack alike.
+/// `mineworld far-field` runs it on the packs it writes (`ARC-376`), so both judge a pack alike.
 pub(crate) fn presentation_content(dir: &Path, pack: &str) -> Result<(), String> {
     let dimensions = check_style_manifest(dir).map_err(refused)?;
     // Every Presentation Pack carries a far field per presented world, each file checked against the

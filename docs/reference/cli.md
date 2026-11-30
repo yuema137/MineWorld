@@ -61,7 +61,7 @@ Write a new, minimal World Pack into a directory that does not exist yet; its na
 
 ## `mineworld far-field`
 
-Give a world its distant view: write its far field from a reviewed setting into two Presentation Packs, DIR/2D and DIR/3D, for the clients' --far-field (ARC-375)
+Give a world its distant view: write its far field from a reviewed setting into two Presentation Packs, DIR/2D and DIR/3D, for the clients' --far-field (ARC-376)
 
 | Argument | Required | Default | Description |
 | --- | --- | --- | --- |

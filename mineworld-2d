@@ -27,7 +27,7 @@
 #   ./mineworld-2d --server ADDRESS --invite TOKEN --world-key=KEY
 #                                               a joined world is named for its far field
 #   ./mineworld-2d … --far-field=<pack-dir>     read the world's far field from this pack instead of
-#                                               the presentation pack (ARC-375; the pack `mineworld
+#                                               the presentation pack (ARC-376; the pack `mineworld
 #                                               far-field` writes, e.g. corner-shop-look/2D); relative to
 #                                               the folder you are in. A missing directory is refused
 #                                               before Godot starts. Hosting a world adds none.
@@ -117,7 +117,7 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-# --far-field=<pack-dir> (ARC-375): resolved before anything else, against the folder this script was
+# --far-field=<pack-dir> (ARC-376): resolved before anything else, against the folder this script was
 # started in, and passed on absolute; a missing directory is refused before Godot starts.
 if [ -n "$far_field" ]; then
   far_field="$(resolve_dir mineworld-2d "$far_field")" || exit 2

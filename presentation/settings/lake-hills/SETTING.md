@@ -3,7 +3,7 @@ lake-hills: Lake Cuyamaca's north shore, a mountain lake ringed by hills (reach 
 # Setting `lake-hills` — Lake Cuyamaca
 
 A setting is a real place's far field, already cited and reviewed, which any world may choose with
-`mineworld far-field <world> --setting lake-hills --into <dir>` (`docs/decisions/ARC-375.md`,
+`mineworld far-field <world> --setting lake-hills --into <dir>` (`docs/decisions/ARC-376.md`,
 `docs/MODULE_SPEC.md` §6.1.1 "Settings"). Nothing chooses it for a world.
 
 ## The place

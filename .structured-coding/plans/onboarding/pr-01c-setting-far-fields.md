@@ -353,8 +353,9 @@ draft.
 **Non-goals:** no change to the far-field format or its codes.
 
 - [x] Implementation: the spec sections and the record. `docs/MODULE_SPEC.md` §6.1.1 gains "Settings
-      (`DECISIONS.md` ARC-375)" and "The `--far-field` source"; `docs/decisions/ARC-375.md` (number: ARC-372…374
-      are claimed by open PRs #565 and #582, so 375); dated notes on `ARC-102` and `ARC-143`; `INDEX.md`
+      (`DECISIONS.md` ARC-376)" and "The `--far-field` source"; `docs/decisions/ARC-376.md` (number: ARC-372…374
+      are claimed by open PRs #565 and #582; first taken as 375, renumbered to 376 on 2026-11-30 because FE-d #620
+      also claims ARC-375 — checked against main and every open PR's diff, 376–379 unclaimed); dated notes on `ARC-102` and `ARC-143`; `INDEX.md`
       regenerated.
 - [x] Validation: `check_doc_headings.py` PASS (257 numbered sections across 357 documents, none duplicated);
       `check_decision_ids.py --write-index` PASS (270 decision ids, all distinct; index current).

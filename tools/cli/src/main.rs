@@ -15,7 +15,7 @@
 //!                                       a Person's biography (ARC-29), or what they perceived (ARC-43)
 //! mineworld create <directory>          a new, minimal World Pack
 //! mineworld far-field <world> --setting S --into DIR | --list
-//!                                       the world's far field, from a reviewed setting (ARC-375)
+//!                                       the world's far field, from a reviewed setting (ARC-376)
 //! mineworld packs list|show|validate|resolve
 //!                                       package identities, and a world's composition (ARC-53, 54)
 //! mineworld reference --out DIR | --check DIR
@@ -192,7 +192,7 @@ enum Subcommand {
         directory: PathBuf,
     },
     /// Give a world its distant view: write its far field from a reviewed setting into two
-    /// Presentation Packs, DIR/2D and DIR/3D, for the clients' --far-field (ARC-375).
+    /// Presentation Packs, DIR/2D and DIR/3D, for the clients' --far-field (ARC-376).
     FarField {
         /// The World Pack directory, such as corner-shop.
         #[arg(required_unless_present = "list")]

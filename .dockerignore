@@ -14,7 +14,7 @@ presentation/
 !presentation/mineworld-default/3D/manifest.yaml
 !presentation/mineworld-default/2D/far_field
 !presentation/mineworld-default/3D/far_field
-# …and the reviewed settings, which the `mineworld` binary embeds (docs/decisions/ARC-375.md)
+# …and the reviewed settings, which the `mineworld` binary embeds (docs/decisions/ARC-376.md)
 !presentation/settings
 spike/
 docs/

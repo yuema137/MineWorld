@@ -63,7 +63,7 @@ furnishing bindings (§5) and, for a world drawn from data, its depiction file
 (`depictions/<world-key>.yaml`, §7; `ARC-177`) and the place assets it places (`assets/places/`, §8; loaded
 from 16f-d2), and a world's sit-point depictions (`sit_points/<world-key>.yaml`, §10; `ARC-145`).
 
-**A world's chosen far field (`--far-field=<pack-dir>`, `ARC-375`).** A world this pack does not present
+**A world's chosen far field (`--far-field=<pack-dir>`, `ARC-376`).** A world this pack does not present
 gets its far field from a setting its author chose: `mineworld far-field <world> --setting <s> --into <dir>`
 writes `<dir>/3D`, a minimal Presentation Pack holding `far_field/<world-key>.yaml` (`MODULE_SPEC.md`
 §6.1.1, "Settings"). With `--far-field=<dir>/3D` (absolute, or relative to the repository root when Godot is
