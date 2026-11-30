@@ -48,7 +48,7 @@ fn main() -> ExitCode {
     if let Some(record) = std::env::var_os(STUB) {
         return stub(Path::new(&record));
     }
-    let cases: [(&str, fn()); 6] = [
+    let cases: [(&str, fn()); 7] = [
         (
             "market_town_by_default_solo_alone_and_a_carol_save_resumes_as_the_visitor",
             solo::market_town_by_default_solo_alone_and_a_carol_save_resumes_as_the_visitor,
@@ -72,6 +72,10 @@ fn main() -> ExitCode {
         (
             "a_missing_world_and_a_failing_server_are_reported_with_their_logs",
             a_missing_world_and_a_failing_server_are_reported_with_their_logs,
+        ),
+        (
+            "lakeside_starts_with_the_bundles_pack_roots",
+            lakeside_starts_with_the_bundles_pack_roots,
         ),
     ];
     // libtest's filter, as a substring of the name; flags (`--nocapture`, `--test-threads=1`) are ignored.
@@ -882,5 +886,66 @@ fn a_missing_world_and_a_failing_server_are_reported_with_their_logs() {
     assert!(
         !bundle.record().join("3d.args").exists(),
         "no client is started without a server"
+    );
+}
+
+/// S33-j AC-j-3′ (b) (`pr-s33j-release-perf.md` §16.4 item 1b): Lakeside requires the Entity Pack
+/// `modern-goods` and the Presentation Packs `mineworld-default-2d/-3d`, found only through pack roots
+/// (`ARC-54`). The launcher names the bundle's `entities/` and `presentation/mineworld-default/` on its
+/// server start, so the world loads with every System Pack it lists, `fishing` included (linked into the
+/// server binary at its pinned revision); without those folders the server names what it cannot resolve.
+fn lakeside_starts_with_the_bundles_pack_roots() {
+    let bundle = Bundle::new("launch-lakeside", &["lakeside"]);
+    let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    copy_tree(
+        &repository.join("entities/modern-goods"),
+        &bundle.runtime().join("entities/modern-goods"),
+    );
+    // What a world's `requires:` reads of a Presentation Pack: its identity, manifest and far fields.
+    for part in ["2D", "3D"] {
+        let from = repository.join("presentation/mineworld-default").join(part);
+        let to = bundle
+            .runtime()
+            .join("presentation/mineworld-default")
+            .join(part);
+        fs::create_dir_all(&to).expect("the Presentation Pack folder");
+        for file in ["pack.yaml", "manifest.yaml"] {
+            fs::copy(from.join(file), to.join(file)).expect("a pack file is copied");
+        }
+        copy_tree(&from.join("far_field"), &to.join("far_field"));
+    }
+    bundle.overrides("[3d]\nworld = \"lakeside\"\nseat = \"alba\"\n");
+    let output = bundle
+        .launcher("3d", &[])
+        .output()
+        .expect("the launcher runs");
+    assert!(output.status.success(), "{}", finished(&output));
+    let log = bundle
+        .logs("server")
+        .into_iter()
+        .next()
+        .expect("the server's log");
+    let printed = fs::read_to_string(&log).expect("the server's log reads");
+    assert!(
+        printed.contains("[mineworld] listening on") && printed.contains("alba"),
+        "Lakeside is served from the bundle, seat alba offered: {printed}"
+    );
+
+    // Without the bundle's pack roots the same world is refused, naming the requirement it cannot resolve.
+    fs::remove_dir_all(bundle.runtime().join("entities")).expect("the Entity Packs are removed");
+    let refused = bundle
+        .launcher("3d", &["--fresh"])
+        .output()
+        .expect("the launcher runs");
+    assert_eq!(refused.status.code(), Some(1), "{}", finished(&refused));
+    let newest = bundle
+        .logs("server")
+        .into_iter()
+        .next_back()
+        .expect("the second server's log");
+    let printed = fs::read_to_string(&newest).expect("the server's log reads");
+    assert!(
+        printed.contains("modern-goods"),
+        "the unresolved Entity Pack is named: {printed}"
     );
 }

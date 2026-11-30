@@ -71,6 +71,8 @@ binary's mode.
 | --- | --- |
 | `mineworld` (`mineworld.exe` on Windows) | the server binary |
 | `worlds/<world>/` | a World Pack |
+| `entities/<pack>/` | the Entity Packs a shipped world requires (`scripts/package.py` `entity_packs`; Lakeside's `modern-goods`) |
+| `presentation/mineworld-default/{2D,3D}/` | the Presentation Pack the clients read, and the pack root a world's `requires:` resolves against |
 | `clients/mineworld-client.exe` (Windows), `clients/mineworld-client` (Linux) | the bundle's one Godot runtime, which starts either client |
 | `clients/MineWorld.app` (macOS) | the same runtime; the launcher starts the one executable in `Contents/MacOS/`, whatever the export named it |
 | `clients/mineworld-2d.pck`, `clients/mineworld-3d.pck` and their `.settings.json` | the clients' packs and run-time settings, which the runtime loads |
@@ -144,6 +146,9 @@ player reaches it with `world = "social-cafe"`.
      runtime/mineworld server runtime/worlds/<world> --listen 127.0.0.1:0 --save <save>
                       [play: --town, and --solo when one client plays alone (2d, 3d);
                        smoke: --agent alice] --stop-on-stdin-eof
+                      --packs runtime/entities --packs runtime/presentation/mineworld-default
+                      (each root only when the bundle has it; `ARC-54`: a world finds its data packs only
+                       through the roots named, and a world that requires none is unaffected)
      standard input: a pipe the launcher holds
      standard output and error: logs/<run>-server.log
      environment: the launcher's without MINEWORLD_INVITE; private played-run
