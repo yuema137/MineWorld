@@ -114,10 +114,22 @@ impl Locale {
     /// The locale a reader wanting `self` reads among `offered` (`ARC-129`; PDN's rule): `self` when it
     /// is offered; else the one offered locale with the same language, when exactly one has it; else
     /// `None`, which means English.
+    ///
+    /// For text whose declarations are English (attributes): `en` never selects a translation. Text whose
+    /// default may be in any language (a place's name, `ARC-363`) uses [`Locale::matching`], where an
+    /// English reader still gets an `en` form.
     pub fn select<'a>(&self, offered: impl IntoIterator<Item = &'a Self>) -> Option<&'a Self> {
         if self.is_english() {
             return None;
         }
+        self.matching(offered)
+    }
+
+    /// The one selection rule (`ARC-129`, `ARC-363`): `self` when it is offered; else the one offered
+    /// locale with the same language, when exactly one has it; else `None` — the caller's default.
+    /// Mirrored by `clients/protocol/mineworld/locale.gd` and `mineworld_sdk.locale`, all three held to
+    /// `authoring/tests/fixtures/locale-selection.json`.
+    pub fn matching<'a>(&self, offered: impl IntoIterator<Item = &'a Self>) -> Option<&'a Self> {
         let mut same_language = Vec::new();
         for locale in offered {
             if locale == self {
@@ -159,6 +171,24 @@ impl<'de> Deserialize<'de> for Locale {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let text = String::deserialize(deserializer)?;
         Self::canonical(&text).map_err(serde::de::Error::custom)
+    }
+}
+
+/// A locale is written in canonical form (`ARC-129`), the stem of a gettext catalog.
+impl schemars::JsonSchema for Locale {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        std::borrow::Cow::Borrowed("Locale")
+    }
+
+    fn json_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        schemars::json_schema!({
+            "type": "string",
+            "pattern": "^[a-z]{2,3}(_[A-Z][a-z]{3})?(_([A-Z]{2}|[0-9]{3}))?$",
+            "description": "A locale in canonical form, the stem of a gettext catalog: a language of 2 or \
+                            3 lower-case letters, then optionally _ and a 4-letter script in title case, \
+                            then optionally _ and a 2-letter region in upper case or 3 digits (en, \
+                            zh_Hans, pt_BR, es_419).",
+        })
     }
 }
 

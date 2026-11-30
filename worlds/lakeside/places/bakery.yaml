@@ -5,6 +5,9 @@
 # y north (docs/CORE_CONCEPTS.md §6.1). Lakeside has no shops (no economy is enabled): the bakery is
 # where people gather in the morning, not somewhere to buy.
 
+# What people call it (`naming`, `ARC-363`).
+name: Lakeside Bakery
+
 tags:
   - bakery
   - indoor

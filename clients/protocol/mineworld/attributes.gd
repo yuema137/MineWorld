@@ -20,6 +20,7 @@ extends RefCounted
 ## reading's locale is shown in English, whole. No attribute text passes through `tr()` (INV-SET-10).
 
 ## The component whose payload is a block.
+const LocaleRule := preload("res://mineworld/locale.gd")
 const TRAITS := "traits"
 ## The member of an owner's payload that carries its block.
 const OWNER_MEMBER := "attributes"
@@ -144,18 +145,14 @@ static func _words_readable(value: Variant) -> bool:
 ## `zh-Hans` is read as `zh_Hans`.
 static func reading(locale: String, offered: Dictionary) -> Dictionary:
 	var wanted := locale.replace("-", "_")
+	# English is the declarations: it never selects a translation (`ARC-129`); every other locale takes
+	# the one rule (`locale.gd`).
 	if wanted == "" or wanted == "en":
 		return ENGLISH
-	if offered.has(wanted):
-		return {"locale": wanted, "words": offered[wanted]}
-	var language := wanted.get_slice("_", 0)
-	var same: Array = []
-	for candidate in offered:
-		if String(candidate).get_slice("_", 0) == language:
-			same.append(candidate)
-	if same.size() == 1:
-		return {"locale": same[0], "words": offered[same[0]]}
-	return ENGLISH
+	var matched := LocaleRule.matching(wanted, offered.keys())
+	if matched == "":
+		return ENGLISH
+	return {"locale": matched, "words": offered[matched]}
 
 
 static func _before(left: Dictionary, right: Dictionary) -> bool:
