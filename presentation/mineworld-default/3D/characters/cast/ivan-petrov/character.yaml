@@ -398,24 +398,24 @@
             "left_ankle_dorsiflexion": [
               -5.1,
               88,
-              4.2,
+              4.1,
               0
             ],
             "left_foot_mm": [
               0.0,
               88,
-              15.0,
+              15.1,
               1
             ],
             "left_hip_abduction": [
-              -0.4,
-              0,
+              -0.3,
+              1,
               2.7,
               88
             ],
             "left_hip_flexion": [
-              -8.6,
-              1,
+              -8.4,
+              0,
               89.0,
               87
             ],
@@ -434,13 +434,13 @@
             "right_ankle_dorsiflexion": [
               -11.8,
               88,
-              2.6,
-              1
+              3.7,
+              0
             ],
             "right_foot_mm": [
               0.0,
               88,
-              13.9,
+              14.1,
               0
             ],
             "right_hip_abduction": [
@@ -450,8 +450,8 @@
               87
             ],
             "right_hip_flexion": [
-              -7.1,
-              0,
+              -6.9,
+              1,
               88.8,
               87
             ],
@@ -470,7 +470,7 @@
             "spine_flexion": [
               -10.8,
               87,
-              9.7,
+              8.8,
               0
             ]
           },
@@ -645,6 +645,7 @@
         },
         "depth_m": 0.45,
         "height_m": 0.45,
+        "seat_flexion_deg": 109.0,
         "set": "chair"
       },
       {
@@ -660,8 +661,8 @@
             "left_foot_mm": [
               39.6,
               12,
-              276.0,
-              57
+              274.7,
+              58
             ],
             "left_hip_abduction": [
               8.7,
@@ -696,7 +697,7 @@
             "right_foot_mm": [
               97.9,
               8,
-              323.1,
+              313.0,
               52
             ],
             "right_hip_abduction": [
@@ -714,8 +715,8 @@
             "right_hip_rotation": [
               13.1,
               8,
-              34.2,
-              59
+              34.5,
+              58
             ],
             "right_knee_flexion": [
               19.8,
@@ -982,6 +983,7 @@
         },
         "depth_m": 0.477,
         "height_m": 0.6893,
+        "seat_flexion_deg": 38.6,
         "set": "stool"
       }
     ],

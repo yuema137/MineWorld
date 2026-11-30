@@ -398,13 +398,13 @@
             "left_ankle_dorsiflexion": [
               -5.3,
               88,
-              4.4,
+              4.3,
               5
             ],
             "left_foot_mm": [
               0.0,
               88,
-              10.2,
+              10.4,
               0
             ],
             "left_hip_abduction": [
@@ -414,8 +414,8 @@
               88
             ],
             "left_hip_flexion": [
-              -11.6,
-              0,
+              -11.3,
+              1,
               93.5,
               87
             ],
@@ -440,8 +440,8 @@
             "right_foot_mm": [
               0.0,
               88,
-              8.3,
-              1
+              9.7,
+              0
             ],
             "right_hip_abduction": [
               0.6,
@@ -450,8 +450,8 @@
               87
             ],
             "right_hip_flexion": [
-              -9.7,
-              0,
+              -9.5,
+              2,
               94.2,
               87
             ],
@@ -463,14 +463,14 @@
             ],
             "right_knee_flexion": [
               0.0,
-              0,
+              1,
               91.3,
               88
             ],
             "spine_flexion": [
               -10.8,
               87,
-              9.7,
+              8.8,
               0
             ]
           },
@@ -645,6 +645,7 @@
         },
         "depth_m": 0.45,
         "height_m": 0.45,
+        "seat_flexion_deg": 111.2,
         "set": "chair"
       },
       {
@@ -696,8 +697,8 @@
             "right_foot_mm": [
               93.3,
               8,
-              302.3,
-              53
+              290.5,
+              52
             ],
             "right_hip_abduction": [
               10.3,
@@ -720,8 +721,8 @@
             "right_knee_flexion": [
               21.9,
               8,
-              80.1,
-              53
+              80.0,
+              54
             ],
             "spine_flexion": [
               25.7,
@@ -982,6 +983,7 @@
         },
         "depth_m": 0.477,
         "height_m": 0.6893,
+        "seat_flexion_deg": 39.2,
         "set": "stool"
       }
     ],
