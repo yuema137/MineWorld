@@ -44,6 +44,8 @@ const SECTOR_NAMES := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 const SHOT_SIZE := Vector2i(1600, 900)
 const SHOT_SAVE := Vector2i(960, 540)
 const SHOT_QUALITY := 0.85
+## The flag that renders the world-independent shot set instead of the depiction's (ON-c1 §4.5).
+const PLAIN_SET_FLAG := "--slice-farfield-shots-set=plain"
 
 var probe: SliceProbe
 
@@ -107,20 +109,40 @@ func run() -> void:
 	print("\n%s" % ("all farfield checks pass" if fails == 0 else "%d FARFIELD CHECKS FAILED" % fails))
 
 
-## The regression views of sec.7, JPEG q85 at 960 x 540.
+## The regression views of sec.7, JPEG q85 at 960 x 540: the depiction's `farfield_shots`, under
+## shots/<world>/farfield. With `--slice-farfield-shots-set=plain` (ON-c1 §4.5, R-c1) the depiction's list
+## is ignored and the world-independent set `SlicePlainDepiction.SHOT_SET` is rendered instead, whatever
+## the world, under shots/<world>/farfield-plain, with an ID-colour frame (`ARC-290`'s flat colours) of
+## each eye-level view beside it: a setting chosen for one world and the world it came from are then shot
+## from the same eyes, so the pair compares like with like.
 func shots() -> void:
+	var plain := PLAIN_SET_FLAG in OS.get_cmdline_user_args()
 	_setup(SHOT_SIZE)
 	_cam.keep_aspect = Camera3D.KEEP_HEIGHT
 	_cam.fov = CameraRig.FOV
-	var dir := "res://shots/%s/farfield" % probe.slice.far_field.path.get_file().get_basename()
+	var dir := "res://shots/%s/%s" % [probe.slice.far_field.path.get_file().get_basename(),
+		"farfield-plain" if plain else "farfield"]
 	DirAccess.make_dir_recursive_absolute(dir)
-	for s in SliceWorlds.current.viewpoints().get("farfield_shots", []):
-		var img := await _render(s[1], float(s[2]), float(s[3]), "S")
-		img.resize(SHOT_SAVE.x, SHOT_SAVE.y, Image.INTERPOLATE_LANCZOS)
-		var path := "%s/%s.jpg" % [dir, s[0]]
-		img.save_jpg(path, SHOT_QUALITY)
+	var listed: Array = SlicePlainDepiction.SHOT_SET if plain \
+		else SliceWorlds.current.viewpoints().get("farfield_shots", [])
+	for s in listed:
+		await _shot(dir, s[0], s[1], float(s[2]), float(s[3]), "S")
 		print("farfield shot %-22s at %s yaw %.0f pitch %.0f" % [s[0], s[1], s[2], s[3]])
+	if plain:
+		var ids := SliceFarFieldIds.new(probe.slice.far_field)
+		var undo := _id_state_on(ids)
+		for s in listed:
+			if float(s[3]) >= 0.0:
+				await _shot(dir, "%s_id" % s[0], s[1], float(s[2]), float(s[3]), "I")
+		undo.call()
 	_teardown()
+
+
+## One regression view, saved as `<dir>/<name>.jpg`.
+func _shot(dir: String, name: String, pos: Vector3, yaw: float, pitch: float, mode: String) -> void:
+	var img := await _render(pos, yaw, pitch, mode)
+	img.resize(SHOT_SAVE.x, SHOT_SAVE.y, Image.INTERPOLATE_LANCZOS)
+	img.save_jpg("%s/%s.jpg" % [dir, name], SHOT_QUALITY)
 
 
 # --- rendering -----------------------------------------------------------------------------------

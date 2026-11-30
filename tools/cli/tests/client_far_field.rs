@@ -410,6 +410,171 @@ fn the_two_validators_agree() {
     );
 }
 
+// ── ON-c1: a world's chosen far field (ARC-375) ─────────────────────────────────────────────────────
+
+const CORNER_SHOP: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../docs/guide/examples/corner-shop"
+);
+
+/// The guide's Corner Shop (read only: nothing here writes into it) and the coast setting chosen for it by
+/// the real `mineworld far-field` into `root`: (the world, the 2D pack, the 3D pack).
+fn corner_shop_with_coast(root: &Path) -> (PathBuf, PathBuf, PathBuf) {
+    let world = PathBuf::from(CORNER_SHOP);
+    let look = root.join("corner-shop-look");
+    let output = headless::mineworld(&[
+        "far-field",
+        world.to_str().expect("UTF-8"),
+        "--setting",
+        "coast",
+        "--into",
+        look.to_str().expect("UTF-8"),
+    ]);
+    assert!(output.status.success(), "{}", headless::stderr(&output));
+    (world, look.join("2D"), look.join("3D"))
+}
+
+/// AC-OC1-1 (2D) and AC-OC1-2: the Corner Shop, hosted, with the coast chosen through `--far-field`, never
+/// shows the clear colour at a reachable extreme; without `--far-field` it is still refused by name.
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_far_field -- --ignored"]
+async fn two_d_a_chosen_far_field_closes_the_corner_shop_and_its_absence_is_refused() {
+    let root = headless::fresh("on-c1-2d");
+    let (world, two_d, _) = corner_shop_with_coast(&root);
+    let world = world.to_str().expect("UTF-8").to_owned();
+    let hosted = World::start(&["server", world.as_str()], None).await;
+    let chosen = format!("--far-field={}", two_d.display());
+    let (status, lines) = Drive::start_with(
+        hosted.address,
+        "ben",
+        &["--drive=farfield", "--world-key=corner-shop", &chosen],
+        &["--always-on-top", "--resolution", "1600x900"],
+    )
+    .finish()
+    .await;
+    assert!(
+        status.success() && passed(&lines),
+        "the Corner Shop with the coast did not pass:\n{}",
+        lines.join("\n")
+    );
+    judge(&lines, "farfield2d", 8 * 4, "[farfield2d] ");
+    let (status, lines) = Drive::start(
+        hosted.address,
+        "ben",
+        &["--drive=farfield", "--world-key=corner-shop"],
+    )
+    .finish()
+    .await;
+    assert_eq!(status.code(), Some(3), "{}", lines.join("\n"));
+    assert!(
+        lines.iter().any(|l| l.contains("FAR_FIELD_MISSING") && l.contains("corner-shop.yaml")),
+        "without --far-field the default pack has none for the Corner Shop:\n{}",
+        lines.join("\n")
+    );
+    drop(hosted);
+}
+
+/// AC-OC1-1 (3D): the Corner Shop drawn plainly (it has no depiction) closes every open sector at its
+/// protected origin eye with the coast chosen through `--far-field`; without it the slice refuses
+/// `FAR_FIELD_MISSING`, exit 3, before anything is drawn.
+#[test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_far_field -- --ignored"]
+fn three_d_a_chosen_far_field_closes_the_corner_shop_and_its_absence_is_refused() {
+    import(CLIENT_3D);
+    let root = headless::fresh("on-c1-3d");
+    let (_, _, three_d) = corner_shop_with_coast(&root);
+    let chosen = format!("--far-field={}", three_d.display());
+    let (done, lines) = godot(
+        &[
+            "--always-on-top",
+            "--resolution",
+            "1600x900",
+            "--path",
+            CLIENT_3D,
+            "res://scenes/slice.tscn",
+            "--",
+            "--slice-farfield",
+            "--world-key=corner-shop",
+            &chosen,
+            "--gi=none",
+            "--settings=none",
+            "--aniso=off",
+        ],
+        SLICE_LIMIT,
+    );
+    assert!(
+        done.is_some(),
+        "INCONCLUSIVE: the slice did not finish in {SLICE_LIMIT:?}; it printed:\n{}",
+        lines.join("\n")
+    );
+    assert!(
+        lines.iter().any(|l| l.starts_with("far field from the pack ")),
+        "the far field was read from the chosen pack:\n{}",
+        lines.join("\n")
+    );
+    // the plain depiction's one viewpoint (VP-plain-1) × 8 azimuths, below; above too in land sectors
+    judge(&lines, "farfield", 8, "[farfield] VP-plain-1");
+
+    let output = Command::new(godot2d::godot())
+        .args(["--headless", "--path", CLIENT_3D, "res://scenes/slice.tscn", "--"])
+        .args(["--slice-drive", "--settings=none", "--world-key=corner-shop"])
+        .output()
+        .expect("godot runs");
+    let printed = String::from_utf8_lossy(&output.stdout).into_owned();
+    assert_eq!(output.status.code(), Some(3), "{printed}");
+    assert!(
+        printed.contains("FAR_FIELD_MISSING") && printed.contains("far_field/corner-shop.yaml"),
+        "{printed}"
+    );
+}
+
+/// The `farfield shot` lines a `--slice-farfield-shots` run printed: (name, position, yaw, pitch).
+fn shot_lines(lines: &[String]) -> Vec<String> {
+    lines
+        .iter()
+        .filter_map(|l| l.strip_prefix("farfield shot "))
+        .map(|rest| rest.split_whitespace().collect::<Vec<_>>().join(" "))
+        .collect()
+}
+
+/// ON-c1 §4.5 (R-c1): the world-independent shot set renders the same five shots, from the same eyes,
+/// for a depicted source world (Social Café's street) and for the Corner Shop with the setting derived
+/// from it, so each review pair compares like with like.
+#[test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_far_field -- --ignored"]
+fn the_plain_shot_set_is_the_same_for_a_setting_and_its_source_world() {
+    import(CLIENT_3D);
+    let root = headless::fresh("on-c1-shots");
+    let (_, _, three_d) = corner_shop_with_coast(&root);
+    let chosen = format!("--far-field={}", three_d.display());
+    let mut listed = Vec::new();
+    for extra in [vec![], vec!["--world-key=corner-shop", chosen.as_str()]] {
+        let mut arguments = vec![
+            "--always-on-top",
+            "--resolution",
+            "1600x900",
+            "--path",
+            CLIENT_3D,
+            "res://scenes/slice.tscn",
+            "--",
+            "--slice-farfield-shots",
+            "--slice-farfield-shots-set=plain",
+            "--gi=none",
+            "--settings=none",
+        ];
+        arguments.extend(extra);
+        let (done, lines) = godot(&arguments, SLICE_LIMIT);
+        assert_eq!(done, Some(true), "the shots ran:\n{}", lines.join("\n"));
+        let shots = shot_lines(&lines);
+        assert_eq!(shots.len(), 5, "five shots:\n{}", lines.join("\n"));
+        listed.push(shots);
+    }
+    assert_eq!(
+        listed[0], listed[1],
+        "the source world and the candidate are shot from the same eyes"
+    );
+}
+
 // ── S29-d: the station (ARC-192) ────────────────────────────────────────────────────────────────────
 
 /// The planted station kits (S29-d AC-d-1) and the reduced-hall variant (AC-d-2, AC-d-5).

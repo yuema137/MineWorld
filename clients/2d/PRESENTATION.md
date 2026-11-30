@@ -379,6 +379,17 @@ presents; `mineworld-2d` passes the basename of its `--world` directory, and a `
 prints `[mineworld-2d] FAR_FIELD_<CODE>: <detail>`, shows the same line on screen, does not enter the
 world, and in a scripted or harness mode exits with status 3. There is no fallback far field.
 
+**A world's chosen far field (`--far-field=<pack-dir>`, `ARC-375`).** A world the pack does not present
+(the guide's Corner Shop, any world an author writes) gets its far field from a setting the author chose:
+`mineworld far-field <world> --setting <s> --into <dir>` writes `<dir>/2D`, a minimal Presentation Pack
+holding `far_field/<world-key>.yaml` (`MODULE_SPEC.md` §6.1.1, "Settings"). With `--far-field=<dir>/2D` the
+client reads `far_field/<world-key>.yaml` from that pack **instead of** the presentation pack, by the same
+loader and codes; a refusal names the file it read. Everything else (art, wording, daylight) still comes
+from the presentation pack. `mineworld-2d` resolves a relative `--far-field` against the folder it was
+started in, refuses a missing directory before Godot starts (`mineworld-2d: --far-field: no directory
+<abs>`, exit 2), and passes the absolute path on; when it hosts a world it adds none. `--far-field` with
+`--presentation=none` is refused as contradictory.
+
 **The plain-drawing exemption.** `--presentation=none` (§6) is a diagnostic drawing with no Presentation
 Pack and therefore no far field; it prints
 `[mineworld-2d] plain drawing: no Presentation Pack, no far field (diagnostic mode)`.

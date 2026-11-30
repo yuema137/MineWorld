@@ -19,7 +19,8 @@ extends Node2D
 ## Arguments (after `--`): `--server=host:port`, `--seat=key`, `--invite=TOKEN` (the server's, from
 ## its join line), `--nickname=NAME`, `--presentation=<dir>|none`, `--no-wording`,
 ## `--variant=<set>`, `--drive[=scenario]`, `--capture`, `--shots=<dir>`, `--settings=<path>|none`,
-## `--world-key=<key>` (the World Pack the far field is read for, RL-e0), `--hosted-here` (the local
+## `--world-key=<key>` (the World Pack the far field is read for, RL-e0), `--far-field=<pack-dir>` (read
+## the far field from this pack instead of the presentation pack, ARC-375), `--hosted-here` (the local
 ## launcher hosts this world: closing stops it unless the player keeps it running, `HOST.md` §5)
 ## (`--drive` and `--capture` mean `none` unless a path is given: a harness never reads the player's
 ## settings), `--root=<dir>` (the folder standing for the repository root, for an exported client;
@@ -234,18 +235,33 @@ func _on_link_ended(code: String) -> void:
 
 ## The far field of the world this client presents (RL-e0, `clients/2d/PRESENTATION.md` §8), read
 ## from the pack before anything is drawn. The world is named by `--world-key=<key>` (the launcher
-## passes its `--world` directory's name). A missing or faulty far field is refused by name: printed,
-## shown, and in a harness run the process exits 3; the world is not entered. Plain drawing has no
-## Presentation Pack and so no far field, and says so.
+## passes its `--world` directory's name). `--far-field=<pack-dir>` reads it from that pack instead of the
+## presentation pack, by the same loader and codes (`DECISIONS.md` ARC-375: a world's chosen setting,
+## written by `mineworld far-field`); nothing else comes from that pack. A missing or faulty far field is
+## refused by name: printed, shown, and in a harness run the process exits 3; the world is not entered.
+## Plain drawing has no Presentation Pack and so no far field, and says so; asking it for one is refused.
 func _load_far_field(pack: String) -> bool:
+	var root := String(options.get("root", ""))
 	if presentation.is_plain():
+		if options.has("far-field"):
+			_refuse_far_field("[mineworld-2d] --far-field with --presentation=none: a plain drawing has "
+				+ "no far field (diagnostic mode); drop one of them")
+			return false
 		print("[mineworld-2d] plain drawing: no Presentation Pack, no far field (diagnostic mode)")
 		return true
-	far_field = MineWorldFarField.load_for(repo_path(pack, String(options.get("root", ""))),
-		String(options.get("world-key", "")), "2d")
+	var source := repo_path(pack, root)
+	if options.has("far-field"):
+		source = repo_path(String(options["far-field"]), root)
+		print("[mineworld-2d] far field from %s (--far-field)" % source)
+	far_field = MineWorldFarField.load_for(source, String(options.get("world-key", "")), "2d")
 	if far_field.ok():
 		return true
-	var line := far_field.refusal_line("2d")
+	_refuse_far_field(far_field.refusal_line("2d"))
+	return false
+
+
+## A far-field refusal: printed, shown on screen, and in a harness run the process exits 3.
+func _refuse_far_field(line: String) -> void:
 	printerr(line)
 	print(line)
 	var layer := CanvasLayer.new()
@@ -260,7 +276,6 @@ func _load_far_field(pack: String) -> bool:
 	add_child(layer)
 	if options.has("drive") or options.has("capture"):
 		get_tree().quit(3)
-	return false
 
 
 ## The player's settings, before anything is drawn (S20): the file (or defaults for a harness), the
