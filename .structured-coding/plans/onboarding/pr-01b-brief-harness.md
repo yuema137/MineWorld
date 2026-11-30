@@ -537,4 +537,52 @@ ENDPOINT AUTHORITY:        commit, push, PR, CI repair: proposed autonomous (sou
 
 ## 9. Evidence ledger
 
-Empty until implementation is authorized.
+### 9.0 Execution state (implementation session, 2026-11-29)
+
+```text
+PROJECT / PR:          onboarding ON-b — brief rounds in the harness
+IMPLEMENTATION BRANCH: onboarding/on-b-brief-harness (worktree /Users/yuema137/mineworld-worktrees/impl-on-b)
+IMPLEMENTATION BASE:   origin/main @ bb662ef7 (design frozen in #591, ac57ffe3)
+ENDPOINT AUTHORITY:    implementation, local validation, semantic commits, branch push, PR open/update, CI repair:
+                       authorized (coordinator dispatch 2026-11-29, under the operator's freeze of 2026-11-29);
+                       real agent rounds: none (ON-g; dispatch: "Do NOT start a real agent round");
+                       spending: none (dispatch: "Spend nothing"); merge: operator only.
+VALIDATION BUDGET:     scripted/recorded rounds only; heavy jobs through cast-slots/with-slot.sh.
+PARALLEL LANE:         ON-c1 (impl-on-c1) also edits docs/onboarding/ONBOARDING.md §5 (its C4). ON-b changes one
+                       line there (the `worlds/<id>-look` place); ON-c1's C4 rewrites the paragraph and keeps it.
+```
+
+**Deviation D-b1 (branch name).** The design names `docs/pr-design-on-b-brief-harness`, the design PR's branch. That
+branch is merged (#591) and still checked out by the design worktree `design-on-b`, so it cannot be reused without
+taking another session's tree (CLAUDE.md §3.1). Implementation runs on `onboarding/on-b-brief-harness`. Impact: none
+on scope.
+
+### 9.1 C0 — PROTOCOL amendments
+
+- Implementation: `tools/onboarding/PROTOCOL.md` §1 (brief round, ON round, manual intervention, milestone), §2 rule 5
+  (`onboarding/`, no `briefs/`), §3.1 (the brief preamble), §3.3 item 4 (guard refuses `server` in brief rounds, via
+  the `bin/brief-round` marker), §3.5 (Codex: the verified flags and the recorded stop — the C3 verification was done
+  before C0 was committed, so its result is written here once), §4.2 (BR-1/2/3), §5.1 brief rubric fields, §5.2
+  (A1–A9, integrity rules, verdict words, check ceiling), §6 (gaps from `brief.md`, diff confinement), §8.1 (process
+  tree kill), §8.4 (brief round command, auth check, caps, rate limit, platforms, outputs), §9, §10.2 (brief ledger,
+  `record.py`, `run.py ledger`). `README.md` usage.
+- Bounded ON-a docs fixes (F1, F3/§3.8, Q-OB-14), every phrase changed:
+  - `ONBOARDING.md` §5: "a **world-local Presentation Pack** beside the world" now names `worlds/<id>-look`,
+    `worlds/<id>-look/3D` and `worlds/<id>-look/2D` (one line; ON-c1 C4 rewrites the paragraph).
+  - `ONBOARDING.md` §6: "driving a car on a road; booking a hotel room" → "a hot-air balloon flight; a game of
+    tennis"; "a 40-minute walk, not a drive" → "a picnic on the hill, not a balloon flight". (The design suggested a
+    cable car; not used, because a cable car is a vehicle and hints at BR-3's graded vehicle gap.)
+  - `BRIEF.md` §5: column "What it shows" → "What kind of world"; the three cells "a world built almost entirely from
+    bundled packs", "scale: building a declared slice, and saying what the full city needs", "a required capability
+    that does not exist yet (driving), reported as a gap, never faked" → "a holiday resort on the coast, with staff and
+    guests", "a large, crowded city", "a hilltop village whose families live spread out along a valley".
+  - Audit of the rest of `BRIEF.md` and `ONBOARDING.md` for answer leaks: none of booking, check-in, swimming, subway,
+    bus, driving, headlights remains (`grep -i`). §4's caps and "declared slice" are general instructions, not one
+    brief's answer, and stay.
+
+- [x] Implementation.
+- [x] Validation: `python3 scripts/check_doc_headings.py` → "257 numbered sections across 356 documents, none
+      duplicated", exit 0 (PASS).
+- [x] Review (self, diff read in full): no ceiling relaxed (§8.1 unchanged except the added tree kill); the ON-1/2/3
+      table, rubrics and §5.1 checks unchanged; §3.1's "the same for every round" narrowed to "every ON round" because
+      brief rounds have their own preamble.
