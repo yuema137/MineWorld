@@ -189,6 +189,39 @@ fn within_the_shortest_sleep_of_the_morning_the_offer_is_for_tomorrows_morning()
     assert!(facts.is_empty(), "a refusal records nothing");
 }
 
+/// Exactly `shortest_minutes` before the morning (06:45:00 with the default 15) today's 07:00 is not
+/// *strictly more* than `shortest_minutes` ahead (N2-I2, `morning_after`), so the offer is still for
+/// tomorrow's 07:00 — refused as too far, its verdict naming that instant — even though validate would accept
+/// today's 07:00 asked by hand there (the bounds are inclusive). The boundary of the offer's own rule, pinned:
+/// a `>=` in place of `>` survived every test before this one (coordinator's #582 mutation).
+#[test]
+fn exactly_the_shortest_sleep_before_the_morning_the_offer_is_still_for_tomorrows() {
+    const SHORTEST: i64 = 15 * 60;
+    let mut town = Town::new(Kind::FlatAndPark);
+    let now = WorldTime::from_seconds(MORNING_1 - SHORTEST);
+    assert_eq!(now, hms(1, 6, 45, 0));
+    town.pass_to(now);
+    let affordance = offer(&town, "ana");
+    assert!(
+        !affordance.is_available(),
+        "not today's 07:00, exactly the shortest sleep ahead: {affordance:?}"
+    );
+    let reason = affordance.unavailable_reason().expect("a reason");
+    assert!(out_of_bound(reason), "{reason:?}");
+    let named = match reason {
+        Rejection::System {
+            detail: Some(detail),
+            ..
+        } => detail.clone(),
+        other => panic!("an out-of-bound verdict with its detail: {other:?}"),
+    };
+    let tomorrow = MORNING_1 + DAY;
+    assert!(
+        named.ends_with(&format!("not {tomorrow}")),
+        "the offer is computed for tomorrow's 07:00 ({tomorrow}), not today's ({MORNING_1}): {named}"
+    );
+}
+
 /// The bounds are `shortest_minutes … longest_minutes` ahead, inclusive, in seconds; a past, present,
 /// too near, too far or overflowing `at` is out of bound and records nothing.
 #[test]
