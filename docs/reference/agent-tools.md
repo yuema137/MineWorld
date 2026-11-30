@@ -865,6 +865,7 @@ A place the seat is in or walks to, by reference.
 | Field | Type | Required | Bounds and default | Description |
 | --- | --- | --- | --- | --- |
 | `labels` | array of [`WorldText`](#model-worldtext) | no |  | The place's tags, as its world author wrote them. |
+| `name` | [`WorldText`](#model-worldtext) or null | no | default `null` | The place's name, as its world author wrote it (the default form): disclosed for the place I stand in and over each of its doorways (`ARC-363`). Absent when the world names it nowhere I was told. |
 | `ref` | string | yes | matches `^E[1-9][0-9]{0,8}$` | — |
 | `roles` | array of [`RoleTag`](#model-roletag) | no |  | The place's role tags (`CORE_CONCEPTS.md` §6.6: station, stop, platform, ticket-office, landmark), in that order. A role tag says what the place is; it grants nothing. Empty for most places. |
 

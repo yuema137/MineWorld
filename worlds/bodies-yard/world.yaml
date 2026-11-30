@@ -22,11 +22,14 @@ mineworld: "^0.1"
 # draws people toward each other, and a yard nobody walks across tells nothing about bodies. Leave
 # `bodies` out — with the `body:` sections, which a world that does not enable it refuses — and people
 # walk through the walls, the table and each other, exactly as everywhere else before S15.
+# `naming` names the two rooms (`ARC-363`): a world without it refuses their `name:` sections. The
+# people here carry no name.
 systems:
   - presence
   - movement
   - conversation
   - bodies
+  - naming
 
 places:
   - court
