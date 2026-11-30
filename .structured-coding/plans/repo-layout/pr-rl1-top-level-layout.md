@@ -584,7 +584,16 @@ and nothing tested the multi-line form, `--reverse`, `--exists` or K-9. Those ca
 - `--check`: 0 remaining. `--exists`: 0.
 - `--reverse --move` round trip as above.
 - The tool's own self-test: 51/51.
-- The cargo results (A-RL-3 test before and after the move; the H-1 tests scanning files again) are in the PR.
+- Cargo, through `with-slot.sh`, own target directory:
+  - Before the move (this branch): `cargo test -p mineworld-cli --test requirements
+    the_reference_worlds_resolve` **PASS** (1 passed).
+  - After `--move` (commit `c7e59b07`, detached scratch tree): the same test **PASS** (1 passed);
+    `-p mineworld-packages --test identity` **PASS** (7 passed: A-RL-3's unit cases at depth two);
+    `-p mineworld-acceptance --test currency_names` **PASS** (2 passed);
+    `-p mineworld-attributes-model --test structure` **PASS** (2 passed).
+  - The last two are H-1's tests, now pointed at `crates/server`, `crates/kernel` and `crates/contracts`,
+    which exist. Their scanned-file counts are not printed by the tests; that the scan roots exist after
+    the move is shown by `--exists` 0 and the K-11 self-test.
 
 ---
 
