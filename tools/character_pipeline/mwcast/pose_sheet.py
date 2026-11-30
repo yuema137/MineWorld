@@ -36,6 +36,8 @@ COPIED = (
     "scripts/seat_contact.gd",  # human.gd's `sit_on` (class SeatContact) since S33-f
     "scripts/foot_grounding.gd",  # human.gd builds it (S36-P4); the sheet turns it off (F-P4-2)
     "scripts/build.gd",  # foot_grounding.gd's collision layers
+    "scripts/joint_angles.gd",  # human.gd's seat cut (class JointAngles) since S34-f §5.4 (iii)
+    "assets/characters/sit_joint_ranges.json",  # the ranges JointAngles reads
     "assets/characters/foot_grounding.json",
     "shaders/hair_card.gdshader",
     "assets/characters/meshy_d",

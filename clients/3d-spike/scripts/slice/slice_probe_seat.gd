@@ -20,7 +20,8 @@
 ## S34-f (SD-34f-7): in a place that discloses `sit-points` the points are the disclosed ones, and a disclosed point
 ## with no depiction fails naming world, place and key (item 1); the pelvis must lie over the drawn seat with
 ## MARGIN_M either way along the facing (item 2); a place the slice does not draw is `SKIP <place> not drawn` (item
-## 5); a body whose knee stands above the seat is reported `CUT` (one-frame placement) and its contact still judged.
+## 5); a body for which the played clips would bend the hip past its cited range (`Human.seat_cut`) is reported `CUT`
+## (one-frame placement) and its contact still judged. Each row names the foot grounding's state (`Human.ik_state`).
 ## Item 4, the no-clipping gate over the played clips, is not built yet (PR S34-f §15).
 class_name SliceProbeSeat
 extends SliceProbeWorld
@@ -100,6 +101,10 @@ func _seat_check() -> void:
 	if not unvisited.is_empty():
 		_fails += 1
 		print("FAIL: points in no place the route reached: %s" % ", ".join(PackedStringArray(unvisited)))
+	if _rows == 0:
+		# a run that seated nobody proves nothing (a broken body script once printed a pass with no row)
+		_fails += 1
+		print("FAIL: no body was seated at any point")
 	print("\nrows     %d" % _rows)
 	print("skipped  %d places not drawn (never counted as passes)" % _skips)
 	print("%s" % ("all seat checks pass" if _fails == 0 else "%d SEAT CHECKS FAILED" % _fails))
@@ -218,9 +223,9 @@ func _row(point: String, name: String, spec: Dictionary, at: Vector3, yaw: float
 	# read once the seated pose has settled (the foot grounding's IK ramps in and lifts the thighs, PR S34-f §15)
 	await n.body.seat_settled_pose()
 	if n.body.seat_cut(height):
-		# drawn seated in one frame (operator ruling 2026-11-30): its contact is still judged below; no clip plays
-		print("CUT      %s with %s: seat %.3f m below the knee %.3f m (one-frame placement)" % [point, name, height,
-			n.body.knee_height()])
+		# drawn seated in one frame (PR S34-f §5.4): its contact is still judged below; no clip plays
+		print("CUT      %s with %s: on a %.3f m seat the clips bend the hip to %.1f deg (one-frame placement)" % [
+			point, name, height, n.body.seat_flexion(height)])
 	var low := SeatContact.lowest(n.body)
 	_rows += 1
 	if not n.body.contact_measured():
@@ -235,8 +240,8 @@ func _row(point: String, name: String, spec: Dictionary, at: Vector3, yaw: float
 		var ok := absf(err) <= SEAT_MM
 		if not ok:
 			_fails += 1
-		print("%s %s with %s: contact %.3f m, drawn seat %.3f m, %+.1f mm" % ["ok      " if ok else "FAIL:",
-			point, name, low - at.y, top - at.y, err])
+		print("%s %s with %s: contact %.3f m, drawn seat %.3f m, %+.1f mm (%s)" % ["ok      " if ok else "FAIL:",
+			point, name, low - at.y, top - at.y, err, n.body.ik_state()])
 	n.queue_free()
 	await get_tree().process_frame
 

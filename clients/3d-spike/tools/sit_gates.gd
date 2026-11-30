@@ -9,7 +9,9 @@
 ## - the planted feet against the floor: each foot's lowest support point (`GroundContact`'s), metres above y = 0;
 ## - in the seated loop, G-13's seat contact: the body's lowest seat vertex (`SeatContact`) against the seat.
 ##
-## A seat below the body's knee (`Human.seat_cut`) is not sat on here: the row says `cut` with the knee height.
+## The angles are `JointAngles`' (`scripts/joint_angles.gd`), the client's own reading. A seat where the played clips
+## would bend the body's hip past the cited range (`Human.seat_cut`) is not sat on here: the row says `cut` with the
+## measured flexion.
 ##
 ##     godot --headless --path clients/3d-spike --fixed-fps 30 -s tools/sit_gates.gd -- \
 ##         --bodies <json> --out <dir> --seats <h:d,h:d,...> [--no-ik] [--plant-knee <deg>] [--plant-lift <m>]
@@ -87,8 +89,7 @@ func _run() -> void:
 		for seat: Array in seats:
 			rows.append(await _sit_once(float(seat[0]), float(seat[1])))
 		_h.skeleton.skeleton_updated.disconnect(_on_updated)
-		bodies.append({"id": entry["id"], "knee_height_m": snappedf(_h.knee_height(), 0.0001),
-			"knee_joint_height_m": _h.knee_joint_height(), "seats": rows})
+		bodies.append({"id": entry["id"], "seats": rows})
 		print("sit_gates: %s %s" % [entry["id"], JSON.stringify(rows)])
 		_h.queue_free()
 		await _frames_n(2)
@@ -131,15 +132,20 @@ func _build_body(entry: Dictionary) -> Human:
 	return h
 
 
-## One seat: sit down, the seated loop once, get up; returns { height_m, depth_m, set, clips: { clip -> worst } }.
-## A seat below the body's knee is `cut` for it, by the client's own rule (`Human.seat_cut`, operator ruling
-## 2026-11-30): the game takes it in one frame and plays no clip through it, so no clip is measured here; the row
-## says `cut` with the knee height, and `mwcast/sit_gates.py` counts it neither as a pass nor as a miss.
+## One seat: sit down, the seated loop once, get up; returns { height_m, depth_m, set, seat_flexion_deg, clips: { clip
+## -> worst } }. First the body measures the seat as the client does before it sits (`Human.premeasure`): its hip
+## flexion over the clips played hidden with the fit (`seat_flexion_deg`). Where that passes the cited range, the seat
+## is `cut` for this body by the client's own rule (`Human.seat_cut`; coordinator decision (iii), 2026-11-30): the
+## game takes it in one frame and plays no clip through it, so no clip is measured here; the row says `cut` with the
+## measured flexion, and `mwcast/sit_gates.py` counts it neither as a pass nor as a miss.
 func _sit_once(height: float, depth: float) -> Dictionary:
-	await _h.measure_knee()
+	_h.global_position = Vector3.ZERO
+	_h.rotation = Vector3.ZERO
+	await _h.premeasure([height])
+	var flex := snappedf(_h.seat_flexion(height), 0.1)
 	if _h.seat_cut(height):
-		print("sit_gates: CUT seat %.3f m below the knee %.3f m" % [height, _h.knee_height()])
-		return {"height_m": height, "depth_m": depth, "cut": true, "knee_height_m": snappedf(_h.knee_height(), 0.0001)}
+		print("sit_gates: CUT seat %.3f m: the played clips bend the hip to %.1f deg" % [height, flex])
+		return {"height_m": height, "depth_m": depth, "cut": true, "seat_flexion_deg": flex}
 	_h.global_position = Vector3.ZERO
 	_h.rotation = Vector3.ZERO
 	await _frames_n(10)
@@ -160,7 +166,7 @@ func _sit_once(height: float, depth: float) -> Dictionary:
 	while _h.is_sitting():
 		await process_frame
 	_begin("")
-	return {"height_m": height, "depth_m": depth, "set": kind, "clips": _worst.duplicate(true)}
+	return {"height_m": height, "depth_m": depth, "set": kind, "seat_flexion_deg": flex, "clips": _worst.duplicate(true)}
 
 
 func _begin(clip: String) -> void:
@@ -209,10 +215,10 @@ func _on_updated() -> void:
 	_rec = _record()
 	var sk := _h.skeleton
 	for side: String in SIDES:
-		var a := angles(sk, side)
+		var a := JointAngles.angles(sk, side)
 		for k: String in a:
 			_keep("%s_%s" % [side.to_lower(), k], a[k])
-	_keep("spine_flexion", spine_flexion(sk))
+	_keep("spine_flexion", JointAngles.spine_flexion(sk))
 	if _h._ground != null:
 		var low := _h._ground.lowest_by_side()
 		for side: String in ["left", "right"]:
@@ -222,104 +228,6 @@ func _on_updated() -> void:
 		_keep("seat_contact_mm", (SeatContact.lowest(_h) - _height) * 1000.0)
 	_worst[_rec]["frames"] = int(_worst[_rec]["frames"]) + 1
 	_frame += 1
-
-
-## The skeleton's own axes: +1 when the body's left is +x and its front is +z (Godot's humanoid profile), from the
-## rest itself, so a mirrored import is read the right way round.
-static func _axes(sk: Skeleton3D) -> Vector2:
-	var left := signf(sk.get_bone_global_rest(sk.find_bone("LeftUpperLeg")).origin.x
-		- sk.get_bone_global_rest(sk.find_bone("RightUpperLeg")).origin.x)
-	var front := signf(sk.get_bone_global_rest(sk.find_bone("LeftToes")).origin.z
-		- sk.get_bone_global_rest(sk.find_bone("LeftFoot")).origin.z)
-	return Vector2(left, front)
-
-
-static func _turn(sk: Skeleton3D, bone: String) -> Basis:
-	var i := sk.find_bone(bone)
-	return sk.get_bone_global_pose(i).basis.orthonormalized() * sk.get_bone_global_rest(i).basis.orthonormalized().inverse()
-
-
-static func _at(sk: Skeleton3D, bone: String, rest := false) -> Vector3:
-	var i := sk.find_bone(bone)
-	return (sk.get_bone_global_rest(i) if rest else sk.get_bone_global_pose(i)).origin
-
-
-## The thigh's direction in the pelvis's frame (the pelvis's own turn from the rest taken out), body axes:
-## x to the side named by `m` (+1 left, -1 right: outward), y up, z forward.
-static func _thigh(sk: Skeleton3D, side: String, rest: bool, ax: Vector2) -> Vector3:
-	var d := (_at(sk, side + "LowerLeg", rest) - _at(sk, side + "UpperLeg", rest)).normalized()
-	if not rest:
-		d = _turn(sk, "Hips").inverse() * d
-	var m := 1.0 if side == "Left" else -1.0
-	return Vector3(d.x * ax.x * m, d.y, d.z * ax.y)
-
-
-## One side's lower-body angles, degrees from the clinical zero (each the posed value less the rest's):
-## hip flexion (+) / extension (-) in the sagittal plane; hip abduction (+) / adduction (-), the thigh's angle out of
-## the sagittal plane; hip rotation, the thigh's twist about its own axis from the rest (internal and external
-## alike bounded, so its sign is not read); knee flexion (+) / hyperextension (-), signed about the pelvis's lateral
-## axis; ankle dorsiflexion (+) / plantarflexion (-), the change of the angle between the shin and the foot.
-static func angles(sk: Skeleton3D, side: String) -> Dictionary:
-	var ax := _axes(sk)
-	var d := _thigh(sk, side, false, ax)
-	var d0 := _thigh(sk, side, true, ax)
-	var out := {}
-	out["hip_flexion"] = rad_to_deg(atan2(d.z, -d.y) - atan2(d0.z, -d0.y))
-	out["hip_abduction"] = rad_to_deg(asin(clampf(d.x, -1.0, 1.0)) - asin(clampf(d0.x, -1.0, 1.0)))
-	out["hip_rotation"] = _twist(_rel(sk, side + "UpperLeg"), Vector3.UP)
-	out["knee_flexion"] = _knee(sk, side, false, ax) - _knee(sk, side, true, ax)
-	out["ankle_dorsiflexion"] = _shin_foot(sk, side, true) - _shin_foot(sk, side, false)
-	return out
-
-
-static func _knee(sk: Skeleton3D, side: String, rest: bool, ax: Vector2) -> float:
-	var hip := _at(sk, side + "UpperLeg", rest)
-	var knee := _at(sk, side + "LowerLeg", rest)
-	var ankle := _at(sk, side + "Foot", rest)
-	var t := knee - hip
-	var s := ankle - knee
-	# the body's left, in skeleton space: the pelvis's turn applied to the rest's left
-	var left := Vector3(ax.x, 0.0, 0.0)
-	if not rest:
-		left = _turn(sk, "Hips") * left
-	# with the body facing front, a shin swung backward from the thigh gives t x s along the body's left
-	return rad_to_deg(atan2(t.cross(s).dot(left) * ax.y, t.dot(s)))
-
-
-static func _shin_foot(sk: Skeleton3D, side: String, rest: bool) -> float:
-	var ankle := _at(sk, side + "Foot", rest)
-	var shin := _at(sk, side + "LowerLeg", rest) - ankle
-	var foot := _at(sk, side + "Toes", rest) - ankle
-	return rad_to_deg(shin.angle_to(foot))
-
-
-## Trunk flexion (+) / extension (-): the upper chest's up axis, in the pelvis's frame, tilted forward.
-static func spine_flexion(sk: Skeleton3D) -> float:
-	var ax := _axes(sk)
-	var r := _turn(sk, "Hips").inverse() * _turn(sk, "UpperChest")
-	var up := r * Vector3.UP
-	return rad_to_deg(atan2(up.z * ax.y, up.y))
-
-
-## A bone's rotation from its rest, in its parent's frame (as `stand_gates.gd` `_rel`).
-static func _rel(sk: Skeleton3D, bone: String) -> Quaternion:
-	var i := sk.find_bone(bone)
-	var p := sk.get_bone_parent(i)
-	var parent_pose := sk.get_bone_global_pose(p) if p >= 0 else Transform3D.IDENTITY
-	var parent_rest := sk.get_bone_global_rest(p) if p >= 0 else Transform3D.IDENTITY
-	var local_pose := parent_pose.basis.orthonormalized().inverse() * sk.get_bone_global_pose(i).basis.orthonormalized()
-	var local_rest := parent_rest.basis.orthonormalized().inverse() * sk.get_bone_global_rest(i).basis.orthonormalized()
-	return (local_rest.get_rotation_quaternion().inverse() * local_pose.get_rotation_quaternion()).normalized()
-
-
-## Twist (degrees) of a rotation about a unit axis (swing-twist decomposition, as `stand_gates.gd` `_twist`).
-static func _twist(q: Quaternion, axis: Vector3) -> float:
-	var p := Vector3(q.x, q.y, q.z).dot(axis)
-	var t := Quaternion(axis.x * p, axis.y * p, axis.z * p, q.w)
-	if t.length() < 1e-9:
-		return 0.0
-	t = t.normalized()
-	return rad_to_deg(wrapf(2.0 * atan2(Vector3(t.x, t.y, t.z).dot(axis), t.w), -PI, PI))
 
 
 ## X-34f-5: in the chair `SitDown`, on the clip's middle frame, the left knee turned to `deg` past full extension

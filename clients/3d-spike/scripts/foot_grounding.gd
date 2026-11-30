@@ -257,6 +257,11 @@ func _physics_process(_delta: float) -> void:
 				# a ray that grazes a step's edge reports the riser's normal: not ground a sole can rest flat on
 				if Vector3.UP.angle_to(n) > deg_to_rad(t["max_foot_tilt_deg"]):
 					continue
+				# seated (the seat fit acting), a surface more than a step above the floor the body sits on is the seat's
+				# own frame -- a rail or a stretcher under it -- not the floor the fit keeps the feet on (S34-f §15,
+				# Lakeside 2026-11-30): a body does not hold a foot higher than `max_step_m` (cited above)
+				if seat_share > 0.0 and p.y > t["max_step_m"]:
+					continue
 				hits[i] = [hit["position"], hit["normal"]]
 				n_sum += n
 				top = maxf(top, p.y)

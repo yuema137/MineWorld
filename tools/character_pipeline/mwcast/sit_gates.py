@@ -102,29 +102,34 @@ def seat_label(seat: Mapping[str, object]) -> str:
 
 
 def is_cut(seat: Mapping[str, object]) -> bool:
-    """A seat below the body's knee is `cut` for it (the client's `Human.seat_cut`; operator ruling 2026-11-30, PR
-    S34-f §5.4, §15): the game takes it in one frame and plays no clip through it, so nothing is measured. It counts
-    neither as a pass nor as a miss, and only while the recorded knee really stands above the seat."""
+    """A seat is `cut` for a body where the recorded clips, played onto it with the fit applied, would bend
+    the body's hip past the cited range (the client's `Human.seat_cut`, measured by the client before it
+    sits; coordinator decision (iii) of 2026-11-30, the reading of the operator's h3 ruling, PR S34-f §5.4,
+    §15): the game takes it in one frame and plays no clip through it, so nothing else is measured. It counts
+    neither as a pass nor as a miss, and only while the recorded flexion passes `ROM_DEG["hip_flexion"]`'s end."""
     if not seat.get("cut"):
         return False
-    knee = seat.get("knee_height_m")
-    return isinstance(knee, (int, float)) and float(knee) > float(cast(float, seat["height_m"]))
+    flex = seat.get("seat_flexion_deg")
+    return isinstance(flex, (int, float)) and float(flex) > ROM_DEG["hip_flexion"][1]
 
 
 @dataclass(frozen=True)
 class Cut:
     body: str
     height_m: float
-    knee_height_m: float
+    flexion_deg: float
 
     def line(self) -> str:
-        return f"CUT {self.body} seat {self.height_m:.3f} m: knee {self.knee_height_m:.3f} m above it"
+        return (
+            f"CUT {self.body} seat {self.height_m:.3f} m: the played clips bend the hip to "
+            f"{self.flexion_deg:.1f} deg (range ends at {ROM_DEG['hip_flexion'][1]:.1f})"
+        )
 
 
 def cuts(report: Mapping[str, object]) -> list[Cut]:
     """Every cut body/seat pair of a run, named."""
     return [
-        Cut(str(row["id"]), float(cast(float, s["height_m"])), float(cast(float, s["knee_height_m"])))
+        Cut(str(row["id"]), float(cast(float, s["height_m"])), float(cast(float, s["seat_flexion_deg"])))
         for row in cast(list[dict[str, object]], report["bodies"])
         for s in cast(list[dict[str, object]], row["seats"])
         if is_cut(s)
@@ -146,14 +151,15 @@ def tally(report: Mapping[str, object], found: Sequence[Failure]) -> tuple[int, 
 
 def failures(body: str, seats: Sequence[Mapping[str, object]], sink_mm: float) -> list[Failure]:
     """Every miss of one body: each recorded extreme against its bound. A measure that is missing fails. A `cut`
-    seat is skipped (`is_cut`); a seat recorded cut whose knee is not above it is a miss."""
+    seat is skipped (`is_cut`); a seat recorded cut whose flexion does not pass the range is a miss."""
     out: list[Failure] = []
     for seat in seats:
         label = seat_label(seat)
         if seat.get("cut"):
             if not is_cut(seat):
-                knee = float(cast(float, seat.get("knee_height_m", 0.0)))
-                out.append(Failure(body, label, "-", "recorded cut, knee height", knee, -1, "above the seat"))
+                flex = float(cast(float, seat.get("seat_flexion_deg", 0.0)))
+                bound = f"above {ROM_DEG['hip_flexion'][1]} (ROM_DEG)"
+                out.append(Failure(body, label, "-", "recorded cut, hip flexion", flex, -1, bound))
             continue
         clips = cast(Mapping[str, Mapping[str, object]], seat.get("clips", {}))
         for clip in CLIPS:
@@ -240,7 +246,8 @@ def table(report: Mapping[str, object]) -> str:
     for row in cast(list[dict[str, object]], report["bodies"]):
         for seat in cast(list[dict[str, object]], row["seats"]):
             if seat.get("cut"):
-                lines.append(f"{row['id']}  {seat_label(seat)}  cut (knee {seat.get('knee_height_m')} m)")
+                flex = seat.get("seat_flexion_deg")
+                lines.append(f"{row['id']}  {seat_label(seat)}  cut (hip flexion {flex} deg)")
                 continue
             clips = cast(Mapping[str, Mapping[str, object]], seat["clips"])
             cells = [str(row["id"]), seat_label(seat)]
