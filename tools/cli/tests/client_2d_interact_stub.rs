@@ -302,6 +302,17 @@ async fn the_panels_show_what_is_disclosed() {
         people: two_people(),
         own: vec![
             (record(me, "wallet", json!({ "balance": 12345 })), None),
+            // Money is written in the currency the world discloses (S31-e, ARC-184): without this
+            // record the client shows the bare integer of minor units, "12345".
+            (
+                record(
+                    me,
+                    "currency",
+                    json!({ "name": "US dollar", "symbol": "$", "exponent": 2,
+                "symbol_at": "before", "references": [] }),
+                ),
+                None,
+            ),
             (
                 record(
                     me,

@@ -3361,6 +3361,52 @@ The reference clients prove the far field by rendering (`DECISIONS.md` ARC-103):
 frames with the far field shown and hidden from fixed viewpoints, and the 2D client counts clear-colour
 pixels at the reachable extremes.
 
+**Settings (`DECISIONS.md` ARC-376).** A world the bundled packs do not present gets its far field by
+**choosing a setting**: a real place's far field, already cited and reviewed, held once as a template in
+both dimensions. Nothing chooses for the author, and no fallback exists: a world without a chosen far field
+is refused exactly as above.
+
+```text
+presentation/settings/<setting>/
+  2d.yaml       a 2D far field in the format above, scope {"world": "{world}"}
+  3d.yaml       a 3D far field in the format above, scope {"world": "{world}"}
+  SETTING.md    first line: the place, its reach and what it suits; then the source of every value,
+                the review record it inherits, its open obligations, the source world's extent and
+                the source's slot texts
+```
+
+1. A setting is **derived** from a reviewed world far field by `scripts/far_field_variant.py --setting`,
+   which writes the placeholder scope, turns every slot `unplaced`, and appends `; setting <setting>` to
+   every citation (`source`, `datum_source`, `visibility_source`). It may differ from its source in exactly
+   those three ways; a test refuses any other difference, naming the field, and requires each setting's 2D
+   water sectors to overlap its 3D ones. The set is embedded in the `mineworld` binary, so the clone and the
+   bundle offer the same reviewed settings.
+2. `mineworld far-field <WORLD> --setting <SETTING> --into <DIR> [--force]` reads `<WORLD>/world.yaml`,
+   then writes `<DIR>/2D` and `<DIR>/3D`. Each is a **minimal valid Presentation Pack**: `pack.yaml`
+   (`id: <id>-far-field-2d|3d`, `type: presentation-pack`, `version: 0.1.0`, `mineworld: "^0.1"`,
+   `license: MIT`, `authors: [MineWorld contributors]`), `manifest.yaml` (`id`, `dimension: [2d]` or
+   `[3d]`), `far_field/<id>.yaml` and a copy of `SETTING.md`. The far-field file's scope is the world's id,
+   and every citation ends `; setting <setting>, chosen for <id>`. The command validates what it wrote as
+   `mineworld packs validate` does before it reports success, prints the setting's reach (not checked
+   against the world's layout; it warns, by place and with exit status unchanged, when a place's own known
+   points — its doorways and the people who start in it — span more than twice the smaller reach, a lower
+   bound that holds however the clients lay the world out; operator, Q-OC-9, 2026-11-30), and refuses with exit 2, naming the cause: an unknown setting, an
+   unreadable world, an existing target without `--force`, and a world whose `settlement:` is a town (a
+   setting has no slot layout for its station and landmark: write its far field by hand). `mineworld
+   far-field --list` prints each setting's first `SETTING.md` line.
+3. The world names no setting. `world.yaml` and every simulation contract stay unaware of it; the
+   world-local pack's `SETTING.md` records which setting it came from.
+
+**The `--far-field` source.** Both reference clients take `--far-field=<pack-dir>`: the far field is read
+from `<pack-dir>/far_field/<world-key>.yaml` **instead of** the Presentation Pack's, by the same shared
+loader, refused by the same codes, with the refusal naming the file read. Art, depictions, daylight and
+everything else still come from the Presentation Pack: it is one explicit source, not pack layering.
+`<pack-dir>` must be a directory that `mineworld packs validate` accepts for the client's dimension. The
+launchers (`mineworld-2d`, `mineworld-slice`) resolve a relative `<pack-dir>` against the caller's working
+directory, refuse a missing directory before the client starts, and pass the absolute path on. Without the
+flag nothing changes. The 2D client refuses `--far-field` together with `--presentation=none` (a plain
+drawing has no far field). The 3D slice's probe override `--slice-far-field-file=<path>` keeps precedence.
+
 ## 6.1.2 Depictions (optional, 3D)
 
 A world's 3D look may be written as data in a 3D Presentation Pack (`DECISIONS.md` ARC-177):
@@ -3556,6 +3602,8 @@ mineworld inspect <save-directory> [--last N]
 mineworld biography <world> --save DIR --person KEY [--json] [--packs DIR]...
 mineworld perceived <world> --save DIR --person KEY [--since ID] [--json] [--packs DIR]...
 mineworld create <directory>
+mineworld far-field <world> --setting SETTING --into DIR [--force] [--packs DIR]...
+mineworld far-field --list
 mineworld packs list [--packs DIR]...
 mineworld packs show <id> [--packs DIR]...
 mineworld packs validate <directory> [--packs DIR]...
@@ -3582,6 +3630,7 @@ lists the world's item kinds composed with every required Entity Pack's (`ARC-71
 | `biography` | Prints a Person's objective biography, derived from a save's fact log without resuming or writing it ([`DECISIONS.md`](DECISIONS.md) `ARC-29`). Described below. |
 | `perceived` | Prints the facts a Person perceived, judged from a save's fact log by the same audience rule the server's `perceived` stream uses, without resuming or writing the save ([`DECISIONS.md`](DECISIONS.md) `ARC-43`). Described below. |
 | `create` | Writes a new, minimal World Pack into a directory that does not exist yet. Described below. |
+| `far-field` | Gives a world its far field from a reviewed setting (`DECISIONS.md` `ARC-376`): writes `<DIR>/2D` and `<DIR>/3D`, each a minimal valid Presentation Pack holding `far_field/<id>.yaml`, validates them as `packs validate` does, and prints their absolute paths for the clients' `--far-field`. Every refusal exits 2. Specified in §6.1.1, "Settings". `--list` prints the settings. |
 | `attributes` | A world's attribute catalogue (S30-c, `ARC-122`): `catalogue <world> [--json] [--facet F]` prints the declarations in effect in catalogue order and a count per namespace; `show <world> [--person KEY] [--json]` prints each person's resolved values with their origin (`authored` or `default`) and the holder's and another observer's rendered lines at the epoch; `check <world>` validates as `catalogue` does (a refusal exits 1, as every load refusal does), then lists restrictions no profile draws, the counts, and every pack's `uses:`. Reads the pack only; nothing printed reaches a fact. |
 | `attributes resolve`, `attributes lock` | `resolve <world> [--json] [--person KEY] [--facet F] [--salt N] [--synthetic N]` prints every person's resolved values with their origins (`authored`, `ruled`, `locked`, `role`, `sampled { stratum, draw }`, `default`), the profile's header, sources, distributions, per-stratum support and realised-against-target counts, and the `verify` marks; one canonical JSON document, no float (S30-d, `ARC-123`). `lock <world> --person KEY --attribute ID --origin ruled|locked --at YYYY-MM-DD [--by TEXT] [--value V]` writes or replaces one entry of `locks/<name>.yaml` in its one canonical form; without `--value` it pins the value `resolve` gives now; a world naming no `lock:` is refused. |
 | `attributes backends` | `backends <world>` prints the backends the world's required packs provide (id, version, pack, licence, attribution, masks and the default, sampling modes, provenance), marking the one the world uses, then its `backend:` and `mask:` lines; `catalogue` and `check` print the same two lines in their header, and `check` adds the `verify` marks and the built-in catalogue's count with each reader line (S30-e, `ARC-126`). |

@@ -22,7 +22,14 @@ from typing import Any, cast
 import pytest
 from mcp import ClientSession
 from mcp_relay import Relay
-from mineworld_sdk.wire.contract import ActionRecord, ActionRequest, PerceivedEvent, Rejected
+from mineworld_sdk.wire.contract import (
+    ActionRecord,
+    ActionRequest,
+    PerceivedEntity,
+    PerceivedEvent,
+    PlaceId,
+    Rejected,
+)
 from mineworld_sdk.wire.ids import ActionTypeId
 from realserver import REPOSITORY, Server, binary, lakeside, seated
 from sit_points_variant import manifest_list, posture_worlds, renamed_sit_points
@@ -185,6 +192,34 @@ async def search(
     pytest.fail(f"no place {what} within {SEARCH_LIMIT} places; visited {visited}", pytrace=False)
 
 
+def within_reach(view: Json, point: Json) -> bool:
+    """Whether `point` lies within `NEIGHBOUR_MM` (posture's default reach) of where I stand in `view`, live."""
+    position = view["me"].get("position")
+    if position is None:
+        return False
+    return apart({"position": position}, point) <= NEIGHBOUR_MM**2
+
+
+async def near(
+    session: ClientSession,
+    transcript: Transcript,
+    handle: str,
+    point: Json,
+    toward: list[Json],
+) -> Json:
+    """The newest view, once `point` is within reach of where I stand: while it is not, I walk to the next of
+    `toward` (the last repeated), at most `CHOICES` walks. Residents nudge a standing person (`gave-way`), so the
+    position is read live, never assumed from an earlier arrival."""
+    view = await full(session, transcript, handle)
+    for walked in range(CHOICES):
+        if within_reach(view, point):
+            break
+        goal = toward[min(walked, len(toward) - 1)]
+        await walk(session, transcript, handle, cast(dict[str, str], {"point": goal["position"]}))
+        view = await full(session, transcript, handle)
+    return view
+
+
 async def come_to(
     session: ClientSession,
     transcript: Transcript,
@@ -295,24 +330,40 @@ async def play(start: Start, world: Path, tmp_path: Path) -> None:
 
             # Adversary (b): the second seat takes a neighbour of the agent's sit point. The agent, within reach of
             # it, is told by the server that it is taken; attempting it is refused, and the agent is not moved.
+            # Which neighbour is read from the live state: residents walk to seats round the agent and may have
+            # nudged it (`gave-way`) since it arrived, so the neighbour is one within reach of where the agent
+            # stands now, nearest first, not only of its sit point.
+            here = {"position": (await observe(a, transcript, ha))["me"]["position"]}
+
             def a_neighbour(view: Json) -> Json | None:
-                near = [
-                    p
-                    for p in neighbours(view, chosen)
-                    if reachable(sit_offers(view).get(p["point"]))
-                ]
-                return near[0] if near else None
+                near_me = sorted(
+                    (
+                        p
+                        for p in neighbours(view, chosen)
+                        if apart(here, p) <= NEIGHBOUR_MM**2
+                        and reachable(sit_offers(view).get(p["point"]))
+                    ),
+                    key=lambda p: apart(here, p),
+                )
+                return near_me[0] if near_me else None
 
             taken = await come_to(b, transcript, hb, a_neighbour)
             assert taken is not None, (
-                "the second seat could take no neighbour of the agent's sit point"
+                f"the second seat could take no neighbour of the agent's sit point within reach of {here}"
             )
             done = await attempt(b, transcript, hb, taken[1], taken[2])
             assert done["outcome"]["kind"] == "accepted", done["outcome"]
-            before = await full(a, transcript, ha)
+            # Read live again: a nudge while the second seat walked may have moved the agent out of reach. Then,
+            # standing, it walks back to where it stood (at most `CHOICES` walks; never toward the seated second
+            # seat, which a walk could shove), so the server judges the taken seat from within reach.
+            before = await near(a, transcript, ha, taken[0], [here])
             offer = sit_offers(before)[taken[0]["point"]]
             assert not offer["available"], offer
-            assert offer["unavailable"]["reason"] == "target_unavailable", offer
+            assert offer["unavailable"]["reason"] == "target_unavailable", (
+                offer,
+                before["me"].get("position"),
+                taken[0]["position"],
+            )
             refused = await attempt(a, transcript, ha, before, offer)
             assert refused["outcome"] == {"kind": "refused", "code": "not_offered"}, refused[
                 "outcome"
@@ -323,8 +374,9 @@ async def play(start: Start, world: Path, tmp_path: Path) -> None:
             # The adapter's check is a convenience: the server itself refuses a sit it did not offer.
             await server_refuses(server, world, taken[0]["point"])
 
-            # Step 4: the agent sits on its own sit point, from the newest view.
-            offered_from = await full(a, transcript, ha)
+            # Step 4: the agent sits on its own sit point, from the newest view, standing within its reach (it may
+            # have stepped toward the taken one above, or been nudged since).
+            offered_from = await near(a, transcript, ha, chosen, [chosen])
             offer = sit_offers(offered_from)[chosen["point"]]
             assert offer["available"], offer
             done = await attempt(a, transcript, ha, offered_from, offer)
@@ -366,13 +418,38 @@ async def play(start: Start, world: Path, tmp_path: Path) -> None:
     )
 
 
+def occupant(entity: PerceivedEntity) -> tuple[PlaceId, str] | None:
+    """The place and sit point a perceived person sits on (posture's `posture-state`,
+    `{ seated: { place, point, since } }`), or `None` standing."""
+    for record in entity.components:
+        if record.component_type != "posture-state":
+            continue
+        payload = cast(Json, record.payload) if isinstance(record.payload, dict) else {}
+        row = payload.get("seated")
+        if isinstance(row, dict):
+            seated_row = cast(Json, row)
+            return PlaceId.model_validate(seated_row["place"]), str(seated_row["point"])
+    return None
+
+
 async def server_refuses(server: Server, world: Path, taken: str) -> None:
     """A plain client on a third seat sends `sit` straight to the server, past every offer check: on the taken
     sit point and on a key no place discloses. The server rejects both by its own verdict. The third seat stands
     wherever the world put it, so its verdict on the taken point is any rejection (another place: no such point
-    there; walking: busy; too far; or taken); the occupancy verdict itself is the agent's, asserted above."""
+    there; walking: busy; too far; or taken); the occupancy verdict itself is the agent's, asserted above.
+
+    A sit point's key is its place's own (a renamed world repeats `point-NN` in every place), so in another place
+    the same key may name that place's free point, which the server rightly lets the third seat take. Since
+    residents sit, where the third seat stands is read live: it is judged on the taken point only when it
+    perceives that point's occupant in its own place (`posture-state`'s `seated { place, point }`); elsewhere the
+    key names a different point and the first request is not asserted."""
     third = await seated(server, manifest_list(world, "seats")[2])
     try:
+        frame = third.newest or await third.changed()
+        here = frame.observation.self_location
+        beside_taken = here is not None and any(
+            occupant(entity) == (here.place, taken) for entity in frame.observation.entities
+        )
         results: list[object] = []
         for point in (taken, "no-such-sit-point"):
             request = ActionRequest(
@@ -382,7 +459,8 @@ async def server_refuses(server: Server, world: Path, taken: str) -> None:
                 payload=ActionRecord(action_type=ActionTypeId("sit"), payload={"point": point}),
             )
             results.append(getattr(await third.submit(request), "result", None))
-        assert isinstance(results[0], Rejected), results[0]
+        if beside_taken:
+            assert isinstance(results[0], Rejected), results[0]
         assert isinstance(results[1], Rejected), results[1]
         assert results[1].rejected == "no_supported_interaction", results[1]
         await third.leave()

@@ -1,0 +1,70 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Metal 4.0 - Forward+ - Using Device #0: Apple - Apple M5 (Apple9)
+
+[startup] 1250 ms: Preparing world settings...
+[startup] 1258 ms: loading UI drawn
+[settings] platform macOS, driver metal, display macOS
+[startup] 1273 ms: Reading world layout...
+[slice] world market-town, drawn by SliceDataDepiction from /Users/yuema137/mineworld-worktrees/impl-sj/presentation/mineworld-default/3D/depictions/market-town.yaml
+[startup] 1289 ms: Building the world...
+farfield 10816 massing boxes (57 walls or sheds under the sightline cap), 8 meshes
+models 5 of 5 place assets loaded
+station kit depot: 1308 primitive instances -> 118 meshes
+budget 357 instances ranged by screen size; widest at its range end 1.50 px; 0 over
+[startup] 10070 ms: Preparing people...
+[startup] 10187 ms: Preparing lighting...
+trial  none
+[startup] 13324 ms: Preparing your character...
+human.gd: MW_Meshy imported roughness 0.80 metallic 0.00 specular 0.50
+[startup] 13511 ms: Preparing graphics... (the first launch can take a few minutes)
+[link] connecting to 127.0.0.1:7991 as visitor
+[startup] 13528 ms: connecting to 127.0.0.1:7991 as visitor
+[startup] 13529 ms: Joining the world...
+[link] seated as visitor  [observer 20, world 0000000018ecc2a99af8a3e87f0b0000]
+[startup] 14105 ms: seated as visitor
+[link] in the High Street  [place 8]
+[startup] 14108 ms: in the High Street
+[link] wearing vera-lindgren  [observer 20, name Vera Lindgren, look vera-lindgren]
+FURNISHED {"pieces":0,"places":{"8":[]},"unbound":0}
+[link] placed where the world says you are  [8 {"x":-1537.0,"y":695.0,"z":0.0}]
+[startup] 14153 ms: placed where the world says you are
+[link] figure 12  [name Carol Mensah, look carol-mensah, character carol-mensah]
+[link] figure 14  [name Erin Walsh, look erin-walsh, character erin-walsh]
+[link] figure 15  [name Felix Okafor, look felix-okafor, character felix-okafor]
+[link] figure 16  [name Grace Liu, look grace-liu, character grace-liu]
+[link] figure 18  [name Ivan Petrov, look ivan-petrov, character ivan-petrov]
+[link] Carol Mensah is here  [perceive 12]
+[startup] 14566 ms: Carol Mensah is here
+[link] Erin Walsh is here  [perceive 14]
+[startup] 14566 ms: Erin Walsh is here
+[link] Felix Okafor is here  [perceive 15]
+[startup] 14566 ms: Felix Okafor is here
+[link] Grace Liu is here  [perceive 16]
+[startup] 14566 ms: Grace Liu is here
+[link] Ivan Petrov is here  [perceive 18]
+[startup] 14566 ms: Ivan Petrov is here
+[startup] 14672 ms: client scene visible
+[link] figure 17  [name Hana Sato, look hana-sato, character hana-sato]
+[link] Hana Sato is here  [perceive 17]
+[link] stopped short: wanted {"x":-1537.0,"y":695.0,"z":0.0}, reached {"x":-1500.0,"y":713.0,"z":0.0}, by Carol Mensah
+[link] stopped short: wanted {"x":-1534.0,"y":696.0,"z":0.0}, reached {"x":-1537.0,"y":705.0,"z":0.0}, by Carol Mensah
+[link] corrected 0.668 m (glide, exact form) to {"x":-2100.0,"y":1000.0,"z":0.0} in 8; the request it reflects (move 147) reported (-1497.0, 713.0), the body was drawn at (-1497.0, 713.0)
+[link] stopped short: wanted {"x":-1369.0,"y":810.0,"z":0.0}, reached {"x":-2094.0,"y":998.0,"z":0.0}, by Felix Okafor
+[link] corrected 0.749 m (glide, exact form) to {"x":-2094.0,"y":998.0,"z":0.0} in 8; the request it reflects (move 155) reported (-1369.0, 810.0), the body was drawn at (-1362.0, 838.0)
+[link] stopped short: wanted {"x":-1245.0,"y":911.0,"z":0.0}, reached {"x":-2081.0,"y":997.0,"z":0.0}, by Felix Okafor
+[link] corrected 0.931 m (glide, exact form) to {"x":-2081.0,"y":997.0,"z":0.0} in 8; the request it reflects (move 156) reported (-1245.0, 911.0), the body was drawn at (-1156.0, 890.0)
+[link] stopped short: wanted {"x":-908.0,"y":842.0,"z":0.0}, reached {"x":-2081.0,"y":997.0,"z":0.0}, by Felix Okafor
+[link] corrected 1.209 m (snap, exact form) to {"x":-2081.0,"y":997.0,"z":0.0} in 8; the request it reflects (move 157) reported (-908.0, 842.0), the body was drawn at (-882.0, 844.0)
+[link] figure 21  [name Wes Calloway, look wes-calloway, character wes-calloway]
+[link] Wes Calloway is here  [perceive 21]
+[link] Grace Liu is no longer in view  [lose 16 at (3.449933, 0.0, -7.699367)]
+[link] corrected 0.185 m (glide, exact form) to {"x":-2100.0,"y":1200.0,"z":0.0} in 8; the request it reflects (move 167) reported (-2082.0, 1016.0), the body was drawn at (-2082.0, 1016.0)
+[link] Carol Mensah is no longer in view  [lose 12 at (11.85, 0.0, -7.75)]
+[link] Felix Okafor is no longer in view  [lose 15 at (-16.23188, 0.0, -7.697514)]
+[link] Hana Sato is no longer in view  [lose 17 at (-16.25, 0.0, -7.1)]
+[link] Erin Walsh is no longer in view  [lose 14 at (-16.23503, 0.0, -7.692581)]
+[link] Wes Calloway is no longer in view  [lose 21 at (-16.25, 0.0, -7.7)]
+[link] Ivan Petrov is no longer in view  [lose 18 at (-58.6, 0.0, 0.0)]
+[run-sj] still running after 60s; stopping the client
+.structured-coding/plans/mvp0/slice-join-hosted-evidence/run-sj.sh: line 42: 32529 Terminated: 15          "$@"
+client exit: 124
