@@ -22,7 +22,7 @@
 ## MARGIN_M either way along the facing (item 2); a place the slice does not draw is `SKIP <place> not drawn` (item
 ## 5); a body for which the played clips would bend the hip past its cited range (`Human.seat_cut`) is reported `CUT`
 ## (one-frame placement) and its contact still judged. Each row names the foot grounding's state (`Human.ik_state`).
-## Item 4, the no-clipping gate over the played clips, is not built yet (PR S34-f §15).
+## Item 4, the no-clipping gate over the played clips (`SliceClipContact`), runs with `--slice-seat-clips=<cover>`.
 class_name SliceProbeSeat
 extends SliceProbeWorld
 
@@ -42,6 +42,10 @@ const MARGIN_M := 0.10
 var _rows := 0
 var _fails := 0
 var _skips := 0
+## Item 4's tallies and the groups already covered by every body.
+var _clip_runs := 0
+var _clip_cut := 0
+var _clip_groups := {}
 
 
 static func requested() -> bool:
@@ -107,6 +111,12 @@ func _seat_check() -> void:
 		print("FAIL: no body was seated at any point")
 	print("\nrows     %d" % _rows)
 	print("skipped  %d places not drawn (never counted as passes)" % _skips)
+	if _clips_cover() != "":
+		print("clips    %d body runs (cover %s), %d points cut (never counted as passes)" % [_clip_runs,
+			_clips_cover(), _clip_cut])
+		if _clip_runs == 0:
+			_fails += 1
+			print("FAIL: item 4 judged no clip")
 	print("%s" % ("all seat checks pass" if _fails == 0 else "%d SEAT CHECKS FAILED" % _fails))
 	link.client.disconnect_from_world("probe done")
 	await _hold(0.2)
@@ -132,6 +142,11 @@ func _bodies(cast: SliceCast) -> Array:
 			print("SKIP %s no body" % c)
 			continue
 		out.append([c, spec])
+	var only := _arg("--slice-seat-bodies=")
+	if only != "":
+		# a local smoke run over some bodies only: said, so it is never read as the full gate
+		out = out.filter(func(b: Array) -> bool: return String(b[0]) in only.split(","))
+		print("FILTERED bodies to %s (a partial run, not the gate)" % only)
 	print("bodies   %s" % ", ".join(PackedStringArray(out.map(func(b): return b[0]))))
 	return out
 
@@ -161,7 +176,19 @@ func _place_rows(link: SliceLink, bodies: Array) -> void:
 		for key: String in keys:
 			_mark_seen(link, tags, key)
 		return
+	# what is drawn here: the place's furnishings and the place art the depiction file places (a street's own
+	# benches are art, not furnishings: PR S34-f C6)
+	var drawn: Array = [furnished]
+	var current := SliceWorlds.current as SliceDataDepiction
+	if current != null and current.models != null:
+		for m: Dictionary in current.models.placed:
+			drawn.append(m["root"])
+	var points := _arg("--slice-seat-points=")
 	for key: String in keys:
+		if points != "" and not key.begins_with(points):
+			_mark_seen(link, tags, key)
+			print("FILTERED %s (a partial run, not the gate)" % key)
+			continue
 		var dep := link.seating.rule.depiction(tags, key)
 		if dep.is_empty():
 			_fails += 1
@@ -176,16 +203,128 @@ func _place_rows(link: SliceLink, bodies: Array) -> void:
 		var at := link.layout.to_scene(link.here, {"x": pose["pelvis"].x, "y": pose["pelvis"].y})
 		var height: float = pose["seat_height_m"]
 		var yaw := MineWorldSpace.yaw_to_3d_radians({"yaw": pose["facing"]}) + PI
-		var top := _drawn_seat(furnished, at, height)
+		if key == _shot_key():
+			await _shot(key, bodies, at, yaw, height)
+		var top := _drawn_seat(drawn, at, height)
 		if top == INF:
 			_fails += 1
 			print("FAIL: %s: no drawn seat under the pelvis at %s (prop %s)" % [key, at, pose["prop"]])
 			continue
-		if not _over_seat(furnished, at, yaw, height, top, key):
+		if not _over_seat(drawn, at, yaw, height, top, key):
 			continue
 		print("seat     %s: drawn seat %.3f m above the floor, depiction %.3f m" % [key, top - at.y, height])
 		for b in bodies:
 			await _row(key, b[0], b[1], at, yaw, height, top)
+		await _clip_rows(key, String(dep.get("group", key.rsplit(".", true, 1)[0])), bodies, at, yaw, height, top, drawn,
+			SliceSeating.depth_of(pose))
+
+
+## Item 4, the no-clipping gate over the played clips (`SliceClipContact`), asked for by `--slice-seat-clips=<cover>`:
+##   all     every body at every point not cut;
+##   groups  every body at the first point of each group (PR S34-f §13's mitigation of its cost), and one body (the
+##           last in the list: the cast's own looks sort before the town figure is placed first) at the group's others.
+## A point whose pelvis is not behind its point (`depth` <= 0, Q-S34f-1) is `CUT`: no clip plays there, and it is
+## never counted as a pass. Rows: `clips    <point> with <body>: <n> samples, deepest <d> mm` or a FAIL per finding.
+func _clip_rows(key: String, group: String, bodies: Array, at: Vector3, yaw: float, height: float, top: float,
+		drawn: Array, depth: float) -> void:
+	var cover := _clips_cover()
+	if cover == "":
+		return
+	if depth <= 0.0:
+		_clip_cut += 1
+		print("CUT      %s: the pelvis is not behind the point (%.3f m); no clip plays (Q-S34f-1), not a pass" % [
+			key, depth])
+		return
+	var which: Array = bodies
+	if cover == "groups" and _clip_groups.has(group):
+		which = [bodies[bodies.size() - 1]]
+	_clip_groups[group] = true
+	var gate := SliceClipContact.new()
+	for b: Array in which:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(b[0])
+		var n := NPC.make_body(rng, NPC.Pose.STAND, 1.72, b[1])
+		slice.link.world_root.add_child(n)
+		n.global_position = at
+		n.rotation.y = yaw
+		var began := Time.get_ticks_msec()
+		var r := await gate.judge(self, n, at, at.y, height, depth, top, drawn, "%s %s %s" % [SliceWorlds.key(), key,
+			b[0]])
+		n.queue_free()
+		await get_tree().process_frame
+		_clip_runs += 1
+		var fails: Array = r["fails"]
+		if fails.is_empty() and int(r["samples"]) > 0:
+			print("clips    %s with %s: %d samples, deepest %.1f mm (%.1f s)" % [key, b[0], r["samples"],
+				r["worst_mm"], (Time.get_ticks_msec() - began) / 1000.0])
+			continue
+		_fails += 1
+		if fails.is_empty():
+			print("FAIL: %s with %s: no sample judged" % [key, b[0]])
+		for f in fails.slice(0, 6):
+			print("FAIL: clips %s" % f)
+		if fails.size() > 6:
+			print("FAIL: clips ... and %d more findings for %s with %s" % [fails.size() - 6, key, b[0]])
+
+
+static func _clips_cover() -> String:
+	return _arg("--slice-seat-clips=")
+
+
+## The value of the user argument `prefix<value>`, or "".
+static func _arg(prefix: String) -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with(prefix):
+			return a.trim_prefix(prefix)
+	return ""
+
+
+## Evidence stills (`--slice-seat-shot-key=<point> --slice-seat-shot-dir=<dir>`, PR S34-f C6): the point's
+## seat with a cast body seated on it, photographed from in front and to one side, before any gate judges it,
+## so the same still is taken over any art. "" when not asked.
+static func _shot_key() -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--slice-seat-shot-key="):
+			return a.trim_prefix("--slice-seat-shot-key=")
+	return ""
+
+
+func _shot(key: String, bodies: Array, at: Vector3, yaw: float, height: float) -> void:
+	var dir := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--slice-seat-shot-dir="):
+			dir = a.trim_prefix("--slice-seat-shot-dir=")
+	if dir == "" or bodies.is_empty():
+		return
+	var b: Array = bodies[bodies.size() - 1]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(b[0])
+	var n := NPC.make_body(rng, NPC.Pose.STAND, 1.72, b[1])
+	slice.link.world_root.add_child(n)
+	n.global_position = at
+	n.rotation.y = yaw
+	await n.body.sit_on(height)
+	await n.body.seat_settled_pose()
+	var fwd := Vector3(sin(yaw), 0.0, cos(yaw))
+	var side := Vector3(fwd.z, 0.0, -fwd.x)
+	var cam := Camera3D.new()
+	cam.fov = 50.0
+	slice.link.world_root.add_child(cam)
+	cam.global_position = at + fwd * 2.6 + side * 1.4 + Vector3(0, 1.35, 0)
+	cam.look_at(at + Vector3(0, 0.55, 0), Vector3.UP)
+	var was := get_viewport().get_camera_3d()
+	cam.make_current()
+	await _hold(0.6)
+	await RenderingServer.frame_post_draw
+	DirAccess.make_dir_recursive_absolute(dir)
+	var path := dir.path_join("%s-%s.png" % [SliceWorlds.key(), key])
+	get_viewport().get_texture().get_image().save_png(path)
+	print("SHOT     %s with %s: %s" % [key, b[0], path])
+	if was != null:
+		was.make_current()
+	cam.queue_free()
+	n.queue_free()
+	await get_tree().process_frame
 
 
 ## The depiction point bound to `key` in this place, marked as reached.
@@ -198,10 +337,10 @@ func _mark_seen(link: SliceLink, tags: PackedStringArray, key: String) -> void:
 ## Item 2: the pelvis lies over the drawn seat with margin -- rays down at the pelvis and MARGIN_M either way along
 ## the facing all meet a drawn surface within SEAT_MM of the pelvis ray's. A depiction 0.20 m off (X-S34-6) puts one
 ## ray off the seat or onto the table.
-func _over_seat(furnished: Node3D, at: Vector3, yaw: float, height: float, top: float, key: String) -> bool:
+func _over_seat(drawn: Array, at: Vector3, yaw: float, height: float, top: float, key: String) -> bool:
 	var fwd := Vector3(sin(yaw), 0.0, cos(yaw))
 	for s: float in [-MARGIN_M, MARGIN_M]:
-		var y := _drawn_seat(furnished, at + fwd * s, height)
+		var y := _drawn_seat(drawn, at + fwd * s, height)
 		if y == INF or absf(y - top) > SEAT_MM / 1000.0:
 			_fails += 1
 			print("FAIL: %s: the pelvis is not over the drawn seat with margin: %+.0f mm along the facing meets %s"
@@ -246,15 +385,21 @@ func _row(point: String, name: String, spec: Dictionary, at: Vector3, yaw: float
 	await get_tree().process_frame
 
 
-## The drawn seat's height (world y) under `at`: the highest triangle of the drawn furnishings a
-## vertical ray at `at` meets between LOWEST_SEAT and `height` + WINDOW above the floor; INF for none.
-static func _drawn_seat(furnished: Node3D, at: Vector3, height: float) -> float:
-	if furnished == null:
-		return INF
+## The drawn seat's height (world y) under `at`: the highest triangle of the drawn furnishings and place art
+## (`drawn`, root nodes) a vertical ray at `at` meets between LOWEST_SEAT and `height` + WINDOW above the floor;
+## INF for none. A mesh whose bounds the ray misses is not read.
+static func _drawn_seat(drawn: Array, at: Vector3, height: float) -> float:
 	var best := INF
 	var from := Vector3(at.x, at.y + height + WINDOW, at.z)
-	for mi: MeshInstance3D in furnished.find_children("*", "MeshInstance3D", true, false):
-		if mi.mesh == null:
+	var meshes: Array = []
+	for root: Variant in drawn:
+		if root is Node3D and is_instance_valid(root):
+			meshes.append_array((root as Node3D).find_children("*", "MeshInstance3D", true, false))
+	for mi: MeshInstance3D in meshes:
+		if mi.mesh == null or not mi.is_visible_in_tree():
+			continue
+		var box := mi.global_transform * mi.get_aabb()
+		if at.x < box.position.x or at.x > box.end.x or at.z < box.position.z or at.z > box.end.z:
 			continue
 		var faces := mi.mesh.get_faces()
 		var xf := mi.global_transform
