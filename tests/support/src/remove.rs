@@ -150,6 +150,10 @@ fn clear_read_only(path: &Path) {
         let Ok(kind) = entry.file_type() else {
             continue;
         };
+        // A link is left alone: its target may lie outside the tree being removed.
+        if kind.is_symlink() {
+            continue;
+        }
         if kind.is_dir() {
             clear_read_only(&entry.path());
         }
@@ -169,3 +173,56 @@ fn clear_read_only(path: &Path) {
 /// On other systems a read-only file in a writable directory is removed like any other.
 #[cfg(not(windows))]
 fn clear_read_only(_path: &Path) {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A link to a directory, or `None` (said, not passed) where the system refuses to make one: Windows
+    /// needs the symbolic-link privilege or developer mode.
+    fn link_dir(target: &Path, link: &Path) -> Option<()> {
+        #[cfg(unix)]
+        let made = std::os::unix::fs::symlink(target, link);
+        #[cfg(windows)]
+        let made = std::os::windows::fs::symlink_dir(target, link);
+        match made {
+            Ok(()) => Some(()),
+            Err(error) => {
+                eprintln!("SKIPPED: this system makes no directory link here: {error}");
+                None
+            }
+        }
+    }
+
+    /// The last attempt's walk (#571 review): a link inside the tree to a folder outside it is removed as
+    /// a link, and the folder it points at, with its contents, stays as it was. Read-only clearing skips
+    /// the link, so nothing outside the tree is touched either.
+    #[test]
+    fn the_walk_removes_a_link_and_leaves_its_outside_target_intact() {
+        let base =
+            std::env::temp_dir().join(format!("mineworld-remove-walk-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let outside = base.join("outside");
+        let tree = base.join("tree");
+        std::fs::create_dir_all(outside.join("inner")).expect("outside is made");
+        std::fs::write(outside.join("inner/keep.txt"), "keep").expect("a file outside");
+        std::fs::create_dir_all(tree.join("sub")).expect("the tree is made");
+        std::fs::write(tree.join("sub/file.txt"), "go").expect("a file inside");
+        if link_dir(&outside, &tree.join("sub/link")).is_none() {
+            let _ = std::fs::remove_dir_all(&base);
+            return;
+        }
+        clear_read_only(&tree);
+
+        let result = walk_or_name(&tree, io::Error::other("the earlier attempts failed"));
+
+        assert!(result.is_ok(), "{result:?}");
+        assert!(!tree.exists(), "the tree is gone");
+        assert_eq!(
+            std::fs::read_to_string(outside.join("inner/keep.txt")).expect("still there"),
+            "keep",
+            "the link's target and its contents stay"
+        );
+        std::fs::remove_dir_all(&base).expect("the fixture is removed");
+    }
+}
