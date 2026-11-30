@@ -259,6 +259,9 @@ LAYERS.update({
         # S33-f (AC-f-2, AC-S33-3): every Lakeside sit point holds every body this checkout can build
         # within 20 mm of the drawn seat; bodies a checkout without LFS lacks are reported SKIP
         ["python3", "scripts/ci_godot.py", "slice", "--world=lakeside", "--sit-points"],
+        # SJ C3: the world-agnostic join check (seated, a place disclosed, then leave; nothing submitted),
+        # self-hosted so CI needs no external server
+        ["python3", "scripts/ci_godot.py", "slice", "--world=market-town", "--join-check"],
         # S33-i's agent + 3D observer pair is its own layer, `agent-observer`, so that Windows runs it too.
         # S15 12e: bodies in the 3D client (step-11 §22.4; the QE-9 requirement on 13c's clients job)
         ["python3", "scripts/ci_godot.py", "slice", "--world", "--geometry"],
