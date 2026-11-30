@@ -381,10 +381,11 @@ evidence in §13.
   `worlds/` whose `systems:` names `posture` (today Lakeside, Market Town, Social Café) and the renamed-sit-points variant
   of the first (Lakeside). Two MCP sessions (D-d2-5); the dated rule's "not offered" arm is
   `test_a_seat_with_no_offer_may_be_chosen`. Deviations D-d2-5 … D-d2-7.
-- [ ] Validation: AC-d-7, AC-d-8 locally, twice, with a main-equivalent binary (E-d2-2): 6 passed both times;
+- [x] Validation: AC-d-7, AC-d-8 locally, twice, with a main-equivalent binary (E-d2-2): 6 passed both times;
   CI's `real_server` job on the exact head is the gate (recorded at handoff). **Reopened (review, 2026-11-29):**
-  E-d2-2/E-d2-3 predate the N-2 rewrite and the merge of main; this stays open until a `real_server` run on the
-  final head is recorded (E-d2-4). AC-d-9: `git diff --stat origin/main
+  E-d2-2/E-d2-3 predate the N-2 rewrite and the merge of main. **Closed by E-d2-4:** the whole agent suite,
+  real_server included, 340 passed on ab4cc025 with a clean build of the merged head (local; remote `python`
+  deferred). AC-d-9: `git diff --stat origin/main
   -- …/mcp_server.py …/player.py` empty (0 lines).
 - [x] Review: the script holds no world, place, person or seat key (worlds by `systems:`, sit points by
   `here.sit_points`, people by the names the view shows, seats of a manifest by `seats:`); every oracle is a server
@@ -559,6 +560,20 @@ E-d2-3  review fixes (sit-point terms, server refusal, worst case), macOS, a CLE
   test_play_sit_mcp.py + test_sit_points_view.py                                            PASS 18 passed, twice
   worst case (512 sit points, 512 sit offers, 30 more people): 45 pages, largest 8 161 of 8 192 bytes
   ruff, ruff format, pyright (strict)                                                       PASS
+
+E-d2-4  after review N-1/N-2 and the merge of origin/main @ 0bd0f0d7 (f412ae2c), macOS; MINEWORLD_BIN = a clean
+        debug build of f412ae2c (cargo build -p mineworld-cli --bin mineworld into _targets/s34d2); the later
+        commits change only Python and docs, so the binary is this head's
+  MINEWORLD_BIN=<clean> uv run --locked pytest clients/agent   (every test, real_server included)
+      on bdea1347: 338 passed, 1 skipped, 2 FAILED, twice (lakeside and its renamed variant): the second seat did
+      not find the agent, which residents had nudged 740 mm from its arrival spot (gave-way) in the bakery; the
+      sit scenario alone passed 6 of 6 on the same head. Fixed in ab4cc025 (the agent's newest position is read
+      when the second seat looks). Market Town's earlier failure on the pre-merge binary had the same shape.
+      on ab4cc025:                                                                         PASS 340 passed, 1 skipped
+      log: /Users/yuema137/mineworld-worktrees/_scratch/s34d2-rs-final.log
+  test_play_sit_mcp.py -k market-town (diagnostic run)                                     PASS 1
+  ruff, ruff format, pyright (strict) on clients/agent                                     PASS
+  Remote CI: the `python` job is deferred on this PR (ARC-154); not run remotely.
 ```
 
 ## 14. Operator questions (each with a recommended answer)
