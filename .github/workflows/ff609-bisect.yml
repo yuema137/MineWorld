@@ -1,24 +1,17 @@
-# Scratch only (#609): which merge between 10-26 (30021293, last pass) and 10-27 (7525d49c) makes the 3D
-# slice's landmark mode hang on exit under lavapipe. Every candidate in parallel; each job imports the
-# candidate's 3D client and runs scripts/ff609/probe.sh against it. Never merged.
+# Scratch only (#609). Round 3: main (bb662ef7) with one experimental patch per job, to find what keeps the
+# landmark mode from exiting under lavapipe. Rounds 1-2 placed the regression at #460's merge 434c0ce6.
+# Never merged.
 name: ff609-bisect
 on: push
 permissions:
   contents: read
 jobs:
   probe:
-    name: probe ${{ matrix.sha }}
+    name: probe ${{ matrix.exp }}
     strategy:
       fail-fast: false
       matrix:
-        sha:
-          - 008e7128e97878a181e6c3a34bfb174bd0a859b1
-          - 64557fc1a7a1dd8484525ef7145f95a7011849d6
-          - a4bddfe31ec5ca11892008d99d373128f6af283b
-          - c87c83fc57767927ac68a36c95db9888794ee93c
-          - 93971504694704207aa157472587a1739a347a2b
-          - 434c0ce61ce6bdba31868808c068d04ed58015f3
-          - 771b09fceca706a0a06b5c4c5d9d2d0b4e38cd80
+        exp: [none, e1-no-restore, e2-clear-caches, e3-frames-before-quit, e4-no-models]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -35,11 +28,10 @@ jobs:
           Xvfb :99 -screen 0 1920x1080x24 > "$RUNNER_TEMP/xvfb.log" 2>&1 &
           echo "DISPLAY=:99" >> "$GITHUB_ENV"
           sleep 3
-      - name: Check out the candidate
-        run: |
-          git fetch --no-tags --depth 1 https://github.com/${{ github.repository }} ${{ matrix.sha }}
-          git worktree add --detach "$RUNNER_TEMP/cand" FETCH_HEAD
-      - name: Import its 3D client
-        run: timeout 1800 godot --headless --path "$RUNNER_TEMP/cand/clients/3d-spike" --import > "$RUNNER_TEMP/import.log" 2>&1 || tail -20 "$RUNNER_TEMP/import.log"
+      - name: Apply the experiment
+        if: matrix.exp != 'none'
+        run: git apply "scripts/ff609/patches/${{ matrix.exp }}.diff" && git diff --stat
+      - name: Import the 3D client
+        run: timeout 1800 godot --headless --path clients/3d-spike --import > "$RUNNER_TEMP/import.log" 2>&1 || tail -20 "$RUNNER_TEMP/import.log"
       - name: Probe
-        run: bash scripts/ff609/probe.sh "$RUNNER_TEMP/cand"
+        run: bash scripts/ff609/probe.sh "$GITHUB_WORKSPACE"

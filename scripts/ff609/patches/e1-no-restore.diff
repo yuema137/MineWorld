@@ -1,0 +1,12 @@
+diff --git a/clients/3d-spike/scripts/slice/slice_landmark_check.gd b/clients/3d-spike/scripts/slice/slice_landmark_check.gd
+index 02110e2f..044f4298 100644
+--- a/clients/3d-spike/scripts/slice/slice_landmark_check.gd
++++ b/clients/3d-spike/scripts/slice/slice_landmark_check.gd
+@@ -85,7 +85,6 @@ func run() -> void:
+ 		_show("S")
+ 	for n in _hidden:
+ 		n.visible = true
+-	restore.call()
+ 	_teardown()
+ 	print("\n%s" % ("all landmark checks pass" if fails == 0 else "%d LANDMARK CHECKS FAILED" % fails))
+ 

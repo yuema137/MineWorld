@@ -1,0 +1,13 @@
+diff --git a/clients/3d-spike/scripts/depictions/data/data_depiction.gd b/clients/3d-spike/scripts/depictions/data/data_depiction.gd
+index b6220053..eb1a7374 100644
+--- a/clients/3d-spike/scripts/depictions/data/data_depiction.gd
++++ b/clients/3d-spike/scripts/depictions/data/data_depiction.gd
+@@ -52,7 +52,7 @@ func build(root: Node3D, far_field: MineWorldFarField, connected: bool) -> Node3
+ 			draw_ground(g)
+ 	if d.get("water") != null:
+ 		DepictionWater.build(g, d["water"], far_field, frame_origin())
+-	if not _section("models").is_empty():
++	if false and not _section("models").is_empty():
+ 		models = DepictionModels.new()
+ 		models.build(g, _section("models"), self)
+ 		print("models %d of %d place assets loaded" % [models.loaded, _section("models").size()])
