@@ -366,8 +366,8 @@ Depends on C1.
 
 **Implementation.**
 - [x] A default name per place in every world; `zh_Hans` forms for Market Town (and Social Café, §7 D-2).
-- [ ] Regenerate the affected baselines; record old and new digests in §7. PARTIAL: Social Café and Lakeside
-      written; Market Town and Bodies Yard not recorded (§7, Baselines).
+- [x] Regenerate the affected baselines; record old and new digests in §7: all four worlds, all six keys,
+      one pass from b4b8cf37 (§7, Baselines).
 
 **Validation.**
 - [x] AC-PDN-3 on the no-names variant of Social Café; AC-PDN-2 over 1 day for Market Town and Social Café —
@@ -469,15 +469,20 @@ the observer's own; none of §4.3's rejected routes is used. R-2 (C2): clients s
 and translate nothing; no world key or place name in client code. R-3 (C3): no tag or world named in code;
 the default name is taught (OQ-3). R-4 (C4): data, one `systems:` line, two goldens, baselines.
 
-**Baselines** (`scripts/baselines.txt`, approved by the coordinator 2026-11-28): every key of every world
-moves because genesis gains `place-named` facts and later event ids shift. Re-recorded from local long
-records of 47279070 (Darwin/arm64), spliced per world so the other worlds' keys and every reason line stay.
-Lakeside and Social Café recorded (196 s, 401 s) and written. **Market Town and Bodies Yard: NOT re-recorded.**
-Their long-record job waited over two hours for a shared heavy-job slot without starting and was stopped at
-the session's background-time limit, twice (the first run was cut by a network outage). Their keys in
-`scripts/baselines.txt` are therefore stale on this branch: the nightly's `baseline check` will fail for those
-two worlds until they are re-recorded with the same recipe (`ci_parity.py record --profile long --root` per
-world, then `baseline write` into a scratch copy and splice). Open item for the coordinator.
+**Baselines** (`scripts/baselines.txt`, approved by the coordinator; golden token held 2026-11-29): every key
+of every world moves. Genesis gains `place-named` facts (Social Café 9, Market Town 9, Lakeside 10, Bodies Yard
+2; Bodies Yard also enables `naming`), so every later event id shifts. `place-named` being system-internal
+(F-4) moves the journal and sealed bytes again, which is why the earlier records of 47279070 were superseded.
+Re-recorded in one pass with `CAST_PRIORITY=1` from local long records of b4b8cf37 (merge with main 407369f6,
+Darwin/arm64): Social Café 644 s, Market Town 3 556 s, Lakeside 273 s, Bodies Yard 323 s. Each world was
+written with `ci_parity.py baseline write` into a scratch copy and spliced in, so every other world and every
+reason line stays, plus one `reason PDN #588` line per world. `baseline check` of each record against the
+result reports no key mismatch. All six keys moved in all four worlds (`summary-300`, `summary-1000`,
+`summary-300s`, `facts-300s`, `journal-300s`, `sealed-300s`). The summaries gained the `facts place-named N`
+line: each summary is one line longer, except Social Café and Lakeside, which already carried it from the
+47279070 record. These records also absorb any history main changed after its last re-record of a world
+(for example #576's routing round seated people). That share cannot be separated from PDN's without a second
+long record of main, which was not run.
 
 ## 8. Execution contract
 
