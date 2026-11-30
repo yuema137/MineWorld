@@ -6,7 +6,7 @@
 //! godot clients/3d-spike … --slice-observe --observe-here --seat=wanderer   the real 3D client, standing in its
 //!                                                                         own place, logging its figures
 //! godot clients/2d … --drive=steps --seat=visitor                         the real 2D client: click a seat,
-//!                                                                         walk, sit; click the floor, stand
+//!                                                                         walk, sit; stand from its own menu
 //! ```
 //!
 //! The sitter is a person driven through the normal server path (the 2D client's own seat clicks: the shared
@@ -180,19 +180,28 @@ async fn a_3d_client_draws_another_person_sit_down_and_stand_up() {
         {"click_sit": POINT},
         {"await": {"component": "posture-state"}},
         {"report_posture": true},
-        {"sleep": 6},
-        {"floor_near_seat": true},
+        // stands only once the observer has drawn the sitting-down clip to its end (the test writes the mark)
+        {"after": "drawn-seated"},
+        {"open": "self"},
+        {"choose": {"action_type": "stand"}},
         {"await": {"component": "posture-state", "present": false}},
         {"report_posture": true}
     ]);
     let world_key = format!("--world-key={WORLD}");
+    let sync = format!("--sync={}", scratch.to_str().expect("UTF-8"));
     let (drive, _steps) = start(
         world.address,
         SITTER_SEAT,
         "s34f-sit-observer-steps",
         &steps,
-        &["--presentation=none", "--settings=none", &world_key],
+        &["--presentation=none", "--settings=none", &world_key, &sync],
     );
+    observer
+        .until("drew a person seated", |l| {
+            l.iter().any(|x| x.starts_with("[figures] SAT "))
+        })
+        .await;
+    std::fs::write(scratch.join("drawn-seated"), b"seated").expect("the mark is written");
     let (status, said) = drive.finish().await;
     assert!(
         status.success() && passed(&said),

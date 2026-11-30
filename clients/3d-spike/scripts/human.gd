@@ -125,6 +125,10 @@ var _seat_left_move := false
 ## and how far it stands above the body's own lowest seat vertex (`SeatContact`).
 var _seat_hips: Dictionary = {}
 var _seat_over: Dictionary = {}
+## Each [method sit_on] and [method stand] call's number, and the number of the last stand: a sit whose number is no
+## longer the last when its measurements end was overtaken, and is not drawn.
+var _sit_gen := 0
+var _stood_gen := -1
 ## Per set, measured with them: the body's reach on that take ([method seat_reach]).
 var _seat_reach: Dictionary = {}
 ## "<set>@<surface mm>" -> the hips-over-seat as drawn with the feet grounded ([method _measure_seat_grounded]).
@@ -841,6 +845,9 @@ func sit_on(surface_y: float, animate := false, depth_m := 0.0) -> float:
 	# Meanwhile a body about to sit down stands where the clip will start (the sit point, `depth_m` in front of the
 	# node); one to be placed seated at once is not drawn standing in the seat.
 	var entry := _bind_seat_cache()
+	# a stand asked for while this sit is still measuring cancels it ([method stand]): checked after every wait
+	_sit_gen += 1
+	var gen := _sit_gen
 	if int(entry["busy"]) > 0:
 		var shown := _inst.visible
 		if animate:
@@ -871,6 +878,12 @@ func sit_on(surface_y: float, animate := false, depth_m := 0.0) -> float:
 	# a seat where the played clips would bend this body's hip past its range is `cut` for it: taken in one frame, no
 	# clip played through it ([method seat_cut])
 	_seat_was_cut = seat_cut(surface_y)
+	if gen != _sit_gen:
+		# stood up (or sat elsewhere) while this sit was measuring: it is not drawn (I-34f-2)
+		if _stood_gen == _sit_gen:
+			_leave_seat()
+			_play("move", true)
+		return -1.0
 	if _seat_was_cut:
 		animate = false
 	_seat_y = surface_y + (over if over > 0.0 else 0.0)
@@ -907,6 +920,9 @@ func seat_settled_pose() -> void:
 ## `depth_m` in front of the node; at its end [signal seat_settled] reports where the body stands. Otherwise the
 ## body stands at once on the node.
 func stand(animate := false, depth_m := 0.0) -> void:
+	# a sit still measuring ([method sit_on]) is cancelled: it must not seat the body after this
+	_sit_gen += 1
+	_stood_gen = _sit_gen
 	if not _sitting:
 		return
 	if animate and _tree != null and _seat_phase in ["idle", "down"] and not _seat_was_cut:
