@@ -178,6 +178,7 @@ LAYERS: dict[str, list[list[str]]] = {
 # Layer 4, nightly (docs/DECISIONS.md ARC-83; .github/workflows/nightly.yml). None of these runs on a
 # pull request or in `core`; each writes its result to artifacts/nightly/ for the night's verdict.
 NIGHTLY_OUT = "artifacts/nightly"
+MEMORY_SCALE = "cognition/lm-controller/tests/test_memory_scale.py"
 LAYERS.update({
     # AC-8 at the long horizon on a native runner (macOS, Windows); the Linux legs record from the
     # runtime image instead (ARC-49's legs, the long profile).
@@ -200,10 +201,20 @@ LAYERS.update({
     ],
     # The memory scale gates (pr-s28g §5.5): 12 people and the tiled 100-person café, each for 300 days, through
     # the release binary (the gates set MINEWORLD_BIN to it) and the shipped memory code. `-m scale` replaces the
-    # member's `addopts` expression; the timings land in artifacts/nightly/timings-memory-scale.json.
-    "memory-scale": [
+    # member's `addopts` expression; the timings land in artifacts/nightly/timings-memory-scale.json. One layer
+    # per gate, each its own nightly job (ARC-83 note of 2026-11-30): together, the 100-person gate outran the
+    # job after the 12-person gate failed, and pytest never printed why.
+    "memory-scale-12": [
+        # Every `scale` test is named by exactly one of these layers: a new one is never skipped unseen.
+        ["python3", "scripts/check_scale_named.py"],
         ["cargo", "build", "--release", "--locked", "-p", "mineworld-cli"],
-        ["uv", "run", "--locked", "pytest", "cognition/lm-controller", "-m", "scale"],
+        ["uv", "run", "--locked", "pytest", f"{MEMORY_SCALE}::test_twelve_people_for_three_hundred_days", "-m", "scale"],
+        ["python3", "scripts/check_scratch.py", "left", "--target-dir", "target"],
+    ],
+    "memory-scale-100": [
+        ["cargo", "build", "--release", "--locked", "-p", "mineworld-cli"],
+        ["uv", "run", "--locked", "pytest", f"{MEMORY_SCALE}::test_a_hundred_people_for_three_hundred_days", "-m",
+         "scale"],
         ["python3", "scripts/check_scratch.py", "left", "--target-dir", "target"],
     ],
     # The unchanged default suite sampled twice more on this commit (flakes); every sample runs.
@@ -327,7 +338,7 @@ LAYERS.update({
 # INCONCLUSIVE and one that ran and failed is FAIL (I-13c-3). Per-PR layers write nothing.
 NIGHTLY_LAYERS = {
     "parity-long", "stability", "core-repeat", "clients", "clients-probes", "agent-observer", "farfield-3d",
-    "memory-scale", "speech",
+    "memory-scale-12", "memory-scale-100", "speech",
 }
 
 # The Python workspace (sdk/python; DECISIONS.md DEP-26, ARC-48's note of 2026-10-08). Its tests never
@@ -456,6 +467,10 @@ LAYERS["removability"] = [
     [sys.executable, "scripts/ci_removability.py", "--target", "3d", "--no-godot"],
     [sys.executable, "scripts/ci_removability.py"],
 ]
+# Each target on its own, so CI runs them as separate sharded jobs (#610: both serially outran 75 minutes);
+# `--shard K/N` is passed through to ci_removability.py.
+LAYERS["removability-3d"] = [LAYERS["removability"][0]]
+LAYERS["removability-lm"] = [LAYERS["removability"][1]]
 # No Rust build: the tests that need the binary — the SDK's real_server tests and the cognition
 # package's real_binary AC-10 scenario (pr-s10-p4 §5.10) — are deselected by name, visibly, here and
 # nowhere else. A `-m` on the command line replaces the member's `addopts` `-m "not live_model"` rather
@@ -481,7 +496,7 @@ LAYERS["python-smoke"] = [
 COMMAND_ENVIRONMENT = {"PYRIGHT_PYTHON_GLOBAL_NODE": "0", "PYRIGHT_PYTHON_IGNORE_WARNINGS": "1"}
 
 # Layers whose disk use is worth recording (step-14 A13-3: free disk and the size of target/).
-MEASURES_DISK = {"core", "parity-long", "stability", "core-repeat", "memory-scale"}
+MEASURES_DISK = {"core", "parity-long", "stability", "core-repeat", "memory-scale-12", "memory-scale-100"}
 
 ENVIRONMENT: list[list[str]] = [
     ["rustc", "-V"],
@@ -609,9 +624,10 @@ def result(layer: str, line: str) -> None:
 # (ARC-149): shard K builds its targets, then samples its tests twice through ci_repeat.py.
 # `clients` shards its Godot test targets by ci_godot.py's GODOT_WEIGHTS (the nightly's Linux jobs, which
 # outran 75 minutes unsharded beside the probes); its build, coverage and scratch checks run in every shard.
-# `python` shards its area commands and lm-controller's test files by ci_python_shard.py's weights (#611: one
-# Windows job outran 75 minutes).
-SHARDABLE = {"core", "core-repeat", "clients", "python"}
+# `removability-3d` and `removability-lm` pass the shard to ci_removability.py, which runs `core`'s partition of
+# the workspace's tests in its copy (#610). `python` shards its area commands and lm-controller's test files by
+# ci_python_shard.py's weights (#611: one Windows job outran 75 minutes).
+SHARDABLE = {"core", "core-repeat", "clients", "removability-3d", "removability-lm", "python"}
 GODOT_TESTS_COMMAND = ["python3", "scripts/ci_godot.py", "tests"]
 
 
@@ -647,6 +663,8 @@ def commands_of(layer: str, shard: str | None, archive: Path | None = None, sele
     if layer == "clients":
         return [[*command, "--shard", shard] if command == GODOT_TESTS_COMMAND else command
                 for command in LAYERS[layer]]
+    if layer in ("removability-3d", "removability-lm"):
+        return [[*command, "--shard", shard] for command in LAYERS[layer]]
     runner = "cargo" if layer == "core-repeat" else "nextest"
     source = archive if layer == "core" else None
     units = ci_archive.verify(source)["units"] if source is not None else None

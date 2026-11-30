@@ -737,9 +737,44 @@ jobs:
   #
   # A required check (operator ruling 2026-10-18), so on a pull request it always reports: on a full run it
   # runs for real; otherwise it passes with the note "deferred to milestone" (or the docs note) (ARC-154).
+  #
+  # #610: one job ran both targets' whole-workspace tests serially and was cancelled at 75 minutes inside the
+  # first. Each target now runs in `removability-shard`, six shards apiece (`core`'s partition of the
+  # workspace's tests, scripts/ci_shard.py; shard 1 also runs the target's other commands), and the required
+  # `removability` gate keeps its name and passes only when every shard passed.
+  removability-shard:
+    name: removability-shard (${{ matrix.target }}, ${{ matrix.shard }})
+    needs: changes
+    # A full run, or a pull request's impact selection when removability's inputs changed (ARC-154's note).
+    if: >-
+      needs.changes.outputs.code == 'true' && (needs.changes.outputs.mode == 'full' ||
+      (needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_removability == 'true')) && (
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
+       !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
+       !endsWith(github.ref, '-nightly')))
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [3d, lm]
+        shard: [1/6, 2/6, 3/6, 4/6, 5/6, 6/6]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/layer
+        with:
+          layer: removability-${{ matrix.target }}
+          shard: ${{ matrix.shard }}
+
   removability:
     name: removability
-    needs: changes
+    needs: [changes, removability-shard]
     if: >-
       always() && !cancelled() && (
       github.event_name == 'workflow_dispatch' ||
@@ -749,37 +784,34 @@ jobs:
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
        !endsWith(github.ref, '-nightly')))
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 5
     steps:
-      - name: Require a classified change set, or say why removability is deferred
+      - name: Require a classified change set and every shard, or say why removability is deferred
         env:
           CHANGES: ${{ needs.changes.result }}
           CODE: ${{ needs.changes.outputs.code }}
           MODE: ${{ needs.changes.outputs.mode }}
           NOTE: ${{ needs.changes.outputs.note }}
           WANT: ${{ needs.changes.outputs.impact_removability }}
+          SHARDS: ${{ needs.removability-shard.result }}
         run: |
           if [ "$CHANGES" != success ]; then echo "changes: $CHANGES: nothing is known, so nothing passes"; exit 1; fi
-          if [ "$MODE" = impact ] && [ "$WANT" = true ]; then
-            echo "removability: $NOTE: its inputs changed, so it runs" | tee -a "$GITHUB_STEP_SUMMARY"
+          runs=false
+          if [ "$CODE" != true ]; then
+            echo "removability: $NOTE" | tee -a "$GITHUB_STEP_SUMMARY"
+          elif [ "$MODE" = impact ] && [ "$WANT" = true ]; then
+            echo "removability: $NOTE: its inputs changed, so it runs" | tee -a "$GITHUB_STEP_SUMMARY"; runs=true
           elif [ "$MODE" = impact ]; then
             echo "removability: $NOTE: none of its inputs changed" | tee -a "$GITHUB_STEP_SUMMARY"
-          elif [ "$CODE" != true ] || [ "$MODE" != full ]; then
+          elif [ "$MODE" != full ]; then
             echo "removability: $NOTE" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            runs=true
           fi
-      - if: >-
-          needs.changes.outputs.code == 'true' && (needs.changes.outputs.mode == 'full' ||
-          (needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_removability == 'true'))
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          filter: blob:none
-      - if: >-
-          needs.changes.outputs.code == 'true' && (needs.changes.outputs.mode == 'full' ||
-          (needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_removability == 'true'))
-        uses: ./.github/actions/layer
-        with:
-          layer: removability
+          if [ "$runs" = true ]; then
+            echo "removability-shard (both targets, 6 shards each): $SHARDS" | tee -a "$GITHUB_STEP_SUMMARY"
+            [ "$SHARDS" = success ] || exit 1
+          fi
 
   # Layer 3 and AC-8 (docs/DECISIONS.md ARC-49, DEP-19). `scenario`, `linux-arm`, `mac` and `windows`
   # each record what their platform makes of every world on this commit; `ac8` compares the records.

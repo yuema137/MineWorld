@@ -7,6 +7,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -18,6 +19,7 @@ from unittest.mock import patch
 import ci_archive
 import ci_layer
 import ci_python_shard
+import ci_removability
 import ci_results
 import ci_shard
 
@@ -109,6 +111,50 @@ class ExecutionTests(unittest.TestCase):
             return found
 
         self.assertEqual(units(both), units(shards[0]) | units(shards[2]))
+
+    def test_the_workflow_runs_every_removability_shard_and_the_gate_needs_them(self):
+        """#646 review: the workflow's removability-shard matrix is exactly {3d, lm} x {1/N .. N/N}, and the
+        required gate needs that job, so a shard dropped from the matrix cannot leave tests unrun behind a green
+        gate. Read as text, without YAML."""
+        text = (ci_layer.ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        start = text.index("\n  removability-shard:\n")
+        job = text[start : text.index("\n\n", start + 1)]
+        targets = re.search(r"^        target: \[(.*)\]$", job, re.MULTILINE)
+        shards = re.search(r"^        shard: \[(.*)\]$", job, re.MULTILINE)
+        self.assertIsNotNone(targets, job)
+        self.assertIsNotNone(shards, job)
+        self.assertEqual([t.strip() for t in targets.group(1).split(",")], ["3d", "lm"])
+        listed = [s.strip() for s in shards.group(1).split(",")]
+        count = len(listed)
+        self.assertGreater(count, 0)
+        self.assertEqual(listed, [f"{k}/{count}" for k in range(1, count + 1)])
+        self.assertIn("layer: removability-${{ matrix.target }}", job)
+        self.assertIn("shard: ${{ matrix.shard }}", job)
+        gate = text[text.index("\n  removability:\n") :]
+        self.assertIn("needs: [changes, removability-shard]", gate[: gate.index("\n    steps:")])
+        self.assertIn('[ "$SHARDS" = success ] || exit 1', gate)
+
+    def test_removability_shards_cover_the_workspace_tests_and_shard_one_the_rest(self):
+        """#610: each shard replaces `cargo test --workspace` with its share of `core`'s partition; only
+        shard 1 keeps the target's other commands; together the shards test every unit once."""
+        units = [ci_shard.LIB_BINS, "a", "b", "c", "kill_and_resume", ci_shard.DOC]
+        tested: list[str] = []
+        with (
+            patch.object(ci_shard, "workspace_units", return_value=units),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            for k in (1, 2, 3):
+                commands = ci_removability.sharded(ci_removability.COMMANDS, f"{k}/3")
+                others = [c for c in commands if c[:2] != ["cargo", "test"] and c[:3] != ["cargo", "nextest", "run"]]
+                self.assertNotIn(ci_removability.WORKSPACE_TEST, commands)
+                self.assertEqual(others, [c for c in ci_removability.COMMANDS if c[0] != "cargo" or "build" in c]
+                                 if k == 1 else [])
+                for command in commands:
+                    if ci_shard.is_test_run(command):
+                        tested += [command[i + 1] for i, word in enumerate(command) if word == "--test"]
+                        tested += [ci_shard.LIB_BINS] if "--lib" in command else []
+                        tested += [ci_shard.DOC] if "--doc" in command else []
+        self.assertEqual(sorted(tested), sorted(units))
 
     def test_archive_has_no_regular_cargo_build(self):
         commands = ci_shard.commands(

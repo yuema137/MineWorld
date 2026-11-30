@@ -121,7 +121,7 @@ func _on_completed(result: int, status: int, _headers: PackedStringArray, body: 
 
 
 ## The answer to the request in flight: `status` 0 is "no connection".
-func answered(status: int, _body: String) -> void:
+func answered(status: int, body: String) -> void:
 	var path := _in_flight
 	_in_flight = ""
 	if status == 202 and path == "/admin/stop":
@@ -143,7 +143,10 @@ func answered(status: int, _body: String) -> void:
 		400:
 			_fail("malformed")
 		409:
-			_fail("fast_forward_solo_only")
+			# Two conflicts: a scale above 24 on a shared world, or a single-player advance running (N2).
+			var parsed: Variant = JSON.parse_string(body) if body != "" else null
+			var running: bool = typeof(parsed) == TYPE_DICTIONARY and parsed.get("error") == "advance_in_progress"
+			_fail("advance_in_progress" if running else "fast_forward_solo_only")
 		503:
 			_fail("world_stopped")
 		_:
