@@ -284,7 +284,8 @@ STOP CONDITION:          train-ready
 | C6 close-out | — | [ ] | [ ] remote CI not yet run on the head | [ ] |
 
 Spend: **$1.54** (S33-h) of the project-wide US$100.00 cap; the shared running total is in
-`/Users/yuema137/mineworld-worktrees/_planning/SPEND_LEDGER.md`. Mutations: M-h-1 (run, as ruled "5A"), M-h-2
+`.structured-coding/plans/mvp0/spend-ledger.md` (moved there by the coordinator on 2026-11-29 from
+`_planning/SPEND_LEDGER.md`, which §16.3 item 3 names and which now points to it). Mutations: M-h-1 (run, as ruled "5A"), M-h-2
 (run, PASS). Findings: F-S33h-1…F-S33h-3.
 
 **Execution, 2026-11-28/29 (worktree `impl-s33h`, branch `mvp0/pr-s33h`, base `origin/main @ 35111b0e`).**
