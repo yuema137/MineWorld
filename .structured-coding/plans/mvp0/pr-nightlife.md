@@ -1217,3 +1217,18 @@ and quotes the one-line withholding patch verbatim in the fixture's `SOURCE.md`.
 - Cost: a public protocol addition (§11.4) and `advance.gd` reading it at setup; frozen contracts change, so it is the
   operator's to rule. Recommendation: rule on it before a second advance-capable pack exists; until then the one
   admitted map is the smallest honest state.
+
+**Two advance-test defects (same follow-up PR, coordinator 2026-11-30):**
+- *Linux, intermittent "3599 s"* (`cli::advance::an_advance_finds_the_sleep_adapter_and_its_record_survives_a_kill`,
+  #583's milestone run 46482512648). Root cause: the test measured the hour from a `/admin/status` read made *after*
+  the `sleep` was accepted; at 12× the world moves about one second per 83 ms of wall time, so on a slower runner that
+  read already lay a second past the sleep's start, and "alarm − that read" was 3 599 s although the advance ended at
+  the alarm exactly. Fix, no loosening: the test reads the sleep's own instants from the sleeper's `asleep` disclosure
+  (`since`, `alarm`), asserts `alarm − since = 3 600`, and asserts the clock after the advance is in
+  `[alarm, alarm + 60)` — the property the old bound stood for.
+- *Windows scratch leak* `mineworld-n2c3-<pid>-advance-failed` (#648's run 46486379055, test-windows 5/8,
+  `check_scratch.py`). Root cause: `server/src/runtime/advance/town.rs`'s `impl Drop for Night` removed the save
+  directory while its own fields — the runtime holding the open SQLite save — were still alive (a struct's `drop`
+  runs before its fields drop); Windows cannot remove an open file, so the directory stayed. Fix: the removal moves
+  to a `RemoveOnDrop` guard declared as `Night`'s **last** field, so it runs after the runtime has closed the save,
+  on every outcome including a panic's unwind. macOS run: 18/18 `advance` server tests, no `mineworld-n2c3-*` left.
