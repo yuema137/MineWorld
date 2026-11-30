@@ -1152,3 +1152,21 @@ Local, macOS arm64, one priority slot. Evidence folder: `/Users/yuema137/minewor
    process itself is covered by (3) with a renderer stub, not driven through a whole night. The seat is Carol (the
    Gate2 fixture); the launcher's default 2D seat is the visitor. 3D and Both remain DEFERRED to the Q-LS7 gate (line
    455). Build caches and the bundle were deleted afterwards.
+
+### The launcher's default 2D seat can sleep until morning (coordinator, 2026-11-30)
+
+Question: the launcher's default 2D seat in Market Town is `visitor` (`tools/launch/src/config.rs`); is `sleep-until`
+offered anywhere the visitor can reach? Answer: **yes — PASS, no fix needed.**
+
+- Rule (static): Market Town's `configure/sleep.yaml` writes no place rule, so the sleep pack's own rule holds — sleep
+  (and `sleep-until`, `ARC-373`) at any place tagged `residential` (`systems/sleep/src/place.rs`), for any person, not
+  only its residents. In Market Town that is The Flats (`places/apartments.yaml`: `apartments`, `residential`), one
+  door off the street; no world rule restricts entry.
+- Run (headless, this head's release binary, priority slot): a local probe (not committed; kept with its log in
+  `_reviews/n2-packaged-night/visitor_night_probe.rs`, `visitor-probe.log`) starts `server market-town --town --solo`,
+  runs the day fast to 23:00, joins as `visitor` and walks door by door toward a `residential` place: at 23:00 the
+  visitor is in the café (place 2): `sleep` and `sleep-until` offered **unavailable**; the street (8): unavailable;
+  The Flats (1), reached in two walks: `sleep` and `sleep-until` offered **available**. 1/1 PASS, 20 s.
+- Consequence for the trial: as the visitor, the player walks to The Flats (west end of the street) to sleep to
+  morning; elsewhere the night menu offers it unavailable. The advance itself is the same path as Carol's (packaged
+  2D night check above).
