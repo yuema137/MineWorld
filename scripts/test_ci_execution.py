@@ -17,6 +17,7 @@ from unittest.mock import patch
 
 import ci_archive
 import ci_layer
+import ci_removability
 import ci_results
 import ci_shard
 
@@ -66,6 +67,28 @@ class ExecutionTests(unittest.TestCase):
         ):
             self.assertEqual(ci_layer.run("core"), 9)
             self.assertEqual(stream.call_count, 1)
+
+    def test_removability_shards_cover_the_workspace_tests_and_shard_one_the_rest(self):
+        """#610: each shard replaces `cargo test --workspace` with its share of `core`'s partition; only
+        shard 1 keeps the target's other commands; together the shards test every unit once."""
+        units = [ci_shard.LIB_BINS, "a", "b", "c", "kill_and_resume", ci_shard.DOC]
+        tested: list[str] = []
+        with (
+            patch.object(ci_shard, "workspace_units", return_value=units),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            for k in (1, 2, 3):
+                commands = ci_removability.sharded(ci_removability.COMMANDS, f"{k}/3")
+                others = [c for c in commands if c[:2] != ["cargo", "test"] and c[:3] != ["cargo", "nextest", "run"]]
+                self.assertNotIn(ci_removability.WORKSPACE_TEST, commands)
+                self.assertEqual(others, [c for c in ci_removability.COMMANDS if c[0] != "cargo" or "build" in c]
+                                 if k == 1 else [])
+                for command in commands:
+                    if ci_shard.is_test_run(command):
+                        tested += [command[i + 1] for i, word in enumerate(command) if word == "--test"]
+                        tested += [ci_shard.LIB_BINS] if "--lib" in command else []
+                        tested += [ci_shard.DOC] if "--doc" in command else []
+        self.assertEqual(sorted(tested), sorted(units))
 
     def test_archive_has_no_regular_cargo_build(self):
         commands = ci_shard.commands(
