@@ -274,9 +274,106 @@ STOP CONDITION:          train-ready
 
 | Commit | SHA | Implementation | Validation | Review |
 | --- | --- | --- | --- | --- |
-| C0 … C6 | — | [ ] | [ ] | [ ] |
+| C0 base, audit, price | (ledger) `6ecc7627` | [x] | [x] price re-read 2026-11-28; F-S33h-2 resolved by audit | [x] |
+| C1 `ARC-174` | `de027f31` | [x] | N/A (record) | [x] red team 2026-11-29: clears `shown_parity.rs`'s dangling citation |
+| C2′ names (§16.3 item 1) | `ab34c89e` | [x] ten `zh_Hans` forms; I-h-1′ diff scan: only the ten `name:` blocks under `worlds/` | [x] `mineworld validate worlds/lakeside` PASS (release build); AC-h-1 en + zh_Hans from the 2D `SHOWN` `named` report (below); `client_2d_many` names test: see AC table | [x] self-review |
+| C2′ `[world lakeside]` re-record | — | [ ] **waits for its turn in the coordinator's baseline queue** (#551 → #582 → FE-b); the last commit before merge | [ ] | [ ] |
+| C3 sprites (spend) | `634bc43c`, `60e51ca3`, `cd4a93de` | [x] 20 candidates, 5 picks accepted by the operator 2026-11-29 | [x] spend $1.54 from the sidecars (`cost_usd_estimate` sum 1.5436); I-h-4: only `approved` sidecars bound | [x] red team 2026-11-29 |
+| C3 `DEP-96` | `d0fada28` | [x] | N/A (record) | [x] self-review |
+| C4 bindings and shots | `60e51ca3`, shots in the close-out commit | [x] `clients/2d/shots/lakeside/village/` | [x] AC-h-1, AC-h-5 (below) | [x] |
+| C5 parity | `237f7f22` | [x] | see AC table | [x] red team 2026-11-29 |
+| C6 close-out | — | [ ] | [ ] remote CI not yet run on the head | [ ] |
 
-Spend: $0.00 of the cap. Mutations: M-h-1, M-h-2 (none run yet). Findings: F-S33h-1…F-S33h-3.
+Spend: **$1.54** (S33-h) of the project-wide US$100.00 cap; the shared running total is in
+`.structured-coding/plans/mvp0/spend-ledger.md` (moved there by the coordinator on 2026-11-29 from
+`_planning/SPEND_LEDGER.md`, which §16.3 item 3 names and which now points to it). Mutations: M-h-1 (run, as ruled "5A"), M-h-2
+(run, PASS). Findings: F-S33h-1…F-S33h-3.
+
+**Execution, 2026-11-28/29 (worktree `impl-s33h`, branch `mvp0/pr-s33h`, base `origin/main @ 35111b0e`).**
+
+- **Rulings.** "7A" (2026-11-28): the US$8.00 cap is reconfirmed. The coordinator scoped the work to sprites,
+  bindings, the Lakeside parity case and `ARC-174`. Lakeside's Chinese place names stay with the operator (#596
+  §16.3 item 1). **Superseded 2026-11-29** ("几个问题都按照你的推荐来就行了"): the names go into this PR, and the
+  recommended sprite picks are accepted (#596 §16.1, accepted amendment).
+- **C0 audit.**
+  - Price re-read 2026-11-28 at <https://developers.openai.com/api/docs/pricing>: `gpt-image-2.5-flare` text
+    input $5.00, image input $8.00, image output $30.00 per 1M tokens. These are unchanged from A-7.
+  - F-S33h-2 resolved without code: `presentation.gd::best_key` picks the most specific key and, among equals,
+    the first tag in the place's own order (`ARC-196`). The boathouse (`boathouse, residential`) therefore takes
+    `facade:boathouse` once bound.
+  - **Bounded correction:** the well is a world furnishing (`worlds/lakeside/places/square.yaml` `kind: well`), and
+    the `people` set already binds `furnishing.well` (to `planter`). The well's role is therefore
+    `furnishing.well` in the `town` set, not `prop:well`. The lime has no furnishing (only a trunk solid), so it
+    is placed as dressing.
+- **Budget ruling, 2026-11-29 (operator, relayed by the coordinator), quoted:** "我给你100美元的budget，不需要限制在8美元"
+  ("I give you a US$100 budget; no need to stay within $8"). The cap is now **US$100.00 total** for generation,
+  replacing Q-S33h-1's $8.00. Spend for quality where it helps, not for its own sake.
+- **Spend ledger (per call; the next call is refused when the running total plus that round's worst case, 20 ×
+  $0.10, would pass the cap: $8.00 until 2026-11-29, then $100.00).**
+
+  | # | When | Call | Result | Cost | Running total |
+  | --- | --- | --- | --- | --- | --- |
+  | 1–20 | 2026-11-28 | `batch recipes/lakeside_2d.yaml`, round 1 (20 candidates) | all 401 `expired_secret_key`; nothing generated | $0.00 | $0.00 |
+  | 21 | 2026-11-28 | `--only prop_lakeside_well_1` (diagnosis) | 401 `expired_secret_key` | $0.00 | $0.00 |
+  | 22 | 2026-11-29 | `--only prop_lakeside_well_1` (re-probe) | 401 `expired_secret_key` | $0.00 | $0.00 |
+  | 23–42 | 2026-11-29 | `batch recipes/lakeside_2d.yaml`, round 1, after the operator renewed the key (20 candidates, 1024², quality high, two style references) | 20 produced, 0 failed; sidecars `candidates/lakeside/*.provenance.yaml` | $1.54 (20 × ≈$0.077) | **$1.54** |
+
+  Calls 1–22 failed with an expired key (no cost); the key was never read or printed, and error text was shown with
+  any key pattern redacted. The operator renewed the key on 2026-11-29.
+- **Round 1 picks (implementer, from `candidates/lakeside/contact_sheet.png`; accepted by the operator on
+  2026-11-29, relayed by the coordinator, quoted: "几个问题都按照你的推荐来就行了" — every pending question as
+  recommended, including "follow the recommended sprite pick for S33-h"; the five chosen sidecars now read
+  `approval.status: approved`, `approved_by: operator`, `approved_date: '2026-11-29'`, commit `cd4a93de`):** bakery `_1` (shop window and awning), boathouse `_1`, cottage row `_3` (gate centred in the
+  wall), well `_2`, lime `_2` (rounded crown). Every candidate was usable, so no reroll was needed. They were
+  fitted by `mineworld_gen/fit.py` to `art/generated/sib_{building_bakery, building_boathouse, building_cottage_row,
+  prop_well, tree_lime}.png` at 64 px per metre. Heights are design values, approximate: bakery 9.0 m, boathouse
+  8.0, cottage row 5.0, well with its frame 2.0, lime 12.0. The bakery and the cottage row come out about 6 m wide,
+  as S33-d §5.5 gives.
+- **Bindings (C4):** the `town` set binds `facade:bakery`, `facade:boathouse`, `facade:cottages`,
+  `furnishing.well` (the world furnishing; see the bounded correction above) and `prop:lime-tree`. The square is
+  drawn outdoors (`renderer/godot.yaml` `outdoor.square`), with the lime as its dressing at the trunk's place
+  (square frame (12 000, 9 000) mm from the opening at (6 000, 400): 6.0 m along, 8.6 m in). Before this, the
+  square was drawn as a generic room (a wooden floor with interior fittings) and its well as a planter.
+- **Stills (operator review):** `~/mineworld-demos/progress/visual/s33h-lakeside-2d/{before,after}/lakeside_2d_{start,
+  lane,square}.png`.
+- **Done without spend:** the recipe (`tools/asset_generation/recipes/lakeside_2d.yaml`, dry run: 20 candidates);
+  `ARC-174`; the Lakeside parity cases in `shown_parity.rs` (`lakeside_lane_one_world_two_views`, and M-h-1 as
+  `lakeside_without_the_bakery_depiction_still_shows_its_doorway`). Results:
+- **Parity (local, Godot 4.7.2, macOS, via the slot wrapper).**
+  - `lakeside_lane_one_world_two_views` PASS: equal, with 1 place, 7 doorways, 1 person and 6 offers. AC-e-7
+    negatives: 3D and 2D, each with doorway 4 → 1 dropped, are named.
+  - M-h-1 **FINDING (AC-h-4 escalated):** with the bakery's place entry removed from a copy of the 3D depiction
+    (`--slice-depiction-file`), the 3D client **still reports the bakery's doorway**, and the reports are equal.
+    Since 16f-b (`ARC-52` point 5) a place the depiction does not draw is drawn plainly from the disclosure, so a
+    depiction gap cannot hide a doorway. AC-h-4 as frozen ("the parity test fails naming `bakery`") therefore
+    cannot hold. The test now asserts the measured behaviour: the doorway is still shown and the reports are
+    equal. The `--drop-doorway` negative, which passed above, is what proves a dropped doorway is caught. This
+    goes back to the coordinator as an acceptance change (#596).
+  - **Ruled 2026-11-29 (operator, relayed by the coordinator): "5A".** The changed AC-h-4 is accepted. With a
+    place removed from the 3D depiction, the 3D client still shows its doorway (`ARC-52` point 5), and the test
+    asserts exactly that (`lakeside_without_the_bakery_depiction_still_shows_its_doorway`). AC-h-4 now reads:
+    "M-h-1 (the 3D depiction's bakery entry removed) → the 3D client still shows the bakery's doorway and the
+    reports stay equal; a dropped doorway is caught by the `--drop-doorway` negative."
+
+**Execution, 2026-11-29 evening (merge with `origin/main @ 1c7b6f40` in `b3902ab1`; the PROVENANCE.md conflict
+kept main's `bench_backed_reverse` rows and this PR's Lakeside row).**
+
+| AC | Result (local, macOS arm64, Godot 4.7.2, release server; through the slot wrapper) |
+| --- | --- |
+| AC-h-1 en | **PASS.** 2D drive from the cottages through the lane, the square, the shore to the pier: the five façades and props draw (stills `clients/2d/shots/lakeside/village/v2d_*.jpg`); the `SHOWN` `named` report on the pier reads `here: "The Pier"`, door `"door to Lake Lane"`. |
+| AC-h-1 zh_Hans | **PASS.** Same report, `zh_Hans`: `here: "码头"`, door `"通往湖滨小巷的门"`; run with `[general] language="zh_Hans"`, stills `v2d_lane_zh.jpg`, `v2d_square_zh.jpg`. `client_2d_many::places_are_shown_by_the_authors_names_in_the_selected_language` (Lakeside reads its expected names, forms included, from the place files): **PASS** (1 passed, 28 s; Market Town and Lakeside). |
+| AC-h-2 | `shown_parity` Lakeside cases on this head (`cargo test -p mineworld-cli --test shown_parity -- --ignored lakeside`): **PASS** (2 passed,
+59 s: `lakeside_lane_one_world_two_views`, `lakeside_without_the_bakery_depiction_still_shows_its_doorway`). Social Café and Market Town cases unchanged from main. Parity is locale-independent (labels are not compared). |
+| AC-h-3 | `client_far_field::two_d_clear_colour_is_never_visible` (covers Lakeside, seat `alba`): **PASS** (1 passed, 75 s): zero clear-colour pixels. |
+| AC-h-4 | As ruled "5A" (above): PASS at `237f7f22`. |
+| AC-h-5 | **PASS.** M-h-2: the `facade:bakery` line deleted from `asset_bindings.yaml` (scratch helper, restored with `git checkout`): the 2D client ran to completion (exit 0, no `ERROR`/`SCRIPT ERROR` line), the bakery drew as the `facade:unknown` townhouse, and `SHOWN` still lists place 1 `drawn_as: facade`. |
+| AC-h-6 | **PASS.** $1.54 from the sidecars, within the cap. |
+
+Pack size: `scripts/check_pack_size.py` PASS (2D place art 0.1 MB; 3D 8.4 MB of 10). The 1.9 MB contact sheet stays
+in `candidates/lakeside/`, as S29-f's station precedent (`candidates/station/contact_sheet.png`, 2.0 MB).
+Red-team LOW 5 (the `pack != LAKESIDE` branch in `shown_parity.rs`'s `server()`): kept for now as a test-only nit;
+a per-world `(pack, seat, roots)` table is the fix when a third world needs a branch.
+
 
 **Design review (2026-10-18).** One independent Opus reviewer, verdict REQUEST CHANGES, no blockers; the price
 arithmetic confirmed. Applied before the PR opened: M-h-1 names the 3D depiction, not the stub.

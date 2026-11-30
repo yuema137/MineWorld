@@ -110,6 +110,9 @@
     "town": {
       "extends": "people",
       "roles": {
+        "facade:bakery": "sib_building_bakery",
+        "facade:boathouse": "sib_building_boathouse",
+        "facade:cottages": "sib_building_cottage_row",
         "facade:apartments": "sib_building_apartment_block",
         "facade:cafe": "sib_building_cafe",
         "facade:residential": "sib_building_apartment_block",
@@ -117,6 +120,8 @@
         "facade:station+landmark": "sib_building_station",
         "facade:unknown:0": "sib_building_house_townhouse",
         "facade:unknown:1": "sib_building_house_cottage",
+        "furnishing.well": "sib_prop_well",
+        "prop:lime-tree": "sib_tree_lime",
         "furnishing.bench.station": "sib_prop_station_bench",
         "furnishing.kiosk:open": "sib_prop_kiosk_open",
         "furnishing.kiosk:shut": "sib_prop_kiosk_shut",
@@ -168,6 +173,30 @@
       "height_m": 30.0,
       "ink": "none",
       "scale": 1.155235
+    },
+    "sib_building_bakery": {
+      "anchor": [207.0, 576.0],
+      "door": [207.0, 576.0],
+      "file": "art/generated/sib_building_bakery.png",
+      "height_m": 9.0,
+      "ink": "none",
+      "scale": 0.5
+    },
+    "sib_building_boathouse": {
+      "anchor": [228.5, 512.0],
+      "door": [228.5, 512.0],
+      "file": "art/generated/sib_building_boathouse.png",
+      "height_m": 8.0,
+      "ink": "none",
+      "scale": 0.5
+    },
+    "sib_building_cottage_row": {
+      "anchor": [190.5, 320.0],
+      "door": [190.5, 320.0],
+      "file": "art/generated/sib_building_cottage_row.png",
+      "height_m": 5.0,
+      "ink": "none",
+      "scale": 0.5
     },
     "sib_building_station_halt": {
       "anchor": [
@@ -236,6 +265,14 @@
       ],
       "file": "art/generated/sib_prop_kiosk_shut.png",
       "height_m": 2.6,
+      "ink": "none",
+      "scale": 0.5
+    },
+    "sib_prop_well": {
+      "anchor": [56.5, 128.0],
+      "door": [56.5, 128.0],
+      "file": "art/generated/sib_prop_well.png",
+      "height_m": 2.0,
       "ink": "none",
       "scale": 0.5
     },
@@ -2774,6 +2811,13 @@
       ],
       "file": "art/generated/sib_prop_streetlamp.png",
       "height_m": 4.2,
+      "ink": "none",
+      "scale": 0.5
+    },
+    "sib_tree_lime": {
+      "anchor": [287.0, 768.0],
+      "file": "art/generated/sib_tree_lime.png",
+      "height_m": 12.0,
       "ink": "none",
       "scale": 0.5
     },
