@@ -1,10 +1,12 @@
-"""Place labels in the prompt come from what the world discloses (D-P6-43; pr-s10-p6 §5.2.2).
+"""Place labels in the prompt come from what the world discloses (D-P6-43; pr-s10-p6 §5.2.2; ARC-363).
 
-No shipped pack gives a place a display name: a place is disclosed by its tags, its own to whoever stands in
-it and each doorway's `to_tags` to whoever stands beside it (ARC-82). These tests read a real observation the
-server sent (`clients/agent/tests/fixtures/market-town-street.json`, recorded by `record.py`, see its
-`SOURCE.md`) and observations built in the same wire form for two other worlds' tags (social-cafe, lakeside).
-Expected labels are literals or read from the recorded file, never from the code under test.
+A place is disclosed by its tags, its own to whoever stands in it and each doorway's `to_tags` to whoever
+stands beside it (ARC-82); a world that names its places discloses the names to the same observers, the
+place's own `display-name` and the `door-names` entry over each doorway (ARC-363, pr-pdn AC-PDN-6). A name
+wins over a tag label; a place the world names nowhere keeps its tag label. These tests read a real
+observation the server sent before places had names (`clients/agent/tests/fixtures/market-town-street.json`,
+recorded by `record.py`, see its `SOURCE.md`) — the unnamed case — and observations built in the same wire
+form. Expected labels are literals or read from the recorded file, never from the code under test.
 """
 
 from __future__ import annotations
@@ -169,3 +171,57 @@ def test_a_place_never_perceived_stays_somewhere_and_a_learned_label_is_remember
     ]
     at_shore = _observation(SHORE, [_place(SHORE, ["outdoor", "shore"], [])], [CAFE])
     assert [p.label for p in Situation.of(at_shore, NameBook.load(view)).places] == ["cafe/public"]
+
+
+def _door_names(entity: EntityId, doors: list[tuple[EntityId, str]]) -> dict[str, Any]:
+    """The naming pack's `door-names` record about `entity`, in its wire form (ARC-363)."""
+    return {
+        "entity": entity,
+        "component_type": "door-names",
+        "schema_version": 1,
+        "payload": {
+            "leads_to": [
+                {
+                    "to": {"entity": to, "entity_type": "place"},
+                    "name": name,
+                    "forms": {"zh_Hans": "某处"},
+                }
+                for to, name in doors
+            ]
+        },
+    }
+
+
+def test_a_named_cafe_is_named_from_inside_and_from_the_street_beside_it() -> None:
+    """AC-PDN-6: the café's name, not `cafe/public`, both where one stands in it and over its door from the
+    street; the default name, never a form in another language (pr-pdn OQ-3)."""
+    street = EntityId("5000000009")
+    inside = _place(CAFE, ["cafe", "public"], [(street, ["public", "street"])])
+    inside["components"] += [
+        _named(CAFE, "Test Kettle"),
+        _door_names(CAFE, [(street, "Test Street")]),
+    ]
+    situation = Situation.of(_observation(CAFE, [inside], [street]), NameBook.load(open_view()))
+    assert situation.place == "Test Kettle"
+    assert situation.places == (Place(label="Test Street", entity=street),)
+
+    outside = _place(street, ["public", "street"], [(CAFE, ["cafe", "public"]), (SHORE, ["shore"])])
+    outside["components"].append(_door_names(street, [(CAFE, "Test Kettle")]))
+    situation = Situation.of(
+        _observation(street, [outside], [CAFE, SHORE]), NameBook.load(open_view())
+    )
+    assert [place.label for place in situation.places] == ["Test Kettle", "shore"], (
+        "the unnamed doorway keeps its tag label"
+    )
+
+
+def test_a_door_name_is_never_replaced_by_a_later_tag_label() -> None:
+    view = open_view()
+    street = EntityId("5000000009")
+    outside = _place(street, ["public", "street"], [(CAFE, ["cafe", "public"])])
+    outside["components"].append(_door_names(street, [(CAFE, "Test Kettle")]))
+    Situation.of(_observation(street, [outside], [CAFE]), NameBook.load(view))
+    # Later, the same doorway is seen with its tags only (a world without naming discloses no door names).
+    bare = _place(street, ["public", "street"], [(CAFE, ["cafe", "public"])])
+    later = Situation.of(_observation(street, [bare], [CAFE]), NameBook.load(view))
+    assert [place.label for place in later.places] == ["Test Kettle"]

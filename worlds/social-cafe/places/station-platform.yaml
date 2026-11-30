@@ -4,6 +4,12 @@
 # then a 2.8 m open strip to the edge (design). Its origin is the platform anchor: the track edge, mid-length
 # (docs/CORE_CONCEPTS.md §6.6); x = 0 is the edge, the track lies at x < 0, the hall's wall at x = 11 000.
 
+# What people call it (`naming`, `ARC-363`), with its form in Simplified Chinese.
+name:
+  default: Station Platform
+  forms:
+    zh_Hans: 车站站台
+
 tags:
   - station
   - stop

@@ -1,0 +1,27 @@
+{
+  "about": "The one locale selection rule (ARC-129, ARC-363), hand-written. `matching`: the wanted locale when offered, else the one offered locale of its language, else none. `names`: a world-authored name shows the matching form, else its default; English is a locale like any other, so an English reader gets an `en` form when the author wrote one. Read by authoring/src/locale/tests.rs, systems/naming/tests/places.rs, clients/protocol/checks/names_check.gd and sdk/python/tests/test_door_names.py.",
+  "matching": [
+    { "wanted": "zh_Hans", "offered": ["fr", "zh_Hans"], "matched": "zh_Hans" },
+    { "wanted": "zh_CN", "offered": ["fr", "zh_Hans"], "matched": "zh_Hans" },
+    { "wanted": "zh", "offered": ["fr", "zh_Hans"], "matched": "zh_Hans" },
+    { "wanted": "fr_CA", "offered": ["fr", "zh_Hans"], "matched": "fr" },
+    { "wanted": "de", "offered": ["fr", "zh_Hans"], "matched": null },
+    { "wanted": "zh_CN", "offered": ["zh_Hans", "zh_Hant"], "matched": null },
+    { "wanted": "pt", "offered": ["pt_BR", "pt_PT"], "matched": null },
+    { "wanted": "es_419", "offered": ["es_419", "es"], "matched": "es_419" },
+    { "wanted": "en", "offered": ["en", "fr"], "matched": "en" },
+    { "wanted": "en_GB", "offered": ["en", "fr"], "matched": "en" },
+    { "wanted": "en", "offered": [], "matched": null }
+  ],
+  "names": [
+    { "default": "The Copper Kettle", "forms": { "zh_Hans": "铜壶" }, "locale": "zh_Hans", "shown": "铜壶" },
+    { "default": "The Copper Kettle", "forms": { "zh_Hans": "铜壶" }, "locale": "zh", "shown": "铜壶" },
+    { "default": "The Copper Kettle", "forms": { "zh_Hans": "铜壶" }, "locale": "en", "shown": "The Copper Kettle" },
+    { "default": "The Copper Kettle", "forms": { "zh_Hans": "铜壶" }, "locale": "fr", "shown": "The Copper Kettle" },
+    { "default": "The Copper Kettle", "forms": {}, "locale": "zh_Hans", "shown": "The Copper Kettle" },
+    { "default": "Le Chaudron", "forms": { "en": "The Cauldron" }, "locale": "en", "shown": "The Cauldron" },
+    { "default": "Le Chaudron", "forms": { "en": "The Cauldron" }, "locale": "en_GB", "shown": "The Cauldron" },
+    { "default": "Le Chaudron", "forms": { "en": "The Cauldron" }, "locale": "fr", "shown": "Le Chaudron" },
+    { "default": "Praça", "forms": { "pt_BR": "Praça BR", "pt_PT": "Praça PT" }, "locale": "pt", "shown": "Praça" }
+  ]
+}

@@ -5,6 +5,9 @@
 # north side, the shore and the pier onto its south side, the halt onto its east end. Every other place
 # states its doorway onto the lane, so the lane states none itself.
 
+# What people call it (`naming`, `ARC-363`).
+name: Lake Lane
+
 tags:
   - street
   - public

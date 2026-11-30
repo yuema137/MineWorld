@@ -1,0 +1,29 @@
+# BR-1, the seaside resort (tools/onboarding/PROTOCOL.md §§4.2, 5.1; ON-b §3.3). Gating as a played world (QON-5).
+# Must-state items only (BRIEF.md M1-M8), read from docs/onboarding/briefs/seaside-resort.md above its "Expected
+# outcome" note; never the note. Each section's `cites` names the brief line a miss is reported against.
+id = "BR-1"
+# BRIEF.md §4: the agent's own check simulates 14 days.
+days = 14
+
+[places]
+cites = "seaside-resort.md, Places: lobby, guest rooms, restaurant, terrace bar, beach, pier, boat-hire hut, gelato shop, pharmacy, newsagent"
+# M4: the places the brief names (word-start match on a place's key, name or tags).
+required = ["lobby", "room", "restaurant", "bar", "beach", "pier", "gelato", "pharmacy", "newsagent"]
+# M1: a resort on a bay.
+setting = ["sea", "bay", "beach", "resort", "coast", "shore"]
+
+[people]
+cites = "seaside-resort.md, People: Around 25"
+# M5: "Around 25"; at least one seat (M3: "I arrive as a guest").
+min = 20
+max = 30
+
+[market]
+cites = "seaside-resort.md, Daily life: Beach party every Saturday night"
+# M6: a happening every Saturday, and on no other day.
+days = ["saturday"]
+
+[seats]
+cites = "seaside-resort.md, Minds: Marco on a local model if possible, everyone else simple rules"
+# M7: Marco, and only Marco, on the decision model `lm`, with a rule fallback.
+lm = ["marco"]

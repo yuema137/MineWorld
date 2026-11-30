@@ -1,57 +1,57 @@
 [mineworld] run Social Café (social-cafe): seats alice, bob, carol, dev, erin, felix, grace, hana, ivan, visitor, wanderer; seed 7; to day 30; pace 900s; in memory
-day 1  revision -  facts 4125
-day 2  revision -  facts 7749
-day 3  revision -  facts 11579
-day 4  revision -  facts 15350
-day 5  revision -  facts 19108
-day 6  revision -  facts 22958
-day 7  revision -  facts 26692
-day 8  revision -  facts 30415
-day 9  revision -  facts 34104
-day 10  revision -  facts 37891
-day 11  revision -  facts 41785
-day 12  revision -  facts 45513
-day 13  revision -  facts 49253
-day 14  revision -  facts 53075
-day 15  revision -  facts 56858
-day 16  revision -  facts 60524
-day 17  revision -  facts 64325
-day 18  revision -  facts 68013
-day 19  revision -  facts 71808
-day 20  revision -  facts 75625
-day 21  revision -  facts 79433
-day 22  revision -  facts 83138
-day 23  revision -  facts 86950
-day 24  revision -  facts 90792
-day 25  revision -  facts 94558
-day 26  revision -  facts 98260
-day 27  revision -  facts 101880
-day 28  revision -  facts 105662
-day 29  revision -  facts 109592
-day 30  revision -  facts 113526
-consults   80917
+day 1  revision -  facts 4134
+day 2  revision -  facts 7758
+day 3  revision -  facts 11588
+day 4  revision -  facts 15359
+day 5  revision -  facts 19102
+day 6  revision -  facts 22952
+day 7  revision -  facts 26686
+day 8  revision -  facts 30405
+day 9  revision -  facts 34094
+day 10  revision -  facts 37881
+day 11  revision -  facts 41817
+day 12  revision -  facts 45543
+day 13  revision -  facts 49282
+day 14  revision -  facts 53103
+day 15  revision -  facts 56887
+day 16  revision -  facts 60553
+day 17  revision -  facts 64354
+day 18  revision -  facts 68042
+day 19  revision -  facts 71837
+day 20  revision -  facts 75654
+day 21  revision -  facts 79452
+day 22  revision -  facts 83157
+day 23  revision -  facts 86969
+day 24  revision -  facts 90811
+day 25  revision -  facts 94577
+day 26  revision -  facts 98279
+day 27  revision -  facts 101899
+day 28  revision -  facts 105695
+day 29  revision -  facts 109625
+day 30  revision -  facts 113559
+consults   80924
 requests   accept-invitation accepted 914
 requests   decline-invitation accepted 378
 requests   invite accepted 1416
 requests   join-group-activity accepted 496
-requests   leave-group-activity accepted 423
+requests   leave-group-activity accepted 424
 requests   shove accepted 1553
 requests   sit accepted 52
-requests   stand accepted 9
-requests   talk accepted 9053
-requests   walk-step accepted 49704
-requests   walk-to accepted 11275
+requests   stand accepted 10
+requests   talk accepted 9050
+requests   walk-step accepted 49713
+requests   walk-to accepted 11276
 requests   walk-to rejected System { code: RejectionCode("no-route"), detail: Some("no way leads there inside the place") } 84
 facts      agenda-changed 1182
 facts      appeared 12
-facts      arrived 57113
+facts      arrived 57142
 facts      became-acquainted 132
 facts      body-formed 4
 facts      calendar-configured 1
-facts      conversation-started 5951
+facts      conversation-started 5946
 facts      day-began 31
 facts      daylight-changed 180
-facts      gave-way 6164
+facts      gave-way 6183
 facts      group-activity-ended 912
 facts      group-activity-started 913
 facts      invitation-accepted 914
@@ -65,16 +65,17 @@ facts      passage-opened 8
 facts      person-entered-place 2167
 facts      person-shoved 1553
 facts      persona-authored 9
+facts      place-named 9
 facts      place-shaped 9
 facts      place-sit-points 3
 facts      relationship-changed 348
 facts      routine-assigned 12
 facts      sat-down 52
-facts      spoke 9053
+facts      spoke 9050
 facts      stood-up 52
-facts      stopped-short 1336
-facts      walk-ended 11275
-facts      walk-started 11275
-activity   days 1-30  alice move 3853 talk 884  bob move 6841 talk 767  carol move 3867 talk 939  dev move 3865 talk 745  erin move 5253 talk 838  felix move 3817 talk 905  grace move 3477 talk 979  hana move 3553 talk 733  ivan move 6245 talk 821  visitor move 4624 talk 786  wanderer move 4309 talk 656
+facts      stopped-short 1318
+facts      walk-ended 11276
+facts      walk-started 11276
+activity   days 1-30  alice move 3854 talk 884  bob move 6842 talk 767  carol move 3865 talk 938  dev move 3865 talk 745  erin move 5256 talk 839  felix move 3838 talk 903  grace move 3474 talk 979  hana move 3548 talk 733  ivan move 6242 talk 819  visitor move 4628 talk 786  wanderer move 4301 talk 657
 faults     0
-history    113526 facts, fingerprint 54d5b70e4e30cada (FNV-1a 64, for reading; not evidence)
+history    113559 facts, fingerprint bc85f85c208849f3 (FNV-1a 64, for reading; not evidence)
