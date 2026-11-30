@@ -67,7 +67,12 @@ GODOT_NOTICES = {
 # the text is KhronosGroup/MoltenVK's LICENSE, identical at v1.4.0, v1.4.1 and v1.4.2.
 MOLTENVK_NOTICE = ("packaging/notices/MoltenVK-LICENSE.txt",
                    "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30")
-WORLDS = ("social-cafe", "market-town", "bodies-yard")
+# The worlds the bundle ships: release content (pr-s33j §16.4 item 1; Lakeside since Q-S33j-2, 2026-11-29).
+WORLDS = ("social-cafe", "market-town", "bodies-yard", "lakeside")
+# Where the shipped worlds' required Entity Packs come from and go (`ENTITY_PACKS`, computed from `requires:`).
+ENTITIES = "entities"
+# The pack roots every server start in the bundle names (`--packs`, ARC-54), relative to `runtime/`.
+PACK_ROOTS = (ENTITIES, "presentation/mineworld-default")
 PACK_2D = "presentation/mineworld-default/2D"
 PACK_2D_PARTS = ("art", "assets", "i18n", "renderer", "far_field", "daylight.json", "manifest.yaml",
                  "pack.yaml")
@@ -155,6 +160,9 @@ class Limit:
 
 # step-23 §7.1, compressed sizes; fixed before measuring.
 LIMITS = {"bundle": Limit(400 * MB, 250 * MB), "3d": Limit(250 * MB, 150 * MB), "2d": Limit(40 * MB, 20 * MB)}
+# "world": one shipped world's own footprint (step-33 §8.2; pr-s33j §16.4 item 2): its World Pack, the
+# Presentation Pack files named after it, and the assets only its data names; uncompressed source bytes.
+LIMITS["world"] = Limit(16 * MB, 12 * MB)
 
 
 class Failure(Exception):
@@ -532,6 +540,121 @@ def copy_tracked(prefix: str, runtime: Path) -> None:
         shutil.copy2(ROOT / rel, dest)
 
 
+# ------------------------------------------------------------------------------- shipped worlds' content
+
+REQUIRES = re.compile(r"^requires:\s*\n((?:[ \t]+.*\n|[ \t]*#.*\n|\s*\n)*)", re.M)
+REQUIRED_ID = re.compile(r"^[ \t]+([A-Za-z0-9][\w.-]*)\s*:", re.M)
+PACK_ID = re.compile(r"^id:\s*([\w.-]+)\s*$", re.M)
+
+
+def required_ids(world_yaml: str) -> list[str]:
+    """The pack ids a `world.yaml` lists under `requires:` (MODULE_SPEC §4.1), in file order."""
+    match = REQUIRES.search(world_yaml)
+    return REQUIRED_ID.findall(match.group(1)) if match else []
+
+
+def entity_packs(worlds: tuple[str, ...], root: Path = ROOT, worlds_dir: Path | None = None) -> list[str]:
+    """`ENTITY_PACKS`: the `entities/<dir>` whose pack id a shipped world requires (pr-s33j §16.4 item 1a).
+    Never listed by world name: a world that requires an Entity Pack brings it into the bundle."""
+    folder = worlds_dir or root / "worlds"
+    ids = {pid for w in worlds for pid in required_ids((folder / w / "world.yaml").read_text("utf-8"))}
+    found = []
+    for pack in sorted((root / ENTITIES).glob("*/pack.yaml")):
+        match = PACK_ID.search(pack.read_text(encoding="utf-8"))
+        if match and match.group(1) in ids:
+            found.append(pack.parent.name)
+    return found
+
+
+# The asset names a Presentation Pack data file gives the 3D client (`"material": "<name>"`, a far field's
+# `"panorama"`), and where the client keeps each one (`clients/3d-spike/assets`).
+ASSET_NAME = re.compile(r'"(?:material|panorama)"\s*:\s*"([A-Za-z0-9_]+)"')
+ASSET_HOMES = ("clients/3d-spike/assets/textures/{name}/", "clients/3d-spike/assets/hdri/{name}.")
+
+
+def world_data(runtime: Path, world: str) -> list[Path]:
+    """The Presentation Pack files of the bundle named after `world` (`<part>/<world>.yaml`)."""
+    pack = runtime / "presentation" / "mineworld-default"
+    return sorted(p for p in pack.rglob(f"{world}.*") if p.is_file())
+
+
+def asset_names(files: list[Path]) -> set[str]:
+    return {name for f in files for name in ASSET_NAME.findall(f.read_text(encoding="utf-8", errors="replace"))}
+
+
+def asset_files(name: str, root: Path = ROOT) -> set[str]:
+    """The tracked source files of the 3D client's asset `name` (its import sidecars left out)."""
+    out = set()
+    for home in ASSET_HOMES:
+        prefix = home.format(name=name)
+        out.update(p for p in tracked(prefix.rstrip("/")) if p.startswith(prefix) and not p.endswith(".import"))
+    return out
+
+
+def footprints(runtime: Path, worlds: tuple[str, ...], root: Path = ROOT,
+               files_of=asset_files) -> dict[str, int]:
+    """Each shipped world's own footprint in bytes (pr-s33j §16.4 item 2): its World Pack, its Presentation
+    Pack files, and the assets its data names that no other shipped world's data names and no 3D script
+    names. Each file is counted once."""
+    names = {w: asset_names(world_data(runtime, w)) for w in worlds}
+    scripts = "".join((ROOT / p).read_text(encoding="utf-8", errors="replace")
+                      for p in tracked("clients/3d-spike/scripts") if p.endswith(".gd"))
+    sizes = {}
+    for world in worlds:
+        others = set().union(*(names[o] for o in worlds if o != world))
+        own = {n for n in names[world] if n not in others and f'"{n}"' not in scripts}
+        files = {p for p in (runtime / "worlds" / world).rglob("*") if p.is_file()}
+        files.update(world_data(runtime, world))
+        files.update(root / rel for n in sorted(own) for rel in files_of(n))
+        sizes[world] = sum(p.stat().st_size for p in files)
+    return sizes
+
+
+def depicted_worlds(runtime: Path) -> list[str]:
+    """The worlds the bundle's 3D Presentation Pack draws from data (`depictions/<key>.yaml`, ARC-177)."""
+    folder = runtime / PACK_3D / "depictions"
+    return sorted(p.stem for p in folder.glob("*.yaml")) if folder.is_dir() else []
+
+
+GIT_PACKAGE = re.compile(r'\[\[package\]\]\nname = "([^"]+)"\nversion = "[^"]+"\nsource = "git\+')
+
+
+def content_problems(bundle: Path, lock: str) -> list[str]:
+    """What the bundle must hold for its worlds (AC-j-3′ (a)): every world its 3D Presentation Pack depicts
+    (`worlds/<key>`), every Entity Pack a shipped world requires, and a notice for every git-pinned crate of
+    the server (the third-party System Packs, ARC-66) in the Rust notices."""
+    runtime = bundle / "runtime"
+    problems = [f"runtime/worlds/{w} is missing: the 3D Presentation Pack depicts it"
+                for w in depicted_worlds(runtime) if not (runtime / "worlds" / w / "world.yaml").is_file()]
+    shipped = tuple(sorted(p.parent.name for p in (runtime / "worlds").glob("*/world.yaml")))
+    for pack in entity_packs(shipped, worlds_dir=runtime / "worlds"):
+        if not (runtime / ENTITIES / pack / "pack.yaml").is_file():
+            problems.append(f"runtime/{ENTITIES}/{pack} is missing: a shipped world requires it")
+    notices = bundle / "LICENSES" / "THIRD_PARTY_RUST.html"
+    text = notices.read_text(encoding="utf-8") if notices.is_file() else ""
+    for name in sorted(set(GIT_PACKAGE.findall(lock))):
+        if f"{name} " not in text:
+            problems.append(f"LICENSES/THIRD_PARTY_RUST.html names no licence for {name} (a git-pinned crate)")
+    return problems
+
+
+def pack_root_args(runtime: Path) -> list[str]:
+    """`--packs <root>` for each of the bundle's pack roots it has (ARC-54)."""
+    return [arg for rel in PACK_ROOTS if (runtime / rel).is_dir() for arg in ("--packs", str(runtime / rel))]
+
+
+def validate_worlds(runtime: Path, server: Path) -> list[str]:
+    """`mineworld validate` on every shipped world with the bundle's own pack roots; a refusal, named."""
+    problems = []
+    for world in sorted(p.parent.name for p in (runtime / "worlds").glob("*/world.yaml")):
+        done = subprocess.run([str(server), "validate", str(runtime / "worlds" / world), *pack_root_args(runtime)],
+                              capture_output=True, text=True, check=False)
+        print(f"[validate] {world}: {'ok' if done.returncode == 0 else 'FAIL'}")
+        if done.returncode != 0:
+            problems.append(f"worlds/{world} does not validate: {(done.stderr or done.stdout).strip()}")
+    return problems
+
+
 def godot_notices(given: str | None, into: Path) -> None:
     into.mkdir(parents=True, exist_ok=True)
     for name, digest in GODOT_NOTICES.items():
@@ -626,6 +749,8 @@ def layout(bundle: Path, target: Target, server: Path, version: str) -> Path:
     shutil.copy2(server, runtime / server.name)
     for world in WORLDS:
         copy_tracked(f"worlds/{world}", runtime)
+    for pack in entity_packs(WORLDS):
+        copy_tracked(f"{ENTITIES}/{pack}", runtime)
     for part in PACK_2D_PARTS:
         copy_tracked(f"{PACK_2D}/{part}", runtime)
     for part in PACK_3D_PARTS:
@@ -651,6 +776,13 @@ def assemble(target: Target, keys: list[str], godot: str, server: str | None,
     missing = missing_entry_points(bundle, target)
     if missing:
         raise Failure("the bundle lacks its launcher:\n  " + "\n  ".join(missing))
+    problems = content_problems(bundle, (ROOT / "Cargo.lock").read_text(encoding="utf-8"))
+    if target == host_target():
+        problems += validate_worlds(runtime, runtime / built.name)
+    else:
+        print(f"[validate] NOT RUN: the {target.name} server does not run on this host")
+    if problems:
+        raise Failure("the bundle cannot serve its worlds:\n  " + "\n  ".join(problems))
     problems = check_contents(bundle)
     if problems:
         raise Failure("the bundle holds what must not ship:\n  " + "\n  ".join(problems))
@@ -721,6 +853,10 @@ def budget(bundle: Path, archive: Path | None, limits: dict[str, Limit]) -> list
 
     if archive is not None:
         judge(archive.name, archive.stat().st_size, limits["bundle"])
+    runtime = bundle / "runtime"
+    shipped = tuple(sorted(p.parent.name for p in (runtime / "worlds").glob("*/world.yaml")))
+    for world, size in footprints(runtime, shipped).items():
+        judge(f"world {world}", size, limits["world"])
     for key in CLIENTS:
         packs = [p for p in pck_files(bundle) if CLIENTS[key].name in p.as_posix()]
         extra = [p for p in (bundle / "runtime" / PACK_2D).rglob("*") if p.is_file()] if key == "2d" else []
@@ -750,7 +886,7 @@ def start_server(runtime: Path, info: dict[str, str], world: str, scratch: Path)
     flags = subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0
     server = subprocess.Popen(
         [str(runtime / info["server"]), "server", str(runtime / "worlds" / world), "--listen",
-         "127.0.0.1:0", "--save", str(scratch / "save"), "--agent", "alice"],
+         "127.0.0.1:0", "--save", str(scratch / "save"), "--agent", "alice", *pack_root_args(runtime)],
         stdout=log, stderr=subprocess.STDOUT, creationflags=flags)
     deadline = time.monotonic() + 60
     while time.monotonic() < deadline and server.poll() is None:
@@ -1210,6 +1346,64 @@ def smoke_cases(cases: list[tuple[str, bool]]) -> None:
     cases.append(("a failed step fails smoke", code == 1))
 
 
+def world_cases(cases: list[tuple[str, bool]]) -> None:
+    """The shipped worlds' content (pr-s33j §16.4 items 1–2; AC-j-3′'s mutations, each named)."""
+    cases.append(("requires: is read in file order",
+                  required_ids('world:\n  id: x\nrequires:\n  acme-fishing: "^0.1"\n  # note\n  modern-goods: "^0.2"\n'
+                               'begins: "07:00"\n') == ["acme-fishing", "modern-goods"]))
+    cases.append(("ENTITY_PACKS of the shipped worlds is modern-goods (C0)", entity_packs(WORLDS) == ["modern-goods"]))
+    cases.append(("a world list without lakeside requires no Entity Pack",
+                  entity_packs(tuple(w for w in WORLDS if w != "lakeside")) == []))
+    lock = ('[[package]]\nname = "acme-fishing"\nversion = "0.1.1"\n'
+            'source = "git+https://example.invalid/fishing?rev=1#1"\n')
+    with tempfile.TemporaryDirectory(prefix="mineworld-package-") as tmp:
+        root = Path(tmp)
+        bundle = root / "MineWorld-0.0.0-test"
+        runtime = bundle / "runtime"
+        depictions = runtime / PACK_3D / "depictions"
+        depictions.mkdir(parents=True)
+        for world, data in (("lakeside", '{"material": "only_here", "x": {"material": "both"}}'),
+                            ("other", '{"material": "both"}')):
+            (runtime / "worlds" / world).mkdir(parents=True)
+            (runtime / "worlds" / world / "world.yaml").write_text(
+                (ROOT / "worlds" / "lakeside" / "world.yaml").read_text("utf-8") if world == "lakeside" else "world: {}\n",
+                encoding="utf-8")
+            (depictions / f"{world}.yaml").write_text(data, encoding="utf-8")
+        (root / "assets").mkdir()
+        (root / "assets" / "only_here.png").write_bytes(b"x" * 1000)
+        (root / "assets" / "both.png").write_bytes(b"y" * 5000)
+        twice = {"only_here": ["assets/only_here.png", "assets/only_here.png"], "both": ["assets/both.png"]}
+        sizes = footprints(runtime, ("lakeside", "other"), root, lambda n: twice[n])
+        base = sum(p.stat().st_size for p in (runtime / "worlds" / "lakeside").rglob("*") if p.is_file())
+        base += (depictions / "lakeside.yaml").stat().st_size
+        cases.append(("an asset only one world names counts once for it, a shared asset not at all",
+                      sizes["lakeside"] == base + 1000))
+        cases.append(("a world's footprint over its limit fails the budget",
+                      any("world lakeside" in f for f in budget(bundle, None, {**LIMITS, "world": Limit(10, 5)}))))
+        notices = bundle / "LICENSES"
+        notices.mkdir()
+        (notices / "THIRD_PARTY_RUST.html").write_text("<li>acme-fishing 0.1.1 MIT</li>", encoding="utf-8")
+        problems = content_problems(bundle, lock)
+        cases.append(("a bundle without the required Entity Pack is refused naming modern-goods",
+                      any("entities/modern-goods is missing" in p for p in problems)))
+        (runtime / ENTITIES / "modern-goods").mkdir(parents=True)
+        (runtime / ENTITIES / "modern-goods" / "pack.yaml").write_text("id: modern-goods\n", encoding="utf-8")
+        cases.append(("with every required pack and notice the content check passes",
+                      content_problems(bundle, lock) == []))
+        shutil.rmtree(runtime / "worlds" / "lakeside")
+        cases.append(("a depicted world left out of the bundle is refused naming worlds/lakeside",
+                      any("runtime/worlds/lakeside is missing" in p for p in content_problems(bundle, lock))))
+        (notices / "THIRD_PARTY_RUST.html").write_text("<li>other 1.0 MIT</li>", encoding="utf-8")
+        cases.append(("a git-pinned crate without a notice is refused naming it",
+                      any("acme-fishing" in p for p in content_problems(bundle, lock))))
+        cases.append(("both pack roots are named when the bundle has them",
+                      pack_root_args(runtime) == ["--packs", str(runtime / ENTITIES),
+                                                  "--packs", str(runtime / "presentation" / "mineworld-default")]))
+        shutil.rmtree(runtime / ENTITIES)
+        cases.append(("a root the bundle lacks is not named",
+                      pack_root_args(runtime) == ["--packs", str(runtime / "presentation" / "mineworld-default")]))
+
+
 def self_test() -> int:
     cases: list[tuple[str, bool]] = []
     for path, bad in (("runtime/clients/x.pck", False), ("a/shots/x.png", True), ("README.md", True),
@@ -1260,6 +1454,7 @@ def self_test() -> int:
     settings_cases(cases)
     launcher_cases(cases)
     smoke_cases(cases)
+    world_cases(cases)
     line = "[mineworld] invite abc123 — join with: 127.0.0.1:5000 seat=carol invite=abc123"
     match = JOIN.match(line)
     cases.append(("the join line is read", bool(match) and match.groups() == ("abc123", "127.0.0.1:5000")))
