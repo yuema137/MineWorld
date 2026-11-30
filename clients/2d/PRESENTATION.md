@@ -130,8 +130,9 @@ uses `/`. Unknown keys are ignored with a warning, so a newer pack degrades rath
 **A furnishing sprite's orientation (S34-c2).** A sprite may state `front_md`, the plan facing (millidegrees,
 `docs/CORE_CONCEPTS.md` §6.1) its drawn front faces. It may also name a `reverse` sprite: the same piece
 seen from its other side, whose front faces `front_md` + 180 000. The `reverse` may be its own id for a
-piece that looks the same from both sides, such as `bench_backless`. On this projection a mirror swaps the
-plan's x and y, so a mirrored view faces 90 000 − its front. The client draws a furnishing with whichever
+piece that looks the same from both sides, such as `bench_backless`. `bench_backed` (`front_md` 0: `bench.svg` draws the back on the seat's south edge) and its reverse `bench_backed_reverse` (derived, `art/PROVENANCE.md`) draw Lakeside's `bench.platform`. On this projection a mirror swaps the
+plan's x and y, and the plan's +y is south, so a mirrored view faces 270 000 − its front (a north-facing view
+mirrored faces west). The client draws a furnishing with whichever
 of these two to four views faces nearest the furnishing's disclosed `facing`. A long piece therefore lies
 along its footprint whichever way it faces. A sprite without `front_md` keeps the old rule (mirrored when
 the facing points screen-left). The choice is presentation only: it reads the disclosed facing and

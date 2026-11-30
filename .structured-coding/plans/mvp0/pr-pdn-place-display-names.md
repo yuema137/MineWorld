@@ -6,15 +6,16 @@
 
 ```text
 Lifecycle:              FROZEN 2026-10-27 (drafted 2026-10-26; §9 ruled as recommended by the operator,
-                        primary session 2026-10-27; header reconciled 2026-11-27). Not yet implemented.
+                        primary session 2026-10-27; header reconciled 2026-11-27). IMPLEMENTED 2026-11-28 on
+                        mvp0/pr-pdn; see §7 for evidence and §8 for the contract.
 Parent:                 operator ruling of 2026-10-26 ("all as recommended") on the milestone F+D finding that
                         no place has a name; D-P6-43 (pr-s10-p6-lm-controller.md §15, PR #472)
 Audit base:             origin/main as of 2026-10-26 (this branch's base)
 Decision records:       a new ARC record (id from the coordinator's range), written in C1; it extends ARC-31
                         (names for places were "a later option") and adds a note to ARC-70 (world-authored
                         forms are selected by a client, never translated by one)
-Implementation branch:  to be named at freeze
-Implementation worktree: to be named at freeze, one under /Users/yuema137/mineworld-worktrees/
+Implementation branch:  mvp0/pr-pdn (from origin/main bdb83457, merged with origin/main 805498ce)
+Implementation worktree: /Users/yuema137/mineworld-worktrees/impl-pdn-2
 Execution contract:     §8
 ```
 
@@ -121,9 +122,14 @@ type, but no shipped person uses it (§9 OQ-5).
 A new fact, `place-named`, owned by `naming`:
 
 ```text
-place-named   { place: PlaceId, name: Name, forms: { Locale: Name } }   public, about the place
+place-named   { place: PlaceId, name: Name, forms: { Locale: Name } }   system-internal, about the place
               forms omitted from the bytes when empty
 ```
+
+*Corrected 2026-11-29 (#588 review M-1; §7 F-4).* This line first said "public", which contradicted §3
+constraint 4 and AC-PDN-2: a public fact reaches every observer through the perceived stream, a third route.
+`place-named` is system-internal, as section-seeded `economy` and `attributes` facts are; `Locale` is
+`mineworld-authoring`'s (§7 F-5).
 
 `named` (persons) is unchanged byte for byte, so every existing save's person facts and the 300-day digests
 of worlds without place names are unchanged (§9 OQ-2 compares one generalised fact).
@@ -265,27 +271,31 @@ the new ARC record and notes on ARC-31 and ARC-70, `docs/decisions/INDEX.md`. Un
 presence, the kernel.
 
 **Implementation.**
-- [ ] `Locale` and `NameSpec` types (scalar or `{default, forms}`), validated on decode.
-- [ ] `CARRIED_BY` += `ContentKind::Place`; `seed` emits `named` for a person, `place-named` for a place.
-- [ ] `place-named` fact; `react` reduces it into `DisplayName { name, forms }`.
-- [ ] `DisplayName.forms` optional, skipped when empty.
-- [ ] `door-names` disclosure-only record from the observer's place's `Passages`.
-- [ ] `names_in` also projects `place-named` (for `mineworld biography` and `inspect`).
-- [ ] Decision record, notes, docs, `scripts/check_decision_ids.py --write-index`.
+- [x] `Locale` and `NameSpec` types (scalar or `{default, forms}`), validated on decode. (`name.rs`; the long
+      form is a named struct `NameWithForms` so the generated reference lists it, §7 D-1.)
+- [x] `CARRIED_BY` += `ContentKind::Place`; `seed` emits `named` for a person, `place-named` for a place.
+- [x] `place-named` fact; `react` reduces it into `DisplayName { name, forms }`.
+- [x] `DisplayName.forms` optional, skipped when empty.
+- [x] `door-names` disclosure-only record from the observer's place's `Passages` (`door.rs`).
+- [x] `names_in` also projects `place-named` (for `mineworld biography` and `inspect`).
+- [x] Decision record, notes, docs, `scripts/check_decision_ids.py --write-index` (ARC-363; ARC-31 and ARC-70
+      notes; MODULE_SPEC, PACKAGE_FORMAT, PROTOCOL §5.2, naming README; regenerated `docs/reference`).
 
 **Validation.**
-- [ ] Section decode: both shapes accepted; empty name, bad locale, duplicate-of-default form, 17 forms,
-      unknown field each refused with line and column (negative tests).
-- [ ] A person with the scalar form: `named` bytes equal to a recorded literal from main (AC-PDN-4).
-- [ ] Two-place fixture world: the observer inside A sees A's `display-name`; the observer in B (doorway to
+- [x] Section decode: both shapes accepted; empty name, bad locale, duplicate-of-default form, 17 forms,
+      unknown field each refused with line and column (negative tests) — `tests/places.rs`, decoded inside a
+      place file (§7 F-1).
+- [x] A person with the scalar form: `named` bytes equal to a recorded literal from main (AC-PDN-4).
+- [x] Two-place fixture world: the observer inside A sees A's `display-name`; the observer in B (doorway to
       A) sees `door-names` for A and not A's `display-name`; an observer in C (no doorway to A) sees neither
       (AC-PDN-2 at unit scale).
-- [ ] Mutation: drop the `door-names` audience check (disclose for every place) and see the C-observer test
-      fail.
-- [ ] `cargo fmt`, `cargo clippy -p mineworld-naming -D warnings`, `cargo test -p mineworld-naming
-      -p mineworld-movement`.
+- [x] Mutation: drop the `door-names` audience check (disclose for every place) and see the C-observer test
+      fail — §7 M-1.
+- [x] `cargo fmt`, `cargo clippy -p mineworld-naming -D warnings`, `cargo test -p mineworld-naming
+      -p mineworld-movement` — §7 V-1.
 
-**Review.** - [ ] An LLM review of the diff against §3 constraints 1, 2, 4 and the rejected routes in §4.3.
+**Review.** - [x] An LLM review of the diff against §3 constraints 1, 2, 4 and the rejected routes in §4.3 —
+§7 R-1.
 
 **Acceptance.** AC-PDN-1 (server side), AC-PDN-4, AC-PDN-2 at unit scale.
 
@@ -303,17 +313,22 @@ existing client harness tests (`tools/cli/tests/client_2d*.rs`, `client_3d_marke
 Depends on C1.
 
 **Implementation.**
-- [ ] `shown_name(id, locale)` and `door_names()` in the protocol module, with the fallback of §4.4.
-- [ ] 2D `place(id)` and `_place_name(to)` precedence changes; door names remembered.
-- [ ] 3D labels through `shown_name`.
+- [x] `shown_name(id, locale)` and `door_names()` in the protocol module, with the fallback of §4.4.
+- [x] 2D `place(id)` and `_place_name(to)` precedence changes; door names remembered.
+- [x] 3D labels through `shown_name`; door labels through `door_names()` (`slice_link.gd` `door_text`).
 
 **Validation.**
-- [ ] Protocol-module unit scene: payload with and without `forms`, locale exact, language-part, absent.
-- [ ] 2D harness on Market Town and Lakeside, `en` and `zh_Hans` (AC-PDN-5); a world without names still
-      prints `place <id>` / tag labels as before.
-- [ ] 3D Market slice probe prints door labels by name.
+- [x] Protocol-module unit scene: payload with and without `forms`, locale exact, language-part, absent —
+      `clients/protocol/checks/names_check.gd`, 12 claims PASS (§7 V-2).
+- [x] 2D harness on Market Town and Lakeside, `en` and `zh_Hans` (AC-PDN-5) — `client_2d_many`
+      `places_are_shown_by_the_authors_names_in_the_selected_language` PASS (26 s); `client_2d` walk and
+      `client_2d_station` r5 PASS with the author's names on door labels. The "world without names" half is
+      covered by the readers' unchanged fallback and AC-PDN-3, not by a separate Godot run (§7 V-8).
+- [x] 3D Market slice probe prints door labels by name — `client_3d_market`
+      `the_slice_labels_places_by_the_authors_names` PASS (59 s).
 
-**Review.** - [ ] An LLM review: no rule in the renderer, no world key in client code (§3 constraint 3).
+**Review.** - [x] An LLM review: no rule in the renderer, no world key in client code (§3 constraint 3) —
+§7 R-2.
 
 **Acceptance.** AC-PDN-5.
 
@@ -327,16 +342,18 @@ Depends on C1.
 Depends on C1.
 
 **Implementation.**
-- [ ] `_learn` order: display names, door names, tag labels.
-- [ ] SDK reader for `door-names`; agent view uses it.
+- [x] `_learn` order: display names, door names, tag labels.
+- [x] SDK reader for `door-names`; agent view uses it (`PlaceLine.name`).
 
 **Validation.**
-- [ ] `test_place_labels.py`: named café → name; unnamed place → tag label (AC-PDN-6); a door name never
-      replaced by a later tag label.
-- [ ] Scripted-model prompt snapshot for a seat in Market Town (no live model).
-- [ ] `ruff`, `pyright`, the affected pytest modules.
+- [x] `test_place_labels.py`: named café → name; unnamed place → tag label (AC-PDN-6); a door name never
+      replaced by a later tag label — 7 passed; mutation M-2.
+- N/A Scripted-model prompt snapshot: not added. No prompt template changed (§4.4); a place label reaches the
+      prompt only through `NameBook`, which `test_place_labels.py` pins at `Situation.place`/`places`, the
+      prompt's inputs (§7 D-3).
+- [x] `ruff`, `pyright`, the affected pytest modules — §7 V-3.
 
-**Review.** - [ ] An LLM review: no tag or world named in code (D-P6-43's rule kept).
+**Review.** - [x] An LLM review: no tag or world named in code (D-P6-43's rule kept) — §7 R-3.
 
 **Acceptance.** AC-PDN-6.
 
@@ -348,26 +365,141 @@ Depends on C1.
 (the digests of worlds whose genesis changed), the generated no-names variant used by AC-PDN-3.
 
 **Implementation.**
-- [ ] A default name per place in every world; `zh_Hans` forms for Market Town.
-- [ ] Regenerate the affected baselines; record old and new digests in §7.
+- [x] A default name per place in every world; `zh_Hans` forms for Market Town (and Social Café, §7 D-2).
+- [x] Regenerate the affected baselines; record old and new digests in §7: all four worlds, all six keys,
+      one pass from b4b8cf37 (§7, Baselines).
 
 **Validation.**
-- [ ] AC-PDN-3 on the no-names variant of Social Café; AC-PDN-2 over 1 day for Market Town and Social Café.
-- [ ] AC-PDN-7 grep.
-- [ ] `market_town.rs` ASRB-1/ASRB-2 still pass (genesis grows by a few facts only).
+- [x] AC-PDN-3 on the no-names variant of Social Café; AC-PDN-2 over 1 day for Market Town and Social Café —
+      §7 V-4, V-5.
+- [x] AC-PDN-7 grep — §7 V-6.
+- [x] `market_town.rs` ASRB-1/ASRB-2 still pass (genesis grows by a few facts only) — 1 passed, 338.8 s.
 
-**Review.** - [ ] An LLM review that only data files and baselines changed.
+**Review.** - [x] An LLM review that only data files and baselines changed — §7 R-4 (data files, one systems
+line in Bodies Yard, two goldens, baselines).
 
 **Acceptance.** AC-PDN-2, AC-PDN-3, AC-PDN-7.
 
 ## 7. Evidence
 
-None yet (DRAFT).
+Implemented 2026-11-27/28 on `mvp0/pr-pdn` (PR #588), starting from the preserved WIP `215be969` (2026-10-27,
+unreviewed), cherry-picked onto origin/main bdb83457, audited against §3–§6, then merged with origin/main
+805498ce. Local runs through `cast-slots/with-slot.sh`, `CARGO_TARGET_DIR=_targets/pdn`, Darwin/arm64.
+
+**What the WIP had vs. what this session added.** The WIP held C1's code (name.rs, section.rs, event.rs,
+component.rs, door.rs, system.rs), `tests/places.rs`, ARC-363 and the ARC-31 note, and the C2/C3 reader code
+(protocol module, 2D/3D, situation.py, names.py, SDK `door_names.py`, agent view). Not yet in it: docs
+(MODULE_SPEC, PACKAGE_FORMAT, PROTOCOL, README, ARC-70 note, INDEX, generated reference), every C2/C3 test,
+all C4 content, goldens and baselines.
+
+**Findings and bounded deviations.**
+- F-1. The WIP's malformed-section test failed: a root scalar decoded alone carries no position. The loader
+  decodes a section inside its file, so the test now does the same (`in_file`); every refusal names a line.
+- F-2. `observation.gd` `shown_name` called `MineWorldObservation.form_for`, its own `class_name`, which does
+  not resolve outside a client project (found by `names_check.gd`, whose claims silently never ran). It now
+  calls `form_for` directly.
+- F-3. `PlaceLine.name` serialized `"name": null` on every place line and pushed the agent page-budget test
+  over (`test_notices_view` 64-byte names). Fixed with `exclude_if`, as the view's other optional fields.
+- F-4 (red-team review of 32b1519c, M-1). Previous assumption: §4.2 declared `place-named` public, and the
+  implementation followed it. Audit: `presence::audience::admits` delivers a Public fact to every observer,
+  so the perceived stream, its resume backfill and `mineworld perceived` gave every seat every place's name
+  and forms, which is a third route that §3 constraint 4 and AC-PDN-2 forbid. `place_names.rs` checked only
+  components, so it missed this. Correction: `place-named` is `Visibility::SystemInternal`. Validation:
+  `tests/places.rs` `no_observer_perceives_a_place_named_fact` (`perceived_by`) and `place_names.rs` now
+  also asserts that no `observation.events` entry is a `place-named` fact. Consequence: fact counts are
+  unchanged, so the 30-day goldens stand, but journal and sealed digests move. Every world's baseline is
+  re-recorded in one pass after #551.
+- F-5 (review M-2; R-PDN-k-1). S30-k1 (#580) merged first with `mineworld_authoring::Locale`. PDN now
+  uses it. `mineworld_naming::Locale` and `InvalidLocale` are removed, so `es_419` is now accepted. The
+  selection rule lives in one place per language: Rust `Locale::matching`, which `Locale::select` reuses
+  after its English short-circuit; GDScript `clients/protocol/mineworld/locale.gd`, used by `form_for` and
+  `MineWorldAttributes.reading`; Python `mineworld_sdk.locale.matching`, used by `door_names.form` and
+  `attributes.reading`. All three are held to `authoring/tests/fixtures/locale-selection.json`. That golden
+  includes the trap: an English reader of a non-English default gets the `en` form. Recorded in ARC-363.
+- F-6 (review L-1 to L-5). The 3D probe now also prints DOOR_LABELS in zh_Hans, and the test checks both.
+  The place-name parser moved to `tools/cli/tests/support/names.rs`. The owner-side refusal for an Item
+  subject is tested again. The `door-names` table carries movement's comment. The 17-forms refusal asserts
+  its position. Existing debt, not fixed here: the 3D café sign art hard-codes "THE DAILY BEAN" (follow-up issue #599).
+- D-1. The long form is a named struct `NameWithForms`, not an anonymous enum variant, so the generated
+  section reference names its type (it rendered as an empty heading).
+- D-2. Social Café carries the same zh_Hans forms as Market Town: ARC-35 check 3 requires Market Town's
+  place files to equal Social Café's plus market sections. Lakeside and Bodies Yard carry defaults only.
+  Bodies Yard enables `naming` (its `systems:` list gains one line) so its rooms can be named.
+- D-3. C3's scripted-model prompt snapshot was not added (N/A, see C3). No recorded fixture was re-recorded:
+  `market-town-street.json` stays the pre-names (unnamed) case; the named case is built in the wire form.
+- D-4. Two whole-output goldens moved by name (`decisions.rs` Social Café 30 days, `lakeside_bodies.rs`
+  doorways-only 30 days): each day's count is exactly +9 / +10 (the genesis `place-named` facts), one
+  `facts place-named N` line is added and the history fingerprint moves; no other line moved. Checked by
+  differencing every day line. Whole-observation fixtures (`furnishings.rs`, `station_furnishings_fixture.rs`)
+  carry only `place-shape`/tags and did not move (both pass).
+
+**Validation.**
+- V-1. `cargo test -p mineworld-naming -p mineworld-movement`: all pass (naming: 5 + 4 place tests); fmt clean;
+  `cargo clippy -p mineworld-naming -p mineworld-cli --tests -D warnings` clean.
+- M-1. Mutation: `DoorNames::of` also lists every named place in the world → `a_place_name_reaches_exactly…`
+  and `an_unnamed_destination…` FAIL (2 of 4); restored, 4 pass.
+- V-2. `godot --headless --path clients/protocol --script res://checks/names_check.gd`: 12 claims PASS.
+  `scripts/ci_gdparse.py`: shared 35, 2d 73, 3d-spike 151 scripts, 0 failed.
+- V-3. ruff check/format, pyright (sdk, cognition, agent): clean. pytest: sdk 147 passed; cognition 790
+  passed, 3 skipped (25 min); agent 319 passed + the two first-run failures re-run green after F-3
+  (`test_agent_session` passed alone, 8.7 s). `test_place_labels.py` 7 passed.
+- M-2. Mutation: remove the door-name learning from `situation._learn` → 2 of 7 place-label tests FAIL.
+- V-4. AC-PDN-3 PASS: `worlds/social-cafe` with every `name:` removed is byte-identical to origin/main's
+  content; this build's `run --headless --seed 7 --days 30` on it equals main's golden byte for byte
+  (facts per day, every summary line, history fingerprint `54d5b70e4e30cada`).
+- V-5. AC-PDN-2 PASS: `tools/cli/tests/place_names.rs` hosts Market Town and Social Café (`--town`, time scale
+  3 600) and checks every seat at three moments 12 world hours apart: one perceived place, named; door-names
+  only about it and equal to its passages' destinations; no authored name in any other component. 1 passed,
+  54.7 s.
+- V-6. AC-PDN-7 PASS: no line this PR adds under systems/, clients/, cognition/, sdk/ contains any of the 30
+  authored names. Two hits exist on origin/main already and are not this PR's: `slice_probe.gd` prints the
+  café sign's art text, and `zh_Hans.po` words the `ticket-office` tag.
+- V-7. `market_town.rs` (ASRB) 1 passed, 338.8 s; `content_kinds`, `reference`, `station_furnishings_fixture`,
+  `milestone_d`, `decisions` (7), `lakeside_bodies` (4), `furnishings`, `ac1_composability` (16), server
+  `frames`/`deltas`: pass.
+
+- V-8. Godot 4.7 (headless, local): `client_2d` walk 1 passed (38.7 s), `client_2d_station` r5 1 passed
+  (121.7 s), `client_2d_many` names in en and zh_Hans 1 passed (26.0 s), `client_3d_market` slice labels
+  1 passed (58.8 s). The `keyboard_get_label_from_physical` ERROR lines are the headless display server's,
+  printed on main as well.
+
+**Reviews.** R-1 (C1): the kernel is untouched; `naming` owns `display-name` and `door-names`, movement is
+unchanged and not a dependent; `door-names` is disclosed only about a perceived subject, which for a place is
+the observer's own; none of §4.3's rejected routes is used. R-2 (C2): clients select among disclosed forms
+and translate nothing; no world key or place name in client code. R-3 (C3): no tag or world named in code;
+the default name is taught (OQ-3). R-4 (C4): data, one `systems:` line, two goldens, baselines.
+
+**Baselines** (`scripts/baselines.txt`, approved by the coordinator; golden token held 2026-11-29): every key
+of every world moves. Genesis gains `place-named` facts (Social Café 9, Market Town 9, Lakeside 10, Bodies Yard
+2; Bodies Yard also enables `naming`), so every later event id shifts. `place-named` being system-internal
+(F-4) moves the journal and sealed bytes again, which is why the earlier records of 47279070 were superseded.
+Re-recorded in one pass with `CAST_PRIORITY=1` from local long records of b4b8cf37 (merge with main 407369f6,
+Darwin/arm64): Social Café 644 s, Market Town 3 556 s, Lakeside 273 s, Bodies Yard 323 s. Each world was
+written with `ci_parity.py baseline write` into a scratch copy and spliced in, so every other world and every
+reason line stays, plus one `reason PDN #588` line per world. `baseline check` of each record against the
+result reports no key mismatch. All six keys moved in all four worlds (`summary-300`, `summary-1000`,
+`summary-300s`, `facts-300s`, `journal-300s`, `sealed-300s`). The summaries gained the `facts place-named N`
+line: each summary is one line longer, except Social Café and Lakeside, which already carried it from the
+47279070 record. These records also absorb any history main changed after its last re-record of a world
+(for example #576's routing round seated people). That share cannot be separated from PDN's without a second
+long record of main, which was not run.
 
 ## 8. Execution contract
 
-To be filled at freeze: branch, worktree, authorised validation budget (per the lane charter, local checks
-through `cast-slots/with-slot.sh`, full tests at the milestone), and merge path (the coordinator merges).
+```text
+PROJECT / PR:          PR PDN — place and door display names (ARC-363)
+PRIMARY DESIGN DOC:    this file
+IMPLEMENTATION BASE:   origin/main bdb83457, merged with origin/main 805498ce (after #564 world-begins, #566)
+BRANCH / WORKTREE:     mvp0/pr-pdn, /Users/yuema137/mineworld-worktrees/impl-pdn-2 (one session)
+APPROVED SCOPE:        §2–§6 as frozen
+VALIDATION BUDGET:     targeted local tests through cast-slots/with-slot.sh, own CARGO_TARGET_DIR; no local
+                       full workspace run (R-LOAD-1); CI on the exact head is the gate
+ENDPOINTS:             implementation, semantic commits, push, PR, CI repair — authorised (coordinator
+                       dispatch 2026-11-27); baseline re-record of all four worlds — authorised (coordinator,
+                       2026-11-28); merge — operator only, never by this session
+NORMAL STOP:           PR READY FOR OPERATOR REVIEW, `fast` green on the exact head — DO NOT MERGE
+POST-MERGE SYNC OWNER: the coordinator (step/overall); this session owns this document's evidence
+```
 
 ## 9. Open questions (each with a recommendation)
 

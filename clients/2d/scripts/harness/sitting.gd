@@ -57,6 +57,24 @@ func step(request: Dictionary) -> String:
 			if distance < best:
 				best = distance
 				key = point
+	if wanted == "nearest-other":
+		# Seated, nothing is offered but the stand: the nearest other disclosed point of the place.
+		key = ""
+		var nearest := INF
+		var from: Vector2 = app.walker.body_plan
+		var points: Variant = MineWorldSitRule.disclosed_of(app.latest)
+		for p in (points if typeof(points) == TYPE_ARRAY else []):
+			var other := String(p.get("key", ""))
+			if other == last_point:
+				continue
+			var shape: Dictionary = app.seating.rule.pose_of(MineWorldSitRule.tags_of(app.latest), points, other)
+			if shape.is_empty():
+				continue
+			var gap := from.distance_to(app.town.to_plan(app.latest.place(),
+				{"x": shape["pelvis"].x, "y": shape["pelvis"].y}))
+			if gap < nearest:
+				nearest = gap
+				key = other
 	if key == "":
 		return "no disclosed point matches " + wanted
 	var pose: Dictionary = app.seating.rule.pose_of(MineWorldSitRule.tags_of(app.latest),
