@@ -126,20 +126,21 @@ func shots() -> void:
 	var listed: Array = SlicePlainDepiction.SHOT_SET if plain \
 		else SliceWorlds.current.viewpoints().get("farfield_shots", [])
 	for s in listed:
-		await _shot(dir, s[0], s[1], float(s[2]), float(s[3]), "S")
+		await _save_shot(dir, s[0], s[1], float(s[2]), float(s[3]), "S")
 		print("farfield shot %-22s at %s yaw %.0f pitch %.0f" % [s[0], s[1], s[2], s[3]])
 	if plain:
 		var ids := SliceFarFieldIds.new(probe.slice.far_field)
 		var undo := _id_state_on(ids)
 		for s in listed:
 			if float(s[3]) >= 0.0:
-				await _shot(dir, "%s_id" % s[0], s[1], float(s[2]), float(s[3]), "I")
+				await _save_shot(dir, "%s_id" % s[0], s[1], float(s[2]), float(s[3]), "I")
 		undo.call()
 	_teardown()
 
 
-## One regression view, saved as `<dir>/<name>.jpg`.
-func _shot(dir: String, name: String, pos: Vector3, yaw: float, pitch: float, mode: String) -> void:
+## One regression view, saved as `<dir>/<name>.jpg` (not `_shot`: `SliceLandmarkCheck`, a subclass, owns
+## that name).
+func _save_shot(dir: String, name: String, pos: Vector3, yaw: float, pitch: float, mode: String) -> void:
 	var img := await _render(pos, yaw, pitch, mode)
 	img.resize(SHOT_SAVE.x, SHOT_SAVE.y, Image.INTERPOLATE_LANCZOS)
 	img.save_jpg("%s/%s.jpg" % [dir, name], SHOT_QUALITY)

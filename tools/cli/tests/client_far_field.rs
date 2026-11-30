@@ -467,7 +467,9 @@ async fn two_d_a_chosen_far_field_closes_the_corner_shop_and_its_absence_is_refu
     .await;
     assert_eq!(status.code(), Some(3), "{}", lines.join("\n"));
     assert!(
-        lines.iter().any(|l| l.contains("FAR_FIELD_MISSING") && l.contains("corner-shop.yaml")),
+        lines
+            .iter()
+            .any(|l| l.contains("FAR_FIELD_MISSING") && l.contains("corner-shop.yaml")),
         "without --far-field the default pack has none for the Corner Shop:\n{}",
         lines.join("\n")
     );
@@ -508,7 +510,9 @@ fn three_d_a_chosen_far_field_closes_the_corner_shop_and_its_absence_is_refused(
         lines.join("\n")
     );
     assert!(
-        lines.iter().any(|l| l.starts_with("far field from the pack ")),
+        lines
+            .iter()
+            .any(|l| l.starts_with("far field from the pack ")),
         "the far field was read from the chosen pack:\n{}",
         lines.join("\n")
     );
@@ -516,8 +520,18 @@ fn three_d_a_chosen_far_field_closes_the_corner_shop_and_its_absence_is_refused(
     judge(&lines, "farfield", 8, "[farfield] VP-plain-1");
 
     let output = Command::new(godot2d::godot())
-        .args(["--headless", "--path", CLIENT_3D, "res://scenes/slice.tscn", "--"])
-        .args(["--slice-drive", "--settings=none", "--world-key=corner-shop"])
+        .args([
+            "--headless",
+            "--path",
+            CLIENT_3D,
+            "res://scenes/slice.tscn",
+            "--",
+        ])
+        .args([
+            "--slice-drive",
+            "--settings=none",
+            "--world-key=corner-shop",
+        ])
         .output()
         .expect("godot runs");
     let printed = String::from_utf8_lossy(&output.stdout).into_owned();

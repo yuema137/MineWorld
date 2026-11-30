@@ -165,11 +165,7 @@ pub fn choose(request: &Request<'_>, roots: &PackRoots) -> Result<(), String> {
     println!(
         "wrote {} and {}: the {} setting ({place}) around world key {id}; open the clients with \
          --world-key={id} --far-field={} (2D) or {} (3D)",
-        written[0],
-        written[1],
-        setting.name,
-        written[0],
-        written[1],
+        written[0], written[1], setting.name, written[0], written[1],
     );
     println!(
         "  reach      {} (not checked against the world: judge its extremes in the clients)",

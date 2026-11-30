@@ -191,7 +191,11 @@ fn the_launchers_resolve_a_relative_far_field_and_refuse_a_missing_one() {
         let run = |far_field: &str| {
             std::process::Command::new("bash")
                 .arg(repository.join(launcher))
-                .args(["--server=127.0.0.1:9", "--invite=x", "--world-key=corner-shop"])
+                .args([
+                    "--server=127.0.0.1:9",
+                    "--invite=x",
+                    "--world-key=corner-shop",
+                ])
                 .arg(format!("--far-field={far_field}"))
                 .current_dir(&root)
                 .env("GODOT", &godot)
@@ -199,7 +203,12 @@ fn the_launchers_resolve_a_relative_far_field_and_refuse_a_missing_one() {
                 .expect("the launcher runs")
         };
         let missing = run("nowhere/2D");
-        assert_eq!(missing.status.code(), Some(2), "{launcher}: {}", stderr(&missing));
+        assert_eq!(
+            missing.status.code(),
+            Some(2),
+            "{launcher}: {}",
+            stderr(&missing)
+        );
         assert!(
             stderr(&missing).contains(&format!("{launcher}: --far-field: no directory /"))
                 && stderr(&missing).contains("/nowhere/2D"),
@@ -223,7 +232,11 @@ fn the_launchers_resolve_a_relative_far_field_and_refuse_a_missing_one() {
             .lines()
             .filter_map(|line| line.strip_prefix("ARG --far-field="))
             .collect();
-        assert_eq!(passed.len(), 1, "{launcher} passes one --far-field:\n{printed}");
+        assert_eq!(
+            passed.len(),
+            1,
+            "{launcher} passes one --far-field:\n{printed}"
+        );
         assert!(
             passed[0].starts_with('/') && passed[0].ends_with("/look/2D"),
             "{launcher} passes the absolute path of look/2D: {}",
@@ -277,23 +290,51 @@ fn every_refusal_names_its_cause_and_exits_2() {
 
     // an unknown setting, listing the known ones
     refused(
-        &["far-field", path(&world), "--setting", "desert", "--into", path(&into)],
+        &[
+            "far-field",
+            path(&world),
+            "--setting",
+            "desert",
+            "--into",
+            path(&into),
+        ],
         "no setting 'desert'; the settings are: coast, lake-hills",
     );
     // a world that does not exist
     let missing = root.join("nowhere");
     refused(
-        &["far-field", path(&missing), "--setting", "coast", "--into", path(&into)],
+        &[
+            "far-field",
+            path(&missing),
+            "--setting",
+            "coast",
+            "--into",
+            path(&into),
+        ],
         "nowhere",
     );
     // nothing was written by a refusal
     assert!(!into.exists(), "a refused command writes nothing");
 
     // an existing file without --force; with it, replaced
-    let first = mineworld(&["far-field", path(&world), "--setting", "coast", "--into", path(&into)]);
+    let first = mineworld(&[
+        "far-field",
+        path(&world),
+        "--setting",
+        "coast",
+        "--into",
+        path(&into),
+    ]);
     assert!(first.status.success(), "{}", stderr(&first));
     refused(
-        &["far-field", path(&world), "--setting", "lake-hills", "--into", path(&into)],
+        &[
+            "far-field",
+            path(&world),
+            "--setting",
+            "lake-hills",
+            "--into",
+            path(&into),
+        ],
         "already exists; pass --force to replace it",
     );
     assert!(
@@ -322,7 +363,14 @@ fn every_refusal_names_its_cause_and_exits_2() {
     let renamed = root.join("other-name");
     copy(&world, &renamed);
     refused(
-        &["far-field", path(&renamed), "--setting", "coast", "--into", path(&into)],
+        &[
+            "far-field",
+            path(&renamed),
+            "--setting",
+            "coast",
+            "--into",
+            path(&into),
+        ],
         "other-name",
     );
 
@@ -333,7 +381,14 @@ fn every_refusal_names_its_cause_and_exits_2() {
         &town,
     );
     refused(
-        &["far-field", path(&town), "--setting", "coast", "--into", path(&root.join("t"))],
+        &[
+            "far-field",
+            path(&town),
+            "--setting",
+            "coast",
+            "--into",
+            path(&root.join("t")),
+        ],
         "market-town declares far-field slots; a setting cannot fill them",
     );
 }

@@ -52,8 +52,9 @@ fn drift(setting: &Value, source: &Value, name: &str) -> Option<String> {
 fn walk(setting: &Value, source: &Value, path: &str, note: &str) -> Option<String> {
     // the placeholder scope
     if path == "/scope" {
-        return (setting != &serde_json::json!({"world": "{world}"}))
-            .then(|| format!("{path}: {setting} is not the placeholder scope {{\"world\": \"{{world}}\"}}"));
+        return (setting != &serde_json::json!({"world": "{world}"})).then(|| {
+            format!("{path}: {setting} is not the placeholder scope {{\"world\": \"{{world}}\"}}")
+        });
     }
     // every slot unplaced, whatever the source's
     if let Some(slot) = path.strip_prefix("/skyline/slots/") {
@@ -132,7 +133,9 @@ fn water_apart(two_d: &Value, three_d: &Value) -> Vec<String> {
         .iter()
         .filter(|body| {
             let name = &body["name"];
-            let twin = bodies(three_d).into_iter().find(|other| &other["name"] == name);
+            let twin = bodies(three_d)
+                .into_iter()
+                .find(|other| &other["name"] == name);
             !twin.is_some_and(|twin| {
                 (0..3600).any(|tenth| {
                     let bearing = f64::from(tenth) / 10.0;
@@ -175,11 +178,15 @@ fn the_drift_check_names_every_other_difference() {
                 "footprint_m": 60, "source": "a filled slot"
             });
         }),
-        ("/scope", |field| field["scope"] = serde_json::json!({"world": "social-cafe"})),
+        ("/scope", |field| {
+            field["scope"] = serde_json::json!({"world": "social-cafe"})
+        }),
         ("/water/0/source", |field| {
             field["water"][0]["source"] = serde_json::json!("San Diego Bay; setting coast");
         }),
-        ("/skyline/seed", |field| field["skyline"]["seed"] = serde_json::json!(8)),
+        ("/skyline/seed", |field| {
+            field["skyline"]["seed"] = serde_json::json!(8)
+        }),
     ];
     for (field, mutate) in cases {
         let mut changed = ours.clone();
@@ -209,8 +216,11 @@ fn each_setting_given_a_world_is_a_valid_far_field_with_its_water_in_both_dimens
             let pack: Scratch = mineworld_test_support::scratch!("setting-pack");
             let dir = pack.join(far_field::FAR_FIELD_DIR);
             std::fs::create_dir_all(&dir).expect("a scratch pack");
-            std::fs::write(dir.join("some-world.yaml"), instantiated(field, "some-world"))
-                .expect("written");
+            std::fs::write(
+                dir.join("some-world.yaml"),
+                instantiated(field, "some-world"),
+            )
+            .expect("written");
             let checked = far_field::check_pack(&pack, &[dimension]);
             assert!(
                 matches!(&checked, Ok(keys) if keys == &["some-world".to_owned()]),
