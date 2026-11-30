@@ -307,6 +307,16 @@ pub fn bite(
     world.dispatch(&intent, at)
 }
 
+/// [`compose`]'s world with the workshop installed after inventory: what a save of a workshop town
+/// resumes into.
+pub fn compose_with_workshop() -> World {
+    let mut world = compose();
+    world
+        .install(Workshop)
+        .expect("the workshop installs after inventory");
+    world
+}
+
 /// The town of [`Town::begun`] with the workshop installed after inventory.
 pub fn begun_with_workshop() -> Town {
     let (mut town, facts) = Town::assemble();
