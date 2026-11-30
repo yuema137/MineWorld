@@ -23,6 +23,19 @@ const GROUND_PAINT := Color(0.50, 0.52, 0.46)
 const GROUND_SEGMENTS := 96
 ## Eye height of the one protected far-field viewpoint, metres (`SliceWorld`'s standing eye).
 const EYE := 1.66
+## The world-independent far-field shots (ON-c1 §4.5, re-review C1-A): four eye-level views from the
+## origin's eye, due north, east, south and west (the camera's yaw is the bearing negated), and one from
+## 40 m above the origin looking down at the ring (ART_DIRECTION: "from above as from the street"; the
+## height and pitch of Lakeside's ring aerial, `ff_l6_ring_aerial`). `--slice-farfield-shots-set=plain`
+## renders them for any world, depicted or not, so a setting and its source world are shot alike; this
+## depiction's own `farfield_shots` stay empty.
+const SHOT_SET := [
+	["ff_plain_n", Vector3(0.0, EYE, 0.0), 0.0, 2.0],
+	["ff_plain_e", Vector3(0.0, EYE, 0.0), -90.0, 2.0],
+	["ff_plain_s", Vector3(0.0, EYE, 0.0), 180.0, 2.0],
+	["ff_plain_w", Vector3(0.0, EYE, 0.0), 90.0, 2.0],
+	["ff_plain_above", Vector3(0.0, 40.0, 0.0), 0.0, -27.0],
+]
 
 var _root: Node3D = null
 ## The plain ground's mesh, which the far-field check measures (`ground_half_extent`).

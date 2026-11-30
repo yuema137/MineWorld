@@ -10,6 +10,9 @@ in its own worktree. The implementation base is `origin/main` at the start of th
 §10. Superseded lifecycles: DRAFT — FREEZE-READY revision 2 (`bba8033f`, red-team PASS with two
 non-blocking leftovers, applied in revision 3); revision 1 (`c9ea0a12`, red-team NOT-READY, findings
 F-1 … F-10 traced in §11). Merge requires the operator's explicit authorization.
+**Amendment proposed 2026-11-29 (DRAFT, not frozen):** [`pr-rl1b-root-cleanup.md`](pr-rl1b-root-cleanup.md)
+(RL1b, a 21-entry root after the operator's 2026-11-29 request). Until it is frozen this design stands as
+written.
 **Requirement (operator, 2026-11-27):** "现在这个repo顶层的文件和文件夹太多了，很杂乱，你需要好好organize"
 ("the repository's top level has too many files and folders and is messy; organize it properly").
 **Effort:** `repo-layout`, one PR. This file is the step design and the PR design at once (the skill's

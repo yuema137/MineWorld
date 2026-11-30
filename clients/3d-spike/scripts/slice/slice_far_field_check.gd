@@ -61,6 +61,8 @@ const SHOT_QUALITY := 0.85
 const SETTLED_PSNR_DB := 50.0
 const SETTLE_MAX_FRAMES := 60
 const SHOT_ATTEMPTS := 2
+## The flag that renders the world-independent shot set instead of the depiction's (ON-c1 §4.5).
+const PLAIN_SET_FLAG := "--slice-farfield-shots-set=plain"
 
 var probe: SliceProbe
 
@@ -125,14 +127,22 @@ func run() -> void:
 	print("\n%s" % ("all farfield checks pass" if fails == 0 else "%d FARFIELD CHECKS FAILED" % fails))
 
 
-## The regression views of sec.7, JPEG q85 at 960 x 540.
+## The regression views of sec.7, JPEG q85 at 960 x 540: the depiction's `farfield_shots`, under
+## shots/<world>/farfield. With `--slice-farfield-shots-set=plain` (ON-c1 §4.5, R-c1) the depiction's list
+## is ignored and the world-independent set `SlicePlainDepiction.SHOT_SET` is rendered instead, whatever
+## the world, under shots/<world>/farfield-plain, with an ID-colour frame (`ARC-290`'s flat colours) of
+## each eye-level view beside it: a setting chosen for one world and the world it came from are then shot
+## from the same eyes, so the pair compares like with like.
 func shots() -> void:
+	var plain := PLAIN_SET_FLAG in OS.get_cmdline_user_args()
 	_setup(SHOT_SIZE)
 	_cam.keep_aspect = Camera3D.KEEP_HEIGHT
 	_cam.fov = CameraRig.FOV
-	var dir := "res://shots/%s/farfield" % probe.slice.far_field.path.get_file().get_basename()
+	var dir := "res://shots/%s/%s" % [probe.slice.far_field.path.get_file().get_basename(),
+		"farfield-plain" if plain else "farfield"]
 	DirAccess.make_dir_recursive_absolute(dir)
-	var views: Array = SliceWorlds.current.viewpoints().get("farfield_shots", [])
+	var views: Array = SlicePlainDepiction.SHOT_SET if plain \
+		else SliceWorlds.current.viewpoints().get("farfield_shots", [])
 	var before_warm := _pipeline_compilations()
 	for s in views:
 		await _render(s[1], float(s[2]), float(s[3]), "S")
@@ -167,6 +177,15 @@ func shots() -> void:
 		var s: Array = views[i]
 		taken[i].save_jpg("%s/%s.jpg" % [dir, s[0]], SHOT_QUALITY)
 		print("farfield shot %-22s at %s yaw %.0f pitch %.0f" % [s[0], s[1], s[2], s[3]])
+	if plain:
+		var ids := SliceFarFieldIds.new(probe.slice.far_field)
+		var undo := _id_state_on(ids)
+		# review evidence only (no regression view is judged from them): taken once each, after every view
+		# above was drawn and settled, so the pipelines they share are already compiled
+		for s in views:
+			if float(s[3]) >= 0.0:
+				await _save_shot(dir, "%s_id" % s[0], s[1], float(s[2]), float(s[3]), "I")
+		undo.call()
 	_teardown()
 
 
@@ -189,6 +208,14 @@ func _plain_ground_check() -> int:
 	print("FAIL farfield plain-ground: half-extent %.2f x %.2f m, reach %.2f m (tolerance %d %%)"
 		% [half.x, half.y, reach, int(PLAIN_GROUND_TOL * 100)])
 	return 1
+
+
+## One review frame (the plain set's ID frames), saved as `<dir>/<name>.jpg` (not `_shot`:
+## `SliceLandmarkCheck`, a subclass, owns that name).
+func _save_shot(dir: String, name: String, pos: Vector3, yaw: float, pitch: float, mode: String) -> void:
+	var img := await _render(pos, yaw, pitch, mode)
+	img.resize(SHOT_SAVE.x, SHOT_SAVE.y, Image.INTERPOLATE_LANCZOS)
+	img.save_jpg("%s/%s.jpg" % [dir, name], SHOT_QUALITY)
 
 
 # --- rendering -----------------------------------------------------------------------------------
