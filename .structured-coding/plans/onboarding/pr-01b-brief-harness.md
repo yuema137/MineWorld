@@ -465,8 +465,8 @@ dry-run row marked DRY).
 
 ### C5 — Dry run end to end (no model)
 
-- [ ] `run.py --brief BR-1 --agent-command fake --budget 0.01` on a clean checkout produces a complete evidence folder
-      and ledger row; recorded here. Real rounds are ON-g.
+- [x] `run.py --brief BR-1 --agent-command fake --budget 0.01` on a clean checkout produces a complete evidence folder
+      and ledger row; recorded here. Real rounds are ON-g. → §9.6.
 
 ---
 
@@ -727,3 +727,32 @@ longer stripped (three tests); R3 ignoring never-entered places.
 `tools/onboarding`: clean. `pytest tools/onboarding`: 71 passed, 1 deselected (`real_godot`), 119 s; the smoke
 selection `-m "not real_binary"`: 48 passed, 24 deselected. Largest files: `run.py` 613, `checks.py` 452, `score.py`
 452, `audit.py` 448 lines.
+
+### 9.6 C5 — dry run end to end (no model), and what remains open
+
+```text
+Validation:
+  command:   run.main(--brief BR-1 --agent-command "{python} tools/onboarding/fake_agent.py {sandbox}" --budget 0.01
+             --milestone dry-on-b --auth-confirmed --no-clients --binary target/debug/mineworld
+             --out mineworld-worktrees/_evidence/onboarding/on-b-dry/br1-dry-20261129), through a scratch driver
+             that only points ROUND_LOG at on-b-dry/dry-rounds.log, so a DRY round never enters the operator's log
+  head:      fa163cdc, clean tree (the row's commit cell has no +dirty)
+  then:      record.py … --interventions 0 --reviewer-gaps agree; run.py ledger …
+  result:    verdict COMPLETE; A1 A2 A3 PASS, A4 FAIL (the fixture is a 3-person slice, not the resort), A5a PASS
+             (walk_to accepted), A5b NOT RUN (--no-clients), A5c NOT RUN (stop rule), A6 PASS, A7 2.7 s, A8 0, A9
+             PASS; no void, no stuck item
+  evidence:  prompt.txt, transcript.jsonl, agent.stderr.txt, work/, checked/ (world copy, saves, seat log),
+             summary.json (schema 2), report.md, interventions.json
+  ledger:    the DRY row in rounds.md
+  verdict:   PASS (the pipeline produced a complete evidence folder and a checkable row with no model)
+```
+
+- [x] C5 dry run.
+
+**Still open at this checkpoint** (recorded, not hidden):
+
+- **Q-OB-11 measurement:** a 365-day run of a BR-2-sized world (40 people, 10 places; `--stride 45`) is queued
+  through `with-slot.sh`; a 7-day run of it took 2.0 s on the debug build, so the linear estimate is about 105 s,
+  far under half the 7 200 s ceiling. The measured figure is added here when the slot frees.
+- **A5b on Godot (`real_godot`):** queued through `with-slot.sh`; the result is added here.
+- **Remote CI:** on the PR's exact head.
