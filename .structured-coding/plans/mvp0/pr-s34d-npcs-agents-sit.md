@@ -1001,6 +1001,62 @@ E-d2-4  after review N-1/N-2 and the merge of origin/main @ 0bd0f0d7 (f412ae2c),
   Remote CI: the `python` job is deferred on this PR (ARC-154); not run remotely.
 ```
 
+### Post-merge fix of #551 (branch `fix/rest-band-group-activity`, base `origin/main @ dc92a325`, 2026-11-30)
+
+Two regressions on main after #551 (merge 7d16d6ae), found by the CI lane (evidence:
+`/Users/yuema137/mineworld-worktrees/_scratch/ci-lane/fad/`; bisected, #594 clean):
+
+1. `tools/cli/tests/activity_length.rs` AC-FAD-1: median group activity 2 856 s, under 3 300 s (60 min before).
+2. `clients/agent/tests/test_play_sit_mcp.py` (lakeside and renamed-sit-points): the taken neighbour's offer is
+   refused `too_far_away`, not `target_unavailable`.
+
+**Bounded correction D-d1-4 — the rest band never acts for a group-activity member.**
+- Previous assumption (SD-d-3): the band acts when I am not walking and have no agenda or am at its place.
+- Evidence: with that rule the band took the consults of activity members too (they sat, sought seats and held
+  consults seated), so their talk fell and the next set-off pulled members out; activities fell below two people
+  early (AC-FAD-1 2 856 s; reproduced exactly by the mutation below).
+- Correction: `paced.rs` passes `staying = !member && (no agenda || at agenda)`, the same `in_activity` test the
+  doorway rule already uses ("never while part of an activity"). A member's consult goes to the activity's band
+  and the walking roll exactly as before S34-d1. The alternative (seat members in place without ending their
+  participation) would need a new rule inside the band; not taken. No constant, draw index, contract or
+  ownership changes. `rest.rs` module docs state the condition.
+
+**Bounded correction — the agent sit scenario reads live state.** Since residents sit, two of the scenario's
+assumptions about where people stand no longer held (`clients/agent/tests/test_play_sit_mcp.py`):
+- The agent, standing, may be nudged (`gave-way`) out of reach of the taken neighbour between its arrival and its
+  look (`too_far_away` instead of `target_unavailable`). The neighbour the second seat takes is now chosen within
+  `NEIGHBOUR_MM` (posture's default reach) of the agent's live position, nearest first; after the second seat
+  sits, the agent walks back to where it stood while the taken point is out of reach (helper `near`, at most
+  `CHOICES` walks; never toward the seated second seat, which a walk could shove — an earlier try that did so
+  stood it up); step 4 likewise walks back within reach of its own point. The `target_unavailable`,
+  `not_offered`, unmoved and unseated assertions are unchanged.
+- `server_refuses`'s third seat stands wherever the world put it. A sit point's key is its place's own (the
+  renamed variant repeats `point-NN` in every place), and the third seat was in another place (place 8, beside its
+  own free `point-02`), so the server rightly accepted its sit there: the request never named the taken point.
+  It is now asserted rejected only when the third seat perceives the taken point's occupant in its own place
+  (`posture-state` `seated { place, point }`); the no-such-key rejection (`no_supported_interaction`) is always
+  asserted, and the occupancy verdict remains the agent's, asserted above (as the docstring already said).
+
+Local evidence, Darwin/arm64, each heavy job through `cast-slots/with-slot.sh` with CAST_PRIORITY=1:
+
+```text
+cargo test --release -p mineworld-rule-controller                                PASS 98
+activity_length (3 worlds x seeds 7, 11)                                        PASS median 59 min (3 540 s)
+  social-cafe 60/60, market-town 45/32, lakeside 60/46 (min, seeds 7/11)
+  mutation: guard removed -> FAIL "AC-FAD-1: the median activity lasts 2856 s"  CAUGHT
+posture_life (AC-d-3 seating 70-100 % of samples, bobbing 0)                    PASS 7 (1 ignored)
+decisions (golden re-captured from this build's run)                            PASS 7
+ci_parity record --profile long (4 959 s) + baseline write; baseline check       PASS
+  lakeside, market-town, social-cafe moved (reason lines added); bodies-yard unchanged
+  Market Town 300-day save 99 786 752 B = 95.16 MiB (ASRB-1 bound 96 MiB)
+clients/agent full suite with real_server, before the test fix                   339 passed, 1 FAILED (renamed)
+clients/agent full suite with real_server, with the test fix                     PASS 340 passed, 1 skipped
+test_play_sit_mcp.py alone, final file                                           PASS 6 passed
+ruff check, ruff format --check, pyright (strict) on clients/agent               PASS
+cargo fmt --check; clippy -D warnings (rule-controller, cli, all targets)        PASS
+Remote CI: not yet run on this head.
+```
+
 ## 14. Operator questions (each with a recommended answer)
 
 **Ruled 2026-10-27 (operator, primary session):** every question below is answered as recommended.

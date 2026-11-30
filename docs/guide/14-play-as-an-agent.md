@@ -643,7 +643,7 @@ biography  ben "Ben Okafor" (entity [..]) in corner-shop: [..]
 An agent and people play in the same world at once. Each one holds a seat.
 
 **Do this.** While your agent plays Ben, a friend joins as Cai with the 2D client and the invite,
-as in [chapter 06](06-play-it.md#step-63--walk-around-as-ben):
+as in [chapter 06](06-play-it.md#step-64--walk-around-as-ben):
 
 <!-- guide: operator-only -->
 

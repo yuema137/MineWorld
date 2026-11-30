@@ -1,0 +1,153 @@
+[join-refusal] $ mineworld-slice --server 127.0.0.1:56126 --invite <wrong> --world-key=market-town --join-check --aniso=off --render-cost=low (limit 300 s)
+building the Godot resource cache...
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[startup] 707 ms: Preparing world settings...
+[startup] 707 ms: loading UI drawn
+[settings] platform macOS, driver metal, display headless
+[startup] 715 ms: Reading world layout...
+[slice] world market-town, drawn by SliceDataDepiction from /Users/yuema137/mineworld-worktrees/impl-sj/presentation/mineworld-default/3D/depictions/market-town.yaml
+[startup] 722 ms: Building the world...
+farfield 10816 massing boxes (57 walls or sheds under the sightline cap), 8 meshes
+models 5 of 5 place assets loaded
+station kit depot: 1308 primitive instances -> 118 meshes
+budget 355 instances ranged by screen size; widest at its range end 1.50 px; 0 over
+[startup] 8499 ms: Preparing people...
+[startup] 8564 ms: Preparing lighting...
+trial  none
+[slice] render cost low: scale x0.50, GI none, shadows, SSAO and glow off (ARC-291)
+[startup] 8567 ms: Preparing your character...
+human.gd: MW_Meshy imported roughness 0.80 metallic 0.00 specular 0.50
+[startup] 8813 ms: Preparing graphics... (the first launch can take a few minutes)
+ERROR: Not supported by this display server.
+   at: keyboard_get_label_from_physical (servers/display/display_server.cpp:1228)
+   GDScript backtrace (most recent call first):
+       [0] _set_key_cell (res://mineworld_settings/controls_tab.gd:129)
+       [1] _render_texts (res://mineworld_settings/controls_tab.gd:108)
+       [2] _init (res://mineworld_settings/controls_tab.gd:30)
+       [3] _menu (res://scripts/slice/slice_main.gd:314)
+       [4] _hud (res://scripts/slice/slice_main.gd:793)
+       [5] _ready (res://scripts/slice/slice_main.gd:118)
+       [6] _graphics_stage (res://scripts/slice/slice_main.gd:175)
+       [7] _loading_stage (res://scripts/slice/slice_main.gd:164)
+       [8] drawn (res://mineworld_loading/loading.gd:111)
+ERROR: Not supported by this display server.
+   at: keyboard_get_label_from_physical (servers/display/display_server.cpp:1228)
+   GDScript backtrace (most recent call first):
+       [0] _set_key_cell (res://mineworld_settings/controls_tab.gd:129)
+       [1] _render_texts (res://mineworld_settings/controls_tab.gd:108)
+       [2] _init (res://mineworld_settings/controls_tab.gd:30)
+       [3] _menu (res://scripts/slice/slice_main.gd:314)
+       [4] _hud (res://scripts/slice/slice_main.gd:793)
+       [5] _ready (res://scripts/slice/slice_main.gd:118)
+       [6] _graphics_stage (res://scripts/slice/slice_main.gd:175)
+       [7] _loading_stage (res://scripts/slice/slice_main.gd:164)
+       [8] drawn (res://mineworld_loading/loading.gd:111)
+ERROR: Not supported by this display server.
+   at: keyboard_get_label_from_physical (servers/display/display_server.cpp:1228)
+   GDScript backtrace (most recent call first):
+       [0] _set_key_cell (res://mineworld_settings/controls_tab.gd:129)
+       [1] _render_texts (res://mineworld_settings/controls_tab.gd:108)
+       [2] _init (res://mineworld_settings/controls_tab.gd:30)
+       [3] _menu (res://scripts/slice/slice_main.gd:314)
+       [4] _hud (res://scripts/slice/slice_main.gd:793)
+       [5] _ready (res://scripts/slice/slice_main.gd:118)
+       [6] _graphics_stage (res://scripts/slice/slice_main.gd:175)
+       [7] _loading_stage (res://scripts/slice/slice_main.gd:164)
+       [8] drawn (res://mineworld_loading/loading.gd:111)
+ERROR: Not supported by this display server.
+   at: keyboard_get_label_from_physical (servers/display/display_server.cpp:1228)
+   GDScript backtrace (most recent call first):
+       [0] _set_key_cell (res://mineworld_settings/controls_tab.gd:129)
+       [1] _render_texts (res://mineworld_settings/controls_tab.gd:108)
+       [2] _init (res://mineworld_settings/controls_tab.gd:30)
+       [3] _menu (res://scripts/slice/slice_main.gd:314)
+       [4] _hud (res://scripts/slice/slice_main.gd:793)
+       [5] _ready (res://scripts/slice/slice_main.gd:118)
+       [6] _graphics_stage (res://scripts/slice/slice_main.gd:175)
+       [7] _loading_stage (res://scripts/slice/slice_main.gd:164)
+       [8] drawn (res://mineworld_loading/loading.gd:111)
+ERROR: Not supported by this display server.
+   at: keyboard_get_label_from_physical (servers/display/display_server.cpp:1228)
+   GDScript backtrace (most recent call first):
+       [0] _set_key_cell (res://mineworld_settings/controls_tab.gd:129)
+       [1] _render_texts (res://mineworld_settings/controls_tab.gd:108)
+       [2] _init (res://mineworld_settings/controls_tab.gd:30)
+       [3] _menu (res://scripts/slice/slice_main.gd:314)
+       [4] _hud (res://scripts/slice/slice_main.gd:793)
+       [5] _ready (res://scripts/slice/slice_main.gd:118)
+       [6] _graphics_stage (res://scripts/slice/slice_main.gd:175)
+       [7] _loading_stage (res://scripts/slice/slice_main.gd:164)
+       [8] drawn (res://mineworld_loading/loading.gd:111)
+ERROR: Not supported by this display server.
+   at: keyboard_get_label_from_physical (servers/display/display_server.cpp:1228)
+   GDScript backtrace (most recent call first):
+       [0] _set_key_cell (res://mineworld_settings/controls_tab.gd:129)
+       [1] _render_texts (res://mineworld_settings/controls_tab.gd:108)
+       [2] _init (res://mineworld_settings/controls_tab.gd:30)
+       [3] _menu (res://scripts/slice/slice_main.gd:314)
+       [4] _hud (res://scripts/slice/slice_main.gd:793)
+       [5] _ready (res://scripts/slice/slice_main.gd:118)
+       [6] _graphics_stage (res://scripts/slice/slice_main.gd:175)
+       [7] _loading_stage (res://scripts/slice/slice_main.gd:164)
+       [8] drawn (res://mineworld_loading/loading.gd:111)
+ERROR: Not supported by this display server.
+   at: keyboard_get_label_from_physical (servers/display/display_server.cpp:1228)
+   GDScript backtrace (most recent call first):
+       [0] _set_key_cell (res://mineworld_settings/controls_tab.gd:129)
+       [1] _render_texts (res://mineworld_settings/controls_tab.gd:108)
+       [2] _init (res://mineworld_settings/controls_tab.gd:30)
+       [3] _menu (res://scripts/slice/slice_main.gd:314)
+       [4] _hud (res://scripts/slice/slice_main.gd:793)
+       [5] _ready (res://scripts/slice/slice_main.gd:118)
+       [6] _graphics_stage (res://scripts/slice/slice_main.gd:175)
+       [7] _loading_stage (res://scripts/slice/slice_main.gd:164)
+       [8] drawn (res://mineworld_loading/loading.gd:111)
+ERROR: Not supported by this display server.
+   at: keyboard_get_label_from_physical (servers/display/display_server.cpp:1228)
+   GDScript backtrace (most recent call first):
+       [0] _set_key_cell (res://mineworld_settings/controls_tab.gd:129)
+       [1] _render_texts (res://mineworld_settings/controls_tab.gd:108)
+       [2] _init (res://mineworld_settings/controls_tab.gd:30)
+       [3] _menu (res://scripts/slice/slice_main.gd:314)
+       [4] _hud (res://scripts/slice/slice_main.gd:793)
+       [5] _ready (res://scripts/slice/slice_main.gd:118)
+       [6] _graphics_stage (res://scripts/slice/slice_main.gd:175)
+       [7] _loading_stage (res://scripts/slice/slice_main.gd:164)
+       [8] drawn (res://mineworld_loading/loading.gd:111)
+ERROR: Not supported by this display server.
+   at: keyboard_get_label_from_physical (servers/display/display_server.cpp:1228)
+   GDScript backtrace (most recent call first):
+       [0] _set_key_cell (res://mineworld_settings/controls_tab.gd:129)
+       [1] _render_texts (res://mineworld_settings/controls_tab.gd:108)
+       [2] _init (res://mineworld_settings/controls_tab.gd:30)
+       [3] _menu (res://scripts/slice/slice_main.gd:314)
+       [4] _hud (res://scripts/slice/slice_main.gd:793)
+       [5] _ready (res://scripts/slice/slice_main.gd:118)
+       [6] _graphics_stage (res://scripts/slice/slice_main.gd:175)
+       [7] _loading_stage (res://scripts/slice/slice_main.gd:164)
+       [8] drawn (res://mineworld_loading/loading.gd:111)
+ERROR: Not supported by this display server.
+   at: keyboard_get_label_from_physical (servers/display/display_server.cpp:1228)
+   GDScript backtrace (most recent call first):
+       [0] _set_key_cell (res://mineworld_settings/controls_tab.gd:129)
+       [1] _render_texts (res://mineworld_settings/controls_tab.gd:108)
+       [2] _init (res://mineworld_settings/controls_tab.gd:30)
+       [3] _menu (res://scripts/slice/slice_main.gd:314)
+       [4] _hud (res://scripts/slice/slice_main.gd:793)
+       [5] _ready (res://scripts/slice/slice_main.gd:118)
+       [6] _graphics_stage (res://scripts/slice/slice_main.gd:175)
+       [7] _loading_stage (res://scripts/slice/slice_main.gd:164)
+       [8] drawn (res://mineworld_loading/loading.gd:111)
+[link] connecting to 127.0.0.1:56126 as visitor
+[startup] 8844 ms: connecting to 127.0.0.1:56126 as visitor
+[startup] 8845 ms: Joining the world...
+[startup] 8860 ms: client scene visible
+== SJ -- the join check ==
+
+[link] refused: unauthorized  [token ]
+[link] the server closed the connection: unauthorized
+[link] disconnected: the server closed the connection: unauthorized
+[mineworld-slice] JOIN_REFUSED: unauthorized: the server refused the join as visitor
+[mineworld-slice] JOIN_REFUSED: unauthorized: the server refused the join as visitor
+[join-refusal] join refusal: PASS (exit 3)
