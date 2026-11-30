@@ -523,9 +523,14 @@ defect recorded, §15 session 7); Lakeside re-run **PASS**.
 
 ### C8 — AC-S34-8 evidence
 - **Files:** `clients/protocol/evidence/request-3d-sit.json` and its transcript.
-- [ ] Implementation: §5.8. If S34-e's test case is not on main, this commit waits; it is not rewritten here.
-- [ ] Validation: `cargo test -p mineworld-cli --test ac13_semantic_parity` through `with-slot.sh`.
-- [ ] Review: the frame came from a real run, not from an editor.
+- [x] Implementation: §5.8. If S34-e's test case is not on main, this commit waits; it is not rewritten here. Session 9
+  (`c512b0f6`): S34-e's design (AC-e-4) puts "the 3D half and the comparison" in S34-f and left no 2D frame on main, so
+  both frames come from one recording test, `client_3d_sit_player.rs` `both_clients_ask_for_the_same_seat` (§15 session 9).
+- [x] Validation: `cargo test -p mineworld-cli --test ac13_semantic_parity` through `with-slot.sh`. Session 9: **PASS** (3,
+  incl. `a_click_and_an_e_on_a_seat_submit_the_same_sit`); planted `target: "10"` in the 3D frame: **RED**, restored.
+- [x] Review: the frame came from a real run, not from an editor. Session 9: written by the recording test from the two
+  clients' printed frames (`REQUEST` / `SIT-RECORD`), only whole numbers normalized (`godot3d::whole`) and the
+  checkout's path in the transcripts written `<repo>`.
 
 ### C9 — Docs and VIS-POSTURE
 - **Files:** `docs/ACCEPTANCE.md` (a `VIS-POSTURE` row), `docs/HUMANOID_PROFILE.md` (the sitting clips, their fit, the cached hips-over-seat), `clients/3d-spike/PRESENTATION.md` §10 (disclosed points first; the tool), `clients/3d-spike/README.md` (one line: how to sit), `docs/decisions/ARC-147.md` (dated note), `python3 -I scripts/check_decision_ids.py --write-index`.
@@ -1993,3 +1998,81 @@ through `with-slot.sh`.
 world files and `contact.json`); this branch adds `furnishings.gd` and `station/pieces.gd` to that list. The C5 test
 and the C4 test are `#[ignore]`d Godot targets not yet listed in `scripts/ci_godot.py` (as C4's was not); listing them
 is the coordinator's CI call.
+
+**2026-11-30 (session 9), merge of main, C8, CI wiring, the seat fixture; READY except D-s6-1.** Owner: Claude (Opus
+5.5), continuing on `986f9542`. Logs: `mineworld-worktrees/_scratch/s34f/s9/`.
+
+- **Merge of `origin/main` @ `37b9c4bd`** (`e429a470`; the coordinator's instruction: merge, never rebase). Two
+  conflicts. `ARC-147`: both dated notes kept, main's first. **`DEP-165`: main took the id** (psutil, CI lane). This
+  PR's CMU record is renumbered **`DEP-166`** and every reference this branch owns follows (`DEP-8`'s amendment,
+  `DEP-146`, `LICENSE.cmu-mocap.txt`, `ASSETS.md`, `human.gd`, `clip_from_bvh.py`, both clip specs' `about` text, which
+  the converter does not read, so the GLBs are unchanged, `HUMANOID_PROFILE.md`, `PIPELINE.md`, this file). Main's
+  `DEP-165` references are untouched. `check_decision_ids.py --write-index`: 275 ids, all distinct. Earlier entries
+  of this ledger that say `DEP-165` for the CMU record now read `DEP-166`: the same record.
+- **The S34-B seat fixture (`tools/cli/tests/fixtures/seat-surfaces.json`).** Session 8 reported 10 stale source pins.
+  The cause was that the branch predated #638, which re-pinned main's eight. After the merge, 2 of 23 are stale, and
+  both are files this branch changes: `slice/furnishings.gd` (it hands each bench row its disclosed sitters) and
+  `station/pieces.gd` (it places a bench row's standards and armrests clear of their measured zones). The diff
+  leaves the slats, the back and their heights as they were, so no seat moved. Both pins were refreshed by hand,
+  as #638 refreshed main's (`71524b60`; S34-e ships no regeneration tool for the pins), in `161d18f1`.
+  `client_sit_checks` (all four, ignored included): **PASS** (134.6 s), the S34-B pose case included.
+- **C8, AC-S34-8 / AC-34f-5.** `client_3d_sit_player.rs` `both_clients_ask_for_the_same_seat` serves Social Café twice,
+  fresh, the way the sitting tests serve it. On the first, the real 2D client (seat `visitor`) runs `click_sit
+  window-stools.1` and sends `walk-to`, three `walk-step`s and `sit` (S34-e's chain on `too_far_away`). On the
+  second, the real 3D client (seat `visitor`, `--slice-sit-play --sit-near=window-stools.1`) walks up to the seat,
+  looks at it and presses E, and sends `sit` with its position. The seat is `cut` for that body
+  (`SEATED window-stools.1 CUT`); the frame is the same. Each run sent one `sit` naming the point. Their
+  `semantic_core` values are equal, and `differing_fields` is `[ActorLocation]` only. The test writes
+  `request-{2d,3d}-sit.json` and `transcript-{2d,3d}-sit.log` into `clients/protocol/evidence/` with
+  `S34F_RECORD_EVIDENCE` (evidence README updated). `ac13_semantic_parity.rs` gains
+  `a_click_and_an_e_on_a_seat_submit_the_same_sit` over those files: **PASS**. With `target: "10"` planted in the 3D
+  frame it is **RED** ("actor, action type, target and payload"); restored. The first recording run found a probe
+  defect, not a client one: on a `cut` seat the near case counted the frame whose observation stood the player as
+  movement before standing (0.467 m, the seat's depth, because `adopt_server_position` puts the body back at the
+  point in that frame). The probe now stops measuring in that frame (`c512b0f6`).
+- **CI wiring** (`f7c516c9`). `scripts/ci_godot.py` `GODOT_TESTS` gains `client_3d_sit_observer` (AC-34f-1) and
+  `client_3d_sit_player` (AC-34f-2/3, AC-S34-8). Both are run by the clients layer (`ci_layer.py --list clients`:
+  `ci_godot.py tests`) and sharded by weight. Local weights are 103 s and 199 s; `client_sit_checks` goes 15 → 135 s,
+  since `seat_measure_check` already runs inside it, so that check was always in a listed target. `--self-test`: PASS.
+  §9's other scripted runs (`--sit-points` items 1-3 and 5) were already in `ci_layer.py`. Item 4 stays out of CI
+  until D-s6-1 is ruled.
+- **Local results, session 9** (through `with-slot.sh`; code as committed): `client_3d_sit_player` (3, ignored
+  included) **PASS** (199 s); `client_3d_sit_observer` (5) **PASS** (103 s); `ac13_semantic_parity` **PASS**;
+  `client_sit_checks` **PASS**; `ci_gdparse clients/3d-spike` **PASS** (161 scripts); `cargo clippy -p mineworld-cli
+  --tests -D warnings` **PASS**; `cargo fmt --check` **PASS**; `check_doc_headings.py` PASS. Remote CI: not consulted.
+  No server, contract, System or `clients/shared/sitting/` change (`git diff origin/main --stat` over `systems/`,
+  `contracts/`, `kernel/`, `server/`, `clients/shared/sitting/`: empty).
+
+**READY FOR REVIEW except D-s6-1** (summary at session 9's head).
+
+| AC | Evidence | Status |
+| --- | --- | --- |
+| AC-34f-1 other people sit and stand | `client_3d_sit_observer`: Social Café street bench and Lakeside pier, `SIT_DOWN`/`SAT`/`STAND_UP`/`STOOD` in order (sessions 8, 9) | PASS |
+| AC-34f-2 the player sits by E, stands by moving | `client_3d_sit_player`, Social Café and Market Town: drawn seated only once disclosed, eye at the head bone, 0.000 m moved before standing (sessions 8, 9) | PASS |
+| AC-34f-3 taken seat and far seat | same runs: one `sit`, `rejected target_unavailable` shown; far seat `walk-to` then `sit` | PASS |
+| AC-34f-4 `--seat` gate | items 1-3 and 5 plus the seated-feet row PASS on Social Café, Market Town and Lakeside, all in CI. The depiction tool is tested on a seeded moved-bench variant (C6). Item 4 (no clipping over the played clips) is built but not in CI | PASS for items 1-3 and 5; **item 4 pending D-s6-1**; the probe over the generated variant: NOT RUN |
+| AC-34f-5 (AC-S34-8) | `ac13_semantic_parity` over the two real frames (session 9) | PASS |
+| AC-34f-6 joint limits | 22 bodies 20 pass / 24 cut / 0 miss; sweeps 1-5 PASS; CC-13 in CI (session 7) | PASS |
+| AC-34f-7 VIS-POSTURE | operator test list, `docs/ACCEPTANCE.md` §7 | the operator's hand check (milestone) |
+| AC-34f-8 provenance | sit GLBs, sidecars and `stand_lib.glb` rebuilt byte-equal; no `_sit_clip` | PASS |
+
+Open: the C1, C2, C3, C5, C7 and C9 Review items are self-reviewed; independent red-team review is pending, and the
+coordinator arranges it. A milestone CI run on the exact head is the coordinator's (lane brief rule 11).
+
+**Known limitations.**
+- Café chairs and `table-2.2` are `cut` (placed in one frame) until S34-f2.
+- Bodies whose clips would bend the hip past 120°, and bodies that reach the floor from neither take, are `cut` on
+  those seats.
+- The server still offers `cut` seats (S34-g).
+- On a 0.45 m bench a short body on the stool take perches with its chin up. That is the take's own posture.
+- The no-clipping gate's remaining findings (calves on the seat's front edge, the chest on the backrest, feet on end
+  standards) are D-s6-1's classes.
+
+**Follow-ups.**
+- S34-f2: chair motion (pull out, sit, tuck in) with its own contact gate.
+- S34-g: the server offers only seats the client can draw animated, or says why.
+- The short-body take: the stool set only near its take's seat height, with short bodies `cut` on the chair set.
+  This is a D-s4-1 rule change and the coordinator's call (session 7 proposal).
+- The stool take's chin-up.
+- S34-c3: sit points in the station halls.
+- After D-s6-1: item 4 into CI.
