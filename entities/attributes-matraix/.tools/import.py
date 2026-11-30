@@ -219,14 +219,29 @@ class Plan:
         return result
 
     def _mask(self) -> list[tuple[str, str]]:
+        """The default mask, derived from the overlay's candidates by its rule (F-h1-2): every source of a mapped
+        built-in, then every other candidate whose reader line names two or more reader codes, in candidate
+        order. The codes are those written in each `why` — a hand-reviewed proxy for how many consumers read
+        the dimension, not a count of call sites."""
         masks = self.overlay["masks"]
-        entries = masks.get(masks["default"], [])
+        candidates = masks["candidates"]
+        self._check_candidates(candidates, masks["default"])
+        sources = {view["from"] for view in self.overlay.get("mapping", {}).values()}
+        entries = [
+            (identifier, why)
+            for identifier, why in candidates
+            if identifier in sources or len(why.split(": ", 1)[0].split(", ")) >= 2
+        ]
         if len(entries) > masks["cap"]:
             raise ImportRefused(
                 f"MaskOverCap: {masks['default']} names {len(entries)}; the cap is {masks['cap']}"
             )
+        return entries
+
+    def _check_candidates(self, candidates: list, name: str) -> None:
+        masks = {"default": name}
         seen = set()
-        for identifier, why in entries:
+        for identifier, why in candidates:
             self.known(identifier, f"mask {masks['default']}")
             if identifier in seen:
                 raise ImportRefused(
@@ -241,7 +256,6 @@ class Plan:
             ]
             if not text.strip() or unknown:
                 raise ImportRefused(f"NotAReaderLine: {identifier}: {why!r}")
-        return entries
 
     def _readers(self) -> tuple[dict[str, list[str]], dict[str, int]]:
         """Each masked dimension's reader facets (none for a private one, §5.4) and the rank of the first of

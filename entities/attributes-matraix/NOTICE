@@ -34,13 +34,16 @@ Converted, not committed: the synthesis graph
 persona/synthesis/graph/full_dag.json at the commit above (24,770,474 bytes, SHA-256
 849dc5e6f2289db87a4d363948f32d0e1db9e9205d3d8a1b52e4ac4e77fedbfd, version v4.4_developer_extension) is
 not committed (Q-S30h-9). .tools/import.py --graph reads it, verifies that digest, and writes only its
-world-level node priors, rounded to millionths, as populations/matraix-world-priors.yaml; the overlay
-records that file's digest, and `import.py --check` verifies it. Upstream derived those priors from
+world-level node priors, rounded to millionths, as populations/matraix-world-priors.yaml (mask `all`)
+and populations/matraix-core-100-priors.yaml (the default mask); the overlay records both files'
+digests, and `import.py --check` verifies them. Upstream derived those priors from
 calibration sources with their own terms, credited here: ACS PUMS 2024 1-year and BLS OEWS May 2025
 (U.S. federal works, public domain); O*NET 30.3, World Bank WDI, Glottolog and UN WPP 2024 (CC BY;
 UN WPP under CC BY 3.0 IGO); Unicode CLDR (Unicode License); the Stack Overflow Developer Survey 2025
 (ODbL 1.0); GSS 1972-2024, Pew NPORS 2025, Pew RLS 2023-2024 and WVS Wave 7 v6.0 (their terms of use).
 The priors are a demo convenience (status `authored`); no reference world names them.
+The two populations/ files are therefore derived data: they carry the terms of the sources above as
+well as upstream's MIT licence, and are not MIT alone.
 
 Not imported
 ------------

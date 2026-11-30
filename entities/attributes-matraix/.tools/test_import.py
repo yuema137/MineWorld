@@ -179,8 +179,7 @@ class OverlayTest(PlantedCase):
     """§§5.4–5.7 and Appendices A, B: what the overlay adds, and each refusal by name."""
 
     def mask(self) -> list[list[str]]:
-        masks = self.planted.overlay["masks"]
-        return masks[masks["default"]]
+        return self.planted.overlay["masks"]["candidates"]
 
     def test_an_excluded_dimension_named_by_the_mask_is_refused(self) -> None:
         schema = json.loads((tool.PACK / tool.SCHEMA).read_text(encoding="utf-8"))
@@ -199,7 +198,7 @@ class OverlayTest(PlantedCase):
         self.assertTrue(self.refusal().startswith("UnknownDimension"))
 
     def test_a_mask_over_its_cap_is_refused(self) -> None:
-        self.planted.overlay["masks"]["cap"] = len(self.mask()) - 1
+        self.planted.overlay["masks"]["cap"] = 37  # the rule selects 38
         self.assertTrue(self.refusal().startswith("MaskOverCap"))
 
     def test_a_mask_entry_without_a_reader_line_is_refused(self) -> None:
@@ -216,18 +215,63 @@ class OverlayTest(PlantedCase):
         self.planted.overlay["levels"]["lstyle_caffeine"] = ["none", "low", "high"]
         self.assertTrue(self.refusal().startswith("LevelOrderMismatch"))
 
-    def test_the_default_mask_follows_its_selection_rule(self) -> None:
-        """F-h1-2 (the operator, 2026-11-28): every mapping source, then every dimension read by two or more
-        readers — so the holder's own block fits in 16 KiB."""
-        masks = self.planted.overlay["masks"]
-        entries = masks[masks["default"]]
+    def test_the_default_mask_is_derived_from_the_candidates_by_its_rule(self) -> None:
+        """F-h1-2 (the operator, 2026-11-28): of the 98 candidates (Appendix A), every mapping source, then
+        every other candidate with two or more reader codes; the rest stay in `all`."""
+        candidates = self.mask()
+        self.assertEqual(len(candidates), 98)
         sources = {view["from"] for view in self.planted.overlay["mapping"].values()}
-        named = {identifier for identifier, _ in entries}
-        self.assertLessEqual(sources, named)
-        for identifier, why in entries:
-            if identifier not in sources:
-                self.assertGreaterEqual(len(why.split(": ", 1)[0].split(", ")), 2, why)
-        self.assertEqual(len(entries), 38)
+        expected = [
+            identifier
+            for identifier, why in candidates
+            if identifier in sources or len(why.split(": ", 1)[0].split(", ")) >= 2
+        ]
+        text = (tool.PACK / "masks" / "matraix-core-100.yaml").read_text(
+            encoding="utf-8"
+        )
+        named = [
+            line.split("attributes-matraix.", 1)[1].split(",", 1)[0]
+            for line in text.splitlines()
+            if line.startswith("  - { id: attributes-matraix.")
+        ]
+        self.assertEqual(named, expected)
+        self.assertEqual(len(named), 38)
+
+    def test_the_candidates_and_their_reader_codes_are_the_reviewed_appendix_a(
+        self,
+    ) -> None:
+        """Red team F4: the rule counts reader codes, so a code invented in the overlay would move a dimension
+        into the mask and the regenerated pack would still agree with the rule. The candidates' ids, order and
+        codes are therefore pinned to the frozen design's Appendix A, the reviewed table; changing one is a
+        design change, reviewed there."""
+        design = (
+            HERE.parents[2] / ".structured-coding/plans/mvp0/pr-s30h-matraix-backend.md"
+        )
+        text = design.read_text(encoding="utf-8")
+        table = text.split("## Appendix A", 1)[1].split("\n## ", 1)[0]
+        reviewed = []
+        for line in table.splitlines():
+            cells = [cell.strip() for cell in line.split("|")]
+            if len(cells) == 5 and cells[1].isdigit():
+                codes = re.split(r"[:→(]", cells[3], maxsplit=1)[0].strip()
+                reviewed.append((cells[2].strip("`"), codes))
+        overlay = [
+            (identifier, why.split(": ", 1)[0].split(" (", 1)[0].strip())
+            for identifier, why in self.mask()
+        ]
+        self.assertEqual(len(reviewed), 98)
+        self.assertEqual(overlay, reviewed)
+
+    def test_promoting_a_candidate_to_two_readers_adds_it_to_the_mask(self) -> None:
+        candidates = self.mask()
+        row = next(row for row in candidates if row[0] == "gender_identity")
+        row[1] = "ME, DM: planted"
+        self.planted.generate()
+        text = (self.planted.out / "masks" / "matraix-core-100.yaml").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("attributes-matraix.gender_identity,", text)
+        self.assertEqual(text.count("  - { id: "), 39)
 
     def test_the_default_mask_names_38_kept_dimensions_with_reader_lines(self) -> None:
         text = (tool.PACK / "masks" / "matraix-core-100.yaml").read_text(

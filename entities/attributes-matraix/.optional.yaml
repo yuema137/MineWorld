@@ -27,6 +27,10 @@
       "expect": "entities/attributes-matraix/.checks/expected/counts-core-100-world.txt"
     },
     {
+      "command": ["python3", "-I", "entities/attributes-matraix/.checks/holder_bytes.py", "mineworld", "entities/attributes-matraix/.checks/core-100-world"],
+      "expect": "entities/attributes-matraix/.checks/expected/holder-bytes-core-100-world.txt"
+    },
+    {
       "command": ["mineworld", "attributes", "show", "entities/attributes-matraix/.checks/core-100-world", "--packs", "entities"],
       "expect": "entities/attributes-matraix/.checks/expected/show-core-100-world.txt"
     },
