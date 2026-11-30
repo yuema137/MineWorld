@@ -16,7 +16,7 @@ Execution contract:     .structured-coding/plans/mvp0/pr-nightlife-contract.md (
 Parent:                 operator-playable-mvp-20261123.md §§2–5 (requirements); overall.md
 Supersedes as authority: the recovered Codex drafts listed in §1.5 (evidence only, not ledgers)
 Lifecycle:              FROZEN (2026-11-27); N1 merged (#552); N2 PR #582 READY FOR OPERATOR REVIEW (2026-11-30, §12;
-                        N1-C3's packaged launcher night check deferred to P1)
+                        N1-C3 packaged night check: 2D PASS, 3D/Both deferred to the Q-LS7 gate)
 ```
 
 ## 0. Operator rulings (2026-11-27)
@@ -453,14 +453,11 @@ residents eat across a night/morning, and save/restart reproduces the hours.
          content, stated so). No source contradicts the ruled values.
 4. **Validation.** [x] scenario: a purchase before close, `shop-closed` after, breakfast after opening, at least one
    resident home → sleep → wake → work; [x] N1-I7 counts from the event log; [x] Social Café unchanged (removal
-   witness, absent hours); [x] save/reopen reproduces hours; [ ] packaged launcher night check when P1 has landed
-   (Gate2, one heavy slot, ≤ 10 min) — **INCONCLUSIVE — prerequisite P1** (launcher lane; not run).
-   **DEFERRED to P1 (2026-11-30, header "Start condition (N1)": recorded INCONCLUSIVE until P1).** Status of P1 on
-   main at 3b9e34c5: the launcher starts Market Town for the 2D mode (`tools/launch/src/config.rs`, 58f29926),
-   while 3D and Both stay on Social Café until the Q-LS7 gate (7ebe740e); P1's "non-Alice resident walks home,
-   sleeps, wakes and commutes" in a packaged run is not evidenced by the launcher lane. The packaged night check
-   is not run here; it belongs to the launcher lane's P1 completion. The unpackaged equivalents are covered:
-   N2-C4 Gate2 (2D + 3D clients, real binary, `--solo --town` Market Town, 6/6) and AC-S35-8 on the final head.
+   witness, absent hours); [x] save/reopen reproduces hours; [x] packaged launcher night check when P1 has landed
+   (Gate2, one heavy slot, ≤ 10 min) — **2D: PASS** (2026-11-30, packaged bundle of d5b25d25; §12 "Packaged 2D
+   night check"). **3D and Both: DEFERRED to the Q-LS7 gate** — the launcher keeps them on Social Café until the
+   packaged 3D Market Town timing passes (`tools/launch/src/config.rs`, 7ebe740e), so no packaged 3D Market Town
+   night exists to check; the unpackaged 3D Gate2 (N2-C4, 2/2) covers the 3D client's night.
    Evidence (local, 2026-11-27, macOS arm64): `cargo test -p mineworld-cli --test shop_hours` 3/3 PASS —
    ruled hours read back from `shop-opened`; 98 shop sales, none outside its shop's hours (hours parsed in-test
    from the fact, independent of economy's code); 29 evening sales (16:00–22:00), 15 day-1 breakfast sales
@@ -1125,6 +1122,33 @@ arm64, CAST_PRIORITY=1:
   1/7/42: asleep 03:00 1000 ‰, 14:00 0 ‰; sleep 7.13 h; TV 268 / 273 / 262 ‰; longest famished 0.2 / 0.4 / 0.4 h.
 - Stale boxes closed with their evidence (N1-C3 long records, N2-C1 long records, the independent-review boxes of
   N2-C1 … N2-C4 pointing to `_reviews/pr582.md` and `_reviews/n2-582-rereview.md`); N1-C3's packaged launcher night
-  check stays open and is marked DEFERRED to P1 with its reason. 84afe082's `advance.gd` / `host_check.gd` edits and
+  check was first marked DEFERRED to P1, then run for 2D at the coordinator's request (next section). 84afe082's `advance.gd` / `host_check.gd` edits and
   a `sleep-until` mutation are with the red team on the final head.
 - Remote CI on the final head: not recorded here (the coordinator's gate).
+
+### Packaged 2D night check (N1-C3 Gate2; coordinator, 2026-11-30)
+
+The operator will play a packaged 2D Market Town night in the MVP trial, so the packaged check runs now for 2D.
+Local, macOS arm64, one priority slot. Evidence folder: `/Users/yuema137/mineworld-worktrees/_reviews/n2-packaged-night/`.
+
+1. **Bundle.** `scripts/package.py assemble --clients 2d --no-archive` on d5b25d25 (7 min 21 s): `MineWorld-0.1.0-
+   macos-universal`, `BUNDLE.toml` commit d5b25d25, universal server `runtime/mineworld`, the shared Godot runtime
+   with `clients/mineworld-2d.pck`, `runtime/worlds/market-town`; contents and budget checks passed (the script's own).
+2. **Night, packaged.** N2-C4's 2D Gate2 (`tools/cli/tests/client_advance.rs`) pointed at the bundle by a local,
+   uncommitted harness patch (`packaged-night-harness.patch`: the bundle's server, its `runtime/worlds/market-town`,
+   and its runtime executable with `-- --client=2d --root=<runtime> --settings=none` in place of `godot --path
+   clients/2d`; nothing else changed): `--solo --town` Market Town, the day fast to 23:00 then 12×, Carol at home, the
+   admin token in the client's environment only (as the launcher hands it). **PASS 4/4** (87 s): the 2D client sleeps
+   until morning and the night runs fast; it stops the fast-forward and stays asleep; a second client makes the
+   fast-forward unavailable by name; a host killed during the advance reopens it `interrupted`. A verbose re-run of the
+   morning case shows the packaged runtime mounting `clients/mineworld-2d.pck` and drawing from the bundle's
+   `runtime/presentation`; the advance ended `woke` (server status `woke`), clock 109 875 s (an early wake before the
+   07:00 alarm, which the test admits), 4.6 s wall for the night including the client. The patch was reverted; the
+   tree is unchanged.
+3. **Launcher hand-off.** `cargo test -p mineworld-launch --test launcher -- market_town_by_default played_town`:
+   **PASS 2/2** — 2D starts Market Town by default with `--solo` when one player plays alone, and the played client
+   gets a fresh per-run admin token in its environment only (never argv, never output).
+4. **Scope of the claim.** The night runs on the packaged server, packaged 2D client and packaged world; the launcher
+   process itself is covered by (3) with a renderer stub, not driven through a whole night. The seat is Carol (the
+   Gate2 fixture); the launcher's default 2D seat is the visitor. 3D and Both remain DEFERRED to the Q-LS7 gate (line
+   455). Build caches and the bundle were deleted afterwards.
