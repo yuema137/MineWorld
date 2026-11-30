@@ -63,20 +63,17 @@ JOBS = (
     ("clients-windows", "clients"),
     ("farfield-windows", "clients"), ("speech-linux", "clients"),
     *((job, "repeat") for _, shards, _ in REPEAT_OS for job in shards),
-    # pr-s28g: the memory scale gates, 12 and 100 people for 300 days, one job per gate and OS (ARC-83 note of
-    # 2026-11-30).
-    *((f"memory-scale-{gate}-{os_name}", "memory-scale") for os_name in ("linux", "mac", "windows")
-      for gate in ("12", "100")),
+    # pr-s28g: the 12-person memory scale gate for 300 days, one job per OS (ARC-83 notes of 2026-11-30). The
+    # 100-person gate runs weekly and before every release, in WEEKLY_WORKFLOW (operator ruling 2026-11-30).
+    *((f"memory-scale-12-{os_name}", "memory-scale") for os_name in ("linux", "mac", "windows")),
 )
+WEEKLY_WORKFLOW = "weekly.yml"
+WEEKLY_JOBS = tuple(f"memory-scale-100-{os_name}" for os_name in ("linux", "mac", "windows"))
 # Reds whose cause is measured and recorded, waiting for a ruling. Each row still counts red (the night is RED
 # while one is); the summary names the explanation first and lists them under "Known reds". Remove an entry
 # when its ruling lands.
-KNOWN_REDS = {
-    "memory-scale-100-linux": (
-        "the 100-person gate does not fit 240 min on Linux: QS28g-2 puts all 100 seats in one home, absorbed by "
-        "one process (~3.3 h at ~3 500 facts/s); awaiting the operator's ruling (ARC-83 note of 2026-11-30)"
-    ),
-}
+# The 100-person gate's entry was removed when the operator ruled it weekly (2026-11-30).
+KNOWN_REDS: dict[str, str] = {}
 TREND_NIGHTS = 14
 ISSUE_TITLE = "Nightly CI is red on main"
 VERDICTS = ("PASS", "FAIL", "INCONCLUSIVE")
@@ -680,6 +677,29 @@ def self_test_workflow() -> list[tuple[str, bool]]:
          and len(needs) == len(jobs) + 1),
         ("every repeat shard of an OS is in JOBS",
          all(job in jobs for _, shards, _ in REPEAT_OS for job in shards)),
+        *self_test_weekly(keys, jobs),
+    ]
+
+
+def self_test_weekly(nightly_keys: set[str], jobs: set[str]) -> list[tuple[str, bool]]:
+    """The 100-person memory scale gate runs weekly and before every release, never nightly (operator ruling
+    2026-11-30; ARC-83 note of that date): its jobs are in WEEKLY_WORKFLOW, whose only schedule is one day a
+    week and which takes a `release` input, and in neither nightly.yml nor JOBS."""
+    text = (ROOT / ".github" / "workflows" / WEEKLY_WORKFLOW).read_text(encoding="utf-8")
+    keys = set(re.findall(r"^  ([a-z0-9-]+):\n    name: \1$", text, re.MULTILINE))
+    crons = re.findall(r'^    - cron: "([^"]+)"$', text, re.MULTILINE)
+    fields = [cron.split() for cron in crons]
+    weekly = len(fields) == 1 and len(fields[0]) == 5 and fields[0][2] == "*" and fields[0][3] == "*" and \
+        fields[0][4].isdigit() and fields[0][0].isdigit() and fields[0][1].isdigit()
+    layers = re.findall(r"^          layer: (\S+)$", text, re.MULTILINE)
+    return [
+        ("the 100-person jobs are the weekly workflow's jobs", keys == set(WEEKLY_JOBS)),
+        ("the weekly workflow is scheduled once a week, on one day", weekly),
+        ("the weekly workflow takes a `release` dispatch input",
+         re.search(r"^  workflow_dispatch:\n    inputs:\n      release:\n", text, re.MULTILINE) is not None),
+        ("every weekly job runs the memory-scale-100 layer, with 360 minutes",
+         layers == ["memory-scale-100"] * len(WEEKLY_JOBS) and text.count("    timeout-minutes: 360\n") == len(WEEKLY_JOBS)),
+        ("no 100-person job is nightly", not (set(WEEKLY_JOBS) & (nightly_keys | jobs))),
     ]
 
 
@@ -715,13 +735,20 @@ def self_test_verdicts() -> list[tuple[str, bool]]:
         needs = {"gate": {"result": "success"}, "stability-linux": {"result": "cancelled"},
                  "stability-mac": {"result": "success"}, "stability-windows": {"result": "failure"}}
         rows = {row.job: row for row in classify_jobs(needs, ["stability"], artifacts)}
-        scale = {row.job: row for row in classify_jobs({"memory-scale-100-linux": {"result": "cancelled"}},
-                                                        ["memory-scale"], artifacts)}
-        known_row, plain_row = scale["memory-scale-100-linux"], scale["memory-scale-100-mac"]
-        green = known_red(Row("memory-scale-100-linux", "memory-scale", "PASS", []))
-        text = render_report(list(scale.values()), {}, "", [], [], [], [], True)
+        cases.append(("every known red is a job of JOBS", set(KNOWN_REDS) <= {job for job, _ in JOBS}))
+        saved = dict(KNOWN_REDS)
+        KNOWN_REDS.clear()
+        KNOWN_REDS["memory-scale-12-linux"] = "a self-test explanation"
+        try:
+            scale = {row.job: row for row in classify_jobs({"memory-scale-12-linux": {"result": "cancelled"}},
+                                                            ["memory-scale"], artifacts)}
+            known_row, plain_row = scale["memory-scale-12-linux"], scale["memory-scale-12-mac"]
+            green = known_red(Row("memory-scale-12-linux", "memory-scale", "PASS", []))
+            text = render_report(list(scale.values()), {}, "", [], [], [], [], True)
+        finally:
+            KNOWN_REDS.clear()
+            KNOWN_REDS.update(saved)
         cases += [
-            ("every known red is a job of JOBS", set(KNOWN_REDS) <= {job for job, _ in JOBS}),
             ("a known red that is not green names its explanation first",
              known_row.verdict == "INCONCLUSIVE" and known_row.detail[0].startswith("known red: ")),
             ("a known red still makes the night red", red([known_row], "success")),
@@ -729,7 +756,7 @@ def self_test_verdicts() -> list[tuple[str, bool]]:
             ("a job that is not a known red carries no note",
              not any(line.startswith("known red") for line in plain_row.detail)),
             ("the summary lists the known reds",
-             "### Known reds" in text and "- **memory-scale-100-linux** (INCONCLUSIVE):" in text),
+             "### Known reds" in text and "- **memory-scale-12-linux** (INCONCLUSIVE):" in text),
         ]
         cases += [
             ("a job outside tonight's groups is skipped, not red",

@@ -154,3 +154,37 @@ with `ci_parity.py baseline`.
   that job is not green, its row's detail starts with `known red: …`, and the summary lists it under "Known reds
   (explained, awaiting a ruling; still red)". It still counts red, and the night stays RED. The entry is removed
   when the operator rules.
+
+## ARC-83 note — the 100-person memory-scale gate runs weekly and before every release (2026-11-30)
+
+- **Ruling.** Operator, 2026-11-30 ("全都同意"): the S28-g 100-person gate runs weekly and before every release,
+  not nightly. The nightly keeps the 12-person gate. This is recorded as an amendment in
+  `.structured-coding/plans/mvp0/pr-s28g-scale-gates.md` and `step-28-shared-memory.md` (S28-g row). It replaces
+  the "Open" and "Known red" items of the previous note: `KNOWN_REDS` is empty again.
+- **Measured** (dispatch 46412434902, head 518c5ee3):
+  - macOS (per-block, 3 workers): PASS. Test 12 216 s (run 3 101, absorb 7 739, rebuild 1 374; 47.7 M facts),
+    plus a 448 s build.
+  - Linux (one home) and Windows: cancelled at 240 min.
+  - Linux projection: the one-home absorb alone is about 13 500 s at the measured 3 540 facts/s, about 5.1 h of
+    job with the run, the rebuilds and the build.
+- **Workflow.** `.github/workflows/weekly.yml` ("Weekly") holds `memory-scale-100-linux`, `-mac` and `-windows`,
+  moved unchanged from the nightly except for these differences:
+  - no gate job;
+  - 360 minutes, GitHub's hosted-job limit, so the projected 5.1 h on Linux fits;
+  - artifacts named `weekly-memory-scale-100-<os>`.
+  Triggers:
+  - schedule `41 3 * * 0` (Sundays 03:41 UTC);
+  - `workflow_dispatch` with the boolean input `release` (the run-name then says "release gate");
+  - a push to `scratch/**-weekly` for pre-merge evidence, as the nightly's scratch branches do (F-13c-8).
+  Before every release, the releaser dispatches it with `release: true` and requires every job green.
+  `release.yml` is not changed here.
+- **Verdict.** Each weekly job writes `verdict-<job>.txt` (`ci_nightly.py verdict`), and the job's conclusion is
+  its layer's. The weekly has no report job and opens no issue. The nightly's issue stays the nightly's.
+- **Pinned.** `ci_nightly.py --self-test` checks:
+  - the weekly workflow's jobs are exactly the three 100-person jobs;
+  - its only schedule is one day a week;
+  - it has a `release` dispatch input;
+  - every weekly job runs the `memory-scale-100` layer with 360 minutes;
+  - no 100-person job is in `nightly.yml` or `JOBS`.
+  Planted mutations caught: a daily cron fails the schedule case; main's nightly (with the 100-person jobs)
+  fails the nightly case and the `needs` case.

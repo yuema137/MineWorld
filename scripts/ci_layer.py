@@ -195,8 +195,10 @@ LAYERS.update({
     # The memory scale gates (pr-s28g §5.5): 12 people and the tiled 100-person café, each for 300 days, through
     # the release binary (the gates set MINEWORLD_BIN to it) and the shipped memory code. `-m scale` replaces the
     # member's `addopts` expression; the timings land in artifacts/nightly/timings-memory-scale.json. One layer
-    # per gate, each its own nightly job (ARC-83 note of 2026-11-30): together, the 100-person gate outran the
-    # job after the 12-person gate failed, and pytest never printed why.
+    # per gate, each its own job (ARC-83 notes of 2026-11-30): together, the 100-person gate outran the job
+    # after the 12-person gate failed, and pytest never printed why. `memory-scale-12` runs nightly;
+    # `memory-scale-100` runs weekly and before every release (.github/workflows/weekly.yml, operator ruling
+    # 2026-11-30).
     "memory-scale-12": [
         # Every `scale` test is named by exactly one of these layers: a new one is never skipped unseen.
         ["python3", "scripts/check_scale_named.py"],
