@@ -592,7 +592,9 @@ def _sit_gates(args: argparse.Namespace) -> int:
     )
     print("\n".join(lines))
     (Path(args.out) / "verdict.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    if args.write:
+    if args.write and found:
+        print("sit-gates: a failing run is never recorded; nothing written", file=sys.stderr)
+    elif args.write:
         for path in sit_gates.write(REPO_ROOT, report, chosen, tolerances):
             print(f"sit-gates: wrote {path}")
         if args.zones:

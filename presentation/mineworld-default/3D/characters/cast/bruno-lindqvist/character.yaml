@@ -357,7 +357,7 @@
               86
             ],
             "left_hip_flexion": [
-              6.0,
+              11.1,
               8,
               112.4,
               68
@@ -365,20 +365,20 @@
             "left_hip_rotation": [
               -17.3,
               86,
-              0.2,
-              9
+              0.8,
+              10
             ],
             "left_knee_flexion": [
-              25.5,
+              29.5,
               8,
               93.5,
               86
             ],
             "leg_forward_mm": [
-              502.4,
-              11,
-              547.8,
-              37
+              514.4,
+              86,
+              550.8,
+              9
             ],
             "leg_lateral_mm": [
               252.0,
@@ -401,8 +401,8 @@
             "right_ankle_dorsiflexion": [
               -9.9,
               86,
-              3.3,
-              15
+              1.2,
+              8
             ],
             "right_foot_mm": [
               0.0,
@@ -411,25 +411,25 @@
               69
             ],
             "right_hip_abduction": [
-              0.8,
+              0.7,
               8,
               6.7,
               55
             ],
             "right_hip_flexion": [
-              7.2,
+              13.1,
               8,
               114.4,
               64
             ],
             "right_hip_rotation": [
-              -1.2,
-              16,
+              -1.3,
+              9,
               28.9,
               56
             ],
             "right_knee_flexion": [
-              27.4,
+              31.3,
               8,
               94.7,
               86
@@ -480,7 +480,7 @@
               1
             ],
             "left_hip_abduction": [
-              -0.1,
+              -0.5,
               7,
               2.1,
               88
@@ -494,7 +494,7 @@
             "left_hip_rotation": [
               -20.9,
               88,
-              0.1,
+              0.6,
               7
             ],
             "left_knee_flexion": [
@@ -540,7 +540,7 @@
               0
             ],
             "right_hip_abduction": [
-              0.7,
+              0.6,
               7,
               4.2,
               87
@@ -552,7 +552,7 @@
               87
             ],
             "right_hip_rotation": [
-              -0.6,
+              -1.1,
               7,
               24.1,
               87
@@ -758,7 +758,7 @@
             "left_hip_rotation": [
               -32.3,
               0,
-              1.1,
+              1.7,
               55
             ],
             "left_knee_flexion": [
@@ -801,10 +801,10 @@
               0.0,
               56,
               0.0,
-              54
+              55
             ],
             "right_hip_abduction": [
-              1.0,
+              0.9,
               55,
               5.7,
               31
@@ -816,7 +816,7 @@
               18
             ],
             "right_hip_rotation": [
-              0.4,
+              -0.2,
               55,
               25.6,
               31
@@ -839,7 +839,7 @@
         "height_m": 0.45,
         "reach_m": {
           "chair": 0.4884,
-          "stool": 0.4806
+          "stool": 0.4917
         },
         "seat_flexion_deg": 114.4,
         "set": "chair"
@@ -850,7 +850,7 @@
         "height_m": 0.6893,
         "reach_m": {
           "chair": 0.4884,
-          "stool": 0.4806
+          "stool": 0.4917
         },
         "unreached": true
       }

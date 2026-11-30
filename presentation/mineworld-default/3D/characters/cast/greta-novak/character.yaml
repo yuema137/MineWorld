@@ -316,7 +316,7 @@
         "height_m": 0.45,
         "reach_m": {
           "chair": 0.4379,
-          "stool": 0.4318
+          "stool": 0.4438
         },
         "unreached": true
       },
@@ -326,7 +326,7 @@
         "height_m": 0.6893,
         "reach_m": {
           "chair": 0.4379,
-          "stool": 0.4318
+          "stool": 0.4438
         },
         "unreached": true
       }

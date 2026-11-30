@@ -155,7 +155,9 @@ func _sit_once(height: float, depth: float) -> Dictionary:
 	# the body's reach on each set (`Human.seat_reach`, D-s4-1): which set the seat takes, and whether the legs reach
 	var reach := {}
 	for kind: String in Human.SIT_SETS:
-		reach[kind] = snappedf(_h.seat_reach(kind), 0.0001)
+		# to the micrometre: rounded to 0.1 mm, a reach just under a seat (erin-walsh 0.46196 m at a 0.462 m sweep seat,
+		# session 7) was recorded equal to it, and the judges' strict "below the seat" refused the client's own cut
+		reach[kind] = snappedf(_h.seat_reach(kind), 0.000001)
 	if _h.seat_unreached(height):
 		print("sit_gates: CUT seat %.3f m: the legs reach the floor from neither set (%s)" % [height, reach])
 		return {"height_m": height, "depth_m": depth, "cut": true, "unreached": true, "reach_m": reach}

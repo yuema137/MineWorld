@@ -1260,6 +1260,7 @@ func _leave_seat() -> void:
 	_seat_depth = 0.0
 	if _feet:
 		_feet.seat_share = 0.0
+		_feet.seat_advance_weight = 0.0
 	if _posture:
 		_posture.active = true
 	_ground_feet(false)
@@ -1351,6 +1352,7 @@ func _fit_seat() -> void:
 	if _inst == null or skeleton == null or _tree == null or _seat_phase in ["", "measure"]:
 		if _feet:
 			_feet.seat_share = 0.0
+			_feet.seat_advance_weight = 0.0
 		return
 	var playback := _tree.get("parameters/playback") as AnimationNodeStateMachinePlayback
 	var state := String(playback.get_current_node())
@@ -1382,10 +1384,19 @@ func _fit_seat() -> void:
 			_seat_y = _seat_surface + (_seat_over_ik if on else _seat_over_take)
 	var y_seat := _seat_y / maxf(scale.y, 0.01) - h_seat
 	var pos := Vector3(0.0, lerpf(y_stand, y_seat, blend), 0.0)
-	# fit 4 (I-34f-7 (d)): how far into the seat the body is; while above 0 the foot grounding steps a raised planted
-	# foot forward along the floor (`FootGrounding.seat_advance`)
+	# fit 4 (I-34f-7 (d)): while a seat clip plays the foot grounding steps a raised planted foot forward along the floor
+	# (`FootGrounding.seat_advance`), entering over the engine's own cross-fade into `SitDown` and leaving over the
+	# same time at the end of `StandUp` (`SEAT_XFADE_S`), so the step is never taken in one frame (D-s6 fix (3))
 	if _feet:
 		_feet.seat_share = blend
+		var w := 1.0
+		if _seat_phase == "down":
+			w = clampf(playback.get_current_play_position() / SEAT_XFADE_S, 0.0, 1.0) \
+				if state == "%s_down" % _seat_set else 0.0
+		elif _seat_phase == "up" and state == "%s_up" % _seat_set:
+			var left := playback.get_current_length() - playback.get_current_play_position()
+			w = clampf(left / SEAT_XFADE_S, 0.0, 1.0)
+		_feet.seat_advance_weight = w
 		# not where the legs reach the floor from neither set (D-s4-1, a `cut`): lowering the feet onto it there would
 		# pull the legs, and the pelvis with them, into the seat
 		_feet.seat_feet_on_floor = bool(SIT_FEET_ON_FLOOR.get(_seat_set, false)) and not seat_unreached(_seat_surface)

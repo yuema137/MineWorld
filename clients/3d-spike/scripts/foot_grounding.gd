@@ -69,6 +69,11 @@ var pose_still := true
 ## also steps forward along the floor ([method seat_advance]; S34-f SD-34f-2 fit 4, I-34f-7 (d), amended
 ## 2026-11-29): the take's seated feet, on this body's own leg proportions, reach below the floor.
 var seat_share := 0.0
+## How much of the step along the floor ([method seat_advance]) applies, 0..1: 1 while a seat clip plays, entering
+## and leaving over the engine's own cross-fade into and out of the clips (`Human._fit_seat`). Gated on `seat_share`
+## leaving 0 instead, the step came in whole in one frame: the take's raise there (24-35 mm on vera-lindgren) became an
+## 80-120 mm jump of the target, and a foot dipped 7 mm under the floor (PR S34-f D-s6 fix (3), §15 session 7).
+var seat_advance_weight := 0.0
 ## Whether the playing seat set's take rests the feet on the floor (`Human.SIT_FEET_ON_FLOOR`): then a body seated and
 ## still has its planted feet lowered onto the floor whole, not by a swing foot's clearance only.
 var seat_feet_on_floor := false
@@ -374,10 +379,11 @@ func _on_settled() -> void:
 		# the raise is shared between the shin tipping over the flat foot (ankle) and the knee rising (hip), in
 		# proportion to the two segments' lengths (S34-f fit 4, h1)
 		var advance := 0.0
-		if seat_share > 0.0 and raise > 0.0 and f["planted"]:
+		if seat_advance_weight > 0.0 and raise > 0.0 and f["planted"]:
 			var inv_w := to_world.affine_inverse()
 			var thigh := inv_w * knee - inv_w * hip
-			advance = seat_advance(thigh, raise * thigh_share(thigh.length(), (ankle - knee).length()))
+			advance = seat_advance(thigh, raise * thigh_share(thigh.length(), (ankle - knee).length())) \
+				* minf(seat_advance_weight, 1.0)
 		f["advance"] = advance
 		(_target[side] as Node3D).global_position = ankle + up_w * raise + fwd_w * advance
 		# the pole: in front of the knee in the plane the animation bends it in, so a zero raise is the animated pose

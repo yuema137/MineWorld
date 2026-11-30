@@ -357,7 +357,7 @@
               86
             ],
             "left_hip_flexion": [
-              7.6,
+              11.5,
               8,
               111.8,
               68
@@ -365,18 +365,18 @@
             "left_hip_rotation": [
               -18.3,
               86,
-              0.0,
+              0.2,
               9
             ],
             "left_knee_flexion": [
-              28.9,
+              31.1,
               8,
               93.1,
               86
             ],
             "leg_forward_mm": [
-              513.9,
-              12,
+              557.0,
+              8,
               596.5,
               38
             ],
@@ -401,7 +401,7 @@
             "right_ankle_dorsiflexion": [
               -10.8,
               86,
-              4.0,
+              1.7,
               8
             ],
             "right_foot_mm": [
@@ -411,25 +411,25 @@
               84
             ],
             "right_hip_abduction": [
-              0.7,
+              0.5,
               8,
               8.3,
               55
             ],
             "right_hip_flexion": [
-              8.0,
+              12.5,
               8,
               114.1,
               68
             ],
             "right_hip_rotation": [
-              -0.5,
-              17,
+              -0.6,
+              13,
               29.7,
               56
             ],
             "right_knee_flexion": [
-              29.2,
+              31.5,
               8,
               94.4,
               86
@@ -470,8 +470,8 @@
             "left_ankle_dorsiflexion": [
               -4.1,
               88,
-              3.0,
-              6
+              2.2,
+              5
             ],
             "left_foot_mm": [
               0.0,
@@ -480,7 +480,7 @@
               0
             ],
             "left_hip_abduction": [
-              -0.1,
+              -0.6,
               7,
               3.9,
               88
@@ -494,7 +494,7 @@
             "left_hip_rotation": [
               -21.9,
               88,
-              0.0,
+              0.1,
               7
             ],
             "left_knee_flexion": [
@@ -530,8 +530,8 @@
             "right_ankle_dorsiflexion": [
               -11.3,
               88,
-              4.1,
-              7
+              3.7,
+              0
             ],
             "right_foot_mm": [
               0.0,
@@ -540,7 +540,7 @@
               0
             ],
             "right_hip_abduction": [
-              0.6,
+              0.4,
               7,
               6.0,
               87
@@ -552,7 +552,7 @@
               87
             ],
             "right_hip_rotation": [
-              -0.4,
+              -0.5,
               7,
               24.9,
               87
@@ -758,7 +758,7 @@
             "left_hip_rotation": [
               -33.0,
               0,
-              1.0,
+              1.1,
               55
             ],
             "left_knee_flexion": [
@@ -794,17 +794,17 @@
             "right_ankle_dorsiflexion": [
               -12.4,
               0,
-              5.0,
-              55
+              4.0,
+              34
             ],
             "right_foot_mm": [
               0.0,
-              55,
+              54,
               0.0,
               56
             ],
             "right_hip_abduction": [
-              0.9,
+              0.8,
               55,
               7.2,
               31
@@ -816,7 +816,7 @@
               18
             ],
             "right_hip_rotation": [
-              0.7,
+              0.5,
               55,
               26.3,
               31
@@ -839,7 +839,7 @@
         "height_m": 0.45,
         "reach_m": {
           "chair": 0.5252,
-          "stool": 0.5174
+          "stool": 0.5338
         },
         "seat_flexion_deg": 114.1,
         "set": "chair"
@@ -850,7 +850,7 @@
         "height_m": 0.6893,
         "reach_m": {
           "chair": 0.5252,
-          "stool": 0.5174
+          "stool": 0.5338
         },
         "unreached": true
       }
