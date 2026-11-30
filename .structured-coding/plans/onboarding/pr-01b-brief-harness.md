@@ -790,3 +790,26 @@ Validation:
 - **Remote CI on `3bd0fc26`** (PR #624): `changes`, `fast` (ruff, ruff format, pyright, doc checks), `removability`,
   `test`, `test-macos`, `test-windows`: pass; the `python (<os>, python)` test layer is skipped on component PRs
   (ARC-154) and runs at the milestone.
+
+### 9.8 Post-merge defect: `mcp` outside `clients/agent` (INV-S27-9, ARC-96)
+
+**Finding.** #624 merged with `tools/onboarding/pyproject.toml` declaring `mcp` and `seat.py` importing it. The
+frozen invariant INV-S27-9 (`ARC-96`) keeps `mcp` a dependency of `clients/agent` alone, imported by its one adapter
+module. The full Python layer (run 46375455347) failed `clients/agent/tests/test_mcp_confined.py`'s
+`test_mcp_is_a_dependency_of_the_member_alone` and `test_no_file_outside_the_member_imports_mcp`. ON-b's design
+(Q-OB-10) had proposed the `mcp` client without checking that invariant; the review and the per-PR `fast` layer did
+not run the confinement test.
+
+**Fix (complies with the invariant; it is not amended).** `seat.py` now plays through `mineworld_agent`'s public
+`Player` (its package API, `from mineworld_agent import Player, PlayerConfig, JoinArgs, ObserveArgs, AttemptArgs,
+WalkToArgs, LeaveArgs, View`), the library `mineworld-agent mcp` serves for every tool, with the SDK's `Invite` as
+credential. The join, view, offer and act path is the adapter's own; only the MCP framing is not exercised, and that
+is `clients/agent`'s tests' to own. `tools/onboarding/pyproject.toml` now declares `mineworld-agent` and
+`mineworld-sdk` (both workspace), never `mcp`; `uv.lock` updated; PROTOCOL.md §5.2 (A5a) and §9, README, comments
+reworded. Branch `fix/onboarding-mcp-confined`, worktree `fix-onb-mcp`.
+
+**Validation (local, macOS, binary built at `6680dee5` + this fix):** `clients/agent/tests/test_mcp_confined.py` 4
+passed; `pytest tools/onboarding` (real_binary included, through `with-slot.sh`) 73 passed, 1 deselected (`real_godot`),
+A5a still accepting an act through `Player`; `ruff check`, `ruff format --check`, `pyright` clean. Mutations: a direct
+`import mcp` re-added to `seat.py` fails `test_no_file_outside_the_member_imports_mcp`; `mcp` re-added to the
+member's `pyproject.toml` fails `test_mcp_is_a_dependency_of_the_member_alone`. Both killed.
