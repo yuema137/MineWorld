@@ -37,6 +37,11 @@ const SHARED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/shared"
 /// runner takes minutes, not seconds (R-FF-1): with ruling (b) the hosted Linux runner (lavapipe) took
 /// 41.7 min, its import included (PR CI run 38812488057), so the limit leaves it a margin.
 const SLICE_LIMIT: Duration = Duration::from_secs(60 * 60);
+/// The 2D clear-colour capture prints a verdict line per view; this long without one is a window the OS
+/// stopped drawing, reported INCONCLUSIVE rather than left to hang (seen twice on 2026-11-30, display asleep).
+const CAPTURE_STALL: Duration = Duration::from_secs(60);
+/// The whole capture of one world, as before (`godot2d::RUN_LIMIT`).
+const CAPTURE_LIMIT: Duration = godot2d::RUN_LIMIT;
 
 fn repository(relative: &str) -> PathBuf {
     Path::new(REPOSITORY).join(relative)
@@ -315,8 +320,9 @@ async fn two_d_clear_colour_is_never_visible() {
             &["--drive=farfield", &key],
             &["--always-on-top", "--resolution", "1600x900"],
         )
-        .finish()
-        .await;
+        .finish_or_stall(CAPTURE_STALL, CAPTURE_LIMIT)
+        .await
+        .unwrap_or_else(|inconclusive| panic!("{world}: {inconclusive}"));
         assert!(
             status.success() && passed(&lines),
             "{world}: the drive did not pass:\n{}",
@@ -516,6 +522,8 @@ fn three_d_a_chosen_far_field_closes_the_corner_shop_and_its_absence_is_refused(
     );
     // the plain depiction's one viewpoint (VP-plain-1) × 8 azimuths, below; above too in land sectors
     judge(&lines, "farfield", 8, "[farfield] VP-plain-1");
+    // FF-PLAIN-GROUND (ON-c1b): the plain ground ends at the far field's reach; its verdict line is present
+    judge(&lines, "farfield", 1, "[farfield] plain-ground ");
 
     let output = Command::new(godot2d::godot())
         .args([
