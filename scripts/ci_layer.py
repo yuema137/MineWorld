@@ -393,6 +393,11 @@ CAST_DIRECTOR_CHECK = [
 # lint or type error blocks a merge like a Rust one. The `python` layers keep them too, so that they are
 # also judged on Windows and macOS, where `fast` does not run (D-P3-11, AP-12).
 LAYERS["fast"] += PYTHON_STATIC
+# INV-S27-9 (ARC-96): `mcp` is clients/agent's alone. Its confinement test is a static scan of every
+# pyproject.toml and .py file in the repository (a few seconds, no binary, no network), so it runs in `fast`
+# on every pull request: a manifest or an import anywhere that brings `mcp` in is caught whatever the impact
+# selection chose (#631, ON-b).
+LAYERS["fast"].append(["uv", "run", "--locked", "pytest", "clients/agent/tests/test_mcp_confined.py"])
 # The `python` layer's test commands, each with the area (a path, scripts/ci_impact.py PYTHON_AREAS) it
 # tests. A pull request's impact selection runs only its areas' commands (`python --areas A,B`); a full run
 # runs them all, in this order.
