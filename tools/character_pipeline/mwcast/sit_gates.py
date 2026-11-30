@@ -380,8 +380,22 @@ ZONE_KEYS = {
 }
 
 
+ZONE_SIDES = {
+    "arm_left_mm": "arm_left_m",
+    "arm_right_mm": "arm_right_m",
+    "leg_left_mm": "leg_left_m",
+    "leg_right_mm": "leg_right_m",
+    "leg_forward_mm": "leg_forward_m",
+}
+# The held pose only (coordinator decision 2026-11-30, D-s4-2 (a)): a seat furnishing is kept clear of where the
+# hands and feet rest while seated, the seated loop. The transitions' sweep (SitDown, StandUp) is judged where it
+# meets drawn furniture by the no-clipping gate over the played clips (S34-f §5.7 item 4), not by these zones.
+ZONE_CLIP = "SitIdle"
+
+
 def zones(report: Mapping[str, object]) -> list[dict[str, object]]:
-    """Per seat height of a `--zones` run: the most of each zone measure over the bodies and clips."""
+    """Per seat height of a `--zones` run: the most of each zone measure over the bodies, in the seated loop
+    (`ZONE_CLIP`), with each body's own (`by_body`, per side)."""
     by_height: dict[float, dict[str, object]] = {}
     step = float(cast(float, report.get("zone_bin_m", 0.0)))
     for row in cast(list[dict[str, object]], report["bodies"]):
@@ -389,21 +403,29 @@ def zones(report: Mapping[str, object]) -> list[dict[str, object]]:
             if seat.get("cut"):
                 continue
             height = float(cast(float, seat["height_m"]))
-            entry = by_height.setdefault(height, {"height_m": height, "bodies": []})
-            for clip in cast(Mapping[str, Mapping[str, object]], seat.get("clips", {})).values():
-                for key, name in ZONE_KEYS.items():
-                    span = clip.get(key)
-                    if isinstance(span, list) and len(span) == 4:
-                        most = float(cast(list[float], span)[2]) / 1000.0
-                        entry[name] = round(max(float(cast(float, entry.get(name, 0.0))), most), 4)
-                for kind in ("arm", "leg"):
-                    bins = clip.get(f"{kind}_bins")
-                    if not isinstance(bins, Mapping) or step <= 0.0:
-                        continue
-                    into = cast(dict[str, float], entry.setdefault(f"{kind}_lateral_by_forward_m", {}))
-                    for k, mm in cast(Mapping[str, float], bins).items():
-                        edge = f"{int(k) * step:.2f}"
-                        into[edge] = round(max(into.get(edge, 0.0), float(mm) / 1000.0), 4)
+            entry = by_height.setdefault(height, {"height_m": height, "bodies": [], "by_body": {}})
+            clip = cast(Mapping[str, Mapping[str, object]], seat.get("clips", {})).get(ZONE_CLIP)
+            if clip is None:
+                continue
+            for key, name in ZONE_KEYS.items():
+                span = clip.get(key)
+                if isinstance(span, list) and len(span) == 4:
+                    most = float(cast(list[float], span)[2]) / 1000.0
+                    entry[name] = round(max(float(cast(float, entry.get(name, 0.0))), most), 4)
+            own: dict[str, object] = {"set": str(seat.get("set", ""))}
+            for key, name in ZONE_SIDES.items():
+                span = clip.get(key)
+                if isinstance(span, list) and len(span) == 4:
+                    own[name] = round(float(cast(list[float], span)[2]) / 1000.0, 4)
+            cast(dict[str, object], entry["by_body"])[str(row["id"])] = own
+            for kind in ("arm", "leg"):
+                bins = clip.get(f"{kind}_bins")
+                if not isinstance(bins, Mapping) or step <= 0.0:
+                    continue
+                into = cast(dict[str, float], entry.setdefault(f"{kind}_lateral_by_forward_m", {}))
+                for k, mm in cast(Mapping[str, float], bins).items():
+                    edge = f"{int(k) * step:.2f}"
+                    into[edge] = round(max(into.get(edge, 0.0), float(mm) / 1000.0), 4)
             cast(list[str], entry["bodies"]).append(str(row["id"]))
     return [by_height[h] for h in sorted(by_height)]
 
@@ -423,15 +445,18 @@ def write_zones(repo_root: Path, report: Mapping[str, object]) -> Path:
     doc = {
         "format": 1,
         "about": (
-            "Where the recorded sitting clips (sit_chair_lib.glb, sit_stool_lib.glb) put the hands and the "
-            "feet round a seat, per seat height: the farthest forearm, hand or finger vertex above the seat to "
-            "either side of the pelvis point (arm_lateral_m), and the farthest shin, foot or toe vertex below "
-            "the seat to either side (leg_lateral_m) and forward (leg_forward_m), over every frame of SitDown, "
-            "SitIdle and StandUp with the fit applied, on every body that plays them there. A seat furnishing's "
-            "standards and armrests are drawn outside these zones (PR S34-f, coordinator decision D-s4-2, "
+            "Where the recorded seated loop (SitIdle of sit_chair_lib.glb, sit_stool_lib.glb) puts the hands "
+            "and the feet round a seat, per seat height: the farthest forearm, hand or finger vertex above the "
+            "seat to either side of the pelvis point (arm_lateral_m), and the farthest shin, foot or toe vertex "
+            "below the seat to either side (leg_lateral_m) and forward (leg_forward_m), over every frame of the "
+            "seated loop with the fit applied, on every body that sits there (a cut pair sits in one frame and "
+            "is left out); by_body keeps each body's own per side. The transitions are judged where they meet "
+            "drawn furniture by the no-clipping gate over the played clips, not here. A seat furnishing's "
+            "standards and armrests are drawn outside these zones (PR S34-f, coordinator decisions D-s4-2, "
             "2026-11-30). The same, per band of how far forward of the pelvis point a vertex is "
             "(arm_lateral_by_forward_m, leg_lateral_by_forward_m: the band's near edge, metres, band_m wide), so a "
-            "part is kept clear only of what reaches where it stands."
+            "part is kept clear only of what reaches where it stands. The measure is checked against Godot's own "
+            "skinning and a T-pose's span (sit_gates.gd --zones-check)."
         ),
         "measured_by": (
             "tools/character_pipeline/cast.py sit-gates --zones --write (clients/3d-spike/tools/sit_gates.gd; "

@@ -114,7 +114,9 @@ func judge(probe: Node, n: NPC, at: Vector3, floor_y: float, height: float, dept
 	sk.skeleton_updated.connect(on_update)
 	RenderingServer.frame_pre_draw.connect(record)
 	if h.seat_cut(height):
-		out["fails"].append("%s: the seat is cut for this body; no clip is played (not a pass)" % label)
+		# a cut pair (the hip past its range, or legs that reach no floor; §5.4) is drawn in one frame: no clip plays,
+		# so there is nothing to judge; reported `cut`, never a pass and never a miss
+		out["cut"] = true
 		_disconnect(sk, h, record, settled, on_update)
 		return out
 	var waited := 0.0
@@ -272,7 +274,7 @@ static func _skin_data(h: Human) -> Dictionary:
 						best_b = bi[i * per + k]
 				strongest[i] = sk.get_bone_name(bind_bone[best_b])
 			surfaces.append({"v": read["v"], "bi": bi, "bw": bw, "per": per, "bind_bone": bind_bone,
-				"bind_pose": bind_pose, "bone": strongest})
+				"bind_pose": bind_pose, "bone": strongest, "mi": mi, "surface": s})
 	return {"surfaces": surfaces}
 
 

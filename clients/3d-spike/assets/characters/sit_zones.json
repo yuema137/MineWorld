@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "about": "Where the recorded sitting clips (sit_chair_lib.glb, sit_stool_lib.glb) put the hands and the feet round a seat, per seat height: the farthest forearm, hand or finger vertex above the seat to either side of the pelvis point (arm_lateral_m), and the farthest shin, foot or toe vertex below the seat to either side (leg_lateral_m) and forward (leg_forward_m), over every frame of SitDown, SitIdle and StandUp with the fit applied, on every body that plays them there. A seat furnishing's standards and armrests are drawn outside these zones (PR S34-f, coordinator decision D-s4-2, 2026-11-30). The same, per band of how far forward of the pelvis point a vertex is (arm_lateral_by_forward_m, leg_lateral_by_forward_m: the band's near edge, metres, band_m wide), so a part is kept clear only of what reaches where it stands.",
+  "about": "Where the recorded seated loop (SitIdle of sit_chair_lib.glb, sit_stool_lib.glb) puts the hands and the feet round a seat, per seat height: the farthest forearm, hand or finger vertex above the seat to either side of the pelvis point (arm_lateral_m), and the farthest shin, foot or toe vertex below the seat to either side (leg_lateral_m) and forward (leg_forward_m), over every frame of the seated loop with the fit applied, on every body that sits there (a cut pair sits in one frame and is left out); by_body keeps each body's own per side. The transitions are judged where they meet drawn furniture by the no-clipping gate over the played clips, not here. A seat furnishing's standards and armrests are drawn outside these zones (PR S34-f, coordinator decisions D-s4-2, 2026-11-30). The same, per band of how far forward of the pelvis point a vertex is (arm_lateral_by_forward_m, leg_lateral_by_forward_m: the band's near edge, metres, band_m wide), so a part is kept clear only of what reaches where it stands. The measure is checked against Godot's own skinning and a T-pose's span (sit_gates.gd --zones-check).",
   "measured_by": "tools/character_pipeline/cast.py sit-gates --zones --write (clients/3d-spike/tools/sit_gates.gd; Godot 4.7.2-stable (official))",
   "band_m": 0.05,
   "seats": [
@@ -28,54 +28,201 @@
         "otto-brandt",
         "wes-calloway"
       ],
-      "arm_lateral_m": 0.5138,
-      "leg_lateral_m": 0.548,
-      "leg_forward_m": 0.7152,
+      "by_body": {
+        "vera-lindgren": {
+          "set": "chair",
+          "arm_left_m": 0.3267,
+          "arm_right_m": 0.3716,
+          "leg_left_m": 0.1844,
+          "leg_right_m": 0.1775,
+          "leg_forward_m": 0.5954
+        },
+        "alba-ferreira": {
+          "set": "chair",
+          "arm_left_m": 0.2971,
+          "arm_right_m": 0.352,
+          "leg_left_m": 0.3154,
+          "leg_right_m": 0.3032,
+          "leg_forward_m": 0.4768
+        },
+        "alice-moreau": {
+          "set": "chair",
+          "arm_left_m": 0.2819,
+          "arm_right_m": 0.3357,
+          "leg_left_m": 0.2151,
+          "leg_right_m": 0.1891,
+          "leg_forward_m": 0.5493
+        },
+        "bob-achterberg": {
+          "set": "chair",
+          "arm_left_m": 0.3177,
+          "arm_right_m": 0.3734,
+          "leg_left_m": 0.2436,
+          "leg_right_m": 0.223,
+          "leg_forward_m": 0.5917
+        },
+        "bruno-lindqvist": {
+          "set": "chair",
+          "arm_left_m": 0.333,
+          "arm_right_m": 0.3851,
+          "leg_left_m": 0.265,
+          "leg_right_m": 0.2294,
+          "leg_forward_m": 0.5281
+        },
+        "carol-mensah": {
+          "set": "chair",
+          "arm_left_m": 0.2993,
+          "arm_right_m": 0.3503,
+          "leg_left_m": 0.2242,
+          "leg_right_m": 0.2119,
+          "leg_forward_m": 0.5167
+        },
+        "celia-okafor": {
+          "set": "chair",
+          "arm_left_m": 0.2926,
+          "arm_right_m": 0.3454,
+          "leg_left_m": 0.2107,
+          "leg_right_m": 0.1888,
+          "leg_forward_m": 0.5374
+        },
+        "dario-russo": {
+          "set": "chair",
+          "arm_left_m": 0.2906,
+          "arm_right_m": 0.3379,
+          "leg_left_m": 0.2492,
+          "leg_right_m": 0.2202,
+          "leg_forward_m": 0.5752
+        },
+        "dev-raman": {
+          "set": "chair",
+          "arm_left_m": 0.2823,
+          "arm_right_m": 0.3395,
+          "leg_left_m": 0.2502,
+          "leg_right_m": 0.227,
+          "leg_forward_m": 0.5468
+        },
+        "erin-walsh": {
+          "set": "chair",
+          "arm_left_m": 0.3064,
+          "arm_right_m": 0.3561,
+          "leg_left_m": 0.2336,
+          "leg_right_m": 0.2007,
+          "leg_forward_m": 0.5337
+        },
+        "felix-okafor": {
+          "set": "chair",
+          "arm_left_m": 0.3368,
+          "arm_right_m": 0.392,
+          "leg_left_m": 0.2684,
+          "leg_right_m": 0.2471,
+          "leg_forward_m": 0.6167
+        },
+        "finn-halvorsen": {
+          "set": "chair",
+          "arm_left_m": 0.3742,
+          "arm_right_m": 0.4233,
+          "leg_left_m": 0.2913,
+          "leg_right_m": 0.2549,
+          "leg_forward_m": 0.5414
+        },
+        "grace-liu": {
+          "set": "chair",
+          "arm_left_m": 0.2508,
+          "arm_right_m": 0.309,
+          "leg_left_m": 0.2135,
+          "leg_right_m": 0.1798,
+          "leg_forward_m": 0.5072
+        },
+        "hana-sato": {
+          "set": "stool",
+          "arm_left_m": 0.319,
+          "arm_right_m": 0.303,
+          "leg_left_m": 0.3819,
+          "leg_right_m": 0.4128,
+          "leg_forward_m": 0.4369
+        },
+        "hugo-marchetti": {
+          "set": "chair",
+          "arm_left_m": 0.3208,
+          "arm_right_m": 0.3717,
+          "leg_left_m": 0.2484,
+          "leg_right_m": 0.2305,
+          "leg_forward_m": 0.4818
+        },
+        "ines-duarte": {
+          "set": "chair",
+          "arm_left_m": 0.2836,
+          "arm_right_m": 0.3338,
+          "leg_left_m": 0.2132,
+          "leg_right_m": 0.1753,
+          "leg_forward_m": 0.5083
+        },
+        "ivan-petrov": {
+          "set": "chair",
+          "arm_left_m": 0.3162,
+          "arm_right_m": 0.3649,
+          "leg_left_m": 0.2522,
+          "leg_right_m": 0.2241,
+          "leg_forward_m": 0.5589
+        },
+        "nils-aaltonen": {
+          "set": "chair",
+          "arm_left_m": 0.3702,
+          "arm_right_m": 0.4263,
+          "leg_left_m": 0.2707,
+          "leg_right_m": 0.2499,
+          "leg_forward_m": 0.6146
+        },
+        "otto-brandt": {
+          "set": "chair",
+          "arm_left_m": 0.3444,
+          "arm_right_m": 0.3921,
+          "leg_left_m": 0.2561,
+          "leg_right_m": 0.2307,
+          "leg_forward_m": 0.5556
+        },
+        "wes-calloway": {
+          "set": "chair",
+          "arm_left_m": 0.3223,
+          "arm_right_m": 0.3815,
+          "leg_left_m": 0.2987,
+          "leg_right_m": 0.251,
+          "leg_forward_m": 0.6565
+        }
+      },
+      "arm_lateral_m": 0.4263,
+      "leg_lateral_m": 0.4128,
+      "leg_forward_m": 0.6565,
       "arm_lateral_by_forward_m": {
-        "-0.10": 0.4185,
-        "-0.05": 0.4636,
-        "0.00": 0.4865,
-        "0.05": 0.503,
-        "0.10": 0.5089,
-        "0.15": 0.5138,
-        "0.20": 0.5138,
-        "0.25": 0.5081,
-        "0.30": 0.4921,
-        "0.35": 0.4689,
-        "0.40": 0.4219,
-        "0.45": 0.4102,
-        "0.50": 0.4091,
-        "0.55": 0.3948,
-        "0.60": 0.3629,
-        "-0.15": 0.3924,
-        "0.65": 0.2773,
-        "-0.20": 0.33,
-        "-0.35": 0.2698,
-        "-0.30": 0.2952,
-        "-0.25": 0.3094
+        "-0.15": 0.3667,
+        "-0.10": 0.3741,
+        "-0.05": 0.4014,
+        "0.00": 0.426,
+        "0.05": 0.4263,
+        "0.10": 0.4168,
+        "0.15": 0.3886,
+        "0.20": 0.361,
+        "0.25": 0.363,
+        "0.30": 0.353,
+        "0.35": 0.3265,
+        "0.40": 0.305,
+        "0.45": 0.2476,
+        "-0.20": 0.3103,
+        "-0.25": 0.2907
       },
       "leg_lateral_by_forward_m": {
-        "0.15": 0.5237,
-        "0.20": 0.5474,
-        "0.25": 0.548,
-        "0.30": 0.5477,
-        "0.35": 0.5389,
-        "0.40": 0.5211,
-        "0.45": 0.5165,
-        "0.50": 0.5102,
-        "0.55": 0.4964,
-        "-0.25": 0.2971,
-        "-0.20": 0.3306,
-        "-0.15": 0.3411,
-        "-0.10": 0.352,
-        "-0.05": 0.3877,
-        "0.00": 0.4001,
-        "0.05": 0.3998,
-        "0.10": 0.4769,
-        "-0.30": 0.282,
-        "0.60": 0.4848,
-        "0.65": 0.2524,
-        "0.70": 0.2043
+        "0.25": 0.4128,
+        "0.30": 0.3794,
+        "0.35": 0.3819,
+        "0.40": 0.3781,
+        "0.45": 0.298,
+        "0.50": 0.2987,
+        "0.55": 0.293,
+        "0.15": 0.3758,
+        "0.20": 0.4113,
+        "0.60": 0.2733,
+        "0.10": 0.2259,
+        "0.65": 0.2051
       }
     }
   ]

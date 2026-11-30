@@ -15,6 +15,10 @@
 ##
 ##     godot --headless --path clients/3d-spike --fixed-fps 30 -s tools/sit_gates.gd -- \
 ##         --bodies <json> --out <dir> --seats <h:d,h:d,...> [--no-ik] [--plant-knee <deg>] [--plant-lift <m>]
+##         [--zones] [--zones-check]
+##
+## `--zones-check` checks the zone measure on known poses first (see `_zone_check`); its Godot-skinning comparison
+## needs a renderer, so run it without `--headless` (headless, `skin_err_mm` is -1: not checked).
 ##
 ## `--bodies` is `mwcast/ground.py bodies()`'s listing. `--seats`: each seat's surface height and the depth from
 ## the sit point to the pelvis point, metres. It measures and records; it decides nothing: `cast.py sit-gates`
@@ -85,11 +89,17 @@ func _run() -> void:
 		if _args.has("plant-knee") and not planted:
 			_plant_knee(float(_args["plant-knee"]))
 			planted = true
+		var check := {}
+		if _args.has("zones-check"):
+			check = await _zone_check()
+			print("sit_gates: zones-check %s %s" % [entry["id"], JSON.stringify(check)])
 		var rows: Array = []
 		for seat: Array in seats:
 			rows.append(await _sit_once(float(seat[0]), float(seat[1])))
 		_h.skeleton.skeleton_updated.disconnect(_on_updated)
 		bodies.append({"id": entry["id"], "seats": rows})
+		if not check.is_empty():
+			bodies[-1]["zone_check"] = check
 		print("sit_gates: %s %s" % [entry["id"], JSON.stringify(rows)])
 		_h.queue_free()
 		await _frames_n(2)
@@ -167,14 +177,25 @@ func _sit_once(height: float, depth: float) -> Dictionary:
 		await process_frame
 	var idle_s := (Human._sit_clips(kind)["SitIdle"] as Animation).length
 	_begin("SitIdle")
-	await _frames_n(int(ceil(idle_s * FPS)))
+	var idle_n := int(ceil(idle_s * FPS))
+	var idle_check := {}
+	if _args.has("zones-check"):
+		await _frames_n(idle_n / 2)
+		_check_out = {}
+		await _check_at("idle")
+		idle_check = _check_out["idle"]
+		idle_n -= idle_n / 2 + 1
+	await _frames_n(idle_n)
 	_begin("StandUp")
 	_h.stand(true, depth)
 	while _h.is_sitting():
 		await process_frame
 	_begin("")
-	return {"height_m": height, "depth_m": depth, "set": kind, "seat_flexion_deg": flex, "reach_m": reach,
+	var row := {"height_m": height, "depth_m": depth, "set": kind, "seat_flexion_deg": flex, "reach_m": reach,
 		"clips": _worst.duplicate(true)}
+	if not idle_check.is_empty():
+		row["zone_check"] = idle_check
+	return row
 
 
 func _begin(clip: String) -> void:
@@ -218,6 +239,8 @@ func _keep(name: String, v: float) -> void:
 
 ## Every drawn frame of a clip, after every modifier (the IK included).
 func _on_updated() -> void:
+	if _check_req != "":
+		_check_now()
 	if _clip == "":
 		return
 	_rec = _record()
@@ -274,7 +297,7 @@ func _zone_kind(bone: String) -> String:
 	return ""
 
 
-func _keep_zones() -> void:
+func _zone_picks() -> Array:
 	if _zone_skin.get("body") != _h:
 		var data := SliceClipContact._skin_data(_h)
 		var picks: Array = []
@@ -289,6 +312,15 @@ func _keep_zones() -> void:
 					kind.append(k)
 			picks.append({"s": s, "idx": idx, "kind": kind})
 		_zone_skin = {"body": _h, "picks": picks}
+	return _zone_skin["picks"]
+
+
+## This frame's skinned forearm/hand/finger (kind 0) and shin/foot/toe (kind 1) vertices as drawn, in the body's own
+## frame from its node: a flat list of [kind, lateral (signed, + the body's left: the node faces +z, so its +x is
+## the body's left), forward, height over the node], metres. The skinning is SliceClipContact's (A-4), checked
+## against Godot's own mesh in the bind pose by `--zones-check`.
+func _zone_points() -> PackedFloat32Array:
+	var out := PackedFloat32Array()
 	var sk := _h.skeleton
 	var skg := sk.global_transform
 	var basis := _h.global_transform.basis
@@ -296,10 +328,7 @@ func _keep_zones() -> void:
 	var fwd := basis.z.normalized()
 	var o := _h.global_position
 	var poses := {}
-	var arm_x := 0.0
-	var leg_x := 0.0
-	var leg_z := -INF
-	for pick: Dictionary in _zone_skin["picks"]:
+	for pick: Dictionary in _zone_picks():
 		var s: Dictionary = pick["s"]
 		var mats: Array[Transform3D] = []
 		for b in (s["bind_bone"] as Array).size():
@@ -321,19 +350,162 @@ func _keep_zones() -> void:
 				if w > 0.0:
 					p += (mats[bi[i * per + k]] * v[i]) * w
 			var rel := p - o
-			var lat := absf(rel.dot(side_axis))
-			var bin := floori(rel.dot(fwd) / ZONE_BIN_M)
-			if kind[n] == "arm" and p.y > o.y + _height:
-				arm_x = maxf(arm_x, lat)
-				_bin("arm_bins", bin, lat)
-			elif kind[n] == "leg" and p.y < o.y + _height:
-				leg_x = maxf(leg_x, lat)
-				leg_z = maxf(leg_z, rel.dot(fwd))
-				_bin("leg_bins", bin, lat)
-	_keep("arm_lateral_mm", arm_x * 1000.0)
-	_keep("leg_lateral_mm", leg_x * 1000.0)
+			out.append_array([0.0 if kind[n] == "arm" else 1.0, rel.dot(side_axis), rel.dot(fwd), rel.y])
+	return out
+
+
+## The zones of this frame. Each side is kept apart (`arm_left_mm`, `arm_right_mm`, `leg_left_mm`, `leg_right_mm`,
+## from the node, which is the pelvis point the depiction places): a take whose pelvis sits off the point's line
+## reaches farther to one side than to the other, and a furnishing on each side is kept clear of that side's reach.
+## `arm_lateral_mm` and `leg_lateral_mm` are the larger side, as before.
+func _keep_zones() -> void:
+	var pts := _zone_points()
+	var most := {"arm_left": 0.0, "arm_right": 0.0, "leg_left": 0.0, "leg_right": 0.0}
+	var leg_z := -INF
+	var j := 0
+	while j < pts.size():
+		var is_arm := pts[j] == 0.0
+		var lat := pts[j + 1]
+		var ahead := pts[j + 2]
+		var up := pts[j + 3]
+		j += 4
+		var side := "left" if lat > 0.0 else "right"
+		var bin := floori(ahead / ZONE_BIN_M)
+		if is_arm and up > _height:
+			most["arm_" + side] = maxf(most["arm_" + side], absf(lat))
+			_bin("arm_bins", bin, absf(lat))
+		elif not is_arm and up < _height:
+			most["leg_" + side] = maxf(most["leg_" + side], absf(lat))
+			leg_z = maxf(leg_z, ahead)
+			_bin("leg_bins", bin, absf(lat))
+	for k: String in most:
+		_keep(k + "_mm", most[k] * 1000.0)
+	_keep("arm_lateral_mm", maxf(most["arm_left"], most["arm_right"]) * 1000.0)
+	_keep("leg_lateral_mm", maxf(most["leg_left"], most["leg_right"]) * 1000.0)
 	if leg_z > -INF:
 		_keep("leg_forward_mm", leg_z * 1000.0)
+	var hips := _h.skeleton.find_bone("Hips")
+	if hips >= 0:
+		var hp := _h.skeleton.global_transform * _h.skeleton.get_bone_global_pose(hips).origin - _h.global_position
+		_keep("hips_lateral_mm", hp.dot(_h.global_transform.basis.x.normalized()) * 1000.0)
+
+
+## `--zones-check` (coordinator decision 2026-11-30, D-s4-2 (a)): the zone measure is checked, on every body, on poses
+## whose answer is known without it, before the seated loop's zones are trusted:
+##
+## - **Godot's own skinning.** In each checked pose the measure's skinned vertices are compared with the same vertices
+##   as Godot skins them itself (`MeshInstance3D.bake_mesh_from_current_skeleton_pose`, read in the skeleton's update,
+##   after every modifier, as the measure reads its poses); the largest distance is `skin_err_mm`.
+## - **tpose** (`A_TPose`, the arms out level): the fingertip-to-fingertip span against the body's stature
+##   (`span_over_stature`; arm span is about the stature in adults), and the skinned extent to each side against the
+##   skeleton's own joints of the same bones (`bone_*_mm`, joint centres, no skinning: the skin reaches a little past).
+## - **stand** (the standing loop, the arms down) and **idle** (the seated loop, its middle frame): the same skin and
+##   joint extents, so the seated numbers are read beside the standing ones on the same body.
+var _check_req := ""
+var _check_out := {}
+
+
+func _zone_check() -> Dictionary:
+	_check_out = {}
+	var box := AABB()
+	var first := true
+	for mi: MeshInstance3D in _h.skeleton.find_children("*", "MeshInstance3D", true, false):
+		if mi.visible and mi.mesh != null:
+			var b := mi.global_transform * mi.get_aabb()
+			box = b if first else box.merge(b)
+			first = false
+	_stature_m = box.size.y
+	_h.debug_clip("A_TPose")
+	await _frames_n(10)
+	await _check_at("tpose")
+	_h._player().stop()
+	_h._tree.active = true
+	_h._play("move", true)
+	await _frames_n(45)
+	await _check_at("stand")
+	return _check_out.duplicate(true)
+
+
+## Measure in the next skeleton update (after every modifier).
+func _check_at(name: String) -> void:
+	_check_req = name
+	while _check_req != "":
+		await process_frame
+
+
+func _check_now() -> void:
+	var row := _extents()
+	row.merge(_skin_err())
+	_check_out[_check_req] = row
+	_check_req = ""
+
+
+func _skin_err() -> Dictionary:
+	var pts := _zone_points()
+	var o := _h.global_position
+	var basis := _h.global_transform.basis
+	var worst := 0.0
+	var n := 0
+	var baked := {}
+	for pick: Dictionary in _zone_picks():
+		var s: Dictionary = pick["s"]
+		var mi := s["mi"] as MeshInstance3D
+		if not baked.has(mi):
+			# headless, the dummy renderer registers no skin and Godot cannot bake: not checked (-1)
+			var got := mi.bake_mesh_from_current_skeleton_pose()
+			if got == null:
+				return {"skin_err_mm": -1.0}
+			baked[mi] = got
+		var surf := (s["surface"] as int)
+		var godot_v: PackedVector3Array = (baked[mi] as ArrayMesh).surface_get_arrays(surf)[Mesh.ARRAY_VERTEX]
+		var xf := mi.global_transform
+		for i: int in pick["idx"]:
+			var g := xf * godot_v[i] - o
+			var drawn := Vector3(g.dot(basis.x.normalized()), g.y, g.dot(basis.z.normalized()))
+			var ours := Vector3(pts[n * 4 + 1], pts[n * 4 + 3], pts[n * 4 + 2])
+			worst = maxf(worst, ours.distance_to(drawn))
+			n += 1
+	return {"vertices": n, "skin_err_mm": snappedf(worst * 1000.0, 0.01)}
+
+
+func _extents() -> Dictionary:
+	var pts := _zone_points()
+	var skin := {"arm_left": 0.0, "arm_right": 0.0, "leg_left": 0.0, "leg_right": 0.0}
+	var j := 0
+	while j < pts.size():
+		var key := ("arm_" if pts[j] == 0.0 else "leg_") + ("left" if pts[j + 1] > 0.0 else "right")
+		skin[key] = maxf(skin[key], absf(pts[j + 1]))
+		j += 4
+	var bone := {"arm_left": 0.0, "arm_right": 0.0, "leg_left": 0.0, "leg_right": 0.0}
+	var which := {}
+	var sk := _h.skeleton
+	var side_axis := _h.global_transform.basis.x.normalized()
+	for b in sk.get_bone_count():
+		var k := _zone_kind(sk.get_bone_name(b))
+		if k == "":
+			continue
+		var p := sk.global_transform * sk.get_bone_global_pose(b).origin - _h.global_position
+		var lat := p.dot(side_axis)
+		var key := k + ("_left" if lat > 0.0 else "_right")
+		if absf(lat) > bone[key]:
+			bone[key] = absf(lat)
+			which[key] = sk.get_bone_name(b)
+	var row := {"bone_names": which}
+	for k: String in skin:
+		row[k + "_mm"] = snappedf(skin[k] * 1000.0, 0.1)
+		row["bone_" + k + "_mm"] = snappedf(bone[k] * 1000.0, 0.1)
+	row["skin_span_mm"] = snappedf((skin["arm_left"] + skin["arm_right"]) * 1000.0, 0.1)
+	row["stature_mm"] = snappedf(_stature() * 1000.0, 0.1)
+	row["span_over_stature"] = snappedf((skin["arm_left"] + skin["arm_right"]) / maxf(_stature(), 0.01), 0.001)
+	return row
+
+
+## The body's stature as drawn: its highest vertex over its lowest, skinned, standing (any surface).
+var _stature_m := 0.0
+
+
+func _stature() -> float:
+	return _stature_m
 
 
 ## X-34f-5: in the chair `SitDown`, on the clip's middle frame, the left knee turned to `deg` past full extension
