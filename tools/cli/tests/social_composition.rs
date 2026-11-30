@@ -39,7 +39,7 @@ fn without(system: &str) -> Scratch {
     without_owning(system, None)
 }
 
-/// [`without`], and with the section `system` owns removed from every person's file: a world that
+/// [`without`], and with the section `system` owns removed from every person's and place's file: a world that
 /// does not enable a section's owner refuses the section (`MODULE_SPEC.md` §4.1 rule 6).
 fn without_owning(system: &str, section: Option<&str>) -> Scratch {
     let copy = fresh(&format!("composition-without-{system}")).within("social-cafe");
@@ -59,6 +59,14 @@ fn without_owning(system: &str, section: Option<&str>) -> Scratch {
             std::fs::write(&path, kept).expect("writes");
         }
         assert_eq!(removed, 12, "every person carried a `{section}:` section");
+        // A place may carry the section too: since PDN (`ARC-363`) every place names itself under
+        // `name:`, which `naming` owns.
+        for entry in std::fs::read_dir(copy.join("places")).expect("places/ lists") {
+            let path = entry.expect("an entry").path();
+            let text = std::fs::read_to_string(&path).expect("reads");
+            let (kept, _) = strip_section(&text, section);
+            std::fs::write(&path, kept).expect("writes");
+        }
     }
     copy
 }
@@ -132,6 +140,11 @@ fn said(fact: &EventEnvelope) -> Said {
         fact.place().map(|place| place.entity_id()),
         fact.payload().payload().clone(),
     )
+}
+
+/// A fact `naming` states: a person's name, or since PDN (`ARC-363`) a place's.
+fn naming_fact(fact: &EventEnvelope) -> bool {
+    matches!(fact.event_type().as_str(), "named" | "place-named")
 }
 
 fn relationships_fact(fact: &EventEnvelope) -> bool {
@@ -301,15 +314,13 @@ fn without_naming_every_other_system_is_unchanged_but_for_the_names_people_say()
     );
     let bare = social::facts_of(&Tables::read(&save));
     assert!(
-        !bare
-            .iter()
-            .any(|fact| fact.event_type().as_str() == "named"),
-        "nobody is named in a world without naming"
+        !bare.iter().any(|fact| naming_fact(fact)),
+        "nobody and no place is named in a world without naming"
     );
 
     let others: Vec<&EventEnvelope> = full_facts
         .iter()
-        .filter(|fact| fact.event_type().as_str() != "named")
+        .filter(|fact| !naming_fact(fact))
         .collect();
     assert_eq!(
         others.len(),
