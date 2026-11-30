@@ -424,9 +424,9 @@ Each commit tracks Implementation, Validation and Review separately.
 
 ### C4 — Other people sit and stand
 - **Files:** `slice/figures.gd`, `slice/seating.gd`.
-- [ ] Implementation: SD-34f-4, including the first-seen and `cut` rules.
-- [ ] Validation: the scripted run on Social Café and on Lakeside logs walk, turn, `sit_down`, `stand_up` per AC-34f-1.
-- [ ] Review: `_process` still skips seated figures; `_leave` unseats; no position reaches the server.
+- [x] Implementation: SD-34f-4, including the first-seen and `cut` rules. The previous session's diff, committed after review (2026-11-29): `seat(id, at, yaw, height, point, depth)` walks a figure already in view to its point, turns, then plays `SitDown`; a figure first seen seated (`_fresh`), a seat without a point and `depth <= 0` (`cut`, logged `CUT`) are placed at once; `unseat` plays `StandUp` and walking resumes at `seat_settled("up")`; `SliceSeating.depth_of` reads the depth along the facing from the shared rule's `at` and pelvis.
+- [ ] Validation: the scripted run on Social Café and on Lakeside logs walk, turn, `sit_down`, `stand_up` per AC-34f-1. `ci_gdparse` PASS only; the scripted run (`--sit`) does not exist yet: NOT RUN.
+- [ ] Review: `_process` still skips seated figures; `_leave` unseats; no position reaches the server. Self-review: `_process` skips seated figures except the `approach` walk; `_leave` calls `unseat` (a seated figure leaving starts `StandUp` and is then dropped — its `seat_settled` finds no node and clears the entry); positions are drawing only. Open: a figure leaving while rising keeps playing the clip as it walks; to settle in C4's scripted run.
 
 ### C5 — The player
 - **Files:** `slice/slice_link.gd`, `slice/seating.gd`, `slice/intents.gd` (only if the chain needs a send helper), `player.gd`, `correction.gd` (suspension while seated), the HUD catalog files.

@@ -37,10 +37,20 @@ func observe(obs, figures: SliceFigures, layout: SliceLayout) -> Dictionary:
 			figures.unseat(id)
 			continue
 		var at: Vector3 = layout.to_scene(here, {"x": pose["pelvis"].x, "y": pose["pelvis"].y})
+		var point: Vector3 = layout.to_scene(here, {"x": pose["at"].x, "y": pose["at"].y})
 		# a facing as a figure's yaw, as `SliceLink` turns a disclosed facing
 		var yaw := MineWorldSpace.yaw_to_3d_radians({"yaw": pose["facing"]}) + PI
-		figures.seat(id, at, yaw, float(pose["seat_height_m"]))
+		figures.seat(id, at, yaw, float(pose["seat_height_m"]), point, depth_of(pose))
 	return seated
+
+
+## How far the pelvis sits behind the sit point's `at` along the point's facing, metres (S34-f SD-34f-4): positive
+## for a bench or a stool whose seat is behind the point, negative for a chair in front of it (Q-S34c-2), where
+## sitting down would slide through the chair's back, so the seat is taken at once (`cut`, Q-S34f-1).
+static func depth_of(pose: Dictionary) -> float:
+	var yaw := deg_to_rad(float(pose["facing"]) / 1000.0)
+	var d: Vector2 = pose["at"] - pose["pelvis"]
+	return d.dot(Vector2(sin(yaw), cos(yaw))) / 1000.0
 
 
 ## Where a person seated at `point` is drawn: { pelvis: Vector2 (mm, the place's frame), facing (mdeg),
@@ -50,5 +60,5 @@ func pose_of(tags: PackedStringArray, disclosed: Variant, point: String) -> Dict
 	var pose := rule.pose_of(tags, disclosed, point)
 	if not pose.get("depicted", false):
 		return {}
-	return {"pelvis": pose["pelvis"], "facing": pose["facing"], "seat_height_m": pose["seat_height_m"],
-		"prop": pose["prop"]}
+	return {"pelvis": pose["pelvis"], "at": pose["at"], "facing": pose["facing"],
+		"seat_height_m": pose["seat_height_m"], "prop": pose["prop"]}

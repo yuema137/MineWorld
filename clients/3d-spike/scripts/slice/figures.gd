@@ -59,35 +59,88 @@ var leaves: Array = []
 var _goal := {}
 ## id -> { node, to, door, speed } -- a person out of view, walking into a door
 var _going := {}
-## id -> { at, yaw, height } -- a person drawn seated (`SliceSeating`): held on the seat, not walked
+## id -> { at (the pelvis point), yaw, height, point (the sit point's `at`), depth, state } -- a person drawn
+## seated (`SliceSeating`): held on the seat, not walked. `state`: "approach" (walking to the point, then turning to
+## the seat's facing), "seated", or "rising" (getting up; walking resumes when the clip ends).
 var _seated := {}
+## The ids that came into view in the latest observation: a person first seen seated was seated before we looked,
+## and is drawn seated at once (SD-34f-4).
+var _fresh := {}
 
 
-## Draw `id` seated: the pelvis over `at` (the floor under it), facing `yaw`, the body's own seat on a
-## surface `height` above the floor (`Human.sit_on`). Placed, not walked: the seat is where the shared
-## sit decision put them, and the person stands within NEAR of it.
-func seat(id: String, at: Vector3, yaw: float, height: float) -> void:
+## Draw `id` seated (S34-f SD-34f-4): the pelvis over `at` (the floor under it), facing `yaw`, the body's own seat
+## on a surface `height` above the floor. A person already in view walks to the sit point `point`, turns to the
+## seat's facing and plays the recorded sitting-down clip from the point onto the seat (`Human.sit_on`, the clip's
+## own path scaled to `depth`). Placed at once instead: a person first seen seated, a seat without a point, and a
+## seat whose pelvis is not behind its point (`depth` <= 0: the slide would pass through a chair's back; `cut`,
+## Q-S34f-1).
+func seat(id: String, at: Vector3, yaw: float, height: float, point := Vector3.INF, depth := 0.0) -> void:
 	var n: NPC = nodes.get(id)
 	if n == null:
 		return
 	var was: Variant = _seated.get(id)
-	if was != null and (was["at"] as Vector3).is_equal_approx(at) and is_equal_approx(was["height"], height):
+	if was != null and was["state"] != "rising" and (was["at"] as Vector3).is_equal_approx(at) \
+			and is_equal_approx(was["height"], height):
 		return
-	_seated[id] = {"at": at, "yaw": yaw, "height": height}
-	n.global_position = at
-	n.rotation.y = yaw
-	if n.body != null:
-		n.body.sit_on(height)
+	var animate := not _fresh.has(id) and point != Vector3.INF and depth > 0.0 and n.body != null
+	_seated[id] = {"at": at, "yaw": yaw, "height": height, "point": point, "depth": depth,
+		"state": "approach" if animate else "seated"}
+	if n.body != null and not n.body.seat_settled.is_connected(_on_settled):
+		n.body.seat_settled.connect(_on_settled.bind(id))
+	if not animate:
+		if depth <= 0.0 and point != Vector3.INF:
+			print("[figures] CUT %s: seated at once (the pelvis is not behind the point)" % id)
+		n.global_position = at
+		n.rotation.y = yaw
+		if n.body != null:
+			n.body.sit_on(height)
 
 
-## Stand `id` again if it was drawn seated.
+## Stand `id` again if it was drawn seated: the recorded getting-up clip, out to the sit point, then walking
+## resumes; at once when it was seated at once or never reached the seat.
 func unseat(id: String) -> void:
 	if not _seated.has(id):
 		return
-	_seated.erase(id)
+	var s: Dictionary = _seated[id]
 	var n: NPC = nodes.get(id)
+	if s["state"] == "rising":
+		return
+	if s["state"] == "seated" and n != null and n.body != null and float(s["depth"]) > 0.0 \
+			and n.body.is_sitting() and not _fresh.has(id):
+		s["state"] = "rising"
+		print("[figures] STAND_UP %s" % id)
+		n.body.stand(true, float(s["depth"]))
+		return
+	_seated.erase(id)
 	if n != null and n.body != null:
 		n.body.stand()
+
+
+## A sitting-down or getting-up clip ended: after getting up, the node moves to where the body stands, and walking
+## resumes from there.
+func _on_settled(phase: String, offset: Vector3, id: String) -> void:
+	var n: NPC = nodes.get(id)
+	if phase == "up":
+		if n != null:
+			n.global_position += offset
+		_seated.erase(id)
+		print("[figures] STOOD %s" % id)
+	elif phase == "down":
+		print("[figures] SAT %s" % id)
+
+
+## One frame of a person walking to their sit point and turning to the seat; then sitting down.
+func _approach(id: String, n: NPC, s: Dictionary, delta: float) -> void:
+	if not _walk(n, s["point"], maxf(float(_goal[id]["speed"]) if _goal.has(id) else 0.0, Player.WALK_SPEED),
+			delta, s["yaw"]):
+		return
+	if absf(angle_difference(n.rotation.y, float(s["yaw"]))) > deg_to_rad(5.0):
+		return
+	s["state"] = "seated"
+	n.global_position = s["at"]
+	n.rotation.y = s["yaw"]
+	print("[figures] SIT_DOWN %s" % id)
+	n.body.sit_on(float(s["height"]), true, float(s["depth"]))
 
 
 ## One observation of the observer's place. `seen`: id -> { at: scene point,
@@ -96,6 +149,7 @@ func unseat(id: String) -> void:
 func observe(seen: Dictionary) -> Dictionary:
 	var now := Time.get_ticks_msec() / 1000.0
 	var arrived := []
+	_fresh.clear()
 	for id in seen:
 		var s: Dictionary = seen[id]
 		var at: Vector3 = s["at"]
@@ -108,12 +162,13 @@ func observe(seen: Dictionary) -> Dictionary:
 			_goal[id] = {"at": at, "yaw": s["yaw"], "speed": 0.0, "changed": now}
 			placements.append({"id": id, "gap": 0.0, "first": true, "at": at})
 			arrived.append(id)
+			_fresh[id] = true
 			continue
 		var label := n.get_node_or_null("Label") as Label3D
 		if label != null:
 			label.text = s["label"]
 		var gap := _flat(at - n.global_position).length()
-		if gap > PLACE_GAP:
+		if gap > PLACE_GAP and not _seated.has(id):
 			n.global_position = at
 			placements.append({"id": id, "gap": gap, "first": false, "at": at})
 		var g: Dictionary = _goal[id]
@@ -154,6 +209,8 @@ func _process(delta: float) -> void:
 		return
 	for id in nodes:
 		if _seated.has(id):
+			if _seated[id]["state"] == "approach":
+				_approach(id, nodes[id], _seated[id], delta)
 			continue
 		var g: Dictionary = _goal[id]
 		_walk(nodes[id], g["at"], g["speed"], delta, g["yaw"])
