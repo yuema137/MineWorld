@@ -77,14 +77,14 @@ def next_act(view: View, handle: str, tried: set[tuple[str, str | None]]) -> tup
     return None
 
 
-async def play(server: str, seat: str, state: Path) -> dict[str, Any]:
+async def play(server: str, seat: str, state: Path, limit: int | None = None) -> dict[str, Any]:
+    """Plays the seat. `limit` is the result cap; by default the one `mineworld-agent mcp` applies with the same
+    default configuration (`max_result_bytes`). A test passes a smaller one to show every result is checked."""
     grant = os.environ.get(GRANT)
     if not grant:
         return {"accepted": False, "error": f"no {GRANT} in the environment"}
     config = PlayerConfig(server=server, state_dir=state)
-    limit = (
-        config.max_result_bytes
-    )  # the cap `mineworld-agent mcp` applies with the same default config
+    limit = config.max_result_bytes if limit is None else limit
     started = time.monotonic()
     attempts: list[dict[str, Any]] = []
     accepted_after: float | None = None

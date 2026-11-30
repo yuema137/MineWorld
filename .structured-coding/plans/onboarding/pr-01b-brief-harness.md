@@ -822,3 +822,13 @@ result (join, observe, each act, leave). An over-cap result fails A5a, naming th
 `test_a_view_over_the_adapters_byte_cap_is_refused` takes a real view of the BR-1 fixture world, which fits the default
 cap, and shows the same view refused under a 200 B cap. Item 2 (LOW): PROTOCOL.md §5.2's A5a row is now headed
 "server and agent-library seat", and it states the size check. Branch `fix/onboarding-seat-byte-cap`.
+
+**Second round (red-team review of #632, `_reviews/632-20261130.md`).** Three mutations survived the first test.
+Fixes: (a) on the real view, a cap equal to the larger size passes and one byte less fails with both sizes named. The
+review suggested asserting at min(json, text); on one result that cap always fails, because the larger size exceeds
+it. So the smaller size's comparison is isolated instead: `test_each_half_of_the_byte_cap_refuses_on_its_own` measures
+the text as empty, then the JSON as zero, and shows each comparison refusing alone. (b) `play()` takes `limit`;
+`test_a5a_fails_naming_the_tool_whose_answer_is_over_the_cap` plays at a 64 B cap and A5a's answer names `join`.
+Mutations, each reverted: dropping the text comparison, dropping the JSON comparison, and removing `checked()` from
+`play()`'s join are all killed. Local: `pytest tools/onboarding` (real_binary) 76 passed, 1 deselected;
+`test_mcp_confined.py` 4 passed; ruff and pyright clean.
