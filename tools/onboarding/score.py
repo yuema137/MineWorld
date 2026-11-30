@@ -66,6 +66,9 @@ class Binary:
 
     path: Path
     packs: list[Path]
+    # The environment it runs under; None inherits this process's (ON rounds). A brief round's checks pass the
+    # scrubbed one (PROTOCOL.md §5.2).
+    env: dict[str, str] | None = None
 
     def run(self, *arguments: str, cwd: Path, packs: bool = True) -> tuple[int, str]:
         command = [str(self.path), *arguments]
@@ -73,9 +76,40 @@ class Binary:
             for folder in self.packs:
                 command += ["--packs", str(folder)]
         done = subprocess.run(
-            command, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace"
+            command,
+            cwd=cwd,
+            env=self.env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
         )
         return done.returncode, done.stdout + done.stderr
+
+
+# A headless run's default pace and stride (`mineworld run --help`): it consults at most stride - 1 seats per pace
+# step, and refuses a world with more seats unless `--stride` names a larger divisor of the pace (ARC-341).
+PACE_S = 900
+DEFAULT_STRIDE_S = 30
+
+
+def stride(validated: str) -> list[str]:
+    """`--stride N` for a world with too many seats for the default stride (a brief's 40 people, BRIEF.md §4): the
+    smallest divisor of the pace above the seat count. Nothing for a smaller world, so ON rounds run as before."""
+    seats = len(listed(validated, "seats"))
+    if seats < DEFAULT_STRIDE_S:
+        return []
+    wanted = next(n for n in range(seats + 1, PACE_S + 1) if PACE_S % n == 0)
+    return ["--stride", str(wanted)]
+
+
+WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+
+
+def cites(rubric: dict[str, Any], section: str) -> str:
+    """The brief line a rubric section comes from, for a miss's evidence (PROTOCOL.md §5.1)."""
+    cited = rubric.get(section, {}).get("cites")
+    return f" (brief: {cited})" if cited else ""
 
 
 def load_rubric(name: str) -> dict[str, Any]:
@@ -165,7 +199,15 @@ def score(world: Path, rubric: dict[str, Any], binary: Binary, live: bool = Fals
     result.checks.append(Check("S1", PASS if valid else FAIL, f"validate exited {code}: {last[0]}"))
 
     code, ran = binary.run(
-        "run", world.name, "--headless", "--seed", "1", "--days", str(days), cwd=cwd
+        "run",
+        world.name,
+        "--headless",
+        "--seed",
+        "1",
+        "--days",
+        str(days),
+        *stride(validated),
+        cwd=cwd,
     )
     day_lines = len(re.findall(r"^day \d+ ", ran, re.MULTILINE))
     faults = re.search(r"^faults\s+(\d+)$", ran, re.MULTILINE)
@@ -206,16 +248,27 @@ def score(world: Path, rubric: dict[str, Any], binary: Binary, live: bool = Fals
         evidence += f"; no place says {', '.join(missing)}"
     if not set_ok:
         evidence += f"; no place says any of {', '.join(setting)}"
+    if not s3:
+        evidence += cites(rubric, "places")
     result.checks.append(Check("S3", PASS if s3 else FAIL, evidence))
 
     people, seats = listed(validated, "people"), listed(validated, "seats")
-    exactly = int(rubric.get("people", {}).get("exactly", 0))
-    s4 = len(people) == exactly and sorted(people) == sorted(seats)
+    wanted_people = rubric.get("people", {})
+    if "exactly" in wanted_people:
+        exactly = int(wanted_people["exactly"])
+        s4 = len(people) == exactly and sorted(people) == sorted(seats)
+        span = f"exactly {exactly}"
+    else:
+        # A brief's "about 25" (PROTOCOL.md §5.1): a range, at least one seat, every seat a person.
+        low, high = int(wanted_people.get("min", 1)), int(wanted_people.get("max", 10**6))
+        s4 = low <= len(people) <= high and bool(seats) and set(seats) <= set(people)
+        span = f"{low}-{high}"
     result.checks.append(
         Check(
             "S4",
             PASS if s4 else FAIL,
-            f"{len(people)} people ({', '.join(people)}), seats {', '.join(seats)}",
+            f"{len(people)} people ({', '.join(people)}), seats {', '.join(seats)}; wanted {span}"
+            + cites(rubric, "people"),
         )
     )
 
@@ -234,8 +287,23 @@ def score(world: Path, rubric: dict[str, Any], binary: Binary, live: bool = Fals
             )
         )
 
-    if rubric.get("market", {}).get("weekends"):
-        result.checks.append(market(world, binary, days, validated))
+    wanted_market = rubric.get("market", {})
+    if wanted_market.get("weekends") or wanted_market.get("days"):
+        weekdays = (
+            {WEEKDAYS.index(str(day).lower()) for day in wanted_market["days"]}
+            if wanted_market.get("days")
+            else {5, 6}
+        )
+        check = market(world, binary, days, validated, weekdays)
+        if check.verdict != PASS:
+            check.evidence += cites(rubric, "market")
+        result.checks.append(check)
+    if "seats" in rubric:
+        named = [str(seat) for seat in rubric["seats"].get("lm", [])]
+        check = model(world, binary, named)
+        if check.verdict != PASS:
+            check.evidence += cites(rubric, "seats")
+        result.checks.append(check)
     if "model" in rubric:
         result.checks.append(model(world, binary, int(rubric["model"]["lm_seats"])))
         result.checks.append(
@@ -252,8 +320,12 @@ def score(world: Path, rubric: dict[str, Any], binary: Binary, live: bool = Fals
     return result
 
 
-def market(world: Path, binary: Binary, days: int, validated: str) -> Check:
-    """S5: a happening begins on every Saturday and Sunday of the run and on no weekday."""
+def market(
+    world: Path, binary: Binary, days: int, validated: str, weekdays: set[int] | None = None
+) -> Check:
+    """S5: a happening begins on every one of `weekdays` (Monday 0; by default Saturday and Sunday) of the run, and
+    on no other day."""
+    weekdays = {5, 6} if weekdays is None else weekdays
     if not has_pack(binary, world.parent, "mineworld-happenings"):
         return Check("S5", FAIL, "product gap: this build has no happenings System Pack (WE-a)")
     if "happenings" not in listed(validated, "systems"):
@@ -274,6 +346,7 @@ def market(world: Path, binary: Binary, days: int, validated: str) -> Check:
             str(days),
             "--save",
             str(save),
+            *stride(validated),
             cwd=world.parent,
         )
         if code != 0:
@@ -293,23 +366,24 @@ def market(world: Path, binary: Binary, days: int, validated: str) -> Check:
             for line in perceived.splitlines():
                 if '"event_type":"happening-began"' in line:
                     began.add(int(json.loads(line)["at"]) // 86_400)
-    weekend = {d for d in range(days) if (first + datetime.timedelta(days=d)).weekday() >= 5}
+    weekend = {d for d in range(days) if (first + datetime.timedelta(days=d)).weekday() in weekdays}
+    named = "/".join(WEEKDAYS[d] for d in sorted(weekdays))
     if began == weekend and weekend:
         return Check(
             "S5",
             PASS,
-            f"a happening began on day(s) {sorted(d + 1 for d in began)}, every weekend day",
+            f"a happening began on day(s) {sorted(d + 1 for d in began)}, every {named}",
         )
     return Check(
         "S5",
         FAIL,
-        f"happenings began on day(s) {sorted(d + 1 for d in began)}; weekend days {sorted(d + 1 for d in weekend)}",
+        f"happenings began on day(s) {sorted(d + 1 for d in began)}; {named} days {sorted(d + 1 for d in weekend)}",
     )
 
 
-def model(world: Path, binary: Binary, wanted: int) -> Check:
-    """S6: the resolved decision list puts exactly `wanted` seats on `lm`, each with a fallback, and the pack names no
-    provider, address or key."""
+def model(world: Path, binary: Binary, wanted: int | list[str]) -> Check:
+    """S6: the resolved decision list puts exactly `wanted` seats on `lm` (a count, or the named seats), each with a
+    fallback, and the pack names no provider, address or key."""
     for path in world.rglob("*"):
         if path.is_file() and path.suffix in {".yaml", ".yml", ".toml", ".json"}:
             hit = PROVIDER_PATTERN.search(path.read_text(encoding="utf-8", errors="replace"))
@@ -317,7 +391,7 @@ def model(world: Path, binary: Binary, wanted: int) -> Check:
                 return Check(
                     "S6", FAIL, f"{path.relative_to(world).as_posix()} names {hit.group(0)!r}"
                 )
-    if "lm" not in installed_models(binary, world):
+    if wanted and "lm" not in installed_models(binary, world):
         return Check("S6", FAIL, "product gap: this build installs no decision model lm (P6)")
     code, output = binary.run("decisions", world.name, "--json", cwd=world.parent)
     if code != 0:
@@ -325,7 +399,12 @@ def model(world: Path, binary: Binary, wanted: int) -> Check:
     seats = json.loads(output).get("seats", [])
     on_lm = [seat for seat in seats if seat.get("model", {}).get("id") == "lm"]
     with_fallback = [seat for seat in on_lm if seat.get("model", {}).get("fallback")]
-    ok = len(on_lm) == wanted and len(with_fallback) == wanted
+    if isinstance(wanted, list):
+        ok = sorted(str(seat.get("seat")) for seat in with_fallback) == sorted(wanted) and len(
+            on_lm
+        ) == len(wanted)
+    else:
+        ok = len(on_lm) == wanted and len(with_fallback) == wanted
     names = ", ".join(str(seat.get("seat")) for seat in on_lm) or "none"
     return Check(
         "S6", PASS if ok else FAIL, f"on lm: {names}; with a fallback: {len(with_fallback)}"
