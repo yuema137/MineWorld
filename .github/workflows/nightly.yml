@@ -416,7 +416,10 @@ jobs:
     needs: gate
     if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',optional,')
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    # `without` runs the whole workspace's tests unsharded on one runner (ARC-347's command list): measured
+    # 106 min to a failure at worldpack (run 46375059584) and over 120 min, cancelled with every test so far
+    # green (run 46395416491). 240 leaves headroom under GitHub's 360-minute job limit.
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

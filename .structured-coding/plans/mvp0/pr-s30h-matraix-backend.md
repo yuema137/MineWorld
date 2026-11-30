@@ -1209,6 +1209,14 @@ same worktree, after the previous session stopped; its uncommitted fixes were re
   `attributes` 4/4, `attributes_builtin` 8/8, `attributes_resolve` 6/6, `entity_packs` 5/5, `packs` 7/7, decisions
   6/7 (that golden only); declared checks 12/12 PASS; decision ids and doc headings PASS. AC-h1-8 is re-run on the
   merge head and stays **not PASS** until `without` is green.
+- **AC-h1-8, runs two and three (2026-11-30).** Run 46375059584 on `866250ea` (main with #613 merged in): `without`
+  failed at `worldpack/tests/data_directories.rs` after 106 min. #613 had re-captured the known-directory lists
+  without `mappings/`, which this branch adds, so the merge left a stale expectation. Fixed in `8c5b8ce9`; worldpack
+  and the cli tests #613 touched PASS locally. Run 46395416491 on `8c5b8ce9`: cancelled at the job's 120-minute
+  timeout, still inside `cargo test --workspace` (in `town_bodies`'s 300-day runs), with 164 test binaries
+  `ok` and none failed: INCONCLUSIVE. The `without` job runs the whole workspace unsharded on one runner,
+  as R-h-9 foresaw. Bounded correction to this PR's own job: `optional-linux`'s `timeout-minutes` 120 → 240,
+  with the measurements in a comment. `ci_nightly.py --self-test` and `check_ci_pins.py` PASS.
 - **Named follow-up FU-h1-1 (R-S30-3's per-seat cap PR).** Two holder-block cases are unbounded by this PR and
   belong there, by name: (a) a world offering a second locale adds labels and texts to every holder entry (about
   18.2 KB measured by the red team with one locale, over 16 KiB); (b) mask `all` (opt-in), about 271 KB. The row in
