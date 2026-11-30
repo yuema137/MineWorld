@@ -137,15 +137,27 @@ pub fn mirror_problem(english: &Outline, mirror: &Outline) -> Option<String> {
     None
 }
 
+/// The relative links of `outline` (on `page`) whose target lies under `root`, as written.
+pub fn links_into(page: &Path, outline: &Outline, root: &Path) -> Vec<String> {
+    let folder = page.parent().unwrap_or(Path::new("."));
+    outline
+        .links
+        .iter()
+        .filter(|link| !link.contains("://") && !link.starts_with("mailto:"))
+        .filter(|link| {
+            let path = link.split_once('#').map_or(link.as_str(), |(path, _)| path);
+            !path.is_empty() && normalise(&folder.join(path)).starts_with(root)
+        })
+        .cloned()
+        .collect()
+}
+
 /// §8.2 and §8.3: every relative link names an existing file, and every anchor names a heading of that file.
-/// `reference` is the generated reference folder, as an absolute normalised path. While it does not exist
-/// (`reference_present` is false) a link into it is not checked. Returns one problem per broken link.
-pub fn link_problems(
-    page: &Path,
-    outline: &Outline,
-    reference: &Path,
-    reference_present: bool,
-) -> Vec<String> {
+/// `unchecked` are absolute normalised folders a link into which is not checked, because they are absent
+/// from this checkout for a stated reason: the generated reference folder before it exists, and the 3D
+/// client in a copy without it (ARC-347, 16e D-e-3); the caller reports each. Returns one problem per
+/// broken link.
+pub fn link_problems(page: &Path, outline: &Outline, unchecked: &[PathBuf]) -> Vec<String> {
     let folder = page.parent().unwrap_or(Path::new("."));
     let mut problems = Vec::new();
     for link in &outline.links {
@@ -168,7 +180,7 @@ pub fn link_problems(
             continue;
         }
         let target = normalise(&folder.join(path));
-        if target.starts_with(reference) && !reference_present {
+        if unchecked.iter().any(|root| target.starts_with(root)) {
             continue;
         }
         if !target.is_file() {
