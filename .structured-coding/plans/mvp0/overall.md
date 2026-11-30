@@ -1239,6 +1239,73 @@ items no other PR carries, each recorded where it lives:
 
 # 7. Current position
 
+**Update 2026-11-29/30** (Claude Code primary coordinator, after the takeover of 2026-11-29
+evening; origin/main `0bd0f0d7`). This section was not updated between 2026-10-09 and this
+entry — the same lapse recorded on 2026-09-29. The work of that period is recorded in the step
+and PR designs, the operator-side decisions log `~/mineworld-demos/progress/pending-decisions.md`
+and, from 2026-11-29 evening, the tracked [`pending-decisions.md`](pending-decisions.md). The
+continuation aid is [`handoff-coordinator.md`](handoff-coordinator.md). The entries below this one
+are history and are kept as written.
+
+*Done (merged 2026-11-27 to 2026-11-30, by area; each PR's design and evidence are the detail):*
+
+- Recovery and process: #531 (Codex-period rulings, takeover record, CLAUDE.md model rule),
+  #538 (eleven design status lines corrected to frozen), #556 (CI, push and merge rulings in
+  CLAUDE.md), #539 (repository layout design RL1), #598 (`scripts/relayout.py` and the RL1
+  pre-window dry run; nothing moved), #581 (README), #614 (coordinator handoff and tracked
+  decisions log).
+- Release and CI: #529 S23 R-b, #524 S23 R-d, #534 CI P1, #546, #542/#554/#567/#590 (main
+  regressions), #563, #570 (guide cold-start check), #593 (nightly time limits), #579 (one-command
+  trial bundle), #572 (trial checklist), #573 (MoltenVK licence). Release rehearsal run
+  46233945611 at `73e0f91a`: all five bundles passed, private draft only.
+- Seats and bodies: #532 F-RC-7, #544 S34-e, #553 S34-c2 (Lakeside sit points), #557 (bodies v8),
+  #576 (walkers route round seated people, bodies v9), #589 (bench orientation, stand before
+  reseat).
+- Playable MVP: #533 S31-b2, #545 S30-j, #547 (dialogue reply timeout PR-A), #555 FE-a (kcal
+  energy reserve), #552 N1 shop hours, #564 (`begins`, worlds start at 07:00), #558/#559 (shop ask
+  during price adjustment), #566, #568 (leave on quit), #580 S30-k1 (attribute localisation), #588
+  PDN (place and door display names), #604 (host clock on restart).
+- Startup and 3D: #548 (loading screen), #549, #550 (launcher design), #561 (Market Town default,
+  `--solo`), #560, #569 (macOS Vulkan; first 3D launch 164 s → 47.5 s), #575.
+- Designs (docs only): #535 dialogue + memory, #536 nutrition, #537 nightlife, #574 onboarding,
+  #577 FE-b, #578 ON-a, #584 SD (post-MVP), #586 ON-c1, #587 FE-c, #591 ON-b, #595 S33-j amendment,
+  #596 S33-h amendment, #606 FE-d, #615 LM social layer (draft), #616 launcher hosted-backend
+  amendment (draft).
+- Tonight's operator trial (2026-11-29) ran from the #565 branch with OpenAI `gpt-5.6-luna` NPCs
+  (`trial-luna/trial/play.sh`). It found that all-LM residents freeze the town; #615 is the design
+  answer (the LM speaks, the rule keeps the routine).
+
+*MVP critical path (open):*
+
+| Item | PR | State 2026-11-29/30 |
+| --- | --- | --- |
+| Dialogue + memory formal gate | #565 | Formal rerun on local Ollama `qwen3.5:4b` (ruling 6A; Q-DM-G4 = A), then red team. |
+| Food by the portion | FE-d #620 | Implementation of the frozen #606 design; open. |
+| Food content, dated US prices, M1 money | FE-b #597 (draft) | Waits for #605 and FE-d; then rerecords baselines. |
+| Nightlife N2, sleep-until | #582 (draft) | Ready apart from its baseline rerecord. |
+| NPCs sit and stop bobbing | #551 S34-d1 | Red-team changes, then baseline rerecord and the 300-day save check (96 MiB cap). |
+
+*Baseline rerecord queue (strictly one at a time, because each rerecords shared baselines):*
+
+```text
+#613 (main-green expectations) → #551 S34-d1 → #605 shove landing → #582 N2 → FE-b #597 → S33-h #601
+```
+
+After the four MVP items are merged: the rehearsal run, the #579 trial bundle, the full CI matrix
+and the real 3D run, then the #572 checklist to the operator with #592 as handoff material.
+
+*Other open work:* #594 S34-d2 and #603 S34-c3 (seats for agents), #612 S33-j, #608 S34-f (3D sit
+and stand), #583 S30-h1 (MatrAIx backend; follow-up FU-h1-1 in step-30 §14), #619 ON-c1, #624
+ON-b, #540/#571/#622/#623 (CI) and issues #609/#610/#611, #592 milestone handoff draft, #600
+(all-motivated controllers do not eat; deferred after the MVP, see `pending-decisions.md`).
+
+*Estimate (unchanged since 2026-11-28):* first playable **2026-11-30 to 2026-12-01**; MVP
+acceptance **2026-12-03 to 2026-12-04**. Risks: build-slot queueing (two general slots), the serial
+baseline rerecords, the dialogue rerun result, FE-b data.
+
+*Spending:* the shared paid-API ledger is now tracked at [`spend-ledger.md`](spend-ledger.md)
+(US$100 total budget).
+
 **Update 2026-10-09.** Merged since the entry below: S11-A (#76), test hygiene (#77), E-b (#78),
 16a (#79), IL-a (#80), 13a CI (#63, main protected by `fast` and `test`), 12d-0 (#84), 2D 13a (#82),
 S11-B (#83), TW-a (#94), and the frozen designs for 12d, 13b, 16c, S11-C/D, SET-a, S10 P3, E-c/E-d,

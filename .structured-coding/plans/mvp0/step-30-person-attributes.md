@@ -1535,6 +1535,7 @@ so locale labels are `labels/<locale>.yaml`, a directory `attributes` owns (`MOD
 | R-S30-8 | MatrAIx's dimensions file changes upstream | the pack pins a commit and digest; upgrades are reviewed PRs with a diff report; removals that a mask, mapping or profile names fail by name |
 | R-S30-10 | The MatrAIx backend leaks into core code through convenience | the isolation grep and the build-without-the-pack job (X-S30-18, X-S30-19) |
 | R-S30-9 | `verify` marks linger in shipped profiles | `attributes check` lists them; Q-S30-5 decides whether a release refuses them |
+| FU-h1-1 | Holder-block size is unbounded in two cases left by S30-h1 (#583): (a) a world offering a second locale adds labels and texts to every holder entry, about 18.2 KB measured by the red team with one added locale, over the 16 KiB bound; (b) the opt-in MatrAIx mask `all`, about 271 KB | named follow-up of R-S30-3: both cases stay unbounded until the R-S30-3 per-seat cap PR, which owns them by name (`pr-s30h-matraix-backend.md`, FU-h1-1); added 2026-11-29 |
 
 ---
 
