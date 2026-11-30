@@ -1288,3 +1288,5 @@ by other lanes for most of the session). (5) Rebase/merge: `origin/main @ 9c1ba5
 
 - Commits: `e8341cef` (merge of main), `91df5803` (C6 art, rows, tool), `f289b633` (C7 probe, item 4, CI lines),
   and this ledger with the item-4 reporting change. Run logs: `mineworld-worktrees/_scratch/s34f/bench/`.
+
+- Pushed head with this session recorded: `48921d64`. PR #608 body updated. Remote CI: not consulted.
