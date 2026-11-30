@@ -42,3 +42,16 @@ log records decisions, not specifications.
   `/Users/yuema137/mineworld-worktrees/_reviews/`.
 - **Estimate unchanged:** first playable 2026-11-30 to 12-01; MVP acceptance 2026-12-03
   to 12-04.
+- **#600 = F-Nc3-1, deferred to after the MVP.** With every resident on the motivated
+  controller nobody buys or eats: an offered `eat`/`buy` scores at most 200 against `stay`
+  at 300 (issue #600 probe: 0 of 1536 choices). It was already deferred on 2026-10-26
+  (`pr-s35-nc3-motivated-sleep.md` §9); a fix changes a frozen default weight, so it is a
+  design change. Fix proposal (issue #600, smallest design revision), for a post-MVP design:
+  add a `base.eat` weight (at least 300, overridable) for `eat`, `drink` and `buy` offers,
+  and score those offers by the `eating` hour instead of the `shopping` hour; possibly treat
+  doors to food places the same way; accept with AC-Nc3-3 ("nobody famished > 24 h", all
+  motivated, both worlds).
+- **Spend ledger moved into the repository.** The shared paid-API ledger is now tracked at
+  [`spend-ledger.md`](spend-ledger.md) and is the authority; lanes append rows through their
+  PRs or through the coordinator. `_planning/SPEND_LEDGER.md` is reduced to a pointer.
+  Running total at the move: US$2.06 of US$100.00.

@@ -595,6 +595,16 @@ and nothing tested the multi-line form, `--reverse`, `--exists` or K-9. Those ca
     which exist. Their scanned-file counts are not printed by the tests; that the scan roots exist after
     the move is shown by `--exists` 0 and the K-11 self-test.
 
+### 10.3 Sites added to the relayout verification list after the dry run
+
+Sites that reach a moved path and arrived on `main`, or are pending, after §10.1–§10.2. At the window each
+must be shown rewritten by the tool (or hand-fixed and listed under "Hand-fixed sites"), with `--check` 0 and
+`--exists` 0 covering it, and its owning check run after the move.
+
+| Site | Reference | Expected after the move | Status |
+| --- | --- | --- | --- |
+| `entities/attributes-matraix/.checks/holder_bytes.py` (`RENDER`, lines 25–31) | `Path(__file__).resolve().parents[3] / "authoring" / "attributes" / "src" / "render.rs"` — a multi-line K-3 join from the repository root (`parents[3]` of `entities/attributes-matraix/.checks/`) to `authoring/` | `… / "crates" / "authoring" / "attributes" / "src" / "render.rs"`; the depth `parents[3]` is unchanged because the script itself does not move. Verify by running `holder_bytes.py` after the move: it must read `SCHEMA` (one match), not fail on a missing file | **pending** — arrives with #583 (S30-h1, branch `mvp0/pr-s30h1-2`); not on `main` at `0bd0f0d7` (added 2026-11-29) |
+
 ---
 
 ## 11. Risks and red-team trace
