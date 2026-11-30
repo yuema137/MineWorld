@@ -77,6 +77,13 @@ var seat_advance_weight := 0.0
 ## Whether the playing seat set's take rests the feet on the floor (`Human.SIT_FEET_ON_FLOOR`): then a body seated and
 ## still has its planted feet lowered onto the floor whole, not by a swing foot's clearance only.
 var seat_feet_on_floor := false
+## Whether the ground is the floor node's own plane (y = 0, level) under both feet, at any camera distance, instead of
+## what the rays meet: set by `Human` while it measures itself hidden on a seat height (the set's reach, the grounded
+## hips-over-seat, the hip flexion over the played clips). A body's measurement of a seat then depends on the body
+## and the seat only -- the surroundings the seat gate measures in (`tools/sit_gates.gd`: a level floor at y = 0) --
+## not on the kerb, the step or the camera where a figure happens to be measured (PR S34-f §15 session 8: a look
+## measured on a 0.14 m kerb read 138.7° hip flexion where the gate reads 116.5°, and was drawn `cut`).
+var reference_floor := false
 
 ## Per side: the ground under the foot in the floor node's frame (`y`, the hit point `p`, the normal `n`), whether a
 ## ray hit, whether the foot is planted, its IK influence, whether its ground is out of reach, and the last raise.
@@ -237,7 +244,8 @@ func _physics_process(_delta: float) -> void:
 		return
 	var t := tunables()
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	near = cam == null or cam.global_position.distance_to(human.global_position) <= t["ik_distance_m"]
+	near = reference_floor or cam == null \
+		or cam.global_position.distance_to(human.global_position) <= t["ik_distance_m"]
 	var space := human.get_world_3d().direct_space_state
 	var to_world := human.global_transform
 	var to_floor := to_world.affine_inverse()
@@ -250,7 +258,13 @@ func _physics_process(_delta: float) -> void:
 		var hits := {}
 		var pts: PackedVector3Array = contact.last_points[side]
 		var drawn: PackedVector3Array = contact.last_points_world[side]
-		if near and drawn.size() == pts.size():
+		if reference_floor and drawn.size() == pts.size():
+			# the floor node's plane under every ray point, level ([member reference_floor])
+			for i in ray_points(pts):
+				var under := to_floor * drawn[i]
+				hits[i] = [to_world * Vector3(under.x, 0.0, under.z), up]
+			f["hit"] = not hits.is_empty()
+		elif near and drawn.size() == pts.size():
 			var n_sum := Vector3.ZERO
 			var top := -INF
 			for i in ray_points(pts):

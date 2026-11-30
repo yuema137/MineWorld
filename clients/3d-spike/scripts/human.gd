@@ -943,12 +943,15 @@ func stand(animate := false, depth_m := 0.0) -> void:
 func seat_flexion(surface_y: float) -> float:
 	var flex: Dictionary = _bind_seat_cache()["flex"]
 	var key := _seat_key(surface_y)
-	return float(flex.get(key, _flex_here.get(key, -INF)))
+	return float(flex.get(key, -INF))
 
 
-## This body's own last measurements of [method _measure_seat_flexion], kept also where the look's cache does not
-## keep one (feet off a drawn floor).
-var _flex_here := {}
+## While this body measures itself hidden on a seat ([method _measure_seat_grounded], [method _measure_seat_flexion]):
+## its feet stand on the floor node's own level plane at any camera distance (`FootGrounding.reference_floor`), the
+## surroundings the seat gate measures in, so a look's measurement of a seat is one number wherever it is taken.
+func _reference_floor(on: bool) -> void:
+	if _feet != null:
+		_feet.reference_floor = on
 
 
 ## Whether a seat surface `surface_y` metres high is `cut` for this body (coordinator decision (iii), 2026-11-30, the
@@ -1073,7 +1076,8 @@ var _quiet := false
 ## every modifier, by `JointAngles.hip_flexion` (the gate's own reading). The frames of `SitDown` drawn while the
 ## cross-fade out of the standing loop runs are left out, as the gate judges them by the standing loop's rows
 ## (operator ruling 2026-11-29). With no slide (depth 0): the take's horizontal path moves the whole body and the
-## floor, not a joint. Cached per look and seat ([method _seat_key]); awaitable.
+## floor, not a joint. Measured on the reference floor ([method _reference_floor]), so it is the seat gate's number
+## wherever the body stands. Cached per look and seat ([method _seat_key]); awaitable.
 func _measure_seat_flexion(surface_y: float, over: float) -> float:
 	var flex: Dictionary = _bind_seat_cache()["flex"]
 	var key := _seat_key(surface_y)
@@ -1082,13 +1086,13 @@ func _measure_seat_flexion(surface_y: float, over: float) -> float:
 	var was := _seat_phase
 	var shown := _inst.visible
 	_inst.visible = false
+	_reference_floor(true)
 	_quiet = true
 	_seat_y = surface_y + over
 	_seat_depth = 0.0
 	var ax := JointAngles.axes(skeleton)
 	var playback := _tree.get("parameters/playback") as AnimationNodeStateMachinePlayback
 	var worst := -INF
-	var grounded := true
 	_seat_phase = "down"
 	_seat_left_move = false
 	_play("%s_down" % _seat_set, false)
@@ -1102,7 +1106,6 @@ func _measure_seat_flexion(surface_y: float, over: float) -> float:
 		if not (_seat_phase == "down" and fading):
 			for side: String in ["Left", "Right"]:
 				worst = maxf(worst, JointAngles.hip_flexion(skeleton, side, ax))
-			grounded = grounded and feet_on_floor()
 		if _seat_phase == "idle":
 			idle_t += get_process_delta_time()
 			if idle_t >= idle_s:
@@ -1110,10 +1113,7 @@ func _measure_seat_flexion(surface_y: float, over: float) -> float:
 				_play("%s_up" % _seat_set, false)
 		elif _seat_phase == "" or not _sitting:
 			break
-	# kept for the look only where the feet stood on a drawn floor throughout, as the grounded seat is
-	if grounded:
-		flex[key] = worst
-	_flex_here[key] = worst
+	flex[key] = worst
 	# standing again, as after [method _measure_seat_grounded]: the IK's carried residual cleared, the body back on its
 	# standing offset, then seated again for the caller
 	_quiet = false
@@ -1124,6 +1124,7 @@ func _measure_seat_flexion(surface_y: float, over: float) -> float:
 	_play("move", true)
 	await get_tree().process_frame
 	await get_tree().process_frame
+	_reference_floor(false)
 	_enter_seat()
 	_inst.visible = shown
 	_seat_phase = was
@@ -1289,7 +1290,8 @@ func _play(state: String, at_once: bool) -> void:
 ## the seated loop is drawn hidden on this surface with the IK on, and the pelvis is lowered until the drawn seat
 ## vertex is on the surface (at most four rounds, until a round moves it less than 2 mm, a tenth of G-13's bound).
 ## Cached per set and surface height (mm) on the body: the first sit on a new height hides the body for up to about a
-## second while it is measured (as the set's own measurement already hides it for a few frames).
+## second while it is measured (as the set's own measurement already hides it for a few frames). Measured on the
+## reference floor ([method _reference_floor]): the seat gate's number wherever the body stands.
 func _measure_seat_grounded(surface_y: float, over: float) -> float:
 	var key := _seat_key(surface_y)
 	if _seat_grounded.has(key):
@@ -1297,6 +1299,7 @@ func _measure_seat_grounded(surface_y: float, over: float) -> float:
 	var was := _seat_phase
 	var shown := _inst.visible
 	_inst.visible = false
+	_reference_floor(true)
 	_seat_phase = "fit"
 	_seat_depth = 0.0
 	_play("%s_idle" % _seat_set, true)
@@ -1324,10 +1327,7 @@ func _measure_seat_grounded(surface_y: float, over: float) -> float:
 		over = drawn
 		if absf(step) < 0.002:
 			break
-	# kept for the look only where both feet stood on a drawn floor: a measurement whose rays met nothing (a place whose
-	# floor is not drawn under the feet yet, or no floor there) is used once and measured again next time
-	if feet_on_floor():
-		_seat_grounded[key] = over
+	_seat_grounded[key] = over
 	# back to standing as in [method _measure_seat]: the IK off (its carried residual cleared) until the tree has
 	# written the standing pose again, and the body back on its standing offset ("measure": the fit stays out, so the
 	# first frame of the transition does not start from the seated offset)
@@ -1337,6 +1337,7 @@ func _measure_seat_grounded(surface_y: float, over: float) -> float:
 	_play("move", true)
 	await get_tree().process_frame
 	await get_tree().process_frame
+	_reference_floor(false)
 	_feet.set_enabled(true)
 	_inst.visible = shown
 	_seat_phase = was

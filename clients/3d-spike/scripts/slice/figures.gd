@@ -324,8 +324,9 @@ var seat_heights: Array = []
 
 ## When a look is first drawn, a hidden copy of the same body (`NPC.make_body` with the same arguments) measures it on
 ## every depicted seat height (`Human.premeasure`), then is freed: the shown body of that look, and every later one,
-## sits without hiding to measure (S34-f C4; §15, the hidden-body finding). The copy stands where the figure does, so
-## its feet meet the same floor; it has no collider and is never shown.
+## sits without hiding to measure (S34-f C4; §15, the hidden-body finding). The copy stands where the figure does, but
+## measures on its own level floor plane, as the seat gate does (`FootGrounding.reference_floor`; §15 session 8: the
+## kerb under it once made a look `cut`); it has no collider and is never shown.
 func _premeasure(id: String, character: String, at: Vector3) -> void:
 	var n: NPC = nodes.get(id)
 	if seat_heights.is_empty() or n == null or n.body == null or n.body.seats_measured(seat_heights):
