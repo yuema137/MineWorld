@@ -1,10 +1,11 @@
 //! Removing a scratch tree on every platform (`DEP-29`).
 //!
-//! `std::fs::remove_dir_all` alone leaves a tree behind on Windows in two cases a guide run meets: a file a
-//! scanner or a just-exited child still holds open for a moment (a sharing violation), and a read-only file
-//! on a volume where the delete cannot ignore the attribute (Git marks its object files read-only). A tree
-//! that is left behind fills the runner's disk and turns `scripts/check_scratch.py left` red, so removal
-//! retries with a short backoff and, on Windows, clears read-only attributes between attempts.
+//! `std::fs::remove_dir_all` alone leaves a tree behind on Windows in cases a guide run meets: a file a
+//! scanner or a just-exited child still holds open for a moment (a sharing violation), a read-only file or
+//! directory (Git marks its object files read-only; WinINet's cache directory is read-only), and a symbolic
+//! link to a directory that Git checked out (run 46355963321 named both). A tree that is left behind fills
+//! the runner's disk and turns `scripts/check_scratch.py left` red, so removal retries with a short backoff,
+//! on Windows clears read-only attributes between attempts, and last walks the tree entry by entry.
 
 use std::io;
 use std::path::Path;
@@ -27,7 +28,7 @@ pub fn remove_tree(path: &Path) -> io::Result<()> {
         match std::fs::remove_dir_all(path) {
             Ok(()) => return Ok(()),
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
-            Err(error) if attempt == ATTEMPTS => return Err(named(path, error)),
+            Err(error) if attempt == ATTEMPTS => return walk_or_name(path, error),
             Err(_) => {
                 clear_read_only(path);
                 std::thread::sleep(Duration::from_millis(100 * u64::from(attempt)));
@@ -37,24 +38,28 @@ pub fn remove_tree(path: &Path) -> io::Result<()> {
     }
 }
 
-/// The final error, with the entries that would not go: `remove_dir_all`'s own error names no path, and
-/// "Access is denied" alone cannot tell a file a live process holds from a read-only one (run 46243385432).
-/// Walks the tree removing what it can, depth first, and names the first few entries that stay, each with
-/// its own error and whether it is read-only.
-fn named(path: &Path, error: io::Error) -> io::Error {
+/// The last attempt: walk the tree removing entry by entry, depth first, each the way its kind needs (a
+/// symbolic link to a directory goes as a directory on Windows, which `remove_dir_all` does not manage for
+/// the links Git checks out in the guide's clone: run 46355963321). Nothing left is success; otherwise the
+/// error names the first few entries that stay, each with its own error and whether it is read-only, since
+/// "Access is denied" alone cannot tell a held file from a read-only one (run 46243385432).
+fn walk_or_name(path: &Path, error: io::Error) -> io::Result<()> {
     let mut stuck = Vec::new();
     remove_walk(path, &mut stuck);
-    if stuck.is_empty() {
-        return error;
+    if stuck.is_empty() && !path.exists() {
+        return Ok(());
     }
-    io::Error::new(
+    if stuck.is_empty() {
+        return Err(error);
+    }
+    Err(io::Error::new(
         error.kind(),
         format!(
             "{error}; entries that stay: {}{}",
             stuck.join("; "),
             holders(path)
         ),
-    )
+    ))
 }
 
 /// The live processes whose program or command line names `path`: on Windows a running program's file
@@ -93,16 +98,26 @@ fn holders(_path: &Path) -> String {
     String::new()
 }
 
-/// How many stuck entries `named` reports.
+/// How many stuck entries `walk_or_name` reports.
 const NAMED: usize = 5;
+
+/// Removes a link or a file: a link to a directory is removed with `remove_dir` on Windows.
+fn remove_entry(child: &Path, symlink: bool) -> io::Result<()> {
+    match std::fs::remove_file(child) {
+        Err(error) if symlink => std::fs::remove_dir(child).map_err(|_| error),
+        other => other,
+    }
+}
 
 fn remove_walk(path: &Path, stuck: &mut Vec<String>) {
     if let Ok(entries) = std::fs::read_dir(path) {
         for entry in entries.flatten() {
             let child = entry.path();
-            if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+            let kind = entry.file_type().ok();
+            let symlink = kind.is_some_and(|kind| kind.is_symlink());
+            if kind.is_some_and(|kind| kind.is_dir()) {
                 remove_walk(&child, stuck);
-            } else if let Err(error) = std::fs::remove_file(&child)
+            } else if let Err(error) = remove_entry(&child, symlink)
                 && stuck.len() < NAMED
             {
                 let read_only =
@@ -123,7 +138,9 @@ fn remove_walk(path: &Path, stuck: &mut Vec<String>) {
     }
 }
 
-/// Clears the read-only attribute of every file under `path`, ignoring what cannot be read.
+/// Clears the read-only attribute of every entry under `path`, directories included (a read-only directory
+/// cannot be removed on Windows: WinINet's `INetCache\Content.IE5`, which PowerShell makes in the guide's
+/// home, stayed in run 46355963321), ignoring what cannot be read.
 #[cfg(windows)]
 fn clear_read_only(path: &Path) {
     let Ok(entries) = std::fs::read_dir(path) else {
@@ -135,7 +152,8 @@ fn clear_read_only(path: &Path) {
         };
         if kind.is_dir() {
             clear_read_only(&entry.path());
-        } else if let Ok(metadata) = entry.metadata() {
+        }
+        if let Ok(metadata) = entry.metadata() {
             let mut permissions = metadata.permissions();
             if permissions.readonly() {
                 // On Windows this clears one attribute bit; the unix world-writable concern of the lint does
