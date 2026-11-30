@@ -959,6 +959,50 @@ Run logs: `mineworld-worktrees/_scratch/s34f/` (`k22`, `ksweep1`…`ksweep5`, `k
     carry `sit_gates`; `check_cast.py` with CC-13 wired: **PASS**; `--self-test` **PASS (48)**.
   - AC-34f-8: `sit_chair_lib.glb`, `sit_stool_lib.glb`, both sidecars and `stand_lib.glb` rebuilt **byte-equal**
     (`rebuild3`). `ci_gdparse clients/3d-spike`: **PASS** (153 scripts).
-- **Commits:** `da85308e` (h3 + C4 pre-measure), `f275cdd9` (records + CC-13), `bcb0c8d5` (probe items 1, 2, 5,
-  validated below or NOT RUN).
+- **Commits:** `da85308e` (h3 + C4 pre-measure), `f275cdd9` (records + CC-13), `bcb0c8d5` (probe items 1, 2, 5),
+  `f4660ea1` (probe reads the settled pose; probe routes for Social Café and Market Town). Pushed head `91610ce7`
+  before the probe runs.
+- **C7 `--seat` runs (local, `ci_godot.py slice --world=<w> --seat`, logs `seat_<world>.log`, `seat_xs6/xs7/x1.log`).**
+  - First runs found two probe defects, fixed in `f4660ea1`: (1) Social Café's and Market Town's depictions had
+    `probe_route: []`, so the probe reached no place (every point "in no place the route reached"); both now walk
+    `street → cafe → street`. (2) The at-rest contact was read one frame after `sit_on`, outside the skeleton update,
+    before the foot IK had ramped in (Lakeside: −21…−50 mm on most rows); `Human.seat_settled_pose()` now waits by the
+    grounded measurement's own rule (calm 0.5 mm over two frames, 10–40 frames).
+  - **Social Café: FAIL, 6.** 207 café rows (9 points × 23 bodies) all within ±20 mm, every pelvis over its seat with
+    the ±100 mm margin. The 6 failures are item 1, as designed: the street's disclosed `street-bench-north.1–3` and
+    `street-bench-south.1–3` have **no depiction** (S34-e's format-2 file covers the café only). **Market Town: FAIL,
+    6**, the same (207 rows pass). So reusing S34-e's files (the C6 deviation) leaves the street benches undepicted:
+    C6 must add them, from world data (they are drawn by the slice's code, A-17, so item 2 must also find their
+    drawn surface).
+  - **Lakeside: FAIL, 120 of 667 rows**, all at 8 points: `platform-bench-n.1–3`, `tree-bench-east.1–3`,
+    `tree-bench-north.1–2`, contact −21…−46 mm. Every other point passes, including `platform-bench-s.*` at the same
+    seat height, so this depends on the place, not the height. Likely cause (not yet proved): the grounded
+    hips-over-seat (`_measure_seat_grounded`) is cached per set and **seat height**. But the IK's lift depends on the
+    floor under the feet relative to the seat, which differs at these benches, so the value measured at the first
+    0.45 m seat is wrong there. A C2 defect, exposed now that `--seat` runs after C2. The fix: measure or correct at
+    each seat (key the cache by the seat's floor profile, or a one-shot correction from the settled contact at the
+    seat).
+  - **Mutations (each run on top of the baseline's own failures; the planted miss is the additional named line):**
+    **X-S34-6 red**: "table-1.1: no drawn seat under the pelvis at (6.34, 0.29, −11.52) (prop table.east.chair-w)".
+    **X-S34-7 red**: 23 rows, "table-1.1 with <body>: contact 0.503 m, drawn seat 0.453 m, +49.8 mm", naming point and
+    body. **X-34f-1 red**: "market-town 2 table-1.1: disclosed, no depiction". Each file was restored with
+    `git checkout` (tree clean afterwards). **X-34f-2: NOT RUN**: item 4 (the no-clipping gate over the played clips)
+    is not built.
+  - Cut bodies are reported per row ("CUT <point> with <body>: seat … below the knee …") and their contact is still
+    judged.
+  - Process note: a `pkill -f "ci_godot.py slice"` while stopping my stale chain matched by pattern. No other
+    session's probe was running under that name at the time (`pgrep` afterwards showed only another worktree's Godot
+    slice, which survived). Recorded so the coordinator can check.
+- **Not done, exact next steps (in order):** (1) Lakeside's 8 points: key `_seat_grounded` by the seat's floor profile,
+  or correct once from the settled contact at the seat, then re-run `--seat` on Lakeside. (2) C6: depictions for the
+  street benches of Social Café and Market Town, generated from world data (no hand values), then re-run `--seat`
+  on both. (3) C7 item 4, the no-clipping gate over the played clips, and X-34f-2. Then add the Social Café and
+  Market Town `--seat` lines to `ci_layer.py` once they pass. Also check that the new probe routes do not change the
+  `--world --geometry` CI probe. (4) P-4 re-render: `pose_sheet.gd` P-4 seats with `s.sit()` plus a code-solved
+  `_table_pose` (keyed and searched rotations, against I-34f-7), and its G-13 row also judges a "protagonist rule"
+  (0.250 m hips-over-seat). Re-rendering from `SitIdle` changes the pose sheet's G-13 definition for every cast body:
+  scope to settle with the coordinator before editing. Stage the two sit GLBs and sidecars in `COPIED`. (5) C4's
+  scripted `--sit` run (AC-34f-1) needs a person who really sits on a server. NPCs do not sit on main (S34-d1 is
+  unmerged), so the script must seat a second client over HTTP, or wait for S34-d1. (6) C5, C8 (S34-e's 2D frame is
+  on main via #544), C9.
 
