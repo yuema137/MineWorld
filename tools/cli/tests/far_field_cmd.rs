@@ -3,6 +3,7 @@
 //! a world that requires the 3D one validates, and every refusal names its cause and exits 2.
 
 mod headless;
+mod support;
 
 use std::path::{Path, PathBuf};
 
@@ -187,7 +188,16 @@ fn the_launchers_resolve_a_relative_far_field_and_refuse_a_missing_one() {
     std::fs::write(&godot, "#!/bin/sh\nprintf 'ARG %s\\n' \"$@\"\n").expect("written");
     std::fs::set_permissions(&godot, std::fs::Permissions::from_mode(0o755)).expect("executable");
     let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    for launcher in ["mineworld-2d", "mineworld-slice"] {
+    // mineworld-slice is the 3D client's launcher, removed with it (ARC-347): its half runs only where the
+    // client is (16e D-e-3), and says so where it is not.
+    let mut launchers = vec!["mineworld-2d"];
+    if support::client_3d_present(
+        &repository,
+        "mineworld-slice's --far-field resolution and refusal (F4)",
+    ) {
+        launchers.push("mineworld-slice");
+    }
+    for launcher in launchers {
         let run = |far_field: &str| {
             std::process::Command::new("bash")
                 .arg(repository.join(launcher))
