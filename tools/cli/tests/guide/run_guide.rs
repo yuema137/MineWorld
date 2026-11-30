@@ -469,7 +469,6 @@ fn record(reports: Vec<Report>, summary: &mut Summary) {
 
 /// §1.2, §7 and §8.2–8.3: each English page with its mirror, and its links.
 fn guard_pages(guide: &Path, pages: &[Listed], repo: &Path, summary: &mut Summary) {
-    let mut unchecked = Vec::new();
     let reference = mirror::normalise(&repo.join("docs/reference"));
     if !reference.is_dir() {
         summary.checks.push((
@@ -479,15 +478,8 @@ fn guard_pages(guide: &Path, pages: &[Listed], repo: &Path, summary: &mut Summar
                     .to_owned(),
             ),
         ));
-        unchecked.push(reference);
     }
-    // The 3D client is removable by deletion (ARC-347): in a copy without it, a page's link into it is not
-    // checked, and when a page has one the run says so in the log and in its summary (16e D-e-3).
-    let client_3d = mirror::normalise(&repo.join(CLIENT_3D));
-    let client_3d_absent = !client_3d.is_dir();
-    if client_3d_absent {
-        unchecked.push(client_3d.clone());
-    }
+    let (unchecked, absent_client_3d) = unchecked_roots(repo, &reference);
     let mut skipped_3d: Vec<String> = Vec::new();
     for Listed { name, path } in pages {
         let source = match fs::read_to_string(path) {
@@ -501,9 +493,9 @@ fn guard_pages(guide: &Path, pages: &[Listed], repo: &Path, summary: &mut Summar
         };
         let english = mirror::outline(&source);
         let mirror_path = guide.join(format!("{name}.zh-CN.md"));
-        if client_3d_absent {
+        if let Some(client_3d) = &absent_client_3d {
             skipped_3d.extend(
-                mirror::links_into(&mirror::normalise(path), &english, &client_3d)
+                mirror::links_into(&mirror::normalise(path), &english, client_3d)
                     .into_iter()
                     .map(|link| format!("{name}: {link}")),
             );
@@ -549,6 +541,22 @@ fn guard_pages(guide: &Path, pages: &[Listed], repo: &Path, summary: &mut Summar
             .checks
             .push(("3D client links".to_owned(), Verdict::Inconclusive(line)));
     }
+}
+
+/// The folders whose links are not checked in `repo`, and the 3D client's among them when it is absent:
+/// `reference` (normalised) while it does not exist, and the 3D client, which is removable by deletion
+/// (ARC-347), in a copy without it (16e D-e-3).
+fn unchecked_roots(repo: &Path, reference: &Path) -> (Vec<PathBuf>, Option<PathBuf>) {
+    let mut unchecked = Vec::new();
+    if !reference.is_dir() {
+        unchecked.push(reference.to_path_buf());
+    }
+    let client_3d = mirror::normalise(&repo.join(CLIENT_3D));
+    if client_3d.is_dir() {
+        return (unchecked, None);
+    }
+    unchecked.push(client_3d.clone());
+    (unchecked, Some(client_3d))
 }
 
 /// An empty scratch folder named `name`: under `root` when a cold-start run names one (§4.7), else the test's
@@ -640,4 +648,61 @@ fn generated_reference(binary: &Path, scratch: &Path) -> Result<BTreeMap<String,
         }
     }
     Ok(pages)
+}
+
+#[cfg(test)]
+mod unchecked_tests {
+    use super::*;
+
+    /// A page under `<repo>/docs/guide` linking into the 3D client's PRESENTATION.md, which is not there.
+    fn page_linking_into_the_client(repo: &Path) -> (PathBuf, mirror::Outline) {
+        let page = mirror::normalise(&repo.join("docs/guide/06-play-it.md"));
+        let outline =
+            mirror::outline("See [the client](../../clients/3d-spike/PRESENTATION.md).\n");
+        (page, outline)
+    }
+
+    #[test]
+    fn a_broken_link_into_the_3d_client_is_reported_when_nothing_is_unchecked() {
+        let repo = mineworld_test_support::scratch!(empty "guide-unchecked-reported");
+        let (page, outline) = page_linking_into_the_client(&repo);
+        let problems = mirror::link_problems(&page, &outline, &[]);
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(
+            problems[0].contains("clients/3d-spike/PRESENTATION.md"),
+            "{problems:?}"
+        );
+    }
+
+    #[test]
+    fn a_link_into_the_absent_3d_client_is_not_reported_once_unchecked() {
+        let repo = mineworld_test_support::scratch!(empty "guide-unchecked-skipped");
+        let (page, outline) = page_linking_into_the_client(&repo);
+        let client_3d = mirror::normalise(&repo.join(CLIENT_3D));
+        assert!(
+            mirror::link_problems(&page, &outline, std::slice::from_ref(&client_3d)).is_empty()
+        );
+        assert_eq!(
+            mirror::links_into(&page, &outline, &client_3d),
+            ["../../clients/3d-spike/PRESENTATION.md"],
+            "the skipped link is named, so the run can say what it did not check"
+        );
+    }
+
+    #[test]
+    fn only_an_absent_3d_client_is_an_unchecked_root() {
+        let with = mineworld_test_support::scratch!(empty "guide-unchecked-with-client");
+        std::fs::create_dir_all(with.join(CLIENT_3D)).expect("the client folder");
+        let reference = mirror::normalise(&with.join("docs/reference"));
+        std::fs::create_dir_all(&reference).expect("the reference folder");
+        assert_eq!(unchecked_roots(&with, &reference), (Vec::new(), None));
+
+        let without = mineworld_test_support::scratch!(empty "guide-unchecked-without-client");
+        let reference = mirror::normalise(&without.join("docs/reference"));
+        let client_3d = mirror::normalise(&without.join(CLIENT_3D));
+        assert_eq!(
+            unchecked_roots(&without, &reference),
+            (vec![reference.clone(), client_3d.clone()], Some(client_3d))
+        );
+    }
 }
