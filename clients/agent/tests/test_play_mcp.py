@@ -530,25 +530,34 @@ async def play(town: Server, tmp_path: Path, launch: Launch) -> None:
             )
             assert alice_join["took_over"] == "hosted", alice_join["took_over"]
             as_alice = str(alice_join["handle"])
-            talk: list[dict[str, Any]] = []
+            # Whom she talks to is read from the live state, and re-read if that person walked out of reach between
+            # the view and the line: residents come and go round the counter, and on Linux CI the one her view
+            # offered had left by the time she spoke (`rejected { too_far_away }`, run 46477653701). Only that
+            # refusal re-picks; the line must still be accepted, and the oracle below still finds it in her record.
+            answered: list[dict[str, Any]] = []
 
-            async def someone_to_talk_to() -> bool:
+            async def spoke_to_someone() -> bool:
                 seen = (await call(session, transcript, "observe", {"handle": as_alice}))["view"]
                 offer = await paged_offer_of(session, transcript, as_alice, seen, "talk")
-                talk[:] = [] if offer is None else [offer]
-                return offer is not None
+                if offer is None:
+                    return False
+                said = await call(
+                    session,
+                    transcript,
+                    "act",
+                    {
+                        "handle": as_alice,
+                        "act": {"kind": "say", "to": offer["target"], "words": ALICE_LINE},
+                    },
+                )
+                answered[:] = [said]
+                outcome = said["outcome"]
+                return not (
+                    outcome["kind"] == "rejected" and outcome.get("reason") == "too_far_away"
+                )
 
-            await until(someone_to_talk_to, patience=PATIENCE, what="Alice had someone to talk to")
-            answered = await call(
-                session,
-                transcript,
-                "act",
-                {
-                    "handle": as_alice,
-                    "act": {"kind": "say", "to": talk[0]["target"], "words": ALICE_LINE},
-                },
-            )
-            assert answered["outcome"]["kind"] == "accepted", answered["outcome"]
+            await until(spoke_to_someone, patience=PATIENCE, what="Alice said her line to someone")
+            assert answered[-1]["outcome"]["kind"] == "accepted", answered[-1]["outcome"]
             await call(session, transcript, "leave", {"handle": as_alice})
         hosted = await seated(town, "alice")
         try:
