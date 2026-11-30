@@ -106,7 +106,15 @@ func judge(probe: Node, n: NPC, at: Vector3, floor_y: float, height: float, dept
 		poses.append([clock["t"], clock["clip"], sk.global_transform, last["bones"], last["low"]])
 	var ticker := func(dt: float) -> void: clock["t"] = float(clock["t"]) + dt
 	var done := {"down": false, "up": false}
-	var settled := func(phase: String, _offset: Vector3) -> void: done[phase] = true
+	# at the end of the getting-up clip the body comes back onto its node, and the drawer moves the node to where the
+	# body stood, in the same call (`SliceFigures._on_settled`, the player's `adopt_server_position`), so no frame is
+	# drawn between. The gate does the same: without it the frames after the clip judged a body standing at the pelvis
+	# point, its shins through the seat's slab (session 11: the "calves into the front edge" at the end of `StandUp`,
+	# exactly half each slab's thickness deep, on the last one or two frames)
+	var settled := func(phase: String, offset: Vector3) -> void:
+		done[phase] = true
+		if phase == "up":
+			n.global_position += offset
 	h.seat_settled.connect(settled)
 	# the poses are recorded from the first frame of the clip on: the measurements `sit_on` makes first play the clips
 	# hidden on this body, and are not the drawn motion
@@ -141,6 +149,10 @@ func judge(probe: Node, n: NPC, at: Vector3, floor_y: float, height: float, dept
 	if not done["down"] or not done["up"]:
 		out["fails"].append("%s: a clip did not end within 20 s (down %s, up %s)" % [label, done["down"], done["up"]])
 	var solid := _solids(drawn, at, floor_y)
+	# the seat's own surfaces are named by where they stand from the pelvis point along the body's facing (D-s6-1)
+	var facing := n.global_transform.basis.z
+	solid["at"] = at
+	solid["fwd"] = Vector3(facing.x, 0.0, facing.z).normalized()
 	out["triangles"] = (solid["faces"] as PackedVector3Array).size() / 3
 	var hips := sk.find_bone("Hips")
 	var skin := _skin_data(h)
@@ -323,17 +335,26 @@ func _judge_pose(solid: Dictionary, skin: Dictionary, skg: Transform3D,
 			if absf((hit["normal"] as Vector3).y) > 0.99 and absf(above.y - seat_top) * 1000.0 <= SEAT_MM \
 					and bn2 in SeatContact.SEAT_BONES and (seat_top - p.y) * 1000.0 <= SEAT_MM:
 				continue   # resting on the seat under the pelvis, within G-13's bound of its top: G-13's contact
-			var depth := _depth(solid, p)
+			var near := _nearest(solid, p)
+			var depth: float = near["d"]
+			var surface := seat_surface(near, solid.get("at", Vector3.ZERO), solid.get("fwd", Vector3.ZERO), seat_top)
 			if depth > overlap_m:
 				var was: Array = worst_clip.get(bn2, [0.0, Vector3.ZERO])
 				if depth > float(was[0]):
-					worst_clip[bn2] = [depth, above, p, int(hit["tri"])]
+					worst_clip[bn2] = [depth, above, p, int(hit["tri"]), surface]
+			elif surface != "":
+				# a graze on the seat's front edge or its backrest within item.overlap.parts: seat contact (D-s6-1)
+				var grazes: Dictionary = out.get("grazes", {})
+				grazes[surface] = int(grazes.get(surface, 0)) + 1
+				out["grazes"] = grazes
 			out["worst_mm"] = maxf(float(out["worst_mm"]), minf(depth, DEPTH_SEARCH_M) * 1000.0)
 	for bn: String in worst_clip:
 		var w: Array = worst_clip[bn]
-		_find(out, "inside drawn furniture", minf(float(w[0]), DEPTH_SEARCH_M) * 1000.0, "%s: %s %s mm inside %s (item.overlap.parts %.0f mm; the vertex %.3f m over the floor, the face over it at %.3f m)" % [
+		var named := String(w[4])
+		_find(out, "inside drawn furniture" if named == "" else "inside %s" % named,
+			minf(float(w[0]), DEPTH_SEARCH_M) * 1000.0, "%s: %s %s mm inside %s%s (item.overlap.parts %.0f mm; the vertex %.3f m over the floor, the face over it at %.3f m)" % [
 			where, bn, "%.1f" % (float(w[0]) * 1000.0) if float(w[0]) < INF else "beyond %.0f" % (DEPTH_SEARCH_M * 1000.0),
-			_owner_at(solid, int(w[3])), overlap_m * 1000.0, (w[2] as Vector3).y - floor_y,
+			"" if named == "" else named + ", ", _owner_at(solid, int(w[3])), overlap_m * 1000.0, (w[2] as Vector3).y - floor_y,
 			(w[1] as Vector3).y - floor_y])
 	for bn: String in worst_sink:
 		_find(out, "a body part below the floor", float(worst_sink[bn]) * 1000.0,
@@ -381,16 +402,36 @@ static func _inside(solid: Dictionary, p: Vector3) -> Dictionary:
 	return first if not first.is_empty() and (first["normal"] as Vector3).y > 0.0 else {}
 
 
-## How deep `p` is inside the drawn solids: the distance to the nearest drawn triangle within DEPTH_SEARCH_M (INF
-## when none is that near).
-static func _depth(solid: Dictionary, p: Vector3) -> float:
+## The seat's own surface a finding's nearest drawn point `near` ([method _nearest]) lies on, named by where it stands
+## from the pelvis point `at` along the body's facing `fwd` (horizontal, unit) and from the drawn seat's top `seat_top`
+## (operator ruling D-s6-1, 2026-11-30, strict reading; PR S34-f §5.7 item 4): "the seat's front edge" ahead of the
+## pelvis point within G-13's band (SEAT_MM) of the seat's top; "the backrest"
+## behind the pelvis point and above that band. Anything else (a standard, a table, an armrest beside the body) is ""
+## -- other furniture. The naming changes the classification only: the depth bound (`item.overlap.parts`) is the same
+## for every surface. Derived from the seat as drawn; no furnishing, key or part name is read.
+static func seat_surface(near: Dictionary, at: Vector3, fwd: Vector3, seat_top: float) -> String:
+	if not near.has("q") or fwd == Vector3.ZERO:
+		return ""
+	var q: Vector3 = near["q"]
+	var ahead := (q - at).dot(fwd)
+	var band := SEAT_MM / 1000.0
+	if ahead > 0.0 and absf(q.y - seat_top) <= band:
+		return "the seat's front edge"
+	if ahead < 0.0 and q.y > seat_top + band:
+		return "the backrest"
+	return ""
+
+
+## How deep `p` is inside the drawn solids: the nearest drawn point within DEPTH_SEARCH_M, {d: its distance, q: the
+## point, tri: its triangle}; {d: INF} when none is that near.
+static func _nearest(solid: Dictionary, p: Vector3) -> Dictionary:
 	var faces: PackedVector3Array = solid["faces"]
 	var grid: Dictionary = solid["grid"]
 	var reach := ceili(DEPTH_SEARCH_M / CELL_M)
 	var cx := floori(p.x / CELL_M)
 	var cz := floori(p.z / CELL_M)
 	var seen := {}
-	var best := INF
+	var best := {"d": INF}
 	for dx in range(-reach, reach + 1):
 		for dz in range(-reach, reach + 1):
 			var cell: Variant = grid.get(Vector2i(cx + dx, cz + dz))
@@ -401,8 +442,10 @@ static func _depth(solid: Dictionary, p: Vector3) -> float:
 					continue
 				seen[tri] = true
 				var q := _closest_on_triangle(p, faces[tri * 3], faces[tri * 3 + 1], faces[tri * 3 + 2])
-				best = minf(best, p.distance_to(q))
-	return best if best <= DEPTH_SEARCH_M else INF
+				var d := p.distance_to(q)
+				if d < float(best["d"]):
+					best = {"d": d, "q": q, "tri": tri}
+	return best if float(best["d"]) <= DEPTH_SEARCH_M else {"d": INF}
 
 
 ## The point of triangle abc nearest `p` (C. Ericson, Real-Time Collision Detection, 2005, §5.1.5).

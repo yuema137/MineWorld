@@ -297,9 +297,11 @@ func _clip_rows(key: String, group: String, bodies: Array, at: Vector3, yaw: flo
 		_clip_runs += 1
 		var fails: Array = r["fails"]
 		if fails.is_empty() and int(r["samples"]) > 0:
-			print("clips    %s with %s: %d samples against %d drawn triangles, the hips %.2f m at most from the pelvis point, the lowest seat vertex %+.1f mm from the drawn seat, %d vertex samples inside (the seat's contact), deepest %.1f mm (%.1f s)" % [
+			# grazes within item.overlap.parts on the seat's front edge or backrest are seat contact (D-s6-1)
+			var grazes: Dictionary = r.get("grazes", {})
+			print("clips    %s with %s: %d samples against %d drawn triangles, the hips %.2f m at most from the pelvis point, the lowest seat vertex %+.1f mm from the drawn seat, %d vertex samples inside (the seat's contact; front edge %d, backrest %d), deepest %.1f mm (%.1f s)" % [
 				key, b[0], r["samples"], r["triangles"], float(r.get("travel_m", 0.0)), float(r.get("seat_low_mm", INF)),
-				r["inside"], r["worst_mm"],
+				r["inside"], int(grazes.get("the seat's front edge", 0)), int(grazes.get("the backrest", 0)), r["worst_mm"],
 				(Time.get_ticks_msec() - began) / 1000.0])
 			continue
 		_fails += 1
