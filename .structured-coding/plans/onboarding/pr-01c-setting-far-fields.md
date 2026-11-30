@@ -683,7 +683,11 @@ POST-MERGE SYNC OWNER:     the coordinator (step-01, progress page); this ledger
 | Review stills (Godot, macOS) | `748965e7` code | taken; operator judgement pending | `_scratch/on-c1/stills/` |
 | CI `fast` (fmt, clippy all targets, gdparse, self-tests) | `8bb5eb46` | PASS (run `46358326596`) | remote |
 | CI tests, `farfield` | — | NOT RUN: deferred to milestone by `changes` (ARC-154) | remote |
-| 25g cold-start, layer a, Linux + macOS | final head | see below | remote |
+| 25g cold-start, layer a (run `46362068172`) | `41dd1ad7` | guide phase PASS on Linux, macOS **and Windows** (the 6.2 far-field and pack-validate blocks ran and passed on all three: the Windows Rust path of F5); substitute 06.4 FAIL on Linux and macOS (D-10; the far field itself loaded), NOT COVERED on Windows (bash) | remote |
+| Corner Shop walk through the launcher, the page's command from the guide folder (`_scratch/on-c1/walk3.sh`) | `41dd1ad7` + D-10/D-11 (= `0fb48777`) | PASS: `drive complete: PASS`, launcher exit 0 | `logs/walk3-launcher.log` |
+| market-town `walks_from_the_apartments_into_the_cafe` (three-place walk unchanged) | same tree | PASS | `logs/walk-market-town.log` |
+| `--test far_field_cmd` (with the exit-status pin) | same tree | PASS 4/4 | `logs/walk3-command.log` |
+| 25g cold-start on `0fb48777` | — | **NOT RUN**: the design's budget is one run; a second dispatch was refused by the session's permission check, so it is the coordinator's to dispatch (`gh workflow run cold-start.yml --ref onboarding/pr-on-c1 -f layers=a`). AC-OC1-1 and the closing of #585 wait for it | remote |
 
 Local and remote results are separate; local runs were on macOS only. The later commits after `8bb5eb46` touch the
 guide page, its tests, the reference page and docs; the Rust/Godot code paths validated at `8bb5eb46` are unchanged
