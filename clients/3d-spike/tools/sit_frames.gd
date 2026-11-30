@@ -81,7 +81,7 @@ func _run() -> void:
 		frames.append(await _shot("seated, placed at once (before S34-f)"))
 	else:
 		var over: float = await h.sit_on(height, true, depth)
-		print("SIT over %.3f set %s" % [over, h._seat_set])
+		print("SIT over %.3f set %s" % [over, h.seat._seat_set])
 		var times := [0.0, 0.6, 1.2, 1.8, 2.6, 3.4]
 		for i in times.size():
 			while (Time.get_ticks_msec() - t0) / 1000.0 < times[i]:
@@ -109,5 +109,5 @@ func _shot(label: String) -> Image:
 	var feet := minf(h.foot_position(true).y, h.foot_position(false).y)
 	var pb := h._tree.get("parameters/playback") as AnimationNodeStateMachinePlayback
 	print("FRAME %s: phase %s, state %s at %.2f s, seat vertex %+.3f m vs seat %.3f, lowest foot %+.3f m" % [label,
-		h._seat_phase, pb.get_current_node(), pb.get_current_play_position(), low, height, feet])
+		h.seat._seat_phase, pb.get_current_node(), pb.get_current_play_position(), low, height, feet])
 	return img

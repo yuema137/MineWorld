@@ -1,0 +1,693 @@
+## The seat logic of one `Human` (PR S34-f, split out of `human.gd` after the red-team review of #608): sitting
+## down and getting up on the recorded clips with the fit of SD-34f-2 / I-34f-7 (pelvis height, the take's path
+## scaled to the depth, the feet grounded and stepped), the measurements a seat needs on this body (the sets' seated
+## loops, the grounded hips-over-seat, the hip flexion over the played clips, the reach), the `cut` rule, and the
+## settle. `Human` owns one and delegates its public seat calls to it, as it does the foot grounding
+## (`foot_grounding.gd`) and the joint readings (`joint_angles.gd`). Moved as it was; no behaviour changed.
+class_name HumanSeat
+extends RefCounted
+
+## The body this seat logic drives.
+var h: Human
+
+
+func _init(body: Human) -> void:
+	h = body
+
+
+var _sitting := false
+var _seat_y := 0.45
+## The seat being sat on ([method sit_on]): its surface height, and the two hips-over-seat values the fit's height
+## takes -- the take's own (the feet ungrounded) and the grounded one ([method _measure_seat_grounded], the feet on
+## the floor by `DEP-144`'s IK) -- and which of them [member _seat_y] holds now. The fit uses the grounded value only
+## while the IK actually stands the feet on a drawn floor ([method feet_on_floor]); where it does not (no floor drawn
+## under the feet, or beyond the IK's camera distance), the take's own (PR S34-f §15, Lakeside 2026-11-30).
+var _seat_surface := 0.0
+var _seat_over_take := -1.0
+var _seat_over_ik := -1.0
+var _seat_ik_on := true
+## The seat being sat on or left: the set (`SIT_SETS` key), the phase ("" standing, "down", "idle", "up",
+## "measure"), and how far forward of the body's node the clip's own path starts or ends (Human-local metres,
+## the depth the depiction asks for; 0: no slide).
+var _seat_set := "chair"
+var _seat_phase := ""
+var _seat_depth := 0.0
+## Whether the sitting-down clip has been entered since it was requested (until then the seated loop the state
+## machine may still show from a measurement is not the transition's end).
+var _seat_left_move := false
+## Per set, measured once on this body in the seated loop's first frame: the hips joint's height in skeleton space
+## and how far it stands above the body's own lowest seat vertex (`SeatContact`).
+var _seat_hips: Dictionary = {}
+var _seat_over: Dictionary = {}
+## Each [method sit_on] and [method stand] call's number, and the number of the last stand: a sit whose number is no
+## longer the last when its measurements end was overtaken, and is not drawn.
+var _sit_gen := 0
+var _stood_gen := -1
+## Per set, measured with them: the body's reach on that take ([method seat_reach]).
+var _seat_reach: Dictionary = {}
+## "<set>@<surface mm>" -> the hips-over-seat as drawn with the feet grounded ([method _measure_seat_grounded]).
+var _seat_grounded: Dictionary = {}
+## The seat measurements of one look at one scale ("<look>@<scale>" -> { over, hips, grounded, busy }), shared by every
+## body drawn with that look (S34-f C4): a hidden copy measures them when the look is first drawn
+## ([method premeasure]), so the shown body never hides to measure. `busy` counts measurements under way.
+static var _seat_cache := {}
+## Whether the seat being sat on was `cut` for this body ([method seat_cut]): then it is also left in one frame.
+var _seat_was_cut := false
+
+
+## Sit with the `Hips` joint `seat_y` high, at once (the seated loop of the set whose take sits that high; no
+## transition). The pose sheet and the preview use it; a seat surface goes through [method sit_on].
+func sit(seat_y := 0.45) -> void:
+	_seat_set = _set_for_hips(seat_y)
+	_enter_seat()
+	_seat_over_take = -1.0
+	_seat_over_ik = -1.0
+	_seat_y = seat_y
+	_seat_phase = "idle"
+	_seat_depth = 0.0
+	h._play("%s_idle" % _seat_set, true)
+	if h.is_inside_tree():
+		_settle_seat()
+
+
+## Sit with the body's own seat (its lowest buttock or thigh vertex, `SeatContact`) on a surface `surface_y` high,
+## in the body's parent's frame (S33-f; S34-f SD-34f-2). The body's node stands at the pelvis point, facing the
+## seat's facing. `animate`: the recorded `SitDown` plays, the body starting `depth_m` in front of the node (where
+## the person stood, the sit point's `at`) and following the take's own path to the seat; otherwise the seated loop
+## starts at once. Awaitable; returns the hips-over-seat height used, or -1 when it could not be measured (then the
+## joint is at `surface_y`).
+##
+## Fit, never author (I-34f-7): the clip is moved, never posed. The pelvis is offset vertically so the body's own
+## seat vertex lands on the surface (blended in step with the take's own pelvis descent), the take's horizontal path
+## is scaled to the depth, and nothing else.
+func sit_on(surface_y: float, animate := false, depth_m := 0.0) -> float:
+	if not h.is_inside_tree() or h._tree == null:
+		sit(surface_y)
+		return -1.0
+	# a hidden copy of this look may be measuring it ([method premeasure]): wait for it rather than hide this body
+	# Meanwhile a body about to sit down stands where the clip will start (the sit point, `depth_m` in front of the
+	# node); one to be placed seated at once is not drawn standing in the seat.
+	var entry := _bind_seat_cache()
+	# a stand asked for while this sit is still measuring cancels it ([method stand]): checked after every wait
+	_sit_gen += 1
+	var gen := _sit_gen
+	if int(entry["busy"]) > 0:
+		var shown := h._inst.visible
+		if animate:
+			h._inst.position = Vector3(0.0, -h._ground.sole_y if h._ground else 0.0, depth_m / maxf(h.scale.y, 0.01))
+		else:
+			h._inst.visible = false
+		for i in PREMEASURE_WAIT_FRAMES:
+			if int(entry["busy"]) <= 0:
+				break
+			await h.get_tree().process_frame
+		h._inst.visible = shown
+	_enter_seat()
+	# every set first: the set a seat takes is chosen by this body's reach on each ([method _set_for_surface])
+	for kind: String in Human.SIT_SETS:
+		await _measure_seat(kind)
+	var over := await _measure_seat(_set_for_surface(surface_y))
+	_seat_surface = surface_y
+	_seat_over_take = over
+	# a seat this body's legs do not reach from is `cut` whatever the clips do: no grounded measurement (the IK could
+	# only pull the hanging legs, and the pelvis with them, down) and no clip measurement
+	var reached := not seat_unreached(surface_y)
+	if reached and over > 0.0 and h._feet != null:
+		over = await _measure_seat_grounded(surface_y, over)
+	_seat_over_ik = over
+	_seat_ik_on = true
+	if reached and over > 0.0:
+		await _measure_seat_flexion(surface_y, over)
+	# a seat where the played clips would bend this body's hip past its range is `cut` for it: taken in one frame, no
+	# clip played through it ([method seat_cut])
+	_seat_was_cut = seat_cut(surface_y)
+	if gen != _sit_gen:
+		# stood up (or sat elsewhere) while this sit was measuring: it is not drawn (I-34f-2)
+		if _stood_gen == _sit_gen:
+			_leave_seat()
+			h._play("move", true)
+		return -1.0
+	if _seat_was_cut:
+		animate = false
+	_seat_y = surface_y + (over if over > 0.0 else 0.0)
+	_seat_ik_on = true
+	_seat_depth = depth_m / maxf(h.scale.y, 0.01) if animate else 0.0
+	if animate:
+		_seat_phase = "down"
+		_seat_left_move = false
+		h._play("%s_down" % _seat_set, false)
+	else:
+		_seat_phase = "idle"
+		h._play("%s_idle" % _seat_set, true)
+		_fit_seat()
+	return over
+
+
+## Awaitable: until the seated pose has settled after [method sit_on] -- the tree, the pelvis offset and the foot
+## grounding's IK, which ramps in over some frames and lifts the thighs as it does -- by the rule
+## [method _measure_seat_grounded] uses: the body's lowest seat vertex unchanged (0.5 mm) over two frames running,
+## after at least ten frames and at most forty. A check of the seated contact reads it after this, not at once.
+func seat_settled_pose() -> void:
+	var low := INF
+	var calm := 0
+	for k in 40:
+		await h.skeleton.skeleton_updated
+		var now := SeatContact.lowest(h)
+		calm = calm + 1 if absf(now - low) < 0.0005 else 0
+		low = now
+		if k >= 9 and calm >= 2:
+			return
+
+
+## Stand again after sitting. `animate`: the recorded `StandUp` plays and the body follows the take's path out to
+## `depth_m` in front of the node; at its end [signal seat_settled] reports where the body stands. Otherwise the
+## body stands at once on the node.
+func stand(animate := false, depth_m := 0.0) -> void:
+	# a sit still measuring ([method sit_on]) is cancelled: it must not seat the body after this
+	_sit_gen += 1
+	_stood_gen = _sit_gen
+	if not _sitting:
+		return
+	if animate and h._tree != null and _seat_phase in ["idle", "down"] and not _seat_was_cut:
+		_seat_depth = depth_m / maxf(h.scale.y, 0.01)
+		_seat_phase = "up"
+		h._play("%s_up" % _seat_set, false)
+		return
+	_leave_seat()
+	h._play("move", true)
+	if animate and _seat_was_cut:
+		# a cut seat is left in one frame; a caller that asked for the clip still hears that standing ended
+		h.seat_settled.emit("up", Vector3.ZERO)
+
+
+## The most hip flexion, degrees (the higher side), this body reaches over the recorded clips played onto a seat
+## surface `surface_y` high with the fit applied ([method _measure_seat_flexion]), or -INF while that seat has not been
+## measured for this look.
+func seat_flexion(surface_y: float) -> float:
+	var flex: Dictionary = _bind_seat_cache()["flex"]
+	var key := _seat_key(surface_y)
+	return float(flex.get(key, -INF))
+
+
+## While this body measures itself hidden on a seat ([method _measure_seat_grounded], [method _measure_seat_flexion]):
+## its feet stand on the floor node's own level plane at any camera distance (`FootGrounding.reference_floor`), the
+## surroundings the seat gate measures in, so a look's measurement of a seat is one number wherever it is taken.
+func _reference_floor(on: bool) -> void:
+	if h._feet != null:
+		h._feet.reference_floor = on
+
+
+## Whether a seat surface `surface_y` metres high is `cut` for this body (coordinator decision (iii), 2026-11-30, the
+## reading of the operator's h3 ruling; PR S34-f §5.4, §15): the recorded clips, played onto this seat with the fit
+## applied, would bend this body's hip past the cited range's end (`JointAngles.ranges()`, `hip_flexion` max; AAOS
+## 120°). A cut seat is taken in one frame -- the seated loop at once, no recorded transition played through it -- as
+## §5.4's chair `cut` already is; the seat itself stays the server's. Unmeasured: not cut. No bound is set here.
+##
+## Also `cut` (coordinator decision D-s4-1, 2026-11-30): a seat this body's legs reach the floor from on neither take
+## ([method seat_unreached]) -- its seated feet would hang over the floor.
+func seat_cut(surface_y: float) -> bool:
+	if seat_unreached(surface_y):
+		return true
+	var bound: Array = JointAngles.ranges().get("hip_flexion", [])
+	return bound.size() == 2 and seat_flexion(surface_y) > float(bound[1])
+
+
+## This body's reach on the seat set `kind` (metres), or -1 while that set is not measured on it: the seat height
+## from which the take's own seated pose, on this body's legs, just stands the soles on the floor -- the height of
+## the body's lowest seat vertex (`SeatContact`) over its lowest sole (`GroundContact`'s support points) in the
+## take's seated loop, IK off ([method _measure_seat]). Both takes rest the feet on the floor
+## ([constant SIT_FEET_ON_FLOOR]); on a seat higher than the reach the feet hang by the difference, on a lower one the
+## foot grounding raises them (`DEP-144`, fit (c) and (d)).
+func seat_reach(kind: String) -> float:
+	_bind_seat_cache()
+	return float(_seat_reach.get(kind, -1.0))
+
+
+## Whether this body's legs reach the floor from a seat `surface_y` high on no seat set (D-s4-1): every set measured
+## and every reach below the seat. Unmeasured: false.
+func seat_unreached(surface_y: float) -> bool:
+	_bind_seat_cache()
+	if _seat_reach.size() < Human.SIT_SETS.size():
+		return false
+	for kind: String in Human.SIT_SETS:
+		if float(_seat_reach[kind]) < 0.0 or float(_seat_reach[kind]) >= surface_y:
+			return false
+	return true
+
+
+## The most frames [method sit_on] waits for a hidden copy's measurement of its look before measuring itself (a copy
+## freed mid-way never finishes): per seat height a measurement takes at most four rounds of forty frames (the grounded
+## seat) and the recorded clips once (under 8 s, 480 frames at 60 per second); the depiction files hold two or three
+## heights, and the sets' own measurements take a few frames more.
+const PREMEASURE_WAIT_FRAMES := 2400
+
+
+## This body's entry in [member _seat_cache], its measurement dictionaries bound to the shared ones.
+func _bind_seat_cache() -> Dictionary:
+	var key := "%s@%.4f" % [h._look, h.scale.y]
+	if not _seat_cache.has(key):
+		_seat_cache[key] = {"over": {}, "hips": {}, "reach": {}, "grounded": {}, "flex": {}, "busy": 0}
+	var e: Dictionary = _seat_cache[key]
+	_seat_over = e["over"]
+	_seat_reach = e["reach"]
+	_seat_hips = e["hips"]
+	_seat_grounded = e["grounded"]
+	return e
+
+
+## The key of one seat's measurements in the look's cache: the set the seat takes and its surface height (mm).
+func _seat_key(surface_y: float) -> String:
+	return "%s@%d" % [_set_for_surface(surface_y), roundi(surface_y * 1000.0)]
+
+
+## Whether every seat height of `heights` is already measured for this look (so no copy is needed).
+func seats_measured(heights: Array) -> bool:
+	var e := _bind_seat_cache()
+	if (e["over"] as Dictionary).size() < Human.SIT_SETS.size():
+		return false
+	for height: float in heights:
+		var key := _seat_key(height)
+		if seat_unreached(height):
+			continue
+		if not (e["grounded"] as Dictionary).has(key) or not (e["flex"] as Dictionary).has(key):
+			return false
+	return true
+
+
+## Measure, on this body, every seat set and every seat height of `heights` (metres) as [method sit_on] would, into
+## the look's shared cache: the sets' seated loops, the grounded hips-over-seat and the hip flexion over the played
+## clips ([method seat_cut]). Meant for a hidden copy of a body (S34-f C4: never shown, freed afterwards), so the shown
+## bodies of the look sit without hiding to measure; awaitable. The gate (`tools/sit_gates.gd`) measures its bodies
+## the same way before it plays a seat.
+func premeasure(heights: Array) -> void:
+	if not h.is_inside_tree() or h._tree == null:
+		return
+	var e := _bind_seat_cache()
+	e["busy"] = int(e["busy"]) + 1
+	var shown := h._inst.visible
+	h._inst.visible = false
+	_enter_seat()
+	for kind: String in Human.SIT_SETS:
+		await _measure_seat(kind)
+	for height: float in heights:
+		_seat_set = _set_for_surface(height)
+		var over: float = _seat_over.get(_seat_set, -1.0)
+		_seat_surface = height
+		_seat_over_take = over
+		if seat_unreached(height):
+			continue
+		if over > 0.0 and h._feet != null:
+			over = await _measure_seat_grounded(height, over)
+		_seat_over_ik = over
+		_seat_ik_on = true
+		if over > 0.0:
+			await _measure_seat_flexion(height, over)
+	_leave_seat()
+	h._play("move", true)
+	h._inst.visible = shown
+	e["busy"] = int(e["busy"]) - 1
+
+
+## Whether a hidden measurement plays the clips ([method _measure_seat_flexion]): the clips' ends are then not
+## reported ([signal seat_settled]).
+var _quiet := false
+
+
+## The most hip flexion (degrees, the higher side) over the recorded clips of the seat's set -- `SitDown`, the seated
+## loop once, `StandUp` -- played hidden onto a surface `surface_y` high with the fit applied (I-34f-7: pelvis height
+## `over` above the surface, the planted feet grounded and stepped forward by `FootGrounding`), each frame read after
+## every modifier, by `JointAngles.hip_flexion` (the gate's own reading). The frames of `SitDown` drawn while the
+## cross-fade out of the standing loop runs are left out, as the gate judges them by the standing loop's rows
+## (operator ruling 2026-11-29). With no slide (depth 0): the take's horizontal path moves the whole body and the
+## floor, not a joint. Measured on the reference floor ([method _reference_floor]), so it is the seat gate's number
+## wherever the body stands. Cached per look and seat ([method _seat_key]); awaitable.
+func _measure_seat_flexion(surface_y: float, over: float) -> float:
+	var flex: Dictionary = _bind_seat_cache()["flex"]
+	var key := _seat_key(surface_y)
+	if flex.has(key):
+		return flex[key]
+	var was := _seat_phase
+	var shown := h._inst.visible
+	h._inst.visible = false
+	_reference_floor(true)
+	_quiet = true
+	_seat_y = surface_y + over
+	_seat_depth = 0.0
+	var ax := JointAngles.axes(h.skeleton)
+	var playback := h._tree.get("parameters/playback") as AnimationNodeStateMachinePlayback
+	var worst := -INF
+	_seat_phase = "down"
+	_seat_left_move = false
+	h._play("%s_down" % _seat_set, false)
+	var idle_s := (Human._sit_clips(_seat_set)["SitIdle"] as Animation).length
+	var idle_t := 0.0
+	# the clips end by themselves (`down` -> `idle` at the clip's end, `up` -> standing), each well under the cap
+	for k in 4000:
+		await h.skeleton.skeleton_updated
+		var state := String(playback.get_current_node())
+		var fading := state != "%s_down" % _seat_set or playback.get_current_play_position() < Human.SEAT_XFADE_S
+		if not (_seat_phase == "down" and fading):
+			for side: String in ["Left", "Right"]:
+				worst = maxf(worst, JointAngles.hip_flexion(h.skeleton, side, ax))
+		if _seat_phase == "idle":
+			idle_t += h.get_process_delta_time()
+			if idle_t >= idle_s:
+				_seat_phase = "up"
+				h._play("%s_up" % _seat_set, false)
+		elif _seat_phase == "" or not _sitting:
+			break
+	flex[key] = worst
+	# standing again, as after [method _measure_seat_grounded]: the IK's carried residual cleared, the body back on its
+	# standing offset, then seated again for the caller
+	_quiet = false
+	_seat_phase = "measure"
+	h._inst.position = Vector3(0.0, -h._ground.sole_y if h._ground else 0.0, 0.0)
+	if h._feet:
+		h._feet.set_enabled(false)
+	h._play("move", true)
+	await h.get_tree().process_frame
+	await h.get_tree().process_frame
+	_reference_floor(false)
+	_enter_seat()
+	h._inst.visible = shown
+	_seat_phase = was
+	return worst
+
+
+## Whether the body is seated (or sitting down or getting up).
+func is_sitting() -> bool:
+	return _sitting
+
+
+## Whether a transition is running (sitting down, getting up, or the first measurement of a set), so a caller does
+## not start another.
+func is_settling() -> bool:
+	return _seat_phase in ["down", "up", "measure", "fit"]
+
+
+## The seat set whose take sits nearest a hips height `hips_y` (world metres): each take's own seated hips height,
+## scaled from its performer to this body by the two rest hips heights, the boundary their midpoint (SD-34f-2: no
+## world or kind name decides it).
+func _set_for_hips(hips_y: float) -> String:
+	var body_h := h._rest_hips_y() * h.scale.y
+	var best := "chair"
+	var gap := INF
+	for kind: String in Human.SIT_SETS:
+		var d := Human.sit_data(kind)
+		if d.is_empty():
+			continue
+		var take_hips := float(d["seated_hips_height_m"]) / float(d["rest_hips_height_m"]) * body_h
+		if absf(take_hips - hips_y) < gap:
+			gap = absf(take_hips - hips_y)
+			best = kind
+	return best
+
+
+## The set for a seat surface `surface_y` high, by this body's leg length against the seat (coordinator decision
+## D-s4-1, 2026-11-30): the set whose take sits nearest this body's hips height on this seat ([method _set_for_hips],
+## the take's seated hips height scaled by this body's own, with the chair loop's hips-over-seat), where this body's
+## reach on it ([method seat_reach]) is at least the seat -- the legs stand the feet on the floor, the foot grounding
+## raising them by the difference. Where it is not, of the other sets that reach, the one with the least to raise;
+## where none reaches, the one with the most reach (the seat is then `cut`, [method seat_unreached]). Before the sets
+## are measured on this body: by hips height alone. No world, kind or body name decides it.
+func _set_for_surface(surface_y: float) -> String:
+	var near := _set_for_hips(surface_y + float(_seat_over.get("chair", 0.0)))
+	if _seat_reach.size() < Human.SIT_SETS.size() or float(_seat_reach[near]) >= surface_y:
+		return near
+	var best := ""
+	var most := ""
+	for kind: String in Human.SIT_SETS:
+		var r := float(_seat_reach[kind])
+		if most == "" or r > float(_seat_reach[most]):
+			most = kind
+		if r >= surface_y and (best == "" or r < float(_seat_reach[best])):
+			best = kind
+	return best if best != "" else most
+
+
+## Measure, once per set on this body, the seated loop's hips height and hips-over-seat: the loop is started hidden
+## for the two frames the tree needs to write the pose. Selects the set. Returns the hips-over-seat (world metres),
+## or -1.
+func _measure_seat(kind: String) -> float:
+	_seat_set = kind
+	if not _seat_over.has(kind):
+		var was := _seat_phase
+		_seat_phase = "measure"
+		var shown := h._inst.visible
+		h._inst.visible = false
+		# the take's own seated pose is measured, before any fit: no foot IK on it
+		if h._feet:
+			h._feet.set_enabled(false)
+		h._play("%s_idle" % kind, true)
+		await h.get_tree().process_frame
+		await h.get_tree().process_frame
+		_seat_hips[kind] = h.skeleton.get_bone_global_pose(h.skeleton.find_bone("Hips")).origin.y
+		_seat_over[kind] = SeatContact.hips_over_seat(h)
+		_seat_reach[kind] = _reach_now()
+		# back to standing, so a transition starts from the standing state the body was drawn in: still hidden, and
+		# with the IK still off, until the tree has written the standing pose again (two frames, as above), so
+		# neither the drawing nor the IK's carried residual keeps anything of the measured seated pose
+		h._play("move", true)
+		await h.get_tree().process_frame
+		await h.get_tree().process_frame
+		if h._feet:
+			h._feet.set_enabled(true)
+		h._inst.visible = shown
+		_seat_phase = was
+	return _seat_over[kind]
+
+
+## The body's reach in its current (seated, unfitted) pose ([method seat_reach]): its lowest seat vertex over its
+## lowest sole, world metres; -1 where either cannot be measured.
+func _reach_now() -> float:
+	var seat := SeatContact.lowest(h)
+	if h._ground == null or seat == INF:
+		return -1.0
+	var sole := h._ground.lowest()
+	if sole == INF:
+		return -1.0
+	# the support points are in the floor node's frame (this node: upright, turned about the vertical only)
+	return seat - (h.global_transform * Vector3(0.0, sole, 0.0)).y
+
+
+## The standing corrections stood down: seated, the contact is the seat, not the floor, and the standing posture
+## tucks arms and thighs in against the clip. The fit's third part (I-34f-7 (c)): with foot grounding on, the hips
+## are no longer lifted to the floor, but `FootGrounding`'s IK (`DEP-144`) keeps the recorded planted feet on it
+## after the pelvis has been moved to the seat; a body sitting is still, so both feet count as planted.
+func _enter_seat() -> void:
+	_sitting = true
+	if h._posture:
+		h._posture.active = false
+	_ground_feet(true)
+
+
+## The seat fit's feet: `seated` stops the hips lift and keeps the IK on the planted feet; without foot grounding
+## the floor contact simply stands down, as before S34-f.
+func _ground_feet(seated: bool) -> void:
+	if h._ground == null:
+		return
+	if h._feet == null:
+		h._ground.active = not seated
+		h._ground.lift_hips = true
+		return
+	h._ground.active = true
+	h._ground.lift_hips = not seated
+	if seated:
+		h._feet.body_speed = 0.0
+	h._feet.set_enabled(true)
+
+
+## Standing again: the corrections back on, the soles on the floor, the body back on its node.
+func _leave_seat() -> void:
+	_sitting = false
+	_seat_phase = ""
+	_seat_depth = 0.0
+	if h._feet:
+		h._feet.seat_share = 0.0
+		h._feet.seat_advance_weight = 0.0
+	if h._posture:
+		h._posture.active = true
+	_ground_feet(false)
+	if h._ground:
+		h._ground.active = true
+	if h._inst != null:
+		h._inst.position = Vector3(0.0, -h._ground.sole_y if h._ground else 0.0, 0.0)
+
+
+## The hips-over-seat as drawn on a surface `surface_y` high, with the feet grounded (fit (a) measured with fit (c)
+## applied; S34-f §15, 2026-11-30). The take's own measurement (`over`, IK off) holds where the recorded feet reach
+## the floor; where the seat is lower than the recorded shins (a long-legged body on a 0.45 m chair), `DEP-144`'s IK
+## lifts the feet and the thighs with them, and the seat vertex rises off the seat (G-13 measured +22..+33 mm). So
+## the seated loop is drawn hidden on this surface with the IK on, and the pelvis is lowered until the drawn seat
+## vertex is on the surface (at most four rounds, until a round moves it less than 2 mm, a tenth of G-13's bound).
+## Cached per set and surface height (mm) on the body: the first sit on a new height hides the body for up to about a
+## second while it is measured (as the set's own measurement already hides it for a few frames). Measured on the
+## reference floor ([method _reference_floor]): the seat gate's number wherever the body stands.
+func _measure_seat_grounded(surface_y: float, over: float) -> float:
+	var key := _seat_key(surface_y)
+	if _seat_grounded.has(key):
+		return _seat_grounded[key]
+	var was := _seat_phase
+	var shown := h._inst.visible
+	h._inst.visible = false
+	_reference_floor(true)
+	_seat_phase = "fit"
+	_seat_depth = 0.0
+	h._play("%s_idle" % _seat_set, true)
+	var hi := h.skeleton.find_bone("Hips")
+	for i in 4:
+		_seat_y = surface_y + over
+		_fit_seat()
+		# the drawn hips-over-seat once the tree, the pelvis offset and the IK have settled: unchanged (0.5 mm) over
+		# two frames running, after at least ten frames (the tree's two, the IK's ramp) and at most forty
+		var drawn := INF
+		var calm := 0
+		for k in 40:
+			# read inside the skeleton's update: outside it the poses are the animation's, before the modifiers
+			await h.skeleton.skeleton_updated
+			var hips := (h.skeleton.global_transform * h.skeleton.get_bone_global_pose(hi)).origin.y
+			var now := hips - SeatContact.lowest(h)
+			calm = calm + 1 if absf(now - drawn) < 0.0005 else 0
+			drawn = now
+			if k >= 9 and calm >= 2:
+				break
+		if not is_finite(drawn) or drawn <= 0.0:
+			break
+		# both world metres, as `over` is (`SeatContact.hips_over_seat`)
+		var step := drawn - over
+		over = drawn
+		if absf(step) < 0.002:
+			break
+	_seat_grounded[key] = over
+	# back to standing as in [method _measure_seat]: the IK off (its carried residual cleared) until the tree has
+	# written the standing pose again, and the body back on its standing offset ("measure": the fit stays out, so the
+	# first frame of the transition does not start from the seated offset)
+	_seat_phase = "measure"
+	h._inst.position = Vector3(0.0, -h._ground.sole_y if h._ground else 0.0, 0.0)
+	h._feet.set_enabled(false)
+	h._play("move", true)
+	await h.get_tree().process_frame
+	await h.get_tree().process_frame
+	_reference_floor(false)
+	h._feet.set_enabled(true)
+	h._inst.visible = shown
+	_seat_phase = was
+	return over
+
+
+## The fit of the playing seat clip, every frame (I-34f-7): (1) height: the pelvis offset blends from the standing
+## offset (soles on the floor) to the seated one (the body's seat vertex on the surface) in step with the clip's own
+## hips, between the rest hips height and the seated loop's; (2) depth: the take's own horizontal path (sidecar, in
+## rest hips heights; the import normalised the hips the same way), its forward part scaled so the transition starts
+## or ends `_seat_depth` in front of the node. And the phase advances when the state machine has left the clip.
+func _fit_seat() -> void:
+	if h._inst == null or h.skeleton == null or h._tree == null or _seat_phase in ["", "measure"]:
+		if h._feet:
+			h._feet.seat_share = 0.0
+			h._feet.seat_advance_weight = 0.0
+		return
+	var playback := h._tree.get("parameters/playback") as AnimationNodeStateMachinePlayback
+	var state := String(playback.get_current_node())
+	if _seat_phase == "down" and state == "%s_idle" % _seat_set and _seat_left_move:
+		_seat_phase = "idle"
+		if not _quiet:
+			h.seat_settled.emit("down", Vector3.ZERO)
+	elif _seat_phase == "up" and state == "move":
+		var offset := h.global_transform.basis * Vector3(h._inst.position.x, 0.0, h._inst.position.z)
+		_leave_seat()
+		if not _quiet:
+			h.seat_settled.emit("up", offset)
+		return
+	if state == "%s_down" % _seat_set:
+		_seat_left_move = true
+	var hi := h.skeleton.find_bone("Hips")
+	var h_rest := h._rest_hips_y()
+	var h_seat: float = _seat_hips.get(_seat_set, h_rest)
+	var h_now := h.skeleton.get_bone_global_pose(hi).origin.y
+	var blend := 1.0
+	if _seat_phase in ["down", "up"] and h_rest - h_seat > 1e-4:
+		blend = clampf((h_rest - h_now) / (h_rest - h_seat), 0.0, 1.0)
+	var y_stand := -h._ground.sole_y if h._ground else 0.0
+	# the grounded hips-over-seat holds only while the IK stands the feet on a drawn floor; else the take's own
+	if _seat_phase in ["down", "idle", "up"] and _seat_over_take > 0.0 and _seat_over_ik > 0.0:
+		var on := h.feet_on_floor()
+		if on != _seat_ik_on:
+			_seat_ik_on = on
+			_seat_y = _seat_surface + (_seat_over_ik if on else _seat_over_take)
+	var y_seat := _seat_y / maxf(h.scale.y, 0.01) - h_seat
+	var pos := Vector3(0.0, lerpf(y_stand, y_seat, blend), 0.0)
+	# fit 4 (I-34f-7 (d)): while a seat clip plays the foot grounding steps a raised planted foot forward along the floor
+	# (`FootGrounding.seat_advance`), entering over the engine's own cross-fade into `SitDown` and leaving over the
+	# same time at the end of `StandUp` (`SEAT_XFADE_S`), so the step is never taken in one frame (D-s6 fix (3))
+	if h._feet:
+		h._feet.seat_share = blend
+		var w := 1.0
+		if _seat_phase == "down":
+			w = clampf(playback.get_current_play_position() / Human.SEAT_XFADE_S, 0.0, 1.0) \
+				if state == "%s_down" % _seat_set else 0.0
+		elif _seat_phase == "up" and state == "%s_up" % _seat_set:
+			var left := playback.get_current_length() - playback.get_current_play_position()
+			w = clampf(left / Human.SEAT_XFADE_S, 0.0, 1.0)
+		h._feet.seat_advance_weight = w
+		# not where the legs reach the floor from neither set (D-s4-1, a `cut`): lowering the feet onto it there would
+		# pull the legs, and the pelvis with them, into the seat
+		h._feet.seat_feet_on_floor = bool(Human.SIT_FEET_ON_FLOOR.get(_seat_set, false)) and not seat_unreached(_seat_surface)
+	if _seat_phase in ["down", "up"] and _seat_depth > 0.0:
+		var clip := "SitDown" if _seat_phase == "down" else "StandUp"
+		var path: Array = Human.sit_data(_seat_set).get("actions", {}).get(clip, {}).get("hips_path", [])
+		if path.size() >= 2:
+			var here := _path_at(path, playback.get_current_play_position())
+			var end: Array = path[0] if _seat_phase == "down" else path[path.size() - 1]
+			var far := -float(end[2]) * h_rest   # the take's own forward distance at the far end, h.skeleton units
+			var k := _seat_depth / far if far > 1e-3 else 0.0
+			pos.x = here.x * h_rest
+			pos.z = -here.y * h_rest * k
+	h._inst.position = pos
+
+
+## The sidecar path at `t` seconds, linearly between its samples: (lateral, Blender-forward) in rest hips heights.
+static func _path_at(path: Array, t: float) -> Vector2:
+	var i := 0
+	while i < path.size() - 2 and float(path[i + 1][0]) < t:
+		i += 1
+	var a: Array = path[i]
+	var b: Array = path[i + 1]
+	var span := maxf(float(b[0]) - float(a[0]), 1e-6)
+	var w := clampf((t - float(a[0])) / span, 0.0, 1.0)
+	return Vector2(lerpf(a[1], b[1], w), lerpf(a[2], b[2], w))
+
+
+## The hips can only be measured once the tree has actually written the seated
+## pose. A single deferred call is too early -- it measures the standing pose
+## and places the body half a metre out, which is what the first version did.
+func _settle_seat() -> void:
+	await h.get_tree().process_frame
+	await h.get_tree().process_frame
+	_seat_hips[_seat_set] = h.skeleton.get_bone_global_pose(h.skeleton.find_bone("Hips")).origin.y
+	_place_on_seat()
+
+
+## Put the hips on the seat the caller says the person is sitting on.
+##
+## The first version solved for the feet instead -- drop the body until they
+## reach y = 0 -- and let the hips land wherever the pose put them, about
+## 0.39 m, which is below every chair in the scene. A seated person's contact
+## with the world is the seat, not the floor.
+func _place_on_seat() -> void:
+	var hi := h.skeleton.find_bone("Hips")
+	if hi < 0 or h._inst == null:
+		return
+	var hips_y := h.skeleton.get_bone_global_pose(hi).origin.y * h.scale.y
+	h._inst.position.y = (_seat_y - hips_y) / maxf(h.scale.y, 0.01)
+	# Report the foot clearance, so a seat height that does not suit the pose
+	# shows up in the log rather than only in a screenshot from one angle.
+	var lowest := INF
+	for bone in ["LeftFoot", "RightFoot"]:
+		var i := h.skeleton.find_bone(bone)
+		if i >= 0:
+			lowest = minf(lowest, h.skeleton.get_bone_global_pose(i).origin.y)
+	if lowest < INF:
+		var foot: float = (lowest + h._inst.position.y) * h.scale.y
+		if absf(foot) > 0.10:
+			push_warning("human.gd: seated on a %.2f m seat leaves the feet %+.2f m off the floor"
+				% [_seat_y, foot])

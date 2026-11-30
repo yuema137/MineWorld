@@ -72,7 +72,7 @@ func _measure(kind: String, heights: Array) -> Dictionary:
 		cam.position = Vector3(0.0, 1.6, float(FootGrounding.tunables()["ik_distance_m"]) + 5.0)
 		cam.current = true
 	# every surroundings measures afresh: the look's cache would otherwise hand back the first one's numbers
-	Human._seat_cache.clear()
+	HumanSeat._seat_cache.clear()
 	await _frames(2)
 	var h := Human.build(FIGURE_HEIGHT_M, NPC.REF_SKIN, NPC.REF_HAIR, NPC.REF_TEE, NPC.REF_JEANS, NPC.REF_SHOE,
 		NPC.REF_HOODIE, NPC.REF_PACK, Human.Body.REFERENCE)
@@ -82,8 +82,8 @@ func _measure(kind: String, heights: Array) -> Dictionary:
 	await h.premeasure(heights)
 	var out := {}
 	for height: float in heights:
-		var key := h._seat_key(height)
-		out[height] = [h.seat_reach("chair"), h.seat_reach("stool"), float(h._seat_grounded.get(key, -1.0)),
+		var key := h.seat._seat_key(height)
+		out[height] = [h.seat_reach("chair"), h.seat_reach("stool"), float(h.seat._seat_grounded.get(key, -1.0)),
 			h.seat_flexion(height)]
 		print("MEASURE %-26s seat %.4f m: reach chair %.4f stool %.4f m, hips over seat %.4f m, hip flexion %.1f deg" % [
 			kind, height, out[height][0], out[height][1], out[height][2], out[height][3]])

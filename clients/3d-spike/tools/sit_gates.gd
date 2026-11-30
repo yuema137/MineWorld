@@ -172,10 +172,10 @@ func _sit_once(height: float, depth: float) -> Dictionary:
 	_worst = {}
 	await _h.sit_on(height, true, depth)
 	if _args.has("plant-lift"):
-		_h._seat_y = height + (_h._seat_y - height) * float(_args["plant-lift"])
-	var kind := _h._seat_set
+		_h.seat._seat_y = height + (_h.seat._seat_y - height) * float(_args["plant-lift"])
+	var kind := _h.seat._seat_set
 	_begin("SitDown")
-	while _h._seat_phase == "down":
+	while _h.seat._seat_phase == "down":
 		await process_frame
 	var idle_s := (Human._sit_clips(kind)["SitIdle"] as Animation).length
 	_begin("SitIdle")
@@ -219,7 +219,7 @@ func _record() -> String:
 	if _clip != "SitDown":
 		return _clip
 	var playback := _h._tree.get("parameters/playback") as AnimationNodeStateMachinePlayback
-	var in_clip := String(playback.get_current_node()) == "%s_down" % _h._seat_set
+	var in_clip := String(playback.get_current_node()) == "%s_down" % _h.seat._seat_set
 	if in_clip and playback.get_current_play_position() >= Human.SEAT_XFADE_S:
 		return _clip
 	if not _worst.has(XFADE):
@@ -530,7 +530,7 @@ class KneePlant:
 	var frame := 0
 
 	func _process_modification() -> void:
-		if gates._clip != "SitDown" or gates._frame != frame or gates._h._seat_set != "chair":
+		if gates._clip != "SitDown" or gates._frame != frame or gates._h.seat._seat_set != "chair":
 			return
 		var sk := get_skeleton()
 		var i := sk.find_bone("LeftLowerLeg")

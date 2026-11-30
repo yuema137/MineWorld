@@ -65,12 +65,12 @@ var body_speed := 0.0:
 ## like a body in motion, last frame's residual then belongs to another pose and is not carried.
 var pose_still := true
 ## How far into the seat the body is this frame, 0 (standing) to 1 (seated): the seat fit's own blend
-## (`Human._fit_seat`; 0 unless a seat clip plays). While it is above 0, a planted foot the IK raises onto the floor
+## (`HumanSeat._fit_seat`; 0 unless a seat clip plays). While it is above 0, a planted foot the IK raises onto the floor
 ## also steps forward along the floor ([method seat_advance]; S34-f SD-34f-2 fit 4, I-34f-7 (d), amended
 ## 2026-11-29): the take's seated feet, on this body's own leg proportions, reach below the floor.
 var seat_share := 0.0
 ## How much of the step along the floor ([method seat_advance]) applies, 0..1: 1 while a seat clip plays, entering
-## and leaving over the engine's own cross-fade into and out of the clips (`Human._fit_seat`). Gated on `seat_share`
+## and leaving over the engine's own cross-fade into and out of the clips (`HumanSeat._fit_seat`). Gated on `seat_share`
 ## leaving 0 instead, the step came in whole in one frame: the take's raise there (24-35 mm on vera-lindgren) became an
 ## 80-120 mm jump of the target, and a foot dipped 7 mm under the floor (PR S34-f D-s6 fix (3), §15 session 7).
 var seat_advance_weight := 0.0
