@@ -666,7 +666,12 @@ chosen per seat from the seat height against each take's own seated hips height 
 fits a clip to a seat (I-34f-7): the pelvis is offset vertically so the body's own seat vertex (`SeatContact`)
 lands on the seat, blended in step with the take's pelvis descent; the take's horizontal hips path is scaled to the
 seat's depth; and `FootGrounding`'s IK (`DEP-144`) keeps the planted feet on the floor (`GroundContact.lift_hips`
-is off while seated, so the seat, not the floor, carries the body). No bone rotation is keyed, searched or solved.
+is off while seated, so the seat, not the floor, carries the body). Where the seat is low for the body, the take's
+seated feet reach below the floor and the IK raises them; while the body is on its way into, on or out of the seat,
+the raised planted foot's IK target also steps forward along the floor by the distance that keeps the shin at its
+posed tilt (`FootGrounding.seat_advance`: the thigh keeps its length, `|t + (0, r, a)| = |t|`, with `r` the IK's
+raise) — I-34f-7 (d), amended by the operator's ruling of 2026-11-29. No bone rotation is keyed, searched
+or solved beyond `DEP-144`'s IK.
 
 **The probe** (`clients/3d-spike/tools/sit_gates.gd`, run by `cast.py sit-gates`, headless, in the client
 project as `cast.py feet` runs). Every body the client draws (`mwcast/ground.py bodies()`) sits down, holds the
@@ -686,6 +691,13 @@ every modifier, it records the extreme of:
 - **Ground.** Each foot's lowest support point (`GroundContact`'s) against the floor: no sink beyond
   `floor.sink.foot` of `contact_tolerances.json`.
 - **G-13.** In the seated loop, the lowest seat vertex within ±20 mm of the seat.
+**The cross-fade out of the standing loop** (operator ruling 2026-11-29; PR S34-f §5.3). The frames of `SitDown`
+drawn while the engine's cross-fade from `move` still runs (the clip's position below `Human.SEAT_XFADE_S`, or the
+state machine not yet in the clip) blend the standing loop with the take. The probe records them apart, as
+`SitDown.xfade`, and they are judged by the standing loop's own rows only: the ground row (§15.1) here; the arm rows
+(§15.2) are measured on the `Stand` loop itself. Not by the sitting ROM rows nor G-13. Explicitly and only those
+frames: every later frame of `SitDown`, and every frame of `SitIdle` and `StandUp`, is judged by every row
+(`mwcast/sit_gates.py` `XFADE`, `scripts/check_cast.py` `SIT_XFADE`).
 The arm rows of §15.2 are not re-measured on the sitting clips (their measurement lives in `stand_gates.gd`, which
 the client project does not hold).
 

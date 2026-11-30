@@ -908,6 +908,8 @@ func _leave_seat() -> void:
 	_sitting = false
 	_seat_phase = ""
 	_seat_depth = 0.0
+	if _feet:
+		_feet.seat_share = 0.0
 	if _posture:
 		_posture.active = true
 	_ground_feet(false)
@@ -994,6 +996,8 @@ func _measure_seat_grounded(surface_y: float, over: float) -> float:
 ## or ends `_seat_depth` in front of the node. And the phase advances when the state machine has left the clip.
 func _fit_seat() -> void:
 	if _inst == null or skeleton == null or _tree == null or _seat_phase in ["", "measure"]:
+		if _feet:
+			_feet.seat_share = 0.0
 		return
 	var playback := _tree.get("parameters/playback") as AnimationNodeStateMachinePlayback
 	var state := String(playback.get_current_node())
@@ -1017,6 +1021,10 @@ func _fit_seat() -> void:
 	var y_stand := -_ground.sole_y if _ground else 0.0
 	var y_seat := _seat_y / maxf(scale.y, 0.01) - h_seat
 	var pos := Vector3(0.0, lerpf(y_stand, y_seat, blend), 0.0)
+	# fit 4 (I-34f-7 (d)): how far into the seat the body is; while above 0 the foot grounding steps a raised planted
+	# foot forward along the floor (`FootGrounding.seat_advance`)
+	if _feet:
+		_feet.seat_share = blend
 	if _seat_phase in ["down", "up"] and _seat_depth > 0.0:
 		var clip := "SitDown" if _seat_phase == "down" else "StandUp"
 		var path: Array = sit_data(_seat_set).get("actions", {}).get(clip, {}).get("hips_path", [])

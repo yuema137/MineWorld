@@ -28,6 +28,8 @@ var _args := {}
 var _stage: Node3D
 var _h: Human
 var _clip := ""
+## the record this frame goes into: `_clip`, or `XFADE` for the cross-fade out of the standing loop
+var _rec := ""
 var _height := 0.45
 var _frame := 0
 ## clip -> { measure -> [min, frame at min, max, frame at max] }
@@ -158,8 +160,28 @@ func _begin(clip: String) -> void:
 		_worst[clip] = {"frames": 0}
 
 
+## The record a frame goes into. The frames of `SitDown` drawn while the engine's cross-fade out of the standing loop
+## still runs (the `move` → `<set>_down` transition's `xfade_time`, `Human.SEAT_XFADE_S`; the clip's position below it,
+## or the machine not yet in the clip) are a blend of the standing loop and the take: they go into `XFADE`, which
+## `mwcast/sit_gates.py` judges by the standing loop's own gate rows only (operator ruling 2026-11-29; PR S34-f §5.3,
+## PIPELINE.md §15.3). Explicitly and only those frames; every other frame goes into its clip's record.
+const XFADE := "SitDown.xfade"
+
+
+func _record() -> String:
+	if _clip != "SitDown":
+		return _clip
+	var playback := _h._tree.get("parameters/playback") as AnimationNodeStateMachinePlayback
+	var in_clip := String(playback.get_current_node()) == "%s_down" % _h._seat_set
+	if in_clip and playback.get_current_play_position() >= Human.SEAT_XFADE_S:
+		return _clip
+	if not _worst.has(XFADE):
+		_worst[XFADE] = {"frames": 0}
+	return XFADE
+
+
 func _keep(name: String, v: float) -> void:
-	var w: Dictionary = _worst[_clip]
+	var w: Dictionary = _worst[_rec]
 	var r: Array = w.get(name, [INF, -1, -INF, -1])
 	if v < float(r[0]):
 		r[0] = snappedf(v, 0.1)
@@ -174,6 +196,7 @@ func _keep(name: String, v: float) -> void:
 func _on_updated() -> void:
 	if _clip == "":
 		return
+	_rec = _record()
 	var sk := _h.skeleton
 	for side: String in SIDES:
 		var a := angles(sk, side)
@@ -187,7 +210,7 @@ func _on_updated() -> void:
 			_keep("%s_foot_mm" % side, float(low[side]) * 1000.0)
 	if _clip == "SitIdle":
 		_keep("seat_contact_mm", (SeatContact.lowest(_h) - _height) * 1000.0)
-	_worst[_clip]["frames"] = int(_worst[_clip]["frames"]) + 1
+	_worst[_rec]["frames"] = int(_worst[_rec]["frames"]) + 1
 	_frame += 1
 
 

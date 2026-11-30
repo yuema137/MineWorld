@@ -59,6 +59,12 @@ ROM_DEG: dict[str, tuple[float, float]] = {
 # seat.
 SEAT_MM = 20.0
 SINK = "floor.sink.foot"
+# The frames of `SitDown` drawn while the engine's cross-fade out of the standing loop still runs (the probe's
+# `SitDown.xfade` record; `sit_gates.gd` `XFADE`) blend the standing loop with the take. By the operator's ruling of
+# 2026-11-29 (PR S34-f §5.3, §15; PIPELINE.md §15.3) they are judged by the standing loop's own gate rows: the ground
+# row of step-26 §15.1 here (§15.2's arm rows are measured on the `Stand` loop itself by `stand_gates.gd`), and not
+# by ROM_DEG or G-13. Explicitly and only those frames: every other frame of `SitDown` is in the `SitDown` record.
+XFADE = "SitDown.xfade"
 
 
 class SitGatesError(Exception):
@@ -118,24 +124,7 @@ def failures(body: str, seats: Sequence[Mapping[str, object]], sink_mm: float) -
                         out.append(Failure(body, label, clip, key, span[0], int(span[1]), bound))
                     if span[2] > hi:
                         out.append(Failure(body, label, clip, key, span[2], int(span[3]), bound))
-            for side in SIDES:
-                span = _span(c, f"{side}_foot_mm")
-                if span is None:
-                    out.append(
-                        Failure(body, label, clip, f"{side} foot: no measurement", 0.0, -1, "a reading")
-                    )
-                elif span[0] < -sink_mm:
-                    out.append(
-                        Failure(
-                            body,
-                            label,
-                            clip,
-                            f"{side} foot under the floor (mm)",
-                            span[0],
-                            int(span[1]),
-                            f"-{sink_mm} mm ({SINK})",
-                        )
-                    )
+            out += _ground(body, label, clip, c, sink_mm)
             if clip == "SitIdle":
                 span = _span(c, "seat_contact_mm")
                 if span is None:
@@ -156,6 +145,34 @@ def failures(body: str, seats: Sequence[Mapping[str, object]], sink_mm: float) -
                                     f"+-{SEAT_MM} mm (G-13)",
                                 )
                             )
+        # the cross-fade out of the standing loop: the standing loop's own rows, and only those (XFADE)
+        fade = clips.get(XFADE)
+        if fade is not None and int(cast(int, fade.get("frames", 0))) > 0:
+            out += _ground(body, label, XFADE, fade, sink_mm)
+    return out
+
+
+def _ground(
+    body: str, label: str, clip: str, c: Mapping[str, object], sink_mm: float
+) -> list[Failure]:
+    """The ground row (step-26 §15.1): each foot's lowest support point no deeper than `floor.sink.foot`."""
+    out: list[Failure] = []
+    for side in SIDES:
+        span = _span(c, f"{side}_foot_mm")
+        if span is None:
+            out.append(Failure(body, label, clip, f"{side} foot: no measurement", 0.0, -1, "a reading"))
+        elif span[0] < -sink_mm:
+            out.append(
+                Failure(
+                    body,
+                    label,
+                    clip,
+                    f"{side} foot under the floor (mm)",
+                    span[0],
+                    int(span[1]),
+                    f"-{sink_mm} mm ({SINK})",
+                )
+            )
     return out
 
 
@@ -177,7 +194,13 @@ def table(report: Mapping[str, object]) -> str:
             cells = [str(row["id"]), seat_label(seat)]
             for joint in ROM_DEG:
                 keys = ["spine_flexion"] if joint == "spine_flexion" else [f"{s}_{joint}" for s in SIDES]
-                spans = [s for c in clips.values() for k in keys if (s := _span(c, k)) is not None]
+                spans = [
+                    s
+                    for name, c in clips.items()
+                    if name != XFADE
+                    for k in keys
+                    if (s := _span(c, k)) is not None
+                ]
                 cells.append(
                     f"{min(s[0] for s in spans):.1f}..{max(s[2] for s in spans):.1f}" if spans else "-"
                 )

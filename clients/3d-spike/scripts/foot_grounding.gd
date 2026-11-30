@@ -63,6 +63,11 @@ var body_speed := 0.0:
 ## False while the animation itself moves the legs of a body that stays put (a seat transition, `Human.sit_on`):
 ## like a body in motion, last frame's residual then belongs to another pose and is not carried.
 var pose_still := true
+## How far into the seat the body is this frame, 0 (standing) to 1 (seated): the seat fit's own blend
+## (`Human._fit_seat`; 0 unless a seat clip plays). While it is above 0, a planted foot the IK raises onto the floor
+## also steps forward along the floor ([method seat_advance]; S34-f SD-34f-2 fit 4, I-34f-7 (d), amended
+## 2026-11-29): the take's seated feet, on this body's own leg proportions, reach below the floor.
+var seat_share := 0.0
 
 ## Per side: the ground under the foot in the floor node's frame (`y`, the hit point `p`, the normal `n`), whether a
 ## ray hit, whether the foot is planted, its IK influence, whether its ground is out of reach, and the last raise.
@@ -352,13 +357,32 @@ func _on_settled() -> void:
 		if not f["hit"] or f["unreached"] or f["influence"] <= 0.0:
 			f["bias"] = 0.0
 		f["raise"] = raise
-		(_target[side] as Node3D).global_position = ankle + up_w * raise
+		# seated on a seat lower than the take's own: the raised planted foot also steps forward along the floor, so
+		# the shin keeps its recorded tilt instead of tipping over the flat foot (S34-f fit 4)
+		var advance := 0.0
+		if seat_share > 0.0 and raise > 0.0 and f["planted"]:
+			var inv_w := to_world.affine_inverse()
+			advance = seat_advance(inv_w * knee - inv_w * hip, raise)
+		f["advance"] = advance
+		(_target[side] as Node3D).global_position = ankle + up_w * raise + fwd_w * advance
 		# the pole: in front of the knee in the plane the animation bends it in, so a zero raise is the animated pose
 		var line := ankle - hip
 		var along := hip + line * clampf((knee - hip).dot(line) / maxf(line.length_squared(), 1e-6), 0.0, 1.0)
 		var bend := knee - along
 		var dir := (bend + fwd_w * POLE_FORWARD_M).normalized()
 		(_pole[side] as Node3D).global_position = knee + dir * 0.5
+
+
+## How far forward along the floor a planted foot raised by `r` moves so the shin keeps its posed direction
+## (S34-f SD-34f-2 fit 4): the knee then moves with the ankle by `r` up and `a` forward, and the thigh `t` (hip to
+## knee, the floor node's frame: +y up, +z the body's front) keeps its length, `|t + (0, r, a)| = |t|`, so
+## `a = -t.z + sqrt(t.z^2 - r (2 t.y + r))`, the root that is 0 at `r = 0`. Pure geometry of the posed leg and the
+## raise: no typed number, no rotation. 0 where there is no real root.
+static func seat_advance(t: Vector3, r: float) -> float:
+	var disc := t.z * t.z - r * (2.0 * t.y + r)
+	if r <= 0.0 or disc < 0.0:
+		return 0.0
+	return maxf(-t.z + sqrt(disc), 0.0)
 
 
 ## How far `pts` (turned by `rot` about `a`) must rise so that none is under the ground near it (negative: they float).

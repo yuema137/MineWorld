@@ -528,6 +528,10 @@ SIT_ROM_DEG = {
 }
 SIT_SEAT_MM = 20.0
 SIT_CLIPS = ("SitDown", "SitIdle", "StandUp")
+# The cross-fade out of the standing loop (the first frames of `SitDown`, recorded apart as `SitDown.xfade`): judged
+# by the standing loop's own rows only, the ground row here (operator ruling 2026-11-29; PR S34-f §5.3;
+# `mwcast/sit_gates.py` XFADE). Only those frames.
+SIT_XFADE = "SitDown.xfade"
 
 
 def sit_failures(gates: object, bounds: Bounds | None = None) -> list[str]:
@@ -553,6 +557,9 @@ def sit_failures(gates: object, bounds: Bounds | None = None) -> list[str]:
         s = cast(dict[str, object], seat)
         label = f"seat {s.get('height_m')}/{s.get('depth_m')}/{s.get('set')}"
         clips = s.get("clips")
+        fade = cast(dict[str, object], clips).get(SIT_XFADE) if isinstance(clips, dict) else None
+        if isinstance(fade, dict) and cast(dict[str, object], fade).get("frames"):
+            failures += _sit_ground(label, SIT_XFADE, cast(dict[str, object], fade), sink)
         for clip in SIT_CLIPS:
             c = cast(dict[str, object], clips).get(clip) if isinstance(clips, dict) else None
             if not isinstance(c, dict) or not cast(dict[str, object], c).get("frames"):
@@ -572,15 +579,7 @@ def sit_failures(gates: object, bounds: Bounds | None = None) -> list[str]:
                             f"CC-13 {label} {clip} {key} {v[0]}..{v[2]} deg (frames {v[1]:.0f}, {v[3]:.0f}) "
                             f"outside {lo}..{hi}"
                         )
-            for side in ("left", "right"):
-                span = cd.get(f"{side}_foot_mm")
-                if not (isinstance(span, list) and len(cast(list[object], span)) == 4):
-                    failures.append(f"CC-13 {label} {clip} {side} foot: no measurement")
-                elif cast(list[float], span)[0] < -sink:
-                    failures.append(
-                        f"CC-13 {label} {clip} {side} foot {cast(list[float], span)[0]} mm under the floor "
-                        f"beyond floor.sink.foot {sink} mm"
-                    )
+            failures += _sit_ground(label, clip, cd, sink)
             if clip == "SitIdle":
                 span = cd.get("seat_contact_mm")
                 if not (isinstance(span, list) and len(cast(list[object], span)) == 4):
@@ -591,6 +590,21 @@ def sit_failures(gates: object, bounds: Bounds | None = None) -> list[str]:
                         failures.append(
                             f"CC-13 {label} SitIdle seat contact {v[0]}..{v[2]} mm outside +-{SIT_SEAT_MM} (G-13)"
                         )
+    return failures
+
+
+def _sit_ground(label: str, clip: str, cd: dict[str, object], sink: float) -> list[str]:
+    """CC-13's ground row: each foot's lowest support point no deeper than `floor.sink.foot`."""
+    failures: list[str] = []
+    for side in ("left", "right"):
+        span = cd.get(f"{side}_foot_mm")
+        if not (isinstance(span, list) and len(cast(list[object], span)) == 4):
+            failures.append(f"CC-13 {label} {clip} {side} foot: no measurement")
+        elif cast(list[float], span)[0] < -sink:
+            failures.append(
+                f"CC-13 {label} {clip} {side} foot {cast(list[float], span)[0]} mm under the floor "
+                f"beyond floor.sink.foot {sink} mm"
+            )
     return failures
 
 
@@ -927,11 +941,25 @@ def self_test() -> int:
         if not any(word in f for f in sit_failures(sit_block(**change), bounds)):
             print(f"self-test: a sit block with a {label} should fail naming {word}")
             return 1
+    # the cross-fade out of the standing loop: judged by the ground row only, so a straight standing knee passes
+    # there and a sunk foot still fails; the same knee in `SitDown` itself still fails
+    fade_ok = sit_block()
+    fade_clip = sit_clip(False)
+    fade_clip["left_knee_flexion"] = [-1.5, 0, 2.0, 4]
+    cast(dict[str, object], cast(list[dict[str, object]], fade_ok["seats"])[0]["clips"])[SIT_XFADE] = fade_clip
+    fade_sunk = sit_block()
+    sunk_clip = {**fade_clip, "right_foot_mm": [-9.0, 2, 40.0, 4]}
+    cast(dict[str, object], cast(list[dict[str, object]], fade_sunk["seats"])[0]["clips"])[SIT_XFADE] = sunk_clip
+    if sit_failures(fade_ok, bounds) or not any(
+        SIT_XFADE in f and "right foot" in f for f in sit_failures(fade_sunk, bounds)
+    ):
+        print("self-test: the cross-fade record should pass a straight knee and fail a sunk foot")
+        return 1
     stale_sit = {**sit_block(), "tolerances_sha256": "0" * 64}
     if not sit_failures(stale_sit, bounds) or not sit_failures(None, bounds):
         print("self-test: a sit block under other bounds, or a missing one, should fail")
         return 1
-    print(f"self-test: {len(cases) + 28} cases, all as expected")
+    print(f"self-test: {len(cases) + 30} cases, all as expected")
     return 0
 
 
