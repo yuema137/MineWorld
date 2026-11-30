@@ -862,6 +862,22 @@ worlds are re-recorded here. Local, Darwin/arm64, each heavy job through `cast-s
 - Main after c0477379 (0bd0f0d7: relayout tooling, a requirements test, docs) changes no simulation code, so
   the record stands.
 
+#### After #613, #571 and #594: merged again and re-checked (2026-11-30)
+
+Merged origin/main at 6680dee5 (5f9a3c41). Main changed no simulation code (no file under `systems/`, `kernel/`,
+`cognition/`, `server/`, `worlds/` or `tools/cli/src`); #613 had re-captured main's decisions golden for bodies v9,
+which conflicted with this PR's. This PR's golden is kept and re-captured from this head's release `run`
+(seed 7, 30 days, `wall` removed): byte-identical to the committed file. The ledger conflict with S34-d2's section
+is resolved by keeping both sections. Local, Darwin/arm64, CAST_PRIORITY=1:
+
+- decisions 7/7, market_town 1/1, posture_life 7/7 (1 ignored) — **PASS**.
+- **ASRB-1 seed 7: 100 122 624 B = 95.49 MiB — PASS** (market_town test); **seed 11: 99 442 688 B = 94.84 MiB
+  — PASS** (`mineworld run worlds/market-town --headless --seed 11 --days 300 --save`, `world.sqlite`, no `-wal`;
+  the test's `save_bytes` measure). Bound 96 MiB unchanged.
+- `ci_parity.py record --profile long` of 5f9a3c41 (4 031 s): `baseline check` **PASS** for all four worlds, and
+  `ci_parity.py diff` against the c0477379 record: no world differs. `baseline write` would change nothing, so the
+  three `reason S34-d1 #551` lines written for that record stand.
+
 #### C5 — Docs
 - [x] Implementation: dated notes on `ARC-147` (NPCs sit through a rest band; why no stillness gate; the
   measured before and after; the two escalations) and `ARC-151` (`sit`, `stand` decided by name); the rule
