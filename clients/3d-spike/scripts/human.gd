@@ -973,7 +973,10 @@ func _measure_seat_grounded(surface_y: float, over: float) -> float:
 			break
 	_seat_grounded[key] = over
 	# back to standing as in [method _measure_seat]: the IK off (its carried residual cleared) until the tree has
-	# written the standing pose again
+	# written the standing pose again, and the body back on its standing offset ("measure": the fit stays out, so the
+	# first frame of the transition does not start from the seated offset)
+	_seat_phase = "measure"
+	_inst.position = Vector3(0.0, -_ground.sole_y if _ground else 0.0, 0.0)
 	_feet.set_enabled(false)
 	_play("move", true)
 	await get_tree().process_frame
