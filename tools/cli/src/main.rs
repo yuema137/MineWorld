@@ -192,7 +192,7 @@ enum Subcommand {
         directory: PathBuf,
     },
     /// Give a world its distant view: write its far field from a reviewed setting into two
-    /// Presentation Packs, <DIR>/2D and <DIR>/3D, for the clients' --far-field (ARC-375).
+    /// Presentation Packs, DIR/2D and DIR/3D, for the clients' --far-field (ARC-375).
     FarField {
         /// The World Pack directory, such as corner-shop.
         #[arg(required_unless_present = "list")]
