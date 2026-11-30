@@ -53,7 +53,7 @@ class SocialChoice(CognitionModel):
     words: Annotated[str, Field(max_length=WORDS_MAX_CHARS)]
     offer: int | None
     recalls: Annotated[list[JsonValue], Field(max_length=RECALLS_MAX)]
-    """Each `{"memory": N}` (DM-20261128-4 A2): the shape is judged by `validate`, never loosened here."""
+    """Each `{"quote": "<words>"}` (DM-20261128-4 A2'): the shape is judged by `validate`, never loosened here."""
     place: str | None = None
     """`go`: a place listed under "Places I can walk to" (LE-c). Absent from an answer to the base schema."""
     amount: int | None = None
@@ -73,10 +73,10 @@ class ContentFailure(CognitionModel):
 RECALL_SCHEMA: dict[str, JsonValue] = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["memory"],
-    "properties": {"memory": {"type": "integer"}},
+    "required": ["quote"],
+    "properties": {"quote": {"type": "string"}},
 }
-"""One citation (DM-20261128-4 A2): the id of a memory line shown, or one inside a shown range."""
+"""One citation (DM-20261128-4 A2'): words copied from one memory line shown; the controller finds the line."""
 
 SOCIAL_CHOICE_SCHEMA: dict[str, JsonValue] = {
     "type": "object",

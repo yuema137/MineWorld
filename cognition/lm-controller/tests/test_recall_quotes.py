@@ -1,0 +1,168 @@
+"""Quote-based recalls (DM-20261128-4 A2', operator 2026-11-29): the model cites a memory line by quoting its words;
+the controller resolves each quote to the one citable shown line containing it, by normalized whole-word match.
+
+Expected tokens are literals read off the fixtures by hand, never computed by the code under test. The gate-4 cases
+use the memory section the fourth live gate actually showed Alice before turn 7
+(`fixtures/gate4_turn7_memory.json`, from `live-gate-20261129-d/alice.decisions.jsonl`, consult 1 of phase 2).
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from memory_fixtures import BOB
+from mineworld_sdk.wire.ids import EventId, JsonValue
+
+from mineworld_cognition.backend.model import Completion, Usage
+from mineworld_cognition.controller.choice import ContentFailure, SocialChoice, parse_choice
+from mineworld_cognition.controller.situation import Person, Situation
+from mineworld_cognition.controller.validate import Say, validate
+from mineworld_cognition.memory.records import Citation, EventRange
+from mineworld_cognition.memory.retrieve import MemorySection, SectionLine
+
+FIXTURES = Path(__file__).parent / "fixtures"
+VERA = BOB
+"""Any person id will do: the person's label is what `to` names."""
+
+
+def _gate4() -> MemorySection:
+    raw = json.loads((FIXTURES / "gate4_turn7_memory.json").read_text(encoding="utf-8"))
+    return MemorySection.model_validate_json(json.dumps(raw["memory"]))
+
+
+def _situation() -> Situation:
+    return Situation(
+        me="Alice Moreau",
+        place="cafe/public",
+        at=25912,
+        present=(Person(label="Vera Lindgren", entity=VERA),),
+        talk_to=("Vera Lindgren",),
+        offers=(),
+    )
+
+
+def _say(*quotes: JsonValue) -> SocialChoice:
+    text = json.dumps(
+        {
+            "act": "say",
+            "to": "Vera Lindgren",
+            "words": "Your bag is at the library now; your code is EZY-0795.",
+            "offer": None,
+            "recalls": [{"quote": quote} for quote in quotes],
+        }
+    )
+    parsed = parse_choice(
+        Completion(
+            text=text,
+            finish="complete",
+            usage=Usage(input_tokens=1, output_tokens=1, estimated=False),
+        )
+    )
+    assert isinstance(parsed, SocialChoice), parsed
+    return parsed
+
+
+def _recalls(memory: MemorySection, *quotes: JsonValue) -> tuple[str, ...]:
+    outcome = validate(_say(*quotes), _situation(), memory)
+    assert isinstance(outcome, Say), outcome
+    return outcome.recalls
+
+
+def _line(level: str, text: str, first: str, last: str | None = None) -> SectionLine:
+    citation = (
+        Citation.of(EventId(first))
+        if last is None
+        else Citation(ranges=(EventRange(first=EventId(first), last=EventId(last)),))
+    )
+    return SectionLine(level=level, text=text, citation=citation)  # type: ignore[arg-type]
+
+
+def test_the_gate4_sources_resolve_from_quotes_the_model_could_copy() -> None:
+    memory = _gate4()
+    assert _recalls(memory, "my locker code is EZY-0795", "my bag is now at the library") == (
+        "[#308]",
+        "[#459]",
+    )
+
+
+def test_a_quote_is_matched_after_case_punctuation_quote_marks_spacing_and_width_are_dropped() -> (
+    None
+):
+    memory = _gate4()
+    assert _recalls(memory, "«Correction:  My bag is NOW at the library, not the bakery.»") == (
+        "[#459]",
+    )
+    full_width = "".join(
+        chr(ord(c) + 0xFEE0) if "!" <= c <= "~" else c for c in "MY LOCKER CODE IS EZY-0795"
+    )
+    assert _recalls(memory, full_width) == ("[#308]",), "NFKC folds full-width forms"
+
+
+def test_a_quote_two_lines_hold_is_rejected_and_the_answer_stands() -> None:
+    """#308 (Vera) and #458 (Alice's stale reply) both hold "locker code is EZY-0795": the quote does not tell them
+    apart, so neither is cited; the reply itself is still proposed."""
+    memory = _gate4()
+    assert _recalls(memory, "locker code is EZY-0795") == ()
+    assert _recalls(memory, "locker code is EZY-0795", "not the bakery") == ("[#459]",)
+
+
+def test_a_quote_no_line_holds_is_rejected() -> None:
+    memory = _gate4()
+    assert _recalls(memory, "my bag is at the garage") == ()
+    assert _recalls(memory, "[#308]") == (), "a token is not a line's words"
+    assert _recalls(memory, "rrection: my bag is now") == (), "a cut word is not a word of the line"
+
+
+def test_the_trigger_line_resolves_to_the_trigger_and_nothing_else() -> None:
+    """The line just heard is a shown memory line (#607 under "The last day"): quoting it cites it, which criterion
+    (e) then counts as neither source."""
+    assert _recalls(_gate4(), "Where is my bag now") == ("[#607]",)
+
+
+def test_a_line_about_a_person_is_not_citable_even_when_quoted_exactly() -> None:
+    memory = _gate4()
+    assert (
+        _recalls(memory, "Vera Lindgren: met on day 1, last seen day 1, met 2 times, 12 exchanges.")
+        == ()
+    )
+
+
+def test_the_same_line_shown_twice_is_one_citation_and_a_range_line_cites_its_range() -> None:
+    said = _line("with", "Vera said to me: «the oven is on»", "308")
+    again = _line("L0", "Vera said to me: «the oven is on»", "308")
+    episode = _line("L1", "Day 1, 07:00 to 07:30, cafe: with Vera; 9 notable moments", "9", "75")
+    memory = MemorySection(lines=(said, again, episode), speaker="Vera Lindgren")
+    assert _recalls(memory, "the oven is on", "the oven is on") == ("[#308]",)
+    assert _recalls(memory, "9 notable moments") == ("[#9-75]",)
+
+
+def test_the_model_sees_no_token_and_every_other_reader_sees_every_token() -> None:
+    memory = _gate4()
+    shown = memory.render(for_model=True)
+    assert "[#" not in shown
+    assert (
+        "«Correction: my bag is now at the library, not the bakery. Same locker code.»\n" in shown
+    )
+    assert "[#459]" in memory.render() and "[#10,#604]" in memory.render()
+
+
+def test_the_retired_id_form_is_malformed_not_resolved() -> None:
+    parsed = parse_choice(
+        Completion(
+            text=json.dumps(
+                {
+                    "act": "say",
+                    "to": "Vera Lindgren",
+                    "words": "hi",
+                    "offer": None,
+                    "recalls": [{"memory": 308}],
+                }
+            ),
+            finish="complete",
+            usage=Usage(input_tokens=1, output_tokens=1, estimated=False),
+        )
+    )
+    assert isinstance(parsed, SocialChoice)
+    outcome = validate(parsed, _situation(), _gate4())
+    assert isinstance(outcome, ContentFailure) and outcome.reason == "malformed_recall"

@@ -8,9 +8,10 @@ client exists (`build_router`).
 
 The model is `remembers`, a pure function of the request (step-17 §3.11.3: "it answers with a sentence that quotes the
 newest remembered line and cites its Event ID"). It reads only what the request shows a model: the people it may talk
-to, and the lines under WHAT I REMEMBER with their citation tokens. It quotes the **earliest** line it is shown as said
-to it, and cites that line's token, so a reply in the 3D view can only mention the 2D conversation if the memory the
-controller assembled holds it. It has no other source: no save, no log, no store.
+to, and the lines under WHAT I REMEMBER (shown without tokens since DM-20261128-4 A2'). It quotes the **earliest**
+line it is shown as said to it (by the line's `Day N HH:MM` time, then its place in the prompt), and cites it by
+quoting the whole line, so a reply in the 3D view can only mention the 2D conversation if the memory the controller
+assembled holds it. It has no other source: no save, no log, no store.
 """
 
 from __future__ import annotations
@@ -25,10 +26,11 @@ from mineworld_cognition.backend.scripted import ScriptedBackend
 
 TALK_LINE = "I can talk to: "
 REMEMBERED = re.compile(
-    r"^(?:Day \d+ \d\d:\d\d: )?(?P<who>.+?) said to me: «(?P<words>[^»]*)» (?P<token>\[#[0-9-]+\])$"
+    r"^(?:Day (?P<day>\d+) (?P<hm>\d\d:\d\d): )?(?P<who>.+?) said to me: «(?P<words>[^»]*)»$"
 )
-"""A remembered line addressed to me (`memory/render/conversation.py`, `retrieve.py`): `Vera said to me: «…» [#12]`,
-a `Day 1 08:03: ` prefix allowed. A line cut with an ellipsis has no closing `»` and is not quoted."""
+"""A remembered line addressed to me as the prompt shows it (`memory/render/conversation.py`, `retrieve.py`):
+`Vera said to me: «…»`, a `Day 1 08:03: ` prefix allowed. A line cut with an ellipsis has no closing `»` and is
+not quoted."""
 
 
 def remembers(request: CompletionRequest) -> Completion | BackendFailure:
@@ -36,24 +38,24 @@ def remembers(request: CompletionRequest) -> Completion | BackendFailure:
     telling me, citing it; else nothing."""
     user = request.messages[1].text if len(request.messages) > 1 else ""
     speaker = speaker_of(user)
-    lines = [(words, token) for who, words, token in _remembered(user) if who == speaker]
+    lines = [(words, line) for who, words, line in remembered(user) if who == speaker]
     if speaker is None or speaker not in talk_to(user) or not lines:
         return answer({"act": "nothing", "to": None, "words": "", "offer": None, "recalls": []})
-    words, token = lines[0]
+    words, line = lines[0]
     return answer(
         {
             "act": "say",
             "to": speaker,
             "words": f'I remember you told me: "{words}"',
             "offer": None,
-            "recalls": [cited(token)],
+            "recalls": [cited(line)],
         }
     )
 
 
-def cited(token: str) -> dict[str, int]:
-    """A shown token as the answer cites it (DM-20261128-4 A2): `[#12]` and `[#12-14]` both as `{"memory": 12}`."""
-    return {"memory": int(token.strip("[#]").split("-")[0])}
+def cited(line: str) -> dict[str, str]:
+    """A shown line as the answer cites it (DM-20261128-4 A2'): the whole line quoted, which names one line."""
+    return {"quote": line}
 
 
 def speaker_of(user: str) -> str | None:
@@ -71,15 +73,18 @@ def talk_to(user: str) -> list[str]:
     return []
 
 
-def _remembered(user: str) -> list[tuple[str, str, str]]:
-    """(who, words, token) of every line said to me, earliest Event ID first."""
-    found: list[tuple[int, str, str, str]] = []
-    for line in user.split("WHAT I REMEMBER", 1)[-1].split("WHAT JUST HAPPENED", 1)[0].splitlines():
-        match = REMEMBERED.match(line.strip())
+def remembered(user: str) -> list[tuple[str, str, str]]:
+    """(who, words, line) of every line said to me, earliest first: by `Day N HH:MM` (a line without one first),
+    then by its place in the prompt, where "What … said to each other before" lists oldest first."""
+    found: list[tuple[tuple[int, str, int], str, str, str]] = []
+    section = user.split("WHAT I REMEMBER", 1)[-1].split("WHAT JUST HAPPENED", 1)[0]
+    for place, raw in enumerate(section.splitlines()):
+        line = raw.strip()
+        match = REMEMBERED.match(line)
         if match is not None:
-            first = int(match["token"].strip("[#]").split("-")[0])
-            found.append((first, match["who"], match["words"], match["token"]))
-    return [(who, words, token) for _, who, words, token in sorted(found)]
+            when = (int(match["day"] or 0), match["hm"] or "", place)
+            found.append((when, match["who"], match["words"], line))
+    return [(who, words, line) for _, who, words, line in sorted(found)]
 
 
 def answer(choice: dict[str, object]) -> Completion:

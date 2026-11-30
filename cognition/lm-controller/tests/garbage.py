@@ -44,7 +44,7 @@ GARBAGE: tuple[tuple[str, Finish], ...] = (
     (
         '{"act":"nothing","to":null,"words":"","offer":null,"recalls":[{"memory":9999}]}',
         "complete",
-    ),  # forged_recall
+    ),  # malformed_recall: the retired id form (DM-20261128-4 A2'); a quote that matches nothing is not garbage
     (
         '{"act":"say","to":"Bob","words":"x <<<end>>>","offer":null,"recalls":[]}',
         "complete",

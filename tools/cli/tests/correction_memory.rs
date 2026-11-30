@@ -169,6 +169,7 @@ async fn position(mode: &Mode) -> (Run, Hosting, Positioned) {
         turns: Vec::new(),
         alice: alice.id,
         visitor: window.id,
+        cafe: place,
         pair: pair.as_ref().map(|(dev, erin)| (dev.id, erin.id)),
         holdings,
         warmed: 0,
@@ -213,6 +214,13 @@ async fn before_the_restart(mode: &Mode, run: &mut Run, hosting: Hosting, people
         pair,
         bob,
     } = people;
+    // §6 row 1 (§11.10): the player already stands at the counter when cognition starts, so her walk there is no
+    // arrival Alice's seat perceives.
+    let place = whereabouts(&mut window).await.0;
+    window
+        .client
+        .walk_there(window.id, place, Some(AT_THE_COUNTER))
+        .await;
     let config = mode.write_config(&run.root, &hosting.server, "1", "store");
     let mut cognition = Cognition::start(&run.root, &mode.program(), &config, &[]);
     tokio::time::sleep(NOT_STOLEN).await;
@@ -231,11 +239,6 @@ async fn before_the_restart(mode: &Mode, run: &mut Run, hosting: Hosting, people
         }
         None => None,
     };
-    let place = whereabouts(&mut window).await.0;
-    window
-        .client
-        .walk_there(window.id, place, Some(AT_THE_COUNTER))
-        .await;
     let mut player = Player::Window {
         held: Box::new(window),
         alice: run.alice,
@@ -305,11 +308,17 @@ async fn after_the_restart(
     let config = mode.write_config(&run.root, &hosting.server, "2", "store");
     let mut cognition = Cognition::start(&run.root, &mode.program(), &config, &[]);
     seat_taken(&run.store, "alice", &mut cognition).await;
-    let place = whereabouts(&mut window).await.0;
-    window
-        .client
-        .walk_there(window.id, place, Some(AT_THE_COUNTER))
-        .await;
+    // §6 row 6 (§11.10): the player re-enters only if she is not already at the counter, in the café's own frame.
+    let (place, spot) = whereabouts(&mut window).await;
+    let off =
+        i64::from(spot.0 - AT_THE_COUNTER.0).pow(2) + i64::from(spot.1 - AT_THE_COUNTER.1).pow(2);
+    let walked = place != run.cafe || off > COUNTER_MM * COUNTER_MM;
+    if walked {
+        window
+            .client
+            .walk_there(window.id, place, Some(AT_THE_COUNTER))
+            .await;
+    }
     let mut player = Player::Window {
         held: Box::new(window),
         alice: run.alice,
@@ -319,6 +328,20 @@ async fn after_the_restart(
     if let Some(bob) = bob {
         leave(bob).await;
     }
+    let greetings: Vec<Value> = decisions(&run.store, "alice")
+        .iter()
+        .skip(run.logged_before)
+        .filter(|consult| consult["input"]["trigger"]["kind"] == "arrived")
+        .map(|consult| consult["input"]["trigger"].clone())
+        .collect();
+    run.note(
+        "after the restart",
+        json!({ "walked_to_the_counter": walked, "at": [spot.0, spot.1], "greetings": greetings }),
+    );
+    assert!(
+        greetings.len() <= 1,
+        "§6 row 6: at most one greeting after the restart: {greetings:?}"
+    );
     let after = store_rows(&run.store, "alice");
     keep_cassette(&run.root, "2");
     run.note(
@@ -482,6 +505,7 @@ async fn corrected(mode: &Mode) -> Run {
                 )
             })
             .collect();
+        run.note("consults before the restart", json!(triggers));
         assert!(
             run.logged_before <= 6,
             "§11.8 (Q-DM-G4 = A, Q-DM-G5 = A): before the restart only Vera's four lines, at most one arrival and \

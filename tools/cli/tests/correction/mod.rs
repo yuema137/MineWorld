@@ -269,6 +269,8 @@ pub struct Run {
     pub turns: Vec<Turn>,
     pub alice: EntityId,
     pub visitor: EntityId,
+    /// The place of Alice's counter, as her own observation gave it before cognition started.
+    pub cafe: EntityId,
     /// Dev and Erin, with the second seat.
     pub pair: Option<(EntityId, EntityId)>,
     /// Alice's `holdings` and `wallet` while a person held her, before the LM took her.

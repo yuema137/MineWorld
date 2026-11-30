@@ -23,6 +23,8 @@ float (P4-3); `bm25()` is never read.
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
@@ -105,9 +107,9 @@ class MemorySection(CognitionModel):
 
     def render(self, *, for_model: bool = False) -> str:
         """One header per non-empty section, one line per entry: the person scope's five in `BUDGETS`'
-        order, then each of `sections`; at most 6 000 bytes. `for_model` (the consult prompt) shows the `UNCITED`
-        sections without their tokens (DM-20261128-4 A5, operator 2026-11-29: the model cited the line about a
-        person instead of the dialogue lines holding the facts); every other reader sees every token."""
+        order, then each of `sections`; at most 6 000 bytes. `for_model` (the consult prompt) shows every line
+        without its token: the model cites by quoting a line's words, and the controller resolves the quote to
+        the line (`quoted`; DM-20261128-4 A2', operator 2026-11-29). Every other reader sees every token."""
         out: list[str] = []
         for level in BUDGETS:
             self._render(out, level, header(level, self.speaker), for_model)
@@ -117,16 +119,27 @@ class MemorySection(CognitionModel):
 
     def _render(self, out: list[str], key: str, heading: str, for_model: bool) -> None:
         mine = [
-            line.text if for_model and line.level in UNCITED else line.render()
-            for line in self.lines
-            if line.level == key
+            line.text if for_model else line.render() for line in self.lines if line.level == key
         ]
         if mine:
             out.append(heading + "\n" + "".join(t + "\n" for t in mine))
 
+    def quoted(self, quote: str) -> tuple[str, ...]:
+        """The distinct tokens of the citable lines (every section but `UNCITED`) whose words contain `quote`, as
+        a whole run of words after `normal_words` (DM-20261128-4 A2'). Empty when nothing contains it; more
+        than one when the quote does not tell lines apart. A quote with no word matches nothing."""
+        wanted = normal_words(quote)
+        if not wanted:
+            return ()
+        tokens: dict[str, None] = {}
+        for line in self.lines:
+            if line.level not in UNCITED and f" {wanted} " in f" {normal_words(line.text)} ":
+                tokens.setdefault(line.citation.token(), None)
+        return tuple(tokens)
+
     def citations(self, *, for_model: bool = False) -> tuple[EventRange, ...]:
-        """Every range any line cites, sorted. `for_model`: only what the consult prompt shows a token for, which
-        is what a decision's `recalls` may name (P6; DM-20261128-4 A5)."""
+        """Every range any line cites, sorted. `for_model`: only the citable lines (every section but
+        `UNCITED`), which are what a decision's `recalls` may resolve to (P6; DM-20261128-4 A5, A2')."""
         ranges = {
             (r.first, r.last): r
             for line in self.lines
@@ -134,6 +147,16 @@ class MemorySection(CognitionModel):
             for r in line.citation.ranges
         }
         return tuple(sorted(ranges.values(), key=lambda r: (event_key(r.first), event_key(r.last))))
+
+
+WORD = re.compile(r"\w+")
+
+
+def normal_words(text: str) -> str:
+    """`text` as its words only, for quote matching (DM-20261128-4 A2'): Unicode NFKC, case-folded, every run of
+    letters and digits kept and joined by single spaces; punctuation, quote marks, dashes and spacing dropped.
+    `«Same locker code.»` and `same locker code` are equal; `EZY-0795` is `ezy 0795`."""
+    return " ".join(WORD.findall(unicodedata.normalize("NFKC", text).casefold()))
 
 
 def cut(text: str, citation: Citation) -> str:

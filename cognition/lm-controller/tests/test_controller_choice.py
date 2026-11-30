@@ -94,35 +94,30 @@ REASON_TABLE: list[tuple[str, Completion, str]] = [
         "words_too_long",
     ),
     ("an unknown offer", _completion(_answer(act="attempt", offer=9)), "unknown_offer"),
-    ("a forged recall", _completion(_answer(recalls=[{"memory": 9999}])), "forged_recall"),
-    ("a recall as a string", _completion(_answer(recalls=["[#1]"])), "malformed_recall"),
+    ("a recall as a string", _completion(_answer(recalls=["Bob said hello."])), "malformed_recall"),
     ("a recall with the wrong key", _completion(_answer(recalls=[{"id": 1}])), "malformed_recall"),
     (
-        "a recall of a token's text",
-        _completion(_answer(recalls=[{"memory": "#1"}])),
+        "a recall in the retired id form",
+        _completion(_answer(recalls=[{"memory": 1890}])),
         "malformed_recall",
     ),
     (
-        "a recall that is a boolean",
-        _completion(_answer(recalls=[{"memory": True}])),
+        "a quote that is a number",
+        _completion(_answer(recalls=[{"quote": 1890}])),
         "malformed_recall",
     ),
     (
-        "a recall that is a float",
-        _completion(_answer(recalls=[{"memory": 1.0}])),
+        "a quote that is a boolean",
+        _completion(_answer(recalls=[{"quote": True}])),
         "malformed_recall",
     ),
+    ("an empty quote", _completion(_answer(recalls=[{"quote": ""}])), "malformed_recall"),
+    ("a blank quote", _completion(_answer(recalls=[{"quote": "   "}])), "malformed_recall"),
     (
-        "a recall as a numeric string",
-        _completion(_answer(recalls=[{"memory": "1"}])),
+        "a quote with an extra key",
+        _completion(_answer(recalls=[{"quote": "Bob said hello", "why": "x"}])),
         "malformed_recall",
     ),
-    (
-        "a recall with an extra key",
-        _completion(_answer(recalls=[{"memory": 1, "why": "x"}])),
-        "malformed_recall",
-    ),
-    ("a negative recall", _completion(_answer(recalls=[{"memory": -1}])), "malformed_recall"),
     ("a leaked token", _completion(_answer(act="say", to="Bob", words="hi <<<end>>>")), "leak"),
 ]
 
@@ -143,14 +138,12 @@ def test_each_reason_of_the_table_is_produced_by_its_own_input() -> None:
 def test_valid_answers_become_proposals_with_ids_not_labels() -> None:
     situation = _situation()
     memory = _memory()
-    shown = _memory().lines[0].citation.token()
-    shown_id = int(shown.strip("[#]").split("-")[0])
     say = validate(
-        _choice(_answer(act="say", to="Bob", words="hello", recalls=[{"memory": shown_id}])),
+        _choice(_answer(act="say", to="Bob", words="hello", recalls=[{"quote": "Bob said hello"}])),
         situation,
         memory,
     )
-    assert say == Say(kind="say", to=BOB, words="hello", recalls=(f"[#{shown_id}]",))
+    assert say == Say(kind="say", to=BOB, words="hello", recalls=("[#1890]",))
     attempt = validate(_choice(_answer(act="attempt", offer=1)), situation, memory)
     assert isinstance(attempt, Attempt) and attempt.offer.number == 1
     nothing = validate(_choice(_answer()), situation, memory)
@@ -251,25 +244,3 @@ def test_a_replan_note_carries_the_refusal_into_the_next_request() -> None:
     assert request.messages[-1].text == (
         "The world refused your choice: not_offered. Choose again from what is listed."
     )
-
-
-def test_the_model_sees_no_token_on_a_line_about_a_person_and_may_not_cite_one() -> None:
-    """DM-20261128-4 A5 (operator 2026-11-29, ruling 6A; red team gate 3): Alice cited her "People I know" line about
-    Vera instead of the dialogue lines that held the facts. In the consult prompt those lines carry no token, so their
-    ids are not citable there (a recall of one is `forged_recall`); every other reader still sees every token."""
-    person = SectionLine(level="L3", text="Bob: met on day 1", citation=Citation.of(EventId("19")))
-    said = SectionLine(
-        level="with", text="Bob said to me: «the oven is on»", citation=Citation.of(EventId("308"))
-    )
-    memory = MemorySection(lines=(person, said), speaker="Bob")
-    shown = memory.render(for_model=True)
-    assert "Bob: met on day 1\n" in shown and "[#19]" not in shown and "[#308]" in shown
-    assert "[#19]" in memory.render(), "the inspector and the logs keep every token"
-    situation = _situation()
-
-    def cites(n: int) -> SocialChoice:
-        return _choice(_answer(act="say", to="Bob", words="It is.", recalls=[{"memory": n}]))
-
-    refused = validate(cites(19), situation, memory)
-    assert isinstance(refused, ContentFailure) and refused.reason == "forged_recall"
-    assert isinstance(validate(cites(308), situation, memory), Say)

@@ -265,8 +265,8 @@ class RecallReport(CognitionModel):
     stack: tuple[str, ...]
     stack_source: Source
     section: str
-    """`MemorySection.render()`, the full render with every token. A consult's prompt shows the same lines, except that
-    "People I know" lines carry no token there (`render(for_model=True)`, DM-20261128-4 A5)."""
+    """`MemorySection.render()`, the full render with every token. A consult's prompt shows the same lines without
+    any token (`render(for_model=True)`, DM-20261128-4 A2'): the model cites by quoting a line's words."""
     trace: tuple[TraceLine, ...] = ()
 
     def text(self) -> str:

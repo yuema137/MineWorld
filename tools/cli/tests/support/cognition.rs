@@ -346,8 +346,9 @@ pub fn home_file(store: &Path) -> PathBuf {
     home.clone()
 }
 
-/// Every Event ID a consult's prompt showed a token for (`MemorySection.citations(for_model=True)`): "People I know"
-/// lines show none (DM-20261128-4 A5), so their ranges are not counted as shown.
+/// Every Event ID of a citable line a consult's prompt showed (`MemorySection.citations(for_model=True)`): "People I
+/// know" lines are not citable (DM-20261128-4 A5), so their ranges are not counted as shown. Since A2' the prompt
+/// shows no tokens at all; a recall is resolved from the model's quote to one of these lines.
 pub fn cited(consult: &Value) -> BTreeSet<u64> {
     let mut ids = BTreeSet::new();
     for line in consult["input"]["memory"]["lines"]

@@ -1357,3 +1357,79 @@ within `COUNTER_MM` of `AT_THE_COUNTER`. This restores row 1 exactly and keeps r
 Expected budget: warm-up 1 + 4 (+ ≤ 1 hand-off reply) + ≤ 1 greeting + 1 = ≤ 8. To verify with dry runs only: whether
 cognition's first absorbed batch replays an arrival that happened before it joined. Persisting greetings goes to the
 backlog as a product item.
+
+### 11.10 Amendment A2′ (quote-based recalls) and the harness positioning fix (operator ruling, 2026-11-29)
+
+**Ruling.** Operator, 2026-11-29, reply "可以" ("approved") to the coordinator's proposal of the red team's option
+(a′) (`/Users/yuema137/mineworld-worktrees/_reviews/565-rca-20261129.md` §5) and of the harness-only positioning fix
+(§11.9.1 (3), same review §6); relayed by the primary coordinator. Frozen scope stays as it was otherwise: caps
+(`CALL_CAP` 8, ledger 7 per wall hour, 30 000 tokens, ≤ 180 s inference, ≤ 20 s per reply, $0), model `qwen3.5:4b`,
+temperature, the real-prompt warm-up, rubric (a)–(f) and judges, and the loud budget failure of §11.8.
+
+**Amendment of DM-20261128-4 A2 (supersedes A2's `{"memory": N}`; A5's "People I know" exclusion stays).**
+
+- *Model answer.* Each recall is `{"quote": "<words>"}`: a few words copied exactly from one memory line the model relies
+  on. Schema: `RECALL_SCHEMA` `{"required": ["quote"], "properties": {"quote": {"type": "string"}}}`
+  (`controller/choice.py`). The prompt states the rule and the example in those terms and no longer mentions tokens
+  (`controller/prompt.py`).
+- *Prompt.* `MemorySection.render(for_model=True)` shows every memory line **without** its token. The model cannot cite
+  by id, so no id can act as an attractor (the cause found in §11.9.1). Every other reader (inspector, logs, goldens of
+  the full render) keeps every token.
+- *Resolution, deterministic.* `MemorySection.quoted(quote)` (`memory/retrieve.py`) normalizes the quote and each citable
+  line's text with `normal_words`: Unicode NFKC, case-fold, keep runs of `\w`, join with single spaces. Punctuation,
+  quote marks, dashes and spacing therefore drop out. The quote must occur as a whole run of words. Citable lines are
+  every section except `UNCITED` ("People I know"). `controller/validate.py::_recalls` keeps the token
+  (`[#N]`/`[#A-B]`) of the **one** line that contains the quote. A quote that matches no line, or lines with two or more
+  distinct tokens, is **rejected and left out**; the answer itself stands. A recall that is not exactly
+  `{"quote": <non-blank string>}`, including the retired `{"memory": N}`, is `malformed_recall` (never repaired), as in
+  A2. `forged_recall` is no longer raised; the reason remains in the type so older logs parse.
+- *Audit.* The model's raw answer, with its quotes, is kept in the decision log (`record.attempts[].text`). The
+  proposal's `recalls` hold only the resolved tokens, so decision logs, `recall_names`, Milestone D's IC-8 and the gate
+  harness keep their meaning.
+- *Interpretation recorded.* "Reject it" is applied per recall (the quote), not to the whole answer: with `max_calls = 1`
+  a rejected answer would cost the reply and a call, and (e) already fails when a source is not resolved.
+
+**Criterion (e), restated (meaning unchanged).** "Both source `spoke` events (correction and original code) are in the
+shown context and cited by valid recalls", where a valid recall is now the model's own quote, resolved by the controller
+to exactly one shown citable line. It remains the model's attribution, now checked deterministically. It is not lexical
+grounding of the reply (the red team's C1–C5 concerns about grounding do not apply). A quote of the trigger line resolves
+to the trigger (#N of the line just heard) and counts as neither source.
+
+**ARC-372.** Not amended: it records the packaged cognition runtime (R1/R2) and says nothing about the citation format.
+
+**Harness positioning fix (§6 rows 1 and 6; review §6 nits applied).**
+
+- Phase 1: the visitor walks to the counter **before** `Cognition::start`, so §6 row 1 holds ("the player stands at the
+  counter"). The harness notes every consulted trigger before the restart ("consults before the restart"), which shows
+  whether an arrival from before the join was replayed.
+- Phase 2: she walks only if she is not already in reach: her place differs from `Run::cafe` (Alice's counter place,
+  from Alice's own observation), **or** she is farther than `COUNTER_MM` from `AT_THE_COUNTER`. The note
+  "after the restart" records `walked_to_the_counter`, her position and the greetings consulted. The harness asserts at
+  most one greeting after the restart (`≤ 1`, not `== 1`, since a skipped walk is no re-entry).
+- Unchanged: `CALL_CAP` 8, the ≤ 6 before-restart bound of §11.8, `GATE FAILED ON BUDGET` for a refused turn or a
+  ledger-refused consult, Bob held in both phases.
+
+**Validation (macOS, $0, no model call; logs under `/Users/yuema137/mineworld-worktrees/_scratch/dialogue-b/g4/`).**
+
+- Quote mapping unit tests `tests/test_recall_quotes.py` (9; recorded gate-4 memory section as the fixture
+  `tests/fixtures/gate4_turn7_memory.json`) + `test_controller_choice.py`: PASS. **Planted mutations** (`mutate.py`,
+  `mutations.log`): 7/7 killed. The mutations were: no case-fold, no NFKC, plain substring without word boundaries,
+  "People I know" citable, tokens shown to the model, an ambiguous quote taking the first line, and a blank quote
+  accepted.
+- Goldens (`social_choice.schema.json`, `fill_choice.schema.json`, `prompt_request*.json`) rewritten textually and
+  diff-reviewed. Milestone D cassette and decision log re-recorded with the scripted stub over loopback (`record_md.sh`,
+  no model). Price-clerk cassette re-recorded (`PRICE_REPORTER_RECORD=1`). Replays PASS.
+- Cognition suite (with the binary): 807 passed, 3 skipped. 4 failed under load before the re-records: the 3 replays
+  (expected, prompt changed; PASS after the re-record) and `test_supervised_process` (charged 2 instead of 1 once,
+  under a 35-minute loaded run; PASS 4/4 alone; code untouched by this change; flagged for the red team as a possible
+  load-sensitive flake of the 30a802a8 charge accounting). ruff, ruff format, strict pyright (CI invocation): clean.
+- `cargo fmt --check`, `cargo clippy -p mineworld-cli --tests -D warnings`: clean.
+- Scripted real-process scenarios: Milestone D `she_remembers_across_the_two_views` PASS; correction scenario
+  `she_answers_with_the_corrected_place_after_a_restart` PASS. `price_reporter_lm` FAILS on this branch before any
+  model work: the server refuses its arguments ("--decisions: decisions choose how in-server seats decide; add
+  --town"); no file of that test or of `tools/cli/src` changed here. Recorded as existing, not introduced.
+- Gate dry runs on this head (`g7_1..4`): **4/4 PASS**, (a), (c), (e) holding in each (the scripted model's quotes
+  resolved to both sources). Phase 1 consulted 5, 5, 6, 6 times; the first consult of every run is turn 1's line, so
+  **no arrival from before the join was replayed**. The remaining arrival is the visitor's re-entry when the MCP agent
+  takes her seat, and the sixth is the hand-off reply. After the restart: `walked_to_the_counter: false` (she stood at
+  (6000, 6250) in the café), 0 greetings, 1 consult. Ledger at most 7, so ≤ 8 with the warm-up.

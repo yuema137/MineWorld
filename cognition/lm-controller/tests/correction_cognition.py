@@ -9,13 +9,13 @@ The model is `corrects`, a pure function of the request that answers **only from
 
 - a line I am told that is not a question is acknowledged ("Noted."), citing nothing;
 - a question is answered from the lines under WHAT I REMEMBER that the asker said to me: the newest line that states
-  where their bag is, and the newest line that states their locker code, each cited by its own token. A fact that
-  is not shown is not known: with neither shown it says so and cites nothing.
+  where their bag is, and the newest line that states their locker code, each cited by quoting that whole line
+  (DM-20261128-4 A2'). A fact that is not shown is not known: with neither shown it says so and cites nothing.
 
 The words it reads are the scenario's (`correction_memory.rs` `Lines`): "my locker code is <CODE>" and "my bag is
-[now] at the <PLACE>". "Newest" is the larger Event ID of the shown token, never the order of the lines, so a
-correction is used only if the memory the controller assembled holds it. It has no other source: no save, no log, no
-store, no environment.
+[now] at the <PLACE>". "Newest" is the line's shown `Day N HH:MM` time, then its place in the prompt (the prompt shows
+no Event IDs since A2'), so a correction is used only if the memory the controller assembled holds it. It has no
+other source: no save, no log, no store, no environment.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from __future__ import annotations
 import re
 import sys
 
-from milestone_d_cognition import REMEMBERED, answer, cited, speaker_of, talk_to
+from milestone_d_cognition import answer, cited, remembered, speaker_of, talk_to
 
 from mineworld_cognition.__main__ import main
 from mineworld_cognition.backend.model import BackendFailure, Completion, CompletionRequest
@@ -80,20 +80,14 @@ def _heard(user: str) -> str:
 def _newest(
     user: str, speaker: str, pattern: re.Pattern[str], group: str
 ) -> tuple[str, str] | None:
-    """(value, token) of the shown line said to me by `speaker`, matching `pattern`, with the largest Event ID."""
-    best: tuple[int, str, str] | None = None
-    section = user.split("WHAT I REMEMBER", 1)[-1].split("WHAT JUST HAPPENED", 1)[0]
-    for line in section.splitlines():
-        remembered = REMEMBERED.match(line.strip())
-        if remembered is None or remembered["who"] != speaker:
-            continue
-        found = pattern.search(remembered["words"])
-        if found is None:
-            continue
-        last = int(remembered["token"].strip("[#]").split("-")[-1])
-        if best is None or last > best[0]:
-            best = (last, found[group], remembered["token"])
-    return None if best is None else (best[1], best[2])
+    """(value, line) of the newest shown line said to me by `speaker` that matches `pattern` (`remembered`'s
+    order: its time, then its place in the prompt), the line being what the answer quotes."""
+    best: tuple[str, str] | None = None
+    for who, words, line in remembered(user):
+        found = pattern.search(words) if who == speaker else None
+        if found is not None:
+            best = (found[group], line)
+    return best
 
 
 if __name__ == "__main__":

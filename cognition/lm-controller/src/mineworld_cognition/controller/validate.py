@@ -2,8 +2,10 @@
 
 Every rule is one row of the table in §5.2.6, applied in order for the chosen `act`. Fields that do not belong to
 the chosen act are ignored, not refused. A proposal names people and offers by id and position, never by label.
-A recall is `{"memory": N}` (DM-20261128-4 A2): any other shape is `malformed_recall`, never repaired; N must be a
-shown line's id or inside a range the section cites (`forged_recall`). A valid recall is kept as the token `[#N]`.
+A recall is `{"quote": "<words>"}` (DM-20261128-4 A2', operator 2026-11-29, replacing A2's `{"memory": N}`): any
+other shape is `malformed_recall`, never repaired. The controller resolves the quote to the one citable shown line
+whose words contain it and keeps that line's token (`[#N]` or `[#A-B]`); a quote that matches no line or several is
+rejected and left out. `forged_recall` is no longer raised; the reason stays so that older decision logs parse.
 """
 
 from __future__ import annotations
@@ -11,13 +13,12 @@ from __future__ import annotations
 import re
 from typing import Literal
 
-from mineworld_sdk.wire.ids import ActionTypeId, EntityId, EventId, JsonValue
+from mineworld_sdk.wire.ids import ActionTypeId, EntityId, JsonValue
 
 from mineworld_cognition.backend.model import CognitionModel
 from mineworld_cognition.controller.choice import WORDS_MAX_CHARS, ContentFailure, SocialChoice
 from mineworld_cognition.controller.fill.base import Fillable
 from mineworld_cognition.controller.situation import Offer, Situation
-from mineworld_cognition.memory.records import EventRange, event_key
 from mineworld_cognition.memory.retrieve import MemorySection
 
 CITATION = re.compile(r"\[#[^\]]*\]")
@@ -180,27 +181,22 @@ def _fill(choice: SocialChoice, fillables: tuple[Fillable, ...]) -> Fill | Conte
 
 
 def _recalls(recalls: list[JsonValue], memory: MemorySection) -> tuple[str, ...] | ContentFailure:
-    """The recalls as `[#N]` tokens, or the first failure: a shape other than `{"memory": N}` with N a whole
-    number (`malformed_recall`), or an N that was not shown (`forged_recall`)."""
-    ranges = memory.citations(for_model=True)
-    tokens: list[str] = []
+    """The recalls as the tokens of the lines they quote (DM-20261128-4 A2'), or `malformed_recall` for a shape
+    other than `{"quote": "<words>"}` (never repaired). A quote is resolved by `MemorySection.quoted`: one line
+    → that line's token; no line, or several, → the recall is rejected and left out, the answer itself stands.
+    The model's own recalls stay in the decision log's raw answer (`attempts[].text`) for audit."""
+    tokens: dict[str, None] = {}
     for recall in recalls:
-        memory_id = recall.get("memory") if isinstance(recall, dict) and len(recall) == 1 else None
-        if not isinstance(memory_id, int) or isinstance(memory_id, bool) or memory_id < 0:
+        quote = recall.get("quote") if isinstance(recall, dict) and len(recall) == 1 else None
+        if not isinstance(quote, str) or not quote.strip():
             return ContentFailure(
-                reason="malformed_recall", detail='a recall is not {"memory": <a shown id>}'
+                reason="malformed_recall",
+                detail='a recall is not {"quote": "<words of a memory line>"}',
             )
-        if not _inside_a_cited_range(str(memory_id), ranges):
-            return ContentFailure(
-                reason="forged_recall", detail="a recall names nothing that was shown"
-            )
-        tokens.append(f"[#{memory_id}]")
+        found = memory.quoted(quote)
+        if len(found) == 1:
+            tokens.setdefault(found[0], None)
     return tuple(tokens)
-
-
-def _inside_a_cited_range(recall: str, ranges: tuple[EventRange, ...]) -> bool:
-    key = event_key(EventId(recall))
-    return any(event_key(item.first) <= key <= event_key(item.last) for item in ranges)
 
 
 def _with_recalls(proposal: Proposal, recalls: tuple[str, ...]) -> Proposal:
