@@ -8,6 +8,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+/// The 3D reference client, relative to the repository root: removable by deletion (ARC-347), as
+/// `tests/support`'s `CLIENT_3D` (not a module of this test binary).
+const CLIENT_3D: &str = "clients/3d-spike";
+
 use mineworld_test_support::Scratch;
 
 use super::command::{self, Rules};
@@ -465,9 +469,9 @@ fn record(reports: Vec<Report>, summary: &mut Summary) {
 
 /// §1.2, §7 and §8.2–8.3: each English page with its mirror, and its links.
 fn guard_pages(guide: &Path, pages: &[Listed], repo: &Path, summary: &mut Summary) {
+    let mut unchecked = Vec::new();
     let reference = mirror::normalise(&repo.join("docs/reference"));
-    let reference_present = reference.is_dir();
-    if !reference_present {
+    if !reference.is_dir() {
         summary.checks.push((
             "reference links".to_owned(),
             Verdict::Inconclusive(
@@ -475,7 +479,16 @@ fn guard_pages(guide: &Path, pages: &[Listed], repo: &Path, summary: &mut Summar
                     .to_owned(),
             ),
         ));
+        unchecked.push(reference);
     }
+    // The 3D client is removable by deletion (ARC-347): in a copy without it, a page's link into it is not
+    // checked, and when a page has one the run says so in the log and in its summary (16e D-e-3).
+    let client_3d = mirror::normalise(&repo.join(CLIENT_3D));
+    let client_3d_absent = !client_3d.is_dir();
+    if client_3d_absent {
+        unchecked.push(client_3d.clone());
+    }
+    let mut skipped_3d: Vec<String> = Vec::new();
     for Listed { name, path } in pages {
         let source = match fs::read_to_string(path) {
             Ok(source) => source,
@@ -488,12 +501,14 @@ fn guard_pages(guide: &Path, pages: &[Listed], repo: &Path, summary: &mut Summar
         };
         let english = mirror::outline(&source);
         let mirror_path = guide.join(format!("{name}.zh-CN.md"));
-        let mut problems = mirror::link_problems(
-            &mirror::normalise(path),
-            &english,
-            &reference,
-            reference_present,
-        );
+        if client_3d_absent {
+            skipped_3d.extend(
+                mirror::links_into(&mirror::normalise(path), &english, &client_3d)
+                    .into_iter()
+                    .map(|link| format!("{name}: {link}")),
+            );
+        }
+        let mut problems = mirror::link_problems(&mirror::normalise(path), &english, &unchecked);
         let mirror_verdict = match fs::read_to_string(&mirror_path) {
             Err(_) => Verdict::Fail(format!("{name}.md has no mirror {name}.zh-CN.md")),
             Ok(mirror_source) => {
@@ -503,8 +518,7 @@ fn guard_pages(guide: &Path, pages: &[Listed], repo: &Path, summary: &mut Summar
                     mirror::link_problems(
                         &mirror::normalise(&mirror_path),
                         &translated,
-                        &reference,
-                        reference_present,
+                        &unchecked,
                     )
                     .into_iter()
                     .map(|problem| format!("{name}.zh-CN.md: {problem}")),
@@ -524,6 +538,16 @@ fn guard_pages(guide: &Path, pages: &[Listed], repo: &Path, summary: &mut Summar
             Verdict::Fail(problems.join("\n"))
         };
         summary.checks.push((format!("links of {name}"), links));
+    }
+    if !skipped_3d.is_empty() {
+        let line = format!(
+            "SKIPPED: 3D client absent ({CLIENT_3D}): the guide's links into it, not checked: {}",
+            skipped_3d.join(", ")
+        );
+        let _ = std::io::Write::write_all(&mut std::io::stderr(), format!("{line}\n").as_bytes());
+        summary
+            .checks
+            .push(("3D client links".to_owned(), Verdict::Inconclusive(line)));
     }
 }
 
