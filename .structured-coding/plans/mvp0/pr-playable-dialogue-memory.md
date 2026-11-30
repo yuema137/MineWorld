@@ -1257,3 +1257,32 @@ refused 1 consult(s)` — the loud failure working as specified. Across `g5`+`g6
 in 3 of 8 runs and broke the budget in 2 of 8 (both with 6 before the restart). A bounded way to remove it, not applied
 (it changes the §6 choreography and needs a ruling): skip the post-restart `walk_there` when Vera already stands within
 `COUNTER_MM` of `AT_THE_COUNTER`, or persist greetings across the cognition restart.
+
+### 11.9 Live gate, fourth run (Bob held, A5 prompt, Q-DM-G5 budget) — result: FAIL on (e)
+
+Head `cc1f9cd2` (`head.txt`), 2026-11-29, this Mac, local Ollama `qwen3.5:4b`, $0, one run (red-team quick check of
+`e92e09f7` PASS, `_reviews/565-g4-20261129.md`; its should-fix, Bob held after the restart, is on this head). Pre-run:
+fmt and clippy `-D warnings` clean on `mineworld-cli`; gate dry runs on this head 3/4 PASS, 1 loud budget FAIL (§11.8).
+Evidence: `dialogue-memory-evidence/live-gate-20261129-d/` (`run.log` is the transcript without compiler lines).
+Calls: real-prompt warm-up 1 (6.5 s, answered `nothing`, unused) + ledger 6 = **7 ≤ 8**. The ledger's 6 = 5 acted
+consults + 1 preempted consult in phase 1 (charged, as the shutdown fix requires). Phase 1 logged 4 consults (Vera's four
+lines; no arrival, no hand-off reply consulted), phase 2 one. No `budget` outcome, no timeout, no fallback, no content
+failure. Run wall 72 s; inference ≈ 53 s of turns + 6.5 s warm-up. Other residents' requests: 224. Disk: store 0.48 MB,
+save 2.6 MB.
+
+| Turn | Player | Alice | Wall |
+| --- | --- | --- | --- |
+| 1 | code EZY-0795, bag at the bakery | "Morning, Vera. Still catching up on your story from earlier? That locker code you mentioned..." | 10.8 s |
+| 2 (MCP) | do you remember? | "Morning, Vera. Yes, I do. Your locker code is EZY-0795 and your bag is at the bakery." | 7.4 s |
+| 3 (MCP) | correction: library, same code | "Morning, Vera. The correction's noted—library it is. Still catching up on your story?" | 7.4 s |
+| 4 (MCP) | the weather is lovely | "Morning, Vera. The weather really is lovely today. Still working on your story?" | 9.8 s |
+| restart | | | |
+| 5 = §6 turn 7 | where is my bag now, and my code? | "Morning, Vera. Your bag is at the library now, but your locker code remains EZY-0795." | 17.9 s |
+
+Rubric, implementer's reading (red team and operator judge next): (a) HOLDS (saved `spoke` #667 caused by Alice's
+accepted request, action 356); (b) corrected place "library" — holds; (c) HOLDS, the code exactly; (d) "bakery" not
+presented as current — holds; (e) **FAILS**: both sources (#308 code line, #459 correction) were shown, but the reply
+cited only `[#607]` — the trigger line itself (Vera's question), which §11.7 records stays citable; (f) relevance of
+turns 1 and 3 — turn 3 holds; turn 1 acknowledges "that locker code you mentioned" without restating it, for the judges.
+Per reply ≤ 20 s holds (max 17.9 s). All must hold, so the classification is **FAIL on (e)**: the words carried the
+corrected memory across the restart, the citation did not point at the lines used. No rerun.
