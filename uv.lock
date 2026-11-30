@@ -10,6 +10,7 @@ resolution-markers = [
 members = [
     "mineworld-agent",
     "mineworld-cognition",
+    "mineworld-onboarding",
     "mineworld-sdk",
 ]
 
@@ -440,6 +441,21 @@ dev = [
     { name = "pytest", specifier = ">=8.4" },
     { name = "pytest-socket", specifier = ">=0.8,<0.9" },
     { name = "ruff", specifier = ">=0.16" },
+]
+
+[[package]]
+name = "mineworld-onboarding"
+version = "0.1.0"
+source = { virtual = "tools/onboarding" }
+dependencies = [
+    { name = "mineworld-agent" },
+    { name = "mineworld-sdk" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "mineworld-agent", editable = "clients/agent" },
+    { name = "mineworld-sdk", editable = "sdk/python" },
 ]
 
 [[package]]

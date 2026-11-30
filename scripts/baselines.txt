@@ -9,12 +9,13 @@ reason FG-a: re-recorded on mvp0/pr-fg-a eadc5df. Summaries and facts-300s were 
 reason SR-b (ARC-89, QSRB-5): facts-300s and journal-300s now digest the live tail and sealed-300s (added) the sealed blocks: the log's storage changed, not the log (logical facts and journal SHA-256 equal to the base build's, market-town 30 and 300 days); re-recorded from a long record of the merge with main 9aa185b, second to merge after FG-a (QSRB-7): sealed-300s moved against SR-b's own record because FG-a's genesis journal row now lies in block 1; facts-300s, journal-300s and every summary did not move
 reason 12d #171 (S15, step-11 §19, F-12d-1): bodies' person radius is 250 mm with its derived nudge and bias constants (§21.6, TD-D8/TD-D14), and the item pack is at its new version (TD-C2, item kinds have names), so the yard's history moved: every summary, facts-300s, journal-300s and sealed-300s; re-recorded from a long record of 12d's merge with main e67af07 (a9c3b38, Darwin/arm64)
 reason milestone F re-record (2026-10-20, one re-record for the step): every key re-recorded from the nightly long record of main f92e3cad (parity-long-mac, run 39407548463, Darwin/arm64; verdict PASS), after TW-e's calendar in social-cafe (ARC-269), LE-a's genesis rows, economy SystemVersion 3, S35's sleep and needs content, S29's station and S34-c1's posture with its sit points; no number edited by hand
-summary-300 333 0b724b19fb8738bb5a63319e19b77748443ba4015e24a62b807c460341d92086
-summary-1000 1058 865359d2f3a60268c58d2954ea5b52c486de69db3e93797eba3ab7059285a5c2
-summary-300s 332 18de75e9295b26efb79026ff1bac99441783f4532411f15f7336bee9aca415e4
-facts-300s 10999 a3f9fe1924052f0df898829ea9c419a93262f2f565ae2b79529b47360dbaf8d2
-journal-300s 6339 2d130ca683bf6cbe693831c6e9c8a92a2194e0b8c6d36c6dfd194c43088c2a02
-sealed-300s 223 5bfb8849b5efd8f244288f5128325588e4b9d9facb22c1a0d38bb5c6b9dfde39
+reason PDN #588 (ARC-363): bodies-yard names its places (it enables naming, so its genesis composition changes too): genesis gains 2 place-named facts, system-internal after review M-1, and every later event id shifts; every key moved; re-recorded in one pass from local long records of b4b8cf37 (merge with main 407369f6, Darwin/arm64)
+summary-300 335 b35359511cdaa24863ac0c92ec6294fe0e0d54a9ebae34d172cb5df1860d0f1c
+summary-1000 1059 0e5aff691c1faef00e067c3ef224b23d225e665518b1075a43c0848fa699c677
+summary-300s 334 24c1eced34dae1194e7e40750264abe5e04a58b1b5b93555e9fff222f3c0f9f5
+facts-300s 10393 d305dc3c8e21dd9282c896bf84cb1106c2546fe1fb4f6bdf0df919a7662964c2
+journal-300s 5713 0f492d1a1854496183abc80cada580016ef489381cd1c8ffbacc78e613b47fbe
+sealed-300s 149 faa34b6b600396a40db929cafa69a8d44d8218ed43b2ea3af422f432c31ac884
 [world lakeside]
 reason 13c #162: journal-300s re-recorded on main 9f853e1 (after #153, #157, #159); journal bytes moved in every world, summaries and facts did not (F-13c-impl-3)
 reason FG-a: re-recorded on mvp0/pr-fg-a eadc5df. Summaries and facts-300s were stale on main 6306977 (nightly issue #170, walking towns) and now equal that commit's own record; journal-300s moves at its genesis row only, which carries the composition (relationships v3, conversation v4, acquaintance-forgotten declared); no fact or summary moved by FG-a (pr-fg-a FA-1, F-FGA-16)
@@ -30,12 +31,15 @@ reason milestone F re-record (2026-10-20, one re-record for the step): every key
 reason S33-b #395: Lakeside gets bodies (step-33 F-S33-3) and its doorways move to 400 mm (12d SD-D3); every key moves; recorded from a local long record of f3dd14a3 (merge with main fa214d54, Darwin/arm64). Main's bodies/movement fix e9d51bd3 (after milestone F) is folded in; only [world lakeside] is written, the other worlds' drift since milestone F is main's and is left to main's next re-record
 reason S34-c2: Lakeside enables `posture` with 29 sit points (pier, square, bakery, halt), so `sit` is offered and residents sit; the pier and square bench furnishings turn to the side their points use (Q-S34c3-7); every key moves; recorded from a local long record of 8018d593 (base main 7718d952, Darwin/arm64, 2 687 s). Main had already drifted from every world's section before this PR (bodies-yard, which has no posture, moves too); that drift is folded into Lakeside's keys here, and only [world lakeside] is written; the other worlds are left to main's next re-record
 reason world-begins #564 (ARC-371, operator ruling 2026-11-27 "新世界早上 7 点开始"): the world begins at 07:00, so genesis and every later fact move; recorded from a long-profile record of e12492b3 (merge with main 8745f572, after #557 bodies v8; lakeside only, ci_parity record --root, Darwin/arm64) and written by ci_parity baseline write
-summary-300 364 9f1a2b1f4375760ce217864513db9e2152329e289419dc1536e1afa8de8c99e1
-summary-1000 1088 35d608295fdc3cf00985ed65ca1a9d600a67d377ae4d1e8993e988196e973ef7
-summary-300s 363 4db833f4709e5f78ba5973027c2c21dc2109be3b10449d9cd95bb5378bc5f06d
-facts-300s 6824 407f35da55e272989cad094c8d514cf6890feb09d88b26933d1e55707f8ae64f
-journal-300s 4394 8e0d32e51eb74c81e5f588d6fb51bdd0bf210cfc6bc6dd80a297cc0668303a3b
-sealed-300s 131 463dc0344e9add2241034ac9faa2ce2d8a907fd708e2aca37c281f025dc82893
+reason PDN (ARC-363): lakeside names its places, so genesis gains 10 place-named facts and every later event id shifts; summaries gain one 'facts place-named 10' line; every key moved; re-recorded from a local long record of 47279070 (merge with main 805498ce, Darwin/arm64)
+reason PDN #588 (ARC-363): lakeside names its places: genesis gains 10 place-named facts, system-internal after review M-1, and every later event id shifts; every key moved; re-recorded in one pass from local long records of b4b8cf37 (merge with main 407369f6, Darwin/arm64)
+reason S34-d1 #551 (ARC-147, ARC-151): residents sit through the rule's rest band and a seated, staying person stays (no chance stand), so every key moved; re-recorded on top of PDN from a local long record of c0477379 (merge with main ef370b48, Darwin/arm64, 5 494 s) by ci_parity baseline write; bodies-yard equal to its committed section
+summary-300 364 9b773e232f13556deb923e0c229ccb96ad14351f54fd131b84e90dd581adb70a
+summary-1000 1088 e0d0d752eb4180f2ad65390b43656396df078f917755db23b53bea0ae34a83e5
+summary-300s 363 23647ab4e616e186fe6e2e44a1da3c51533456d91dd8eee1d965e5691f03dd3c
+facts-300s 10415 bfc13550d0915f0c66f8d3cdca20fe48815ad4a6696df7d6e990181239a6e29c
+journal-300s 7029 4fe4425bb98228c97bcc9e8ed1155a61d9d5b1225ee96dfdaaa4e24daa06f4f2
+sealed-300s 153 351b7cc0eeaa287d920893e2afbee343d73f8467bae64d2bdf8b5ce617d928c3
 [world market-town]
 reason 13c #162: journal-300s re-recorded on main 9f853e1 (after #153, #157, #159); journal bytes moved in every world, summaries and facts did not (F-13c-impl-3)
 reason FG-a: re-recorded on mvp0/pr-fg-a eadc5df. Summaries and facts-300s were stale on main 6306977 (nightly issue #170, walking towns) and now equal that commit's own record; journal-300s moves at its genesis row only, which carries the composition (relationships v3, conversation v4, acquaintance-forgotten declared); no fact or summary moved by FG-a (pr-fg-a FA-1, F-FGA-16)
@@ -57,12 +61,14 @@ reason N1 #552 (ARC-364, operator ruling Q-L1; coordinator 2026-11-27): Market T
 reason N1 #552 merged with main a2be71e4 (after FE-a #555, needs v2): re-recorded again from a long-profile record of ae34d202 (Market Town only, --root, Darwin/arm64, 1674 s) by ci_parity baseline write
 reason world-begins #564 (ARC-371, operator ruling 2026-11-27 "新世界早上 7 点开始"): the world begins at 07:00, so genesis and every later fact move; recorded from a long-profile record of e12492b3 (merge with main 8745f572, after #557 bodies v8; market-town only, ci_parity record --root, Darwin/arm64) and written by ci_parity baseline write
 reason world-begins #564 follow-up: Market Town's residents begin rested at 07:00 (needs hunger 510, tiredness 0); re-recorded from a long-profile record of 27665e68 (market-town only, --root, Darwin/arm64) by ci_parity baseline write
-summary-300 401 0481bb30f3b646b24fa99ac95736b66e9206c2a021e708584d89abc7756cb2f8
-summary-1000 1127 3f91a50fb689eb1f64e13b514f96ac0454e59ab4bf1b3f39aaa7d0db70e49b90
-summary-300s 400 a5f23d5b9b8d204d99313f1f3c51356d01606588ddaa2fce3d4b7f1372c4ce74
-facts-300s 10560 ab2fa7ab48fdba48174a5f0fb94a0a74615da79a3e78e2fe31fb8e58c6f73123
-journal-300s 7361 29b1db9b7b2bf8e91b57c2c971c7e70cd976061996d8f16b48ce63437b6b3da0
-sealed-300s 262 eb55d78fc1250998e4d7f96a174aa7036b357fca83a2720724ecf023bce99cb0
+reason PDN #588 (ARC-363): market-town names its places: genesis gains 9 place-named facts, system-internal after review M-1, and every later event id shifts; every key moved; re-recorded in one pass from local long records of b4b8cf37 (merge with main 407369f6, Darwin/arm64)
+reason S34-d1 #551 (ARC-147, ARC-151): residents sit through the rule's rest band and a seated, staying person stays (no chance stand), so every key moved; re-recorded on top of PDN from a local long record of c0477379 (merge with main ef370b48, Darwin/arm64, 5 494 s) by ci_parity baseline write; 300-day save 100 122 624 B = 95.49 MiB (ASRB-1 bound 96 MiB)
+summary-300 402 b6206b7d9ca3ad28b12b47a288e73cb32971e133a1a7638438ea542ad2f2cd80
+summary-1000 1128 6f8232e4b46454c55d3c15a132ce0d8aaba26942318c05ae8e682333e7304b98
+summary-300s 401 54e1663c32a1e63e7abee219cb01a4f304655e163e925547eba914fb63c5cf4c
+facts-300s 9131 c63d631183ede674416cab8ab1d8cacb75163a8c53a380b2c6cca19ef1fefc49
+journal-300s 6398 8bfa4f361ef9e4153269ed3eb1346b41933b5da463c68a8edc05219303d76898
+sealed-300s 275 4671bdebf753810f600e1ddc956164ce39c3ee486547ecc2acc7751c53c957d7
 [world social-cafe]
 reason 13c #162: journal-300s re-recorded on main 9f853e1 (after #153, #157, #159); journal bytes moved in every world, summaries and facts did not (F-13c-impl-3)
 reason FG-a: re-recorded on mvp0/pr-fg-a eadc5df. Summaries and facts-300s were stale on main 6306977 (nightly issue #170, walking towns) and now equal that commit's own record; journal-300s moves at its genesis row only, which carries the composition (relationships v3, conversation v4, acquaintance-forgotten declared); no fact or summary moved by FG-a (pr-fg-a FA-1, F-FGA-16)
@@ -79,9 +85,12 @@ reason 12d #171 merged after S26-a #206: bodies, persona and appearance together
 reason fix-activity-double-draw #274 (operator ruling 2026-10-18, F-S27b-5, ARC-151): the paced rule's offered band no longer draws the actions the rule decides by name (leave, join, accept, decline, invite, talk, walk), so members leave once per decision, not twice; median activity 60 minutes again, as before S27-b; all six keys moved; bodies-yard unchanged; re-recorded from a local long record of the merge with main 44f050e3 (after 12d #171; 51f6f08, Darwin/arm64); still starts activities (group-activity-started 9579 in the 300-day run)
 reason milestone F re-record (2026-10-20, one re-record for the step): every key re-recorded from the nightly long record of main f92e3cad (parity-long-mac, run 39407548463, Darwin/arm64; verdict PASS), after TW-e's calendar in social-cafe (ARC-269), LE-a's genesis rows, economy SystemVersion 3, S35's sleep and needs content, S29's station and S34-c1's posture with its sit points; no number edited by hand
 reason world-begins #564 (ARC-371, operator ruling 2026-11-27 "新世界早上 7 点开始"): the world begins at 07:00, so genesis and every later fact move; recorded from a long-profile record of e12492b3 (merge with main 8745f572, after #557 bodies v8; social-cafe only, ci_parity record --root, Darwin/arm64) and written by ci_parity baseline write
-summary-300 362 c12fd6ea918878e97b9cdc78cd428941ced533a9c566c4117471f8952e6f9d68
-summary-1000 1086 1dbfa45bf7ca58453f85cc30c903cde3f819bfd6516352ba2de87190af0690b5
-summary-300s 361 2f167cd338a4aeee91b29e9bdcb8a6679dc8a194854a1ae37b68dfc4aef6dbdc
-facts-300s 9408 a4b2cc4b20273b16b925b20c80f3b0eb7f67298fcf2fdec108f148ddcf40ac0c
-journal-300s 6464 efd84d1fdd32cadee792db553162bdc298df49bbc14c7163148c456428906c73
-sealed-300s 186 2dec00e90f41b14c694c2d5f10b2f923af8c2c05039d44e09cf3dce4a011cd7b
+reason PDN (ARC-363): social-cafe names its places, so genesis gains 9 place-named facts and every later event id shifts; summaries gain one 'facts place-named 9' line; every key moved; re-recorded from a local long record of 47279070 (merge with main 805498ce, Darwin/arm64)
+reason PDN #588 (ARC-363): social-cafe names its places: genesis gains 9 place-named facts, system-internal after review M-1, and every later event id shifts; every key moved; re-recorded in one pass from local long records of b4b8cf37 (merge with main 407369f6, Darwin/arm64)
+reason S34-d1 #551 (ARC-147, ARC-151): residents sit through the rule's rest band and a seated, staying person stays (no chance stand), so every key moved; re-recorded on top of PDN from a local long record of c0477379 (merge with main ef370b48, Darwin/arm64, 5 494 s) by ci_parity baseline write
+summary-300 361 de3c100db3e79121db0cb9810f35fca3c58e54e510ca70d2a92a5a696922a9a6
+summary-1000 1086 8be06458da16600b7a58159b07e4756f0d919878c77637b75dbed8c89dcbd165
+summary-300s 360 aff14640a56cfa4dacf13cffa034cbbf38227b7fe2d4acf14724ab83856fff0f
+facts-300s 8119 8b0c514478bf46294d73aa190f0e5467866639ab3e881ec743812afadf4c94a9
+journal-300s 5637 617f1ed2a90a84e77e5059dd22ae58836a2b7b6f344cc8761480871370bb252d
+sealed-300s 199 7b38f53f8d2aaae7cad4ce38e21060ade48ce95f2cb16ae44c89df7c8862736b

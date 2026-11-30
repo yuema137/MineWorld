@@ -5,6 +5,12 @@
 # the street. The 3D slice draws the house door it is entered by but not the park, so its edges and
 # benches are this file's own, sized to its description (step-11 §19.3.1).
 
+# What people call it (`naming`, `ARC-363`), with its form in Simplified Chinese.
+name:
+  default: Pocket Park
+  forms:
+    zh_Hans: 口袋公园
+
 tags:
   - park
   - public
