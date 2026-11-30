@@ -647,6 +647,10 @@ def self_test_layout() -> list[tuple[str, bool]]:
         )
         flakes = flake_section(repeat, {})
         return [
+            ("a flat artifact of one kind is listed under no other prefix",
+             artifact_folders(flat, "nightly-repeat") == [] and artifact_folders(flat, "nightly-parity-long-") == []
+             and artifact_folders(flat, "nightly-stability-") == [("nightly-stability-mac", flat)]),
+            ("a flat stability artifact yields no repeat row", flake_section(flat, {}) == ["- none (no repeat group tonight)"]),
             ("a flat repeat sample is read for its own OS",
              any(line.startswith("- **repeat-linux**: none (1 samples") for line in flakes)),
             ("a flat repeat sample is not read for another OS",
