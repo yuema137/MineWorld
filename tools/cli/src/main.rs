@@ -14,6 +14,8 @@
 //! mineworld biography|perceived <world> --save DIR --person KEY [--json]
 //!                                       a Person's biography (ARC-29), or what they perceived (ARC-43)
 //! mineworld create <directory>          a new, minimal World Pack
+//! mineworld far-field <world> --setting S --into DIR | --list
+//!                                       the world's far field, from a reviewed setting (ARC-375)
 //! mineworld packs list|show|validate|resolve
 //!                                       package identities, and a world's composition (ARC-53, 54)
 //! mineworld reference --out DIR | --check DIR
@@ -62,6 +64,7 @@ mod attributes_resolve;
 mod biography;
 mod create;
 mod decisions;
+mod far_field_cmd;
 mod history;
 mod hosted;
 mod inspect;
@@ -187,6 +190,27 @@ enum Subcommand {
     Create {
         /// The directory to create, such as worlds/my-town.
         directory: PathBuf,
+    },
+    /// Give a world its distant view: write its far field from a reviewed setting into two
+    /// Presentation Packs, <DIR>/2D and <DIR>/3D, for the clients' --far-field (ARC-375).
+    FarField {
+        /// The World Pack directory, such as corner-shop.
+        #[arg(required_unless_present = "list")]
+        world: Option<PathBuf>,
+        /// The setting to choose (see --list).
+        #[arg(long, value_name = "SETTING", required_unless_present = "list")]
+        setting: Option<String>,
+        /// The directory to write the two packs into.
+        #[arg(long, value_name = "DIR", required_unless_present = "list")]
+        into: Option<PathBuf>,
+        /// Replace files the command wrote before.
+        #[arg(long)]
+        force: bool,
+        /// Print each setting: its place, reach and what it suits.
+        #[arg(long, conflicts_with_all = ["world", "setting", "into", "force"])]
+        list: bool,
+        #[command(flatten)]
+        packs: PackDirs,
     },
     /// Not in MVP-0 (MODULE_SPEC §8: the intended shape, not implemented).
     #[command(hide = true)]
@@ -597,6 +621,40 @@ async fn main() -> ExitCode {
             Err(refusal) => Err(refusal),
         },
         Subcommand::Create { directory } => create::create(&directory),
+        Subcommand::FarField {
+            world,
+            setting,
+            into,
+            force,
+            list,
+            packs,
+        } => {
+            // Every refusal of this command exits 2 (ON-c1 §4.2), as a malformed command line does.
+            let outcome = match (list, world, setting, into) {
+                (true, ..) => far_field_cmd::list(),
+                (false, Some(world), Some(setting), Some(into)) => {
+                    packs.roots().and_then(|roots| {
+                        far_field_cmd::choose(
+                            &far_field_cmd::Request {
+                                world: &world,
+                                setting: &setting,
+                                into: &into,
+                                force,
+                            },
+                            &roots,
+                        )
+                    })
+                }
+                _ => unreachable!("clap requires the world, --setting and --into without --list"),
+            };
+            return match outcome {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(complaint) => {
+                    eprintln!("{complaint}");
+                    ExitCode::from(far_field_cmd::REFUSED)
+                }
+            };
+        }
         Subcommand::Install { .. } => not_yet("install"),
         Subcommand::AddSystem { .. } => not_yet("add-system"),
         Subcommand::Inspect { save, last } => inspect::inspect(&save, last),

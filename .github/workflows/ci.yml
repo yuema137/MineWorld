@@ -718,6 +718,7 @@ jobs:
             /presentation/mineworld-default/*/pack.yaml
             /presentation/mineworld-default/*/manifest.yaml
             /presentation/mineworld-default/*/far_field/
+            /presentation/settings/
       - uses: ./.github/actions/native
         with:
           layer: parity
@@ -752,6 +753,7 @@ jobs:
             /presentation/mineworld-default/*/pack.yaml
             /presentation/mineworld-default/*/manifest.yaml
             /presentation/mineworld-default/*/far_field/
+            /presentation/settings/
       - uses: ./.github/actions/native
         with:
           layer: parity
