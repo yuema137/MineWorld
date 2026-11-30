@@ -8,7 +8,9 @@
 ##                         the world says it stands
 ##   --sit-far=<point>     a seat out of the offer's reach: E walks there by the world's walk and sits; E stands
 ##
-## Each case prints `SIT-PLAY {...}` with what it measured and `PASS <case>` or `FAIL <case>: <why>`; then
+## The near case also prints `SIT-RECORD {token, request}` for each request its E press sent, as it went out (the
+## 3D half of AC-S34-8). Each case prints `SIT-PLAY {...}` with what it measured and `PASS <case>` or
+## `FAIL <case>: <why>`; then
 ## `sit play: PASS` or `sit play: FAIL`. Nothing here decides anything the server decides (I-34f-1).
 class_name SliceProbeSit
 extends SliceProbeWorld
@@ -24,9 +26,10 @@ const STAND_OFF := 2.0
 
 var _fails := 0
 var _said: Array = []
-## Every request this run sent, in order: its action type, and its token at the same index.
+## Every request this run sent, in order: its action type, and its token and whole frame at the same index.
 var _sent: Array = []
 var _tokens: Array = []
+var _requests: Array = []
 
 
 static func requested() -> bool:
@@ -65,7 +68,8 @@ func _sit_play() -> void:
 		_said.append(MineWorldText.text(key, args)))
 	link.client.submitted_request.connect(func(token: String, request: Dictionary) -> void:
 		_sent.append(String(request.get("action_type", "")))
-		_tokens.append(token))
+		_tokens.append(token)
+		_requests.append(request.duplicate(true)))
 	player.set_camera(CameraRig.Mode.FIRST_PERSON)
 	await _hold(0.5)
 	print("SIT-PLAY %s" % JSON.stringify({"observer": link.client.observer, "place": link.here}))
@@ -237,6 +241,9 @@ func _case_near(link: SliceLink, point: String) -> void:
 	var sent_before := _sent.size()
 	if not await _sit_by_e(link, case, point, 10.0):
 		return
+	# what the E press sent, as it went out (AC-S34-8: compared with the 2D client's frame, never written by hand)
+	for i in range(sent_before, _sent.size()):
+		print("SIT-RECORD %s" % JSON.stringify({"token": _tokens[i], "request": _requests[i]}))
 	var view := await _seated_view(case, eye)
 	# a movement key: one stand is sent, and the body moves nothing until the world says the player stands
 	var at := player.global_position
@@ -247,6 +254,10 @@ func _case_near(link: SliceLink, point: String) -> void:
 	while t < CASE_WAIT and _disclosed_seat(link) == point:
 		await get_tree().process_frame
 		t += get_process_delta_time()
+		# a frame whose observation stood the player is not "before": on a `cut` seat the body is put back at the
+		# point in that same frame (`adopt_server_position`), which is the world's answer, not a prediction
+		if _disclosed_seat(link) != point:
+			break
 		moved = maxf(moved, at.distance_to(player.global_position))
 	Input.action_release("move_forward")
 	var stood := await _wait_stood(link, case)

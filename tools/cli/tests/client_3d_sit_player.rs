@@ -13,6 +13,10 @@
 //! lines say the rest: the refusal it showed, that it was drawn seated only once the world disclosed it (X-34f-3),
 //! the first-person eye at the head bone, and that a movement key moved nothing before the world stood it up.
 //!
+//! `both_clients_ask_for_the_same_seat` is AC-S34-8: the 2D client's click and the 3D client's E on `window-stools.1`,
+//! each on a fresh Social Café, send `sit` frames with one `semantic_core`; it records the frames that
+//! `ac13_semantic_parity.rs` reads (`S34F_RECORD_EVIDENCE`).
+//!
 //! It needs Godot 4.7 for both clients, so it is `#[ignore]`d:
 //!
 //! ```text
@@ -31,6 +35,8 @@ use std::time::{Duration, Instant};
 
 use godot2d::worlds::{facts, id, start};
 use godot2d::{SLICE_3D_CI, World, passed};
+use mineworld_contracts::ActionRequest;
+use mineworld_server::{RequestField, WirePayload, differing_fields, semantic_core};
 use serde_json::json;
 use support::{INVITE, SaveDir};
 
@@ -70,6 +76,160 @@ async fn the_player_sits_and_stands_in_market_town() {
         far: "street-bench-south.1",
     })
     .await;
+}
+
+/// AC-S34-8 (S34-f §5.8): **the same seat asked for by both real clients.** The 2D client clicks `window-stools.1`;
+/// the 3D client walks up to it, looks at it and presses E; each on a fresh Social Café served the same way, as seat
+/// `visitor`. The `sit` each sent must have the same `semantic_core`, the only permitted difference being the reported
+/// position. With `S34F_RECORD_EVIDENCE=<dir>` the frames and both clients' transcripts are written there as
+/// `request-{2d,3d}-sit.json` and `transcript-{2d,3d}-sit.log` (`clients/protocol/evidence/`, read by
+/// `ac13_semantic_parity.rs`): the evidence comes from these real runs, never from an editor.
+#[tokio::test]
+#[ignore = "requires Godot 4.7: cargo test -p mineworld-cli --test client_3d_sit_player -- --ignored"]
+async fn both_clients_ask_for_the_same_seat() {
+    const POINT: &str = "window-stools.1";
+    const WORLD: &str = "social-cafe";
+
+    // 2D: a click on the seat (the shared chain walks first if the server says it is too far)
+    let served = Served::start(WORLD, "s34f-ac13-sit-2d").await;
+    let steps = json!([
+        {"click_sit": POINT},
+        {"await": {"component": "posture-state"}},
+        {"report_posture": true}
+    ]);
+    let world_key = format!("--world-key={WORLD}");
+    let (drive, _steps) = start(
+        served.world.address,
+        "visitor",
+        "s34f-ac13-sit-2d-steps",
+        &steps,
+        &["--presentation=none", "--settings=none", &world_key],
+    );
+    let (status, lines_2d) = drive.finish().await;
+    assert!(
+        status.success() && passed(&lines_2d),
+        "the 2D client sat:\n{lines_2d:#?}"
+    );
+    let frames_2d: Vec<serde_json::Value> = godot2d::tagged(&lines_2d, "REQUEST ")
+        .into_iter()
+        .map(|r| json!({"flavour": "2d", "token": r["token"], "request": godot3d::whole(&r["request"])}))
+        .collect();
+    drop(served);
+
+    // 3D: walk up to the seat, look at it, press E
+    let served = Served::start(WORLD, "s34f-ac13-sit-3d").await;
+    let scene = Scene {
+        world: WORLD,
+        player_seat: "visitor",
+        sitter_seat: "",
+        taken: "",
+        near: POINT,
+        far: "",
+    };
+    let printed = run_player(served.world.address, &scene).await;
+    drop(served);
+    assert!(
+        printed.contains(&format!("PASS near {POINT}"))
+            && printed.iter().any(|l| l == "sit play: PASS"),
+        "the 3D client sat:\n{}",
+        printed.join("\n")
+    );
+    let frames_3d: Vec<serde_json::Value> = printed
+        .iter()
+        .filter_map(|l| l.strip_prefix("SIT-RECORD "))
+        .map(|j| serde_json::from_str::<serde_json::Value>(j).expect("a SIT-RECORD is JSON"))
+        .map(|r| json!({"flavour": "3d", "token": r["token"], "request": godot3d::whole(&r["request"])}))
+        .collect();
+
+    let sit_of = |frames: &[serde_json::Value], flavour: &str| -> ActionRequest<WirePayload> {
+        let sits: Vec<_> = frames
+            .iter()
+            .filter(|f| f["request"]["action_type"] == "sit")
+            .collect();
+        assert_eq!(sits.len(), 1, "{flavour}: one sit sent: {frames:?}");
+        assert_eq!(sits[0]["request"]["payload"]["payload"]["point"], POINT);
+        serde_json::from_value(sits[0]["request"].clone()).expect("a legal ActionRequest")
+    };
+    let clicked = sit_of(&frames_2d, "2d");
+    let pressed = sit_of(&frames_3d, "3d");
+    assert_eq!(semantic_core(&clicked), semantic_core(&pressed));
+    assert!(
+        differing_fields(&clicked, &pressed)
+            .iter()
+            .all(|f| *f == RequestField::ActorLocation),
+        "only the reported position may differ: {:?}",
+        differing_fields(&clicked, &pressed)
+    );
+
+    if let Ok(directory) = std::env::var("S34F_RECORD_EVIDENCE") {
+        let dir = std::path::Path::new(&directory);
+        // the checkout's own path is this machine's, not the run's: written as `<repo>`
+        let repo = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
+            .canonicalize()
+            .expect("the repository root");
+        let repo = repo.to_str().expect("a UTF-8 path");
+        for (flavour, frames, lines) in
+            [("2d", &frames_2d, &lines_2d), ("3d", &frames_3d, &printed)]
+        {
+            std::fs::write(
+                dir.join(format!("request-{flavour}-sit.json")),
+                serde_json::to_string_pretty(frames).expect("JSON") + "\n",
+            )
+            .expect("the frames are written");
+            std::fs::write(
+                dir.join(format!("transcript-{flavour}-sit.log")),
+                lines.join("\n").replace(repo, "<repo>") + "\n",
+            )
+            .expect("the transcript is written");
+        }
+    }
+}
+
+/// A fresh world served as the sitting tests serve it (the world pack plus the shared entity and presentation roots).
+struct Served {
+    world: World,
+    _save: SaveDir,
+}
+
+impl Served {
+    async fn start(world: &str, save: &str) -> Self {
+        let pack = format!("{}/../../worlds/{world}", env!("CARGO_MANIFEST_DIR"));
+        let save = SaveDir::new(save);
+        let mut served = vec!["server", pack.as_str(), "--save", save.path()];
+        let roots: Vec<String> = ["entities", "presentation/mineworld-default"]
+            .iter()
+            .map(|root| format!("{}/../../{root}", env!("CARGO_MANIFEST_DIR")))
+            .collect();
+        for root in &roots {
+            served.extend(["--packs", root.as_str()]);
+        }
+        let world = World::start(&served, None).await;
+        Self { world, _save: save }
+    }
+}
+
+/// Runs the 3D player to its end and returns what it printed.
+async fn run_player(server: std::net::SocketAddr, scene: &Scene) -> Vec<String> {
+    let (mut player, lines) = spawn_player(server, scene);
+    let deadline = Instant::now() + Duration::from_secs(420);
+    while player.try_wait().expect("waitable").is_none() {
+        if Instant::now() > deadline {
+            let _ = player.kill();
+            let _ = player.wait();
+            panic!(
+                "the 3D player hung:\n{}",
+                lines.lock().expect("lines").join("\n")
+            );
+        }
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let printed = lines.lock().expect("lines").clone();
+    assert!(
+        !printed.iter().any(|l| l.contains("SCRIPT ERROR")),
+        "no script error in the 3D client"
+    );
+    printed
 }
 
 /// The 3D player's printed lines, gathered as they come, until it exits.
@@ -123,21 +283,7 @@ fn spawn_player(
 }
 
 async fn plays(scene: &Scene) {
-    let pack = format!(
-        "{}/../../worlds/{}",
-        env!("CARGO_MANIFEST_DIR"),
-        scene.world
-    );
-    let save = SaveDir::new("s34f-sit-player");
-    let mut served = vec!["server", pack.as_str(), "--save", save.path()];
-    let roots: Vec<String> = ["entities", "presentation/mineworld-default"]
-        .iter()
-        .map(|root| format!("{}/../../{root}", env!("CARGO_MANIFEST_DIR")))
-        .collect();
-    for root in &roots {
-        served.extend(["--packs", root.as_str()]);
-    }
-    let world = World::start(&served, None).await;
+    let Served { world, _save: save } = Served::start(scene.world, "s34f-sit-player").await;
 
     // the other person sits first, and stands only once the 3D player is done
     let scratch = mineworld_test_support::scratch!(empty "s34f-sit-player-sync");
@@ -173,21 +319,7 @@ async fn plays(scene: &Scene) {
         tokio::time::sleep(Duration::from_millis(500)).await;
     }
 
-    let (mut player, lines) = spawn_player(world.address, scene);
-    let deadline = Instant::now() + Duration::from_secs(420);
-    while player.try_wait().expect("waitable").is_none() {
-        if Instant::now() > deadline {
-            let _ = player.kill();
-            let _ = player.wait();
-            panic!(
-                "the 3D player hung:\n{}",
-                lines.lock().expect("lines").join("\n")
-            );
-        }
-        tokio::time::sleep(Duration::from_millis(250)).await;
-    }
-    tokio::time::sleep(Duration::from_millis(300)).await;
-    let printed = lines.lock().expect("lines").clone();
+    let printed = run_player(world.address, scene).await;
     std::fs::write(scratch.join("player-done"), b"done").expect("the mark is written");
     let (status, said) = drive.finish().await;
     assert!(
@@ -196,10 +328,6 @@ async fn plays(scene: &Scene) {
     );
     drop(world);
 
-    assert!(
-        !printed.iter().any(|l| l.contains("SCRIPT ERROR")),
-        "no script error in the 3D client"
-    );
     for case in [
         format!("PASS taken {}", scene.taken),
         format!("PASS near {}", scene.near),
