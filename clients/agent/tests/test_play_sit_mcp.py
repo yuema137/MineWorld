@@ -369,6 +369,20 @@ async def play(start: Start, world: Path, tmp_path: Path) -> None:
                 return near_me[0] if near_me else None
 
             taken = await come_to(b, transcript, hb, a_neighbour)
+            if taken is None:  # scratch diagnosis: what the second seat saw
+                seen = await full(b, transcript, hb)
+                offers = sit_offers(seen)
+                detail = [
+                    (
+                        p["point"],
+                        p["position"],
+                        int(apart(here, p) ** 0.5),
+                        offers.get(p["point"]),
+                    )
+                    for p in neighbours(seen, chosen)
+                ]
+                print(f"DIAG chosen={chosen} here={here} neighbours={detail}", flush=True)
+                print(f"DIAG people={seen['here'].get('people')}", flush=True)
             assert taken is not None, (
                 f"the second seat could take no neighbour of the agent's sit point within reach of {here}"
             )
