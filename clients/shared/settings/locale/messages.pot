@@ -540,6 +540,10 @@ msgstr ""
 msgid "ui.row.holding"
 msgstr ""
 
+#. {item} × {count} ({left} of {of} portions left): a kind whose started unit has portions left (ARC-375)
+msgid "ui.row.holding.opened"
+msgstr ""
+
 #. {item}  ·  {price}  ·  {stock} left
 msgid "ui.row.shop"
 msgstr ""
