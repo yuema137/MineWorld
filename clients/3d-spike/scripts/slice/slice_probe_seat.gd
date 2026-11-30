@@ -411,7 +411,7 @@ func _row(point: String, name: String, spec: Dictionary, at: Vector3, yaw: float
 
 
 ## The seated feet's row (S34-f, 2026-11-30): seated on the chair take (whose performer rests the feet on the floor,
-## `Human.SIT_FEET_ON_FLOOR`), each foot rests on the floor under it -- the floor as drawn there, else the collider --
+## `Human.SIT_FEET_ON_FLOOR`), each foot rests on the floor under it -- the floor's collider, else the floor as drawn --
 ## no higher than `floor.float.planted` over it, no deeper than `floor.sink.foot` into it (both from
 ## `contact_tolerances.json`, read by `SliceClipContact`; none here). A foot with no floor under it fails. A body on
 ## the high-stool take, or beyond the IK's camera distance, is `SKIP`ped and counted, never passed.
@@ -438,9 +438,10 @@ func _feet_row(point: String, name: String, n: NPC) -> void:
 	var parts := []
 	for side: String in ["left", "right"]:
 		var f: Dictionary = feet[side]
-		# the floor as drawn where the place's art or furnishings draw it, else the collider the feet's rays meet
+		# the floor: the collider the feet's rays meet (the walkable floor, `LAYER_WORLD`), else the floor as drawn there
+		# (a furnishing's low rail -- a chair's stretcher at 0.19 m -- is drawn under a foot too, and is not the floor)
 		var drawn_y: float = f["drawn"]
-		var floor_y: float = drawn_y if drawn_y < INF else float(f["collider"])
+		var floor_y: float = float(f["collider"]) if float(f["collider"]) < INF else drawn_y
 		var gap: float = float(f["low"]) - floor_y if floor_y < INF else INF
 		parts.append("%s %s (drawn floor %s, collider %s)" % [side[0].to_upper(),
 			"no floor under it" if gap == INF else "%+.1f mm" % (gap * 1000.0),
@@ -459,8 +460,7 @@ func _feet_row(point: String, name: String, n: NPC) -> void:
 ## support point (`GroundContact`'s, the cast pipeline's step-26 G-4 measure, read inside the skeleton's update, after
 ## every modifier, `low`) and, under it, the highest drawn floor triangle (the place's furnishings and place art, lower
 ## than LOWEST_SEAT over the body's floor; `drawn`) and the collider the IK's rays meet (`Build.LAYER_WORLD`;
-## `collider`): the floor as drawn first, so a collider that is not where the floor is drawn is caught too. Each in
-## metres over the body's floor (its node's height); INF for none.
+## `collider`), both printed on the row. Each in metres over the body's floor (its node's height); INF for none.
 func _feet_on_drawn_floor(n: NPC, drawn: Array) -> Dictionary:
 	var h := n.body
 	await h.skeleton.skeleton_updated

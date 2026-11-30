@@ -46,8 +46,9 @@ const SIT_SETS := {
 }
 ## Where each set's performer rests the feet while seated, as the takes are recorded (CMU's trial descriptions, C1's
 ## viewing): on the floor in front of the chair (114_05 "sitting in chair"), on the high stool's footrest (13_03 "sit
-## on high stool"). The seat probe judges a seated body's feet against the floor only where the take's rest on it
-## (S34-f session 4; `scripts/check_cast.py` SIT_FEET_ON_FLOOR, the same fact).
+## on high stool"). The fit keeps a still seated body's planted feet on the floor, and the seat probe judges them
+## against it, only where the take's rest on it (S34-f session 4; `scripts/check_cast.py` SIT_FEET_ON_FLOOR, the same
+## fact).
 const SIT_FEET_ON_FLOOR := {"chair": true, "stool": false}
 ## The clips of each set, as each GLB names them.
 const SIT_CLIPS := ["SitDown", "SitIdle", "StandUp"]
@@ -1300,6 +1301,7 @@ func _fit_seat() -> void:
 	# foot forward along the floor (`FootGrounding.seat_advance`)
 	if _feet:
 		_feet.seat_share = blend
+		_feet.seat_feet_on_floor = bool(SIT_FEET_ON_FLOOR.get(_seat_set, false))
 	if _seat_phase in ["down", "up"] and _seat_depth > 0.0:
 		var clip := "SitDown" if _seat_phase == "down" else "StandUp"
 		var path: Array = sit_data(_seat_set).get("actions", {}).get(clip, {}).get("hips_path", [])

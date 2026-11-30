@@ -14,7 +14,8 @@
 ## 2. `GroundContact` gets both grounds and settles the hips on the lower one (`GroundContact.lift_for`).
 ## 3. A planted foot is moved by its leg's `TwoBoneIK3D` so its lowest support point lands on the ground under it
 ##    (raised onto higher ground, or lowered by at most `max_planted_lower_m` when the clip leaves it floating, as at
-##    a touchdown or a lift-off), and
+##    a touchdown or a lift-off; a body seated and still, on a seat whose take rests the feet on the floor, is lowered
+##    onto it whole, S34-f), and
 ##    the foot is turned by the rotation that takes the vertical to the ground's normal (at most
 ##    `max_foot_tilt_deg`). The asset is still judged without it: S36-P2's G-4w measures bodies with grounding off
 ##    (F-P4-2), so the IK never hides an asset defect from the gate.
@@ -68,6 +69,9 @@ var pose_still := true
 ## also steps forward along the floor ([method seat_advance]; S34-f SD-34f-2 fit 4, I-34f-7 (d), amended
 ## 2026-11-29): the take's seated feet, on this body's own leg proportions, reach below the floor.
 var seat_share := 0.0
+## Whether the playing seat set's take rests the feet on the floor (`Human.SIT_FEET_ON_FLOOR`): then a body seated and
+## still has its planted feet lowered onto the floor whole, not by a swing foot's clearance only.
+var seat_feet_on_floor := false
 
 ## Per side: the ground under the foot in the floor node's frame (`y`, the hit point `p`, the normal `n`), whether a
 ## ray hit, whether the foot is planted, its IK influence, whether its ground is out of reach, and the last raise.
@@ -357,8 +361,12 @@ func _on_settled() -> void:
 			# ramps out; it is only kept out of the ground
 			if not f["planted"]:
 				raise = maxf(raise, 0.0)
-			# a foot higher than a swing foot's lowest clearance is swinging, whatever its drift says: never lowered more
-			raise = maxf(raise, -float(t["max_planted_lower_m"]))
+			# a foot higher than a swing foot's lowest clearance is swinging, whatever its drift says: never lowered more.
+			# Not for a body seated and still (the seated loop: the seat fit wholly in, no transition playing) on a set
+			# whose take rests the feet on the floor: its planted feet are not swinging, and the fit keeps them on the
+			# floor (S34-f fit 3, I-34f-7 (c)); greta-novak's hung 6-16 mm over a 0.4475 m bench (session 4)
+			if not (seat_share >= 1.0 and seat_feet_on_floor and pose_still and f["planted"]):
+				raise = maxf(raise, -float(t["max_planted_lower_m"]))
 		if not f["hit"] or f["unreached"] or f["influence"] <= 0.0:
 			f["bias"] = 0.0
 		f["raise"] = raise
