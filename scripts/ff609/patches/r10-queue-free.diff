@@ -1,0 +1,13 @@
+diff --git a/clients/3d-spike/scripts/depictions/data/model_builder.gd b/clients/3d-spike/scripts/depictions/data/model_builder.gd
+index fabada15..3429148e 100644
+--- a/clients/3d-spike/scripts/depictions/data/model_builder.gd
++++ b/clients/3d-spike/scripts/depictions/data/model_builder.gd
+@@ -223,7 +223,7 @@ func _replace(n: Node3D, recipe: Dictionary, pack: SlicePack) -> void:
+ 	parent.remove_child(n)
+ 	parent.add_child(made)
+ 	parent.move_child(made, at)
+-	n.free()
++	n.queue_free()
+ 
+ 
+ ## A library scene of the 3D client, each surface drawn with the material its recipe names.

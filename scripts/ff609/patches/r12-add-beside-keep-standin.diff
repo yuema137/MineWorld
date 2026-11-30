@@ -1,0 +1,13 @@
+diff --git a/clients/3d-spike/scripts/depictions/data/model_builder.gd b/clients/3d-spike/scripts/depictions/data/model_builder.gd
+index fabada15..c419f058 100644
+--- a/clients/3d-spike/scripts/depictions/data/model_builder.gd
++++ b/clients/3d-spike/scripts/depictions/data/model_builder.gd
+@@ -215,6 +215,8 @@ func _replace(n: Node3D, recipe: Dictionary, pack: SlicePack) -> void:
+ 		return
+ 	made.name = n.name
+ 	made.transform = n.transform
++	n.get_parent().add_child(made)
++	return
+ 	for c in n.get_children():
+ 		n.remove_child(c)
+ 		made.add_child(c)

@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        exp: [r6-no-physics, r7-no-library, r8-no-classdb-nodes, r9-no-meshinstance]
+        exp: [r10-queue-free, r11-make-and-discard, r12-add-beside-keep-standin, r5-no-node-replace]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:

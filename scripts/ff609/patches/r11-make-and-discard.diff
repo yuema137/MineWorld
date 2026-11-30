@@ -1,0 +1,13 @@
+diff --git a/clients/3d-spike/scripts/depictions/data/model_builder.gd b/clients/3d-spike/scripts/depictions/data/model_builder.gd
+index fabada15..10d6a46d 100644
+--- a/clients/3d-spike/scripts/depictions/data/model_builder.gd
++++ b/clients/3d-spike/scripts/depictions/data/model_builder.gd
+@@ -214,6 +214,8 @@ func _replace(n: Node3D, recipe: Dictionary, pack: SlicePack) -> void:
+ 		problems.append("cannot make the node %s (%s)" % [n.name, recipe.get("class")])
+ 		return
+ 	made.name = n.name
++	made.free()
++	return
+ 	made.transform = n.transform
+ 	for c in n.get_children():
+ 		n.remove_child(c)
