@@ -261,10 +261,13 @@ func _clip_rows(key: String, group: String, bodies: Array, at: Vector3, yaw: flo
 		_fails += 1
 		if fails.is_empty():
 			print("FAIL: %s with %s: no sample judged" % [key, b[0]])
-		for f in fails.slice(0, 6):
+		# the deepest finding of each kind names world, key, body, clip, frame and what was met; then the count
+		var deepest: Dictionary = r["deepest"]
+		for kind: String in deepest:
+			print("FAIL: clips deepest %s: %s" % [kind, deepest[kind][1]])
+		for f in fails.filter(func(x: String) -> bool: return deepest.values().all(func(d: Array) -> bool: return d[1] != x)).slice(0, 2):
 			print("FAIL: clips %s" % f)
-		if fails.size() > 6:
-			print("FAIL: clips ... and %d more findings for %s with %s" % [fails.size() - 6, key, b[0]])
+		print("FAIL: clips %d findings in all for %s with %s (%d samples)" % [fails.size(), key, b[0], r["samples"]])
 
 
 static func _clips_cover() -> String:

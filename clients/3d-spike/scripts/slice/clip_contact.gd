@@ -73,7 +73,8 @@ func _init() -> void:
 ## furnishing or asset it belongs to. Returns {samples, worst_mm, fails: [text]}.
 func judge(probe: Node, n: NPC, at: Vector3, floor_y: float, height: float, depth: float, seat_top: float,
 		drawn: Array, label: String) -> Dictionary:
-	var out := {"samples": 0, "worst_mm": 0.0, "fails": []}
+	# `deepest`: the deepest finding of each kind, so the run names it whatever the order ({kind: [mm, text]})
+	var out := {"samples": 0, "worst_mm": 0.0, "fails": [], "deepest": {}}
 	if problem != "":
 		out["fails"].append(problem)
 		return out
@@ -141,8 +142,8 @@ func judge(probe: Node, n: NPC, at: Vector3, floor_y: float, height: float, dept
 		for side: String in (p[4] as Dictionary):
 			var sunk := -float(p[4][side])
 			if sunk > sink_m and sunk < INF:
-				out["fails"].append("%s: the %s foot %.1f mm below the floor (floor.sink.foot %.0f mm)" % [where, side,
-					sunk * 1000.0, sink_m * 1000.0])
+				_find(out, "feet below the floor", sunk * 1000.0, "%s: the %s foot %.1f mm below the floor (floor.sink.foot %.0f mm)" % [
+					where, side, sunk * 1000.0, sink_m * 1000.0])
 		_judge_pose(solid, skin, p[2], p[3], floor_y, seat_top, where, out)
 	return out
 
@@ -301,13 +302,22 @@ func _judge_pose(solid: Dictionary, skin: Dictionary, skg: Transform3D,
 			out["worst_mm"] = maxf(float(out["worst_mm"]), minf(depth, DEPTH_SEARCH_M) * 1000.0)
 	for bn: String in worst_clip:
 		var w: Array = worst_clip[bn]
-		out["fails"].append("%s: %s %s mm inside %s (item.overlap.parts %.0f mm; the vertex %.3f m over the floor, the face over it at %.3f m)" % [
+		_find(out, "inside drawn furniture", minf(float(w[0]), DEPTH_SEARCH_M) * 1000.0, "%s: %s %s mm inside %s (item.overlap.parts %.0f mm; the vertex %.3f m over the floor, the face over it at %.3f m)" % [
 			where, bn, "%.1f" % (float(w[0]) * 1000.0) if float(w[0]) < INF else "beyond %.0f" % (DEPTH_SEARCH_M * 1000.0),
 			_owner_at(solid, int(w[3])), overlap_m * 1000.0, (w[2] as Vector3).y - floor_y,
 			(w[1] as Vector3).y - floor_y])
 	for bn: String in worst_sink:
-		out["fails"].append("%s: %s %.1f mm below the floor (floor.sink.foot %.0f mm; not a foot)" % [where, bn,
+		_find(out, "a body part below the floor", float(worst_sink[bn]) * 1000.0,
+			"%s: %s %.1f mm below the floor (floor.sink.foot %.0f mm; not a foot)" % [where, bn,
 			float(worst_sink[bn]) * 1000.0, sink_m * 1000.0])
+
+
+## One finding: kept in `fails`, and as its kind's deepest when it is.
+static func _find(out: Dictionary, kind: String, mm: float, text: String) -> void:
+	out["fails"].append(text)
+	var was: Array = out["deepest"].get(kind, [-1.0, ""])
+	if mm > float(was[0]):
+		out["deepest"][kind] = [mm, text]
 
 
 ## The drawn furnishing or asset of triangle `tri`.

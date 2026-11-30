@@ -472,15 +472,24 @@ Each commit tracks Implementation, Validation and Review separately.
 - **Files:** `tools/presentation/sit_point_depictions.py` and its test; `presentation/mineworld-default/3D/sit_points/social-cafe.yaml`, `market-town.yaml`.
 - [ ] Implementation: SD-34f-6; sources block as `lakeside.yaml` has. 2026-11-30: café rows are S34-e's format-2 files
   (bounded deviation, §15); the street-bench rows are BLOCKED: the drawn bench (1.165 m wide, top 0.65 m) cannot carry
-  the three disclosed places of a 1.9 m bench (escalated, §15 session 2, decision 4).
-- [ ] Validation: tool tests on both worlds and on the generated variant; X-34f-1 red with C7.
+  the three disclosed places of a 1.9 m bench (escalated, §15 session 2, decision 4). Session 3 (coordinator decision,
+  change the art): the street bench is drawn from the world's bench, and the tool writes the 6 street rows per world
+  (`91df5803`, §15 session 3). Park points: no drawn bench, no row (outside the ruling).
+- [ ] Validation: tool tests on both worlds and on the generated variant; X-34f-1 red with C7. Session 3: the tool's
+  tests 3 PASS (`python3 -I`, incl. a seeded moved-bench variant); its rows checked by `--sit-points` on both worlds:
+  PASS (345 rows each). X-34f-1 red (session 2). `cargo test --test sit_point_depictions` after its count change: NOT RUN
+  (both slots held by other lanes).
 - [ ] Review: the tool reads no name; each output value traces to a world field or a cited default.
 
 ### C7 — The seat gate and the no-clipping gate over the played clips
 - **Files:** `slice/slice_probe_seat.gd`, `mineworld-slice` (help text), `scripts/ci_layer.py` (Social Café and Market Town `--seat` lines), `contact_tolerances.json` only if an existing region does not fit (then a new region with rationale and source).
 - [ ] Implementation: SD-34f-7 items 1–5. Items 1, 2, 5 done (`bcb0c8d5`, `f4660ea1`); session 2: rows name the IK state,
-  a run with no row fails. Item 4 (no-clipping over the played clips): NOT BUILT.
+  a run with no row fails. Item 4 (no-clipping over the played clips): NOT BUILT. Session 3: seats in place art; item 4
+  built (`f289b633`, opt-in); the Social Café and Market Town lines in `ci_layer.py` (`--limit 1800`).
 - [ ] Validation: the probe passes on three worlds and the variant; X-S34-6, X-S34-7, X-34f-2 each red, reverted, outputs recorded.
+  Session 3: items 1-3, 5 **PASS** on Social Café and Market Town (345 rows each) and Lakeside (667, session 2); item 4
+  **INCONCLUSIVE** (built; feet sink findings and an inside test that misses the chair under X-34f-2; §15 session 3);
+  X-34f-2 not red by its own class; the generated variant: NOT RUN.
 - [ ] Review: no bound set in code; `SKIP` and `cut` never counted as passes.
 
 ### C8 — AC-S34-8 evidence
@@ -1152,3 +1161,130 @@ client), C5, C8, C9.
 - Also: the probe now fails a run that seated nobody (`rows 0`): a run whose body script did not compile printed a
   pass with no row (`m1`, a run started while `human.gd` was being edited).
 
+
+**2026-11-30 (session 3), COORDINATOR DECISIONS on decisions 4 and 6, and their application.** Owner: Claude (Opus 5.5),
+continuing on `024b46f0`; `origin/main @ 9c1ba5de` merged in first (`e8341cef`, clean: S34-d1 #551, SJ #630 which
+renamed the probe flag to `--sit-points`). Run logs: `mineworld-worktrees/_scratch/s34f/bench/`. The coordinator ruled
+(2026-11-30), recorded here as coordinator decisions:
+
+1. **Street benches: change the art** (decision 4 above). The world data is the authority: draw the street bench from
+   the world's own bench definition (its 1.9 m length, a seat in the ADA 0.43–0.48 m range, cited), with every sit point
+   over drawn seat; the existing furnishing/depiction pipeline; no hand-modelled one-off, no paid generation, no
+   untraced number. Then `--sit-points` on Social Café and Market Town must pass, street rows included, before their CI
+   lines are added. Before/after stills of the street bench with a seated body.
+2. **P-4: option (a).** Keep step-26's frozen P-4 pose and the pose sheet's G-13 placement rule unchanged; add a separate
+   recorded-sitting check that gates the recorded `SitIdle` on all bodies with the fit applied. No frozen rule changes.
+
+**Decision 1 applied.**
+- **The art.** `tools/presentation/social_cafe/builders/streetscape.gd` draws each street bench with the station's
+  furnishing piece `StationPieces.bench_row` (slatted seat, back, iron standards; the same builder `furnishings.yaml`'s
+  `bench.station` binds) from a table that mirrors the world's own data (`worlds/social-cafe/places/street.yaml`): the
+  bench solid's box (length 1.9 m, depth 0.7 m, height 0.84 m; the collider is that box, as before), the facing of its
+  three sit points (the back on the side they face away from) and their `at`s (the standards at the bench's ends and
+  halfway between neighbouring points, never under a sitter: `bench_row` gains an optional `standards` list; the
+  station's benches are unchanged). Seat 0.45 m, cited as `lakeside.yaml` cites it (VISUAL_SLICE §3.4 0.42–0.47 m; 2010
+  ADA §903.5, 430–485 mm); a new SCALE row (`street bench seat height 0.450 [0.42 .. 0.47] ok`) refuses an export outside
+  the range. `source.gd`'s `FRAME_ORIGIN` now reads the streetscape's, one authority. Re-exported with
+  `export_place_art.gd`: only `social-cafe-street.glb`, its `asset.yaml` (the Poly Haven bench's licence rows out,
+  `brown_planks_09`'s in) and `material_rules.yaml` changed; the other four assets are byte-identical. Market Town
+  draws the same street asset.
+- **A correction to the escalation above.** The previous session read the Poly Haven bench's top as 0.65 m "above the
+  pavement"; its tool measured from the street frame's y 0, not from the pavement (0.14 m): the drawn top was about
+  0.49–0.51 m above the pavement. The width finding (1.165 m against three points 600 mm apart) stood, and the ruling
+  replaced the art in any case.
+- **The rows.** `tools/presentation/sit_point_depictions.py` (committed, from the scratch tool of session 2) adds a
+  format-2 row for every disclosed point a world's file lacks, measured from the drawn art; two fixes on the way: the
+  floor is the drawn ground under the point (the highest surface there below LOWEST_SEAT), and a gap between slats
+  narrower than the gate's item-2 margin does not end the seat's run. Both worlds: 6 rows each, `seat_height_m` 0.4475,
+  the anchor 0.49 m behind each point (the seat's middle); S34-e's nine café rows untouched. Its tests
+  (`tools/presentation/test_sit_point_depictions.py`: slat gaps over a raised pavement, a seeded generated variant of
+  moved benches, no row where nothing is drawn): 3 PASS (`python3 -I`). Not wired into a CI layer (no pytest member
+  covers `tools/presentation`). Park points (`park-bench-west/east.*`, 6 per world) have no drawn bench (A-17) and get
+  no row; the probe route does not reach the park; out of this ruling's scope.
+- **The probe.** `slice_probe_seat.gd` now looks for the drawn seat in the place's furnishings **and** the depiction's
+  place art (a street's benches are art), reading only meshes whose bounds the ray meets. `tools/cli/tests/
+  sit_point_depictions.rs` counted 9 rows per file; it now counts the café-tagged rows (9), the street rows being S34-f's.
+- **Results** (local, `with-slot.sh`, `ci_godot.py slice --limit 2400 --world=<w> --sit-points`, logs `bench/seat_sc.log`,
+  `bench/seat_mt.log`): **Social Café PASS, 345 rows** (15 points × 23 bodies; 0 failures; 0 places skipped; 869 s);
+  **Market Town PASS, 345 rows** (855 s). The 6 street points: pelvis over the drawn seat with the ±100 mm margin, every
+  body within −3.2…+3.0 mm of the drawn 0.447 m seat. Both runs take ~860 s against `ci_godot.py`'s 900 s default, so
+  their CI lines (added to `scripts/ci_layer.py`'s clients layer after both passed) carry `--limit 1800`; the clients
+  layer is ~30 min longer. Remote CI: not consulted.
+- **Stills** (same camera, the same body (wes-calloway) seated by the same depiction row at `street-bench-north.2`,
+  taken by the probe's new `--slice-seat-shot-key/-dir`): before, on `origin/main`'s art (a copy of the pack at
+  `9c1ba5de` with the new rows, `--presentation=`): `/Users/yuema137/mineworld-worktrees/_evidence/s34f-bench/before/
+  social-cafe-street-bench-north.2.png` -- the 1.165 m Poly Haven bench, the body sitting in the air over its front
+  edge; that run's gate: drawn seat 0.207 m (the bench's low shelf under the pelvis), every body +239…+243 mm, FAIL as
+  expected. After, at this head's art: `/Users/yuema137/mineworld-worktrees/_evidence/s34f-bench/after/
+  social-cafe-street-bench-north.2.png` -- the 1.9 m slatted bench with standards between the places, the body on the
+  seat.
+
+**Decision 2 applied (P-4, option (a)).** No file of the pose sheet or of step-26 changed. The separate recorded-sitting
+check is C3's: `cast.py sit-gates` plays the recorded `SitIdle` (and both transitions) on all 22 bodies with the fit
+applied and records G-13 (±20 mm), the joint ranges and the ground per body; `check_cast.py` CC-13 re-checks the
+recorded numbers in CI's cast layer (`scripts/ci_layer.py`, `check_cast.py` and `--self-test`). Last run: 44 pass / 0 cut /
+0 miss, seat contact −4.8…+12.7 mm (§15 session 2). It gates; it does not render a sheet. I-34f-5's "P-4 re-rendered from
+the recording" is therefore recorded as not applicable to P-4, per the ruling. Gap noted: no rendered still per body of
+the recorded `SitIdle` (the bench stills are the only renders).
+
+**C7 item 4, the no-clipping gate over the played clips: built; first measurements FAIL; not in CI.**
+- **Built** (`clients/3d-spike/scripts/slice/clip_contact.gd`, `SliceClipContact`; wired in `slice_probe_seat.gd`, opt-in
+  `--slice-seat-clips=all|groups`, with `--slice-seat-points=<prefix>` / `--slice-seat-bodies=a,b` for a partial local
+  run, each printed `FILTERED`). Per point whose pelvis is behind its point (`depth` > 0; else `CUT`, never a pass), a
+  body plays `SitDown` (`Human.sit_on(height, true, depth)`), 1 s of the seated loop and `StandUp` exactly as a drawn
+  person; the drawn pose is recorded at `RenderingServer.frame_pre_draw` and judged every 1/30 s of play: every skinned
+  vertex (SeatContact's skinning, SkinArrays' checked read) against the drawn triangles within 2 m (furnishings and
+  place art; the floor = triangles wholly under LOWEST_SEAT; nothing hanging beyond 2 m): inside = an odd count of
+  triangles straight above (exact `Geometry3D` rays on a 5 cm plan grid), depth = distance to the nearest triangle
+  (Ericson's closest point) against `item.overlap.parts` (2 mm); the seat surface under the pelvis is allowed for hips
+  and thighs; the feet by `GroundContact`'s support points against `floor.sink.foot` (5 mm), any other part below the
+  floor likewise. Bounds read from `contact_tolerances.json`; none in code. A failure names world, key, body, clip,
+  frame, the part and the drawn node met; the deepest finding of each kind is printed first, then the count.
+  ~11 s per body and point locally.
+- **Two false starts, fixed before any result was kept:** physics-ray parity through a temporary Jolt trimesh (Jolt
+  returns no face index by default, and its back-face hits miss from inside, so it found nothing, then false insides);
+  and poses read at `skeleton_updated`, before `Human`'s fit moved the body that frame (frame 0 drawn at the pelvis
+  point, feet "inside" the bench). Both replaced as above.
+- **Coverage run so far (partial, `FILTERED`):** Social Café `street-bench-north.1` × {alba-ferreira, wes-calloway};
+  Lakeside `pier-bench.1` × the same two; Social Café `window-stools.1`: **`CUT`** -- the stools' depiction anchors lie
+  in front of their points (`depth` <= 0), so the café's stools are placed in one frame like its chairs: **every café
+  point is cut in Social Café and Market Town; the street benches are their only animated seats.** §13's coverage
+  (every body at one point per group, one body elsewhere: `--slice-seat-clips=groups`) over Lakeside's 29 and the 6
+  street points: NOT RUN.
+- **Findings: FAIL.** No vertex inside drawn furniture on either bench. **The feet sink below the floor during
+  `SitDown`**: by `GroundContact`'s support points, 5.2–15.1 mm from about frame 5–6 (0.2 s, just past the cross-fade)
+  to past frame 16, on both bodies, on the street bench and on Lakeside's pier bench alike (~320–860 findings per
+  body run). C3's gate (`cast.py sit-gates`) passes the same clips with the same measure on a flat stage. Open
+  question for the next session, not settled here: whether the difference is a real fit defect in the connected client
+  (the depth slide, or the IK's floor in a drawn world) or C3 judging only planted frames (its rule) where item 4 judges
+  every frame (the design's wording). Item 4 is therefore **not** added to CI, and AC-34f-4's item 4 is not passed
+  (INCONCLUSIVE, next bullet).
+- **X-34f-2: NOT red by its own class (the gate is not yet trustworthy).** Planted twice on table-1.1 × alba-ferreira,
+  reverted each time (tree verified clean): (1) the probe's `depth <= 0` cut dropped -- `Human` then plays no slide for a
+  negative depth, so nothing crosses the chair; (2) that plus `Human._fit_seat` sliding for a negative depth (the take's
+  path from the point behind the chair, through its back, to the pelvis): the run is red only by the feet class
+  (deepest: right foot 35.1 mm below the floor, `SitDown` frame 16; 191 findings, 104 samples) and reports **no vertex
+  inside the chair**. So the inside test misses the café's Poly Haven chair (an unclosed or two-sided mesh breaks the
+  odd-crossings count, the likeliest cause; not proved). The re-run street smoke (unplanted) also shows larger sinks than
+  the first lines suggested: wes-calloway's right foot 147.4 mm below the floor at `SitDown` frame 62 and a lower leg
+  102.3 mm below it in `SitIdle` (alba-ferreira: 49.2 / 12.6 mm). Whether these are a real fit defect in the connected
+  client or the gate's floor reference (`GroundContact`'s frame against the place's floor) is unresolved.
+  **Status: item 4 built, INCONCLUSIVE; AC-34f-4 item 4 not passed; not in CI.**
+- **Exact next step for item 4:** compare, for one body at depth 0 on a flat drawn floor, this gate's per-frame feet
+  numbers with C3's `sit_gates.gd` on the same clip (same `GroundContact`), to separate a reference error from a fit
+  defect; replace the odd-crossings inside test with a test that does not need closed meshes (e.g. signed distance by the
+  nearest triangle's normal, or libigl winding number via S36's `mwcast/contact.py`, `DEP-142`) and re-run X-34f-2 until it
+  is red by the inside class naming `table-1.1` and the depth; then §13's coverage (`--slice-seat-clips=groups`) on
+  Lakeside and the street points.
+
+**Not done this session (budget spent on the two rulings and item 4), exact next steps.** (1) Item 4: the next step in
+the bullet above. (2) C4 scripted run (AC-34f-1): S34-d1 is now on main (`7d16d6ae`, the rule controller's rest band), so
+NPCs sit through the normal server path; a `--slice-sit` probe mode can watch the café / street for `[figures]
+SIT_DOWN/SAT/STAND_UP/STOOD/CUT` lines with the server's `--town`, compared by a `tools/cli/tests/` test against the
+save's `sat-down`/`stood-up` facts as `agent_with_3d_observer.rs` compares crossings: NOT STARTED. Note: with every café
+point `cut`, AC-34f-1's animated sit in Social Café can only be seen at the street benches. (3) C5, C8, C9: NOT STARTED.
+(4) `cargo test -p mineworld-cli --test sit_point_depictions` after the count change: NOT RUN (both cast slots were held
+by other lanes for most of the session). (5) Rebase/merge: `origin/main @ 9c1ba5de` merged in (`e8341cef`).
+
+- Commits: `e8341cef` (merge of main), `91df5803` (C6 art, rows, tool), `f289b633` (C7 probe, item 4, CI lines),
+  and this ledger with the item-4 reporting change. Run logs: `mineworld-worktrees/_scratch/s34f/bench/`.
