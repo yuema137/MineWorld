@@ -1,10 +1,10 @@
 # PR FE-d — Food is eaten by the portion (amendment 1A to the FE-a food-energy engine)
 
-**Lifecycle:** `DRAFT revision 2 — red-team findings applied (FREEZE-AFTER-FIXES, _reviews/fe-d-606.md); Q-FEd-1 …
-Q-FEd-8 PENDING OPERATOR`. The direction is already ruled (operator ruling 1A, 2026-11-29, quoted in §0). Q-FEd-7
-(chance snacking) chooses between the two §3.7 variants, and Q-FEd-8 is the AC-Nd-2 counting reading. This document
-does not authorize implementation. The implementation needs a `DESIGN FROZEN` header written by the primary after
-the operator answers, and a fresh execution session. Review disposition: §10.
+**Lifecycle:** `DESIGN FROZEN 2026-11-29 (operator approved in the primary session: every question answered as recommended)`. Revision 2, red-team findings applied (FREEZE-AFTER-FIXES, _reviews/fe-d-606.md).
+Q-FEd-1 … Q-FEd-8 ruled as recommended (operator, 2026-11-29: "几个问题都按照你的推荐来就行了"), including the
+recommended Q-FEd-7 variant and the Q-FEd-8 counting reading, and accepting that existing Lakeside saves will not
+load in the new version. The direction was already ruled (operator ruling 1A, 2026-11-29, quoted in §0).
+Implementation requires a fresh execution session. Review disposition: §10.
 
 **Amends:** [`pr-fe-a-food-energy-engine.md`](pr-fe-a-food-energy-engine.md) (DESIGN FROZEN 2026-11-27, merged as #555)
 §3.1 and §3.2. Its §3.2 bullet "**One inventory unit = one whole serving.** No fractional inventory, unpacking or
@@ -43,6 +43,8 @@ edits. This PR changes the engine only. What AC-Nd-2 *counts* once eating is by 
 is put to the operator as Q-FEd-8.
 
 ## 1. Questions for the operator (plain language, each with a recommendation)
+
+**Ruled 2026-11-29 (operator, primary session):** every question below is answered as recommended.
 
 Every row is **pending operator** (revision 2). The red team accepted each recommendation (`_reviews/fe-d-606.md`,
 "The operator questions, ready to answer").
