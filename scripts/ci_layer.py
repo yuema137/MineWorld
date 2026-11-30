@@ -262,6 +262,8 @@ LAYERS.update({
         # SJ C3: the world-agnostic join check (seated, a place disclosed, then leave; nothing submitted),
         # self-hosted so CI needs no external server
         ["python3", "scripts/ci_godot.py", "slice", "--world=market-town", "--join-check"],
+        # and its refusal path: a wrong invite exits 3 with a JOIN_REFUSED line and no invite in the output
+        ["python3", "scripts/ci_join_refusal.py"],
         # S33-i's agent + 3D observer pair is its own layer, `agent-observer`, so that Windows runs it too.
         # S15 12e: bodies in the 3D client (step-11 §22.4; the QE-9 requirement on 13c's clients job)
         ["python3", "scripts/ci_godot.py", "slice", "--world", "--geometry"],

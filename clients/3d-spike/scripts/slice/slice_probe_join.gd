@@ -65,6 +65,8 @@ func _join_check() -> void:
 		elapsed = (Time.get_ticks_msec() - began) / 1000.0
 	var refusal := _join_refusal(link)
 	if refusal != "" and not link.client.is_seated():
+		# `_refuse` itself quits 3 in a harness run; the mode's own status says the same, so the probe's
+		# final quit cannot overwrite it with another
 		_exit_code = 3
 		slice._refuse("[mineworld-slice] JOIN_REFUSED: %s: the server refused the join as %s"
 			% [refusal, link.client.seat])

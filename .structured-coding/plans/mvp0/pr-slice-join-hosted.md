@@ -283,6 +283,14 @@ Behaviour:
 
 Godot runs used: 12 of the 20 budgeted (plus two `--import` passes of the fresh worktree).
 
+### 7.2 The CI negative and its mutation check (D-SJ-9, 2026-11-30)
+
+| Item | Result | Where |
+| --- | --- | --- |
+| `scripts/ci_join_refusal.py` via `with-slot.sh`, self-hosted Market Town, wrong invite | PASS: exit 3, `[mineworld-slice] JOIN_REFUSED: unauthorized: …`, no invite in the output | `sj-ci-join-refusal.log` |
+| Mutation, planted locally and not committed: `_join_refusal()` always returns `""` | The new case FAILS as intended: the client exits 1 (`FAIL: not seated after 0 s (not seated; the connection ended)`), and the script reports `exit 1, expected 3` and `no line beginning '[mineworld-slice] JOIN_REFUSED: unauthorized'`. The mutation was then reverted and the tree is clean apart from this change. | local run, log not kept |
+| `ci_layer.py --list clients-probes` | lists the new entry | local |
+
 ### 7.1 Bounded discoveries and decisions at implementation (no frozen invariant changed)
 
 - **D-SJ-1 (server join refusal → exit 3).** A server-side join refusal (`refused` with no token, then
@@ -307,6 +315,19 @@ Godot runs used: 12 of the 20 budgeted (plus two `--import` passes of the fresh 
   README or guide; `play.sh` launches the 2D client only and shows no 3D command, so nothing there changed.
   The repository's other 3D join lines (`docs/HUMAN_REVIEW_QUEUE.md`, `docs/onboarding/ONBOARDING.md`) use
   `=` forms, which still work.
+- **D-SJ-9 (red-team MEDIUM, 2026-11-30, `_reviews/630-20261130.md`).** The only CI entry was the happy path,
+  so a regression in refusal handling went unseen. Added `scripts/ci_join_refusal.py` to `clients-probes`.
+  It self-hosts Market Town on an OS-chosen port, reads the server's own invite from its join line, and joins
+  with a different invite through `./mineworld-slice --server … --invite … --join-check`. PASS requires exit 3,
+  a line starting `[mineworld-slice] JOIN_REFUSED: unauthorized`, and neither invite in the client's output.
+  The review also flagged the probe's `_exit_code = 3` as redundant beside `_refuse`'s own `quit(3)`. It is
+  kept, with a comment, so the probe's final quit cannot overwrite the 3. Evidence is in §7.2.
+- **D-SJ-10 (known debt, red-team LOW).** The invite is passed to Godot as a command-line argument
+  (`--invite=TOKEN`), so another local user can see it in `ps` while the client runs. The 2D client has the
+  same exposure, and it is not output, so I-4 holds. Proposed follow-up, not in this PR: the shared
+  client reads the invite from an environment variable (for example `MINEWORLD_INVITE`, which the 2D launcher
+  already honours) or from stdin, and both launchers stop forwarding it as an argument. That touches the
+  shared protocol module and both launchers, so it belongs in its own PR.
 - **D-SJ-8 (C-4 observed again).** Self-hosted (no `--town`) Market Town seats `visitor` in place 2 (drawn as
   room); the hosted `--town` run found it in place 8 (street). Neither run hit The Flats this time; C-4 stays
   out of scope.
