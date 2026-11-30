@@ -712,6 +712,15 @@ grounding). A planted run is never recorded.
 frame it occurred on), the ranges, the tolerance file's hash and the verdict as the body's `sit_gates` block (the
 manifest; the reference body's index entry). `scripts/check_cast.py` CC-13 re-judges every recorded extreme in CI.
 
+**Cut seats (PR S34-f §5.4, coordinator decision (iii) of 2026-11-30).** Before a body sits on a seat height it plays
+the recorded clips onto it hidden, with the fit, and records its highest hip flexion (`Human.seat_flexion`, by the same
+`JointAngles.hip_flexion` the probe uses; the cross-fade frames left out). Where that passes the hip-flexion range's
+end, the seat is `cut` for that body: the client draws it seated in one frame and plays no clip, and the probe records
+`{cut: true, seat_flexion_deg}` instead of clip extremes; `mwcast/sit_gates.py` and CC-13 accept a recorded cut only
+when its flexion really passes `ROM_DEG` / `SIT_ROM_DEG`'s end, and count it neither as a pass nor as a miss. The client
+reads the range from `clients/3d-spike/assets/characters/sit_joint_ranges.json` (the same rows, each with its source);
+CC-13 fails when that file differs from `SIT_ROM_DEG`.
+
 ## 16. Route B and the garment pipeline (S32-p)
 
 Status: S32-p, 2026-10-18. Authority: `.structured-coding/plans/mvp0/pr-s32p-wardrobe-pilot.md` (frozen design, live

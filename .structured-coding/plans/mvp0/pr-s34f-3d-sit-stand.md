@@ -287,13 +287,17 @@ posture-state disappears
   does today, until S34-f2. The rule is data-derived and names no world: a negative `seat_offset_m`
   (the point behind a chair, Q-S34c-2) means the slide crosses the chair's back. The probe reports
   each such point as `cut` (never as a pass of the transition check). Q-S34f-1.
-- **A seat below the body's knee is `cut` for that body** (operator ruling 2026-11-30, "都按推荐", option h3 narrow
-  form; §15). Knee height: the body's popliteal height, the higher of its two legs: the knee joint's rest height above
-  the rest sole less the thigh's underside below the knee joint in the chair take's seated pose, by `SeatContact`'s
-  skinning (`Human.knee_height()`; why this and not the bare joint: §15). `Human.sit_on`
-  and `SliceFigures.seat` take such a seat with the one-frame placement above and leave it in one frame; the
-  sitting-clip probe reports the pair `CUT` (body, seat height, knee height), never as a pass or a miss. No world,
-  seat or body name decides it; no bound changed.
+- **A seat is `cut` for a body where the played clips would bend its hip past the cited range** (operator ruling
+  2026-11-30, "都按推荐", option h3 narrow form; applied as the coordinator's option (iii), 2026-11-30, which replaces
+  the popliteal-height reading of that ruling; §15). Before a body first sits on a seat height, it plays the seat's
+  recorded `SitDown`, the seated loop once and `StandUp` hidden, with the fit of §5.2 applied, and records its highest
+  hip flexion over those frames (`Human.seat_flexion`, read by the gate's own `JointAngles.hip_flexion`, the
+  cross-fade frames out of the standing loop left out as §5.3 judges them); the pair is `cut` when that exceeds the
+  cited range's end, read from data (`assets/characters/sit_joint_ranges.json` `hip_flexion` max, AAOS 120°; CC-13
+  checks it equals the gate's table). `Human.sit_on` and `SliceFigures.seat` take a cut seat with the one-frame
+  placement above and leave it in one frame; the sitting-clip probe reports the pair `CUT` (body, seat height,
+  measured flexion), never as a pass or a miss. No world, seat or body name decides it; no bound changed. (Superseded
+  reading, kept in §15: a seat below the body's popliteal height, `Human.knee_height()`.)
 - A person who stands up and walks away at once (the server's auto-stand, SD-S34-6) plays `stand_up`
   before walking; the figure catches up by `CATCH_UP`'s existing rule. No new constant.
 
@@ -447,7 +451,9 @@ Each commit tracks Implementation, Validation and Review separately.
 - [ ] Validation: AC-34f-6 passes; X-34f-5 red naming the joint and range, reverted; recorded numbers re-checked by `check_cast.py --self-test`. `check_cast.py --self-test` PASS (44 cases, incl. CC-13: knee 20° past extension, ankle, sunk foot, seat +25 mm, stale hash). Two-body run **FAIL** (61 misses) because the converted clips' pelvis channel is impossible (C1 defect, §15); the 22-body run, the sweep and X-34f-5/-6/-7: NOT RUN (meaningless until C1 is repaired). After the C1 repair (§15, 2026-11-29 late): two-body run **FAIL, 20 misses** (from 61): trunk −18…+47°, hip flexion ≤114.3° now plausible; left: chair G-13 +25…+66 mm, feet −10…−37 mm in the transitions, chair hip rotation −59°, ankle dorsiflexion up to 13.6°. 2026-11-30 (§15): 22 bodies **FAIL, 19 misses** (from 188): chair ankle dorsiflexion 13.2–15.6° (IK on long legs; take ≤ 2.7°) and knee −0.2…−1.5° in the cross-fade's first frames; sweep (seed 1) FAIL, 49 misses, same two classes (ankle up to 16.9°). X-34f-5 red naming body, clip, frame, joint and range (PASS as mutation). Escalated; `--write`/CC-13 withheld. 2026-11-29, after the operator's ruling ((A) foot placement, (B) cross-fade judged by the standing loop's rows; §15): 22 bodies **PASS, 0 misses**; sweep (seed 1) **FAIL, 3 misses** (hip flexion 120.2–121.2° vs 120 at 0.427 m, three long-legged bodies); X-34f-5/-6/-7 red (PASS as mutations); `--self-test` PASS (46). Stopped; `--write`/CC-13 withheld pending a ruling on the hip class. 2026-11-30, h1 (coordinator, §15): 22 bodies **PASS**; sweep seeds 1–5: **FAIL** 2 / 4 / 1 / 5 misses, seed 5 PASS — hip flexion 120.2–121.3° at seats 0.423–0.432 m on vera, felix, nils; X-34f-5/-6/-7 red. Stopped again; `--write`/CC-13 withheld. 2026-11-30, h3 (operator ruling, popliteal knee, §15):
   22 bodies **PASS** (34 pass, 10 cut, 0 miss); sweep seeds 1–5 **PASS** (0 misses each; cut pairs reported);
   X-34f-5/-6/-7 red on alba-ferreira; `--write` done; CC-13 wired, `check_cast.py` PASS, `--self-test` PASS (48).
-  **AC-34f-6: PASS.**
+  **AC-34f-6: PASS.** Superseded 2026-11-30 (session 2) by option (iii) (§5.4, §15): 22 bodies **PASS, 44 pass / 0
+  cut / 0 miss** (every body animates at the real seats); sweep seeds 1–5 **PASS, 0 misses** (cut 2 / 3 / 1 / 4 / 0);
+  `--self-test` PASS (49). The `--write` and mutation re-runs on the final content: see the last §15 entry.
 - [ ] Review: each new bound has its source beside it; no bound was widened after a measurement. Bounds and sources were fixed before the first run and are unchanged; hip rotation and trunk ranges are flagged as second-hand sources.
 
 ### C4 — Other people sit and stand
@@ -464,13 +470,16 @@ Each commit tracks Implementation, Validation and Review separately.
 
 ### C6 — Depiction files from world data
 - **Files:** `tools/presentation/sit_point_depictions.py` and its test; `presentation/mineworld-default/3D/sit_points/social-cafe.yaml`, `market-town.yaml`.
-- [ ] Implementation: SD-34f-6; sources block as `lakeside.yaml` has.
+- [ ] Implementation: SD-34f-6; sources block as `lakeside.yaml` has. 2026-11-30: café rows are S34-e's format-2 files
+  (bounded deviation, §15); the street-bench rows are BLOCKED: the drawn bench (1.165 m wide, top 0.65 m) cannot carry
+  the three disclosed places of a 1.9 m bench (escalated, §15 session 2, decision 4).
 - [ ] Validation: tool tests on both worlds and on the generated variant; X-34f-1 red with C7.
 - [ ] Review: the tool reads no name; each output value traces to a world field or a cited default.
 
 ### C7 — The seat gate and the no-clipping gate over the played clips
 - **Files:** `slice/slice_probe_seat.gd`, `mineworld-slice` (help text), `scripts/ci_layer.py` (Social Café and Market Town `--seat` lines), `contact_tolerances.json` only if an existing region does not fit (then a new region with rationale and source).
-- [ ] Implementation: SD-34f-7 items 1–5.
+- [ ] Implementation: SD-34f-7 items 1–5. Items 1, 2, 5 done (`bcb0c8d5`, `f4660ea1`); session 2: rows name the IK state,
+  a run with no row fails. Item 4 (no-clipping over the played clips): NOT BUILT.
 - [ ] Validation: the probe passes on three worlds and the variant; X-S34-6, X-S34-7, X-34f-2 each red, reverted, outputs recorded.
 - [ ] Review: no bound set in code; `SKIP` and `cut` never counted as passes.
 
@@ -1006,4 +1015,137 @@ Run logs: `mineworld-worktrees/_scratch/s34f/` (`k22`, `ksweep1`…`ksweep5`, `k
   unmerged), so the script must seat a second client over HTTP, or wait for S34-d1. (6) C5, C8 (S34-e's 2D frame is
   on main via #544), C9.
 - Pushed head with the C7 runs recorded: `c77b0301`. PR #608 body updated. Build cache (`target/`) removed.
+
+**2026-11-30 (session 2), COORDINATOR DECISIONS and their application.** Owner: Claude (Opus 5.5), continuing on
+`07d3c79b`. Run logs: `mineworld-worktrees/_scratch/s34f/` (`m2_*`, `m3_*`, `m4_*`; C6 evidence tools in `c6/` and
+`tools/dbg_*.py`). The coordinator decided (2026-11-30):
+
+1. **Option (iii) replaces the popliteal cut**, approved as the correct reading of the operator's narrow h3 ("都按推荐"):
+   a seat/body pair is `cut` only where the played clip, measured with the fit applied, would exceed the 120°
+   hip-flexion bound. Derived, not hand-tuned; no bound changes. Requirement: every one of the 22 bodies animates at
+   the real 0.45 m seats, and seeds 1–5 report pass/cut/miss with 0 miss; if any body is cut at a real seat, stop.
+2. **Offer path: no server change.** A cut pair falls back to the one-frame placement (§5.4's `cut`). Known limitation:
+   **the server never declines a cut seat**: it offers and grants every seat to every body, and the 3D client draws a
+   cut pair seated in one frame. Candidate follow-up **S34-g** ("seat fit in the simulation": a seat height on
+   `SitPoint`, a knee or hip-reach dimension per person, `sit_verdict` refusing a seat the body cannot take) needs an
+   I-S34-8 amendment and an operator ruling. Not started.
+3. Fix the Lakeside per-height seat cache. 4. Fill the C6 street-bench gap from world data (stop if S34-e's shared
+   client files would change). 5. Build C7 item 4 and the CI lines; run X-34f-2. 6. Write the P-4 scope; stop if it
+   changes a frozen rule.
+
+**Decision 1, (iii), implemented.**
+- **The popliteal attempt and why it was rejected** (kept from the entry above): `Human.knee_height()` (the knee joint's
+  rest height less the thigh's underside below it in the chair take's seated pose) cut 10 bodies at the real 0.45 m
+  chair (popliteal 0.453–0.511 m), against the requirement that every body animates there; and no geometric knee height
+  can both cut felix at 0.432 m and leave him animated at 0.45 m without being fitted to that window. Removed:
+  `Human.knee_height`, `measure_knee`, `knee_joint_height`, `SeatContact.under_knee`, the gate's `knee_height_m`.
+- **The rule as built.** `Human._measure_seat_flexion(surface, over)` plays the seat set's `SitDown`, the seated loop
+  once and `StandUp` hidden on the body, with the fit applied exactly as `sit_on` will (pelvis height, the planted feet
+  grounded and stepped forward by `FootGrounding`; depth 0, since the take's horizontal path moves the whole body and
+  floor, not a joint), reads `JointAngles.hip_flexion` (both sides) after every modifier on every frame, leaving out the
+  `SitDown` frames of the cross-fade out of the standing loop (§5.3, ruling 2026-11-29), and records the highest
+  (`Human.seat_flexion`), cached per look and seat (`_seat_key`: set and surface mm) where the feet stood on a drawn
+  floor throughout. `Human.seat_cut(surface) = seat_flexion(surface) > JointAngles.ranges()["hip_flexion"][1]`;
+  unmeasured never cuts. `sit_on` measures before it decides; `premeasure` (the hidden copy of C4) measures every
+  depicted height; the measurement's own clip ends are not reported (`_quiet`).
+- **One measurement, shared.** The angle functions moved from `tools/sit_gates.gd` into
+  `clients/3d-spike/scripts/joint_angles.gd` (`class_name JointAngles`), used by the gate and by `Human`; nothing in
+  them changed. The bound is data, not code: `clients/3d-spike/assets/characters/sit_joint_ranges.json` holds the six
+  rows with their sources; `check_cast.py` CC-13 (`sit_ranges_failures`) fails when it differs from `SIT_ROM_DEG`
+  (self-test +1: a changed row fails; 49 cases, PASS). The pose sheet stages `joint_angles.gd` and the ranges file
+  (`mwcast/pose_sheet.py` `COPIED`), since it stages `human.gd`.
+- **The gate.** `tools/sit_gates.gd` first measures each seat as the client does (`Human.premeasure([height])`), records
+  `seat_flexion_deg` on every row, and for a cut pair records `{cut: true, seat_flexion_deg}` and plays nothing;
+  `mwcast/sit_gates.py` `is_cut` and CC-13 accept a recorded cut only when the recorded flexion passes the range's end.
+- **Results (content fingerprint of `clients/3d-spike/scripts/*.gd` + `tools/sit_gates.gd`: `256d1f3c`, before the
+  Lakeside change below, which acts only where the IK has no floor or is beyond its camera distance -- never in the
+  gate's flat, camera-less stage).** Smoke (felix, seed 2): 0.423 m cut at 121.3°, the other seats pass.
+  - **Default seats, 22 bodies (`m2_22`): PASS; pairs 44 pass, 0 cut, 0 miss.** Every body animates at the real 0.45 m
+    chair and the 0.6893 m stool; chair hip flexion ≤ 117.0° (nils), seat contact −4.8…+12.7 mm.
+  - **Sweep seeds 1–5 (`m2_sweep1`…`5`): all PASS, 0 misses.** Seed 1: 64 pass / 2 cut / 0 miss; seed 2: 63 / 3 / 0;
+    seed 3: 65 / 1 / 0; seed 4: 62 / 4 / 0; seed 5: 66 / 0 / 0. The cut pairs are exactly the hip misses h1 left: vera
+    0.423 m 120.8°, 0.427 m 120.3°; felix 0.423 m 121.3°, 0.427 m 120.8°, 0.432 m 120.2°; nils 0.423 m 120.4°.
+    **AC-34f-6: PASS** (cut pairs reported, per the ruling as applied).
+
+**Decision 3, Lakeside: the suspected cause was wrong; the real one fixed.**
+- **Diagnosis.** Every `--seat` row now names the foot grounding's state (`Human.ik_state`). Run `m3` (before the fix):
+  all 118 failing rows are at the 8 points, and at every one the IK did not stand the feet on a floor: 75 rows "no
+  floor" under either foot (the square's tree benches: no `LAYER_WORLD` surface within the rays' ±0.30 m of the
+  bench's floor), 40 rows "ik far" (`platform-bench-n.*`: beyond the IK's 20 m camera distance, `ik_distance_m`), 3
+  rows with the feet's rays meeting a surface 0.35–0.40 m up (short bodies on the stool set at `tree-bench-east`).
+  Every passing row: IK near, floor met. The ground was not at a different height (the coordinator's suspicion);
+  the cache was right for where it was measured. The defect: the fit applied the **grounded** hips-over-seat (measured
+  with the IK lifting the feet and thighs, +22…+33 mm, more on long legs) where the IK does not act, so the body sank
+  by that lift (−21…−62 mm).
+- **Fix (C2, `human.gd`).** `sit_on` keeps both values, the take's own hips-over-seat (IK off) and the grounded one,
+  and `_fit_seat` uses the grounded one only while `Human.feet_on_floor()` (IK enabled, near, both feet's rays on a
+  drawn floor), else the take's own. A grounded measurement or a seat-flexion measurement taken without the feet on a
+  floor is used once and never cached for the look. Known limitation: crossing the 20 m IK distance switches the
+  pelvis by that lift (≤ 62 mm, about 2 px at 20 m by `ik_distance_m`'s own reason).
+- **Fix (`foot_grounding.gd`).** While the seat fit acts (`seat_share` > 0) a ray hit more than `max_step_m` (0.20 m,
+  cited: IBC riser) above the body's floor is not taken as the floor: it is the seat's own frame (a rail under a
+  bench, where the stool take's tucked feet reach). Without it elin-berg was lifted onto the rail (+108 mm).
+- Run `m4` (the first fix only): **Lakeside 667 rows, 2 FAIL** (from 120): elin-berg at `tree-bench-east.1/.2`,
+  +108/+111 mm, feet on the rail. Run `m5` (both fixes, committed content `c7519796`): **Lakeside `--seat` PASS, 667
+  rows, 0 failures, 0 places skipped.**
+**Decision 4, C6 street benches: STOPPED, the drawn bench cannot carry the disclosed points (escalation).**
+- Tool written (not committed; `_scratch/s34f/c6/sit_point_depictions.py`): for each disclosed point the format-2 file
+  lacks, it reads the world's place files, the 3D depiction's frame origin and anchored models, each place asset's GLB
+  and the client-library models its `node_<hash>` recipes draw (`material_rules.yaml` `nodes`), and ray-samples the
+  point's facing line behind it for the drawn seat, as the gate does. Standard library only; names no world or key.
+- **Finding.** The street benches are Poly Haven's `painted_wooden_bench`, placed at each world bench box's centre
+  (box (−18.45, 0.20) and (−6.45, −10.00) m = model nodes (−15.0, −5.1) and (−3.0, 5.1) less the frame origin): the
+  model is **1.165 m wide and its top is 0.65 m above the pavement** (horizontal faces at 0.19–0.21 m, a shelf, and
+  0.63–0.65 m; 0.89 m back), while the world discloses **three places 600 mm apart on a 1.9 m bench** (S34-c, Q-S34-8).
+  The outer points `.1`/`.3` (±0.6 m) lie outside the drawn bench (edge ±0.58 m): no drawn seat under them. The middle
+  point's drawn top is 0.65 m (the gate's window would take the 0.21 m shelf). So rows cannot be generated that the
+  gate's items 1–2 accept for 4 of the 6 points, and the middle ones would sit people on a 0.65 m top. Per §5.6 a value
+  the probe refuses is fixed in the world data or the art, never in the output; both are outside this PR (world data
+  is S34-c's kind; the street art is the presentation pack's). **Decision needed:** (a) draw a 1.9 m bench at ~0.45 m in
+  the street art (presentation), or (b) disclose places that fit the drawn bench (world data, S34-c), or (c) accept
+  Social Café and Market Town `--seat` failing items 1–2 on the street until then. No rows written; S34-e's files
+  (including `tools/cli/tests/sit_point_depictions.rs`, which asserts 9 rows) untouched.
+
+**Decision 5, C7 item 4 and the CI lines: NOT BUILT (budget; dependency).** The Social Café and Market Town `--seat`
+lines are not added to `scripts/ci_layer.py`: both worlds fail on the street points (decision 4), and a failing line
+would turn the clients layer red. X-34f-2 needs item 4: NOT RUN.
+
+**Decision 6, P-4: the minimal scope changes a frozen rule; STOPPED, not implemented.** Minimal scope: stage
+`sit_chair_lib.glb`, `sit_stool_lib.glb` and their sidecars in `mwcast/pose_sheet.py` `COPIED`; seat P-4 with
+`sit_on(seat_top, false)` (the recorded `SitIdle`, fitted) instead of `s.sit()` plus `_table_pose` (code-solved trunk,
+leg and arm rotations, which I-34f-7 forbids for a sitting pose); judge G-13 on that pose with each body's own
+hips-over-seat, dropping the sheet's shared "protagonist rule" (`HIP_OVER_SEAT_M` 0.250). This changes step-26's
+frozen P-4 row ("seated on a café chair at a table (G-13), **hands on the table**": the recorded take's hands are not on
+a table, and no code may pose them there) and the pose sheet's G-13 placement rule, which every cast body's recorded
+G-13 verdict was decided under. Operator decision needed: amend step-26 P-4 to "seated, the recorded seated loop" (and
+G-13 to each body's own hips-over-seat), or keep P-4 as is and record I-34f-5's re-render as not applicable to P-4.
+
+**Final runs on the committed content (`c7519796` code, `a920badb` records; local, `with-slot.sh`).**
+- `ci_gdparse clients/3d-spike`: **PASS** (154 scripts). `check_cast.py`: **PASS**; `--self-test`: **PASS (49)**.
+- `cast.py sit-gates --write` (`m4_22`): **PASS, 44 pass / 0 cut / 0 miss**; 21 manifests and `cast/index.json` recorded.
+- Mutations on alba-ferreira, all **red as designed**: X-34f-5 "chair SitDown frame 45: left_knee_flexion −19.0 outside
+  0.0..135.0 deg"; X-34f-6 G-13 +210.0…+211.6 mm; X-34f-7 feet −18.9 / −21.5 mm (`floor.sink.foot`). Flags only;
+  nothing to revert.
+- `--seat`: **Lakeside PASS** (667 rows, `m5`); **Social Café FAIL, 6** and **Market Town FAIL, 6** (`m4`): every café
+  row passes (207 each, ±20 mm, pelvis over the seat with margin, 0 cut at the café's 0.45 m chairs and 0.6893 m
+  stools); the 6 are the undepicted street points (decision 4). Note: a `git stash` / `stash pop` pair (milliseconds)
+  ran while the Social Café probe was running; the tree was verified restored, and its numbers equal the earlier runs.
+- Sweep seeds 1–5 on the final content (`m4_sweep*`): **all PASS, 0 misses**, pass/cut 64/2, 63/3, 65/1, 62/4, 66/0,
+  the same six cut pairs (vera 0.423/0.427, felix 0.423/0.427/0.432, nils 0.423 m; 120.2–121.3°). **AC-34f-6: PASS.**
+- Ruff on the changed Python: no new finding against the base (the base already carries E501, ISC004, EXE001 and
+  format drift in these two files; one E501 fewer now).
+- Pose sheet: NOT RUN (it now stages `joint_angles.gd` and the ranges file; P-4 itself is decision 6).
+
+**Exact next steps.** (1) Operator/coordinator: decision 4 (street benches: art, world data, or accept), decision 6
+(P-4 / G-13 amendment), S34-g (server seat fit). (2) C7 item 4: per non-cut point, each body plays the three clips
+with the fit; at 30 samples/s skin the body's vertices (`SkinArrays`, as `SeatContact`) and test them against the drawn
+furnishings' triangles near the seat (ray parity for inside, nearest-triangle distance for depth), allowing only the
+seat surface under the pelvis and the floor under planted feet; bounds `item.overlap.parts` and `floor.sink.foot`
+from `contact_tolerances.json`; per §13 one body per build class at the rest to bound cost. Then X-34f-2 (drop the
+`depth <= 0` cut in `SliceFigures.seat`). (3) The Social Café and Market Town `--seat` lines in `scripts/ci_layer.py`
+once decision 4 lets them pass. (4) C4 scripted `--sit` run (needs a sitting person on a server: S34-d1 or a second
+client), C5, C8, C9.
+
+- Also: the probe now fails a run that seated nobody (`rows 0`): a run whose body script did not compile printed a
+  pass with no row (`m1`, a run started while `human.gd` was being edited).
 
