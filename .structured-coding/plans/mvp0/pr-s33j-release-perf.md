@@ -290,8 +290,9 @@ Mutations: M-j-1, X-5 (none run yet). Findings: F-S33j-1…F-S33j-3.
 | C0 base and audit | [x] | see C0 below |
 | C1 `package.py` | [x] | `python3 scripts/package.py --self-test` PASS (68 cases, 11 new) |
 | C1b launcher | [x] | `cargo clippy -p mineworld-launch --all-targets -D warnings` clean; `cargo test -p mineworld-launch --lib` PASS (8); `--test launcher lakeside` PASS |
-| C2 `lakeside_removal.rs` | [ ] open | not in this dispatch (the coordinator scoped C0, C1, C1b, AC-j-3′) |
-| C3 operator items, C5 close-out | [ ] open | — |
+| C2 `lakeside_removal.rs` | [x] | macOS local: 5/5 rows PASS (`--ignored --test-threads=1`, 494 s); mutation X-5-m1 red, then green (below); row 1 re-run after its liveness guard was tightened PASS (28 s); `cargo clippy -p mineworld-cli -D warnings` over every test target that includes `godot3d` (9 targets) clean; `rustfmt --check` clean; `ci_godot.py --self-test` PASS |
+| C3 operator items | [x] handed over | `docs/HUMAN_REVIEW_QUEUE.md` `VIS-3D-LAKESIDE`: the perf session (AC-j-4) and the walk (AC-j-5). Results: NOT RUN (the operator's) |
+| C5 close-out | [x] | see C5 below; remote: NOT RUN at the time of writing (CI on the pushed head) |
 | C4 records | [x] | dated note in `ARC-146` |
 
 - **C0.**
@@ -347,6 +348,82 @@ Mutations: M-j-1, X-5 (none run yet). Findings: F-S33j-1…F-S33j-3.
     at all", "a world's footprint over its limit fails the budget", "a git-pinned crate without a notice is
     refused naming it", "a bundle without the required Entity Pack is refused naming modern-goods" and "a depicted
     world left out of the bundle is refused naming worlds/lakeside".
+
+- **C2 — `tools/cli/tests/lakeside_removal.rs` (X-5, AC-j-2′).**
+  - **Bounded correction 1: the setup.** The test does not run on an exported bundle. No existing test runs
+    exported clients: every Godot-pair test spawns `godot --path clients/<client>` against the debug server
+    (`godot2d::Drive`, `godot3d`), and a bundle needs Godot export templates and a full `package.py assemble`.
+    The closest setup that existing tests use was chosen instead. The pack root the bundle ships and passes
+    to every server (`presentation/mineworld-default`, C1b's `--packs`) is used as it is ("with"), and as a
+    scratch copy with Lakeside's depiction removed ("without"). The copy goes to the server (`--packs`) and to
+    the clients (`--presentation=<copy>/2D|3D`). For a data-drawn world, this root is exactly what the bundle
+    changes (M-1). The packaged bundle's own content is checked by AC-j-3′ (a).
+  - **Bounded correction 2: what "Lakeside's Presentation Pack files" means.** It means every `lakeside.*` file
+    of the root **outside `far_field/`**. The run removed `3D/depictions/lakeside.yaml`,
+    `3D/sit_points/lakeside.yaml` and `3D/characters/populations/lakeside.yaml`. The test fails unless the 3D
+    depiction is among them.
+    - The far fields stay because a far field is not removable: "always a far field" (`ARC-102`). The plain
+      drawing of `ARC-52` point 5 draws the far field from the pack, and the client refuses
+      `FAR_FIELD_MISSING` without it (`registry.gd` step 3).
+    - Removing the far fields would turn rows 2 and 4 into refusals, which contradicts §16.4 item 3 itself.
+  - **Reuse.** The 3D link runner reuses `godot3d`. Its spawn, read and deadline loop was extracted from
+    `play_in` into `godot3d::slice(arguments)`, and `play_in` now calls it, with no change in behaviour. The
+    2D runner reuses `godot2d::Drive` and `World`. Row 1 reuses `headless::Tables::assert_same_history` (byte
+    equality of facts, journal and snapshots, as `run.rs`) and `deterministic`.
+  - **The rows.**
+    - Row 1 is guarded against idle agreement: 30 day lines, and accepted `walk-to`, `talk` and `fish`.
+    - Rows 3–5 run `--slice-link` headless with `SLICE_3D_CI`. Each needs the probe's own summary line
+      (INCONCLUSIVE otherwise), a clean exit, no `SCRIPT ERROR` and `all link checks pass`.
+    - Row 4 also needs the exact plain start line, and no `drawn by SliceDataDepiction` or
+      `PRESENTATION_WORLD_MISSING` line.
+    - Rows 3 and 5 need the start line to name the expected depiction file.
+  - **Nightly wiring.** `lakeside_removal` joins `scripts/ci_godot.py` `GODOT_TESTS`. That puts it in the nightly
+    `clients` layer (`ci_layer.py`, `python3 scripts/ci_godot.py tests`) on Linux, macOS and Windows, which is how
+    every other `#[ignore]`d Godot test target is wired. No weight was added: it takes `ci_shard.DEFAULT_WEIGHT`
+    until a night measures it. `ci_godot.py --self-test` passed (run with `uv run`, because the system
+    `python3` 3.9 lacks `tomllib`).
+  - **Local evidence (macOS, through `cast-slots/with-slot.sh`).**
+    - `cargo test -p mineworld-cli --test lakeside_removal -- --ignored --test-threads=1`: **PASS 5/5**
+      (493.85 s).
+    - Row 4 re-run with `--nocapture`: start line `[slice] world lakeside, drawn by the world's disclosure (no
+      depiction of it in this pack or client; drawn plainly)`, then `== 16f-b -- a world drawn plainly from
+      disclosure … ==` and `all link checks pass`.
+    - The local 2D run printed Godot's `ERROR: Not supported by this display server.` once (headless). The
+      drive's own verdict passed.
+    - `check_scratch.py left`: no `x5-*` entry; six older entries belong to other lanes.
+  - **Mutation X-5-m1 (red, then green).** Row 4 was given the complete root, so the depiction was left in
+    place. Result: **FAIL** `the start line names the plain drawing`, left `… drawn by SliceDataDepiction from
+    …/3D/depictions/lakeside.yaml`. With the mutation restored, **PASS**.
+  - **Remote:** NOT RUN. The nightly runs it on three OSes; AC-j-2′ on Linux and Windows waits for that night.
+- **C3.** The perf session and the walk are in `HUMAN_REVIEW_QUEUE.md` `VIS-3D-LAKESIDE` as short runnable lists.
+  - Finding (recorded, not fixed): Lakeside's depiction declares **six** perf views. Step-33 §8.1 lists eight;
+    `bakery interior` and `boathouse shed` are not declared. The queue item asks the operator to rule. Adding
+    views is S33-d/f/g's file, outside S33-j's scope.
+  - The perf command is `./mineworld-slice --perf --world-key=lakeside`. §5.4's `--world=lakeside --perf` would
+    host a server, while perf is an offline mode; `SliceWorlds.key()` takes `--world-key`.
+  - The walk enters at Elin's seat (`--world=lakeside --seat=elin`). Without `--seat`, the launcher joins the
+    first seat, alba.
+  - AC-j-4 and AC-j-5: NOT RUN (the operator's). The merge stays gated on them.
+- **C5 — close-out.**
+  - `origin/main` was merged into the branch (`89687f94`, 51 commits, no conflict). A merge, not a rebase, and
+    no force push.
+  - LLM logic review of the full diff against `origin/main`, by the implementer. This is not independent; the
+    coordinator arranges the red-team review.
+    - **I-j-1 holds.** No kernel, contract, System, server or world file changes.
+    - **I-j-2 holds.** The only world keys in `package.py` are the ruled `WORLDS` tuple (release content) and
+      self-test fixtures. `ENTITY_PACKS` is derived from `requires:`, and the footprint from `<world>.*` names.
+    - **Boundaries.** The launcher only adds the bundle's pack roots (`bundle.rs`, `children.rs`). The test is
+      under `tools/cli/tests` and reuses its helpers. `godot3d::slice` is an extraction, not a new
+      abstraction.
+    - **Sizes.** No function over 50 lines is added. `lakeside_removal.rs` is about 320 lines.
+    - **Robustness.**
+      - Each probe needs its own verdict line, and a missing one is named INCONCLUSIVE.
+      - Every child process is killed on drop (`World`, `Drive`, the `godot3d` deadline).
+      - The copy is a `scratch!` guard removed on drop.
+    - **Nit, not fixed:** `footprints()` reads the 3D scripts from `ROOT` while its other reads honour the
+      `root` parameter. This is harmless because the bundle is always built from `ROOT`.
+    - **Process slip:** one `sed -i` was run on `lakeside_removal.rs`, against the lane brief. It made only the
+      intended one-line import change, and its `.bak` was removed.
 
 **Design review (2026-10-18).** One independent Opus reviewer, verdict REQUEST CHANGES overall, no finding on this
 file; R-a's anchors confirmed.
