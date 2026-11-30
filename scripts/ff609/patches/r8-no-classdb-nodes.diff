@@ -1,0 +1,13 @@
+diff --git a/clients/3d-spike/scripts/depictions/data/model_builder.gd b/clients/3d-spike/scripts/depictions/data/model_builder.gd
+index fabada15..031b2367 100644
+--- a/clients/3d-spike/scripts/depictions/data/model_builder.gd
++++ b/clients/3d-spike/scripts/depictions/data/model_builder.gd
+@@ -203,6 +203,8 @@ func _material(name: String, pack: SlicePack) -> Material:
+ 
+ ## The stand-in `n` replaced by the recipe's node, at its place in the tree, children kept.
+ func _replace(n: Node3D, recipe: Dictionary, pack: SlicePack) -> void:
++	if not recipe.has("library"):
++		return
+ 	var made: Node3D = null
+ 	if recipe.has("library"):
+ 		made = _library(recipe, pack)

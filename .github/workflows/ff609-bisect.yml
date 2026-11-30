@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        exp: [r1-no-reflection-probe, r2-no-light-shadows, r3-no-label3d, r4-no-lights, r5-no-node-replace]
+        exp: [r6-no-physics, r7-no-library, r8-no-classdb-nodes, r9-no-meshinstance]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
