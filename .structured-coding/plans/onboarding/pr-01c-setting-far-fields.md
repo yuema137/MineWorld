@@ -692,8 +692,10 @@ POST-MERGE SYNC OWNER:     the coordinator (step-01, progress page); this ledger
 | Corner Shop walk through the launcher, the page's command from the guide folder (`_scratch/on-c1/walk3.sh`) | `41dd1ad7` + D-10/D-11 (= `0fb48777`) | PASS: `drive complete: PASS`, launcher exit 0 | `logs/walk3-launcher.log` |
 | market-town `walks_from_the_apartments_into_the_cafe` (three-place walk unchanged) | same tree | PASS | `logs/walk-market-town.log` |
 | `--test far_field_cmd` (with the exit-status pin) | same tree | PASS 4/4 | `logs/walk3-command.log` |
-| 25g cold-start on `0fb48777` | — | **NOT RUN**: the design's budget is one run; a second dispatch was refused by the session's permission check, so it is the coordinator's to dispatch (`gh workflow run cold-start.yml --ref onboarding/pr-on-c1 -f layers=a`). AC-OC1-1 and the closing of #585 wait for it | remote |
+| 25g cold-start, layer a (run `46370541319`, dispatched by the coordinator) | `c5b504e0` | **PASS** on Linux, macOS and Windows: guide phase PASS on all three; substitute 06.4 2D `--drive=walk` **PASS** on Linux (23.2 s) and macOS (31.9 s), the page's own command with the chosen far field; NOT COVERED on Windows (bash). AC-OC1-1 met; #585 closes with this PR | remote |
 
 Local and remote results are separate; local runs were on macOS only. The later commits after `8bb5eb46` touch the
 guide page, its tests, the reference page and docs; the Rust/Godot code paths validated at `8bb5eb46` are unchanged
 apart from one clap doc string (`743be6f6`), re-validated by the `reference` test on `748965e7`.
+
+Later commits on #619 after `c5b504e0` are text only: `03289568` renumbers the decision record ARC-375 → ARC-376 (FE-d #620 holds 375) in comments, docs, the clap help string and the generated `cli.md`; `214a45a6` and this one are ledger entries.
