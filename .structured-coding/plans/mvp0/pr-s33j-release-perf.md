@@ -283,6 +283,71 @@ STOP CONDITION:          train-ready with the operator's items handed over
 
 Mutations: M-j-1, X-5 (none run yet). Findings: F-S33j-1…F-S33j-3.
 
+**Execution under amendment 1 (2026-11-29; worktree `impl-s33j`, branch `mvp0/pr-s33j`, base `origin/main @ 10e888f0`).**
+
+| Commit (§16.6) | State | Validation (local, through `cast-slots/with-slot.sh`) |
+| --- | --- | --- |
+| C0 base and audit | [x] | see C0 below |
+| C1 `package.py` | [x] | `python3 scripts/package.py --self-test` PASS (68 cases, 11 new) |
+| C1b launcher | [x] | `cargo clippy -p mineworld-launch --all-targets -D warnings` clean; `cargo test -p mineworld-launch --lib` PASS (8); `--test launcher lakeside` PASS |
+| C2 `lakeside_removal.rs` | [ ] open | not in this dispatch (the coordinator scoped C0, C1, C1b, AC-j-3′) |
+| C3 operator items, C5 close-out | [ ] open | — |
+| C4 records | [x] | dated note in `ARC-146` |
+
+- **C0.**
+  - The pinned fishing commit (`yuema137/mineworld-pack-fishing@262213781d42`) carries a `LICENSE` at its root,
+    and its `Cargo.toml` says `license = "MIT"`.
+  - `cargo about generate` over the server's graph already lists `acme-fishing 0.1.1` in `THIRD_PARTY_RUST.html`.
+    So 1c needs no new notice file. Instead, the bundle's content check refuses a bundle whose Rust notices omit
+    any git-pinned crate of `Cargo.lock`.
+  - Entity Packs required by the shipped worlds: only `modern-goods` (Lakeside). Social Café, Market Town and
+    Bodies Yard declare no `requires:`.
+  - Lakeside validates from `entities/` plus the Presentation Pack's `pack.yaml`, `manifest.yaml` and `far_field/`
+    of both 2D and 3D; all of these already ship (`PACK_2D_PARTS`, `PACK_3D_PARTS`).
+  - The 3D client resolves material names to `clients/3d-spike/assets/textures/<name>/`, and the panorama to
+    `assets/hdri/<name>.*`. These are inside `3d.pck`, so the footprint counts their source bytes.
+- **Implementation.**
+  - `package.py`:
+    - `WORLDS` gains `lakeside`.
+    - `entity_packs()` derives `ENTITY_PACKS` from the shipped worlds' `requires:` against `entities/*/pack.yaml`
+      ids; no world key is written in code.
+    - `layout()` copies them to `runtime/entities/<pack>`.
+    - `content_problems()` checks three things: every world the 3D Presentation Pack depicts is shipped; every
+      required Entity Pack is present; every git-pinned crate has a Rust notice.
+    - `validate_worlds()` runs the bundle's own server `validate` on every shipped world with the bundle's pack
+      roots, only when the target is the host (a cross-built server is not run). `assemble()` fails on any of
+      these, by name.
+    - `LIMITS["world"]` (16 MB hard, 12 MB goal) judges `footprints()`: each shipped world's World Pack, its
+      Presentation Pack files and the 3D assets only its data names. A file is counted once; an asset another
+      world or a 3D script names is not counted.
+    - `start_server()` (probe) passes the roots.
+  - Launcher: `Bundle::pack_roots()` (`runtime/entities`, `runtime/presentation/mineworld-default`, each only if
+    present), passed as `--packs` on every server start (`children.rs`). `LAUNCHER.md` §§4 and 7 updated.
+    `PLAY.txt` shows no hand-started server, so it is unchanged.
+- **AC-j-1′ (local, macOS, from the laid-out runtime):** bodies-yard 0.02 MB, **lakeside 0.09 MB**, market-town
+  0.24 MB, social-cafe 0.08 MB, all under 16 MB. Every material Lakeside's data names is also named by another
+  world or a 3D script, so none is Lakeside's own. The three-OS numbers come from the release workflow.
+  `3d.pck` keeps step-23's existing gate unchanged; this PR adds no 3D export, and its size is printed by
+  `budget()` as before.
+- **AC-j-3′ (a)** (local, macOS; the runtime laid out by `package.layout()` with this tree's server; an
+  evidence-only driver under `_scratch`, not committed): `validate` ok for bodies-yard, lakeside, market-town and
+  social-cafe; content check PASS. The full `assemble` (Godot exports) runs in the release workflow on three OSes.
+- **AC-j-3′ (b):** `launcher` test `lakeside_starts_with_the_bundles_pack_roots` PASS. The launcher starts Lakeside
+  from a scratch bundle holding `entities/modern-goods` and the Presentation Pack parts; the server listens and
+  offers `alba`, with every listed System Pack loaded, `fishing` included (linked in). Removing `entities/` makes
+  the next start fail, naming `modern-goods`.
+- **Mutations (each red, then restored and green):**
+  - `lakeside` dropped from `WORLDS` → FAIL `runtime/worlds/lakeside is missing: the 3D Presentation Pack depicts
+    it`.
+  - `ENTITY_PACKS` emptied → FAIL `worlds/lakeside does not validate: … requires: modern-goods is not in this
+    build or …`.
+  - The launcher's pack roots filtered out (`bundle.rs`) → `lakeside_starts_with_the_bundles_pack_roots` FAIL ("the
+    server stopped before it was ready").
+  - The asset-counting rule: self-test cases "an asset only one world names counts once for it, a shared asset not
+    at all", "a world's footprint over its limit fails the budget", "a git-pinned crate without a notice is
+    refused naming it", "a bundle without the required Entity Pack is refused naming modern-goods" and "a depicted
+    world left out of the bundle is refused naming worlds/lakeside".
+
 **Design review (2026-10-18).** One independent Opus reviewer, verdict REQUEST CHANGES overall, no finding on this
 file; R-a's anchors confirmed.
 
