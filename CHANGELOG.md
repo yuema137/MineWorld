@@ -22,6 +22,9 @@ First pre-alpha. Packaged clients for macOS, Windows and Linux are not yet publi
   default) is eaten over several meals, one equal portion per eat, and stays in your hands until the last
   portion. A part-eaten food cannot be given, put down or sold; the HUDs show how many portions are left
   (`ARC-375`).
+- The rule controller's needs policy gains `wake_spread_minutes` (default 0): people wake across the morning
+  instead of all at the night's end. Market Town sets 180 minutes, so its residents wake between 06:00 and
+  09:00, as the American Time Use Survey shows people do.
 
 ### Changed
 

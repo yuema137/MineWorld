@@ -323,6 +323,15 @@ a pack, so it adds nothing to the measured market delta. Check 3 now admits, in 
 `decisions:` key of `world.yaml` and the one file it names; Social Café must carry neither (a `decisions:`
 key there is refused by name). Every other rule of check 3, and checks 1 and 2, are untouched. **Accepted by the operator on 2026-11-29 (ruling 2A, relayed by the coordinator).**
 
+**Note, 2026-11-30 (operator ruling: the wake spread, `pr-s35-nc-controllers.md` amendment W) — Market Town's
+own decision list.** Market Town sets `rule`'s `needs.wake_spread_minutes: 180` through a `decisions.yaml` of its
+own. A decision list is World Pack content read by hosts only: never seeded, journaled or saved, and not a fact
+about any Person (`docs/MODULE_SPEC.md` §4.1, `ARC-84`). It is configuration of the hosts, not a section of a
+pack, so it adds nothing to the measured market delta. Check 3 now admits, in Market Town only, the `decisions:`
+key of `world.yaml` and the one file it names; Social Café must carry neither (a `decisions:` key there is
+refused by name). Every other rule of check 3, and checks 1 and 2, are untouched. (FE-b, `pr-fe-b-market-town-food-content.md`
+Q-FEb-1, adds chance buying off to the same file.)
+
 ## ARC-35 note — controllers read the market by slug (2026-10-26, S31-d)
 
 Check 2 is unchanged: no framework crate links a market pack, and no file under `cognition/` names a market

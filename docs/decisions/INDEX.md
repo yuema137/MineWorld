@@ -200,6 +200,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-373](ARC-373.md) | `sleep-until { at }`: an exact, server-computed sleep target governed by `sleep`'s rules |
 | [ARC-374](ARC-374.md) | The single-player advance: a host operation that runs a sleeper's night, stopped by a pack's adapter |
 | [ARC-376](ARC-376.md) | A new world's far field is chosen from a reviewed set of settings and written into its own pack; clients read it through `--far-field` |
+| [ARC-377](ARC-377.md) | Removability runs in six shards per target; the required `removability` gate keeps its name |
 
 ## DEP — Dependencies, and building our own instead
 

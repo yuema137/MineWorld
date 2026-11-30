@@ -1263,7 +1263,7 @@ fn compare_manifests(social: &Value, market: &Value) -> Vec<String> {
                 "world.yaml: `{key}` must be absent in Social Café and present in Market Town"
             )),
             "organizations" => {}
-            // ARC-35 note (2026-11-28, FE-b Q-FEb-1): Market Town may carry its own decision list, which
+            // ARC-35 notes (2026-11-28, FE-b Q-FEb-1; 2026-11-30): Market Town may carry its own decision list, which
             // hosts read and nothing seeds (MODULE_SPEC §4.1); Social Café carries none.
             "decisions" if ours.is_some() => found.push(
                 "world.yaml: `decisions` must be absent in Social Café (Market Town's own decision list)"
@@ -1424,7 +1424,7 @@ fn world_delta_failures(root: &Path) -> Result<Vec<String>, String> {
         .collect();
     let market_manifest = read_yaml(&market.join("world.yaml"))?;
     let mut found = compare_manifests(&read_yaml(&social.join("world.yaml"))?, &market_manifest);
-    // The file Market Town's `decisions:` names, admitted as its own (ARC-35 note of 2026-11-28).
+    // The file Market Town's `decisions:` names, admitted as its own (ARC-35 notes of 2026-11-28, 2026-11-30).
     let decisions = market_manifest
         .get("decisions")
         .and_then(Value::as_str)
