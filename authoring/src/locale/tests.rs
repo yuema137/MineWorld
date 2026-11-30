@@ -74,3 +74,35 @@ fn a_reader_selects_its_locale_or_the_one_of_its_language_or_english() {
         "two of the language: no guess"
     );
 }
+
+/// The shared golden (`authoring/tests/fixtures/locale-selection.json`): the GDScript and Python
+/// selectors read the same cases.
+#[test]
+fn the_one_matching_rule_holds_the_shared_golden() {
+    let golden: serde_json::Value =
+        serde_json::from_str(include_str!("../../tests/fixtures/locale-selection.json"))
+            .expect("the golden is JSON");
+    let cases = golden["matching"].as_array().expect("matching cases");
+    assert!(cases.len() >= 10, "the golden is not empty");
+    for case in cases {
+        let offered: Vec<Locale> = case["offered"]
+            .as_array()
+            .expect("offered")
+            .iter()
+            .map(|text| Locale::canonical(text.as_str().expect("text")).expect("canonical"))
+            .collect();
+        let wanted = Locale::parse(case["wanted"].as_str().expect("wanted")).expect("valid");
+        assert_eq!(
+            wanted.matching(&offered).map(Locale::as_str),
+            case["matched"].as_str(),
+            "{case}"
+        );
+    }
+}
+
+#[test]
+fn english_matches_an_english_form_but_never_selects_a_translation_of_the_declarations() {
+    let offered = [Locale::english()];
+    assert_eq!(Locale::english().matching(&offered), Some(&offered[0]));
+    assert_eq!(Locale::english().select(&offered), None);
+}

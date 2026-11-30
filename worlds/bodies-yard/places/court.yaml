@@ -1,6 +1,9 @@
 # The court: a 10 m square yard with a pillar in the middle. Millimetres from its inner south-west
 # corner, x east and y north.
 
+# What people call it (`naming`, `ARC-363`).
+name: Pillar Court
+
 tags:
   - court
 

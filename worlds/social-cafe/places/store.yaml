@@ -8,6 +8,12 @@
 # is items, an organization and employment, which are System Packs this world does not install
 # (`docs/MVP.md` §2: World B adds them by configuration).
 
+# What people call it (`naming`, `ARC-363`), with its form in Simplified Chinese.
+name:
+  default: Everyday Mart
+  forms:
+    zh_Hans: 日日便利店
+
 tags:
   - store
   - shop
