@@ -112,6 +112,28 @@ class ExecutionTests(unittest.TestCase):
 
         self.assertEqual(units(both), units(shards[0]) | units(shards[2]))
 
+    def test_the_workflow_runs_every_python_shard_on_every_os(self):
+        """#622 review: the python job's matrix is exactly {ubuntu, windows, macos} x {1/N .. N/N}, and every leg
+        passes its shard to the layer, so a shard dropped from the matrix cannot leave a Python area unrun on a
+        full run. Read as text, without YAML."""
+        text = (ci_layer.ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        start = text.index("\n  python:\n")
+        job = text[start : text.index("\n\n", start + 1)]
+        oses = re.search(r"^        os: \[(.*)\]$", job, re.MULTILINE)
+        shards = re.search(r"^        shard: \[(.*)\]$", job, re.MULTILINE)
+        self.assertIsNotNone(oses, job)
+        self.assertIsNotNone(shards, job)
+        self.assertEqual(
+            sorted(o.strip() for o in oses.group(1).split(",")),
+            ["macos-26", "ubuntu-24.04", "windows-2025"],
+        )
+        listed = [s.strip() for s in shards.group(1).split(",")]
+        count = len(listed)
+        self.assertGreater(count, 0)
+        self.assertEqual(listed, [f"{k}/{count}" for k in range(1, count + 1)])
+        self.assertIn("shard: ${{ matrix.shard }}", job)
+        self.assertIn("python --shard ${{ matrix.shard }}", job)
+
     def test_the_workflow_runs_every_removability_shard_and_the_gate_needs_them(self):
         """#646 review: the workflow's removability-shard matrix is exactly {3d, lm} x {1/N .. N/N}, and the
         required gate needs that job, so a shard dropped from the matrix cannot leave tests unrun behind a green
