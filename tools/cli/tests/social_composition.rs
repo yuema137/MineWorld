@@ -314,7 +314,7 @@ fn without_naming_every_other_system_is_unchanged_but_for_the_names_people_say()
     );
     let bare = social::facts_of(&Tables::read(&save));
     assert!(
-        !bare.iter().any(|fact| naming_fact(fact)),
+        !bare.iter().any(naming_fact),
         "nobody and no place is named in a world without naming"
     );
 
