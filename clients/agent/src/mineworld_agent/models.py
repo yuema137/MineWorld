@@ -23,6 +23,7 @@ from mineworld_sdk.wire.ids import JsonValue
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from mineworld_agent.food_energy import FoodEnergyLine
+from mineworld_agent.portions import OpenedLine
 from mineworld_agent.roles import RoleTag
 
 # ── Shared vocabulary ─────────────────────────────────────────────────────────────────────────────
@@ -403,6 +404,9 @@ class ItemCount(AgentModel):
     count: int
     reference: Amount | None = Field(default=None, exclude_if=lambda value: value is None)
     """For my holdings: the kind's reference value, when the currency names one; left out otherwise."""
+    opened: OpenedLine | None = Field(default=None, exclude_if=lambda value: value is None)
+    """For my holdings: the unit of this kind I have started eating (one of `count`), which I cannot give,
+    put down or sell; left out when none is open (ARC-375)."""
 
 
 class JobLine(AgentModel):

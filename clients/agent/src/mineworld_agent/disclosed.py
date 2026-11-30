@@ -16,6 +16,7 @@ a component not disclosed to this observer, or a shape a newer pack writes. Noth
 | `subscriptions`  | notices        | the holder           | `MeLine.subscriptions`       |
 | `notice-board`   | notices        | the holder           | `View.notices`               |
 | `holdings`       | inventory      | the holder           | `MeLine.holdings`            |
+| `opened-units`   | inventory      | the holder           | `ItemCount.opened` in `MeLine.holdings` |
 | `employment`     | employment     | the employee         | `MeLine.job`                 |
 | `agenda`         | schedule       | the person           | `MeLine.agenda`, `MeLine.plans` |
 | `ways`           | movement       | the person           | `MeLine.plans.walk_minutes`  |
@@ -55,6 +56,7 @@ from mineworld_sdk.wire.contract import PerceivedEntity
 from mineworld_sdk.wire.ids import EntityId, JsonValue
 from pydantic import ValidationError
 
+from mineworld_agent import portions
 from mineworld_agent.food_energy import NEEDS_SCHEMAS, food_energy
 from mineworld_agent.lexicon import Currency, Lexicon
 from mineworld_agent.models import (
@@ -445,10 +447,20 @@ def _counts(
 
 
 def holdings(refs: RefTable, me: PerceivedEntity | None, lexicon: Lexicon) -> list[ItemCount]:
+    """My holdings, each kind I have started eating carrying its `opened` line from `opened-units`
+    (ARC-375); a malformed `opened-units` adds nothing and never changes a count."""
     found = _obj(payload(me, "holdings"))
     if found is None:
         return []
-    return _counts(refs, _list(found.get("held")), "count", lexicon, valued=True)
+    counts = _counts(refs, _list(found.get("held")), "count", lexicon, valued=True)
+    started = portions.opened(_obj(payload(me, "opened-units")))
+    if not started:
+        return counts
+    by_ref = {refs.ref(item): line for item, line in started.items()}
+    return [
+        count.model_copy(update={"opened": by_ref[count.item]}) if count.item in by_ref else count
+        for count in counts
+    ]
 
 
 def job(refs: RefTable, me: PerceivedEntity | None, lexicon: Lexicon) -> JobLine | None:
@@ -586,7 +598,7 @@ def doing(entity: PerceivedEntity | None) -> DoingLine | None:
 def needs(me: PerceivedEntity | None) -> NeedsLine | None:
     """My needs, as the `needs` record names them: each key of its `words` map, with the pack's word and the
     level stored under that key. A need whose word or level does not read is skipped; nothing is compared.
-    The record's schema is read first (ARC-370): 1 and 2 are read, anything else is not; in the food-energy
+    The record's schema is read first (ARC-370, ARC-375): 1, 2 and 3 are read, anything else is not; in the food-energy
     model the reserve's kcal ride along as `food_energy`, as disclosed."""
     schema = next(
         (
