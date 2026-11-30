@@ -271,7 +271,12 @@ fn a_place_wider_than_the_reach_is_warned_about_and_never_refused() {
         path(&root.join("quiet")),
     ]);
     assert!(quiet.status.success(), "{}", stderr(&quiet));
-    assert!(!stdout(&quiet).contains("warning"), "{}", stdout(&quiet));
+    // (the scratch folder's own name holds the word, so the line's prefix is what is looked for)
+    assert!(
+        !stdout(&quiet).contains("  warning    "),
+        "{}",
+        stdout(&quiet)
+    );
 
     // Cai now starts 300 m across the home: the home spans about 296 m, more than twice coast's 60 m
     let cai = world.join("people/cai.yaml");
