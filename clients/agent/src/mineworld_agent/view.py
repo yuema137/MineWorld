@@ -57,6 +57,7 @@ from mineworld_agent.models import (
     Point,
     ReasonLine,
     RequirementLine,
+    SitPointLine,
     ThingLine,
     ToPerson,
     ToPlace,
@@ -92,6 +93,7 @@ class Caps:
     attributes: int = 32
     asks: int = 24
     notices: int = 8
+    sit_points: int = 24
     max_bytes: int = 8192
 
 
@@ -135,6 +137,8 @@ class Rendered:
     currency: CurrencyLine | None = None
     calendar: CalendarLine | None = None
     weather: WeatherLine | None = None
+    sit_points: tuple[SitPointLine, ...] = ()
+    """My place's sit points (`Here.sit_points`), kept apart so that they page like the other lists."""
     kinds: disclosed.Kinds = field(default_factory=dict[EntityId, disclosed.Kind])
     """The item kinds my place's `item-catalogue` names, by item: what `inspect` answers for an item."""
     loose: dict[EntityId, tuple[str, ...]] = field(default_factory=dict[EntityId, tuple[str, ...]])
@@ -277,6 +281,7 @@ def offer_line(
         price=None if buy is None else known.amount(buy[1]),
         item_name=None if buy is None else known.name(buy[0]),
         reference=None if buy is None else known.reference(buy[0]),
+        sit_point=disclosed.sit_point_of(affordance.action_type, affordance.payload),
     )
 
 
@@ -327,6 +332,8 @@ def render(
     place_entity = None if here is None else by_id.get(here)
     kinds = disclosed.item_kinds(place_entity)
     loose = disclosed.loose_tags(place_entity)
+    sit_points = disclosed.sit_points(refs, place_entity)
+    words = {line.point: line.words for line in sit_points}
     known = Lexicon() if lexicon is None else lexicon
     known.learn(disclosed.currency(mine), disclosed.item_names(kinds))
 
@@ -365,6 +372,7 @@ def render(
         plans=disclosed.plans(refs, mine, stride_s),
         needs=disclosed.needs(mine),
         asleep=disclosed.asleep(mine),
+        seated=disclosed.seated(mine, words),
     )
     acquaintances = disclosed.acquaintances(refs, mine)
     invitations = disclosed.invitations(refs, mine)
@@ -387,6 +395,7 @@ def render(
                     walking=_walk(refs, entity, here),
                     doing=disclosed.doing(entity),
                     asleep=disclosed.asleep(entity),
+                    seated=disclosed.seated(entity, words),
                     description=disclosed.description(entity, locale),
                     asks=selling[:ASKS_PER_PERSON],
                     asks_total=len(selling),
@@ -425,6 +434,7 @@ def render(
         weather=disclosed.weather(
             place_entity, None if calendar is None else calendar.time_of_day_s
         ),
+        sit_points=tuple(sit_points),
         kinds=kinds,
         loose=loose,
     )
@@ -445,6 +455,7 @@ class _Window:
     attributes: tuple[int, int] = (0, 0)
     asks: tuple[int, int] = (0, 0)
     notices: tuple[int, int] = (0, 0)
+    sit_points: tuple[int, int] = (0, 0)
     exits: bool = True
     deferred: set[ListName] = field(default_factory=set[ListName])
     """Lists the fitting loop emptied to make room: each continues on its own page (`more`)."""
@@ -463,6 +474,7 @@ def _totals(rendered: Rendered) -> dict[ListName, int]:
         "attributes": len(rendered.attributes),
         "asks": len(rendered.asks),
         "notices": len(rendered.notices),
+        "sit_points": len(rendered.sit_points),
     }
 
 
@@ -476,6 +488,7 @@ def _windows(window: _Window) -> dict[ListName, tuple[int, int]]:
         "attributes": window.attributes,
         "asks": window.asks,
         "notices": window.notices,
+        "sit_points": window.sit_points,
     }
 
 
@@ -489,6 +502,7 @@ def _limits(caps: Caps) -> dict[ListName, int]:
         "attributes": caps.attributes,
         "asks": caps.asks,
         "notices": caps.notices,
+        "sit_points": caps.sit_points,
     }
 
 
@@ -512,6 +526,7 @@ def _view(rendered: Rendered, moment: Moment, inbox: InboxCounts, window: _Windo
     (p0, pn), (t0, tn), (o0, on) = window.people, window.things, window.offers
     (a0, an), (i0, in_) = window.acquaintances, window.invitations
     (s0, sn), (k0, kn), (n0, nn) = window.attributes, window.asks, window.notices
+    e0, en = window.sit_points
     me = rendered.me.model_copy(
         update={
             "acquaintances": list(rendered.acquaintances[a0 : a0 + an]),
@@ -532,6 +547,7 @@ def _view(rendered: Rendered, moment: Moment, inbox: InboxCounts, window: _Windo
             people=list(rendered.people[p0 : p0 + pn]),
             things=list(rendered.things[t0 : t0 + tn]),
             exits=list(rendered.exits) if window.exits else [],
+            sit_points=list(rendered.sit_points[e0 : e0 + en]),
         ),
         offers=list(rendered.offers[o0 : o0 + on]),
         currency=rendered.currency,
@@ -586,6 +602,7 @@ def view_of(rendered: Rendered, moment: Moment, inbox: InboxCounts, caps: Caps) 
         attributes=_shown(0, limits["attributes"], totals["attributes"]),
         asks=_shown(0, limits["asks"], totals["asks"]),
         notices=_shown(0, limits["notices"], totals["notices"]),
+        sit_points=_shown(0, limits["sit_points"], totals["sit_points"]),
     )
     return _fit(rendered, moment, inbox, window, caps)
 
@@ -608,12 +625,19 @@ def delta_of(
 ) -> ViewDelta | None:
     """What changed from `base` to `newest`, or `None` when the delta would not fit the cap (the caller
     then answers a whole view). A change to my acquaintances, invitations, attributes or asks, paged lists
-    of `me`, also answers a whole view."""
-    if (newest.acquaintances, newest.invitations, newest.attributes, newest.asks) != (
+    of `me`, or to my place's sit points, a paged list of `here`, also answers a whole view."""
+    if (
+        newest.acquaintances,
+        newest.invitations,
+        newest.attributes,
+        newest.asks,
+        newest.sit_points,
+    ) != (
         base.acquaintances,
         base.invitations,
         base.attributes,
         base.asks,
+        base.sit_points,
     ):
         return None
     people_before = {line.ref: line for line in base.people}

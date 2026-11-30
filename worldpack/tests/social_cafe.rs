@@ -424,18 +424,25 @@ fn sections_do_not_move_the_facts_stated_before_them() {
             let entry = entry.expect("an entry");
             let text = std::fs::read_to_string(entry.path()).expect("a file");
             // `body:` is the last section of a place or an object file: it and every line after it go.
+            // Each other section goes with the indented lines that continue it (a place's `name:` has
+            // `default:` and `forms:` under it since PDN, ARC-363).
+            let mut inside = false;
             let kept: Vec<&str> = text
                 .lines()
                 .take_while(|line| !line.starts_with("body:"))
                 .filter(|line| {
-                    !line.starts_with("name:")
-                        && !line.starts_with("routine:")
-                        && !line.starts_with("appearance:")
-                        && !line.starts_with("  - { from:")
-                        && !line.starts_with("persona:")
-                        && !line.starts_with("  summary:")
-                        && !line.starts_with("  traits:")
-                        && !line.starts_with("  speech:")
+                    if ["name:", "routine:", "appearance:", "persona:"]
+                        .iter()
+                        .any(|key| line.starts_with(key))
+                    {
+                        inside = true;
+                        return false;
+                    }
+                    if inside && (line.starts_with(' ') || line.starts_with('-')) {
+                        return false;
+                    }
+                    inside = false;
+                    true
                 })
                 .collect();
             std::fs::write(
