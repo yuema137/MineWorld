@@ -858,4 +858,5 @@ Claude (Opus 5.5), on `10e298ea`. Run logs: `mineworld-worktrees/_scratch/s34f/`
   and their sidecars in `mwcast/pose_sheet.py` `COPIED` and re-render P-4 from `SitIdle` via `sit_on(seat, false)`
   without the code-solved `_table_pose` layer (I-34f-5/-7); byte-equal GLB rebuilds; then C4 (pre-measure seat heights
   at load on a hidden copy of each body, then the scripted `--sit` run).
+- Pushed head with h1 and this entry: `bf696ae6`. PR #608 body updated.
 
