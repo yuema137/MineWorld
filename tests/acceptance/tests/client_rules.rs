@@ -45,7 +45,7 @@ use gdscript::lex;
 mod client_3d;
 
 /// The GDScript string literals that name an action: (file, literal, why it may be written there).
-const ACTION_LITERALS: [(&str, &str, &str); 40] = [
+const ACTION_LITERALS: [(&str, &str, &str); 42] = [
     (
         "clients/2d/scripts/intents.gd",
         "walk-to",
@@ -264,6 +264,22 @@ const ACTION_LITERALS: [(&str, &str, &str); 40] = [
         "invite",
         "the join frame's credential field (PROTOCOL.md §§2, 4.1; S11-A), a wire key that shares its spelling \
          with group-activity's action type; no request is built from it",
+    ),
+    (
+        "clients/shared/host/advance.gd",
+        "sleep-until",
+        "STARTS' key: the player's own accepted request after which the host advance is asked (pr-nightlife \
+         N2-C4, HOST.md §3.7). The module builds no world request — the player chose the sleep-until offer the \
+         server computed, complete — it only recognises that request's outcome; no offer or disclosure carries \
+         \"this action starts an advance\" (PROTOCOL.md §§5, 11.4), so the shared module is the one place that \
+         names it, and host_check reads it from there",
+    ),
+    (
+        "clients/shared/host/advance.gd",
+        "sleep",
+        "STARTS' value: the stop adapter `until` names in POST /admin/advance (PROTOCOL.md §11.4 requires it; \
+         the server registers adapters by name, N2-I4). A host-operation word that shares its spelling with \
+         sleep's action type; no world request is built from it, and no offer or disclosure carries it",
     ),
 ];
 
