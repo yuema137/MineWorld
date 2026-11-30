@@ -1263,6 +1263,13 @@ fn compare_manifests(social: &Value, market: &Value) -> Vec<String> {
                 "world.yaml: `{key}` must be absent in Social Café and present in Market Town"
             )),
             "organizations" => {}
+            // ARC-35 note (2026-11-30, Market Town's own decision list): Market Town may carry one, which
+            // hosts read and nothing seeds (MODULE_SPEC §4.1); Social Café carries none.
+            "decisions" if ours.is_some() => found.push(
+                "world.yaml: `decisions` must be absent in Social Café (Market Town's own decision list)"
+                    .to_owned(),
+            ),
+            "decisions" => {}
             // ARC-35 note (2026-10-08, QD-1, the operator): Social Café may own items — its loose
             // objects — and Market Town carries every one of them.
             "items" if theirs.is_none() => {
@@ -1415,12 +1422,15 @@ fn world_delta_failures(root: &Path) -> Result<Vec<String>, String> {
         .flat_map(|found| found.configuration.attachments())
         .map(ToString::to_string)
         .collect();
-    let mut found = compare_manifests(
-        &read_yaml(&social.join("world.yaml"))?,
-        &read_yaml(&market.join("world.yaml"))?,
-    );
+    let market_manifest = read_yaml(&market.join("world.yaml"))?;
+    let mut found = compare_manifests(&read_yaml(&social.join("world.yaml"))?, &market_manifest);
+    // The file Market Town's `decisions:` names, admitted as its own (ARC-35 note of 2026-11-30).
+    let decisions = market_manifest
+        .get("decisions")
+        .and_then(Value::as_str)
+        .map(str::to_owned);
 
-    let not_configuration = |name: &String| name != "README.md";
+    let not_configuration = |name: &String| name != "README.md" && Some(name) != decisions.as_ref();
     let ours: BTreeSet<String> = entries(&social)?
         .into_iter()
         .filter(not_configuration)
