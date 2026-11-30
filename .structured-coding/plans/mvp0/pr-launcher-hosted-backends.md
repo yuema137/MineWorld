@@ -3,7 +3,9 @@
 ## DRAFT — not frozen; implementation not authorized
 
 ```text
-Design revision:        HB-20261129-1 (draft for red-team review and operator freeze)
+Design revision:        HB-20261129-2 (red-team FREEZE-AFTER-FIXES applied: _reviews/616-20261129.md; §7.3)
+Merge order with #615:  implementation of this design merges before #615's SL-b (layered seats live), so no layered
+                        seat ever runs on a hosted backend without the cap; the two design docs merge in either order
 Effort:                 mvp0
 Author:                 design lane (delegated Claude subagent), 2026-11-29, for the primary coordinator
 Operator ruling:        2026-11-29, option A of Q-LB-1 (relayed by the primary coordinator; quoted in §0.1)
@@ -55,7 +57,7 @@ driven by rules automatically, and the game does not freeze." The coordinator re
 | **Q-HB2 [money]** | Where do prices come from? | (a) the player writes `price_input_usd_per_mtok` and `price_output_usd_per_mtok` per hosted backend; (b) presets ship dated prices, overridable | **(a) required, no shipped price.** Provider prices change without notice; a stale shipped price under-counts and breaks the cap's meaning. The template shows where to read them, with the date. (b) can follow once a price-refresh process exists. |
 | **Q-HB3 [money]** | Where does the cap live? | (a) the operator's cognition configuration (`[spend]`), checked by the cognition preflight; (b) the launcher's profile (`cognition-spend-cap-usd`), passed as a flag | **(a).** One owner for everything about the model (backends, budgets, prices, cap); the launcher stays ignorant of money and models (`LAUNCHER.md` §10). The launcher still enforces "no start without a cap" because the preflight refuses and the launcher then starts no child. |
 | **Q-HB4 [scope]** | Is one spend ledger shared by all worlds of a player? | (a) one per player (`<user dir>/cognition/spend.sqlite`), untouched by `--fresh`; (b) one per world store | **(a).** Money is the player's, not the world's; `--fresh` must not reset spending. |
-| **Q-HB5 [privacy]** | Must the player acknowledge that conversation text is sent to the online service? | (a) yes: a profile key `cognition-online = "yes"` is required for a hosted backend to be allowed; (b) no, documentation only | **(a).** Copying the template must never send private conversation off the machine by accident. The launcher logs the acknowledgement state, never the provider. |
+| **Q-HB5 [privacy]** | Must the player acknowledge that conversation text is sent to the online service? | (a) yes: a profile key `cognition-online = "yes"` is required for a hosted backend to be allowed; (b) no, documentation only | **(a).** Copying the template must never send private conversation off the machine by accident. The launcher logs the acknowledgement state, never the provider. What leaves the machine, and the wording the player acknowledges, are in §3.6. |
 | **Q-HB6 [validation]** | May the implementer run one live hosted check? | (a) yes: ≤ 20 calls, ≤ US$0.50, `gpt-5.6-luna` (the trial's model), logged per call against the operator's US$100 total; (b) no, scripted/recorded only | **(a)**, as a separate gate after deterministic tests pass; recorded as INCONCLUSIVE, never PASS, if skipped. |
 
 ---
@@ -115,7 +117,12 @@ A bound backend is **local** when its `base_url` host is a loopback address (`co
    the folder, not the file's contents). On Windows it should be under `%APPDATA%\MineWorld\` (documented; POSIX modes
    are not checked there, as today).
 3. Missing key → `config_invalid` (existing), the run plays rule-only.
-4. The key exists in memory only inside `secrets.Secret` (no `repr`, no pickling) and in the outgoing request header.
+4. In supervised mode the `httpx`, `httpcore` and `hpack` loggers are pinned at `WARNING` or above, whatever the
+   environment or the configuration says, so a debug trace cannot print request headers. Uncaught exceptions are
+   rendered without local variables. AT-HB1 plants both cases (red-team F5).
+5. On Windows, the preflight logs a notice when `env_file` lies outside `%APPDATA%\MineWorld\` (red-team F6; permissions
+   are not enforced there).
+6. The key exists in memory only inside `secrets.Secret` (no `repr`, no pickling) and in the outgoing request header.
    It never appears in: the status line (closed fields), the decision log, the cassette (`ARC-58`), the budget or spend
    ledger, `assignment.json`, the memory home, the cognition stderr log, the launcher log, the save, the server log or
    any client argument. The launcher never opens `env_file` and never passes a key in an argument or a variable.
@@ -139,21 +146,46 @@ price_output_usd_per_mtok = 1.20
 Money is held as integer **micro-dollars** (no floats in the ledger or the arithmetic; the TOML decimals are parsed to
 micro-dollars at load, refusing more than six decimals).
 
-- **Ledger.** SQLite, one row per started call: `(at, backend_name, input_tokens, output_tokens, micro_usd,
-  estimated)`. Never pruned, never reset by restart or `--fresh` (Q-HB4). Opened with the existing single-writer
-  discipline; a second process on the same ledger is refused (`home_busy` analogue: reason `config_invalid` with a
-  named detail on stderr).
-- **Admission (before every call).** `worst = (utf8_bytes(messages) + utf8_bytes(output_schema)) × price_in +
-  max_output_tokens × price_out`. A BPE token covers at least one byte, so the byte count bounds the input tokens from
-  above (the existing quarter-of-bytes estimate does not, for CJK text). The call is admitted only if
-  `spent + held + worst ≤ cap`; `held` is the sum of in-flight worst cases. Otherwise it is refused with the new
-  budget reason `spend_cap` before any network activity.
-- **Charge (after every started call).** Actual usage × prices when the provider reports usage; otherwise (timeout,
-  cancellation, transport failure after the request was sent) the call's `worst` is charged and marked `estimated`.
-  Reasoning tokens are part of output usage on the presets that report them and are bounded by `max_output_tokens`
-  (#565's `max_completion_tokens` fix, `18387696`).
-- **Guarantee.** The ledger never exceeds the cap, provided the provider bills no more than the usage it reports and
-  honours the output limit. The template and `LAUNCHER.md` tell the player to also set a limit in the provider's own
+- **Ledger, write-ahead (red-team F1, HIGH).** SQLite in WAL mode with `synchronous = FULL`, one row per **HTTP
+  attempt**: `(attempt_id, at, backend_name, input_tokens, output_tokens, micro_usd, state)`. `state` is `reserved` or
+  `settled`. Never pruned, never reset by restart or `--fresh` (Q-HB4). The life of one attempt:
+  1. **Admit.** In one immediate transaction, read `spent = Σ micro_usd over all rows` (reserved and settled
+     together). If `spent + worst ≤ cap`, insert the row with `micro_usd = worst, state = reserved` and **commit
+     durably before any byte is sent**. Otherwise refuse with budget reason `spend_cap`; nothing is sent.
+  2. **Send.**
+  3. **Settle.** After the response, update the row to the actual cost (`input_tokens × price_in + output_tokens ×
+     price_out` from reported usage), `state = settled`. With no reported usage (timeout, cancellation, transport
+     failure after send), the row is settled at `worst`.
+
+  A process killed between steps 1 and 3 leaves a `reserved` row, which counts at `worst` for ever. The next start
+  never under-counts. Settling can only lower a row, never raise it, so the total can only fall after a call. There is
+  no separate in-memory `held`; the reserved rows are the held amount, and they are durable.
+  The ledger is single-writer: a second process on it is refused with the named reason `spend_ledger_busy` (review
+  item 4), so a second world running at the same time plays rule-only for an honest reason.
+- **Per attempt, not per consult. This already holds structurally (red-team F2, downgraded on correction 2026-11-29).**
+  Each transport retry (up to 3 attempts, QP6-7) and each content or semantic re-ask is its own gateway call:
+  - The retry layers live in the controller above the gateway. `controller/consult.py::consult` loops through
+    `retry_or_end` (l. 171) and calls `deps.ask(request, remaining())` (l. 201) once per attempt.
+  - `deps.ask` is `SeatRunner._ask`, which calls `ModelGateway.complete` (`controller/seat.py` l. 670–671).
+  - The gateway sends exactly once per call and never retries (AP5-6; `gateway.py::ModelGateway.complete`).
+
+  Admission and the write-ahead reserve therefore sit in `ModelGateway.complete`, and so apply to every attempt with
+  no change to the retry layers. A retry whose worst case does not fit is refused with `spend_cap` and is not sent.
+  The AT-HB4 retry case and its mutation hold this property against future refactors.
+- **Worst case (red-team F3).** `worst = in_bound × price_in + max_output_tokens × price_out`, where
+  `in_bound = utf8_bytes(all message texts) + utf8_bytes(output_schema JSON) + FRAMING_PER_MESSAGE × messages +
+  FRAMING_PER_REQUEST`. A BPE token covers at least one byte, so the byte count bounds the content tokens from above
+  (the existing quarter-of-bytes estimate does not, for CJK text). The two framing constants bound the role markers,
+  message separators and schema or tool wrappers that providers add and that have no bytes in `messages`. They are
+  declared upper bounds: proposed 16 tokens per message and 512 per request. C2 checks them against every recorded
+  cassette's reported `input_tokens` versus its byte count, and refuses to freeze them below the largest observed
+  overhead × 2.
+- **Charge.** As in Settle above. Reasoning tokens are part of output usage on the presets that report them and are
+  bounded by `max_output_tokens` (#565's `max_completion_tokens` fix, `18387696`).
+- **Guarantee.** `Σ micro_usd ≤ cap` at every instant, across kills and restarts, provided that: the provider bills no
+  more than the usage it reports, honours the output limit, and adds no more framing than the declared bound; and the
+  player entered the **highest applicable price tier**. The template says: "enter the highest price that can apply to
+  this model: long-context, priority and regional tiers included". A lower tier entered makes the cap under-count. The template and `LAUNCHER.md` tell the player to also set a limit in the provider's own
   console (defence in depth); MineWorld cannot see the provider's bill.
 - **When the cap is reached.** The refused consult falls back (seat handback in exclusive mode; delegate detach in the
   layered mode of `pr-lm-social-layer.md`), every seat of the process leaves, the process sends
@@ -181,7 +213,8 @@ micro-dollars at load, refusing more than six decimals).
 | --- | --- | --- |
 | `spend_cap_missing` | preflight: a hosted backend without `[spend] cap_usd` or without both prices | "set a spend cap and prices in your cognition configuration; residents use rules" |
 | `spend_cap_reached` | preflight or serving: the ledger cannot admit another call | "your online-model spend cap is reached; raise it to talk again; residents use rules" |
-| `online_not_acknowledged` | preflight: a hosted backend while the profile lacks `cognition-online = "yes"` (Q-HB5; the launcher passes `--online-acknowledged` only then) | "online models send conversation text to the provider; acknowledge it in your profile" |
+| `online_not_acknowledged` | preflight: a hosted backend while the profile lacks `cognition-online = "yes"` (Q-HB5; the launcher passes `--online-acknowledged` only then) | "online models send residents' personas, conversations and memories to the provider; acknowledge it in your profile (see PLAY.txt)" |
+| `spend_ledger_busy` | preflight or start: another process holds the spend ledger (for example, a second world running) | "another MineWorld run is using your online-model spend ledger; residents use rules" |
 | ~~`backend_not_loopback`~~ | retired (no early compatibility debt; the launcher and cognition change in one PR) | — |
 
 Status format stays `1`: the field set is unchanged and the reason set is closed per release. A launcher older than
@@ -193,6 +226,17 @@ required degraded behaviour. The status line never names a provider, model, pric
 - `cognition-online` (Q-HB5): optional profile key, value exactly `"yes"`; parsed by the existing strict parser
   (`ARC-78`); when present, `--online-acknowledged` is appended to both the preflight and the supervised command.
   The launcher does not know whether the backend is hosted; cognition decides.
+- **What the acknowledgement covers (red-team F4).** `PLAY.txt`, `LAUNCHER.md` §10 and the template, next to the
+  key, state plainly that with an online model, each resident's request sends all of the following to the provider:
+  - the resident's persona and attributes;
+  - the player's and other people's lines;
+  - names, places and world text from the resident's observation;
+  - **recalled memories from the resident's memory home**, which can include conversations from earlier sessions.
+
+  The text also says: what the provider keeps, and whether it trains on it, is governed by **the provider's own data
+  retention and usage terms**, which the player should read. C1 records which provider terms were read and when; for
+  OpenAI, its API data-usage and retention page, with the URL and read date written into the docs. Revocation:
+  removing `cognition-online` takes effect at the next start; a running session continues until it stops.
 - New reasons in the closed vocabulary with the §3.5 wording. Nothing else changes: the launcher still never reads the
   cognition configuration, `env_file` or the ledger.
 - Logs: the launcher log carries only the state and reason; the cognition stderr log is the child's, already free of
@@ -221,7 +265,8 @@ is not rewritten.
 
 - **HB-I1** No hosted call is made by a supervised child unless the preflight passed with a cap, prices and the
   acknowledgement.
-- **HB-I2** `spent + held ≤ cap` at every instant; a call whose worst case does not fit is never sent.
+- **HB-I2** `Σ ledger micro_usd ≤ cap` at every instant, across kills and restarts. Every HTTP attempt is reserved
+  durably at its worst case before it is sent; an attempt whose worst case does not fit is never sent.
 - **HB-I3** The key's value appears in no file the project writes and in no process argument or launcher-built
   environment.
 - **HB-I4** An unreachable, failing or capped online service never blocks a tick, a client or a save; affected residents
@@ -238,15 +283,18 @@ is not rewritten.
 | **AT-HB1 key never leaks** | A planted sentinel key (`sk-test-SENTINEL-<random>`) in a 0600 env file; a supervised run against a scripted HTTPS stub that answers, then one that returns 401 with a body echoing the sentinel; afterwards a byte search of the whole per-user folder (saves, `cognition/`, logs), the bundle, the cassette, the spend ledger, the status lines and every child's argv/environment finds **zero** occurrences. | real-process Python test + launcher test |
 | **AT-HB2 env is ignored** | The variable set in the environment to a different value and absent from the env file → `config_invalid`; present in both → the env-file value is the one sent (stub records it), and the notice names the variable only. | Python test |
 | **AT-HB3 no cap, no start** | Hosted backend without `cap_usd` → preflight `spend_cap_missing`, the launcher starts the server without `--decisions`, no child serves; same without prices; same without `cognition-online` → `online_not_acknowledged`. | launcher test with a scripted child + Python preflight tests |
-| **AT-HB4 cap holds** | Scripted backend reporting fixed usage; cap set so exactly N calls fit: call N+1 is refused before reaching the backend, the ledger total ≤ cap, `degraded(spend_cap_reached)` is sent, seats leave, the next preflight refuses. Concurrency: two seats with `max_in_flight = 2` racing at the edge never exceed the cap. A cancelled in-flight call is charged its worst case. | Python tests (deterministic clock) |
+| **AT-HB4 cap holds** | Scripted backend reporting fixed usage; cap set so exactly N calls fit: call N+1 is refused before reaching the backend, the ledger total ≤ cap, `degraded(spend_cap_reached)` is sent, seats leave, the next preflight refuses. Concurrency: two seats with `max_in_flight = 2` racing at the edge never exceed the cap. A cancelled in-flight call is charged its worst case. **Retries:** a scripted transport failure on attempts 1–2 and success on attempt 3 leaves three rows; with the cap fitting only two worst cases, attempt 3 is refused unsent and the consult ends `spend_cap`. | Python tests (deterministic clock) |
+| **AT-HB4b kill mid-call** | A scripted HTTPS stub that stalls after receiving the request; `kill -9` the child mid-call; restart: the ledger holds that attempt as `reserved` at its worst case, and the total admitted afterwards respects it. | real-process Python test (POSIX; Windows uses `TerminateProcess`) |
+| **AT-HB4c framing bound** | For every committed cassette, `reported input_tokens ≤ in_bound` (byte count + framing constants). | Python test over cassettes |
 | **AT-HB5 unreachable at start** | Hosted backend `https://192.0.2.1/v1` (TEST-NET-1, unroutable): preflight returns `model_unavailable` within 10 s + slack; the run plays rule-only. | real-process test, no network needed |
 | **AT-HB6 unreachable mid-run** | Scripted backend switching to transport failures after k calls: residents' walking continues (rule), breaker opens, detach/handback counted; no tick delay above the server's normal tick jitter. | real-binary test |
 | **AT-HB7 local unchanged** | A loopback backend with no `[spend]` table passes preflight exactly as in #565; every #565 supervised test is green unchanged except the retired reason. | existing suites |
 | **AT-HB8 ledger survives** | Restart and `--fresh` keep the spend ledger total. | launcher + Python tests |
 | **AT-HB9 live gate (optional, Q-HB6)** | ≤ 20 calls, ≤ US$0.50 on `gpt-5.6-luna`: a resident answers; ledger total within 10 % of the provider-reported usage × prices; AT-HB1's byte search repeated on the real run. Logged against the US$100 total. | operator-approved run; INCONCLUSIVE if not run |
 
-Mutations (planted, red, reverted): resolve the key from the environment first → AT-HB2 red; drop `held` from
-admission → AT-HB4 concurrency red; log the 401 body → AT-HB1 red; skip the cap check in preflight → AT-HB3 red.
+Mutations (planted, red, reverted): write the ledger row only after the call → AT-HB4b red; admit once per consult
+instead of per attempt → the AT-HB4 retry case red; resolve the key from the environment first → AT-HB2 red; count only settled
+rows at admission (ignore reserved ones) → AT-HB4 concurrency red; log the 401 body → AT-HB1 red; skip the cap check in preflight → AT-HB3 red.
 
 ---
 
@@ -273,11 +321,13 @@ admission → AT-HB4 concurrency red; log the 401 body → AT-HB1 red; skip the 
    `spend.py` if `config.py` grows), new `mineworld_cognition/spend.py` (ledger, admission, charge),
    `gateway.py` (precheck and charge hooks), `budget.py` (`BudgetRefusal` reason `spend_cap`), generated
    `cognition-toml.md` and schema; tests.
-3. **Plan.** [ ] config + micro-dollar parsing [ ] ledger [ ] admission with `held` [ ] charge actual/worst
+3. **Plan.** [ ] config + micro-dollar parsing [ ] write-ahead ledger (reserve → send → settle) [ ] admission in
+   `ModelGateway.complete` (therefore per HTTP attempt; retries already call it) [ ] framing constants checked against cassettes [ ] settle actual/worst
+   [ ] `spend_ledger_busy`
    [ ] refusal reason [ ] regenerate references.
 4. **Validation.** AT-HB4; parsing refusals (negative, zero, > 6 decimals, missing one price); default parity: no
    `[spend]` and only local backends → gateway behaviour and ledger files unchanged.
-5. **Acceptance.** AT-HB4 and the `held` mutation.
+5. **Acceptance.** AT-HB4, AT-HB4b and AT-HB4c, plus the reserved-rows, write-after and once-per-consult mutations.
 6. **Edge cases.** Ledger unwritable → `config_invalid` at start; clock skew irrelevant (cumulative, not windowed).
 7. **Evidence.** `uv run pytest cognition/lm-controller/tests -k "spend or budget or gateway"` counts, wall time.
 8. **Boundary.** No supervised-mode change yet.
@@ -329,7 +379,20 @@ admission → AT-HB4 concurrency red; log the 401 body → AT-HB1 red; skip the 
 ### 7.1 Progress
 
 - [x] Draft HB-20261129-1 written; audit on `origin/main @ ef370b48` and #565 @ `200131d5`.
-- [ ] Red-team review.
+- [x] Red-team review: FREEZE-AFTER-FIXES (`_reviews/616-20261129.md`); fixes applied in HB-20261129-2 (§7.3).
+
+### 7.3 Red-team dispositions (HB-20261129-2)
+
+| Finding | Disposition |
+| --- | --- |
+| F1 HIGH: ledger not write-ahead | Fixed: §3.3 reserve → durable commit → send → settle; reserved rows count at their worst case for ever; AT-HB4b (kill -9 mid-call); mutation |
+| F2: retries per attempt | Downgraded by the red team on correction (already holds). §3.3 now says it holds and cites where: `consult.py` l. 171/201 → `seat.py::_ask` l. 670 → `ModelGateway.complete`. AT-HB4 retry case and mutation kept as a guard |
+| F3: framing tokens; highest price tier | Fixed: framing constants in `in_bound`, checked against cassettes (AT-HB4c); template wording on the highest tier |
+| F4: what leaves the machine | Fixed: §3.6 lists persona, lines, world text and recalled memories; points to the provider's retention terms (recorded with URL and date in C1); revocation stated |
+| F5: debug loggers, tracebacks | Fixed: §3.2 item 4; planted in AT-HB1 |
+| F6: Windows env_file notice | Fixed: §3.2 item 5 |
+| Item 4: misleading reason for a busy ledger | Fixed: `spend_ledger_busy` |
+| #615 interaction: merge order | Fixed: header |
 - [ ] Operator answers Q-HB1 … Q-HB6.
 - [ ] DESIGN FROZEN.
 
