@@ -59,6 +59,13 @@ impl Server {
             .args(["--listen", "127.0.0.1:0", "--save"])
             .arg(save)
             .arg("--stop-on-stdin-eof")
+            // The bundle's Entity Packs and Presentation Pack, so a world that requires them resolves (ARC-54).
+            .args(
+                bundle
+                    .pack_roots()
+                    .iter()
+                    .flat_map(|root| [std::ffi::OsStr::new("--packs"), root.as_os_str()]),
+            )
             // A supplied invite is never printed, and the launcher reads the generated one
             // (`server/PROTOCOL.md` §4.1). Hosting supplies a separate played-run admin capability.
             .env_remove("MINEWORLD_INVITE")

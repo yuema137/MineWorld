@@ -116,7 +116,10 @@ GODOT_TESTS = ["client_2d", "client_2d_interact", "client_2d_interact_stub", "cl
                "client_sit_checks", "client_2d_sit",
                # S14 16e (ARC-347): Demo B — AC-13 and AC-15 with the real 2D and 3D clients, and "one
                # world, two views" (the 3D runs take the ARC-291 low-cost flags like every slice launch)
-               "ac13_clients", "ac15_clients", "shown_parity"]
+               "ac13_clients", "ac15_clients", "shown_parity",
+               # S33-j (X-5, AC-j-2′): Lakeside's depiction is removable — the headless history, 2D and 3D
+               # social-cafe unchanged without it, 3D Lakeside drawn plainly (ARC-52 point 5), linked with it
+               "lakeside_removal"]
 # Seconds per Godot test target, for `tests --shard K/N` (ARC-110's rule, ci_shard.partition): the wall time
 # between cargo's `Running` lines on macos-26 in nightly 40412844680 (2026-10-26). Linux matched macOS within
 # 3 % per target on the night both ran whole (39676698282, 2026-10-21), so one table serves both. ac13_clients

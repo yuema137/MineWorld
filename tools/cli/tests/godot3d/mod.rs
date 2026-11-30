@@ -71,6 +71,27 @@ pub fn play_in(
     let path = dir.join("steps.json");
     std::fs::write(&path, serde_json::to_string_pretty(steps).expect("JSON"))
         .expect("steps written");
+    let mut arguments = vec![
+        "--slice-market".to_owned(),
+        format!("--server={server}"),
+        format!("--seat={seat}"),
+        // the depiction the client draws the joined world with (S33-c, ARC-144)
+        format!("--world-key={world_key}"),
+        format!("--invite={INVITE}"),
+        "--nickname=client-3d-test".to_owned(),
+        format!("--steps={}", path.to_str().expect("a UTF-8 path")),
+    ];
+    arguments.extend(extra.iter().map(|a| (*a).to_owned()));
+    let ran = slice(&arguments);
+    drop(dir);
+    ran
+}
+
+/// The connected slice run headless with `arguments` after the scene's `--` (a probe flag such as
+/// `--slice-link`, the server, seat, invite and world key); returns how the run ended and every line it
+/// printed, standard error included (a script error is printed there). A run past [`RUN_LIMIT`] is
+/// killed and the test fails, naming what it printed.
+pub fn slice(arguments: &[String]) -> (ExitStatus, Vec<String>) {
     let binary = imported();
     let mut child = Command::new(binary)
         .args([
@@ -80,15 +101,7 @@ pub fn play_in(
             "res://scenes/slice.tscn",
             "--",
         ])
-        .arg("--slice-market")
-        .arg(format!("--server={server}"))
-        .arg(format!("--seat={seat}"))
-        // the depiction the client draws the joined world with (S33-c, ARC-144)
-        .arg(format!("--world-key={world_key}"))
-        .arg(format!("--invite={INVITE}"))
-        .arg("--nickname=client-3d-test")
-        .arg(format!("--steps={}", path.to_str().expect("a UTF-8 path")))
-        .args(extra)
+        .args(arguments)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -132,7 +145,6 @@ pub fn play_in(
         reader.join().expect("a reader ends");
     }
     let printed = lines.lock().expect("lines").clone();
-    drop(dir);
     (status, printed)
 }
 
