@@ -26,19 +26,35 @@ PRESERVE_END = "relayout: preserve-end"
 
 # P-1 sites: (old file, line that opens the range, line that closes it, comment leader).
 P1_SITES = (
-    ("tests/acceptance/tests/precursor_vocabulary.rs", "const ALLOWED: &[Allowed] = &[", "];", "//"),
-    ("tests/acceptance/tests/ac1_composability.rs", "fn the_allowed_set_is_arc_35_item_2() {", "}", "//"),
+    (
+        "tests/acceptance/tests/precursor_vocabulary.rs",
+        "const ALLOWED: &[Allowed] = &[",
+        "];",
+        "//",
+    ),
+    (
+        "tests/acceptance/tests/ac1_composability.rs",
+        "fn the_allowed_set_is_arc_35_item_2() {",
+        "}",
+        "//",
+    ),
     # a synthetic `cargo metadata` fixture (`/r/persistence/…`) and the messages derived from it
-    ("tests/acceptance/tests/ac1_composability.rs",
-     "fn a_dev_edge_is_no_linked_path_but_is_still_a_dependent() {", "}", "//"),
+    (
+        "tests/acceptance/tests/ac1_composability.rs",
+        "fn a_dev_edge_is_no_linked_path_but_is_still_a_dependent() {",
+        "}",
+        "//",
+    ),
 )
 
 LAUNCHER_ROOT_OLD = '"$(dirname "${BASH_SOURCE[0]}")" && pwd)"'
 LAUNCHER_ROOT_NEW = '"$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"'
 
 DEPTH_DOC_OLD = "/// The framework workspace's root, as this crate's own manifest directory without its last component."
-DEPTH_DOC_NEW = ("/// The framework workspace's root, as this crate's own manifest directory without its last\n"
-                 "/// [`FRAMEWORK_DEPTH`] components (`crates/packages`; `ARC-54` point 2, note of the relayout).")
+DEPTH_DOC_NEW = (
+    "/// The framework workspace's root, as this crate's own manifest directory without its last\n"
+    "/// [`FRAMEWORK_DEPTH`] components (`crates/packages`; `ARC-54` point 2, note of the relayout)."
+)
 COMPILED_OLD = """    let root = packages_dir.as_bytes();
     let mut length = root.len();
     while length > 0 && root[length - 1] != b'/' && root[length - 1] != b'\\\\' {
@@ -75,7 +91,7 @@ UNDER_DOC_NEW = """/// Whether `pack_dir` lies under the workspace root that hol
 /// `packages_dir` without its last [`FRAMEWORK_DEPTH`] components, up to and including the separator
 /// before them, so `/a/repo2/x` is not under the root of `/a/repo/crates/packages`. A `packages_dir` with
 /// too few separators has no root, and nothing is under it."""
-TEST_OLD_START = "    let packages = \"/a/repo/packages\";"
+TEST_OLD_START = '    let packages = "/a/repo/packages";'
 TEST_OLD_END = "    let third = Package::declared"
 TEST_NEW = """    let packages = "/a/repo/crates/packages";
     assert!(compiled_under("/a/repo/systems/presence", packages));
@@ -115,11 +131,16 @@ class PatchError(Exception):
 
 # --- pure text transforms --------------------------------------------------------------------------------
 
+
 def declared_text(text: str) -> str:
     """K-9 on `declared.rs`."""
     if "FRAMEWORK_DEPTH" in text:
         return text
-    for old, new in ((DEPTH_DOC_OLD, DEPTH_DOC_NEW), (UNDER_DOC_OLD, UNDER_DOC_NEW), (COMPILED_OLD, COMPILED_NEW)):
+    for old, new in (
+        (DEPTH_DOC_OLD, DEPTH_DOC_NEW),
+        (UNDER_DOC_OLD, UNDER_DOC_NEW),
+        (COMPILED_OLD, COMPILED_NEW),
+    ):
         if old not in text:
             raise PatchError(f"declared.rs no longer holds the K-9 site {old[:60]!r}")
         text = text.replace(old, new, 1)
@@ -132,7 +153,12 @@ def lib_text(text: str) -> str:
     """K-9: re-export FRAMEWORK_DEPTH beside compiled_under."""
     if "FRAMEWORK_DEPTH" in text:
         return text
-    patched = re.sub(r"(pub use declared::\{[^}]*?)compiled_under", r"\1FRAMEWORK_DEPTH, compiled_under", text, count=1)
+    patched = re.sub(
+        r"(pub use declared::\{[^}]*?)compiled_under",
+        r"\1FRAMEWORK_DEPTH, compiled_under",
+        text,
+        count=1,
+    )
     if patched == text:
         raise PatchError("lib.rs no longer re-exports compiled_under from declared")
     return patched
@@ -150,7 +176,11 @@ def identity_text(text: str) -> str:
 
 
 def launcher_text(text: str, reverse: bool) -> str:
-    old, new = (LAUNCHER_ROOT_NEW, LAUNCHER_ROOT_OLD) if reverse else (LAUNCHER_ROOT_OLD, LAUNCHER_ROOT_NEW)
+    old, new = (
+        (LAUNCHER_ROOT_NEW, LAUNCHER_ROOT_OLD)
+        if reverse
+        else (LAUNCHER_ROOT_OLD, LAUNCHER_ROOT_NEW)
+    )
     if new in text:
         return text
     if old not in text:
@@ -162,7 +192,9 @@ def preserved_text(text: str, opener: str, closer: str, leader: str) -> str:
     """P-1: wrap one range in preserve markers, above any attributes on its opening line."""
     lines = text.split("\n")
     try:
-        start = next(i for i, line in enumerate(lines) if line.lstrip().startswith(opener))
+        start = next(
+            i for i, line in enumerate(lines) if line.lstrip().startswith(opener)
+        )
     except StopIteration:
         raise PatchError(f"no line opens {opener!r}") from None
     indent = lines[start][: len(lines[start]) - len(lines[start].lstrip())]
@@ -172,36 +204,73 @@ def preserved_text(text: str, opener: str, closer: str, leader: str) -> str:
     if head > 0 and PRESERVE_BEGIN in lines[head - 1]:
         return text
     try:
-        end = next(i for i in range(start + 1, len(lines)) if lines[i] == indent + closer)
+        end = next(
+            i for i in range(start + 1, len(lines)) if lines[i] == indent + closer
+        )
     except StopIteration:
         raise PatchError(f"no line closes {opener!r} with {closer!r}") from None
     lines.insert(end + 1, f"{indent}{leader} {PRESERVE_END}")
-    lines.insert(head, f"{indent}{leader} {PRESERVE_BEGIN} — historical or synthetic paths (repo-layout P-1)")
+    lines.insert(
+        head,
+        f"{indent}{leader} {PRESERVE_BEGIN} — historical or synthetic paths (repo-layout P-1)",
+    )
     return "\n".join(lines)
 
 
 # --- applying them to a tree -----------------------------------------------------------------------------
 
-def _plan(root: Path, reverse: bool, forward: Callable[[str], str]) -> list[tuple[Path, Callable[[str], str], str]]:
+
+def _plan(
+    root: Path, reverse: bool, forward: Callable[[str], str]
+) -> list[tuple[Path, Callable[[str], str], str]]:
     """Every (file, transform, label) the move applies, at the paths the files will have after it."""
     plan: list[tuple[Path, Callable[[str], str], str]] = []
     for name in ("mineworld-2d", "mineworld-slice", "mineworld-3d"):
-        plan.append((root / forward(name), lambda t, r=reverse: launcher_text(t, r), f"{forward(name)} root"))
+        plan.append(
+            (
+                root / forward(name),
+                lambda t, r=reverse: launcher_text(t, r),
+                f"{forward(name)} root",
+            )
+        )
     if reverse:
         return plan
     plan += [
-        (root / "crates/packages/src/declared.rs", declared_text, "declared.rs FRAMEWORK_DEPTH = 2"),
-        (root / "crates/packages/src/lib.rs", lib_text, "lib.rs re-exports FRAMEWORK_DEPTH"),
-        (root / "crates/packages/tests/identity.rs", identity_text, "identity.rs A-RL-3 cases"),
+        (
+            root / "crates/packages/src/declared.rs",
+            declared_text,
+            "declared.rs FRAMEWORK_DEPTH = 2",
+        ),
+        (
+            root / "crates/packages/src/lib.rs",
+            lib_text,
+            "lib.rs re-exports FRAMEWORK_DEPTH",
+        ),
+        (
+            root / "crates/packages/tests/identity.rs",
+            identity_text,
+            "identity.rs A-RL-3 cases",
+        ),
     ]
     for old_file, opener, closer, leader in P1_SITES:
-        plan.append((root / forward(old_file),
-                     lambda t, o=opener, c=closer, lead=leader: preserved_text(t, o, c, lead),
-                     f"P-1 {old_file}: {opener}"))
+        plan.append(
+            (
+                root / forward(old_file),
+                lambda t, o=opener, c=closer, lead=leader: preserved_text(
+                    t, o, c, lead
+                ),
+                f"P-1 {old_file}: {opener}",
+            )
+        )
     return plan
 
 
-def preflight(root: Path, reverse: bool, forward: Callable[[str], str], backward: Callable[[str], str]) -> None:
+def preflight(
+    root: Path,
+    reverse: bool,
+    forward: Callable[[str], str],
+    backward: Callable[[str], str],
+) -> None:
     """Run every patch on the current text, in memory, before the move writes anything."""
     for path, transform, label in _plan(root, reverse, forward):
         source = root / backward(str(path.relative_to(root)))
@@ -229,5 +298,7 @@ def read(path: Path) -> str:
 
 
 def write(path: Path, text: str) -> None:
-    with open(path, "w", encoding="utf-8", errors="surrogateescape", newline="") as handle:
+    with open(
+        path, "w", encoding="utf-8", errors="surrogateescape", newline=""
+    ) as handle:
         handle.write(text)

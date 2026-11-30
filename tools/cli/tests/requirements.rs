@@ -361,9 +361,15 @@ fn the_reference_worlds_resolve_their_workspace_packs_bundled() {
         arguments.extend(roots.iter().map(String::as_str));
         let (ok, out, err) = mineworld(&arguments);
         assert!(ok, "{world}: {err}");
-        let systems: Vec<&str> = out.lines().filter(|l| l.starts_with("  system     ")).collect();
+        let systems: Vec<&str> = out
+            .lines()
+            .filter(|l| l.starts_with("  system     "))
+            .collect();
         assert!(!systems.is_empty(), "{world}: {out}");
-        let third: Vec<&&str> = systems.iter().filter(|l| !l.ends_with("(bundled)")).collect();
+        let third: Vec<&&str> = systems
+            .iter()
+            .filter(|l| !l.ends_with("(bundled)"))
+            .collect();
         match world {
             "market-town" => assert!(third.is_empty(), "market-town: every system bundled: {third:?}"),
             _ => assert!(

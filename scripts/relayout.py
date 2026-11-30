@@ -54,7 +54,15 @@ from relayout_patches import PRESERVE_BEGIN, PRESERVE_END, read, write
 
 ROOT = Path(__file__).resolve().parent.parent
 
-CRATES = ("contracts", "kernel", "persistence", "packages", "worldpack", "server", "authoring")
+CRATES = (
+    "contracts",
+    "kernel",
+    "persistence",
+    "packages",
+    "worldpack",
+    "server",
+    "authoring",
+)
 LAUNCHERS = ("mineworld-2d", "mineworld-slice", "mineworld-3d")
 
 # Old → new, directories end in '/'. Order matters only for display.
@@ -64,26 +72,86 @@ C1_MAP: dict[str, str] = {
     "packaging/": "scripts/bundle/",
 }
 SPIKE_KEEP = ("FINDINGS.md", "README.md", "evidence/", "unreal/", "client-3d/main.gd")
-C2_MAP: dict[str, str] = {f"spike/{p}": f"docs/history/renderer-spike/{p}" for p in SPIKE_KEEP}
-SPIKE_DELETE = ("spike/server/", "spike/client-2d/", "spike/client-3d/project.godot",
-                "spike/client-3d/main.tscn", "spike/client-3d/.gitignore", "spike/run.sh")
+C2_MAP: dict[str, str] = {
+    f"spike/{p}": f"docs/history/renderer-spike/{p}" for p in SPIKE_KEEP
+}
+SPIKE_DELETE = (
+    "spike/server/",
+    "spike/client-2d/",
+    "spike/client-3d/project.godot",
+    "spike/client-3d/main.tscn",
+    "spike/client-3d/.gitignore",
+    "spike/run.sh",
+)
 
-TOOL_FILES = ("scripts/relayout.py", "scripts/relayout_patches.py", "scripts/relayout_selftest.py")
-SKIP_FILES = ("CHANGELOG.md", "Cargo.lock", "uv.lock", *TOOL_FILES)  # P-3, lock files, the tool
+TOOL_FILES = (
+    "scripts/relayout.py",
+    "scripts/relayout_patches.py",
+    "scripts/relayout_selftest.py",
+)
+SKIP_FILES = (
+    "CHANGELOG.md",
+    "Cargo.lock",
+    "uv.lock",
+    *TOOL_FILES,
+)  # P-3, lock files, the tool
 SKIP_PREFIXES = ("docs/decisions/",)  # P-3
 LINKS_ONLY_PREFIXES = (".structured-coding/plans/",)  # Q-RL-7 A
-LAUNCHER_LIST_FILES = ("scripts/ci_changes.py", "scripts/check_client_rules.py",
-                       "scripts/ci_removability.py", ".dockerignore")
+LAUNCHER_LIST_FILES = (
+    "scripts/ci_changes.py",
+    "scripts/check_client_rules.py",
+    "scripts/ci_removability.py",
+    ".dockerignore",
+)
 # P-1 by line (L-5): a recorded provenance statement about the old tree stays as written.
-PRESERVE_LINES = (("clients/agent/tests/fixtures/SOURCE.md", "whose `server/`, `systems/`"),)
+PRESERVE_LINES = (
+    ("clients/agent/tests/fixtures/SOURCE.md", "whose `server/`, `systems/`"),
+)
 # Sites the review named that no rule can tell from a word (L-8): (old file, old line, new line).
 HAND_SITES = (
-    ("docs/HUMAN_REVIEW_QUEUE.md", "mineworld-2d      # as the visitor", "bin/mineworld-2d  # as the visitor"),
-    ("docs/HUMAN_REVIEW_QUEUE.md", "mineworld-3d      # as the visitor", "bin/mineworld-3d  # as the visitor"),
+    (
+        "docs/HUMAN_REVIEW_QUEUE.md",
+        "mineworld-2d      # as the visitor",
+        "bin/mineworld-2d  # as the visitor",
+    ),
+    (
+        "docs/HUMAN_REVIEW_QUEUE.md",
+        "mineworld-3d      # as the visitor",
+        "bin/mineworld-3d  # as the visitor",
+    ),
 )
-TEXT_SUFFIXES = {".rs", ".py", ".gd", ".sh", ".md", ".toml", ".yml", ".yaml", ".json", ".txt", ".po",
-                 ".stderr", ".in", ".hbs", ".cfg", ".ini", ".tscn", ".godot", ".html", ".js", ".ts",
-                 ".cjs", ".mjs", ".css", ".ps1", ".bat", ".cmd", ".gitignore", ".dockerignore", ""}
+TEXT_SUFFIXES = {
+    ".rs",
+    ".py",
+    ".gd",
+    ".sh",
+    ".md",
+    ".toml",
+    ".yml",
+    ".yaml",
+    ".json",
+    ".txt",
+    ".po",
+    ".stderr",
+    ".in",
+    ".hbs",
+    ".cfg",
+    ".ini",
+    ".tscn",
+    ".godot",
+    ".html",
+    ".js",
+    ".ts",
+    ".cjs",
+    ".mjs",
+    ".css",
+    ".ps1",
+    ".bat",
+    ".cmd",
+    ".gitignore",
+    ".dockerignore",
+    "",
+}
 CODE_SUFFIXES = (".rs", ".py", ".gd", ".sh")
 PATHCHARS = r"[^\s\"'`)\]<>,;|(]"
 
@@ -93,7 +161,9 @@ class Layout:
     """A path map and the two views of the tree it relates."""
 
     mapping: dict[str, str]
-    current: set[str] = field(default_factory=set)  # tracked files and their directories, now
+    current: set[str] = field(
+        default_factory=set
+    )  # tracked files and their directories, now
     old: set[str] = field(default_factory=set)  # the same, read through the inverse map
     _folders: set[str] | None = None
 
@@ -131,7 +201,7 @@ def _apply(path: str, mapping: dict[str, str]) -> str:
             if path == source[:-1]:
                 return target[:-1]
             if path.startswith(source):
-                return target + path[len(source):]
+                return target + path[len(source) :]
         elif path == source:
             return target
     return path
@@ -165,7 +235,7 @@ def _clean(token: str) -> str:
 
 def _norm(path: str) -> str | None:
     joined = posixpath.normpath(path)
-    if joined.startswith("..") or joined.startswith("/"):
+    if joined.startswith(("..", "/")):
         return None
     return "" if joined == "." else joined
 
@@ -204,10 +274,16 @@ def _bases(layout: Layout, old_file: str, text_window: str) -> list[str]:
     return bases
 
 
-REL = re.compile(r"(?<![\w.])(?P<lead>(?<=[\"'])/)?(?P<dots>\.\.(?:/\.\.)*)(?P<rest>/" + PATHCHARS + r"*)?")
+REL = re.compile(
+    r"(?<![\w.])(?P<lead>(?<=[\"'])/)?(?P<dots>\.\.(?:/\.\.)*)(?P<rest>/"
+    + PATHCHARS
+    + r"*)?"
+)
 
 
-def _relative(layout: Layout, cur_file: str, line: str, window: str) -> list[tuple[str, str, str]]:
+def _relative(
+    layout: Layout, cur_file: str, line: str, window: str
+) -> list[tuple[str, str, str]]:
     """K-2/K-4/K-5: relative literals re-resolved from their base. (kind, before, after) per site."""
     out = []
     old_file = layout.backward(cur_file)
@@ -222,10 +298,15 @@ def _relative(layout: Layout, cur_file: str, line: str, window: str) -> list[tup
             new_target = layout.forward(old_target)
             new_base = layout.forward(base)
             now = _norm(posixpath.join(new_base, match.group("dots") + rest_clean))
-            if not file_moved and now is not None and now in layout.current and now == new_target:
+            if (
+                not file_moved
+                and now is not None
+                and now in layout.current
+                and now == new_target
+            ):
                 break  # still right
             new_rel = posixpath.relpath(new_target or ".", new_base or ".")
-            tail = (match.group("rest") or "")[len(rest_clean):]
+            tail = (match.group("rest") or "")[len(rest_clean) :]
             replaced = ("/" if match.group("lead") else "") + new_rel + tail
             if replaced != token:
                 out.append(("K-2/4/5 relative", token, replaced))
@@ -234,13 +315,22 @@ def _relative(layout: Layout, cur_file: str, line: str, window: str) -> list[tup
 
 
 def _prefix_pattern(layout: Layout) -> re.Pattern[str]:
-    names = sorted((s[:-1] for s in layout.mapping if s.endswith("/")), key=len, reverse=True)
+    names = sorted(
+        (s[:-1] for s in layout.mapping if s.endswith("/")), key=len, reverse=True
+    )
     alternation = "|".join(re.escape(n) for n in names)
-    return re.compile(r"(?:(?<![\w./\-$@:])|(?<=\$WORKSPACE/))(?P<dot>\./)?(?P<name>" + alternation
-                      + r")/(?P<rest>" + PATHCHARS + r"*)")
+    return re.compile(
+        r"(?:(?<![\w./\-$@:])|(?<=\$WORKSPACE/))(?P<dot>\./)?(?P<name>"
+        + alternation
+        + r")/(?P<rest>"
+        + PATHCHARS
+        + r"*)"
+    )
 
 
-def _prefix(layout: Layout, line: str, pattern: re.Pattern[str]) -> list[tuple[str, str, str]]:
+def _prefix(
+    layout: Layout, line: str, pattern: re.Pattern[str]
+) -> list[tuple[str, str, str]]:
     """K-1: a repo-relative path naming a moved directory, rewritten only if it named an existing path."""
     out = []
     for match in pattern.finditer(line):
@@ -250,11 +340,19 @@ def _prefix(layout: Layout, line: str, pattern: re.Pattern[str]) -> list[tuple[s
         if old not in layout.old:
             continue
         new = layout.forward(f"{name}/")
-        out.append(("K-1 repo-relative", match.group(0), (match.group("dot") or "") + new + rest))
+        out.append(
+            (
+                "K-1 repo-relative",
+                match.group(0),
+                (match.group("dot") or "") + new + rest,
+            )
+        )
     return out
 
 
-ROOT_EXPRESSION = r"(?P<root>\bROOT|\bREPOSITORY|parents\[\d\]|repository\(\))(?P<gap>\)?\s*/\s*)"
+ROOT_EXPRESSION = (
+    r"(?P<root>\bROOT|\bREPOSITORY|parents\[\d\]|repository\(\))(?P<gap>\)?\s*/\s*)"
+)
 
 
 def _segmented(layout: Layout, text: str) -> list[tuple[str, str, str]]:
@@ -262,7 +360,10 @@ def _segmented(layout: Layout, text: str) -> list[tuple[str, str, str]]:
     and back under the inverse map (M-3)."""
     out = []
     for source, target in layout.mapping.items():
-        old_parts, new_parts = source.rstrip("/").split("/"), target.rstrip("/").split("/")
+        old_parts, new_parts = (
+            source.rstrip("/").split("/"),
+            target.rstrip("/").split("/"),
+        )
         if old_parts == new_parts:
             continue
         body = f'"{re.escape(old_parts[0])}"'
@@ -271,11 +372,15 @@ def _segmented(layout: Layout, text: str) -> list[tuple[str, str, str]]:
         pattern = re.compile(ROOT_EXPRESSION + body)
         for match in pattern.finditer(text):
             gap = match.group("gap")
-            separator = next((match.group(f"sep{i}") for i in range(1, len(old_parts))), None)
+            separator = next(
+                (match.group(f"sep{i}") for i in range(1, len(old_parts))), None
+            )
             if separator is None:
-                separator = gap[1:] if gap.startswith(")") else gap
+                separator = gap.removeprefix(")")
             joined = separator.join(f'"{p}"' for p in new_parts)
-            out.append(("K-3 segmented", match.group(0), match.group("root") + gap + joined))
+            out.append(
+                ("K-3 segmented", match.group(0), match.group("root") + gap + joined)
+            )
     return out
 
 
@@ -285,7 +390,9 @@ def _launchers(layout: Layout, cur_file: str, line: str) -> list[tuple[str, str,
     for source, target in layout.mapping.items():
         if source.endswith("/"):
             continue
-        for match in re.finditer(r"(?<![\w/.-])\./" + re.escape(source) + r"(?![\w-])", line):
+        for match in re.finditer(
+            r"(?<![\w/.-])\./" + re.escape(source) + r"(?![\w-])", line
+        ):
             out.append(("K-8 ./launcher", match.group(0), "./" + target))
         if layout.backward(cur_file) in LAUNCHER_LIST_FILES:
             if layout.backward(cur_file) == ".dockerignore":
@@ -300,9 +407,17 @@ def _launchers(layout: Layout, cur_file: str, line: str) -> list[tuple[str, str,
 def _toml(layout: Layout, cur_file: str, line: str) -> list[tuple[str, str, str]]:
     """K-7: a TOML string that is exactly a moved directory (workspace members, path dependencies)."""
     out = []
-    if not (cur_file.endswith("Cargo.toml") or cur_file == ".cargo/config.toml" or cur_file == "pyproject.toml"):
+    if not (
+        cur_file.endswith("Cargo.toml")
+        or cur_file == ".cargo/config.toml"
+        or cur_file == "pyproject.toml"
+    ):
         return out
-    directory = "" if cur_file == ".cargo/config.toml" else posixpath.dirname(layout.backward(cur_file))
+    directory = (
+        ""
+        if cur_file == ".cargo/config.toml"
+        else posixpath.dirname(layout.backward(cur_file))
+    )
     for match in re.finditer(r"\"(?P<value>[\w.\-/]+)\"", line):
         value = match.group("value")
         if value.startswith(".."):
@@ -370,17 +485,29 @@ def _preserved_lines(lines: list[str], old_file: str = "") -> set[int]:
 LINK = re.compile(r"\]\((?P<target>[^)\s]+)\)")
 
 
-def _line_sites(layout: Layout, cur_file: str, old_file: str, line: str, window: str,
-                prefix: re.Pattern[str]) -> list[tuple[str, str, str]]:
+def _line_sites(
+    layout: Layout,
+    cur_file: str,
+    old_file: str,
+    line: str,
+    window: str,
+    prefix: re.Pattern[str],
+) -> list[tuple[str, str, str]]:
     if old_file.startswith(LINKS_ONLY_PREFIXES):
         sites = []
         for match in LINK.finditer(line):
             target = match.group("target")
             for kind, before, after in _relative(layout, cur_file, target, window):
-                sites.append((kind, f"]({target})", f"]({target.replace(before, after, 1)})"))
+                sites.append(
+                    (kind, f"]({target})", f"]({target.replace(before, after, 1)})")
+                )
         return sites
-    sites = (_hand_sites(layout, cur_file, line) + _relative(layout, cur_file, line, window)
-             + _launchers(layout, cur_file, line) + _toml(layout, cur_file, line))
+    sites = (
+        _hand_sites(layout, cur_file, line)
+        + _relative(layout, cur_file, line, window)
+        + _launchers(layout, cur_file, line)
+        + _toml(layout, cur_file, line)
+    )
     if cur_file.endswith(CODE_SUFFIXES):
         sites += _folder_list(layout, line)
     if not (cur_file.endswith(".md") and posixpath.dirname(old_file)):
@@ -397,7 +524,11 @@ def _line_sites(layout: Layout, cur_file: str, old_file: str, line: str, window:
 def rewrite_text(layout: Layout, cur_file: str, text: str) -> tuple[str, list[Edit]]:
     """Every rewrite of one file's text, and the edits made."""
     old_file = layout.backward(cur_file)
-    if old_file in SKIP_FILES or cur_file in SKIP_FILES or old_file.startswith(SKIP_PREFIXES):
+    if (
+        old_file in SKIP_FILES
+        or cur_file in SKIP_FILES
+        or old_file.startswith(SKIP_PREFIXES)
+    ):
         return text, []
     prefix = _prefix_pattern(layout)
     edits: list[Edit] = []
@@ -405,23 +536,25 @@ def rewrite_text(layout: Layout, cur_file: str, text: str) -> tuple[str, list[Ed
         for kind, before, after in _segmented(layout, text):
             if before in text:
                 at = text.index(before)
-                text = text[:at] + after + text[at + len(before):]
+                text = text[:at] + after + text[at + len(before) :]
                 edits.append(Edit(kind, text[:at].count("\n") + 1, before, after))
     lines = text.split("\n")
     keep = _preserved_lines(lines, old_file)
     for index, line in enumerate(lines):
         if index in keep:
             continue
-        window = "\n".join(lines[max(0, index - 3): index + 1])
+        window = "\n".join(lines[max(0, index - 3) : index + 1])
         new_line, seen = line, set()
-        for kind, before, after in _line_sites(layout, cur_file, old_file, line, window, prefix):
+        for kind, before, after in _line_sites(
+            layout, cur_file, old_file, line, window, prefix
+        ):
             if before == after or (before, after) in seen:
                 continue
             seen.add((before, after))
             if kind == "K-6 dockerignore":
                 new_line = after if new_line.strip() == before else new_line
             elif kind == "hand-fix":
-                new_line = after + new_line[len(before):]
+                new_line = after + new_line[len(before) :]
             else:
                 new_line = _replace_token(new_line, before, after)
             edits.append(Edit(kind, index + 1, before, after))
@@ -442,15 +575,20 @@ def _replace_token(line: str, before: str, after: str) -> str:
 
 QUOTED_PATH = re.compile(r"[\"'](?P<p>[\w.\-]+(?:/[\w.\-]+)+)/?[\"']")
 # The scan-root forms of H-1: a repository-root expression, a directory walk or a git file list.
-PATH_CONTEXT = re.compile(r"\bROOT\b|\bREPOSITORY\b|parents\[\d\]|read_dir|ls-files|\btracked\(|\bcrate_dir\b|\bsources\(")
+PATH_CONTEXT = re.compile(
+    r"\bROOT\b|\bREPOSITORY\b|parents\[\d\]|read_dir|ls-files|\btracked\(|\bcrate_dir\b|\bsources\("
+)
 
 
 def missing_in(layout: Layout, path: str, text: str) -> list[str]:
     """V-10 for one file: quoted multi-segment literals that named a path before the move and name
     nothing now, and (H-1) quoted single-segment names of a moved folder on a line with a path context."""
     old_path = layout.backward(path)
-    if (old_path in SKIP_FILES or path in SKIP_FILES
-            or old_path.startswith(SKIP_PREFIXES + LINKS_ONLY_PREFIXES)):
+    if (
+        old_path in SKIP_FILES
+        or path in SKIP_FILES
+        or old_path.startswith(SKIP_PREFIXES + LINKS_ONLY_PREFIXES)
+    ):
         return []
     moved_names = {s.rstrip("/") for s in layout.mapping if "/" not in s.rstrip("/")}
     lines = text.split("\n")
@@ -461,13 +599,25 @@ def missing_in(layout: Layout, path: str, text: str) -> list[str]:
             continue
         for match in QUOTED_PATH.finditer(line):
             literal = match.group("p")
-            if literal not in layout.current and literal in layout.old and layout.forward(literal) != literal:
-                out.append(f"{path}:{number}: {literal} (now {layout.forward(literal)})")
+            if (
+                literal not in layout.current
+                and literal in layout.old
+                and layout.forward(literal) != literal
+            ):
+                out.append(
+                    f"{path}:{number}: {literal} (now {layout.forward(literal)})"
+                )
         if PATH_CONTEXT.search(line):
             for match in QUOTED_WORD.finditer(line):
                 word = match.group("w")
-                if word in moved_names and word not in layout.current and not _already(line, layout.forward(word)):
-                    out.append(f"{path}:{number}: folder name {word!r} in a path context (now {layout.forward(word)})")
+                if (
+                    word in moved_names
+                    and word not in layout.current
+                    and not _already(line, layout.forward(word))
+                ):
+                    out.append(
+                        f"{path}:{number}: folder name {word!r} in a path context (now {layout.forward(word)})"
+                    )
     return out
 
 
@@ -481,8 +631,11 @@ def _already(line: str, new: str) -> bool:
 
 # --- the tree -------------------------------------------------------------------------------------------
 
+
 def git(*args: str, root: Path = ROOT) -> str:
-    return subprocess.run(["git", *args], cwd=root, check=True, capture_output=True, text=True).stdout
+    return subprocess.run(
+        ["git", *args], cwd=root, check=True, capture_output=True, text=True
+    ).stdout
 
 
 def tracked(root: Path) -> list[str]:
@@ -524,7 +677,9 @@ def clean(root: Path) -> bool:
     return git("status", "--porcelain", root=root).strip() == ""
 
 
-def do_move(root: Path, mapping: dict[str, str], deletions: tuple[str, ...]) -> list[str]:
+def do_move(
+    root: Path, mapping: dict[str, str], deletions: tuple[str, ...]
+) -> list[str]:
     done = []
     files = set(tracked(root))
     for source, target in mapping.items():
@@ -561,7 +716,10 @@ def exists_check(root: Path, mapping: dict[str, str]) -> list[str]:
     layout = Layout.of(files, mapping)
     missing = []
     for path in files:
-        if not path.endswith((*CODE_SUFFIXES, ".yml", ".yaml", ".toml")) and posixpath.basename(path) not in LAUNCHERS:
+        if (
+            not path.endswith((*CODE_SUFFIXES, ".yml", ".yaml", ".toml"))
+            and posixpath.basename(path) not in LAUNCHERS
+        ):
             continue
         if is_text(root, path):
             missing += missing_in(layout, path, read(root / path))
@@ -595,15 +753,24 @@ def normalise_metadata(path: Path, mapping: dict[str, str]) -> str:
         if isinstance(value, str) and value.rstrip("/") + "/" == root:
             return "<root>"  # L-4
         if isinstance(value, str) and value.startswith(root):
-            return "<root>/" + _apply(value[len(root):], inverse)
+            return "<root>/" + _apply(value[len(root) :], inverse)
         if isinstance(value, str) and value.startswith("path+file://" + root):
-            rest = value[len("path+file://" + root):]
+            rest = value[len("path+file://" + root) :]
             head, _, tail = rest.partition("#")
-            return "path+file://<root>/" + _apply(head, inverse) + ("#" + tail if tail else "")
+            return (
+                "path+file://<root>/"
+                + _apply(head, inverse)
+                + ("#" + tail if tail else "")
+            )
         if isinstance(value, str) and "(path+file://" + root in value:
             start = value.index("(path+file://" + root) + len("(path+file://" + root)
             end = value.index(")", start)
-            return value[: start - len(root)] + "<root>/" + _apply(value[start:end], inverse) + value[end:]
+            return (
+                value[: start - len(root)]
+                + "<root>/"
+                + _apply(value[start:end], inverse)
+                + value[end:]
+            )
         if isinstance(value, list):
             return [fix(v) for v in value]
         if isinstance(value, dict):
@@ -629,8 +796,19 @@ def _refuse(message: str) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    for flag in ("--move", "--check", "--list", "--exists", "--links", "--reverse", "--self-test", "--allow-dirty"):
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    for flag in (
+        "--move",
+        "--check",
+        "--list",
+        "--exists",
+        "--links",
+        "--reverse",
+        "--self-test",
+        "--allow-dirty",
+    ):
         parser.add_argument(flag, action="store_true")
     parser.add_argument("--normalise-metadata", type=Path)
     parser.add_argument("--stage", choices=("c1", "spike"), default="c1")
@@ -651,27 +829,43 @@ def main() -> int:
     if args.links:
         broken = broken_links(root)
         print("\n".join(broken))
-        print(f"relayout --links: {len(broken)} relative Markdown links broken", file=sys.stderr)
+        print(
+            f"relayout --links: {len(broken)} relative Markdown links broken",
+            file=sys.stderr,
+        )
         return 0
     now = state(root, mapping)
     if args.list:
         found = run(root, mapping, write_out=False)
         for path, edit in found:
-            before, after = (json.dumps(edit.before, ensure_ascii=False), json.dumps(edit.after, ensure_ascii=False))
+            before, after = (
+                json.dumps(edit.before, ensure_ascii=False),
+                json.dumps(edit.after, ensure_ascii=False),
+            )
             print(f"{edit.kind}\t{path}:{edit.line}\t{before}\t→ {after}")
-        print(f"relayout: tree {now}; {len(found)} rewrites would be made", file=sys.stderr)
+        print(
+            f"relayout: tree {now}; {len(found)} rewrites would be made",
+            file=sys.stderr,
+        )
         return 0
     if args.move:
         if now == "partial":
-            return _refuse("the tree is partly moved (a source and its destination are both tracked); "
-                           "finish or undo the move by hand first")
+            return _refuse(
+                "the tree is partly moved (a source and its destination are both tracked); "
+                "finish or undo the move by hand first"
+            )
     elif now != "moved":
-        return _refuse(f"the tree is {now}: rewriting, --check and --exists need the moved tree "
-                       "(merge the moved main first, or run --move)")
+        return _refuse(
+            f"the tree is {now}: rewriting, --check and --exists need the moved tree "
+            "(merge the moved main first, or run --move)"
+        )
     if args.exists:
         missing = exists_check(root, mapping)
         print("\n".join(missing))
-        print(f"relayout --exists: {len(missing)} literals resolve nowhere", file=sys.stderr)
+        print(
+            f"relayout --exists: {len(missing)} literals resolve nowhere",
+            file=sys.stderr,
+        )
         return 1 if missing else 0
     if args.check:
         found = run(root, mapping, write_out=False)
@@ -681,7 +875,9 @@ def main() -> int:
         print(f"relayout: {len(found)} rewrites remain {kinds}", file=sys.stderr)
         return 1 if found else 0
     if not args.allow_dirty and not clean(root):
-        return _refuse("the tree has uncommitted changes; commit or set them aside first (or --allow-dirty)")
+        return _refuse(
+            "the tree has uncommitted changes; commit or set them aside first (or --allow-dirty)"
+        )
     if args.move:
         layout = Layout.of(tracked(root), mapping)
         if args.stage == "c1":
