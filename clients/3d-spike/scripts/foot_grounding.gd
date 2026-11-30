@@ -358,11 +358,13 @@ func _on_settled() -> void:
 			f["bias"] = 0.0
 		f["raise"] = raise
 		# seated on a seat lower than the take's own: the raised planted foot also steps forward along the floor, so
-		# the shin keeps its recorded tilt instead of tipping over the flat foot (S34-f fit 4)
+		# the raise is shared between the shin tipping over the flat foot (ankle) and the knee rising (hip), in
+		# proportion to the two segments' lengths (S34-f fit 4, h1)
 		var advance := 0.0
 		if seat_share > 0.0 and raise > 0.0 and f["planted"]:
 			var inv_w := to_world.affine_inverse()
-			advance = seat_advance(inv_w * knee - inv_w * hip, raise)
+			var thigh := inv_w * knee - inv_w * hip
+			advance = seat_advance(thigh, raise * thigh_share(thigh.length(), (ankle - knee).length()))
 		f["advance"] = advance
 		(_target[side] as Node3D).global_position = ankle + up_w * raise + fwd_w * advance
 		# the pole: in front of the knee in the plane the animation bends it in, so a zero raise is the animated pose
@@ -383,6 +385,16 @@ static func seat_advance(t: Vector3, r: float) -> float:
 	if r <= 0.0 or disc < 0.0:
 		return 0.0
 	return maxf(-t.z + sqrt(disc), 0.0)
+
+
+## The part of a planted foot's raise the knee takes by rising (the hip flexing), the rest being taken by the shin
+## tipping over the flat foot (the ankle dorsiflexing) (S34-f fit 4, h1, coordinator 2026-11-29): a small turn of
+## either joint moves the knee by that turn times its own segment's length, the thigh's about the hip and the shin's
+## about the ankle, so sharing the raise as `thigh / (thigh + shin)` turns both joints by the same angle. Pure body
+## geometry: the two lengths are the posed bones'; no typed number. 0 for a degenerate leg.
+static func thigh_share(thigh: float, shin: float) -> float:
+	var leg := thigh + shin
+	return thigh / leg if leg > 1e-6 else 0.0
 
 
 ## How far `pts` (turned by `rot` about `a`) must rise so that none is under the ground near it (negative: they float).
