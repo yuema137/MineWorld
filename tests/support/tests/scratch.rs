@@ -141,3 +141,54 @@ fn the_keep_variable_accepts_failed_and_all_and_refuses_anything_else() {
     let refusal = Keep::parse(Some("1")).expect_err("a typo is refused");
     assert!(refusal.contains("MINEWORLD_KEEP_SCRATCH"), "{refusal}");
 }
+
+#[test]
+fn a_scratch_holding_read_only_files_is_removed_like_a_git_clone_in_it() {
+    // Git marks its object files read-only; the guide's chapter 01 clones into a scratch home (§4.6 of
+    // docs/GUIDE_FORMAT.md), and a Windows run must not leave that clone behind. A smoke test: on unix, and
+    // on NTFS where std ignores the attribute, it also passes without the retry; the Windows CI shard that
+    // holds the guide (`check_scratch.py left` clean) is the evidence for the fix itself.
+    let home = scratch!(empty "helper-read-only");
+    let path = home.path().to_path_buf();
+    let object = path.join(".git/objects/ab/cdef");
+    std::fs::create_dir_all(object.parent().expect("a parent")).expect("the folders are made");
+    std::fs::write(&object, "blob").expect("the object is written");
+    let mut permissions = std::fs::metadata(&object).expect("readable").permissions();
+    permissions.set_readonly(true);
+    std::fs::set_permissions(&object, permissions).expect("the object is made read-only");
+    drop(home);
+    assert!(
+        !path.exists(),
+        "dropping the guard removes read-only files too"
+    );
+}
+
+/// A tree the guard cannot remove leaves its reason in `<name>.remove-error` beside it, because a passing
+/// test's output is captured (nextest's `success-output = "never"` in CI) and a message on stderr alone is
+/// never seen; `scripts/check_scratch.py left` prints the record with the entry. Unix only: a directory
+/// without write permission is the portable way to make removal fail (on Windows the bit does not stop it).
+#[cfg(unix)]
+#[test]
+fn a_scratch_that_cannot_be_removed_records_why_beside_it() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let outer = scratch!(empty "helper-remove-error");
+    let stuck = Scratch::with_keep(root_of(&outer), "stuck", Shape::Empty, Keep::Never);
+    let path = stuck.path().to_path_buf();
+    let locked = path.join("locked");
+    std::fs::create_dir_all(&locked).expect("the folder is made");
+    std::fs::write(locked.join("file"), "x").expect("a file inside");
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o555))
+        .expect("write is denied");
+    drop(stuck);
+    let record = container_in(outer.path()).join("stuck.remove-error");
+    let reason = std::fs::read_to_string(&record);
+    // Restore write permission before asserting, so the outer guard can remove everything either way.
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755))
+        .expect("write is restored");
+    let reason = reason.expect("the failed removal is recorded beside the tree");
+    assert!(
+        reason.contains("could not remove") && reason.contains(&path.display().to_string()),
+        "the record names the tree and the failure: {reason}"
+    );
+}

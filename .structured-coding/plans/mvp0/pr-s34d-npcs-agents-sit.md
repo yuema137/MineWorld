@@ -237,6 +237,14 @@ them.
   - A `sit` offer → `OfferLine.seat`: the key its payload names, read by one function in `disclosed.py`
     the way `buy_price` reads a `buy` payload.
   - The module table in `disclosed.py` gains the two rows.
+  - **Correction, 2026-11-29 (S34-d2 review; the coordinator's ruling to follow the binding glossary, CLAUDE.md §2.1
+    rule 3).** `CORE_CONCEPTS.md` §6.4 reserves "seat" for a player's or an agent's seat ("sit point is the term;
+    'seat' is not"), and the agent schema already uses `seat` that way (`join.seat`, `SeatLost`). The names above
+    are therefore implemented as `Here.sit_points` of `SitPointLine { point, words, position }` and
+    `OfferLine.sit_point`, paged as `PageRef(list="sit_points")`. `MeLine.seated`, `PersonLine.seated` and
+    `SeatedLine` keep their names: "seated" is posture's state, not the noun. Meaning and shape are unchanged.
+    The test variant SD-d-6 calls "renamed-seats" is built as "renamed-sit-points" (keys `point-NN`, groups
+    `renamed-group-N`), so no sit-point key or group is called a seat either.
 - **SD-d-6. The long-run test (S34-d1).** For each world found (§I-d-1) and each variant, for seeds 7 and
   11: `mineworld run <world> --headless --seed s --days 30 --save S` with the default decision list, and
   again with every seat put on `motivated` by `--seat-model` (seats read from `world.yaml`), and once at
@@ -472,27 +480,48 @@ Market Town moved by N1's shop hours, Lakeside added. Golden re-captured (`sit a
 
 #### C1 — The view's lines
 - Scope: `clients/agent/src/mineworld_agent/disclosed.py`, `models.py`, `view.py`; a recorded observation
-  fixture captured from a real Social Café server and one from the renamed-seats variant
+  fixture captured from a real Social Café server and one from the renamed-sit-points variant
   (`tests/fixtures/`, with `SOURCE.md` lines); `tests/test_view.py`.
-- [ ] Implementation: SD-d-5's three reads and lines; the module table rows.
-- [ ] Validation: view tests with expected values from the fixtures' raw JSON (AC-d-10); X-d-5 and X-d-6
-  planted, red, reverted; `ruff` and `pyright` clean as the agent package's checks require.
-- [ ] Review: no occupancy computed; unknown shapes give `None`, as every other read.
+- [x] Implementation: SD-d-5's three reads and lines; the module table rows. `disclosed.py` `seats`, `seated`,
+  `sit_seat` (and `SIT_POINT`); `models.py` `SeatLine`, `SeatedLine`, `SitPointName`, `MeLine.seated`,
+  `PersonLine.seated`, `OfferLine.sit_point`, `Here.sit_points`, `ListName` + `"sit_points"`; `view.py` wiring, the seats window,
+  `Caps.seats = 24`, and a change of seats answering a whole view. Fixtures `social-cafe-seats.json`,
+  `social-cafe-seated.json`, `renamed-sit-points.json` by `fixtures/record_sit_points.py`; the variant builder
+  `tests/sit_points_variant.py`; tests in a new `tests/test_sit_points_view.py` (D-d2-4). Generated references
+  `docs/reference/agent-tools.{json,md}` regenerated (the closed tool list's schema gains the new fields).
+- [x] Validation: view tests with expected values from the fixtures' raw JSON (AC-d-10): 11 passed. X-d-5
+  (`PersonLine.seated` read from the observer) → `test_another_persons_seat_is_read_from_that_person` red;
+  X-d-6 (`OfferLine.sit_point` dropped) → `test_a_sit_offer_names_…` red (2 cases); both reverted, `cmp` equal, green.
+  `ruff check`, `ruff format --check`, `pyright` (strict) clean on `clients/agent`. `pytest clients/agent -m "not
+  real_server"`: 308 passed, 1 skipped (§13 E-d2-1).
+- [x] Review: no occupancy computed (no `taken` flag; occupancy is the offer's verdict); unknown shapes give
+  `None` or are skipped (`test_shapes_the_view_does_not_know_are_left_out`); `words` is `WorldText` (label), so
+  `test_world_text.py`'s rule holds.
 
 #### C2 — The recorded-agent scenario
-- Scope: `clients/agent/tests/test_play_sit_mcp.py` (new); the renamed-seats variant built in the test from
+- Scope: `clients/agent/tests/test_play_sit_mcp.py` (new); the renamed-sit-points variant built in the test from
   a posture world, as `test_play_station_mcp.py` builds its generated world.
-- [ ] Implementation: SD-d-7 steps 1–7 and adversaries (a), (b).
-- [ ] Validation: CI's `real_server` job on the exact head; AC-d-7, AC-d-8; AC-d-9 by `git diff --stat
-  origin/main -- clients/agent/src/mineworld_agent/mcp_server.py clients/agent/src/mineworld_agent/player.py`
-  empty.
-- [ ] Review: the script holds no world, place or key; every oracle is a server answer.
+- [x] Implementation: SD-d-7 steps 1–7 and adversaries (a), (b), in `test_play_sit_mcp.py`, over every world under
+  `worlds/` whose `systems:` names `posture` (today Lakeside, Market Town, Social Café) and the renamed-sit-points variant
+  of the first (Lakeside). Two MCP sessions (D-d2-5); the dated rule's "not offered" arm is
+  `test_a_seat_with_no_offer_may_be_chosen`. Deviations D-d2-5 … D-d2-7.
+- [x] Validation: AC-d-7, AC-d-8 locally, twice, with a main-equivalent binary (E-d2-2): 6 passed both times;
+  CI's `real_server` job on the exact head is the gate (recorded at handoff). **Reopened (review, 2026-11-29):**
+  E-d2-2/E-d2-3 predate the N-2 rewrite and the merge of main. **Closed by E-d2-4:** the whole agent suite,
+  real_server included, 340 passed on ab4cc025 with a clean build of the merged head (local; remote `python`
+  deferred). AC-d-9: `git diff --stat origin/main
+  -- …/mcp_server.py …/player.py` empty (0 lines).
+- [x] Review: the script holds no world, place, person or seat key (worlds by `systems:`, sit points by
+  `here.sit_points`, people by the names the view shows, seats of a manifest by `seats:`); every oracle is a server
+  answer (an outcome, a view, `mineworld perceived`).
 
 #### C3 — Docs
-- [ ] Implementation: the agent reference pages, if generated from the models, regenerated; `ARC-147` note
-  line for the view.
-- [ ] Validation: the reference-page tests (`test_reference_pages.py`, `test_markdown_reference.py`) pass.
-- [ ] Review: the words match the view's field names.
+- [x] Implementation: `docs/reference/agent-tools.{json,md}` regenerated in C1 (the generated pages); a dated
+  note on `ARC-147` for the view and the scenario.
+- [x] Validation: `test_reference_pages.py`, `test_markdown_reference.py`, `test_cli.py` pass (inside E-d2-1's 308);
+  `check_decision_ids.py`, `check_doc_headings.py` PASS.
+- [x] Review: the note's words match the field names (`MeLine.seated`, `PersonLine.seated`, `Here.sit_points`,
+  `OfferLine.sit_point`, `PageRef(list="sit_points")`).
 
 ## 9. Test ownership
 
@@ -841,6 +870,120 @@ worlds are re-recorded here. Local, Darwin/arm64, each heavy job through `cast-s
   `python3 -I scripts/check_decision_ids.py` (257 ids, index current) PASS.
 - [x] Review: the notes state the measured baseline and after numbers from this ledger; the README stays
   orientation-only and links the record.
+
+### S34-d2 (branch `mvp0/pr-s34d2`, base `origin/main @ 73e0f91a`, #579)
+
+Implemented by the coordinator's dispatch of 2026-11-29 ("Take #1 yourself: implement S34-d2") in a fresh
+worktree. Handoff: [`handoff-s34d2.md`](handoff-s34d2.md). S34-c2 (#553) has merged, so Lakeside is a posture world
+and joins the scenario by discovery (Q-S34d-3).
+
+**Deviations (bounded, recorded per working rules §15).**
+
+- **D-d2-1. `Here.sit_points` (first written `Here.seats`, D-d2-8) is a paged list.** SD-d-5 says "a list". S34-c3 (frozen, Q-S34c3-2) raises the cap to 512
+  points per place, and `sit-points` stays disclosed whole (I-c3-7); a station hall's ~340 seats are about 40 KiB,
+  over the view's 8 KiB cap. So the sit points page like every other list (step-27 §5.10): `ListName` gains
+  `"sit_points"`, `Caps.sit_points = 24`, and a change of seats answers a whole view (as the paged lists of `me` do). It adds one value
+  to `observe`'s `page.list` and changes no tool or act kind (I-d-3 holds).
+- **D-d2-2. `words` is `WorldText` (kind `label`), not a bare string.** A seat's group is world-authored text;
+  `test_world_text.py` requires every such string to be `WorldText`.
+- **D-d2-3. The packaged guide chapter copy.** `clients/agent/.../resources/play-as-an-agent.md` differed from
+  `docs/guide/14-play-as-an-agent.md` on `origin/main @ 73e0f91a` (c77fa76c re-recorded the chapter without copying
+  it), so `test_reference_pages.py::test_the_packaged_chapter_is_the_chapter` and
+  `test_mcp_resources.py::test_the_guide_resource_is_chapter_14` fail on main. Copied again in its own commit; it
+  is not this PR's behaviour, it keeps the PR's `python` layer green.
+- **D-d2-5. The second seat is a second MCP session, not a plain client "over HTTP".** Step 5 asks that a second
+  seat see `PersonLine.seated` for the agent; that line is the agent view's, so the second seat reads it through
+  the same adapter (its own grant and handle). It must also find the agent's place, and only the view's names can
+  say where the agent is without a key: it explores exits until a person with the agent's name is listed.
+- **D-d2-6. Adversary (b)'s answer is the adapter's `refused`, with the server's `target_unavailable` in the
+  view.** Posture checks reach before occupancy (`sit_verdict`, audit 2), so the agent first walks to the taken
+  seat; there its `sit` offer is refused `target_unavailable`. `attempt` on an offer shown unavailable is refused
+  by the adapter before any request (`offers.attempt`, `player.py`, which AC-d-9 keeps unchanged), so the act's
+  outcome is `refused` and the server's verdict is read from the offer. The agent is not moved and not seated.
+  **Amended after review (2026-11-29):** the act's code is asserted (`not_offered`), and the server path is
+  exercised over the wire too: a plain client on a third seat sends `sit` straight to the server, past every
+  offer check, for the taken sit point and for a key no place discloses; the server rejects both (for the taken
+  point any rejection, since the third seat stands wherever the world put it: `no_supported_interaction` in
+  another place, `busy` while walking, `too_far_away`, or `target_unavailable`; for the unknown key
+  `no_supported_interaction`). The adapter's check stays a convenience; the server is the authority
+  (`server_refuses` in `test_play_sit_mcp.py`).
+  **Amended after the second review (N-2, 2026-11-29):** the occupancy verdict is now asserted in every world.
+  The agent first walks to a sit point it chose with a neighbour within 750 mm (posture's default reach); the
+  second seat takes that neighbour; the agent, standing at its own point, must then see the neighbour's offer
+  refused `target_unavailable`, and `attempt` on it is refused `not_offered` with the agent unmoved. The earlier
+  walk "beside" the taken point, with its silent `too_far_away` fallback, is gone.
+- **D-d2-7. The scenario re-chooses when a seat is taken while it walks** (at most 5 choices). Residents act
+  (`--town`); in the renamed Lakeside run a resident took the chosen bakery chair before the agent arrived
+  (`target_unavailable`). Choosing again by the same rule (which skips that seat) is what the rule says an agent
+  does; failing would make the test depend on residents' timing.
+- **D-d2-8. Sit-point terms, not "seat" (review F1, coordinator's ruling).** The public agent schema uses the
+  glossary's term: `Here.sit_points`, `SitPointLine`, `OfferLine.sit_point`, `PageRef(list="sit_points")`,
+  `Caps.sit_points`; recorded as a correction under SD-d-5. `docs/reference/agent-tools.{json,md}` regenerated.
+  The schema's other `seat`s (`join.seat`, the `seats` tool, `SeatLost`) are the player's seat, as §6.4 says.
+- **Known debt (review N-4, recorded, not new structure).** `disclosed.py` grows from 734 to about 800 lines with
+  posture's three reads, at the ~800-line strong-warning threshold; `models.py` (≈1 730) and `view.py` (≈775)
+  were already past their triggers and grow additively. The growth is in the owning module (each pack's reads
+  live in `disclosed.py`). First candidate to move out: the posture reads, into a `disclosed/` package by pack.
+  N-5 (no measured bound on the unpaged part of a page, which PDN #588 grows) and N-7 (`words` derived from the
+  group key until posture or PDN discloses an authored label) are recorded as follow-ups; N-6 is done (one
+  sit-point key pattern, `SIT_POINT_PATTERN`, and one manifest-list reader, `manifest_list`).
+- **D-d2-9. One addition to an MCP tool's input schema (review F4):** `observe`'s `page.list` (and the
+  `PageRef` every result carries) gains the value `"sit_points"`. No tool, act kind or argument is added or
+  removed (I-d-3); it is named for the merge review.
+- **D-d2-4. The view tests are in a new file**, `tests/test_sit_points_view.py` (first `test_seats_view.py`), beside `test_needs_view.py` and
+  `test_notices_view.py`, rather than in `test_view.py`, whose fixtures are Market Town's (no sit points recorded).
+
+**Validation.**
+
+```text
+E-d2-1  C1, working tree on 73e0f91a (not yet committed), macOS, Python 3.14 (uv --locked)
+  uv run --locked ruff check clients/agent; ruff format --check; pyright clients/agent   PASS (0 errors)
+  uv run --locked pytest clients/agent/tests/test_seats_view.py                          PASS 11 passed
+  MINEWORLD_BIN=<recording binary> uv run --locked pytest clients/agent -m "not real_server"
+                                                                                         PASS 308 passed, 1 skipped
+  mutations X-d-5, X-d-6: each RED as named in C1's validation, reverted (cmp equal), GREEN
+  fixtures: recorded 2026-11-29 by fixtures/record_seats.py (now record_sit_points.py); provenance and hashes in fixtures/SOURCE.md
+
+E-d2-2  C2, working tree on 14c107ef, macOS; MINEWORLD_BIN = the recording binary (server/systems/worlds
+        identical to origin/main @ 73e0f91a; its cognition/ carries S34-d1's uncommitted changes, which only
+        steer residents under --town)
+  uv run --locked pytest clients/agent/tests/test_play_sit_mcp.py                         PASS 6 passed, 104.2 s
+  (again)                                                                                  PASS 6 passed, 103.9 s
+  worlds: lakeside, market-town, social-cafe, renamed-sit-points (of lakeside); plus the discovery and "not offered"
+  arms. Earlier attempts, recorded: (1) adversary (b) asserted target_unavailable from afar -> FAIL, the verdict
+  was too_far_away (reach is checked first): fixed by walking to the taken seat (D-d2-6); (2) Market Town's sit
+  offers were past the first page of offers -> the script now joins every page of offers and seats; (3) the
+  renamed Lakeside run found its chosen chair taken on arrival -> re-choose (D-d2-7).
+  AC-d-9: git diff --stat origin/main -- mcp_server.py player.py                           PASS (empty)
+  CI real_server on the exact head: SKIPPED by the PR profile (impact selection, deferred); see E-d2-3
+
+E-d2-3  review fixes (sit-point terms, server refusal, worst case), macOS, a CLEAN debug build of this head
+        (cargo build -p mineworld-cli at 9628971f into _targets/s34d2; no uncommitted change anywhere;
+        server/systems/cognition identical to origin/main @ 73e0f91a)
+  MINEWORLD_BIN=<clean> uv run --locked pytest clients/agent  (every test, real_server included)
+      on 9628971f: 337 passed, 1 skipped, 1 FAILED (Lakeside: the third seat stood in another place, so the
+      server answered no_supported_interaction for the taken key, a rejection the test had not listed)
+  then, with the test fixed (any server rejection; "busy" when the third seat is walking; the approach to the
+  taken point tries spots 500 mm beside it, since a walk onto an occupied point is refused precondition_failed
+  by bodies, and falls back to the distance verdict when furniture leaves no spot within reach):
+  test_play_sit_mcp.py + test_sit_points_view.py                                            PASS 18 passed, twice
+  worst case (512 sit points, 512 sit offers, 30 more people): 45 pages, largest 8 161 of 8 192 bytes
+  ruff, ruff format, pyright (strict)                                                       PASS
+
+E-d2-4  after review N-1/N-2 and the merge of origin/main @ 0bd0f0d7 (f412ae2c), macOS; MINEWORLD_BIN = a clean
+        debug build of f412ae2c (cargo build -p mineworld-cli --bin mineworld into _targets/s34d2); the later
+        commits change only Python and docs, so the binary is this head's
+  MINEWORLD_BIN=<clean> uv run --locked pytest clients/agent   (every test, real_server included)
+      on bdea1347: 338 passed, 1 skipped, 2 FAILED, twice (lakeside and its renamed variant): the second seat did
+      not find the agent, which residents had nudged 740 mm from its arrival spot (gave-way) in the bakery; the
+      sit scenario alone passed 6 of 6 on the same head. Fixed in ab4cc025 (the agent's newest position is read
+      when the second seat looks). Market Town's earlier failure on the pre-merge binary had the same shape.
+      on ab4cc025:                                                                         PASS 340 passed, 1 skipped
+      log: /Users/yuema137/mineworld-worktrees/_scratch/s34d2-rs-final.log
+  test_play_sit_mcp.py -k market-town (diagnostic run)                                     PASS 1
+  ruff, ruff format, pyright (strict) on clients/agent                                     PASS
+  Remote CI: the `python` job is deferred on this PR (ARC-154); not run remotely.
+```
 
 ## 14. Operator questions (each with a recommended answer)
 
