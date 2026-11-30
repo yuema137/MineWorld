@@ -182,7 +182,7 @@ def _fill(choice: SocialChoice, fillables: tuple[Fillable, ...]) -> Fill | Conte
 def _recalls(recalls: list[JsonValue], memory: MemorySection) -> tuple[str, ...] | ContentFailure:
     """The recalls as `[#N]` tokens, or the first failure: a shape other than `{"memory": N}` with N a whole
     number (`malformed_recall`), or an N that was not shown (`forged_recall`)."""
-    ranges = memory.citations()
+    ranges = memory.citations(for_model=True)
     tokens: list[str] = []
     for recall in recalls:
         memory_id = recall.get("memory") if isinstance(recall, dict) and len(recall) == 1 else None

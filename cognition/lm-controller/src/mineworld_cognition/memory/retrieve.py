@@ -75,6 +75,8 @@ BUDGETS: dict[SectionLevel, Budget] = {
 person scope's defaults (`memory.scopes.person`), which a world may only shrink."""
 LEVELS: tuple[SectionLevel, ...] = tuple(BUDGETS)
 """The person scope's sections in render order; equal to `memory.scopes.interface.PERSON_SECTIONS`."""
+UNCITED: frozenset[str] = frozenset({"L3"})
+"""Sections rendered without citation tokens (DM-20261128-4 A5): "People I know"."""
 WITH_FIRST = 2
 """How many of the first exchanges with the speaker the `with` section shows before the newest."""
 
@@ -101,24 +103,36 @@ class MemorySection(CognitionModel):
     """The stack's other sections, in render order, after the person scope's five (F-S28c-2). Empty under the
     default stack, so a logged section parses and renders as before."""
 
-    def render(self) -> str:
+    def render(self, *, for_model: bool = False) -> str:
         """One header per non-empty section, one line per entry: the person scope's five in `BUDGETS`'
-        order, then each of `sections`; at most 6 000 bytes."""
+        order, then each of `sections`; at most 6 000 bytes. `for_model` (the consult prompt) shows the `UNCITED`
+        sections without their tokens (DM-20261128-4 A5, operator 2026-11-29: the model cited the line about a
+        person instead of the dialogue lines holding the facts); every other reader sees every token."""
         out: list[str] = []
         for level in BUDGETS:
-            self._render(out, level, header(level, self.speaker))
+            self._render(out, level, header(level, self.speaker), for_model)
         for heading in self.sections:
-            self._render(out, heading.key, heading.header)
+            self._render(out, heading.key, heading.header, for_model)
         return "".join(out)
 
-    def _render(self, out: list[str], key: str, heading: str) -> None:
-        mine = [line.render() for line in self.lines if line.level == key]
+    def _render(self, out: list[str], key: str, heading: str, for_model: bool) -> None:
+        mine = [
+            line.text if for_model and line.level in UNCITED else line.render()
+            for line in self.lines
+            if line.level == key
+        ]
         if mine:
             out.append(heading + "\n" + "".join(t + "\n" for t in mine))
 
-    def citations(self) -> tuple[EventRange, ...]:
-        """Every range any line cites, sorted: what a decision's `recalls` may name (P6)."""
-        ranges = {(r.first, r.last): r for line in self.lines for r in line.citation.ranges}
+    def citations(self, *, for_model: bool = False) -> tuple[EventRange, ...]:
+        """Every range any line cites, sorted. `for_model`: only what the consult prompt shows a token for, which
+        is what a decision's `recalls` may name (P6; DM-20261128-4 A5)."""
+        ranges = {
+            (r.first, r.last): r
+            for line in self.lines
+            if not (for_model and line.level in UNCITED)
+            for r in line.citation.ranges
+        }
         return tuple(sorted(ranges.values(), key=lambda r: (event_key(r.first), event_key(r.last))))
 
 

@@ -251,3 +251,25 @@ def test_a_replan_note_carries_the_refusal_into_the_next_request() -> None:
     assert request.messages[-1].text == (
         "The world refused your choice: not_offered. Choose again from what is listed."
     )
+
+
+def test_the_model_sees_no_token_on_a_line_about_a_person_and_may_not_cite_one() -> None:
+    """DM-20261128-4 A5 (operator 2026-11-29, ruling 6A; red team gate 3): Alice cited her "People I know" line about
+    Vera instead of the dialogue lines that held the facts. In the consult prompt those lines carry no token, so their
+    ids are not citable there (a recall of one is `forged_recall`); every other reader still sees every token."""
+    person = SectionLine(level="L3", text="Bob: met on day 1", citation=Citation.of(EventId("19")))
+    said = SectionLine(
+        level="with", text="Bob said to me: «the oven is on»", citation=Citation.of(EventId("308"))
+    )
+    memory = MemorySection(lines=(person, said), speaker="Bob")
+    shown = memory.render(for_model=True)
+    assert "Bob: met on day 1\n" in shown and "[#19]" not in shown and "[#308]" in shown
+    assert "[#19]" in memory.render(), "the inspector and the logs keep every token"
+    situation = _situation()
+
+    def cites(n: int) -> SocialChoice:
+        return _choice(_answer(act="say", to="Bob", words="It is.", recalls=[{"memory": n}]))
+
+    refused = validate(cites(19), situation, memory)
+    assert isinstance(refused, ContentFailure) and refused.reason == "forged_recall"
+    assert isinstance(validate(cites(308), situation, memory), Say)

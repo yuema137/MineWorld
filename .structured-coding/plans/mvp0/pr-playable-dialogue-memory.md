@@ -1114,3 +1114,67 @@ presented as current — holds; (e) **FAILS**: both sources (#308 code line, #49
 cited `[#19]` and `[#618]` (shown, valid ids, but not the two sources); (f) turns 1 and 3 relevant — holds. All must
 hold, so the classification is **FAIL on (e) only**: the words carried the corrected memory after a restart, the
 citations did not point at the lines used. No rerun.
+
+**Corrections to §11.6 (red-team ruling `_reviews/dialogue-565-gate3.md`, 2026-11-29). Check 2 NOT MET.**
+
+- *Calls.* The ledger counted 7 = 5 acted + 2 preempted consults (`preempted_consults 1` in each phase; "no preemption
+  needed" above is wrong). In addition, at the phase-1 stop a consult (most likely on Bob's "Nice to see you.", #584)
+  survived the stop: `Pending.unless_preempted` did not pass the cancellation to its inner task, the started backend
+  call ran on and its charge raised on the closed ledger (`Task exception was never retrieved … sqlite3.ProgrammingError`
+  in the run log). The model-call starts were therefore most likely **1 warm-up + 8 = 9, over the Q-D3 cap of 8**; the
+  harness's "the call cap held" read only the ledger. Fixed afterwards (below); the gate result is not re-scored by it.
+- *(f) numbering.* §6 turn 3 is the question (harness turn 2), not the correction; both turn 1 and the question got
+  relevant replies, so (f) holds as stated, on the right turns.
+- *Example id.* §11 A2 specified the prompt example as `{"memory": 338}`; the implementation used `[#12]` /
+  `{"memory": 12}` (unrecorded deviation). Both are real ids; 12 lay inside the shown episode range `[#9-75]` in every
+  gate prompt and was copied by the model (red team §2). Superseded by the draft amendment §11.7.
+- *(e) cause (red team §2):* the two cited ids `[#19, #618]` are the tokens of the "People I know" line for Vera, not
+  the dialogue lines holding the facts; prompt attractors (a real example id; citable ids on people lines) plus a 4B
+  model at temperature 0.7.
+
+**Fix (HIGH, bounded): a stop cancels the in-flight consult.** `Pending.unless_preempted` now catches its own
+cancellation, cancels and awaits the inner consult, and re-raises (D-P6-43 holds again). Regression
+`test_a_stop_during_an_in_flight_consult_cancels_it_and_charges_its_started_call` (`test_budget.py`): the stop is
+re-raised, the consult ends with it, the started call is charged once, nothing is held; mutation (no inner cancel)
+caught.
+
+### 11.7 Prompt amendment A5 (operator-approved 2026-11-29, ruling 6A; applied, awaiting red-team review)
+
+Proposed by the red team (§6 option 1). **Operator ruling 2026-11-29, relayed by the coordinator: option 6A** — land the shutdown fix, run the scripted dry run 8×, apply this amendment; rubric and caps unchanged; one live rerun with local qwen3.5:4b only after the red team passes the amendment.
+
+1. **Example without a real id.** The rule's example becomes `{"memory": N}` with the text "N is the number in the
+   token of the line you rely on", and the JSON example uses a placeholder that cannot be a shown id and does not
+   parse as one (e.g. `"recalls": [{"memory": <number from a [#N] you rely on>}]` shown as text, never as a valid
+   object). The validator is unchanged (strict).
+2. **No citable ids on "People I know" lines.** Those lines keep the person's label and what is known ("met on day 1"),
+   but lose their `[#…]` tokens in the render; only dialogue/episode lines carry citable tokens. (Range citations of the
+   person scope stay internal for retrieval; only the rendered token is dropped.)
+3. **One explicit rule.** "When you state what someone told you, cite the [#N] of the lines under 'What <person> and I
+   said to each other before' that hold those facts — not the line about the person."
+4. Unchanged: rubric (a)–(f), Q-D3 caps, temperature, model, the real-prompt warm-up, one run under its own approval.
+
+Expected effect, stated honestly: removes the two observed attractors (6 of 10 acted answers across gates 2–3 cited 12 or
+19); a single run at temperature 0.7 with a 4B model remains weak evidence either way.
+
+**A5 implementation.** (1) `prompt.py`: the citation rule explains `{"memory": N}` from "the token [#N] at the end of
+a memory line you rely on" (range `[#A-B]` → any N in it); the JSON example's recalls are the non-JSON placeholder
+`[<{"memory": N} for each line you rely on>]` (no real id; the A2 `12`/`338` deviation is closed). (2)
+`MemorySection.render(for_model=True)` (the consult prompt only) shows `UNCITED = {"L3"}` ("People I know") lines without
+tokens; `citations(for_model=True)` (the validator) offers none of their ranges, so citing one is `forged_recall`; every
+other reader (inspector, logs, goldens) is unchanged. (3) New rule: "When you say what someone told you, cite the [#N]
+of the lines under "What <that person> and I said to each other before" that hold those facts, not a line about the
+person." Rubric (a)–(f), Q-D3 caps, model, temperature and the real-prompt warm-up unchanged.
+
+**Also on this branch:** cherry-pick of `e2c7cb0c` (trial lane, `fix/openai-max-completion-tokens`): `output_limit`
+backend field; the `openai` preset sends `max_completion_tokens`, `anthropic` refuses it; tests and docs — for the
+standalone gpt-5.6-luna trial (option (a); the supervised loopback rule stays frozen).
+
+**Validation (A5 + cherry-pick, macOS, $0).** Scripted dry run on the shutdown-fix head `30a802a8`: **8/8 PASS**, full
+logs kept (`_scratch/dialogue-b/flake/run1-8.log`), no orphan-consult error, so the earlier 1-in-4 failure is
+consistent with the stop race (its own log was lost; cause not proven). Cognition suite before the re-record: 768
+passed, the 2 Milestone D replay tests failing as expected (prompt changed); Milestone D cassette and decision log
+re-recorded with the scripted stub (no model), price-clerk cassette re-recorded (`PRICE_REPORTER_RECORD=1`), prompt
+goldens regenerated and diff-reviewed; targeted suites (replays, choice incl. the new
+`test_the_model_sees_no_token_on_a_line_about_a_person_and_may_not_cite_one`, attributes, openai adapter, config,
+reference, provider scan, model/key, budget, seat, parts, retrieve, home goldens, inspect) 159+10 PASS; correction
+scenario PASS; gate dry run PASS with (a)(c)(e) holding; Milestone D PASS; ruff, strict pyright clean.
