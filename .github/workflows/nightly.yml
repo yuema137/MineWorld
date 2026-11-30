@@ -759,8 +759,12 @@ jobs:
   # --------------------------------------------------------------------------------------- repeat
   # The unchanged default suite sampled twice more on this commit (flakes, §3.5). History-reading tests
   # need the full history (ARC-35), as `test` has it.
-  repeat-linux:
-    name: repeat-linux
+  # Every OS samples the suite as shards of ARC-110's partition (ARC-149 item 7, ARC-110 note of 2026-11-30):
+  # one sample took 5447 s on Linux, 5517 s on macOS and 8702 s on Windows (nightly 46296821527), so two
+  # samples no longer fit one 120-minute job anywhere. Each shard builds and samples its own targets twice;
+  # the report joins an OS's shards by sample name, so the flake verdict is per OS as before.
+  repeat-linux-1:
+    name: repeat-linux-1
     needs: gate
     if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',repeat,')
     runs-on: ubuntu-24.04
@@ -773,20 +777,75 @@ jobs:
       - uses: ./.github/actions/layer
         with:
           layer: core-repeat
+          shard: 1/3
       - name: Verdict
         if: always()
         env:
           STATUS: ${{ job.status }}
-        run: python3 scripts/ci_nightly.py verdict --job repeat-linux --outcome "$STATUS" --layer core-repeat
+        run: python3 scripts/ci_nightly.py verdict --job repeat-linux-1 --outcome "$STATUS" --layer core-repeat
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: nightly-repeat-linux
+          name: nightly-repeat-linux-1
           path: artifacts/nightly/
           if-no-files-found: warn
 
-  repeat-mac:
-    name: repeat-mac
+  repeat-linux-2:
+    name: repeat-linux-2
+    needs: gate
+    if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',repeat,')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/layer
+        with:
+          layer: core-repeat
+          shard: 2/3
+      - name: Verdict
+        if: always()
+        env:
+          STATUS: ${{ job.status }}
+        run: python3 scripts/ci_nightly.py verdict --job repeat-linux-2 --outcome "$STATUS" --layer core-repeat
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-repeat-linux-2
+          path: artifacts/nightly/
+          if-no-files-found: warn
+
+  repeat-linux-3:
+    name: repeat-linux-3
+    needs: gate
+    if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',repeat,')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/layer
+        with:
+          layer: core-repeat
+          shard: 3/3
+      - name: Verdict
+        if: always()
+        env:
+          STATUS: ${{ job.status }}
+        run: python3 scripts/ci_nightly.py verdict --job repeat-linux-3 --outcome "$STATUS" --layer core-repeat
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-repeat-linux-3
+          path: artifacts/nightly/
+          if-no-files-found: warn
+
+  repeat-mac-1:
+    name: repeat-mac-1
     needs: gate
     if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',repeat,')
     runs-on: macos-26
@@ -799,21 +858,73 @@ jobs:
       - uses: ./.github/actions/native
         with:
           layer: core-repeat
+          shard: 1/3
       - name: Verdict
         if: always()
         env:
           STATUS: ${{ job.status }}
-        run: python3 scripts/ci_nightly.py verdict --job repeat-mac --outcome "$STATUS" --layer core-repeat
+        run: python3 scripts/ci_nightly.py verdict --job repeat-mac-1 --outcome "$STATUS" --layer core-repeat
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: nightly-repeat-mac
+          name: nightly-repeat-mac-1
           path: artifacts/nightly/
           if-no-files-found: warn
 
-  # Windows samples the suite as two shards of ARC-110's partition (ARC-149): both samples unsharded took
-  # 107 and 115 min of the 120 (nightlies 39007080793, 38919486641). Each shard builds and samples its own
-  # targets twice; the report joins the shards' samples by name, so the flake verdict is per OS as before.
+  repeat-mac-2:
+    name: repeat-mac-2
+    needs: gate
+    if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',repeat,')
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/native
+        with:
+          layer: core-repeat
+          shard: 2/3
+      - name: Verdict
+        if: always()
+        env:
+          STATUS: ${{ job.status }}
+        run: python3 scripts/ci_nightly.py verdict --job repeat-mac-2 --outcome "$STATUS" --layer core-repeat
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-repeat-mac-2
+          path: artifacts/nightly/
+          if-no-files-found: warn
+
+  repeat-mac-3:
+    name: repeat-mac-3
+    needs: gate
+    if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',repeat,')
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/native
+        with:
+          layer: core-repeat
+          shard: 3/3
+      - name: Verdict
+        if: always()
+        env:
+          STATUS: ${{ job.status }}
+        run: python3 scripts/ci_nightly.py verdict --job repeat-mac-3 --outcome "$STATUS" --layer core-repeat
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-repeat-mac-3
+          path: artifacts/nightly/
+          if-no-files-found: warn
+
   repeat-windows-1:
     name: repeat-windows-1
     needs: gate
@@ -828,7 +939,7 @@ jobs:
       - uses: ./.github/actions/native
         with:
           layer: core-repeat
-          shard: 1/2
+          shard: 1/5
       - name: Verdict
         if: always()
         shell: bash
@@ -856,7 +967,7 @@ jobs:
       - uses: ./.github/actions/native
         with:
           layer: core-repeat
-          shard: 2/2
+          shard: 2/5
       - name: Verdict
         if: always()
         shell: bash
@@ -867,6 +978,90 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nightly-repeat-windows-2
+          path: artifacts/nightly/
+          if-no-files-found: warn
+
+  repeat-windows-3:
+    name: repeat-windows-3
+    needs: gate
+    if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',repeat,')
+    runs-on: windows-2025
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/native
+        with:
+          layer: core-repeat
+          shard: 3/5
+      - name: Verdict
+        if: always()
+        shell: bash
+        env:
+          STATUS: ${{ job.status }}
+        run: python scripts/ci_nightly.py verdict --job repeat-windows-3 --outcome "$STATUS" --layer core-repeat
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-repeat-windows-3
+          path: artifacts/nightly/
+          if-no-files-found: warn
+
+  repeat-windows-4:
+    name: repeat-windows-4
+    needs: gate
+    if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',repeat,')
+    runs-on: windows-2025
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/native
+        with:
+          layer: core-repeat
+          shard: 4/5
+      - name: Verdict
+        if: always()
+        shell: bash
+        env:
+          STATUS: ${{ job.status }}
+        run: python scripts/ci_nightly.py verdict --job repeat-windows-4 --outcome "$STATUS" --layer core-repeat
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-repeat-windows-4
+          path: artifacts/nightly/
+          if-no-files-found: warn
+
+  repeat-windows-5:
+    name: repeat-windows-5
+    needs: gate
+    if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',repeat,')
+    runs-on: windows-2025
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/native
+        with:
+          layer: core-repeat
+          shard: 5/5
+      - name: Verdict
+        if: always()
+        shell: bash
+        env:
+          STATUS: ${{ job.status }}
+        run: python scripts/ci_nightly.py verdict --job repeat-windows-5 --outcome "$STATUS" --layer core-repeat
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-repeat-windows-5
           path: artifacts/nightly/
           if-no-files-found: warn
 
@@ -891,10 +1086,17 @@ jobs:
       - clients-windows
       - farfield-windows
       - speech-linux
-      - repeat-linux
-      - repeat-mac
+      - repeat-linux-1
+      - repeat-linux-2
+      - repeat-linux-3
+      - repeat-mac-1
+      - repeat-mac-2
+      - repeat-mac-3
       - repeat-windows-1
       - repeat-windows-2
+      - repeat-windows-3
+      - repeat-windows-4
+      - repeat-windows-5
       - memory-scale-linux
       - memory-scale-mac
       - memory-scale-windows
