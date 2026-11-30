@@ -974,56 +974,94 @@ def test_a_greeting_nobody_can_hear_waits_and_is_offered_when_the_person_comes_w
     run(scenario())
 
 
+def _talk_to_at(at: int, *people: EntityId) -> Observation:
+    return Observation.model_validate(
+        {
+            "observer": "1",
+            "at": at,
+            "self_location": None,
+            "entities": [],
+            "relations": [],
+            "events": [],
+            "affordances": [
+                {
+                    "action_type": "talk",
+                    "target": person,
+                    "available": True,
+                    "unavailable_reason": None,
+                    "requirement": {
+                        "place": "any",
+                        "within_range": None,
+                        "requires_line_of_access": False,
+                        "requires_target_available": True,
+                    },
+                }
+                for person in people
+            ],
+        }
+    )
+
+
 def test_a_person_already_in_reach_who_shifts_is_not_greeted_but_one_who_comes_in_is() -> None:
     """§11.17, the sixth gate: after the restart Vera stood at the counter, in reach, and a 60 mm shift was disclosed
-    as `arrived`; a fresh process greeted her and the ledger refused the call. An arrival of someone the last
-    observation already let me talk to is a step within reach, not someone coming in; someone out of reach who
-    then comes in is still greeted."""
+    as `arrived`; a fresh process greeted her and the ledger refused the call. An arrival of someone an observation
+    from before the arrival already let me talk to is a step within reach, not someone coming in; someone out of
+    reach who then comes in is still greeted."""
     from mineworld_cognition.controller.triggers import Greetings, Pending
 
     vera, bob = EntityId("20"), EntityId("7")
-
-    def talk_to(*people: EntityId) -> Observation:
-        return Observation.model_validate(
-            {
-                "observer": "1",
-                "at": 100,
-                "self_location": None,
-                "entities": [],
-                "relations": [],
-                "events": [],
-                "affordances": [
-                    {
-                        "action_type": "talk",
-                        "target": person,
-                        "available": True,
-                        "unavailable_reason": None,
-                        "requirement": {
-                            "place": "any",
-                            "within_range": None,
-                            "requires_line_of_access": False,
-                            "requires_target_available": True,
-                        },
-                    }
-                    for person in people
-                ],
-            }
-        )
-
     greetings, pending = Greetings(), Pending()
-    greetings.offer(talk_to(vera), pending, 1.0)
-    greetings.arrived(Trigger(event=EventId("648"), kind="arrived", speaker=vera, words=""), 100)
-    greetings.offer(talk_to(vera), pending, 2.0)
+    greetings.offer(_talk_to_at(100, vera), pending, 1.0)
+    greetings.arrived(Trigger(event=EventId("648"), kind="arrived", speaker=vera, words=""), 150)
+    greetings.offer(_talk_to_at(160, vera), pending, 2.0)
     assert vera not in greetings.greeted, "a shift within reach is no arrival"
     bob_came = Trigger(event=EventId("650"), kind="arrived", speaker=bob, words="")
-    greetings.arrived(bob_came, 100)
-    greetings.offer(talk_to(vera, bob), pending, 3.0)
-    assert greetings.greeted == {bob: 100}, "someone who comes into reach is greeted"
+    greetings.arrived(bob_came, 170)
+    greetings.offer(_talk_to_at(180, vera, bob), pending, 3.0)
+    assert greetings.greeted == {bob: 180}, "someone who comes into reach is greeted"
 
     async def take() -> Trigger:
         return (await asyncio.wait_for(pending.take(), 0.5)).trigger
 
     assert run(take()) == bob_came
+
+
+def test_the_red_team_greeting_order_probe() -> None:
+    """Red team 565-g7 probe (`_scratch/rt/probe565/greet_order.py`), its three cases as tests:
+
+    A: a real arrival whose observation (showing her in reach) is handled before its `arrived` fact is greeted. Only
+    an observation from before the arrival instant proves she was already in reach (`Greetings._reach_at`).
+    C: she leaves (an observation shows her away), then returns: greeted.
+    B: in reach at 100, `arrived` at 200, in reach again, with no observation and no fact showing her away. This is
+    the same shape as the sixth gate's 60 mm shift (in reach, an `arrived`, in reach), so with this information it is
+    not greeted: the red team classed it LOW ("arguably fine, she never visibly left"). Greeting it would greet the
+    shift again (§11.17)."""
+    from mineworld_cognition.controller.triggers import Greetings, Pending
+
+    vera = EntityId("20")
+
+    def arrival(event: str) -> Trigger:
+        return Trigger(event=EventId(event), kind="arrived", speaker=vera, words="")
+
+    a, pending = Greetings(), Pending()
+    a.offer(_talk_to_at(100), pending, 1.0)
+    a.offer(_talk_to_at(100, vera), pending, 2.0)
+    a.arrived(arrival("700"), 100)
+    a.offer(_talk_to_at(100, vera), pending, 3.0)
+    assert vera in a.greeted, "A: observation first, real arrival"
+
+    c = Greetings()
+    c.offer(_talk_to_at(250, vera), pending, 1.0)
+    c.offer(_talk_to_at(280), pending, 2.0)
+    c.arrived(arrival("720"), 300)
+    c.offer(_talk_to_at(300, vera), pending, 3.0)
+    assert vera in c.greeted, "C: observed leaving, then back"
+
+    b = Greetings()
+    b.offer(_talk_to_at(100, vera), pending, 1.0)
+    b.arrived(arrival("710"), 200)
+    b.offer(_talk_to_at(200, vera), pending, 2.0)
+    assert vera not in b.greeted, "B: indistinguishable from a shift within reach"
 
 
 def test_a_persons_newer_words_abandon_a_consult_their_answer_would_not_serve() -> None:

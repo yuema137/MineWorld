@@ -302,22 +302,31 @@ class Greetings:
         self.greeted: dict[EntityId, int] = {}
         self._waiting: dict[EntityId, tuple[Trigger, int]] = {}
         self._reach: set[EntityId] = set()
-        """Who the last observation let me talk to (§11.17): an `arrived` fact for one of them is a step within
-        reach, not someone coming in."""
+        """Who the last observation let me talk to (§11.17), as of `_reach_at`."""
+        self._reach_at: int | None = None
+        """The world second of that observation: only an observation from **before** an arrival proves the person
+        was already in reach (red team 565-g7 hole A: the observation of a real arrival can be handled before its
+        `arrived` fact)."""
 
     def arrived(self, trigger: Trigger, at: int) -> None:
-        """Holds the arrival until the person is in reach, unless they already were: presence discloses every
-        position change as `arrived`, and a person already within talking range who shifts, sits or is nudged has
-        not come in (§11.17; the sixth gate greeted Vera after a restart for a 60 mm shift at the counter)."""
-        if trigger.speaker is not None and trigger.speaker not in self._reach:
-            self._waiting[trigger.speaker] = (trigger, at)
+        """Holds the arrival until the person is in reach, unless an observation from before the arrival already
+        had them in reach: presence discloses every position change as `arrived`, and a person already within
+        talking range who shifts, sits or is nudged has not come in (§11.17; the sixth gate greeted Vera after a
+        restart for a 60 mm shift at the counter)."""
+        speaker = trigger.speaker
+        if speaker is None:
+            return
+        already = self._reach_at is not None and self._reach_at < at and speaker in self._reach
+        if not already:
+            self._waiting[speaker] = (trigger, at)
 
     def offer(self, observation: Observation, pending: Pending, received_at: float) -> None:
-        """Offers the waiting arrivals of the people `observation` lets me talk to now, and remembers who that is."""
+        """Offers the waiting arrivals of the people `observation` lets me talk to now, and remembers who that is
+        and when."""
         reach = talkable(observation)
         for trigger in self.in_reach(reach, observation.at):
             pending.offer(trigger, observation.at, received_at)
-        self._reach = reach
+        self._reach, self._reach_at = reach, observation.at
 
     def in_reach(self, talkable: set[EntityId], now_at: int) -> list[Trigger]:
         """The waiting arrivals of people I may talk to now, marked greeted at `now_at` and no longer waiting."""

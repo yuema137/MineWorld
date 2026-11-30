@@ -1790,3 +1790,31 @@ does not name them.
   Milestone D cassette and decision log were re-recorded with the scripted stub over loopback (no model) and the
   price-clerk cassette with `PRICE_REPORTER_RECORD=1`; the replays then PASS (6 + 1 skipped).
 - ruff, strict pyright: clean.
+
+### 11.18 Red-team check of `82ff9c0d` (`_reviews/565-g7-20261130.md`): (1), (3) PASS; (2) hole A fixed
+
+- **Hole A (MEDIUM), fixed.** `Greetings._reach` held the latest observation's talkable set. A real arrival whose
+  observation (showing the person in reach) was handled before its `arrived` fact was therefore suppressed: `seat.py`
+  offers from both the observation and the fact streams, so the order is a race. Now `Greetings` keeps `_reach_at`,
+  the observation's world second, and suppresses an arrival only when an observation from **before** the arrival
+  instant (`_reach_at < at`) already had the person in reach. An observation at or after the arrival proves nothing.
+- **The probe's three cases** (`_scratch/rt/probe565/greet_order.py`, now the test
+  `test_the_red_team_greeting_order_probe`), with the probe's output after the fix:
+  - **A** (observation first, real arrival): **greeted**.
+  - **C** (observed leaving, then back): **greeted**.
+  - **B** (in reach at 100, `arrived` at 200, in reach again, with no observation or fact showing her away):
+    **not greeted**. B has exactly the shape of the sixth gate's 60 mm shift: in reach, an `arrived`, in reach. With
+    the information the controller has, no rule can greet B and still suppress the shift. Keeping the shift
+    suppressed, as required, means B is not greeted. The red team classed B LOW ("arguably fine, since she never
+    visibly left"). Recorded as a known limit, not hidden.
+- The sixth-gate shift test now places the arrival after the observation (150 after 100), as in the real run.
+- **Mutations (`mutations18.log`): 6 killed, 1 equivalent** (the §11.17 survivor), including the new "the
+  observation's instant ignored (hole A)".
+- **Modelfile pin: for the gate only.** `qwen3.5:4b-q4_K_M-mwgate` and its Modelfile pin sampling for the live gate's
+  reproducibility. They are not a product default and not a requirement on players' installs. A player's profile
+  names whatever model it binds. At gate start the runner checks the derived tag's PARAMETERs against the Modelfile
+  (top_k 20, top_p 0.95, min_p 0, presence_penalty 1.5, repeat_penalty 1, temperature 1) and stops on any
+  mismatch. It records both the base and the derived digests in the evidence (`model.txt`).
+- **Validation (`validate18.log`):** seat, quote, retrieval, fallback, choice and replay suites, 81 passed and 1
+  skipped; Milestone D and correction scenarios PASS; gate dry runs `g13_1..4` **4/4 PASS** with (a), (c), (e)
+  holding and 0 greetings after the restart; ruff, strict pyright clean.
