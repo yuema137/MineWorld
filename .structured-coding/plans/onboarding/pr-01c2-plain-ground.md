@@ -36,14 +36,26 @@ on the diagonals.
 
 ### C1 — The disc, the ledger, the stills
 
-- [ ] Implementation: `plain_depiction.gd` `build` draws the disc (`_plain_ground`).
-- [ ] Validation:
+- [x] Implementation (commit `1368b9bd`): `plain_depiction.gd` `build` draws the disc (`_plain_ground`: a
+      96-segment fan of radius `reach_m`, wound like the far-field view's near disc, same paint, a box collider of
+      2 × `reach_m`); `GROUND_SIZE` removed.
+- [x] Validation (local macOS, slot, script `_scratch/on-c1/ground.sh`):
+  - **PASS** `client_far_field -- --ignored`, 12/12 in 712 s, on #619 (`214a45a6`) plus this patch applied
+    (`git apply`, scratch tree `_scratch/on-c1b-merge`) — the 9 existing cases and #619's 3 (log
+    `logs/ground-godot.log`). This branch alone (on main) was not run in Godot: main has no `--farfield-shots=plain`
+    and no Corner Shop far field; the patch is the same file change.
+  - Stills: before (#619's tree) and after (#619 + patch), all six runs exit 0; 15 side-by-side sheets on the
+    progress page (`visual/evidence-20261129/on-c1b/`). Lake Cuyamaca now shows south; San Diego Bay shows as the
+    band its geometry allows from a 1.66 m eye (1 km away, 18 m below); from above, the far field's foreground
+    reaches the massing ring around `bodies-yard` and the Corner Shop.
+  - CI `fast`: see the PR.
+- Frozen validation list:
   - `client_far_field` Godot cases (local, macOS, slot): every case unchanged, in particular
     `a_world_without_a_depiction_is_refused_by_name`;
   - before/after stills with `--farfield-shots=plain --sun=fixed`: `bodies-yard` (on this branch, and on its base),
     and the Corner Shop with `coast` and `lake-hills` (this change on top of #619 in a scratch merge, against #619);
   - CI `fast` (gdparse).
-- [ ] Review: the disc's radius is the far field's `reach_m`; nothing walkable lies outside it by the far-field
+- [x] Review: the disc's radius is the far field's `reach_m`; nothing walkable lies outside it by the far-field
       contract; no other depiction is touched.
 
 ## 5. Acceptance
