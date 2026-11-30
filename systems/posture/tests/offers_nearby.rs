@@ -54,6 +54,11 @@ fn leak(text: String) -> &'static str {
 }
 
 fn layout() -> Layout {
+    layout_with(&observers(), 1_500)
+}
+
+/// The hall with its 512 points, these observers, and a list setting `reach`.
+fn layout_with(observers: &[(String, i32, i32)], reach: i64) -> Layout {
     let mut place = String::from("tags: [hall]\nsit-points:\n");
     for index in 0..POINTS {
         let (x, y) = spot(index);
@@ -62,9 +67,9 @@ fn layout() -> Layout {
             key(index)
         ));
     }
-    let mut people: Vec<(&'static str, &'static str, i32, i32)> = observers()
-        .into_iter()
-        .map(|(name, x, y)| (leak(name), "hall", x, y))
+    let mut people: Vec<(&'static str, &'static str, i32, i32)> = observers
+        .iter()
+        .map(|(name, x, y)| (leak(name.clone()), "hall", *x, *y))
         .collect();
     people.sort();
     Layout {
@@ -73,7 +78,7 @@ fn layout() -> Layout {
         people: Box::leak(people.into_boxed_slice()),
         posture: None,
     }
-    .configured("parameters:\n  - { reach: 1500 }\n")
+    .configured(&format!("parameters:\n  - {{ reach: {reach} }}\n"))
 }
 
 fn near(x: i32, y: i32, limit: i64) -> BTreeSet<String> {
@@ -126,21 +131,60 @@ fn a_person_is_offered_exactly_the_points_within_five_metres_in_key_order() {
     }
 }
 
+/// A deterministic stream of draws (a 64-bit LCG, high bits), for the seeded observers and reaches below.
+fn draws(seed: u64) -> impl Iterator<Item = u64> {
+    std::iter::successors(Some(seed.wrapping_add(0x9E37_79B9_7F4A_7C15)), |s| {
+        Some(
+            s.wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407),
+        )
+    })
+    .skip(1)
+    .map(|s| s >> 33)
+}
+
+/// How many worlds AC-c3-4 begins, each with its own seeded `reach`, and how many observers stand in each.
+const REACH_WORLDS: u64 = 10;
+const OBSERVERS_PER_WORLD: usize = 100;
+
 #[test]
 fn no_point_dispatch_would_accept_is_left_unoffered() {
-    // AC-c3-4: with the largest reach a list may set, every point dispatch accepts is among the offers.
-    let town = Town::begin(&layout(), "offers-reach");
-    for (name, x, y) in observers() {
-        let offered: BTreeSet<String> = sit_offers(&town, &name)
-            .into_iter()
-            .map(|(k, _)| k)
+    // AC-c3-4 as frozen: 1 000 seeded observer positions over the 512-point hall and seeded `reach` values in
+    // 300 … 1 500 (one per world, set by the list); for every observer, every point it is NOT offered is sat on
+    // through dispatch, and dispatch refuses each one. Dispatch is the oracle, not this file's geometry.
+    let mut asked = 0_usize;
+    for world in 0..REACH_WORLDS {
+        let mut draw = draws(world);
+        let reach = 300 + i64::try_from(draw.next().expect("a draw") % 1_201).expect("small");
+        let observers: Vec<(String, i32, i32)> = (0..OBSERVERS_PER_WORLD)
+            .map(|n| {
+                let x = i32::try_from(draw.next().expect("a draw") % 29_401).expect("small");
+                let y = i32::try_from(draw.next().expect("a draw") % 24_601).expect("small");
+                (format!("ob-{n:03}"), x, y)
+            })
             .collect();
-        let admissible = near(x, y, REACH);
-        assert!(
-            admissible.is_subset(&offered),
-            "{name}: {admissible:?} not all offered"
+        let mut town = Town::begin(
+            &layout_with(&observers, reach),
+            &format!("offers-reach-{world}"),
         );
+        for (name, x, y) in &observers {
+            let offered: BTreeSet<String> = sit_offers(&town, name)
+                .into_iter()
+                .map(|(k, _)| k)
+                .collect();
+            for point in (0..POINTS).map(key).filter(|k| !offered.contains(k)) {
+                let (result, facts) = town.submit(2, name, sit(&point));
+                asked += 1;
+                assert!(
+                    matches!(result, ActionResult::Rejected(_)) && facts.is_empty(),
+                    "world {world} (reach {reach}): {name} at ({x}, {y}) is not offered {point}, \
+                     yet dispatch answered {result:?}"
+                );
+            }
+        }
     }
+    // Every observer was asked about the points beyond its offer radius: most of the hall.
+    assert!(asked > 400_000, "only {asked} sits were asked");
 }
 
 #[test]

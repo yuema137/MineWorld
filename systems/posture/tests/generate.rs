@@ -14,6 +14,9 @@ use support::{Layout, Town};
 
 const MARGIN: i32 = 260;
 
+/// A solid's corners: `(min, max)`.
+type Rect = ((i32, i32), (i32, i32));
+
 fn leak(text: String) -> &'static str {
     Box::leak(text.into_boxed_str())
 }
@@ -49,12 +52,7 @@ impl Bench {
 }
 
 /// A place file: a floor, the benches with their solids, extra solids, and doorways (`passages` into `yard`).
-fn place(
-    floor: (i32, i32),
-    benches: &[Bench],
-    extra: &[((i32, i32), (i32, i32))],
-    doors: &[(i32, i32)],
-) -> String {
+fn place(floor: (i32, i32), benches: &[Bench], extra: &[Rect], doors: &[(i32, i32)]) -> String {
     let mut text = String::from("tags: [hall]\n");
     if !doors.is_empty() {
         text.push_str("passages:\n");
@@ -99,16 +97,18 @@ fn place(
     text
 }
 
+const YARD: &str =
+    "tags: [yard]\nbody:\n  floor: { min: { x: 0, y: 0 }, max: { x: 3000, y: 3000 } }\n";
+
 fn town(text: String, name: &str) -> Town {
+    town_beside(text, YARD, name)
+}
+
+/// The hall, and a yard whose file is `yard` (which may hold a passage into the hall).
+fn town_beside(text: String, yard: &'static str, name: &str) -> Town {
     let layout = Layout {
         systems: vec!["presence", "movement", "bodies", "posture"],
-        places: vec![
-            ("hall", leak(text)),
-            (
-                "yard",
-                "tags: [yard]\nbody:\n  floor: { min: { x: 0, y: 0 }, max: { x: 3000, y: 3000 } }\n",
-            ),
-        ],
+        places: vec![("hall", leak(text)), ("yard", yard)],
         people: &[("watcher", "yard", 1_500, 1_500)],
         posture: None,
     };
@@ -230,7 +230,13 @@ fn a_seat_that_cannot_stand_is_dropped_and_named_never_moved() {
     let dropped: Vec<(String, usize, String)> = found
         .dropped
         .iter()
-        .map(|d| (d.furnishing.clone(), d.seat, d.reason.to_string()))
+        .map(|d| {
+            (
+                d.furnishing.as_str().to_owned(),
+                d.seat,
+                d.reason.to_string(),
+            )
+        })
         .collect();
     let has = |furnishing: &str, seat: usize, reason: &dyn Fn(&str) -> bool| {
         dropped
@@ -242,7 +248,7 @@ fn a_seat_that_cannot_stand_is_dropped_and_named_never_moved() {
         "{dropped:?}"
     );
     assert!(
-        has("blocked", 3, &|r| r.starts_with("on-doorway")),
+        has("blocked", 3, &|r| r == "on-doorway to yard"),
         "{dropped:?}"
     );
     assert!(
@@ -253,8 +259,54 @@ fn a_seat_that_cannot_stand_is_dropped_and_named_never_moved() {
         has("turned", 0, &|r| r == "not axis-aligned"),
         "{dropped:?}"
     );
-    assert_eq!(found.not_seats, vec!["table-kind".to_owned()]);
+    assert_eq!(
+        found
+            .not_seats
+            .iter()
+            .map(|kind| kind.as_str())
+            .collect::<Vec<_>>(),
+        vec!["table-kind"]
+    );
     assert!(matches!(found.dropped[0].reason, DropReason::InSolid(_)));
+}
+
+#[test]
+fn a_doorway_written_only_in_the_neighbours_file_still_drops_the_seat_on_it() {
+    // Review #603 item 4: the hall's file names no passage; the yard's passage into the hall puts its far end
+    // (`there`) in front of seat 3. Movement opens the passage on both sides, so the hall's doorway is known.
+    let benches = [Bench::new(
+        "row",
+        "seat-kind",
+        0,
+        (2_000, 2_000),
+        (3_900, 2_450),
+    )];
+    let yard = leak(format!(
+        "{YARD}passages:\n  - to: hall\n    here: {{ x: 500, y: 500 }}\n    there: {{ x: 3550, y: 2710 }}\n"
+    ));
+    let town = town_beside(
+        place((12_000, 12_000), &benches, &[], &[]),
+        yard,
+        "generate-inbound-door",
+    );
+    let found = generated(&town, &seating(&["seat-kind"]));
+    let kept: Vec<String> = points(&found).into_iter().map(|(key, ..)| key).collect();
+    assert_eq!(kept, vec!["row.1".to_owned(), "row.2".to_owned()]);
+    let dropped: Vec<(String, usize, String)> = found
+        .dropped
+        .iter()
+        .map(|d| {
+            (
+                d.furnishing.as_str().to_owned(),
+                d.seat,
+                d.reason.to_string(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        dropped,
+        vec![("row".to_owned(), 3, "on-doorway to yard".to_owned())]
+    );
 }
 
 /// A deterministic generator of bench lengths and facings, for the seeded property below.

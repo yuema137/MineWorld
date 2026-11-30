@@ -16,10 +16,10 @@
 //! Which kinds are seats is data: the catalogue (`systems/posture/seating.yaml`, [`SEATING_CATALOGUE`]), read
 //! only by the generator, never by the server. No kind, key or world is named in this code.
 
-use mineworld_bodies::{GAP, PERSON_RADIUS, PlaceShape};
-use mineworld_contracts::{LocalPosition, Millidegrees, Millimetres, PlaceId};
+use mineworld_bodies::{FurnishingKey, FurnishingKind, GAP, PERSON_RADIUS, PlaceShape};
+use mineworld_contracts::{EntityKey, LocalPosition, Millidegrees, Millimetres, PlaceId};
 use mineworld_kernel::WorldRead;
-use mineworld_movement::{Passage, Passages};
+use mineworld_movement::Passages;
 use serde::Deserialize;
 
 use crate::key::{SitGroupKey, SitPointKey};
@@ -48,7 +48,7 @@ pub enum SeatForm {
 #[serde(deny_unknown_fields)]
 pub struct SeatingRow {
     /// The furnishing kind, as bodies' `furnishings` name it.
-    pub kind: String,
+    pub kind: FurnishingKind,
     /// How seats are laid out on it.
     pub form: SeatForm,
     /// Millimetres per person along the front; [`DEFAULT_PITCH`] when absent.
@@ -67,10 +67,10 @@ pub struct Seating {
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum InvalidSeating {
     /// A row's pitch lies outside [`PITCH_BOUNDS`].
-    #[error("the seating row for {kind:?} sets pitch {pitch} mm; it must be 510 to 1200 mm")]
+    #[error("the seating row for {} sets pitch {pitch} mm; it must be 510 to 1200 mm", kind.as_str())]
     Pitch {
         /// The row's kind.
-        kind: String,
+        kind: FurnishingKind,
         /// The pitch it set.
         pitch: i32,
     },
@@ -107,9 +107,19 @@ impl Seating {
     }
 
     /// The row for `kind`, if the kind is a seat.
-    pub fn row(&self, kind: &str) -> Option<&SeatingRow> {
-        self.rows.iter().rev().find(|row| row.kind == kind)
+    pub fn row(&self, kind: &FurnishingKind) -> Option<&SeatingRow> {
+        self.rows.iter().rev().find(|row| &row.kind == kind)
     }
+}
+
+/// A doorway point of a place, in its own frame, and the place its passage leads to: a seat on one would
+/// block the door (I-c3-5), and a dropped seat names the passage (`on-doorway to <place>`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Doorway {
+    /// Where the passage meets this place.
+    pub at: LocalPosition,
+    /// The place the passage leads to, by its key.
+    pub to: EntityKey,
 }
 
 /// Why a candidate seat got no point.
@@ -123,10 +133,10 @@ pub enum DropReason {
     OffFloor,
     /// The seat lies within a person's radius and gap of a solid (its index in the place's solids).
     InSolid(usize),
-    /// The seat lies nearer a doorway point (its index among the place's doorway points) than the spacing.
-    OnDoorway(usize),
+    /// The seat lies nearer a doorway point than the spacing: the place that doorway's passage leads to.
+    OnDoorway(EntityKey),
     /// The seat lies nearer a seat kept before it than the spacing.
-    TooClose(String),
+    TooClose(SitPointKey),
     /// The seat's key or group is not a sit-point key (too long, or a character outside the grammar).
     BadKey(String),
 }
@@ -138,8 +148,8 @@ impl std::fmt::Display for DropReason {
             Self::NoSolid => write!(f, "no solid"),
             Self::OffFloor => write!(f, "off-floor"),
             Self::InSolid(index) => write!(f, "in-solid {index}"),
-            Self::OnDoorway(index) => write!(f, "on-doorway {index}"),
-            Self::TooClose(key) => write!(f, "too-close {key}"),
+            Self::OnDoorway(to) => write!(f, "on-doorway to {to}"),
+            Self::TooClose(key) => write!(f, "too-close {}", key.as_str()),
             Self::BadKey(key) => write!(f, "bad-key {key}"),
         }
     }
@@ -149,7 +159,7 @@ impl std::fmt::Display for DropReason {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Dropped {
     /// The furnishing's key.
-    pub furnishing: String,
+    pub furnishing: FurnishingKey,
     /// The seat's number on it, from 1; 0 when the furnishing as a whole gives no seat.
     pub seat: usize,
     /// Why.
@@ -165,7 +175,7 @@ pub struct Generated {
     /// Every seat that got no point, in the order met.
     pub dropped: Vec<Dropped>,
     /// Furnishing kinds of this place that are not seats, sorted, each once.
-    pub not_seats: Vec<String>,
+    pub not_seats: Vec<FurnishingKind>,
 }
 
 /// The sit points of one place, from its `body:` shape, its doorway points and the seating catalogue.
@@ -175,24 +185,24 @@ pub struct Generated {
 /// What [`SitPoints::new`] refuses: more points than a place holds, or a coordinate beyond the bound.
 pub fn generate(
     shape: &PlaceShape,
-    doorways: &[LocalPosition],
+    doorways: &[Doorway],
     seating: &Seating,
 ) -> Result<Generated, InvalidSitPoints> {
     let margin = i64::from(PERSON_RADIUS.value() + GAP.value());
     let spacing = i64::from(SIT_POINT_SPACING.value());
     let mut furnishings: Vec<_> = shape.furnishings().iter().collect();
-    furnishings.sort_by(|a, b| a.key().as_str().cmp(b.key().as_str()));
+    furnishings.sort_by(|a, b| a.key().cmp(b.key()));
     let mut kept: Vec<(SitPoint, i64, i64)> = Vec::new();
     let mut dropped = Vec::new();
     let mut not_seats = std::collections::BTreeSet::new();
     for furnishing in furnishings {
         let key = furnishing.key().as_str();
-        let Some(row) = seating.row(furnishing.kind().as_str()) else {
-            not_seats.insert(furnishing.kind().as_str().to_owned());
+        let Some(row) = seating.row(furnishing.kind()) else {
+            not_seats.insert(furnishing.kind().clone());
             continue;
         };
         let whole = |reason| Dropped {
-            furnishing: key.to_owned(),
+            furnishing: furnishing.key().clone(),
             seat: 0,
             reason,
         };
@@ -212,7 +222,7 @@ pub fn generate(
         {
             let seat = seat + 1;
             let drop = |reason| Dropped {
-                furnishing: key.to_owned(),
+                furnishing: furnishing.key().clone(),
                 seat,
                 reason,
             };
@@ -312,7 +322,7 @@ fn bench_seats(
 /// Why the seat at `(x, y)` may not be kept, if it may not.
 fn blocked(
     shape: &PlaceShape,
-    doorways: &[LocalPosition],
+    doorways: &[Doorway],
     kept: &[(SitPoint, i64, i64)],
     (x, y): (i64, i64),
     margin: i64,
@@ -345,16 +355,16 @@ fn blocked(
             return Some(DropReason::InSolid(index));
         }
     }
-    for (index, door) in doorways.iter().enumerate() {
-        let dx = i64::from(door.x().value()) - x;
-        let dy = i64::from(door.y().value()) - y;
+    for door in doorways {
+        let dx = i64::from(door.at.x().value()) - x;
+        let dy = i64::from(door.at.y().value()) - y;
         if dx * dx + dy * dy < spacing * spacing {
-            return Some(DropReason::OnDoorway(index));
+            return Some(DropReason::OnDoorway(door.to.clone()));
         }
     }
     kept.iter()
         .find(|(_, kx, ky)| (kx - x) * (kx - x) + (ky - y) * (ky - y) < spacing * spacing)
-        .map(|(point, ..)| DropReason::TooClose(point.key().as_str().to_owned()))
+        .map(|(point, ..)| DropReason::TooClose(point.key().clone()))
 }
 
 /// The sit point for seat `seat` of furnishing `key`, or `None` when its key or group breaks the grammar.
@@ -370,7 +380,10 @@ fn point(
     ) else {
         return Ok(None);
     };
-    let millimetres = |value: i64| Millimetres::new(i32::try_from(value).unwrap_or(i32::MAX));
+    // `blocked` kept the seat only inside the floor, whose corners are `i32` millimetres, so it fits.
+    let millimetres = |value: i64| {
+        Millimetres::new(i32::try_from(value).expect("a kept seat lies inside the i32 floor"))
+    };
     SitPoint::new(
         point_key,
         millimetres(x),
@@ -381,27 +394,29 @@ fn point(
     .map(Some)
 }
 
-/// The doorway points of `place` in a begun world: its own passages' `here`, and every other place's
-/// passage into it, its `there` (movement's `passages`). A seat on one would block the door (I-c3-5).
-pub fn doorways(world: &WorldRead<'_>, place: PlaceId) -> Vec<LocalPosition> {
-    let mut points: Vec<LocalPosition> = world
+/// The doorway points of `place` in a begun world: the `here` of each of its passages (movement's
+/// `passages`), named by the place the passage leads to. A seat on one would block the door (I-c3-5).
+///
+/// This includes a doorway written only in a neighbour's file: movement opens every passage on both
+/// sides (`passage-opened` gives each place its own [`Passage`](mineworld_movement::Passage), `here` and `there` swapped), so the
+/// neighbour's `there` is this place's own `here`, and reading other places' components would only repeat
+/// it (`tests/generate.rs`, the inbound-doorway case).
+pub fn doorways(world: &WorldRead<'_>, place: PlaceId) -> Vec<Doorway> {
+    world
         .component::<Passages>(place.entity_id())
         .into_iter()
         .flat_map(Passages::iter)
-        .filter_map(Passage::here)
-        .collect();
-    for (other, passages) in world.components::<Passages>() {
-        if other == place.entity_id() {
-            continue;
-        }
-        points.extend(
-            passages
-                .iter()
-                .filter(|passage| passage.to() == place)
-                .filter_map(Passage::there),
-        );
-    }
-    points
+        .filter_map(|passage| {
+            let at = passage.here()?;
+            // Movement opens a passage only between two places that exist (`is_place`).
+            let to = world
+                .entity(passage.to().entity_id())
+                .expect("a passage leads to a place that exists")
+                .key()
+                .clone();
+            Some(Doorway { at, to })
+        })
+        .collect()
 }
 
 /// [`generate`] for `place` of a begun world: its `body:` shape and its doorways as the world holds them.

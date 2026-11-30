@@ -74,7 +74,10 @@ pub fn sit_points(request: &Request<'_>) -> Result<(), String> {
         match request.mode {
             Mode::Print => print(&key, &generated),
             Mode::Write => write(&file, &generated)?,
-            Mode::Check => differences.extend(check(&key, &file, &generated)?),
+            Mode::Check => {
+                let named = !request.places.is_empty();
+                differences.extend(check(&key, &file, &generated, named)?);
+            }
         }
     }
     if differences.is_empty() {
@@ -129,28 +132,45 @@ fn print(key: &EntityKey, generated: &Generated) {
     for dropped in &generated.dropped {
         println!(
             "  dropped {} seat {}: {}",
-            dropped.furnishing, dropped.seat, dropped.reason
+            dropped.furnishing.as_str(),
+            dropped.seat,
+            dropped.reason
         );
     }
     if !generated.not_seats.is_empty() {
-        println!(
-            "  not seats (no catalogue row): {}",
-            generated.not_seats.join(", ")
-        );
+        let kinds: Vec<&str> = generated
+            .not_seats
+            .iter()
+            .map(|kind| kind.as_str())
+            .collect();
+        println!("  not seats (no catalogue row): {}", kinds.join(", "));
     }
 }
 
-/// The byte range of a place file's generated section, from its marker to the end of its list; `None` when it
-/// has none. Fails when the file has a `sit-points:` section with no marker (hand-authored).
-fn generated_range(text: &str, file: &Path) -> Result<Option<(usize, usize)>, String> {
+/// What a place file's `sit-points:` section is.
+enum Found {
+    /// The file has no `sit-points:` section.
+    Absent,
+    /// The file has one with no marker: hand-authored, never the tool's.
+    Hand,
+    /// The generated section's byte range, from its marker to the end of its list.
+    Generated(usize, usize),
+}
+
+fn hand_authored(file: &Path) -> String {
+    format!(
+        "[mineworld] {}: its sit-points section is hand-authored (no generated marker); not overwritten",
+        file.display()
+    )
+}
+
+/// Which section a place file has. Fails only on a marker with no list after it.
+fn found(text: &str, file: &Path) -> Result<Found, String> {
     let Some(start) = text.find(MARKER) else {
         if text.lines().any(|line| line.starts_with(SECTION)) {
-            return Err(format!(
-                "[mineworld] {}: its sit-points section is hand-authored (no generated marker); not overwritten",
-                file.display()
-            ));
+            return Ok(Found::Hand);
         }
-        return Ok(None);
+        return Ok(Found::Absent);
     };
     let after = &text[start..];
     let list = after.find(&format!("\n{SECTION}")).ok_or_else(|| {
@@ -165,21 +185,33 @@ fn generated_range(text: &str, file: &Path) -> Result<Option<(usize, usize)>, St
             .find('\n')
             .map_or(text.len() - end, |line| line + 1);
     }
-    Ok(Some((start, end.min(text.len()))))
+    Ok(Found::Generated(start, end.min(text.len())))
 }
 
 fn write(file: &Path, generated: &Generated) -> Result<(), String> {
     let text = std::fs::read_to_string(file)
         .map_err(|error| format!("[mineworld] {}: {error}", file.display()))?;
-    let range = match generated_range(&text, file) {
+    let updated = match found(&text, file)? {
         // A place with a hand-authored section and no catalogued seat has nothing to write: left alone.
-        Err(_) if generated.points.is_empty() => return Ok(()),
-        found => found?,
-    };
-    let updated = match range {
-        Some((start, end)) => format!("{}{}{}", &text[..start], section(generated), &text[end..]),
-        None if generated.points.is_empty() => return Ok(()),
-        None => {
+        Found::Hand if generated.points.is_empty() => return Ok(()),
+        Found::Hand => return Err(hand_authored(file)),
+        // No catalogued seat is left: the generated section goes, rather than an empty `sit-points:` (null).
+        Found::Generated(start, end) if generated.points.is_empty() => {
+            let before = text[..start].trim_end_matches('\n');
+            let after = &text[end..];
+            if before.is_empty() {
+                after.to_owned()
+            } else if after.is_empty() {
+                format!("{before}\n")
+            } else {
+                format!("{before}\n\n{}", after.trim_start_matches('\n'))
+            }
+        }
+        Found::Generated(start, end) => {
+            format!("{}{}{}", &text[..start], section(generated), &text[end..])
+        }
+        Found::Absent if generated.points.is_empty() => return Ok(()),
+        Found::Absent => {
             let separator = if text.ends_with('\n') { "\n" } else { "\n\n" };
             format!("{text}{separator}{}", section(generated))
         }
@@ -196,15 +228,28 @@ fn write(file: &Path, generated: &Generated) -> Result<(), String> {
     Ok(())
 }
 
-fn check(key: &EntityKey, file: &Path, generated: &Generated) -> Result<Vec<String>, String> {
+fn check(
+    key: &EntityKey,
+    file: &Path,
+    generated: &Generated,
+    named: bool,
+) -> Result<Vec<String>, String> {
     let text = std::fs::read_to_string(file)
         .map_err(|error| format!("[mineworld] {}: {error}", file.display()))?;
-    let Some((start, end)) = (match generated_range(&text, file) {
-        Ok(range) => range,
-        // A hand-authored section is not generated, so it is not checked (SD-c3-3).
-        Err(_) => None,
-    }) else {
-        return Ok(Vec::new());
+    // A place named by `--place` that has catalogued seats must carry the generated section: a marker deleted
+    // or edited by hand turns it into a "hand-authored" one, which would otherwise escape the check (AC-c3-8;
+    // the drift check names the generated places). A place met by a whole-world scan may keep a hand-authored
+    // section, as Lakeside's benches do (SD-c3-3: a hand section is never the tool's).
+    let Found::Generated(start, end) = found(&text, file)? else {
+        if generated.points.is_empty() || !named {
+            return Ok(Vec::new());
+        }
+        return Ok(vec![format!(
+            "[mineworld] place {key} ({}): it has {} catalogued seat(s) but no generated sit-points section \
+             (the marker is missing or was edited by hand)",
+            file.display(),
+            generated.points.len()
+        )]);
     };
     let written = &text[start..end];
     let wanted = section(generated);
