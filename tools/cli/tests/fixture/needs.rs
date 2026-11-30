@@ -134,7 +134,12 @@ fn energy_person(line: &str, initial_kcal: u32) -> Option<String> {
     if let Some(rest) = line.strip_prefix("needs: { food_energy: { initial_kcal: ") {
         let (kcal, rest) = rest.split_once(" }")?;
         kcal.trim().parse::<u32>().ok()?;
-        return match rest.strip_suffix(" }")?.trim().trim_start_matches(',').trim() {
+        return match rest
+            .strip_suffix(" }")?
+            .trim()
+            .trim_start_matches(',')
+            .trim()
+        {
             "" => Some(format!("needs: {{ {energy} }}")),
             tiredness if tiredness.starts_with("tiredness: ") => {
                 Some(format!("needs: {{ {energy}, {tiredness} }}"))
