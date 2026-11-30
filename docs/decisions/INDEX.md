@@ -271,6 +271,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [DEP-77](DEP-77.md) | Lakeside's terrain: Godot's built-in `ArrayMesh` and `HeightMapShape3D`, not a terrain addon |
 | [DEP-78](DEP-78.md) | Lakeside's near water: the slice's own `water.gdshader`, extended |
 | [DEP-79](DEP-79.md) | Lakeside's woods: the spike's procedural card trees; at most four CC0 material sets |
+| [DEP-96](DEP-96.md) | Lakeside's 2D sprites: OpenAI `gpt-image-2.5-flare` through the existing pipeline, USD 1.54, five operator-accepted picks |
 | [DEP-140](DEP-140.md) | Needs and sleep: methods and data reused, no needs library adopted |
 | [DEP-141](DEP-141.md) | Git LFS stores the cast's generated characters; a checkout without LFS degrades to the town figure |
 | [DEP-142](DEP-142.md) | Mesh inside/outside and depth: libigl (MPL-2.0 core only), behind `mwcast/contact.py` |
