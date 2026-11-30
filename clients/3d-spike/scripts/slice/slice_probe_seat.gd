@@ -16,6 +16,12 @@
 ## `SKIP <character> no body`, never as a pass. Verdict: `all seat checks pass` or
 ## `<n> SEAT CHECKS FAILED`, each failure naming the point and the body. The bodies come from the pack's
 ## cast binding (its looks, its extras, its default) and the town figure.
+##
+## S34-f (SD-34f-7): in a place that discloses `sit-points` the points are the disclosed ones, and a disclosed point
+## with no depiction fails naming world, place and key (item 1); the pelvis must lie over the drawn seat with
+## MARGIN_M either way along the facing (item 2); a place the slice does not draw is `SKIP <place> not drawn` (item
+## 5); a body whose knee stands above the seat is reported `CUT` (one-frame placement) and its contact still judged.
+## Item 4, the no-clipping gate over the played clips, is not built yet (PR S34-f §15).
 class_name SliceProbeSeat
 extends SliceProbeWorld
 
@@ -28,8 +34,13 @@ const WINDOW := 0.15
 ## A seat lower than this above the floor is the floor or a stretcher, not a seat, metres.
 const LOWEST_SEAT := 0.2
 
+## Item 2's margin: how far along the facing, either way, the drawn seat must still be under the pelvis, metres
+## (PR S34-f SD-34f-7, the design's ±100 mm).
+const MARGIN_M := 0.10
+
 var _rows := 0
 var _fails := 0
+var _skips := 0
 
 
 static func requested() -> bool:
@@ -90,6 +101,7 @@ func _seat_check() -> void:
 		_fails += 1
 		print("FAIL: points in no place the route reached: %s" % ", ".join(PackedStringArray(unvisited)))
 	print("\nrows     %d" % _rows)
+	print("skipped  %d places not drawn (never counted as passes)" % _skips)
 	print("%s" % ("all seat checks pass" if _fails == 0 else "%d SEAT CHECKS FAILED" % _fails))
 	link.client.disconnect_from_world("probe done")
 	await _hold(0.2)
@@ -119,32 +131,78 @@ func _bodies(cast: SliceCast) -> Array:
 	return out
 
 
-## Every row of the place the body now stands in.
+## Every row of the place the body now stands in (S34-f SD-34f-7). Where the place discloses `sit-points`, the list
+## is the DISCLOSED points: one with no depiction fails, naming world, place and key (item 1). Elsewhere (no
+## disclosure) the depiction file's points bound to the place, as S33-f did. A place whose furnishings the slice
+## does not draw is `SKIP <place> not drawn`, never a pass (item 5).
 func _place_rows(link: SliceLink, bodies: Array) -> void:
 	var obs := link.client.latest
 	var tags := MineWorldSitRule.tags_of(obs)
+	var disclosed: Variant = MineWorldSitRule.disclosed_of(obs)
 	var furnished := link.furnishings.nodes.get(link.here) as Node3D
-	for p in link.seating.rule.points:
-		if not MineWorldSitRule.binds(p, tags):
+	var keys: Array = []
+	if typeof(disclosed) == TYPE_ARRAY:
+		for d in disclosed:
+			if typeof(d) == TYPE_DICTIONARY:
+				keys.append(String(d.get("key", "")))
+		print("place    %s discloses %d sit points" % [link.here, keys.size()])
+	else:
+		for p in link.seating.rule.points:
+			if MineWorldSitRule.binds(p, tags):
+				keys.append(String(p["point"]))
+	if furnished == null and not keys.is_empty():
+		print("SKIP %s not drawn (%d points)" % [link.here, keys.size()])
+		_skips += 1
+		for key: String in keys:
+			_mark_seen(link, tags, key)
+		return
+	for key: String in keys:
+		var dep := link.seating.rule.depiction(tags, key)
+		if dep.is_empty():
+			_fails += 1
+			print("FAIL: %s %s %s: disclosed, no depiction" % [SliceWorlds.key(), link.here, key])
 			continue
-		p["_seen_in"] = link.here
-		var pose := link.seating.pose_of(tags, MineWorldSitRule.disclosed_of(obs), p["point"])
+		dep["_seen_in"] = link.here
+		var pose := link.seating.pose_of(tags, disclosed, key)
 		if pose.is_empty():
 			_fails += 1
-			print("FAIL: %s has no position" % p["point"])
+			print("FAIL: %s has no position" % key)
 			continue
 		var at := link.layout.to_scene(link.here, {"x": pose["pelvis"].x, "y": pose["pelvis"].y})
 		var height: float = pose["seat_height_m"]
+		var yaw := MineWorldSpace.yaw_to_3d_radians({"yaw": pose["facing"]}) + PI
 		var top := _drawn_seat(furnished, at, height)
 		if top == INF:
 			_fails += 1
-			print("FAIL: %s: no drawn seat under the pelvis at %s (prop %s)" % [p["point"], at, pose["prop"]])
+			print("FAIL: %s: no drawn seat under the pelvis at %s (prop %s)" % [key, at, pose["prop"]])
 			continue
-		print("seat     %s: drawn seat %.3f m above the floor, depiction %.3f m" % [p["point"], top - at.y,
-			height])
-		var yaw := MineWorldSpace.yaw_to_3d_radians({"yaw": pose["facing"]}) + PI
+		if not _over_seat(furnished, at, yaw, height, top, key):
+			continue
+		print("seat     %s: drawn seat %.3f m above the floor, depiction %.3f m" % [key, top - at.y, height])
 		for b in bodies:
-			await _row(String(p["point"]), b[0], b[1], at, yaw, height, top)
+			await _row(key, b[0], b[1], at, yaw, height, top)
+
+
+## The depiction point bound to `key` in this place, marked as reached.
+func _mark_seen(link: SliceLink, tags: PackedStringArray, key: String) -> void:
+	var dep := link.seating.rule.depiction(tags, key)
+	if not dep.is_empty():
+		dep["_seen_in"] = link.here
+
+
+## Item 2: the pelvis lies over the drawn seat with margin -- rays down at the pelvis and MARGIN_M either way along
+## the facing all meet a drawn surface within SEAT_MM of the pelvis ray's. A depiction 0.20 m off (X-S34-6) puts one
+## ray off the seat or onto the table.
+func _over_seat(furnished: Node3D, at: Vector3, yaw: float, height: float, top: float, key: String) -> bool:
+	var fwd := Vector3(sin(yaw), 0.0, cos(yaw))
+	for s: float in [-MARGIN_M, MARGIN_M]:
+		var y := _drawn_seat(furnished, at + fwd * s, height)
+		if y == INF or absf(y - top) > SEAT_MM / 1000.0:
+			_fails += 1
+			print("FAIL: %s: the pelvis is not over the drawn seat with margin: %+.0f mm along the facing meets %s"
+				% [key, s * 1000.0, "no seat" if y == INF else "%.3f m (pelvis ray %.3f m)" % [y - at.y, top - at.y]])
+			return false
+	return true
 
 
 ## One body seated at one point, measured.
@@ -158,6 +216,10 @@ func _row(point: String, name: String, spec: Dictionary, at: Vector3, yaw: float
 	n.rotation.y = yaw
 	await n.body.sit_on(height)
 	await get_tree().process_frame
+	if n.body.seat_cut(height):
+		# drawn seated in one frame (operator ruling 2026-11-30): its contact is still judged below; no clip plays
+		print("CUT      %s with %s: seat %.3f m below the knee %.3f m (one-frame placement)" % [point, name, height,
+			n.body.knee_height()])
 	var low := SeatContact.lowest(n.body)
 	_rows += 1
 	if not n.body.contact_measured():
