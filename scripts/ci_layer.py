@@ -327,8 +327,8 @@ NIGHTLY_LAYERS = {
 # agent player library (S27-c).
 PYTHON_MEMBERS = ["sdk/python", "cognition/lm-controller", "clients/agent"]
 # The onboarding harness (S25 PR 25f, tools/onboarding/PROTOCOL.md §9): scripts run by path, and since ON-b
-# (Q-OB-10) a workspace member that is not a package, whose only dependencies are the MCP seat's (mineworld-agent and
-# the locked `mcp` client); held to the same static checks; its tests run with the workspace's pytest. Its own tests
+# (Q-OB-10) a workspace member that is not a package, whose only dependencies are the scripted seat's (mineworld-agent's
+# Player and mineworld-sdk; never `mcp`, INV-S27-9); held to the same static checks; its tests run with the workspace's pytest. Its own tests
 # never start an agent or call a model (INV-S25-6); its real_binary tests start the real server and the real adapter.
 # The world tiler (pr-s28g §5.2) joins them: one script over PyYAML (the root dev group) and its tests.
 PYTHON_TOOLS = ["tools/onboarding", "tools/worldgen"]
