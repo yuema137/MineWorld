@@ -2320,3 +2320,32 @@ zones; residual calves escalated.** Owner: Claude (Opus 5.5), continuing on `dae
 residual (proposals 1-3 above); then apply, re-run C3 (22 bodies, sweeps 1-5) and item 4. (3) When item 4 is green on a
 world: add `--slice-seat-clips=groups` to that world's `--sit-points` line in `scripts/ci_layer.py`; X-34f-2
 (`run_x2.sh`) red, reverted.
+
+**2026-11-30 (session "shoulders", WIP — paused on the operator's low battery): seated shoulder shrug, diagnosis.**
+Owner: Claude (Opus 5.5), branch `mvp0/pr-s34f-shoulders` from `6bd4c4a8`. Scratch tools and logs:
+`mineworld-worktrees/_scratch/s34f/shoulders/` (`shoulder_track.py` BVH forward kinematics, `shoulder_diag.gd` Godot
+per-frame measure, `rest_check.gd` imported rests; logs `d2.log`, `d2p10.log`, `rest1.log`).
+
+- [x] **Measure validated on a known pose:** `shoulder_diag.gd --plant-shrug 10` (left clavicle turned 10 deg up after
+  every modifier) reads Stand L +10.0 / R -0.0 deg (unplanted 0.0 / 0.0); clavicle elevation = (Shoulder -> UpperArm)
+  above the thorax plane (up = Chest -> Neck), shoulder height over the neck joint, shoulder-to-head distance. PASS.
+- [ ] **Measure, 2 of 22 bodies so far** (fit applied, seats 0.45:0.45 and 0.6893:0.477, every frame; deltas against the
+  same body's standing loop). **Stool set shrugs, chair set does not.** hana-sato (stool at 0.45): SitIdle clavicle
+  L +21.6..+22.0 / R +23.6..+24.0 deg, shoulder joint +40 / +41 mm higher on the neck, shoulder-to-head -34 / -23 mm;
+  SitDown up to +22.0 / +24.9; StandUp +22.5 / +23.9. vera-lindgren: chair SitIdle +1.8 / -0.4 deg (+6 / -1 mm);
+  stool (0.6893, cut, placed seated) +21.9 / +24.1 deg. 22-body run: NOT RUN (paused).
+- [x] **Cause (evidence): Godot's rest fixer re-rests the stool library's clavicles, not the chair's.** BVH (forward
+  kinematics, same measure): 13_03's performer at `rest_frame` 127 holds the clavicles at L +15.0 / R +29.6 deg (the
+  skeleton's own offsets are 19.5 / 25.3 deg); its seated loop 19.1 / 26.0 (change from the rest only +4.1 / -3.6).
+  114_05 at rest 1849: 13.0 / 11.0; seated 15.4 / 6.7. Imported (`rest_check.gd`): `sit_chair_lib` rest clavicle
+  **13.0 / 11.0** (the rest frame kept), `sit_stool_lib` rest **-2.4 / +2.4** (moved by `fix_silhouette`, threshold 15
+  deg, which the stool rest's R 29.6 deg exceeds), every body's rest 0.0 / 0.0. So the chair clips play the clavicle
+  as a rotation from the performer's own rest (+2 deg), the stool clips play the performer's whole resting clavicle
+  angle as elevation (+22..+25 deg) on every body: the shrug. Same class as elin-berg's head (the rest is not the
+  performer's neutral for that joint), but in the import's silhouette fix, not the rest frame: no standing frame of
+  13_03 can fall under the threshold while the skeleton's own clavicle offset is 25 deg (to be confirmed by a scan).
+- [ ] **Fix (proposed, not applied):** add `LeftShoulder`, `RightShoulder` to `fix_silhouette/filter` in both
+  `sit_*_lib.glb.import` (the clavicle then keeps the rest frame as its zero, as the chair already does; arms still
+  fixed to the T-pose). No GLB change (byte-equal rebuilds unaffected). Then 22 bodies, the gate, sweeps 1-5, stills.
+- [ ] Gate (bound to cite: Ludewig et al., JBJS 91(2):378-389, 2009, Table I: resting SC elevation 5.9 +- 1 deg (SE),
+  +6 deg over humeral elevation), mutation, CC wiring, stills: NOT DONE.
