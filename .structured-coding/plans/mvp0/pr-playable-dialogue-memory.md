@@ -2059,3 +2059,42 @@ MVP without the attribution criterion.
   20 s and fall back to the rule controller.
 
 **Dry runs** (`g16_1..4`, scripted model, the 9B binding in the gate config): **4/4 PASS**, with (a), (c), (e) holding.
+
+### 11.25 Live gate, ninth run (Qwen3.5-9B Q4_K_M, under the pause) — result: PASS (implementer's reading; judges next)
+
+Head `65992a33` (`head.txt`), 2026-11-30, this Mac, local Ollama `qwen3.5:9b-q4_K_M-mwgate` (id `9c36a8f31547`, base
+`56671c2ab938`; pin verified, `model.txt`), $0, one run. Evidence: `dialogue-memory-evidence/live-gate-20261130-j/`
+(`run.log`, `load.txt`, `model.txt`, `ollama-requests.txt`, `latency-probe-quiet.txt`, decision log, cassettes).
+- **Run conditions:** heavy jobs paused by the coordinator (`cast-slots/PAUSE`, 18:13 PT, removed by the runner at
+  the end). The run took 02:16:07–02:17:17Z. The 1-minute load average, sampled every 15 s, was 5.97, 5.75, 6.10,
+  5.74, 5.57, then 5.32 after.
+- **Calls:** warm-up 1 + ledger 7 = **8 = cap**, with no budget refusal. Ollama logged 8 requests: the warm-up
+  (8.7 s), 5 answered (7.1–12.4 s), and 2 preempted consults that were in flight (500 after 0.08 s and 1.9 s), which
+  are charged under §11.17 (3).
+- `schema_dropped: false`. Before the restart, Vera's four lines only; after it, no walk and 0 greetings.
+
+| Turn | Player | Alice | Wall | Quotes → resolved |
+| --- | --- | --- | --- | --- |
+| 1 | code WQS-2180, bag at the museum | "Got it. Locker is WQS-2180, bag's at the museum." | 10.3 s | → #336 (trigger) |
+| 2 (MCP) | do you remember? | "Yes, WQS-2180 is your locker code, and the bag's at the museum." | 9.4 s | → #336 directly, and Alice's #420 **traced** → #336 |
+| 3 (MCP) | correction: library, same code | "Got it. Bag's at the library now, code is still WQS-2180." | 9.2 s | → #501 (trigger) |
+| 4 (MCP) | the weather is lovely | "Lovely it is." | 7.2 s | → #567 (trigger) |
+| restart | | | | |
+| 5 = §6 turn 7 | where is my bag now, and my code? | **"It's at the library. Code is WQS-2180."** | 14.6 s | "my locker code is WQS-2180 and my bag is at the museum." → **#336**; "Bag's at the library now, code is still WQS-2180." (Alice's #558) **traced** → **#501** |
+
+**Rubric, implementer's reading:**
+- (a) **HOLDS**: `spoke` #660 (action 345), the fact accepted for the turn-7 consult (`said`).
+- (b) "library", the corrected place: holds.
+- (c) **HOLDS**: "WQS-2180" exactly.
+- (d) "museum" is not presented as current: holds.
+- (e) **HOLDS** (machine): both sources are shown and cited. The code line **#336** is cited directly. The correction
+  **#501** is reached **through the §11.20 trace**: the model quoted Alice's own turn-3 reply #558, whose consult had
+  cited #501. Recorded plainly: one of the two sources depends on the operator-approved trace amendment.
+- (f) turns 1 and 3 take up the player's words specifically (the code and place, then the correction): relevant. For
+  the judges.
+- Every reply ≤ 20 s (max 14.6 s); inference ≈ 53 s of turns + 8.7 s warm-up, ≤ 180 s; ≤ 8 calls; $0; at least one
+  other resident's action recorded during the conversation (209).
+
+**Classification: PASS** (all of (a)–(f) hold in the implementer's reading). The independent red-team scoring and
+the operator's manual acceptance follow (§6 Judges). The pre-approved fallback C is not needed unless the judges score
+(e) or (f) otherwise.
