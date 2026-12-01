@@ -316,6 +316,10 @@ func _run() -> void:
 	_cam.position = eye + Vector3(sin(face), 0, cos(face)) * 2.5
 	_cam.look_at(eye, Vector3.UP)
 	await _capture("P-8_face", "P-8", "face close-up, 2.5 m", s, {})
+	# P-9: each hand close up, the same stand (the operator's 2026-11-29 hand review)
+	for side in ["Left", "Right"]:
+		_frame_hand(s, side)
+		await _capture("P-9_hand-%s" % side.to_lower(), "P-9", "%s hand close-up, 0.55 m" % side.to_lower(), s, {})
 
 	# the quality-tier control (§6.3): Vera beside the subject, same light; then a conversation two-shot (P-6)
 	var vera: Human = null
@@ -1280,6 +1284,21 @@ func _frame_full(h: Human, az: float, stature: float) -> void:
 	var d := (stature * 0.62) / tan(deg_to_rad(15.0))
 	_cam.position = at + Vector3(sin(a), 0, cos(a)) * d + Vector3(0, stature * 0.55, 0)
 	_cam.look_at(at + Vector3(0, stature * 0.50, 0), Vector3.UP)
+
+
+## A close-up of one hand (`side` "Left" or "Right"): the camera 0.55 m away, between the subject's front and that
+## side, level with the middle of the hand (wrist to the middle finger's second joint), a 0.26 m field.
+func _frame_hand(h: Human, side: String) -> void:
+	var wrist := _bone_world(h, side + "Hand")
+	var mid := wrist
+	if h.skeleton.find_bone(side + "MiddleIntermediate") >= 0:
+		mid = (wrist + _bone_world(h, side + "MiddleIntermediate")) * 0.5
+	var fwd := Vector3(sin(_facing), 0, cos(_facing))
+	var out := Vector3(mid.x - h.global_position.x, 0, mid.z - h.global_position.z).normalized()
+	var dir := (fwd + out).normalized()
+	_cam.fov = 2.0 * rad_to_deg(atan(0.13 / 0.55))
+	_cam.position = mid + dir * 0.55 + Vector3(0, 0.05, 0)
+	_cam.look_at(mid, Vector3.UP)
 
 
 func _capture(id: String, pose: String, what: String, h: Human, seat: Dictionary) -> void:
