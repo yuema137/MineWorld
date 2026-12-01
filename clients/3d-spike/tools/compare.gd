@@ -6,13 +6,13 @@ func _init() -> void:
 	var a := OS.get_cmdline_user_args()
 	if a.size() < 3:
 		print("need <left> <right> <out>")
-		quit(1)
+		await SliceQuit.when_drained(self, 1)
 		return
 	var l := Image.load_from_file(ProjectSettings.globalize_path(a[0]))
 	var r := Image.load_from_file(ProjectSettings.globalize_path(a[1]))
 	if l == null or r == null:
 		print("load failed")
-		quit(1)
+		await SliceQuit.when_drained(self, 1)
 		return
 	# match heights, keeping aspect
 	var h := 1100
@@ -26,4 +26,4 @@ func _init() -> void:
 	out.blit_rect(r, Rect2i(0, 0, r.get_width(), h), Vector2i(l.get_width() + gap, 0))
 	out.save_png(ProjectSettings.globalize_path(a[2]))
 	print("wrote ", a[2], " ", out.get_width(), "x", out.get_height())
-	quit()
+	await SliceQuit.when_drained(self, 0)

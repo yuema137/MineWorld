@@ -44,6 +44,9 @@ msgstr "{date} {time}"
 msgid "hud.paused"
 msgstr "已暂停"
 
+msgid "hud.closing"
+msgstr "正在关闭…"
+
 msgid "hud.weekday.0"
 msgstr "星期一"
 
