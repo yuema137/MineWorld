@@ -53,6 +53,9 @@ msgstr "{date}, {time}"
 msgid "hud.paused"
 msgstr "Paused"
 
+msgid "hud.closing"
+msgstr "Closing…"
+
 msgid "hud.weekday.0"
 msgstr "Mon"
 

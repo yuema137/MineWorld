@@ -173,4 +173,4 @@ func _init() -> void:
 	var ok := _build(0, cb, "vitruvian", "res://assets/characters/vitruvian/vitruvian_bonemap.tres")
 	ok = _build(1, ab, "quaternius", "res://assets/characters/quaternius_ual_bonemap.tres") and ok
 	print("RESULT ", "ok" if ok else "FAILED")
-	quit(0 if ok else 1)
+	await SliceQuit.when_drained(self, 0 if ok else 1)

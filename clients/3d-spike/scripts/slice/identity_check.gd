@@ -81,7 +81,7 @@ func _finish() -> void:
 	for line in sorted:
 		print(line)
 	print("IDENTITY-3D %s" % ("PASS" if _failures == 0 else "FAIL %d" % _failures))
-	quit(0 if _failures == 0 else 1)
+	await SliceQuit.when_drained(self, 0 if _failures == 0 else 1)
 
 
 func _fail(what: String) -> void:
