@@ -853,7 +853,11 @@
               "stool": 0.524006
             },
             "seat_flexion_deg": 117.4,
-            "set": "chair"
+            "set": "chair",
+            "sets_by_take": [
+              "chair",
+              "stool"
+            ]
           },
           {
             "cut": true,
@@ -864,6 +868,10 @@
               "stool": 0.524006
             },
             "set": "stool",
+            "sets_by_take": [
+              "chair",
+              "stool"
+            ],
             "unreached": true
           }
         ],

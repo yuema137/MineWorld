@@ -158,18 +158,20 @@ func _sit_once(height: float, depth: float) -> Dictionary:
 		# to the micrometre: rounded to 0.1 mm, a reach just under a seat (erin-walsh 0.46196 m at a 0.462 m sweep seat,
 		# session 7) was recorded equal to it, and the judges' strict "below the seat" refused the client's own cut
 		reach[kind] = snappedf(_h.seat_reach(kind), 0.000001)
-	# the set the seat takes: the take whose seat height measured on this body (its reach) is nearest the seat (SD-34f-2,
-	# decision 2 of 2026-12-01); `check_cast.py` re-judges the choice and the reach cut from the recorded reaches
+	# the set the seat takes (SD-34f-2, decision 2 of 2026-12-01): a higher take only at or above the midpoint of the
+	# takes' seat heights measured on this body (their reaches); `check_cast.py` re-judges the choice and the reach cut
+	# from the recorded reaches and the takes' order
 	var chosen := _h.seat.set_for_surface(height)
+	var order := HumanSeat.take_order()
 	if _h.seat_unreached(height):
 		print("sit_gates: CUT seat %.3f m: the legs do not reach the floor from its set, %s (%s)" % [height, chosen, reach])
 		return {"height_m": height, "depth_m": depth, "cut": true, "unreached": true, "reach_m": reach,
-			"set": chosen}
+			"set": chosen, "sets_by_take": order}
 	var flex := snappedf(_h.seat_flexion(height), 0.1)
 	if _h.seat_cut(height):
 		print("sit_gates: CUT seat %.3f m: the played clips bend the hip to %.1f deg" % [height, flex])
 		return {"height_m": height, "depth_m": depth, "cut": true, "seat_flexion_deg": flex, "reach_m": reach,
-			"set": chosen}
+			"set": chosen, "sets_by_take": order}
 	_h.global_position = Vector3.ZERO
 	_h.rotation = Vector3.ZERO
 	await _frames_n(10)
@@ -199,7 +201,7 @@ func _sit_once(height: float, depth: float) -> Dictionary:
 		await process_frame
 	_begin("")
 	var row := {"height_m": height, "depth_m": depth, "set": kind, "seat_flexion_deg": flex, "reach_m": reach,
-		"clips": _worst.duplicate(true)}
+		"sets_by_take": order, "clips": _worst.duplicate(true)}
 	if not idle_check.is_empty():
 		row["zone_check"] = idle_check
 	return row

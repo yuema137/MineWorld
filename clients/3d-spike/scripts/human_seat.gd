@@ -405,27 +405,34 @@ func _set_for_hips(hips_y: float) -> String:
 
 
 ## The set for a seat surface `surface_y` high (SD-34f-2's rule, restored by coordinator decision 2, 2026-12-01, in
-## place of D-s4-1's choice among the sets that reach): the set whose take's measured seat height is nearest the
-## seat, so of two sets the higher one only at or above their midpoint (a tie goes to the higher). A take's seat
-## height is measured on this body: its reach ([method seat_reach]), the height of the seat the take's seated pose
-## sits on when its soles stand on the floor. Where that set's reach is below the seat, the seat is `cut` for this
-## body ([method seat_unreached], D-s4-1's fallback): no other set is tried. Before the sets are measured on this
-## body: by hips height alone ([method _set_for_hips]). No world, kind or body name decides it.
+## place of D-s4-1's choice among the sets that reach): of the sets in order of their take's own seat height (the
+## take's recorded seated hips height, [method take_order]), a higher one only at or above the midpoint of its and
+## the next lower one's seat heights as measured on this body -- their reaches ([method seat_reach]), the height of the
+## seat each take's seated pose sits on when its soles stand on the floor. So of the chair and stool sets, the stool
+## set only at or above the two reaches' midpoint. Where the chosen set's reach is below the seat, the seat is `cut`
+## for this body ([method seat_unreached], D-s4-1's fallback): no other set is tried. Before the sets are measured
+## on this body: by hips height alone ([method _set_for_hips]). No world, kind or body name decides it.
 func set_for_surface(surface_y: float) -> String:
 	_bind_seat_cache()
-	var best := ""
-	var gap := INF
-	var best_h := -INF
-	for kind: String in Human.SIT_SETS:
-		var t := float(_seat_reach.get(kind, -1.0))
-		if t < 0.0:
+	var order := take_order()
+	for kind: String in order:
+		if float(_seat_reach.get(kind, -1.0)) < 0.0:
 			return _set_for_hips(surface_y + float(_seat_over.get("chair", 0.0)))
-		var d := absf(t - surface_y)
-		if d < gap or (d == gap and t > best_h):
-			best = kind
-			gap = d
-			best_h = t
-	return best
+	var chosen: String = order[0]
+	for i in range(1, order.size()):
+		var mid := (float(_seat_reach[order[i - 1]]) + float(_seat_reach[order[i]])) * 0.5
+		if surface_y >= mid:
+			chosen = order[i]
+	return chosen
+
+
+## The seat sets from the lowest take to the highest, by each take's recorded seated hips height (its sidecar's
+## `seated_hips_height_m`): which set is the "higher" one is the takes' fact, not a body's measurement.
+static func take_order() -> Array:
+	var order: Array = Human.SIT_SETS.keys()
+	order.sort_custom(func(a: String, b: String) -> bool:
+		return float(Human.sit_data(a).get("seated_hips_height_m", 0.0)) < float(Human.sit_data(b).get("seated_hips_height_m", 0.0)))
+	return order
 
 
 ## Measure, once per set on this body, the seated loop's hips height and hips-over-seat: the loop is started hidden

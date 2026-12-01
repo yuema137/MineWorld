@@ -11,8 +11,13 @@ from conftest import REPO_ROOT
 from mwcast.sit_gates import ROM_DEG, is_cut, set_for
 
 HIP_END = ROM_DEG["hip_flexion"][1]
+ORDER = ["chair", "stool"]
 # hana-sato's recorded reaches (session 11): the takes' seat heights measured on her body; midpoint 0.4682 m
 HANA = {"chair": 0.444957, "stool": 0.491535}
+
+
+def seat(height: float, reach: dict[str, float], **more: object) -> dict[str, object]:
+    return {"height_m": height, "reach_m": reach, "sets_by_take": ORDER, **more}
 
 
 def test_a_cut_is_accepted_only_past_the_hip_range_or_out_of_reach() -> None:
@@ -23,24 +28,24 @@ def test_a_cut_is_accepted_only_past_the_hip_range_or_out_of_reach() -> None:
     assert not is_cut({"cut": False, "height_m": 0.45, "seat_flexion_deg": HIP_END + 5.0})
     # D-s4-1 with SD-34f-2's set: a 0.45 m seat is below hana's midpoint, so it takes the chair set, which
     # does not reach; the stool set reaching it does not count
-    assert is_cut({"cut": True, "unreached": True, "height_m": 0.45, "reach_m": HANA})
+    assert is_cut(seat(0.45, HANA, cut=True, unreached=True))
     # a set that reaches the seat it takes: a recorded reach cut is refused
-    assert not is_cut(
-        {"cut": True, "unreached": True, "height_m": 0.45, "reach_m": {"chair": 0.46, "stool": 0.41}}
-    )
+    assert not is_cut(seat(0.45, {"chair": 0.46, "stool": 0.48}, cut=True, unreached=True))
     # on a seat above the midpoint the stool set is judged
-    assert is_cut({"cut": True, "unreached": True, "height_m": 0.6893, "reach_m": HANA})
-    # no recorded reach: not cut (unmeasured never cuts)
-    assert not is_cut({"cut": True, "unreached": True, "height_m": 0.45})
+    assert is_cut(seat(0.6893, HANA, cut=True, unreached=True))
+    # no recorded reach or take order: not cut (unmeasured never cuts)
+    assert not is_cut({"cut": True, "unreached": True, "height_m": 0.45, "reach_m": HANA})
 
 
-def test_the_set_is_the_take_seat_height_nearest_the_seat() -> None:
-    assert set_for({"height_m": 0.45, "reach_m": HANA}) == "chair"
-    assert set_for({"height_m": 0.47, "reach_m": HANA}) == "stool"
-    # at the midpoint the higher take is chosen ("the stool set only at or above the midpoint")
-    assert set_for({"height_m": 0.5, "reach_m": {"chair": 0.4, "stool": 0.6}}) == "stool"
-    assert set_for({"height_m": 0.499, "reach_m": {"chair": 0.4, "stool": 0.6}}) == "chair"
-    assert set_for({"height_m": 0.45, "reach_m": {"chair": -1.0, "stool": 0.79}}) is None
+def test_the_stool_set_only_at_or_above_the_midpoint() -> None:
+    assert set_for(seat(0.45, HANA)) == "chair"
+    assert set_for(seat(0.47, HANA)) == "stool"
+    assert set_for(seat(0.5, {"chair": 0.4, "stool": 0.6})) == "stool"
+    assert set_for(seat(0.499, {"chair": 0.4, "stool": 0.6})) == "chair"
+    # the higher take is the takes' fact: reaches a hair apart in the other order still put a seat well below
+    # their midpoint on the chair set (ines-duarte's 0.4899 / 0.4901, either way round, at the 0.4475 m bench)
+    assert set_for(seat(0.4475, {"chair": 0.490058, "stool": 0.489891})) == "chair"
+    assert set_for(seat(0.45, {"chair": -1.0, "stool": 0.79})) is None
 
 
 def test_check_cast_judges_a_cut_by_the_same_rule() -> None:

@@ -319,6 +319,10 @@
           "stool": 0.491535
         },
         "set": "chair",
+        "sets_by_take": [
+          "chair",
+          "stool"
+        ],
         "unreached": true
       },
       {
@@ -330,6 +334,10 @@
           "stool": 0.491535
         },
         "set": "stool",
+        "sets_by_take": [
+          "chair",
+          "stool"
+        ],
         "unreached": true
       }
     ],

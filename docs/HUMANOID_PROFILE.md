@@ -207,8 +207,10 @@ body's own lowest seat vertex (`SeatContact`) lands on the depiction's `seat_hei
 hips path is scaled to the seat's depth; (c) `DEP-144`'s foot IK keeps the planted feet on the floor; (d) a raised
 planted foot steps forward along the floor by the distance that keeps the shin's posed tilt
 (`FootGrounding.seat_advance`). The set is chosen per seat by SD-34f-2's rule (restored 2026-12-01, coordinator
-decision 2): the set whose take's seat height, measured on this body as its reach on that set, is nearest the seat,
-so the stool set only at or above the two reaches' midpoint. Where that set's reach is below the seat, the seat is
+decision 2): the stool set only at or above the midpoint of the two takes' seat heights measured on this body (its
+reach on each set); which take is the higher is the takes' own recorded seated hips height, not the body's
+measurement, so two reaches a hair apart do not flip a low seat onto the stool. Where that set's reach is below the
+seat, the seat is
 `cut` for the body; no other set is tried.
 
 Each body measures each seat height once per look (`Human.premeasure`, cached): its reach on each set, the grounded

@@ -124,22 +124,28 @@ def is_cut(seat: Mapping[str, object]) -> bool:
 
 def set_for(seat: Mapping[str, object]) -> str | None:
     """The set a seat takes (SD-34f-2's rule, restored by coordinator decision 2 of 2026-12-01; the client's
-    `HumanSeat.set_for_surface`): the set whose take's seat height measured on this body is nearest the
-    seat, so of two the higher only at or above their midpoint (a tie goes to the higher). A take's seat
-    height on the body is its reach (`reach_m`: the seat the take's seated pose sits on with its soles on
-    the floor). None when the record carries no measured reach."""
-    takes = seat.get("reach_m")
-    if not isinstance(takes, Mapping) or not takes:
+    `HumanSeat.set_for_surface`): of the sets in order of their take's own seat height (`sets_by_take`,
+    by the takes' recorded seated hips heights), a higher one only at or above the midpoint of its and the
+    next lower one's seat heights measured on this body -- their reaches (`reach_m`: the seat each take's
+    seated pose sits on with its soles on the floor). None when the record lacks either."""
+    reach = seat.get("reach_m")
+    order = seat.get("sets_by_take")
+    if not isinstance(reach, Mapping) or not isinstance(order, list) or not order:
         return None
-    height = float(cast(float, seat["height_m"]))
-    best: tuple[float, float, str] | None = None
-    for kind, value in cast(Mapping[str, object], takes).items():
+    r = cast(Mapping[str, object], reach)
+    kinds = [str(k) for k in cast(list[object], order)]
+    values: list[float] = []
+    for kind in kinds:
+        value = r.get(kind)
         if not isinstance(value, (int, float)) or float(value) < 0.0:
             return None
-        key = (abs(float(value) - height), -float(value), str(kind))
-        if best is None or key < best:
-            best = key
-    return best[2] if best is not None else None
+        values.append(float(value))
+    height = float(cast(float, seat["height_m"]))
+    chosen = kinds[0]
+    for i in range(1, len(kinds)):
+        if height >= (values[i - 1] + values[i]) * 0.5:
+            chosen = kinds[i]
+    return chosen
 
 
 def unreached(seat: Mapping[str, object]) -> bool:
