@@ -28,6 +28,7 @@ jobs:
         run: |
           git clone -q --depth 1 --branch "${{ matrix.godot }}" https://github.com/godotengine/godot "$RUNNER_TEMP/godot"
           cd "$RUNNER_TEMP/godot"
+          git apply "$GITHUB_WORKSPACE/scripts/ff609/godot-exit-debug.diff" && git diff --stat
           scons -j"$(nproc)" platform=linuxbsd target=editor production=yes lto=none debug_symbols=yes \
             separate_debug_symbols=no > "$RUNNER_TEMP/scons.log" 2>&1 || { tail -60 "$RUNNER_TEMP/scons.log"; exit 1; }
           tail -3 "$RUNNER_TEMP/scons.log"

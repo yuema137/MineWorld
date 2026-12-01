@@ -21,6 +21,16 @@ while kill -0 "$pid" 2>/dev/null; do
       -p "$pid" -batch -ex "set pagination off" -ex "info threads" -ex "thread apply all bt" 2>&1 \
       | grep -v -E '^(Download|Reading|warning: could not)' | head -900
     echo "::endgroup::"
+    echo "::group::the pool's tasks, their functions named"
+    grep '\[ff609\]' "$log"
+    syms=()
+    for a in $(grep -o 'sym 0x[0-9a-f]*' "$log" | awk '{print $2}' | sort -u); do
+      [ "$a" = 0x0 ] || syms+=(-ex "info symbol $a")
+    done
+    if [ ${#syms[@]} -gt 0 ]; then
+      sudo timeout 300 gdb -p "$pid" -batch "${syms[@]}" 2>&1 | grep -v -E '^(Download|Reading|\[New|warning)' | tail -40
+    fi
+    echo "::endgroup::"
     kill -9 "$pid"
     echo "RESULT HUNG: alive $((now - passed_at)) s after the checks passed ($((now - start)) s in all)"
     exit 1

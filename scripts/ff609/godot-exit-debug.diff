@@ -1,0 +1,37 @@
+--- a/core/object/worker_thread_pool.cpp	2026-11-30 16:24:40
++++ b/core/object/worker_thread_pool.cpp	2026-11-30 16:24:40
+@@ -842,6 +842,34 @@
+ 	}
+ 
+ 	MutexLock lock(task_mutex);
++
++	// ff609 (MineWorld #609, scratch only): name every task the pool still holds when it waits for idle threads.
++	{
++		auto describe = [](const Task *t) -> String {
++			void *fn = t->native_func ? (void *)t->native_func : (void *)t->native_group_func;
++			void *vt = t->template_userdata ? *(void **)t->template_userdata : nullptr;
++			return vformat("task %d completed=%d low=%d pump=%d group=%d thread=%d desc='%s' callable='%s' sym 0x%s sym 0x%s",
++					(int64_t)t->self, (int)t->completed, (int)t->low_priority, (int)t->is_pump_task, (int)(t->group != nullptr),
++					t->pool_thread_index, t->description, String(t->callable), String::num_uint64((uint64_t)fn, 16),
++					String::num_uint64((uint64_t)vt, 16));
++		};
++		print_line(vformat("[ff609] exit_languages_threads: %d threads, low-priority %d used of %d, pump tasks %d",
++				threads.size(), low_priority_threads_used, max_low_priority_threads, pump_task_count));
++		for (const KeyValue<TaskID, Task *> &E : tasks) {
++			print_line("[ff609] known " + describe(E.value));
++		}
++		for (SelfList<Task> *E = low_priority_task_queue.first(); E; E = E->next()) {
++			print_line("[ff609] queued low-priority " + describe(E->self()));
++		}
++		for (SelfList<Task> *E = task_queue.first(); E; E = E->next()) {
++			print_line("[ff609] queued " + describe(E->self()));
++		}
++		for (uint32_t i = 0; i < threads.size(); i++) {
++			print_line(vformat("[ff609] thread %d current %s; awaited %d", i,
++					threads[i].current_task ? describe(threads[i].current_task) : String("none"),
++					threads[i].awaited_task ? (int64_t)(intptr_t)threads[i].awaited_task : (int64_t)0));
++		}
++	}
+ 
+ 	// Wait until all threads are idle.
+ 	_switch_runlevel(RUNLEVEL_PRE_EXIT_LANGUAGES);
