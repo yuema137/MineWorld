@@ -2566,3 +2566,82 @@ the seat's front (S34-e's format) and the bench seat's front from a measured sea
 three worlds and the variant with no other windowed job beside it (the gate refuses undrawn frames); if green,
 `--slice-seat-clips=groups` on the three `--sit-points` lines of `ci_layer.py`, X-34f-2 (`run_x2.sh`) red, reverted.
 (4) Decision 5's split-out (S34-f3) needs the coordinator's or operator's approval.
+
+**2026-12-01 (session 12b, after the battery pause): COORDINATOR DECISIONS (a)-(d), the shoulders merge, the clavicle
+bounds; stopped on the clavicle row.** Owner: Claude (Opus 5.5), resuming on `5a3dd49c`. Logs:
+`mineworld-worktrees/_scratch/s34f/s12/` (`zm/`, `b/`, `c/`, `diag/`, `diag_vera.txt`). Decided by the coordinator
+(2026-12-01), each recorded as given:
+
+- **(a)** S34-f3 as a separate DRAFT design doc; #608 does not wait on it; the variant's inability to move the street
+  benches recorded as a known AC-34f-4 gap. **Done** (`48054d3d`): `pr-s34f3-street-benches-furnishings.md`
+  (DRAFT, not frozen: gap, scope, design, invariants, ACs, mutations, commit plan, questions Q-f3-1..3); the readiness
+  table's AC-34f-4 row carries the gap.
+- **(b)** hugo-marchetti: derive the seat front from the measured leg zone (no depiction field, no hand-typed value).
+  **Built** (`bd989553`): `sit_gates.gd --zones` records `leg_front_bins` (per band of depth below the seat
+  top, the nearest any shin, foot or toe vertex comes forward of the pelvis point, over the three played clips);
+  `mwcast/sit_gates.py` merges them (least) into `sit_zones.json` `leg_front_by_drop_m`; `StationPieces.bench_seat_front`
+  ends a bench row's seat behind the nearest value over the slats' own thickness (`SEAT_SLAB`, the drawn 0.035 m), the
+  three slats sharing what is left, the standards' legs ending as far in from the new front. **Measured:** the gate's
+  zone in the slab band is 0.2438 m (all bodies; hugo 0.2438-0.2454 at 0.45 m and at the street bench's 0.4475 m /
+  0.49 m), in front of the 0.21 m seat front, so the rule leaves the seat as it is. The world run's 5.1-8.7 mm (§ session
+  12) is therefore **not reproduced by the gate**: the gate and the world place hugo's calf about 3.4 cm apart at the
+  first seated frames. Not yet explained; the world-side measurement needs an item-4 run (decision (d)).
+- **(c)** the standards / lower-leg class: measure it and fix it in the generator. **Measured in the gate**
+  (`zm/sit.json`): alba-ferreira's played legs' lateral reach at the street bench's seat (0.4475 m / 0.49 m) is 0.2752 m
+  in the 0.15-0.20 m forward band and nothing in 0.10-0.15 m; at the gate's 0.45 / 0.45 m, 0.2614 m in 0.10-0.15 m. The
+  mid standard's inner face is 0.275 m from her and its leg ends 0.15 m forward, so **the gate predicts no contact**, while
+  the world run found her shin 7.1-21.4 mm inside it at the end of `StandUp`. Same gap as (b). The no-clipping gate's
+  findings now say where the vertex is from the pelvis point (forward, to the side), so one targeted world run names
+  the difference. Not fixed: a generator change without that number would be a guess.
+- **(d)** item-4 runs only alone, after a hand-back "READY FOR ITEM-4 RUN". Not reached this session (below).
+- **The shoulders branch merged** (`540e5701`, a merge of `origin/mvp0/pr-s34f-shoulders` @ `b1788b05`): conflicts in
+  `sit_gates.gd`, `check_cast.py`, this file, `sit_zones.json` and hana-sato's manifest, resolved keeping both sides (cut
+  rows carry the set, `sets_by_take` and the placed loop; check_cast imports `GIRDLE`, `PLACED`, `set_for`; both ledger
+  entries kept; the re-recorded data taken from the shoulders branch, to be re-recorded on the merged code).
+  `uv run --locked pytest tools/character_pipeline` (the repo's uv environment, numpy): **254 passed**. gdparse PASS.
+- **The clavicle bounds (coordinator, 2026-12-01)** written into `sit_joint_ranges.json` and `ROM_DEG` with the
+  citations as given: lower **-5.3 deg** (Hallaceli H, Cimbiz A, Cavlak U, Gunal I, Joint Dis Rel Surg 2006;17(2):85-88,
+  Table I, Fig. 1; 907 seated men aged 19-30, active movement, goniometer along the jugular-notch-to-anterior-acromion
+  line; rest R 9.48 +- 4.37 / L 10.71 deg, depression R 4.16 +- 4.47 / L 5.38 deg; -5.3 deg = mean maximum active
+  depression relative to relaxed rest, **derived by subtraction, not stated in the paper**); upper **+6 deg** kept
+  (Ludewig PM et al., JBJS Am 2009;91(2):378-389; Table I rest 5.9 +- 1 deg; the "about 6 deg rise" is "from 11 to 17
+  deg" in Fig. 5-A, which starts at 11 deg, not at rest, so the rise from rest may be larger; the online appendix not
+  read). The Physio-pedia citation is gone. check_cast `--self-test` PASS (52).
+- **The switch frame, fixed with the clip's own transition mechanics.** A seat taken in one frame (a cut seat, a person
+  first seen seated) now travels the state machine's existing `move` -> seated-loop transition, which gets the same
+  `SEAT_XFADE_S` cross-fade as every other seat transition (it had 0); the fit's height follows the drawn hips while
+  that cross-fade runs (`AnimationNodeStateMachinePlayback.get_fading_from_node()`, I-34f-7 (a)), so the standing pose
+  is not pushed into the seat. The hidden measurements still start the loop at once. No new blend time.
+- **STOPPED on the clavicle row: real standing-loop frames below -5.3 deg.** The 22-body gate on the merged code
+  (`c/g22.log`) **FAILS**: every cut pair's placed loop reads the clavicles at -7.9 / -6.7 deg (stool, frame 1) and
+  elin-berg -9.8 / -7.8 deg (frame 0). A per-frame trace (vera-lindgren, `diag_vera.txt`) shows why, and that it is not a
+  switch frame any more:
+  - In `SitDown.xfade` (the cross-fade out of the standing loop, already judged by the standing loop's rows under the
+    2026-11-29 ruling): frame 0, in `move`, **L -9.6 / R -7.5 deg**; then linearly to L -0.1 / R +0.1 at the
+    cross-fade's end (0.2 s).
+  - In the placed loop: frame 1 (fade from `move`, 0.033 s in) L -7.9 / R -6.7; f2 -6.1 / -5.6; f3 -4.3 / -4.5; f4
+    -2.4 / -3.4; f5 -0.7 / -2.2; f6 (fade done) +1.1 / -1.1; then the seated loop holds +1.0 / -1.0.
+  - So the cross-fade does what it should (monotonic, no overshoot), and the frames below the bound are the start of a
+    blend whose other end is **the standing loop itself, at -9.6 / -7.5 deg from the skeleton's rest**, which is
+    `JointAngles.clavicle_elevation`'s zero. The standing loop is a real pose, drawn whenever a person stands.
+  - Implication for the bound's reference: the sources measure from relaxed rest; our zero is the skeleton's rest,
+    and the relaxed standing loop sits about 8.5-10 deg below it. Measured from the standing loop, the seated loops
+    would read about +8.5 to +10.6 deg, past the +6 bound.
+  Not widened, not reclassified. **A coordinator decision is needed**: (A) judge the placed loop's cross-fade frames by
+  the standing loop's rows, as `SitDown.xfade` is (the 2026-11-29 ruling's reading applied to the one-frame
+  placement), with the bound's zero left at the skeleton rest; or (B) zero the clavicle measure on the relaxed standing
+  loop (what the sources call rest), and judge both the seated and the cross-fade frames against -5.3 / +6 from it,
+  which would make the seated loops' +8.5..+10.6 deg a shrug finding; or (C) another reading. Recommendation: (B) is
+  what the citations measure, so its consequence (a seated shrug relative to standing, of 8.5-10.6 deg) should be seen
+  before choosing; the planted shrug and depression runs are pending until then.
+- **Not run this session:** the clavicle plants (+10 / -10), sweeps 1-5, the street export and `--sit-points` items 1-3
+  and 5 on the merged code (the chain was stopped on the gate's failure); the zones are not re-recorded (the gate
+  failed, so `--write` recorded nothing). No item-4 run.
+- No server, contract, System or `clients/shared/sitting/` change. Remote CI: not consulted.
+
+**Exact next steps.** (1) The coordinator's decision on the clavicle row's reference (A / B / C above); then re-run the
+22-body gate with `--zones --write`, check_cast and its self-test, the planted shrug and depression (`cast.py
+sit-gates --only vera-lindgren --plant-shrug 10` and `-10`), sweeps 1-5, the street export and items 1-3, 5 on the three
+worlds and the variant (`_scratch/s34f/s12/run_s14.sh`). (2) Hand back "READY FOR ITEM-4 RUN" for a targeted world
+run naming where alba-ferreira's and hugo-marchetti's findings stand from the pelvis point (decisions (b), (c)); then the
+generator fix from that number; then the full item-4 runs, alone.

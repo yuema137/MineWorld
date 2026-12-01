@@ -33,9 +33,9 @@
       "source": "AAOS 1965: thoracolumbar flexion 80, extension 25; read second-hand only, status inconclusive until the primary text is read (PR S34-f 15)"
     },
     "clavicle_elevation": {
-      "min": -10.0,
+      "min": -5.3,
       "max": 6.0,
-      "source": "the clavicle's elevation from the body's relaxed standing rest (JointAngles.clavicle_elevation; PR S34-f 15, session shoulders). Elevation 6: Ludewig et al., J Bone Joint Surg Am 91(2):378-389, 2009: the clavicle rises 6 deg relative to the thorax over the whole of humeral elevation (Results, from 11 to 17 deg), from its resting position in relaxed standing with the arm at the side (Table I, 5.9 +- 1 deg, mean and SE); a body seated with its arms at rest raises it no more than that. Depression 10: the sternoclavicular joint's depression range, Physio-pedia, Sternoclavicular Joint (citing the same 2009 JBJS issue); read second-hand only, status inconclusive until a primary text is read. Also judged on a cut seat's placed seated loop."
+      "source": "the clavicle's elevation from the body's relaxed standing rest (JointAngles.clavicle_elevation; PR S34-f 15, session shoulders; bounds by the coordinator's decision of 2026-12-01). Depression -5.3: Hallaceli H, Cimbiz A, Cavlak U, Gunal I, Ranges of scapular elevation and depression in healthy male subjects, Joint Dis Rel Surg 2006;17(2):85-88, Table I, Fig. 1: 907 seated men aged 19-30, active movement, a goniometer along the jugular-notch-to-anterior-acromion line; Table I gives absolute positions: rest R 9.48 +- 4.37 deg / L 10.71 deg, depression R 4.16 +- 4.47 deg / L 5.38 deg; -5.3 deg is the mean maximum active depression relative to relaxed rest, derived by subtraction (not stated in the paper). Elevation 6: Ludewig PM et al., J Bone Joint Surg Am 2009;91(2):378-389: Table I gives a rest of 5.9 +- 1 deg; the text's 'about 6 deg rise' is 'from 11 to 17 deg' in Fig. 5-A, which starts at 11 deg, not at rest, so measured from rest the rise may be larger; the per-angle data is in the online appendix, which has not been read. Also judged on a cut seat's placed seated loop."
     }
   }
 }

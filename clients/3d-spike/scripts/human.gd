@@ -578,7 +578,8 @@ func _build_tree(inst: Node, _grip: bool, body: Body, lib_key: Variant = null) -
 	# (0, 0, -180) where (82, 0, -4) had been set). The engine's own state machine plays the recorded clips
 	# (SD-34f-2): per set, `<set>_down` -> `<set>_idle` at the clip's end, `<set>_idle` -> `<set>_up` on request,
 	# `<set>_up` -> `move` at the clip's end; `move` <-> `<set>_idle` directly for a seat taken or left without
-	# a transition (a person first seen seated, the probes).
+	# a transition (a person first seen seated, the probes, a cut seat): into the seated loop by the same cross-fade as
+	# the others (`SEAT_XFADE_S`; the hidden measurements start the loop at once, `_play(..., true)`), out of it at once.
 	var machine := AnimationNodeStateMachine.new()
 	machine.add_node("move", move, Vector2(0, 0))
 	var row := 1
@@ -591,7 +592,7 @@ func _build_tree(inst: Node, _grip: bool, body: Body, lib_key: Variant = null) -
 		_seat_transition(machine, kind + "_down", kind + "_idle", true)
 		_seat_transition(machine, kind + "_idle", kind + "_up", false)
 		_seat_transition(machine, kind + "_up", "move", true)
-		_seat_transition(machine, "move", kind + "_idle", false, 0.0)
+		_seat_transition(machine, "move", kind + "_idle", false)
 		_seat_transition(machine, kind + "_idle", "move", false, 0.0)
 		row += 1
 	_seat_transition(machine, "Start", "move", false, 0.0)

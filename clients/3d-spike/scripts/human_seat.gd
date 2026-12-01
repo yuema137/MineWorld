@@ -138,8 +138,12 @@ func sit_on(surface_y: float, animate := false, depth_m := 0.0) -> float:
 		_seat_left_move = false
 		h._play("%s_down" % _seat_set, false)
 	else:
+		# placed in one frame (a cut seat, a person first seen seated): the state machine's own `move` -> seated-loop
+		# transition cross-fades into the loop over `SEAT_XFADE_S`, as every other seat transition does, and the fit's
+		# height follows the drawn hips over it ([method _fit_seat]); a switch at once popped the pose (the clavicles'
+		# -9.8 deg on the placed loop's first frame; coordinator decision of 2026-12-01)
 		_seat_phase = "idle"
-		h._play("%s_idle" % _seat_set, true)
+		h._play("%s_idle" % _seat_set, false)
 		_fit_seat()
 	return over
 
@@ -615,7 +619,10 @@ func _fit_seat() -> void:
 	var h_seat: float = _seat_hips.get(_seat_set, h_rest)
 	var h_now := h.skeleton.get_bone_global_pose(hi).origin.y
 	var blend := 1.0
-	if _seat_phase in ["down", "up"] and h_rest - h_seat > 1e-4:
+	# while the machine still cross-fades into the seated loop from standing (a seat taken in one frame, [method sit_on])
+	# the height follows the drawn hips as in the transitions (I-34f-7 (a))
+	var fading_in := _seat_phase == "idle" and String(playback.get_fading_from_node()) == "move"
+	if (_seat_phase in ["down", "up"] or fading_in) and h_rest - h_seat > 1e-4:
 		blend = clampf((h_rest - h_now) / (h_rest - h_seat), 0.0, 1.0)
 	var y_stand := -h._ground.sole_y if h._ground else 0.0
 	# the grounded hips-over-seat holds only while the IK stands the feet on a drawn floor; else the take's own

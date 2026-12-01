@@ -54,16 +54,19 @@ ROM_DEG: dict[str, tuple[float, float]] = {
     "knee_flexion": (0.0, 135.0),
     "ankle_dorsiflexion": (-50.0, 12.7),
     "spine_flexion": (-25.0, 80.0),
-    "clavicle_elevation": (-10.0, 6.0),
+    "clavicle_elevation": (-5.3, 6.0),
 }
 # The shoulder girdle (PR S34-f session "shoulders", operator report 2026-11-30 "some characters shrug their
 # shoulders when seated"): the clavicle's elevation from the body's relaxed standing rest
-# (`JointAngles.clavicle_elevation`). Elevation 6: Ludewig et al., J Bone Joint Surg Am 91(2):378-389, 2009
-# -- the clavicle rises by 6 deg relative to the thorax over the whole of humeral elevation (Results, "an
-# increase of 6 deg, from 11 deg to 17 deg"), from its resting position in relaxed standing with the arm at
-# the side (Table I, 5.9 +- 1 deg, mean and SE); a body seated with its arms at rest raises it no more than
-# that. Depression 10: the sternoclavicular joint's depression range (Physio-pedia, Sternoclavicular Joint,
-# citing the same 2009 JBJS issue), read second-hand only; status inconclusive until a primary text is read.
+# (`JointAngles.clavicle_elevation`); bounds by the coordinator's decision of 2026-12-01. Depression -5.3:
+# Hallaceli H, Cimbiz A, Cavlak U, Gunal I, "Ranges of scapular elevation and depression in healthy male
+# subjects", Joint Dis Rel Surg 2006;17(2):85-88, Table I, Fig. 1 -- 907 seated men aged 19-30, active movement,
+# a goniometer along the jugular-notch-to-anterior-acromion line; Table I gives absolute positions: rest
+# R 9.48 +- 4.37 deg / L 10.71 deg, depression R 4.16 +- 4.47 deg / L 5.38 deg; -5.3 deg is the mean maximum
+# active depression relative to relaxed rest, derived by subtraction (not stated in the paper). Elevation 6:
+# Ludewig PM et al., J Bone Joint Surg Am 2009;91(2):378-389 -- Table I gives a rest of 5.9 +- 1 deg; the
+# text's "about 6 deg rise" is "from 11 to 17 deg" in Fig. 5-A, which starts at 11 deg, not at rest, so
+# measured from rest the rise may be larger; the per-angle data is in the online appendix, not read.
 # GIRDLE's rows are also judged on a `cut` seat's placed seated loop (PLACED), which the game draws.
 GIRDLE = ("clavicle_elevation",)
 PLACED = "SitIdle.placed"
