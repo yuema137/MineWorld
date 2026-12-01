@@ -283,8 +283,11 @@ func _rows(kind: String, payload: Variant, observation: MineWorldObservation) ->
 			return PackedStringArray([Words.text("ui.row.sleep-terms", {
 				"shortest": int(payload["shortest_minutes"]), "longest": int(payload["longest_minutes"])})])
 		"holdings":
+			# A started unit adds its portions left (`ARC-375`), worded by the shared trade module.
+			var opened := MineWorldTrade.opened_of(observation)
 			return _list(payload.get("held"), func(h: Dictionary) -> String:
-				return Words.text("ui.row.holding", {"item": thing(_ref(h.get("item"))), "count": int(h.get("count", 0))}))
+				return MineWorldTrade.holding_words(thing(_ref(h.get("item"))), int(h.get("count", 0)),
+					opened.get(_ref(h.get("item")))))
 		# What I ask (S31-e): read by the shared trade module, formatted in the world's money. What I am
 		# worth is the `wealth` row above.
 		"asks":

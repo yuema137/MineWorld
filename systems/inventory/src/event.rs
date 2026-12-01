@@ -5,12 +5,14 @@
 //! `items-transferred` only by [`transfer`](crate::transfer), which asks
 //! [`admit_transfer`](crate::admit_transfer) first (`ARC-26`); `items-produced` only by
 //! [`produce`](crate::produce) and `items-consumed` only by [`consume`](crate::consume), each asking
-//! its own admit function first (`ARC-38`).
+//! its own admit function first (`ARC-38`); `portion-used` only by [`use_portion`](crate::use_portion),
+//! asking [`admit_portion`](crate::admit_portion) (`ARC-375`).
 
 use mineworld_contracts::{EntityId, Event, EventSchemaVersion, EventTypeId, ItemId, SystemId};
 use mineworld_kernel::SystemIdentity;
 use serde::{Deserialize, Serialize};
 
+use crate::opened::Portions;
 use crate::system::InventorySystem;
 
 /// `holder` begins with `count` of `item`: a genesis fact, from the holder's `holdings:` section.
@@ -186,5 +188,57 @@ impl ItemsTransferred {
     /// How many.
     pub const fn count(&self) -> u32 {
         self.count
+    }
+}
+
+/// One portion of a unit of `item`, divided into `of` portions, was used up from `holder`'s holdings,
+/// and `left` portions of that unit remain — `0` when the unit left holdings with this portion
+/// (`ARC-375`).
+///
+/// Stated by whichever pack decided it — `consumption`, when somebody eats one meal of a kind bigger
+/// than a meal — through [`use_portion`](crate::use_portion), which computes `left`. Visible to the
+/// holder.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PortionUsed {
+    holder: EntityId,
+    item: ItemId,
+    of: Portions,
+    left: u32,
+}
+
+impl Event for PortionUsed {
+    const EVENT_TYPE: EventTypeId = EventTypeId::from_static("portion-used");
+    const OWNER: SystemId = InventorySystem::ID;
+    const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(1);
+}
+
+impl PortionUsed {
+    pub(crate) const fn new(holder: EntityId, item: ItemId, of: Portions, left: u32) -> Self {
+        Self {
+            holder,
+            item,
+            of,
+            left,
+        }
+    }
+
+    /// Whose holdings the portion left.
+    pub const fn holder(&self) -> EntityId {
+        self.holder
+    }
+
+    /// Which kind.
+    pub const fn item(&self) -> ItemId {
+        self.item
+    }
+
+    /// How many portions the unit was divided into: at least two.
+    pub const fn of(&self) -> Portions {
+        self.of
+    }
+
+    /// How many portions of the unit remain after this one: `0` when the unit is gone.
+    pub const fn left(&self) -> u32 {
+        self.left
     }
 }

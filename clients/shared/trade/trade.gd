@@ -17,6 +17,10 @@ const CURRENCY := "currency"
 const WALLET := "wallet"
 const WEALTH := "wealth"
 const HOLDINGS := "holdings"
+## inventory's started units, beside `holdings` (`ARC-375`).
+const OPENED := "opened-units"
+## The most portions inventory divides a unit into (`MAX_PORTIONS`).
+const PORTIONS_MAX := 100000
 const ASKS := "asks"
 const SHOP := "shop"
 const CATALOGUE := "item-catalogue"
@@ -66,6 +70,35 @@ static func held_of(observation: Object) -> Array:
 		if typeof(held) == TYPE_DICTIONARY:
 			out.append({"item": ref_id(held.get("item")), "ref": held.get("item"), "count": int(held.get("count", 0))})
 	return out
+
+
+## The observer's started units (`ARC-375`, inventory's `opened-units`): item id -> `{left, of}`, the
+## owner's numbers checked and passed through, never computed. An entry that does not read (not whole
+## numbers, `left` not in 1 … `of` − 1, `of` above 100 000) is left out, so it never alters a count.
+static func opened_of(observation: Object) -> Dictionary:
+	var record: Dictionary = observation.own_component(OPENED)
+	var out := {}
+	for line in _array(record.get("opened")):
+		if typeof(line) != TYPE_DICTIONARY:
+			continue
+		var left: Variant = line.get("left")
+		var of: Variant = line.get("of")
+		if typeof(left) not in [TYPE_INT, TYPE_FLOAT] or typeof(of) not in [TYPE_INT, TYPE_FLOAT]:
+			continue
+		if float(left) != floor(float(left)) or float(of) != floor(float(of)):
+			continue
+		if int(left) >= 1 and int(left) < int(of) and int(of) <= PORTIONS_MAX:
+			out[ref_id(line.get("item"))] = {"left": int(left), "of": int(of)}
+	return out
+
+
+## One holdings row's words: "<name> × <count>", with "(<left> of <of> portions left)" when the observer
+## has started a unit of the kind (`ARC-375`). Both clients' holdings panels word it here.
+static func holding_words(name: String, count: int, opened: Variant) -> String:
+	if typeof(opened) == TYPE_DICTIONARY and opened.has("left"):
+		return MineWorldText.text("ui.row.holding.opened", {"item": name, "count": count,
+			"left": opened["left"], "of": opened["of"]})
+	return MineWorldText.text("ui.row.holding", {"item": name, "count": count})
 
 
 ## The asks a person discloses: `[{item, ref, price, available}]`, in the record's order.

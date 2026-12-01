@@ -28,7 +28,7 @@ func _run() -> void:
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(fixture))
 	if typeof(data) != TYPE_DICTIONARY:
 		print("seat_check: cannot read %s" % fixture)
-		quit(2)
+		await SliceQuit.when_drained(self, 2)
 		return
 	var seating := SliceSeating.new(SlicePack.select().dir, String(data["world"]))
 	if data.has("depiction_pack"):
@@ -62,4 +62,4 @@ func _run() -> void:
 	for n in figures.nodes.values():
 		n.free()
 	figures.free()
-	quit(0)
+	await SliceQuit.when_drained(self, 0)

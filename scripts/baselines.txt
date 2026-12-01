@@ -37,12 +37,13 @@ reason PDN #588 (ARC-363): lakeside names its places: genesis gains 10 place-nam
 reason S34-d1 #551 (ARC-147, ARC-151): residents sit through the rule's rest band and a seated, staying person stays (no chance stand), so every key moved; re-recorded on top of PDN from a local long record of c0477379 (merge with main ef370b48, Darwin/arm64, 5 494 s) by ci_parity baseline write; bodies-yard equal to its committed section
 reason fix/rest-band-group-activity (D-d1-4, AC-FAD-1): the rest band never acts for a group-activity member, so members' consults return to the activity's talk and walks; every key moved; re-recorded from a local long record of the fix on main dc92a325 (Darwin/arm64, 4 959 s) by ci_parity baseline write; bodies-yard unchanged
 reason #605 bodies v10 (ARC-330 note 2026-11-29: a shove lands only where a route can start): sealed-300s moves because the genesis composition carries bodies v10; no summary, facts or journal key moved; re-recorded from a local long record of 5defdcdf (merge with main 9d8ef203, after #639; Darwin/arm64) by ci_parity baseline write
+reason FE-d #620 (ARC-375, food eaten by the portion): inventory is at SystemVersion 2 (opened-units, portion-used) and consumption at 2, so sealed-300s moves with the genesis composition; Lakeside has no needs, so every kind is one portion and no summary, facts or journal key moved; re-recorded from a local long record of b6ed5e9c (FE-d on main 8644e032; Darwin/arm64) by ci_parity baseline write
 summary-300 364 f028ffe07753cc31d88554a43181f33422a7f092f7a56db1fff9541d8da5e21d
 summary-1000 1088 bdb53888ed776c566b54f8fd4522e6e28fbe84b1bd73961cfd9dbf21aa17b627
 summary-300s 363 9d8a4f7e8e707171b9de105bf63db07d0153d688b4ba407a5fdb4a6632bb127c
 facts-300s 11334 1407bf8bda8c6aa4d50e0a21c4ce6a5b18f0b0453114073b7a7a06619478369e
 journal-300s 7592 4f648aedfb4c9d6338de3d9fb2c3eac10c28616160e4051ff1a9fbb8f5cd6f16
-sealed-300s 153 5c04c12d1bbfa97d5ecc3fbe0aab92a046681f480150be509c9c4de25dd27ea3
+sealed-300s 153 56d280c61a7d5b9be0214f9d53216062ede2b560973f4937cbc946304cd83c95
 [world market-town]
 reason 13c #162: journal-300s re-recorded on main 9f853e1 (after #153, #157, #159); journal bytes moved in every world, summaries and facts did not (F-13c-impl-3)
 reason FG-a: re-recorded on mvp0/pr-fg-a eadc5df. Summaries and facts-300s were stale on main 6306977 (nightly issue #170, walking towns) and now equal that commit's own record; journal-300s moves at its genesis row only, which carries the composition (relationships v3, conversation v4, acquaintance-forgotten declared); no fact or summary moved by FG-a (pr-fg-a FA-1, F-FGA-16)
@@ -70,12 +71,13 @@ reason fix/rest-band-group-activity (D-d1-4, AC-FAD-1): the rest band never acts
 reason #605 bodies v10 (ARC-330 note 2026-11-29: a shove lands only where a route can start): sealed-300s moves because the genesis composition carries bodies v10; no summary, facts or journal key moved; re-recorded from a local long record of 5defdcdf (merge with main 9d8ef203, after #639; Darwin/arm64) by ci_parity baseline write
 reason N2 #582 (sleep-until, ARC-374): the sleep pack is at SystemVersion 2 (sleep-until, its configured/component schemas v2) and Market Town's configure/sleep.yaml gains the morning, so its genesis composition and configuration facts change; residents decide exactly as before (sleep-until is decided by name, never by chance), so every count of the 300- and 1000-day summaries is equal and only their history fingerprint line moves; sealed-300s moves (genesis lies in sealed block 1); facts-300s and journal-300s (the live tail) do not move; no other world moved; re-recorded from a local long record of f77f4e45 (merge with main 88b338a5, after #605; Darwin/arm64, 3 487 s) by ci_parity baseline write
 reason fix/wake-spread (operator ruling 2026-11-30, pr-s35-nc-controllers.md amendment W): Market Town's decisions.yaml sets rule's needs.wake_spread_minutes 180, so each resident's night sleep runs to 06:00 plus a seeded offset up to 180 minutes (BLS ATUS Table A-3, 2023) and every key moved; the other three worlds have no decision list and are unchanged; re-recorded from a local long record of dbf83158 (on main a8e527e4; Darwin/arm64) by ci_parity baseline write
-summary-300 402 e2e7a4bb9b3173c75b617d585a38fd886c9ba173066fb34724763c2616a8ff13
-summary-1000 1127 537346b7672846a1dfc90b6c6de3924fe8657cfd77f632f89f6a07fa4fbdcc05
-summary-300s 401 812a4f514a86f65831ff0e190bfc6f944e3bae60cff2674e2ee67f64213534bc
+reason FE-d #620 (ARC-375): inventory 2, consumption 2 and needs 3 change the genesis composition, which the summaries print and sealed-300s carries, so summary-300, summary-1000, summary-300s and sealed-300s move; Market Town is still unitless here (every kind one portion), so facts-300s and journal-300s did not move; re-recorded from a local long record of b6ed5e9c (FE-d on main 8644e032; Darwin/arm64) by ci_parity baseline write
+summary-300 402 fbe4b702badf7f950f6c80e0ee2ced71718608e8921243d24afbe2b6e35b570b
+summary-1000 1127 ccae9726ccfcf5875c942724ef51b8afe2d9c47d1e64256d9448f572c698615a
+summary-300s 401 e0c99ddc6bf684d48187a892ddd501dd702a0e6d78681c59d67efdb8920c414f
 facts-300s 7368 6bc6774cc9adf05a557346446b6ebca3519c3d458ad7bd6b7fa36944a5bfc0d9
 journal-300s 5344 1f3332a1185e849e3d50cee2f3b39d576df2207f1b4e98fa8eba99f78a2cf987
-sealed-300s 246 9ce620d861f228a6e8c4592b18b581c7e811b3bba3c6550337461d2bdf2359f0
+sealed-300s 246 764d198e88b817532587b118228046b3a6326ce02b85c6898a4405d716f94ec7
 [world social-cafe]
 reason 13c #162: journal-300s re-recorded on main 9f853e1 (after #153, #157, #159); journal bytes moved in every world, summaries and facts did not (F-13c-impl-3)
 reason FG-a: re-recorded on mvp0/pr-fg-a eadc5df. Summaries and facts-300s were stale on main 6306977 (nightly issue #170, walking towns) and now equal that commit's own record; journal-300s moves at its genesis row only, which carries the composition (relationships v3, conversation v4, acquaintance-forgotten declared); no fact or summary moved by FG-a (pr-fg-a FA-1, F-FGA-16)

@@ -185,7 +185,52 @@
     "pass": false,
     "tolerances_sha256": "fd271e6488faf8136f9644977cba33ca833da1f9385828ea5274a110def25785",
     "tolerances": "tools/character_pipeline/contact_tolerances.json",
-    "measured_by": "tools/character_pipeline/cast.py ground (pose_sheet.gd --ground-only --dump-frames, mwcast/gait.py, Godot 4.7.2-stable (official))"
+    "measured_by": "tools/character_pipeline/cast.py ground (pose_sheet.gd --ground-only --dump-frames, mwcast/gait.py, Godot 4.7.2-stable (official))",
+    "neck": {
+      "bind_mm": 112.1,
+      "rest_mm": 173.2,
+      "stand_mm": [
+        117.7,
+        128.1
+      ],
+      "stand_ratio": [
+        0.0643,
+        0.07
+      ],
+      "bind_ratio": 0.0612,
+      "worst_ratio": 0.07,
+      "band_ratio": [
+        0.0469,
+        0.0758
+      ],
+      "stature_m": 1.83,
+      "head_pitch_deg": [
+        1.4,
+        5.7
+      ],
+      "head_agreement_mm": 0.0,
+      "rest_fixes_deg": {
+        "Spine": 0.0,
+        "Chest": 0.0,
+        "UpperChest": 0.0,
+        "Neck": 23.8,
+        "LeftShoulder": 0.0,
+        "RightShoulder": 0.0,
+        "LeftUpperArm": 57.9,
+        "RightUpperArm": 57.9,
+        "LeftLowerArm": 59.5,
+        "RightLowerArm": 59.5,
+        "LeftUpperLeg": 0.0,
+        "RightUpperLeg": 0.0,
+        "LeftLowerLeg": 0.0,
+        "RightLowerLeg": 0.0
+      },
+      "frames": 132,
+      "tilt_deg": 23.8,
+      "scene_sha256": "82c58c1042b5818ec7da0b1ebd8a2b03038822d3f876ea43285065e966706002",
+      "sex": "male",
+      "reference": "tools/character_pipeline/neck_reference.json"
+    }
   },
   "stand_gates": {
     "frames": 395,

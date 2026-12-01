@@ -89,4 +89,4 @@ func _run() -> void:
 		var img := root.get_viewport().get_texture().get_image()
 		img.save_png("%s/%s.png" % [out_dir, s["name"]])
 		print("shot %s" % s["name"])
-	quit()
+	await SliceQuit.when_drained(self, 0)

@@ -27,12 +27,15 @@ const RESERVE_MODEL := "food-energy"
 const RESERVE_UNIT := "kcal"
 ## The largest kcal number the packs state (`MODULE_SPEC.md` §4.2).
 const KCAL_MAX := 100000
+## The record schemas read as schema 2: 2 itself, and 3 (2 plus `portions`, `ARC-375`).
+const READS_AS_2 := [2, 3]
 
 
 ## My needs in the `words` map's order: `[{need, word, level}]`. `level` is the record's number under the
 ## need's name, or -1 when that number is missing (no bar is drawn for -1).
 ##
-## The record's schema is read first (`ARC-370`): schema 1 is read as it always was; schema 2 names its
+## The record's schema is read first (`ARC-370`; schema 3, `ARC-375`, is 2 plus `portions` on a kind's
+## entry and reads as 2): schema 1 is read as it always was; schema 2 names its
 ## hunger model, and in the food-energy model the need the reserve `replaces_need` reads as a reserve row
 ## `{need, word, level: -1, reserve: {available_kcal, capacity_kcal, use_kcal_per_world_day, bar,
 ## maximum}}` — the owner's numbers, checked and passed through, never computed. A malformed reserve
@@ -43,7 +46,7 @@ static func own_needs(obs: MineWorldObservation) -> Array:
 	var record := obs.own_component(NEEDS)
 	if schema == 1:
 		return _rows(record, "", {})
-	if schema != 2 or not MODELS.has(record.get("hunger_model")):
+	if not READS_AS_2.has(schema) or not MODELS.has(record.get("hunger_model")):
 		return []
 	if record.get("hunger_model") != RESERVE_MODEL:
 		return _rows(record, "", {})

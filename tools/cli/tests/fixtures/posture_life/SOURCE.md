@@ -16,3 +16,10 @@ Market Town decides differently by design and the record failed; #656 was merged
 writer re-ran all three worlds: Lakeside's and Social Café's files came out byte-identical (they have no decision
 list), and only Market Town's moved. The property still holds on this commit: the same writer's output is what the
 unmodified test then reads, and it passes.
+
+**FE-d (#620), 2026-12-01 (`mvp0/pr-fe-d` on main `da197e76`).** FE-d changes the genesis composition (inventory 2,
+consumption 2, needs 3), so no-posture Market Town's `history` fingerprint line moved (13 069 facts, fingerprint
+`a3b3af00…` → `68929d4d…`); every other line, facts and counts included, is unchanged, since Market Town is still
+unitless here. Re-written by the test's writer; Lakeside and Social Café unchanged. Independence check repeated on
+this head: with the posture System Pack withheld (confirmed by `validate`'s refusal), the test **PASSES
+byte-for-byte** against the committed files.
