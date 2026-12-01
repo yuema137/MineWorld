@@ -31,6 +31,11 @@
       "min": -25.0,
       "max": 80.0,
       "source": "AAOS 1965: thoracolumbar flexion 80, extension 25; read second-hand only, status inconclusive until the primary text is read (PR S34-f 15)"
+    },
+    "clavicle_elevation": {
+      "min": -10.0,
+      "max": 6.0,
+      "source": "the clavicle's elevation from the body's relaxed standing rest (JointAngles.clavicle_elevation; PR S34-f 15, session shoulders). Elevation 6: Ludewig et al., J Bone Joint Surg Am 91(2):378-389, 2009: the clavicle rises 6 deg relative to the thorax over the whole of humeral elevation (Results, from 11 to 17 deg), from its resting position in relaxed standing with the arm at the side (Table I, 5.9 +- 1 deg, mean and SE); a body seated with its arms at rest raises it no more than that. Depression 10: the sternoclavicular joint's depression range, Physio-pedia, Sternoclavicular Joint (citing the same 2009 JBJS issue); read second-hand only, status inconclusive until a primary text is read. Also judged on a cut seat's placed seated loop."
     }
   }
 }

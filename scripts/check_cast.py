@@ -521,6 +521,8 @@ def stand_failures(gates: object) -> list[str]:
 # contact bound and the recorded clips beside them.
 sys.path.insert(0, str(ROOT / "tools" / "character_pipeline"))
 from mwcast.sit_gates import ROM_DEG as SIT_ROM_DEG  # noqa: E402
+from mwcast.sit_gates import GIRDLE as SIT_GIRDLE  # noqa: E402
+from mwcast.sit_gates import PLACED as SIT_PLACED  # noqa: E402
 from mwcast.sit_gates import is_cut  # noqa: E402
 
 SIT_SEAT_MM = 20.0
@@ -586,6 +588,7 @@ def sit_failures(gates: object, bounds: Bounds | None = None) -> list[str]:
             # recorded numbers by `sit_gates.is_cut`: the recorded flexion must pass SIT_ROM_DEG's hip flexion end, or
             # (D-s4-1, 2026-11-30) every recorded reach must lie below the seat.
             flex, height = s.get("seat_flexion_deg"), s.get("height_m")
+            failures += _sit_placed(s)
             if is_cut(s):
                 continue
             if s.get("unreached"):
@@ -632,6 +635,31 @@ def sit_failures(gates: object, bounds: Bounds | None = None) -> list[str]:
                         failures.append(
                             f"CC-13 {label} SitIdle seat contact {v[0]}..{v[2]} mm outside +-{SIT_SEAT_MM} (G-13)"
                         )
+    return failures
+
+
+def _sit_placed(s: dict[str, object]) -> list[str]:
+    """CC-13's shoulder girdle row on a `cut` seat (PR S34-f session "shoulders"): the game draws the body placed
+    seated there, so every frame of that seated loop (`SitIdle.placed`) keeps GIRDLE's rows inside SIT_ROM_DEG."""
+    label = f"seat {s.get('height_m')}/{s.get('depth_m')} cut"
+    clips = s.get("clips")
+    c = cast(dict[str, object], clips).get(SIT_PLACED) if isinstance(clips, dict) else None
+    if not isinstance(c, dict) or not cast(dict[str, object], c).get("frames"):
+        return [f"CC-13 {label} {SIT_PLACED}: no frames"]
+    failures: list[str] = []
+    for joint in SIT_GIRDLE:
+        lo, hi = SIT_ROM_DEG[joint]
+        for key in (f"left_{joint}", f"right_{joint}"):
+            span = cast(dict[str, object], c).get(key)
+            if not (isinstance(span, list) and len(cast(list[object], span)) == 4):
+                failures.append(f"CC-13 {label} {SIT_PLACED} {key}: no measurement")
+                continue
+            v = cast(list[float], span)
+            if v[0] < lo or v[2] > hi:
+                failures.append(
+                    f"CC-13 {label} {SIT_PLACED} {key} {v[0]}..{v[2]} deg (frames {v[1]:.0f}, {v[3]:.0f}) "
+                    f"outside {lo}..{hi}"
+                )
     return failures
 
 
@@ -975,7 +1003,9 @@ def self_test() -> int:
         clip: dict[str, object] = {"frames": 30, "spine_flexion": [0.0, 1, 30.0, 2]}
         for side in ("left", "right"):
             for joint in SIT_ROM_DEG:
-                if joint != "spine_flexion":
+                if joint in SIT_GIRDLE:
+                    clip[f"{side}_{joint}"] = [-1.0, 1, 2.0, 2]
+                elif joint != "spine_flexion":
                     clip[f"{side}_{joint}"] = [1.0, 1, 10.0, 2]
             # a transition lifts a foot; seated and still, the feet rest on the floor
             clip[f"{side}_foot_mm"] = [-1.0, 3, 2.0 if idle else 40.0, 4]
@@ -1002,6 +1032,7 @@ def self_test() -> int:
         ("foot through the floor", {"left_foot_mm": [-9.0, 7, 40.0, 4]}, "left foot"),
         ("seat off by 25 mm", {"seat_contact_mm": [-5.0, 1, 25.0, 2]}, "seat contact"),
         ("seated foot hanging 36 mm", {"idle_left_foot_mm": [36.1, 6, 42.4, 23]}, "floor.float.planted"),
+        ("seated shrug", {"idle_left_clavicle_elevation": [-1.0, 1, 22.0, 7]}, "SitIdle left_clavicle_elevation"),
     )
     for label, change, word in sit_misses:
         if not any(word in f for f in sit_failures(sit_block(**change), bounds)):
@@ -1023,18 +1054,42 @@ def self_test() -> int:
         return 1
     # a `cut` seat (the played clips pass the hip's range): passes with the recorded flexion past the range's end,
     # fails when it is not past it
+    # a cut seat is drawn placed seated: its seated loop's shoulder girdle record (`SitIdle.placed`) goes with it
+    def placed(top: float = 2.0) -> dict[str, object]:
+        rows = {f"{s}_{j}": [-1.0, 1, top, 3] for s in ("left", "right") for j in SIT_GIRDLE}
+        return {SIT_PLACED: {"frames": 15, **rows}}
+
     cut_ok = sit_block()
-    cast(list[object], cut_ok["seats"]).append({"height_m": 0.42, "depth_m": 0.5, "cut": True, "seat_flexion_deg": 120.8})
+    cast(list[object], cut_ok["seats"]).append(
+        {"height_m": 0.42, "depth_m": 0.5, "cut": True, "seat_flexion_deg": 120.8, "clips": placed()}
+    )
     cut_bad = sit_block()
-    cast(list[object], cut_bad["seats"]).append({"height_m": 0.46, "depth_m": 0.5, "cut": True, "seat_flexion_deg": 118.0})
+    cast(list[object], cut_bad["seats"]).append(
+        {"height_m": 0.46, "depth_m": 0.5, "cut": True, "seat_flexion_deg": 118.0, "clips": placed()}
+    )
     reach_ok = sit_block()
     cast(list[object], reach_ok["seats"]).append(
-        {"height_m": 0.45, "depth_m": 0.5, "cut": True, "unreached": True, "reach_m": {"chair": 0.41, "stool": 0.43}}
+        {"height_m": 0.45, "depth_m": 0.5, "cut": True, "unreached": True, "reach_m": {"chair": 0.41, "stool": 0.43},
+         "clips": placed()}
     )
     reach_bad = sit_block()
     cast(list[object], reach_bad["seats"]).append(
-        {"height_m": 0.45, "depth_m": 0.5, "cut": True, "unreached": True, "reach_m": {"chair": 0.41, "stool": 0.52}}
+        {"height_m": 0.45, "depth_m": 0.5, "cut": True, "unreached": True, "reach_m": {"chair": 0.41, "stool": 0.52},
+         "clips": placed()}
     )
+    placed_shrug = sit_block()
+    cast(list[object], placed_shrug["seats"]).append(
+        {"height_m": 0.42, "depth_m": 0.5, "cut": True, "seat_flexion_deg": 120.8, "clips": placed(24.0)}
+    )
+    placed_none = sit_block()
+    cast(list[object], placed_none["seats"]).append(
+        {"height_m": 0.42, "depth_m": 0.5, "cut": True, "seat_flexion_deg": 120.8}
+    )
+    if not any(f"{SIT_PLACED} left_clavicle_elevation" in f for f in sit_failures(placed_shrug, bounds)) or not any(
+        f"{SIT_PLACED}: no frames" in f for f in sit_failures(placed_none, bounds)
+    ):
+        print("self-test: a cut seat's placed seated loop should fail a shrug, and a missing record should fail")
+        return 1
     if sit_failures(reach_ok, bounds) or not any("cut by reach" in f for f in sit_failures(reach_bad, bounds)):
         print("self-test: a seat cut by reach should pass only while every set's reach is below it")
         return 1

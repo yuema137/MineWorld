@@ -25,8 +25,10 @@
 ## judges `<out>/sit.json` against the cited ranges and the tolerance file (`mwcast/sit_gates.py`). The plants are
 ## the planted mutations of the design (§8): `--no-ik` skips the foot grounding (X-34f-7), `--plant-knee` turns
 ## the left knee of one frame of the chair `SitDown` this many degrees past full extension, after every modifier
-## (X-34f-5), and
-## `--plant-lift` multiplies the fit's vertical pelvis offset's seated value (X-34f-6, e.g. 2).
+## (X-34f-5),
+## `--plant-lift` multiplies the fit's vertical pelvis offset's seated value (X-34f-6, e.g. 2), and `--plant-shrug`
+## turns the first body's left clavicle up this many degrees on the middle frame of its first `SitIdle`, after every
+## modifier (session "shoulders": the shoulder girdle row must name body, clip, frame and value).
 extends SceneTree
 
 const FPS := 30.0
@@ -89,6 +91,9 @@ func _run() -> void:
 		if _args.has("plant-knee") and not planted:
 			_plant_knee(float(_args["plant-knee"]))
 			planted = true
+		if _args.has("plant-shrug") and not planted:
+			_plant_shrug(float(_args["plant-shrug"]))
+			planted = true
 		var check := {}
 		if _args.has("zones-check"):
 			check = await _zone_check()
@@ -105,7 +110,8 @@ func _run() -> void:
 		await _frames_n(2)
 	var report := {"format": 1, "godot": Engine.get_version_info()["string"], "fps": FPS,
 		"ik": Human.foot_grounding, "plants": {"knee_deg": float(_args.get("plant-knee", 0.0)),
-		"lift_factor": float(_args.get("plant-lift", 1.0))}, "bodies": bodies, "zone_bin_m": ZONE_BIN_M}
+		"lift_factor": float(_args.get("plant-lift", 1.0)), "shrug_deg": float(_args.get("plant-shrug", 0.0))},
+		"bodies": bodies, "zone_bin_m": ZONE_BIN_M}
 	var f := FileAccess.open(out.path_join("sit.json"), FileAccess.WRITE)
 	f.store_string(JSON.stringify(report, "  "))
 	f.close()
@@ -160,11 +166,13 @@ func _sit_once(height: float, depth: float) -> Dictionary:
 		reach[kind] = snappedf(_h.seat_reach(kind), 0.000001)
 	if _h.seat_unreached(height):
 		print("sit_gates: CUT seat %.3f m: the legs reach the floor from neither set (%s)" % [height, reach])
-		return {"height_m": height, "depth_m": depth, "cut": true, "unreached": true, "reach_m": reach}
+		return {"height_m": height, "depth_m": depth, "cut": true, "unreached": true, "reach_m": reach,
+			"clips": await _placed(height)}
 	var flex := snappedf(_h.seat_flexion(height), 0.1)
 	if _h.seat_cut(height):
 		print("sit_gates: CUT seat %.3f m: the played clips bend the hip to %.1f deg" % [height, flex])
-		return {"height_m": height, "depth_m": depth, "cut": true, "seat_flexion_deg": flex, "reach_m": reach}
+		return {"height_m": height, "depth_m": depth, "cut": true, "seat_flexion_deg": flex, "reach_m": reach,
+			"clips": await _placed(height)}
 	_h.global_position = Vector3.ZERO
 	_h.rotation = Vector3.ZERO
 	await _frames_n(10)
@@ -198,6 +206,26 @@ func _sit_once(height: float, depth: float) -> Dictionary:
 	if not idle_check.is_empty():
 		row["zone_check"] = idle_check
 	return row
+
+
+## A `cut` seat is still drawn: the game places the body seated in one frame and plays the seated loop
+## (`Human.sit_on(height, false)`). The joint rows are the clips' (none played here), but the seated loop as placed
+## is a drawn pose, so the shoulder girdle's row (`mwcast/sit_gates.py` GIRDLE, PR S34-f session "shoulders") is
+## measured on every frame of one loop of it: `{ PLACED: { left_/right_clavicle_elevation, frames } }`.
+const PLACED := "SitIdle.placed"
+
+
+func _placed(height: float) -> Dictionary:
+	_h.global_position = Vector3.ZERO
+	_h.rotation = Vector3.ZERO
+	_worst = {}
+	await _h.sit_on(height, false)
+	_begin(PLACED)
+	await _frames_n(int(ceil((Human._sit_clips(_h.seat._seat_set)["SitIdle"] as Animation).length * FPS)))
+	_begin("")
+	_h.stand()
+	await _frames_n(10)
+	return _worst.duplicate(true)
 
 
 func _begin(clip: String) -> void:
@@ -247,6 +275,12 @@ func _on_updated() -> void:
 		return
 	_rec = _record()
 	var sk := _h.skeleton
+	if _clip == PLACED:
+		for side: String in SIDES:
+			_keep("%s_clavicle_elevation" % side.to_lower(), JointAngles.clavicle_elevation(sk, side))
+		_worst[_rec]["frames"] = int(_worst[_rec]["frames"]) + 1
+		_frame += 1
+		return
 	for side: String in SIDES:
 		var a := JointAngles.angles(sk, side)
 		for k: String in a:
@@ -559,6 +593,41 @@ class KneePlant:
 		var i := sk.find_bone("LeftLowerLeg")
 		var rest := sk.get_bone_rest(i).basis.get_rotation_quaternion()
 		sk.set_bone_pose_rotation(i, rest * Quaternion(Vector3.RIGHT, deg_to_rad(-deg)))
+
+
+## The shrug plant: the first body's left clavicle turned `deg` up about the thorax's front axis on the middle frame of
+## its first animated `SitIdle` (either set), as the skeleton's last modifier.
+func _plant_shrug(deg: float) -> void:
+	var plant := ShrugPlant.new()
+	plant.gates = self
+	plant.deg = deg
+	_h.skeleton.add_child(plant)
+	print("sit_gates: PLANTED left clavicle %+.0f deg on the middle frame of the first SitIdle, after the IK" % deg)
+
+
+class ShrugPlant:
+	extends SkeletonModifier3D
+	var gates: Object
+	var deg := 0.0
+	var done := false
+
+	func _process_modification() -> void:
+		if done or gates._clip != "SitIdle":
+			return
+		var mid := int(round((Human._sit_clips(gates._h.seat._seat_set)["SitIdle"] as Animation).length * FPS * 0.5))
+		if gates._frame != mid:
+			return
+		done = true
+		var sk := get_skeleton()
+		var i := sk.find_bone("LeftShoulder")
+		var g := sk.get_bone_global_pose(i)
+		var arm := sk.get_bone_global_pose(sk.find_bone("LeftUpperArm")).origin
+		var up := (sk.get_bone_global_pose(sk.find_bone("Neck")).origin
+			- sk.get_bone_global_pose(sk.find_bone("Chest")).origin).normalized()
+		var axis := (arm - g.origin).normalized().cross(up).normalized()
+		var pg := sk.get_bone_global_pose(sk.get_bone_parent(i))
+		var turned := Basis(axis, deg_to_rad(deg)) * g.basis
+		sk.set_bone_pose_rotation(i, (pg.basis.orthonormalized().inverse() * turned.orthonormalized()).get_rotation_quaternion())
 
 
 func _frames_n(n: int) -> void:
