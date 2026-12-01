@@ -1454,6 +1454,11 @@ small new PRs, each mergeable on its own.
   tested (`tests/test_pose_sheet.py`). A later PR adds a CI test of the Godot checks (a headless run on a
   committed fixture character, or the checks moved into tested Python) and splits the script by concern
   (scene set-up, posing, capture, checks). Owner: the S26 lane, before S26-d's batches rely on the sheet.
+- **F-S26-13** (2026-11-30, PR #652; the operator chose option A the same day) **The relaxed standing hand waits for
+  arm clearance.** Neff & Seidel's hanging hand keyed into `Stand` moved G-9w `arms.stand.hand_mm` by −6.1 to +5.1 mm.
+  Eleven bodies went deeper than their accepted findings, and accepted findings may not grow (no-interpenetration
+  rule). So #652 ships only the grip's finger axis. The cause is the arm pose: 33–96 mm hand-in-thigh on `main`.
+  Design: [`pr-s26ac-arm-clearance.md`](pr-s26ac-arm-clearance.md) (DRAFT). F-S26-12 (#652) is the knuckle crease.
 
 ## 15. Records and edits (ids assigned 2026-10-14; all ten used)
 
