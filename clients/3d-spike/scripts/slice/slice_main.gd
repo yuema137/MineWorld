@@ -102,7 +102,7 @@ func _ready() -> void:
 	await _loading_stage("loading.light")
 	_gi()
 	if not SliceTrial.apply(self):
-		get_tree().quit(2)
+		await SliceQuit.when_drained(get_tree(), 2)
 		return
 	_reflections()
 	if low:
@@ -225,7 +225,7 @@ func _refuse(line: String) -> void:
 	for arg in OS.get_cmdline_user_args():
 		harness = harness or arg.begins_with("--slice-")
 	if harness:
-		get_tree().quit(3)
+		await SliceQuit.when_drained(get_tree(), 3)
 
 
 ## The depiction's decorative figures (S33-g §5.3), drawn from the extras it asks for; none for a
