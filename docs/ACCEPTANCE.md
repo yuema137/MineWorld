@@ -207,10 +207,12 @@ Run each with `./mineworld-slice --world=<world>` (the 3D client against a hoste
 
 Known limitations, by decision: the café's chairs and stools are taken in one frame (`cut`) until S34-f2 adds the
 pull-out-and-tuck-in motion (Q-S34f-1, D-s6-2); a short body on a bench its legs do not reach from, or a body whose
-hip the clips would bend past AAOS's 120°, is also placed in one frame; the server still offers such seats (it knows
-no bodies) — S34-g; brushing of calves on a seat's front edge, a chest on a backrest and feet on a bench's end
-standard during the transitions is awaiting the operator's ruling D-s6-1, and the no-clipping gate over the clips
-(`--sit-points` item 4) is not in CI until then.
+hip the clips would bend past AAOS's 120°, is also placed in one frame -- short bodies are cut on low seats: a 0.45 m
+bench takes the chair set (SD-34f-2's rule, restored 2026-12-01), and elin-berg, greta-novak and hana-sato do not
+reach the floor from it; the server still offers such seats (it knows
+no bodies) — S34-g; the no-clipping gate over the clips (`--sit-points` item 4, D-s6-1's strict reading) still
+finds a calf on a seat's front edge (one body, the first seated frames) and lower legs against a street bench's
+standard at the end of standing up, so it is not in CI yet.
 
 Everything needed to make those runnable and technically correct is handled autonomously **before**
 the operator is asked.

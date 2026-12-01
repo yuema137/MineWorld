@@ -246,7 +246,11 @@ not fit it. Rejected for that reason (I-34f-7).
      `FootGrounding.thigh_share`); the rest of the raise is taken by the shin tipping over the flat foot. Sharing
      by segment length turns hip and ankle by about the same angle for a small raise.
 - The chair or stool set is chosen per seat from the depiction (`seat_height_m` above or below the two
-  takes' measured seat heights' midpoint). No world or kind name decides it.
+  takes' measured seat heights' midpoint). No world or kind name decides it. **Restored 2026-12-01** (coordinator
+  decision 2, §15 session 12; it had been replaced by D-s4-1's choice by reach): a take's seat height is measured on
+  the body as its reach on that set (the seat its seated pose sits on with the soles on the floor), the stool set is
+  taken only at or above the two reaches' midpoint, and which take is the higher is read from the takes' recorded
+  seated hips heights. A seat the chosen set does not reach is `cut` (D-s4-1's fallback).
 - `sit_on(surface_y, animate := true)` and `stand(animate := true)`. `animate := false` jumps to `SitIdle`
   with the fit applied; the probe and the pose sheet use it for the at-rest checks.
 - The hips-over-seat value is measured once per body in `SitIdle`'s first frame and cached on the `Human`.
@@ -470,6 +474,9 @@ Each commit tracks Implementation, Validation and Review separately.
   Session 11 (the trunk and played-leg zones added, the frame after `StandUp` left out of the zones): 22 bodies **PASS,
   20 / 24 / 0** (`--zones --write`, recorded), sweeps 1-5 **PASS, 0 misses**, `check_cast.py` PASS, `--self-test` PASS
   (51), pytest 253 passed. Mutations: NOT RUN this session.
+  Session 12 (decision 1, the step faded out before `StandUp`'s last transition; decision 2, §5.2's set rule restored):
+  22 bodies **PASS, 19 / 25 / 0** (`--zones --write`, recorded; hana-sato cut at 0.45 m), sweeps 1-5 **PASS, 0
+  misses**, `check_cast.py` PASS, `--self-test` PASS (52), pytest 254 passed. Mutations: NOT RUN this session.
 - [ ] Review: each new bound has its source beside it; no bound was widened after a measurement. Bounds and sources were fixed before the first run and are unchanged; hip rotation and trunk ranges are flagged as second-hand sources.
 
 ### C4 — Other people sit and stand
@@ -536,6 +543,10 @@ defect recorded, §15 session 7); Lakeside re-run **PASS**.
   gone on the street benches; residual front-edge calves on hana-sato, hugo-marchetti, and end-of-`StandUp` pops on
   Lakeside), **FAIL**; 16 + 107 runs and the variant INCONCLUSIVE (undrawn display). Items 1-3, 5 PASS on all three and
   the variant (seeds 1, 2). X-34f-2 NOT RUN; item 4 not in CI (§15 session 11).
+  Session 12 (decisions 1-4; `--sit-points` keeps its window on top): Market Town item 4 **FAIL**, 14 pass / 3 fail
+  on drawn frames / 27 unmeasured (another lane's window beside it): a new class, lower legs into a standard's leg
+  at the end of `StandUp` (alba-ferreira up to 21.4 mm), and hugo-marchetti's front edge (5.1-8.7 mm). Items 1-3, 5:
+  see §15 session 12. Item 4 not in CI; X-34f-2 NOT RUN (both conditional on item 4 passing).
 - [ ] Review: no bound set in code; `SKIP` and `cut` never counted as passes.
 
 ### C8 — AC-S34-8 evidence
@@ -2067,9 +2078,9 @@ is the coordinator's CI call.
 | AC-34f-1 other people sit and stand | `client_3d_sit_observer`: Social Café street bench and Lakeside pier, `SIT_DOWN`/`SAT`/`STAND_UP`/`STOOD` in order (sessions 8, 9) | PASS |
 | AC-34f-2 the player sits by E, stands by moving | `client_3d_sit_player`, Social Café and Market Town: drawn seated only once disclosed, eye at the head bone, 0.000 m moved before standing (sessions 8, 9) | PASS |
 | AC-34f-3 taken seat and far seat | same runs: one `sit`, `rejected target_unavailable` shown; far seat `walk-to` then `sit` | PASS |
-| AC-34f-4 `--seat` gate | items 1-3 and 5 plus the seated-feet row PASS on Social Café, Market Town and Lakeside, all in CI. The depiction tool is tested on a seeded moved-bench variant (C6). Item 4 (no clipping over the played clips) is built but not in CI. **Generated variant (session 10):** `sit_point_variant.py` seeds 1 and 2 of Market Town, items 1-3 and 5 PASS (345 rows each); X-S34-6 on the variant RED | PASS for items 1-3 and 5, the generated variant included (re-run session 11: PASS); **item 4: FAIL** — session 11 fixed the chest and standard classes and found the calves class was a gate defect; residual front-edge calves (hana-sato, hugo-marchetti) and end-of-`StandUp` pops wait for the coordinator's ruling; Social Café's, Lakeside's and the variant's item 4 re-runs INCONCLUSIVE (undrawn display) (§15 session 11) |
+| AC-34f-4 `--seat` gate | items 1-3 and 5 plus the seated-feet row PASS on Social Café, Market Town and Lakeside, all in CI. The depiction tool is tested on a seeded moved-bench variant (C6). Item 4 (no clipping over the played clips) is built but not in CI. **Generated variant (session 10):** `sit_point_variant.py` seeds 1 and 2 of Market Town, items 1-3 and 5 PASS (345 rows each); X-S34-6 on the variant RED | PASS for items 1-3 and 5, the generated variant included (re-run session 11: PASS); **item 4: FAIL** — session 11 fixed the chest and standard classes and found the calves class was a gate defect; residual front-edge calves (hana-sato, hugo-marchetti) and end-of-`StandUp` pops wait for the coordinator's ruling; Social Café's, Lakeside's and the variant's item 4 re-runs INCONCLUSIVE (undrawn display) (§15 session 11). **Session 12:** items 1-3, 5 re-run under §5.2's set rule (§15 session 12); item 4 **FAIL** on Market Town (a standard's leg at the end of `StandUp`, hugo-marchetti's front edge), the other worlds' item 4 not re-run; not in CI |
 | AC-34f-5 (AC-S34-8) | `ac13_semantic_parity` over the two real frames (session 9) | PASS |
-| AC-34f-6 joint limits | 22 bodies 20 pass / 24 cut / 0 miss; sweeps 1-5 PASS; CC-13 in CI (session 7) | PASS |
+| AC-34f-6 joint limits | 22 bodies 20 pass / 24 cut / 0 miss; sweeps 1-5 PASS; CC-13 in CI (session 7). Session 12: 19 / 25 / 0 (hana-sato cut at 0.45 m), sweeps 1-5 PASS, re-recorded | PASS |
 | AC-34f-7 VIS-POSTURE | operator test list, `docs/ACCEPTANCE.md` §7 | the operator's hand check (milestone) |
 | AC-34f-8 provenance | sit GLBs, sidecars and `stand_lib.glb` rebuilt byte-equal; no `_sit_clip` | PASS |
 
@@ -2079,7 +2090,8 @@ coordinator arranges it. A milestone CI run on the exact head is the coordinator
 **Known limitations.**
 - Café chairs and `table-2.2` are `cut` (placed in one frame) until S34-f2.
 - Bodies whose clips would bend the hip past 120°, and bodies that reach the floor from neither take, are `cut` on
-  those seats.
+  those seats. **Short bodies cut on low seats** (session 12, decision 2): a 0.45 m seat takes the chair set
+  (§5.2's rule, restored), and elin-berg, greta-novak and hana-sato do not reach the floor from it.
 - The server still offers `cut` seats (S34-g).
 - On a 0.45 m bench a short body on the stool take perches with its chin up. That is the take's own posture.
 - The no-clipping gate's remaining findings (calves on the seat's front edge, the chest on the backrest, feet on end
@@ -2088,8 +2100,9 @@ coordinator arranges it. A milestone CI run on the exact head is the coordinator
 **Follow-ups.**
 - S34-f2: chair motion (pull out, sit, tuck in) with its own contact gate.
 - S34-g: the server offers only seats the client can draw animated, or says why.
-- The short-body take: the stool set only near its take's seat height, with short bodies `cut` on the chair set.
-  This is a D-s4-1 rule change and the coordinator's call (session 7 proposal).
+- (Done in session 12, decision 2: §5.2's set rule restored; short bodies are cut on low seats.)
+- S34-f3 (proposed, session 12, decision 5): the street benches as world furnishings, so the drawn bench follows the
+  world and the generated variant can move it.
 - The stool take's chin-up.
 - S34-c3: sit points in the station halls.
 - After D-s6-1: item 4 into CI.
@@ -2320,3 +2333,149 @@ zones; residual calves escalated.** Owner: Claude (Opus 5.5), continuing on `dae
 residual (proposals 1-3 above); then apply, re-run C3 (22 bodies, sweeps 1-5) and item 4. (3) When item 4 is green on a
 world: add `--slice-seat-clips=groups` to that world's `--sit-points` line in `scripts/ci_layer.py`; X-34f-2
 (`run_x2.sh`) red, reverted.
+
+**2026-12-01 (session 12): COORDINATOR DECISIONS 1-5 (dated 2026-12-01) and their application.** Owner: Claude (Opus
+5.5), continuing on `6bd4c4a8`. Logs and one-off scripts: `mineworld-worktrees/_scratch/s34f/s12/`. The coordinator
+decided, each recorded here as given:
+
+1. **Approved:** fade fit 4's step along the floor out before `StandUp`'s last transition starts (a bounded fit fix
+   inside amended I-34f-7 (d)); re-run C3 (22 bodies, sweeps 1-5, `--write` if the numbers move, check_cast).
+2. **hana-sato:** apply §5.2's original set-choice rule -- the stool set only at or above the two takes' measured
+   seat-height midpoint. Recorded as **restoring §5.2**, not as a new rule. The strict 2 mm bound stays; hana is then
+   cut on 0.45 m seats; "short bodies cut on low seats" goes under the existing known limitation (ledger and C9 docs).
+3. **hugo-marchetti:** re-check after (1) and report.
+4. **The floating backrest is a real visible defect:** derive back supports (posts or frame) from the measured zones,
+   the way the standards are, so the back is visibly supported and nothing enters the hand, arm or trunk zones;
+   re-export the street art; re-render the shadowed still at the same camera into
+   `_evidence/s34f-bench/after-shadows/social-cafe-street-bench-north.2.png` (overwrite).
+5. **Variant benches:** the street art is baked from a constant table in `streetscape.gd` and does not follow the
+   world's bench definitions -- record that as a defect; fix it here if contained (the street art derives from the
+   world's bench definitions, the variant moves the benches, the place-art export runs per seed); otherwise stop on
+   this item and write the smallest split-out proposal.
+Then item 4 on all three worlds and the variant (seeds 1, 2), fully drawn; if it passes, item 4 into CI
+(`ci_layer.py` `--sit-points`), X-34f-2 red then reverted, and the READY table updated.
+
+- **(1) Applied (`190214fa`).** `HumanSeat._fit_seat`: in `StandUp` the step's weight is
+  `clamp((left - SEAT_XFADE_S) / SEAT_XFADE_S, 0, 1)` (was `left / SEAT_XFADE_S`), so it reaches 0 when the engine
+  starts the at-end transition, `SEAT_XFADE_S` before the clip ends, and is 0 when the machine enters `move`. No
+  number added; the cross-fade time is the engine transition's own.
+- **(2) Applied, as restoring §5.2 (`190214fa`, then `22936bbe`).** §5.2's words: "the chair or stool set is chosen per
+  seat from the depiction (`seat_height_m` above or below the two takes' measured seat heights' midpoint)". The take's
+  seat height has to be measured somewhere; three readings were tried, in order, and the evidence chose the third:
+  - (a) The take's recorded seated hips height (sidecar `seated_hips_height_m`, 0.6193 / 0.8803 m) less this body's
+    hips-over-seat in that take's loop. **Refused by its own numbers:** on our bodies it gives the chair take a seat of
+    0.30-0.40 m and the stool take 0.45-0.52 m, so 15 of 22 bodies took the stool set at 0.45 m, and vera-lindgren
+    missed G-13 (+20.6 mm, stool `SitIdle`). The performer's hips height and our body's hips-over-seat do not belong
+    to one body. Not committed as a result.
+  - (b) The take's seat height measured on the body: its **reach** (D-s4-1's measurement: the seat height from which
+    that take's seated pose, on this body, just stands the soles on the floor), the set the one whose reach is nearest
+    the seat. C3 passed on it (22 bodies 19 pass / 25 cut / 0 miss; sweeps 1-5 PASS) and it was committed in
+    `190214fa`, but Market Town's items 1-3 then **failed ines-duarte on all four street-bench points, +26.1 to
+    +27.4 mm** (G-13): her two reaches are 0.4899 and 0.4901 m, so "nearest" turns on 0.17 mm of measurement, and the
+    client measured them the other way round from the gate and put her on the stool set at 0.4475 m.
+  - (c) **Adopted:** the stool set only at or above the midpoint of the two reaches, with which take is the higher
+    one read from the takes themselves (their recorded seated hips heights, `HumanSeat.take_order`), not from the
+    body's measurement. A seat 42 mm below ines's midpoint is then the chair set whichever reach is a hair larger.
+    The targeted probe (Market Town `street-bench-north.1`, ines-duarte, hana-sato, vera-lindgren, `ines.log`):
+    ines -0.6 mm, vera -0.3 mm, hana `CUT` ("the legs do not reach the floor from its set, chair (reach chair
+    0.4451 m, stool 0.4905 m)"), all seat checks pass.
+  - What the rule replaced: D-s4-1's choice of "another set that reaches" when the nearest does not. A seat the
+    chosen set does not reach is `cut` (D-s4-1's fallback); no other set is tried. The gate records `set` and
+    `sets_by_take` on every row; check_cast CC-13 re-judges both the set (`sit_gates.set_for`) and the reach cut
+    (`unreached`) from the record; a new self-test case fails a recorded set the rule does not choose (52 cases), and
+    `test_sit_gates_cut.py` pins hana's numbers, the midpoint tie and ines's reversed reaches.
+- **(4) Applied (`c92ca4a6`).** `StationPieces.bench_row` draws a **back post** on each standard `bench_layout` lists
+  in `posts`: an iron upright from the floor to the top slat's top, in the slats' own plane and lean (its front face
+  never ahead of the slats', which `bench_back_setback` already puts behind the measured trunk), the slats' own
+  thickness deep and a standard's width wide. A standard carries one where the sitters' measured hands zone
+  (`arm_lateral_by_forward_m`), over the post's span behind the back (`bench_post_span`), leaves half the post's width
+  (`bench_layout`); unmeasured, every standard does, as on a bench with no disclosed sitters. No dimension is new: the
+  post is the slats' and standards' own geometry. Previously the back posts went only with armrests, and the street
+  bench (D-s4-2 (b), no armrests) had none. The export's SCALE row now refuses a bench whose back stands on no post.
+  The street art was re-exported twice (the second after the C3 `--write` changed `sit_zones.json`: with hana cut,
+  the played legs' zone narrowed to 0.3363 m, so the street bench now stands on four standards, ends and mid, each
+  with a post, legs ending 0.15 m forward of the seat's middle, back set back 0.0836 m, `export.log`). The S34-B
+  fixture's `station/pieces.gd` pin is refreshed (the slats and seat heights did not move).
+  **Still:** `/Users/yuema137/mineworld-worktrees/_evidence/s34f-bench/after-shadows/social-cafe-street-bench-north.2.png`
+  (and `-side.png`), overwritten, same camera, vera-lindgren: contact -1.6 mm, feet +0.0 mm; the back visibly stands
+  on four posts.
+- **(3) hugo-marchetti, re-checked after (1).** Targeted, fully drawn (Market Town `street-bench-south.1`, all three
+  clips, `hugo.log`): **PASS**, 140 samples, front edge 0, backrest 0. In the whole-world run (below) the same point
+  and `street-bench-north.1` (both undersampled, 549-605 of ~850 frames drawn, but these findings are on drawn
+  frames): the seated calf **5.1-8.7 mm** into the seat's front edge on `SitIdle` frames 0-1, as session 11 saw
+  (6.3-8.0 mm), so (1) did not clear it; it is intermittent (the first seated frames only, and not in the targeted
+  run). Session 11's proposal 3 stands: the fit cannot know where the drawn front edge is (not in S34-e's depiction
+  format), so it needs either that field or the bench seat's front from a measured seated-calf zone (art).
+- **Decision 5, the variant's benches: NOT CONTAINED; stopped on this item; split-out proposal.** Recorded as a
+  defect: the street's two benches are drawn from the constant table `BENCHES` in
+  `tools/presentation/social_cafe/builders/streetscape.gd`, a hand copy of two anonymous solids and six sit points of
+  `worlds/social-cafe/places/street.yaml`, baked into `social-cafe-street.glb` at export. The drawn bench therefore does
+  not follow the world's bench definition, and the generated variant (AC-34f-4) cannot move it. Why fixing it here is
+  not contained (audited this session):
+  1. The place-art builders cannot read the world's place files. They run under `export_place_art.gd`, the shared
+     export tool for every place-art source ("This tool knows no world"); the client side reads only the JSON subset of
+     YAML (`pack.gd`, `depiction_file.gd`), while `places/street.yaml` is block YAML. Reading it means a new world-file
+     reader in the shared art pipeline, or a new input file and argument through `export_place_art.gd`.
+  2. The world has no bench definition to derive from: the two benches are untyped entries of `body: solids` (their
+     only label is a YAML comment). Which solid is a bench would have to be inferred from the sit points in front of
+     it, a new rule, or the world data would have to say it (a world-data change shared by Social Café and Market Town,
+     which changes what the server discloses: S34-c's kind of work).
+  3. The variant would then run the Godot place-art export into each seed's copy of the pack: the whole street GLB
+     re-made per seed, not only the benches.
+- **Smallest split-out proposal (S34-f3, for the coordinator).** Make the street benches world furnishings, the way
+  Lakeside's station benches already are: in `places/street.yaml`, replace the two bench solids with two `body:
+  furnishings` entries of the existing kind `bench.platform` (`furnishings.yaml`: `piece: bench_row`, `style:
+  timber`, the street art's own style) at the same boxes and seat height; delete `BENCHES` and the bench drawing from
+  `streetscape.gd` (the bins stay) and re-export the street GLB. The 3D client then draws them at run time from the
+  disclosure through `furnishings.gd` → `StationPieces.furnishing`, with the zone-derived standards, back setback and
+  back posts of this PR (`bench_layout`), so a moved bench is drawn where the world puts it. `sit_point_variant.py`
+  then moves them as it moves every furnished seat group (a furnishing and its sit points), with no per-seed art
+  export, and C6's tool writes their rows like any furnished seat's. Touches: world data (two places files share it),
+  the server's disclosure of the street (furnishings instead of solids; snapshot and fixture tests that pin the street
+  follow), the S34-B seat fixture, the street GLB. Needs the operator's or coordinator's approval as a world-data change
+  (S34-c's rules), outside S34-f's frozen scope (§4.1 "Out": world data).
+- **The window drew only intermittently, and a launcher fix.** The first Market Town run of this session drew 1 of
+  807 frames per body run (the session was not locked: `IOConsoleLocked = No`; the display on). The no-clipping gate
+  judges each drawn frame, and an occluded window is not drawn; `mineworld-slice` already keeps the far-field and
+  station-shot windows on top for that reason, so `--sit-points` now does too (`22936bbe`). The targeted run after it
+  drew every frame (140 samples). The whole-world run still lost frames mid-run while another lane's pose-sheet
+  Godot (`cast.py ground`, slot 2) ran beside it: those body runs are reported "unmeasured, not a pass" by the gate,
+  and counted INCONCLUSIVE here, never as passes.
+- **Item 4, Market Town, whole world** (`--slice-seat-clips=groups`, code at `22936bbe`, `item4_market-town.log`):
+  items 1-3 and 5 **PASS** (345 rows, 0 failures; 105 seated-feet rows `CUT` by reach). Item 4: 44 body runs, **14
+  pass fully drawn, 3 fail on drawn frames, 27 unmeasured** -> **FAIL** (and INCONCLUSIVE for the 27). The findings:
+  - **New: lower legs into a standard's iron leg at the end of `StandUp`** (the face over the vertex at 0.410 m, the
+    standards' top, `seat_h - 0.04`): alba-ferreira `street-bench-north.1` frames 49-53, **7.1-21.4 mm**;
+    hugo-marchetti frames 53-54, 5.4-11.4 mm. Two changes of this session meet here: with hana cut, the played legs'
+    zone narrowed (0.4893 -> 0.3363 m at its widest), which freed the mid standards and moved the legs' ends from
+    0.05 to 0.15 m forward of the seat's middle (decision 4's export); and (1)'s earlier fade pulls the planted feet
+    back under the seat over the last 0.4 s of `StandUp`. The zone the standards are placed from is measured by
+    `sit_gates.gd --zones` at the gate's seat (0.45 m high, 0.45 m deep, a floor-only stage), and the street bench
+    is 0.4475 m high and 0.49 m deep; the zone did not contain what the world run plays. Not fixed this session (see
+    the next steps): whether the zone needs the depiction files' depths, or the end-of-`StandUp` frames are missing
+    from it, is to be measured, not guessed.
+  - hugo-marchetti's front edge, (3) above.
+- **Items 1-3 and 5 on Social Café, Lakeside and the variant (no clips, the new set rule):** Social Café **PASS** (345 rows, 0 failures, 105 seated-feet rows `CUT` by reach, `items13_social-cafe.log`); Market Town **PASS** (345 rows, from the item-4 run above); Lakeside **INCONCLUSIVE** (stopped at the operator's battery pause after 989 `ok` rows and 0 failures, no verdict); the variant seeds 1 and 2: **NOT RUN** (pause).
+- **Not done, by the coordinator's condition** ("if it passes"): item 4 is not added to `ci_layer.py`, and X-34f-2
+  was not run (its script is ready, `_scratch/s34f/s12/run_x2.sh`). The item-4 whole-world runs of Social Café,
+  Lakeside and the variant were stopped after Market Town: item 4 already fails on real findings, and with
+  another lane's windows beside them most body runs were coming back unmeasured.
+- **Other checks** (through `with-slot.sh`): 22 bodies **PASS, 19 pass / 25 cut / 0 miss** (`--zones --write`,
+  recorded; was 20 / 24 / 0: hana-sato at 0.45 m is now cut), sweeps 1-5 **PASS, 0 misses** (pass/cut 57/9, 50/16,
+  59/7, 59/7, 56/10), `check_cast.py` PASS, `--self-test` PASS (52), pipeline pytest **254 passed**, ruff, ruff
+  format and pyright on the changed pipeline files PASS, `ci_gdparse clients/3d-spike` PASS (162 scripts).
+  `client_sit_checks` after the fixture re-pin: **NOT RUN** (pause).
+- No server, contract, System or `clients/shared/sitting/` change (`git diff origin/main --stat` over those paths:
+  empty). Remote CI: not consulted. Commits: `190214fa`, `c92ca4a6`, `22936bbe`, and this entry.
+
+- **PAUSED (operator's laptop at 13 % battery, relayed by the coordinator).** Every heavy job this session launched was stopped by its task; `cast-slots/PAUSE` is set; this entry is a WIP commit.
+
+**Exact next steps.** (0) On resume: Lakeside `--sit-points` items 1-3, 5 and the variant seeds 1, 2 (`_scratch/s34f/s12/run_items13.sh`, skipping Social Café), then `client_sit_checks` (the re-pinned fixture). (1) The standards class: record, per body, the shins' lateral reach over the last 0.4 s of
+`StandUp` in the world run against the gate's `leg_played_lateral_by_forward_m`, at the street bench's 0.4475 m /
+0.49 m; if the gate misses those frames or that depth, measure the zone at every depiction (height, depth) pair
+(`cast.py sit-gates --zones` with the depiction files' seats) and re-export; if it does not, the coordinator decides
+between (1)'s timing and the mid standards. (2) hugo-marchetti's front edge: a decision between a depiction field for
+the seat's front (S34-e's format) and the bench seat's front from a measured seated-calf zone. (3) Then item 4 on the
+three worlds and the variant with no other windowed job beside it (the gate refuses undrawn frames); if green,
+`--slice-seat-clips=groups` on the three `--sit-points` lines of `ci_layer.py`, X-34f-2 (`run_x2.sh`) red, reverted.
+(4) Decision 5's split-out (S34-f3) needs the coordinator's or operator's approval.
