@@ -1,7 +1,7 @@
 # PR S26-ac — standing arms that clear the body core, then one relaxed hand for every body
 
-**Lifecycle:** DRAFT, revision 2 (2026-11-30). This revision answers red-team review
-`_reviews/658-20261130.md` (FREEZE-AFTER-FIXES): H1, H2, M1–M3 and L1–L3, listed in §9. Not frozen; implementation
+**Lifecycle:** DRAFT, revision 3 (2026-11-30). Revisions 2 and 3 answer red-team review
+`_reviews/658-20261130.md` (FREEZE-AFTER-FIXES): H1, H2, M1–M3, L1–L3, then R2-H1 and R2-M1, listed in §9. Not frozen; implementation
 needs the operator's freeze.
 **Ruling:** on 2026-11-30 the operator chose option A ("都按你的推荐"), relayed by the coordinator. Re-solve the
 standing arm clearance from the body's measured surface with the existing contact gates, so the hand and the arm clear
@@ -78,7 +78,7 @@ millimetres. The arm pose is the interpenetration.
 | O-3 | **Python push-out on the dump, then key** (extend) | `contact.closest` and S36-P3's winding-number push-out (`5731ed35`) compute, per stand frame, the minimal arm displacement out of the core shell. The result is keyed as per-body curves. | The gate's instrument is the solver. | Per-body keyed data over one recorded loop; a new clip or body needs a re-run. Closest in spirit to the rejected search. |
 | O-4 | **Physics collision solver** (Jolt via Godot, MuJoCo) | Colliders on arm and body, solved each frame. | General contact. | Stiffness and damping are exactly the hand-tuned numbers the rules forbid. Bone-attached bodies fight the AnimationTree. |
 | O-5 | **Change the recording** | A different idle with arms clear of the body. | No code. | `DEP-146` read the open licences: 100STYLE is the only CC BY idle. Another performer still crosses a broad body. |
-| O-6 | **Static per-body shoulder offset** (L3) | Per body, the measured shoulder abduction that clears the body at its worst frame (from the fields of §4.1, a closed form, not a search), applied as `rest_relative` like the grip. | No runtime cost; nothing searched. | One angle for the whole loop. Taken at the worst frame (the weight shift), it holds the arm out on every other frame. Taken anywhere else, it fails the worst frame. AC-5 (the idle drives) fails by construction. Kept as the fallback only if AC-9 fails. |
+| O-6 | **Static per-body shoulder offset** (L3) | Per body, the measured shoulder abduction that clears the body at its worst frame (the §4.3.1 root-find on the fields at the worst frame, not a search over authored limits), applied as `rest_relative` like the grip. | No runtime cost; nothing searched. | One angle for the whole loop. Taken at the worst frame (the weight shift), it holds the arm out on every other frame. Taken anywhere else, it fails the worst frame. AC-5 (the idle drives) fails by construction. Kept as the fallback only if AC-9 fails. |
 
 Read and rejected: FinalIK and Unity Animation Rigging (other engines); `ikpy` (offline chains, no mesh contact);
 SMPL penetration losses (non-commercial licence, as in `DEP-146`).
@@ -101,13 +101,35 @@ as a deviation.
 - **Who makes it.** A pipeline stage, `cast.py arm-fields`, which writes one small resource per body beside its
   export. The client never computes it. No radius, percentile or margin is set: the field is the body's own surface.
   This replaces revision 1's capsule and its 95th-percentile radius, which the review flagged as a hand-tuned number.
-- **Cell size: 5 mm,** the `self.*` bound itself (`contact_tolerances.json`). Trilinear interpolation of a distance
-  field errs by at most half a cell where the surface is planar within a cell. C1's probe measures the actual
-  field-vs-G-9w disagreement over every body's sampled frames, and AC-1 is judged by G-9w regardless.
-- **Size.** Trunk ≈ 0.45 × 0.35 × 0.70 m and two thighs ≈ 0.25 × 0.25 × 0.55 m, at 5 mm with 1 byte per cell
-  (±127 × 1 mm), is ≈ 1.1 MB raw per body, before compression. Across 22 bodies that is ≈ 24 MB raw. The pack has
-  10.9 MB of headroom (239.1 of 250), so C1 must measure the compressed size. If it does not fit, the fallback is a
-  narrow band: cells within 60 mm of the surface only, sparse. The size is AC-10.
+- **Encoding (the default, measured; R2-M1).** The defaults are 10 mm cells, values in whole millimetres clamped to
+  a ±60 mm narrow band (beyond it only the sign matters), and delta-encoding along one grid axis before compression.
+  - **Why 10 mm is accurate enough.** Trilinear interpolation of a smooth distance field errs by about h²κ/8, where h
+  is the cell and κ the surface curvature. For a thigh of radius ≈ 60 mm at h = 10 mm that is ≈ 0.2 mm, far under the
+  5 mm bound. Sharp creases (the groin, the hem) err more, so C1's probe measures field-vs-G-9w disagreement over every
+  body's sampled frames, and AC-1 is judged by G-9w regardless.
+  - **Storage.** One Godot `ImageTexture3D` per segment, `Image.FORMAT_R8` slices, saved as a `.res` with
+    `ResourceSaver.FLAG_COMPRESS`. That reuses the engine's resource format and compression; there is no bespoke
+    binary.
+  - **Runtime.** At load, the delta encoding is undone once into a `PackedByteArray` for CPU trilinear sampling. The
+    GPU never samples it.
+  - **If a sparse band is ever needed,** use OpenVDB-style tiles: empty 8³ tiles that hold one sign value. Do not
+    invent a format.
+- **Size, measured** (2026-11-30, `igl.signed_distance` with the fast winding-number sign, on the bind mesh,
+  approximate partition by dominant bone, 60 mm padding, zlib level 6 as `package.py compressed_size` uses):
+
+  | Body | cell | raw | zlib | zlib + delta | zlib + band ±60 + delta |
+  | --- | --- | --- | --- | --- | --- |
+  | bob-achterberg | 5 mm | 3.105 MB | 0.923 MB | 0.647 MB | 0.465 MB |
+  | bob-achterberg | 10 mm | 0.393 MB | 0.188 MB | 0.126 MB | **0.094 MB** |
+  | alba-ferreira | 5 mm | 2.765 MB | 0.880 MB | 0.615 MB | 0.456 MB |
+  | alba-ferreira | 10 mm | 0.351 MB | 0.180 MB | 0.122 MB | **0.094 MB** |
+
+  - Revision 1's "≈ 1.1 MB raw per body" was wrong. Red team's corrected box arithmetic gives ≈ 1.43 MB raw at 5 mm,
+    and with the 60 mm padding the measured raw is 2.8–3.1 MB.
+  - At 5 mm, even band + delta would cost ≈ 10 MB for 22 bodies, so 5 mm is not used.
+  - The default (10 mm, band, delta) costs ≈ 0.094 MB per body, **≈ 2.1 MB for 22 bodies**, under AC-10's 3 MB cap.
+  - C1 re-measures the real `.res` sizes, and re-measures the pack's base: 239.1 MB was measured on #652's branch
+    before later merges.
 - **Why bone-frame grids are valid.** In the idle the trunk and thighs move nearly rigidly with their bones. The
   residual skin deformation is an error in the field, and G-9w on the drawn pose (AC-1) catches it.
 
@@ -121,13 +143,22 @@ per frame for those bones only, through `SkinArrays`, as `GroundContact` does fo
 
 Two terms, in order, per arm:
 
-1. **Shoulder abduction (upper arm and sleeve out of the trunk; H1).**
-   - For the deepest `upper_arm` or `sleeve` query point p, with depth d inside the trunk field, rotate `UpperArm`
-     about the body's forward axis, outward.
-   - The angle is the closed form θ = asin((d + c) / r), where r is p's distance from the shoulder joint in the plane
-     normal to that axis, and c is the clearance (the 5 mm bound).
-   - It is applied as a rest-relative additive rotation after `Posture`.
-   - Abduction only: no forward swing, no twist.
+1. **Shoulder abduction (upper arm and sleeve out of the trunk; H1, R2-H1).**
+   - θ is the smallest abduction along the arc (`UpperArm` rotated outward about the body's forward axis, through
+     the shoulder joint) at which **every** `upper_arm` and `sleeve` query point's sampled trunk-field distance is
+     ≥ c (5 mm).
+   - It is a monotone 1-D root-find on measured data: bracket [0, the remaining AAOS abduction range], then
+     bisection to 0.1°. It is not a search over authored limits.
+   - Revision 1's closed form, θ = asin((d+c)/r), was exact only for a vertical arm, a purely lateral normal and one
+     inside point. The root-find handles all four cases red team listed:
+     - a normal with little lateral component;
+     - a non-vertical hanging angle;
+     - (d+c)/r > 1 near the shoulder;
+     - a shallower point at a smaller radius binding first.
+   - If no angle inside the AAOS range clears every point (for example, a sleeve in front of or behind the trunk,
+     where abduction moves it nearly tangentially), the frame keeps θ = 0, is reported `unreached`, and is never
+     forced to the range limit.
+   - It is applied as a rest-relative additive rotation after `Posture`. Abduction only: no forward swing, no twist.
 2. **Lateral wrist target (forearm and hand out of the thigh; M1).**
    - For the deepest `hand` or `sleeve` query point inside a thigh field, the push vector is the field gradient
      projected onto the body's lateral axis (left or right in the body frame, outward), with its magnitude set to
@@ -135,9 +166,13 @@ Two terms, in order, per arm:
    - **Forward and vertical components are 0.** The hand never moves forward, backward or up to clear (lesson 4).
    - `TwoBoneIK3D` solves `UpperArm`/`LowerArm`, with the elbow pole from the post-abduction elbow. The hand keeps
      its clip rotation relative to the forearm.
-3. **Limits.** After both terms, shoulder abduction and elbow flexion are checked against the CC-11 AAOS ranges. A
+3. **Trunk re-check.** `TwoBoneIK3D` rewrites `UpperArm`, so after the wrist solve the `upper_arm` and `sleeve`
+   points are sampled against the trunk field again.
+   - If any is closer than c, step 1 runs once more from the IK's pose, then step 2 once more. At most two rounds.
+   - A frame still inside after two rounds is `unreached`.
+4. **Limits.** After both terms, shoulder abduction and elbow flexion are checked against the CC-11 AAOS ranges. A
    frame that cannot clear inside them stays at the closest legal pose and is reported `unreached`, never forced.
-4. **Skipped:** Vera's left arm (the strap grip owns it, `Posture.holding_strap`).
+5. **Skipped:** Vera's left arm (the strap grip owns it, `Posture.holding_strap`).
 
 ### 4.4 Tunables and their sources (M3)
 
@@ -149,7 +184,7 @@ if missing:
 | clearance `c` | `contact_tolerances.json` `self.arm_in_thigh` / `self.limb_in_trunk` `bound_mm` | 5 mm |
 | `max_arm_deg_per_s` | `foot_grounding.json` `max_leg_deg_per_s`, by reference: the same reason (twice the fastest normal joint swing; stops pops, not motion), and the same `inconclusive` status, closed by AC-5's measurement | 720°/s |
 | stand-down distance | none by default (M2 policy below); fallback `foot_grounding.json` `ik_distance_m` by reference | — / 20 m |
-| field cell | the `self.*` bound (§4.1) | 5 mm |
+| field cell and band | §4.1: the measured accuracy (h²κ/8 ≈ 0.2 mm at 10 mm) and size (≈ 0.094 MB per body) | 10 mm, ±60 mm |
 | joint limits | CC-11's AAOS ranges (`stand_gates.gd`) | as recorded |
 
 ### 4.5 Order, statefulness, distance (M2)
@@ -246,14 +281,28 @@ the sheets carry the cleared arms and the relaxed hand.
 - **AC-9 (cost):** the slice's frame-time probe (`--frametime`, RL-b protocol) on the crowd view regresses ≤ 0.3 ms
   p95 with no stand-down. Otherwise the §4.5 fallback applies, and is brought to the operator.
   Kills: an IK too expensive for 22 people.
-- **AC-10 (size):** the fields add ≤ 8 MB compressed to `3d.pck`, which keeps it ≤ 248 MB of 250, measured with
-  `package.py export --clients 3d` and the budget's `compressed_size`.
-  Kills: a fix that breaks the release gate.
+- **AC-10 (size):** all 22 bodies' fields together add ≤ 3 MB compressed to `3d.pck` (measured design default
+  ≈ 2.1 MB, §4.1).
+  - Measured with `package.py export --clients 3d` and the budget's `compressed_size`, against a base re-measured at
+    C1 on the real `main`.
+  - Raising the cap is a release-budget decision for the operator, not a design detail.
+  Kills: a fix that takes the pack's shared headroom.
 
 ## 7. Risks
 
 - The bone-frame field may miss the hip's skin flare in the weight shift. Mitigation: AC-1 is judged by G-9w on the
   drawn pose; fallback O-3.
+- **Broad bodies whose upper arm stays inside at every legal abduction (R2-H1).** Near the armpit the arm's weights
+  blend into the trunk, and no legal abduction may separate the surfaces there.
+  - The query already excludes most of that band. `upper_arm` points are only the distal half of the segment
+    (`PROXIMAL_T["upper_arm"] = 0.5`), with trunk weight share ≤ `MIX_W` (0.05), within `LIMB_R` (90 mm) of the bone.
+    So the armpit's blend region is never asked about.
+  - What remains is the distal upper arm of a broad body (Bob, Dario, Felix), which may still read inside at the AAOS
+    abduction limit. That frame is `unreached`, AC-4 fails for that body, and implementation stops.
+  - The evidence then goes to the operator: per body, the residual depth at the limit and the frames.
+  - Two possible answers, both the operator's: the asset is re-fitted (pipeline stages 7–8a, the body's own
+    proportions), or that body's residual is a recorded finding.
+  - Joint limits are never widened, the query is never narrowed, and a bound is never relaxed to pass.
 - Abduction plus the lateral push may put the sleeve into the hoodie hem (Vera). Mitigation: `limb_mm` is in AC-1.
 - `Sit` is out of scope for clearance (the table solve owns the arms). C3 keys the hand into `Sit`, so the seated
   pose sheet (`P-4`) is re-checked.
@@ -268,7 +317,7 @@ the sheets carry the cleared arms and the relaxed hand.
 
 | Finding | Resolution |
 | --- | --- |
-| H1 `limb_mm` unreachable | Covered, not scoped out: a trunk field (§4.1), `upper_arm`/`sleeve` queries (§4.2), a closed-form shoulder-abduction term (§4.3.1). AC-1 gates both readings. |
+| H1 `limb_mm` unreachable | Covered, not scoped out: a trunk field (§4.1), `upper_arm`/`sleeve` queries (§4.2), a shoulder-abduction term, the measured root-find of §4.3.1 (revision 3). AC-1 gates both readings. |
 | H2 AC-5 premise false | Vera's right arm fails (14.5 mm hand, 49.5 mm sleeve), and every body has a finding. AC-5 is now judged on already-clear frames plus a measured planted abduction (§6 AC-5). |
 | M1 direction | Lateral only. Forward, backward and vertical components are 0 (§4.3.2). AC-2 adds a per-frame forward displacement ≤ 1 mm. |
 | M2 distance and statefulness | No stand-down by default; the gate forces the modifier on; two continuous loops including the wrap; the fallback stand-down is an explicit operator trade-off (§4.5). |
@@ -276,3 +325,5 @@ the sheets carry the cleared arms and the relaxed hand.
 | L1 AC-6 count | Reproduces all 22 pre-PR findings within 0.1 mm. |
 | L2 AC-7 instrument | Threshold, a planted-crossing self-test, every body's `P-9`. |
 | L3 static offset | Listed as O-6 and rejected (one angle cannot follow the weight shift); kept as the AC-9 fallback. |
+| R2-H1 abduction formula | Replaced by the measured 1-D root-find on the field over all query points, capped by AAOS, `unreached` otherwise (§4.3.1). Trunk re-check after the wrist IK (§4.3.3). Armpit risk and its stop rule (§7). |
+| R2-M1 size and budget | Arithmetic corrected and measured on Bob and Alba (§4.1). 10 mm cells, ±60 mm band and delta encoding are the default: ≈ 0.094 MB per body, ≈ 2.1 MB for 22. Godot `ImageTexture3D` R8 `.res` storage. AC-10 capped at 3 MB. Base re-measured at C1. |
