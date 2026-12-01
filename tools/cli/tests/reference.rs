@@ -177,6 +177,10 @@ fn decode_in_world(example: &str, n: usize) -> Result<(), String> {
     let mut packs: Vec<_> = std::fs::read_dir(ENTITIES)
         .expect("the Entity Packs")
         .map(|entry| entry.expect("an entry").path())
+        // An optional pack (`.optional.yaml`, S30-h1 §5.10) is opt-in: a world requiring it beside the built-in
+        // set would need its own configuration (a second attributes backend is `AmbiguousBackend`), so the
+        // example's context is the default installed set only.
+        .filter(|pack| !pack.join(".optional.yaml").is_file())
         .filter(|pack| {
             directories
                 .iter()

@@ -47,7 +47,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "artifacts" / "nightly"
 MAIN = "refs/heads/main"
 WORKFLOW = "nightly.yml"
-GROUPS = ("parity-long", "stability", "clients", "repeat", "memory-scale")
+GROUPS = ("parity-long", "stability", "clients", "repeat", "memory-scale", "optional")
 # The flake samples of one OS: the nightly's repeat shards, which together run the whole suite (ARC-149 item 7;
 # every OS since ARC-110's note of 2026-11-30), and `main`'s push run's job of the same suite.
 REPEAT_SHARDS = (("linux", 3, "test"), ("mac", 3, "test-macos"), ("windows", 5, "test-windows"))
@@ -67,6 +67,8 @@ JOBS = (
     # 2026-11-30).
     *((f"memory-scale-{gate}-{os_name}", "memory-scale") for os_name in ("linux", "mac", "windows")
       for gate in ("12", "100")),
+    # S30-h1: optional packs' nightly checks and the workspace without them (X-S30-19).
+    ("optional-linux", "optional"),
 )
 # Reds whose cause is measured and recorded, waiting for a ruling. Each row still counts red (the night is RED
 # while one is); the summary names the explanation first and lists them under "Known reds". Remove an entry
