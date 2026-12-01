@@ -79,9 +79,9 @@
       },
       {
         "reading": "arms.stand.hand_mm",
-        "mm": 65.9,
+        "mm": 63.3,
         "lane": "cast lane / NPC lane (the standing idle's arm pose on the fused body; PR S36-CC10 recorded it)",
-        "why": "G-9w stand, worst at stand:336 Right hand: 63.3 mm inside the body core (self.arm_in_thigh, bound 5 mm); over the bound on most of the 132 sampled stand frames. The skinned arm crosses the body's own surface in the 100STYLE idle (slices of stand:99 in the PR ledger) Re-recorded 2026-11-30 (PR #652): 63.3 -> 65.9 mm at stand:336 Right hand, because the standing hand now hangs at the measured relaxed angles (hand_pose.gd HANGING) and its curled fingers reach further toward the thigh; the arm pose is unchanged."
+        "why": "G-9w stand, worst at stand:336 Right hand: 63.3 mm inside the body core (self.arm_in_thigh, bound 5 mm); over the bound on most of the 132 sampled stand frames. The skinned arm crosses the body's own surface in the 100STYLE idle (slices of stand:99 in the PR ledger)"
       }
     ],
     "carol-mensah": [
@@ -93,9 +93,9 @@
       },
       {
         "reading": "arms.stand.hand_mm",
-        "mm": 33.6,
+        "mm": 32.3,
         "lane": "cast lane / NPC lane (the standing idle's arm pose on the fused body; PR S36-CC10 recorded it)",
-        "why": "G-9w stand, worst at stand:171 Right hand: 32.3 mm inside the body core (self.arm_in_thigh, bound 5 mm); over the bound on most of the 132 sampled stand frames. The skinned arm crosses the body's own surface in the 100STYLE idle (slices of stand:99 in the PR ledger) Re-recorded 2026-11-30 (PR #652): 32.3 -> 33.6 mm at stand:333 Left hand, because the standing hand now hangs at the measured relaxed angles (hand_pose.gd HANGING) and its curled fingers reach further toward the thigh; the arm pose is unchanged."
+        "why": "G-9w stand, worst at stand:171 Right hand: 32.3 mm inside the body core (self.arm_in_thigh, bound 5 mm); over the bound on most of the 132 sampled stand frames. The skinned arm crosses the body's own surface in the 100STYLE idle (slices of stand:99 in the PR ledger)"
       }
     ],
     "celia-okafor": [
@@ -107,9 +107,9 @@
       },
       {
         "reading": "arms.stand.hand_mm",
-        "mm": 67.6,
+        "mm": 64.4,
         "lane": "cast lane / NPC lane (the standing idle's arm pose on the fused body; PR S36-CC10 recorded it)",
-        "why": "G-9w stand, worst at stand:234 Right hand: 64.4 mm inside the body core (self.arm_in_thigh, bound 5 mm); over the bound on most of the 132 sampled stand frames. The skinned arm crosses the body's own surface in the 100STYLE idle (slices of stand:99 in the PR ledger) Re-recorded 2026-11-30 (PR #652): 64.4 -> 67.6 mm at stand:333 Right hand, because the standing hand now hangs at the measured relaxed angles (hand_pose.gd HANGING) and its curled fingers reach further toward the thigh; the arm pose is unchanged."
+        "why": "G-9w stand, worst at stand:234 Right hand: 64.4 mm inside the body core (self.arm_in_thigh, bound 5 mm); over the bound on most of the 132 sampled stand frames. The skinned arm crosses the body's own surface in the 100STYLE idle (slices of stand:99 in the PR ledger)"
       }
     ],
     "dario-russo": [
@@ -149,9 +149,9 @@
       },
       {
         "reading": "arms.stand.hand_mm",
-        "mm": 67.1,
+        "mm": 65.3,
         "lane": "cast lane / NPC lane (the standing idle's arm pose on the fused body; PR S36-CC10 recorded it)",
-        "why": "G-9w stand, worst at stand:333 Right hand: 65.3 mm inside the body core (self.arm_in_thigh, bound 5 mm); over the bound on most of the 132 sampled stand frames. The skinned arm crosses the body's own surface in the 100STYLE idle (slices of stand:99 in the PR ledger) Re-recorded 2026-11-30 (PR #652): 65.3 -> 67.1 mm at stand:333 Right hand, because the standing hand now hangs at the measured relaxed angles (hand_pose.gd HANGING) and its curled fingers reach further toward the thigh; the arm pose is unchanged."
+        "why": "G-9w stand, worst at stand:333 Right hand: 65.3 mm inside the body core (self.arm_in_thigh, bound 5 mm); over the bound on most of the 132 sampled stand frames. The skinned arm crosses the body's own surface in the 100STYLE idle (slices of stand:99 in the PR ledger)"
       }
     ],
     "erin-walsh": [
@@ -163,9 +163,9 @@
       },
       {
         "reading": "arms.stand.hand_mm",
-        "mm": 53.4,
+        "mm": 50.5,
         "lane": "cast lane / NPC lane (the standing idle's arm pose on the fused body; PR S36-CC10 recorded it)",
-        "why": "G-9w stand, worst at stand:333 Right hand: 50.5 mm inside the body core (self.arm_in_thigh, bound 5 mm); over the bound on most of the 132 sampled stand frames. The skinned arm crosses the body's own surface in the 100STYLE idle (slices of stand:99 in the PR ledger) Re-recorded 2026-11-30 (PR #652): 50.5 -> 53.4 mm at stand:333 Right hand, because the standing hand now hangs at the measured relaxed angles (hand_pose.gd HANGING) and its curled fingers reach further toward the thigh; the arm pose is unchanged."
+        "why": "G-9w stand, worst at stand:333 Right hand: 50.5 mm inside the body core (self.arm_in_thigh, bound 5 mm); over the bound on most of the 132 sampled stand frames. The skinned arm crosses the body's own surface in the 100STYLE idle (slices of stand:99 in the PR ledger)"
       }
     ],
     "felix-okafor": [
@@ -191,9 +191,9 @@
       },
       {
         "reading": "arms.stand.hand_mm",
-        "mm": 68.1,
+        "mm": 66.6,
         "lane": "cast lane / NPC lane (the standing idle's arm pose on the fused body; PR S36-CC10 recorded it)",
-        "why": "G-9w stand, worst at stand:333 Right hand: 66.6 mm inside the body core (self.arm_in_thigh, bound 5 mm); over the bound on most of the 132 sampled stand frames. The skinned arm crosses the body's own surface in the 100STYLE idle (slices of stand:99 in the PR ledger) Re-recorded 2026-11-30 (PR #652): 66.6 -> 68.1 mm at stand:333 Right hand, because the standing hand now hangs at the measured relaxed angles (hand_pose.gd HANGING) and its curled fingers reach further toward the thigh; the arm pose is unchanged."
+        "why": "G-9w stand, worst at stand:333 Right hand: 66.6 mm inside the body core (self.arm_in_thigh, bound 5 mm); over the bound on most of the 132 sampled stand frames. The skinned arm crosses the body's own surface in the 100STYLE idle (slices of stand:99 in the PR ledger)"
       }
     ],
     "grace-liu": [
@@ -219,9 +219,9 @@
       },
       {
         "reading": "arms.stand.hand_mm",
-        "mm": 89.6,
+        "mm": 84.5,
         "lane": "cast lane / NPC lane (the standing idle's arm pose on the fused body; PR S36-CC10 recorded it)",
-        "why": "G-9w stand, worst at stand:270 Right hand: 84.5 mm inside the body core (self.arm_in_thigh, bound 5 mm); over the bound on most of the 132 sampled stand frames. The skinned arm crosses the body's own surface in the 100STYLE idle (slices of stand:99 in the PR ledger) Re-recorded 2026-11-30 (PR #652): 84.5 -> 89.6 mm at stand:177 Right hand, because the standing hand now hangs at the measured relaxed angles (hand_pose.gd HANGING) and its curled fingers reach further toward the thigh; the arm pose is unchanged."
+        "why": "G-9w stand, worst at stand:270 Right hand: 84.5 mm inside the body core (self.arm_in_thigh, bound 5 mm); over the bound on most of the 132 sampled stand frames. The skinned arm crosses the body's own surface in the 100STYLE idle (slices of stand:99 in the PR ledger)"
       }
     ],
     "hana-sato": [
@@ -261,9 +261,9 @@
       },
       {
         "reading": "arms.stand.hand_mm",
-        "mm": 65.3,
+        "mm": 63.6,
         "lane": "cast lane / NPC lane (the standing idle's arm pose on the fused body; PR S36-CC10 recorded it)",
-        "why": "G-9w stand, worst at stand:270 Right hand: 63.6 mm inside the body core (self.arm_in_thigh, bound 5 mm); over the bound on most of the 132 sampled stand frames. The skinned arm crosses the body's own surface in the 100STYLE idle (slices of stand:99 in the PR ledger) Re-recorded 2026-11-30 (PR #652): 63.6 -> 65.3 mm at stand:339 Right hand, because the standing hand now hangs at the measured relaxed angles (hand_pose.gd HANGING) and its curled fingers reach further toward the thigh; the arm pose is unchanged."
+        "why": "G-9w stand, worst at stand:270 Right hand: 63.6 mm inside the body core (self.arm_in_thigh, bound 5 mm); over the bound on most of the 132 sampled stand frames. The skinned arm crosses the body's own surface in the 100STYLE idle (slices of stand:99 in the PR ledger)"
       }
     ],
     "ivan-petrov": [
@@ -275,9 +275,9 @@
       },
       {
         "reading": "arms.stand.hand_mm",
-        "mm": 76.7,
+        "mm": 74.8,
         "lane": "cast lane / NPC lane (the standing idle's arm pose on the fused body; PR S36-CC10 recorded it)",
-        "why": "G-9w stand, worst at stand:144 Right hand: 74.8 mm inside the body core (self.arm_in_thigh, bound 5 mm); over the bound on most of the 132 sampled stand frames. The skinned arm crosses the body's own surface in the 100STYLE idle (slices of stand:99 in the PR ledger) Re-recorded 2026-11-30 (PR #652): 74.8 -> 76.7 mm at stand:144 Right hand, because the standing hand now hangs at the measured relaxed angles (hand_pose.gd HANGING) and its curled fingers reach further toward the thigh; the arm pose is unchanged."
+        "why": "G-9w stand, worst at stand:144 Right hand: 74.8 mm inside the body core (self.arm_in_thigh, bound 5 mm); over the bound on most of the 132 sampled stand frames. The skinned arm crosses the body's own surface in the 100STYLE idle (slices of stand:99 in the PR ledger)"
       }
     ],
     "nils-aaltonen": [
@@ -289,9 +289,9 @@
       },
       {
         "reading": "arms.stand.hand_mm",
-        "mm": 73.2,
+        "mm": 71.3,
         "lane": "cast lane / NPC lane (the standing idle's arm pose on the fused body; PR S36-CC10 recorded it)",
-        "why": "G-9w stand, worst at stand:333 Right hand: 71.3 mm inside the body core (self.arm_in_thigh, bound 5 mm); over the bound on most of the 132 sampled stand frames. The skinned arm crosses the body's own surface in the 100STYLE idle (slices of stand:99 in the PR ledger) Re-recorded 2026-11-30 (PR #652): 71.3 -> 73.2 mm at stand:219 Right hand, because the standing hand now hangs at the measured relaxed angles (hand_pose.gd HANGING) and its curled fingers reach further toward the thigh; the arm pose is unchanged."
+        "why": "G-9w stand, worst at stand:333 Right hand: 71.3 mm inside the body core (self.arm_in_thigh, bound 5 mm); over the bound on most of the 132 sampled stand frames. The skinned arm crosses the body's own surface in the 100STYLE idle (slices of stand:99 in the PR ledger)"
       }
     ],
     "otto-brandt": [
@@ -303,9 +303,9 @@
       },
       {
         "reading": "arms.stand.hand_mm",
-        "mm": 74.1,
+        "mm": 71.7,
         "lane": "cast lane / NPC lane (the standing idle's arm pose on the fused body; PR S36-CC10 recorded it)",
-        "why": "G-9w stand, worst at stand:333 Right hand: 71.7 mm inside the body core (self.arm_in_thigh, bound 5 mm); over the bound on most of the 132 sampled stand frames. The skinned arm crosses the body's own surface in the 100STYLE idle (slices of stand:99 in the PR ledger) Re-recorded 2026-11-30 (PR #652): 71.7 -> 74.1 mm at stand:333 Right hand, because the standing hand now hangs at the measured relaxed angles (hand_pose.gd HANGING) and its curled fingers reach further toward the thigh; the arm pose is unchanged."
+        "why": "G-9w stand, worst at stand:333 Right hand: 71.7 mm inside the body core (self.arm_in_thigh, bound 5 mm); over the bound on most of the 132 sampled stand frames. The skinned arm crosses the body's own surface in the 100STYLE idle (slices of stand:99 in the PR ledger)"
       }
     ],
     "wes-calloway": [
