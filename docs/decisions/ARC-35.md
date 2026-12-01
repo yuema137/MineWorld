@@ -336,6 +336,12 @@ that list is a change reviewed with its own ARC-35 note. Every other rule of che
 untouched. (FE-b, `pr-fe-b-market-town-food-content.md` Q-FEb-1, adds chance buying off to the same file and
 widens the list by its own note.)
 
+**Note, 2026-11-30 (FE-b, `pr-fe-b-market-town-food-content.md` Q-FEb-1, operator ruling 2026-11-28 option A,
+accepted 2026-11-29 as ruling 2A) — the allow-list gains `needs.chance_spend_permille`.** Market Town's decision
+list also turns chance buying off (`chance_spend_permille: 0` for `rule`), so that its money is provable; the
+note of 2026-11-28 above admitted the file for that, per file. Check 3's `DECISION_LIST_ALLOWED` now lists
+`needs.chance_spend_permille` beside `needs.wake_spread_minutes`; nothing else is admitted.
+
 ## ARC-35 note — controllers read the market by slug (2026-10-26, S31-d)
 
 Check 2 is unchanged: no framework crate links a market pack, and no file under `cognition/` names a market

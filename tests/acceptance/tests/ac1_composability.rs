@@ -1405,9 +1405,13 @@ fn data_failures(files: &BTreeSet<String>, attachments: &BTreeSet<String>) -> Ve
 /// Check 3 over the two packs under `root`: every difference that is not configuration, named by
 /// file and key. Empty means the check holds.
 /// The `rule` parameter keys Market Town's own decision list may set, each by its own ARC-35 note:
-/// `needs.wake_spread_minutes` (note of 2026-11-30, the wake spread). A widening is a reviewed change to
-/// this list with its note, never an implicit one (red-team review of #656).
-const DECISION_LIST_ALLOWED: &[(&str, &str)] = &[("needs", "wake_spread_minutes")];
+/// `needs.wake_spread_minutes` (note of 2026-11-30, the wake spread) and `needs.chance_spend_permille`
+/// (FE-b's note of 2026-11-30, chance buying off). A widening is a reviewed change to this list with its
+/// note, never an implicit one (red-team review of #656).
+const DECISION_LIST_ALLOWED: &[(&str, &str)] = &[
+    ("needs", "wake_spread_minutes"),
+    ("needs", "chance_spend_permille"),
+];
 
 /// What Market Town's decision list sets beyond the allow-list: its only key is `models`, its only model
 /// `rule`, whose only key is `parameters`; every parameter group and key must be listed in
