@@ -316,6 +316,15 @@ def _placed(view: dict[str, Any], ref: str) -> tuple[Any, Any]:
     return view["me"].get("position"), None if person is None else person.get("position")
 
 
+def _someone_may_have_moved(outcome: dict[str, Any]) -> bool:
+    """The two answers a listener walking off between the look and the line gives: the server's distance refusal
+    (`rejected { too_far_away }`), or the adapter's own check against its newest view, which no longer offers `talk`
+    to them (`refused { not_offered }`, removability lm 1/6, run 46521731476). Either re-picks only on movement."""
+    if outcome["kind"] == "rejected":
+        return outcome.get("reason") == "too_far_away"
+    return outcome["kind"] == "refused" and outcome.get("code") == "not_offered"
+
+
 async def say_in_reach(
     look: Look, say: Callable[[str], Awaitable[dict[str, Any]]], *, patience: float
 ) -> dict[str, Any]:
@@ -323,7 +332,8 @@ async def say_in_reach(
 
     Whom is read from the live state: residents come and go round the counter, and on Linux CI the one Alice's view
     offered had walked out of reach by the time she spoke (`rejected { too_far_away }`, run 46477653701). That
-    refusal alone re-picks, and only when a fresh view shows that someone moved: the person is no longer offered, or
+    refusal, or the adapter's `refused { not_offered }` for the same walk (`_someone_may_have_moved`), re-picks, and
+    only when a fresh view shows that someone moved: the person is no longer offered, or
     the person or the speaker stands elsewhere. A refusal while the same person is still offered from the same
     places is an offer the dispatch disagrees with (ARC-34: offer = dispatch), and fails with both."""
     answered: list[dict[str, Any]] = []
@@ -337,7 +347,7 @@ async def say_in_reach(
         said = await say(target)
         answered[:] = [said]
         outcome = said["outcome"]
-        if not (outcome["kind"] == "rejected" and outcome.get("reason") == "too_far_away"):
+        if not _someone_may_have_moved(outcome):
             return True
         after, still = await look()
         offered = any(other["target"] == target for other in still)

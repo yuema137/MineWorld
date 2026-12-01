@@ -1,5 +1,6 @@
-"""`say_in_reach`, the play test's step 10 (#649), against scripted views: a refusal for distance re-picks only
-when someone moved, and is otherwise an offer the dispatch disagrees with (ARC-34)."""
+"""`say_in_reach`, the play test's step 10 (#649), against scripted views: a refusal for distance (or the adapter's
+`not_offered` for the same walk) re-picks only when someone moved, and is otherwise an offer the dispatch disagrees
+with (ARC-34)."""
 
 from __future__ import annotations
 
@@ -10,6 +11,7 @@ import pytest
 from test_play_mcp import say_in_reach
 
 TOO_FAR: dict[str, Any] = {"kind": "rejected", "reason": "too_far_away", "system_code": None}
+NOT_OFFERED: dict[str, Any] = {"kind": "refused", "code": "not_offered"}
 ACCEPTED: dict[str, Any] = {"kind": "accepted", "events": []}
 
 
@@ -52,3 +54,24 @@ def test_a_refusal_while_nobody_moved_fails_with_the_offer_and_the_refusal() -> 
     # E4 still offered from the same place after the refusal: the offer and the dispatch disagree.
     with pytest.raises(AssertionError, match=r"ARC-34.*E4.*too_far_away"):
         run([view(E4=1000)], [TOO_FAR])
+
+
+def test_the_adapters_not_offered_for_a_listener_who_walked_away_re_picks() -> None:
+    # The adapter saw E4 leave first (its newest view no longer offers talk to E4): the same walk, the same re-pick.
+    answer, spoken = run([view(E4=1000), view(E4=4000), view(E5=900)], [NOT_OFFERED, ACCEPTED])
+    assert answer["outcome"] == ACCEPTED
+    assert spoken == ["E4", "E5"]
+
+
+def test_not_offered_while_nobody_moved_fails_with_the_offer_and_the_refusal() -> None:
+    # Refused not_offered although E4 is still offered from the same place: the adapter and the view disagree.
+    with pytest.raises(AssertionError, match=r"ARC-34.*E4.*not_offered"):
+        run([view(E4=1000)], [NOT_OFFERED])
+
+
+def test_another_refusal_is_the_answer_and_is_not_retried() -> None:
+    # Any other answer (here the adapter refusing for another reason) is returned as it is: one line, one listener.
+    other: dict[str, Any] = {"kind": "refused", "code": "busy"}
+    answer, spoken = run([view(E4=1000), view(E5=900)], [other, ACCEPTED])
+    assert answer["outcome"] == other
+    assert spoken == ["E4"]
