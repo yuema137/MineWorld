@@ -1458,6 +1458,17 @@ small new PRs, each mergeable on its own.
   tested (`tests/test_pose_sheet.py`). A later PR adds a CI test of the Godot checks (a headless run on a
   committed fixture character, or the checks moved into tested Python) and splits the script by concern
   (scene set-up, posing, capture, checks). Owner: the S26 lane, before S26-d's batches rely on the sheet.
+- **F-S26-12** (2026-11-30, PR #652; follow-up candidate, not done in #652) **Knuckle crease on a flexed hand.**
+  With the measured relaxed hand (`clients/3d-spike/scripts/hand_pose.gd`), the protagonist's gripping index and
+  middle knuckles still crease (pose sheet `P-9_hand-left`). Cause, measured on `meshy_d.glb`: palm skin is
+  weighted to the proximal finger bones. Vertices with weight > 0.5 on `LeftHandIndex1` reach 24.3 mm palm-side of
+  the knuckle, Middle 19.0 mm, Pinky 17.7 mm. The mean weight on palm skin within 5 cm of a knuckle is 0.04–0.25. Add
+  that to a low-poly finger (19–144 dominant vertices per segment) and the palm folds with the finger. **Tool route:**
+  re-derive the hand weights automatically in pipeline stage 8b (`blender/weights_fingers.py`): Blender's bone heat
+  (Armature Deform, automatic weights) restricted to the hand vertex group, or the voxel heat diffuse skinning add-on
+  where heat fails on non-manifold Meshy hands. Then re-export every body (stored once, PIPELINE.md §9) and re-run
+  `cast.py ground --write` and `walk-sheets --write`. Never paint weights by hand. Acceptance: no fold on
+  `P-9_hand-left` or `P-9_hand-right` for every body of the default pack, and G-9w unchanged.
 
 ## 15. Records and edits (ids assigned 2026-10-14; all ten used)
 
