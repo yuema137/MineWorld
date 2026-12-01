@@ -35,9 +35,10 @@
 //! ```
 //!
 //! `MINEWORLD_CORRECTION_GATE_BASE_URL` and `MINEWORLD_CORRECTION_GATE_MODEL` override the local binding
-//! (`http://127.0.0.1:11434/v1`, `qwen3.5:4b-q4_K_M-mwgate`: the same Qwen3.5-4B model, its Q4_K_M GGUF build,
-//! which Ollama can grammar-constrain, with the first build's sampling defaults pinned by
-//! `cognition/lm-controller/tests/fixtures/ollama/qwen3.5-4b-q4km-gate.Modelfile`, §11.14 and §11.15);
+//! (`http://127.0.0.1:11434/v1`, `qwen3.5:9b-q4_K_M-mwgate`: Qwen3.5-9B, its Q4_K_M GGUF build, which Ollama can
+//! grammar-constrain, with the gate's sampling lines pinned by
+//! `cognition/lm-controller/tests/fixtures/ollama/qwen3.5-9b-q4km-gate.Modelfile`, §11.24; the earlier 4B pin is
+//! `qwen3.5-4b-q4km-gate.Modelfile`, §11.14 and §11.15);
 //! `MINEWORLD_CORRECTION_GATE_DRY=1` runs the same harness, gate
 //! configuration and evidence with the scripted model instead (no warm-up, no model call).
 
@@ -594,7 +595,7 @@ async fn the_bounded_live_gate() {
             base_url: std::env::var("MINEWORLD_CORRECTION_GATE_BASE_URL")
                 .unwrap_or_else(|_| "http://127.0.0.1:11434/v1".to_owned()),
             model: std::env::var("MINEWORLD_CORRECTION_GATE_MODEL")
-                .unwrap_or_else(|_| "qwen3.5:4b-q4_K_M-mwgate".to_owned()),
+                .unwrap_or_else(|_| "qwen3.5:9b-q4_K_M-mwgate".to_owned()),
         }
     };
     let started = Instant::now();

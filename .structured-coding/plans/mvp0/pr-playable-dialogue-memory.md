@@ -2018,3 +2018,44 @@ verified; `model.txt`), $0, one run.
 - The §11.20 trace worked live: turn 4 quoted Alice's own turn-3 reply and it was traced to Vera's correction #652.
 - The remaining gap is attribution again: the model cites the line that *mentions* the code (the correction) instead
   of the one that *states* it.
+
+### 11.24 Amendment of the §6 model binding: a larger local model (operator ruling Q-DM-G9 = A, 2026-11-30)
+
+**Ruling.** Operator, 2026-11-30, reply **"都按你的推荐"** ("all as you recommend"), relayed by the primary
+coordinator: option A, try a larger local model for the dialogue gate. It is free and local, with no paid API, and
+nothing else in the gate changes. If the larger model still fails (e), the pre-approved fallback is option C: the
+MVP without the attribution criterion.
+
+**Choice of model.**
+- Ollama's library (`ollama.com/library/qwen3.5/tags`, read 2026-11-30) offers Qwen3.5 at 0.8b, 2b, 4b, 9b, 27b,
+  35b-a3b and 122b-a10b. There is **no 8b**.
+- The grammar-capable builds are the GGUF `q4_K_M` tags served by Ollama's llama.cpp runner. The `nvfp4`/MLX tags
+  refuse structured output, as measured on the 4B in §11.13.
+- `qwen3.5:9b-q4_K_M` (6.6 GB) fits this 24 GiB Mac comfortably beside the server and other lanes.
+  `qwen3.5:27b-q4_K_M` (17 GB) would leave about 7 GiB for everything else, so it was not chosen.
+- Pulled 2026-11-30: id **`56671c2ab938`**, architecture `qwen35`, 9.0 B parameters, `Q4_K_M`, runner llama.cpp.
+  Ollama's capability list does not advertise structured output for either q4_K_M build, so before switching I
+  measured it on this one (below), as for the 4B.
+
+**Pin (gate only).**
+- Modelfile `cognition/lm-controller/tests/fixtures/ollama/qwen3.5-9b-q4km-gate.Modelfile` (`FROM qwen3.5:9b-q4_K_M`,
+  the same six PARAMETER lines as the 4B pin), built as **`qwen3.5:9b-q4_K_M-mwgate`**, id **`9c36a8f31547`**.
+- Its parameters were verified equal to the Modelfile.
+- The gate's default model in `correction_memory.rs` is now this tag. Nothing else in the gate changes.
+
+**Measurements (local, $0, outside any gate):**
+- *Structured output:* 14/14 replayed requests answered with valid, schema-constrained choices.
+- *Turn-7 replay at quiet load* (gate 8's recorded turn-7 request ×4, load 6.75 → 6.06; `probe9b_quiet.log`): 17.8 s
+  for the first call, which includes loading the model, then 5.1–5.5 s. The repeats reuse Ollama's prompt cache, so
+  they understate a fresh prompt.
+- *Ten distinct recorded prompts at quiet load* (gates 7 and 8, every turn; load 6.05 → 10.25;
+  `probe9b_quiet_all.log`): **7.4–14.2 s**, median about 11 s. That is a 5.8 s margin under the 20 s per-reply bound at
+  worst.
+- *At normal load:* the machine stayed quiet during this measurement window (load about 6, one slot busy), so no
+  loaded sample of the 9B exists. Inferred from the 4B: it took 25–30 s at load about 75 (§11.14) and every call hit
+  20 s at load about 119 (§11.22). The 9B is roughly 1.5–2× slower per call on this Mac, so **the 20 s bound will
+  not hold under other lanes' load**. Gate 9 must run under the coordinator's pause, as gate 8's rerun did.
+- *Play implication, honestly:* on a quiet Mac replies take about 7–14 s. Under heavy local load they would exceed
+  20 s and fall back to the rule controller.
+
+**Dry runs** (`g16_1..4`, scripted model, the 9B binding in the gate config): **4/4 PASS**, with (a), (c), (e) holding.
