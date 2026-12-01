@@ -386,7 +386,7 @@ static func _seating_and_bins(g: Node3D) -> void:
 		var basis := Basis(Vector3.UP, yaw)
 		var lay := _layout(b)
 		var n := StationPieces.bench_row(g, length, depth, BENCH_SEAT_M, StationPieces.style_of("timber"),
-			lay["standards"], lay["arms"], lay["setback"], lay["fronts"], lay["posts"])
+			lay["standards"], lay["arms"], lay["setback"], lay["fronts"], lay["posts"], lay["seat_front"])
 		n.transform = Transform3D(basis, Vector3(c.x, WALK, c.z))
 		Build.box_blocker(g, Vector3(c.x, WALK + size.y * 0.5, c.z), size)
 
@@ -421,8 +421,8 @@ static func bench_clearance() -> float:
 		if lay["fallback"]:
 			print("streetscape: a street bench stands on its end standards %s with no armrest: no standard position is clear of the sitters' measured feet zone (D-s4-2 (b))" % [lay["standards"]])
 		# D-s6-1: the back behind the played clips' trunk, each leg clear of the played legs
-		print("streetscape: a street bench's back set back %.4f m, its standards' legs end %s m forward of the seat's middle, legless %s (D-s6-1); back posts on %s (decision 4, 2026-12-01)" % [
-			float(lay["setback"]), lay["fronts"], lay["legless"], lay["posts"]])
+		print("streetscape: a street bench's back set back %.4f m, its standards' legs end %s m forward of the seat's middle, legless %s (D-s6-1); back posts on %s (decision 4, 2026-12-01); seat front %s m forward of its middle (decision (b))" % [
+			float(lay["setback"]), lay["fronts"], lay["legless"], lay["posts"], lay["seat_front"]])
 		if (lay["posts"] as Array).is_empty():
 			# the back would stand on nothing: refused like a legless standard
 			least = minf(least, -1.0)

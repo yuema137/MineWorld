@@ -306,6 +306,15 @@ func _bin(key: String, bin: int, lat: float) -> void:
 	bins[bin] = maxf(float(bins.get(bin, 0.0)), snappedf(lat * 1000.0, 0.1))
 
 
+## As [method _bin], keeping the least value per band (mm).
+func _bin_min(key: String, bin: int, v: float) -> void:
+	var w: Dictionary = _worst[_rec]
+	if not w.has(key):
+		w[key] = {}
+	var bins: Dictionary = w[key]
+	bins[bin] = minf(float(bins.get(bin, INF)), snappedf(v * 1000.0, 0.1))
+
+
 func _zone_kind(bone: String) -> String:
 	for b: String in ARM_BONES:
 		if bone.contains(b):
@@ -405,6 +414,10 @@ func _keep_zones() -> void:
 			most["leg_" + side] = maxf(most["leg_" + side], absf(lat))
 			leg_z = maxf(leg_z, ahead)
 			_bin("leg_bins", bin, absf(lat))
+			# where the shins and feet come up under the seat (coordinator decision (b), 2026-12-01): per band of how
+			# far below the seat a vertex is (band k spans k..k+1 times ZONE_BIN_M, k < 0), the nearest any comes
+			# forward of the pelvis point; a seat's front edge is drawn behind it (`StationPieces.bench_seat_front`)
+			_bin_min("leg_front_bins", floori((up - _height) / ZONE_BIN_M), ahead)
 	for k: String in most:
 		_keep(k + "_mm", most[k] * 1000.0)
 	_keep("arm_lateral_mm", maxf(most["arm_left"], most["arm_right"]) * 1000.0)

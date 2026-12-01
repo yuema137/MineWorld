@@ -439,14 +439,19 @@ ZONE_CLIP = "SitIdle"
 PLAYED_CLIPS = ("SitDown", "SitIdle", "StandUp")
 
 
-def _merge_bins(entry: dict[str, object], name: str, bins: object, step: float) -> None:
-    """Fold a record's per-band maxima (band index -> mm) into `entry[name]` (band near edge, m -> m)."""
+def _merge_bins(entry: dict[str, object], name: str, bins: object, step: float, least: bool = False) -> None:
+    """Fold a record's per-band maxima (band index -> mm) into `entry[name]` (band near edge, m -> m);
+    with `least`, its per-band minima."""
     if not isinstance(bins, Mapping) or step <= 0.0:
         return
     into = cast(dict[str, float], entry.setdefault(name, {}))
     for k, mm in cast(Mapping[str, float], bins).items():
         edge = f"{int(k) * step:.2f}"
-        into[edge] = round(max(into.get(edge, 0.0), float(mm) / 1000.0), 4)
+        value = float(mm) / 1000.0
+        if least:
+            into[edge] = round(min(into.get(edge, value), value), 4)
+        else:
+            into[edge] = round(max(into.get(edge, 0.0), value), 4)
 
 
 def zones(report: Mapping[str, object]) -> list[dict[str, object]]:
@@ -484,6 +489,9 @@ def zones(report: Mapping[str, object]) -> list[dict[str, object]]:
                     continue
                 _merge_bins(entry, "trunk_back_by_height_m", record.get("trunk_bins"), step)
                 _merge_bins(entry, "leg_played_lateral_by_forward_m", record.get("leg_bins"), step)
+                # the shins and feet under the seat by depth below it, the nearest forward (decision (b),
+                # 2026-12-01): a bench seat's front edge is drawn behind it
+                _merge_bins(entry, "leg_front_by_drop_m", record.get("leg_front_bins"), step, least=True)
             cast(list[str], entry["bodies"]).append(str(row["id"]))
     return [by_height[h] for h in sorted(by_height)]
 
@@ -518,7 +526,10 @@ def write_zones(repo_root: Path, report: Mapping[str, object]) -> Path:
             "trunk_back_by_height_m, per band of height over the seat, the farthest hips, spine, chest, "
             "shoulder or neck vertex behind the pelvis point (a bench's back is drawn behind it); "
             "leg_played_lateral_by_forward_m, the shins' and feet's lateral reach per forward band (a "
-            "bench's end standards stand clear of it). The measure is checked against Godot's own skinning "
+            "bench's end standards stand clear of it); leg_front_by_drop_m, per band of depth below the seat "
+            "top, the nearest any shin, foot or toe vertex comes forward of the pelvis point (a bench's seat "
+            "front stands behind it; decision (b), 2026-12-01). The measure is checked against Godot's own "
+            "skinning "
             "and a T-pose's span (sit_gates.gd --zones-check)."
         ),
         "measured_by": (

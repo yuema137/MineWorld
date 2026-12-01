@@ -299,6 +299,17 @@ static func _skin_data(h: Human) -> Dictionary:
 	return {"surfaces": surfaces}
 
 
+## Where a finding's vertex `p` is from the seat's pelvis point, along the seat's facing and to its side (metres), so a
+## finding can be set against the measured zones a seat furnishing is drawn from (`sit_zones.json`, S34-f).
+func _where_from_pelvis(solid: Dictionary, p: Vector3) -> String:
+	var fwd: Vector3 = solid.get("fwd", Vector3.ZERO)
+	if fwd.length() < 1e-6:
+		return "no pelvis point"
+	fwd = Vector3(fwd.x, 0.0, fwd.z).normalized()
+	var rel := p - (solid.get("at", Vector3.ZERO) as Vector3)
+	return "%.3f m forward of the pelvis point, %.3f m to its side" % [rel.dot(fwd), absf(rel.dot(fwd.cross(Vector3.UP)))]
+
+
 func _judge_pose(solid: Dictionary, skin: Dictionary, skg: Transform3D,
 		bones: Array, floor_y: float, seat_top: float, where: String, out: Dictionary) -> void:
 	var box := AABB()
@@ -361,10 +372,10 @@ func _judge_pose(solid: Dictionary, skin: Dictionary, skg: Transform3D,
 		var w: Array = worst_clip[bn]
 		var named := String(w[4])
 		_find(out, "inside drawn furniture" if named == "" else "inside %s" % named,
-			minf(float(w[0]), DEPTH_SEARCH_M) * 1000.0, "%s: %s %s mm inside %s%s (item.overlap.parts %.0f mm; the vertex %.3f m over the floor, the face over it at %.3f m)" % [
+			minf(float(w[0]), DEPTH_SEARCH_M) * 1000.0, "%s: %s %s mm inside %s%s (item.overlap.parts %.0f mm; the vertex %.3f m over the floor, the face over it at %.3f m; %s)" % [
 			where, bn, "%.1f" % (float(w[0]) * 1000.0) if float(w[0]) < INF else "beyond %.0f" % (DEPTH_SEARCH_M * 1000.0),
 			"" if named == "" else named + ", ", _owner_at(solid, int(w[3])), overlap_m * 1000.0, (w[2] as Vector3).y - floor_y,
-			(w[1] as Vector3).y - floor_y])
+			(w[1] as Vector3).y - floor_y, _where_from_pelvis(solid, w[2])])
 	for bn: String in worst_sink:
 		_find(out, "a body part below the floor", float(worst_sink[bn]) * 1000.0,
 			"%s: %s %.1f mm below the floor (floor.sink.foot %.0f mm; not a foot)" % [where, bn,
