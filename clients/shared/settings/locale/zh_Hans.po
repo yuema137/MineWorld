@@ -44,6 +44,9 @@ msgstr "{date} {time}"
 msgid "hud.paused"
 msgstr "已暂停"
 
+msgid "hud.closing"
+msgstr "正在关闭…"
+
 msgid "hud.weekday.0"
 msgstr "星期一"
 
@@ -494,6 +497,9 @@ msgstr "{label} — 在旁边的面板里"
 
 msgid "ui.row.holding"
 msgstr "{item} × {count}"
+
+msgid "ui.row.holding.opened"
+msgstr "{item} × {count}（共 {of} 份，还剩 {left} 份）"
 
 msgid "ui.row.shop"
 msgstr "{item}  ·  {price}  ·  剩 {stock} 件"

@@ -37,8 +37,8 @@
     "frames_per_cycle": 12,
     "cycle_m": 1.5493,
     "cell": [
-      79,
-      132
+      80,
+      133
     ],
     "anchor": [
       38,
@@ -60,9 +60,9 @@
     "hold_slide_mm": 129.1,
     "source": "the 3D client's own Stand and Walk poses of this export, dumped by cast.py ground --dump-pose",
     "source_file": "wes-calloway.gltf",
-    "source_sha256": "076229a6d4cf1e5a325e2c1d204acdd36dba158121baa36f5b9269a854bee4c3",
-    "source_bin_sha256": "9c9759ddf8624b6423c80fa27d18ec3047d60cbe389943e20201b88f9c66ae2e",
-    "pose_sha256": "f68cbd1a3e99a62e8cb5c6ffc837a5d73c734eb79b1a31a5752b2946365b59e4",
+    "source_sha256": "a414e0e2dc46962c4f6cc6a31e574d4b5a22497fdf0e695b4dc568d58b894676",
+    "source_bin_sha256": "dca9b6fc90153cd6cc9a77a593c8bcc0a8897bce66098adce377fe268d25e7cf",
+    "pose_sha256": "e5e4a0b35fe2ce41f698118f9bc2d6b7558343fd35a5c7aa8dda6a85b1ba2010",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",

@@ -116,7 +116,7 @@ func _process(_d: float) -> void:
 		await _headtrace()
 	else:
 		await _capture()
-	get_tree().quit(0)
+	await SliceQuit.when_drained(get_tree(), 0)
 
 
 func _capture() -> void:

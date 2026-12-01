@@ -33,7 +33,7 @@ func _init() -> void:
 			pos.append(x)
 	if pos.size() < 2:
 		print("need <a> <b> [threshold] [--mask=<png or dir>] [--heat=<dir>]")
-		quit(1)
+		await SliceQuit.when_drained(self, 1)
 		return
 	var threshold := int(pos[2]) if pos.size() > 2 else 8
 	var left := ProjectSettings.globalize_path(pos[0])
@@ -51,7 +51,7 @@ func _init() -> void:
 			ok = _pair(left.path_join(n), right.path_join(n), n, threshold, m, heat) and ok
 	else:
 		ok = _pair(left, right, left.get_file(), threshold, mask, heat)
-	quit(0 if ok else 1)
+	await SliceQuit.when_drained(self, 0 if ok else 1)
 
 
 func _pair(pa: String, pb: String, label: String, threshold: int, mask_path: String,

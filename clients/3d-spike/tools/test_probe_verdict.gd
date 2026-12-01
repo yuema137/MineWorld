@@ -44,7 +44,7 @@ func _run() -> void:
 			"success": print("all regression checks pass")
 		var code := probe._exit_status()
 		probe.free()
-		quit(code)
+		await SliceQuit.when_drained(self, code)
 		return
 	var bad := ["FAIL: no --server= given", "FAIL landmark view", "[FAIL] market",
 		"2 LINK CHECKS FAILED", "1 STATION KIT CHECKS OUT OF RANGE",
@@ -97,4 +97,4 @@ func _run() -> void:
 		if mode == "no-summary":
 			_check(not "checks pass" in str(output), "zero never fabricates a semantic pass")
 	print("all verdict regression checks pass" if failures == 0 else "verdict regression failed")
-	quit(0 if failures == 0 else 1)
+	await SliceQuit.when_drained(self, 0 if failures == 0 else 1)

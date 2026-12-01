@@ -549,8 +549,9 @@ mineworld-kernel       System, WorldView, WorldRead, Emission, ProcessKind, owne
 mineworld-contracts    identifiers, Action, Event, Rejection, Visibility, SpatialRequirement
 mineworld-authoring    AuthoredSection, Seeding, Reference, ContentKind
 mineworld-presence     Presence, Offer, PerceptionProvider — the seam every pack offers through
-mineworld-inventory    produce, consume, transfer, transfer_in_place, can_take, capacity — published for
-                       packs that change holdings
+mineworld-inventory    produce, consume, transfer, transfer_in_place, can_take, capacity, use_portion,
+                       admit_portion, intact, Portions — published for packs that change holdings
+                       (the last four additive, `ARC-375`)
 ```
 
 A consuming build maps each name to its own source in one `[patch.crates-io]` table, in
@@ -1076,7 +1077,12 @@ holdings  inventory  people,  { <item key>: <count ≥ 1> }: what the person or 
                      places   A place's holdings are what was put down in it (`put-down`, `ARC-360`) and
                               are disclosed to whoever perceives the place; a person's and an
                               organization's to the holder only (`ARC-37`). Each disclosed record
-                              carries `capacity` when the holder is bounded
+                              carries `capacity` when the holder is bounded. A person's partly eaten
+                              units are inventory's `opened-units { opened: [{ item, left, of }] }`,
+                              disclosed beside `holdings` to the person alone; an opened unit is
+                              still one unit of the count and takes a hand, and only intact units
+                              are given, put down, sold or used whole (`inventory-unit-opened`,
+                              `ARC-375`)
 economy   economy    people,  One section, three carriers (`ARC-38`, `ARC-112`, `ARC-113`). Integer minor
                      organi-  units only; the world's currency is economy's configuration (below). Unknown
                      zations, keys refused, with line and column.
@@ -1246,7 +1252,8 @@ item     { nourishment: { energy_kcal: <0 … 100 000>,
                           serving: { label: <1 … 128 bytes, no control characters>,
                                      quantity: { unit: g | ml, amount: <1 … 100 000> } } } }
          the energy of one whole serving; one inventory unit is one whole serving. `label` is display text,
-         never parsed.
+         never parsed. A serving bigger than the world's `meal_kcal` is eaten by the portion (§4.2, `ARC-375`):
+         the unit is still what is bought, priced, held and stocked.
 ```
 
 The unitless and food-energy keys are exclusive in one section (`hunger` with `food_energy`, `nourishment.hunger`
@@ -2282,6 +2289,36 @@ refused.
   is version 2. A save of a needs-enabled world made by an earlier build is refused with the first applicable
   explicit error (configuration drift on `needs-interactions-configured`, else `PersistedSystemOutdated`), its
   committed contents logically unchanged; play it with the build that made it.
+
+- **Food is eaten by the portion** (*added 2026-11-29*, step FE, PR FE-d; `ARC-375`; operator ruling 1A).
+  One more parameter:
+
+  | Field | Bound | Default | Meaning and source |
+  | --- | --- | --- | --- |
+  | `meal_kcal` | 1 … 100 000; base only; food-energy only | 600 | the most food energy one eat takes. 600 is the main-meal figure of Public Health England's "400-600-600" guidance (gov.uk news story, 6 March 2018: "Aim for 400 calories at breakfast, and 600 for lunch and dinner") inside the 2 000 kcal reference day: a game default, not personal advice |
+
+  In `unitless`, `meal_kcal` is refused wherever written (`needs-model-parameter-conflict`). It is base only
+  because a kind's portions are the same for every eater; an actor class whose daily use is below `meal_kcal`
+  may meet a portion larger than its capacity, which the cap clamps (no refusal).
+
+  **The portion rule.** A food-energy kind of `K` kcal is eaten in `n = max(1, ⌈K/M⌉)` equal portions, `M` the
+  world's `meal_kcal` (`n = 1` for `K ≤ M`, for `K = 0`, in a unitless world and in a world without `needs`).
+  `n` is computed by `needs`, never authored, and is a property of the kind. Portions are numbered `j = 1 … n`
+  in the order eaten; portion `j` is `k_j = ⌊K·j/n⌋ − ⌊K·(j−1)/n⌋` kcal (in `u64`), so every `k_j ≤ ⌈K/n⌉ ≤ M`
+  and the portions of one unit add up to exactly `K`. With `M = 600`, a 1 508 kcal loaf is 3 portions of 502,
+  503 and 503 kcal. One `eat`/`drink` of a kind with `n = 1` is the whole-unit consumption above, unchanged
+  (`items-consumed`); for `n ≥ 2` it uses one portion of the eater's opened unit of the kind, opening an intact
+  one first, and states inventory's `portion-used { holder, item, of: n, left }` instead — one fact per eat,
+  never both. The fold is `N' = min(C·86 400, N(t) + k_j·86 400)` with `j = of − left`. A `portion-used`
+  whose `of` is not the kind's `n` is refused by `needs` (`needs-portion-count-differs`), a bug guard: `M` and
+  every `K` are genesis facts, so `n` never changes for a save's life and an opened unit can always be eaten
+  to the end. The motivation score stays that of the whole kind.
+
+  **The record is schema 3**: each `kinds[]` and `nourishment[]` entry adds `portions` (an integer ≥ 2) only
+  when the kind is eaten in two or more, so a reader says "a loaf feeds 3 meals" without computing it. Schema 3
+  is schema 2 plus that field; readers accept 1, 2 and 3. `NeedsSystem` is version 3; the configured fact and
+  `needs-interactions` are schema 3; `Needs` is schema 3 with its stored shape unchanged, because a disclosed
+  record is labelled with its component's schema. Saves from earlier builds are refused as above.
 
 ```yaml
 # configure/needs.yaml — a world without the sleep pack, where tiredness only rises

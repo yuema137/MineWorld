@@ -143,19 +143,19 @@ func shots() -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	var views: Array = SlicePlainDepiction.SHOT_SET if plain \
 		else SliceWorlds.current.viewpoints().get("farfield_shots", [])
-	var before_warm := _pipeline_compilations()
+	var before_warm := SliceQuit.pipeline_compilations()
 	for s in views:
 		await _render(s[1], float(s[2]), float(s[3]), "S")
-	print("[farfield] warm-up: %d pipeline compilations" % (_pipeline_compilations() - before_warm))
+	print("[farfield] warm-up: %d pipeline compilations" % (SliceQuit.pipeline_compilations() - before_warm))
 	# Every view is held until all have settled, then all are written: a stopped run leaves the previous
 	# set whole, never a mix of old and new shots.
 	var taken: Array[Image] = []
 	for s in views:
 		var img: Image = null
 		for attempt in SHOT_ATTEMPTS:
-			var before := _pipeline_compilations()
+			var before := SliceQuit.pipeline_compilations()
 			img = await _settled(await _render(s[1], float(s[2]), float(s[3]), "S"), s[0])
-			var late := _pipeline_compilations() - before
+			var late := SliceQuit.pipeline_compilations() - before
 			if img != null and late == 0:
 				break
 			print("[farfield] shot %s attempt %d: %s" % [s[0], attempt + 1,
@@ -167,9 +167,7 @@ func shots() -> void:
 			print("INCONCLUSIVE far-field shot %s not settled in %d attempts; no shot saved, the run stops"
 				% [s[0], SHOT_ATTEMPTS])
 			_teardown()
-			probe.get_tree().quit(3)
-			# The quit takes effect at the end of this frame; nothing after it runs.
-			await probe.get_tree().process_frame
+			await SliceQuit.when_drained(probe.get_tree(), 3)
 			return
 		img.resize(SHOT_SAVE.x, SHOT_SAVE.y, Image.INTERPOLATE_LANCZOS)
 		taken.append(img)
@@ -317,13 +315,13 @@ func _render(pos: Vector3, yaw_deg: float, pitch_deg: float, mode: String) -> Im
 func _settled(first: Image, view_id: String) -> Image:
 	var img := first
 	img.convert(Image.FORMAT_RGB8)
-	var compiled := _pipeline_compilations()
+	var compiled := SliceQuit.pipeline_compilations()
 	for i in SETTLE_MAX_FRAMES:
 		await _drawn()
 		var next := _sv.get_texture().get_image()
 		next.convert(Image.FORMAT_RGB8)
 		var psnr: float = next.compute_image_metrics(img, false).get("peak_snr", 0.0)
-		var now := _pipeline_compilations()
+		var now := SliceQuit.pipeline_compilations()
 		img = next
 		var quiet := now == compiled
 		compiled = now
@@ -331,18 +329,6 @@ func _settled(first: Image, view_id: String) -> Image:
 			print("[farfield] shot %s settled after %d more frames" % [view_id, i + 1])
 			return img
 	return null
-
-
-## Every render pipeline compiled so far, of all kinds (Godot's pipeline-compilation monitors).
-static func _pipeline_compilations() -> int:
-	var total := 0
-	for kind in [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS,
-			RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH,
-			RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE,
-			RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW,
-			RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION]:
-		total += RenderingServer.get_rendering_info(kind)
-	return total
 
 
 ## Waits for the next drawn frame, or stops the run with `INCONCLUSIVE window not drawing` when the window
@@ -360,9 +346,7 @@ func _drawn() -> void:
 		if frames >= UNDRAWN_FRAMES and waited >= UNDRAWN_LIMIT_MS:
 			print("INCONCLUSIVE window not drawing: %d process frames in %d s without a drawn frame (covered, minimised or the display asleep); the check stops"
 				% [frames, waited / 1000])
-			probe.get_tree().quit(3)
-			# The quit takes effect at the end of this frame; nothing after it runs.
-			await probe.get_tree().process_frame
+			await SliceQuit.when_drained(probe.get_tree(), 3)
 			return
 
 
