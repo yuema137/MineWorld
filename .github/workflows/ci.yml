@@ -175,7 +175,8 @@ jobs:
   #
   # Triggers: non-draft PRs, main, dispatch, and scratch branches pushed to show a mutation turning CI red
   # (step-14 §9.0 R-4). A `-image` scratch branch exists for the image job only; a `-nightly` one for
-  # nightly.yml (ARC-83), which runs its own samples of this suite. Windows and macOS run natively, with
+  # nightly.yml (ARC-83), which runs its own samples of this suite; a `-weekly` one for weekly.yml (ARC-83
+  # note of 2026-11-30). Windows and macOS run natively, with
   # `test`'s commands (step-14 §15.5); the whole checkout, whose longest path is 120 characters, far inside
   # Windows' MAX_PATH; .gitattributes checks text out with LF on every platform (step-14 W-3). Runner
   # labels are pinned, never `-latest`, as AC-8's are (DEP-19, step-14 §13.0.3).
@@ -189,7 +190,7 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -219,7 +220,7 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     strategy:
       fail-fast: false
       matrix:
@@ -352,7 +353,7 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.mode == 'full') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -402,7 +403,7 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     runs-on: windows-2025
     timeout-minutes: 45
     steps:
@@ -432,7 +433,7 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     strategy:
       fail-fast: false
       matrix:
@@ -464,7 +465,7 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.mode == 'full') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -514,7 +515,7 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -544,7 +545,7 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     strategy:
       fail-fast: false
       matrix:
@@ -581,7 +582,7 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.mode == 'full') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -628,7 +629,7 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     strategy:
       fail-fast: false
       matrix:
@@ -662,7 +663,7 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     runs-on: ubuntu-24.04
     # R-FF-1 (ruled 2026-10-15, (b); placement ruled 2026-10-17, primary): the 3D check (import included)
     # took 41.7-46.9 min on lavapipe, the job 50-53 min.
@@ -697,7 +698,7 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     strategy:
       fail-fast: false
       matrix:
@@ -754,7 +755,7 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     strategy:
       fail-fast: false
       matrix:
@@ -782,7 +783,7 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.mode == 'full') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
