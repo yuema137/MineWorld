@@ -7,7 +7,7 @@ Both files were written by the `mineworld` binary built from `origin/main @ bdb8
 | File | sha256 | What |
 | --- | --- | --- |
 | `world.sqlite` | `7c0ef090d23f736c1bdfa872a2eae4af89f8c1f74bd685c3d642dcd02fe11140` (999 424 bytes) | A genesis-only Market Town save (220 facts): its `sleep-interactions-configured` fact and its `sleep` v1 composition are the earlier build's own bytes. N2-I14: the N2 binary refuses it by name as configuration drift |
-| `run-seed-7-days-2.txt` | `b828f37d443ebee2f61724a3f8010e44b372bad2093f6111f61a8f0463c7d2ee` | `mineworld run worlds/market-town --headless --seed 7 --days 2`'s summary without its first line (the save path), its `history` line (a fingerprint of every fact, which the changed configuration fact moves) and its `wall` line. N2-I1b: the N2 binary prints the same lines |
+| `run-seed-7-days-2.txt` | `952ccb750e691dadead6b65102c0dca84f3a5440b0cf8edc9060912ec2b0d23a` | `mineworld run worlds/market-town --headless --seed 7 --days 2`'s summary without its first line (the save path), its `history` line (a fingerprint of every fact, which the changed configuration fact moves) and its `wall` line. N2-I1b: the N2 binary prints the same lines |
 
 How `world.sqlite` was made:
 
@@ -39,4 +39,14 @@ of `offered()` in `systems/sleep/src/offer.rs` (line 109 at `73730c9d`):
 ```
 
 The same run of the unmodified build printed the identical 85 compared lines (N2-I1b holds on `73730c9d`: offering
-`sleep-until` changes no decision); its sha256 is the one in the table.
+`sleep-until` changes no decision); its sha256 was `b828f37d…`, superseded by the re-recording below.
+
+**Re-recorded 2026-12-01 (`fix/wake-spread-goldens`, base `origin/main @ 4dd0fdd9`).** #656 (operator ruling 2026-11-30:
+Market Town's residents wake at seeded times across 06:00–09:00, `needs.wake_spread_minutes: 180` in its
+`decisions.yaml`) moved every resident's day, so the golden failed (day 1 revision 3625 / facts 5074 recorded,
+3355 / 4709 printed); #656 was merged with this red, by mistake. Re-recorded by the same withheld-offer method on
+this commit: a local, uncommitted build with `offered()` returning `vec![sleep]`, then `mineworld run
+worlds/market-town --headless --seed 7 --days 2 --save <dir>`, its stdout with the three lines named above
+removed. The unmodified build printed the identical 84 compared lines (N2-I1b holds on `4dd0fdd9`: offering
+`sleep-until` changes no decision); its sha256 is the one in the table. One line fewer than before: the run no
+longer has a rejected `walk-to`.

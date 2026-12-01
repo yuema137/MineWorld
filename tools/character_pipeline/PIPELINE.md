@@ -396,6 +396,7 @@ sun's azimuth. The floor is a neutral grey plane.
 | --- | --- | --- |
 | `P-1_front`, `P-1_three-quarter`, `P-1_side`, `P-1_rear` | P-1 | the `Stand` loop 1 s in; full body from 0°, 35°, 90°, 180°, fov 30°, distance from the skinned stature so nothing crops |
 | `P-8_face` | P-8 | the same stand; the camera 2.5 m from the eyes, 8° off the front, fov 13.7° |
+| `P-9_hand-left`, `P-9_hand-right` | P-9 (operator hand review, 2026-11-29) | the same stand; each hand from 0.55 m, between the front and that side, aimed at the middle of the hand (wrist to the middle finger's second joint), a 0.26 m field |
 | `P-1_lineup-with-vera` | P-1, §6.3 | the subject and the protagonist side by side, front, same light (the quality-tier control) |
 | `P-6_two-shot-with-vera` | P-6 | facing the protagonist at 1.1 m, three-quarter on the subject; idle (no gesture clip exists yet) |
 | `P-2_walk-contact`, `P-2_walk-passing` | P-2 | `Walk` at its clip speed on a treadmill; side; the frames of largest and smallest foot separation in one cycle, taken one cycle later |
