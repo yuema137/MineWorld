@@ -60,9 +60,9 @@
     "hold_slide_mm": 121.9,
     "source": "the 3D client's own Stand and Walk poses of this export, dumped by cast.py ground --dump-pose",
     "source_file": "felix-okafor.gltf",
-    "source_sha256": "6df7a0ecdc44f6b2de9d9b86c0db93c510ea8fc661a8e0734f57de76a8de19bb",
-    "source_bin_sha256": "c67f2760453eb57853fcdf17eba2621e2df8893d02bc84084fc1aadc192bbe1b",
-    "pose_sha256": "9b168db546fdf494024e0056d89f05810f4e0d6a040087640422c506066cc942",
+    "source_sha256": "0b870c99f7e5779e0088aade727f301bbb7bf7ea57b8854eed663932845a579c",
+    "source_bin_sha256": "a6766d0b0abfc1b5aa50416925dd4ac0f8173198b01b772266338fe3402b6196",
+    "pose_sha256": "6ad8e5c151802b3a836996577d357a6be6669bcff5107cc9a727643101a5a9ac",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",

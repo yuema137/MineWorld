@@ -38,11 +38,11 @@
     "cycle_m": 1.272,
     "cell": [
       69,
-      112
+      111
     ],
     "anchor": [
       38,
-      97
+      96
     ],
     "phase0": "the Walk cycle's largest left-foot-forward stride",
     "foot_drift_mm": {
@@ -60,9 +60,9 @@
     "hold_slide_mm": 106.0,
     "source": "the 3D client's own Stand and Walk poses of this export, dumped by cast.py ground --dump-pose",
     "source_file": "greta-novak.gltf",
-    "source_sha256": "53674968c5462bf26cc75d571b1dbf00b1a189ed0b89d01ba0cbf266a48fb1d0",
-    "source_bin_sha256": "69cb69b209969d4a1b9900edb5430234c051b52f8e72a508ca7156067d3f33d9",
-    "pose_sha256": "19e888c8de5cb5ea4f17fc96fa64c06914c20722d5bb10d2b52245b542062c8e",
+    "source_sha256": "214ac28930a82562c729c1a5af9fe46cd0f98b31d583c2aa915d48a9606e9456",
+    "source_bin_sha256": "35e5b3954b79fa7d01d5f4ccf43eec759324234c30807bdb9dd4495ef03b5fa1",
+    "pose_sha256": "63bb9489db359637c71795a527b665c38037c819aeafe4539976878f7abb61b6",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",

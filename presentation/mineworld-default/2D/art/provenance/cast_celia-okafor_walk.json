@@ -60,9 +60,9 @@
     "hold_slide_mm": 114.1,
     "source": "the 3D client's own Stand and Walk poses of this export, dumped by cast.py ground --dump-pose",
     "source_file": "celia-okafor.gltf",
-    "source_sha256": "51e1181d26b5e9129f513a5757ff297ccf6136f664cbc1242aecdec695f46a8c",
-    "source_bin_sha256": "b7e287b0c11baff343b7e407ff4a7125748236cc1147470a57a88ec0cfc06569",
-    "pose_sha256": "6c29398dd5af3fcf2e164ba83053f3458c653ff4f5d2546aa285c89a6bd42dba",
+    "source_sha256": "aa65aefbb9409dc2976d61addd9e56c9ed750dc968fa074e8845d2c2c2ccebe7",
+    "source_bin_sha256": "e4fc98972ecf673009642db1940780a012b226dd6242c3ed9c7082c602923314",
+    "pose_sha256": "d4b9d6bb523ffbbe5b6a0ce119230fe6b26900e3e118ff6554bf81b64195df63",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",

@@ -60,9 +60,9 @@
     "hold_slide_mm": 115.7,
     "source": "the 3D client's own Stand and Walk poses of this export, dumped by cast.py ground --dump-pose",
     "source_file": "bruno-lindqvist.gltf",
-    "source_sha256": "3e74090012ef675052ee5dd625ba3ba571358a4e4d5943948a61f091129b5d63",
-    "source_bin_sha256": "a7f4604d58bc43e97c4ab76e87d90a1bcdf344010599972918ec038c04656c2a",
-    "pose_sha256": "019751d250b6a80b1560edc5b4955ef88b1afc582d7cf5e1db517dfa527a9e4d",
+    "source_sha256": "6f271e76d62e7065265f0e031d2667858d8d3dbfd73df9223afc88d5dd30f2ac",
+    "source_bin_sha256": "ddafb2b709cbf627bd95e4520ba4c12131cace2a4a98be1fc3007be1393c14d8",
+    "pose_sha256": "1d7cd13d8766c3bed472262f5a778fa002d5c906ffd20a0e2d3cf8d4eeeed9d4",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",
