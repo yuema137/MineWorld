@@ -1404,6 +1404,93 @@ fn data_failures(files: &BTreeSet<String>, attachments: &BTreeSet<String>) -> Ve
 
 /// Check 3 over the two packs under `root`: every difference that is not configuration, named by
 /// file and key. Empty means the check holds.
+/// The `rule` parameter keys Market Town's own decision list may set, each by its own ARC-35 note:
+/// `needs.wake_spread_minutes` (note of 2026-11-30, the wake spread). A widening is a reviewed change to
+/// this list with its note, never an implicit one (red-team review of #656).
+const DECISION_LIST_ALLOWED: &[(&str, &str)] = &[("needs", "wake_spread_minutes")];
+
+/// What Market Town's decision list sets beyond the allow-list: its only key is `models`, its only model
+/// `rule`, whose only key is `parameters`; every parameter group and key must be listed in
+/// [`DECISION_LIST_ALLOWED`]. Every other key, model, group or parameter is named as a failure.
+fn decision_list_failures(file: &str, list: &Value) -> Vec<String> {
+    let keys = |value: &Value| -> Vec<String> {
+        value
+            .as_object()
+            .map(|map| map.keys().cloned().collect())
+            .unwrap_or_default()
+    };
+    let mut found = Vec::new();
+    for key in keys(list) {
+        if key != "models" {
+            found.push(format!(
+                "{file}: `{key}` is not admitted (ARC-35 note of 2026-11-30)"
+            ));
+        }
+    }
+    for model in keys(&list["models"]) {
+        if model != "rule" {
+            found.push(format!("{file}: model `{model}` is not admitted"));
+        }
+    }
+    let rule = &list["models"]["rule"];
+    for key in keys(rule) {
+        if key != "parameters" {
+            found.push(format!("{file}: `rule.{key}` is not admitted"));
+        }
+    }
+    for group in keys(&rule["parameters"]) {
+        for parameter in keys(&rule["parameters"][&group]) {
+            if !DECISION_LIST_ALLOWED.contains(&(group.as_str(), parameter.as_str())) {
+                found.push(format!(
+                    "{file}: `rule.parameters.{group}.{parameter}` is not on AC-1's allow-list \
+                     {DECISION_LIST_ALLOWED:?}"
+                ));
+            }
+        }
+        if keys(&rule["parameters"][&group]).is_empty() {
+            found.push(format!("{file}: `rule.parameters.{group}` is not admitted"));
+        }
+    }
+    found
+}
+
+/// The decision list is admitted per content (ARC-35 note of 2026-11-30): Market Town's file passes, and
+/// an unlisted parameter, another model or another top-level key is each refused by name.
+#[test]
+fn market_towns_decision_list_sets_only_allow_listed_keys() {
+    let market = repository().join(MARKET_TOWN);
+    let list =
+        read_yaml(&market.join("decisions.yaml")).expect("Market Town's decision list reads");
+    assert_eq!(
+        decision_list_failures("decisions.yaml", &list),
+        Vec::<String>::new()
+    );
+    for (what, yaml, names) in [
+        (
+            "an unlisted parameter",
+            serde_json::json!({ "models": { "rule": { "parameters": { "needs": {
+                "wake_spread_minutes": 180, "eat_from": 500 } } } } }),
+            "rule.parameters.needs.eat_from",
+        ),
+        (
+            "another model",
+            serde_json::json!({ "models": { "motivated": {} } }),
+            "model `motivated`",
+        ),
+        (
+            "an assignment",
+            serde_json::json!({ "models": {}, "assign": [] }),
+            "`assign`",
+        ),
+    ] {
+        let found = decision_list_failures("decisions.yaml", &yaml);
+        assert!(
+            found.iter().any(|failure| failure.contains(names)),
+            "{what}: {found:?}"
+        );
+    }
+}
+
 fn world_delta_failures(root: &Path) -> Result<Vec<String>, String> {
     let (social, market) = (root.join(SOCIAL_CAFE), root.join(MARKET_TOWN));
     let mut read = Vec::new();
@@ -1429,6 +1516,13 @@ fn world_delta_failures(root: &Path) -> Result<Vec<String>, String> {
         .get("decisions")
         .and_then(Value::as_str)
         .map(str::to_owned);
+    // Admitted per content, not per file: every key it sets must be on the allow-list.
+    if let Some(file) = &decisions {
+        found.extend(decision_list_failures(
+            file,
+            &read_yaml(&market.join(file))?,
+        ));
+    }
 
     let not_configuration = |name: &String| name != "README.md" && Some(name) != decisions.as_ref();
     let ours: BTreeSet<String> = entries(&social)?
