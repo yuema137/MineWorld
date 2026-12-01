@@ -1,6 +1,6 @@
 class_name SliceQuit
-## How every check and probe mode of the 3D slice ends: it quits only once background pipeline compilation has
-## drained, because quitting while any is still queued can hang Godot's exit forever (#609).
+## How the 3D slice quits, in its check and probe modes and on a player's close: only once background pipeline
+## compilation has drained, because quitting while any is still queued can hang Godot's exit forever (#609).
 ##
 ## The hang (Godot 4.7.2, unchanged on master; godotengine/godot#117064, #125097): at quit,
 ## `WorkerThreadPool::exit_languages_threads` wakes each worker once and waits for all of them to report idle.
@@ -13,48 +13,69 @@ class_name SliceQuit
 ## The drain is a FIFO barrier: a do-nothing low-priority task queued behind every compilation runs only after
 ## each of them has left the queue. One round is: read the pipeline-compilation counters, queue the barrier,
 ## wait for it, then wait `STABLE_FRAMES` drawn frames; the queue is empty when the counters did not move in the
-## round (nothing new was queued behind the barrier). A drain that does not finish within `LIMIT_MS` fails loudly
-## (`FAIL pipeline compilations did not drain`, exit `DRAIN_FAILED` for a run that had passed) rather than letting
-## the quit hang silently.
+## round (nothing new was queued behind the barrier).
+##
+## Two policies share the drain. A check or probe mode (`when_drained`) is strict: it waits up to `LIMIT_MS` and,
+## if the queue has not drained, fails loudly (`FAIL pipeline compilations did not drain`, exit `DRAIN_FAILED`
+## for a run that had passed) rather than letting the quit hang silently. A player's close (`when_drained_closing`)
+## waits at most `CLOSE_LIMIT_MS`, then quits anyway and logs it: a close always closes.
 
 const STABLE_FRAMES := 10
 const LIMIT_MS := 10 * 60 * 1000
+## A player's close. The measured drains: 69 ms on Metal with nothing queued (local macOS, 2026-12-01); under
+## lavapipe see #657's proof run. Three seconds covers a weak GPU's tail without making a close feel stuck.
+const CLOSE_LIMIT_MS := 3000
 const DRAIN_FAILED := 4
 
 
-## Quits `tree` with `code` once background pipeline compilation has drained (see the class doc). Await it: it
-## returns only into the frame the quit ends, so nothing the caller does after it runs.
+## A check or probe mode: quits `tree` with `code` once background pipeline compilation has drained, or fails
+## loudly after `LIMIT_MS` (see the class doc). Await it: it returns only into the frame the quit ends, so nothing
+## the caller does after it runs.
 static func when_drained(tree: SceneTree, code: int) -> void:
+	var drained: bool = await _drain(tree, LIMIT_MS)
+	if not drained:
+		print("FAIL pipeline compilations did not drain in %d s; the quit may hang (#609)" % (LIMIT_MS / 1000))
+		code = DRAIN_FAILED if code == 0 else code
+	tree.quit(code)
+	await tree.process_frame
+
+
+## A player's close: the same drain, at most `CLOSE_LIMIT_MS`, then the quit whatever the queue holds (logged).
+## The caller shows its closing state first.
+static func when_drained_closing(tree: SceneTree, code: int) -> void:
+	var drained: bool = await _drain(tree, CLOSE_LIMIT_MS)
+	if not drained:
+		print("[quit] closing with pipeline compilation still queued after %d ms; quitting anyway (#609)"
+			% CLOSE_LIMIT_MS)
+	tree.quit(code)
+	await tree.process_frame
+
+
+## Whether background pipeline compilation drained within `limit_ms` (true at once without a RenderingDevice:
+## headless or Compatibility compiles nothing in the background).
+static func _drain(tree: SceneTree, limit_ms: int) -> bool:
 	if RenderingServer.get_rendering_device() == null:
-		tree.quit(code)  # No RenderingDevice (headless, Compatibility): no pipeline compilation to drain.
-		await tree.process_frame
-		return
+		return true
 	var began := Time.get_ticks_msec()
-	var rounds := 0
 	var first := pipeline_compilations()
-	while true:
+	var rounds := 0
+	while Time.get_ticks_msec() - began <= limit_ms:
 		rounds += 1
 		var before := pipeline_compilations()
 		var barrier := WorkerThreadPool.add_task(func() -> void: pass, false, "SliceQuit drain barrier (#609)")
 		while not WorkerThreadPool.is_task_completed(barrier):
-			if Time.get_ticks_msec() - began > LIMIT_MS:
-				_failed(tree, code, rounds, first, began)
-				await tree.process_frame
-				return
+			if Time.get_ticks_msec() - began > limit_ms:
+				return false
 			await tree.process_frame
 		WorkerThreadPool.wait_for_task_completion(barrier)
 		for i in STABLE_FRAMES:
 			await tree.process_frame
 		if pipeline_compilations() == before:
-			break
-		if Time.get_ticks_msec() - began > LIMIT_MS:
-			_failed(tree, code, rounds, first, began)
-			await tree.process_frame
-			return
-	print("[quit] pipeline compilation drained: %d queued since the quit began, %d round(s), %d ms (#609)"
-		% [pipeline_compilations() - first, rounds, Time.get_ticks_msec() - began])
-	tree.quit(code)
-	await tree.process_frame
+			print("[quit] pipeline compilation drained: %d queued since the quit began, %d round(s), %d ms (#609)"
+				% [pipeline_compilations() - first, rounds, Time.get_ticks_msec() - began])
+			return true
+	return false
+
 
 
 ## Every render pipeline requested so far, of all kinds (Godot's pipeline-compilation monitors). The counters
@@ -68,9 +89,3 @@ static func pipeline_compilations() -> int:
 			RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION]:
 		total += RenderingServer.get_rendering_info(kind)
 	return total
-
-
-static func _failed(tree: SceneTree, code: int, rounds: int, first: int, began: int) -> void:
-	print("FAIL pipeline compilations did not drain in %d s (%d round(s), %d queued since the quit began); the quit may hang (#609)"
-		% [(Time.get_ticks_msec() - began) / 1000, rounds, pipeline_compilations() - first])
-	tree.quit(DRAIN_FAILED if code == 0 else code)
