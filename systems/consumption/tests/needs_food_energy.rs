@@ -9,6 +9,7 @@
 //!
 //! Every expected number is a literal worked by hand from the layout (NE-2), never the pack's output.
 
+#[path = "needs_world/mod.rs"]
 mod support;
 
 use mineworld_authoring::{AuthoredSection, Seeding};

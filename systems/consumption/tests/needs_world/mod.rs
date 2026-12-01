@@ -76,6 +76,9 @@ pub enum Kind {
     NightShift,
     /// pantry and shop; the food-energy model (`ARC-370`).
     FoodEnergy,
+    /// food-energy's world with a 1 508 kcal loaf, bigger than the default 600 kcal meal, and hal at
+    /// 500 kcal: eaten by the portion (`ARC-375`, D-E1).
+    Portions,
 }
 
 /// food-energy's classes: `big` people use 2 400 kcal a day.
@@ -201,6 +204,15 @@ fn layout(kind: Kind) -> Layout {
                 ("ivy", &[], 1, 1_000, "{ loaf: 1 }", None),
             ],
         },
+        Kind::Portions => {
+            let mut shape = layout(Kind::FoodEnergy);
+            shape.kinds[0].2 = Some(
+                "{ nourishment: { energy_kcal: 1508, serving: { label: \"1 loaf\", \
+                 quantity: { unit: g, amount: 1000 } } } }",
+            );
+            shape.people[1].5 = Some("{ food_energy: { initial_kcal: 500 } }");
+            shape
+        }
     }
 }
 
@@ -293,7 +305,7 @@ pub fn assemble(kind: Kind, needs: bool) -> Assembled {
     if needs && kind == Kind::NightShift {
         facts.push(configured(NIGHT_SECTION, NIGHT_CLASSES));
     }
-    if needs && kind == Kind::FoodEnergy {
+    if needs && matches!(kind, Kind::FoodEnergy | Kind::Portions) {
         facts.push(configured(FOOD_ENERGY_SECTION, BIG_CLASSES));
     }
     let entity_keys: BTreeMap<EntityKey, EntityId> = keys
@@ -350,12 +362,17 @@ impl Town {
     }
 
     fn build(kind: Kind, needs: bool) -> Self {
+        Self::from_assembled(kind, assemble(kind, needs))
+    }
+
+    /// An assembled world (perhaps with a test's own system installed after the packs), begun.
+    pub fn from_assembled(kind: Kind, assembled: Assembled) -> Self {
         let Assembled {
             mut world,
             providers,
             keys,
             facts,
-        } = assemble(kind, needs);
+        } = assembled;
         let log = world.genesis(GENESIS, facts).expect("begins");
         Self {
             kind,

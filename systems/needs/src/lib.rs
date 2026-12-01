@@ -17,7 +17,10 @@
 //!             Nourishment           on an item kind
 //! process     none
 //! depends on  nothing (registry)
-//! hears       items-consumed (inventory), fell-asleep, woke (sleep), through their owners' types
+//! hears       items-consumed, portion-used (inventory), fell-asleep, woke (sleep), through their
+//!             owners' types
+//! publishes   portions(world, item)  how many portions a unit of a kind is eaten in (ARC-375): read
+//!                                    by consumption to decide a bite
 //! discloses   needs                 to its holder only: levels, words, mode, rates, restore, the
 //!                                   nourishment of each kind they carry and, for a reserve, its kcal
 //! refuses     a form of the other model, or a reserve above daily use, when genesis is reduced
@@ -35,6 +38,7 @@ pub mod event;
 pub mod food_energy;
 pub mod interactions;
 pub mod level;
+pub mod portion;
 pub mod section;
 pub mod system;
 
@@ -42,5 +46,6 @@ pub use component::{Hunger, Needs, Nourishment};
 pub use event::{NeedsAssigned, NourishmentAssigned, StartingHunger};
 pub use food_energy::{Quantity, QuantityUnit, Reserve, Serving};
 pub use level::{HungerWord, Level, Mode, Need, Rates, TirednessWord};
+pub use portion::portions;
 pub use section::{AuthoredNeeds, SECTION_KIND};
-pub use system::{INITIAL_ENERGY_OUT_OF_RANGE, MODEL_MISMATCH, NeedsSystem};
+pub use system::{INITIAL_ENERGY_OUT_OF_RANGE, MODEL_MISMATCH, NeedsSystem, PORTION_COUNT_DIFFERS};

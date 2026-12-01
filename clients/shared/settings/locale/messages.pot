@@ -656,6 +656,10 @@ msgstr ""
 msgid "ui.row.holding"
 msgstr ""
 
+#. {item} × {count} ({left} of {of} portions left)
+msgid "ui.row.holding.opened"
+msgstr ""
+
 #. {item}  ·  {price}  ·  {stock} left
 msgid "ui.row.shop"
 msgstr ""

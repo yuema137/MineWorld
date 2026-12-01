@@ -5,7 +5,8 @@
 //!
 //! ```text
 //! AC-Nd-2   3 days, seed 7: every seated person is asleep at 03:00 of each night after the first day,
-//!           eats ≥ 2 nourishing items on each of days 2–3, no `buy` is refused and no
+//!           eats ≥ 2 nourishing items on each of days 2–3 (since FE-d each portion eaten is an eat,
+//!           Q-FEd-8; the eats made hungry are reported, not gated), no `buy` is refused and no
 //!           `deduction-unpaid` is stated on days 2–3                                       default
 //! AC-S35-5  7 days (default) and 30 days (milestone): `needs` states one `needs-assigned` per person
 //!           with needs, its other genesis facts, and nothing after genesis
@@ -58,6 +59,9 @@ const HOUR: i64 = 3_600;
 const HUNGER_AWAKE: i64 = 120;
 const HUNGER_ASLEEP: i64 = 30;
 const FAMISHED: i64 = 900;
+/// The rule controller's eat band line (`NeedsPolicy::eat_from`, SD-Nc-5): an eat at or above it is a
+/// hungry one (Q-FEd-8's report; a reserve at or below 800 kcal at 2 000 a day).
+const EAT_FROM: i64 = 600;
 /// The ATUS table the oracle reads; the test does not depend on the model crate for it.
 const ATUS: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -127,12 +131,31 @@ struct Measured {
     with_needs: BTreeSet<u64>,
     /// Sleeps as `[from, to)`, an unfinished one closed at the run's end.
     sleeps: BTreeMap<u64, Vec<(i64, i64)>>,
-    /// Nourishing meals as `(at, hunger lowered)`, one entry per item eaten.
-    meals: BTreeMap<u64, Vec<(i64, i64)>>,
+    /// Nourishing meals as `(at, hunger lowered, hungry)`, one entry per item or portion eaten; `hungry`
+    /// when the replayed hunger was at or above the eat band's line just before (Q-FEd-8, reported).
+    meals: BTreeMap<u64, Vec<(i64, i64, bool)>>,
     /// The longest stretch at hunger ≥ 900, in seconds, per person.
     famished: BTreeMap<u64, i64>,
     /// Food eaten by hour of day, items.
     by_hour: [u64; 24],
+}
+
+impl Measured {
+    /// One nourishing eat by `holder` at `at`, lowering hunger by `fed`: counted by hour and as a meal,
+    /// marked hungry or not from the replay just before it.
+    fn meal(&mut self, holder: u64, at: i64, fed: i64, level: Option<&mut Hunger>) {
+        let hour = usize::try_from(at.rem_euclid(DAY) / HOUR).expect("an hour");
+        self.by_hour[hour] += 1;
+        let hungry = level.is_some_and(|level| {
+            let hungry = level.hungry(at);
+            level.eat(at, fed);
+            hungry
+        });
+        self.meals
+            .entry(holder)
+            .or_default()
+            .push((at, fed, hungry));
+    }
 }
 
 fn measure(run: &Run) -> Measured {
@@ -189,15 +212,22 @@ fn measure(run: &Run) -> Measured {
                 let item = id_of(&value["item"]).expect("an item");
                 let fed = nourishment.get(&item).copied().unwrap_or(0);
                 if fed > 0 {
-                    let count = value["count"].as_i64().unwrap_or(1);
-                    let hour = usize::try_from(at.rem_euclid(DAY) / HOUR).expect("an hour");
-                    measured.by_hour[hour] += u64::try_from(count).expect("a count");
-                    for _ in 0..count {
-                        measured.meals.entry(holder).or_default().push((at, fed));
-                        if let Some(level) = hunger.get_mut(&holder) {
-                            level.eat(at, fed);
-                        }
+                    for _ in 0..value["count"].as_i64().unwrap_or(1) {
+                        measured.meal(holder, at, fed, hunger.get_mut(&holder));
                     }
+                }
+            }
+            // Q-FEd-8 (`ARC-375`): each nourishing portion eaten is one eat; it lowers hunger by portion
+            // j = of − left of the kind's amount K, ⌊K·j/of⌋ − ⌊K·(j−1)/of⌋.
+            "portion-used" => {
+                let holder = id_of(&value["holder"]).expect("a holder");
+                let item = id_of(&value["item"]).expect("an item");
+                let whole = nourishment.get(&item).copied().unwrap_or(0);
+                let of = value["of"].as_i64().expect("portion-used states of");
+                let j = of - value["left"].as_i64().expect("portion-used states left");
+                let fed = whole * j / of - whole * (j - 1) / of;
+                if whole > 0 {
+                    measured.meal(holder, at, fed, hunger.get_mut(&holder));
                 }
             }
             _ => {}
@@ -265,6 +295,12 @@ impl Hunger {
     fn turn(&mut self, at: i64, asleep: bool) {
         self.advance(at);
         self.asleep = asleep;
+    }
+
+    /// Whether the replayed hunger at `at` is at or above the rule controller's eat line.
+    fn hungry(&mut self, at: i64) -> bool {
+        self.advance(at);
+        self.level >= EAT_FROM * Self::SCALE
     }
 
     fn eat(&mut self, at: i64, fed: i64) {
@@ -392,21 +428,22 @@ fn smoke(world: &str, seats: usize) -> bool {
         let nights: Vec<bool> = (1..run.days)
             .map(|day| asleep_at(sleeps, midnight + day * DAY + 3 * HOUR))
             .collect();
-        let meals: Vec<usize> = (0..run.days)
+        // Per day: (eats, of which hungry). Q-FEd-8: a portion eaten is an eat; the split is reported,
+        // not gated.
+        let meals: Vec<(usize, usize)> = (0..run.days)
             .map(|day| {
                 let (from, to) = (midnight + day * DAY, midnight + (day + 1) * DAY);
-                measured.meals.get(person).map_or(0, |meals| {
-                    meals
-                        .iter()
-                        .filter(|(at, _)| (from..to).contains(at))
-                        .count()
+                measured.meals.get(person).map_or((0, 0), |meals| {
+                    let that_day = meals.iter().filter(|(at, ..)| (from..to).contains(at));
+                    let hungry = that_day.clone().filter(|(.., hungry)| *hungry).count();
+                    (that_day.count(), hungry)
                 })
             })
             .collect();
         holds &= verdict(
             &format!("{world}: #{person} asleep at 03:00 of nights 2–3, ≥ 2 meals on days 2–3"),
-            nights.iter().all(|asleep| *asleep) && meals[1..].iter().all(|count| *count >= 2),
-            &format!("asleep {nights:?}, meals per day {meals:?}"),
+            nights.iter().all(|asleep| *asleep) && meals[1..].iter().all(|(count, _)| *count >= 2),
+            &format!("asleep {nights:?}, meals per day (eats, hungry) {meals:?}"),
         );
     }
     let refused: Vec<&str> = headless::lines(&run.printed, "requests   buy rejected");
