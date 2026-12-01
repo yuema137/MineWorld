@@ -514,12 +514,206 @@ def stand_failures(gates: object) -> list[str]:
     return failures
 
 
+# PR S34-f C3 (SD-34f-3, I-34f-8): the bounds the probe's `sit_gates` block is re-checked against and the rule that
+# accepts a recorded `cut`, imported from `tools/character_pipeline/mwcast/sit_gates.py` (ROM_DEG, where each range's
+# source stands: AAOS normal values, Greene & Heckman 1994; CDC's Soucie et al. 2011 where stricter; `is_cut`), so
+# each exists in one place (red-team review of #608, 2026-11-30). That module is standard library only. G-13's seat
+# contact bound and the recorded clips beside them.
+sys.path.insert(0, str(ROOT / "tools" / "character_pipeline"))
+from mwcast.sit_gates import ROM_DEG as SIT_ROM_DEG  # noqa: E402
+from mwcast.sit_gates import GIRDLE as SIT_GIRDLE  # noqa: E402
+from mwcast.sit_gates import PLACED as SIT_PLACED  # noqa: E402
+from mwcast.sit_gates import CLAV_ZERO as SIT_CLAV_ZERO  # noqa: E402
+from mwcast.sit_gates import is_cut, set_for  # noqa: E402
+
+SIT_SEAT_MM = 20.0
+SIT_CLIPS = ("SitDown", "SitIdle", "StandUp")
+# The 3D client's copy of the same table, which it reads to cut a seat for a body (PR S34-f §5.4): it must equal
+# SIT_ROM_DEG row for row (`sit_ranges_failures`).
+SIT_RANGES = ROOT / "clients/3d-spike/assets/characters/sit_joint_ranges.json"
+
+
+def sit_ranges_failures(doc: object) -> list[str]:
+    """CC-13: the client's `sit_joint_ranges.json` holds exactly SIT_ROM_DEG's rows, each with a source."""
+    if not isinstance(doc, dict) or cast(dict[str, object], doc).get("format") != 1:
+        return [f"CC-13 {SIT_RANGES.name}: not format 1"]
+    rows = cast(dict[str, object], doc).get("ranges_deg")
+    if not isinstance(rows, dict):
+        return [f"CC-13 {SIT_RANGES.name}: no ranges_deg"]
+    r = cast(dict[str, object], rows)
+    failures: list[str] = []
+    if set(r) != set(SIT_ROM_DEG):
+        failures.append(f"CC-13 {SIT_RANGES.name}: joints {sorted(r)} differ from {sorted(SIT_ROM_DEG)}")
+    for joint, (lo, hi) in SIT_ROM_DEG.items():
+        row = r.get(joint)
+        if not isinstance(row, dict):
+            continue
+        d = cast(dict[str, object], row)
+        if d.get("min") != lo or d.get("max") != hi or not d.get("source"):
+            failures.append(f"CC-13 {SIT_RANGES.name} {joint}: {d.get('min')}..{d.get('max')} is not {lo}..{hi} "
+                            "with a source")
+    return failures
+# The cross-fade out of the standing loop (the first frames of `SitDown`, recorded apart as `SitDown.xfade`): judged
+# by the standing loop's own rows only, the ground row here (operator ruling 2026-11-29; PR S34-f §5.3;
+# `mwcast/sit_gates.py` XFADE). Only those frames.
+SIT_XFADE = "SitDown.xfade"
+# The sets whose take rests the feet on the floor while seated (the client's `Human.SIT_FEET_ON_FLOOR`): both, by the
+# takes' forward kinematics (PR S34-f §15 session 5: 114_05's seated ankles 0.056-0.062 m, 13_03's 0.052-0.061 m).
+SIT_FEET_ON_FLOOR = ("chair", "stool")
+
+
+def sit_failures(gates: object, bounds: Bounds | None = None) -> list[str]:
+    """CC-13: on every frame of the recorded sitting clips, at every recorded seat, with the fit applied, every
+    lower-body joint angle inside SIT_ROM_DEG, no foot under the floor by more than `floor.sink.foot` of the
+    tolerance file (measured under that file's hash), and the seated loop's lowest seat vertex within G-13's
+    SIT_SEAT_MM of the seat. Recomputed from the recorded extremes, never from the block's own verdict."""
+    if not isinstance(gates, dict):
+        return ["no sit_gates block (run `tools/character_pipeline/cast.py sit-gates --write`)"]
+    g = cast(dict[str, object], gates)
+    b = bounds or Bounds.load()
+    if g.get("tolerances_sha256") != b.sha256:
+        return ["CC-13 sit_gates: measured under another tolerance file (re-run cast.py sit-gates --write)"]
+    sink = b["floor.sink.foot"]
+    seats = g.get("seats")
+    if not isinstance(seats, list) or not seats:
+        return ["CC-13 sit_gates.seats is missing"]
+    failures: list[str] = []
+    # the clavicle rows' zero, the body's own standing loop (coordinator decision (B) of 2026-12-01, PR S34-f §5.3)
+    zero = g.get(SIT_CLAV_ZERO)
+    if not (isinstance(zero, dict) and all(isinstance(zero.get(s), (int, float)) for s in ("left", "right"))):
+        failures.append(f"CC-13 sit_gates.{SIT_CLAV_ZERO}: no measurement (the standing loop's clavicles)")
+    for seat in cast(list[object], seats):
+        if not isinstance(seat, dict):
+            failures.append("CC-13 sit_gates: a seat is not an object")
+            continue
+        s = cast(dict[str, object], seat)
+        # the set the seat takes, re-judged from the takes' seat heights measured on the body (their reaches;
+        # SD-34f-2's rule, coordinator decision 2 of 2026-12-01; `sit_gates.set_for`)
+        chosen = set_for(s)
+        if chosen is None or s.get("set") != chosen:
+            failures.append(
+                f"CC-13 seat {s.get('height_m')}: recorded set {s.get('set')}, but the takes' seat heights "
+                f"(reach_m {s.get('reach_m')}, sets_by_take {s.get('sets_by_take')}) choose {chosen}"
+            )
+        if s.get("cut"):
+            # a seat where the played clips would bend the hip past its range is `cut` for the body (PR S34-f §5.4,
+            # coordinator decision (iii) of 2026-11-30): taken in one frame, no clip measured. Re-judged from the
+            # recorded numbers by `sit_gates.is_cut`: the recorded flexion must pass SIT_ROM_DEG's hip flexion end, or
+            # (D-s4-1, 2026-11-30) the recorded reach on the set the seat takes must lie below the seat.
+            flex, height = s.get("seat_flexion_deg"), s.get("height_m")
+            failures += _sit_placed(s)
+            if is_cut(s):
+                continue
+            if s.get("unreached"):
+                failures.append(f"CC-13 seat {height}: recorded cut by reach, but its set reaches it ({s.get('reach_m')})")
+            else:
+                failures.append(
+                    f"CC-13 seat {height}: recorded cut, but the hip flexion {flex} is not past "
+                    f"{SIT_ROM_DEG['hip_flexion'][1]}"
+                )
+            continue
+        label = f"seat {s.get('height_m')}/{s.get('depth_m')}/{s.get('set')}"
+        clips = s.get("clips")
+        fade = cast(dict[str, object], clips).get(SIT_XFADE) if isinstance(clips, dict) else None
+        if isinstance(fade, dict) and cast(dict[str, object], fade).get("frames"):
+            failures += _sit_ground(label, SIT_XFADE, cast(dict[str, object], fade), sink)
+        for clip in SIT_CLIPS:
+            c = cast(dict[str, object], clips).get(clip) if isinstance(clips, dict) else None
+            if not isinstance(c, dict) or not cast(dict[str, object], c).get("frames"):
+                failures.append(f"CC-13 {label} {clip}: no frames")
+                continue
+            cd = cast(dict[str, object], c)
+            for joint, (lo, hi) in SIT_ROM_DEG.items():
+                keys = [joint] if joint == "spine_flexion" else [f"left_{joint}", f"right_{joint}"]
+                for key in keys:
+                    span = cd.get(key)
+                    if not (isinstance(span, list) and len(cast(list[object], span)) == 4):
+                        failures.append(f"CC-13 {label} {clip} {key}: no measurement")
+                        continue
+                    v = cast(list[float], span)
+                    if v[0] < lo or v[2] > hi:
+                        failures.append(
+                            f"CC-13 {label} {clip} {key} {v[0]}..{v[2]} deg (frames {v[1]:.0f}, {v[3]:.0f}) "
+                            f"outside {lo}..{hi}"
+                        )
+            failures += _sit_ground(label, clip, cd, sink)
+            if clip == "SitIdle" and s.get("set") in SIT_FEET_ON_FLOOR:
+                failures += _sit_feet_float(label, cd, b["floor.float.planted"])
+                span = cd.get("seat_contact_mm")
+                if not (isinstance(span, list) and len(cast(list[object], span)) == 4):
+                    failures.append(f"CC-13 {label} SitIdle seat contact: no measurement")
+                else:
+                    v = cast(list[float], span)
+                    if max(abs(v[0]), abs(v[2])) > SIT_SEAT_MM:
+                        failures.append(
+                            f"CC-13 {label} SitIdle seat contact {v[0]}..{v[2]} mm outside +-{SIT_SEAT_MM} (G-13)"
+                        )
+    return failures
+
+
+def _sit_placed(s: dict[str, object]) -> list[str]:
+    """CC-13's shoulder girdle row on a `cut` seat (PR S34-f session "shoulders"): the game draws the body placed
+    seated there, so every frame of that seated loop (`SitIdle.placed`) keeps GIRDLE's rows inside SIT_ROM_DEG."""
+    label = f"seat {s.get('height_m')}/{s.get('depth_m')} cut"
+    clips = s.get("clips")
+    c = cast(dict[str, object], clips).get(SIT_PLACED) if isinstance(clips, dict) else None
+    if not isinstance(c, dict) or not cast(dict[str, object], c).get("frames"):
+        return [f"CC-13 {label} {SIT_PLACED}: no frames"]
+    failures: list[str] = []
+    for joint in SIT_GIRDLE:
+        lo, hi = SIT_ROM_DEG[joint]
+        for key in (f"left_{joint}", f"right_{joint}"):
+            span = cast(dict[str, object], c).get(key)
+            if not (isinstance(span, list) and len(cast(list[object], span)) == 4):
+                failures.append(f"CC-13 {label} {SIT_PLACED} {key}: no measurement")
+                continue
+            v = cast(list[float], span)
+            if v[0] < lo or v[2] > hi:
+                failures.append(
+                    f"CC-13 {label} {SIT_PLACED} {key} {v[0]}..{v[2]} deg (frames {v[1]:.0f}, {v[3]:.0f}) "
+                    f"outside {lo}..{hi}"
+                )
+    return failures
+
+
+def _sit_feet_float(label: str, cd: dict[str, object], float_mm: float) -> list[str]:
+    """CC-13's seated-feet row (PR S34-f, session 4): seated and still, each planted foot rests on the floor -- its
+    lowest support point no higher than `floor.float.planted` over it on any frame of the seated loop."""
+    failures: list[str] = []
+    for side in ("left", "right"):
+        span = cd.get(f"{side}_foot_mm")
+        if isinstance(span, list) and len(cast(list[object], span)) == 4 and cast(list[float], span)[2] > float_mm:
+            failures.append(
+                f"CC-13 {label} SitIdle {side} foot {cast(list[float], span)[2]} mm over the floor "
+                f"beyond floor.float.planted {float_mm} mm"
+            )
+    return failures
+
+
+def _sit_ground(label: str, clip: str, cd: dict[str, object], sink: float) -> list[str]:
+    """CC-13's ground row: each foot's lowest support point no deeper than `floor.sink.foot`."""
+    failures: list[str] = []
+    for side in ("left", "right"):
+        span = cd.get(f"{side}_foot_mm")
+        if not (isinstance(span, list) and len(cast(list[object], span)) == 4):
+            failures.append(f"CC-13 {label} {clip} {side} foot: no measurement")
+        elif cast(list[float], span)[0] < -sink:
+            failures.append(
+                f"CC-13 {label} {clip} {side} foot {cast(list[float], span)[0]} mm under the floor "
+                f"beyond floor.sink.foot {sink} mm"
+            )
+    return failures
+
+
 def reference_failures() -> list[tuple[str, str]]:
     """CC-9 for the bodies the 3D client's index draws itself (the protagonist): the measurement is there."""
     if not INDEX_3D.is_file():
         return []
     index = json.loads(INDEX_3D.read_text(encoding="utf-8"))
     failures: list[tuple[str, str]] = []
+    ranges = json.loads(SIT_RANGES.read_text(encoding="utf-8")) if SIT_RANGES.is_file() else None
+    for detail in sit_ranges_failures(ranges):
+        failures.append(("CC-13", detail))
     for character, entry in sorted(
         cast(dict[str, dict[str, object]], index.get("characters", {})).items()
     ):
@@ -537,6 +731,8 @@ def reference_failures() -> list[tuple[str, str]]:
                         f"{INDEX_3D}: {character}: {detail}",
                     )
                 )
+            for detail in sit_failures(entry.get("sit_gates")):
+                failures.append(("CC-13", f"{INDEX_3D}: {character}: {detail}"))
     return failures
 
 
@@ -580,6 +776,8 @@ def character_failures(path: Path, data: dict[str, object]) -> list[tuple[str, s
                 for detail in stand_failures(cast(dict[str, object], parsed).get("stand_gates")):
                     rule = detail.split(" ")[0] if detail.startswith("CC-") else "CC-11"
                     failures.append((rule, f"{manifest}: {detail}"))
+                for detail in sit_failures(cast(dict[str, object], parsed).get("sit_gates")):
+                    failures.append(("CC-13", f"{manifest}: {detail}"))
     return failures + reference_failures()
 
 
@@ -813,7 +1011,138 @@ def self_test() -> int:
     if not ground_failures(None):
         print("self-test: a manifest without a ground block should fail")
         return 1
-    print(f"self-test: {len(cases) + 21} cases, all as expected")
+    # CC-13 (PR S34-f C3): a passing sitting block, then one miss of each kind, each named. TAKES: the two takes'
+    # seat heights as measured on a body, their reaches (their midpoint 0.655 m: a 0.45 m seat takes the chair set)
+    TAKES = {"chair": 0.52, "stool": 0.79}
+    ORDER = ["chair", "stool"]
+
+    def sit_clip(idle: bool) -> dict[str, object]:
+        clip: dict[str, object] = {"frames": 30, "spine_flexion": [0.0, 1, 30.0, 2]}
+        for side in ("left", "right"):
+            for joint in SIT_ROM_DEG:
+                if joint in SIT_GIRDLE:
+                    clip[f"{side}_{joint}"] = [-1.0, 1, 2.0, 2]
+                elif joint != "spine_flexion":
+                    clip[f"{side}_{joint}"] = [1.0, 1, 10.0, 2]
+            # a transition lifts a foot; seated and still, the feet rest on the floor
+            clip[f"{side}_foot_mm"] = [-1.0, 3, 2.0 if idle else 40.0, 4]
+        if idle:
+            clip["seat_contact_mm"] = [-5.0, 1, 5.0, 2]
+        return clip
+
+    def sit_block(**change: list[float]) -> dict[str, object]:
+        clips = {c: sit_clip(c == "SitIdle") for c in SIT_CLIPS}
+        for key, value in change.items():
+            idle = key == "seat_contact_mm" or key.startswith("idle_")
+            clips["SitIdle" if idle else "SitDown"][key.removeprefix("idle_")] = value
+        return {
+            "tolerances_sha256": bounds.sha256,
+            SIT_CLAV_ZERO: {"left": -9.72, "right": -7.88},
+            "seats": [{"height_m": 0.45, "depth_m": 0.45, "set": "chair", "reach_m": TAKES, "sets_by_take": ORDER, "clips": clips}],
+        }
+
+    if sit_failures(sit_block(), bounds):
+        print(f"self-test: a passing sit block should pass: {sit_failures(sit_block(), bounds)}")
+        return 1
+    sit_misses = (
+        ("knee past full extension", {"left_knee_flexion": [-20.0, 45, 90.0, 2]}, "left_knee_flexion"),
+        ("ankle past dorsiflexion", {"right_ankle_dorsiflexion": [0.0, 1, 18.0, 9]}, "right_ankle_dorsiflexion"),
+        ("foot through the floor", {"left_foot_mm": [-9.0, 7, 40.0, 4]}, "left foot"),
+        ("seat off by 25 mm", {"seat_contact_mm": [-5.0, 1, 25.0, 2]}, "seat contact"),
+        ("seated foot hanging 36 mm", {"idle_left_foot_mm": [36.1, 6, 42.4, 23]}, "floor.float.planted"),
+        ("seated shrug", {"idle_left_clavicle_elevation": [-1.0, 1, 22.0, 7]}, "SitIdle left_clavicle_elevation"),
+    )
+    for label, change, word in sit_misses:
+        if not any(word in f for f in sit_failures(sit_block(**change), bounds)):
+            print(f"self-test: a sit block with a {label} should fail naming {word}")
+            return 1
+    # the cross-fade out of the standing loop: judged by the ground row only, so a straight standing knee passes
+    # there and a sunk foot still fails; the same knee in `SitDown` itself still fails
+    fade_ok = sit_block()
+    fade_clip = sit_clip(False)
+    fade_clip["left_knee_flexion"] = [-1.5, 0, 2.0, 4]
+    cast(dict[str, object], cast(list[dict[str, object]], fade_ok["seats"])[0]["clips"])[SIT_XFADE] = fade_clip
+    fade_sunk = sit_block()
+    sunk_clip = {**fade_clip, "right_foot_mm": [-9.0, 2, 40.0, 4]}
+    cast(dict[str, object], cast(list[dict[str, object]], fade_sunk["seats"])[0]["clips"])[SIT_XFADE] = sunk_clip
+    if sit_failures(fade_ok, bounds) or not any(
+        SIT_XFADE in f and "right foot" in f for f in sit_failures(fade_sunk, bounds)
+    ):
+        print("self-test: the cross-fade record should pass a straight knee and fail a sunk foot")
+        return 1
+    # a `cut` seat (the played clips pass the hip's range): passes with the recorded flexion past the range's end,
+    # fails when it is not past it
+    # a cut seat is drawn placed seated: its seated loop's shoulder girdle record (`SitIdle.placed`) goes with it
+    def placed(top: float = 2.0) -> dict[str, object]:
+        rows = {f"{s}_{j}": [-1.0, 1, top, 3] for s in ("left", "right") for j in SIT_GIRDLE}
+        return {SIT_PLACED: {"frames": 15, **rows}}
+
+    cut_ok = sit_block()
+    cast(list[object], cut_ok["seats"]).append(
+        {"height_m": 0.42, "depth_m": 0.5, "cut": True, "seat_flexion_deg": 120.8, "set": "chair", "reach_m": TAKES,
+         "sets_by_take": ORDER, "clips": placed()}
+    )
+    cut_bad = sit_block()
+    cast(list[object], cut_bad["seats"]).append(
+        {"height_m": 0.46, "depth_m": 0.5, "cut": True, "seat_flexion_deg": 118.0, "set": "chair", "reach_m": TAKES,
+         "sets_by_take": ORDER, "clips": placed()}
+    )
+    reach_ok = sit_block()
+    cast(list[object], reach_ok["seats"]).append(
+        # the seat takes the chair set (below the two reaches' midpoint); the stool set reaching it does not count
+        # (SD-34f-2's rule, decision 2 of 2026-12-01)
+        {"height_m": 0.45, "depth_m": 0.5, "cut": True, "unreached": True, "reach_m": {"chair": 0.41, "stool": 0.52},
+         "set": "chair", "sets_by_take": ORDER, "clips": placed()}
+    )
+    reach_bad = sit_block()
+    cast(list[object], reach_bad["seats"]).append(
+        {"height_m": 0.45, "depth_m": 0.5, "cut": True, "unreached": True, "reach_m": {"chair": 0.46, "stool": 0.48},
+         "set": "chair", "sets_by_take": ORDER, "clips": placed()}
+    )
+    placed_shrug = sit_block()
+    cast(list[object], placed_shrug["seats"]).append(
+        {"height_m": 0.42, "depth_m": 0.5, "cut": True, "seat_flexion_deg": 120.8, "set": "chair", "reach_m": TAKES,
+         "sets_by_take": ORDER, "clips": placed(24.0)}
+    )
+    placed_none = sit_block()
+    cast(list[object], placed_none["seats"]).append(
+        {"height_m": 0.42, "depth_m": 0.5, "cut": True, "seat_flexion_deg": 120.8, "set": "chair", "reach_m": TAKES,
+         "sets_by_take": ORDER}
+    )
+    if not any(f"{SIT_PLACED} left_clavicle_elevation" in f for f in sit_failures(placed_shrug, bounds)) or not any(
+        f"{SIT_PLACED}: no frames" in f for f in sit_failures(placed_none, bounds)
+    ):
+        print("self-test: a cut seat's placed seated loop should fail a shrug, and a missing record should fail")
+        return 1
+    if sit_failures(reach_ok, bounds) or not any("cut by reach" in f for f in sit_failures(reach_bad, bounds)):
+        print("self-test: a seat cut by reach should pass only while its set's reach is below it")
+        return 1
+    # the recorded set must be the one the takes' seat heights choose: a stool set below their midpoint fails
+    wrong_set = sit_block()
+    cast(dict[str, object], cast(list[object], wrong_set["seats"])[0])["set"] = "stool"
+    if not any("choose chair" in f for f in sit_failures(wrong_set, bounds)):
+        print("self-test: a recorded set the takes' seat heights do not choose should fail")
+        return 1
+    if sit_failures(cut_ok, bounds) or not any("recorded cut" in f for f in sit_failures(cut_bad, bounds)):
+        print("self-test: a cut seat past the hip's range should pass, and one inside it should fail")
+        return 1
+    # the client's copy of the ranges (`sit_joint_ranges.json`) must equal SIT_ROM_DEG: a changed row fails
+    changed = json.loads(SIT_RANGES.read_text())
+    changed["ranges_deg"]["hip_flexion"]["max"] = 130.4
+    if sit_ranges_failures(json.loads(SIT_RANGES.read_text())) or not sit_ranges_failures(changed):
+        print("self-test: the client's ranges should equal SIT_ROM_DEG, and a changed row should fail")
+        return 1
+    # the clavicle rows are read from the body's standing loop: a block without that zero fails
+    no_zero = sit_block()
+    del no_zero[SIT_CLAV_ZERO]
+    if not any(SIT_CLAV_ZERO in f for f in sit_failures(no_zero, bounds)):
+        print(f"self-test: a sit block without {SIT_CLAV_ZERO} should fail")
+        return 1
+    stale_sit = {**sit_block(), "tolerances_sha256": "0" * 64}
+    if not sit_failures(stale_sit, bounds) or not sit_failures(None, bounds):
+        print("self-test: a sit block under other bounds, or a missing one, should fail")
+        return 1
+    print(f"self-test: {len(cases) + 37} cases, all as expected")
     return 0
 
 

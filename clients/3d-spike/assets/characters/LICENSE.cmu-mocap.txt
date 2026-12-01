@@ -1,0 +1,37 @@
+sit_chair_lib.glb and sit_stool_lib.glb (and their sidecars sit_chair_lib.json and sit_stool_lib.json) -- the
+3D client's sitting-down, seated and getting-up clips -- are made from motion capture data of the CMU Graphics
+Lab Motion Capture Database.
+
+  Source:      CMU Graphics Lab Motion Capture Database, http://mocap.cs.cmu.edu
+               Takes used:
+                 114_05  "Sitting in chair"                (subject 114) -> sit_chair_lib.glb
+                 13_03   "sit on high stool, stand up"     (subject 13)  -> sit_stool_lib.glb
+               As BVH: Bruce Hahne's MotionBuilder-friendly BVH conversion (2010 release), as mirrored at
+               https://github.com/meshula/cmu-mocap, commit 09a07f54f3bbb58797325f009282d0b2048a2871:
+                 data/114/114_05.bvh  SHA-256 55e702a0a1e212202bf273b83cd107becd6a536059f0bb305899ccfa02e9c38d
+                 data/013/13_03.bvh   SHA-256 90a36a4e5386adf80fa0872c800dcdde6865084862369c2090258a52eaddc276
+               The conversion's READMEFIRST states: "CMU places no restrictions on the use of the original
+               dataset, and I (Bruce) place no additional restrictions on the use of this particular BVH
+               conversion."
+
+  Terms:       CMU's notice for the database: the data is free for use in research projects and may be included
+               in commercially sold products, but it may not be resold directly, even in converted form. The
+               older wording of the same page reads "This data is free for use in research and commercial
+               projects worldwide."
+               This data is therefore NOT relicensed under MineWorld's MIT licence. It keeps CMU's terms above;
+               anyone who takes these clips out of MineWorld takes them under the same terms, and may not sell
+               the data itself. (MineWorld's DEP-8, as ruled by the operator on 2026-11-28; DEP-166.)
+
+  Acknowledgement (as CMU asks):
+               The data used in this project was obtained from mocap.cs.cmu.edu.
+               The database was created with funding from NSF EIA-0196217.
+
+Changes made (by MineWorld, clients/3d-spike/tools/blender/clip_from_bvh.py, with the frame ranges in
+clients/3d-spike/tools/blender/clips/sit_chair_lib.json and sit_stool_lib.json): three frame ranges of each take
+cut out (sitting down, sitting -- looped --, getting up); the take turned about the vertical so the seated
+performer faces the client's forward; the hip, second neck, finger and thumb joints folded into their neighbours
+in world space; the skeleton's rest pose set to the performer's own standing pose at a recorded frame (the chair
+take: the first frame of sitting down; the stool take: its standing frame nearest a neutral stance, frame 127; the
+`rest_frame` of each spec) (the recording is baked in world space, so its motion is unchanged); the joints renamed to the client's bone map; the hips' horizontal path taken off the clips and
+written to the sidecar JSON (the seated loop's drift removed instead); the units converted to metres; the result
+exported as glTF. No rotation of the recording was edited. No warranty is given by CMU or by the converter.

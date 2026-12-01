@@ -19,7 +19,21 @@ const CATEGORY := "station.fitout"
 const STANDARD_PITCH := 1.5
 ## A seat's depth and its back's height above the seat (design; VISUAL_SLICE §3.4 seats 0.42-0.47 m).
 const SEAT_DEPTH := 0.42
+## The seat slats' thickness (design, as drawn since S29-e).
+const SEAT_SLAB := 0.035
 const BACK_RISE := 0.42
+## A standard's iron leg and back post, and its armrest, across the bench (design); how far the end standards stand
+## in from the bench's ends.
+const STANDARD_W := 0.05
+const ARMREST_W := 0.06
+const END_INSET := 0.04
+## The back (design): the gap between the seat and the back, its three slats (height, thickness), the first slat's
+## middle over the seat and the pitch between them, and how far each slat leans back from the one below.
+const BACK_GAP := 0.03
+const BACK_SLAT := Vector2(0.09, 0.025)
+const BACK_FIRST := 0.10
+const BACK_PITCH := 0.12
+const BACK_LEAN := 0.012
 ## The ticket window's openings: width and height above the counter (design).
 const OPENING := Vector2(0.80, 0.85)
 ## Text: the board's heading and body size, metres per line (design: legible at 5 m).
@@ -65,10 +79,17 @@ static func live_box(parent: Node3D, centre: Vector3, size: Vector3, mat: Materi
 ## A world furnishing drawn by a piece (`furniture/furnishings.yaml`'s `piece`): `size` = (length,
 ## depth) of its footprint in the piece's own frame, `height` = its solid's height. Null for a name no
 ## builder has. The piece's footprint is the solid's: nothing is added beyond it but a back's lean.
-static func furnishing(parent: Node3D, piece: String, size: Vector2, height: float, style: Dictionary) -> Node3D:
+## `sitters`: where the place's disclosed sit points put sitters on this piece (x along it from its middle, metres); a
+## bench row then stands its standards and armrests clear of their measured zones ([method bench_layout]).
+static func furnishing(parent: Node3D, piece: String, size: Vector2, height: float, style: Dictionary,
+		sitters: Array = []) -> Node3D:
 	match piece:
 		"bench_row":
-			return bench_row(parent, size.x, size.y, height, style)
+			if sitters.is_empty():
+				return bench_row(parent, size.x, size.y, height, style)
+			var lay := bench_layout(size.x, sitters, bench_zones(height))
+			return bench_row(parent, size.x, size.y, height, style, lay["standards"], lay["arms"], lay["setback"],
+				lay["fronts"], lay["posts"], lay["seat_front"])
 		"kiosk":
 			return kiosk(parent, size, height, style)
 	return null
@@ -78,27 +99,262 @@ static func furnishing(parent: Node3D, piece: String, size: Vector2, height: flo
 
 ## A long oak bench `length` x `depth`, seat at `seat_h`, its back on the +Z side: a slatted seat, a
 ## back to `seat_h + BACK_RISE`, and an iron standard with an armrest every STANDARD_PITCH at most.
-static func bench_row(parent: Node3D, length: float, depth: float, seat_h: float, style: Dictionary) -> Node3D:
+## `standards`, when given, places the standards there instead (x along the bench from its middle): a bench
+## whose sitting places are disclosed puts them where its sitters' feet do not go. `armrests`, when given, lists
+## the standards (x) that carry an armrest and a back post, where its sitters' hands do not go; otherwise every
+## standard does.
+## `setback` moves the back and its posts that much further back (metres; [method bench_layout]: behind the sitters'
+## measured trunk), and `fronts` (standard x -> metres forward of the seat's middle) ends a standard's iron leg there
+## instead of under the seat's front ([method bench_layout]: clear of the sitters' measured legs). `posts`, when given,
+## lists the standards (x) that carry a back post ([method bench_layout]: where the sitters' hands do not go behind
+## the back); otherwise the armrest standards do. A back post is an iron upright from the floor to the top slat, in
+## the slats' own plane and lean ([method bench_post_span]), so the back stands on it. `seat_front`, when less than
+## half the seat's depth, ends the seat that far forward of its middle ([method bench_layout]: behind where the
+## sitters' shins come up under it); the slats share what is left, and the legs end under it.
+static func bench_row(parent: Node3D, length: float, depth: float, seat_h: float, style: Dictionary,
+		standards: Array = [], armrests: Variant = null, setback := 0.0, fronts: Dictionary = {},
+		posts: Variant = null, seat_front := INF) -> Node3D:
 	var n := _root(parent, "bench_row")
 	var seat_z := -depth * 0.5 + SEAT_DEPTH * 0.5 + 0.02
+	var ahead := minf(SEAT_DEPTH * 0.5, seat_front)
+	var seat_d := SEAT_DEPTH * 0.5 + ahead
 	for k in 3:
-		var slat_z := seat_z - SEAT_DEPTH * 0.5 + SEAT_DEPTH * (k + 0.5) / 3.0
-		Build.box(n, Vector3(0, seat_h - 0.02, slat_z), Vector3(length - 0.06, 0.035, SEAT_DEPTH / 3.0 - 0.012),
+		var slat_z := seat_z + SEAT_DEPTH * 0.5 - seat_d * (k + 0.5) / 3.0
+		Build.box(n, Vector3(0, seat_h - 0.02, slat_z), Vector3(length - 0.06, SEAT_SLAB, seat_d / 3.0 - 0.012),
 			style["wood"])
-	var back_z := seat_z + SEAT_DEPTH * 0.5 + 0.03
+	var back_z := seat_z + SEAT_DEPTH * 0.5 + BACK_GAP + setback
 	for k in 3:
-		var y := seat_h + 0.10 + k * 0.12
-		Build.box(n, Vector3(0, y, back_z + k * 0.012), Vector3(length - 0.06, 0.09, 0.025), style["wood"])
-	var count := maxi(2, int(ceil(length / STANDARD_PITCH)) + 1)
-	for i in count:
-		var x := -length * 0.5 + 0.04 + (length - 0.08) * float(i) / float(count - 1)
-		Build.box(n, Vector3(x, (seat_h - 0.04) * 0.5, seat_z), Vector3(0.05, seat_h - 0.04, SEAT_DEPTH - 0.04),
-			style["metal"])
-		Build.box(n, Vector3(x, seat_h + BACK_RISE * 0.5, back_z), Vector3(0.05, BACK_RISE + 0.04, 0.05),
-			style["metal"])
-		Build.box(n, Vector3(x, seat_h + 0.22, seat_z), Vector3(0.06, 0.04, SEAT_DEPTH), style["metal"])
+		var y := seat_h + BACK_FIRST + k * BACK_PITCH
+		Build.box(n, Vector3(0, y, back_z + k * BACK_LEAN), Vector3(length - 0.06, BACK_SLAT.x, BACK_SLAT.y), style["wood"])
+	var xs: Array = standards.duplicate()
+	if xs.is_empty():
+		var count := maxi(2, int(ceil(length / STANDARD_PITCH)) + 1)
+		for i in count:
+			xs.append(-length * 0.5 + END_INSET + (length - 2.0 * END_INSET) * float(i) / float(count - 1))
+	var arms: Array = xs if armrests == null else armrests
+	var uprights: Array = arms if posts == null else posts
+	var leg := bench_leg_span()
+	# the legs end under a shortened seat as under the full one: as far in from its front edge
+	leg.y = minf(leg.y, ahead - (SEAT_DEPTH * 0.5 - leg.y))
+	# the back post: the slats' centre line (z = back_z at the first slat, leaning back BACK_LEAN per BACK_PITCH)
+	# carried from the floor to the top slat's top, the slats' own thickness deep
+	var lean := atan(BACK_LEAN / BACK_PITCH)
+	var y0 := seat_h + BACK_FIRST
+	var top := y0 + 2.0 * BACK_PITCH + BACK_SLAT.x * 0.5
+	for x in xs:
+		var front := clampf(float(fronts.get(x, leg.y)), leg.x, leg.y)
+		# the piece's front is -Z: forward of the seat's middle by f is z = seat_z - f; no room, no leg
+		if front > leg.x:
+			Build.box(n, Vector3(x, (seat_h - 0.04) * 0.5, seat_z - (front + leg.x) * 0.5),
+				Vector3(STANDARD_W, seat_h - 0.04, front - leg.x), style["metal"])
+		if uprights.has(x):
+			var post := Build.box(n, Vector3.ZERO, Vector3(STANDARD_W, top / cos(lean), BACK_SLAT.y), style["metal"])
+			post.transform = Transform3D(Basis(Vector3.RIGHT, lean),
+				Vector3(x, top * 0.5, back_z + (top * 0.5 - y0) * tan(lean)))
+		if arms.has(x):
+			Build.box(n, Vector3(x, seat_h + 0.22, seat_z), Vector3(ARMREST_W, 0.04, SEAT_DEPTH), style["metal"])
 	n.set_meta("seat_h", seat_h)
 	return n
+
+
+## Where a bench row's parts stand, front to back, as seen by a sitter whose pelvis is over the seat's middle:
+## metres forward of it (+ toward the front edge) -- the iron leg under the seat, and the armrest over it together
+## with the back post behind the back ([method bench_row]'s own geometry).
+static func bench_leg_span() -> Vector2:
+	return Vector2(-(SEAT_DEPTH - 0.04) * 0.5, (SEAT_DEPTH - 0.04) * 0.5)
+
+
+static func bench_arm_span() -> Vector2:
+	return Vector2(-(SEAT_DEPTH * 0.5 + 0.03 + STANDARD_W * 0.5), SEAT_DEPTH * 0.5)
+
+
+## Where a back post stands front to back above the seat, for a back set back `setback` ([method bench_row]'s own
+## geometry): metres forward of the seat's middle (negative: behind it), from its rear face at the top slat's top to
+## its front face at the seat. It is in the slats' plane, so its front face is never ahead of theirs.
+static func bench_post_span(setback: float) -> Vector2:
+	var tilt := BACK_LEAN / BACK_PITCH
+	var behind := SEAT_DEPTH * 0.5 + BACK_GAP + setback
+	return Vector2(-(behind + BACK_SLAT.y * 0.5 + (2.0 * BACK_PITCH + BACK_SLAT.x * 0.5) * tilt),
+		-(behind - BACK_SLAT.y * 0.5 - BACK_FIRST * tilt))
+
+
+## Where the recorded sitting clips put the hands and the feet round a seat `seat_h` high (`sit_zones.json`, the
+## measured seat height nearest it; the seated loop, PR S34-f D-s4-2), as far as they reach where each part of a bench
+## row stands: {arm, leg} metres to either side of the pelvis point -- the hands' over the armrest's and back post's
+## span front to back ([method bench_arm_span]), the feet's over the leg's ([method bench_leg_span]) -- or {} when not
+## measured.
+const ZONES := "res://assets/characters/sit_zones.json"
+
+
+static func bench_zones(seat_h: float) -> Dictionary:
+	var doc: Variant = JSON.parse_string(FileAccess.get_file_as_string(ZONES)) if FileAccess.file_exists(ZONES) else null
+	if typeof(doc) != TYPE_DICTIONARY or typeof(doc.get("seats")) != TYPE_ARRAY or float(doc.get("band_m", 0.0)) <= 0.0:
+		return {}
+	var best: Dictionary = {}
+	for s: Dictionary in doc["seats"]:
+		if best.is_empty() or absf(float(s["height_m"]) - seat_h) < absf(float(best["height_m"]) - seat_h):
+			best = s
+	if best.is_empty() or not best.has("arm_lateral_by_forward_m") or not best.has("leg_lateral_by_forward_m"):
+		return {}
+	var band := float(doc["band_m"])
+	# the played clips' trunk and legs (D-s6-1): a back's setback, a standard's front; {} where not measured
+	return {"arm": _reach_over(best["arm_lateral_by_forward_m"], band, bench_arm_span()),
+		"leg": _reach_over(best["leg_lateral_by_forward_m"], band, bench_leg_span()), "band": band,
+		"arm_bands": best["arm_lateral_by_forward_m"],
+		"trunk": best.get("trunk_back_by_height_m", {}), "played": best.get("leg_played_lateral_by_forward_m", {}),
+		"front": best.get("leg_front_by_drop_m", {})}
+
+
+## The back's slats as a sitter whose pelvis is over the seat's middle meets them: [low, high] metres over the seat,
+## and how far behind the pelvis point the slat's front face stands ([method bench_row]'s own geometry, no setback).
+static func bench_back_faces() -> Array:
+	var out: Array = []
+	for k in 3:
+		var y := BACK_FIRST + k * BACK_PITCH
+		out.append([y - BACK_SLAT.x * 0.5, y + BACK_SLAT.x * 0.5,
+			SEAT_DEPTH * 0.5 + BACK_GAP + k * BACK_LEAN - BACK_SLAT.y * 0.5])
+	return out
+
+
+## How far a bench's back stands further back so that every slat's face is behind the sitters' trunk (PR S34-f, D-s6-1,
+## strict reading: the backrest is an allowed contact surface bound by `item.overlap.parts`): over the bands of `trunk`
+## (`sit_zones.json` `trunk_back_by_height_m`: height over the seat -> metres behind the pelvis point, the played
+## clips' farthest, `band` wide) that overlap a slat's height, the most the trunk reaches past the slat's face; 0 when
+## the trunk stays in front of every slat, or the zone is not measured. No number is typed: the zone is measured, the
+## faces are the piece's own.
+static func bench_back_setback(trunk: Dictionary, band: float) -> float:
+	var most := 0.0
+	for f: Array in bench_back_faces():
+		for edge: String in trunk:
+			var e := float(edge)
+			if e < float(f[1]) and e + band > float(f[0]):
+				most = maxf(most, float(trunk[edge]) - float(f[2]))
+	return most
+
+
+## How far forward of the seat's middle a bench row's seat may reach (coordinator decision (b), 2026-12-01): over the
+## bands of `front` (`sit_zones.json` `leg_front_by_drop_m`: band near edge, metres below the seat top -> the nearest
+## any shin, foot or toe vertex of the played clips comes forward of the pelvis point, `band` deep) that overlap the
+## seat slats' own thickness, the nearest; INF where none is measured (the seat keeps its depth). No number is
+## typed: the zone is measured, the slab is the piece's own.
+static func bench_seat_front(front: Dictionary, band: float) -> float:
+	var least := INF
+	for edge: String in front:
+		var e := float(edge)
+		if e < 0.0 and e + band > -SEAT_SLAB:
+			least = minf(least, float(front[edge]))
+	return least
+
+
+## Where a standard `room` metres clear of its nearest sitter's middle (less half the standard's width) ends its iron
+## leg, metres forward of the seat's middle (PR S34-f, D-s6-1: the end standards from the played legs' zone): the leg
+## runs from the back of the seat forward over every band of `played` (`leg_played_lateral_by_forward_m`, forward band
+## near edge -> metres to either side, `band` wide) where the sitters' shins and feet stay within `room`, and stops at
+## the first band, going forward, where they reach past it. The seat's whole span ([method bench_leg_span]) when they
+## never do; its back edge (no leg) when they do already there.
+static func bench_leg_front(played: Dictionary, band: float, room: float) -> float:
+	var span := bench_leg_span()
+	var front := span.y
+	for edge: String in played:
+		var e := float(edge)
+		if e < span.y and e + band > span.x and float(played[edge]) > room:
+			front = minf(front, maxf(e, span.x))
+	return front
+
+
+## The farthest to either side over the bands (near edge -> metres, `band` wide) that overlap `span` (forward, m).
+static func _reach_over(bands: Dictionary, band: float, span: Vector2) -> float:
+	var most := 0.0
+	for edge: String in bands:
+		var e := float(edge)
+		if e < span.y and e + band > span.x:
+			most = maxf(most, float(bands[edge]))
+	return most
+
+
+## A bench row's standards and armrests for sitters at `along` (their pelvis points, x along the piece from its
+## middle), the piece `length` long: {standards, arms, clear, fallback}. The candidates are the piece's end positions
+## ([constant END_INSET] in from its ends) and the points halfway between neighbouring sitters; a candidate is a
+## standard where it is clear of every sitter's feet zone (`zones`, [method bench_zones]) by half the standard's width,
+## and carries an armrest where it is clear of every sitter's hands zone by half the armrest's width. Where no
+## candidate is clear of the feet zone, or the zones are not measured, the bench stands on its two end standards with
+## no armrest (coordinator decision 2026-11-30, D-s4-2 (b); `fallback` true): the no-clipping gate over the played
+## clips (PR S34-f §5.7 item 4) then judges what the sitters' feet meet. `clear`: the least margin the zone-placed
+## parts leave (metres; INF when none was placed by the zones), negative when the zones are not measured.
+##
+## The played clips' zones (D-s6-1, strict reading) then set the back's `setback` ([method bench_back_setback]) and, per
+## standard, where its leg ends (`fronts`: x -> metres forward of the seat's middle, [method bench_leg_front]); `legless`
+## lists a standard whose leg the played legs leave no room for anywhere under the seat (none drawn there).
+static func bench_layout(length: float, along: Array, zones: Dictionary) -> Dictionary:
+	var lay := _bench_parts(length, along, zones)
+	lay["setback"] = 0.0
+	lay["fronts"] = {}
+	lay["legless"] = []
+	lay["seat_front"] = INF
+	# unmeasured: a back post on every standard, as on a bench row with no disclosed sitters
+	lay["posts"] = (lay["standards"] as Array).duplicate()
+	if zones.is_empty():
+		return lay
+	var band := float(zones.get("band", 0.0))
+	lay["setback"] = bench_back_setback(zones.get("trunk", {}), band)
+	lay["seat_front"] = bench_seat_front(zones.get("front", {}), band)
+	# the back posts (coordinator decision 4, 2026-12-01: the back visibly supported, nothing in the hand, arm or trunk
+	# zones): on every standard where the sitters' hands, as far as they reach over the post's span behind the back
+	# ([method bench_post_span]), leave half the post's width; the trunk stays in front of the slats ([method
+	# bench_back_setback]), and the post is in their plane
+	var hands := _reach_over(zones.get("arm_bands", {}), band, bench_post_span(float(lay["setback"])))
+	lay["posts"] = []
+	for x: float in lay["standards"]:
+		var gap := INF
+		for p: float in along:
+			gap = minf(gap, absf(x - float(p)))
+		var room := gap - hands - STANDARD_W * 0.5
+		if room >= 0.0:
+			lay["posts"].append(x)
+			lay["clear"] = minf(float(lay["clear"]), room)
+	var played: Dictionary = zones.get("played", {})
+	if played.is_empty() or along.is_empty():
+		return lay
+	for x: float in lay["standards"]:
+		var gap := INF
+		for p: float in along:
+			gap = minf(gap, absf(x - float(p)))
+		var front := bench_leg_front(played, band, gap - STANDARD_W * 0.5)
+		lay["fronts"][x] = front
+		if front <= bench_leg_span().x:
+			lay["legless"].append(x)
+	return lay
+
+
+static func _bench_parts(length: float, along: Array, zones: Dictionary) -> Dictionary:
+	var ends: Array = [-length * 0.5 + END_INSET, length * 0.5 - END_INSET]
+	if zones.is_empty():
+		return {"standards": ends, "arms": [], "clear": -1.0, "fallback": true}
+	var sitters := along.duplicate()
+	sitters.sort()
+	var cands: Array = [ends[0]]
+	for k in range(1, sitters.size()):
+		cands.append((float(sitters[k - 1]) + float(sitters[k])) * 0.5)
+	cands.append(ends[1])
+	var standards: Array = []
+	var arms: Array = []
+	var clear := INF
+	for x: float in cands:
+		var gap := INF
+		for p: float in sitters:
+			gap = minf(gap, absf(x - p))
+		var leg_room := gap - float(zones["leg"]) - STANDARD_W * 0.5
+		if leg_room < 0.0:
+			continue
+		standards.append(x)
+		clear = minf(clear, leg_room)
+		var arm_room := gap - float(zones["arm"]) - ARMREST_W * 0.5
+		if arm_room >= 0.0:
+			arms.append(x)
+			clear = minf(clear, arm_room)
+	if standards.is_empty():
+		return {"standards": ends, "arms": [], "clear": INF, "fallback": true}
+	return {"standards": standards, "arms": arms, "clear": clear, "fallback": false}
 
 
 # --- kiosk -----------------------------------------------------------------------------------------

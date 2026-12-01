@@ -1112,6 +1112,14 @@ msgstr ""
 msgid "reason.target_unavailable"
 msgstr ""
 
+#. that seat is taken
+msgid "reason.sit.target_unavailable"
+msgstr ""
+
+#. that seat is too far away
+msgid "reason.sit.too_far_away"
+msgstr ""
+
 #. not possible
 msgid "reason.unavailable"
 msgstr ""

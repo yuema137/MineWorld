@@ -44,6 +44,9 @@ var rows := {}
 var _origins := {}
 ## The world the drawn places belong to, for the dump ("" when unknown).
 var world_id := ""
+## place id -> the `sit-points` it discloses (PR S34-f D-s6 fix (2)): a piece with sitters stands its parts clear of
+## their measured zones (`StationPieces.furnishing`).
+var sit_points := {}
 
 
 ## Reads the pack's binding. A missing or faulty file leaves every kind unbound (plain boxes), named
@@ -75,6 +78,8 @@ func observe(obs: MineWorldObservation, layout: SliceLayout, world_root: Node3D)
 	var shape: Variant = obs.component_value(here, "place-shape")
 	if typeof(shape) != TYPE_DICTIONARY or shape == _built_from.get(here):
 		return false
+	var seats: Variant = obs.component_value(here, "sit-points")
+	sit_points[here] = seats if typeof(seats) == TYPE_ARRAY else []
 	_build_into(world_root, here, shape, layout.to_scene(here, {"x": 0, "y": 0}))
 	return true
 
@@ -190,7 +195,8 @@ func build(node: Node3D, place: String, shape: Dictionary, origin: Vector3) -> A
 		elif kinds[bound].has("piece"):
 			var b: Dictionary = kinds[bound]
 			var yaw := yaw_of(b, int(f.get("facing", 0)))
-			var m := _piece(node, b, key, solids if typeof(solids) == TYPE_ARRAY else [], at, yaw)
+			var m := _piece(node, b, key, solids if typeof(solids) == TYPE_ARRAY else [], at, yaw,
+				_sitters(sit_points.get(place, []), origin, at, yaw, key, solids if typeof(solids) == TYPE_ARRAY else []))
 			row["model"] = "piece:" + String(b.get("piece", ""))
 			row["yaw"] = yaw
 			if m != null and m.has_meta("mw_fixture"):
@@ -338,7 +344,8 @@ static func _hull(g: Node3D, c: Vector3, w: float, d: float, h: float, cradle: f
 	g.add_child(mi)
 ## A kind bound to a piece (`piece`: a `StationPieces` builder, PRESENTATION.md §5): built to the
 ## footprint and height of the solids that name the furnishing, so the drawn piece is the disclosed one.
-func _piece(node: Node3D, b: Dictionary, key: String, solids: Array, at: Vector3, yaw: float) -> Node3D:
+func _piece(node: Node3D, b: Dictionary, key: String, solids: Array, at: Vector3, yaw: float,
+		sitters: Array = []) -> Node3D:
 	var lo := Vector2(INF, INF)
 	var hi := Vector2(-INF, -INF)
 	var height := 0.0
@@ -357,7 +364,7 @@ func _piece(node: Node3D, b: Dictionary, key: String, solids: Array, at: Vector3
 	if absf(sin(yaw)) > 0.7:
 		size = Vector2(size.y, size.x)
 	var m := StationPieces.furnishing(node, String(b.get("piece", "")), size, height,
-		StationPieces.style_of(String(b.get("style", ""))))
+		StationPieces.style_of(String(b.get("style", ""))), sitters)
 	if m == null:
 		push_warning("furnishings: %s: no piece %s" % [key, b.get("piece", "")])
 		return null
@@ -366,7 +373,51 @@ func _piece(node: Node3D, b: Dictionary, key: String, solids: Array, at: Vector3
 	return m
 
 
-## The binding a kind resolves to: itself, else each shorter `.`-prefix; "" for none.
+## Where the place's disclosed sit points put sitters on furnishing `key` (drawn at `at`, turned by `yaw`): x along the
+## piece from its middle, metres. A point belongs to the furnishing whose solid its facing line meets first behind it
+## (the seat lies behind its point, Q-S34c-2), as the depiction tool finds a seat (`sit_point_depictions.py`). Names
+## no world, place or point.
+static func _sitters(points: Array, origin: Vector3, at: Vector3, yaw: float, key: String, solids: Array) -> Array:
+	var out: Array = []
+	var axis := Basis(Vector3.UP, yaw).x
+	for p: Variant in points:
+		if typeof(p) != TYPE_DICTIONARY or typeof(p.get("at")) != TYPE_DICTIONARY:
+			continue
+		var o := Vector2(float(p["at"].get("x", 0)), float(p["at"].get("y", 0)))
+		var f := deg_to_rad(float(p.get("facing", 0)) / 1000.0)
+		var back := -Vector2(sin(f), cos(f))
+		var best := INF
+		var owner := ""
+		for s: Variant in solids:
+			if typeof(s) != TYPE_DICTIONARY:
+				continue
+			var d := _ray_box(o, back, s)
+			if d < best:
+				best = d
+				owner = String(s.get("furnishing", ""))
+		if owner != key:
+			continue
+		var scene := origin + MineWorldSpace.to_3d({"x": o.x, "y": o.y})
+		out.append((scene - at).dot(axis))
+	return out
+
+
+## How far along `dir` (unit, place millimetres) from `o` the ray first meets solid `s`'s footprint; INF for never.
+static func _ray_box(o: Vector2, dir: Vector2, s: Dictionary) -> float:
+	var lo := Vector2(float(s.get("min", {}).get("x", 0)), float(s.get("min", {}).get("y", 0)))
+	var hi := Vector2(float(s.get("max", {}).get("x", 0)), float(s.get("max", {}).get("y", 0)))
+	var t0 := 0.0
+	var t1 := INF
+	for i in 2:
+		if absf(dir[i]) < 1e-9:
+			if o[i] < lo[i] or o[i] > hi[i]:
+				return INF
+			continue
+		var a := (lo[i] - o[i]) / dir[i]
+		var b := (hi[i] - o[i]) / dir[i]
+		t0 = maxf(t0, minf(a, b))
+		t1 = minf(t1, maxf(a, b))
+	return t0 if t0 <= t1 else INF
 func resolve(kind: String) -> String:
 	var k := kind
 	while k != "":

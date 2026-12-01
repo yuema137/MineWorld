@@ -1,0 +1,89 @@
+[
+  {
+    "flavour": "2d",
+    "request": {
+      "action_type": "walk-to",
+      "actor": "20",
+      "actor_location": null,
+      "payload": {
+        "action_type": "walk-to",
+        "payload": {
+          "to": {
+            "place": {
+              "facing": null,
+              "local": {
+                "x": 3160,
+                "y": 2144,
+                "z": 0
+              },
+              "place": {
+                "entity": "2",
+                "entity_type": "place"
+              }
+            }
+          }
+        }
+      },
+      "target": null
+    },
+    "token": "c1"
+  },
+  {
+    "flavour": "2d",
+    "request": {
+      "action_type": "walk-step",
+      "actor": "20",
+      "actor_location": null,
+      "payload": {
+        "action_type": "walk-step",
+        "payload": {}
+      },
+      "target": null
+    },
+    "token": "c2"
+  },
+  {
+    "flavour": "2d",
+    "request": {
+      "action_type": "walk-step",
+      "actor": "20",
+      "actor_location": null,
+      "payload": {
+        "action_type": "walk-step",
+        "payload": {}
+      },
+      "target": null
+    },
+    "token": "c3"
+  },
+  {
+    "flavour": "2d",
+    "request": {
+      "action_type": "walk-step",
+      "actor": "20",
+      "actor_location": null,
+      "payload": {
+        "action_type": "walk-step",
+        "payload": {}
+      },
+      "target": null
+    },
+    "token": "c4"
+  },
+  {
+    "flavour": "2d",
+    "request": {
+      "action_type": "sit",
+      "actor": "20",
+      "actor_location": null,
+      "payload": {
+        "action_type": "sit",
+        "payload": {
+          "point": "window-stools.1"
+        }
+      },
+      "target": null
+    },
+    "token": "c5"
+  }
+]

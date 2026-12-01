@@ -287,3 +287,4 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [DEP-163](DEP-163.md) | cargo-nextest runs the `core` suite in CI |
 | [DEP-164](DEP-164.md) | The macOS bundle renders through Vulkan (MoltenVK), not Godot's Metal driver |
 | [DEP-165](DEP-165.md) | psutil for test-side process inspection |
+| [DEP-166](DEP-166.md) | Adopted: CMU motion capture takes for sitting down, sitting and getting up |

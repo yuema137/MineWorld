@@ -69,7 +69,7 @@ street's townspeople are scenery.
 
 | Key (connected) | |
 | --- | --- |
-| `E` | talk to the person under the dot in the middle of the screen |
+| `E` | talk to the person under the dot in the middle of the screen; on a seat, sit down (walking there if it is far); seated, stand up (or just move) |
 | `Tab` | that person's menu: give them something, talk, and what this client cannot do yet, greyed |
 | `B` | your menu: buy what the shop you stand in sells, eat or drink what you carry; beside it your money, what you carry and what is for sale |
 | `N` | the notice board: the current notices on the topics you follow; the HUD counts new ones |

@@ -51,7 +51,13 @@ fn all_cafe_depictions_match_independently_measured_drawing_anchors() {
         assert_eq!(depiction["format"], 2);
         assert_eq!(depiction["scope"]["world"], world);
         let points = depiction["points"].as_array().unwrap();
-        assert_eq!(points.len(), 9);
+        // the café's nine measured anchors; the street benches' rows are S34-f's, written by
+        // tools/presentation/sit_point_depictions.py from the drawn art and judged by the 3D `--sit-points` gate
+        let cafe = points
+            .iter()
+            .filter(|p| p["tags"].as_array().unwrap().contains(&Value::from("cafe")))
+            .count();
+        assert_eq!(cafe, 9);
         for target in evidence["targets"]
             .as_array()
             .unwrap()

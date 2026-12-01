@@ -1,0 +1,16 @@
+{
+ "about": "Sitting down on, sitting on and getting up from a high stool (S34-f C1, DEP-166): CMU take 13_03 'sit on high stool, stand up' (subject 13, 120 fps), B. Hahne's 2010 BVH conversion, its first sit-stand cycle. Frame ranges chosen from the take's hips-height and foot-height profiles (forward kinematics over the BVH; pr-s34f ledger): SitDown from the last frame standing with both feet flat on the floor before the descent to the first still seated frame (580: both feet settled on the floor; at 520-560 they are still being placed); SitIdle looped inside the quiet seated stretch, both feet on the floor; StandUp from the last still seated frame (the feet start to move) to the first frame at full height before a foot lifts to step. Re-picked after C3's gates: the first pick, 13_01 (349..1033), rose with the left ankle dorsiflexed 13.4 deg in the recording itself against CDC's 12.7. face_frame: a frame of the seated stretch. rest_frame: the take's standing frame nearest a neutral stance (forward kinematics over the BVH: hips at standing height, both feet flat; the least trunk lean, head bend on the trunk and knee bend, pr-s34f ledger session 7), used as the rest so that the retargeted rotations start from a neutral standing pose (the conversion's own rest is not one). Re-picked from 320 (SitDown's first frame), where the performer already looks down at the stool, head 26.8 deg forward on the trunk and the trunk 14.2 deg forward, feet 0.63 m apart: every body played the seated head 56 deg back from the chest (elin-berg's still); 127: trunk -1.9, head -0.6 deg, nearer neutral in every term. Notice: assets/characters/LICENSE.cmu-mocap.txt.",
+ "take": "CMU 13_03",
+ "source": "https://github.com/meshula/cmu-mocap/blob/09a07f54f3bbb58797325f009282d0b2048a2871/data/013/13_03.bvh",
+ "sha256": "90a36a4e5386adf80fa0872c800dcdde6865084862369c2090258a52eaddc276",
+ "rig": "cmu",
+ "scale": 0.056444,
+ "name": "sit_stool_lib",
+ "face_frame": 720,
+ "rest_frame": 127,
+ "actions": [
+  {"name": "SitDown", "kind": "frames", "frames": [320, 580]},
+  {"name": "SitIdle", "kind": "frames", "frames": [580, 895], "loop": true},
+  {"name": "StandUp", "kind": "frames", "frames": [895, 1065]}
+ ]
+}

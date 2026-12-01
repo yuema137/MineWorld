@@ -1,0 +1,16 @@
+{
+ "about": "Sitting down on, sitting on and getting up from a chair-height seat (S34-f C1, DEP-166): CMU take 114_05 'Sitting in chair' (subject 114, 120 fps), B. Hahne's 2010 BVH conversion. Frame ranges chosen from the take's hips-height profile and viewed (pr-s34f ledger): StandUp from the last still seated frame before the rise to the first still standing frame; SitDown from the last still standing frame to the first still seated frame; SitIdle looped inside the quiet seated stretch just before StandUp, with both feet on the floor (1460..1575: forward kinematics over the BVH, both ankles 0.056-0.062 m above the floor, knees and ankles uncrossed). Re-picked after C3's gates (pr-s34f ledger): the first pick, 241..541, closed tighter (31.7 deg) but the performer sits there with the left leg crossed (left ankle 0.42-0.46 m up, left hip turned -59 deg against the cited +-45); 841..1201 has the right leg crossed. face_frame: a frame of that stretch. rest_frame: SitDown's first frame (the performer standing still), used as the rest so that the retargeted rotations start from a standing pose (the conversion's own rest is not one). Notice: assets/characters/LICENSE.cmu-mocap.txt.",
+ "take": "CMU 114_05",
+ "source": "https://github.com/meshula/cmu-mocap/blob/09a07f54f3bbb58797325f009282d0b2048a2871/data/114/114_05.bvh",
+ "sha256": "55e702a0a1e212202bf273b83cd107becd6a536059f0bb305899ccfa02e9c38d",
+ "rig": "cmu",
+ "scale": 0.056444,
+ "name": "sit_chair_lib",
+ "face_frame": 1520,
+ "rest_frame": 1849,
+ "actions": [
+  {"name": "SitDown", "kind": "frames", "frames": [1849, 2209]},
+  {"name": "SitIdle", "kind": "frames", "frames": [1460, 1575], "loop": true},
+  {"name": "StandUp", "kind": "frames", "frames": [1573, 1813]}
+ ]
+}

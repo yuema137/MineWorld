@@ -1,0 +1,10 @@
+{
+ "about": "The standing loop every body plays (DEP-146): 100STYLE Neutral_ID.bvh, CC BY 4.0. Notice: assets/characters/LICENSE.100style.txt.",
+ "take": "100STYLE Neutral_ID.bvh",
+ "source": "https://www.ianxmason.com/100style/",
+ "sha256": "71aead2e3246bdb47a5b839cb3e60e0574e9a1a046c071cc147e2922a35f259f",
+ "rig": "100style",
+ "scale": 0.01,
+ "name": "stand_lib",
+ "actions": [{"name": "Stand", "kind": "standing-loop"}]
+}

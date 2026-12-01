@@ -107,6 +107,13 @@ diff. **All six must match across the character and the animation library.**
 fixing rotates a foot to point at its toe, which tips the whole foot forward and leaves
 the character on tiptoe.
 
+The recorded sitting libraries (`sit_chair_lib.glb`, `sit_stool_lib.glb`; PR S34-f) turn `fix_silhouette` on and also
+filter `LeftShoulder` and `RightShoulder`. Their rest is the performer's own standing frame (`rest_frame`), and each
+frame plays as a rotation from it. Silhouette fixing re-rests any clavicle more than 15° off the profile's, and the
+stool take's performer holds the right clavicle at 29.6° at rest, so every body played that resting angle as a
+seated shrug (+22° / +24°). With the shoulders filtered, both takes keep the performer's rest as the clavicle's zero.
+`check_cast.py` CC-13 judges the seated clavicle elevation (`sit_joint_ranges.json`, `clavicle_elevation`).
+
 ### The check that clears all of this at once
 
 Play Quaternius's **`A_TPose`** on the character. If the result is a clean T-pose — arms
@@ -194,6 +201,35 @@ has a longer stride. The jog drift figure is *not* comparable to the walk's, bec
 run has a flight phase where neither foot is planted. The 21% walk residual is ankle roll
 through stance plus sampling noise; it is not gross skating, but it is not zero either
 and a foot-lock IK pass is where it would go next.
+
+### Sitting: recorded clips, fitted to the seat (PR S34-f)
+
+Sitting down, the seated loop and standing up are recorded motion capture (CMU subjects 114 for the chair set and
+13 for the stool set; notice and takes in `clients/3d-spike/assets/characters/LICENSE.cmu-mocap.txt`, `DEP-166`),
+converted by `clients/3d-spike/tools/blender/clip_from_bvh.py` into `sit_chair_lib.glb` and `sit_stool_lib.glb`
+(sidecars `*.json`: the take's seat height, rest hips height and hips path), and retargeted through the same
+`BoneMap` as every clip. `Human` plays them in an `AnimationNodeStateMachine` (`move`, `<set>_down`, `<set>_idle`,
+`<set>_up`). Code fits a clip to a seat and never authors motion (I-34f-7): (a) the pelvis is moved vertically so the
+body's own lowest seat vertex (`SeatContact`) lands on the depiction's `seat_height_m`; (b) the take's horizontal
+hips path is scaled to the seat's depth; (c) `DEP-144`'s foot IK keeps the planted feet on the floor; (d) a raised
+planted foot steps forward along the floor by the distance that keeps the shin's posed tilt
+(`FootGrounding.seat_advance`). The set is chosen per seat by SD-34f-2's rule (restored 2026-12-01, coordinator
+decision 2): the stool set only at or above the midpoint of the two takes' seat heights measured on this body (its
+reach on each set); which take is the higher is the takes' own recorded seated hips height, not the body's
+measurement, so two reaches a hair apart do not flip a low seat onto the stool. Where that set's reach is below the
+seat, the seat is
+`cut` for the body; no other set is tried.
+
+Each body measures each seat height once per look (`Human.premeasure`, cached): its reach on each set, the grounded
+hips-over-seat, and the highest hip flexion over the three clips played hidden with the fit. A seat whose clips
+would bend the hip past AAOS's 120°, or that the legs do not reach the floor from on the set it takes, is `cut` for
+that body:
+drawn seated in one frame, no clip played through it. **The measurement is taken on the body's own level floor at
+any camera distance** (`FootGrounding.reference_floor`), the surroundings the seat gate (`tools/sit_gates.gd`)
+measures in, so the client and the gate cannot disagree about a seat (a look once measured on a 0.14 m pavement read
+138.7° where the gate reads 116.5°; `scripts/checks/seat_measure_check.gd` pins it). The joint-limit, ground and
+contact gates over every frame of the three clips on every cast body are `cast.py sit-gates`, re-checked in CI by
+`check_cast.py` CC-13 (`tools/character_pipeline/PIPELINE.md` §15.3).
 
 ---
 

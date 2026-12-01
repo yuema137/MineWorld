@@ -280,6 +280,11 @@ LAYERS.update({
         # S33-f (AC-f-2, AC-S33-3): every Lakeside sit point holds every body this checkout can build
         # within 20 mm of the drawn seat; bodies a checkout without LFS lacks are reported SKIP
         ["python3", "scripts/ci_godot.py", "slice", "--world=lakeside", "--sit-points"],
+        # S34-f (SD-34f-7 items 1-3, 5): Social Café's and Market Town's disclosed points (the café's and the
+        # street benches') each have a depiction, a pelvis over the drawn seat with margin, and every body within
+        # 20 mm; 15 points x 23 bodies take ~870 s locally, so the limit is twice the default
+        ["python3", "scripts/ci_godot.py", "slice", "--limit", "1800", "--world=social-cafe", "--sit-points"],
+        ["python3", "scripts/ci_godot.py", "slice", "--limit", "1800", "--world=market-town", "--sit-points"],
         # SJ C3: the world-agnostic join check (seated, a place disclosed, then leave; nothing submitted),
         # self-hosted so CI needs no external server
         ["python3", "scripts/ci_godot.py", "slice", "--world=market-town", "--join-check"],

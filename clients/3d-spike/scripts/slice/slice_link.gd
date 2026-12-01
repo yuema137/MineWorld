@@ -169,6 +169,7 @@ func start(address: String, seat: String, invite: String, nickname: String) -> v
 	_figures.world_root = world_root
 	_figures.layout = layout
 	_figures.cast = cast
+	_figures.seat_heights = seating.heights()
 	add_child(_figures)
 	figures = _figures.nodes
 	objects = SliceObjects.new()
@@ -176,6 +177,10 @@ func start(address: String, seat: String, invite: String, nickname: String) -> v
 	objects.world_root = world_root
 	objects.layout = layout
 	add_child(objects)
+	player_seat = SlicePlayerSeat.new()
+	player_seat.name = "PlayerSeat"
+	player_seat.link = self
+	add_child(player_seat)
 	client = MineWorldClient.new()
 	client.name = "MineWorldClient"
 	add_child(client)
@@ -334,6 +339,7 @@ func _on_observed(obs: MineWorldObservation) -> void:
 			place_changes.append([here, place])
 			# the old place's people are no longer perceived, and not by a door
 			_figures.clear()
+			player_seat.clear()
 		# A place the scene has not bound -- a seat that starts outside the
 		# café, or a doorway that lands on no drawn door -- is said, not drawn.
 		var drawn := layout.is_drawn(place)
@@ -371,7 +377,8 @@ func _on_observed(obs: MineWorldObservation) -> void:
 			correction.adopted(_mm(me), place)
 			_say("placed where the world says you are", "link.placed", {}, false,
 				"%s %s" % [place, JSON.stringify(me)])
-	elif typeof(me) == TYPE_DICTIONARY and player != null:
+	elif typeof(me) == TYPE_DICTIONARY and player != null and not player_seat.holds():
+		# seated (or rising) the drawn pelvis and the server's `at` differ on purpose: no correction (SD-34f-5)
 		var drawn := _mm(to_world(place, player.global_position))
 		var to := correction.observe(place, _mm(me), drawn, obs.acted_through())
 		if to != Vector2.INF:
@@ -409,6 +416,10 @@ func _on_observed(obs: MineWorldObservation) -> void:
 			gone[id] = (figures[id] as Node3D).global_position
 	var change := _figures.observe(seen)
 	seating.observe(obs, _figures, layout)
+	if player != null:
+		if not player.move_wished.is_connected(player_seat.move_wished):
+			player.move_wished.connect(player_seat.move_wished)
+		player_seat.observe(obs)
 	for id in seen:
 		if figures.has(id):
 			_show_sleep(figures[id] as Node3D, id, obs)
@@ -570,6 +581,9 @@ func _physics_process(delta: float) -> void:
 	if client == null or not client.is_seated() or here == "" or player == null \
 			or _reconcile or not layout.is_drawn(here):
 		return
+	# seated, rising, or on the world's walk to a seat: a `move` would stand the body up or end the walk (SD-34f-5)
+	if player_seat.holds() or player_seat.walking():
+		return
 	_since += delta
 	# A correction is being drawn, or its suspension holds: nothing is reported
 	# until every request sent before it is answered (ARC-50).
@@ -707,6 +721,23 @@ func _location(place: String, local: Dictionary) -> Dictionary:
 	return MineWorldSpace.location(place, local, MineWorldSpace.yaw_from_3d_radians(player.rotation.y))
 
 
+## The player's own seat: E on a sit point, standing, the body drawn seated (PR S34-f C5, `SlicePlayerSeat`).
+var player_seat: SlicePlayerSeat
+
+
+## E acts on what the reticle meets (Q-S34f-3): seated, it stands; a sit point, it sits there (S34-e's shared
+## chain); a person, or anything else, it asks for words as before.
+func press_e() -> void:
+	if not player_seat.press_e(aim()):
+		ask_words_facing()
+
+
+## Draw the body where the world holds it on the next observation, and take that as correction's baseline (as on
+## the first view): after standing up, the drawn body and the server's `at` differ on purpose (SD-34f-5).
+func adopt_server_position() -> void:
+	_reconcile = true
+
+
 ## E: ask for words for whoever the camera is looking at (PR 16g1 D-3DS-1). The
 ## person is pinned now, so turning while typing never sends the line to someone
 ## else (D-3DS-3). Whether they are still near enough when it is sent is the
@@ -822,9 +853,17 @@ func _offer_answered(req: Dictionary, kind: String, result: Variant, log_detail:
 			_say(logged, "ui.result.accepted", {"done": _asked(req, true)}, true, log_detail)
 		"rejected":
 			_say(logged, "ui.result.rejected", {"action": _asked(req, false),
-				"reason": SliceThings.reason_words(detail)}, true, log_detail)
+				"reason": _reason_of(String(req.get("action", "")), detail)}, true, log_detail)
 		_:
 			_say(logged, "ui.result.unavailable", {"action": _asked(req, false)}, true, log_detail)
+
+
+## Why the world said no to an `action`, in words: the catalog's wording of that reason for that action where it
+## has one (`reason.sit.target_unavailable`: "that seat is taken", PR S34-f SD-34f-5), else the reason's own. Words
+## only: the code is the server's.
+static func _reason_of(action: String, detail: Variant) -> Variant:
+	var key := "reason.%s.%s" % [action, SliceThings.code_of(detail)]
+	return MineWorldText.ref(key) if MineWorldText.has(key) else SliceThings.reason_words(detail)
 
 
 ## What an offer that was sent asked for, in words: its entry's wording, or its "done" wording.
@@ -896,7 +935,9 @@ func aim() -> Dictionary:
 		kind = "object"
 	else:
 		id = ""
-	return { "entity": id, "kind": kind, "point": hit["point"] }
+	if kind == "" and String(hit["sit_point"]) != "":
+		kind = "sit_point"
+	return { "entity": id, "kind": kind, "point": hit["point"], "sit_point": hit["sit_point"] }
 
 
 ## The object a throw is being aimed with (the first G picked it), or "".
@@ -977,7 +1018,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo) or client == null:
 		return
 	match (event as InputEventKey).physical_keycode:
-		KEY_E: ask_words_facing()
+		KEY_E: press_e()
 		KEY_F: kick_facing()
 		KEY_G: throw_press()
 		KEY_R: shove_facing()

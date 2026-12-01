@@ -14,7 +14,8 @@
 ## 2. `GroundContact` gets both grounds and settles the hips on the lower one (`GroundContact.lift_for`).
 ## 3. A planted foot is moved by its leg's `TwoBoneIK3D` so its lowest support point lands on the ground under it
 ##    (raised onto higher ground, or lowered by at most `max_planted_lower_m` when the clip leaves it floating, as at
-##    a touchdown or a lift-off), and
+##    a touchdown or a lift-off; a body seated and still, on a seat whose take rests the feet on the floor, is lowered
+##    onto it whole, S34-f), and
 ##    the foot is turned by the rotation that takes the vertical to the ground's normal (at most
 ##    `max_foot_tilt_deg`). The asset is still judged without it: S36-P2's G-4w measures bodies with grounding off
 ##    (F-P4-2), so the IK never hides an asset defect from the gate.
@@ -60,6 +61,29 @@ var body_speed := 0.0:
 		if absf(v - body_speed) > 1e-4 and _limit != null:
 			(_limit as LimitAngularVelocityModifier3D).reset()
 		body_speed = v
+## False while the animation itself moves the legs of a body that stays put (a seat transition, `Human.sit_on`):
+## like a body in motion, last frame's residual then belongs to another pose and is not carried.
+var pose_still := true
+## How far into the seat the body is this frame, 0 (standing) to 1 (seated): the seat fit's own blend
+## (`HumanSeat._fit_seat`; 0 unless a seat clip plays). While it is above 0, a planted foot the IK raises onto the floor
+## also steps forward along the floor ([method seat_advance]; S34-f SD-34f-2 fit 4, I-34f-7 (d), amended
+## 2026-11-29): the take's seated feet, on this body's own leg proportions, reach below the floor.
+var seat_share := 0.0
+## How much of the step along the floor ([method seat_advance]) applies, 0..1: 1 while a seat clip plays, entering
+## and leaving over the engine's own cross-fade into and out of the clips (`HumanSeat._fit_seat`). Gated on `seat_share`
+## leaving 0 instead, the step came in whole in one frame: the take's raise there (24-35 mm on vera-lindgren) became an
+## 80-120 mm jump of the target, and a foot dipped 7 mm under the floor (PR S34-f D-s6 fix (3), §15 session 7).
+var seat_advance_weight := 0.0
+## Whether the playing seat set's take rests the feet on the floor (`Human.SIT_FEET_ON_FLOOR`): then a body seated and
+## still has its planted feet lowered onto the floor whole, not by a swing foot's clearance only.
+var seat_feet_on_floor := false
+## Whether the ground is the floor node's own plane (y = 0, level) under both feet, at any camera distance, instead of
+## what the rays meet: set by `Human` while it measures itself hidden on a seat height (the set's reach, the grounded
+## hips-over-seat, the hip flexion over the played clips). A body's measurement of a seat then depends on the body
+## and the seat only -- the surroundings the seat gate measures in (`tools/sit_gates.gd`: a level floor at y = 0) --
+## not on the kerb, the step or the camera where a figure happens to be measured (PR S34-f §15 session 8: a look
+## measured on a 0.14 m kerb read 138.7° hip flexion where the gate reads 116.5°, and was drawn `cut`).
+var reference_floor := false
 
 ## Per side: the ground under the foot in the floor node's frame (`y`, the hit point `p`, the normal `n`), whether a
 ## ray hit, whether the foot is planted, its IK influence, whether its ground is out of reach, and the last raise.
@@ -184,6 +208,9 @@ func set_enabled(on: bool) -> void:
 	if not on:
 		contact.ground_left = 0.0
 		contact.ground_right = 0.0
+		# what was carried belongs to the pose drawn before; it must not act on the next one
+		for side: String in SIDES:
+			feet[side]["bias"] = 0.0
 
 
 ## The support points a foot's rays go through: its lowest, and its extremes in eight horizontal directions (the
@@ -217,7 +244,8 @@ func _physics_process(_delta: float) -> void:
 		return
 	var t := tunables()
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	near = cam == null or cam.global_position.distance_to(human.global_position) <= t["ik_distance_m"]
+	near = reference_floor or cam == null \
+		or cam.global_position.distance_to(human.global_position) <= t["ik_distance_m"]
 	var space := human.get_world_3d().direct_space_state
 	var to_world := human.global_transform
 	var to_floor := to_world.affine_inverse()
@@ -230,7 +258,13 @@ func _physics_process(_delta: float) -> void:
 		var hits := {}
 		var pts: PackedVector3Array = contact.last_points[side]
 		var drawn: PackedVector3Array = contact.last_points_world[side]
-		if near and drawn.size() == pts.size():
+		if reference_floor and drawn.size() == pts.size():
+			# the floor node's plane under every ray point, level ([member reference_floor])
+			for i in ray_points(pts):
+				var under := to_floor * drawn[i]
+				hits[i] = [to_world * Vector3(under.x, 0.0, under.z), up]
+			f["hit"] = not hits.is_empty()
+		elif near and drawn.size() == pts.size():
 			var n_sum := Vector3.ZERO
 			var top := -INF
 			for i in ray_points(pts):
@@ -245,6 +279,11 @@ func _physics_process(_delta: float) -> void:
 				var n := (to_floor.basis * (hit["normal"] as Vector3)).normalized()
 				# a ray that grazes a step's edge reports the riser's normal: not ground a sole can rest flat on
 				if Vector3.UP.angle_to(n) > deg_to_rad(t["max_foot_tilt_deg"]):
+					continue
+				# seated (the seat fit acting), a surface more than a step above the floor the body sits on is the seat's
+				# own frame -- a rail or a stretcher under it -- not the floor the fit keeps the feet on (S34-f §15,
+				# Lakeside 2026-11-30): a body does not hold a foot higher than `max_step_m` (cited above)
+				if seat_share > 0.0 and p.y > t["max_step_m"]:
 					continue
 				hits[i] = [hit["position"], hit["normal"]]
 				n_sum += n
@@ -341,18 +380,54 @@ func _on_settled() -> void:
 			# ramps out; it is only kept out of the ground
 			if not f["planted"]:
 				raise = maxf(raise, 0.0)
-			# a foot higher than a swing foot's lowest clearance is swinging, whatever its drift says: never lowered more
-			raise = maxf(raise, -float(t["max_planted_lower_m"]))
+			# a foot higher than a swing foot's lowest clearance is swinging, whatever its drift says: never lowered more.
+			# Not for a body seated and still (the seated loop: the seat fit wholly in, no transition playing) on a set
+			# whose take rests the feet on the floor: its planted feet are not swinging, and the fit keeps them on the
+			# floor (S34-f fit 3, I-34f-7 (c)); greta-novak's hung 6-16 mm over a 0.4475 m bench (session 4)
+			if not (seat_share >= 1.0 and seat_feet_on_floor and pose_still and f["planted"]):
+				raise = maxf(raise, -float(t["max_planted_lower_m"]))
 		if not f["hit"] or f["unreached"] or f["influence"] <= 0.0:
 			f["bias"] = 0.0
 		f["raise"] = raise
-		(_target[side] as Node3D).global_position = ankle + up_w * raise
+		# seated on a seat lower than the take's own: the raised planted foot also steps forward along the floor, so
+		# the raise is shared between the shin tipping over the flat foot (ankle) and the knee rising (hip), in
+		# proportion to the two segments' lengths (S34-f fit 4, h1)
+		var advance := 0.0
+		if seat_advance_weight > 0.0 and raise > 0.0 and f["planted"]:
+			var inv_w := to_world.affine_inverse()
+			var thigh := inv_w * knee - inv_w * hip
+			advance = seat_advance(thigh, raise * thigh_share(thigh.length(), (ankle - knee).length())) \
+				* minf(seat_advance_weight, 1.0)
+		f["advance"] = advance
+		(_target[side] as Node3D).global_position = ankle + up_w * raise + fwd_w * advance
 		# the pole: in front of the knee in the plane the animation bends it in, so a zero raise is the animated pose
 		var line := ankle - hip
 		var along := hip + line * clampf((knee - hip).dot(line) / maxf(line.length_squared(), 1e-6), 0.0, 1.0)
 		var bend := knee - along
 		var dir := (bend + fwd_w * POLE_FORWARD_M).normalized()
 		(_pole[side] as Node3D).global_position = knee + dir * 0.5
+
+
+## How far forward along the floor a planted foot raised by `r` moves so the shin keeps its posed direction
+## (S34-f SD-34f-2 fit 4): the knee then moves with the ankle by `r` up and `a` forward, and the thigh `t` (hip to
+## knee, the floor node's frame: +y up, +z the body's front) keeps its length, `|t + (0, r, a)| = |t|`, so
+## `a = -t.z + sqrt(t.z^2 - r (2 t.y + r))`, the root that is 0 at `r = 0`. Pure geometry of the posed leg and the
+## raise: no typed number, no rotation. 0 where there is no real root.
+static func seat_advance(t: Vector3, r: float) -> float:
+	var disc := t.z * t.z - r * (2.0 * t.y + r)
+	if r <= 0.0 or disc < 0.0:
+		return 0.0
+	return maxf(-t.z + sqrt(disc), 0.0)
+
+
+## The part of a planted foot's raise the knee takes by rising (the hip flexing), the rest being taken by the shin
+## tipping over the flat foot (the ankle dorsiflexing) (S34-f fit 4, h1, coordinator 2026-11-29): a small turn of
+## either joint moves the knee by that turn times its own segment's length, the thigh's about the hip and the shin's
+## about the ankle, so sharing the raise as `thigh / (thigh + shin)` turns both joints by the same angle. Pure body
+## geometry: the two lengths are the posed bones'; no typed number. 0 for a degenerate leg.
+static func thigh_share(thigh: float, shin: float) -> float:
+	var leg := thigh + shin
+	return thigh / leg if leg > 1e-6 else 0.0
 
 
 ## How far `pts` (turned by `rot` about `a`) must rise so that none is under the ground near it (negative: they float).
@@ -416,7 +491,7 @@ func _apply_tilt() -> void:
 			continue
 		var left_under := _need(drawn[side], Basis(), Vector3.ZERO, f["planes"], f["reach"])
 		# only for a body standing still: in motion last frame's residual belongs to another pose
-		if body_speed >= STANDING_MPS:
+		if body_speed >= STANDING_MPS or not pose_still:
 			f["bias"] = 0.0
 		elif left_under > -INF and (f["planted"] or left_under > 0.0):
 			f["bias"] = clampf(float(f.get("bias", 0.0)) + left_under, -BIAS_MAX_M, BIAS_MAX_M)

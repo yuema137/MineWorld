@@ -62,6 +62,10 @@ var last_points := {"left": PackedVector3Array(), "right": PackedVector3Array()}
 var last_points_world := {"left": PackedVector3Array(), "right": PackedVector3Array()}
 ## Called once per modification, after the lift, so that the IK that follows aims at this frame's feet.
 var settled: Callable
+## False while seated (`Human`'s seat fit, PR S34-f SD-34f-2): the seat carries the body, so the hips are not lifted;
+## the support points are still measured and [member settled] still called, so `FootGrounding`'s IK (`DEP-144`)
+## keeps the recorded planted feet on the floor after the fit has moved the pelvis.
+var lift_hips := true
 var _d: Dictionary
 
 
@@ -245,7 +249,7 @@ func _process_modification() -> void:
 	var low_r := _low(by["right"])
 	if minf(low_l, low_r) == INF:
 		return
-	var lift := lift_for(low_l, low_r, ground_left, ground_right, pin)
+	var lift := lift_for(low_l, low_r, ground_left, ground_right, pin) if lift_hips else 0.0
 	last_lift = lift
 	last_heights = {"left": low_l + lift - ground_left, "right": low_r + lift - ground_right}
 	var shift := Vector3(0, lift, 0)

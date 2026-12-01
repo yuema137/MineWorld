@@ -114,6 +114,10 @@ GODOT_TESTS = ["client_2d", "client_2d_interact", "client_2d_interact_stub", "cl
                # S34-e (I-e-3, S34-B, SD-e-4): the shared sit chain, pose/depiction loader and 2D seated
                # sprite checks; and the live 2D click-walk-sit-stand lifecycle on two hosted worlds (AC-e-3/7)
                "client_sit_checks", "client_2d_sit",
+               # S34-f (AC-34f-1): a 2D sitter seen by the 3D client walking, turning, sitting down and standing
+               # up (Social Café, Lakeside); (AC-34f-2/3, AC-S34-8) the 3D player sits and stands by E and the
+               # movement keys on two worlds, and the 2D click and 3D E on one seat send one sit's semantic core
+               "client_3d_sit_observer", "client_3d_sit_player",
                # S14 16e (ARC-347): Demo B — AC-13 and AC-15 with the real 2D and 3D clients, and "one
                # world, two views" (the 3D runs take the ARC-291 low-cost flags like every slice launch)
                "ac13_clients", "ac15_clients", "shown_parity"]
@@ -127,8 +131,12 @@ GODOT_TESTS = ["client_2d", "client_2d_interact", "client_2d_interact_stub", "cl
 GODOT_WEIGHTS: dict[str, int] = {
     "client_settings": 1139, "client_far_field": 411, "ac13_clients": 300, "client_2d": 291, "demo_a": 227,
     "shown_parity": 170, "ac15_clients": 128, "client_2d_interact": 89, "client_2d_interact_stub": 31,
-    "client_sit_rule": 13, "client_2d_sit": 40, "client_sit_checks": 15, "client_station": 9, "client_2d_attributes": 8, "item_names": 5,
+    "client_sit_rule": 13, "client_2d_sit": 40, "client_sit_checks": 135, "client_station": 9, "client_2d_attributes": 8, "item_names": 5,
     "client_depiction": 4, "needs_rows_parity": 2,
+    # S34-f: local wall times on an M-series Mac (2026-11-30, pr-s34f ledger session 9) until a night measures
+    # them; client_sit_checks grew from 15 s with S34-f's seat_measure_check (the reference body measured on
+    # five seats in four surroundings)
+    "client_3d_sit_player": 199, "client_3d_sit_observer": 103,
 }
 # SET-b's connected 3D settings tests. They hung on llvmpipe and on WARP (nightly 38919486641: fewer than 12
 # frames in 240 s; ARC-149) and were skipped there. Since ARC-291 every harness launch of the slice passes

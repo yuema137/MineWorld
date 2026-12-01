@@ -870,6 +870,13 @@ msgstr "nothing here can do that"
 msgid "reason.target_unavailable"
 msgstr "not available"
 
+# A reason said for one action where the general wording would mislead (PR S34-f SD-34f-5): `reason.<action>.<code>`.
+msgid "reason.sit.target_unavailable"
+msgstr "that seat is taken"
+
+msgid "reason.sit.too_far_away"
+msgstr "that seat is too far away"
+
 msgid "reason.unavailable"
 msgstr "not possible"
 

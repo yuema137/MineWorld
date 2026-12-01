@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "about": "The lower body's normal ranges of motion, and the shoulder girdle's clavicle elevation (session shoulders), degrees from the clinical zero (extension, adduction, plantarflexion or external rotation negative), that the sitting clips are judged against (PR S34-f I-34f-8, SD-34f-3) and that the 3D client reads to cut a seat for a body (PR S34-f 5.4, coordinator decision (iii), 2026-11-30: a seat is cut for a body only where the played clip, with the fit applied, would exceed hip_flexion's max). The same table as tools/character_pipeline/mwcast/sit_gates.py ROM_DEG and scripts/check_cast.py SIT_ROM_DEG; check_cast CC-13 refuses a difference. No bound here was set or changed after a measurement.",
+  "ranges_deg": {
+    "hip_flexion": {
+      "min": -17.4,
+      "max": 120.0,
+      "source": "flexion 120: AAOS normal values (Greene & Heckman, The Clinical Measurement of Joint Motion, AAOS 1994), read from the AAOS table of Hendriks et al., Plast Reconstr Surg Glob Open 8(6), 2020, SDC1 (CDC's 130.4 is not stricter); extension 17.4: CDC Joint ROM Study (Soucie et al., Haemophilia 17(3):500-507, 2011), men 20-44, stricter than AAOS's 20"
+    },
+    "hip_abduction": {
+      "min": -20.0,
+      "max": 40.0,
+      "source": "AAOS 1994 via Hendriks et al. 2020 SDC1: abduction 40, adduction 20"
+    },
+    "hip_rotation": {
+      "min": -45.0,
+      "max": 45.0,
+      "source": "AAOS, Joint Motion: Method of Measuring and Recording, 1965: internal and external rotation 45 each; read second-hand only, status inconclusive until the primary text is read (PR S34-f 15)"
+    },
+    "knee_flexion": {
+      "min": 0.0,
+      "max": 135.0,
+      "source": "AAOS 1994 via Hendriks et al. 2020 SDC1: extension 0, flexion 135 (CDC's 137.7 and 1.0 are not stricter)"
+    },
+    "ankle_dorsiflexion": {
+      "min": -50.0,
+      "max": 12.7,
+      "source": "plantarflexion 50: AAOS 1994 via Hendriks et al. 2020 SDC1 (CDC's 54.6 is not stricter); dorsiflexion 12.7: CDC Joint ROM Study (Soucie et al. 2011), men 20-44, stricter than AAOS's 20"
+    },
+    "spine_flexion": {
+      "min": -25.0,
+      "max": 80.0,
+      "source": "AAOS 1965: thoracolumbar flexion 80, extension 25; read second-hand only, status inconclusive until the primary text is read (PR S34-f 15)"
+    },
+    "clavicle_elevation": {
+      "min": -5.3,
+      "max": 6.0,
+      "source": "the clavicle's elevation from the body's relaxed standing rest, which is the body's own standing loop (tools/sit_gates.gd records the loop's mean JointAngles.clavicle_elevation per body as clavicle_zero_deg and reads every clavicle row less it; coordinator decision (B) of 2026-12-01, PR S34-f 5.3; PR S34-f 15, session shoulders; bounds by the coordinator's decision of 2026-12-01). Depression -5.3: Hallaceli H, Cimbiz A, Cavlak U, Gunal I, Ranges of scapular elevation and depression in healthy male subjects, Joint Dis Rel Surg 2006;17(2):85-88, Table I, Fig. 1: 907 seated men aged 19-30, active movement, a goniometer along the jugular-notch-to-anterior-acromion line; Table I gives absolute positions: rest R 9.48 +- 4.37 deg / L 10.71 deg, depression R 4.16 +- 4.47 deg / L 5.38 deg; -5.3 deg is the mean maximum active depression relative to relaxed rest, derived by subtraction (not stated in the paper). Elevation 6: Ludewig PM et al., J Bone Joint Surg Am 2009;91(2):378-389: Table I gives a rest of 5.9 +- 1 deg; the text's 'about 6 deg rise' is 'from 11 to 17 deg' in Fig. 5-A, which starts at 11 deg, not at rest, so measured from rest the rise may be larger; the per-angle data is in the online appendix, which has not been read. Also judged on a cut seat's placed seated loop."
+    }
+  }
+}

@@ -11,7 +11,8 @@ stand_lib.glb — the standing idle of the 3D client — is adapted from the 100
   Licence:     Creative Commons Attribution 4.0 International (CC BY 4.0)
                https://creativecommons.org/licenses/by/4.0/
 
-Changes made (by MineWorld, clients/3d-spike/tools/blender/stand_from_bvh.py): the standing part of the take
+Changes made (by MineWorld, clients/3d-spike/tools/blender/stand_from_bvh.py, since 2026-11-28 clip_from_bvh.py with
+clips/stand_lib.json, which rebuilds the same file byte for byte): the standing part of the take
 cut out and looped (13.17 s), the fourth chest joint folded into its neighbours in world space, the joints renamed
 to the client's bone map, the root's horizontal drift removed, the units converted to metres, and the result
 exported as glTF. No warranty is given by the authors; see the licence.

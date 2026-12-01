@@ -130,6 +130,90 @@
         "east": -0.640832,
         "north": -0.006464
       }
+    },
+    {
+      "tags": [
+        "street",
+        "public"
+      ],
+      "point": "street-bench-north.1",
+      "group": "street-bench-north",
+      "prop": "",
+      "seat_height_m": 0.4475,
+      "seat_displacement_m": {
+        "east": -0.0,
+        "north": 0.49
+      }
+    },
+    {
+      "tags": [
+        "street",
+        "public"
+      ],
+      "point": "street-bench-north.2",
+      "group": "street-bench-north",
+      "prop": "",
+      "seat_height_m": 0.4475,
+      "seat_displacement_m": {
+        "east": -0.0,
+        "north": 0.49
+      }
+    },
+    {
+      "tags": [
+        "street",
+        "public"
+      ],
+      "point": "street-bench-north.3",
+      "group": "street-bench-north",
+      "prop": "",
+      "seat_height_m": 0.4475,
+      "seat_displacement_m": {
+        "east": -0.0,
+        "north": 0.49
+      }
+    },
+    {
+      "tags": [
+        "street",
+        "public"
+      ],
+      "point": "street-bench-south.1",
+      "group": "street-bench-south",
+      "prop": "",
+      "seat_height_m": 0.4475,
+      "seat_displacement_m": {
+        "east": -0.0,
+        "north": -0.49
+      }
+    },
+    {
+      "tags": [
+        "street",
+        "public"
+      ],
+      "point": "street-bench-south.2",
+      "group": "street-bench-south",
+      "prop": "",
+      "seat_height_m": 0.4475,
+      "seat_displacement_m": {
+        "east": -0.0,
+        "north": -0.49
+      }
+    },
+    {
+      "tags": [
+        "street",
+        "public"
+      ],
+      "point": "street-bench-south.3",
+      "group": "street-bench-south",
+      "prop": "",
+      "seat_height_m": 0.4475,
+      "seat_displacement_m": {
+        "east": -0.0,
+        "north": -0.49
+      }
     }
   ]
 }

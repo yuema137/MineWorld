@@ -256,8 +256,10 @@ while [ $# -gt 0 ]; do
     --save=*)                              save_dir="${a#--save=}"; continue ;;
     --time-scale=*)                        time_scale="${a#--time-scale=}"; continue ;;
     --geometry)                            args+=("--slice-geometry"); scripted=1; headless=1; continue ;;
-    # S33-f: windowed, since the seat contact skins the bodies' vertices, which a headless run lacks
-    --sit-points)                          args+=("--slice-seat"); scripted=1; continue ;;
+    # S33-f: windowed, since the seat contact skins the bodies' vertices, which a headless run lacks. S34-f:
+    # its no-clipping gate over the played clips judges every drawn frame and refuses an undrawn run, and a window
+    # the OS considers hidden is not drawn, so it keeps its window on top, as --farfield does
+    --sit-points)                          args+=("--slice-seat"); scripted=1; ontop=1; continue ;;
     # SJ C2: seated in the world given, then leave -- headless, world-agnostic, no intent submitted
     --join-check)                          join_check=1; args+=("--slice-join-check"); scripted=1; headless=1
                                            continue ;;
