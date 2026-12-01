@@ -692,8 +692,9 @@ rest fixer turned it (`rest_fixes_deg`).
 - CC-13b: the committed scene's Neck -> Head tilt is CharMorph's (`vitruvian.glb`, 20.7°) within 1.0°, the
   protagonist's accepted rig's own distance from it (20.0°). Read from the inverse bind matrices, so CI needs no
   Godot.
-- A body that is not re-fitted yet is excused by a finding in `neck_reference.json` (`findings`) while its reading
-  stays at the recorded value; a finding whose reading passes is stale and fails.
+- A reading this lane cannot fix is excused by a finding in `neck_reference.json` (`findings`) while it stays at
+  the recorded value; a finding whose reading passes is stale and fails. After the 19-body re-fit, the only findings
+  are six standing neck links outside the band, owed to the shoulder rest-fix lane.
 
 `cast.py ground --write --write-keys neck` records only the neck block, and `--from-judged <out>/judged.json`
 records a finished run without running the probe again.

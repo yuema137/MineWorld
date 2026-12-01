@@ -190,30 +190,30 @@
       "bind_mm": 126.6,
       "rest_mm": 106.6,
       "stand_mm": [
-        110.4,
-        113.1
+        108.3,
+        111.5
       ],
       "stand_ratio": [
-        0.069,
-        0.0707
+        0.0677,
+        0.0697
       ],
       "bind_ratio": 0.0791,
-      "worst_ratio": 0.0707,
+      "worst_ratio": 0.0697,
       "band_ratio": [
         0.0508,
         0.0798
       ],
       "stature_m": 1.6,
       "head_pitch_deg": [
-        0.1,
-        4.4
+        -2.0,
+        2.3
       ],
-      "head_agreement_mm": 3.8,
+      "head_agreement_mm": 3.6,
       "rest_fixes_deg": {
         "Spine": 0.0,
         "Chest": 0.0,
         "UpperChest": 0.0,
-        "Neck": 22.8,
+        "Neck": 20.7,
         "LeftShoulder": 19.1,
         "RightShoulder": 19.0,
         "LeftUpperArm": 53.9,

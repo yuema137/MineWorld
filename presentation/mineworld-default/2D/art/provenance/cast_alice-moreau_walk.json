@@ -38,11 +38,11 @@
     "cycle_m": 1.3547,
     "cell": [
       70,
-      114
+      115
     ],
     "anchor": [
       38,
-      98
+      99
     ],
     "phase0": "the Walk cycle's largest left-foot-forward stride",
     "foot_drift_mm": {
@@ -60,9 +60,9 @@
     "hold_slide_mm": 112.9,
     "source": "the 3D client's own Stand and Walk poses of this export, dumped by cast.py ground --dump-pose",
     "source_file": "alice-moreau.gltf",
-    "source_sha256": "9be42ec2e00fb13f5201b023239c7ec4a8015671789c2e34043e3b6c95f9c001",
-    "source_bin_sha256": "9535b474935d1a7852d1cc3fa4aef9681ce8b238590f563c5db0aac39521af7c",
-    "pose_sha256": "f1d9f351a70a10016691e95612e9fc26ce4469d682b25fb992b0fc927c2c2ba6",
+    "source_sha256": "353fda15e6bbb213edad7a6937f6ec701b109b755f97ca6fd864b26c5c483fb5",
+    "source_bin_sha256": "2167ddb442b20179929eaedcb62c4fcfcc9a7a02db16352a236ababe2c85ef35",
+    "pose_sha256": "4588d40c40be51129b18a1f0f44ec85baa9ff15281954af5b8450ef843248df2",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",

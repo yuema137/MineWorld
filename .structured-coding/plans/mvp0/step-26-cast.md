@@ -1477,10 +1477,13 @@ small new PRs, each mergeable on its own.
   `Stand` clip left his head 18-22 deg chin up and 16-20 mm higher over the shoulders than authored. Fixed at the
   fit (`blender/fit_bind.py`: the neck keeps CharMorph's direction, and the neck and head move as one piece), Wes
   re-fitted (only the Neck joint moved, 35.6 mm; mesh and texture identical), and gated (CC-13, PIPELINE.md §15.3:
-  ANSUR II D20 standing neck link, and the scene's neck tilt against CharMorph's). The other 20 bodies were fitted
-  before the fix: tilts 17.3-29.3 deg, heads -4.6..+11.1 deg from their authored pitch in the Stand loop. Each is
-  recorded as a finding in `neck_reference.json`; re-fitting them is a follow-up batch for the operator to schedule
-  (each re-fit also refreshes its 2D walk sheet). The same measurement shows the rest fixer re-rests both shoulders
+  ANSUR II D20 standing neck link, and the scene's neck tilt against CharMorph's). The other 19 bodies fitted
+  before the fix (tilts 17.3-29.3 deg, heads -4.6..+11.1 deg from their authored pitch in the Stand loop) were
+  re-fitted in the follow-up PR (coordinator ruling 2026-12-01: re-fit all, not a recorded finding): every tilt is
+  now 20.7 deg (Alba Ferreira's 20.3 deg was within the bound and kept), every head -2.9..+4.8 deg, the ground and
+  arm readings unchanged, and each 2D walk sheet re-rendered. Six bodies stay outside the ANSUR band on the standing
+  neck link (Erin Walsh, Felix Okafor, Hana Sato, Ivan Petrov, Nils Aaltonen, Otto Brandt), recorded as findings for
+  the shoulder rest-fix lane: the bind link and the shoulders' re-rest, not the head, decide it. The same measurement shows the rest fixer re-rests both shoulders
   16-23 deg on every body (the shoulder lane's cause of the seated shrug), which shortens the standing neck link of
   most bodies by 10-30 mm against the authored one.
 

@@ -188,32 +188,32 @@
     "measured_by": "tools/character_pipeline/cast.py ground (pose_sheet.gd --ground-only --dump-frames, mwcast/gait.py, Godot 4.7.2-stable (official))",
     "neck": {
       "bind_mm": 143.9,
-      "rest_mm": 111.5,
+      "rest_mm": 112.6,
       "stand_mm": [
-        128.8,
-        129.7
+        127.8,
+        129.1
       ],
       "stand_ratio": [
-        0.0762,
-        0.0767
+        0.0756,
+        0.0764
       ],
       "bind_ratio": 0.0852,
-      "worst_ratio": 0.0767,
+      "worst_ratio": 0.0764,
       "band_ratio": [
         0.0469,
         0.0758
       ],
       "stature_m": 1.69,
       "head_pitch_deg": [
-        2.3,
-        6.6
+        0.4,
+        4.7
       ],
-      "head_agreement_mm": 1.8,
+      "head_agreement_mm": 2.0,
       "rest_fixes_deg": {
         "Spine": 0.0,
         "Chest": 0.0,
         "UpperChest": 0.0,
-        "Neck": 22.5,
+        "Neck": 20.7,
         "LeftShoulder": 16.9,
         "RightShoulder": 17.4,
         "LeftUpperArm": 56.0,
