@@ -429,6 +429,64 @@ fn a_night_sleep_runs_to_the_nights_end_unless_the_policy_says_rested() {
     );
 }
 
+/// The wake spread (operator ruling 2026-11-30; BLS ATUS Table A-3, 2023): with 180 minutes, each
+/// person's night sleep runs to 06:00 plus a seeded offset in 0 … 180 — the same for a person every time
+/// and for one seed, different across people and seeds, spread over the whole window, and independent of
+/// the bedtime offset; the bed band asks exactly that long. 0, the default, wakes everyone at 06:00.
+#[test]
+fn the_wake_offset_spreads_people_over_the_morning_window_by_seed() {
+    let spread = NeedsPolicy {
+        wake_spread_minutes: 180,
+        ..NeedsPolicy::default()
+    };
+    let offsets: Vec<i64> = (0..SEEDS * 4)
+        .map(|observer| spread.wake_offset(7, id(observer)))
+        .collect();
+    assert!(offsets.iter().all(|offset| (0..=180).contains(offset)));
+    assert_eq!(
+        offsets,
+        (0..SEEDS * 4)
+            .map(|observer| spread.wake_offset(7, id(observer)))
+            .collect::<Vec<_>>(),
+        "deterministic"
+    );
+    let (low, high) = (
+        offsets.iter().min().copied().expect("some"),
+        offsets.iter().max().copied().expect("some"),
+    );
+    assert!(
+        low < 20 && high > 160,
+        "spread over the window: {low} … {high}"
+    );
+    let other_seed: Vec<i64> = (0..SEEDS * 4)
+        .map(|observer| spread.wake_offset(8, id(observer)))
+        .collect();
+    assert_ne!(offsets, other_seed, "the seed moves it");
+    // Not the bedtime offset under another name: at equal spreads the two tags give different rolls.
+    let both = NeedsPolicy {
+        bedtime_spread_minutes: 180,
+        ..spread.clone()
+    };
+    let bedtime: Vec<i64> = (0..SEEDS)
+        .map(|observer| {
+            (0..=180)
+                .find(|offset| both.in_night(7, id(observer), 22 * 3_600 + offset * 60))
+                .expect("in bed by 01:00")
+        })
+        .collect();
+    let wake: Vec<i64> = (0..SEEDS)
+        .map(|observer| both.wake_offset(7, id(observer)))
+        .collect();
+    assert_ne!(bedtime, wake, "the wake roll is its own");
+    // Through the bed band: 23:30 → 06:00 is 390 minutes, plus my offset.
+    let mut free = View::at(LATE_EVENING).feeling(0, 700);
+    free.punctual = false;
+    let mine = spread.wake_offset(7, id(ME));
+    let asked = spread.bed(&free.build(), 7, commute()).expect("bed");
+    assert_eq!(i64::from(slept_for(&asked)), 390 + mine, "my offset {mine}");
+    assert!((0..SEEDS).all(|observer| NeedsPolicy::default().wake_offset(7, id(observer)) == 0));
+}
+
 #[test]
 fn the_bedtime_offset_spreads_people_over_the_first_hour_and_wraps_midnight() {
     let policy = NeedsPolicy::default();
@@ -609,9 +667,14 @@ fn the_needs_block_decodes_with_the_step_defaults() {
     let owls = policy(json!({
         "night": { "from": "01:00", "until": "09:00" },
         "eat_from": 1, "tired_from": 1_000, "exhausted_from": 1_000,
-        "bedtime_spread_minutes": 240, "wake_for_commute": false,
+        "bedtime_spread_minutes": 240, "wake_for_commute": false, "wake_spread_minutes": 180,
     }))
     .expect("a town of night owls");
+    assert_eq!(owls.wake_spread_minutes, 180);
+    assert_eq!(
+        decoded.wake_spread_minutes, 0,
+        "the default wakes everyone at night.until"
+    );
     assert_eq!(
         owls.night,
         Night {
@@ -639,6 +702,10 @@ fn the_needs_block_refuses_each_bound_by_name() {
         (
             json!({ "bedtime_spread_minutes": 241 }),
             "'bedtime_spread_minutes' is 0 … 240",
+        ),
+        (
+            json!({ "wake_spread_minutes": 241 }),
+            "'wake_spread_minutes' is 0 … 240",
         ),
         (
             json!({ "night": { "from": "22:00", "until": "22:00" } }),

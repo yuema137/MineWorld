@@ -242,6 +242,10 @@ seats:
   - hana
   - ivan
 
+# Which model decides each seat, and with what parameters (`docs/MODULE_SPEC.md` §4.1, ARC-84): every seat
+# runs `rule`, waking across the morning rather than all at 06:00 (decisions.yaml says why).
+decisions: decisions.yaml
+
 # This world is a town: its station hall and its signature landmark (docs/MODULE_SPEC.md §4.3, ARC-105).
 settlement:
   kind: town
