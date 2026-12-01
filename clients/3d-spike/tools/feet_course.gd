@@ -79,7 +79,7 @@ func _run() -> void:
 	var out: String = _args.get("out", "")
 	if out == "":
 		printerr("feet_course: --out is required")
-		quit(2)
+		await SliceQuit.when_drained(self, 2)
 		return
 	DirAccess.make_dir_recursive_absolute(out)
 	if _args.has("self-test"):
@@ -87,12 +87,12 @@ func _run() -> void:
 		return
 	if not _args.has("bodies"):
 		printerr("feet_course: --bodies is required")
-		quit(2)
+		await SliceQuit.when_drained(self, 2)
 		return
 	var listing: Variant = JSON.parse_string(FileAccess.get_file_as_string(String(_args["bodies"])))
 	if typeof(listing) != TYPE_ARRAY:
 		printerr("feet_course: --bodies is not a JSON array")
-		quit(2)
+		await SliceQuit.when_drained(self, 2)
 		return
 	var seed_n := int(_args.get("seed", "1"))
 	_rng.seed = seed_n
@@ -110,7 +110,7 @@ func _run() -> void:
 		course = _find_kerbs()
 		if (course["stations"] as Array).is_empty():
 			printerr("feet_course: the street has no kerb edge the rays can find")
-			quit(1)
+			await SliceQuit.when_drained(self, 1)
 			return
 	var bodies: Array = []
 	var first := true
@@ -136,7 +136,7 @@ func _run() -> void:
 	f.store_string(JSON.stringify(report, "  "))
 	f.close()
 	print("feet_course: wrote %s" % out.path_join("feet.json"))
-	quit(0)
+	await SliceQuit.when_drained(self, 0)
 
 
 # --- bodies ---------------------------------------------------------------------------------------------------------
@@ -705,4 +705,4 @@ func _self_test(out: String) -> void:
 		print("all feet checks pass")
 	else:
 		print("%d FEET CHECKS FAILED" % _fails.size())
-	quit(0 if _fails.is_empty() else 1)
+	await SliceQuit.when_drained(self, 0 if _fails.is_empty() else 1)

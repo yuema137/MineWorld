@@ -58,14 +58,18 @@ pub(crate) fn asks_view(world: &WorldRead<'_>, seller: EntityId) -> Option<AsksV
     if asks.asks().is_empty() {
         return None;
     }
-    let held = world.component::<Holdings>(seller);
+    // Intact units only: an opened unit is never advertised (`ARC-375`).
     Some(AsksView::of(asks, |item| {
-        held.is_some_and(|held| held.count(item) > 0)
+        mineworld_inventory::intact(world, seller, item) > 0
     }))
 }
 
 /// A holder's wealth (`ARC-114`): its wallet plus count × reference value over the kinds it holds that
 /// have one, saturating; and the units it holds of kinds without one. Computed, never stored.
+///
+/// An opened unit counts at its kind's full reference value (`ARC-375`, accepted): wealth is a
+/// disclosed estimate that no rule or proof reads, and pricing a part-used unit pro rata would put
+/// portion arithmetic into economy for no consumer.
 pub(crate) fn wealth(world: &WorldRead<'_>, holder: EntityId) -> Wealth {
     let (mut amount, mut unvalued) = (balance(world, holder), 0_u64);
     if let Some(held) = world.component::<Holdings>(holder) {

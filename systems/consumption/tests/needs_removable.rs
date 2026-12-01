@@ -1,6 +1,7 @@
 //! AC-Nb-6 (pack-level `AC-2`): flat-and-cafe without `needs` — and without its sections — runs the same
 //! scripted meals and sleeps, and every other pack states the same facts as in the world with it.
 
+#[path = "needs_world/mod.rs"]
 mod support;
 
 use mineworld_contracts::EventEnvelope;

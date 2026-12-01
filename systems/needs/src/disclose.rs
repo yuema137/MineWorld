@@ -1,5 +1,5 @@
 //! The `needs` record: what the holder alone is told about their own needs (SD-Nb-6, `INV-13`; schema 2,
-//! `ARC-370`).
+//! `ARC-370`; schema 3, `ARC-375`: a kind's entry carries `portions` when it is eaten in two or more).
 //!
 //! A disclosed view of owned state, never the stored [`Needs`] raw: the current levels at the
 //! observation's instant, the pack's words for them, whether the person sleeps (as sleep's facts said),
@@ -22,6 +22,7 @@ use crate::component::{Hunger, Needs, Nourishment};
 use crate::food_energy::{BAR_MAXIMUM, Reading, Serving, UNIT};
 use crate::interactions::{HungerModel, NeedsParameters, Restore, parameters, rates};
 use crate::level::{HungerWord, Mode, TirednessWord};
+use crate::portion::portions;
 
 /// The need a food-energy reserve stands for, by the identifier readers already know.
 const RESERVE_REPLACES: &str = "hunger";
@@ -71,6 +72,10 @@ struct Nourishing {
     energy_kcal: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     serving: Option<Serving>,
+    /// How many portions one unit is eaten in, only when two or more (`ARC-375`, schema 3): so a
+    /// reader can say "a loaf feeds 3 meals" without computing it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    portions: Option<u32>,
 }
 
 #[derive(Debug, Serialize)]
@@ -121,7 +126,12 @@ pub(crate) fn disclosed(
     )]
 }
 
-fn nourishing(item: ItemId, nourishment: &Nourishment, capacity: u32) -> Nourishing {
+fn nourishing(
+    world: &WorldRead<'_>,
+    item: ItemId,
+    nourishment: &Nourishment,
+    capacity: u32,
+) -> Nourishing {
     let (energy_kcal, serving) = match nourishment {
         Nourishment::FoodEnergy {
             energy_kcal,
@@ -129,11 +139,13 @@ fn nourishing(item: ItemId, nourishment: &Nourishment, capacity: u32) -> Nourish
         } => (Some(*energy_kcal), Some(serving.clone())),
         Nourishment::Unitless { .. } => (None, None),
     };
+    let portions = portions(world, item).get();
     Nourishing {
         item,
         hunger: nourishment.motivation(capacity),
         energy_kcal,
         serving,
+        portions: (portions >= 2).then_some(portions),
     }
 }
 
@@ -157,7 +169,7 @@ fn view(
                 .filter_map(|held| {
                     world
                         .component::<Nourishment>(held.item().entity_id())
-                        .map(|nourishment| nourishing(held.item(), nourishment, capacity))
+                        .map(|nourishment| nourishing(world, held.item(), nourishment, capacity))
                 })
                 .collect()
         })
@@ -187,7 +199,7 @@ fn view(
             .components::<Nourishment>()
             .filter_map(|(entity, nourishment)| {
                 let item = ItemId::new(entity, EntityType::Item).ok()?;
-                Some(nourishing(item, nourishment, capacity))
+                Some(nourishing(world, item, nourishment, capacity))
             })
             .collect(),
         food_energy: reading.map(|reading| FoodEnergy {

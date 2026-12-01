@@ -696,6 +696,18 @@
                 ],
                 "default": null
               },
+              "opened": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/OpenedLine"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "For my holdings: the unit of this kind I have started eating (one of `count`), which I cannot give,\nput down or sell; left out when none is open (ARC-375)."
+              },
               "reference": {
                 "anyOf": [
                   {
@@ -1270,6 +1282,29 @@
               "unavailable",
               "requirement",
               "complete"
+            ],
+            "type": "object"
+          },
+          "OpenedLine": {
+            "additionalProperties": false,
+            "description": "One unit of this kind I have started: `left` of its `of` portions remain.",
+            "properties": {
+              "left": {
+                "description": "Portions of the opened unit still to eat; it is one of the count.",
+                "maximum": 100000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "of": {
+                "description": "Portions the unit had.",
+                "maximum": 100000,
+                "minimum": 2,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "left",
+              "of"
             ],
             "type": "object"
           },
@@ -2870,6 +2905,18 @@
                 ],
                 "default": null
               },
+              "opened": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/OpenedLine"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "For my holdings: the unit of this kind I have started eating (one of `count`), which I cannot give,\nput down or sell; left out when none is open (ARC-375)."
+              },
               "reference": {
                 "anyOf": [
                   {
@@ -3444,6 +3491,29 @@
               "unavailable",
               "requirement",
               "complete"
+            ],
+            "type": "object"
+          },
+          "OpenedLine": {
+            "additionalProperties": false,
+            "description": "One unit of this kind I have started: `left` of its `of` portions remain.",
+            "properties": {
+              "left": {
+                "description": "Portions of the opened unit still to eat; it is one of the count.",
+                "maximum": 100000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "of": {
+                "description": "Portions the unit had.",
+                "maximum": 100000,
+                "minimum": 2,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "left",
+              "of"
             ],
             "type": "object"
           },
@@ -7660,6 +7730,18 @@
                 ],
                 "default": null
               },
+              "opened": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/OpenedLine"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "For my holdings: the unit of this kind I have started eating (one of `count`), which I cannot give,\nput down or sell; left out when none is open (ARC-375)."
+              },
               "reference": {
                 "anyOf": [
                   {
@@ -8322,6 +8404,29 @@
               "unavailable",
               "requirement",
               "complete"
+            ],
+            "type": "object"
+          },
+          "OpenedLine": {
+            "additionalProperties": false,
+            "description": "One unit of this kind I have started: `left` of its `of` portions remain.",
+            "properties": {
+              "left": {
+                "description": "Portions of the opened unit still to eat; it is one of the count.",
+                "maximum": 100000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "of": {
+                "description": "Portions the unit had.",
+                "maximum": 100000,
+                "minimum": 2,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "left",
+              "of"
             ],
             "type": "object"
           },

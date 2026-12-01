@@ -663,6 +663,7 @@ A count of one kind of item (R-S27c-INFO). Items are never perceived entities, s
 | `count` | integer | yes |  | — |
 | `item` | string | yes | matches `^E[1-9][0-9]{0,8}$` | — |
 | `name` | [`WorldText`](#model-worldtext) or null | no | default `null` | — |
+| `opened` | [`OpenedLine`](#model-openedline) or null | no | default `null` | For my holdings: the unit of this kind I have started eating (one of `count`), which I cannot give, put down or sell; left out when none is open (ARC-375). |
 | `reference` | [`Amount`](#model-amount) or null | no | default `null` | For my holdings: the kind's reference value, when the currency names one; left out otherwise. |
 
 ### Model JobLine
@@ -825,6 +826,15 @@ One affordance of the observation, numbered within its view, in the observation'
 | `sit_point` | string or null | no | matches `^[a-z0-9.-]{1,48}$`; default `null` | For a `sit`: the sit point its payload names, one of `here.sit_points`; left out for every other offer. |
 | `target` | string or null | yes | matches `^E[1-9][0-9]{0,8}$` | — |
 | `unavailable` | [`ReasonLine`](#model-reasonline) or null | yes |  | — |
+
+### Model OpenedLine
+
+One unit of this kind I have started: `left` of its `of` portions remain.
+
+| Field | Type | Required | Bounds and default | Description |
+| --- | --- | --- | --- | --- |
+| `left` | integer | yes | ≥ 1; ≤ 100000 | Portions of the opened unit still to eat; it is one of the count. |
+| `of` | integer | yes | ≥ 2; ≤ 100000 | Portions the unit had. |
 
 ### Model Outcome
 

@@ -132,10 +132,10 @@ hydration/illness, shop hours, sleep advance, controller policy changes, real-LL
   bullet forbids it).
 
 > **Amendment 1A (operator ruling 2026-11-29; design [`pr-fe-d-eat-by-portion.md`](pr-fe-d-eat-by-portion.md),
-> not yet frozen).** Food is eaten by the portion. A kind of `K` kcal has `⌈K / meal_kcal⌉` equal portions
+> frozen 2026-11-29; `ARC-375`).** Food is eaten by the portion. A kind of `K` kcal has `⌈K / meal_kcal⌉` equal portions
 > (`meal_kcal` is base only, default 600). One eat uses one portion, and the unit stays in holdings until its last
 > portion is eaten. It replaces §3.2's "One inventory unit = one whole serving … No fractional inventory" for
-> `K > meal_kcal`. A unit is still the unit that is bought, priced and stocked. Once FE-d is frozen, its §3 is the
+> `K > meal_kcal`. A unit is still the unit that is bought, priced and stocked. FE-d's §3 is the
 > authority for the portion rule. Every other §3 contract here stands.
 
 ### 3.2 Authoring
