@@ -1,0 +1,18 @@
+# Scratch only (#609): the farfield job of ci.yml, unchanged, on fix/609-drain-pipelines-before-quit. Never merged.
+name: scratch-609-farfield
+on: push
+permissions:
+  contents: read
+jobs:
+  farfield:
+    name: farfield
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/godot
+      - uses: ./.github/actions/native
+        with:
+          layer: farfield
