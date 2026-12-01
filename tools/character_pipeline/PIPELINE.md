@@ -656,6 +656,48 @@ manifest `stance` block): the operator rejected hand-tuned pose numbers and sear
   missing palm or reach measurement. A miss fails the build. CC-10 judges the rest and stand arm depths (§15.1).
 - Arms the protagonist's grip holds are recorded but not gated.
 
+### 15.3 The neck (`ground.neck`, CC-13)
+
+The operator reported a man in orange whose neck looked too long (2026-11-30): Wes Calloway. His mesh is right; the
+client lifted his head. Godot's rest fixer (`fix_silhouette`, threshold 15°, every cast import) straightens any bone
+more than 15° off the profile's reference pose, and the profile's neck is vertical. The fit had tilted his Neck ->
+Head bone 39.2° forward: the midspan step moved the head joint alone into the head's section (his spine joints sit in
+the backpack's depth), so the rest fixer turned the head back by that much, and the `Stand` clip, whose neck leans
+about 18° forward of the profile's, left it 18–22° chin up and 16–20 mm higher over the shoulders than authored.
+
+**The fit (stage 7, `blender/fit_bind.py`).** The Neck -> Head bone keeps CharMorph's direction, not its 31 mm depth
+offset: the landmark map stretches the neck's height per body, and a fixed offset over a shorter neck tilts it further.
+In the midspan step the neck and the head move as one piece (the shift the head needs, or failing that the neck's), and
+both must then lie inside their sections, or the stage stops and asks for a landmark override. A re-fit changes only
+the Neck and Head joints and the weights the bind derives from them; the mesh and the texture are unchanged.
+
+**The measurement (`mwcast/neck.py`, run by `cast.py ground` on every body's dump).** ANSUR II's D20 *Neck Link*
+(cervicale to tragion, vertical) cannot be read off a clothed, haired mesh, so its landmarks are carried from ones the
+pipeline fits, by ANSUR II's mean offsets scaled by stature (`neck_reference.json`, every value with its table):
+
+| Landmark | From | ANSUR II offset (female / male, mm) |
+| --- | --- | --- |
+| tragion | the G-4 eye line, rigid with the head | Eye Height − Tragion Height: 17.5 / 17.3 below |
+| cervicale | the shoulder joints (the fit's shoulder picks) | Cervicale Height − Acromial Height: 60.6 / 76.6 above |
+
+The bind link is read on the glTF; the standing link on every full `Stand` frame. The rest frame is the bind placed
+and re-rested, so the tragion goes bind -> rest by the trunk's joint origins and the turn of the Neck -> Head bone,
+and the rest frame's own head vertices confirm it (`head_agreement_mm`, 0–4 mm on all 22 bodies). The block also
+records the head's pitch from its authored pose in the trunk's frame (+ is chin up) and, per bone, how far Godot's
+rest fixer turned it (`rest_fixes_deg`).
+
+**The gate (CC-13, `scripts/cast_neck_check.py`, run by `scripts/check_cast.py`).**
+- CC-13a: the standing link's ratio to stature lies within ANSUR II D20's mean ± 2 SD over the mean stature of the
+  body's sex (female 0.0508–0.0798, male 0.0469–0.0758), recomputed from `neck_reference.json`.
+- CC-13b: the committed scene's Neck -> Head tilt is CharMorph's (`vitruvian.glb`, 20.7°) within 1.0°, the
+  protagonist's accepted rig's own distance from it (20.0°). Read from the inverse bind matrices, so CI needs no
+  Godot.
+- A body that is not re-fitted yet is excused by a finding in `neck_reference.json` (`findings`) while its reading
+  stays at the recorded value; a finding whose reading passes is stale and fails.
+
+`cast.py ground --write --write-keys neck` records only the neck block, and `--from-judged <out>/judged.json`
+records a finished run without running the probe again.
+
 ## 16. Route B and the garment pipeline (S32-p)
 
 Status: S32-p, 2026-10-18. Authority: `.structured-coding/plans/mvp0/pr-s32p-wardrobe-pilot.md` (frozen design, live

@@ -34,8 +34,9 @@ TEMPLATE = (
     / "vitruvian"
     / "vitruvian.glb"
 )
-# The fit copies CharMorph's neck direction exactly (fit_bind.py); this only absorbs the export's float rounding.
-TILT_TOL_DEG = 0.5
+# The fit copies CharMorph's neck direction (fit_bind.py); the protagonist's accepted rig (D+, `meshy_d.glb`) is
+# 0.7 deg off it, so the bound admits that much and no more.
+TILT_TOL_DEG = 1.0
 SLACK = {"neck.tilt_deg": 0.1, "neck.stand_ratio": 0.0005}
 
 

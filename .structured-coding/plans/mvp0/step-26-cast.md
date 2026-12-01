@@ -1470,6 +1470,20 @@ small new PRs, each mergeable on its own.
   `cast.py ground --write` and `walk-sheets --write`. Never paint weights by hand. Acceptance: no fold on
   `P-9_hand-left` or `P-9_hand-right` for every body of the default pack, and G-9w unchanged.
 
+- **F-S26-13** (2026-12-01, the neck lane; operator report 2026-11-30 "a man in orange clothes has a neck that's
+  too long") **Godot's rest fixer lifts and tips back any neck the fit tilted past CharMorph's.** Wes Calloway's
+  Neck -> Head bone was fitted 39.2 deg forward (the midspan step moved the head joint alone; his spine joints sit in
+  the backpack's depth). `fix_silhouette` (threshold 15 deg, every cast import) re-rests it vertical, and the
+  `Stand` clip left his head 18-22 deg chin up and 16-20 mm higher over the shoulders than authored. Fixed at the
+  fit (`blender/fit_bind.py`: the neck keeps CharMorph's direction, and the neck and head move as one piece), Wes
+  re-fitted (only the Neck joint moved, 35.6 mm; mesh and texture identical), and gated (CC-13, PIPELINE.md §15.3:
+  ANSUR II D20 standing neck link, and the scene's neck tilt against CharMorph's). The other 20 bodies were fitted
+  before the fix: tilts 17.3-29.3 deg, heads -4.6..+11.1 deg from their authored pitch in the Stand loop. Each is
+  recorded as a finding in `neck_reference.json`; re-fitting them is a follow-up batch for the operator to schedule
+  (each re-fit also refreshes its 2D walk sheet). The same measurement shows the rest fixer re-rests both shoulders
+  16-23 deg on every body (the shoulder lane's cause of the seated shrug), which shortens the standing neck link of
+  most bodies by 10-30 mm against the authored one.
+
 ## 15. Records and edits (ids assigned 2026-10-14; all ten used)
 
 | Placeholder | Content | Written by |
