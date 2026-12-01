@@ -96,7 +96,7 @@ func _market() -> void:
 	get_tree().create_timer(RUN_LIMIT_S).timeout.connect(func() -> void:
 		print("[FAIL] the run took longer than %d s" % RUN_LIMIT_S)
 		print("market complete: FAIL")
-		get_tree().quit(1))
+		await SliceQuit.when_drained(get_tree(), 1))
 	var link := slice.link
 	var menu := slice.offer_menu
 	if link == null or menu == null:

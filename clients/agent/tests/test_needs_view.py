@@ -18,6 +18,7 @@ from mineworld_sdk import offers
 from mineworld_sdk.reconnect import NotConnected
 from mineworld_sdk.wire.contract import ActionRequest, Observation
 from mineworld_sdk.wire.frames import Invite
+from mineworld_sdk.wire.ids import EntityId
 from recorded import NAMES, component, decoded, entity, observation
 from support import run
 
@@ -226,5 +227,54 @@ def test_a_malformed_reserve_reads_as_nothing(broken: Raw) -> None:
 
 
 def test_an_unknown_needs_schema_is_not_read() -> None:
-    rendered, _ = rendered_of(_with_needs_record(3, RESERVE))
+    rendered, _ = rendered_of(_with_needs_record(4, RESERVE))
     assert rendered.me.needs is None
+
+
+def test_a_schema_3_record_reads_as_schema_2() -> None:
+    """Schema 3 (ARC-375) is schema 2 plus `portions` on a kind's entry."""
+    rendered, _ = rendered_of(_with_needs_record(3, RESERVE))
+    assert rendered.me.needs is not None and rendered.me.needs.food_energy is not None
+
+
+def _with_opened(opened: Any) -> Raw:  # noqa: ANN401 (a pack's raw JSON)
+    """market-town-night with an `opened-units` record (ARC-375) beside the observer's holdings."""
+    value = needs_raw("market-town-night")
+    me = entity(value, value["observer"])
+    me["components"].append(
+        {
+            "component_type": "opened-units",
+            "entity": value["observer"],
+            "payload": {"opened": opened},
+            "schema_version": 1,
+        }
+    )
+    return value
+
+
+APPLE = {"entity": "19", "entity_type": "item"}
+
+
+def test_a_started_food_shows_its_portions_left_beside_its_count() -> None:
+    rendered, refs = rendered_of(_with_opened([{"item": APPLE, "left": 2, "of": 3}]))
+    held = {line.item: line for line in rendered.me.holdings}
+    apple = held[refs.ref(EntityId("19"))]
+    assert apple.count == 1, "the opened unit is one of the count"
+    assert apple.opened is not None and (apple.opened.left, apple.opened.of) == (2, 3)
+    assert all(line.opened is None for line in held.values() if line is not apple)
+
+
+@pytest.mark.parametrize(
+    "opened",
+    [
+        [{"item": APPLE, "left": 3, "of": 3}],
+        [{"item": APPLE, "left": 0, "of": 3}],
+        [{"item": APPLE, "left": True, "of": 3}],
+        [{"item": APPLE, "left": 1, "of": 100_001}],
+        "not a list",
+    ],
+)
+def test_a_malformed_opened_record_adds_nothing_and_changes_no_count(opened: Any) -> None:  # noqa: ANN401
+    plain, _ = rendered_of(needs_raw("market-town-night"))
+    rendered, _ = rendered_of(_with_opened(opened))
+    assert rendered.me.holdings == plain.me.holdings

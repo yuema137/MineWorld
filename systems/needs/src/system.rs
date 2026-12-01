@@ -4,7 +4,7 @@ use mineworld_contracts::{
     Causation, ComponentRecord, EntityId, Event, EventEnvelope, EventTypeId, Rejection,
     RejectionCode, SystemId, WorldTime,
 };
-use mineworld_inventory::ItemsConsumed;
+use mineworld_inventory::{ItemsConsumed, PortionUsed};
 use mineworld_kernel::{
     Declarations, Emission, KernelError, System, SystemDeclaration, SystemIdentity, SystemVersion,
     WorldRead, WorldView,
@@ -22,6 +22,7 @@ use crate::event::{NeedsAssigned, NourishmentAssigned, StartingHunger};
 use crate::food_energy::Reserve;
 use crate::interactions::{HungerModel, base_parameters, parameters, rates};
 use crate::level::{Level, Mode};
+use crate::portion::portion_fed;
 
 /// An authored form of the other hunger model than the world's (`ARC-370`).
 pub const MODEL_MISMATCH: RejectionCode = RejectionCode::from_static("needs-model-mismatch");
@@ -29,6 +30,10 @@ pub const MODEL_MISMATCH: RejectionCode = RejectionCode::from_static("needs-mode
 /// An initial reserve above the person's daily use, which is the reserve's capacity (`ARC-370`).
 pub const INITIAL_ENERGY_OUT_OF_RANGE: RejectionCode =
     RejectionCode::from_static("needs-initial-energy-out-of-range");
+
+/// A `portion-used` this pack cannot fold: its `of` is not how this world divides the kind (`ARC-375`).
+pub const PORTION_COUNT_DIFFERS: RejectionCode =
+    RejectionCode::from_static("needs-portion-count-differs");
 
 /// Hunger and tiredness.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -48,8 +53,9 @@ impl SystemPack for NeedsSystem {
 }
 
 impl System for NeedsSystem {
-    /// 2 since food energy (`ARC-370`): every component and fact of this pack changed shape.
-    const VERSION: SystemVersion = SystemVersion::new(2);
+    /// 2 since food energy (`ARC-370`): every component and fact of this pack changed shape. 3 since food
+    /// is eaten by the portion (`ARC-375`): `meal_kcal`, and inventory's `portion-used` heard.
+    const VERSION: SystemVersion = SystemVersion::new(3);
 
     /// Depends on nothing in the registry: it hears inventory's `items-consumed` and sleep's
     /// `fell-asleep` and `woke` through their published types (`ARC-28`). No Process: decay is lazy.
@@ -63,6 +69,7 @@ impl System for NeedsSystem {
                 .subscribing_to::<NeedsAssigned>()
                 .subscribing_to::<NourishmentAssigned>()
                 .subscribing_to::<ItemsConsumed>()
+                .subscribing_to::<PortionUsed>()
                 .subscribing_to::<FellAsleep>()
                 .subscribing_to::<Woke>(),
         )
@@ -84,6 +91,9 @@ impl System for NeedsSystem {
     /// - `items-consumed` by a person with needs, when `eating` restores hunger: a unitless person's
     ///   hunger falls by the kind's `hunger` × count; a reserve rises by its `energy_kcal` × count,
     ///   capped. A kind with none, or with 0, writes nothing;
+    /// - `portion-used` (`ARC-375`) by a food-energy person: the reserve rises by portion `j = of −
+    ///   left`'s kcal, capped; an `of` that is not the kind's portion count is refused
+    ///   ([`PORTION_COUNT_DIFFERS`]);
     /// - `fell-asleep` and `woke` bring the needs to the instant and turn their mode.
     ///
     /// A fact about anybody without [`Needs`] writes nothing. States nothing.
@@ -111,6 +121,11 @@ impl System for NeedsSystem {
             let consumed: ItemsConsumed = codec::event_payload(event.payload())?;
             if let Some(needs) = fed(&world.read(), &consumed, at)? {
                 world.insert(consumed.holder(), needs)?;
+            }
+        } else if *kind == PortionUsed::EVENT_TYPE {
+            let used: PortionUsed = codec::event_payload(event.payload())?;
+            if let Some(needs) = fed_portion(&world.read(), &used, at)? {
+                world.insert(used.holder(), needs)?;
             }
         } else if *kind == FellAsleep::EVENT_TYPE {
             let fell: FellAsleep = codec::event_payload(event.payload())?;
@@ -271,6 +286,41 @@ fn fed(
         }
         _ => Ok(None),
     }
+}
+
+/// The holder's needs after one portion (`ARC-375`), or [`None`] when it changes nothing: no needs,
+/// eating does not restore hunger, the holder is not food-energy, or the portion is 0 kcal. A
+/// `portion-used` whose `of` is not the kind's portion count cannot be folded: refused
+/// [`PORTION_COUNT_DIFFERS`] — a stater's bug, since `meal_kcal` and every kind's kcal are fixed at
+/// genesis.
+fn fed_portion(
+    read: &WorldRead<'_>,
+    used: &PortionUsed,
+    at: WorldTime,
+) -> Result<Option<Needs>, KernelError> {
+    let kcal = portion_fed(read, used).ok_or_else(|| {
+        refused(
+            &PortionUsed::EVENT_TYPE,
+            PORTION_COUNT_DIFFERS,
+            format!(
+                "a portion of a unit divided into {} with {} left, not how this world divides the kind",
+                used.of().get(),
+                used.left()
+            ),
+        )
+    })?;
+    let holder = used.holder();
+    let Some(needs) = read.component::<Needs>(holder) else {
+        return Ok(None);
+    };
+    let found = parameters(read, holder);
+    if !found.restore.eating() || kcal == 0 || !matches!(needs.hunger(), Hunger::FoodEnergy(_)) {
+        return Ok(None);
+    }
+    needs
+        .energized(kcal, 1, at, found.energy_kcal_per_day)
+        .map(Some)
+        .ok_or_else(|| backward(&PortionUsed::EVENT_TYPE))
 }
 
 /// A fact earlier than the reserve it would change: world time never runs backwards, so this is a bug.

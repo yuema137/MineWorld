@@ -101,7 +101,7 @@ func _init() -> void:
 		% [got.x, got.y, got.z, TARGET.x, TARGET.y, TARGET.z, best_err * 1000.0])
 	var hand_err := got.distance_to(TARGET)
 	print("RESULT ", "ok" if hand_err <= TOL else "TOO FAR")
-	quit(0 if hand_err <= TOL else 1)
+	await SliceQuit.when_drained(self, 0 if hand_err <= TOL else 1)
 
 
 func _wrap(d: float) -> float:

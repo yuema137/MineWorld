@@ -1470,6 +1470,28 @@ small new PRs, each mergeable on its own.
   `cast.py ground --write` and `walk-sheets --write`. Never paint weights by hand. Acceptance: no fold on
   `P-9_hand-left` or `P-9_hand-right` for every body of the default pack, and G-9w unchanged.
 
+- **F-S26-13** (2026-12-01, the neck lane; operator report 2026-11-30 "a man in orange clothes has a neck that's
+  too long") **Godot's rest fixer lifts and tips back any neck the fit tilted past CharMorph's.** Wes Calloway's
+  Neck -> Head bone was fitted 39.2 deg forward (the midspan step moved the head joint alone; his spine joints sit in
+  the backpack's depth). `fix_silhouette` (threshold 15 deg, every cast import) re-rests it vertical, and the
+  `Stand` clip left his head 18-22 deg chin up and 16-20 mm higher over the shoulders than authored. Fixed at the
+  fit (`blender/fit_bind.py`: the neck keeps CharMorph's direction, and the neck and head move as one piece), Wes
+  re-fitted (only the Neck joint moved, 35.6 mm; mesh and texture identical), and gated (CC-13, PIPELINE.md §15.3:
+  ANSUR II D20 standing neck link, and the scene's neck tilt against CharMorph's). The other 20 bodies were fitted
+  before the fix: tilts 17.3-29.3 deg, heads -4.6..+11.1 deg from their authored pitch in the Stand loop. Each is
+  recorded as a finding in `neck_reference.json`; re-fitting them is a follow-up batch for the operator to schedule
+  (each re-fit also refreshes its 2D walk sheet). The same measurement shows the rest fixer re-rests both shoulders
+  16-23 deg on most bodies (the shoulder lane's cause of the seated shrug).
+- **F-S26-14** (2026-12-01, the neck lane; follow-up candidate, not started) **Standing neck links outside ANSUR II
+  D20 whose bind link is already out of band; cause not established.** After the neck fix, some bodies' standing neck
+  link (CC-13a, PIPELINE.md §15.3) stays outside the band because the bind link, measured on the authored body by the
+  same estimator, is already out of it (`neck_reference.json` findings: their names and readings). Eight of the eleven
+  men sit above +2 SD, which looks as much like a bias of the estimator (the cervicale carried from the shoulder picks
+  by ANSUR's mean offset) as like the assets (red-team review of #662, 2026-12-01). Next: validate the estimator on two
+  or three bodies against the mesh's own C7 and tragion vertices, scale the acromion rise by stature if that holds up,
+  and run check_cast in one CI job with Git LFS so the real-bytes re-read runs in CI. Only if the assets are shown to
+  be the cause is regenerating or re-fitting them an operator decision (it may need paid generation, US$100 cap).
+
 ## 15. Records and edits (ids assigned 2026-10-14; all ten used)
 
 | Placeholder | Content | Written by |

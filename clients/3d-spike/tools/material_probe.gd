@@ -43,7 +43,7 @@ func _init() -> void:
 			cfg.get_value("params", "compress/mode", "<default>"),
 			cfg.get_value("params", "compress/normal_map", "<default>"),
 			cfg.get_value("params", "flags/srgb", "<default>")])
-	quit()
+	await SliceQuit.when_drained(self, 0)
 
 func _t(t: Variant) -> String:
 	if t == null:
