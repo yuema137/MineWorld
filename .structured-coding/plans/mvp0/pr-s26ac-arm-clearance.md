@@ -1,7 +1,7 @@
 # PR S26-ac — standing arms that clear the body core, then one relaxed hand for every body
 
-**Lifecycle:** DRAFT, revision 3 (2026-11-30). Revisions 2 and 3 answer red-team review
-`_reviews/658-20261130.md` (FREEZE-AFTER-FIXES): H1, H2, M1–M3, L1–L3, then R2-H1 and R2-M1, listed in §9. Not frozen; implementation
+**Lifecycle:** DRAFT, revision 4 (2026-12-01). Revisions 2–4 answer red-team review
+`_reviews/658-20261130.md` (FREEZE-AFTER-FIXES): H1, H2, M1–M3, L1–L3, then R2-H1, R2-M1 and R3 (the wrist search), listed in §9. Not frozen; implementation
 needs the operator's freeze.
 **Ruling:** on 2026-11-30 the operator chose option A ("都按你的推荐"), relayed by the coordinator. Re-solve the
 standing arm clearance from the body's measured surface with the existing contact gates, so the hand and the arm clear
@@ -78,7 +78,7 @@ millimetres. The arm pose is the interpenetration.
 | O-3 | **Python push-out on the dump, then key** (extend) | `contact.closest` and S36-P3's winding-number push-out (`5731ed35`) compute, per stand frame, the minimal arm displacement out of the core shell. The result is keyed as per-body curves. | The gate's instrument is the solver. | Per-body keyed data over one recorded loop; a new clip or body needs a re-run. Closest in spirit to the rejected search. |
 | O-4 | **Physics collision solver** (Jolt via Godot, MuJoCo) | Colliders on arm and body, solved each frame. | General contact. | Stiffness and damping are exactly the hand-tuned numbers the rules forbid. Bone-attached bodies fight the AnimationTree. |
 | O-5 | **Change the recording** | A different idle with arms clear of the body. | No code. | `DEP-146` read the open licences: 100STYLE is the only CC BY idle. Another performer still crosses a broad body. |
-| O-6 | **Static per-body shoulder offset** (L3) | Per body, the measured shoulder abduction that clears the body at its worst frame (the §4.3.1 root-find on the fields at the worst frame, not a search over authored limits), applied as `rest_relative` like the grip. | No runtime cost; nothing searched. | One angle for the whole loop. Taken at the worst frame (the weight shift), it holds the arm out on every other frame. Taken anywhere else, it fails the worst frame. AC-5 (the idle drives) fails by construction. Kept as the fallback only if AC-9 fails. |
+| O-6 | **Static per-body shoulder offset** (L3) | Per body, the measured shoulder abduction that clears the body at its worst frame (the §4.3.1 measured search on the fields at the worst frame, not a search over authored limits), applied as `rest_relative` like the grip. | No runtime cost; nothing searched. | One angle for the whole loop. Taken at the worst frame (the weight shift), it holds the arm out on every other frame. Taken anywhere else, it fails the worst frame. AC-5 (the idle drives) fails by construction. Kept as the fallback only if AC-9 fails. |
 
 Read and rejected: FinalIK and Unity Animation Rigging (other engines); `ikpy` (offline chains, no mesh contact);
 SMPL penetration losses (non-commercial licence, as in `DEP-146`).
@@ -147,10 +147,12 @@ Two terms, in order, per arm:
    - θ is the smallest abduction along the arc (`UpperArm` rotated outward about the body's forward axis, through
      the shoulder joint) at which **every** `upper_arm` and `sleeve` query point's sampled trunk-field distance is
      ≥ c (5 mm).
-   - It is a monotone 1-D root-find on measured data: bracket [0, the remaining AAOS abduction range], then
-     bisection to 0.1°. It is not a search over authored limits.
+   - It is a 1-D search on measured data, not assumed monotone (revision 4): a coarse scan of [0, the remaining
+     AAOS abduction range] in 2° steps, then bisection to 0.1° inside the first scanned interval that clears. 2° moves
+     a point about 0.25 m from the shoulder (the distal upper arm and sleeve) by about 9 mm, one field cell. It is not
+     a search over authored limits.
    - Revision 1's closed form, θ = asin((d+c)/r), was exact only for a vertical arm, a purely lateral normal and one
-     inside point. The root-find handles all four cases red team listed:
+     inside point. The search handles all four cases red team listed:
      - a normal with little lateral component;
      - a non-vertical hanging angle;
      - (d+c)/r > 1 near the shoulder;
@@ -160,9 +162,20 @@ Two terms, in order, per arm:
      forced to the range limit.
    - It is applied as a rest-relative additive rotation after `Posture`. Abduction only: no forward swing, no twist.
 2. **Lateral wrist target (forearm and hand out of the thigh; M1).**
-   - For the deepest `hand` or `sleeve` query point inside a thigh field, the push vector is the field gradient
-     projected onto the body's lateral axis (left or right in the body frame, outward), with its magnitude set to
-     clear by c.
+   - The wrist target moves along the body's lateral axis only (left or right in the body frame, outward). Its
+     offset s is the smallest at which **every** `hand` and `sleeve` query point's sampled thigh-field distance is
+     ≥ c (5 mm). This is the same measured search as step 1 (revision 4, red team R3).
+   - **Why not the gradient.** Revision 3 used the field gradient. Inside the ±60 mm band's clamp, the gradient is
+     zero and the push direction is undefined, yet hands sit up to 95.8 mm deep (Bob). The search reads only
+     distances, and a clamped reading of −60 mm is still correctly "not clear".
+   - **Search.**
+     - Monotonicity is not guaranteed: a hand can leave one thigh face and meet the hip's flare further out. So the
+       search first scans the bracket coarsely in 10 mm steps, the field's cell.
+     - The bracket runs from 0 to the largest offset whose `TwoBoneIK3D` solution keeps shoulder abduction and elbow
+       flexion inside the CC-11 AAOS ranges.
+     - Bisection to 1 mm then runs only inside the first scanned interval where every point clears.
+   - If no scanned offset clears inside the cap, the frame keeps s = 0, is reported `unreached`, and is never pushed
+     to the cap.
    - **Forward and vertical components are 0.** The hand never moves forward, backward or up to clear (lesson 4).
    - `TwoBoneIK3D` solves `UpperArm`/`LowerArm`, with the elbow pole from the post-abduction elbow. The hand keeps
      its clip rotation relative to the forearm.
@@ -317,7 +330,7 @@ the sheets carry the cleared arms and the relaxed hand.
 
 | Finding | Resolution |
 | --- | --- |
-| H1 `limb_mm` unreachable | Covered, not scoped out: a trunk field (§4.1), `upper_arm`/`sleeve` queries (§4.2), a shoulder-abduction term, the measured root-find of §4.3.1 (revision 3). AC-1 gates both readings. |
+| H1 `limb_mm` unreachable | Covered, not scoped out: a trunk field (§4.1), `upper_arm`/`sleeve` queries (§4.2), a shoulder-abduction term, the measured search of §4.3.1 (revisions 3–4). AC-1 gates both readings. |
 | H2 AC-5 premise false | Vera's right arm fails (14.5 mm hand, 49.5 mm sleeve), and every body has a finding. AC-5 is now judged on already-clear frames plus a measured planted abduction (§6 AC-5). |
 | M1 direction | Lateral only. Forward, backward and vertical components are 0 (§4.3.2). AC-2 adds a per-frame forward displacement ≤ 1 mm. |
 | M2 distance and statefulness | No stand-down by default; the gate forces the modifier on; two continuous loops including the wrap; the fallback stand-down is an explicit operator trade-off (§4.5). |
@@ -325,5 +338,6 @@ the sheets carry the cleared arms and the relaxed hand.
 | L1 AC-6 count | Reproduces all 22 pre-PR findings within 0.1 mm. |
 | L2 AC-7 instrument | Threshold, a planted-crossing self-test, every body's `P-9`. |
 | L3 static offset | Listed as O-6 and rejected (one angle cannot follow the weight shift); kept as the AC-9 fallback. |
-| R2-H1 abduction formula | Replaced by the measured 1-D root-find on the field over all query points, capped by AAOS, `unreached` otherwise (§4.3.1). Trunk re-check after the wrist IK (§4.3.3). Armpit risk and its stop rule (§7). |
+| R2-H1 abduction formula | Replaced by the measured 1-D search (coarse scan, then bisection) on the field over all query points, capped by AAOS, `unreached` otherwise (§4.3.1). Trunk re-check after the wrist IK (§4.3.3). Armpit risk and its stop rule (§7). |
 | R2-M1 size and budget | Arithmetic corrected and measured on Bob and Alba (§4.1). 10 mm cells, ±60 mm band and delta encoding are the default: ≈ 0.094 MB per body, ≈ 2.1 MB for 22. Godot `ImageTexture3D` R8 `.res` storage. AC-10 capped at 3 MB. Base re-measured at C1. |
+| R3 wrist push undefined in the band | The gradient push is replaced by the same measured search as the shoulder: the smallest lateral offset at which every `hand`/`sleeve` point clears by 5 mm, a 10 mm coarse scan before bisection (not assumed monotone), capped where the IK leaves the AAOS ranges, `unreached` otherwise (§4.3.2). The shoulder search also scans first (2° steps). The band and AC-10 are unchanged. |
