@@ -87,7 +87,7 @@ static func furnishing(parent: Node3D, piece: String, size: Vector2, height: flo
 				return bench_row(parent, size.x, size.y, height, style)
 			var lay := bench_layout(size.x, sitters, bench_zones(height))
 			return bench_row(parent, size.x, size.y, height, style, lay["standards"], lay["arms"], lay["setback"],
-				lay["fronts"])
+				lay["fronts"], lay["posts"])
 		"kiosk":
 			return kiosk(parent, size, height, style)
 	return null
@@ -103,9 +103,13 @@ static func furnishing(parent: Node3D, piece: String, size: Vector2, height: flo
 ## standard does.
 ## `setback` moves the back and its posts that much further back (metres; [method bench_layout]: behind the sitters'
 ## measured trunk), and `fronts` (standard x -> metres forward of the seat's middle) ends a standard's iron leg there
-## instead of under the seat's front ([method bench_layout]: clear of the sitters' measured legs).
+## instead of under the seat's front ([method bench_layout]: clear of the sitters' measured legs). `posts`, when given,
+## lists the standards (x) that carry a back post ([method bench_layout]: where the sitters' hands do not go behind
+## the back); otherwise the armrest standards do. A back post is an iron upright from the floor to the top slat, in
+## the slats' own plane and lean ([method bench_post_span]), so the back stands on it.
 static func bench_row(parent: Node3D, length: float, depth: float, seat_h: float, style: Dictionary,
-		standards: Array = [], armrests: Variant = null, setback := 0.0, fronts: Dictionary = {}) -> Node3D:
+		standards: Array = [], armrests: Variant = null, setback := 0.0, fronts: Dictionary = {},
+		posts: Variant = null) -> Node3D:
 	var n := _root(parent, "bench_row")
 	var seat_z := -depth * 0.5 + SEAT_DEPTH * 0.5 + 0.02
 	for k in 3:
@@ -122,18 +126,25 @@ static func bench_row(parent: Node3D, length: float, depth: float, seat_h: float
 		for i in count:
 			xs.append(-length * 0.5 + END_INSET + (length - 2.0 * END_INSET) * float(i) / float(count - 1))
 	var arms: Array = xs if armrests == null else armrests
+	var uprights: Array = arms if posts == null else posts
 	var leg := bench_leg_span()
+	# the back post: the slats' centre line (z = back_z at the first slat, leaning back BACK_LEAN per BACK_PITCH)
+	# carried from the floor to the top slat's top, the slats' own thickness deep
+	var lean := atan(BACK_LEAN / BACK_PITCH)
+	var y0 := seat_h + BACK_FIRST
+	var top := y0 + 2.0 * BACK_PITCH + BACK_SLAT.x * 0.5
 	for x in xs:
 		var front := clampf(float(fronts.get(x, leg.y)), leg.x, leg.y)
 		# the piece's front is -Z: forward of the seat's middle by f is z = seat_z - f; no room, no leg
 		if front > leg.x:
 			Build.box(n, Vector3(x, (seat_h - 0.04) * 0.5, seat_z - (front + leg.x) * 0.5),
 				Vector3(STANDARD_W, seat_h - 0.04, front - leg.x), style["metal"])
-		if not arms.has(x):
-			continue
-		Build.box(n, Vector3(x, seat_h + BACK_RISE * 0.5, back_z), Vector3(STANDARD_W, BACK_RISE + 0.04, STANDARD_W),
-			style["metal"])
-		Build.box(n, Vector3(x, seat_h + 0.22, seat_z), Vector3(ARMREST_W, 0.04, SEAT_DEPTH), style["metal"])
+		if uprights.has(x):
+			var post := Build.box(n, Vector3.ZERO, Vector3(STANDARD_W, top / cos(lean), BACK_SLAT.y), style["metal"])
+			post.transform = Transform3D(Basis(Vector3.RIGHT, lean),
+				Vector3(x, top * 0.5, back_z + (top * 0.5 - y0) * tan(lean)))
+		if arms.has(x):
+			Build.box(n, Vector3(x, seat_h + 0.22, seat_z), Vector3(ARMREST_W, 0.04, SEAT_DEPTH), style["metal"])
 	n.set_meta("seat_h", seat_h)
 	return n
 
@@ -147,6 +158,16 @@ static func bench_leg_span() -> Vector2:
 
 static func bench_arm_span() -> Vector2:
 	return Vector2(-(SEAT_DEPTH * 0.5 + 0.03 + STANDARD_W * 0.5), SEAT_DEPTH * 0.5)
+
+
+## Where a back post stands front to back above the seat, for a back set back `setback` ([method bench_row]'s own
+## geometry): metres forward of the seat's middle (negative: behind it), from its rear face at the top slat's top to
+## its front face at the seat. It is in the slats' plane, so its front face is never ahead of theirs.
+static func bench_post_span(setback: float) -> Vector2:
+	var tilt := BACK_LEAN / BACK_PITCH
+	var behind := SEAT_DEPTH * 0.5 + BACK_GAP + setback
+	return Vector2(-(behind + BACK_SLAT.y * 0.5 + (2.0 * BACK_PITCH + BACK_SLAT.x * 0.5) * tilt),
+		-(behind - BACK_SLAT.y * 0.5 - BACK_FIRST * tilt))
 
 
 ## Where the recorded sitting clips put the hands and the feet round a seat `seat_h` high (`sit_zones.json`, the
@@ -171,6 +192,7 @@ static func bench_zones(seat_h: float) -> Dictionary:
 	# the played clips' trunk and legs (D-s6-1): a back's setback, a standard's front; {} where not measured
 	return {"arm": _reach_over(best["arm_lateral_by_forward_m"], band, bench_arm_span()),
 		"leg": _reach_over(best["leg_lateral_by_forward_m"], band, bench_leg_span()), "band": band,
+		"arm_bands": best["arm_lateral_by_forward_m"],
 		"trunk": best.get("trunk_back_by_height_m", {}), "played": best.get("leg_played_lateral_by_forward_m", {})}
 
 
@@ -245,10 +267,26 @@ static func bench_layout(length: float, along: Array, zones: Dictionary) -> Dict
 	lay["setback"] = 0.0
 	lay["fronts"] = {}
 	lay["legless"] = []
+	# unmeasured: a back post on every standard, as on a bench row with no disclosed sitters
+	lay["posts"] = (lay["standards"] as Array).duplicate()
 	if zones.is_empty():
 		return lay
 	var band := float(zones.get("band", 0.0))
 	lay["setback"] = bench_back_setback(zones.get("trunk", {}), band)
+	# the back posts (coordinator decision 4, 2026-12-01: the back visibly supported, nothing in the hand, arm or trunk
+	# zones): on every standard where the sitters' hands, as far as they reach over the post's span behind the back
+	# ([method bench_post_span]), leave half the post's width; the trunk stays in front of the slats ([method
+	# bench_back_setback]), and the post is in their plane
+	var hands := _reach_over(zones.get("arm_bands", {}), band, bench_post_span(float(lay["setback"])))
+	lay["posts"] = []
+	for x: float in lay["standards"]:
+		var gap := INF
+		for p: float in along:
+			gap = minf(gap, absf(x - float(p)))
+		var room := gap - hands - STANDARD_W * 0.5
+		if room >= 0.0:
+			lay["posts"].append(x)
+			lay["clear"] = minf(float(lay["clear"]), room)
 	var played: Dictionary = zones.get("played", {})
 	if played.is_empty() or along.is_empty():
 		return lay
