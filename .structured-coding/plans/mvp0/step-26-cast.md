@@ -1481,8 +1481,13 @@ small new PRs, each mergeable on its own.
   before the fix: tilts 17.3-29.3 deg, heads -4.6..+11.1 deg from their authored pitch in the Stand loop. Each is
   recorded as a finding in `neck_reference.json`; re-fitting them is a follow-up batch for the operator to schedule
   (each re-fit also refreshes its 2D walk sheet). The same measurement shows the rest fixer re-rests both shoulders
-  16-23 deg on every body (the shoulder lane's cause of the seated shrug), which shortens the standing neck link of
-  most bodies by 10-30 mm against the authored one.
+  16-23 deg on most bodies (the shoulder lane's cause of the seated shrug).
+- **F-S26-14** (2026-12-01, the neck lane; follow-up candidate, an operator decision, not started) **Bodies whose
+  authored proportions put the standing neck link outside ANSUR II D20.** After the neck fix, a few bodies' standing
+  neck link (CC-13a, PIPELINE.md §15.3) stays outside the band because the authored body's own bind link is already
+  out of it, or at its edge (`neck_reference.json` findings: their names and readings). The neck fit and the shoulder
+  re-rest are not the cause. Fixing one means regenerating or re-fitting that body from a new reference, which may
+  need paid generation (US$100 total cap, spend ledger), so it waits for the operator.
 
 ## 15. Records and edits (ids assigned 2026-10-14; all ten used)
 

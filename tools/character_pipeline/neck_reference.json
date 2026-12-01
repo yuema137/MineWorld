@@ -34,7 +34,7 @@
       {
         "reading": "neck.tilt_deg",
         "value": 25.9,
-        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
         "why": "fitted before the neck fix: Neck -> Head 25.9 deg against CharMorph's 20.7; in the Stand loop the head stands 5.8..10.1 deg from its authored pitch (+ chin up)"
       }
     ],
@@ -42,23 +42,35 @@
       {
         "reading": "neck.tilt_deg",
         "value": 19.0,
-        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
         "why": "fitted before the neck fix: Neck -> Head 19.0 deg against CharMorph's 20.7; in the Stand loop the head stands -2.4..1.7 deg from its authored pitch (+ chin up)"
+      },
+      {
+        "reading": "neck.stand_ratio",
+        "value": 0.0841,
+        "lane": "the cast pipeline (step-26 F-S26-14, coordinator ruling 2026-12-01): regenerating or re-fitting this body is an operator decision (it may need paid generation); not the neck fit, not the shoulder re-rest",
+        "why": "authored body proportions (bind link already out of band: 159.7 mm, 0.0882 of stature); standing neck link 150.0..152.2 mm (0.0829..0.0841 of stature) outside ANSUR II D20 0.0469..0.0758 (male)"
       }
     ],
     "bruno-lindqvist": [
       {
         "reading": "neck.tilt_deg",
         "value": 19.6,
-        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
         "why": "fitted before the neck fix: Neck -> Head 19.6 deg against CharMorph's 20.7; in the Stand loop the head stands -2.2..2.0 deg from its authored pitch (+ chin up)"
+      },
+      {
+        "reading": "neck.stand_ratio",
+        "value": 0.08,
+        "lane": "the cast pipeline (step-26 F-S26-14, coordinator ruling 2026-12-01): regenerating or re-fitting this body is an operator decision (it may need paid generation); not the neck fit, not the shoulder re-rest",
+        "why": "authored body proportions (bind link already out of band: 140.3 mm, 0.083 of stature); standing neck link 133.6..135.2 mm (0.0791..0.08 of stature) outside ANSUR II D20 0.0469..0.0758 (male)"
       }
     ],
     "carol-mensah": [
       {
         "reading": "neck.tilt_deg",
         "value": 22.8,
-        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
         "why": "fitted before the neck fix: Neck -> Head 22.8 deg against CharMorph's 20.7; in the Stand loop the head stands 0.1..4.4 deg from its authored pitch (+ chin up)"
       }
     ],
@@ -66,7 +78,7 @@
       {
         "reading": "neck.tilt_deg",
         "value": 23.9,
-        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
         "why": "fitted before the neck fix: Neck -> Head 23.9 deg against CharMorph's 20.7; in the Stand loop the head stands 0.5..4.8 deg from its authored pitch (+ chin up)"
       }
     ],
@@ -74,7 +86,7 @@
       {
         "reading": "neck.tilt_deg",
         "value": 22.2,
-        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
         "why": "fitted before the neck fix: Neck -> Head 22.2 deg against CharMorph's 20.7; in the Stand loop the head stands 0.4..4.5 deg from its authored pitch (+ chin up)"
       }
     ],
@@ -82,45 +94,57 @@
       {
         "reading": "neck.tilt_deg",
         "value": 22.8,
-        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
         "why": "fitted before the neck fix: Neck -> Head 22.8 deg against CharMorph's 20.7; in the Stand loop the head stands 2.0..6.1 deg from its authored pitch (+ chin up)"
+      },
+      {
+        "reading": "neck.stand_ratio",
+        "value": 0.0802,
+        "lane": "the cast pipeline (step-26 F-S26-14, coordinator ruling 2026-12-01): regenerating or re-fitting this body is an operator decision (it may need paid generation); not the neck fit, not the shoulder re-rest",
+        "why": "authored body proportions (bind link already out of band: 135.2 mm, 0.08 of stature); standing neck link 133.8..135.5 mm (0.0792..0.0802 of stature) outside ANSUR II D20 0.0469..0.0758 (male)"
       }
     ],
     "elin-berg": [
       {
         "reading": "neck.tilt_deg",
         "value": 26.1,
-        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
         "why": "fitted before the neck fix: Neck -> Head 26.1 deg against CharMorph's 20.7; in the Stand loop the head stands 4.4..8.4 deg from its authored pitch (+ chin up)"
+      },
+      {
+        "reading": "neck.stand_ratio",
+        "value": 0.0814,
+        "lane": "the cast pipeline (step-26 F-S26-14, coordinator ruling 2026-12-01): regenerating or re-fitting this body is an operator decision (it may need paid generation); not the neck fit, not the shoulder re-rest",
+        "why": "authored body proportions (bind link already out of band: 119.4 mm, 0.0807 of stature); standing neck link 119.5..120.4 mm (0.0807..0.0814 of stature) outside ANSUR II D20 0.0508..0.0798 (female)"
       }
     ],
     "erin-walsh": [
       {
         "reading": "neck.tilt_deg",
         "value": 24.8,
-        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
         "why": "fitted before the neck fix: Neck -> Head 24.8 deg against CharMorph's 20.7; in the Stand loop the head stands 1.2..5.5 deg from its authored pitch (+ chin up)"
-      },
-      {
-        "reading": "neck.stand_ratio",
-        "value": 0.0829,
-        "lane": "cast re-fit and the shoulder rest-fix lane (Godot fix_silhouette re-rests both shoulders 19-21 deg)",
-        "why": "standing neck link 130.5..131.0 mm (0.0826..0.0829 of stature) outside ANSUR II D20 0.0508..0.0798 (female); bind 114.9 mm"
       }
     ],
     "felix-okafor": [
       {
         "reading": "neck.tilt_deg",
         "value": 17.3,
-        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
         "why": "fitted before the neck fix: Neck -> Head 17.3 deg against CharMorph's 20.7; in the Stand loop the head stands -4.6..-0.6 deg from its authored pitch (+ chin up)"
+      },
+      {
+        "reading": "neck.stand_ratio",
+        "value": 0.0835,
+        "lane": "the cast pipeline (step-26 F-S26-14, coordinator ruling 2026-12-01): regenerating or re-fitting this body is an operator decision (it may need paid generation); not the neck fit, not the shoulder re-rest",
+        "why": "authored body proportions (bind link already out of band: 162.8 mm, 0.0904 of stature); standing neck link 146.2..150.3 mm (0.0812..0.0835 of stature) outside ANSUR II D20 0.0469..0.0758 (male)"
       }
     ],
     "finn-halvorsen": [
       {
         "reading": "neck.tilt_deg",
         "value": 29.3,
-        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
         "why": "fitted before the neck fix: Neck -> Head 29.3 deg against CharMorph's 20.7; in the Stand loop the head stands 6.7..10.8 deg from its authored pitch (+ chin up)"
       }
     ],
@@ -128,7 +152,7 @@
       {
         "reading": "neck.tilt_deg",
         "value": 27.3,
-        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
         "why": "fitted before the neck fix: Neck -> Head 27.3 deg against CharMorph's 20.7; in the Stand loop the head stands 5.9..10.0 deg from its authored pitch (+ chin up)"
       }
     ],
@@ -136,43 +160,43 @@
       {
         "reading": "neck.tilt_deg",
         "value": 27.3,
-        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
         "why": "fitted before the neck fix: Neck -> Head 27.3 deg against CharMorph's 20.7; in the Stand loop the head stands 7.1..11.1 deg from its authored pitch (+ chin up)"
       },
       {
         "reading": "neck.stand_ratio",
-        "value": 0.0851,
-        "lane": "cast re-fit and the shoulder rest-fix lane (Godot fix_silhouette re-rests both shoulders 19-21 deg)",
-        "why": "standing neck link 125.0..132.7 mm (0.0801..0.0851 of stature) outside ANSUR II D20 0.0508..0.0798 (female); bind 121.5 mm"
+        "value": 0.0891,
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19)",
+        "why": "fitted before the neck fix (bind link 121.5 mm, 0.0779 of stature, is in band; the head stands tipped in the Stand loop); standing neck link 131.9..139.0 mm (0.0846..0.0891 of stature) outside ANSUR II D20 0.0508..0.0798 (female)"
       }
     ],
     "hana-sato": [
       {
         "reading": "neck.tilt_deg",
         "value": 24.3,
-        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
         "why": "fitted before the neck fix: Neck -> Head 24.3 deg against CharMorph's 20.7; in the Stand loop the head stands 2.9..7.2 deg from its authored pitch (+ chin up)"
-      },
-      {
-        "reading": "neck.stand_ratio",
-        "value": 0.0477,
-        "lane": "cast re-fit and the shoulder rest-fix lane (Godot fix_silhouette re-rests both shoulders 19-21 deg)",
-        "why": "standing neck link 80.2..81.9 mm (0.0477..0.0488 of stature) outside ANSUR II D20 0.0508..0.0798 (female); bind 92.4 mm"
       }
     ],
     "hugo-marchetti": [
       {
         "reading": "neck.tilt_deg",
         "value": 23.4,
-        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
         "why": "fitted before the neck fix: Neck -> Head 23.4 deg against CharMorph's 20.7; in the Stand loop the head stands 2.0..6.1 deg from its authored pitch (+ chin up)"
+      },
+      {
+        "reading": "neck.stand_ratio",
+        "value": 0.0771,
+        "lane": "the cast pipeline (step-26 F-S26-14, coordinator ruling 2026-12-01): regenerating or re-fitting this body is an operator decision (it may need paid generation); not the neck fit, not the shoulder re-rest",
+        "why": "authored body proportions (bind link already out of band: 129.8 mm, 0.0782 of stature); standing neck link 126.3..128.0 mm (0.0761..0.0771 of stature) outside ANSUR II D20 0.0469..0.0758 (male)"
       }
     ],
     "ines-duarte": [
       {
         "reading": "neck.tilt_deg",
         "value": 27.6,
-        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
         "why": "fitted before the neck fix: Neck -> Head 27.6 deg against CharMorph's 20.7; in the Stand loop the head stands 6.9..11.1 deg from its authored pitch (+ chin up)"
       }
     ],
@@ -180,42 +204,36 @@
       {
         "reading": "neck.tilt_deg",
         "value": 25.7,
-        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
         "why": "fitted before the neck fix: Neck -> Head 25.7 deg against CharMorph's 20.7; in the Stand loop the head stands 5.0..9.2 deg from its authored pitch (+ chin up)"
       },
       {
         "reading": "neck.stand_ratio",
-        "value": 0.0893,
-        "lane": "cast re-fit and the shoulder rest-fix lane (Godot fix_silhouette re-rests both shoulders 19-21 deg)",
-        "why": "standing neck link 147.4..149.2 mm (0.0883..0.0893 of stature) outside ANSUR II D20 0.0469..0.0758 (male); bind 128.9 mm"
+        "value": 0.0793,
+        "lane": "the cast pipeline (step-26 F-S26-14, coordinator ruling 2026-12-01): regenerating or re-fitting this body is an operator decision (it may need paid generation); not the neck fit, not the shoulder re-rest",
+        "why": "authored body proportions (bind link already out of band: 128.9 mm, 0.0772 of stature); standing neck link 131.1..132.5 mm (0.0785..0.0793 of stature) outside ANSUR II D20 0.0469..0.0758 (male)"
       }
     ],
     "nils-aaltonen": [
       {
         "reading": "neck.tilt_deg",
         "value": 23.8,
-        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
         "why": "fitted before the neck fix: Neck -> Head 23.8 deg against CharMorph's 20.7; in the Stand loop the head stands 1.4..5.7 deg from its authored pitch (+ chin up)"
-      },
-      {
-        "reading": "neck.stand_ratio",
-        "value": 0.0812,
-        "lane": "cast re-fit and the shoulder rest-fix lane (Godot fix_silhouette re-rests both shoulders 19-21 deg)",
-        "why": "standing neck link 137.0..148.5 mm (0.0749..0.0812 of stature) outside ANSUR II D20 0.0469..0.0758 (male); bind 112.1 mm"
       }
     ],
     "otto-brandt": [
       {
         "reading": "neck.tilt_deg",
         "value": 22.5,
-        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
         "why": "fitted before the neck fix: Neck -> Head 22.5 deg against CharMorph's 20.7; in the Stand loop the head stands 2.3..6.6 deg from its authored pitch (+ chin up)"
       },
       {
         "reading": "neck.stand_ratio",
-        "value": 0.0767,
-        "lane": "cast re-fit and the shoulder rest-fix lane (Godot fix_silhouette re-rests both shoulders 19-21 deg)",
-        "why": "standing neck link 128.8..129.7 mm (0.0762..0.0767 of stature) outside ANSUR II D20 0.0469..0.0758 (male); bind 143.9 mm"
+        "value": 0.0838,
+        "lane": "the cast pipeline (step-26 F-S26-14, coordinator ruling 2026-12-01): regenerating or re-fitting this body is an operator decision (it may need paid generation); not the neck fit, not the shoulder re-rest",
+        "why": "authored body proportions (bind link already out of band: 143.9 mm, 0.0852 of stature); standing neck link 139.7..141.6 mm (0.0827..0.0838 of stature) outside ANSUR II D20 0.0469..0.0758 (male)"
       }
     ]
   }

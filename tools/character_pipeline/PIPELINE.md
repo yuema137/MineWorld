@@ -678,7 +678,7 @@ pipeline fits, by ANSUR II's mean offsets scaled by stature (`neck_reference.jso
 | Landmark | From | ANSUR II offset (female / male, mm) |
 | --- | --- | --- |
 | tragion | the G-4 eye line, rigid with the head | Eye Height − Tragion Height: 17.5 / 17.3 below |
-| cervicale | the shoulder joints (the fit's shoulder picks) | Cervicale Height − Acromial Height: 60.6 / 76.6 above |
+| cervicale | the authored shoulder joints (the fit's shoulder picks), then rigid with the upper chest | Cervicale Height − Acromial Height: 60.6 / 76.6 above |
 
 The bind link is read on the glTF; the standing link on every full `Stand` frame. The rest frame is the bind placed
 and re-rested, so the tragion goes bind -> rest by the trunk's joint origins and the turn of the Neck -> Head bone,
@@ -690,10 +690,22 @@ rest fixer turned it (`rest_fixes_deg`).
 - CC-13a: the standing link's ratio to stature lies within ANSUR II D20's mean ± 2 SD over the mean stature of the
   body's sex (female 0.0508–0.0798, male 0.0469–0.0758), recomputed from `neck_reference.json`.
 - CC-13b: the committed scene's Neck -> Head tilt is CharMorph's (`vitruvian.glb`, 20.7°) within 1.0°, the
-  protagonist's accepted rig's own distance from it (20.0°). Read from the inverse bind matrices, so CI needs no
-  Godot.
-- A body that is not re-fitted yet is excused by a finding in `neck_reference.json` (`findings`) while its reading
-  stays at the recorded value; a finding whose reading passes is stale and fails.
+  protagonist's accepted rig's own distance from it (20.0°). The neck block records the tilt (`tilt_deg`) and the
+  SHA-256 of the file it was read from (`scene_sha256`). With the real bytes, CC-13 re-reads the tilt from the
+  inverse bind matrices and requires both to match. In a checkout without Git LFS (CI `fast`) the cast's `.bin` is a
+  pointer: the recorded tilt decides, and only when the pointer's `oid sha256:` is the recorded SHA-256. A pointer
+  is never parsed as joints, and a stale record fails by name.
+- A reading this lane cannot fix is excused by a finding in `neck_reference.json` (`findings`) while it stays at
+  its recorded value; a finding whose reading passes is stale and fails. Two kinds remain: bodies fitted before the
+  fix (their re-fit is the follow-up PR), and standing links outside the band whose bind link is already out of, or
+  at the edge of, the band: authored proportions, step-26 F-S26-14.
+
+**Why the cervicale rides the upper chest.** A first version read it from the shoulder joints in every frame. A
+scratch run with the shoulders kept out of `fix_silhouette` (2026-12-01) showed that this counted the shoulders'
+drop, when the `Stand` clip lowers the arms, as neck: Erin's, Ivan's and Nils's shoulders are never re-rested, yet
+their standing links read 15–27 mm over their bind links. C7 is a trunk landmark, so it is carried with the upper
+chest's vertices. The same run showed that keeping the shoulders out of the rest fixer is no fix for the neck: it
+moved only one of six bodies into the band and deepened the arms' clipping into the body on all three it changed.
 
 `cast.py ground --write --write-keys neck` records only the neck block, and `--from-judged <out>/judged.json`
 records a finished run without running the probe again.

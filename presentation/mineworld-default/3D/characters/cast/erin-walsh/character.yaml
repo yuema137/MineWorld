@@ -190,15 +190,15 @@
       "bind_mm": 114.9,
       "rest_mm": 112.4,
       "stand_mm": [
-        130.5,
-        131.0
+        112.2,
+        113.6
       ],
       "stand_ratio": [
-        0.0826,
-        0.0829
+        0.071,
+        0.0719
       ],
       "bind_ratio": 0.0728,
-      "worst_ratio": 0.0829,
+      "worst_ratio": 0.0719,
       "band_ratio": [
         0.0508,
         0.0798
@@ -226,6 +226,8 @@
         "RightLowerLeg": 0.0
       },
       "frames": 132,
+      "tilt_deg": 24.8,
+      "scene_sha256": "a4c2600033d45570e8303e33324f7651d58cac96a2bf42237a9924e45b17d0c8",
       "sex": "female",
       "reference": "tools/character_pipeline/neck_reference.json"
     }
