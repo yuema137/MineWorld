@@ -63,6 +63,15 @@ pub struct Town {
 impl Town {
     /// The café, begun at [`GENESIS`] with these holdings, item-transfer installed or not.
     pub fn begun(with_item_transfer: bool, holdings: &[(&str, &str)]) -> Self {
+        Self::begun_plus(with_item_transfer, holdings, |_| {})
+    }
+
+    /// [`Town::begun`], with `more` installed after the packs (a test-only stater).
+    pub fn begun_plus(
+        with_item_transfer: bool,
+        holdings: &[(&str, &str)],
+        more: impl FnOnce(&mut World),
+    ) -> Self {
         let mut world = World::new();
         world.install(PresenceSystem).expect("presence");
         world.install(MovementSystem).expect("movement");
@@ -73,6 +82,7 @@ impl Town {
                 .install(ItemTransferSystem)
                 .expect("item-transfer installs after inventory and presence");
         }
+        more(&mut world);
         let mut keys = BTreeMap::new();
         for (name, entity_type) in [
             ("cafe", EntityType::Place),

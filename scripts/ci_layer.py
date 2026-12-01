@@ -80,6 +80,9 @@ LAYERS: dict[str, list[list[str]]] = {
         # The cast binding's structure (`ARC-92`): the committed file, then the checker's own cases.
         ["python3", "scripts/check_cast.py"],
         ["python3", "scripts/check_cast.py", "--self-test"],
+        # #609: every quit of the 3D client drains pipeline compilation first (SliceQuit); none quits directly.
+        ["python3", "scripts/check_quit_paths.py"],
+        ["python3", "scripts/check_quit_paths.py", "--self-test"],
         # Every pack's place art within its 10 MB budget (operator ruling on F-d1-5, S14 16f-d2).
         ["python3", "scripts/check_pack_size.py"],
         ["python3", "scripts/check_pack_size.py", "--self-test"],

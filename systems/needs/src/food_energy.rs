@@ -118,6 +118,24 @@ pub fn motivation(kcal: u32, capacity: u32) -> u16 {
     u16::try_from(score).unwrap_or(BAR_MAXIMUM)
 }
 
+/// How many portions a kind of `kcal` per unit is eaten in, with meals of `meal` kcal (`ARC-375`):
+/// `n = max(1, ⌈K/M⌉)` — 1 for `K ≤ M` and for `K = 0`. In `u64`; at most [`MAX_KCAL`] for `M ≥ 1`.
+pub fn portions_of(kcal: u32, meal: u32) -> u32 {
+    let (kcal, meal) = (u64::from(kcal), u64::from(meal.max(1)));
+    u32::try_from(kcal.div_ceil(meal).max(1)).unwrap_or(u32::MAX)
+}
+
+/// The kcal of portion `j` (`1 ..= of`, numbered in the order eaten) of a unit of `kcal` divided into
+/// `of`: `⌊K·j/n⌋ − ⌊K·(j−1)/n⌋` (`ARC-375`). Each is at most `⌈K/n⌉`, and the portions of one unit
+/// add up to exactly `K`. In `u64`, since `K·j` reaches 10¹⁰; `None` for `j` outside `1 ..= of`.
+pub fn portion_kcal(kcal: u32, of: u32, j: u32) -> Option<u32> {
+    if j == 0 || j > of {
+        return None;
+    }
+    let (kcal, of, j) = (u64::from(kcal), u64::from(of), u64::from(j));
+    u32::try_from(kcal * j / of - kcal * (j - 1) / of).ok()
+}
+
 /// The unit a serving is measured in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
@@ -290,6 +308,44 @@ mod tests {
         assert_eq!(motivation(501, 2_000), 251);
         assert_eq!(motivation(2_400, 2_000), 1_000);
         assert_eq!(motivation(600, 2_400), 250);
+    }
+
+    /// D-E1's literal oracle (`ARC-375`): a 1 508 kcal loaf at 600 kcal meals is 3 portions of 502, 503
+    /// and 503 in the order eaten; at one instant a reserve of 500 goes to 1 002, 1 505 and 2 000 (8 kcal
+    /// discarded at the cap). K ≤ M and K = 0 are one portion; K = M + 1 is two, ⌊(M+1)/2⌋ then
+    /// ⌈(M+1)/2⌉; and the widest case, K = 100 000 at M = 1, is 100 000 portions of 1 kcal that add up to
+    /// K without overflow.
+    #[test]
+    fn d_e1_portions_are_exact_in_one_order() {
+        assert_eq!(portions_of(1_508, 600), 3);
+        let loaf: Vec<u32> = (1..=3)
+            .map(|j| portion_kcal(1_508, 3, j).expect("in range"))
+            .collect();
+        assert_eq!(loaf, [502, 503, 503]);
+        let mut reserve = Reserve::holding(500, at(0));
+        let mut seen = Vec::new();
+        for kcal in &loaf {
+            reserve = reserve.fed(at(0), 2_000, *kcal, 1).expect("forward");
+            seen.push(reserve.reading(at(0), 2_000).expect("now").available_kcal);
+        }
+        assert_eq!(seen, [1_002, 1_505, 2_000]);
+        for (kcal, meal, n) in [(520, 600, 1), (600, 600, 1), (0, 600, 1), (601, 600, 2)] {
+            assert_eq!(portions_of(kcal, meal), n, "{kcal} at {meal}");
+        }
+        assert_eq!(
+            (portion_kcal(601, 2, 1), portion_kcal(601, 2, 2)),
+            (Some(300), Some(301))
+        );
+        assert_eq!(portions_of(MAX_KCAL, 1), 100_000);
+        let mut sum = 0_u64;
+        for j in 1..=100_000 {
+            let k = portion_kcal(MAX_KCAL, 100_000, j).expect("in range");
+            assert_eq!(k, 1);
+            sum += u64::from(k);
+        }
+        assert_eq!(sum, u64::from(MAX_KCAL));
+        assert_eq!(portion_kcal(1_508, 3, 0), None);
+        assert_eq!(portion_kcal(1_508, 3, 4), None);
     }
 
     #[test]

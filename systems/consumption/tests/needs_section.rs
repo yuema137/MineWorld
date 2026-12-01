@@ -1,6 +1,7 @@
 //! The `needs:` section in its two forms (SD-Nb-2): what decodes, what is refused and where, what each
 //! form requires, and the genesis facts each becomes in both test worlds.
 
+#[path = "needs_world/mod.rs"]
 mod support;
 
 use mineworld_authoring::{AuthoredSection, Seeding};

@@ -198,6 +198,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-371](ARC-371.md) | A world states the time of day it begins (`world.yaml` `begins:`) |
 | [ARC-373](ARC-373.md) | `sleep-until { at }`: an exact, server-computed sleep target governed by `sleep`'s rules |
 | [ARC-374](ARC-374.md) | The single-player advance: a host operation that runs a sleeper's night, stopped by a pack's adapter |
+| [ARC-375](ARC-375.md) | Food is eaten by the portion: inventory owns partly used units in a domain-neutral vocabulary, needs computes the portions, consumption states one fact per eat |
 | [ARC-376](ARC-376.md) | A new world's far field is chosen from a reviewed set of settings and written into its own pack; clients read it through `--far-field` |
 | [ARC-377](ARC-377.md) | Removability runs in six shards per target; the required `removability` gate keeps its name |
 

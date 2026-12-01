@@ -1,6 +1,7 @@
 //! Meals and sleep move needs, driven through the real `eat` and `sleep` dispatch (SD-Nb-6; AC-Nb-2 in
 //! a world; §4.7's edge cases).
 
+#[path = "needs_world/mod.rs"]
 mod support;
 
 use mineworld_consumption::Drink;
