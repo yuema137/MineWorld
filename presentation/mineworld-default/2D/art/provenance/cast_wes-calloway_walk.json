@@ -62,7 +62,7 @@
     "source_file": "wes-calloway.gltf",
     "source_sha256": "076229a6d4cf1e5a325e2c1d204acdd36dba158121baa36f5b9269a854bee4c3",
     "source_bin_sha256": "9c9759ddf8624b6423c80fa27d18ec3047d60cbe389943e20201b88f9c66ae2e",
-    "pose_sha256": "f68cbd1a3e99a62e8cb5c6ffc837a5d73c734eb79b1a31a5752b2946365b59e4",
+    "pose_sha256": "6d138299c29e0afd191129e16258a975398e6afabc0e1387e3551b50a3671e28",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",

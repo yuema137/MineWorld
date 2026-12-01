@@ -62,7 +62,7 @@
     "source_file": "celia-okafor.gltf",
     "source_sha256": "51e1181d26b5e9129f513a5757ff297ccf6136f664cbc1242aecdec695f46a8c",
     "source_bin_sha256": "b7e287b0c11baff343b7e407ff4a7125748236cc1147470a57a88ec0cfc06569",
-    "pose_sha256": "6c29398dd5af3fcf2e164ba83053f3458c653ff4f5d2546aa285c89a6bd42dba",
+    "pose_sha256": "7e650afdb923b8f484c5f5a8c274d656e7f772fe7cba13ccda9113931917034b",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",

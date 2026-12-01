@@ -62,7 +62,7 @@
     "source_file": "dev-raman.gltf",
     "source_sha256": "8a593e701c0513dd3d09ae2e4d9b37077ac2155518f569b0de837ff415b1cdb1",
     "source_bin_sha256": "f9042d5bf2d86c18b9c9afddfdfe8b65515719d23756673d80363fbafd20128d",
-    "pose_sha256": "824486c2dfd841e1f5ce68e616ead00756e644d9e14c6c7ea616e94a12bf9f85",
+    "pose_sha256": "3d3509739994ca0a0b136acff9b2e8bd4888a5c6714b46b3b836f0bba63bcaf6",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",

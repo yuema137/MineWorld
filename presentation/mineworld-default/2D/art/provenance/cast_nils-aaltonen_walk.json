@@ -62,7 +62,7 @@
     "source_file": "nils-aaltonen.gltf",
     "source_sha256": "e77aa54987dfb1cd50eba968a9a185934c5efbff7c6b838135b0b7704a419f0d",
     "source_bin_sha256": "82c58c1042b5818ec7da0b1ebd8a2b03038822d3f876ea43285065e966706002",
-    "pose_sha256": "f875aa9a0a7ea5ec71468f36283b4a43f674e76b5975cd99023370daca6592ff",
+    "pose_sha256": "9470658fdc01ed840cc0a044061594dbddf79dc84054d7ca1e80e753234a8119",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",

@@ -62,7 +62,7 @@
     "source_file": "meshy_d.glb",
     "source_sha256": "4bc1280fd5134d15c849c216175e2fc0f56f935894dc8d4f8345460829178d95",
     "source_bin_sha256": null,
-    "pose_sha256": "6659ed33fc274e99440d63a4484333d59018ec79088db5b9f5827e64c7fd996e",
+    "pose_sha256": "29ee8d027e5c6db5dded5149a2c75e1b8a1e9072d608113cc1cc160988fcbf89",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",

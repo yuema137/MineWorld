@@ -62,7 +62,7 @@
     "source_file": "hana-sato.gltf",
     "source_sha256": "0afde7515eb247e83501081b908bcc3c7f617a2a5ec143095bfb7f60f9358250",
     "source_bin_sha256": "a3ad70dea33aad5d3138b1ed61d5afd1b1abdc02bd227cd0ad5c31024f4559b7",
-    "pose_sha256": "25e42f9c6e7996e076a4eb332cc1572fb4fc12b8e1c30ff2653b2741b18aa696",
+    "pose_sha256": "9d72614f2ff3a504e9da5a9ef5b405f918b58a442e2663f69b063db3c2928176",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",
