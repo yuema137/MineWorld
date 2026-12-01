@@ -122,17 +122,39 @@ def is_cut(seat: Mapping[str, object]) -> bool:
     return isinstance(flex, (int, float)) and float(flex) > ROM_DEG["hip_flexion"][1]
 
 
+def set_for(seat: Mapping[str, object]) -> str | None:
+    """The set a seat takes (SD-34f-2's rule, restored by coordinator decision 2 of 2026-12-01; the client's
+    `HumanSeat.set_for_surface`): the set whose take's seat height measured on this body is nearest the
+    seat, so of two the higher only at or above their midpoint (a tie goes to the higher). A take's seat
+    height on the body is its reach (`reach_m`: the seat the take's seated pose sits on with its soles on
+    the floor). None when the record carries no measured reach."""
+    takes = seat.get("reach_m")
+    if not isinstance(takes, Mapping) or not takes:
+        return None
+    height = float(cast(float, seat["height_m"]))
+    best: tuple[float, float, str] | None = None
+    for kind, value in cast(Mapping[str, object], takes).items():
+        if not isinstance(value, (int, float)) or float(value) < 0.0:
+            return None
+        key = (abs(float(value) - height), -float(value), str(kind))
+        if best is None or key < best:
+            best = key
+    return best[2] if best is not None else None
+
+
 def unreached(seat: Mapping[str, object]) -> bool:
     """Also `cut` (coordinator decision D-s4-1, 2026-11-30; the client's `Human.seat_unreached`): the
-    body's reach on every set (`reach_m`: the seat height from which the take's seated pose, on this body,
-    just stands the soles on the floor) is below the seat -- its legs reach the floor from neither take.
-    Re-judged from the recorded reaches."""
+    body's reach (`reach_m`: the seat height from which the take's seated pose, on this body, just stands
+    the soles on the floor) on the set the seat takes (`set_for`, decision 2 of 2026-12-01) is below the
+    seat -- its legs do not reach the floor from that take. Re-judged from the recorded reaches; a record
+    without them is not cut."""
     reach = seat.get("reach_m")
-    if not isinstance(reach, Mapping) or not reach:
+    chosen = set_for(seat)
+    if not isinstance(reach, Mapping) or chosen is None:
         return False
     height = float(cast(float, seat["height_m"]))
-    reaches = cast(Mapping[str, object], reach).values()
-    return all(isinstance(r, (int, float)) and 0.0 <= float(r) < height for r in reaches)
+    r = cast(Mapping[str, object], reach).get(chosen)
+    return isinstance(r, (int, float)) and 0.0 <= float(r) < height
 
 
 @dataclass(frozen=True)
@@ -143,7 +165,7 @@ class Cut:
 
     def line(self) -> str:
         if self.flexion_deg != self.flexion_deg:  # NaN: cut because the legs do not reach
-            return f"CUT {self.body} seat {self.height_m:.3f} m: the legs reach the floor from neither set"
+            return f"CUT {self.body} seat {self.height_m:.3f} m: the legs do not reach the floor from its set"
         return (
             f"CUT {self.body} seat {self.height_m:.3f} m: the played clips bend the hip to "
             f"{self.flexion_deg:.1f} deg (range ends at {ROM_DEG['hip_flexion'][1]:.1f})"
@@ -188,7 +210,7 @@ def failures(
         if seat.get("cut"):
             if not is_cut(seat):
                 if seat.get("unreached"):
-                    why = "every set's reach below the seat"
+                    why = "its set's reach below the seat"
                     out.append(Failure(body, label, "-", "recorded cut, reach", 0.0, -1, why))
                     continue
                 flex = float(cast(float, seat.get("seat_flexion_deg", 0.0)))
@@ -297,7 +319,7 @@ def table(report: Mapping[str, object]) -> str:
             if seat.get("cut"):
                 flex = seat.get("seat_flexion_deg")
                 why = (
-                    f"legs reach neither set, reach {seat.get('reach_m')}"
+                    f"legs do not reach from its set, reach {seat.get('reach_m')}"
                     if seat.get("unreached")
                     else f"hip flexion {flex} deg"
                 )

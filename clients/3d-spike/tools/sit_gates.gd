@@ -158,13 +158,18 @@ func _sit_once(height: float, depth: float) -> Dictionary:
 		# to the micrometre: rounded to 0.1 mm, a reach just under a seat (erin-walsh 0.46196 m at a 0.462 m sweep seat,
 		# session 7) was recorded equal to it, and the judges' strict "below the seat" refused the client's own cut
 		reach[kind] = snappedf(_h.seat_reach(kind), 0.000001)
+	# the set the seat takes: the take whose seat height measured on this body (its reach) is nearest the seat (SD-34f-2,
+	# decision 2 of 2026-12-01); `check_cast.py` re-judges the choice and the reach cut from the recorded reaches
+	var chosen := _h.seat.set_for_surface(height)
 	if _h.seat_unreached(height):
-		print("sit_gates: CUT seat %.3f m: the legs reach the floor from neither set (%s)" % [height, reach])
-		return {"height_m": height, "depth_m": depth, "cut": true, "unreached": true, "reach_m": reach}
+		print("sit_gates: CUT seat %.3f m: the legs do not reach the floor from its set, %s (%s)" % [height, chosen, reach])
+		return {"height_m": height, "depth_m": depth, "cut": true, "unreached": true, "reach_m": reach,
+			"set": chosen}
 	var flex := snappedf(_h.seat_flexion(height), 0.1)
 	if _h.seat_cut(height):
 		print("sit_gates: CUT seat %.3f m: the played clips bend the hip to %.1f deg" % [height, flex])
-		return {"height_m": height, "depth_m": depth, "cut": true, "seat_flexion_deg": flex, "reach_m": reach}
+		return {"height_m": height, "depth_m": depth, "cut": true, "seat_flexion_deg": flex, "reach_m": reach,
+			"set": chosen}
 	_h.global_position = Vector3.ZERO
 	_h.rotation = Vector3.ZERO
 	await _frames_n(10)

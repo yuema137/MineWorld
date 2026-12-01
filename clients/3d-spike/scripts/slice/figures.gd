@@ -82,8 +82,8 @@ func seat(id: String, at: Vector3, yaw: float, height: float, point := Vector3.I
 	if was != null and was["state"] != "rising" and (was["at"] as Vector3).is_equal_approx(at) \
 			and is_equal_approx(was["height"], height):
 		return
-	# `cut` for this body: the played clips would bend its hip past the cited range, or its legs reach the floor from
-	# neither set (`Human.seat_cut`; PR S34-f §5.4, D-s4-1)
+	# `cut` for this body: the played clips would bend its hip past the cited range, or its legs do not reach the floor
+	# from the set the seat takes (`Human.seat_cut`; PR S34-f §5.4, D-s4-1, decision 2 of 2026-12-01)
 	var cut := n.body != null and n.body.seat_cut(height)
 	var animate := not _fresh.has(id) and point != Vector3.INF and depth > 0.0 and n.body != null and not cut
 	_seated[id] = {"at": at, "yaw": yaw, "height": height, "point": point, "depth": depth,
@@ -94,7 +94,7 @@ func seat(id: String, at: Vector3, yaw: float, height: float, point := Vector3.I
 		n.body.seat_settled.connect(_on_settled.bind(id))
 	if not animate:
 		if cut and n.body.seat_unreached(height):
-			print("[figures] CUT %s: seated at once (on a %.3f m seat the legs reach the floor from neither set)" % [id, height])
+			print("[figures] CUT %s: seated at once (on a %.3f m seat the legs do not reach the floor from its set)" % [id, height])
 		elif cut:
 			print("[figures] CUT %s: seated at once (on a %.3f m seat the clips bend the hip to %.1f deg)"
 				% [id, height, n.body.seat_flexion(height)])

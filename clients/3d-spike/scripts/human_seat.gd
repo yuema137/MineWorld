@@ -103,10 +103,11 @@ func sit_on(surface_y: float, animate := false, depth_m := 0.0) -> float:
 			await h.get_tree().process_frame
 		h._inst.visible = shown
 	_enter_seat()
-	# every set first: the set a seat takes is chosen by this body's reach on each ([method _set_for_surface])
+	# every set first: the set a seat takes is chosen by the takes' seat heights measured on this body, and its reach
+	# decides the cut ([method set_for_surface])
 	for kind: String in Human.SIT_SETS:
 		await _measure_seat(kind)
-	var over := await _measure_seat(_set_for_surface(surface_y))
+	var over := await _measure_seat(set_for_surface(surface_y))
 	_seat_surface = surface_y
 	_seat_over_take = over
 	# a seat this body's legs do not reach from is `cut` whatever the clips do: no grounded measurement (the IK could
@@ -203,8 +204,9 @@ func _reference_floor(on: bool) -> void:
 ## 120°). A cut seat is taken in one frame -- the seated loop at once, no recorded transition played through it -- as
 ## §5.4's chair `cut` already is; the seat itself stays the server's. Unmeasured: not cut. No bound is set here.
 ##
-## Also `cut` (coordinator decision D-s4-1, 2026-11-30): a seat this body's legs reach the floor from on neither take
-## ([method seat_unreached]) -- its seated feet would hang over the floor.
+## Also `cut` (coordinator decision D-s4-1, 2026-11-30): a seat this body's legs do not reach the floor from on the
+## set it takes ([method seat_unreached]; the set by SD-34f-2's rule, decision 2 of 2026-12-01) -- its seated feet
+## would hang over the floor.
 func seat_cut(surface_y: float) -> bool:
 	if seat_unreached(surface_y):
 		return true
@@ -223,16 +225,15 @@ func seat_reach(kind: String) -> float:
 	return float(_seat_reach.get(kind, -1.0))
 
 
-## Whether this body's legs reach the floor from a seat `surface_y` high on no seat set (D-s4-1): every set measured
-## and every reach below the seat. Unmeasured: false.
+## Whether this body's legs do not reach the floor from a seat `surface_y` high on the set the seat takes ([method
+## set_for_surface]; D-s4-1's cut, with the set chosen by SD-34f-2's rule, coordinator decision 2 of 2026-12-01): every
+## set measured and that set's reach below the seat. Unmeasured: false.
 func seat_unreached(surface_y: float) -> bool:
 	_bind_seat_cache()
-	if _seat_reach.size() < Human.SIT_SETS.size():
+	if _seat_reach.size() < Human.SIT_SETS.size() or _seat_over.size() < Human.SIT_SETS.size():
 		return false
-	for kind: String in Human.SIT_SETS:
-		if float(_seat_reach[kind]) < 0.0 or float(_seat_reach[kind]) >= surface_y:
-			return false
-	return true
+	var r := float(_seat_reach[set_for_surface(surface_y)])
+	return r >= 0.0 and r < surface_y
 
 
 ## The most frames [method sit_on] waits for a hidden copy's measurement of its look before measuring itself (a copy
@@ -257,7 +258,7 @@ func _bind_seat_cache() -> Dictionary:
 
 ## The key of one seat's measurements in the look's cache: the set the seat takes and its surface height (mm).
 func _seat_key(surface_y: float) -> String:
-	return "%s@%d" % [_set_for_surface(surface_y), roundi(surface_y * 1000.0)]
+	return "%s@%d" % [set_for_surface(surface_y), roundi(surface_y * 1000.0)]
 
 
 ## Whether every seat height of `heights` is already measured for this look (so no copy is needed).
@@ -290,7 +291,7 @@ func premeasure(heights: Array) -> void:
 	for kind: String in Human.SIT_SETS:
 		await _measure_seat(kind)
 	for height: float in heights:
-		_seat_set = _set_for_surface(height)
+		_seat_set = set_for_surface(height)
 		var over: float = _seat_over.get(_seat_set, -1.0)
 		_seat_surface = height
 		_seat_over_take = over
@@ -403,26 +404,28 @@ func _set_for_hips(hips_y: float) -> String:
 	return best
 
 
-## The set for a seat surface `surface_y` high, by this body's leg length against the seat (coordinator decision
-## D-s4-1, 2026-11-30): the set whose take sits nearest this body's hips height on this seat ([method _set_for_hips],
-## the take's seated hips height scaled by this body's own, with the chair loop's hips-over-seat), where this body's
-## reach on it ([method seat_reach]) is at least the seat -- the legs stand the feet on the floor, the foot grounding
-## raising them by the difference. Where it is not, of the other sets that reach, the one with the least to raise;
-## where none reaches, the one with the most reach (the seat is then `cut`, [method seat_unreached]). Before the sets
-## are measured on this body: by hips height alone. No world, kind or body name decides it.
-func _set_for_surface(surface_y: float) -> String:
-	var near := _set_for_hips(surface_y + float(_seat_over.get("chair", 0.0)))
-	if _seat_reach.size() < Human.SIT_SETS.size() or float(_seat_reach[near]) >= surface_y:
-		return near
+## The set for a seat surface `surface_y` high (SD-34f-2's rule, restored by coordinator decision 2, 2026-12-01, in
+## place of D-s4-1's choice among the sets that reach): the set whose take's measured seat height is nearest the
+## seat, so of two sets the higher one only at or above their midpoint (a tie goes to the higher). A take's seat
+## height is measured on this body: its reach ([method seat_reach]), the height of the seat the take's seated pose
+## sits on when its soles stand on the floor. Where that set's reach is below the seat, the seat is `cut` for this
+## body ([method seat_unreached], D-s4-1's fallback): no other set is tried. Before the sets are measured on this
+## body: by hips height alone ([method _set_for_hips]). No world, kind or body name decides it.
+func set_for_surface(surface_y: float) -> String:
+	_bind_seat_cache()
 	var best := ""
-	var most := ""
+	var gap := INF
+	var best_h := -INF
 	for kind: String in Human.SIT_SETS:
-		var r := float(_seat_reach[kind])
-		if most == "" or r > float(_seat_reach[most]):
-			most = kind
-		if r >= surface_y and (best == "" or r < float(_seat_reach[best])):
+		var t := float(_seat_reach.get(kind, -1.0))
+		if t < 0.0:
+			return _set_for_hips(surface_y + float(_seat_over.get("chair", 0.0)))
+		var d := absf(t - surface_y)
+		if d < gap or (d == gap and t > best_h):
 			best = kind
-	return best if best != "" else most
+			gap = d
+			best_h = t
+	return best
 
 
 ## Measure, once per set on this body, the seated loop's hips height and hips-over-seat: the loop is started hidden
@@ -618,7 +621,9 @@ func _fit_seat() -> void:
 	var pos := Vector3(0.0, lerpf(y_stand, y_seat, blend), 0.0)
 	# fit 4 (I-34f-7 (d)): while a seat clip plays the foot grounding steps a raised planted foot forward along the floor
 	# (`FootGrounding.seat_advance`), entering over the engine's own cross-fade into `SitDown` and leaving over the
-	# same time at the end of `StandUp` (`SEAT_XFADE_S`), so the step is never taken in one frame (D-s6 fix (3))
+	# same time at the end of `StandUp` (`SEAT_XFADE_S`), so the step is never taken in one frame (D-s6 fix (3)). The
+	# engine starts the at-end transition out of `StandUp` `SEAT_XFADE_S` before the clip ends, so the step fades out
+	# over the `SEAT_XFADE_S` before that: it is 0 when the machine enters `move` (coordinator decision 1, 2026-12-01)
 	if h._feet:
 		h._feet.seat_share = blend
 		var w := 1.0
@@ -627,7 +632,7 @@ func _fit_seat() -> void:
 				if state == "%s_down" % _seat_set else 0.0
 		elif _seat_phase == "up" and state == "%s_up" % _seat_set:
 			var left := playback.get_current_length() - playback.get_current_play_position()
-			w = clampf(left / Human.SEAT_XFADE_S, 0.0, 1.0)
+			w = clampf((left - Human.SEAT_XFADE_S) / Human.SEAT_XFADE_S, 0.0, 1.0)
 		h._feet.seat_advance_weight = w
 		# not where the legs reach the floor from neither set (D-s4-1, a `cut`): lowering the feet onto it there would
 		# pull the legs, and the pelvis with them, into the seat

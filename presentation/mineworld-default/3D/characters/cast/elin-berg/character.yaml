@@ -318,6 +318,7 @@
           "chair": 0.386792,
           "stool": 0.424278
         },
+        "set": "stool",
         "unreached": true
       },
       {
@@ -328,6 +329,7 @@
           "chair": 0.386792,
           "stool": 0.424278
         },
+        "set": "stool",
         "unreached": true
       }
     ],

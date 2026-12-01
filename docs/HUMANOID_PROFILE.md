@@ -206,11 +206,15 @@ converted by `clients/3d-spike/tools/blender/clip_from_bvh.py` into `sit_chair_l
 body's own lowest seat vertex (`SeatContact`) lands on the depiction's `seat_height_m`; (b) the take's horizontal
 hips path is scaled to the seat's depth; (c) `DEP-144`'s foot IK keeps the planted feet on the floor; (d) a raised
 planted foot steps forward along the floor by the distance that keeps the shin's posed tilt
-(`FootGrounding.seat_advance`). The set is chosen per seat by the body's own reach on each set.
+(`FootGrounding.seat_advance`). The set is chosen per seat by SD-34f-2's rule (restored 2026-12-01, coordinator
+decision 2): the set whose take's seat height, measured on this body as its reach on that set, is nearest the seat,
+so the stool set only at or above the two reaches' midpoint. Where that set's reach is below the seat, the seat is
+`cut` for the body; no other set is tried.
 
 Each body measures each seat height once per look (`Human.premeasure`, cached): its reach on each set, the grounded
 hips-over-seat, and the highest hip flexion over the three clips played hidden with the fit. A seat whose clips
-would bend the hip past AAOS's 120°, or that the legs reach the floor from on neither set, is `cut` for that body:
+would bend the hip past AAOS's 120°, or that the legs do not reach the floor from on the set it takes, is `cut` for
+that body:
 drawn seated in one frame, no clip played through it. **The measurement is taken on the body's own level floor at
 any camera distance** (`FootGrounding.reference_floor`), the surroundings the seat gate (`tools/sit_gates.gd`)
 measures in, so the client and the gate cannot disagree about a seat (a look once measured on a 0.14 m pavement read

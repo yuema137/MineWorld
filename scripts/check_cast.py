@@ -521,7 +521,7 @@ def stand_failures(gates: object) -> list[str]:
 # contact bound and the recorded clips beside them.
 sys.path.insert(0, str(ROOT / "tools" / "character_pipeline"))
 from mwcast.sit_gates import ROM_DEG as SIT_ROM_DEG  # noqa: E402
-from mwcast.sit_gates import is_cut  # noqa: E402
+from mwcast.sit_gates import is_cut, set_for  # noqa: E402
 
 SIT_SEAT_MM = 20.0
 SIT_CLIPS = ("SitDown", "SitIdle", "StandUp")
@@ -580,16 +580,24 @@ def sit_failures(gates: object, bounds: Bounds | None = None) -> list[str]:
             failures.append("CC-13 sit_gates: a seat is not an object")
             continue
         s = cast(dict[str, object], seat)
+        # the set the seat takes, re-judged from the takes' seat heights measured on the body (their reaches;
+        # SD-34f-2's rule, coordinator decision 2 of 2026-12-01; `sit_gates.set_for`)
+        chosen = set_for(s)
+        if chosen is None or s.get("set") != chosen:
+            failures.append(
+                f"CC-13 seat {s.get('height_m')}: recorded set {s.get('set')}, but the takes' seat heights "
+                f"(reach_m {s.get('reach_m')}) choose {chosen}"
+            )
         if s.get("cut"):
             # a seat where the played clips would bend the hip past its range is `cut` for the body (PR S34-f §5.4,
             # coordinator decision (iii) of 2026-11-30): taken in one frame, no clip measured. Re-judged from the
             # recorded numbers by `sit_gates.is_cut`: the recorded flexion must pass SIT_ROM_DEG's hip flexion end, or
-            # (D-s4-1, 2026-11-30) every recorded reach must lie below the seat.
+            # (D-s4-1, 2026-11-30) the recorded reach on the set the seat takes must lie below the seat.
             flex, height = s.get("seat_flexion_deg"), s.get("height_m")
             if is_cut(s):
                 continue
             if s.get("unreached"):
-                failures.append(f"CC-13 seat {height}: recorded cut by reach, but a set reaches it ({s.get('reach_m')})")
+                failures.append(f"CC-13 seat {height}: recorded cut by reach, but its set reaches it ({s.get('reach_m')})")
             else:
                 failures.append(
                     f"CC-13 seat {height}: recorded cut, but the hip flexion {flex} is not past "
@@ -970,7 +978,10 @@ def self_test() -> int:
     if not ground_failures(None):
         print("self-test: a manifest without a ground block should fail")
         return 1
-    # CC-13 (PR S34-f C3): a passing sitting block, then one miss of each kind, each named
+    # CC-13 (PR S34-f C3): a passing sitting block, then one miss of each kind, each named. TAKES: the two takes'
+    # seat heights as measured on a body, their reaches (their midpoint 0.655 m: a 0.45 m seat takes the chair set)
+    TAKES = {"chair": 0.52, "stool": 0.79}
+
     def sit_clip(idle: bool) -> dict[str, object]:
         clip: dict[str, object] = {"frames": 30, "spine_flexion": [0.0, 1, 30.0, 2]}
         for side in ("left", "right"):
@@ -990,7 +1001,7 @@ def self_test() -> int:
             clips["SitIdle" if idle else "SitDown"][key.removeprefix("idle_")] = value
         return {
             "tolerances_sha256": bounds.sha256,
-            "seats": [{"height_m": 0.45, "depth_m": 0.45, "set": "chair", "clips": clips}],
+            "seats": [{"height_m": 0.45, "depth_m": 0.45, "set": "chair", "reach_m": TAKES, "clips": clips}],
         }
 
     if sit_failures(sit_block(), bounds):
@@ -1024,19 +1035,33 @@ def self_test() -> int:
     # a `cut` seat (the played clips pass the hip's range): passes with the recorded flexion past the range's end,
     # fails when it is not past it
     cut_ok = sit_block()
-    cast(list[object], cut_ok["seats"]).append({"height_m": 0.42, "depth_m": 0.5, "cut": True, "seat_flexion_deg": 120.8})
+    cast(list[object], cut_ok["seats"]).append(
+        {"height_m": 0.42, "depth_m": 0.5, "cut": True, "seat_flexion_deg": 120.8, "set": "chair", "reach_m": TAKES}
+    )
     cut_bad = sit_block()
-    cast(list[object], cut_bad["seats"]).append({"height_m": 0.46, "depth_m": 0.5, "cut": True, "seat_flexion_deg": 118.0})
+    cast(list[object], cut_bad["seats"]).append(
+        {"height_m": 0.46, "depth_m": 0.5, "cut": True, "seat_flexion_deg": 118.0, "set": "chair", "reach_m": TAKES}
+    )
     reach_ok = sit_block()
     cast(list[object], reach_ok["seats"]).append(
-        {"height_m": 0.45, "depth_m": 0.5, "cut": True, "unreached": True, "reach_m": {"chair": 0.41, "stool": 0.43}}
+        # the seat takes the chair set (its take's seat height is nearest); the stool set reaching it does not count
+        # (SD-34f-2's rule, decision 2 of 2026-12-01)
+        {"height_m": 0.45, "depth_m": 0.5, "cut": True, "unreached": True, "reach_m": {"chair": 0.41, "stool": 0.52},
+         "set": "chair"}
     )
     reach_bad = sit_block()
     cast(list[object], reach_bad["seats"]).append(
-        {"height_m": 0.45, "depth_m": 0.5, "cut": True, "unreached": True, "reach_m": {"chair": 0.41, "stool": 0.52}}
+        {"height_m": 0.45, "depth_m": 0.5, "cut": True, "unreached": True, "reach_m": {"chair": 0.46, "stool": 0.41},
+         "set": "chair"}
     )
     if sit_failures(reach_ok, bounds) or not any("cut by reach" in f for f in sit_failures(reach_bad, bounds)):
-        print("self-test: a seat cut by reach should pass only while every set's reach is below it")
+        print("self-test: a seat cut by reach should pass only while its set's reach is below it")
+        return 1
+    # the recorded set must be the one the takes' seat heights choose: a stool set below their midpoint fails
+    wrong_set = sit_block()
+    cast(dict[str, object], cast(list[object], wrong_set["seats"])[0])["set"] = "stool"
+    if not any("choose chair" in f for f in sit_failures(wrong_set, bounds)):
+        print("self-test: a recorded set the takes' seat heights do not choose should fail")
         return 1
     if sit_failures(cut_ok, bounds) or not any("recorded cut" in f for f in sit_failures(cut_bad, bounds)):
         print("self-test: a cut seat past the hip's range should pass, and one inside it should fail")
@@ -1051,7 +1076,7 @@ def self_test() -> int:
     if not sit_failures(stale_sit, bounds) or not sit_failures(None, bounds):
         print("self-test: a sit block under other bounds, or a missing one, should fail")
         return 1
-    print(f"self-test: {len(cases) + 35} cases, all as expected")
+    print(f"self-test: {len(cases) + 36} cases, all as expected")
     return 0
 
 

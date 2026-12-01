@@ -50,7 +50,8 @@ var _clip_groups := {}
 var _drawn: Array = []
 ## Seated-feet rows not judged (the body beyond the IK's camera distance), never counted as passes.
 var _feet_skips := 0
-## Seated-feet rows of pairs `cut` because the body's legs reach the floor from neither set (D-s4-1), never passes.
+## Seated-feet rows of pairs `cut` because the body's legs do not reach the floor from the set the seat takes (D-s4-1),
+## never passes.
 var _feet_cuts := 0
 
 
@@ -118,7 +119,7 @@ func _seat_check() -> void:
 	print("\nrows     %d" % _rows)
 	print("skipped  %d places not drawn (never counted as passes)" % _skips)
 	print("feet     %d seated-feet rows not judged, beyond the IK's camera distance (never counted as passes)" % _feet_skips)
-	print("feet     %d seated-feet rows cut: the legs reach the floor from neither set (never counted as passes)" % _feet_cuts)
+	print("feet     %d seated-feet rows cut: the legs do not reach the floor from their set (never counted as passes)" % _feet_cuts)
 	if _clips_cover() != "":
 		print("clips    %d body runs (cover %s), %d points cut (never counted as passes)" % [_clip_runs,
 			_clips_cover(), _clip_cut])
@@ -429,9 +430,10 @@ func _row(point: String, name: String, spec: Dictionary, at: Vector3, yaw: float
 	# read once the seated pose has settled (the foot grounding's IK ramps in and lifts the thighs, PR S34-f §15)
 	await n.body.seat_settled_pose()
 	if n.body.seat_unreached(height):
-		# drawn seated in one frame (D-s4-1): the legs reach the floor from neither set; contact still judged below
-		print("CUT      %s with %s: on a %.4f m seat the legs reach the floor from neither set (reach chair %.4f m, stool %.4f m; one-frame placement)" % [
-			point, name, height, n.body.seat_reach("chair"), n.body.seat_reach("stool")])
+		# drawn seated in one frame (D-s4-1): the legs do not reach the floor from the set the seat takes (decision 2 of
+		# 2026-12-01); contact still judged below
+		print("CUT      %s with %s: on a %.4f m seat the legs do not reach the floor from its set, %s (reach chair %.4f m, stool %.4f m; one-frame placement)" % [
+			point, name, height, n.body.seat.set_for_surface(height), n.body.seat_reach("chair"), n.body.seat_reach("stool")])
 	elif n.body.seat_cut(height):
 		# drawn seated in one frame (PR S34-f §5.4): its contact is still judged below; no clip plays
 		print("CUT      %s with %s: on a %.3f m seat the clips bend the hip to %.1f deg (one-frame placement)" % [
@@ -461,8 +463,8 @@ func _row(point: String, name: String, spec: Dictionary, at: Vector3, yaw: float
 ## `Human.SIT_FEET_ON_FLOOR`), each foot rests on the floor under it -- the floor's collider, else the floor as drawn --
 ## no higher than `floor.float.planted` over it, no deeper than `floor.sink.foot` into it (both from
 ## `contact_tolerances.json`, read by `SliceClipContact`; none here). A foot with no floor under it fails. A body
-## beyond the IK's camera distance is `SKIP`ped and counted, never passed; a pair `cut` because the legs reach the
-## floor from neither set (D-s4-1, `Human.seat_unreached`) is `CUT` and counted, never passed.
+## beyond the IK's camera distance is `SKIP`ped and counted, never passed; a pair `cut` because the legs do not reach
+## the floor from the set the seat takes (D-s4-1, `Human.seat_unreached`) is `CUT` and counted, never passed.
 func _feet_row(point: String, name: String, n: NPC, height: float) -> void:
 	var bounds := SliceClipContact.new()
 	if bounds.problem != "":
@@ -477,7 +479,7 @@ func _feet_row(point: String, name: String, n: NPC, height: float) -> void:
 		return
 	if n.body.seat_unreached(height):
 		_feet_cuts += 1
-		print("CUT      %s with %s: seated feet not judged (the legs reach the floor from neither set)" % [point, name])
+		print("CUT      %s with %s: seated feet not judged (the legs do not reach the floor from its set)" % [point, name])
 		return
 	if not bool(Human.SIT_FEET_ON_FLOOR.get(n.body.seat_set(), false)):
 		# the high-stool take rests the feet on the stool's footrest, not on the floor: not judged against it, said
