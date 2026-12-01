@@ -104,7 +104,9 @@ func judge(probe: Node, n: NPC, at: Vector3, floor_y: float, height: float, dept
 		if (last["bones"] as Array).is_empty():
 			return
 		poses.append([clock["t"], clock["clip"], sk.global_transform, last["bones"], last["low"]])
-	var ticker := func(dt: float) -> void: clock["t"] = float(clock["t"]) + dt
+	var ticker := func(dt: float) -> void:
+		clock["t"] = float(clock["t"]) + dt
+		clock["frames"] = int(clock.get("frames", 0)) + 1
 	var done := {"down": false, "up": false}
 	# at the end of the getting-up clip the body comes back onto its node, and the drawer moves the node to where the
 	# body stood, in the same call (`SliceFigures._on_settled`, the player's `adopt_server_position`), so no frame is
@@ -148,6 +150,13 @@ func judge(probe: Node, n: NPC, at: Vector3, floor_y: float, height: float, dept
 	_disconnect(sk, h, record, settled, on_update)
 	if not done["down"] or not done["up"]:
 		out["fails"].append("%s: a clip did not end within 20 s (down %s, up %s)" % [label, done["down"], done["up"]])
+	# every processed frame of the play must also have been drawn, or the run judged poses it never saw: a window that
+	# is occluded or throttled (macOS stops drawing a covered window while its scripts run on) recorded 1 pose of ~160
+	# in session 11 and passed. One frame per clip boundary may fall either side of the count (three clips).
+	var ticked := int(clock.get("frames", 0))
+	if poses.size() + 3 < ticked:
+		out["fails"].append("%s: %d of %d played frames were drawn (the window was not drawing: covered or throttled); unmeasured, not a pass" % [
+			label, poses.size(), ticked])
 	var solid := _solids(drawn, at, floor_y)
 	# the seat's own surfaces are named by where they stand from the pelvis point along the body's facing (D-s6-1)
 	var facing := n.global_transform.basis.z
