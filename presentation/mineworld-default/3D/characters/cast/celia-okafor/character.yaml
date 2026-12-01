@@ -123,14 +123,14 @@
       },
       "stand": {
         "limb_mm": 65.6,
-        "hand_mm": 67.6,
+        "hand_mm": 64.4,
         "keys": {
           "limb": "self.limb_in_trunk",
           "hand": "self.arm_in_thigh"
         },
         "at": {
           "limb": "stand:144 Right upper_arm",
-          "hand": "stand:333 Right hand"
+          "hand": "stand:234 Right hand"
         },
         "frames": 132,
         "judged": true
@@ -233,9 +233,9 @@
     "sides": {
       "Left": {
         "gated": true,
-        "palm_deg": 35.0,
-        "thumb_ahead_mm": 35.4,
-        "reach_mm": -108.3,
+        "palm_deg": 33.9,
+        "thumb_ahead_mm": 43.2,
+        "reach_mm": -102.7,
         "rom_deg": {
           "shoulder_flexion": [
             5.1,
@@ -269,9 +269,9 @@
       },
       "Right": {
         "gated": true,
-        "palm_deg": 68.2,
-        "thumb_ahead_mm": 6.8,
-        "reach_mm": -93.2,
+        "palm_deg": 68.0,
+        "thumb_ahead_mm": 9.3,
+        "reach_mm": -62.7,
         "rom_deg": {
           "shoulder_flexion": [
             6.3,

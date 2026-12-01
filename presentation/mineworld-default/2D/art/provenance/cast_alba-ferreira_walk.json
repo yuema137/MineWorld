@@ -62,7 +62,7 @@
     "source_file": "alba-ferreira.gltf",
     "source_sha256": "ff2f5c73387d57f2cda63d9da8679df286a319ddb6a959125a9a79117eb12ccc",
     "source_bin_sha256": "0033cc21e84f0f74728bbcab5f6667f81b594063c2ae47faf1db11412dbcb0f4",
-    "pose_sha256": "013b62d6bcab51be9d6350a9cf43a141dc9d51fd7bc28ed80e1b4fd574f8a5c5",
+    "pose_sha256": "74ab3332200346265ffe749b27c88296a7ee75cad439df10a19e10bc2cbb544e",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",

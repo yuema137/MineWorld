@@ -62,7 +62,7 @@
     "source_file": "grace-liu.gltf",
     "source_sha256": "2473e58e0af64573b3862ec841ac13337287e996c4f5783f6d1bb74f9f81c4d5",
     "source_bin_sha256": "23737613a7f75f814e43e65ad9fb7736397d1a544f9034b5c9f712200b115bd1",
-    "pose_sha256": "bcbbc2e3a98570ad5821ca7ea0d95ab5c3eaf585178e52efd5f24a386dd40f7c",
+    "pose_sha256": "ed3cb3b6a1ca3993c712903f1e812aaea9f8ba28c94d777db4794d744c43a22c",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",

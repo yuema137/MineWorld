@@ -62,7 +62,7 @@
     "source_file": "ivan-petrov.gltf",
     "source_sha256": "3dd1f375e916cd1713fd03aa2e09652a2828280390cbd668c1356a2e952c11fb",
     "source_bin_sha256": "896bba626e71379f4fd12759952cb57c5968307e4601b0dab49a8b914f91c9ec",
-    "pose_sha256": "772b6d77f22c5393be8b0f48e61b5809ecf3efa0c5c738291dec19289b00a850",
+    "pose_sha256": "21fef85279033ddb8b274f9f16c30532a729faa0be1a6101a4de15473ca17818",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",

@@ -62,7 +62,7 @@
     "source_file": "dario-russo.gltf",
     "source_sha256": "970fc23f8929221c4c69141c0cc38252563fa0e5019e40e6c87ca6800426c3fb",
     "source_bin_sha256": "1a4f7a5bfcdebf529573d004dd9e7909c85d42fe80d74f2f163c2bb33b12cda0",
-    "pose_sha256": "98bc3e91648da7c6b79b875408d1c1086d42a99372e372820fe152f89f13bdb8",
+    "pose_sha256": "dab910b7fbf963d5f22de0f516476d53262feae31979d12980ea517e8ba2ebcd",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",

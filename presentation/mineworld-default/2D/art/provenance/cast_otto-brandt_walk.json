@@ -62,7 +62,7 @@
     "source_file": "otto-brandt.gltf",
     "source_sha256": "e96d10213351c37d5a52ddeb7b99df7a1e7aeecb566d8120cc0c7e75e534fbaa",
     "source_bin_sha256": "684e4f6e51e455d794564dd43710de6ff039772db0b1426dd6f5b9b42fc4d769",
-    "pose_sha256": "d83a2e7125bafb1b64f10926886497bcfc2d464abdfc5e6bc76751717827a362",
+    "pose_sha256": "c769de1949a0662ee513a682b8ace0ff86166e45d8a60c212ef43c9b95abd91d",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",

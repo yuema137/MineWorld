@@ -62,7 +62,7 @@
     "source_file": "erin-walsh.gltf",
     "source_sha256": "e4041d7d9d15c20f282f54730994db1dd70fb0a653d065d41a3a2e9656e2e64d",
     "source_bin_sha256": "a4c2600033d45570e8303e33324f7651d58cac96a2bf42237a9924e45b17d0c8",
-    "pose_sha256": "efb46e7a9ed89d86a9f0a8a969f85f77a680db5ab66364e199ddab7b1f79a873",
+    "pose_sha256": "42be632069e77598b340786648e535390110325ce6268a3c80a5ea55aa5cb94f",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",

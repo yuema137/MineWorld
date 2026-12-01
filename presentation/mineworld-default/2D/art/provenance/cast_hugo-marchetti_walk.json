@@ -62,7 +62,7 @@
     "source_file": "hugo-marchetti.gltf",
     "source_sha256": "7900049f21aa7ac8d5a7117698361fe125c745d3467775323e7bed1dba9f9d59",
     "source_bin_sha256": "6038fcbd5d61a772c29cd9ad3912e83fb366b67a2b4ac04c8ebb759931627bd7",
-    "pose_sha256": "10e1585623cad1a43cfb891270150d7f27c5373c99145a128beaccc01f62eb26",
+    "pose_sha256": "c890c96074ca278e24d320067c9eafb4fc8fa25d146b3a50943eabb11257064a",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",

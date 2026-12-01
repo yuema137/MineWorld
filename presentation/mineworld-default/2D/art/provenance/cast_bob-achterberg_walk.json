@@ -62,7 +62,7 @@
     "source_file": "bob-achterberg.gltf",
     "source_sha256": "1af70b9b92efb60cca2198244f7c78abab52c5caae8acc3dec16a2a395214033",
     "source_bin_sha256": "70b4eeca39dc22f96540a61ee9b1ff2d0e0ee0b4f5928ae2777096076e6c43a3",
-    "pose_sha256": "6e5f2244ed34a96870dcd0b54f1427553eef390c9af8f4b8cf3e39de2500935c",
+    "pose_sha256": "ca41100f85eed2826df6eed0d7ad219a68dec024a302222ca75b7da39492c300",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",

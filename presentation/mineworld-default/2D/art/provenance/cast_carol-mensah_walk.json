@@ -62,7 +62,7 @@
     "source_file": "carol-mensah.gltf",
     "source_sha256": "fa19912f98f077947cb31a747408f668efa3c43316b9909ee61a0902ed2c115d",
     "source_bin_sha256": "11a95824437de67dd07dd65ad2100d58c758cdd368d2ff37f95d35b604f07101",
-    "pose_sha256": "b5771886014f1d65728df14533df30a147d0ff76d21d2618ca693f168bb6f4c6",
+    "pose_sha256": "b644e1ffe408a5c7a052cdf3cfba251f94a6185606e6a58bbd5ba4e9e7436b4d",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",
