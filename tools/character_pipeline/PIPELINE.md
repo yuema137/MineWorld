@@ -697,8 +697,8 @@ rest fixer turned it (`rest_fixes_deg`).
   is never parsed as joints, and a stale record fails by name.
 - A reading this lane cannot fix is excused by a finding in `neck_reference.json` (`findings`) while it stays at
   its recorded value; a finding whose reading passes is stale and fails. Two kinds remain: bodies fitted before the
-  fix (their re-fit is the follow-up PR), and standing links outside the band whose bind link is already out of, or
-  at the edge of, the band: authored proportions, step-26 F-S26-14.
+  fix (their re-fit is the follow-up PR), and standing links outside the band whose bind link is already out of
+  the band: cause not established (authored proportions or the cervicale landmark), step-26 F-S26-14.
 
 **Why the cervicale rides the upper chest.** A first version read it from the shoulder joints in every frame. A
 scratch run with the shoulders kept out of `fix_silhouette` (2026-12-01) showed that this counted the shoulders'

@@ -1482,12 +1482,15 @@ small new PRs, each mergeable on its own.
   recorded as a finding in `neck_reference.json`; re-fitting them is a follow-up batch for the operator to schedule
   (each re-fit also refreshes its 2D walk sheet). The same measurement shows the rest fixer re-rests both shoulders
   16-23 deg on most bodies (the shoulder lane's cause of the seated shrug).
-- **F-S26-14** (2026-12-01, the neck lane; follow-up candidate, an operator decision, not started) **Bodies whose
-  authored proportions put the standing neck link outside ANSUR II D20.** After the neck fix, a few bodies' standing
-  neck link (CC-13a, PIPELINE.md §15.3) stays outside the band because the authored body's own bind link is already
-  out of it, or at its edge (`neck_reference.json` findings: their names and readings). The neck fit and the shoulder
-  re-rest are not the cause. Fixing one means regenerating or re-fitting that body from a new reference, which may
-  need paid generation (US$100 total cap, spend ledger), so it waits for the operator.
+- **F-S26-14** (2026-12-01, the neck lane; follow-up candidate, not started) **Standing neck links outside ANSUR II
+  D20 whose bind link is already out of band; cause not established.** After the neck fix, some bodies' standing neck
+  link (CC-13a, PIPELINE.md §15.3) stays outside the band because the bind link, measured on the authored body by the
+  same estimator, is already out of it (`neck_reference.json` findings: their names and readings). Eight of the eleven
+  men sit above +2 SD, which looks as much like a bias of the estimator (the cervicale carried from the shoulder picks
+  by ANSUR's mean offset) as like the assets (red-team review of #662, 2026-12-01). Next: validate the estimator on two
+  or three bodies against the mesh's own C7 and tragion vertices, scale the acromion rise by stature if that holds up,
+  and run check_cast in one CI job with Git LFS so the real-bytes re-read runs in CI. Only if the assets are shown to
+  be the cause is regenerating or re-fitting them an operator decision (it may need paid generation, US$100 cap).
 
 ## 15. Records and edits (ids assigned 2026-10-14; all ten used)
 
