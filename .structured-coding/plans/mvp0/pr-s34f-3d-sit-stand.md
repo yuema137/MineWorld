@@ -2349,3 +2349,61 @@ per-frame measure, `rest_check.gd` imported rests; logs `d2.log`, `d2p10.log`, `
   fixed to the T-pose). No GLB change (byte-equal rebuilds unaffected). Then 22 bodies, the gate, sweeps 1-5, stills.
 - [ ] Gate (bound to cite: Ludewig et al., JBJS 91(2):378-389, 2009, Table I: resting SC elevation 5.9 +- 1 deg (SE),
   +6 deg over humeral elevation), mutation, CC wiring, stills: NOT DONE.
+
+**2026-12-01 (session "shoulders", resumed): the fix, the clavicle row of CC-13, 22 bodies before and after.** Owner:
+Claude (Opus 5.5), `mvp0/pr-s34f-shoulders`. The coordinator approved the fix on 2026-12-01. This entry closes the
+open items of the WIP entry above. Commits: `9b09a8d0` (fix) and `b2238ecc` (gate and records), plus this entry. Logs:
+`mineworld-worktrees/_scratch/s34f/shoulders/` (`before22`, `after22` with `summ.txt`; `g22`, `xshrug`, `gbefore`,
+`sweep1`…`sweep5`, `rebuild/`, `export.log`, `gdparse.log`, `rest2.log`, `rest3.log`).
+
+- [x] **Fix at the cause (C1 import data, no authored rotation, no typed number).** Both `sit_*_lib.glb.import` add
+  `LeftShoulder` and `RightShoulder` to `fix_silhouette/filter`. After the reimport, `rest_check.gd` reads the stool
+  library's rest clavicle at **+15.0 / +29.6 deg**, the rest frame kept (before: −2.4 / +2.4). The chair library stays
+  at +13.0 / +11.0. `docs/HUMANOID_PROFILE.md` records the filter and the reason. GLBs are untouched.
+- [x] **22 bodies, before → after** (`shoulder_diag.gd`, fit applied, every frame, seats 0.45:0.45 and 0.6893:0.477;
+  the most clavicle elevation over the same body's standing loop, L / R; shoulder joint on the neck; shoulder-to-head):
+  - **Stool set, every body** (placed seated at 0.6893, where every body is cut; and hana-sato animated at 0.45):
+    **+21.8…+22.5 / +23.9…+24.9 deg, +29…+51 mm, −27…−43 mm → +1.2…+2.0 / −1.1…−0.1 deg, +3…+6 mm, −9…−18 mm.**
+    The street bench's three stool-set bodies: hana-sato SitIdle +22.0/+24.0 → +1.4/−1.0 (StandUp +22.5/+23.9 →
+    +2.0/−1.1, SitDown +22.0/+24.9 → +1.5/−0.1); elin-berg and greta-novak (cut at 0.45 m, placed seated)
+    +22.2/+23.9 → +1.3/−1.0 and +1.4/−1.0.
+  - **Chair set, every body: unchanged**, as predicted (its rest was under the threshold). SitIdle +1.7…+2.2 /
+    −0.4…−0.1 deg, SitDown ≤ +0.5/+1.0, StandUp ≤ +2.0/+0.2, before and after alike.
+  - Per body and clip: `summ.txt`. Every body's rest clavicle angle differs by rig (0 deg; −11.3…−14.9 deg for
+    erin-walsh, finn-halvorsen, ines-duarte (left), ivan-petrov and nils-aaltonen). So the measure is posed less rest.
+- [x] **Measure validated on a known pose** (WIP entry): a planted +10 deg reads +10.0 deg. PASS.
+- [x] **Gate: CC-13's clavicle row.** `JointAngles.clavicle_elevation` is the clavicle (Shoulder → UpperArm joints)
+  against the thorax plane (Chest → Neck), posed less rest. `sit_gates.gd` records it on every frame of SitDown, SitIdle
+  and StandUp. It also records a **cut seat's placed seated loop** (`SitIdle.placed`), which the game draws and which no
+  row measured before; elin-berg's and greta-novak's street-bench pose is one. Bound **−10..+6 deg** in
+  `sit_joint_ranges.json` and `mwcast/sit_gates.py` `ROM_DEG`, with the source beside it. +6: Ludewig et al., J Bone
+  Joint Surg Am 91(2):378-389, 2009 — the clavicle rises 6 deg over the whole of humeral elevation, from the
+  relaxed-standing rest of Table I (5.9 ± 1 deg, mean ± SE); a seated body with its arms at rest raises it no more. −10:
+  depression, Physio-pedia, read second-hand: **INCONCLUSIVE** until a primary text is read, as the hip-rotation row is.
+  `check_cast.py` CC-13 re-judges both from the records (`_sit_placed` for cut seats; a missing record fails). The
+  self-test adds a seated shrug, a placed shrug and a missing placed record: **PASS, 51 cases**.
+- [x] **Mutation** (`cast.py sit-gates --plant-shrug 10`, left clavicle +10 deg on SitIdle's middle frame, after
+  every modifier): **RED**, "FAIL vera-lindgren seat 0.450m/0.450m/chair SitIdle frame 7: left_clavicle_elevation
+  +11.8 outside -10.0..6.0 deg". A planted run is never recorded (`write` refuses `shrug_deg`). Reverted by
+  construction: the plant is a flag. **The real defect, also RED** (the filter taken out in scratch, `gbefore`): 16
+  misses, e.g. "hana-sato seat 0.450m/0.450m/stool SitIdle frame 6: right_clavicle_elevation +24.0" and "elin-berg seat
+  0.450m/0.450m/cut SitIdle.placed frame 8: right_clavicle_elevation +23.9". The files were restored (`git checkout`)
+  and reimported.
+- [x] **22-body sit gate after the fix** (`--zones --write`): **PASS, 20 pass / 24 cut / 0 miss** (the committed
+  verdicts). Clavicle −9.8…+2.2 deg. The −9.8 is the placed loop's frame 0, the one frame in which the tree switches to
+  the seated loop (elin-berg, vera-lindgren); it is inside the bound and the bound is not moved. Recorded: 22 manifest
+  blocks, `cast/index.json`, `sit_zones.json`. The zones moved for hana-sato's stool arms (+4.6 / +8.3 mm) and for the
+  trunk bands at 0.65–0.95 m over the seat. The street art re-exported from them is **unchanged** (back set back 0.0836 m,
+  legs at 0.05 m, no armrest; `git status` shows no art change).
+- [x] **Sweeps 1-5: PASS, 0 misses** (pass/cut 59/7, 56/10, 61/5, 60/6, 60/6, as in session 11). Clavicle ≤ +2.2 deg.
+- [x] **AC-34f-8 rebuild:** `sit_chair_lib` and `sit_stool_lib` (GLB and sidecar) and `stand_lib.glb` were rebuilt by
+  `clip_from_bvh.py`: **byte-equal (`cmp`), PASS**.
+- [x] Static: `ci_gdparse clients/3d-spike` **PASS (162)**; `check_cast.py` **PASS**; ruff, ruff format and pyright
+  on `mwcast/sit_gates.py` and `cli.py` **PASS**; `test_sit_gates_cut.py` 2 passed. The full pipeline pytest was not run
+  here (this venv lacks numpy; INCONCLUSIVE); CI's impact run covers it.
+- [x] **Stills**, shadowed, Social Café `street-bench-north.2`, the seat probe's review camera (session 7's), before
+  (filter out) and after: `/Users/yuema137/mineworld-worktrees/_evidence/s34f-shoulders/{hana-sato,elin-berg,greta-novak}-{before,after}.png`
+  (and `-side`). Before, the jacket's shoulders peak beside the neck; after, they are level. Still seen, not this
+  defect: the stool take's chin-up (session 7).
+- Not changed: `human_seat.gd`, the bench art and item 4's gate. No server, contract, System or
+  `clients/shared/sitting/` change. Remote CI: not consulted.

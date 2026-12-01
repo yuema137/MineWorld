@@ -107,6 +107,13 @@ diff. **All six must match across the character and the animation library.**
 fixing rotates a foot to point at its toe, which tips the whole foot forward and leaves
 the character on tiptoe.
 
+The recorded sitting libraries (`sit_chair_lib.glb`, `sit_stool_lib.glb`; PR S34-f) turn `fix_silhouette` on and also
+filter `LeftShoulder` and `RightShoulder`. Their rest is the performer's own standing frame (`rest_frame`), and each
+frame plays as a rotation from it. Silhouette fixing re-rests any clavicle more than 15° off the profile's, and the
+stool take's performer holds the right clavicle at 29.6° at rest, so every body played that resting angle as a
+seated shrug (+22° / +24°). With the shoulders filtered, both takes keep the performer's rest as the clavicle's zero.
+`check_cast.py` CC-13 judges the seated clavicle elevation (`sit_joint_ranges.json`, `clavicle_elevation`).
+
 ### The check that clears all of this at once
 
 Play Quaternius's **`A_TPose`** on the character. If the result is a clean T-pose — arms
