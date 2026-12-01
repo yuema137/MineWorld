@@ -25,7 +25,15 @@ from typing import cast
 
 ROOT = Path(__file__).resolve().parent.parent
 REFERENCE = ROOT / "tools" / "character_pipeline" / "neck_reference.json"
-TEMPLATE = ROOT / "clients" / "3d-spike" / "assets" / "characters" / "vitruvian" / "vitruvian.glb"
+TEMPLATE = (
+    ROOT
+    / "clients"
+    / "3d-spike"
+    / "assets"
+    / "characters"
+    / "vitruvian"
+    / "vitruvian.glb"
+)
 # The fit copies CharMorph's neck direction exactly (fit_bind.py); this only absorbs the export's float rounding.
 TILT_TOL_DEG = 0.5
 SLACK = {"neck.tilt_deg": 0.1, "neck.stand_ratio": 0.0005}
@@ -37,7 +45,11 @@ def _document(path: Path) -> tuple[dict[str, object], bytes]:
         length = struct.unpack_from("<I", data, 12)[0]
         doc = json.loads(data[20 : 20 + length])
         offset = 20 + length
-        binary = data[offset + 8 : offset + 8 + struct.unpack_from("<I", data, offset)[0]] if offset < len(data) else b""
+        binary = (
+            data[offset + 8 : offset + 8 + struct.unpack_from("<I", data, offset)[0]]
+            if offset < len(data)
+            else b""
+        )
         return cast(dict[str, object], doc), binary
     doc = cast(dict[str, object], json.loads(data))
     uri = cast(list[dict[str, str]], doc["buffers"])[0]["uri"]
@@ -62,7 +74,9 @@ def joints(path: Path) -> dict[str, tuple[float, float, float]]:
     """Each joint's bind position (glTF Y-up), by its name after the last ':'."""
     doc, binary = _document(path)
     skin = cast(list[dict[str, object]], doc["skins"])[0]
-    acc = cast(list[dict[str, int]], doc["accessors"])[cast(int, skin["inverseBindMatrices"])]
+    acc = cast(list[dict[str, int]], doc["accessors"])[
+        cast(int, skin["inverseBindMatrices"])
+    ]
     view = cast(list[dict[str, int]], doc["bufferViews"])[acc["bufferView"]]
     base = view.get("byteOffset", 0) + acc.get("byteOffset", 0)
     nodes = cast(list[dict[str, object]], doc["nodes"])
@@ -93,8 +107,12 @@ def band(reference: dict[str, object], sex: str) -> tuple[float, float]:
     return lo, hi
 
 
-def _finding(reference: dict[str, object], character: str, reading: str) -> float | None:
-    rows = cast(dict[str, list[dict[str, object]]], reference.get("findings", {})).get(character, [])
+def _finding(
+    reference: dict[str, object], character: str, reading: str
+) -> float | None:
+    rows = cast(dict[str, list[dict[str, object]]], reference.get("findings", {})).get(
+        character, []
+    )
     for row in rows:
         if row.get("reading") == reading:
             return float(cast(float, row["value"]))
@@ -102,14 +120,22 @@ def _finding(reference: dict[str, object], character: str, reading: str) -> floa
 
 
 def _judge(
-    failures: list[str], reference: dict[str, object], character: str, reading: str, value: float, ok: bool, why: str
+    failures: list[str],
+    reference: dict[str, object],
+    character: str,
+    reading: str,
+    value: float,
+    ok: bool,
+    why: str,
 ) -> None:
     excused = _finding(reference, character, reading)
     if excused is None:
         if not ok:
             failures.append(f"CC-13 {why}")
     elif ok:
-        failures.append(f"CC-13 {reading} {value} passes: the finding in neck_reference.json is stale, remove it")
+        failures.append(
+            f"CC-13 {reading} {value} passes: the finding in neck_reference.json is stale, remove it"
+        )
     elif abs(value - excused) > SLACK[reading]:
         failures.append(f"CC-13 {why} (recorded finding {excused}; it moved)")
 
@@ -130,18 +156,27 @@ def neck_failures(
     if scene.is_file():
         t = round(tilt_deg(scene), 1)
         _judge(
-            failures, reference, character, "neck.tilt_deg", t, abs(t - template) <= TILT_TOL_DEG,
+            failures,
+            reference,
+            character,
+            "neck.tilt_deg",
+            t,
+            abs(t - template) <= TILT_TOL_DEG,
             f"Neck -> Head tilt {t} deg, CharMorph's is {template:.1f} +/- {TILT_TOL_DEG} (re-fit with fit_bind.py)",
         )
     else:
         failures.append(f"CC-13 no scene {scene}")
     if not isinstance(block, dict):
-        return failures + ["CC-13 no ground.neck block (run `tools/character_pipeline/cast.py ground --write`)"]
+        return failures + [
+            "CC-13 no ground.neck block (run `tools/character_pipeline/cast.py ground --write`)"
+        ]
     b = cast(dict[str, object], block)
     if "cannot_look" in b:
         return failures + [f"CC-13 the neck could not be measured: {b['cannot_look']}"]
     if b.get("sex") != sex or b.get("stature_m") != stature_m:
-        failures.append(f"CC-13 the block was measured as {b.get('sex')} {b.get('stature_m')} m, the body is {sex} {stature_m} m")
+        failures.append(
+            f"CC-13 the block was measured as {b.get('sex')} {b.get('stature_m')} m, the body is {sex} {stature_m} m"
+        )
     ratio = b.get("stand_ratio")
     if not (isinstance(ratio, list) and len(cast(list[object], ratio)) == 2):
         return failures + ["CC-13 neck.stand_ratio is missing"]
@@ -149,7 +184,12 @@ def neck_failures(
     a, z = cast(list[float], ratio)
     worst = a if (lo - a) > (z - hi) else z
     _judge(
-        failures, reference, character, "neck.stand_ratio", worst, lo <= a and z <= hi,
+        failures,
+        reference,
+        character,
+        "neck.stand_ratio",
+        worst,
+        lo <= a and z <= hi,
         f"standing neck link {a}..{z} of stature outside ANSUR II D20 {lo:.4f}..{hi:.4f} ({sex})",
     )
     return failures
@@ -160,14 +200,24 @@ def self_test() -> list[str]:
     problems: list[str] = []
     ref = {
         "gate_sd": 2,
-        "ansur2": {"male": {"stature_mm": 1756.2, "neck_link_mm": 107.8, "neck_link_sd_mm": 12.7}},
+        "ansur2": {
+            "male": {
+                "stature_mm": 1756.2,
+                "neck_link_mm": 107.8,
+                "neck_link_sd_mm": 12.7,
+            }
+        },
         "findings": {"x": [{"reading": "neck.stand_ratio", "value": 0.08}]},
     }
     good = {"sex": "male", "stature_m": 1.8, "stand_ratio": [0.06, 0.065]}
     nowhere = Path("/nonexistent.gltf")
 
     def run(character: str, block: object) -> list[str]:
-        return [f for f in neck_failures(character, block, "male", 1.8, nowhere, ref, 20.7) if "no scene" not in f]
+        return [
+            f
+            for f in neck_failures(character, block, "male", 1.8, nowhere, ref, 20.7)
+            if "no scene" not in f
+        ]
 
     if run("a", good):
         problems.append(f"a body inside the band failed: {run('a', good)}")
@@ -177,7 +227,9 @@ def self_test() -> list[str]:
     if not run("a", {**good, "stand_ratio": [0.04, 0.05]}):
         problems.append("a standing neck link below the band passed")
     if run("x", long_neck):
-        problems.append(f"a recorded finding did not excuse its reading: {run('x', long_neck)}")
+        problems.append(
+            f"a recorded finding did not excuse its reading: {run('x', long_neck)}"
+        )
     if not run("x", {**good, "stand_ratio": [0.07, 0.09]}):
         problems.append("a finding excused a reading that moved")
     if not run("x", good):
@@ -192,7 +244,9 @@ def self_test() -> list[str]:
 CLIENT = ROOT / "clients" / "3d-spike"
 
 
-def body_failures(pack_dir: Path, character: str, ground: object, scene_res: str | None = None) -> list[str]:
+def body_failures(
+    pack_dir: Path, character: str, ground: object, scene_res: str | None = None
+) -> list[str]:
     """CC-13 for one drawn body: its sex from `brief.yaml` (or `neck_reference.json` for a body without one), its
     stature from `fit.yaml`, its scene from the cast directory (or the index entry's `res://` path)."""
     reference = load()
@@ -206,12 +260,23 @@ def body_failures(pack_dir: Path, character: str, ground: object, scene_res: str
         known = cast(dict[str, dict[str, str]], reference.get("sex_without_brief", {}))
         sex = known.get(character, {}).get("sex", "")
     if not sex:
-        return [f"CC-13 no sex for {character} (brief.yaml or neck_reference.json sex_without_brief)"]
-    fit = cast(dict[str, object], json.loads((pack_dir / "fit.yaml").read_text(encoding="utf-8")))
+        return [
+            f"CC-13 no sex for {character} (brief.yaml or neck_reference.json sex_without_brief)"
+        ]
+    fit = cast(
+        dict[str, object],
+        json.loads((pack_dir / "fit.yaml").read_text(encoding="utf-8")),
+    )
     scene = (
         CLIENT / scene_res.removeprefix("res://")
         if scene_res
         else CLIENT / "assets" / "characters" / "cast" / character / f"{character}.gltf"
     )
-    block = cast(dict[str, object], ground).get("neck") if isinstance(ground, dict) else None
-    return neck_failures(character, block, sex, float(cast(float, fit["stature_m"])), scene, reference)
+    block = (
+        cast(dict[str, object], ground).get("neck")
+        if isinstance(ground, dict)
+        else None
+    )
+    return neck_failures(
+        character, block, sex, float(cast(float, fit["stature_m"])), scene, reference
+    )

@@ -252,9 +252,9 @@ def measure(row: dict[str, object], dump: Path, tolerances: Tolerances) -> None:
 
 
 def measure_neck(repo_root: Path, row: dict[str, object], dump: Path) -> None:
-    """The neck block (`mwcast/neck.py`, PIPELINE.md §15.3): the standing neck link against ANSUR II D20, the head's
-    pitch from the authored pose and the bones Godot's rest fixer turned. A body that cannot be measured records
-    why, and CC-13 fails it."""
+    """The neck block (`mwcast/neck.py`, PIPELINE.md §15.3): the standing neck link against ANSUR II D20, the
+    head's pitch from the authored pose and the bones Godot's rest fixer turned. A body that cannot be
+    measured records why, and CC-13 fails it."""
     from mwcast import neck
     from mwcast.frames import FramesError, read
 
@@ -341,9 +341,12 @@ def recorded(row: Mapping[str, object], godot: str) -> dict[str, object]:
     return block
 
 
-def write(repo_root: Path, report: Mapping[str, object], chosen: Sequence[Body]) -> list[Path]:
+def write(
+    repo_root: Path, report: Mapping[str, object], chosen: Sequence[Body], keys: Sequence[str] | None = None
+) -> list[Path]:
     """Record each body's ground block: in its manifest, or in the index entry of a reference body. A planted
-    run is refused: its numbers describe a generated variant, not the body."""
+    run is refused: its numbers describe a generated variant, not the body. With `keys`, only those keys of
+    the existing ground block are replaced (a new reading recorded without re-recording the others)."""
     plants = report.get("plants")
     if isinstance(plants, dict) and any(float(v) != 0.0 for v in cast(dict[str, float], plants).values()):
         raise GroundError(f"a planted run ({plants}) is never recorded")
@@ -356,13 +359,22 @@ def write(repo_root: Path, report: Mapping[str, object], chosen: Sequence[Body])
         row = rows.get(body.id)
         if row is None:
             continue
+        target = (
+            index["characters"][body.id] if body.manifest is None else json.loads(body.manifest.read_text())
+        )
+        if keys:
+            fresh = recorded(row, godot)
+            for key in keys:
+                if key not in RECORDED:
+                    raise GroundError(f"{key!r} is not a recorded ground key")
+                if key in fresh:
+                    target.setdefault("ground", {})[key] = fresh[key]
+        else:
+            target["ground"] = recorded(row, godot)
+            target["stand_gates"] = gates_block(row, godot)
         if body.manifest is None:
-            index["characters"][body.id]["ground"] = recorded(row, godot)
-            index["characters"][body.id]["stand_gates"] = gates_block(row, godot)
             continue
-        manifest = json.loads(body.manifest.read_text())
-        manifest["ground"] = recorded(row, godot)
-        manifest["stand_gates"] = gates_block(row, godot)
+        manifest = target
         body.manifest.write_text(json.dumps(manifest, indent=2) + "\n")
         written.append(body.manifest)
     index_path.write_text(json.dumps(index, indent=2) + "\n")

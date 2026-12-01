@@ -2,21 +2,24 @@
 
 ANSUR II's derived dimension D20 *Neck Link* is the vertical distance from the cervicale (C7) to the tragion,
 standing with the head in the Frankfurt plane. Neither landmark can be found reliably on a clothed, haired,
-generated mesh, so both are carried from landmarks that can, by ANSUR II's own mean offsets (`neck_reference.json`,
-every number with its table), scaled by the body's stature over ANSUR II's mean stature for its sex:
+generated mesh, so both are carried from landmarks the pipeline already fits, by ANSUR II's own mean offsets
+(`neck_reference.json`, every number with its table), scaled by the body's stature over ANSUR II's mean
+stature for its sex:
 
-- the **tragion** rides with the head, `eye − (Eye Height − Tragion Height)` below the eye line the body was built
-  to (G-4: the sole plus `fit.gameready.eye_from_sole_m`), on the head's mid-plane;
-- the **cervicale** rides with the upper trunk, `Cervicale Height − Acromial Height` above the acromion, which is
-  the top of the shoulder surface straight above each fitted shoulder joint (the mean of the two sides).
+- the **tragion** rides with the head: `Eye Height - Tragion Height` below the eye line the body was built to
+  (G-4: the sole plus `fit.gameready.eye_from_sole_m`), on the head's mid-plane;
+- the **cervicale** rides with the shoulders: `Cervicale Height - Acromial Height` above the shoulder joints
+  (the fit's shoulder picks, the shoulder point on the front ortho; the mean of the two sides).
 
-The authored body (the bind pose of its glTF) gives the *bind* link. The *stand* link is the same landmarks where the
-client draws them over the `Stand` loop: the dump's rest frame is the bind placed in the scene and re-rested by Godot's
-rest fixer, so the landmarks are carried bind -> rest by the joints (the trunk by a rigid fit of its joint origins;
-the head, in addition, by the turn of the Neck -> Head bone) and checked against the rest frame's own head vertices,
-then rest -> each frame by a rigid fit of the head vertices and of the upper-chest vertices.
+The authored body (the bind pose of its glTF) gives the *bind* link. The *stand* link is the same landmarks
+where the client draws them over the `Stand` loop. The dump's rest frame is the bind placed in the scene and
+re-rested by Godot's rest fixer, so the tragion is carried bind -> rest by the joints (a rigid fit of the
+trunk's joint origins, then the turn of the Neck -> Head bone), checked against the rest frame's own head
+vertices (`head_agreement_mm`), and rest -> each frame by a rigid fit of the head vertices. The shoulder
+joints are read from each frame's bone origins. The head's pitch from its authored pose, in the trunk's
+frame, is recorded too.
 
-The same pass lists every bone whose rest direction Godot changed from the authored one (`rest_fixes`), because
+The same pass lists every bone whose rest direction Godot changed from the authored one (`rest_fixes_deg`):
 `fix_silhouette` re-rests any bone more than its threshold off the profile's reference pose.
 
 numpy only; Godot skins, this module decides (I-S36-3).
@@ -38,8 +41,8 @@ from mwcast.frames import Frames
 
 REFERENCE = Path(__file__).resolve().parents[1] / "neck_reference.json"
 Floats = NDArray[np.float64]
-# Bind (CharMorph export) joint -> profile bone, for the joints whose origins the rest fixer cannot move: the trunk
-# chain up to the neck's origin and the hips' children (vitruvian_bonemap.tres).
+# Bind (CharMorph export) joint -> profile bone, for the joints whose origins the rest fixer cannot move:
+# the trunk chain up to the neck's origin and the hips' children (vitruvian_bonemap.tres).
 PLACEMENT = {
     "Hips": "Hips",
     "Spine": "Spine",
@@ -67,15 +70,24 @@ AUDITED = {
     "RightLowerLeg": ("RightLeg", "RightFoot"),
 }
 PROFILE_CHILD = {
-    "Spine": "Chest", "Chest": "UpperChest", "UpperChest": "Neck", "Neck": "Head",
-    "LeftShoulder": "LeftUpperArm", "RightShoulder": "RightUpperArm",
-    "LeftUpperArm": "LeftLowerArm", "RightUpperArm": "RightLowerArm",
-    "LeftLowerArm": "LeftHand", "RightLowerArm": "RightHand",
-    "LeftUpperLeg": "LeftLowerLeg", "RightUpperLeg": "RightLowerLeg",
-    "LeftLowerLeg": "LeftFoot", "RightLowerLeg": "RightFoot",
+    "Spine": "Chest",
+    "Chest": "UpperChest",
+    "UpperChest": "Neck",
+    "Neck": "Head",
+    "LeftShoulder": "LeftUpperArm",
+    "RightShoulder": "RightUpperArm",
+    "LeftUpperArm": "LeftLowerArm",
+    "RightUpperArm": "RightLowerArm",
+    "LeftLowerArm": "LeftHand",
+    "RightLowerArm": "RightHand",
+    "LeftUpperLeg": "LeftLowerLeg",
+    "RightUpperLeg": "RightLowerLeg",
+    "LeftLowerLeg": "LeftFoot",
+    "RightLowerLeg": "RightFoot",
 }
-RIGID = 0.99  # a vertex is part of a rigid region when one bone carries this share of it (fit_bind's head fix is 1.0)
-SLAB_M = 0.015  # half width of the mid-plane slab and of the shoulder column the landmarks are read in
+# A vertex is part of a rigid region when one bone carries this share of it (fit_bind's head fix is 1.0).
+RIGID = 0.99
+SLAB_M = 0.015  # half width of the mid-plane slab the tragion's depth is read in
 BAND_M = 0.005  # half height of the band a landmark height is read in
 
 
@@ -173,7 +185,11 @@ def bind_landmarks(bind: Bind, eye_y: float, ref: Ansur, stature_m: float) -> di
         raise NeckError(f"no head surface on the mid-plane at the tragion height {t_y:.3f} m")
     tragion = np.array([0.0, t_y, 0.5 * (band[:, 2].min() + band[:, 2].max())])
     acromion = 0.5 * (bind.joints["LeftArm"] + bind.joints["RightArm"])
-    return {"tragion": tragion, "acromion": acromion, "rise": np.array([0.0, ref.cervicale_minus_acromion_mm * s / 1000.0, 0.0])}
+    return {
+        "tragion": tragion,
+        "acromion": acromion,
+        "rise": np.array([0.0, ref.cervicale_minus_acromion_mm * s / 1000.0, 0.0]),
+    }
 
 
 def _bones(frames: Frames, frame_index: int) -> dict[str, Floats]:
@@ -181,7 +197,7 @@ def _bones(frames: Frames, frame_index: int) -> dict[str, Floats]:
 
 
 def rest_fixes(bind: Bind, frames: Frames, r: Floats) -> dict[str, float]:
-    """Degrees between each audited bone's authored direction (placed by r) and its direction in the rest frame."""
+    """Degrees between each audited bone's authored direction (placed by r) and its rest-frame direction."""
     rest = _bones(frames, _rest_index(frames))
     out: dict[str, float] = {}
     for bone, (a, b) in AUDITED.items():
@@ -215,7 +231,7 @@ def measure(frames: Frames, bind: Bind, eye_y: float, ref: Ansur, stature_m: flo
     neck_r = r @ neck_b + t
 
     def head_to_rest(x: Floats) -> Floats:
-        return cast(Floats, (x - neck_b) @ r.T @ turn.T + neck_r)
+        return (x - neck_b) @ r.T @ turn.T + neck_r
 
     dom = np.array(frames.dominant())
     p0 = frames.full_positions(frames.frames[ri])
@@ -225,7 +241,9 @@ def measure(frames: Frames, bind: Bind, eye_y: float, ref: Ansur, stature_m: flo
     # agreement: the authored head, carried to the rest frame, against the rest frame's own head vertices
     carried = head_to_rest(bind.positions[bind.rigid["Head"]])
     sample = p0[head_r[:: max(1, len(head_r) // 400)]]
-    gap = np.sqrt(((sample[:, None, :] - carried[None, :: max(1, len(carried) // 4000), :]) ** 2).sum(-1)).min(1)
+    gap = np.sqrt(
+        ((sample[:, None, :] - carried[None, :: max(1, len(carried) // 4000), :]) ** 2).sum(-1)
+    ).min(1)
     tragion0 = head_to_rest(marks["tragion"][None, :])[0]
     cervicale0 = 0.5 * (rest["LeftUpperArm"] + rest["RightUpperArm"]) + marks["rise"]
     s = stature_m * 1000.0
@@ -280,14 +298,16 @@ class BodyInputs:
 
 
 def body_inputs(repo_root: Path, character: str, reference: Mapping[str, object] | None = None) -> BodyInputs:
-    """The scene, sex, stature and eye line of a drawn body, from its pack files (and, for a reference body, the
-    client's index entry and `neck_reference.json`)."""
+    """The scene, sex, stature and eye line of a drawn body, from its pack files (and, for a reference body,
+    the client's index entry and `neck_reference.json`)."""
     pack = repo_root / PACK_CAST / character
     fit = cast(dict[str, object], json.loads((pack / "fit.yaml").read_text(encoding="utf-8")))
     game = cast(dict[str, float], fit["gameready"])
     index = cast(
         dict[str, dict[str, object]],
-        json.loads((repo_root / CLIENT / "assets/characters/cast/index.json").read_text(encoding="utf-8"))["characters"],
+        json.loads((repo_root / CLIENT / "assets/characters/cast/index.json").read_text(encoding="utf-8"))[
+            "characters"
+        ],
     )
     entry = index.get(character, {})
     if entry.get("body") == "reference":
@@ -306,7 +326,9 @@ def body_inputs(repo_root: Path, character: str, reference: Mapping[str, object]
         if character not in known:
             raise NeckError(f"{character}: no sex in brief.yaml or neck_reference.json")
         sex = known[character]["sex"]
-    return BodyInputs(scene, sex, float(cast(float, fit["stature_m"])), game["sole_z_m"] + game["eye_from_sole_m"])
+    return BodyInputs(
+        scene, sex, float(cast(float, fit["stature_m"])), game["sole_z_m"] + game["eye_from_sole_m"]
+    )
 
 
 def measure_body(repo_root: Path, character: str, frames: Frames) -> dict[str, object]:
