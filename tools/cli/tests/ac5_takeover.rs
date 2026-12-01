@@ -284,7 +284,21 @@ async fn a_player_takes_alice_from_her_controller_and_she_is_the_same_person() {
     caused.extend(events.iter().map(|event| event.raw()));
     // Three wall seconds: three consults of a reactive controller that would have answered Bob.
     tokio::time::sleep(Duration::from_secs(3)).await;
-    let last = player.observation().await;
+    // The observation that has seen all three requests: frames queued before the purchase was journaled
+    // carry an earlier revision, and comparing one of those reported the purchase as having changed nothing
+    // (a CI race seen on #656's run, never locally). Bounded by a deadline, named if it passes.
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    let last = loop {
+        let (revision, seen) = player.perceived().await;
+        if revision.is_some_and(|revision| revision.raw() >= head + 3) {
+            break seen;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "no observation reached revision {} (the three requests) within 30 s: last {revision:?}",
+            head + 3
+        );
+    };
     leave(&mut player).await;
     // Nobody acted but the two players: three requests, three revisions past the save's head. Her
     // controller answering Bob would be a fourth (`talk` is not a biographical fact, so the

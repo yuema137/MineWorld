@@ -21,9 +21,6 @@
 class_name Posture
 extends SkeletonModifier3D
 
-## How far the gripping hand's fingers close, in degrees at the proximal joint.
-const FINGER_CURL := 38.0
-const FINGER_CURL_D := 62.0
 ## The reference body's upper arms, outward from the clip while moving (Z,
 ## degrees; the town body's stance uses +11 inward on the left).
 ## Was -4 (4 deg wider than the clip) while the pack's side panels still
@@ -152,18 +149,15 @@ static func holding_strap(body := Human.Body.TOWN) -> Posture:
 	p.rest_relative["LeftLowerArm"] = ga[1]
 	if ga.size() > 2:
 		p.rest_relative["LeftHand"] = ga[2]
-	# Fingers curled over the webbing, thumb behind it -- the contract is
-	# specific about that and an open flat hand beside a strap reads as a hand
-	# that happens to be there. Relative, because the clips barely move fingers.
-	# The reference body's fingers start straighter (its A-pose hand is open),
-	# so they close further to wrap the webbing.
-	var curl := FINGER_CURL_D if body == Human.Body.REFERENCE else FINGER_CURL
-	for f in ["Index", "Middle", "Ring", "Little"]:
-		p.tweaks["Left%sProximal" % f] = Vector3(0, 0, curl)
-		p.tweaks["Left%sIntermediate" % f] = Vector3(0, 0, curl * 1.25)
-		p.tweaks["Left%sDistal" % f] = Vector3(0, 0, curl * 0.7)
-	p.tweaks["LeftThumbProximal"] = Vector3(0, 0, -curl * 0.5)
-	p.tweaks["LeftThumbDistal"] = Vector3(0, 0, -curl * 0.4)
+	# Fingers curled over the webbing, thumb behind it: the gripping hand is the relaxed hand at its measured rest
+	# (`HandPose.REST`, the fingers' plane level, so gravity does not open it), flexed about the profile's bending
+	# axis like the arm, rest-relative and released with the grip. The curl this layer used to add was authored and
+	# turned each finger about its bone's Z axis, which after the import's `overwrite_axis` is the side-to-side axis,
+	# not the bending one (X): the fingers swung across each other and the skin between them folded inside out (the
+	# operator's 2026-11-29 hand review).
+	var hand := HandPose.flexion(HandPose.REST, "Left")
+	for bone: String in hand:
+		p.rest_relative[bone] = Vector3(hand[bone], 0, 0)
 	return p
 
 
