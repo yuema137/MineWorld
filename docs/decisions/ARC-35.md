@@ -314,6 +314,19 @@ in Social Café and after the generic packs in Market Town. Sitting down is a pe
 only the order of Social Café's own packs is the base Market Town begins with; Market Town must still enable
 each of them after the six market packs. Checks 1 and 2 are untouched.
 
+**Note, 2026-11-30 (operator ruling: the wake spread, `pr-s35-nc-controllers.md` amendment W) — Market Town's
+own decision list.** Market Town sets `rule`'s `needs.wake_spread_minutes: 180` through a `decisions.yaml` of its
+own. A decision list is World Pack content read by hosts only: never seeded, journaled or saved, and not a fact
+about any Person (`docs/MODULE_SPEC.md` §4.1, `ARC-84`). It is configuration of the hosts, not a section of a
+pack, so it adds nothing to the measured market delta. Check 3 now admits, in Market Town only, the `decisions:`
+key of `world.yaml` and the one file it names; Social Café must carry neither (a `decisions:` key there is
+refused by name). The file is admitted per content, not per file (red-team review of #656): its only key is
+`models`, its only model `rule`, whose only key is `parameters`, and every parameter must be on check 3's
+allow-list (`DECISION_LIST_ALLOWED`), which this note opens with `needs.wake_spread_minutes`. Each widening of
+that list is a change reviewed with its own ARC-35 note. Every other rule of check 3, and checks 1 and 2, are
+untouched. (FE-b, `pr-fe-b-market-town-food-content.md` Q-FEb-1, adds chance buying off to the same file and
+widens the list by its own note.)
+
 ## ARC-35 note — controllers read the market by slug (2026-10-26, S31-d)
 
 Check 2 is unchanged: no framework crate links a market pack, and no file under `cognition/` names a market

@@ -1,0 +1,13 @@
+# Market Town's decision list (`docs/MODULE_SPEC.md` §4.1, ARC-84, ARC-85): which model decides each seat,
+# and with which parameters. Every seat runs `rule`, the paced rule controller, as without this file.
+#
+# One parameter differs from the defaults (operator ruling 2026-11-30): residents wake across the morning.
+# A night's sleep runs to the night's end (06:00) plus each person's seeded offset of up to 180 minutes, so
+# the town wakes between 06:00 and 09:00, as people do: BLS American Time Use Survey Table A-3 (2023) has
+# 66.6 % of people asleep at 06:00, 42.9 % at 07:00 and 23.8 % at 08:00.
+#
+# `--decisions FILE` replaces this file.
+models:
+  rule:
+    parameters:
+      needs: { wake_spread_minutes: 180 }

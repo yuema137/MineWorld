@@ -421,3 +421,27 @@ to `needs`' rates or to any acceptance threshold; no world named.
   43/43, `--test needs_controllers` 2 PASS (copies of Market Town and Commute Town), `--test reference` 9/9;
   fmt and clippy `-D warnings` PASS. The re-run numbers are in N-d's ledger (`pr-s35-nd-content.md`, "Re-run after
   Q-S35-OP1").
+
+### Amendment W — wake spread (operator ruling 2026-11-30; branch `fix/wake-spread` from main @ a8e527e4)
+
+**Ruling.** The operator approved option (2) of the FE stage's AC-S35-8 investigation on 2026-11-30 ("全都同意",
+relayed by the coordinator): a seeded per-person wake spread in `rule`'s needs policy over the ATUS 06:00–09:00
+window. The AC-S35-8 bound (TV ≤ 350 ‰) is unchanged; an asleep reserve drain (option 1) is not adopted.
+
+**Why.** With food energy (FE-b + FE-d), every resident woke at `night.until` together, below the eat line, and
+ate at once: 06:00 took 219 ‰ of a day's eating against ATUS's 18 ‰, and AC-S35-8 measured TV 349 / 354 / 351 ‰
+(seeds 1 / 7 / 42). A prototype spread over 180 minutes measured 303 / 305 / 308 ‰ (FE-b ledger, "AC-S35-8 and
+the wake spread").
+
+**Source.** BLS American Time Use Survey Table A-3 (2023), share of people whose main activity is sleeping: 66.6 %
+at 06:00, 42.9 % at 07:00, 23.8 % at 08:00, about 14 % at 09:00 (https://www.bls.gov/tus/tables/a3-2023.htm).
+People wake across 06:00–09:00, so Market Town sets 180 minutes.
+
+**Contract (SD-Nc-1, SD-Nc-4 amended).** `needs.wake_spread_minutes`, 0 … 240, default 0 (everyone wakes at
+`night.until`, unchanged). With `sleep_until: night-end`, `L` is the minutes to the next `night.until` plus the
+person's wake offset `mix(seed ^ WAKE_TAG, observer) mod (wake_spread_minutes + 1)`: the bedtime offset's mechanism
+(`seeded_offset`, shared) under its own tag, so no draw (I-Nc-1) and the same offset every morning. Market Town's
+`decisions.yaml` sets 180. Tests: `needs_tests::the_wake_offset_spreads_people_over_the_morning_window_by_seed`
+(seeded, deterministic, inside 0 … 180, spread over the window, distinct from the bedtime roll, and the bed band asks
+exactly `L`), and the decode and bound cases. Not tracked here: the missing lunch and dinner peaks, a separate design
+item (FE-b ledger).

@@ -1281,6 +1281,10 @@ the `cast_albedo` role and the town body's `albedo` role, so a character added l
 setting. Measured `3d.pck` 236.4 MB on macOS universal, Linux x86_64 and Windows x86_64 (hard 250). Archives:
 344.6 / 312.1 / 322.2 MB (hard 400). The numbers are in `DEP-162`.
 
+**Amended (operator ruling 2026-11-29, dated note in `DEP-162`):** the protagonist's base colour ships at 2048²
+(`protagonist_albedo`, chosen by her `role` in the client's index); every other character keeps 1024². +2.81 MB in
+the pack, inside the 250 MB hard limit.
+
 **Repository growth.** An accepted character commits ≈ 10 MB once (texture stored once, A-7 fixed); 21
 characters ≈ 210 MB of history, against `.git`'s 654 MB today (A-27). Rejected runs never enter the
 repository. **Ruled (Q-S26-10):** accepted characters only, the texture stored once, no Git LFS.
@@ -1454,6 +1458,17 @@ small new PRs, each mergeable on its own.
   tested (`tests/test_pose_sheet.py`). A later PR adds a CI test of the Godot checks (a headless run on a
   committed fixture character, or the checks moved into tested Python) and splits the script by concern
   (scene set-up, posing, capture, checks). Owner: the S26 lane, before S26-d's batches rely on the sheet.
+- **F-S26-12** (2026-11-30, PR #652; follow-up candidate, not done in #652) **Knuckle crease on a flexed hand.**
+  With the measured relaxed hand (`clients/3d-spike/scripts/hand_pose.gd`), the protagonist's gripping index and
+  middle knuckles still crease (pose sheet `P-9_hand-left`). Cause, measured on `meshy_d.glb`: palm skin is
+  weighted to the proximal finger bones. Vertices with weight > 0.5 on `LeftHandIndex1` reach 24.3 mm palm-side of
+  the knuckle, Middle 19.0 mm, Pinky 17.7 mm. The mean weight on palm skin within 5 cm of a knuckle is 0.04–0.25. Add
+  that to a low-poly finger (19–144 dominant vertices per segment) and the palm folds with the finger. **Tool route:**
+  re-derive the hand weights automatically in pipeline stage 8b (`blender/weights_fingers.py`): Blender's bone heat
+  (Armature Deform, automatic weights) restricted to the hand vertex group, or the voxel heat diffuse skinning add-on
+  where heat fails on non-manifold Meshy hands. Then re-export every body (stored once, PIPELINE.md §9) and re-run
+  `cast.py ground --write` and `walk-sheets --write`. Never paint weights by hand. Acceptance: no fold on
+  `P-9_hand-left` or `P-9_hand-right` for every body of the default pack, and G-9w unchanged.
 
 ## 15. Records and edits (ids assigned 2026-10-14; all ten used)
 

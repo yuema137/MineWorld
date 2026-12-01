@@ -3,6 +3,8 @@
   "characters": {
     "vera-lindgren": {
       "body": "reference",
+      "role": "protagonist",
+      "scene": "res://assets/characters/meshy_d/meshy_d.glb",
       "ground": {
         "rest_mm": -0.0,
         "stand": {
@@ -220,9 +222,9 @@
         "sides": {
           "Left": {
             "gated": false,
-            "palm_deg": 69.2,
-            "thumb_ahead_mm": -12.6,
-            "reach_mm": -14.4,
+            "palm_deg": 99.1,
+            "thumb_ahead_mm": -2.9,
+            "reach_mm": -43.6,
             "rom_deg": {
               "shoulder_flexion": [
                 -21.6,
