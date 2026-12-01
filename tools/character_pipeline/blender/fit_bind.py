@@ -213,6 +213,15 @@ hy = new_head["Hips"].y
 for n in ("Spine", "Spine1", "Spine2", "Neck", "Head", "LeftShoulder", "RightShoulder"):
     new_head[n].y = hy + (cm[n][0].y - cm["Hips"][0].y)
 head_tail.y = hy + (cm["Head"][1].y - cm["Hips"][0].y)
+# The Neck -> Head bone keeps CharMorph's direction, not its depth offset: the landmark map stretches the neck's
+# height per body (CharMorph 82 mm; the cast 55-100 mm), and a fixed 31 mm offset over a shorter neck tilts the bone
+# further forward. Godot's rest fixer straightens a neck tilted past 15 deg, so every degree past CharMorph's tips the
+# head back in the clips by about as much (S26 neck lane: Finn 29 deg -> 9 deg chin up, Wes 39 deg -> 20 deg).
+_cm_neck = cm["Head"][0] - cm["Neck"][0]
+_k = (new_head["Head"].z - new_head["Neck"].z) / _cm_neck.z
+_dy = new_head["Neck"].y + _cm_neck.y * _k - new_head["Head"].y
+new_head["Head"].y += _dy
+head_tail.y += _dy
 if DEPTH == "midspan":
     # A centre joint outside its section (the body's depth span at x 0 and its height) is moved just inside it,
     # INSIDE_M from the surface, and every joint above it in the chain moves by the same amount, so the
