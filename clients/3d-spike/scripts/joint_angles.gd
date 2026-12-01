@@ -89,8 +89,9 @@ static func angles(sk: Skeleton3D, side: String) -> Dictionary:
 	return out
 
 
-## Clavicle elevation (+, a shrug) / depression (-) of one side, degrees from the rest (the body's relaxed standing
-## pose, the posture in which Ludewig et al. 2009 measure the clavicle's resting position): the clavicle -- the
+## Clavicle elevation (+, a shrug) / depression (-) of one side, degrees from the skeleton's rest (the rig's T-pose
+## clavicle, NOT the relaxed standing pose: a body's standing loop holds it about 8-10 deg lower, PR S34-f §15 session
+## 13; the sit gate therefore reads it less the body's own standing loop, `tools/sit_gates.gd`): the clavicle -- the
 ## shoulder bone's joint to the upper arm's -- against the thorax's transverse plane, the thorax's up axis being the
 ## chest joint to the neck joint; posed less rest (PR S34-f, session "shoulders": a rig's own clavicle angle at rest
 ## differs between bodies by up to 15 deg, so only the change from the rest is read).

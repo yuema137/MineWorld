@@ -7,7 +7,9 @@
 ##   dorsiflexion; spine flexion), per side, by geometry on the posed skeleton against the rest (the retargeted
 ##   rest is the standard humanoid's: legs straight down, feet forward, trunk upright);
 ## - the planted feet against the floor: each foot's lowest support point (`GroundContact`'s), metres above y = 0;
-## - in the seated loop, G-13's seat contact: the body's lowest seat vertex (`SeatContact`) against the seat.
+## - in the seated loop, G-13's seat contact: the body's lowest seat vertex (`SeatContact`) against the seat;
+## - the shoulder girdle's clavicle elevation, from the body's own standing loop (`_standing_clavicles`, recorded per
+##   body as `clavicle_zero_deg`), the relaxed standing rest the cited bounds are measured from.
 ##
 ## The angles are `JointAngles`' (`scripts/joint_angles.gd`), the client's own reading. A seat where the played clips
 ## would bend the body's hip past the cited range (`Human.seat_cut`) is not sat on here: the row says `cut` with the
@@ -44,6 +46,11 @@ var _height := 0.45
 var _frame := 0
 ## clip -> { measure -> [min, frame at min, max, frame at max] }
 var _worst := {}
+## The clavicle row's zero, per side: this body's own standing loop (`_standing_clavicles`)
+var _clav_zero := {"Left": 0.0, "Right": 0.0}
+## While > 0: the standing loop's frames being summed into `_clav_sum`
+var _clav_count := 0
+var _clav_sum := {"Left": 0.0, "Right": 0.0}
 
 
 func _initialize() -> void:
@@ -98,11 +105,13 @@ func _run() -> void:
 		if _args.has("zones-check"):
 			check = await _zone_check()
 			print("sit_gates: zones-check %s %s" % [entry["id"], JSON.stringify(check)])
+		_clav_zero = await _standing_clavicles()
 		var rows: Array = []
 		for seat: Array in seats:
 			rows.append(await _sit_once(float(seat[0]), float(seat[1])))
 		_h.skeleton.skeleton_updated.disconnect(_on_updated)
-		bodies.append({"id": entry["id"], "seats": rows})
+		bodies.append({"id": entry["id"], "clavicle_zero_deg": {"left": snappedf(float(_clav_zero["Left"]), 0.01),
+			"right": snappedf(float(_clav_zero["Right"]), 0.01)}, "seats": rows})
 		if not check.is_empty():
 			bodies[-1]["zone_check"] = check
 		print("sit_gates: %s %s" % [entry["id"], JSON.stringify(rows)])
@@ -233,6 +242,30 @@ func _placed(height: float) -> Dictionary:
 	return _worst.duplicate(true)
 
 
+## The clavicle row's zero (PR S34-f §5.3, coordinator decision (B) of 2026-12-01): the sources measure the clavicle
+## from the relaxed standing rest (Ludewig et al. 2009 Table I; Hallaceli et al. 2006 Table I), and a body's relaxed
+## standing pose is its standing loop, not its skeleton's rest (the rig's T-pose clavicle: vera-lindgren's standing
+## loop holds the clavicles 9.7 / 7.9 deg below it). So the zero is the mean of `JointAngles.clavicle_elevation` over
+## one whole loop of this body's own `Stand` clip, after every modifier, the loop started as the game starts it.
+func _standing_clavicles() -> Dictionary:
+	_h.global_position = Vector3.ZERO
+	_h.rotation = Vector3.ZERO
+	_h._tree.active = true
+	_h._play("move", true)
+	await _frames_n(30)
+	var n := int(ceil((_h._player().get_animation("Stand") as Animation).length * FPS))
+	_clav_sum = {"Left": 0.0, "Right": 0.0}
+	_clav_count = n
+	while _clav_count > 0:
+		await process_frame
+	return {"Left": float(_clav_sum["Left"]) / n, "Right": float(_clav_sum["Right"]) / n}
+
+
+## The clavicle row of one side, from this body's standing loop (`_standing_clavicles`).
+func _clavicle(sk: Skeleton3D, side: String) -> float:
+	return JointAngles.clavicle_elevation(sk, side) - float(_clav_zero[side])
+
+
 func _begin(clip: String) -> void:
 	_clip = clip
 	_frame = 0
@@ -276,18 +309,23 @@ func _keep(name: String, v: float) -> void:
 func _on_updated() -> void:
 	if _check_req != "":
 		_check_now()
+	if _clav_count > 0:
+		for side: String in SIDES:
+			_clav_sum[side] = float(_clav_sum[side]) + JointAngles.clavicle_elevation(_h.skeleton, side)
+		_clav_count -= 1
 	if _clip == "":
 		return
 	_rec = _record()
 	var sk := _h.skeleton
 	if _clip == PLACED:
 		for side: String in SIDES:
-			_keep("%s_clavicle_elevation" % side.to_lower(), JointAngles.clavicle_elevation(sk, side))
+			_keep("%s_clavicle_elevation" % side.to_lower(), _clavicle(sk, side))
 		_worst[_rec]["frames"] = int(_worst[_rec]["frames"]) + 1
 		_frame += 1
 		return
 	for side: String in SIDES:
 		var a := JointAngles.angles(sk, side)
+		a["clavicle_elevation"] = _clavicle(sk, side)
 		for k: String in a:
 			_keep("%s_%s" % [side.to_lower(), k], a[k])
 	_keep("spine_flexion", JointAngles.spine_flexion(sk))

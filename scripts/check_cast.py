@@ -523,6 +523,7 @@ sys.path.insert(0, str(ROOT / "tools" / "character_pipeline"))
 from mwcast.sit_gates import ROM_DEG as SIT_ROM_DEG  # noqa: E402
 from mwcast.sit_gates import GIRDLE as SIT_GIRDLE  # noqa: E402
 from mwcast.sit_gates import PLACED as SIT_PLACED  # noqa: E402
+from mwcast.sit_gates import CLAV_ZERO as SIT_CLAV_ZERO  # noqa: E402
 from mwcast.sit_gates import is_cut, set_for  # noqa: E402
 
 SIT_SEAT_MM = 20.0
@@ -577,6 +578,10 @@ def sit_failures(gates: object, bounds: Bounds | None = None) -> list[str]:
     if not isinstance(seats, list) or not seats:
         return ["CC-13 sit_gates.seats is missing"]
     failures: list[str] = []
+    # the clavicle rows' zero, the body's own standing loop (coordinator decision (B) of 2026-12-01, PR S34-f §5.3)
+    zero = g.get(SIT_CLAV_ZERO)
+    if not (isinstance(zero, dict) and all(isinstance(zero.get(s), (int, float)) for s in ("left", "right"))):
+        failures.append(f"CC-13 sit_gates.{SIT_CLAV_ZERO}: no measurement (the standing loop's clavicles)")
     for seat in cast(list[object], seats):
         if not isinstance(seat, dict):
             failures.append("CC-13 sit_gates: a seat is not an object")
@@ -1032,6 +1037,7 @@ def self_test() -> int:
             clips["SitIdle" if idle else "SitDown"][key.removeprefix("idle_")] = value
         return {
             "tolerances_sha256": bounds.sha256,
+            SIT_CLAV_ZERO: {"left": -9.72, "right": -7.88},
             "seats": [{"height_m": 0.45, "depth_m": 0.45, "set": "chair", "reach_m": TAKES, "sets_by_take": ORDER, "clips": clips}],
         }
 
@@ -1126,11 +1132,17 @@ def self_test() -> int:
     if sit_ranges_failures(json.loads(SIT_RANGES.read_text())) or not sit_ranges_failures(changed):
         print("self-test: the client's ranges should equal SIT_ROM_DEG, and a changed row should fail")
         return 1
+    # the clavicle rows are read from the body's standing loop: a block without that zero fails
+    no_zero = sit_block()
+    del no_zero[SIT_CLAV_ZERO]
+    if not any(SIT_CLAV_ZERO in f for f in sit_failures(no_zero, bounds)):
+        print(f"self-test: a sit block without {SIT_CLAV_ZERO} should fail")
+        return 1
     stale_sit = {**sit_block(), "tolerances_sha256": "0" * 64}
     if not sit_failures(stale_sit, bounds) or not sit_failures(None, bounds):
         print("self-test: a sit block under other bounds, or a missing one, should fail")
         return 1
-    print(f"self-test: {len(cases) + 36} cases, all as expected")
+    print(f"self-test: {len(cases) + 37} cases, all as expected")
     return 0
 
 

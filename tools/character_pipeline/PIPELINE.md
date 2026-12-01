@@ -691,6 +691,12 @@ every modifier, it records the extreme of:
 - **Ground.** Each foot's lowest support point (`GroundContact`'s) against the floor: no sink beyond
   `floor.sink.foot` of `contact_tolerances.json`.
 - **G-13.** In the seated loop, the lowest seat vertex within ±20 mm of the seat.
+- **Shoulder girdle.** Per side, the clavicle's elevation (`JointAngles.clavicle_elevation`, against the thorax's
+  transverse plane) **less the body's own standing loop**: the probe first plays one whole loop of `Stand` and records
+  its mean per side as `clavicle_zero_deg` (coordinator decision (B) of 2026-12-01, PR S34-f §5.3). The cited bounds
+  (−5.3…+6, Hallaceli et al. 2006; Ludewig et al. 2009) are measured from relaxed standing, which is the standing
+  loop, not the skeleton's rest (the rig's T-pose clavicle, 9.7 / 7.9° above vera-lindgren's standing loop). Also
+  judged on a cut seat's placed seated loop (`SitIdle.placed`). A body without the zero fails.
 **The cross-fade out of the standing loop** (operator ruling 2026-11-29; PR S34-f §5.3). The frames of `SitDown`
 drawn while the engine's cross-fade from `move` still runs (the clip's position below `Human.SEAT_XFADE_S`, or the
 state machine not yet in the clip) blend the standing loop with the take. The probe records them apart, as

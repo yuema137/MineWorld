@@ -57,8 +57,11 @@ ROM_DEG: dict[str, tuple[float, float]] = {
     "clavicle_elevation": (-5.3, 6.0),
 }
 # The shoulder girdle (PR S34-f session "shoulders", operator report 2026-11-30 "some characters shrug their
-# shoulders when seated"): the clavicle's elevation from the body's relaxed standing rest
-# (`JointAngles.clavicle_elevation`); bounds by the coordinator's decision of 2026-12-01. Depression -5.3:
+# shoulders when seated"): the clavicle's elevation from the body's relaxed standing rest, which is the
+# body's own standing loop (coordinator decision (B) of 2026-12-01, PR S34-f §5.3): `sit_gates.gd` records
+# the loop's mean `JointAngles.clavicle_elevation` per body (`clavicle_zero_deg`, CLAV_ZERO) and every
+# clavicle row less it; a body without that zero fails. Bounds by the coordinator's decision of 2026-12-01.
+# Depression -5.3:
 # Hallaceli H, Cimbiz A, Cavlak U, Gunal I, "Ranges of scapular elevation and depression in healthy male
 # subjects", Joint Dis Rel Surg 2006;17(2):85-88, Table I, Fig. 1 -- 907 seated men aged 19-30, active movement,
 # a goniometer along the jugular-notch-to-anterior-acromion line; Table I gives absolute positions: rest
@@ -70,6 +73,19 @@ ROM_DEG: dict[str, tuple[float, float]] = {
 # GIRDLE's rows are also judged on a `cut` seat's placed seated loop (PLACED), which the game draws.
 GIRDLE = ("clavicle_elevation",)
 PLACED = "SitIdle.placed"
+CLAV_ZERO = "clavicle_zero_deg"
+
+
+def zero_failures(body: str, row: Mapping[str, object]) -> list[Failure]:
+    """GIRDLE's zero: the body's standing-loop clavicle elevation, both sides, must be recorded."""
+    z = row.get(CLAV_ZERO)
+    if isinstance(z, dict) and all(isinstance(z.get(s), (int, float)) for s in SIDES):
+        return []
+    return [
+        Failure(body, "-", "Stand", f"{CLAV_ZERO}: no measurement", 0.0, -1, "the standing loop's clavicles")
+    ]
+
+
 # G-13, the seat contact (step-26 §6.1; `pose_sheet.gd` SEAT_MM): the lowest seat vertex within this of the
 # seat.
 SEAT_MM = 20.0
@@ -351,6 +367,7 @@ def judge(report: Mapping[str, object], tolerances: Tolerances) -> list[Failure]
     float_mm = tolerances.bound(FLOAT)
     out: list[Failure] = []
     for row in cast(list[dict[str, object]], report["bodies"]):
+        out += zero_failures(str(row["id"]), row)
         out += failures(str(row["id"]), cast(list[dict[str, object]], row["seats"]), sink, float_mm)
     return out
 
@@ -613,12 +630,14 @@ def write(
                 clip.pop("leg_bins", None)
                 clip.pop("trunk_bins", None)
         block = {
+            CLAV_ZERO: row.get(CLAV_ZERO),
             "seats": seats,
             "rom_deg": {k: list(v) for k, v in ROM_DEG.items()},
             "seat_mm": SEAT_MM,
             "tolerances": ground.TOLERANCES,
             "tolerances_sha256": tolerances.sha256,
-            "pass": not failures(
+            "pass": not zero_failures(body.id, row)
+            and not failures(
                 body.id,
                 cast(list[dict[str, object]], row["seats"]),
                 tolerances.bound(SINK),

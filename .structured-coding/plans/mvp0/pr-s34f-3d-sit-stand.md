@@ -271,6 +271,14 @@ not fit it. Rejected for that reason (I-34f-7).
   and the take; they are judged by the standing loop's own gate rows (step-26 §15.1 ground; §15.2's arm rows are
   measured on the `Stand` loop itself), not by the sitting rows. Explicitly and only those frames: every other frame
   of `SitDown`, and every frame of `SitIdle` and `StandUp`, is judged by every sitting row.
+- **The clavicle row's zero is the body's own standing loop** (coordinator decision (B), 2026-12-01, §15 session 13).
+  CC-13's clavicle bounds (−5.3 deg, Hallaceli et al. 2006; +6 deg, Ludewig et al. 2009) are measured from relaxed
+  standing. A body's relaxed standing pose is its standing loop, not its skeleton's rest (the rig's T-pose clavicle).
+  So `sit_gates.gd` first plays one whole loop of the body's `Stand` clip, after every modifier, records the mean
+  `JointAngles.clavicle_elevation` per side as `clavicle_zero_deg`, and records every clavicle row (every sitting
+  clip, `SitDown.xfade` and a cut seat's `SitIdle.placed`) less that zero. `mwcast/sit_gates.py` and check_cast CC-13
+  fail a body or block without the zero. Generic: no body, set or world name; the zero is measured, not typed. The
+  bounds are unchanged.
 
 ### 5.4 Other people (`figures.gd`, C4) — SD-34f-4
 
@@ -2645,3 +2653,93 @@ sit-gates --only vera-lindgren --plant-shrug 10` and `-10`), sweeps 1-5, the str
 worlds and the variant (`_scratch/s34f/s12/run_s14.sh`). (2) Hand back "READY FOR ITEM-4 RUN" for a targeted world
 run naming where alba-ferreira's and hugo-marchetti's findings stand from the pelvis point (decisions (b), (c)); then the
 generator fix from that number; then the full item-4 runs, alone.
+
+
+**2026-12-01 (session 13): COORDINATOR DECISION 1-3 on the clavicle row (dated 2026-12-01); (B) adopted in the gate;
+STOPPED on the fix, which needs a ruling.** Owner: Claude (Opus 5.5), resuming on `4ef50761`. Logs and scripts:
+`mineworld-worktrees/_scratch/s34f/s13/` (`clav_side.gd`, `side.log`, `plant.log`, `g2/`, `g2.log`, `gdparse.log`,
+`self_test.log`). The decision, as given: (1) side by side first, vera-lindgren on the chair set and hana-sato on the
+stool set, the fit applied, `SitIdle`: (i) seated less the body's own standing loop (mean over the loop) and (ii)
+seated less the skeleton's rest, per side, a planted 10 deg shrug reading +10 on both; (2) adopt (B), the clavicle
+row's zero the body's own standing loop, generically in the gate, recorded in §5.3, bounds kept; if (i) is about +9,
+find the remaining cause with tools and fix it at the cause through the pipeline, never by the bound, and stop and
+report if the fix needs an invariant change; (3) then re-record, check_cast, plants, sweeps, gdparse, push.
+
+- [x] **Why the two earlier readings disagreed (tools).** Session "shoulders"' `shoulder_diag.gd` measured its
+  "Stand" window before the AnimationTree had started the standing loop: it read the skeleton's rest (exactly
+  0.0 / 0.0 on every body, `after22.log`), so its "over the same body's standing pose" numbers are over the rest.
+  `clav_side.gd` (that tool extended) starts the loop as `sit_gates.gd` does (`_tree.active = true; _play("move",
+  true)`) and averages one whole `Stand` loop (395 frames). Session 12b's estimate was the right one.
+- [x] **Side by side, means over the loop** (`side.log`; `abs` = the clavicle against the thorax plane, posed;
+  standing loop vera L −9.72 / R −7.88, hana L −9.73 / R −7.89 deg from the rest; rest 0.00 / 0.00 on both):
+
+  | body, set, seat | (i) seated − standing loop, L / R | (ii) seated − skeleton rest, L / R |
+  | --- | --- | --- |
+  | vera-lindgren, chair, 0.45 m animated `SitIdle` | **+11.37 / +6.23 deg** | +1.65 / −1.65 deg |
+  | hana-sato, stool, 0.47 m animated `SitIdle` (also 0.48, 0.49: equal) | **+10.86 / +6.76 deg** | +1.13 / −1.13 deg |
+  | hana-sato, stool, 0.6893 m placed loop (cut; mean includes the 6 cross-fade frames) | +9.68 / +6.06 deg | −0.05 / −1.83 deg |
+
+  hana-sato animates on the stool set from 0.47 m (the set rule's midpoint of her reaches is 0.4678 m).
+- [x] **Measure validated on a known pose** (`plant.log`, `--plant-shrug 10`, left clavicle +10 deg after every
+  modifier during the seated window only): every left (i) and (ii) moves by **+10.00** (vera +21.37 / +11.65, hana
+  +20.86 / +11.13), every right unchanged. PASS. It also shows that an offset of the clavicle adds linearly to both
+  readings.
+- [x] **(B) implemented, generically** (§5.3 bullet; PIPELINE.md "Shoulder girdle"). `sit_gates.gd`
+  `_standing_clavicles()`: before the seats, one whole loop of the body's `Stand` clip, after every modifier; its mean
+  `JointAngles.clavicle_elevation` per side is recorded per body as `clavicle_zero_deg`, and every clavicle row
+  (sitting clips, `SitDown.xfade`, `SitIdle.placed`) is recorded less it. `mwcast/sit_gates.py` `zero_failures` and
+  check_cast CC-13 fail a body / block without the zero; `write` records it in the block. `JointAngles`' doc no longer
+  calls the skeleton's rest the relaxed standing pose. `sit_joint_ranges.json`'s source text says where the zero is.
+  Bounds unchanged (−5.3 / +6).
+- [x] **The gate with (B) is RED on the real defect** (`g2.log`, vera-lindgren and hana-sato, default seats, not
+  recorded): 12 misses, e.g. "vera-lindgren seat 0.450m/0.450m/chair SitIdle frame 8: left_clavicle_elevation +11.5
+  outside -5.3..6.0", StandUp +11.4 / +7.9, SitDown +9.8 / +8.6, the placed loops +11.0…+11.6 / +6.3…+6.9. The
+  recorded zeros: −9.72 / −7.88 (vera), −9.73 / −7.89 (hana). The placed loop's cross-fade frames no longer read below
+  −5.3 (the standing loop is now the zero). So case "about +9" applied: the shrug is only partly fixed.
+- [x] **The remaining cause (tools): the libraries disagree on what the clavicle's zero is.**
+  - Every body's rest clavicle is 0.0 (the rig's T-pose). `stand_lib`'s rest is 0.0 too (100STYLE's own T-pose,
+    `fix_silhouette` off, `rest3.log`), so the standing loop plays 100STYLE's relaxed stance as it was recorded
+    against that T-pose: BVH forward kinematics (`shoulder_track.py`, Neutral_ID frames 0-2000) −8.56 / −6.34 deg,
+    on the body −9.72 / −7.88.
+  - The sitting libraries' rest is the performer's **relaxed standing frame** (`rest_frame`: 114_05 frame 1849,
+    clavicles 12.97 / 10.98 deg; 13_03 frame 127, 14.97 / 29.58 deg), which the `LeftShoulder`/`RightShoulder`
+    `fix_silhouette` filter keeps. The retarget maps a clip's rest onto the body's rest, so the sitting clips play the
+    clavicle as its change from the performer's relaxed stance, placed on the body's **T-pose** clavicle: (ii)
+    +1.65 / −1.65 (chair), +1.13 / −1.13 (stool), i.e. 9.7 / 7.9 deg above the body's relaxed stance.
+  - The same performers seated less their own standing (BVH): 114_05 +2.4 / −4.3 deg (idle 1460-1575 against 1849),
+    13_03 +4.1 / −3.6 (580-895 against 127). Small, as expected of a seated rest. Mapped relaxed-to-relaxed, (i)
+    would equal (ii) (linearity, the plant above): **+1.65 / −1.65 and +1.13 / −1.13, inside −5.3 / +6.**
+  - Not the cause on its own: the chair take's +13 / +11 rest. Using the CMU conversion's own T-pose for the clavicles
+    instead of `rest_frame` does not help: 13_03's skeleton offsets are 19.5 / 25.3 deg and its seated loop 19.1 / 26.0,
+    so seated would sit at −0.4 / +0.7 from that T-pose, still about +9 / +8 over the standing loop (the two
+    datasets' relaxed stances sit differently against their T-poses; neither take has a T-pose frame: frame 0 of
+    114_05 12.9 / 10.3, of 13_03 18.9 / 25.9, of Neutral_ID −7.4 / −7.9).
+- [ ] **Fix: NOT APPLIED. It needs a ruling (stop rule of decision 2).** The only consistent anchor across the two
+  datasets is the one the sources use, relaxed standing. Making the libraries agree means one of:
+  - **(F1) Recommended.** The sitting libraries' clavicle rest anchored to the standing loop: in `clip_from_bvh.py`'s
+    `rest_frame` step, the arm chain's rest turned about each clavicle joint (the thorax's front axis) by the standing
+    take's own relaxed clavicle elevation (measured from Neutral_ID by the same forward kinematics, not typed), so the
+    performer's relaxed stance maps onto the body's standing loop. Keeps the reviewed standing loop; predicted (i)
+    +1.65 / −1.65 (chair), +1.13 / −1.13 (stool). Rebuilds both sitting GLBs (AC-34f-8's byte-equal rebuild then
+    pins the new bytes). **Why it needs a ruling:** it writes a rotation computed in code into a library's rest, from
+    another take (a cross-take dependency), against `clip_from_bvh.py`'s stated property "no joint rotation is
+    written" and arguably I-34f-7 ("No bone rotation is keyed, searched or solved in code beyond `DEP-144`'s IK").
+  - (F2) The standing library anchored at its own relaxed stance (a `rest_frame` for Neutral_ID, `fix_silhouette`
+    with the clavicles filtered, as the sitting libraries): every library then maps relaxed standing to the body's
+    rest. Changes every body's standing look (shoulders up 9.7 / 7.9 deg, to the T-pose clavicle line) and the
+    step-26 standing gates: outside S34-f's scope (S26 / `DEP-146`).
+  - Not an option: a per-body offset at run time (I-34f-7), or a wider bound.
+- [x] Static: `ci_gdparse clients/3d-spike` **PASS (162)**; check_cast `--self-test` **PASS (53 cases**, new: a block
+  without `clavicle_zero_deg` fails); `test_sit_gates_cut.py` 3 passed; ruff (pipeline config) on
+  `mwcast/sit_gates.py`: no new finding (one pre-existing E501), formatted. check_cast over the committed records:
+  **FAIL**, every body "CC-13 sit_gates.clavicle_zero_deg: no measurement": the records predate (B), and a re-record
+  cannot pass until the fix. Expected, not hidden.
+- **Not run (decision 3 waits on the fix):** `--zones --write`, the +10 / depression plants on a green base, sweeps
+  1-5, the street export, items 1-3 and 5. No item-4 run. No server, contract, System or `clients/shared/sitting/`
+  change. Remote CI: not consulted.
+
+**Exact next steps.** (1) The coordinator's or operator's ruling on F1 (or F2). (2) With F1: the rest anchor in
+`clip_from_bvh.py` (the standing take's relaxed clavicle elevation measured there from its BVH), rebuild both sitting
+GLBs and sidecars, reimport, re-run `clav_side.gd` (expect (i) ≈ (ii) ≈ ±1.7 deg), then decision 3: the 22-body gate
+`--zones --write`, check_cast and `--self-test`, plants +10 (red) and a depression past −5.3 (red), sweeps 1-5,
+gdparse, the street export, items 1-3 and 5 (`_scratch/s34f/s12/run_s14.sh`), push; then "READY FOR ITEM-4 RUN".
