@@ -2562,6 +2562,7 @@ needs:
   exhausted_from: 1000          # tiredness at which bed is chosen at any hour; ≥ tired_from, ≤ 1 000
   night: { from: "22:00", until: "06:00" }   # may wrap midnight; from ≠ until
   bedtime_spread_minutes: 60    # 0 … 240: each person's night starts mix(seed, person) mod (spread + 1) later
+  wake_spread_minutes: 0        # 0 … 240: a night-end sleep runs mix'(seed, person) mod (spread + 1) past night.until
   wake_for_commute: true        # sleep no longer than the departure for a punctual next part allows
   sleep_until: night-end        # night-end (to the next end of the night) or rested
   fetch_food: true              # hungry with nothing nourishing held: go for food
@@ -2577,7 +2578,10 @@ D-Nc2-4 and D-Nc2-5. The precedence is: asleep (`wake` when the commute is due w
 nothing) → a due commute → eat → an invitation, a reply → the boss policy → at bedtime within
 `bed_clear_of_doors_mm` of a doorway, a walk to one's own seeded floor spot clear of every doorway → bed →
 fetch food, unless waiting at a punctual part's place for it to begin → the agenda → the rest. Bed is `sleep { for }` where the world offers `sleep`, `for = max(shortest, min(longest, L, minutes
-until the commute's leave-by))`, where `L` is the minutes to the next `night.until` (`night-end`) or
+until the commute's leave-by))`, where `L` is the minutes to the next `night.until` plus the person's wake
+offset (`night-end`; the offset is the bedtime offset's seeded mix under its own tag, modulo
+`wake_spread_minutes + 1`, operator ruling 2026-11-30, BLS ATUS Table A-3 2023: 66.6 % asleep at 06:00,
+42.9 % at 07:00, 23.8 % at 08:00) or
 `⌈tiredness × 60 ÷ rest_per_hour⌉` (`rested`), with the bounds from `sleep-terms` and `rest_per_hour` from
 the `needs` record. Fetch food applies at hunger ≥ `fetch_from` when the `needs` record lists nothing held
 that nourishes (S35 N-h, `ARC-360`; `cognition/rule-controller/src/fetch.rs`), in order: an available
