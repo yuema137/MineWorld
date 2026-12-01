@@ -34,7 +34,7 @@
       {
         "reading": "neck.stand_ratio",
         "value": 0.0824,
-        "lane": "cast re-fit and the shoulder rest-fix lane (Godot fix_silhouette re-rests both shoulders 19-21 deg)",
+        "lane": "the shoulder lane (coordinator ruling 2026-12-01): Godot's fix_silhouette re-rests both shoulders 16-23 deg on the body import, the cause of the seated shrug; the shoulder fix removes it. Not the neck: this body's Neck -> Head is CharMorph's 20.7 deg and its head stands within the protagonist's pitch",
         "why": "standing neck link 129.2..130.2 mm (0.0818..0.0824 of stature) outside ANSUR II D20 0.0508..0.0798 (female); bind 114.9 mm"
       }
     ],
@@ -42,7 +42,7 @@
       {
         "reading": "neck.stand_ratio",
         "value": 0.0779,
-        "lane": "cast re-fit and the shoulder rest-fix lane (Godot fix_silhouette re-rests both shoulders 19-21 deg)",
+        "lane": "the shoulder lane (coordinator ruling 2026-12-01): Godot's fix_silhouette re-rests both shoulders 16-23 deg on the body import, the cause of the seated shrug; the shoulder fix removes it. Not the neck: this body's Neck -> Head is CharMorph's 20.7 deg and its head stands within the protagonist's pitch",
         "why": "standing neck link 136.2..140.2 mm (0.0757..0.0779 of stature) outside ANSUR II D20 0.0469..0.0758 (male); bind 162.8 mm"
       }
     ],
@@ -50,7 +50,7 @@
       {
         "reading": "neck.stand_ratio",
         "value": 0.0462,
-        "lane": "cast re-fit and the shoulder rest-fix lane (Godot fix_silhouette re-rests both shoulders 19-21 deg)",
+        "lane": "the shoulder lane (coordinator ruling 2026-12-01): Godot's fix_silhouette re-rests both shoulders 16-23 deg on the body import, the cause of the seated shrug; the shoulder fix removes it. Not the neck: this body's Neck -> Head is CharMorph's 20.7 deg and its head stands within the protagonist's pitch",
         "why": "standing neck link 77.7..80.0 mm (0.0462..0.0476 of stature) outside ANSUR II D20 0.0508..0.0798 (female); bind 92.4 mm"
       }
     ],
@@ -58,7 +58,7 @@
       {
         "reading": "neck.stand_ratio",
         "value": 0.0875,
-        "lane": "cast re-fit and the shoulder rest-fix lane (Godot fix_silhouette re-rests both shoulders 19-21 deg)",
+        "lane": "the shoulder lane (coordinator ruling 2026-12-01): Godot's fix_silhouette re-rests both shoulders 16-23 deg on the body import, the cause of the seated shrug; the shoulder fix removes it. Not the neck: this body's Neck -> Head is CharMorph's 20.7 deg and its head stands within the protagonist's pitch",
         "why": "standing neck link 143.4..146.1 mm (0.0859..0.0875 of stature) outside ANSUR II D20 0.0469..0.0758 (male); bind 128.9 mm"
       }
     ],
@@ -66,7 +66,7 @@
       {
         "reading": "neck.stand_ratio",
         "value": 0.0761,
-        "lane": "cast re-fit and the shoulder rest-fix lane (Godot fix_silhouette re-rests both shoulders 19-21 deg)",
+        "lane": "the shoulder lane (coordinator ruling 2026-12-01): Godot's fix_silhouette re-rests both shoulders 16-23 deg on the body import, the cause of the seated shrug; the shoulder fix removes it. Not the neck: this body's Neck -> Head is CharMorph's 20.7 deg and its head stands within the protagonist's pitch",
         "why": "standing neck link 127.0..139.2 mm (0.0694..0.0761 of stature) outside ANSUR II D20 0.0469..0.0758 (male); bind 112.1 mm"
       }
     ],
@@ -74,7 +74,7 @@
       {
         "reading": "neck.stand_ratio",
         "value": 0.0764,
-        "lane": "cast re-fit and the shoulder rest-fix lane (Godot fix_silhouette re-rests both shoulders 19-21 deg)",
+        "lane": "the shoulder lane (coordinator ruling 2026-12-01): Godot's fix_silhouette re-rests both shoulders 16-23 deg on the body import, the cause of the seated shrug; the shoulder fix removes it. Not the neck: this body's Neck -> Head is CharMorph's 20.7 deg and its head stands within the protagonist's pitch",
         "why": "standing neck link 127.8..129.1 mm (0.0756..0.0764 of stature) outside ANSUR II D20 0.0469..0.0758 (male); bind 143.9 mm"
       }
     ]
