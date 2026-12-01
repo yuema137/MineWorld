@@ -41,12 +41,22 @@ static func when_drained(tree: SceneTree, code: int) -> void:
 
 
 ## A player's close: the same drain, at most `CLOSE_LIMIT_MS`, then the quit whatever the queue holds (logged).
-## The caller shows its closing state first.
-static func when_drained_closing(tree: SceneTree, code: int) -> void:
+## `overlay` (the caller's "Closing…") is called deferred, as a call of its own: an error in it cannot stop the
+## close (#657 review).
+static func when_drained_closing(tree: SceneTree, code: int, overlay := Callable()) -> void:
+	if overlay.is_valid():
+		overlay.call_deferred()
 	var drained: bool = await _drain(tree, CLOSE_LIMIT_MS)
 	if not drained:
 		print("[quit] closing with pipeline compilation still queued after %d ms; quitting anyway (#609)"
 			% CLOSE_LIMIT_MS)
+	tree.quit(code)
+	await tree.process_frame
+
+
+## A player's second close once the closing has outlasted `CLOSE_LIMIT_MS`: the quit at once, no drain (logged).
+static func now(tree: SceneTree, code: int) -> void:
+	print("[quit] a second close after the closing cap: quitting at once (#609)")
 	tree.quit(code)
 	await tree.process_frame
 

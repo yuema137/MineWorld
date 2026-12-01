@@ -18,8 +18,17 @@ var _client: MineWorldClient = null
 var _seen: MineWorldObservation = null
 var _line: Label = null
 var _closing_left := -1.0
+## What a close shows while it drains (`_show_closing`); a check (`close_check.gd`) puts a failing one here to show
+## that the close does not depend on it.
+var closing_overlay: Callable
 var _quitting := false
+var _quit_code := 0
+var _quit_began_ms := 0
 var _closing_shown := false
+
+
+func _init() -> void:
+	closing_overlay = _show_closing
 
 
 ## Before the menu exists: the host module (with its token, if the launcher gave one) and the sun rig,
@@ -85,25 +94,32 @@ func _process(delta: float) -> void:
 ## Window close or the menu's Quit (HOST.md §5).
 func close_game() -> void:
 	if _quitting:
+		_close(_quit_code)  # a second close: at once, once the closing has outlasted its cap
 		return
 	if not hosted_here or not host_clock.has_token():
 		_close(0)
 	elif _settings.settings.keep_running:
 		_close(10)
 	elif _closing_left < 0.0:
-		_show_closing()
 		host_clock.stop_world()
 		_closing_left = MineWorldHostClock.WAIT_SECONDS
+		closing_overlay.call_deferred()
 
 
 ## The quit itself, shown as closing: background pipeline compilation is drained first, at most
 ## `SliceQuit.CLOSE_LIMIT_MS`, because quitting with any queued can hang the exit (#609); a close always closes.
+## Nothing that can fail runs before the quit is under way: the overlay is a deferred call of its own, so an
+## error in it never stops the close (#657 review). A close requested again once the closing has lasted longer
+## than its cap quits at once.
 func _close(code: int) -> void:
 	if _quitting:
+		if Time.get_ticks_msec() - _quit_began_ms > SliceQuit.CLOSE_LIMIT_MS:
+			await SliceQuit.now(get_tree(), code)
 		return
 	_quitting = true
-	_show_closing()
-	await SliceQuit.when_drained_closing(get_tree(), code)
+	_quit_code = code
+	_quit_began_ms = Time.get_ticks_msec()
+	await SliceQuit.when_drained_closing(get_tree(), code, closing_overlay)
 
 
 ## A visible "Closing…" over everything, so a close that takes a moment never looks ignored.
