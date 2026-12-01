@@ -28,5 +28,195 @@
       "sex": "female",
       "source": "presentation/mineworld-default/3D/CHARACTER_IDENTITY.md (the protagonist, she); no brief.yaml (reference body)"
     }
+  },
+  "findings": {
+    "alice-moreau": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 25.9,
+        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "why": "fitted before the neck fix: Neck -> Head 25.9 deg against CharMorph's 20.7; in the Stand loop the head stands 5.8..10.1 deg from its authored pitch (+ chin up)"
+      }
+    ],
+    "bob-achterberg": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 19.0,
+        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "why": "fitted before the neck fix: Neck -> Head 19.0 deg against CharMorph's 20.7; in the Stand loop the head stands -2.4..1.7 deg from its authored pitch (+ chin up)"
+      }
+    ],
+    "bruno-lindqvist": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 19.6,
+        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "why": "fitted before the neck fix: Neck -> Head 19.6 deg against CharMorph's 20.7; in the Stand loop the head stands -2.2..2.0 deg from its authored pitch (+ chin up)"
+      }
+    ],
+    "carol-mensah": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 22.8,
+        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "why": "fitted before the neck fix: Neck -> Head 22.8 deg against CharMorph's 20.7; in the Stand loop the head stands 0.1..4.4 deg from its authored pitch (+ chin up)"
+      }
+    ],
+    "celia-okafor": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 23.9,
+        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "why": "fitted before the neck fix: Neck -> Head 23.9 deg against CharMorph's 20.7; in the Stand loop the head stands 0.5..4.8 deg from its authored pitch (+ chin up)"
+      }
+    ],
+    "dario-russo": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 22.2,
+        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "why": "fitted before the neck fix: Neck -> Head 22.2 deg against CharMorph's 20.7; in the Stand loop the head stands 0.4..4.5 deg from its authored pitch (+ chin up)"
+      }
+    ],
+    "dev-raman": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 22.8,
+        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "why": "fitted before the neck fix: Neck -> Head 22.8 deg against CharMorph's 20.7; in the Stand loop the head stands 2.0..6.1 deg from its authored pitch (+ chin up)"
+      }
+    ],
+    "elin-berg": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 26.1,
+        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "why": "fitted before the neck fix: Neck -> Head 26.1 deg against CharMorph's 20.7; in the Stand loop the head stands 4.4..8.4 deg from its authored pitch (+ chin up)"
+      }
+    ],
+    "erin-walsh": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 24.8,
+        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "why": "fitted before the neck fix: Neck -> Head 24.8 deg against CharMorph's 20.7; in the Stand loop the head stands 1.2..5.5 deg from its authored pitch (+ chin up)"
+      },
+      {
+        "reading": "neck.stand_ratio",
+        "value": 0.0829,
+        "lane": "cast re-fit and the shoulder rest-fix lane (Godot fix_silhouette re-rests both shoulders 19-21 deg)",
+        "why": "standing neck link 130.5..131.0 mm (0.0826..0.0829 of stature) outside ANSUR II D20 0.0508..0.0798 (female); bind 114.9 mm"
+      }
+    ],
+    "felix-okafor": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 17.3,
+        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "why": "fitted before the neck fix: Neck -> Head 17.3 deg against CharMorph's 20.7; in the Stand loop the head stands -4.6..-0.6 deg from its authored pitch (+ chin up)"
+      }
+    ],
+    "finn-halvorsen": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 29.3,
+        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "why": "fitted before the neck fix: Neck -> Head 29.3 deg against CharMorph's 20.7; in the Stand loop the head stands 6.7..10.8 deg from its authored pitch (+ chin up)"
+      }
+    ],
+    "grace-liu": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 27.3,
+        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "why": "fitted before the neck fix: Neck -> Head 27.3 deg against CharMorph's 20.7; in the Stand loop the head stands 5.9..10.0 deg from its authored pitch (+ chin up)"
+      }
+    ],
+    "greta-novak": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 27.3,
+        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "why": "fitted before the neck fix: Neck -> Head 27.3 deg against CharMorph's 20.7; in the Stand loop the head stands 7.1..11.1 deg from its authored pitch (+ chin up)"
+      },
+      {
+        "reading": "neck.stand_ratio",
+        "value": 0.0851,
+        "lane": "cast re-fit and the shoulder rest-fix lane (Godot fix_silhouette re-rests both shoulders 19-21 deg)",
+        "why": "standing neck link 125.0..132.7 mm (0.0801..0.0851 of stature) outside ANSUR II D20 0.0508..0.0798 (female); bind 121.5 mm"
+      }
+    ],
+    "hana-sato": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 24.3,
+        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "why": "fitted before the neck fix: Neck -> Head 24.3 deg against CharMorph's 20.7; in the Stand loop the head stands 2.9..7.2 deg from its authored pitch (+ chin up)"
+      },
+      {
+        "reading": "neck.stand_ratio",
+        "value": 0.0477,
+        "lane": "cast re-fit and the shoulder rest-fix lane (Godot fix_silhouette re-rests both shoulders 19-21 deg)",
+        "why": "standing neck link 80.2..81.9 mm (0.0477..0.0488 of stature) outside ANSUR II D20 0.0508..0.0798 (female); bind 92.4 mm"
+      }
+    ],
+    "hugo-marchetti": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 23.4,
+        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "why": "fitted before the neck fix: Neck -> Head 23.4 deg against CharMorph's 20.7; in the Stand loop the head stands 2.0..6.1 deg from its authored pitch (+ chin up)"
+      }
+    ],
+    "ines-duarte": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 27.6,
+        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "why": "fitted before the neck fix: Neck -> Head 27.6 deg against CharMorph's 20.7; in the Stand loop the head stands 6.9..11.1 deg from its authored pitch (+ chin up)"
+      }
+    ],
+    "ivan-petrov": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 25.7,
+        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "why": "fitted before the neck fix: Neck -> Head 25.7 deg against CharMorph's 20.7; in the Stand loop the head stands 5.0..9.2 deg from its authored pitch (+ chin up)"
+      },
+      {
+        "reading": "neck.stand_ratio",
+        "value": 0.0893,
+        "lane": "cast re-fit and the shoulder rest-fix lane (Godot fix_silhouette re-rests both shoulders 19-21 deg)",
+        "why": "standing neck link 147.4..149.2 mm (0.0883..0.0893 of stature) outside ANSUR II D20 0.0469..0.0758 (male); bind 128.9 mm"
+      }
+    ],
+    "nils-aaltonen": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 23.8,
+        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "why": "fitted before the neck fix: Neck -> Head 23.8 deg against CharMorph's 20.7; in the Stand loop the head stands 1.4..5.7 deg from its authored pitch (+ chin up)"
+      },
+      {
+        "reading": "neck.stand_ratio",
+        "value": 0.0812,
+        "lane": "cast re-fit and the shoulder rest-fix lane (Godot fix_silhouette re-rests both shoulders 19-21 deg)",
+        "why": "standing neck link 137.0..148.5 mm (0.0749..0.0812 of stature) outside ANSUR II D20 0.0469..0.0758 (male); bind 112.1 mm"
+      }
+    ],
+    "otto-brandt": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 22.5,
+        "lane": "cast re-fit through fit_bind.py (neck lane follow-up; the operator decides the batch)",
+        "why": "fitted before the neck fix: Neck -> Head 22.5 deg against CharMorph's 20.7; in the Stand loop the head stands 2.3..6.6 deg from its authored pitch (+ chin up)"
+      },
+      {
+        "reading": "neck.stand_ratio",
+        "value": 0.0767,
+        "lane": "cast re-fit and the shoulder rest-fix lane (Godot fix_silhouette re-rests both shoulders 19-21 deg)",
+        "why": "standing neck link 128.8..129.7 mm (0.0762..0.0767 of stature) outside ANSUR II D20 0.0469..0.0758 (male); bind 143.9 mm"
+      }
+    ]
   }
 }
