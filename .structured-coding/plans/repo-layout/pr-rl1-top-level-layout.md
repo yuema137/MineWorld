@@ -10,6 +10,9 @@ in its own worktree. The implementation base is `origin/main` at the start of th
 §10. Superseded lifecycles: DRAFT — FREEZE-READY revision 2 (`bba8033f`, red-team PASS with two
 non-blocking leftovers, applied in revision 3); revision 1 (`c9ea0a12`, red-team NOT-READY, findings
 F-1 … F-10 traced in §11). Merge requires the operator's explicit authorization.
+**Amendment proposed 2026-11-29 (DRAFT, not frozen):** [`pr-rl1b-root-cleanup.md`](pr-rl1b-root-cleanup.md)
+(RL1b, a 21-entry root after the operator's 2026-11-29 request). Until it is frozen this design stands as
+written.
 **Requirement (operator, 2026-11-27):** "现在这个repo顶层的文件和文件夹太多了，很杂乱，你需要好好organize"
 ("the repository's top level has too many files and folders and is messy; organize it properly").
 **Effort:** `repo-layout`, one PR. This file is the step design and the PR design at once (the skill's
@@ -594,6 +597,16 @@ and nothing tested the multi-line form, `--reverse`, `--exists` or K-9. Those ca
   - The last two are H-1's tests, now pointed at `crates/server`, `crates/kernel` and `crates/contracts`,
     which exist. Their scanned-file counts are not printed by the tests; that the scan roots exist after
     the move is shown by `--exists` 0 and the K-11 self-test.
+
+### 10.3 Sites added to the relayout verification list after the dry run
+
+Sites that reach a moved path and arrived on `main`, or are pending, after §10.1–§10.2. At the window each
+must be shown rewritten by the tool (or hand-fixed and listed under "Hand-fixed sites"), with `--check` 0 and
+`--exists` 0 covering it, and its owning check run after the move.
+
+| Site | Reference | Expected after the move | Status |
+| --- | --- | --- | --- |
+| `entities/attributes-matraix/.checks/holder_bytes.py` (`RENDER`, lines 25–31) | `Path(__file__).resolve().parents[3] / "authoring" / "attributes" / "src" / "render.rs"` — a multi-line K-3 join from the repository root (`parents[3]` of `entities/attributes-matraix/.checks/`) to `authoring/` | `… / "crates" / "authoring" / "attributes" / "src" / "render.rs"`; the depth `parents[3]` is unchanged because the script itself does not move. Verify by running `holder_bytes.py` after the move: it must read `SCHEMA` (one match), not fail on a missing file | **pending** — arrives with #583 (S30-h1, branch `mvp0/pr-s30h1-2`); not on `main` at `0bd0f0d7` (added 2026-11-29) |
 
 ---
 

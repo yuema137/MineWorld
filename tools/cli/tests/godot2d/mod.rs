@@ -108,16 +108,33 @@ impl Drive {
     /// The same with other engine arguments before the project's: `&[]` for a real window (S20
     /// AC-SET-11, where the display settings are the property under test).
     pub fn start_with(server: SocketAddr, seat: &str, arguments: &[&str], engine: &[&str]) -> Self {
-        Self::launch(server, Some(seat), arguments, engine)
+        Self::launch(server, Some(seat), arguments, engine, &[])
+    }
+
+    /// [`Drive::start`] with environment variables for the client process only — the admin token a
+    /// launcher hands its client (`clients/shared/HOST.md` §6), never this test process's own environment.
+    pub fn start_env(
+        server: SocketAddr,
+        seat: &str,
+        arguments: &[&str],
+        environment: &[(&str, &str)],
+    ) -> Self {
+        Self::launch(server, Some(seat), arguments, &["--headless"], environment)
     }
 
     /// The client started with no `--seat`, so it shows its join screen (PR 13e, `ARC-344`); a
     /// `--drive=join` scenario operates the screen.
     pub fn start_seatless(server: SocketAddr, arguments: &[&str]) -> Self {
-        Self::launch(server, None, arguments, &["--headless"])
+        Self::launch(server, None, arguments, &["--headless"], &[])
     }
 
-    fn launch(server: SocketAddr, seat: Option<&str>, arguments: &[&str], engine: &[&str]) -> Self {
+    fn launch(
+        server: SocketAddr,
+        seat: Option<&str>,
+        arguments: &[&str],
+        engine: &[&str],
+        environment: &[(&str, &str)],
+    ) -> Self {
         let binary = imported();
         // The world the client presents, for its far field (RL-e0 SD-FF-7): Market Town (or a copy
         // of it, or the stub standing in for it) unless the caller names another.
@@ -135,6 +152,7 @@ impl Drive {
             .arg("--nickname=client-2d-test")
             .args(world_key)
             .args(arguments)
+            .envs(environment.iter().copied())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
             .spawn()
@@ -183,6 +201,46 @@ impl Drive {
             if Instant::now() > deadline {
                 let _ = self.child.kill();
                 panic!("the client hung; it printed:\n{}", self.lines().join("\n"));
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    }
+
+    /// Waits for the run to end by itself, within `limit`, and returns how and what it printed; a client that
+    /// prints nothing new for `stall` (a window the OS stopped drawing: covered, minimised or the display
+    /// asleep) or outlives `limit` is killed and reported as an `INCONCLUSIVE …` reason instead, so a
+    /// display stall never hangs a test or passes for a failure of the client.
+    pub async fn finish_or_stall(
+        mut self,
+        stall: Duration,
+        limit: Duration,
+    ) -> Result<(ExitStatus, Vec<String>), String> {
+        let deadline = Instant::now() + limit;
+        let (mut seen, mut since) = (0, Instant::now());
+        loop {
+            if let Some(status) = self.child.try_wait().expect("the process can be waited on") {
+                tokio::time::sleep(Duration::from_millis(200)).await;
+                return Ok((status, self.lines()));
+            }
+            let printed = self.lines().len();
+            if printed != seen {
+                (seen, since) = (printed, Instant::now());
+            }
+            let why = if since.elapsed() > stall {
+                Some(format!("printed nothing for {} s", stall.as_secs()))
+            } else if Instant::now() > deadline {
+                Some(format!("still running after {} s", limit.as_secs()))
+            } else {
+                None
+            };
+            if let Some(why) = why {
+                let _ = self.child.kill();
+                let _ = self.child.wait();
+                return Err(format!(
+                    "INCONCLUSIVE: the 2D client {why} (a display that stopped drawing stalls a \
+                     windowed capture); it printed:\n{}",
+                    self.lines().join("\n")
+                ));
             }
             tokio::time::sleep(Duration::from_millis(100)).await;
         }

@@ -197,6 +197,10 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-370](ARC-370.md) | Food energy is a kcal reserve variant of `needs`' one hunger state; invalid authored genesis is a domain-neutral kernel error; a new save is created only after a valid genesis |
 | [ARC-371](ARC-371.md) | A world states the time of day it begins (`world.yaml` `begins:`) |
 | [ARC-372](ARC-372.md) | Packaged play converses through a locally installed cognition runtime (R1), supervised by the launcher; a bundled private Python (R2) is prototyped later |
+| [ARC-373](ARC-373.md) | `sleep-until { at }`: an exact, server-computed sleep target governed by `sleep`'s rules |
+| [ARC-374](ARC-374.md) | The single-player advance: a host operation that runs a sleeper's night, stopped by a pack's adapter |
+| [ARC-376](ARC-376.md) | A new world's far field is chosen from a reviewed set of settings and written into its own pack; clients read it through `--far-field` |
+| [ARC-377](ARC-377.md) | Removability runs in six shards per target; the required `removability` gate keeps its name |
 
 ## DEP — Dependencies, and building our own instead
 
@@ -283,3 +287,4 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [DEP-162](DEP-162.md) | Cast base colours ship at 1024² (Basis UASTC, RDO 1.0); amends Q-S26-5 and `DEP-160` |
 | [DEP-163](DEP-163.md) | cargo-nextest runs the `core` suite in CI |
 | [DEP-164](DEP-164.md) | The macOS bundle renders through Vulkan (MoltenVK), not Godot's Metal driver |
+| [DEP-165](DEP-165.md) | psutil for test-side process inspection |

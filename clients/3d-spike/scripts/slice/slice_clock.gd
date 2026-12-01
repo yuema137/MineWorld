@@ -7,6 +7,8 @@ extends Node
 
 var world_time := MineWorldWorldTime.new()
 var host_clock: MineWorldHostClock
+## The single-player night fast-forward after `sleep-until` (N2, `HOST.md` §3.7).
+var advance: MineWorldAdvance
 var sun_rig: SliceSun
 ## Started by the local launcher (`--hosted-here`): closing stops the host unless kept running.
 var hosted_here := false
@@ -28,6 +30,9 @@ func setup(settings: MineWorldSettingsStore, slice: Node3D, environment: Environ
 	host_clock = MineWorldHostClock.new()
 	add_child(host_clock)
 	host_clock.setup("http://" + SliceLink.address_from_args())
+	advance = MineWorldAdvance.new()
+	add_child(advance)
+	advance.setup("http://" + SliceLink.address_from_args())
 	sun_rig = SliceSun.new()
 	add_child(sun_rig)
 	sun_rig.setup(slice.get_node("Sun") as DirectionalLight3D, slice.get_node("SkyFill") as DirectionalLight3D,
@@ -37,7 +42,7 @@ func setup(settings: MineWorldSettingsStore, slice: Node3D, environment: Environ
 
 ## The World tab, and Quit through `close_game`.
 func attach_menu(menu: MineWorldSettingsMenu) -> void:
-	menu.add_tab("ui.settings.tab.world", MineWorldWorldTab.new(menu, host_clock))
+	menu.add_tab("ui.settings.tab.world", MineWorldWorldTab.new(menu, host_clock, advance))
 	menu.quit_requested.connect(close_game)
 
 
@@ -45,6 +50,7 @@ func attach_menu(menu: MineWorldSettingsMenu) -> void:
 func attach_client(client: MineWorldClient, hud_line: Label) -> void:
 	_client = client
 	_line = hud_line
+	advance.attach(client)
 	client.welcomed.connect(func(_seat: String, _observer: String, world: Dictionary) -> void:
 		world_time.on_welcome(world, Time.get_ticks_usec())
 		host_clock.on_welcome(world))

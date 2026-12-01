@@ -790,3 +790,45 @@ Validation:
 - **Remote CI on `3bd0fc26`** (PR #624): `changes`, `fast` (ruff, ruff format, pyright, doc checks), `removability`,
   `test`, `test-macos`, `test-windows`: pass; the `python (<os>, python)` test layer is skipped on component PRs
   (ARC-154) and runs at the milestone.
+
+### 9.8 Post-merge defect: `mcp` outside `clients/agent` (INV-S27-9, ARC-96)
+
+**Finding.** #624 merged with `tools/onboarding/pyproject.toml` declaring `mcp` and `seat.py` importing it. The
+frozen invariant INV-S27-9 (`ARC-96`) keeps `mcp` a dependency of `clients/agent` alone, imported by its one adapter
+module. The full Python layer (run 46375455347) failed `clients/agent/tests/test_mcp_confined.py`'s
+`test_mcp_is_a_dependency_of_the_member_alone` and `test_no_file_outside_the_member_imports_mcp`. ON-b's design
+(Q-OB-10) had proposed the `mcp` client without checking that invariant; the review and the per-PR `fast` layer did
+not run the confinement test.
+
+**Fix (complies with the invariant; it is not amended).** `seat.py` now plays through `mineworld_agent`'s public
+`Player` (its package API, `from mineworld_agent import Player, PlayerConfig, JoinArgs, ObserveArgs, AttemptArgs,
+WalkToArgs, LeaveArgs, View`), the library `mineworld-agent mcp` serves for every tool, with the SDK's `Invite` as
+credential. The join, view, offer and act path is the adapter's own; only the MCP framing is not exercised, and that
+is `clients/agent`'s tests' to own. `tools/onboarding/pyproject.toml` now declares `mineworld-agent` and
+`mineworld-sdk` (both workspace), never `mcp`; `uv.lock` updated; PROTOCOL.md §5.2 (A5a) and §9, README, comments
+reworded. Branch `fix/onboarding-mcp-confined`, worktree `fix-onb-mcp`.
+
+**Validation (local, macOS, binary built at `6680dee5` + this fix):** `clients/agent/tests/test_mcp_confined.py` 4
+passed; `pytest tools/onboarding` (real_binary included, through `with-slot.sh`) 73 passed, 1 deselected (`real_godot`),
+A5a still accepting an act through `Player`; `ruff check`, `ruff format --check`, `pyright` clean. Mutations: a direct
+`import mcp` re-added to `seat.py` fails `test_no_file_outside_the_member_imports_mcp`; `mcp` re-added to the
+member's `pyproject.toml` fails `test_mcp_is_a_dependency_of_the_member_alone`. Both killed.
+
+**Follow-up (red-team review of #631, `_reviews/631-20261130.md`).** Item 1 (MEDIUM): with the MCP framing gone,
+A5a no longer checked the adapter's per-world result step, `mcp_server._answer`, which refuses a result whose
+`json_bytes` or `render_text` exceeds `max_result_bytes`. `seat.checked` now applies that same check, using
+`mineworld_agent.models`' mcp-free `json_bytes` and `render_text` against `PlayerConfig().max_result_bytes`, to every
+result (join, observe, each act, leave). An over-cap result fails A5a, naming the tool and both sizes. Test:
+`test_a_view_over_the_adapters_byte_cap_is_refused` takes a real view of the BR-1 fixture world, which fits the default
+cap, and shows the same view refused under a 200 B cap. Item 2 (LOW): PROTOCOL.md §5.2's A5a row is now headed
+"server and agent-library seat", and it states the size check. Branch `fix/onboarding-seat-byte-cap`.
+
+**Second round (red-team review of #632, `_reviews/632-20261130.md`).** Three mutations survived the first test.
+Fixes: (a) on the real view, a cap equal to the larger size passes and one byte less fails with both sizes named. The
+review suggested asserting at min(json, text); on one result that cap always fails, because the larger size exceeds
+it. So the smaller size's comparison is isolated instead: `test_each_half_of_the_byte_cap_refuses_on_its_own` measures
+the text as empty, then the JSON as zero, and shows each comparison refusing alone. (b) `play()` takes `limit`;
+`test_a5a_fails_naming_the_tool_whose_answer_is_over_the_cap` plays at a 64 B cap and A5a's answer names `join`.
+Mutations, each reverted: dropping the text comparison, dropping the JSON comparison, and removing `checked()` from
+`play()`'s join are all killed. Local: `pytest tools/onboarding` (real_binary) 76 passed, 1 deselected;
+`test_mcp_confined.py` 4 passed; ruff and pyright clean.

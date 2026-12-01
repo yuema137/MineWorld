@@ -25,6 +25,8 @@ var _lines: Array[Label] = []
 var _bars := {}   ## line index -> ProgressBar, for a row that carries a level
 var _wake_hint: Label = null
 var _told := {}   ## lateness event ids already toasted: each fact is told once
+var _advance: MineWorldAdvance = null
+var _advance_told := ""   ## the advance message last toasted: each is told once
 
 
 ## `env` is the slice's environment: the view dims through its brightness while I sleep.
@@ -37,6 +39,19 @@ func attach(hud: ControlsHud, env: Environment) -> void:
 func bind_link(link: SliceLink) -> void:
 	_link = link
 	link.observed.connect(refresh)
+
+
+## The night's fast-forward (N2, `HOST.md` §3.7): each new message is toasted once, and while it runs the
+## asleep line says how to wake up or stop it. Its progress is the HUD clock's, from `clock` frames.
+func bind_advance(advance: MineWorldAdvance) -> void:
+	_advance = advance
+	advance.changed.connect(func() -> void:
+		if advance.message != _advance_told:
+			_advance_told = advance.message
+			if _hud != null and advance.message != "" and advance.message != "ui.night.asking":
+				_hud.toast(MineWorldText.text(advance.message))
+		if _latest != null:
+			_show_asleep(_latest))
 
 
 func _notification(what: int) -> void:
@@ -148,7 +163,8 @@ func _show_asleep(obs: MineWorldObservation) -> void:
 	if _wake_hint != null:
 		_wake_hint.visible = asleep
 		if asleep:
-			_wake_hint.text = MineWorldText.text("hud.asleep.move-to-wake")
+			var advancing := _advance != null and _advance.is_running()
+			_wake_hint.text = MineWorldText.text("ui.night.hint" if advancing else "hud.asleep.move-to-wake")
 
 
 ## A bar beside a need's row: the disclosed level on the pack's own scale (`MineWorldNeeds.LEVEL_MAX`), or a

@@ -31,6 +31,12 @@ of a pack's `installed!` line; `pr-s10-p7-milestone-d.md` D-P7-3), and in the co
 `--python-only` stops before the Rust commands (a laptop's check under R-LOAD-1; CI runs everything). Any other
 edit the copy would need to pass is IC-7 failing. The scratch directory is removed afterwards unless
 `--keep` is given. The mutation that must fail it: an SDK module importing `mineworld_cognition`.
+
+`--shard K/N` (#610) runs one shard of either target, so the whole-workspace tests fit in CI's jobs: one job ran
+both targets' `cargo test --workspace` serially, with cargo's fail-fast, and was cancelled at 75 minutes inside
+the first. In the copy, shard K runs `core`'s shard K of the workspace's tests (scripts/ci_shard.py, nextest,
+`--no-fail-fast`), and shard 1 alone also runs every other command (fmt and clippy, or uv sync, the binary and the
+two pytest members). The N shards together run what the unsharded check runs.
 """
 
 from __future__ import annotations
@@ -44,6 +50,11 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+import ci_shard  # noqa: E402  (beside this script; the shards of the workspace's tests, ARC-110)
+
+WORKSPACE_TEST = ["cargo", "test", "--workspace"]
+"""The unsharded check's whole-workspace test command, which a shard replaces with its own."""
 REMOVED = "cognition/lm-controller"
 MEMBER = f'"{REMOVED}", '
 REMOVED_3D = ["clients/3d-spike", "mineworld-slice", "mineworld-3d"]
@@ -106,8 +117,33 @@ def unregister(scratch: Path) -> None:
     # `uv sync` re-resolves the lock without the member (the lock in the copy then differs from its commit).
 
 
+def sharded(commands: list[list[str]], shard: str) -> list[list[str]]:
+    """Shard K/N of `commands`: shard 1 keeps every command but the workspace's tests; each shard runs its
+    share of those tests in their place (`core`'s partition, scripts/ci_shard.py)."""
+    indices, _ = ci_shard.parse_shard(shard)
+    tests, account = ci_shard.shard_commands(shard)
+    print(f"[removability] shard {shard} of the workspace's tests; {account}", flush=True)
+    out: list[list[str]] = []
+    for command in commands:
+        if command == WORKSPACE_TEST:
+            out += tests
+        elif 1 in indices:
+            out.append(command)
+    return out
+
+
 def main(arguments: list[str]) -> int:
     arguments = list(arguments)
+    shard = None
+    if "--shard" in arguments:
+        at = arguments.index("--shard")
+        try:
+            shard = arguments[at + 1]
+            ci_shard.parse_shard(shard)
+        except (IndexError, ValueError):
+            print(__doc__)
+            return 2
+        del arguments[at:at + 2]
     target = "lm"
     if "--target" in arguments:
         at = arguments.index("--target")
@@ -131,7 +167,9 @@ def main(arguments: list[str]) -> int:
         print("[removability] SKIPPED: the 2D client's scripted drive (demo_a), which starts Godot (--no-godot)")
     else:
         commands = COMMANDS_3D
-    scratch = Path(tempfile.mkdtemp(prefix="mineworld-removability-")) / "checkout"
+    if shard is not None:
+        commands = sharded(commands, shard)
+    scratch =Path(tempfile.mkdtemp(prefix="mineworld-removability-")) / "checkout"
     environment = {key: value for key, value in os.environ.items() if key != "VIRTUAL_ENV"}
     # The checkout's own target directory, so the registry dependencies it already compiled are reused.
     target_dir = Path(environment.setdefault("CARGO_TARGET_DIR", str(ROOT / "target" / "removability")))
@@ -143,6 +181,7 @@ def main(arguments: list[str]) -> int:
         print(f"[removability] worktree of HEAD at {scratch}: {what} deleted"
               + (", its workspace member line removed" if lm else ""))
         assert not any((scratch / path).exists() for path in removed)
+        first_failure = 0
         for command in commands:
             started = time.monotonic()
             print(f"[removability] $ {' '.join(command)}", flush=True)
@@ -150,8 +189,14 @@ def main(arguments: list[str]) -> int:
             print(f"[removability]   exit {status} in {time.monotonic() - started:.1f} s", flush=True)
             if status != 0:
                 print(f"[removability] FAIL: without {what}, `{' '.join(command)}` failed")
-                return status
-        print(f"[removability] PASS: everything outside {what} builds and passes without it")
+                # A shard's test runs all report (F-1): one red binary does not hide the next command's.
+                if shard is None or not ci_shard.is_test_run(command):
+                    return status
+                first_failure = first_failure or status
+        if first_failure:
+            return first_failure
+        print(f"[removability] PASS: everything outside {what} builds and passes without it"
+              + (f" (shard {shard})" if shard else ""))
         return 0
     finally:
         if keep:

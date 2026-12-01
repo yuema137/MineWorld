@@ -2141,7 +2141,7 @@ is byte-identical to one written before they existed.
 
 *`configure/sleep.yaml`* — owned by `sleep`.
 
-- **Actions.** The pack provides `sleep { for: <minutes> }` and `wake { }`. Only `sleep` is an action of the
+- **Actions.** The pack provides `sleep { for: <minutes> }`, `sleep-until { at: <instant> }` and `wake { }`. Only `sleep` is an action of the
   section, with roles `actor` and `place` (regional). `wake` is not: getting up is never forbidden, and a rule
   naming `wake` is refused at load as an action the section does not declare. `for` must lie within
   `shortest_minutes` … `longest_minutes` as the list gives them for the actor at their place; outside, the
@@ -2149,6 +2149,16 @@ is byte-identical to one written before they existed.
   example "for must be 15 … 600 minutes, not 841" — not at load. The bounds in force are disclosed to the
   person themself as the computed record `sleep-terms { shortest_minutes, longest_minutes }`, so no controller
   or client hard-codes them.
+- **`sleep-until { at }`** (`ARC-373`, pr-nightlife N2-I1/N2-I2). The same sleep with an exact alarm: `at` itself.
+  It is `sleep` in every other respect — one admission in one order, the same place ruling and parameters, resolved
+  with `sleep`'s action type, the same Process, alarm privacy and four ways to end — so every `{ action: sleep, … }`
+  rule governs it and it is not an action of the section (a rule naming `sleep-until` is refused at load). `at − now`
+  must lie within `shortest_minutes` … `longest_minutes` **in seconds**; a past, present, too near, too far or
+  overflowing `at` is refused `sleep-for-out-of-bound`. The pack offers it **complete**: `at` is the first instant at
+  `morning_minute` strictly more than `shortest_minutes` ahead, offered only when it is within `longest_minutes` and
+  the place allows sleep, and otherwise refused exactly as dispatch would refuse it; so no client or controller
+  computes the target. It is a world rule in every world; only the host's *advance* (`server/PROTOCOL.md` §11) is
+  single-player. The hosted rule and motivated controllers never take it by chance (N2-I1b).
 - **Where one may sleep.** Two levels. When the world's list has a rule that matches the request, or states
   `default: forbid`, the list decides. Otherwise the pack's own fallback applies: `sleep` is allowed at places
   tagged `residential`, a tag in the `sleep` pack's vocabulary, so it needs no class in
@@ -2165,6 +2175,7 @@ is byte-identical to one written before they existed.
   | `woken_by_talk` | `true` or `false` | `true` | being spoken to wakes a sleeper (`woke` with `reason: addressed`) |
   | `longest_minutes` | 60 … 840 | 840 | the longest `for`; an upper bound, not a norm |
   | `shortest_minutes` | 15 … 120 | 15 | the shortest `for`, a nap |
+  | `morning_minute` | 0 … 1439 | 420 | the morning `sleep-until` is offered for, a minute of the day (420 is 07:00; operator ruling Q-L2) |
 
 - **Facts and consequences.** `fell-asleep { person, place }` (audience: the place's occupants; it carries no
   alarm, which only the holder's disclosure shows) and `woke { person, slept, reason }`. A third fact,
@@ -2555,6 +2566,7 @@ needs:
   exhausted_from: 1000          # tiredness at which bed is chosen at any hour; ≥ tired_from, ≤ 1 000
   night: { from: "22:00", until: "06:00" }   # may wrap midnight; from ≠ until
   bedtime_spread_minutes: 60    # 0 … 240: each person's night starts mix(seed, person) mod (spread + 1) later
+  wake_spread_minutes: 0        # 0 … 240: a night-end sleep runs mix'(seed, person) mod (spread + 1) past night.until
   wake_for_commute: true        # sleep no longer than the departure for a punctual next part allows
   sleep_until: night-end        # night-end (to the next end of the night) or rested
   fetch_food: true              # hungry with nothing nourishing held: go for food
@@ -2570,7 +2582,10 @@ D-Nc2-4 and D-Nc2-5. The precedence is: asleep (`wake` when the commute is due w
 nothing) → a due commute → eat → an invitation, a reply → the boss policy → at bedtime within
 `bed_clear_of_doors_mm` of a doorway, a walk to one's own seeded floor spot clear of every doorway → bed →
 fetch food, unless waiting at a punctual part's place for it to begin → the agenda → the rest. Bed is `sleep { for }` where the world offers `sleep`, `for = max(shortest, min(longest, L, minutes
-until the commute's leave-by))`, where `L` is the minutes to the next `night.until` (`night-end`) or
+until the commute's leave-by))`, where `L` is the minutes to the next `night.until` plus the person's wake
+offset (`night-end`; the offset is the bedtime offset's seeded mix under its own tag, modulo
+`wake_spread_minutes + 1`, operator ruling 2026-11-30, BLS ATUS Table A-3 2023: 66.6 % asleep at 06:00,
+42.9 % at 07:00, 23.8 % at 08:00) or
 `⌈tiredness × 60 ÷ rest_per_hour⌉` (`rested`), with the bounds from `sleep-terms` and `rest_per_hour` from
 the `needs` record. Fetch food applies at hunger ≥ `fetch_from` when the `needs` record lists nothing held
 that nourishes (S35 N-h, `ARC-360`; `cognition/rule-controller/src/fetch.rs`), in order: an available
@@ -3365,6 +3380,52 @@ The reference clients prove the far field by rendering (`DECISIONS.md` ARC-103):
 frames with the far field shown and hidden from fixed viewpoints, and the 2D client counts clear-colour
 pixels at the reachable extremes.
 
+**Settings (`DECISIONS.md` ARC-376).** A world the bundled packs do not present gets its far field by
+**choosing a setting**: a real place's far field, already cited and reviewed, held once as a template in
+both dimensions. Nothing chooses for the author, and no fallback exists: a world without a chosen far field
+is refused exactly as above.
+
+```text
+presentation/settings/<setting>/
+  2d.yaml       a 2D far field in the format above, scope {"world": "{world}"}
+  3d.yaml       a 3D far field in the format above, scope {"world": "{world}"}
+  SETTING.md    first line: the place, its reach and what it suits; then the source of every value,
+                the review record it inherits, its open obligations, the source world's extent and
+                the source's slot texts
+```
+
+1. A setting is **derived** from a reviewed world far field by `scripts/far_field_variant.py --setting`,
+   which writes the placeholder scope, turns every slot `unplaced`, and appends `; setting <setting>` to
+   every citation (`source`, `datum_source`, `visibility_source`). It may differ from its source in exactly
+   those three ways; a test refuses any other difference, naming the field, and requires each setting's 2D
+   water sectors to overlap its 3D ones. The set is embedded in the `mineworld` binary, so the clone and the
+   bundle offer the same reviewed settings.
+2. `mineworld far-field <WORLD> --setting <SETTING> --into <DIR> [--force]` reads `<WORLD>/world.yaml`,
+   then writes `<DIR>/2D` and `<DIR>/3D`. Each is a **minimal valid Presentation Pack**: `pack.yaml`
+   (`id: <id>-far-field-2d|3d`, `type: presentation-pack`, `version: 0.1.0`, `mineworld: "^0.1"`,
+   `license: MIT`, `authors: [MineWorld contributors]`), `manifest.yaml` (`id`, `dimension: [2d]` or
+   `[3d]`), `far_field/<id>.yaml` and a copy of `SETTING.md`. The far-field file's scope is the world's id,
+   and every citation ends `; setting <setting>, chosen for <id>`. The command validates what it wrote as
+   `mineworld packs validate` does before it reports success, prints the setting's reach (not checked
+   against the world's layout; it warns, by place and with exit status unchanged, when a place's own known
+   points — its doorways and the people who start in it — span more than twice the smaller reach, a lower
+   bound that holds however the clients lay the world out; operator, Q-OC-9, 2026-11-30), and refuses with exit 2, naming the cause: an unknown setting, an
+   unreadable world, an existing target without `--force`, and a world whose `settlement:` is a town (a
+   setting has no slot layout for its station and landmark: write its far field by hand). `mineworld
+   far-field --list` prints each setting's first `SETTING.md` line.
+3. The world names no setting. `world.yaml` and every simulation contract stay unaware of it; the
+   world-local pack's `SETTING.md` records which setting it came from.
+
+**The `--far-field` source.** Both reference clients take `--far-field=<pack-dir>`: the far field is read
+from `<pack-dir>/far_field/<world-key>.yaml` **instead of** the Presentation Pack's, by the same shared
+loader, refused by the same codes, with the refusal naming the file read. Art, depictions, daylight and
+everything else still come from the Presentation Pack: it is one explicit source, not pack layering.
+`<pack-dir>` must be a directory that `mineworld packs validate` accepts for the client's dimension. The
+launchers (`mineworld-2d`, `mineworld-slice`) resolve a relative `<pack-dir>` against the caller's working
+directory, refuse a missing directory before the client starts, and pass the absolute path on. Without the
+flag nothing changes. The 2D client refuses `--far-field` together with `--presentation=none` (a plain
+drawing has no far field). The 3D slice's probe override `--slice-far-field-file=<path>` keeps precedence.
+
 ## 6.1.2 Depictions (optional, 3D)
 
 A world's 3D look may be written as data in a 3D Presentation Pack (`DECISIONS.md` ARC-177):
@@ -3560,6 +3621,8 @@ mineworld inspect <save-directory> [--last N]
 mineworld biography <world> --save DIR --person KEY [--json] [--packs DIR]...
 mineworld perceived <world> --save DIR --person KEY [--since ID] [--json] [--packs DIR]...
 mineworld create <directory>
+mineworld far-field <world> --setting SETTING --into DIR [--force] [--packs DIR]...
+mineworld far-field --list
 mineworld packs list [--packs DIR]...
 mineworld packs show <id> [--packs DIR]...
 mineworld packs validate <directory> [--packs DIR]...
@@ -3586,6 +3649,7 @@ lists the world's item kinds composed with every required Entity Pack's (`ARC-71
 | `biography` | Prints a Person's objective biography, derived from a save's fact log without resuming or writing it ([`DECISIONS.md`](DECISIONS.md) `ARC-29`). Described below. |
 | `perceived` | Prints the facts a Person perceived, judged from a save's fact log by the same audience rule the server's `perceived` stream uses, without resuming or writing the save ([`DECISIONS.md`](DECISIONS.md) `ARC-43`). Described below. |
 | `create` | Writes a new, minimal World Pack into a directory that does not exist yet. Described below. |
+| `far-field` | Gives a world its far field from a reviewed setting (`DECISIONS.md` `ARC-376`): writes `<DIR>/2D` and `<DIR>/3D`, each a minimal valid Presentation Pack holding `far_field/<id>.yaml`, validates them as `packs validate` does, and prints their absolute paths for the clients' `--far-field`. Every refusal exits 2. Specified in §6.1.1, "Settings". `--list` prints the settings. |
 | `attributes` | A world's attribute catalogue (S30-c, `ARC-122`): `catalogue <world> [--json] [--facet F]` prints the declarations in effect in catalogue order and a count per namespace; `show <world> [--person KEY] [--json]` prints each person's resolved values with their origin (`authored` or `default`) and the holder's and another observer's rendered lines at the epoch; `check <world>` validates as `catalogue` does (a refusal exits 1, as every load refusal does), then lists restrictions no profile draws, the counts, and every pack's `uses:`. Reads the pack only; nothing printed reaches a fact. |
 | `attributes resolve`, `attributes lock` | `resolve <world> [--json] [--person KEY] [--facet F] [--salt N] [--synthetic N]` prints every person's resolved values with their origins (`authored`, `ruled`, `locked`, `role`, `sampled { stratum, draw }`, `default`), the profile's header, sources, distributions, per-stratum support and realised-against-target counts, and the `verify` marks; one canonical JSON document, no float (S30-d, `ARC-123`). `lock <world> --person KEY --attribute ID --origin ruled|locked --at YYYY-MM-DD [--by TEXT] [--value V]` writes or replaces one entry of `locks/<name>.yaml` in its one canonical form; without `--value` it pins the value `resolve` gives now; a world naming no `lock:` is refused. |
 | `attributes backends` | `backends <world>` prints the backends the world's required packs provide (id, version, pack, licence, attribution, masks and the default, sampling modes, provenance), marking the one the world uses, then its `backend:` and `mask:` lines; `catalogue` and `check` print the same two lines in their header, and `check` adds the `verify` marks and the built-in catalogue's count with each reader line (S30-e, `ARC-126`). |

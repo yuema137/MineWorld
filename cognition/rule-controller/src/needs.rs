@@ -14,7 +14,8 @@
 //! bed        `sleep` available here, and tiredness ≥ exhausted_from, or tiredness ≥ tired_from inside
 //!            [night.from + offset, night.until), offset = mix(seed, observer) mod (spread + 1) minutes
 //!            for = max(shortest, min(longest, L, minutes until the commute's leave-by)), where L is
-//!            minutes to the next end of the night (`sleep_until: night-end`), or to rested (`rested`)
+//!            minutes to the next end of the night plus my wake offset, mix(seed, observer) mod
+//!            (wake_spread + 1) (`sleep_until: night-end`), or to rested (`rested`)
 //! fetch      hunger ≥ fetch_from and nothing nourishing held → pick up or buy food that feeds me here,
 //!            freeing a hand first when full (`free_hand`); else walk to a doorway's shop-tagged place
 //!            whose disclosed stock feeds me, else out of a one-door place (`fetch.rs`, S35 N-h)
@@ -221,6 +222,12 @@ pub struct NeedsPolicy {
     /// Minutes, 0 … 240: each person's bedtime is `night.from` plus a seeded offset up to this.
     #[schemars(range(min = 0, max = 240))]
     pub bedtime_spread_minutes: u16,
+    /// Minutes, 0 … 240: a sleep that runs to the night's end runs on by a seeded per-person offset up
+    /// to this, so a town does not wake all at once (operator ruling 2026-11-30; BLS ATUS Table A-3,
+    /// 2023: 66.6 % asleep at 06:00, 42.9 % at 07:00, 23.8 % at 08:00). 0, the default, wakes everyone
+    /// at `night.until`, as before.
+    #[schemars(range(min = 0, max = 240))]
+    pub wake_spread_minutes: u16,
     /// Whether to sleep no longer than the departure for a punctual next part allows.
     pub wake_for_commute: bool,
     /// `night-end` (sleep from bedtime to the next end of the night, even when exhaustion sent me to
@@ -257,6 +264,7 @@ impl Default for NeedsPolicy {
             exhausted_from: 1_000,
             night: Night::default(),
             bedtime_spread_minutes: 60,
+            wake_spread_minutes: 0,
             wake_for_commute: true,
             sleep_until: SleepUntil::NightEnd,
             fetch_food: true,
@@ -276,6 +284,7 @@ const KEYS: &[&str] = &[
     "exhausted_from",
     "night",
     "bedtime_spread_minutes",
+    "wake_spread_minutes",
     "wake_for_commute",
     "sleep_until",
     "fetch_food",
@@ -346,6 +355,9 @@ impl<'de> Visitor<'de> for PolicyFields {
                 "night" => policy.night = map.next_value()?,
                 "bedtime_spread_minutes" => {
                     policy.bedtime_spread_minutes = within(&key, map.next_value()?, 0, 240)?;
+                }
+                "wake_spread_minutes" => {
+                    policy.wake_spread_minutes = within(&key, map.next_value()?, 0, 240)?;
                 }
                 "wake_for_commute" => policy.wake_for_commute = map.next_value()?,
                 "sleep_until" => policy.sleep_until = map.next_value()?,
@@ -556,9 +568,7 @@ impl NeedsPolicy {
     /// bedtime offset, until `night.until`. The offset is `mix(seed, observer)` modulo the spread plus
     /// one, in minutes — the same for a person every night, and no draw (I-Nc-1).
     pub fn in_night(&self, seed: u64, observer: EntityId, at: i64) -> bool {
-        let spread = u64::from(self.bedtime_spread_minutes) + 1;
-        let offset = mineworld_decision::mix(seed ^ BEDTIME_TAG, observer.raw()) % spread;
-        let offset = i64::try_from(offset).unwrap_or(0);
+        let offset = seeded_offset(seed, BEDTIME_TAG, observer, self.bedtime_spread_minutes);
         let minute = at.rem_euclid(86_400) / 60;
         let from = i64::from(self.night.from.minutes());
         let length = (i64::from(self.night.until.minutes()) - from).rem_euclid(DAY_MINUTES);
@@ -570,6 +580,13 @@ impl NeedsPolicy {
     pub fn minutes_to_night_end(&self, at: i64) -> i64 {
         let minute = at.rem_euclid(86_400) / 60;
         (i64::from(self.night.until.minutes()) - minute).rem_euclid(DAY_MINUTES)
+    }
+
+    /// This person's wake offset, in minutes after `night.until` (operator ruling 2026-11-30): the
+    /// bedtime offset's mechanism under its own tag, `mix(seed, observer)` modulo
+    /// `wake_spread_minutes` plus one — the same for a person every morning, and no draw (I-Nc-1).
+    pub fn wake_offset(&self, seed: u64, observer: EntityId) -> i64 {
+        seeded_offset(seed, WAKE_TAG, observer, self.wake_spread_minutes)
     }
 
     /// Rung 0 (SD-Nc-3): asleep, `wake` when a punctual part's commute is due by `commute` (LE's due
@@ -619,9 +636,11 @@ impl NeedsPolicy {
         }
         let now = observation.at().seconds();
         // Q-S35-OP1 (a): a sleep runs to the end of the night — the one I am in, or for the fully
-        // exhausted who go to bed before it, the next — so that nobody wakes rested at 03:00.
-        let until =
-            (self.sleep_until == SleepUntil::NightEnd).then(|| self.minutes_to_night_end(now));
+        // exhausted who go to bed before it, the next — so that nobody wakes rested at 03:00; then on
+        // by my wake offset, so a town does not wake all at once (operator ruling 2026-11-30).
+        let until = (self.sleep_until == SleepUntil::NightEnd).then(|| {
+            self.minutes_to_night_end(now) + self.wake_offset(seed, observation.observer())
+        });
         let minutes =
             sleep_minutes_until(observation, &felt, self.wake_for_commute, commute, until)?;
         Some(request(observation.observer(), &Sleep::new(minutes)))
@@ -727,6 +746,16 @@ fn encoded(payload: &Value) -> Vec<u8> {
 
 /// The tag mixed into the bedtime offset: "bed" in ASCII.
 const BEDTIME_TAG: u64 = 0x0062_6564;
+
+/// The tag mixed into the wake offset: "wak" in ASCII.
+const WAKE_TAG: u64 = 0x0077_616b;
+
+/// A person's seeded offset in minutes, `0 ..= spread`: `mix(seed ^ tag, observer)` modulo
+/// `spread + 1`. Shared by the bedtime and wake offsets, each under its own tag.
+fn seeded_offset(seed: u64, tag: u64, observer: EntityId, spread: u16) -> i64 {
+    let offset = mineworld_decision::mix(seed ^ tag, observer.raw()) % (u64::from(spread) + 1);
+    i64::try_from(offset).unwrap_or(0)
+}
 
 /// The tag mixed into a person's bed spot: "spot" in ASCII.
 const SPOT_TAG: u64 = 0x7370_6f74;
