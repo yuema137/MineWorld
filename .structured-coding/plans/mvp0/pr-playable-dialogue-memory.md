@@ -2098,3 +2098,10 @@ Head `65992a33` (`head.txt`), 2026-11-30, this Mac, local Ollama `qwen3.5:9b-q4_
 **Classification: PASS** (all of (a)–(f) hold in the implementer's reading). The independent red-team scoring and
 the operator's manual acceptance follow (§6 Judges). The pre-approved fallback C is not needed unless the judges score
 (e) or (f) otherwise.
+
+**Red-team scoring (`_reviews/565-gate9-20261130.md`):** PASS on (a)–(f). One offline mutation survived: the seat stops
+recording the world instance. Nothing short of the live gate drove seat → logged instance → index → trace. It is now
+covered by `test_controller_seat.py::test_the_logged_decision_carries_the_seats_world_instance`, a SeatRunner joined
+to a world with a non-default instance whose logged decision must carry that instance. The planted mutation (drop
+`world_instance=seat.instance` from `_account`) is **killed** (`mutation_seat_instance.log`). Seat suite 29 passed;
+ruff, strict pyright clean.

@@ -188,6 +188,27 @@ def test_a_spoken_line_is_a_trigger_and_the_consult_chooses_nothing(tmp_path: Pa
     assert len(record.record.attempts) == 1
 
 
+def test_the_logged_decision_carries_the_seats_world_instance(tmp_path: Path) -> None:
+    # Red team 565-gate9: the seat -> logged instance -> provenance index chain (§11.20, §11.21) had no test short
+    # of the live gate. The seat writes the world instance its welcome named on every decision it logs; its
+    # mutation (the seat stops recording it) leaves `world_instance` unset and the index would keep nothing.
+    other = "ffeeddccbbaa99887766554433221100"
+
+    async def scenario() -> None:
+        link = Link(welcome(resume=1, instance=other), observation(1))
+        task = asyncio.create_task(
+            _runner(tmp_path, ScriptedServer(link), FakeClock(), ScriptedAnswers(_nothing)).run()
+        )
+        await until(lambda: "join" in link.kinds(), "the join")
+        link.say(perceived("2", spoke("2", speaker="5")))
+        await _logged(tmp_path, 1)
+        await _cancel(task)
+
+    run(scenario())
+    (record,) = _decisions(tmp_path)
+    assert record.world_instance == WorldInstanceId(other)
+
+
 def test_recall_includes_the_lines_said_after_the_observation_the_consult_reads(
     tmp_path: Path,
 ) -> None:
