@@ -193,6 +193,9 @@ def build_parser() -> argparse.ArgumentParser:
             subparser.add_argument("--no-ik", action="store_true", help="X-34f-7: foot grounding off")
             subparser.add_argument("--plant-knee", type=float, default=0.0, metavar="DEG", help="X-34f-5")
             subparser.add_argument("--plant-lift", type=float, default=1.0, metavar="FACTOR", help="X-34f-6")
+            subparser.add_argument(
+                "--plant-shrug", type=float, default=0.0, metavar="DEG", help="the girdle row's mutation"
+            )
         if name == "contact":
             subparser.add_argument("asset", type=Path)
             subparser.add_argument("--outfit", type=Path, default=None, help="outfit_manifest.json (C-2)")
@@ -569,6 +572,8 @@ def _sit_gates(args: argparse.Namespace) -> int:
         plants += ["--plant-knee", repr(float(args.plant_knee))]
     if args.plant_lift != 1.0:
         plants += ["--plant-lift", repr(float(args.plant_lift))]
+    if args.plant_shrug:
+        plants += ["--plant-shrug", repr(float(args.plant_shrug))]
     if plants and args.write:
         print("sit-gates: a planted run is never recorded; drop --write or the plant", file=sys.stderr)
         return 2

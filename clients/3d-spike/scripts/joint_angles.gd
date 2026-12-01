@@ -73,7 +73,8 @@ static func hip_flexion(sk: Skeleton3D, side: String, ax: Vector2) -> float:
 ## hip flexion (+) / extension (-) in the sagittal plane; hip abduction (+) / adduction (-), the thigh's angle out of
 ## the sagittal plane; hip rotation, the thigh's twist about its own axis from the rest (internal and external
 ## alike bounded, so its sign is not read); knee flexion (+) / hyperextension (-), signed about the pelvis's lateral
-## axis; ankle dorsiflexion (+) / plantarflexion (-), the change of the angle between the shin and the foot.
+## axis; ankle dorsiflexion (+) / plantarflexion (-), the change of the angle between the shin and the foot; and the
+## shoulder girdle's clavicle elevation ([method clavicle_elevation]).
 static func angles(sk: Skeleton3D, side: String) -> Dictionary:
 	var ax := axes(sk)
 	var d := _thigh(sk, side, false, ax)
@@ -84,7 +85,23 @@ static func angles(sk: Skeleton3D, side: String) -> Dictionary:
 	out["hip_rotation"] = _twist(_rel(sk, side + "UpperLeg"), Vector3.UP)
 	out["knee_flexion"] = _knee(sk, side, false, ax) - _knee(sk, side, true, ax)
 	out["ankle_dorsiflexion"] = _shin_foot(sk, side, true) - _shin_foot(sk, side, false)
+	out["clavicle_elevation"] = clavicle_elevation(sk, side)
 	return out
+
+
+## Clavicle elevation (+, a shrug) / depression (-) of one side, degrees from the rest (the body's relaxed standing
+## pose, the posture in which Ludewig et al. 2009 measure the clavicle's resting position): the clavicle -- the
+## shoulder bone's joint to the upper arm's -- against the thorax's transverse plane, the thorax's up axis being the
+## chest joint to the neck joint; posed less rest (PR S34-f, session "shoulders": a rig's own clavicle angle at rest
+## differs between bodies by up to 15 deg, so only the change from the rest is read).
+static func clavicle_elevation(sk: Skeleton3D, side: String) -> float:
+	return _clavicle(sk, side, false) - _clavicle(sk, side, true)
+
+
+static func _clavicle(sk: Skeleton3D, side: String, rest: bool) -> float:
+	var up := (_at(sk, "Neck", rest) - _at(sk, "Chest", rest)).normalized()
+	var clav := (_at(sk, side + "UpperArm", rest) - _at(sk, side + "Shoulder", rest)).normalized()
+	return rad_to_deg(asin(clampf(clav.dot(up), -1.0, 1.0)))
 
 
 static func _knee(sk: Skeleton3D, side: String, rest: bool, ax: Vector2) -> float:

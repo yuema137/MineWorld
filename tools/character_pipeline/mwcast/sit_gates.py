@@ -54,7 +54,19 @@ ROM_DEG: dict[str, tuple[float, float]] = {
     "knee_flexion": (0.0, 135.0),
     "ankle_dorsiflexion": (-50.0, 12.7),
     "spine_flexion": (-25.0, 80.0),
+    "clavicle_elevation": (-10.0, 6.0),
 }
+# The shoulder girdle (PR S34-f session "shoulders", operator report 2026-11-30 "some characters shrug their
+# shoulders when seated"): the clavicle's elevation from the body's relaxed standing rest
+# (`JointAngles.clavicle_elevation`). Elevation 6: Ludewig et al., J Bone Joint Surg Am 91(2):378-389, 2009
+# -- the clavicle rises by 6 deg relative to the thorax over the whole of humeral elevation (Results, "an
+# increase of 6 deg, from 11 deg to 17 deg"), from its resting position in relaxed standing with the arm at
+# the side (Table I, 5.9 +- 1 deg, mean and SE); a body seated with its arms at rest raises it no more than
+# that. Depression 10: the sternoclavicular joint's depression range (Physio-pedia, Sternoclavicular Joint,
+# citing the same 2009 JBJS issue), read second-hand only; status inconclusive until a primary text is read.
+# GIRDLE's rows are also judged on a `cut` seat's placed seated loop (PLACED), which the game draws.
+GIRDLE = ("clavicle_elevation",)
+PLACED = "SitIdle.placed"
 # G-13, the seat contact (step-26 §6.1; `pose_sheet.gd` SEAT_MM): the lowest seat vertex within this of the
 # seat.
 SEAT_MM = 20.0
@@ -222,6 +234,7 @@ def failures(
                 flex = float(cast(float, seat.get("seat_flexion_deg", 0.0)))
                 bound = f"above {ROM_DEG['hip_flexion'][1]} (ROM_DEG)"
                 out.append(Failure(body, label, "-", "recorded cut, hip flexion", flex, -1, bound))
+            out += _placed(body, label, seat)
             continue
         clips = cast(Mapping[str, Mapping[str, object]], seat.get("clips", {}))
         for clip in CLIPS:
@@ -282,6 +295,29 @@ def failures(
         fade = clips.get(XFADE)
         if fade is not None and int(cast(int, fade.get("frames", 0))) > 0:
             out += _ground(body, label, XFADE, fade, sink_mm)
+    return out
+
+
+def _placed(body: str, label: str, seat: Mapping[str, object]) -> list[Failure]:
+    """A `cut` seat's placed seated loop (drawn by the game in one frame, no clip played through it):
+    GIRDLE's rows on every frame of it. A missing record fails."""
+    clips = cast(Mapping[str, Mapping[str, object]], seat.get("clips", {}))
+    c = clips.get(PLACED)
+    if c is None or int(cast(int, c.get("frames", 0))) <= 0:
+        return [Failure(body, label, PLACED, "no frames", 0.0, -1, "a measured placed seated loop")]
+    out: list[Failure] = []
+    for joint in GIRDLE:
+        lo, hi = ROM_DEG[joint]
+        for key in (f"{s}_{joint}" for s in SIDES):
+            span = _span(c, key)
+            if span is None:
+                out.append(Failure(body, label, PLACED, f"{key}: no measurement", 0.0, -1, "a reading"))
+                continue
+            bound = f"{lo}..{hi} deg (ROM_DEG, mwcast/sit_gates.py)"
+            if span[0] < lo:
+                out.append(Failure(body, label, PLACED, key, span[0], int(span[1]), bound))
+            if span[2] > hi:
+                out.append(Failure(body, label, PLACED, key, span[2], int(span[3]), bound))
     return out
 
 
@@ -503,6 +539,7 @@ def write_zones(repo_root: Path, report: Mapping[str, object]) -> Path:
         not report.get("ik", False)
         or float(plants.get("knee_deg", 0.0)) != 0.0
         or float(plants.get("lift_factor", 1.0)) != 1.0
+        or float(plants.get("shrug_deg", 0.0)) != 0.0
     ):
         raise SitGatesError("a planted run is never recorded")
     seats = zones(report)
@@ -554,6 +591,7 @@ def write(
         not report.get("ik", False)
         or float(plants.get("knee_deg", 0.0)) != 0.0
         or float(plants.get("lift_factor", 1.0)) != 1.0
+        or float(plants.get("shrug_deg", 0.0)) != 0.0
     ):
         raise SitGatesError(f"a planted run (ik {report.get('ik')}, {plants}) is never recorded")
     rows = {str(r["id"]): r for r in cast(list[dict[str, object]], report["bodies"])}

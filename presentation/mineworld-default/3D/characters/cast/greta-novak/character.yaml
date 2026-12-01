@@ -311,6 +311,23 @@
   "sit_gates": {
     "seats": [
       {
+        "clips": {
+          "SitIdle.placed": {
+            "frames": 41,
+            "left_clavicle_elevation": [
+              -9.8,
+              0,
+              1.4,
+              26
+            ],
+            "right_clavicle_elevation": [
+              -7.8,
+              0,
+              -1.0,
+              38
+            ]
+          }
+        },
         "cut": true,
         "depth_m": 0.45,
         "height_m": 0.45,
@@ -326,6 +343,23 @@
         "unreached": true
       },
       {
+        "clips": {
+          "SitIdle.placed": {
+            "frames": 41,
+            "left_clavicle_elevation": [
+              -9.6,
+              0,
+              1.4,
+              26
+            ],
+            "right_clavicle_elevation": [
+              -7.5,
+              0,
+              -1.0,
+              38
+            ]
+          }
+        },
         "cut": true,
         "depth_m": 0.477,
         "height_m": 0.6893,
@@ -365,6 +399,10 @@
       "spine_flexion": [
         -25.0,
         80.0
+      ],
+      "clavicle_elevation": [
+        -10.0,
+        6.0
       ]
     },
     "seat_mm": 20.0,
