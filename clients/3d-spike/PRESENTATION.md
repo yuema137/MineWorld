@@ -161,7 +161,20 @@ brief and provenance in the pack. The client builds the character's body from it
 The reference body (`vera-lindgren`) is not described by a manifest yet: the client's resource index
 `assets/characters/cast/index.json` names it `"body": "reference"`, and that entry wins. Its entry also carries
 her measured `ground` and `stand_gates`, and `grip` (the side her strap grip holds: `human.gd`'s additive layer, not
-the clip, so that arm is not gated).
+the clip, so that arm is not gated). It also carries `role` (`"protagonist"`) and `scene` (her body's `res://` path),
+which `tools/patch_imports.py` reads to give the base colour beside that scene the protagonist's shipped size
+(2048², `DEP-162` dated note, operator ruling 2026-11-29); every other body ships 1024².
+
+**Hands.** The protagonist's strap grip closes her left hand to measured angles, not authored ones:
+`scripts/hand_pose.gd` `REST`, the relaxed hand of Neff and Seidel (AMDO 2006, Appendix Table 2), applied by
+`Posture.holding_strap` rest-relative and released with the grip. Flexion is a rotation about the bone's +X: under
+the import's `overwrite_axis` the humanoid profile's rule is "+X rotation bends the joint like a muscle contracting"
+(Godot's *Retargeting 3D skeletons*). A finger turned about Z swings sideways into its neighbour, which is what the
+grip's earlier curl did. The `Stand` and `Sit` clips carry no finger tracks, so every standing and seated hand is
+still its rest pose's open hand. The relaxed hanging hand waits for the standing arm clearance
+(`.structured-coding/plans/mvp0/pr-s26ac-arm-clearance.md`, step-26 F-S26-13). The UAL clips keep their own fingers
+(`Walk`, `Jog_Fwd`). The pose sheet's `P-9` frames show each hand close up (`tools/character_pipeline/PIPELINE.md`
+§15).
 
 
 ## 2.2 How a body stands on the ground (the grounding chain)
