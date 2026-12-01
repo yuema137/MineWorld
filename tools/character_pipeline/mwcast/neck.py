@@ -30,6 +30,7 @@ numpy only; Godot skins, this module decides (I-S36-3).
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -336,10 +337,25 @@ def body_inputs(repo_root: Path, character: str, reference: Mapping[str, object]
     )
 
 
+def scene_binary(scene: Path) -> Path:
+    """The file that holds a scene's inverse bind matrices: a `.glb` itself, or a `.gltf`'s first buffer."""
+    if scene.suffix == ".glb":
+        return scene
+    document = cast(dict[str, object], json.loads(scene.read_text(encoding="utf-8")))
+    return scene.parent / cast(list[dict[str, str]], document["buffers"])[0]["uri"]
+
+
 def measure_body(repo_root: Path, character: str, frames: Frames) -> dict[str, object]:
+    """The neck block of one body. It also records the scene's Neck -> Head tilt and the SHA-256 of the file
+    the tilt was read from, so CC-13b can check the record in a checkout without Git LFS, where the cast's
+    `.bin` is a pointer that names the same SHA-256 (`oid sha256:`)."""
     refs, doc = load_reference()
     inputs = body_inputs(repo_root, character, doc)
-    block = measure(frames, read_bind(inputs.scene), inputs.eye_y, refs[inputs.sex], inputs.stature_m)
+    bind = read_bind(inputs.scene)
+    block = measure(frames, bind, inputs.eye_y, refs[inputs.sex], inputs.stature_m)
+    n, h = bind.joints["Neck"], bind.joints["Head"]
+    block["tilt_deg"] = round(float(np.degrees(np.arctan2(h[2] - n[2], h[1] - n[1]))), 1)
+    block["scene_sha256"] = hashlib.sha256(scene_binary(inputs.scene).read_bytes()).hexdigest()
     block["sex"] = inputs.sex
     block["reference"] = "tools/character_pipeline/neck_reference.json"
     return block
