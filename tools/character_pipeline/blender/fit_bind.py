@@ -251,7 +251,9 @@ if DEPTH == "midspan":
         sec = section(j.z)
         target = inside(j.y, sec)
         if target != j.y:
-            print(f"midspan: {n} y {j.y:.3f} outside [{sec[0]:.3f}, {sec[1]:.3f}] -> {target:.3f}; joints above follow")
+            print(
+                f"midspan: {n} y {j.y:.3f} outside [{sec[0]:.3f}, {sec[1]:.3f}] -> {target:.3f}; joints above follow"
+            )
             shift += target - j.y
             j.y = target
     neck, head = new_head["Neck"], new_head["Head"]
@@ -276,7 +278,9 @@ if DEPTH == "midspan":
                     f"midspan: the neck and head piece cannot lie inside both sections ({n} y {j.y:.3f}, "
                     f"section [{sec[0]:.3f}, {sec[1]:.3f}]); a landmark override is needed (fit.yaml)"
                 )
-        print(f"midspan: neck and head moved together by {piece:+.3f} m (Neck y {neck.y:.3f}, Head y {head.y:.3f})")
+        print(
+            f"midspan: neck and head moved together by {piece:+.3f} m (Neck y {neck.y:.3f}, Head y {head.y:.3f})"
+        )
 spine2_y_off = new_head["Spine2"].y - cm["Spine2"][0].y
 # S32-p (Ivan's G-6): on a bare base-layer body nothing stands off the chest, and a stooped, heavy trunk is far
 # from CharMorph's curve, so the trunk joints and the shoulders take the middle of the body's own depth instead.
