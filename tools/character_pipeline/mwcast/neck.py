@@ -8,16 +8,19 @@ stature for its sex:
 
 - the **tragion** rides with the head: `Eye Height - Tragion Height` below the eye line the body was built to
   (G-4: the sole plus `fit.gameready.eye_from_sole_m`), on the head's mid-plane;
-- the **cervicale** rides with the shoulders: `Cervicale Height - Acromial Height` above the shoulder joints
-  (the fit's shoulder picks, the shoulder point on the front ortho; the mean of the two sides).
+- the **cervicale** rides with the upper trunk (C7 is a trunk landmark): `Cervicale Height - Acromial Height`
+  above the authored shoulder joints (the fit's shoulder picks, the shoulder point on the front ortho; the
+  mean of the two sides), then carried rigidly with the upper-chest vertices. Reading the shoulder joints in
+  every frame instead counted the shoulders' drop when the clip lowers the arms as neck (scratch run,
+  2026-12-01).
 
 The authored body (the bind pose of its glTF) gives the *bind* link. The *stand* link is the same landmarks
 where the client draws them over the `Stand` loop. The dump's rest frame is the bind placed in the scene and
 re-rested by Godot's rest fixer, so the tragion is carried bind -> rest by the joints (a rigid fit of the
 trunk's joint origins, then the turn of the Neck -> Head bone), checked against the rest frame's own head
-vertices (`head_agreement_mm`), and rest -> each frame by a rigid fit of the head vertices. The shoulder
-joints are read from each frame's bone origins. The head's pitch from its authored pose, in the trunk's
-frame, is recorded too.
+vertices (`head_agreement_mm`), and rest -> each frame by a rigid fit of the head vertices. The cervicale is
+placed by the same trunk fit (the upper chest is not re-rested) and carried rest -> each frame by a rigid fit
+of the upper-chest vertices. The head's pitch from its authored pose, in the trunk's frame, is recorded too.
 
 The same pass lists every bone whose rest direction Godot changed from the authored one (`rest_fixes_deg`):
 `fix_silhouette` re-rests any bone more than its threshold off the profile's reference pose.
@@ -245,7 +248,10 @@ def measure(frames: Frames, bind: Bind, eye_y: float, ref: Ansur, stature_m: flo
         ((sample[:, None, :] - carried[None, :: max(1, len(carried) // 4000), :]) ** 2).sum(-1)
     ).min(1)
     tragion0 = head_to_rest(marks["tragion"][None, :])[0]
-    cervicale0 = 0.5 * (rest["LeftUpperArm"] + rest["RightUpperArm"]) + marks["rise"]
+    cervicale0 = r @ (marks["acromion"] + marks["rise"]) + t
+    upper_r = np.where(dom == "UpperChest")[0]
+    if len(upper_r) < 50:
+        raise NeckError(f"{frames.path}: {len(upper_r)} upper-chest vertices in the dump")
     s = stature_m * 1000.0
     bind_mm = float(marks["tragion"][1] - marks["acromion"][1] - marks["rise"][1]) * 1000.0
     rest_mm = float(tragion0[1] - cervicale0[1]) * 1000.0
@@ -258,9 +264,8 @@ def measure(frames: Frames, bind: Bind, eye_y: float, ref: Ansur, stature_m: flo
             continue
         p = frames.full_positions(f)
         rh, th = kabsch(p0[head_r], p[head_r])
-        b = frames.joints(f)
-        cervicale = 0.5 * (b["LeftUpperArm"][1] + b["RightUpperArm"][1]) + marks["rise"][1]
-        stand.append(float(((rh @ tragion0 + th)[1] - cervicale) * 1000.0))
+        ru, tu = kabsch(p0[upper_r], p[upper_r])
+        stand.append(float(((rh @ tragion0 + th)[1] - (ru @ cervicale0 + tu)[1]) * 1000.0))
         # the head's turn from the authored pose, in the trunk's frame: + is chin up (the crown going back)
         rc, _ = kabsch(p0[chest_r], p[chest_r])
         u = rc.T @ rh @ turn @ up
