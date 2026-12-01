@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "about": "The neck-link reference of mwcast/neck.py and scripts/check_cast.py CC-13 (PIPELINE.md §15.3). Means and SDs in mm, from C. C. Gordon et al., '2012 Anthropometric Survey of U.S. Army Personnel: Methods and Summary Statistics', NATICK/TR-15/007 (2014), summary tables read from https://tools.openlab.psu.edu/publicData/ANSURII-TR15-007.pdf on 2026-11-30: (75) Stature, (22) Cervicale Height, (2) Acromial Height, derived (D16) Eye Height, (D31) Tragion Height and (D20) Neck Link, the vertical distance from the cervicale to the tragion (STATURE minus TRAGION-TOP OF HEAD minus CERVICALE HEIGHT). Females n = 1986, males n = 4082.",
+  "gate_sd": 2,
+  "gate_why": "A standing body's neck link, as a ratio to its stature, lies within the ANSUR II mean +/- 2 SD of D20 over the mean stature of its sex (about 95 % of the surveyed adults). The SD is D20's own (11.1 % and 11.8 % coefficient of variation), not a tolerance chosen for the cast.",
+  "ansur2": {
+    "female": {
+      "stature_mm": 1628.5,
+      "eye_height_mm": 1519.5,
+      "tragion_height_mm": 1502.0,
+      "cervicale_height_mm": 1395.7,
+      "acromial_height_mm": 1335.1,
+      "neck_link_mm": 106.3,
+      "neck_link_sd_mm": 11.8
+    },
+    "male": {
+      "stature_mm": 1756.2,
+      "eye_height_mm": 1642.4,
+      "tragion_height_mm": 1625.1,
+      "cervicale_height_mm": 1517.3,
+      "acromial_height_mm": 1440.7,
+      "neck_link_mm": 107.8,
+      "neck_link_sd_mm": 12.7
+    }
+  },
+  "sex_without_brief": {
+    "vera-lindgren": {
+      "sex": "female",
+      "source": "presentation/mineworld-default/3D/CHARACTER_IDENTITY.md (the protagonist, she); no brief.yaml (reference body)"
+    }
+  }
+}

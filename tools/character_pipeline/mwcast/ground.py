@@ -45,6 +45,7 @@ RECORDED = (
     "gates",
     "pass",
     "tolerances_sha256",
+    "neck",
 )
 # The numbers both Godot's diagnosis and the dump give; they agree within 0.1 mm (S36-P2 commit 1).
 AGREE = (
@@ -193,6 +194,7 @@ def run(
     for row in cast(list[dict[str, object]], report["bodies"]):
         dump = dumps / f"{row['id']}.mwcf"
         measure(row, dump, tol)
+        measure_neck(repo_root, row, dump)
         if not keep_dumps:
             dump.unlink(missing_ok=True)
     return report
@@ -247,6 +249,19 @@ def measure(row: dict[str, object], dump: Path, tolerances: Tolerances) -> None:
     row["reasons"] = reasons
     row["pass"] = ground.result.verdict.value == "PASS" and g9w == "PASS"
     row["probe_agreement_mm"] = agreement(probe, row)
+
+
+def measure_neck(repo_root: Path, row: dict[str, object], dump: Path) -> None:
+    """The neck block (`mwcast/neck.py`, PIPELINE.md §15.3): the standing neck link against ANSUR II D20, the head's
+    pitch from the authored pose and the bones Godot's rest fixer turned. A body that cannot be measured records
+    why, and CC-13 fails it."""
+    from mwcast import neck
+    from mwcast.frames import FramesError, read
+
+    try:
+        row["neck"] = neck.measure_body(repo_root, str(row["id"]), read(dump))
+    except (OSError, FramesError, neck.NeckError, KeyError) as exc:
+        row["neck"] = {"cannot_look": str(exc)}
 
 
 def _get(node: object, key: str) -> object:
