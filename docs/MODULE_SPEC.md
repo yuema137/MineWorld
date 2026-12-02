@@ -793,7 +793,8 @@ classes of persons, and its people.
 ```yaml
 # decisions.yaml — every key optional
 models:                            # the models this file uses, each once; a model not listed runs with defaults
-  rule: {}                         # the paced rule controller, as today; no parameters
+  rule:                            # the paced rule controller; every parameter defaulted (rule's parameters below)
+    parameters: { needs: { chance_spend_permille: 0 } }   # e.g. Market Town: nothing bought by chance
   motivated:                       # DL-b's model; not installed before DL-b merges
     parameters:                    # typed by the model; unknown keys and out-of-bound values refused there
       social_need_hours: 3
