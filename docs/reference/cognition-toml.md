@@ -12,6 +12,10 @@ The file belongs to you, never to a world. The package README is
 [`cognition/lm-controller/README.md`](../../cognition/lm-controller/README.md). The machine-readable schema is
 [`schema/cognition-toml.schema.json`](schema/cognition-toml.schema.json).
 
+A launcher that runs the cognition process as its child (`--supervised`) supplies `server`, `store`,
+`decisions_json` and the invite's variable itself, and the file cannot override them; that mode, its status
+lines and its runtime manifest are specified in [`cognition-supervised.md`](cognition-supervised.md).
+
 A key marked *Required* must be present. A key marked *unset* may be left out and has no value. Keys that are
 not listed here are refused by the loader.
 
@@ -63,6 +67,7 @@ The `[backends.<name>]` tables: one per backend, named by you. A name uses lower
 | `structured_output` | one of `json_schema`, `json_object`, `none` | no | `"json_schema"` | none | How the server is asked for structured output. `json_schema`: the server enforces the output schema. `json_object`: the server returns any JSON object, and MineWorld checks it against the schema. `none`: no structured-output request is sent. |
 | `reasoning` | one of `unset`, `off`, `low`, `medium`, `high` | no | `"unset"` | none | The reasoning effort the server should use: `off`, `low`, `medium` or `high`. `unset` sends no reasoning setting. Not allowed with `kind = "anthropic"`. |
 | `temperature` | one of `send`, `omit` | no | `"send"` | none | `send` sends the sampling temperature with each request. `omit` leaves it out, for a model that refuses a temperature. |
+| `output_limit` | one of `max_tokens`, `max_completion_tokens` | no | `"max_tokens"` | none | The request field that carries the output-token cap: `max_tokens`, which local servers expect, or `max_completion_tokens`, which OpenAI's current models require (they refuse `max_tokens`). The `openai` preset fills `max_completion_tokens`. Not allowed with `kind = "anthropic"`. |
 | `request_timeout_s` | whole number, or unset | no | unset | >= 1, <= 3600 | Seconds to wait for one answer from this backend, from 1 to 3600. Unset means this table sets no request timeout. |
 | `retry` | see the description, or unset | no | unset | none | The `[backends.<name>.retry.<layer>]` tables: retry layers for the seats that use this backend, between a seat's own override and `[retry]`. |
 
@@ -88,6 +93,7 @@ The `[controller]` table: the consult's bounds and the seat's timing (pr-s10-p6 
 | `greet_cooldown_s` | whole number | no | `1800` | >= 0, <= 86400 | World seconds before the same person may trigger a greeting again, from 0 to 86400. |
 | `horizon_minutes` | whole number | no | `60` | >= 15, <= 480 | World minutes before a punctual next part of the day begins at which the seat is first asked to think about it (the `upcoming` trigger), from 15 to 480. |
 | `reask_minutes` | whole number | no | `15` | >= 5, <= 120 | World minutes between two `upcoming` asks while the seat has not set out, arrived, or seen the part begin, from 5 to 120. |
+| `feeling` | true or false | no | `true` | none | Whether a change of the seat's need words, or waking, asks the model to think (the `feeling` trigger, S35 N-e). `false` pins it off, as a bounded live check does (DM-20261128-4 A3). |
 | `locale` | text | no | `"en"` | none | The language the seat reads people's attribute text in (who I am, how I speak, who I see), such as `zh_Hans` (`zh-Hans` is accepted): the world's offered locale of it, else English. The prompt's own frame stays English. |
 
 ## `[memory]`

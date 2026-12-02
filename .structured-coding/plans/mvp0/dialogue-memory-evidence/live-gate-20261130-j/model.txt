@@ -1,0 +1,6 @@
+derived tag: qwen3.5:9b-q4_K_M-mwgate
+qwen3.5:9b-q4_K_M-mwgate    9c36a8f31547    6.6 GB    7 minutes ago    
+qwen3.5:9b-q4_K_M           56671c2ab938    6.6 GB    8 minutes ago    
+parameters: min_p=0 presence_penalty=1.5 repeat_penalty=1 temperature=1 top_k=20 top_p=0.95 
+expected:   min_p=0 presence_penalty=1.5 repeat_penalty=1 temperature=1 top_k=20 top_p=0.95 
+pin verified

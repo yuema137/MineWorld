@@ -32,6 +32,7 @@ from pydantic import (
 from mineworld_cognition.backend.model import ModelBackend
 from mineworld_cognition.backend.providers import (
     PRESETS,
+    OutputLimit,
     PresetName,
     Reasoning,
     StructuredOutput,
@@ -176,6 +177,15 @@ class BackendConfig(ConfigModel):
             "model that refuses a temperature."
         ),
     )
+    output_limit: OutputLimit = Field(
+        default="max_tokens",
+        description=(
+            "The request field that carries the output-token cap: `max_tokens`, which local servers "
+            "expect, or `max_completion_tokens`, which OpenAI's current models require (they refuse "
+            "`max_tokens`). The `openai` preset fills `max_completion_tokens`. Not allowed with "
+            '`kind = "anthropic"`.'
+        ),
+    )
     request_timeout_s: Annotated[int, Field(ge=1, le=3600)] | None = Field(
         default=None,
         description=(
@@ -211,6 +221,7 @@ class BackendConfig(ConfigModel):
             "structured_output": preset.structured_output,
             "temperature": preset.temperature,
             "reasoning": preset.reasoning,
+            "output_limit": preset.output_limit,
         }
         if preset.base_url is not None:
             defaults["base_url"] = preset.base_url
@@ -250,6 +261,8 @@ class BackendConfig(ConfigModel):
                 )
             if self.reasoning != "unset":
                 raise ValueError('reasoning: kind = "anthropic" does not map a reasoning setting')
+            if self.output_limit != "max_tokens":
+                raise ValueError('output_limit: kind = "anthropic" always sends max_tokens')
         return self
 
 
@@ -350,6 +363,13 @@ class ControllerConfig(ConfigModel):
         description=(
             "World minutes between two `upcoming` asks while the seat has not set out, arrived, or seen the"
             " part begin, from 5 to 120."
+        ),
+    )
+    feeling: bool = Field(
+        default=True,
+        description=(
+            "Whether a change of the seat's need words, or waking, asks the model to think (the `feeling`"
+            " trigger, S35 N-e). `false` pins it off, as a bounded live check does (DM-20261128-4 A3)."
         ),
     )
     locale: SeatLocale = Field(
