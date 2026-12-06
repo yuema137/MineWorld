@@ -4,7 +4,8 @@
 # Triggers, what blocks, and why are docs/DECISIONS.md ARC-48 (and its 2026-10-09 note) and ARC-154; the
 # service and images are DEP-17 and DEP-18; AC-8's measurement and runners are ARC-49 and DEP-19. Jobs
 # name layers; the commands of a layer live in scripts/ci_layer.py only. The job names `fast`, `test`,
-# `test-macos` and `removability` are an interface: a required check matches them by name.
+# `test-macos`, `test-windows` and `removability` are an interface: each is a required check, matched by name
+# (`test-windows` since the operator's ruling of 2026-12-06, ARC-154's note of that date).
 #
 # Speed first (operator policy of 2026-10-18, ARC-154), with impact selection per pull request (operator
 # ruling of 2026-11-27, ARC-154's dated note). `changes` classifies the run with scripts/ci_changes.py into
@@ -64,6 +65,7 @@ jobs:
       clients: ${{ steps.classify.outputs.clients }}
       mode: ${{ steps.classify.outputs.mode }}
       note: ${{ steps.classify.outputs.note }}
+      gdscript: ${{ steps.classify.outputs.gdscript }}
       impact_core: ${{ steps.classify.outputs.impact_core }}
       impact_select: ${{ steps.classify.outputs.impact_select }}
       impact_shards: ${{ steps.classify.outputs.impact_shards }}
@@ -165,18 +167,20 @@ jobs:
       # Every GDScript file of the 2D and 3D clients and their shared modules parses and compiles
       # (ARC-154's note of 2026-10-26): `godot --check-only` exits 0 on a broken script, so scripts/ci_gdparse.py reads the
       # log. The pinned binary only (cached), a scripts-only import, one headless loader run per project.
-      # It runs even when the layer failed, so a red `fast` names both kinds of break at once.
-      - if: "!cancelled() && needs.changes.outputs.code == 'true'"
+      # It runs even when the layer failed, so a red `fast` names both kinds of break at once. DP-2 (operator,
+      # 2026-12-05): only when the change can reach it (`changes`' `gdscript`: a file Godot reads at parse time, ci_changes.py
+      # GDSCRIPT_SUFFIXES and GDSCRIPT_NAMES, the Godot pin or the parse itself; always on a full run), so a Rust- or Python-only PR does not install Godot.
+      - if: "!cancelled() && needs.changes.outputs.code == 'true' && needs.changes.outputs.gdscript == 'true'"
         uses: ./.github/actions/godot
         with:
           full: "false"
-      - if: "!cancelled() && needs.changes.outputs.code == 'true'"
+      - if: "!cancelled() && needs.changes.outputs.code == 'true' && needs.changes.outputs.gdscript == 'true'"
         name: Parse the Godot clients' scripts
         run: python3 scripts/ci_gdparse.py
       # F-RC-7 (pr-fix-any-seat-probe.md): a failed slice-probe check must exit nonzero (the F-13c-5 false
       # exit 0). The focused regression needs only the scripts-only import above: no server, display or
       # assets, a few seconds. Its summary line, not the exit code alone, is the verdict.
-      - if: "!cancelled() && needs.changes.outputs.code == 'true'"
+      - if: "!cancelled() && needs.changes.outputs.code == 'true' && needs.changes.outputs.gdscript == 'true'"
         name: Slice-probe failed-check exit regression
         run: |
           log="$RUNNER_TEMP/probe-verdict.log"
@@ -443,7 +447,7 @@ jobs:
 
   test:
     name: test
-    needs: [changes, test-archive, test-shard, impact-core, impact-python, impact-godot, farfield]
+    needs: [changes, test-archive, test-shard, impact-core, impact-python, impact-godot, farfield, python]
     if: >-
       always() && !cancelled() && (
       github.event_name == 'workflow_dispatch' ||
@@ -470,20 +474,24 @@ jobs:
           PYTHON: ${{ needs.impact-python.result }}
           WANT_GODOT: ${{ needs.changes.outputs.impact_godot }}
           GODOT: ${{ needs.impact-godot.result }}
-          WANT_FARFIELD: ${{ needs.changes.outputs.impact_farfield }}
+          # farfield's own selection, both modes (its `if`): a full run whose clients changed (#697), or an impact
+          # run whose selection reached client_far_field (#674).
+          WANT_FARFIELD: ${{ (needs.changes.outputs.clients == 'true' && needs.changes.outputs.mode == 'full') || (needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_farfield == 'true') }}
           FARFIELD: ${{ needs.farfield.result }}
+          FULL_PYTHON: ${{ needs.python.result }}
         run: |
           if [ "$CHANGES" != success ]; then echo "changes: $CHANGES: nothing is known, so nothing passes"; exit 1; fi
           if [ "$DRAFT" = true ]; then echo "draft: this pull request is a draft now, so it is not judged; mark it ready for review and a fresh run judges it"; exit 1; fi
+          # One farfield rule for every mode: selected, only success passes; not selected, it is not judged (a
+          # skipped run is neutral). Impact runs judged it inside impact-godot before #674.
+          farfield=0
+          if [ "$WANT_FARFIELD" = true ]; then echo "farfield: $FARFIELD" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$FARFIELD" = success ] || farfield=1; fi
           if [ "$MODE" = impact ]; then
             echo "test: $NOTE (the selection and its reasons are in the changes job's log)" | tee -a "$GITHUB_STEP_SUMMARY"
-            status=0
+            status=$farfield
             if [ "$WANT_CORE" = true ]; then echo "impact-core: $CORE" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$CORE" = success ] || status=1; fi
             if [ -n "$WANT_PYTHON" ]; then echo "impact-python ($WANT_PYTHON): $PYTHON" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$PYTHON" = success ] || status=1; fi
             if [ "$WANT_GODOT" = true ]; then echo "impact-godot: $GODOT" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$GODOT" = success ] || status=1; fi
-            # client_far_field runs in farfield on an impact run (#674): judged here as it was inside impact-godot.
-            # Wanted, only success passes; not wanted, farfield is not judged (a skipped run is neutral).
-            if [ "$WANT_FARFIELD" = true ]; then echo "farfield: $FARFIELD" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$FARFIELD" = success ] || status=1; fi
             if [ "$WANT_CORE" != true ] && [ -z "$WANT_PYTHON" ] && [ "$WANT_GODOT" != true ] && [ "$WANT_FARFIELD" != true ]; then
               echo "impact: no test reachable from this change beyond fast" | tee -a "$GITHUB_STEP_SUMMARY"
             fi
@@ -493,8 +501,11 @@ jobs:
             echo "test: $NOTE" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          echo "test archive: $ARCHIVE; shards: $RESULT" | tee -a "$GITHUB_STEP_SUMMARY"
-          test "$RESULT" = success
+          # A full code run always selects the `python` matrix (same condition as the shards), so it is judged here
+          # and only success passes: a skip is never a default (#697; run 47640381561's python shard was red under
+          # a green `test`). farfield was judged above, when selected.
+          echo "test archive: $ARCHIVE; shards: $RESULT; python: $FULL_PYTHON" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$RESULT" = success && test "$FULL_PYTHON" = success && test "$farfield" = 0
 
   # Eight shards: windows-2025 is the slowest of the three (the suite's tests ~1.3x Linux's, ~1.7x
   # macOS's, measured per binary; ARC-110 re-weigh note). Full runs only (ARC-154).
@@ -562,7 +573,7 @@ jobs:
 
   test-windows:
     name: test-windows
-    needs: [changes, test-windows-archive, test-windows-shard, impact-core-native, impact-python-windows]
+    needs: [changes, test-windows-archive, test-windows-shard, impact-core-native, impact-python-windows, platforms]
     if: >-
       always() && !cancelled() && (
       github.event_name == 'workflow_dispatch' ||
@@ -587,6 +598,7 @@ jobs:
           NATIVE: ${{ needs.impact-core-native.result }}
           WANT_PYTHON: ${{ needs.changes.outputs.impact_python != '' && needs.changes.outputs.impact_platforms == 'true' }}
           NATIVE_PYTHON: ${{ needs.impact-python-windows.result }}
+          PLATFORMS: ${{ needs.platforms.result }}
         run: |
           if [ "$CHANGES" != success ]; then echo "changes: $CHANGES: nothing is known, so nothing passes"; exit 1; fi
           if [ "$DRAFT" = true ]; then echo "draft: this pull request is a draft now, so it is not judged; mark it ready for review and a fresh run judges it"; exit 1; fi
@@ -605,8 +617,10 @@ jobs:
             echo "test-windows: $NOTE" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          echo "test-windows archive: $ARCHIVE; shards: $RESULT" | tee -a "$GITHUB_STEP_SUMMARY"
-          test "$RESULT" = success
+          # A full code run always selects `platforms (windows-2025)` (same condition as the shards), so it is
+          # judged here and only success passes: a skip is never a default (#697).
+          echo "test-windows archive: $ARCHIVE; shards: $RESULT; platforms: $PLATFORMS" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$RESULT" = success && test "$PLATFORMS" = success
 
   # macOS: four `core` jobs per run (ARC-110 re-weigh note, 2026-10-21). GitHub-hosted macOS runs at most
   # five jobs at once on every plan, so macOS stays coarser than Linux and Windows. (a) checks the lock and
