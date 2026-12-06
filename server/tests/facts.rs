@@ -432,10 +432,13 @@ impl Client {
     /// as PROTOCOL.md §5.2 defines it: an observation computed **before** the dispatch completed — already
     /// queued for this socket when the answer went out — still carries `null`; from the first one computed
     /// after, every frame carries `own`, never less and never another connection's. Read until `own`
-    /// appears (at most `STALE` frames before it), then `AFTER` more. A test that demanded `own` on the
+    /// appears, then `AFTER` more. At most `stale` frames may precede it: the connection's observation queue
+    /// (`HostConfig::observation_backlog`, newest kept) is all that can have been computed before the dispatch
+    /// and not yet sent, since the world thread computes and enqueues a sweep before it takes the next request.
+    /// The frames carry no revision to anchor on here (an ephemeral world's `revision` is null, and the
+    /// answer names none), so the queue's own bound is the exact one. A test that demanded `own` on the
     /// very next frame raced the world thread's sweep under load (#583, run 46653406009, macOS).
-    async fn reaches(&mut self, own: ActionId) {
-        const STALE: usize = 32;
+    async fn reaches(&mut self, own: ActionId, stale: usize) {
         const AFTER: usize = 5;
         let mut before = Vec::new();
         loop {
@@ -451,7 +454,7 @@ impl Client {
             );
             before.push(acted);
             assert!(
-                before.len() <= STALE,
+                before.len() <= stale,
                 "{own:?} never reached this connection's frames: {before:?}"
             );
         }
@@ -505,8 +508,9 @@ async fn acted_through_is_per_connection() {
     );
     let own = first.submit("a1", speak_request(alice, bob, "hello")).await;
     let theirs = other.submit("b1", whisper_request(bob, "mine")).await;
-    first.reaches(own).await;
-    other.reaches(theirs).await;
+    let stale = support::brisk().observation_backlog;
+    first.reaches(own, stale).await;
+    other.reaches(theirs, stale).await;
 
     // The socket drops without leave; the seat is held; a new connection resumes it.
     drop(first);
