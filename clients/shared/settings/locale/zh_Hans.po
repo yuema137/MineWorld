@@ -742,6 +742,12 @@ msgstr "你睡下了，直到早上"
 msgid "action.penalize"
 msgstr "处罚{target}"
 
+msgid "action.vote"
+msgstr "投票"
+
+msgid "action.propose"
+msgstr "提议表决"
+
 msgid "action.pick-up"
 msgstr "捡起{item}"
 
