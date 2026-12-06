@@ -56,9 +56,13 @@ const MIXED_PER_LATENESS: i32 = 0;
 const QUORUM: u64 = 3;
 const DAYS: u64 = 4;
 
-/// The decision list of an arm: every seat `rule` but Bob and Grace, `motivated`; all commuting at the
-/// boundary; one stance on `lateness-fines`.
-fn decisions(base: i32, per_lateness: i32) -> String {
+/// The decision list of an arm: every seat `rule` but Bob, Grace and `motivated`'s, `motivated`; all
+/// commuting at the boundary; one stance on `lateness-fines`.
+fn decisions(base: i32, per_lateness: i32, motivated: &[&str]) -> String {
+    let more: String = motivated
+        .iter()
+        .map(|seat| format!("  - {{ seat: {seat}, model: motivated }}\n"))
+        .collect();
     let stance = format!(
         "governance: {{ stances: [ {{ provision: lateness-fines, base: {base}, \
          per_own_lateness: {per_lateness} }} ] }}"
@@ -67,7 +71,7 @@ fn decisions(base: i32, per_lateness: i32) -> String {
         "models:\n  rule:\n    parameters:\n      commute: {{ mode: at-boundary }}\n      \
          needs: {{ chance_spend_permille: 0, wake_spread_minutes: 180 }}\n      {stance}\n  \
          motivated:\n    parameters:\n      commute: {{ mode: at-boundary }}\n      {stance}\n\
-         default: rule\nassign:\n  - {{ seat: bob, model: motivated }}\n  - {{ seat: grace, model: motivated }}\n"
+         default: rule\nassign:\n  - {{ seat: bob, model: motivated }}\n  - {{ seat: grace, model: motivated }}\n{more}"
     )
 }
 
@@ -103,11 +107,16 @@ struct Arm {
 
 impl Arm {
     fn new(name: &str, base: i32, per_lateness: i32) -> Self {
+        Self::with(name, base, per_lateness, &[])
+    }
+
+    /// An arm with `motivated` seats driven by `motivated` besides Bob and Grace.
+    fn with(name: &str, base: i32, per_lateness: i32, motivated: &[&str]) -> Self {
         let world = variants::governed(GOVERNANCE, EMPLOYMENT, ["governance", "employment"]);
         let scratch = fresh(&format!("gov-decisions-{name}"));
         std::fs::create_dir_all(&scratch).expect("writable");
         let list = scratch.join("decisions.yaml");
-        std::fs::write(&list, decisions(base, per_lateness)).expect("writable");
+        std::fs::write(&list, decisions(base, per_lateness, motivated)).expect("writable");
         Self {
             world,
             _scratch: scratch,
@@ -348,4 +357,66 @@ fn an_undeclared_while_id_and_a_missing_governance_are_refused() {
     let said = headless::stderr(&validated);
     assert!(!validated.status.success(), "refused without governance");
     assert!(said.contains("governance"), "{said}");
+}
+
+/// The id of a fact payload's person (`{ "entity": "…" }` or a bare id).
+fn person_id(value: &Value) -> Option<u64> {
+    let entity = value.get("entity").unwrap_or(value);
+    entity.as_u64().or_else(|| entity.as_str()?.parse().ok())
+}
+
+/// The entity id of the person `key` in the governed world.
+fn id_of(world: &variants::Variant, key: &str) -> u64 {
+    let loaded = mineworld_worldpack::WorldPack::read(&world.path)
+        .expect("reads")
+        .load(mineworld_contracts::WorldTime::EPOCH)
+        .expect("loads");
+    loaded.ids()[&mineworld_contracts::EntityKey::new(key).expect("a key")].raw()
+}
+
+/// R1 (review of #706): residents vote from their own disclosed situation, end to end. With base 1 000
+/// and `per_own_lateness` −1 000, a voter whose own `late-for-shift` was stated before its vote votes no,
+/// and every other voter yes — read per voter from the save's `voted` facts. Felix (shift from 08:00) is
+/// late on day 0 at the boundary commute before the 18:00 ballot; he is a `rule` seat in one run and a
+/// `motivated` seat in the other, so both models read their own `employment.late`.
+#[test]
+fn r1_each_voter_votes_from_its_own_disclosed_lateness() {
+    for (name, motivated) in [
+        ("lateness-rule", &[][..]),
+        ("lateness-motivated", &["felix"][..]),
+    ] {
+        let arm = Arm::with(name, 1_000, -1_000, motivated);
+        let felix = id_of(&arm.world, "felix");
+        let facts = one(&arm, name, 1);
+        let mut late_voters = Vec::new();
+        let mut voters = 0;
+        for vote in facts.iter().filter(|f| f.kind == "voted") {
+            let voter = person_id(&vote.payload["voter"]).expect("a voter");
+            let late = facts.iter().any(|f| {
+                f.kind == "late-for-shift"
+                    && f.id < vote.id
+                    && person_id(&f.payload["employee"]) == Some(voter)
+            });
+            let expected = if late { "no" } else { "yes" };
+            assert_eq!(
+                vote.payload["choice"].as_str(),
+                Some(expected),
+                "{name}: voter #{voter}, late before voting: {late}"
+            );
+            voters += 1;
+            if late {
+                late_voters.push(voter);
+            }
+        }
+        println!("{name}: {voters} voters, late voters {late_voters:?} (felix #{felix})");
+        assert!(voters >= 3, "{name}: quorum of voters");
+        assert!(
+            late_voters.contains(&felix),
+            "{name}: felix, late on day 0, voted no from his own record"
+        );
+        assert!(
+            voters > late_voters.len(),
+            "{name}: on-time voters voted yes"
+        );
+    }
 }

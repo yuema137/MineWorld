@@ -240,3 +240,46 @@ fn no_ballot_means_identical_decisions() {
         assert_eq!(with.decide(&plain), without.decide(&plain));
     }
 }
+
+/// The attribute term reads the rank of my own disclosed level through the one attribute reader
+/// (`Disclosed`), from a `traits` block as the attributes pack discloses it: the same stance votes yes at
+/// `very-high` and no at `very-low` (review of #706, R1).
+#[test]
+fn the_attribute_term_reads_my_disclosed_level() {
+    let stance = policy(
+        r#"{ "stances": [{ "provision": "fines", "base": 500,
+             "attribute": { "id": "core.conscientiousness",
+                            "per_level": [-1000, -500, 0, 500, 1000] } }] }"#,
+    );
+    let with_level = |me: u64, slug: &str, rank: u16| {
+        let traits = record(
+            me,
+            "traits",
+            json!({ "schema": 3, "entries": [{
+                "attribute": "core.conscientiousness", "kind": "level", "label": "Conscientiousness",
+                "facets": ["decision"], "value": { "level": slug, "rank": rank } }] }),
+        );
+        let seen = observation(me, "enact", false, 0);
+        let mine = seen.entity(EntityId::from_raw(me)).expect("me").clone();
+        let mut components = mine.components().to_vec();
+        components.push(traits);
+        Observation::new(EntityId::from_raw(me), WorldTime::from_seconds(NOW))
+            .perceiving(vec![
+                PerceivedEntity::new(EntityId::from_raw(me), EntityType::Person)
+                    .with_components(components),
+            ])
+            .offering(seen.affordances().to_vec())
+    };
+    for me in 1..=10 {
+        let high = choice(
+            &controller(7, stance.clone()),
+            &with_level(me, "very-high", 4),
+        );
+        let low = choice(
+            &controller(7, stance.clone()),
+            &with_level(me, "very-low", 0),
+        );
+        assert_eq!(high.as_deref(), Some("yes"), "rank 4 adds 1 000");
+        assert_eq!(low.as_deref(), Some("no"), "rank 0 subtracts 1 000");
+    }
+}
