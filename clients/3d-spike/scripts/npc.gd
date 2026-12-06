@@ -196,6 +196,11 @@ func _process(delta: float) -> void:
 		body.set_gait(speed)
 	elif pose == Pose.STAND or pose == Pose.LEAN:
 		_t += delta
+		# A person sitting, sitting down or getting up holds the seat's facing (PR S34-f §15 session 14): the drift
+		# below turned a seated body on its seat, by a share that grew with the frame rate (32 deg at 240 frames/s
+		# over a seat's measurement and clips), its shins into the bench's standards and front edge.
+		if body != null and body.is_sitting():
+			return
 		# The Idle clip carries the weight shift now, so all that is left here is
 		# a slow drift in heading -- people standing around do not hold a bearing.
 		rotation.y += sin(_t * 0.35) * 0.0006

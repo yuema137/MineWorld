@@ -278,7 +278,10 @@ not fit it. Rejected for that reason (I-34f-7).
   `JointAngles.clavicle_elevation` per side as `clavicle_zero_deg`, and records every clavicle row (every sitting
   clip, `SitDown.xfade` and a cut seat's `SitIdle.placed`) less that zero. `mwcast/sit_gates.py` and check_cast CC-13
   fail a body or block without the zero. Generic: no body, set or world name; the zero is measured, not typed. The
-  bounds are unchanged.
+  bounds are unchanged. **F1 (operator approved 2026-12-05, I-34f-7 amended):** the sitting libraries' clavicle rest is
+  aligned to the standing library's (`clip_from_bvh.py` `rest_align`, the offset measured from `stand_lib.glb`), so a
+  performer's relaxed stance plays as the standing loop's; the seated rows then read +4.1 / −2.7° at worst (§15
+  session 14).
 
 ### 5.4 Other people (`figures.gd`, C4) — SD-34f-4
 
@@ -398,7 +401,7 @@ frame through `semantic_core`. The expected values come from the real clients, n
 | I-34f-4 | **Generic.** No world, place, key or furnishing name in code or in the tool. Every number comes from world data, the furnishings catalogue, the depiction file or the tolerance file |
 | I-34f-5 | **Seated contact holds at rest.** With the recorded `SitIdle`, G-13 (±20 mm) still holds on every body; the pose sheet's P-4 is re-rendered from the recording and its new numbers are recorded, not tuned |
 | I-34f-6 | **No server change** (I-S34-8). Nothing in `systems/`, `contracts/`, `kernel/`, `server/` changes |
-| I-34f-7 | **Fit, never author** (**amended 2026-11-29**, operator ruling "都按你的推荐", relayed by the coordinator; §15). Every frame of sitting, seated and standing comes from a recorded take. **Fitting may adjust pelvis height, foot placement along the floor, and foot IK; it never authors motion.** Concretely, code may only (a) offset the pelvis vertically to the seat height, (b) scale the take's own root path to the seat's depth, (c) keep planted feet on the floor with `DEP-144`'s IK, and (d) move a planted foot's IK target forward along the floor by the distance computed from the seat fit and the body's own leg geometry (§5.2 item 4). No bone rotation is keyed, searched or solved in code beyond `DEP-144`'s IK. `_sit_clip()` is deleted. (Before the amendment: "Code may only (a) …, (b) …, and (c) …".) |
+| I-34f-7 | **Fit, never author** (**amended 2026-11-29**, operator ruling "都按你的推荐", relayed by the coordinator; §15). Every frame of sitting, seated and standing comes from a recorded take. **Fitting may adjust pelvis height, foot placement along the floor, and foot IK; it never authors motion.** Concretely, code may only (a) offset the pelvis vertically to the seat height, (b) scale the take's own root path to the seat's depth, (c) keep planted feet on the floor with `DEP-144`'s IK, and (d) move a planted foot's IK target forward along the floor by the distance computed from the seat fit and the body's own leg geometry (§5.2 item 4). No bone rotation is keyed, searched or solved in code beyond `DEP-144`'s IK. `_sit_clip()` is deleted. (Before the amendment: "Code may only (a) …, (b) …, and (c) …".) **Amended 2026-12-05 (operator approved 2026-12-05): the clip builder may align a take's rest to the standing library's measured rest for bones where the two rests disagree (the clavicles); no motion is authored.** (Applied as F1 of §15 session 13: `clip_from_bvh.py`'s `rest_align`, §15 session 14.) |
 | I-34f-8 | **Anatomically possible.** Every frame of every sitting clip, on every body, after the fit, lies inside the cited joint ranges (§5.3) |
 | I-34f-9 | **Licence travels with the clip.** CMU's notice and acknowledgement, the takes and the changes ship beside `sit_lib.glb`; the clip is not relicensed beyond what the operator rules in the `DEP-` record |
 
@@ -2743,3 +2746,67 @@ report if the fix needs an invariant change; (3) then re-record, check_cast, pla
 GLBs and sidecars, reimport, re-run `clav_side.gd` (expect (i) ≈ (ii) ≈ ±1.7 deg), then decision 3: the 22-body gate
 `--zones --write`, check_cast and `--self-test`, plants +10 (red) and a depression past −5.3 (red), sweeps 1-5,
 gdparse, the street export, items 1-3 and 5 (`_scratch/s34f/s12/run_s14.sh`), push; then "READY FOR ITEM-4 RUN".
+
+
+**2026-12-05 (session 14): F1 applied (operator approved 2026-12-05); the gate-versus-world discrepancy found and fixed
+at its cause.** Owner: Claude (Opus 5.5), resuming on `f8d76047`. Logs and scripts: `mineworld-worktrees/_scratch/s34f/s14/`.
+
+- **Operator ruling, as relayed by the coordinator: "operator approved 2026-12-05"** — shoulder F1, with the I-34f-7
+  amendment, now in the invariant's text (§6): "Amended 2026-12-05 (operator approved 2026-12-05): the clip builder may
+  align a take's rest to the standing library's measured rest for bones where the two rests disagree (the clavicles);
+  no motion is authored." The clavicle zero is no longer parked.
+- [x] **F1 implemented** (`clip_from_bvh.py` `rest_align`; both sit specs name `stand_lib.glb`). The builder imports the
+  standing library, plays its `Stand` action (frames 0..316) and measures, by the client's own clavicle measure
+  (`JointAngles.clavicle_elevation`: Shoulder → UpperArm against Chest → Neck), how far its rest holds each clavicle
+  above the loop's mean: **L +9.585 / R +7.690 deg** (`rebuild/chair.1.log`; the body's own loop read −9.72 / −7.88 in
+  session 13). In the `rest_frame` rest, each clavicle and the arm it carries turn rigidly about the clavicle joint by
+  that angle (chair L +12.994 → +22.579, R +10.956 → +18.646; stool L +14.966 → +24.551, R +29.576 → +37.266 deg); the
+  motion is baked in world space as before. No number typed. `stand_lib.glb` rebuilt **byte-equal**; both sit GLBs
+  rebuilt twice **byte-equal to each other** (reproducible) and equal to the committed ones; the sidecars unchanged.
+  LICENSE.cmu-mocap.txt's "changes made" and HUMANOID_PROFILE.md say what changed. ruff: no new finding (the two SIM115
+  are pre-existing).
+- [x] **Baseline reads the real loop, plant reads +10** (`side.log`, `plant.log`; `clav_side.gd`, the loop started as
+  the gate starts it): standing loop vera L −9.72 / R −7.88, hana −9.73 / −7.89 (not 0.0); seated − standing now
+  **vera chair +1.71 / −1.51, hana stool +3.17 / −1.81, hana placed +2.84 / −1.56 deg** (session 13: +11.37 / +6.23,
+  +10.86 / +6.76); a planted +10 deg shrug moves every left reading by exactly +10.00, the right unchanged.
+- [x] **22 bodies, both sets, every frame** (`c2/g22.log`, recorded with `--zones --write`): **PASS**, 19 pass, 25 cut,
+  0 miss; clavicle rows **−2.3 … +3.4 deg** inside −5.3 / +6 (`clav_range.py`); every body's zero read from its loop
+  (L −9.75…−9.72, R −7.89…−7.58). Sweeps 1-5 **PASS** (57/9, 50/16, 59/7, 59/7, 56/10 pass/cut, 0 miss; clavicle worst
+  +4.1 / −2.7 in sweep 2). Plants on vera-lindgren: +10 shrug **FAIL as required** ("SitIdle frame 7:
+  left_clavicle_elevation +11.8 outside −5.3..6.0"), −10 depression **FAIL as required** (−8.2); plants are run-time
+  flags, nothing to revert. check_cast **PASS** (22 looks), `--self-test` **PASS (53)**. gdparse **PASS (162)**.
+- [x] **Stills** (shadowed, normal render cost, Social Café street-bench-north.2's review camera):
+  `mineworld-worktrees/_evidence/s34f-shoulders-f1/{vera-lindgren,hana-sato,elin-berg}{,-side}.png`. vera-lindgren
+  animates there; hana-sato and elin-berg are `cut` at 0.4475 m (legs reach no floor from the set) and show the
+  placed loop.
+- [x] **The gate-versus-world discrepancy (hugo-marchetti, alba-ferreira) — found with tools.** `world_clip.gd` runs the
+  world's item-4 path headless: the world's bench builder (`streetscape.gd` `_seating_and_bins`), a LAYER_WORLD floor
+  at the walk height, the review camera, `NPC.make_body` from the cast manifest, item 3's placed sit first, then
+  `SliceClipContact.judge` exactly as `_clip_rows` calls it (`frame_pre_draw` emitted once per frame). Geometry, seat
+  set, fit, IK floor, camera distance and take were the same as the gate's (traced; the grounded hips-over-seat
+  0.2227 vs 0.2231 m at 30 and 240 frames/s). **What differed was the frame rate:** at 30 and 60 frames/s nothing
+  clipped; faster (the world's undrawn frames run at ~140/s), it did: alba-ferreira's LeftLowerLeg 23.3 mm (120/s)
+  and 25.0 mm (uncapped) into the mid standard at the end of `StandUp` (world: 21.4 mm, frame 53); hugo-marchetti's
+  25.0 mm into a standard and 17.0 mm into the seat's front edge at 240/s (world: 11.4 and 8.7 mm). Which body and how
+  deep varies with the rate, as a per-frame drift would. A per-frame trace showed the whole body turned
+  **~32 deg** about the vertical at 240 frames/s. Cause: `NPC._process`'s standing heading drift,
+  `rotation.y += sin(_t * 0.35) * 0.0006` **per frame**, also ran while the person sat (an `NPC` drawn by
+  `SliceFigures` and the seat probe is `Pose.STAND` throughout), so a seated person turned on the seat by an amount
+  that grows with the frame rate. The gate built bodies with `Human.build_character` directly (no `NPC`), so it never
+  turned.
+- [x] **Fix at the cause** (`npc.gd`): a person sitting, sitting down or getting up (`Human.is_sitting()`) holds the
+  seat's facing; the drift acts only standing. After it, the headless world path at 30 / 60 / 240 / uncapped
+  frames/s, street-bench-north.1 and south.1: **0.0 mm** for both bodies (`wcall.out`). Planted mutation: the drift
+  restored = the runs above (25.0 mm), red. No bound changed, no generator or fit change needed for these two findings.
+- [x] **One measurement path** (`sit_gates.gd`): bodies built as the client draws a person (`NPC.make_body`, seeded by
+  id; the reference body by `NPC.make` at `Human.CANONICAL_HEIGHT`, as before), every placement through `_home()`, and
+  the zones measured in the seat's frame from the pelvis point (`_seat_xf`, as the world's clip gate measures), so a
+  body turning on the seat widens the measured zones. Records re-written (`c2`): 22 manifests, `cast/index.json`,
+  `sit_zones.json`; the street art re-exported from them (`social-cafe-street.glb`; the back's setback 0.0836 →
+  0.0837 m from the trunk zone the clavicle change moved; standards and seat front unchanged).
+- Noted, not changed (outside this PR): the standing drift is still per frame, not per second (its rate depends on the
+  frame rate while standing); the reference body is measured at `CANONICAL_HEIGHT` (1.767 m) while `SliceFigures`
+  draws it at 1.72 m.
+- [x] `uv run --locked pytest tools/character_pipeline`: **254 passed**.
+- Not run yet in this entry: `--sit-points` items 1-3 and 5 on the three worlds and the variant (next). No item-4 run.
+  No server, contract, System or `clients/shared/sitting/` change. Remote CI: not consulted.

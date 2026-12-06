@@ -309,22 +309,26 @@
     "measured_by": "tools/character_pipeline/cast.py ground (stand_gates.gd on every Stand frame, Godot 4.7.2-stable (official))"
   },
   "sit_gates": {
+    "clavicle_zero_deg": {
+      "left": -9.74,
+      "right": -7.89
+    },
     "seats": [
       {
         "clips": {
           "SitIdle.placed": {
             "frames": 41,
             "left_clavicle_elevation": [
-              -9.8,
+              0.0,
               0,
-              1.4,
-              26
+              3.4,
+              19
             ],
             "right_clavicle_elevation": [
-              -7.8,
-              0,
-              -1.0,
-              38
+              -2.0,
+              26,
+              0.1,
+              0
             ]
           }
         },
@@ -347,16 +351,16 @@
           "SitIdle.placed": {
             "frames": 41,
             "left_clavicle_elevation": [
-              -9.6,
+              0.1,
               0,
-              1.4,
-              26
+              3.4,
+              19
             ],
             "right_clavicle_elevation": [
-              -7.5,
-              0,
-              -1.0,
-              38
+              -2.0,
+              26,
+              0.3,
+              0
             ]
           }
         },
@@ -401,7 +405,7 @@
         80.0
       ],
       "clavicle_elevation": [
-        -10.0,
+        -5.3,
         6.0
       ]
     },

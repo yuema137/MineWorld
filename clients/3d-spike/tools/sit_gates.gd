@@ -11,6 +11,8 @@
 ## - the shoulder girdle's clavicle elevation, from the body's own standing loop (`_standing_clavicles`, recorded per
 ##   body as `clavicle_zero_deg`), the relaxed standing rest the cited bounds are measured from.
 ##
+## Each body is built as the client draws a person (`NPC.make_body`, `_build_body`), and the zones are measured in the
+## seat's frame from the pelvis point (`_seat_xf`), as the world's clip gate measures (PR S34-f §15 session 14).
 ## The angles are `JointAngles`' (`scripts/joint_angles.gd`), the client's own reading. A seat where the played clips
 ## would bend the body's hip past the cited range (`Human.seat_cut`) is not sat on here: the row says `cut` with the
 ## measured flexion.
@@ -115,7 +117,7 @@ func _run() -> void:
 		if not check.is_empty():
 			bodies[-1]["zone_check"] = check
 		print("sit_gates: %s %s" % [entry["id"], JSON.stringify(rows)])
-		_h.queue_free()
+		_npc.queue_free()
 		await _frames_n(2)
 	var report := {"format": 1, "godot": Engine.get_version_info()["string"], "fps": FPS,
 		"ik": Human.foot_grounding, "plants": {"knee_deg": float(_args.get("plant-knee", 0.0)),
@@ -143,18 +145,37 @@ func _floor() -> void:
 	_stage.add_child(body)
 
 
+## The body, built as the client draws a person (PR S34-f §15 session 14, one path with the world): an `NPC` from
+## `NPC.make_body` (`SliceFigures._build`, `SliceProbeSeat`), seeded by the body's id as they seed it, so whatever the
+## person node does round the body while it sits is measured here too. The reference body keeps the gate's stature
+## (`Human.CANONICAL_HEIGHT`), as before; a cast body is built at its own.
+var _npc: NPC
+## The seat's frame: the person node's transform when the seat began. The zones are measured in it, from the pelvis
+## point, so a body that turned on the seat is seen turned (the world's clip gate measures from the fixed point too).
+var _seat_xf := Transform3D.IDENTITY
+
+
 func _build_body(entry: Dictionary) -> Human:
-	var h: Human
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(String(entry["id"]))
 	if entry.get("reference", false):
-		h = Human.build(Human.CANONICAL_HEIGHT, Color(0.86, 0.70, 0.60), Color(0.30, 0.20, 0.13),
-			Color(0.55, 0.20, 0.18), Color(0.22, 0.27, 0.38), Color(0.14, 0.13, 0.12),
-			Color(0.36, 0.38, 0.33, 1.0), Color(0.24, 0.25, 0.21, 1.0), Human.Body.REFERENCE)
+		_npc = NPC.make(rng, NPC.Pose.STAND, Human.CANONICAL_HEIGHT, true)
 	else:
 		var m: Variant = JSON.parse_string(FileAccess.get_file_as_string(String(entry["manifest"])))
-		h = Human.build_character(m)
+		_npc = NPC.make_body(rng, NPC.Pose.STAND, 0.0, {"kind": "cast", "manifest": m})
+	var h := _npc.body
 	h.blink_hold = 0.0
-	_stage.add_child(h)
+	_stage.add_child(_npc)
 	return h
+
+
+## The person back on the stage's origin, facing +z, the body on its node: where every seat, loop and placement
+## starts; the seat's frame is taken there.
+func _home() -> void:
+	_npc.global_transform = Transform3D.IDENTITY
+	_h.position = Vector3.ZERO
+	_h.rotation = Vector3.ZERO
+	_seat_xf = _npc.global_transform
 
 
 ## One seat: sit down, the seated loop once, get up; returns { height_m, depth_m, set, seat_flexion_deg, clips: { clip
@@ -164,8 +185,7 @@ func _build_body(entry: Dictionary) -> Human:
 ## game takes it in one frame and plays no clip through it, so no clip is measured here; the row says `cut` with the
 ## measured flexion, and `mwcast/sit_gates.py` counts it neither as a pass nor as a miss.
 func _sit_once(height: float, depth: float) -> Dictionary:
-	_h.global_position = Vector3.ZERO
-	_h.rotation = Vector3.ZERO
+	_home()
 	await _h.premeasure([height])
 	# the body's reach on each set (`Human.seat_reach`, D-s4-1): which set the seat takes, and whether the legs reach
 	var reach := {}
@@ -187,8 +207,7 @@ func _sit_once(height: float, depth: float) -> Dictionary:
 		print("sit_gates: CUT seat %.3f m: the played clips bend the hip to %.1f deg" % [height, flex])
 		return {"height_m": height, "depth_m": depth, "cut": true, "seat_flexion_deg": flex, "reach_m": reach,
 			"set": chosen, "sets_by_take": order, "clips": await _placed(height)}
-	_h.global_position = Vector3.ZERO
-	_h.rotation = Vector3.ZERO
+	_home()
 	await _frames_n(10)
 	_height = height
 	_worst = {}
@@ -230,8 +249,7 @@ const PLACED := "SitIdle.placed"
 
 
 func _placed(height: float) -> Dictionary:
-	_h.global_position = Vector3.ZERO
-	_h.rotation = Vector3.ZERO
+	_home()
 	_worst = {}
 	await _h.sit_on(height, false)
 	_begin(PLACED)
@@ -248,8 +266,7 @@ func _placed(height: float) -> Dictionary:
 ## loop holds the clavicles 9.7 / 7.9 deg below it). So the zero is the mean of `JointAngles.clavicle_elevation` over
 ## one whole loop of this body's own `Stand` clip, after every modifier, the loop started as the game starts it.
 func _standing_clavicles() -> Dictionary:
-	_h.global_position = Vector3.ZERO
-	_h.rotation = Vector3.ZERO
+	_home()
 	_h._tree.active = true
 	_h._play("move", true)
 	await _frames_n(30)
@@ -424,10 +441,11 @@ func _zone_points() -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	var sk := _h.skeleton
 	var skg := sk.global_transform
-	var basis := _h.global_transform.basis
+	# the seat's frame (`_seat_xf`), not the body's own: a body that turned on the seat reaches where it turned to
+	var basis := _seat_xf.basis
 	var side_axis := basis.x.normalized()
 	var fwd := basis.z.normalized()
-	var o := _h.global_position
+	var o := _seat_xf.origin
 	var poses := {}
 	for pick: Dictionary in _zone_picks():
 		var s: Dictionary = pick["s"]
@@ -498,8 +516,8 @@ func _keep_zones() -> void:
 		_keep("trunk_back_mm", back * 1000.0)
 	var hips := _h.skeleton.find_bone("Hips")
 	if hips >= 0:
-		var hp := _h.skeleton.global_transform * _h.skeleton.get_bone_global_pose(hips).origin - _h.global_position
-		_keep("hips_lateral_mm", hp.dot(_h.global_transform.basis.x.normalized()) * 1000.0)
+		var hp := _h.skeleton.global_transform * _h.skeleton.get_bone_global_pose(hips).origin - _seat_xf.origin
+		_keep("hips_lateral_mm", hp.dot(_seat_xf.basis.x.normalized()) * 1000.0)
 
 
 ## `--zones-check` (coordinator decision 2026-11-30, D-s4-2 (a)): the zone measure is checked, on every body, on poses
@@ -554,8 +572,9 @@ func _check_now() -> void:
 
 func _skin_err() -> Dictionary:
 	var pts := _zone_points()
-	var o := _h.global_position
-	var basis := _h.global_transform.basis
+	# the frame `_zone_points` measures in
+	var o := _seat_xf.origin
+	var basis := _seat_xf.basis
 	var worst := 0.0
 	var n := 0
 	var baked := {}
@@ -594,12 +613,13 @@ func _extents() -> Dictionary:
 	var bone := {"arm_left": 0.0, "arm_right": 0.0, "leg_left": 0.0, "leg_right": 0.0}
 	var which := {}
 	var sk := _h.skeleton
-	var side_axis := _h.global_transform.basis.x.normalized()
+	# the frame `_zone_points` measures the skin in
+	var side_axis := _seat_xf.basis.x.normalized()
 	for b in sk.get_bone_count():
 		var k := _zone_kind(sk.get_bone_name(b))
 		if k == "" or k == "trunk":
 			continue
-		var p := sk.global_transform * sk.get_bone_global_pose(b).origin - _h.global_position
+		var p := sk.global_transform * sk.get_bone_global_pose(b).origin - _seat_xf.origin
 		var lat := p.dot(side_axis)
 		var key := k + ("_left" if lat > 0.0 else "_right")
 		if absf(lat) > bone[key]:
