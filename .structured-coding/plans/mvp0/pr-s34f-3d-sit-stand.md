@@ -594,7 +594,7 @@ defect recorded, §15 session 7); Lakeside re-run **PASS**.
   README's E row; ARC-147 note 2026-11-30).
 - [x] Validation: doc scripts PASS. Session 8: `check_decision_ids.py --write-index` (271 ids, index current),
   `check_doc_headings.py` PASS.
-- [ ] Review: no spec text contradicts step §8; the README stays short. Self-review done; independent review pending.
+- [x] Review: no spec text contradicts step §8; the README stays short. Self-review done; independent review pending. **Ticked 2026-12-06: red team `_reviews/608-20261206-final.md` C9, FAIL until R3, then PASS-WITH-NITS; R3 and both nits fixed (§15 session 14); step §8.3's superseded parts go to the backward update (§12 note).**
 
 ## 11. Decisions proposed
 
@@ -622,6 +622,11 @@ Merge boundary:         the coordinator merges; never this session
 Escalate:               any server or contract change; any change to S34-e's shared files; a bound in code
 Post-merge sync owner:  this session owns this file's ledger; the primary session owns step-34 and overall
 ```
+
+**Post-merge backward update (recorded 2026-12-06, coordinator):** step §8.3's procedural sit/stand transitions and
+its fixed 0.250 m pelvis are superseded by this PR (recorded clips fitted per §5.2, the pelvis point from the
+depiction; this file's line 52 and §1's pelvis row). The step-34 document must be corrected in the backward update
+after merge; the primary session owns it.
 
 ## 13. Risks
 
@@ -3065,6 +3070,17 @@ at its cause.** Owner: Claude (Opus 5.5), resuming on `f8d76047`. Logs and scrip
     `_on_settled`'s going-node fallback removed (`mut_offset.py`, restored after, `git diff` clean) it **FAILS**,
     "the pelvis jumped 0.468 m between the last sitting and the first standing frame (bound 0.020 m)" (`s14/n1/`).
     gdparse PASS (164).
+  - [x] **C9 (red team R3, coordinator ruling): the docs made to match the code** (docs only, no gate re-run).
+    Decision under CLAUDE.md §2.1(4): the code is right and the spec was stale. PRESENTATION.md §10 described
+    `sit_point_depictions.py` as taking "the furnishing on each point's facing line: its key, the signed offset, the
+    catalogue's seat height, else the 0.45 m bench default"; the tool measures the drawn place art with rays inside the
+    gate's window, takes the first run within G-13's band, reads no catalogue, has no default and reports `NO SEAT`
+    (its docstring, session 3). §10 now says so. ACCEPTANCE's VIS-POSTURE limitations: the stale "still finds a calf …
+    so it is not in CI yet" replaced (item 4 passes on all five targets at 60 and 240; not in CI only pending seat3d);
+    the seat set stated per body (at 0.45 m elin-berg and greta-novak take the stool set, hana-sato the chair set, none
+    reaching the floor from it) and the 0.689 m seat cut for all 22 bodies. Nits: ARC-147 gains a dated line that
+    D-s6-1 was ruled; "a resident" replaced by "a Person the world runs" (CORE_CONCEPTS' term). The two doc-check gaps
+    are filed as one issue, #705. C9 Review ticked.
   - [x] **Issue #704** (S36): `uv run --locked python tools/character_pipeline/cast.py ground --out <dir>` (no
     `--write`) differs from the recorded CC-9/CC-10 blocks in 2052 places besides the hash, every body's `arms` empty.
   - [x] **Clip matrix @240 on this working tree** (R1, R2's reading of `seat.contact` = 20 mm): Social Café, Market

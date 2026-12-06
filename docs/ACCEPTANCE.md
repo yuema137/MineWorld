@@ -199,20 +199,22 @@ Run each with `./mineworld-slice --world=<world>` (the 3D client against a hoste
    getting-up clip plays and you walk.
 2. **E to stand.** Sit again, press E: you stand up.
 3. **A far seat.** Look at a bench across the street and press E: you walk there by the world's route and sit.
-4. **A taken seat.** With another person seated (a second client, or a resident), press E on their place: the HUD
+4. **A taken seat.** With another person seated (a second client, or a Person the world runs), press E on their place: the HUD
    says "Sit down: the world said no — that seat is taken" and nothing else is sent.
-5. **Watching someone.** Stay on the street while a resident or a second client sits on a bench: they walk to it,
+5. **Watching someone.** Stay on the street while a Person the world runs or a second client sits on a bench: they walk to it,
    turn, sit down and later get up and walk on.
 6. **Lakeside.** On the pier, a seated person is drawn seated on the pier bench.
 
 Known limitations, by decision: the café's chairs and stools are taken in one frame (`cut`) until S34-f2 adds the
 pull-out-and-tuck-in motion (Q-S34f-1, D-s6-2); a short body on a bench its legs do not reach from, or a body whose
-hip the clips would bend past AAOS's 120°, is also placed in one frame -- short bodies are cut on low seats: a 0.45 m
-bench takes the chair set (SD-34f-2's rule, restored 2026-12-01), and elin-berg, greta-novak and hana-sato do not
-reach the floor from it; the server still offers such seats (it knows
-no bodies) — S34-g; the no-clipping gate over the clips (`--sit-points` item 4, D-s6-1's strict reading) still
-finds a calf on a seat's front edge (one body, the first seated frames) and lower legs against a street bench's
-standard at the end of standing up, so it is not in CI yet.
+hip the clips would bend past AAOS's 120°, is also placed in one frame. The set a seat takes is chosen per body,
+from the body's own reach on each take (SD-34f-2's rule, restored 2026-12-01): on a 0.45 m seat elin-berg and
+greta-novak take the stool set and hana-sato the chair set, and none of the three reaches the floor from the set it
+takes, so all three are placed in one frame there; the 0.689 m seat is cut for all 22 bodies, none reaching the floor
+from the stool set there. The server still offers such seats (it knows no bodies) — S34-g. The no-clipping gate over
+the clips (`--sit-points` item 4, D-s6-1's strict reading) passes on Social Café, Market Town, Lakeside and the
+generated variant's two seeds at 60 and 240 frames/s (PR S34-f §15 session 14); it is not in CI yet only because
+the seat3d CI job (after #697) is pending.
 
 Everything needed to make those runnable and technically correct is handled autonomously **before**
 the operator is asked.
