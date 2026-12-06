@@ -1,0 +1,2 @@
+Evidence of a live-gate run (design pr-playable-dialogue-memory.md §11.16).
+The cassettes are per phase and NOT replay fixtures: no test reads them.

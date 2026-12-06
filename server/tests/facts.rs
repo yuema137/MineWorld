@@ -428,6 +428,43 @@ impl Client {
         }
     }
 
+    /// After this connection's request `own` was answered, its observation frames carry `acted_through`
+    /// as PROTOCOL.md §5.2 defines it: an observation computed **before** the dispatch completed — already
+    /// queued for this socket when the answer went out — still carries `null`; from the first one computed
+    /// after, every frame carries `own`, never less and never another connection's. Read until `own`
+    /// appears, then `AFTER` more. At most `stale` frames may precede it: the connection's observation queue
+    /// (`HostConfig::observation_backlog`, newest kept) is all that can have been computed before the dispatch
+    /// and not yet sent, since the world thread computes and enqueues a sweep before it takes the next request.
+    /// The frames carry no revision to anchor on here (an ephemeral world's `revision` is null, and the
+    /// answer names none), so the queue's own bound is the exact one. A test that demanded `own` on the
+    /// very next frame raced the world thread's sweep under load (#583, run 46653406009, macOS).
+    async fn reaches(&mut self, own: ActionId, stale: usize) {
+        const AFTER: usize = 5;
+        let mut before = Vec::new();
+        loop {
+            let [acted] = self.acted(1).await[..] else {
+                unreachable!("one frame asked for")
+            };
+            if acted == Some(own) {
+                break;
+            }
+            assert_eq!(
+                acted, None,
+                "before {own:?}: null (computed before the dispatch), never another's: {before:?}"
+            );
+            before.push(acted);
+            assert!(
+                before.len() <= stale,
+                "{own:?} never reached this connection's frames: {before:?}"
+            );
+        }
+        let after = self.acted(AFTER).await;
+        assert!(
+            after.iter().all(|acted| *acted == Some(own)),
+            "once {own:?}, never less, never another's: {after:?}"
+        );
+    }
+
     /// The `acted_through` of the next `count` observation frames.
     async fn acted(&mut self, count: usize) -> Vec<Option<ActionId>> {
         let mut seen = Vec::new();
@@ -452,8 +489,9 @@ fn observer_of(welcome: &ServerFrame) -> (EntityId, String) {
     }
 }
 
-/// CA-7: `acted_through` is null before the first submit; after one answered `a`, the next
-/// observation carries `a` and none later carries less; another connection's requests never show;
+/// CA-7: `acted_through` is null before the first submit; after one answered `a`, the first observation
+/// computed after its dispatch carries `a` (one already queued may still carry null, PROTOCOL.md §5.2) and
+/// none later carries less; another connection's requests never show;
 /// a new connection on the seat — a resume — starts at null.
 #[tokio::test]
 async fn acted_through_is_per_connection() {
@@ -470,23 +508,9 @@ async fn acted_through_is_per_connection() {
     );
     let own = first.submit("a1", speak_request(alice, bob, "hello")).await;
     let theirs = other.submit("b1", whisper_request(bob, "mine")).await;
-    let seen = first.acted(5).await;
-    assert_eq!(
-        seen[0],
-        Some(own),
-        "the first frame after the answer carries it"
-    );
-    assert!(
-        seen.iter().all(|acted| *acted == Some(own)),
-        "never less, never theirs: {seen:?}"
-    );
-    assert!(
-        other
-            .acted(5)
-            .await
-            .iter()
-            .all(|acted| *acted == Some(theirs))
-    );
+    let stale = support::brisk().observation_backlog;
+    first.reaches(own, stale).await;
+    other.reaches(theirs, stale).await;
 
     // The socket drops without leave; the seat is held; a new connection resumes it.
     drop(first);
