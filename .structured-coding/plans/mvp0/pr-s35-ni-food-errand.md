@@ -293,3 +293,144 @@ every `motivated` shift present in both towns (fixes the base's late too); Commu
 12.3 / 10.8 h; but the wanderer still eats on only 2 / 12 / 4 days (longest famished 688 / 441 / 632 h). AC-Ni-1
 still FAIL. It needs a ruling and more work; it is a change to §2's option semantics (a hold rule and a threshold),
 so it is not applied.
+
+---
+
+## 9. PROPOSED revision r3 — proposed, NOT frozen (drafted 2026-12-05 for the operator's ruling)
+
+> Status: **proposal**. Nothing here is frozen or implemented on this branch. The branch still carries r2 (§2) as
+> frozen. Prototype diffs are kept outside the repository in `/Users/yuema137/mineworld-worktrees/_evidence/ni-errand/`
+> (`prototype-R-Ni-1.diff`, `prototype-r3c.diff`; intermediate `prototype-r3.diff`, `prototype-r3b.diff`).
+
+### 9.1 Diagnoses (from traces)
+
+**(a) The wanderer under R-Ni-1 is stranded by movement, not pulled away and not short of food (F-Ni-3).**
+- On his way to the café at 13:01 he gives way to Dev on the street. He ends at street `(1350, 2300)`: 30 mm from a
+  café terrace table's solid (y ≤ 2 020) and 11 mm from a 213 mm bollard (y ≥ 2 561).
+- His walk then ends `no-route`, and every later `walk-to` is refused `no-route` ("no way leads there inside the
+  place") for the rest of the run: 1 169–2 528 refusals per 30-day run. He never moves, sleeps or eats again.
+- The point is the same in every seed. The day differs: day 2 / 12 / 4 under R-Ni-1 and day 10 / 5 / 6 under r3c,
+  which is exactly his "days eaten".
+- `bodies` says a give-way lands only where a route can start (`ARC-330`, bodies v10, `route.rs` `Starts`). Here
+  movement's in-place wayfinder disagrees with that test.
+- The base never puts anybody there at that moment. N-i's errands route Dev and others past the café terrace at
+  lunch, so N-i exposes the defect.
+- This is a `bodies`/`movement` defect outside the controllers. It needs its own issue and fix. No controller rule
+  can make AC-Ni-1 pass for him while it stands.
+- Repro: all `motivated`, seed 1, R-Ni-1 build, day 2 13:01, entity 21. Traces are in `_evidence/ni-errand/diag3/`
+  and `diag6/`.
+
+**(b) F-Ni-2: the late shift comes from the agenda walk after the errand.** The errand's own fit held.
+- Felix, `rule`, seed 42, day 17:
+  - 06:45: from his one-door home, the row 7 fallback now sends him straight to the café, where the dead-end row
+    used to send him to the street.
+  - 07:00: he buys. 07:15: he eats.
+  - 07:30: the 08:00 store shift is not yet due from the café, which is close to the store. So the agenda band
+    sends him **home**, a non-punctual part. He arrives at 07:41.
+  - 07:45: from home the commute is due with exactly its lead. Dev blocks him in the apartments doorway (two
+    give-ways, three stopped-shorts), and he arrives 215 s late.
+- The walk home was never judged against the punctual part.
+- A second defect of the same kind showed up in Commute Town (all `motivated`, prototype r3b). There, `errand_fits` is
+  silent at the punctual part's own place: `pending()` is `None` there, so `due` is `None`.
+  - Ana, early at the mill for 13:00, walked to the bakery and back twice and was 12.5 min late.
+  - The `rule` band is protected by `waiting` (D-Nc2-5); `motivated` is not.
+- So the fit must count the whole round trip plus the purchase, from wherever the person stands.
+
+**(c) Why `Agenda` outranks food in `motivated` (F-Ni-1).**
+- ARC-286 §2 puts eating before the agenda for the in-process models. `rule` implements that as a hard rung: the
+  fetch band runs before the agenda band.
+- `motivated` scores both. `Agenda` is `base.agenda` 900 × `lateness` (≥ 600), so at least 540. An `eat` offer is at
+  most `base.eat` 500.
+- So in `motivated` a habit always outranks food away from the agenda place, contrary to ARC-286's precedence.
+
+### 9.2 Proposed rules (r3)
+
+The operator's principle: *a person's itinerary is not nailed down; it is decided by needs; obligations come from
+relations and institutions.*
+
+1. **An obligation keeps priority, and every walk must fit before it.**
+   - A punctual part (a shift; `commute::next_part`) is an obligation.
+   - `commute::errand_fits(to)` becomes a round-trip test that holds wherever the person stands, including at the
+     part's own place:
+     ```text
+     fits(to) ⇔ mode = at-boundary ∨ no punctual next part ahead
+               ∨ now + 2·pace + 2·lead(way to `to`) + lead_here ≤ next.from
+     lead_here = 0 at next.place, else lead(way to next.place)
+     ```
+     `2·pace` covers the consult that buys and the consult that sets out. `lead` already carries slack and margin.
+   - In both models, a walk to the agenda's place while a punctual next part is pending elsewhere must also
+     `errand_fits`. Otherwise the person sets out for the obligation instead (fixes F-Ni-2).
+2. **A need at or above the fetch line outranks a habit, but not an obligation.**
+   - Applies to a person whose hunger is ≥ `fetch_from` (the line at which `rule` goes for food: default 600, about
+     800 kcal in Market Town) and who holds nothing nourishing.
+   - When food is reachable (an available food offer here, or an errand that fits), `motivated` does not offer
+     `Agenda` while the part in force is not an obligation. "Not an obligation" means the agenda's place is not the
+     workplace of the disclosed shift.
+   - This is ARC-286's precedence "eat before the agenda", made structural in `motivated` as it is in `rule`.
+   - The errand itself is offered only at or above the same line. Below it the person stays on their day.
+3. **At a food source with a pressing need, the person stays until they have bought or the offer is gone.**
+   - This falls out of rule 2: there is no `Agenda` pull while food is offered here.
+   - R-Ni-1's explicit hold (`at_agenda = true`) is **dropped**. It also enabled `sit` / `stay-seated` (base
+     1 000). In r3's first prototype Dev sat down in the café at 20:42 and stayed seated for 29 days without buying.
+4. **When the food is gone, the agenda returns.**
+   - If no food is offered here and no errand fits (closed shops list nothing), `Agenda` is offered again.
+   - Without this, r3's first prototype kept hungry people out at night and AC-Nc3-1's sleep fell to 6.58 h.
+5. Unchanged from r2:
+   - `nearest_food`, ranking, the `rule` row 7 fallback, `Errand`'s score (`base.eat` × hunger × eating hour);
+   - no new weight, no contract or kernel change, I-Nc-1.
+
+New parameters: none. `fetch_from` is `rule`'s existing needs-policy default, read by `motivated` from
+`NeedsPolicy::default()` in the prototype. A world-overridable `motivated` copy would be a follow-up question.
+
+Rule 1 changes `rule` too: the round-trip fit and the agenda-walk fit. `fetch_tests::an_errand_fits_only_while_the_commute_stays_ahead_of_it`
+pins the old window and would be rewritten.
+
+### 9.3 Evaluation — 30 days × seeds 1 / 7 / 42, both towns (local macOS, prototype builds)
+
+"Base" is r2's head with the errand disabled in both models. Lateness counts `late-for-shift` facts over 90 (Market
+Town) or 120 (Commute Town) shifts per run.
+
+| Measure | Base | r2 (frozen) | R-Ni-1 | r3 (`prototype-r3c`) |
+| --- | --- | --- | --- | --- |
+| MT `motivated` longest famished (h) | 704.4 / 704.4 / 704.4 | 700.0 / 700.0 / 683.9 | 688.0 / 440.7 / 631.9 | 485.9 / 591.9 / 587.1 (wanderer only, F-Ni-3) |
+| MT `motivated` days eaten: Dev | 0 / 0 / 0 | 8 / 8 / 10 | 30 / 30 / 30 | 30 / 30 / 30 |
+| MT `motivated` days eaten: wanderer | 30 / 30 / 30 | 1 / 1 / 2 | 2 / 12 / 4 | 10 / 6 / 6 (stranded, F-Ni-3) |
+| MT `motivated` days eaten: everyone else | 29–30 | 29–30 | 29–30 | 30 |
+| MT `motivated` meals/person/day | 4.46 / 4.43 / 4.45 | 4.22 / 4.32 / 4.26 | 4.81 / 4.99 / 4.86 | 5.02 / 4.90 / 4.94 |
+| MT `motivated` sleep h/day (AC-Nc3-1 [7, 9.5]) | — | 8.82 / 8.80 / 8.83 | 8.79 / 9.10 / 8.87 | 9.07 / 8.93 / 8.93 |
+| CT `motivated` longest famished (h) | 21.9 / 23.7 / 22.2 | 21.9 / 23.7 / 22.2 | 17.6 / 12.3 / 10.8 | 17.6 / 17.1 / 10.0 |
+| MT `rule` longest famished (h), AC-S35-8 | 8.7 / 8.5 / 9.0 | 4.1 / 4.7 / 3.1 PASS | = r2 | 4.1 / 4.4 / 3.3 PASS (TV 325 / 340 / 330 ‰) |
+| CT `rule` longest famished (h) | 0.2 / 0.4 / 0.4 | 0.4 / 0.4 / 0.3 | = r2 | 0.4 / 0.4 / 0.3 PASS |
+| Late shifts, MT `rule` | 0 / 0 / 0 | 0 / 0 / **1** | 0 / 0 / **1** | 0 / 0 / 0 |
+| Late shifts, CT `rule` | 0 / 0 / 0 | not run (test stopped at MT) | 0 / 0 / 0 | 0 / 0 / 0 |
+| Late shifts, MT `motivated` | 0 / **1** / not run | not run | 0 / 0 / 0 | 0 / 0 / 0 |
+| Late shifts, CT `motivated` | not run | **1** / not run | 0 / 0 / 0 | 0 / 0 / 0 |
+
+AC-Nc3-2 (≤ 2 sleeps in ≥ 95 % of nights): 319 / 319 in Market Town and 116 / 116 in Commute Town for R-Ni-1 and r3.
+
+Acceptance met:
+
+| | AC-Ni-1 | AC-Ni-2 | AC-Ni-3 | AC-Nc3-4 (motivated punctuality) |
+| --- | --- | --- | --- | --- |
+| r2 | FAIL (Dev, wanderer) | FAIL (1 late) | holds | FAIL (as base) |
+| R-Ni-1 | FAIL (wanderer) | FAIL (rule unchanged: 1 late) | improves | PASS |
+| r3 | FAIL **only** for the wanderer, by F-Ni-3; every other seated person 30/30 | PASS | improves | PASS (also fixes the base's late) |
+
+**Effect on `rule` seats under r3:**
+- AC-S35-8 passes with the famished bound well inside 24 h (≤ 4.4 h, base ≤ 9.0 h).
+- Every shift is present in both towns with 0 late.
+- Behaviour moves:
+  - a hungry person in a one-door home walks straight to the nearest shop instead of out of the door;
+  - a person heading back to a habit place sets out for the shift instead when that walk would not fit.
+- The goldens listed in §3 move accordingly.
+
+**Not re-run under r3:** kill-and-resume (AC-Ni-5, it passed on r2); Social Café byte identity (no `needs`, so
+unaffected by construction). Both are re-run on the frozen head.
+
+### 9.4 Questions for the ruling
+
+| ID | Question | Recommendation |
+| --- | --- | --- |
+| Q-Ni-r3-1 | Adopt r3 rules 1–4 in place of §2's `motivated` gates? | **Yes.** It is ARC-286's precedence made structural, with obligations first. |
+| Q-Ni-r3-2 | F-Ni-3 (give-way lands where movement finds no route) goes to its own bodies/movement PR, and AC-Ni-1 is accepted here with the wanderer excepted, by name of the defect, until that fix lands? Or does N-i wait for it? | **Separate PR, and N-i ships with the exception recorded.** The stranding is not the controller's, and blocking N-i keeps Dev unfed. |
+| Q-Ni-r3-3 | `motivated` reads `fetch_from` from `rule`'s default policy, not from a world-overridable `motivated` parameter? | **Yes for now.** A `motivated` copy is a follow-up only if a world needs a different line. |
