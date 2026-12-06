@@ -20,7 +20,7 @@ use mineworld_rule_controller::commute::{self, Commute, Mode};
 use mineworld_rule_controller::fetch;
 use mineworld_rule_controller::needs::{self, Felt};
 use mineworld_rule_controller::rest::{self, Rest, Seat};
-use mineworld_rule_controller::{act, boss, read};
+use mineworld_rule_controller::{act, boss, governance, read};
 use mineworld_schedule::Agenda;
 use mineworld_sleep::{Sleep, SleepUntil};
 use mineworld_weather::{component::WeatherNow, day::Condition};
@@ -78,6 +78,9 @@ pub enum Choice {
     SeekSeat(Seat),
     /// Seated where my day keeps me: stay seated; submits nothing (Q-S34d1-2, ruled 2026-11-27).
     StaySeated,
+    /// Vote: attempt the complete `vote` at this index of the observation's affordances, the one my stance
+    /// picks (`ARC-380`; `rule`'s `governance::chosen`).
+    Vote(usize),
 }
 
 /// A punctual next part of my day I am not at yet, and how urgent setting out for it is (§0.4).
@@ -180,6 +183,9 @@ pub struct Context<'a> {
     pub sleep_for: Option<u16>,
     /// My own disclosed attributes (S30-f §5.7); empty where the world discloses none.
     pub attributes: Disclosed,
+    /// The `vote` my stance casts at this consult, by affordance index, set by the consult with its seed
+    /// (`ARC-380`); [`None`] with no open ballot to vote on.
+    pub vote: Option<usize>,
 }
 
 impl<'a> Context<'a> {
@@ -232,6 +238,7 @@ impl<'a> Context<'a> {
             felt,
             sleep_for,
             attributes: Disclosed::of(mine),
+            vote: None,
         })
     }
 
@@ -396,6 +403,8 @@ pub fn choices(context: &Context<'_>) -> Vec<Choice> {
             && *affordance.action_type() != SleepUntil::ACTION_TYPE
             // Sitting is its own two options below, and nobody stands by chance (S34-d1 SD-d-4, F-d-7).
             && ![rest::SIT, rest::STAND].contains(&affordance.action_type().as_str())
+            // A vote is the stance's, a proposal nobody's here (`ARC-380`).
+            && !governance::is_governance(affordance)
         {
             choices.push(Choice::Offered(index));
         }
@@ -415,6 +424,9 @@ pub fn choices(context: &Context<'_>) -> Vec<Choice> {
     }
     for (index, _) in &context.penalties {
         choices.push(Choice::Penalize(*index));
+    }
+    if let Some(index) = context.vote {
+        choices.push(Choice::Vote(index));
     }
     if walk && context.here.and_then(|here| here.local()).is_some() {
         choices.push(Choice::Wander);
@@ -478,7 +490,7 @@ pub fn request(
                 affordance,
             )
         }
-        Choice::Penalize(index) => {
+        Choice::Penalize(index) | Choice::Vote(index) => {
             let affordance = observation.affordances().get(*index)?;
             affordance.request(me, encoded)
         }
@@ -534,6 +546,7 @@ pub const fn option_name(choice: &Choice) -> &'static str {
         Choice::Sit(_) => "sit",
         Choice::SeekSeat(_) => "seek-seat",
         Choice::StaySeated => "stay-seated",
+        Choice::Vote(_) => "vote",
     }
 }
 
@@ -557,5 +570,6 @@ pub fn base(choice: &Choice, settings: &Settings) -> u32 {
         Choice::SeekSeat(_) => weights.seek_seat,
         // Its own weight, by default `sit`'s (Q-S34d1-2 ruling): staying on a seat is the choice of taking one.
         Choice::StaySeated => weights.stay_seated,
+        Choice::Vote(_) => weights.vote,
     }
 }

@@ -321,6 +321,8 @@ fn by_choice(
                 curves.strictness.at(i64::from(count)),
             )]
         }
+        // The yes or no is the stance's; the base weight alone makes a seat vote promptly (`ARC-380`).
+        Choice::Vote(_) => Vec::new(),
         // A walk to a free seat is a short walk at leisure, as a wander is, without the weather.
         Choice::SeekSeat(_) => vec![(Consideration::LeisureHour, atus("leisure"))],
         Choice::Wander => {

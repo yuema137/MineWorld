@@ -64,6 +64,8 @@ pub(crate) fn attempt(
             affordance.is_available()
                 && affordance.payload().is_some()
                 && !crate::boss::is_penalty(affordance)
+                // A vote is the stance's, a proposal nobody's here (`governance.rs`, `ARC-380`).
+                && !crate::governance::is_governance(affordance)
         })
         .filter(|affordance| !decided_by_name.contains(affordance.action_type()))
         // A purchase a policy says is beyond what I spend by chance (`fetch.rs`, S35 N-h round 3).

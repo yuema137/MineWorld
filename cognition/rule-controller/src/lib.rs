@@ -181,6 +181,8 @@ pub mod boss;
 /// When to set out for a punctual part of the day: the shared estimate and the commute policy
 /// (`pr-le-leave-early.md` SD-LE-5, §0.4; `ARC-282`).
 pub mod commute;
+/// How a seat votes: a stance per provision, as data (`ARC-380`; `pr-gov-a-provisions.md` §3.4).
+pub mod governance;
 /// Needs and sleep as a controller reads them, and `rule`'s needs policy (`ARC-286`;
 /// `pr-s35-nc-controllers.md` SD-Nc-1 … SD-Nc-6).
 pub mod needs;
@@ -229,3 +231,6 @@ mod fetch_tests;
 
 #[cfg(test)]
 mod price_tests;
+
+#[cfg(test)]
+mod governance_tests;

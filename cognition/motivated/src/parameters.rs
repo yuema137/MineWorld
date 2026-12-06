@@ -17,6 +17,8 @@ use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::de::{Error as DeError, MapAccess, Visitor};
 use serde::{Deserializer, Serialize};
 
+use mineworld_rule_controller::governance::GovernancePolicy;
+
 use crate::curve::Curve;
 use crate::curves::{EDITION, TABLE, Table};
 use crate::settings::{AttributeRule, Base, Roles, Settings};
@@ -35,6 +37,7 @@ const KEYS: &[&str] = &[
     "attributes",
     "homeward",
     "pricing",
+    "governance",
 ];
 
 /// The most entries `attributes` may list (S30-f §5.7).
@@ -51,7 +54,7 @@ struct RawRule {
 
 /// The options a `base` entry may name (§5.4; `commute`, `ARC-282`; `sleep`, `ARC-286`; `sit` and
 /// `seek-seat`, S34-d1 SD-d-4).
-const OPTIONS: [&str; 16] = [
+const OPTIONS: [&str; 17] = [
     "agenda",
     "stay",
     "greet",
@@ -68,6 +71,7 @@ const OPTIONS: [&str; 16] = [
     "sit",
     "seek-seat",
     "stay-seated",
+    "vote",
 ];
 
 /// The roles a `roles` entry may name (§5.4).
@@ -150,6 +154,8 @@ pub struct MotivatedParameters {
     pub homeward: u16,
     /// How a seat prices what it sells and chooses what it buys: `rule`'s block (`ARC-117`).
     pub pricing: Pricing,
+    /// How the seat votes: `rule`'s `governance` block, a stance per provision (`ARC-380`).
+    pub governance: GovernancePolicy,
     /// The settings the parameters derive, built at decode time and never serialized.
     #[serde(skip)]
     #[schemars(skip)]
@@ -184,6 +190,7 @@ impl Default for MotivatedParameters {
             attributes: Vec::new(),
             homeward: settings.homeward,
             pricing: settings.pricing.clone(),
+            governance: settings.governance.clone(),
             settings,
         }
     }
@@ -215,7 +222,7 @@ impl<'de> Visitor<'de> for Fields {
     type Value = MotivatedParameters;
 
     fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("a mapping of motivated parameters (curves, top_band, commit_minutes, social_need_hours, reply_floor, base, roles, curve, commute, attributes, homeward, pricing)")
+        formatter.write_str("a mapping of motivated parameters (curves, top_band, commit_minutes, social_need_hours, reply_floor, base, roles, curve, commute, attributes, homeward, pricing, governance)")
     }
 
     fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<MotivatedParameters, A::Error> {
@@ -302,6 +309,7 @@ impl<'de> Visitor<'de> for Fields {
                     parameters.homeward = within::<u16, A::Error>(&key, map.next_value()?, 0, 600)?;
                 }
                 "pricing" => parameters.pricing = map.next_value()?,
+                "governance" => parameters.governance = map.next_value()?,
                 _ => return Err(A::Error::unknown_field(&key, KEYS)),
             }
             seen.push(key);
@@ -356,6 +364,7 @@ fn set_base<E: DeError>(base: &mut Base, name: &str, value: u32) -> Result<(), E
         "sit" => &mut base.sit,
         "seek-seat" => &mut base.seek_seat,
         "stay-seated" => &mut base.stay_seated,
+        "vote" => &mut base.vote,
         _ => {
             return Err(E::custom(format!(
                 "'{name}' is not an option; the options are {}",
@@ -432,6 +441,7 @@ fn finish<E: DeError>(mut parameters: MotivatedParameters) -> Result<MotivatedPa
     settings.attributes = parameters.attributes.clone();
     settings.homeward = parameters.homeward;
     settings.pricing = parameters.pricing.clone();
+    settings.governance = parameters.governance.clone();
     for (name, points) in &parameters.curve {
         let curve = Curve::new(points.clone()).map_err(E::custom)?;
         if settings.curves.atus.replace(name, curve.clone()) {

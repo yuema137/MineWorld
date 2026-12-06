@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 use mineworld_attributes_model::{QualifiedId, ValueSlug};
 use mineworld_contracts::Tag;
 use mineworld_rule_controller::commute::Commute;
+use mineworld_rule_controller::governance::GovernancePolicy;
 use mineworld_rule_controller::price::Pricing;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -73,6 +74,10 @@ pub struct Base {
     #[serde(rename = "stay-seated")]
     #[schemars(range(min = 0, max = 1_000))]
     pub stay_seated: u32,
+    /// Vote on an open ballot by my stance, in a world with `governance` (`ARC-380`): the yes or no is the
+    /// stance's; this weight makes a seat vote promptly.
+    #[schemars(range(min = 0, max = 1_000))]
+    pub vote: u32,
 }
 
 /// The tags that make a place a role (§5.4): the first role whose tags intersect a place's tags names it.
@@ -215,6 +220,8 @@ pub struct Settings {
     pub homeward: u16,
     /// How this seat prices what it sells and chooses what it buys: `rule`'s block, shared (`ARC-117`).
     pub pricing: Pricing,
+    /// How the seat votes: `rule`'s block, a stance per provision (`ARC-380`).
+    pub governance: GovernancePolicy,
 }
 
 /// The default of [`Settings::homeward`]: `needs`' default `tiredness_per_hour`.
@@ -257,6 +264,8 @@ impl Settings {
                 sit: 1_000,
                 seek_seat: 400,
                 stay_seated: 1_000,
+                // `pr-gov-a-provisions.md` §3.4, fixed before any run: a seat votes promptly.
+                vote: 1_000,
             },
             roles: Roles {
                 home: tags(&["residential"]),
@@ -288,6 +297,7 @@ impl Settings {
             commute: Commute::default(),
             attributes: Vec::new(),
             pricing: Pricing::DEFAULT,
+            governance: GovernancePolicy::default(),
         }
     }
 }

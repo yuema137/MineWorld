@@ -16,7 +16,7 @@ states facts only and gives no advice about when to leave. `places` are the plac
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 from mineworld_sdk import door_names, ways
 from mineworld_sdk.wire.contract import Observation, PlaceId
@@ -42,6 +42,10 @@ ITEM_CATALOGUE = "item-catalogue"
 ASLEEP_COMPONENT = "asleep"
 EMPLOYMENT_COMPONENT = "employment"
 SHIFT_LABEL = "work"
+PROVISIONS_COMPONENT = "provisions"
+BALLOTS_COMPONENT = "ballots"
+VOTE = ActionTypeId("vote")
+PROPOSE = ActionTypeId("propose")
 SLEEP = ActionTypeId("sleep")
 TALK = ActionTypeId("talk")
 DAY_S = 86_400
@@ -89,6 +93,10 @@ class Offer(CognitionModel):
     up_to: int | None = None
     """The integer `amount` the complete affordance carries, when it carries one: the most the model may
     choose (an LM boss's `penalize`, `pr-le-leave-early.md` §0.5). Read from the payload; never a rule."""
+    detail: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    """What a governance offer chooses (ARC-380): `yes on ballot 1: enact lateness-fines` for a `vote`,
+    `enact lateness-fines` for a `propose`; read from the payload and my `ballots` record. `None`, and left
+    out of the log, for every other offer."""
 
 
 class Place(CognitionModel):
@@ -133,6 +141,9 @@ class Situation(CognitionModel):
     """When my alarm rings, while I sleep and sleep discloses it (to the sleeper only)."""
     sleep_offered: bool = False
     """Whether sleep offers me `sleep` now (S35 N-e): the act takes `minutes`, so its offer is never complete."""
+    governance: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
+    """The provisions and my open ballots, as `governance` discloses them to me (ARC-380), one line each;
+    empty, and left out of the log, in a world without governance."""
 
     @staticmethod
     def of(
@@ -166,6 +177,7 @@ class Situation(CognitionModel):
             label = None if affordance.target is None else labels.get(affordance.target)
             if label is not None and label not in talk_to:
                 talk_to.append(label)
+        ballots = _ballots(observation)
         offers = tuple(
             Offer(
                 number=number,
@@ -177,6 +189,7 @@ class Situation(CognitionModel):
                 ),
                 position=position,
                 up_to=_amount(affordance.payload),
+                detail=_governance_detail(affordance.action_type, affordance.payload, ballots),
             )
             for number, (position, affordance) in enumerate(
                 (
@@ -210,6 +223,7 @@ class Situation(CognitionModel):
             sleep_offered=any(
                 a.action_type == SLEEP and a.available for a in observation.affordances
             ),
+            governance=_governance(observation, ballots),
         )
 
 
@@ -229,6 +243,52 @@ def _payload_person(payload: JsonValue, labels: dict[EntityId, str], names: Name
 def _amount(payload: JsonValue) -> int | None:
     amount = payload.get("amount") if isinstance(payload, dict) else None
     return amount if isinstance(amount, int) and not isinstance(amount, bool) else None
+
+
+def _ballots(observation: Observation) -> list[dict[str, Any]]:
+    """My `ballots` record's entries (ARC-380): the open ballots I may vote on; empty when none."""
+    found = _component(observation, BALLOTS_COMPONENT)
+    if not isinstance(found, list):
+        return []
+    return [entry for entry in found if isinstance(entry, dict)]
+
+
+def _governance_detail(
+    action: ActionTypeId, payload: JsonValue, ballots: list[dict[str, Any]]
+) -> str | None:
+    """What a `vote` or `propose` offer chooses, in words, from its payload (ARC-380)."""
+    if not isinstance(payload, dict):
+        return None
+    if action == VOTE:
+        number = payload.get("ballot")
+        ballot = next((entry for entry in ballots if entry.get("ballot") == number), None)
+        asked = "" if ballot is None else f": {ballot.get('change')} {ballot.get('provision')}"
+        return f"{payload.get('choice')} on ballot {number}{asked}"
+    if action == PROPOSE:
+        return f"{payload.get('change')} {payload.get('provision')}"
+    return None
+
+
+def _governance(observation: Observation, ballots: list[dict[str, Any]]) -> tuple[str, ...]:
+    """One line per provision and per open ballot of mine, as `governance` discloses them (ARC-380)."""
+    lines: list[str] = []
+    provisions = _component(observation, PROVISIONS_COMPONENT)
+    for entry in provisions if isinstance(provisions, list) else []:
+        if not isinstance(entry, dict):
+            continue
+        title = entry.get("title")
+        named = f"{title} ({entry.get('provision')})" if title else str(entry.get("provision"))
+        state = "in force" if entry.get("in_force") else "not in force"
+        lines.append(f"Provision {named}: {state}")
+    for ballot in ballots:
+        closes = ballot.get("closes_at")
+        until = f" until {clock(closes)}" if isinstance(closes, int) else ""
+        voted = "I have voted" if ballot.get("voted") else "I have not voted"
+        lines.append(
+            f"Ballot {ballot.get('ballot')} open{until}: {ballot.get('change')}"
+            f" {ballot.get('provision')}; {voted}"
+        )
+    return tuple(lines)
 
 
 def clock(at: int) -> str:

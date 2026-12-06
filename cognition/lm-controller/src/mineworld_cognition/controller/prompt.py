@@ -216,6 +216,7 @@ def _user(
             f"{offer.number}. {offer.action_type}"
             + ("" if offer.target_label is None else f" with {offer.target_label}")
             + ("" if offer.up_to is None else f" (up to {offer.up_to})")
+            + ("" if offer.detail is None else f" ({offer.detail})")
             for offer in situation.offers
         )
         or "none"
@@ -228,6 +229,7 @@ def _user(
             f"People here: {people}",
             f"I can talk to: {talk}",
             *_needs(situation),
+            *situation.governance,
             "Offers:",
             offers,
             "",

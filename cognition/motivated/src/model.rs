@@ -78,6 +78,9 @@ pub fn decide(
     if commute::holds(observation, &settings.commute, pace, stride) {
         context.at_agenda = true;
     }
+    // The vote my stance casts, if a ballot is open: `rule`'s pure function, no draw (`ARC-380`).
+    context.vote =
+        mineworld_rule_controller::governance::chosen(&settings.governance, seed, observation);
     let draw = Draw::salted(MOTIVATED_SALT, seed, observation);
     if let Some(answer) = invitation(&context, settings, &draw) {
         return answer;
