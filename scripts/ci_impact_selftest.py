@@ -98,6 +98,15 @@ SYNTHETIC_READERS = {
     "scripts/test_ci_execution.py": ["tools/cli/tests/guide.rs"],
 }
 
+# A changed file's text at the head, for the whole-file platform scan (#712 review); any other path reads as None.
+SYNTHETIC_TEXTS = {
+    "sdk/python/mineworld/client.py": "import json\n\ndef connect():\n    return json.dumps({})\n",
+    "sdk/python/mineworld/console.py": "import msvcrt\n\ndef key():\n    return msvcrt.getwch()\n",
+    "cognition/lm-controller/src/mineworld_cognition/backend/winjob.py":
+        "import ctypes\n\ndef assign(handle):\n    return ctypes.windll.kernel32.AssignProcessToJobObject(handle)\n",
+}
+
+
 def cases() -> list[tuple[str, list[str], list[str], dict]]:
     """(name, paths, changed lines, expected facts). Facts: full (bool), packages (exact set), tests (subset
     that must be selected), notests, absent (packages that must not be), python (exact set), python_has
@@ -167,6 +176,17 @@ def cases() -> list[tuple[str, list[str], list[str], dict]]:
         ("#660: a file in a fixtures directory a source lists selects that package",
          ["clients/agent/tests/fixtures/market-town-start.json"], [],
          {"full": False, "packages_has": {"mw-support"}, "absent": {"mw-cli"}, "farfield": False}),
+        ("#712 review: a changed Python line that branches on sys.platform runs the area natively",
+         ["sdk/python/mineworld/client.py"], ['if sys.platform == "win32":'],
+         {"full": False, "python": {"sdk/python"}, "platforms": True}),
+        ("#712 review: an edit to a file that imports msvcrt, on a line that names no platform, runs it natively",
+         ["sdk/python/mineworld/console.py"], ["    return 1"],
+         {"full": False, "python": {"sdk/python"}, "platforms": True}),
+        ("#712 review: a module that drives the OS through ctypes (winjob.py; its name matches no platform "
+         "segment) runs natively", ["cognition/lm-controller/src/mineworld_cognition/backend/winjob.py"], ["x = 1"],
+         {"full": False, "python_has": {"cognition/lm-controller"}, "platforms": True}),
+        ("#712 review: a plain Python change stays on Linux", ["sdk/python/mineworld/client.py"], ["    return 1"],
+         {"full": False, "python": {"sdk/python"}, "platforms": False}),
         ("#631: a member's pyproject.toml runs its area and clients/agent's confinement test",
          ["tools/onboarding/pyproject.toml"], [],
          {"full": False, "python": {"tools/onboarding", "clients/agent"}}),
@@ -275,7 +295,8 @@ def self_test(is_docs: Callable[[str], bool] | None = None) -> int:
             print(f"[self-test] FAIL impact: {what} is not the client prefixes the far-field check needs: "
                   f"missing {sorted(expected_prefixes - have)}, extra {sorted(have - expected_prefixes)}")
     for name, paths, lines, expected in cases():
-        got = select(paths, workspace, lambda prefix: SYNTHETIC_READERS.get(prefix, []), lines, is_docs)
+        got = select(paths, workspace, lambda prefix: SYNTHETIC_READERS.get(prefix, []), lines, is_docs,
+                     SYNTHETIC_TEXTS.get)
         core = got.core(workspace)
         problems = []
         if "full" in expected and bool(got.full) != expected["full"]:
@@ -325,7 +346,7 @@ def self_test(is_docs: Callable[[str], bool] | None = None) -> int:
     failed += not good
     print(f"[self-test] {'ok  ' if good else 'FAIL'} impact: every weighed unit takes {MAX_SHARDS} shards ({count})")
     # The partition stays complete: each shard's units together are the selection's.
-    sel = select(["kernel/src/lib.rs"], workspace, lambda prefix: [], [], is_docs)
+    sel = select(["kernel/src/lib.rs"], workspace, lambda prefix: [], [], is_docs, lambda path: None)
     core = sel.core(workspace)
     parts = ci_shard.partition(core["units"], 3, ci_shard.WEIGHTS)
     good = sorted(u for part in parts for u in part) == sorted(core["units"])

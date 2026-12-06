@@ -14,7 +14,8 @@
 #   impact    every other pull request: `fast`, plus the tests scripts/ci_impact.py selects from the change
 #             set, on Linux (`impact-core` shards over the selected packages and test targets, `impact-python`
 #             over the selected Python areas, `impact-godot` for the Godot clients, `removability` when its
-#             inputs changed); macOS and Windows run the Rust selection only for a platform-specific change.
+#             inputs changed); macOS and Windows run the Rust and Python selection only for a
+#             platform-specific change (a Python file that names the platform anywhere counts, #712 review).
 #             The required gates judge exactly the selected jobs and list the selection in the log.
 #   deferred  a push to main and a plain dispatch: `fast` only; main is the nightly's (ARC-83).
 #   full      a dispatch with `milestone: true`, a PR labelled `milestone`, a scratch branch, or a PR whose
@@ -355,6 +356,64 @@ jobs:
           layer: python
           areas: ${{ needs.changes.outputs.impact_python }}
 
+  # The same Python areas natively, for a platform-specific change (a path, a changed line, or a changed Python
+  # file that names the platform anywhere: scripts/ci_impact.py). One job per OS, so each gate judges its own
+  # leg: `test-windows` judges impact-python-windows, `test-macos` impact-python-macos. Installed as the full
+  # run's `python` job installs them off Linux.
+  impact-python-windows:
+    name: impact-python (windows-2025)
+    needs: changes
+    if: >-
+      needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_python != '' &&
+      needs.changes.outputs.impact_platforms == 'true' &&
+      github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true'
+    runs-on: windows-2025
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          version: "0.12.5"
+          python-version: "3.12"
+          enable-cache: false
+      - name: Install the pinned Rust toolchain (rust-toolchain.toml)
+        run: rustup toolchain install
+      - name: Run layer python over the selected areas
+        shell: bash
+        env:
+          AREAS: ${{ needs.changes.outputs.impact_python }}
+        run: uv run --locked python scripts/ci_layer.py python --areas "$AREAS"
+
+  impact-python-macos:
+    name: impact-python (macos-26)
+    needs: changes
+    if: >-
+      needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_python != '' &&
+      needs.changes.outputs.impact_platforms == 'true' &&
+      github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true'
+    runs-on: macos-26
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          version: "0.12.5"
+          python-version: "3.12"
+          enable-cache: false
+      - name: Install the pinned Rust toolchain (rust-toolchain.toml)
+        run: rustup toolchain install
+      - name: Run layer python over the selected areas
+        shell: bash
+        env:
+          AREAS: ${{ needs.changes.outputs.impact_python }}
+        run: uv run --locked python scripts/ci_layer.py python --areas "$AREAS"
+
   # The Godot client tests on Linux, as the nightly's `clients` layer runs them (ci_godot.py, its named
   # skips included), in three shards by GODOT_WEIGHTS, when a client, a Presentation Pack, a launcher or
   # the server changed. `client_far_field` is in none of them (ci_godot.py IMPACT_OWN_JOB): its 3D renders
@@ -503,7 +562,7 @@ jobs:
 
   test-windows:
     name: test-windows
-    needs: [changes, test-windows-archive, test-windows-shard, impact-core-native]
+    needs: [changes, test-windows-archive, test-windows-shard, impact-core-native, impact-python-windows]
     if: >-
       always() && !cancelled() && (
       github.event_name == 'workflow_dispatch' ||
@@ -526,13 +585,17 @@ jobs:
           ARCHIVE: ${{ needs.test-windows-archive.result }}
           WANT: ${{ needs.changes.outputs.impact_core == 'true' && needs.changes.outputs.impact_platforms == 'true' }}
           NATIVE: ${{ needs.impact-core-native.result }}
+          WANT_PYTHON: ${{ needs.changes.outputs.impact_python != '' && needs.changes.outputs.impact_platforms == 'true' }}
+          NATIVE_PYTHON: ${{ needs.impact-python-windows.result }}
         run: |
           if [ "$CHANGES" != success ]; then echo "changes: $CHANGES: nothing is known, so nothing passes"; exit 1; fi
           if [ "$DRAFT" = true ]; then echo "draft: this pull request is a draft now, so it is not judged; mark it ready for review and a fresh run judges it"; exit 1; fi
-          if [ "$MODE" = impact ] && [ "$WANT" = true ]; then
-            echo "test-windows: platform-specific change: impact-core on macOS and Windows: $NATIVE" | tee -a "$GITHUB_STEP_SUMMARY"
-            test "$NATIVE" = success
-            exit $?
+          if [ "$MODE" = impact ] && { [ "$WANT" = true ] || [ "$WANT_PYTHON" = true ]; }; then
+            # A platform-specific change: the Rust selection (both OSes, one job) and this OS's Python leg.
+            status=0
+            if [ "$WANT" = true ]; then echo "test-windows: platform-specific change: impact-core on macOS and Windows: $NATIVE" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$NATIVE" = success ] || status=1; fi
+            if [ "$WANT_PYTHON" = true ]; then echo "test-windows: platform-specific change: impact-python on Windows: $NATIVE_PYTHON" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$NATIVE_PYTHON" = success ] || status=1; fi
+            exit "$status"
           fi
           if [ "$MODE" = impact ]; then
             echo "test-windows: $NOTE; no platform-specific change, so Linux carries the selection" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -622,7 +685,7 @@ jobs:
 
   test-macos:
     name: test-macos
-    needs: [changes, test-macos-archive, test-macos-shard, impact-core-native]
+    needs: [changes, test-macos-archive, test-macos-shard, impact-core-native, impact-python-macos]
     if: >-
       always() && !cancelled() && (
       github.event_name == 'workflow_dispatch' ||
@@ -645,13 +708,17 @@ jobs:
           ARCHIVE: ${{ needs.test-macos-archive.result }}
           WANT: ${{ needs.changes.outputs.impact_core == 'true' && needs.changes.outputs.impact_platforms == 'true' }}
           NATIVE: ${{ needs.impact-core-native.result }}
+          WANT_PYTHON: ${{ needs.changes.outputs.impact_python != '' && needs.changes.outputs.impact_platforms == 'true' }}
+          NATIVE_PYTHON: ${{ needs.impact-python-macos.result }}
         run: |
           if [ "$CHANGES" != success ]; then echo "changes: $CHANGES: nothing is known, so nothing passes"; exit 1; fi
           if [ "$DRAFT" = true ]; then echo "draft: this pull request is a draft now, so it is not judged; mark it ready for review and a fresh run judges it"; exit 1; fi
-          if [ "$MODE" = impact ] && [ "$WANT" = true ]; then
-            echo "test-macos: platform-specific change: impact-core on macOS and Windows: $NATIVE" | tee -a "$GITHUB_STEP_SUMMARY"
-            test "$NATIVE" = success
-            exit $?
+          if [ "$MODE" = impact ] && { [ "$WANT" = true ] || [ "$WANT_PYTHON" = true ]; }; then
+            # A platform-specific change: the Rust selection (both OSes, one job) and this OS's Python leg.
+            status=0
+            if [ "$WANT" = true ]; then echo "test-macos: platform-specific change: impact-core on macOS and Windows: $NATIVE" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$NATIVE" = success ] || status=1; fi
+            if [ "$WANT_PYTHON" = true ]; then echo "test-macos: platform-specific change: impact-python on macOS: $NATIVE_PYTHON" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$NATIVE_PYTHON" = success ] || status=1; fi
+            exit "$status"
           fi
           if [ "$MODE" = impact ]; then
             echo "test-macos: $NOTE; no platform-specific change, so Linux carries the selection" | tee -a "$GITHUB_STEP_SUMMARY"

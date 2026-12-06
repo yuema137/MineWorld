@@ -123,6 +123,23 @@ PLATFORM_LINE = re.compile(
     r"|sys\.platform|os\.name\s*==|platform\.system\(\)|OS\.get_name\(|OS\.has_feature\("
 )
 
+# A Python file that names the platform anywhere, not only on a changed line (#712 review): an edit inside an
+# existing `if sys.platform == "win32":` body, or to a module that imports a Windows-only or POSIX-only module,
+# changes behaviour on one OS. Its areas then also run on Windows and macOS (impact-python-windows/-macos).
+# Each marker's reach over the tracked Python files is counted in the PR that added it (about 27 of 507 area
+# files on 2026-12-06, most of them through sys.platform). An OS difference with no marker (timer resolution,
+# path case, file locking, signal delivery) is invisible here: full runs and a scratch branch cover it (ARC-154).
+PYTHON_PLATFORM_MARKER = re.compile(
+    r"sys\.platform|\bos\.name\b|platform\.system\(\)"
+    r"|\bctypes\b|\bmsvcrt\b|\bwinreg\b|\b_winapi\b"
+    r"|\bfcntl\b|\btermios\b|\bimport pwd\b|\bpwd\.|\bimport grp\b|\bgrp\.|\bimport resource\b"
+    r"|\bresource\.(?:setrlimit|getrlimit|getrusage)"
+    r"|CREATE_NEW_PROCESS_GROUP|CREATE_NO_WINDOW|DETACHED_PROCESS|STARTUPINFO|STARTF_"
+    r"|CTRL_BREAK_EVENT|CTRL_C_EVENT|SIGBREAK|signal\.SIGKILL"
+    r"|start_new_session|preexec_fn|\bos\.setsid\b|\bos\.killpg\b|\bos\.getpgid\b"
+)
+NATIVE_RUNS = "macOS and Windows run the Rust and Python selection"
+
 # The repository-scan suite: joins every non-empty Rust selection.
 SCAN_PACKAGE_DIR = "tests/acceptance"
 
@@ -519,7 +536,9 @@ def is_platform_path(path: str) -> bool:
 
 
 def select(paths: list[str], workspace: Workspace, readers: Readers, changed_lines: list[str],
-           is_docs: Callable[[str], bool]) -> Selection:
+           is_docs: Callable[[str], bool], read: Callable[[str], str | None]) -> Selection:
+    """The impact selection of a change set. `read` gives a changed file's text at the head (None when the head
+    deletes it): a Python file that names the platform anywhere makes the change platform-specific."""
     selection = Selection()
     rust = False
     for path in paths:
@@ -541,7 +560,11 @@ def select(paths: list[str], workspace: Workspace, readers: Readers, changed_lin
             continue
         if is_platform_path(path):
             selection.platforms = True
-            selection.reasons.append(f"{path}: platform-specific: macOS and Windows run the selection")
+            selection.reasons.append(f"{path}: platform-specific: {NATIVE_RUNS}")
+        elif path.endswith(".py") and (marker := PYTHON_PLATFORM_MARKER.search(read(path) or "")):
+            selection.platforms = True
+            selection.reasons.append(f"{path}: names the platform (`{marker.group(0)}`, anywhere in the file): "
+                                     f"{NATIVE_RUNS}")
         if path.endswith("/Cargo.toml"):
             selection.removability = True
         package = workspace.owner(path)
@@ -558,7 +581,7 @@ def select(paths: list[str], workspace: Workspace, readers: Readers, changed_lin
             selection.full.append(f"{path}: no rule names it and no Rust file reads it")
     if any(PLATFORM_LINE.search(line) for line in changed_lines):
         selection.platforms = True
-        selection.reasons.append("a changed line branches on the platform: macOS and Windows run the selection")
+        selection.reasons.append(f"a changed line branches on the platform: {NATIVE_RUNS}")
     if any(name in line for line in changed_lines for name in REMOVABILITY_NAMES):
         selection.removability = True
         selection.reasons.append("a changed line names the LM controller or the 3D client: removability runs")
@@ -585,6 +608,22 @@ def workspace_of(root: Path = ROOT) -> Workspace:
         return Workspace.from_metadata(json.loads(result.stdout))
     except (KeyError, ValueError) as error:
         raise Unknown(f"cargo metadata unreadable: {error}") from error
+
+
+def head_reader(head: str) -> Callable[[str], str | None]:
+    """A changed file's text at `head`: None when the head has no such file (a deletion); any other git failure
+    raises Unknown, so the run fails closed to full rather than missing a platform marker."""
+
+    def read(path: str) -> str | None:
+        result = subprocess.run(["git", "show", f"{head}:{path}"], cwd=ROOT, capture_output=True, text=True,
+                                encoding="utf-8", errors="replace")
+        if result.returncode == 0:
+            return result.stdout
+        if "does not exist" in result.stderr or "exists on disk, but not in" in result.stderr:
+            return None
+        raise Unknown(f"`git show {head}:{path}` failed: {result.stderr.strip()}")
+
+    return read
 
 
 def changed_lines(base: str, head: str) -> list[str]:
@@ -622,7 +661,8 @@ def main(arguments: list[str]) -> int:
         base, head = arguments[1], arguments[3]
         paths = ci_changes.git_diff(base, head, False)
         workspace = workspace_of()
-        selection = select(paths, workspace, git_readers, changed_lines(base, head), ci_changes.is_docs)
+        selection = select(paths, workspace, git_readers, changed_lines(base, head), ci_changes.is_docs,
+                           head_reader(head))
         print("\n".join(f"[impact] {reason}" for reason in selection.reasons + selection.full))
         print(json.dumps({"full": selection.full, "shards": selection.shards(workspace),
                           "python": sorted(selection.python), "godot": selection.godot,

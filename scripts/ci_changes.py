@@ -202,7 +202,8 @@ def note_of(mode: str) -> str:
 
 
 def resolve(mode: str, paths: list[str], workspace: Callable[[], ci_impact.Workspace],
-            readers: ci_impact.Readers, lines: Callable[[], list[str]]) -> tuple[str, list[str], dict]:
+            readers: ci_impact.Readers, lines: Callable[[], list[str]],
+            read: Callable[[str], str | None]) -> tuple[str, list[str], dict]:
     """The final mode, why, and the impact outputs. An `impact` run whose change set is unknown, whose
     selection fails, or that touches a global path becomes `full` (fail closed)."""
     empty = {"core": "false", "select": "{}", "shards": "[]", "python": "", "godot": "false", "farfield": "false",
@@ -213,7 +214,7 @@ def resolve(mode: str, paths: list[str], workspace: Callable[[], ci_impact.Works
         return "full", ["change set unknown: the whole run"], empty
     try:
         built = workspace()
-        selection = ci_impact.select(paths, built, readers, lines(), is_docs)
+        selection = ci_impact.select(paths, built, readers, lines(), is_docs, read)
     except (ci_impact.Unknown, OSError) as error:
         return "full", [f"selection failed: {error}"], empty
     if selection.full:
@@ -366,7 +367,7 @@ def self_test() -> int:
     for name, (event, ref, base, head), diff, labels, milestone, expected in modes:
         code, _, paths = decide(event, ref, base, head, diff)
         mode, _, _ = resolve(mode_of(event, ref, code, labels, milestone), paths, ci_impact.synthetic,
-                             lambda prefix: [], no_lines)
+                             lambda prefix: [], no_lines, lambda path: None)
         good = mode == expected and (note_of(mode) != "") == (mode != "full")
         failed += not good
         print(f"[self-test] {'ok  ' if good else 'FAIL'} mode: {name}: mode={mode}")
@@ -374,7 +375,7 @@ def self_test() -> int:
     def broken() -> ci_impact.Workspace:
         raise ci_impact.Unknown("cargo metadata failed")
 
-    mode, why, _ = resolve("impact", ["kernel/src/lib.rs"], broken, lambda prefix: [], no_lines)
+    mode, why, _ = resolve("impact", ["kernel/src/lib.rs"], broken, lambda prefix: [], no_lines, lambda path: None)
     good = mode == "full" and "selection failed" in why[0]
     failed += not good
     print(f"[self-test] {'ok  ' if good else 'FAIL'} mode: a failed selection runs everything: mode={mode}")
@@ -408,7 +409,8 @@ def main(arguments: list[str]) -> int:
     labels = tuple(label.strip() for label in options.labels.split(",") if label.strip())
     mode, why, impact = resolve(mode_of(options.event, options.ref, code, labels, options.milestone == "true"),
                                 paths, ci_impact.workspace_of, ci_impact.git_readers,
-                                lambda: ci_impact.changed_lines(options.base, options.head))
+                                lambda: ci_impact.changed_lines(options.base, options.head),
+                                ci_impact.head_reader(options.head))
     for path in paths:
         print(f"[changes] {'docs' if is_docs(path) else 'code'}  {path}")
     verdict = "true" if code else "false"
