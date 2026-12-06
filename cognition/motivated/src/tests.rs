@@ -12,6 +12,7 @@ use mineworld_conversation::{Talk, talk_requirement};
 use mineworld_decision::Draw;
 use serde_json::Value;
 
+use crate::considerations::Consideration;
 use crate::model::{MOTIVATED_SALT, decide};
 use crate::options::Choice;
 use crate::score::{Scored, combine, select};
@@ -309,9 +310,83 @@ fn a_liked_friend_outscores_a_stranger_who_outscores_a_disliked_acquaintance() {
             .map(|entry| entry.score)
             .expect("each of them may be greeted")
     };
+    // A stranger reads exactly familiarity 0 and regard 0 (neutral) through the curves, each its own input.
+    let curves = &Settings::defaults().curves;
+    let stranger_inputs = scored
+        .iter()
+        .find(|entry| entry.choice == Choice::Greet(person(STRANGER)))
+        .map(|entry| entry.considerations.clone())
+        .expect("the stranger may be greeted");
+    for (consideration, at_zero) in [
+        (Consideration::Familiarity, curves.familiarity.at(0)),
+        (Consideration::Regard, curves.regard.at(0)),
+    ] {
+        assert!(
+            stranger_inputs.contains(&(consideration, at_zero)),
+            "{consideration:?} of a stranger reads 0: {stranger_inputs:?}"
+        );
+    }
     let (friend, stranger, disliked) = (greet(FRIEND), greet(STRANGER), greet(DISLIKED));
     assert!(
         friend > stranger && stranger > disliked,
         "friend {friend}, stranger {stranger}, disliked {disliked}: {scored:?}"
+    );
+}
+
+/// The ruled social base weights (operator ruling of 2026-12-06, F-DLb-5, #686) are what a perfectly suited
+/// social choice scores: an old friend (familiarity and regard 1 000), across the room, at 18:00 when ATUS
+/// sociability peaks, not seen for hours. Every consideration is then 1 000, so each score is its base:
+/// `greet` 600, `approach` 650, `invite` 600 — each above `stay`'s 300.
+#[test]
+fn a_perfectly_suited_social_choice_scores_its_ruled_base() {
+    const FRIEND: u64 = 5;
+    let acquaintances =
+        mineworld_contracts::ComponentRecord::new::<mineworld_relationships::Acquaintances>(
+            id(ME),
+            serde_json::json!({ "known": [known(FRIEND, 1_000, 1_000)] }),
+        );
+    let me = PerceivedEntity::new(id(ME), EntityType::Person)
+        .at(here())
+        .with_components(vec![acquaintances]);
+    let across =
+        Location::in_place(PlaceId::new(id(CAFE), EntityType::Place).expect("a place")).with_local(
+            LocalPosition::on_ground(Millimetres::new(6_200), Millimetres::new(2_400)),
+        );
+    let friend = PerceivedEntity::new(id(FRIEND), EntityType::Person).at(across);
+    let offers = vec![
+        Affordance::available(Talk::ACTION_TYPE, Some(id(FRIEND)), talk_requirement()),
+        Affordance::available(
+            mineworld_movement::WalkTo::ACTION_TYPE,
+            None,
+            mineworld_movement::move_offer_requirement(),
+        ),
+        Affordance::available(
+            mineworld_group_activity::Invite::ACTION_TYPE,
+            Some(id(FRIEND)),
+            mineworld_contracts::SpatialRequirement::NONE,
+        ),
+    ];
+    let observation = Observation::new(id(ME), WorldTime::from_seconds(18 * 3_600))
+        .at_location(here())
+        .perceiving(vec![me, friend])
+        .offering(offers);
+    let scored = crate::explain(&Settings::defaults(), &observation).expect("I am in it");
+    let person = PersonId::new(id(FRIEND), EntityType::Person).expect("a person");
+    let score = |choice: Choice| {
+        scored
+            .iter()
+            .find(|entry| entry.choice == choice)
+            .map(|entry| entry.score)
+            .unwrap_or_else(|| panic!("{choice:?} is offered: {scored:?}"))
+    };
+    assert_eq!(
+        (
+            score(Choice::Greet(person)),
+            score(Choice::Approach(person)),
+            score(Choice::Invite(person)),
+            score(Choice::Stay),
+        ),
+        (600, 650, 600, 300),
+        "{scored:?}"
     );
 }
