@@ -70,7 +70,27 @@ jobs:
       impact_godot: ${{ steps.classify.outputs.impact_godot }}
       impact_removability: ${{ steps.classify.outputs.impact_removability }}
       impact_platforms: ${{ steps.classify.outputs.impact_platforms }}
+      # The pull request's draft state NOW, read from the API, never the event payload: a push made while a
+      # draft and a `ready_for_review` seconds later start two runs, the concurrency group keeps the newer, and
+      # when that is the push's run its payload still says draft (#685, run 47615668181). Every gated job reads
+      # this output; a lookup that fails fails `changes`, and every gate with it, never a silent skip.
+      draft: ${{ steps.draft.outputs.draft || 'false' }}
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
+      - id: draft
+        if: github.event_name == 'pull_request'
+        name: Read the pull request's draft state now
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          draft=$(gh api "repos/$REPO/pulls/$NUMBER" --jq .draft)
+          case "$draft" in true|false) ;; *) echo "draft state unreadable: '$draft'"; exit 1;; esac
+          echo "draft now: $draft"
+          echo "draft=$draft" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -85,9 +105,9 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha || github.event.after }}
           LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
           MILESTONE: ${{ inputs.milestone && 'true' || 'false' }}
-          # A draft pull request runs no gated job (the `!github.event.pull_request.draft` conditions below); the
-          # classification still prints its mode, so it says the gated jobs are skipped.
-          DRAFT: ${{ github.event.pull_request.draft && 'true' || 'false' }}
+          # A draft pull request runs no gated job but the required gates, which fail on it (below); the
+          # classification still prints its mode, so it says the gated jobs are skipped. Its live state (above).
+          DRAFT: ${{ steps.draft.outputs.draft == 'true' && 'true' || 'false' }}
           # The selection reads `cargo metadata --no-deps` (no build, no network). The runner's own stable
           # cargo reads the manifests; installing the pinned toolchain here would cost the minute this job
           # exists to save. A cargo that cannot read them makes the run `full`, never a silent pass.
@@ -199,7 +219,7 @@ jobs:
     if: >-
       needs.changes.outputs.code == 'true' && needs.changes.outputs.mode == 'full' && (
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      (github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true') ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
@@ -229,7 +249,7 @@ jobs:
     if: >-
       needs.changes.outputs.code == 'true' && needs.changes.outputs.mode == 'full' && (
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      (github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true') ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
@@ -264,7 +284,7 @@ jobs:
     needs: changes
     if: >-
       needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_core == 'true' &&
-      github.event_name == 'pull_request' && !github.event.pull_request.draft
+      github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -291,7 +311,7 @@ jobs:
     if: >-
       needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_core == 'true' &&
       needs.changes.outputs.impact_platforms == 'true' &&
-      github.event_name == 'pull_request' && !github.event.pull_request.draft
+      github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -317,7 +337,7 @@ jobs:
     needs: changes
     if: >-
       needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_python != '' &&
-      github.event_name == 'pull_request' && !github.event.pull_request.draft
+      github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
@@ -339,7 +359,7 @@ jobs:
     needs: changes
     if: >-
       needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_godot == 'true' &&
-      github.event_name == 'pull_request' && !github.event.pull_request.draft
+      github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -362,7 +382,7 @@ jobs:
     if: >-
       always() && !cancelled() && (
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      github.event_name == 'pull_request' ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.mode == 'full') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
@@ -373,6 +393,7 @@ jobs:
       - name: Require every shard green, or say why none ran
         env:
           CHANGES: ${{ needs.changes.result }}
+          DRAFT: ${{ needs.changes.outputs.draft }}
           CODE: ${{ needs.changes.outputs.code }}
           MODE: ${{ needs.changes.outputs.mode }}
           NOTE: ${{ needs.changes.outputs.note }}
@@ -386,6 +407,7 @@ jobs:
           GODOT: ${{ needs.impact-godot.result }}
         run: |
           if [ "$CHANGES" != success ]; then echo "changes: $CHANGES: nothing is known, so nothing passes"; exit 1; fi
+          if [ "$DRAFT" = true ]; then echo "draft: this pull request is a draft now, so it is not judged; mark it ready for review and a fresh run judges it"; exit 1; fi
           if [ "$MODE" = impact ]; then
             echo "test: $NOTE (the selection and its reasons are in the changes job's log)" | tee -a "$GITHUB_STEP_SUMMARY"
             status=0
@@ -412,7 +434,7 @@ jobs:
     if: >-
       needs.changes.outputs.code == 'true' && needs.changes.outputs.mode == 'full' && (
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      (github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true') ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
@@ -442,7 +464,7 @@ jobs:
     if: >-
       needs.changes.outputs.code == 'true' && needs.changes.outputs.mode == 'full' && (
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      (github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true') ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
@@ -474,7 +496,7 @@ jobs:
     if: >-
       always() && !cancelled() && (
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      github.event_name == 'pull_request' ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.mode == 'full') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
@@ -485,6 +507,7 @@ jobs:
       - name: Require every shard green, or say why none ran
         env:
           CHANGES: ${{ needs.changes.result }}
+          DRAFT: ${{ needs.changes.outputs.draft }}
           CODE: ${{ needs.changes.outputs.code }}
           MODE: ${{ needs.changes.outputs.mode }}
           NOTE: ${{ needs.changes.outputs.note }}
@@ -494,6 +517,7 @@ jobs:
           NATIVE: ${{ needs.impact-core-native.result }}
         run: |
           if [ "$CHANGES" != success ]; then echo "changes: $CHANGES: nothing is known, so nothing passes"; exit 1; fi
+          if [ "$DRAFT" = true ]; then echo "draft: this pull request is a draft now, so it is not judged; mark it ready for review and a fresh run judges it"; exit 1; fi
           if [ "$MODE" = impact ] && [ "$WANT" = true ]; then
             echo "test-windows: platform-specific change: impact-core on macOS and Windows: $NATIVE" | tee -a "$GITHUB_STEP_SUMMARY"
             test "$NATIVE" = success
@@ -524,7 +548,7 @@ jobs:
     if: >-
       needs.changes.outputs.code == 'true' && needs.changes.outputs.mode == 'full' && (
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      (github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true') ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
@@ -554,7 +578,7 @@ jobs:
     if: >-
       needs.changes.outputs.code == 'true' && needs.changes.outputs.mode == 'full' && (
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      (github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true') ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
@@ -591,7 +615,7 @@ jobs:
     if: >-
       always() && !cancelled() && (
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      github.event_name == 'pull_request' ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.mode == 'full') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
@@ -602,6 +626,7 @@ jobs:
       - name: Require every shard green, or say why none ran
         env:
           CHANGES: ${{ needs.changes.result }}
+          DRAFT: ${{ needs.changes.outputs.draft }}
           CODE: ${{ needs.changes.outputs.code }}
           MODE: ${{ needs.changes.outputs.mode }}
           NOTE: ${{ needs.changes.outputs.note }}
@@ -611,6 +636,7 @@ jobs:
           NATIVE: ${{ needs.impact-core-native.result }}
         run: |
           if [ "$CHANGES" != success ]; then echo "changes: $CHANGES: nothing is known, so nothing passes"; exit 1; fi
+          if [ "$DRAFT" = true ]; then echo "draft: this pull request is a draft now, so it is not judged; mark it ready for review and a fresh run judges it"; exit 1; fi
           if [ "$MODE" = impact ] && [ "$WANT" = true ]; then
             echo "test-macos: platform-specific change: impact-core on macOS and Windows: $NATIVE" | tee -a "$GITHUB_STEP_SUMMARY"
             test "$NATIVE" = success
@@ -638,7 +664,7 @@ jobs:
     if: >-
       needs.changes.outputs.code == 'true' && needs.changes.outputs.mode == 'full' && (
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      (github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true') ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
@@ -672,7 +698,7 @@ jobs:
     if: >-
       needs.changes.outputs.clients == 'true' && needs.changes.outputs.mode == 'full' && (
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      (github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true') ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
@@ -707,7 +733,7 @@ jobs:
     if: >-
       needs.changes.outputs.code == 'true' && needs.changes.outputs.mode == 'full' && (
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      (github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true') ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
@@ -764,7 +790,7 @@ jobs:
       needs.changes.outputs.code == 'true' && (needs.changes.outputs.mode == 'full' ||
       (needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_removability == 'true')) && (
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      (github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true') ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
@@ -792,7 +818,7 @@ jobs:
     if: >-
       always() && !cancelled() && (
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      github.event_name == 'pull_request' ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.mode == 'full') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
@@ -803,6 +829,7 @@ jobs:
       - name: Require a classified change set and every shard, or say why removability is deferred
         env:
           CHANGES: ${{ needs.changes.result }}
+          DRAFT: ${{ needs.changes.outputs.draft }}
           CODE: ${{ needs.changes.outputs.code }}
           MODE: ${{ needs.changes.outputs.mode }}
           NOTE: ${{ needs.changes.outputs.note }}
@@ -810,6 +837,7 @@ jobs:
           SHARDS: ${{ needs.removability-shard.result }}
         run: |
           if [ "$CHANGES" != success ]; then echo "changes: $CHANGES: nothing is known, so nothing passes"; exit 1; fi
+          if [ "$DRAFT" = true ]; then echo "draft: this pull request is a draft now, so it is not judged; mark it ready for review and a fresh run judges it"; exit 1; fi
           runs=false
           if [ "$CODE" != true ]; then
             echo "removability: $NOTE" | tee -a "$GITHUB_STEP_SUMMARY"

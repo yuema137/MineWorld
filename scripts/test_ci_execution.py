@@ -134,6 +134,33 @@ class ExecutionTests(unittest.TestCase):
         self.assertIn("shard: ${{ matrix.shard }}", job)
         self.assertIn("python --shard ${{ matrix.shard }}", job)
 
+    def test_a_draft_is_read_live_and_a_required_gate_fails_on_it_never_skips(self):
+        """#685: a run started by a push made while the pull request was a draft, kept by the concurrency group
+        after a `ready_for_review` seconds later, read `github.event.pull_request.draft == true` and skipped every
+        required gate, which branch protection counts as passed. No workflow reads the payload's draft flag; every
+        gated job reads `changes`' live `draft`; each required gate runs on every pull request and fails on a
+        draft, so it is never reported skipped. Read as text, without YAML."""
+        workflows = ci_layer.ROOT / ".github" / "workflows"
+        for path in sorted(workflows.glob("*.yml")):
+            self.assertNotIn("pull_request.draft", path.read_text(encoding="utf-8"), path.name)
+        text = (workflows / "ci.yml").read_text(encoding="utf-8")
+        changes = text[text.index("\n  changes:\n") : text.index("\n  fast:\n")]
+        self.assertIn("draft: ${{ steps.draft.outputs.draft || 'false' }}", changes)
+        self.assertIn('gh api "repos/$REPO/pulls/$NUMBER" --jq .draft', changes)
+        self.assertIn("pull-requests: read", changes)
+        for gate in ("test", "test-macos", "test-windows", "removability"):
+            start = text.index(f"\n  {gate}:\n")
+            body = text[start : text.index("\n\n", start + 1)]
+            head = body[: body.index("\n    steps:")]
+            # The gate runs on every pull request: no draft condition in its `if`.
+            self.assertIn("github.event_name == 'pull_request' ||", head, gate)
+            self.assertNotIn("outputs.draft", head, gate)
+            self.assertIn("DRAFT: ${{ needs.changes.outputs.draft }}", body, gate)
+            self.assertIn('if [ "$DRAFT" = true ]; then echo "draft:', body, gate)
+            self.assertIn('exit 1; fi', body[body.index('if [ "$DRAFT" = true ]') :], gate)
+        gated = re.findall(r"github\.event_name == 'pull_request' && needs\.changes\.outputs\.draft != 'true'", text)
+        self.assertGreaterEqual(len(gated), 10, "the gated jobs read the live draft state")
+
     def test_the_workflow_runs_every_removability_shard_and_the_gate_needs_them(self):
         """#646 review: the workflow's removability-shard matrix is exactly {3d, lm} x {1/N .. N/N}, and the
         required gate needs that job, so a shard dropped from the matrix cannot leave tests unrun behind a green

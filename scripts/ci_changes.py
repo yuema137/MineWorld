@@ -381,9 +381,11 @@ def main(arguments: list[str]) -> int:
     print(f"[changes] clients={far}: the far-field job {'runs' if far == 'true' and mode == 'full' else 'is skipped'}")
     print(f"[changes] mode={mode}{': ' + note_of(mode) if note_of(mode) else ': every layer on every OS'}")
     if options.draft == "true":
-        # ci.yml gates every job but `changes` and `fast` on a non-draft pull request (#540): the mode above is
-        # what the run would be once the pull request is ready for review.
-        print("[changes] draft: gated jobs skipped (mark the pull request ready for review to run them)")
+        # ci.yml skips every job but `changes`, `fast` and the required gates on a pull request that is a draft now
+        # (its live state, never the event payload); the required gates fail on it, so a draft is never reported
+        # as passed by skipping. The mode above is what the run would be once the pull request is ready for review.
+        print("[changes] draft: gated jobs skipped and the required gates fail (mark the pull request ready for "
+              "review to run them)")
     for line in why:
         print(f"[changes]   {line}")
     if mode == "impact":
