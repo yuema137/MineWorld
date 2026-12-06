@@ -4,7 +4,8 @@
 # Triggers, what blocks, and why are docs/DECISIONS.md ARC-48 (and its 2026-10-09 note) and ARC-154; the
 # service and images are DEP-17 and DEP-18; AC-8's measurement and runners are ARC-49 and DEP-19. Jobs
 # name layers; the commands of a layer live in scripts/ci_layer.py only. The job names `fast`, `test`,
-# `test-macos` and `removability` are an interface: a required check matches them by name.
+# `test-macos`, `test-windows` and `removability` are an interface: each is a required check, matched by name
+# (`test-windows` since the operator's ruling of 2026-12-06, ARC-154's note of that date).
 #
 # Speed first (operator policy of 2026-10-18, ARC-154), with impact selection per pull request (operator
 # ruling of 2026-11-27, ARC-154's dated note). `changes` classifies the run with scripts/ci_changes.py into
