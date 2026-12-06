@@ -234,3 +234,61 @@ the act took any time.
 **Count:** 36 shipped action kinds. 4 start or are a Process (`sleep`, `sleep-until`, `accept-invitation`, `fish`);
 `wake` ends one; 3 are paced strides or start a walk (`move`, `walk-step`, `walk-to`). The other **28 occupy zero world
 time**, including every social, commercial, eating and posture act a reader of history cares about.
+
+---
+
+## 8. AD-b — execution contract and ledger (meal Process)
+
+**Session:** AD-b implementation (Claude subagent of the primary coordinator), 2026-12-05. Worktree
+`/Users/yuema137/mineworld-worktrees/impl-ad-b`, branch `mvp0/pr-ad-b-meal`, base `origin/main @ 963f0ae5` with
+`docs/plan-action-duration` (this document, through `ec821012`: AC-AD-4) merged in.
+
+### 8.1 Execution contract
+
+| Item | Contract |
+| --- | --- |
+| Scope | D-AD-2 only: the `meal` Process in `systems/consumption`, its README, the MODULE_SPEC paragraph (§4.2 needs, after the portion rule, where `eat` is specified), tests, goldens. |
+| Owner | `consumption` owns the `meal` Process kind and `meal-ended`. No kernel, contract, client or controller change; no other pack touched. Conversation code is AD-a's. |
+| Invariants | Effects (`items-consumed` / `portion-used`, needs' fold) stay at each act's instant and are unchanged. One meal per eater. A later act never shortens a meal. `meal-ended` reaches the eater alone (`Visibility::Participants`, sole participant), not biographical, nothing disclosed to others (`ARC-173`, Q-AD-4). Nothing new is refused. Fine-grained acts stay instants. |
+| Lengths | Compiled defaults `MEAL_LENGTH` 1 200 s (food), `DRINK_LENGTH` 600 s (drink), Q-AD-3. |
+| Persistence | The meal's eater and items live in the kernel-persisted Process state (`MealState`); `started` is the Process record's own `started`. Nothing in pack memory (AC-AD-4, B2). `ConsumptionSystem::VERSION` 2 → 3. |
+| Acceptance | AC-AD-1 meal half (every `items-consumed` and `portion-used` inside a meal interval), AC-AD-2, AC-AD-3, AC-AD-4 meal half; mutation check; goldens re-recorded once with reason lines. |
+| Validation | Affected test binaries only (`-p mineworld-consumption`, the CLI goldens tests that move), fmt + clippy on the touched crate; CI on the exact head is the gate. |
+
+### 8.2 Bounded details resolved in execution
+
+- **BD-AD-b-1 — "extends it to `at + length`".** The new end is `max(current end, at + length of this act)`. A drink
+  10 min into a food meal therefore does not pull the 20-min end in; food after a drink pushes the end to the bite +
+  20 min. A Process that is only rescheduled when the end moves out; the kernel ignores the superseded wake.
+- **BD-AD-b-2 — Start point.** The meal starts or extends in `resolve` of an accepted `eat`/`drink`, whichever of
+  `items-consumed` or `portion-used` the act states (red-team M1), as group-activity starts its Process in
+  `resolve`. Replay re-executes the dispatch, so the Process is reproduced (AC-AD-2).
+- **BD-AD-b-3 — `items` and portions (red-team M1).** `meal-ended.items` lists the item (kind) of every act in
+  order, duplicates kept: a portion contributes its unit's kind once per bite, with no `of`/`left` (those stay on
+  inventory's `portion-used`). Proposed one-line wording for §3.2 if the coordinator wants it in the design:
+  "`items` is the kind of every eat/drink in order, one entry per act, a portion counting as its kind."
+- **BD-AD-b-4 — Lookup.** A person's running meal is found by scanning the running Processes for kind `meal` with
+  participants `[person]` (the pattern of `server/src/runtime/advance/town.rs` `resting_of`); no new component, so
+  `consumption` still owns no component and discloses nothing.
+- **BD-AD-b-5 — Interruption.** Default (`interrupt` leaves it running); the meal is not ended by leaving a place,
+  as §3.2 says.
+
+### 8.3 Ledger
+
+| # | Commit | Implementation | Deterministic validation | LLM logic review |
+| --- | --- | --- | --- | --- |
+| 1 | `feat(consumption): a meal is a meal Process ending in meal-ended` | [ ] | [ ] | [ ] |
+| 2 | `test(goldens): re-record for the meal Process` | [ ] | [ ] | [ ] |
+
+### 8.4 Review dispositions (red-team `_reviews/669-20261205.md`)
+
+- **B2 (HIGH)** — addressed: state in Process state, `SystemVersion` 3, AC-AD-4 test
+  `tests/meal.rs::a_world_stopped_mid_meal_and_resumed_ends_the_meal_with_its_whole_extent` (SQLite save, drop,
+  `PersistentWorld::resume`, the meal survives and ends with `started` and all items; facts byte-equal to the
+  uninterrupted run).
+- **M1** — addressed: BD-AD-b-2, BD-AD-b-3; the restart test eats by the portion (`portion-used`) on both sides of
+  the restart.
+- **M3** — addressed in the goldens commit: the posture_life fixtures (with the posture-withheld independence check)
+  and the pre-n2 `run-seed-7-days-2.txt` (withheld-offer method, SOURCE.md) besides `scripts/baselines.txt`. Whichever
+  of AD-a / AD-b merges second re-records all of them.
+- **B1, M2** — AD-a's; not touched here. **L1** — no motivated-run counts are added to AD-b's goldens.
