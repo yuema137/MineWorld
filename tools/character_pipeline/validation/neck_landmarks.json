@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "about": "The mesh-landmark readings of PIPELINE.md §15.3 (Validation, 2026-12-05): four men's tragion (the ear canal's notch, +/- 5 mm) and C7 (the neck's base on the back midline, +/- 10 mm, +/- 15 mm under a collar), read on ortho_neck.py's renders of the committed bind glTF (main @ 61712a3e) with neck_grid.py's 5 mm height grid. Heights in mm on the glTF axis (the sole is at -17.7 mm). The estimates are mwcast/neck.py's bind landmarks of the same bodies.",
+  "invocation": [
+    "blender --background --factory-startup --python tools/character_pipeline/validation/ortho_neck.py -- <out> clients/3d-spike/assets/characters/cast/<id>/<id>.gltf <centre_height_m> 0.32",
+    "python3 tools/character_pipeline/validation/neck_grid.py <out> <id> <tragion_est_m> <cervicale_est_m> [<tragion_read_mm> <c7_read_mm>]"
+  ],
+  "bodies": {
+    "dev-raman": {"centre_height_m": 1.48, "tragion_est_m": 1.549, "cervicale_est_m": 1.413, "tragion_read_mm": 1535, "c7_read_mm": 1445, "c7_covered": false},
+    "felix-okafor": {"centre_height_m": 1.57, "tragion_est_m": 1.651, "cervicale_est_m": 1.488, "tragion_read_mm": 1645, "c7_read_mm": 1565, "c7_covered": true},
+    "bruno-lindqvist": {"centre_height_m": 1.48, "tragion_est_m": 1.549, "cervicale_est_m": 1.408, "tragion_read_mm": 1540, "c7_read_mm": 1465, "c7_covered": true},
+    "finn-halvorsen": {"centre_height_m": 1.54, "tragion_est_m": 1.595, "cervicale_est_m": 1.484, "tragion_read_mm": 1588, "c7_read_mm": 1500, "c7_covered": false}
+  },
+  "not_read": ["bob-achterberg", "elin-berg", "hugo-marchetti", "ivan-petrov", "otto-brandt"]
+}
