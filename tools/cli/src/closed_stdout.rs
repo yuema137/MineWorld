@@ -8,6 +8,14 @@
 //! standard output and exits with [`EXIT`], printing nothing. Any other panic reaches the previous hook
 //! unchanged.
 //!
+//! The exit runs no destructor, and none is needed. A save is never finished by a `Drop`. Every revision is
+//! committed in its own SQLite transaction before the command prints again
+//! (`mineworld_persistence::PersistentWorld`'s commit; `SqliteBackend::commit`). A WAL save keeps every
+//! committed transaction when the process ends (`Durability::ProcessCrash`). The WAL checkpoint that closing
+//! the connection would run is replayed by the next open. Files the other commands write are written whole
+//! (`std::fs::write`), not through a buffered writer. So a run cut short leaves the save at its last committed
+//! revision: it replays, and the same command resumes it (`tests/closed_stdout.rs`).
+//!
 //! `server` does not install it. A server's work is its world and its sockets, and a panic on one of its
 //! threads must not end the process before the world is stopped and saved.
 
