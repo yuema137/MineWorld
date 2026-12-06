@@ -140,7 +140,10 @@ fn list_file(name: &str, contents: &str) -> (mineworld_test_support::Scratch, St
 /// days 1–4 are unchanged and the counts move from day 5; taken from CI's own output of this test on Linux
 /// (milestone run 46355920823, head 8dc2c877, #613). Re-captured by S34-d1 #551 (the rest band: residents
 /// sit) and again by fix/rest-band-group-activity (D-d1-4: the band never acts for a group-activity member),
-/// from this build's own `run`.
+/// from this build's own `run`. Re-captured by AD-a (action-duration D-AD-1, 2026-12-05): every
+/// conversation now ends with a `conversation-ended` fact, so each day's count moves by the conversations
+/// ended that day and a `facts conversation-ended 5514` line appears (= `conversation-started`); every
+/// consult, request and activity line is unchanged; from this build's own `run`.
 #[test]
 fn with_no_decision_list_run_prints_what_the_base_printed() {
     let (ok, stdout, stderr) =

@@ -1,5 +1,5 @@
-day 1  revision 2646  facts 3814
-day 2  revision 5255  facts 7298
+day 1  revision 2694  facts 3897
+day 2  revision 5359  facts 7471
 consults   6057
 requests   accept-invitation accepted 37
 requests   buy accepted 30
@@ -25,6 +25,7 @@ facts      arrived 4269
 facts      became-acquainted 96
 facts      body-formed 4
 facts      calendar-configured 1
+facts      conversation-ended 173
 facts      conversation-started 173
 facts      currency-declared 1
 facts      day-began 3

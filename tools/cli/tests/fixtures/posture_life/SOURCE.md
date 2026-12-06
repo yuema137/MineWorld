@@ -29,3 +29,12 @@ portions change what no-posture Market Town does, so its file is re-written by t
 regression baseline; Lakeside and Social Café unchanged. Independence check repeated on this head: with the posture
 System Pack withheld (confirmed by `validate`'s refusal), the test **PASSES byte-for-byte** against the committed
 files.
+
+**AD-a, 2026-12-05 (`mvp0/pr-ad-a-conversation` on main `90fba8b0`).** The conversation pack ends every conversation
+with a `conversation-ended` fact (action-duration D-AD-1), so all three files move: each day's revision and fact counts,
+a new `facts conversation-ended` line (Lakeside 585, Social Café 630, Market Town 300, each equal to
+`conversation-started`) and the `history` fingerprint; every consult, request and activity line is unchanged. Re-written
+by the test's writer (`MINEWORLD_WRITE_NO_POSTURE=1`). Independence check repeated on this head: with the posture System
+Pack withheld (`systems/installed/src/lib.rs` without its `Posture` entry and with `register_anchorings: []`, never
+committed, reverted; confirmed by `validate worlds/market-town` refusing because the world enables 'posture', which the
+build does not provide), the test **PASSES byte-for-byte** against the committed files.
