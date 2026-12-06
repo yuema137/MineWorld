@@ -1,0 +1,5 @@
+backend: matraix 1.0.0
+mask: all 1
+attributes-matraix: 1240 attribute(s)
+core: 55 attribute(s)
+1295 attribute(s); clean

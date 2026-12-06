@@ -10,9 +10,10 @@ extends SceneTree
 var _fails := 0
 var _sent: Array = []
 ## The advance module's own trigger and stop adapter, read from it rather than spelled here: a client
-## script names no action (I-S14-1, `tests/acceptance/tests/client_rules.rs`).
-var _starter: String = MineWorldAdvance.STARTS.keys()[0]
-var _until: String = MineWorldAdvance.STARTS.values()[0]
+## script names no action (I-S14-1, `tests/acceptance/tests/client_rules.rs`). Set in `_init` from
+## `MineWorldAdvance.STARTS`, which the checks hold to exactly one entry.
+var _starter := ""
+var _until := ""
 
 
 ## The three signals and the seat `MineWorldAdvance.attach` reads from the protocol module's client, which this
@@ -25,6 +26,11 @@ class FakeClient extends Node:
 
 
 func _init() -> void:
+	for starter in MineWorldAdvance.STARTS:
+		_starter = String(starter)
+		_until = String(MineWorldAdvance.STARTS[starter])
+	_check(MineWorldAdvance.STARTS.size() == 1 and _starter != "" and _until != "",
+		"advance: STARTS names exactly one trigger and its stop adapter (the checks below read it)")
 	for problem in MineWorldText.load_layers("", PackedStringArray()):
 		push_warning(problem)
 	MineWorldText.set_language("en")

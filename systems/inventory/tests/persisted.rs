@@ -8,11 +8,15 @@
 mod support;
 
 use mineworld_contracts::{ActionResult, EventEnvelope};
+use mineworld_inventory::OpenedUnits;
 use mineworld_kernel::World;
 use mineworld_persistence::{
     Creation, Durability, PersistenceBackend, PersistentWorld, SqliteBackend, verify,
 };
-use support::{GENESIS, Pass, Town, compose, holdings_of, pass_intent, state, t};
+use support::{
+    Bite, GENESIS, Pass, Town, Workshop, compose, compose_with_workshop, holdings_of, pass_intent,
+    state, t,
+};
 
 const INSTANCE: u128 = 0x5eed_0000_0000_0000_0000_0000_0011_0d08;
 
@@ -144,4 +148,92 @@ fn holdings_saved_mid_trade_are_resumed_and_continue_as_an_uninterrupted_world()
     drop(resumed);
     let verified = verify(open(&stopped).as_ref(), compose()).expect("the history verifies");
     assert!(verified.revisions >= 2);
+}
+
+/// D-E3 (`ARC-375`): a coffee divided into three, its first portion eaten before the world stops and
+/// the last two after it is resumed, ends exactly as the world that ate all three straight: the opened
+/// unit rides the save, and no portion is lost or used twice.
+#[test]
+fn an_opened_unit_saved_between_portions_resumes_and_is_eaten_to_the_end() {
+    let create_workshop = |scratch: &Scratch| {
+        let (town, facts) = Town::assemble();
+        let Town { mut world, keys } = town;
+        world.install(Workshop).expect("after inventory");
+        let backend = SqliteBackend::create(&scratch.0, Durability::ProcessCrash).expect("creates");
+        let (persisted, _) = PersistentWorld::create(
+            Box::new(backend),
+            world,
+            Creation {
+                instance: INSTANCE,
+                pack: "inventory-test".to_owned(),
+                at: GENESIS,
+                facts,
+            },
+        )
+        .expect("a save is created");
+        (persisted, keys)
+    };
+    let eat = |persisted: &mut PersistentWorld, town: &Town, id: u64| {
+        let (alice, coffee) = (town.id("alice"), town.item("coffee"));
+        let at = t(i64::try_from(id).expect("small"));
+        let request = Bite {
+            holder: alice,
+            item: coffee,
+            of: 3,
+            forged_left: None,
+        };
+        let intent = mineworld_contracts::ActionIntent::new(
+            mineworld_contracts::ActionId::from_raw(id),
+            alice,
+            mineworld_contracts::ActionRecord::new::<Bite>(
+                serde_json::to_vec(&request).expect("encodes"),
+            ),
+            at,
+        );
+        let done = persisted.dispatch(&intent, at).expect("dispatches");
+        assert!(matches!(done.result(), ActionResult::Accepted { .. }));
+        done.events().to_vec()
+    };
+
+    let straight = Scratch::new("portions-straight");
+    let (mut uninterrupted, keys) = create_workshop(&straight);
+    let town = Town {
+        world: World::new(),
+        keys,
+    };
+    let mut last_straight = Vec::new();
+    for id in 1..=3 {
+        last_straight = eat(&mut uninterrupted, &town, id);
+    }
+
+    let stopped = Scratch::new("portions-stopped");
+    let (mut first, _) = create_workshop(&stopped);
+    eat(&mut first, &town, 1);
+    let saved = state(first.world());
+    let opened = first
+        .world()
+        .read()
+        .component::<OpenedUnits>(town.id("alice"))
+        .cloned();
+    assert!(opened.is_some(), "a unit is open when the world stops");
+    drop(first);
+
+    let (mut resumed, _) =
+        PersistentWorld::resume(open(&stopped), compose_with_workshop()).expect("resumes");
+    assert_eq!(state(resumed.world()), saved, "the opened unit was saved");
+    let mut last_resumed = Vec::new();
+    for id in 2..=3 {
+        last_resumed = eat(&mut resumed, &town, id);
+    }
+    assert_eq!(state(resumed.world()), state(uninterrupted.world()));
+    assert_eq!(
+        serde_json::to_vec(&last_resumed).expect("encodes"),
+        serde_json::to_vec(&last_straight).expect("encodes"),
+        "the last portion's fact is byte-identical"
+    );
+    assert_eq!(
+        holdings_of(resumed.world(), &town.keys, "alice"),
+        [("coffee".to_owned(), 1), ("tea".to_owned(), 1)],
+        "the eaten coffee left with its last portion"
+    );
 }

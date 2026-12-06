@@ -17,8 +17,9 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 KCAL_MAX = 100_000
 """The largest kcal number the `needs` pack states (`MODULE_SPEC.md` §4.2)."""
 
-NEEDS_SCHEMAS = (1, 2)
-"""The `needs` record schemas this adapter reads; any other is not read at all."""
+NEEDS_SCHEMAS = (1, 2, 3)
+"""The `needs` record schemas this adapter reads; any other is not read at all. Schema 3 (ARC-375) is 2 plus
+`portions` on a kind's entry, which this adapter does not read."""
 
 
 class FoodEnergyLine(BaseModel):

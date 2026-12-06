@@ -6,7 +6,7 @@ after this design PR merges.
 **Ruling:** on 2026-11-30 the operator chose option A ("都按你的推荐"), relayed by the coordinator. Re-solve the
 standing arm clearance from the body's measured surface with the existing contact gates, so the hand and the arm clear
 the body together. After that, the relaxed hand applies to every body through one pipeline.
-**Parent:** [`step-26-cast.md`](step-26-cast.md) §14 F-S26-12, F-S26-13 · **Origin:** PR #652 (protagonist 2048²
+**Parent:** [`step-26-cast.md`](step-26-cast.md) §14 F-S26-12, F-S26-15 · **Origin:** PR #652 (protagonist 2048²
 and the grip's finger axis) · **Base:** `origin/main` after #652 · **Lane:** cast / NPC.
 **Credits:** none (no Meshy, no image calls).
 
@@ -44,7 +44,7 @@ left upper arm in the trunk; Vera's right sleeve 49.5 mm). The worst frames are 
 
 PR #652 measured what a relaxed hand adds. Neff & Seidel's hanging hand (AMDO 2006, Table 2, "Angle" +
 "Deviation"; MCP 15–21°, PIP 18–25°, DIP 1–12°), bent about the profile's +X, moved `hand_mm` by −6.1 to +5.1 mm.
-Eleven bodies went deeper, so #652 shipped without the standing hand (step-26 F-S26-13). The fingers add a few
+Eleven bodies went deeper, so #652 shipped without the standing hand (step-26 F-S26-15). The fingers add a few
 millimetres. The arm pose is the interpenetration.
 
 ## 2. What the deleted stance solver did, and why it was removed (audit)

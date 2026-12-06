@@ -53,6 +53,35 @@ async fn until_ended(server: &Server, sleeper: &mut Client) -> Value {
     }
 }
 
+/// The sleeper's own `asleep` record's `since` and `alarm`, in world seconds, from the first observation that
+/// discloses it (the alarm is disclosed to the sleeper alone).
+async fn asleep_instants(sleeper: &mut Client, me: EntityId) -> (i64, i64) {
+    let seen = sleeper
+        .observation_where("the sleeper's asleep record", |seen| {
+            seen.entity(me).is_some_and(|entity| {
+                entity
+                    .components()
+                    .iter()
+                    .any(|record| record.component_type().as_str() == "asleep")
+            })
+        })
+        .await;
+    let seen = serde_json::to_value(&seen).expect("json");
+    let record = seen["entities"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|entity| entity["components"].as_array().into_iter().flatten())
+        .find(|record| record["component_type"] == json!("asleep"))
+        .expect("the asleep record");
+    let instant = |key: &str| {
+        record["payload"][key]
+            .as_i64()
+            .unwrap_or_else(|| panic!("asleep.{key} is world seconds: {record}"))
+    };
+    (instant("since"), instant("alarm"))
+}
+
 async fn advance(server: &Server, operation: &str, until: &str) -> HttpAnswer {
     let body = format!(r#"{{"operation":"{operation}","seat":"carol","until":"{until}"}}"#);
     admin(server.address, "POST", "/admin/advance", Some(TOKEN), &body).await
@@ -98,7 +127,15 @@ async fn an_advance_finds_the_sleep_adapter_and_its_record_survives_a_kill() {
     );
 
     carol.submit_accepted(sleep_for(me, 60)).await;
-    let before = server.status().await;
+    // The hour is measured from the sleep's own instants, as disclosed to the sleeper (`asleep`: `since`,
+    // `alarm`), never from a status read after the accept: at 12× the world moves on while that read is in
+    // flight, so "an hour from the status" fell a second short on a slower runner (3 599 s, Linux CI).
+    let (since, alarm) = asleep_instants(&mut carol, me).await;
+    assert_eq!(
+        alarm - since,
+        3_600,
+        "sleep for 60 minutes sets the alarm an hour on"
+    );
     let started = std::time::Instant::now();
     let admitted = advance(&server, OPERATION, "sleep").await;
     assert_eq!(admitted.status, 200, "{:?}", admitted.body);
@@ -115,11 +152,11 @@ async fn an_advance_finds_the_sleep_adapter_and_its_record_survives_a_kill() {
         "an hour at 12x is five wall minutes; the advance took {:?}",
         started.elapsed()
     );
-    let after = server.status().await;
-    let slept = after["at"].as_i64().expect("at") - before["at"].as_i64().expect("at");
+    let after = server.status().await["at"].as_i64().expect("at");
+    let past_alarm = after - alarm;
     assert!(
-        (3_600..3_600 + 60).contains(&slept),
-        "the clock runs on from the alarm, an hour later: {slept} s"
+        (0..60).contains(&past_alarm),
+        "the clock runs on from the alarm (an hour after falling asleep at {since}): {past_alarm} s past {alarm}"
     );
 
     let repeated = advance(&server, OPERATION, "sleep").await;

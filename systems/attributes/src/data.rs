@@ -9,6 +9,7 @@ use mineworld_attributes_model::config::AttributesConfiguration;
 use mineworld_attributes_model::declaration::{AttributesFile, VocabulariesFile};
 use mineworld_attributes_model::labels::LabelFile;
 use mineworld_attributes_model::lock::LockFile;
+use mineworld_attributes_model::mapping::MappingFile;
 use mineworld_attributes_model::mask::MaskFile;
 use mineworld_attributes_model::profile::ProfileFile;
 use mineworld_attributes_model::{
@@ -45,6 +46,8 @@ pub(crate) const MASKS_DIRECTORY: DataDirectory = DataDirectory::from_static("ma
 
 /// `labels/`: label packs, one file per locale (S30-k, `ARC-129`); never stated as a fact.
 pub(crate) const LABELS_DIRECTORY: DataDirectory = DataDirectory::from_static("labels");
+/// `mappings/`: how a backend's values become built-ins' values (S30-h1, `ARC-126`).
+pub(crate) const MAPPINGS_DIRECTORY: DataDirectory = DataDirectory::from_static("mappings");
 
 impl OwnsData for AttributesSystem {
     const DIRECTORIES: &'static [DataDirectory] = &[
@@ -55,6 +58,7 @@ impl OwnsData for AttributesSystem {
         BACKENDS_DIRECTORY,
         MASKS_DIRECTORY,
         LABELS_DIRECTORY,
+        MAPPINGS_DIRECTORY,
     ];
     type File = DataFile;
     type Context = AttributesContext;
@@ -77,6 +81,8 @@ impl OwnsData for AttributesSystem {
             MaskFile::deserialize(deserializer).map(|file| DataFile::Mask(Box::new(file)))
         } else if directory == LABELS_DIRECTORY {
             LabelFile::deserialize(deserializer).map(|file| DataFile::Labels(Box::new(file)))
+        } else if directory == MAPPINGS_DIRECTORY {
+            MappingFile::deserialize(deserializer).map(|file| DataFile::Mapping(Box::new(file)))
         } else {
             Err(D::Error::custom(format!(
                 "attributes owns no directory '{directory}'"

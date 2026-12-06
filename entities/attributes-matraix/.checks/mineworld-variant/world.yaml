@@ -1,0 +1,20 @@
+# AC-h1-2's second world (the S30-h design §8): core-100-world with the built-in backend and without this pack.
+# It composes the `core` catalogue only. Read with --packs entities by the pack's declared checks (.optional.yaml).
+world:
+  id: mineworld-variant
+  name: Mineworld Variant
+  version: 0.1.0
+  license: MIT
+mineworld: "^0.1"
+requires:
+  person-attributes: "^1"
+systems:
+  - presence
+  - naming
+  - attributes
+configure:
+  - attributes
+places:
+  - cafe
+population: [alice, bob]
+seats: [alice, bob]
