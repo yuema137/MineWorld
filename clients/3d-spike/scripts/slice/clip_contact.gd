@@ -21,8 +21,13 @@
 ## what hangs beyond REACH_M over it (open awnings and leaf cards) are left out of the solids; the floor is judged by
 ## its own bound.
 ##
-## The pose is recorded just before each frame is drawn (`RenderingServer.frame_pre_draw`): the skeleton's pose and
-## its node's transform as they are drawn, after every script and modifier of the frame. Both bounds are read from `tools/character_pipeline/contact_tolerances.json`; none is
+## The pose is recorded in the skeleton's update of each processed frame (`Skeleton3D.skeleton_updated`, Godot 4.7:
+## "emitted when the final pose has been calculated will be applied to the skin ... all SkeletonModifier3D processing is
+## complete"; `skeleton_3d.cpp` emits it after `_process_modifiers()` and before the skins are set from the same global
+## poses, then restores the unmodified ones): the bones as the skin is drawn from them, the foot IK included, and the
+## node's transform after the frame's scripts (the fit moves it in `_process`, before the deferred update). No drawn
+## frame is needed, so the gate runs headless (PR S34-f §15 session 14: a window macOS stopped drawing left item 4
+## unmeasured). Every processed frame must have produced an update, or the play is unmeasured. Both bounds are read from `tools/character_pipeline/contact_tolerances.json`; none is
 ## written here. The drawn triangles are binned on a plan grid of CELL_M, so each vertical ray and each depth
 ## search reads only the triangles near it; the rays are exact (Geometry3D), with no physics body involved.
 class_name SliceClipContact
@@ -52,31 +57,9 @@ var sink_m := -1.0
 ## How far a planted foot may float over the floor (`floor.float.planted`): the seat probe's seated-feet row.
 var float_m := -1.0
 var problem := ""
-## A planted mutation (`--slice-seat-force-undrawn=`): record no drawn frame, so the play ends unmeasured.
-var force_undrawn := false
-
-
-## Waits until the window draws again: two process frames running each followed by a drawn frame
-## (`RenderingServer.frame_post_draw`, which a window macOS does not let draw -- covered by a full-screen app, on another
-## Space, the screen locked -- never emits). Returns the wall seconds waited, or -1.0 when it did not draw within `max_s`.
-static func await_drawing(probe: Node, max_s: float) -> float:
-	var drawn := {"n": 0}
-	var on_draw := func() -> void: drawn["n"] = int(drawn["n"]) + 1
-	RenderingServer.frame_post_draw.connect(on_draw)
-	var start := Time.get_ticks_msec()
-	var run := 0
-	var last := 0
-	var waited := 0.0
-	while run < 2:
-		await probe.get_tree().process_frame
-		run = run + 1 if int(drawn["n"]) > last else 0
-		last = int(drawn["n"])
-		waited = (Time.get_ticks_msec() - start) / 1000.0
-		if run < 2 and waited > max_s:
-			waited = -1.0
-			break
-	RenderingServer.frame_post_draw.disconnect(on_draw)
-	return waited
+## A planted mutation (`--slice-seat-skip-update=`): the skeleton update of this processed frame of the play (counted
+## from 1) is not recorded, as if the frame had produced none; the play must end unmeasured. 0: none skipped.
+var skip_update_at := 0
 
 
 func _init() -> void:
@@ -114,21 +97,26 @@ func judge(probe: Node, n: NPC, at: Vector3, floor_y: float, height: float, dept
 	var clock := {"t": 0.0, "clip": "SitDown"}
 	# The bones as drawn are read inside the skeleton's update: outside it a skeleton's poses are the animation's,
 	# before its modifiers (`GroundContact`, the foot IK) -- Godot restores them after `skeleton_updated`, and the skin
-	# is drawn from the modified ones. Reading them at `frame_pre_draw` judged the unmodified legs (session 3's feet
-	# "147 mm below the floor"). The node's transform is read at `frame_pre_draw`, after the frame's fit moved it.
-	var last := {"bones": [], "low": {}}
+	# is drawn from the modified ones (session 3's feet "147 mm below the floor" read them outside). The node's
+	# transform is read there too: the frame's fit has moved it in `_process`, before the deferred update. One pose per
+	# processed frame (`updated`: the frames that produced one); a second update in the same frame replaces the first.
+	var updated := {}
 	var on_update := func() -> void:
+		var frame := int(clock.get("frames", 0))
+		if frame == skip_update_at:
+			return
 		var bones: Array[Transform3D] = []
 		for b in sk.get_bone_count():
 			bones.append(sk.get_bone_global_pose(b))
-		last["bones"] = bones
 		# the feet against the floor by the cast pipeline's own measure (step-26 G-4, `GroundContact`'s support points,
 		# as the clips' gate C3 reads them): metres above the body's floor, per side
-		last["low"] = h._ground.lowest_by_side() if h._ground != null else {}
-	var record := func() -> void:
-		if (last["bones"] as Array).is_empty():
-			return
-		poses.append([clock["t"], clock["clip"], sk.global_transform, last["bones"], last["low"]])
+		var low: Dictionary = h._ground.lowest_by_side() if h._ground != null else {}
+		var pose := [clock["t"], clock["clip"], sk.global_transform, bones, low]
+		if updated.has(frame):
+			poses[-1] = pose
+		else:
+			poses.append(pose)
+		updated[frame] = true
 	var ticker := func(dt: float) -> void:
 		clock["t"] = float(clock["t"]) + dt
 		clock["frames"] = int(clock.get("frames", 0)) + 1
@@ -147,14 +135,11 @@ func judge(probe: Node, n: NPC, at: Vector3, floor_y: float, height: float, dept
 	# hidden on this body, and are not the drawn motion
 	await h.sit_on(height, true, depth)
 	sk.skeleton_updated.connect(on_update)
-	# `force_undrawn` (the probe's planted mutation): no frame is recorded, as in a window that draws nothing
-	if not force_undrawn:
-		RenderingServer.frame_pre_draw.connect(record)
 	if h.seat_cut(height):
 		# a cut pair (the hip past its range, or legs that reach no floor; §5.4) is drawn in one frame: no clip plays,
 		# so there is nothing to judge; reported `cut`, never a pass and never a miss
 		out["cut"] = true
-		_disconnect(sk, h, record, settled, on_update)
+		_disconnect(sk, h, settled, on_update)
 		return out
 	var waited := 0.0
 	while not done["down"] and waited < 20.0:
@@ -174,19 +159,22 @@ func judge(probe: Node, n: NPC, at: Vector3, floor_y: float, height: float, dept
 		await probe.get_tree().process_frame
 		ticker.call(probe.get_process_delta_time())
 		waited += probe.get_process_delta_time()
-	_disconnect(sk, h, record, settled, on_update)
+	_disconnect(sk, h, settled, on_update)
 	if not done["down"] or not done["up"]:
 		out["fails"].append("%s: a clip did not end within 20 s (down %s, up %s)" % [label, done["down"], done["up"]])
-	# every processed frame of the play must also have been drawn, or the run judged poses it never saw: a window that
-	# is occluded or throttled (macOS stops drawing a covered window while its scripts run on) recorded 1 pose of ~160
-	# in session 11 and passed. One frame per clip boundary may fall either side of the count (three clips).
+	# every processed frame of the play must have produced a skeleton update, or the run judged a pose short of what was
+	# drawn: fail closed. Frames 1 .. ticked - 1 (the play's own frames; the last one's update comes after the play is
+	# read, the frame before the first is `sit_on`'s).
 	var ticked := int(clock.get("frames", 0))
-	if poses.size() + 3 < ticked:
-		# the caller may wait for the window to draw again and play this body once more ([method await_drawing])
-		out["undrawn"] = true
-		out["drawn_of"] = [poses.size(), ticked]
-		out["fails"].append("%s: %d of %d played frames were drawn (the window was not drawing: covered or throttled); unmeasured, not a pass" % [
-			label, poses.size(), ticked])
+	var missing := 0
+	for f in range(1, ticked):
+		if not updated.has(f):
+			missing += 1
+	if missing > 0 or ticked < 2:
+		out["unmeasured"] = true
+		out["updated_of"] = [ticked - 1 - missing, ticked - 1]
+		out["fails"].append("%s: %d of %d processed frames produced a skeleton update; unmeasured, not a pass" % [
+			label, ticked - 1 - missing, ticked - 1])
 	var solid := _solids(drawn, at, floor_y)
 	# the seat's own surfaces are named by where they stand from the pelvis point along the body's facing (D-s6-1)
 	var facing := n.global_transform.basis.z
@@ -221,11 +209,9 @@ func judge(probe: Node, n: NPC, at: Vector3, floor_y: float, height: float, dept
 	return out
 
 
-func _disconnect(sk: Skeleton3D, h: Human, record: Callable, settled: Callable, on_update: Callable) -> void:
+func _disconnect(sk: Skeleton3D, h: Human, settled: Callable, on_update: Callable) -> void:
 	if sk.skeleton_updated.is_connected(on_update):
 		sk.skeleton_updated.disconnect(on_update)
-	if RenderingServer.frame_pre_draw.is_connected(record):
-		RenderingServer.frame_pre_draw.disconnect(record)
 	if h.seat_settled.is_connected(settled):
 		h.seat_settled.disconnect(settled)
 

@@ -2844,6 +2844,44 @@ at its cause.** Owner: Claude (Opus 5.5), resuming on `f8d76047`. Logs and scrip
   headless removes the window from the gate; the headless world-path tool (`world_clip.gd`) already reproduced the
   world's findings that way. To be shown equal to a drawn run before it replaces it; then item 4 in CI (Linux,
   headless, per-world shards, X-34f-2).
+- [x] **DEVIATION (measurement method; coordinator approved 2026-12-05 as a bounded change; bounds and judged
+  quantities unchanged): item 4 records in the skeleton's update and `--sit-points` runs headless.**
+  - *Source checked* (Godot 4.7 class reference, `Skeleton3D`; `scene/3d/skeleton_3d.cpp` at `4.7-stable`):
+    `skeleton_updated` is "emitted when the final pose has been calculated will be applied to the skin in the update
+    process. This means that all SkeletonModifier3D processing is complete"; `NOTIFICATION_UPDATE_SKELETON` "is called
+    once per frame in a deferred process"; in the source it runs `_process_modifiers()` (every modifier, each
+    `process_modification`, the foot IK's `TwoBoneIK3D`, `FootTilt` and `LegAngularLimit` among them), then
+    `emit_signal(skeleton_updated)`, then sets each skin bone from the same `global_pose` (`skeleton_bone_set_transform`
+    ... `bonesptr[bone_index].global_pose * skin->get_bind_pose(i)`), then restores the unmodified poses. So a pose read
+    in `skeleton_updated` is the pose the skin is drawn from; the node transform read there is after the frame's
+    `_process` (the fit). `SliceClipContact` already read the bones there; it now also takes the node transform there
+    and records the pose (one per processed frame; a second update replaces it), not at `frame_pre_draw`.
+  - *Guard:* "every processed frame produced a skeleton update" (frames 1 .. ticked − 1), fail closed: "N of M processed
+    frames produced a skeleton update; unmeasured, not a pass". Retry (3 plays) and fail-fast (3 bodies running) kept; the
+    draw wait removed (`await_drawing` gone). Mutation `--slice-seat-skip-update=<body|all>` drops one update (frame 10)
+    of each play: alba-ferreira 817 of 818 updated, 2 `RETRY`, unmeasured FAIL, hugo-marchetti measured (deepest 0.0 mm);
+    all forced: item 4 stopped after 3 bodies, north.2 / north.3 `SKIP`, `clips STOPPED` (`s14/hl/mutA.log`, `mutB.log`).
+  - *Launcher:* `--sit-points` runs headless; with `--slice-seat-shot-key=` (stills) it stays windowed on top.
+  - *Settle rule (`Human.seat_settled_pose`):* also waits `Human.SEAT_XFADE_S` of time before accepting; counted in
+    frames alone, ~300 frames/s headless read a body placed in one frame mid-fade (greta-novak north.3 −5.2 vs −0.7 mm
+    windowed; after: −1.0). Unchanged at ≤ 50 frames/s (10 frames ≥ 0.2 s).
+  - *Equivalence with the windowed Social Café PASS (`0f29ede8`), same points and bodies* (`compare_runs.py`): items 1-3
+    345 / 345 contact rows, verdicts identical, |Δ| ≤ 4.6 mm (mean −0.09, sd 0.46; two windowed runs: ≤ 1.0 mm);
+    seated feet 240 / 240, |Δ| ≤ 0.6 mm; item 4 44 / 44 body runs, deepest 0.0 / 0.0 mm per body (Δ 0.0), the lowest seat
+    vertex |Δ| ≤ 0.7 mm. **Tolerance:** a contact row is one reading of the moving seated loop at the instant the settle
+    rule stops, and the loop's own seat contact moves by up to 10-14 mm over a loop (the gate's `SitIdle`
+    `seat_contact_mm`, e.g. finn-halvorsen 10.4 mm, wes-calloway 13.6 mm, `loop_spread.py`); the differences (≤ 4.6 mm)
+    are inside that, and no verdict changed. Item 4's deepest values are compared exactly (0.0 = 0.0).
+  - *Known FAIL reproduced headless* (`s14/hl/drift.log`; npc.gd's seated guard removed, then restored, `git diff`
+    clean): alba-ferreira LeftLowerLeg **24.4-25.0 mm** into the bench standard at the end of `StandUp` at all six street
+    points; hugo-marchetti did not clip in this run (his world finding came from a run with 605 of 859 frames drawn;
+    `world_clip.gd` reproduced his 25.0 mm at 240 frames/s only: the drift's depth depends on the frame rate).
+- [x] **Item-4 verdict, headless, normal slots, no PRIORITY_ONLY** (`s14/verdict/`, on the change above): Social Café
+  **PASS** (345 rows, 44 body runs, 15 points cut), Market Town **PASS** (345, 44, 15), Lakeside **PASS** (667, 138,
+  23), variant seed 1 **PASS** (345, 44, 15), variant seed 2 **PASS** (345, 44, 15); 0 FAIL, 0 RETRY; gdparse PASS (162).
+  Cut points and pairs are never counted as passes.
+- CI (X-34f-2): a draft for a small separate PR after #674 is with the coordinator (`s14/ci_seat_job_draft.md`).
+- Superseded: "Ready for item 4, alone" below; item 4 no longer needs the machine alone.
 - **Ready for item 4**, alone (decision (d)): `_scratch/s34f/s14/run_item4.sh` (`CAST_PRIORITY=1`; the three worlds with
   `--slice-seat-clips=groups`, then the variant seeds 1 and 2). No item-4 run in this session. No server, contract,
   System or `clients/shared/sitting/` change. Remote CI: not consulted.

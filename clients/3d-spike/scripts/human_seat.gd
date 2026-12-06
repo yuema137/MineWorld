@@ -152,15 +152,22 @@ func sit_on(surface_y: float, animate := false, depth_m := 0.0) -> float:
 ## grounding's IK, which ramps in over some frames and lifts the thighs as it does -- by the rule
 ## [method _measure_seat_grounded] uses: the body's lowest seat vertex unchanged (0.5 mm) over two frames running,
 ## after at least ten frames and at most forty. A check of the seated contact reads it after this, not at once.
+## And never before the engine's cross-fade into the seated loop has had its time (`Human.SEAT_XFADE_S`): counted in
+## frames alone, a fast frame rate (a headless run, ~300 frames/s) read a body placed in one frame mid-fade (PR S34-f
+## §15 session 14: greta-novak 4.5 mm off the windowed reading).
 func seat_settled_pose() -> void:
 	var low := INF
 	var calm := 0
-	for k in 40:
+	var t := 0.0
+	var k := 0
+	while true:
 		await h.skeleton.skeleton_updated
+		t += h.get_process_delta_time()
 		var now := SeatContact.lowest(h)
 		calm = calm + 1 if absf(now - low) < 0.0005 else 0
 		low = now
-		if k >= 9 and calm >= 2:
+		k += 1
+		if t >= Human.SEAT_XFADE_S and ((k >= 10 and calm >= 2) or k >= 40):
 			return
 
 

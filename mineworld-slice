@@ -201,6 +201,7 @@ gi="voxel"
 gi_given=0
 farfield=0
 ontop=0
+sit_points=0
 scripted=0
 street=0
 frames=0
@@ -256,10 +257,11 @@ while [ $# -gt 0 ]; do
     --save=*)                              save_dir="${a#--save=}"; continue ;;
     --time-scale=*)                        time_scale="${a#--time-scale=}"; continue ;;
     --geometry)                            args+=("--slice-geometry"); scripted=1; headless=1; continue ;;
-    # S33-f: windowed, since the seat contact skins the bodies' vertices, which a headless run lacks. S34-f:
-    # its no-clipping gate over the played clips judges every drawn frame and refuses an undrawn run, and a window
-    # the OS considers hidden is not drawn, so it keeps its window on top, as --farfield does
-    --sit-points)                          args+=("--slice-seat"); scripted=1; ontop=1; continue ;;
+    # S34-f session 14: headless. The seat contact and the no-clipping gate skin the bodies' vertices on the CPU and
+    # read every pose in the skeleton's update, after every modifier (Godot 4.7 `Skeleton3D.skeleton_updated`), so
+    # nothing needs a drawn frame; a window the OS stopped drawing left item 4 unmeasured. Stills
+    # (--slice-seat-shot-key=) still need a window, kept on top, as --farfield does
+    --sit-points)                          args+=("--slice-seat"); scripted=1; sit_points=1; continue ;;
     # SJ C2: seated in the world given, then leave -- headless, world-agnostic, no intent submitted
     --join-check)                          join_check=1; args+=("--slice-join-check"); scripted=1; headless=1
                                            continue ;;
@@ -318,6 +320,12 @@ fi
 [ "$street" = "1" ] && [ "$frames" = "0" ] && headless=1
 [ "$market" = "1" ] && [ "$frames" = "0" ] && headless=1
 [ "$bodies" = "1" ] && [ "$frames" = "0" ] && headless=1
+if [ "$sit_points" = "1" ]; then
+  case " ${args[*]} " in
+    *" --slice-seat-shot-key="*) ontop=1 ;;
+    *) headless=1 ;;
+  esac
+fi
 if [ "$farfield" = "1" ] && [ "$gi_given" = "0" ]; then
   args+=("--gi=none")
 fi
