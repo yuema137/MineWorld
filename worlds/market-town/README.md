@@ -40,23 +40,33 @@ Every file of `worlds/social-cafe` was copied unchanged — its walls, furniture
 (`bodies`) included; the only differences are this README, the world's id and name, six appended
 systems (and the five generic packs above, with their configuration, and economy's
 configuration), the twenty kinds and the three
-organizations with their files, and blocks appended at the end of each person file (`holdings:`,
+organizations with their files, the decision list (`decisions.yaml`), and blocks appended at the end of each person file (`holdings:`,
 `economy:`, `needs:`, and `job:` for three).
 
 ## Food and money
 
-How the town was sized, so that an author of another world can repeat it (`pr-s35-nd-content.md` §2):
+Hunger here is a food-energy reserve: everybody uses 2 000 kcal a world day and holds at most one day's
+worth; a meal adds its kcal (`configure/needs.yaml`). One item is one whole serving — a loaf is the whole
+20 oz loaf, eaten at once. Prices are in US cents and are **dated US observations, contextual; cake
+authored**: each item file cites its source and says how good it is. Full table, sources and arithmetic:
+[`pr-fe-b-market-town-food-content.md`](../../.structured-coding/plans/mvp0/pr-fe-b-market-town-food-content.md).
 
-1. **Demand.** A person's hunger rises 120 an hour awake and 30 asleep: 16 × 120 + 8 × 30 = 2 160 a day.
-   Twelve people need 25 920 points of nourishment a day.
-2. **Supply.** Alice's and Felix's shifts make, each day, 8 croissants, 6 cakes, 10 sandwiches, 10
-   soups, 24 apples, 18 loaves, 6 milks and 6 juices: 33 000 points, 127 % of demand, so a short shift
-   or uneven buying still feeds everyone.
-3. **Prices.** A person without a job starts with 200 000 minor units. To eat for 300 days they may spend
-   about 600 a day, so food costs at most 0.28 a point: soup 160, sandwich 175, bread 130, cake 110,
-   croissant 95, apple 55. A day of the dearest food per point costs 605.
+| Food | kcal | Price | | Food | kcal | Price |
+| --- | ---: | ---: | --- | --- | ---: | ---: |
+| Sandwich (café) | 520 | $8.00 | | Bread loaf (store) | 1 508 | $2.67 |
+| Cake (café) | 410 | $4.25 | | Milk (store) | 150 | $1.55 |
+| Soup (café) | 260 | $2.49 | | Juice (store) | 120 | $0.83 |
+| Croissant (café) | 250 | $4.00 | | Apple (store) | 77 | $0.79 |
+| Coffee (black), Tea (plain) | 0 | $3.50, $3.25 | | Newspaper (station) | — | $2.00 |
 
-The numbers are content in this world's files. No code reads them.
+- **Residents buy food when hungry**, one serving at a time, and nothing by chance (`decisions.yaml`), so
+  coffee, tea and newspapers are bought by players only.
+- **Money.** Alice, Felix and Ivan earn San Diego's minimum wage, $17.75 an hour. Every other resident has
+  $25,000 of savings and no income; you, the visitor, start with **$10,000 and no income**. Eating café
+  food that lasts about **325 days** (at worst 312); store bread lasts about six years. Savers last about
+  812 days. After that a broke resident simply stays hungry.
+- **Shelves.** The café makes 66 sandwiches and the store 33 loaves a shift — enough for every resident
+  even if one shop is out. Unsold food piles up.
 
 Run it headless — everybody walks, talks, gives, buys, eats and drinks, and three of them work:
 
@@ -66,8 +76,7 @@ mineworld run worlds/market-town --headless --seed 7 --days 30
 ```
 
 The headless controller buys, eats and gives because each is offered as a complete request it can
-submit unchanged; it was never taught what they are ([`ARC-34`](../../docs/DECISIONS.md)). People
-without a job live on what they start with, sized for a 300-day run.
+submit unchanged; it was never taught what they are ([`ARC-34`](../../docs/DECISIONS.md)).
 
 ## The proof
 

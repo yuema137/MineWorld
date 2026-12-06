@@ -1,0 +1,40 @@
+load before: { 6.05 5.42 5.10 }
+ 10.2 s valid: {
+  "act": "say",
+  "amount": null,
+  "offer": null,
+  "place": null,
+  "recalls": [
+    {
+      "quote": "my locker cod
+ 11.8 s valid: {
+  "act": "say",
+  "amount": null,
+  "offer": null,
+  "place": "The Daily Bean",
+  "recalls": [
+    {
+      "quote": "m
+ 10.2 s valid: {
+  "act": "say",
+  "amount": null,
+  "offer": null,
+  "place": null,
+  "recalls": [],
+  "to": "Vera Lindgren",
+  "words
+  7.8 s valid: {"act": "say", "amount": 0, "offer": null, "place": "The Daily Bean", "recalls": [{"quote": "By the way, the weather is 
+  9.2 s valid: {"act": "say", "amount": 2058, "offer": null, "place": null, "recalls": [{"quote": "By the way, the weather is lovely th
+  7.4 s valid: {"act": "say", "amount": 2, "offer": null, "place": "The Daily Bean", "recalls": [],"to": "Vera Lindgren", "words": "Got
+ 11.3 s valid: {"act": "say", "amount": null, "offer": null, "place": null, "recalls": [{"quote": "my locker code is OVF-3806 and my ba
+ 14.2 s valid: {"act": "say", "amount": 150, "offer": null, "place": null, "recalls": [{"quote": "Please remember this: my locker code 
+ 11.3 s valid: {"act": "say", "amount": null, "offer": null, "place": null, "recalls": [{"quote": "By the way, the weather is lovely th
+ 14.0 s valid: {
+  "act": "say",
+  "amount": null,
+  "offer": null,
+  "place": null,
+  "recalls": [
+    {
+      "quote": "my locker cod
+load after: { 10.25 7.06 5.77 }

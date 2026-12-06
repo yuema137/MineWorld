@@ -1,0 +1,236 @@
+# Overall — World-time extent of high-level activities in headless history
+
+**Effort ID:** `action-duration` (new effort directory; one overall document until the PR split of §6 is agreed).
+**Lifecycle:** `DESIGN FROZEN 2026-12-05` (operator approved in the primary session: every open question answered as
+recommended). This document is the frozen design for the §6 PRs (conversation and meal); each implementation session fills
+its execution contract here as bounded detail and escalates any change to scope, invariants or acceptance.
+**Revision 2 (2026-12-05, operator scope narrowing, relayed by the coordinator):** "For social simulation, steps and
+individual spoken lines don't need to be added now … focus on the high level first." Revision 1's design (an
+`ActionTime` declaration on every action, a `duration` field on every event envelope, per-line speech durations and
+an `ARC-67` note) is **withdrawn**. The full action audit is kept as §7 evidence.
+**Base:** `origin/main @ fe7a7bb1`. Worktree `/Users/yuema137/mineworld-worktrees/plan-action-duration`, branch
+`docs/plan-action-duration`.
+**Author:** action-duration design session, 2026-12-05 (Claude Opus 5.5 subagent of the primary coordinator).
+**Binding parents:** `CLAUDE.md` §§1, 2, 4 (rules 1, 2, 5, 9, 10, 11); `docs/CORE_CONCEPTS.md` INV-3, §10 Process,
+§11 Event, §17 Time; `docs/decisions/ARC-67.md` (unchanged by this effort), `ARC-173`, `ARC-281`.
+
+---
+
+## 0. Question, scope and short answer
+
+> "Shouldn't we have a world clock, with every action and event occupying some time? Then even without visual
+> rendering of the motions, the events, the people's memories and the whole history stay complete."
+> (operator, 2026-12-05, translated)
+
+**Scope (operator, 2026-12-05):** only high-level activities — work, sleep, a meal, shopping or a purchase,
+travel between places, a conversation as a whole, sitting or staying. Strides, impulses, individual spoken lines
+and other fine-grained embodied acts **stay instantaneous**, as `ARC-67` rules; this effort does not amend `ARC-67`.
+
+**Short answer.** The world clock exists (`WorldTime`, `kernel/src/clock.rs`). Five of the eight high-level
+activities already have a world-time extent in headless history. Two do not: **a meal** (one instant) and **a
+conversation as a whole** (a start fact, no end). Shopping has an extent through the shop visit; the purchase inside
+it is an instant (Q-AD-2). The proposal is two pack-local Processes, no kernel or contract change.
+
+## 1. High-level audit
+
+Evidence: Market Town headless, seed 7, 1 and 2 days (§7.1 has the commands and excerpts). Event counts are from the
+2-day run.
+
+| Activity | How it is recorded today | Extent in headless history? | Source |
+| --- | --- | --- | --- |
+| Work | `shift` **Process**: `shift-started` … `shift-ended` (6 / 4 in 2 days), `late-for-shift`, `wage-due` | **Yes** | `systems/employment/src/process.rs` |
+| Sleep | `sleep` **Process**: `fell-asleep` … `woke` (alarm or `wake`) | **Yes** (e.g. 83706 → 108008) | `systems/sleep/src/process.rs` |
+| Group activity | `group-activity` **Process**: `group-activity-started` … `group-activity-ended` | **Yes** (e.g. 29709 → 30606) | `systems/group-activity/src/process.rs` |
+| Travel between places | `walk-started` … `walk-ended`, with `person-entered-place` on the way | **Yes**; its length is strides × the sender's cadence (30 world s per stride headless), as `ARC-67`/`ARC-281` rule | `systems/movement/src/action.rs` |
+| Sitting | `sat-down` … `stood-up`; the seated state is posture's component | **Yes** | `systems/posture/src/system.rs` |
+| Staying in a place | `person-entered-place` / `arrived` into one place … into the next | **Yes** (presence's facts bound every stay) | `systems/presence/src/event.rs` |
+| Shopping | the stay in the shop (above) bounds the visit; `buy` is one instant inside it: `sold` + `money-transferred` + `items-transferred` at one `at` | **The visit yes; the purchase no** | `systems/economy/src/action.rs` |
+| A meal | `eat` / `drink` → `items-consumed` / `portion-used` at one instant (114 in 2 days) | **No** | `systems/consumption/src/action.rs` |
+| A conversation as a whole | `conversation-started` when a pair has been silent for more than `gap` (300 s), then `spoke` per line; **no end fact**; the end exists only implicitly as "no line for `gap` seconds" | **No** (start only) | `systems/conversation/src/system.rs` `resolve`, `event.rs` |
+
+## 2. Findings
+
+- **F-AD-1 — Meals have no extent.** Every meal is one `items-consumed` instant; a reader cannot say that someone
+  ate from 12:30 to 12:50.
+- **F-AD-2 — Conversations have a start and no end.** `conversation-started` exists; when the conversation ended is
+  a rule (`gap`, per world, class or pair via the Interaction List, `systems/conversation/src/interactions.rs`)
+  that only the conversation pack evaluates. LM memory summaries (`cognition/lm-controller/.../compress/
+  summarize.py`, `Day N, HH:MM–HH:MM` from first and last fact `at`) show a two-line exchange as `12:30–12:30`.
+- **F-AD-3 — Spec and code disagree (`CLAUDE.md` §2.1 rule 4).** `CORE_CONCEPTS.md` §10 lists "talking" and
+  "having dinner" as Process examples; the shipped `conversation` and `consumption` packs record them as instants.
+  The proposal below makes the code agree with the spec (a conversation and a meal become Processes), so §10 needs
+  no edit beyond, optionally, "talking" → "a conversation".
+- **F-AD-4 — Fine-grained acts are instants, by ruling.** Lines, strides, impulses, gifts, sit/stand and the
+  haggling acts occupy no world time (§7.2: 28 of 36 shipped actions). This is `ARC-67` item 2 and stays.
+
+## 3. Proposal (DRAFT)
+
+Two pack-local Processes, each owned by the pack that already owns the activity (`CLAUDE.md` §4 rule 1). No kernel,
+contract, envelope or client change; the kernel's existing Process machinery (`start_process`,
+`reschedule_process`, `end_process` in `kernel/src/view.rs`) is enough. The kernel learns nothing about eating or
+talking (rule 2).
+
+### 3.1 D-AD-1 — A conversation is a `conversation` Process
+
+- When `talk` would today emit `conversation-started`, `conversation` also starts a `conversation` Process for the
+  pair, waking at `at + gap`.
+- Each later line of the pair reschedules the wake to `line at + gap` (the gap the Interaction List gives that pair
+  at that place, as today).
+- When the Process wakes with no newer line, the pack ends it and states `conversation-ended { speaker, listener,
+  first_line_at, last_line_at, lines }`, recorded at the wake instant and visible to the pair, like
+  `conversation-started`. The conversation's extent is `first_line_at … last_line_at`.
+- Individual lines stay instants (`spoke` unchanged).
+- Whether a pair is "in conversation" is now the Process's existence rather than a re-derivation from the last line.
+  The behaviour is identical because the rule is the same `gap`.
+
+**Simpler alternative, considered:** derive the interval in readers (biography, perceived, LM memory) from the first
+and last `spoke` of a pair. It is less code and moves no golden, but every reader would re-implement the pack's
+`gap` rule, including per-pair and per-place parameters. That is a second owner of a domain rule, and the history
+itself would still hold no end. **Recommended: the Process (D-AD-1).** It is one Process kind and one fact in one
+pack. Reader-derivation is the fallback if goldens churn is unwelcome (Q-AD-1).
+
+### 3.2 D-AD-2 — A meal is a `meal` Process
+
+- `eat` or `drink` by a person not already in a meal starts a `meal` Process (consumption) at `at`. It ends after a
+  pack-data length: compiled default `MEAL_LENGTH` 20 min for food and `DRINK_LENGTH` 10 min for a drink only.
+  These are content values, not calibration (Q-AD-3).
+- Another `eat`/`drink` during the meal extends it to `at + length` and adds to it. No second Process is started.
+- The meal ends with `meal-ended { person, items, started }`.
+- Effects stay at resolution: `items-consumed` and the needs effects are unchanged, at the instant of each act. The
+  Process records the activity's extent only.
+- `consumption` refuses nothing new: eating while talking or walking stays allowed. The meal is not interrupted by
+  leaving a place, which keeps the change minimal.
+
+### 3.3 Not proposed
+
+- No per-line speech duration and no talk word-rate formula (revision 1's Q-AD-3).
+- No sit/stand, stride, impulse, gift or haggling durations.
+- No `ARC-67` note, no envelope `duration` field, no `ActionTime` declaration.
+- No walking-speed change: travel keeps its cadence-made extent (`ARC-281`).
+- No client change: clients still draw only disclosed activities (`ARC-173`). A `meal` Process stays undisclosed
+  to others unless a later pack release discloses it.
+- These are **deferred**, not rejected. Revisit when social simulation reaches fine-grained detail.
+
+## 4. Impact
+
+| Area | Impact |
+| --- | --- |
+| Goldens | `facts-300s`, `journal-300s`, `sealed-300s` and fingerprints move in every world that composes `conversation` or `consumption` (social-cafe, market-town, lakeside). Each is re-recorded once per PR with a `reason` line in `scripts/baselines.txt`. Summaries gain `conversation-ended` / `meal-ended` counts. bodies-yard is unchanged. |
+| Replay determinism | Wake instants are integer functions of fact instants and pack data, so `mineworld replay` reproduces them. |
+| Rule controller / LLM controllers | No decision change. LM memory gains true conversation and meal intervals from the two end facts. |
+| Clients, hosted, MCP agents | No change. `ARC-67` pacing is untouched. |
+| Kernel | None. |
+
+## 5. Acceptance (proposed)
+
+- **AC-AD-1:** Market Town headless, seeds 7 and 11, 2 days.
+  - Every `conversation-started` is matched by a `conversation-ended` of the same pair, or by a conversation still
+    open at the end of the run.
+  - `last_line_at − first_line_at` equals the spread of that pair's `spoke` facts in between.
+  - Every `items-consumed` lies inside a `meal` Process interval.
+  - Mutation checks: removing the reschedule makes the conversation test fail by name; removing the meal start makes
+    the meal test fail by name.
+- **AC-AD-2:** `mineworld replay` of that save reproduces every fact byte for byte.
+- **AC-AD-3:** A world without `conversation` and `consumption` (bodies-yard) keeps its `scripts/baselines.txt` keys.
+- **AC-AD-4 (added 2026-12-05; operator approved in the primary session, after red-team finding B2 of
+  `_reviews/669-20261205.md`):** a conversation, and a meal, that is in progress when the world is saved and restarted
+  still ends correctly after the restart, with the same end fact (`first_line_at`, `last_line_at`, `lines`; the meal's
+  start and items) as an uninterrupted run. The state those facts need lives in persisted Process or component state,
+  never only in pack memory. Each pack bumps its `SystemVersion`.
+
+## 6. PR split (proposed)
+
+1. **AD-a — conversation Process** (D-AD-1): conversation pack, its README and MODULE_SPEC section, AC-AD-1
+   conversation half, one baseline re-record.
+2. **AD-b — meal Process** (D-AD-2): consumption pack, README, MODULE_SPEC, AC-AD-1 meal half, one re-record.
+
+The two PRs are independent and can run in parallel. Either may merge first; the second rebases and re-records.
+
+## Open questions (each with a recommendation)
+
+**Ruled 2026-12-05 (operator, primary session):** every question below is answered as recommended ("好的 我们就用这些").
+
+| # | Question | Recommendation |
+| --- | --- | --- |
+| Q-AD-1 | Conversation extent: a pack Process with a `conversation-ended` fact, or readers deriving it from first/last line? | **The Process.** It is slightly more work than reader derivation, but the end lives in the history and the `gap` rule keeps one owner. |
+| Q-AD-2 | Should a purchase itself get an extent, beyond the shop visit that presence already bounds? | **No, not now.** The visit is the high-level activity and is already complete; a purchase transaction is fine-grained, like a line. |
+| Q-AD-3 | Meal lengths: compiled defaults (20 min food, 10 min drink only), or a section parameter now? | **Compiled defaults now.** Make them a parameter when a world needs another value. Per-item-kind lengths later, as content. |
+| Q-AD-4 | Should others see that someone is eating (disclosure, `ARC-173`)? | **Not in this effort.** Disclosing `meal` to persons present is a separate pack decision, like fishing's `Angler`. |
+
+---
+
+## 7. Evidence — full action audit (revision 1, kept)
+
+### 7.1 Method and run evidence
+
+**Source audit.** Every `impl Action` in a shipped System Pack was found with
+`grep -rn "ACTION_TYPE: ActionTypeId" systems/` plus the installed external pack
+`acme-fishing` (`systems/installed/Cargo.toml`, rev `26221378`), and each resolver was read for `start_process`,
+`SimDuration`, `defer` and the facts it emits. Server-internal probe actions in
+`server/src/runtime/advance/town.rs` (`rest`, `rise`, `chime`, `nudge`) and test-only actions are not shipped
+vocabulary and are excluded.
+
+**Run evidence.** A prebuilt `mineworld` debug binary of 2026-12-01
+(`/Users/yuema137/mineworld-worktrees/impl-s30h1-2/target/debug/mineworld`, built from `a9cc944d`, a merge of
+`origin/main` #657+; no rebuild because a PRIORITY_ONLY machine lock is active) ran:
+
+```text
+mineworld run worlds/market-town --headless --seed 7 --days 1 --save <scratch>/mt1 \
+  --packs entities --packs presentation/mineworld-default            # 4 714 facts, 0.8 s wall
+mineworld run worlds/market-town --headless --seed 7 --days 2 --save <scratch>/mt2 …   # for fact counts
+mineworld perceived worlds/market-town --save <scratch>/mt1 --person grace [--json] …
+mineworld biography worlds/market-town --save <scratch>/mt1 --person grace …
+```
+
+Excerpts that carry the findings (event id, `at` in world seconds, type, cause):
+
+```text
+1032  36006  spoke  "Nice to see you."                                    action:616  (grace → visitor)
+1035  36009  spoke  "I remember you. You said \"Nice to see you.\". You are the first person to speak to me
+                     here."  (92 bytes)                                    action:619  (visitor → grace)
+1248  41406  spoke                                                         action:769
+1249  41407  spoke  (the reply, one second after the line it answers)     action:770
+ 676  28806  items-consumed                                                action:360  (one instant, no extent)
+1893  49504  sold     /  1897 49506 items-consumed                         (buy, then eat: two instants)
+ 798  29701  sat-down                                                      action:461
+ 807  29706  invited  / 810 29709 invitation-accepted / 811 29709 group-activity-started   (Process begins)
+ 839  30606  left-group-activity / 840 30606 group-activity-ended          (Process extent 897 s)
+ 235  25206  walk-started  …  427 25806 walk-ended                         (walk extent 600 s = 20 strides × RUN_STEP 30 s)
+4472  83706  alarm-set  …  4603 108008 woke                                (sleep Process, alarm-driven)
+```
+
+The reply spacing comes from the run loop, not from any rule: seat `k` is consulted at `genesis + k + m·PACE`
+(`tools/cli/src/run.rs`, `PACE` 900 s, `RUN_STEP` 30 s), so a listener whose seat follows the speaker's answers one
+to a few seconds later, whatever the length of the line.
+
+### 7.2 Every shipped action
+
+Classes used below: **Instant** = one fact at one instant, no world extent; **Process** = starts a Process whose end
+is a later fact; **Paced** = an embodied stride whose world extent is the sender's cadence (`ARC-67`, `ARC-75`,
+`ARC-281`). "Looks like 0 s" = a reader of the fact log, the biography, a perceived stream or LM memory cannot tell
+the act took any time.
+
+| Pack (file) | Action | Resolves as | Duration comes from | Headless history shows | Looks like 0 s in memory / observation? |
+| --- | --- | --- | --- | --- | --- |
+| conversation (`systems/conversation/src/action.rs`) | `talk` | Instant: `spoke` (+ `conversation-started` after a 300 s gap) | nothing; the 300 s `gap` is silence between lines, not a line length | `spoke` at one instant; a 92-byte reply 1–3 s after the line it answers | **Yes** |
+| economy (`systems/economy/src/action.rs`) | `buy` | Instant: `sold`, `money-transferred`, `items-transferred` at one `at` | nothing | a sale at one instant | **Yes** |
+| economy | `list-for-sale`, `set-price`, `withdraw` | Instant: `listed`, `price-set`, `withdrawn` | nothing | one instant each | Yes |
+| economy (`systems/economy/src/haggle.rs`) | `propose-price`, `accept-proposal`, `decline-proposal`, `withdraw-proposal` | Instant; the *proposal* has a validity window (`PROPOSAL_VALID_FOR` 900 s, `proposal.rs`) | the window is an offer's lifetime, not the act | one instant each | Yes (spoken bargaining with no extent) |
+| consumption (`systems/consumption/src/action.rs`) | `eat`, `drink` | Instant: `items-consumed` / `portion-used` | nothing | a meal at one instant (114 `items-consumed` in 2 days, each 0 s) | **Yes** |
+| item-transfer (`action.rs`, `hands.rs`) | `give`, `pick-up`, `put-down` | Instant: `items-transferred` … | nothing | one instant | Yes |
+| posture (`systems/posture/src/action.rs`) | `sit`, `stand` | Instant: `sat-down` / `stood-up`; the *seated state* is a component with an extent | nothing for the act; the sitting lasts from `sat-down` to `stood-up` | posture changes at instants; the seated interval is complete | The act yes; the sitting no |
+| group-activity (`systems/group-activity/src/action.rs`) | `invite`, `accept-invitation`, `decline-invitation`, `join-group-activity`, `leave-group-activity` | Instant facts; `accept-invitation` starts the `group-activity` **Process** (`process.rs`, `ACTIVITY_LENGTH` 3 600 s, section `activity_length`) | Process: pack data; the invitation itself: none | the activity has an extent (`started` … `ended`); the asking and answering are instants | The activity no; the invitation yes |
+| sleep (`systems/sleep/src/action.rs`) | `sleep`, `sleep-until` | **Process** `sleep` (`process.rs`), alarm = now + `for` / `at` | the payload, bounded by section `shortest_minutes … longest_minutes` | `fell-asleep` … `woke` (`caused_by process`) | No |
+| sleep | `wake` | Instant: ends the Process (`woke`, `reason: asked`) | — | one instant | No: it is the end of an interval |
+| fishing (external `acme-fishing`, `src/action.rs`, `src/process.rs`) | `fish` | **Process** `catch` (`system.rs`: now + spot minutes) | the spot's authored minutes | `fishing-started` … `fishing-ended` (angler only, `ARC-173`) | No |
+| movement (`systems/movement/src/action.rs`) | `walk-to` | Instant `walk-started`; creates the `Walking` component (no Process) | — | the walk's extent is `walk-started` … `walk-ended` | No, but the extent is cadence-made (next row) |
+| movement | `walk-step`, `move` | **Paced**: one stride (≤ 1 340 mm / ≤ 2 000 mm) at the request's instant | the sender's cadence: 30 world s headless (`RUN_STEP`), `time_scale` world s per wall second hosted, a keypress for a human (`ARC-281`) | a 20-stride walk spans 600 s headless (0.045 m/s) | No, but walking speed in world time depends on the host |
+| bodies (`systems/bodies/src/action.rs`) | `kick`, `throw`, `shove` | Instant; the flight is simulated in sub-steps (`flight.rs`, `rapier.rs`) and lands at the same instant | nothing in world time | `person-shoved`, `object-placed` at one instant | Yes (an object in flight lands at the instant it was thrown) |
+| notices (`systems/notices/src/action.rs`) | `publish-notice` | Instant `notice-published`; the *notice* has `valid_for` | the payload's `valid_for` is the notice's lifetime, not the act | one instant | Yes |
+| notices | `subscribe`, `unsubscribe` | Instant | — | one instant | n/a (a registration, not a bodily act) |
+| price-survey (`systems/price-survey/src/action.rs`) | `survey` | Instant: copies the asks on display into the surveyor's book | nothing | one instant | Yes |
+| employment (`systems/employment/src/action.rs`) | `penalize` | Instant: docks wages for an open lateness | nothing | one instant | n/a (an administrative decision; the shift is a Process) |
+
+**Count:** 36 shipped action kinds. 4 start or are a Process (`sleep`, `sleep-until`, `accept-invitation`, `fish`);
+`wake` ends one; 3 are paced strides or start a walk (`move`, `walk-step`, `walk-to`). The other **28 occupy zero world
+time**, including every social, commercial, eating and posture act a reader of history cares about.

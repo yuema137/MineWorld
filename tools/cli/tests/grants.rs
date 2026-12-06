@@ -269,10 +269,28 @@ async fn the_request_budget_is_announced_at_startup() {
 /// AA-4 against the real binary and a save: 50 `move`s of 0 mm sent at once. Those beyond the bucket
 /// are refused `rate_limited` with `retry_after_ms ≥ 1`, and the save's journal holds exactly the
 /// answered ones (read with `mineworld inspect`, A-a-v3).
+///
+/// The bucket refills in wall time while the flood is sent, so how many are answered depends on how long
+/// sending took: on a slow runner a 3.56 s send at the default 10/s refilled enough for all 50 (#583, run
+/// 46653406009). The test therefore runs a budget of `1/20` — a burst of 20, one more a second — and holds
+/// the answered count to the bucket's own rule for the wall time it measured: at least the burst, at most the
+/// burst plus what refilled while the flood was in flight (plus one for a token mid-refill). With one a
+/// second, the flood is refused in part unless sending takes about 29 s, which the test names if it happens.
 #[tokio::test]
 async fn a_flood_is_refused_and_the_save_journals_only_the_answered_requests() {
+    const FLOOD: u64 = 50;
+    const BURST: u64 = 20;
+    const PER_SECOND: u64 = 1;
     let save = SaveDir::new("request-budget");
-    let mut server = Server::start(&["server", PACK, "--save", save.path()]).await;
+    let mut server = Server::start(&[
+        "server",
+        PACK,
+        "--save",
+        save.path(),
+        "--request-budget",
+        &format!("{PER_SECOND}/{BURST}"),
+    ])
+    .await;
     let mut client = Client::connect(server.address).await;
     let (me, _) = client.join("visitor").await;
     let here = client.observation().await;
@@ -284,13 +302,14 @@ async fn a_flood_is_refused_and_the_save_journals_only_the_answered_requests() {
         local.x().value(),
         local.y().value(),
     );
-    for n in 0..50 {
+    let started = std::time::Instant::now();
+    for n in 0..FLOOD {
         client
             .send(json!({ "t": "submit", "token": format!("f{n}"), "request": step }))
             .await;
     }
     let (mut answered, mut limited) = (0_u64, 0_u64);
-    while answered + limited < 50 {
+    while answered + limited < FLOOD {
         match client.answer().await {
             ServerFrame::Result { .. } => answered += 1,
             ServerFrame::Refused {
@@ -308,10 +327,20 @@ async fn a_flood_is_refused_and_the_save_journals_only_the_answered_requests() {
             _ => {}
         }
     }
+    // Every answer has arrived, so every request was spent within `in_flight` of the first send.
+    let in_flight = started.elapsed();
+    let refilled = PER_SECOND * in_flight.as_secs() + 1;
     assert!(
-        (20..50).contains(&answered),
-        "the burst of 20, and at most what refilled, are answered: {answered} of 50"
+        BURST + refilled < FLOOD,
+        "the flood took {in_flight:?} to send and answer, long enough to refill the bucket: the run cannot \
+         show a refusal"
     );
+    assert!(
+        (BURST..=BURST + refilled).contains(&answered),
+        "the burst of {BURST}, and at most the {refilled} refilled in {in_flight:?}, are answered: \
+         {answered} of {FLOOD}"
+    );
+    assert_eq!(answered + limited, FLOOD);
     server.kill();
     tokio::time::sleep(Duration::from_millis(200)).await;
 
