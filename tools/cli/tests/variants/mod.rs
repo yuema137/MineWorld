@@ -150,6 +150,38 @@ pub fn no_flag() -> Variant {
     variant
 }
 
+// ------------------------------------------------------------------ governance (GOV-a C6, ARC-380)
+
+/// governed Market Town (`pr-gov-a-provisions.md` C6): `governance` enabled and configured with
+/// `governance` (its `configure/governance.yaml`), employment's section `employment` written as
+/// `configure/employment.yaml`, and every person but the visitor and the wanderer tagged `resident`.
+/// `configure:` lists `order` (its last two entries, in that order).
+pub fn governed(governance: &str, employment: &str, order: [&str; 2]) -> Variant {
+    let variant = copied(MARKET, "governed");
+    rewrite(&variant.path.join("world.yaml"), |text| {
+        let text = text.replacen("  - posture\n\n", "  - posture\n  - governance\n\n", 1);
+        let configured = format!("  - needs\n  - {}\n  - {}\n\n", order[0], order[1]);
+        let text = text.replacen("  - needs\n\n", &configured, 1);
+        assert!(text.contains("  - governance\n\n") && text.contains(&configured));
+        text
+    });
+    std::fs::write(variant.path.join("configure/governance.yaml"), governance).expect("writable");
+    std::fs::write(variant.path.join("configure/employment.yaml"), employment).expect("writable");
+    for person in files(&variant.path.join("people")) {
+        let name = person
+            .file_stem()
+            .map(|stem| stem.to_string_lossy().into_owned());
+        if matches!(name.as_deref(), Some("visitor" | "wanderer")) {
+            continue;
+        }
+        rewrite(&person, |text| {
+            assert!(text.contains("\ntags:\n"), "{person:?} lists its tags");
+            text.replacen("\ntags:\n", "\ntags:\n  - resident\n", 1)
+        });
+    }
+    variant
+}
+
 // ------------------------------------------------------------------ posture variants (S34-d1 SD-d-6)
 
 /// Rewrites every place file's `sit-points:` section of `variant` through `edit`, which receives the
