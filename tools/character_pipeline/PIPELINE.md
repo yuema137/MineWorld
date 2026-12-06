@@ -687,8 +687,14 @@ records the head's pitch from its authored pose in the trunk's frame (+ is chin 
 rest fixer turned it (`rest_fixes_deg`).
 
 **The gate (CC-13, `scripts/cast_neck_check.py`, run by `scripts/check_cast.py`).**
-- CC-13a: the standing link's ratio to stature lies within ANSUR II D20's mean ± 2 SD over the mean stature of the
-  body's sex (female 0.0508–0.0798, male 0.0469–0.0758), recomputed from `neck_reference.json`.
+- CC-13a (operator ruling 2026-12-05, option 2 of step-26 F-S26-14): over every full `Stand` frame, the standing
+  link minus the bind (authored) link stays within 1 SD of ANSUR II D20, scaled by the body's stature over the
+  mean stature of its sex (`runtime_gate_sd`; 13.5 mm for a 1.86 m man, 11.3 mm for a 1.56 m woman), recomputed
+  from the block's `stand_mm` and `bind_mm`. Both links come from the same estimator, so its anchor's bias cancels.
+  One SD is D20's person-to-person spread: a runtime that moves a neck by more makes it read as another person's.
+  The absolute ratio to stature against D20's mean ± 2 SD (`band_ratio`, `band_sd`) stays in the block for
+  information only, estimator-limited (Validation, below), and is never gated. Wes Calloway before the neck fix
+  moves +36.9..+41.0 mm and fails; after it, −1.4..+4.5 mm.
 - CC-13b: the committed scene's Neck -> Head tilt is CharMorph's (`vitruvian.glb`, 20.7°) within 1.0°, the
   protagonist's accepted rig's own distance from it (20.0°). The neck block records the tilt (`tilt_deg`) and the
   SHA-256 of the file it was read from (`scene_sha256`). With the real bytes, CC-13 re-reads the tilt from the
@@ -696,20 +702,22 @@ rest fixer turned it (`rest_fixes_deg`).
   pointer: the recorded tilt decides, and only when the pointer's `oid sha256:` is the recorded SHA-256. A pointer
   is never parsed as joints, and a stale record fails by name.
 - A reading this lane cannot fix is excused by a finding in `neck_reference.json` (`findings`) while it stays at
-  its recorded value; a finding whose reading passes is stale and fails. Two kinds remain: bodies fitted before the
-  fix (their re-fit is the follow-up PR), and standing links outside the band whose bind link is already out of
-  the band: the estimator's cervicale anchor (Validation, below; step-26 F-S26-14).
+  its recorded value; a finding whose reading passes is stale and fails. The only findings left are the bodies
+  fitted before the neck fix: their tilt, and for Felix Okafor, Greta Novak and Nils Aaltonen the runtime change
+  (−16.6, +17.5 and +16.0 mm), which the re-fitted bodies bring to −11.9..−8.4, −5.5..+2.9 and −4.6..+6.6 mm (a
+  scratch probe of the follow-up branch's bodies, 2026-12-05). The re-fit is the follow-up PR.
 - **CI.** `fast` checks out without Git LFS, so there CC-13b holds each recorded tilt to the pointer's SHA-256.
   On a pull request, `fast` then runs `scripts/ci_cast_lfs.py`: it pulls through Git LFS the `.bin` of every body
-  the change reaches (every body when `check_cast.py`, `cast_neck_check.py`, `neck_reference.json`, `mwcast/neck.py`
-  or the CharMorph template changes; none for an unrelated change, LFS bandwidth being metered), fails if any is
-  still a pointer, and runs `check_cast.py`, which re-reads each of those tilts from the real inverse bind
-  matrices.
+  the change reaches (every body when the tilt rule `cast_neck_check.py`, `neck_reference.json`, the step itself,
+  the CharMorph template or `.gitattributes` changes; a body alone when its own files change; none otherwise, LFS
+  bandwidth being metered), fails if any is still a pointer, and runs `check_cast.py` with those bodies in
+  `MINEWORLD_CC13_REAL_BYTES`, so a pointer left for any of them is an error instead of the recorded-tilt fallback,
+  and every one of their tilts is re-read from the real inverse bind matrices.
 
 **Validation against the mesh's own landmarks (2026-12-05).** The red team asked whether eight of eleven men
 sitting above +2 SD was the estimator or the assets. Four men were read on orthographic side and back renders of
-the bind mesh with a 5 mm height grid (scratch, `ortho_neck.py` + `grid.py`; the marked renders are on the progress
-page): the tragion at the ear canal's notch (±5 mm), the cervicale at the neck's base on the back midline (±10 mm,
+the bind mesh with a 5 mm height grid (`validation/ortho_neck.py`, `validation/neck_grid.py`; the readings and
+the invocation in `validation/neck_landmarks.json`; the marked renders are on the progress page): the tragion at the ear canal's notch (±5 mm), the cervicale at the neck's base on the back midline (±10 mm,
 ±15 mm where a collar covers it). Heights in mm on the glTF axis; links in mm; z in ANSUR II D20 SD after scaling
 to the mean stature of the sex.
 
@@ -723,12 +731,13 @@ to the mean stature of the sex.
 The skew is the estimator's, and almost all of it is the cervicale: the shoulder picks it is carried from are the
 A-posed arm's joint centres, not the acromion, and sit at varying depths below it, so the cervicale lands 16–77 mm
 low and the link reads long. The tragion is 6–14 mm high (a smaller, steadier error). Read on the mesh, none of
-these necks is long; two read at the band's lower edge, within the reading's uncertainty. Scaling the acromion rise
+these four necks is long; two read at the band's lower edge, within the reading's uncertainty. Bob Achterberg,
+Elin Berg (a woman: the female offset differs), Hugo Marchetti, Ivan Petrov and Otto Brandt, whose estimated links
+also sit above the band, were not read, and nothing here attributes their readings. Scaling the acromion rise
 by stature changes nothing, because it already is (× stature / ANSUR II mean stature); the anchor is what is wrong.
-A better anchor is a design decision (step-26 F-S26-14): the ANSUR II cervicale-to-stature ratio (0.864 men,
-0.857 women) puts these four within 3–28 mm of the read C7 but pins the bind link to a constant, because G-4 pins
-the eye; or CC-13a gates only the runtime change (standing link minus bind link) against D20's SD. Until then the
-eight bodies above the band stay recorded findings that name the estimator.
+The operator ruled on 2026-12-05 for gating only the runtime change (CC-13a above), which the anchor's bias
+cancels out of; the other option, anchoring the cervicale by ANSUR II's cervicale-to-stature ratio, would have put
+these four within 3–28 mm of the read C7 but pinned the bind link to a constant, because G-4 pins the eye.
 
 **Why the cervicale rides the upper chest.** A first version read it from the shoulder joints in every frame. A
 scratch run with the shoulders kept out of `fix_silhouette` (2026-12-01) showed that this counted the shoulders'

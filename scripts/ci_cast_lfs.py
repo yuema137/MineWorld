@@ -20,9 +20,11 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -31,14 +33,15 @@ PACK_CAST = "presentation/mineworld-default/3D/characters/cast"
 BODY = re.compile(
     rf"^(?:{re.escape(CLIENT_CAST)}|{re.escape(PACK_CAST)})/([a-z0-9-]+)/"
 )
-# A change to any of these can move every body's CC-13 verdict.
+# A change to any of these can move every body's CC-13b verdict on real bytes: the tilt rule and its reference,
+# this step, the CharMorph template, and the LFS filter itself. (check_cast.py's other rules and the pipeline's
+# measurement do not: a re-measured body's record changes its own character.yaml, which reaches that body.)
 EVERY_BODY = (
-    "scripts/check_cast.py",
     "scripts/cast_neck_check.py",
     "scripts/ci_cast_lfs.py",
     "tools/character_pipeline/neck_reference.json",
-    "tools/character_pipeline/mwcast/neck.py",
     "clients/3d-spike/assets/characters/vitruvian/vitruvian.glb",
+    ".gitattributes",
 )
 POINTER = b"version https://git-lfs.github.com/spec/"
 
@@ -70,6 +73,11 @@ def bin_path(body: str) -> str:
     return f"{CLIENT_CAST}/{body}/{body}.bin"
 
 
+def still_pointers(root: Path, paths: list[str]) -> list[str]:
+    """The paths that are still Git LFS pointers (a pull that matched nothing, or a missing object)."""
+    return [p for p in paths if (root / p).read_bytes()[: len(POINTER)] == POINTER]
+
+
 def run(base: str, head: str) -> int:
     chosen = reachable(changed_files(base, head), all_bodies(ROOT))
     if not chosen:
@@ -84,14 +92,15 @@ def run(base: str, head: str) -> int:
     subprocess.run(
         ["git", "lfs", "pull", "--include", ",".join(paths)], cwd=ROOT, check=True
     )
-    still = [p for p in paths if (ROOT / p).read_bytes()[: len(POINTER)] == POINTER]
+    still = still_pointers(ROOT, paths)
     if still:
         print(
             f"ci_cast_lfs: FAIL: still Git LFS pointers after the pull: {', '.join(still)}"
         )
         return 1
+    env = {**os.environ, "MINEWORLD_CC13_REAL_BYTES": ",".join(chosen)}
     result = subprocess.run(
-        [sys.executable, "scripts/check_cast.py"], cwd=ROOT, check=False
+        [sys.executable, "scripts/check_cast.py"], cwd=ROOT, check=False, env=env
     )
     print(
         f"ci_cast_lfs: check_cast on the real bytes of {len(chosen)} bodies: exit {result.returncode}"
@@ -108,6 +117,9 @@ def self_test() -> int:
         ([f"{PACK_CAST}/nobody/character.yaml"], []),
         (["tools/character_pipeline/neck_reference.json"], bodies),
         (["scripts/cast_neck_check.py", "docs/README.md"], bodies),
+        (["scripts/check_cast.py"], []),
+        (["tools/character_pipeline/mwcast/neck.py"], []),
+        ([".gitattributes"], bodies),
     ]
     bad = [
         (c, want, reachable(c, bodies))
@@ -116,9 +128,19 @@ def self_test() -> int:
     ]
     for changed, want, got in bad:
         print(f"self-test: {changed}: reached {got}, expected {want}")
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / "real.bin").write_bytes(b"\x00\x01real bytes")
+        (root / "left.bin").write_bytes(
+            POINTER + b"v1\noid sha256:" + b"ab" * 32 + b"\nsize 9\n"
+        )
+        got = still_pointers(root, ["real.bin", "left.bin"])
+        if got != ["left.bin"]:
+            print(f"self-test: the post-pull guard found {got}, expected ['left.bin']")
+            return 1
     if bad:
         return 1
-    print(f"self-test: {len(cases)} cases, all as expected")
+    print(f"self-test: {len(cases) + 1} cases, all as expected")
     return 0
 
 
