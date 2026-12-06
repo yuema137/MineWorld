@@ -371,6 +371,9 @@ not built. The sketch below is kept only as the record of what was considered:
 | R-B4 | CLI start-up adds seconds per call. | The timeout bounds it. The operator's spike may measure it; P6's fallback applies on timeout. |
 | R-B5 | `taskkill` is unavailable or slow on Windows. | It is part of every supported Windows. AB-5 runs on the Windows CI leg. The fallback is a Job Object through `ctypes`, recorded as a deviation if needed. |
 
+**R-B5, dated note (2026-12-06): taken.** `test_the_timeout_kills_the_whole_tree` (AB-5) ran 3.375 s on windows-2025 (run 47654915448; the child up 0.04 s after the call began), and an earlier review relaxed the test instead; that was reverted (#708) and the product fixed: `backend/winjob.py` assigns the child to a Job Object right after its spawn and `kill_tree` ends the job with one `TerminateJobObject`, falling back to `taskkill /T /F` only where Windows refuses the job. AB-5 is unchanged. Limits and evidence: `docs/decisions/ARC-60.md` note of 2026-12-06.
+
+
 ---
 
 ## 8. Commit plan

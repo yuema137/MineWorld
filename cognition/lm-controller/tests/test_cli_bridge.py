@@ -334,6 +334,37 @@ def test_the_timeout_kills_the_whole_tree(tmp_path: Path) -> None:
     assert [name for name, p in processes.items() if _alive(p)] == []
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="the Job Object is Windows' tree (R-B5)")
+def test_on_windows_the_job_ends_the_tree_in_one_call(tmp_path: Path) -> None:
+    # R-B5: the child is contained at its spawn, so the grandchild it starts afterwards is in the job, and one
+    # `TerminateJobObject` ends both, with no `taskkill` spawned (run 47654915448: taskkill took ~2.4 s).
+    from mineworld_cognition.backend.cli_bridge import contain, kill_tree
+
+    record = tmp_path / "record.jsonl"
+
+    async def scenario() -> tuple[float, dict[str, Any]]:
+        process = await asyncio.create_subprocess_exec(
+            sys.executable, str(FAKE_CLI), "--record", str(record), "--mode", "hang"
+        )
+        job = contain(process)
+        assert job is not None, "Windows refused the job: the tree would be killed by taskkill"
+        deadline = time.monotonic() + 10
+        while not record.exists() and time.monotonic() < deadline:
+            await asyncio.sleep(0.05)
+        (seen,) = _records(record)
+        started = time.monotonic()
+        await kill_tree(process, job)
+        return time.monotonic() - started, seen
+
+    took, seen = run_loop(scenario())
+    assert took < 1, f"one TerminateJobObject and a reap took {took:.3f} s"
+    processes = {"child": _process(seen["pid"]), "grandchild": _process(seen["grandchild"])}
+    deadline = time.monotonic() + 1
+    while time.monotonic() < deadline and any(_alive(p) for p in processes.values()):
+        time.sleep(0.05)
+    assert [name for name, p in processes.items() if _alive(p)] == []
+
+
 def test_the_bridges_own_bound_also_kills_the_tree(tmp_path: Path) -> None:
     record = tmp_path / "record.jsonl"
     backend = _direct(record, mode="hang", request_timeout_s=1)

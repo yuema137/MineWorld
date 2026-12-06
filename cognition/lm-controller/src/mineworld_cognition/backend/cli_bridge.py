@@ -12,7 +12,8 @@ becomes a `Completion` — is a `BridgePreset`'s; this module only runs it, unde
   name; the prompt goes through stdin and the schema through a file (D-B2: a Windows `.cmd` shim is run
   through `cmd.exe`, whose argument parsing is an injection surface);
 - I-B4: the call is bounded, and on a timeout or a cancellation (the gateway's) the whole process tree
-  is killed: POSIX, a new session and `killpg`; Windows, a new process group and `taskkill /T /F`.
+  is killed: POSIX, a new session and `killpg`; Windows, the Job Object the child was assigned to at its
+  spawn (`winjob.py`, R-B5), else a new process group and `taskkill /T /F`.
 
 The child runs in a fresh, empty temporary directory, removed afterwards, so no project file can be
 picked up. A failure is typed (`BackendFailure`); stderr is used to classify it and is never carried.
@@ -112,9 +113,35 @@ def child_environment(source: Mapping[str, str], home_variable: str | None) -> d
     }
 
 
-async def kill_tree(process: asyncio.subprocess.Process) -> None:
+class TreeJob(Protocol):
+    """An operating-system container of one process tree (`winjob.Job`)."""
+
+    def terminate(self) -> bool: ...
+
+    def close(self) -> None: ...
+
+
+def contain(process: asyncio.subprocess.Process) -> TreeJob | None:
+    """On Windows, the Job Object holding `process`'s tree (`winjob.contain`), or `None` where there is none
+    (POSIX, which kills by process group; or a Windows that refused the job). Called right after the spawn."""
+    if sys.platform != "win32":
+        return None
+    from mineworld_cognition.backend import winjob
+
+    return winjob.contain(process.pid)
+
+
+async def kill_tree(process: asyncio.subprocess.Process, job: TreeJob | None = None) -> None:
     """Kills `process` and every descendant, then reaps it (I-B4; D-B4). `Process.kill()` alone would
-    leave a `.cmd` shim's or a launcher's child running."""
+    leave a `.cmd` shim's or a launcher's child running. With a `job` (`contain`, Windows), one
+    `TerminateJobObject` ends the tree at once (R-B5); without one, `taskkill /T /F` as before."""
+    if job is not None:
+        try:
+            if process.returncode is None and job.terminate():
+                await process.wait()
+                return
+        finally:
+            job.close()
     if process.returncode is None:
         if sys.platform == "win32":
             killer = await asyncio.create_subprocess_exec(
@@ -209,6 +236,8 @@ class CliBridgeBackend:
             )
         except OSError:
             return BackendFailure(reason="unreachable")
+        # Before anything is awaited: the child's descendants are created into the job from here on (winjob.py).
+        job = contain(process)
         try:
             async with asyncio.timeout(self._timeout_s):
                 stdout, stderr = await process.communicate(prompt)
@@ -216,7 +245,7 @@ class CliBridgeBackend:
             return BackendFailure(reason="timeout")
         finally:
             # A timeout here, the gateway's cancellation, or any error: nothing outlives the call.
-            await kill_tree(process)
+            await kill_tree(process, job)
         if process.returncode != 0:
             first = stderr.decode("utf-8", "replace").strip().splitlines()[:1]
             return self._preset.classify(first[0] if first else "", process.returncode or 0)
