@@ -134,6 +134,26 @@ class ExecutionTests(unittest.TestCase):
         self.assertIn("shard: ${{ matrix.shard }}", job)
         self.assertIn("python --shard ${{ matrix.shard }}", job)
 
+    def test_an_impact_run_judges_farfield_in_test_when_it_selected_client_far_field(self):
+        """#674: client_far_field left impact-godot for `farfield`, which runs on an impact run only when the
+        selection names it (`impact_farfield`); the required `test` gate judges farfield's result then, as it
+        judged impact-godot's, and a farfield that did not run is neutral. Read as text, without YAML."""
+        text = (ci_layer.ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        start = text.index("\n  farfield:\n")
+        farfield = text[start : text.index("\n    steps:", start)]
+        self.assertIn("needs.changes.outputs.impact_farfield == 'true'", farfield)
+        self.assertNotIn("impact_godot", farfield)
+        gate_start = text.index("\n  test:\n")
+        gate = text[gate_start : text.index("\n\n", gate_start + 1)]
+        needs = re.search(r"^    needs: \[(.*)\]$", gate, re.MULTILINE)
+        self.assertIsNotNone(needs, gate)
+        self.assertIn("farfield", [n.strip() for n in needs.group(1).split(",")])
+        self.assertIn("WANT_FARFIELD: ${{ needs.changes.outputs.impact_farfield }}", gate)
+        self.assertIn('[ "$FARFIELD" = success ] || [ "$FARFIELD" = skipped ] || status=1', gate)
+        self.assertIn('if [ "$WANT_FARFIELD" = true ]', gate)
+        impact = text[text.index("\n  impact-godot:\n") :]
+        self.assertIn("layer: clients-impact", impact[: impact.index("\n\n")])
+
     def test_the_workflow_runs_every_removability_shard_and_the_gate_needs_them(self):
         """#646 review: the workflow's removability-shard matrix is exactly {3d, lm} x {1/N .. N/N}, and the
         required gate needs that job, so a shard dropped from the matrix cannot leave tests unrun behind a green

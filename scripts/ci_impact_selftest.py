@@ -41,7 +41,7 @@ def synthetic() -> Workspace:
                                                           ("mw-posture", "systems/posture")]),
         package("mw-server", "server", ["handshake"], [("mw-kernel", "kernel")]),
         package("mw-cli", "tools/cli", ["market_town", "guide", "client_2d", "milestone_d", "speech_both_ways",
-                                    "posture_life"],
+                                    "posture_life", "client_far_field"],
                 [("mw-installed", "systems/installed"), ("mw-server", "server"), ("mw-support", "tests/support")],
                 lib=False, binary=True, homes={"guide": "tests/guide/main.rs"}),
         package("mw-support", "tests/support", ["scratch"]),
@@ -59,6 +59,8 @@ SYNTHETIC_READERS = {
     "word:worlds": ["systems/weather/src/fixture.rs", "tools/cli/tests/market_town.rs",
                     "systems/posture/tests/worlds.rs", "tools/cli/tests/guide.rs"],
     "clients/2d": ["tools/cli/tests/client_2d.rs", "tools/cli/src/launch.rs", "tools/cli/tests/godot2d/mod.rs"],
+    # #674: the far-field check reads the 3D client; nothing else here does.
+    "clients/3d-spike": ["tools/cli/tests/client_far_field.rs"],
     "clients/shared": ["tests/acceptance/tests/client_rules.rs"],
     "mod godot2d;": ["tools/cli/tests/client_2d.rs"],
     # #664: a fixture directory, named by the one test that reads it (`concat!(…, "/tests/fixtures/posture_life")`).
@@ -147,6 +149,13 @@ def cases() -> list[tuple[str, list[str], list[str], dict]]:
         ("Godot-only: a shared client file", ["clients/shared/hud/hud.gd"], [],
          {"full": False, "godot": True, "python": set(), "absent": {"mw-cli", "mw-kernel"}}),
         ("Godot-only: a launcher", ["mineworld-slice"], [], {"full": False, "godot": True}),
+        # #674: client_far_field runs in farfield, never in impact-godot; farfield runs only when it is selected.
+        ("#674: a 3D client change selects client_far_field, so farfield runs", ["clients/3d-spike/scripts/x.gd"], [],
+         {"full": False, "tests": {"client_far_field"}, "farfield": True, "godot": True}),
+        ("#674: a shared client file the far-field check does not read: impact-godot, no farfield",
+         ["clients/shared/hud/hud.gd"], [], {"full": False, "farfield": False, "godot": True}),
+        ("#674: a change to client_far_field.rs alone runs farfield and not impact-godot",
+         ["tools/cli/tests/client_far_field.rs"], [], {"full": False, "farfield": True, "godot": False}),
         ("docs-only", ["docs/MVP.md", "README.md"], [], {"full": False, "packages": set(), "shards": 0,
                                                         "godot": False, "python": set()}),
         ("workflow change: full", [".github/workflows/ci.yml"], [], {"full": True}),
@@ -220,7 +229,7 @@ def self_test(is_docs: Callable[[str], bool] | None = None) -> int:
             problems.append(f"tests={sorted(core['owners'])}")
         if not expected.get("notests", set()).isdisjoint(core["owners"]):
             problems.append(f"extra tests={sorted(expected['notests'] & set(core['owners']))}")
-        for flag in ("python", "godot", "removability", "platforms"):
+        for flag in ("python", "godot", "farfield", "removability", "platforms"):
             if flag in expected and getattr(got, flag) != expected[flag]:
                 problems.append(f"{flag}={getattr(got, flag)}")
         if "shards" in expected and len(got.shards(workspace)) != expected["shards"]:

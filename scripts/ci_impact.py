@@ -201,6 +201,7 @@ class Selection:
     changed_tests: set[str] = field(default_factory=set)  # targets a changed test file selected (rule 1, I-1)
     python: set[str] = field(default_factory=set)
     godot: bool = False
+    farfield: bool = False  # a Godot target an impact run gives its own job (ci_godot.IMPACT_OWN_JOB)
     removability: bool = False
     platforms: bool = False
     reasons: list[str] = field(default_factory=list)
@@ -420,7 +421,10 @@ def cover_selected(selection: Selection, workspace: Workspace) -> None:
     coverage = ignored_coverage()
     for target in sorted(selection.tests):
         where = coverage.get(target)
-        if where == "godot":
+        if where == "godot" and target in ci_godot.IMPACT_OWN_JOB:
+            selection.farfield = True
+            selection.reasons.append(f"{target}: its ignored tests run in {ci_godot.IMPACT_OWN_JOB[target]}")
+        elif where == "godot":
             selection.godot = True
             selection.reasons.append(f"{target}: its ignored tests run in impact-godot")
         elif where == "nightly" and target in selection.changed_tests:
@@ -433,6 +437,7 @@ def cover_selected(selection: Selection, workspace: Workspace) -> None:
     binary = next((p.name for p in workspace.packages.values() if p.directory == BINARY_PACKAGE_DIR), None)
     if binary is not None and binary in selection.packages:
         selection.godot = True
+        selection.farfield = True
         selection.python.update(BINARY_AREAS)
         selection.reasons.append(f"{binary} is selected: the Godot client tests and the Python areas that "
                                  "drive the binary run too")
@@ -459,6 +464,7 @@ def flag_data(selection: Selection, path: str) -> bool:
     root = content_root(path)
     if root is not None:
         selection.godot = True
+        selection.farfield = True
         selection.python.update(BINARY_AREAS)
         if root == "presentation":
             selection.python.add(ci_layer.PIPELINE)
