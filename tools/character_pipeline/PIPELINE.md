@@ -698,7 +698,37 @@ rest fixer turned it (`rest_fixes_deg`).
 - A reading this lane cannot fix is excused by a finding in `neck_reference.json` (`findings`) while it stays at
   its recorded value; a finding whose reading passes is stale and fails. Two kinds remain: bodies fitted before the
   fix (their re-fit is the follow-up PR), and standing links outside the band whose bind link is already out of
-  the band: cause not established (authored proportions or the cervicale landmark), step-26 F-S26-14.
+  the band: the estimator's cervicale anchor (Validation, below; step-26 F-S26-14).
+- **CI.** `fast` checks out without Git LFS, so there CC-13b holds each recorded tilt to the pointer's SHA-256.
+  On a pull request, `fast` then runs `scripts/ci_cast_lfs.py`: it pulls through Git LFS the `.bin` of every body
+  the change reaches (every body when `check_cast.py`, `cast_neck_check.py`, `neck_reference.json`, `mwcast/neck.py`
+  or the CharMorph template changes; none for an unrelated change, LFS bandwidth being metered), fails if any is
+  still a pointer, and runs `check_cast.py`, which re-reads each of those tilts from the real inverse bind
+  matrices.
+
+**Validation against the mesh's own landmarks (2026-12-05).** The red team asked whether eight of eleven men
+sitting above +2 SD was the estimator or the assets. Four men were read on orthographic side and back renders of
+the bind mesh with a 5 mm height grid (scratch, `ortho_neck.py` + `grid.py`; the marked renders are on the progress
+page): the tragion at the ear canal's notch (±5 mm), the cervicale at the neck's base on the back midline (±10 mm,
+±15 mm where a collar covers it). Heights in mm on the glTF axis; links in mm; z in ANSUR II D20 SD after scaling
+to the mean stature of the sex.
+
+| Body | Tragion read / estimated | C7 read / estimated | Link read (z) | Link estimated (bind) |
+| --- | --- | --- | --- | --- |
+| Dev Raman (tight top) | 1535 / 1549 (+14) | 1445 / 1413 (−32) | 90 (−1.1) | 135 |
+| Felix Okafor (jacket collar) | 1645 / 1651 (+6) | 1565 / 1488 (−77) | 80 (−2.3) | 163 |
+| Bruno Lindqvist (shirt collar) | 1540 / 1549 (+9) | 1465 / 1408 (−57) | 75 (−2.4) | 140 |
+| Finn Halvorsen (henley) | 1588 / 1595 (+7) | 1500 / 1484 (−16) | 88 (−1.5) | 111 |
+
+The skew is the estimator's, and almost all of it is the cervicale: the shoulder picks it is carried from are the
+A-posed arm's joint centres, not the acromion, and sit at varying depths below it, so the cervicale lands 16–77 mm
+low and the link reads long. The tragion is 6–14 mm high (a smaller, steadier error). Read on the mesh, none of
+these necks is long; two read at the band's lower edge, within the reading's uncertainty. Scaling the acromion rise
+by stature changes nothing, because it already is (× stature / ANSUR II mean stature); the anchor is what is wrong.
+A better anchor is a design decision (step-26 F-S26-14): the ANSUR II cervicale-to-stature ratio (0.864 men,
+0.857 women) puts these four within 3–28 mm of the read C7 but pins the bind link to a constant, because G-4 pins
+the eye; or CC-13a gates only the runtime change (standing link minus bind link) against D20's SD. Until then the
+eight bodies above the band stay recorded findings that name the estimator.
 
 **Why the cervicale rides the upper chest.** A first version read it from the shoulder joints in every frame. A
 scratch run with the shoulders kept out of `fix_silhouette` (2026-12-01) showed that this counted the shoulders'

@@ -1482,15 +1482,16 @@ small new PRs, each mergeable on its own.
   recorded as a finding in `neck_reference.json`; re-fitting them is a follow-up batch for the operator to schedule
   (each re-fit also refreshes its 2D walk sheet). The same measurement shows the rest fixer re-rests both shoulders
   16-23 deg on most bodies (the shoulder lane's cause of the seated shrug).
-- **F-S26-14** (2026-12-01, the neck lane; follow-up candidate, not started) **Standing neck links outside ANSUR II
-  D20 whose bind link is already out of band; cause not established.** After the neck fix, some bodies' standing neck
-  link (CC-13a, PIPELINE.md §15.3) stays outside the band because the bind link, measured on the authored body by the
-  same estimator, is already out of it (`neck_reference.json` findings: their names and readings). Eight of the eleven
-  men sit above +2 SD, which looks as much like a bias of the estimator (the cervicale carried from the shoulder picks
-  by ANSUR's mean offset) as like the assets (red-team review of #662, 2026-12-01). Next: validate the estimator on two
-  or three bodies against the mesh's own C7 and tragion vertices, scale the acromion rise by stature if that holds up,
-  and run check_cast in one CI job with Git LFS so the real-bytes re-read runs in CI. Only if the assets are shown to
-  be the cause is regenerating or re-fitting them an operator decision (it may need paid generation, US$100 cap).
+- **F-S26-14** (2026-12-01, the neck lane; validated 2026-12-05; design decision pending) **The neck estimator's
+  cervicale anchor reads men's necks long.** Eight men's standing neck links (CC-13a, PIPELINE.md §15.3) sit above
+  ANSUR II D20's +2 SD because their bind link, measured by the same estimator, already does. Read on the mesh
+  itself (four men, PIPELINE.md §15.3 Validation), the necks are 75–90 mm, not long: the cervicale carried from the
+  A-posed shoulder picks lands 16–77 mm below the neck's base, the tragion 6–14 mm high. The assets are not the
+  cause; nothing is to be regenerated. Scaling the rise by stature does not help (it is scaled already). Options for
+  the operator or coordinator: anchor the cervicale by ANSUR II's cervicale-to-stature ratio (within 3–28 mm of the
+  read C7 here; the bind link then becomes constant, because G-4 pins the eye), or gate only the runtime change
+  (standing minus bind link) against D20's SD. The eight findings in `neck_reference.json` name the estimator until
+  then. CI now re-reads CC-13b's tilt on the real LFS bytes of the bodies a change reaches (`scripts/ci_cast_lfs.py`).
 
 ## 15. Records and edits (ids assigned 2026-10-14; all ten used)
 

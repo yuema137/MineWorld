@@ -48,8 +48,8 @@
       {
         "reading": "neck.stand_ratio",
         "value": 0.0841,
-        "lane": "the cast pipeline (step-26 F-S26-14): first validate the neck estimator against the mesh's own C7 and tragion; only then is regenerating or re-fitting this body an operator decision (it may need paid generation). Not the neck fit, not the shoulder re-rest",
-        "why": "bind link already out of band (cause not established: authored proportions or the cervicale landmark): 159.7 mm, 0.0882 of stature; standing neck link 150.0..152.2 mm (0.0829..0.0841 of stature) outside ANSUR II D20 0.0469..0.0758 (male)"
+        "lane": "the neck estimator (step-26 F-S26-14): the cervicale's anchor needs a design decision (PIPELINE.md §15.3, Validation); not the body, not the neck fit, not the shoulder re-rest",
+        "why": "bind link already out of band, from the estimator, not the body (validation 2026-12-05, PIPELINE.md §15.3: the cervicale carried from the shoulder picks sits 16-77 mm below the mesh's own neck base on the four bodies read): 159.7 mm, 0.0882 of stature; standing neck link 150.0..152.2 mm (0.0829..0.0841 of stature) outside ANSUR II D20 0.0469..0.0758 (male)"
       }
     ],
     "bruno-lindqvist": [
@@ -62,8 +62,8 @@
       {
         "reading": "neck.stand_ratio",
         "value": 0.08,
-        "lane": "the cast pipeline (step-26 F-S26-14): first validate the neck estimator against the mesh's own C7 and tragion; only then is regenerating or re-fitting this body an operator decision (it may need paid generation). Not the neck fit, not the shoulder re-rest",
-        "why": "bind link already out of band (cause not established: authored proportions or the cervicale landmark): 140.3 mm, 0.083 of stature; standing neck link 133.6..135.2 mm (0.0791..0.08 of stature) outside ANSUR II D20 0.0469..0.0758 (male)"
+        "lane": "the neck estimator (step-26 F-S26-14): the cervicale's anchor needs a design decision (PIPELINE.md §15.3, Validation); not the body, not the neck fit, not the shoulder re-rest",
+        "why": "bind link already out of band, from the estimator, not the body (validation 2026-12-05, PIPELINE.md §15.3: the cervicale carried from the shoulder picks sits 16-77 mm below the mesh's own neck base on the four bodies read): 140.3 mm, 0.083 of stature; standing neck link 133.6..135.2 mm (0.0791..0.08 of stature) outside ANSUR II D20 0.0469..0.0758 (male)"
       }
     ],
     "carol-mensah": [
@@ -100,8 +100,8 @@
       {
         "reading": "neck.stand_ratio",
         "value": 0.0802,
-        "lane": "the cast pipeline (step-26 F-S26-14): first validate the neck estimator against the mesh's own C7 and tragion; only then is regenerating or re-fitting this body an operator decision (it may need paid generation). Not the neck fit, not the shoulder re-rest",
-        "why": "bind link already out of band (cause not established: authored proportions or the cervicale landmark): 135.2 mm, 0.08 of stature; standing neck link 133.8..135.5 mm (0.0792..0.0802 of stature) outside ANSUR II D20 0.0469..0.0758 (male)"
+        "lane": "the neck estimator (step-26 F-S26-14): the cervicale's anchor needs a design decision (PIPELINE.md §15.3, Validation); not the body, not the neck fit, not the shoulder re-rest",
+        "why": "bind link already out of band, from the estimator, not the body (validation 2026-12-05, PIPELINE.md §15.3: the cervicale carried from the shoulder picks sits 16-77 mm below the mesh's own neck base on the four bodies read): 135.2 mm, 0.08 of stature; standing neck link 133.8..135.5 mm (0.0792..0.0802 of stature) outside ANSUR II D20 0.0469..0.0758 (male)"
       }
     ],
     "elin-berg": [
@@ -114,8 +114,8 @@
       {
         "reading": "neck.stand_ratio",
         "value": 0.0814,
-        "lane": "the cast pipeline (step-26 F-S26-14): first validate the neck estimator against the mesh's own C7 and tragion; only then is regenerating or re-fitting this body an operator decision (it may need paid generation). Not the neck fit, not the shoulder re-rest",
-        "why": "bind link already out of band (cause not established: authored proportions or the cervicale landmark): 119.4 mm, 0.0807 of stature; standing neck link 119.5..120.4 mm (0.0807..0.0814 of stature) outside ANSUR II D20 0.0508..0.0798 (female)"
+        "lane": "the neck estimator (step-26 F-S26-14): the cervicale's anchor needs a design decision (PIPELINE.md §15.3, Validation); not the body, not the neck fit, not the shoulder re-rest",
+        "why": "bind link already out of band, from the estimator, not the body (validation 2026-12-05, PIPELINE.md §15.3: the cervicale carried from the shoulder picks sits 16-77 mm below the mesh's own neck base on the four bodies read): 119.4 mm, 0.0807 of stature; standing neck link 119.5..120.4 mm (0.0807..0.0814 of stature) outside ANSUR II D20 0.0508..0.0798 (female)"
       }
     ],
     "erin-walsh": [
@@ -136,8 +136,8 @@
       {
         "reading": "neck.stand_ratio",
         "value": 0.0835,
-        "lane": "the cast pipeline (step-26 F-S26-14): first validate the neck estimator against the mesh's own C7 and tragion; only then is regenerating or re-fitting this body an operator decision (it may need paid generation). Not the neck fit, not the shoulder re-rest",
-        "why": "bind link already out of band (cause not established: authored proportions or the cervicale landmark): 162.8 mm, 0.0904 of stature; standing neck link 146.2..150.3 mm (0.0812..0.0835 of stature) outside ANSUR II D20 0.0469..0.0758 (male)"
+        "lane": "the neck estimator (step-26 F-S26-14): the cervicale's anchor needs a design decision (PIPELINE.md §15.3, Validation); not the body, not the neck fit, not the shoulder re-rest",
+        "why": "bind link already out of band, from the estimator, not the body (validation 2026-12-05, PIPELINE.md §15.3: the cervicale carried from the shoulder picks sits 16-77 mm below the mesh's own neck base on the four bodies read): 162.8 mm, 0.0904 of stature; standing neck link 146.2..150.3 mm (0.0812..0.0835 of stature) outside ANSUR II D20 0.0469..0.0758 (male)"
       }
     ],
     "finn-halvorsen": [
@@ -188,8 +188,8 @@
       {
         "reading": "neck.stand_ratio",
         "value": 0.0771,
-        "lane": "the cast pipeline (step-26 F-S26-14): first validate the neck estimator against the mesh's own C7 and tragion; only then is regenerating or re-fitting this body an operator decision (it may need paid generation). Not the neck fit, not the shoulder re-rest",
-        "why": "bind link already out of band (cause not established: authored proportions or the cervicale landmark): 129.8 mm, 0.0782 of stature; standing neck link 126.3..128.0 mm (0.0761..0.0771 of stature) outside ANSUR II D20 0.0469..0.0758 (male)"
+        "lane": "the neck estimator (step-26 F-S26-14): the cervicale's anchor needs a design decision (PIPELINE.md §15.3, Validation); not the body, not the neck fit, not the shoulder re-rest",
+        "why": "bind link already out of band, from the estimator, not the body (validation 2026-12-05, PIPELINE.md §15.3: the cervicale carried from the shoulder picks sits 16-77 mm below the mesh's own neck base on the four bodies read): 129.8 mm, 0.0782 of stature; standing neck link 126.3..128.0 mm (0.0761..0.0771 of stature) outside ANSUR II D20 0.0469..0.0758 (male)"
       }
     ],
     "ines-duarte": [
@@ -210,8 +210,8 @@
       {
         "reading": "neck.stand_ratio",
         "value": 0.0793,
-        "lane": "the cast pipeline (step-26 F-S26-14): first validate the neck estimator against the mesh's own C7 and tragion; only then is regenerating or re-fitting this body an operator decision (it may need paid generation). Not the neck fit, not the shoulder re-rest",
-        "why": "bind link already out of band (cause not established: authored proportions or the cervicale landmark): 128.9 mm, 0.0772 of stature; standing neck link 131.1..132.5 mm (0.0785..0.0793 of stature) outside ANSUR II D20 0.0469..0.0758 (male)"
+        "lane": "the neck estimator (step-26 F-S26-14): the cervicale's anchor needs a design decision (PIPELINE.md §15.3, Validation); not the body, not the neck fit, not the shoulder re-rest",
+        "why": "bind link already out of band, from the estimator, not the body (validation 2026-12-05, PIPELINE.md §15.3: the cervicale carried from the shoulder picks sits 16-77 mm below the mesh's own neck base on the four bodies read): 128.9 mm, 0.0772 of stature; standing neck link 131.1..132.5 mm (0.0785..0.0793 of stature) outside ANSUR II D20 0.0469..0.0758 (male)"
       }
     ],
     "nils-aaltonen": [
@@ -232,8 +232,8 @@
       {
         "reading": "neck.stand_ratio",
         "value": 0.0838,
-        "lane": "the cast pipeline (step-26 F-S26-14): first validate the neck estimator against the mesh's own C7 and tragion; only then is regenerating or re-fitting this body an operator decision (it may need paid generation). Not the neck fit, not the shoulder re-rest",
-        "why": "bind link already out of band (cause not established: authored proportions or the cervicale landmark): 143.9 mm, 0.0852 of stature; standing neck link 139.7..141.6 mm (0.0827..0.0838 of stature) outside ANSUR II D20 0.0469..0.0758 (male)"
+        "lane": "the neck estimator (step-26 F-S26-14): the cervicale's anchor needs a design decision (PIPELINE.md §15.3, Validation); not the body, not the neck fit, not the shoulder re-rest",
+        "why": "bind link already out of band, from the estimator, not the body (validation 2026-12-05, PIPELINE.md §15.3: the cervicale carried from the shoulder picks sits 16-77 mm below the mesh's own neck base on the four bodies read): 143.9 mm, 0.0852 of stature; standing neck link 139.7..141.6 mm (0.0827..0.0838 of stature) outside ANSUR II D20 0.0469..0.0758 (male)"
       }
     ]
   }

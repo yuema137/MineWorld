@@ -123,6 +123,16 @@ jobs:
         uses: ./.github/actions/layer
         with:
           layer: fast
+      # CC-13b on the real bytes (PIPELINE.md §15.3): the cast's .bin are Git LFS, which the layer above checks
+      # out as pointers, so there the neck tilt is the recorded one, held to the pointer's SHA-256. This pulls the
+      # .bin of the bodies this change can reach (all of them when the neck check changes; none for an unrelated
+      # change, LFS bandwidth being metered) and re-reads every tilt from the inverse bind matrices.
+      - if: "!cancelled() && needs.changes.outputs.code == 'true' && github.event_name == 'pull_request'"
+        name: Cast neck tilt on the real bytes (Git LFS)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/ci_cast_lfs.py --base "$BASE" --head "$HEAD"
       # Every GDScript file of the 2D and 3D clients and their shared modules parses and compiles
       # (ARC-154's note of 2026-10-26): `godot --check-only` exits 0 on a broken script, so scripts/ci_gdparse.py reads the
       # log. The pinned binary only (cached), a scripts-only import, one headless loader run per project.
