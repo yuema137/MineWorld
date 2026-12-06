@@ -85,13 +85,16 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha || github.event.after }}
           LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
           MILESTONE: ${{ inputs.milestone && 'true' || 'false' }}
+          # A draft pull request runs no gated job (the `!github.event.pull_request.draft` conditions below); the
+          # classification still prints its mode, so it says the gated jobs are skipped.
+          DRAFT: ${{ github.event.pull_request.draft && 'true' || 'false' }}
           # The selection reads `cargo metadata --no-deps` (no build, no network). The runner's own stable
           # cargo reads the manifests; installing the pinned toolchain here would cost the minute this job
           # exists to save. A cargo that cannot read them makes the run `full`, never a silent pass.
           RUSTUP_TOOLCHAIN: stable
         run: >-
           python3 scripts/ci_changes.py --event "$EVENT" --ref "$REF" --base "$BASE" --head "$HEAD"
-          --labels "$LABELS" --milestone "$MILESTONE" --github-output "$GITHUB_OUTPUT"
+          --labels "$LABELS" --milestone "$MILESTONE" --draft "$DRAFT" --github-output "$GITHUB_OUTPUT"
 
   fast:
     name: fast
