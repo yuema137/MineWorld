@@ -205,7 +205,7 @@ def resolve(mode: str, paths: list[str], workspace: Callable[[], ci_impact.Works
             readers: ci_impact.Readers, lines: Callable[[], list[str]]) -> tuple[str, list[str], dict]:
     """The final mode, why, and the impact outputs. An `impact` run whose change set is unknown, whose
     selection fails, or that touches a global path becomes `full` (fail closed)."""
-    empty = {"core": "false", "select": "{}", "shards": "[]", "python": "", "godot": "false",
+    empty = {"core": "false", "select": "{}", "shards": "[]", "python": "", "godot": "false", "farfield": "false",
              "removability": "false", "platforms": "false"}
     if mode != "impact":
         return mode, [], empty
@@ -225,6 +225,7 @@ def resolve(mode: str, paths: list[str], workspace: Callable[[], ci_impact.Works
         "shards": json.dumps(selection.shards(built)),
         "python": ",".join(sorted(selection.python)),
         "godot": str(selection.godot).lower(),
+        "farfield": str(selection.farfield).lower(),
         "removability": str(selection.removability).lower(),
         "platforms": str(selection.platforms).lower(),
     }
@@ -365,6 +366,7 @@ def main(arguments: list[str]) -> int:
     parser.add_argument("--head", default="")
     parser.add_argument("--labels", default="", help="a pull request's labels, comma-separated")
     parser.add_argument("--milestone", default="false", help="a dispatch's `milestone` input")
+    parser.add_argument("--draft", default="false", help="whether the pull request is a draft")
     parser.add_argument("--github-output", type=Path)
     options = parser.parse_args(arguments)
     code, reason, paths = decide(options.event, options.ref, options.base, options.head)
@@ -379,6 +381,10 @@ def main(arguments: list[str]) -> int:
     print(f"[changes] code={verdict}: {reason}")
     print(f"[changes] clients={far}: the far-field job {'runs' if far == 'true' and mode == 'full' else 'is skipped'}")
     print(f"[changes] mode={mode}{': ' + note_of(mode) if note_of(mode) else ': every layer on every OS'}")
+    if options.draft == "true":
+        # ci.yml gates every job but `changes` and `fast` on a non-draft pull request (#540): the mode above is
+        # what the run would be once the pull request is ready for review.
+        print("[changes] draft: gated jobs skipped (mark the pull request ready for review to run them)")
     for line in why:
         print(f"[changes]   {line}")
     if mode == "impact":

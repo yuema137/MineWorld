@@ -1,5 +1,9 @@
 # A croissant.
 tags: [food, bakery]
 item: { category: food, name: Croissant }
-# What eating one does to hunger (`needs` section, ARC-285; step-35 §5.5, pr-s35-nd §2.3).
-needs: { nourishment: { hunger: 350 } }
+# What eating one whole serving gives (`needs` section in the food-energy model; FE-a §3.2, FE-b design §3).
+# One inventory unit is one whole serving. Sources and status: .structured-coding/plans/mvp0/pr-fe-b-market-town-food-content.md §3.
+# kcal: Starbucks US Butter Croissant 62 g = 250 kcal (a recipe stand-in). Price (café): San Diego County
+# café asks seen in a search index 2026-11-27 ($4.00 to $5.45); chosen the lowest, $4.00. Status:
+# Contextual (recipe analogue); the liquidity proof's ceiling is $4.15.
+needs: { nourishment: { energy_kcal: 250, serving: { label: "1 butter croissant", quantity: { unit: g, amount: 62 } } } }

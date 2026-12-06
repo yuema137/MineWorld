@@ -1,13 +1,22 @@
 # Market Town's decision list (`docs/MODULE_SPEC.md` §4.1, ARC-84, ARC-85): which model decides each seat,
 # and with which parameters. Every seat runs `rule`, the paced rule controller, as without this file.
 #
-# One parameter differs from the defaults (operator ruling 2026-11-30): residents wake across the morning.
-# A night's sleep runs to the night's end (06:00) plus each person's seeded offset of up to 180 minutes, so
-# the town wakes between 06:00 and 09:00, as people do: BLS American Time Use Survey Table A-3 (2023) has
-# 66.6 % of people asleep at 06:00, 42.9 % at 07:00 and 23.8 % at 08:00.
+# Two parameters differ from the defaults.
 #
-# `--decisions FILE` replaces this file.
+# Nobody buys by chance (FE-b Q-FEb-1, operator ruling 2026-11-28, option A). A rule-driven resident then buys
+# only food, only when hungry, one serving at a time, so money is provably enough: the visitor's USD 10,000
+# lasts at least to day 312 and every jobless resident's USD 25,000 at least to day 780
+# (pr-fe-b-market-town-food-content.md §5.2). The cost: residents never buy coffee, tea or newspapers by
+# themselves; players still do. A per-day chance budget is the planned follow-up (option C).
+#
+# Residents wake across the morning (operator ruling 2026-11-30). A night's sleep runs to the night's end
+# (06:00) plus each person's seeded offset of up to 180 minutes, so the town wakes between 06:00 and 09:00, as
+# people do: BLS American Time Use Survey Table A-3 (2023) has 66.6 % of people asleep at 06:00, 42.9 % at
+# 07:00 and 23.8 % at 08:00.
+#
+# `--decisions FILE` replaces this file, and a `motivated` or LM seat decides for itself: the guarantee
+# covers this file's rule seats only (Q-FEb-7).
 models:
   rule:
     parameters:
-      needs: { wake_spread_minutes: 180 }
+      needs: { chance_spend_permille: 0, wake_spread_minutes: 180 }
