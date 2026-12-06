@@ -369,8 +369,9 @@ kept main's `bench_backed_reverse` rows and this PR's Lakeside row).**
 | AC-h-5 | **PASS.** M-h-2: the `facade:bakery` line deleted from `asset_bindings.yaml` (scratch helper, restored with `git checkout`): the 2D client ran to completion (exit 0, no `ERROR`/`SCRIPT ERROR` line), the bakery drew as the `facade:unknown` townhouse, and `SHOWN` still lists place 1 `drawn_as: facade`. |
 | AC-h-6 | **PASS.** $1.54 from the sidecars, within the cap. |
 
-Pack size: `scripts/check_pack_size.py` PASS (2D place art 0.1 MB; 3D 8.4 MB of 10). The 1.9 MB contact sheet stays
-in `candidates/lakeside/`, as S29-f's station precedent (`candidates/station/contact_sheet.png`, 2.0 MB).
+Pack size: `scripts/check_pack_size.py` PASS (2D place art 0.1 MB; 3D 8.4 MB of 10). The 1.9 MB contact sheet was
+first kept in `candidates/lakeside/`, as S29-f's station precedent; it was removed from the tree on 2026-12-06 (red-team
+nit, coordinator instruction) and lives on the progress page (see the resume entry of 2026-12-06).
 Red-team LOW 5 (the `pack != LAKESIDE` branch in `shown_parity.rs`'s `server()`): kept for now as a test-only nit;
 a per-world `(pack, seat, roots)` table is the fix when a third world needs a branch.
 
@@ -401,6 +402,21 @@ a per-world `(pack, seat, roots)` table is the fix when a third world needs a br
 - **Open review items:** the red-team re-review's two nits (contact sheet committed; `server()`'s
   `pack != LAKESIDE` branch) remain as recorded; neither blocks. The re-record and this merge have not had an
   independent review yet.
+
+**Resume, 2026-12-06 (coordinator instructions after the red-team PASS-WITH-NITS, `_reviews/601-20261206.md`).**
+
+- **Repository weight (red-team nit, fixed in part).** `candidates/lakeside/contact_sheet.png` (1.9 MB) is removed
+  from the tree; a byte-identical copy (SHA-1 `6318b328e84197c4bc42a0816f7b35d3be59e6d7`) is on the progress page at
+  `mineworld-demos/progress/visual/s33h-lakeside-2d/contact_sheet.png`, and `2D/art/PROVENANCE.md` now points there.
+  Kept: the five operator-accepted candidate PNGs (bakery `_1`, boathouse `_1`, cottage row `_3`, well `_2`, lime
+  `_2`, 6.9 MB), because they are the sources the fitted `art/generated/sib_*.png` were made from (the provenance
+  chain `PROVENANCE.md` and their sidecars cite), and all twenty `.provenance.yaml` sidecars, because AC-h-6's spend
+  is summed from them. The fifteen candidates that were not chosen never had their PNGs committed. No LFS pattern
+  was added: `.gitattributes` has none that fits (only the cast's `.bin`/`.png`). Caveat: the repository merges
+  with merge commits, so the removed blob stays in this branch's history; only the checkout shrinks.
+- **Follow-up (not fixed here, as instructed):** `shown_parity.rs`'s `server()` branches on `pack != LAKESIDE`
+  with a `LAKESIDE_SEAT` constant. When a third world needs a case, replace it with a per-world
+  `(pack, seat, roots)` table.
 
 **Design review (2026-10-18).** One independent Opus reviewer, verdict REQUEST CHANGES, no blockers; the price
 arithmetic confirmed. Applied before the PR opened: M-h-1 names the 3D depiction, not the stub.
