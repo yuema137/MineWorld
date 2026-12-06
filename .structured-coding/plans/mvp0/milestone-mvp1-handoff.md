@@ -105,7 +105,8 @@ start. Since then, on `main`:
 | Gap | Effect on the trial | Owner / state |
 | --- | --- | --- |
 | Remembered conversation through an LM seat | The commands of check 10 exist on `main`. Until #565 merges, the accepted memory behaviour (A-5) is `NOT RUN`. | #565 (dialogue + memory PR-B), head `d28a71a2`, armed to merge with CI pending. Its live gate 9 passed (a)–(f) on 2026-11-30/12-01 on the pinned local model Qwen3.5-9B q4_K_M (tag `qwen3.5:9b-q4_K_M-mwgate`), and the red team concurred. |
-| Motivated residents never buy or eat | Check 6's food result is `NOT RUN`. On `main`, an all-motivated 3-day run has 0 `sold` and 0 `items-consumed` (audited 2026-12-05). | #600. The operator approved the fix on 2026-12-05, and it is in progress on branch `fix/600-residents-eat`. No longer deferred after the MVP: it gates A-3. |
+| Motivated residents never buy or eat | Check 6's food result is `NOT RUN`. On `main`, an all-motivated 3-day run has 0 `sold` and 0 `items-consumed` (audited 2026-12-05). | #600. The operator approved the fix on 2026-12-05; it is PR #677 (branch `fix/600-residents-eat`), open. No longer deferred after the MVP: it gates A-3. |
+| Residents whose schedule never passes a café still don't eat | Finding F-600-1 of #677: with the fix, residents whose schedule never passes a café still don't eat. | Awaits an operator ruling, raised in #677. |
 | Quoted numbers move | The checklist quotes counts and fingerprints from `963f0ae5`. #600 and the action-duration PRs (#669, frozen; AD-a/AD-b in flight: a meal `Process` and a conversation `Process`) change them. | The checks pass on relations, not counts, so they hold either way; the quoted values are a labelled example the coordinator refreshes on the milestone head. MVP-0A acceptance does not wait for #669, AD-a or AD-b. |
 | A broken pipe panics the CLI | `mineworld … \| head` prints `failed printing to stdout: Broken pipe` and exits 101. The checklist avoids such pipes. | Issue #672; the fix PR handles it at the CLI's output boundary (no decision needed). |
 | Rule replies nest quotes | Between rule residents, "I remember you. You said …" replies quote earlier replies, so the quotes nest. This is not a failure of check 7. | No owner yet. The LM social layer (#615, draft) is the design answer for LM speakers. |
@@ -116,8 +117,8 @@ start. Since then, on `main`:
 | --- | --- | --- |
 | Everything in §3.1 | B-0 re-runs MVP-0A, and checks 8–9 of the trial need #565. | As in §3.1. |
 | 3D sit and stand | Seated people in 3D are not yet driven by recorded motion (B-2). | #608 (S34-f), draft. |
-| Arm clearance | Standing hands and arms may cross the thigh (B-3). | #658 (S26-ac design, draft; option A), then its implementation. |
-| Neck refit | The cast's neck gate (B-4). #666 found the CC-13a skew comes from the estimator, not the bodies; nothing needs regenerating. | #666, open; follow-up of #662; the anchor choice is D-10. |
+| Arm clearance | Standing hands and arms may cross the thigh (B-3). | #658 (S26-ac design, option A): approved by the operator 2026-12-05 and frozen at `471700a8`; implementation next. |
+| Neck refit | B-4: the 19-body neck refit clears the recorded findings — Felix's, Greta's and Nils's runtime-change findings and the 19 tilt findings — after #608. The gate is CC-13a option 2 (operator ruling 2026-12-05): only the runtime change, standing link minus bind link, within 1 SD of ANSUR II D20, scaled by stature. | Gate implemented in #666 at `3a94c0db` (red team passed); the refit follows #608. |
 | Trial packaging | One bundle per platform on the milestone head (B-5). Only macOS has a local recipe. | §1.2; Linux and Windows through D-7. |
 | Walker stops | Walkers still stop short at other walkers and at idle people, for example queues at a door. | #576 A4 missed its threshold (D-6). |
 | 3D Market Town as the released default | Not yet measured under Q-LS7. | D-8 |
@@ -129,7 +130,8 @@ start. Since then, on `main`:
 Each row gives the question, the options, the recommendation and where the full question lives. Ruling one changes only
 what its design or PR names. Ruled since the first draft and removed: D-1 (S30-h1 F-h1-2: the 38-entry mask, #583
 merged), D-2 (FE-c: USD 7 over a rolling 7 days, frozen 2026-11-28), D-4 (ON-c1, frozen 2026-11-29, #619 merged), D-5
-(ON-b, frozen 2026-11-29, #624 merged). The remaining IDs keep their numbers.
+(ON-b, frozen 2026-11-29, #624 merged), D-9 (#658 arm clearance: approved 2026-12-05, frozen at `471700a8`), D-10 (#666
+neck gate: CC-13a option 2, ruled 2026-12-05, implemented in #666 at `3a94c0db`). The remaining IDs keep their numbers.
 
 | ID | Milestone | Decision | Options | Recommendation | Source |
 | --- | --- | --- | --- | --- | --- |
@@ -137,8 +139,6 @@ merged), D-2 (FE-c: USD 7 over a rolling 7 days, frozen 2026-11-28), D-4 (ON-c1,
 | D-6 | MVP-0B | **Walker stops follow-up.** #576 cut `stopped-short` by about 9 % (68,259 → 62,221 on seed 7) against a frozen fall of 8,759. Most remaining stops are walker-to-walker or walker-to-idle, including door queues. | Open the walker rule-set design (yield, keep right, queue at the door; `pr-s35-ng-walkers.md`, reuse-first: Recast/Detour crowd rules); accept the remaining stops for MVP. | **Accept for MVP. Open the walker rule-set design after the trial**, using the trial's observations of check 3. | #576; `pr-s35-ng-walkers.md` |
 | D-7 | MVP-0B | **Linux and Windows trial bundles (B-5).** Build them through the CI release workflow's dispatch dry run. It builds and probes each bundle and publishes nothing, but it spends CI minutes and needs operator authorization. | Authorize one dry-run dispatch on the milestone head; macOS-only trial. | **Authorize one dry run on the MVP-0B milestone head.** The project supports all three platforms. The dry run is the existing path (#498, #529), with no public write. | #498, #529; `step-23-release.md` |
 | D-8 | MVP-0B | **3D Market Town Q-LS7 gate.** 3D and 2D + 3D move to Market Town only after the frozen measurement passes: median of three interleaved runs against Social Café, ≤ 1.25× and ≤ 240 s; the market probe; a far-field screenshot judged by the operator. | Run the gate at the milestone; keep Social Café for 3D. | **Run the gate at the MVP-0B milestone** (the operator ruled "3D 实跑放到里程碑"). Put its far-field screenshot on the progress page. The trial bundle's 15.1 s client-ready time (warm cache, covered window, 2026-11-28) is not that measurement. | `pr-launcher-solo.md` Q-LS7 |
-| D-9 | MVP-0B | **Arm clearance (#658).** Freeze the S26-ac design, which re-solves the standing arm clearance from the measured thigh surface (Godot `TwoBoneIK3D`), then one relaxed hand for every body. | Freeze as recommended; revise. | **Freeze as recommended**, after its stills are on the progress page (a visual decision, `CLAUDE.md` §3.4). | #658 |
-| D-10 | MVP-0B | **Neck gate anchor (#666, B-4).** #666 found that the CC-13a skew comes from the estimator's cervicale anchor (16–77 mm below the mesh's neck base), not from the bodies: read on the mesh, no neck is long, and nothing needs regenerating. Choosing the fix is a design change to CC-13a. | (1) Anchor the cervicale by ANSUR II's cervicale/stature ratio (0.864 men, 0.857 women), so that the bind link is constant and the gate measures only what the runtime changes. (2) Gate only the runtime change (standing link minus bind link) against D20's SD. | **(1).** On the four bodies #666 read, it lands within 3–28 mm of the mesh's C7, and either option would have caught the Wes defect. B-4 then means "the corrected gate passes", not a regeneration of the cast. | #666; #662; step-26 F-S26-14 |
 
 ## 5. Merged since 2026-11-27
 
