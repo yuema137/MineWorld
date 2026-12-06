@@ -1,7 +1,9 @@
 # Health, mortality and affect: consequences of unmet needs, conditions, death, mood
 
-**Lifecycle:** `DRAFT` r3 (2026-12-06). Specification-level design; authorizes no code and edits no specification.
-Each stage in §9 still needs its own frozen PR design; the first is [`pr-h1-malnutrition.md`](pr-h1-malnutrition.md).
+**Lifecycle:** `DRAFT` r3 (2026-12-06) for the direction; specification-level, authorizes no code. **H-1 is `DESIGN
+FROZEN 2026-12-06`** ([`pr-h1-malnutrition.md`](pr-h1-malnutrition.md); ARC-382). Ruled with that freeze (operator,
+2026-12-06 evening, "我觉得这些可以都按建议", relayed by the coordinator): Q-HA-1, Q-HA-11, Q-HA-12, Q-HA-16, Q-HA-18 as
+recommended. The other §11 questions remain open.
 **Audit base:** `origin/main @ b2d2323f1`. Branch `docs/plan-health-mood`.
 **Revisions:** r1 (7312bbea) first draft. r2: red-team review `_reviews/688-20261206.md` ("freezable after fixes;
 direction YES, H-1 YES") — H1 crate cycle (§1.3), H2 grade crossings by a Process (§2.4), H3 death path aligned with

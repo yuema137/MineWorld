@@ -1,6 +1,27 @@
 # PR H-1 — Prolonged starvation has a recorded consequence: needs overrun + `health` with malnutrition
 
-**Lifecycle:** `DRAFT` r2 (2026-12-06). Not frozen; no implementation until an operator-approved `DESIGN FROZEN` header.
+**Lifecycle:** `DESIGN FROZEN 2026-12-06` — **H-1a** (C1: needs version 4 with one re-record) and **H-1b** (C2–C4:
+`health-facts`, `health` with malnutrition only, records). Operator ruling, 2026-12-06 evening, relayed by the primary
+coordinator, on the list put to them ("the H-1 freeze for #688, H-1a needs v4 with one re-record and H-1b health with
+malnutrition only"): **"我觉得这些可以都按建议"** ("I think these can all go as recommended"). Confirmed with it:
+- `mortality` is its own pack (Q-HA-1);
+- remains leave the scene with the retired Person; perceivable remains are a later deathcare pack's (Q-HA-12);
+- needs worlds re-record once for needs 4 (Q-HA-16, D-H1-3);
+- estates are frozen until an inheritance owner exists (Q-HA-11);
+- no world installs `mortality` until every owner in it handles retirement (Q-HA-18).
+Red-team reviews `_reviews/688-20261206-b.md` and `-c.md` (H-1a freezable; H-1b freezable after F1, fixed at e46bc385).
+Decision record: **ARC-382** (next free at this commit; ARC-380 is GOV-a's, ARC-381 reserved for A-1; recheck at
+implementation merge). Scope, invariants and acceptance are frozen; the execution contract, progress, evidence and
+bounded discoveries stay writable. Implementation starts in a fresh session, H-1a first.
+
+**Opt-in and byte identity (stated at freeze).** Everything here is opt-in per world. A world that enables neither
+`needs` nor `health` is byte-identical in facts, printed summaries, composition digests and saves. H-1a changes `needs`'
+declaration (`NeedsSystem` 4 and its configured fact's schema), so — as GOV-a showed for a pack whose declaration changes
+— it moves the **composition digests, snapshot keys and goldens of every world that enables `needs`**: Market Town,
+`tools/cli/tests/worlds/commute-town`, and the needs test fixtures (`systems/consumption/tests/needs_world/`, `tools/cli`
+needs fixtures; the full list is enumerated at H-1a's C0). Each is re-recorded once, with a reason line ("needs 4: carry
+and overrun parameters; no behaviour change with carry off"). Their facts and printed summaries are otherwise unchanged
+(I-H1-1). H-1b adds a pack no existing world enables and moves no existing world's keys (checked at its C0).
 **Parent:** [`health-affect.md`](health-affect.md) r3, stage H-1 (§9).
 **Reviews:** `_reviews/688-20261206.md` (r1 → r2 of the parent); `_reviews/688-20261206-b.md` ("H-1 freezable after
 C1–C3"). r2 of this document: C1 no SDK marker — ordinary parameters, needs version bump, one re-record; C2 no
@@ -209,9 +230,9 @@ reference_stature_mm                 500 … 2 500, 1 750         actor-scoped (
 
 ### C4 — Records and documents
 
-- [ ] ARC: the **next free number at commit time — recheck at commit** (378–381 are taken; GOV-a, A-1 and MA-3b's lockstep
-  ARC are pending), "needs overrun; health conditions as facts at predicted instants by a watch Process; types-only
-  health facts"; dated notes on ARC-284 ("motivation only") and ARC-370 ("revisit when … a consequence of an empty reserve").
+- [ ] ARC-**382** exists from the freeze commit (`docs/decisions/ARC-382.md`); C4 adds its dated "implemented" note
+  (recheck the id at merge) and dated notes on ARC-284 ("motivation only") and ARC-370 ("revisit when … a consequence
+  of an empty reserve").
 - [ ] `MODULE_SPEC.md` §4.2 rows for `health`; READMEs; CHANGELOG (needs 4: earlier needs saves refused).
 - Boundary: documents only.
 
@@ -232,13 +253,12 @@ re-record alone makes its diff reviewable as "labels and two default fields only
 
 The needs re-record touches Market Town's goldens, which other open PRs also move. Order:
 
-1. **#682** (AD-b, meal Process in consumption) and **#683** (AD-a, conversation Process) — open, already re-record
-   Market Town; merge first.
-2. **N-i** (food errand, design under revision) — re-records Market Town and #670's numbers; merge before H-1a if ready,
-   otherwise H-1a rebases after it and re-records again (the re-record is mechanical).
+1. **#682** (AD-b, meal Process in consumption) and **#683** (AD-a, conversation Process) — re-record Market Town;
+   merge first (#682 merged or not, H-1a waits for both).
+2. **N-i** (food errand) — re-records Market Town and #670's numbers; merges before H-1a.
 3. **#601** (S33-h, Lakeside 2D parity) — open and ready; merge before H-1a (review c), so H-1a re-records on top of it
    whether or not its fixtures touch `needs` (checked at H-1a's C0).
-4. **H-1a** last among these: rebase onto the then-current main and re-record once, on its final head.
+4. **H-1a** re-records **last**, after #601, #683 and N-i (operator relay, 2026-12-06): rebase onto the then-current main and re-record once, on its final head.
 5. **H-1b** any time after H-1a.
 
 ## 6. Decisions and questions
