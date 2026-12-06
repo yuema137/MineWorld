@@ -302,6 +302,15 @@ class ExecutionTests(unittest.TestCase):
                              [[*ci_layer.LAYERS[f"removability-{target}"][0], "--build-only"]])
         # An empty PATH: if the refusal ever regressed, the run would fail at its first git or cargo call instead of
         # building a workspace copy here.
+        # The warm commands are the checks' own (#722 review): clippy with its `-- -D warnings` byte for byte (its
+        # arguments are part of its fingerprint), the builds, and the workspace's tests built, not run.
+        import ci_removability
+        self.assertEqual(ci_removability.build_only(ci_removability.COMMANDS_3D),
+                         [ci_removability.COMMANDS_3D[1], [*ci_removability.WORKSPACE_TEST, "--no-run"]])
+        self.assertIn(["cargo", "clippy", "--workspace", "--all-targets", "--", "-D", "warnings"],
+                      ci_removability.build_only(ci_removability.COMMANDS_3D))
+        self.assertEqual(ci_removability.build_only(ci_removability.COMMANDS),
+                         [["cargo", "build", "-p", "mineworld-cli"], [*ci_removability.WORKSPACE_TEST, "--no-run"]])
         refused = subprocess.run([sys.executable, "scripts/ci_removability.py", "--build-only", "--shard", "1/6"],
                                  cwd=ci_layer.ROOT, capture_output=True, text=True, env={"PATH": ""})
         self.assertEqual(refused.returncode, 2, "a build-only run takes no shard")

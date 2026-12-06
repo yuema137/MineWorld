@@ -69,14 +69,22 @@ COMMANDS_3D: list[list[str]] = [
     ["cargo", "test", "-p", "mineworld-cli", "--test", "demo_a", "--", "--ignored", "--test-threads=1"],
 ]
 """How the root pyproject.toml names the member, inside `members = [...]`."""
-BUILD_ONLY: list[list[str]] = [
-    ["cargo", "build", "-p", "mineworld-cli"],
-    ["cargo", "test", "--workspace", "--no-run"],
-    ["cargo", "clippy", "--workspace", "--all-targets"],
-]
-"""`--build-only` (#698): what the checks compile, in the copy, and nothing else: the nightly's `cache-warm` job
-runs it on main so every pull request's removability shards restore main's Cargo cache instead of saving their
-own (a pull request's entry serves that pull request alone; 8 held 9.3 GB on 2026-12-06)."""
+def build_only(checks: list[list[str]]) -> list[list[str]]:
+    """`--build-only` (#698): what a target's checks compile, in the copy, and nothing else: the nightly's
+    `cache-warm` job runs it on main so every pull request's removability shards restore main's Cargo cache instead
+    of saving their own (a pull request's entry serves that pull request alone; 8 held 9.3 GB on 2026-12-06).
+    Taken from the checks themselves, so the two cannot drift (#722 review): their own `cargo build` and
+    `cargo clippy` commands byte for byte (clippy's arguments are part of its fingerprint), and the workspace's
+    test targets built without running (`cargo test --workspace --no-run`)."""
+    out: list[list[str]] = []
+    for command in checks:
+        if command == WORKSPACE_TEST:
+            out.append([*WORKSPACE_TEST, "--no-run"])
+        elif command[:2] in (["cargo", "build"], ["cargo", "clippy"]):
+            out.append(command)
+    return out
+
+
 COMMANDS: list[list[str]] = [
     ["uv", "sync"],
     # The SDK's and the agent library's real_server tests start this binary (`MINEWORLD_BIN`).
@@ -182,9 +190,9 @@ def main(arguments: list[str]) -> int:
         if shard is not None or "--python-only" in arguments:
             print(__doc__)
             return 2
-        commands = BUILD_ONLY
-        print(f"[removability] build only (#698): the {target} copy's binary, test targets and clippy metadata, "
-              "for the Cargo cache main saves; nothing is checked")
+        commands = build_only(COMMANDS if lm else COMMANDS_3D)
+        print(f"[removability] build only (#698): what the {target} copy's checks compile, for the Cargo cache main "
+              "saves; nothing is checked")
     if shard is not None:
         commands = sharded(commands, shard)
     scratch =Path(tempfile.mkdtemp(prefix="mineworld-removability-")) / "checkout"
