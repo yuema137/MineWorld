@@ -1,9 +1,18 @@
 # PR S35 N-i — Food errands: a hungry person goes to the nearest place that has food
 
-**Lifecycle:** `DESIGN FROZEN 2026-12-06` (operator approved in the primary session, "都同意": every open
-question answered as recommended, `social-framework.md` §13.1; the red team confirmed r2 freezable,
-`_reviews/679-20261206.md` and its r2 re-check). Scope, invariants and acceptance are frozen; the execution contract,
-progress, evidence and bounded discoveries stay writable. Implementation starts in a fresh session.
+**Lifecycle:** `DESIGN FROZEN 2026-12-06 (r3)`.
+- **The operator's ruling (2026-12-06, evening), relayed by the coordinator:** "我觉得这些可以都按建议" ("I think
+  these can all go as recommended").
+- **The item it answers:** the N-i r3 revision, branch `mvp0/pr-s35-ni-food-errand`, head `f6582b08` §9:
+  - four rules with the single-margin fit;
+  - the stranding fix #693 first;
+  - `motivated`'s own `fetch_from` parameter;
+  - no disclosure change (Option A).
+- **Red team:** `_reviews/ni-r3-20261206.md`. Re-freezable with F1–F4 resolved, plus the sensitivity row it requested.
+- r3 amends r2. r2 itself was frozen on 2026-12-06 ("都同意"; `social-framework.md` §13.1; `_reviews/679-20261206.md`).
+- r3's rules are §2.1, its findings §1.1 and its evidence the ledger (§8).
+- Scope, invariants and acceptance are frozen. The execution contract, progress, evidence and bounded discoveries stay
+  writable.
 
 **Context:**
 - Issue #600; finding F-600-1 of PR #677.
@@ -15,7 +24,8 @@ progress, evidence and bounded discoveries stay writable. Implementation starts 
 
 **Order:** ahead of GOV-a. It is an MVP-0 fix of the #600 family.
 
-**Depends on:** #677 merged. That PR adds the `eat` option (`Choice::Eat`) and `base.eat` = 500 to `motivated`.
+**Depends on:** #677 (`Choice::Eat`, `base.eat` = 500) and #693, the F-Ni-3 give-way stranding fix. Both are merged on
+`origin/main @ a7559b9d`.
 
 **Audit base:** `origin/main @ 963f0ae5` plus #677's head.
 
@@ -46,7 +56,38 @@ and `errand_fits` (F-Nh-7).
   `motivated`, seed 7, over 30 days: Dev every day, Bob and Erin after day 1. AC-Nc3-3 fails: one person was
   famished for 716.8 h (#677 evidence).
 
-## 2. Design
+## 1.1 Findings at C3 that led to r3 (from traces)
+
+**(a) F-Ni-3 — the wanderer is stranded by movement.** He is not pulled away, and he is not short of food.
+- At 13:01, on his way to the café, he gives way and ends at street `(1350, 2300)`. That point is 30 mm from a café
+  terrace table's solid and 11 mm from a 213 mm bollard.
+- His walk ends `no-route`, and every later `walk-to` is refused `no-route` ("no way leads there inside the place")
+  for the rest of the run. He never moves, sleeps or eats again.
+- Same point in every seed. Day 2 / 12 / 4 under R-Ni-1; day 10 / 5 / 6 under r3.
+- `bodies` holds that a give-way lands only where a route can start (`ARC-330`, bodies v10). Movement's in-place
+  wayfinder disagrees at this point.
+- All-`motivated` errands route people past the terrace at lunch, which exposes it.
+- It is a `bodies`/`movement` defect, fixed separately by **#693** (merged).
+- Repro: all `motivated`, seed 1, R-Ni-1 build, day 2 13:01, entity 21. Traces: `_evidence/ni-errand/diag3/`,
+  `diag6/`.
+
+**(b) F-Ni-2 — the late shift comes from the agenda walk after the errand.**
+- Felix, `rule`, seed 42, day 17:
+  - errand to the café at 06:45; buys at 07:00, eats at 07:15;
+  - at 07:30 the 08:00 store shift is not yet due from the café, so the agenda band sends him home (a habit). He
+    arrives at 07:41;
+  - at 07:45 the commute is due from home with exactly its lead. A doorway jam with Dev makes him 215 s late.
+- A second hole of the same kind (Commute Town, all `motivated`): `errand_fits` is silent at the punctual part's
+  own place, because `pending()` is `None` there. Ana walked from the mill to the bakery and back twice before her
+  shift and was 12.5 min late.
+
+**(c) F-Ni-1 — `motivated` lets a habit outrank food.**
+- ARC-286 §2 puts eating before the agenda.
+- `rule` does so as a hard rung.
+- `motivated` scores `Agenda` at least 540 (900 × lateness ≥ 600) against at most 500 for food.
+
+
+## 2. Design (r2; amended by §2.1)
 
 - **One shared pure function**, in `cognition/rule-controller/src/fetch.rs`. It is exported the way `commute` is,
   since `motivated` already depends on `mineworld_rule_controller`:
@@ -86,19 +127,105 @@ and `errand_fits` (F-Nh-7).
 - **No contract change.** No new disclosure, no world rule and no client logic. Games and simulation share the
   path.
 
-## 3. What moves (review M3)
+## 2.1 r3 amendments (frozen 2026-12-06): obligations > needs > habits
 
-Every Market Town and Commute Town run in which a hungry `rule` seat has no adjacent food now walks further. Each
-of the following moves and is re-recorded **in this PR**, with the diff of numbers recorded in §6:
-- Market Town's rule goldens and CLI fixtures. The candidates, audited at C2:
-  - `posture_life` and its posture-withheld check;
-  - the pre-N2 `sleep_until` golden (its withheld-offer method);
-  - `needs_controllers`;
-  - the town baselines.
-- The MVP-0A checklist's quoted numbers in #670 (`docs/MVP.md` §13). This PR states the new values; #670's author
-  updates the checklist, or this PR does so if #670 has merged.
+These rules amend §2. Where they differ, §2.1 governs: `motivated`'s errand gates, `errand_fits`, and the agenda walk.
 
-Social Café has no `needs`, so it is byte-identical (I-Nc-1).
+Principle (operator): *a person's itinerary is not nailed down; it is decided by needs; obligations come from
+relations and institutions.* So the order is obligations > needs > habits.
+
+**Obligation.**
+- The **next** obligation is a punctual next part: `commute::next_part(..).punctual`. That is the agenda's next part
+  flagged `punctual` (ARC-280), or the next shift (R6).
+- The obligation **in force** is a disclosed shift in force: employment's `from` ≤ time of day < `until`, across
+  midnight when `until` < `from` (`commute::obligation_in_force`).
+- One definition serves both rules below (F1). It names no workplace test of its own.
+- **Known limit (Option A).** Schedule discloses the punctual flag of the *next* part only. So a punctual part that
+  is **not a shift** is treated as a habit while it is in force.
+  - No shipped world with needs has one. Every punctual part in Market Town (Alice, Felix) and Commute Town (Ana,
+    Ben, Cy, Dee) is also their job shift.
+  - Follow-up if a world needs it: **Option C**, a schedule-disclosed `DisclosedAgenda.punctual` for the part in force
+    (additive, omitted when false). It changes no save or summary, but it changes observation bytes during punctual
+    parts in every world that has them, Social Café included. So it is a contract change for its own PR.
+  - **Option B** (carrying the "next" flag as controller state) is rejected: a run resumed after a kill would decide
+    differently from an uninterrupted one (AC-S35-1).
+
+1. **An obligation keeps priority; every walk must fit before it.**
+   - Late for an obligation in force that I have not reached: no errand fits (F2).
+   - Otherwise, with a punctual next part ahead:
+     ```text
+     fits(to) ⇔ mode = at-boundary ∨ no punctual next part ahead
+               ∨ now + 2·pace + 2·travel(here→to) + lead_here ≤ next.from
+     travel(w)  = estimate(w), the walk's own duration; the cap when the way is not disclosed
+     lead_here  = 0 at next.place, else lead(here→next.place)
+     ```
+   - This is a **conservative upper bound**. The return leg is modelled as `to → here → next`, because `ways` is
+     disclosed only from where the person stands, so `to → next` cannot be known. The bound follows from the triangle
+     inequality.
+     - `2·pace` covers the consult that buys and the consult that sets out.
+     - **One margin only**: `lead_here`'s slack and margin. The first draft costed each leg with `lead` (three
+       margins). The ledger's fit-sensitivity row shows the extra two bought no punctuality, so they are dropped.
+     - Cost: a shop near work but far from home fails the fit from home although it is feasible.
+   - Where `needs` is disclosed, a walk to the agenda's place while a punctual next part is pending elsewhere must also
+     fit. Otherwise the person sets out for the obligation. This applies in both models.
+     - It is gated on `needs`, so a world without needs decides exactly as before (I-Nc-1, AC-Ni-4).
+     - Social Café has punctual parts and no needs. Its golden is byte-identical (ledger, r3 evaluation).
+2. **A need at or above the fetch line outranks a habit, never an obligation.**
+   - Applies to a person with hunger ≥ `fetch_from` and nothing nourishing held.
+   - While food is reachable (an available food offer here, or an errand that fits), and no obligation is in force,
+     `motivated` does not offer `Agenda`.
+   - The errand itself is offered only at or above the line.
+3. **At a food source with a pressing need, the person stays until they buy or the offer is gone.** This follows from
+   rule 2. No explicit hold: R-Ni-1's hold also enabled `sit`, and Dev sat in the café for 29 days.
+4. **When food is gone, the agenda returns.** When no food is offered here and no errand fits, `Agenda` is offered
+   again. Without this, sleep fell to 6.58 h.
+5. **The fetch line (Q-Ni-r3-3).**
+   - A shared constant `fetch::FETCH_LINE` = 600 beside `commute`. `rule`'s `fetch_from` default reads it.
+   - `motivated` gets its own decision-list parameter `fetch_from` (1 … 1 000), defaulting to the constant.
+   - `motivated` no longer reads `rule`'s policy, so a world can set either controller's line.
+6. **Unchanged from r2:**
+   - `nearest_food` and its ranking;
+   - `rule`'s row 7 fallback;
+   - `Errand`'s score (`base.eat` × hunger × eating hour);
+   - no new weight, no contract or kernel change.
+   - The host's pace and stride are never defaulted in a `motivated` context: `host: Option<…>`, set only by
+     `hosted()`.
+
+**Tests added or rewritten in the prototype:**
+- `needs_tests::late_and_hungry_there_is_no_errand`: it fails when the F2 gate is removed.
+- `fetch_tests::an_errand_fits_only_while_the_commute_stays_ahead_of_it`, rewritten to the new edge
+  `from − 2·pace − 2·cap − cap`.
+- motivated 63 tests and rule-controller 106 tests pass; clippy `-D warnings` is clean.
+
+## 3. What moves, and the merge order (r3, F4)
+
+**Re-records** (each with a reason line, by its documented writer, last, after merging main):
+1. `scripts/baselines.txt` `[world market-town]`: a long record, market-town only, spliced as FE-b did, or a full
+   long record. `rule` seats' days move.
+2. `tools/cli/tests/fixtures/posture_life/market-town-seed-7-3-days.txt`: `MINEWORLD_WRITE_NO_POSTURE=1`. Checked on
+   r3e: **only** Market Town's file moves; Social Café and Lakeside are byte-identical.
+3. `tools/cli/tests/fixtures/pre-n2-market-town/run-seed-7-days-2.txt`: the withheld-offer method in its `SOURCE.md`.
+4. #670's checklist numbers: `trial-a-social-sim.md` and its zh-CN mirror ("Example at <sha>", checks 2, 3, 6, 7, 8).
+5. `fetch_tests::an_errand_fits_only_while_the_commute_stays_ahead_of_it`: the new edge.
+
+No other change:
+- Commute Town has no recorded golden; its tests check relations (grep: no fixture names it except `pre-fe-save`'s
+  SOURCE note).
+- Social Café: no file moves.
+
+**Merge order:**
+1. **#693, the F-Ni-3 fix (merged).** It is a precondition for N-i's AC-Ni-1 and for any milestone
+   that runs all-`motivated` Market Town for ≥ 5 days. #689's `motivated_town` runs 3 days and does not catch it.
+2. **#677** (`Choice::Eat`, `base.eat`): N-i depends on it.
+3. **#682 (AD-b, merged) and #683 (AD-a, open)**, and #601 for `[world lakeside]`. Both rewrite `[world market-town]`, the posture_life Market Town
+   file and the pre-N2 golden.
+4. **N-i last**: merge main, re-run the r3 table (ledger), and re-record items 1–4 once, on top of all of the above.
+
+**#601** (S33-h) touches only `[world lakeside]` and is independent of N-i.
+
+
+**Golden order (coordinator, 2026-12-06):** N-i records its goldens **after #601 and #683**. Every other step is
+done first, and the coordinator is told before recording.
 
 ## 4. Commits
 
@@ -133,46 +260,74 @@ Social Café has no `needs`, so it is byte-identical (I-Nc-1).
   - [ ] without `needs` the scores are identical (I-Nc-1).
 - **Acceptance:** the `mineworld-motivated` test suite passes, with the new tests failing on reversion.
 
-### C3 — town acceptance and re-records
-- **Scope:** `tools/cli/tests/needs_town.rs`, the goldens listed in §3, and the numbers for #670.
-- **Acceptance:**
-  - **AC-Ni-1** (all `motivated`, Market Town, 30 days × seeds 1, 7, 42; `motivated_towns_sleep_by_the_two_process_model_and_go_for_food`):
-    AC-Nc3-3 **passes**, meaning nobody is famished (≥ 900 or the kcal equivalent) for more than 24 h. Dev, Bob
-    and Erin each eat on at least 25 of 30 days.
-  - **AC-Ni-2** (all `rule`, the same worlds and seeds):
-    - AC-S35-8 still passes;
-    - nobody is famished for more than 24 h;
-    - AC-Nc3-4 holds: every shift present, 0 late.
-  - **AC-Ni-3:** Commute Town's AC-Nc3 results do not regress.
-  - **AC-Ni-4:** Social Café is byte-identical.
-  - **AC-Ni-5:** kill-and-resume (`the_same_seed_is_the_same_town_after_a_kill`) passes.
-  - **Mutation:** reverting row 7's fallback fails AC-Ni-2's famished bound, if rule seats were affected. If they
-    were not, it is recorded that only `motivated` exercises the path in Market Town, and the C1 mutation stands.
-- **Evidence:** the milestone tests are `#[ignore]`d and run locally once on the final head (R-LOAD-1, one heavy job).
-  Record wall time, counts and the before/after table of meals per person per day.
+### C3 — town acceptance gate (done at r2; see the ledger)
+- `needs_town`: AC-Ni-1's every-seated-person ≥ 25 of 30 days gate (commit `069e278e`).
+
+### C4 — r3 (frozen §2.1)
+- **Scope:**
+  - `cognition/rule-controller/src/commute.rs`:
+    - `errand_fits`, with the single-margin round-trip fit;
+    - `obligation_in_force`, the late-for-a-shift-in-force gate.
+  - `fetch.rs`: `FETCH_LINE`. `needs.rs`: its default.
+  - `paced.rs`: the agenda walk must fit, needs-gated.
+  - `cognition/motivated/src/{options,settings,parameters}.rs`:
+    - `fetch_from`, `needs_first`, the errand at the line;
+    - the agenda walk fit;
+    - a hosted pace and stride, never defaulted.
+  - Tests in `fetch_tests.rs`, `needs_tests.rs` and `paced`/`needs` tests as needed.
+- **Validation:**
+  - [ ] `rule` seat, late and hungry: a worker whose shift is in force, not yet at work and hungry, with a stocked shop
+    in `ways`, gets no errand walk. A purchase here still happens.
+  - [ ] `motivated`: the same case gives no errand and no habit override (`late_and_hungry_there_is_no_errand`).
+  - [ ] The fit edge, single margin: travel is the estimate; the cap when the way is not disclosed.
+  - [ ] Needs at the line suppress `Agenda` while food is reachable; below the line, or with no food reachable, the
+    agenda stays.
+  - [ ] A world without `needs` gets no agenda-walk change (I-Nc-1).
+  - [ ] `fetch_from` decodes, refuses 0 and 1 001, and defaults to `FETCH_LINE`.
+  - [ ] **Mutations:**
+    - the F2 gate removed;
+    - the agenda-walk fit removed;
+    - `needs_first` ignoring the obligation;
+    - the fit with a margin dropped from `lead_here`.
+- **Acceptance (milestone tests, `--ignored`, local once on the final head, then CI):**
+  - **AC-Ni-1:** all `motivated`, Market Town, 30 days × seeds 1/7/42: nobody famished > 24 h, and **every** seated
+    person, the wanderer included, eats on ≥ 25 of 30 days. No exception: #693 is merged.
+  - **AC-Ni-2:** all `rule`, Market Town and Commute Town, same seeds: AC-S35-8 passes; nobody famished > 24 h; every
+    shift present, 0 late.
+  - **AC-Ni-3:** Commute Town's AC-Nc3 does not regress.
+  - **AC-Ni-4:** Social Café is byte-identical (`decisions::with_no_decision_list_run_prints_what_the_base_printed`;
+    no-posture Social Café and Lakeside unchanged).
+  - **AC-Ni-5:** kill-and-resume.
+  - **AC-Ni-6:** all `motivated`, both towns: every shift present, 0 late.
+- **Goldens:** the §3 list, recorded last (after #601 and #683), by their documented writers, with reason lines. No
+  hand edit.
 
 ## 5. Failure and edge cases
 
 | Case | Handling |
 | --- | --- |
-| No food anywhere in `shop-stock` | row 6: nothing; motivated offers no errand |
-| Broke | row 4 is unchanged, and checked here; a buy refused `insufficient-funds` gives no walk |
+| No food anywhere in `shop-stock` | row 6: nothing; motivated offers no errand, and the agenda stays (§2.1 rule 4) |
+| Broke | row 4 is unchanged; a buy refused `insufficient-funds` gives no walk |
 | The nearest shop sells out on arrival | the next consult re-plans; no memory is needed |
 | A hungry crowd at one shop | a shop's stock limits it; queues are movement's, unchanged |
 | A shop beyond `ways`' 32 places | invisible, so no errand; recorded as the disclosure's bound |
+| Late for a shift in force, hungry, not yet at work | no errand walk (F2); a purchase where I stand is still allowed |
+| Early at the shift's own place | the fit is the round trip there and back before `from` (`lead_here` = 0) |
+| A punctual non-shift part in force | treated as a habit (Option A's known limit); no shipped world with needs has one; Option C is the follow-up |
 
-## 6. Open questions
+## 6. Rulings
 
-| ID | Question | Recommendation |
+| ID | Question | Ruling |
 | --- | --- | --- |
-| Q-Ni-1 | Rank by `ways` (doors, then length), not by estimated walking time? | **Yes.** It is already disclosed, integer and deterministic. |
-| Q-Ni-2 | Only shops count as food sources (`shop-stock`), not eat-tagged places without a shop? | **Yes** for this PR. A place with free food would need its own disclosure. |
-| Q-Ni-3 | `Errand` reuses `base.eat` with no new weight? | **Yes.** No hand-tuning. |
-| Q-Ni-4 | Accept the golden and #670 re-records as part of this PR? | **Yes.** The behaviour change is the point. |
+| Q-Ni-1 … 4 | r2's four (ranking by `ways`; shops only; `base.eat` reused; re-records in this PR) | As recommended ("都同意") |
+| Q-Ni-r3-1 | r3 rules in place of r2's `motivated` gates, and rule 1 in `rule` | As recommended (2026-12-06, "我觉得这些可以都按建议") |
+| Q-Ni-r3-2 | #693 first; AC-Ni-1 for everyone | As recommended |
+| Q-Ni-r3-3 | Shared `FETCH_LINE`; `motivated`'s own `fetch_from` | As recommended |
+| Q-Ni-r3-4 | Option A, no disclosure change | As recommended |
 
 ---
 
-## 7. Execution contract (filled at implementation start, 2026-12-05)
+## 7. Execution contract (filled 2026-12-05; updated for r3 on 2026-12-06)
 
 ```text
 PROJECT / PR:            MVP-0 S35 N-i — food errands (F-600-1), PR "S35 N-i: a hungry person goes to the
@@ -180,16 +335,19 @@ PROJECT / PR:            MVP-0 S35 N-i — food errands (F-600-1), PR "S35 N-i: 
 PRIMARY DESIGN DOC:      .structured-coding/plans/mvp0/pr-s35-ni-food-errand.md (this file)
 RELATED / BINDING DOCS:  pr-s35-nh-hands-and-errands.md (fetch band, errand_fits); research-use/social-framework.md §9;
                          trial-a-social-sim.md (the #670 checklist); CLAUDE.md; docs/ENGINEERING_STANDARDS.md
-IMPLEMENTATION BASE:     origin/main @ dd8a66297 + origin/docs/plan-social-framework @ 94e54eb9 (#679, this design)
+IMPLEMENTATION BASE:     r3: origin/main @ a7559b9d (merged at 93f9fd8c; #677, #682, #693, #565 in); r2: origin/main @ dd8a66297 + origin/docs/plan-social-framework @ 94e54eb9 (#679, this design)
                          + origin/fix/600-residents-eat @ 6409fcab (#677, Choice::Eat and base.eat); main is merged
                          again before the final push
 BRANCH / WORKTREE:       mvp0/pr-s35-ni-food-errand, /Users/yuema137/mineworld-worktrees/impl-ni-errand (one owner)
-APPROVED SCOPE:          §2–§4 of this document: nearest_food + rule row 7 fallback (C1); motivated Choice::Errand
-                         (C2); town acceptance and golden/checklist re-records (C3)
+APPROVED SCOPE:          §2, §2.1 and §4 of this document: nearest_food + rule row 7 fallback (C1); motivated
+                         Choice::Errand (C2); the town gate (C3); r3 — round-trip single-margin fit, F2 late gate,
+                         agenda-walk fit (needs-gated), needs over habits, FETCH_LINE and motivated's fetch_from (C4);
+                         golden/checklist re-records last, after #601 and #683, the coordinator told before recording
 FROZEN INVARIANTS:       no contract change; no kernel change; no new disclosure, world rule or client logic; no new
                          weight (Errand scores base.eat × hungry × eating hour); I-Nc-1 (worlds without needs,
                          shop-stock or ways decide as before); ARC-27 (pure, no draw, no state); Social Café
-                         byte-identical
+                         byte-identical; r3: one obligation definition (punctual next part; shift in force,
+                         Option A), no disclosure change; no golden hand-edit
 AUTONOMOUS VALIDATION:   affected test binaries, fmt, clippy on touched crates; the #[ignore]d town tests once on
                          the final head (one heavy job, R-LOAD-1); no full-workspace run, no milestone dispatch, no
                          Godot
@@ -294,118 +452,7 @@ every `motivated` shift present in both towns (fixes the base's late too); Commu
 still FAIL. It needs a ruling and more work; it is a change to §2's option semantics (a hold rule and a threshold),
 so it is not applied.
 
----
-
-## 9. PROPOSED revision r3 — proposed, NOT frozen (r3 second draft with the single-margin fit, 2026-12-06; red-team review `_reviews/ni-r3-20261206.md`)
-
-> **Status: proposal.** Nothing here is frozen or implemented on this branch; the branch carries r2 (§2) as frozen. The
-> operator's answer is pending. The prototype of this text is `prototype-r3f.diff` (r3e with the single-margin fit), kept outside the repository in
-> `/Users/yuema137/mineworld-worktrees/_evidence/ni-errand/`. Earlier drafts are in the same folder:
-> `prototype-R-Ni-1.diff`, `-r3.diff`, `-r3b.diff`, `-r3c.diff`, `-r3d.diff`, `-r3e.diff` (the three-margin fit).
->
-> This draft answers the red team's F1–F4 and Q-Ni-r3-3, and the coordinator's rulings of 2026-12-06:
-> - Q-Ni-r3-4 is taken as **Option A**: no contract change.
-> - The F-Ni-3 fix lands first, so AC-Ni-1 has no exception.
-
-### 9.1 Diagnoses (from traces)
-
-**(a) F-Ni-3 — the wanderer is stranded by movement.** He is not pulled away, and he is not short of food.
-- At 13:01, on his way to the café, he gives way and ends at street `(1350, 2300)`. That point is 30 mm from a café
-  terrace table's solid and 11 mm from a 213 mm bollard.
-- His walk ends `no-route`, and every later `walk-to` is refused `no-route` ("no way leads there inside the place")
-  for the rest of the run. He never moves, sleeps or eats again.
-- Same point in every seed. Day 2 / 12 / 4 under R-Ni-1; day 10 / 5 / 6 under r3.
-- `bodies` holds that a give-way lands only where a route can start (`ARC-330`, bodies v10). Movement's in-place
-  wayfinder disagrees at this point.
-- All-`motivated` errands route people past the terrace at lunch, which exposes it.
-- It is a `bodies`/`movement` defect, fixed separately by **the F-Ni-3 fix (branch `fix/giveway-stranding`)**.
-- Repro: all `motivated`, seed 1, R-Ni-1 build, day 2 13:01, entity 21. Traces: `_evidence/ni-errand/diag3/`,
-  `diag6/`.
-
-**(b) F-Ni-2 — the late shift comes from the agenda walk after the errand.**
-- Felix, `rule`, seed 42, day 17:
-  - errand to the café at 06:45; buys at 07:00, eats at 07:15;
-  - at 07:30 the 08:00 store shift is not yet due from the café, so the agenda band sends him home (a habit). He
-    arrives at 07:41;
-  - at 07:45 the commute is due from home with exactly its lead. A doorway jam with Dev makes him 215 s late.
-- A second hole of the same kind (Commute Town, all `motivated`): `errand_fits` is silent at the punctual part's
-  own place, because `pending()` is `None` there. Ana walked from the mill to the bakery and back twice before her
-  shift and was 12.5 min late.
-
-**(c) F-Ni-1 — `motivated` lets a habit outrank food.**
-- ARC-286 §2 puts eating before the agenda.
-- `rule` does so as a hard rung.
-- `motivated` scores `Agenda` at least 540 (900 × lateness ≥ 600) against at most 500 for food.
-
-### 9.2 Proposed rules (r3)
-
-Principle (operator): *a person's itinerary is not nailed down; it is decided by needs; obligations come from
-relations and institutions.* So the order is obligations > needs > habits.
-
-**Obligation.**
-- The **next** obligation is a punctual next part: `commute::next_part(..).punctual`. That is the agenda's next part
-  flagged `punctual` (ARC-280), or the next shift (R6).
-- The obligation **in force** is a disclosed shift in force: employment's `from` ≤ time of day < `until`, across
-  midnight when `until` < `from` (`commute::obligation_in_force`).
-- One definition serves both rules below (F1). It names no workplace test of its own.
-- **Known limit (Option A).** Schedule discloses the punctual flag of the *next* part only. So a punctual part that
-  is **not a shift** is treated as a habit while it is in force.
-  - No shipped world with needs has one. Every punctual part in Market Town (Alice, Felix) and Commute Town (Ana,
-    Ben, Cy, Dee) is also their job shift.
-  - Follow-up if a world needs it: **Option C**, a schedule-disclosed `DisclosedAgenda.punctual` for the part in force
-    (additive, omitted when false). It changes no save or summary, but it changes observation bytes during punctual
-    parts in every world that has them, Social Café included. So it is a contract change for its own PR.
-  - **Option B** (carrying the "next" flag as controller state) is rejected: a run resumed after a kill would decide
-    differently from an uninterrupted one (AC-S35-1).
-
-1. **An obligation keeps priority; every walk must fit before it.**
-   - Late for an obligation in force that I have not reached: no errand fits (F2).
-   - Otherwise, with a punctual next part ahead:
-     ```text
-     fits(to) ⇔ mode = at-boundary ∨ no punctual next part ahead
-               ∨ now + 2·pace + 2·travel(here→to) + lead_here ≤ next.from
-     travel(w)  = estimate(w), the walk's own duration; the cap when the way is not disclosed
-     lead_here  = 0 at next.place, else lead(here→next.place)
-     ```
-   - This is a **conservative upper bound**. The return leg is modelled as `to → here → next`, because `ways` is
-     disclosed only from where the person stands, so `to → next` cannot be known. The bound follows from the triangle
-     inequality.
-     - `2·pace` covers the consult that buys and the consult that sets out.
-     - **One margin only**: `lead_here`'s slack and margin. The first draft costed each leg with `lead` (three
-       margins). §9.3a shows the extra two bought no punctuality, so they are dropped.
-     - Cost: a shop near work but far from home fails the fit from home although it is feasible.
-   - Where `needs` is disclosed, a walk to the agenda's place while a punctual next part is pending elsewhere must also
-     fit. Otherwise the person sets out for the obligation. This applies in both models.
-     - It is gated on `needs`, so a world without needs decides exactly as before (I-Nc-1, AC-Ni-4).
-     - Social Café has punctual parts and no needs. Its golden is byte-identical (§9.3).
-2. **A need at or above the fetch line outranks a habit, never an obligation.**
-   - Applies to a person with hunger ≥ `fetch_from` and nothing nourishing held.
-   - While food is reachable (an available food offer here, or an errand that fits), and no obligation is in force,
-     `motivated` does not offer `Agenda`.
-   - The errand itself is offered only at or above the line.
-3. **At a food source with a pressing need, the person stays until they buy or the offer is gone.** This follows from
-   rule 2. No explicit hold: R-Ni-1's hold also enabled `sit`, and Dev sat in the café for 29 days.
-4. **When food is gone, the agenda returns.** When no food is offered here and no errand fits, `Agenda` is offered
-   again. Without this, sleep fell to 6.58 h.
-5. **The fetch line (Q-Ni-r3-3).**
-   - A shared constant `fetch::FETCH_LINE` = 600 beside `commute`. `rule`'s `fetch_from` default reads it.
-   - `motivated` gets its own decision-list parameter `fetch_from` (1 … 1 000), defaulting to the constant.
-   - `motivated` no longer reads `rule`'s policy, so a world can set either controller's line.
-6. **Unchanged from r2:**
-   - `nearest_food` and its ranking;
-   - `rule`'s row 7 fallback;
-   - `Errand`'s score (`base.eat` × hunger × eating hour);
-   - no new weight, no contract or kernel change.
-   - The host's pace and stride are never defaulted in a `motivated` context: `host: Option<…>`, set only by
-     `hosted()`.
-
-**Tests added or rewritten in the prototype:**
-- `needs_tests::late_and_hungry_there_is_no_errand`: it fails when the F2 gate is removed.
-- `fetch_tests::an_errand_fits_only_while_the_commute_stays_ahead_of_it`, rewritten to the new edge
-  `from − 2·pace − 2·cap − cap`.
-- motivated 63 tests and rule-controller 106 tests pass; clippy `-D warnings` is clean.
-
-### 9.3 Evaluation — 30 days × seeds 1 / 7 / 42, both towns (local macOS; the r3 column is `prototype-r3e.diff`)
+### r3 prototype evaluation (before the freeze) — 30 days × seeds 1 / 7 / 42, both towns (local macOS; the r3 column is `prototype-r3e.diff`)
 
 "Base" is r2's head with the errand off in both models. Late counts are out of 90 shifts (MT) or 120 (CT) per run. The r3 column is the single-margin fit
 (`prototype-r3f.diff`). Its `motivated` rows are identical to the three-margin r3e run except Commute Town sleep
@@ -438,7 +485,7 @@ MT = Market Town; CT = Commute Town.
   But a `rule` seat is shoved or re-routed out of it, so he keeps eating. F-Ni-3 is a pre-existing defect that only
   the all-`motivated` errand pattern turns into starvation.
 - **`rule` famished under r3** is 9.0 / 8.7 / 8.3 h, against r2's 4.1 / 4.7 / 3.1 h and base's 8.7 / 8.5 / 9.0 h.
-  - The margins do not cause the rise (§9.3a).
+  - The margins do not cause the rise (the sensitivity row below).
   - F2's late-and-hungry gate does. With the gate removed (single-margin build, `single_noF2_rule.txt`) the bound is
     4.1 / 4.4 / 3.1 h again.
   - A worker who is late for a shift in force no longer stops for food on the way, as the red team required. This
@@ -446,7 +493,7 @@ MT = Market Town; CT = Commute Town.
 - The `motivated` numbers for every other seated person were 30 / 30 in r3c and are unchanged in r3e.
 - Logs: `_evidence/ni-errand/r3e_*.txt|log`, `base_wanderer_rule.txt`.
 
-### 9.3a Sensitivity of the fit formula (red-team request before freeze)
+### r3 fit sensitivity (red-team request before freeze)
 
 The same 3 seeds × 2 towns × both controllers, with the errand's trip costed as `2·travel + lead_here` (single margin),
 against the three-margin `2·lead(here→to) + lead_here`:
@@ -464,7 +511,7 @@ against the three-margin `2·lead(here→to) + lead_here`:
 - Both forms are equal when the way is not disclosed, because then travel and lead are both the cap.
 - Logs: `_evidence/ni-errand/single_*.txt|log`.
 
-**Acceptance with r3, once the F-Ni-3 fix is merged in:**
+**Expected acceptance with r3 after #693 (verified at C4):**
 - AC-Ni-1 must pass for **everyone, the wanderer included**. There is no exception. This is re-run on the merge.
 - Before that fix, the only AC-Ni-1 failure is the wanderer.
 - AC-Ni-2 PASS (AC-S35-8, 0 late).
@@ -473,37 +520,3 @@ against the three-margin `2·lead(here→to) + lead_here`:
 - AC-Ni-5 PASS.
 - `motivated` punctuality (AC-Nc3-4) PASS in both towns; this also clears the base's late shift.
 
-### 9.4 Re-records r3 causes, and merge order (F4)
-
-**Re-records** (each with a reason line, by its documented writer, last, after merging main):
-1. `scripts/baselines.txt` `[world market-town]`: a long record, market-town only, spliced as FE-b did, or a full
-   long record. `rule` seats' days move.
-2. `tools/cli/tests/fixtures/posture_life/market-town-seed-7-3-days.txt`: `MINEWORLD_WRITE_NO_POSTURE=1`. Checked on
-   r3e: **only** Market Town's file moves; Social Café and Lakeside are byte-identical.
-3. `tools/cli/tests/fixtures/pre-n2-market-town/run-seed-7-days-2.txt`: the withheld-offer method in its `SOURCE.md`.
-4. #670's checklist numbers: `trial-a-social-sim.md` and its zh-CN mirror ("Example at <sha>", checks 2, 3, 6, 7, 8).
-5. `fetch_tests::an_errand_fits_only_while_the_commute_stays_ahead_of_it`: the new edge.
-
-No other change:
-- Commute Town has no recorded golden; its tests check relations (grep: no fixture names it except `pre-fe-save`'s
-  SOURCE note).
-- Social Café: no file moves.
-
-**Merge order:**
-1. **The F-Ni-3 fix (branch `fix/giveway-stranding`).** It is a precondition for N-i's AC-Ni-1 and for any milestone
-   that runs all-`motivated` Market Town for ≥ 5 days. #689's `motivated_town` runs 3 days and does not catch it.
-2. **#677** (`Choice::Eat`, `base.eat`): N-i depends on it.
-3. **#682 (AD-b) and #683 (AD-a)**, in either order. Both rewrite `[world market-town]`, the posture_life Market Town
-   file and the pre-N2 golden.
-4. **N-i last**: merge main, re-run the §9.3 table, and re-record items 1–4 once, on top of all of the above.
-
-**#601** (S33-h) touches only `[world lakeside]` and is independent of N-i.
-
-### 9.5 Questions for the ruling
-
-| ID | Question | Recommendation |
-| --- | --- | --- |
-| Q-Ni-r3-1 | Adopt r3 rules 1–6 in place of §2's `motivated` gates, and rule 1 in `rule`? | **Yes.** It is ARC-286's precedence made structural, with obligations first. |
-| Q-Ni-r3-2 | Merge N-i only after the F-Ni-3 fix (branch `fix/giveway-stranding`), with AC-Ni-1 required for everyone, the wanderer included? | **Yes** (red team F3). |
-| Q-Ni-r3-3 | A shared `FETCH_LINE` constant, with `motivated`'s own `fetch_from` parameter defaulting to it? | **Yes.** Prototyped. |
-| Q-Ni-r3-4 | Option A (no contract change: the obligation in force is a shift in force) with the known limit recorded, and Option C as the follow-up? | **Yes.** Ruled by the coordinator on 2026-12-06 and recorded here. |
