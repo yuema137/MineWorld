@@ -14,7 +14,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import ci_shard
-from ci_impact import BINARY_AREAS, MAX_SHARDS, PYTHON_AREAS, WORD, Selection, Workspace, git_readers, select
+from ci_impact import BINARY_AREAS, FARFIELD_CLIENT_PREFIXES, MAX_SHARDS, PYTHON_AREAS, WORD, Selection, Workspace, git_readers, select
 
 
 def synthetic() -> Workspace:
@@ -211,7 +211,25 @@ def cases() -> list[tuple[str, list[str], list[str], dict]]:
         ("a crate manifest: removability", ["systems/economy/Cargo.toml"], [],
          {"full": False, "removability": True, "packages": {"mw-economy", "mw-installed", "mw-cli",
                                                              "mw-acceptance"}}),
-    ]
+    ] + farfield_prefix_cases()
+
+
+# One representative path under every prefix the Godot clients load (#674 review D: dropping clients/runtime/
+# survived when only protocol and shared were pinned). Each must run farfield; `FARFIELD_PREFIX_PATHS` must cover
+# FARFIELD_CLIENT_PREFIXES exactly, so a prefix dropped from either fails by name.
+FARFIELD_PREFIX_PATHS = {
+    "clients/2d/": "clients/2d/scripts/hud/status.gd",
+    "clients/3d-spike/": "clients/3d-spike/scripts/slice/slice_main.gd",
+    "clients/shared/": "clients/shared/settings/menu.gd",
+    "clients/protocol/": "clients/protocol/mineworld/observation.gd",
+    "clients/runtime/": "clients/runtime/export_presets.cfg",
+    "tools/far-field/": "tools/far-field/README.txt",
+}
+
+
+def farfield_prefix_cases() -> list[tuple[str, list[str], list[str], dict]]:
+    return [(f"#674: every client prefix runs farfield: {prefix}", [path], [], {"full": False, "farfield": True})
+            for prefix, path in FARFIELD_PREFIX_PATHS.items()]
 
 def self_test(is_docs: Callable[[str], bool] | None = None) -> int:
     if is_docs is None:
@@ -219,6 +237,14 @@ def self_test(is_docs: Callable[[str], bool] | None = None) -> int:
         is_docs = ci_changes.is_docs
     workspace = synthetic()
     failed = 0
+    expected_prefixes = {"clients/2d/", "clients/3d-spike/", "clients/shared/", "clients/protocol/",
+                         "clients/runtime/", "tools/far-field/"}
+    for what, have in (("FARFIELD_CLIENT_PREFIXES", set(FARFIELD_CLIENT_PREFIXES)),
+                       ("FARFIELD_PREFIX_PATHS", set(FARFIELD_PREFIX_PATHS))):
+        if have != expected_prefixes:
+            failed += 1
+            print(f"[self-test] FAIL impact: {what} is not the client prefixes the far-field check needs: "
+                  f"missing {sorted(expected_prefixes - have)}, extra {sorted(have - expected_prefixes)}")
     for name, paths, lines, expected in cases():
         got = select(paths, workspace, lambda prefix: SYNTHETIC_READERS.get(prefix, []), lines, is_docs)
         core = got.core(workspace)
