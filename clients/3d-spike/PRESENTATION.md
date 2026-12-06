@@ -170,10 +170,11 @@ which `tools/patch_imports.py` reads to give the base colour beside that scene t
 `Posture.holding_strap` rest-relative and released with the grip. Flexion is a rotation about the bone's +X: under
 the import's `overwrite_axis` the humanoid profile's rule is "+X rotation bends the joint like a muscle contracting"
 (Godot's *Retargeting 3D skeletons*). A finger turned about Z swings sideways into its neighbour, which is what the
-grip's earlier curl did. The `Stand` and `Sit` clips carry no finger tracks, so every standing and seated hand is
-still its rest pose's open hand. The relaxed hanging hand waits for the standing arm clearance
-(`.structured-coding/plans/mvp0/pr-s26ac-arm-clearance.md`, step-26 F-S26-15). The UAL clips keep their own fingers
-(`Walk`, `Jog_Fwd`). The pose sheet's `P-9` frames show each hand close up (`tools/character_pipeline/PIPELINE.md`
+grip's earlier curl did. The `Stand` and `Sit` clips carry no finger tracks of their own, so `human.gd` `_with_hands`
+keys `HandPose.HANGING` into both for every body, cast, protagonist and town alike: the same relaxed hand hung
+straight down (the table's "Angle" + "Deviation"), flexed from the body's own rests. It waited for the standing arm
+clearance (PR S26-ac, step-26 F-S26-15), which is baked with it in place (§2.2 step 6). The UAL clips keep their own
+fingers (`Walk`, `Jog_Fwd`). The pose sheet's `P-9` frames show each hand close up (`tools/character_pipeline/PIPELINE.md`
 §15).
 
 
@@ -197,6 +198,17 @@ link is a `SkeletonModifier3D` on the body's skeleton, in this order:
    pipeline's G-4w gate still judges the asset, because it measures bodies with grounding off
    (`Human.foot_grounding = false` in the pose-sheet probe).
 5. **`LimitAngularVelocityModifier3D`**: holds the leg bones' turn rate, so a correction never pops.
+6. **`ArmClearance`** (`arm_clearance.gd`, PR S26-ac revision 5): the standing arms clear the body. The pipeline
+   bakes, per body and per `Stand` clip frame, the smallest shoulder abduction (and, where the forearm still meets
+   the thigh, the smallest outward wrist offset) at which every arm query vertex is the contact tolerance outside the
+   body core, on the drawn pose (`cast.py arm-bake`; PIPELINE.md §15.4). The client reads the table
+   (`assets/characters/arm_clearance/<id>.json`) by the `Stand` clip's own playback position, scaled by Stand's
+   weight in the locomotion blend (0 from walking pace on, 0 seated): it turns the upper arm outward about the body's
+   forward axis and moves the wrist outward only, never forward, back or up. A `LimitAngularVelocityModifier3D` after
+   it holds the arm chains at `max_arm_deg_per_s` (`assets/characters/arm_clearance.json`, a reference to
+   `foot_grounding.json`'s `max_leg_deg_per_s`). A table baked from another `Stand` recording is refused and logged,
+   never applied; a body without a table (the town figure) is drawn as its clip. The protagonist's strap arm is
+   `Posture`'s, never the table's. Its cost is a table lookup per arm per frame.
 
 Every tunable of step 4 is in `assets/characters/foot_grounding.json` with its reason; the bounds its probe
 (`tools/feet_course.gd`, judged by `cast.py feet`) is held to are in

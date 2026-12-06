@@ -38,6 +38,9 @@ COPIED = (
     "scripts/seat_contact.gd",  # human.gd's `sit_on` (class SeatContact) since S33-f
     "scripts/foot_grounding.gd",  # human.gd builds it (S36-P4); the sheet turns it off (F-P4-2)
     "scripts/build.gd",  # foot_grounding.gd's collision layers
+    "scripts/arm_clearance.gd",  # human.gd builds it (S26-ac); `--arm-clearance off` leaves it out
+    "assets/characters/arm_clearance.json",  # its tunables (references only)
+    "assets/characters/arm_clearance",  # the baked per-body tables (`cast.py arm-bake --write`)
     "assets/characters/foot_grounding.json",
     "shaders/hair_card.gdshader",
     "assets/characters/meshy_d",
@@ -166,6 +169,7 @@ def stage_project(repo_root: Path, subject: Path, project: Path) -> Subject:
         imp.write_text(clean_import(imp.read_text()))
     shutil.copy2(repo_root / "tools/character_pipeline/godot/pose_sheet.gd", project / "pose_sheet.gd")
     shutil.copy2(repo_root / "tools/character_pipeline/godot/stand_gates.gd", project / "stand_gates.gd")
+    shutil.copy2(repo_root / "tools/character_pipeline/godot/fold_check.gd", project / "fold_check.gd")
     (project / "project.godot").write_text(PROJECT_GODOT)
 
     document = _gltf_document(subject)
@@ -202,6 +206,7 @@ def godot_commands(
     pair: Subject | None = None,
     manifest: Path | None = None,
     plant_arm: bool = False,
+    plant_finger_cross: bool = False,
 ) -> tuple[list[str], list[str]]:
     importer = [godot, "--headless", "--path", str(project), "--import"]
     render = [
@@ -236,6 +241,8 @@ def godot_commands(
         render += ["--manifest", str(manifest.resolve())]
     if plant_arm:
         render.append("--plant-arm-into-torso")
+    if plant_finger_cross:
+        render.append("--plant-finger-cross")
     render += ["--dump-frames", str((out / DUMPS).resolve())]
     return importer, render
 
@@ -420,6 +427,7 @@ def run(
     manifest: Path | None = None,
     plant_arm: bool = False,
     keep_dumps: bool = False,
+    plant_finger_cross: bool = False,
 ) -> Path:
     godot = find_godot(environ)
     project = project or out / ".project"
@@ -443,6 +451,7 @@ def run(
         pair=staged_pair,
         manifest=manifest,
         plant_arm=plant_arm,
+        plant_finger_cross=plant_finger_cross,
     )
     run_logged(importer, out / "import.log", IMPORT_TIMEOUT_S)
     run_logged(render, None, RENDER_TIMEOUT_S)

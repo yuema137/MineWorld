@@ -137,8 +137,13 @@ ERROR: Failed to load script "res://pose_sheet.gd" with error "Compilation faile
 CLEAN_LOG = "Godot Engine v4.7.2\nhuman.gd: MW_Meshy imported roughness 0.80\n"
 
 
-def _probe_row(body: str, rest: float, low: float, high: float) -> dict[str, object]:
-    return {"id": body, "rest_mm": rest, "stand": {"min_mm": low, "max_mm": high}}
+def _probe_row(body: str, rest: float, low: float, high: float, arms: str = "applied") -> dict[str, object]:
+    return {
+        "id": body,
+        "rest_mm": rest,
+        "stand": {"min_mm": low, "max_mm": high},
+        "stand_clip": {"arm_clearance": arms},
+    }
 
 
 def _fake_probe(
@@ -281,3 +286,21 @@ def test_an_interpreter_without_the_contact_libraries_is_refused_before_godot_ru
     with pytest.raises(ground.GroundError, match="lacks libigl.*uv run --locked python"):
         _run(tmp_path, [])
     assert calls == []
+
+
+def test_the_gate_refuses_a_body_drawn_without_its_arm_table(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # PR S26-ac §4.5: the judged run forces the arm clearance on; a body whose table was missing or refused as
+    # stale is not the pose the client draws
+    from mwcast.tolerances import Tolerances
+
+    rows = [_probe_row("vera-lindgren", -0.0, -0.3, -0.2), _probe_row("elin-berg", -0.0, -0.4, -0.3, "none")]
+    _fake_probe(monkeypatch, rows=rows)
+
+    with pytest.raises(ground.GroundError, match="elin-berg: none"):
+        _run(tmp_path, [VERA, ELIN])
+    off = ground.run(
+        tmp_path, tmp_path / "off", [VERA, ELIN], {}, tolerances=Tolerances.load(), arm_clearance="off"
+    )
+    assert off["arm_clearance"] == "off"

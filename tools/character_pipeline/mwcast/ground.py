@@ -42,6 +42,7 @@ RECORDED = (
     "feet",
     "shin_sink_mm",
     "arms",
+    "arms_asset",
     "ground_contact_lift_mm",
     "gates",
     "pass",
@@ -180,6 +181,7 @@ def stage(repo_root: Path, project: Path, chosen: Sequence[Body]) -> None:
         imp.write_text(pose_sheet.clean_import(imp.read_text()))
     shutil.copy2(repo_root / "tools/character_pipeline/godot/pose_sheet.gd", project / "pose_sheet.gd")
     shutil.copy2(repo_root / "tools/character_pipeline/godot/stand_gates.gd", project / "stand_gates.gd")
+    shutil.copy2(repo_root / "tools/character_pipeline/godot/fold_check.gd", project / "fold_check.gd")
     (project / "project.godot").write_text(pose_sheet.PROJECT_GODOT)
 
 
@@ -200,8 +202,18 @@ def run(
     plants: Plants | None = None,
     keep_dumps: bool = False,
     tolerances: Tolerances | None = None,
+    arm_clearance: str = "on",
+    stand_full: bool = False,
+    judge: bool = True,
 ) -> dict[str, object]:
-    """Run the probe and judge every body from its dump. Each dump is deleted once read, unless kept."""
+    """Run the probe and judge every body from its dump. Each dump is deleted once read, unless kept.
+
+    `arm_clearance` "on" draws each body with its baked arm table (the pose the gate judges); "off" draws the
+    asset alone (the asset-only reading, and the arm bake's input). `stand_full` dumps every Stand frame with
+    every vertex
+    (the arm bake's input). With `judge` False the dumps are kept unjudged for the caller (the bake)."""
+    if arm_clearance not in ("on", "off"):
+        raise GroundError(f"--arm-clearance is on or off, not {arm_clearance!r}")
     plants = plants or Plants()
     require_judge()
     godot = pose_sheet.find_godot(environ)
@@ -243,6 +255,9 @@ def run(
         "--dump-frames",
         str(dumps.resolve()),
         *plants.args(),
+        "--arm-clearance",
+        arm_clearance,
+        *(["--stand-full"] if stand_full else []),
     ]
     if dump_pose:
         (out / "poses").mkdir(parents=True, exist_ok=True)
@@ -266,6 +281,22 @@ def run(
     problems = unmeasured(report, chosen)
     if problems:
         raise GroundError(f"the probe did not measure every body: {'; '.join(problems)}")
+    report["arm_clearance"] = arm_clearance
+    if arm_clearance == "on" and not plants.arm_adduct_deg:
+        # the gate forces the clearance on (§4.5): a body drawn without its table (none, or refused as stale)
+        # is not the pose the client draws
+        missing = [
+            f"{r['id']}: {_get(r.get('stand_clip'), 'arm_clearance') or 'not reported'}"
+            for r in cast(list[dict[str, object]], report["bodies"])
+            if _get(r.get("stand_clip"), "arm_clearance") != "applied"
+        ]
+        if missing:
+            raise GroundError(
+                "--arm-clearance on, but these bodies were drawn without their arm table (re-bake: cast.py "
+                f"arm-bake --write; see probe.log): {'; '.join(missing)}"
+            )
+    if not judge:
+        return report
     tol = tolerances or Tolerances.load(repo_root / TOLERANCES)
     for row in cast(list[dict[str, object]], report["bodies"]):
         dump = dumps / f"{row['id']}.mwcf"
@@ -274,6 +305,61 @@ def run(
         if not keep_dumps:
             dump.unlink(missing_ok=True)
     return report
+
+
+def add_asset_reading(
+    repo_root: Path,
+    out: Path,
+    chosen: Sequence[Body],
+    environ: Mapping[str, str],
+    report: Mapping[str, object],
+    plants: Plants | None = None,
+    keep_dumps: bool = False,
+) -> None:
+    """The asset-only reading beside the drawn one (PR S26-ac §4.5, Q-ac-1): the same probe with the arm
+    clearance off, into `<out>/asset`; each body's G-9w arms block from it is recorded as `arms_asset`, never
+    judged. The drawn run's dumps (`<out>/dumps`, kept by the caller) and the asset run's are then compared
+    frame by frame (`arm_drawn.compare`: AC-2's forward escape and AC-5's idle and jitter), recorded as
+    `arms_drawn`; a
+    failure fails the body. Both dumps are deleted afterwards unless `keep_dumps`."""
+    from mwcast import arm_drawn
+    from mwcast.frames import read
+
+    asset = run(
+        repo_root, out / "asset", chosen, environ, plants=plants, arm_clearance="off", keep_dumps=True
+    )
+    rows = {str(r["id"]): r for r in cast(list[dict[str, object]], asset["bodies"])}
+    rate = _arm_rate(repo_root)
+    for row in cast(list[dict[str, object]], report["bodies"]):
+        found = rows.get(str(row["id"]))
+        row["arms_asset"] = found.get("arms") if found is not None else None
+        on, off = out / "dumps" / f"{row['id']}.mwcf", out / "asset" / "dumps" / f"{row['id']}.mwcf"
+        table_path = repo_root / "clients/3d-spike/assets/characters/arm_clearance" / f"{row['id']}.json"
+        if on.is_file() and off.is_file() and table_path.is_file():
+            positions = cast(list[float], cast(dict[str, object], row["stand_clip"])["positions_s"])
+            reports = arm_drawn.compare(
+                read(on), read(off), json.loads(table_path.read_text()), positions, rate
+            )
+            row["arms_drawn"] = {
+                r.side: {k: v for k, v in r.__dict__.items() if k != "side"} for r in reports
+            }
+            failed = [f for r in reports for f in r.failures]
+            if failed:
+                row["reasons"] = [*cast(list[str], row.get("reasons", [])), *failed]
+                row["pass"] = False
+        if not keep_dumps:
+            on.unlink(missing_ok=True)
+            off.unlink(missing_ok=True)
+
+
+def _arm_rate(repo_root: Path) -> float:
+    """`max_arm_deg_per_s`, resolved by reference as the client resolves it (`arm_clearance.json`)."""
+    assets = repo_root / "clients/3d-spike/assets/characters"
+    ref = json.loads((assets / "arm_clearance.json").read_text())["tunables"]["max_arm_deg_per_s"][
+        "reference"
+    ]
+    source = json.loads((assets / str(ref["file"]).removeprefix("res://assets/characters/")).read_text())
+    return float(source["tunables"][str(ref["key"])]["value"])
 
 
 def measure(row: dict[str, object], dump: Path, tolerances: Tolerances) -> None:

@@ -79,6 +79,9 @@ var _posture: Posture
 var _ground: GroundContact
 ## Each planted foot on its own ground (`foot_grounding.gd`, PR S36-P4); null when [member foot_grounding] was off.
 var _feet: FootGrounding
+## The standing arms clear the body (`arm_clearance.gd`, PR S26-ac): null for a body with no baked table (the town
+## figure), when [member ArmClearance.enabled] is off, or when its table was refused.
+var _arms: ArmClearance
 var _speed := 0.0
 var _sitting := false
 var _seat_y := 0.45
@@ -372,6 +375,8 @@ static func build(height_m: float, skin: Color, hair: Color,
 	h._stand_on_soles(inst)
 
 	h._build_tree(inst, pack.a > 0.0, body)
+	if body == Body.REFERENCE:
+		h._clear_arms(ArmClearance.reference_id())
 	return h
 
 
@@ -416,6 +421,7 @@ static func build_character(m: Dictionary) -> Human:
 	h.skeleton.add_child(h._posture)
 	h._stand_on_soles(inst)
 	h._build_tree(inst, false, Body.TOWN, path)
+	h._clear_arms(String(m.get("id", "")))
 	return h
 
 
@@ -429,6 +435,15 @@ func contact_measured() -> bool:
 ## instance is raised by its rest sole's depth (the cast exports' soles are at y = -0.0177, pipeline
 ## standard G-4), and a `GroundContact` modifier, after `Posture`, keeps the lowest sole on the floor
 ## through every clip. Every body takes the same path; nothing here is per person.
+## The standing arms' clearance (`arm_clearance.gd`), from the body's baked table, after the tree is built and after
+## `GroundContact` and `FootGrounding` in the skeleton's modifier order. Nothing here is per person.
+func _clear_arms(id: String) -> void:
+	_arms = ArmClearance.for_body(self, skeleton, id, _stand_clip())
+	if _arms != null:
+		_arms.tree = _tree
+		_arms.walk_mps = _walk_mps
+
+
 func _stand_on_soles(inst: Node3D) -> void:
 	var chain := Transform3D.IDENTITY
 	var n: Node = skeleton
@@ -465,9 +480,12 @@ func _build_tree(inst: Node, _grip: bool, body: Body, lib_key: Variant = null) -
 		# duplicated because the imported library is shared and read-only, and
 		# a clip of our own has to go into it
 		var lib := ap.get_animation_library(ap.get_animation_library_list()[0]).duplicate()
-		lib.add_animation("Sit", _sit_clip())
+		# Both clips of our own take the measured relaxed hand (`_with_hands`): neither carries finger
+		# tracks, so without it every hand stands and sits open and flat at the body's rest pose. The
+		# library is cached per body (`lib_key`), so the tracks are built on this body's own bone rests.
+		lib.add_animation("Sit", _with_hands(_sit_clip(), skeleton))
 		# the recorded standing loop; the protagonist's strap grip is `Posture`'s additive layer on her left arm
-		lib.add_animation("Stand", _stand_clip())
+		lib.add_animation("Stand", _with_hands(_stand_clip(), skeleton))
 		clips.queue_free()
 		_libs[lib_key] = lib
 
@@ -576,6 +594,25 @@ static func _sit_clip() -> Animation:
 	return a
 
 
+## The finger joints of the humanoid profile (`SkeletonProfileHumanoid`): thumb, index, middle, ring, little.
+## `clip` with both hands hanging relaxed (`HandPose.HANGING`, measured, not authored): one held key per finger
+## joint, flexed from `sk`'s rest about the profile's bending axis. Every body takes this path, cast, protagonist and
+## town alike. A clip that animates its own fingers keeps them; a body without a finger bone simply lacks that key.
+static func _with_hands(clip: Animation, sk: Skeleton3D) -> Animation:
+	var out := clip.duplicate() as Animation
+	for side in ["Left", "Right"]:
+		var angles := HandPose.flexion(HandPose.HANGING, side)
+		for bone: String in angles:
+			var i := sk.find_bone(bone)
+			var path := NodePath("%%GeneralSkeleton:%s" % bone)
+			if i < 0 or out.find_track(path, Animation.TYPE_ROTATION_3D) >= 0:
+				continue
+			var t := out.add_track(Animation.TYPE_ROTATION_3D)
+			out.track_set_path(t, path)
+			out.rotation_track_insert_key(t, 0.0, HandPose.flexed(sk, i, angles[bone]))
+	return out
+
+
 static func euler_q(e: Vector3) -> Quaternion:
 	return Quaternion(Basis.from_euler(Vector3(
 		deg_to_rad(e.x), deg_to_rad(e.y), deg_to_rad(e.z))))
@@ -645,6 +682,8 @@ func set_gait(speed_mps: float) -> void:
 		return
 	var s := maxf(scale.y, 0.01)
 	var want := maxf(speed_mps, 0.0) / s
+	if _arms != null and absf(speed_mps - _speed) > 1e-4:
+		_arms.reset_limit()
 	_speed = speed_mps
 
 	# Below walking pace the blend is idle-to-walk, which scales the stride

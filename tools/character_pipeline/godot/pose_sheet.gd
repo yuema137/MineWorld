@@ -59,6 +59,7 @@ const STANCE_SHARE := 0.25
 
 const TORSO := ["Spine", "Chest", "UpperChest"]
 const StandGates := preload("res://stand_gates.gd")
+const FoldCheck := preload("res://fold_check.gd")
 const SEAT := ["Hips", "LeftUpperLeg", "RightUpperLeg"]
 
 var _args := {}
@@ -112,6 +113,10 @@ func _initialize() -> void:
 	_sole_offset = float(_args.get("plant-sole-offset", "0"))
 	_stance_lift = float(_args.get("plant-stance-lift", "0"))
 	_arm_adduct = float(_args.get("plant-arm-adduct", "0"))
+	# the arms' clearance (PR S26-ac): on, the drawn pose the gate judges; off, the asset-only reading and the bake's
+	# input. A table baked under another plant is refused, so the plant is the modifier's to know.
+	ArmClearance.enabled = String(_args.get("arm-clearance", "on")) != "off"
+	ArmClearance.plant_deg = _arm_adduct
 	if _args.has("dump-frames"):
 		DirAccess.make_dir_recursive_absolute(_args["dump-frames"])
 	if _args.has("outfit"):
@@ -289,6 +294,17 @@ func _run() -> void:
 	var grip: bool = _args.get("grip", "false") == "true"
 	var s := _build(subject_path, grip)
 	_place(s, Vector3.ZERO, _facing)
+	if _args.has("plant-finger-cross"):
+		# AC-7's plant (PR S26-ac): #652's grip curl replayed, each finger of the left hand turned about its bone's Z,
+		# which after `overwrite_axis` is the side-to-side axis: the fingers swing across each other
+		var cross := Posture.new()
+		cross.name = "PlantedFingerCross"
+		for f in ["Index", "Middle", "Ring", "Little"]:
+			cross.rest_relative["Left%sProximal" % f] = Vector3(0, 0, 62.0)
+			cross.rest_relative["Left%sIntermediate" % f] = Vector3(0, 0, 62.0 * 1.25)
+			cross.rest_relative["Left%sDistal" % f] = Vector3(0, 0, 62.0 * 0.7)
+		s.skeleton.add_child(cross)
+		_notes.append("PLANTED: the left fingers curled about Z, #652's crossing (--plant-finger-cross)")
 	if _args.has("plant-arm-into-torso"):
 		# acceptance probe (step-26 X-11's shape): the right arm forced through the trunk's side
 		var plant := Posture.new()
@@ -320,6 +336,12 @@ func _run() -> void:
 	for side in ["Left", "Right"]:
 		_frame_hand(s, side)
 		await _capture("P-9_hand-%s" % side.to_lower(), "P-9", "%s hand close-up, 0.55 m" % side.to_lower(), s, {})
+		# AC-7 (PR S26-ac): no back face drawn in front, which is skin folded through itself (`fold_check.gd`)
+		var fold: Dictionary = await FoldCheck.measure(self, _vp, s)
+		var shot: Dictionary = _frames[_frames.size() - 1]
+		(shot["checks"] as Dictionary)["finger_fold"] = fold
+		shot["pass"] = bool(shot["pass"]) and bool(fold["pass"])
+		print("pose_sheet: %s finger_fold %s" % [shot["id"], JSON.stringify(fold)])
 
 	# the quality-tier control (§6.3): Vera beside the subject, same light; then a conversation two-shot (P-6)
 	var vera: Human = null
@@ -894,6 +916,11 @@ func _ground(h: Human, walk_mps: float, jog_mps: float, gates: RefCounted = null
 	var hi := -INF
 	var hips_lo := INF
 	var lifts := PackedFloat32Array()
+	# every Stand frame carries every vertex for the arm bake (`--stand-full`, `cast.py arm-bake`); each frame's
+	# Stand clip position is recorded, the table's index
+	var full_every := 1 if _args.has("stand-full") else STAND_FULL_EVERY
+	var positions := PackedFloat32Array()
+	var theta := {"Left": PackedFloat32Array(), "Right": PackedFloat32Array()}
 	for k in n:
 		await process_frame
 		var poses: Array = _poses[sk]
@@ -902,13 +929,23 @@ func _ground(h: Human, walk_mps: float, jog_mps: float, gates: RefCounted = null
 		hi = maxf(hi, y)
 		hips_lo = minf(hips_lo, (sk.global_transform * (poses[hips] as Transform3D)).origin.y - h.global_position.y)
 		lifts.append(_last_lift(h))
-		_dump_frame(dump, "stand:%d" % k, k % STAND_FULL_EVERY == 0, poses)
+		positions.append(float(h._tree.get(ArmClearance.STAND_POSITION)))
+		for side: String in theta:
+			var applied: Dictionary = h._arms.last.get(side, {}) if h._arms != null else {}
+			(theta[side] as PackedFloat32Array).append(float(applied.get("theta", 0.0)))
+		_dump_frame(dump, "stand:%d" % k, k % full_every == 0, poses)
 		if gates != null:
 			gates.frame(poses, k)
 		if k == 0 and _dump != null:
 			_dump["stand"] = _deltas(h, poses)
 	out["stand"] = {"min_mm": _mm(lo), "max_mm": _mm(hi), "hips_m": snappedf(hips_lo, 0.0001), "frames": n,
 		"lift_mm": _lift_stats(lifts)}
+	# the recording and where in it each dumped Stand frame was (the arm bake's index), and the arms' correction as
+	# drawn (none when the body has no table or the clearance is off)
+	out["stand_clip"] = {"sha256": ArmClearance.clip_sha256(Human._stand_clip()), "fps": FPS,
+		"length_s": Human._stand_clip().length, "positions_s": Array(positions),
+		"arm_clearance": "applied" if h._arms != null else ("off" if not ArmClearance.enabled else "none"),
+		"theta_deg": {"Left": Array(theta["Left"]), "Right": Array(theta["Right"])}}
 	for g in [["walk", "Walk", walk_mps], ["jog", "Jog_Fwd", jog_mps]]:
 		h.set_gait(g[2])
 		var period := roundi((h._player().get_animation(g[1]).length) * FPS)
