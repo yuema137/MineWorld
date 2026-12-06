@@ -176,6 +176,7 @@ fn list(step: Option<u32>, extends: Option<&'static str>) -> Section<Tuning> {
             .parameters
             .push(mineworld_sdk::interactions::ParamEntry {
                 selectors: mineworld_sdk::interactions::Selectors::any(),
+                condition: None,
                 fields: TuningPartial { step: Some(step) },
             });
     }
