@@ -835,9 +835,12 @@ It is owned by the System that formed it. Its owner states these Events about it
   Commitment, whether a breach **ends** the Commitment or only records a partial failure while it continues.
 - It **ends** by exactly one of:
   - **fulfilled**;
-  - **released**: the creditor lets it go;
+  - **waived**: the creditor waives it;
   - **expired**;
   - **defaulted**: a breach the owner declares final.
+
+  This ending is always written "a defaulted Commitment" or "ended in default". It never names a configuration
+  default, nor a value "defaulted" in the authoring-provenance sense of §4.5.
 
 What a breach costs is that owner's consequence: its own Events, and nothing the owner did not declare.
 
