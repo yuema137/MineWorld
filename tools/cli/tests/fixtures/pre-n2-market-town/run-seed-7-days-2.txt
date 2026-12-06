@@ -1,84 +1,86 @@
-day 1  revision 3355  facts 4709
-day 2  revision 6696  facts 9057
-consults   7485
-requests   accept-invitation accepted 26
-requests   buy accepted 102
-requests   decline-invitation accepted 9
-requests   drink accepted 18
-requests   eat accepted 96
-requests   give accepted 34
-requests   invite accepted 39
-requests   join-group-activity accepted 9
+day 1  revision 2646  facts 3814
+day 2  revision 5255  facts 7298
+consults   6057
+requests   accept-invitation accepted 37
+requests   buy accepted 30
+requests   decline-invitation accepted 13
+requests   drink accepted 7
+requests   eat accepted 66
+requests   give accepted 63
+requests   invite accepted 51
+requests   join-group-activity accepted 13
 requests   leave-group-activity accepted 9
-requests   shove accepted 14
-requests   sit accepted 30
-requests   sleep accepted 22
-requests   talk accepted 215
+requests   shove accepted 16
+requests   sit accepted 40
+requests   sleep accepted 23
+requests   talk accepted 276
 requests   wake accepted 5
-requests   walk-step accepted 5423
-requests   walk-to accepted 561
+requests   walk-step accepted 3987
+requests   walk-to accepted 524
+requests   walk-to rejected System { code: RejectionCode("no-route"), detail: Some("no way leads there inside the place") } 2
 facts      agenda-changed 90
-facts      alarm-set 22
+facts      alarm-set 23
 facts      appeared 12
-facts      arrived 5734
-facts      became-acquainted 91
+facts      arrived 4269
+facts      became-acquainted 96
 facts      body-formed 4
 facts      calendar-configured 1
-facts      conversation-started 140
+facts      conversation-started 173
 facts      currency-declared 1
 facts      day-began 3
 facts      daylight-changed 12
 facts      economy-configured 1
-facts      fell-asleep 22
+facts      fell-asleep 23
 facts      funded 15
-facts      gave-way 262
-facts      group-activity-ended 26
-facts      group-activity-started 26
+facts      gave-way 222
+facts      group-activity-ended 37
+facts      group-activity-started 37
 facts      happening-announced 1
 facts      happening-withheld 1
 facts      happenings-configured 1
 facts      hired 3
-facts      invitation-accepted 26
-facts      invitation-declined 9
-facts      invited 39
+facts      invitation-accepted 37
+facts      invitation-declined 13
+facts      invited 51
 facts      item-kind-declared 20
-facts      items-consumed 114
+facts      items-consumed 24
 facts      items-produced 15
-facts      items-transferred 136
-facts      joined-group-activity 9
-facts      left-group-activity 22
+facts      items-transferred 93
+facts      joined-group-activity 13
+facts      left-group-activity 24
 facts      listed 11
-facts      money-transferred 106
+facts      money-transferred 34
 facts      named 12
 facts      needs-assigned 12
 facts      needs-interactions-configured 1
 facts      nourishment-assigned 10
 facts      object-placed 4
 facts      passage-opened 8
-facts      person-entered-place 312
-facts      person-shoved 14
+facts      person-entered-place 199
+facts      person-shoved 16
 facts      persona-authored 9
 facts      place-named 9
 facts      place-shaped 9
 facts      place-sit-points 3
-facts      relationship-changed 4
+facts      portion-used 49
+facts      relationship-changed 6
 facts      routine-assigned 12
-facts      sat-down 30
+facts      sat-down 40
 facts      shift-ended 4
 facts      shift-started 6
 facts      shop-opened 3
 facts      sleep-interactions-configured 1
-facts      sold 102
-facts      spoke 215
+facts      sold 30
+facts      spoke 276
 facts      stocked 39
-facts      stood-up 30
-facts      stopped-short 86
+facts      stood-up 40
+facts      stopped-short 66
 facts      wage-due 4
-facts      walk-ended 561
-facts      walk-started 561
+facts      walk-ended 524
+facts      walk-started 524
 facts      weather-changed 3
 facts      weather-configured 1
 facts      weather-day 3
-facts      woke 14
-activity   days 1-2  alice move 395 talk 12  bob move 534 talk 10  carol move 308 talk 31  dev move 500 talk 17  erin move 649 talk 12  felix move 388 talk 34  grace move 490 talk 34  hana move 552 talk 24  ivan move 563 talk 17  visitor move 544 talk 8  wanderer move 500 talk 16
+facts      woke 15
+activity   days 1-2  alice move 355 talk 18  bob move 414 talk 20  carol move 327 talk 27  dev move 234 talk 36  erin move 408 talk 28  felix move 389 talk 23  grace move 270 talk 49  hana move 362 talk 21  ivan move 517 talk 18  visitor move 331 talk 15  wanderer move 380 talk 21
 faults     0

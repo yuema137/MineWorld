@@ -1,0 +1,4 @@
+format: 1
+backend: mineworld
+mask: core
+seed: core-100-v1

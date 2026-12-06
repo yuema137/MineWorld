@@ -117,6 +117,18 @@ fn measure(facts: &[EventEnvelope], nourishing: &BTreeSet<u64>) -> Measured {
                     }
                 }
             }
+            // A portion eaten is an eat (FE-d Q-FEd-8, `ARC-375`).
+            "portion-used" => {
+                let holder = id_of(&value["holder"]).expect("a holder");
+                let item = id_of(&value["item"]).expect("an item");
+                if nourishing.contains(&item) {
+                    measured
+                        .meals
+                        .entry(holder)
+                        .or_default()
+                        .push(clock(at, genesis));
+                }
+            }
             _ => {}
         }
     }
@@ -135,10 +147,12 @@ fn nourishing(facts: &[EventEnvelope]) -> BTreeSet<u64> {
         .filter(|fact| fact.event_type().as_str() == "nourishment-assigned")
         .filter_map(|fact| {
             let value = payload(fact);
-            // Schema 2 (`ARC-370`): `{ nourishment: { unitless: { hunger } } }` in these unitless
-            // worlds; schema 1's top-level `hunger` is still read.
+            // Schema 2 (`ARC-370`): `{ nourishment: { unitless: { hunger } } }` in a unitless world
+            // (Commute Town), `{ nourishment: { food-energy: { energy_kcal } } }` in a food-energy one
+            // (Market Town since FE-b); schema 1's top-level `hunger` is still read.
             let amount = value["nourishment"]["unitless"]["hunger"]
                 .as_u64()
+                .or_else(|| value["nourishment"]["food-energy"]["energy_kcal"].as_u64())
                 .or_else(|| value["hunger"].as_u64())?;
             (amount > 0).then(|| id_of(&value["item"]))?
         })

@@ -4,18 +4,17 @@ tags: [business, store]
 note: Runs the convenience store. Felix works there in the mornings.
 
 # What it has on the shelf at genesis (inventory's `holdings`, ARC-37). Felix's shift restocks it
-# (his `job:` in people/felix.yaml).
-holdings: { apple: 20, bread: 10, milk: 10, juice: 10 }
+# (his `job:` in people/felix.yaml). Two full shifts' worth to open with (FE-b §4, §5.3).
+holdings: { apple: 24, bread: 66, milk: 12, juice: 12 }
 
-# The opening balance and the shop it runs (economy's section, ARC-38). Its capital is larger than the
-# café's because it sells cheaper things and pays a larger wage: sized so that it can pay Felix every
-# day for the whole measured run (step-10 §9 E-6, F-51).
+# The opening balance and the shop it runs (economy's section, ARC-38).
 economy:
-  wallet: 300000
+  # Wages for 1 000 full shifts of Felix's with no sale at all: 1 000 × 8 875 = 8 875 000 (FE-b §4, §5.2).
+  wallet: 8900000
   shop:
     at: store
-    # Sized per pr-s35-nd §2.3 (see cafe-company.yaml).
-    prices: { apple: 55, bread: 130, milk: 45, juice: 40 }
+    # Dated US observations (each item file cites its source and status; FE-b §3).
+    prices: { apple: 79, bread: 267, milk: 155, juice: 83 }
     # Sales hours (economy, ARC-364; operator ruling Q-L1, 2026-11-27): 06:00–23:00, unattended. The
     # convenience store's classic day: 7-Eleven was named in 1946 for its 07:00–23:00 hours, seven days a
     # week (Britannica, "7-Eleven", https://www.britannica.com/money/7-Eleven).
