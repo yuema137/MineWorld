@@ -1,6 +1,8 @@
 # Person model: motivation, evolving persona, memory, institutions
 
-**Lifecycle:** `DRAFT — DISCUSSION`. Not a plan, not a design. It authorizes no step, PR or code.
+**Lifecycle:** `AGREED DIRECTION (operator 2026-12-06)`. The operator ruled every question of §9 as recommended,
+with one change to the stage order (§9.1). This is direction, not a design: each step still needs its own PR
+design and its own `DESIGN FROZEN` approval before any code.
 **Parent:** [`overall.md`](overall.md) (research-use, draft #667), which names this document as the sibling that owns
 *what* evolves in a Person and *which* institution mechanisms exist (§6 there). How settings are expressed,
 swapped, seeded, reproduced and observed stays with `overall.md`.
@@ -261,11 +263,14 @@ researcher interprets. The world never "absorbs" drift silently.
 
 | Stage | When | Content | Size |
 | --- | --- | --- | --- |
-| P-0 | now | this discussion; operator rulings below | doc |
-| P-1 | first after MVP-0A | **needs catalog** in `needs` (two defaults, byte-identical) + `motivated` reads needs generically; one world adds `social` | 1–2 PRs |
-| P-2 | after P-1 | **governance minimum**: propose/vote/enact + one owner (`employment` deductions) with `while:` entries; Market Town arm "vote on lateness fines" | 2 PRs, one ARC |
+| P-0 | now | this document; operator rulings (§9.1) | doc |
+| P-1 | **first after MVP-0A** (ruling §9.1) | **governance minimum**: propose/vote/enact + one owner (`employment` deductions) with entries that apply while a measure is in force; Market Town variant "vote on lateness fines" | 2–3 PRs, one ARC |
+| P-2 | after P-1 | **needs catalog** in `needs` (two defaults, byte-identical) + `motivated` reads needs generically; one world adds `social` | 1–2 PRs |
 | P-3 | after P-2 | **development** pack: catalog rules proposing `trait-changed` from facts (threshold, bounded confidence); `persona-revised` | 2 PRs |
 | P-4 | long-term | LM reflection → self-narrative (L3), `revise-self` intent, belief closing; `affect` pack; stances and opinion dynamics; offices, elections, free-valued measures | effort-sized |
+
+Stage names in §§4–7 and §9's table use the original numbering (governance was "P-2", the needs catalog "P-1");
+the table above is authoritative for order.
 
 ## 9. Questions for the operator
 
@@ -275,7 +280,19 @@ researcher interprets. The world never "absorbs" drift silently.
 | Q-PM-2 | Needs as a declared catalog with no built-in hierarchy (§5)? | **Yes.** Maslow and SDT become compositions; prepotency is a controller parameter. |
 | Q-PM-3 | May an LM seat change its own persona/traits via a bounded `revise-self` intent? | **Yes, later (P-4), off by default**, bounded by fields, bytes and rate, recorded. |
 | Q-PM-4 | Governance by pre-declared measures in the owner's section (§6), free values later? | **Yes.** Smallest change; mirrors `ARC-88`. |
-| Q-PM-5 | First step after MVP-0A: needs catalog (P-1) or governance (P-2)? | **P-1 first**: smaller, fixes the "motivation" gap and #600's neighbourhood; P-2 next. |
+| Q-PM-5 | First step after MVP-0A: needs catalog (P-1) or governance (P-2)? | **P-1 first**: smaller, fixes the "motivation" gap and #600's neighbourhood; P-2 next. **Ruled otherwise: governance first (§9.1).** |
 | Q-PM-6 | Opinions/stances: world truth in an issue-owning pack, or only controller memory? | **Both, split:** stances that a mechanism reads (votes) are world truth; private beliefs stay subjective. |
 | Q-PM-7 | Should a drift report (§7) be part of `overall.md`'s export (RU-3)? | **Yes, as one export table**, no judgement attached. |
 | Q-PM-8 | Mood: an `affect` pack now, or wait? | **Wait** until a mechanism or study reads it (P-4). |
+
+### 9.1 Operator ruling, 2026-12-06
+
+The operator ruled ("我觉得都按照你的建议", "I think all as you recommended"): **Q-PM-1 … Q-PM-8 are answered as
+recommended**, with one change, proposed by the primary coordinator and accepted by the operator:
+
+- **Q-PM-5 is reversed: governance comes first.** The minimal "vote on lateness fines" becomes the first step after
+  MVP-0A, ahead of the needs catalog, because it is the first demonstration whose outcome arises from interaction
+  between people and with an institution. §8's table reflects the new order.
+
+Its PR design (`pr-gov-a-measures.md`) and the ontology it instantiates (`social-framework.md`) are drafted in a
+follow-up PR.
