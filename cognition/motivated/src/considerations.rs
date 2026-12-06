@@ -44,7 +44,8 @@ pub enum Consideration {
     Unhurried,
     /// How many times the member of staff a penalty is for was late within the window (`ARC-287`).
     Strictness,
-    /// My hunger, for eating, a door to somewhere to eat, buying, and — holding no food — a door to a shop
+    /// My hunger, for a food offer (eating, drinking, buying), a door to somewhere to eat, and — holding no
+    /// food — a door to a shop
     /// (`ARC-286`; `pr-s35-nc3` SD-Nc3-5).
     Hungry,
     /// The inverse of `Hungry`: defined and overridable, carried by no choice in MVP-0 (F-Nc-5).
@@ -60,10 +61,6 @@ pub enum Consideration {
     /// head home (`pr-s35-nc3` SD-Nc3-2).
     Pressure,
 }
-
-/// The offers whose score my hunger raises, by their slugs: consumption's `eat` and `drink`, and
-/// economy's `buy` — named, never linked (`ARC-35` check 2).
-const FOOD_OFFERS: [&str; 3] = ["eat", "drink", "buy"];
 
 /// The role a place plays: the first of these whose tags a place carries (§5.4).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -178,13 +175,7 @@ fn needs_considerations(
         curves.hungry.at(i64::from(felt.hunger)),
     );
     match choice {
-        Choice::Offered(index) => context
-            .observation
-            .affordances()
-            .get(*index)
-            .filter(|affordance| FOOD_OFFERS.contains(&affordance.action_type().as_str()))
-            .map(|_| vec![hungry])
-            .unwrap_or_default(),
+        Choice::Eat(_) => vec![hungry],
         Choice::Door(place) => {
             let door = context.doors.iter().find(|door| door.to == *place);
             match door.and_then(|door| role_of(&settings.roles, &door.tags)) {
@@ -310,6 +301,9 @@ fn by_choice(
             door_considerations(door, context, settings, at_home, atus)
         }
         Choice::Offered(_) => vec![(Consideration::ShopHour, atus("shopping"))],
+        // Food is taken at the hours people eat, not the hours they shop (#600, F-Nc3-1; operator ruling
+        // 2026-12-05): ATUS Table A-3's eating-and-drinking row, as a door to somewhere to eat reads it.
+        Choice::Eat(_) => vec![(Consideration::HungryHour, atus("eating"))],
         Choice::Penalize(index) => {
             let count = context
                 .penalties

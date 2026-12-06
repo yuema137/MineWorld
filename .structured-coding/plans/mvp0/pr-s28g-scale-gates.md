@@ -17,6 +17,40 @@ Implementer:            Haiku-class (step-28 §11.1), the primary reviewing
 Lifecycle:              DESIGN FROZEN 2026-10-19
 ```
 
+### Amendment — 2026-11-30 (operator ruling): the 100-person gate runs weekly and before every release
+
+**Ruling.** The operator approved on 2026-11-30 ("全都同意", relayed by the primary session): the 100-person
+gate (`test_a_hundred_people_for_three_hundred_days`, §5.5) runs **weekly and before every release, not
+nightly**. The nightly keeps the 12-person gate (`test_twelve_people_for_three_hundred_days`). This amends the
+scope line ("100 × 300 days … in nightly CI on all three platforms", step-28 §11 S28-g row), §5 item 6 (the
+nightly wiring) and the "nightly" half of AS28-18 for the 100-person gate only. The checks S-1…S-9, the bounds,
+QS28g-2's homes per OS and the 12-person gate are unchanged. Issue #642 (the 12-person gate's S-7 result) is
+separate and is not decided here.
+
+**Why (measured).** Dispatch 46412434902 (head 518c5ee3, #636) ran the 100-person gate in its own job:
+- macOS (per-block homes, 3 workers): PASS. The test took 12 216 s (run 3 101 s, absorb 7 739 s, rebuild
+  1 374 s; 47 740 578 facts, 6 169 facts/s absorbed), and the build 448 s: about 3.5 h of job.
+- Linux (one 100-seat home, QS28g-2) and Windows (per-block): cancelled at the 240-minute cap, with no verdict.
+  On Linux one process absorbs the one home. The 12-person absorb ran at about 3 540 facts/s
+  (nightly 46296821527), so the 100-person absorb alone is projected at about 13 500 s (3.7 h), and with the
+  run, the rebuilds and the build about 5.1 h.
+- A nightly cannot carry a job of 3.5–5 h each night. A weekly run, and one before every release, can.
+
+**Wiring (ARC-83 note of 2026-11-30, the weekly half).**
+- `.github/workflows/weekly.yml` runs `memory-scale-100-linux`, `-mac` and `-windows`: Sundays at 03:41 UTC,
+  on `workflow_dispatch` with the boolean input `release` (the pre-release gate), and on a push to
+  `scratch/**-weekly` (pre-merge evidence).
+- Each job has 360 minutes, GitHub's limit for a hosted job, so the projected 5.1 h on Linux fits.
+- Each job runs `ci_layer.py`'s `memory-scale-100` layer and writes its verdict file. A `report` job judges the
+  week through `ci_nightly.py`'s shared report code and keeps the issue "Weekly memory scale is red on main".
+- "Before every release" is checked: `release.yml`'s `verify-tag` refuses a final tag whose commit has no green
+  `release: true` Weekly run (`ci_release.py` `weekly_release_gate`). A release candidate (`-rc.N`) is exempt,
+  and `verify-tag` prints `rc: weekly gate not required` (primary ruling 2026-11-30).
+- `nightly.yml` and `ci_nightly.py` `JOBS` no longer list the 100-person jobs. Its `KNOWN_REDS` entry is
+  removed.
+- `ci_nightly.py --self-test` pins all of this: the weekly jobs exist, the schedule is one day a week, there is a
+  `release` input, every job runs the layer with 360 minutes, and no 100-person job is nightly.
+
 **Effort:** `mvp0` · **Step:** [`step-28-shared-memory.md`](step-28-shared-memory.md) (STEP DESIGN FROZEN
 2026-10-14) §§3 (I-S28-2, I-S28-5, I-S28-6), 7.3 (cost formulas), 8.4 (F-S28-11), 9.2 (C-7, C-8), 11 and 11.1
 (the S28-g row), 14.1 (QS28-9), 15 (AS28-12 steady state, AS28-17, AS28-18 nightly half), 17 (the risks
