@@ -272,11 +272,11 @@ not fit it. Rejected for that reason (I-34f-7).
   measured on the `Stand` loop itself), not by the sitting rows. Explicitly and only those frames: every other frame
   of `SitDown`, and every frame of `SitIdle` and `StandUp`, is judged by every sitting row.
 - **The clavicle row's zero is the body's own standing loop** (coordinator decision (B), 2026-12-01, §15 session 13).
-  CC-13's clavicle bounds (−5.3 deg, Hallaceli et al. 2006; +6 deg, Ludewig et al. 2009) are measured from relaxed
+  CC-13's (renumbered **CC-14** at the merge with main, §15 session 14) clavicle bounds (−5.3 deg, Hallaceli et al. 2006; +6 deg, Ludewig et al. 2009) are measured from relaxed
   standing. A body's relaxed standing pose is its standing loop, not its skeleton's rest (the rig's T-pose clavicle).
   So `sit_gates.gd` first plays one whole loop of the body's `Stand` clip, after every modifier, records the mean
   `JointAngles.clavicle_elevation` per side as `clavicle_zero_deg`, and records every clavicle row (every sitting
-  clip, `SitDown.xfade` and a cut seat's `SitIdle.placed`) less that zero. `mwcast/sit_gates.py` and check_cast CC-13
+  clip, `SitDown.xfade` and a cut seat's `SitIdle.placed`) less that zero. `mwcast/sit_gates.py` and check_cast CC-13 (now CC-14)
   fail a body or block without the zero. Generic: no body, set or world name; the zero is measured, not typed. The
   bounds are unchanged. **F1 (operator approved 2026-12-05, I-34f-7 amended):** the sitting libraries' clavicle rest is
   aligned to the standing library's (`clip_from_bvh.py` `rest_align`, the offset measured from `stand_lib.glb`), so a
@@ -308,7 +308,7 @@ posture-state disappears
   recorded `SitDown`, the seated loop once and `StandUp` hidden, with the fit of §5.2 applied, and records its highest
   hip flexion over those frames (`Human.seat_flexion`, read by the gate's own `JointAngles.hip_flexion`, the
   cross-fade frames out of the standing loop left out as §5.3 judges them); the pair is `cut` when that exceeds the
-  cited range's end, read from data (`assets/characters/sit_joint_ranges.json` `hip_flexion` max, AAOS 120°; CC-13
+  cited range's end, read from data (`assets/characters/sit_joint_ranges.json` `hip_flexion` max, AAOS 120°; CC-13, now CC-14,
   checks it equals the gate's table). `Human.sit_on` and `SliceFigures.seat` take a cut seat with the one-frame
   placement above and leave it in one frame; the sitting-clip probe reports the pair `CUT` (body, seat height,
   measured flexion), never as a pass or a miss. No world, seat or body name decides it; no bound changed. (Superseded
@@ -719,7 +719,8 @@ finished here, not discarded). S34-e has merged (#544), so §13's wait on it is 
   rotation is authored; the IK is the adopted `DEP-144` tool. Without foot grounding the old behaviour stands.
 - **Bounded deviation: C3's probe runs in the client project, as `cast.py feet` does, not in the pose sheet.**
   `clients/3d-spike/tools/sit_gates.gd` + `mwcast/sit_gates.py` + `cast.py sit-gates`; check_cast's new rule is
-  **CC-13** (CC-12 is the S33-g `casts` rule). The pose sheet's staged project does not carry the sitting clips,
+  **CC-13** (CC-12 is the S33-g `casts` rule; **renumbered CC-14 / PIPELINE §15.4** at the merge with main, whose
+  neck gate took CC-13 / §15.3, §15 session 14; later mentions of CC-13 for the sitting gate are historical). The pose sheet's staged project does not carry the sitting clips,
   `seat_contact.gd` or the foot grounding; the feet probe already runs in the client. Consequence: the arm rows of
   `stand_gates.gd` are not re-measured on the sitting clips (recorded in PIPELINE.md §15.3).
 - **ROM bounds fixed before any measurement** (`mwcast/sit_gates.py` `ROM_DEG`): hip −17.4…120, abduction −20…40,
@@ -3208,6 +3209,35 @@ at its cause.** Owner: Claude (Opus 5.5), resuming on `f8d76047`. Logs and scrip
     (`s34f-sit-observer{,-done,-steps}`) and only `--test-threads=1` kept them apart. Every scratch is now named after
     the scene's world (`s34f-sit-observer-<world>{,-done,-steps}`), so the two tests never share a directory. Clippy
     `-D warnings` and fmt clean on the test; the Godot run itself is not repeated locally (R-LOAD-1; CI's seat3d job).
+  - [x] **The red team's re-check of `0479b908`** (`_reviews/608-20261206-final.md`, appended): FAIL until R5 and R6.
+    **R5** (a body in `move` but static, mutant M2: `human.gd`'s `Rate/scale` written as 0) is the R3 item above,
+    closed by the playback-advance condition, with the measured table there: healthy Stand 1.00, Walk 1.39-1.40 of the
+    0.5 s window, fps-invariance 0.93-1.00 s per 1 s; M2 0.000 everywhere, `stand_animates_check` FAIL 4 and
+    `fps-invariance` FAIL 24. The red team proposed a pose difference over 0.5 s instead; the clip's own advance was
+    chosen (coordinator's instruction, the S26-ac lane's reading) and kills M2 alike.
+    **R6** (the gate's own fail-closed count was uncovered; mutant S2 removes `_fails += 1` in
+    `SliceProbeSeat._bodies`): the gate's summary is now one function, `_seat_verdict()`, which also sets the mode's
+    exit status to 1 on any counted failure (before, the status rested only on the `FAIL:` line the verdict log
+    scrapes). `seat_bodies_check` drives the gate itself (`_gate`): a seat probe takes its bodies from the pointer
+    binding with every body requested, as the gate runs, and its counted failures, verdict and `_exit_status()` must
+    be failed beside the seated town figure. Head: `GATE bodies ["town-figure"], 1 counted failures, verdict 1, exit
+    status 1`, PASS. **S2** (`_scratch/s34f/s14/r6/`, the one line removed, restored after, `cmp` equal):
+    `0 counted failures, verdict 0, exit status 0`, `seat_bodies_check: FAIL, 2`. **The body count is a parsed
+    result** wherever the gate is judged: `scripts/ci_godot.py` `seat_bodies_failures` requires exactly one
+    `bodies N requested, M not built` line with N > 0 and M = 0 on every `--sit-points` run (`judge_probe(...,
+    seat=True)`), else FAIL, whatever the summary line says; four self-test cases (all built PASS; one unbuilt FAIL
+    though the summary passes; none requested FAIL; no count FAIL), `--self-test` passed. `ci_layer.py`'s stale
+    comment ("reported SKIP") corrected. The CI lane was told its prepared `ci_seat3d.py` `judge()` still matched
+    "SKIP ... no body"; it now requires the same (one bodies line, N > 0, M = 0, no `FAIL` line, no `FILTERED` line,
+    one `all seat checks pass`, exit 0; 11 self-test cases; local commit on `ci/seat3d`).
+    **Nits:** `seat-surfaces.json` `source_sha256` now carries `clients/3d-spike/assets/characters/sit_zones.json`
+    (it shapes bench seats through `pieces.gd`'s zones); `sit_pose_check` PASS with it. Why the seat surfaces are
+    unchanged, the algebra (`station/pieces.gd` `bench_row`, D = `SEAT_DEPTH` = 0.42 m): `ahead = min(D/2,
+    seat_front)`, `seat_d = D/2 + ahead`, slat k at `seat_z + D/2 - seat_d (k + 0.5)/3`, width `seat_d/3 - 0.012`, and
+    the leg end `min(leg.y, ahead - (D/2 - leg.y))`; with `seat_front` >= D/2 (measured 0.2429 >= 0.21) `ahead = D/2`,
+    so `seat_d = D`, every slat and the leg end equal the unshortened bench's. The design body's CC-13 mentions of the
+    sitting gate (§5.3's clavicle and hip-flexion rows, §15's first record) are annotated "renumbered CC-14"; later
+    ledger mentions are historical. AC-34f-1's per-scene names: the item above. gdparse 169 scripts, 0 failed.
 - Superseded: "Ready for item 4, alone" below; item 4 no longer needs the machine alone.
 - **Ready for item 4**, alone (decision (d)): `_scratch/s34f/s14/run_item4.sh` (`CAST_PRIORITY=1`; the three worlds with
   `--slice-seat-clips=groups`, then the variant seeds 1 and 2). No item-4 run in this session. No server, contract,

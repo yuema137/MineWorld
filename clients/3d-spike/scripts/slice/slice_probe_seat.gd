@@ -146,9 +146,18 @@ func _seat_check() -> void:
 		if _clip_runs == 0:
 			_fails += 1
 			print("FAIL: item 4 judged no clip")
-	print("%s" % ("all seat checks pass" if _fails == 0 else "%d SEAT CHECKS FAILED" % _fails))
+	_seat_verdict()
 	link.client.disconnect_from_world("probe done")
 	await _hold(0.2)
+
+
+## The gate's verdict: its summary line, and the mode's exit status (1 on any counted failure), so the status never
+## rests on a `FAIL` line alone (red team R6 of the re-check of `0479b908`; `seat_bodies_check` drives it).
+func _seat_verdict() -> int:
+	print("%s" % ("all seat checks pass" if _fails == 0 else "%d SEAT CHECKS FAILED" % _fails))
+	if _fails > 0:
+		_exit_code = 1
+	return _exit_code
 
 
 ## The bodies to seat: [[name, spec]] -- every character the cast binding names, and the town figure. A run wanting a

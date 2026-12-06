@@ -7,7 +7,8 @@ extends SceneTree
 ##
 ## A cast binding naming one character whose glTF is a Git LFS pointer file: `SliceProbeSeat.requested_bodies` must
 ## list it as missing (with the pointer named), whether every body is requested or that one by name, and never in the
-## bodies it seats; a name the pack does not have is missing too. The pointer file is written under the client's
+## bodies it seats; a name the pack does not have is missing too. And the gate itself (`_gate`): a seat probe taking
+## its bodies from that binding counts the unbuilt one as a failure, and its verdict and exit status are 1. The pointer file is written under the client's
 ## ignored `shots/` and removed after. Prints `[FAIL] ...` per breach and `seat_bodies_check: PASS` only when none.
 
 const PACK := "user://seat_bodies_check_pack"
@@ -33,6 +34,26 @@ func _write(path: String, text: String) -> void:
 	f.close()
 
 
+## The gate itself, not only its list (red team R6 of the re-check of `0479b908`: the gate's own count of a body it
+## could not build was not covered): a seat probe takes its bodies (`_bodies`, every body requested, as the gate runs)
+## from the pointer binding, and its verdict and exit status must be failed with the town figure seated beside it.
+func _gate() -> void:
+	var cast := SliceCast.new()
+	cast.looks = {"a-look": BODY}
+	cast._pack_dir = ProjectSettings.globalize_path(PACK)
+	var probe := SliceProbeSeat.new()
+	var bodies: Array = probe._bodies(cast)
+	var verdict := probe._seat_verdict()
+	var status := probe._exit_status()
+	print("GATE bodies %s, %d counted failures, verdict %d, exit status %d" % [bodies.map(func(b: Array) -> String:
+		return b[0]), probe._fails, verdict, status])
+	if probe._fails < 1:
+		_fail("the gate counted no failure for %s, which it could not build" % BODY)
+	if verdict != 1 or status != 1:
+		_fail("the gate's verdict %d / exit status %d with %s unbuilt: not failed" % [verdict, status, BODY])
+	probe.free()
+
+
 func _run() -> void:
 	_write(ProjectSettings.globalize_path(SCENE),
 		"version https://git-lfs.github.com/spec/v1\noid sha256:0\nsize 1\n")
@@ -55,6 +76,7 @@ func _run() -> void:
 			_fail("%s is not reported missing (only %s)" % [want, only])
 		if want == BODY and not missing.any(func(m: String) -> bool: return "Git LFS pointer" in m):
 			_fail("the missing body's reason does not name the LFS pointer: %s" % [missing])
+	_gate()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SCENE))
 	print("seat_bodies_check: %s" % ("PASS" if _fails == 0 else "FAIL, %d" % _fails))
 	quit(0 if _fails == 0 else 1)
