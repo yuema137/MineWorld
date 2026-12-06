@@ -1,8 +1,10 @@
 # PR A1-a — Kernel and contracts for retiring an entity mid-run (entry mark's shape fixed)
 
-**Lifecycle:** `DRAFT` r3 (2026-12-06; red-team B1–B4 and A1–A3 folded in). Not frozen. **Pending Q-A1-9:** this design
-implements option (iii) (§3.5, C2b); if the operator chooses (ii), §3.5, C2b, L-13, L-14 and M-16…M-19 are dropped and
-the lifecycle builders join the plain declaration. Implementation needs the operator's `DESIGN FROZEN` on this document.
+**Lifecycle:** `DESIGN FROZEN 2026-12-06` (r4). Approved by the operator: option (a) and Q-A1-1 … Q-A1-8 with
+"嗯好的 我们就按照这些" ("OK, let's go with these", 2026-12-06); Q-A1-9 = option (ii) with "我觉得这些可以都按建议" ("I think
+these can all go as recommended", 2026-12-06 evening), both relayed by the primary coordinator, who instructed this
+freeze for the A1-a kernel part. Scope, invariants and acceptance below are frozen; progress, evidence and bounded
+corrections stay writable. Red-team rounds: `_reviews/687-20261206{,-b,-c}.md` (H1–H2, M1–M3, B1–B4, A1–A3).
 **Direction:** [`a1-person-entry-exit.md`](a1-person-entry-exit.md) (AGREED DIRECTION, operator 2026-12-06, R-5).
 **Base audited:** `origin/main` `b2d2323f1`. **Branch (when frozen):** `kernel/a1a-retirement`, one worktree under
 `/Users/yuema137/mineworld-worktrees/`. **Decision record:** `ARC-381` (§9).
@@ -145,55 +147,19 @@ Retirement happens only in pipeline calls whose order is fixed by the journal an
 the fact bytes; journal re-execution reproduces the transition and the mark and the existing byte comparison checks
 them. Snapshots already persist lifecycle states.
 
-### 3.5 Lifecycle-conditional persistence (option iii, red-team A1–A3)
+### 3.5 Persistence and versioning (Q-A1-9 = option (ii))
 
-```text
-struct LifecycleDeclaration                      held by SystemDeclaration, #[serde(skip)] there
-  observing:          EntityTypeSet              (moved here from the plain declaration)
-  emits_on_lifecycle: Vec<EventTypeId>           SystemDeclaration::emitting_on_lifecycle::<E>()
-  subscribes_on_lifecycle: Vec<EventTypeId>      SystemDeclaration::subscribing_on_lifecycle::<E>()
-  stance:             Option<NonObservingStance> from System::retirement_stance()
-  version:            LifecycleVersion(u32)      SystemDeclaration::lifecycle_version(n), default 0
-retiring (and, from A1-c, entering) stay in the plain declaration: a retirer is its own pack.
+`retiring` and `observing_lifecycle` are plain `SystemDeclaration` builders, persisted in `InstalledSystemRecord` like
+every other declaration (skipped when empty). `System::retirement_stance()` is never persisted (§3.2). A1-a adds no
+builder to any shipped System, so it changes no persisted byte (AC-A1-1). The one save break belongs to A1-b and is
+specified in `a1-person-entry-exit.md` §9.2. Option (iii) (lifecycle-conditional persistence) was rejected (R-6; ibid.
+§9.3).
 
-InstalledSystemRecord
-  declaration: SystemDeclaration                 serialized exactly as today (lifecycle part skipped)
-  enabled:     bool
-  lifecycle:   Option<LifecycleDeclaration>      #[serde(default, skip_serializing_if = "Option::is_none")]
-
-World::lifecycle_active() := some enabled System declares retiring (or entering)
-World::composition():  lifecycle = Some(decl.lifecycle) for every System iff lifecycle_active(), else None
-check_composition:     compares these projected records — so a no-retirer world compares exactly today's bytes
-```
-
-- **L-13 (lifecycle-only emission is sound).** An emission whose type is in the emitter's `emits_on_lifecycle` (and
-  not in its plain `emits`) is recorded only from a `lifecycle` call (`LifecycleEventOutsideLifecycle` otherwise), and
-  may not be deferred (`LifecycleEventDeferred`). A plain `emits` and an `emits_on_lifecycle` entry for one type are
-  refused at install. A `subscribing_on_lifecycle::<E>()` is accepted at the composition check only if `E` is
-  lifecycle-only for its owner or owned by a System declaring `retiring`; a plain `subscribing_to` of a lifecycle-only
-  type is refused. Since the `lifecycle` hook runs only for marks and marks exist only in a lifecycle-active
-  composition, no lifecycle-only fact can be recorded, and no lifecycle-only subscription can fire, in a world whose
-  persisted composition omits them: the persisted declaration describes every fact the world can produce.
-- **L-14 (no switching).** Enabling or disabling a System that declares `retiring`/`entering` after the world has run
-  is refused (`LifecycleActivityChangedWhileRunning`). Resuming a save under a composition whose lifecycle activity
-  differs is refused by the existing `RestoredCompositionDiffers`.
-- **Byte-identity proof (AC-A1-1′).** In a no-retirer world: (1) `SystemDeclaration` serializes with its lifecycle part
-  skipped, so every record's `declaration` bytes equal today's whatever lifecycle parts the code declares; (2)
-  `lifecycle` is `None` and skipped, so `InstalledSystemRecord` bytes equal today's; (3) the genesis journal row embeds
-  that composition, so it, the sealed blocks over it, snapshots and composition-printing summaries are unchanged;
-  (4) by L-13 no lifecycle-only fact or reaction occurs and by L-11 no other path changes, so facts are unchanged;
-  (5) `check_composition` compares the same projection, so every existing save resumes. The precondition — A1-b adds
-  no plain declaration and no `SystemVersion` bump — is the review convention below, and the shipped worlds' existing
-  journal and sealed goldens fail if it is broken.
-- **Versioning (A2, A3).** A change to a lifecycle handler, stance or `LifecycleDeclaration` bumps `lifecycle_version`,
-  never `SystemVersion`. Until the first retirer pack ships in any build the hook is unreachable and no bump is needed;
-  from then on every such change bumps (A2). A handler that adds a plain `emitting`/`subscribing_to` type is a plain
-  declaration change and bumps `SystemVersion` (A3).
-- **Proposed review convention** (added to `.structured-coding/standards.md` in C0, as a proposal for the operator):
-  "A System Pack bumps `SystemVersion` when its persisted plain declaration or its reachable non-lifecycle behaviour
-  changes, and bumps its `lifecycle_version` when a lifecycle handler, stance or lifecycle-only declaration changes
-  once any retirer pack has shipped; a lifecycle cleanup declares its types `_on_lifecycle` and adds nothing to the
-  plain declaration."
+**Versioning convention** (added to `.structured-coding/standards.md` `review.conventions` in C0): "A System Pack bumps
+`SystemVersion` when its persisted declaration or its reachable behaviour changes. Until the first retirer pack ships
+in any build, a lifecycle handler is unreachable, so a change to a handler body alone needs no bump; from then on every
+lifecycle handler or stance change bumps. A handler that adds an emitted or subscribed type changes the declaration and
+always bumps."
 
 ### 3.6 New `KernelError` variants
 
@@ -201,9 +167,7 @@ check_composition:     compares these projected records — so a no-retirer worl
 `LifecycleMarkDeferred`, `RetirementStanceMissing{retiring, system, entity_type}`,
 `RetirementStanceContradictory{system}`, `DissolveEdgeOwnerNotObserving{relation_type, owner, entity_type}`,
 `EdgeSurvivedRetirement{relation_type, owner, entity}`, `StanceStale{system, held, entity}`, `WorldHalted{cause}`,
-`PersistedEdgeSurvivedRetirement{relation_type, entity}`, `RelateToRetired{relation_type, entity}`; under (iii)
-`LifecycleEventOutsideLifecycle{system, event_type}`, `LifecycleEventDeferred`, `LifecycleTypeDeclaredTwice`,
-`LifecycleSubscriptionInvalid{system, event_type}`, `LifecycleActivityChangedWhileRunning{system}`. Removed in C3:
+`PersistedEdgeSurvivedRetirement{relation_type, entity}`, `RelateToRetired{relation_type, entity}`. Removed in C3:
 `EntityNotDestroyed` (renamed `EntityNotRetired` in C1). Persistence: `PersistError::Halted{revision, recovery}`.
 
 ## 4. Commit plan
@@ -213,9 +177,8 @@ check_composition:     compares these projected records — so a no-retirer worl
 - **Scope:** `docs/decisions/ARC-381.md`, `docs/decisions/INDEX.md`, `docs/CORE_CONCEPTS.md` §3 (lifecycle:
   `active, dormant, retired`; retirement via the pipeline), `docs/MODULE_SPEC.md` (declaration builders, stance rule),
   `server/PROTOCOL.md` §5.4 (`actor_not_active`).
-- [ ] write ARC-381 (§9) and the index row (recheck that `ARC-380` is GOV-a's and 381 still free)
-- [ ] add the §3.5 versioning convention to `.structured-coding/standards.md` `review.conventions` (proposal, marked
-  for operator approval in the PR)
+- [ ] write ARC-381 (§9) and the index row (ARC-381 reserved for A-1; ARC-380 is GOV-a's, #706; `scripts/check_decision_ids.py` clean on `0697f5937` — rerun at commit)
+- [ ] add the §3.5 versioning convention to `.structured-coding/standards.md` `review.conventions`
 - [ ] amend the three specs; no Chinese mirror introduces anything
 - **Validation:** `scripts/` markdown link check if present; reviewer reads against §3. **Acceptance:** every rule of
   §3 is stated in a spec, not only here.
@@ -248,20 +211,6 @@ check_composition:     compares these projected records — so a no-retirer worl
   `retirement_stance()` serializes byte-identically to the same System without one, and a save written by one restores
   into the other (stance not in composition equality).
 - **Acceptance:** each refusal names system/type/relation as §3.6; `cargo test -p mineworld-kernel`.
-
-### C2b — kernel: lifecycle-conditional persistence (option iii only)
-- **Scope:** `system.rs` (`LifecycleDeclaration`, `emitting_on_lifecycle`, `subscribing_on_lifecycle`,
-  `lifecycle_version`; `observing_lifecycle` moved into it), `snapshot.rs` (`InstalledSystemRecord.lifecycle`),
-  `world.rs` (`lifecycle_active`, projected `composition`, `check_composition`, L-14 in `enable`/`disable`),
-  `registry.rs` (L-13 install checks), `lifecycle.rs` (subscription check).
-- [ ] sub-declaration + builders; [ ] projection; [ ] equality on projection; [ ] L-13 install/composition checks;
-  [ ] L-14
-- **Validation (kernel/tests/lifecycle_persistence.rs):** a System declaring every lifecycle builder, in a world with no
-  retirer, produces a snapshot and composition byte-identical to the same System without them; a save of that world
-  restores into a build with or without the lifecycle builders; the same System in a world with a retirer writes
-  `lifecycle`; changing `lifecycle_version` refuses an opt-in save by name and does not affect a no-retirer save;
-  enabling a retirer after `run_at` refused; restoring a no-retirer save under a composition with a retirer refused.
-- **Acceptance:** byte-equality assertions on serialized records, `cargo test -p mineworld-kernel`.
 
 ### C3 — kernel: retire, marks, observers, guards, backstop; `destroy_entity` removed
 - **Scope:** `view.rs` (`retire`, `relate` guard), `system.rs` (`Emission::retiring`, `System::lifecycle`,
@@ -309,7 +258,7 @@ check_composition:     compares these projected records — so a no-retirer worl
 - **Validation:** survivor's facts, journal and snapshots byte-equal the control's; `verify` passes; the retired
   Person's old facts still resolve; `reap` again → `AlreadyRetired` path emits a refusal fact of `reaper`'s own; intent
   by the retired → `actor_not_active` on the wire through `server` `wire` result frame test.
-- **AC-A1-1 (A1-a: byte identity, no client change; the b-stage cost is AC-A1-1′ in the review §9 and is not
+- **AC-A1-1 (A1-a: byte identity, no client change; the b-stage cost is AC-A1-1′ in the review §9.2 and is not
   incurred here):** the full suite runs (a kernel change has undecidable reach,
   `ci_impact.py`): every existing test, fixture save (`format-2`, `format-3`, `pre-fe-save`, `pre-n2-market-town`)
   loads and verifies unchanged, `clients/agent/tests/golden` and `cognition/.../tests/golden` unchanged, and no file
@@ -334,10 +283,6 @@ check_composition:     compares these projected records — so a no-retirer worl
 | M-13 | `ties` declares `Unaffected` instead of observing (and its relation is `Keep`, so L-5 passes) | C4: `StanceStale` halts at the first `reap` (B3) |
 | M-14 | a halted world accepts the next input | C3/C3b halt tests |
 | M-15 | `retirement_stance()` serialized into the composition | C2 byte-equality of declarations |
-| M-16 | project `lifecycle` even without a retirer | C2b no-retirer byte-equality |
-| M-17 | a lifecycle-only type emitted from `react` is recorded | C3 test: `ties` emits `untied` from `react` → `LifecycleEventOutsideLifecycle` |
-| M-18 | a lifecycle-only type deferred | C3 deferral test |
-| M-19 | a retirer enabled after the world ran | C2b L-14 test |
 
 ## 6. Failure and edge cases
 
@@ -367,8 +312,8 @@ and check (inert without retirers); C3 behaviour; C4 tests only. No pack gains a
 ## 9. ARC-381 (text to commit in C0)
 
 > **ARC-381 — Entities leave and enter a running world through the pipeline, as lifecycle marks on a declared
-> System's fact.** **Date** 2026-12-06 · **Status** accepted direction (operator 2026-12-06, "嗯好的 我们就按照这些"),
-> implementation per `pr-a1a-retirement.md` once frozen · **Relates to** INV-7, INV-11, INV-12, INV-15, `ARC-25`,
+> System's fact.** **Date** 2026-12-06 · **Status** accepted (operator 2026-12-06: "嗯好的 我们就按照这些";
+> Q-A1-9 option (ii): "我觉得这些可以都按建议"), implementation per `pr-a1a-retirement.md` (frozen 2026-12-06) · **Relates to** INV-7, INV-11, INV-12, INV-15, `ARC-25`,
 > `ARC-26`, `ARC-40`, `ARC-123`, `ARC-128`, `ARC-341`, `ARC-378`, QPL-11, TC-8.
 >
 > **Problem.** No System can retire or create an entity mid-run; `World::destroy_entity` mutated outside the pipeline,
@@ -389,20 +334,23 @@ and check (inert without retirers); C3 behaviour; C4 tests only. No pack gains a
 > intent is `Rejected(ActorNotActive)`. Marks are not projected to clients. Entry uses the same mechanism
 > (`entering(T)`, `Entered` marks; shape fixed now, built in A1-c) and covers Items and Organizations.
 >
-> **Persistence and versioning (option iii, subject to Q-A1-9).** A System's lifecycle-only declarations
-> (`observing_lifecycle`, `emitting_on_lifecycle`, `subscribing_on_lifecycle`, stance, `lifecycle_version`) are
-> persisted and compared only when the composition contains a retirer; lifecycle-only types are emitted only from the
-> lifecycle hook. Lifecycle changes bump `lifecycle_version` once any retirer pack has shipped; plain declaration
-> changes bump `SystemVersion`. Adding a retirer to an existing world is a composition change (a new world).
+> **Persistence and versioning (Q-A1-9 = option (ii), operator 2026-12-06).** `retiring` and `observing_lifecycle`
+> are persisted like every declaration; non-observing stances are code properties, never persisted. A pack bumps
+> `SystemVersion` when its persisted declaration or reachable behaviour changes; a handler body alone needs no bump
+> until the first retirer pack ships, then always; a new emitted or subscribed type always bumps. Adding a retirer to
+> an existing world is a composition change (a new world). Lifecycle-conditional persistence was rejected.
 >
 > **Consequences.** Worlds without a retirer are byte-identical after A1-a. When a pack becomes an observer (A1-b),
-> under (iii) nothing persisted changes in a world without a retirer, and every existing save resumes; under (ii) its
-> persisted declaration changes, existing saves are refused once as drift and baselines re-record
-> (`a1-person-entry-exit.md` §9, Q-A1-9). `World::destroy_entity`
+> its persisted declaration changes; A1-b lands all observers together, so every pre-A1-b save of a world composing
+> them is refused once, by name, as composition drift, and journal and sealed baselines re-record once; facts do not
+> move (`a1-person-entry-exit.md` §9.2). `World::destroy_entity`
 > is removed. Packs gain a
 > stance and handlers in A1-b; a world may install `mortality` exactly when the static check accepts its composition.
 
 ## 10. Open questions (A1-a)
+
+All adopted as recommended for the freeze (coordinator's relay of the operator rulings R-5/R-6, 2026-12-06); listed
+for the red team's check that the frozen text matches.
 
 | ID | Question | Recommendation |
 | --- | --- | --- |
@@ -413,6 +361,5 @@ and check (inert without retirers); C3 behaviour; C4 tests only. No pack gains a
 | Q-A1a-5 | Non-observing stances (`Unaffected`, `Retains`) are one per System, not per type, and are never persisted? | **Yes**: per-type observation is where precision is needed; "unaffected" is a whole-System statement. |
 | Q-A1a-6 | Pack tests build retired records by snapshot restore instead of a test-only kernel API? | **Yes**: no back door into lifecycle survives in the kernel. |
 | Q-A1a-7 | Refuse retire marks at genesis (no authored dead ancestors in A1-a)? | **Yes**; deceased ancestors for kinship are a family-pack question with entry (A1-c). |
-| Q-A1a-10 | Under (iii), `observing_lifecycle` moves into the conditional `LifecycleDeclaration` while `retiring` stays plain (a retirer is its own pack)? | **Yes**: `retiring` defines lifecycle activity, so it must be visible in every composition that has it. |
 | Q-A1a-9 | Halting is a kernel `World` state (re-derived by replay, never persisted) that persistence honours without journaling refused inputs? | **Yes** (B1): it holds for persisted and unpersisted hosts alike. |
 | Q-A1a-8 | Put the C4 world in `tests/acceptance` (subprocess kill/resume via `persistence/tests/support`) rather than extending IC-1's `kill_and_resume.rs`? | **Yes**: IC-1 stays as is; the new scenario is self-contained. |

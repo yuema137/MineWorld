@@ -1,13 +1,16 @@
 # A-1 — Persons entering and leaving a world mid-run: architecture review and recommended design
 
-**Lifecycle:** `AGREED DIRECTION (operator 2026-12-06); kernel PR designs still need their own freeze.`
-This changes the kernel and its public contracts (`mineworld-contracts` `EventEnvelope`, `LifecycleState`,
+**Lifecycle:** `AGREED DIRECTION (operator 2026-12-06)`, with every question ruled (R-5, R-6). The first kernel PR
+design, [`pr-a1a-retirement.md`](pr-a1a-retirement.md), is `DESIGN FROZEN 2026-12-06`; later PR designs (A1-b, A1-r,
+A1-c, A1-d) still need their own freeze. This changes the kernel and its public contracts (`mineworld-contracts` `EventEnvelope`, `LifecycleState`,
 `RelationTypeDeclaration`; `mineworld-kernel` `SystemDeclaration`, `WorldView`, dispatch). No code may be written until
 the relevant PR design (first: [`pr-a1a-retirement.md`](pr-a1a-retirement.md)) carries a `DESIGN FROZEN` header.
 
 **Origin.** Gap A-1 (`overall.md` §5, `docs/plan-research-use`), TC-8 (`theory-coverage.md` rows 55, 69–73), Q-23 of
 `social-framework.md`. **Base:** `origin/main` `b2d2323f1`; branches `mvp0/pr-ad-a-conversation` (#683),
 `mvp0/pr-ad-b-meal` (#682), `docs/plan-social-framework` (#679, GOV-a), `docs/plan-health-mood` (#688) were read too.
+**Revision r5 (2026-12-06, evening):** operator ruling R-6 (Q-A1-9 = option (ii)) recorded; option (iii) moved to
+§9.3 as rejected; the single save break stated precisely; merged `origin/main` `0697f5937`.
 **Revision r4 (2026-12-06):** red-team `_reviews/687-20261206-c.md` (A1–A3) and the coordinator's direction:
 Q-A1-9 restated as option (iii) (lifecycle-conditional persistence, §9) versus option (ii) (batched save break).
 **Revision r3 (2026-12-06):** red-team second review `_reviews/687-20261206-b.md` (B1–B4) folded in: halting faults,
@@ -23,6 +26,7 @@ cross-check (§6.4) folded in; operator ruling R-5 recorded.
 | R-3 | "Population control goes through fertility policy, and the childbearing age can be given as a range." | Requirements on the future family pack (§6.3); nothing in the kernel. |
 | R-4 | "These are all social-simulation requirements … The game can have no death and no birth." | Opt-in per world by composition, inert otherwise (`ARC-378`: shared skeleton, mechanisms chosen per world). |
 | R-5 | "嗯好的 我们就按照这些" ("OK, let's go with these"), after seeing the recommendation and Q-A1-1 … Q-A1-8 | **Option (a) adopted; Q-A1-1 … Q-A1-8 answered as recommended.** The red team's refinement of Q-A1-7 — *static composition check first; the runtime fail-stop is a backstop with a documented recovery* — is accepted by the coordinator within the ruling's intent. No other ruled answer changes. |
+| R-6 | "我觉得这些可以都按建议" ("I think these can all go as recommended"), 2026-12-06 evening, on the coordinator's decision list whose A-1 item was Q-A1-9 with option (ii) recommended; relayed by the coordinator | **Q-A1-9 = option (ii):** persist every declaration as today; A1-b1 and A1-b2 land together, with one documented save break (§9.2). Option (iii) is rejected (§9.3). (This review had recommended (iii); the coordinator's list recommended (ii), and the operator ruled on that list.) |
 
 ---
 
@@ -255,49 +259,55 @@ ARC-128's keyed words only.
 
 ## 9. Acceptance highlights (detailed in each PR design)
 
-**What is persisted: two options for the operator (Q-A1-9).** Red-team finding A1: `InstalledSystemRecord` persists
-the whole `SystemDeclaration`, every `.emitting::<T>()` and `.subscribing_to::<T>()` included, and most observers'
-cleanups state a fact type of their own (`left-world`, `dissolved`, `employment-ended`, …). So "persist only
-`retiring`" does not keep saves: any declaration a cleanup adds changes the composition of every world composing that
-pack.
+### 9.1 What is persisted (Q-A1-9 = option (ii), R-6)
 
-**Option (iii), lifecycle-conditional persistence (designed in `pr-a1a-retirement.md` §3.5).** Everything a System
-declares *only for lifecycle* sits in a separate `LifecycleDeclaration`: `observing_lifecycle(T)`,
-`emitting_on_lifecycle::<E>()` (types emitted **only** from the `lifecycle` hook, kernel-checked),
-`subscribing_on_lifecycle::<E>()`, its stance, and a `lifecycle_version`. A composition is **lifecycle-active** when
-some enabled System declares `retiring` (or, from A1-c, `entering`). Only in a lifecycle-active composition is each
-System's `LifecycleDeclaration` written into its `InstalledSystemRecord` and compared at restore; otherwise it is
-neither written nor compared, and the record is byte-for-byte today's.
+Every declaration a System makes is persisted in its `InstalledSystemRecord` as today: `retiring`,
+`observing_lifecycle`, and every `emitting`/`subscribing_to` a cleanup handler adds. The non-observing stances
+(`Unaffected`, `Retains`) stay **code properties**, never persisted and re-checked at every restore (B2, confirmed by
+the red team), so packs that only declare a stance change no persisted byte. `on_retire` is persisted only when
+`Keep`; no shipped relation type becomes `Keep` in A1-b (`present-in` stays `Dissolve`, J-3).
 
-- **AC-A1-1′ under (iii):** in a world with no retirer, A1-b1 and A1-b2 change **no byte**: no fact, journal row,
-  sealed block, snapshot, fingerprint, summary, sealed key or fixture save, and every existing save resumes. Condition,
-  enforced by review and by the shipped worlds' existing journal goldens: an A1-b handler adds no plain `.emitting`,
-  no plain `.subscribing_to` and no `SystemVersion` bump; everything it needs is declared `_on_lifecycle`.
-- **Adding a retirer to an existing world** makes it lifecycle-active, which is a composition change: resuming an
-  existing save under it is refused by name (`RestoredCompositionDiffers`), exactly as installing any new pack into an
-  existing save is today. Opting in means a new world (new genesis). The kernel also refuses enabling or disabling a
-  retirer after the world has run (`LifecycleActivityChangedWhileRunning`), so one history never switches projection.
-- **Versioning (A2, A3):** a lifecycle handler or stance change bumps the pack's `lifecycle_version` (persisted only
-  when lifecycle-active), never `SystemVersion`; so no-retirer saves keep resuming, and opt-in saves get a named drift.
-  A handler that adds a **plain** emitted or subscribed type changes the base declaration and bumps `SystemVersion`
-  (A3). Until the first retirer pack (`mortality`) ships in any build, lifecycle changes are unreachable and need no
-  bump at all; from then on, every lifecycle change bumps `lifecycle_version` (A2). Both rules go into ARC-381 and,
-  as a proposal, into `.structured-coding/standards.md` review conventions (A1-a C0).
-- **Retirers are their own packs.** A pack that declares `retiring` makes every world composing it lifecycle-active,
-  so "switched off" means "not installed" (as #688 already does with `mortality`).
+- **AC-A1-1 (A1-a):** no shipped System declares any new builder, so every fact, journal row, sealed block, snapshot,
+  fingerprint, summary and `verify` result of every shipped world, and every committed fixture save, is byte-identical;
+  every existing save resumes; no file under `clients/` changes.
 
-**Option (ii), no conditional persistence; batch A1-b1 and A1-b2 into one release.** The kernel persists everything as
-today. AC-A1-1′ under (ii): facts unchanged; the 18 observer packs change their declarations once, so `journal-300s`,
-`sealed-300s`, snapshots and composition-printing summaries of all four shipped worlds re-record once, and every
-existing save of them is refused once as drift (the FE-a/N2 path, fixture refusal tests, `SystemVersion` bumps).
-**And again later**: every future lifecycle handler that adds a type breaks those saves again, retirer or not.
+### 9.2 AC-A1-1′: the single save break, stated exactly
 
-**Honest comparison.** (iii) costs one kernel concept (a conditional sub-declaration), ~4 checks (lifecycle-only
-emission only from the hook, never deferred; lifecycle-only subscription only to lifecycle-only or retirer-owned types;
-no retirer toggling while running; projection equality) and a second builder pair pack authors must choose correctly —
-contained in `system.rs`/`world.rs`/`lifecycle.rs`, with mutations for each. (ii) costs no kernel code but makes the
-operator's rule ("a world without death and birth stays as it is") true for behaviour only, never for saves, and its
-cost recurs with every lifecycle change for worlds that will never retire anyone. **Recommendation: (iii).**
+- **When:** once, at the merge of **A1-b**, which carries the b1 and b2 handler sets together (one PR, or two PRs
+  merged back to back with no release and no fixture save written between them). `main` never holds a composition in
+  which only the b1 packs observe.
+- **Why:** the 18 observer packs — presence, bodies, posture, movement, sleep, needs, schedule, consumption,
+  conversation, relationships, employment, economy, inventory, item-transfer, group-activity, notices, price-survey,
+  attributes — gain `observing_lifecycle(Person)` and their cleanup facts' `emitting` entries, and each bumps its
+  `SystemVersion`. Their persisted declarations change.
+- **Which saves stop loading:** every save written before A1-b of any world composing at least one of those packs —
+  all four shipped worlds (bodies-yard, social-cafe, market-town, lakeside, each composing presence, movement, bodies
+  and conversation), the committed fixture saves `pre-fe-save` and `pre-n2-market-town`, and any user world composing
+  them. Saves written by the A1-b build and later resume normally.
+- **The error they get:** at resume, `PersistError::CompositionDiffers` — "the save's composition differs at position
+  {position}: saved {saved}, running {running}" (`persistence/src/error.rs:49`; the kernel's
+  `RestoredCompositionDiffers` underneath), naming the first differing System. The save is left untouched (the FE-a
+  `C-FE-2` and N2 `N2-I14` path). No migration tool exists or is proposed; the player starts a new world.
+- **What does not move:** facts (`facts-300s`, fact fingerprints) of every world without a retirer stay
+  byte-identical; behaviour of every world without a retirer is unchanged.
+- **What re-records once:** `journal-300s`, `sealed-300s`, snapshots and composition-printing summaries of the four
+  shipped worlds, each with a `reason` line in `scripts/baselines.txt` (AD-a/AD-b precedent). A1-b adds a refusal test
+  on a pre-A1-b fixture save.
+- **Afterwards:** a later lifecycle handler that adds a declaration bumps `SystemVersion` and breaks saves of worlds
+  composing that pack again, as any declaration change does today; that recurring cost is what (ii) accepts.
+- **Versioning (A2, A3 under (ii)):** a pack bumps `SystemVersion` when its persisted declaration or its reachable
+  behaviour changes. Until the first retirer pack ships in any build, a lifecycle handler body is unreachable, so
+  changing only a handler body (no declaration change) needs no bump; from then on, any lifecycle handler or stance
+  change bumps (A2). A handler that adds an emitted or subscribed type is a declaration change and always bumps (A3).
+
+### 9.3 Rejected: option (iii), lifecycle-conditional persistence
+
+Lifecycle-only declarations (`observing_lifecycle`, `emitting_on_lifecycle`, `subscribing_on_lifecycle`, stance,
+`lifecycle_version`) would have been persisted and compared only in a composition with a retirer, with four kernel
+checks (lifecycle-only types emitted only from the hook and never deferred; lifecycle-only subscriptions only to
+lifecycle-only or retirer-owned types; no retirer toggled while running; equality on the projection). It would have kept
+every no-retirer save forever. **Rejected by the operator (R-6)** in favour of (ii): no conditional serialization in the
+kernel, one more concept and builder pair avoided, and a one-time documented break accepted instead.
 
 - **AC-A1-2:** a tiny test world retires a Person, is killed, resumed and verified.
 
@@ -307,8 +317,7 @@ cost recurs with every lifecycle change for worlds that will never retire anyone
 | --- | --- | --- |
 | A1-0 | this review + ARC-381 + `CORE_CONCEPTS` §3/`MODULE_SPEC` text | — |
 | A1-a | kernel and contracts for retirement; entry mark's shape fixed | **death in a tiny test world** whose packs are all observers or unaffected (its own fixture) |
-| A1-b1 | presence, bodies, posture, movement, sleep, needs, schedule, consumption; persona/naming/appearance declare `retains`, world-level packs `unaffected`; server seat close + roster; cognition archive | death in a world composed of only those packs |
-| A1-b2 | conversation, relationships, employment, economy, inventory/item-transfer, group-activity, notices, price-survey, attributes | **death in Market Town** |
+| A1-b (b1 + b2, landed together; the single save break, §9.2) | b1: presence, bodies, posture, movement, sleep, needs, schedule, consumption; persona/naming/appearance `Retains`, world-level packs `Unaffected`; server seat close + roster; cognition archive. b2: conversation, relationships, employment, economy, inventory/item-transfer, group-activity, notices, price-survey, attributes | **death in Market Town** |
 | A1-r | `mineworld save fork --before <revision>` recovery path | operator recovery for the backstop |
 | A1-c | entry: `enter`, attributes entrant sampling/inheritance, roster rule, cognition lazy section | births |
 | A1-d | clients: tolerance tests; 3D depictions for opt-in worlds | game-stack polish |
@@ -317,19 +326,21 @@ cost recurs with every lifecycle change for worlds that will never retire anyone
 composition check (§4.7) refuses any world in which `mortality` (`retiring({Person})`) is enabled while some enabled
 System has no stance on `Person` or owns a `Dissolve` edge over Persons without observing. The minimal handler set of
 a world is therefore exactly *its own enabled Systems*, each declaring `observing_lifecycle(Person)` or
-a `retirement_stance()`. For Market Town that set spans A1-b1 and A1-b2, so `mortality` there needs
-**A1-a + A1-b1 + A1-b2**; before that it runs in the A1-a test world or a world of b1 packs only, and Market Town keeps
+a `retirement_stance()`. For Market Town that set spans b1 and b2, so `mortality` there needs
+**A1-a + A1-b**; before that it runs in the A1-a test world only, and Market Town keeps
 #688's interim "out of play" grade.
 
 ## 11. Decision records
 
-**ARC-381** (`ARC-380` is reserved for GOV-a by #679; recheck at merge): entity entry and exit as lifecycle marks;
+**ARC-381** (reserved for A-1; `ARC-380` is GOV-a's, #706; `scripts/check_decision_ids.py` clean on `0697f5937`): entity entry and exit as lifecycle marks;
 text in `pr-a1a-retirement.md` §9. Later: ARC-128 extension (entrants); server record for `PersonRetired` and the
 dynamic roster.
 
 ## 12. Questions
 
-Status: whether the answer changed since R-5 ("按照这些", 2026-12-06).
+Ruled: Q-A1-1 … Q-A1-8 by R-5 ("嗯好的 我们就按照这些"); Q-A1-9 (and Q-A1-14, the versioning rule that follows from it) by
+R-6. Q-A1-10 … Q-A1-13 stand as recommended and are adopted for the A1-a freeze on the coordinator's relay; whether
+each was on the operator's R-6 list is for the coordinator to confirm. Status: whether the answer changed since R-5.
 
 | ID | Question | Answer | Changed since R-5? |
 | --- | --- | --- | --- |
@@ -341,9 +352,9 @@ Status: whether the answer changed since R-5 ("按照这些", 2026-12-06).
 | Q-A1-6 | Accept monotonic registry growth? | **Ruled yes**; measure in A1-c. | no |
 | Q-A1-7 | Missed cleanup handling | **Ruled, refined:** static composition check first; runtime backstops (`EdgeSurvivedRetirement`, `StanceStale`) **halt the world**, recovered by `save fork --before`. | refined (red team; halting added in r3 within the ruling's intent) |
 | Q-A1-8 | Reject intents of any non-`Active` actor, `Dormant` included? | **Ruled yes**, as `Rejection::ActorNotActive`. | no (variant named) |
-| Q-A1-9 | **Needs an explicit operator answer.** How are lifecycle declarations persisted? **(iii)** lifecycle-only declarations (`observing_lifecycle`, `emitting_on_lifecycle`, `subscribing_on_lifecycle`, stance, `lifecycle_version`) are persisted and compared only in a composition with a retirer: worlds without death or birth keep every byte and every save, forever; opt-in worlds get named drift; cost: a contained kernel mechanism. **(ii)** persist everything; batch A1-b1+b2: one save break for all four shipped worlds now, and again whenever a lifecycle handler adds a type; no kernel cost. | **Recommend (iii)**: it is the only option under which "a world without death and birth stays as it is" holds for saves, and its cost is one-time and kernel-contained while (ii)'s recurs. | **changed** (r3's "persist retiring/observing" withdrawn after red-team A1) |
-| Q-A1-10 | Add `mineworld save fork --before <revision>` (A1-r) before any opt-in world ships? | **Recommend yes**; it never edits the original save. | new |
-| Q-A1-11 | Conversation with a retired partner ends at once (`conversation-ended`) rather than timing out? | **Recommend end at once.** | new |
+| Q-A1-9 | How are lifecycle declarations persisted? | **Ruled (ii)** (R-6): persist everything; A1-b1 and A1-b2 land together; one documented save break (§9.2). (iii) rejected (§9.3). | **changed**: ruled after r4, against this review's (iii) recommendation, on the coordinator's list recommending (ii) |
+| Q-A1-10 | Add `mineworld save fork --before <revision>` (A1-r) before any opt-in world ships? | **Recommend yes**; it never edits the original save. | new; adopted as recommended |
+| Q-A1-11 | Conversation with a retired partner ends at once (`conversation-ended`) rather than timing out? | **Recommend end at once.** | new; adopted as recommended (A1-b) |
 | Q-A1-12 | Remains: presence removes the retired Person from every Place; perceivable remains are a later deathcare pack's own entity? | **Settled jointly with #688 (J-3)**; FR-1. | new, settled |
-| Q-A1-14 | Versioning: lifecycle changes bump a `lifecycle_version` (from the first shipped retirer on), plain declaration changes bump `SystemVersion` (A2, A3)? | **Recommend yes** (under (iii); under (ii) both bump `SystemVersion`). | new |
-| Q-A1-13 | Two non-persisted stances, `unaffected` (no state about the entity) and `retains` (per-entity state kept as history, no Process), both checked by `StanceStale`? | **Recommend yes** (B3; persona, naming, appearance retain). | new |
+| Q-A1-14 | Versioning rule | **Ruled with (ii):** bump `SystemVersion` on any persisted-declaration or reachable-behaviour change; a handler-body-only change needs no bump until the first retirer pack ships, then always (A2); a new emitted/subscribed type always bumps (A3). No `lifecycle_version`. | changed (follows Q-A1-9) |
+| Q-A1-13 | Two non-persisted stances, `unaffected` (no state about the entity) and `retains` (per-entity state kept as history, no Process), both checked by `StanceStale`? | **Recommend yes** (B3; persona, naming, appearance retain); stances stay non-persisted under (ii). | new; adopted as recommended |
