@@ -159,30 +159,49 @@ fn yard_with_a_pocket() -> PlaceShape {
 
 fn pocket_plan(alice: (i32, i32), doorways: Vec<(Side, Side)>) -> Plan {
     Plan {
-        places: vec![("yard", Some(yard_with_a_pocket())), ("street", None)],
+        places: vec![
+            ("yard", Some(yard_with_a_pocket())),
+            ("street", None),
+            ("lane", None),
+        ],
         people: vec![("alice", "yard", Some(alice))],
         passages: doorways,
         ..Plan::default()
     }
 }
 
-/// F-Ni-3's closure at load: an authored person, or a doorway point, inside a pocket no route leads
-/// out of is refused by name, `bodies-sealed-in`; the same person in the open part loads.
+/// F-Ni-3's closure at load: a person authored where no route leads to any doorway of the place is
+/// refused by name, `bodies-sealed-in` — alice in the pocket, whose only door is in the open part.
 #[test]
-fn a_person_or_a_doorway_sealed_in_a_pocket_is_refused() {
+fn a_person_in_a_part_with_no_door_is_refused() {
     let south = (("yard", (3_000, 400)), ("street", (0, 0)));
     let (code, detail) = refused(&pocket_plan((3_000, 3_200), vec![south]));
     assert_eq!(code, "bodies-sealed-in");
-    assert_names(
-        &detail,
-        &["alice", "(3000, 3200)", "yard", "street", "(3000, 400)"],
-    );
-
-    let north = (("yard", (3_000, 3_400)), ("street", (5_000, 0)));
-    let (code, detail) = refused(&pocket_plan((3_000, 1_200), vec![south, north]));
-    assert_eq!(code, "bodies-sealed-in");
-    assert_names(&detail, &["the doorway to street", "(3000, 3400)"]);
-
+    assert_names(&detail, &["alice", "(3000, 3200)", "yard", "doorway"]);
     Yard::try_new(&pocket_plan((3_000, 1_200), vec![south]))
-        .expect("alice in the open part, one doorway: loads");
+        .expect("alice in the open part, by the door: loads");
+}
+
+/// A framework world may split a place into parts, each with its own door (a back room, the space
+/// behind a counter): the yard's open south part and its north pocket, a door in each. It loads with
+/// alice in either part — each can walk out through its own door — though no route joins the two.
+#[test]
+fn a_place_in_two_parts_each_with_a_door_loads() {
+    let south = (("yard", (3_000, 400)), ("street", (0, 0)));
+    let north = (("yard", (3_000, 3_400)), ("lane", (0, 0)));
+    for alice in [(3_000, 3_200), (3_000, 1_200)] {
+        Yard::try_new(&pocket_plan(alice, vec![south, north]))
+            .unwrap_or_else(|error| panic!("alice at {alice:?}, a door in each part: {error:?}"));
+    }
+}
+
+/// A doorway point where no route can start — in the 541 mm slot, which a body fits and the route
+/// planner's margin does not — is refused by name: whoever arrives there could not walk on.
+#[test]
+fn a_doorway_where_no_route_starts_is_refused() {
+    let south = (("yard", (3_000, 400)), ("street", (0, 0)));
+    let slot = (("yard", (730, 2_200)), ("lane", (0, 0)));
+    let (code, detail) = refused(&pocket_plan((3_000, 1_200), vec![south, slot]));
+    assert_eq!(code, "bodies-sealed-in");
+    assert_names(&detail, &["the doorway to lane", "(730, 2200)", "yard"]);
 }
