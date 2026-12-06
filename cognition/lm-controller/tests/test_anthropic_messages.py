@@ -305,6 +305,7 @@ def test_the_anthropic_kind_loads_with_temperature_omitted_and_refuses_foreign_o
         ('preset = "openai"\n', "preset"),
         ('structured_output = "json_object"\n', "structured_output"),
         ('reasoning = "low"\n', "reasoning"),
+        ('output_limit = "max_completion_tokens"\n', "output_limit"),
     ):
         with pytest.raises(ConfigError) as refused:
             load(_write(tmp_path, base + extra))
