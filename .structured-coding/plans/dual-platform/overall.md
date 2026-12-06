@@ -1,7 +1,9 @@
 # Overall — Dual platform: one shared skeleton, two product stacks
 
 **Effort ID:** `dual-platform`
-**Lifecycle:** `DRAFT — AWAITING OPERATOR AGREEMENT`. Overall planning only; authorizes no step, PR or code.
+**Lifecycle:** `DRAFT — AWAITING OPERATOR AGREEMENT`, except **DP-1 and DP-2, approved for before the
+MVP trial (operator, 2026-12-06; §0.1)**. Otherwise overall planning only; it authorizes no other step, PR
+or code.
 **Audit base:** `origin/main @ 963f0ae5` (2026-12-05). Every number below was measured there with
 `git ls-files`, `wc -l`, `stat`, `cargo metadata`/`cargo tree` and `scripts/ci_impact.py`; nothing was built.
 **Author:** delegated Claude subagent for the primary coordinator, worktree
@@ -34,6 +36,12 @@
    stack depends on the other; the skeleton depends on neither.
 5. Five small steps (§5). DP-1 (docs) and DP-2 (a `fast` job CI fix) can land before the MVP trial;
    the rest wait for the trial or fold into RL1b.
+
+### 0.1 Operator rulings
+
+| Date | Ruling (relayed by the primary coordinator) | Effect |
+| --- | --- | --- |
+| 2026-12-06 | **Q-DP-7 = yes**: do DP-1 and DP-2 before the MVP trial. Q-DP-1 … Q-DP-6 stay open until after the trial. | DP-1 is delivered in this PR (#671): `docs/decisions/ARC-378.md`, the `ARCHITECTURE.md` §14 note, `docs/HEADLESS_INSTALL.md` and the README sections (§8). DP-2 goes to the CI lane as its own PR. |
 
 ## 1. Operator direction (2026-12-05, translated) and scope
 
@@ -185,10 +193,12 @@ RL1b the cone shrinks to `crates packs/{systems,cognition,worlds,entities} sdk t
 ## 5. Steps (ordered, each independently valuable)
 
 **DP-1 — Record the boundary (docs only). Pre-trial: yes (cheap, no risk).**
-A decision record `ARC-…` "Shared skeleton, two product stacks": §3's invariants, the stack table and
-the stack map; a dated note in `ARCHITECTURE.md` §14; a one-paragraph "headless only" install
-recipe (sparse cone, `GIT_LFS_SKIP_SMUDGE=1`, no Godot) in the guide, tested by the guide runner only
-after DP-3 proves it. Coordinates with research-use RU-0's `VISION.md` amendment; does not repeat it.
+A decision record, `ARC-378` "One shared skeleton, two product stacks", holding §3's invariants and
+stack sets. A dated note in `ARCHITECTURE.md` §14. A headless-only install specification,
+`docs/HEADLESS_INSTALL.md`: a sparse partial clone, no Godot and no LFS. Short README and README.zh-CN
+sections link to it. The guide is not changed: its pages run in CI, and the cone gets a CI proof only
+with DP-3. The record coordinates with research-use RU-0's `VISION.md` amendment and does not repeat
+it. **Status: delivered in #671 (§8).**
 
 **DP-2 — `fast` stops installing Godot unless GDScript can have changed. Pre-trial: yes (CI-only,
 low risk).** `fast`'s Godot install, `ci_gdparse.py` and the probe regression run only when a
