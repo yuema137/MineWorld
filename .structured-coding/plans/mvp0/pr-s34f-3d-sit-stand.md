@@ -462,9 +462,10 @@ the world's bench; the park outside the ruling) and Validation (tool tests PASS;
 sit_point_depictions` PASS, session 4). C7 Implementation (items 1-5, item 4 headless) and Validation (items 1-5 PASS on
 three worlds and the variant at 60 and 240 frames/s; X-34f-2, X-S34-6, X-S34-7 red on `b7a00835`'s code, §15 session 14).
 **Ticked later (2026-12-06), red team `_reviews/608-20261206-final.md`:** C1 Review (PASS-WITH-NITS), C2 Review
-(PASS-WITH-NITS; `Posture.seated()` deleted), C5 Review (PASS), C6 Review (PASS). **Left unticked, pending the red team's R1/R2 re-check:** C4 Review (red team R1: a figure leaving while rising;
-fixed in session 14, `leave_rising_check.gd`); C7 Review (red team R2: G-13 typed in code; now read from
-`sit_joint_ranges.json` `seat_contact`, session 14).
+(PASS-WITH-NITS; `Posture.seated()` deleted), C5 Review (PASS), C6 Review (PASS). **Ticked after the red team's R1/R2 re-check of `90f6ef6d` (PASS-WITH-NITS, both notes folded in):** C4 Review
+(R1: a figure leaving while rising stands first; `leave_rising_check.gd` with the handover jump) and C7 Review (R2:
+G-13 from `sit_joint_ranges.json` `seat_contact`). No C0-C7 Review item is left unticked; C9's Review (docs) stays
+self-reviewed, independent review pending.
 
 ### C0 — Design (this file), docs only
 - [x] Implementation: this file. **Ticked 2026-12-06 (session 14) from the ledger:** the frozen design (Lifecycle: FROZEN 2026-10-27).
@@ -511,7 +512,7 @@ fixed in session 14, `leave_rising_check.gd`); C7 Review (red team R2: G-13 type
 - [x] Validation: the scripted run on Social Café and on Lakeside logs walk, turn, `sit_down`, `stand_up` per AC-34f-1. **Session 8: PASS on both** (`26d82bb0`: the runtime measure fixed to the gate's surroundings, `seat_measure_check` added; §15 session 8). `ci_gdparse` PASS only; the scripted run (`--sit`) does not exist yet: NOT RUN. Session 4: `--street --watch=300` with the server's `--town`: no person sat in 300 s, so watching cannot show AC-34f-1; a sitter is needed (§15 session 4). Session 5: `client_3d_sit_observer.rs` (2D sitter through the server, 3D observer): **Social Café `table-2.2` PASS** (SIT_DOWN, SAT, STAND_UP, STOOD in order; found and fixed a stand-during-measurement race); Lakeside: NOT RUN. Session 6: **Lakeside `pier-bench.2` PASS** (the sitter walks in from the cottages; SIT_DOWN, SAT, STAND_UP, STOOD in order, one `sat-down`, one `stood-up`). **AC-34f-1: PASS on both worlds.** Session 7: `table-2.2` is cut (D-s6-2), so the Social Café scene moved to the street
 bench: **FAIL** (the sitter drawn `CUT` by a runtime hip-flexion measure of 138.7° that the probe and C3 do not see;
 defect recorded, §15 session 7); Lakeside re-run **PASS**.
-- [ ] Review: `_process` still skips seated figures; `_leave` unseats; no position reaches the server. Self-review: `_process` skips seated figures except the `approach` walk; `_leave` calls `unseat` (a seated figure leaving starts `StandUp` and is then dropped — its `seat_settled` finds no node and clears the entry); positions are drawing only. Open: a figure leaving while rising keeps playing the clip as it walks; to settle in C4's scripted run.
+- [x] Review: `_process` still skips seated figures; `_leave` unseats; no position reaches the server. **Ticked 2026-12-06: red team re-check of `90f6ef6d` (`_reviews/608-20261206-final.md`), R1 PASS: a leaving figure stands, then walks; the open point below is fixed.** Self-review: `_process` skips seated figures except the `approach` walk; `_leave` calls `unseat` (a seated figure leaving starts `StandUp` and is then dropped — its `seat_settled` finds no node and clears the entry); positions are drawing only. Open: a figure leaving while rising keeps playing the clip as it walks; to settle in C4's scripted run.
 
 ### C5 — The player
 - **Files:** `slice/slice_link.gd`, `slice/seating.gd`, `slice/intents.gd` (only if the chain needs a send helper), `player.gd`, `correction.gd` (suspension while seated), the HUD catalog files.
@@ -573,7 +574,7 @@ defect recorded, §15 session 7); Lakeside re-run **PASS**.
   on drawn frames / 27 unmeasured (another lane's window beside it): a new class, lower legs into a standard's leg
   at the end of `StandUp` (alba-ferreira up to 21.4 mm), and hugo-marchetti's front edge (5.1-8.7 mm). Items 1-3, 5:
   see §15 session 12. Item 4 not in CI; X-34f-2 NOT RUN (both conditional on item 4 passing).
-- [ ] Review: no bound set in code; `SKIP` and `cut` never counted as passes.
+- [x] Review: no bound set in code; `SKIP` and `cut` never counted as passes. **Ticked 2026-12-06: red team re-check of `90f6ef6d` (`_reviews/608-20261206-final.md`), R2 PASS: G-13 read from one source; `pose_sheet.gd`'s existing constant pinned by a test.**
 
 ### C8 — AC-S34-8 evidence
 - **Files:** `clients/protocol/evidence/request-3d-sit.json` and its transcript.
@@ -3046,11 +3047,24 @@ at its cause.** Owner: Claude (Opus 5.5), resuming on `f8d76047`. Logs and scrip
     and `--self-test` (53) PASS; the depiction tool's output on Market Town is unchanged and its tests PASS.
   - [x] **The sit records re-written on the final code** (`s14/r2c/`; `cast.py sit-gates --zones --write`, through the
     slot, `uv run`): 22 bodies **PASS, 19 / 25 / 0**; against the recorded run (`/opt/homebrew/bin/python3.12
-    compare_sit.py`): **0 cut/set changes**, largest recorded-extreme change 3.5 mm (wes-calloway, `SitDown.xfade` leg
+    compare_sit.py`): **0 cut/set changes**, largest change of a four-value recorded extreme 3.5 mm (wes-calloway,
+    `SitDown.xfade` leg
     zone; the standing drift now per tick). **Every body's `ground` and `stand_gates` blocks byte-identical** before and
     after (`blocks_snapshot.py`, 22 bodies). check_cast PASS, `--self-test` PASS (53). The street art re-exported from
     the re-recorded zones (the back's setback 0.0837 → 0.0839 m). (A first `--write` crashed in the record path,
     `failures()` missing the new `seat_mm` argument; fixed, then this run.)
+  - [x] **The zones, stated in full (red team re-check, note 2):** the 3.5 mm above covers the four-value extremes
+    only. The per-band zone values (`*_bins`) moved up to **28.2 mm** (nils-aaltonen, `SitDown.xfade`,
+    `leg_front_bins` band −10), and the furniture built from the zones moved **0.2 mm** (the street bench's back
+    setback 0.0837 → 0.0839 m). A band keeps the nearest vertex inside a fixed 5 cm slice of height or depth, so a
+    vertex that moves a millimetre across a band's edge changes which band's value it sets, by up to the band's
+    width: the value jumps, the pose does not.
+  - [x] **Note 1 (red team re-check): the R1 check now covers the stand offset.** `leave_rising_check.gd` records the
+    drawn pelvis at every skeleton update and fails when it moves more than G-13's band (`JointAngles.seat_contact_m`,
+    20 mm) between the last sitting and the first standing frame: **PASS** at 60 (0.0001 m) and 240 (0.0000 m); with
+    `_on_settled`'s going-node fallback removed (`mut_offset.py`, restored after, `git diff` clean) it **FAILS**,
+    "the pelvis jumped 0.468 m between the last sitting and the first standing frame (bound 0.020 m)" (`s14/n1/`).
+    gdparse PASS (164).
   - [x] **Issue #704** (S36): `uv run --locked python tools/character_pipeline/cast.py ground --out <dir>` (no
     `--write`) differs from the recorded CC-9/CC-10 blocks in 2052 places besides the hash, every body's `arms` empty.
   - [x] **Clip matrix @240 on this working tree** (R1, R2's reading of `seat.contact` = 20 mm): Social Café, Market

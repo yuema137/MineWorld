@@ -9,7 +9,9 @@ extends SceneTree
 ## `SliceFigures.seat` on a 0.45 m seat with a slide, one bound door 1.8 m ahead (within `SliceFigures.DOOR_WALK`). When
 ## it sits, the observation drops it: `unseat`, then `_leave`, as one observation that stands and loses the person
 ## does. Every frame after: while the body is still sitting (its getting-up clip playing) the node must not move;
-## once it has stood, the node is moved by the stand's offset (`_on_settled`) and walks into the door. Prints
+## once it has stood, the node is moved by the stand's offset (`_on_settled`), so the drawn pelvis does not jump between
+## the last sitting and the first standing frame (within G-13's band, `JointAngles.seat_contact_m`), and walks into
+## the door. Prints
 ## `[FAIL] ...` per breach and `leave_rising_check: PASS` only when none. On the defect (the door walk during the clip)
 ## the node moved 2.2 m while the body sat and was freed before it stood.
 
@@ -86,6 +88,16 @@ func _run() -> void:
 	var moved_sitting := 0.0
 	var sitting_frames := 0
 	var walked := false
+	# the drawn pelvis at every skeleton update (after every modifier), with whether the body was still sitting: the
+	# handover from the getting-up clip to the walk must not move it (red team re-check, note 1: the stand's offset
+	# applied to the going node; without it the body jumps back to its node, about 0.5 m)
+	var sk := n.body.skeleton
+	var hips := sk.find_bone("Hips")
+	var drawn: Array = []   # [sitting, world position]
+	var on_update := func() -> void:
+		if is_instance_valid(n):
+			drawn.append([n.body.is_sitting(), sk.global_transform * sk.get_bone_global_pose(hips).origin])
+	sk.skeleton_updated.connect(on_update)
 	for f in 1200:
 		await process_frame
 		if not is_instance_valid(n):
@@ -95,8 +107,23 @@ func _run() -> void:
 		if n.body.is_sitting():
 			sitting_frames += 1
 			moved_sitting = maxf(moved_sitting, moved)
-	print("LEAVE_RISING sitting %d frames, node moved %.4f m while sitting, stood %s, walked into the door %s" % [
-		sitting_frames, moved_sitting, stood[0], walked])
+	# the handover: the last update drawn sitting and the first drawn standing
+	var jump := -1.0
+	for k in range(1, drawn.size()):
+		if drawn[k - 1][0] and not drawn[k][0]:
+			var a: Vector3 = drawn[k - 1][1]
+			var b: Vector3 = drawn[k][1]
+			jump = Vector2(b.x - a.x, b.z - a.z).length()
+			break
+	print("LEAVE_RISING sitting %d frames, node moved %.4f m while sitting, stood %s, walked into the door %s, pelvis moved %.4f m at the handover" % [
+		sitting_frames, moved_sitting, stood[0], walked, jump])
+	# within the gate's G-13 band (`sit_joint_ranges.json` seat_contact): a frame of the clip's own end, not a jump
+	var band := JointAngles.seat_contact_m()
+	if jump < 0.0:
+		_fail("no frame drawn standing after the getting-up clip")
+	elif band <= 0.0 or jump > band:
+		_fail("the pelvis jumped %.3f m between the last sitting and the first standing frame (bound %.3f m)" % [jump,
+			band])
 	if sitting_frames == 0:
 		_fail("the body was never seen getting up (no frame sitting after the leave)")
 	if moved_sitting > STILL_M:
