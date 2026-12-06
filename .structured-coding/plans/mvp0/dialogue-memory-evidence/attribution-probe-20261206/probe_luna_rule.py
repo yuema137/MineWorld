@@ -3,6 +3,9 @@ from its logged decision input with the current prompt (the clarified rule), sen
 preset, validate each answer as the seat would, and print the resolved recalls and token usage. The key comes from
 OPENAI_API_KEY in the environment and is never printed. Every exchange is appended to <out>.jsonl.
 
+Ran at 08fb3d294, whose prompt carried the §11.29 sentence. #718 removed that sentence, so on a later head the
+script's own assertion that the rule is in the prompt fails: it is kept as the record of what was run.
+
     python -I probe_luna_rule.py <alice.decisions.jsonl> <n> <out.jsonl>
 """
 

@@ -2149,7 +2149,9 @@ was one of the following.
 
 ### 11.27 Follow-up PR after #565 (red team `_reviews/565-20261205.md`, PASS; LOW and MEDIUM-LOW items)
 
-Branch `mvp0/pr-dialogue-b-followup`, opened after #565 lands. No production behaviour changes beyond one docstring.
+Branch `mvp0/pr-dialogue-b-followup` (#718), opened after #565 landed. No production behaviour changes beyond one
+docstring (`OpenAICompatibleBackend.requests_sent`, item 4). The §11.29 prompt sentence was tried on this branch
+and removed before review completed (§11.29, disposition): #718 ships no prompt change.
 1. **The no-trace fallback is pinned (LOW).** Removing it had passed the whole non-real cognition suite. It is now
    covered by `test_an_answered_request_is_counted_once_traced_or_not`: three answered calls through httpx2's mock
    transport count 3.
@@ -2254,13 +2256,21 @@ harbour, not the theatre. Same locker code."*, which resolves to #340 only. The 
 the clarified rule, luna still treats "Same locker code" as stating the code.
 
 **Stopped, as instructed** (no second wording without telling the coordinator; no full gate run, since the cheap
-check already predicts an (e) FAIL on luna). The clarified rule stays on the branch, uncertified, pending a decision.
+check already predicts an (e) FAIL on luna). The clarified rule stayed on the branch, uncertified, pending a decision
+(removed since; see the disposition below).
 Options for the coordinator:
 1. A second wording that names the case directly, e.g. *"…a line that says 'same code' or 'as before' does not state
    the code; quote the line that gives it."* Prompt only; cheap-check it the same way.
 2. Ask for one recall per fact in the answer's schema. That is a contract change: a `recalls` item per stated fact.
 3. Fall back to Qwen-only certification for #565 as it stands, with luna recorded as failing (e) on attribution
    alone: (a)–(d) and (f) pass, and the facts are correct.
+
+**Disposition (coordinator ruling on #718's review, 2026-12-06): not shipped.** The sentence is removed from
+`controller/prompt.py` and from both prompt goldens in #718; `main`'s production prompt stays the one gate 9 certified
+on Qwen. Reasons: the cheap check failed on luna (4/4 unchanged); gate 9 certified Qwen without the sentence; and no
+Qwen run on the pre-§11.29 prompt exists to show the sentence is harmless (§11.30's A0 arm already contains it). The
+evidence above and in `attribution-probe-20261206/` stays as the record of what was tried. Shipping the sentence
+would need a free Qwen gate run with it, recorded as PASS, in a separate PR. B2 rewrites the recall rule anyway.
 
 ### 11.30 Attribution: wording (A) against structure (B), cheap probes only (coordinator, 2026-12-06)
 
@@ -2297,31 +2307,17 @@ the value check refused it ("9106 not in #340"). **The check catches exactly the
 Spend: luna A US$0.00205, B US$0.00475, total **US$0.0068**. The luna running total is US$0.5318.
 
 **Reading.**
-- *A* fixes luna but not Qwen on this memory. It is not a regression for Qwen, whose A0 baseline also fails here
-  (Qwen passed gate 9 on its own run's memory). Wording remains model-specific.
+- *A* fixes luna but not Qwen on this memory. Wording remains model-specific. (Corrected after #718's review: an
+  earlier reading called A "not a regression for Qwen" because the A0 baseline also fails here. A0 already contains
+  the §11.29 sentence, so neither arm is the pre-§11.29 prompt and that claim is unsupported. Qwen passed gate 9 on
+  its own run's memory, without the sentence.)
 - *B* makes the attribution check mechanical and independent of the model. luna passes on the first try; Qwen passes
   after one re-ask, which a model-independent rule can rely on, since the reason names the failure.
 
 **Recommendation: B**, with one consequence the operator must rule on: Qwen needs the re-ask, and §6 fixes
 `max_calls = 1`.
 
-**What B changes:**
-- *Cognition answer schema:*
-  - `RECALL_SCHEMA` becomes `{"fact": string, "quote": string}`, both required.
-  - `validate` adds the value check: every digit-bearing token of `fact` must appear verbatim in the resolved, or
-    traced, source line. On failure, a new content reason (`unsupported_fact`), re-asked under the content retry
-    layer, or the fact is dropped when no call is left.
-  - `Quoted` records `fact` and a `value_missing` outcome.
-- *Prompt and goldens:* the recall rule and the example change. That touches `social_choice.schema.json`,
-  `fill_choice.schema.json`, `prompt_request.json` and `prompt_request_attributes.json`.
-- *Cassette format:* none. Cassettes store request and answer verbatim. But the committed scripted recordings
-  (Milestone D, price clerk) and their decision logs are re-recorded with the scripted stubs answering `fact` +
-  `quote`, with no model.
-- *Gate:* `max_calls` 1 → 2 for content re-asks only, inside the unchanged `CALL_CAP` 8 and ledger 7 per hour.
-  - Budget: gate 9 used 8 calls including 2 in-flight preemptions. With re-asks the cap can bind, and the loud budget
-    rule then fails the gate rather than hiding it.
-  - The alternative, dropping unsupported facts without a re-ask, leaves Qwen's turn 7 with no recalls, so (e) would
-    fail.
-- *Rubric:* unchanged. (e) stays "both source lines are shown and cited by valid recalls". B only makes "valid"
-  stricter: a recall must actually contain the value it supports.
-- *#565:* unchanged. B lands on the follow-up branch with its own gates on both models.
+**What B changes** is specified in its own design, `pr-dialogue-b2-fact-recalls.md` (DRAFT, not approved; operator
+questions Q1 and Q2 pending). That document is the authority; this section does not repeat it. #565 is unchanged.
+B2 gets its own branch, named when its design is frozen, with its own gates on both models; it does not land on
+the follow-up branch (#718).

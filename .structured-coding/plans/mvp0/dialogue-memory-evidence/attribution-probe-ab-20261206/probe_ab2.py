@@ -2,12 +2,18 @@
 recorded turn-7 decision input of a gate. Prototype only: nothing here is wired into the controller.
 
 A: the clarified prompt plus one more sentence; the shipped `{"quote"}` schema; resolution as the seat does it.
-B: the answer's `recalls` become `{"fact", "quote"}` items, one per stated fact; the controller-side check resolves the
-   quote to one shown citable line (direct or traced) and requires the fact's value in that line: every token with a
-   digit verbatim, and every other word of four letters or more. A failed check is re-asked once (one more call, as
-   the existing content re-ask would), with the reason.
+B: the answer's `recalls` become `{"fact", "quote"}` items, one per stated fact; the check resolves the quote to one
+   shown citable line (direct or traced) and requires every token with a digit verbatim in that line. A failed check
+   is re-asked once (one more call, as the existing content re-ask would), with the reason.
 
-    python -I probe_ab.py <luna|qwen> <A|B> <n> <alice.decisions.jsonl> <out.jsonl>
+KNOWN DEFECT, kept as run: this script's checker also demands every other word of four letters or more. That is not
+the specified rule, and it rejected luna's correct first answers on a pronoun ("your" vs "my"). `recheck_b.py`
+re-scores the recorded B answers offline with the rule as specified; §11.30 reports those scores.
+
+A depends on the prompt at the head it ran on (08fb3d294, carrying the §11.29 sentence, removed since by #718): run
+on a later head, A measures a different prompt.
+
+    python -I probe_ab2.py <luna|qwen> <A|B> <n> <alice.decisions.jsonl> <out.jsonl>
 The key (luna) comes from OPENAI_API_KEY in the environment and is never printed. Every exchange is appended to
 <out.jsonl> with its usage.
 """

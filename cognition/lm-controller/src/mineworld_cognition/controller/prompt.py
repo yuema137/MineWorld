@@ -196,8 +196,6 @@ def _system(
             " lines in recalls.",
             'When you say what someone told you, quote the lines under "What <that person> and I said to each'
             ' other before" that hold those facts, not the words they just said to you.',
-            "For each fact you state, quote the line that states it in full — for a code or a number, the line"
-            " where it is written out — not a later line that only refers back to it.",
             'Lines where "I said" something, or did something, are your own: they are there to remind you, never'
             " quote them in recalls.",
         ]

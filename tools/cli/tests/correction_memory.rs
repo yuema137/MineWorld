@@ -41,7 +41,8 @@
 //! `qwen3.5-4b-q4km-gate.Modelfile`, §11.14 and §11.15);
 //! `MINEWORLD_CORRECTION_GATE_PRESET=openai` with `MINEWORLD_CORRECTION_GATE_MODEL=gpt-5.6-luna` runs the gate
 //! against the hosted model through the `openai` provider preset (its key from `OPENAI_API_KEY` in the
-//! environment; operator ruling 2026-12-06: the gate must pass on both models, §11.28);
+//! environment; operator ruling 2026-12-06: the gate must pass on both models, §11.28). A preset brings its own
+//! endpoint, so setting `MINEWORLD_CORRECTION_GATE_BASE_URL` beside it is refused;
 //! `MINEWORLD_CORRECTION_GATE_DRY=1` runs the same harness, gate
 //! configuration and evidence with the scripted model instead (no warm-up, no model call).
 
@@ -590,7 +591,7 @@ async fn she_answers_with_the_corrected_place_after_a_restart() {
 /// mode and the gate's configuration. It writes every artefact to `MINEWORLD_CORRECTION_GATE_OUT` and asserts
 /// only the harness's own integrity: the rubric is scored from that evidence (§6 Judges).
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "operator-run: the bounded live gate against the local model (pr-playable-dialogue-memory.md §6)"]
+#[ignore = "operator-run: the bounded live gate, local model or hosted preset (pr-playable-dialogue-memory.md §6, §11.28)"]
 async fn the_bounded_live_gate() {
     let out = PathBuf::from(
         std::env::var("MINEWORLD_CORRECTION_GATE_OUT")
@@ -599,12 +600,19 @@ async fn the_bounded_live_gate() {
     let mode = if std::env::var("MINEWORLD_CORRECTION_GATE_DRY").is_ok_and(|dry| dry == "1") {
         Mode::scripted(true)
     } else {
+        let preset = std::env::var("MINEWORLD_CORRECTION_GATE_PRESET").ok();
+        let base_url = std::env::var("MINEWORLD_CORRECTION_GATE_BASE_URL").ok();
+        // A preset names its own endpoint; a base URL beside it would be silently ignored, so refuse the pair.
+        assert!(
+            preset.is_none() || base_url.is_none(),
+            "MINEWORLD_CORRECTION_GATE_PRESET and MINEWORLD_CORRECTION_GATE_BASE_URL are both set: a preset brings \
+             its own endpoint, so unset one of them"
+        );
         Mode::Live {
-            base_url: std::env::var("MINEWORLD_CORRECTION_GATE_BASE_URL")
-                .unwrap_or_else(|_| "http://127.0.0.1:11434/v1".to_owned()),
+            base_url: base_url.unwrap_or_else(|| "http://127.0.0.1:11434/v1".to_owned()),
             model: std::env::var("MINEWORLD_CORRECTION_GATE_MODEL")
                 .unwrap_or_else(|_| "qwen3.5:9b-q4_K_M-mwgate".to_owned()),
-            preset: std::env::var("MINEWORLD_CORRECTION_GATE_PRESET").ok(),
+            preset,
         }
     };
     let started = Instant::now();

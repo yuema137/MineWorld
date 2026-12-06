@@ -2,8 +2,9 @@
 
 **Status:** DRAFT r2, 2026-12-06. **Not approved; do not implement.** Revised after the red team's review
 (`_reviews/dialogue-b2-20261206.md`: "freezable after fixes"; H1, M1–M3 and the safety rule are applied here; §10
-records what changed). It waits for the operator's ruling (§9, Q1 and Q2). Branch: `mvp0/pr-dialogue-b-followup`
-(the #565 follow-up). #565 is unchanged and merges as certified on Qwen.
+records what changed). It waits for the operator's ruling (§9, Q1 and Q2). Branch: a new branch of its own, named
+when this design is frozen (not `mvp0/pr-dialogue-b-followup`, #718, which only carries this document for review and
+merges without B2). #565 is merged, as certified on Qwen.
 
 **Why.** LM acceptance must pass on both the local Qwen 9B pin and `gpt-5.6-luna` (operator, 2026-12-06). On luna, the
 gate fails criterion (e) only. Turn 7 quoted the correction line "Same locker code" as the source of the code, a line
@@ -197,7 +198,7 @@ correction):
 
 Coordinator-level questions (recommendations stand unless overruled): Q3, when the ledger cannot afford a re-ask,
 finish without one (§5); Q4, English stop list keyed by `locale`; Q5, `value_words` in `memory/attribution.py`;
-Q6, drop the §11.29 clarified sentence when B lands; Q7, the same recall shape for every act, usually `[]`.
+Q6, settled: the §11.29 clarified sentence never reached `main` (removed in #718, coordinator 2026-12-06); Q7, the same recall shape for every act, usually `[]`.
 
 ## 10. Revision r2 (red team `_reviews/dialogue-b2-20261206.md`)
 
