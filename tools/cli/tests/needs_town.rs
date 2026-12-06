@@ -833,7 +833,7 @@ fn hungry_motivated_residents_buy_and_eat_at_mealtimes() {
     let hungry = meals.iter().filter(|(.., hungry)| *hungry).count();
     let numbers = rhythm(&run, &measured);
     println!(
-        "{} seated, {bought} bought, {} nourishing meals ({hungry} at hunger ≥ {EAT_FROM}), by hour {:?}, \
+        "{} seated, {bought} bought, {} nourishing meals ({hungry} made hungry, Q-FEd-8), by hour {:?}, \
          TV {} ‰",
         seated.len(),
         meals.len(),
