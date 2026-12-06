@@ -425,6 +425,27 @@ Mutations: M-j-1, X-5 (none run yet). Findings: F-S33j-1…F-S33j-3.
     - **Process slip:** one `sed -i` was run on `lakeside_removal.rs`, against the lane brief. It made only the
       intended one-line import change, and its `.bak` was removed.
 
+**Resume, 2026-12-05 (stale-PR refresh; worktree `impl-s33j`; base `origin/main @ 963f0ae5`).**
+
+- `origin/main` merged in (`e21cab9e`, a merge, no force push). One conflict, `tools/cli/tests/godot3d/mod.rs`:
+  this PR moved the Godot spawn out of `play_in` into `slice(arguments)`; main had meanwhile added a client-only
+  environment to `play_env` (`.envs(environment)`). Resolved faithfully to both: `slice(arguments)` stays (the
+  removal test calls it) and delegates to a new `slice_env(arguments, environment)`, which `play_env` calls. No
+  behaviour changes on either side.
+- Local evidence on the merge (macOS, Godot 4.7.2):
+  - `cargo fmt --all --check` PASS; `cargo clippy -p mineworld-cli -p mineworld-launch --all-targets --all-features
+    -D warnings` clean (every `godot3d` user included).
+  - `cargo test -p mineworld-launch --lib` PASS (8); `--test launcher lakeside` PASS
+    (`lakeside_starts_with_the_bundles_pack_roots`).
+  - `cargo test -p mineworld-cli --test lakeside_removal -- --ignored --test-threads=1` through
+    `cast-slots/with-slot.sh`: **PASS 5/5** (277 s). Godot printed its known headless `ERROR: Not supported by this
+    display server.` line in the 2D row; the verdicts are the tests' own.
+  - `fast`'s Python checks, including `package.py --self-test`, `ci_godot.py --self-test`, `trial_bundle.py
+    --self-test`, `ci_release.py` (self-test, citation, check-secrets, check-switch), `test_ci_execution.py` and
+    `check_ci_pins.py`: PASS (the `tomllib` ones under `uv run --no-project python`, 3.12).
+- Still open: AC-j-4 and AC-j-5 (the operator's, `HUMAN_REVIEW_QUEUE.md` `VIS-3D-LAKESIDE`), the operator ruling on
+  the two undeclared perf views, and an independent red-team review of this PR (none is recorded).
+
 **Design review (2026-10-18).** One independent Opus reviewer, verdict REQUEST CHANGES overall, no finding on this
 file; R-a's anchors confirmed.
 
