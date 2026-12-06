@@ -147,7 +147,8 @@ disposition that others must see is world truth through an update function (§8)
 > reduced from its own facts and fades by its own curve. At least these are distinguished wherever a pack models
 > them:
 > - **familiarity**: how well the other is known, never negative;
-> - **affect**: liking, a signed valence;
+> - **regard**: liking, a signed valence (the `relationships` pack's existing name; "affect" names only a
+>   Person's mood, a fast state);
 > - **trust**, or another evaluative dimension, only where a pack needs one.
 >
 > A named level ("friend") may be *derived* from the dimensions for display or a prompt. It is never stored as a
@@ -159,8 +160,8 @@ disposition that others must see is world truth through an update function (§8)
   - **`regard`**, −1 000 … 1 000, a signed valence: +50 on an accepted invitation, −30 on a declined one, +20
     per shared activity;
   - exchange and activity counts, `first_met` and `last_contact`.
-- Each value decays by its own curve, so the two dimensions are already independent: **regard is the affect
-  dimension**.
+- Each value decays by its own curve, so the two dimensions are already independent: **regard is the
+  liking dimension**, under the name CORE_CONCEPTS §9.1 adopts (`ARC-379`, review 684 H1).
 - Two places conflate them:
   1. The stated levels (`level.rs`: acquaintance → friendly → friend → close) require *both* to be high. A person
      known well and disliked (familiarity 900, regard −500) reads as a plain `acquaintance`. No level says
@@ -174,7 +175,8 @@ disposition that others must see is world truth through an update function (§8)
 > - *what* is owed (an act, a transfer, presence at a Place);
 > - *by when*.
 >
-> It is owned by the pack that formed it and ends by one fact: *fulfilled*, *breached*, *released* or *expired*. A
+> It is owned by the pack that formed it and may record *breached* (a partial failure, or final as the owner declares) and ends by one fact: *fulfilled*,
+> *waived* (by the creditor), *expired*, or *ended in default* (CORE_CONCEPTS §9.2, `ARC-379`). A
 > breach's consequence is the owner's Or-else (§6.1). A Commitment is the one home for obligations, contracts,
 > debts, promises a pack records, and terms of office. A favour with no term and no enforcer is recorded only if a
 > pack chooses to.
@@ -331,16 +333,16 @@ A household is an Organization.
 
 ## 10. Coverage
 
-**Note.** Friendship, dating and enmity differ by their **dimension values** (familiarity, affect, trust) and the
+**Note.** Friendship, dating and enmity differ by their **dimension values** (familiarity, regard, trust) and the
 Commitments they carry. They are **not different Relation types by default**. A separate type, such as
 `partner-of`, exists only when a pack forms it by an Agreement and owns its lifecycle.
 
 | Phenomenon | Shape | Relation / Institution / inner state | Existing instance | Missing |
 | --- | --- | --- | --- | --- |
 | Attitude change | (a) Assertions heard → update function | Stance (held vs expressed) | `trait-changed` path | Issue pack; update functions |
-| Friendship | (a), (d) | `knows`: familiarity and affect both high | `relationships` | — |
-| Enmity | (a), including acts citing facts (reproach, retaliate) | `knows`: familiarity any, affect negative | `relationships` (regard < 0) | a derived level for it (G-SF-8) |
-| Dating | (b) ask out; (d) dates with labels | affect high and rising, plus Commitments for dates; a `partner-of` edge only if a pack forms one | invitations | partnership pack |
+| Friendship | (a), (d) | `knows`: familiarity and regard both high | `relationships` | — |
+| Enmity | (a), including acts citing facts (reproach, retaliate) | `knows`: familiarity any, regard negative | `relationships` (regard < 0) | a derived level for it (G-SF-8) |
+| Dating | (b) ask out; (d) dates with labels | regard high and rising, plus Commitments for dates; a `partner-of` edge only if a pack forms one | invitations | partnership pack |
 | Marriage | (b) proposal; optionally (c) registry | `partner-of` + Commitment; Institution | — | same pack |
 | Hiring | (b) | `employed-by` formed + shift Commitment | — | run-time hire |
 | Firing | (a) by an Office holder | `employed-by` dissolved | — | same |
@@ -405,7 +407,7 @@ The questions fall into three classes, which differ in cost.
 
 | Q | Question | Recommendation |
 | --- | --- | --- |
-| Q-11 (Q-SF-7) | Unknown-person default, restated 2026-12-06: **an unknown person has familiarity 0 and neutral affect (regard 0)**, in `motivated` and every reader? | **Yes.** It stops inverting homophily. |
+| Q-11 (Q-SF-7) | Unknown-person default, restated 2026-12-06: **an unknown person has familiarity 0 and neutral regard (0)**, in `motivated` and every reader? | **Yes.** It stops inverting homophily. |
 | Q-12 (Q-TC-6 vs Q-MA-8) | Controller state for `rule` and `motivated`: #681 allows it, #680 refuses a store | **Allow state only as a pure function of the Controller's own seeded Observations, rebuilt on replay and never stored.** Both concerns hold. |
 | Q-13 (Q-MA-3, 5, 9) | Models may propose beliefs and intentions (off by default, quote-anchored, budgeted); extract before consolidating; budgets per world day? | **Yes.** |
 | Q-14 (Q-SF-6, Q-Ni-4) | Errand fix ahead of GOV-a, with re-recorded Market Town goldens and #670 numbers? | **Yes.** |
@@ -441,7 +443,7 @@ proposed by the primary coordinator and accepted by the operator:
 A further operator point, the same day: "Familiarity and feeling must be separate; there are people you know well
 but don't like." It is recorded in §5 (Relation values are several independent dimensions), in §10 (friendship,
 dating and enmity differ by dimension values) and in G-SF-8. Q-11 is restated as: an unknown person has
-familiarity 0 and neutral affect.
+familiarity 0 and neutral regard.
 
 Consequences:
 - `pr-gov-a-provisions.md` and `../mvp0/pr-s35-ni-food-errand.md` have every open question ruled. Their freeze
