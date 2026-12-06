@@ -2,7 +2,7 @@
 
 ## Status and authority
 
-**DRAFT r2. Not frozen.** No implementation may start from this document until the operator approves a
+**DRAFT r3. Not frozen.** No implementation may start from this document until the operator approves a
 `DESIGN FROZEN` header.
 
 - It changes frozen networking semantics: `server/PROTOCOL.md` §4.1, §5.5, §5.6 and §5.8.
@@ -16,7 +16,7 @@ Branch:        docs/pr-ca13-streamed-backfill @ /Users/yuema137/mineworld-worktr
 Owning plan:   .structured-coding/plans/mvp0/step-12-server.md (S11-C: §5.8, CA-13, R-SC2, QS11C-8)
 Evidence logs: /Users/yuema137/mineworld-worktrees/inv-ca13-logs/ (ca13.log, ca13d.sh, make-*.log, win-1202.log)
 Review r1:     red team rt2, /Users/yuema137/mineworld-worktrees/_reviews/723-20261206.md — "freezable after
-               fixes", R1–R6 + nits; coordinator agreed with all six. r2 applies them (§13).
+               fixes", R1–R6 + nits; coordinator agreed with all six. r2 applies them; r3 applies the r2 re-check F1–F4 (§13).
 Decided:       Q5 (the PerceivedHistory seam) — coordinator, 2026-12-06: approved (§3.4).
 ```
 
@@ -201,8 +201,15 @@ define that case.
 
 ### 3.3 The end of a read
 
-The reader's sink returns `ControlFlow::Break(())` when the session has dropped the receiver: the client
-left, was released, or the server stopped. The reader then returns `Ok(Stopped)` and closes its cursor.
+The reader stops when the session has dropped the receiver (the client left, was released, or the server
+stopped), and it notices that in two places:
+- **At a sink call.** The sink returns `ControlFlow::Break(())` when its `blocking_send` fails.
+- **During the fold, between sink calls.** A near-head resume makes no sink call for the whole fold (≈24 s at
+  4×). So the reader also checks a shared **cancel flag** (`AtomicBool`) on every folded fact, admitted or
+  not. The session sets the flag whenever it drops the receiver. The flag's check costs one relaxed load per
+  fact.
+
+Either way the reader returns `Ok(Stopped)` and closes its cursor, ending the transaction.
 
 `perceived` distinguishes three outcomes:
 
@@ -259,18 +266,26 @@ the failed position, so it costs one block's decode, not a fold.
 - If the probe fails, the join is refused `cursor_unavailable` with
   `detail: "the history could not be read at <id>: <cause>"`. Nothing is granted, and the connection stays,
   as §5.5 already says.
-- If the probe succeeds, the latch is **cleared** and the join proceeds normally. This covers a transient
-  failure, such as a Windows file lock or an I/O hiccup.
+- If the probe succeeds, the join is **admitted, but the latch is not cleared**. This covers a transient
+  failure, such as a Windows file lock or an I/O hiccup. A probe that passes is not proof: failures that span
+  rows or blocks are not reproduced by re-reading one block. Examples are the cursor's `skipped` gap between
+  blocks, a journal/fact mismatch, live-tail paging, and a single fact's decode error.
+- **Sticky.** If a read fails again while the latch is set, the latch becomes **sticky**. Every later
+  backfill join is refused `cursor_unavailable` **without a probe** and without a welcome, until restart.
 
 **What clears it.**
-1. A successful probe, as above.
+1. A read of this history that returns `Ok(Completed)`.
 2. A process restart, because the latch is not persisted.
+
+A passing probe never clears it. So a history whose full read always fails costs **at most two full reads
+per process**: the first failure, and one admitted retry after a passing probe. After that it is refused
+before the welcome (F-2d).
 
 **What it does not touch.** A join with `since == head` asks for no backfill and is served as today. So a
 client can always be seated for the live stream alone.
 
-**Why the loop cannot occur with today's clients.** Each failed read is followed by at most one more full
-read per history while the failure lasts:
+**Why the loop cannot occur with today's clients.** There are at most two full reads per history per process
+while the failure lasts, as above:
 - **Godot** (`clients/protocol/mineworld/world_client.gd`). On `closing lagged` while seated, with reconnect on,
   it resumes (`_schedule_reconnect`, 1 s). The rejoin hits the latch. It is refused `cursor_unavailable`
   before any welcome, so the backoff that a welcome would reset is never reset. A refusal while reconnecting other than
@@ -278,7 +293,7 @@ read per history while the failure lasts:
 - **Python SDK** (`sdk/python/src/mineworld_sdk/reconnect.py`). `lagged` is in `_RETRIED_CLOSINGS`, with the first
   retry immediate. The retry hits the latch and gets `cursor_unavailable`, which is in `_FINAL_REFUSALS`, so
   the seat is lost with that reason and the SDK stops.
-- **Tests F-2b and F-2c.**
+- **Tests F-2b, F-2c and F-2d.**
 
 ## 4. Bounding a slow or stalled client (R2)
 
@@ -297,8 +312,12 @@ read per history while the failure lasts:
   of the above **without bound**.
 
 **The backfill stall deadline.**
-- **The rule.** While the backfill is open, if no backfill frame has been **sent** to the socket for **S**
-  seconds, the connection is released `lagged`. The session sends `refused lagged` with
+- **The rule.** Every send of a backfill frame, **including the first**, is bounded by **S** seconds. A client
+  that reads nothing at all can block the first frame's send for good: `welcome` and `clock` fit in the
+  socket buffer, but a 256-event frame may not. So the bound is on the send, not on "time since a frame was
+  sent". The send is not awaited inline. It is one branch of `stream`'s select, raced against the deadline,
+  the connection's release, world stop and server stop. If the deadline wins, the connection is released
+  `lagged`. The session sends `refused lagged` with
   `detail: "the backfill stalled"`, then `closing lagged`, and the connection departs `Departure::Dropped`
   (seat held). The session drops the receiver; the reader's next `blocking_send` fails, its sink breaks, and
   it closes the cursor, which ends the transaction.
@@ -309,12 +328,20 @@ read per history while the failure lasts:
   - for `since: null`, milliseconds;
   - for a near-head resume (Q4), the whole fold: 5.9 s here at 300 days, about 24 s at 4×.
 
-  **The deadline therefore runs only from the first backfill frame on.** The fold before it is the server's
-  own work, bounded by the history's length, not by the client. The gap between two frames on a healthy
+  **The deadline therefore times sends only, never the reader's work.** While the reader folds toward its
+  first fact, no send is pending and no deadline runs. That fold is the server's own work, bounded by the
+  history's length, not by the client. The gap between two frames on a healthy
   path is about 4 ms here and about 16 ms at 4× (§2.3). So 10 s is more than 600× the worst healthy gap at
   4×, and the transaction a stalled client can hold is bounded by the read time plus 10 s.
-- **Server stop.** Stopping drops every receiver, so every reader ends at its next send. Readers are
-  awaited (joined) before the save is closed, so a Windows stop never leaves a handle on the save (F-6).
+- **Server stop, in this order.**
+  1. Set every reader's cancel flag and drop every backfill receiver.
+  2. Then join the readers.
+  3. Then close the save.
+
+  The reverse order deadlocks: a reader blocked in `blocking_send` on a full channel would never return. With
+  this order, a reader in a sink call fails its send at once, and a reader in the fold stops at its next
+  folded fact (§3.3). So a stop waits about one fact's fold, not the rest of the read, and a Windows stop never
+  leaves a handle on the save (F-6).
 
 ## 5. Contract points and the exact `PROTOCOL.md` delta
 
@@ -399,7 +426,7 @@ says which)" with:
 Proposed:
 
 > From S11-C: this connection's `perceived` stream fell further behind than the server holds for it —
-> its live facts overflowed (§5.8 Flow), its backfill was not read for 10 seconds, or its backfill could not
+> its live facts overflowed (§5.8 Flow), one frame of its backfill could not be sent within 10 seconds, or its backfill could not
 > be read to the end (`detail` says which). Followed by `closing { reason: "lagged" }`; the client rejoins
 > with its `resume` and its last `perceived` cursor, and loses nothing. A history that keeps failing is
 > refused `cursor_unavailable` on that rejoin, before anything is granted.
@@ -473,7 +500,9 @@ with their own messages.
   300 days.
 - **M-CA13c.** "Welcome, then collect everything, then send from memory": the clock-to-first-frame clause
   fails at 300 days, and F-7 fails deterministically.
-- **M-CA13d.** The latch is removed, so F-2b fails (it sees a second welcome and a second full read).
+- **M-CA13d.** The latch is removed, so F-2b fails: it sees a second welcome and a second full read.
+- **M-CA13d2.** A passing probe clears the latch, so F-2d fails: a third full read and a second welcome.
+- **M-CA13f.** The cancel flag is not checked during the fold, so F-6's near-head stop exceeds its bound.
 - **M-CA13e.** The stall deadline is removed, so F-5 fails.
 
 ### 6.4 New server tests
@@ -513,10 +542,23 @@ before any behaviour change (C1, §11). The cases:
 **F-4 (client disconnects).** A client that disconnects mid-backfill stops the reader: `ReadEnd::Stopped`, the
 cursor closed. The seat is held, as for any dropped socket.
 
-**F-5 (stalled client).** A client that reads the welcome and then nothing is released `lagged` within S + 1 s.
+**F-2d (the probe passes, the read always fails).** The test history's `verify` always succeeds, but its full
+read always fails at fact k. Clients use the SDK's immediate retry. Assert:
+- at most **two** full reads;
+- two welcomes, each followed by `lagged`;
+- then `cursor_unavailable` with no welcome, no probe and no third read;
+- quiet afterwards.
+
+**F-5 (stalled client).** A client sends `join` and then reads **nothing at all**, so it never drains even the
+welcome. The test uses frames larger than the socket's send buffer: a small `SO_SNDBUF` on the server
+socket in the test, or large rendered events. That makes the first backfill frame's send block. Assert that
+the connection is released `lagged` within S + 1 s of the welcome.
 The test history's read handle is closed (its transaction counter returns to 0).
 
-**F-6 (server stop mid-backfill).**
+**F-6 (server stop mid-backfill).** Run it twice: once while frames are streaming (the reader blocked in
+`blocking_send` on a full channel), and once during a **near-head fold** (a resume with `since` near the
+head, the test history slowed per fact, and no sink call yet). In both cases the stop returns within 1 s
+plus one fact's fold.
 - `server/tests`: every reader ends and the handle is released before the stop returns.
 - Through the binary (`tools/cli/tests/perceived.rs`, every platform including Windows): a graceful stop
   mid-backfill, then the save directory is renamed. On Windows the rename fails if a handle remains.
@@ -558,10 +600,15 @@ This is an agent-side change, with no wire change and no server change. Test: an
 server whose test history streams slowly (frames every 1 s for 30 s) keeps its seat and gets its first
 observation.
 
-The remaining case is a near-head resume, which is silent after `clock` for the whole fold. It is not fixed
-by this PR. It is Q4's follow-up (QS11C-8), and the CA-13 text says so. Until then, the agent's progress
-wait counts the `clock` frame as progress and then waits 15 s; a near-head resume of a 300-day save on a 4×
-machine can still exceed that.
+**What the progress-based wait fixes, and what it does not.**
+- **Fixed: a fresh join** (`since: null`). Backfill frames arrive every few milliseconds, so the wait never
+  runs out, however long the history is.
+- **Not fixed: the agent's normal reconnect**, a resume with its stored cursor, near the head. That resume gets
+  **no frame at all** between `clock` and its first backfill frame for the whole fold: 5.9 s here at 300 days,
+  about 24 s at 4×. So on a slow machine the agent still gives up its seat at 15 s.
+- This is **Q4's limit, not a regression**. The agent is not worse than today in absolute terms: today the
+  same read sits inside the SDK's 10 s welcome wait (rt2 concurs). The fix is Q4's follow-up, the
+  snapshot-seeded read (QS11C-8). The CA-13 text and §5.8 say so.
 
 **Changing the order instead** (sending observations before the backfill ends) is rejected: it breaks §5.8's
 order rule ("never sees the world change before it has been told the facts that changed it").
@@ -611,15 +658,19 @@ that a failed read now ends in `cursor_unavailable` after one resume (§3.5) ins
    - (iii) `lagged` with a cap on failures per `resume`.
 2. **Q2, point (b).** Keep the 4 096-fact `perceived_backlog` rule during the streamed backfill, proven by the
    CA-13 peak-pending clause (recommended), or suspend it until the backfill drains?
-3. **Q2b.** The backfill stall deadline S. It applies after the first backfill frame; the client is released
-   `lagged` and the read ends. Recommended **10 s** (§4).
-4. **Q3′.** The CA-13 clauses of §6.1 with N = 2 s, for `since: null`, including clock-to-first-frame. The bound
+   - **Q2b.** What bounds a slow or stalled client while it holds a read transaction? Proposed: a backfill
+     stall deadline S on every send of a backfill frame, including the first. The server's own read time
+     before a frame exists is not counted against the client. When it expires, the client is released
+     `lagged` and the read ends. Recommended **S = 10 s** (§4).
+3. **Q3′.** The CA-13 clauses of §6.1 with N = 2 s, for `since: null`, including clock-to-first-frame. The bound
    is fixed only after the pre-freeze Windows cold-open measurement.
-5. **Q4.** Accept that a near-head resume still waits for the whole read after the `clock`, recorded in §5.8's
+4. **Q4.** Accept that a near-head resume still waits for the whole read after the `clock`, recorded in §5.8's
    text, with the snapshot-seeded read (QS11C-8) as a measured follow-up PR? Recommended: yes.
-6. **Q6.** The agent player's join wait becomes progress-based (§7), inside this PR? Recommended: yes.
+5. **Q5.** Approve the `PerceivedHistory` seam change (`Vec` → sink, plus `verify`, §3.4)? **Decided by the
+   coordinator on 2026-12-06: approved; no decision record needed.** Listed so that the operator sees it.
 
-Decided: **Q5** (the seam), approved by the coordinator on 2026-12-06 (§3.4).
+The agent player's progress-based join wait (§7, C3) is part of this design, not a separate question: no wire
+or server change, and it is subject to the freeze like the rest.
 
 ## 11. Commit plan (for the frozen design; not authorised yet)
 
@@ -675,7 +726,7 @@ Each commit tracks implementation, deterministic validation and LLM logic review
 - **Observations before the backfill ends.** It breaks §5.8's order rule (§7).
 - **Suspending the 4 096 bound during the backfill.** Unbounded memory (§5 (b)).
 
-## 13. r2 changes (rt2 review, 2026-12-06)
+## 13. r2 and r3 changes (rt2 review and re-check, 2026-12-06)
 
 | Finding | Where addressed |
 | --- | --- |
@@ -684,7 +735,11 @@ Each commit tracks implementation, deterministic validation and LLM logic review
 | R3 collect-after-welcome passes; the 1.9 s claim | §6.1 clock-to-first-frame clause, F-7, M-CA13c; §6.2 corrected; `since: null` scope stated |
 | R4 I-CA13-5 untested; golden edge cases | F-8; F-1 cases named; golden committed in C1 on unchanged behaviour |
 | R5 §4.1 table rows | §5.1 (row 5, "all pass"); the §5.6 row names all meanings |
-| R6 clients | §7; the agent's progress-based wait (C3, Q6) |
+| R6 clients | §7; the agent's progress-based wait (C3) |
+| r2 re-check F1 the probe clears the latch | §3.5: a passing probe admits but does not clear; a second failure makes the latch sticky; at most 2 full reads per process; F-2d, M-CA13d2 |
+| r2 re-check F2 a first send that blocks | §4: S bounds every send, including the first, raced in the select; F-5 with a small send buffer; §5.5 wording |
+| r2 re-check F3 no sink call during the fold | §3.3 cancel flag per folded fact; §4 shutdown order; F-6 near-head stop; M-CA13f |
+| r2 re-check F4 near-head reconnect of the agent | §7: fixed for a fresh join, not for a near-head resume (Q4's limit) |
 | Nits | `Client::frame()` cited by symbol; `server/src/perception.rs`; `ControlFlow::Break` → `ReadEnd::Stopped` (§3.3); base RSS recorded; C1 split |
 
 One correction to R6 as stated in the review: the agent's 15 s wait does not get worse in absolute terms. Today the read
