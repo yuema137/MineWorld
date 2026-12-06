@@ -93,12 +93,13 @@ Audience: the person only; not biographical by default (Q-H1-2).
   `m` in grams, `h` in mm and `b` the grade's BMI in **per-mille** (17.0 → 17 000):
 
   ```text
-  floor_mass_g(b) = b · h² / 1 000 000 000           (integer, i128; 17 000 · 1 750² / 10⁹ = 52 062 g)
+  floor_mass_g(b) = b · h² / 1 000 000               (integer, i128, truncating; 17 000 · 1 750² / 10⁶ = 52 062.5 → 52 062 g)
   T(b)            = (m − floor_mass_g(b)) · k / 1 000  kcal, k = effective_kcal_per_kg
   ```
 
-  The reference adult: thin 68 164 kcal (≈ 34 days of overrun at 2 000 kcal/day), wasted 79 800 (≈ 40), critical
-  108 900 (≈ 54), terminal 120 498 (≈ 60). A different body gives a different timeline — the point of the operator's
+  `T` truncates too. The reference adult (70 000 g, 1 750 mm, k 3 800): floors 52 062 / 49 000 / 41 343 / 38 281 g;
+  thin 68 164 kcal (≈ 34.1 days of overrun at 2 000 kcal/day), wasted 79 800 (≈ 39.9), critical 108 896 (≈ 54.4),
+  terminal 120 532 (≈ 60.3). A different body gives a different timeline — the point of the operator's
   per-person precision.
 - **Section** `configure/health.yaml`:
 
@@ -182,6 +183,9 @@ reference_stature_mm                 500 … 2 500, 1 750         actor-scoped (
    - [ ] `health-watch` ProcessKind; start on `needs-assigned`; meals reschedule to `now`; consulted wake.
    - [ ] Facts via `mineworld-health-facts`; `HealthConditions`; holder record.
 4. **Validation.**
+   - Unit (formula pin, review c F1): for 70 000 g / 1 750 mm / k 3 800, `floor_mass_g` = 52 062, 49 000, 41 343,
+     38 281 g and `T` = 68 164, 79 800, 108 896, 120 532 kcal for 17 000 / 16 000 / 13 500 / 12 500 ‰; plus one
+     inexact body (e.g. 58 300 g, 1 620 mm) checked against a hand-computed table in the test's comment.
    - AC-HA-2: starving world with **two people of different mass and stature** and no food: each person's
      `condition-began` / `condition-graded` at the instants computed from §2.3 for that person, asserted to the second
      (and not at the second before); kill between grades and resume: same facts and instants; `mineworld replay`
@@ -232,8 +236,8 @@ The needs re-record touches Market Town's goldens, which other open PRs also mov
    Market Town; merge first.
 2. **N-i** (food errand, design under revision) — re-records Market Town and #670's numbers; merge before H-1a if ready,
    otherwise H-1a rebases after it and re-records again (the re-record is mechanical).
-3. **#601** (S33-h, Lakeside 2D parity) — touches Lakeside, not a needs world on main; no ordering constraint unless
-   its fixtures enable `needs` (check at H-1a's C0).
+3. **#601** (S33-h, Lakeside 2D parity) — open and ready; merge before H-1a (review c), so H-1a re-records on top of it
+   whether or not its fixtures touch `needs` (checked at H-1a's C0).
 4. **H-1a** last among these: rebase onto the then-current main and re-record once, on its final head.
 5. **H-1b** any time after H-1a.
 

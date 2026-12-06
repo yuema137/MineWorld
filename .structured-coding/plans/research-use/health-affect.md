@@ -271,7 +271,9 @@ fact subscribes to `died`. `health` itself declares `observing_lifecycle(Person)
 Processes; its components stay as history.
 
 **Age hazard** (M-2, off by default): a seeded year of death from a life table as data, stored at genesis or entry,
-`died { cause: age-hazard }` at that instant if the person is active.
+`died { cause: age-hazard }` at that instant if the person is active. The death fires as a **wake of a `mortality`
+Process** whose expected end is that instant (consulted, so a person already retired gets nothing), **never a Deferral**
+(#687 L-10: a Deferral fires unconsulted and cannot be cancelled).
 
 ### 5.2 What this design takes from A-1 (r1's A1-E1 … E5, as #687 §6.4 answered)
 
