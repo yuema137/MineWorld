@@ -980,6 +980,180 @@ open.
 | **AS28-18 Continuity C-1 … C-8** | Each criterion of §9.2 as its own test, on social-cafe, 30 days (CI) and 300 days (nightly). |
 | **AS28-19 Configuration errors** | Each named error of §5.5 is raised by a fixture with its exact type and fields, and never echoes a parameter's value. |
 
+### 15.1 PROPOSED AMENDMENT to AS28-12's second sentence — NOT FROZEN, NOT APPROVED (drafted 2026-12-06)
+
+> **Status.** This is a proposal only. AS28-12 is a frozen acceptance criterion, and this amendment needs the
+> operator's ruling. The coordinator presents it with the red team's assessment
+> (`/Users/yuema137/mineworld-worktrees/_reviews/s7-steady-state-20261206.md`, which concurs with Option A on the
+> conditions written in below). Until the ruling, AS28-12 stands as written above and S-7 (`pr-s28g-scale-gates.md`)
+> keeps failing. Neither the harness nor the bound has been changed.
+
+#### 15.1.1 The measured facts
+
+This diagnoses nightly `memory-scale-12`. It has failed on every completed night since 2026-11-30 (runs
+46536520752 and 46837570854), identically on all three OSes. I reproduced it locally byte for byte, using a debug
+binary from main `31d71760a` and `run_scale` on social-cafe with seed 7, frame 4 096, one home, sample 0 and
+continuity off. The reports are in `/Users/yuema137/mineworld-worktrees/diag-s7-evidence/d{30,100,300}/`.
+
+| Age | Physical (home dump) | Logical (Σ seat views) | Whole ratio | Shareable part (`l0` + `l0_who`): physical / logical | ρ = distinct held ÷ held copies | Private share | Private bytes per seat |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 30 days | 2 084 251 | 2 725 681 | 0.765 | 828 324 / 1 468 491 = 0.564 | 1 155 / 9 060 = 0.127 | 46.1 % | 104 765 |
+| 100 days | 2 990 257 | 3 573 391 | 0.837 | 793 166 / 1 375 037 = **0.577** | 1 088 / 8 283 = **0.131** | 61.5 % | 183 196 |
+| 300 days | 3 244 311 | 3 936 817 | **0.824** (CI: identical bytes) | 866 210 / 1 557 453 = 0.556 | 1 195 / 9 427 = 0.127 | 60.4 % | 198 280 |
+
+- **Not a reclaim problem.** The freelist is 0 pages at every age, and the file is 2.1–2.15 × physical, so S-3
+  holds.
+- **Retention runs as specified.** Under the default `consolidate` (`l0_hours = 0`, `l1_weeks = 8`, `l2_years = 5`,
+  `keepsakes = 4`), only the last day's records and the keepsakes stay shared. Everything else is each seat's own
+  episodes and chapters.
+- **0.70 assumed the detail-kept regime.** §8.2's savings (0.59 and 0.23 of the per-seat bytes) were measured
+  before forgetting. §7.3's worked bound (142 of 240 MiB ≈ 0.59) assumes every seat sits near its 20 MiB bound with
+  detail kept, which is FG-b2's size-triggered regime. §8.3 says that under the default daily merge "the hot day is
+  all that sharing deduplicates … AS28-12 fixes the targets before measuring." Café seats hold 0.25–0.38 MB at
+  300 days.
+- **0.70 cannot hold arithmetically under the default.** With the shareable part at about 0.556, a whole-home
+  ratio ≤ 0.70 needs the private share to be ≤ (0.70 − 0.556) / (1 − 0.556) ≈ **32 %**. It is 60 %. No implementation
+  of the default regime meets it. The only shareable private table, `access_anchor` (§15.1.5), would bring 300 days
+  to about 0.78.
+
+#### 15.1.2 Proposed text (replaces AS28-12's second sentence)
+
+> **AS28-12′ Efficiency at steady state** (social-cafe, seed 7, 300 days, nightly).
+>
+> (a) **Sharing, gated.**
+>
+> ```text
+> P_shared = Σ bytes of the home dump lines tagged fact, access, fact_who
+> L_shared = Σ over seats of the seat-view table bytes of l0, l0_who        (SeatView.row_bytes)
+> gate:      P_shared ≤ 0.70 × L_shared
+> ```
+>
+> - **0.70 is a measured bound with a margin**, in the same way `K_FILE` is (QS28g-3): the largest measured value,
+>   0.577 at 100 days, × 1.2 ≈ 0.70. It is not a derived constant.
+> - **Why the gate means something.** If sharing is lost completely (every seat stores its own fact and
+>   participant rows), the ratio reads about 1.12: 9 427 × (75.5 + 78.3 + 31.6) B ≈ 1 747 054 B against
+>   1 557 453 B. So any bound below 1 catches it.
+> - At 0.70 it also catches a partial loss. Unsharing a fraction `f` of holdings gives
+>   ≈ (1 − f)·0.556 + f·1.12, which exceeds 0.70 once `f` is about 25 %.
+>
+> (b) **Plateau, gated.** Inside the 300-day run, record each seat's private bytes at day 100 and require
+> `private_s(300) ≤ 1.5 × private_s(100)` for every seat. Private bytes are the seat view's bytes less `l0` and
+> `l0_who`.
+>
+> (c) **Retention ran, gated.** Every seat has a `day`-cause pass for every world day after its first on which it
+> ingested facts. The harness's absorb reports already carry the passes.
+>
+> (d) **Reported, not gated:** the whole-home ratio `physical / logical`, ρ, and the shareable and private split, in
+> `timings-memory-scale.json`. S-2's `physical ≤ logical ≤ N·B` stays gated.
+
+**The alternative to (a): gate ρ directly.** ρ is §7.3's distinct-held ÷ held-copies, read from `access` grouped by
+`event_key`. It is the quantity sharing controls. It measured 0.127–0.131 and reads 1 when sharing is lost, so a
+bound would be 0.131 × 1.2 ≈ 0.16. **Recommendation: (a), the byte ratio, with ρ reported.** AS28-12 is an
+efficiency target in bytes, and (a) also catches an encoding regression in the shared rows (for example an `access`
+line that grows), which ρ cannot see. ρ is the cleaner mechanism number, so it is printed beside (a) for diagnosis.
+
+#### 15.1.3 Why the plateau bound is not a time bomb
+
+The growth law follows from the mechanism. Under `consolidate`:
+
+- records live one day;
+- episodes live `l1_weeks + 1` weeks, then merge into their week's chapter;
+- chapters live `l2_years`.
+
+So `private(t) ≈ W + c · weeks(t)` while `t ≤ l2_years`, and is constant after that.
+
+- `W` is the window plateau, reached after about 9 weeks. Episodes number 6 140 rows at 100 days and 6 112 at 300
+  days, about 509 per seat.
+- `c` is the chapter layer, about 226 B per seat-week (a chapter line of about 190 B plus a range of about 36 B).
+  Measured chapter bytes: 37 471 at 100 days and 113 729 at 300 days, so 76 258 B over 200 days, or about 6.4 KB
+  per seat.
+
+| Check | Value |
+| --- | --- |
+| Allowance per seat at 1.5× | 0.5 × 183 196 ≈ 91 600 B |
+| Chapter growth, day 100 → 300 | ≈ 28.6 weeks × 226 B ≈ 6.5 KB per seat (≈ 3.5 % of `private(100)`); measured ratio 1.08 (the rest is window-content variation, such as `access_anchor` and episode lengths) |
+| Horizon at which chapters alone would exceed the allowance | 91 600 / 226 ≈ 405 weeks ≈ **7.8 years after day 100** |
+| Under the default `l2_years = 5` | chapters older than 5 years drop, so the chapter layer is at most about 5 × 52.14 × 226 ≈ 59 KB per seat. `private(t) / private(100)` stays at most about 1.3 **at any age**. Never tripped. |
+| When it could trip | A world with `l2_years ≥ 8` *and* a gate horizon of more than about 8 years. The 300-day gate is far inside this. A longer gate would compare `private(T)` with `private(T/3)` and re-derive the bound from `c` and `l2_years` |
+| A retention that consolidates nothing | private bytes grow linearly, so `private(300) / private(100) ≈ 3`: tripped |
+
+#### 15.1.4 What each relation catches (plant tests on paper)
+
+| Plant | Effect | Caught by | Not caught by |
+| --- | --- | --- | --- |
+| Sharing broken: every seat stores its own facts | shareable ratio about 1.12 | (a) | (b), (c); the whole ratio only weakly (diluted by private bytes) |
+| A retention pass that stops (no daily pass) | `l0` accumulates (about 1 241 records per seat-day). This *raises* sharing and *lowers* both the whole and the shareable ratio | **(c)** on day 2; S-1 only once a seat view reaches 20 MiB (about 106 days, §8.3), and then the size pass's `consolidate` masks it | **today's S-7 and (a)** (accumulated `l0` lowers the ratio); **S-8** does not catch it either (below) |
+| A private layer that grows without its window (episodes never merged into chapters) | private bytes grow about 8 episodes per seat-day | **(b)**: `private(300) / private(100)` ≈ 2.4–3 | (a), (c) |
+| A new per-seat table with no bound (for example a future `said_from` with no cap) | grows linearly | **(b)** | (a), (c) |
+
+**Recorded so that nobody assumes otherwise: today's S-7 never caught a stopped retention pass, and S-8 does not
+either.**
+- Accumulated `l0` lowers the ratio S-7 measures.
+- S-8 (C-8: no L2-empty day from day 8, and the most-met counterpart in L3) does not depend on retention. Chapters
+  are written at ingest (`memory/ingest.py` calls `compress.chapters.close_weeks`), and stable facts are rolled up
+  at ingest too. So C-8 holds with no pass at all.
+- S-1 catches only a total stop, and only near the bound.
+- Hence (c). This corrects the red team's point 5, which assigned the case to S-8.
+
+#### 15.1.5 Finding on QS28d-2 (dated note, 2026-12-06): `access_anchor` is not "well under 1 %"
+
+- **What QS28d-2 assumed.** It chose the per-seat side table `access_anchor` because "in `social-cafe` only
+  `walk-started` names a place in its payload (D-3), so the seat view grows by well under 1 %"
+  (`pr-s28d-anchored-scope.md` §5.3).
+- **Measured share of logical.**
+
+  | Age | `access_anchor` bytes | Share of logical |
+  | --- | --- | --- |
+  | 30 days | 178 303 | 6.5 % |
+  | 100 days | 154 882 | 4.3 % |
+  | 300 days | 200 070 | 5.1 % |
+
+- **Measured cause.** All 5 265 rows at 300 days are **`place`** anchors; there are no item anchors.
+  - `arrived`: 3 429 rows
+  - `walk-started`: 696
+  - `walk-ended`: 675
+  - `stopped-short`: 177
+  - `group-activity-started`: 140
+  - `group-activity-ended`: 130
+  - other kinds: 18
+- **The premise broke because more movement and activity facts now carry a typed place reference**, not just
+  `walk-started`. The hypothesis that S31's item-naming facts were the cause is **not** supported: the café's held
+  facts name no items.
+- Rows are about 9.8 per held anchored fact (one per holder), identical across holders, so the table is shareable
+  in principle.
+- **No schema change now.** The cost is about 17 KB per seat at 300 days against 20 MiB, and sharing it would bring
+  the whole ratio only to about 0.78. Re-decide when a busier world measures it. Issue #724.
+
+#### 15.1.6 A cheaper probe, run more often
+
+- **Why.** The nightly gate runs only when `main` moved (`ci_nightly.py`). It was cancelled on 2026-11-28 and failed
+  its first complete night. The whole ratio already exceeds 0.70 at 30 days (about 2 min locally), but under
+  AS28-12′ the probe checks (a), (c) and the window relations below, not the whole ratio.
+- **Proposal: a `scale_probe` test.**
+  - World: social-cafe, seed 7, **70 days**, sample 0, continuity off. That is about 4 min locally, interpolated
+    from 104 s at 30 days and 334 s at 100 days.
+  - Why 70 days: an episode merges only once it is 8 weeks old, so the episode window can only be violated after
+    about 9 weeks.
+  - It checks (a) and (c), plus two window relations that need no day-100 point:
+    - **R-W0:** every held L0 record older than the last pass lies in the open episode or is a keepsake.
+    - **R-W1:** every closed episode older than `l1_weeks` weeks whose week has a chapter holds a keepsake.
+  - It reports the whole ratio and ρ.
+- **Where it runs.** `scripts/ci_impact.py` selects it per PR when a change touches any of:
+  - `cognition/lm-controller/src/mineworld_cognition/{memory,forgetting,compress}/`
+  - `cognition/lm-controller/tests/scale_harness.py`
+  - `worlds/social-cafe/`
+
+  It runs on Linux only, under a `scale_probe` marker named by `scripts/check_scale_named.py`, so it is never
+  skipped unseen.
+- **Unchanged:** the 300-day gate stays nightly on all three OSes.
+
+#### 15.1.7 Interaction with other work
+
+- **MA-3a (#691) and the MA-3 lockstep design** do not change this. The harness makes no model call and uses
+  `consolidate`.
+- **Planned per-seat memory layers** (`memory-architecture.md`: MA-1 `said_from`, MA-2 beliefs) add private bytes.
+  Under (b) each must reach a plateau, or declare a cap, before it lands.
+
 ---
 
 ## 16. Reuse, in both directions (considered 2026-10-14)
