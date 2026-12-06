@@ -920,5 +920,12 @@ STOP CONDITION:          READY FOR OPERATOR REVIEW — DO NOT MERGE
   Unit tests: `needs_tests::an_ordinary_evening_leaves_a_person_wakeful` is red under (1). The ordering test
   is red under (2), with the stranger at 600 above the friend at 497.
 
+  Red-team nits on #689, fixed in the test only (2026-12-06):
+  - The pair check is now relative: pairs ≤ 60 % of the same seed's run with strangers preferred, which a
+    test fixture rebuilds from data. The fix measures 15 / 42 = 36 %, and (2) reverted measures 36 / 44 = 82 %.
+  - Shifts and sleeps are checked structurally: hired × days, present; wages = shifts ended; seated ×
+    nights.
+  - Eats count `portion-used` as well as `items-consumed` (FE-d).
+  - Each of (1), (2) and (3) reverted is still red, and so is `invite` 120 on its own (0 invited).
   AC-DLb-4 is not re-measured here; its status is the milestone's. The defaults hold for Market Town's shipped
   runs, because its seats are `rule`.
