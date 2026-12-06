@@ -25,7 +25,7 @@ seeded, reproduced and observed. Whether it is realistic is the researcher's job
 | --- | --- | --- | --- | --- |
 | `persona` (`ARC-74`) | `summary`, `traits` (≤ 8), `speech` | nothing: one `persona-authored` at genesis | `persona` | its own persona, in its observation; `rule` and `motivated` ignore it |
 | `attributes` (`ARC-120`, `ARC-123`) | 93 `core` attributes (`entities/person-attributes`), sampled per population profile | an `evolving` plain trait, via `attribute-change-proposed` → `trait-changed {from, to, because}`. **No in-tree pack proposes**; only the fixture `tests/acceptance/tests/newcomers/arrivals.yaml` does | `attributes` (plain traits); a specialised owner for views | own values by facet (`decision`, `prompt`); others' only if `perceivable` |
-| `needs` (`ARC-284/286/370`) | start levels; rates in `configure/needs.yaml` | hunger, tiredness: lazy levels, no facts while rising | `needs` (`Needs { hunger, tiredness }`, two fixed fields) | own levels and words |
+| `needs` (`ARC-284/286/370`) | start levels; rates, restorers and `hunger_model` in `configure/needs.yaml` | hunger (a unitless deficit, or a kcal reserve under `hunger_model: food-energy`, `ARC-370`) and tiredness: lazy, no facts while rising | `needs` (`Needs { hunger, tiredness }`: two needs fixed in code) | own levels and words, the rates in force, what each carried kind would nourish |
 | `relationships` (`ARC-28`, `ARC-86`) | decay curves, parameters | familiarity, regard per counterpart, reduced from `spoke`, invitation and activity facts | `relationships` | own regard and familiarity |
 | `conversation` | — | bounded `ConversationHistory` | `conversation` | own history |
 | `employment` (`ARC-38`, `ARC-287`) | `job` fixed at genesis (employer, wage, shift, manager) | shifts, lateness, `wage-due`, `wage-deduction-due` | `employment` | own employment; a manager's late staff |
@@ -189,7 +189,7 @@ Principles:
 
 ## 5. Motivation as pluggable packs
 
-**Needs become a catalog, not a hierarchy.** Today `Needs` has two fixed fields. Proposal: `needs` reads a
+**Needs become a catalog, not a hierarchy.** Today the set of needs is fixed in code: hunger (unitless or a kcal reserve, `ARC-370`) and tiredness. Proposal: `needs` reads a
 **need declaration** as data — id, range, rise per hour awake/asleep, the facts that restore it and by how much
 (it already restores from `items-consumed` and sleep facts), its words. A world can add `social` (restored by
 `spoke`, `group-activity-ended`), `esteem` (by an upward `relationship-changed`, a paid `wage-due`), `autonomy`,
@@ -216,32 +216,32 @@ None is privileged; each is a composition (`overall.md` I-RU-2).
 
 ## 6. Institutions people can change
 
-**Smallest mechanism.** A `governance`-like System Pack owns proposals, ballots and enacted measures. It
-provides `propose`, `vote` (and an Organization seat may close a vote, `ARC-88`'s director precedent). It emits
-`measure-enacted {measure}` and `measure-repealed {measure}`. It knows nothing about wages or prices.
+**Smallest mechanism.** A `governance`-like System Pack owns proposals, ballots and enacted provisions. It
+provides `propose`, `vote`. (An Organization seat could later propose, as `ARC-88`'s WE-b director, a Controller Pack, only proposes happenings; nothing closes a vote but its time.) It emits
+`provision-enacted {provision}` and `provision-repealed {provision}`. It knows nothing about wages or prices.
 
-The **owner** pack declares, in its own Interaction List section, entries conditioned on a measure — the same
+The **owner** pack declares, in its own Interaction List section, entries conditioned on a provision — the same
 shape as `price_modifiers: [{ during: market-day, … }]`:
 
 ```yaml
 # configure/employment.yaml
 parameters:
   - { deduction_enabled: false }
-  - { while: measure.lateness-fines, deduction_enabled: true, per_late_minute: 5 }
+  - { while: provision.lateness-fines, deduction_enabled: true, per_late_minute: 5 }
 ```
 
-On `measure-enacted`, `employment` states its own `parameters-adjusted`, caused by that fact, and applies the
+On `provision-enacted`, `employment` states its own `parameters-adjusted`, caused by that fact, and applies the
 pre-declared entry within its own bounds. Single ownership holds: governance owns the decision; employment owns
 the rule. No pack writes another's state, and the kernel learns no word.
 
-**What a world author fixes** (Ostrom's constitutional level): which measures exist, which pack values each sets,
-and the aggregation rule (majority, quorum, who may vote — `rules` with classes). A measure whose values are
-**free** (voters choose a number) is a later extension: the measure carries a value, the owner checks it against
+**What a world author fixes** (Ostrom's constitutional level): which provisions exist, which pack values each sets,
+and the aggregation rule (majority, quorum, who may vote — `rules` with classes). A provision whose values are
+**free** (voters choose a number) is a later extension: the provision carries a value, the owner checks it against
 its declared bound and refuses outside it.
 
 **Gaps to close first:** an owner pack's conditional entries keyed to a non-happening fact (generalise
-`ARC-88`'s `during:`); the dependency direction (how `employment` hears `governance` without linking, as `economy`
-hears `happenings`); resume semantics (enacted measures are facts, so resume equality holds; the *section* is
+`ARC-88`'s `during:`); the dependency direction (how `employment` hears `governance` with a types-only crate link and no system dependency, as `economy`
+hears `happenings`); resume semantics (enacted provisions are facts, so resume equality holds; the *section* is
 unchanged, so it is not drift).
 
 ## 7. Deliberately not proposed
@@ -250,13 +250,13 @@ unchanged, so it is not drift).
   sources; validity is the researcher's.
 - No Maslow hierarchy, Big Five dynamics, or emotion model in any pack's code.
 - No model writing world state; no memory DELETE; no persona held in operator configuration.
-- No kernel change; no new CORE_CONCEPTS term until a contract must name one (`measure`, `stance` would be pack
+- No kernel change; no new CORE_CONCEPTS term until a contract must name one (`provision`, `stance` would be pack
   vocabulary).
 - No goals/BDI world pack; no political system beyond propose–vote–enact.
 
 **Drift versus intended change.** Intended change is a versioned fact (`trait-changed`, `persona-revised`) with a
 cause; everything else an LM says that contradicts the current persona version is drift. A tool can then report
-(1) the persona timeline with causes, and (2) behaviour-versus-version divergence per seat — a drift measure the
+(1) the persona timeline with causes, and (2) behaviour-versus-version divergence per seat — a drift indicator the
 researcher interprets. The world never "absorbs" drift silently.
 
 ## 8. Staged path
@@ -264,10 +264,10 @@ researcher interprets. The world never "absorbs" drift silently.
 | Stage | When | Content | Size |
 | --- | --- | --- | --- |
 | P-0 | now | this document; operator rulings (§9.1) | doc |
-| P-1 | **first after MVP-0A** (ruling §9.1) | **governance minimum**: propose/vote/enact + one owner (`employment` deductions) with entries that apply while a measure is in force; Market Town variant "vote on lateness fines" | 2–3 PRs, one ARC |
+| P-1 | **first after MVP-0A** (ruling §9.1) | **governance minimum**: propose/vote/enact + one owner (`employment` deductions) with entries that apply while a provision is in force; Market Town variant "vote on lateness fines" | 2–3 PRs, one ARC |
 | P-2 | after P-1 | **needs catalog** in `needs` (two defaults, byte-identical) + `motivated` reads needs generically; one world adds `social` | 1–2 PRs |
 | P-3 | after P-2 | **development** pack: catalog rules proposing `trait-changed` from facts (threshold, bounded confidence); `persona-revised` | 2 PRs |
-| P-4 | long-term | LM reflection → self-narrative (L3), `revise-self` intent, belief closing; `affect` pack; stances and opinion dynamics; offices, elections, free-valued measures | effort-sized |
+| P-4 | long-term | LM reflection → self-narrative (L3), `revise-self` intent, belief closing; `affect` pack; stances and opinion dynamics; offices, elections, free-valued provisions | effort-sized |
 
 Stage names in §§4–7 and §9's table use the original numbering (governance was "P-2", the needs catalog "P-1");
 the table above is authoritative for order.
@@ -279,7 +279,7 @@ the table above is authoritative for order.
 | Q-PM-1 | Accept the four-kind inner model (§4), with world truth only through owners and every change a caused fact? | **Yes.** It is today's INV-4/INV-15 applied to persona. |
 | Q-PM-2 | Needs as a declared catalog with no built-in hierarchy (§5)? | **Yes.** Maslow and SDT become compositions; prepotency is a controller parameter. |
 | Q-PM-3 | May an LM seat change its own persona/traits via a bounded `revise-self` intent? | **Yes, later (P-4), off by default**, bounded by fields, bytes and rate, recorded. |
-| Q-PM-4 | Governance by pre-declared measures in the owner's section (§6), free values later? | **Yes.** Smallest change; mirrors `ARC-88`. |
+| Q-PM-4 | Governance by pre-declared provisions in the owner's section (§6), free values later? | **Yes.** Smallest change; mirrors `ARC-88`. |
 | Q-PM-5 | First step after MVP-0A: needs catalog (P-1) or governance (P-2)? | **P-1 first**: smaller, fixes the "motivation" gap and #600's neighbourhood; P-2 next. **Ruled otherwise: governance first (§9.1).** |
 | Q-PM-6 | Opinions/stances: world truth in an issue-owning pack, or only controller memory? | **Both, split:** stances that a mechanism reads (votes) are world truth; private beliefs stay subjective. |
 | Q-PM-7 | Should a drift report (§7) be part of `overall.md`'s export (RU-3)? | **Yes, as one export table**, no judgement attached. |
@@ -294,5 +294,6 @@ recommended**, with one change, proposed by the primary coordinator and accepted
   MVP-0A, ahead of the needs catalog, because it is the first demonstration whose outcome arises from interaction
   between people and with an institution. §8's table reflects the new order.
 
-Its PR design (`pr-gov-a-measures.md`) and the ontology it instantiates (`social-framework.md`) are drafted in a
+*Terminology (2026-12-06, red-team H1):* the governance concept is a **Provision**, not a "measure", because
+`overall.md` (#667) uses *measure* for a researcher's measurement. Its PR design (`pr-gov-a-provisions.md`) and the ontology it instantiates (`social-framework.md`) are drafted in a
 follow-up PR.
