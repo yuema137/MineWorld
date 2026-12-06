@@ -1495,6 +1495,11 @@ small new PRs, each mergeable on its own.
   passes, the three fitted before the fix (Felix, Greta, Nils) as recorded findings that their re-fit clears. The
   eight absolute-band findings are removed. CI re-reads CC-13b's tilt on the real LFS bytes of the bodies a change
   reaches (`scripts/ci_cast_lfs.py`).
+- **F-S26-15** (2026-11-30, PR #652; the operator chose option A the same day) **The relaxed standing hand waits for
+  arm clearance.** Neff & Seidel's hanging hand keyed into `Stand` moved G-9w `arms.stand.hand_mm` by −6.1 to +5.1 mm.
+  Eleven bodies went deeper than their accepted findings, and accepted findings may not grow (no-interpenetration
+  rule). So #652 ships only the grip's finger axis. The cause is the arm pose: 33–96 mm hand-in-thigh on `main`.
+  Design: [`pr-s26ac-arm-clearance.md`](pr-s26ac-arm-clearance.md) (DESIGN FROZEN 2026-12-05). F-S26-12 (#652) is the knuckle crease.
 
 ## 15. Records and edits (ids assigned 2026-10-14; all ten used)
 
