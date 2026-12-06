@@ -86,6 +86,11 @@ LAYERS: dict[str, list[list[str]]] = {
         # Every pack's place art within its 10 MB budget (operator ruling on F-d1-5, S14 16f-d2).
         ["python3", "scripts/check_pack_size.py"],
         ["python3", "scripts/check_pack_size.py", "--self-test"],
+        # Optional packs stay optional (X-S30-18, S30-h1 §5.10): no tracked file outside an optional pack
+        # and its declared paths names it; the checker's planted cases. Its declared binary checks run in
+        # `core`; the copy without every optional pack, in the nightly.
+        ["python3", "scripts/check_optional_packs.py", "scan"],
+        ["python3", "scripts/check_optional_packs.py", "--self-test"],
         ["python3", "scripts/ci_changes.py", "--self-test"],
         # The packaging script's A-R3 exclusions, A-R4 budget and archive determinism (S23 R-a).
         ["python3", "scripts/package.py", "--self-test"],
@@ -220,6 +225,14 @@ LAYERS.update({
          "scale"],
         ["python3", "scripts/check_scratch.py", "left", "--target-dir", "target"],
     ],
+    # Optional packs (S30-h1 §5.10, Q-S30h-8, Q-S30h-9): each pack's slow or networked checks (an upstream
+    # file re-fetched at its pinned commit and its conversion re-checked), then the copy of HEAD
+    # without every optional pack and its dependents formats, lints and passes the workspace's tests (X-S30-19).
+    "optional": [
+        ["python3", "scripts/check_optional_packs.py", "nightly"],
+        ["python3", "scripts/check_optional_packs.py", "without"],
+        ["python3", "scripts/check_scratch.py", "left", "--target-dir", "target"],
+    ],
     # The unchanged default suite sampled twice more on this commit (flakes); every sample runs.
     "core-repeat": [
         ["cargo", "test", "--workspace", "--no-run"],
@@ -341,7 +354,7 @@ LAYERS.update({
 # INCONCLUSIVE and one that ran and failed is FAIL (I-13c-3). Per-PR layers write nothing.
 NIGHTLY_LAYERS = {
     "parity-long", "stability", "core-repeat", "clients", "clients-probes", "agent-observer", "farfield-3d",
-    "memory-scale-12", "memory-scale-100", "speech",
+    "memory-scale-12", "memory-scale-100", "speech", "optional",
 }
 
 # The Python workspace (sdk/python; DECISIONS.md DEP-26, ARC-48's note of 2026-10-08). Its tests never
@@ -410,6 +423,11 @@ PYTHON_AREA_COMMANDS: list[tuple[str, list[str]]] = [
     ("clients/agent", ["uv", "run", "--locked", "pytest", "clients/agent"]),
     ("tools/onboarding", ["uv", "run", "--locked", "pytest", "tools/onboarding"]),
     ("tools/worldgen", ["uv", "run", "--locked", "pytest", "tools/worldgen"]),
+    # Each optional pack's declared binary checks (S30-h1 §5.10 step 3, D-h1-3): here, where the debug binary is
+    # built on all three platforms; seconds. `core` runs its tests from an archive and has no binary to hand.
+    # The area is every Entity Pack (this script names no pack): a change to any of them re-runs the checks.
+    ("entities",
+     [sys.executable, "scripts/check_optional_packs.py", "run", "--binary", "target/debug/mineworld"]),
     (PIPELINE, ["uv", "run", "--locked", "pytest", f"{PIPELINE}/tests"]),
     (PIPELINE, [sys.executable, f"{PIPELINE}/cast.py", "check-characters"]),
     # S36-P1: C-3 and C-4 over every prop of the model library (needs numpy and the mesh libraries, so it runs
