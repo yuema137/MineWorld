@@ -72,6 +72,15 @@ FAST_COVERED_PREFIXES = ("packaging/",)
 
 # The Python areas (ci_layer.py PYTHON_AREA_COMMANDS, not restated here): a change under one tests that area.
 PYTHON_AREAS = tuple(dict.fromkeys(area for area, _ in ci_layer.PYTHON_AREA_COMMANDS))
+# A repository script that an area's command runs (`[sys.executable, "scripts/x.py", ...]`) belongs to that
+# area: an edit to it re-runs the command, as an edit under the area's path does (e.g. the optional packs'
+# checker and its `run`, S30-h1). Read from the commands, not restated here.
+# A script two areas run selects both (a set, never a last-wins choice).
+PYTHON_AREA_SCRIPTS: dict[str, set[str]] = {}
+for _area, _command in ci_layer.PYTHON_AREA_COMMANDS:
+    for _argument in _command:
+        if isinstance(_argument, str) and _argument.startswith("scripts/") and _argument.endswith(".py"):
+            PYTHON_AREA_SCRIPTS.setdefault(_argument, set()).add(_area)
 # The areas whose tests start the real `mineworld` binary (real_server / real_binary markers).
 BINARY_AREAS = tuple(area for area in PYTHON_AREAS if area not in ci_layer.PYTHON_NO_BINARY)
 PYTHON_ROOT_FILES = frozenset({"pyproject.toml", "uv.lock", ".python-version"})
@@ -93,6 +102,10 @@ GODOT_PREFIXES = (
     "clients/2d/", "clients/3d-spike/", "clients/shared/", "clients/protocol/", "clients/runtime/",
     "presentation/", "tools/presentation/", "tools/far-field/",
 )
+# The Godot clients and what they load at run time: a change here reaches the far-field check whether or not a
+# Rust file names the path (#674: `farfield` runs on an impact run when its selection reaches client_far_field).
+FARFIELD_CLIENT_PREFIXES = ("clients/2d/", "clients/3d-spike/", "clients/shared/", "clients/protocol/",
+                            "clients/runtime/", "tools/far-field/")
 GODOT_FILES = frozenset({"mineworld-2d", "mineworld-3d", "mineworld-slice"})
 
 # IC-7 and ARC-347 (ci_removability.py): what deleting the LM controller or the 3D client touches, by path,
@@ -201,6 +214,7 @@ class Selection:
     changed_tests: set[str] = field(default_factory=set)  # targets a changed test file selected (rule 1, I-1)
     python: set[str] = field(default_factory=set)
     godot: bool = False
+    farfield: bool = False  # a Godot target an impact run gives its own job (ci_godot.IMPACT_OWN_JOB)
     removability: bool = False
     platforms: bool = False
     reasons: list[str] = field(default_factory=list)
@@ -284,6 +298,46 @@ def module_users(package: Package, inner: str, readers: Readers) -> list[str]:
     return sorted(users) or sorted(package.tests)
 
 
+def data_users(package: Package, inner: str, readers: Readers) -> list[str]:
+    """The test targets of `package` that read the test data file `inner` (`tests/...`, not a `.rs` file): the union
+    of the targets whose Rust files name its path under `tests/`, name its directory, or (inside that directory, as
+    `include_str!("arrivals.yaml")` does) its bare file name, and, when it sits in a test module's directory
+    (`tests/m/...`), every target that declares `mod m;`. Never the first hit alone: #674 review, where
+    `tests/acceptance/tests/newcomers/arrivals.yaml` is read by `newcomers/mod.rs`, which four targets declare, and
+    by name by `newcomers_refusals.rs`. #664: `tests/fixtures/posture_life/SOURCE.md` is named by `posture_life.rs`
+    through `"/tests/fixtures/posture_life"`. Empty when nothing reads it: the caller then fails closed. A data file
+    is never a shared test module in its own right, which would select every target.
+
+    Only Rust readers in this package are seen. A reader in another package, a Python test or a Godot script is
+    invisible here, as it was before: such a file falls under the rule that fails closed when nothing is found."""
+    relative = inner[len("tests/"):]
+    directory = relative.rsplit("/", 1)[0] if "/" in relative else ""
+    tests_dir = package.directory + "/tests/"
+    users: set[str] = set()
+
+    def add(reader: str) -> None:
+        if reader.startswith(tests_dir):
+            within = reader[len(package.directory) + 1:]
+            target = target_of(package, within)
+            users.update({target} if target is not None else module_users(package, within, readers))
+
+    for reader in readers(relative):
+        add(reader)
+    if directory:
+        for reader in readers(directory):
+            add(reader)
+        for reader in readers(relative.rsplit("/", 1)[1]):
+            if reader.startswith(tests_dir + directory + "/"):
+                add(reader)
+        if "/" not in directory and target_of(package, inner) is None:
+            declared = [r for r in readers(f"mod {directory};") if r.startswith(tests_dir)]
+            for reader in declared:
+                target = target_of(package, reader[len(package.directory) + 1:])
+                if target is not None:
+                    users.add(target)
+    return sorted(users)
+
+
 def select_in_package(selection: Selection, workspace: Workspace, package: Package, path: str,
                       readers: Readers) -> None:
     inner = path[len(package.directory) + 1:]
@@ -294,6 +348,14 @@ def select_in_package(selection: Selection, workspace: Workspace, package: Packa
             selection.changed_tests.add(target)
             selection.reasons.append(f"{path}: test target {package.name}::{target}")
             return
+        if not inner.endswith(".rs"):
+            users = data_users(package, inner, readers)
+            if users:
+                for target in users:
+                    selection.add_test(target, package.name)
+                selection.reasons.append(f"{path}: test data of {len(users)} test target(s) of {package.name} "
+                                         f"that name it or its directory")
+                return
         users = module_users(package, inner, readers)
         for target in users:
             selection.add_test(target, package.name)
@@ -372,7 +434,10 @@ def cover_selected(selection: Selection, workspace: Workspace) -> None:
     coverage = ignored_coverage()
     for target in sorted(selection.tests):
         where = coverage.get(target)
-        if where == "godot":
+        if where == "godot" and target in ci_godot.IMPACT_OWN_JOB:
+            selection.farfield = True
+            selection.reasons.append(f"{target}: its ignored tests run in {ci_godot.IMPACT_OWN_JOB[target]}")
+        elif where == "godot":
             selection.godot = True
             selection.reasons.append(f"{target}: its ignored tests run in impact-godot")
         elif where == "nightly" and target in selection.changed_tests:
@@ -385,6 +450,7 @@ def cover_selected(selection: Selection, workspace: Workspace) -> None:
     binary = next((p.name for p in workspace.packages.values() if p.directory == BINARY_PACKAGE_DIR), None)
     if binary is not None and binary in selection.packages:
         selection.godot = True
+        selection.farfield = True
         selection.python.update(BINARY_AREAS)
         selection.reasons.append(f"{binary} is selected: the Godot client tests and the Python areas that "
                                  "drive the binary run too")
@@ -411,6 +477,7 @@ def flag_data(selection: Selection, path: str) -> bool:
     root = content_root(path)
     if root is not None:
         selection.godot = True
+        selection.farfield = True
         selection.python.update(BINARY_AREAS)
         if root == "presentation":
             selection.python.add(ci_layer.PIPELINE)
@@ -421,6 +488,11 @@ def flag_data(selection: Selection, path: str) -> bool:
         selection.godot = True
         selection.reasons.append(f"{path}: the Godot client tests")
         claimed = True
+    if path.startswith(FARFIELD_CLIENT_PREFIXES):
+        # Both clients load these at run time, and no Rust file names them, so readers cannot link them to
+        # client_far_field: a change here may break the far-field renders (#674 review C).
+        selection.farfield = True
+        selection.reasons.append(f"{path}: a Godot client the far-field check runs: farfield")
     if path.startswith(REMOVABILITY_PREFIXES) or path in PYTHON_ROOT_FILES:
         selection.removability = True
     return claimed
@@ -441,7 +513,15 @@ def select(paths: list[str], workspace: Workspace, readers: Readers, changed_lin
         if path in GLOBAL_FILES or path.startswith(GLOBAL_PREFIXES):
             selection.full.append(f"{path}: a build root or the CI definition")
             continue
-        if fast_covered(path):
+        area_script = path in PYTHON_AREA_SCRIPTS
+        if area_script:
+            # Checked before `fast`: a script `fast` runs one way (a scan, a self-test) may also be run another
+            # way by an area's command (the optional packs' `run`), which only that area exercises. It then
+            # falls through: its Rust readers are selected too, as for any other path.
+            areas = sorted(PYTHON_AREA_SCRIPTS[path])
+            selection.python.update(areas)
+            selection.reasons.append(f"{path}: the script Python area(s) {', '.join(areas)} run")
+        elif fast_covered(path):
             selection.reasons.append(f"{path}: covered by fast")
             continue
         if is_platform_path(path):
@@ -455,7 +535,7 @@ def select(paths: list[str], workspace: Workspace, readers: Readers, changed_lin
             select_in_package(selection, workspace, package, path, readers)
             flag_data(selection, path)
             continue
-        claimed = flag_data(selection, path)
+        claimed = flag_data(selection, path) or area_script
         named = select_readers(selection, workspace, path, readers)
         rust = rust or named
         if not (claimed or named):

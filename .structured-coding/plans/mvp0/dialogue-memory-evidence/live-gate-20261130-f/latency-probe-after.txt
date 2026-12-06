@@ -1,0 +1,5 @@
+load before probe: { 6.53 7.62 10.55 }
+[0] 5.8 s choice: {"act": "say", "amount": 0, "offer": null, "place": null, "recalls": [{"quote": "By the way, the weather is lovely this morning."}, {"quote": 
+[1] 6.2 s choice: {"act": "say", "amount": 0, "offer": null, "place": null, "recalls": [{"quote": "By the way, the weather is lovely this morning."}, {"quote": 
+[2] 6.6 s choice: {"act": "say", "amount": 0, "offer": null, "place": null, "recalls": [{"quote": "By the way, the weather is lovely this morning."}, {"quote": 
+load after probe: { 7.21 7.71 10.53 }
