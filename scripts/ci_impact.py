@@ -75,12 +75,12 @@ PYTHON_AREAS = tuple(dict.fromkeys(area for area, _ in ci_layer.PYTHON_AREA_COMM
 # A repository script that an area's command runs (`[sys.executable, "scripts/x.py", ...]`) belongs to that
 # area: an edit to it re-runs the command, as an edit under the area's path does (e.g. the optional packs'
 # checker and its `run`, S30-h1). Read from the commands, not restated here.
-PYTHON_AREA_SCRIPTS = {
-    argument: area
-    for area, command in ci_layer.PYTHON_AREA_COMMANDS
-    for argument in command
-    if isinstance(argument, str) and argument.startswith("scripts/") and argument.endswith(".py")
-}
+# A script two areas run selects both (a set, never a last-wins choice).
+PYTHON_AREA_SCRIPTS: dict[str, set[str]] = {}
+for _area, _command in ci_layer.PYTHON_AREA_COMMANDS:
+    for _argument in _command:
+        if isinstance(_argument, str) and _argument.startswith("scripts/") and _argument.endswith(".py"):
+            PYTHON_AREA_SCRIPTS.setdefault(_argument, set()).add(_area)
 # The areas whose tests start the real `mineworld` binary (real_server / real_binary markers).
 BINARY_AREAS = tuple(area for area in PYTHON_AREAS if area not in ci_layer.PYTHON_NO_BINARY)
 PYTHON_ROOT_FILES = frozenset({"pyproject.toml", "uv.lock", ".python-version"})
@@ -450,15 +450,15 @@ def select(paths: list[str], workspace: Workspace, readers: Readers, changed_lin
         if path in GLOBAL_FILES or path.startswith(GLOBAL_PREFIXES):
             selection.full.append(f"{path}: a build root or the CI definition")
             continue
-        if path in PYTHON_AREA_SCRIPTS:
+        area_script = path in PYTHON_AREA_SCRIPTS
+        if area_script:
             # Checked before `fast`: a script `fast` runs one way (a scan, a self-test) may also be run another
-            # way by an area's command (the optional packs' `run`), which only that area exercises.
-            selection.python.add(PYTHON_AREA_SCRIPTS[path])
-            selection.reasons.append(f"{path}: the script Python area {PYTHON_AREA_SCRIPTS[path]} runs")
-            if fast_covered(path):
-                selection.reasons.append(f"{path}: also covered by fast")
-            continue
-        if fast_covered(path):
+            # way by an area's command (the optional packs' `run`), which only that area exercises. It then
+            # falls through: its Rust readers are selected too, as for any other path.
+            areas = sorted(PYTHON_AREA_SCRIPTS[path])
+            selection.python.update(areas)
+            selection.reasons.append(f"{path}: the script Python area(s) {', '.join(areas)} run")
+        elif fast_covered(path):
             selection.reasons.append(f"{path}: covered by fast")
             continue
         if is_platform_path(path):
@@ -472,7 +472,7 @@ def select(paths: list[str], workspace: Workspace, readers: Readers, changed_lin
             select_in_package(selection, workspace, package, path, readers)
             flag_data(selection, path)
             continue
-        claimed = flag_data(selection, path)
+        claimed = flag_data(selection, path) or area_script
         named = select_readers(selection, workspace, path, readers)
         rust = rust or named
         if not (claimed or named):

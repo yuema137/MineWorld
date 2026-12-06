@@ -60,6 +60,8 @@ SYNTHETIC_READERS = {
     "mod godot2d;": ["tools/cli/tests/client_2d.rs"],
     "docs/guide": ["tools/cli/tests/guide/page_run.rs", "kernel/src/lib.rs"],
     "scripts/depiction_variant.py": ["tools/cli/tests/guide.rs"],
+    # A synthetic Rust reader of an area's script: the area does not end the classification (#665 review).
+    "scripts/check_optional_packs.py": ["tools/cli/tests/guide.rs"],
     "sdk/python": [],
     # Readers of the CI definition and build configuration, so that only GLOBAL_PREFIXES (not the "nothing
     # reads it" fallback) can make these paths full (coordinator mutation of 2026-11-29).
@@ -112,9 +114,10 @@ def cases() -> list[tuple[str, list[str], list[str], dict]]:
          {"full": False, "python": {"tools/onboarding", "clients/agent"}}),
         ("#631: the root pyproject.toml runs every area, clients/agent among them", ["pyproject.toml"], [],
          {"full": False, "python_has": {"clients/agent"}}),
-        ("a script an area's command runs selects that area (the optional packs' checker, S30-h1)",
+        ("a script an area's command runs selects that area and still its Rust readers (the optional packs' "
+         "checker, S30-h1; #665 review)",
          ["scripts/check_optional_packs.py"], [],
-         {"full": False, "python_has": {"entities"}}),
+         {"full": False, "python_has": {"entities"}, "tests": {"guide"}}),
         ("Godot-only: the 2D client; the CLI source that launches it reaches the binary",
          ["clients/2d/scripts/app.gd"], [],
          {"full": False, "godot": True, "tests": {"client_2d"}, "absent": {"mw-kernel"}, "platforms": False}),

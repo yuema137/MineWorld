@@ -683,7 +683,9 @@ def self_test_workflow() -> list[tuple[str, bool]]:
     layer_source = (ROOT / "scripts" / "ci_layer.py").read_text(encoding="utf-8")
     recorded_block = re.search(r"^NIGHTLY_LAYERS = \{\n(.*?)^\}", layer_source, re.MULTILINE | re.DOTALL)
     recorded = set(re.findall(r'"([a-z0-9-]+)"', recorded_block.group(1))) if recorded_block else set()
-    run = set(re.findall(r"^ {10}layer: ([a-z0-9-]+)$", text, re.MULTILINE))
+    # Any indentation, and a value that is not a plain layer name is kept (and then fails the subset check)
+    # rather than silently dropped (#665 review).
+    run = set(re.findall(r"^\s+layer:\s*(\S+)\s*$", text, re.MULTILINE))
     judged = set(re.findall(r"--layer ([a-z0-9-]+)", text))
     return [
         ("every layer a nightly job runs or judges records its result (NIGHTLY_LAYERS)",
