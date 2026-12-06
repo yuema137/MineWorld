@@ -68,14 +68,39 @@ jobs:
       impact_shards: ${{ steps.classify.outputs.impact_shards }}
       impact_python: ${{ steps.classify.outputs.impact_python }}
       impact_godot: ${{ steps.classify.outputs.impact_godot }}
+      impact_farfield: ${{ steps.classify.outputs.impact_farfield }}
       impact_removability: ${{ steps.classify.outputs.impact_removability }}
       impact_platforms: ${{ steps.classify.outputs.impact_platforms }}
+      # The pull request's draft state NOW, read from the API, never the event payload: a push made while a
+      # draft and a `ready_for_review` seconds later start two runs, the concurrency group keeps the newer, and
+      # when that is the push's run its payload still says draft (#685, run 47615668181). Every gated job reads
+      # this output; a lookup that fails fails `changes`, and every gate with it, never a silent skip.
+      draft: ${{ steps.draft.outputs.draft || 'false' }}
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
+      # Fail-closed by construction: `set -euo pipefail` (a failed `gh api` fails the step), and
+      # `ci_changes.py --draft-state` accepts exactly true or false and exits 1 on anything else (its self-test).
+      - id: draft
+        if: github.event_name == 'pull_request'
+        name: Read the pull request's draft state now
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          raw=$(gh api "repos/$REPO/pulls/$NUMBER" --jq .draft)
+          draft=$(python3 scripts/ci_changes.py --draft-state "$raw")
+          echo "draft now: $draft"
+          echo "draft=$draft" >> "$GITHUB_OUTPUT"
       - id: classify
         name: Classify the change set
         env:
@@ -85,9 +110,9 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha || github.event.after }}
           LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
           MILESTONE: ${{ inputs.milestone && 'true' || 'false' }}
-          # A draft pull request runs no gated job (the `!github.event.pull_request.draft` conditions below); the
-          # classification still prints its mode, so it says the gated jobs are skipped.
-          DRAFT: ${{ github.event.pull_request.draft && 'true' || 'false' }}
+          # A draft pull request runs no gated job but the required gates, which fail on it (below); the
+          # classification still prints its mode, so it says the gated jobs are skipped. Its live state (above).
+          DRAFT: ${{ steps.draft.outputs.draft == 'true' && 'true' || 'false' }}
           # The selection reads `cargo metadata --no-deps` (no build, no network). The runner's own stable
           # cargo reads the manifests; installing the pinned toolchain here would cost the minute this job
           # exists to save. A cargo that cannot read them makes the run `full`, never a silent pass.
@@ -188,7 +213,8 @@ jobs:
   #
   # Triggers: non-draft PRs, main, dispatch, and scratch branches pushed to show a mutation turning CI red
   # (step-14 §9.0 R-4). A `-image` scratch branch exists for the image job only; a `-nightly` one for
-  # nightly.yml (ARC-83), which runs its own samples of this suite. Windows and macOS run natively, with
+  # nightly.yml (ARC-83), which runs its own samples of this suite; a `-weekly` one for weekly.yml (ARC-83
+  # note of 2026-11-30). Windows and macOS run natively, with
   # `test`'s commands (step-14 §15.5); the whole checkout, whose longest path is 120 characters, far inside
   # Windows' MAX_PATH; .gitattributes checks text out with LF on every platform (step-14 W-3). Runner
   # labels are pinned, never `-latest`, as AC-8's are (DEP-19, step-14 §13.0.3).
@@ -198,11 +224,11 @@ jobs:
     if: >-
       needs.changes.outputs.code == 'true' && needs.changes.outputs.mode == 'full' && (
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      (github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true') ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -228,11 +254,11 @@ jobs:
     if: >-
       needs.changes.outputs.code == 'true' && needs.changes.outputs.mode == 'full' && (
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      (github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true') ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     strategy:
       fail-fast: false
       matrix:
@@ -263,7 +289,7 @@ jobs:
     needs: changes
     if: >-
       needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_core == 'true' &&
-      github.event_name == 'pull_request' && !github.event.pull_request.draft
+      github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -290,7 +316,7 @@ jobs:
     if: >-
       needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_core == 'true' &&
       needs.changes.outputs.impact_platforms == 'true' &&
-      github.event_name == 'pull_request' && !github.event.pull_request.draft
+      github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -316,7 +342,7 @@ jobs:
     needs: changes
     if: >-
       needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_python != '' &&
-      github.event_name == 'pull_request' && !github.event.pull_request.draft
+      github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
@@ -331,14 +357,15 @@ jobs:
 
   # The Godot client tests on Linux, as the nightly's `clients` layer runs them (ci_godot.py, its named
   # skips included), in three shards by GODOT_WEIGHTS, when a client, a Presentation Pack, a launcher or
-  # the server changed. The 3D rendered far-field check stays in `farfield` (full runs) and the nightly.
-  # Judged by `test`.
+  # the server changed. `client_far_field` is in none of them (ci_godot.py IMPACT_OWN_JOB): its 3D renders
+  # take about an hour on lavapipe and ran out a 60-minute shard (#668); it runs in `farfield` below, as in a
+  # full run. Judged by `test`.
   impact-godot:
     name: impact-godot (${{ matrix.shard }})
     needs: changes
     if: >-
       needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_godot == 'true' &&
-      github.event_name == 'pull_request' && !github.event.pull_request.draft
+      github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -352,26 +379,27 @@ jobs:
       - uses: ./.github/actions/godot
       - uses: ./.github/actions/native
         with:
-          layer: clients
+          layer: clients-impact
           shard: ${{ matrix.shard }}
 
   test:
     name: test
-    needs: [changes, test-archive, test-shard, impact-core, impact-python, impact-godot]
+    needs: [changes, test-archive, test-shard, impact-core, impact-python, impact-godot, farfield]
     if: >-
       always() && !cancelled() && (
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      github.event_name == 'pull_request' ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.mode == 'full') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Require every shard green, or say why none ran
         env:
           CHANGES: ${{ needs.changes.result }}
+          DRAFT: ${{ needs.changes.outputs.draft }}
           CODE: ${{ needs.changes.outputs.code }}
           MODE: ${{ needs.changes.outputs.mode }}
           NOTE: ${{ needs.changes.outputs.note }}
@@ -383,15 +411,21 @@ jobs:
           PYTHON: ${{ needs.impact-python.result }}
           WANT_GODOT: ${{ needs.changes.outputs.impact_godot }}
           GODOT: ${{ needs.impact-godot.result }}
+          WANT_FARFIELD: ${{ needs.changes.outputs.impact_farfield }}
+          FARFIELD: ${{ needs.farfield.result }}
         run: |
           if [ "$CHANGES" != success ]; then echo "changes: $CHANGES: nothing is known, so nothing passes"; exit 1; fi
+          if [ "$DRAFT" = true ]; then echo "draft: this pull request is a draft now, so it is not judged; mark it ready for review and a fresh run judges it"; exit 1; fi
           if [ "$MODE" = impact ]; then
             echo "test: $NOTE (the selection and its reasons are in the changes job's log)" | tee -a "$GITHUB_STEP_SUMMARY"
             status=0
             if [ "$WANT_CORE" = true ]; then echo "impact-core: $CORE" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$CORE" = success ] || status=1; fi
             if [ -n "$WANT_PYTHON" ]; then echo "impact-python ($WANT_PYTHON): $PYTHON" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$PYTHON" = success ] || status=1; fi
             if [ "$WANT_GODOT" = true ]; then echo "impact-godot: $GODOT" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$GODOT" = success ] || status=1; fi
-            if [ "$WANT_CORE" != true ] && [ -z "$WANT_PYTHON" ] && [ "$WANT_GODOT" != true ]; then
+            # client_far_field runs in farfield on an impact run (#674): judged here as it was inside impact-godot.
+            # Wanted, only success passes; not wanted, farfield is not judged (a skipped run is neutral).
+            if [ "$WANT_FARFIELD" = true ]; then echo "farfield: $FARFIELD" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$FARFIELD" = success ] || status=1; fi
+            if [ "$WANT_CORE" != true ] && [ -z "$WANT_PYTHON" ] && [ "$WANT_GODOT" != true ] && [ "$WANT_FARFIELD" != true ]; then
               echo "impact: no test reachable from this change beyond fast" | tee -a "$GITHUB_STEP_SUMMARY"
             fi
             exit "$status"
@@ -411,11 +445,11 @@ jobs:
     if: >-
       needs.changes.outputs.code == 'true' && needs.changes.outputs.mode == 'full' && (
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      (github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true') ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     runs-on: windows-2025
     timeout-minutes: 45
     steps:
@@ -441,11 +475,11 @@ jobs:
     if: >-
       needs.changes.outputs.code == 'true' && needs.changes.outputs.mode == 'full' && (
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      (github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true') ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     strategy:
       fail-fast: false
       matrix:
@@ -473,17 +507,18 @@ jobs:
     if: >-
       always() && !cancelled() && (
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      github.event_name == 'pull_request' ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.mode == 'full') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Require every shard green, or say why none ran
         env:
           CHANGES: ${{ needs.changes.result }}
+          DRAFT: ${{ needs.changes.outputs.draft }}
           CODE: ${{ needs.changes.outputs.code }}
           MODE: ${{ needs.changes.outputs.mode }}
           NOTE: ${{ needs.changes.outputs.note }}
@@ -493,6 +528,7 @@ jobs:
           NATIVE: ${{ needs.impact-core-native.result }}
         run: |
           if [ "$CHANGES" != success ]; then echo "changes: $CHANGES: nothing is known, so nothing passes"; exit 1; fi
+          if [ "$DRAFT" = true ]; then echo "draft: this pull request is a draft now, so it is not judged; mark it ready for review and a fresh run judges it"; exit 1; fi
           if [ "$MODE" = impact ] && [ "$WANT" = true ]; then
             echo "test-windows: platform-specific change: impact-core on macOS and Windows: $NATIVE" | tee -a "$GITHUB_STEP_SUMMARY"
             test "$NATIVE" = success
@@ -523,11 +559,11 @@ jobs:
     if: >-
       needs.changes.outputs.code == 'true' && needs.changes.outputs.mode == 'full' && (
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      (github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true') ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -553,11 +589,11 @@ jobs:
     if: >-
       needs.changes.outputs.code == 'true' && needs.changes.outputs.mode == 'full' && (
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      (github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true') ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     strategy:
       fail-fast: false
       matrix:
@@ -590,17 +626,18 @@ jobs:
     if: >-
       always() && !cancelled() && (
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      github.event_name == 'pull_request' ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.mode == 'full') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Require every shard green, or say why none ran
         env:
           CHANGES: ${{ needs.changes.result }}
+          DRAFT: ${{ needs.changes.outputs.draft }}
           CODE: ${{ needs.changes.outputs.code }}
           MODE: ${{ needs.changes.outputs.mode }}
           NOTE: ${{ needs.changes.outputs.note }}
@@ -610,6 +647,7 @@ jobs:
           NATIVE: ${{ needs.impact-core-native.result }}
         run: |
           if [ "$CHANGES" != success ]; then echo "changes: $CHANGES: nothing is known, so nothing passes"; exit 1; fi
+          if [ "$DRAFT" = true ]; then echo "draft: this pull request is a draft now, so it is not judged; mark it ready for review and a fresh run judges it"; exit 1; fi
           if [ "$MODE" = impact ] && [ "$WANT" = true ]; then
             echo "test-macos: platform-specific change: impact-core on macOS and Windows: $NATIVE" | tee -a "$GITHUB_STEP_SUMMARY"
             test "$NATIVE" = success
@@ -637,11 +675,11 @@ jobs:
     if: >-
       needs.changes.outputs.code == 'true' && needs.changes.outputs.mode == 'full' && (
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      (github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true') ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     strategy:
       fail-fast: false
       matrix:
@@ -660,7 +698,8 @@ jobs:
   # RL-e0 (Q-FF-5, operator 2026-10-15): the far-field checks on Linux -- the 3D rendered check, the 2D
   # clear-colour check and the two validators' agreement (tools/cli/tests/client_far_field.rs) -- on a
   # full run (ARC-154) when scripts/ci_changes.py says a client, a Presentation Pack, a launcher or the
-  # harness changed (a milestone dispatch: always). Godot under Xvfb with Mesa
+  # harness changed (a milestone dispatch: always), and on a pull request's impact run whenever it runs the
+  # Godot client tests (`impact-godot`, which leaves `client_far_field` here; #668). Godot under Xvfb with Mesa
   # (.github/actions/godot, DEP-45). Not a required check until the operator makes it one. This is the
   # hosted Linux run of the 3D rendered check (R-FF-1, ruled 2026-10-15): the nightly `clients` group runs
   # the 3D check on Windows only, and the 2D check and the validators on all three OSes
@@ -669,17 +708,21 @@ jobs:
     name: farfield
     needs: changes
     if: >-
-      needs.changes.outputs.clients == 'true' && needs.changes.outputs.mode == 'full' && (
+      ((needs.changes.outputs.clients == 'true' && needs.changes.outputs.mode == 'full') ||
+       (needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_farfield == 'true')) && (
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      (github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true') ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     runs-on: ubuntu-24.04
     # R-FF-1 (ruled 2026-10-15, (b); placement ruled 2026-10-17, primary): the 3D check (import included)
-    # took 41.7-46.9 min on lavapipe, the job 50-53 min.
-    timeout-minutes: 90
+    # took 41.7-46.9 min on lavapipe, the job 50-53 min. With every far-field test now finishing (#657's drain) it
+    # takes 67 min (run 46555274059) to more than 90: run 47631923165 was cancelled at 90 in both its first attempt
+    # and its rerun, inside the last test. So 150 (coordinator, 2026-12-06; carried by #668, which needs it to
+    # go green since #674 makes `test` judge farfield).
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -706,11 +749,11 @@ jobs:
     if: >-
       needs.changes.outputs.code == 'true' && needs.changes.outputs.mode == 'full' && (
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      (github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true') ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     strategy:
       fail-fast: false
       matrix:
@@ -763,11 +806,11 @@ jobs:
       needs.changes.outputs.code == 'true' && (needs.changes.outputs.mode == 'full' ||
       (needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_removability == 'true')) && (
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      (github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true') ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     strategy:
       fail-fast: false
       matrix:
@@ -791,17 +834,18 @@ jobs:
     if: >-
       always() && !cancelled() && (
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      github.event_name == 'pull_request' ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.mode == 'full') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Require a classified change set and every shard, or say why removability is deferred
         env:
           CHANGES: ${{ needs.changes.result }}
+          DRAFT: ${{ needs.changes.outputs.draft }}
           CODE: ${{ needs.changes.outputs.code }}
           MODE: ${{ needs.changes.outputs.mode }}
           NOTE: ${{ needs.changes.outputs.note }}
@@ -809,6 +853,7 @@ jobs:
           SHARDS: ${{ needs.removability-shard.result }}
         run: |
           if [ "$CHANGES" != success ]; then echo "changes: $CHANGES: nothing is known, so nothing passes"; exit 1; fi
+          if [ "$DRAFT" = true ]; then echo "draft: this pull request is a draft now, so it is not judged; mark it ready for review and a fresh run judges it"; exit 1; fi
           runs=false
           if [ "$CODE" != true ]; then
             echo "removability: $NOTE" | tee -a "$GITHUB_STEP_SUMMARY"

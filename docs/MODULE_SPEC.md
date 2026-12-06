@@ -2063,6 +2063,16 @@ declarations into [`docs/reference/interaction-list.md`](reference/interaction-l
 | **reference list** | A section compiled into a pack: always `default` (today's behaviour), and any named list the pack ships. |
 | **region** | A place whose section entries override the world's for that place. |
 
+**The list and rules-in-use** (`ARC-379`). The list is the operational part of an Institution's rules-in-use
+([`CORE_CONCEPTS.md`](CORE_CONCEPTS.md) §9.3) for the installed actions:
+- A **role** here is a position in one interaction. It is not an **Office**, which is a slot a Person holds in an
+  Institution.
+- An entity class is a tag, fixed during play. Holding an Office is a Relation that may change.
+- A **rule** here is a permission (`permit` or `forbid`). An obligation is a **Commitment** (CORE_CONCEPTS §9.2),
+  never a rule.
+- A list's conditions are places and regions only. An entry that applies while a **Provision** is in force is not
+  part of this grammar until a decision record adds it.
+
 **Classes** (`ARC-64`). `configure/classes.yaml`, listed as `classes` in `configure:`:
 
 ```yaml
@@ -2546,8 +2556,12 @@ property, and it never changes who a Person is (INV-1).
   it joins each seat that `mineworld decisions --json` assigns to `lm`, and it is the only process that
   holds such a seat while it runs. Its social choices (what to say, to whom, which offered affordance to
   attempt) come from a language model through the P5 gateway; a model's text is a proposal that the
-  controller validates, and a request is built only through `mineworld_sdk.offers`. It never chooses
-  movement. When it cannot decide (a failed consult, an exhausted retry layer, a breached bound, an open
+  controller validates, and a request is built only through `mineworld_sdk.offers`. It chooses movement
+  only as a place to go (the `go` choice, `pr-le-leave-early.md`): an accepted `walk-to` is then walked by
+  the SDK's pacer (`mineworld_sdk.pacer`), one offered `walk-step` per wall second, under the seat's one
+  submit lock; it never chooses a position or a stride. A launcher may run it as its supervised child
+  ([`cognition-supervised.md`](cognition-supervised.md); `tools/launch/LAUNCHER.md` §10;
+  `ARC-372`). When it cannot decide (a failed consult, an exhausted retry layer, a breached bound, an open
   breaker), it gives the seat back with `leave`, and the server's fallback model for that seat drives it
   (`took_over: "hosted"`). The hand-back is host state: no fact is written and no world state changes.
   Retry layers (transport, content, semantic), the per-seat circuit breaker, the consult deadline and the
