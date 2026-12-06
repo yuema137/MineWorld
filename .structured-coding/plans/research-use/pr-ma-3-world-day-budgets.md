@@ -1,5 +1,7 @@
 # PR MA-3: world-day budgets, and a headless run that waits for its language-model seats
 
+**Review:** red team `_reviews/685-20261206.md`, FREEZE-AFTER-FIXES. H1, H2, M1, M2 and M3 are fixed in this revision
+(§§4.3, 4.4, 4.7, header, A-3/A-4/A-4b, §9).
 **Lifecycle:** `DRAFT` (2026-12-06). Not frozen and not approved. No code until the operator approves a
 `DESIGN FROZEN` header and the execution contract (§10).
 **Parent:** [`memory-architecture.md`](memory-architecture.md) §8, stage MA-3, first memory step by the operator's ruling of
@@ -13,8 +15,12 @@ out-of-process model), INV-1, INV-4, INV-13, `MODULE_SPEC.md` §5.
 
 **Plain statement of size.** The world-day budget is a small, cognition-only change. Making a headless run **wait** for
 a model is not: it needs a **host-loop change in `mineworld run`** and an **additive transport contract** (lockstep frames
-between `run` and a cognition process). It touches no kernel, System Pack or server code, and changes nothing in the
-existing WebSocket protocol. Hence two PRs: **MA-3a** (about 3 commits, roughly 350 lines with tests) and **MA-3b**
+between `run` and a cognition process). It touches no kernel, System Pack, `server/` or `contracts/` code, and changes
+nothing in the existing WebSocket protocol. It **does** change shared surfaces, named here so that no reader takes
+"no contract change" too broadly (red team M3): a new published Python SDK module `mineworld_sdk.wire.lockstep`; new
+lockstep frame types in `tools/cli`; `run.rs` newly coupled to the server crate's wire encoders (`wire_fact`, the
+`Observation` encoding; the CLI already depends on them through `mineworld perceived`); and a **reversal of QS24-12**
+("`run` hosts no out-of-process model") under `--cognition`, which the new ARC names. Hence two PRs: **MA-3a** (about 3 commits, roughly 350 lines with tests) and **MA-3b**
 (about 6 commits, roughly 900 lines of Rust and 700 of Python with tests, plus one new ARC).
 
 ---
@@ -56,14 +62,15 @@ falls behind the world or is budget-starved into the fallback.
 1. **MA-3a:** a per-seat ceiling in model **calls and tokens per world day**, beside the wall ceilings, optional, and
    deterministic under replay.
 2. **MA-3b:** `mineworld run --cognition …` hosts the world's `lm` seats through an out-of-process cognition
-   process **in lockstep**. World time does not advance while a consult is in flight. The save is a function of the
-   pack, seed, age, code and **the model's answers**, and is independent of their latency.
+   process **in lockstep**. World time does not advance while a consult is in flight. The world's **history** (fact
+   log and journal) is a function of the pack, seed, age, code and **the model's answers**, and is independent of
+   their latency.
 3. Replay at two levels. (a) `mineworld replay` of the save re-executes the journal with **no** cognition process and
    no model (unchanged). (b) Re-running with cognition in `replay` mode from the run's cassettes reproduces the same
-   save byte for byte.
+   **fact log and journal** (§4.7). It does not reproduce the same save file: the manifest's world instance id differs.
 
 **Non-goals.** No change to the server, the WebSocket protocol, hosted pacing, the hosted defaults or the 2D/3D
-clients. No parallel consults across seats (§9 Q-MA3-6). No kernel or System Pack change. No new memory feature.
+clients. No parallel consults across seats (§9.2 Q-MA3b-4). No kernel or System Pack change. No new memory feature.
 No model call in CI.
 
 ## 3. Design A (MA-3a): world-day ceilings
@@ -117,17 +124,23 @@ cog → run   ready    {version, cursors:{seat: cursor|null}}             cursor
 cog → run   fatal    {seat, reason}                                     unrecoverable; the child then exits
 run → cog   step     {seat, at, observation, perceived:[PerceivedEvent…], through}
 cog → run   submit   {seat, request: ActionRequest}                     0 … `max_submits` per step
-run → cog   answer   {seat, result}                                     the dispatched result, at the same `at`
+run → cog   answer   {seat, result, perceived:[…], through}             the dispatched result at the same `at`, and what
+                                                                          the advance and the dispatch let the seat perceive
 cog → run   done     {seat, handback}                                   finished; handback: run the fallback now
 run → cog   bye      {}                                                 end of run; the child exits 0
 ```
 
 - One step is in flight at a time, so the exchange is strictly alternating and needs no ids.
 - `run` refuses an out-of-turn frame, an unknown seat or a version mismatch by name, and stops.
-- The frame types live in the composition root (`tools/cli`), not in `contracts/`. They are a host-to-controller
-  transport like the server's protocol module. The Python mirror is `mineworld_sdk.wire.lockstep`.
+- The frame types live in the composition root (`tools/cli/src/lockstep/frames.rs`), not in `contracts/`. They are a
+  host-to-controller transport like the server's protocol module. The Python mirror is a **new published SDK module**,
+  `mineworld_sdk.wire.lockstep`, versioned by `hello.version`.
+- `max_submits` per step is 4 (a consult submits once; the margin covers a `go` plus its first `walk-step`). A fifth
+  submit is refused and stops the run, by name.
 - A golden-frames test on both sides pins the encoding.
-- **Recorded in a new ARC** ("headless lockstep hosting of out-of-process controllers").
+- **Recorded in a new ARC** ("headless lockstep hosting of out-of-process controllers"). The ARC states by name that
+  it **reverses QS24-12** for `run` under `--cognition`: the `lm` seat's chain then starts at the external model, and
+  the header and the `mineworld decisions` listing say so. Without the flag QS24-12 stands.
 
 ### 4.3 Host loop (`tools/cli/src/run.rs`)
 
@@ -142,15 +155,26 @@ run → cog   bye      {}                                                 end of
 - The external seat stays out of `SeatModel` and is a separate branch of the loop. At each of its instants it does
   the following:
   - Instants are on the stride lattice: every `stride` (30 world s by default), not only every `PACE`, so a reply
-    comes within 30 world seconds (§9 Q-MA3-2).
+    comes within 30 world seconds (§9.2 Q-MA3b-1).
   - `advance_to(t)`, then `observe`.
   - It collects the facts this seat perceived since its last `through`, by `perceived_by` over the facts fired, in
     log order, and sends `step`.
-  - For each `submit`, it allocates an `ActionIntent` at `t` (journaled first, as today), dispatches it, and sends
-    `answer`.
+  - For each `submit`: **`advance_to(t)` again, then** allocate an `ActionIntent` at `t` (journaled first, as today),
+    dispatch it, and send `answer` with the result and the facts perceived since the last `through` (red team H2).
+    The kernel refuses a dispatch while scheduled work is due at or before its instant (`ScheduledWorkDue`,
+    `kernel/src/dispatch.rs`, `World::dispatch` doc). A first submit's resolution may schedule work due at `t` (a
+    Process waking at `now`, a zero-length activity), so the second submit would otherwise fail with a kernel error,
+    not a domain refusal. Advancing to the same `t` fires that work and does not move the clock. This is what the
+    hosted host and `run`'s existing `Consult::run` already do: advance, then dispatch.
   - On `done` it moves to the next instant.
-- **World time does not move between `step` and `done`.** The loop is single-threaded, and `advance_to` is only called
-  at the top of the next instant. This is the "pause". It is not host pacing state, it is not journaled, and no fact
+- **Deterministic order at an instant.** Seat `k`'s instants are `genesis + k + n·stride` for every seat, whether a
+  rule seat (consulted on lattice rounds, and on stride rounds while walking) or an external seat (consulted every
+  stride round). Since `run` admits at most `stride − 1` seats (`ARC-341`), **no two seats ever share an instant**.
+  Within one round, seats are taken in roster order, as today. A fallback consult after a handback runs at the
+  handing-back seat's own instant, after its `done`. The order is therefore a function of the roster and the stride
+  alone.
+- **World time does not move between `step` and `done`.** The loop is single-threaded; `advance_to` is only ever
+  called with the same `t` until `done`. This is the "pause". It is not host pacing state, it is not journaled, and no fact
   or System sees it: `run` has no wall clock to pause (`ARC-67` item 4).
 - **Fallback in the same instant.** If cognition ends a step with `done{handback: true}` (the consult fell back, or a
   world-day ceiling refused it), `run` consults the seat's fallback `SeatModel` at the same instant, exactly as for a
@@ -177,11 +201,30 @@ run → cog   bye      {}                                                 end of
      decide what the seat does.
   3. **A transport failure or timeout is retried** with back-off up to `lockstep_attempts` (default 3). After that
      the child reports `fatal` and exits, and `run` stops with a named error. The save is consistent (journal
-     first), so the run resumes later. Malformed or invalid model output is a *completed* answer, so its
-     validation and layered fallback are deterministic functions of the recorded text.
-- **Model-side determinism.** In `record` mode every completed call is written to the cassette, and in `replay` mode
-  the same requests return the same answers (`ARC-58`). Requests are a function of the memory home and the frames,
-  and both are deterministic. So the run is reproducible from the cassette. A cassette miss stops the run, as today.
+     first), so the run resumes later. The retry lives in a lockstep backend wrapper **below** the consult. It resends
+     the identical `CompletionRequest` (same cassette key), so `consult()` never sees a `Failed`, and its own
+     retryable-failure path, whose re-ask could differ, never runs in lockstep.
+  4. **Every memory pass is keyed on world time** (red team M1). This already holds: `absorb` runs the daily pass at
+     each day's first fact and the size pass after the fact that crosses the trigger, both functions of the facts and
+     never of frames or a clock (`memory/retention/absorb.py`; `memory/` reads no wall clock). Lockstep feeds
+     `absorb` only from `step` and `answer` frames. Two assisted paths need explicit rules:
+     - **`lm-summarise`** falls back to `consolidate` when its call fails, which is a wall-dependent outcome. In
+       lockstep its gateway uses the same retry-then-`fatal` wrapper, so it never falls back on a failure.
+     - **`embellish`** (optional prose) has no world-time trigger of its own. It is **refused** under `--lockstep` in
+       MA-3b, by name.
+- **Model-side determinism and what the cassette holds** (red team M2). `RecordingBackend.complete` (`record.py`)
+  writes every `Completion` the backend returns, **before** any validation. An invalid, malformed or truncated answer
+  is a `Completion`, so it is recorded, and on replay its validation and layered fallback recur exactly. It returns
+  a `BackendFailure` **without** recording it, and a cancelled call (a timeout) is not recorded either. In lockstep
+  neither can end a consult: rule 3 retries the same request and finally stops the run. So a finished lockstep run's
+  cassette holds exactly the completions its consults consumed, in order. A retried failure followed by a success
+  replays as the success alone, under the same key. **No cassette format change is needed.**
+  - The fix the red team asks for is rule 3, not recording failures. Recording failures would make replay reproduce
+    a wall-time accident, while rule 3 keeps failures out of the world's history altogether.
+  - A run in which `fatal` happened is not a finished run. Its save resumes from the journal, and a later record
+    session continues the cassette.
+  - Requests are a function of the memory home and the frames, and both are deterministic. So the run is
+    reproducible from the cassette. A cassette miss stops the run, as today.
 
 ### 4.5 What stays unchanged for the hosted game
 
@@ -200,12 +243,29 @@ run → cog   bye      {}                                                 end of
 | Embodied / wall time | The model's latency, wall sleeps and wall ceilings. None of it reaches a fact, a component, a System or the save. `run` has no scale and no host journal. |
 | Host pacing | None. The wait is the loop blocking, not a pacing state. |
 
-### 4.7 Cost and speed (computed, not measured)
+### 4.7 What "identical" means: history, not the save file (red team H1)
+
+`run --save` creates the save with `WorldInstanceId::allocate()` (`tools/cli/src/run.rs`; `server/src/protocol/
+summary.rs`). That id is derived from wall time and the process id, and the manifest stores it. Two runs of the same
+world, seed and answers therefore make **different save files with identical histories**.
+
+**Choice: claim identical history, and add no `--instance` flag.**
+- The instance id's only required property is that two worlds never collide. It keys the memory home
+  (`<store>/<instance>/`), the resume secrets and (after MA-3a) the budget ledger.
+- An `--instance` flag that let a replay reuse the recorded run's id would make the replay **resume** the recorded
+  run's memory home and charge its ledger, instead of rebuilding them. That defeats the replay, and it breaks the
+  no-collision property that hosting relies on.
+- The research question, "did the same world happen?", is answered by the history: the fact log and the journal.
+  That is what `scripts/ci_parity.py` already compares (`facts`, `journal`, `sealed` table digests), and what the
+  run's `history … fingerprint` line prints. A run manifest for research (RU-1 in `overall.md`) records the instance
+  id beside the cassette and the fingerprint, so that a reader can pair them.
+
+### 4.8 Cost and speed (computed, not measured)
 
 The wall time of a run is roughly the sum of consult latencies plus the existing run time. At about 10 s per call
 (the 9B model in #565's gate 9), each seat-day costs about `calls_per_world_day × 10 s`. With a ceiling of 24 calls,
 that is 4 min per seat-day, so 300 days of one seat is about 20 h. Commit B5 measures the real number of triggers
-per seat-day on Market Town with a scripted backend. That number sets the recommended default (§9 Q-MA3-3).
+per seat-day on Market Town with a scripted backend. That number sets the recommended default (§9.1 Q-MA3a-2).
 
 ## 5. Commit plan
 
@@ -254,6 +314,7 @@ per seat-day on Market Town with a scripted backend. That number sets the recomm
 - [ ] New ARC.
 - [ ] Rust frame types in `tools/cli/src/lockstep/frames.rs`; Python `mineworld_sdk/wire/lockstep.py`.
 - [ ] Golden frame files shared by both test suites.
+- Scope names the new published SDK module `mineworld_sdk/wire/lockstep.py` and its version constant.
 - Validation: the golden round trip on both sides; unknown fields, a wrong version and an out-of-turn frame are
   refused.
 
@@ -283,7 +344,11 @@ per seat-day on Market Town with a scripted backend. That number sets the recomm
 - Validation:
   - With a scripted child (deterministic answers): a 2-day Market Town run, saved; run twice and get identical
     fingerprints.
-  - **Latency invariance:** the same child sleeping 0 s and 1 s per step gives identical fingerprints.
+  - **Latency invariance:** the same child sleeping 0 s and 1 s per step, and stalling 0 s and 2 s before reading a
+    `step`, gives identical history digests (A-3).
+  - **Same-instant submits (A-4b):** a scripted child submits twice at one instant, where the first request
+    schedules work due at that instant. Both dispatch, and the due work's facts precede the second submit's.
+    Mutation: drop the per-submit `advance_to`, and the test must fail with `ScheduledWorkDue`.
   - Without `--cognition`, Check 9's output and the existing `run` fingerprints are unchanged.
 
 **C-b4. Cognition lockstep entry.**
@@ -293,6 +358,11 @@ per seat-day on Market Town with a scripted backend. That number sets the recomm
   - Unit: a timeout is retried, then reported as `fatal`.
   - Unit: no deadline is applied.
   - Scripted-backend seat over a frame pipe: a T1 trigger becomes a submit of `talk`.
+  - A scripted backend that fails twice, then completes, leaves exactly one cassette entry, and the consult's
+    `attempts` show no `Failed`.
+  - `--lockstep` with `embellish` configured is refused by name. `lm-summarise` with a failing backend stops
+    (`fatal`) rather than falling back.
+  - An invalid completion (fails validation) is recorded, and replay reproduces the same layered fallback.
 
 **C-b5. End-to-end and replay.**
 - `tools/cli/tests/lockstep_run.rs` and `cognition/lm-controller/tests/test_lockstep_*.py`, using the real binary and
@@ -321,8 +391,9 @@ selected suites run.
 | --- | --- |
 | A-1 | With world-day ceilings unset, every existing cognition test, cassette and decision log is byte-identical |
 | A-2 | A ceiling of `n` refuses the (n+1)-th call of a world day and allows the next day, identically in record and replay |
-| A-3 | A lockstep `run` with a scripted model has the same fingerprint regardless of per-call latency (0 s vs 1 s) |
-| A-4 | Record, then replay from the cassette, gives a byte-identical save; `mineworld replay` of it needs no cognition process |
+| A-3 | A lockstep `run` with a scripted model gives an identical history (§4.7) regardless of per-call latency (0 s vs 1 s) **and** of the wall interval between steps (an injected stall of 0 s vs 2 s before the child reads a `step`), with byte-identical decision logs apart from wall-time fields |
+| A-4 | Record, then replay from the cassette: an identical **fact log and journal** (the `history` fingerprint line, and the digests of the `facts`, `journal` and `sealed` tables as `scripts/ci_parity.py` computes them). The save **file** differs in the manifest's world instance id, which is excluded by design. `mineworld replay` of either save needs no cognition process |
+| A-4b | Two submits at the same instant, where the first schedules work due at that instant, both dispatch (no `ScheduledWorkDue`), with the due work's facts before the second submit's facts |
 | A-5 | An external seat acts as a model seat: at least one accepted `talk` is caused by a consult; its memory home cites only perceived facts |
 | A-6 | Without `--cognition`, `run` output and fingerprints are unchanged; server and WebSocket tests are unchanged |
 | A-7 | Child death, a hang, protocol garbage or a cassette miss stops `run` with a named error and a resumable save; never a silent fallback |
@@ -355,17 +426,31 @@ each checkpoint.
 
 ## 9. Open questions
 
+The two lists are separate so that MA-3a can freeze first (red team: MA-3a sound as written).
+
+### 9.1 MA-3a (world-day ceilings)
+
 | ID | Question | Recommendation |
 | --- | --- | --- |
-| Q-MA3-1 | Split into MA-3a (budgets) and MA-3b (lockstep `run`), with MA-3a first? | **Yes.** MA-3a is small and useful in hosted runs too. MA-3b is a host-loop change and a new transport that deserves its own review. |
-| Q-MA3-2 | Step external seats at every stride instant (30 world s) or only at `PACE` (900 s)? | **Stride.** Replies come within 30 world seconds instead of 15 minutes. A step without a trigger costs one frame round trip and no model call. |
-| Q-MA3-3 | Default world-day ceilings? | **Unset by default.** The research example sets `calls_per_world_day = 48`, `tokens_per_world_day = 120 000`, revised after C-b5 measures triggers per seat-day. |
-| Q-MA3-4 | In lockstep, should a model failure after retries stop the run, or fall back for that instant? | **Stop.** A fallback that depends on wall-time luck makes the run irreproducible. A stop is resumable. |
-| Q-MA3-5 | In lockstep, should the wall ceilings wait instead of refusing? | **Wait.** They still cap spending per operator hour, and decisions stay independent of wall time. |
-| Q-MA3-6 | Consult several external seats in parallel within one instant? | **No, not in MA-3.** Seat instants never coincide by construction (`genesis + k + n·stride`), and parallelism would need speculative execution. Revisit only with measurements. |
-| Q-MA3-7 | Should the frame types live in `tools/cli` (composition root) or in `contracts/`? | **`tools/cli` plus the SDK mirror.** It is a host-to-controller transport like the server protocol, not world vocabulary. |
-| Q-MA3-8 | Does `--cognition` require `--save`? | **Yes.** It needs a world instance for the home and the ledger, and research runs need the journal for replay anyway. |
-| Q-MA3-9 | Who supplies the child command: the operator (`--cognition -- CMD`) or a discovered runtime (#565's runtime manifest)? | **The operator, explicitly, in MA-3b.** Reusing #565's manifest discovery is a follow-up once #565 merges. |
+| Q-MA3a-1 | Split into MA-3a (budgets) and MA-3b (lockstep `run`), with MA-3a frozen and merged first? | **Yes.** MA-3a is small and useful in hosted runs too. MA-3b is a host-loop change and a new transport that deserves its own review. |
+| Q-MA3a-2 | Default world-day ceilings? | **Unset by default.** The research example sets `calls_per_world_day = 48` and `tokens_per_world_day = 120 000`, revised after C-b5 measures triggers per seat-day. |
+| Q-MA3a-3 | Do `lm-summarise`'s calls count toward the seat's world-day ceiling, beside its own `calls_per_sim_day`? | **Yes.** One ceiling per seat for cost; the policy's parameter stays a retention parameter. |
+| Q-MA3a-4 | Is the ledger keyed by (world instance, seat), with an old ledger recreated rather than migrated? | **Yes.** A ledger holds no world truth; recreation matches memory homes (QS28-8). |
+
+### 9.2 MA-3b (lockstep `run`)
+
+| ID | Question | Recommendation |
+| --- | --- | --- |
+| Q-MA3b-1 | Step external seats at every stride instant (30 world s) or only at `PACE` (900 s)? | **Stride.** Replies come within 30 world seconds instead of 15 minutes. A step without a trigger costs one frame round trip and no model call. |
+| Q-MA3b-2 | In lockstep, should a model failure after retries stop the run, or fall back for that instant? | **Stop.** A fallback that depends on wall-time luck makes the run irreproducible. A stop is resumable. |
+| Q-MA3b-3 | In lockstep, should the wall ceilings wait instead of refusing? | **Wait.** They still cap spending per operator hour, and decisions stay independent of wall time. |
+| Q-MA3b-4 | Consult several external seats in parallel? | **No, not in MA-3.** Seat instants never coincide (§4.3), and parallelism would need speculative execution. Revisit only with measurements. |
+| Q-MA3b-5 | Where do the frame types live? | **`tools/cli/src/lockstep/frames.rs` plus the new published SDK module `mineworld_sdk.wire.lockstep`.** It is a host-to-controller transport, not world vocabulary, so not `contracts/`. |
+| Q-MA3b-6 | Does `--cognition` require `--save`? | **Yes.** It needs a world instance for the home and the ledger, and research runs need the journal for replay anyway. |
+| Q-MA3b-7 | Who supplies the child command: the operator (`--cognition -- CMD`) or a discovered runtime (#565's runtime manifest)? | **The operator, explicitly, in MA-3b.** Reusing #565's manifest discovery is a follow-up once #565 merges. |
+| Q-MA3b-8 | Reproducibility claim (H1): identical history (fact log and journal), or an `--instance` flag for an identical save file? | **Identical history, no flag** (§4.7). A reused instance id would make a replay resume the recorded run's home and ledger, and would break the no-collision property. |
+| Q-MA3b-9 | Accept the reversal of QS24-12 under `--cognition`, recorded by name in the new ARC? | **Yes.** Without the flag QS24-12 stands, and Check 9 is unchanged. |
+| Q-MA3b-10 | Under `--lockstep`, refuse `embellish` and give `lm-summarise` the retry-then-stop rule instead of its fallback? | **Yes** (M1). Both otherwise let wall-time outcomes reach the memory home and so the prompts. |
 
 ## 10. Execution contract (to be filled at freeze)
 
