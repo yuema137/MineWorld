@@ -191,7 +191,9 @@ plus `origin/docs/plan-action-duration` (this design, AC-AD-4 at `ec821012`).
 | 1 | `feat(conversation): a conversation is a Process and has an end` | [x] `process.rs` (kind, persisted state, `ends_after`, pair lookup), `event.rs` `ConversationEnded`, `system.rs` `keep_or_begin`/`ended`/`wake`, section `FactDecl`, version 5 | [x] `cargo test -p mineworld-conversation`: 4 binaries, 22 tests PASS (`conversation_process` 4, `conversation_and_presence` 14, `forgetting` 1, unit 2); clippy `-D warnings` clean; fmt clean | [x] see review items below |
 | 2 | `feat(cognition): remember a conversation's end with its extent` | [x] renderer `conversation_ended` (`I talked with Bob, Day 1 12:00 to 12:05 (4 lines)`), importance 300 with me / 100 without | [x] `pytest test_memory_render.py` 17 PASS; ruff, ruff format, pyright clean | [x] |
 | 3 | `docs: conversation Process in README, MODULE_SPEC §4.2, reference` | [x] | [x] `mineworld reference --out docs/reference` regenerated (2 files) | [x] |
-| 4 | `test(goldens): re-record for the conversation Process` | [ ] | [ ] | [ ] |
+| 4 | `test(cli): conversation is at v5 in the composition lines` | [x] `inspect.rs`, `social_composition.rs` | [x] both binaries PASS | [x] version strings only |
+| 5 | `test(goldens): re-record the cli summaries for conversation-ended` | [x] decisions 30-day, lakeside doorways-only, posture_life x3 (+ SOURCE.md), pre-n2 2-day (+ SOURCE.md) | [x] `decisions`, `lakeside_bodies`, `posture_life`, `sleep_until`, `inspect`, `social_composition` PASS; posture-withheld independence check PASS byte-for-byte; withheld-offer build and unmodified build print the identical 87 compared lines | [x] only `conversation-ended` lines, day counts and fingerprints move |
+| 6 | `test(goldens): baselines for conversation-ended` | [x] `scripts/baselines.txt`, every key of the four worlds, one `reason AD-a` line each | [x] long record of `57d5b4e6` (Darwin/arm64, 1 578 s); `ci_parity baseline check` PASS | [x] |
 
 ### Acceptance evidence
 
@@ -204,6 +206,23 @@ plus `origin/docs/plan-action-duration` (this design, AC-AD-4 at `ec821012`).
   by name (`a_conversation_ends_…`, `a_conversation_running_at_a_restart_…`); M2 the wake never ends the Process →
   `a_reply_continues_the_conversation_and_a_later_greeting_starts_another` fails; M3 wrong `last_line_at` (first instead of
   now) → the same 2 `conversation_process` tests fail. CAUGHT.
+
+- AC-AD-1 (conversation half), Market Town headless, 2 days, union of every resident's `perceived --json`, checked by a
+  scratch script: seed 7 — 173 `conversation-started`, 173 `conversation-ended`, 0 open, 0 problems; seed 11 — 136 / 136,
+  0 open, 0 problems (every end matches its pair's start; `first_line_at`, `last_line_at` and `lines` equal the pair's `spoke`
+  facts in between). Social Café 30 days: 5 514 / 5 514; Lakeside 30 days: 5 764 / 5 764; consults, requests and activity
+  lines identical to the pre-AD-a goldens (no decision change).
+- AC-AD-2: `mineworld replay worlds/market-town` of the seed-7 2-day save: 5 359 revisions re-executed, 7 471 facts and 4
+  snapshots reproduced byte for byte. PASS. (Headless runs end with no open conversation; the open-Process replay is covered
+  by the AC-AD-4 test, whose saves are resumed — tail re-executed — and `verify`d with a conversation open.)
+- AC-AD-3: **premise wrong.** bodies-yard composes `conversation` (`worlds/bodies-yard/world.yaml`), so its keys move like the
+  towns' (`facts conversation-ended 89 130` in 300 days). No shipped world lacks conversation; the intent (a world without the
+  pack is unchanged) is held by `disabling_conversation_makes_talk_unavailable_with_nothing_else_changing`. Flagged to the
+  operator as a correction of the AC's named world, not of its intent.
+- Before / after, Social Café seed 7, day 1, Alice's perceived stream: before (`a9cc944d` build) `968 36906
+  conversation-started`, `969 36906 spoke`, then the next pair's `1448 45002 conversation-started` with nothing in between;
+  after, `976 36906 spoke` … `990 37207 conversation-ended caused_by=process:26` with payload `{first_line_at 36906,
+  last_line_at 36906, lines 1}`, and `1535 46209 conversation-ended {first_line_at 45900, last_line_at 45908, lines 2}`.
 
 ### Review items (debt, boundaries, sizes)
 
@@ -224,7 +243,7 @@ plus `origin/docs/plan-action-duration` (this design, AC-AD-4 at `ec821012`).
   `ScheduledWorkDue` ordering makes it exact and a re-check could never find a line.
 - **B2** (restart): AC-AD-4 met by persisted Process state and the restart test; SystemVersion bumped (BD-a4).
 - **M2** (LM memory): a renderer replaces the generic line (commit 2). Re-run of #565's dry gates and the Milestone D checks
-  after #565 lands: pending.
+  after #565 lands: pending (#565 open at hand-back; it touches no System Pack or world, so no sim golden moves with it).
 - **M3** (goldens): the re-record covers `scripts/baselines.txt`, `tools/cli/tests/fixtures/posture_life/*` (with the
   posture-withheld independence check) and `pre-n2-market-town/run-seed-7-days-2.txt` (withheld-offer method). Whichever of
   AD-a and AD-b merges second re-records everything.
