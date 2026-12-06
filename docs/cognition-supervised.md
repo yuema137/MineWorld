@@ -4,9 +4,9 @@ Specification of the cognition process's supervised mode: the command-line flags
 it reads, the runtime manifest and preflight, and the store's layout and world-instance binding. Owner: the cognition
 Controller Pack (`cognition/lm-controller`, module `mineworld_cognition.supervised` and
 `mineworld_cognition.runtime_manifest`). The launcher's side — the profile that turns conversation on, the child's
-lifecycle and the `--fresh` rule — is [`tools/launch/LAUNCHER.md`](../../tools/launch/LAUNCHER.md) §10. Design and
+lifecycle and the `--fresh` rule — is [`tools/launch/LAUNCHER.md`](../tools/launch/LAUNCHER.md) §10. Design and
 evidence: `.structured-coding/plans/mvp0/pr-playable-dialogue-memory.md` (DM-20261127-3) §3.4; the runtime route is
-[`ARC-372`](../decisions/ARC-372.md). The configuration file itself is [`cognition-toml.md`](cognition-toml.md).
+[`ARC-372`](decisions/ARC-372.md). The configuration file itself is [`cognition-toml.md`](reference/cognition-toml.md).
 
 Without `--supervised`, `--preflight` and `--write-runtime-manifest` the command behaves exactly as before:
 `python -m mineworld_cognition --config FILE`.

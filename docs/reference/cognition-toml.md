@@ -14,7 +14,7 @@ The file belongs to you, never to a world. The package README is
 
 A launcher that runs the cognition process as its child (`--supervised`) supplies `server`, `store`,
 `decisions_json` and the invite's variable itself, and the file cannot override them; that mode, its status
-lines and its runtime manifest are specified in [`cognition-supervised.md`](cognition-supervised.md).
+lines and its runtime manifest are specified in [`cognition-supervised.md`](../cognition-supervised.md).
 
 A key marked *Required* must be present. A key marked *unset* may be left out and has no value. Keys that are
 not listed here are refused by the loader.

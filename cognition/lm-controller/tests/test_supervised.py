@@ -1,4 +1,4 @@
-"""Supervised mode's local contracts (`docs/reference/cognition-supervised.md`; design `pr-playable-dialogue-memory.md`
+"""Supervised mode's local contracts (`docs/cognition-supervised.md`; design `pr-playable-dialogue-memory.md`
 §§3.4, 4.8; commits C2/C3).
 
 What is owned here, deterministically: the supervisor's paths win over the configuration and are refused unless loopback

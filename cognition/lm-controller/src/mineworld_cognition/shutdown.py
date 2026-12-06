@@ -90,7 +90,7 @@ class Stopper:
 
     def stop(self, why: str) -> None:
         """Stops serving exactly as a first stop signal does, from any thread: the end of a supervisor's standard
-        input (`--supervised`, `docs/reference/cognition-supervised.md` §1). Before serving begins, it is kept and
+        input (`--supervised`, `docs/cognition-supervised.md` §1). Before serving begins, it is kept and
         honoured when it does."""
         with self._lock:
             serving = self._serving

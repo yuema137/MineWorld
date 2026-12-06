@@ -3,7 +3,7 @@
 //! keys, the world's cognition store, and the assignment the cognition process reads.
 //!
 //! The launcher handles only opaque paths and the cognition process's closed status vocabulary
-//! (`docs/reference/cognition-supervised.md` §2). It never reads the cognition configuration, names no
+//! (`docs/cognition-supervised.md` §2). It never reads the cognition configuration, names no
 //! model, endpoint or key, and conversation failing never fails the run: the world plays rule-only.
 
 use std::fmt;
@@ -32,12 +32,12 @@ const READINESS_PATIENCE: Duration = Duration::from_secs(60);
 /// (`mineworld_cognition.shutdown.FORCE_AFTER_S`), plus a margin; then this child is killed.
 const STOP_PATIENCE: Duration = Duration::from_secs(20);
 const POLL: Duration = Duration::from_millis(50);
-/// The longest status line read (`docs/reference/cognition-supervised.md` §2).
+/// The longest status line read (`docs/cognition-supervised.md` §2).
 const STATUS_BYTES: usize = 512;
 /// The status line format this launcher reads.
 const STATUS_FORMAT: &str = "1";
 
-/// Why conversation is off for this run (`docs/reference/cognition-supervised.md` §2.3): a closed set,
+/// Why conversation is off for this run (`docs/cognition-supervised.md` §2.3): a closed set,
 /// carrying no endpoint, model, token, invite or path.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reason {
@@ -177,7 +177,7 @@ impl Setup {
         Ok(command)
     }
 
-    /// Runs `--preflight` (`docs/reference/cognition-supervised.md` §3) before the server starts: the
+    /// Runs `--preflight` (`docs/cognition-supervised.md` §3) before the server starts: the
     /// runtime against its manifest, the backends' hosts, the local model. Its one status line names
     /// what failed; anything else — a missing interpreter, no line, a crash — is `PreflightFailed`.
     pub fn preflight(&self, log_path: &Path) -> Result<(), Reason> {
@@ -262,7 +262,7 @@ fn wait_bounded(child: &mut Child, patience: Duration) -> Option<std::process::E
     }
 }
 
-/// A status line's state (`docs/reference/cognition-supervised.md` §2).
+/// A status line's state (`docs/cognition-supervised.md` §2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum State {
     Starting,

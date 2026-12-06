@@ -1,4 +1,4 @@
-"""The R1 runtime manifest (`docs/reference/cognition-supervised.md` §3; design `pr-playable-dialogue-memory.md` §3.4.2).
+"""The R1 runtime manifest (`docs/cognition-supervised.md` §3; design `pr-playable-dialogue-memory.md` §3.4.2).
 
 `python -m mineworld_cognition --write-runtime-manifest PATH`, run with a source checkout's interpreter, records what that
 interpreter imports: its Python version, the checkout's revision and lock digest, the source files of

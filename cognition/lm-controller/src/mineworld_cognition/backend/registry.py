@@ -41,7 +41,7 @@ def build_backend(config: BackendConfig, key: Secret | None) -> ModelBackend:
 
 def serves_model(config: BackendConfig, timeout_s: float) -> bool | None:
     """Whether the backend's local service lists the configured model (`GET <base_url>/models`, the
-    OpenAI-compatible listing; a supervised preflight, `docs/reference/cognition-supervised.md` §3): a listing,
+    OpenAI-compatible listing; a supervised preflight, `docs/cognition-supervised.md` §3): a listing,
     no inference. `None` for a kind with no such listing; `False` when the service does not answer."""
     if config.kind != "openai-compatible":
         return None

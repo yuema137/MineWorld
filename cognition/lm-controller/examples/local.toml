@@ -6,7 +6,7 @@
 #   target/debug/mineworld decisions worlds/social-cafe --decisions cognition/lm-controller/examples/alice-lm.decisions.yaml --json > seats.json
 #   MINEWORLD_INVITE=<the server's invite> python -m mineworld_cognition --config cognition/lm-controller/examples/local.toml
 #
-# The packaged launcher can run this same file as its supervised child (docs/reference/cognition-supervised.md,
+# The packaged launcher can run this same file as its supervised child (docs/cognition-supervised.md,
 # tools/launch/LAUNCHER.md §10): it then supplies `server`, `store`, `decisions_json` and the invite itself.
 
 server         = "ws://127.0.0.1:7878/ws"

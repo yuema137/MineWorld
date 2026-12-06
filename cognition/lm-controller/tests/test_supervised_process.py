@@ -1,5 +1,5 @@
 """A supervised cognition process against the real server, stopped by the end of its standard input while its one model
-request is in flight (design `pr-playable-dialogue-memory.md` §§4.10-4.12, C3; `docs/reference/cognition-supervised.md`).
+request is in flight (design `pr-playable-dialogue-memory.md` §§4.10-4.12, C3; `docs/cognition-supervised.md`).
 
 The process is started exactly as the launcher starts it (`python -I -m mineworld_cognition --supervised …`, the invite
 in `MINEWORLD_INVITE`, standard input and output pipes held by the test). Its model is a loopback HTTP stub that lists

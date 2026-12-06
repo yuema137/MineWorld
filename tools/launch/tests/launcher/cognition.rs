@@ -4,7 +4,7 @@
 //! **The scripted process is this executable**, as the stub client is: the profile's `cognition-python`
 //! is this test binary, which acts as `python -I -m mineworld_cognition …` when started with `-I`. It
 //! records its arguments, its environment's two capabilities and whether the server still answered when
-//! its standard input closed, and it speaks the status protocol (`docs/reference/cognition-supervised.md`
+//! its standard input closed, and it speaks the status protocol (`docs/cognition-supervised.md`
 //! §2) as `MINEWORLD_LAUNCH_FAKE_COGNITION_MODE` says — well, malformed, silently, or not at all. So every
 //! case here is the launcher's own behaviour, on every OS, with no Python: the real process against the real
 //! server is `cognition/lm-controller/tests/test_supervised_process.py`.
@@ -250,7 +250,8 @@ pub fn cognition_child_is_started_with_its_own_environment_and_stopped_before_th
             .map(ToString::to_string)
             .chain([bundle
                 .scratch
-                .join("operator/cognition.toml")
+                .join("operator")
+                .join("cognition.toml")
                 .display()
                 .to_string()])
             .chain(["--supervised".to_owned()])
@@ -286,6 +287,10 @@ pub fn cognition_child_is_started_with_its_own_environment_and_stopped_before_th
         .map(|path| fs::read_to_string(path).expect("the server's log"))
         .collect::<String>();
     assert!(server_log.contains("; decisions "), "{server_log}");
+    assert!(
+        profile_decisions_in_effect(&server_log),
+        "the profile's list is the one in effect: {server_log}"
+    );
     let document: Value =
         serde_json::from_str(&fs::read_to_string(&assignment).expect("the assignment"))
             .expect("format-3 JSON");
@@ -355,6 +360,18 @@ fn files_containing(root: &Path, needle: &[u8]) -> Vec<PathBuf> {
 /// process that exits, one that claims a player's seat, one that never becomes ready, one that ignores the
 /// end of its input — is logged as its closed reason, the owned child is stopped (killed only past the
 /// bound), and the world keeps playing: another player still joins, and the run ends normally.
+/// Whether the server's `; decisions <digest> (<n> <model>, …)` clause (`decision::resolve::clause`) shows the
+/// profile's list in effect: a seat counted under `lm`, or a seat assigned an external model (`; alice: …`).
+fn profile_decisions_in_effect(server_log: &str) -> bool {
+    let counted_lm = server_log.split("; decisions ").skip(1).any(|clause| {
+        clause
+            .split_once('(')
+            .and_then(|(_, rest)| rest.split_once(')'))
+            .is_some_and(|(counts, _)| counts.split(", ").any(|count| count.ends_with(" lm")))
+    });
+    counted_lm || server_log.contains("; alice: ")
+}
+
 pub fn cognition_failures_leave_the_world_playing() {
     let bundle = conversing("launch-cognition-fail");
     for (mode, logged, started, patience) in [
@@ -402,9 +419,13 @@ pub fn cognition_failures_leave_the_world_playing() {
                 "{mode}: the owned child is gone"
             );
         } else {
+            // Market Town's pack carries its own decision list (all `rule`, its wake spread, #661), so the
+            // server's `; decisions` clause is there with or without a profile; what conversation-off must
+            // leave out is the profile's list: no seat driven by `lm`, no `; alice:` assignment.
             assert!(
-                !server_log.contains("; decisions "),
-                "{mode}: with conversation off before the server, it plays exactly as without a profile"
+                !profile_decisions_in_effect(&server_log),
+                "{mode}: with conversation off before the server, it plays exactly as without a profile: \
+                 {server_log}"
             );
         }
         if mode == "deaf" {

@@ -7,7 +7,7 @@ stop that hangs is cut short (`shutdown.Stopper`, D-P6-43); the status line of e
 which every runner closes with its counters.
 
 `--supervised`, `--preflight` and `--write-runtime-manifest` are a launcher's (`supervised.py`,
-`docs/reference/cognition-supervised.md`); without them the command behaves exactly as before.
+`docs/cognition-supervised.md`); without them the command behaves exactly as before.
 """
 
 from __future__ import annotations

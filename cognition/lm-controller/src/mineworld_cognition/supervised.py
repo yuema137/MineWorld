@@ -1,5 +1,5 @@
 """`python -m mineworld_cognition --supervised …`: the cognition process as a launcher's child (design
-`pr-playable-dialogue-memory.md` §§3.4, 4.8 to 4.11; specification `docs/reference/cognition-supervised.md`).
+`pr-playable-dialogue-memory.md` §§3.4, 4.8 to 4.11; specification `docs/cognition-supervised.md`).
 
 Supervised mode adds four things to the standalone command, and changes nothing without `--supervised`:
 
