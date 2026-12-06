@@ -82,7 +82,22 @@ for _area, _command in ci_layer.PYTHON_AREA_COMMANDS:
         if isinstance(_argument, str) and _argument.startswith("scripts/") and _argument.endswith(".py"):
             PYTHON_AREA_SCRIPTS.setdefault(_argument, set()).add(_area)
 # The areas whose tests start the real `mineworld` binary (real_server / real_binary markers).
-BINARY_AREAS = tuple(area for area in PYTHON_AREAS if area not in ci_layer.PYTHON_NO_BINARY)
+# The memory scale probe (step-28 §15.1.6) is a pseudo-area that the paths below select, never a content root:
+# other worlds, entities and presentation do not reach it.
+PROBE_AREA = ci_layer.PROBE_AREA
+PROBE_PATHS = (
+    "cognition/lm-controller/src/mineworld_cognition/memory/",
+    "cognition/lm-controller/src/mineworld_cognition/forgetting/",
+    "cognition/lm-controller/src/mineworld_cognition/compress/",
+    "cognition/lm-controller/tests/scale_harness.py",
+    "cognition/lm-controller/tests/scale_checks.py",
+    "cognition/lm-controller/tests/scale_relations.py",
+    "cognition/lm-controller/tests/test_memory_scale_probe.py",
+    "worlds/social-cafe/",
+)
+BINARY_AREAS = tuple(
+    area for area in PYTHON_AREAS if area not in ci_layer.PYTHON_NO_BINARY and area != PROBE_AREA
+)
 PYTHON_ROOT_FILES = frozenset({"pyproject.toml", "uv.lock", ".python-version"})
 # The area whose tests scan the whole repository's Python manifests (`test_mcp_confined.py`, INV-S27-9).
 CONFINEMENT_AREA = "clients/agent"
@@ -488,6 +503,10 @@ def flag_data(selection: Selection, path: str) -> bool:
         # repository: a member's manifest that declares `mcp` breaks it (#631).
         selection.python.add(CONFINEMENT_AREA)
         selection.reasons.append(f"{path}: {CONFINEMENT_AREA}'s confinement test reads every pyproject.toml")
+        claimed = True
+    if path.startswith(PROBE_PATHS):
+        selection.python.add(PROBE_AREA)
+        selection.reasons.append(f"{path}: the memory scale probe ({PROBE_AREA})")
         claimed = True
     root = content_root(path)
     if root is not None:
