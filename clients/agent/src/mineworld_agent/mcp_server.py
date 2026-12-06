@@ -665,6 +665,19 @@ _BEARER = re.compile(r"^[Bb][Ee][Aa][Rr][Ee][Rr] ([\x21-\x7e]{8,128})$")
 whitespace (the server's invite rule)."""
 
 
+async def wait_until(
+    deadline: float,
+    clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+) -> None:
+    """Returns no sooner than `deadline` on `clock`. One `asyncio.sleep` is not enough: the event loop runs a
+    timer that falls due within its clock resolution, about 15.6 ms on Windows, so a single sleep can end that
+    much early (`FAILURE_FLOOR_S`'s refusal was answered after 0.485 s on windows-2025). It sleeps again for what
+    is left until the clock has reached the deadline."""
+    while (left := deadline - clock()) > 0:
+        await sleep(left)
+
+
 def is_loopback(host: str) -> bool:
     """`localhost`, or an IPv4 or IPv6 loopback address."""
     if host == "localhost":
@@ -745,7 +758,7 @@ class BearerGate:
             return
         credential = bearer_of(request.headers)
         if credential is None:
-            await asyncio.sleep(max(0.0, FAILURE_FLOOR_S - (time.monotonic() - arrived)))
+            await wait_until(arrived + FAILURE_FLOOR_S)
             answer = JSONResponse(
                 {"error": "unauthorized"}, status_code=401, headers={"WWW-Authenticate": "Bearer"}
             )
