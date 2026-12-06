@@ -382,9 +382,9 @@ jobs:
             if [ "$WANT_CORE" = true ]; then echo "impact-core: $CORE" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$CORE" = success ] || status=1; fi
             if [ -n "$WANT_PYTHON" ]; then echo "impact-python ($WANT_PYTHON): $PYTHON" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$PYTHON" = success ] || status=1; fi
             if [ "$WANT_GODOT" = true ]; then echo "impact-godot: $GODOT" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$GODOT" = success ] || status=1; fi
-            # client_far_field runs in farfield on an impact run (#674): judged here as it was inside impact-godot;
-            # a farfield that did not run (skipped) is neutral.
-            if [ "$WANT_FARFIELD" = true ]; then echo "farfield: $FARFIELD" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$FARFIELD" = success ] || [ "$FARFIELD" = skipped ] || status=1; fi
+            # client_far_field runs in farfield on an impact run (#674): judged here as it was inside impact-godot.
+            # Wanted, only success passes; not wanted, farfield is not judged (a skipped run is neutral).
+            if [ "$WANT_FARFIELD" = true ]; then echo "farfield: $FARFIELD" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$FARFIELD" = success ] || status=1; fi
             if [ "$WANT_CORE" != true ] && [ -z "$WANT_PYTHON" ] && [ "$WANT_GODOT" != true ] && [ "$WANT_FARFIELD" != true ]; then
               echo "impact: no test reachable from this change beyond fast" | tee -a "$GITHUB_STEP_SUMMARY"
             fi

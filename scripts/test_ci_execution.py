@@ -137,7 +137,7 @@ class ExecutionTests(unittest.TestCase):
     def test_an_impact_run_judges_farfield_in_test_when_it_selected_client_far_field(self):
         """#674: client_far_field left impact-godot for `farfield`, which runs on an impact run only when the
         selection names it (`impact_farfield`); the required `test` gate judges farfield's result then, as it
-        judged impact-godot's, and a farfield that did not run is neutral. Read as text, without YAML."""
+        judged impact-godot's: wanted, only success passes; not wanted, it is not judged. Read as text, without YAML."""
         text = (ci_layer.ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
         start = text.index("\n  farfield:\n")
         farfield = text[start : text.index("\n    steps:", start)]
@@ -149,7 +149,8 @@ class ExecutionTests(unittest.TestCase):
         self.assertIsNotNone(needs, gate)
         self.assertIn("farfield", [n.strip() for n in needs.group(1).split(",")])
         self.assertIn("WANT_FARFIELD: ${{ needs.changes.outputs.impact_farfield }}", gate)
-        self.assertIn('[ "$FARFIELD" = success ] || [ "$FARFIELD" = skipped ] || status=1', gate)
+        self.assertIn('[ "$FARFIELD" = success ] || status=1; fi', gate)
+        self.assertNotIn('"$FARFIELD" = skipped', gate)
         self.assertIn('if [ "$WANT_FARFIELD" = true ]', gate)
         impact = text[text.index("\n  impact-godot:\n") :]
         self.assertIn("layer: clients-impact", impact[: impact.index("\n\n")])

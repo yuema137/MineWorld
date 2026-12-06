@@ -93,6 +93,10 @@ GODOT_PREFIXES = (
     "clients/2d/", "clients/3d-spike/", "clients/shared/", "clients/protocol/", "clients/runtime/",
     "presentation/", "tools/presentation/", "tools/far-field/",
 )
+# The Godot clients and what they load at run time: a change here reaches the far-field check whether or not a
+# Rust file names the path (#674: `farfield` runs on an impact run when its selection reaches client_far_field).
+FARFIELD_CLIENT_PREFIXES = ("clients/2d/", "clients/3d-spike/", "clients/shared/", "clients/protocol/",
+                            "clients/runtime/", "tools/far-field/")
 GODOT_FILES = frozenset({"mineworld-2d", "mineworld-3d", "mineworld-slice"})
 
 # IC-7 and ARC-347 (ci_removability.py): what deleting the LM controller or the 3D client touches, by path,
@@ -475,6 +479,11 @@ def flag_data(selection: Selection, path: str) -> bool:
         selection.godot = True
         selection.reasons.append(f"{path}: the Godot client tests")
         claimed = True
+    if path.startswith(FARFIELD_CLIENT_PREFIXES):
+        # Both clients load these at run time, and no Rust file names them, so readers cannot link them to
+        # client_far_field: a change here may break the far-field renders (#674 review C).
+        selection.farfield = True
+        selection.reasons.append(f"{path}: a Godot client the far-field check runs: farfield")
     if path.startswith(REMOVABILITY_PREFIXES) or path in PYTHON_ROOT_FILES:
         selection.removability = True
     return claimed
