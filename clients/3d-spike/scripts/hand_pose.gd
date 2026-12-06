@@ -10,7 +10,7 @@
 ## rotation about the bone's +X, on both sides.
 ##
 ## The standing and seated hands do not use this yet: a relaxed hanging hand reaches further into the thigh on some
-## bodies, whose standing arms already cross it (step-26 F-S26-13, `pr-s26ac-arm-clearance.md`).
+## bodies, whose standing arms already cross it (step-26 F-S26-15, `pr-s26ac-arm-clearance.md`).
 class_name HandPose
 extends RefCounted
 

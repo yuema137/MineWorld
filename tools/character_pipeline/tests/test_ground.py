@@ -126,3 +126,158 @@ def test_a_body_whose_neck_cannot_be_measured_records_why(tmp_path: Path) -> Non
     ground.measure_neck(tmp_path, row, tmp_path / "none.mwcf")
 
     assert "cannot_look" in row["neck"]  # type: ignore[operator]
+
+
+# Issue #704: lines from the probe log of a scratch project that missed a file the client loads.
+BROKEN_LOG = """Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+SCRIPT ERROR: Parse Error: Identifier "SkinArrays" not declared in the current scope.
+          at: GDScript::reload (res://scripts/ground_contact.gd:120)
+ERROR: Failed to load script "res://pose_sheet.gd" with error "Compilation failed".
+"""
+CLEAN_LOG = "Godot Engine v4.7.2\nhuman.gd: MW_Meshy imported roughness 0.80\n"
+
+
+def _probe_row(body: str, rest: float, low: float, high: float) -> dict[str, object]:
+    return {"id": body, "rest_mm": rest, "stand": {"min_mm": low, "max_mm": high}}
+
+
+def _fake_probe(
+    monkeypatch: pytest.MonkeyPatch,
+    probe_log: str = CLEAN_LOG,
+    import_log: str = "",
+    rows: list[dict[str, object]] | None = None,
+) -> list[list[str]]:
+    """Godot replaced: the import writes `import_log`, the probe writes `probe_log` and a report of `rows`."""
+    calls: list[list[str]] = []
+
+    def run_logged(args: list[str], log_path: Path | None, _timeout: int) -> None:
+        calls.append(list(args))
+        probing = "--ground-only" in args
+        if log_path is not None:
+            log_path.write_text(probe_log if probing else import_log)
+        if probing:
+            out = Path(args[args.index("--out") + 1])
+            (out / "ground.json").write_text(json.dumps({"godot": "4.7.2", "bodies": rows or []}))
+
+    def find_godot(_environ: object) -> str:
+        return "godot"
+
+    def stage(*_args: object) -> None:
+        return None
+
+    def measure(*_args: object) -> None:
+        return None
+
+    monkeypatch.setattr(ground.pose_sheet, "run_logged", run_logged)
+    monkeypatch.setattr(ground.pose_sheet, "find_godot", find_godot)
+    monkeypatch.setattr(ground, "stage", stage)
+    monkeypatch.setattr(ground, "measure", measure)
+    monkeypatch.setattr(ground, "measure_neck", measure)
+    return calls
+
+
+def _run(tmp: Path, chosen: list[ground.Body]) -> dict[str, object]:
+    from mwcast.tolerances import Tolerances
+
+    return ground.run(tmp, tmp / "out", chosen, {}, tolerances=Tolerances.load())
+
+
+ELIN = ground.Body("elin-berg", Path("elin-berg/character.yaml"))
+VERA = ground.Body("vera-lindgren", None, "Left")
+
+
+def test_a_probe_whose_scripts_did_not_build_is_refused_not_judged(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _fake_probe(monkeypatch, probe_log=BROKEN_LOG)
+
+    with pytest.raises(ground.GroundError, match='scripts did not build.*SkinArrays" not declared'):
+        _run(tmp_path, [])
+    assert ground.broken_build(BROKEN_LOG) == [
+        'SCRIPT ERROR: Parse Error: Identifier "SkinArrays" not declared in the current scope.',
+        'ERROR: Failed to load script "res://pose_sheet.gd" with error "Compilation failed".',
+    ]
+
+
+def test_an_import_error_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _fake_probe(monkeypatch, import_log="ERROR: Failed loading resource: res://assets/characters/x.glb.\n")
+
+    with pytest.raises(ground.GroundError, match="did not import.*x.glb"):
+        _run(tmp_path, [])
+
+
+def test_a_body_the_probe_never_animated_is_refused_whatever_godot_printed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # #704's shape with a clean log: every reading at the exports' sole depth, the Stand loop still
+    rows = [_probe_row("vera-lindgren", -0.0, -0.3, -0.2), _probe_row("elin-berg", -17.7, -17.7, -17.7)]
+    _fake_probe(monkeypatch, rows=rows)
+
+    with pytest.raises(ground.GroundError) as refused:
+        _run(tmp_path, [VERA, ELIN])
+    message = str(refused.value)
+    assert "elin-berg: the Stand loop did not move" in message
+    assert "(rest -17.7 mm, stand lowest -17.7 mm, stand highest -17.7 mm)" in message
+    assert "vera-lindgren" not in str(refused.value)
+
+
+@pytest.mark.parametrize(
+    ("path", "value"),
+    [
+        (("rest_mm",), None),
+        (("stand", "min_mm"), None),
+        (("stand", "max_mm"), None),
+        (("rest_mm",), "missing"),
+        (("stand", "min_mm"), "missing"),
+        (("stand", "max_mm"), "missing"),
+        (("rest_mm",), "-17.7"),
+        (("stand", "min_mm"), True),
+    ],
+)
+def test_a_row_without_a_numeric_rest_or_stand_reading_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, path: tuple[str, ...], value: object
+) -> None:
+    # a half-broken probe: the row exists, a reading is absent, null or not a number; never compared, refused
+    row = _probe_row("elin-berg", -0.0, -0.4, -0.3)
+    parent = row if len(path) == 1 else row[path[0]]
+    assert isinstance(parent, dict)
+    if value == "missing":
+        del parent[path[-1]]
+    else:
+        parent[path[-1]] = value
+    _fake_probe(monkeypatch, rows=[_probe_row("vera-lindgren", -0.0, -0.3, -0.2), row])
+
+    with pytest.raises(ground.GroundError, match="elin-berg: no rest or Stand reading in the probe's result"):
+        _run(tmp_path, [VERA, ELIN])
+
+
+def test_a_body_missing_from_the_result_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _fake_probe(monkeypatch, rows=[_probe_row("vera-lindgren", -0.0, -0.3, -0.2)])
+
+    with pytest.raises(ground.GroundError, match="elin-berg: no row in the probe's result"):
+        _run(tmp_path, [VERA, ELIN])
+
+
+def test_a_clean_probe_that_measured_every_body_is_judged(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rows = [_probe_row("vera-lindgren", -0.0, -0.3, -0.2), _probe_row("elin-berg", -0.0, -0.4, -0.4)]
+    _fake_probe(monkeypatch, rows=rows)
+
+    assert [r["id"] for r in _run(tmp_path, [VERA, ELIN])["bodies"]] == ["vera-lindgren", "elin-berg"]  # type: ignore[index]
+
+
+def test_an_interpreter_without_the_contact_libraries_is_refused_before_godot_runs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = _fake_probe(monkeypatch)
+    real = ground.importlib.util.find_spec
+
+    def find_spec(name: str) -> object:
+        return None if name == "igl" else real(name)
+
+    monkeypatch.setattr(ground.importlib.util, "find_spec", find_spec)
+
+    with pytest.raises(ground.GroundError, match="lacks libigl.*uv run --locked python"):
+        _run(tmp_path, [])
+    assert calls == []

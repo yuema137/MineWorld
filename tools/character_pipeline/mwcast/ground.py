@@ -16,6 +16,7 @@ this module too.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import shutil
 from collections.abc import Mapping, Sequence
@@ -57,10 +58,69 @@ AGREE = (
     ("jog", "min_mm"),
 )
 CLIPS = ("stand", "walk", "jog")
+# The one command that reproduces the recorded blocks (PIPELINE.md §15.1; issue #704): the repository's uv
+# environment holds the contact libraries G-9w judges with (`pyproject.toml` dev group, DEP-142).
+COMMAND = "uv run --locked python tools/character_pipeline/cast.py ground --out <dir>"
+# module -> distribution: what `measure` imports to judge (numpy for G-4w, libigl for G-9w).
+NEEDED = {"numpy": "numpy", "igl": "libigl"}
+# A probe log line that means the scratch project did not build the client as the client builds it: a
+# script that did not parse or load, or a call into one that did not. The numbers it dumps describe a
+# broken build (issue #704: every body unanimated and unlifted), so the run is refused, not judged.
+BROKEN_BUILD = (
+    "SCRIPT ERROR:",
+    "Failed to load script",
+    "Failed loading resource",
+    "Resource file not found",
+    "Cannot open file",
+)
 
 
 class GroundError(Exception):
-    """A body cannot be staged, Godot is missing, or the run wrote no measurement."""
+    """A body cannot be staged, Godot is missing, the run wrote no measurement, the probe's build broke,
+    or the contact libraries are missing."""
+
+
+def require_judge() -> None:
+    """Refuse before Godot runs when the interpreter cannot judge: without libigl every G-9w frame
+    "cannot look", and the arms block comes back empty (issue #704)."""
+    missing = [dist for module, dist in NEEDED.items() if importlib.util.find_spec(module) is None]
+    if missing:
+        raise GroundError(
+            f"this interpreter lacks {', '.join(missing)}, which the gates judge with; run `{COMMAND}` "
+            "from the repository root (PIPELINE.md §15.1)"
+        )
+
+
+def broken_build(log: str) -> list[str]:
+    """The probe log's lines that mean the scratch project's scripts did not build (`BROKEN_BUILD`)."""
+    return [line.strip() for line in log.splitlines() if any(mark in line for mark in BROKEN_BUILD)]
+
+
+def import_errors(log: str) -> list[str]:
+    """The import log's `ERROR:` lines: an asset the scratch project could not import."""
+    return [line.strip() for line in log.splitlines() if "ERROR:" in line]
+
+
+def unmeasured(report: Mapping[str, object], chosen: Sequence[Body]) -> list[str]:
+    """The positive check, whatever Godot printed: every body asked for has a row, and its Stand loop moved.
+    A body the probe never animated reads the same lowest point at rest, at the Stand loop's lowest and at
+    its highest (issue #704: −17.7 mm for all three on every body). One line per failing body."""
+    rows = {str(r.get("id")): r for r in cast(list[dict[str, object]], report.get("bodies", []))}
+    problems: list[str] = []
+    for body in chosen:
+        row = rows.get(body.id)
+        if row is None:
+            problems.append(f"{body.id}: no row in the probe's result")
+            continue
+        rest, low, high = _at(row, ("rest_mm",)), _at(row, ("stand", "min_mm")), _at(row, ("stand", "max_mm"))
+        if rest is None or low is None or high is None:
+            problems.append(f"{body.id}: no rest or Stand reading in the probe's result")
+        elif rest == low == high:
+            problems.append(
+                f"{body.id}: the Stand loop did not move (rest {rest} mm, stand lowest {low} mm, "
+                f"stand highest {high} mm): the body was never animated"
+            )
+    return problems
 
 
 @dataclass(frozen=True)
@@ -143,6 +203,7 @@ def run(
 ) -> dict[str, object]:
     """Run the probe and judge every body from its dump. Each dump is deleted once read, unless kept."""
     plants = plants or Plants()
+    require_judge()
     godot = pose_sheet.find_godot(environ)
     project = out / ".project"
     stage(repo_root, project, chosen)
@@ -187,9 +248,24 @@ def run(
         (out / "poses").mkdir(parents=True, exist_ok=True)
         probe += ["--dump-pose", str((out / "poses").resolve())]
     pose_sheet.run_logged(probe, out / "probe.log", pose_sheet.RENDER_TIMEOUT_S * 6)
+    imported = import_errors((out / "import.log").read_text(errors="replace"))
+    if imported:
+        raise GroundError(
+            f"the scratch project did not import ({len(imported)} lines, first: {imported[0]}); "
+            f"see {out / 'import.log'}"
+        )
+    broken = broken_build((out / "probe.log").read_text(errors="replace"))
+    if broken:
+        raise GroundError(
+            f"the scratch project's scripts did not build ({len(broken)} lines, first: {broken[0]}); "
+            f"a file the client loads is probably missing from pose_sheet.COPIED; see {out / 'probe.log'}"
+        )
     if not result.exists():
         raise GroundError(f"Godot wrote no {result}; see {out / 'probe.log'}")
     report = cast(dict[str, object], json.loads(result.read_text()))
+    problems = unmeasured(report, chosen)
+    if problems:
+        raise GroundError(f"the probe did not measure every body: {'; '.join(problems)}")
     tol = tolerances or Tolerances.load(repo_root / TOLERANCES)
     for row in cast(list[dict[str, object]], report["bodies"]):
         dump = dumps / f"{row['id']}.mwcf"

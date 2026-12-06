@@ -51,6 +51,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import ci_impact  # noqa: E402  (beside this script: the per-PR selection)
+import ci_layer  # noqa: E402  (the Python areas' commands)
+import ci_python_shard  # noqa: E402  (how many shards a native Python leg needs)
 
 NULL = "0" * 40
 
@@ -202,18 +204,20 @@ def note_of(mode: str) -> str:
 
 
 def resolve(mode: str, paths: list[str], workspace: Callable[[], ci_impact.Workspace],
-            readers: ci_impact.Readers, lines: Callable[[], list[str]]) -> tuple[str, list[str], dict]:
+            readers: ci_impact.Readers, lines: Callable[[], list[str]],
+            versions: Callable[[], Callable[[str], list[str]]]) -> tuple[str, list[str], dict]:
     """The final mode, why, and the impact outputs. An `impact` run whose change set is unknown, whose
-    selection fails, or that touches a global path becomes `full` (fail closed)."""
+    selection fails (a file's text unreadable among them, #713 R2), or that touches a global path becomes `full`
+    (fail closed). `versions` builds the reader of a changed file's texts at the merge base and the head."""
     empty = {"core": "false", "select": "{}", "shards": "[]", "python": "", "godot": "false", "farfield": "false",
-             "removability": "false", "platforms": "false"}
+             "removability": "false", "platforms": "false", "python_native": "", "python_native_shards": "[]"}
     if mode != "impact":
         return mode, [], empty
     if not paths:
         return "full", ["change set unknown: the whole run"], empty
     try:
         built = workspace()
-        selection = ci_impact.select(paths, built, readers, lines(), is_docs)
+        selection = ci_impact.select(paths, built, readers, lines(), is_docs, versions())
     except (ci_impact.Unknown, OSError) as error:
         return "full", [f"selection failed: {error}"], empty
     if selection.full:
@@ -228,8 +232,21 @@ def resolve(mode: str, paths: list[str], workspace: Callable[[], ci_impact.Works
         "farfield": str(selection.farfield).lower(),
         "removability": str(selection.removability).lower(),
         "platforms": str(selection.platforms).lower(),
+        # The native Python legs (#713 R1): only the areas that hold a platform-marked changed file, sharded so no
+        # shard carries more than a full-run third (ci_python_shard.shard_count).
+        "python_native": ",".join(sorted(selection.native_python)),
+        "python_native_shards": json.dumps(native_shards(selection.native_python)),
     }
     return "impact", selection.reasons, outputs
+
+
+def native_shards(areas: set[str]) -> list[str]:
+    """`K/N` for each native Python shard the areas need; none when no area is native."""
+    if not areas:
+        return []
+    chosen = [(area, command) for area, command in ci_layer.PYTHON_AREA_COMMANDS if area in areas]
+    count = ci_python_shard.shard_count(chosen, ROOT)
+    return [f"{index}/{count}" for index in range(1, count + 1)]
 
 
 # ------------------------------------------------------------------------------------------ self-test
@@ -240,6 +257,60 @@ def fixed(paths: list[str]) -> Diff:
         return paths
 
     return diff
+
+
+# DP-2 (operator approval of 2026-12-05, dual-platform): `fast` installs Godot and runs the GDScript parse and the
+# slice-probe exit regression only when a change can reach them: a file Godot reads at parse time (below), the
+# pinned Godot build (scripts/ci_godot.py), the parse itself, or the Godot action; always on a full run and when the
+# change set is unknown (fail closed).
+GDSCRIPT_INPUTS = ("scripts/ci_godot.py", "scripts/ci_gdparse.py", ".github/actions/godot/action.yml")
+# What Godot reads when it parses and loads the clients' scripts, by file suffix and by file name (#697 review,
+# item 8): scripts and shaders and their includes, scenes and resources, the UID sidecars (preload and `uid://`
+# resolve through them at parse time), GDExtension manifests, and the project's own configuration files.
+GDSCRIPT_SUFFIXES = (".gd", ".gdshader", ".gdshaderinc", ".tscn", ".tres", ".uid", ".gdextension")
+GDSCRIPT_NAMES = ("project.godot", ".gdignore", "override.cfg", "export_presets.cfg")
+
+
+def gdscript_changed(mode: str, paths: list[str]) -> tuple[bool, str]:
+    """Whether `fast` runs its Godot steps, and why."""
+    if mode == "full":
+        return True, "a full run"
+    if not paths:
+        return True, "the change set is unknown"
+    for path in paths:
+        if path.endswith(GDSCRIPT_SUFFIXES) or path.rsplit("/", 1)[-1] in GDSCRIPT_NAMES or path in GDSCRIPT_INPUTS:
+            return True, f"{path} reaches the Godot parse"
+    return False, "no GDScript, Godot project file or Godot pin changed"
+
+
+# One representative path per trigger: the self-test checks the table covers GDSCRIPT_SUFFIXES, GDSCRIPT_NAMES and
+# GDSCRIPT_INPUTS exactly, so an entry dropped from either side fails by name.
+GDSCRIPT_TRIGGERS = {
+    ".gd": "clients/2d/scripts/app.gd",
+    ".gdshader": "clients/3d-spike/shaders/water.gdshader",
+    ".gdshaderinc": "clients/3d-spike/shaders/common.gdshaderinc",
+    ".tscn": "clients/3d-spike/scenes/slice.tscn",
+    ".tres": "clients/2d/theme/default.tres",
+    ".uid": "clients/3d-spike/scripts/slice/slice_main.gd.uid",
+    ".gdextension": "clients/3d-spike/addons/x/x.gdextension",
+    "project.godot": "clients/3d-spike/project.godot",
+    ".gdignore": "clients/3d-spike/assets/raw/.gdignore",
+    "override.cfg": "clients/2d/override.cfg",
+    "export_presets.cfg": "clients/runtime/export_presets.cfg",
+    "scripts/ci_godot.py": "scripts/ci_godot.py",
+    "scripts/ci_gdparse.py": "scripts/ci_gdparse.py",
+    ".github/actions/godot/action.yml": ".github/actions/godot/action.yml",
+}
+
+GDSCRIPT_CASES: list[tuple[str, str, list[str], bool]] = [
+    *[(f"trigger {key}", "impact", [path], True) for key, path in GDSCRIPT_TRIGGERS.items()],
+    ("a config file that is not Godot's", "impact", ["clients/agent/config.cfg"], False),
+    ("a Rust change only", "impact", ["kernel/src/lib.rs", "Cargo.toml"], False),
+    ("a Python change only", "impact", ["clients/agent/src/mineworld_agent/player.py"], False),
+    ("docs only", "docs", ["docs/MVP.md"], False),
+    ("a full run", "full", ["kernel/src/lib.rs"], True),
+    ("an unknown change set", "deferred", [], True),
+]
 
 
 def draft_state(raw: str) -> bool:
@@ -263,6 +334,23 @@ DRAFT_CASES: list[tuple[str, bool | None]] = [
 
 def self_test() -> int:
     """Each case must get its stated verdict (step-14 §16.5 A-X1)."""
+    listed = set(GDSCRIPT_SUFFIXES) | set(GDSCRIPT_NAMES) | set(GDSCRIPT_INPUTS)
+    if set(GDSCRIPT_TRIGGERS) != listed:
+        print(f"[self-test] FAIL gdscript triggers: the table misses {sorted(listed - set(GDSCRIPT_TRIGGERS))} "
+              f"and has extra {sorted(set(GDSCRIPT_TRIGGERS) - listed)}")
+        return 1
+    expected = {".gd", ".gdshader", ".gdshaderinc", ".tscn", ".tres", ".uid", ".gdextension", "project.godot",
+                ".gdignore", "override.cfg", "export_presets.cfg", "scripts/ci_godot.py", "scripts/ci_gdparse.py",
+                ".github/actions/godot/action.yml"}
+    if listed != expected:
+        print(f"[self-test] FAIL gdscript triggers: missing {sorted(expected - listed)}, extra {sorted(listed - expected)}")
+        return 1
+    for name, mode, paths, want in GDSCRIPT_CASES:
+        got, why = gdscript_changed(mode, paths)
+        if got != want:
+            print(f"[self-test] FAIL gdscript {name}: {got} ({why}), expected {want}")
+            return 1
+    print(f"[self-test] gdscript passed: {len(GDSCRIPT_CASES)} case(s)")
     for raw, want in DRAFT_CASES:
         try:
             got: bool | None = draft_state(raw)
@@ -366,7 +454,7 @@ def self_test() -> int:
     for name, (event, ref, base, head), diff, labels, milestone, expected in modes:
         code, _, paths = decide(event, ref, base, head, diff)
         mode, _, _ = resolve(mode_of(event, ref, code, labels, milestone), paths, ci_impact.synthetic,
-                             lambda prefix: [], no_lines)
+                             lambda prefix: [], no_lines, lambda: lambda path: [])
         good = mode == expected and (note_of(mode) != "") == (mode != "full")
         failed += not good
         print(f"[self-test] {'ok  ' if good else 'FAIL'} mode: {name}: mode={mode}")
@@ -374,10 +462,40 @@ def self_test() -> int:
     def broken() -> ci_impact.Workspace:
         raise ci_impact.Unknown("cargo metadata failed")
 
-    mode, why, _ = resolve("impact", ["kernel/src/lib.rs"], broken, lambda prefix: [], no_lines)
+    mode, why, _ = resolve("impact", ["kernel/src/lib.rs"], broken, lambda prefix: [], no_lines, lambda: lambda path: [])
     good = mode == "full" and "selection failed" in why[0]
     failed += not good
     print(f"[self-test] {'ok  ' if good else 'FAIL'} mode: a failed selection runs everything: mode={mode}")
+
+    # #713 R2: a changed Python file whose text cannot be read cannot be judged for platform markers: full.
+    def unreadable(path: str) -> list[str]:
+        raise ci_impact.Unknown(f"`git show HEAD:{path}` failed")
+
+    mode, why, _ = resolve("impact", ["sdk/python/mineworld/client.py"], ci_impact.synthetic, lambda prefix: [],
+                           no_lines, lambda: unreadable)
+    good = mode == "full" and "selection failed" in why[0]
+    failed += not good
+    print(f"[self-test] {'ok  ' if good else 'FAIL'} mode: an unreadable changed file runs everything: mode={mode}")
+    # And one whose base or head cannot be found at all (the reader cannot be built): full.
+    def no_reader() -> Callable[[str], list[str]]:
+        raise ci_impact.Unknown("`git merge-base` failed")
+
+    mode, why, _ = resolve("impact", ["sdk/python/mineworld/client.py"], ci_impact.synthetic, lambda prefix: [],
+                           no_lines, no_reader)
+    good = mode == "full" and "selection failed" in why[0]
+    failed += not good
+    print(f"[self-test] {'ok  ' if good else 'FAIL'} mode: no merge base runs everything: mode={mode}")
+    # The native outputs: only the marked file's area, sharded by weight (#713 R1).
+    _, _, outputs = resolve("impact", ["sdk/python/mineworld/console.py"], ci_impact.synthetic, lambda prefix: [],
+                            lambda: ["    return 1"], lambda: lambda path: ["import msvcrt\n"])
+    good = outputs.get("python_native") == "sdk/python" and outputs.get("python_native_shards") == '["1/1"]'
+    failed += not good
+    print(f"[self-test] {'ok  ' if good else 'FAIL'} mode: a marked SDK file runs the SDK natively in one shard: "
+          f"{outputs.get('python_native')!r} {outputs.get('python_native_shards')}")
+    heavy = native_shards({"cognition/lm-controller"})
+    good = heavy == ["1/3", "2/3", "3/3"]
+    failed += not good
+    print(f"[self-test] {'ok  ' if good else 'FAIL'} mode: lm-controller natively takes three shards: {heavy}")
     cases += modes  # type: ignore[arg-type]
     print(f"[self-test] {'passed' if not failed else f'FAILED: {failed} case(s)'}: {len(cases) + 1} case(s)")
     # The selection's own cases: single crate, kernel, Python-only, Godot-only, docs-only, workflow (ci_impact.py).
@@ -408,7 +526,8 @@ def main(arguments: list[str]) -> int:
     labels = tuple(label.strip() for label in options.labels.split(",") if label.strip())
     mode, why, impact = resolve(mode_of(options.event, options.ref, code, labels, options.milestone == "true"),
                                 paths, ci_impact.workspace_of, ci_impact.git_readers,
-                                lambda: ci_impact.changed_lines(options.base, options.head))
+                                lambda: ci_impact.changed_lines(options.base, options.head),
+                                lambda: ci_impact.file_versions(options.base, options.head))
     for path in paths:
         print(f"[changes] {'docs' if is_docs(path) else 'code'}  {path}")
     verdict = "true" if code else "false"
@@ -422,6 +541,8 @@ def main(arguments: list[str]) -> int:
         # as passed by skipping. The mode above is what the run would be once the pull request is ready for review.
         print("[changes] draft: gated jobs skipped and the required gates fail (mark the pull request ready for "
               "review to run them)")
+    gdscript, gd_why = gdscript_changed(mode, paths)
+    print(f"[changes] gdscript={'true' if gdscript else 'false'}: {gd_why} (DP-2: fast's Godot steps)")
     for line in why:
         print(f"[changes]   {line}")
     if mode == "impact":
@@ -434,6 +555,7 @@ def main(arguments: list[str]) -> int:
             output.write(f"clients={far}\n")
             output.write(f"mode={mode}\n")
             output.write(f"note={note_of(mode)}\n")
+            output.write(f"gdscript={'true' if gdscript else 'false'}\n")
             for key, value in impact.items():
                 output.write(f"impact_{key}={value}\n")
     return 0

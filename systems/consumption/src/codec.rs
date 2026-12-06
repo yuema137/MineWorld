@@ -29,3 +29,13 @@ pub(crate) fn read_meal(intent: &ActionIntent) -> Result<(ItemId, &'static str),
     }
     Err(Rejection::PreconditionFailed)
 }
+
+/// Encodes this pack's own payload or Process state; infallible for its structs of ids and times.
+pub(crate) fn encode<T: serde::Serialize>(value: &T) -> Vec<u8> {
+    serde_json::to_vec(value).expect("this pack's payloads are JSON-representable by construction")
+}
+
+/// Reads this pack's own state for a process back.
+pub(crate) fn state<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Option<T> {
+    serde_json::from_slice(bytes).ok()
+}

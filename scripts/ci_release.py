@@ -494,11 +494,14 @@ def fetch_check_runs(repo: str, commit: str, name: str) -> dict:
         raise Refused(f"check {name}: gh api returned no JSON ({error})") from error
 
 
-def weekly_release_gate(reply: dict) -> str:
+def weekly_release_gate(reply: dict, commit: str) -> str:
     """The verdict on the release gate from `GET …/actions/workflows/weekly.yml/runs?head_sha=C`: the newest
-    `release: true` dispatch on C must be completed and green. A plain or scheduled weekly run does not count."""
+    `release: true` dispatch on C must be completed and green. A plain or scheduled weekly run does not count, and
+    neither does a run on another commit: the query's `head_sha` filter is the API's, so the gate checks each run's
+    own `head_sha` too, and a changed or ignored filter can never let another commit's green run pass (#651 review)."""
     runs = [run for run in reply.get("workflow_runs", [])
-            if run.get("display_title") == WEEKLY_RELEASE_RUN_NAME and run.get("event") == "workflow_dispatch"]
+            if run.get("display_title") == WEEKLY_RELEASE_RUN_NAME and run.get("event") == "workflow_dispatch"
+            and run.get("head_sha") == commit]
     if not runs:
         raise Refused("weekly release gate: no Weekly run dispatched with `release: true` on this commit "
                       "(dispatch weekly.yml with release: true, then tag; ARC-83 note of 2026-11-30)")
@@ -549,7 +552,7 @@ def verify_tag(tag: str, commit: str, dry: bool, repo: str, fetch=fetch_check_ru
         if prerelease:
             print(f"verify-tag: {RC_EXEMPT}")
         else:
-            print("verify-tag: " + weekly_release_gate(weekly(repo, commit)))
+            print("verify-tag: " + weekly_release_gate(weekly(repo, commit), commit))
     else:
         print("verify-tag: dry run, so the ancestry, the check runs and the weekly release gate are not read")
     return {"tag": tag, "version": version, "dry": "true" if dry else "false",
@@ -716,11 +719,19 @@ def rb_self_test() -> list[str]:
         why = refusal(lambda reply=reply: check_runs(reply, "test"))
         judged(f"{label} is refused", expected in why, why or "accepted")
 
-    def weekly_run(run_id: int, title: str, event: str, status: str, conclusion: str | None) -> dict:
-        return {"id": run_id, "display_title": title, "event": event, "status": status, "conclusion": conclusion}
+    tagged = "c" * 40
+
+    def weekly_run(run_id: int, title: str, event: str, status: str, conclusion: str | None,
+                   head_sha: str = tagged) -> dict:
+        return {"id": run_id, "display_title": title, "event": event, "status": status, "conclusion": conclusion,
+                "head_sha": head_sha}
     gate_name = WEEKLY_RELEASE_RUN_NAME
     weekly_green = {"workflow_runs": [weekly_run(5, gate_name, "workflow_dispatch", "completed", "success")]}
-    judged("a green release-gate weekly run passes", weekly_release_gate(weekly_green).endswith("success (run 5)"))
+
+    def green_on(commit: str) -> dict:
+        return {"workflow_runs": [weekly_run(5, gate_name, "workflow_dispatch", "completed", "success", commit)]}
+    judged("a green release-gate weekly run passes",
+           weekly_release_gate(weekly_green, tagged).endswith("success (run 5)"))
     for label, reply, expected in (
         ("no weekly run", {"workflow_runs": []}, "no Weekly run dispatched with `release: true`"),
         ("only a scheduled weekly run, green",
@@ -735,8 +746,12 @@ def rb_self_test() -> list[str]:
         ("an older green gate under a newer red one",
          {"workflow_runs": [weekly_run(7, gate_name, "workflow_dispatch", "completed", "success"),
                             weekly_run(8, gate_name, "workflow_dispatch", "completed", "cancelled")]}, "run 8"),
+        # #651 review: the API's head_sha filter is trusted no further than each run's own head_sha.
+        ("a green release gate on another commit (the filter ignored)",
+         {"workflow_runs": [weekly_run(9, gate_name, "workflow_dispatch", "completed", "success", "d" * 40)]},
+         "no Weekly run dispatched"),
     ):
-        why = refusal(lambda reply=reply: weekly_release_gate(reply))
+        why = refusal(lambda reply=reply: weekly_release_gate(reply, tagged))
         judged(f"weekly release gate: {label} is refused", expected in why, why or "accepted")
     weekly_text = (ROOT / WEEKLY_WORKFLOW).read_text(encoding="utf-8")
     judged("weekly.yml names a release dispatch WEEKLY_RELEASE_RUN_NAME",
@@ -745,18 +760,18 @@ def rb_self_test() -> list[str]:
     version = package.workspace_version()
     replies = {"fast": green, "test": {"check_runs": [run_json("test", "completed", "success", 8)]}}
     outputs = verify_tag(f"v{version}", "c0ffee", False, "o/r", fetch=lambda r, c, n: replies[n], ancestor=lambda c: True,
-                     weekly=lambda r, c: weekly_green)
+                     weekly=lambda r, c: green_on(c))
     judged("a tag run on main with fast and test green passes", outputs["dry"] == "false" and outputs["tag"] == f"v{version}",
            outputs)
     why = refusal(lambda: verify_tag(f"v{version}", "c0ffee", False, "o/r", fetch=lambda r, c, n: replies[n],
-                                     ancestor=lambda c: False, weekly=lambda r, c: weekly_green))
+                                     ancestor=lambda c: False, weekly=lambda r, c: green_on(c)))
     judged("a tag on a commit not on main is refused", "not an ancestor of origin/main" in why, why)
     failing = dict(replies, test={"check_runs": [run_json("test", "completed", "failure", 9)]})
     why = refusal(lambda: verify_tag(f"v{version}", "c0ffee", False, "o/r", fetch=lambda r, c, n: failing[n],
-                                     ancestor=lambda c: True, weekly=lambda r, c: weekly_green))
+                                     ancestor=lambda c: True, weekly=lambda r, c: green_on(c)))
     judged("a tag run with a red test is refused", "check test" in why, why)
     why = refusal(lambda: verify_tag("v9.9.9", "c0ffee", False, "o/r", fetch=lambda r, c, n: replies[n],
-                                     ancestor=lambda c: True, weekly=lambda r, c: weekly_green))
+                                     ancestor=lambda c: True, weekly=lambda r, c: green_on(c)))
     judged("A-R2: v9.9.9 is refused before anything else is read", f"v9.9.9 is not v{version}" in why, why)
     why = refusal(lambda: verify_tag(f"v{version}", "c0ffee", False, "o/r", fetch=lambda r, c, n: replies[n],
                                      ancestor=lambda c: True, weekly=lambda r, c: {"workflow_runs": []}))
@@ -777,7 +792,7 @@ def rb_self_test() -> list[str]:
     printed = io.StringIO()
     with contextlib.redirect_stdout(printed):
         final = verify_tag(f"v{version}", "c0ffee", False, "o/r", fetch=lambda r, c, n: replies[n],
-                           ancestor=lambda c: True, weekly=lambda r, c: weekly_green)
+                           ancestor=lambda c: True, weekly=lambda r, c: green_on(c))
     judged("a final tag is gated: the gate's verdict is printed and the exemption is not",
            final["prerelease"] == "false" and "weekly release gate: success (run 5)" in printed.getvalue()
            and RC_EXEMPT not in printed.getvalue(), printed.getvalue())

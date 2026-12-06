@@ -55,8 +55,8 @@ runs:
           ~/.mineworld-ci-cargo/registry
           ~/.mineworld-ci-cargo/git
           target
-        key: cargo-${{ inputs.layer }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', 'Dockerfile') }}
-        restore-keys: cargo-${{ inputs.layer }}-
+        key: cargo-${{ inputs.layer }}@${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', 'Dockerfile') }}
+        restore-keys: cargo-${{ inputs.layer }}@
 
     # The checkout is mounted at its own path, and RUNNER_TEMP read-only beside it: actions/checkout
     # keeps the fetch credential in a RUNNER_TEMP file included by path from .git/config, and the

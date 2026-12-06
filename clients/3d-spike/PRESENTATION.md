@@ -172,7 +172,7 @@ the import's `overwrite_axis` the humanoid profile's rule is "+X rotation bends 
 (Godot's *Retargeting 3D skeletons*). A finger turned about Z swings sideways into its neighbour, which is what the
 grip's earlier curl did. The `Stand` and `Sit` clips carry no finger tracks, so every standing and seated hand is
 still its rest pose's open hand. The relaxed hanging hand waits for the standing arm clearance
-(`.structured-coding/plans/mvp0/pr-s26ac-arm-clearance.md`, step-26 F-S26-13). The UAL clips keep their own fingers
+(`.structured-coding/plans/mvp0/pr-s26ac-arm-clearance.md`, step-26 F-S26-15). The UAL clips keep their own fingers
 (`Walk`, `Jog_Fwd`). The pose sheet's `P-9` frames show each hand close up (`tools/character_pipeline/PIPELINE.md`
 §15).
 

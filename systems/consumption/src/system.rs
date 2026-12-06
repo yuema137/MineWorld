@@ -1,18 +1,19 @@
 //! The installable system: what it declares, how it decides a meal, and what it offers.
 
 use mineworld_contracts::{
-    ActionIntent, EntityId, Event, EventTypeId, ItemId, Rejection, SystemId,
+    ActionIntent, EntityId, EntityType, Event, EventTypeId, ItemId, PersonId, Rejection, SystemId,
 };
 use mineworld_inventory::{InventorySystem, ItemsConsumed, PortionUsed, Portions};
 use mineworld_kernel::{
-    Emission, KernelError, System, SystemDeclaration, SystemIdentity, SystemVersion, WorldRead,
-    WorldView,
+    Emission, KernelError, Process, System, SystemDeclaration, SystemIdentity, SystemVersion,
+    WorldRead, WorldView,
 };
 use mineworld_presence::{Offer, PerceptionProvider};
 use mineworld_sdk::SystemPack;
 
 use crate::action::{Drink, Eat};
 use crate::codec::read_meal;
+use crate::meal::{MealEnded, finish, partake};
 use crate::offer::{category, living_person, meals};
 
 /// Eating and drinking what one carries.
@@ -58,10 +59,12 @@ fn bite(world: &WorldRead<'_>, item: ItemId) -> Bite {
 }
 
 impl System for ConsumptionSystem {
-    /// 2 since food is eaten by the portion (`ARC-375`): it also states `portion-used`.
-    const VERSION: SystemVersion = SystemVersion::new(2);
+    /// 2 since food is eaten by the portion (`ARC-375`): it also states `portion-used`. 3 since a meal
+    /// is a `meal` Process ending in `meal-ended` (`action-duration` D-AD-2).
+    const VERSION: SystemVersion = SystemVersion::new(3);
 
-    /// Depends on inventory, whose facts it states (`ARC-26`). Owns nothing.
+    /// Depends on inventory, whose facts it states (`ARC-26`). Owns no component; states its own
+    /// `meal-ended`.
     fn declaration(&self) -> SystemDeclaration {
         SystemDeclaration::of::<Self>()
             .depending_on([InventorySystem::ID])
@@ -69,6 +72,7 @@ impl System for ConsumptionSystem {
             .providing::<Drink>()
             .emitting::<ItemsConsumed>()
             .emitting::<PortionUsed>()
+            .emitting::<MealEnded>()
     }
 
     /// Whether this meal may happen, in order:
@@ -98,13 +102,14 @@ impl System for ConsumptionSystem {
     }
 
     /// States exactly one of inventory's facts through its checked constructor — `items-consumed` of one
-    /// unit, or `portion-used` of one portion — and nothing else.
+    /// unit, or `portion-used` of one portion — and nothing else now. The act starts the eater's
+    /// `meal` Process, or adds to and extends the one they are at (`src/meal.rs`).
     fn resolve(
         &self,
         world: &mut WorldView<'_, Self>,
         intent: &ActionIntent,
     ) -> Result<Vec<Emission>, KernelError> {
-        let (item, _) =
+        let (item, category) =
             read_meal(intent).map_err(|reason| refused(ItemsConsumed::EVENT_TYPE, reason))?;
         let read = world.read();
         let fact = match bite(&read, item) {
@@ -113,7 +118,18 @@ impl System for ConsumptionSystem {
             Bite::Portion(of) => mineworld_inventory::use_portion(&read, intent.actor(), item, of)
                 .map_err(|reason| refused(PortionUsed::EVENT_TYPE, reason))?,
         };
+        let eater = PersonId::new(intent.actor(), EntityType::Person)?;
+        partake(world, eater, item, category)?;
         Ok(vec![fact])
+    }
+
+    /// The meal's end: the Process ends, and `meal-ended` is stated to the eater alone.
+    fn wake(
+        &self,
+        world: &mut WorldView<'_, Self>,
+        process: &Process,
+    ) -> Result<Vec<Emission>, KernelError> {
+        finish(world, process)
     }
 }
 

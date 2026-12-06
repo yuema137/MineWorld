@@ -111,6 +111,8 @@ class Counters(CognitionModel):
     retries_content: int = Field(ge=0, default=0)
     retries_semantic: int = Field(ge=0, default=0)
     fallbacks: int = Field(ge=0, default=0)
+    budget_refusals: int = Field(ge=0, default=0)
+    """Consults a `[budgets]` ceiling refused before any call (outcome `budget`); also counted in `fallbacks`."""
     breaker_trips: int = Field(ge=0, default=0)
     timeouts: int = Field(ge=0, default=0)
     server_refusals: int = Field(ge=0, default=0)
@@ -220,6 +222,8 @@ def counters_from(records: Iterable[DecisionRecord]) -> Counters:
             counts["dropped"] += 1
         if result.outcome in ("fell_back", "budget", "disconnected"):
             counts["fallbacks"] += 1
+        if result.outcome == "budget":
+            counts["budget_refusals"] += 1
         if result.cause == "frame":
             counts["frame_refusals"] += 1
         if result.cause == "deadline":
