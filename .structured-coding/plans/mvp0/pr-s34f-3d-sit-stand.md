@@ -2830,6 +2830,20 @@ at its cause.** Owner: Claude (Opus 5.5), resuming on `f8d76047`. Logs and scrip
   unmeasured FAIL, while hugo-marchetti was measured (169 samples, deepest 0.0 mm), verdict FAIL as required; all
   forced: alba, alice, bob each 3 plays unmeasured, then "item 4 stopped", north.2 and north.3 `SKIP`, `clips STOPPED`,
   verdict FAIL as required. The runs also logged real waits of 2.0-2.7 s for the window to draw again.
+- [x] **Item-4 run on `0f29ede8` (coordinator, PRIORITY_ONLY, `s14/item4/`): Social Café PASS** — rc 0, "all seat
+  checks pass", 345 rows, item 4 44 body runs (cover groups), 15 points cut (never passes), 0 FAIL, no WAIT or RETRY.
+  Market Town and Lakeside: **not a verdict** — item 4 stopped by the fail-fast after 3 bodies running stayed
+  unmeasured ("the window drew no frame in 120 s"; Lakeside waits of 79 and 120 s): the window was not drawable for
+  minutes while the operator worked on the machine. Variant generation rc 1 is the depiction tool's documented exit for
+  the park's six sit points (no drawn seat; the repository's own `sit_point_depictions.py market-town` exits 1 with the
+  same six `NO SEAT` lines; the park is not in the slice's depiction file), not a variant defect.
+- **Proposed (to the coordinator, not applied):** item 4 needs a drawn window only because `SliceClipContact` records
+  each pose on `RenderingServer.frame_pre_draw`; the animation, the fit, the IK and the skeleton advance on every
+  processed frame whether or not the window draws (undrawn runs ticked ~815 frames), and the skinning is on the CPU.
+  Recording in `skeleton_updated` (bones and node transform, after every modifier) and running `--sit-points`
+  headless removes the window from the gate; the headless world-path tool (`world_clip.gd`) already reproduced the
+  world's findings that way. To be shown equal to a drawn run before it replaces it; then item 4 in CI (Linux,
+  headless, per-world shards, X-34f-2).
 - **Ready for item 4**, alone (decision (d)): `_scratch/s34f/s14/run_item4.sh` (`CAST_PRIORITY=1`; the three worlds with
   `--slice-seat-clips=groups`, then the variant seeds 1 and 2). No item-4 run in this session. No server, contract,
   System or `clients/shared/sitting/` change. Remote CI: not consulted.
