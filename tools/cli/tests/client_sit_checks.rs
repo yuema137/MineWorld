@@ -97,3 +97,15 @@ fn the_3d_client_measures_a_seat_the_same_wherever_the_body_stands() {
         "seat_measure_check: PASS",
     );
 }
+
+/// PR S34-f §15 session 14 (red team R1): a seated person told to stand and leave in the same moment stands up
+/// first, then walks into the door; the node does not move while the getting-up clip plays.
+#[test]
+#[ignore = "starts Godot"]
+fn a_seated_person_leaving_stands_up_before_walking() {
+    run(
+        THREE_D,
+        "res://scripts/checks/leave_rising_check.gd",
+        "leave_rising_check: PASS",
+    );
+}

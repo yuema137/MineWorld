@@ -11,7 +11,7 @@
 ##     `_inside`) and deeper than
 ##     `item.overlap.parts` (the distance to the nearest drawn triangle, searched within DEPTH_SEARCH_M; deeper is
 ##     reported as "beyond" it) fails, naming the bone, the clip, the frame and the furnishing met -- unless the
-##     triangle above it is the seat surface under the pelvis (horizontal, within SEAT_MM of the drawn seat) and
+##     triangle above it is the seat surface under the pelvis (horizontal, within `seat.contact` of the drawn seat) and
 ##     the vertex belongs to the hips or a thigh: that contact is the seat's, judged by G-13;
 ##   - a foot whose support points (`GroundContact`, the cast pipeline's step-26 G-4 measure, as C3's clip gate reads
 ##     them) sink below the floor by more than `floor.sink.foot` fails, naming the side; any other part below the
@@ -35,8 +35,6 @@ extends RefCounted
 
 ## The design's sampling rate (SD-34f-7 item 4).
 const SAMPLE_HZ := 30.0
-## G-13's bound (S26 §6.1), as the seat probe's SEAT_MM: what "the seat surface" and "the floor" mean in height.
-const SEAT_MM := 20.0
 ## How long the seated loop plays between the two clips, seconds: one pass of the judged frames, not a bound.
 const IDLE_S := 1.0
 ## How far around the seat drawn triangles are taken, metres: the clips' reach (a body's height) plus the slide.
@@ -57,6 +55,9 @@ var sink_m := -1.0
 ## How far a planted foot may float over the floor (`floor.float.planted`): the seat probe's seated-feet row.
 var float_m := -1.0
 var problem := ""
+## G-13's bound (S26 §6.1), the tolerance file's `seat.contact` (one source, PR S34-f §15 session 14): what "the
+## seat surface" means in height, here and in the seat probe.
+var seat_m := -1.0
 ## A planted mutation (`--slice-seat-skip-update=`): the skeleton update of this processed frame of the play (counted
 ## from 1) is not recorded, as if the frame had produced none; the play must end unmeasured. 0: none skipped.
 var skip_update_at := 0
@@ -70,7 +71,8 @@ func _init() -> void:
 		problem = "no tolerance file at %s" % path
 		return
 	var regions: Dictionary = data["regions"]
-	for pair in [["item.overlap.parts", "overlap_m"], ["floor.sink.foot", "sink_m"], ["floor.float.planted", "float_m"]]:
+	for pair in [["item.overlap.parts", "overlap_m"], ["floor.sink.foot", "sink_m"], ["floor.float.planted", "float_m"],
+			["seat.contact", "seat_m"]]:
 		var r: Variant = regions.get(pair[0])
 		if typeof(r) != TYPE_DICTIONARY or not r.has("bound_mm"):
 			problem = "no region %s in %s" % [pair[0], path]
@@ -368,12 +370,13 @@ func _judge_pose(solid: Dictionary, skin: Dictionary, skg: Transform3D,
 			out["inside"] = int(out["inside"]) + 1
 			var bn2 := bone_of[i]
 			var above: Vector3 = hit["position"]
-			if absf((hit["normal"] as Vector3).y) > 0.99 and absf(above.y - seat_top) * 1000.0 <= SEAT_MM \
-					and bn2 in SeatContact.SEAT_BONES and (seat_top - p.y) * 1000.0 <= SEAT_MM:
+			if absf((hit["normal"] as Vector3).y) > 0.99 and absf(above.y - seat_top) <= seat_m \
+					and bn2 in SeatContact.SEAT_BONES and (seat_top - p.y) <= seat_m:
 				continue   # resting on the seat under the pelvis, within G-13's bound of its top: G-13's contact
 			var near := _nearest(solid, p)
 			var depth: float = near["d"]
-			var surface := seat_surface(near, solid.get("at", Vector3.ZERO), solid.get("fwd", Vector3.ZERO), seat_top)
+			var surface := seat_surface(near, solid.get("at", Vector3.ZERO), solid.get("fwd", Vector3.ZERO), seat_top,
+				seat_m)
 			if depth > overlap_m:
 				var was: Array = worst_clip.get(bn2, [0.0, Vector3.ZERO])
 				if depth > float(was[0]):
@@ -441,16 +444,15 @@ static func _inside(solid: Dictionary, p: Vector3) -> Dictionary:
 ## The seat's own surface a finding's nearest drawn point `near` ([method _nearest]) lies on, named by where it stands
 ## from the pelvis point `at` along the body's facing `fwd` (horizontal, unit) and from the drawn seat's top `seat_top`
 ## (operator ruling D-s6-1, 2026-11-30, strict reading; PR S34-f §5.7 item 4): "the seat's front edge" ahead of the
-## pelvis point within G-13's band (SEAT_MM) of the seat's top; "the backrest"
+## pelvis point within G-13's band (`band`, `seat_m`) of the seat's top; "the backrest"
 ## behind the pelvis point and above that band. Anything else (a standard, a table, an armrest beside the body) is ""
 ## -- other furniture. The naming changes the classification only: the depth bound (`item.overlap.parts`) is the same
 ## for every surface. Derived from the seat as drawn; no furnishing, key or part name is read.
-static func seat_surface(near: Dictionary, at: Vector3, fwd: Vector3, seat_top: float) -> String:
+static func seat_surface(near: Dictionary, at: Vector3, fwd: Vector3, seat_top: float, band: float) -> String:
 	if not near.has("q") or fwd == Vector3.ZERO:
 		return ""
 	var q: Vector3 = near["q"]
 	var ahead := (q - at).dot(fwd)
-	var band := SEAT_MM / 1000.0
 	if ahead > 0.0 and absf(q.y - seat_top) <= band:
 		return "the seat's front edge"
 	if ahead < 0.0 and q.y > seat_top + band:

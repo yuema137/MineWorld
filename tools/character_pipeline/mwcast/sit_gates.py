@@ -10,7 +10,8 @@ the seated loop, the lowest seat vertex against the seat. This module judges tho
 - **ROM** (I-34f-8): every joint angle inside the range of `ROM_DEG`, each with its source beside it;
 - **ground** (step-26 §15.1): no foot's lowest support point below the floor by more than `floor.sink.foot` of
   the tolerance file (never a literal; I-S36-2);
-- **G-13** (I-34f-5): in the seated loop, the lowest seat vertex within `SEAT_MM` of the seat surface.
+- **G-13** (I-34f-5): in the seated loop, the lowest seat vertex within `seat.contact` of the tolerance file
+  (`SEAT`) of the seat surface.
 
 `--write` records each body's block (`sit_gates`) in its manifest, or in the index entry of a reference body,
 where `scripts/check_cast.py` (CC-13) re-judges it from the recorded numbers. A planted run is never recorded.
@@ -88,7 +89,7 @@ def zero_failures(body: str, row: Mapping[str, object]) -> list[Failure]:
 
 # G-13, the seat contact (step-26 §6.1; `pose_sheet.gd` SEAT_MM): the lowest seat vertex within this of the
 # seat.
-SEAT_MM = 20.0
+SEAT = "seat.contact"
 SINK = "floor.sink.foot"
 # The seated-feet row (PR S34-f session 4): seated and still on a set whose take rests the feet on the floor
 # (the client's `Human.SIT_FEET_ON_FLOOR`), no planted foot higher over it than this region's bound.
@@ -237,7 +238,11 @@ def tally(report: Mapping[str, object], found: Sequence[Failure]) -> tuple[int, 
 
 
 def failures(
-    body: str, seats: Sequence[Mapping[str, object]], sink_mm: float, float_mm: float
+    body: str,
+    seats: Sequence[Mapping[str, object]],
+    sink_mm: float,
+    float_mm: float,
+    seat_mm: float,
 ) -> list[Failure]:
     """Every miss of one body: each recorded extreme against its bound. A measure that is missing fails. A
     `cut` seat is skipped (`is_cut`); a seat recorded cut whose flexion does not pass the range is a miss."""
@@ -298,7 +303,7 @@ def failures(
                     )
                 else:
                     for value, frame in ((span[0], span[1]), (span[2], span[3])):
-                        if abs(value) > SEAT_MM:
+                        if abs(value) > seat_mm:
                             out.append(
                                 Failure(
                                     body,
@@ -307,7 +312,7 @@ def failures(
                                     "seat contact (mm)",
                                     value,
                                     int(frame),
-                                    f"+-{SEAT_MM} mm (G-13)",
+                                    f"+-{seat_mm} mm (G-13)",
                                 )
                             )
         # the cross-fade out of the standing loop: the standing loop's own rows, and only those (XFADE)
@@ -365,10 +370,13 @@ def _ground(body: str, label: str, clip: str, c: Mapping[str, object], sink_mm: 
 def judge(report: Mapping[str, object], tolerances: Tolerances) -> list[Failure]:
     sink = tolerances.bound(SINK)
     float_mm = tolerances.bound(FLOAT)
+    seat_mm = tolerances.bound(SEAT)
     out: list[Failure] = []
     for row in cast(list[dict[str, object]], report["bodies"]):
         out += zero_failures(str(row["id"]), row)
-        out += failures(str(row["id"]), cast(list[dict[str, object]], row["seats"]), sink, float_mm)
+        out += failures(
+            str(row["id"]), cast(list[dict[str, object]], row["seats"]), sink, float_mm, seat_mm
+        )
     return out
 
 
@@ -633,7 +641,7 @@ def write(
             CLAV_ZERO: row.get(CLAV_ZERO),
             "seats": seats,
             "rom_deg": {k: list(v) for k, v in ROM_DEG.items()},
-            "seat_mm": SEAT_MM,
+            "seat_mm": tolerances.bound(SEAT),
             "tolerances": ground.TOLERANCES,
             "tolerances_sha256": tolerances.sha256,
             "pass": not zero_failures(body.id, row)

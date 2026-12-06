@@ -3004,6 +3004,44 @@ at its cause.** Owner: Claude (Opus 5.5), resuming on `f8d76047`. Logs and scrip
     leg zone in `SitDown.xfade`, the cross-fade out of standing, not a judged row), sweeps ≤ 0.9 mm (seated feet). The
     records are not re-written (they still pass check_cast; the differences are within the standing frames' drift).
   - §10's commit plan reconciled from this ledger (ticked and left unticked, with reasons, under §10's heading).
+- **Red team on `d4bd160c` (`_reviews/608-20261206-final.md`): FAIL on R1 and R2; C1, C2, C5, C6 PASS(-WITH-NITS);
+  coordinator: fix R1, R2 and the nits in one push.**
+  - [x] **R1 (C4): a seated figure told to stand and leave stands up first, then walks** (`figures.gd`): the door walk
+    of a going figure waits while its body is still sitting (`is_sitting()`), and `_on_settled("up")` moves the going
+    node by the stand's offset as it does one in view. Regression check `scripts/checks/leave_rising_check.gd` (the
+    red team's reproduction on the reference body; `client_sit_checks.rs`
+    `a_seated_person_leaving_stands_up_before_walking`): **PASS** at fixed 60 (110 frames rising, node moved 0.0000 m,
+    stood, walked into the door), 240 (450 frames) and uncapped (264 frames); on `d4bd160c`'s `figures.gd` it **FAILS**:
+    "the node moved 2.199 m while the body was still getting up", "the body never stood before it was freed" (`s14/r1/`).
+  - **R2 (C7): built, STOPPED before push on a blast radius outside the frozen scope.** `seat.contact` (20 mm, G-13,
+    step-26 §6.1, inherited) added to `contact_tolerances.json` and `KEYS`; read by `clip_contact.gd` (`seat_m`, the
+    file's existing reader), `slice_probe_seat.gd` (`_seat_mm`, from that reader; fails closed without it),
+    `mwcast/sit_gates.py` (`SEAT`), `check_cast.py` (`SIT_SEAT`) and `sit_point_depictions.py`; `pose_sheet.gd` keeps
+    its constant, pinned to the region by `test_tolerances.py`. pytest **259 passed**, `--self-test` PASS (53). But
+    every recorded block names the tolerance file's SHA-256: adding a region makes all 22 bodies' `ground` (CC-9),
+    `ground.arms` (CC-10, S36's) and `sit_gates` (CC-13) records "measured under other bounds", and check_cast fails.
+    `cast.py ground` (no `--write`) on the same code does not reproduce the recorded `ground` blocks: 2052 differences
+    besides the hash, every body's `arms` empty (`s14/r1/ground`, `compare_ground.py`), so re-recording with it would
+    erase S36's arm records. A ruling is needed: (a) as ruled, with S36's owners re-recording `ground`/`arms` by their
+    full pipeline; (b) G-13's region in a sit-owned data file (`sit_joint_ranges.json`, already read by the client and
+    checked by CC-13), touching no other record; (c) each recorded hash covering only the regions its block reads
+    (CC-9/10/13's scheme, S36's code). Recommended: (b).
+  - [x] **Clip matrix @240 on this working tree** (R1, R2's reading of `seat.contact` = 20 mm): Social Café, Market
+    Town, Lakeside, variant seeds 1, 2 **PASS** (345 / 345 / 667 / 345 / 345 rows; 0 FAIL; `s14/f1d/`).
+  - [x] Nits: `clip_from_bvh.py` takes the standing library's action by its exact name (`STAND_ACTION`), refusing
+    any count but one; `Posture.seated()` (hand-authored, uncalled) deleted; the launcher's `--street` and `--bodies`
+    scratch saves are per launch (`street-save-<pid>`, `bodies-save-<pid>`), and at exit a passing launch's server log
+    and every scratch save are removed (`launch_cleanup`); the sit-gates comparison is the Python 3.12 run
+    (`/opt/homebrew/bin/python3.12 compare_sit.py`: 0 cut/set changes, largest recorded-extreme change 3.5 mm; the
+    red team's re-run agrees; the crashed `python3` line is void).
+  - **Size growth (new debt, disposition):** `human.gd` 831 → 903 lines (main → branch; the seat code moved out to
+    `human_seat.gd`, 743, but the fit's call sites, the seat set and the reach stayed: split further only with the
+    `HumanSeat` boundary below, follow-up); `slice_link.gd` 983 → 1024 (the player's seat hold, `press_e`,
+    `adopt_server_position`: kept, the player seat's own logic is in `player_seat.gd`); `check_cast.py` 862 → 1178
+    (CC-13 and its self-test cases: the largest growth; CC-13's judging should move beside `mwcast/sit_gates.py`, which
+    it already imports, follow-up). `HumanSeat` reads `Human`'s private fields (`_inst`, `_tree`, `_ground`, `_feet`,
+    `_posture`): **new** debt of this PR (the extraction moved code, not the boundary; S34-f's own split), recorded
+    for a follow-up that gives `Human` a seat-facing interface.
 - Superseded: "Ready for item 4, alone" below; item 4 no longer needs the machine alone.
 - **Ready for item 4**, alone (decision (d)): `_scratch/s34f/s14/run_item4.sh` (`CAST_PRIORITY=1`; the three worlds with
   `--slice-seat-clips=groups`, then the variant seeds 1 and 2). No item-4 run in this session. No server, contract,

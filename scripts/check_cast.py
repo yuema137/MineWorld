@@ -526,7 +526,8 @@ from mwcast.sit_gates import PLACED as SIT_PLACED  # noqa: E402
 from mwcast.sit_gates import CLAV_ZERO as SIT_CLAV_ZERO  # noqa: E402
 from mwcast.sit_gates import is_cut, set_for  # noqa: E402
 
-SIT_SEAT_MM = 20.0
+# G-13's bound is the tolerance file's `seat.contact` (one source, PR S34-f §15 session 14).
+SIT_SEAT = "seat.contact"
 SIT_CLIPS = ("SitDown", "SitIdle", "StandUp")
 # The 3D client's copy of the same table, which it reads to cut a seat for a body (PR S34-f §5.4): it must equal
 # SIT_ROM_DEG row for row (`sit_ranges_failures`).
@@ -566,7 +567,7 @@ def sit_failures(gates: object, bounds: Bounds | None = None) -> list[str]:
     """CC-13: on every frame of the recorded sitting clips, at every recorded seat, with the fit applied, every
     lower-body joint angle inside SIT_ROM_DEG, no foot under the floor by more than `floor.sink.foot` of the
     tolerance file (measured under that file's hash), and the seated loop's lowest seat vertex within G-13's
-    SIT_SEAT_MM of the seat. Recomputed from the recorded extremes, never from the block's own verdict."""
+    `seat.contact` of the seat. Recomputed from the recorded extremes, never from the block's own verdict."""
     if not isinstance(gates, dict):
         return ["no sit_gates block (run `tools/character_pipeline/cast.py sit-gates --write`)"]
     g = cast(dict[str, object], gates)
@@ -644,9 +645,9 @@ def sit_failures(gates: object, bounds: Bounds | None = None) -> list[str]:
                     failures.append(f"CC-13 {label} SitIdle seat contact: no measurement")
                 else:
                     v = cast(list[float], span)
-                    if max(abs(v[0]), abs(v[2])) > SIT_SEAT_MM:
+                    if max(abs(v[0]), abs(v[2])) > b[SIT_SEAT]:
                         failures.append(
-                            f"CC-13 {label} SitIdle seat contact {v[0]}..{v[2]} mm outside +-{SIT_SEAT_MM} (G-13)"
+                            f"CC-13 {label} SitIdle seat contact {v[0]}..{v[2]} mm outside +-{b[SIT_SEAT]} (G-13)"
                         )
     return failures
 

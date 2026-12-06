@@ -72,6 +72,12 @@
       "rationale": "The server keeps a person's centre 250 mm (PERSON_RADIUS) from a solid; half a man's shoulder breadth is about 200 mm (biacromial breadth about 400 mm); 250 - 200 - 10 (GAP) is about 40 mm, the overhang a shoulder never meets.",
       "source": "ANSUR II (US Army, 2012) biacromial breadth, not read in S36-P1; P5 confirms the percentile",
       "status": "inconclusive"
+    },
+    "seat.contact": {
+      "bound_mm": 20,
+      "rationale": "G-13: a seated body's lowest seat vertex lies within this of the seat surface it sits on, above or below; the seat probe, the sitting gate, CC-13 and the depiction tool read it here (one source, PR S34-f).",
+      "source": "step-26 §6.1 G-13",
+      "status": "inherited"
     }
   }
 }

@@ -167,22 +167,6 @@ static func holding_strap(body := Human.Body.TOWN) -> Posture:
 	return p
 
 
-## Seated: the legs are replaced outright, the arms keep a light correction so
-## they hang rather than staying where an action-game idle holds them.
-static func seated() -> Posture:
-	var p := Posture.new()
-	p.name = "Posture"
-	p.absolute = {
-		"LeftUpperLeg": Vector3(82, 0, -4.0), "RightUpperLeg": Vector3(82, 0, 4.0),
-		"LeftLowerLeg": Vector3(78, 0, 0), "RightLowerLeg": Vector3(78, 0, 0),
-	}
-	p.tweaks = {
-		"LeftUpperArm": Vector3(0, 0, 9.0), "RightUpperArm": Vector3(0, 0, -9.0),
-		"LeftLowerArm": Vector3(0, 0, 10.0), "RightLowerArm": Vector3(0, 0, -10.0),
-	}
-	return p
-
-
 static func _quat(e: Vector3) -> Quaternion:
 	return Quaternion(Basis.from_euler(Vector3(
 		deg_to_rad(e.x), deg_to_rad(e.y), deg_to_rad(e.z))))

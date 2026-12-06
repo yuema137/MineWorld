@@ -1,6 +1,6 @@
 ## `--slice-seat` (S33-f AC-f-2, AC-f-3; step-33 AC-S33-3, X-4): every sit point of the world's sit-point
 ## depiction file, with every body this client can draw, seats the body's own seat on the DRAWN seat
-## within SEAT_MM.
+## within G-13's `seat.contact` of the tolerance file (`_seat_mm`).
 ##
 ## Connected, like `--slice-link`: the probe walks the depiction's probe route on the real controller,
 ## and in each place it reaches, once the place's furnishings are drawn from the disclosure, for every
@@ -11,7 +11,7 @@
 ##   - each body: built as the client draws a person (`NPC.make_body`), stood at the pelvis, seated with
 ##     `Human.sit_on(seat_height_m)` (the depiction's placement, the one every seated person gets), and
 ##     its lowest seat vertex measured (`SeatContact.lowest`);
-##   - the row: the contact's height against the drawn seat's, within SEAT_MM (G-13's 20 mm).
+##   - the row: the contact's height against the drawn seat's, within `_seat_mm` (G-13, `seat.contact`).
 ## A character whose body this checkout cannot build (no manifest, a Git LFS pointer) is reported
 ## `SKIP <character> no body`, never as a pass. Verdict: `all seat checks pass` or
 ## `<n> SEAT CHECKS FAILED`, each failure naming the point and the body. The bodies come from the pack's
@@ -27,8 +27,9 @@ class_name SliceProbeSeat
 extends SliceProbeWorld
 
 const SEAT_MODES := ["seat"]
-## G-13's bound (S26 §6.1), the plan's, never widened after a measurement.
-const SEAT_MM := 20.0
+## G-13's bound (S26 §6.1), millimetres: the tolerance file's `seat.contact`, read by `SliceClipContact` (one
+## source, PR S34-f §15 session 14; I-34f-4); set by `_seat_check` before any row.
+var _seat_mm := -1.0
 ## How far above `seat_height_m` the ray still takes a surface for the seat, metres: room for X-4's
 ## +0.05 plant, under any backrest or table top over the pelvis.
 const WINDOW := 0.15
@@ -81,7 +82,13 @@ func _run(mode: String) -> void:
 
 
 func _seat_check() -> void:
-	print("== S33-f -- every sit point holds every body within %d mm of the drawn seat ==\n" % int(SEAT_MM))
+	var bounds := SliceClipContact.new()
+	if bounds.problem != "":
+		_fails += 1
+		print("FAIL: the seat checks have no bound: %s" % bounds.problem)
+		return
+	_seat_mm = bounds.seat_m * 1000.0
+	print("== S33-f -- every sit point holds every body within %d mm of the drawn seat ==\n" % int(_seat_mm))
 	var link := slice.link
 	if link == null:
 		print("FAIL: no --server= given")
@@ -451,13 +458,13 @@ func _mark_seen(link: SliceLink, tags: PackedStringArray, key: String) -> void:
 
 
 ## Item 2: the pelvis lies over the drawn seat with margin -- rays down at the pelvis and MARGIN_M either way along
-## the facing all meet a drawn surface within SEAT_MM of the pelvis ray's. A depiction 0.20 m off (X-S34-6) puts one
+## the facing all meet a drawn surface within `_seat_mm` of the pelvis ray's. A depiction 0.20 m off (X-S34-6) puts one
 ## ray off the seat or onto the table.
 func _over_seat(drawn: Array, at: Vector3, yaw: float, height: float, top: float, key: String) -> bool:
 	var fwd := Vector3(sin(yaw), 0.0, cos(yaw))
 	for s: float in [-MARGIN_M, MARGIN_M]:
 		var y := _drawn_seat(drawn, at + fwd * s, height)
-		if y == INF or absf(y - top) > SEAT_MM / 1000.0:
+		if y == INF or absf(y - top) > _seat_mm / 1000.0:
 			_fails += 1
 			print("FAIL: %s: the pelvis is not over the drawn seat with margin: %+.0f mm along the facing meets %s"
 				% [key, s * 1000.0, "no seat" if y == INF else "%.3f m (pelvis ray %.3f m)" % [y - at.y, top - at.y]])
@@ -499,7 +506,7 @@ func _row(point: String, name: String, spec: Dictionary, at: Vector3, yaw: float
 		print("FAIL: %s with %s: no seat vertex measured" % [point, name])
 	else:
 		var err := (low - top) * 1000.0
-		var ok := absf(err) <= SEAT_MM
+		var ok := absf(err) <= _seat_mm
 		if not ok:
 			_fails += 1
 		print("%s %s with %s: contact %.3f m, drawn seat %.3f m, %+.1f mm (%s, %s)" % ["ok      " if ok else "FAIL:",

@@ -130,6 +130,10 @@ func unseat(id: String) -> void:
 ## resumes from there.
 func _on_settled(phase: String, offset: Vector3, id: String) -> void:
 	var n: NPC = nodes.get(id)
+	# a person that stood up on its way out (`_leave` while rising) is walking to its door: it stands where the clip
+	# ended, as one still in view does (red team R1, PR S34-f §15 session 14)
+	if n == null and _going.has(id):
+		n = _going[id]["node"]
 	if phase == "up":
 		if n != null:
 			n.global_position += offset
@@ -228,6 +232,10 @@ func _process(delta: float) -> void:
 	for id in _going.keys():
 		var w: Dictionary = _going[id]
 		var n: NPC = w["node"]
+		# standing up first: a person leaving while its getting-up clip plays walks only once it has stood (SD-34f-4,
+		# "standing up, then walking"; red team R1, PR S34-f §15 session 14)
+		if n.body != null and n.body.is_sitting():
+			continue
 		if _walk(n, w["to"], w["speed"], delta, null):
 			leaves.append({"id": id, "at": n.global_position, "door": w["door"], "walked": true})
 			n.queue_free()

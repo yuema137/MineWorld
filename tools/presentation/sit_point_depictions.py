@@ -46,8 +46,10 @@ PACK = ROOT / "presentation" / "mineworld-default" / "3D"
 # cites) plus the gate's WINDOW (0.15 m) -- above that it is a backrest or a table.
 LOWEST_SEAT_M = 0.2
 TOP_M = 0.48 + 0.15
-# G-13's bound (S26 §6.1), the gate's SEAT_MM: one seat surface stays within it.
-SEAT_MM = 20.0
+# G-13's bound (S26 §6.1), the tolerance file's `seat.contact` (one source, PR S34-f §15 session 14): one seat
+# surface stays within it.
+TOLERANCES = Path(__file__).resolve().parents[2] / "tools" / "character_pipeline" / "contact_tolerances.json"
+SEAT_MM = float(json.loads(TOLERANCES.read_text(encoding="utf-8"))["regions"]["seat.contact"]["bound_mm"])
 # The sampling of the facing line, and how far behind the point a seat is looked for: a sit point stands on free
 # floor in front of its seat (S34-c SD-c-1: 260 mm in front of a bench's box), and no seat is deeper than this.
 STEP_M = 0.01

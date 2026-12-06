@@ -375,6 +375,14 @@ stop_server() {
   kill "$server_pid" 2>/dev/null || true
   wait "$server_pid" 2>/dev/null || true
 }
+# This launch's own scratch (PR S34-f §15 session 14): its server log, kept when the run failed and removed when it
+# passed, and the scratch saves made for it (`scratch_saves`), removed either way.
+scratch_saves=()
+launch_cleanup() {
+  [ "$1" = "0" ] && [ -n "${log:-}" ] && rm -f "$log"
+  local s
+  for s in ${scratch_saves[@]+"${scratch_saves[@]}"}; do rm -rf "$s"; done
+}
 # Host one world directory on a port the OS chooses; sets server_pid, invite and address. Only this
 # script's own servers are ever stopped.
 host_world() {
@@ -385,7 +393,7 @@ host_world() {
   env "${token_env[@]}" "$here/target/debug/mineworld" server "$1" --listen 127.0.0.1:0 \
     ${agent[@]+"${agent[@]}"} ${hosted[@]+"${hosted[@]}"} > "$2" 2>&1 &
   server_pid=$!
-  trap '[ -n "$server_pid" ] && stop_server' EXIT
+  trap 'rc=$?; [ -n "$server_pid" ] && stop_server; launch_cleanup "$rc"' EXIT
   local line=""
   for _ in $(seq 1 150); do
     line="$(grep -m1 '^\[mineworld\] invite ' "$2" || true)"
@@ -418,21 +426,25 @@ if [ "$world" = "1" ]; then
   (cd "$here" && cargo build --quiet -p mineworld-cli) || exit 1
   # one log per launch (PR S34-f §15 session 14): two hosted runs started together shared one server.log, and
   # the later server's join line gave the earlier client the other world's invite ("unknown seat", "seat
-  # occupied"). Saves named below (--street, --bodies) are still shared: do not start two of those together.
+  # occupied"). The scratch saves of --street and --bodies are per launch too: a fixed one was removed by a
+  # concurrent launch's `rm -rf` under its live server. A passing run's log and every scratch save are removed at
+  # exit (`launch_cleanup`).
   log="$proj/shots/slice/server-$$.log"
   mkdir -p "$(dirname "$log")"
   hosted=()
   { [ "$scripted" = "0" ] || [ "$street" = "1" ]; } && hosted+=(--town)
   if [ "$street" = "1" ]; then
-    save="$proj/shots/slice/street-save"
+    save="$proj/shots/slice/street-save-$$"
     rm -rf "$save"
+    scratch_saves+=("$save")
     hosted+=(--save "$save")
   fi
   # --bodies counts the save's facts afterwards (step-11 §22 B-g): a scratch save unless --save= names
   # one. --save= and --time-scale= go to the hosted server as given (S11-B; QE-11).
   if [ "$bodies" = "1" ] && [ -z "$save_dir" ]; then
-    save_dir="$proj/shots/12e/bodies-save"
+    save_dir="$proj/shots/12e/bodies-save-$$"
     rm -rf "$save_dir"
+    scratch_saves+=("$save_dir")
   fi
   if [ "$scripted" = "0" ]; then
     # Play: a saved, single-player world with a host token (Q-WC-4, HOST.md §6). Scripted modes keep

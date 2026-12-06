@@ -73,7 +73,12 @@ def standing_rest_offsets(library: str) -> dict:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=library)
     arm = next(o for o in bpy.context.scene.objects if o.type == "ARMATURE")
-    action = next(a for a in bpy.data.actions if a.name.startswith("Stand"))
+    # the standing loop by its exact name (`stand_lib.json`'s one action); any other match is refused, so an added
+    # action never changes what is measured (red team, 2026-12-06)
+    named = [a for a in bpy.data.actions if a.name == STAND_ACTION]
+    if len(named) != 1:
+        raise SystemExit(f"clip_from_bvh: {library} has {len(named)} actions named {STAND_ACTION!r}, not one")
+    action = named[0]
     arm.animation_data_create()
     arm.animation_data.action = action
 
@@ -100,6 +105,8 @@ def standing_rest_offsets(library: str) -> dict:
 
 
 ALIGN = None
+# the standing library's loop (`clips/stand_lib.json` names its one action so)
+STAND_ACTION = "Stand"
 if "rest_align" in spec:
     if "rest_frame" not in spec:
         raise SystemExit("clip_from_bvh: rest_align aligns a rest_frame's rest; the spec has no rest_frame")
