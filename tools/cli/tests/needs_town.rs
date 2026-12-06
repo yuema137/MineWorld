@@ -5,7 +5,8 @@
 //!
 //! ```text
 //! AC-Nd-2   3 days, seed 7: every seated person is asleep at 03:00 of each night after the first day,
-//!           eats ≥ 2 nourishing items on each of days 2–3, no `buy` is refused and no
+//!           eats ≥ 2 nourishing items on each of days 2–3 (since FE-d each portion eaten is an eat,
+//!           Q-FEd-8; the eats made hungry are reported, not gated), no `buy` is refused and no
 //!           `deduction-unpaid` is stated on days 2–3                                       default
 //! AC-S35-5  7 days (default) and 30 days (milestone): `needs` states one `needs-assigned` per person
 //!           with needs, its other genesis facts, and nothing after genesis
@@ -24,11 +25,14 @@
 //! growth bound (≤ 0.28 MiB per simulated day from day 30 to day 300, Market Town; 0.25 until the
 //! operator's 2026-10-26 ruling, `ARC-89`); AC-S35-2 (a) is the milestone's `scripts/baselines.txt` comparison for Social Café, Lakeside and Bodies Yard.
 //!
-//! Hunger is replayed from the facts with the step's rates (both worlds run them: Market Town states
-//! them in `configure/needs.yaml`, Commute Town leaves them unsaid): 120 an hour awake, 30 asleep, clamped
-//! to 0 … 1 000, lowered at each nourishing `items-consumed` by the kind's `nourishment-assigned` value.
+//! Hunger is replayed from the facts in the model each world configures (`ARC-370`): Commute Town is
+//! unitless at the step's rates (120 an hour awake, 30 asleep, clamped to 0 … 1 000, lowered at each
+//! nourishing `items-consumed` by the kind's `nourishment-assigned` value); Market Town is food-energy
+//! since FE-b (a kcal reserve draining its daily use, refilled by each kind's kcal; famished = hunger ≥
+//! 900, a reserve at or below a tenth of the daily use — `Model` below).
 //! Facts are read as JSON by their slugs, so this test links neither the needs nor a market crate.
 
+mod energy;
 mod headless;
 mod social;
 mod variants;
@@ -45,6 +49,7 @@ use mineworld_contracts::EventEnvelope;
 use mineworld_test_support::process;
 use serde_json::Value;
 
+use energy::{DAY, HOUR, Hunger, Model};
 use headless::{BINARY, Tables, fresh, mineworld};
 
 const MARKET: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../worlds/market-town");
@@ -52,12 +57,6 @@ const COMMUTE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/worlds/commute
 /// Each world and its seated people (Market Town's Otto has needs and no seat).
 const WORLDS: [(&str, usize); 2] = [(MARKET, 11), (COMMUTE, 4)];
 
-const DAY: i64 = 86_400;
-const HOUR: i64 = 3_600;
-/// The step's rates (step-35 §5.5), per hour.
-const HUNGER_AWAKE: i64 = 120;
-const HUNGER_ASLEEP: i64 = 30;
-const FAMISHED: i64 = 900;
 /// The ATUS table the oracle reads; the test does not depend on the model crate for it.
 const ATUS: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -127,12 +126,31 @@ struct Measured {
     with_needs: BTreeSet<u64>,
     /// Sleeps as `[from, to)`, an unfinished one closed at the run's end.
     sleeps: BTreeMap<u64, Vec<(i64, i64)>>,
-    /// Nourishing meals as `(at, hunger lowered)`, one entry per item eaten.
-    meals: BTreeMap<u64, Vec<(i64, i64)>>,
+    /// Nourishing meals as `(at, hunger lowered, hungry)`, one entry per item or portion eaten; `hungry`
+    /// when the replayed hunger was at or above the eat band's line just before (Q-FEd-8, reported).
+    meals: BTreeMap<u64, Vec<(i64, i64, bool)>>,
     /// The longest stretch at hunger ≥ 900, in seconds, per person.
     famished: BTreeMap<u64, i64>,
     /// Food eaten by hour of day, items.
     by_hour: [u64; 24],
+}
+
+impl Measured {
+    /// One nourishing eat by `holder` at `at`, lowering hunger by `fed`: counted by hour and as a meal,
+    /// marked hungry or not from the replay just before it.
+    fn meal(&mut self, holder: u64, at: i64, fed: i64, level: Option<&mut Hunger>) {
+        let hour = usize::try_from(at.rem_euclid(DAY) / HOUR).expect("an hour");
+        self.by_hour[hour] += 1;
+        let hungry = level.is_some_and(|level| {
+            let hungry = level.hungry(at);
+            level.eat(at, fed);
+            hungry
+        });
+        self.meals
+            .entry(holder)
+            .or_default()
+            .push((at, fed, hungry));
+    }
 }
 
 fn measure(run: &Run) -> Measured {
@@ -142,26 +160,48 @@ fn measure(run: &Run) -> Measured {
     let mut nourishment: BTreeMap<u64, i64> = BTreeMap::new();
     let mut hunger: BTreeMap<u64, Hunger> = BTreeMap::new();
     let mut since: BTreeMap<u64, i64> = BTreeMap::new();
+    let mut model = Model::Unitless;
     for fact in &run.facts {
         let at = fact.at().seconds();
         let value = payload(fact);
         let person = || id_of(&value["person"]);
         match fact.event_type().as_str() {
+            "needs-interactions-configured" => {
+                // The base entry's model (`ARC-370`): Market Town is food-energy since FE-b, Commute
+                // Town stays unitless.
+                let base = &value["base"]["parameters"];
+                if base["hunger_model"].as_str() == Some("food-energy") {
+                    model = Model::FoodEnergy {
+                        daily_kcal: base["energy_kcal_per_day"]
+                            .as_i64()
+                            .expect("a food-energy world states its daily use"),
+                    };
+                }
+            }
             "needs-assigned" => {
                 let person = person().expect("needs-assigned names a person");
-                // Schema 2 (`ARC-370`): `{ hunger: { unitless: { hunger } }, tiredness }` in these
-                // unitless worlds; schema 1's `levels.hunger` is still read.
-                let level = value["hunger"]["unitless"]["hunger"]
-                    .as_i64()
-                    .or_else(|| value["levels"]["hunger"].as_i64())
-                    .expect("needs-assigned states a unitless hunger");
+                // Schema 2 (`ARC-370`): `{ hunger: { unitless: { hunger } } }` or
+                // `{ hunger: { food-energy: { initial_kcal } } }`; schema 1's `levels.hunger` is still read.
+                let level = match model {
+                    Model::Unitless => value["hunger"]["unitless"]["hunger"]
+                        .as_i64()
+                        .or_else(|| value["levels"]["hunger"].as_i64())
+                        .expect("needs-assigned states a unitless hunger"),
+                    Model::FoodEnergy { daily_kcal } => {
+                        daily_kcal
+                            - value["hunger"]["food-energy"]["initial_kcal"]
+                                .as_i64()
+                                .expect("needs-assigned states an initial reserve")
+                    }
+                };
                 measured.with_needs.insert(person);
-                hunger.insert(person, Hunger::new(at, level));
+                hunger.insert(person, Hunger::new(model, at, level));
             }
             "nourishment-assigned" => {
                 let item = id_of(&value["item"]).expect("an item");
                 let amount = value["nourishment"]["unitless"]["hunger"]
                     .as_i64()
+                    .or_else(|| value["nourishment"]["food-energy"]["energy_kcal"].as_i64())
                     .or_else(|| value["hunger"].as_i64());
                 nourishment.insert(item, amount.unwrap_or(0));
             }
@@ -189,15 +229,22 @@ fn measure(run: &Run) -> Measured {
                 let item = id_of(&value["item"]).expect("an item");
                 let fed = nourishment.get(&item).copied().unwrap_or(0);
                 if fed > 0 {
-                    let count = value["count"].as_i64().unwrap_or(1);
-                    let hour = usize::try_from(at.rem_euclid(DAY) / HOUR).expect("an hour");
-                    measured.by_hour[hour] += u64::try_from(count).expect("a count");
-                    for _ in 0..count {
-                        measured.meals.entry(holder).or_default().push((at, fed));
-                        if let Some(level) = hunger.get_mut(&holder) {
-                            level.eat(at, fed);
-                        }
+                    for _ in 0..value["count"].as_i64().unwrap_or(1) {
+                        measured.meal(holder, at, fed, hunger.get_mut(&holder));
                     }
+                }
+            }
+            // Q-FEd-8 (`ARC-375`): each nourishing portion eaten is one eat; it lowers hunger (or adds
+            // kcal) by portion j = of − left of the kind's amount K, ⌊K·j/of⌋ − ⌊K·(j−1)/of⌋.
+            "portion-used" => {
+                let holder = id_of(&value["holder"]).expect("a holder");
+                let item = id_of(&value["item"]).expect("an item");
+                let whole = nourishment.get(&item).copied().unwrap_or(0);
+                let of = value["of"].as_i64().expect("portion-used states of");
+                let j = of - value["left"].as_i64().expect("portion-used states left");
+                let fed = whole * j / of - whole * (j - 1) / of;
+                if whole > 0 {
+                    measured.meal(holder, at, fed, hunger.get_mut(&holder));
                 }
             }
             _ => {}
@@ -215,71 +262,36 @@ fn measure(run: &Run) -> Measured {
     measured
 }
 
-/// Hunger replayed from the facts, in 1/3 600 of a point so an hour's rise is exact.
-struct Hunger {
-    level: i64,
-    at: i64,
-    asleep: bool,
-    famished_from: Option<i64>,
-    longest: i64,
-}
-
-impl Hunger {
-    const SCALE: i64 = HOUR;
-
-    fn new(at: i64, level: i64) -> Self {
-        let mut hunger = Self {
-            level: level * Self::SCALE,
-            at,
-            asleep: false,
-            famished_from: None,
-            longest: 0,
-        };
-        if level >= FAMISHED {
-            hunger.famished_from = Some(at);
-        }
-        hunger
-    }
-
-    fn rate(&self) -> i64 {
-        if self.asleep {
-            HUNGER_ASLEEP
-        } else {
-            HUNGER_AWAKE
-        }
-    }
-
-    /// Rises to `to`, noting the instant it crosses into famished.
-    fn advance(&mut self, to: i64) {
-        let rate = self.rate();
-        let threshold = FAMISHED * Self::SCALE;
-        let next = (self.level + rate * (to - self.at)).min(1_000 * Self::SCALE);
-        if self.famished_from.is_none() && next >= threshold {
-            let crossing = self.at + (threshold - self.level).max(0) / rate;
-            self.famished_from = Some(crossing);
-        }
-        self.level = next;
-        self.at = to;
-    }
-
-    fn turn(&mut self, at: i64, asleep: bool) {
-        self.advance(at);
-        self.asleep = asleep;
-    }
-
-    fn eat(&mut self, at: i64, fed: i64) {
-        self.advance(at);
-        self.level = (self.level - fed * Self::SCALE).max(0);
-        if self.level < FAMISHED * Self::SCALE {
-            self.close(at);
-        }
-    }
-
-    fn close(&mut self, at: i64) {
-        if let Some(from) = self.famished_from.take() {
-            self.longest = self.longest.max(at - from);
-        }
-    }
+/// The kcal replay against literal FE-a §3.1 arithmetic (2 000 kcal a day; 83⅓ kcal an hour, asleep
+/// too): 1 500 kcal at 07:00 → 750 at 16:00 (9 h × 83⅓) → 1 270 after a 520 kcal sandwich → famished
+/// (≤ 200 kcal) 1 070 kcal later, 12 h 50 m 24 s on, and out of it an hour later at a 1 508 kcal
+/// loaf; a second loaf fills it to the cap.
+#[test]
+fn the_kcal_replay_follows_the_frozen_arithmetic() {
+    let model = Model::FoodEnergy { daily_kcal: 2_000 };
+    let mut reserve = Hunger::new(model, 7 * HOUR, 500);
+    assert_eq!(reserve.available_kcal(), 1_500);
+    reserve.turn(10 * HOUR, true);
+    reserve.turn(12 * HOUR, false);
+    reserve.advance(16 * HOUR);
+    assert_eq!(reserve.available_kcal(), 750, "the same rate asleep");
+    reserve.eat(16 * HOUR, 520);
+    assert_eq!(reserve.available_kcal(), 1_270);
+    let famished = 16 * HOUR + 46_224;
+    reserve.advance(famished - 1);
+    assert_eq!(reserve.famished_from, None, "a second before: not famished");
+    reserve.advance(famished + 3_600);
+    assert_eq!(reserve.famished_from, Some(famished));
+    reserve.eat(famished + 3_600, 1_508);
+    assert_eq!(reserve.longest, 3_600);
+    assert_eq!(reserve.available_kcal(), 1_624, "116⅔ + 1 508, floored");
+    reserve.eat(famished + 3_600, 1_508);
+    assert_eq!(reserve.available_kcal(), 2_000, "capped at the daily use");
+    // The unitless model is unchanged: 120 an hour awake, 30 asleep.
+    let mut level = Hunger::new(Model::Unitless, 0, 510);
+    level.turn(HOUR, true);
+    level.advance(3 * HOUR);
+    assert_eq!(level.level, (510 + 120 + 60) * HOUR);
 }
 
 fn asleep_at(sleeps: &[(i64, i64)], at: i64) -> bool {
@@ -392,21 +404,22 @@ fn smoke(world: &str, seats: usize) -> bool {
         let nights: Vec<bool> = (1..run.days)
             .map(|day| asleep_at(sleeps, midnight + day * DAY + 3 * HOUR))
             .collect();
-        let meals: Vec<usize> = (0..run.days)
+        // Per day: (eats, of which hungry). Q-FEd-8: a portion eaten is an eat; the split is reported,
+        // not gated.
+        let meals: Vec<(usize, usize)> = (0..run.days)
             .map(|day| {
                 let (from, to) = (midnight + day * DAY, midnight + (day + 1) * DAY);
-                measured.meals.get(person).map_or(0, |meals| {
-                    meals
-                        .iter()
-                        .filter(|(at, _)| (from..to).contains(at))
-                        .count()
+                measured.meals.get(person).map_or((0, 0), |meals| {
+                    let that_day = meals.iter().filter(|(at, ..)| (from..to).contains(at));
+                    let hungry = that_day.clone().filter(|(.., hungry)| *hungry).count();
+                    (that_day.count(), hungry)
                 })
             })
             .collect();
         holds &= verdict(
             &format!("{world}: #{person} asleep at 03:00 of nights 2–3, ≥ 2 meals on days 2–3"),
-            nights.iter().all(|asleep| *asleep) && meals[1..].iter().all(|count| *count >= 2),
-            &format!("asleep {nights:?}, meals per day {meals:?}"),
+            nights.iter().all(|asleep| *asleep) && meals[1..].iter().all(|(count, _)| *count >= 2),
+            &format!("asleep {nights:?}, meals per day (eats, hungry) {meals:?}"),
         );
     }
     let refused: Vec<&str> = headless::lines(&run.printed, "requests   buy rejected");
@@ -776,4 +789,103 @@ fn motivated_towns_sleep_by_the_two_process_model_and_go_for_food() {
         }
     }
     assert!(holds, "AC-Nc3-1 … -3: see the FAIL lines above");
+}
+
+// ── #600, F-Nc3-1: hungry `motivated` residents buy food at mealtimes ────────────────────────────────
+
+/// The hours whose share of ATUS's eating and drinking is below this, per mille of the day's total, are
+/// no mealtime: 22:00 to 06:59 (each under 20 ‰; 06:00 is 18 ‰).
+const NO_MEALTIME: i64 = 20;
+
+/// #600 (F-Nc3-1; operator ruling 2026-12-05): with every seat `motivated`, Market Town's residents buy
+/// food and eat it, at mealtimes. Before the fix a food offer scored at most 200 against `stay`'s 300 and
+/// nobody bought or ate (0 purchases, 0 meals). Three days, seed 7; the 30-day acceptance with its
+/// famished bound is AC-Nc3-3 above.
+#[test]
+fn hungry_motivated_residents_buy_and_eat_at_mealtimes() {
+    let days = 3;
+    let run = run_with(
+        MARKET,
+        days,
+        7,
+        "needs-town-motivated-meals",
+        Some(ALL_MOTIVATED),
+    );
+    let measured = measure(&run);
+    let seated = &measured.seated;
+    let person_days = i64::try_from(seated.len()).expect("fits") * days;
+    let bought = run
+        .facts
+        .iter()
+        .filter(|fact| fact.event_type().as_str() == "sold")
+        .filter(|fact| id_of(&payload(fact)["buyer"]).is_some_and(|buyer| seated.contains(&buyer)))
+        .count();
+    // The kinds the world says nourish (`nourishment-assigned`, either hunger model), read as `measure` does.
+    let nourishing: BTreeSet<u64> = run
+        .facts
+        .iter()
+        .filter(|fact| fact.event_type().as_str() == "nourishment-assigned")
+        .map(payload)
+        .filter(|value| {
+            value["nourishment"]["unitless"]["hunger"]
+                .as_i64()
+                .or_else(|| value["nourishment"]["food-energy"]["energy_kcal"].as_i64())
+                .or_else(|| value["hunger"].as_i64())
+                .unwrap_or(0)
+                > 0
+        })
+        .filter_map(|value| id_of(&value["item"]))
+        .collect();
+    let not_food: Vec<u64> = run
+        .facts
+        .iter()
+        .filter(|fact| fact.event_type().as_str() == "sold")
+        .map(payload)
+        .filter(|value| id_of(&value["buyer"]).is_some_and(|buyer| seated.contains(&buyer)))
+        .filter_map(|value| id_of(&value["item"]))
+        .filter(|item| !nourishing.contains(item))
+        .collect();
+    let meals: Vec<(i64, i64, bool)> = seated
+        .iter()
+        .flat_map(|person| measured.meals.get(person).cloned().unwrap_or_default())
+        .collect();
+    let atus = atus_eating();
+    let off_hours: Vec<i64> = meals
+        .iter()
+        .map(|(at, ..)| at.rem_euclid(DAY) / HOUR)
+        .filter(|hour| atus[usize::try_from(*hour).expect("an hour")] < NO_MEALTIME)
+        .collect();
+    let hungry = meals.iter().filter(|(.., hungry)| *hungry).count();
+    let numbers = rhythm(&run, &measured);
+    println!(
+        "{} seated, {bought} bought, {} nourishing meals ({hungry} made hungry, Q-FEd-8), by hour {:?}, \
+         TV {} ‰",
+        seated.len(),
+        meals.len(),
+        measured.by_hour,
+        numbers.tv
+    );
+    let mut holds = verdict(
+        "#600: residents buy food, at least one purchase per seated person per day",
+        i64::try_from(bought).expect("fits") >= person_days,
+        &format!("{bought} purchases, {person_days} person-days"),
+    );
+    holds &= verdict(
+        "#600: residents eat, at least two nourishing meals per seated person per day",
+        i64::try_from(meals.len()).expect("fits") >= 2 * person_days,
+        &format!("{} meals, {person_days} person-days", meals.len()),
+    );
+    // #677 review: a food offer is `eat` only for a kind that nourishes the buyer; a candle, a newspaper
+    // or a zero-kcal kind keeps `offered`'s score, which never reaches `stay`'s band.
+    holds &= verdict(
+        "#600: no seat buys a kind that does not nourish",
+        not_food.is_empty(),
+        &format!("non-nourishing kinds bought {not_food:?}"),
+    );
+    holds &= verdict(
+        "#600: nobody eats outside mealtimes (22:00 – 06:59)",
+        off_hours.is_empty(),
+        &format!("off-hour meals at {off_hours:?}"),
+    );
+    assert!(holds, "#600: see the FAIL lines above");
 }

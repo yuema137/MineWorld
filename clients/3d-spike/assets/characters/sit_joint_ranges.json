@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "about": "The lower body's normal ranges of motion, and the shoulder girdle's clavicle elevation (session shoulders), degrees from the clinical zero (extension, adduction, plantarflexion or external rotation negative), that the sitting clips are judged against (PR S34-f I-34f-8, SD-34f-3) and that the 3D client reads to cut a seat for a body (PR S34-f 5.4, coordinator decision (iii), 2026-11-30: a seat is cut for a body only where the played clip, with the fit applied, would exceed hip_flexion's max). The same table as tools/character_pipeline/mwcast/sit_gates.py ROM_DEG and scripts/check_cast.py SIT_ROM_DEG; check_cast CC-13 refuses a difference. No bound here was set or changed after a measurement.",
+  "about": "The lower body's normal ranges of motion, and the shoulder girdle's clavicle elevation (session shoulders), degrees from the clinical zero (extension, adduction, plantarflexion or external rotation negative), that the sitting clips are judged against (PR S34-f I-34f-8, SD-34f-3) and that the 3D client reads to cut a seat for a body (PR S34-f 5.4, coordinator decision (iii), 2026-11-30: a seat is cut for a body only where the played clip, with the fit applied, would exceed hip_flexion's max). The same table as tools/character_pipeline/mwcast/sit_gates.py ROM_DEG and scripts/check_cast.py SIT_ROM_DEG; check_cast CC-14 refuses a difference. No bound here was set or changed after a measurement.",
   "ranges_deg": {
     "hip_flexion": {
       "min": -17.4,
@@ -40,7 +40,7 @@
   },
   "seat_contact": {
     "bound_mm": 20,
-    "rationale": "G-13: a seated body's lowest seat vertex lies within this of the seat surface it sits on, above or below. The one source for the seat probe, the no-clipping gate's seat band, the sitting gate, check_cast CC-13 and the depiction tool (PR S34-f 15 session 14, R2 option (b)); pose_sheet.gd's own constant is pinned equal by a test.",
+    "rationale": "G-13: a seated body's lowest seat vertex lies within this of the seat surface it sits on, above or below. The one source for the seat probe, the no-clipping gate's seat band, the sitting gate, check_cast CC-14 and the depiction tool (PR S34-f 15 session 14, R2 option (b)); pose_sheet.gd's own constant is pinned equal by a test.",
     "source": "step-26 6.1 G-13 (S26), inherited, never widened after a measurement"
   }
 }

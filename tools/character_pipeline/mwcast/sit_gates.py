@@ -14,7 +14,7 @@ the seated loop, the lowest seat vertex against the seat. This module judges tho
   surface (`sit_joint_ranges.json` `seat_contact`, the one source).
 
 `--write` records each body's block (`sit_gates`) in its manifest, or in the index entry of a reference body,
-where `scripts/check_cast.py` (CC-13) re-judges it from the recorded numbers. A planted run is never recorded.
+where `scripts/check_cast.py` (CC-14) re-judges it from the recorded numbers. A planted run is never recorded.
 
 Standard library only.
 """
@@ -106,7 +106,7 @@ FLOAT = "floor.float.planted"
 FEET_ON_FLOOR = ("chair", "stool")
 # The frames of `SitDown` drawn while the engine's cross-fade out of the standing loop still runs (the
 # probe's `SitDown.xfade` record; `sit_gates.gd` `XFADE`) blend the standing loop with the take. By the
-# operator's ruling of 2026-11-29 (PR S34-f §5.3, §15; PIPELINE.md §15.3) they are judged by the standing
+# operator's ruling of 2026-11-29 (PR S34-f §5.3, §15; PIPELINE.md §15.4) they are judged by the standing
 # loop's own gate rows: the ground row of step-26 §15.1 here (§15.2's arm rows are measured on the `Stand`
 # loop itself by `stand_gates.gd`), and not by ROM_DEG or G-13. Explicitly and only those frames: every other
 # frame of `SitDown` is in the `SitDown` record.

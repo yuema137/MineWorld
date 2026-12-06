@@ -1194,3 +1194,41 @@ offered anywhere the visitor can reach? Answer: **yes — PASS, no fix needed.**
   (morning − shortest exactly) the offer is refused and its verdict names tomorrow's 07:00 (198 000), per N2-I2's
   "strictly more than `shortest_minutes`". Mutant: `until` 12 passed, **1 FAILED** (this test); restored:
   `mineworld-sleep` all targets PASS (until 13/13), clippy `-D warnings` PASS.
+
+### Post-merge follow-ups (#648 and its nits, 2026-11-30)
+
+#540's full run (46477653701) found two main regressions from #582 that #582's impact-selected CI never reached;
+both fixed in #648 (`fix/n2-followups`): I-S14-1 `client_rules` (the clients spelled `sleep-until` / `sleep`) and the
+N2-I1b rhythm golden (`sleep_until.rs`, captured before #551, #605, #639; the property re-verified on 73730c9d by a
+with/without-offer build pair, identical; the golden re-recorded from the without-offer build). The nits PR
+(`fix/n2-followups-nits`) has `host_check.gd` iterate `MineWorldAdvance.STARTS` and check it holds exactly one entry,
+and quotes the one-line withholding patch verbatim in the fixture's `SOURCE.md`.
+
+**Operator decision candidate — the server discloses advance triggers and adapters (not decided; not implemented).**
+- Today `clients/shared/host/advance.gd` keeps one map, `STARTS = {"sleep-until": "sleep"}`: which accepted action
+  starts a host advance, and the stop adapter `until` that `POST /admin/advance` names (`server/PROTOCOL.md` §11.4,
+  N2-I4). It is admitted in `client_rules`' `ACTION_LITERALS` with its reason, because no offer, disclosure or admin
+  route carries either word: an offer carries only `{action_type, target, payload, availability, requirement}`, and
+  `sleep-until`'s payload `{at}` is submitted back as the action itself.
+- Candidate: the server discloses them, e.g. a token-guarded `GET /admin/advance` capability answering
+  `[{ "after": "<action type>", "until": "<adapter>" }]` from the registered adapters (the extension catalog, N2-I4),
+  or the sleep pack disclosing its adapter on a `sleep-until` sleep. Then no client names a domain action and a new
+  advance-capable pack needs no client edit.
+- Cost: a public protocol addition (§11.4) and `advance.gd` reading it at setup; frozen contracts change, so it is the
+  operator's to rule. Recommendation: rule on it before a second advance-capable pack exists; until then the one
+  admitted map is the smallest honest state.
+
+**Two advance-test defects (same follow-up PR, coordinator 2026-11-30):**
+- *Linux, intermittent "3599 s"* (`cli::advance::an_advance_finds_the_sleep_adapter_and_its_record_survives_a_kill`,
+  #583's milestone run 46482512648). Root cause: the test measured the hour from a `/admin/status` read made *after*
+  the `sleep` was accepted; at 12× the world moves about one second per 83 ms of wall time, so on a slower runner that
+  read already lay a second past the sleep's start, and "alarm − that read" was 3 599 s although the advance ended at
+  the alarm exactly. Fix, no loosening: the test reads the sleep's own instants from the sleeper's `asleep` disclosure
+  (`since`, `alarm`), asserts `alarm − since = 3 600`, and asserts the clock after the advance is in
+  `[alarm, alarm + 60)` — the property the old bound stood for.
+- *Windows scratch leak* `mineworld-n2c3-<pid>-advance-failed` (#648's run 46486379055, test-windows 5/8,
+  `check_scratch.py`). Root cause: `server/src/runtime/advance/town.rs`'s `impl Drop for Night` removed the save
+  directory while its own fields — the runtime holding the open SQLite save — were still alive (a struct's `drop`
+  runs before its fields drop); Windows cannot remove an open file, so the directory stayed. Fix: the removal moves
+  to a `RemoveOnDrop` guard declared as `Night`'s **last** field, so it runs after the runtime has closed the save,
+  on every outcome including a panic's unwind. macOS run: 18/18 `advance` server tests, no `mineworld-n2c3-*` left.

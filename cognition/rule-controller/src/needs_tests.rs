@@ -269,13 +269,56 @@ fn a_food_energy_record_ranks_food_as_before_and_an_unknown_schema_is_not_read()
     let after = policy.eat(&energy.build()).expect("schema 2 eats");
     assert_eq!(after, before);
     assert_eq!(eaten(&after), json!("8"));
+    // Schema 3 (`ARC-375`) is 2 plus `portions` on a kind's entry, which changes no decision.
+    let mut portioned = energy.clone();
+    portioned.schema = 3;
+    assert_eq!(policy.eat(&portioned.build()), Some(before));
     let mut unknown = energy;
-    unknown.schema = 3;
+    unknown.schema = 4;
     assert!(
         policy.eat(&unknown.build()).is_none(),
-        "schema 3 is not read"
+        "schema 4 is not read"
     );
     assert!(crate::needs::own(&unknown.build()).is_none());
+}
+
+/// Q-FEd-7 (a), `ARC-375`: a food-energy seat carrying an opened loaf between meals (hunger 250, below
+/// the eat band) is never given a chance `eat` of it, over every seed; the same seat still drinks a
+/// zero-kcal coffee by chance; and a unitless seat, and one without needs, still pick the loaf by
+/// chance, exactly as before.
+#[test]
+fn a_food_energy_seat_eats_food_only_from_the_eat_band_but_still_drinks_coffee_by_chance() {
+    let mut view = View::at(AFTERNOON).feeling(250, 0);
+    view.nourishment = vec![(7, 754), (9, 0)];
+    view.meals = vec![("eat", 7), ("drink", 9)];
+    view.sleep_offered = false;
+    let picks = |view: &View| {
+        let observation = view.build();
+        (0..SEEDS * 4)
+            .filter_map(|seed| controller(seed).decide(&observation))
+            .filter(|request| matches!(kind(request), "eat" | "drink"))
+            .map(|request| (kind(&request).to_owned(), eaten(&request)))
+            .collect::<Vec<_>>()
+    };
+    let energy = picks(&view.clone().in_food_energy());
+    assert!(
+        !energy.iter().any(|(slug, _)| slug == "eat"),
+        "no chance eat of food that feeds me: {energy:?}"
+    );
+    assert!(
+        energy.contains(&("drink".to_owned(), json!("9"))),
+        "the coffee is still drunk by chance"
+    );
+    for (what, other) in [
+        ("unitless", view.clone()),
+        ("without needs", view.clone().without_needs()),
+    ] {
+        let chosen = picks(&other);
+        assert!(
+            chosen.contains(&("eat".to_owned(), json!("7"))),
+            "{what}: the loaf is still a chance pick: {chosen:?}"
+        );
+    }
 }
 
 #[test]
@@ -384,6 +427,64 @@ fn a_night_sleep_runs_to_the_nights_end_unless_the_policy_says_rested() {
         slept_for(&policy.bed(&free.build(), 7, commute()).expect("bed")),
         300
     );
+}
+
+/// The wake spread (operator ruling 2026-11-30; BLS ATUS Table A-3, 2023): with 180 minutes, each
+/// person's night sleep runs to 06:00 plus a seeded offset in 0 … 180 — the same for a person every time
+/// and for one seed, different across people and seeds, spread over the whole window, and independent of
+/// the bedtime offset; the bed band asks exactly that long. 0, the default, wakes everyone at 06:00.
+#[test]
+fn the_wake_offset_spreads_people_over_the_morning_window_by_seed() {
+    let spread = NeedsPolicy {
+        wake_spread_minutes: 180,
+        ..NeedsPolicy::default()
+    };
+    let offsets: Vec<i64> = (0..SEEDS * 4)
+        .map(|observer| spread.wake_offset(7, id(observer)))
+        .collect();
+    assert!(offsets.iter().all(|offset| (0..=180).contains(offset)));
+    assert_eq!(
+        offsets,
+        (0..SEEDS * 4)
+            .map(|observer| spread.wake_offset(7, id(observer)))
+            .collect::<Vec<_>>(),
+        "deterministic"
+    );
+    let (low, high) = (
+        offsets.iter().min().copied().expect("some"),
+        offsets.iter().max().copied().expect("some"),
+    );
+    assert!(
+        low < 20 && high > 160,
+        "spread over the window: {low} … {high}"
+    );
+    let other_seed: Vec<i64> = (0..SEEDS * 4)
+        .map(|observer| spread.wake_offset(8, id(observer)))
+        .collect();
+    assert_ne!(offsets, other_seed, "the seed moves it");
+    // Not the bedtime offset under another name: at equal spreads the two tags give different rolls.
+    let both = NeedsPolicy {
+        bedtime_spread_minutes: 180,
+        ..spread.clone()
+    };
+    let bedtime: Vec<i64> = (0..SEEDS)
+        .map(|observer| {
+            (0..=180)
+                .find(|offset| both.in_night(7, id(observer), 22 * 3_600 + offset * 60))
+                .expect("in bed by 01:00")
+        })
+        .collect();
+    let wake: Vec<i64> = (0..SEEDS)
+        .map(|observer| both.wake_offset(7, id(observer)))
+        .collect();
+    assert_ne!(bedtime, wake, "the wake roll is its own");
+    // Through the bed band: 23:30 → 06:00 is 390 minutes, plus my offset.
+    let mut free = View::at(LATE_EVENING).feeling(0, 700);
+    free.punctual = false;
+    let mine = spread.wake_offset(7, id(ME));
+    let asked = spread.bed(&free.build(), 7, commute()).expect("bed");
+    assert_eq!(i64::from(slept_for(&asked)), 390 + mine, "my offset {mine}");
+    assert!((0..SEEDS).all(|observer| NeedsPolicy::default().wake_offset(7, id(observer)) == 0));
 }
 
 #[test]
@@ -566,9 +667,14 @@ fn the_needs_block_decodes_with_the_step_defaults() {
     let owls = policy(json!({
         "night": { "from": "01:00", "until": "09:00" },
         "eat_from": 1, "tired_from": 1_000, "exhausted_from": 1_000,
-        "bedtime_spread_minutes": 240, "wake_for_commute": false,
+        "bedtime_spread_minutes": 240, "wake_for_commute": false, "wake_spread_minutes": 180,
     }))
     .expect("a town of night owls");
+    assert_eq!(owls.wake_spread_minutes, 180);
+    assert_eq!(
+        decoded.wake_spread_minutes, 0,
+        "the default wakes everyone at night.until"
+    );
     assert_eq!(
         owls.night,
         Night {
@@ -596,6 +702,10 @@ fn the_needs_block_refuses_each_bound_by_name() {
         (
             json!({ "bedtime_spread_minutes": 241 }),
             "'bedtime_spread_minutes' is 0 … 240",
+        ),
+        (
+            json!({ "wake_spread_minutes": 241 }),
+            "'wake_spread_minutes' is 0 … 240",
         ),
         (
             json!({ "night": { "from": "22:00", "until": "22:00" } }),

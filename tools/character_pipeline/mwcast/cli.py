@@ -131,6 +131,20 @@ def build_parser() -> argparse.ArgumentParser:
             subparser.add_argument("--out", type=Path, required=True)
             subparser.add_argument("--only", nargs="*", default=None, metavar="ID")
             subparser.add_argument("--write", action="store_true")
+            subparser.add_argument(
+                "--write-keys",
+                nargs="+",
+                default=None,
+                metavar="KEY",
+                help="with --write: replace only these keys of each recorded ground block (e.g. neck)",
+            )
+            subparser.add_argument(
+                "--from-judged",
+                type=Path,
+                default=None,
+                metavar="JSON",
+                help="record a finished run's <out>/judged.json instead of running the probe again",
+            )
             subparser.add_argument("--dump-pose", action="store_true")
             subparser.add_argument(
                 "--plant-sole-offset",
@@ -511,27 +525,30 @@ def _ground(args: argparse.Namespace) -> int:
     if plants.any and args.write:
         print("ground: a planted run is never recorded; drop --write or the plant", file=sys.stderr)
         return 2
-    try:
-        report = ground.run(
-            REPO_ROOT,
-            Path(args.out),
-            chosen,
-            os.environ,
-            bool(args.dump_pose),
-            plants=plants,
-            keep_dumps=bool(args.keep_dumps),
-        )
-    except (ground.GroundError, pose_sheet.PoseSheetError) as exc:
-        print(f"ground: {exc}", file=sys.stderr)
-        return 1
-    (Path(args.out) / "judged.json").write_text(json.dumps(report, indent=2) + "\n")
+    if args.from_judged is not None:
+        report = cast(dict[str, object], json.loads(Path(args.from_judged).read_text()))
+    else:
+        try:
+            report = ground.run(
+                REPO_ROOT,
+                Path(args.out),
+                chosen,
+                os.environ,
+                bool(args.dump_pose),
+                plants=plants,
+                keep_dumps=bool(args.keep_dumps),
+            )
+        except (ground.GroundError, pose_sheet.PoseSheetError) as exc:
+            print(f"ground: {exc}", file=sys.stderr)
+            return 1
+        (Path(args.out) / "judged.json").write_text(json.dumps(report, indent=2) + "\n")
     print(ground.table(report))
     for line in ground.reasons(report):
         print(f"ground: {line}")
     rows = cast(list[dict[str, object]], report["bodies"])
     failing = [str(r["id"]) for r in rows if not r["pass"]]
     if args.write:
-        for path in ground.write(REPO_ROOT, report, chosen):
+        for path in ground.write(REPO_ROOT, report, chosen, keys=args.write_keys):
             print(f"ground: wrote {path}")
     print(f"ground: {len(rows)} bodies; failing {failing or 'none'}")
     return 1 if failing else 0

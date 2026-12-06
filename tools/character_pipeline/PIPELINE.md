@@ -396,6 +396,7 @@ sun's azimuth. The floor is a neutral grey plane.
 | --- | --- | --- |
 | `P-1_front`, `P-1_three-quarter`, `P-1_side`, `P-1_rear` | P-1 | the `Stand` loop 1 s in; full body from 0°, 35°, 90°, 180°, fov 30°, distance from the skinned stature so nothing crops |
 | `P-8_face` | P-8 | the same stand; the camera 2.5 m from the eyes, 8° off the front, fov 13.7° |
+| `P-9_hand-left`, `P-9_hand-right` | P-9 (operator hand review, 2026-11-29) | the same stand; each hand from 0.55 m, between the front and that side, aimed at the middle of the hand (wrist to the middle finger's second joint), a 0.26 m field |
 | `P-1_lineup-with-vera` | P-1, §6.3 | the subject and the protagonist side by side, front, same light (the quality-tier control) |
 | `P-6_two-shot-with-vera` | P-6 | facing the protagonist at 1.1 m, three-quarter on the subject; idle (no gesture clip exists yet) |
 | `P-2_walk-contact`, `P-2_walk-passing` | P-2 | `Walk` at its clip speed on a treadmill; side; the frames of largest and smallest foot separation in one cycle, taken one cycle later |
@@ -655,7 +656,104 @@ manifest `stance` block): the operator rejected hand-tuned pose numbers and sear
   missing palm or reach measurement. A miss fails the build. CC-10 judges the rest and stand arm depths (§15.1).
 - Arms the protagonist's grip holds are recorded but not gated.
 
-### 15.3 The sitting clips and their gates (CC-13)
+### 15.3 The neck (`ground.neck`, CC-13)
+
+The operator reported a man in orange whose neck looked too long (2026-11-30): Wes Calloway. His mesh is right; the
+client lifted his head. Godot's rest fixer (`fix_silhouette`, threshold 15°, every cast import) straightens any bone
+more than 15° off the profile's reference pose, and the profile's neck is vertical. The fit had tilted his Neck ->
+Head bone 39.2° forward: the midspan step moved the head joint alone into the head's section (his spine joints sit in
+the backpack's depth), so the rest fixer turned the head back by that much, and the `Stand` clip, whose neck leans
+about 18° forward of the profile's, left it 18–22° chin up and 16–20 mm higher over the shoulders than authored.
+
+**The fit (stage 7, `blender/fit_bind.py`).** The Neck -> Head bone keeps CharMorph's direction, not its 31 mm depth
+offset: the landmark map stretches the neck's height per body, and a fixed offset over a shorter neck tilts it further.
+In the midspan step the neck and the head move as one piece (the shift the head needs, or failing that the neck's), and
+both must then lie inside their sections, or the stage stops and asks for a landmark override. A re-fit changes only
+the Neck and Head joints and the weights the bind derives from them; the mesh and the texture are unchanged.
+
+**The measurement (`mwcast/neck.py`, run by `cast.py ground` on every body's dump).** ANSUR II's D20 *Neck Link*
+(cervicale to tragion, vertical) cannot be read off a clothed, haired mesh, so its landmarks are carried from ones the
+pipeline fits, by ANSUR II's mean offsets scaled by stature (`neck_reference.json`, every value with its table):
+
+| Landmark | From | ANSUR II offset (female / male, mm) |
+| --- | --- | --- |
+| tragion | the G-4 eye line, rigid with the head | Eye Height − Tragion Height: 17.5 / 17.3 below |
+| cervicale | the authored shoulder joints (the fit's shoulder picks), then rigid with the upper chest | Cervicale Height − Acromial Height: 60.6 / 76.6 above |
+
+The bind link is read on the glTF; the standing link on every full `Stand` frame. The rest frame is the bind placed
+and re-rested, so the tragion goes bind -> rest by the trunk's joint origins and the turn of the Neck -> Head bone,
+and the rest frame's own head vertices confirm it (`head_agreement_mm`, 0–4 mm on all 22 bodies). The block also
+records the head's pitch from its authored pose in the trunk's frame (+ is chin up) and, per bone, how far Godot's
+rest fixer turned it (`rest_fixes_deg`).
+
+**The gate (CC-13, `scripts/cast_neck_check.py`, run by `scripts/check_cast.py`).**
+- CC-13a (operator ruling 2026-12-05, option 2 of step-26 F-S26-14): over every full `Stand` frame, the standing
+  link minus the bind (authored) link stays within 1 SD of ANSUR II D20, scaled by the body's stature over the
+  mean stature of its sex (`runtime_gate_sd`; 13.5 mm for a 1.86 m man, 11.3 mm for a 1.56 m woman), recomputed
+  from the block's `stand_mm` and `bind_mm`. Both links come from the same estimator, so its anchor's bias cancels.
+  One SD is D20's person-to-person spread: a runtime that moves a neck by more makes it read as another person's.
+  The absolute ratio to stature against D20's mean ± 2 SD (`band_ratio`, `band_sd`) stays in the block for
+  information only, estimator-limited (Validation, below), and is never gated. Wes Calloway before the neck fix
+  moves +36.9..+41.0 mm and fails; after it, −1.4..+4.5 mm.
+- CC-13b: the committed scene's Neck -> Head tilt is CharMorph's (`vitruvian.glb`, 20.7°) within 1.0°, the
+  protagonist's accepted rig's own distance from it (20.0°). The neck block records the tilt (`tilt_deg`) and the
+  SHA-256 of the file it was read from (`scene_sha256`). With the real bytes, CC-13 re-reads the tilt from the
+  inverse bind matrices and requires both to match. In a checkout without Git LFS (CI `fast`) the cast's `.bin` is a
+  pointer: the recorded tilt decides, and only when the pointer's `oid sha256:` is the recorded SHA-256. A pointer
+  is never parsed as joints, and a stale record fails by name.
+- A reading this lane cannot fix is excused by a finding in `neck_reference.json` (`findings`) while it stays at
+  its recorded value; a finding whose reading passes is stale and fails. The only findings left are the bodies
+  fitted before the neck fix: their tilt, and for Felix Okafor, Greta Novak and Nils Aaltonen the runtime change
+  (−16.6, +17.5 and +16.0 mm), which the re-fitted bodies bring to −11.9..−8.4, −5.5..+2.9 and −4.6..+6.6 mm (a
+  scratch probe of the follow-up branch's bodies, 2026-12-05). The re-fit is the follow-up PR.
+- **CI.** `fast` checks out without Git LFS, so there CC-13b holds each recorded tilt to the pointer's SHA-256.
+  On a pull request, `fast` then runs `scripts/ci_cast_lfs.py`: it pulls through Git LFS the `.bin` of every body
+  the change reaches (every body when the tilt rule `cast_neck_check.py`, `neck_reference.json`, the step itself,
+  the CharMorph template or `.gitattributes` changes; a body alone when its own files change; none otherwise, LFS
+  bandwidth being metered), fails if any is still a pointer, and runs `check_cast.py` with those bodies in
+  `MINEWORLD_CC13_REAL_BYTES`, so a pointer left for any of them is an error instead of the recorded-tilt fallback,
+  and every one of their tilts is re-read from the real inverse bind matrices.
+
+**Validation against the mesh's own landmarks (2026-12-05).** The red team asked whether eight of eleven men
+sitting above +2 SD was the estimator or the assets. Four men were read on orthographic side and back renders of
+the bind mesh with a 5 mm height grid (`validation/ortho_neck.py`, `validation/neck_grid.py`; the readings and
+the invocation in `validation/neck_landmarks.json`; the marked renders are on the progress page): the tragion at the ear canal's notch (±5 mm), the cervicale at the neck's base on the back midline (±10 mm,
+±15 mm where a collar covers it). Heights in mm on the glTF axis; links in mm; z in ANSUR II D20 SD after scaling
+to the mean stature of the sex.
+
+| Body | Tragion read / estimated | C7 read / estimated | Link read (z) | Link estimated (bind) |
+| --- | --- | --- | --- | --- |
+| Dev Raman (tight top) | 1535 / 1549 (+14) | 1445 / 1413 (−32) | 90 (−1.1) | 135 |
+| Felix Okafor (jacket collar) | 1645 / 1651 (+6) | 1565 / 1488 (−77) | 80 (−2.3) | 163 |
+| Bruno Lindqvist (shirt collar) | 1540 / 1549 (+9) | 1465 / 1408 (−57) | 75 (−2.4) | 140 |
+| Finn Halvorsen (henley) | 1588 / 1595 (+7) | 1500 / 1484 (−16) | 88 (−1.5) | 111 |
+
+The skew is the estimator's, and almost all of it is the cervicale: the shoulder picks it is carried from are the
+A-posed arm's joint centres, not the acromion, and sit at varying depths below it, so the cervicale lands 16–77 mm
+low and the link reads long. The tragion is 6–14 mm high (a smaller, steadier error). Read on the mesh, none of
+these four necks is long; two read at the band's lower edge, within the reading's uncertainty. Bob Achterberg,
+Elin Berg (a woman: the female offset differs), Hugo Marchetti, Ivan Petrov and Otto Brandt, whose estimated links
+also sit above the band, were not read, and nothing here attributes their readings. Scaling the acromion rise
+by stature changes nothing, because it already is (× stature / ANSUR II mean stature); the anchor is what is wrong.
+The operator ruled on 2026-12-05 for gating only the runtime change (CC-13a above), which the anchor's bias
+cancels out of; the other option, anchoring the cervicale by ANSUR II's cervicale-to-stature ratio, would have put
+these four within 3–28 mm of the read C7 but pinned the bind link to a constant, because G-4 pins the eye.
+
+**Why the cervicale rides the upper chest.** A first version read it from the shoulder joints in every frame. A
+scratch run with the shoulders kept out of `fix_silhouette` (2026-12-01) showed that this counted the shoulders'
+drop, when the `Stand` clip lowers the arms, as neck: Erin's, Ivan's and Nils's shoulders are never re-rested, yet
+their standing links read 15–27 mm over their bind links. C7 is a trunk landmark, so it is carried with the upper
+chest's vertices. The same run showed that keeping the shoulders out of the rest fixer is no fix for the neck: it
+moved only one of six bodies into the band and deepened the arms' clipping into the body on all three it changed.
+For Wes Calloway before the neck fix the error ran the other way: the rest fixer re-rested his shoulders
+18.9°/19.5° upward, so the shoulder joints rose with them and the first version put his cervicale too high. It read
+his runtime lift as +15.3..+20.0 mm; carried with the upper chest it is +36.9..+41.0 mm. The first reading
+understated the lift.
+
+`cast.py ground --write --write-keys neck` records only the neck block, and `--from-judged <out>/judged.json`
+records a finished run without running the probe again.
+
+### 15.4 The sitting clips and their gates (CC-14)
 
 Authority: PR S34-f (`.structured-coding/plans/mvp0/pr-s34f-3d-sit-stand.md` §§5.2–5.3, SD-34f-2, SD-34f-3;
 I-34f-5, I-34f-7, I-34f-8; AC-34f-6).
@@ -716,16 +814,16 @@ grounding). A planted run is never recorded.
 
 **Recording and re-checking.** `cast.py sit-gates --write` records the per-seat, per-clip extremes (each with the
 frame it occurred on), the ranges, the tolerance file's hash and the verdict as the body's `sit_gates` block (the
-manifest; the reference body's index entry). `scripts/check_cast.py` CC-13 re-judges every recorded extreme in CI.
+manifest; the reference body's index entry). `scripts/check_cast.py` CC-14 re-judges every recorded extreme in CI.
 
 **Cut seats (PR S34-f §5.4, coordinator decision (iii) of 2026-11-30).** Before a body sits on a seat height it plays
 the recorded clips onto it hidden, with the fit, and records its highest hip flexion (`Human.seat_flexion`, by the same
 `JointAngles.hip_flexion` the probe uses; the cross-fade frames left out). Where that passes the hip-flexion range's
 end, the seat is `cut` for that body: the client draws it seated in one frame and plays no clip, and the probe records
-`{cut: true, seat_flexion_deg}` instead of clip extremes; `mwcast/sit_gates.py` and CC-13 accept a recorded cut only
+`{cut: true, seat_flexion_deg}` instead of clip extremes; `mwcast/sit_gates.py` and CC-14 accept a recorded cut only
 when its flexion really passes `ROM_DEG` / `SIT_ROM_DEG`'s end, and count it neither as a pass nor as a miss. The client
 reads the range from `clients/3d-spike/assets/characters/sit_joint_ranges.json` (the same rows, each with its source);
-CC-13 fails when that file differs from `SIT_ROM_DEG`.
+CC-14 fails when that file differs from `SIT_ROM_DEG`.
 
 ## 16. Route B and the garment pipeline (S32-p)
 

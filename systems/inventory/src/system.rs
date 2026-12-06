@@ -17,7 +17,8 @@ use serde_json::Value;
 use crate::admit::{admit_consumption, admit_production, admit_stock, admit_transfer, capacity};
 use crate::codec;
 use crate::component::Holdings;
-use crate::event::{ItemsConsumed, ItemsProduced, ItemsTransferred, Stocked};
+use crate::event::{ItemsConsumed, ItemsProduced, ItemsTransferred, PortionUsed, Stocked};
+use crate::opened::{OpenedUnits, after_portion};
 
 /// What people and organizations hold.
 #[derive(Default)]
@@ -48,7 +49,9 @@ fn refused(event_type: EventTypeId, reason: Rejection) -> KernelError {
 }
 
 impl System for InventorySystem {
-    const VERSION: SystemVersion = SystemVersion::new(1);
+    /// 2 since units are used by the portion (`ARC-375`): a new owned component and fact, so a
+    /// version-1 save is refused (`PersistedSystemOutdated`).
+    const VERSION: SystemVersion = SystemVersion::new(2);
 
     /// Depends on `item`, whose declared kinds are the only things anybody may hold. Provides no
     /// action: a give, a purchase, a shift's production and a meal are other packs' decisions, stated
@@ -57,26 +60,32 @@ impl System for InventorySystem {
         SystemDeclaration::of::<Self>()
             .depending_on([ItemSystem::ID])
             .owning::<Holdings>()
+            .owning::<OpenedUnits>()
             .emitting::<Stocked>()
             .emitting::<ItemsTransferred>()
             .emitting::<ItemsProduced>()
             .emitting::<ItemsConsumed>()
+            .emitting::<PortionUsed>()
             .subscribing_to::<Stocked>()
             .subscribing_to::<ItemsTransferred>()
             .subscribing_to::<ItemsProduced>()
             .subscribing_to::<ItemsConsumed>()
+            .subscribing_to::<PortionUsed>()
     }
 
     fn install(&self, tables: &mut Declarations<'_, Self>) -> Result<(), KernelError> {
-        tables.component::<Holdings>()
+        tables.component::<Holdings>()?;
+        tables.component::<OpenedUnits>()
     }
 
     /// Reduces `stocked`, `items-transferred`, `items-produced` and `items-consumed` into
-    /// [`Holdings`] — the only writes of holdings anywhere.
+    /// [`Holdings`], and `portion-used` into [`OpenedUnits`] and, with a unit's last portion, its
+    /// [`Holdings`] in the same reduction — the only writes of either anywhere.
     ///
     /// **The owner still decides** (`ARC-26`). Before writing, the fact is put to the same rule its
     /// constructor asked: [`admit_transfer`] for a transfer, [`admit_production`] and
-    /// [`admit_consumption`] for the other two, the stock rule for `stocked`. A refusal writes
+    /// [`admit_consumption`] for the other two, the stock rule for `stocked`, and
+    /// [`admit_portion`](crate::admit_portion) with the fact's `left` for `portion-used`. A refusal writes
     /// nothing and fails with [`KernelError::FactRefusedByOwner`].
     fn react(
         &self,
@@ -124,6 +133,16 @@ impl System for InventorySystem {
                 .removing(used.item(), used.count())
                 .ok_or_else(|| refused(ItemsConsumed::EVENT_TYPE, Rejection::PreconditionFailed))?;
             world.insert(used.holder(), next)?;
+        } else if *event.event_type() == PortionUsed::EVENT_TYPE {
+            let used: PortionUsed = codec::event_payload(event.payload())?;
+            let (holdings, opened) = after_portion(&world.read(), &used)
+                .map_err(|reason| refused(PortionUsed::EVENT_TYPE, reason))?;
+            world.insert(used.holder(), holdings)?;
+            if opened.is_empty() {
+                world.remove::<OpenedUnits>(used.holder())?;
+            } else {
+                world.insert(used.holder(), opened)?;
+            }
         }
         Ok(Vec::new())
     }
@@ -153,18 +172,22 @@ impl PerceptionProvider for InventorySystem {
         if observer != subject && !is_place {
             return Vec::new();
         }
-        world
-            .component::<Holdings>(subject)
-            .map(|held| {
-                vec![ComponentRecord::new::<Holdings>(
-                    subject,
-                    codec::to_value(&DisclosedHoldings {
-                        holdings: held,
-                        capacity: capacity(world, subject),
-                    }),
-                )]
-            })
-            .unwrap_or_default()
+        let held = world.component::<Holdings>(subject).map(|held| {
+            ComponentRecord::new::<Holdings>(
+                subject,
+                codec::to_value(&DisclosedHoldings {
+                    holdings: held,
+                    capacity: capacity(world, subject),
+                }),
+            )
+        });
+        // A holder's opened units to the holder alone, beside its holdings (`ARC-375`); a Place never
+        // holds one.
+        let opened = world
+            .component::<OpenedUnits>(subject)
+            .filter(|_| observer == subject)
+            .map(|opened| ComponentRecord::new::<OpenedUnits>(subject, codec::to_value(opened)));
+        held.into_iter().chain(opened).collect()
     }
 }
 

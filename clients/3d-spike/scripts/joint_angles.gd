@@ -4,7 +4,7 @@
 ## (`Human.seat_cut`, PR S34-f §5.4): the same function reads the same frame the same way in both.
 ##
 ## The ranges these angles are judged against are data, not code: `res://assets/characters/sit_joint_ranges.json`
-## (each row with its source; `scripts/check_cast.py` CC-13 checks it equals the gate's table).
+## (each row with its source; `scripts/check_cast.py` CC-14 checks it equals the gate's table).
 class_name JointAngles
 extends RefCounted
 

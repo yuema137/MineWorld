@@ -195,12 +195,52 @@ async def search(
     pytest.fail(f"no place {what} within {SEARCH_LIMIT} places; visited {visited}", pytrace=False)
 
 
-def within_reach(view: Json, point: Json) -> bool:
-    """Whether `point` lies within `NEIGHBOUR_MM` (posture's default reach) of where I stand in `view`, live."""
+def within_reach(view: Json, point: Json, reach_mm: int = NEIGHBOUR_MM) -> bool:
+    """Whether `point` lies within `reach_mm` (by default `NEIGHBOUR_MM`, posture's default reach) of where I stand
+    in `view`, live."""
     position = view["me"].get("position")
     if position is None:
         return False
-    return apart({"position": position}, point) <= NEIGHBOUR_MM**2
+    return apart({"position": position}, point) <= reach_mm**2
+
+
+def reach_of(offer: Json | None) -> int:
+    """The reach a `sit` offer discloses (`requirement.within_mm`, the world's configured value), or posture's
+    default when the offer is absent or discloses none (#653 review)."""
+    within = field(offer, "requirement", "within_mm") if offer is not None else None
+    return NEIGHBOUR_MM if within is None else int(cast(int, within))
+
+
+def own_seat(view: Json, chosen: Json) -> tuple[Json | None, Json]:
+    """Step 4's judgement of a fresh view: `(offer, chosen)` when `chosen`'s `sit` offer is available; `(None,
+    another)` when somebody now sits on `chosen` (re-picked by the dated rule); `(None, chosen)` when the agent stands
+    out of its reach (it walks back). Any other unavailable offer contradicts the state shown, and fails with both."""
+    offer = sit_offers(view).get(chosen["point"])
+    if offer is not None and offer["available"]:
+        return offer, chosen
+    seated_on = [
+        line for line in view["here"]["people"] if field(line, "seated", "point") == chosen["point"]
+    ]
+    reason = None if offer is None else offer["unavailable"]["reason"]
+    if seated_on and reason == "target_unavailable":
+        offers = sit_offers(view)
+        others = [
+            point
+            for point in view["here"].get("sit_points", [])
+            if point["point"] != chosen["point"] and reachable(offers.get(point["point"]))
+        ]
+        if not others:
+            raise AssertionError(
+                f"somebody sits on the agent's sit point {chosen['point']} and no other free sit point is here"
+            )
+        return None, choose(view, lambda point: point["point"] != chosen["point"])
+    if not within_reach(view, chosen, reach_of(offer)) and reason in {None, "too_far_away"}:
+        return None, chosen
+    raise AssertionError(
+        f"the agent's sit point {chosen['point']} is offered {offer} while the view shows it free"
+        f" ({[field(line, 'seated', 'point') for line in view['here']['people']]}) and within reach of"
+        f" {view['me'].get('position')}"
+    )
 
 
 async def near(
@@ -425,9 +465,19 @@ async def play(start: Start, world: Path, tmp_path: Path) -> None:
 
             # Step 4: the agent sits on its own sit point, from the newest view, standing within its reach (it may
             # have stepped toward the taken one above, or been nudged since).
-            offered_from = await near(a, transcript, ha, chosen, [chosen])
-            offer = sit_offers(offered_from)[chosen["point"]]
-            assert offer["available"], offer
+            # Residents sit too (the rest band, S34-d1): one may have taken the agent's sit point meanwhile (macOS CI,
+            # lakeside, #540 run 46513284829). `own_seat` judges each fresh view: sit, or re-pick only when the
+            # view shows the point taken or the agent out of its reach; any other refusal fails (#649's model).
+            for _ in range(CHOICES):
+                offered_from = await near(a, transcript, ha, chosen, [chosen])
+                offer, chosen = own_seat(offered_from, chosen)
+                if offer is not None:
+                    break
+            else:
+                pytest.fail(
+                    f"in {CHOICES} views the agent found no sit point of its own to sit on",
+                    pytrace=False,
+                )
             done = await attempt(a, transcript, ha, offered_from, offer)
             assert done["outcome"]["kind"] == "accepted", done["outcome"]
             sitting = await observe(a, transcript, ha)
@@ -599,3 +649,64 @@ def test_a_sit_point_with_no_offer_may_be_chosen() -> None:
         ],
     }
     assert choose(view)["point"] == "b"
+
+
+def _step4_view(me_x: int, seated: str | None, reason: str | None) -> Json:
+    """Two sit points, `a` at x = 0 and `b` at x = 500; the agent at `me_x`; somebody seated on `seated`; `a`'s
+    offer available when `reason` is None, else refused for it."""
+    points = [{"point": p, "position": {"x_mm": x, "y_mm": 0}} for p, x in (("a", 0), ("b", 500))]
+    offers: list[Json] = [
+        {"action_type": "sit", "sit_point": "b", "available": True, "unavailable": None}
+    ]
+    offers.append(
+        {
+            "action_type": "sit",
+            "sit_point": "a",
+            "available": reason is None,
+            "unavailable": None if reason is None else {"reason": reason},
+        }
+    )
+    people = [{"ref": "E9", "seated": None if seated is None else {"point": seated}}]
+    return {
+        "me": {"position": {"x_mm": me_x, "y_mm": 0}},
+        "here": {"sit_points": points, "people": people},
+        "offers": offers,
+    }
+
+
+def test_step4_sits_re_picks_a_taken_point_walks_back_and_fails_otherwise() -> None:
+    # #540 run 46513284829 (lakeside): the agent's own sit point was unavailable at step 4. `own_seat` re-picks only
+    # when the fresh view shows why: somebody sits there, or the agent stands out of reach.
+    a: Json = {"point": "a", "position": {"x_mm": 0, "y_mm": 0}}
+    offer, point = own_seat(_step4_view(100, None, None), a)
+    assert offer is not None and offer["sit_point"] == "a" and point is a
+    assert own_seat(_step4_view(100, "a", "target_unavailable"), a) == (
+        None,
+        _step4_view(0, None, None)["here"]["sit_points"][1],
+    )
+    assert own_seat(_step4_view(5000, None, "too_far_away"), a) == (None, a)
+    # Refused although the view shows the point free and the agent within reach: offer and state disagree.
+    with pytest.raises(AssertionError, match=r"target_unavailable.*shows it free.*within reach"):
+        own_seat(_step4_view(100, None, "target_unavailable"), a)
+    with pytest.raises(AssertionError, match=r"too_far_away.*shows it free.*within reach"):
+        own_seat(_step4_view(100, None, "too_far_away"), a)
+
+
+def test_step4_reads_the_reach_the_offer_discloses_and_names_a_place_with_no_free_point() -> None:
+    # #653 review: the walk-back judgement uses the world's configured reach (`requirement.within_mm`), and a taken
+    # point with no other free one fails by name.
+    a: Json = {"point": "a", "position": {"x_mm": 0, "y_mm": 0}}
+    far = _step4_view(900, None, "too_far_away")
+    assert own_seat(far, a) == (None, a)  # 900 mm is beyond posture's default 750 mm: walk back
+    far["offers"][1]["requirement"] = {"within_mm": 1000}
+    with pytest.raises(AssertionError, match=r"too_far_away.*within reach"):
+        own_seat(far, a)  # within the disclosed 1 000 mm, so the refusal contradicts the view
+    full = _step4_view(100, "a", "target_unavailable")
+    full["offers"][0] = {
+        "action_type": "sit",
+        "sit_point": "b",
+        "available": False,
+        "unavailable": {"reason": "target_unavailable"},
+    }
+    with pytest.raises(AssertionError, match=r"no other free sit point is here"):
+        own_seat(full, a)

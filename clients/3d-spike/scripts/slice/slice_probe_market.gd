@@ -96,7 +96,7 @@ func _market() -> void:
 	get_tree().create_timer(RUN_LIMIT_S).timeout.connect(func() -> void:
 		print("[FAIL] the run took longer than %d s" % RUN_LIMIT_S)
 		print("market complete: FAIL")
-		get_tree().quit(1))
+		await SliceQuit.when_drained(get_tree(), 1))
 	var link := slice.link
 	var menu := slice.offer_menu
 	if link == null or menu == null:
@@ -177,7 +177,7 @@ func _print_identity(link: SliceLink) -> void:
 					drawn = str(SliceDoors.rows[link.layout.doors[to]][2])
 				doors.append({"to": to, "text": link.door_text(to, drawn)})
 			print("DOOR_LABELS ", JSON.stringify({"place": obs.place(),
-				"here": link.display_label(obs.place()), "language": language, "doors": doors}))
+				"here": link.shown_text(obs.place()), "language": language, "doors": doors}))
 		MineWorldText.set_language(start)
 
 

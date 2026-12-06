@@ -434,6 +434,10 @@ pub(super) struct Night {
     pub(super) base: Instant,
     /// The world thread's own channel, as `WorldHost::spawn` gives it: the slices the advance posts.
     commands: (mpsc::Sender<Command>, mpsc::Receiver<Command>),
+    /// Removes `save` when the night is dropped. The **last** field, so it drops after `runtime` has closed
+    /// the save: on Windows an open SQLite file cannot be removed, and a `Drop` on `Night` itself ran while
+    /// the runtime still held it, leaving the directory in the temporary folder (`check_scratch.py`).
+    _cleanup: RemoveOnDrop,
 }
 
 /// How the night is set up.
@@ -569,6 +573,7 @@ pub(super) fn night(save: &Path, setup: Setup) -> Night {
         save: save.to_path_buf(),
         base,
         commands: (sender, receiver),
+        _cleanup: RemoveOnDrop(save.to_path_buf()),
     }
 }
 
@@ -688,9 +693,12 @@ impl Night {
     }
 }
 
-impl Drop for Night {
+/// A scratch save directory removed when this is dropped — after every field declared before it.
+pub(super) struct RemoveOnDrop(PathBuf);
+
+impl Drop for RemoveOnDrop {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.save);
+        let _ = std::fs::remove_dir_all(&self.0);
     }
 }
 

@@ -53,6 +53,9 @@ msgstr "{date}, {time}"
 msgid "hud.paused"
 msgstr "Paused"
 
+msgid "hud.closing"
+msgstr "Closing…"
+
 msgid "hud.weekday.0"
 msgstr "Mon"
 
@@ -511,6 +514,9 @@ msgstr "{label} — in the panel beside"
 
 msgid "ui.row.holding"
 msgstr "{item} × {count}"
+
+msgid "ui.row.holding.opened"
+msgstr "{item} × {count} ({left} of {of} portions left)"
 
 msgid "ui.row.shop"
 msgstr "{item}  ·  {price}  ·  {stock} left"

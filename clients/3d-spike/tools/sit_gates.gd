@@ -294,7 +294,7 @@ func _begin(clip: String) -> void:
 ## still runs (the `move` → `<set>_down` transition's `xfade_time`, `Human.SEAT_XFADE_S`; the clip's position below it,
 ## or the machine not yet in the clip) are a blend of the standing loop and the take: they go into `XFADE`, which
 ## `mwcast/sit_gates.py` judges by the standing loop's own gate rows only (operator ruling 2026-11-29; PR S34-f §5.3,
-## PIPELINE.md §15.3). Explicitly and only those frames; every other frame goes into its clip's record.
+## PIPELINE.md §15.4). Explicitly and only those frames; every other frame goes into its clip's record.
 const XFADE := "SitDown.xfade"
 
 

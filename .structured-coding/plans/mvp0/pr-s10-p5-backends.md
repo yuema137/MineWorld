@@ -1429,3 +1429,14 @@ empty `sed -i` on `/dev/null`, which the brief forbids). It touched no file: `gi
 
 - Spike run by the operator 2026-10-13; results in [`pr-s10-p6-lm-controller.md`](pr-s10-p6-lm-controller.md) §0.1
   (not re-run by any agent). The admitted triples are listed in `cognition/lm-controller/README.md`.
+
+### 13.12 Later record (2026-11-29): the output-token cap field
+
+- Bounded discovery. `gpt-5.6-luna` refused every request with HTTP 400 "Unsupported parameter: 'max_tokens' is not
+  supported with this model. Use 'max_completion_tokens' instead." (probe, 2026-11-29: six calls, about 330 tokens;
+  `max_completion_tokens` + `temperature` + `seed` + strict `json_schema` + `reasoning_effort = "none"` answered 200;
+  `reasoning_effort = "minimal"` is refused, supported values none/low/medium/high/xhigh). It may also be why
+  `gpt-5-nano` failed 40/40 in the 2026-10-13 spike. Fix: `BackendConfig.output_limit`
+  (`max_tokens` | `max_completion_tokens`, default `max_tokens`); the `openai` preset fills `max_completion_tokens`,
+  which OpenAI documents for every chat model; `kind = "anthropic"` refuses the field. Branch
+  `fix/openai-max-completion-tokens`, for cherry-pick onto `mvp0/pr-dialogue-b` (#565).

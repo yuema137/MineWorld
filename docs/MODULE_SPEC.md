@@ -160,6 +160,22 @@ entities/attributes-matraix/    an optional backend pack, not installed by defau
   it, and its contents — the verbatim import, the overlay, the licence exclusions, its masks and mapping — are
   recorded in `DEP-66`.
 
+*Note 2026-11-28 (S30-h1; `DEP-69`).* The optional pack as built:
+
+```text
+entities/attributes-matraix/    id attributes-matraix (the namespace); backend id matraix; license MIT
+  pack.yaml  LICENSE  NOTICE  CITATION.cff  README.md
+  .optional.yaml                the words it owns, the paths that may name them, its declared checks
+  .upstream/                    upstream's dimensions.json and six label packs, byte for byte (never loaded)
+  .tools/                       import.py (offline, standard library), overlay.yaml, test_import.py
+  .checks/                      fixture worlds and expected outputs of the declared checks
+  backends/matraix.yaml         generated: keeps, mapping, upstream provenance
+  attributes/<category>.yaml    generated: 42 files, 1,240 declarations
+  masks/matraix-core-100.yaml   generated: the default mask, 38 entries
+  mappings/matraix.yaml         generated: 27 views of built-ins
+  populations/matraix-{world,core-100}-priors.yaml   generated from the upstream graph (not committed)
+```
+
 ---
 
 # 3. System Pack
@@ -549,8 +565,9 @@ mineworld-kernel       System, WorldView, WorldRead, Emission, ProcessKind, owne
 mineworld-contracts    identifiers, Action, Event, Rejection, Visibility, SpatialRequirement
 mineworld-authoring    AuthoredSection, Seeding, Reference, ContentKind
 mineworld-presence     Presence, Offer, PerceptionProvider — the seam every pack offers through
-mineworld-inventory    produce, consume, transfer, transfer_in_place, can_take, capacity — published for
-                       packs that change holdings
+mineworld-inventory    produce, consume, transfer, transfer_in_place, can_take, capacity, use_portion,
+                       admit_portion, intact, Portions — published for packs that change holdings
+                       (the last four additive, `ARC-375`)
 ```
 
 A consuming build maps each name to its own source in one `[patch.crates-io]` table, in
@@ -792,7 +809,8 @@ classes of persons, and its people.
 ```yaml
 # decisions.yaml — every key optional
 models:                            # the models this file uses, each once; a model not listed runs with defaults
-  rule: {}                         # the paced rule controller, as today; no parameters
+  rule:                            # the paced rule controller; every parameter defaulted (rule's parameters below)
+    parameters: { needs: { chance_spend_permille: 0 } }   # e.g. Market Town: nothing bought by chance
   motivated:                       # DL-b's model; not installed before DL-b merges
     parameters:                    # typed by the model; unknown keys and out-of-bound values refused there
       social_need_hours: 3
@@ -1076,7 +1094,12 @@ holdings  inventory  people,  { <item key>: <count ≥ 1> }: what the person or 
                      places   A place's holdings are what was put down in it (`put-down`, `ARC-360`) and
                               are disclosed to whoever perceives the place; a person's and an
                               organization's to the holder only (`ARC-37`). Each disclosed record
-                              carries `capacity` when the holder is bounded
+                              carries `capacity` when the holder is bounded. A person's partly eaten
+                              units are inventory's `opened-units { opened: [{ item, left, of }] }`,
+                              disclosed beside `holdings` to the person alone; an opened unit is
+                              still one unit of the count and takes a hand, and only intact units
+                              are given, put down, sold or used whole (`inventory-unit-opened`,
+                              `ARC-375`)
 economy   economy    people,  One section, three carriers (`ARC-38`, `ARC-112`, `ARC-113`). Integer minor
                      organi-  units only; the world's currency is economy's configuration (below). Unknown
                      zations, keys refused, with line and column.
@@ -1246,7 +1269,8 @@ item     { nourishment: { energy_kcal: <0 … 100 000>,
                           serving: { label: <1 … 128 bytes, no control characters>,
                                      quantity: { unit: g | ml, amount: <1 … 100 000> } } } }
          the energy of one whole serving; one inventory unit is one whole serving. `label` is display text,
-         never parsed.
+         never parsed. A serving bigger than the world's `meal_kcal` is eaten by the portion (§4.2, `ARC-375`):
+         the unit is still what is bought, priced, held and stocked.
 ```
 
 The unitless and food-energy keys are exclusive in one section (`hunger` with `food_energy`, `nourishment.hunger`
@@ -1837,6 +1861,23 @@ not a load refusal).
 | `provenance` | upstream source, version, commit and file digests | `ProvenanceMismatch { file, expected, found }` (CI re-verifies) |
 | `mapping` | how the built-in ids that Systems and consumers read are provided under this backend: a `derived` view per built-in, value by value, in `mappings/` | `MissingUnderBackend { attribute, backend }`, at the reader's install |
 
+*Note 2026-11-28 (S30-h1, `ARC-126`'s note of this date; supersedes item (a)'s "`mapping` present is
+`BackendMalformed`" and "`provenance` other than `{ source: mineworld }`", kept above for the record).* The contract
+adds two fields. **`keeps: [<core id>]`** — `core` attributes a foreign backend leaves in the composed catalogue as
+MineWorld declares them, with their derivation sources (D-e-1); each must be one the backend would otherwise
+remove, and not also a mapping target (`BackendMalformed { field: keeps }`). **`mapping: <stem>`** names
+`mappings/<stem>.yaml` (`format: 1`, `backend`, `views: { <core id>: { from: <backend attribute>, values: { <source
+value>: <target value> } } }`); under that backend each view puts back the removed target with its own declaration,
+`mutability: derived` and the derivation **`map`**, computed per read and never stored or stated. Refused by name at
+load: `MappingTargetNotRemoved`, `MappingTargetOwned`, `MappingSourceUnknown`, `MappingKind` (source `category` or
+`level`; target `category`, `level` or `flag`), `MappingUncovered`, `MappingValueUnknown`, `MappingWidens` (a view is
+never wider than its source), `DuplicateAttribute`. A masked-out source leaves its view absent, and `attributes
+backends` lists each view as provided or not. **`provenance`** is `{ source: mineworld }` or the upstream shape
+`{ source, version, commit (40 hex), files: { <path>: <64-hex SHA-256> } }`, checked for shape at load; the digests,
+and `version`/`license` against `pack.yaml`, are checked by the pack's own import check (`ProvenanceMismatch`
+there), since the loader never reads `.upstream/`. A profile may not name what the world's mask leaves out, so a
+backend that ships priors ships one profile per mask.
+
 - **No backend runs code.** A backend is data, executed by the model crate's engine; a new sampling mode is a
   model-crate change, reviewed as such.
 - **The default backend** is `mineworld` (`entities/person-attributes`), with the `profile` mode and the masks
@@ -2021,6 +2062,16 @@ declarations into [`docs/reference/interaction-list.md`](reference/interaction-l
 | **consequence** | For one fact type and role selectors: its audience (narrowed within the owner's bounds), its biographical flag, and the pack's knobs. |
 | **reference list** | A section compiled into a pack: always `default` (today's behaviour), and any named list the pack ships. |
 | **region** | A place whose section entries override the world's for that place. |
+
+**The list and rules-in-use** (`ARC-379`). The list is the operational part of an Institution's rules-in-use
+([`CORE_CONCEPTS.md`](CORE_CONCEPTS.md) §9.3) for the installed actions:
+- A **role** here is a position in one interaction. It is not an **Office**, which is a slot a Person holds in an
+  Institution.
+- An entity class is a tag, fixed during play. Holding an Office is a Relation that may change.
+- A **rule** here is a permission (`permit` or `forbid`). An obligation is a **Commitment** (CORE_CONCEPTS §9.2),
+  never a rule.
+- A list's conditions are places and regions only. An entry that applies while a **Provision** is in force is not
+  part of this grammar until a decision record adds it.
 
 **Classes** (`ARC-64`). `configure/classes.yaml`, listed as `classes` in `configure:`:
 
@@ -2283,6 +2334,47 @@ refused.
   explicit error (configuration drift on `needs-interactions-configured`, else `PersistedSystemOutdated`), its
   committed contents logically unchanged; play it with the build that made it.
 
+- **Food is eaten by the portion** (*added 2026-11-29*, step FE, PR FE-d; `ARC-375`; operator ruling 1A).
+  One more parameter:
+
+  | Field | Bound | Default | Meaning and source |
+  | --- | --- | --- | --- |
+  | `meal_kcal` | 1 … 100 000; base only; food-energy only | 600 | the most food energy one eat takes. 600 is the main-meal figure of Public Health England's "400-600-600" guidance (gov.uk news story, 6 March 2018: "Aim for 400 calories at breakfast, and 600 for lunch and dinner") inside the 2 000 kcal reference day: a game default, not personal advice |
+
+  In `unitless`, `meal_kcal` is refused wherever written (`needs-model-parameter-conflict`). It is base only
+  because a kind's portions are the same for every eater; an actor class whose daily use is below `meal_kcal`
+  may meet a portion larger than its capacity, which the cap clamps (no refusal).
+
+  **The portion rule.** A food-energy kind of `K` kcal is eaten in `n = max(1, ⌈K/M⌉)` equal portions, `M` the
+  world's `meal_kcal` (`n = 1` for `K ≤ M`, for `K = 0`, in a unitless world and in a world without `needs`).
+  `n` is computed by `needs`, never authored, and is a property of the kind. Portions are numbered `j = 1 … n`
+  in the order eaten; portion `j` is `k_j = ⌊K·j/n⌋ − ⌊K·(j−1)/n⌋` kcal (in `u64`), so every `k_j ≤ ⌈K/n⌉ ≤ M`
+  and the portions of one unit add up to exactly `K`. With `M = 600`, a 1 508 kcal loaf is 3 portions of 502,
+  503 and 503 kcal. One `eat`/`drink` of a kind with `n = 1` is the whole-unit consumption above, unchanged
+  (`items-consumed`); for `n ≥ 2` it uses one portion of the eater's opened unit of the kind, opening an intact
+  one first, and states inventory's `portion-used { holder, item, of: n, left }` instead — one fact per eat,
+  never both. The fold is `N' = min(C·86 400, N(t) + k_j·86 400)` with `j = of − left`. A `portion-used`
+  whose `of` is not the kind's `n` is refused by `needs` (`needs-portion-count-differs`), a bug guard: `M` and
+  every `K` are genesis facts, so `n` never changes for a save's life and an opened unit can always be eaten
+  to the end. The motivation score stays that of the whole kind.
+
+  **The meal (`consumption` v3, `action-duration` D-AD-2).** Every accepted `eat` or `drink` — whichever of
+  `items-consumed` or `portion-used` it states — also starts the eater's `meal` Process (owned by `consumption`,
+  one per eater, participants `[eater]`) when they are not at one, ending at the act's instant plus
+  `MEAL_LENGTH` (1 200 s) for food or `DRINK_LENGTH` (600 s) for a drink. A further act during it appends its
+  item to the meal and moves the end to its instant plus its length when that is later; a shorter act never
+  pulls the end in. At the end `consumption` states `meal-ended { person, items, started }`, caused by the
+  Process, `Visibility::Participants` with the eater as sole participant, not biographical: `items` is the item
+  of every act in order (a portion contributes its kind once per bite), `started` the first act's instant. Both
+  lengths are compiled defaults, not section parameters. Effects stay at each act's instant; nothing about a
+  meal is disclosed to others (`ARC-173`); no action is refused because of a meal.
+
+  **The record is schema 3**: each `kinds[]` and `nourishment[]` entry adds `portions` (an integer ≥ 2) only
+  when the kind is eaten in two or more, so a reader says "a loaf feeds 3 meals" without computing it. Schema 3
+  is schema 2 plus that field; readers accept 1, 2 and 3. `NeedsSystem` is version 3; the configured fact and
+  `needs-interactions` are schema 3; `Needs` is schema 3 with its stored shape unchanged, because a disclosed
+  record is labelled with its component's schema. Saves from earlier builds are refused as above.
+
 ```yaml
 # configure/needs.yaml — a world without the sleep pack, where tiredness only rises
 parameters:
@@ -2475,8 +2567,12 @@ property, and it never changes who a Person is (INV-1).
   it joins each seat that `mineworld decisions --json` assigns to `lm`, and it is the only process that
   holds such a seat while it runs. Its social choices (what to say, to whom, which offered affordance to
   attempt) come from a language model through the P5 gateway; a model's text is a proposal that the
-  controller validates, and a request is built only through `mineworld_sdk.offers`. It never chooses
-  movement. When it cannot decide (a failed consult, an exhausted retry layer, a breached bound, an open
+  controller validates, and a request is built only through `mineworld_sdk.offers`. It chooses movement
+  only as a place to go (the `go` choice, `pr-le-leave-early.md`): an accepted `walk-to` is then walked by
+  the SDK's pacer (`mineworld_sdk.pacer`), one offered `walk-step` per wall second, under the seat's one
+  submit lock; it never chooses a position or a stride. A launcher may run it as its supervised child
+  ([`cognition-supervised.md`](cognition-supervised.md); `tools/launch/LAUNCHER.md` §10;
+  `ARC-372`). When it cannot decide (a failed consult, an exhausted retry layer, a breached bound, an open
   breaker), it gives the seat back with `leave`, and the server's fallback model for that seat drives it
   (`took_over: "hosted"`). The hand-back is host state: no fact is written and no world state changes.
   Retry layers (transport, content, semantic), the per-seat circuit breaker, the consult deadline and the
@@ -2562,6 +2658,7 @@ needs:
   exhausted_from: 1000          # tiredness at which bed is chosen at any hour; ≥ tired_from, ≤ 1 000
   night: { from: "22:00", until: "06:00" }   # may wrap midnight; from ≠ until
   bedtime_spread_minutes: 60    # 0 … 240: each person's night starts mix(seed, person) mod (spread + 1) later
+  wake_spread_minutes: 0        # 0 … 240: a night-end sleep runs mix'(seed, person) mod (spread + 1) past night.until
   wake_for_commute: true        # sleep no longer than the departure for a punctual next part allows
   sleep_until: night-end        # night-end (to the next end of the night) or rested
   fetch_food: true              # hungry with nothing nourishing held: go for food
@@ -2577,7 +2674,10 @@ D-Nc2-4 and D-Nc2-5. The precedence is: asleep (`wake` when the commute is due w
 nothing) → a due commute → eat → an invitation, a reply → the boss policy → at bedtime within
 `bed_clear_of_doors_mm` of a doorway, a walk to one's own seeded floor spot clear of every doorway → bed →
 fetch food, unless waiting at a punctual part's place for it to begin → the agenda → the rest. Bed is `sleep { for }` where the world offers `sleep`, `for = max(shortest, min(longest, L, minutes
-until the commute's leave-by))`, where `L` is the minutes to the next `night.until` (`night-end`) or
+until the commute's leave-by))`, where `L` is the minutes to the next `night.until` plus the person's wake
+offset (`night-end`; the offset is the bedtime offset's seeded mix under its own tag, modulo
+`wake_spread_minutes + 1`, operator ruling 2026-11-30, BLS ATUS Table A-3 2023: 66.6 % asleep at 06:00,
+42.9 % at 07:00, 23.8 % at 08:00) or
 `⌈tiredness × 60 ÷ rest_per_hour⌉` (`rested`), with the bounds from `sleep-terms` and `rest_per_hour` from
 the `needs` record. Fetch food applies at hunger ≥ `fetch_from` when the `needs` record lists nothing held
 that nourishes (S35 N-h, `ARC-360`; `cognition/rule-controller/src/fetch.rs`), in order: an available

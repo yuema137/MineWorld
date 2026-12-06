@@ -26,8 +26,10 @@
         this OS's named skips (SKIPS below), through `ci_repeat.py` once so that a failing test is named in
         artifacts/nightly/clients-tests.txt; the skips and their reasons go to artifacts/nightly/notes.txt.
         Where a connected 3D test runs, one unjudged launch of the 3D slice first warms its caches (ARC-149).
-    python3 scripts/ci_godot.py tests --shard K/N
+    python3 scripts/ci_godot.py tests [--impact] --shard K/N
         The same, over shard K of N of the test targets, partitioned by GODOT_WEIGHTS (ARC-110's rule).
+        `--impact` (a pull request's `impact-godot` job) leaves out IMPACT_OWN_JOB's targets, which run in
+        their own job as in a full run (`client_far_field` in ci.yml's `farfield`).
     python3 scripts/ci_godot.py coverage
         Lists the ignored Godot tests (`cargo test … -- --ignored --list`) and fails if none is found, if
         a skip below names a test that does not exist, or if a test is skipped on every OS (QC-5).
@@ -100,6 +102,8 @@ GODOT_TESTS = ["client_2d", "client_2d_interact", "client_2d_interact_stub", "cl
                "needs_rows_parity",
                # S14 16f-b (ARC-52): the one span function that cuts every wall built from disclosure
                "client_3d_spans",
+               # #609 (#657 review): a player's close of the 3D client always closes, headless
+               "client_3d_close",
                # S30-f (AC-f-1): the 2D glance, inspect list and own sheet equal the hand-written oracle
                "client_2d_attributes",
                # S29-e (AC-e-1): the shared station fixture rules, headless
@@ -121,6 +125,11 @@ GODOT_TESTS = ["client_2d", "client_2d_interact", "client_2d_interact_stub", "cl
                # S14 16e (ARC-347): Demo B — AC-13 and AC-15 with the real 2D and 3D clients, and "one
                # world, two views" (the 3D runs take the ARC-291 low-cost flags like every slice launch)
                "ac13_clients", "ac15_clients", "shown_parity"]
+# Godot test targets that a pull request's impact run gives their own job, never an `impact-godot` shard
+# (`tests --impact`), as a full run does: `client_far_field`'s 3D renders take about 63 min on lavapipe
+# (#657's proof run 46555274059: 3 756 s), so in a 60-minute impact shard they ran out the clock
+# (#668, run 47596392479, job 145914412559), while ci.yml's `farfield` job (90 min) runs them.
+IMPACT_OWN_JOB: dict[str, str] = {"client_far_field": "farfield"}
 # Seconds per Godot test target, for `tests --shard K/N` (ARC-110's rule, ci_shard.partition): the wall time
 # between cargo's `Running` lines on macos-26 in nightly 40412844680 (2026-10-26). Linux matched macOS within
 # 3 % per target on the night both ran whole (39676698282, 2026-10-21), so one table serves both. ac13_clients
@@ -422,11 +431,13 @@ def godot_tests_command(*libtest: str, targets: list[str] | None = None) -> list
     return [*command, "--", "--ignored", *libtest]
 
 
-def shard_targets(text: str) -> tuple[list[str], str]:
+def shard_targets(text: str, impact: bool = False) -> tuple[list[str], str]:
     """The Godot test targets of shard K/N (or K,L/N), partitioned by GODOT_WEIGHTS with ci_shard's
-    longest-processing-time rule, and a one-line account of the whole partition for the log."""
+    longest-processing-time rule, and a one-line account of the whole partition for the log. `impact`
+    leaves out IMPACT_OWN_JOB's targets, which an impact run gives their own job."""
     indices, count = ci_shard.parse_shard(text)
-    shards = ci_shard.partition(GODOT_TESTS, count, GODOT_WEIGHTS)
+    listed = [t for t in GODOT_TESTS if not (impact and t in IMPACT_OWN_JOB)]
+    shards = ci_shard.partition(listed, count, GODOT_WEIGHTS)
     loads = [sum(GODOT_WEIGHTS.get(t, ci_shard.DEFAULT_WEIGHT) for t in shard) for shard in shards]
     account = ", ".join(f"{n}/{count}: {len(shard)} targets ~{load} s"
                         for n, (shard, load) in enumerate(zip(shards, loads), 1))
@@ -472,12 +483,13 @@ def warm_3d_client(system: str, skips: dict[str, str]) -> None:
         out.write(note + "\n")
 
 
-def run_tests(system: str, shard: str | None = None) -> int:
+def run_tests(system: str, shard: str | None = None, impact: bool = False) -> int:
     skips = skips_on(system)
     targets = None
     if shard is not None:
-        targets, account = shard_targets(shard)
-        print(f"[godot] shard {shard} of the Godot tests: {' '.join(targets)} (partition: {account})", flush=True)
+        targets, account = shard_targets(shard, impact)
+        own = f"; in their own job: {', '.join(f'{t} ({j})' for t, j in IMPACT_OWN_JOB.items())}" if impact else ""
+        print(f"[godot] shard {shard} of the Godot tests: {' '.join(targets)} (partition: {account}){own}", flush=True)
     warm_3d_client(system, skips)
     command = godot_tests_command("--test-threads=1", "--exact",
                                   *[part for name in sorted(skips) for part in ("--skip", name)],
@@ -589,6 +601,18 @@ def self_test() -> int:
         ("the two Linux shards hold every Godot target exactly once",
          sorted(shard_targets("1/2")[0] + shard_targets("2/2")[0]) == sorted(GODOT_TESTS)),
         ("shards 1,2/2 together are the whole list", shard_targets("1,2/2")[0] == sorted(GODOT_TESTS)),
+        # #668: an impact run gives client_far_field its own job, as a full run does; every other target is in
+        # exactly one impact shard, and only impact runs leave it out.
+        ("impact shards are the whole list but the targets with their own job",
+         sorted(t for k in (1, 2, 3) for t in shard_targets(f"{k}/3", impact=True)[0])
+         == sorted(t for t in GODOT_TESTS if t not in IMPACT_OWN_JOB)),
+        ("client_far_field is in no impact shard and in a full partition",
+         all("client_far_field" not in shard_targets(f"{k}/3", impact=True)[0] for k in (1, 2, 3))
+         and any("client_far_field" in shard_targets(f"{k}/3")[0] for k in (1, 2, 3))),
+        ("every target with its own job is a Godot test target named for a ci.yml job",
+         set(IMPACT_OWN_JOB) <= set(GODOT_TESTS)
+         and all(f"\n  {job}:\n" in (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+                 for job in IMPACT_OWN_JOB.values())),
         ("the heaviest target, client_settings, opens shard 1 and client_far_field shard 2",
          "client_settings" in shard_targets("1/2")[0] and "client_far_field" in shard_targets("2/2")[0]),
     ]
@@ -616,13 +640,15 @@ def main(arguments: list[str]) -> int:
             return templates(platform.system())
         if arguments == ["tests"]:
             return run_tests(platform.system())
-        if len(arguments) == 3 and arguments[:2] == ["tests", "--shard"]:
+        impact = arguments[1:2] == ["--impact"]
+        rest = [arguments[0], *arguments[2:]] if impact else arguments
+        if len(rest) == 3 and rest[:2] == ["tests", "--shard"]:
             try:
-                ci_shard.parse_shard(arguments[2])
+                ci_shard.parse_shard(rest[2])
             except ValueError as error:
                 print(f"ci_godot.py: {error}", file=sys.stderr)
                 return 2
-            return run_tests(platform.system(), arguments[2])
+            return run_tests(platform.system(), rest[2], impact)
         if arguments[:1] == ["slice"] and len(arguments) > 1:
             flags, limit = arguments[1:], SLICE_LIMIT
             if flags[0] == "--limit" and len(flags) > 2:

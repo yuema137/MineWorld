@@ -7,7 +7,7 @@ Both files were written by the `mineworld` binary built from `origin/main @ bdb8
 | File | sha256 | What |
 | --- | --- | --- |
 | `world.sqlite` | `7c0ef090d23f736c1bdfa872a2eae4af89f8c1f74bd685c3d642dcd02fe11140` (999 424 bytes) | A genesis-only Market Town save (220 facts): its `sleep-interactions-configured` fact and its `sleep` v1 composition are the earlier build's own bytes. N2-I14: the N2 binary refuses it by name as configuration drift |
-| `run-seed-7-days-2.txt` | `d9e49fd26c3ae12c5ecb9e00e2c657177dd2550480b96c478d9856390273cfed` | `mineworld run worlds/market-town --headless --seed 7 --days 2`'s summary without its first line (the save path), its `history` line (a fingerprint of every fact, which the changed configuration fact moves) and its `wall` line. N2-I1b: the N2 binary prints the same lines |
+| `run-seed-7-days-2.txt` | `3a60fb22a7f4977ad68eb49940b6f541da0090cafe4b555f207bdf85e6eaf8a9` | `mineworld run worlds/market-town --headless --seed 7 --days 2`'s summary without its first line (the save path), its `history` line (a fingerprint of every fact, which the changed configuration fact moves) and its `wall` line. N2-I1b: the N2 binary prints the same lines |
 
 How `world.sqlite` was made:
 
@@ -24,3 +24,42 @@ removed. `world.sqlite` is still the `bdb83457` save: a save from before #564 an
 N2-I14, and the N2 binary still refuses it by the drift on `sleep`.
 
 **Hand edits: none.** A re-recording is a reviewed change: update the hashes and say why.
+
+**Re-recorded 2026-11-30 (`fix/n2-followups`, base `origin/main @ 73730c9d`).** #551 (residents sit), #605
+(bodies v10) and #639 (the rest band leaves activity members alone) moved every resident's day after the 2026-11-28
+recording, so the golden failed (day 1 revision 3395 / facts 4775 recorded, 3625 / 5074 printed). Since no binary
+without `sleep-until` exists on main any more, the base is now **this commit's own build with the `sleep-until` offer
+withheld** (a local, uncommitted build), then `mineworld run worlds/market-town --headless --seed 7 --days 2 --save
+<dir>`, its stdout with the three lines named above removed. The withholding patch, verbatim — the one line, the last
+of `offered()` in `systems/sleep/src/offer.rs` (line 109 at `73730c9d`):
+
+```diff
+-    vec![sleep, until]
++    { let _ = until; vec![sleep] }
+```
+
+The same run of the unmodified build printed the identical 85 compared lines (N2-I1b holds on `73730c9d`: offering
+`sleep-until` changes no decision); its sha256 was `b828f37d…`, superseded by the re-recording below.
+
+**Re-recorded 2026-12-01 (`fix/wake-spread-goldens`, base `origin/main @ 4dd0fdd9`).** #656 (operator ruling 2026-11-30:
+Market Town's residents wake at seeded times across 06:00–09:00, `needs.wake_spread_minutes: 180` in its
+`decisions.yaml`) moved every resident's day, so the golden failed (day 1 revision 3625 / facts 5074 recorded,
+3355 / 4709 printed); #656 was merged with this red, by mistake. Re-recorded by the same withheld-offer method on
+this commit: a local, uncommitted build with `offered()` returning `vec![sleep]`, then `mineworld run
+worlds/market-town --headless --seed 7 --days 2 --save <dir>`, its stdout with the three lines named above
+removed. The unmodified build printed the identical 84 compared lines (N2-I1b holds on `4dd0fdd9`: offering
+`sleep-until` changes no decision); its sha256 is the one in the table. One line fewer than before: the run no
+longer has a rejected `walk-to`.
+
+**Re-recorded 2026-12-01 for FE-b (#597, on FE-d #620 and main `da197e76`, head `2bd31e69`).** FE-b's real-food content and FE-d's
+portions move every Market Town resident's day. Same withheld-offer method on this commit: a local, uncommitted build
+with `offered()` returning `vec![sleep]`, then the same 2-day seed-7 run with the three lines removed. The unmodified
+build printed the identical 86 compared lines (N2-I1b holds on FE-b); its sha256 is the one in the table.
+
+**Re-recorded 2026-12-05 for AD-b (`mvp0/pr-ad-b-meal`, on main `963f0ae5`, head `2c32ba15`).** A meal is now a `meal`
+Process (`action-duration` D-AD-2, consumption v3): each meal states `meal-ended` at its end, a new advance row, so the
+day lines move (revision / facts: day 1 2646 / 3814 → 2661 / 3842, day 2 5255 / 7298 → 5301 / 7365) and one line is added,
+`facts meal-ended 67`; the 67 extra facts are exactly the meal ends, and every other compared line is unchanged, so no
+decision moved. Same withheld-offer method on this commit: a local, uncommitted build (separate target directory)
+with `offered()` returning `vec![sleep]`, then the same 2-day seed-7 run with the three lines removed. The unmodified
+build printed the identical 87 compared lines (N2-I1b holds on AD-b); its sha256 is the one in the table.

@@ -1281,6 +1281,10 @@ the `cast_albedo` role and the town body's `albedo` role, so a character added l
 setting. Measured `3d.pck` 236.4 MB on macOS universal, Linux x86_64 and Windows x86_64 (hard 250). Archives:
 344.6 / 312.1 / 322.2 MB (hard 400). The numbers are in `DEP-162`.
 
+**Amended (operator ruling 2026-11-29, dated note in `DEP-162`):** the protagonist's base colour ships at 2048²
+(`protagonist_albedo`, chosen by her `role` in the client's index); every other character keeps 1024². +2.81 MB in
+the pack, inside the 250 MB hard limit.
+
 **Repository growth.** An accepted character commits ≈ 10 MB once (texture stored once, A-7 fixed); 21
 characters ≈ 210 MB of history, against `.git`'s 654 MB today (A-27). Rejected runs never enter the
 repository. **Ruled (Q-S26-10):** accepted characters only, the texture stored once, no Git LFS.
@@ -1454,6 +1458,48 @@ small new PRs, each mergeable on its own.
   tested (`tests/test_pose_sheet.py`). A later PR adds a CI test of the Godot checks (a headless run on a
   committed fixture character, or the checks moved into tested Python) and splits the script by concern
   (scene set-up, posing, capture, checks). Owner: the S26 lane, before S26-d's batches rely on the sheet.
+- **F-S26-12** (2026-11-30, PR #652; follow-up candidate, not done in #652) **Knuckle crease on a flexed hand.**
+  With the measured relaxed hand (`clients/3d-spike/scripts/hand_pose.gd`), the protagonist's gripping index and
+  middle knuckles still crease (pose sheet `P-9_hand-left`). Cause, measured on `meshy_d.glb`: palm skin is
+  weighted to the proximal finger bones. Vertices with weight > 0.5 on `LeftHandIndex1` reach 24.3 mm palm-side of
+  the knuckle, Middle 19.0 mm, Pinky 17.7 mm. The mean weight on palm skin within 5 cm of a knuckle is 0.04–0.25. Add
+  that to a low-poly finger (19–144 dominant vertices per segment) and the palm folds with the finger. **Tool route:**
+  re-derive the hand weights automatically in pipeline stage 8b (`blender/weights_fingers.py`): Blender's bone heat
+  (Armature Deform, automatic weights) restricted to the hand vertex group, or the voxel heat diffuse skinning add-on
+  where heat fails on non-manifold Meshy hands. Then re-export every body (stored once, PIPELINE.md §9) and re-run
+  `cast.py ground --write` and `walk-sheets --write`. Never paint weights by hand. Acceptance: no fold on
+  `P-9_hand-left` or `P-9_hand-right` for every body of the default pack, and G-9w unchanged.
+
+- **F-S26-13** (2026-12-01, the neck lane; operator report 2026-11-30 "a man in orange clothes has a neck that's
+  too long") **Godot's rest fixer lifts and tips back any neck the fit tilted past CharMorph's.** Wes Calloway's
+  Neck -> Head bone was fitted 39.2 deg forward (the midspan step moved the head joint alone; his spine joints sit in
+  the backpack's depth). `fix_silhouette` (threshold 15 deg, every cast import) re-rests it vertical, and the
+  `Stand` clip left his head 18-22 deg chin up and 16-20 mm higher over the shoulders than authored. Fixed at the
+  fit (`blender/fit_bind.py`: the neck keeps CharMorph's direction, and the neck and head move as one piece), Wes
+  re-fitted (only the Neck joint moved, 35.6 mm; mesh and texture identical), and gated (CC-13, PIPELINE.md §15.3:
+  ANSUR II D20 standing neck link, and the scene's neck tilt against CharMorph's). The other 20 bodies were fitted
+  before the fix: tilts 17.3-29.3 deg, heads -4.6..+11.1 deg from their authored pitch in the Stand loop. Each is
+  recorded as a finding in `neck_reference.json`; re-fitting them is a follow-up batch for the operator to schedule
+  (each re-fit also refreshes its 2D walk sheet). The same measurement shows the rest fixer re-rests both shoulders
+  16-23 deg on most bodies (the shoulder lane's cause of the seated shrug).
+- **F-S26-14** (2026-12-01, the neck lane; validated 2026-12-05; **ruled 2026-12-05**) **The neck estimator's
+  cervicale anchor reads men's necks long.** Eight bodies' standing neck links (the first CC-13a, PIPELINE.md §15.3)
+  sat above ANSUR II D20's +2 SD because their bind link, measured by the same estimator, already did. Four men read
+  on the mesh itself (PIPELINE.md §15.3 Validation: Dev, Felix and Bruno among the eight, Finn as a control) have
+  necks of 75–90 mm, not long: the cervicale carried from the A-posed shoulder picks lands 16–77 mm below the neck's
+  base, the tragion 6–14 mm high. The other five (Bob, Elin, Hugo, Ivan, Otto) were not read and are not attributed.
+  Scaling the rise by stature does not help (it is scaled already). **Operator ruling 2026-12-05 ("同意你的推荐",
+  option 2):** CC-13a gates only the runtime change, the standing link minus the bind link, within 1 SD of D20
+  scaled by stature; the absolute band stays in each neck block as information, estimator-limited, never a gate.
+  Wes Calloway before the neck fix moves +36.9..+41.0 mm against a 13.5 mm bound and fails; every current body
+  passes, the three fitted before the fix (Felix, Greta, Nils) as recorded findings that their re-fit clears. The
+  eight absolute-band findings are removed. CI re-reads CC-13b's tilt on the real LFS bytes of the bodies a change
+  reaches (`scripts/ci_cast_lfs.py`).
+- **F-S26-15** (2026-11-30, PR #652; the operator chose option A the same day) **The relaxed standing hand waits for
+  arm clearance.** Neff & Seidel's hanging hand keyed into `Stand` moved G-9w `arms.stand.hand_mm` by −6.1 to +5.1 mm.
+  Eleven bodies went deeper than their accepted findings, and accepted findings may not grow (no-interpenetration
+  rule). So #652 ships only the grip's finger axis. The cause is the arm pose: 33–96 mm hand-in-thigh on `main`.
+  Design: [`pr-s26ac-arm-clearance.md`](pr-s26ac-arm-clearance.md) (DESIGN FROZEN 2026-12-05). F-S26-12 (#652) is the knuckle crease.
 
 ## 15. Records and edits (ids assigned 2026-10-14; all ten used)
 

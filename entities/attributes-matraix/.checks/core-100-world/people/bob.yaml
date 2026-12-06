@@ -1,0 +1,5 @@
+name: Bob
+location: { place: cafe }
+attributes:
+  core.birth: -1072915200
+  lstyle_smoking: regular

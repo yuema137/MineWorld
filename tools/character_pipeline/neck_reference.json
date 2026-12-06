@@ -1,0 +1,206 @@
+{
+  "format": 1,
+  "about": "The neck-link reference of mwcast/neck.py and scripts/check_cast.py CC-13 (PIPELINE.md §15.3). Means and SDs in mm, from C. C. Gordon et al., '2012 Anthropometric Survey of U.S. Army Personnel: Methods and Summary Statistics', NATICK/TR-15/007 (2014), summary tables read from https://tools.openlab.psu.edu/publicData/ANSURII-TR15-007.pdf on 2026-11-30: (75) Stature, (22) Cervicale Height, (2) Acromial Height, derived (D16) Eye Height, (D31) Tragion Height and (D20) Neck Link, the vertical distance from the cervicale to the tragion (STATURE minus TRAGION-TOP OF HEAD minus CERVICALE HEIGHT). Females n = 1986, males n = 4082.",
+  "runtime_gate_sd": 1,
+  "runtime_gate_why": "Operator ruling 2026-12-05 (option 2 of step-26 F-S26-14): CC-13a gates only the runtime change, the standing neck link minus the bind (authored) link, within 1 SD of D20 scaled by stature over the mean stature of the sex. Both links come from the same estimator, so the bias of its cervicale anchor (PIPELINE.md §15.3, Validation) cancels. One SD is the person-to-person spread of D20: a runtime that moves a neck by more makes the body read as someone else's neck. Wes Calloway before the neck fix moved +36.9..+41.0 mm against a 13.5 mm bound (the first, shoulder-joint estimator understated it as +15.3..+20.0 mm: his shoulders rose).",
+  "band_sd": 2,
+  "band_why": "Informational only, estimator-limited (operator ruling 2026-12-05): the standing link's ratio to stature against D20's mean +/- 2 SD is recorded in each neck block (band_ratio) and never gated. The estimator's cervicale anchor reads men's links 16-77 mm long on the bodies read (PIPELINE.md §15.3, Validation).",
+  "ansur2": {
+    "female": {
+      "stature_mm": 1628.5,
+      "eye_height_mm": 1519.5,
+      "tragion_height_mm": 1502.0,
+      "cervicale_height_mm": 1395.7,
+      "acromial_height_mm": 1335.1,
+      "neck_link_mm": 106.3,
+      "neck_link_sd_mm": 11.8
+    },
+    "male": {
+      "stature_mm": 1756.2,
+      "eye_height_mm": 1642.4,
+      "tragion_height_mm": 1625.1,
+      "cervicale_height_mm": 1517.3,
+      "acromial_height_mm": 1440.7,
+      "neck_link_mm": 107.8,
+      "neck_link_sd_mm": 12.7
+    }
+  },
+  "sex_without_brief": {
+    "vera-lindgren": {
+      "sex": "female",
+      "source": "presentation/mineworld-default/3D/CHARACTER_IDENTITY.md (the protagonist, she); no brief.yaml (reference body)"
+    }
+  },
+  "findings": {
+    "alice-moreau": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 25.9,
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
+        "why": "fitted before the neck fix: Neck -> Head 25.9 deg against CharMorph's 20.7; in the Stand loop the head stands 5.8..10.1 deg from its authored pitch (+ chin up)"
+      }
+    ],
+    "bob-achterberg": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 19.0,
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
+        "why": "fitted before the neck fix: Neck -> Head 19.0 deg against CharMorph's 20.7; in the Stand loop the head stands -2.4..1.7 deg from its authored pitch (+ chin up)"
+      }
+    ],
+    "bruno-lindqvist": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 19.6,
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
+        "why": "fitted before the neck fix: Neck -> Head 19.6 deg against CharMorph's 20.7; in the Stand loop the head stands -2.2..2.0 deg from its authored pitch (+ chin up)"
+      }
+    ],
+    "carol-mensah": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 22.8,
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
+        "why": "fitted before the neck fix: Neck -> Head 22.8 deg against CharMorph's 20.7; in the Stand loop the head stands 0.1..4.4 deg from its authored pitch (+ chin up)"
+      }
+    ],
+    "celia-okafor": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 23.9,
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
+        "why": "fitted before the neck fix: Neck -> Head 23.9 deg against CharMorph's 20.7; in the Stand loop the head stands 0.5..4.8 deg from its authored pitch (+ chin up)"
+      }
+    ],
+    "dario-russo": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 22.2,
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
+        "why": "fitted before the neck fix: Neck -> Head 22.2 deg against CharMorph's 20.7; in the Stand loop the head stands 0.4..4.5 deg from its authored pitch (+ chin up)"
+      }
+    ],
+    "dev-raman": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 22.8,
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
+        "why": "fitted before the neck fix: Neck -> Head 22.8 deg against CharMorph's 20.7; in the Stand loop the head stands 2.0..6.1 deg from its authored pitch (+ chin up)"
+      }
+    ],
+    "elin-berg": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 26.1,
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
+        "why": "fitted before the neck fix: Neck -> Head 26.1 deg against CharMorph's 20.7; in the Stand loop the head stands 4.4..8.4 deg from its authored pitch (+ chin up)"
+      }
+    ],
+    "erin-walsh": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 24.8,
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
+        "why": "fitted before the neck fix: Neck -> Head 24.8 deg against CharMorph's 20.7; in the Stand loop the head stands 1.2..5.5 deg from its authored pitch (+ chin up)"
+      }
+    ],
+    "felix-okafor": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 17.3,
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
+        "why": "fitted before the neck fix: Neck -> Head 17.3 deg against CharMorph's 20.7; in the Stand loop the head stands -4.6..-0.6 deg from its authored pitch (+ chin up)"
+      },
+      {
+        "reading": "neck.stand_change_mm",
+        "value": -16.6,
+        "lane": "cast re-fit through fit_bind.py (fix/cast-neck-refit-19b, after #608)",
+        "why": "fitted before the neck fix (Neck -> Head off CharMorph's 20.7 deg, see neck.tilt_deg): the standing link moves -16.6..-12.5 mm from the authored one; the re-fitted body moves -11.9..-8.4 mm (scratch probe 2026-12-05) and passes"
+      }
+    ],
+    "finn-halvorsen": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 29.3,
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
+        "why": "fitted before the neck fix: Neck -> Head 29.3 deg against CharMorph's 20.7; in the Stand loop the head stands 6.7..10.8 deg from its authored pitch (+ chin up)"
+      }
+    ],
+    "grace-liu": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 27.3,
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
+        "why": "fitted before the neck fix: Neck -> Head 27.3 deg against CharMorph's 20.7; in the Stand loop the head stands 5.9..10.0 deg from its authored pitch (+ chin up)"
+      }
+    ],
+    "greta-novak": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 27.3,
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
+        "why": "fitted before the neck fix: Neck -> Head 27.3 deg against CharMorph's 20.7; in the Stand loop the head stands 7.1..11.1 deg from its authored pitch (+ chin up)"
+      },
+      {
+        "reading": "neck.stand_change_mm",
+        "value": 17.5,
+        "lane": "cast re-fit through fit_bind.py (fix/cast-neck-refit-19b, after #608)",
+        "why": "fitted before the neck fix (Neck -> Head off CharMorph's 20.7 deg, see neck.tilt_deg): the standing link moves +10.4..+17.5 mm from the authored one; the re-fitted body moves -5.5..+2.9 mm (scratch probe 2026-12-05) and passes"
+      }
+    ],
+    "hana-sato": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 24.3,
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
+        "why": "fitted before the neck fix: Neck -> Head 24.3 deg against CharMorph's 20.7; in the Stand loop the head stands 2.9..7.2 deg from its authored pitch (+ chin up)"
+      }
+    ],
+    "hugo-marchetti": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 23.4,
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
+        "why": "fitted before the neck fix: Neck -> Head 23.4 deg against CharMorph's 20.7; in the Stand loop the head stands 2.0..6.1 deg from its authored pitch (+ chin up)"
+      }
+    ],
+    "ines-duarte": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 27.6,
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
+        "why": "fitted before the neck fix: Neck -> Head 27.6 deg against CharMorph's 20.7; in the Stand loop the head stands 6.9..11.1 deg from its authored pitch (+ chin up)"
+      }
+    ],
+    "ivan-petrov": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 25.7,
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
+        "why": "fitted before the neck fix: Neck -> Head 25.7 deg against CharMorph's 20.7; in the Stand loop the head stands 5.0..9.2 deg from its authored pitch (+ chin up)"
+      }
+    ],
+    "nils-aaltonen": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 23.8,
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
+        "why": "fitted before the neck fix: Neck -> Head 23.8 deg against CharMorph's 20.7; in the Stand loop the head stands 1.4..5.7 deg from its authored pitch (+ chin up)"
+      },
+      {
+        "reading": "neck.stand_change_mm",
+        "value": 16.0,
+        "lane": "cast re-fit through fit_bind.py (fix/cast-neck-refit-19b, after #608)",
+        "why": "fitted before the neck fix (Neck -> Head off CharMorph's 20.7 deg, see neck.tilt_deg): the standing link moves +5.6..+16.0 mm from the authored one; the re-fitted body moves -4.6..+6.6 mm (scratch probe 2026-12-05) and passes"
+      }
+    ],
+    "otto-brandt": [
+      {
+        "reading": "neck.tilt_deg",
+        "value": 22.5,
+        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
+        "why": "fitted before the neck fix: Neck -> Head 22.5 deg against CharMorph's 20.7; in the Stand loop the head stands 2.3..6.6 deg from its authored pitch (+ chin up)"
+      }
+    ]
+  }
+}

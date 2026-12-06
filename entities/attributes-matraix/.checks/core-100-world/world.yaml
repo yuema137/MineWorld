@@ -1,0 +1,22 @@
+# AC-h1-2, AC-h1-4, AC-h1-5 (the S30-h design §8): the S30-e backends fixture world under this pack's backend and
+# default mask, people generated from the pack's priors over that mask (D-h1-4). Read with --packs entities by the
+# pack's declared checks (.optional.yaml); its variant under the built-in backend is ../mineworld-variant.
+world:
+  id: core-100-world
+  name: Core 100 World
+  version: 0.1.0
+  license: MIT
+mineworld: "^0.1"
+requires:
+  person-attributes: "^1"
+  attributes-matraix: "^1"
+systems:
+  - presence
+  - naming
+  - attributes
+configure:
+  - attributes
+places:
+  - cafe
+population: [alice, bob]
+seats: [alice, bob]

@@ -1,4 +1,4 @@
-"""The S26 pose sheet driver (step-26 §6.4, P-1…P-8; PIPELINE.md §13).
+"""The S26 pose sheet driver (step-26 §6.4, P-1…P-9; PIPELINE.md §13).
 
 Builds a scratch Godot project that copies the 3D client's body code, clips, the protagonist (the quality-tier
 control) and the café's chair and table, imports the subject there (never in `clients/3d-spike`), runs
@@ -31,6 +31,7 @@ VERA = "res://assets/characters/meshy_d/meshy_d.glb"
 COPIED = (
     "scripts/human.gd",
     "scripts/posture.gd",
+    "scripts/hand_pose.gd",  # posture.gd's strap grip: the measured relaxed hand (HandPose.REST)
     "scripts/skin_arrays.gd",  # ground_contact.gd's skin read-back (class SkinArrays)
     "scripts/mats.gd",  # human.gd's shader loader (class Mats) since main's 2026-10-18 anisotropy change
     "scripts/ground_contact.gd",

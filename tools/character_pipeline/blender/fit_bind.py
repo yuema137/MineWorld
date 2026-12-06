@@ -213,30 +213,74 @@ hy = new_head["Hips"].y
 for n in ("Spine", "Spine1", "Spine2", "Neck", "Head", "LeftShoulder", "RightShoulder"):
     new_head[n].y = hy + (cm[n][0].y - cm["Hips"][0].y)
 head_tail.y = hy + (cm["Head"][1].y - cm["Hips"][0].y)
+# The Neck -> Head bone keeps CharMorph's direction, not its depth offset: the landmark map stretches the neck's
+# height per body (CharMorph 82 mm; the cast 55-100 mm), and a fixed 31 mm offset over a shorter neck tilts the bone
+# further forward. Godot's rest fixer straightens a neck tilted past 15 deg, so every degree past CharMorph's tips the
+# head back in the clips by about as much (S26 neck lane: Finn 29 deg -> 9 deg chin up, Wes 39 deg -> 20 deg).
+_cm_neck = cm["Head"][0] - cm["Neck"][0]
+_k = (new_head["Head"].z - new_head["Neck"].z) / _cm_neck.z
+_dy = new_head["Neck"].y + _cm_neck.y * _k - new_head["Head"].y
+new_head["Head"].y += _dy
+head_tail.y += _dy
 if DEPTH == "midspan":
     # A centre joint outside its section (the body's depth span at x 0 and its height) is moved just inside it,
     # INSIDE_M from the surface, and every joint above it in the chain moves by the same amount, so the
     # chain's shape (and the head's pitch at rest) is kept.
     # The section is read by casting the depth ray through the joint (x 0, its height) from the front and from
     # the back, as G-6(b) does, so an open collar beside the line does not count as the front.
+    # The neck and the head are one piece here (as in the body-centre branch below): a head joint moved alone
+    # changes the Neck -> Head direction, and Godot's rest fixer (fix_silhouette, 15 deg) straightens a neck bone
+    # tilted past its threshold, which lifts the head and tips it back in every clip (Wes Calloway: 39 deg, the
+    # head 39 mm above the authored mesh in the Stand loop). So the piece takes the shift the head needs, or
+    # failing that the neck's, and both must then lie inside their sections.
     INSIDE_M = 0.005
     shift = 0.0
     body.data.update()
-    for n in ("Hips", "Spine", "Spine1", "Spine2", "Neck", "Head"):
+
+    def section(z):
+        hit_f, loc_f, _, _ = body.ray_cast(Vector((0.0, -5.0, z)), Vector((0.0, 1.0, 0.0)))
+        hit_b, loc_b, _, _ = body.ray_cast(Vector((0.0, 5.0, z)), Vector((0.0, -1.0, 0.0)))
+        return (float(loc_f.y), float(loc_b.y)) if hit_f and hit_b else None
+
+    def inside(y, sec):
+        return y if sec is None else min(max(y, sec[0] + INSIDE_M), sec[1] - INSIDE_M)
+
+    for n in ("Hips", "Spine", "Spine1", "Spine2"):
         j = new_head[n]
         j.y += shift
-        hit_f, loc_f, _, _ = body.ray_cast(Vector((0.0, -5.0, j.z)), Vector((0.0, 1.0, 0.0)))
-        hit_b, loc_b, _, _ = body.ray_cast(Vector((0.0, 5.0, j.z)), Vector((0.0, -1.0, 0.0)))
-        if hit_f and hit_b:
-            lo, hi = float(loc_f.y), float(loc_b.y)
-            target = min(max(j.y, lo + INSIDE_M), hi - INSIDE_M)
-            if target != j.y:
-                print(
-                    f"midspan: {n} y {j.y:.3f} outside [{lo:.3f}, {hi:.3f}] -> {target:.3f}; joints above follow"
-                )
-                shift += target - j.y
-                j.y = target
+        sec = section(j.z)
+        target = inside(j.y, sec)
+        if target != j.y:
+            print(
+                f"midspan: {n} y {j.y:.3f} outside [{sec[0]:.3f}, {sec[1]:.3f}] -> {target:.3f}; joints above follow"
+            )
+            shift += target - j.y
+            j.y = target
+    neck, head = new_head["Neck"], new_head["Head"]
+    neck.y += shift
+    head.y += shift
     head_tail.y += shift
+    secs = {n: section(new_head[n].z) for n in ("Neck", "Head")}
+    piece = 0.0
+    for n in ("Head", "Neck"):
+        need = inside(new_head[n].y, secs[n]) - new_head[n].y
+        if need != 0.0:
+            piece = need
+            break
+    if piece != 0.0:
+        for n in ("Neck", "Head"):
+            new_head[n].y += piece
+        head_tail.y += piece
+        for n in ("Neck", "Head"):
+            j, sec = new_head[n], secs[n]
+            if inside(j.y, sec) != j.y:
+                raise SystemExit(
+                    f"midspan: the neck and head piece cannot lie inside both sections ({n} y {j.y:.3f}, "
+                    f"section [{sec[0]:.3f}, {sec[1]:.3f}]); a landmark override is needed (fit.yaml)"
+                )
+        print(
+            f"midspan: neck and head moved together by {piece:+.3f} m (Neck y {neck.y:.3f}, Head y {head.y:.3f})"
+        )
 spine2_y_off = new_head["Spine2"].y - cm["Spine2"][0].y
 # S32-p (Ivan's G-6): on a bare base-layer body nothing stands off the chest, and a stooped, heavy trunk is far
 # from CharMorph's curve, so the trunk joints and the shoulders take the middle of the body's own depth instead.

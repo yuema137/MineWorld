@@ -9,6 +9,11 @@ extends SceneTree
 
 var _fails := 0
 var _sent: Array = []
+## The advance module's own trigger and stop adapter, read from it rather than spelled here: a client
+## script names no action (I-S14-1, `tests/acceptance/tests/client_rules.rs`). Set in `_init` from
+## `MineWorldAdvance.STARTS`, which the checks hold to exactly one entry.
+var _starter := ""
+var _until := ""
 
 
 ## The three signals and the seat `MineWorldAdvance.attach` reads from the protocol module's client, which this
@@ -21,6 +26,11 @@ class FakeClient extends Node:
 
 
 func _init() -> void:
+	for starter in MineWorldAdvance.STARTS:
+		_starter = String(starter)
+		_until = String(MineWorldAdvance.STARTS[starter])
+	_check(MineWorldAdvance.STARTS.size() == 1 and _starter != "" and _until != "",
+		"advance: STARTS names exactly one trigger and its stop adapter (the checks below read it)")
 	for problem in MineWorldText.load_layers("", PackedStringArray()):
 		push_warning(problem)
 	MineWorldText.set_language("en")
@@ -119,7 +129,7 @@ func _advance(token: String) -> MineWorldAdvance:
 
 
 func _status(operation: String, state: String, outcome := "", reason := "") -> String:
-	var view := {"operation": operation, "seat": "carol", "until": "sleep", "state": state}
+	var view := {"operation": operation, "seat": "carol", "until": _until, "state": state}
 	if outcome != "":
 		view["outcome"] = outcome
 	if reason != "":
@@ -130,7 +140,7 @@ func _status(operation: String, state: String, outcome := "", reason := "") -> S
 ## N2-C4 item 6: without the admin token the player sleeps at the ordinary pace, told so by name.
 func _advance_without_token() -> void:
 	var advance := _advance("")
-	advance.start("carol", "sleep")
+	advance.start("carol", _until)
 	var requests := 0
 	for child in advance.get_children():
 		requests += 1 if child is HTTPRequest else 0
@@ -146,15 +156,15 @@ func _advance_runs_and_stops() -> void:
 	_sent.clear()
 	advance.transport = func(method: String, path: String, headers: PackedStringArray, body: String) -> void:
 		_sent.append([method, path, headers, body])
-	advance.start("carol", "sleep")
+	advance.start("carol", _until)
 	var op := advance.operation
 	var body: Variant = JSON.parse_string(_sent[0][3]) if _sent.size() == 1 else null
 	_check(_sent.size() == 1 and _sent[0][0] == "POST" and _sent[0][1] == "/admin/advance"
-		and typeof(body) == TYPE_DICTIONARY and body == {"operation": op, "seat": "carol", "until": "sleep"}
+		and typeof(body) == TYPE_DICTIONARY and body == {"operation": op, "seat": "carol", "until": _until}
 		and op.length() == 32 and op.is_valid_hex_number() and Array(_sent[0][2]).has("Authorization: Bearer check-token-5a1d"),
 		"advance: POST /admin/advance {operation (32 hex), seat, until}, no instant, with the bearer")
 	_check(advance.state == "asking" and advance.is_running(), "advance: asking while the start is in flight")
-	advance.start("carol", "sleep")
+	advance.start("carol", _until)
 	_check(_sent.size() == 1, "advance: a second start while one runs sends nothing")
 	advance.answered(200, _status(op, "running"))
 	_check(advance.state == "running" and advance.message == "ui.night.running", "advance: running, from the answer")
@@ -172,7 +182,7 @@ func _advance_runs_and_stops() -> void:
 		"advance: cancelled, from the server's status")
 	advance.tick(5.0)
 	_check(_sent.size() == 3, "advance: nothing is sent after the end")
-	advance.start("carol", "sleep")
+	advance.start("carol", _until)
 	_check(_sent.size() == 4 and advance.operation != op, "advance: a new start has a fresh id")
 	advance.free()
 
@@ -183,13 +193,13 @@ func _advance_refused_and_reconnected() -> void:
 	_sent.clear()
 	advance.transport = func(method: String, path: String, headers: PackedStringArray, body: String) -> void:
 		_sent.append([method, path, headers, body])
-	advance.start("carol", "sleep")
+	advance.start("carol", _until)
 	advance.answered(409, "{\"error\":\"other_controller_connected\",\"detail\":\"x\"}")
 	_check(advance.state == "unavailable"
 		and advance.message == "ui.night.unavailable.other_controller_connected"
 		and MineWorldText.text(advance.message) != advance.message,
 		"advance: Q-L4 A, another controller connected, worded by name")
-	advance.start("carol", "sleep")
+	advance.start("carol", _until)
 	var op := advance.operation
 	advance.answered(200, _status(op, "running"))
 	advance.on_reconnected()
@@ -203,7 +213,7 @@ func _advance_refused_and_reconnected() -> void:
 	for sent in _sent:
 		posts += 1 if sent[1] == "/admin/advance" else 0
 	_check(_sent.size() == 3 and posts == 2, "advance: never re-submitted after a reconnect")
-	advance.start("carol", "sleep")
+	advance.start("carol", _until)
 	advance.answered(200, _status(advance.operation, "running"))
 	advance.on_reconnected()
 	advance.answered(404, "{\"error\":\"unknown_operation\"}")
@@ -236,15 +246,15 @@ func _advance_follows_the_players_sleep() -> void:
 	var client := FakeClient.new()
 	client.seat = "carol"
 	advance.attach(client)
-	client.submitted_request.emit("c1", {"action_type": "sleep-until"})
+	client.submitted_request.emit("c1", {"action_type": _starter})
 	client.resolved.emit("c1", "9", {"rejected": "Busy"})
-	client.submitted_request.emit("c2", {"action_type": "sleep"})
+	client.submitted_request.emit("c2", {"action_type": "another-action"})
 	client.resolved.emit("c2", "10", {"accepted": {}})
 	_check(_sent.is_empty(), "advance: a refused sleep-until or another action starts nothing")
-	client.submitted_request.emit("c3", {"action_type": "sleep-until"})
+	client.submitted_request.emit("c3", {"action_type": _starter})
 	client.resolved.emit("c3", "11", {"accepted": {}})
 	var body: Variant = JSON.parse_string(_sent[0][3]) if _sent.size() == 1 else {}
-	_check(_sent.size() == 1 and body.get("seat") == "carol" and body.get("until") == "sleep",
+	_check(_sent.size() == 1 and body.get("seat") == "carol" and body.get("until") == _until,
 		"advance: an accepted sleep-until asks for the advance of the player's seat")
 	advance.free()
 	client.free()

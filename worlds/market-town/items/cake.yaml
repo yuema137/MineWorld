@@ -1,5 +1,8 @@
 # A slice of cake.
 tags: [food, bakery, sweet]
 item: { category: food, name: Cake }
-# What eating one does to hunger (`needs` section, ARC-285; step-35 §5.5, pr-s35-nd §2.3).
-needs: { nourishment: { hunger: 400 } }
+# What eating one whole serving gives (`needs` section in the food-energy model; FE-a §3.2, FE-b design §3).
+# One inventory unit is one whole serving. Sources and status: .structured-coding/plans/mvp0/pr-fe-b-market-town-food-content.md §3.
+# kcal: Starbucks US Iced Lemon Loaf slice 115 g = 410 kcal (a recipe stand-in). Price (café): $4.25,
+# authored within the range seen ($3.75 to $5.29); no San Diego match. Status: Authored estimate.
+needs: { nourishment: { energy_kcal: 410, serving: { label: "1 slice iced lemon loaf", quantity: { unit: g, amount: 115 } } } }

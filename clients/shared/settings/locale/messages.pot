@@ -52,6 +52,10 @@ msgstr ""
 msgid "hud.paused"
 msgstr ""
 
+#. Closing…
+msgid "hud.closing"
+msgstr ""
+
 #. Mon
 msgid "hud.weekday.0"
 msgstr ""
@@ -650,6 +654,10 @@ msgstr ""
 
 #. {item} × {count}
 msgid "ui.row.holding"
+msgstr ""
+
+#. {item} × {count} ({left} of {of} portions left)
+msgid "ui.row.holding.opened"
 msgstr ""
 
 #. {item}  ·  {price}  ·  {stock} left

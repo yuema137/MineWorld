@@ -1,5 +1,5 @@
 """`mwcast.sit_gates.is_cut`: the one rule that accepts a recorded `cut` seat (PR S34-f §5.4; D-s4-1), shared
-by the sit-gates probe's recording and `scripts/check_cast.py` CC-13 (red-team review of #608, 2026-11-30);
+by the sit-gates probe's recording and `scripts/check_cast.py` CC-14 (red-team review of #608, 2026-11-30);
 and `set_for`, the set a seat takes (SD-34f-2's rule, coordinator decision 2 of 2026-12-01)."""
 
 from __future__ import annotations
@@ -48,8 +48,10 @@ def test_the_stool_set_only_at_or_above_the_midpoint() -> None:
     assert set_for(seat(0.45, {"chair": -1.0, "stool": 0.79})) is None
 
 
-def test_check_cast_judges_a_cut_by_the_same_rule() -> None:
-    spec = importlib.util.spec_from_file_location("check_cast", REPO_ROOT / "scripts" / "check_cast.py")
+def test_check_cast_judges_a_cut_by_the_same_rule(monkeypatch) -> None:
+    # check_cast imports its neighbour `cast_neck_check` (main's neck gate) from its own directory
+    monkeypatch.syspath_prepend(str(REPO_ROOT / "scripts"))
+    spec =importlib.util.spec_from_file_location("check_cast", REPO_ROOT / "scripts" / "check_cast.py")
     assert spec is not None and spec.loader is not None
     check_cast = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(check_cast)

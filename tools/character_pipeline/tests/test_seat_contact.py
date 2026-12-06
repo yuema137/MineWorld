@@ -17,8 +17,10 @@ def test_the_pose_sheet_keeps_g13_equal_to_the_one_source() -> None:
     assert float(line.split(":=")[1]) == sit_gates.seat_contact_mm() == 20.0
 
 
-def test_check_cast_reads_the_same_source() -> None:
-    spec = importlib.util.spec_from_file_location("check_cast", REPO_ROOT / "scripts" / "check_cast.py")
+def test_check_cast_reads_the_same_source(monkeypatch) -> None:
+    # check_cast imports its neighbour `cast_neck_check` (main's neck gate) from its own directory
+    monkeypatch.syspath_prepend(str(REPO_ROOT / "scripts"))
+    spec =importlib.util.spec_from_file_location("check_cast", REPO_ROOT / "scripts" / "check_cast.py")
     assert spec is not None and spec.loader is not None
     check_cast = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(check_cast)

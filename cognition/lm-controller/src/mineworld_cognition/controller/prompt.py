@@ -177,20 +177,27 @@ def _system(
     lines.extend(
         [
             "Rules: answer with one JSON object and nothing else.",
-            f'The object has the keys "act" ({_acts(situation, fill)}), "to" (a person from the list,'
-            ' or null), "words" (what you say, or ""), "offer" (a number from the list, or null),'
-            ' and "recalls" (a list of citation tokens you rely on, or []).',
-            'Use "say" to speak to someone you can talk to; use "attempt" only with a number listed'
-            ' under Offers. Each recall is a JSON string, a token exactly as shown, such as "[#12]".',
+            f'The object has the keys "act" ({_acts(situation, fill)}), "to" (a name copied exactly'
+            ' from "I can talk to", or null), "words" (what you say, or ""), "offer" (a number from'
+            ' the list, or null), and "recalls" (the memories you rely on, or []).',
+            'Use "say" only to speak to someone listed under "I can talk to"; when it says nobody,'
+            ' choose "nothing". When someone has just spoken to you and is listed there, answer them.'
+            ' Use "attempt" only with a number listed under Offers.',
+            'Each recall is an object {"quote": "<words>"}, where <words> are a few words copied exactly from'
+            " one line under WHAT I REMEMBER that you rely on, enough to tell that line apart from the others."
+            " Never write a recall in any other form.",
             'For example: {"act": "say", "to": "<someone you can talk to>", "words": "<what you say>",'
-            ' "offer": null, "recalls": ["[#12]"]}',
+            ' "offer": null, "recalls": [<{"quote": "<words copied from a line>"} for each line you rely on>]}',
             "Choose only among the people and offers listed. Never invent people, events or numbers.",
-            "Cite memory only by the tokens shown.",
             "When someone speaks to you, answer them as yourself, using what you remember of them, and"
-            " cite the memories you used.",
+            " quote the memories you used.",
             "If WHAT I REMEMBER begins with what you and that person said to each other before, your"
-            " answer must take it up: in your words, mention what they told you there, and cite those"
-            " tokens in recalls.",
+            " answer must take it up: in your words, mention what they told you there, and quote those"
+            " lines in recalls.",
+            'When you say what someone told you, quote the lines under "What <that person> and I said to each'
+            ' other before" that hold those facts, not the words they just said to you.',
+            'Lines where "I said" something, or did something, are your own: they are there to remind you, never'
+            " quote them in recalls.",
         ]
     )
     return "\n".join(lines)
@@ -227,7 +234,7 @@ def _user(
             *_my_day(situation),
             *_to_fill(fillables),
             "WHAT I REMEMBER",
-            memory.render() or "nothing",
+            memory.render(for_model=True) or "nothing",
             "",
             "WHAT JUST HAPPENED",
             heard,
@@ -282,6 +289,9 @@ def _needs(situation: Situation) -> list[str]:
         # Omitted whole rather than cut: a truncated number would be a misleading one (ARC-370).
         if len(text.encode("utf-8")) <= NEED_LINE_BYTES:
             lines.append(text)
+    started = _started(situation)
+    if started is not None:
+        lines.append(started)
     if situation.asleep_since is not None:
         since = clock(situation.asleep_since)
         if situation.alarm is None:
@@ -291,6 +301,19 @@ def _needs(situation: Situation) -> list[str]:
             text = f"I am asleep since {since}; my alarm is at {alarm}."
             lines.append(_cut(text, NEED_LINE_BYTES))
     return lines
+
+
+def _started(situation: Situation) -> str | None:
+    """The one bounded line naming the foods I have started (ARC-375): whole entries while they fit in
+    NEED_LINE_BYTES, never a cut number; `None` when none is started or not even one fits."""
+    line = None
+    for food in situation.opened:
+        entry = f"{food.name} ({food.left} of {food.of} portions left)"
+        text = f"Food I have started: {entry}" if line is None else f"{line}; {entry}"
+        if len(text.encode("utf-8")) > NEED_LINE_BYTES:
+            break
+        line = text
+    return line
 
 
 def _my_day(situation: Situation) -> list[str]:

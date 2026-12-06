@@ -33,11 +33,14 @@ location:
 holdings: { newspaper: 1, soup: 1 }
 
 # Market Town: his money (economy's section, ARC-38; see alice.yaml). Nobody drives Otto, so he never
-# buys; his wallet is there because everybody here has one.
-economy: { wallet: 200000 }
+# buys; his wallet is there because everybody here has one (USD 25,000, as
+# every jobless resident; FE-b Q-FEb-5 M1).
+economy: { wallet: 2500000 }
 
-# Market Town: hunger and tiredness (`needs` section, ARC-284); the rates are configure/needs.yaml's.
-# The town begins at 07:00 (world.yaml begins:, ARC-371), so genesis is a morning after a night's sleep:
-# step-35's midnight levels (hunger 300, tiredness 700) carried through seven hours asleep at
-# configure/needs.yaml's rates — hunger 300 + 7 × 30 = 510, tiredness 700 − 7 × 125, floored at 0.
-needs: { hunger: 510, tiredness: 0 }
+# Market Town: hunger and tiredness (`needs` section, ARC-284); the model is configure/needs.yaml's
+# food-energy reserve (FE-b). The town begins at 07:00 (world.yaml begins:, ARC-371), a morning after a
+# night's sleep: 1500 kcal of the day's 2000 left — above the 800 kcal at which a person goes for food,
+# so the town does not rush the shelves in its first minute, and between "full" and "last ate at 20:00"
+# (2000 − 11 h × 83.3 ≈ 1083). Tiredness 0: rested.
+needs: { food_energy: { initial_kcal: 1500 }, tiredness: 0 }
+

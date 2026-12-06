@@ -188,11 +188,12 @@ The base weight of each kind of choice, per mille (§5.4).
 | `approach` | whole number | no | — | 0 to 1000 | Walk to somebody. |
 | `commute` | whole number | no | — | 0 to 1000 | Set out for a punctual next part of my day (`ARC-282`). |
 | `door` | whole number | no | — | 0 to 1000 | Walk through a doorway. |
+| `eat` | whole number | no | — | 0 to 1000 | Attempt a food offer the world makes — an `eat`, `drink` or `buy` of a kind my `needs` says nourishes me — scored by the eating hour and my hunger (#600, F-Nc3-1). Any other buy is `offered`. |
 | `greet` | whole number | no | — | 0 to 1000 | Greet somebody. |
 | `invite` | whole number | no | — | 0 to 1000 | Invite somebody to an activity. |
 | `join` | whole number | no | — | 0 to 1000 | Join somebody's activity. |
 | `leave` | whole number | no | — | 0 to 1000 | Leave my activity. |
-| `offered` | whole number | no | — | 0 to 1000 | Attempt a complete affordance the world offers. |
+| `offered` | whole number | no | — | 0 to 1000 | Attempt a complete affordance the world offers that is not food (`eat` weighs food offers). |
 | `penalize` | whole number | no | — | 0 to 1000 | Penalize a late member of staff, as a manager (`ARC-287`). |
 | `seek-seat` | whole number | no | — | 0 to 1000 | Walk to a free seat out of reach, in a world with `posture` (S34-d1 SD-d-4): a short walk. |
 | `sit` | whole number | no | — | 0 to 1000 | Sit on a free seat within reach, in a world with `posture` (S34-d1 SD-d-4): a way of staying. |
@@ -362,6 +363,7 @@ Whether the person plans the way at all.
 | `sleep_until` | [SleepUntil](#decisions-sleepuntil) | no | — | — | `night-end` (sleep from bedtime to the next end of the night, even when exhaustion sent me to bed before it began) or `rested`. |
 | `tired_from` | whole number | no | — | 1 to 1000 | Tiredness at which bed is chosen inside the night, 1 … 1 000. |
 | `wake_for_commute` | true or false | no | — | — | Whether to sleep no longer than the departure for a punctual next part allows. |
+| `wake_spread_minutes` | whole number | no | — | 0 to 240 | Minutes, 0 … 240: a sleep that runs to the night's end runs on by a seeded per-person offset up to this, so a town does not wake all at once (operator ruling 2026-11-30; BLS ATUS Table A-3, 2023: 66.6 % asleep at 06:00, 42.9 % at 07:00, 23.8 % at 08:00). 0, the default, wakes everyone at `night.until`, as before. |
 
 <a id="decisions-night"></a>
 

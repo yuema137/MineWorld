@@ -118,7 +118,7 @@ clavicles read +11 / +6.5° over the same body's standing loop (PR S34-f §15 se
 `rest_align` (I-34f-7 amended 2026-12-05, operator approved) therefore raises each sitting library's clavicle rest by
 the offset it measures from `stand_lib.glb` (its rest less the mean of its `Stand` loop); the motion is baked in world
 space and unchanged. The performer's relaxed stance now plays as the standing loop's.
-`check_cast.py` CC-13 judges the seated clavicle elevation (`sit_joint_ranges.json`, `clavicle_elevation`).
+`check_cast.py` CC-14 judges the seated clavicle elevation (`sit_joint_ranges.json`, `clavicle_elevation`).
 
 ### The check that clears all of this at once
 
@@ -235,7 +235,7 @@ any camera distance** (`FootGrounding.reference_floor`), the surroundings the se
 measures in, so the client and the gate cannot disagree about a seat (a look once measured on a 0.14 m pavement read
 138.7° where the gate reads 116.5°; `scripts/checks/seat_measure_check.gd` pins it). The joint-limit, ground and
 contact gates over every frame of the three clips on every cast body are `cast.py sit-gates`, re-checked in CI by
-`check_cast.py` CC-13 (`tools/character_pipeline/PIPELINE.md` §15.3).
+`check_cast.py` CC-14 (`tools/character_pipeline/PIPELINE.md` §15.4).
 
 ---
 
