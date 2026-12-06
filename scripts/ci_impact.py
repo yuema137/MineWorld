@@ -279,6 +279,11 @@ def data_prefix(path: str) -> str:
     return "/".join(parts[:2]) if len(parts) > 2 else path
 
 
+def python_tests_home(path: str) -> str | None:
+    """`<area>/tests` when `path` is under a Python area's own tests directory, else None (#660)."""
+    return next((f"{area}/tests" for area in PYTHON_AREAS if path.startswith(f"{area}/tests/")), None)
+
+
 def target_of(package: Package, inner: str) -> str | None:
     """The test target whose own file or module directory holds `inner` (a path inside the package)."""
     return next((t for t, home in package.tests.items() if inner == home + ".rs" or inner.startswith(home + "/")),
@@ -373,8 +378,18 @@ def select_readers(selection: Selection, workspace: Workspace, path: str, reader
     launcher) selects that whole package. Under a content root, the readers are every Rust file that names
     the root itself, since its readers also list directories (red-team B-2)."""
     root = content_root(path)
-    prefixes = [f"{WORD}{root}"] if root else [data_prefix(path)]
+    home = None if root else python_tests_home(path)
+    prefixes = [f"{WORD}{root}"] if root else [home or data_prefix(path)]
     prefix = " or ".join(prefixes)
+    # A Python area's own test file (#660): its area runs it (flag_data). A Rust test that runs a script from that
+    # directory may import it (correction_mcp_player.py imports test_play_mcp), so test targets are matched by the
+    # directory; a package's source only by the file's full path, never by a mention of the area (a doc comment in
+    # tools/cli/src/reference/pages.rs selected the whole binary, and farfield with it). A directory below the area's
+    # tests (a fixtures directory a source lists) counts as the full path of every file in it.
+    named = None
+    if home:
+        parts = path[len(home) + 1:].split("/")
+        named = {r for i in range(1, len(parts) + 1) for r in readers(f"{home}/{'/'.join(parts[:i])}")}
     tests: list[tuple[str, str]] = []
     sources: set[str] = set()
     for reader in sorted({reader for query in prefixes for reader in readers(query)}):
@@ -387,7 +402,7 @@ def select_readers(selection: Selection, workspace: Workspace, path: str, reader
             tests.append((target, package.name))
         elif inner.startswith("tests/"):
             tests += [(name, package.name) for name in module_users(package, inner, readers)]
-        else:
+        elif named is None or reader in named:
             sources.add(package.name)
     for target, package_name in tests:
         selection.add_test(target, package_name)

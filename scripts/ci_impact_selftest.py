@@ -81,6 +81,15 @@ SYNTHETIC_READERS = {
     # A synthetic Rust reader of an area's script: the area does not end the classification (#665 review).
     "scripts/check_optional_packs.py": ["tools/cli/tests/guide.rs"],
     "sdk/python": [],
+    # #660: a Python area's tests. A Rust test runs a script from the directory (and that script imports its
+    # siblings); the binary's source names one test file by its full path, in a doc comment, as pages.rs does.
+    "clients/agent": ["tools/cli/tests/market_town.rs", "tools/cli/src/reference/pages.rs"],
+    # As git grep -F finds them: every file that names a path below the directory names the directory too.
+    "clients/agent/tests": ["tools/cli/tests/market_town.rs", "tools/cli/src/reference/pages.rs",
+                            "tests/support/src/lib.rs"],
+    "clients/agent/tests/test_reference_pages.py": ["tools/cli/src/reference/pages.rs"],
+    # A fixtures directory below the tests that a source lists: its files select that source's package.
+    "clients/agent/tests/fixtures": ["tests/support/src/lib.rs"],
     # Readers of the CI definition and build configuration, so that only GLOBAL_PREFIXES (not the "nothing
     # reads it" fallback) can make these paths full (coordinator mutation of 2026-11-29).
     ".github/workflows": ["tools/cli/tests/guide.rs"],
@@ -144,6 +153,20 @@ def cases() -> list[tuple[str, list[str], list[str], dict]]:
           "shards": 0}),
         ("python-only: the lock", ["uv.lock"], [],
          {"full": False, "packages": set(), "python": set(PYTHON_AREAS)}),
+        ("#660: a Python area's test file: its area and the Rust tests that run scripts from its directory; a "
+         "source mentioning another test file does not select the binary, so no Godot and no farfield",
+         ["clients/agent/tests/test_play_mcp.py"], [],
+         {"full": False, "python": {"clients/agent"}, "tests": {"market_town"}, "absent": {"mw-cli"},
+          "godot": False, "farfield": False}),
+        ("#660: the area's source keeps the directory match: the binary, Godot and farfield",
+         ["clients/agent/src/mineworld_agent/player.py"], [],
+         {"full": False, "packages_has": {"mw-cli"}, "godot": True, "farfield": True}),
+        ("#660: a test file a source names by its full path still selects that source's package",
+         ["clients/agent/tests/test_reference_pages.py"], [],
+         {"full": False, "packages_has": {"mw-cli"}, "farfield": True}),
+        ("#660: a file in a fixtures directory a source lists selects that package",
+         ["clients/agent/tests/fixtures/market-town-start.json"], [],
+         {"full": False, "packages_has": {"mw-support"}, "absent": {"mw-cli"}, "farfield": False}),
         ("#631: a member's pyproject.toml runs its area and clients/agent's confinement test",
          ["tools/onboarding/pyproject.toml"], [],
          {"full": False, "python": {"tools/onboarding", "clients/agent"}}),
