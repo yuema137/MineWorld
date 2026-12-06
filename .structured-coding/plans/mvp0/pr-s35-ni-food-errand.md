@@ -1,6 +1,7 @@
 # PR S35 N-i — Food errands: a hungry person goes to the nearest place that has food
 
-**Lifecycle:** `DRAFT — NOT FROZEN`. Implementation needs the operator's `DESIGN FROZEN` header and a filled
+**Lifecycle:** `DRAFT, questions ruled 2026-12-06; freeze pending red-team re-review of r2` (operator ruling: every
+open question answered as recommended, `social-framework.md` §13.1). Not frozen; the coordinator freezes it. Implementation needs the operator's `DESIGN FROZEN` header and a filled
 execution contract. Nothing here is authorized yet.
 
 **Context:**

@@ -1,6 +1,8 @@
 # Social framework: actors, relations, institutions, interaction shapes, change
 
-**Lifecycle:** `DRAFT — PROPOSED EXTENSION OF CORE_CONCEPTS.md`, revision r2.
+**Lifecycle:** `AGREED (operator 2026-12-06), specification level`, revision r2. The operator ruled every question of
+§13 (§13.1). Its §§3–8 text enters `CORE_CONCEPTS.md` through the documentation PR of Q-22; code still needs a frozen
+PR design per step.
 - This document authorizes no code and edits no specification.
 - §§3–8 hold proposed specification text. If the operator agrees, a documentation PR moves that text into
   [`docs/CORE_CONCEPTS.md`](../../../docs/CORE_CONCEPTS.md) and records one ARC decision.
@@ -138,6 +140,34 @@ disposition that others must see is world truth through an update function (§8)
 > `employee`; `partner` / `partner` when undirected). Its **lifecycle** is three facts the owner states: *formed*,
 > *changed*, *dissolved*, each citing its cause. Values on an edge are a Component keyed by the edge, owned by the
 > declaring System and reduced from facts.
+>
+> **Relation values are several independent dimensions, never one scalar** (operator, 2026-12-06: "familiarity and
+> feeling must be separate; there are people you know well but don't like"). The owning pack declares each
+> dimension: its name, range and default for someone not yet known, and the facts that move it. Each dimension is
+> reduced from its own facts and fades by its own curve. At least these are distinguished wherever a pack models
+> them:
+> - **familiarity**: how well the other is known, never negative;
+> - **affect**: liking, a signed valence;
+> - **trust**, or another evaluative dimension, only where a pack needs one.
+>
+> A named level ("friend") may be *derived* from the dimensions for display or a prompt. It is never stored as a
+> dimension and never replaces one.
+
+**What `relationships` keeps today** (`systems/relationships/src/component.rs`, `level.rs`; `ARC-28`, `ARC-86`):
+- Per directed pair, it keeps:
+  - **`familiarity`**, 0 … 1 000, moved by `spoke`, `invitation-accepted` and `group-activity-ended`;
+  - **`regard`**, −1 000 … 1 000, a signed valence: +50 on an accepted invitation, −30 on a declined one, +20
+    per shared activity;
+  - exchange and activity counts, `first_met` and `last_contact`.
+- Each value decays by its own curve, so the two dimensions are already independent: **regard is the affect
+  dimension**.
+- Two places conflate them:
+  1. The stated levels (`level.rs`: acquaintance → friendly → friend → close) require *both* to be high. A person
+     known well and disliked (familiarity 900, regard −500) reads as a plain `acquaintance`. No level says
+     "disliked".
+  2. `motivated` names its familiarity consideration `Liking` (`considerations.rs`), which is a misnomer. It also
+     scores an unknown person 1 000 on both (G-SF-4).
+- There is no trust dimension.
 >
 > A **Commitment** is what an accepted Agreement, or an Office held, leaves owed. It records:
 > - a *debtor* and a *creditor*;
@@ -301,11 +331,16 @@ A household is an Organization.
 
 ## 10. Coverage
 
+**Note.** Friendship, dating and enmity differ by their **dimension values** (familiarity, affect, trust) and the
+Commitments they carry. They are **not different Relation types by default**. A separate type, such as
+`partner-of`, exists only when a pack forms it by an Agreement and owns its lifecycle.
+
 | Phenomenon | Shape | Relation / Institution / inner state | Existing instance | Missing |
 | --- | --- | --- | --- | --- |
 | Attitude change | (a) Assertions heard → update function | Stance (held vs expressed) | `trait-changed` path | Issue pack; update functions |
-| Friendship | (a), (d) | `knows` values | `relationships` | — |
-| Dating | (b) ask out; (d) dates with labels | `partner-of`; date Commitments | invitations | partnership pack |
+| Friendship | (a), (d) | `knows`: familiarity and affect both high | `relationships` | — |
+| Enmity | (a), including acts citing facts (reproach, retaliate) | `knows`: familiarity any, affect negative | `relationships` (regard < 0) | a derived level for it (G-SF-8) |
+| Dating | (b) ask out; (d) dates with labels | affect high and rising, plus Commitments for dates; a `partner-of` edge only if a pack forms one | invitations | partnership pack |
 | Marriage | (b) proposal; optionally (c) registry | `partner-of` + Commitment; Institution | — | same pack |
 | Hiring | (b) | `employed-by` formed + shift Commitment | — | run-time hire |
 | Firing | (a) by an Office holder | `employed-by` dissolved | — | same |
@@ -330,6 +365,7 @@ A household is an Organization.
 | G-SF-5 | no obligation records | **Commitment** (§5) |
 | G-SF-6 | selectors cannot name an Office held | with Offices (elections) |
 | G-SF-7 | no Person enters or leaves mid-run | A-1 kernel review (TC-8) |
+| G-SF-8 | `relationships`' levels conflate familiarity and regard: a well-known, disliked person is a plain `acquaintance`; `motivated`'s `Liking` reads familiarity | derive levels per dimension; rename the consideration (with G-SF-4) |
 
 ## 12. Inputs status
 
@@ -369,7 +405,7 @@ The questions fall into three classes, which differ in cost.
 
 | Q | Question | Recommendation |
 | --- | --- | --- |
-| Q-11 (Q-SF-7) | `motivated`'s unknown-person default: score as familiarity 0? | **Yes.** It stops inverting homophily. |
+| Q-11 (Q-SF-7) | Unknown-person default, restated 2026-12-06: **an unknown person has familiarity 0 and neutral affect (regard 0)**, in `motivated` and every reader? | **Yes.** It stops inverting homophily. |
 | Q-12 (Q-TC-6 vs Q-MA-8) | Controller state for `rule` and `motivated`: #681 allows it, #680 refuses a store | **Allow state only as a pure function of the Controller's own seeded Observations, rebuilt on replay and never stored.** Both concerns hold. |
 | Q-13 (Q-MA-3, 5, 9) | Models may propose beliefs and intentions (off by default, quote-anchored, budgeted); extract before consolidating; budgets per world day? | **Yes.** |
 | Q-14 (Q-SF-6, Q-Ni-4) | Errand fix ahead of GOV-a, with re-recorded Market Town goldens and #670 numbers? | **Yes.** |
@@ -392,4 +428,23 @@ The questions fall into three classes, which differ in cost.
 | Q | Question | Recommendation |
 | --- | --- | --- |
 | Q-23 (Q-TC-7, A-1) | Review entry and exit of Persons mid-run (birth, death, migration, inheritance, kinship)? | **Yes, after GOV-a.** It is the only family that needs a kernel effect. |
+
+### 13.1 Operator ruling, 2026-12-06
+
+The operator ruled ("都同意", "all agreed"): **Q-1 … Q-23 are answered as recommended**, with one amendment
+proposed by the primary coordinator and accepted by the operator:
+
+- **From Q-13, model budgets per world day become their own early step, directly after MVP-0A.** Headless runs at
+  full speed currently starve LM seats into the fallback controller. The memory lane (`memory-architecture.md`,
+  #680) designs it.
+
+A further operator point, the same day: "Familiarity and feeling must be separate; there are people you know well
+but don't like." It is recorded in §5 (Relation values are several independent dimensions), in §10 (friendship,
+dating and enmity differ by dimension values) and in G-SF-8. Q-11 is restated as: an unknown person has
+familiarity 0 and neutral affect.
+
+Consequences:
+- `pr-gov-a-provisions.md` and `../mvp0/pr-s35-ni-food-errand.md` have every open question ruled. Their freeze
+  waits for the red team's re-review of r2.
+- The level-S text goes into `CORE_CONCEPTS.md` by the documentation PR of Q-22, before GOV-a C1.
 

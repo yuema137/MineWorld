@@ -1,6 +1,7 @@
 # PR GOV-a — Provisions: a vote that changes a rule, answered by its owner
 
-**Lifecycle:** `DRAFT — NOT FROZEN`, revision r2 (2026-12-06): applies red-team review `_reviews/679-20261206.md`
+**Lifecycle:** `DRAFT, questions ruled 2026-12-06; freeze pending red-team re-review of r2` (operator ruling: every
+open question answered as recommended, `social-framework.md` §13.1). Not frozen; the coordinator freezes it. Revision r2 (2026-12-06): applies red-team review `_reviews/679-20261206.md`
 (H1 terms, H2 unknown ids refused at genesis and precedence stated, M2 non-vacuous acceptance, M4 wording). Implementation needs the operator's `DESIGN FROZEN` header and a filled
 execution contract (`CLAUDE.md` §3.1). Nothing here is authorized yet.
 **Effort:** `research-use`. **Direction:** [`person-model.md`](person-model.md) stage P-1, which the operator
