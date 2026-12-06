@@ -25,6 +25,15 @@ measurement: the cold open of the 74 MB 300-day save and the decode of its first
 runner. This is the work that runs before the welcome (§3.1), and it is where Windows Defender's first
 scan of the file lands. If it exceeds 0.5 s, the bound is revisited before the freeze.
 
+**The 2 s welcome bound is conditional (coordinator, 2026-12-06).** The Windows measurement is taken before
+C1, as one Windows CI run on the base with no implementation.
+- If the cold open plus first-fact decode of the 74 MB save takes **at most 0.5 s**, the 2 s bound of §6.1
+  stands.
+- If it takes **more than 0.5 s**, the welcome bound goes back to the operator as a **deviation**, with that
+  measurement, before C2 asserts it.
+
+C2 asserts no welcome bound until one of those two outcomes is recorded in §14.
+
 ## 1. Outcome
 
 A client that joins a hosted world with `perceived { since: null }` receives `welcome` and `clock` within a
