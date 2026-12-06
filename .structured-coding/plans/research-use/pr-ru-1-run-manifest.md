@@ -1,6 +1,6 @@
 # PR RU-1 — Run manifest: `run --manifest FILE`, `mineworld reproduce`, and a three-platform check
 
-**Lifecycle:** `DRAFT — AWAITING RED-TEAM REVIEW AND OPERATOR FREEZE`. Not frozen; it authorizes no code.
+**Lifecycle:** `DRAFT r2 — rt2 review applied (M1, M2); AWAITING RED-TEAM CONFIRMATION AND OPERATOR FREEZE`. Not frozen; it authorizes no code.
 **Parent:** [`step-ru-1-3-tooling.md`](step-ru-1-3-tooling.md) §4 (RU-1); [`overall.md`](overall.md) R-2.1, R-2.3.
 R-2.2 is RU-1b (Q-RUT-11).
 **Audit base:** `origin/main @ a7559b9d7`.
@@ -17,6 +17,10 @@ framework version), the run is re-executed and verified: `mineworld reproduce`. 
 must be equal across platforms is separated from the part that describes this machine. AC-8's existing
 three-platform instrument proves the separation on macOS, Linux and Windows. This replaces batch 1's
 hand-written manifest.
+
+Reproduction on the **same build** is proof. Reproduction on a **different or unrecorded build** is evidence,
+not proof: `reproduction` deliberately omits the commit (I-RUT-5), so a difference there could come from the
+code as well as from the run. `reproduce` therefore reports which case it is in (I-1-5, rt2 M1).
 
 ## 2. Scope and non-goals
 
@@ -69,6 +73,11 @@ A `build.rs` that runs `git` is rejected for two reasons:
   - each entry is `path ‖ 0x00 ‖ u64 BE length ‖ bytes`.
 
   A symbolic link is refused, never followed.
+
+  Hashes are over bytes. The repository's worlds are LF on every platform (`.gitattributes`
+  `* text=auto eol=lf`), but a World Pack kept outside the repository and checked out with CRLF on Windows
+  hashes differently from the same pack with LF. That is a true difference of input, and the manifest
+  reports it, not hides it (rt2 M2).
 - **I-1-3 Compiled packs by identity.** System Packs and Controller Packs compiled into the binary are named
   by id and version (`InstalledSystemRecord` in the save's manifest, `persistence/src/format.rs:39-48`) and by
   `framework_version`. The `environment` records `binary_sha256` and the commit. A changed bundled pack whose
@@ -77,7 +86,16 @@ A `build.rs` that runs `git` is rejected for two reasons:
 - **I-1-4 Fact digest.** `outcome.fact_log_sha256` is SHA-256 over every fact's stored encoding in `EventId`
   order. The bytes are the same as those FNV-1a reads in `run.rs` `Fingerprint::add_fact` and `of_save`. The
   existing FNV line is unchanged.
-- **I-1-5 Reproduce is fail-closed.** `reproduce` verifies every input hash first. A mismatch is refused,
+- **I-1-5 Reproduce is fail-closed, with a three-way verdict.** It first prints the manifest's
+  `environment.commit` and `binary_sha256` beside the current build's. The verdict is exactly one of:
+  - **PASS**: the outcome is equal;
+  - **FAIL (same build)**: the outcome differs and both builds are identical, by binary hash or recorded
+    commit;
+  - **INCONCLUSIVE (different or unrecorded build)**: the outcome differs and the builds differ or cannot be
+    compared.
+
+  An equal outcome on a different build is PASS, reported with "different build" beside it.
+ `reproduce` verifies every input hash first. A mismatch is refused,
   naming the file or pack and both hashes, before any world is built. It then re-runs in memory and compares
   `outcome`. A difference exits 1, naming the first differing field. It never "updates" the manifest.
 - **I-1-6 No behaviour change without the flag.** `run` without `--manifest` prints the same summary.
@@ -219,11 +237,13 @@ line, with keys sorted.
    - [ ] Read the manifest.
    - [ ] Resolve locations: the manifest's `environment` paths unless relocated by flags.
    - [ ] `verify_inputs`, then `run_world` in memory with the recorded parameters.
-   - [ ] Compare `outcome`, and print `PASS` or the first difference.
+   - [ ] Compare `outcome`, print the build comparison, then the three-way verdict of I-1-5 and the first
+     differing field.
 4. **Validation.**
    - [ ] Integration: A-2, A-3 and A-4.
 5. **Acceptance.** A-2 … A-4. Mutation that must make A-3 FAIL: skipping `verify_inputs` for Entity Packs
-   resolved from roots.
+   resolved from roots. The INCONCLUSIVE verdict is shown by changing the manifest's
+   `binary_sha256` and `commit` and editing `seed`: the result is INCONCLUSIVE, not FAIL.
 6. **Failure and edge cases.**
    - A manifest of another version is refused.
    - A missing input path is refused, naming the flag that relocates it.

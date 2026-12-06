@@ -1,6 +1,6 @@
 # PR RU-3a — `mineworld export`: a save's facts, requests, entities and state as CSV tables with content hashes
 
-**Lifecycle:** `DRAFT — AWAITING RED-TEAM REVIEW AND OPERATOR FREEZE`. Not frozen; it authorizes no code.
+**Lifecycle:** `DRAFT r2 — rt2 review applied (X1–X5); AWAITING RED-TEAM CONFIRMATION AND OPERATOR FREEZE`. Not frozen; it authorizes no code.
 **Parent:** [`step-ru-1-3-tooling.md`](step-ru-1-3-tooling.md) §4 (RU-3a); [`overall.md`](overall.md) R-3.1 … R-3.4.
 **Audit base:** `origin/main @ a7559b9d7`.
 **Open questions that bind this PR:** Q-RUT-7 (`sha2` and `csv`), Q-RUT-8 (payload columns from data),
@@ -63,6 +63,14 @@ audience holds no Person (step §2 E-3).
 - **I-3a-5 Streaming.** The log is read through `PersistenceBackend::revisions_after`, which holds at most
   one decoded block (`persistence/src/backend.rs:151-154`, `ARC-89`). The memory used grows with the number
   of distinct payload columns and fact types, never with the number of facts.
+  - **Streaming writers and hashers** (rt2 X1).
+    - Rows are pushed in primary-key order. The writer **asserts** that keys strictly ascend, and a
+      violation is a named error (this is also the duplicate-key refusal).
+    - `events`, `events/<type>` and `requests` arrive in key order from the stream: `EventId` and `ActionId`
+      both ascend with revision.
+    - Only `entities` and `state`, which are O(world) and read from one snapshot, are sorted in memory.
+    - The behavioural hash buffers only the facts of one instant (§5.3).
+    - No table is ever held whole.
 - **I-3a-6 Canonical JSON is explicit.** Every JSON cell (`payload_json`, `visibility`, intents, outcomes,
   `state.payload_json`) is written by an explicit canonicalizer: keys sorted recursively, no whitespace,
   integers as written. It never relies on `serde_json`'s map order, which a `preserve_order` feature
@@ -77,7 +85,7 @@ audience holds no Person (step §2 E-3).
 | `persistence/src/format.rs:1-31` | Rows are `serde_json` encodings (`DEP-5`). Snapshots are zstd frames of JSON (`snapshot_json`). | Decode with `format::decode` and `format::snapshot_json`. |
 | `contracts/src/event.rs:268-287, 383-394` | `EventEnvelope { id, at, event_type, subjects, participants, place, caused_by: Causation::{Action, Process, Event, SystemTick{system}, WorldGenesis}, payload: EventRecord{event_type, schema_version, payload: Vec<u8>}, visibility, provenance{emitted_by, controller_decision} }` | These are the envelope columns. The payload bytes are JSON (`server/src/protocol/fact.rs:123`, `PayloadForm::Json`). Bytes that are not JSON are exported with `payload_json` null and `payload_form = not_json`, never dropped. |
 | `kernel/src/snapshot.rs:58-73`, `kernel/src/entities.rs:181-186`, `contracts/src/entity.rs:189-196` | A snapshot holds `entities: { next_id, entities: BTreeMap<EntityId, Entity{id, key, entity_type, tags, lifecycle, metadata}> }` and `components: Vec<ComponentRecord>`. | `entities` and `state` come from the newest snapshot. No kernel change. |
-| `persistence/src/world.rs:331`, `server/src/runtime.rs:262` | Only the server writes a checkpoint. `run` does not. | `as_of_revision` may be below the head. `tables.json` states both revisions. |
+| `persistence/src/world.rs:19, 331`, `server/src/runtime.rs:241, 262` | A persisted world snapshots every 64 revisions (`DEFAULT_SNAPSHOT_INTERVAL`). Only the server writes a final checkpoint; `run` does not. | `as_of_revision` lags the head by at most 63 revisions. `tables.json` states `head_revision`, `snapshot_revision` and `lag_revisions`, and the command warns when the lag is greater than 0 (rt2 X3). |
 | `tools/cli/src/perceived.rs`, `tools/cli/src/history.rs` | `perceived` streams facts through the audience rule. `with_saved_facts` is crate-private to `tools/cli`. | Export does not reuse them: it applies no audience rule. The oracle relation V-3 uses `perceived --json` as an independent instrument. |
 | A real `perceived --json` line (`_trial-a-final/neg/alice.jsonl`, the `spoke` fact 1050) | Ids are decimal strings. An entity reference is `{"entity":"20","entity_type":"person"}`. The payload is nested under `payload.payload`. | The flattening rule of §5.2 is written against this real shape. |
 | `Cargo.lock` | No `sha2`, `csv` or `parquet`. `sha1` is present only through tungstenite. | Two new dependencies, each with a `DEP-` record. |
@@ -88,11 +96,13 @@ audience holds no Person (step §2 E-3).
 ### 5.1 Output directory
 
 ```text
-<out>/tables.json          format version, source (save path as given, instance, pack id, head revision,
-                           fact count, snapshot revision), per table: file, primary key, columns
-                           [{name, type}], rows, content_sha256
+<out>/tables.json          format version, source (save path as given, instance, pack id, fact count,
+                           head_revision, snapshot_revision, lag_revisions, genesis_last_event_id G);
+                           per table: file, primary key, columns [{name, type}], rows, content_sha256,
+                           and for events tables content_sha256_after_genesis; per fact type: inferred
+                           column set and every schema_version seen (rt2 X4)
 <out>/events.csv           one row per fact: envelope columns + payload_form + payload_json
-<out>/events/<type>.csv    one per fact type: event_id, revision, at + flattened payload columns
+<out>/events/<type>.csv    one per fact type: event_id, revision, at, schema_version + flattened payload columns
 <out>/requests.csv         revision, at, action_id, actor, action_type, target, intent_json, outcome_kind,
                            outcome_code, outcome_json   (one row per request, refusals included: batch 1 B-2c)
 <out>/entities.csv         as_of_revision, entity_id, key, entity_type, lifecycle, tags
@@ -122,8 +132,14 @@ command writes.
   - An entity reference `{entity, entity_type}` becomes two columns, `<path>.entity` (`int64`, parsed
     from the decimal string) and `<path>.entity_type` (`string`).
   - Arrays are one `json` cell.
-  - A leaf's type is `int64` if every non-null value is a JSON integer or a decimal-integer id field;
+  - A leaf's type is `int64` if every non-null value is a JSON integer or an **id field**;
     `bool` if every one is a boolean; `string` if every one is a string; otherwise `json`.
+  - An **id field** is exactly one of two things (rt2 X4):
+    - the `entity` member of an `{entity, entity_type}` reference object;
+    - a key in the fixed list `ID_KEYS` in `export.rs`, initially empty, extended only by a reviewed change
+      that names the owning pack's field.
+
+    A string that merely looks numeric (a locker code "9106") stays `string`, in every save.
   - Columns are sorted by name.
   - The column set is collected in a first streaming pass, and rows are written in a second (I-3a-5).
   - Payload columns are therefore a property of this save's data. Two saves may differ in optional columns
@@ -151,15 +167,25 @@ Primary keys:
 - `entities`: `entity_id`.
 - `state`: (`entity_id`, `component_type`).
 
-**Behavioural hash (batch 1 B-5, Q-RUT-17).** Every events table also carries
-`content_sha256_after_genesis`. It applies the same byte rule to:
-- the rows with `revision > 1`;
-- with `event_id`, `revision`, and `cause_id` where `cause_kind = event` dropped, because those
-  identifiers shift when the genesis fact count changes;
-- ordered by (`at`, `event_type`, canonical `payload_json`, `cause_kind`, the `cause_id` that is kept).
+**Behavioural hash (batch 1 B-5, Q-RUT-17, rt2 X2).** Every events table also carries
+`content_sha256_after_genesis`. It applies the same byte rule to the rows with `revision > 1`, with these
+changes.
 
-Two arms whose genesis differs (a placebo configuration) but whose behaviour is equal therefore get equal
-behavioural hashes.
+- **Ids rebased, not dropped.** Let G be the last `EventId` recorded at revision 1. Then:
+  - `event_id` is written as `event_id − G`;
+  - an event-caused row's `cause_id` is written as `cause_id − G` when `cause_id > G`;
+  - when `cause_id ≤ G` (the cause is a genesis fact), it is written as the string `genesis:` followed by
+    the SHA-256 of that genesis fact's canonical `payload_json`. The genesis facts' payload hashes are
+    held in memory: there are O(world) of them.
+  - The column becomes `string`.
+  - `revision` is dropped. Action ids are unchanged: `run` allocates them from 1, independent of genesis.
+- **Order.** Rows are hashed in stream order. Rows sharing one `at` are buffered and sorted by rebased
+  `event_id` before hashing. World time never decreases along the log, so the buffer holds one instant's
+  facts. In practice that order is already ascending, and the sort guards a writer change.
+- **Scope of the claim.** Equality is claimed **per table**. Two arms whose genesis differs (a placebo
+  configuration) and whose behaviour is equal get equal behavioural hashes for the fact types whose
+  payloads do not embed configuration text or raw `EventId`s. A price notice carrying the currency symbol
+  still differs, so `events` as a whole is not claimed equal. A-3b uses `events/spoke`.
 
 ### 5.4 CSV
 
@@ -176,7 +202,9 @@ behavioural hashes.
 - **A-2 (cause closure).** For every `events` row:
   - `cause_kind = action` ⇒ `cause_id` ∈ `requests.action_id`;
   - `cause_kind = event` ⇒ `cause_id` < `event_id` and `cause_id` ∈ `events.event_id`;
-  - `cause_kind = world_genesis` ⇒ `revision = 1`.
+  - `cause_kind = world_genesis` ⇒ `revision = 1`;
+  - every entity id referenced by an `events` row with `revision ≤ snapshot_revision` (in `subjects`,
+    `participants`, `place`, or an `*.entity` payload column) is in `entities.entity_id` (rt2 X3).
 
   This is the same rule as `mineworld inspect` AC-9 (`tools/cli/src/inspect.rs` header), computed
   independently from the exported files.
@@ -192,7 +220,11 @@ behavioural hashes.
   - `content_sha256_after_genesis` of `events/spoke` is **equal**;
   - `content_sha256` of `events` **differs**.
 
-  Mutation that must make A-3b FAIL: keeping `event_id` in the behavioural hash.
+  Mutation that must make A-3b FAIL: keeping `event_id` unrebased in the behavioural hash.
+- **A-3c (causal structure kept, rt2 X2).** Take one unit-level fixture: two event streams with identical
+  `spoke` payloads and instants, in which one reply's `cause_id` points at a different earlier utterance.
+  Their behavioural hashes **differ**. Mutation that must make A-3c FAIL: dropping `cause_id` from the
+  behavioural hash.
 - **A-4 (independent hash).** For every table, the Python reference recomputes `content_sha256` from the CSV
   file and `tables.json` alone, and gets the value `tables.json` states.
 - **A-5 (determinism).**
@@ -201,7 +233,10 @@ behavioural hashes.
   - Seeds 7 and 8 give different `events` hashes.
 - **A-6 (memory bound).** A 300-day Market Town save exports with peak resident memory ≤ 256 MiB (release
   build, measured with `/usr/bin/time -l` on macOS). The fact count and wall time are recorded. A run above
-  the bound is a FAIL that goes back to design, never a raised bound.
+  the bound is a FAIL that goes back to design, never a raised bound. This covers every table and both
+  hashes. Mutation that A-6 must catch: buffering all `events` rows before hashing or writing. That variant
+  is measured at 30 and 300 days, and its peak memory must grow with days while the streaming build's does
+  not (rt2 X1).
 - **A-7 (loads elsewhere).**
   - `pandas.read_csv` loads every table with the declared types.
   - An R `read.csv` load is recorded if R is present; otherwise it is NOT RUN, with the reason.
@@ -223,11 +258,16 @@ behavioural hashes.
    - Regenerate `docs/decisions/INDEX.md`.
    - Non-goal: no save reading.
 3. **Implementation.**
-   - [ ] `Column { name, ty: ColumnType }`, `Cell` (null, int64, bool, string, json), and
-     `Table { name, primary_key, columns, rows }`.
+   - [ ] `Column { name, ty: ColumnType }` and `Cell` (null, int64, bool, string, json).
+   - [ ] **Streaming** `TableWriter::create(path, name, primary_key, columns)`:
+     - `push(row)` writes the CSV row and feeds the hasher;
+     - `push` asserts that the primary key strictly ascends, and a violation is a named error;
+     - `finish() -> TableSummary { rows, content_sha256 }`.
+     There is no `Table { rows }` type that holds rows (rt2 X1, X5).
+   - [ ] `SortedTable`, for the O(world) tables `entities` and `state` only: it collects, sorts, then
+     drives a `TableWriter`.
+   - [ ] `BehaviouralHasher`: the rebasing of §5.3 and the one-instant buffer.
    - [ ] A canonical JSON function, with keys sorted recursively (I-3a-6).
-   - [ ] `content_sha256(&Table)` per §5.3, with rows sorted by primary key at hashing time.
-   - [ ] `write_csv(&Table, path)` per §5.4.
    - [ ] Two `DEP-` records: options compared (step §3), the choice, why not our own, the isolating
      interface (named only in `tools/research/src/table.rs`), and the limitation accepted.
 4. **Validation.**
@@ -235,14 +275,18 @@ behavioural hashes.
      'import hashlib…'` from the §5.3 byte string, with the command recorded beside the test. The tables
      have a null, an empty string, a negative integer and a non-ASCII string. This is the independent
      oracle (test rules §25).
-   - [ ] Unit: the hash is unchanged when the same rows are inserted in reverse order.
+   - [ ] Unit: pushing a smaller or equal key after a larger one is refused (the order assertion).
+   - [ ] Unit: `SortedTable` gives the same hash for rows inserted in reverse order.
+   - [ ] Unit: A-3c (rebased cause ids keep causal structure), and a genesis-cause token for a fixture with
+     G = 5.
    - [ ] Unit: two tables that differ only by null versus `""` in one cell have different hashes, and their
      CSV files differ.
    - [ ] Unit: canonical JSON of `{"b":1,"a":{"d":2,"c":3}}` equals the literal `{"a":{"c":3,"d":2},"b":1}`.
    - [ ] Static: `cargo fmt`, `cargo clippy -p mineworld-research -D warnings`,
      `python3 scripts/check_decision_ids.py`.
-5. **Acceptance.** All four unit relations hold. Mutations, each of which must turn a test red:
-   - hashing rows in insertion order;
+5. **Acceptance.** All unit relations hold. Mutations, each of which must turn a test red:
+   - removing the order assertion;
+   - dropping `cause_id` from the behavioural hash (A-3c);
    - writing null and `""` identically;
    - relying on map order for JSON.
 6. **Failure and edge cases.**
@@ -271,6 +315,7 @@ behavioural hashes.
      - per-type rows;
      - request rows from `Dispatch` with `Dispatched` or `Fault`.
    - [ ] `latest_snapshot(head)` gives `entities` and `state` with `as_of_revision`.
+   - [ ] Per fact type, record the inferred column set and every `schema_version` seen (rt2 X4).
    - [ ] `tables.json` assembly.
 4. **Validation.**
    - [ ] Unit:
@@ -310,6 +355,8 @@ behavioural hashes.
    - [ ] Refusal of a non-empty `--out` without `--force`.
    - [ ] Write the files.
    - [ ] Print one line per table: `<table> <rows> rows sha256 <hex>`.
+   - [ ] Print `warning: state and entities are as of revision S, N revisions before the head H` when
+     `lag_revisions > 0` (rt2 X3).
 4. **Validation.**
    - [ ] Integration: A-3 against `mineworld perceived --json` run as a subprocess for every Person of
      Market Town.

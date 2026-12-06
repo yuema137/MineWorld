@@ -1,6 +1,6 @@
 # PR RU-2b — `mineworld experiment`: one file, arms by configuration, common seeds, a run list, resume
 
-**Lifecycle:** `DRAFT — AWAITING RED-TEAM REVIEW AND OPERATOR FREEZE`. Not frozen; it authorizes no code.
+**Lifecycle:** `DRAFT r2 — rt2 review applied (E1–E3, seed nit); AWAITING RED-TEAM CONFIRMATION AND OPERATOR FREEZE`. Not frozen; it authorizes no code.
 **Parent:** [`step-ru-1-3-tooling.md`](step-ru-1-3-tooling.md) §4 (RU-2b); [`overall.md`](overall.md) R-1.1 … R-1.5.
 **Audit base:** `origin/main @ a7559b9d7`.
 **Depends on:**
@@ -8,8 +8,8 @@
 - RU-1: `--manifest`, `reproduce`, `tools/research`;
 - RU-3a: `export`.
 
-**Binding questions:** Q-RUT-3 (L4 arms are separate base packs), Q-RUT-4 (merge patch), Q-RUT-5 (content
-seeds opt-in), Q-RUT-6 (seed rule), Q-RUT-9 (crate).
+**Binding questions:** Q-RUT-3 (L4 arms are separate base packs), Q-RUT-4 (merge patch), Q-RUT-5′ (content
+seeds stated in every file), Q-RUT-6 (seed rule), Q-RUT-9 (crate).
 
 ## 1. Goal
 
@@ -26,10 +26,14 @@ Nothing here simulates. Every run is a child `mineworld run --headless` of an or
 **In:**
 - `tools/research/src/experiment/{file.rs, plan.rs, seeds.rs, merge.rs, execute.rs, verify.rs}`.
 - `mineworld experiment plan|run|status FILE [--out DIR] [--jobs N]`.
-- `run --save` takes a writer lock (§5.5).
+- One writer per save, enforced in `persistence` for `run` and `server` alike (§5.5), with an `ARC-` record.
 - An `ARC-` record for the experiment format.
-- `json-patch` promoted from dev-dependency to dependency of `tools/research`, with a `DEP-` note on its
-  existing record if it has one, otherwise a new record.
+- `json-patch` promoted from a dev-dependency of `mineworld-cli` to a dependency of `tools/research`, which
+  the binary links. Its Cargo comment (`tools/cli/Cargo.toml:84-86`, citing `DEP-15`) says the crate is
+  "never a dependency of the server or the binary", so C1 appends a **dated `DEP-15` note**, and updates the
+  comment, amending that sentence: the RFC 7396 `merge` function is used by the
+  experiment runner, in `tools/research/src/experiment/merge.rs` only, and the server still does not
+  depend on it (rt2 E3).
 - An example experiment under `tools/research/examples/` (the #678 range sweep).
 - `MODULE_SPEC.md` §8.1 and the generated reference.
 
@@ -39,7 +43,7 @@ Nothing here simulates. Every run is a child `mineworld run --headless` of an or
 - LLM arms (RU-1b);
 - Parquet (RU-3b);
 - adaptive designs, samplers (SALib rows enter as an explicit list), or early stopping;
-- any change to `run`'s semantics beyond the writer lock.
+- any change to `run`'s or `server`'s semantics beyond the writer lock.
 
 ## 3. The experiment file (version 1; strict, unknown keys refused)
 
@@ -53,7 +57,7 @@ pace: 900                                # optional; run's default otherwise
 seeds:
   master: 7                              # derived seeds by Q-RUT-6; or `list: [7, 8, 9, 10, 11]`
   replicates: 5
-  content: [happenings.seed]             # optional (Q-RUT-5): section.path leaves that get the replicate's seed
+  content: [happenings.seed]             # REQUIRED (Q-RUT-5′), may be []: section.path leaves that vary per replicate
 arms:                                    # explicit list; the first is the reference by convention only
   - name: baseline
   - name: cafe-ban
@@ -82,8 +86,17 @@ Rules:
 - **Expansion order.** Listed arms in file order × grid product in factor order × replicates 1..R. This
   order is the run list's order.
 - **Seeds.** Every arm uses the same seed list (common random numbers), unless an arm states its own
-  `seeds:`. A content path receives the replicate's seed through a merge patch on that section. If the arm
-  already sets that path, the experiment is refused (ambiguous).
+  `seeds:`.
+  - `seeds.content` is **required** (Q-RUT-5′). It may be `[]`. A file without it is refused, naming the
+    key.
+  - Each listed path receives `seed(r, path)` (Q-RUT-6, derived per path) through a merge patch on that
+    section. If the arm already sets that path, the experiment is refused (ambiguous).
+  - `plan` lists, and records in `plan.json`, **every configured leaf named `seed`** in every arm's World Pack
+    that the experiment holds fixed, with its value. For example: "`weather.seed = 19` fixed for all 150
+    runs".
+- **L4 arms are audited (rt2 E2).** For every arm with its own `world:`, `plan` compares that pack with
+  the base pack file by file, by content hash. It records in `plan.json`, and prints, every added, removed
+  and changed file. An unintended difference in an unrelated file is then visible before any run.
 
 ## 4. Invariants
 
@@ -152,13 +165,37 @@ tail. It writes nothing.
 Ctrl-C reaches the whole foreground process group, so running children stop the same way a `run` does today
 (its save is crash-consistent). The runner exits non-zero after the children exit.
 
-### 5.5 Writer lock
+### 5.5 Writer lock (in `persistence`, for every writer: rt2 E1)
 
-`run --save DIR` takes `DIR/writer.lock` with `std::fs::File::try_lock` (stable since Rust 1.89; the
-workspace pins 1.97.1) for its lifetime, and refuses with "another process is writing this save" if the lock
-is held. This covers a runner killed alone (`kill -9`), whose children keep running: a resume then cannot
-double-write a save. `ci_parity.py` hashes the SQLite tables, not the directory listing; C1 verifies this
-before relying on it.
+**Owner.** `persistence` owns the save, so it owns the rule that a save has one writer.
+- `SqliteBackend::create(dir, …)` and a new `SqliteBackend::open_for_write(dir, …)` take `dir/writer.lock`
+  with `std::fs::File::try_lock` (stable since Rust 1.89; the workspace pins 1.97.1). The backend holds the
+  lock for its lifetime and releases it on drop.
+- If the lock is held, the call refuses with `PersistError::SaveBusy { path }`, "another process is writing
+  this save".
+- `SqliteBackend::open` stays the **reader** constructor and takes no lock, so readers keep working beside a
+  live writer (`tools/cli/src/history.rs` relies on this for the server's `perceived` backfill).
+
+**Callers that change to the writer constructor:**
+- `run` resume (`tools/cli/src/run.rs:363`);
+- `server` resume (`tools/cli/src/serve.rs:512`);
+- the two `create` call sites (`run.rs:347`, `serve.rs:543`) are covered by `create` itself.
+
+**Callers that stay readers:** `inspect`, `perceived`, `biography`, `replay` (`main.rs:923`, which verifies
+and never commits), `run`'s own post-run `Fingerprint::of_save` (`run.rs:530`), and every test that only
+reads.
+
+**Why.** A runner killed alone (`kill -9`) leaves its children running. A resume then gets `SaveBusy` for
+those runs instead of double-writing a save. `server --save` is protected by the same rule in the same PR.
+
+**The extra file.** `writer.lock` stays in the save directory after the writer exits (it is empty). C1
+confirms that it is tolerated by:
+- `inspect`, `perceived` and `replay`, which open `world.sqlite` by name;
+- `scripts/check_scratch.py`, which judges scratch directories, not save contents;
+- `ci_parity.py`, which hashes SQLite tables;
+- the Windows save-move tests (step-12 §17.14).
+
+An `ARC-` record ("one writer per save, enforced by persistence") is part of C1.
 
 ## 6. Acceptance (relations that can fail)
 
@@ -194,6 +231,15 @@ before relying on it.
 - **A-8 (portable).** The index's `fact_log_sha256` column for the 15-run experiment is equal on a second
   operating system. This runs on CI's `windows-2025` runner through a test target the `platforms` layer
   already runs, or is recorded NOT RUN with the reason. It is required before RM-1, not for this PR's merge.
+- **A-9 (fixed seeds visible, Q-RUT-5′).**
+  - With `seeds.content: []`, `plan` prints and records `happenings.seed = 7` and `weather.seed = 19` as fixed
+    for all runs.
+  - With `seeds.content: [happenings.seed]`, only `weather.seed` is listed as fixed, and the 5 replicates
+    get 5 distinct `happenings` seeds, each equal to the `seed(r, "happenings.seed")` literal.
+  - Mutation that must make A-9 FAIL: listing only the configure files the experiment overrides.
+- **A-10 (L4 drift visible, rt2 E2).** An L4 arm whose pack differs from the base in the removed System and
+  its sections, **and** in one unrelated file (a changed comment in `configure/needs.yaml`), is reported with
+  both differences in `plan.json` and on stdout.
 
 ## 7. Commit plan
 
@@ -203,33 +249,42 @@ before relying on it.
 2. **Scope.**
    - `experiment/file.rs` (strict serde types), `merge.rs` (RFC 7396 through `json_patch::merge`),
      `seeds.rs`.
-   - `tools/cli/src/run.rs`: the writer lock.
-   - `tools/research/Cargo.toml`: `json-patch`.
+   - `persistence/src/sqlite.rs` (`create` locks, the new `open_for_write`, `PersistError::SaveBusy`), and
+     the writer call sites `tools/cli/src/run.rs:363` and `tools/cli/src/serve.rs:512` (§5.5).
+   - `tools/research/Cargo.toml`: `json-patch`. `docs/decisions/DEP-15.md`: a dated note. The
+     `tools/cli/Cargo.toml` comment is updated.
+   - `docs/decisions/ARC-<next>.md`: one writer per save.
 3. **Implementation.**
    - [ ] File types, with unknown keys refused and paths relative to the file.
    - [ ] Merge into canonical JSON.
    - [ ] The Q-RUT-6 seed function.
-   - [ ] Lock: `File::try_lock` on `DIR/writer.lock`, held until `run` returns.
+   - [ ] Lock in `persistence` per §5.5. The backend holds the `File` and drops it with the backend.
+   - [ ] `seeds.content` required; `seed(r, path)` per Q-RUT-6.
 4. **Validation.**
    - [ ] Unit: seeds are checked against literal values from `hashlib`.
    - [ ] Unit: merge with RFC 7396 appendix A's examples as literals.
    - [ ] Unit: a file with an unknown key, two arms with one slug, or a content path set by an arm is
      refused.
-   - [ ] Integration: two `run --save S` at once: the second exits non-zero with the lock message.
+   - [ ] Integration: two `run --save S` at once: the second exits non-zero with `SaveBusy`. The same for
+     `server --save S` while a `run` holds S, and for `run` while a `server` holds it.
+   - [ ] Integration: `inspect`, `perceived` and `replay` of S succeed while a writer holds S, and after
+     it exits with `writer.lock` left behind. `check_scratch.py` passes on the test scratch.
    - [ ] Check that `ci_parity.py record` output is unchanged by the lock file (A-6 of RU-1, re-run).
 5. **Acceptance.** As in item 4. Mutation that must turn a test red: putting the arm index in the seed hash.
 6. **Failure and edge cases.**
-   - A lock on a filesystem without advisory locks: `try_lock` returns `Unsupported`, and `run` refuses
-     with that reason rather than continuing unlocked.
+   - A filesystem without advisory locks: `try_lock` returns `Unsupported`, and the writer constructor
+     refuses with that reason rather than continuing unlocked.
+   - A file without `seeds.content` is refused, naming the key.
 7. **Commands and evidence.** `cargo test -p mineworld-research`; `cargo test -p mineworld-cli --test
    run_lock`.
 8. **Commit boundary.** Local logic and the lock.
-   - [ ] Review: check the lock is released on every exit path, including errors, and that `server --save`
-     is noted as a follow-up rather than changed silently.
+   - [ ] Review: check the lock is released on every exit path, including errors and panics. Check that every
+     writing call site uses the writer constructor (`git grep "SqliteBackend::open("` reviewed one by one)
+     and no reader does.
 
 ### C2 — plan: expansion, materialized arms, validation before any run
 
-1. **Goal.** I-2b-1 … I-2b-3, A-1, A-2 and A-7.
+1. **Goal.** I-2b-1 … I-2b-3, A-1, A-2, A-7, A-9 and A-10.
 2. **Scope.** `experiment/plan.rs`, `tools/cli/src/experiment.rs` (`plan` subcommand).
 3. **Implementation.**
    - [ ] Expand the run list.
@@ -237,7 +292,7 @@ before relying on it.
    - [ ] Validate each distinct arm in-process, by the same functions `validate` and `decisions` call.
    - [ ] Write `plan.json` last.
 4. **Validation.**
-   - [ ] Integration: A-1, A-2 and A-7 on Market Town.
+   - [ ] Integration: A-1, A-2, A-7, A-9 and A-10 on Market Town and a scratch L4 copy.
 5. **Acceptance.** A-1, A-2 and A-7. Mutation that must make A-2 FAIL: validating lazily per run.
 6. **Failure and edge cases.**
    - A missing base pack is refused before expansion.

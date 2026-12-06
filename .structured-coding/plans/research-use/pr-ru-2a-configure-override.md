@@ -1,6 +1,6 @@
 # PR RU-2a — `--configure KEY=FILE`: a run-level Interaction List section in place of the pack's file
 
-**Lifecycle:** `DRAFT — AWAITING RED-TEAM REVIEW AND OPERATOR FREEZE`. Not frozen; it authorizes no code.
+**Lifecycle:** `DRAFT r2 — rt2 nits applied; AWAITING RED-TEAM CONFIRMATION AND OPERATOR FREEZE`. Not frozen; it authorizes no code.
 **Parent:** [`step-ru-1-3-tooling.md`](step-ru-1-3-tooling.md) §4 (RU-2a), Q-RUT-2; [`overall.md`](overall.md) R-1.2 (a).
 **Audit base:** `origin/main @ a7559b9d7`.
 **Requirement sources:**
@@ -52,7 +52,7 @@ use it the same way.
 - **I-2a-3 Recorded.** An override reaches world state only through genesis configuration facts, so the
   fact log and the fingerprint record it.
 - **I-2a-4 Resume consistency.** A resume or replay whose effective configuration differs from the save's
-  genesis is refused by the existing drift check (`worldpack/src/read.rs:581` `check_configuration`; `run.rs`
+  genesis is refused by the existing drift check (`worldpack/src/configure.rs:581` `check_configuration`; `run.rs`
   `Begun::new` calls it). The flag is "never saved" in the same sense as `--decisions`: a resume must be
   given it again, and is refused if it is not.
 - **I-2a-5 Allowed keys.** K must be an enabled, configurable System Pack of the world (rule 4c of
@@ -88,6 +88,16 @@ use it the same way.
   Both fingerprints **differ** from the baseline's. The fingerprint is the `history` line; the content is
   RU-3a's `events/spoke` hash once RU-3a has merged, and otherwise the sorted `spoke` lines of `inspect
   --last`.
+- **A-1b (equivalence, more cases; rt2 nit).** The same equality holds:
+  - for **replacing an already listed key**: `--configure happenings=H` with `seed: 8`, against a copy whose
+    `configure/happenings.yaml` has `seed: 8`;
+  - for **a key whose configuration names a `data/` attachment**: `--configure weather=W`, a copy of
+    Market Town's `weather.yaml` with `seed: 20`, whose `record.data` still resolves under the pack root
+    (I-2a-6), against the copy with the same file.
+
+  Each pair must have an equal fingerprint. The `happenings` pair must also differ from the baseline. The
+  `weather` pair need not: with `source: record` the seed draws only the days the record lacks, so a
+  baseline-equal result there is not a failure.
 - **A-2 (manipulation check).** `mineworld interactions worlds/market-town --configure conversation=F --json`
   shows the resolved range as 1500. Without the flag it shows the default.
 - **A-3 (refusals before any write).** Each case below exits non-zero naming the key (and the bound, or the
@@ -162,7 +172,7 @@ use it the same way.
    - [ ] Thread the overrides through.
    - [ ] Add the header clause.
 4. **Validation.**
-   - [ ] `tools/cli/tests/configure_override.rs`: A-1 … A-5, real runs, release or opt-level-1 binary.
+   - [ ] `tools/cli/tests/configure_override.rs`: A-1, A-1b and A-2 … A-5, real runs, release or opt-level-1 binary.
    - [ ] A-6: `ci_parity.py record` with the base commit's binary and the head's, then `compare`, both on
      macOS, recorded locally. The full three-platform comparison is CI's milestone/nightly job and is not
      required here.
