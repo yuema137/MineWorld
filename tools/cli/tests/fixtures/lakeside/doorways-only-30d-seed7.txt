@@ -3,37 +3,38 @@
 # reason 2026-11-27: re-recorded by PR world-begins (ARC-371): Lakeside begins at 07:00, so every day's count moves; captured from this test's own output on the merge with main 8745f572. No bodies or doorway change.
 # reason 2026-11-28: re-recorded by PR PDN (ARC-363): Lakeside names its ten places, so genesis gains ten place-named facts; every day's count is exactly 10 higher, with a 'facts place-named 10' line; captured from this test's own output on the merge with main 805498ce. No bodies or doorway change.
 # reason 2026-11-29: re-recorded by #613 at main 6191246e (PDN merged). PDN's capture above predates its own later commits (8e1298ac, one Locale for names; 11f57fc2, place-named system-internal), which change fact bytes but no count: every line is the same but the history fingerprint (6d86db8fbc5de28f -> c20e387b12279317). Taken from CI's own Linux output of this test (milestone run 46355920823, head 8dc2c877). No bodies or doorway change.
+# reason 2026-12-05: re-recorded by AD-b (action-duration D-AD-2, consumption v3): a meal is a meal Process that states meal-ended at its end; every day's count rises by exactly that day's meal ends (400 in 30 days, a 'facts meal-ended 400' line) and the history fingerprint moves; every other line is the same; captured from this test's own output on 2c32ba15 (main 963f0ae5). No bodies or doorway change.
 [mineworld] run Lakeside (lakeside): seats alba, bruno, celia, dario, elin, finn, greta, hugo, ines, nils; seed 7; to day 30; pace 900s; in memory
-day 1  revision -  facts 2595
-day 2  revision -  facts 5048
-day 3  revision -  facts 7470
-day 4  revision -  facts 9880
-day 5  revision -  facts 12306
-day 6  revision -  facts 14739
-day 7  revision -  facts 17193
-day 8  revision -  facts 19624
-day 9  revision -  facts 21997
-day 10  revision -  facts 24384
-day 11  revision -  facts 26832
-day 12  revision -  facts 29208
-day 13  revision -  facts 31648
-day 14  revision -  facts 34019
-day 15  revision -  facts 36382
-day 16  revision -  facts 38833
-day 17  revision -  facts 41260
-day 18  revision -  facts 43653
-day 19  revision -  facts 46166
-day 20  revision -  facts 48600
-day 21  revision -  facts 51052
-day 22  revision -  facts 53494
-day 23  revision -  facts 55920
-day 24  revision -  facts 58293
-day 25  revision -  facts 60708
-day 26  revision -  facts 63099
-day 27  revision -  facts 65451
-day 28  revision -  facts 67769
-day 29  revision -  facts 70196
-day 30  revision -  facts 72596
+day 1  revision -  facts 2617
+day 2  revision -  facts 5087
+day 3  revision -  facts 7519
+day 4  revision -  facts 9943
+day 5  revision -  facts 12383
+day 6  revision -  facts 14825
+day 7  revision -  facts 17292
+day 8  revision -  facts 19738
+day 9  revision -  facts 22126
+day 10  revision -  facts 24523
+day 11  revision -  facts 26984
+day 12  revision -  facts 29375
+day 13  revision -  facts 31828
+day 14  revision -  facts 34213
+day 15  revision -  facts 36583
+day 16  revision -  facts 39048
+day 17  revision -  facts 41491
+day 18  revision -  facts 43901
+day 19  revision -  facts 46429
+day 20  revision -  facts 48873
+day 21  revision -  facts 51337
+day 22  revision -  facts 53794
+day 23  revision -  facts 56232
+day 24  revision -  facts 58620
+day 25  revision -  facts 61045
+day 26  revision -  facts 63449
+day 27  revision -  facts 65810
+day 28  revision -  facts 68140
+day 29  revision -  facts 70578
+day 30  revision -  facts 72996
 consults   54903
 requests   accept-invitation accepted 955
 requests   decline-invitation accepted 405
@@ -66,6 +67,7 @@ facts      items-produced 387
 facts      items-transferred 965
 facts      joined-group-activity 253
 facts      left-group-activity 580
+facts      meal-ended 400
 facts      named 10
 facts      passage-opened 9
 facts      person-entered-place 2414
@@ -78,4 +80,4 @@ facts      walk-ended 9906
 facts      walk-started 9906
 activity   days 1-30  alba move 2502 talk 983  bruno move 2627 talk 904  celia move 2953 talk 937  dario move 2252 talk 936  elin move 2564 talk 901  finn move 2314 talk 977  greta move 3063 talk 896  hugo move 2964 talk 637  ines move 2620 talk 871  nils move 2244 talk 854
 faults     0
-history    72596 facts, fingerprint c20e387b12279317 (FNV-1a 64, for reading; not evidence)
+history    72996 facts, fingerprint 5b0088ce1a6f8888 (FNV-1a 64, for reading; not evidence)
