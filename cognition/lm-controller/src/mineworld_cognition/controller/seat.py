@@ -243,12 +243,13 @@ class SeatRunner:
 
     async def _join_and_serve(self) -> Literal["handback", "ended"]:
         seat = await self._joined()
-        if self._retry_leave:
-            # The handback's `leave` was not confirmed, so the seat was held for this runner and its fallback never
-            # drove (#709, D1). Re-taken with the kept secret, it is given back once more, so the fallback really
-            # drives for a handback period. Once per handback: a second unconfirmed `leave` is kept, counted and
-            # said, and the seat is served again — never a loop.
-            self._retry_leave = False
+        retry, self._retry_leave = self._retry_leave, False
+        if retry and seat.welcome.took_over == "held":
+            # The handback's `leave` was not confirmed and the re-take found the seat held for this runner: its
+            # fallback never drove (#709, D1). Given back once more, so the fallback really drives for a handback
+            # period. Once per handback: a second unconfirmed `leave` is kept, counted and said, and the seat is
+            # served again — never a loop. A `hosted` re-take means the first `leave` did reach the server (only its
+            # `closing` was lost): the handback happened, and a second one would only idle the seat again.
             left = await seat.leave()
             self._give_back(left)
             if left != "unconfirmed":

@@ -55,7 +55,7 @@ docstring says so and points to `leave()` for callers that must know. `detach()`
 
 | Caller | What it does with an unconfirmed `leave` |
 | --- | --- |
-| `SeatRunner._serve` (handback, §5.8) and `_join_and_serve` (D1, ruled 2026-12-06) | keeps the resume secret and counts `unconfirmed_leaves`. The rejoin after `handback_s` passes the secret (§5.10's read at join) and re-takes the held seat (`took_over: "held"`), then **gives it back once more**: during the first period the seat was held for the runner, so the person's fallback never drove, and the point of a handback is that it does. A confirmed second `leave` is a real handback: the runner waits `handback_s` again while the fallback drives. **Bound: one retry per handback.** An unconfirmed second `leave` keeps the secret, is counted and said (one stderr line), and the runner re-takes and serves the seat — never a loop. (This replaces "no second leave" of this note's first draft.) |
+| `SeatRunner._serve` (handback, §5.8) and `_join_and_serve` (D1, ruled 2026-12-06) | keeps the resume secret and counts `unconfirmed_leaves`. The rejoin after `handback_s` passes the secret (§5.10's read at join); **only when the welcome says `took_over: "held"`** does the runner give the re-taken seat back once more: during the first period the seat was held for the runner, so the person's fallback never drove, and the point of a handback is that it does. A confirmed second `leave` is a real handback: the runner waits `handback_s` again while the fallback drives. **Bound: one retry per handback.** An unconfirmed second `leave` keeps the secret, is counted and said (one stderr line), and the runner re-takes and serves the seat — never a loop. (This replaces "no second leave" of this note's first draft.) **`held` versus `hosted` (#715 review F3):** a re-take welcomed `hosted` means the first `leave` did reach the server and only its `closing` was lost: the handback happened, the stale secret is refused `invalid_resume`, the SDK joins without it, and the runner serves the seat at once with the new secret — a second `leave` would only idle the seat one more period. |
 | `SeatRunner._hosted_here` (F-P6-3's guard) | a later fallback on the re-taken seat may hand back again: the guard reads `took_over: "hosted"` or a `"held"` welcome after an earlier `"hosted"` one in this runner's life (otherwise one unconfirmed leave would end handbacks for the rest of the run). A process restarted inside the hold knows no earlier welcome and stands, as before (AP6-9) |
 | `SeatRunner._leave_on_stop` (shutdown, §5.16) | keeps the resume secret and counts `unconfirmed_leaves`; the next start re-takes the held seat inside the hold, as after a kill (F-P6-4) |
 | `mineworld_agent` `Handle.stop(give_back=True)` — the `leave` tool, the idle release, a join that saw no observation, `Player.close` (#715 review R1) | keeps the handle's state file (its resume secret and cursor), so the agent's next `join` re-takes the held seat; on every path writes one stderr line and counts `Player.unconfirmed_leaves`; the `leave` tool's result also gains `confirmed: false` |
@@ -152,3 +152,22 @@ M2   already_ended as unconfirmed -> the unit case FAILS
 Not done, recorded: the red team's nit "a leave sent whose `closing` is dropped leaves a stale secret; the rejoin gets
 `invalid_resume`, retries without it and joins `hosted`" — the SDK's row 7 already does this (`test_row_7_…`); no
 runner-level test pins it here.
+
+### #715 re-check (F1, F2, F3 all required), 2026-12-06
+
+```text
+F3  the retry leave only when the re-take's welcome is `held`; a `hosted` re-take (the first leave arrived, its
+    closing was lost) is served at once with the new secret
+F2  in `unconfirmed`, no secret while the fallback drives (the confirmed retry deleted it)
+F1  "the fallback drove" requires the request to come before the runner's next consult (it sends nothing for a
+    refused consult), so the re-taken seat's own handback no longer satisfies it
+new mode `closing-dropped`: the first leave reaches the server, its closing is lost -> one handback period, no
+    second leave, no stale secret left after the rejoin, unconfirmed_leaves 1
+
+test_controller_unconfirmed_leave.py (4 modes), 3 runs                       PASS 4 passed each
+test_controller_seat.py + test_controller_log.py + test_controller_server.py PASS 41 passed
+clients/agent/tests/test_leave_unconfirmed.py                                PASS 5 passed
+M-B  the retry's give-back deletes no secret -> FAILS "a secret was left while the fallback drove"
+M-F3 the retry regardless of `held`          -> [closing-dropped] FAILS (back two periods after the handback)
+M-A  the retry never sent                    -> [unconfirmed] FAILS ("consults_when_it_drove": 2)
+```
