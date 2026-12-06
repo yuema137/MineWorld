@@ -37,5 +37,10 @@
       "max": 6.0,
       "source": "the clavicle's elevation from the body's relaxed standing rest, which is the body's own standing loop (tools/sit_gates.gd records the loop's mean JointAngles.clavicle_elevation per body as clavicle_zero_deg and reads every clavicle row less it; coordinator decision (B) of 2026-12-01, PR S34-f 5.3; PR S34-f 15, session shoulders; bounds by the coordinator's decision of 2026-12-01). Depression -5.3: Hallaceli H, Cimbiz A, Cavlak U, Gunal I, Ranges of scapular elevation and depression in healthy male subjects, Joint Dis Rel Surg 2006;17(2):85-88, Table I, Fig. 1: 907 seated men aged 19-30, active movement, a goniometer along the jugular-notch-to-anterior-acromion line; Table I gives absolute positions: rest R 9.48 +- 4.37 deg / L 10.71 deg, depression R 4.16 +- 4.47 deg / L 5.38 deg; -5.3 deg is the mean maximum active depression relative to relaxed rest, derived by subtraction (not stated in the paper). Elevation 6: Ludewig PM et al., J Bone Joint Surg Am 2009;91(2):378-389: Table I gives a rest of 5.9 +- 1 deg; the text's 'about 6 deg rise' is 'from 11 to 17 deg' in Fig. 5-A, which starts at 11 deg, not at rest, so measured from rest the rise may be larger; the per-angle data is in the online appendix, which has not been read. Also judged on a cut seat's placed seated loop."
     }
+  },
+  "seat_contact": {
+    "bound_mm": 20,
+    "rationale": "G-13: a seated body's lowest seat vertex lies within this of the seat surface it sits on, above or below. The one source for the seat probe, the no-clipping gate's seat band, the sitting gate, check_cast CC-13 and the depiction tool (PR S34-f 15 session 14, R2 option (b)); pose_sheet.gd's own constant is pinned equal by a test.",
+    "source": "step-26 6.1 G-13 (S26), inherited, never widened after a measurement"
   }
 }

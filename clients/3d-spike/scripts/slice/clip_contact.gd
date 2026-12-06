@@ -11,7 +11,7 @@
 ##     `_inside`) and deeper than
 ##     `item.overlap.parts` (the distance to the nearest drawn triangle, searched within DEPTH_SEARCH_M; deeper is
 ##     reported as "beyond" it) fails, naming the bone, the clip, the frame and the furnishing met -- unless the
-##     triangle above it is the seat surface under the pelvis (horizontal, within `seat.contact` of the drawn seat) and
+##     triangle above it is the seat surface under the pelvis (horizontal, within `seat_m` of the drawn seat) and
 ##     the vertex belongs to the hips or a thigh: that contact is the seat's, judged by G-13;
 ##   - a foot whose support points (`GroundContact`, the cast pipeline's step-26 G-4 measure, as C3's clip gate reads
 ##     them) sink below the floor by more than `floor.sink.foot` fails, naming the side; any other part below the
@@ -55,8 +55,8 @@ var sink_m := -1.0
 ## How far a planted foot may float over the floor (`floor.float.planted`): the seat probe's seated-feet row.
 var float_m := -1.0
 var problem := ""
-## G-13's bound (S26 §6.1), the tolerance file's `seat.contact` (one source, PR S34-f §15 session 14): what "the
-## seat surface" means in height, here and in the seat probe.
+## G-13's bound (S26 §6.1), the sit gate's `sit_joint_ranges.json` `seat_contact` (`JointAngles.seat_contact_m`; one
+## source, PR S34-f §15 session 14, R2): what "the seat surface" means in height, here and in the seat probe.
 var seat_m := -1.0
 ## A planted mutation (`--slice-seat-skip-update=`): the skeleton update of this processed frame of the play (counted
 ## from 1) is not recorded, as if the frame had produced none; the play must end unmeasured. 0: none skipped.
@@ -71,13 +71,15 @@ func _init() -> void:
 		problem = "no tolerance file at %s" % path
 		return
 	var regions: Dictionary = data["regions"]
-	for pair in [["item.overlap.parts", "overlap_m"], ["floor.sink.foot", "sink_m"], ["floor.float.planted", "float_m"],
-			["seat.contact", "seat_m"]]:
+	for pair in [["item.overlap.parts", "overlap_m"], ["floor.sink.foot", "sink_m"], ["floor.float.planted", "float_m"]]:
 		var r: Variant = regions.get(pair[0])
 		if typeof(r) != TYPE_DICTIONARY or not r.has("bound_mm"):
 			problem = "no region %s in %s" % [pair[0], path]
 			return
 		set(pair[1], float(r["bound_mm"]) / 1000.0)
+	seat_m = JointAngles.seat_contact_m()
+	if seat_m <= 0.0:
+		problem = "no seat_contact in %s" % JointAngles.RANGES
 
 
 ## Plays the three clips on `n` (already in the tree, standing at the pelvis point `at`, turned to `yaw`) onto a

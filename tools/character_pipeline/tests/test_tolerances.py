@@ -101,11 +101,3 @@ def test_a_pack_may_tighten_a_bound_and_may_not_loosen_one(tmp_path: Path) -> No
     assert tightened.sha256 != base.sha256
     with pytest.raises(ToleranceError, match=r"floor\.sink\.foot 8 mm loosens"):
         base.tightened_by(_write(tmp_path, "loose.json", _pack(8)))
-
-
-def test_the_pose_sheet_keeps_g13_equal_to_the_seat_contact_region() -> None:
-    # pose_sheet.gd (step-26, on main before PR S34-f) keeps its own G-13 constant; every newer reader takes
-    # the region (red team R2, PR S34-f §15 session 14). Existing debt, pinned so the two cannot drift apart.
-    text = (Path(__file__).resolve().parents[1] / "godot" / "pose_sheet.gd").read_text(encoding="utf-8")
-    line = next(ln for ln in text.splitlines() if ln.startswith("const SEAT_MM := "))
-    assert float(line.split(":=")[1]) == Tolerances.load().bound("seat.contact")

@@ -15,6 +15,15 @@ static var _ranges: Dictionary = {}
 
 ## The cited ranges, `{ joint -> [min, max] }` degrees, read once from [constant RANGES]. Empty (and an error) when
 ## the file is missing or malformed: a caller that needs a bound then has none, and says so.
+## G-13's seat-contact bound, metres (`seat_contact.bound_mm` of the ranges file; PR S34-f §15 session 14, R2: one
+## source for every reader); -1.0 when the file has none.
+static func seat_contact_m() -> float:
+	var doc: Variant = JSON.parse_string(FileAccess.get_file_as_string(RANGES))
+	if typeof(doc) != TYPE_DICTIONARY or typeof((doc as Dictionary).get("seat_contact")) != TYPE_DICTIONARY:
+		return -1.0
+	return float(doc["seat_contact"].get("bound_mm", -1000.0)) / 1000.0
+
+
 static func ranges() -> Dictionary:
 	if not _ranges.is_empty():
 		return _ranges

@@ -10,8 +10,8 @@ the seated loop, the lowest seat vertex against the seat. This module judges tho
 - **ROM** (I-34f-8): every joint angle inside the range of `ROM_DEG`, each with its source beside it;
 - **ground** (step-26 §15.1): no foot's lowest support point below the floor by more than `floor.sink.foot` of
   the tolerance file (never a literal; I-S36-2);
-- **G-13** (I-34f-5): in the seated loop, the lowest seat vertex within `seat.contact` of the tolerance file
-  (`SEAT`) of the seat surface.
+- **G-13** (I-34f-5): in the seated loop, the lowest seat vertex within `seat_contact_mm()` of the seat
+  surface (`sit_joint_ranges.json` `seat_contact`, the one source).
 
 `--write` records each body's block (`sit_gates`) in its manifest, or in the index entry of a reference body,
 where `scripts/check_cast.py` (CC-13) re-judges it from the recorded numbers. A planted run is never recorded.
@@ -89,7 +89,15 @@ def zero_failures(body: str, row: Mapping[str, object]) -> list[Failure]:
 
 # G-13, the seat contact (step-26 §6.1; `pose_sheet.gd` SEAT_MM): the lowest seat vertex within this of the
 # seat.
-SEAT = "seat.contact"
+# G-13's bound (step-26 §6.1): `seat_contact` of the client's ranges file, the one source every reader takes
+# it from (PR S34-f §15 session 14, R2 option (b)).
+RANGES_FILE = Path(__file__).resolve().parents[3] / "clients/3d-spike/assets/characters/sit_joint_ranges.json"
+
+
+def seat_contact_mm() -> float:
+    return float(json.loads(RANGES_FILE.read_text(encoding="utf-8"))["seat_contact"]["bound_mm"])
+
+
 SINK = "floor.sink.foot"
 # The seated-feet row (PR S34-f session 4): seated and still on a set whose take rests the feet on the floor
 # (the client's `Human.SIT_FEET_ON_FLOOR`), no planted foot higher over it than this region's bound.
@@ -370,7 +378,7 @@ def _ground(body: str, label: str, clip: str, c: Mapping[str, object], sink_mm: 
 def judge(report: Mapping[str, object], tolerances: Tolerances) -> list[Failure]:
     sink = tolerances.bound(SINK)
     float_mm = tolerances.bound(FLOAT)
-    seat_mm = tolerances.bound(SEAT)
+    seat_mm = seat_contact_mm()
     out: list[Failure] = []
     for row in cast(list[dict[str, object]], report["bodies"]):
         out += zero_failures(str(row["id"]), row)
@@ -641,7 +649,7 @@ def write(
             CLAV_ZERO: row.get(CLAV_ZERO),
             "seats": seats,
             "rom_deg": {k: list(v) for k, v in ROM_DEG.items()},
-            "seat_mm": tolerances.bound(SEAT),
+            "seat_mm": seat_contact_mm(),
             "tolerances": ground.TOLERANCES,
             "tolerances_sha256": tolerances.sha256,
             "pass": not zero_failures(body.id, row)
@@ -650,6 +658,7 @@ def write(
                 cast(list[dict[str, object]], row["seats"]),
                 tolerances.bound(SINK),
                 tolerances.bound(FLOAT),
+                seat_contact_mm(),
             ),
             "measured_by": (
                 "tools/character_pipeline/cast.py sit-gates (clients/3d-spike/tools/sit_gates.gd, every "

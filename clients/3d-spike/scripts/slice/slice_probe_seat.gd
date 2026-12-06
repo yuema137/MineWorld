@@ -1,6 +1,6 @@
 ## `--slice-seat` (S33-f AC-f-2, AC-f-3; step-33 AC-S33-3, X-4): every sit point of the world's sit-point
 ## depiction file, with every body this client can draw, seats the body's own seat on the DRAWN seat
-## within G-13's `seat.contact` of the tolerance file (`_seat_mm`).
+## within G-13's `seat_contact` of `sit_joint_ranges.json` (`_seat_mm`).
 ##
 ## Connected, like `--slice-link`: the probe walks the depiction's probe route on the real controller,
 ## and in each place it reaches, once the place's furnishings are drawn from the disclosure, for every
@@ -11,7 +11,7 @@
 ##   - each body: built as the client draws a person (`NPC.make_body`), stood at the pelvis, seated with
 ##     `Human.sit_on(seat_height_m)` (the depiction's placement, the one every seated person gets), and
 ##     its lowest seat vertex measured (`SeatContact.lowest`);
-##   - the row: the contact's height against the drawn seat's, within `_seat_mm` (G-13, `seat.contact`).
+##   - the row: the contact's height against the drawn seat's, within `_seat_mm` (G-13, `seat_contact`).
 ## A character whose body this checkout cannot build (no manifest, a Git LFS pointer) is reported
 ## `SKIP <character> no body`, never as a pass. Verdict: `all seat checks pass` or
 ## `<n> SEAT CHECKS FAILED`, each failure naming the point and the body. The bodies come from the pack's
@@ -27,7 +27,7 @@ class_name SliceProbeSeat
 extends SliceProbeWorld
 
 const SEAT_MODES := ["seat"]
-## G-13's bound (S26 §6.1), millimetres: the tolerance file's `seat.contact`, read by `SliceClipContact` (one
+## G-13's bound (S26 §6.1), millimetres: `sit_joint_ranges.json`'s `seat_contact`, read by `SliceClipContact` (one
 ## source, PR S34-f §15 session 14; I-34f-4); set by `_seat_check` before any row.
 var _seat_mm := -1.0
 ## How far above `seat_height_m` the ray still takes a surface for the seat, metres: room for X-4's

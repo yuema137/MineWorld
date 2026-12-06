@@ -526,12 +526,19 @@ from mwcast.sit_gates import PLACED as SIT_PLACED  # noqa: E402
 from mwcast.sit_gates import CLAV_ZERO as SIT_CLAV_ZERO  # noqa: E402
 from mwcast.sit_gates import is_cut, set_for  # noqa: E402
 
-# G-13's bound is the tolerance file's `seat.contact` (one source, PR S34-f §15 session 14).
-SIT_SEAT = "seat.contact"
+# G-13's bound: `seat_contact` of the client's ranges file (SIT_RANGES), the one source (PR S34-f §15 session 14,
+# R2 option (b)); `sit_ranges_failures` refuses the file without it.
 SIT_CLIPS = ("SitDown", "SitIdle", "StandUp")
 # The 3D client's copy of the same table, which it reads to cut a seat for a body (PR S34-f §5.4): it must equal
 # SIT_ROM_DEG row for row (`sit_ranges_failures`).
 SIT_RANGES = ROOT / "clients/3d-spike/assets/characters/sit_joint_ranges.json"
+
+
+def sit_seat_mm() -> float:
+    """G-13's bound from SIT_RANGES (`seat_contact.bound_mm`); -1 when missing (then every seat row fails)."""
+    doc = json.loads(SIT_RANGES.read_text(encoding="utf-8"))
+    seat = doc.get("seat_contact") if isinstance(doc, dict) else None
+    return float(seat["bound_mm"]) if isinstance(seat, dict) and "bound_mm" in seat else -1.0
 
 
 def sit_ranges_failures(doc: object) -> list[str]:
@@ -543,6 +550,9 @@ def sit_ranges_failures(doc: object) -> list[str]:
         return [f"CC-13 {SIT_RANGES.name}: no ranges_deg"]
     r = cast(dict[str, object], rows)
     failures: list[str] = []
+    seat = cast(dict[str, object], doc).get("seat_contact")
+    if not (isinstance(seat, dict) and isinstance(seat.get("bound_mm"), (int, float)) and seat.get("source")):
+        failures.append(f"CC-13 {SIT_RANGES.name}: no seat_contact bound with a source (G-13)")
     if set(r) != set(SIT_ROM_DEG):
         failures.append(f"CC-13 {SIT_RANGES.name}: joints {sorted(r)} differ from {sorted(SIT_ROM_DEG)}")
     for joint, (lo, hi) in SIT_ROM_DEG.items():
@@ -567,7 +577,7 @@ def sit_failures(gates: object, bounds: Bounds | None = None) -> list[str]:
     """CC-13: on every frame of the recorded sitting clips, at every recorded seat, with the fit applied, every
     lower-body joint angle inside SIT_ROM_DEG, no foot under the floor by more than `floor.sink.foot` of the
     tolerance file (measured under that file's hash), and the seated loop's lowest seat vertex within G-13's
-    `seat.contact` of the seat. Recomputed from the recorded extremes, never from the block's own verdict."""
+    the ranges file's `seat_contact` of the seat. Recomputed from the recorded extremes, never from the block's own verdict."""
     if not isinstance(gates, dict):
         return ["no sit_gates block (run `tools/character_pipeline/cast.py sit-gates --write`)"]
     g = cast(dict[str, object], gates)
@@ -645,9 +655,9 @@ def sit_failures(gates: object, bounds: Bounds | None = None) -> list[str]:
                     failures.append(f"CC-13 {label} SitIdle seat contact: no measurement")
                 else:
                     v = cast(list[float], span)
-                    if max(abs(v[0]), abs(v[2])) > b[SIT_SEAT]:
+                    if max(abs(v[0]), abs(v[2])) > sit_seat_mm():
                         failures.append(
-                            f"CC-13 {label} SitIdle seat contact {v[0]}..{v[2]} mm outside +-{b[SIT_SEAT]} (G-13)"
+                            f"CC-13 {label} SitIdle seat contact {v[0]}..{v[2]} mm outside +-{sit_seat_mm()} (G-13)"
                         )
     return failures
 

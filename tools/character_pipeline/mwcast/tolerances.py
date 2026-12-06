@@ -35,7 +35,6 @@ KEYS = frozenset(
         "item.rest.floor",
         "item.overlap.parts",
         "scene.mesh_over_solid",
-        "seat.contact",
     }
 )
 _FIELDS = ("bound_mm", "rationale", "source", "status")
