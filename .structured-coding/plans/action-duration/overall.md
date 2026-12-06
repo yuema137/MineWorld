@@ -278,6 +278,24 @@ plus `origin/docs/plan-action-duration` (this design, AC-AD-4 at `ec821012`).
      posture-withheld check, and pre-N2 with the withheld offer.
   5. Push once.
 
+### Bringing #683 current (2026-12-06, after #565 and #682 merged; main `31d71760`)
+
+- **Merge `4815f9fa`.** The conflicts were text only, and none was in code: the cli composition lines, now
+  `conversation v5` with `bodies v11`, and AD-a's goldens and their notes. The goldens and notes were taken from main and
+  will be re-recorded once, last, after #601. No conflict touched the conversation pack, AD-b's meal Process, or
+  dialogue B's code.
+- **Gates on the merged tree (Darwin/arm64):**
+  - `mineworld-conversation`: 21 tests, PASS.
+  - `inspect` and `social_composition`: PASS.
+  - Correction scenario `she_answers_with_the_corrected_place_after_a_restart`: PASS.
+  - Gate dry run (`MINEWORLD_CORRECTION_GATE_DRY=1`): PASS, with (e) holding, 7 consults (5 + 1 + 0 across the phases).
+    No `conversation-ended` reached Alice's shown context: the turns are less than the 300 s gap apart.
+  - Milestone D `she_remembers_across_the_two_views`: PASS. Default `milestone_d`: PASS.
+  - pytest `test_memory_render`, `test_milestone_d_replay`, `test_milestone_d_fallback`: 21 passed.
+- **AC-AD-3 across builds.** `worlds/bodies-yard` with `conversation` removed, run headless with seed 7 for 30 days, once
+  by a debug build of main `31d71760` and once by this branch. The summaries, every line but `wall`, are
+  **byte-identical** (sha256 `62bbdd8f…`, 53 lines, 123 154 facts). A world without the pack is unchanged by AD-a.
+
 ## Open questions (each with a recommendation)
 
 **Ruled 2026-12-05 (operator, primary session):** every question below is answered as recommended ("好的 我们就用这些").
