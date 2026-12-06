@@ -886,6 +886,10 @@ func _ground(h: Human, walk_mps: float, jog_mps: float, gates: RefCounted = null
 	h.set_gait(0.0)
 	await _frames_n(4)
 	var n := roundi(Human._stand_clip().length * FPS)
+	# the Stand loop plays continuously through two full loops and the second is measured (PR S26-ac §4.5): a
+	# modifier that carries state between frames (a rate limit) is judged as it runs, across the wrap from the
+	# last frame to the first, never posed in isolation. The first loop is played, not dumped.
+	await _frames_n(n)
 	var lo := INF
 	var hi := -INF
 	var hips_lo := INF

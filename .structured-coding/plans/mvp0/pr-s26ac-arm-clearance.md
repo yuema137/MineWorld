@@ -532,3 +532,25 @@ C0 is under way on `main`, and §§1–8 describe a design whose runtime part is
   diagnoses. `test_ground.py` 13 passed. Mutations planted and caught: the positive check removed (the #704-shape
   test with a clean log and the missing-row test fail); the import check removed (the import-error test fails); the
   script-error check removed (the #704 log test fails).
+
+### Stop on AC-9 (2026-12-06) and the revision 5 proposal
+
+- Before C1's runtime was built, a GDScript micro-benchmark (`bench/bench.gd`) put O-1 at ≈ 13 ms per body-frame
+  against AC-9's +0.3 ms for the crowd. Reported to the coordinator. The red team concurred with an offline bake
+  (`_reviews/s26ac-ac9-20261206.md`). §9a holds the proposal, NOT FROZEN, awaiting the operator. No field resource,
+  table or client applier is built until the ruling.
+- Offline prototype and stills (`proto/`, `stills/`) went to the coordinator for the progress page.
+
+### C2 (part) — the two-loop Stand protocol (common to O-1 and the proposal)
+
+- [x] Implementation: `godot/pose_sheet.gd` `_ground` plays one full Stand loop undumped, then dumps the second,
+  continuously (§4.5). The `--arm-clearance on|off` flag waits for the modifier.
+- [x] Deterministic validation (`c2/twoloop-off`, Vera and Bob, through the slot): every `stand`, `arms.stand`,
+  `arms.rest` and `stand_gates` reading equals the record. **Bounded discovery:** the later clips start at another
+  phase, so `walk.min_at_frame`, `jog.min_at_frame` and `arms.walk.at.limb` name other frame indices (same values),
+  and Vera's `neck.head_pitch_deg[1]` reads 4.7 against a recorded 4.6. Any re-record carries that churn. The
+  judged readings are unchanged, so AC-6's within-0.1 mm holds on these two bodies. The edited script parsed and ran:
+  the probe log has no `SCRIPT ERROR` (C0's refusal would have fired). `scripts/ci_gdparse.py
+  tools/character_pipeline/godot` is INCONCLUSIVE ("no main scene defined", killed at 600 s): that directory is not a
+  project.
+- [ ] Logic review: pending with the `--arm-clearance` flag (the mutation is the modifier forced off under `on`).
