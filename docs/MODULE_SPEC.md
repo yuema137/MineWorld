@@ -2175,6 +2175,33 @@ facts `sat-down` and `stood-up` (actor is participant 0, place; default audience
 load, because a list cannot keep a seated person seated. A world without the section decides exactly as
 the compiled defaults say, so the section changes nothing it does not name.
 
+**The `conversation` section and the `conversation` Process** (*added 2026-12-05*, PR AD-a,
+`.structured-coding/plans/action-duration/overall.md` D-AD-1, AC-AD-4). Declared: the action `talk` (actor = speaker,
+target = listener, place; regional); the parameters `gap` (seconds of silence before a new conversation, 1 … 86 400,
+default 300), `range`, `remembered` and `forget_after_days` (target only); the facts `spoke` (default audience
+`place`, narrowest `participants`), `conversation-started` and `conversation-ended` (both `participants`), each with
+the speaker as participant 0, the listener as participant 1 and the place, biography configurable and off; the knob
+`remember`. A conversation as a whole is a Process of type `conversation`, owned by the pack and keyed on the
+unordered pair:
+
+- Whether a line begins or continues a conversation is decided by the pack's rule (the pair continues while either
+  remembers a line from the other no more than `gap` seconds old, `gap` as the list gives this pair here). A line
+  that begins one starts the Process (`conversation-started`); a line that continues one adds a line to the
+  Process's state and moves its expected end.
+- The expected end is the last line's instant + `gap` + 1 s: the first instant at which the silence is longer than
+  the gap. When the Process wakes there, the pack ends it and records `conversation-ended { speaker, listener,
+  first_line_at, last_line_at, lines }` at the wake instant, caused by the Process. `speaker` and `listener` are those
+  of its `conversation-started`; `lines` counts every `spoke` of the pair in it, both directions; the conversation's
+  extent in world time is `first_line_at … last_line_at`.
+- A line the rule begins anew while the pair's Process is still running (a listener who keeps nothing,
+  `remember: off`) first ends the running one at that line (its `conversation-ended`, caused by the action, before
+  the new `conversation-started`), so every `conversation-started` has one `conversation-ended` or is still open, and
+  no two conversations of one pair overlap.
+- The state the end fact needs (who began it, the first and last line instants, the number of lines) is the
+  Process's persisted state, so a world saved and restarted mid-conversation ends it with the same fact as an
+  uninterrupted run (AC-AD-4). Individual lines remain instants (`ARC-67` item 2). Since this change the pack is at
+  `SystemVersion` 5, and a save composed with an earlier version is refused at resume as drift.
+
 **The `sleep` and `needs` sections** (*added 2026-10-18, step 35, DOC-S35*; [`DECISIONS.md`](DECISIONS.md)
 `ARC-283`, `ARC-284`). `sleep` is installed since PR N-a and `needs` since PR N-b (2026-10-19). Both are ordinary sections of the shape
 above. A world that does not configure them gets the defaults below, and a world that does not enable the packs

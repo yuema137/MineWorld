@@ -146,6 +146,89 @@ pack. Reader-derivation is the fallback if goldens churn is unwelcome (Q-AD-1).
 
 The two PRs are independent and can run in parallel. Either may merge first; the second rebases and re-records.
 
+## 6a. AD-a — execution contract and ledger (conversation Process)
+
+**Status:** IN EXECUTION (2026-12-05). Session: AD-a implementation subagent. Worktree
+`/Users/yuema137/mineworld-worktrees/impl-ad-a`, branch `mvp0/pr-ad-a-conversation`, base `origin/main @ 963f0ae5`
+plus `origin/docs/plan-action-duration` (this design, AC-AD-4 at `ec821012`).
+
+### Execution contract
+
+| Item | Contract |
+| --- | --- |
+| Scope | D-AD-1 only: the `conversation` Process in `systems/conversation`, `conversation-ended`, its section `FactDecl`, the pack README, MODULE_SPEC §4.2, the generated reference, a cognition memory renderer for the new fact (red-team M2), goldens. No kernel, contract, client, server-protocol or `ARC-67` change; no per-line duration; no consumption code (AD-b). |
+| Affected paths | `systems/conversation/**`, `cognition/lm-controller/src/mineworld_cognition/memory/render/{__init__,conversation}.py`, `cognition/lm-controller/tests/{memory_fixtures,test_memory_render}.py`, `docs/MODULE_SPEC.md`, `docs/reference/**` (generated), `scripts/baselines.txt`, `tools/cli/tests/fixtures/**` (re-recorded only), this section. |
+| Invariants | One owner (conversation owns the Process and the fact); the start rule `continues_a_conversation` keeps deciding begin/continue (B1); the end fact's inputs live in persisted Process state (AC-AD-4); replay determinism (wake = integer function of fact instants and section data). |
+| Acceptance | AC-AD-1 conversation half, AC-AD-2, AC-AD-3, AC-AD-4 (conversation), a planted mutation caught by name, goldens re-recorded once with `reason` lines. |
+| Validation | `cargo fmt`, `cargo clippy -D warnings` and `cargo test` on touched crates and the neighbouring crates that compose conversation; `ruff`, `pyright`, `pytest` on the touched cognition files; the cli test binaries whose fixtures move. No full-workspace local run (R-LOAD-1); CI on the exact head is the gate. |
+| Limits | No paid generation; no Godot; no milestone dispatch. Merge after #565 (M2). |
+
+### Bounded details resolved in execution
+
+- **BD-a1 — the wake instant is `last line + gap + 1 s`, not `last line + gap`.** The rule continues while the silence is
+  at most `gap` (inclusive). The kernel refuses a request at or after an instant at which a wake is still due
+  (`KernelError::ScheduledWorkDue`, `kernel/src/dispatch.rs`), so a run loop always fires a due wake before a request at
+  the same instant. A wake at `last + gap` would therefore end a conversation that a line at exactly `last + gap` should
+  continue; at `+ 1 s` the Process ends exactly when the rule stops continuing. Pinned by
+  `a_conversation_ends_when_the_silence_passes_the_gap_and_a_later_line_starts_another` (a line at exactly `gap` keeps it).
+- **BD-a2 — the start rule stays `continues_a_conversation` (red-team B1), and the Process follows it.** The design's
+  "in conversation = the Process exists" and the history rule agree in every world that leaves `remember` and `gap`
+  alone. Where they could part, the rule decides: a line the rule begins anew while the Process runs (a listener with
+  `remember: off`, as the README has documented since IL-e) first ends the running Process at that line
+  (`conversation-ended`, caused by the action), then begins a new one; a line the rule continues with no Process running
+  (a larger `gap` here than where the last line was said) begins one. So every `conversation-started` has exactly one
+  `conversation-ended` or is open, and a pair's conversations never overlap. No wake re-check is needed: every line
+  moves the wake, so at the wake no remembered line of the pair is within the gap.
+- **BD-a3 — `conversation-ended` is stated at the Process's place** (where the conversation began), with the same audience
+  lookup as `conversation-started` (participants unless the list narrows it), speaker as participant 0.
+- **BD-a4 — `SystemVersion` 4 → 5** (declaration gains a fact; the section gains a `FactDecl`). Old saves are refused at
+  resume as composition drift, as AC-AD-4 and N2-I14 expect.
+
+### Commit ledger
+
+| # | Commit | Implementation | Deterministic validation | LLM logic review |
+| --- | --- | --- | --- | --- |
+| 1 | `feat(conversation): a conversation is a Process and has an end` | [x] `process.rs` (kind, persisted state, `ends_after`, pair lookup), `event.rs` `ConversationEnded`, `system.rs` `keep_or_begin`/`ended`/`wake`, section `FactDecl`, version 5 | [x] `cargo test -p mineworld-conversation`: 4 binaries, 22 tests PASS (`conversation_process` 4, `conversation_and_presence` 14, `forgetting` 1, unit 2); clippy `-D warnings` clean; fmt clean | [x] see review items below |
+| 2 | `feat(cognition): remember a conversation's end with its extent` | [x] renderer `conversation_ended` (`I talked with Bob, Day 1 12:00 to 12:05 (4 lines)`), importance 300 with me / 100 without | [x] `pytest test_memory_render.py` 17 PASS; ruff, ruff format, pyright clean | [x] |
+| 3 | `docs: conversation Process in README, MODULE_SPEC §4.2, reference` | [x] | [x] `mineworld reference --out docs/reference` regenerated (2 files) | [x] |
+| 4 | `test(goldens): re-record for the conversation Process` | [ ] | [ ] | [ ] |
+
+### Acceptance evidence
+
+- AC-AD-4: `a_conversation_running_at_a_restart_ends_exactly_as_an_uninterrupted_one` — restart after 1, 2 and 3 lines in a
+  real SQLite save, each resumed world has the Process running, and the end fact's instant, payload bytes and causation equal
+  the uninterrupted run's; `verify` replays each save from genesis. PASS.
+- A new line after the end begins a new conversation; two pairs keep separate Processes; `remember: off` closes the running
+  one first. PASS.
+- **Planted mutations** (each restored after): M1 remove the `reschedule_process` call → `conversation_process` fails 2 tests
+  by name (`a_conversation_ends_…`, `a_conversation_running_at_a_restart_…`); M2 the wake never ends the Process →
+  `a_reply_continues_the_conversation_and_a_later_greeting_starts_another` fails; M3 wrong `last_line_at` (first instead of
+  now) → the same 2 `conversation_process` tests fail. CAUGHT.
+
+### Review items (debt, boundaries, sizes)
+
+- Boundaries: the Process kind, its state and the end fact are the conversation pack's; the kernel gains nothing; no reader
+  re-implements the gap rule. Cognition gains one renderer (a reader of the fact), no pack logic.
+- Sizes: `system.rs` 499 → ~600 lines (grows by `keep_or_begin`, `ended`, `wake`; the file was at the ~500 review trigger
+  before; the new Process code that needs no `WorldView` lives in the new `process.rs`, ~130 lines). No function over ~50
+  lines. Recorded as existing size, slightly grown; not split further, to keep the start rule beside the code that applies it.
+- Robustness: an undecodable Process state or a Process without a place fails `wake` with `ProcessNotRunning`, as
+  group-activity does; `lines` saturates.
+- Debt: `ConversationHistory::last_heard_from` remains the start rule's input (no new debt). The pair lookup scans running
+  Processes (`O(processes)` per line); acceptable at town scale, noted for a later index if profiles show it.
+
+### Red-team dispositions (`_reviews/669-20261205.md`)
+
+- **B1** (boundary): resolved by BD-a1 and BD-a2; the start rule is unchanged, the wake is at `+ 1 s`, keyed on the unordered
+  pair, and a test pins a line at exactly `last + gap`. The `+ 1 s` wake was chosen over a wake re-check because the kernel's
+  `ScheduledWorkDue` ordering makes it exact and a re-check could never find a line.
+- **B2** (restart): AC-AD-4 met by persisted Process state and the restart test; SystemVersion bumped (BD-a4).
+- **M2** (LM memory): a renderer replaces the generic line (commit 2). Re-run of #565's dry gates and the Milestone D checks
+  after #565 lands: pending.
+- **M3** (goldens): the re-record covers `scripts/baselines.txt`, `tools/cli/tests/fixtures/posture_life/*` (with the
+  posture-withheld independence check) and `pre-n2-market-town/run-seed-7-days-2.txt` (withheld-offer method). Whichever of
+  AD-a and AD-b merges second re-records everything.
+
 ## Open questions (each with a recommendation)
 
 **Ruled 2026-12-05 (operator, primary session):** every question below is answered as recommended ("好的 我们就用这些").
