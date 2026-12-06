@@ -679,3 +679,38 @@ World Pack  →  Systems  →  Kernel Contracts
 
 A circular dependency between those layers is an architectural warning to be resolved, never
 worked around.
+
+**Note, 2026-12-06 — shared skeleton, game stack, simulation stack (`DECISIONS.md` ARC-378; operator
+ruling 2026-12-06).** MineWorld is one repository serving two uses (`VISION.md` §1.2). Its paths and
+artifacts fall into three packaging sets. These are packaging terms, not `CORE_CONCEPTS.md` terms, and
+none of them names a rule set.
+
+```text
+game stack          clients/{2d,3d-spike,shared,protocol,runtime}, presentation/,
+                    tools/{character_pipeline,asset_generation,presentation,far-field},
+                    the launchers (mineworld-2d, mineworld-3d, mineworld-slice, tools/launch),
+                    packaging/ and the downloadable bundle
+        │
+        ▼
+shared skeleton     contracts/, kernel/, persistence/, packages/, worldpack/, authoring/, server/,
+                    sdk/, systems/, cognition/, tools/cli (the one `mineworld` binary), worlds/,
+                    entities/, tests/ (including the guards that scan clients/ for rules)
+        ▲
+        │
+simulation stack    headless entry points (`mineworld run --headless`, `inspect`, `biography`,
+                    `perceived`, `replay`; later the research-use experiment runner and export)
+                    and the headless-only install (HEADLESS_INSTALL.md)
+```
+
+`clients/agent` is a client of the skeleton, and either stack may use it.
+
+Dependency rule: **game → skeleton ← simulation**.
+- The skeleton depends on neither stack. That covers crate dependencies, `include_str!`/`include_bytes!`
+  and test fixtures. The one exception is guard tests that only scan `clients/` for forbidden rules.
+- The two stacks never depend on each other.
+- Neither stack holds a rule. Both compose the same Systems, and a mechanism difference is a World Pack
+  choice, never stack-specific code (`VISION.md` §1.2).
+
+ARC-378 lists the exceptions that exist today and the plan steps that remove them. After the RL1b move,
+the same sets map to `crates/` and `packs/{systems,cognition,worlds,entities}` (skeleton) and to
+`packs/presentation/`, `clients/`, `bin/` and the game tools (game).

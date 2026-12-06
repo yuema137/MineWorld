@@ -1,0 +1,9 @@
+qwen3.5:4b-q4_K_M-mwgate    06dfb72c7196    3.3 GB    2 hours ago    
+qwen3.5:4b-q4_K_M           d8b0f5e9760c    3.3 GB    2 hours ago    
+qwen3.5:4b                  7f3251fa6878    4.0 GB    7 weeks ago    
+presence_penalty               1.5
+repeat_penalty                 1
+temperature                    1
+top_k                          20
+top_p                          0.95
+min_p                          0

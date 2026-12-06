@@ -1,0 +1,3 @@
+waited 930s for a quiet window
+before: { 9.37 9.17 9.94 } at 2026-11-30T23:34:15Z
+after: { 119.62 52.87 27.45 } at 2026-11-30T23:37:36Z

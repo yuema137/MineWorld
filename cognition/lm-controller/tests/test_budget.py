@@ -410,3 +410,43 @@ def test_a_summary_queued_behind_a_consult_past_call_timeout_s_fails_uncharged_i
     assert ledger.window(ALICE, clock.now(), 3600).calls == 1  # "after" only
     assert budget.reservations.held(ALICE).calls == 0
     assert summaries.calls_made == 1
+
+
+def test_a_stop_during_an_in_flight_consult_cancels_it_and_charges_its_started_call() -> None:
+    # Red team #565, gate 3 (HIGH): the seat runs each consult through `Pending.unless_preempted`. A stop (SIGINT,
+    # D-P6-43) cancels the task awaiting it; before the fix the inner consult ran on after the seat had left, and its
+    # started model call failed to charge on the closed ledger. Now the inner consult is cancelled and awaited, the
+    # cancellation is re-raised, and the started call is charged once.
+    from mineworld_sdk.wire.ids import EntityId, EventId
+
+    from mineworld_cognition.controller.prompt import Trigger
+    from mineworld_cognition.controller.triggers import Pending
+
+    ledger = MemoryLedger()
+    clock = FakeClock()
+    backend = _Held()
+    gateway, budget = _one_slot(backend, ledger, clock)
+    said = Trigger(event=EventId("1"), kind="spoken_to", speaker=EntityId("20"), words="hello")
+
+    async def session() -> tuple[bool, bool]:
+        pending = Pending()
+        inner_done: list[bool] = []
+
+        async def consult() -> object:
+            try:
+                return await gateway.complete(ALICE, request("alice"))
+            finally:
+                inner_done.append(True)
+
+        outer = asyncio.create_task(pending.unless_preempted(consult(), said))
+        for _ in range(5):
+            await asyncio.sleep(0)
+        assert backend.started == ["alice"], "the model call has started"
+        outer.cancel()
+        stopped = (await asyncio.gather(outer, return_exceptions=True))[0]
+        return isinstance(stopped, asyncio.CancelledError), inner_done == [True]
+
+    assert run(session()) == (True, True), "the stop is re-raised, and the consult ended with it"
+    alice = ledger.window(ALICE, clock.now(), 3600)
+    assert (alice.calls, alice.tokens) == (1, 0), "the started call is charged once"
+    assert budget.reservations.held(ALICE).calls == 0
