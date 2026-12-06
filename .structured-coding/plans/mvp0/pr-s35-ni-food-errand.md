@@ -520,3 +520,76 @@ against the three-margin `2·lead(here→to) + lead_here`:
 - AC-Ni-5 PASS.
 - `motivated` punctuality (AC-Nc3-4) PASS in both towns; this also clears the base's late shift.
 
+
+### C4 — r3 implementation (2026-12-06, on `origin/main @ a7559b9d`, with #677, #682, #693 and #565)
+
+- [x] **Implementation, commit `1660691d`.** As §2.1.
+  - `errand_fits`: the F2 gate first, then the single-margin round trip.
+  - `obligation_in_force`: a shift in force (Option A).
+  - The agenda-walk fit in `rule` (`paced.rs`) and `motivated` (`Choice::Agenda`), both needs-gated.
+  - `FETCH_LINE` and `motivated`'s `fetch_from`.
+  - `needs_first`: rules 2–4.
+  - The host's pace and stride: `Option`, never defaulted.
+- [x] **Unit validation.** rule-controller 109 tests, motivated 66, fmt and clippy `-D warnings` clean on both crates.
+  New tests:
+  - `fetch_tests::late_and_hungry_a_rule_seat_walks_to_no_shop_but_still_buys_here`: the rule seat's late-and-hungry
+    case. A worker late for a shift in force, not yet there, with a stocked deli in `ways`, gets no walk. A buy here
+    still happens. Off shift, the same errand walks.
+  - `fetch_tests::the_errand_fit_counts_the_round_trip_once_and_the_commute_lead`: the exact edge with disclosed ways.
+  - `commute_tests::the_agenda_walk_yields_to_a_shift_it_would_make_late_only_where_needs_are_disclosed`: rule.
+  - `needs_tests::late_and_hungry_there_is_no_errand`: motivated. Late gives no errand and no habit override, even
+    with food sold here.
+  - `needs_tests::a_need_at_the_fetch_line_outranks_a_habit_while_food_is_reachable`.
+  - `needs_tests::the_agenda_walk_yields_to_a_shift_it_would_make_late_only_where_needs_are_disclosed`: motivated.
+  - `parameters_tests::the_fetch_line_is_a_parameter_defaulting_to_the_shared_line`.
+  - `fetch_tests::an_errand_fits_only_while_the_commute_stays_ahead_of_it`: the edge rewritten.
+- [x] **Mutations, each caught:**
+
+  | Mutation | Caught by |
+  | --- | --- |
+  | M1: the F2 gate removed | both late-and-hungry tests (rule and motivated) |
+  | M2: `lead_here`'s margin dropped (estimate for lead) | the fit-edge test |
+  | M3: `needs_first` ignores the obligation | `late_and_hungry_there_is_no_errand` (the food-here case) |
+  | M4a: motivated agenda-walk fit removed | its agenda-walk test |
+  | M4b: rule agenda-walk fit removed | the rule agenda-walk test |
+  | M5: the needs gate removed from rule's agenda walk | the rule agenda-walk test (the no-needs half) |
+- [x] **Town acceptance on `1660691d`** (local macOS, `--ignored`; needs_town 299 s, needs_controllers 148 s, plus a
+  12-run lateness sweep; logs in `_evidence/ni-errand/c4/`):
+
+  | Criterion | Result | Verdict |
+  | --- | --- | --- |
+  | **AC-Ni-1** | MT all `motivated`: longest famished 11.5 / 11.7 / 10.9 h; **every** seated person, the wanderer included, eats on 30 of 30 days in every seed (main without N-i: 704.4 h, Dev 0 days). Meals 5.15 / 5.21 / 5.18 per person per day. | **PASS** |
+  | **AC-Ni-2** | MT and CT all `rule`: AC-S35-8 rows pass; longest famished 9.0 / 8.7 / 8.3 h (MT), 0.4 / 0.4 / 0.3 h (CT); every shift present, 0 late in all 6 runs. | **PASS** |
+  | **AC-Ni-3** | CT `motivated` longest famished 17.6 / 17.1 / 10.0 h (main 21.9 / 23.7 / 22.2); meals 3.94–3.98 (main 2.73–2.74). | **PASS** |
+  | **AC-Ni-4** | `decisions` 7/7, including `with_no_decision_list_run_prints_what_the_base_printed`. | **PASS** |
+  | **AC-Ni-5** | `the_same_seed_is_the_same_town_after_a_kill` (heads 90 087 / 23 737). | **PASS** |
+  | Default (non-ignored) `needs_town` and `needs_controllers` | 4/4 and 2/2. | PASS |
+  | **AC-Ni-6** | All `motivated` shifts: 0 late in 5 of 6 runs; **MT seed 7: 1 late** (Alice, day 25, 101 min). | **FAIL (D-Ni-1)** |
+
+**D-Ni-1 (material: a frozen criterion fails for a cause outside N-i; escalated).**
+- MT all-`motivated` seed 7 has one late shift, and it is **pre-existing on main**.
+- `origin/main @ a7559b9d` without N-i is also late once at seed 7: Alice, day 16, 56 min.
+- Both traces show the same mechanism:
+  - Alice wakes at 04:45 and sets out for the café at 05:00.
+  - Her walk ends `stalled` in the apartments three times (05:02, 05:17, 06:02), `stopped-short by 13`.
+  - Dev is asleep at `(858, 407)`, by the apartments doorway (`(350, 350)` is where Alice stands).
+- `motivated` sleepers lie anywhere. `rule` moves a sleeper clear of doorways (`needs.bed_clear_of_doors_mm`,
+  D-Nc2-4), and `motivated` has no such step.
+- N-i only moves which day it happens. Before #682/#693 merged, the r3 prototype happened to avoid it.
+- This is finding **F-Ni-4**: `motivated` sleepers block doorways. It belongs to `motivated`'s bed behaviour (S35
+  N-c3), not to the errand.
+- **Proposed:** AC-Ni-6 becomes "no regression against main" (N-i: 1 late / 6 runs; main: ≥ 1 late at the same seed,
+  same cause). F-Ni-4 is routed to its own fix.
+
+**Also pre-existing, recorded:** MT all-`motivated` AC-Nc3-1 sleep is 9.63 / 9.61 / 9.62 h on N-i, against 9.72 /
+9.72 / 9.75 h on main. Both exceed the 9.5 h bound. AC-Ni-1 does not include it, and N-i improves it.
+
+- [ ] **Goldens: not recorded.** By the coordinator's order they come after #601 and #683, and the coordinator is
+  told before recording. Known movers:
+  - `[world market-town]` in `scripts/baselines.txt`;
+  - `tools/cli/tests/fixtures/posture_life/market-town-seed-7-3-days.txt`;
+  - the pre-N2 `run-seed-7-days-2.txt`;
+  - the trial checklist's example numbers (and its zh-CN mirror).
+- **Review:** `options.rs` 590 → 687 lines (over the 500 review trigger before N-i). `commute.rs` 404 → 458.
+  `paced.rs` +20. The test files `fetch_tests.rs` (802) and `needs_tests.rs` (829) pass 800: the growth is N-i's
+  scenario tests; no split is proposed in this PR. No new dependency, no contract or kernel change.
