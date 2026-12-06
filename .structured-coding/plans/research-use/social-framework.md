@@ -175,7 +175,8 @@ disposition that others must see is world truth through an update function (§8)
 > - *what* is owed (an act, a transfer, presence at a Place);
 > - *by when*.
 >
-> It is owned by the pack that formed it and ends by one fact: *fulfilled*, *breached*, *released* or *expired*. A
+> It is owned by the pack that formed it and may record *breached* (a partial failure, or final as the owner declares) and ends by one fact: *fulfilled*,
+> *waived* (by the creditor), *expired*, or *ended in default* (CORE_CONCEPTS §9.2, `ARC-379`). A
 > breach's consequence is the owner's Or-else (§6.1). A Commitment is the one home for obligations, contracts,
 > debts, promises a pack records, and terms of office. A favour with no term and no enforcer is recorded only if a
 > pack chooses to.
