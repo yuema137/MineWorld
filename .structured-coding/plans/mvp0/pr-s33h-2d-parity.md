@@ -277,12 +277,12 @@ STOP CONDITION:          train-ready
 | C0 base, audit, price | (ledger) `6ecc7627` | [x] | [x] price re-read 2026-11-28; F-S33h-2 resolved by audit | [x] |
 | C1 `ARC-174` | `de027f31` | [x] | N/A (record) | [x] red team 2026-11-29: clears `shown_parity.rs`'s dangling citation |
 | C2′ names (§16.3 item 1) | `ab34c89e` | [x] ten `zh_Hans` forms; I-h-1′ diff scan: only the ten `name:` blocks under `worlds/` | [x] `mineworld validate worlds/lakeside` PASS (release build); AC-h-1 en + zh_Hans from the 2D `SHOWN` `named` report (below); `client_2d_many` names test: see AC table | [x] self-review |
-| C2′ `[world lakeside]` re-record | — | [ ] **waits for its turn in the coordinator's baseline queue** (#551 → #582 → FE-b); the last commit before merge | [ ] | [ ] |
+| C2′ `[world lakeside]` re-record | `b7b33594` | [x] queue cleared (FE-b #597 on main); recorded on the merge `053bf945` | [x] `ci_parity baseline check` of the record against the spliced section: PASS (6 keys); `ci_parity --self-test` PASS; the full file parses (4 worlds) | [x] self-review: only summaries and `sealed-300s` moved, facts and journal did not (genesis-only change, as expected) |
 | C3 sprites (spend) | `634bc43c`, `60e51ca3`, `cd4a93de` | [x] 20 candidates, 5 picks accepted by the operator 2026-11-29 | [x] spend $1.54 from the sidecars (`cost_usd_estimate` sum 1.5436); I-h-4: only `approved` sidecars bound | [x] red team 2026-11-29 |
 | C3 `DEP-96` | `d0fada28` | [x] | N/A (record) | [x] self-review |
 | C4 bindings and shots | `60e51ca3`, shots in the close-out commit | [x] `clients/2d/shots/lakeside/village/` | [x] AC-h-1, AC-h-5 (below) | [x] |
 | C5 parity | `237f7f22` | [x] | see AC table | [x] red team 2026-11-29 |
-| C6 close-out | — | [ ] | [ ] remote CI not yet run on the head | [ ] |
+| C6 close-out | this commit | [x] merge `053bf945`, re-record `b7b33594`, ledger | [x] local (below); remote: recorded in the PR, separately | [ ] independent review of the refresh pending |
 
 Spend: **$1.54** (S33-h) of the project-wide US$100.00 cap; the shared running total is in
 `.structured-coding/plans/mvp0/spend-ledger.md` (moved there by the coordinator on 2026-11-29 from
@@ -374,6 +374,33 @@ in `candidates/lakeside/`, as S29-f's station precedent (`candidates/station/con
 Red-team LOW 5 (the `pack != LAKESIDE` branch in `shown_parity.rs`'s `server()`): kept for now as a test-only nit;
 a per-world `(pack, seat, roots)` table is the fix when a third world needs a branch.
 
+
+**Resume, 2026-12-05 (stale-PR refresh; worktree `impl-s33h`; base `origin/main @ 963f0ae5`).**
+
+- **`fast` was red on `e5d4cf04`** at `python3 scripts/check_decision_ids.py`: `docs/decisions/INDEX.md` held a
+  hand-written DEP-96 row ("… USD 1.54, five operator-accepted picks") that differs from the row generated from
+  `DEP-96.md`'s title. Fixed by `python3 scripts/check_decision_ids.py --write-index` in the merge commit
+  `053bf945` (origin/main merged, no conflicts). Remote `fast` on `053bf945`: PASS.
+- **C2′ re-record (`b7b33594`).** `ci_parity.py record --profile long --root <root>` with a root holding only
+  `worlds/lakeside`, `entities` and `presentation/mineworld-default` (symlinks into this worktree), the release
+  build of `053bf945`, Darwin/arm64, 1 081 s; `baseline write` to a scratch copy, then only `[world lakeside]`'s six
+  keys spliced in with one `reason S33-h #601` line. Moved: `summary-300`, `summary-1000`, `summary-300s`,
+  `sealed-300s` (same line counts). Unchanged: `facts-300s`, `journal-300s`. The attribution to the zh_Hans forms is
+  inferred from that pattern (the live tail did not move); no main-only record was made to separate main drift.
+- **Local checks on the merge (macOS):** `cargo fmt --all --check` PASS; `cargo clippy -p mineworld-cli
+  --all-targets --all-features -D warnings` clean; the `fast` Python checks (decision ids, headings, CI pins, scratch,
+  conflict markers, secrets, cast, quit paths, pack size, optional packs, `package.py --self-test`,
+  `check_client_rules.py --check-pack presentation/mineworld-default/2D`) PASS.
+- **Godot re-run on the merge (macOS, Godot 4.7.2, through `cast-slots/with-slot.sh`), because main moved the
+  clients (#657 quit drain and later):** `cargo test -p mineworld-cli --test shown_parity -- --ignored
+  --test-threads=1 lakeside`: **PASS** (2 passed, 52 s: `lakeside_lane_one_world_two_views`,
+  `lakeside_without_the_bakery_depiction_still_shows_its_doorway`); `--test client_2d_many
+  places_are_shown_by_the_authors_names_in_the_selected_language`: **PASS** (1 passed, 26 s). Godot printed its
+  known headless `ERROR: Not supported by this display server.` line; the verdicts are the tests' own. AC-h-3's
+  far-field test was not re-run (no change on either side touches it).
+- **Open review items:** the red-team re-review's two nits (contact sheet committed; `server()`'s
+  `pack != LAKESIDE` branch) remain as recorded; neither blocks. The re-record and this merge have not had an
+  independent review yet.
 
 **Design review (2026-10-18).** One independent Opus reviewer, verdict REQUEST CHANGES, no blockers; the price
 arithmetic confirmed. Applied before the PR opened: M-h-1 names the 3D depiction, not the stub.
