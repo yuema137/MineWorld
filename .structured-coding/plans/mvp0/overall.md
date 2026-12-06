@@ -41,6 +41,13 @@ hold, each demonstrated by an automated, repeatable test rather than by inspecti
 `AC-14`, whose embodiment claim is demonstrated by actually running the 3D client
 (`ENGINEERING_RULES.md` §19: rendering work is not validated by inferring it from server tests).
 
+**Two delivery milestones (operator ruling 2026-12-05).** MVP-0 is accepted in two milestones over
+one shared core: **MVP-0A, social simulation** (headless Market Town) and **MVP-0B, town game** (the
+playable 2D/3D town, which is MVP-0A plus presentation and a player). `docs/MVP.md` §13 defines both
+acceptance lists; the ruling is recorded at the end of this document. The split orders delivery and
+operator acceptance; it removes no criterion above, and the effort is complete only when both
+milestones are accepted and every criterion holds.
+
 The worlds are meant to be played from inside, not watched. A world that satisfies every
 simulation criterion and cannot be walked through has failed the product north star
 (`ENGINEERING_RULES.md` §1).
@@ -514,6 +521,13 @@ scope decision.
 | `AC-13` 2D / 3D semantic parity | S14, against the client delivered in S12 |
 | `AC-14` embodiment | S14 |
 | `AC-15` one world, many windows | S14, against S11's server with S12's client also connected |
+| `AC-16` agent-native play | S27 |
+| `AC-17` creator onboarding | S25 |
+| `AC-18` persistent, coherent, modular memory | S28 (with S24) |
+| `AC-19` pluggable evolution, decisions and forgetting | S24 |
+| `AC-20` one standard for every character | S26 |
+| Milestone MVP-0A, social simulation (`docs/MVP.md` §13.3, A-1 … A-9; operator ruling 2026-12-05) | [`trial-a-social-sim.md`](trial-a-social-sim.md); the mechanisms of S7–S10, S35, FE and the dialogue + memory PR-B (#565) |
+| Milestone MVP-0B, town game (`docs/MVP.md` §13.4, B-0 … B-5; operator ruling 2026-12-05) | [`mvp-trial-checklist.md`](mvp-trial-checklist.md); S12, S14, S26, S34 (#608), S26-ac (#658), the neck refit and the trial bundle |
 | Commit sequence 2–8 (`docs/MVP.md` §12) | S1 → S7, in order |
 | Sample worlds as integration fixtures (§21) | S8, S9, maintained thereafter |
 | Layered CI (§16) | S13, with fast checks introduced in S1 |
@@ -1239,6 +1253,27 @@ items no other PR carries, each recorded where it lives:
 
 # 7. Current position
 
+**Update 2026-12-05** (operator ruling; origin/main `963f0ae5`, after FE-b #597 merged). The first
+MVP is now two milestones, recorded in "Operator ruling 2026-12-05 — MVP-0 split" at the end of
+this document and specified in `docs/MVP.md` §13:
+
+- **MVP-0A, social simulation (headless).** Acceptance A-1 … A-9; the operator's command checklist
+  is [`trial-a-social-sim.md`](trial-a-social-sim.md). Open dependencies: #565 (dialogue + memory
+  PR-B, for A-5's LM part; live gate 9 passed 2026-11-30/12-01 on the pinned local
+  `qwen3.5:9b-q4_K_M-mwgate`, armed to merge at `d28a71a2`) and the fix for issue #600 (motivated
+  seats buy and eat, for A-3's motivated part; approved by the operator 2026-12-05, in progress on
+  `fix/600-residents-eat`). Every other item runs on `main` today. The frozen action-duration
+  design (#669, AD-a/AD-b) is not an MVP-0A dependency: no A item needs it, A-8 included, though it
+  will move the checklist's quoted counts. No new tooling: the research-use
+  experiment runner and export (#667, draft) are the next milestone.
+- **MVP-0B, town game.** Acceptance B-0 … B-5: the existing trial checklist
+  ([`mvp-trial-checklist.md`](mvp-trial-checklist.md)) on a bundle from one commit, gated
+  additionally on #608 (S34-f, 3D sit and stand), #658 (S26-ac arm clearance, design then
+  implementation), the neck refit (CC-13 follow-up; #666) and trial packaging. B-0 re-runs
+  MVP-0A's checklist on the bundle's source commit.
+- The milestone handoff draft #592 must be revised to this split before it is refreshed and
+  merged (its single-milestone framing, checklist reference and gap list).
+
 **Update 2026-11-29/30** (Claude Code primary coordinator, after the takeover of 2026-11-29
 evening; origin/main `0bd0f0d7`). This section was not updated between 2026-10-09 and this
 entry — the same lapse recorded on 2026-09-29. The work of that period is recorded in the step
@@ -1880,3 +1915,29 @@ C-FE-2 of [`step-fe-food-energy.md`](step-fe-food-energy.md) answered as recomme
 ([`pr-fe-a-food-energy-engine.md`](pr-fe-a-food-energy-engine.md), contract
 [`pr-fe-a-contract.md`](pr-fe-a-contract.md)) is DESIGN FROZEN on `main` @ `24dbc3bf`. Market Town content
 PR FE-b stays blocked on its own design and freeze.
+
+## Operator ruling 2026-12-05 — MVP-0 split into social simulation and town game
+
+Operator ruling, 2026-12-05 (in Chinese; translated): *"Split the first MVP into two parts: social
+simulation, and the town game."* The operator approved the proposed split as follows.
+
+- **Part A, social simulation (headless) — milestone MVP-0A.** Market Town runs headless with its
+  current mechanisms: routines and the wake spread; eating and food in kcal, with buying food
+  (issue #600 in flight for the motivated controller); work and money; dialogue memory (#565); rule
+  and LLM controllers. The trial is a command checklist: run the world, change a setting, re-run
+  with the same seed, confirm the same result, and inspect the fact/event log. No new tooling: the
+  experiment runner and export of the research-use plan (PR #667) belong to the next milestone. The
+  operator wants Part A kept high-level: step-level or line-level world time is explicitly not in
+  scope.
+- **Part B, town game — milestone MVP-0B.** The 2D/3D playable town, as the current MVP trial plans
+  it, gated additionally on #608 (sit and stand), #658 (arm clearance), the neck refit and trial
+  packaging.
+- **Shared core.** Both parts compose the same Systems and rules, with no fork. Part B is Part A plus
+  presentation and a player.
+
+Consequences recorded in this change: `docs/MVP.md` gains §13 (scope, acceptance lists A-1 … A-9 and
+B-0 … B-5, the shared-core rule, and the §9 criteria neither milestone closes); §1 and §4 of this
+document name the two milestones; [`trial-a-social-sim.md`](trial-a-social-sim.md) is the MVP-0A
+command checklist, audited against the `mineworld` CLI at `963f0ae5`. No §9 criterion is removed or
+relaxed, no frozen PR design changes, and no code changes. The milestone handoff draft #592 is
+revised separately to match (its required changes are listed in the PR that records this ruling).
