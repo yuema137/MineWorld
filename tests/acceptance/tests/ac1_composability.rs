@@ -1263,7 +1263,7 @@ fn compare_manifests(social: &Value, market: &Value) -> Vec<String> {
                 "world.yaml: `{key}` must be absent in Social Café and present in Market Town"
             )),
             "organizations" => {}
-            // ARC-35 note (2026-11-30, Market Town's own decision list): Market Town may carry one, which
+            // ARC-35 notes (2026-11-28, FE-b Q-FEb-1; 2026-11-30): Market Town may carry its own decision list, which
             // hosts read and nothing seeds (MODULE_SPEC §4.1); Social Café carries none.
             "decisions" if ours.is_some() => found.push(
                 "world.yaml: `decisions` must be absent in Social Café (Market Town's own decision list)"
@@ -1405,9 +1405,13 @@ fn data_failures(files: &BTreeSet<String>, attachments: &BTreeSet<String>) -> Ve
 /// Check 3 over the two packs under `root`: every difference that is not configuration, named by
 /// file and key. Empty means the check holds.
 /// The `rule` parameter keys Market Town's own decision list may set, each by its own ARC-35 note:
-/// `needs.wake_spread_minutes` (note of 2026-11-30, the wake spread). A widening is a reviewed change to
-/// this list with its note, never an implicit one (red-team review of #656).
-const DECISION_LIST_ALLOWED: &[(&str, &str)] = &[("needs", "wake_spread_minutes")];
+/// `needs.wake_spread_minutes` (note of 2026-11-30, the wake spread) and `needs.chance_spend_permille`
+/// (FE-b's note of 2026-11-30, chance buying off). A widening is a reviewed change to this list with its
+/// note, never an implicit one (red-team review of #656).
+const DECISION_LIST_ALLOWED: &[(&str, &str)] = &[
+    ("needs", "wake_spread_minutes"),
+    ("needs", "chance_spend_permille"),
+];
 
 /// What Market Town's decision list sets beyond the allow-list: its only key is `models`, its only model
 /// `rule`, whose only key is `parameters`; every parameter group and key must be listed in
@@ -1511,7 +1515,7 @@ fn world_delta_failures(root: &Path) -> Result<Vec<String>, String> {
         .collect();
     let market_manifest = read_yaml(&market.join("world.yaml"))?;
     let mut found = compare_manifests(&read_yaml(&social.join("world.yaml"))?, &market_manifest);
-    // The file Market Town's `decisions:` names, admitted as its own (ARC-35 note of 2026-11-30).
+    // The file Market Town's `decisions:` names, admitted as its own (ARC-35 notes of 2026-11-28, 2026-11-30).
     let decisions = market_manifest
         .get("decisions")
         .and_then(Value::as_str)
