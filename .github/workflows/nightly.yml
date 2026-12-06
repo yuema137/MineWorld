@@ -25,7 +25,7 @@ on:
         type: boolean
         default: true
       groups:
-        description: "all, or a comma list of: parity-long, stability, clients, repeat, memory-scale"
+        description: "all, or a comma list of: parity-long, stability, clients, repeat, memory-scale, optional"
         type: string
         default: all
   # Pre-merge and mutation evidence: a workflow is dispatchable only once it is on main (F-13c-8).
@@ -174,6 +174,7 @@ jobs:
             /presentation/mineworld-default/*/pack.yaml
             /presentation/mineworld-default/*/manifest.yaml
             /presentation/mineworld-default/*/far_field/
+            /presentation/settings/
       - uses: ./.github/actions/native
         with:
           layer: parity-long
@@ -210,6 +211,7 @@ jobs:
             /presentation/mineworld-default/*/pack.yaml
             /presentation/mineworld-default/*/manifest.yaml
             /presentation/mineworld-default/*/far_field/
+            /presentation/settings/
       # The scripts' scratch saves go where tempfile looks (TEMP, TMP). On the Windows runner that is the OS
       # disk C:, where a 30-day bodies-yard save took 263 s against 39 s on the local disk D: (run
       # 39004172480; Defender's real-time scan is off there). RUNNER_TEMP is on D: (ARC-149).
@@ -381,10 +383,37 @@ jobs:
 
   # --------------------------------------------------------------------------------- memory-scale
   # The memory scale gates (pr-s28g): 12 people and the tiled 100-person café, each for 300 days, through the
-  # shipped memory code; the cost formulas checked. Modelled line for line on the stability jobs; 240 minutes
-  # (QS28g-2).
-  memory-scale-linux:
-    name: memory-scale-linux
+  # shipped memory code; the cost formulas checked. Modelled line for line on the stability jobs.
+  # One job per gate and OS (ARC-83 note of 2026-11-30): in one job the 100-person gate outran the
+  # 240 minutes (QS28g-2) after the 12-person gate had failed, so the night never printed why it failed.
+  # The 12-person gate took 46-65 min of test on every OS (nightly 46296821527), so its jobs have 120.
+  memory-scale-12-linux:
+    name: memory-scale-12-linux
+    needs: gate
+    if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',memory-scale,')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/layer
+        with:
+          layer: memory-scale-12
+      - name: Verdict
+        if: always()
+        env:
+          STATUS: ${{ job.status }}
+        run: python3 scripts/ci_nightly.py verdict --job memory-scale-12-linux --outcome "$STATUS" --layer memory-scale-12
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-memory-scale-12-linux
+          path: artifacts/nightly/
+          if-no-files-found: warn
+
+  memory-scale-100-linux:
+    name: memory-scale-100-linux
     needs: gate
     if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',memory-scale,')
     runs-on: ubuntu-24.04
@@ -395,21 +424,85 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/layer
         with:
-          layer: memory-scale
+          layer: memory-scale-100
       - name: Verdict
         if: always()
         env:
           STATUS: ${{ job.status }}
-        run: python3 scripts/ci_nightly.py verdict --job memory-scale-linux --outcome "$STATUS" --layer memory-scale
+        run: python3 scripts/ci_nightly.py verdict --job memory-scale-100-linux --outcome "$STATUS" --layer memory-scale-100
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: nightly-memory-scale-linux
+          name: nightly-memory-scale-100-linux
           path: artifacts/nightly/
           if-no-files-found: warn
 
-  memory-scale-mac:
-    name: memory-scale-mac
+  # ------------------------------------------------------------------------------------ optional
+  # Optional packs (S30-h1 §5.10, X-S30-19, Q-S30h-9): each pack's nightly checks (an upstream file
+  # re-fetched read-only at its pinned commit and its conversion re-checked), then the workspace with every optional pack removed.
+  optional-linux:
+    name: optional-linux
+    needs: gate
+    if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',optional,')
+    runs-on: ubuntu-24.04
+    # `without` runs the whole workspace's tests unsharded on one runner (ARC-347's command list): measured
+    # 106 min to a failure at worldpack (run 46375059584) and over 120 min, cancelled with every test so far
+    # green (run 46395416491). 240 leaves headroom under GitHub's 360-minute job limit.
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - uses: ./.github/actions/layer
+        with:
+          layer: optional
+      - name: Verdict
+        if: always()
+        env:
+          STATUS: ${{ job.status }}
+        run: python3 scripts/ci_nightly.py verdict --job optional-linux --outcome "$STATUS" --layer optional
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-optional-linux
+          path: artifacts/nightly/
+          if-no-files-found: warn
+
+  memory-scale-12-mac:
+    name: memory-scale-12-mac
+    needs: gate
+    if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',memory-scale,')
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          version: "0.12.5"
+          python-version: "3.12"
+          enable-cache: false
+      - uses: ./.github/actions/native
+        with:
+          layer: memory-scale-12
+          cache: memory-scale
+      - name: Verdict
+        if: always()
+        env:
+          STATUS: ${{ job.status }}
+        run: python3 scripts/ci_nightly.py verdict --job memory-scale-12-mac --outcome "$STATUS" --layer memory-scale-12
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-memory-scale-12-mac
+          path: artifacts/nightly/
+          if-no-files-found: warn
+
+  memory-scale-100-mac:
+    name: memory-scale-100-mac
     needs: gate
     if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',memory-scale,')
     runs-on: macos-26
@@ -425,21 +518,60 @@ jobs:
           enable-cache: false
       - uses: ./.github/actions/native
         with:
-          layer: memory-scale
+          layer: memory-scale-100
+          cache: memory-scale
       - name: Verdict
         if: always()
         env:
           STATUS: ${{ job.status }}
-        run: python3 scripts/ci_nightly.py verdict --job memory-scale-mac --outcome "$STATUS" --layer memory-scale
+        run: python3 scripts/ci_nightly.py verdict --job memory-scale-100-mac --outcome "$STATUS" --layer memory-scale-100
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: nightly-memory-scale-mac
+          name: nightly-memory-scale-100-mac
           path: artifacts/nightly/
           if-no-files-found: warn
 
-  memory-scale-windows:
-    name: memory-scale-windows
+  memory-scale-12-windows:
+    name: memory-scale-12-windows
+    needs: gate
+    if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',memory-scale,')
+    runs-on: windows-2025
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          version: "0.12.5"
+          python-version: "3.12"
+          enable-cache: false
+      # Scratch on the runner's local disk D:, as stability-windows (ARC-149).
+      - name: Scratch on the runner's local disk
+        shell: bash
+        run: |
+          echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          echo "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/native
+        with:
+          layer: memory-scale-12
+          cache: memory-scale
+      - name: Verdict
+        if: always()
+        shell: bash
+        env:
+          STATUS: ${{ job.status }}
+        run: python scripts/ci_nightly.py verdict --job memory-scale-12-windows --outcome "$STATUS" --layer memory-scale-12
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-memory-scale-12-windows
+          path: artifacts/nightly/
+          if-no-files-found: warn
+
+  memory-scale-100-windows:
+    name: memory-scale-100-windows
     needs: gate
     if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',memory-scale,')
     runs-on: windows-2025
@@ -461,17 +593,18 @@ jobs:
           echo "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: ./.github/actions/native
         with:
-          layer: memory-scale
+          layer: memory-scale-100
+          cache: memory-scale
       - name: Verdict
         if: always()
         shell: bash
         env:
           STATUS: ${{ job.status }}
-        run: python scripts/ci_nightly.py verdict --job memory-scale-windows --outcome "$STATUS" --layer memory-scale
+        run: python scripts/ci_nightly.py verdict --job memory-scale-100-windows --outcome "$STATUS" --layer memory-scale-100
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: nightly-memory-scale-windows
+          name: nightly-memory-scale-100-windows
           path: artifacts/nightly/
           if-no-files-found: warn
 
@@ -757,8 +890,12 @@ jobs:
   # --------------------------------------------------------------------------------------- repeat
   # The unchanged default suite sampled twice more on this commit (flakes, §3.5). History-reading tests
   # need the full history (ARC-35), as `test` has it.
-  repeat-linux:
-    name: repeat-linux
+  # Every OS samples the suite as shards of ARC-110's partition (ARC-149 item 7, ARC-110 note of 2026-11-30):
+  # one sample took 5447 s on Linux, 5517 s on macOS and 8702 s on Windows (nightly 46296821527), so two
+  # samples no longer fit one 120-minute job anywhere. Each shard builds and samples its own targets twice;
+  # the report joins an OS's shards by sample name, so the flake verdict is per OS as before.
+  repeat-linux-1:
+    name: repeat-linux-1
     needs: gate
     if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',repeat,')
     runs-on: ubuntu-24.04
@@ -771,20 +908,75 @@ jobs:
       - uses: ./.github/actions/layer
         with:
           layer: core-repeat
+          shard: 1/3
       - name: Verdict
         if: always()
         env:
           STATUS: ${{ job.status }}
-        run: python3 scripts/ci_nightly.py verdict --job repeat-linux --outcome "$STATUS" --layer core-repeat
+        run: python3 scripts/ci_nightly.py verdict --job repeat-linux-1 --outcome "$STATUS" --layer core-repeat
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: nightly-repeat-linux
+          name: nightly-repeat-linux-1
           path: artifacts/nightly/
           if-no-files-found: warn
 
-  repeat-mac:
-    name: repeat-mac
+  repeat-linux-2:
+    name: repeat-linux-2
+    needs: gate
+    if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',repeat,')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/layer
+        with:
+          layer: core-repeat
+          shard: 2/3
+      - name: Verdict
+        if: always()
+        env:
+          STATUS: ${{ job.status }}
+        run: python3 scripts/ci_nightly.py verdict --job repeat-linux-2 --outcome "$STATUS" --layer core-repeat
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-repeat-linux-2
+          path: artifacts/nightly/
+          if-no-files-found: warn
+
+  repeat-linux-3:
+    name: repeat-linux-3
+    needs: gate
+    if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',repeat,')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/layer
+        with:
+          layer: core-repeat
+          shard: 3/3
+      - name: Verdict
+        if: always()
+        env:
+          STATUS: ${{ job.status }}
+        run: python3 scripts/ci_nightly.py verdict --job repeat-linux-3 --outcome "$STATUS" --layer core-repeat
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-repeat-linux-3
+          path: artifacts/nightly/
+          if-no-files-found: warn
+
+  repeat-mac-1:
+    name: repeat-mac-1
     needs: gate
     if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',repeat,')
     runs-on: macos-26
@@ -797,21 +989,73 @@ jobs:
       - uses: ./.github/actions/native
         with:
           layer: core-repeat
+          shard: 1/3
       - name: Verdict
         if: always()
         env:
           STATUS: ${{ job.status }}
-        run: python3 scripts/ci_nightly.py verdict --job repeat-mac --outcome "$STATUS" --layer core-repeat
+        run: python3 scripts/ci_nightly.py verdict --job repeat-mac-1 --outcome "$STATUS" --layer core-repeat
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: nightly-repeat-mac
+          name: nightly-repeat-mac-1
           path: artifacts/nightly/
           if-no-files-found: warn
 
-  # Windows samples the suite as two shards of ARC-110's partition (ARC-149): both samples unsharded took
-  # 107 and 115 min of the 120 (nightlies 39007080793, 38919486641). Each shard builds and samples its own
-  # targets twice; the report joins the shards' samples by name, so the flake verdict is per OS as before.
+  repeat-mac-2:
+    name: repeat-mac-2
+    needs: gate
+    if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',repeat,')
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/native
+        with:
+          layer: core-repeat
+          shard: 2/3
+      - name: Verdict
+        if: always()
+        env:
+          STATUS: ${{ job.status }}
+        run: python3 scripts/ci_nightly.py verdict --job repeat-mac-2 --outcome "$STATUS" --layer core-repeat
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-repeat-mac-2
+          path: artifacts/nightly/
+          if-no-files-found: warn
+
+  repeat-mac-3:
+    name: repeat-mac-3
+    needs: gate
+    if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',repeat,')
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/native
+        with:
+          layer: core-repeat
+          shard: 3/3
+      - name: Verdict
+        if: always()
+        env:
+          STATUS: ${{ job.status }}
+        run: python3 scripts/ci_nightly.py verdict --job repeat-mac-3 --outcome "$STATUS" --layer core-repeat
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-repeat-mac-3
+          path: artifacts/nightly/
+          if-no-files-found: warn
+
   repeat-windows-1:
     name: repeat-windows-1
     needs: gate
@@ -826,7 +1070,7 @@ jobs:
       - uses: ./.github/actions/native
         with:
           layer: core-repeat
-          shard: 1/2
+          shard: 1/5
       - name: Verdict
         if: always()
         shell: bash
@@ -854,7 +1098,7 @@ jobs:
       - uses: ./.github/actions/native
         with:
           layer: core-repeat
-          shard: 2/2
+          shard: 2/5
       - name: Verdict
         if: always()
         shell: bash
@@ -865,6 +1109,90 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nightly-repeat-windows-2
+          path: artifacts/nightly/
+          if-no-files-found: warn
+
+  repeat-windows-3:
+    name: repeat-windows-3
+    needs: gate
+    if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',repeat,')
+    runs-on: windows-2025
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/native
+        with:
+          layer: core-repeat
+          shard: 3/5
+      - name: Verdict
+        if: always()
+        shell: bash
+        env:
+          STATUS: ${{ job.status }}
+        run: python scripts/ci_nightly.py verdict --job repeat-windows-3 --outcome "$STATUS" --layer core-repeat
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-repeat-windows-3
+          path: artifacts/nightly/
+          if-no-files-found: warn
+
+  repeat-windows-4:
+    name: repeat-windows-4
+    needs: gate
+    if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',repeat,')
+    runs-on: windows-2025
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/native
+        with:
+          layer: core-repeat
+          shard: 4/5
+      - name: Verdict
+        if: always()
+        shell: bash
+        env:
+          STATUS: ${{ job.status }}
+        run: python scripts/ci_nightly.py verdict --job repeat-windows-4 --outcome "$STATUS" --layer core-repeat
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-repeat-windows-4
+          path: artifacts/nightly/
+          if-no-files-found: warn
+
+  repeat-windows-5:
+    name: repeat-windows-5
+    needs: gate
+    if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',repeat,')
+    runs-on: windows-2025
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/native
+        with:
+          layer: core-repeat
+          shard: 5/5
+      - name: Verdict
+        if: always()
+        shell: bash
+        env:
+          STATUS: ${{ job.status }}
+        run: python scripts/ci_nightly.py verdict --job repeat-windows-5 --outcome "$STATUS" --layer core-repeat
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-repeat-windows-5
           path: artifacts/nightly/
           if-no-files-found: warn
 
@@ -889,13 +1217,24 @@ jobs:
       - clients-windows
       - farfield-windows
       - speech-linux
-      - repeat-linux
-      - repeat-mac
+      - repeat-linux-1
+      - repeat-linux-2
+      - repeat-linux-3
+      - repeat-mac-1
+      - repeat-mac-2
+      - repeat-mac-3
       - repeat-windows-1
       - repeat-windows-2
-      - memory-scale-linux
-      - memory-scale-mac
-      - memory-scale-windows
+      - repeat-windows-3
+      - repeat-windows-4
+      - repeat-windows-5
+      - memory-scale-12-linux
+      - memory-scale-100-linux
+      - memory-scale-12-mac
+      - memory-scale-100-mac
+      - memory-scale-12-windows
+      - memory-scale-100-windows
+      - optional-linux
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 10

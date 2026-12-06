@@ -9,15 +9,38 @@ extends SceneTree
 
 var _fails := 0
 var _sent: Array = []
+## The advance module's own trigger and stop adapter, read from it rather than spelled here: a client
+## script names no action (I-S14-1, `tests/acceptance/tests/client_rules.rs`). Set in `_init` from
+## `MineWorldAdvance.STARTS`, which the checks hold to exactly one entry.
+var _starter := ""
+var _until := ""
+
+
+## The three signals and the seat `MineWorldAdvance.attach` reads from the protocol module's client, which this
+## project does not carry.
+class FakeClient extends Node:
+	signal submitted_request(token: String, request: Dictionary)
+	signal resolved(token: String, action_id: String, result: Dictionary)
+	signal welcomed(seat: String, observer: String, world: Dictionary)
+	var seat := ""
 
 
 func _init() -> void:
+	for starter in MineWorldAdvance.STARTS:
+		_starter = String(starter)
+		_until = String(MineWorldAdvance.STARTS[starter])
+	_check(MineWorldAdvance.STARTS.size() == 1 and _starter != "" and _until != "",
+		"advance: STARTS names exactly one trigger and its stop adapter (the checks below read it)")
 	for problem in MineWorldText.load_layers("", PackedStringArray()):
 		push_warning(problem)
 	MineWorldText.set_language("en")
 	_no_token()
 	_pending_and_confirmed()
 	_errors()
+	_advance_without_token()
+	_advance_runs_and_stops()
+	_advance_refused_and_reconnected()
+	_advance_follows_the_players_sleep()
 	OS.set_environment("MINEWORLD_ADMIN_TOKEN", "")
 	print("host_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	quit(0 if _fails == 0 else 1)
@@ -95,3 +118,143 @@ func _errors() -> void:
 	host.tick(5.1)
 	_check(host.message == "ui.world.error.timeout", "AC-WC-12: no answer in 5 s is a timeout")
 	host.free()
+
+
+func _advance(token: String) -> MineWorldAdvance:
+	OS.set_environment("MINEWORLD_ADMIN_TOKEN", token)
+	var advance := MineWorldAdvance.new()
+	advance.setup("http://127.0.0.1:1")
+	get_root().add_child(advance)
+	return advance
+
+
+func _status(operation: String, state: String, outcome := "", reason := "") -> String:
+	var view := {"operation": operation, "seat": "carol", "until": _until, "state": state}
+	if outcome != "":
+		view["outcome"] = outcome
+	if reason != "":
+		view["reason"] = reason
+	return JSON.stringify(view)
+
+
+## N2-C4 item 6: without the admin token the player sleeps at the ordinary pace, told so by name.
+func _advance_without_token() -> void:
+	var advance := _advance("")
+	advance.start("carol", _until)
+	var requests := 0
+	for child in advance.get_children():
+		requests += 1 if child is HTTPRequest else 0
+	_check(advance.state == "unavailable" and advance.message == "ui.night.no_admin" and requests == 0,
+		"advance: no token, no request; the night is ordinary, said by name")
+	advance.free()
+
+
+## Start with a fresh 32-hex id, status by polling, "Stop fast-forward" deferred behind a poll in flight and
+## sent as cancel, the ended status worded; nothing is sent after the end.
+func _advance_runs_and_stops() -> void:
+	var advance := _advance("check-token-5a1d")
+	_sent.clear()
+	advance.transport = func(method: String, path: String, headers: PackedStringArray, body: String) -> void:
+		_sent.append([method, path, headers, body])
+	advance.start("carol", _until)
+	var op := advance.operation
+	var body: Variant = JSON.parse_string(_sent[0][3]) if _sent.size() == 1 else null
+	_check(_sent.size() == 1 and _sent[0][0] == "POST" and _sent[0][1] == "/admin/advance"
+		and typeof(body) == TYPE_DICTIONARY and body == {"operation": op, "seat": "carol", "until": _until}
+		and op.length() == 32 and op.is_valid_hex_number() and Array(_sent[0][2]).has("Authorization: Bearer check-token-5a1d"),
+		"advance: POST /admin/advance {operation (32 hex), seat, until}, no instant, with the bearer")
+	_check(advance.state == "asking" and advance.is_running(), "advance: asking while the start is in flight")
+	advance.start("carol", _until)
+	_check(_sent.size() == 1, "advance: a second start while one runs sends nothing")
+	advance.answered(200, _status(op, "running"))
+	_check(advance.state == "running" and advance.message == "ui.night.running", "advance: running, from the answer")
+	advance.tick(1.1)
+	_check(_sent.size() == 2 and _sent[1][0] == "GET" and _sent[1][1] == "/admin/advance/" + op,
+		"advance: a running advance's status is read by its id")
+	advance.cancel()
+	_check(_sent.size() == 2, "advance: a stop while a read is in flight waits for its answer")
+	advance.answered(200, _status(op, "running"))
+	_check(_sent.size() == 3 and _sent[2][0] == "POST" and _sent[2][1] == "/admin/advance/%s/cancel" % op,
+		"advance: then \"Stop fast-forward\" is sent as cancel")
+	advance.answered(200, _status(op, "ended", "cancelled"))
+	_check(advance.state == "ended" and advance.outcome == "cancelled"
+		and advance.message == "ui.night.ended.cancelled" and not advance.is_running(),
+		"advance: cancelled, from the server's status")
+	advance.tick(5.0)
+	_check(_sent.size() == 3, "advance: nothing is sent after the end")
+	advance.start("carol", _until)
+	_check(_sent.size() == 4 and advance.operation != op, "advance: a new start has a fresh id")
+	advance.free()
+
+
+## A refused start is worded by its code; a reconnect reads the status by id and never asks again.
+func _advance_refused_and_reconnected() -> void:
+	var advance := _advance("check-token-5a1d")
+	_sent.clear()
+	advance.transport = func(method: String, path: String, headers: PackedStringArray, body: String) -> void:
+		_sent.append([method, path, headers, body])
+	advance.start("carol", _until)
+	advance.answered(409, "{\"error\":\"other_controller_connected\",\"detail\":\"x\"}")
+	_check(advance.state == "unavailable"
+		and advance.message == "ui.night.unavailable.other_controller_connected"
+		and MineWorldText.text(advance.message) != advance.message,
+		"advance: Q-L4 A, another controller connected, worded by name")
+	advance.start("carol", _until)
+	var op := advance.operation
+	advance.answered(200, _status(op, "running"))
+	advance.on_reconnected()
+	_check(_sent.size() == 3 and _sent[2][0] == "GET" and _sent[2][1] == "/admin/advance/" + op,
+		"advance: a reconnect reads the status by id")
+	advance.answered(200, _status(op, "ended", "disconnected"))
+	_check(advance.message == "ui.night.ended.disconnected" and not advance.is_running(),
+		"advance: the drop ended it disconnected; the night is not finished in the background")
+	advance.on_reconnected()
+	var posts := 0
+	for sent in _sent:
+		posts += 1 if sent[1] == "/admin/advance" else 0
+	_check(_sent.size() == 3 and posts == 2, "advance: never re-submitted after a reconnect")
+	advance.start("carol", _until)
+	advance.answered(200, _status(advance.operation, "running"))
+	advance.on_reconnected()
+	advance.answered(404, "{\"error\":\"unknown_operation\"}")
+	var sent_then := _sent.size()
+	advance.tick(5.0)
+	_check(not advance.is_running() and advance.message == "ui.night.unavailable.unknown_operation"
+		and _sent.size() == sent_then, "advance: a world with no record of it ends the reading (N5)")
+	for outcome in ["woke", "cancelled", "disconnected", "stopped", "interrupted", "failed"]:
+		_check(MineWorldText.text("ui.night.ended." + outcome) != "ui.night.ended." + outcome,
+			"advance: %s is worded" % outcome)
+	for code in MineWorldAdvance.CODES:
+		_check(MineWorldText.text("ui.night.unavailable." + code) != "ui.night.unavailable." + code,
+			"advance: %s is worded" % code)
+	advance.free()
+	var host := _host("check-token-5a1d")
+	host.transport = func(_m: String, _p: String, _h: PackedStringArray, _b: String) -> void: pass
+	host.set_paused(true)
+	host.answered(409, "{\"error\":\"advance_in_progress\"}")
+	_check(host.message == "ui.world.error.advance_in_progress", "the World tab names a running advance's 409")
+	host.free()
+
+
+## The player's own connection: an accepted `sleep-until` starts the advance for the seat it was sent from;
+## a refused one, or another action, starts nothing.
+func _advance_follows_the_players_sleep() -> void:
+	var advance := _advance("check-token-5a1d")
+	_sent.clear()
+	advance.transport = func(method: String, path: String, headers: PackedStringArray, body: String) -> void:
+		_sent.append([method, path, headers, body])
+	var client := FakeClient.new()
+	client.seat = "carol"
+	advance.attach(client)
+	client.submitted_request.emit("c1", {"action_type": _starter})
+	client.resolved.emit("c1", "9", {"rejected": "Busy"})
+	client.submitted_request.emit("c2", {"action_type": "another-action"})
+	client.resolved.emit("c2", "10", {"accepted": {}})
+	_check(_sent.is_empty(), "advance: a refused sleep-until or another action starts nothing")
+	client.submitted_request.emit("c3", {"action_type": _starter})
+	client.resolved.emit("c3", "11", {"accepted": {}})
+	var body: Variant = JSON.parse_string(_sent[0][3]) if _sent.size() == 1 else {}
+	_check(_sent.size() == 1 and body.get("seat") == "carol" and body.get("until") == _until,
+		"advance: an accepted sleep-until asks for the advance of the player's seat")
+	advance.free()
+	client.free()

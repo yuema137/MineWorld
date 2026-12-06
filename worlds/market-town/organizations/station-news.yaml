@@ -10,11 +10,11 @@ holdings: { newspaper: 12 }
 # The opening balance and the shop it runs (economy's section, ARC-38). The price is a US daily's weekday
 # single copy: $2.00 (Valley News, Lebanon NH, from 1 April 2024, publisher's note
 # https://www.vnews.com/valley-news-publishers-note-54430519), at this town's 100 minor units to the dollar.
-# The wallet pays Ivan's whole shift every day for the measured 300 days with no sale at all (step-10 E-9):
-# 120 an hour x 5 hours x 300 days = 180 000. Ivan will keep this shop's prices once shops name keepers
+# The wallet pays Ivan's whole shift for 1 000 days with no sale at all (FE-b §4, §5.2): 1775 an hour x
+# 5 hours = 8 875 a day, x 1 000 = 8 875 000. Ivan will keep this shop's prices once shops name keepers
 # (S31-a; R-S31f-b-1).
 economy:
-  wallet: 200000
+  wallet: 8900000
   shop:
     at: station
     prices: { newspaper: 200 }

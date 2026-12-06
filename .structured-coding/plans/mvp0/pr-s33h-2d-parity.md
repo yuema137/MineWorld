@@ -16,7 +16,8 @@ Start condition:        S29-f merged (the halt and pier-pavilion bindings and th
 Execution contract:     §12
 Implementer:            Haiku-class (the pipeline run, the bindings, the words); the operator's contact-sheet
                         gate decides which candidates are accepted
-Lifecycle:              DESIGN FROZEN 2026-10-19
+Lifecycle:              DESIGN FROZEN 2026-10-19; AMENDMENT 1 PROPOSED 2026-11-28 (§16); AMENDMENT 1 ACCEPTED
+                        2026-11-29 with the operator's rulings of §16.1 — where §16 and §§1–14 differ, §16 governs
 ```
 
 **Effort:** `mvp0`, release-blocking · **Step:** [`step-33-lakeside-3d.md`](step-33-lakeside-3d.md) §§1 (outcome
@@ -376,3 +377,92 @@ a per-world `(pack, seat, roots)` table is the fix when a third world needs a br
 
 **Design review (2026-10-18).** One independent Opus reviewer, verdict REQUEST CHANGES, no blockers; the price
 arithmetic confirmed. Applied before the PR opened: M-h-1 names the 3D depiction, not the stub.
+
+---
+
+## 16. Amendment 1 — re-based on PDN and the existing parity test (PROPOSED 2026-11-28; ACCEPTED 2026-11-29)
+
+**Status:** proposed 2026-11-28 by the implementation session; **accepted 2026-11-29** with the operator's rulings
+recorded in §16.1. §§0–15 stay visible as frozen; where this section and §§1–14 differ, this section governs. When
+it was proposed, nothing was implemented and no image had been generated (spend USD 0.00); progress since then is
+recorded in the §15 ledger of the implementation branch (`mvp0/pr-s33h`, #601), not here.
+
+### 16.1 The rulings recorded
+
+Each ruling was given by the operator and relayed by the coordinator; the operator's words are quoted.
+
+| Date | Quoted | Ruling | Effect on this design |
+| --- | --- | --- | --- |
+| 2026-11-28 | **"7A"** | Ready-queue question 5, the spending reconfirmation: S33-h may spend at most USD 8.00 on OpenAI image generation (Q-S33h-1 unchanged). | Superseded on 2026-11-29 (next row). |
+| 2026-11-29 | **"我给你100美元的budget，不需要限制在8美元"** ("I give you a US$100 budget; no need to stay within $8") | The image-generation cap is **USD 100.00 in total**, replacing Q-S33h-1's USD 8.00. The cap is shared by every paid generation call of the project, not S33-h's alone. | §16.3 item 3's stop rule reads USD 100.00 total; I-h-3 and AC-h-6 are judged against it. |
+| 2026-11-29 | **"5A"** | AC-h-4 as measured is accepted: with the bakery's entry removed from the 3D depiction, the 3D client still shows the bakery's doorway (`ARC-52` point 5), and the reports stay equal. | AC-h-4 now reads: "M-h-1 (the 3D depiction's bakery entry removed) → the 3D client still shows the bakery's doorway and the reports stay equal; a dropped doorway is caught by the `--drop-doorway` negative." §16.3 item 2's "must fail naming `bakery`" is replaced by this. |
+| 2026-11-29 | **"几个问题都按照你的推荐来就行了"** ("follow your recommendation on each question") | (a) The coordinator's recommended sprite picks are accepted at the contact-sheet gate: bakery `_1`, boathouse `_1`, cottage row `_3`, well `_2`, lime `_2` (`candidates/lakeside/contact_sheet.png`). (b) Lakeside's `zh_Hans` place names go into **this PR** (§16.3 item 1's recommendation). | (a) satisfies I-h-4: those five images are operator-accepted and their sidecars record it. (b) resolves §16.3 item 1's coordinator decision: C2′ is in scope here. |
+
+### 16.2 Audit (`origin/main @ 35111b0e`; open PRs #580, #588, #589)
+
+| # | The frozen premise | Repository truth now | Effect |
+| --- | --- | --- | --- |
+| D-1 | Door labels come from tags through `PLACE_NAME_KEYS`. S33-h adds six `place.*` keys in every locale (§2.1 items 4–5, §5.2). | **PDN (#588, open at the audit; merged since, verified on `origin/main @ 1c7b6f40`; frozen design `pr-pdn-place-display-names.md`, `ARC-363`)** gives every place a world-authored `name:`, including all ten Lakeside places ("Lakeside Bakery", …). `places.gd::_place_name` then reads the `door-names` record or the place's `shown_name` **before** the tag table. | Once PDN lands, the six keys are never read for Lakeside (dead entries, against the catalogue check's intent). Chinese door labels for Lakeside then come from `name: { default, forms: { zh_Hans } }` in `worlds/lakeside/places/*.yaml`. That is world data, which §6 I-h-1 ("no world change") excluded. |
+| D-2 | `shown_parity.rs` is new in this PR (§2.1 item 7, §5.4) and `ARC-174` is written by C1. | `tools/cli/tests/shown_parity.rs` **exists** (S14 16e: "One world, two views"). It pauses the clock, runs the 2D client then the 3D client on one seat, and compares places, doorways, people, objects and offers. It has a standing negative (`--drop-doorway`) and cases for Social Café and Market Town (street and inside), but **none for Lakeside**. Its header cites "S33-h's `ARC-174`", yet **`ARC-174` was never written**. | §5.4's new test is redundant. What remains is a Lakeside case, its M-h-1 negative, and the record. |
+| D-3 | The 2D lake (§5.3) is S33-a's file plus RL-e0's check, run here. | `presentation/mineworld-default/2D/far_field/lakeside.yaml` exists, and `clients/2d/shots/lakeside/farfield/` holds five shots. C0 confirms that the RL-e0 2D check runs on Lakeside in nightly. | AC-h-3 may already be met. If so, it is re-run, not built. |
+| D-4 | The sprites, bindings and the most-specific-tag lookup (§2.1 items 1–3, 6; F-S33h-2). | Unchanged on main: there are no Lakeside 2D sprites or bindings. #589 (open) changes Lakeside's 2D benches only. | Independent of PDN, and implementable now. |
+
+### 16.3 Revised scope (accepted)
+
+1. **Names (replaces §2.1 items 4–5, §5.2, F-S33h-1).** PDN (#588) is merged. Lakeside's Chinese door labels
+   become PDN `forms` in its place files (`name: { default, forms: { zh_Hans } }`, the shape Social Café and Market
+   Town use). Each form mirrors the world's own English name; English stays authoritative. The six frozen words of
+   §5.2 are kept as the heads of the forms:
+
+   | Place file | `name.default` (unchanged) | `forms.zh_Hans` |
+   | --- | --- | --- |
+   | `bakery.yaml` | Lakeside Bakery | 湖畔面包房 |
+   | `boathouse.yaml` | The Boathouse | 船屋 |
+   | `cottages.yaml` | Pump Yard Cottages | 泵院小屋 |
+   | `square.yaml` | Well Square | 水井广场 |
+   | `shore.yaml` | Shingle Beach | 卵石湖岸 |
+   | `pier.yaml` | The Pier | 码头 |
+   | `lane.yaml` | Lake Lane | 湖滨小巷 |
+   | `station.yaml` | Lakeside Halt | 湖畔小站 |
+   | `station-platform.yaml` | Lakeside Halt Platform | 湖畔小站站台 |
+   | `station-tickets.yaml` | Halt Ticket Window | 小站售票窗口 |
+
+   No `place.*` keys are added. I-h-1 is replaced by **I-h-1′**: "no System or contract change; the only world
+   data changed is the `name:` block of the ten files `worlds/lakeside/places/{bakery, boathouse, cottages,
+   square, shore, pier, lane, station, station-platform, station-tickets}.yaml`, each gaining exactly
+   `forms: { zh_Hans }`". It is checked by a diff scan of `worlds/` at review. The forms enter Lakeside's genesis `place-named` facts (`ARC-363` point 2), so every Lakeside
+   key in `scripts/baselines.txt` moves: C2′ re-records `[world lakeside]` only, from a long record of the branch's
+   merge with main, with a `reason S33-h` line, and joins the coordinator's baseline re-record queue. No other
+   world's section is written.
+2. **Parity (replaces §2.1 item 7, §5.4).** Add the Lakeside case to the existing `shown_parity.rs`. M-h-1 is judged
+   by AC-h-4 as ruled ("5A", §16.1). C1 writes `ARC-174` (it does not exist on main; `shown_parity.rs`'s header
+   already cites it, so writing it in this PR clears that dangling reference) as a record of the existing contract
+   and this extension. Parity is locale-independent: the compared sets are place keys, doorway pairs, ids and
+   offers, never labels (`shown_parity.rs` header: "Not compared: … a doorway's wording"); the labels in both
+   locales are checked by AC-h-1 through `client_2d_many.rs`'s
+   `places_are_shown_by_the_authors_names_in_the_selected_language`, which covers Lakeside and reads its expected
+   names, forms included, from the place files.
+3. **Sprites and bindings (§2.1 items 1–3, 6; C3–C4): independent of PDN.** Before any spend, C0 re-reads
+   OpenAI's price and the pipeline's estimate, and C3 keeps a running per-call ledger in §15 (call, role,
+   references, `cost_usd_estimate`, running total) as the per-lane detail. The cap of §16.1 is project-wide, so
+   the stop rule reads the **project-wide running total** in the shared ledger
+   `/Users/yuema137/mineworld-worktrees/_planning/SPEND_LEDGER.md` (owner: the coordinator; every lane with a paid
+   call appends to it, the metered LM trial included): the next call or batch is refused when that total plus
+   its worst-case estimate would exceed USD 100.00, and after each call or batch S33-h appends its row there. The key is used only through the sourced secrets
+   file, never read, printed or copied. Only the five operator-accepted picks (§16.1) are bound; their sidecars
+   move from `candidate` to accepted with the ruling quoted.
+4. **The lake:** AC-h-3 is re-run and recorded (D-3).
+
+### 16.4 Order
+
+C0 (audit, prices) → C1 `ARC-174` → C3/C4 sprites and bindings, with the operator's contact sheet → C5 the
+Lakeside parity cases → C2′ Lakeside `forms` → close-out, with the `[world lakeside]` re-record as the **last** step
+before merge: if another Lakeside-moving PR (e.g. #603 S34-c3) lands first, the branch merges main and re-records
+again. AC-h-1's "every door
+label names its place" is checked after C2′, in both `en` and `zh_Hans`.
+
+### 16.5 Stop conditions (unchanged in kind)
+
+A needed change to a System, a contract or world data beyond the place-name forms; the cap reached before every
+role is accepted; any other world's baseline moving. Each stops the dependent action and goes back to the
+coordinator.

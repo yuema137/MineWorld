@@ -26,7 +26,9 @@ menu: the clock's state to everybody, its controls to the token holder.
 clients/shared/host/       THE MODULE — what a client takes, as res://mineworld_host
   host_clock.gd            MineWorldHostClock   token, base URL, POST /admin/clock and /admin/stop,
                            pending and confirmed state, error codes
-  world_tab.gd             MineWorldWorldTab    the World tab: state, Pause/Resume, Day length 4 h · 2 h · 1 h
+  world_tab.gd             MineWorldWorldTab    the World tab: state, Pause/Resume, Day length 4 h · 2 h · 1 h,
+                           and the Night row with "Stop fast-forward" (N2)
+  advance.gd               MineWorldAdvance     the single-player night: POST/GET /admin/advance, cancel (§3.7)
 clients/shared/checks/
   host_check.gd            the module's headless check, against a scripted transport
 ```
@@ -60,7 +62,10 @@ tab is read-only, and **no `HTTPRequest` node is ever created** (`AC-WC-11`).
 `on_welcome(world: Dictionary)` and `on_clock(at, time_scale, paused)` (from `MineWorldClient.clock_changed`)
 set `paused` and `time_scale`. Nothing else does: a click, a sent request and a `200` answer change neither.
 `day_length()` names the state for the tab: `4h`, `2h`, `1h` for scales 6, 12, 24, else `custom` (a
-`--time-scale 1` world, or a solo world fast-forwarding in S21).
+`--time-scale 1` world, or a solo world an operator ran above 24×). The single-player night advance (§3.7) is
+**not** a rescale: while it runs the `clock` frames keep the scale and move `at` once per slice, so the tab
+keeps showing the day length the world had (note of 2026-11-28, pr-nightlife N2-C4: this replaces the earlier
+"a solo world fast-forwarding in S21"; S21 may adopt the §3.7 operation, pr-nightlife §0).
 
 ### 3.3 Commands
 
@@ -104,6 +109,36 @@ when `/admin/stop` was answered `202`.
 `(method, path, headers, body)` and the test answers by calling `answered(status, body)`. The check passes
 headers through it, so the bearer header is asserted without a network.
 
+A `409` is worded by its body's `error`: `advance_in_progress` (a single-player advance runs, §3.7) is
+`ui.world.error.advance_in_progress`; any other `409` is `fast_forward_solo_only`.
+
+### 3.7 `MineWorldAdvance` — the single-player night (from N2)
+
+**Authority:** `.structured-coding/plans/mvp0/pr-nightlife.md` (N2-I3, N2-I9, N2-I10, N2-C4), `ARC-374`; the
+wire is `server/PROTOCOL.md` §11.4. `host/advance.gd`, a `Node` beside `MineWorldHostClock`, with the same token
+rules (§3.1: read once from `MINEWORLD_ADMIN_TOKEN`; no token, no `HTTPRequest`) and the same test seam
+(`transport`, `answered(status, body)`; status `-1` is "no answer in time").
+
+| Call | What it does |
+| --- | --- |
+| `setup(base_url)` | as §3.1 |
+| `attach(client: MineWorldClient)` | follows the player's own connection: a `submitted_request` whose `action_type` is in `STARTS` (`sleep-until` → adapter `sleep`) and its `resolved` answer `accepted` call `start(client.seat, adapter)`; every `welcomed` calls `on_reconnected()` |
+| `start(seat, until)` | no token: `state = unavailable`, `ui.night.no_admin`, nothing sent. Otherwise a fresh `operation` (16 random bytes, 32 hex digits, `Crypto`) and `POST /admin/advance {operation, seat, until}` — no instant |
+| `cancel()` | "Stop fast-forward": `POST /admin/advance/{operation}/cancel` (after the request in flight, if any). The server submits nothing; the player stays asleep. "Wake up" is the player's own `wake` offer, sent through the session, which ends the advance `woke` |
+| `on_reconnected()` | while `asking`/`running`: `GET /admin/advance/{operation}`. **Never** a second `POST /admin/advance` |
+| `tick(delta)` | reads a running advance's status every `POLL_SECONDS` (1 s) of wall time; a request with no answer in `WAIT_SECONDS` (5 s) is `timeout`. Wall time paces requests only |
+
+State (`state`, `outcome`, `message`) comes only from answers: `asking` → `running` (`ui.night.running`) →
+`ended` (`ui.night.ended.<outcome>`, `ui.night.ended.disconnected.lagged` for `reason: lagged`); a refused or
+unanswered start is `unavailable` with `ui.night.unavailable.<code>` for the codes of `PROTOCOL.md` §11.2/§11.4
+(`CODES`; any other is `unreachable`). The world's time while the night runs is the clients' clock, from the
+`clock` frames the server sends once per slice; this module estimates no instant. Signal: `changed`.
+
+Clients: the 2D asleep panel adds a progress row (`ui.night.running`) and "Stop fast-forward"
+(`ui.button.stop_advance`) while it runs, and "Wake up…" is the existing button; the 3D needs HUD's asleep line
+becomes `ui.night.hint` (wake from the B menu, stop in Settings › World). Both toast each new message once, and
+the World tab (§4) shows a **Night** row and "Stop fast-forward" when the tab is built with the advance.
+
 ## 4. `MineWorldWorldTab`
 
 `MineWorldWorldTab.new(menu, host_clock)` is a `VBoxContainer` a client adds with
@@ -143,6 +178,15 @@ not --hosted-here      →  quit with exit code 0, as before
 `keep_running` is the settings module's one launcher preference (`[launcher] keep_running`, default false,
 `SETTINGS.md` §3), shown in the General tab only to a client started `--hosted-here`
 (`MineWorldSettingsMenu.CAP_HOSTED_HERE`).
+
+The 3D client (Forward+, RenderingDevice) handles every window close itself (`auto_accept_quit = false`), hosted
+or not. Each quit above is preceded by a short drain of background pipeline compilation
+(`SliceQuit.when_drained_closing`): the client shows `hud.closing` ("Closing…") and waits at most
+`SliceQuit.CLOSE_LIMIT_MS` (3 s) for the queued compilations to leave Godot's worker pool, then quits with the exit
+code above whether or not they have (logged). Without the drain, Godot's exit can hang forever when compilations
+are still queued at quit (#609; godotengine/godot#117064). The exit codes and the order of the steps do not
+change. Check, probe and tool runs use the strict `SliceQuit.when_drained` instead: a 10-minute cap that fails
+loudly. `scripts/check_quit_paths.py` (in `fast`) refuses any other `quit(` in `clients/3d-spike`.
 
 ## 6. The launcher contract
 
@@ -200,7 +244,7 @@ No file under `host/` asks which platform it runs on (`client_text.rs`).
 
 | Check | What it holds | Runs |
 | --- | --- | --- |
-| `clients/shared/checks/host_check.gd` | no token ⇒ no request and no `HTTPRequest`; pending until the matching frame; unconfirmed after 5 s; a repeat confirmed at once; every error code worded; the bearer header | `godot --headless --path clients/shared --script res://checks/host_check.gd` |
+| `clients/shared/checks/host_check.gd` | no token ⇒ no request and no `HTTPRequest`; pending until the matching frame; unconfirmed after 5 s; a repeat confirmed at once; every error code worded; the bearer header; the advance (§3.7): no token ⇒ nothing sent and `no_admin`, the start's body and fresh 32-hex id, status by polling, cancel deferred behind a read, ended states and refusal codes worded, a reconnect reads by id and never re-submits, only an accepted `sleep-until` starts one | `godot --headless --path clients/shared --script res://checks/host_check.gd` |
 | `tests/acceptance/tests/client_text.rs` | `HTTPRequest` only under `host/` and `clients/protocol/checks/`; no `store.gd` or `MineWorldSettingsStore` in `host/`; no literal UI string; no platform branch | `cargo test`, in CI |
 | `tools/cli/tests/client_world_time.rs` | both clients against a stub and a real server (`AC-WC-7`, `-9` … `-13`) | `cargo test -p mineworld-cli --test client_world_time -- --ignored --test-threads=1` (needs Godot) |
 | `server/tests/admin.rs`, `tools/cli/tests/host_clock.rs` | `POST /admin/stop`: auth, `202`, the graceful path and the `Stopped` record | `cargo test`, in CI |

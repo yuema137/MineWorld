@@ -121,9 +121,47 @@ def test_no_reserve_line_for_schema_1_an_unknown_schema_or_a_malformed_block() -
     raw = recorded("market-town-night")
     for edited in [
         raw,
-        _food_energy(raw, 3, RESERVE),
+        _food_energy(raw, 4, RESERVE),
         _food_energy(raw, 2, {**RESERVE, "available_kcal": 2001}),
         _food_energy(raw, 2, {**RESERVE, "available_kcal": True}),
         _food_energy(raw, 2, {**RESERVE, "unit": "kJ"}),
     ]:
         assert "My food energy" not in user_text(edited)
+
+
+def test_a_schema_3_record_reads_its_reserve_as_schema_2() -> None:
+    """Schema 3 (ARC-375) is schema 2 plus `portions` on a kind's entry."""
+    text = user_text(_food_energy(recorded("market-town-night"), 3, RESERVE))
+    assert "My food energy: 1500 of 2000 kcal; I use 2000 kcal a day." in text
+
+
+def _opened(raw: dict[str, Any], opened: Any) -> dict[str, Any]:  # noqa: ANN401 (a pack's raw JSON)
+    """The recording with an `opened-units` record (ARC-375) beside my holdings."""
+    edited = json.loads(json.dumps(raw))
+    me = next(e for e in edited["entities"] if e["id"] == edited["observer"])
+    me["components"].append(
+        {
+            "component_type": "opened-units",
+            "entity": edited["observer"],
+            "payload": {"opened": opened},
+            "schema_version": 1,
+        }
+    )
+    return edited
+
+
+APPLE = {"entity": "19", "entity_type": "item"}
+
+
+def test_a_started_food_is_one_bounded_line_named_from_the_catalogue() -> None:
+    raw = recorded("market-town-night")
+    text = user_text(_opened(raw, [{"item": APPLE, "left": 2, "of": 3}]))
+    line = "Food I have started: Apple (2 of 3 portions left)"
+    assert text.count(line) == 1, text
+    assert "Food I have started" not in user_text(raw)
+    for broken in [
+        [{"item": APPLE, "left": 3, "of": 3}],
+        [{"item": APPLE, "left": True, "of": 3}],
+        [{"item": {"entity": "99999", "entity_type": "item"}, "left": 1, "of": 2}],
+    ]:
+        assert "Food I have started" not in user_text(_opened(raw, broken))

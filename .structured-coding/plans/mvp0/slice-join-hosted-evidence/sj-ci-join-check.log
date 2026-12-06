@@ -1,0 +1,167 @@
+[godot] $ bash /Users/yuema137/mineworld-worktrees/impl-sj/mineworld-slice --world=market-town --join-check --aniso=off --render-cost=low (limit 900 s)
+world: worlds/market-town on 127.0.0.1:52368 (log: /Users/yuema137/mineworld-worktrees/impl-sj/clients/3d-spike/shots/slice/server.log)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[startup] 1311 ms: Preparing world settings...
+[startup] 1312 ms: loading UI drawn
+[settings] platform macOS, driver metal, display headless
+[startup] 1325 ms: Reading world layout...
+[slice] world market-town, drawn by SliceDataDepiction from /Users/yuema137/mineworld-worktrees/impl-sj/presentation/mineworld-default/3D/depictions/market-town.yaml
+[startup] 1344 ms: Building the world...
+farfield 10816 massing boxes (57 walls or sheds under the sightline cap), 8 meshes
+models 5 of 5 place assets loaded
+station kit depot: 1308 primitive instances -> 118 meshes
+budget 355 instances ranged by screen size; widest at its range end 1.50 px; 0 over
+[startup] 12092 ms: Preparing people...
+[startup] 12121 ms: Preparing lighting...
+trial  none
+[slice] render cost low: scale x0.50, GI none, shadows, SSAO and glow off (ARC-291)
+[startup] 12121 ms: Preparing your character...
+human.gd: MW_Meshy imported roughness 0.80 metallic 0.00 specular 0.50
+[startup] 12339 ms: Preparing graphics... (the first launch can take a few minutes)
+ERROR: Not supported by this display server.
+   at: keyboard_get_label_from_physical (servers/display/display_server.cpp:1228)
+   GDScript backtrace (most recent call first):
+       [0] _set_key_cell (res://mineworld_settings/controls_tab.gd:129)
+       [1] _render_texts (res://mineworld_settings/controls_tab.gd:108)
+       [2] _init (res://mineworld_settings/controls_tab.gd:30)
+       [3] _menu (res://scripts/slice/slice_main.gd:314)
+       [4] _hud (res://scripts/slice/slice_main.gd:793)
+       [5] _ready (res://scripts/slice/slice_main.gd:118)
+       [6] _graphics_stage (res://scripts/slice/slice_main.gd:175)
+       [7] _loading_stage (res://scripts/slice/slice_main.gd:164)
+       [8] drawn (res://mineworld_loading/loading.gd:111)
+ERROR: Not supported by this display server.
+   at: keyboard_get_label_from_physical (servers/display/display_server.cpp:1228)
+   GDScript backtrace (most recent call first):
+       [0] _set_key_cell (res://mineworld_settings/controls_tab.gd:129)
+       [1] _render_texts (res://mineworld_settings/controls_tab.gd:108)
+       [2] _init (res://mineworld_settings/controls_tab.gd:30)
+       [3] _menu (res://scripts/slice/slice_main.gd:314)
+       [4] _hud (res://scripts/slice/slice_main.gd:793)
+       [5] _ready (res://scripts/slice/slice_main.gd:118)
+       [6] _graphics_stage (res://scripts/slice/slice_main.gd:175)
+       [7] _loading_stage (res://scripts/slice/slice_main.gd:164)
+       [8] drawn (res://mineworld_loading/loading.gd:111)
+ERROR: Not supported by this display server.
+   at: keyboard_get_label_from_physical (servers/display/display_server.cpp:1228)
+   GDScript backtrace (most recent call first):
+       [0] _set_key_cell (res://mineworld_settings/controls_tab.gd:129)
+       [1] _render_texts (res://mineworld_settings/controls_tab.gd:108)
+       [2] _init (res://mineworld_settings/controls_tab.gd:30)
+       [3] _menu (res://scripts/slice/slice_main.gd:314)
+       [4] _hud (res://scripts/slice/slice_main.gd:793)
+       [5] _ready (res://scripts/slice/slice_main.gd:118)
+       [6] _graphics_stage (res://scripts/slice/slice_main.gd:175)
+       [7] _loading_stage (res://scripts/slice/slice_main.gd:164)
+       [8] drawn (res://mineworld_loading/loading.gd:111)
+ERROR: Not supported by this display server.
+   at: keyboard_get_label_from_physical (servers/display/display_server.cpp:1228)
+   GDScript backtrace (most recent call first):
+       [0] _set_key_cell (res://mineworld_settings/controls_tab.gd:129)
+       [1] _render_texts (res://mineworld_settings/controls_tab.gd:108)
+       [2] _init (res://mineworld_settings/controls_tab.gd:30)
+       [3] _menu (res://scripts/slice/slice_main.gd:314)
+       [4] _hud (res://scripts/slice/slice_main.gd:793)
+       [5] _ready (res://scripts/slice/slice_main.gd:118)
+       [6] _graphics_stage (res://scripts/slice/slice_main.gd:175)
+       [7] _loading_stage (res://scripts/slice/slice_main.gd:164)
+       [8] drawn (res://mineworld_loading/loading.gd:111)
+ERROR: Not supported by this display server.
+   at: keyboard_get_label_from_physical (servers/display/display_server.cpp:1228)
+   GDScript backtrace (most recent call first):
+       [0] _set_key_cell (res://mineworld_settings/controls_tab.gd:129)
+       [1] _render_texts (res://mineworld_settings/controls_tab.gd:108)
+       [2] _init (res://mineworld_settings/controls_tab.gd:30)
+       [3] _menu (res://scripts/slice/slice_main.gd:314)
+       [4] _hud (res://scripts/slice/slice_main.gd:793)
+       [5] _ready (res://scripts/slice/slice_main.gd:118)
+       [6] _graphics_stage (res://scripts/slice/slice_main.gd:175)
+       [7] _loading_stage (res://scripts/slice/slice_main.gd:164)
+       [8] drawn (res://mineworld_loading/loading.gd:111)
+ERROR: Not supported by this display server.
+   at: keyboard_get_label_from_physical (servers/display/display_server.cpp:1228)
+   GDScript backtrace (most recent call first):
+       [0] _set_key_cell (res://mineworld_settings/controls_tab.gd:129)
+       [1] _render_texts (res://mineworld_settings/controls_tab.gd:108)
+       [2] _init (res://mineworld_settings/controls_tab.gd:30)
+       [3] _menu (res://scripts/slice/slice_main.gd:314)
+       [4] _hud (res://scripts/slice/slice_main.gd:793)
+       [5] _ready (res://scripts/slice/slice_main.gd:118)
+       [6] _graphics_stage (res://scripts/slice/slice_main.gd:175)
+       [7] _loading_stage (res://scripts/slice/slice_main.gd:164)
+       [8] drawn (res://mineworld_loading/loading.gd:111)
+ERROR: Not supported by this display server.
+   at: keyboard_get_label_from_physical (servers/display/display_server.cpp:1228)
+   GDScript backtrace (most recent call first):
+       [0] _set_key_cell (res://mineworld_settings/controls_tab.gd:129)
+       [1] _render_texts (res://mineworld_settings/controls_tab.gd:108)
+       [2] _init (res://mineworld_settings/controls_tab.gd:30)
+       [3] _menu (res://scripts/slice/slice_main.gd:314)
+       [4] _hud (res://scripts/slice/slice_main.gd:793)
+       [5] _ready (res://scripts/slice/slice_main.gd:118)
+       [6] _graphics_stage (res://scripts/slice/slice_main.gd:175)
+       [7] _loading_stage (res://scripts/slice/slice_main.gd:164)
+       [8] drawn (res://mineworld_loading/loading.gd:111)
+ERROR: Not supported by this display server.
+   at: keyboard_get_label_from_physical (servers/display/display_server.cpp:1228)
+   GDScript backtrace (most recent call first):
+       [0] _set_key_cell (res://mineworld_settings/controls_tab.gd:129)
+       [1] _render_texts (res://mineworld_settings/controls_tab.gd:108)
+       [2] _init (res://mineworld_settings/controls_tab.gd:30)
+       [3] _menu (res://scripts/slice/slice_main.gd:314)
+       [4] _hud (res://scripts/slice/slice_main.gd:793)
+       [5] _ready (res://scripts/slice/slice_main.gd:118)
+       [6] _graphics_stage (res://scripts/slice/slice_main.gd:175)
+       [7] _loading_stage (res://scripts/slice/slice_main.gd:164)
+       [8] drawn (res://mineworld_loading/loading.gd:111)
+ERROR: Not supported by this display server.
+   at: keyboard_get_label_from_physical (servers/display/display_server.cpp:1228)
+   GDScript backtrace (most recent call first):
+       [0] _set_key_cell (res://mineworld_settings/controls_tab.gd:129)
+       [1] _render_texts (res://mineworld_settings/controls_tab.gd:108)
+       [2] _init (res://mineworld_settings/controls_tab.gd:30)
+       [3] _menu (res://scripts/slice/slice_main.gd:314)
+       [4] _hud (res://scripts/slice/slice_main.gd:793)
+       [5] _ready (res://scripts/slice/slice_main.gd:118)
+       [6] _graphics_stage (res://scripts/slice/slice_main.gd:175)
+       [7] _loading_stage (res://scripts/slice/slice_main.gd:164)
+       [8] drawn (res://mineworld_loading/loading.gd:111)
+ERROR: Not supported by this display server.
+   at: keyboard_get_label_from_physical (servers/display/display_server.cpp:1228)
+   GDScript backtrace (most recent call first):
+       [0] _set_key_cell (res://mineworld_settings/controls_tab.gd:129)
+       [1] _render_texts (res://mineworld_settings/controls_tab.gd:108)
+       [2] _init (res://mineworld_settings/controls_tab.gd:30)
+       [3] _menu (res://scripts/slice/slice_main.gd:314)
+       [4] _hud (res://scripts/slice/slice_main.gd:793)
+       [5] _ready (res://scripts/slice/slice_main.gd:118)
+       [6] _graphics_stage (res://scripts/slice/slice_main.gd:175)
+       [7] _loading_stage (res://scripts/slice/slice_main.gd:164)
+       [8] drawn (res://mineworld_loading/loading.gd:111)
+[link] connecting to 127.0.0.1:52368 as visitor
+[startup] 12368 ms: connecting to 127.0.0.1:52368 as visitor
+[startup] 12368 ms: Joining the world...
+[startup] 12372 ms: client scene visible
+[link] seated as visitor  [observer 20, world 0000000018ecc3dc8fcfa5c8ee090000]
+== SJ -- the join check ==
+
+[link] in the The Daily Bean  [place 2]
+[link] wearing vera-lindgren  [observer 20, name Vera Lindgren, look vera-lindgren]
+FURNISHED {"pieces":16,"places":{"2":[{"at":[6.7,-11.6],"bound":"table.round","drawn":[6.7,-11.6],"key":"table.east","kind":"table.round","model":"round_wooden_table_02","unbound":false,"yaw":0.15},{"at":[6.04,-11.5],"bound":"chair.dining","drawn":[6.04,-11.5],"key":"table.east.chair-w","kind":"chair.dining","model":"dining_chair_02","unbound":false,"yaw":1.7208},{"at":[7.38,-11.68],"bound":"chair.dining","drawn":[7.38,-11.68],"key":"table.east.chair-e","kind":"chair.dining","model":"dining_chair_02","unbound":false,"yaw":-1.4208},{"at":[8.95,-13.0],"bound":"table.round","drawn":[8.95,-13.0],"key":"table.north","kind":"table.round","model":"round_wooden_table_02","unbound":false,"yaw":-0.22},{"at":[8.29,-12.9],"bound":"chair.painted","drawn":[8.29,-12.9],"key":"table.north.chair-w","kind":"chair.painted","model":"painted_wooden_chair_01","unbound":false,"yaw":1.3508},{"at":[9.63,-13.08],"bound":"chair.painted","drawn":[9.63,-13.08],"key":"table.north.chair-e","kind":"chair.painted","model":"painted_wooden_chair_01","unbound":false,"yaw":-1.7908},{"at":[4.1,-17.0],"bound":"table.round","drawn":[4.1,-17.0],"key":"table.back","kind":"table.round","model":"round_wooden_table_02","unbound":false,"yaw":0.08},{"at":[3.44,-16.9],"bound":"chair.dining","drawn":[3.44,-16.9],"key":"table.back.chair-w","kind":"chair.dining","model":"dining_chair_02","unbound":false,"yaw":1.6508},{"at":[4.78,-17.08],"bound":"chair.dining","drawn":[4.78,-17.08],"key":"table.back.chair-e","kind":"chair.dining","model":"dining_chair_02","unbound":false,"yaw":-1.4908},{"at":[5.0,-10.1],"bound":"stool.bar","drawn":[5.0,-10.1],"key":"stool.1","kind":"stool.bar","model":"bar_chair_round_01","unbound":false,"yaw":3.1416},{"at":[6.6,-10.1],"bound":"stool.bar","drawn":[6.6,-10.1],"key":"stool.2","kind":"stool.bar","model":"bar_chair_round_01","unbound":false,"yaw":-3.0416},{"at":[8.2,-10.1],"bound":"stool.bar","drawn":[8.2,-10.1],"key":"stool.3","kind":"stool.bar","model":"bar_chair_round_01","unbound":false,"yaw":-2.9416},{"at":[2.18,-14.15],"bound":"shelves.display","drawn":[2.18,-14.15],"key":"shelves.west","kind":"shelves.display","model":"wooden_display_shelves_01","unbound":false,"yaw":1.5708},{"at":[9.8,-10.45],"bound":"shelves.wall","drawn":[9.8,-10.45],"key":"shelves.east","kind":"shelves.wall","model":"Shelf_01","unbound":false,"yaw":-1.5708},{"at":[2.3,-10.0],"bound":"plant.potted","drawn":[2.3,-10.0],"key":"plant.front","kind":"plant.potted","model":"potted_plant_02","unbound":false,"yaw":0.7},{"at":[2.36,-16.45],"bound":"plant.potted","drawn":[2.36,-16.45],"key":"plant.back","kind":"plant.potted","model":"potted_plant_02","unbound":false,"yaw":1.2}]},"unbound":0}
+[link] placed where the world says you are  [2 {"x":1610.0,"y":600.0,"z":0.0}]
+[link] figure 10  [name Alice Moreau, look alice-moreau, character alice-moreau]
+[link] figure 11  [name Bob Achterberg, look bob-achterberg, character bob-achterberg]
+[link] figure 21  [name Wes Calloway, look wes-calloway, character wes-calloway]
+[link] Alice Moreau is here  [perceive 10]
+[link] Bob Achterberg is here  [perceive 11]
+[link] Wes Calloway is here  [perceive 21]
+JOIN-CHECK {"drawn":"room","figures":3,"observer":"20","place":"2","seat":"visitor"}
+join check: PASS  seated as visitor in place 2, drawn as room, 3 figures perceived
+[link] the server closed the connection: left
+[link] disconnected: the server closed the connection: left
+left     the server closed the connection: left
+
+all join checks pass
+[godot] probe probe: PASS (exit 0, 16 s)
+[godot] all join checks pass

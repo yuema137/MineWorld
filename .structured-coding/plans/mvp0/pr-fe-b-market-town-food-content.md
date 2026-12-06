@@ -335,3 +335,168 @@ tests.
 | 6 | Non-top shelves grow for no buyer | Non-top kinds cut to ≤ 12 per shift (coffee 12, others 6; apple 12); shelf counts at days 30 and 300 printed. |
 | 7 | 0-kcal coffee OK | Names "Coffee (black)", "Tea (plain)"; 0-kcal capture row in NE-7. |
 | 8 | No conservation test | FB-C1 gated wallet-sum invariant. |
+
+## 10. Execution ledger (implementation session, 2026-11-28)
+
+Session: fresh Claude Opus 5.5 execution session; worktree `/Users/yuema137/mineworld-worktrees/impl-fe-b`, branch
+`mvp0/pr-fe-b`, base `origin/main` `7cd6c728`; handoff [`handoff-fe-b.md`](handoff-fe-b.md).
+
+### 10.1 Deviations
+
+- **D-FEb-0 (bounded; worktree/branch names).** The contract names `fe-b-content` / `feat/fe-b-market-town-food`;
+  the coordinator's dispatch named `impl-fe-b` / `mvp0/pr-fe-b`. The dispatch is followed; nothing else differs.
+- **D-FEb-1 (bounded; AC-1 check 3).** `tests/acceptance/tests/ac1_composability.rs` check 3 compares Market Town
+  with Social Café key by key and refused the new `decisions:` key ("`decisions` differs") and file ("present in one
+  pack only"). The design did not foresee it. The operator's Q-FEb-1 ruling requires Market Town's own decision list,
+  and a decision list is host configuration that is never seeded, journaled or saved (MODULE_SPEC §4.1, ARC-84), so it
+  is not part of the measured market delta. Check 3 now admits, in Market Town only, the `decisions:` key and the one
+  file it names; Social Café carrying the key is refused by name. Recorded as an `ARC-35` note (2026-11-28). Checks 1
+  and 2 are untouched. Flagged for the operator's review because it widens an acceptance instrument.
+- **D-FEb-2 (bounded; one-line sections).** `fixture/needs.rs::without_needs` and `save_creation.rs` rewrite lines
+  starting `needs:`, so the item files keep the food-energy form on one line (a flow mapping), not as a block.
+- **D-FEb-3 (bounded; pre-existing breakage repaired).** `fixture/needs.rs::food_energy` matched only `needs: {}`
+  person lines, which Market Town lost in #564 (`needs: { hunger: 510, tiredness: 0 }`), so FE-a's `food_energy.rs`
+  tests on Market Town copies already failed their own precondition on main (deferred test layer). The fixture now
+  restates any person `needs:` line and keeps items already in kcal; E5 reads Commute Town as the unitless world and
+  Market Town as food-energy.
+- **D-FEb-4 (bounded; FB-A1 base).** FB-A1's "base" is `origin/main` `7cd6c728`'s Market Town content (exported with
+  `git archive`) run by this branch's binary: FE-b changes no production code, so the base binary would be the same
+  program; `c373b802` → `7cd6c728` changed no Market Town or controller path (C0 §1).
+- **D-FEb-5 (bounded; kcal oracle shared).** The two-model hunger replay lives in `tools/cli/tests/energy/mod.rs`,
+  shared by `needs_town.rs` and `food_liquidity.rs`, instead of being duplicated.
+
+### 10.2 Commit plan state
+
+| Commit | Implementation | Validation | Review |
+| --- | --- | --- | --- |
+| C0 `f195836c` | [x] sources re-read 2026-11-28, no price change; P1–P4 re-audited; literals and `--decisions` tests listed ([`fe-evidence/fe-b-sources-20261128.md`](fe-evidence/fe-b-sources-20261128.md)) | [x] arithmetic re-derived by the fast bound test (below) | [x] self (premises against code) |
+| C1 `02ee5905` | [x] §4 content; decisions.yaml + key; README, CHANGELOG, MODULE_SPEC; literal fixtures; ARC-35 note (D-FEb-1) | [x] `mineworld validate` PASS; `mineworld decisions` 11 seats rule; `ac1_composability check_3` PASS; `food_energy` 7/7 PASS (E3/E4 on the real town) | [x] self; independent red-team pending (C4) |
+| C2 `6c4fa71f` (+ diagnostics) | [x] two-model replay (`energy/mod.rs`), `food_liquidity.rs` | [x] literal kcal replay test PASS; bound test PASS (visitor margin 38 400 ¢); croissant-450 negative PASS (bound refuses) | [x] self |
+| C3 | [x] NE-3/NE-5 rows (E3/E4 on the real town), broke rows, NE-7 stills, §5.4 runs | see §10.3 | — |
+| C4 | [ ] independent red-team review; [ ] step/progress updates (primary) | — | — |
+
+### 10.3 Acceptance evidence (§5.4), head after merging main `ce86831a` (#576 seated routing included)
+
+Debug-profile binary (opt-level 1), `CARGO_TARGET_DIR=_targets/fe-b`, all runs through `cast-slots/with-slot.sh`.
+
+| ID | Result | Numbers |
+| --- | --- | --- |
+| Bound (fast) | **PASS** | ρ_max 400/250 = 1.600 ¢/kcal, p_max 800 ¢; every seat's 300-day bound 961 600 ¢ ≤ 1 000 000 (visitor/workers) or 2 500 000; employers fund 1 000 shifts; café sandwich 66 ≥ 11·6, store bread 33 ≥ 11·3, openings 132 / 66; chance 0 for all 11 rule seats. Negative (croissant 450): visitor bound exceeds the wallet → refused. |
+| FB-L1 | **PASS** (3 seeds) | 0 breaches with G; G per seat ≤ 4; no wallet below 79 ¢; zero `wage-unpaid`. Lowest wallet: visitor 857 913 ¢ (seed 1), 869 965 (seed 7), 861 325 (seed 42), all on day 300. |
+| FB-C1 | **PASS** (3 seeds) | wallets total 56 900 000 ¢ after every post-genesis fact; snapshot wallets equal the replay, total = genesis (first run's FAIL was the check reading mid-genesis; fixed to start after genesis). |
+| FB-L2 P1 | **PASS** (3 seeds) | 0 non-food buys, 0 buys at a reserve above 800 kcal. P3 sequencing (reported): 0 buys with an uneaten purchase. |
+| FB-S1 | **PASS** (3 seeds) | 0 failures (a zero-length genesis "spell" was a check defect, fixed). Shelves day 300 (seed 7): café sandwich 19 028, other café kinds 1 806–3 612; store bread 5 401, apple 3 624, milk/juice 1 812 — unsold growth as Q-FEb-6 accepted. |
+| FB-N1 | **FAIL** (seed 1); PASS seeds 7, 42 | hana famished 69.7 h from day 244 19:36. Located: her walk started day 244 11:45, stopped short 12:15, then **no walk, sleep or wake for 76.8 h** (no `walk-ended`), until day 247 16:30; she then walked to the store and ate. `idle_spells_are_recorded` (seed 1): every other seat's longest idle spell ≤ 9.2 h; on the base content (7cd6c728) every seat ≤ 8.8 h. A seat that stops acting after a stopped-short walk is a movement/controller stall, not food or money; FE-b's content changes the trajectory that reaches it. Threshold not retuned. **Returned to the operator.** |
+| S35 AC-Nd-2 | **FAIL** (Market Town); Commute Town PASS | "≥ 2 nourishing items on each of days 2–3": 8 of 11 seats ate once on one of those days (e.g. `[2, 2, 1]`, `[1, 1, 2]`): a whole 1 508 kcal loaf feeds most of a day (Q-FEb-3). Sleep at 03:00 PASS for all; no buy refused. As §5.4 foresaw, reported and **returned to the operator**, not retuned. |
+| S35 AC-S35-5 (7 days) | **PASS** | needs states only its genesis facts in both towns. |
+| FB-H1 (recorded) | — | seed 7 at day 300: visitor 869 965 ¢, 443 ¢/day over days 271–300 → insolvent ≈ day 2 263; jobless 2 234 209–2 380 924 ¢, 389–843 ¢/day → days 2 950–6 420; workers rising (wages). Employers net −12 802 (café), −4 829 (store), −8 845 (news) ¢/day. Residents eat mostly store bread (0.22 ¢/kcal), so real spend is far below the worst-case bound. |
+| FB-A1 (recorded) | — | seed 7, 30 days. Base: 2 094 purchases (69.8/day), 87 non-food (coffee 38, tea 31, newspaper 18), gifts 23.0/day, consumptions 69.5/day. Head: 543 purchases (18.1/day: bread 15.2, sandwich 2.9), **0 non-food**, gifts 28.4/day, consumptions 18.5/day (one meal is now a whole serving). |
+| FB-M1 (recorded) | — | all-motivated, seed 7, 30 days: 0 purchases, 0 consumptions on **both** the head and the base content (3-day check, identical activity counts): motivated seats in Market Town never buy or eat, before FE-b too — a pre-existing gap, not FE-b's. |
+| NE-3 / NE-5 | **PASS** | `food_energy` E3 (real town, visitor funded 1 000 000 ¢: people buy, every sale atomic, eat) and E4 (day-1 save with sales, meals, sleepers; resumed = straight). |
+| NE-7 | **PASS** | real Market Town, seat alice, Godot 4.7.2 windowed, en and zh_Hans, 2D and 3D: `Hunger: fine — 1499 / 2000 kcal` → after the 250 kcal croissant `1749` → after "Coffee (black)" unchanged (`1748/1749`) → after a server restart on the same save `1748/1749`; the café lists "$8.00 Sandwich", "Coffee (black) $3.50", "Tea (plain) $3.25". Stills: `fe-evidence/fe-b/{2d,3d}-{en,zh}-*.jpg`. Item names stay English in zh_Hans (authored names; pre-existing). |
+| NE-3 broke row | **PASS** | 2D `client_trade::buying_from_grace_and_a_refused_row_is_still_sent` (visitor at 100: refused row shown, nothing moves) and 3D `client_3d_market::a_poor_visitor_still_sees_every_buy` (wallet one cent short of a coffee), both on Market Town copies with this PR's content. |
+| CP-4 | **PASS** | `market_town.rs` (seed 7 × 300 + four 30-day runs incl. kill-resume and seed 8; ASRB bounds) 265 s; `market_composition` PASS; `town_bodies` 11/11 PASS (300 days, nobody overlaps). |
+
+### 10.4 Static checks, CI and baselines
+
+- `cargo fmt --all --check` clean; `cargo clippy -p mineworld-cli -p mineworld-acceptance --all-targets -D warnings`
+  clean (one `needless_borrow` fixed). CI `fast` on the first PR head failed on `ruff format` of the agent test
+  (fixed in the next commit).
+- `scripts/baselines.txt` `[world market-town]`: re-recorded after merging main `35111b0e` (after #576) from a
+  long-profile record (`ci_parity record --root` of a root holding only `worlds/market-town`, `entities`,
+  `presentation/mineworld-default`; debug-profile binary, Darwin/arm64, 1 037 s, record of `341e1e2d`): **all six
+  keys moved** (summary-300 401→402 lines, summary-1000 1127→1126, summary-300s 400→401, facts-300s 10 560→7 698,
+  journal-300s 7 361→5 729, sealed-300s 262→201); only `[world market-town]` written, with its reason line.
+
+### 10.5 Lifecycle
+
+**NOT READY — two gated §5.4/S35 FAILs returned to the operator** (FB-N1 seed 1; S35 AC-Nd-2 on Market Town).
+Everything else is implemented and evidenced; the PR is open as a draft (#597). Operator decisions requested:
+
+1. **AC-Nd-2 (≥ 2 nourishing items each day).** With whole servings in kcal (a 1 508 kcal loaf, Q-FEb-3), a
+   resident can be fed by one loaf a day. Options: (a) accept that the "≥ 2 meals" count does not apply to a
+   food-energy world and restate AC-Nd-2 for kcal (e.g. no seat below 200 kcal for > 24 h, which FB-N1 already
+   gates); (b) keep it and change content (e.g. a half-loaf serving), which reopens Q-FEb-3.
+2. **FB-N1 seed 1.** A seat stopped acting for 76.8 h after a walk that stopped short (no `walk-ended`, no sleep);
+   a movement/controller stall, not food or money, that FE-b's trajectory reaches on seed 1 (base content: none).
+   Options: (a) fix the stall in its owning PR (movement/rule controller), then re-run FB-N1; (b) accept FE-b with
+   FB-N1 recorded as blocked on that fix.
+
+### 10.6 FB-N1 seed 1: root cause (diagnosis 2026-11-29, coordinator's request; nothing fixed here)
+
+- **Reproduction.** Run `mineworld run worlds/market-town --headless --seed 1 --days 248 --save S` on head `f37ed5fa`,
+  then `mineworld perceived worlds/market-town --save S --person hana --json`.
+  - **Day 244, 12:15.** grace (#16) `shove`s hana (#17) in the workplace (#9). The arrival puts her at **(8708, −1333)**,
+    and a `stopped-short` follows (wanted (8650, −1350)).
+  - **Then, for 76 h,** hana talks and joins group activities, and her agenda moves on (coffee, home, work). She has no
+    `walk-started`, no `fell-asleep` and no `items-consumed`.
+  - **Day 247, 16:18.** She `gave-way` for dev (#13), which moves her to (8700, −2050). Her next `walk-to` at 16:30 is
+    accepted.
+  - **Rejections.** The run's `walk-to rejected no-route ("no way leads there inside the place")` count is 680 at day 244
+    and 924 at day 247: +244 in the three frozen days, against about 2.8 a day before.
+- **Cause (bodies; shove).** The workplace's desk solid is `{ x 6500…8400, y −2000…−1200 }` and its floor ends at
+  x 9000 (`worlds/market-town/places/workplace.yaml:33,38`).
+  - **Why no route starts there.** The planner grows every obstacle and shrinks the floor by GROWN = 310 mm
+    (`systems/bodies/src/route.rs:54–61`). The 600 mm slot between the desk and the east wall therefore has no free
+    planner point: the grown desk reaches x 8710, while the shrunk floor ends at x 8690. From (8708, −1333) the
+    nearest free point is ≥ 443 mm away, which is beyond GROWN. `begin` (`route.rs:264–269`) returns None, so
+    `walk::begin` refuses every walk `no-route` (`systems/movement/src/walk.rs:404–406`).
+  - **Why a shove can put her there.** The resolver admits a body there, because it needs only R − tolerance.
+  - **The missing guard.** Q-S34d1-3 added the guard "a person moved by someone else is only ever moved to a point a
+    route can start from" (`Starts`, `route.rs:271–319`). It covers nudges (`stride.rs:166`, `Nudged::startable`
+    at `stride.rs:413–421`) and give-way (`doorway.rs:92,126`; `entry.rs:66`). It does **not** cover `shove`:
+    `systems/bodies/src/shove.rs:88–112` sends the shoved person's arrival 500 mm on through presence's resolvers,
+    and `startable` checks only the *displaced* people (`nudged.moved`), never the arriving person. For a shove,
+    that arriving person is the one moved by someone else.
+  - **Status.** Pre-existing and latent: FE-b's content only changed the trajectory that reaches it (the base content,
+    seed 1, has no such spell).
+- **Proposed fix (owner: bodies; outside FE-b).**
+  - In `shove::resolve`, apply the same `Starts` rule to the shoved person's resolved point. If that point is not
+    startable, shorten the shove to the farthest startable point along its line. Failing that, degrade to "blocked
+    at first contact": the `person-shoved` fact with no arrival.
+  - Regression test: a room with a solid 600 mm from a wall; a shove into the slot; the next `walk-to` is accepted.
+  - Optional controller-side robustness (rule controller, separate design): after k consecutive `no-route` refusals,
+    take one direct `move` out.
+- **FB-M1 issue filed:** #600 (all-motivated seats never buy or eat; pre-existing).
+
+### 10.7 Operator rulings, 2026-11-29 (relayed by the coordinator)
+
+- **2A — D-FEb-1 accepted.** Market Town's own decision list stays admitted by AC-1 check 3, as the ARC-35 note
+  of 2026-11-28 says; the note now records the acceptance.
+- **1A — food is eaten by the portion.** One eat consumes at most about one meal's worth, and the rest stays in
+  the eater's holdings. This is an FE-a engine amendment with its own lane (design and implementation). FE-b's
+  content does not change; the AC-Nd-2 rerun waits for that amendment.
+- **3A — keep the 96 MiB save bound and reduce redundant facts.** Owned by another lane; not FE-b's.
+- **FB-N1 seed 1** is being fixed in bodies (`fix/shove-starts`: a shove lands its target only where a route can
+  start; ARC-330 note of 2026-11-29). The seed-1 proof was re-run on FE-b `113373da` merged locally with #605
+  (`540d3880`; merge `63ad47be`, not pushed): **every §5.4 check PASS on seed 1, FB-N1 included** (nobody
+  famished > 24 h; lowest wallet visitor 855 753 ¢ on day 300; 390 s). FB-N1 is closed once #605 merges.
+
+### 10.8 AC-S35-8 and the wake spread (2026-11-30)
+
+**Measured.** On FE-b + FE-d + main (local merge `b927190a`), AC-S35-8's eating TV on Market Town was 349 / 354 / 351 ‰
+(seeds 1 / 7 / 42; bound ≤ 350, unchanged), every other row PASS. Isolation and bisect (release, 30 days):
+
+| tree | TV ‰ | meals per person per day |
+| --- | --- | --- |
+| FE-b head `7d0511d6` alone, no main merge, no FE-d | 375 / 396 / 413 | 1.66 |
+| FE-b + main at #594, #551, #639, #605, #582 | 375–415 (within ±30 of each other) | 1.65–1.68 |
+| FE-b + FE-d + main | 349 / 354 / 351 | 3.88–3.90 |
+| main alone (Market Town unitless) | 281 / 242 / 263 | 5.5–6.2 |
+
+So the cause is FE-b's content itself, not a main merge, and FE-d lowers it. The 275 / 275 / 273 ‰ once quoted
+came from N1's ledger (`pr-nightlife.md`, head `4807b618`, before FE-b's content) and never measured FE-b.
+Mechanism: every resident wakes at `night.until` (06:00) together, below the eat line, and eats at once — 06:00 holds
+219 ‰ of a day's eating against ATUS's 18 ‰ — and after it each person eats on their own reserve's clock.
+
+**Operator ruling, 2026-11-30 ("全都同意", relayed by the coordinator).** Option (2): a seeded per-person wake spread in
+`rule`'s needs policy over the ATUS 06:00–09:00 window (BLS American Time Use Survey Table A-3, 2023: 66.6 % asleep at
+06:00, 42.9 % at 07:00, 23.8 % at 08:00; https://www.bls.gov/tus/tables/a3-2023.htm). The 350 ‰ bound is unchanged;
+an asleep reserve drain (option 1, FAO/WHO/UNU 2004 Table 5.1) is not adopted — prototyped, it raised TV to 439–449 ‰.
+It lands as its own PR off main (`fix/wake-spread`, rule controller: `needs.wake_spread_minutes`, Market Town 180;
+design `pr-s35-nc-controllers.md` amendment W); the FE stage is then rebased on it. The prototype measured TV 303 /
+305 / 308 ‰ with it.
+
+**Open design item (not FE-b's scope): lunch and dinner peaks.** With any variant the town eats about half of ATUS's
+share at 12:00 (≈ 50 against 108 ‰) and 18:00 (≈ 50 against 115 ‰): eating follows each reserve, not mealtimes. Restoring
+them needs a mealtime element in the rule's eat decision — its own design, owner the rule controller.

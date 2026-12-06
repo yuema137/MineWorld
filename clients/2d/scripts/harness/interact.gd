@@ -77,10 +77,23 @@ var _panels: Array = []
 ## The person the latest `{"open": {"offered": …}}` step chose (`{"open": "last"}`).
 var _last_offered := ""
 var _sitting: RefCounted
+## Whether the night's advance has been seen running, and its "Stop fast-forward" drawn (N2-C4).
+var _advance_ran := false
+var _stop_shown := false
+var _stop_armed := false
 
 
 func _ready() -> void:
 	app.menu.listed.connect(_on_listed)
+	# N2-C4: a fast night can end between two steps, so what was shown while it ran is remembered.
+	app.advance.changed.connect(func() -> void:
+		_advance_ran = _advance_ran or app.advance.state == "running"
+		if _stop_armed and app.advance.state == "running":
+			# "Stop fast-forward" pressed the moment the night starts running (a night is seconds long).
+			_stop_armed = false
+			app.panels.stop_advance_pressed.emit())
+	app.panels.changed.connect(func(panels: Array) -> void:
+		_stop_shown = _stop_shown or panels.any(func(p: Dictionary) -> bool: return p.get("advancing", false)))
 	app.panels.changed.connect(func(panels: Array) -> void:
 		_panels = panels
 		print("PANELS ", JSON.stringify({"seq": app.link.client.sequence, "panels": _plain_panels(panels),
@@ -160,7 +173,13 @@ func _step(i: int, step: Dictionary) -> String:
 			return await _open_offered(step["open"])
 		return await _open(_last_offered if String(step["open"]) == "last" else String(step["open"]))
 	if step.has("choose"):
+		if step.get("optional", false) and app.menu.is_open() \
+				and not app.menu.entries.any(func(e: Dictionary) -> bool: return _matches(e, step["choose"])):
+			app.menu.close()
+			return ""
 		return await _choose(i, step["choose"], step.get("input"))
+	if step.has("advance"):
+		return await _advance(step["advance"])
 	if step.has("await"):
 		return await _await(step["await"])
 	if step.has("mark"):
@@ -533,3 +552,31 @@ static func _plain_panels(panels: Array) -> Array:
 	return panels.map(func(p: Dictionary) -> Dictionary:
 		return {"component": p["component"], "title": p["title"], "rows": Array(p["rows"]),
 			"payload": p["payload"], "known": p["known"]})
+
+
+## N2-C4: the night's fast-forward as the client shows it. `"running"` waits until the advance runs and the
+## asleep panel shows its row and "Stop fast-forward"; `"stop"` presses that button; `"ended"` waits for the
+## end (or a refusal). Each prints `ADVANCE {state, outcome, message, operation, ran, stop_shown}`; `ran` and
+## `stop_shown` are whether the advance was ever seen running and its button ever drawn (a night can end
+## between two steps). `"stop"` presses only while it still runs; `"arm_stop"` (before the choice) presses it
+## the moment the advance is first seen running.
+func _advance(want: String) -> String:
+	match want:
+		"running":
+			if not await drive._until(func() -> bool: return _advance_ran and _stop_shown, STEP_LIMIT_S):
+				return "the advance never ran with its panel row: %s %s" % [app.advance.state, app.advance.message]
+		"stop":
+			if app.advance.is_running():
+				app.panels.stop_advance_pressed.emit()
+		"arm_stop":
+			_stop_armed = true
+			return ""
+		"ended":
+			if not await drive._until(func() -> bool: return not app.advance.is_running(), STEP_LIMIT_S * 4):
+				return "the advance never ended"
+		_:
+			return "unknown advance step %s" % want
+	print("ADVANCE ", JSON.stringify({"state": app.advance.state, "outcome": app.advance.outcome,
+		"message": app.advance.message, "operation": app.advance.operation, "ran": _advance_ran, "stop_shown": _stop_shown,
+		"t_ms": Time.get_ticks_msec()}))
+	return ""

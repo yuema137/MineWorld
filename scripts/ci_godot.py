@@ -100,6 +100,8 @@ GODOT_TESTS = ["client_2d", "client_2d_interact", "client_2d_interact_stub", "cl
                "needs_rows_parity",
                # S14 16f-b (ARC-52): the one span function that cuts every wall built from disclosure
                "client_3d_spans",
+               # #609 (#657 review): a player's close of the 3D client always closes, headless
+               "client_3d_close",
                # S30-f (AC-f-1): the 2D glance, inspect list and own sheet equal the hand-written oracle
                "client_2d_attributes",
                # S29-e (AC-e-1): the shared station fixture rules, headless

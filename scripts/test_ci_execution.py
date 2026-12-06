@@ -7,6 +7,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -17,6 +18,8 @@ from unittest.mock import patch
 
 import ci_archive
 import ci_layer
+import ci_python_shard
+import ci_removability
 import ci_results
 import ci_shard
 
@@ -67,10 +70,123 @@ class ExecutionTests(unittest.TestCase):
             self.assertEqual(ci_layer.run("core"), 9)
             self.assertEqual(stream.call_count, 1)
 
+    def test_python_shards_together_run_the_layer_once(self):
+        """#611: every area command and every lm-controller test file runs in exactly one shard, a new
+        test file included, and shard 1 alone runs the static checks."""
+        lm_pytest = ["uv", "run", "--locked", "pytest", ci_python_shard.LM]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in ["test_home_retention_real.py", "test_ac10.py", "test_brand_new.py"]:
+                path = root / ci_python_shard.LM / "tests" / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("", encoding="utf-8")
+            with patch.object(ci_layer, "ROOT", root):
+                shards = [ci_layer.commands_of("python", f"{k}/3") for k in (1, 2, 3)]
+                both = ci_layer.commands_of("python", "1,3/3")
+            on_disk = ci_python_shard.lm_files(root)
+        files: list[str] = []
+        others: list[list[str]] = []
+        for commands in shards:
+            for command in commands:
+                if command[:4] == lm_pytest[:4] and command[4].startswith(f"{ci_python_shard.LM}/tests/"):
+                    files += command[4:]
+                elif command in [c for _, c in ci_layer.PYTHON_AREA_COMMANDS]:
+                    others.append(command)
+            self.assertEqual(commands[0], ["uv", "sync", "--locked"])
+            self.assertEqual(commands[-1][1:3], ["scripts/check_scratch.py", "left"])
+        self.assertEqual(sorted(files), on_disk)
+        self.assertEqual(len(files), 3)
+        expected = [c for _, c in ci_layer.PYTHON_AREA_COMMANDS if c != lm_pytest]
+        self.assertEqual(sorted(map(tuple, others)), sorted(map(tuple, expected)))
+        self.assertTrue(all(command in shards[0] for command in ci_layer.PYTHON_STATIC))
+        self.assertFalse(any(ci_layer.PYTHON_STATIC[1] in commands for commands in shards[1:]))
+
+        def units(commands: list[list[str]]) -> set[str]:
+            found = set()
+            for command in commands:
+                if command[:4] == lm_pytest[:4] and command[4].startswith(f"{ci_python_shard.LM}/tests/"):
+                    found |= set(command[4:])
+                elif command in expected:
+                    found.add(" ".join(command))
+            return found
+
+        self.assertEqual(units(both), units(shards[0]) | units(shards[2]))
+
+    def test_the_workflow_runs_every_python_shard_on_every_os(self):
+        """#622 review: the python job's matrix is exactly {ubuntu, windows, macos} x {1/N .. N/N}, and every leg
+        passes its shard to the layer, so a shard dropped from the matrix cannot leave a Python area unrun on a
+        full run. Read as text, without YAML."""
+        text = (ci_layer.ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        start = text.index("\n  python:\n")
+        job = text[start : text.index("\n\n", start + 1)]
+        oses = re.search(r"^        os: \[(.*)\]$", job, re.MULTILINE)
+        shards = re.search(r"^        shard: \[(.*)\]$", job, re.MULTILINE)
+        self.assertIsNotNone(oses, job)
+        self.assertIsNotNone(shards, job)
+        self.assertEqual(
+            sorted(o.strip() for o in oses.group(1).split(",")),
+            ["macos-26", "ubuntu-24.04", "windows-2025"],
+        )
+        listed = [s.strip() for s in shards.group(1).split(",")]
+        count = len(listed)
+        self.assertGreater(count, 0)
+        self.assertEqual(listed, [f"{k}/{count}" for k in range(1, count + 1)])
+        self.assertIn("shard: ${{ matrix.shard }}", job)
+        self.assertIn("python --shard ${{ matrix.shard }}", job)
+
+    def test_the_workflow_runs_every_removability_shard_and_the_gate_needs_them(self):
+        """#646 review: the workflow's removability-shard matrix is exactly {3d, lm} x {1/N .. N/N}, and the
+        required gate needs that job, so a shard dropped from the matrix cannot leave tests unrun behind a green
+        gate. Read as text, without YAML."""
+        text = (ci_layer.ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        start = text.index("\n  removability-shard:\n")
+        job = text[start : text.index("\n\n", start + 1)]
+        targets = re.search(r"^        target: \[(.*)\]$", job, re.MULTILINE)
+        shards = re.search(r"^        shard: \[(.*)\]$", job, re.MULTILINE)
+        self.assertIsNotNone(targets, job)
+        self.assertIsNotNone(shards, job)
+        self.assertEqual([t.strip() for t in targets.group(1).split(",")], ["3d", "lm"])
+        listed = [s.strip() for s in shards.group(1).split(",")]
+        count = len(listed)
+        self.assertGreater(count, 0)
+        self.assertEqual(listed, [f"{k}/{count}" for k in range(1, count + 1)])
+        self.assertIn("layer: removability-${{ matrix.target }}", job)
+        self.assertIn("shard: ${{ matrix.shard }}", job)
+        gate = text[text.index("\n  removability:\n") :]
+        self.assertIn("needs: [changes, removability-shard]", gate[: gate.index("\n    steps:")])
+        self.assertIn('[ "$SHARDS" = success ] || exit 1', gate)
+
+    def test_removability_shards_cover_the_workspace_tests_and_shard_one_the_rest(self):
+        """#610: each shard replaces `cargo test --workspace` with its share of `core`'s partition; only
+        shard 1 keeps the target's other commands; together the shards test every unit once."""
+        units = [ci_shard.LIB_BINS, "a", "b", "c", "kill_and_resume", ci_shard.DOC]
+        tested: list[str] = []
+        with (
+            patch.object(ci_shard, "workspace_units", return_value=units),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            for k in (1, 2, 3):
+                commands = ci_removability.sharded(ci_removability.COMMANDS, f"{k}/3")
+                others = [c for c in commands if c[:2] != ["cargo", "test"] and c[:3] != ["cargo", "nextest", "run"]]
+                self.assertNotIn(ci_removability.WORKSPACE_TEST, commands)
+                self.assertEqual(others, [c for c in ci_removability.COMMANDS if c[0] != "cargo" or "build" in c]
+                                 if k == 1 else [])
+                for command in commands:
+                    if ci_shard.is_test_run(command):
+                        tested += [command[i + 1] for i, word in enumerate(command) if word == "--test"]
+                        tested += [ci_shard.LIB_BINS] if "--lib" in command else []
+                        tested += [ci_shard.DOC] if "--doc" in command else []
+        self.assertEqual(sorted(tested), sorted(units))
+
     def test_archive_has_no_regular_cargo_build(self):
         commands = ci_shard.commands(
             [ci_shard.LIB_BINS, "x", "launcher", ci_shard.DOC], archive=Path("a")
         )
+        # An archive shard fetches the dependencies first: tests that run Cargo offline read them (run
+        # 46513284829, test-windows (5/8), attempt 2).
+        fetch, *commands = commands
+        self.assertEqual(fetch, ["cargo", "fetch", "--locked"])
+        self.assertNotIn(fetch, ci_shard.commands([ci_shard.LIB_BINS, "x"]))
         self.assertEqual(len(commands), 3)
         self.assertEqual(commands[0][:3], ["cargo", "nextest", "run"])
         self.assertNotIn("--workspace", commands[0])

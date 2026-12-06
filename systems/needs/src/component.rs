@@ -30,11 +30,13 @@ pub struct Needs {
     tiredness: Level,
 }
 
+// 3 with the `needs` record's schema 3 (`ARC-375`): a disclosed record is labelled with its component's
+// schema (`ComponentRecord::new`), so the stored shape, unchanged since 2, moves with the record.
 owned_component! {
     component = Needs,
     owner = NeedsSystem,
     component_type = "needs",
-    schema_version = 2,
+    schema_version = 3,
 }
 
 impl Needs {

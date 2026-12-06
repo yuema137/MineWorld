@@ -1,5 +1,9 @@
 # A carton of milk.
 tags: [drink, grocery]
 item: { category: drink, name: Milk }
-# What eating one does to hunger (`needs` section, ARC-285; step-35 §5.5, pr-s35-nd §2.3).
-needs: { nourishment: { hunger: 150 } }
+# What eating one whole serving gives (`needs` section in the food-energy model; FE-a §3.2, FE-b design §3).
+# One inventory unit is one whole serving. Sources and status: .structured-coding/plans/mvp0/pr-fe-b-market-town-food-content.md §3.
+# kcal: Horizon whole milk, one 236 ml box = 150 kcal (manufacturer); USDA FDC 171265 cross-check 149.
+# Price (store): Target "Horizon Organic Whole Milk - 6pk/8 fl oz Boxes" $9.29 / 6 = 155 (2026-11-23,
+# 2026-11-28). Status: Sourced - national online, no store; normalized multipack.
+needs: { nourishment: { energy_kcal: 150, serving: { label: "1 whole-milk carton (8 fl oz)", quantity: { unit: ml, amount: 236 } } } }

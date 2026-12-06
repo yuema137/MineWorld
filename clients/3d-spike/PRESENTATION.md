@@ -63,6 +63,19 @@ furnishing bindings (§5) and, for a world drawn from data, its depiction file
 (`depictions/<world-key>.yaml`, §7; `ARC-177`) and the place assets it places (`assets/places/`, §8; loaded
 from 16f-d2), and a world's sit-point depictions (`sit_points/<world-key>.yaml`, §10; `ARC-145`).
 
+**A world's chosen far field (`--far-field=<pack-dir>`, `ARC-376`).** A world this pack does not present
+gets its far field from a setting its author chose: `mineworld far-field <world> --setting <s> --into <dir>`
+writes `<dir>/3D`, a minimal Presentation Pack holding `far_field/<world-key>.yaml` (`MODULE_SPEC.md`
+§6.1.1, "Settings"). With `--far-field=<dir>/3D` (absolute, or relative to the repository root when Godot is
+started directly) the slice reads the far field from that pack **instead of** the presentation pack, by the
+same loader and codes; the depiction, cast, furnishings and everything else still come from the presentation
+pack. `mineworld-slice` resolves a relative `--far-field` against the folder it was started in, refuses a
+missing directory before Godot starts (exit 2) and passes the absolute path on. The probes' override
+`--slice-far-field-file=<path>` keeps precedence. `./mineworld-slice --farfield-shots=plain` renders the
+world-independent far-field shots (`SlicePlainDepiction.SHOT_SET`: four views from the origin's eye, one from
+40 m above, and an ID-colour frame of each eye-level view) for any world, so a setting and the world it came
+from are compared from the same eyes.
+
 ## 2. `characters/cast.yaml`
 
 YAML's JSON-compatible subset: one JSON object, no comments (`DEP-16`). Godot's built-in `JSON` parser
@@ -148,7 +161,20 @@ brief and provenance in the pack. The client builds the character's body from it
 The reference body (`vera-lindgren`) is not described by a manifest yet: the client's resource index
 `assets/characters/cast/index.json` names it `"body": "reference"`, and that entry wins. Its entry also carries
 her measured `ground` and `stand_gates`, and `grip` (the side her strap grip holds: `human.gd`'s additive layer, not
-the clip, so that arm is not gated).
+the clip, so that arm is not gated). It also carries `role` (`"protagonist"`) and `scene` (her body's `res://` path),
+which `tools/patch_imports.py` reads to give the base colour beside that scene the protagonist's shipped size
+(2048², `DEP-162` dated note, operator ruling 2026-11-29); every other body ships 1024².
+
+**Hands.** The protagonist's strap grip closes her left hand to measured angles, not authored ones:
+`scripts/hand_pose.gd` `REST`, the relaxed hand of Neff and Seidel (AMDO 2006, Appendix Table 2), applied by
+`Posture.holding_strap` rest-relative and released with the grip. Flexion is a rotation about the bone's +X: under
+the import's `overwrite_axis` the humanoid profile's rule is "+X rotation bends the joint like a muscle contracting"
+(Godot's *Retargeting 3D skeletons*). A finger turned about Z swings sideways into its neighbour, which is what the
+grip's earlier curl did. The `Stand` and `Sit` clips carry no finger tracks, so every standing and seated hand is
+still its rest pose's open hand. The relaxed hanging hand waits for the standing arm clearance
+(`.structured-coding/plans/mvp0/pr-s26ac-arm-clearance.md`, step-26 F-S26-13). The UAL clips keep their own fingers
+(`Walk`, `Jog_Fwd`). The pose sheet's `P-9` frames show each hand close up (`tools/character_pipeline/PIPELINE.md`
+§15).
 
 
 ## 2.2 How a body stands on the ground (the grounding chain)

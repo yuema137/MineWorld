@@ -1,5 +1,9 @@
 # A tin of soup.
 tags: [food, grocery]
 item: { category: food, name: Soup }
-# What eating one does to hunger (`needs` section, ARC-285; step-35 §5.5, pr-s35-nd §2.3).
-needs: { nourishment: { hunger: 600 } }
+# What eating one whole serving gives (`needs` section in the food-energy model; FE-a §3.2, FE-b design §3).
+# One inventory unit is one whole serving. Sources and status: .structured-coding/plans/mvp0/pr-fe-b-market-town-food-content.md §3.
+# kcal: Campbell's Chunky Classic Chicken Noodle, 260 kcal per whole 18.6 oz container (manufacturer).
+# Price (café, reselling the tin): Target "Campbell's Chunky Classic Chicken Noodle Soup - 18.6oz" $2.49
+# (2026-11-23, 2026-11-28). Status: Sourced - national online, no store.
+needs: { nourishment: { energy_kcal: 260, serving: { label: "1 can chunky chicken-noodle soup (18.6 oz)", quantity: { unit: g, amount: 527 } } } }

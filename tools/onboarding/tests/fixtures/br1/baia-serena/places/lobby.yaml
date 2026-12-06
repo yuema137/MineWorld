@@ -1,0 +1,12 @@
+tags:
+  - lobby
+  - resort
+note: The lobby of Hotel Baia Serena.
+passages:
+  - to: beach
+    here:
+      x: 4000
+      y: 0
+    there:
+      x: 2000
+      y: 0

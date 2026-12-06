@@ -9,4 +9,4 @@ const PhysicsEngine := preload("res://scripts/physics_engine.gd")
 func _init() -> void:
 	print("physics/3d/physics_engine setting: '%s'" % PhysicsEngine.setting())
 	print("running 3D physics engine: %s" % PhysicsEngine.running())
-	quit(0)
+	await SliceQuit.when_drained(self, 0)
