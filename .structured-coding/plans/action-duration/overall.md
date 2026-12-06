@@ -259,6 +259,25 @@ plus `origin/docs/plan-action-duration` (this design, AC-AD-4 at `ec821012`).
   posture-withheld independence check) and `pre-n2-market-town/run-seed-7-days-2.txt` (withheld-offer method). Whichever of
   AD-a and AD-b merges second re-records everything.
 
+### #683 red-team review (`_reviews/683-20261206.md`, PASS-WITH-NITS at `6ce10b50`) and the final-push plan
+
+- **Mutations** (red team, with-slot): wake at `last + gap` KILLED; dropped `set_process_state` KILLED.
+- **Drift check:** a build at the merge base `90fba8b0` matches that commit's `summary-300` baselines in all four worlds,
+  so no drift was folded into the re-record. Clean.
+- **Nit: no equality assertion.** `conversation-ended` = `conversation-started` held in these runs, but it is not a rule,
+  because a run may end with a conversation open. No test asserts it. The golden notes were reworded at `afb3329f`.
+- **Nit: cross-build evidence for AC-AD-3.** A no-conversation variant of one world, run on main and on this branch, is to
+  print byte-identical summaries. **Pending:** done at the final push.
+- **Merge condition** (written in the PR body): after #565, with its dry gates (`g16`, the correction scenario) and the
+  Milestone D context checks re-run on the merged branch.
+- **Final push, in this order,** once #565 and #682 (AD-b) are on main:
+  1. Merge main.
+  2. Re-run the dry gates and Milestone D.
+  3. Run the AC-AD-3 cross-build check.
+  4. Re-record every golden last: `baselines.txt`, the decisions and lakeside summaries, `posture_life` with the
+     posture-withheld check, and pre-N2 with the withheld offer.
+  5. Push once.
+
 ## Open questions (each with a recommendation)
 
 **Ruled 2026-12-05 (operator, primary session):** every question below is answered as recommended ("好的 我们就用这些").
