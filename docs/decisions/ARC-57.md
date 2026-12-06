@@ -128,3 +128,8 @@ wall time).
   hosted mode it behaves like the wall refusals: the consult ends `budget`, the decision log names the limit, and
   the seat is handed back. Whether a call is refused depends only on world days and earlier charges, so it is
   reproducible from the same request sequence.
+- **Notice and counter (with #716).** A world-day refusal is reported like a wall one: the consult counts in
+  `budget_refusals`, and the first refusal of a seat and ceiling in a world day prints one stderr line naming the
+  ceiling, the spend, the world day and world, and the `[budgets]` key that raises it
+  (`budget.world_day_notice`). It is quiet for the rest of that world day however far the wall clock moves, and
+  speaks again in the next. `world_time_unknown` prints once per seat and names the two keys to unset.

@@ -573,6 +573,13 @@ change together).
   parametrized over `calls_per_world_day = 1` and `tokens_per_world_day = 100`: world seconds 86 399 and 86 400 are
   both allowed and charged to days 0 and 1, and 86 401 is refused on day 1. Under the mutant, both parameters fail and so
   does the reservation test: 3 failed, 11 passed. Unmutated: 14 passed.
+  Merge with #716 (the refusal notice and `budget_refusals`): `gateway.py` conflicted and was resolved so that a
+  world-day refusal prints like a wall one (`world_day_notice`, once per seat and ceiling per world day;
+  `world_time_unknown` once per seat), the line naming the world day, the world and the `[budgets]` key. New test
+  `test_budget.py::test_a_world_day_refusal_is_said_once_per_seat_ceiling_and_world_day_with_its_key`; the seat
+  test now asserts `budget_refusals == 1`. `BudgetPolicy`'s paid defaults unchanged (#716's pin passes). Mutations:
+  M11 world-day refusal prints nothing — CAUGHT; M12 the notice repeated on every refusal — CAUGHT; M1 and M7
+  re-run on the merged code — CAUGHT (10 and 11 failed). Touched suites: 170 passed.
 - [x] LLM logic review (implementer's own pass; the red team reviews the PR): order matches §3 (wall pre-check
   first, then world day, then the timeout); unset ceilings return before any ledger read; the day is computed only
   from the caller's `world_at`; every charge path (completed, failed, timeout, cancellation) carries the day; every

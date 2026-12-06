@@ -140,6 +140,65 @@ class BudgetRefusal:
     ceiling: int
 
 
+WINDOW_S: dict[Limit, int] = {"calls_per_wall_hour": HOUR_S, "tokens_per_wall_day": DAY_S}
+WINDOW_NAME: dict[Limit, str] = {
+    "calls_per_wall_hour": "rolling hour",
+    "tokens_per_wall_day": "rolling 24 h",
+}
+
+
+def refusal_notice(seat: EntityKey, refusal: BudgetRefusal) -> str:
+    """The stderr line a budget refusal prints: which ceiling, what is spent, and the key that raises it."""
+    unit = "calls" if refusal.limit == "calls_per_wall_hour" else "tokens"
+    return (
+        f"[cognition] {seat}: budget reached: {refusal.limit} {refusal.spent} of {refusal.ceiling} {unit} "
+        f"used in the {WINDOW_NAME[refusal.limit]} (this call asked {refusal.asked} more); no model call "
+        f"until the window frees. Raise [budgets] {refusal.limit} in the cognition configuration."
+    )
+
+
+def world_day_notice(seat: EntityKey, refusal: BudgetRefusal, day: WorldDay | None) -> str:
+    """The stderr line a world-day refusal prints (MA-3a): which ceiling, what is spent in which world day, and the
+    `[budgets]` key that raises it; for `world_time_unknown`, why no day could be known and which keys to unset."""
+    if refusal.limit == "world_time_unknown" or day is None:
+        return (
+            f"[cognition] {seat}: budget reached: world_time_unknown: a world-day ceiling is set and this call "
+            "carries no world instant, so its world day cannot be known; no model call for it. Unset [budgets] "
+            "calls_per_world_day and tokens_per_world_day in the cognition configuration, or pass the instant."
+        )
+    unit = "calls" if refusal.limit == "calls_per_world_day" else "tokens"
+    return (
+        f"[cognition] {seat}: budget reached: {refusal.limit} {refusal.spent} of {refusal.ceiling} {unit} "
+        f"used in world day {day.day} of world {day.instance} (this call asked {refusal.asked} more); no model "
+        f"call until the next world day. Raise [budgets] {refusal.limit} in the cognition configuration."
+    )
+
+
+class RefusalNotices:
+    """Says a refusal once per seat and ceiling per window: the first refusal prints, and the next one
+    prints again only after that ceiling's window has passed since. A wall ceiling's window is wall time; a
+    world-day ceiling's is its world day (`due_in`), so it prints again only in another world day, and
+    `world_time_unknown` prints once per seat."""
+
+    def __init__(self) -> None:
+        self._said: dict[tuple[EntityKey, Limit], int] = {}
+        self._said_in: dict[tuple[EntityKey, Limit], WorldDay | None] = {}
+
+    def due_in(self, seat: EntityKey, limit: Limit, day: WorldDay | None) -> bool:
+        key = (seat, limit)
+        if key in self._said_in and self._said_in[key] == day:
+            return False
+        self._said_in[key] = day
+        return True
+
+    def due(self, seat: EntityKey, limit: Limit, now: int) -> bool:
+        said = self._said.get((seat, limit))
+        if said is not None and now - said < WINDOW_S[limit]:
+            return False
+        self._said[(seat, limit)] = now
+        return True
+
+
 @dataclass(frozen=True)
 class Window:
     calls: int

@@ -484,12 +484,14 @@ def python_commands(areas: set[str] | None) -> list[list[str]]:
     ]
 
 
-def python_shard_commands(shard: str) -> list[list[str]]:
-    """Shard K of N of the full `python` layer (#611; scripts/ci_python_shard.py places the units): shard 1
-    runs the static checks (the others only `uv sync --locked`, their first), every shard builds the binary when a command it holds needs it, runs its units,
-    and closes with the scratch check."""
+def python_shard_commands(shard: str, areas: set[str] | None = None) -> list[list[str]]:
+    """Shard K of N of the full `python` layer (#611; scripts/ci_python_shard.py places the units), or of the
+    layer over `areas` alone (a native impact leg, #713): shard 1 runs the static checks (the others only
+    `uv sync --locked`, their first), every shard builds the binary when a command it holds needs it, runs its
+    units, and closes with the scratch check."""
     indices, count = ci_shard.parse_shard(shard)
-    lm, others = ci_python_shard.shard_commands(PYTHON_AREA_COMMANDS, ROOT, indices, count)
+    chosen = [(area, command) for area, command in PYTHON_AREA_COMMANDS if areas is None or area in areas]
+    lm, others = ci_python_shard.shard_commands(chosen, ROOT, indices, count)
     no_binary = {tuple(command) for area, command in PYTHON_AREA_COMMANDS if area in PYTHON_NO_BINARY}
     needs_binary = bool(lm) or any(tuple(command) not in no_binary for command in others)
     return [
@@ -698,7 +700,7 @@ def commands_of(layer: str, shard: str | None, archive: Path | None = None, sele
     non-cargo-test commands in their order. `selection` (core) and `areas` (python) narrow a layer to a
     pull request's impact selection (scripts/ci_impact.py)."""
     if layer == "python" and areas is not None:
-        return python_commands(areas)
+        return python_shard_commands(shard, areas) if shard is not None else python_commands(areas)
     if shard is None and layer == "core":
         shard = "1/1"
     if shard is None:
