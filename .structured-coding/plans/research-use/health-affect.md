@@ -1,12 +1,15 @@
 # Health, mortality and affect: consequences of unmet needs, conditions, death, mood
 
-**Lifecycle:** `DRAFT` r2 (2026-12-06). Specification-level design; authorizes no code and edits no specification.
+**Lifecycle:** `DRAFT` r3 (2026-12-06). Specification-level design; authorizes no code and edits no specification.
 Each stage in §9 still needs its own frozen PR design; the first is [`pr-h1-malnutrition.md`](pr-h1-malnutrition.md).
 **Audit base:** `origin/main @ b2d2323f1`. Branch `docs/plan-health-mood`.
 **Revisions:** r1 (7312bbea) first draft. r2: red-team review `_reviews/688-20261206.md` ("freezable after fixes;
 direction YES, H-1 YES") — H1 crate cycle (§1.3), H2 grade crossings by a Process (§2.4), H3 death path aligned with
 A-1 #687 option (a) (§5), M1 byte identity verified (§2.1), M2 appraisal rule (§2.4), M3 `while:` instead of a second
-grammar (§1.2, Q-HA-7), M4 AC moved (§9), calibration caution (§2.2).
+grammar (§1.2, Q-HA-7), M4 AC moved (§9), calibration caution (§2.2). r3: review `_reviews/688-20261206-b.md`
+("H-1 freezable after C1–C3") and the coordinator's decisions — no SDK marker: ordinary parameters, needs version
+bump, one re-record (§2.1, AC-HA-1, Q-HA-16); no registration-order coupling (§1.3); per-person mass and stature in H-1
+(§2.2); H-1 as two PRs with a goldens merge order (`pr-h1-malnutrition.md` §5).
 **Research:** [`health-affect-research.md`](health-affect-research.md) (games §1, physiology and affect science §2).
 **Parents:** [`social-framework.md`](social-framework.md) (branch `docs/plan-social-framework`, AGREED r2: six axes,
 inner-state kind (iii) "fast states: needs, affect", TC-8 deferred to A-1); [`person-model.md`](person-model.md) (P-2
@@ -24,7 +27,7 @@ approved by the operator 2026-12-06; ARC-381 reserved). §5 uses its interface a
 | R-HA-1 | "There has to be a health system … they'd have starved to death long ago. And mood … ours needs to be more complex than theirs." | `health` and `affect` designed now; Q-PM-8 ("wait") overridden |
 | R-HA-2 | "Of course there must be death; otherwise the simulation is unrealistic." | death is **in scope**: full path in §5; the pre-A-1 "out of play" grade is an interim stage, not an alternative |
 | R-HA-3 | "People must also be able to have children." | needs and health conditions are declared over a **life stage**; pregnancy hooks (§3.6); birth/joy appraisals (§2.3); birth itself is A-1 (A1-c) + a later family pack |
-| R-HA-4 | "These are social-simulation requirements; the game can have no death and no birth." | each layer opt-in by composition (§1.2); two profiles of the same packs (§8); no-install worlds byte-identical (AC-HA-1) |
+| R-HA-4 | "These are social-simulation requirements; the game can have no death and no birth." | each layer opt-in by composition (§1.2); two profiles of the same packs (§8); worlds that do not opt in behave identically (AC-HA-1) |
 | (A-1) | Option (a) of #687 approved: lifecycle marks on the causing System's fact, `observing_lifecycle` hook | §5 rewritten to it in r2 |
 | (coord.) | Remains: A-1 wins — the retired Person leaves presence; perceivable remains are a later deathcare pack's entity | §5.3, Q-HA-12 (changed since the operator saw r1) |
 
@@ -90,8 +93,10 @@ mortality ──► health-facts, kernel (A-1 retire)        affect ──► he
 
 `sleep → health-facts` and `needs → sleep` and `health → needs` form no cycle because `health-facts` depends on
 nothing in `systems/`. `health` reads needs' `Needs` component (readable broadly, `CORE_CONCEPTS` §3.1) and computes
-the overrun with needs' own published pure function, so the arithmetic has one author (ARC-370). Reaction order: `health`
-must reduce `items-consumed` / `portion-used` after `needs` (registration order, BD-4); H-1 checks it at composition.
+the overrun with needs' own published pure function, so the arithmetic has one author (ARC-370). **No reaction-order
+coupling (r3):** `health`'s reaction to `items-consumed` / `portion-used` only reschedules its watch Process to `now`; the
+wake fires after the instant's cascade (due work fires before any later dispatch, `ScheduledWorkDue`), reads needs'
+folded reserve and re-predicts. The installed-list order of `needs` and `health` carries no meaning.
 
 ## 2. The generic data model (catalogs, `ARC-61`/`ARC-62` style)
 
@@ -113,15 +118,17 @@ single owner of energy balance (ARC-370). Decay still writes no fact and starts 
 tiredness overrun (level-hours above 1 000) are the same idea, specified here and implemented with their first consumer
 (H-3).
 
-**Byte identity (r2, M1 — verified).** `mineworld_sdk::parameters!` derives `Serialize` for the full parameters
-struct with every field (`sdk/rust/src/interactions/section.rs:181`; only the partial twin skips `None`), and the
-configured genesis fact encodes `Resolved`, whose `base.parameters` is that full struct (`resolve.rs:22–33`;
-`needs/src/interactions.rs` `encode`). So a new field **would** move the genesis bytes of every needs world, and old
-saves would fail to decode it. **Chosen: skip-when-default** — an additive SDK form for a parameter declared
-`additive` (`#[serde(default, skip_serializing_if = "is_default")]` on the full struct), reusable by every later
-additive parameter. Consequence: every needs world that does not opt in keeps byte-identical genesis, goldens and
-saves, with no version bump. Fallback if the SDK form is refused at review: accept a re-record and a needs version
-bump (the FE-a precedent), and drop "byte-identical" for needs worlds from AC-HA-1.
+**Byte identity (r3, M1 verified; decided by review b C1 and the coordinator).** `mineworld_sdk::parameters!` derives
+`Serialize` for the full parameters struct with every field (`sdk/rust/src/interactions/section.rs:181`), and the
+configured genesis fact encodes it (`resolve.rs:22–33`), so new parameters move the genesis bytes of every needs world.
+r2's skip-when-default SDK marker was byte-neutral backward but **unsafe forward**: a `carry: on` save read by an older
+binary would silently ignore `carry` (no `deny_unknown_fields`, no version change) and resume without the overrun.
+**Chosen:** `carry` and `overrun_limit_kcal` are ordinary parameters; `NeedsSystem` and its configured fact go to version
+4, so an old binary refuses such a save by version; every needs world's goldens are re-recorded once, with reason lines
+(the FE-a / FE-d precedent). The claim "byte-identical for needs worlds" is **withdrawn**: a needs world that does not opt
+in behaves identically (facts, values, observations) and its bytes change once, by that re-record. An additive-parameter
+SDK form, with its own ARC note, a `deny_unknown_fields` guard and a forward-compatibility test, is a possible later SDK
+PR when a second pack needs it (Q-H1-3).
 
 ### 2.2 Health condition kind (owned by `health`)
 
@@ -141,7 +148,7 @@ person's health conditions by product; what a faculty *means* is each owner's (�
 
 | Kind | Onset | Progression | Grades and faculties |
 | --- | --- | --- | --- |
-| `health.malnutrition` | overrun of `core.hunger` ≥ 2 000 kcal (one day's use) | `tracks`: current mass = genesis `core.mass` − overrun ÷ 3 800 kcal/kg (**effective**, research §2.1); BMI from `core.stature` | `underfed` (overrun ≥ 2 000 kcal), `thin` BMI < 17 (work 900), `wasted` < 16 (mobility 700, work 500), `critical` < 13.5 (mobility 300, work 0, awareness 600, advice care), `terminal` ≤ 12.5 (all 0). Reference adult (70 kg, 1.75 m, 2 000 kcal/day): thin ≈ day 34, wasted ≈ 40, critical ≈ 54, terminal ≈ 60 of total fast |
+| `health.malnutrition` | overrun of `core.hunger` ≥ 2 000 kcal (one day's use) | `tracks`: current mass = the person's own `core.mass` (read through ARC-120's view rule; pack-parameter fallback only for a person without one) − overrun ÷ 3 800 kcal/kg (**effective**, research §2.1); BMI (per-mille integers) from the person's `core.stature` | `underfed` (overrun ≥ 2 000 kcal), `thin` BMI < 17 (work 900), `wasted` < 16 (mobility 700, work 500), `critical` < 13.5 (mobility 300, work 0, awareness 600, advice care), `terminal` ≤ 12.5 (all 0). Reference adult (70 kg, 1.75 m, 2 000 kcal/day): thin ≈ day 34, wasted ≈ 40, critical ≈ 54, terminal ≈ 60 of total fast |
 | `health.sleep-deprivation` | tiredness overrun | `tracks` | `impaired` at 8 h beyond (≈ 24 h awake at +60/h from a rested 35; work 700, awareness 800), `severe` at 32 h beyond (≈ 48 h awake; work 300, mobility 700); **no terminal grade** (research §2.3) |
 | `health.common-illness` | `incidence` 2 500 ‰/year adult | `course`, ~7 days | `unwell` (work 800); no terminal |
 | `health.influenza` | `incidence` 80 ‰/year | `course`, rest and care slow `r` | `unwell`, `bedridden` (mobility 200, work 0, advice rest); terminal only for `older-adult`/`infant` by data |
@@ -182,13 +189,13 @@ valence −600 × weight(familiarity, regard, kin), 60 world days, linear fade, 
 | appraisal expiry, mood, mood word | lazy; expired entries dropped at the next fold | a pure function of time |
 | death | `died { person, cause }` carrying A-1's retire mark | §5 |
 
-**Log volume.** A person starving to death writes 5 grade facts and 1 `died`; a recovered episode writes ≤ 2 per grade
+**Log volume.** A person starving to death writes one fact per grade crossed (5 with the default table) and 1 `died`; a recovered episode writes ≤ 2 per grade
 crossed, bounded by the hysteresis margin; Process reschedules write no fact. Appraisals write 0.
 
 **Research export (M2).** A fact-log-only export (RU-3) cannot see moods directly. Mood at any instant is derivable by
 re-running `affect`'s reducer over the log with the world's catalog (the same code replay runs); `affect` also offers an
 export table (per person per world hour: valence, arousal, word, dominant appraisal). A low-volume `mood-word-changed`
-fact is reserved for a mechanism that must react to mood (Q-HA-16), not for export.
+fact is reserved for a mechanism that must react to mood (a later question), not for export.
 
 ## 3. Consequences, each through its owner
 
@@ -344,7 +351,7 @@ Both are data over identical rules.
 | Stage | Content | Needs | Size |
 | --- | --- | --- | --- |
 | H-0 | this design; rulings; one ARC; CORE_CONCEPTS terms via the Q-22 documentation PR | — | doc |
-| **H-1** | `needs` `carry` (SDK additive form) + `health-facts` + `health` with malnutrition only (`tracks`, `health-watch` Process, grade facts, holder disclosure of words and faculties). **No consumer, no death.** Design: [`pr-h1-malnutrition.md`](pr-h1-malnutrition.md) | — (N-i only for adoption, §10) | 3–4 commits, 1–2 PRs |
+| **H-1** | H-1a: `needs` `carry` + overrun, needs version 4, one re-record. H-1b: `health-facts` + `health` with malnutrition only (per-person thresholds, `health-watch` Process, grade facts, holder disclosure of words and faculties). **No consumer, no death.** Design: [`pr-h1-malnutrition.md`](pr-h1-malnutrition.md) | — (N-i only for adoption; goldens order there §5) | 4 commits, 2 PRs |
 | H-2 | consumers: `movement` (mobility), `employment` (excused absence), `rule`/`motivated`, LM words and trigger, HUD rows, perceivable grades | H-1 | 2–3 PRs |
 | H-3 | `course` + seeded incidence; sleep deprivation + `sleep`'s involuntary sleep; the generic condition catalog; `attributes` answering `life-stage.*` under `while:` (needs GOV-a's `while:`); out-of-play terminal | H-2; GOV-a | 3 PRs |
 | A-1 | #687: A1-a, A1-b1, A1-b2 (sibling lane) | — | its PRs |
@@ -354,9 +361,10 @@ Both are data over identical rules.
 | AF-1 | `affect` pack | H-2 | 2 PRs |
 | AF-2 | controllers read mood; bereavement after M-1 | AF-1 | 1–2 PRs |
 
-**Acceptance:** AC-HA-1 (H-1) a world not opting into `carry`/`health` keeps byte-identical genesis, goldens and saves;
+**Acceptance:** AC-HA-1 (H-1, r3) a world that does not opt in behaves identically; its genesis bytes and goldens are
+re-recorded once for the needs version bump, with reason lines; worlds without `needs` are byte-identical;
 AC-HA-2 (H-1) in a test world without food, grades cross at the predicted world instants, and kill/resume and replay
-reproduce every fact; AC-HA-3 (H-1) a meal moves the next crossing later and refeeding lowers grades in order with the
+reproduce every fact, with thresholds per person (two bodies, two timelines); AC-HA-3 (H-1) a meal moves the next crossing later and refeeding lowers grades in order with the
 hysteresis margin; **AC-HA-4 (H-2, moved in r2)** a `wasted` resident walks slower, on a second world with no code change.
 
 ## 10. Interaction with work in flight
@@ -365,7 +373,8 @@ hysteresis margin; **AC-HA-4 (H-2, moved in r2)** a `wasted` resident walks slow
   residents seek food before health declines; H-1's evidence comes from a test world without food.
 - **MA-3:** grade and mood-word triggers count against per-world-day budgets.
 - **GOV-a:** `while:` is the life-stage selector and the Provision hook; Offices vacated on death.
-- **Goldens:** move only in the content PR that adopts the packs (and only if the SDK additive form is refused, §2.1).
+- **Goldens:** needs worlds re-record once in H-1a (needs 4), merged after #682, #683 and, if ready, N-i
+  (`pr-h1-malnutrition.md` §5); otherwise they move only in the content PR that adopts the packs.
 - **P-2 needs catalog:** `carry`/overrun become catalog fields; H-1 does not block P-2.
 
 ## 11. Open questions for the operator
@@ -389,6 +398,6 @@ hysteresis margin; **AC-HA-4 (H-2, moved in r2)** a `wasted` resident walks slow
 | Q-HA-13 (r2, **changed**) | r1 asked for a kernel `entity-ended` notice; withdrawn — use #687's mark on `died` + `observing_lifecycle`? | **Yes.** |
 | Q-HA-14 | H-1 next, in parallel with GOV-a (disjoint packs)? | **Yes.** |
 | Q-HA-15 | Terms: *health condition*, *grade*, *faculty*, *overrun*, *life stage*, *appraisal*, *mood*? | **Yes.** |
-| Q-HA-16 (r2) | Skip-when-default SDK form for additive parameters (keeps every needs world byte-identical), else re-record + needs version bump? | **Skip-when-default.** |
+| Q-HA-16 (r3, **changed**) | How new needs parameters land: r2 proposed a skip-when-default SDK form; now ordinary parameters, needs version 4, one re-record of needs worlds' goldens? | **Ordinary parameters + version bump + one re-record**; the SDK form is a later PR (Q-H1-3). |
 | Q-HA-17 (r2) | `mineworld-health-facts` as a types-only crate consumers reduce from (ARC-88 pattern)? | **Yes.** |
 | Q-HA-18 (r2) | No reference world installs `mortality` until every owner in it has its A-1 handler (M-1′)? | **Yes** (A-1's static check enforces it). |

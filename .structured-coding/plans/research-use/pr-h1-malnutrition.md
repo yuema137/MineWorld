@@ -1,240 +1,249 @@
 # PR H-1 — Prolonged starvation has a recorded consequence: needs overrun + `health` with malnutrition
 
-**Lifecycle:** `DRAFT` (2026-12-06). Not frozen; no implementation until an operator-approved `DESIGN FROZEN` header.
-**Parent:** [`health-affect.md`](health-affect.md) r2, stage H-1 (§9), red-team review `_reviews/688-20261206.md`
-("H-1 YES" once H1–H3 fixed, which r2 does).
+**Lifecycle:** `DRAFT` r2 (2026-12-06). Not frozen; no implementation until an operator-approved `DESIGN FROZEN` header.
+**Parent:** [`health-affect.md`](health-affect.md) r3, stage H-1 (§9).
+**Reviews:** `_reviews/688-20261206.md` (r1 → r2 of the parent); `_reviews/688-20261206-b.md` ("H-1 freezable after
+C1–C3"). r2 of this document: C1 no SDK marker — ordinary parameters, needs version bump, one re-record; C2 no
+registration-order coupling — the eat reaction reschedules the watch to `now`; C3 per-person `core.mass`/`core.stature`
+read through ARC-120's view rule; BMI in per-mille, rounding stated, "one fact per grade crossed", ARC id at commit.
 **Audit base:** `origin/main @ b2d2323f1`. Branch `docs/plan-health-mood` (design); implementation gets its own branch
 and worktree under `/Users/yuema137/mineworld-worktrees/`.
-**Binding:** `CLAUDE.md` §4; INV-7, INV-11, INV-13, INV-15; `ARC-28`, `ARC-63`, `ARC-86`, `ARC-88`, `ARC-284`,
-`ARC-370`, `ARC-375`; `health-affect.md` §§1.3, 2.1, 2.2, 2.4.
+**Binding:** `CLAUDE.md` §4; INV-7, INV-11, INV-13, INV-15; `ARC-28`, `ARC-63`, `ARC-86`, `ARC-88`, `ARC-120`,
+`ARC-284`, `ARC-370`, `ARC-375`; `health-affect.md` §§1.3, 2.1, 2.2, 2.4.
 
 ## 0. Goal, non-goals
 
-**Goal.** In a world that opts in, a person whose food-energy reserve stays empty accrues an **overrun** (kcal
-owed), and a new `health` pack states **malnutrition grade facts** at the exact world instants the overrun crosses each
-grade, discloses the grade words and faculty values to the holder, and lowers grades in order as eating repays the
-overrun. Every value replays and survives kill/resume.
+**Goal.** In a world that opts in, a person whose food-energy reserve stays empty accrues an **overrun** (kcal owed),
+and a new `health` pack states **malnutrition grade facts** at the exact world instants the overrun crosses each
+grade — thresholds computed **per person** from that person's mass and stature — discloses the grade words and faculty
+values to the holder, and lowers grades in order as eating repays the overrun. Every value replays and survives
+kill/resume.
 
-**Non-goals (explicit).** No consumer of faculties (movement, employment, conversation, sleep, controllers, LM prompts,
-HUDs: H-2). No death and no `mortality` (M-1). No other health condition kind, no generic condition catalog decoder
-(H-3), no `course` progression, no incidence draws, no life stage, no `affect`. No unitless-hunger or tiredness
-overrun. No reference world adopts `carry` or `health` (adoption is a content PR after N-i). No perceivable disclosure
-to other observers (H-2).
+**Non-goals.** No consumer of faculties (movement, employment, conversation, sleep, controllers, LM prompts, HUDs: H-2).
+No death and no `mortality` (M-1). No other health condition kind, no generic catalog decoder (H-3), no `course`, no
+incidence draws, no life stage, no `affect`. No unitless-hunger or tiredness overrun. No reference world turns `carry`
+or `health` on (a content PR after N-i). No disclosure to other observers (H-2). **No SDK change** (an additive-parameter
+marker is a possible later SDK PR, §6).
 
-**What H-1 needs from N-i.** Nothing in code: H-1 touches no controller and no pack N-i changes; its evidence uses a
-test world without food. N-i is a prerequisite only for the later **content** PR that turns `carry` and `health` on in
-Market Town (so residents walk to food before health declines). H-1 may merge before or after N-i.
+**What H-1 needs from N-i.** Nothing in code: H-1 touches no controller and no pack N-i changes; its evidence uses a test
+world without food. N-i is a prerequisite only for the **content** PR that turns `carry`/`health` on in Market Town. The
+needs re-record does interact with N-i's goldens; the merge order is §5.
 
-## 1. Audit (facts the plan rests on)
+## 1. Audit
 
 | Fact | Where |
 | --- | --- |
 | Reserve stored as `numerator: u64` (kcal × 86 400) and `at`; `numerator_at` clamps `.max(0)`; `fed` caps at `C·86 400` | `systems/needs/src/food_energy.rs:36–110` |
 | Hunger is a closed variant `Unitless(Level) \| FoodEnergy(Reserve)` | `systems/needs/src/component.rs:15–19` |
 | Needs folds `items-consumed` and `portion-used` in `react`; decay writes no fact | `systems/needs/src/system.rs:91–130` |
-| Parameters macro serializes **every field** of the full struct; only the partial twin skips `None` | `sdk/rust/src/interactions/section.rs:170–236` |
-| The configured genesis fact encodes `Resolved`, whose `base.parameters` is that full struct | `sdk/rust/src/interactions/resolve.rs:22–33,152`; `systems/needs/src/interactions.rs` `encode` |
-| `needs → sleep, inventory, presence` (types); `consumption → needs` | `systems/needs/Cargo.toml`; ARC-375 |
-| `reschedule_process(id, Some(end))` ignores the old wake; `None` = no expected end | `kernel/src/view.rs:383–405` |
-| Reduction and reaction run in registration order (BD-4); the installed list fixes it | `kernel/src/registry.rs:13`; `systems/installed/src/lib.rs` |
+| `NeedsSystem::VERSION` = 3 | `systems/needs/src/system.rs:58` |
+| The parameters macro serializes every field of the full struct, and the configured genesis fact encodes it; the SDK uses no `deny_unknown_fields` on that decode | `sdk/rust/src/interactions/section.rs:170–236`, `resolve.rs:22–33`; review b C1 |
+| `reschedule_process(id, Some(end))` ignores the old wake; due work must fire before any later dispatch (`ScheduledWorkDue`) | `kernel/src/view.rs:383–405`; `kernel/src/error.rs:463` |
+| `attributes` holds traits in its `Traits` component; `mineworld_attributes_model::traits::read(world, person, &Handle<K>)` returns a stored or derived value, `None` when absent or when `attributes` is not enabled; a handle is a constant the reading pack declares in its shipped `uses:` | `authoring/attributes/src/traits.rs:32–38, 94–175`; `systems/attributes/src/system.rs` |
+| Owner packs link the model crate, never the `attributes` pack (employment) | `systems/employment/Cargo.toml:26–27`; ARC-120 |
+| `core.mass` kg scale 1 (`evolving`, private); `core.stature` m scale 3 (`fixed`) | `entities/person-attributes/attributes/appearance.yaml` |
 | A `Deferral` fires unconsulted and cannot be cancelled (so not used) | #687 F-6 |
-| `core.mass` (kg, `evolving`, private) and `core.stature` (m, fixed) exist as attributes; no System-side typed read of an attribute value was found in `systems/attributes` | `entities/person-attributes/attributes/appearance.yaml`; `systems/attributes/src` |
-
-**Bounded decision from the last row:** H-1 takes each person's reference mass and stature from `health`'s own
-actor-scoped parameters (Interaction List `actor:` classes, `MODULE_SPEC.md` §4.2), default 70 000 g and 1 750 mm.
-Reading `core.mass`/`core.stature` waits for a System-side attribute read (H-3). Recorded as D-H1-1.
 
 ## 2. Contracts
 
-### 2.1 `needs` (additive; version unchanged)
+### 2.1 `needs` — `NeedsSystem` 4
 
-`configure/needs.yaml` gains, base only, both **additive** (§2.4):
+`configure/needs.yaml` gains two **ordinary** parameters, base only:
 
 ```text
-carry                 off | on, off       legal only with hunger_model: food-energy (else needs-model-parameter-conflict)
-overrun_limit_kcal    1 … 1 000 000, 200 000   legal only with carry: on
+carry                 off | on, off              legal only with hunger_model: food-energy (else needs-model-parameter-conflict)
+overrun_limit_kcal    1 … 1 000 000, 200 000     legal only with carry: on (else needs-model-parameter-conflict)
 ```
 
-- With `carry: on`, the stored numerator is signed (`i64`; JSON of a non-negative value is the same bytes as `u64`),
-  `N(t) = max(−L·86 400, N(at) − D·(t − at))`; `fed` adds as today, capped at `C·86 400`. With `carry: off` the
-  arithmetic is today's, value for value.
-- Published pure function `overrun_kcal(needs: &Needs, parameters: &NeedsParameters, t) -> Option<u32>` =
-  `⌊max(0, −N(t)) / 86 400⌋`; `None` when not food-energy or `t < at`.
-- Published pure function `overrun_reaches(needs, parameters, now, kcal) -> Option<WorldTime>`: the first instant at or
-  after `now` when, with no meal, the overrun is ≥ `kcal` (ceiling to the clock's resolution), or `None` if the limit is
-  below it.
-- Holder record: `food_energy.overrun_kcal` present only when `carry: on` (`skip_serializing_if` absent), so the record's
-  bytes are unchanged otherwise.
+- **Version.** `NeedsSystem` 4, and `needs-interactions-configured` / `needs-interactions` schema 4: an old binary
+  refuses a save made by the new one by version, so a `carry: on` save can never be resumed without the overrun (review
+  b C1). Saves of needs worlds made by an earlier build are refused with the existing explicit error (the FE-a /
+  FE-d precedent, ARC-370 C-FE-2, ARC-375 Q-FEd-4); no migration (`CLAUDE.md` §4 rule 12).
+- **Arithmetic.** With `carry: on` the stored numerator is signed (`i64`), `N(t) = max(−L·86 400, N(at) − D·(t − at))`;
+  `fed` adds as today, capped at `C·86 400`. With `carry: off` the arithmetic is today's, value for value.
+- **Published pure functions.** `overrun_kcal(needs, parameters, t) -> Option<u32>` = `⌊max(0, −N(t)) / 86 400⌋`
+  (`None` when not food-energy or `t < at`). `overrun_reaches(needs, parameters, now, kcal) -> Option<WorldTime>`: the
+  **first whole second** `t ≥ now` at which `overrun_kcal(t) ≥ kcal`, i.e. `t = at + ⌈(N(at) + kcal·86 400) / D⌉`
+  seconds when that is ≥ `now` (ceiling division; `now` if already reached; `None` when `kcal > L`).
+- **Holder record.** `food_energy.overrun_kcal` when `carry: on`; record schema 4.
 
-### 2.2 `mineworld-health-facts` (new, types only; depends on `mineworld-contracts`, `serde`)
+### 2.2 `mineworld-health-facts` (new, types only; `mineworld-contracts`, `serde`)
 
 ```text
-condition-began   { person, kind, grade, faculties }        schema 1
-condition-graded  { person, kind, from, to, faculties }     schema 1
-condition-ended   { person, kind, outcome: recovered, faculties }   schema 1
-FacultyId   mobility | work | manipulation | speech | awareness     (closed)
-Faculties   sorted map FacultyId → per-mille 0 … 1 000, every faculty present: the person's product over conditions
+condition-began   { person, kind, grade, faculties }                   schema 1
+condition-graded  { person, kind, from, to, faculties }                schema 1
+condition-ended   { person, kind, outcome: recovered, faculties }      schema 1
+FacultyId   mobility | work | manipulation | speech | awareness        (closed)
+Faculties   sorted map FacultyId → per-mille 0 … 1 000, all five present: the person's product over health conditions
 kind, grade: qualified ids (`health.malnutrition`, `health.malnutrition.thin`)
 ```
 
-Audience: the person only (holder), not biographical by default (a world may turn biography on as a consequence knob).
+Audience: the person only; not biographical by default (Q-H1-2).
 
 ### 2.3 `health` (new System Pack)
 
 - **Component** `HealthConditions` (schema 1) on a person: per kind `{ grade, since }`; absent when none.
-- **Process** `health-watch` (one per person and kind; H-1: one per food-energy person with needs): state
-  `{ person, kind }`; expected end = the next **upward** crossing instant (`overrun_reaches` for the next grade's
-  threshold), or none.
-- **Section** `configure/health.yaml` (parameters; base, and actor-scoped where noted):
+- **Process** `health-watch`, one per food-energy person with needs (H-1 has one kind). State `{ person, kind,
+  thresholds_kcal: [underfed, thin, wasted, critical, terminal] }`, the person's thresholds fixed at start (D-H1-1).
+  Expected end = the next upward crossing (`overrun_reaches`), or none after terminal.
+- **Per-person thresholds (review b C3).** At start, read `core.mass` and `core.stature` with typed handles through
+  `mineworld_attributes_model::traits::read` (health links the model crate, never the `attributes` pack, and declares both
+  ids in its shipped `uses:`; ARC-120's view rule). A person with neither value, or a world without `attributes`, takes
+  `reference_mass_g` / `reference_stature_mm` from health's actor-scoped parameters (default 70 000 g, 1 750 mm). With
+  `m` in grams, `h` in mm and `b` the grade's BMI in **per-mille** (17.0 → 17 000):
+
+  ```text
+  floor_mass_g(b) = b · h² / 1 000 000 000           (integer, i128; 17 000 · 1 750² / 10⁹ = 52 062 g)
+  T(b)            = (m − floor_mass_g(b)) · k / 1 000  kcal, k = effective_kcal_per_kg
+  ```
+
+  The reference adult: thin 68 164 kcal (≈ 34 days of overrun at 2 000 kcal/day), wasted 79 800 (≈ 40), critical
+  108 900 (≈ 54), terminal 120 498 (≈ 60). A different body gives a different timeline — the point of the operator's
+  per-person precision.
+- **Section** `configure/health.yaml`:
 
 ```text
-malnutrition.effective_kcal_per_kg   1 … 100 000, 3 800      base   (effective; health-affect §2.2 caution)
-malnutrition.underfed_from_kcal      1 … 1 000 000, 2 000    base
-malnutrition.recover_margin_kcal     0 … 1 000 000, 2 000    base   (hysteresis for downward grades)
-malnutrition.grades_bmi_centi        [1700, 1600, 1350, 1250] strictly decreasing; thin, wasted, critical, terminal
-reference_mass_g                     2 000 … 300 000, 70 000  actor-scoped
-reference_stature_mm                 500 … 2 500, 1 750      actor-scoped
+malnutrition.effective_kcal_per_kg   1 … 100 000, 3 800         base   (effective; health-affect §2.2 caution)
+malnutrition.underfed_from_kcal      1 … 1 000 000, 2 000       base
+malnutrition.recover_margin_kcal     0 … 1 000 000, 2 000       base   (hysteresis for downward grades)
+malnutrition.grades_bmi_permille     [17 000, 16 000, 13 500, 12 500]   strictly decreasing; thin, wasted, critical, terminal
+reference_mass_g                     2 000 … 300 000, 70 000    actor-scoped (fallback only)
+reference_stature_mm                 500 … 2 500, 1 750         actor-scoped (fallback only)
 ```
 
-  Per person, threshold `T_g` for grade `g` = `(mass_g − bmi_c·stature_mm² / 100 000) × k / 1 000` kcal (integers,
-  `i128`); `underfed` at `underfed_from_kcal`. A grade whose threshold is ≤ `underfed_from` or ≤ the previous grade's is
-  refused at genesis (`health-grade-order`, `InvalidGenesisContent`); a terminal threshold above `overrun_limit_kcal`
-  is refused (`health-overrun-limit-below-terminal`).
-- **Requires** `needs` with `hunger_model: food-energy` and `carry: on` (refused at load by name otherwise:
+- **Requires** `needs` with `hunger_model: food-energy` and `carry: on` (refused at load by name:
   `health-needs-carry-required`).
-- **Grades and faculties** (data, defaults): underfed {all 1 000}; thin {work 900}; wasted {mobility 700, work 500};
-  critical {mobility 300, work 0, awareness 600}; terminal {all 0}. Words to the holder: `underfed`, `thin from hunger`,
-  `wasted`, `critically starved`, `dying of starvation`; advice `eat` (underfed … wasted), `care` (critical, terminal).
-- **Reactions.**
-  - `needs-assigned` (genesis): for each food-energy person, start `health-watch` with end = `overrun_reaches(underfed)`.
-  - `items-consumed`, `portion-used` for a watched person (after `needs` has folded, registration order): compute the
-    overrun now; if it is ≤ the current grade's threshold − margin, state `condition-graded` downward (or
-    `condition-ended` when below `underfed_from − margin`, i.e. at most 0 with the defaults); then reschedule to the next
-    upward crossing.
-- **Wake.** Compute the overrun at the wake instant; if it has reached the next grade, state `condition-began` (from
-  none) or `condition-graded` (up), citing the Process; reschedule to the next crossing (none after terminal).
+- **Grades and faculties** (defaults): underfed {all 1 000}; thin {work 900}; wasted {mobility 700, work 500}; critical
+  {mobility 300, work 0, awareness 600}; terminal {all 0}. Words to the holder: `underfed`, `thin from hunger`, `wasted`,
+  `critically starved`, `dying of starvation`; advice `eat` (underfed … wasted), `care` (critical, terminal).
+- **Reactions (review b C2: no order coupling).**
+  - `needs-assigned` (genesis): start `health-watch` for each food-energy person, end = `overrun_reaches(underfed)`.
+  - `items-consumed`, `portion-used` by a watched person: **only** `reschedule_process(watch, now)`. Nothing is read
+    from `needs` in the reaction, so the order of `needs` and `health` in the installed list does not matter.
+- **Wake** (after the instant's cascade, so `needs` has folded every meal of that instant). Read the overrun now:
+  - upward: if the next grade's threshold is reached, state `condition-began` (from none) or `condition-graded` (up),
+    one fact per grade crossed (a long gap between wakes cannot happen: each wake is scheduled at the next crossing);
+  - downward: while the overrun is ≤ current threshold − margin, state `condition-graded` down, or `condition-ended`
+    below `underfed_from − margin`;
+  - reschedule to the next upward crossing (none after terminal).
 - **Disclosure** (holder only, INV-13): record `health` { conditions: [ { kind, grade, words, advice, since } ], faculties }.
-- **Terminal grade in H-1:** stated and disclosed; nothing consumes it (out of play arrives with H-2 consumers, death
-  with M-1).
-
-### 2.4 SDK: additive parameters
-
-`parameters!` gains an optional per-field marker, e.g. `carry: Carry = Carry::Off, EitherCarry, additive;`, which emits
-`#[serde(default = …, skip_serializing_if = …)]` on that field of the full struct only. Existing fields are untouched, so
-every existing section serializes to the same bytes and old saves decode (a missing additive field takes its default).
+- **Terminal in H-1:** stated and disclosed only; consumers (out of play) arrive in H-2, death in M-1.
 
 ## 3. Commits
 
-### C1 — SDK: additive parameter fields
+### C1 — needs: `carry`, overrun, version 4, one re-record
 
-1. **Goal.** Allow a pack to add a parameter without moving any world's configured genesis bytes (health-affect §2.1,
-   M1). Separate because it is SDK-wide and reviewable alone.
-2. **Scope.** `sdk/rust/src/interactions/section.rs` (macro), its docs and tests; `MODULE_SPEC.md` §4.2 one paragraph.
-   Unchanged: every existing section's schema, encoding and defaults.
-3. **Plan.**
-   - [ ] Add the `additive` marker to `parameters!`; generate `default` + `skip_serializing_if` for marked fields.
-   - [ ] Generated JSON Schema: an additive field is optional with its default.
-   - [ ] Document the rule: only a field whose default reproduces the earlier behaviour may be additive.
-4. **Validation.** Unit: a section with an additive field encodes without it at default, with it otherwise; decoding a
-   payload lacking it yields the default. Parity: encode every installed pack's default `Resolved` before/after —
-   byte-equal. Negative: a non-default additive value round-trips.
-5. **Acceptance.** All existing goldens and `verify` byte-identical (CI impact set); the new tests pass.
-6. **Edge cases.** A field marked additive whose type has no `PartialEq` default check → compile error, not runtime.
-7. **Commands.** `cargo test -p mineworld-sdk`; impact-selected goldens on CI (R-LOAD-1: no local full workspace).
-8. **Boundary.** SDK only; no pack uses the marker yet.
-
-### C2 — needs: `carry` and the overrun
-
-1. **Goal.** One owner of energy balance carries the deficit (Q-HA-2).
+1. **Goal.** One owner of energy balance carries the deficit (Q-HA-2); the version bump makes `carry` forward-safe.
 2. **Scope.** `systems/needs/src/{food_energy.rs, component.rs, interactions.rs, disclose.rs, system.rs, lib.rs}`;
-   `docs/reference/schema/*needs*` regenerated; `MODULE_SPEC.md` §4.2 needs rows; pack README. Unchanged: every
-   behaviour and byte with `carry: off`; unitless model; tiredness; versions.
+   `docs/reference/schema/*needs*` regenerated; `MODULE_SPEC.md` §4.2 needs rows; pack README; the goldens and fixtures of
+   every world and test world that enables `needs` (enumerated at C0 of implementation: Market Town, the needs test
+   worlds under `systems/consumption/tests/`, `tools/cli` needs fixtures, any other), each with a reason line
+   ("needs 4: carry/overrun parameters; no behaviour change with carry off"). Unchanged: every *behaviour* with carry off.
 3. **Plan.**
-   - [ ] `carry`, `overrun_limit_kcal` as additive base-only parameters; refusals for unitless / limit without carry.
-   - [ ] Signed numerator path when `carry: on`; today's clamp otherwise.
-   - [ ] `overrun_kcal`, `overrun_reaches` published; holder record `overrun_kcal` when on.
-4. **Validation.** Unit (in `food_energy.rs`): drain below zero to the limit; a meal repays; cap at `C` unchanged;
-   `overrun_reaches` exact at second resolution and `None` past the limit; split-equals-unsplit folding with carry.
-   Integration (`systems/consumption/tests/needs_*.rs`, where needs' integration tests live, ARC-375): eat through
-   consumption with carry on; kill/resume reproduces the overrun. Negative: `carry: on` in unitless, a limit without
-   carry, a limit out of bounds — each refused with its code. Parity: every existing needs test unchanged; Market Town,
-   Social Cafe, Lakeside genesis bytes unchanged.
-5. **Acceptance.** AC-HA-1 for needs worlds: no existing golden moves. With carry on, a person fed nothing for 3 world
-   days has overrun = `3·D − reserve at start` kcal exactly.
-6. **Edge cases.** Time before `at` → `None` (as today). Overrun at the limit → drain stops at the limit (documented).
-   Old saves of needs worlds load (C1).
-7. **Commands.** `cargo test -p mineworld-needs -p mineworld-consumption`; CI impact set.
-8. **Boundary.** needs only; no health code.
+   - [ ] `carry`, `overrun_limit_kcal` as ordinary base-only parameters; refusals.
+   - [ ] Signed numerator path when on; today's clamp when off.
+   - [ ] `overrun_kcal`, `overrun_reaches` (ceiling) published; holder record field; versions to 4.
+   - [ ] Re-record needs goldens; verify the diff is only version labels and the two new configured fields.
+4. **Validation.** Unit (`food_energy.rs`): drain below zero to the limit; a meal repays; cap at `C` unchanged;
+   **off-by-one:** `overrun_reaches` returns `t` with `overrun_kcal(t) ≥ kcal` and `overrun_kcal(t − 1 s) < kcal`, for a
+   value that divides exactly and one that does not; `None` above the limit; split-equals-unsplit with carry.
+   Integration (`systems/consumption/tests/needs_*.rs`): eat through consumption with carry on; kill/resume reproduces
+   the overrun. Negative: carry in unitless; a limit without carry; out of bounds — each refused with its code; an
+   earlier-build save refused by version. Parity: with carry off, every existing needs test's **values and facts** are
+   unchanged (the re-recorded goldens differ only in version labels and the configured fact's two default fields).
+5. **Acceptance.** AC-HA-1 (revised): a world that does not opt in behaves identically — same facts, values and
+   observations except version labels — and its genesis bytes and goldens are re-recorded once, with reason lines.
+6. **Edge cases.** `t < at` → `None` (as today); overrun at the limit → drain stops at the limit (documented); old save
+   → explicit version refusal (stop, not fallback).
+7. **Commands.** `cargo test -p mineworld-needs -p mineworld-consumption`; the impact-selected CI set for needs worlds
+   (R-LOAD-1: no local full workspace).
+8. **Boundary.** needs and its goldens only.
 
-### C3 — `mineworld-health-facts`
+### C2 — `mineworld-health-facts`
 
-1. **Goal.** The dependency-free types consumers will reduce from (Q-HA-17, review H1).
-2. **Scope.** New crate `systems/health-facts/` (contracts, serde); workspace member. No System.
-3. **Plan.**
-   - [ ] Event payload types with `EVENT_TYPE` and schema 1; `FacultyId`, `Faculties` (all five present, sorted), ids.
-   - [ ] Decoders with refusals (unknown faculty, value > 1 000, missing faculty).
-4. **Validation.** Round-trip and refusal tests on payloads (behavioural: a consumer-shaped decode of a stated fact).
-   `cargo tree -p mineworld-health-facts` shows no `systems/` crate.
-5. **Acceptance.** The crate builds with only contracts and serde; decoding a malformed payload is refused by name.
-6. **Edge cases.** Unknown future faculty in a payload → refused (closed vocabulary; adding one is a version bump).
+1. **Goal.** Dependency-free types consumers reduce from (Q-HA-17).
+2. **Scope.** New `systems/health-facts/`; workspace member.
+3. **Plan.** [ ] payload types, schema 1, `FacultyId`, `Faculties`, ids; [ ] decoders with refusals.
+4. **Validation.** Round-trip and refusal tests (unknown faculty, value > 1 000, missing faculty); `cargo tree -p
+   mineworld-health-facts` shows no `systems/` crate.
+5. **Acceptance.** Builds with contracts and serde only; malformed payloads refused by name.
+6. **Edge cases.** An unknown faculty is refused (closed vocabulary; adding one is a version bump).
 7. **Commands.** `cargo test -p mineworld-health-facts`; `cargo tree -p mineworld-health-facts`.
 8. **Boundary.** Types only.
 
-### C4 — `health` pack: malnutrition
+### C3 — `health` pack: malnutrition
 
-1. **Goal.** Grade facts at predicted instants; holder disclosure.
-2. **Scope.** New `systems/health/` (system, process, component, section, disclose, README); `systems/installed`
-   (one line, after `Needs`/`Consumption`); a test world `systems/health/tests/starving_world/` (dev-dependency on
-   consumption to eat; no cycle: consumption does not depend on health). Unchanged: every existing world (none enables
-   `health`).
+1. **Goal.** Per-person grade facts at predicted instants; holder disclosure.
+2. **Scope.** New `systems/health/` (system, process, component, section, disclose, README, shipped `uses:` for
+   `core.mass`, `core.stature`); `systems/installed` (one line); test world `systems/health/tests/starving_world/`
+   (dev-dependency on consumption; no cycle). No existing world enables `health`, so no golden moves.
 3. **Plan.**
-   - [ ] Section and refusals (§2.3), per-person thresholds at genesis, `InvalidGenesisContent` on bad order or limit.
-   - [ ] `health-watch` ProcessKind; start on `needs-assigned`; reschedule on meals; consulted wake.
-   - [ ] Facts via `mineworld-health-facts`; `HealthConditions` component; holder record.
-   - [ ] Composition check: `health` registered after `needs` (refused otherwise, `health-needs-order`).
+   - [ ] Section and refusals; per-person thresholds at watch start (attributes read, parameter fallback).
+   - [ ] `health-watch` ProcessKind; start on `needs-assigned`; meals reschedule to `now`; consulted wake.
+   - [ ] Facts via `mineworld-health-facts`; `HealthConditions`; holder record.
 4. **Validation.**
-   - Integration (AC-HA-2): starving world, one person with no food: `condition-began underfed` and each
-     `condition-graded` at the instants computed from §2.3 (reference adult: thin day ≈ 34 after the reserve empties
-     … terminal ≈ 60), asserted to the second; kill at a random instant between grades and resume: same facts and
-     instants; `mineworld replay` of the save reproduces the log byte-for-byte.
-   - Integration (AC-HA-3): at `wasted`, feed 3 000 kcal/day; the next upward crossing moves later; grades fall in
-     order `wasted → thin → underfed → ended` only after each threshold − margin; no flapping within one meal cycle.
-   - Negative: health without needs, with unitless, with carry off, grades out of order, terminal above the limit —
-     each refused by name; a person without needs gets no Process.
-   - Parity (AC-HA-1): worlds without `health` byte-identical (CI goldens).
-   - Volume: the starving run writes exactly 5 health facts; reschedules write none.
-5. **Acceptance.** The listed instants match to the second; restart and replay identity hold; the holder's record
-   shows the words and faculties; another person's observation of the starving person contains no health record.
-6. **Edge cases.** Meal and wake at the same instant: order is the kernel's (deterministic); the wake re-reads and states
-   only a real crossing. A wake after terminal: none scheduled. A person whose reference mass is already below a grade's
-   BMI: that grade's threshold clamps to `underfed_from` + 1 kcal × rank (documented, D-H1-2) rather than refusing.
-   Retirement: not possible before A-1; `observing_lifecycle` added in M-1's handler set.
-7. **Commands.** `cargo test -p mineworld-health -p mineworld-health-facts`; CI impact set; one headless run of the
-   starving world with `mineworld run` + `mineworld verify`.
-8. **Boundary.** No consumer, no controller, no client.
+   - AC-HA-2: starving world with **two people of different mass and stature** and no food: each person's
+     `condition-began` / `condition-graded` at the instants computed from §2.3 for that person, asserted to the second
+     (and not at the second before); kill between grades and resume: same facts and instants; `mineworld replay`
+     reproduces the log byte-for-byte.
+   - AC-HA-3: at `wasted`, feed above daily use; the next upward crossing moves later; grades fall in order only past
+     each threshold − margin; no flapping within one meal cycle; a meal at the same instant as a due wake gives the same
+     facts as the meal a second earlier.
+   - Fallback: a person without `core.mass` uses the parameters; a world without `attributes` likewise.
+   - Negative: health without needs, with unitless, with carry off, grades not strictly decreasing, terminal threshold
+     above `overrun_limit_kcal` (`InvalidGenesisContent`, `health-overrun-limit-below-terminal`) — each refused by name.
+   - Volume: the starving run writes **one fact per grade crossed** (derived from the grade table); reschedules write none.
+   - Parity: worlds without `health` unchanged beyond C1.
+5. **Acceptance.** The above instants match per person; restart and replay identity hold; another person's observation
+   of the starving person contains no health record.
+6. **Edge cases.** Reference mass already below a grade's floor → that threshold clamps to `underfed_from + rank` kcal
+   (D-H1-2). `core.mass` changing during play: thresholds stay those fixed at start (D-H1-1). Retirement: impossible before
+   A-1; `observing_lifecycle` lands with M-1's handler set.
+7. **Commands.** `cargo test -p mineworld-health -p mineworld-health-facts`; CI impact set; one `mineworld run` +
+   `mineworld verify` of the starving world.
+8. **Boundary.** No consumer, controller or client.
 
-### C5 — Records and documents
+### C4 — Records and documents
 
-- [ ] ARC (next free number at merge) "health conditions as facts at predicted instants by a watch Process; needs
-  overrun; types-only health facts"; amend ARC-284 "motivation only" and ARC-370 "revisit when … a consequence of an
-  empty reserve" with dated notes.
-- [ ] `MODULE_SPEC.md` §4.2 rows for `health`; CORE_CONCEPTS terms land with the Q-22 documentation PR (not here).
-- [ ] Pack READMEs (human, concise); CHANGELOG.
-- Validation: docs-only check of links (`scripts` doc lint if present). Boundary: documents only.
+- [ ] ARC: the **next free number at commit time — recheck at commit** (378–381 are taken; GOV-a, A-1 and MA-3b's lockstep
+  ARC are pending), "needs overrun; health conditions as facts at predicted instants by a watch Process; types-only
+  health facts"; dated notes on ARC-284 ("motivation only") and ARC-370 ("revisit when … a consequence of an empty reserve").
+- [ ] `MODULE_SPEC.md` §4.2 rows for `health`; READMEs; CHANGELOG (needs 4: earlier needs saves refused).
+- Boundary: documents only.
 
 ## 4. Invariants (to freeze)
 
-- I-H1-1 A world that does not set `carry: on` or enable `health` is byte-identical (genesis, goldens, saves).
-- I-H1-2 `needs` alone owns energy balance; `health` never stores kcal it did not read from `needs`.
-- I-H1-3 Every health fact cites its cause (a meal fact or the watch Process); no unconsulted deferral.
-- I-H1-4 Integer arithmetic only; no random draw in H-1.
+- I-H1-1 A world that does not set `carry: on` or enable `health` behaves identically (facts, values, observations);
+  its bytes change only by C1's one re-record.
+- I-H1-2 `needs` alone owns energy balance; `health` stores no kcal it did not read from `needs`.
+- I-H1-3 Every health fact is stated by a consulted wake of the watch Process; no Deferral; no read of `needs` in a reaction.
+- I-H1-4 Integer arithmetic only; predicted instants by ceiling division; no random draw.
 - I-H1-5 Disclosure to the holder only.
+- I-H1-6 Thresholds are per person whenever the person has `core.mass` and `core.stature`.
 
-## 5. Decisions and questions
+## 5. Delivery and goldens merge order
+
+**Q-H1-1 (re-decided): two PRs.** H-1a = C1 (needs 4 + the one re-record); H-1b = C2–C4 (no golden moves). Keeping the
+re-record alone makes its diff reviewable as "labels and two default fields only" and lets it be rebased cheaply.
+
+The needs re-record touches Market Town's goldens, which other open PRs also move. Order:
+
+1. **#682** (AD-b, meal Process in consumption) and **#683** (AD-a, conversation Process) — open, already re-record
+   Market Town; merge first.
+2. **N-i** (food errand, design under revision) — re-records Market Town and #670's numbers; merge before H-1a if ready,
+   otherwise H-1a rebases after it and re-records again (the re-record is mechanical).
+3. **#601** (S33-h, Lakeside 2D parity) — touches Lakeside, not a needs world on main; no ordering constraint unless
+   its fixtures enable `needs` (check at H-1a's C0).
+4. **H-1a** last among these: rebase onto the then-current main and re-record once, on its final head.
+5. **H-1b** any time after H-1a.
+
+## 6. Decisions and questions
 
 | ID | Item | Status |
 | --- | --- | --- |
-| D-H1-1 | Reference mass/stature from health's actor-scoped parameters, not `core.mass`/`core.stature` | bounded, recorded |
-| D-H1-2 | A grade already below a person's reference BMI clamps rather than refusing | bounded, recorded |
-| Q-H1-1 | H-1 as two PRs (C1–C2 SDK+needs; C3–C5 health) or one? | **Two**: the SDK/needs change is reviewable and useful alone |
-| Q-H1-2 | Health facts biographical by default? | **No**; a world turns it on as a consequence knob |
+| D-H1-1 | Per-person thresholds read once at watch start from `core.mass`/`core.stature` (ARC-120 view rule); parameter fallback only for a person without them | bounded (r2: replaces "70 kg for everyone") |
+| D-H1-2 | A grade already below a person's floor clamps rather than refusing | bounded |
+| D-H1-3 | No SDK change; ordinary parameters + needs 4 + one re-record | review b C1 (r2) |
+| Q-H1-1 (r2, changed) | One PR or two? | **Two**: H-1a needs 4 + re-record; H-1b health. |
+| Q-H1-2 | Health facts biographical by default? | **No**; a world turns it on as a consequence knob. |
+| Q-H1-3 (r2, new) | A later SDK PR for additive parameters (own ARC note, `deny_unknown_fields` guard on the configured decode, forward-compatibility test), only when a second pack needs it? | **Yes, later.** |
