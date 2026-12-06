@@ -85,11 +85,27 @@ func _person(stage: Node3D, m: Variant, seed_name: String, at: Vector3) -> NPC:
 func _record(n: NPC, into: Array, from: int, seconds: int) -> void:
 	var sk := n.body.skeleton
 	var ids := BONES.map(func(b: String) -> int: return sk.find_bone(b))
+	# the pose the animation wrote (the largest bone rotation from the rest), read between updates where Godot has
+	# restored the poses the modifiers changed, as `stand_animates_check.gd` reads it; taken at each frame's start
+	var anim := {"off": 0.0}
+	process_frame.connect(func() -> void:
+		if not is_instance_valid(n):
+			return
+		var worst := 0.0
+		for b in sk.get_bone_count():
+			worst = maxf(worst, rad_to_deg(sk.get_bone_pose_rotation(b).angle_to(
+				sk.get_bone_rest(b).basis.get_rotation_quaternion())))
+		anim["off"] = worst)
 	var on_update := func() -> void:
 		if _frame <= from or (_frame - from) % _rate != 0 or into.size() >= seconds:
 			return
 		var row := {"t_s": (_frame - from) / _rate, "yaw_deg": rad_to_deg(n.rotation.y),
 			"node": [n.global_position.x, n.global_position.y, n.global_position.z]}
+		# that the person is drawn in a clip, not at rest (red team, final review R1: a frozen standing person made
+		# the standing half compare rest poses): the state machine's node and the largest bone rotation from the rest
+		var pb := n.body._tree.get("parameters/playback") as AnimationNodeStateMachinePlayback
+		row["state"] = String(pb.get_current_node())
+		row["off_rest_deg"] = anim["off"]
 		for k in BONES.size():
 			var p: Vector3 = sk.global_transform * sk.get_bone_global_pose(ids[k]).origin
 			row[BONES[k]] = [p.x, p.y, p.z]

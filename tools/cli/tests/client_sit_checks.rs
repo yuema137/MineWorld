@@ -98,6 +98,18 @@ fn the_3d_client_measures_a_seat_the_same_wherever_the_body_stands() {
     );
 }
 
+/// PR S34-f §15 session 14 (red team, final review R1): a person nobody sits or stands plays its locomotion,
+/// standing and walking (the state machine leaves `Start` for `move`; the body is drawn off its rest).
+#[test]
+#[ignore = "starts Godot"]
+fn a_standing_and_a_walking_person_animate() {
+    run(
+        THREE_D,
+        "res://scripts/checks/stand_animates_check.gd",
+        "stand_animates_check: PASS",
+    );
+}
+
 /// PR S34-f §15 session 14 (red team R1): a seated person told to stand and leave in the same moment stands up
 /// first, then walks into the door; the node does not move while the getting-up clip plays.
 #[test]

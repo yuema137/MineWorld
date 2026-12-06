@@ -27,9 +27,22 @@ def rows(yaw: float = 90.0, foot_x: float = 0.1) -> list[dict[str, object]]:
             "Hips": [0.0, 0.9, 0.0],
             "LeftShoulder": [0.1, 1.4, 0.0],
             "LeftFoot": [foot_x, 0.05, 0.1],
+            "state": "move",
+            "off_rest_deg": 84.0,
         }
         for t in range(1, fps_invariance.SECONDS + 1)
     ]
+
+
+def test_a_standing_person_at_rest_makes_the_check_fail() -> None:
+    # a frozen standing person (rest pose, the state machine still at Start) compared rest poses and passed
+    recs = records()
+    for rate in fps_invariance.RATES:
+        for row in recs[rate]["standing"]:
+            row["state"] = "Start"
+            row["off_rest_deg"] = 0.04
+    found = fps_invariance.judge(recs, Tolerances.load(), STEP)
+    assert found and all(f.what == "not in its standing loop (deg from rest)" for f in found)
 
 
 def records() -> dict[int, dict[str, object]]:

@@ -42,6 +42,10 @@ SECONDS = 6
 # The standing drift's step the yaw bound was reviewed with (red team, 2026-12-06: the bound must not
 # follow the code under test); `drift_step` refuses any other.
 PINNED_STEP_RAD = 0.0006
+# Drawn off its rest (degrees, the largest bone rotation): the same line as the client's
+# `stand_animates_check.gd`, between a frozen body (0.04 deg) and a moving one (80-87 deg); red team, final
+# review.
+STAND_OFF_REST_DEG = 1.0
 BONES = ("Hips", "LeftShoulder", "LeftFoot")
 
 
@@ -154,6 +158,21 @@ def judge(records: Mapping[int, Mapping], tolerances: Tolerances, step_rad: floa
                         )
         if not rec.get("seated_loop_wrapped", False):
             found.append(Finding("seated", rate, 0, "seated loop never started over", 0.0, 1.0))
+        # the standing person is drawn in its standing loop, not at its rest, or the comparison is vacuous
+        # (red team, final review R1: a frozen body compared rest poses and passed)
+        for row in cast(Sequence[Mapping], rec["standing"]):
+            off = float(row.get("off_rest_deg", 0.0))
+            if row.get("state") != "move" or off < STAND_OFF_REST_DEG:
+                found.append(
+                    Finding(
+                        "standing",
+                        rate,
+                        int(row["t_s"]),
+                        "not in its standing loop (deg from rest)",
+                        off,
+                        STAND_OFF_REST_DEG,
+                    )
+                )
     return found
 
 
