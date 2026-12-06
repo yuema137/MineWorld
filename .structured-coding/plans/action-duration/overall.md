@@ -1,8 +1,9 @@
 # Overall — World-time extent of high-level activities in headless history
 
 **Effort ID:** `action-duration` (new effort directory; one overall document until the PR split of §6 is agreed).
-**Lifecycle:** `DRAFT — AWAITING OPERATOR AGREEMENT`. Nothing here is frozen. No implementation is authorized by
-this document; each PR of §6 needs its own frozen design.
+**Lifecycle:** `DESIGN FROZEN 2026-12-05` (operator approved in the primary session: every open question answered as
+recommended). This document is the frozen design for the §6 PRs (conversation and meal); each implementation session fills
+its execution contract here as bounded detail and escalates any change to scope, invariants or acceptance.
 **Revision 2 (2026-12-05, operator scope narrowing, relayed by the coordinator):** "For social simulation, steps and
 individual spoken lines don't need to be added now … focus on the high level first." Revision 1's design (an
 `ActionTime` declaration on every action, a `duration` field on every event envelope, per-line speech durations and
@@ -141,6 +142,8 @@ pack. Reader-derivation is the fallback if goldens churn is unwelcome (Q-AD-1).
 The two PRs are independent and can run in parallel. Either may merge first; the second rebases and re-records.
 
 ## Open questions (each with a recommendation)
+
+**Ruled 2026-12-05 (operator, primary session):** every question below is answered as recommended ("好的 我们就用这些").
 
 | # | Question | Recommendation |
 | --- | --- | --- |
