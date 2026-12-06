@@ -15,6 +15,12 @@ own reference demo. This document is revised accordingly: §7 now defines three 
 modes and two reference demos, and §9 gains `AC-13` and `AC-14`. The primary criterion `AC-1` is
 unchanged.
 
+**Revision 2026-12-05 (operator ruling).** The first MVP is delivered as two milestones over one
+shared core: **MVP-0A, social simulation** (headless Market Town) and **MVP-0B, town game** (the
+playable 2D/3D town). §13 defines both milestones, their acceptance lists and the shared-core rule.
+No requirement of §§1–12 is removed or relaxed: MVP-0 as a whole is complete only when both
+milestones are accepted **and** every criterion of §9 holds.
+
 ---
 
 # 1. What the MVP is for
@@ -483,3 +489,105 @@ persists, and replays without a renderer or a model.
 The 3D demo comes after the kernel, but the **contracts it needs do not**: spatial position,
 orientation, interaction range, and the distinction between a move intent and rendered movement
 are designed while the contracts are being written, not retrofitted once a 3D client exists.
+
+---
+
+# 13. Two delivery milestones: MVP-0A social simulation, MVP-0B town game
+
+**Operator ruling, 2026-12-05** (original in Chinese; translated): *"Split the first MVP into two
+parts: social simulation, and the town game."* The operator approved the split below as proposed,
+and asked that Part A stay high-level: step-level or line-level world time is explicitly not in its
+scope. The planning record is `.structured-coding/plans/mvp0/overall.md` (the 2026-12-05 entry).
+
+## 13.1 What the split is, and what it is not
+
+The split orders **delivery and operator acceptance**. It is not a change of architecture, of
+ontology, or of the definition of done:
+
+1. **One shared core, no fork.** Both milestones compose the same World Pack
+   (`worlds/market-town`), the same System Packs, the same rules, the same decision lists and the
+   same server-authoritative path. **MVP-0B is MVP-0A plus presentation and a player.** No rule,
+   parameter, content file or System Pack may exist in one milestone's form and differ in the
+   other's. A mechanism change that one milestone needs lands in the owning System Pack or in the
+   world's configuration, and both milestones then observe it.
+2. **No requirement is removed.** §§1–12 stay binding. `AC-1` … `AC-20` (§9) remain the definition
+   of MVP-0 complete. Each milestone has its own acceptance list (§§13.3, 13.4); passing a
+   milestone list is operator acceptance of that milestone, not a claim that any §9 criterion
+   beyond those it names is closed.
+3. **No research-only and no game-only rule.** The operator clarification of 2026-11-23
+   (`../CLAUDE.md` §1.1; `VISION.md` §1.2) applies: a world runs without either renderer and
+   without any LLM; simulation rules, authority, persistence and observations are shared across
+   the headless, 2D and 3D entry points; domain behaviour never moves into a client to satisfy one
+   use, and the game's rules are never forked for research.
+4. **Order.** MVP-0A may be accepted before MVP-0B. MVP-0B's acceptance re-runs MVP-0A's list on
+   the same source commit (§13.4, B-0), so the game is never accepted on a core the simulation
+   milestone did not pass.
+
+## 13.2 Scope of each milestone
+
+| | MVP-0A — social simulation | MVP-0B — town game |
+| --- | --- | --- |
+| World | `worlds/market-town`, headless | the same `worlds/market-town`, played |
+| Entry points | `mineworld run --headless`, `mineworld server` with no client attached, the inspection commands (`inspect`, `replay`, `biography`, `perceived`, `decisions`), the LM controller process (`python -m mineworld_cognition`) | the packaged 2D, 3D and 2D + 3D launchers, over the same server |
+| Mechanisms in scope | routines and the seeded wake spread; food and energy in kcal, including buying food; work and money; dialogue memory; rule and LLM controllers | everything in MVP-0A, plus presentation, a human player, the player loop of the current trial checklist, seated bodies, and the trial bundle |
+| Evidence form | a command checklist run by the operator: run → change a setting → re-run with the same seed → confirm the same result → inspect the fact/event log | the trial checklist played by the operator on a packaged bundle |
+| Planning artefact | `.structured-coding/plans/mvp0/trial-a-social-sim.md` | `.structured-coding/plans/mvp0/mvp-trial-checklist.md` |
+
+**Out of MVP-0A scope (next milestone).** The experiment runner (experiment files, arms, sweeps,
+replicates), run manifests and data export (Parquet/CSV, panels, networks) proposed in the
+research-use plan (`.structured-coding/plans/research-use/overall.md`, PR #667, a draft) belong to
+the milestone after MVP-0A. MVP-0A adds **no new tooling**: every command in its checklist exists on
+`main` or arrives with work already in flight (§13.3). Step-level or line-level world time (per-step
+or per-line simulated durations) is not in MVP-0A.
+
+## 13.3 MVP-0A acceptance list — social simulation
+
+Each item is an observable test the operator runs from the command line. "Needs" names the work an
+item waits for; an item whose work has not merged is recorded `NOT RUN — waits for <work>`, never as
+passed or failed. The exact commands and expected observations are in the checklist
+(`trial-a-social-sim.md`); this list is the authority for what they must show.
+
+| ID | Criterion | Observable test | Needs |
+| --- | --- | --- | --- |
+| **A-1** | Headless run | `mineworld run worlds/market-town --headless --seed N --days D` completes with no renderer, no network and no model, prints one `day` line per simulated day, a per-seat activity table in which every seat moves, and `faults 0`. | main |
+| **A-2** | Routines and wake spread | In the fact log of a saved run, residents fall asleep at night and wake across the morning (06:00–09:00 by the world's `wake_spread_minutes: 180`), not all at one instant; they reach their routines' places. Changing the spread to 0 in an operator decision list (outside the world directory) changes when they wake. | main |
+| **A-3** | Food in kcal, including buying food | Rule-driven residents buy food (`sold` facts) and eat it (`items-consumed` facts), and their energy is kept in kcal (FE-a/FE-b content). With every seat on the `motivated` controller, residents also buy and eat (issue #600; today they do neither). | main (rule seats); #600 (motivated seats) |
+| **A-4** | Work and money | Employed residents work their shifts and are paid (`wage-due` answered by a `money-transferred` fact; `wage-unpaid` only when an employer cannot pay); money moves only through `economy`. | main |
+| **A-5** | Dialogue memory | Rule controllers recall earlier conversation from the perceived log (`I remember you. You said "…"`, `Earlier, … said "…" to me`, §9.2), visible in `mineworld perceived --json`. With one seat on the LM controller and a local model, that Person's memory store holds only what the Person perceived, survives a restart, and `mineworld-memory inspect … recall --trace` traces each recalled line to its source facts. | main (rule recall, memory inspect); #565 (supervised LM cognition and the corrected-memory acceptance) |
+| **A-6** | Rule and LLM controllers, swapped without a World Pack edit | The same world runs with its own `decisions.yaml` (all `rule`), with an operator `--decisions` list or `--seat-model SEAT=MODEL` (for example `motivated`), and with one seat on `lm` through `mineworld server` plus the LM controller process; `mineworld decisions` shows each seat's model. No file under `worlds/market-town` changes (`AC-4`). Without a reachable model the `lm` seat falls back to `rule` and the world keeps running. | main; a local model for the `lm` part (no paid call) |
+| **A-7** | Change a setting, then reproduce | Two runs with the same seed, days and decision list print identical reports apart from the `wall` line, and their saves pass `mineworld replay`. A run with a changed setting (a different seed, a different decision list or a changed parameter in it) prints a different report. Excludes the LM seat, whose external calls are explicitly non-deterministic (`AC-12`). | main |
+| **A-8** | Inspect the fact/event log | `mineworld inspect SAVE --last N` lists the newest facts and checks that every fact in the save has a cause (`AC-9`); `mineworld biography` and `mineworld perceived` print one Person's objective biography and what that Person perceived. | main |
+| **A-9** | Persistence and resume | Re-running `run` with the same `--save` and a larger `--days` resumes the saved world; a killed run, re-run with the same command, finishes the same world (`AC-6`, `AC-11`). | main |
+
+`AC-1` was accepted by the operator on 2026-10-07; MVP-0A must keep it holding. The §9 criteria
+MVP-0A exercises directly are `AC-2` (through A-2's removable packs, unchanged), `AC-4` (A-6),
+`AC-6` (A-9), `AC-9` (A-8), `AC-11` (A-1, A-9) and `AC-12` (A-7); MVP-0A does not by itself close
+them — their automated tests in CI remain the evidence §9 requires.
+
+## 13.4 MVP-0B acceptance list — town game
+
+MVP-0B is the playable 2D/3D town as the current MVP trial plans it: the requirements in
+`.structured-coding/plans/mvp0/operator-playable-mvp-20261123.md` §4 and the operator checks in
+`.structured-coding/plans/mvp0/mvp-trial-checklist.md` §2. It is gated, in addition, on four pieces
+of work the operator named on 2026-12-05.
+
+| ID | Criterion | Observable test | Needs |
+| --- | --- | --- | --- |
+| **B-0** | Shared core | MVP-0A's checklist passes on the same source commit as the trial bundle; the bundle plays the same `worlds/market-town` and the same decision list the checklist ran. | MVP-0A |
+| **B-1** | The trial checklist | Every check of `mvp-trial-checklist.md` §2 is PASS on a bundle built from one commit by `scripts/trial_bundle.py --smoke`, or is `NOT RUN` with an operator-accepted reason. | the work each check names |
+| **B-2** | Sit and stand in 3D | Residents and the player sit down and stand up in the 3D client from recorded motion, matching the server's posture state; nobody bobs while seated. | #608 (S34-f) |
+| **B-3** | Arm clearance | Standing bodies' hands and arms clear the thigh in every pose the trial shows. | #658 (S26-ac design, then its implementation) |
+| **B-4** | Neck refit | The cast's neck fit passes the CC-13 neck gate for every named Person, and no neck looks wrong in the trial. | the neck refit (CC-13 follow-up of #662; estimator finding #666) |
+| **B-5** | Trial packaging | The operator receives one bundle per supported platform built from the milestone head, with `START-HERE.txt` and `manifest.json`, and starts every mode from it without a build tool. | trial packaging (bundle on the milestone head; Linux/Windows bundles by operator-authorized dry run) |
+
+The §9 criteria MVP-0B exercises directly are `AC-3`, `AC-5`, `AC-7`, `AC-13`, `AC-14`, `AC-15` and
+`AC-20`, together with the playable-integration requirements of the 2026-11-23 reconciliation. As in
+§13.3, operator acceptance of the milestone does not replace the automated evidence §9 requires.
+
+## 13.5 What neither milestone closes
+
+`AC-8` (local/cloud parity), `AC-10` (bounded cognition context over 100 days), `AC-16`
+(agent-native play), `AC-17` (creator onboarding), `AC-18` (memory scopes at 300 days) and `AC-19`
+(pluggable evolution, decisions and forgetting) are not on either milestone's list. They remain
+required for MVP-0 complete and are tracked in the overall plan's requirement coverage
+(`.structured-coding/plans/mvp0/overall.md` §4).
