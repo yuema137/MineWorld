@@ -2,7 +2,14 @@
 
 **Lifecycle:** `DRAFT — FOR OPERATOR DECISION`, revision r2 (2026-12-06), which applies `sociology.md` r2 (source
 verification). r2 drops `esteem` and `trust` as reserved tie dimensions. Status and prestige are now derived from
-behaviour and shared valuations. Rows that rest on unverified Scott and Crawford–Ostrom statements are marked †. This document authorizes no code. It edits no specification except
+behaviour and shared valuations. Rows that rest on unverified Scott and Crawford–Ostrom statements are marked †. Revision r3
+(2026-12-06) applies `economics-institutions.md` r2 (its §E.0 status table):
+- the author's level is "author, outside Ostrom's levels", not "metaconstitutional";
+- Organization entry and exit is re-scoped;
+- ownership of an Organization is a claim;
+- the first concrete case of a default is #728.
+
+This document authorizes no code. It edits no specification except
 one dated note on `ARC-379` that records the known defect #727. Its §6 is a **proposal** to amend
 `docs/CORE_CONCEPTS.md` and `social-framework.md`; nothing in §6 is applied.
 
@@ -43,12 +50,12 @@ Each decision is numbered and carries a recommendation. They fall into four clas
 | --- | --- | --- | --- |
 | **SD-1** | V | Add a seventh in-world axis, **Resources and claims**: what is held, by whom or where, by what entitlement, and what is owed. Is it one axis, or two (CSS "Environment", ECON "Holdings")? | **One axis.** The commons, the property-rights bundle and the balance sheet share one invariant: a quantity has one owning System, a holder, and moves only by its owner's Events. How an environment stock regrows belongs to the Change axis, as a lazily evolving value. §3.4. |
 | **SD-2** | V | Widen **Resource** (CC§3.3) from "a quantity an Actor controls" to a quantity **held by an Actor, by a site (a Place or an Item), or at World scope**. Add no separate "stock" term. | **Yes.** It closes the commons gap that all three inputs raise, without a second word for one concept. |
-| **SD-3** | V | Define **claim** and **liability** as the two readings of a Commitment of a transfer; **entitlement** (access, withdrawal, management, exclusion, alienation); and **issuer** (a holder whose issuance creates money matched by its own liability). | **Yes.** §3.4. |
+| **SD-3** | V | Define **claim** and **liability** as the two readings of a Commitment of a transfer, including **equity** (ownership of an Organization as a claim on its income and assets) and **default** (arrears or a Commitment ended in default; #728); **entitlement** (access, withdrawal, management, exclusion, alienation); and **issuer** (a holder whose issuance creates money matched by its own liability). | **Yes.** §3.4. |
 | **SD-4** | V, P later | **What is a position, and how is it held (#727).** Option 1: holding is state of the holder, owned by the System running the Institution's procedure, optionally also a Relation to an operating Organization. Option 3: Office becomes an Entity kind, a contracts change. | **Option 1**, plus the family name **social position** for Office, Relation end and participant label. Revisit option 3 only if Offices must be created at run time with histories of their own (§3.3). |
 | **SD-5** | V | Relation dimensions (r2). **No new reserved tie dimension.** Familiarity and regard stay as defined, and CC§9.1's existing clause ("trust, or another evaluative dimension: only where a System needs it") is unchanged. **Dependence** and **power** are defined as *derived*, never stored (Emerson 1962, verified). **Status** is derived from behaviour (opportunities to perform, evaluations received, influence) and from shared valuations (SD-7), not stored on ties. Kinship is Relation types. | **Yes.** `esteem` is not reserved: only memory-cited sources (Goffman, Gould, Kemper †) support a stored tie value. `trust` is not newly reserved: its primary sources were not verified for this draft. §3.3. |
 | **SD-6** | V | Name the Hohfeldian ability of an Office to change others' normative situation **prerogative**, not "power", "authority" or "competence". "Authority" already means server authority (INV-9), "power" is reserved for the derived Emerson sense, and "competence" is a needs-catalog example (SDT, `person-model.md`). | **Yes.** |
 | **SD-7** | V | Rules get three named layers (named after Scott's pillars †; the design does not depend on that attribution): **regulative** (Institution: Office, rules-in-use, Provision); **normative** (**Norm**, **sanction**, **detection**); **cultural-cognitive** (valuation Issues). A violable rule is `permit` plus detection plus consequence, never `forbid`. | **Yes**, with Norms still enforcing nothing (INV-6). §3.5. |
-| **SD-8** | V | Ostrom's levels: rename the author's level **metaconstitutional**, and add an in-world **constitutional** level, where a procedure's own parameters are Provisions answered by the procedure's own System. | **Yes.** It corrects CC§9.3 and `theory-coverage.md` row 46, as ECON shows. |
+| **SD-8** | V | Ostrom's levels (r3). Call the World's author's row **author (outside Ostrom's levels)**. In the IAD, constitutional choice is in-world (McGinnis 2020 §6.3; Ostrom 2010 p. 647, ECON r2 [V]), and metaconstitutional means cultural constraints "not amenable to direct change" (McGinnis §6.4). A designer fixing the world from outside is neither. Add the in-world **constitutional** level, where a procedure's own parameters are Provisions answered by the procedure's own System. | **Yes.** It corrects CC§9.3 and `theory-coverage.md` row 46. *Corrected in r3:* r1 and r2 of this document wrongly proposed renaming the author's row "metaconstitutional". |
 | **SD-9** | V | **Parametric Provision**: a Provision may declare a parameter slot (a field and a sub-range of the owner's bounds) whose value the procedure or an Office holder chooses. | **Yes** as vocabulary. Code after GOV-a, which stays switch-only and frozen. |
 | **SD-10** | V | **Commitment, widened:** parties may be sets; sources are an Agreement, an Office, a unilateral **pledge**, or an imposition by a Provision or an Office's prerogative; a Commitment may be **conditional** on a future fact; the creditor end may be **assigned**. | **Yes.** §3.3. |
 | **SD-11** | V | **Shapes keep four**, with declared properties. An Agreement has an addressee (named, or **standing** to a class) and two or more parties. A Collective choice is a **mechanism** that declares timing (batch or continuous), submission visibility (sealed or open), revisability, and outcome kind (collective or per participant). Synchronous rounds and simultaneous-move games are sealed batch Collective choices with per-participant outcomes. | **Yes.** No fifth "market" or "game" shape. §3.6. |
@@ -56,7 +63,7 @@ Each decision is numbered and carries a recommendation. They fall into four clas
 | **SD-13** | V | Inner state additions: **emotion** (an event-caused fast state with a cause and an optional target; affect stays mood); **identification** with a **social category** (a non-Entity, derived-membership predicate); higher-order beliefs in memory; inner state applies to Organizations where a System declares it. | **Yes.** §3.2. |
 | **SD-14** | V | Information: formalise **disclosure** (already used as a verb in CC§§4.5, 15), **public announcement** (an audience that is itself disclosed), and **published statistic** (an Event computed from world truth by a declared update function). Information is not an axis. | **Yes.** §3.7. |
 | **SD-15** | V | The Change axis is read as Coleman's boat: macro → micro by disclosure and Observation, micro → micro by the Controller, micro → macro by reductions, Agreements and Collective choices. The **influence channel** (an owner's update function on held state, or the Controller after perceiving) is declared per World. | **Yes.** §3.8. |
-| **SD-16** | K | Widen the A-1 architecture review from Person entry and exit to **every Actor**: Organizations founded (by Agreement, Collective choice or a System rule) and dissolved, with owners answering by their own Events; heritable attributes by a seeded **inheritance rule**. | **Yes**, and keep it after GOV-a (Q-23). |
+| **SD-16** | K | Widen the A-1 architecture review from Person entry and exit to **every Actor**. Who needs Organization entry and exit (r3, accurately): coalition formation, constituting new collective entities (SOC SG-4), birth–death dynamics, ecology of organizations and the CSS platforms. Not the macro stock-flow benchmarks: Caiani et al. 2016, K+S and Mark-0 keep the number of firms fixed and revive or replace defaulted ones (ECON r2). The review covers Organizations founded (by Agreement, Collective choice or a System rule) and dissolved, with owners answering by their own Events; heritable attributes by a seeded **inheritance rule**. | **Yes**, and keep it after GOV-a (Q-23). |
 | **SD-17** | V | **System-driven Person**: a Person whose changes are only Systems' update functions, with no Controller consult. It is declared per Person or population and recorded in the run manifest. | **Yes, as a declared modelling choice.** It keeps INV-1 honest at scale. |
 | **SD-18** | V | **Neighbourhood**: a derived relation over a declared space (a Place graph with a hop radius, a metric range, or a Relation type), computed by one owning System and usable as an audience or a perception scope. | **Yes.** CC§6. |
 | **SD-19** | T | Observation and experiment (outcome variable, probe, Controller trace, activation schedule, arm, replicate, run manifest) stay **research tooling** (#726; `overall.md` Q-RU-2), not world ontology. Probe and Controller trace need a Controller-contract addition later (P). | **Yes.** No in-world reader may exist, so they are not world concepts. The **activation schedule** is a property of the run (host pacing, CC§17 rule 1), recorded in the manifest and identical for headless, 2D and 3D hosts at equal settings. |
@@ -205,8 +212,8 @@ primitive that a family treats as fundamental. Rows the inputs agree on are stat
 | simultaneous-move and repeated games | sealed Collective choice; Controller state | CC | C | SD-11 per-participant outcomes |
 | coalitions, cooperative games | unanimity Collective choice only | A | C | multi-party Agreement (SD-11) |
 | evolutionary games | Controller rebinding; no births | A | C after K | SD-16 |
-| mechanism (message space, outcome function) | Collective choice | C | C | SD-11 timing, visibility, revisability |
-| auctions (sealed, English, Dutch, double), call markets | posted price exists; others unnamed | A | C | standing proposals; continuous Collective choice (SD-11) |
+| mechanism (message space, outcome function; Hurwicz 1960) | Collective choice | C | C | SD-11 timing, visibility, revisability |
+| auctions (sealed, English, Dutch, double), call markets | posted price exists; others unnamed | A | C | standing proposals; continuous Collective choice (SD-11). Strengthened in ECON r2: the AI Economist trades through a continuous double auction |
 | matching, clearinghouses | Collective choice (Q-6) | C | C | — |
 | voting rules, agenda setting, value voting | binary switch only (GOV-a) | A | C | parametric Provision (SD-9) |
 | contracts, incentive pay, insurance | no conditional Commitment | N | C | SD-10 |
@@ -230,15 +237,15 @@ primitive that a family treats as fundamental. Rows the inputs agree on are stat
 | --- | --- | --- | --- | --- |
 | North: institutions vs organizations; formal and informal | Institution vs Organization; Norm | CC | C | SD-7 |
 | IAD action situation: participants, positions, actions, outcomes, control, information, costs and benefits | Actors, social positions, affordances, owners' Events, aggregation, disclosure, Resource transfers | C / CC | C | — |
-| Position rule (create positions) | author-declared Offices | C (author) / N (in-world) | C / A | in-world creation of new Offices stays A (SD-4 option 1 boundary) |
+| Position rule (create positions; seven rule types per Ostrom 2010 p. 652 and Fig. 4) | author-declared Offices | C (author) / N (in-world) | C / A | in-world creation of new Offices stays A (SD-4 option 1 boundary) |
 | Boundary rule (eligibility, entry, exit, succession) | tags; procedures | A | C | SD-20 relational selectors; vacancy and succession via procedures |
 | Choice rule | permit/forbid; Commitment | A | C | SD-20 |
 | Aggregation rule | Collective choice | C | C | — |
 | Information rule | disclosures, visibility | CC | C | SD-14 |
 | Payoff rule | owners' consequences | A | CC | stays code by design. The Institution lists which owner parameters it governs. *Corrected:* ECON's "no declarative payoff rule" is a deliberate boundary (Provisions grant nothing an owner did not declare) |
 | Scope rule (limits on outcomes, quotas) | owners' bounds; no stock | A | C | SD-2 plus owner checks |
-| Levels: operational, collective-choice, constitutional, metaconstitutional | constitutional mis-mapped to the author | A / N | C | SD-8 |
-| ADICO Attribute, Deontic, aIm, Condition, Or-else; IG 2.0 object and execution constraint | selectors (tags), permit/forbid, action, place/region/`while:`, owner code; roles; parameters | A / C | C | SD-20 selectors; SD-7 detection; temporal and state conditions stay owner code |
+| Levels: operational, collective-choice, constitutional, metaconstitutional | constitutional mis-mapped to the author | A / N | C | SD-8 (r3): the author is outside the levels; metaconstitutional (cultural constraint) is the normative and cultural-cognitive layers, not the author |
+| ADICO Attribute, Deontic, aIm, Condition, Or-else; IG 2.0 object, and Context (activation conditions, execution constraints), with Or-else as a link to another statement (IG 2.0 Codebook; ECON r2) | selectors (tags), permit/forbid, action, place/region/`while:`, owner code; roles; parameters | A / C | C | SD-20 selectors; SD-7 detection; temporal and state conditions stay owner code |
 | constitutive statement ("X counts as Y in C") | Office holding, entity classes, Provision in force | A | A | no general constitutive form; status functions stay owner code (§5) |
 | design principles 1–8 | — | 1, 6, 7: A / N | 1, 6: C; 7: C after K | 1 by SD-2 and SD-20; 6 (adjudication) by a **dispute**, a Collective choice with judge Offices whose outcome is the owner's breach Event (SD-11); 7 by SD-16 |
 | property rights bundle; Hohfeld positions | `owns` only; Commitment; permit | N / A | C | SD-3 entitlement; SD-6 prerogative |
@@ -260,10 +267,11 @@ primitive that a family treats as fundamental. Rows the inputs agree on are stat
 | Primitive | MineWorld home | Today | Proposed | Notes |
 | --- | --- | --- | --- | --- |
 | households, firms, banks, government | Persons, Organizations | C | C | — |
-| firm entry, bankruptcy | none | N | C after K | SD-16 |
+| firm entry, bankruptcy | none | N | C after K / CC | SD-16 for entry and exit. *Corrected (ECON r2):* the SFC benchmarks keep firms fixed and revive defaulted ones, which is CC once SD-3 default and assignment exist |
 | balance sheets, liabilities, net worth | money only; no liabilities | N | C | SD-3 |
-| credit money, deposits, loans | money only from genesis `funded` | N | C | SD-3 issuer |
-| arrears: an unpaid wage | `wage-unpaid` leaves no claim | N | C | a breached Commitment of a transfer remains a claim (SD-3, SD-10). This is a **pack defect to fix in `economy`** once Commitments are recorded |
+| credit money, deposits, loans | money only from genesis `funded` | N | C | SD-3 issuer: a loan creates a matching deposit and repayment destroys money (Bank of England 2014 Q1 bulletin, ECON r2 [V]) |
+| arrears: an unpaid wage (#728) | `wage-unpaid` and `deduction-unpaid` move nothing and leave nothing owed | N | C | §3.4 *Default*: a breach that is not final leaves the claim open (arrears); a default ends the Commitment "in default" and keeps the claim in history. **#728** is the first concrete case, a design gap on main |
+| ownership of an Organization (equity): dividends; ownership passing to creditors on default | `owns` edge only | N | C | SD-3: equity is a claim on an Organization's income and assets, held by Persons or Organizations; on default, the claim may be assigned to creditors (SD-10 assignment) |
 | transaction-flow matrix | `money-transferred` | CC | C | a **flow category** on transfers is pack vocabulary (ECON G-16), not ontology |
 | several currencies | one currency (`ARC-111`) | N | N | known boundary |
 | order books, posted prices, labour-market matching | asks; nothing else | A | C | SD-11 |
@@ -278,7 +286,7 @@ Six axes become **seven in-world axes**, plus one **out-of-world companion** tha
 
 | # | Axis | Question | Concept family | Change from `ARC-379` | Required by |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Who | who **exists** and acts | Actor; entry and exit; System-driven Person | widened from "who acts" | CSS (population, all platforms), SOC (SG-4, SG-6), ECON (G-1) |
+| 1 | Who | who **exists** and acts | Actor; entry and exit; System-driven Person | widened from "who acts" | CSS (population, all platforms), SOC (SG-4, SG-6), ECON (G-1, re-scoped in r2: coalitions, new collective entities, birth–death dynamics) |
 | 2 | State | what an Actor is like inside | inner state (four kinds); emotion; identification; Organization inner state | additions | SOC (SG-5, SG-7, SG-12), CSS (PECS, BOID) |
 | 3 | Relation | how Actors stand to each other, and what they owe | Relation ends, lifecycle and dimensions; social position; Commitment | derived dependence, power and status (no new reserved dimension, r2); widened Commitment | SOC (SG-1, SG-8, SG-9, SG-11), ECON (G-3, G-11, G-13) |
 | 4 | **Resources and claims** (new) | what is held, by whom or where, by what entitlement, and what is owed | Resource (widened); claim and liability; entitlement; issuer | **new axis**; Resource moves here from Who | ECON (Holdings, G-2, G-7), CSS (Environment, GAP-3), SOC (capitals) |
@@ -389,11 +397,21 @@ functions, so a separate "Environment" axis would split one concept in two.
 | **Resource** (widened) | a quantity held by an **Actor**, by a **site** (a Place or an Item), or at **World scope**; owned by one System; moved only by its Events | CSS GAP-3, ECON G-7, SOC capitals |
 | **claim** / **liability** | the two readings of a Commitment of a transfer: an asset of its creditor, an obligation of its debtor. An owner never records one without the other | ECON G-2 |
 | **entitlement** | one of five named rights over a Resource or an Entity: **access**, **withdrawal**, **management**, **exclusion**, **alienation** (Schlager and Ostrom). Held by an Actor through a Relation or an Office, read by the owner's checks | ECON G-7, A.5.6 |
-| **issuer** | a holder whose issuance creates money, matched by its own liability (a bank's deposit against a loan; a government's money against its debt) | ECON G-2, D-7 |
+| **issuer** | a holder whose issuance creates money, matched by its own liability (a bank's deposit against a loan; a government's money against its debt). Repayment destroys the money it issued | ECON G-2, D-7; Bank of England 2014 |
+| equity (no new term) | ownership of an Organization is a **claim** on its income and assets, not only an `owns` edge: dividends are transfers against it, and on default it may be assigned to creditors | ECON r2 (ranked first with liabilities) |
 
 **Invariant.** Every transfer has a source and a destination, and every claim has a matching liability. Money is
-already conserved by `economy`'s single writer; claims become conserved too. An unpaid wage leaves a breached
-Commitment, not nothing.
+already conserved by `economy`'s single writer; claims become conserved too.
+
+**Default.** A payment that cannot be made is a **breach** of the Commitment to transfer (CC§9.2):
+- If the owner declares the breach not final, the Commitment stays open and its unpaid amount is **arrears**: the
+  creditor's claim and the debtor's liability remain, to be paid later.
+- If the owner declares it final, the Commitment **ends in default**. The claim stays in history and may be
+  assigned to creditors, as when ownership of a defaulted Organization passes to them.
+- Either way, a failed payment never leaves nothing.
+
+**#728** is the first concrete case. Today `economy`'s `wage-unpaid` and `deduction-unpaid` record that nothing
+moved and leave nothing owed. Fixing it belongs to `economy` once Commitments of transfer are recorded.
 
 ### 3.5 Axis 5, Rule: three layers and four levels
 
@@ -418,7 +436,7 @@ declared, so Norm and Provision are designed to be convertible.
 | operational | Persons acting | Intents judged by the rules in force |
 | collective choice | Persons through a procedure | enact or repeal Provisions; fill Offices; set parametric values |
 | constitutional (**new in-world**) | Persons through a procedure | a procedure's own parameters (electorate selector, quorum, threshold, proposers, choice among author-declared aggregation rules) are Provisions answered by the procedure's own System |
-| metaconstitutional (**renamed**) | the World's author | which Institutions, Offices, Provisions, procedures and owners' bounds exist. Frozen while a World runs |
+| *author (outside Ostrom's levels)* | the World's author, from outside the world | which Institutions, Offices, Provisions, procedures and owners' bounds exist. Frozen while a World runs. Not Ostrom's metaconstitutional level, which is cultural constraint inside the society (McGinnis 2020 §6.4) |
 
 **Selectors** (SD-20). A rule's Attribute may name an end of a Relation type, an Office held, or a social category,
 evaluated at the decision instant. This is a public contract change to the Interaction List.
@@ -555,7 +573,7 @@ Most of these are vocabulary. Only entry and exit need the kernel (SD-16).
 | sanction | An Act that cites a perceived Event, with a declared valence and an optional cost to the sanctioner. | Axelrod 1986, Fehr & Gächter | public goods |
 | detection | An owner's Event stating that a breach was observed, possibly by a seeded draw. | MAIA, civil violence, IAD | public goods, commons |
 | parametric Provision | A Provision that declares a parameter slot (a field and a sub-range of the owner's bounds) whose value a procedure or an Office's prerogative chooses. | median voter, AI Economist, IAD | tax vote (§7 #6) |
-| levels (changed, CC§9.3) | Operational, collective choice, constitutional (in-world, a procedure's own parameters), metaconstitutional (the author). | Ostrom | constitutional ballot in the commons |
+| levels (changed, CC§9.3) | Operational, collective choice and constitutional (in-world: a procedure's own parameters); the World's author sits outside these levels. | Ostrom 2010, McGinnis 2020 | constitutional ballot in the commons |
 | Collective choice (changed, CC§12.2) | A Collective choice declares its timing (batch or continuous), submission visibility (sealed or open), revisability, and outcome kind (collective or per participant). It is a mechanism in Hurwicz's sense; "mechanism" stays descriptive, not a defined term, because `overall.md` uses it for a swappable pack choice. | Hurwicz, market design, Concordia | auctions, games |
 | standing proposal | An Agreement's proposal addressed to a declared class rather than to one counterparty. | posted price, vacancies, order books | labour market |
 | expression | An Act that shows a held Stance or a felt emotion to an audience. | Goffman, Hochschild, Kuran | pluralistic ignorance |
