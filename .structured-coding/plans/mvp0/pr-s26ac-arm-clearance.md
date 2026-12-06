@@ -1,8 +1,8 @@
 # PR S26-ac — standing arms that clear the body core, then one relaxed hand for every body
 
-**Lifecycle:** DRAFT, revision 4 (2026-12-01). Revisions 2–4 answer red-team review
-`_reviews/658-20261130.md` (FREEZE-AFTER-FIXES): H1, H2, M1–M3, L1–L3, then R2-H1, R2-M1 and R3 (the wrist search), listed in §9. Not frozen; implementation
-needs the operator's freeze.
+**Lifecycle:** DESIGN FROZEN 2026-12-05 (operator approved in the primary session: every question answered as recommended), revision 4 (2026-12-01). Revisions 2–4 answer red-team review
+`_reviews/658-20261130.md` (FREEZE-AFTER-FIXES): H1, H2, M1–M3, L1–L3, then R2-H1, R2-M1 and R3 (the wrist search), listed in §9. Implementation starts in a fresh session
+after this design PR merges.
 **Ruling:** on 2026-11-30 the operator chose option A ("都按你的推荐"), relayed by the coordinator. Re-solve the
 standing arm clearance from the body's measured surface with the existing contact gates, so the hand and the arm clear
 the body together. After that, the relaxed hand applies to every body through one pipeline.
@@ -321,6 +321,10 @@ the sheets carry the cleared arms and the relaxed hand.
   pose sheet (`P-4`) is re-checked.
 
 ## 8. Not decided here
+
+**Ruled 2026-12-05 (operator, primary session):** every question in this design is answered as recommended. That
+covers Q-ac-1 (gate the drawn pose, with `ArmClearance` on, and keep the asset-only reading recorded) and the two items
+below: the grip stays outside `ArmClearance`, and F-S26-12 stays a separate follow-up.
 
 - Whether the grip (Vera's left arm) should also run through `ArmClearance`. Recommendation: no; it is solved on
   the strap.
