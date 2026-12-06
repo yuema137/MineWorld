@@ -63,7 +63,7 @@ pub(crate) fn entry(here: &Here, target: Point) -> Answer {
             Point::new(1, 0),
             Against::Walls,
         )
-        .and_then(|nudged| nudged.startable(&Starts::new(room, &placed)))
+        .and_then(|nudged| nudged.startable(standing, &Starts::new(room, &placed)))
         {
             let candidate = Candidate {
                 walker: target,
