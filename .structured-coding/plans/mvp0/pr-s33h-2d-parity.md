@@ -418,6 +418,21 @@ a per-world `(pack, seat, roots)` table is the fix when a third world needs a br
   with a `LAKESIDE_SEAT` constant. When a third world needs a case, replace it with a per-world
   `(pack, seat, roots)` table.
 
+**Re-record after AD-b, 2026-12-06 (coordinator order: #682 first, then #601).**
+
+- `origin/main @ 31d71760` (after #682 AD-b and #692 bodies v11) merged in `dec09f06`. One conflict,
+  `scripts/baselines.txt` `[world lakeside]`: resolved by keeping every `reason` line (main's F-Ni-3 and AD-b, then
+  S33-h) with main's keys, then re-recording; never by picking one side's digests.
+- `baseline check` of the merged head's record against main's keys: `summary-300`, `summary-1000`, `summary-300s`
+  and `sealed-300s` differ (same line counts); `facts-300s` and `journal-300s` equal main's AD-b values. The same
+  pattern as the first re-record: only the genesis payload (the zh_Hans forms) moves; the red-team review
+  (`_reviews/601-20261206.md`) confirmed the 300-day report differs only in its history fingerprint.
+- Record: release build of `dec09f06`, `ci_parity.py record --profile long --root` (Lakeside only), Darwin/arm64,
+  220 s, through `cast-slots/with-slot.sh`; `baseline write` to a scratch copy, only Lakeside's six keys spliced in,
+  S33-h's reason line updated. `baseline check` against the committed section: PASS; the whole file parses (4 worlds).
+- Godot on the merge (slot wrapper): `shown_parity` Lakeside cases 2/2 PASS (53 s); `client_2d_many` place names
+  PASS (26 s).
+
 **Design review (2026-10-18).** One independent Opus reviewer, verdict REQUEST CHANGES, no blockers; the price
 arithmetic confirmed. Applied before the PR opened: M-h-1 names the 3D depiction, not the stub.
 
