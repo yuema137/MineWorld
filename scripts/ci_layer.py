@@ -516,6 +516,10 @@ LAYERS["removability"] = [
 # `--shard K/N` is passed through to ci_removability.py.
 LAYERS["removability-3d"] = [LAYERS["removability"][0]]
 LAYERS["removability-lm"] = [LAYERS["removability"][1]]
+# #698: the nightly's `cache-warm` builds what each target's checks compile, and nothing is checked, under that
+# target's Cargo cache key (the layer action's `cache: removability-3d|lm`), so pull requests restore main's entry.
+LAYERS["removability-3d-warm"] = [[*LAYERS["removability-3d"][0], "--build-only"]]
+LAYERS["removability-lm-warm"] = [[*LAYERS["removability-lm"][0], "--build-only"]]
 # No Rust build: the tests that need the binary — the SDK's real_server tests and the cognition
 # package's real_binary AC-10 scenario (pr-s10-p4 §5.10) — are deselected by name, visibly, here and
 # nowhere else. A `-m` on the command line replaces the member's `addopts` `-m "not live_model"` rather

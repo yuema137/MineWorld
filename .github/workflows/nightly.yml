@@ -1103,6 +1103,33 @@ jobs:
           path: artifacts/nightly/
           if-no-files-found: warn
 
+  # ----------------------------------------------------------------------------------- cache-warm
+  # #698: pull requests restore Cargo and import caches and never save them; main is their one writer. Most keys
+  # are written by the nightly's own jobs on main (the layer actions save outside a pull request). Nothing on main
+  # ran the removability checks, so their copies' builds are made here, under the removability layers' own keys,
+  # checking nothing (`ci_removability.py --build-only`). Not a verdict job: the report does not need it, and a
+  # failure to warm the cache is a slower pull request, not a red night. Main only, when main moved.
+  cache-warm:
+    name: cache-warm (removability-${{ matrix.target }})
+    needs: gate
+    if: needs.gate.outputs.run == 'true' && github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [3d, lm]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - uses: ./.github/actions/layer
+        with:
+          layer: removability-${{ matrix.target }}-warm
+          cache: removability-${{ matrix.target }}
+
   # --------------------------------------------------------------------------------------- report
   # The night's verdict, its summary, and the one issue. The only job with a write permission (13c QC-1),
   # through the automatic token; it fails iff the night is red.
