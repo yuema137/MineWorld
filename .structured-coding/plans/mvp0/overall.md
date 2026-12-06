@@ -1259,8 +1259,12 @@ this document and specified in `docs/MVP.md` §13:
 
 - **MVP-0A, social simulation (headless).** Acceptance A-1 … A-9; the operator's command checklist
   is [`trial-a-social-sim.md`](trial-a-social-sim.md). Open dependencies: #565 (dialogue + memory
-  PR-B, for A-5's LM part) and the fix for issue #600 (motivated seats buy and eat, for A-3's
-  motivated part). Every other item runs on `main` today. No new tooling: the research-use
+  PR-B, for A-5's LM part; live gate 9 passed 2026-11-30/12-01 on the pinned local
+  `qwen3.5:9b-q4_K_M-mwgate`, armed to merge at `d28a71a2`) and the fix for issue #600 (motivated
+  seats buy and eat, for A-3's motivated part; approved by the operator 2026-12-05, in progress on
+  `fix/600-residents-eat`). Every other item runs on `main` today. The frozen action-duration
+  design (#669, AD-a/AD-b) is not an MVP-0A dependency: no A item needs it, A-8 included, though it
+  will move the checklist's quoted counts. No new tooling: the research-use
   experiment runner and export (#667, draft) are the next milestone.
 - **MVP-0B, town game.** Acceptance B-0 … B-5: the existing trial checklist
   ([`mvp-trial-checklist.md`](mvp-trial-checklist.md)) on a bundle from one commit, gated

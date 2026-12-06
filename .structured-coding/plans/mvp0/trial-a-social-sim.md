@@ -29,14 +29,24 @@ mkdir -p $T
 
 Each run below takes a few seconds (3 simulated days of Market Town took 2.4 s of wall time).
 
+**A check passes on relations, not on absolute values.** Each check states its pass condition as a relation
+that holds whatever the content: the same seed reprints the same report, `replay` reproduces the save byte for
+byte, every money movement is a sale or a paid wage or deduction, wakes are spread with the setting on and
+together with it off. The counts, digests and fingerprints quoted under "Example at `963f0ae5`" are what that
+commit printed. They are a labelled example, not a pass condition, because #600, #565 and the action-duration
+work (#669: AD-a's meal `Process`, AD-b's conversation `Process`) will move them.
+
+**MVP-0A acceptance does not wait for action durations.** #669, AD-a and AD-b are not dependencies of any check.
+If they land first, every check still holds as stated; only the example values change.
+
 ## 1. Dependency legend
 
 | Mark | Meaning |
 | --- | --- |
 | main | On `main` today (audited at `963f0ae5`, which includes FE-b #597 and the wake spread #656). |
-| #600 | The fix of issue #600: residents on the `motivated` controller buy and eat. Not yet a PR. |
-| #565 | Dialogue + memory PR-B (supervised cognition, corrected-memory acceptance). Open; its live gate's check 2 was NOT MET at its last report (2026-11-29). |
-| model | A local model is running (Ollama, `qwen3.5:4b`, the admitted default). No paid call. |
+| #600 | The fix of issue #600: residents on the `motivated` controller buy and eat. Approved by the operator on 2026-12-05; in progress on branch `fix/600-residents-eat`. |
+| #565 | Dialogue + memory PR-B (supervised cognition, corrected-memory acceptance). Its live gate 9 passed (a)–(f) on 2026-11-30/12-01 on the pinned local model Qwen3.5-9B q4_K_M (tag `qwen3.5:9b-q4_K_M-mwgate`), with the red team concurring; armed to merge at `d28a71a2`, CI pending. |
+| model | A local model is running in Ollama: the #565 gate's pinned `qwen3.5:9b-q4_K_M-mwgate`, or the older admitted default `qwen3.5:4b`. No paid call. |
 
 A check whose mark is not `main` is recorded `NOT RUN — waits for <mark>` until that work merges, never as
 passed or failed.
@@ -46,8 +56,9 @@ passed or failed.
 Record PASS, FAIL (with what was printed instead) or NOT RUN with the reason.
 
 Outputs go to files in `$T` and are read with `grep` or `head`. Do not pipe a `mineworld` command
-straight into `head`: when `head` stops reading, `mineworld` reports `failed printing to stdout: Broken
-pipe` and exits 101 (a known CLI defect, reported 2026-12-05), which is not a result of the check.
+straight into `head`: when `head` stops reading, `mineworld` on `963f0ae5` reports `failed printing to stdout:
+Broken pipe` and exits 101 (a CLI defect found by this audit, issue #672), which is not a result of the
+check.
 
 ### Check 1 — the world and its controllers (A-1, A-6) · main
 
@@ -56,8 +67,8 @@ $MW validate worlds/market-town
 $MW decisions worlds/market-town
 ```
 
-You should see: `Market Town (market-town)` with 22 systems (among them `schedule`, `economy`,
-`employment`, `consumption`, `sleep`, `needs`), 11 seats, and `worlds/market-town is a valid World Pack.`
+You should see: `Market Town (market-town)`, its systems (among them `schedule`, `economy`,
+`employment`, `consumption`, `sleep`, `needs`; 22 at `963f0ae5`), its seats (11), and `worlds/market-town is a valid World Pack.`
 The decisions listing shows every seat as `rule; memory: default`.
 
 ### Check 2 — run it headless (A-1, A-2, A-3, A-4) · main
@@ -66,17 +77,22 @@ The decisions listing shows every seat as `rule; memory: default`.
 $MW run worlds/market-town --headless --seed 7 --days 3 --save $T/s7a | tee $T/s7a.txt
 ```
 
-You should see, with no window, no network and no model:
+Pass when, with no window, no network and no model:
 
-- a header ending `decisions a2a0e779a366a6e1 (11 rule)`, then `day 1`, `day 2`, `day 3` lines;
-- `facts sold 47`, `facts items-consumed 29`, `facts portion-used 87`: residents buy food and eat it
-  serving by serving (FE-b content, energy in kcal: `worlds/market-town/configure/needs.yaml`,
-  2000 kcal a day);
-- `facts wage-due 7` and `facts money-transferred 54`: every sale and every wage is one money
-  movement (47 + 7), and only `economy` moves money;
-- `facts fell-asleep 34` and `facts woke 26`;
-- an `activity` line in which every seat has `move` above zero;
+- the header ends `(11 rule)`, and there is one `day` line per simulated day (`day 1` … `day 3`);
+- `facts sold`, `facts items-consumed` and `facts portion-used` are present and above zero: residents
+  buy food and eat it serving by serving (FE-b content, energy in kcal:
+  `worlds/market-town/configure/needs.yaml`, 2000 kcal a day);
+- `facts wage-due` is present and above zero, and money moves only as sales and paid wages:
+  `money-transferred` = `sold` + (`wage-due` − `wage-unpaid`) + (`wage-deduction-due` −
+  `deduction-unpaid`), a missing line counting as 0;
+- `facts fell-asleep` and `facts woke` are present;
+- the `activity` line shows `move` above zero for every seat;
 - `faults 0`.
+
+Example at `963f0ae5`: header `decisions a2a0e779a366a6e1 (11 rule)`; `sold 47`, `items-consumed 29`,
+`portion-used 87`, `wage-due 7`, `money-transferred 54` (= 47 + 7, no unpaid wage, no deduction),
+`fell-asleep 34`, `woke 26`.
 
 ### Check 3 — the same seed gives the same world (A-7) · main
 
@@ -87,9 +103,12 @@ diff <(grep -v -e '^wall' -e '^\[mineworld\] run' $T/s7a.txt) \
 $MW replay worlds/market-town --save $T/s7a
 ```
 
-You should see: `SAME` (the reports differ only in the header, which names the save, and the wall
-time), and `… 7948 revision(s) re-executed from genesis, 10917 fact(s) and 4 snapshot(s) reproduced
-byte for byte`.
+Pass when `diff` prints nothing and `SAME` follows (the reports may differ only in the header, which
+names the save, and the wall time), and `replay` ends `… reproduced byte for byte`, its fact count equal to
+the `history` line of `$T/s7a.txt`.
+
+Example at `963f0ae5`: `7948 revision(s) re-executed from genesis, 10917 fact(s) and 4 snapshot(s)
+reproduced byte for byte`.
 
 ### Check 4 — a different seed gives a different world (A-7) · main
 
@@ -99,7 +118,8 @@ diff <(grep -v -e '^wall' -e '^\[mineworld\] run' $T/s7a.txt) \
      <(grep -v -e '^wall' -e '^\[mineworld\] run' $T/s8.txt) | head
 ```
 
-You should see differences from the first `day` line on, and `faults 0` at the end of `$T/s8.txt`.
+Pass when `diff` prints differences and `$T/s8.txt` ends with `faults 0`. (Example at `963f0ae5`: they
+start at the first `day` line.)
 
 ### Check 5 — change a setting: the wake spread (A-2, A-7) · main
 
@@ -121,11 +141,14 @@ for s in s7a s7-nospread; do echo "== $s"
 done
 ```
 
-You should see: the header of the second run ends `decisions 3c1981e97904a7ce (11 rule)`. Under
-`== s7a`, each morning's wakes are spread out (06:00, 06:02, 07:15, 07:18, 07:21, 07:49, 08:01 twice,
-08:20, 08:45); under `== s7-nospread`, ten residents wake at 06:00 together each morning. (One wake at
-04:45 in both is a resident woken by someone, not by an alarm.) No file under `worlds/` changed:
-`git status` is clean.
+Pass when the second run's decision digest differs from the first's; under `== s7a` each morning's
+alarm wakes fall at several different times between 06:00 and 09:00; under `== s7-nospread` every alarm
+wake falls at 06:00; and `git status` shows no change under `worlds/`. A wake outside 06:00–09:00 in
+both runs is a resident woken by someone (reason `asked`), not by an alarm, and does not count.
+
+Example at `963f0ae5`: digests `a2a0e779a366a6e1` and `3c1981e97904a7ce`; with the spread, each morning
+06:00, 06:02, 07:15, 07:18, 07:21, 07:49, 08:01 twice, 08:20, 08:45; without it, ten residents at 06:00;
+in both, one resident woken at 04:45.
 
 ### Check 6 — swap controllers without editing the world (A-3, A-6) · main; #600 for the expected food result
 
@@ -156,7 +179,7 @@ grep -oE '"utterance":"(I remember|Earlier)[^}]*' $T/bob.jsonl | head -3
 
 You should see: `inspect` names the world instance, every system with its version, the head revision
 and time, a count per fact type, the newest ten facts each with its cause, and the line
-`AC-9 every cause resolves: 10917 fact(s) checked`. `biography` lists Alice's life by time with named
+`AC-9 every cause resolves: N fact(s) checked`, N being the save's fact count (10917 at `963f0ae5`). `biography` lists Alice's life by time with named
 people (`with grace "Grace Liu"`). `perceived` lists, by fact id and world second, what Bob perceived:
 his purchases at the store (`sold`, each followed by its `money-transferred`) and what was said near him.
 Add `--json` to `perceived` to see each fact's full payload (for example a sale's `price` in cents). The
@@ -173,9 +196,12 @@ $MW run worlds/market-town --headless --seed 7 --days 5 | grep '^history'
 $MW replay worlds/market-town --save $T/s7a
 ```
 
-You should see: the first header says `resumed …/s7a/world.sqlite at revision 7948`; both `history` lines
-read `17924 facts, fingerprint dbb0443cbf221393` (three days, then two more, equals five days at once);
-`replay` reproduces 13224 revisions byte for byte. Interrupting a `run` with Ctrl-C and re-running the
+Pass when the first header says `resumed …/s7a/world.sqlite at revision …`; the two `history` lines are
+identical (three days, then two more, equals five days at once); and `replay` ends `reproduced byte for
+byte`.
+
+Example at `963f0ae5`: resumed at revision 7948; both `history` lines read `17924 facts, fingerprint
+dbb0443cbf221393`; `replay` reproduces 13224 revisions. Interrupting a `run` with Ctrl-C and re-running the
 same command finishes the same world.
 
 ### Check 9 — a model seat without a model (A-6) · main
@@ -205,10 +231,13 @@ $MW server worlds/market-town --town --invite trial-a-invite \
 Terminal 2, the LM controller (its configuration's relative paths resolve beside the copied file):
 
 ```sh
-cp cognition/lm-controller/examples/local.toml $T/local.toml
+cp cognition/lm-controller/examples/local.toml $T/local.toml   # then set `model` under [backends.local] (see below)
 $MW decisions worlds/market-town --decisions cognition/lm-controller/examples/alice-lm.decisions.yaml --json > $T/seats.json
 MINEWORLD_INVITE=trial-a-invite uv run python -m mineworld_cognition --config $T/local.toml
 ```
+
+In the copied `local.toml`, set `model` under `[backends.local]` to the model you run: #565's gate passed on
+`qwen3.5:9b-q4_K_M-mwgate`; the example's `qwen3.5:4b` also runs but is not the gated model.
 
 Let it run for about ten minutes (two simulated hours at Market Town's time scale 12), so that residents
 speak to Alice at the café. Stop terminal 2 with Ctrl-C, then terminal 1 with Ctrl-C. Then:

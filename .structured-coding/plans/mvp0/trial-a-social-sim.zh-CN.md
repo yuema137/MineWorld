@@ -27,14 +27,22 @@ mkdir -p $T
 
 下面每次运行只要几秒（Market Town 跑 3 个模拟日用了 2.4 秒）。
 
+**检查按关系判定，不按绝对数值。** 每项检查的通过条件都写成一个不随内容变化的关系：同一个 seed 重印同样的报告；
+`replay` 逐字节重现存档；每次资金转移都是一笔售卖、一笔已付的工资或扣款；设置打开时起床时间分散，关掉时一起起床。
+“`963f0ae5` 的例子”下面引用的计数、摘要和指纹是那个版本打印的结果，只是标明出处的例子，不是通过条件，因为 #600、#565
+和动作时长的工作（#669：AD-a 的吃饭 `Process`、AD-b 的对话 `Process`）会改变它们。
+
+**MVP-0A 的验收不等动作时长。** #669、AD-a、AD-b 不是任何一项检查的依赖。它们如果先合并，每项检查照样按文中成立，只有
+例子里的数值会变。
+
 ## 1. 依赖标记
 
 | 标记 | 含义 |
 | --- | --- |
 | main | 今天已在 `main` 上（审计于 `963f0ae5`，已包含 FE-b #597 和起床时间错开 #656）。 |
-| #600 | issue #600 的修复：用 `motivated` controller 的居民会买东西、吃东西。还不是 PR。 |
-| #565 | 对话 + 记忆 PR-B（受监管的 cognition、纠正记忆验收）。未合并；按它最近一次报告（2026-11-29），live gate 的 check 2 未达到。 |
-| model | 本地模型在运行（Ollama，`qwen3.5:4b`，已准入的默认模型）。不产生任何付费调用。 |
+| #600 | issue #600 的修复：用 `motivated` controller 的居民会买东西、吃东西。你 2026-12-05 已批准；正在分支 `fix/600-residents-eat` 上做。 |
+| #565 | 对话 + 记忆 PR-B（受监管的 cognition、纠正记忆验收）。它的 live gate 9 在 2026-11-30/12-01 于固定的本地模型 Qwen3.5-9B q4_K_M（标签 `qwen3.5:9b-q4_K_M-mwgate`）上通过了 (a)–(f)，red team 同意；在 `d28a71a2` 已设为通过即合并，CI 进行中。 |
+| model | Ollama 里有本地模型在运行：#565 gate 固定用的 `qwen3.5:9b-q4_K_M-mwgate`，或较早准入的默认模型 `qwen3.5:4b`。不产生任何付费调用。 |
 
 标记不是 `main` 的检查，在对应工作合并前记为 `NOT RUN — waits for <标记>`，既不算通过也不算失败。
 
@@ -43,7 +51,8 @@ mkdir -p $T
 记录 PASS、FAIL（附上实际打印的内容）或 NOT RUN（附原因）。
 
 输出都写进 `$T` 里的文件，再用 `grep` 或 `head` 看。不要把 `mineworld` 命令直接管道接 `head`：`head` 停止读取后，
-`mineworld` 会报 `failed printing to stdout: Broken pipe` 并以 101 退出（已知的 CLI 缺陷，2026-12-05 报告），这不是检查结果。
+`963f0ae5` 上的 `mineworld` 会报 `failed printing to stdout: Broken pipe` 并以 101 退出（这次审计发现的 CLI 缺陷，修复是
+issue #672），这不是检查结果。
 
 ### 检查 1 — 世界和它的 controller（A-1、A-6）· main
 
@@ -52,8 +61,8 @@ $MW validate worlds/market-town
 $MW decisions worlds/market-town
 ```
 
-应看到：`Market Town (market-town)`，22 个 system（其中有 `schedule`、`economy`、`employment`、`consumption`、
-`sleep`、`needs`），11 个 seat，以及 `worlds/market-town is a valid World Pack.`。decision 列表里每个 seat 都是
+应看到：`Market Town (market-town)`，它的 system（其中有 `schedule`、`economy`、`employment`、`consumption`、
+`sleep`、`needs`；`963f0ae5` 时共 22 个），它的 seat（11 个），以及 `worlds/market-town is a valid World Pack.`。decision 列表里每个 seat 都是
 `rule; memory: default`。
 
 ### 检查 2 — 无界面运行（A-1、A-2、A-3、A-4）· main
@@ -62,16 +71,19 @@ $MW decisions worlds/market-town
 $MW run worlds/market-town --headless --seed 7 --days 3 --save $T/s7a | tee $T/s7a.txt
 ```
 
-不开窗口、不联网、不用模型，应看到：
+不开窗口、不联网、不用模型，通过条件：
 
-- 开头一行以 `decisions a2a0e779a366a6e1 (11 rule)` 结尾，然后是 `day 1`、`day 2`、`day 3` 三行；
-- `facts sold 47`、`facts items-consumed 29`、`facts portion-used 87`：居民买食物、按份吃掉（FE-b 内容，能量以 kcal
+- 开头一行以 `(11 rule)` 结尾，每个模拟日一行 `day`（`day 1` … `day 3`）；
+- `facts sold`、`facts items-consumed`、`facts portion-used` 都出现且大于零：居民买食物、按份吃掉（FE-b 内容，能量以 kcal
   计：`worlds/market-town/configure/needs.yaml`，每天 2000 kcal）；
-- `facts wage-due 7` 和 `facts money-transferred 54`：每笔售卖、每笔工资都是一次资金转移（47 + 7），只有 `economy`
-  移动钱；
-- `facts fell-asleep 34` 和 `facts woke 26`；
-- 一行 `activity`，每个 seat 的 `move` 都大于零；
+- `facts wage-due` 出现且大于零，钱只以售卖和已付工资的方式移动：`money-transferred` = `sold` +（`wage-due` −
+  `wage-unpaid`）+（`wage-deduction-due` − `deduction-unpaid`），没有的行按 0 算；
+- `facts fell-asleep` 和 `facts woke` 都出现；
+- `activity` 行里每个 seat 的 `move` 都大于零；
 - `faults 0`。
+
+`963f0ae5` 的例子：开头 `decisions a2a0e779a366a6e1 (11 rule)`；`sold 47`、`items-consumed 29`、`portion-used 87`、
+`wage-due 7`、`money-transferred 54`（= 47 + 7，没有未付工资，没有扣款）、`fell-asleep 34`、`woke 26`。
 
 ### 检查 3 — 同一个 seed 得到同一个世界（A-7）· main
 
@@ -82,8 +94,10 @@ diff <(grep -v -e '^wall' -e '^\[mineworld\] run' $T/s7a.txt) \
 $MW replay worlds/market-town --save $T/s7a
 ```
 
-应看到：`SAME`（两份报告只在开头行——它写出了存档路径——和耗时上不同），以及
-`… 7948 revision(s) re-executed from genesis, 10917 fact(s) and 4 snapshot(s) reproduced byte for byte`。
+通过条件：`diff` 什么都不打印并接着打印 `SAME`（两份报告只能在开头行——它写出了存档路径——和耗时上不同），并且
+`replay` 以 `… reproduced byte for byte` 结尾，它的 fact 数等于 `$T/s7a.txt` 里 `history` 行的数。
+
+`963f0ae5` 的例子：`7948 revision(s) re-executed from genesis, 10917 fact(s) and 4 snapshot(s) reproduced byte for byte`。
 
 ### 检查 4 — 不同的 seed 得到不同的世界（A-7）· main
 
@@ -93,7 +107,7 @@ diff <(grep -v -e '^wall' -e '^\[mineworld\] run' $T/s7a.txt) \
      <(grep -v -e '^wall' -e '^\[mineworld\] run' $T/s8.txt) | head
 ```
 
-应看到：从第一行 `day` 起就有差别，并且 `$T/s8.txt` 结尾是 `faults 0`。
+通过条件：`diff` 打印出差别，并且 `$T/s8.txt` 结尾是 `faults 0`。（`963f0ae5` 的例子：从第一行 `day` 起就不同。）
 
 ### 检查 5 — 改一个设置：起床时间错开（A-2、A-7）· main
 
@@ -114,9 +128,12 @@ for s in s7a s7-nospread; do echo "== $s"
 done
 ```
 
-应看到：第二次运行的开头行以 `decisions 3c1981e97904a7ce (11 rule)` 结尾。`== s7a` 下每天早上的起床时间是分散的
-（06:00、06:02、07:15、07:18、07:21、07:49、08:01 两次、08:20、08:45）；`== s7-nospread` 下每天早上十个居民在 06:00
-一起起床。（两边都有一次 04:45，是有人被别人叫醒，不是闹钟。）`worlds/` 下没有任何文件改动：`git status` 是干净的。
+通过条件：第二次运行的 decision 摘要和第一次不同；`== s7a` 下每天早上闹钟叫醒的时间落在 06:00 到 09:00 之间的好几个不同
+时刻；`== s7-nospread` 下所有闹钟叫醒都在 06:00；`git status` 显示 `worlds/` 下没有改动。两边都出现的、在 06:00–09:00 之外的
+起床，是有人被别人叫醒（原因 `asked`），不是闹钟，不计入。
+
+`963f0ae5` 的例子：摘要 `a2a0e779a366a6e1` 和 `3c1981e97904a7ce`；有错开时每天早上是 06:00、06:02、07:15、07:18、07:21、
+07:49、08:01 两次、08:20、08:45；没有错开时十个居民都在 06:00；两边都有一个居民在 04:45 被叫醒。
 
 ### 检查 6 — 不改世界就换 controller（A-3、A-6）· main；食物结果要等 #600
 
@@ -145,7 +162,7 @@ grep -oE '"utterance":"(I remember|Earlier)[^}]*' $T/bob.jsonl | head -3
 ```
 
 应看到：`inspect` 写出世界实例、每个 system 及其版本、最新 revision 和时间、每种 fact 的数量、最新十条 fact 及各自的起因，
-以及一行 `AC-9 every cause resolves: 10917 fact(s) checked`。`biography` 按时间列出 Alice 的经历，带人名
+以及一行 `AC-9 every cause resolves: N fact(s) checked`，N 是存档的 fact 数（`963f0ae5` 时为 10917）。`biography` 按时间列出 Alice 的经历，带人名
 （`with grace "Grace Liu"`）。`perceived` 按 fact 编号和世界秒列出 Bob 感知到的事：他在商店的购买（`sold`，每条后面跟着
 它的 `money-transferred`）和身边人说的话。给 `perceived` 加 `--json` 可以看每条 fact 的完整内容（比如一笔售卖的 `price`，
 单位是分）。最后一条命令显示规则 controller 的对话记忆（A-5，`docs/MVP.md` §9.2）：以 `I remember you. You said "…"`
@@ -160,8 +177,11 @@ $MW run worlds/market-town --headless --seed 7 --days 5 | grep '^history'
 $MW replay worlds/market-town --save $T/s7a
 ```
 
-应看到：第一个开头行写着 `resumed …/s7a/world.sqlite at revision 7948`；两行 `history` 都是
-`17924 facts, fingerprint dbb0443cbf221393`（先跑三天再跑两天，等于一次跑五天）；`replay` 逐字节重现 13224 个 revision。
+通过条件：第一个开头行写着 `resumed …/s7a/world.sqlite at revision …`；两行 `history` 完全相同（先跑三天再跑两天，等于
+一次跑五天）；`replay` 以 `reproduced byte for byte` 结尾。
+
+`963f0ae5` 的例子：从 revision 7948 继续；两行 `history` 都是 `17924 facts, fingerprint dbb0443cbf221393`；`replay` 重现
+13224 个 revision。
 用 Ctrl-C 中断一次 `run` 再重跑同一条命令，得到的是同一个世界。
 
 ### 检查 9 — 有模型 seat 但没有模型（A-6）· main
@@ -190,10 +210,13 @@ $MW server worlds/market-town --town --invite trial-a-invite \
 终端 2，LM controller（配置里的相对路径以复制后的文件所在目录为准）：
 
 ```sh
-cp cognition/lm-controller/examples/local.toml $T/local.toml
+cp cognition/lm-controller/examples/local.toml $T/local.toml   # 然后改 [backends.local] 下的 `model`（见下）
 $MW decisions worlds/market-town --decisions cognition/lm-controller/examples/alice-lm.decisions.yaml --json > $T/seats.json
 MINEWORLD_INVITE=trial-a-invite uv run python -m mineworld_cognition --config $T/local.toml
 ```
+
+在复制出来的 `local.toml` 里，把 `[backends.local]` 下的 `model` 改成你运行的模型：#565 的 gate 是在
+`qwen3.5:9b-q4_K_M-mwgate` 上通过的；示例里的 `qwen3.5:4b` 也能跑，但不是通过 gate 的那个模型。
 
 让它跑大约十分钟（Market Town 的时间倍率是 12，约两个模拟小时），让居民在咖啡馆和 Alice 说话。先在终端 2 按 Ctrl-C，
 再在终端 1 按 Ctrl-C。然后：
