@@ -109,7 +109,7 @@ by R1. Her position on other residents' line to the door was the problem.
 **`rule`'s `to_bed`.** It is a controller-side workaround for a world rule (CLAUDE.md §4 rules 1, 3, 15).
 - After this PR it is no longer needed for this failure: a hemmed-in sleeper now gives way.
 - It still lowers the number of give-ways and wakes by passers-by.
-- Removing it changes every `rule` world's history, so it is its own decision. It is **not** removed here.
+- Removing it changes every `rule` world's history, so it is its own decision (#735). It is **not** removed here. The world-content side (twelve residents on one open apartment floor) is #734.
 
 ## 5. Acceptance and evidence
 
@@ -120,8 +120,11 @@ by R1. Her position on other residents' line to the door was the problem.
 | A neighbour who cannot step aside | `when_no_neighbour_can_step_aside_nobody_gives_way` (`None`) |
 | The bound of 2 | `no_more_than_two_neighbours_make_room` (passes over a three-neighbour point) |
 | Determinism | `making_room_is_deterministic`; tie-break as in §2 |
-| Restart mid-walk | `tools/cli/tests/give_way_restart.rs`: SIGKILL at day 16 05:00 with a walk in progress, rerun, history byte-identical; no `late-for-shift` |
-| Mutations | chain removed; neighbour predicate skipped; bound lifted. Each turns at least one test red (§7) |
+| Restart mid-walk | `tools/cli/tests/give_way_restart.rs` (about 50 s): the control has Alice entering the café at 05:11:30 on day 16 and two people giving way at one instant that morning (no lateness count is read, so the test does not depend on controller tuning); SIGKILL at day 16 05:00 with a walk in progress, rerun, history byte-identical |
+| A neighbour who does not yield | `a_neighbour_who_does_not_yield_is_never_moved_to_make_room` (the point is passed over); through the stride's own yield rule, `a_seated_neighbour_is_never_moved_to_make_room` (anchored) and `a_neighbour_walking_with_a_higher_rank_is_never_moved_to_make_room` (`ARC-333` rank) |
+| Nobody moves twice | `nobody_moves_twice_in_one_give_way`: two people in the corridor; the second's nearest make-room point needs the first, already moved, as a neighbour, and is passed over. The already-moved check covers any moved person, a neighbour shared by two chains included; in these scenes the case that arises is the first person |
+| The cap of eight | `a_give_way_that_would_move_more_than_eight_people_is_refused` (three hemmed-in people would move nine) |
+| Mutations | seven, each turning at least one test red (§7) |
 | Market Town all-`motivated` | seeds 1 / 7 / 42, 30 days: 0 late (main: 0 / 1 / 0); and with #729 merged locally (§7) |
 | Version | bodies 12; pins in `rapier_pin.rs`, `tools/cli/tests/inspect.rs`, `social_composition.rs` |
 | Saves | every save of a world composing bodies stops loading (version bump), as with v11 |
@@ -157,10 +160,14 @@ For each world whose summary moves, the PR states which lines moved and why.
   | `motivated` | 0 / 1 / 0 → 0 / 0 / 0 | 2515 → 2528, 2624 → 2605, 2544 → 2557 |
   | `rule` | 0 → 0 | 3364 → 3309, 3247 → 3244, 3142 → 3109 |
 
-- Mutations (bodies tests):
+- Mutations, each run with `cargo test -p mineworld-bodies` (red-team round 1 added A, B and D, and their tests):
 
-  | Mutation | Tests that turn red |
-  | --- | --- |
-  | Chain removed | the regression test, `two`, `three` |
-  | Neighbour predicate skipped | the regression test, `two`, `three`, `full` |
-  | Bound lifted | `three` |
+  | Mutation | What it changes | Tests that turn red |
+  | --- | --- | --- |
+  | chain removed | `give_way` returns `None` where `make_room` would be asked | regression, `two`, `three` |
+  | neighbour's step-aside skipped | a neighbour "steps" to where it stands (`Some(after[n])` instead of `spot`); it removes the step-aside requirement, not the yield or already-moved checks (those are B and A) | regression, `two`, `three`, `full` |
+  | bound lifted | `MAKE_ROOM_MAX` = `usize::MAX` | `three` |
+  | A: moved filter dropped | a person already moved may be a neighbour | `nobody_moves_twice_in_one_give_way` |
+  | B: yield filter dropped | a neighbour who does not yield may be moved | `a_neighbour_who_does_not_yield_is_never_moved_to_make_room`, `a_seated_neighbour_is_never_moved_to_make_room`, `a_neighbour_walking_with_a_higher_rank_is_never_moved_to_make_room` |
+  | C: neighbour placed against `positions`, not `after` | ignores the person already placed at the point | regression and all six scene tests |
+  | D: chain cap check removed | `moved + steps > GIVE_WAY_PEOPLE` never refuses | `a_give_way_that_would_move_more_than_eight_people_is_refused` |
