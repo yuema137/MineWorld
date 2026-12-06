@@ -971,7 +971,7 @@ open.
 | **AS28-9 Physical ≤ logical** | At every pass point, `MemoryHome.dump()` length ≤ Σ seat-view dump lengths, and every seat view ≤ its bound. With `keep-all` everywhere, the bound holds and physical ≤ N × bound. |
 | **AS28-10 Cassettes** | P6b's recorded cassettes (recorded with v2, or with `sharing: none`) replay under `home` with zero `CassetteMiss` and identical decision logs. |
 | **AS28-11 Export / import** | `export` then `import` of every seat into a fresh home gives a home dump equal to the original's. |
-| **AS28-12 Efficiency targets** | On social-cafe, seed 7, 30 days, before retention, the home's world-day bytes in the schema-4 positional encoding (QS28-5, ruled) are ≤ 0.30 × the per-seat stores'; the canonical-objects layout is not built. Steady state at 300 days (nightly): physical ≤ 0.70 × Σ logical. |
+| **AS28-12 Efficiency targets** | On social-cafe, seed 7, 30 days, before retention, the home's world-day bytes in the schema-4 positional encoding (QS28-5, ruled) are ≤ 0.30 × the per-seat stores'; the canonical-objects layout is not built. ~~Steady state at 300 days (nightly): physical ≤ 0.70 × Σ logical.~~ **Amended 2026-12-06 (operator), see §15.1:** the second sentence is replaced by AS28-12′ (a)–(d). The struck text assumed the detail-kept regime and cannot hold under the default `consolidate` (§15.1.1). |
 | **AS28-13 No truth, no kernel** | Source scan: no import of `persistence`, no save path and no `sqlite3.connect` outside `memory.home` in `memory/` or `forgetting/`. Diff scan: no change under `kernel/`, `contracts/`, `server/` or `server/PROTOCOL.md` in S28-a … S28-g. |
 | **AS28-14 Scopes write nothing** | Scope modules receive no connection, path, clock or gateway (signature scan). Only the home executes SQL writes (grep for `INSERT` / `DELETE` outside `memory.home` and the person scope's ingest). |
 | **AS28-15 Degradation** | Removing `place` from a stack, uninstalling its package (`UnknownScope` named with the installed ids), and reinstalling it all behave as §5.7 states. A rebuilt index is identical to an uninterrupted one. The world's save and `mineworld replay` are unaffected throughout. |
@@ -980,13 +980,18 @@ open.
 | **AS28-18 Continuity C-1 … C-8** | Each criterion of §9.2 as its own test, on social-cafe, 30 days (CI) and 300 days (nightly). |
 | **AS28-19 Configuration errors** | Each named error of §5.5 is raised by a fixture with its exact type and fields, and never echoes a parameter's value. |
 
-### 15.1 PROPOSED AMENDMENT to AS28-12's second sentence — NOT FROZEN, NOT APPROVED (drafted 2026-12-06)
+### 15.1 AMENDMENT to AS28-12's second sentence — APPROVED 2026-12-06 (drafted 2026-12-06)
 
-> **Status.** This is a proposal only. AS28-12 is a frozen acceptance criterion, and this amendment needs the
-> operator's ruling. The coordinator presents it with the red team's assessment
-> (`/Users/yuema137/mineworld-worktrees/_reviews/s7-steady-state-20261206.md`, which concurs with Option A on the
-> conditions written in below). Until the ruling, AS28-12 stands as written above and S-7 (`pr-s28g-scale-gates.md`)
-> keeps failing. Neither the harness nor the bound has been changed.
+> **Ruling.** Operator, 2026-12-06 (evening), relayed by the primary coordinator, on the list item "#725, the AS28-12
+> amendment: (a) shared-part byte ratio ≤ 0.70 labelled measured plus margin, (b) per-seat private plateau ≤ 1.5x
+> from day 100 to day 300, (c) a day pass for every day with absorbed facts; whole-home ratio and ρ reported, not
+> gated; the per-PR 70-day probe": **"我觉得这些可以都按建议"** ("I think these can all go as recommended").
+>
+> **Status.** This is a dated amendment to the frozen AS28-12. Its original second sentence stays visible, struck,
+> in §15. The reason: 0.70 assumed the detail-kept regime and cannot hold under the default `consolidate`
+> (§15.1.1). The red team concurred with Option A on the conditions written in below
+> (`/Users/yuema137/mineworld-worktrees/_reviews/s7-steady-state-20261206.md`). The harness change that implements
+> AS28-12′ is a separate code PR. Until that PR merges, S-7 keeps checking the old sentence and fails.
 
 #### 15.1.1 The measured facts
 
