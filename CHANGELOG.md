@@ -25,6 +25,11 @@ First pre-alpha. Packaged clients for macOS, Windows and Linux are not yet publi
 - The rule controller's needs policy gains `wake_spread_minutes` (default 0): people wake across the morning
   instead of all at the night's end. Market Town sets 180 minutes, so its residents wake between 06:00 and
   09:00, as the American Time Use Survey shows people do.
+- Provisions: a `governance` pack lets a world declare rules its residents vote into force or out of it
+  (`configure/governance.yaml`), and a pack's Interaction List section may say what changes while one is in
+  force (`while: <provision>`); `employment` answers it, so a vote can turn lateness fines on. Rule and motivated
+  seats vote by a stance written as data (`ARC-380`). A save of a world that enables `employment` made by an
+  earlier build needs that build (employment's version is now 3).
 
 ### Changed
 

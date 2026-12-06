@@ -1437,6 +1437,34 @@ Unknown keys refused; each bound refused at its line, naming the key. It seeds `
 SystemInternal, and economy discloses a `currency` record (the four fields and every kind's reference value)
 about each living Person observer, so a client formats amounts from the world and never from a constant.
 
+**`configure/governance.yaml`** (`ARC-380`; *added 2026-12-06*, PR GOV-a) is the `governance` pack's
+configuration: the world's **Provisions** and the ballots the author schedules on them.
+
+```text
+provisions:                        # 1 … 64, by id: lowercase letters, digits and inner '-', ≤ 64 bytes
+  lateness-fines:
+    title: Fines for lateness      # optional, 1 … 80 bytes; display only, no System reads it
+    in_force: false                # optional, false: whether it is in force at genesis
+    electorate: { tag: resident }  # optional: the Persons carrying the tag; omitted = every Person
+    proposers: { tag: resident }   # optional: who may `propose`; omitted = the electorate
+    quorum: 3                      # votes cast a ballot needs to count, 1 … 10 000
+    pass_permille: 501             # passed when yes × 1 000 ≥ pass_permille × (yes + no), 1 … 1 000
+    voting_minutes: 720            # how long a ballot is open, 15 … 43 200
+ballots:                           # optional, at most 64
+  - { provision: lateness-fines, change: enact, day: 0, at: "18:00" }   # world day (0 = the first), HH:MM
+```
+
+Refused at load, naming the file, with the line and column the decoder stands at: an unknown key; a bound
+exceeded; a ballot on a provision `provisions` does not declare; a ballot whose change does not apply to its
+provision at that point of the schedule, read as though every earlier ballot on it passed (`enact` of one in
+force, `repeal` of one not in force); two ballots on one provision whose voting windows overlap. Refused at
+genesis, by the domain-neutral `InvalidGenesisContent` (`ARC-370`, code `ballot-not-after-genesis`, naming the
+entry): a scheduled ballot that does not open after the world begins. It seeds `governance-configured`,
+SystemInternal. At run time a scheduled ballot whose provision already has an open ballot (one a Person
+proposed), or whose change no longer applies because an earlier ballot failed, is passed over: it opens nothing.
+The pack's actions, facts, records and aggregation are `ARC-380`'s; every field is in the generated
+[`docs/reference/configure.md`](reference/configure.md).
+
 **`configure/notices.yaml`** (`ARC-115`) is the `notices` pack's configuration: the world's public-notice
 **topics**, 1 … 32, each a dotted slug such as `prices.ingredients`. Each topic names its body kind
 (`prices` or `text`), its publishers (1 … 16 person keys), how long a notice on it may stay valid
@@ -2062,6 +2090,7 @@ declarations into [`docs/reference/interaction-list.md`](reference/interaction-l
 | **consequence** | For one fact type and role selectors: its audience (narrowed within the owner's bounds), its biographical flag, and the pack's knobs. |
 | **reference list** | A section compiled into a pack: always `default` (today's behaviour), and any named list the pack ships. |
 | **region** | A place whose section entries override the world's for that place. |
+| **condition** | An opaque id a parameter entry is written under with `while:`; the section's owner says which of its facts make it hold (`ARC-380`). |
 
 **The list and rules-in-use** (`ARC-379`). The list is the operational part of an Institution's rules-in-use
 ([`CORE_CONCEPTS.md`](CORE_CONCEPTS.md) §9.3) for the installed actions:
@@ -2070,8 +2099,8 @@ declarations into [`docs/reference/interaction-list.md`](reference/interaction-l
 - An entity class is a tag, fixed during play. Holding an Office is a Relation that may change.
 - A **rule** here is a permission (`permit` or `forbid`). An obligation is a **Commitment** (CORE_CONCEPTS §9.2),
   never a rule.
-- A list's conditions are places and regions only. An entry that applies while a **Provision** is in force is not
-  part of this grammar until a decision record adds it.
+- A list's conditions are places and regions, and — on parameter entries only — a **condition** an owner answers
+  (`while:`, below; `ARC-380`), such as a **Provision** being in force.
 
 **Classes** (`ARC-64`). `configure/classes.yaml`, listed as `classes` in `configure:`:
 
@@ -2109,6 +2138,43 @@ Then the entry naming most roles wins (an implicit class counts as named). Then,
 specificity, `forbid` wins. Two parameter or consequence entries of equal specificity that overlap and
 disagree on a field are **refused at load**, naming both.
 
+**Conditional parameter entries, `while:`** (`ARC-380`; *added 2026-12-06*, PR GOV-a). One optional key, on
+parameter entries of the world's section only:
+
+```yaml
+parameters:
+  - { deduction_enabled: false }
+  - { while: lateness-fines, deduction_enabled: true, per_late_minute: 5, cap_per_shift: 300 }
+```
+
+- *Meaning.* The entry applies only while its **condition** holds. A condition is an opaque id (lowercase
+  letters, digits and inner `-`, at most 64 bytes). The section's **owner** says which of its own facts make it
+  hold and passes the set that holds to the lookup; the SDK never learns what a condition stands for.
+- *Opt-in.* An owner declares that it answers conditions (`InteractionSection::CONDITIONS`). `while` in the
+  section of an owner that does not is refused at its line and column; so is `while` in a rule, a consequence or
+  a region, of any owner.
+- *Precedence: specificity first, then condition.* Levels and specificity decide as above. Only between entries
+  of **equal specificity** does a conditional entry whose condition holds win over an unconditional one; an entry
+  naming more roles still wins over a held conditional entry naming fewer. So `{ actor: exempt,
+  deduction_enabled: false }` keeps the class exempt while the condition holds, and `{ while: lateness-fines,
+  actor: exempt, … }` reaches it. A conditional entry whose condition does not hold is ignored. A higher level's
+  unconditional entry with the same selectors takes back the fields it sets from a lower level's conditional
+  entry (a region still overrides the world at its place).
+- *Ambiguity.* Two conditional entries of equal specificity that overlap and disagree on a field are refused at
+  load (`AmbiguousEntries`), whatever their conditions: the loader cannot prove that two conditions never hold
+  together.
+- *Bounds and lookup.* Values are decoded against the owner's bounds at load, so a condition can only switch on
+  values the author wrote and the owner accepted. The resolution is still the one genesis fact; its conditional
+  entries are a list of their own, absent from the encoding when empty, so a section without `while` encodes as
+  before. The lookup takes the set of conditions that hold; with an empty set it answers exactly what it answers
+  without conditions.
+- *Owner duties.* An owner that opts in requires the system its conditions come from whenever its section names
+  a `while:` (refused by name otherwise), and refuses at genesis an id that system does not declare
+  (`InvalidGenesisContent`, `ARC-370`), so a typo never makes an entry silently inert. `employment` is the first
+  owner: its conditions are `governance`'s Provisions (`configure/governance.yaml`, §4.1), answered with its own
+  `provision-applied` and `provision-lifted`; the parameters in force at the instant of `late-for-shift` decide
+  what that lateness costs.
+
 **A rule decided in a reaction.** A pack may declare a rule name for a yes/no decision it makes while
 reducing another pack's fact rather than while validating an action — `relationships`' `acquaint`, asked
 per directed pair before an acquaintance forms — and a rule about it is written, resolved and refused
@@ -2143,7 +2209,9 @@ like any other, but it names no action a client can send (`ARC-63` note of 2026-
   parameter outside its bound or unknown; a parameter field set under a role its owner does not let
   scope it, or in a region when its owner does not let a place scope it; an audience wider than the
   owner's default or narrower than its narrowest; `biography` on a fact whose owner does not allow it;
-  a region rule for an action that is not regional; an `extends` naming no reference list, or a cyclic
+  a region rule for an action that is not regional; `while` in a rule, a consequence or a region, in the
+  section of an owner that answers no condition, or naming an id outside the condition grammar (`ARC-380`);
+  an `extends` naming no reference list, or a cyclic
   or over-long chain;
 - with the list and the index of each entry, once the classes are read: a selector naming a class that
   is neither defined nor implicit (`ClassUndefined`); two ambiguous entries (`AmbiguousEntries`);
