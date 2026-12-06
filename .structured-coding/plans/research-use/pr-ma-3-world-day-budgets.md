@@ -1,9 +1,11 @@
 # PR MA-3: world-day budgets, and a headless run that waits for its language-model seats
 
-**Review:** red team `_reviews/685-20261206.md`, FREEZE-AFTER-FIXES. H1, H2, M1, M2 and M3 are fixed in this revision
-(§§4.3, 4.4, 4.7, header, A-3/A-4/A-4b, §9).
-**Lifecycle:** `DRAFT` (2026-12-06). Not frozen and not approved. No code until the operator approves a
-`DESIGN FROZEN` header and the execution contract (§10).
+**Review:** red team `_reviews/685-20261206.md`: r1 FREEZE-AFTER-FIXES; H1, H2, M1, M2 and M3 fixed in r2 (§§4.3, 4.4, 4.7,
+header, A-3/A-4/A-4b, §9); r2 re-check: MA-3a freezable, MA-3b freezable, no residual blockers.
+**Lifecycle:** `DESIGN FROZEN 2026-12-06` (operator approved in the primary session, "三件事都按照你的建议": every question of
+§9.1 and §9.2 answered as recommended, including the reversal of QS24-12 under `--cognition`). Scope, invariants and
+acceptance are frozen; the execution contract (§10), progress, evidence and bounded discoveries stay writable. MA-3a is
+implemented first, in a fresh session; MA-3b follows in its own fresh session.
 **Parent:** [`memory-architecture.md`](memory-architecture.md) §8, stage MA-3, first memory step by the operator's ruling of
 2026-12-06 (that document's §9.1; PR #680). Gap G-11: headless full-speed runs starve LM seats into the fallback.
 **Audit base:** `origin/main @ bcd6db2a0`. Worktree `/Users/yuema137/mineworld-worktrees/plan-ma-3`, branch
@@ -425,6 +427,9 @@ No live model, no hosted API and no 300-day run in CI or locally (R-LOAD-1). Cou
 each checkpoint.
 
 ## 9. Open questions
+
+**Ruled 2026-12-06 (operator, primary session):** every question of §9.1 (Q-MA3a-1 to Q-MA3a-4) and §9.2 (Q-MA3b-1 to
+Q-MA3b-10) is answered as recommended.
 
 The two lists are separate so that MA-3a can freeze first (red team: MA-3a sound as written).
 
