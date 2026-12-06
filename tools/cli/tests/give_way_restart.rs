@@ -1,215 +1,258 @@
-//! F-Ni-4 (`ARC-330` F-Ni-4 note) through the real binary: Market Town with every seat on `motivated`,
-//! seed 7, where on day 16 at 05:00 Alice's way out of the apartments is blocked by a sleeper hemmed
-//! in by sleepers. R2's make-room step lets the sleeper give way, so Alice's walk out reaches the café
-//! before her 05:30 shift; and the world is the same after a SIGKILL and a restart while walks are in
-//! progress.
+//! F-Ni-4 (`ARC-330` F-Ni-4 note) through the real binary, on a fixture with no controller history:
+//! `tests/worlds/give-way-apartments`, Market Town's apartments with its twelve residents where they
+//! lay at 05:00 on day 16 (seed 7, all seats `motivated`). Only Alice is a seat, with a routine that
+//! takes her to the street from the first consult; the other eleven never act.
 //!
 //! ```text
-//! control    run … --days 16 --save A                 Alice enters the café between 05:00 and 05:30 on
-//!                                                     day 16, and that morning two people give way at
-//!                                                     one instant, the sleeper and a neighbour making
-//!                                                     room (before the fix every stride of hers was
-//!                                                     stopped short, and she entered at 06:26)
-//! killed     run … --days 16 --save K   SIGKILL once the save's head reaches the control's revision of
-//!                                       day 16 05:00, when Alice sets out (walks are in progress there)
-//!            run … --days 16 --save K   a new process: resumed at the head on disk, its history = A's
+//! the scene    found by its facts, not by the clock: at one instant, one walker's stride makes two or
+//!              more people give way, one of whom stood in the stride's corridor (the hemmed-in person)
+//!              and one of whom did not (a neighbour making room). No such instant fails the test as
+//!              INCONCLUSIVE: the scene this test exists for did not happen
+//! the walk     the walker's walk that contains it ends `arrived`, with no `stopped-short` in it
+//! restart      the committed prefix at the walker's stride just before that instant — what a crash
+//!              mid-walk leaves on disk — is run again by a new process, which resumes there and
+//!              finishes with a history byte-identical to the uninterrupted run's
 //! ```
 //!
-//! What would make this pass without proving anything (`ARC-23`): the victim was never killed (its
-//! status is a signal, it printed no summary, its head is short of the control's); nothing was in
-//! progress (walks started and not ended are counted at the kill head, and the kill is retried at a
-//! later revision of the same morning until it lands mid-walk); the event was never in the run (the
-//! control holds a give-way of two people at one instant that morning, and Alice's arrival in time). Nothing here reads a
-//! lateness count, so the test does not depend on the controllers' tuning.
+//! The crash is made by cutting the save at that revision rather than by a timed SIGKILL: this world
+//! runs a day in milliseconds, so no signal lands on a chosen revision, while a `ProcessCrash`-durable
+//! save after a SIGKILL holds exactly a committed prefix (`ARC-25`; `run_restart.rs` and
+//! `bodies_yard_restart.rs` kill real processes). Nothing here reads a controller's tuning: the only
+//! decision is the routine's walk out.
 
 mod headless;
 
+use std::collections::BTreeMap;
 use std::path::Path;
-use std::process::{Command, Stdio};
 
-use headless::{BINARY, Tables, fresh, mineworld, stderr, stdout};
-use mineworld_contracts::EventEnvelope;
+use headless::{Tables, fresh, mineworld, stderr, stdout};
+use mineworld_bodies::GaveWay;
+use mineworld_contracts::{Event, EventEnvelope};
+use mineworld_movement::{Ended, WalkEnded, WalkStarted};
 use mineworld_persistence::format;
-use mineworld_test_support::process;
+use mineworld_presence::Arrived;
 
-const TOWN: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../worlds/market-town");
-const MOTIVATED: &str = concat!(
+const WORLD: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../../cognition/motivated/examples/social-cafe-all-motivated.yaml"
+    "/tests/worlds/give-way-apartments"
 );
-const SEED: &str = "7";
-/// Day 16, 05:00 and 05:30, in world seconds (day 1 begins at 00:00 = second 0).
-const DAY_16_0500: i64 = 15 * 86_400 + 5 * 3_600;
-const DAY_16_0530: i64 = DAY_16_0500 + 30 * 60;
-const DAYS: &str = "16";
-
-fn arguments(save: &Path) -> Vec<String> {
-    [
-        "run",
-        TOWN,
-        "--headless",
-        "--seed",
-        SEED,
-        "--days",
-        DAYS,
-        "--decisions",
-        MOTIVATED,
-        "--save",
-        save.to_str().expect("a path"),
-    ]
-    .map(str::to_owned)
-    .to_vec()
-}
 
 fn run(save: &Path) -> String {
-    let arguments = arguments(save);
-    let output = mineworld(&arguments.iter().map(String::as_str).collect::<Vec<_>>());
+    let save = save.to_str().expect("a path");
+    let output = mineworld(&[
+        "run",
+        WORLD,
+        "--headless",
+        "--seed",
+        "7",
+        "--days",
+        "1",
+        "--save",
+        save,
+    ]);
     assert!(output.status.success(), "run failed: {}", stderr(&output));
     stdout(&output)
 }
 
-/// The newest revision in a save being written, live or sealed; 0 before the file exists.
-fn head_on_disk(save: &Path) -> u64 {
-    let file = mineworld_persistence::SqliteBackend::file(save);
-    let Ok(connection) =
-        rusqlite::Connection::open_with_flags(&file, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
-    else {
-        return 0;
+/// A fact's payload as its owner's type.
+fn payload<T: Event + serde::de::DeserializeOwned>(fact: &EventEnvelope) -> Option<T> {
+    (*fact.event_type() == T::EVENT_TYPE).then(|| {
+        let bytes = fact.payload().payload_for::<T>().expect("the owner's fact");
+        serde_json::from_slice(bytes).expect("it decodes")
+    })
+}
+
+type Xy = (i64, i64);
+
+/// Squared distance from `p` to the segment `a`–`b` (test arithmetic: whole millimetres are exact in
+/// f64).
+fn to_segment2(p: Xy, a: Xy, b: Xy) -> i64 {
+    let f = |v: i64| v as f64;
+    let (dx, dy) = (f(b.0 - a.0), f(b.1 - a.1));
+    let length2 = dx * dx + dy * dy;
+    let t = if length2 == 0.0 {
+        0.0
+    } else {
+        ((f(p.0 - a.0) * dx + f(p.1 - a.1) * dy) / length2).clamp(0.0, 1.0)
     };
-    connection
-        .query_row(
-            "SELECT MAX(r) FROM (SELECT MAX(revision) AS r FROM journal \
-             UNION ALL SELECT MAX(last_revision) FROM sealed)",
-            [],
-            |row| row.get::<_, Option<i64>>(0),
-        )
-        .ok()
-        .flatten()
-        .map_or(0, i64::unsigned_abs)
+    let (ex, ey) = (f(p.0) - (f(a.0) + t * dx), f(p.1) - (f(a.1) + t * dy));
+    (ex * ex + ey * ey) as i64
 }
 
-/// Starts the run and SIGKILLs it once its save's head has reached `revision`.
-fn killed_at(save: &Path, revision: u64) {
-    let mut child = Command::new(BINARY)
-        .args(arguments(save))
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .expect("the binary starts");
-    while head_on_disk(save) < revision {
-        assert!(
-            child.try_wait().expect("waits").is_none(),
-            "the victim finished before revision {revision}"
-        );
-        std::thread::sleep(std::time::Duration::from_micros(200));
+/// Two radii and a gap: how far a person keeps from a stride's corridor.
+const APART: i64 = 2 * 250 + 10;
+
+/// The chained give-way, found by its facts: its instant, the walker, the hemmed-in person and the
+/// neighbours who made room, and the index of the walker's last fact before that instant.
+struct Scene {
+    at: i64,
+    walker: u64,
+    hemmed_in: Vec<u64>,
+    neighbours: Vec<u64>,
+}
+
+fn chained_give_way(facts: &[EventEnvelope]) -> Option<Scene> {
+    let mut position: BTreeMap<u64, Xy> = BTreeMap::new();
+    let mut index = 0;
+    while index < facts.len() {
+        let at = facts[index].at().seconds();
+        let end = facts[index..]
+            .iter()
+            .position(|fact| fact.at().seconds() != at)
+            .map_or(facts.len(), |n| index + n);
+        let instant = &facts[index..end];
+        let before = position.clone();
+        let mut moved: BTreeMap<u64, Xy> = BTreeMap::new();
+        for fact in instant {
+            if let Some(arrived) = payload::<Arrived>(fact)
+                && let Some(local) = arrived.location().local()
+            {
+                let at = (i64::from(local.x().value()), i64::from(local.y().value()));
+                moved.insert(arrived.person().entity_id().raw(), at);
+            }
+        }
+        let mut gave: BTreeMap<u64, Vec<u64>> = BTreeMap::new();
+        for fact in instant {
+            if let Some(gave_way) = payload::<GaveWay>(fact) {
+                gave.entry(gave_way.walker().entity_id().raw())
+                    .or_default()
+                    .push(gave_way.person().entity_id().raw());
+            }
+        }
+        for (walker, movers) in &gave {
+            let (Some(from), Some(to)) = (before.get(walker), moved.get(walker)) else {
+                continue;
+            };
+            if movers.len() < 2 {
+                continue;
+            }
+            let (hemmed_in, neighbours): (Vec<u64>, Vec<u64>) = movers.iter().partition(|mover| {
+                before
+                    .get(mover)
+                    .is_some_and(|stood| to_segment2(*stood, *from, *to) < APART * APART)
+            });
+            if !hemmed_in.is_empty() && !neighbours.is_empty() {
+                return Some(Scene {
+                    at,
+                    walker: *walker,
+                    hemmed_in,
+                    neighbours,
+                });
+            }
+        }
+        position.extend(moved);
+        index = end;
     }
-    let killed = process::kill(&mut child);
-    assert!(
-        killed.killed(),
-        "killed by SIGKILL, not finished: {killed:?}"
-    );
+    None
 }
 
-/// The first revision of `tables` whose input is at or after world second `at`.
-fn revision_at(tables: &Tables, at: i64) -> u64 {
-    tables
-        .journal
-        .iter()
-        .find(|(_, bytes)| {
-            let entry: mineworld_persistence::JournalEntry =
-                format::decode(bytes, "journal entry").expect("a journal entry");
-            entry.input.at().seconds() >= at
-        })
-        .map(|(revision, _)| *revision)
-        .expect("the run reaches that instant")
-}
-
-/// Walks started and not yet ended in a save's history.
-fn walks_in_progress(tables: &Tables) -> i64 {
+fn facts_of(tables: &Tables) -> Vec<(u64, EventEnvelope)> {
     tables
         .facts
         .iter()
-        .map(|(_, bytes)| {
-            let fact: EventEnvelope = format::decode(bytes, "fact").expect("a fact");
-            match fact.event_type().as_str() {
-                "walk-started" => 1,
-                "walk-ended" => -1,
-                _ => 0,
-            }
-        })
-        .sum()
+        .map(|(id, bytes)| (*id, format::decode(bytes, "fact").expect("a fact")))
+        .collect()
 }
 
 #[test]
-fn a_hemmed_in_sleeper_gives_way_and_the_world_survives_a_restart_mid_walk() {
-    let a = fresh("give-way-restart-a");
+fn a_hemmed_in_person_gives_way_and_the_world_survives_a_crash_mid_walk() {
+    let a = fresh("give-way-apartments-a");
     run(&a);
     let control = Tables::read(&a);
-    let facts: Vec<EventEnvelope> = control
-        .facts
-        .iter()
-        .map(|(_, bytes)| format::decode(bytes, "fact").expect("a fact"))
-        .collect();
-    let (alice, cafe) = (10, 2);
-    let entered = facts
-        .iter()
-        .find(|fact| {
-            fact.event_type().as_str() == "person-entered-place"
-                && fact.subjects().iter().any(|who| who.raw() == alice)
-                && fact
-                    .place()
-                    .is_some_and(|place| place.entity_id().raw() == cafe)
-                && (DAY_16_0500..=DAY_16_0530).contains(&fact.at().seconds())
-        })
-        .map(|fact| fact.at().seconds());
-    assert!(
-        entered.is_some(),
-        "Alice enters the café between 05:00 and 05:30 on day 16 (F-Ni-4)"
+    let facts = facts_of(&control);
+    let envelopes: Vec<EventEnvelope> = facts.iter().map(|(_, fact)| fact.clone()).collect();
+    let scene = chained_give_way(&envelopes).unwrap_or_else(|| {
+        panic!(
+            "INCONCLUSIVE: no chained give-way (a hemmed-in person and a neighbour moving at one \
+             instant for one walker's stride) happened, so this test proved nothing"
+        )
+    });
+    println!(
+        "chained give-way at second {} for {}: hemmed in {:?}, neighbours {:?}",
+        scene.at, scene.walker, scene.hemmed_in, scene.neighbours
     );
-    let made_room = facts
-        .iter()
-        .filter(|fact| {
-            fact.event_type().as_str() == "gave-way"
-                && (DAY_16_0500..=DAY_16_0530).contains(&fact.at().seconds())
-        })
-        .fold(
-            std::collections::BTreeMap::<i64, usize>::new(),
-            |mut at, fact| {
-                *at.entry(fact.at().seconds()).or_default() += 1;
-                at
-            },
-        );
-    assert!(
-        made_room.values().any(|people| *people >= 2),
-        "two people gave way at one instant that morning: {made_room:?}"
-    );
-    println!("Alice entered the café at {entered:?}; gave-way per instant: {made_room:?}");
-    let head = control.journal.len();
 
-    // Day 16, 05:00, then every 30 s for ten minutes: the first kill that lands with a walk in
-    // progress is the restart.
-    let mut tries = (0..20).map(|step| revision_at(&control, DAY_16_0500 + 30 * step));
-    let k = loop {
-        let target = tries
-            .next()
-            .expect("a kill landed mid-walk within ten minutes");
-        let save = fresh(&format!("give-way-restart-killed-{target}"));
-        killed_at(&save, target);
-        let at_kill = Tables::read(&save);
-        assert!(
-            at_kill.journal.len() < head,
-            "killed short of the end ({} of {head})",
-            at_kill.journal.len()
-        );
-        let walking = walks_in_progress(&at_kill);
-        println!(
-            "aimed at revision {target}; killed at {} with {walking} walks in progress",
-            at_kill.journal.len()
-        );
-        if walking > 0 {
-            break save;
-        }
-    };
+    // The walk containing it: from the walker's last walk-started before it to the next walk-ended.
+    let is_walker =
+        |fact: &EventEnvelope| fact.subjects().iter().any(|who| who.raw() == scene.walker);
+    let started = facts
+        .iter()
+        .rposition(|(_, fact)| {
+            fact.at().seconds() <= scene.at
+                && is_walker(fact)
+                && payload::<WalkStarted>(fact).is_some()
+        })
+        .expect("the walk started");
+    let ended = facts
+        .iter()
+        .skip(started)
+        .find_map(|(_, fact)| payload::<WalkEnded>(fact).filter(|_| is_walker(fact)))
+        .expect("the walk ended");
+    assert_eq!(ended.outcome(), Ended::Arrived, "the walk out arrives");
+    let stopped = facts
+        .iter()
+        .skip(started)
+        .take_while(|(_, fact)| payload::<WalkEnded>(fact).is_none() || !is_walker(fact))
+        .filter(|(_, fact)| is_walker(fact) && fact.event_type().as_str() == "stopped-short")
+        .count();
+    assert_eq!(stopped, 0, "no stride of the walk was stopped short");
+
+    // The crash: the committed prefix up to the walker's last stride before the chained give-way.
+    let last_stride = facts
+        .iter()
+        .take_while(|(_, fact)| fact.at().seconds() < scene.at)
+        .filter(|(_, fact)| is_walker(fact) && payload::<Arrived>(fact).is_some())
+        .map(|(id, _)| *id)
+        .last()
+        .expect("a stride before the chained give-way");
+    let k = fresh("give-way-apartments-crashed");
+    std::fs::create_dir_all(&*k).expect("the copy's directory");
+    for entry in std::fs::read_dir(&*a).expect("the control's save") {
+        let entry = entry.expect("an entry");
+        std::fs::copy(entry.path(), k.join(entry.file_name())).expect("copied");
+    }
+    let file = mineworld_persistence::SqliteBackend::file(&k);
+    let connection = rusqlite::Connection::open(&file).expect("the copy opens");
+    let revision: i64 = connection
+        .query_row(
+            "SELECT revision FROM facts WHERE event_id = ?1",
+            [i64::try_from(last_stride).expect("fits")],
+            |row| row.get(0),
+        )
+        .expect("the stride's revision");
+    let sealed_after: i64 = connection
+        .query_row(
+            "SELECT COUNT(*) FROM sealed WHERE last_revision > ?1",
+            [revision],
+            |row| row.get(0),
+        )
+        .expect("counted");
+    assert_eq!(sealed_after, 0, "the cut lies in the live tail");
+    for table in ["facts", "snapshots", "journal"] {
+        connection
+            .execute(
+                &format!("DELETE FROM {table} WHERE revision > ?1"),
+                [revision],
+            )
+            .expect("cut");
+    }
+    drop(connection);
+    let cut = Tables::read(&k);
+    assert!(
+        cut.journal.len() < control.journal.len(),
+        "the cut is short of the end"
+    );
+    let walking: i64 = facts_of(&cut)
+        .iter()
+        .filter(|(_, fact)| is_walker(fact))
+        .map(|(_, fact)| match fact.event_type().as_str() {
+            "walk-started" => 1,
+            "walk-ended" => -1,
+            _ => 0,
+        })
+        .sum();
+    assert_eq!(walking, 1, "the walker is mid-walk at the cut");
+
     let survivor = run(&k);
     assert!(
         survivor
@@ -218,5 +261,9 @@ fn a_hemmed_in_sleeper_gives_way_and_the_world_survives_a_restart_mid_walk() {
             .is_some_and(|header| header.contains("resumed")),
         "a resume: {survivor}"
     );
-    Tables::read(&k).assert_same_history(&control, "killed mid-walk and run again");
+    println!(
+        "cut at revision {revision}; {}",
+        survivor.lines().next().unwrap_or("")
+    );
+    Tables::read(&k).assert_same_history(&control, "crashed mid-walk and run again");
 }
