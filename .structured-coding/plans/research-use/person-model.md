@@ -38,7 +38,7 @@ seeded, reproduced and observed. Whether it is realistic is the researcher's job
 **(a) Motivation today.** `motivated` (`cognition/motivated/src/considerations.rs`) is a stateless utility scorer:
 each offered option's score is a product of per-mille considerations with a compensation factor, then a seeded draw
 in the top band. The considerations are: the ATUS hour curves (`Sociable`, `Rested`/`Restless`, `HungryHour`,
-`WorkHour`, `ShopHour`, `LeisureHour`); `Lonely` (hours since last contact); `Liking`, `Regard` (relationships);
+`WorkHour`, `ShopHour`, `LeisureHour`); `Lonely` (hours since last contact); `Familiarity` (named `Liking` before 2026-12-06, #686), `Regard` (relationships);
 `Late`, `Departure`, `Unhurried` (agenda); `Dry` (weather); `Settled`; `Strictness` (a manager's penalty);
 `Hungry`, `Sated`, `Tired`, `Wakeful`, `Pressure` (needs, two-process sleep); and `Attribute(i)` (an authored table
 from one's own disclosed attribute value to a weight on one option). There is no goal, no desire that persists, and
