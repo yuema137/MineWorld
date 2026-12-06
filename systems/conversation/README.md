@@ -4,9 +4,11 @@
 
 ```text
 owns        ConversationHistory   who spoke to this person, when, and about what
+runs        conversation          a Process: one conversation, from its first line to its silence
 provides    talk                  one person speaks to another, in reach of being heard
 emits       conversation-started  the first exchange after a silence
             spoke                 every exchange
+            conversation-ended    the silence after the last exchange: first and last line, how many
 subscribes  spoke                 so the history above is a projection of the event log
 depends on  presence              because space is that pack's state, not this one's
 ```
@@ -40,7 +42,7 @@ dependency: a world with conversation and no presence is refused when it is comp
 missing, rather than failing later as a `talk` that cannot find anybody.
 
 ```sh
-cargo test -p mineworld-conversation        # the two packs in one world, and AC-2
+cargo test -p mineworld-conversation        # the two packs in one world, AC-2, and a conversation's end
 cargo doc -p mineworld-conversation --open  # the crate docs are the reference
 ```
 
@@ -89,13 +91,19 @@ aging out never changes who is in a conversation.
 | --- | --- | --- |
 | `spoke` | place → participants | configurable (off) |
 | `conversation-started` | participants | configurable (off) |
+| `conversation-ended` | participants | configurable (off) |
+
+A conversation has an end. When the two have been silent for longer than `gap`, the pack records
+`conversation-ended { speaker, listener, first_line_at, last_line_at, lines }`, so a reader of history
+sees how long they talked without knowing the gap rule. It survives a save and restart mid-conversation.
+The rule is [`../../docs/MODULE_SPEC.md`](../../docs/MODULE_SPEC.md) §4.2.
 
 A forbidden `talk` is refused `PermissionDenied`, and the affordance shows it unavailable for that
 reason, before distance is judged. The knob `remember: off` means the listener's history keeps
 nothing of that line; the fact is still recorded, still perceived by its audience and still counted
 by `relationships`. Because a conversation continues only while one of the two remembers the
 other, repeated lines in one direction to a listener who keeps nothing each start a new
-conversation; a reply keeps it going. `remember` governs only this pack's in-world history, never a
+conversation (ending the one before); a reply keeps it going. `remember` governs only this pack's in-world history, never a
 mind's memory. Biography is decided per fact, not per reader: a servant's line switched off leaves
 the listener's biography too. The schema is [`../../docs/MODULE_SPEC.md`](../../docs/MODULE_SPEC.md)
 §4.2.

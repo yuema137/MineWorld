@@ -710,6 +710,10 @@ fn a_reply_continues_the_conversation_and_a_later_greeting_starts_another() {
     assert_eq!(event_types(&again), vec!["spoke"]);
 
     let later = WorldTime::from_seconds(NOW.seconds() + CONVERSATION_GAP.seconds() + 1);
+    // The silence passes the gap: the conversation's Process ends it before the next line is heard,
+    // as a run loop advances the clock before a request (`tests/conversation_process.rs` pins the end).
+    let silence = cafe.world.advance_to(later).expect("advances");
+    assert_eq!(event_types(silence.events()), vec!["conversation-ended"]);
     let (_, after_a_silence) = cafe.talk(cafe.alice, cafe.bob, "still here?", later);
     assert_eq!(
         event_types(&after_a_silence),

@@ -27,6 +27,7 @@
 //!                            target only, never by place or in a region (ARC-86)
 //! facts       spoke                  audience place → participants, biography configurable (off)
 //!              conversation-started   audience participants, biography configurable (off)
+//!              conversation-ended     audience participants, biography configurable (off)
 //! knob         remember      whether the listener's history keeps the line (on when unsaid)
 //! ```
 //!
@@ -44,7 +45,7 @@ use mineworld_sdk::interactions::{
 
 use crate::action::Talk;
 use crate::codec;
-use crate::event::{ConversationStarted, Spoke};
+use crate::event::{ConversationEnded, ConversationStarted, Spoke};
 use crate::system::ConversationSystem;
 
 mineworld_sdk::parameters! {
@@ -72,7 +73,7 @@ mineworld_sdk::parameters! {
 /// The roles a `talk` rule, a parameter entry and both facts may name.
 const ROLES: &[Role] = &[Role::Actor, Role::Target, Role::Place];
 
-/// Where a role is found in either fact's envelope: speaker and listener are its participants, in that
+/// Where a role is found in every fact's envelope: speaker and listener are its participants, in that
 /// order.
 const FACT_ROLES: &[(Role, Position)] = &[
     (Role::Actor, Position::Participant(0)),
@@ -101,6 +102,13 @@ impl InteractionSection for ConversationSystem {
         },
         FactDecl {
             fact: ConversationStarted::EVENT_TYPE,
+            roles: FACT_ROLES,
+            default_audience: Audience::Participants,
+            narrowest: Audience::Participants,
+            biography_configurable: true,
+        },
+        FactDecl {
+            fact: ConversationEnded::EVENT_TYPE,
             roles: FACT_ROLES,
             default_audience: Audience::Participants,
             narrowest: Audience::Participants,
@@ -156,7 +164,7 @@ mod tests {
     /// compiled default, or the names the section is stored under, is a version change.
     #[test]
     fn the_default_section_is_pinned_to_the_version() {
-        assert_eq!(ConversationSystem::VERSION.get(), 4);
+        assert_eq!(ConversationSystem::VERSION.get(), 5);
         let defaults = ConversationParameters::default();
         assert_eq!(defaults.forget_after_days, 0, "a line is kept for ever");
         assert_eq!(i64::from(defaults.gap), CONVERSATION_GAP.seconds());

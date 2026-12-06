@@ -8,8 +8,11 @@
 //! ```text
 //! owns        ConversationHistory   who spoke to this person, when, and about what
 //! provides    talk                  one person speaks to another, in reach of being heard
+//! runs        conversation          a Process from a pair's first line to their silence
 //! emits       conversation-started  the first exchange after a silence
 //!             spoke                 every exchange
+//!             conversation-ended    the silence after the last exchange, with the conversation's
+//!                                   first and last line instants and its number of lines
 //! subscribes  spoke                 which is how the history above is a projection of the log
 //! depends on  presence              because space is state that pack owns, not this one
 //! ```
@@ -52,12 +55,14 @@ pub mod component;
 pub mod error;
 pub mod event;
 pub mod interactions;
+pub mod process;
 pub mod system;
 pub mod utterance;
 
 pub use action::{INTERACTION_RANGE, Talk, talk_requirement, talk_requirement_within};
 pub use component::{ConversationHistory, Heard, REMEMBERED_AT_MOST};
 pub use error::ConversationError;
-pub use event::{ConversationStarted, Spoke};
+pub use event::{ConversationEnded, ConversationStarted, Spoke};
+pub use process::{Conversation, ConversationState};
 pub use system::{CONVERSATION_GAP, ConversationSystem};
 pub use utterance::{UTTERANCE_MAX_BYTES, Utterance};

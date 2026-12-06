@@ -20,3 +20,6 @@ thiserror = { workspace = true }
 [dev-dependencies]
 # The tests walk people closer with `move`, the way a client does; the pack itself never names it.
 mineworld-movement = { workspace = true }
+# The conversation Process across a restart, in a real save (action-duration AC, B2).
+mineworld-persistence = { workspace = true }
+mineworld-test-support = { workspace = true }
