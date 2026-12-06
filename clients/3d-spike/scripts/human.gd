@@ -595,7 +595,13 @@ func _build_tree(inst: Node, _grip: bool, body: Body, lib_key: Variant = null) -
 		_seat_transition(machine, "move", kind + "_idle", false)
 		_seat_transition(machine, kind + "_idle", "move", false, 0.0)
 		row += 1
-	_seat_transition(machine, "Start", "move", false, 0.0)
+	# a body plays its locomotion from its first frame, as before the seat states: the machine advances from Start to
+	# `move` by itself (an ENABLED transition waits for a travel, and a body nobody sat or stood again stayed in its
+	# rest pose: `cast.py ground` measured static bodies, #704)
+	var start := AnimationNodeStateMachineTransition.new()
+	start.xfade_time = 0.0
+	start.advance_mode = AnimationNodeStateMachineTransition.ADVANCE_MODE_AUTO
+	machine.add_transition("Start", "move", start)
 
 	_tree = AnimationTree.new()
 	_tree.name = "AnimationTree"

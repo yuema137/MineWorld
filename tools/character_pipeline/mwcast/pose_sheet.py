@@ -31,6 +31,7 @@ VERA = "res://assets/characters/meshy_d/meshy_d.glb"
 COPIED = (
     "scripts/human.gd",
     "scripts/posture.gd",
+    "scripts/skin_arrays.gd",  # ground_contact.gd's skin read-back (class SkinArrays)
     "scripts/mats.gd",  # human.gd's shader loader (class Mats) since main's 2026-10-18 anisotropy change
     "scripts/ground_contact.gd",
     "scripts/seat_contact.gd",  # human.gd's `sit_on` (class SeatContact) since S33-f
@@ -45,6 +46,13 @@ COPIED = (
     "assets/characters/cast/index.json",  # the reference body's grip side (PIPELINE.md §15.2)
     "assets/characters/stand_lib.glb",  # the recorded standing loop (DEP-146)
     "assets/characters/stand_lib.glb.import",
+    # human.gd builds its seat states from the recorded sitting libraries and their sidecars (PR S34-f C1; #704)
+    "assets/characters/sit_chair_lib.glb",
+    "assets/characters/sit_chair_lib.glb.import",
+    "assets/characters/sit_chair_lib.json",
+    "assets/characters/sit_stool_lib.glb",
+    "assets/characters/sit_stool_lib.glb.import",
+    "assets/characters/sit_stool_lib.json",
     "assets/characters/quaternius_ual.glb",
     "assets/characters/quaternius_ual.glb.import",
     "assets/characters/quaternius_ual_bonemap.tres",

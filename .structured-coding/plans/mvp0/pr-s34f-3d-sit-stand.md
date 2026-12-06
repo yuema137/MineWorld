@@ -3083,6 +3083,22 @@ at its cause.** Owner: Claude (Opus 5.5), resuming on `f8d76047`. Logs and scrip
     are filed as one issue, #705. C9 Review ticked.
   - [x] **Issue #704** (S36): `uv run --locked python tools/character_pipeline/cast.py ground --out <dir>` (no
     `--write`) differs from the recorded CC-9/CC-10 blocks in 2052 places besides the hash, every body's `arms` empty.
+    **Corrected 2026-12-06 (coordinator; the S26-ac lane's diagnosis, `_evidence/s26ac/i704/`): a defect on this
+    branch, not S36 drift.** Two causes on #608: (1) `mwcast/pose_sheet.py` `COPIED` lacked `scripts/skin_arrays.gd`
+    and the sitting libraries (`sit_{chair,stool}_lib.glb`, `.import`, `.json`), so the scratch project did not
+    compile (`SkinArrays` not declared, `pose_sheet.gd` failed to load, `sit_chair_lib.glb` not found) and the probe
+    still wrote `ground.json`; (2) found once it compiled, the bodies still stood static: #608's state machine left
+    `Start` by an ENABLED transition, so a body nobody sat or stood stayed in its rest pose. Fixed: `COPIED` gains the
+    seven files; `Start` → `move` is an AUTO transition (`human.gd`). On this branch, `uv run --locked python
+    tools/character_pipeline/cast.py ground --out <dir> --only vera-lindgren hugo-marchetti` (through the slot) now
+    runs with no script error and no missing resource and reproduces the recorded `ground`, `ground.arms` and
+    `stand_gates` blocks with **0 differences, hash included** (`s14/i704b/`). After the start fix: the 22-body sit
+    gate unchanged (0 cut/set changes, every recorded extreme 0.0 mm different), `leave_rising_check` PASS, and
+    `fps-invariance` PASS with the standing person now playing its loop (standing ≤ 0.831 mm, 0.0685 deg; the earlier
+    runs' standing person stood in its rest pose, so they checked only its heading drift; the seated person, placed by
+    `sit_on`, played its loop throughout); Social Café item 4 @240 PASS (345 rows, 44 body runs). #704 corrected and left open for the tooling half (fail closed on a broken
+    build), which the S26-ac lane is adding on its own branch; not done here. **Pipeline commands run under `uv run
+    --locked`**: the system `python3` lacks numpy and libigl, and without libigl the arm columns are silently zero.
   - [x] **Clip matrix @240 on this working tree** (R1, R2's reading of `seat.contact` = 20 mm): Social Café, Market
     Town, Lakeside, variant seeds 1, 2 **PASS** (345 / 345 / 667 / 345 / 345 rows; 0 FAIL; `s14/f1d/`).
     **Again on the final tree** (R2 option (b), the re-written sit records and the re-exported street art;
