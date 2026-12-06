@@ -148,12 +148,86 @@ class ExecutionTests(unittest.TestCase):
         needs = re.search(r"^    needs: \[(.*)\]$", gate, re.MULTILINE)
         self.assertIsNotNone(needs, gate)
         self.assertIn("farfield", [n.strip() for n in needs.group(1).split(",")])
-        self.assertIn("WANT_FARFIELD: ${{ needs.changes.outputs.impact_farfield }}", gate)
-        self.assertIn('[ "$FARFIELD" = success ] || status=1; fi', gate)
+        # The gate's WANT_FARFIELD is farfield's own selection, verbatim (#697): one rule for every mode.
+        selection = re.search(r"    if: >-\n(.*?)\) && \(\n", farfield, re.DOTALL)
+        self.assertIsNotNone(selection, farfield)
+        want = re.search(r"WANT_FARFIELD: \$\{\{ (.*) \}\}", gate)
+        self.assertIsNotNone(want, gate)
+        self.assertEqual(" ".join(want.group(1).split()), " ".join(selection.group(1).split())[1:])
+        self.assertIn('[ "$FARFIELD" = success ] || farfield=1; fi', gate)
         self.assertNotIn('"$FARFIELD" = skipped', gate)
-        self.assertIn('if [ "$WANT_FARFIELD" = true ]', gate)
+        self.assertEqual(gate.count('if [ "$WANT_FARFIELD" = true ]'), 1, "judged in one place")
         impact = text[text.index("\n  impact-godot:\n") :]
         self.assertIn("layer: clients-impact", impact[: impact.index("\n\n")])
+
+    def _gate(self, text: str, name: str) -> str:
+        start = text.index(f"\n  {name}:\n")
+        return text[start : text.index("\n\n", start + 1)]
+
+    def _run_gate(self, gate: str, cases: list[tuple[str, dict[str, str], int]]) -> None:
+        """Executes a gate's own `run:` script under the runner's bash flags (`bash -e {0}` with pipefail)."""
+        bash = shutil.which("bash")
+        self.assertIsNotNone(bash, "the gates are bash scripts; fast runs on ubuntu")
+        script = "\n".join(line[10:] for line in gate.split("        run: |\n", 1)[1].splitlines())
+        with tempfile.TemporaryDirectory() as scratch:
+            path = Path(scratch) / "gate.sh"
+            path.write_text(script, encoding="utf-8")
+            for name, env, want in cases:
+                environment = {"PATH": os.environ["PATH"], "GITHUB_STEP_SUMMARY": str(Path(scratch) / "summary"), **env}
+                done = subprocess.run(
+                    [bash, "--noprofile", "--norc", "-eo", "pipefail", str(path)],
+                    env=environment, capture_output=True, text=True, check=False,
+                )
+                self.assertEqual(done.returncode, want, f"{name}: {done.stdout}{done.stderr}")
+
+    def test_a_full_run_judges_python_farfield_and_platforms_and_an_unselected_job_is_not_judged(self):
+        """#697: on a full code run the `python` matrix, `platforms (windows-2025)` and (when clients changed)
+        `farfield` ran but fed no required gate, so run 47640381561 reported `test` green with a python shard red.
+        `test` now judges python and farfield, `test-windows` judges platforms: selected, only success passes;
+        not selected by the mode, the skip is not judged. Executes each gate's own script."""
+        text = (ci_layer.ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        selected = "needs.changes.outputs.code == 'true' && needs.changes.outputs.mode == 'full' && ("
+        for job in ("test-shard", "python", "platforms"):
+            start = text.index(f"\n  {job}:\n")
+            self.assertIn(selected, text[start : text.index("\n    steps:", start)], job)
+        for name, judged, env in (("test", {"python", "farfield"}, "FULL_PYTHON: ${{ needs.python.result }}"),
+                                  ("test-windows", {"platforms"}, "PLATFORMS: ${{ needs.platforms.result }}")):
+            gate = self._gate(text, name)
+            needs = re.search(r"^    needs: \[(.*)\]$", gate, re.MULTILINE)
+            self.assertIsNotNone(needs, gate)
+            self.assertLessEqual(judged, {n.strip() for n in needs.group(1).split(",")}, name)
+            self.assertIn(env, gate)
+        self.assertNotIn("platforms", self._gate(text, "test"), "platforms is Windows-only: test-windows judges it")
+        green = {"CHANGES": "success", "CODE": "true", "RESULT": "success", "ARCHIVE": "success"}
+        full = {**green, "MODE": "full", "FULL_PYTHON": "success", "WANT_FARFIELD": "true", "FARFIELD": "success"}
+        impact = {**green, "MODE": "impact", "FULL_PYTHON": "skipped", "WANT_FARFIELD": "false",
+                  "FARFIELD": "skipped", "RESULT": "skipped"}
+        self._run_gate(self._gate(text, "test"), [
+            ("full, all green", full, 0),
+            ("full, a python shard red", {**full, "FULL_PYTHON": "failure"}, 1),
+            ("full, python skipped", {**full, "FULL_PYTHON": "skipped"}, 1),
+            ("full, python cancelled", {**full, "FULL_PYTHON": "cancelled"}, 1),
+            ("full, clients changed, farfield cancelled", {**full, "FARFIELD": "cancelled"}, 1),
+            ("full, clients changed, farfield red", {**full, "FARFIELD": "failure"}, 1),
+            ("full, clients changed, farfield skipped", {**full, "FARFIELD": "skipped"}, 1),
+            ("full, clients unchanged, farfield skipped", {**full, "WANT_FARFIELD": "false", "FARFIELD": "skipped"}, 0),
+            ("impact, nothing selected", impact, 0),
+            ("impact, core wanted and green", {**impact, "WANT_CORE": "true", "CORE": "success"}, 0),
+            ("impact, impact-python wanted and red", {**impact, "WANT_PYTHON": "x", "PYTHON": "failure"}, 1),
+            ("impact, farfield wanted and cancelled", {**impact, "WANT_FARFIELD": "true", "FARFIELD": "cancelled"}, 1),
+            ("impact, farfield wanted and green", {**impact, "WANT_FARFIELD": "true", "FARFIELD": "success"}, 0),
+            ("docs, nothing ran", {**impact, "MODE": "docs", "CODE": "false"}, 0),
+        ])
+        windows = {**green, "MODE": "full", "PLATFORMS": "success", "WANT": "false", "NATIVE": "skipped"}
+        self._run_gate(self._gate(text, "test-windows"), [
+            ("full, all green", windows, 0),
+            ("full, platforms red", {**windows, "PLATFORMS": "failure"}, 1),
+            ("full, platforms skipped", {**windows, "PLATFORMS": "skipped"}, 1),
+            ("full, a shard red", {**windows, "RESULT": "failure"}, 1),
+            ("impact, platforms not selected", {**windows, "MODE": "impact", "PLATFORMS": "skipped",
+                                                "RESULT": "skipped"}, 0),
+            ("docs, nothing ran", {**windows, "MODE": "docs", "CODE": "false", "PLATFORMS": "skipped"}, 0),
+        ])
 
     def test_fast_installs_godot_only_when_the_change_can_reach_the_parse(self):
         """DP-2 (operator, 2026-12-05): `fast`'s Godot action, the GDScript parse and the slice-probe regression run
