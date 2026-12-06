@@ -447,3 +447,237 @@ fn without_needs_a_food_offer_is_offered_by_the_shopping_hour() {
         );
     }
 }
+
+// ---- S35 N-i: an errand to the nearest shop that has food (F-600-1) ------------------------------
+
+const STREET: u64 = 31;
+const SHOP: u64 = 33;
+const WORK: u64 = 40;
+
+fn place(raw: u64) -> PlaceId {
+    PlaceId::new(id(raw), EntityType::Place).expect("a place")
+}
+
+/// Me at home at `at` with `hunger`, holding a loaf when `holding`; one door to the street; the café two
+/// doorways away stocks the loaf, and movement discloses the way there when `ways`. With `job`, a shift
+/// at a workplace from that time; with `needs` false, no `needs` record at all.
+struct Errand {
+    at: i64,
+    hunger: u16,
+    holding: bool,
+    ways: bool,
+    needs: bool,
+    job: Option<&'static str>,
+}
+
+impl Errand {
+    fn hungry(at: i64, hunger: u16) -> Self {
+        Self {
+            at,
+            hunger,
+            holding: false,
+            ways: true,
+            needs: true,
+            job: None,
+        }
+    }
+
+    fn build(&self) -> Observation<Value> {
+        let loaf = json!({ "entity": LOAF.to_string(), "entity_type": "item" });
+        let record = |slug: &str, payload: Value| -> ComponentRecord<Value> {
+            serde_json::from_value(json!({
+                "entity": ME.to_string(), "component_type": slug, "schema_version": 1,
+                "payload": payload,
+            }))
+            .expect("a record")
+        };
+        let at_home = Location::in_place(place(HOME));
+        let mut mine = vec![record(
+            "shop-stock",
+            json!({ "shops": [{ "place": place(SHOP), "stocked": [loaf] }] }),
+        )];
+        if self.needs {
+            let nourishment: Vec<Value> = if self.holding {
+                vec![json!({ "item": loaf, "hunger": 400 })]
+            } else {
+                Vec::new()
+            };
+            mine.push(record(
+                "needs",
+                json!({ "hunger": self.hunger, "tiredness": 0, "rates": { "rest_per_hour": 125 },
+                        "nourishment": nourishment, "kinds": [{ "item": loaf, "hunger": 400 }] }),
+            ));
+        }
+        if self.ways {
+            mine.push(ComponentRecord::new::<mineworld_movement::Ways>(
+                id(ME),
+                json!([{ "place": place(STREET), "doors": 1, "length": 3_000 },
+                       { "place": place(SHOP), "doors": 2, "length": 40_000 }]),
+            ));
+        }
+        if let Some(from) = self.job {
+            mine.push(record(
+                "employment",
+                json!({ "job": {
+                    "employer": { "entity": "41", "entity_type": "organization" },
+                    "workplace": place(WORK), "from": from, "until": "23:59", "wage": 100,
+                    "produces": [],
+                }}),
+            ));
+        }
+        let me = PerceivedEntity::new(id(ME), EntityType::Person)
+            .at(at_home)
+            .with_components(mine);
+        let mut door =
+            serde_json::to_value(mineworld_movement::Passage::new(place(STREET), None, None))
+                .expect("serializes");
+        door["to_tags"] = json!(["street"]);
+        let home = PerceivedEntity::new(id(HOME), EntityType::Place)
+            .with_tags(Tags::new([Tag::new("residential").expect("a tag")]))
+            .with_components(vec![ComponentRecord::new::<mineworld_movement::Passages>(
+                id(HOME),
+                json!({ "leads_to": [door] }),
+            )]);
+        Observation::new(id(ME), WorldTime::from_seconds(self.at))
+            .at_location(at_home)
+            .perceiving(vec![me, home])
+            .offering(vec![Affordance::available(
+                mineworld_movement::WalkTo::ACTION_TYPE,
+                None,
+                mineworld_movement::move_offer_requirement(),
+            )])
+    }
+}
+
+/// How many of [`SEEDS`] consults set out for the café.
+fn errands(observation: &Observation<Value>) -> usize {
+    let to_shop = serde_json::to_value(mineworld_movement::Destination::Place(Location::in_place(
+        place(SHOP),
+    )))
+    .expect("serializes");
+    (0..SEEDS)
+        .filter_map(|seed| decide(&Settings::defaults(), seed, PACE, STRIDE, observation))
+        .filter(|request| {
+            let payload: Value =
+                serde_json::from_slice(request.payload().payload()).expect("a JSON payload");
+            payload["to"] == to_shop
+        })
+        .count()
+}
+
+/// AC-Ni (C2): a hungry person two doorways from the only shop with food sets out for it at lunch, weighed
+/// exactly as an `eat` offer would be (`base.eat` × the eating hour × `hungry`); a sated one stays.
+#[test]
+fn a_hungry_person_two_doorways_from_a_cafe_sets_out_and_a_sated_one_does_not() {
+    let settings = Settings::defaults();
+    let lunch = 12 * 3_600;
+    let entries = scored(&Errand::hungry(lunch, 900).build());
+    let errand = entries
+        .iter()
+        .find(|entry| entry.choice == Choice::Errand(place(SHOP)))
+        .expect("an errand to the café");
+    let eating = settings.curves.atus.get("eating").expect("eating").at(12);
+    let hungry = settings.curves.hungry.at(900);
+    assert_eq!(
+        errand.score,
+        crate::score::combine(settings.base.eat, &[eating, hungry]),
+        "{errand:?}"
+    );
+    let stay = score_of(&entries, |choice| *choice == Choice::Stay);
+    assert!(
+        errand.score > stay,
+        "errand {} vs stay {stay}",
+        errand.score
+    );
+    assert!(errands(&Errand::hungry(lunch, 900).build()) > SEEDS as usize / 2);
+    let sated = scored(&Errand::hungry(lunch, 100).build());
+    // Sated, the errand weighs less than going out of the door on a whim (`door`, 250).
+    let best_other = sated
+        .iter()
+        .filter(|entry| !matches!(entry.choice, Choice::Errand(_)))
+        .map(|entry| entry.score)
+        .max()
+        .unwrap_or(0);
+    assert!(score_of(&sated, |choice| matches!(choice, Choice::Errand(_))) < best_other);
+    assert_eq!(errands(&Errand::hungry(lunch, 100).build()), 0, "sated");
+}
+
+/// Holding a loaf, I eat it rather than walk for another: no errand is offered.
+#[test]
+fn a_person_holding_food_is_offered_no_errand() {
+    let holding = Errand {
+        holding: true,
+        ..Errand::hungry(12 * 3_600, 900)
+    };
+    let entries = scored(&holding.build());
+    assert!(
+        !entries
+            .iter()
+            .any(|entry| matches!(entry.choice, Choice::Errand(_))),
+        "{entries:?}"
+    );
+    assert_eq!(errands(&holding.build()), 0);
+}
+
+/// F-Nh-7 for `motivated`: an errand that would make me miss setting out for a shift is not offered at the
+/// consult; one far ahead of the shift is.
+#[test]
+fn near_a_punctual_shift_there_is_no_errand() {
+    let settings = Settings::defaults();
+    let lunch = 12 * 3_600;
+    let hosted = |job: &'static str| {
+        let observation = Errand {
+            job: Some(job),
+            ..Errand::hungry(lunch, 900)
+        }
+        .build();
+        let mut context = crate::options::Context::new(&observation, &settings).expect("me");
+        context.hosted(&settings.commute, PACE, STRIDE);
+        context.errand
+    };
+    assert_eq!(hosted("13:00"), None, "the shift at 13:00 is too near");
+    assert_eq!(
+        hosted("22:00"),
+        Some(place(SHOP)),
+        "the shift at 22:00 is far"
+    );
+    let near = Errand {
+        job: Some("13:00"),
+        ..Errand::hungry(lunch, 900)
+    };
+    assert_eq!(errands(&near.build()), 0);
+}
+
+/// I-Nc-1: without `needs`, or without `ways`, no errand and no hunger consideration is added, so every
+/// score is as before.
+#[test]
+fn without_needs_or_ways_there_is_no_errand() {
+    let lunch = 12 * 3_600;
+    for scene in [
+        Errand {
+            needs: false,
+            ..Errand::hungry(lunch, 900)
+        },
+        Errand {
+            ways: false,
+            ..Errand::hungry(lunch, 900)
+        },
+    ] {
+        let entries = scored(&scene.build());
+        assert!(
+            !entries
+                .iter()
+                .any(|entry| matches!(entry.choice, Choice::Errand(_))),
+            "{entries:?}"
+        );
+        assert_eq!(errands(&scene.build()), 0);
+    }
+    let needless = scored(
+        &Errand {
+            needs: false,
+            ..Errand::hungry(lunch, 900)
+        }
+        .build(),
+    );
+    assert!(!carries(&needless, Consideration::Hungry));
+}

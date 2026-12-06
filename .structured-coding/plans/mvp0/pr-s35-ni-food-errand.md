@@ -219,3 +219,24 @@ NORMAL STOP CONDITION:   PR opened, pushed, evidence recorded — READY FOR REVI
 **BD-Ni-1 (bounded).** §2 writes `nearest_food(observation, food)`; `Food` is private to `fetch.rs`, so the public
 function takes the observation alone and reads `needs`' `kinds` and `holdings` from it, and the band calls the private
 `nearest_with` with what it has already read. Same inputs, same result; no public type was added.
+
+### C2 — `motivated` `Errand`
+
+- [x] Implementation: `Choice::Errand(PlaceId)`; `Context::errand` set in `Context::new` from `fetch::nearest_food`
+  when `needs` is disclosed, nothing nourishing is held and no food offer for me is here (available, or refused
+  `insufficient-funds` / `cannot-carry`, which a walk would not mend — §5's "broke" row); `Context::hosted` keeps it
+  only while `commute::errand_fits`. Scored with `Eat`'s considerations (`hungry`, `HungryHour` = ATUS `eating`) and
+  `base.eat`; `option_name` is `eat`, so `eat`'s attribute rules weigh it too. Request: `head_for`, as `Commute`.
+- [x] Validation (`cargo test -p mineworld-motivated`, 62 passed; clippy `-D warnings` clean): four new tests in
+  `needs_tests.rs` — hungry two doorways from a café sets out (score equals `combine(base.eat, [eating, hungry])`,
+  > half of 64 seeds walk there), sated does not (0 of 64); holding food: no errand; shift at 13:00 at 12:00: no
+  errand, at 22:00: errand; without `needs` or without `ways`: no errand, no `hungry`.
+- [x] Mutations: never pushing `Errand` fails the hungry test; dropping the `errand_fits` filter fails the shift test.
+- [x] Review: `options.rs` 590 → ~640 lines (was already past the 500 review trigger; growth is the option's own
+  gate, kept beside `sleep_for`, its sibling host-dependent input). No new dependency, no new weight, no new
+  consideration. `explain` (unhosted) shows the errand without the `errand_fits` gate, as it shows no `commute`
+  (bounded, BD-Ni-2).
+
+**BD-Ni-2 (bounded).** `explain` has no host pace/stride, so its context is not `hosted`: it lists the errand before
+the punctual-part gate, exactly as it omits the commute. `decide` always hosts the context, so a decision is never made
+from the ungated errand.
