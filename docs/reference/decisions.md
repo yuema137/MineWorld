@@ -125,6 +125,7 @@ The motivated model's parameters; a key it does not take, or a value outside its
 | `commute` | [Commute](#decisions-commute) | no | — | — | When to set out for a punctual part of the day: the same block as `rule`'s (`ARC-282`). |
 | `curve` | mapping: each key is text, each value is list of list | no | — | — | Per-world overrides of single curves, by name, as the points written. |
 | `curves` | one of `atus-a3-2025` | no | — | — | The named curve set. Only `atus-a3-2025` ships (SD-DLb-8). |
+| `governance` | [GovernancePolicy](#decisions-governancepolicy) | no | — | — | How the seat votes: `rule`'s `governance` block, a stance per provision (`ARC-380`). |
 | `homeward` | whole number | no | — | 0 to 600 | The tiredness a door home adds before it reads `pressure`, 0 … 600 (`pr-s35-nc3` SD-Nc3-2). |
 | `pricing` | [Pricing](#decisions-pricing) | no | — | — | How a seat prices what it sells and chooses what it buys: `rule`'s block (`ARC-117`). |
 | `reply_floor` | whole number | no | — | 0 to 1000 | Per mille, 0 … 1 000: the least chance an addressed person replies. |
@@ -161,6 +162,7 @@ The rule model's parameters; a key it does not take, or a value outside its boun
 | --- | --- | --- | --- | --- | --- |
 | `boss` | [Boss](#decisions-boss) | no | — | — | When a manager penalizes lateness, and how hard (`ARC-287`). |
 | `commute` | [Commute](#decisions-commute) | no | — | — | When to set out for a punctual part of the day. |
+| `governance` | [GovernancePolicy](#decisions-governancepolicy) | no | — | — | How the seat votes, a stance per provision; with none it never votes (`ARC-380`). |
 | `needs` | [NeedsPolicy](#decisions-needspolicy) | no | — | — | When to eat, go to bed and wake for work, in a world with `needs` and `sleep` (`ARC-286`). |
 | `pricing` | [Pricing](#decisions-pricing) | no | — | — | How a seat prices what it sells and chooses what it buys; default `hold` / `any` (`ARC-117`). |
 
@@ -175,6 +177,17 @@ One `attributes` entry (S30-f §5.7): a choice of `option` carries the considera
 | `attribute` | text | yes | — | — | A qualified attribute id, `<namespace>.<slug>`, of a `level` or `category` attribute. Its shape is checked; its existence is not (the decision list is decoded without a catalogue). |
 | `by` | mapping: each key is text, each value is whole number (at least 0) | yes | — | — | Per value slug, the consideration's value, per mille 0 … 1 000. |
 | `option` | text | yes | — | — | The option whose choices it adjusts: one of `base`'s options. |
+
+<a id="decisions-attributeterm"></a>
+
+#### `AttributeTerm`
+
+One attribute term: per mille per rank of a level attribute I am disclosed.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `id` | text | yes | — | — | A qualified attribute id, `<namespace>.<slug>`, of a `level` attribute. |
+| `per_level` | list of whole number | yes | — | 1 to 16 entries | Per mille added at each rank of the level, lowest first; 1 … 16 values, each −1 000 … 1 000. A rank past the list adds nothing. |
 
 <a id="decisions-base"></a>
 
@@ -199,6 +212,7 @@ The base weight of each kind of choice, per mille (§5.4).
 | `sleep` | whole number | no | — | 0 to 1000 | Go to sleep where the world allows it, in a world with `needs` (`ARC-286`). |
 | `stay` | whole number | no | — | 0 to 1000 | Do nothing. |
 | `stay-seated` | whole number | no | — | 0 to 1000 | Stay seated where my day keeps me, in a world with `posture` (S34-d1, Q-S34d1-2): by default the same weight as `sit` (the operator's ruling, 2026-11-27), and a decision list may set it apart. |
+| `vote` | whole number | no | — | 0 to 1000 | Vote on an open ballot by my stance, in a world with `governance` (`ARC-380`): the yes or no is the stance's; this weight makes a seat vote promptly. |
 | `wander` | whole number | no | — | 0 to 1000 | Wander to a point nearby. |
 
 <a id="decisions-boss"></a>
@@ -260,6 +274,16 @@ One way to free a hand, as a world writes it in `free_hand`.
 - `eat`: Eat a held kind that feeds me least.
 - `put-down`: Put a held thing down where I stand.
 - `give`: Give a held thing to somebody present.
+
+<a id="decisions-governancepolicy"></a>
+
+#### `GovernancePolicy`
+
+The `governance` block: a stance per provision this seat votes on. With none, it never votes.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `stances` | list of [Stance](#decisions-stance) | no | — | at most 16 entries | At most 16 stances, provisions distinct. |
 
 <a id="decisions-listrule"></a>
 
@@ -465,6 +489,19 @@ How long a person who goes to bed inside the night sleeps for (Q-S35-OP1 (a)).
 
 - `night-end`: Until the night ends (`night.until`), or the commute's leave-by, whichever comes first.
 - `rested`: Until rested (tiredness at or below [`RESTED`], recovering at the disclosed rate), as before the ruling.
+
+<a id="decisions-stance"></a>
+
+#### `Stance`
+
+One stance: how likely this seat favours one provision.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `attribute` | [AttributeTerm](#decisions-attributeterm) | no | — | — | An adjustment by one of my own disclosed level attributes. |
+| `base` | whole number | yes | — | — | Per mille, −1 000 … 2 000: the chance of favouring it before any adjustment. |
+| `per_own_lateness` | whole number | no | — | — | Per mille per lateness in my own disclosed `employment.late`, −1 000 … 1 000; 0 when unsaid. |
+| `provision` | text | yes | — | — | The provision's id. |
 
 <a id="decisions-topicid"></a>
 

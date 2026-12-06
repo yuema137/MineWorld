@@ -57,6 +57,30 @@
       ],
       "type": "object"
     },
+    "AttributeTerm": {
+      "description": "One attribute term: per mille per rank of a level attribute I am disclosed.",
+      "properties": {
+        "id": {
+          "description": "A qualified attribute id, `<namespace>.<slug>`, of a `level` attribute.",
+          "type": "string"
+        },
+        "per_level": {
+          "description": "Per mille added at each rank of the level, lowest first; 1 … 16 values, each −1 000 … 1 000. A rank past the list adds nothing.",
+          "items": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "maxItems": 16,
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "per_level"
+      ],
+      "type": "object"
+    },
     "Base": {
       "description": "The base weight of each kind of choice, per mille (§5.4).",
       "properties": {
@@ -160,6 +184,13 @@
         },
         "stay-seated": {
           "description": "Stay seated where my day keeps me, in a world with `posture` (S34-d1, Q-S34d1-2): by default the same weight as `sit` (the operator's ruling, 2026-11-27), and a decision list may set it apart.",
+          "format": "uint32",
+          "maximum": 1000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "vote": {
+          "description": "Vote on an open ballot by my stance, in a world with `governance` (`ARC-380`): the yes or no is the stance's; this weight makes a seat vote promptly.",
           "format": "uint32",
           "maximum": 1000,
           "minimum": 0,
@@ -288,6 +319,21 @@
           "type": "string"
         }
       ]
+    },
+    "GovernancePolicy": {
+      "description": "The `governance` block: a stance per provision this seat votes on. With none, it never votes.",
+      "properties": {
+        "stances": {
+          "description": "At most 16 stances, provisions distinct.",
+          "items": {
+            "$ref": "#/$defs/Stance"
+          },
+          "maxItems": 16,
+          "type": "array"
+        }
+      },
+      "required": [],
+      "type": "object"
     },
     "ListRule": {
       "description": "Which held kinds a seller lists at their reference value.",
@@ -770,6 +816,41 @@
         }
       ]
     },
+    "Stance": {
+      "description": "One stance: how likely this seat favours one provision.",
+      "properties": {
+        "attribute": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AttributeTerm"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "An adjustment by one of my own disclosed level attributes."
+        },
+        "base": {
+          "description": "Per mille, −1 000 … 2 000: the chance of favouring it before any adjustment.",
+          "format": "int32",
+          "type": "integer"
+        },
+        "per_own_lateness": {
+          "description": "Per mille per lateness in my own disclosed `employment.late`, −1 000 … 1 000; 0 when unsaid.",
+          "format": "int32",
+          "type": "integer"
+        },
+        "provision": {
+          "description": "The provision's id.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "provision",
+        "base"
+      ],
+      "type": "object"
+    },
     "TopicId": {
       "description": "A topic's name: dotted lowercase segments, such as `prices.ingredients` or `news.daily`.",
       "maxLength": 64,
@@ -916,6 +997,10 @@
                   ],
                   "type": "string"
                 },
+                "governance": {
+                  "$ref": "#/$defs/GovernancePolicy",
+                  "description": "How the seat votes: `rule`'s `governance` block, a stance per provision (`ARC-380`)."
+                },
                 "homeward": {
                   "description": "The tiredness a door home adds before it reads `pressure`, 0 … 600 (`pr-s35-nc3` SD-Nc3-2).",
                   "format": "uint16",
@@ -1054,6 +1139,10 @@
                 "commute": {
                   "$ref": "#/$defs/Commute",
                   "description": "When to set out for a punctual part of the day."
+                },
+                "governance": {
+                  "$ref": "#/$defs/GovernancePolicy",
+                  "description": "How the seat votes, a stance per provision; with none it never votes (`ARC-380`)."
                 },
                 "needs": {
                   "$ref": "#/$defs/NeedsPolicy",
