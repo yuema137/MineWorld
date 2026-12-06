@@ -784,7 +784,7 @@ long enough history breaks. So it is fixed here (§7) rather than left as found.
 
 ## 14. Pre-C1 gate: the Windows cold-open measurement
 
-**Status: requested from the CI lane, 2026-12-06. Not yet recorded.**
+**Status: PASS, recorded 2026-12-06.** The 2 s welcome bound of §6.1 stands.
 
 **Procedure** (base `origin/main` with no implementation; one Windows CI run):
 1. On the Windows runner, make the 300-day market-town save with the stability job's recipe:
@@ -810,7 +810,22 @@ Both are O(history), and would measure the wrong thing.
 - Over 0.5 s: **FAIL**, and the welcome bound returns to the operator as a deviation, with the figures,
   before any commit asserts it.
 
-**Result:** _to be recorded: date, run id, cold s, warm s, size, facts, PASS / FAIL._
+**Result: PASS.** Recorded 2026-12-06 from GitHub Actions run 47703798729 (job 146253577894,
+`cold-open (windows-2025)`).
+- The branch `measure/ca13-cold-open`, head 431c9b9e, was test commit 8af293fcb on main a7559b9d7 plus the
+  CI lane's one-job workflow `measure-ca13.yml`. The branch has since been deleted.
+- The save: 1 065 035 facts, 74 452 992 bytes, made on the runner in 556 s. It is the same save as the local
+  300-day save (fingerprint f7294ed19faeee94).
+
+| Run | `wall_ms` (open + first fact decoded) |
+| --- | ---: |
+| Cold: first process after the save was written | **9.6** |
+| Warm: a second, new process | 9.0 |
+
+- 9.6 ms is about 2 % of the 0.5 s threshold.
+- **Caveat:** the first open came right after the save was written, so the OS file cache may still have held
+  it. It is a first-process open, not a cold-disk read. The work does not grow with the log.
+- The same test locally (macOS, 30-day save) gave 5.1 ms and 2.7 ms.
 
 - "Cold" here means the first open by a new process after the runner wrote the file. That is fair for
   CA-13, where the server opens a save the same job just made. It understates a cold start after a reboot,
