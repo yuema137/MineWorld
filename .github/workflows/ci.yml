@@ -68,6 +68,7 @@ jobs:
       impact_shards: ${{ steps.classify.outputs.impact_shards }}
       impact_python: ${{ steps.classify.outputs.impact_python }}
       impact_godot: ${{ steps.classify.outputs.impact_godot }}
+      impact_farfield: ${{ steps.classify.outputs.impact_farfield }}
       impact_removability: ${{ steps.classify.outputs.impact_removability }}
       impact_platforms: ${{ steps.classify.outputs.impact_platforms }}
       # The pull request's draft state NOW, read from the API, never the event payload: a push made while a
@@ -356,8 +357,9 @@ jobs:
 
   # The Godot client tests on Linux, as the nightly's `clients` layer runs them (ci_godot.py, its named
   # skips included), in three shards by GODOT_WEIGHTS, when a client, a Presentation Pack, a launcher or
-  # the server changed. The 3D rendered far-field check stays in `farfield` (full runs) and the nightly.
-  # Judged by `test`.
+  # the server changed. `client_far_field` is in none of them (ci_godot.py IMPACT_OWN_JOB): its 3D renders
+  # take about an hour on lavapipe and ran out a 60-minute shard (#668); it runs in `farfield` below, as in a
+  # full run. Judged by `test`.
   impact-godot:
     name: impact-godot (${{ matrix.shard }})
     needs: changes
@@ -377,12 +379,12 @@ jobs:
       - uses: ./.github/actions/godot
       - uses: ./.github/actions/native
         with:
-          layer: clients
+          layer: clients-impact
           shard: ${{ matrix.shard }}
 
   test:
     name: test
-    needs: [changes, test-archive, test-shard, impact-core, impact-python, impact-godot]
+    needs: [changes, test-archive, test-shard, impact-core, impact-python, impact-godot, farfield]
     if: >-
       always() && !cancelled() && (
       github.event_name == 'workflow_dispatch' ||
@@ -409,6 +411,8 @@ jobs:
           PYTHON: ${{ needs.impact-python.result }}
           WANT_GODOT: ${{ needs.changes.outputs.impact_godot }}
           GODOT: ${{ needs.impact-godot.result }}
+          WANT_FARFIELD: ${{ needs.changes.outputs.impact_farfield }}
+          FARFIELD: ${{ needs.farfield.result }}
         run: |
           if [ "$CHANGES" != success ]; then echo "changes: $CHANGES: nothing is known, so nothing passes"; exit 1; fi
           if [ "$DRAFT" = true ]; then echo "draft: this pull request is a draft now, so it is not judged; mark it ready for review and a fresh run judges it"; exit 1; fi
@@ -418,7 +422,10 @@ jobs:
             if [ "$WANT_CORE" = true ]; then echo "impact-core: $CORE" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$CORE" = success ] || status=1; fi
             if [ -n "$WANT_PYTHON" ]; then echo "impact-python ($WANT_PYTHON): $PYTHON" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$PYTHON" = success ] || status=1; fi
             if [ "$WANT_GODOT" = true ]; then echo "impact-godot: $GODOT" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$GODOT" = success ] || status=1; fi
-            if [ "$WANT_CORE" != true ] && [ -z "$WANT_PYTHON" ] && [ "$WANT_GODOT" != true ]; then
+            # client_far_field runs in farfield on an impact run (#674): judged here as it was inside impact-godot.
+            # Wanted, only success passes; not wanted, farfield is not judged (a skipped run is neutral).
+            if [ "$WANT_FARFIELD" = true ]; then echo "farfield: $FARFIELD" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$FARFIELD" = success ] || status=1; fi
+            if [ "$WANT_CORE" != true ] && [ -z "$WANT_PYTHON" ] && [ "$WANT_GODOT" != true ] && [ "$WANT_FARFIELD" != true ]; then
               echo "impact: no test reachable from this change beyond fast" | tee -a "$GITHUB_STEP_SUMMARY"
             fi
             exit "$status"
@@ -691,7 +698,8 @@ jobs:
   # RL-e0 (Q-FF-5, operator 2026-10-15): the far-field checks on Linux -- the 3D rendered check, the 2D
   # clear-colour check and the two validators' agreement (tools/cli/tests/client_far_field.rs) -- on a
   # full run (ARC-154) when scripts/ci_changes.py says a client, a Presentation Pack, a launcher or the
-  # harness changed (a milestone dispatch: always). Godot under Xvfb with Mesa
+  # harness changed (a milestone dispatch: always), and on a pull request's impact run whenever it runs the
+  # Godot client tests (`impact-godot`, which leaves `client_far_field` here; #668). Godot under Xvfb with Mesa
   # (.github/actions/godot, DEP-45). Not a required check until the operator makes it one. This is the
   # hosted Linux run of the 3D rendered check (R-FF-1, ruled 2026-10-15): the nightly `clients` group runs
   # the 3D check on Windows only, and the 2D check and the validators on all three OSes
@@ -700,7 +708,8 @@ jobs:
     name: farfield
     needs: changes
     if: >-
-      needs.changes.outputs.clients == 'true' && needs.changes.outputs.mode == 'full' && (
+      ((needs.changes.outputs.clients == 'true' && needs.changes.outputs.mode == 'full') ||
+       (needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_farfield == 'true')) && (
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true') ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||

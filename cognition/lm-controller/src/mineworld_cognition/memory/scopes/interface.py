@@ -55,12 +55,26 @@ class RecallQuery(CognitionModel):
     The person scope never reads it."""
 
 
+def _not_mine(value: bool) -> bool:
+    return not value
+
+
+def _no_cites(value: tuple[str, ...]) -> bool:
+    return not value
+
+
 class SectionLine(CognitionModel):
     level: SectionKey
     """The section the line belongs to: `with` or `L3` … `L0` for the person scope, a scope's id otherwise.
     The name `level` is P4's, kept so that every logged section parses unchanged (F-S28c-2)."""
     text: str
     citation: Citation
+    mine: bool = Field(default=False, exclude_if=_not_mine)
+    """A record of my own act or words (`access.mine`, e.g. a `spoke` I said): shown for context, never citable as
+    what someone else told me (§11.17). Left out of a logged line when false, so older logs parse unchanged."""
+    cites: tuple[str, ...] = Field(default=(), exclude_if=_no_cites)
+    """For a line of mine: the recall tokens the consult that said it cited (`controller.provenance`, §11.20), which
+    a quote of this line is traced through. Empty, and left out of a logged line, otherwise."""
 
     def render(self) -> str:
         return f"{self.text} {self.citation.token()}"

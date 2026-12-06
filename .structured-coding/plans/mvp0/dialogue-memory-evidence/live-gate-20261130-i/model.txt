@@ -1,0 +1,6 @@
+derived tag: qwen3.5:4b-q4_K_M-mwgate
+qwen3.5:4b-q4_K_M-mwgate    06dfb72c7196    3.3 GB    15 hours ago    
+qwen3.5:4b-q4_K_M           d8b0f5e9760c    3.3 GB    16 hours ago    
+parameters: min_p=0 presence_penalty=1.5 repeat_penalty=1 temperature=1 top_k=20 top_p=0.95 
+expected:   min_p=0 presence_penalty=1.5 repeat_penalty=1 temperature=1 top_k=20 top_p=0.95 
+pin verified

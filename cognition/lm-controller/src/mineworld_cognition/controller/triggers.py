@@ -15,11 +15,11 @@ every `reask_minutes` until I set out, arrive, or the part begins. Neither decid
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Mapping, Sequence
+from collections.abc import Coroutine, Mapping, Sequence
 from dataclasses import dataclass
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
-from mineworld_sdk.wire.contract import PerceivedEvent, PlaceId
+from mineworld_sdk.wire.contract import Observation, PerceivedEvent, PlaceId
 from mineworld_sdk.wire.ids import EntityId, JsonValue
 
 from mineworld_cognition.controller.prompt import Trigger
@@ -204,16 +204,35 @@ class Waiting(NamedTuple):
 
 
 class Pending:
-    """One slot for the trigger that waits while a consult runs. `offer` replaces a waiting trigger with the
-    newer one; `take` waits for one and removes it."""
+    """One slot for the trigger that waits while a consult runs; `take` waits for one and removes it.
+
+    `offer` replaces a waiting trigger with the newer one, except that a waiting `spoken_to` (a person's words to
+    me) is never displaced by another kind of trigger: the newer one is dropped instead (PR-B red-team #565: an
+    `arrived` once overwrote a player's unanswered line), nor by another speaker's words (red-team P-1): only a newer
+    line of the same speaker supersedes it (a burst is answered at its newest line, §4.5). Every trigger lost either way is counted in `superseded`."""
 
     def __init__(self) -> None:
         self._waiting: Waiting | None = None
         self._ready = asyncio.Event()
+        self._changed = asyncio.Event()
+        """Set by every `offer` that changes the slot; `unless_preempted` waits on it."""
+        self.superseded = 0
+        """Triggers lost to the slot: displaced by a newer one, or dropped behind a waiting `spoken_to`."""
+        self.preempted = 0
+        """Consults abandoned because a person's newer words superseded their trigger (`unless_preempted`)."""
 
     def offer(self, trigger: Trigger, heard_at: int, received_at: float) -> None:
+        waiting = self._waiting
+        if waiting is not None:
+            self.superseded += 1
+            kept = waiting.trigger
+            if kept.kind == "spoken_to" and (
+                trigger.kind != "spoken_to" or trigger.speaker != kept.speaker
+            ):
+                return
         self._waiting = Waiting(trigger, heard_at, received_at)
         self._ready.set()
+        self._changed.set()
 
     async def take(self) -> Waiting:
         while True:
@@ -222,3 +241,110 @@ class Pending:
             if self._waiting is not None:
                 waiting, self._waiting = self._waiting, None
                 return waiting
+
+    async def unless_preempted[T](
+        self, consult: Coroutine[Any, Any, T], current: Trigger
+    ) -> T | None:
+        """Runs the consult on `current`, abandoning it (cancelled, `None`) as soon as a person's newer words wait in the
+        slot and would supersede it: `current` is not someone's words, or is older words of the same speaker. The
+        player's line then gets the model next instead of queueing behind an answer that would be dropped (red team
+        #565, gate 2). Another speaker's line waits its turn. A started model call is charged on cancellation (C1).
+
+        Cancelled itself (a stop, D-P6-43), it cancels and awaits the consult before re-raising, so no consult outlives
+        its seat (red team, gate 3: an orphan ran on after the stop and its started call went uncharged)."""
+        task = asyncio.ensure_future(consult)
+        changed: asyncio.Future[Any] | None = None
+        try:
+            while True:
+                if self._preempts(current):
+                    self.preempted += 1
+                    task.cancel()
+                    await asyncio.gather(task, return_exceptions=True)
+                    return None
+                self._changed.clear()
+                changed = asyncio.ensure_future(self._changed.wait())
+                await asyncio.wait({task, changed}, return_when=asyncio.FIRST_COMPLETED)
+                if task.done():
+                    return task.result()
+        except asyncio.CancelledError:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+            raise
+        finally:
+            if changed is not None:
+                changed.cancel()
+
+    def counts(self) -> dict[str, int]:
+        """The slot's counters, as the decision log names them."""
+        return {"superseded_triggers": self.superseded, "preempted_consults": self.preempted}
+
+    def _preempts(self, current: Trigger) -> bool:
+        waiting = self._waiting
+        if waiting is None or waiting.trigger.kind != "spoken_to":
+            return False
+        return current.kind != "spoken_to" or current.speaker == waiting.trigger.speaker
+
+
+GREETING_WAIT_S = 900
+"""How long, in world seconds, an arrival waits for the person to come within talking range (15 world minutes)."""
+
+
+class Greetings:
+    """When an `arrived` trigger becomes a consult (DM-20261128-4 A4; operator, 2026-11-27: "跳过没人听见的打招呼",
+    skip the greeting nobody can hear). An arrival waits here until the world offers me `talk` to that person — the
+    server decides who is within talking range — and only then is it offered to the pending slot and marked greeted
+    (`greeted`, the T3 cooldown `detect` reads). An arrival nobody can hear costs no consult, and it is not marked:
+    the person is greeted when they come within range (red-team #565). A newer arrival of the same person replaces
+    the waiting one, and an arrival that waited `GREETING_WAIT_S` world seconds expires unmarked (red team, gate 2):
+    a greeting is for coming in, not for whenever someone later walks past."""
+
+    def __init__(self) -> None:
+        self.greeted: dict[EntityId, int] = {}
+        self._waiting: dict[EntityId, tuple[Trigger, int]] = {}
+        self._reach: set[EntityId] = set()
+        """Who the last observation let me talk to (§11.17), as of `_reach_at`."""
+        self._reach_at: int | None = None
+        """The world second of that observation: only an observation from **before** an arrival proves the person
+        was already in reach (red team 565-g7 hole A: the observation of a real arrival can be handled before its
+        `arrived` fact)."""
+
+    def arrived(self, trigger: Trigger, at: int) -> None:
+        """Holds the arrival until the person is in reach, unless an observation from before the arrival already
+        had them in reach: presence discloses every position change as `arrived`, and a person already within
+        talking range who shifts, sits or is nudged has not come in (§11.17; the sixth gate greeted Vera after a
+        restart for a 60 mm shift at the counter)."""
+        speaker = trigger.speaker
+        if speaker is None:
+            return
+        already = self._reach_at is not None and self._reach_at < at and speaker in self._reach
+        if not already:
+            self._waiting[speaker] = (trigger, at)
+
+    def offer(self, observation: Observation, pending: Pending, received_at: float) -> None:
+        """Offers the waiting arrivals of the people `observation` lets me talk to now, and remembers who that is
+        and when."""
+        reach = talkable(observation)
+        for trigger in self.in_reach(reach, observation.at):
+            pending.offer(trigger, observation.at, received_at)
+        self._reach, self._reach_at = reach, observation.at
+
+    def in_reach(self, talkable: set[EntityId], now_at: int) -> list[Trigger]:
+        """The waiting arrivals of people I may talk to now, marked greeted at `now_at` and no longer waiting."""
+        for person, (_, at) in list(self._waiting.items()):
+            if now_at - at > GREETING_WAIT_S:
+                del self._waiting[person]
+        ready = [trigger for person, (trigger, _) in self._waiting.items() if person in talkable]
+        for trigger in ready:
+            assert trigger.speaker is not None
+            del self._waiting[trigger.speaker]
+            self.greeted[trigger.speaker] = now_at
+        return ready
+
+
+def talkable(observation: Observation) -> set[EntityId]:
+    """The people the world offers me `talk` to now (an available affordance with that target)."""
+    return {
+        offer.target
+        for offer in observation.affordances
+        if offer.action_type == "talk" and offer.available and offer.target is not None
+    }
