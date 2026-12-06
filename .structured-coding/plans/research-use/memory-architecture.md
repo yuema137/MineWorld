@@ -1,7 +1,7 @@
 # Agent memory architecture: audit, literature, target layers
 
-**Lifecycle:** `DRAFT` (2026-12-05). Direction for operator review, not a design. Each stage of §8 still needs its own
-PR design and its own `DESIGN FROZEN` approval before any code.
+**Lifecycle:** `AGREED DIRECTION` (operator ruling 2026-12-06, §9.1; drafted 2026-12-05). This is direction, not a design.
+Each stage of §8 still needs its own PR design and its own `DESIGN FROZEN` approval before any code.
 **Siblings:** [`person-model.md`](person-model.md) (PR #673, agreed direction 2026-12-06) owns the four kinds of inner
 state and how dispositions change; `social-framework.md` (drafted on `docs/plan-social-framework`) owns Inner state,
 Issue, Stance, Agreement and update functions as CORE_CONCEPTS text. This document owns **the depth of kind (iv),
@@ -325,12 +325,14 @@ framework's execution model takes over transactions, access or determinism.
 
 ## 8. Staged path (after MVP-0A; interleaves with `person-model.md` P-1 … P-4)
 
+Order as ruled on 2026-12-06 (§9.1): **MA-3 is the first memory step**, then MA-1, then the rest in table order.
+
 | Stage | Content | Depends on | Size |
 | --- | --- | --- | --- |
 | MA-0 | this document; operator rulings (§9) | — | doc |
+| MA-3 | **First** (ruling 2026-12-06). **World-day budgets** for research runs: consults and tokens per seat per world day beside the wall budgets, plus a headless host in which world time waits for a consult (G-11). Design: [`pr-ma-3-world-day-budgets.md`](pr-ma-3-world-day-budgets.md) | MVP-0A | 2 PRs (see its design) |
 | MA-1 | **Own-line provenance in the home** (`said_from` table) + **source type** column (M1′); schema 7, rebuild not migrate | #565 merged | 1 PR |
 | MA-2 | **Belief scope v0**: host extractors only (prices from notices, where I saw a person, who works where, relationship level), closing revision, `beliefs` recall section, extraction before `consolidate` merges; E-2, E-3 | MA-1 | 2 PRs, 1 ARC |
-| MA-3 | **World-day budgets** for research runs (`calls_per_sim_day` per seat beside the wall budgets) (G-11) | — | 1 PR |
 | MA-4 | **Told-by beliefs** from speech: model-proposed, quote-anchored, budgeted, cassette-recorded; E-1 live report; reruns the #565 correction scenario against the `beliefs` section | MA-2, MA-3 | 1–2 PRs |
 | MA-5 | **Prospective memory**: M5 scope + `intention-due` trigger; world-backed obligations read from disclosures; promises from my own lines; E-5 | MA-4; social-framework Agreements | 1–2 PRs |
 | MA-6 | **Reflection → self-narrative (M4)** + drift report export; feeds `person-model.md` P-4 `revise-self` (owner checks perceived causes) | MA-4; P-3 | 2 PRs |
@@ -352,3 +354,14 @@ framework's execution model takes over transactions, access or determinism.
 | Q-MA-9 | Budgets per world day for headless research (MA-3)? | **Yes**, beside the wall budgets. Without them a 300-day run's model cost and behaviour are not reproducible. |
 | Q-MA-10 | Reputation: a world-truth pack, or subjective only? | **Subjective by default**; a pack only when a mechanism reads it (mirrors Q-PM-6). |
 | Q-MA-11 | Are the E-4 drift and homogenization metrics exported for research but never gated? | **Yes.** They measure model behaviour, which the platform reports and does not certify. |
+
+### 9.1 Operator ruling, 2026-12-06
+
+The operator ruled ("都同意", "I agree to all of it"): **Q-MA-1 … Q-MA-11 are answered as recommended.** They are
+consolidated with the sibling documents' questions in `social-framework.md` §13 as Q-8, Q-9, Q-12 and Q-13 (branch
+`docs/plan-social-framework`, PR #679). Two points were relayed with the ruling:
+
+- **Amendment: MA-3 (budgets per world day) comes first** among the memory stages, right after MVP-0A, ahead of MA-1.
+  Reason: headless full-speed runs starve LM seats into the fallback controller (G-11). §8 reflects the new order.
+- **Q-12 (consolidating Q-MA-8), stated precisely:** rule and motivated controllers may hold state only as a pure
+  function of their own seeded Observations. Such state is rebuilt on replay and never stored.
