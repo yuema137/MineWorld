@@ -280,3 +280,58 @@ fn offers_and_records_follow_the_ballot() {
         serde_json::json!(true)
     );
 }
+
+/// A scheduled ballot that comes due and opens nothing says so, with its reason (D-GA-4): its provision
+/// already has a proposed ballot open, or an earlier ballot failed so its change no longer applies.
+#[test]
+fn a_scheduled_ballot_that_opens_nothing_is_a_fact_with_its_reason() {
+    use mineworld_governance::{BallotPassedOver, PassOver};
+
+    let mut open = Town::begun("gov-passed-open", &file(1, 501, ""));
+    let result = open.propose("ada", &Propose::new(fines(), Change::Enact), 30 * MINUTE);
+    assert!(
+        matches!(result, ActionResult::Accepted { .. }),
+        "{result:?}"
+    );
+    open.advance(OPENS + 1);
+    let passed = of::<BallotPassedOver>(&open.facts);
+    assert_eq!(passed.len(), 1);
+    assert_eq!(passed[0].0.at().seconds(), OPENS);
+    assert_eq!(*passed[0].0.visibility(), Visibility::Public);
+    assert_eq!(
+        (
+            passed[0].1.provision(),
+            passed[0].1.entry(),
+            passed[0].1.reason()
+        ),
+        (&fines(), 0, PassOver::AlreadyOpen)
+    );
+    assert_eq!(
+        of::<BallotOpened>(&open.facts).len(),
+        1,
+        "only the proposed one"
+    );
+
+    let text = file(1, 501, "").replace(
+        "ballots:\n",
+        "ballots:\n  - { provision: fines, change: repeal, day: 0, at: \"03:00\" }\n",
+    );
+    let mut failed = Town::begun("gov-passed-failed", &text);
+    failed.advance(4 * HOUR);
+    assert_eq!(
+        closed(&failed).2,
+        Outcome::NoQuorum,
+        "nobody voted on the enactment"
+    );
+    let passed = of::<BallotPassedOver>(&failed.facts);
+    assert_eq!(passed.len(), 1);
+    assert_eq!(passed[0].0.at().seconds(), 3 * HOUR);
+    assert_eq!(
+        (
+            passed[0].1.change(),
+            passed[0].1.entry(),
+            passed[0].1.reason()
+        ),
+        (Change::Repeal, 0, PassOver::ChangeNotApplicable)
+    );
+}

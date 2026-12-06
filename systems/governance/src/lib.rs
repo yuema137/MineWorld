@@ -18,6 +18,7 @@
 //!             propose { provision, change } complete, per provision with no open ballot, to a proposer
 //! emits       governance-configured       genesis, the resolved file; SystemInternal
 //!             ballot-opened               { ballot, provision, change, closes_at, proposer? }; Public
+//!             ballot-passed-over          a scheduled ballot that opened nothing, and why; Public
 //!             voted                       { ballot, voter, choice }; the voter only (secret ballot)
 //!             ballot-closed               { ballot, provision, change, yes, no, outcome }; Public
 //!             provision-enacted           { provision, ballot }; Public; caused by ballot-closed
@@ -50,8 +51,8 @@ pub use action::{
 pub use component::{Ballots, Provisions, ShownBallot, ShownProvision};
 pub use configuration::{GovernanceConfiguration, Provision, Scheduled, Selection};
 pub use event::{
-    BallotClosed, BallotOpened, GovernanceConfigured, ProvisionChanged, ProvisionEnacted,
-    ProvisionRepealed, Voted,
+    BallotClosed, BallotOpened, BallotPassedOver, GovernanceConfigured, PassOver, ProvisionChanged,
+    ProvisionEnacted, ProvisionRepealed, Voted,
 };
 pub use ids::{BallotId, Change, Choice, Outcome, ProvisionId};
 pub use process::{BallotProcess, BallotState, ProvisionsProcess, ProvisionsState};

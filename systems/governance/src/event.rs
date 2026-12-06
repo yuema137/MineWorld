@@ -5,6 +5,8 @@
 //! ```text
 //! governance-configured   genesis, the resolved file                                 SystemInternal
 //! ballot-opened           { ballot, provision, change, closes_at, proposer? }        Public
+//! ballot-passed-over      { provision, change, entry, reason }: a scheduled ballot    Public
+//!                         that opened nothing (already-open | change-not-applicable)
 //! voted                   { ballot, voter, choice }                                  the voter only
 //! ballot-closed           { ballot, provision, change, yes, no, outcome }            Public
 //! provision-enacted       { provision, ballot }, caused by ballot-closed             Public
@@ -119,6 +121,65 @@ impl BallotOpened {
     /// Who proposed it; none when the author scheduled it.
     pub const fn proposer(&self) -> Option<PersonId> {
         self.proposer
+    }
+}
+
+/// Why a scheduled ballot opened nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PassOver {
+    /// Its provision already had an open ballot (one a Person proposed).
+    AlreadyOpen,
+    /// Its change no longer applied: an earlier ballot on the provision did not pass.
+    ChangeNotApplicable,
+}
+
+/// `ballot-passed-over`: a ballot the author scheduled came due and opened nothing, and why. Public, as
+/// `ballot-opened` would have been; caused by the provisions Process (D-GA-4).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BallotPassedOver {
+    provision: ProvisionId,
+    change: Change,
+    entry: usize,
+    reason: PassOver,
+}
+
+governance_event!(BallotPassedOver, "ballot-passed-over");
+
+impl BallotPassedOver {
+    /// The scheduled ballot `ballots[entry]` on `provision`, asking `change`, passed over for `reason`.
+    pub const fn new(
+        provision: ProvisionId,
+        change: Change,
+        entry: usize,
+        reason: PassOver,
+    ) -> Self {
+        Self {
+            provision,
+            change,
+            entry,
+            reason,
+        }
+    }
+
+    /// The provision.
+    pub const fn provision(&self) -> &ProvisionId {
+        &self.provision
+    }
+
+    /// What it would have asked.
+    pub const fn change(&self) -> Change {
+        self.change
+    }
+
+    /// Its index in the file's `ballots:`.
+    pub const fn entry(&self) -> usize {
+        self.entry
+    }
+
+    /// Why.
+    pub const fn reason(&self) -> PassOver {
+        self.reason
     }
 }
 

@@ -1460,9 +1460,17 @@ provision at that point of the schedule, read as though every earlier ballot on 
 force, `repeal` of one not in force); two ballots on one provision whose voting windows overlap. Refused at
 genesis, by the domain-neutral `InvalidGenesisContent` (`ARC-370`, code `ballot-not-after-genesis`, naming the
 entry): a scheduled ballot that does not open after the world begins. It seeds `governance-configured`,
-SystemInternal. At run time a scheduled ballot whose provision already has an open ballot (one a Person
-proposed), or whose change no longer applies because an earlier ballot failed, is passed over: it opens nothing.
-The pack's actions, facts, records and aggregation are `ARC-380`'s; every field is in the generated
+SystemInternal. At run time the pack states:
+
+| Fact | Payload | Audience |
+| --- | --- | --- |
+| `ballot-opened` | `ballot`, `provision`, `change`, `closes_at`, `proposer` (absent when scheduled) | Public |
+| `ballot-passed-over` | `provision`, `change`, `entry` (its index in `ballots:`), `reason`: `already-open` (a Person's proposed ballot on the provision is open) or `change-not-applicable` (an earlier ballot did not pass) — a scheduled ballot that came due and opened nothing | Public |
+| `voted` | `ballot`, `voter`, `choice` | the voter only |
+| `ballot-closed` | `ballot`, `provision`, `change`, `yes`, `no`, `outcome` (`passed`, `failed`, `no-quorum`) | Public |
+| `provision-enacted`, `provision-repealed` | `provision`, `ballot`; caused by the `ballot-closed` that passed | Public |
+
+The pack's actions, records and aggregation are `ARC-380`'s; every field is in the generated
 [`docs/reference/configure.md`](reference/configure.md).
 
 **`configure/notices.yaml`** (`ARC-115`) is the `notices` pack's configuration: the world's public-notice
@@ -2139,7 +2147,9 @@ specificity, `forbid` wins. Two parameter or consequence entries of equal specif
 disagree on a field are **refused at load**, naming both.
 
 **Conditional parameter entries, `while:`** (`ARC-380`; *added 2026-12-06*, PR GOV-a). One optional key, on
-parameter entries of the world's section only:
+parameter entries only (the frozen design's wording): those of the world's section, and those of an owner's
+compiled reference lists, which the owner writes in code and which resolve as any level does. A region never
+carries one:
 
 ```yaml
 parameters:

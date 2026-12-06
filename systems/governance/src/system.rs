@@ -21,8 +21,8 @@ use crate::action::{Propose, Vote};
 use crate::component::{Ballots, Provisions};
 use crate::configuration::GovernanceConfiguration;
 use crate::event::{
-    BallotClosed, BallotOpened, GovernanceConfigured, ProvisionChanged, ProvisionEnacted,
-    ProvisionRepealed, Voted,
+    BallotClosed, BallotOpened, BallotPassedOver, GovernanceConfigured, PassOver, ProvisionChanged,
+    ProvisionEnacted, ProvisionRepealed, Voted,
 };
 use crate::ids::{Change, Outcome};
 use crate::process::{BallotProcess, BallotState, ProvisionsProcess, ProvisionsState};
@@ -115,6 +115,7 @@ impl System for GovernanceSystem {
             .providing::<Propose>()
             .emitting::<GovernanceConfigured>()
             .emitting::<BallotOpened>()
+            .emitting::<BallotPassedOver>()
             .emitting::<Voted>()
             .emitting::<BallotClosed>()
             .emitting::<ProvisionEnacted>()
@@ -251,8 +252,8 @@ impl System for GovernanceSystem {
     }
 
     /// The provisions process: every scheduled ballot due now opens — unless its provision has an open
-    /// ballot or its change no longer applies, when it is passed over — and the process is due at the
-    /// next. A ballot process: it closes, with its tallies and outcome.
+    /// ballot or its change no longer applies, when `ballot-passed-over` says so — and the process is
+    /// due at the next. A ballot process: it closes, with its tallies and outcome.
     fn wake(
         &self,
         world: &mut WorldView<'_, Self>,
@@ -349,11 +350,25 @@ fn open_scheduled(
     let scheduled = state.configuration().ballots().to_vec();
     while let Some(due) = scheduled.get(index).filter(|due| due.opens_at <= now) {
         index += 1;
-        let applies = due.change == Change::applying_to(state.in_force(&due.provision));
-        let Some(provision) = state.configuration().provision(&due.provision) else {
-            continue;
+        let provision = state
+            .configuration()
+            .provision(&due.provision)
+            .ok_or_else(|| unconfigured(BallotOpened::EVENT_TYPE))?;
+        let reason = if state.open(&due.provision).is_some() {
+            Some(PassOver::AlreadyOpen)
+        } else if due.change != Change::applying_to(state.in_force(&due.provision)) {
+            Some(PassOver::ChangeNotApplicable)
+        } else {
+            None
         };
-        if state.open(&due.provision).is_some() || !applies {
+        if let Some(reason) = reason {
+            // Consumed without opening, and said so (D-GA-4, coordinator ruling on #706).
+            facts.push(public::<BallotPassedOver>(&BallotPassedOver::new(
+                due.provision.clone(),
+                due.change,
+                due.entry,
+                reason,
+            )));
             continue;
         }
         let closes_at = WorldTime::from_seconds(now.seconds() + provision.voting_seconds());
