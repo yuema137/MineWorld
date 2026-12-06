@@ -238,6 +238,12 @@ with `ci_parity.py baseline`.
 - **Every `nightly`-labelled report checks the weekly.** It is overdue when no scheduled or dispatched weekly run on main has completed within 8 days (`WEEKLY_STALE_DAYS`). Pushes to a scratch branch, cancelled runs and runs in progress do not count.
   - An overdue weekly opens or comments on the weekly's own issue ("Weekly memory scale is red on main"), saying it is overdue and how to dispatch it.
   - **Cadence:** it comments once per fact, not once a night. Each comment carries a marker holding the last completed run's id, or `none`. A night whose last comment on the issue already carries that marker says nothing. A new weekly run, or a different reason, is said once.
+- **The night's verdict is recorded apart from reporting (#721 review R1).** The `report` job runs two steps, both `if: always()`:
+  1. **"Verdict of the night"** (`ci_nightly.py night-verdict`) computes the verdict before anything is reported. It writes the summary and `reports/night-verdict.json`, and exits 1 iff the night is not green.
+  2. **"Report the night"** (`ci_nightly.py report`) reads that file and writes the issues. It exits 1 only when reporting failed, which it prints.
+  - **What a skipped night inherits.** The gate reads the verdict step's conclusion on the commit's real night (`with_night_verdicts`, `recorded_verdict`): `success` is green, `failure` is red, and anything else is **inconclusive**. Anything else covers no such step, skipped, cancelled, and runs from before this note.
+  - It never reads the run's conclusion. A green night with a failed report stays green for the skipped nights after it, and a red one stays red.
+  - **An inconclusive skipped night** exits 1, says "last real night inconclusive" on #298, and is never green.
 - **Order and failures (#721 review S1).** The night's own issue (#298) is written first. The weekly check runs after it, so it can never keep a red night off #298.
   - Either failure is printed and makes the `report` job red, never a silent success: a `gh` failure posting or closing #298, or a failure of the weekly check (its read or its issue).
   - When posting to #298 fails, the weekly check still runs.
@@ -251,12 +257,28 @@ with `ci_parity.py baseline`.
 - a skipped red night commenting on #298 first and then checking the weekly, red;
 - a skipped green night touching no issue but still checking, green;
 - a scratch night not checking;
-- a failing weekly check leaving the #298 comment written and the job red, on a red night and on a green one;
-- a failure to post to, or to close, #298 making the job red, the weekly still checked;
+- a failing weekly check leaving the #298 comment written and the report step red, on a red night and on a green one, with the verdict step unchanged;
+- a failure to post to, or to close, #298 making the report step red, the weekly still checked;
+- a green night whose run failed inherited green, and a red one inherited red;
+- a run with no recorded verdict, a verdict step skipped or cancelled, and a run from before the step all inconclusive;
+- another job's step of that name not counting;
+- an inconclusive skipped night exiting 1 and posting;
+- the report step with no verdict file posting the night as red;
+- the workflow's verdict step named as the gate reads it, before the report step;
 - the overdue marker staying the same from night to night for the same last run, and the dedupe reading the issue's last comment (or its body);
 - seven `weekly_overdue` cases.
 
-Mutations caught (11):
+Mutations caught (18). The R1 ones:
+
+- the run's conclusion inherited again;
+- no recorded verdict read as green;
+- the report step read as the verdict;
+- a skipped step read as green;
+- an inconclusive skipped night exiting green;
+- a reporting failure changing the verdict file;
+- the report step not posting a skipped red night.
+
+The earlier ones:
 
 - a red skipped night posting nothing;
 - a green one posting;

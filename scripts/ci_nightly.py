@@ -179,7 +179,12 @@ def decide(event: str, ref: str, sha: str, run_id: str, force: str, requested: s
         # night is a real night that proved nothing. Green only on `success` (#697 review, item 4).
         on_commit = [run for run in runs if str(run.get("id")) != run_id and run.get("head_sha") == sha]
         real = min(on_commit, key=lambda run: int(run.get("id", 0)))
-        verdict = "green" if real.get("conclusion") == "success" else "red"
+        # The night's own recorded verdict (`report`'s "Verdict of the night" step, read by gate() into
+        # `night_verdict`), never the run's conclusion: a reporting failure fails the run but not the night (#721
+        # review R1). A night with no readable verdict is inconclusive, never green.
+        verdict = str(real.get("night_verdict") or "inconclusive")
+        if verdict not in ("green", "red"):
+            verdict = "inconclusive"
         when = str(real.get("created_at", ""))[:10] or "unknown date"
         return Gate(False, groups, f"skipped: main unmoved since {previous}; last real night {when} "
                     f"(run {real.get('id')}) {verdict}", label, previous, verdict)
@@ -195,11 +200,47 @@ def nightly_runs(repo: str) -> list[dict[str, object]] | Unmet:
         return error if isinstance(error, Unmet) else Unmet(f"unreadable answer: {error}")
 
 
+VERDICT_STEP = "Verdict of the night"
+"""The `report` job's first step: its conclusion is the night's own verdict (success: green, failure: red), apart
+from any failure to report it (#721 review R1)."""
+
+
+def recorded_verdict(jobs: list[dict[str, object]]) -> str:
+    """A run's night verdict from its jobs: the `report` job's VERDICT_STEP concluded success (green) or failure
+    (red); anything else (no such job or step, skipped, cancelled, a run from before the step existed) is
+    inconclusive."""
+    for job in jobs:
+        if job.get("name") != "report":
+            continue
+        for step in job.get("steps") or []:
+            if isinstance(step, dict) and step.get("name") == VERDICT_STEP:
+                return {"success": "green", "failure": "red"}.get(str(step.get("conclusion")), "inconclusive")
+    return "inconclusive"
+
+
+def with_night_verdicts(repo: str, sha: str, runs: list[dict[str, object]]) -> list[dict[str, object]]:
+    """The runs, those on `sha` carrying `night_verdict` read from their jobs; a failed read leaves it inconclusive."""
+    out = []
+    for run in runs:
+        if run.get("head_sha") == sha:
+            try:
+                answer = gh("api", f"repos/{repo}/actions/runs/{run.get('id')}/jobs?per_page=100")
+                verdict = recorded_verdict(list(json.loads(answer)["jobs"]))
+            except (Unmet, ValueError, KeyError) as error:
+                print(f"[gate] run {run.get('id')}: its verdict could not be read ({error}); inconclusive")
+                verdict = "inconclusive"
+            run = {**run, "night_verdict": verdict}
+        out.append(run)
+    return out
+
+
 def gate(output: str) -> int:
     env = os.environ
     event, ref = env.get("EVENT", ""), env.get("REF", "")
     keyed = event == "schedule" or (event == "workflow_dispatch" and ref == MAIN and env.get("FORCE") == "false")
     runs = nightly_runs(env.get("REPO", "")) if keyed else []
+    if not isinstance(runs, Unmet):
+        runs = with_night_verdicts(env.get("REPO", ""), env.get("SHA", ""), runs)
     decided = decide(event, ref, env.get("SHA", ""), env.get("RUN_ID", ""), env.get("FORCE", ""),
                      env.get("GROUPS", ""), runs)
     print(f"[gate] {decided.reason}; groups {', '.join(decided.groups)}; issue label {decided.issue or 'none'}")
@@ -602,7 +643,11 @@ def skipped_night(reason: str, inherited: str) -> tuple[str, int]:
     red night stays red ("skipped, last real night <date> red"), never green for having run nothing."""
     if inherited == "red":
         return f"## Nightly skipped, last real night red\n\n{reason}\n", 1
-    return f"## Nightly skipped\n\n{reason}\n", 0
+    if inherited == "green":
+        return f"## Nightly skipped\n\n{reason}\n", 0
+    # No readable verdict for the last real night (#721 review R1): unknown is never green, and says so.
+    return (f"## Nightly skipped, last real night inconclusive\n\n{reason}\n\nThe last real night recorded no "
+            f"readable verdict, so nothing is known about this commit.\n"), 1
 
 
 WEEKLY_STALE_DAYS = 8
@@ -678,21 +723,56 @@ def weekly_after(env: dict[str, str], code: int) -> int:
     return code
 
 
-def report(artifacts: Path) -> int:
+VERDICT_FILE = "night-verdict.json"
+"""What the verdict step hands the report step: {"verdict": "green"|"red", "skipped": bool, "body": str}."""
+
+
+def night_verdict(artifacts: Path) -> int:
+    """`report`'s first step, VERDICT_STEP: the night's own verdict, written to VERDICT_FILE and the job summary
+    before anything is reported. It exits 1 iff the night is not green, so its conclusion is the verdict the next
+    skipped night inherits (gate(), with_night_verdicts); reporting failures happen in the next step and never
+    change it (#721 review R1)."""
     env = dict(os.environ)
     needs = json.loads(env.get("NEEDS", "{}") or "{}")
     gate_result = str(needs.get("gate", {}).get("result", "absent"))
-    summary = Path(env["GITHUB_STEP_SUMMARY"]) if env.get("GITHUB_STEP_SUMMARY") else None
     if gate_result == "success" and env.get("GATE_RUN") != "true":
-        text, code = skipped_night(env.get("GATE_REASON", ""), env.get("GATE_INHERITED", ""))
-        print(text)
-        if summary:
-            summary.write_text(text, encoding="utf-8")
-        # A skipped night that keeps a red verdict says so on the one issue (#720's audit: three skipped nights
-        # after the red 2026-12-02 posted nothing). A green one changes nothing: the real night already closed it.
-        if code != 0 and env.get("GATE_ISSUE"):
-            code = post_nightly(env, True, text, code)
-        return weekly_after(env, code)
+        body, code = skipped_night(env.get("GATE_REASON", ""), env.get("GATE_INHERITED", ""))
+        skipped = True
+    else:
+        body, code = night_body(env, needs, gate_result, artifacts)
+        skipped = False
+    print(body, flush=True)
+    if env.get("GITHUB_STEP_SUMMARY"):
+        Path(env["GITHUB_STEP_SUMMARY"]).write_text(body, encoding="utf-8")
+    artifacts.mkdir(parents=True, exist_ok=True)
+    (artifacts / VERDICT_FILE).write_text(json.dumps({"verdict": "red" if code else "green", "skipped": skipped,
+                                                      "body": body}), encoding="utf-8")
+    return code
+
+
+def report(artifacts: Path) -> int:
+    """`report`'s second step: the issues. It reads the verdict step's file; it exits 1 only when reporting failed
+    (printed), never for the night's verdict, which is the first step's."""
+    env = dict(os.environ)
+    try:
+        recorded = json.loads((artifacts / VERDICT_FILE).read_text(encoding="utf-8"))
+        is_red, skipped, body = recorded["verdict"] == "red", bool(recorded["skipped"]), str(recorded["body"])
+    except (OSError, ValueError, KeyError) as error:
+        is_red, skipped = True, False
+        body = (f"## Nightly verdict unknown\n\nThe verdict step wrote nothing readable ({error}); the night is "
+                f"inconclusive.\n")
+    code = 0
+    # A skipped night posts only when it is not green (#720's audit: three skipped nights after the red 2026-12-02
+    # posted nothing); a green one changes nothing, the real night already closed the issue. A real night always
+    # reports: red comments, green closes.
+    if env.get("GATE_ISSUE") and (is_red or not skipped):
+        code = post_nightly(env, is_red, body, code)
+    return weekly_after(env, code)
+
+
+def night_body(env: dict[str, str], needs: dict[str, dict[str, object]], gate_result: str,
+               artifacts: Path) -> tuple[str, int]:
+    """A real night's report body and verdict code (1: red)."""
     groups = [name for name in env.get("GATE_GROUPS", "").split(",") if name]
     rows = classify_jobs(needs, groups, artifacts)
     repo, sha, run_id, ref = env.get("REPO", ""), env.get("SHA", ""), env.get("RUN_ID", ""), env.get("REF", "")
@@ -706,18 +786,13 @@ def report(artifacts: Path) -> int:
                          trend_section(repo, ref, run_id), is_red)
     if gate_result != "success":
         body = f"**The gate did not succeed ({gate_result}); nothing is known about tonight.**\n\n" + body
-    print(body, flush=True)
-    if summary:
-        summary.write_text(body, encoding="utf-8")
-    code = 1 if is_red else 0
-    if env.get("GATE_ISSUE"):
-        code = post_nightly(env, is_red, body, code)
-    return weekly_after(env, code)
+    return body, 1 if is_red else 0
 
 
 def post_nightly(env: dict[str, str], is_red: bool, body: str, code: int) -> int:
-    """The night's own issue (#298): written first. A failure to write it is printed and makes the job red, never a
-    silent success; the weekly check still runs after it (#721 review S1)."""
+    """The night's own issue (#298): written first. A failure to write it is printed and makes the report step red,
+    never a silent success; the weekly check still runs after it (#721 review S1). The night's verdict is the
+    verdict step's and does not change (R1)."""
     try:
         handle_issue(env.get("REPO", ""), env["GATE_ISSUE"], is_red, body, env.get("SHA", ""), env.get("RUN_ID", ""))
     except (Unmet, ValueError, KeyError, OSError) as error:
@@ -765,18 +840,18 @@ def _weekly_run(event: str, conclusion: str, days_ago: int) -> dict[str, object]
             "created_at": started.strftime("%Y-%m-%dT%H:%M:%SZ")}
 
 
-def skipped_report_calls(inherited: str, label: str = "nightly", fail: str = "") -> tuple[list[str], int]:
-    """What `report` does on a skipped night that inherits `inherited`: the issue labels it writes (in order) with
-    `weekly-check` when it checked the weekly, and its exit code. No network: the issue and the weekly check are
-    stubbed; `fail` names the one that raises (`nightly` or `weekly`)."""
+def skipped_report_calls(inherited: str, label: str = "nightly", fail: str = "") -> tuple[list[str], int, int]:
+    """What the `report` job's two steps do on a skipped night that inherits `inherited`: the issue labels written
+    (in order) with `weekly-check` when the weekly was checked, the verdict step's exit code and the report step's.
+    No network: the issue and the weekly check are stubbed; `fail` names the one that raises (`nightly` or
+    `weekly`)."""
     calls: list[str] = []
     saved = (handle_issue, check_weekly, dict(os.environ))
 
     def issue(repo: str, label: str, is_red: bool, *rest: object, **kw: object) -> None:
         if fail == "nightly":
             raise Unmet("gh issue comment: HTTP 502")
-        if is_red:
-            calls.append(label)
+        calls.append(label if is_red else f"{label} (green: close)")
 
     def weekly(repo: str) -> None:
         calls.append("weekly-check")
@@ -788,13 +863,31 @@ def skipped_report_calls(inherited: str, label: str = "nightly", fail: str = "")
                        "GATE_REASON": "skipped: main unmoved", "GATE_INHERITED": inherited, "GATE_ISSUE": label})
     os.environ.pop("GITHUB_STEP_SUMMARY", None)
     try:
-        with contextlib.redirect_stdout(io.StringIO()):
-            code = report(Path(tempfile.gettempdir()))
+        with tempfile.TemporaryDirectory() as scratch, contextlib.redirect_stdout(io.StringIO()):
+            verdict = night_verdict(Path(scratch))
+            reported = report(Path(scratch))
     finally:
         globals()["handle_issue"], globals()["check_weekly"] = saved[0], saved[1]
         os.environ.clear()
         os.environ.update(saved[2])
-    return calls, code
+    return calls, verdict, reported
+
+
+def no_verdict_file_report() -> tuple[list[tuple[str, bool]], int]:
+    """The report step when the verdict step wrote nothing: what it posts (label, red) and its exit code."""
+    posted: list[tuple[str, bool]] = []
+    saved = (handle_issue, check_weekly, dict(os.environ))
+    globals()["handle_issue"] = lambda repo, label, is_red, *rest, **kw: posted.append((label, is_red))
+    globals()["check_weekly"] = lambda repo: None
+    os.environ.update({"GATE_ISSUE": "nightly"})
+    try:
+        with tempfile.TemporaryDirectory() as scratch, contextlib.redirect_stdout(io.StringIO()):
+            code = report(Path(scratch))
+    finally:
+        globals()["handle_issue"], globals()["check_weekly"] = saved[0], saved[1]
+        os.environ.clear()
+        os.environ.update(saved[2])
+    return posted, code
 
 
 def green_close_fails() -> int:
@@ -826,7 +919,8 @@ def said_on_weekly(comments: list[str], body: str, marker: str) -> bool:
 
 def self_test() -> int:
     sha, other = "a" * 40, "b" * 40
-    runs = [{"id": 9, "head_sha": other, "conclusion": "cancelled"}, {"id": 8, "head_sha": sha, "conclusion": "success"},
+    runs = [{"id": 9, "head_sha": other, "conclusion": "cancelled"},
+            {"id": 8, "head_sha": sha, "conclusion": "success", "night_verdict": "green"},
             {"id": 7, "head_sha": other, "conclusion": "failure"}]
     moved = [{"id": 8, "head_sha": other, "conclusion": "failure"}]
     unmoved = decide("schedule", MAIN, sha, "10", "", "", runs)
@@ -845,19 +939,50 @@ def self_test() -> int:
         ("a red night followed by an unmoved night inherits red, with the real night's date",
          (lambda g: not g.run and g.inherited == "red" and "last real night 2026-12-02 (run 8) red" in g.reason)(
              decide("schedule", MAIN, sha, "10", "", "",
-                    [{"id": 8, "head_sha": sha, "conclusion": "failure", "created_at": "2026-12-02T08:01:36Z"},
+                    [{"id": 8, "head_sha": sha, "conclusion": "failure", "created_at": "2026-12-02T08:01:36Z",
+                      "night_verdict": "red"},
                      {"id": 7, "head_sha": other, "conclusion": "success", "created_at": "2026-12-01T08:00:00Z"}]))),
         ("a chain of skipped nights keeps the oldest real night on the commit",
          (lambda g: g.inherited == "red" and "2026-12-02 (run 8)" in g.reason)(
              decide("schedule", MAIN, sha, "11", "", "",
                     [{"id": 10, "head_sha": sha, "conclusion": "failure", "created_at": "2026-12-04T08:00:00Z"},
                      {"id": 9, "head_sha": sha, "conclusion": "failure", "created_at": "2026-12-03T08:00:00Z"},
-                     {"id": 8, "head_sha": sha, "conclusion": "failure", "created_at": "2026-12-02T08:01:36Z"},
+                     {"id": 8, "head_sha": sha, "conclusion": "failure", "created_at": "2026-12-02T08:01:36Z",
+                      "night_verdict": "red"},
                      {"id": 7, "head_sha": other, "conclusion": "success", "created_at": "2026-12-01T08:00:00Z"}]))),
         ("an unmoved night after a green one stays green", unmoved.inherited == "green"),
+        # #721 review R1: the night's own recorded verdict, never the run's conclusion.
+        ("a green night whose run failed (its reporting failed) is inherited green",
+         decide("schedule", MAIN, sha, "10", "", "",
+                [{"id": 8, "head_sha": sha, "conclusion": "failure", "night_verdict": "green"}]).inherited == "green"),
+        ("a red night whose run failed is inherited red",
+         decide("schedule", MAIN, sha, "10", "", "",
+                [{"id": 8, "head_sha": sha, "conclusion": "failure", "night_verdict": "red"}]).inherited == "red"),
+        ("a successful run with no recorded verdict is inconclusive, never green",
+         decide("schedule", MAIN, sha, "10", "", "",
+                [{"id": 8, "head_sha": sha, "conclusion": "success"}]).inherited == "inconclusive"),
+        ("the verdict step decides, the report step does not: green with a failed report",
+         recorded_verdict([{"name": "report", "steps": [{"name": VERDICT_STEP, "conclusion": "success"},
+                                                         {"name": "Report the night", "conclusion": "failure"}]}])
+         == "green"),
+        ("the verdict step decides: red with a failed report",
+         recorded_verdict([{"name": "report", "steps": [{"name": VERDICT_STEP, "conclusion": "failure"},
+                                                         {"name": "Report the night", "conclusion": "failure"}]}])
+         == "red"),
+        *[(f"a verdict step {how} is inconclusive",
+           recorded_verdict([{"name": "report", "steps": [{"name": VERDICT_STEP, "conclusion": how}]}])
+           == "inconclusive") for how in ("skipped", "cancelled", None)],
+        ("a run without the verdict step (before #721) is inconclusive",
+         recorded_verdict([{"name": "report", "steps": [{"name": "Report the night", "conclusion": "success"}]}])
+         == "inconclusive"),
+        ("another job's step of that name does not count",
+         recorded_verdict([{"name": "gate", "steps": [{"name": VERDICT_STEP, "conclusion": "success"}]}])
+         == "inconclusive"),
+        ("a skipped night inheriting inconclusive exits 1 and says so",
+         (lambda t: t[1] == 1 and "inconclusive" in t[0])(skipped_night("skipped: …", "inconclusive"))),
         # #697 review, item 4: only a successful real night is green.
-        *[(f"a real night that ended {how} is inherited red, never green",
-           (lambda g: not g.run and g.inherited == "red" and "(run 8) red" in g.reason)(
+        *[(f"a real night that ended {how} with no recorded verdict is inconclusive, never green",
+           (lambda g: not g.run and g.inherited == "inconclusive" and "(run 8) inconclusive" in g.reason)(
                decide("schedule", MAIN, sha, "10", "", "",
                       [{"id": 9, "head_sha": sha, "conclusion": "success", "created_at": "2026-12-03T08:00:00Z"},
                        {"id": 8, "head_sha": sha, "conclusion": how, "created_at": "2026-12-02T08:00:00Z"},
@@ -868,18 +993,25 @@ def self_test() -> int:
         ("a skipped night that inherits green exits 0", skipped_night("skipped: …", "green")[1] == 0),
         # #720's audit: the skipped nights after a red one posted nothing; they now say so on the one issue.
         ("a skipped night that inherits red comments on the nightly issue first, then checks the weekly; red",
-         skipped_report_calls("red") == (["nightly", "weekly-check"], 1)),
+         skipped_report_calls("red") == (["nightly", "weekly-check"], 1, 0)),
         ("a skipped night that inherits green touches no issue, and still checks the weekly; green",
-         skipped_report_calls("green") == (["weekly-check"], 0)),
-        ("a scratch night does not check the weekly", skipped_report_calls("green", "nightly-scratch") == ([], 0)),
-        # #721 review S1: the weekly check cannot keep a red night off #298, and neither failure is silent.
-        ("a failing weekly check leaves the nightly comment written, and the job red",
-         skipped_report_calls("red", fail="weekly") == (["nightly", "weekly-check"], 1)),
-        ("a failing weekly check on a green night makes the job red, not silent",
-         skipped_report_calls("green", fail="weekly") == (["weekly-check"], 1)),
-        ("a green night whose closing of #298 fails is a red job, not a silent success", green_close_fails() == 1),
-        ("a failure to post to #298 is a red job, and the weekly is still checked",
-         skipped_report_calls("red", fail="nightly") == (["weekly-check"], 1)),
+         skipped_report_calls("green") == (["weekly-check"], 0, 0)),
+        ("a skipped night that inherits inconclusive comments on the nightly issue; not green",
+         skipped_report_calls("inconclusive") == (["nightly", "weekly-check"], 1, 0)),
+        ("a scratch night does not check the weekly",
+         skipped_report_calls("green", "nightly-scratch") == ([], 0, 0)),
+        # #721 review S1: the weekly check cannot keep a red night off #298, and neither failure is silent. R1: a
+        # reporting failure fails the report step, never the verdict step the next skipped night inherits.
+        ("a failing weekly check leaves the nightly comment written; verdict red, report step red",
+         skipped_report_calls("red", fail="weekly") == (["nightly", "weekly-check"], 1, 1)),
+        ("a failing weekly check on a green night: verdict green, report step red (loud, not inherited)",
+         skipped_report_calls("green", fail="weekly") == (["weekly-check"], 0, 1)),
+        ("a green night whose closing of #298 fails is a red report step, not a silent success",
+         green_close_fails() == 1),
+        ("a failure to post to #298: verdict red, report step red, the weekly still checked",
+         skipped_report_calls("red", fail="nightly") == (["weekly-check"], 1, 1)),
+        ("a report step with no verdict file posts the night as red (the verdict step already failed loudly)",
+         no_verdict_file_report() == ([("nightly", True)], 0)),
         # The weekly alarm comments once per fact, not once a night (#721 review nit).
         ("weekly: the same last run keeps the same marker",
          weekly_overdue([_weekly_run("schedule", "success", 9)], NOW)[1]
@@ -1001,6 +1133,12 @@ def self_test_workflow() -> list[tuple[str, bool]]:
          and len(needs) == len(jobs) + 1),
         ("every repeat shard of an OS is in JOBS",
          all(job in jobs for _, shards, _ in REPEAT_OS for job in shards)),
+        # #721 review R1: the gate reads the verdict step by name; it runs first, always, before the report step.
+        ("the report job's first step after setup is the verdict, named as the gate reads it, then the report",
+         re.search(rf"- name: {re.escape(VERDICT_STEP)}\n        if: always\(\)\n(?:.*\n)*?        run: python3 "
+                   r"scripts/ci_nightly\.py night-verdict --artifacts reports\n", report) is not None
+         and report.index(f"- name: {VERDICT_STEP}") < report.index("- name: Report the night")
+         and "run: python3 scripts/ci_nightly.py report --artifacts reports\n" in report),
         *self_test_weekly(keys, jobs),
     ]
 
@@ -1158,6 +1296,8 @@ def main(arguments: list[str]) -> int:
             return gate(arguments[2])
         if arguments[:1] == ["verdict"]:
             return verdict(arguments[1:])
+        if arguments[:1] == ["night-verdict"] and len(arguments) == 3 and arguments[1] == "--artifacts":
+            return night_verdict(Path(arguments[2]))
         if arguments[:1] == ["report"] and len(arguments) == 3 and arguments[1] == "--artifacts":
             return report(Path(arguments[2]))
         if arguments[:1] == ["report"] and arguments[1::2] == ["--artifacts", "--suite"] and arguments[4:] == ["weekly"]:
