@@ -97,7 +97,7 @@ pub use mineworld_persistence::WorldRevision;
 pub use parity::{RequestField, SemanticCore, differing_fields, semantic_core};
 pub use perception::{
     EventPerception, HistoryUnavailable, PerceivedHistory, PerceivesNoEvents, PerceivesNothing,
-    Perception, PerceptionContext,
+    Perception, PerceptionContext, ReadEnd,
 };
 pub use protocol::{
     ClientFrame, ClockState, ClosingReason, CorrelationToken, PROTOCOL_VERSION, PayloadForm,

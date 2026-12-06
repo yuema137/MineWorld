@@ -904,3 +904,81 @@ The same applies if the Windows measurement or C5 shows the 2 s bounds cannot ho
 - Any implementation.
 - WAL growth under a stalled reader: reasoned from SQLite's WAL rules, not measured.
 - Nightly 47687140210 (the CI lane reports it).
+
+## 17. Execution ledger (live)
+
+```text
+Session:       fresh implementation session, dispatched by the primary coordinator 2026-12-06
+Worktree:      /Users/yuema137/mineworld-worktrees/impl-ca13 (this session alone)
+Branch:        mvp0/pr-ca13-streamed-backfill-impl, from origin/main f47b1ad64 (design merged at a3ba82575)
+Target dir:    /Users/yuema137/mineworld-worktrees/_targets/impl-ca13 (deleted at the end)
+Evidence:      /Users/yuema137/mineworld-worktrees/_evidence/ca13-impl/
+Endpoint:      implement, validate, commit, push the branch, open the PR ready for review (coordinator's
+               dispatch, CLAUDE.md §3.4 grants); merge: never (operator only).
+```
+
+### 17.1 Bounded discoveries and deviations
+
+**D-1. The read's stop flag is a parameter of `perceived` (seam detail, §3.3 vs §3.4).**
+- Previous assumption: §3.4's signature (`each` only) carries the stop; §3.3 also requires a cancel flag
+  checked "on every folded fact, admitted or not".
+- Audit: the fold is inside the history (`SavedHistory` runs `perceived_by` over the save); `each` is called
+  only for admitted facts, so nothing outside the history can see a folded-but-not-admitted fact.
+- Decision: `perceived(&self, observer, since, through, stop: &AtomicBool, each)`; the history reads `stop`
+  (one relaxed load) per folded fact. Both implementers are in this repository (§3.4), ownership does not
+  move, and §3.3's behaviour is exactly what the flag implements. No other seam change.
+- Validation: F-6's near-head stop and M-CA13f (C3).
+
+**D-2. `HistoryUnavailable` carries the failed position.**
+- §3.5's latch records "the `EventId` (or block) at which a read failed", and `verify(Some(at))` probes it.
+  Only the history knows the failed fact (the reader sees admitted facts only). `HistoryUnavailable` changes
+  from `HistoryUnavailable(pub String)` to `{ cause, at: Option<EventId> }` with `new`, `at`, `cause`,
+  `position`; its `Display` is the cause, so every `detail` text built from it is unchanged.
+- `SavedHistory` reports the id of the row whose decode failed, or the fact after the last decoded one when
+  the row itself could not be read.
+
+**D-3. F-1's "unrenderable" cases cannot be constructed.**
+- Audit: `wire_fact` fails only if `serde_json::to_value(EventEnvelope)` or the read-back through the
+  contract's `TryFrom<EventEnvelopeFields>` fails. Every constructor of an envelope's parts validates
+  (`EventTypeId::from_static`/`SystemId::from_static` are compile-time checked, `PlaceId::new` checks the
+  type, the opaque ids round-trip any `u64`, `EventEnvelope::new` takes the event type from the record), and
+  `EventEnvelope` has no constructor that lets the halves disagree. So no test can hand the server an
+  envelope that `wire_fact` refuses.
+- Consequence: the skip of an unrenderable fact stays the same `filter_map` before chunking. For the chunker,
+  "every admitted fact is unrenderable" is "no rendered fact", which F-1 pins as the "nothing learned" case
+  (one empty frame, `through` = head). Recorded rather than faked with a test-only renderer.
+
+### 17.2 Commit ledger
+
+**C1. Seam and golden, no behaviour change.**
+- [x] Implementation.
+  - `server/src/perception.rs`: `PerceivedHistory::perceived` pushes into `each` and returns
+    `Result<ReadEnd, HistoryUnavailable>`; `verify(at)`; `ReadEnd { Completed, Stopped }`;
+    `HistoryUnavailable { cause, at }` (D-1, D-2). `ReadEnd` re-exported from `lib.rs`.
+  - `server/src/protocol/fact.rs::read_backfill`: collects through the sink into the same `Vec`, with a stop
+    flag that is never set, then today's `backfill_frames`. Behaviour identical.
+  - `tools/cli/src/history.rs`: `SavedHistory::perceived` streams into the sink (stop flag read per folded
+    fact); `verify` opens the save and decodes the fact `at` (or the first) through `facts_after(at - 1)`;
+    `Decoded` keeps the failed fact's id. `with_saved_facts` (used by `mineworld perceived`) is unchanged.
+  - `server/tests/facts.rs`: `TableHistory` in the sink form (`offer`, `read_all` helpers); CA-5 reads
+    through `read_all`; F-1 `the_backfill_frames_are_the_golden_frames` with `GoldenHistory` and the
+    golden world (800 genesis facts; seats learning 0, 256, 768, 257 of them).
+  - `server/tests/backfill_frames.golden` (562 319 bytes, sha256
+    `ebe7bc6440f71665a609a0652937801500c8aa9bfe093f36bac48feb2ae6df4f`): 7 cases, 11 frames.
+- [x] Validation.
+  - Golden captured on the **unchanged base** f47b1ad64 (only `server/tests/facts.rs` edited), through
+    today's `read_backfill`/`backfill_frames` over a real socket:
+    `MINEWORLD_WRITE_BACKFILL_GOLDEN=1 cargo test -p mineworld-server --test facts the_backfill_frames_are_the_golden_frames`;
+    then the comparing run twice on the base: PASS, PASS (deterministic).
+  - After the seam edit: `cargo test -p mineworld-server`: every target PASS (lib 94, facts 7 including F-1
+    byte-equal to the base golden, the other socket tests unchanged).
+  - `cargo test -p mineworld-cli --test perceived`: 3 passed, CA-13 ignored as before (41 s).
+  - `cargo clippy -p mineworld-server -p mineworld-cli --all-targets -- -D warnings`: clean. `cargo fmt`: clean.
+- [x] Review.
+  - Every implementer (2) and caller (`read_backfill`, CA-5) audited; `with_saved_facts`'s other caller
+    (`tools/cli/src/perceived.rs`) keeps its error type. `Display` of `HistoryUnavailable` is the cause, so
+    the `cursor_unavailable` detail text is unchanged.
+  - `SavedHistory`: a sink `Break` returns `Stopped` before the decode error is consulted, which is right (the
+    consumer left; the history is not judged). A `take_while` ended by the flag is `Stopped`, never `Completed`.
+  - `verify(Some(1))` reads from the first fact (`checked_sub` then `> 0`), so the probe of fact 1 is the
+    same as the open.

@@ -20,6 +20,8 @@ mod support;
 
 use std::collections::BTreeSet;
 use std::net::SocketAddr;
+use std::ops::ControlFlow;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -27,8 +29,8 @@ use futures_util::{SinkExt, StreamExt};
 use mineworld_contracts::{ActionId, EntityId, EventEnvelope, EventId, Visibility};
 use mineworld_server::{
     ClosingReason, EventPerception, HistoryUnavailable, HostConfig, HostError, HostedWorld,
-    JoinRequest, OfferedResume, PerceivedHistory, PerceivedJoin, PerceivesNothing, RefusalCode,
-    ServerFrame, SessionId, Streamed, WorldHost, app,
+    JoinRequest, OfferedResume, PerceivedHistory, PerceivedJoin, PerceivesNothing, ReadEnd,
+    RefusalCode, ServerFrame, SessionId, Streamed, WorldHost, app,
 };
 use serde_json::{Value, json};
 use tokio_tungstenite::tungstenite::Message;
@@ -70,8 +72,10 @@ impl PerceivedHistory for TableHistory {
         observer: EntityId,
         since: Option<EventId>,
         through: EventId,
-    ) -> Result<Vec<EventEnvelope>, HistoryUnavailable> {
-        Ok(self
+        stop: &AtomicBool,
+        each: &mut dyn FnMut(EventEnvelope) -> ControlFlow<()>,
+    ) -> Result<ReadEnd, HistoryUnavailable> {
+        let facts: Vec<EventEnvelope> = self
             .0
             .lock()
             .expect("sound")
@@ -79,8 +83,51 @@ impl PerceivedHistory for TableHistory {
             .filter(|fact| since.is_none_or(|since| fact.id() > since) && fact.id() <= through)
             .filter(|fact| admitted(fact, observer))
             .cloned()
-            .collect())
+            .collect();
+        Ok(offer(facts, stop, each))
     }
+
+    fn verify(&self, _at: Option<EventId>) -> Result<(), HistoryUnavailable> {
+        Ok(())
+    }
+}
+
+/// Offers `facts` to `each` in order, as a history does: stopped by a `Break` or by `stop`.
+fn offer(
+    facts: impl IntoIterator<Item = EventEnvelope>,
+    stop: &AtomicBool,
+    each: &mut dyn FnMut(EventEnvelope) -> ControlFlow<()>,
+) -> ReadEnd {
+    for fact in facts {
+        if stop.load(Ordering::Relaxed) || each(fact).is_break() {
+            return ReadEnd::Stopped;
+        }
+    }
+    ReadEnd::Completed
+}
+
+/// Everything `history` offers for one read, collected: what an in-process caller reads.
+fn read_all(
+    history: &dyn PerceivedHistory,
+    observer: EntityId,
+    since: Option<EventId>,
+    through: EventId,
+) -> Vec<EventEnvelope> {
+    let mut facts = Vec::new();
+    let end = history
+        .perceived(
+            observer,
+            since,
+            through,
+            &AtomicBool::new(false),
+            &mut |fact| {
+                facts.push(fact);
+                ControlFlow::Continue(())
+            },
+        )
+        .expect("readable");
+    assert_eq!(end, ReadEnd::Completed);
+    facts
 }
 
 /// `support`'s world, perceiving no observation of its own (so `events` holds only what the server
@@ -320,13 +367,15 @@ async fn an_overflowing_perceived_stream_is_released_lagged_and_resumes_without_
     let start = again.perceived().expect("a perceived start").clone();
     let backfill = start.backfill.expect("facts were missed");
     assert_eq!(backfill.since, Some(cursor));
-    let missed: Vec<u64> = backfill
-        .history
-        .perceived(again.observer(), backfill.since, backfill.through)
-        .expect("readable")
-        .iter()
-        .map(|fact| fact.id().raw())
-        .collect();
+    let missed: Vec<u64> = read_all(
+        &*backfill.history,
+        again.observer(),
+        backfill.since,
+        backfill.through,
+    )
+    .iter()
+    .map(|fact| fact.id().raw())
+    .collect();
 
     host.submit(
         alice.observer(),
@@ -828,4 +877,194 @@ async fn a_fact_is_judged_where_people_were_when_it_was_recorded() {
         vec![*line, *later],
         "the hall's two lines, not the yard"
     );
+}
+
+// ---------------------------------------------------------------------------------------------
+// F-1 (pr-ca13 §6.4, I-CA13-1): the backfill's frames, byte for byte, against a golden file.
+// ---------------------------------------------------------------------------------------------
+
+/// How many facts the golden world records at genesis: its head, and the history its backfills read.
+const GOLDEN_FACTS: usize = 800;
+
+/// The committed frames, captured on the base before the backfill was streamed (pr-ca13 §11 C1).
+const GOLDEN: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/backfill_frames.golden");
+
+/// Set to rewrite [`GOLDEN`] from the frames the server sends now, instead of comparing with it. The
+/// documented writer: run once on the base, review the diff, commit it.
+const WRITE_GOLDEN: &str = "MINEWORLD_WRITE_BACKFILL_GOLDEN";
+
+/// A fixed history: the golden world's genesis facts, of which each observer learned the first `n`.
+/// Independent of `Visibility` — the table decides — so that each seat is one chunking case.
+struct GoldenHistory {
+    facts: Vec<EventEnvelope>,
+    learned: Vec<(EntityId, usize)>,
+}
+
+impl GoldenHistory {
+    fn admitted(&self, observer: EntityId) -> impl Iterator<Item = &EventEnvelope> {
+        let n = self
+            .learned
+            .iter()
+            .find(|(who, _)| *who == observer)
+            .map_or(0, |(_, n)| *n);
+        self.facts.iter().take(n)
+    }
+}
+
+impl PerceivedHistory for GoldenHistory {
+    fn perceived(
+        &self,
+        observer: EntityId,
+        since: Option<EventId>,
+        through: EventId,
+        stop: &AtomicBool,
+        each: &mut dyn FnMut(EventEnvelope) -> ControlFlow<()>,
+    ) -> Result<ReadEnd, HistoryUnavailable> {
+        let facts = self
+            .admitted(observer)
+            .filter(|fact| since.is_none_or(|since| fact.id() > since) && fact.id() <= through)
+            .cloned();
+        Ok(offer(facts, stop, each))
+    }
+
+    fn verify(&self, _at: Option<EventId>) -> Result<(), HistoryUnavailable> {
+        Ok(())
+    }
+}
+
+/// How many of the genesis facts each seat learned: 0, 256, 768 (256 × 3) and 257 (256 + 1).
+const LEARNED: [(&str, usize); 4] = [
+    (support::ALICE, 0),
+    (support::BOB, 256),
+    (support::CAROL, 768),
+    (support::DAVE, 257),
+];
+
+/// `support`'s two packs, four seated people, and [`GOLDEN_FACTS`] genesis facts — deterministic
+/// bytes, since every one is stated at the epoch by genesis — with the golden history over them.
+fn golden_world() -> Result<HostedWorld, HostError> {
+    let mut world = mineworld_kernel::World::new();
+    world.install(support::Placement)?;
+    world.install(support::Chatter)?;
+    let mut people = Vec::new();
+    for (seat, _) in LEARNED {
+        people.push(world.create_entity(key(seat), mineworld_contracts::EntityType::Person)?);
+    }
+    let facts = (0..GOLDEN_FACTS)
+        .map(|n| support::placed(people[n % people.len()], support::CAFE))
+        .collect();
+    let recorded = world.genesis(mineworld_contracts::WorldTime::EPOCH, facts)?;
+    let learned = people
+        .iter()
+        .zip(LEARNED)
+        .map(|(person, (_, n))| (*person, n))
+        .collect();
+    Ok(HostedWorld::new(world)
+        .seating(mineworld_server::SeatRoster::new(
+            LEARNED.map(|(seat, _)| key(seat)),
+        ))
+        .perceiving(PerceivesNothing)
+        .with_history(GoldenHistory {
+            facts: recorded,
+            learned,
+        }))
+}
+
+impl Client {
+    /// The text of every `perceived` frame this connection is sent before its first observation —
+    /// its backfill, as the bytes on the wire (`PROTOCOL.md` §5.8: no observation precedes it).
+    async fn backfill_text(&mut self) -> Vec<String> {
+        let mut frames = Vec::new();
+        loop {
+            let message = tokio::time::timeout(PATIENCE, self.socket.next())
+                .await
+                .expect("a frame within patience")
+                .expect("open")
+                .expect("well formed");
+            let Message::Text(text) = message else {
+                continue;
+            };
+            match serde_json::from_str(&text).expect("a server frame") {
+                ServerFrame::Perceived { .. } => frames.push(text.to_string()),
+                ServerFrame::Observation { .. } => return frames,
+                ServerFrame::Welcome { .. } | ServerFrame::Clock { .. } => {}
+                other => panic!("the backfill ended in {other:?}"),
+            }
+        }
+    }
+
+    /// Sends `leave` and reads until the server's `closing`: the seat was given up before it was sent.
+    async fn leave(mut self) {
+        self.send(&json!({ "t": "leave" })).await;
+        while !matches!(self.frame().await, ServerFrame::Closing { .. }) {}
+    }
+}
+
+/// F-1: every chunking case's `perceived` frames are byte-equal to [`GOLDEN`] — an empty history (one
+/// empty frame, `through` the head), exactly 256 and 256 × 3 facts, 256 + 1, a cursor in the middle of a
+/// frame and a mid-history cursor beside `since: null`, and a cursor past the last learned fact.
+#[tokio::test]
+async fn the_backfill_frames_are_the_golden_frames() {
+    let host = WorldHost::spawn(support::brisk(), golden_world)
+        .await
+        .expect("the world starts");
+    let (listener, address) = app::bind("127.0.0.1:0".parse().expect("an address"))
+        .await
+        .expect("a port");
+    tokio::spawn(async move {
+        let _ = app::serve(listener, host, support::admission()).await;
+    });
+    // Genesis facts are numbered from 1, so the n-th learned fact of every seat is fact n.
+    let cases: [(&str, &str, Value); 7] = [
+        ("nothing learned", support::ALICE, Value::Null),
+        ("256 learned", support::BOB, Value::Null),
+        ("768 learned", support::CAROL, Value::Null),
+        ("257 learned", support::DAVE, Value::Null),
+        (
+            "768 learned, since the middle of frame 2",
+            support::CAROL,
+            json!("300"),
+        ),
+        ("256 learned, since fact 100", support::BOB, json!("100")),
+        (
+            "768 learned, since the last of them",
+            support::CAROL,
+            json!("768"),
+        ),
+    ];
+    let mut written = String::new();
+    for (name, seat, since) in cases {
+        let mut client = Client::connect(address).await;
+        let welcome = client
+            .join(seat, json!({ "perceived": { "since": since } }))
+            .await;
+        assert!(
+            matches!(welcome, ServerFrame::Welcome { .. }),
+            "{name}: {welcome:?}"
+        );
+        let frames = client.backfill_text().await;
+        written.push_str(&format!("# {name}\n"));
+        for frame in frames {
+            written.push_str(&frame);
+            written.push('\n');
+        }
+        client.leave().await;
+    }
+    if std::env::var_os(WRITE_GOLDEN).is_some() {
+        std::fs::write(GOLDEN, &written).expect("the golden file is written");
+        return;
+    }
+    let golden = std::fs::read_to_string(GOLDEN).expect("the golden file is committed");
+    if written != golden {
+        let at = written
+            .lines()
+            .zip(golden.lines())
+            .position(|(now, then)| now != then);
+        panic!(
+            "the backfill frames differ from {GOLDEN} (first differing line: {at:?}; {} lines now, {} in \
+             the golden file)",
+            written.lines().count(),
+            golden.lines().count()
+        );
+    }
 }

@@ -39,9 +39,14 @@ pub(crate) async fn read_backfill(
         return Ok(Vec::new());
     };
     let read = tokio::task::spawn_blocking(move || {
+        let mut facts = Vec::new();
+        let never = std::sync::atomic::AtomicBool::new(false);
         history
-            .perceived(observer, since, through)
-            .map(|facts| backfill_frames(&facts, through))
+            .perceived(observer, since, through, &never, &mut |fact| {
+                facts.push(fact);
+                std::ops::ControlFlow::Continue(())
+            })
+            .map(|_| backfill_frames(&facts, through))
     })
     .await;
     let unavailable = || super::Refusal::new(super::RefusalCode::CursorUnavailable);
