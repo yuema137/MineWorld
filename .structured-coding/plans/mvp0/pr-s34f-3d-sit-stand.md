@@ -2814,6 +2814,22 @@ at its cause.** Owner: Claude (Opus 5.5), resuming on `f8d76047`. Logs and scrip
   and 2 **PASS** (345 rows each; the generator's rc 1 is its documented "no drawn seat" for the park benches the
   slice does not draw, A-17, judged by the gate). Seated-feet rows `cut` (legs reach no floor from the set) are counted,
   never passed (105 / 105 / 87).
+- **First item-4 attempt (coordinator, under PRIORITY_ONLY, stopped):** every failure was an undrawn window (Market Town 41
+  body runs with 1 of ~815 frames drawn, 9 partly drawn; Social Café 19 + 4); no clip or seat finding in any drawn frame;
+  the 4 fully drawn runs, street-bench-north.1 among them, passed at 0.0 mm. Display and system sleep were held off; the
+  pattern (~135 frames/s uncapped while undrawn, drawing coming back mid-run) is macOS not letting the window draw
+  (another Space, a full-screen app, a lock), not the run itself. Not a verdict.
+- [x] **Drawn-window wait and bounded retry (coordinator approved 2026-12-05)** in `slice_probe_seat.gd` and
+  `clip_contact.gd`: before each body's play the probe waits for the window to draw (`SliceClipContact.await_drawing`:
+  two process frames running each followed by `frame_post_draw`; at most `DRAW_WAIT_S` 120 s; a wait of 0.5 s or more
+  is logged `WAIT`); a play not drawn (`undrawn`) is played again on a new body, `CLIP_TRIES` 3 plays in all (`RETRY`
+  rows); still undrawn, it stays "unmeasured, not a pass"; `UNDRAWN_ABORT` 3 bodies running unmeasured stop item 4 for
+  the world ("FAIL: item 4 stopped ... the window is not drawable"; later points `SKIP`, never passes). Run policy, not
+  bounds; no bound changed. Planted mutation `--slice-seat-force-undrawn=<body,...|all>` (records no drawn frame).
+  Evidence (`s14/retry/`, windowed, normal slot): gdparse **PASS (162)**; alba-ferreira forced: 2 `RETRY`, then
+  unmeasured FAIL, while hugo-marchetti was measured (169 samples, deepest 0.0 mm), verdict FAIL as required; all
+  forced: alba, alice, bob each 3 plays unmeasured, then "item 4 stopped", north.2 and north.3 `SKIP`, `clips STOPPED`,
+  verdict FAIL as required. The runs also logged real waits of 2.0-2.7 s for the window to draw again.
 - **Ready for item 4**, alone (decision (d)): `_scratch/s34f/s14/run_item4.sh` (`CAST_PRIORITY=1`; the three worlds with
   `--slice-seat-clips=groups`, then the variant seeds 1 and 2). No item-4 run in this session. No server, contract,
   System or `clients/shared/sitting/` change. Remote CI: not consulted.

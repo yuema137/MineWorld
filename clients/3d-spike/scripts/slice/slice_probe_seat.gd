@@ -46,6 +46,21 @@ var _skips := 0
 var _clip_runs := 0
 var _clip_cut := 0
 var _clip_groups := {}
+## Item 4 in a window that may stop drawing (coordinator, 2026-12-05): bodies running whose plays all stayed undrawn, and
+## whether item 4 stopped for the world because the window is not drawable.
+var _undrawn_run := 0
+var _clip_abort := false
+## How many times one body is played at a seat when the window did not draw it: the play and two more. A passing
+## interruption (a Space switched and back) costs one more play; a window that stays undrawable is caught by the wait
+## and by UNDRAWN_ABORT. A run policy, not a bound: an unmeasured body is never passed.
+const CLIP_TRIES := 3
+## The longest a body waits for the window to draw again before a play, wall seconds: a brief interruption, not someone
+## away from the machine.
+const DRAW_WAIT_S := 120.0
+## A wait this long or longer is said in the log (shorter is the two frames the check itself takes).
+const WAIT_SAID_S := 0.5
+## Bodies running unmeasured after every play that stop item 4 for the world ("window not drawable").
+const UNDRAWN_ABORT := 3
 ## What is drawn in the place being checked (its furnishings and place art), for the seated feet's floor.
 var _drawn: Array = []
 ## Seated-feet rows not judged (the body beyond the IK's camera distance), never counted as passes.
@@ -123,6 +138,8 @@ func _seat_check() -> void:
 	if _clips_cover() != "":
 		print("clips    %d body runs (cover %s), %d points cut (never counted as passes)" % [_clip_runs,
 			_clips_cover(), _clip_cut])
+		if _clip_abort:
+			print("clips    STOPPED: the window was not drawable; the points after it were not judged (never counted as passes)")
 		if _clip_runs == 0:
 			_fails += 1
 			print("FAIL: item 4 judged no clip")
@@ -262,6 +279,9 @@ func _view_back(view: Array) -> void:
 ## A point the recorded slide cannot carry the body onto (`SliceSeating.slide_of` 0: the pelvis not behind its point,
 ## Q-S34f-1, or off its facing line beyond the takes' sideways travel, D-s6-2) is `CUT`: no clip plays there, and it
 ## is never counted as a pass. Rows: `clips    <point> with <body>: <n> samples, deepest <d> mm` or a FAIL per finding.
+## A play the window did not draw is played again ([method _clip_play]: `WAIT`, `RETRY` rows); UNDRAWN_ABORT bodies
+## running unmeasured stop item 4 for the world (`FAIL: item 4 stopped ... not drawable`). The planted mutation
+## `--slice-seat-force-undrawn=<body,...|all>` records no drawn frame for those bodies: they must end unmeasured.
 func _clip_rows(key: String, group: String, bodies: Array, at: Vector3, yaw: float, height: float, top: float,
 		drawn: Array, pose: Dictionary) -> void:
 	var cover := _clips_cover()
@@ -277,19 +297,22 @@ func _clip_rows(key: String, group: String, bodies: Array, at: Vector3, yaw: flo
 	if cover == "groups" and _clip_groups.has(group):
 		which = [bodies[bodies.size() - 1]]
 	_clip_groups[group] = true
+	if _clip_abort:
+		print("SKIP     clips at %s: item 4 stopped, the window is not drawable (never counted as a pass)" % key)
+		return
 	var gate := SliceClipContact.new()
+	var forced := _arg("--slice-seat-force-undrawn=").split(",", false)
 	for b: Array in which:
-		var rng := RandomNumberGenerator.new()
-		rng.seed = hash(b[0])
-		var n := NPC.make_body(rng, NPC.Pose.STAND, 1.72, b[1])
-		slice.link.world_root.add_child(n)
-		n.global_position = at
-		n.rotation.y = yaw
+		gate.force_undrawn = forced.has(String(b[0])) or forced.has("all")
 		var began := Time.get_ticks_msec()
-		var r := await gate.judge(self, n, at, at.y, height, depth, top, drawn, "%s %s %s" % [SliceWorlds.key(), key,
-			b[0]])
-		n.queue_free()
-		await get_tree().process_frame
+		var r := await _clip_play(gate, key, b, at, yaw, height, depth, top, drawn)
+		# a window that stays undrawable is caught here, not after the world's hour (coordinator, 2026-12-05)
+		_undrawn_run = _undrawn_run + 1 if r.get("undrawn", false) else 0
+		if _undrawn_run >= UNDRAWN_ABORT:
+			_fails += 1
+			_clip_abort = true
+			print("FAIL: item 4 stopped in %s at %s: %d bodies running stayed unmeasured after %d plays each; the window is not drawable (another Space, a full-screen app, the screen locked); not a pass" % [
+				SliceWorlds.key(), key, _undrawn_run, CLIP_TRIES])
 		if r.get("cut", false):
 			_clip_cut += 1
 			print("CUT      %s with %s: the seat is cut for this body (one-frame placement, §5.4); no clip plays, not a pass"
@@ -315,6 +338,43 @@ func _clip_rows(key: String, group: String, bodies: Array, at: Vector3, yaw: flo
 		for f in fails.filter(func(x: String) -> bool: return deepest.values().all(func(d: Array) -> bool: return d[1] != x)).slice(0, 2):
 			print("FAIL: clips %s" % f)
 		print("FAIL: clips %d findings in all for %s with %s (%d samples)" % [fails.size(), key, b[0], r["samples"]])
+		if _clip_abort:
+			break
+
+
+## One body's play at a seat for item 4 (`SliceClipContact.judge`), in a window that draws: before each play the probe
+## waits for the window to draw again (`SliceClipContact.await_drawing`, at most DRAW_WAIT_S); a play the window did
+## not draw (`undrawn`) is played again on a new body, CLIP_TRIES plays in all. Each wait and each retry is said. The
+## last play's result is returned: still `undrawn` (unmeasured, never a pass) when every play was.
+func _clip_play(gate: SliceClipContact, key: String, b: Array, at: Vector3, yaw: float, height: float, depth: float,
+		top: float, drawn: Array) -> Dictionary:
+	var label := "%s %s %s" % [SliceWorlds.key(), key, b[0]]
+	var r := {}
+	for attempt in CLIP_TRIES:
+		var waited := await SliceClipContact.await_drawing(self, DRAW_WAIT_S)
+		if waited < 0.0:
+			print("WAIT     %s with %s: the window drew no frame in %.0f s" % [key, b[0], DRAW_WAIT_S])
+			return {"undrawn": true, "samples": 0, "deepest": {}, "fails": [
+				"%s: the window drew no frame in %.0f s (covered, another Space or the screen locked); unmeasured, not a pass" % [
+					label, DRAW_WAIT_S]]}
+		if waited >= WAIT_SAID_S:
+			print("WAIT     %s with %s: %.1f s until the window drew again" % [key, b[0], waited])
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(b[0])
+		var n := NPC.make_body(rng, NPC.Pose.STAND, 1.72, b[1])
+		slice.link.world_root.add_child(n)
+		n.global_position = at
+		n.rotation.y = yaw
+		r = await gate.judge(self, n, at, at.y, height, depth, top, drawn, label)
+		n.queue_free()
+		await get_tree().process_frame
+		if not r.get("undrawn", false):
+			return r
+		if attempt + 1 < CLIP_TRIES:
+			var of: Array = r.get("drawn_of", [0, 0])
+			print("RETRY    %s with %s: play %d of %d was not drawn (%d of %d frames); played again" % [key, b[0],
+				attempt + 1, CLIP_TRIES, of[0], of[1]])
+	return r
 
 
 static func _clips_cover() -> String:

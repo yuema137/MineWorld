@@ -52,6 +52,31 @@ var sink_m := -1.0
 ## How far a planted foot may float over the floor (`floor.float.planted`): the seat probe's seated-feet row.
 var float_m := -1.0
 var problem := ""
+## A planted mutation (`--slice-seat-force-undrawn=`): record no drawn frame, so the play ends unmeasured.
+var force_undrawn := false
+
+
+## Waits until the window draws again: two process frames running each followed by a drawn frame
+## (`RenderingServer.frame_post_draw`, which a window macOS does not let draw -- covered by a full-screen app, on another
+## Space, the screen locked -- never emits). Returns the wall seconds waited, or -1.0 when it did not draw within `max_s`.
+static func await_drawing(probe: Node, max_s: float) -> float:
+	var drawn := {"n": 0}
+	var on_draw := func() -> void: drawn["n"] = int(drawn["n"]) + 1
+	RenderingServer.frame_post_draw.connect(on_draw)
+	var start := Time.get_ticks_msec()
+	var run := 0
+	var last := 0
+	var waited := 0.0
+	while run < 2:
+		await probe.get_tree().process_frame
+		run = run + 1 if int(drawn["n"]) > last else 0
+		last = int(drawn["n"])
+		waited = (Time.get_ticks_msec() - start) / 1000.0
+		if run < 2 and waited > max_s:
+			waited = -1.0
+			break
+	RenderingServer.frame_post_draw.disconnect(on_draw)
+	return waited
 
 
 func _init() -> void:
@@ -122,7 +147,9 @@ func judge(probe: Node, n: NPC, at: Vector3, floor_y: float, height: float, dept
 	# hidden on this body, and are not the drawn motion
 	await h.sit_on(height, true, depth)
 	sk.skeleton_updated.connect(on_update)
-	RenderingServer.frame_pre_draw.connect(record)
+	# `force_undrawn` (the probe's planted mutation): no frame is recorded, as in a window that draws nothing
+	if not force_undrawn:
+		RenderingServer.frame_pre_draw.connect(record)
 	if h.seat_cut(height):
 		# a cut pair (the hip past its range, or legs that reach no floor; §5.4) is drawn in one frame: no clip plays,
 		# so there is nothing to judge; reported `cut`, never a pass and never a miss
@@ -155,6 +182,9 @@ func judge(probe: Node, n: NPC, at: Vector3, floor_y: float, height: float, dept
 	# in session 11 and passed. One frame per clip boundary may fall either side of the count (three clips).
 	var ticked := int(clock.get("frames", 0))
 	if poses.size() + 3 < ticked:
+		# the caller may wait for the window to draw again and play this body once more ([method await_drawing])
+		out["undrawn"] = true
+		out["drawn_of"] = [poses.size(), ticked]
 		out["fails"].append("%s: %d of %d played frames were drawn (the window was not drawing: covered or throttled); unmeasured, not a pass" % [
 			label, poses.size(), ticked])
 	var solid := _solids(drawn, at, floor_y)
