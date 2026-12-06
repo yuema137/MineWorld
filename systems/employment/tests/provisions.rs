@@ -240,3 +240,67 @@ fn a_section_naming_while_requires_governance() {
     );
     assert!(<EmploymentSystem as InteractionSection>::requires(&Section::empty()).is_empty());
 }
+
+/// The in-force set fails closed (review of #706, item 3): a world whose `employment-provisions` record
+/// cannot be decoded refuses to reduce the next lateness rather than read it as "nothing in force" — a
+/// deduction never applies, or fails to apply, because a record could not be read.
+#[test]
+fn an_unreadable_in_force_record_is_an_error_not_an_empty_set() {
+    let mut town = town(FINES, GOVERNANCE, false).expect("begins");
+    town.walk("bob", "street", 10 * HOUR, 1);
+    let mut snapshot =
+        serde_json::to_value(town.world.snapshot().expect("a snapshot")).expect("encodes");
+    let mut corrupted = 0;
+    for process in snapshot["time"]["processes"]
+        .as_array_mut()
+        .expect("the processes")
+    {
+        if process.to_string().contains("employment-provisions") {
+            process["state"] = serde_json::json!([110, 111, 116, 32, 106, 115, 111, 110]);
+            corrupted += 1;
+        }
+    }
+    assert_eq!(corrupted, 1, "one employment-provisions process");
+    let mut world = compose(true);
+    world.install(GovernanceSystem).expect("installs");
+    world
+        .restore(serde_json::from_value(snapshot).expect("decodes"))
+        .expect("restores");
+    let mut corrupt = Town {
+        world,
+        keys: town.keys.clone(),
+        genesis: Vec::new(),
+    };
+    // Carol walks in late at 11:00: the complaint needs the parameters, which need the in-force set.
+    let place = mineworld_contracts::PlaceId::new(
+        corrupt.id("cafe"),
+        mineworld_contracts::EntityType::Place,
+    )
+    .expect("a place");
+    let _ = corrupt.advance(11 * HOUR);
+    let intent = ActionIntent::new(
+        ActionId::from_raw(2),
+        corrupt.id("carol"),
+        ActionRecord::new::<mineworld_movement::Move>(
+            serde_json::to_vec(&mineworld_movement::Move::new(
+                mineworld_contracts::Location::in_place(place).with_local(
+                    mineworld_contracts::LocalPosition::on_ground(
+                        mineworld_contracts::Millimetres::new(500),
+                        mineworld_contracts::Millimetres::new(500),
+                    ),
+                ),
+            ))
+            .expect("encodes"),
+        ),
+        t(11 * HOUR),
+    );
+    let answered = corrupt.world.dispatch(&intent, t(11 * HOUR));
+    let refused = match answered {
+        Err(error) => format!("{error:?}"),
+        Ok(done) => format!("{:?}", done.result()),
+    };
+    assert!(
+        refused.contains("ProcessNotRunning"),
+        "the unreadable record is an explicit error: {refused}"
+    );
+}

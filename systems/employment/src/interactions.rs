@@ -133,17 +133,23 @@ impl InteractionSection for EmploymentSystem {
 
 /// The parameters in force for `employee`'s `job`, at its workplace, at the read's instant: a
 /// `while:` entry applies while its provision is in force (`src/provisions.rs`, `ARC-380`).
+///
+/// # Errors
+///
+/// The in-force set's, when its record cannot be read (`provisions::in_force`).
 pub(crate) fn parameters(
     world: &WorldRead<'_>,
     employee: EntityId,
     job: &Job,
-) -> EmploymentParameters {
+) -> Result<EmploymentParameters, mineworld_kernel::KernelError> {
     let roles = Roles::new()
         .with(Role::Actor, employee)
         .with(Role::Target, job.employer().entity_id());
     let place: PlaceId = job.workplace();
-    let held = crate::provisions::in_force(world);
-    interactions::parameters_while::<EmploymentSystem>(world, place, &roles, &held)
+    let held = crate::provisions::in_force(world)?;
+    Ok(interactions::parameters_while::<EmploymentSystem>(
+        world, place, &roles, &held,
+    ))
 }
 
 #[cfg(test)]

@@ -115,12 +115,15 @@ fn process(world: &WorldRead<'_>) -> Result<Option<(ProcessId, ProvisionsState)>
 }
 
 /// The conditions in force: what every parameter lookup is given. None in a world without governance.
-pub(crate) fn in_force(world: &WorldRead<'_>) -> BTreeSet<Condition> {
-    process(world)
-        .ok()
-        .flatten()
+///
+/// # Errors
+///
+/// [`KernelError::ProcessNotRunning`] when the process's state cannot be read: never an empty set, so a
+/// record that cannot be decoded can neither switch a `while:` entry off nor on (review of #706, item 3).
+pub(crate) fn in_force(world: &WorldRead<'_>) -> Result<BTreeSet<Condition>, KernelError> {
+    Ok(process(world)?
         .map(|(_, state)| state.in_force)
-        .unwrap_or_default()
+        .unwrap_or_default())
 }
 
 /// Reduces `event` if it is one of the five this module answers; `None` for any other fact.

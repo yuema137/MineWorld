@@ -252,7 +252,7 @@ impl System for EmploymentSystem {
             let late: LateForShift = codec::event_payload(event.payload())?;
             let employee = late.employee().entity_id();
             if let Some(employment) = employment_of(&world.read(), employee) {
-                let (open, deduction) = lateness::consequences(&world.read(), &late, &employment);
+                let (open, deduction) = lateness::consequences(&world.read(), &late, &employment)?;
                 world.insert(employee, employment.with_lateness(late.shift(), open))?;
                 return Ok(deduction.into_iter().collect());
             }
@@ -309,7 +309,7 @@ impl System for EmploymentSystem {
                         job.shift_start(now),
                         job.shift_seconds(),
                         true,
-                    ));
+                    )?);
                 }
                 world.reschedule_process::<ShiftProcess>(
                     process.id(),
@@ -377,7 +377,8 @@ fn entered_place(
     let next = if entered.place() == workplace {
         let first = shift.present_since().is_none() && shift.worked_until(at) == 0;
         let start = job.shift_start(at);
-        let due = start.seconds() + i64::try_from(parameters(&read, who, job).grace()).unwrap_or(0);
+        let due =
+            start.seconds() + i64::try_from(parameters(&read, who, job)?.grace()).unwrap_or(0);
         if first && at.seconds() > due {
             let late_by = u64::try_from(at.seconds() - due).unwrap_or(0);
             facts.push(lateness::complaint(
@@ -387,7 +388,7 @@ fn entered_place(
                 start,
                 late_by,
                 false,
-            ));
+            )?);
         }
         shift.arrived(at)
     } else if entered.from() == workplace {
