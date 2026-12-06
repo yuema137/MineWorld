@@ -78,3 +78,46 @@ specification (CLAUDE.md §2.1 rule 4: the code was wrong). Two changes to the *
 
 The controller side of the same correction (one absolute expiry from `Pending` receipt through the submit lock)
 is in `mineworld_cognition/controller/deadline.py` and is cross-referenced from `ARC-73`.
+
+---
+
+## ARC-57 note — world-day ceilings beside the wall ceilings (2026-12-06, MA-3a)
+
+Design `.structured-coding/plans/research-use/pr-ma-3-world-day-budgets.md` §3 and C-a1/C-a2 (frozen by the operator
+2026-12-06; Q-MA3a-1 to Q-MA3a-4 answered as recommended). Authority for the change: G-11 in
+`memory-architecture.md` (a headless or fast-forwarded world starves its model seats when every ceiling is on
+wall time).
+
+- **World-day ceilings exist beside the wall ceilings and are off by default.** `BudgetPolicy` gains
+  `calls_per_world_day` and `tokens_per_world_day` (`[budgets]` in `cognition.toml`), both unset. Unset, the
+  world-day pre-check reads nothing and refuses nothing, so every existing configuration, decision log and
+  cassette behaves as before.
+- **They read only the world instant the caller passes,** which comes from an Observation or a perceived fact,
+  never from a host clock or a time scale. `ModelGateway.complete` gains the keywords `world_at` and
+  `world_instance`. The world day is `world_at // 86 400`, the calendar bucket memory already uses, not a rolling
+  window, so a run and its replay draw the same boundaries. With a world-day ceiling set and either keyword absent
+  the call is `Refused` as `world_time_unknown`: the day is never guessed. The controller passes, for every call of
+  one consult, the instant its recall is made at (the later of the newest observation's `at` and the trigger
+  fact's `at`) and the welcome's world instance.
+- **The wall ceilings still bound what cognition may spend per hour of the operator's day.** This note keeps the
+  reason of the record above (cost grows with `time_scale`) intact. A hosted world that sets only world-day
+  ceilings at scale N still has its wall ceilings, and the wall pre-check runs first.
+- **Order** becomes: key material → wall pre-check → *world-day pre-check* → the timeout starts → in-flight slot
+  → recorder → backend → charge. A refused call reaches neither the recorder nor the backend. A charge records the
+  world instance and the world day beside its wall instant. The reservation held while a call is in flight counts
+  toward its world day as it does toward the wall windows.
+- **Ledger.** `SqliteLedger` rows gain `world_instance` and `world_day`, and a world-day window is keyed by
+  (world instance, seat, day): seats of different worlds never share one. The wall windows keep their key (the
+  seat, across worlds). Pruning by wall age keeps the rows of the newest world day charged for each (world
+  instance, seat), since a world day can outlast `KEEP_S` of wall time in a paused or slow world. The file's
+  schema is SQLite's `user_version` = 2; a ledger of any other schema (every ledger written before MA-3a) is
+  refused by name (`UnsupportedLedger`, a `ConfigError`) and left unmodified. It is never migrated: a ledger holds
+  no world truth, so the operator deletes it and it is recreated empty, as a memory home is (QS28-8). Refusing
+  rather than recreating it silently keeps this record's rule that a restart never resets the spend.
+- **`lm-summarise`.** Its `calls_per_sim_day` stays the policy's own retention parameter, not a cost ceiling. Its
+  calls also count toward the seat's world-day ceilings when one is set: the retention host gives each assisted
+  pass's gateway the pass's `now` (fixed by the triggering fact) and the home's world instance.
+- A refusal is `Refused(BudgetRefusal("calls_per_world_day" | "tokens_per_world_day", spent, asked, ceiling))`. In
+  hosted mode it behaves like the wall refusals: the consult ends `budget`, the decision log names the limit, and
+  the seat is handed back. Whether a call is refused depends only on world days and earlier charges, so it is
+  reproducible from the same request sequence.

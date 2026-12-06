@@ -281,10 +281,11 @@ per seat-day on Market Town with a scripted backend. That number sets the recomm
   - `config.py`: new fields, with descriptions.
   - `docs/reference/cognition-toml.md` regenerated.
   - Non-goal: wall behaviour.
-- [ ] Add the fields, unset by default; world-day window and charge columns; ledger key (instance, seat); refuse old
-  ledgers by name.
-- [ ] Gateway: the world-day pre-check after the wall pre-check; `world_time_unknown`.
-- [ ] `ARC-57` dated note; `docs/DECISIONS.md` index line.
+- [x] Add the fields, unset by default; world-day window and charge columns; ledger key (instance, seat); refuse old
+  ledgers by name. (§11.2 C-a1)
+- [x] Gateway: the world-day pre-check after the wall pre-check; `world_time_unknown`. (§11.2 C-a1)
+- [x] `ARC-57` dated note; `docs/DECISIONS.md` index line: N/A, a dated note leaves the index unchanged
+  (`docs/DECISIONS.md` §3; `scripts/check_decision_ids.py`: "index current"). (§11.2 C-a1)
 - Validation:
   - Unit, on the gateway with a scripted backend:
     - the 3rd call of day d is refused with a ceiling of 2;
@@ -301,7 +302,7 @@ per seat-day on Market Town with a scripted backend. That number sets the recomm
 **C-a2. The controller passes the world instant.**
 - Scope: `controller/consult.py` (`ConsultInput.at`), `controller/seat.py`, `forgetting/lm_summarise.py` (passes the
   pass's `now`), the decision log's counters.
-- [ ] Thread `world_at` through every gateway call. Log `budget` outcomes with the limit name.
+- [x] Thread `world_at` through every gateway call. Log `budget` outcomes with the limit name. (§11.2 C-a2)
 - Validation:
   - A scripted-seat test: a hosted seat with `calls_per_world_day = 1` hands back on the second trigger of a world
     day and consults again the next day.
@@ -468,3 +469,104 @@ SPENDING:          $0; no hosted API; an optional live run only with its own ope
 STOP CONDITIONS:   any need to change the WebSocket protocol, the server host loop, SeatModel's purity, or
                    ARC-57's wall ceilings' meaning; a determinism failure of A-3 or A-4 that the design cannot fix
 ```
+
+### 10.1 MA-3a execution contract (filled 2026-12-06, implementation session)
+
+```text
+PR:                MA-3a "language-model budgets per world day"; branch mvp0/pr-ma-3a-world-day-budgets
+BASE:              origin/main 1d604a02e, plus this design (origin/docs/pr-ma-3-world-day-budgets 45e32a60, PR #685)
+                   and #565 (origin/mvp0/pr-dialogue-b c242ca43) merged in, neither yet on main; merges after #565
+OWNER / WORKTREE:  one implementation subagent; /Users/yuema137/mineworld-worktrees/impl-ma-3a (sole writer)
+SCOPE:             §3 and C-a1..C-a3 only: cognition/lm-controller (budget, gateway, summary boundary, retention
+                   host, assisted gateway, seat, config), docs/reference/cognition-toml* (regenerated), ARC-57
+                   dated note, cognition README, trial-a note. MA-3b (lockstep run) is out of scope.
+NOT TOUCHED:       kernel, System Packs, server/, contracts/, tools/cli, protocol, SDK, clients
+VALIDATION:        affected pytest files only (R-LOAD-1), ruff and strict pyright on touched files; CI on the exact
+                   head is the gate; no live model, no paid API, no milestone dispatch
+SPENDING:          $0
+PUBLICATION:       push the feature branch (no force-push, never main); open the PR; no merge
+STOP CONDITIONS:   as §10, and any change to ARC-57's wall ceilings' meaning or to a hosted default
+```
+
+
+## 11. MA-3a ledger (implementation, 2026-12-06)
+
+### 11.1 Bounded discoveries and interpretations (resolved within the contract)
+
+- **D-MA3a-1 · how the world instance reaches the gateway.** §3 keys the world-day window by (world instance, seat)
+  but names only the `world_at` keyword. The gateway gains a second keyword, `world_instance`, beside `world_at`;
+  both come from the caller (the seat's welcome; the memory home's identity for an assisted pass). Either absent with
+  a world-day ceiling set is `world_time_unknown`. No other surface changes.
+- **D-MA3a-2 · "refused by name and recreated".** Read as: an old ledger is refused by name (`UnsupportedLedger`, a
+  `ConfigError`, so the supervised process reports `config_invalid`) and left unmodified; the message tells the
+  operator to delete it, and a deleted ledger is recreated empty. It is never migrated and never silently reset,
+  which keeps ARC-57's "a restart never resets the spend". Schema detection is SQLite's `user_version` (2); an old
+  file has the table and `user_version` 0. No shipped example points a fresh install at an existing ledger;
+  `hosted.toml.example` names one, which an upgraded operator deletes once.
+- **D-MA3a-3 · pruning.** The wall-age prune (`KEEP_S`, pr-fg-b §5.12) would forget a current world day's rows in a
+  world paused or slow for more than two wall days, letting the seat spend that day again. Rows of the newest world day
+  charged per (world instance, seat) are kept regardless of wall age; every other row prunes as before
+  (`test_ledger_prune.py` unchanged and passing).
+- **D-MA3a-4 · the consult's world instant.** C-a2 names `ConsultInput.at`; the seat already computes the consult's
+  instant for recall (`max(observation.at, heard_at)`, D-P6-41) and now binds it, with the welcome's instance, into
+  the consult's `ask`. `consult()` and `ConsultInput` stay unchanged (still a pure function of input and deps), so
+  no decision-log field changes (A-1).
+- **D-MA3a-5 · `embellish`** passes no world instant (it has no world-time trigger, §4.4); with a world-day ceiling
+  set its calls are refused `world_time_unknown`, never guessed. It is off by default and not on any seat's path.
+- **D-MA3a-6 · reservations** for world days are held per (seat, world instance, day), beside the per-seat wall
+  reservations, so concurrent calls (hosted: a consult and a summary) cannot both pass a world-day pre-check only one
+  fits.
+- **D-MA3a-7 · DECISIONS index line.** C-a1 lists one; `docs/DECISIONS.md` §3 says a dated note leaves the index
+  unchanged. The note is appended to `ARC-57.md` under the §2 rule 3 heading; the index check passes unchanged.
+- Q-MA3a-2's "research example" with world-day ceilings has no file yet (no headless research configuration exists
+  before MA-3b); it is left to MA-3b's C-b6 docs.
+
+### 11.2 Commits
+
+**C-a1 + C-a2 — world-day ceilings, threaded through every gateway call** (one commit: the keyword and its callers
+change together).
+- [x] Implementation: `budget.py` (`BudgetPolicy.calls_per_world_day`/`tokens_per_world_day`, `WorldDay`,
+  `precheck_world_day`, `Ledger.world_day`, `SqliteLedger` schema 2 with `world_instance`/`world_day` and its prune,
+  `UnsupportedLedger`, per-day reservations); `gateway.py` (keywords, order, charge with the day);
+  `summary_boundary.py`; `memory/retention/assisted.py` + `host.py` (the pass's `now` and the home's instance);
+  `controller/seat.py` (each consult's instant and instance); `config.py` (ledger description);
+  `docs/reference/cognition-toml.md` + schema regenerated (`tools/reference.py`).
+- [x] Deterministic validation (local, macOS, 2026-12-06): `tests/test_world_day_budget.py` 10 passed — third call of
+  day D refused naming `calls_per_world_day`, spent 2, ceiling 2, reaching neither recorder (cassette 3 entries) nor
+  backend; day D+1 allowed; tokens reserved then charged (240 charged, a concurrent over-reservation refused);
+  `world_time_unknown` for a missing instant or instance, and no effect with ceilings unset; the same instants at wall
+  steps 0 s, 3 600 s and 172 800 s give identical refusals; world instances do not share a day while wall windows
+  still count both; a consult and summaries share the ceiling; the SQLite ledger keeps the day across a restart; the
+  current day's rows outlive wall pruning; an old ledger is refused by name and left byte-identical, then recreated
+  after deletion; a real `lm-summarise` 12-day stream charges every summary in its pass's world day and instance and
+  a ceiling of 1 leaves exactly one call per charged day. `tests/test_controller_seat.py::
+  test_a_world_day_ceiling_hands_a_hosted_seat_back_and_it_consults_again_the_next_world_day` passed: outcomes
+  `chose, budget, chose`, failure `(budget, calls_per_world_day)`, `leave` sent, cassette 2 entries; record then
+  replay give equal decision logs. Parity (A-1): test_budget, test_ledger_prune, test_assisted_host,
+  test_lm_summarise(_replay), test_config_router, test_controller_* (except the two real-server files),
+  test_record_replay, test_retention_host, test_home_cassettes, test_memory_summarizers, test_schema_fallback,
+  test_supervised, test_milestone_d_replay, test_reference, test_structural_isolation: 288 passed, 1 skipped
+  (pre-existing skip), unchanged. `test_controller_server.py` and `test_controller_resilience.py` need the built
+  `mineworld` binary and were not run locally: INCONCLUSIVE locally, CI on the exact head decides. ruff check,
+  ruff format --check and strict pyright on every touched file: clean.
+- [x] Planted mutations (each applied alone, the two test files run, the source restored by the script):
+  M1 world day computed from the wall clock — CAUGHT (7 failed); M2 the retention host builds the pass's gateway
+  without the world instant — CAUGHT (1 failed); M3 the summary gateway drops the instant — CAUGHT (2 failed);
+  M4 prune by wall age only — CAUGHT (1 failed); M5 the world-day reservation not held — CAUGHT (6 failed); M6 the
+  seat consults without the instant — CAUGHT (1 failed); M7 the world-day refusal ignored — CAUGHT (8 failed).
+- [x] LLM logic review (implementer's own pass; the red team reviews the PR): order matches §3 (wall pre-check
+  first, then world day, then the timeout); unset ceilings return before any ledger read; the day is computed only
+  from the caller's `world_at`; every charge path (completed, failed, timeout, cancellation) carries the day; every
+  reservation is released with the day it was held under; the refusal is reproducible from the request sequence
+  and the world instants. Technical debt and size: `budget.py` 236 → 437 lines (one concept: ceilings and their
+  ledger; below the 500-line review trigger), no new function over 50 lines, no new coupling (memory already imported
+  the gateway). `seat.py` 802 → 811 lines: it was already past the 800-line warning before this PR (existing debt);
+  the growth is the per-consult `ask` closure that replaced the `_ask` method, and it is not split here. No kernel, server,
+  protocol, SDK or client file touched.
+
+**C-a3 — docs.**
+- [x] Implementation: cognition README **Budgets** paragraph; trial-a Check 10 note (world-day ceilings off by default,
+  how a refusal shows, an old ledger is refused); ARC-57 dated note (2026-12-06, MA-3a).
+- [x] Validation: `python3 scripts/check_decision_ids.py` — "278 decision ids, all distinct; index current";
+  `test_reference.py` passed against the regenerated reference.
+- N/A LLM code review beyond the docs (§5 C-a3).

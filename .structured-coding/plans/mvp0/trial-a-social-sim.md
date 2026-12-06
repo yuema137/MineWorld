@@ -257,6 +257,12 @@ remembers, and `--trace` cites for every line the fact ids it stands for; each c
 perceived. Start both terminals again with the same commands: the world resumes, and the same recall
 still holds what she knew before. Stop the model (or never start it) and Alice keeps living on `rule`.
 
+Budgets (note, 2026-12-06, MA-3a): `local.toml` keeps the default wall ceilings, and the world-day ceilings
+(`calls_per_world_day`, `tokens_per_world_day`) are off unless you add them under `[budgets]`. If you set one, a
+consult past it is logged in `$T/cognition-state/alice.decisions.jsonl` with outcome `budget` and reason
+`calls_per_world_day` (or `tokens_per_world_day`), terminal 2 hands Alice back to `rule`, and she is consulted
+again on the next world day. A `ledger` file written before MA-3a is refused by name; delete it to recreate it.
+
 The commands exist on `main`. Whether Alice's replies actually use what she remembers is #565's
 acceptance (its corrected-memory scenario and live gate); until #565 merges, record that part
 `NOT RUN — waits for #565`.
