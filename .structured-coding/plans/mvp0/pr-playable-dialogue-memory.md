@@ -2235,3 +2235,29 @@ for a code or a number, the line where it is written out — not a later line th
 caps and resolution stay unchanged; no tolerance is widened. Before any rerun, verify it offline at ≤ US$0.01 by
 replaying the recorded turn-7 request (`cassette-2.jsonl`) with the amended rule through the same preset, a few
 times. Then rerun the gate once on luna and once on the Qwen 9B pin, since the rule applies to both.
+
+### 11.29 Attribution rule clarified 2026-12-06 (coordinator-approved bounded fix) — cheap check FAILED; stopped
+
+**Approval.** Coordinator, 2026-12-06: approved as a bounded fix. The rubric, caps and quote matching are unchanged
+and nothing is loosened. Follow-up branch only; #565 stays at `c242ca43` and merges as certified on Qwen.
+
+**Change.** `controller/prompt.py` adds one rule after the "quote the lines … not the words they just said to you"
+rule: *"For each fact you state, quote the line that states it in full — for a code or a number, the line where it
+is written out — not a later line that only refers back to it."* The prompt goldens (`prompt_request.json`,
+`prompt_request_attributes.json`) gain the same line. Choice and quote tests: 27 passed.
+
+**Cheap check (luna, US$0.0019).** The luna gate's turn-7 request was rebuilt from its logged decision input with
+the clarified prompt (the script asserts the rule is in the prompt) and sent 4 times through the `openai` preset
+(`dialogue-memory-evidence/attribution-probe-20261206/`). **4/4 answers were the same as before:** the reply named
+the harbour and the code, and its one quote was the whole correction line, *"Correction: my bag is now at the
+harbour, not the theatre. Same locker code."*, which resolves to #340 only. The code line #284 was never quoted. Under
+the clarified rule, luna still treats "Same locker code" as stating the code.
+
+**Stopped, as instructed** (no second wording without telling the coordinator; no full gate run, since the cheap
+check already predicts an (e) FAIL on luna). The clarified rule stays on the branch, uncertified, pending a decision.
+Options for the coordinator:
+1. A second wording that names the case directly, e.g. *"…a line that says 'same code' or 'as before' does not state
+   the code; quote the line that gives it."* Prompt only; cheap-check it the same way.
+2. Ask for one recall per fact in the answer's schema. That is a contract change: a `recalls` item per stated fact.
+3. Fall back to Qwen-only certification for #565 as it stands, with luna recorded as failing (e) on attribution
+   alone: (a)–(d) and (f) pass, and the facts are correct.
