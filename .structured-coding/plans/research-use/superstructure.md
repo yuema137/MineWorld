@@ -5,9 +5,12 @@ verification). r2 drops `esteem` and `trust` as reserved tie dimensions. Status 
 behaviour and shared valuations. Rows that rest on unverified Scott and Crawford–Ostrom statements are marked †. Revision r3
 (2026-12-06) applies `economics-institutions.md` r2 (its §E.0 status table):
 - the author's level is "author, outside Ostrom's levels", not "metaconstitutional";
-- Organization entry and exit is re-scoped;
+- Organization entry and exit is re-scoped (now written "Actor entry" and "Actor exit");
 - ownership of an Organization is a claim;
 - the first concrete case of a default is #728.
+
+Revision r4 (2026-12-06) applies the red-team review `_reviews/731-20261206.md` (F1 to F13, and the nit).
+§0 is reduced to eight questions and one bundle.
 
 This document authorizes no code. It edits no specification except
 one dated note on `ARC-379` that records the known defect #727. Its §6 is a **proposal** to amend
@@ -38,37 +41,60 @@ manifest, experiment runner).
 
 ---
 
-## 0. Operator decisions
+## 0. Operator questions
 
-Each decision is numbered and carries a recommendation. They fall into four classes:
-- **V**: specification vocabulary. Cheap and reversible: a `CORE_CONCEPTS.md` documentation PR plus an ARC record.
-- **P**: a public contract change, needing its own ARC and a PR design.
-- **K**: kernel, needing an architecture review.
-- **T**: research tooling, outside world truth, decided in #726's effort.
+Eight questions and one bundle, after the red-team review `_reviews/731-20261206.md` §4. Each states the
+recommendation and its cost. Every other decision is recorded as a recommendation in the register below; it is
+decided by the bundle (Q-9) or follows from Q-1 to Q-8.
 
-| # | Class | Decision | Recommendation |
+| # | Question | Recommendation and cost |
+| --- | --- | --- |
+| **Q-1** (SD-1) | Is **Resources and claims** one new in-world axis? | **Yes, one axis.** A Resource's holder and its location are separate facts; claims are readings of axis-3 Commitments, not new objects. *Cost:* vocabulary only; code arrives with the commons and credit demonstrations. |
+| **Q-2** (SD-4) | How is an Office held (#727)? | **As state of the holder, owned by exactly one System per Office**, in a shape every System's rule check can read; an Actor (a Person or an Organization) may hold an Office. *Cost:* a cross-System SDK contract (class P) plus an amendment of CC§9.3 item 1; no kernel change. |
+| **Q-3** (SD-7) | Make norms named world objects that enforce nothing? | **Yes. Rename CC§9.3's "shared statement" to Norm** (a rename of a defined term). A Person may proclaim a Norm by an Assertion. A violable rule is `permit` + detection + consequence. *Cost:* a CORE_CONCEPTS edit; code with the public-goods demonstration. |
+| **Q-4** (SD-8) | Ostrom's level names | **The author's level is named "author" and sits outside Ostrom's levels; "constitutional" names the new in-world level.** This flips a word in frozen texts. *Cost:* one documentation PR editing CC§9.3, `social-framework.md` §6.3, `person-model.md` (two places) and a dated note on the frozen GOV-a design (§3.5 lists every line). |
+| **Q-5** (SD-16) | Widen the kernel review of Actor entry and Actor exit to every Actor, including Organizations founded and dissolved? | **Yes, after GOV-a.** The kernel gains only generic creation and removal. *Cost:* an architecture review (class K). |
+| **Q-6** (SD-17) | Allow System-driven Persons (no Controller consult)? | **Yes, for inner state only.** Every act is still an intent judged by the rules in force, so game and research rules never fork. *Cost:* a sentence in CC§14 and a manifest field. |
+| **Q-7** (SD-19) | Keep observation and experiment out of the world ontology? | **Yes.** But define the **activation schedule** in CC§17 as a declared property of the run with semantics, recorded in the manifest and identical on headless, 2D and 3D hosts, because it changes facts. *Cost:* a CC§17 addition; the manifest field is in #726. |
+| **Q-8** (SD-21) | The deliberate exclusions (§5) | **Yes.** *Cost:* none. |
+| **Q-9** (bundle) | Adopt §6.1's vocabulary as **specification only**, each term implemented at its named first milestone? | **Yes.** Covers SD-2, 3, 5, 6, 9, 10, 11, 12, 13, 14, 15, 18 and 20, with review fixes F1, F5, F9, F13 applied. *Cost:* one CORE_CONCEPTS documentation PR; items marked P in the register need their own ARC when first implemented. |
+
+**Guarantee for every question (F10).** A World that enables none of the packs these concepts would bring is
+byte-identical to today: the same facts, snapshots and goldens (AC-8 unchanged). Fixing #728's arrears is the one
+proposal that would change today's game facts (Market Town's `wage-unpaid`); it is a separate decision, not part
+of Q-9.
+
+### 0.1 Decision register
+
+Classes:
+- **V**: specification vocabulary, cheap and reversible;
+- **P**: a public contract change, needing its own ARC and a PR design when first implemented;
+- **K**: kernel, needing an architecture review;
+- **T**: research tooling, outside world truth (#726).
+
+| # | Class | Recommendation (r4) | Asked as |
 | --- | --- | --- | --- |
-| **SD-1** | V | Add a seventh in-world axis, **Resources and claims**: what is held, by whom or where, by what entitlement, and what is owed. Is it one axis, or two (CSS "Environment", ECON "Holdings")? | **One axis.** The commons, the property-rights bundle and the balance sheet share one invariant: a quantity has one owning System, a holder, and moves only by its owner's Events. How an environment stock regrows belongs to the Change axis, as a lazily evolving value. §3.4. |
-| **SD-2** | V | Widen **Resource** (CC§3.3) from "a quantity an Actor controls" to a quantity **held by an Actor, by a site (a Place or an Item), or at World scope**. Add no separate "stock" term. | **Yes.** It closes the commons gap that all three inputs raise, without a second word for one concept. |
-| **SD-3** | V | Define **claim** and **liability** as the two readings of a Commitment of a transfer, including **equity** (ownership of an Organization as a claim on its income and assets) and **default** (arrears or a Commitment ended in default; #728); **entitlement** (access, withdrawal, management, exclusion, alienation); and **issuer** (a holder whose issuance creates money matched by its own liability). | **Yes.** §3.4. |
-| **SD-4** | V, P later | **What is a position, and how is it held (#727).** Option 1: holding is state of the holder, owned by the System running the Institution's procedure, optionally also a Relation to an operating Organization. Option 3: Office becomes an Entity kind, a contracts change. | **Option 1**, plus the family name **social position** for Office, Relation end and participant label. Revisit option 3 only if Offices must be created at run time with histories of their own (§3.3). |
-| **SD-5** | V | Relation dimensions (r2). **No new reserved tie dimension.** Familiarity and regard stay as defined, and CC§9.1's existing clause ("trust, or another evaluative dimension: only where a System needs it") is unchanged. **Dependence** and **power** are defined as *derived*, never stored (Emerson 1962, verified). **Status** is derived from behaviour (opportunities to perform, evaluations received, influence) and from shared valuations (SD-7), not stored on ties. Kinship is Relation types. | **Yes.** `esteem` is not reserved: only memory-cited sources (Goffman, Gould, Kemper †) support a stored tie value. `trust` is not newly reserved: its primary sources were not verified for this draft. §3.3. |
-| **SD-6** | V | Name the Hohfeldian ability of an Office to change others' normative situation **prerogative**, not "power", "authority" or "competence". "Authority" already means server authority (INV-9), "power" is reserved for the derived Emerson sense, and "competence" is a needs-catalog example (SDT, `person-model.md`). | **Yes.** |
-| **SD-7** | V | Rules get three named layers (named after Scott's pillars †; the design does not depend on that attribution): **regulative** (Institution: Office, rules-in-use, Provision); **normative** (**Norm**, **sanction**, **detection**); **cultural-cognitive** (valuation Issues). A violable rule is `permit` plus detection plus consequence, never `forbid`. | **Yes**, with Norms still enforcing nothing (INV-6). §3.5. |
-| **SD-8** | V | Ostrom's levels (r3). Call the World's author's row **author (outside Ostrom's levels)**. In the IAD, constitutional choice is in-world (McGinnis 2020 §6.3; Ostrom 2010 p. 647, ECON r2 [V]), and metaconstitutional means cultural constraints "not amenable to direct change" (McGinnis §6.4). A designer fixing the world from outside is neither. Add the in-world **constitutional** level, where a procedure's own parameters are Provisions answered by the procedure's own System. | **Yes.** It corrects CC§9.3 and `theory-coverage.md` row 46. *Corrected in r3:* r1 and r2 of this document wrongly proposed renaming the author's row "metaconstitutional". |
-| **SD-9** | V | **Parametric Provision**: a Provision may declare a parameter slot (a field and a sub-range of the owner's bounds) whose value the procedure or an Office holder chooses. | **Yes** as vocabulary. Code after GOV-a, which stays switch-only and frozen. |
-| **SD-10** | V | **Commitment, widened:** parties may be sets; sources are an Agreement, an Office, a unilateral **pledge**, or an imposition by a Provision or an Office's prerogative; a Commitment may be **conditional** on a future fact; the creditor end may be **assigned**. | **Yes.** §3.3. |
-| **SD-11** | V | **Shapes keep four**, with declared properties. An Agreement has an addressee (named, or **standing** to a class) and two or more parties. A Collective choice is a **mechanism** that declares timing (batch or continuous), submission visibility (sealed or open), revisability, and outcome kind (collective or per participant). Synchronous rounds and simultaneous-move games are sealed batch Collective choices with per-participant outcomes. | **Yes.** No fifth "market" or "game" shape. §3.6. |
-| **SD-12** | V | Named sub-kinds of Act: **Assertion** (widened: a deontic subject, and grounds), **sanction**, **expression** (showing a held Stance or a felt emotion), **pledge**. Also **information artefact**, a pack-owned non-Entity object that an act may name. | **Yes.** §3.6. |
-| **SD-13** | V | Inner state additions: **emotion** (an event-caused fast state with a cause and an optional target; affect stays mood); **identification** with a **social category** (a non-Entity, derived-membership predicate); higher-order beliefs in memory; inner state applies to Organizations where a System declares it. | **Yes.** §3.2. |
-| **SD-14** | V | Information: formalise **disclosure** (already used as a verb in CC§§4.5, 15), **public announcement** (an audience that is itself disclosed), and **published statistic** (an Event computed from world truth by a declared update function). Information is not an axis. | **Yes.** §3.7. |
-| **SD-15** | V | The Change axis is read as Coleman's boat: macro → micro by disclosure and Observation, micro → micro by the Controller, micro → macro by reductions, Agreements and Collective choices. The **influence channel** (an owner's update function on held state, or the Controller after perceiving) is declared per World. | **Yes.** §3.8. |
-| **SD-16** | K | Widen the A-1 architecture review from Person entry and exit to **every Actor**. Who needs Organization entry and exit (r3, accurately): coalition formation, constituting new collective entities (SOC SG-4), birth–death dynamics, ecology of organizations and the CSS platforms. Not the macro stock-flow benchmarks: Caiani et al. 2016, K+S and Mark-0 keep the number of firms fixed and revive or replace defaulted ones (ECON r2). The review covers Organizations founded (by Agreement, Collective choice or a System rule) and dissolved, with owners answering by their own Events; heritable attributes by a seeded **inheritance rule**. | **Yes**, and keep it after GOV-a (Q-23). |
-| **SD-17** | V | **System-driven Person**: a Person whose changes are only Systems' update functions, with no Controller consult. It is declared per Person or population and recorded in the run manifest. | **Yes, as a declared modelling choice.** It keeps INV-1 honest at scale. |
-| **SD-18** | V | **Neighbourhood**: a derived relation over a declared space (a Place graph with a hop radius, a metric range, or a Relation type), computed by one owning System and usable as an audience or a perception scope. | **Yes.** CC§6. |
-| **SD-19** | T | Observation and experiment (outcome variable, probe, Controller trace, activation schedule, arm, replicate, run manifest) stay **research tooling** (#726; `overall.md` Q-RU-2), not world ontology. Probe and Controller trace need a Controller-contract addition later (P). | **Yes.** No in-world reader may exist, so they are not world concepts. The **activation schedule** is a property of the run (host pacing, CC§17 rule 1), recorded in the manifest and identical for headless, 2D and 3D hosts at equal settings. |
-| **SD-20** | P | Relational selectors in rules-in-use: a selector may name an end of a Relation type, an Office held, or a social category, evaluated at the decision instant. | **Yes**, as the ARC that generalises G-SF-6. Code with elections or the commons demonstration. |
-| **SD-21** | V | Deliberately out (§5): utility, payoff evaluation and equilibrium as world truth; continuous system dynamics; non-human Actors (they are Items or site Resources changed by Systems); in-world invention of new Systems or actions (INV-10). | **Yes.** |
+| SD-1 | V | One new axis, Resources and claims (§3.4). | Q-1 |
+| SD-2 | V | Resource widened: a quantity with one owning System, an optional **holder** (an Actor) and an optional **location** (a Place, an Item, or World scope). A commons stock has a location and no holder. | Q-9 |
+| SD-3 | V | **claim** and **liability** are the two readings of a Commitment of a transfer, not new objects. **Arrears**: the open claim after a breach that is not final. **Default**: a final breach (CC§9.2's "ended in default"). **Share**: a Resource held by an Actor that carries entitlements to an Organization's distributions, residual assets and votes (equity); it is not a Commitment reading. **Entitlement**; **issuer** (§3.4). | Q-9 |
+| SD-4 | **P** | Office held as state of the holder; one owning System per Office; other procedures emit Events its owner answers (INV-7); holders may be Persons or Organizations. Emergent informal roles are **A** (Controller-side). Reclassified from V to P because rule selectors (SD-20) read holdings in every System. | Q-2 |
+| SD-5 | V | No new reserved tie dimension; dependence and power derived; status derived from behaviour and valuations (r2). | Q-9 |
+| SD-6 | V | **prerogative**: an Office's ability to change others' normative situation. | Q-9 |
+| SD-7 | V | Three layers; **Norm** renames "shared statement"; **sanction**, **detection**; valuation Issues whose subjects include Norms, Institutions and Provisions; monitoring and graduated consequence (§3.5). | Q-3 |
+| SD-8 | V | Author outside the levels; in-world constitutional level; every affected text listed (§3.5). | Q-4 |
+| SD-9 | V | Parametric Provision. | Q-9 |
+| SD-10 | V | Commitment widened: plural parties, four sources, conditional, assignable. | Q-9 |
+| SD-11 | V | Four shapes with declared properties. | Q-9 |
+| SD-12 | V / **P** | Act sub-kinds: Assertion (widened subjects, grounds, the speaker's own emotion), sanction, pledge. **No "expression" term** (F1). Information artefact: V when named in its owner's own action payload; P when another pack must name it. | Q-9 |
+| SD-13 | V | Emotion (event-caused, optional target); social category; identification; higher-order beliefs; Organization inner state. | Q-9 |
+| SD-14 | V / **P** | Disclosure and published statistic: V. Public announcement: P, because each perceiver's Observation must carry the audience, which no Event envelope discloses today. | Q-9 |
+| SD-15 | V | Coleman reading; influence channel declared per World. | Q-9 |
+| SD-16 | K | Actor entry and Actor exit for every Actor. | Q-5 |
+| SD-17 | V | System-driven Person, inner state only (§3.8). | Q-6 |
+| SD-18 | V / **P** | Neighbourhood as an audience: V (`Visibility::Entities` exists). As a perception scope: P. | Q-9 |
+| SD-19 | V + T | Activation schedule: a CC§17 run property (V). Observation and experiment: tooling (T). | Q-7 |
+| SD-20 | P | Relational selectors. | Q-9 |
+| SD-21 | V | Exclusions (§5). | Q-8 |
 
 ---
 
@@ -91,6 +117,9 @@ adopted.
 **Unverified sources.** A dagger † marks a row whose source claim rests on an abstract, a secondary source or memory
 in its input, and was not yet verified at drafting. CSS marks ODD+D, MoHuB, Consumat II and PECS this way; SOC and
 ECON mark their own "known text" or secondary rows.
+
+**No decision rests only on a † row.** Every SD in §0.1 is supported by at least one verified source row or by
+MineWorld's own invariants.
 
 **Strictness rule** (from SOC, adopted). "A System could compute that" is not coverage. Controller memory is
 coverage only for a concept that is, by its theory's own definition, a private mental state.
@@ -118,7 +147,7 @@ primitive that a family treats as fundamental. Rows the inputs agree on are stat
 | MAIA | collective structure (agents, roles, attributes) | Actor, Office, attributes | C | C | roles = social positions (SD-4) |
 | MAIA | constitutional structure (roles, norms, dependencies, objectives) | Office, rules-in-use; Norms unnamed | A | CC | SD-7 Norm; dependence derived (SD-5). Role objectives stay Controller-side (corrected: CSS called this a gap; it is a deliberate boundary) |
 | MAIA | violable norms with detection | `forbid` makes violation impossible | A | C | SD-7: permit + detection + consequence |
-| MAIA | physical structure (open or fenced resources, composition) | Places, Items; a site stock has no home | N | C | SD-2, SD-3 entitlement; composition of Items stays pack-level |
+| MAIA | physical structure (open or fenced resources, composition) | Places, Items; a located stock with no holder has no home | N | C | SD-2, SD-3 entitlement; composition of Items stays pack-level |
 | MAIA | operational structure (action situations, plans, order) | Places + Processes + affordances; plans Controller-side | CC | CC | plan order is the activation schedule (tooling) |
 | MAIA | evaluative structure | none | N | CC | SD-19 outcome variables |
 | MoHuB † | goals and needs, knowledge, assets, options, perception, selection | needs catalog, memory, Resource, affordances, Observation, Controller | C | C | — |
@@ -149,7 +178,7 @@ primitive that a family treats as fundamental. Rows the inputs agree on are stat
 | Primitive | MineWorld home | Today | Proposed | Notes |
 | --- | --- | --- | --- | --- |
 | agents, breeds and species | Persons with Controllers; tags | C | C | non-human agents out (§5) |
-| patches, value layers, property layers, globals | none: Resource is Actor-held | N | C | SD-2: site-held and World-scope Resources |
+| patches, value layers, property layers, globals | none: Resource is Actor-held | N | C | SD-2: Resources located at Places or at World scope |
 | links, networks | Relations | C | C | — |
 | neighbours, in-radius | each System recomputes | A | C | SD-18 neighbourhood |
 | hatch and die; birth and death | none | N | C after K | SD-16 |
@@ -171,11 +200,11 @@ primitive that a family treats as fundamental. Rows the inputs agree on are stat
 | Structure–agency | field, habitus, capitals, conversion | Institution + Resource at stake; dispositions; Resource; Agreement | CC | C | symbolic capital = recognition derived from behaviour and valuations (SD-5, SD-7) |
 | Structure–agency | doxa, symbolic violence | none | N | A | partly a valuation Issue (SD-7); doxa as unquestioned belief stays Controller-side. *Corrected:* SOC's N is right today; the proposal reaches A only |
 | Interaction order | co-presence, encounter, regions | Places, joint Process, SpatialRequirement | C | C | — |
-| Interaction order | performance; expressed self | Stance held vs expressed | CC | C | SD-12 expression |
-| Interaction order | face, deference, demeanour † | no named Act | N / A | CC | deference is an Act (an expression) whose recipients and frequency are observable; a pack may keep a deference value, but none is reserved (SD-5, r2). *Corrected:* r1 claimed C via a stored esteem; Goffman is cited from memory |
+| Interaction order | performance; expressed self | Stance held vs expressed | CC | C | an Assertion of a Stance, which may differ from the held one (CC§4.6); no new term (F1) |
+| Interaction order | face, deference, demeanour † | no named Act | N / A | CC | deference is an Act (an Assertion or a pack's deference Act) whose recipients and frequency are observable; a pack may keep a deference value, but none is reserved (SD-5, r2). *Corrected:* r1 claimed C via a stored esteem; Goffman is cited from memory |
 | Interaction order | frame, definition of the situation, keying | situation type; contests unnamed | A | CC | Assertion about a situation type (SD-12) |
 | Interaction order | emotional energy, ritual symbols | none | N | CC | emotional energy = a declared need (needs catalog); a symbol = an Item or information artefact that a valuation Issue concerns |
-| Interaction order | status beliefs; ACT's EPA meanings of culturally shared labels (identities, behaviours, emotions, settings); power-and-prestige order | none | N | CC | valuation Issues over labels (SD-7) + derived status from behaviour (opportunities, evaluations, influence). *Corrected (SOC r2):* EPA attaches to labels, not ties; ACT's mood matches our affect |
+| Interaction order | status beliefs; ACT's EPA meanings of culturally shared labels (identities, behaviours, emotions, settings); power-and-prestige order | none | N | A | *Lowered in r4 (F11).* Valuation Issues over labels (SD-7) hold each Person's EPA sentiments as Stances. ACT also needs a **shared cultural dictionary** and **deflection** minimisation. The dictionary can be author-seeded pack data; deflection is Controller policy. Derived status from behaviour covers the power-and-prestige order. *Corrected (SOC r2):* EPA attaches to labels, not ties; ACT's mood matches our affect |
 | Networks–exchange | ties, strength, bridges, holes, closure, homophily, balance, foci | Relations, dimensions, Places | C / CC | C | status homophily uses derived status |
 | Networks–exchange | negotiated, reciprocal and generalized exchange | Agreement; Acts | C / CC | C | — |
 | Networks–exchange | diffuse obligation (Blau) | memory only | A | CC | a pledge without a term (SD-10), recorded only if a pack chooses |
@@ -186,7 +215,7 @@ primitive that a family treats as fundamental. Rows the inputs agree on are stat
 | Norms–roles | Bicchieri norm; empirical and normative expectations | none; memory | A | CC | Norm (SD-7); expectations as higher-order beliefs (SD-13; #680 M2) |
 | Norms–roles | informal sanction; metanorm | acts citing facts, unnamed | CC | C | SD-12 sanction |
 | Norms–roles | C&O rule, norm, strategy † | rule = ADICO with owner code as Or-else; norm = "shared statement" | C / A | C | SD-7. That a norm lacks the Or-else clause rests on secondary sources, and one review disagrees †. The Norm definition (§6.1) stands on its own: a statement that enforces nothing |
-| Norms–roles | collective acceptance as constitutive (Searle) | none | N | CC | Collective choice over standing Stances (SOC SG-4.2) is accepted as a continuous mechanism (SD-11) whose outcome is a Provision in force |
+| Norms–roles | collective acceptance as constitutive (Searle) | none | N | A | *Lowered in r4 (F11).* A continuous Collective choice over standing Stances (SOC SG-4.2) can keep a pre-declared Provision in force by acceptance, but it cannot constitute a new status function, consistent with the constitutive-statement row (§2.7). Partial expression: its outcome is a Provision in force |
 | Norms–roles | joint commitment; we-mode | bilateral only | A | C | plural parties (SD-10) |
 | Norms–roles | institutionalization (Berger & Luckmann) | none | N | A | formalizing a Norm into a Provision needs the Provision pre-declared by the author. *Corrected:* SOC hoped for more; open-ended invention stays out (§5) |
 | Norms–roles | bureaucracy; formal vs informal organization | Office and Institution data; derived | C | C | — |
@@ -286,14 +315,14 @@ Six axes become **seven in-world axes**, plus one **out-of-world companion** tha
 
 | # | Axis | Question | Concept family | Change from `ARC-379` | Required by |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Who | who **exists** and acts | Actor; entry and exit; System-driven Person | widened from "who acts" | CSS (population, all platforms), SOC (SG-4, SG-6), ECON (G-1, re-scoped in r2: coalitions, new collective entities, birth–death dynamics) |
+| 1 | Who | who **exists** and acts | Actor; Actor entry and Actor exit; System-driven Person | widened from "who acts" | CSS (population, all platforms), SOC (SG-4, SG-6), ECON (G-1, re-scoped in r2: coalitions, new collective entities, birth–death dynamics) |
 | 2 | State | what an Actor is like inside | inner state (four kinds); emotion; identification; Organization inner state | additions | SOC (SG-5, SG-7, SG-12), CSS (PECS, BOID) |
 | 3 | Relation | how Actors stand to each other, and what they owe | Relation ends, lifecycle and dimensions; social position; Commitment | derived dependence, power and status (no new reserved dimension, r2); widened Commitment | SOC (SG-1, SG-8, SG-9, SG-11), ECON (G-3, G-11, G-13) |
 | 4 | **Resources and claims** (new) | what is held, by whom or where, by what entitlement, and what is owed | Resource (widened); claim and liability; entitlement; issuer | **new axis**; Resource moves here from Who | ECON (Holdings, G-2, G-7), CSS (Environment, GAP-3), SOC (capitals) |
 | 5 | Rule | what is permitted, owed and sanctioned, and how rules change | regulative (Institution); normative (Norm, sanction, detection); cultural-cognitive (valuation Issues); four levels | three layers; levels corrected | all three |
-| 6 | Protocol | the shape of a social act | Act (with Assertion, sanction, expression, pledge), Agreement, Collective choice as a mechanism, joint Process; information artefact | properties declared; Act sub-kinds named | ECON (G-5, G-11), CSS (GAP-8, GAP-10), SOC (SG-11, SG-14) |
+| 6 | Protocol | the shape of a social act | Act (with Assertion, sanction, pledge), Agreement, Collective choice as a mechanism, joint Process; information artefact | properties declared; Act sub-kinds named | ECON (G-5, G-11), CSS (GAP-8, GAP-10), SOC (SG-11, SG-14) |
 | 7 | Change | how and why any of it changes | caused Event; lazily evolving value; update function; influence channel; Coleman's boat | reading made explicit | CSS (GAP-13), SOC (F1) |
-| — | Observation and experiment (companion) | what is measured and varied | outcome variable, probe, Controller trace, activation schedule, arm, replicate, run manifest | **tooling (#726)**, not CORE_CONCEPTS | CSS (GAP-2, GAP-5, GAP-6) |
+| — | Observation and experiment (companion) | what is measured and varied | outcome variable, probe, Controller trace, arm, replicate, run manifest | **tooling (#726)**, not CORE_CONCEPTS. The **activation schedule** moved out of this row in r4: it is a CC§17 run property (§3.8) | CSS (GAP-2, GAP-5, GAP-6) |
 
 **Information** is not an axis (SOC C.2 and ECON C.2 agree; CSS treats it as space and contact). It is served by
 Event visibility, Observation and disclosure, made explicit by SD-14. **Space and contact** stays in the primitives
@@ -306,8 +335,10 @@ Event visibility, Observation and disclosure, made explicit by SD-14. **Space an
   (CC§4.6), which matches affect control theory's mood.
   - The cause is verified for ACT (event-caused, self-referential emotions, SOC r2).
   - The optional target serves appraisal theory and Kemper, cited from memory †.
-- **Expression.** Felt versus displayed emotion uses the same separation as a held versus expressed Stance. Showing
-  either is an **expression** Act (§3.6).
+- **Showing an emotion (F1).** No new "expression" term: CC§4.6 already makes expressing a Stance an Assertion,
+  which may differ from what is held. Showing an emotion is likewise an **Assertion whose subject is the speaker's own
+  emotion**, and it need not match the felt one (Hochschild †). Held versus shown therefore uses one mechanism for
+  Stances and emotions.
 - **Social category** (compound term; "category" alone is an attribute value kind). A declared predicate over
   attributes and Relations, with derived membership that is never stored and is optionally perceivable. It is not an
   Entity and not an Actor.
@@ -360,15 +391,33 @@ For how an Office is held, the two options are judged against what the surveys n
 
 | Need | Option 1: holding is state of the holder, owned by the procedure's System (optionally also a Relation to an operating Organization) | Option 3: Office as an Entity kind (contracts change) |
 | --- | --- | --- |
-| informal roles, role conflict | Norm with a social-position selector; conflict = overlapping Commitments; no Entity needed | same; the Entity adds nothing |
+| informal roles, role conflict | declared roles: a Norm with a social-position selector; emergent roles: A (Controller-side); conflict = overlapping Commitments | same; the Entity adds nothing |
 | Offices that relate (supervises, appoints, may veto) | Institution data between declared Offices | Relations between Office Entities: natural, but heavier |
 | IAD position rule (create a position) | author-declared Offices only; creating a new Office at run time stays awkward | in-world creation once the A-1 review allows creating Entities |
 | IAD boundary rule; vacancy; succession | eligibility by relational selector (SD-20); vacancy = no holder; succession = a procedure; an Office's history derived from Events | the same, plus an Office's own components |
 | one family name | *social position* covers Office, Relation end, participant label | the same name; Office alone becomes an Entity, so the family is heterogeneous |
 | kernel and contract cost | none | an `EntityType` variant: a contracts change and an architecture review |
 
-**Recommendation:** option 1 now. Option 3 only if a world needs Offices created at run time with state of their
-own; that question belongs to the A-1 review (SD-16), not here.
+**Recommendation (r4, F4):** option 1 now, with four commitments.
+1. **Amend CC§9.3 item 1.** Proposed text:
+   > **Offices**: named slots in the Institution. An Actor **holds** an Office as state of that Actor, owned by
+   > exactly one System for that Office, formed and ended by that System's Events, each citing its cause. Another
+   > procedure that fills or vacates the Office emits an Event that the owning System answers (INV-7). Holding an
+   > Office is not a tag, because tags are fixed during play, and it is not a Relation, because an Office is not an
+   > Entity. Where an Organization operates the Institution, the owning System may also express holding as a
+   > Relation from the holder to that Organization, whose value names the Office.
+2. **One owning System per Office's holding** (INV-7). Elections, appointments and resignations by other procedures
+   reach it as Events.
+3. **Class P, not V.** Rule selectors (SD-20) are evaluated inside each owner System's `permits` check (the
+   Interaction List SDK). So the shape in which holdings are read is a cross-System SDK contract.
+4. **Holders.** A Person or an Organization may hold an Office; for example, a firm may be a member of a chamber.
+
+**Emergent informal roles are A.** A role that arises from practice, with no declared Office, lives in Controller
+policy and in other Persons' beliefs. It is not "a Norm with a selector": a Norm must name a declared social
+position.
+
+Option 3 applies only if a world needs Offices created at run time with state of their own. That question belongs
+to the A-1 review (SD-16), not here.
 
 **Commitment, widened** (SD-10). All three inputs converge on this.
 - **Parties.** Debtor and creditor may be **sets of Actors**, with a declared rule for waiving: joint, or any one
@@ -388,20 +437,31 @@ own; that question belongs to the A-1 review (SD-16), not here.
 ### 3.4 Axis 4, Resources and claims (new)
 
 One axis, not two (SD-1). The commons (CSS), the property-rights bundle and the balance sheet (ECON), and the
-capitals (SOC) all share one discipline: a quantity has one owning System, a holder, and changes only by its owner's
-Events. Its **dynamics** (regrowth, decay, production) belong to axis 7 as lazily evolving values and update
+capitals (SOC) all share one discipline: a quantity has one owning System and changes only by its owner's Events. Its **dynamics** (regrowth, decay, production) belong to axis 7 as lazily evolving values and update
 functions, so a separate "Environment" axis would split one concept in two.
 
 | Term | Proposed meaning | Required by |
 | --- | --- | --- |
-| **Resource** (widened) | a quantity held by an **Actor**, by a **site** (a Place or an Item), or at **World scope**; owned by one System; moved only by its Events | CSS GAP-3, ECON G-7, SOC capitals |
-| **claim** / **liability** | the two readings of a Commitment of a transfer: an asset of its creditor, an obligation of its debtor. An owner never records one without the other | ECON G-2 |
+| **Resource** (widened, F8) | a quantity owned by one System and moved only by its Events, with an optional **holder** (an Actor who controls it) and an optional **location** (a Place, an Item, or World scope). A commons stock has a location and no holder; a wallet has a holder and no location | CSS GAP-3, ECON G-7, SOC capitals |
+| **claim** / **liability** | the two readings of a Commitment of a transfer (axis 3), **not new objects**: an asset of its creditor, an obligation of its debtor | ECON G-2 |
+| **arrears**; **default** (F13a) | arrears: the open claim after a breach that is not final. Default: a final breach, which ends the Commitment "in default" (CC§9.2) | ECON G-2; #728 |
 | **entitlement** | one of five named rights over a Resource or an Entity: **access**, **withdrawal**, **management**, **exclusion**, **alienation** (Schlager and Ostrom). Held by an Actor through a Relation or an Office, read by the owner's checks | ECON G-7, A.5.6 |
-| **issuer** | a holder whose issuance creates money, matched by its own liability (a bank's deposit against a loan; a government's money against its debt). Repayment destroys the money it issued | ECON G-2, D-7; Bank of England 2014 |
-| equity (no new term) | ownership of an Organization is a **claim** on its income and assets, not only an `owns` edge: dividends are transfers against it, and on default it may be assigned to creditors | ECON r2 (ranked first with liabilities) |
+| **issuer** | an Actor whose issuance creates money, matched by its own liability; redemption or repayment destroys it (Bank of England 2014) | ECON G-2, D-7 |
+| **share** (equity, F13b) | a Resource held by an Actor that carries entitlements to an Organization's distributions, residual assets and votes. It is not a Commitment reading: it has no amount owed and no due time. Dividends are transfers the Organization's owner System declares per share; on default, shares may pass to creditors by assignment | ECON r2 |
 
-**Invariant.** Every transfer has a source and a destination, and every claim has a matching liability. Money is
-already conserved by `economy`'s single writer; claims become conserved too.
+**Invariant (F8).**
+- Every transfer has a source and a destination.
+- Every claim is the creditor's reading of a Commitment whose debtor reads it as a liability.
+- Money is conserved by `economy`'s single writer **except** at issuance and redemption by an issuer. Those are the
+  only non-conserving moves, and each changes the issuer's liabilities one for one.
+
+**What issued money is (F8; recommended).** Under the one-currency rule (`ARC-111`):
+- **Base money** stays `economy`'s wallet Resource.
+- **Bank money** is a **claim on the issuing bank** (a deposit): a Commitment of the bank to transfer base money on
+  demand, conditional on a withdrawal. Paying with bank money is **assignment** of that claim.
+- So a bank failure can destroy deposits, which is the core stock-flow-consistent dynamic. A government-only model
+  (SIM) works with either reading.
+- A deposit is denominated in the one currency; it is not a second currency.
 
 **Default.** A payment that cannot be made is a **breach** of the Commitment to transfer (CC§9.2):
 - If the owner declares the breach not final, the Commitment stays open and its unpaid amount is **arrears**: the
@@ -411,7 +471,12 @@ already conserved by `economy`'s single writer; claims become conserved too.
 - Either way, a failed payment never leaves nothing.
 
 **#728** is the first concrete case. Today `economy`'s `wage-unpaid` and `deduction-unpaid` record that nothing
-moved and leave nothing owed. Fixing it belongs to `economy` once Commitments of transfer are recorded.
+moved and leave nothing owed. Fixing it belongs to `economy` once Commitments of transfer are recorded. That fix would
+**change Market Town's facts**, so it is its own decision (F10), not part of this vocabulary.
+
+**Reconcile CC§7.** CC§7 says an abstract quantity with no instances is "a count, not a Resource in the sense of
+§3.3". With the widened definition, the proposed text becomes: such a count is not an *Item instance*; when a System
+owns it, it is a Resource.
 
 ### 3.5 Axis 5, Rule: three layers and four levels
 
@@ -422,14 +487,25 @@ Systems enforce, what persons expect and sanction, and what persons value. They 
 | Layer | Contents | Enforced by | Defined terms |
 | --- | --- | --- | --- |
 | regulative | Institution: Offices, rules-in-use, Provisions (switch or parametric), procedures | owning Systems | existing, plus parametric Provision (SD-9) |
-| normative | **Norm**: a statement of who may, must or must not do what, under which condition, without a consequence (Crawford–Ostrom's norm form †), author-seeded or **proclaimed** by an Assertion with a deontic subject; enforces nothing. **Sanction**: an Act citing a perceived Event, with valence and optional cost. **Detection**: an owner's Event that a breach was observed, possibly by a seeded draw | informally, by Persons' sanctions | Norm, sanction, detection (SD-7) |
-| cultural-cognitive | **valuation**: an Issue whose subject is a declared attribute value, an Office, an action type or a social category, so that status beliefs, sentiments and tastes are Stances | nobody: distributions of Stances | Issue widened (no new term) |
+| normative | **Norm** (renames CC§9.3's "shared statement", F2): a statement of who may, must or must not do what, under which condition, without a consequence (Crawford–Ostrom's norm form †), author-seeded or **proclaimed** by an Assertion with a deontic subject (a change to CC§9.3, which today allows only author seeding); enforces nothing. **Sanction**: an Act citing a perceived Event, with valence and optional cost. **Detection**: an owner's Event that a breach was observed, possibly by a seeded draw | informally, by Persons' sanctions | Norm, sanction, detection (SD-7) |
+| cultural-cognitive | **valuation**: an Issue whose subject is a declared attribute value, an Office, an action type, a social category, **a Norm, an Institution or a Provision** (F2), so that status beliefs, sentiments, tastes, private endorsement of a Norm, legitimacy and institutional trust are Stances | nobody: distributions of Stances | Issue widened (no new term) |
 
 A **violable rule** is `permit`, plus detection, plus the owner's consequence. `forbid` means a rule that cannot be
 broken (INV-10). This answers CSS GAP-8a and MAIA. A Norm is **formalized** by enacting a Provision that the author
 declared, so Norm and Provision are designed to be convertible.
 
-**Levels** (SD-8; ECON A.5.3):
+**Monitoring and graduated consequences (F12).**
+- **Reports become detection.** A member's **report** is an Assertion citing a perceived breach. It becomes the
+  owner's **detection** only after the owner checks that the reporter was in the cited Event's audience.
+  Participant monitoring (Ostrom's design principle 4) is therefore expressible.
+- **Graduated consequences.** A graduated consequence is **owner configuration**: a schedule from the count of a
+  holder's prior breaches to a consequence (warning, fine, exclusion), with parameters an analyst can set. A
+  declarative, cross-pack sanction schedule is a stated gap (A): each owner keeps its own.
+
+**Nit corrected.** Informal norms are enforced by nobody because no System owns them. CC§9.3 cites INV-6 for this,
+which is wrong: INV-6 says a Controller owns no state. The proposed CORE_CONCEPTS PR drops that citation.
+
+**Levels** (SD-8; ECON A.5.3). The words "author" and "constitutional" are used as follows:
 
 | Ostrom level | Who decides | MineWorld |
 | --- | --- | --- |
@@ -437,6 +513,18 @@ declared, so Norm and Provision are designed to be convertible.
 | collective choice | Persons through a procedure | enact or repeal Provisions; fill Offices; set parametric values |
 | constitutional (**new in-world**) | Persons through a procedure | a procedure's own parameters (electorate selector, quorum, threshold, proposers, choice among author-declared aggregation rules) are Provisions answered by the procedure's own System |
 | *author (outside Ostrom's levels)* | the World's author, from outside the world | which Institutions, Offices, Provisions, procedures and owners' bounds exist. Frozen while a World runs. Not Ostrom's metaconstitutional level, which is cultural constraint inside the society (McGinnis 2020 §6.4) |
+
+**Texts that use the old level names (F3).** Each must change in one documentation PR if Q-4 is accepted:
+
+| Text | Line(s) | Today | Change |
+| --- | --- | --- | --- |
+| `docs/CORE_CONCEPTS.md` §9.3 | levels table ("constitutional \| the World's author"); "The constitutional level does not change while a World runs." | constitutional = author | rename the row to "author (outside the levels)"; add the in-world constitutional row; the sentence becomes "The author's level does not change while a World runs." |
+| `social-framework.md` §6.3 | :243–247 | same table and sentence | same edit |
+| `person-model.md` | :138–139 ("the world author is constitutional"), :237 ("Ostrom's constitutional level") | author = constitutional | "the world author, outside Ostrom's levels" |
+| `pr-gov-a-provisions.md` (**frozen**) | :26 ("constitutional change at run time" out of scope), :77 (ballots "scheduled by the author (the constitutional level)") | author = constitutional | not edited. A **dated note** records that "constitutional" there means the author's level under the old naming, and that GOV-a's scope is unchanged |
+
+The alternative, if the operator prefers not to flip a word in frozen texts, is "author level" and "in-world
+constitutional level", always written whole.
 
 **Selectors** (SD-20). A rule's Attribute may name an end of a Relation type, an Office held, or a social category,
 evaluated at the decision instant. This is a public contract change to the Interaction List.
@@ -447,7 +535,7 @@ No fifth shape. All three inputs reach this independently (CSS D.2, SOC C.3, ECO
 
 | Shape | Declared properties (proposed) | Markets, games and other forms it covers |
 | --- | --- | --- |
-| Act | sub-kinds: **Assertion** (subjects: an Event, a Stance, an attribute, a Relation, **a deontic statement**; may cite **grounds**), **sanction**, **expression**, **pledge**; may cite a perceived Event | gossip, deference, reproach, threats, public promises |
+| Act | sub-kinds: **Assertion** (subjects: an Event, a Stance, an attribute, a Relation, **a deontic statement**, **the speaker's own emotion**; may cite **grounds**), **sanction**, **pledge**; may cite a perceived Event | gossip, deference, reproach, threats, public promises |
 | Agreement | **addressee**: named, or **standing** to a declared class (first acceptor, or up to a quantity); **parties**: two or more, concluding when all accept or by a declared quorum | posted prices (economy's ask is the first standing proposal), vacancies, bargaining, coalitions, Dutch auctions |
 | Collective choice | a **mechanism** (Hurwicz): submissions are the message space, the aggregation rule is the outcome function. Declares **timing** (batch at close, or continuous on each submission), **visibility** (sealed or open), **revisability**, and **outcome kind** (collective, or per participant) | votes, elections, sealed and English auctions, call markets, continuous double auctions, clearinghouses, simultaneous-move games, synchronous update rounds, adjudication (a **dispute**), acceptance by standing Stances |
 | joint Process | participant labels; situation type | work, courtship, terms, rituals, a trial |
@@ -457,13 +545,21 @@ a visibility, which an Act may name by typed id. Examples: a post, a document, a
 in the garbage-can model. `notices` already keeps such records under pack vocabulary. The word "record" was
 declined: it collides with "fact record" and `ComponentRecord`.
 
+**Contract class (F5).**
+
+| Item | Fits existing contracts (V)? | Needs a contract change (P)? |
+| --- | --- | --- |
+| an information artefact named in an intent | yes, in its owner's own action payload, a typed id the owner decodes | yes, if another pack must name it: a shared typed id |
+| a public announcement whose audience is disclosed | only by the owner putting the audience list in its own payload | yes, for a general form: the Observation or Event envelope must carry the audience |
+| a neighbourhood used as an audience | yes: `Visibility::Entities` with the computed set | yes, for a neighbourhood used as a perception scope |
+
 ### 3.7 Information (formalized, not an axis)
 
 - **Disclosure**: the owner-declared mapping from a System's state and Events to observers. It is already used as a
   verb throughout CC. Rules, parameters in force and payoff mappings may be disclosed as structured data, so
   experiment instructions are world data rather than prose.
 - **Public announcement**: an Event whose audience is itself disclosed to every member of the audience, so mutual
-  knowledge is derivable without omniscience.
+  knowledge is derivable without omniscience. The general form is class P (F5).
 - **Published statistic**: an Event stating a value computed from world truth by a declared update function, with an
   audience. It is a fact that was published, not a state that is true; this is how agents react to aggregates.
   Macro aggregates as world state stay out.
@@ -480,6 +576,24 @@ declined: it collides with "fact record" and `ComponentRecord`.
   owner's update function citing the contact, or only through the Person's Controller after perceiving Assertions,
   is declared per World. They are different models.
 - **Who exists** (SD-16) moves to axis 1, but its changes are caused Events like any other.
+- **System-driven Person (SD-17, F6).** A System-driven Person has no Controller consult. Systems' update functions
+  may change only its **inner state** (§3.2). **Invariant:** every act of a System-driven Person, such as moving,
+  buying or speaking, is an `ActionIntent` submitted on its behalf by a declared rule and judged by the rules in
+  force (the Interaction List's permit and forbid, SpatialRequirements), exactly as for any Person. No update
+  function performs an act. Game and research rules therefore never fork (`CLAUDE.md` §1.1).
+- **Activation schedule (SD-19, F7).** This is proposed text for CC§17, as a declared property of the run, not of
+  the world. It states:
+  1. when each seated Person's Controller is consulted (cadence; per-seat profile);
+  2. the order of consults within one instant (fixed, or shuffled with a declared seed);
+  3. the order in which intents submitted at the same instant are judged (arrival order, or a seeded shuffle).
+
+  It changes facts (Schelling's random-sequential activation, intra-instant order), so it is:
+  - recorded in the run manifest;
+  - selectable per arm;
+  - identical on headless, 2D and 3D hosts at equal settings.
+
+  No System reads it (CC§17 rule 1); hosts apply it. Synchronous update remains a sealed batch Collective choice
+  (SD-11).
 - **Rounding.** Every update function declares its scale and rounding rule (CSS GAP-9). Docking against a float
   reference is the replication evidence, not a framework change.
 
@@ -498,7 +612,7 @@ declined: it collides with "fact record" and `ComponentRecord`.
 - **LLM simulators.** Every primitive except a model referee that mutates the world (declined, `DEP-46`). Probes
   after SD-19.
 - **Platform ontologies.** Every primitive after SD-2, SD-16 and SD-18. Non-human agents are mapped to Items and
-  site Resources (§5).
+  located Resources (§5).
 - **Sociology.** Every primitive has a home except:
   - doxa and schemas as cognition (A, Controller-side);
   - open-ended institutionalization (A: only pre-declared Provisions);
@@ -513,7 +627,7 @@ declined: it collides with "fact record" and `ComponentRecord`.
   `ARC-111`).
 
 **Plainly, what main cannot express today, before any of §0 is adopted:**
-- entry and exit of any Actor;
+- Actor entry and Actor exit;
 - unowned stocks;
 - liabilities and credit;
 - conditional or plural Commitments;
@@ -528,16 +642,106 @@ declined: it collides with "fact record" and `ComponentRecord`.
 - relational selectors;
 - declared activation schedules.
 
-Most of these are vocabulary. Only entry and exit need the kernel (SD-16).
+Most of these are vocabulary. Only Actor entry and Actor exit need the kernel (SD-16).
+
+**Completeness-only terms (F11).** These terms have no row in §7's replication family. They are proposed for
+completeness of the ontology, not because a listed demonstration needs them:
+- emotion;
+- conditional and plural Commitment;
+- assignment;
+- information artefact (except garbage can, §7 #15, which uses it);
+- System-driven Person (except large-population variants);
+- the influence channel.
+
+### 4.1 Five hard cases, worked
+
+These follow the red-team's hand mappings (`_reviews/731-20261206.md` §1), updated to r4. Each ends with what
+remains awkward.
+
+**(a) A commons with a participant-amendable rule set and graduated sanctions** (Ostrom, Gardner & Walker 1994).
+- *Resource and access:*
+  - the fish stock is a Resource located at the lake Place, with no holder, owned by the harvest System;
+  - regrowth is a lazily evolving value;
+  - members hold a **withdrawal** entitlement through a member Office.
+- *Rules:*
+  - the quota is a **parametric Provision**, set by a Collective choice;
+  - the quota ballot's threshold and electorate are set at the in-world **constitutional** level;
+  - over-quota harvest is `permit` + **detection** + the owner's consequence;
+  - a member's report citing a perceived breach becomes detection after the audience check;
+  - the escalation of penalties is a **graduated consequence** in the owner's configuration;
+  - a contested fine is a **dispute**.
+- *Remains awkward:* adding a *new* monitoring rule or sanction schedule in-world. Only author-declared Provisions
+  can be switched or parameterized (§5).
+
+**(b) A bank that creates money by lending, with default** (stock-flow consistent).
+- *Mapping:*
+  - the bank is an Organization and an **issuer**;
+  - a loan is an Agreement leaving a Commitment of the borrower to the bank (the bank's claim, the borrower's
+    liability);
+  - the matching deposit is a Commitment of the bank to pay base money on demand, conditional on a withdrawal: the
+    depositor's claim;
+  - paying with deposits is **assignment** of that claim;
+  - interest is a formula "what";
+  - a borrower's final breach is **default**, which ends the loan in default;
+  - a bank failure ends its deposits in default, so deposits are destroyed;
+  - base money stays `economy`'s wallet Resource, and issuance and redemption are the only non-conserving moves.
+- *Remains awkward:* a central bank and reserve requirements are owner configuration of a banking pack, with no
+  vocabulary of their own. Several currencies stay out (`ARC-111`).
+
+**(c) Status from interaction** (expectation states).
+- *Mapping:*
+  - valuation Issues over perceivable attributes hold status beliefs as Stances;
+  - status is derived from behaviour (who gets to perform, who is evaluated, who is deferred to), countable from
+    Events;
+  - turn-taking is a joint Process.
+- *Remains awkward:* performance expectations about one *specific* Person ("B is competent") are not a valid
+  valuation subject. They are first-order beliefs in memory (#680 M3), visible to analysts only through a
+  Controller trace (§0.1 SD-19). **CC, slightly awkward.** The tie-based variant (Gould) needs a pack-declared
+  deference value (§7 #10b).
+
+**(d) Pluralistic ignorance** (Centola, Willer & Macy 2005; Kuran 1995). This is the worked case where MineWorld
+leads.
+- *Mapping:*
+  - an author seeds a **Norm** ("drinkers must praise the brew"), or a Person proclaims it by an Assertion with a
+    deontic subject;
+  - each Person's **private endorsement** is a Stance on a **valuation Issue whose subject is that Norm**: held,
+    owned by the Issue's System, private by default;
+  - public endorsement is an **Assertion** of a Stance on that Issue, which may differ from the held one
+    (falsification);
+  - **false enforcement** is a **sanction** citing a perceived deviation (an Assertion of the opposite view);
+  - each Person's estimate of what others privately hold is a **higher-order belief** in memory (#680 M2);
+  - a cascade is an update function, or a Controller policy, on *expression* driven by perceived expressions and
+    sanctions, with the *held* Stance unchanged;
+  - the analyst measures the gap between held and expressed Stances from world truth, which no participant can see
+    (INV-13).
+- *Remains awkward:* nothing at the concept level once Norm, valuation over a Norm and sanction exist. The
+  higher-order belief is subjective, so for rule Controllers it is Controller state (exportable by a trace).
+
+**(e) Schelling segregation and a threshold cascade.**
+- *Schelling mapping:*
+  - Places as lattice cells;
+  - a relocation Act, judged by the Interaction List like any act;
+  - a **neighbourhood** over the Place graph used as the audience of each cell's composition (`Visibility::Entities`);
+  - a perceivable attribute or a social category;
+  - the satisfaction threshold as Controller policy;
+  - the **activation schedule** (random-sequential, seeded) declared for the run and recorded.
+- *Cascade mapping:*
+  - a participation Act;
+  - a **published statistic** of participation (V), or a **public announcement** (P);
+  - a threshold update with distinct sources over a Relation-type neighbourhood.
+- *Remains awkward:*
+  - a large-population variant with System-driven Persons still submits each relocation as an intent (SD-17), so
+    it pays the Interaction List's cost per act;
+  - neighbourhood as a *perception* scope is P.
 
 ## 5. Out on purpose
 
 | Excluded | Why |
 | --- | --- |
 | utility, payoff valuation, equilibrium and welfare as world truth | they are a Controller's or an analyst's evaluation, not facts (Smith's induced value; ECON C.4) |
-| informal norms as enforced world rules | INV-6: nobody enforces them. A Norm is an object that enforces nothing |
+| informal norms as enforced world rules | no System enforces them (INV-7: only owning Systems change state). A Norm is an object that enforces nothing |
 | continuous system dynamics (ODEs) | integer, byte-reproducible replay (CC§11.1). Hybrids with integer stocks are expressible |
-| non-human Actors (animals, pathogens) | INV-1 and Observation are built around Persons. Non-human populations are Items or site Resources changed by Systems (CSS GAP-7 option a) |
+| non-human Actors (animals, pathogens) | INV-1 and Observation are built around Persons. Non-human populations are Items or located Resources changed by Systems (CSS GAP-7 option a) |
 | in-world invention of Systems, actions or unforeseen rules | INV-10. Participants choose within author-declared bounds, including the constitutional level of SD-8 |
 | a "group" Entity beside Organization | formal groups are Organizations; informal ones are derived; social categories are predicates |
 | macro aggregates stored as state | derived; published statistics are facts that were published |
@@ -559,31 +763,33 @@ Most of these are vocabulary. Only entry and exit need the kernel (SD-16).
 
 | Term | Definition (proposed text) | Motivating frameworks | First milestone |
 | --- | --- | --- | --- |
-| Resource (changed, CC§3.3) | A **Resource** is a quantity held by an Actor, by a site (a Place or an Item), or at World scope. One owning System holds it as a Component and moves it only by its own Events. | IAD, Sugarscape, MAIA, MoHuB, platforms | commons demonstration (§7 #3) |
-| claim; liability | For a Commitment whose "what" is a transfer, its creditor holds a **claim** and its debtor a **liability**. The owning System records both or neither. | SFC, contracts, public finance | credit or SFC demonstration |
+| Resource (changed, CC§3.3) | A **Resource** is a quantity owned by one System, which holds it as a Component and moves it only by its own Events. It has an optional **holder** (an Actor who controls it) and an optional **location** (a Place, an Item, or World scope). | IAD, Sugarscape, MAIA, MoHuB, platforms | commons demonstration (§7 #3) |
+| claim; liability | For a Commitment whose "what" is a transfer, the creditor's reading is a **claim** and the debtor's a **liability**. They are readings of one Commitment, not separate objects. | SFC, contracts, public finance | credit or SFC demonstration |
 | entitlement | An **entitlement** is one named right over a Resource or an Entity (access, withdrawal, management, exclusion, alienation), held by an Actor through a Relation or an Office and read by the owner's checks. | Schlager & Ostrom; Hohfeld | commons |
-| issuer | An **issuer** is a holder whose issuance of money creates a matching liability of its own. | money and credit | SFC (SIM) |
+| issuer | An **issuer** is an Actor whose issuance of money creates a matching liability of its own; redemption destroys it. Bank money is a claim on the issuer, paid by assignment (§3.4). | money and credit; Bank of England 2014 | SFC (SIM) |
+| arrears; default | **Arrears** is the open claim after a breach that is not final. **Default** is a final breach, which ends the Commitment in default (CC§9.2). | SFC, contracts, #728 | credit |
+| share | A **share** is a Resource held by an Actor that carries entitlements to an Organization's distributions, residual assets and votes. | corporate finance, SFC | credit or firm demonstration |
 | status (derived) | Derived from behaviour and shared valuations (§3.3), never stored on a tie. No tie dimension is reserved for it. | expectation states, Weber, ACT (verified); Goffman, Gould † | status demonstration |
 | dependence; power | Derived, never stored (§3.3); dependence includes motivational investment. "Power" has only this meaning. | Emerson 1962 (verified), Blau | analysis tooling |
 | prerogative | The ability an Office confers to change others' normative situation: appoint, impose a Commitment, set a parametric value, veto. | Hohfeld, Simon, Weber | elections |
 | social position | The family of Office, Relation end and participant label. Always written whole. | role theory, IAD | with SD-20 |
 | Commitment (changed, CC§9.2) | §3.3: plural parties, four sources (Agreement, Office, pledge, imposition), conditional due, assignable creditor end. | Gilbert, contract theory, insurance, statutes | GOV-a's successors; credit |
 | pledge | An Act that forms a Commitment unilaterally, its creditor a named Actor or the audience. A threat is a conditional pledge. | promises, vows, coercion | norms demonstration |
-| Norm | A statement of who may, must or must not do what, under which condition, without a consequence. Seeded by an author or proclaimed by an Assertion. Owned by a System, disclosed to an audience, enforcing nothing. | Crawford & Ostrom †, Bicchieri, Elster, EMIL | norms demonstration |
+| Norm (**renames** CC§9.3's "shared statement") | A statement of who may, must or must not do what, under which condition, without a consequence. Seeded by an author or proclaimed by an Assertion (proclamation is a change to CC§9.3). Owned by a System, disclosed to an audience, enforcing nothing. A Norm may be the subject of a valuation Issue. | Crawford & Ostrom †, Bicchieri, Elster, EMIL | norms demonstration |
 | sanction | An Act that cites a perceived Event, with a declared valence and an optional cost to the sanctioner. | Axelrod 1986, Fehr & Gächter | public goods |
 | detection | An owner's Event stating that a breach was observed, possibly by a seeded draw. | MAIA, civil violence, IAD | public goods, commons |
 | parametric Provision | A Provision that declares a parameter slot (a field and a sub-range of the owner's bounds) whose value a procedure or an Office's prerogative chooses. | median voter, AI Economist, IAD | tax vote (§7 #6) |
 | levels (changed, CC§9.3) | Operational, collective choice and constitutional (in-world: a procedure's own parameters); the World's author sits outside these levels. | Ostrom 2010, McGinnis 2020 | constitutional ballot in the commons |
+| activation schedule (CC§17) | A declared property of the run: consult cadence per seat, order of consults within an instant, and order of judging same-instant intents. Recorded in the run manifest and identical across hosts. No System reads it. | ODD scheduling, NetLogo, Concordia engines | Schelling (§7 #8) |
 | Collective choice (changed, CC§12.2) | A Collective choice declares its timing (batch or continuous), submission visibility (sealed or open), revisability, and outcome kind (collective or per participant). It is a mechanism in Hurwicz's sense; "mechanism" stays descriptive, not a defined term, because `overall.md` uses it for a swappable pack choice. | Hurwicz, market design, Concordia | auctions, games |
 | standing proposal | An Agreement's proposal addressed to a declared class rather than to one counterparty. | posted price, vacancies, order books | labour market |
-| expression | An Act that shows a held Stance or a felt emotion to an audience. | Goffman, Hochschild, Kuran | pluralistic ignorance |
 | emotion | An event-caused fast state with a cause and an optional target, owned by its System, evolving lazily. Distinct from affect (mood). | ACT (verified); appraisal theory, Elster, Kemper †; PECS † | norms (shame, anger) |
 | social category; identification | §3.2. | social identity theory, Weber's status groups | homophily, intergroup |
 | information artefact | §3.6. | OASIS, garbage can, notices | garbage can |
 | disclosure; public announcement; published statistic | §3.7. | game theory, Chwe, El Farol, macro ABM | El Farol |
 | neighbourhood | A derived relation over a declared space, computed by one owning System, usable as an audience or a perception scope. | all lattice and network models | Schelling |
-| entry; exit | An Actor coming into or leaving the active population by an owning System's caused Event. An exited Actor stays in history. | microsimulation, Sugarscape, ecology of organizations | after A-1 |
-| System-driven Person | A Person whose changes are only Systems' update functions, with no Controller consult, declared per Person or population. | microsimulation, epidemics, voter models | large-population replications |
+| Actor entry; Actor exit (F9: bare "entry" collides with `JournalEntry`, `StoredRevision.entry`, "entry point" and decision-list entries) | An Actor coming into or leaving the active population by an owning System's caused Event. An exited Actor stays in history. | microsimulation, Sugarscape, ecology of organizations | after A-1 |
+| System-driven Person | A Person with no Controller consult, whose inner state Systems' update functions may change, and whose every act is an intent submitted for it by a declared rule and judged by the rules in force. Declared per Person or population. | microsimulation, epidemics, voter models | large-population replications |
 
 **Rejected words:**
 - "stock": would shadow Resource;
@@ -594,6 +800,7 @@ Most of these are vocabulary. Only entry and exit need the kernel (SD-16).
 - "holdings": the `holdings:` section and record;
 - "standing" (bare): MODULE_SPEC uses it, so it is always written *standing proposal*;
 - "display": presentation;
+- "expression" as a defined term: it duplicated Assertion (F1);
 - "environment": CI vocabulary in the decision records; the axis is named "Resources and claims" instead;
 - "claim" as an adjudication act: taken by claim/liability, so adjudication is a *dispute*;
 - "Measure", "Position": rejected earlier (`ARC-379`);
@@ -631,14 +838,14 @@ revised concepts. Each row's "Needs" column is what main lacks to run it.
 | # | Model or phenomenon (sources) | Re-expression | Needs | Nominated by |
 | --- | --- | --- | --- | --- |
 | 1 | Public goods with peer punishment, then a voted sanctioning institution (Fehr & Gächter 2000; Ostrom covenants) | sealed batch Collective choice with per-participant outcomes; sanction citing a perceived contribution; Provision enacting a fine | contribution pack; pay Act; sanction; disclosure of contributions; GOV-a | CSS #1, ECON D-1, SOC D-1 |
-| 2 | Bounded confidence and DeGroot, held vs expressed (Deffuant 2000; Hegselmann & Krause 2002) | Issue + Stance; update function; expression; synchronous via sealed batch | Issue pack; catalog entry; declared rounding | CSS #2 |
-| 3 | A commons under an amendable rule set (Ostrom, Gardner & Walker 1994) | site Resource with regrowth; withdrawal entitlement; detection; parametric quota; constitutional ballot | SD-2, SD-3, SD-8, SD-9; harvest pack | ECON D-2, CSS (CPR) |
+| 2 | Bounded confidence and DeGroot, held vs expressed (Deffuant 2000; Hegselmann & Krause 2002) | Issue + Stance; update function; Assertions of Stances (expressed may differ from held); influence channel declared; synchronous via sealed batch | Issue pack; catalog entry; declared rounding | CSS #2 |
+| 3 | A commons under an amendable rule set (Ostrom, Gardner & Walker 1994) | located Resource (no holder) with regrowth; withdrawal entitlement; detection; parametric quota; constitutional ballot | SD-2, SD-3, SD-8, SD-9; harvest pack | ECON D-2, CSS (CPR) |
 | 4 | Iterated prisoner's dilemma tournament with Controller rebinding (Axelrod 1984) | sealed Collective choice per pair; Controller swap as the ecological step | game pack | CSS #3 |
 | 5 | Threshold and complex contagion on a seeded network (Granovetter 1978; Centola & Macy 2007; Watts 2002) | Assertions relayed over Relations; threshold update function with distinct sources; public announcement of participation | relay fix (G-SF-2); network generator | CSS #4, SOC D-4, D-5 |
 | 6 | Tax and transfer adopted by vote (Meltzer & Richard 1981) | parametric Provision; plurality or median aggregation; economy tax and transfer | SD-9; tax rules | ECON D-6 |
 | 7 | El Farol and the minority game (Arthur 1994) | weekly sealed choice; published statistic; learning Controllers | round pack; published statistic | CSS #5 |
 | 8 | Schelling segregation and homophily (Schelling 1971; McPherson et al. 2001) | relocation Act; neighbourhood; perceivable attribute; social category | lattice generator; neighbourhood; activation schedule recorded | CSS #6, SOC D-3 |
-| 9 | Pluralistic ignorance and unpopular norms (Centola, Willer & Macy 2005; Kuran 1995) | held vs expressed Stance; sanction; higher-order beliefs | Norm, sanction; #680 M2 | SOC D-8 |
+| 9 | Pluralistic ignorance and unpopular norms (Centola, Willer & Macy 2005; Kuran 1995) | a Norm; private endorsement as a Stance on a valuation Issue about the Norm; public expression as an Assertion that may differ; sanction; higher-order beliefs (§4.1 case d) | Norm, valuation over a Norm, sanction; #680 M2 | SOC D-8 |
 | 10a | Status from expectation states (Berger et al. 1977; Ridgeway 1991) | valuation Issues over perceivable attributes; status derived from who performs, is evaluated and is deferred to | SD-7 valuation layer only | SOC D-2 (r2 split) |
 | 10b | Status hierarchy from deference ties (Gould 2002 †) | a pack-declared stored deference value moved by deference Acts | a pack dimension; no framework change | SOC D-2 (r2 split) |
 | 11 | Structural balance and triadic closure (Heider 1946; Feld 1981) | signed regard; Assertions about Relations; Places as foci | Assertion code | SOC D-6, D-7 |
@@ -646,9 +853,9 @@ revised concepts. Each row's "Needs" column is what main lacks to run it.
 | 13 | Double auction, zero-intelligence vs motivated, against posted offers (Smith 1962; Gode & Sunder 1993) | continuous open mechanism; posted-price arm exists | continuous Collective choice; induced values | ECON D-4 |
 | 14 | Ultimatum and trust games in everyday encounters (Güth 1982; Berg et al. 1995) | Agreement over a split; pay Act; trust measured as an act (sending money) | pay Act; a pack trust value only if the study needs one | ECON D-5 |
 | 15 | Garbage-can organizational choice (Cohen, March & Olsen 1972) | Collective choice over information artefacts | information artefact | CSS #8 |
-| 16 | Sugarscape trade and credit, without reproduction (Epstein & Axtell 1996) | site Resources; Agreement (MRS bargaining); Commitments as loans | SD-2, SD-3; lattice | CSS #7 |
+| 16 | Sugarscape trade and credit, without reproduction (Epstein & Axtell 1996) | located Resources; Agreement (MRS bargaining); Commitments as loans | SD-2, SD-3; lattice | CSS #7 |
 | 17 | SIM stock-flow-consistent model (Godley & Lavoie 2007) | issuer; claims; flow categories | SD-3; government Organization | ECON D-7 |
-| 18 | AI Economist town (Zheng et al. 2022) | site Resources; recipes; planner Office's prerogative setting parametric rates; RL Controllers | SD-2, SD-6, SD-9; RL Controller | ECON D-8 |
+| 18 | AI Economist town (Zheng et al. 2022) | located Resources; recipes; planner Office's prerogative setting parametric rates; RL Controllers | SD-2, SD-6, SD-9; RL Controller | ECON D-8 |
 | 19 | Epstein civil violence (Epstein 2002) | detection; Office (police); jail Process; legitimacy Stance | detection; Offices | CSS |
 | 20 | Ethnocentrism, Artificial Anasazi, demographic microsimulation | entry and exit with inheritance; households as Organizations | **SD-16 (kernel)** | CSS |
 
