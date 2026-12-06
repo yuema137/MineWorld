@@ -1,6 +1,6 @@
-day 1  revision 2526  facts 3604
-day 2  revision 5105  facts 7059
-day 3  revision 7517  facts 10351
+day 1  revision 2548  facts 3634
+day 2  revision 5160  facts 7129
+day 3  revision 7595  facts 10459
 consults   8746
 requests   accept-invitation accepted 47
 requests   buy accepted 45
@@ -51,6 +51,7 @@ facts      items-transferred 151
 facts      joined-group-activity 21
 facts      left-group-activity 32
 facts      listed 11
+facts      meal-ended 108
 facts      money-transferred 52
 facts      named 12
 facts      needs-assigned 12
@@ -85,4 +86,4 @@ facts      weather-day 4
 facts      woke 25
 activity   days 1-3  alice move 449 talk 49  bob move 627 talk 42  carol move 384 talk 43  dev move 405 talk 44  erin move 638 talk 35  felix move 565 talk 44  grace move 372 talk 66  hana move 524 talk 42  ivan move 713 talk 34  visitor move 436 talk 33  wanderer move 528 talk 32
 faults     0
-history    10351 facts, fingerprint 045435a8be3d3de7 (FNV-1a 64, for reading; not evidence)
+history    10459 facts, fingerprint e71dc62e85ce0fea (FNV-1a 64, for reading; not evidence)

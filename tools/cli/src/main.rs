@@ -62,6 +62,7 @@
 mod attributes;
 mod attributes_resolve;
 mod biography;
+mod closed_stdout;
 mod create;
 mod decisions;
 mod far_field_cmd;
@@ -568,7 +569,12 @@ fn seat(text: &str) -> Result<EntityKey, String> {
 
 #[tokio::main]
 async fn main() -> ExitCode {
-    let outcome = match Cli::parse().command {
+    let cli = Cli::parse();
+    // A one-shot command piped into `head` ends quietly when its reader goes; a server never does.
+    if !matches!(cli.command, Subcommand::Server { .. }) {
+        closed_stdout::exit_quietly_when_the_reader_closes();
+    }
+    let outcome = match cli.command {
         Subcommand::Validate { world, packs } => {
             packs.roots().and_then(|roots| validate(&world, &roots))
         }

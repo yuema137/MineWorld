@@ -267,6 +267,24 @@ Size: about 350 lines of Rust and tests. Implementer: Opus (the fit needs judgem
     `base.offered` (200) × `shopping` hour × `hungry`, so it never reaches the band of `stay` (300). Recommended:
     a `base.eat` weight for food offers and the `eating` hour in place of `shopping` for them (a parameter and a
     scoring change, so a design question).
+  - **F-Nc3-1 ruled and fixed (operator, 2026-12-05; issue #600).** Ruling, as relayed by the coordinator: "the
+    `base.eat` weight is raised to at least 300; food offers use the eating hour, not the shopping hour." Fix
+    (branch `fix/600-residents-eat`): an offered `eat`, `drink` or `buy` of a kind the seat's `needs` says
+    nourishes it (red-team MEDIUM on #677: a candle or a zero-kcal kind is no food) is the option `eat` (`Choice::Eat`),
+    scored `base.eat` (default 500, measured; `ARC-286` note of 2026-12-05) × the `eating` hour × `hungry`; other
+    offers stay `offered` × `shopping`. Evidence, Market Town every seat `motivated`, 3 days, seeds 1 / 7 / 42:
+    purchases 0 / 0 / 0 before, 150 / 148 / 143 after; items consumed 0 / 0 / 0 before, 142 / 139 / 133 after;
+    no eat between 21:00 and 07:59. Pinned by `needs_tests::a_hungry_resident_at_mealtime_buys_food` and
+    `needs_town::hungry_motivated_residents_buy_and_eat_at_mealtimes` (both fail with `base.eat` reverted to
+    200). AC-Nc3 (30 days × seeds 1, 7, 42, run locally on this branch and on its base): commute-town AC-Nc3-3
+    now PASS (longest famished 21.9 / 23.7 / 22.2 h, 2.7 meals a person a day); Market Town meals 0.00 →
+    3.00 / 2.86 / 2.81 a person a day, but AC-Nc3-3 still FAIL (longest famished 716.8 h, before and after) and
+    AC-Nc3-1's sleep bound FAIL (9.73 h, before and after, unchanged by this fix). AC-Nc3-4 unchanged (all
+    shifts present, 0 late). Doors to food places are unchanged (not ruled); residents whose agenda never
+    leads past a café (Dev; after day 1 often Bob and Erin) still eat nothing, which is the 716.8 h —
+    recorded as **F-600-1**, routed by the coordinator to the errand design (#679 §8.2), not fixed here.
+    The nourishing-kind restriction: with it reverted, seed 7's 3-day run bought 31 non-nourishing kinds
+    (FAIL in `needs_town`); with it, 0, and 123 purchases and 138 nourishing meals (FE-b content).
 - 2026-10-26 — **After-the-fact confirmation and a deferral** (operator, "all pending questions as recommended",
   relayed by the coordinator). PR #438 (N-c3: two-process sleep, tiredness recovering exponentially, Q-Nc3-5) is
   confirmed as merged. F-Nc3-1, the `motivated` controller's eat weight (a `base.eat` weight and the `eating`
