@@ -129,7 +129,7 @@ fn a_motivated_buyer_buys_the_cheapest_when_its_block_says_so() {
     let cheapest = parameters(json!({ "buy": { "choose": "cheapest" } }));
     let context = Context::new(&observation, cheapest.settings()).expect("a context");
     let bought =
-        options::request(&Choice::Offered(1), &context, "Hello", "chat", (0, 0)).expect("a buy");
+        options::request(&Choice::Eat(1), &context, "Hello", "chat", (0, 0)).expect("a buy");
     assert_eq!(bought.target(), Some(id(GRACE)));
     assert_eq!(
         payload(&bought),
@@ -138,6 +138,6 @@ fn a_motivated_buyer_buys_the_cheapest_when_its_block_says_so() {
     let plain = MotivatedParameters::default();
     let context = Context::new(&observation, plain.settings()).expect("a context");
     let bought =
-        options::request(&Choice::Offered(1), &context, "Hello", "chat", (0, 0)).expect("a buy");
+        options::request(&Choice::Eat(1), &context, "Hello", "chat", (0, 0)).expect("a buy");
     assert_eq!(bought.target(), None);
 }

@@ -189,7 +189,7 @@ fn a_tired_person_at_night_scores_sleep_above_staying_and_mostly_sleeps() {
 fn hunger_raises_eating_and_tiredness_lowers_small_talk() {
     let fed = scored(&view(12 * 3_600, Some((0, 0))).build());
     let hungry = scored(&view(12 * 3_600, Some((900, 0))).build());
-    let eat = |entries: &[Scored]| score_of(entries, |choice| matches!(choice, Choice::Offered(1)));
+    let eat = |entries: &[Scored]| score_of(entries, |choice| matches!(choice, Choice::Eat(1)));
     assert!(
         eat(&hungry) > eat(&fed),
         "{} vs {}",
@@ -324,4 +324,63 @@ fn a_hungry_person_holding_no_food_is_drawn_to_a_shop_door() {
         "{holding:?}"
     );
     assert!(empty_handed.score > holding.score);
+}
+
+/// Me in a café (an `eat` place, away from home), at `at`, with `hunger`, holding no food, and one
+/// complete `buy` of item 7 offered: staying and buying are my choices.
+fn cafe(at: i64, hunger: u16) -> Observation<Value> {
+    const CAFE: u64 = 30;
+    let place = PlaceId::new(id(CAFE), EntityType::Place).expect("a place");
+    let here = Location::in_place(place);
+    let needs = serde_json::from_value(json!({
+        "entity": ME.to_string(), "component_type": "needs", "schema_version": 1,
+        "payload": { "hunger": hunger, "tiredness": 0, "rates": { "rest_per_hour": 125 },
+                     "nourishment": [] },
+    }))
+    .expect("a record");
+    let me = PerceivedEntity::new(id(ME), EntityType::Person)
+        .at(here)
+        .with_components(vec![needs]);
+    let site = PerceivedEntity::new(id(CAFE), EntityType::Place)
+        .with_tags(Tags::new([Tag::new("cafe").expect("a tag")]));
+    let buy = Affordance::available(
+        ActionTypeId::from_static("buy"),
+        None,
+        SpatialRequirement::NONE,
+    )
+    .with_payload(json!({ "item": { "entity": "7", "entity_type": "item" }, "price": 95 }));
+    Observation::new(id(ME), WorldTime::from_seconds(at))
+        .at_location(here)
+        .perceiving(vec![me, site])
+        .offering(vec![buy])
+}
+
+/// How many of [`SEEDS`] consults at `at` with `hunger` buy.
+fn buys(at: i64, hunger: u16) -> usize {
+    let observation = cafe(at, hunger);
+    (0..SEEDS)
+        .filter_map(|seed| decide(&Settings::defaults(), seed, PACE, STRIDE, &observation))
+        .filter(|request| request.action_type().as_str() == "buy")
+        .count()
+}
+
+/// #600 (F-Nc3-1; operator ruling 2026-12-05): a food offer weighs `base.eat` by the eating hour and my
+/// hunger, so a hungry person at a mealtime buys, and staying wins when I am fed or it is no mealtime.
+/// Before the ruling it weighed `base.offered` (200) by the shopping hour and never reached `stay`'s band.
+#[test]
+fn a_hungry_resident_at_mealtime_buys_food() {
+    let (breakfast, lunch, dinner, afternoon) = (8 * 3_600, 12 * 3_600, 18 * 3_600, 15 * 3_600);
+    for at in [lunch, dinner] {
+        assert_eq!(buys(at, 700), SEEDS as usize, "hungry at {}:00", at / 3_600);
+    }
+    let entries = scored(&cafe(breakfast, 900));
+    let eat = score_of(&entries, |choice| matches!(choice, Choice::Eat(0)));
+    let stay = score_of(&entries, |choice| *choice == Choice::Stay);
+    assert!(
+        eat > stay,
+        "famished at breakfast: eat {eat} vs stay {stay}"
+    );
+    // Fed, nobody buys even at dinner; hungry, nobody buys in the mid-afternoon lull.
+    assert_eq!(buys(dinner, 100), 0, "fed at dinner");
+    assert_eq!(buys(afternoon, 700), 0, "hungry at 15:00");
 }
