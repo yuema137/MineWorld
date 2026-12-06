@@ -143,8 +143,8 @@ jobs:
       # (ARC-154's note of 2026-10-26): `godot --check-only` exits 0 on a broken script, so scripts/ci_gdparse.py reads the
       # log. The pinned binary only (cached), a scripts-only import, one headless loader run per project.
       # It runs even when the layer failed, so a red `fast` names both kinds of break at once. DP-2 (operator,
-      # 2026-12-05): only when the change can reach it (`changes`' `gdscript`: a .gd, scene or project file, the
-      # Godot pin or the parse itself; always on a full run), so a Rust- or Python-only PR does not install Godot.
+      # 2026-12-05): only when the change can reach it (`changes`' `gdscript`: a file Godot reads at parse time, ci_changes.py
+      # GDSCRIPT_SUFFIXES and GDSCRIPT_NAMES, the Godot pin or the parse itself; always on a full run), so a Rust- or Python-only PR does not install Godot.
       - if: "!cancelled() && needs.changes.outputs.code == 'true' && needs.changes.outputs.gdscript == 'true'"
         uses: ./.github/actions/godot
         with:

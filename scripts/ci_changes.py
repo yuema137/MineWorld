@@ -243,10 +243,15 @@ def fixed(paths: list[str]) -> Diff:
 
 
 # DP-2 (operator approval of 2026-12-05, dual-platform): `fast` installs Godot and runs the GDScript parse and the
-# slice-probe exit regression only when a change can reach them: a `.gd` file, a Godot project file, the pinned
-# Godot build (scripts/ci_godot.py), the parse itself, or the Godot action; always on a full run and when the
+# slice-probe exit regression only when a change can reach them: a file Godot reads at parse time (below), the
+# pinned Godot build (scripts/ci_godot.py), the parse itself, or the Godot action; always on a full run and when the
 # change set is unknown (fail closed).
 GDSCRIPT_INPUTS = ("scripts/ci_godot.py", "scripts/ci_gdparse.py", ".github/actions/godot/action.yml")
+# What Godot reads when it parses and loads the clients' scripts, by file suffix and by file name (#697 review,
+# item 8): scripts and shaders and their includes, scenes and resources, the UID sidecars (preload and `uid://`
+# resolve through them at parse time), GDExtension manifests, and the project's own configuration files.
+GDSCRIPT_SUFFIXES = (".gd", ".gdshader", ".gdshaderinc", ".tscn", ".tres", ".uid", ".gdextension")
+GDSCRIPT_NAMES = ("project.godot", ".gdignore", "override.cfg", "export_presets.cfg")
 
 
 def gdscript_changed(mode: str, paths: list[str]) -> tuple[bool, str]:
@@ -256,17 +261,33 @@ def gdscript_changed(mode: str, paths: list[str]) -> tuple[bool, str]:
     if not paths:
         return True, "the change set is unknown"
     for path in paths:
-        if path.endswith((".gd", ".gdshader", "project.godot", ".tscn", ".tres")) or path in GDSCRIPT_INPUTS:
+        if path.endswith(GDSCRIPT_SUFFIXES) or path.rsplit("/", 1)[-1] in GDSCRIPT_NAMES or path in GDSCRIPT_INPUTS:
             return True, f"{path} reaches the Godot parse"
     return False, "no GDScript, Godot project file or Godot pin changed"
 
 
+# One representative path per trigger: the self-test checks the table covers GDSCRIPT_SUFFIXES, GDSCRIPT_NAMES and
+# GDSCRIPT_INPUTS exactly, so an entry dropped from either side fails by name.
+GDSCRIPT_TRIGGERS = {
+    ".gd": "clients/2d/scripts/app.gd",
+    ".gdshader": "clients/3d-spike/shaders/water.gdshader",
+    ".gdshaderinc": "clients/3d-spike/shaders/common.gdshaderinc",
+    ".tscn": "clients/3d-spike/scenes/slice.tscn",
+    ".tres": "clients/2d/theme/default.tres",
+    ".uid": "clients/3d-spike/scripts/slice/slice_main.gd.uid",
+    ".gdextension": "clients/3d-spike/addons/x/x.gdextension",
+    "project.godot": "clients/3d-spike/project.godot",
+    ".gdignore": "clients/3d-spike/assets/raw/.gdignore",
+    "override.cfg": "clients/2d/override.cfg",
+    "export_presets.cfg": "clients/runtime/export_presets.cfg",
+    "scripts/ci_godot.py": "scripts/ci_godot.py",
+    "scripts/ci_gdparse.py": "scripts/ci_gdparse.py",
+    ".github/actions/godot/action.yml": ".github/actions/godot/action.yml",
+}
+
 GDSCRIPT_CASES: list[tuple[str, str, list[str], bool]] = [
-    ("a GDScript file", "impact", ["clients/2d/scripts/app.gd"], True),
-    ("a scene", "impact", ["clients/3d-spike/scenes/slice.tscn"], True),
-    ("a project file", "impact", ["clients/3d-spike/project.godot"], True),
-    ("the Godot pin", "impact", ["scripts/ci_godot.py"], True),
-    ("the parse script", "impact", ["scripts/ci_gdparse.py"], True),
+    *[(f"trigger {key}", "impact", [path], True) for key, path in GDSCRIPT_TRIGGERS.items()],
+    ("a config file that is not Godot's", "impact", ["clients/agent/config.cfg"], False),
     ("a Rust change only", "impact", ["kernel/src/lib.rs", "Cargo.toml"], False),
     ("a Python change only", "impact", ["clients/agent/src/mineworld_agent/player.py"], False),
     ("docs only", "docs", ["docs/MVP.md"], False),
@@ -276,6 +297,17 @@ GDSCRIPT_CASES: list[tuple[str, str, list[str], bool]] = [
 
 
 def self_test() -> int:
+    listed = set(GDSCRIPT_SUFFIXES) | set(GDSCRIPT_NAMES) | set(GDSCRIPT_INPUTS)
+    if set(GDSCRIPT_TRIGGERS) != listed:
+        print(f"[self-test] FAIL gdscript triggers: the table misses {sorted(listed - set(GDSCRIPT_TRIGGERS))} "
+              f"and has extra {sorted(set(GDSCRIPT_TRIGGERS) - listed)}")
+        return 1
+    expected = {".gd", ".gdshader", ".gdshaderinc", ".tscn", ".tres", ".uid", ".gdextension", "project.godot",
+                ".gdignore", "override.cfg", "export_presets.cfg", "scripts/ci_godot.py", "scripts/ci_gdparse.py",
+                ".github/actions/godot/action.yml"}
+    if listed != expected:
+        print(f"[self-test] FAIL gdscript triggers: missing {sorted(expected - listed)}, extra {sorted(listed - expected)}")
+        return 1
     for name, mode, paths, want in GDSCRIPT_CASES:
         got, why = gdscript_changed(mode, paths)
         if got != want:
