@@ -23,9 +23,13 @@ float (P4-3); `bm25()` is never read.
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
+
+from mineworld_sdk.wire.ids import EventId
 
 from mineworld_cognition.backend.model import CognitionModel
 from mineworld_cognition.compress.chapters import chapters
@@ -75,6 +79,8 @@ BUDGETS: dict[SectionLevel, Budget] = {
 person scope's defaults (`memory.scopes.person`), which a world may only shrink."""
 LEVELS: tuple[SectionLevel, ...] = tuple(BUDGETS)
 """The person scope's sections in render order; equal to `memory.scopes.interface.PERSON_SECTIONS`."""
+UNCITED: frozenset[str] = frozenset({"L3"})
+"""Sections rendered without citation tokens (DM-20261128-4 A5): "People I know"."""
 WITH_FIRST = 2
 """How many of the first exchanges with the speaker the `with` section shows before the newest."""
 
@@ -101,25 +107,165 @@ class MemorySection(CognitionModel):
     """The stack's other sections, in render order, after the person scope's five (F-S28c-2). Empty under the
     default stack, so a logged section parses and renders as before."""
 
-    def render(self) -> str:
+    def render(self, *, for_model: bool = False) -> str:
         """One header per non-empty section, one line per entry: the person scope's five in `BUDGETS`'
-        order, then each of `sections`; at most 6 000 bytes."""
+        order, then each of `sections`; at most 6 000 bytes. `for_model` (the consult prompt) shows every line
+        without its token: the model cites by quoting a line's words, and the controller resolves the quote to
+        the line (`quoted`; DM-20261128-4 A2', operator 2026-11-29). Every other reader sees every token."""
         out: list[str] = []
         for level in BUDGETS:
-            self._render(out, level, header(level, self.speaker))
+            self._render(out, level, header(level, self.speaker), for_model)
         for heading in self.sections:
-            self._render(out, heading.key, heading.header)
+            self._render(out, heading.key, heading.header, for_model)
         return "".join(out)
 
-    def _render(self, out: list[str], key: str, heading: str) -> None:
-        mine = [line.render() for line in self.lines if line.level == key]
+    def _render(self, out: list[str], key: str, heading: str, for_model: bool) -> None:
+        mine = [
+            line.text if for_model else line.render() for line in self.lines if line.level == key
+        ]
         if mine:
             out.append(heading + "\n" + "".join(t + "\n" for t in mine))
 
-    def citations(self) -> tuple[EventRange, ...]:
-        """Every range any line cites, sorted: what a decision's `recalls` may name (P6)."""
-        ranges = {(r.first, r.last): r for line in self.lines for r in line.citation.ranges}
+    def quoted(self, quote: str) -> tuple[str, ...]:
+        """The distinct tokens of the citable lines (`citable`) that `holds` the quote (DM-20261128-4 A2', §11.12
+        to §11.14, §11.17). Empty when none does, and for a quote of fewer than `QUOTE_MIN_WORDS` words; more than
+        one when the quote does not tell lines apart."""
+        wanted = normal_words(quote).split()
+        if len(wanted) < QUOTE_MIN_WORDS:
+            return ()
+        tokens: dict[str, None] = {}
+        for line in self.lines:
+            if citable(line) and holds(line.text, wanted):
+                tokens.setdefault(line.citation.token(), None)
+        return tuple(tokens)
+
+    def quotes_my_own(self, quote: str) -> bool:
+        """Whether the quote is held only by lines of my own acts or words (`SectionLine.mine`), which are never
+        evidence of what someone told me (§11.17): the audit's reason for refusing it."""
+        wanted = normal_words(quote).split()
+        return len(wanted) >= QUOTE_MIN_WORDS and any(
+            line.mine and line.level not in UNCITED and holds(line.text, wanted)
+            for line in self.lines
+        )
+
+    def own_lines_holding(self, quote: str) -> tuple[SectionLine, ...]:
+        """The lines of mine (`SectionLine.mine`, not `UNCITED`) that `holds` the quote, one per token."""
+        wanted = normal_words(quote).split()
+        if len(wanted) < QUOTE_MIN_WORDS:
+            return ()
+        found: dict[str, SectionLine] = {}
+        for line in self.lines:
+            if line.mine and line.level not in UNCITED and holds(line.text, wanted):
+                found.setdefault(line.citation.token(), line)
+        return tuple(found.values())
+
+    def trace(self, line: SectionLine) -> tuple[tuple[str, ...], tuple[str, ...]]:
+        """(sources, chain) for a line of mine (operator ruling 2026-11-30, §11.20): its recorded citations
+        (`SectionLine.cites`) followed back, recursively, to shown citable lines of another person.
+
+        A cite naming a line of mine is followed in turn, at most `TRACE_DEPTH` lines deep, never twice (the cycle
+        guard). A cite naming no shown line, or ending only in lines of mine, gives nothing: the trace must end at
+        another person's line or it fails. `chain` is every token visited, in order, for the evidence."""
+        sources: dict[str, None] = {}
+        chain: list[str] = []
+        seen: set[str] = set()
+
+        def follow(current: SectionLine, depth: int) -> None:
+            token = current.citation.token()
+            if token in seen:
+                return
+            seen.add(token)
+            chain.append(token)
+            for cite in current.cites:
+                target = self._shown(cite)
+                if target is None:
+                    continue
+                if citable(target):
+                    sources.setdefault(target.citation.token(), None)
+                    if target.citation.token() not in chain:
+                        chain.append(target.citation.token())
+                elif target.mine and depth < TRACE_DEPTH:
+                    follow(target, depth + 1)
+
+        follow(line, 1)
+        return tuple(sources), tuple(chain)
+
+    def _shown(self, token: str) -> SectionLine | None:
+        """The shown line a recorded token names: its first event inside the line's cited ranges."""
+        inner = token.strip("[]").split(",", 1)[0].lstrip("#").split("-", 1)[0]
+        if not inner.isdigit():
+            return None
+        key = event_key(EventId(inner))
+        for line in self.lines:
+            if any(event_key(r.first) <= key <= event_key(r.last) for r in line.citation.ranges):
+                return line
+        return None
+
+    def citations(self, *, for_model: bool = False) -> tuple[EventRange, ...]:
+        """Every range any line cites, sorted. `for_model`: only the citable lines (`citable`), which are what a
+        decision's `recalls` may resolve to (P6; DM-20261128-4 A5, A2'; §11.17)."""
+        ranges = {
+            (r.first, r.last): r
+            for line in self.lines
+            if not for_model or citable(line)
+            for r in line.citation.ranges
+        }
         return tuple(sorted(ranges.values(), key=lambda r: (event_key(r.first), event_key(r.last))))
+
+
+def citable(line: SectionLine) -> bool:
+    """Whether a recall may resolve to the line: not a "People I know" line (`UNCITED`, A5) and not a record of my
+    own act or words (`mine`, §11.17)."""
+    return line.level not in UNCITED and not line.mine
+
+
+WORD = re.compile(r"\w+")
+
+
+def normal_words(text: str) -> str:
+    """`text` as its words only, for quote matching (DM-20261128-4 A2'): Unicode NFKC, case-folded, every run of
+    letters and digits kept and joined by single spaces; punctuation, quote marks, dashes and spacing dropped.
+    `«Same locker code.»` and `same locker code` are equal; `EZY-0795` is `ezy 0795`."""
+    return " ".join(WORD.findall(unicodedata.normalize("NFKC", text).casefold()))
+
+
+TRACE_DEPTH = 3
+"""How many lines of mine a trace may pass through (§11.20): my reply, a reply it rested on, and one more."""
+QUOTE_MIN_WORDS = 2
+"""The fewest words a quote may have (red team 565-aprime §2): one word alone is too weak to name a line."""
+SPEECH_OPEN = "«"
+SPEECH_CLOSE = "»"
+
+
+def holds(text: str, wanted: list[str]) -> bool:
+    """Whether a memory line holds a quote's normalized words (`wanted`) as a whole run of its own words, with at
+    least `QUOTE_MIN_WORDS` of the matched words inside the words said (`said_span`). The whole line may be quoted,
+    its `Day 1 07:07: Vera said to me:` prefix included, as a model copies it (§11.14), and that prefix still tells an
+    echoed line from its echo; but a quote never resolves on the time or the attribution alone (red team
+    565-aprime §2)."""
+    words = normal_words(text).split()
+    first, end = said_span(text)
+    size = len(wanted)
+    for start in range(len(words) - size + 1):
+        if words[start : start + size] == wanted:
+            inside = min(start + size, end) - max(start, first)
+            if inside >= QUOTE_MIN_WORDS:
+                return True
+    return False
+
+
+def said_span(text: str) -> tuple[int, int]:
+    """The word positions `[first, end)` of the words said in a line, in `normal_words(text)`: those inside `«…»` (to
+    the end of the line when it was cut before `»`); a line that reports no speech (an episode, a fact) is all
+    said."""
+    opened = text.find(SPEECH_OPEN)
+    if opened < 0:
+        return 0, len(normal_words(text).split())
+    first = len(normal_words(text[:opened]).split())
+    rest = text[opened + len(SPEECH_OPEN) :]
+    closed = rest.rfind(SPEECH_CLOSE)
+    said = rest if closed < 0 else rest[:closed]
+    return first, first + len(normal_words(said).split())
 
 
 def cut(text: str, citation: Citation) -> str:
@@ -141,11 +287,11 @@ class _Section:
         self.lines: list[SectionLine] = []
         self.full = False
 
-    def offer(self, text: str, citation: Citation) -> bool:
+    def offer(self, text: str, citation: Citation, *, mine: bool = False) -> bool:
         """Adds the line if it fits the section's bounds; once one does not, the section is full."""
         if self.full:
             return False
-        line = SectionLine(level=self.level, text=cut(text, citation), citation=citation)
+        line = SectionLine(level=self.level, text=cut(text, citation), citation=citation, mine=mine)
         size = len(line.render().encode("utf-8")) + 1
         if len(self.lines) == self.budget.lines or self.used + size > self.budget.bytes:
             self.full = True
@@ -184,7 +330,7 @@ def _with(
     section = _Section("with", budgets, speaker)
     kinds = ",".join("?" * len(EXCHANGE_KINDS))
     sql = (
-        "SELECT a.event_key, f.at, a.gist FROM access a JOIN fact f ON f.event_key = a.event_key "
+        "SELECT a.event_key, f.at, a.gist, a.mine FROM access a JOIN fact f ON f.event_key = a.event_key "
         "JOIN fact_who w ON w.event_key = a.event_key AND w.role IN (1, 3) AND w.entity = ? "
         f"WHERE a.seat = ? AND f.kind IN ({kinds}) AND f.at <= ? AND a.event_key != ? "
         "AND EXISTS (SELECT 1 FROM fact_who m WHERE m.event_key = a.event_key "
@@ -204,15 +350,15 @@ def _with(
         query.speaker,
         me,
     )
-    rows: list[tuple[str, int, str]] = store.connection.execute(
+    rows: list[tuple[str, int, str, int]] = store.connection.execute(
         sql + "ASC LIMIT ?", (*arguments, WITH_FIRST)
     ).fetchall()
     rows += store.connection.execute(
         sql + "DESC LIMIT ?", (*arguments, max(0, section.budget.lines - WITH_FIRST))
     ).fetchall()
-    for key, at, gist in sorted(set(rows)):
+    for key, at, gist, mine in sorted(set(rows)):
         if not section.offer(
-            f"Day {day_number(at)} {clock(at)}: {gist}", Citation.of(event_of(key))
+            f"Day {day_number(at)} {clock(at)}: {gist}", Citation.of(event_of(key)), mine=bool(mine)
         ):
             break
     return section.lines
@@ -328,16 +474,18 @@ def _recent(
     window_s: int,
 ) -> list[SectionLine]:
     section = _Section("L0", budgets)
-    rows: list[tuple[str, int, str]] = store.connection.execute(
-        "SELECT a.event_key, f.at, a.gist FROM access a JOIN fact f ON f.event_key = a.event_key "
+    rows: list[tuple[str, int, str, int]] = store.connection.execute(
+        "SELECT a.event_key, f.at, a.gist, a.mine FROM access a JOIN fact f ON f.event_key = a.event_key "
         "WHERE a.seat = ? AND a.salience = 'notable' AND f.at > ? AND f.at <= ? "
         "ORDER BY a.event_key DESC",
         (store.seat_id, query.at - window_s, query.at),
     ).fetchall()
-    for key, at, gist in rows:
+    for key, at, gist, mine in rows:
         if any(first <= key <= last for first, last in covered):
             continue
         event = event_of(key)
-        if not section.offer(f"Day {day_number(at)} {clock(at)}: {gist}", Citation.of(event)):
+        if not section.offer(
+            f"Day {day_number(at)} {clock(at)}: {gist}", Citation.of(event), mine=bool(mine)
+        ):
             break
     return section.lines

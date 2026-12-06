@@ -17,6 +17,7 @@ from typing import Literal
 StructuredOutput = Literal["json_schema", "json_object", "none"]
 Reasoning = Literal["unset", "off", "low", "medium", "high"]
 TemperatureMode = Literal["send", "omit"]
+OutputLimit = Literal["max_tokens", "max_completion_tokens"]
 
 PresetName = Literal[
     "openai",
@@ -42,12 +43,15 @@ class ProviderPreset:
     structured_output: StructuredOutput
     temperature: TemperatureMode
     reasoning: Reasoning
+    output_limit: OutputLimit = "max_tokens"
+    """The request field that carries the output-token cap. OpenAI's current models refuse `max_tokens`
+    (HTTP 400, 2026-11-29) and every OpenAI chat model accepts `max_completion_tokens`."""
 
 
 PRESETS: Mapping[str, ProviderPreset] = {
     preset.name: preset
     for preset in (
-        ProviderPreset("openai","https://api.openai.com/v1", "OPENAI_API_KEY", "json_schema", "send", "unset"),
+        ProviderPreset("openai","https://api.openai.com/v1", "OPENAI_API_KEY", "json_schema", "send", "unset", "max_completion_tokens"),
         ProviderPreset("xai", "https://api.x.ai/v1", "XAI_API_KEY", "json_schema", "send", "unset"),
         ProviderPreset("deepseek", "https://api.deepseek.com", "DEEPSEEK_API_KEY", "json_object", "send", "unset"),
         ProviderPreset("glm", "https://open.bigmodel.cn/api/paas/v4", "ZHIPUAI_API_KEY", "json_object", "send", "unset"),

@@ -15,7 +15,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import pytest
-from mineworld_sdk.wire.contract import PerceivedEvent, PlaceId
+from mineworld_sdk.wire.contract import Observation, PerceivedEvent, PlaceId
 from mineworld_sdk.wire.frames import Invite
 from mineworld_sdk.wire.ids import EntityId, EntityKey, EventId, WorldInstanceId
 from scripted_seat import (
@@ -188,6 +188,27 @@ def test_a_spoken_line_is_a_trigger_and_the_consult_chooses_nothing(tmp_path: Pa
     assert len(record.record.attempts) == 1
 
 
+def test_the_logged_decision_carries_the_seats_world_instance(tmp_path: Path) -> None:
+    # Red team 565-gate9: the seat -> logged instance -> provenance index chain (§11.20, §11.21) had no test short
+    # of the live gate. The seat writes the world instance its welcome named on every decision it logs; its
+    # mutation (the seat stops recording it) leaves `world_instance` unset and the index would keep nothing.
+    other = "ffeeddccbbaa99887766554433221100"
+
+    async def scenario() -> None:
+        link = Link(welcome(resume=1, instance=other), observation(1))
+        task = asyncio.create_task(
+            _runner(tmp_path, ScriptedServer(link), FakeClock(), ScriptedAnswers(_nothing)).run()
+        )
+        await until(lambda: "join" in link.kinds(), "the join")
+        link.say(perceived("2", spoke("2", speaker="5")))
+        await _logged(tmp_path, 1)
+        await _cancel(task)
+
+    run(scenario())
+    (record,) = _decisions(tmp_path)
+    assert record.world_instance == WorldInstanceId(other)
+
+
 def test_recall_includes_the_lines_said_after_the_observation_the_consult_reads(
     tmp_path: Path,
 ) -> None:
@@ -300,7 +321,11 @@ def test_absorb_runs_to_its_end_before_triggers_are_detected(
     assert calls[:3] == ["absorb:start", "absorb:end", "detect"]
 
 
-def test_a_trigger_that_arrives_during_a_consult_runs_once_afterwards(tmp_path: Path) -> None:
+def test_a_newer_line_of_the_same_speaker_abandons_the_running_consult_and_is_answered_next(
+    tmp_path: Path,
+) -> None:
+    # Before red team #565 gate 2 this line waited for the running consult on line 2 to end (both were logged); now
+    # line 2's consult is abandoned (counted, not logged) and line 3 is asked at once.
     async def scenario() -> None:
         gate = asyncio.Event()
         link = Link(welcome(resume=1), observation(1))
@@ -314,13 +339,13 @@ def test_a_trigger_that_arrives_during_a_consult_runs_once_afterwards(tmp_path: 
         link.say(perceived("3", spoke("3", speaker="5", utterance="again")))
         await _settle()
         gate.set()
-        await _logged(tmp_path, 2)
+        await _logged(tmp_path, 1)
         await _cancel(task)
 
     run(scenario())
     records = _decisions(tmp_path)
-    assert [record.consult for record in records] == [1, 2]
-    assert records[-1].input.trigger.event == "3"
+    assert [record.input.trigger.event for record in records] == ["3"]
+    assert _counters(tmp_path)["preempted_consults"] == 1
 
 
 def test_a_fallback_at_a_hosted_seat_hands_it_back_and_rejoins_after_the_handback_period(
@@ -746,6 +771,12 @@ def test_under_verify_a_scope_account_that_under_reports_stops_the_seat_by_name(
 # ── The absolute consult deadline (DM-20261127-3 C1, §§4.4, 4.5) ─────────────────────────────────────────
 
 
+def _counters(tmp_path: Path) -> dict[str, int]:
+    """The runner's last counters line of the decision log."""
+    lines = (tmp_path / "store" / "alice.decisions.jsonl").read_text(encoding="utf-8").splitlines()
+    return [json.loads(line) for line in lines if '"kind":"counters"' in line][-1]
+
+
 def _stale_triggers(tmp_path: Path) -> int:
     """The runner's `stale_triggers` counter from the last counters line of the decision log."""
     lines = (tmp_path / "store" / "alice.decisions.jsonl").read_text(encoding="utf-8").splitlines()
@@ -799,8 +830,8 @@ class _EachHeld:
 def test_the_pending_wait_spends_the_deadline_and_a_late_answer_is_not_acted_on(
     tmp_path: Path,
 ) -> None:
-    # Line 3 arrives while line 2's consult runs; that consult takes 15 s, so line 3 has 5 s left when its own
-    # consult starts. Its answer comes 6 s later: past the expiry, the answer is not acted on and the consult
+    # Line 3 (another speaker, so it does not preempt line 2: `Pending.unless_preempted`) arrives while line 2's
+    # consult runs; that consult takes 15 s, so line 3 has 5 s left when its own consult starts. Its answer comes 6 s later: past the expiry, the answer is not acted on and the consult
     # ends `fell_back` at the deadline. Before the fix line 3's consult started a fresh 20 s and chose.
     async def scenario() -> None:
         clock = FakeClock()
@@ -810,7 +841,7 @@ def test_the_pending_wait_spends_the_deadline_and_a_late_answer_is_not_acted_on(
         await until(lambda: "join" in link.kinds(), "the join")
         link.say(perceived("2", spoke("2", speaker="5")))
         await until(lambda: backend.started == 1, "line 2 is asked")
-        link.say(perceived("3", spoke("3", speaker="5", utterance="again")))
+        link.say(perceived("3", spoke("3", speaker="6", utterance="again")))
         await _settle()
         clock.now += 15.0
         backend.release[0].set()
@@ -858,3 +889,240 @@ def test_a_submit_waiting_for_the_lock_past_its_expiry_is_never_sent() -> None:
 
     assert run(scenario()) == (EXPIRED, EXPIRED, "sent")
     assert sent == ["sent"]
+
+
+def test_a_waiting_persons_words_are_never_displaced_by_another_kind_of_trigger() -> None:
+    """PR-B red-team #565: during the live gate a consult fell back while the player's line waited, and the next
+    `arrived` overwrote it, so the line was never answered and no counter said so. A waiting `spoken_to` now stays;
+    the other trigger is dropped; a newer `spoken_to` still supersedes an older one; every loss is counted."""
+    from mineworld_cognition.controller.triggers import Pending
+
+    said = Trigger(
+        event=EventId("338"), kind="spoken_to", speaker=EntityId("20"), words="My code is NWP-2641."
+    )
+    arrived = Trigger(event=EventId("463"), kind="arrived", speaker=EntityId("7"), words="")
+    said_again = Trigger(
+        event=EventId("470"), kind="spoken_to", speaker=EntityId("20"), words="Hello?"
+    )
+    bob_says = Trigger(
+        event=EventId("480"), kind="spoken_to", speaker=EntityId("7"), words="Morning!"
+    )
+
+    async def scenario() -> list[Trigger]:
+        pending = Pending()
+        taken: list[Trigger] = []
+        pending.offer(said, 1, 0.0)
+        pending.offer(arrived, 2, 1.0)
+        taken.append((await pending.take()).trigger)
+        assert pending.superseded == 1, "the dropped arrival is counted"
+        pending.offer(arrived, 3, 2.0)
+        pending.offer(said, 4, 3.0)
+        pending.offer(said_again, 5, 4.0)
+        pending.offer(bob_says, 6, 5.0)
+        taken.append((await pending.take()).trigger)
+        assert pending.superseded == 4, (
+            "a displaced arrival, a superseded line and Bob's dropped line"
+        )
+        return taken
+
+    assert run(scenario()) == [said, said_again]
+
+
+def test_a_greeting_nobody_can_hear_waits_and_is_offered_when_the_person_comes_within_range() -> (
+    None
+):
+    """DM-20261128-4 A4 (operator, 2026-11-27: "跳过没人听见的打招呼"): an arrival of someone I may not talk to yet
+    costs no consult and is not marked greeted; once the world offers `talk` to that person it is offered and
+    marked (red-team #565). The range is the server's: only an available `talk` affordance counts."""
+    from mineworld_cognition.controller.triggers import GREETING_WAIT_S, Greetings, Pending
+
+    vera, bob = EntityId("20"), EntityId("7")
+    vera_arrived = Trigger(event=EventId("338"), kind="arrived", speaker=vera, words="")
+    greetings, pending = Greetings(), Pending()
+    greetings.arrived(vera_arrived, 90)
+
+    def talk_to(*people: EntityId, available: bool = True) -> Observation:
+        return Observation.model_validate(
+            {
+                "observer": "1",
+                "at": 100,
+                "self_location": None,
+                "entities": [],
+                "relations": [],
+                "events": [],
+                "affordances": [
+                    {
+                        "action_type": "talk",
+                        "target": person,
+                        "available": available,
+                        "unavailable_reason": None if available else "too_far_away",
+                        "requirement": {
+                            "place": "any",
+                            "within_range": None,
+                            "requires_line_of_access": False,
+                            "requires_target_available": True,
+                        },
+                    }
+                    for person in people
+                ],
+            }
+        )
+
+    greetings.offer(talk_to(bob), pending, 1.0)
+    greetings.offer(talk_to(vera, available=False), pending, 2.0)
+    assert vera not in greetings.greeted, "a greeting nobody could hear is not marked done"
+
+    async def scenario() -> None:
+        async def take() -> Trigger:
+            return (await asyncio.wait_for(pending.take(), 0.5)).trigger
+
+        with pytest.raises(TimeoutError):
+            await take()
+        greetings.offer(talk_to(vera), pending, 3.0)
+        assert await take() == vera_arrived
+        assert greetings.greeted[vera] == 100
+        greetings.offer(talk_to(vera), pending, 4.0)
+        with pytest.raises(TimeoutError):
+            await take()
+        # An arrival that waited longer than GREETING_WAIT_S expires unmarked (red team, gate 2).
+        late = Greetings()
+        late.arrived(vera_arrived, 100 - GREETING_WAIT_S - 1)
+        late.offer(talk_to(vera), pending, 5.0)
+        assert vera not in late.greeted
+        with pytest.raises(TimeoutError):
+            await take()
+
+    run(scenario())
+
+
+def _talk_to_at(at: int, *people: EntityId) -> Observation:
+    return Observation.model_validate(
+        {
+            "observer": "1",
+            "at": at,
+            "self_location": None,
+            "entities": [],
+            "relations": [],
+            "events": [],
+            "affordances": [
+                {
+                    "action_type": "talk",
+                    "target": person,
+                    "available": True,
+                    "unavailable_reason": None,
+                    "requirement": {
+                        "place": "any",
+                        "within_range": None,
+                        "requires_line_of_access": False,
+                        "requires_target_available": True,
+                    },
+                }
+                for person in people
+            ],
+        }
+    )
+
+
+def test_a_person_already_in_reach_who_shifts_is_not_greeted_but_one_who_comes_in_is() -> None:
+    """§11.17, the sixth gate: after the restart Vera stood at the counter, in reach, and a 60 mm shift was disclosed
+    as `arrived`; a fresh process greeted her and the ledger refused the call. An arrival of someone an observation
+    from before the arrival already let me talk to is a step within reach, not someone coming in; someone out of
+    reach who then comes in is still greeted."""
+    from mineworld_cognition.controller.triggers import Greetings, Pending
+
+    vera, bob = EntityId("20"), EntityId("7")
+    greetings, pending = Greetings(), Pending()
+    greetings.offer(_talk_to_at(100, vera), pending, 1.0)
+    greetings.arrived(Trigger(event=EventId("648"), kind="arrived", speaker=vera, words=""), 150)
+    greetings.offer(_talk_to_at(160, vera), pending, 2.0)
+    assert vera not in greetings.greeted, "a shift within reach is no arrival"
+    bob_came = Trigger(event=EventId("650"), kind="arrived", speaker=bob, words="")
+    greetings.arrived(bob_came, 170)
+    greetings.offer(_talk_to_at(180, vera, bob), pending, 3.0)
+    assert greetings.greeted == {bob: 180}, "someone who comes into reach is greeted"
+
+    async def take() -> Trigger:
+        return (await asyncio.wait_for(pending.take(), 0.5)).trigger
+
+    assert run(take()) == bob_came
+
+
+def test_the_red_team_greeting_order_probe() -> None:
+    """Red team 565-g7 probe (`_scratch/rt/probe565/greet_order.py`), its three cases as tests:
+
+    A: a real arrival whose observation (showing her in reach) is handled before its `arrived` fact is greeted. Only
+    an observation from before the arrival instant proves she was already in reach (`Greetings._reach_at`).
+    C: she leaves (an observation shows her away), then returns: greeted.
+    B: in reach at 100, `arrived` at 200, in reach again, with no observation and no fact showing her away. This is
+    the same shape as the sixth gate's 60 mm shift (in reach, an `arrived`, in reach), so with this information it is
+    not greeted: the red team classed it LOW ("arguably fine, she never visibly left"). Greeting it would greet the
+    shift again (§11.17)."""
+    from mineworld_cognition.controller.triggers import Greetings, Pending
+
+    vera = EntityId("20")
+
+    def arrival(event: str) -> Trigger:
+        return Trigger(event=EventId(event), kind="arrived", speaker=vera, words="")
+
+    a, pending = Greetings(), Pending()
+    a.offer(_talk_to_at(100), pending, 1.0)
+    a.offer(_talk_to_at(100, vera), pending, 2.0)
+    a.arrived(arrival("700"), 100)
+    a.offer(_talk_to_at(100, vera), pending, 3.0)
+    assert vera in a.greeted, "A: observation first, real arrival"
+
+    c = Greetings()
+    c.offer(_talk_to_at(250, vera), pending, 1.0)
+    c.offer(_talk_to_at(280), pending, 2.0)
+    c.arrived(arrival("720"), 300)
+    c.offer(_talk_to_at(300, vera), pending, 3.0)
+    assert vera in c.greeted, "C: observed leaving, then back"
+
+    b = Greetings()
+    b.offer(_talk_to_at(100, vera), pending, 1.0)
+    b.arrived(arrival("710"), 200)
+    b.offer(_talk_to_at(200, vera), pending, 2.0)
+    assert vera not in b.greeted, "B: indistinguishable from a shift within reach"
+
+
+def test_a_persons_newer_words_abandon_a_consult_their_answer_would_not_serve() -> None:
+    """Red team #565, gate 2: each player line waited 10 to 15 s behind a consult whose answer was then dropped. A
+    consult on an arrival, or on older words of the same speaker, is abandoned (cancelled, counted) the moment that
+    person's newer words wait in the slot; a consult on another speaker's words runs to its end."""
+    from mineworld_cognition.controller.triggers import Pending
+
+    vera, bob = EntityId("20"), EntityId("7")
+    arrived = Trigger(event=EventId("1"), kind="arrived", speaker=vera, words="")
+    bob_line = Trigger(event=EventId("2"), kind="spoken_to", speaker=bob, words="Morning")
+    vera_line = Trigger(event=EventId("3"), kind="spoken_to", speaker=vera, words="My code is 12.")
+
+    async def scenario() -> tuple[str | None, str | None, int]:
+        pending = Pending()
+        cancelled: list[str] = []
+
+        async def slow(name: str) -> str:
+            try:
+                await asyncio.sleep(5)
+            except asyncio.CancelledError:
+                cancelled.append(name)
+                raise
+            return name
+
+        first = asyncio.ensure_future(pending.unless_preempted(slow("greeting"), arrived))
+        await asyncio.sleep(0.01)
+        pending.offer(vera_line, 3, 0.0)
+        abandoned = await asyncio.wait_for(first, 1)
+        assert (await pending.take()).trigger == vera_line, "the player's line is next"
+
+        async def quick(name: str) -> str:
+            await asyncio.sleep(0.05)
+            return name
+
+        second = asyncio.ensure_future(pending.unless_preempted(quick("bob"), bob_line))
+        await asyncio.sleep(0.01)
+        pending.offer(vera_line, 4, 0.0)
+        kept = await asyncio.wait_for(second, 1)
+        assert cancelled == ["greeting"]
+        return abandoned, kept, pending.preempted
+
+    assert run(scenario()) == (None, "bob", 1)

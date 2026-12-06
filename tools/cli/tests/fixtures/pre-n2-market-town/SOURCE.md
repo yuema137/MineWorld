@@ -7,7 +7,7 @@ Both files were written by the `mineworld` binary built from `origin/main @ bdb8
 | File | sha256 | What |
 | --- | --- | --- |
 | `world.sqlite` | `7c0ef090d23f736c1bdfa872a2eae4af89f8c1f74bd685c3d642dcd02fe11140` (999 424 bytes) | A genesis-only Market Town save (220 facts): its `sleep-interactions-configured` fact and its `sleep` v1 composition are the earlier build's own bytes. N2-I14: the N2 binary refuses it by name as configuration drift |
-| `run-seed-7-days-2.txt` | `952ccb750e691dadead6b65102c0dca84f3a5440b0cf8edc9060912ec2b0d23a` | `mineworld run worlds/market-town --headless --seed 7 --days 2`'s summary without its first line (the save path), its `history` line (a fingerprint of every fact, which the changed configuration fact moves) and its `wall` line. N2-I1b: the N2 binary prints the same lines |
+| `run-seed-7-days-2.txt` | `7f97f83432d11bff7cfe207da3bd4208e7a24bb98a983d211c47aba71ce13035` | `mineworld run worlds/market-town --headless --seed 7 --days 2`'s summary without its first line (the save path), its `history` line (a fingerprint of every fact, which the changed configuration fact moves) and its `wall` line. N2-I1b: the N2 binary prints the same lines |
 
 How `world.sqlite` was made:
 
@@ -50,3 +50,8 @@ worlds/market-town --headless --seed 7 --days 2 --save <dir>`, its stdout with t
 removed. The unmodified build printed the identical 84 compared lines (N2-I1b holds on `4dd0fdd9`: offering
 `sleep-until` changes no decision); its sha256 is the one in the table. One line fewer than before: the run no
 longer has a rejected `walk-to`.
+
+**Re-recorded 2026-12-01 for FE-b (#597, on FE-d #620 and main `da197e76`, head `2bd31e69`).** FE-b's real-food content and FE-d's
+portions move every Market Town resident's day. Same withheld-offer method on this commit: a local, uncommitted build
+with `offered()` returning `vec![sleep]`, then the same 2-day seed-7 run with the three lines removed. The unmodified
+build printed the identical 86 compared lines (N2-I1b holds on FE-b); its sha256 is the one in the table.

@@ -25,7 +25,7 @@ on:
         type: boolean
         default: true
       groups:
-        description: "all, or a comma list of: parity-long, stability, clients, repeat, memory-scale"
+        description: "all, or a comma list of: parity-long, stability, clients, repeat, memory-scale, optional"
         type: string
         default: all
   # Pre-merge and mutation evidence: a workflow is dispatchable only once it is on main (F-13c-8).
@@ -382,11 +382,11 @@ jobs:
           if-no-files-found: warn
 
   # --------------------------------------------------------------------------------- memory-scale
-  # The memory scale gates (pr-s28g): 12 people and the tiled 100-person café, each for 300 days, through the
+  # The memory scale gate (pr-s28g): 12 people for 300 days, through the
   # shipped memory code; the cost formulas checked. Modelled line for line on the stability jobs.
-  # One job per gate and OS (ARC-83 note of 2026-11-30): in one job the 100-person gate outran the
-  # 240 minutes (QS28g-2) after the 12-person gate had failed, so the night never printed why it failed.
-  # The 12-person gate took 46-65 min of test on every OS (nightly 46296821527), so its jobs have 120.
+  # The 12-person gate only, one job per OS (ARC-83 notes of 2026-11-30): it took 46-65 min of test on every
+  # OS (nightly 46296821527), so its jobs have 120. The 100-person gate runs weekly and before every release
+  # (operator ruling 2026-11-30), in weekly.yml.
   memory-scale-12-linux:
     name: memory-scale-12-linux
     needs: gate
@@ -412,28 +412,36 @@ jobs:
           path: artifacts/nightly/
           if-no-files-found: warn
 
-  memory-scale-100-linux:
-    name: memory-scale-100-linux
+  # ------------------------------------------------------------------------------------ optional
+  # Optional packs (S30-h1 §5.10, X-S30-19, Q-S30h-9): each pack's nightly checks (an upstream file
+  # re-fetched read-only at its pinned commit and its conversion re-checked), then the workspace with every optional pack removed.
+  optional-linux:
+    name: optional-linux
     needs: gate
-    if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',memory-scale,')
+    if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',optional,')
     runs-on: ubuntu-24.04
+    # `without` runs the whole workspace's tests unsharded on one runner (ARC-347's command list): measured
+    # 106 min to a failure at worldpack (run 46375059584) and over 120 min, cancelled with every test so far
+    # green (run 46395416491). 240 leaves headroom under GitHub's 360-minute job limit.
     timeout-minutes: 240
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
+          filter: blob:none
           persist-credentials: false
       - uses: ./.github/actions/layer
         with:
-          layer: memory-scale-100
+          layer: optional
       - name: Verdict
         if: always()
         env:
           STATUS: ${{ job.status }}
-        run: python3 scripts/ci_nightly.py verdict --job memory-scale-100-linux --outcome "$STATUS" --layer memory-scale-100
+        run: python3 scripts/ci_nightly.py verdict --job optional-linux --outcome "$STATUS" --layer optional
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: nightly-memory-scale-100-linux
+          name: nightly-optional-linux
           path: artifacts/nightly/
           if-no-files-found: warn
 
@@ -465,37 +473,6 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nightly-memory-scale-12-mac
-          path: artifacts/nightly/
-          if-no-files-found: warn
-
-  memory-scale-100-mac:
-    name: memory-scale-100-mac
-    needs: gate
-    if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',memory-scale,')
-    runs-on: macos-26
-    timeout-minutes: 240
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
-        with:
-          version: "0.12.5"
-          python-version: "3.12"
-          enable-cache: false
-      - uses: ./.github/actions/native
-        with:
-          layer: memory-scale-100
-          cache: memory-scale
-      - name: Verdict
-        if: always()
-        env:
-          STATUS: ${{ job.status }}
-        run: python3 scripts/ci_nightly.py verdict --job memory-scale-100-mac --outcome "$STATUS" --layer memory-scale-100
-      - if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: nightly-memory-scale-100-mac
           path: artifacts/nightly/
           if-no-files-found: warn
 
@@ -534,44 +511,6 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nightly-memory-scale-12-windows
-          path: artifacts/nightly/
-          if-no-files-found: warn
-
-  memory-scale-100-windows:
-    name: memory-scale-100-windows
-    needs: gate
-    if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',memory-scale,')
-    runs-on: windows-2025
-    timeout-minutes: 240
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
-        with:
-          version: "0.12.5"
-          python-version: "3.12"
-          enable-cache: false
-      # Scratch on the runner's local disk D:, as stability-windows (ARC-149).
-      - name: Scratch on the runner's local disk
-        shell: bash
-        run: |
-          echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
-          echo "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
-      - uses: ./.github/actions/native
-        with:
-          layer: memory-scale-100
-          cache: memory-scale
-      - name: Verdict
-        if: always()
-        shell: bash
-        env:
-          STATUS: ${{ job.status }}
-        run: python scripts/ci_nightly.py verdict --job memory-scale-100-windows --outcome "$STATUS" --layer memory-scale-100
-      - if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: nightly-memory-scale-100-windows
           path: artifacts/nightly/
           if-no-files-found: warn
 
@@ -1196,11 +1135,9 @@ jobs:
       - repeat-windows-4
       - repeat-windows-5
       - memory-scale-12-linux
-      - memory-scale-100-linux
       - memory-scale-12-mac
-      - memory-scale-100-mac
       - memory-scale-12-windows
-      - memory-scale-100-windows
+      - optional-linux
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 10

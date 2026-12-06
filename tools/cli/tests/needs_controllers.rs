@@ -117,6 +117,18 @@ fn measure(facts: &[EventEnvelope], nourishing: &BTreeSet<u64>) -> Measured {
                     }
                 }
             }
+            // A portion eaten is an eat (FE-d Q-FEd-8, `ARC-375`).
+            "portion-used" => {
+                let holder = id_of(&value["holder"]).expect("a holder");
+                let item = id_of(&value["item"]).expect("an item");
+                if nourishing.contains(&item) {
+                    measured
+                        .meals
+                        .entry(holder)
+                        .or_default()
+                        .push(clock(at, genesis));
+                }
+            }
             _ => {}
         }
     }
@@ -133,16 +145,51 @@ fn nourishing(facts: &[EventEnvelope]) -> BTreeSet<u64> {
     facts
         .iter()
         .filter(|fact| fact.event_type().as_str() == "nourishment-assigned")
-        .filter_map(|fact| {
-            let value = payload(fact);
-            // Schema 2 (`ARC-370`): `{ nourishment: { unitless: { hunger } } }` in these unitless
-            // worlds; schema 1's top-level `hunger` is still read.
-            let amount = value["nourishment"]["unitless"]["hunger"]
-                .as_u64()
-                .or_else(|| value["hunger"].as_u64())?;
-            (amount > 0).then(|| id_of(&value["item"]))?
-        })
+        .filter_map(|fact| nourishing_item(&payload(fact)))
         .collect()
+}
+
+/// The item a `nourishment-assigned` payload names, when it nourishes at all (more than 0). Schema 2
+/// (`ARC-370`): `{ nourishment: { unitless: { hunger } } }` in a unitless world (Commute Town),
+/// `{ nourishment: { food-energy: { energy_kcal } } }` in a food-energy one (Market Town since FE-b);
+/// schema 1's top-level `hunger` is still read.
+fn nourishing_item(value: &Value) -> Option<u64> {
+    let amount = value["nourishment"]["unitless"]["hunger"]
+        .as_u64()
+        .or_else(|| value["nourishment"]["food-energy"]["energy_kcal"].as_u64())
+        .or_else(|| value["hunger"].as_u64())?;
+    (amount > 0).then(|| id_of(&value["item"]))?
+}
+
+/// The oracle's own reading (#597 review): a food-energy kind of 0 kcal (black coffee) nourishes nothing and
+/// is not counted as a meal; one of 520 kcal (a sandwich) is; a unitless kind is read as before.
+#[test]
+fn nourishing_reads_kcal_and_never_counts_a_zero_kcal_kind() {
+    let kind = |item: u64, nourishment: Value| {
+        serde_json::json!({ "item": { "entity": item.to_string(), "entity_type": "item" },
+                            "nourishment": nourishment })
+    };
+    let kcal = |energy: u64| serde_json::json!({ "food-energy": { "energy_kcal": energy } });
+    assert_eq!(
+        nourishing_item(&kind(7, kcal(0))),
+        None,
+        "0 kcal nourishes nothing"
+    );
+    assert_eq!(nourishing_item(&kind(8, kcal(520))), Some(8));
+    assert_eq!(
+        nourishing_item(&kind(
+            9,
+            serde_json::json!({ "unitless": { "hunger": 300 } })
+        )),
+        Some(9)
+    );
+    assert_eq!(
+        nourishing_item(&kind(
+            10,
+            serde_json::json!({ "unitless": { "hunger": 0 } })
+        )),
+        None
+    );
 }
 
 /// `run` of `world` (which carries both packs) for `days` with `seed`.
