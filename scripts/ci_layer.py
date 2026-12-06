@@ -483,6 +483,11 @@ def python_shard_commands(shard: str) -> list[list[str]]:
 
 
 LAYERS["python"] = python_commands(None)
+# Scratch only (step-10 not_offered): the stdio play test alone, and the whole agent suite, with diagnostics.
+LAYERS["play10alone"] = [["cargo", "build", "-p", "mineworld-cli"]] + [
+    ["uv", "run", "--locked", "pytest", "-q", "-s", "clients/agent/tests/test_play_mcp.py"] for _ in range(3)]
+LAYERS["play10suite"] = [["cargo", "build", "-p", "mineworld-cli"],
+                         ["uv", "run", "--locked", "pytest", "-q", "-s", "clients/agent"]]
 # IC-7 (S10 P7): a copy of the checkout without `cognition/lm-controller/` and its workspace line still
 # syncs, builds and passes — the SDK, the agent library, and the whole Rust workspace, Milestone D's
 # unplugged run among it (`scripts/ci_removability.py`, `pr-s10-p7-milestone-d.md` D-P7-3). And ARC-347

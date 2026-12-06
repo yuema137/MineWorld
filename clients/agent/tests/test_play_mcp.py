@@ -337,6 +337,11 @@ async def say_in_reach(
         said = await say(target)
         answered[:] = [said]
         outcome = said["outcome"]
+        print(f"DIAG step10 offer={offer} talk_targets={[t['target'] for t in talk]} outcome={outcome}", file=sys.stderr)
+        print(f"DIAG step10 before me={before['me'].get('position')} people={[(p['ref'], p.get('position'), p.get('walking'), p.get('doing')) for p in before['here']['people']]}", file=sys.stderr)
+        if outcome["kind"] != "accepted":
+            again, still2 = await look()
+            print(f"DIAG step10 after people={[(p['ref'], p.get('position'), p.get('walking'), p.get('doing')) for p in again['here']['people']]} talk={[(t['target'], t['available'], t.get('unavailable')) for t in still2]} all_talk={[(o['target'], o['available'], o.get('unavailable')) for o in again['offers'] if o['action_type'] == 'talk']}", file=sys.stderr)
         if not (outcome["kind"] == "rejected" and outcome.get("reason") == "too_far_away"):
             return True
         after, still = await look()

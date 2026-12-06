@@ -1,0 +1,22 @@
+# Scratch only: step 10 of the stdio play test, refused not_offered on CI. Never merged.
+name: scratch-play10
+on: push
+permissions:
+  contents: read
+jobs:
+  play:
+    name: play (${{ matrix.layer }})
+    strategy:
+      fail-fast: false
+      matrix:
+        layer: [play10alone, play10suite]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/layer
+        with:
+          layer: ${{ matrix.layer }}
