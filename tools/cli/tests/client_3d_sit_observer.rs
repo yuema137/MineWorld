@@ -206,7 +206,10 @@ async fn seen_sitting(scene: &Scene) {
         env!("CARGO_MANIFEST_DIR"),
         scene.world
     );
-    let save = SaveDir::new("s34f-sit-observer");
+    // every scratch this run writes is named after its world, so the two scenes' tests never share one (the red
+    // team, re-check of 0479b908: with one name they collided unless run with `--test-threads=1`)
+    let tag = format!("s34f-sit-observer-{}", scene.world);
+    let save = SaveDir::new(&tag);
     // the repository's pack roots, as an operator gives them: Lakeside requires packs outside the build (ARC-54)
     let roots: Vec<String> = ["entities", "presentation/mineworld-default"]
         .iter()
@@ -218,7 +221,7 @@ async fn seen_sitting(scene: &Scene) {
     }
     let world = World::start(&served, None).await;
 
-    let scratch = mineworld_test_support::scratch!(empty "s34f-sit-observer-done");
+    let scratch = mineworld_test_support::scratch!(empty format!("{tag}-done"));
     let done = scratch.join("done");
     let observer = Observer::spawn(world.address, scene, &done);
     observer
@@ -253,7 +256,7 @@ async fn seen_sitting(scene: &Scene) {
     let (drive, _steps) = start(
         world.address,
         scene.sitter_seat,
-        "s34f-sit-observer-steps",
+        &format!("{tag}-steps"),
         &serde_json::Value::Array(steps),
         &["--presentation=none", "--settings=none", &world_key, &sync],
     );

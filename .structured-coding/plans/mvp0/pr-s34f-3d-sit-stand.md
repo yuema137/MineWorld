@@ -3186,6 +3186,28 @@ at its cause.** Owner: Claude (Opus 5.5), resuming on `f8d76047`. Logs and scrip
     `mineworld-worktrees/_evidence/s34f-retake-20261206/` — `{vera-lindgren,elin-berg,greta-novak,hana-sato}-street-bench-north-2{,-side}.png`
     (Social Café's street-bench-north.2 review camera) and `lakeside-square-wide.png`, `lakeside-tree-bench-east-2.png`
     (Lakeside's square from tree-bench-east.2, the bystanders on the pier standing in their loop).
+  - [x] **R3, the clip plays (red team, re-check of `0479b908`).** The red team's mutant, a body held in a clip
+    pose with the locomotion `Rate` scale at 0, is in `move` and drawn 80-87 deg off its rest, so it passed both
+    `stand_animates_check`'s one-degree condition and `fps-invariance`'s standing half. Added to both a
+    playback-advance condition on the clip itself, summed per frame with `fposmod` over the clip's length (the S26-ac
+    lane's reading): `stand_animates_check` reads `parameters/move/Locomotion/<clip>/current_position` for Stand
+    (gait 0) and for Walk (1.45 m/s), each on its own clip, over `WINDOW_S` = 0.5 s of game time after the existing
+    checks, and requires an advance of at least `ADVANCE_SHARE` = 0.5 of the time; `fps_invariance.gd` records the
+    Stand clip's advance over the second before each row (`stand_advance_s`), and `fps_invariance.judge` requires
+    `STAND_ADVANCE_SHARE` = 0.5 s per row (a unit test plants a held clip). **Window and line, from measurement**
+    (`_scratch/s34f/s14/r3/`): healthy, Stand advanced 0.502-0.503 s in 0.502-0.505 s (share 1.00), Walk 0.703 s in
+    0.502-0.504 s (1.39-1.40, the gait's rate above the authored walk speed); fps-invariance rows 0.93-1.00 s per 1 s at
+    every rate (0.93 the first row at @30, counted from frame one); the mutant 0.000 everywhere. Half a second is
+    shorter than either clip (no frame wraps twice) and gives an advance three orders above float noise; one half is
+    the line between the two measured states, not a rate criterion. Half a loop was not used: the advance plus the
+    bone off rest is shown. **Mutant runs** (`sed` of `human.gd`'s `Rate/scale` write to `0.0`, restored after,
+    `cmp` equal): `stand_animates_check` FAIL, 4 (both bodies, Stand and Walk, "advanced 0.000 s"), head PASS;
+    `fps-invariance` FAIL, 24 findings (every standing row at every rate, "its Stand clip did not play"), head PASS
+    (table unchanged: standing 0.831 mm / 0.0685 deg worst, seated turn 0). gdparse 169 scripts, 0 failed.
+  - [x] **AC-34f-1 test isolation.** The two scenes shared one `SaveDir` and scratch names
+    (`s34f-sit-observer{,-done,-steps}`) and only `--test-threads=1` kept them apart. Every scratch is now named after
+    the scene's world (`s34f-sit-observer-<world>{,-done,-steps}`), so the two tests never share a directory. Clippy
+    `-D warnings` and fmt clean on the test; the Godot run itself is not repeated locally (R-LOAD-1; CI's seat3d job).
 - Superseded: "Ready for item 4, alone" below; item 4 no longer needs the machine alone.
 - **Ready for item 4**, alone (decision (d)): `_scratch/s34f/s14/run_item4.sh` (`CAST_PRIORITY=1`; the three worlds with
   `--slice-seat-clips=groups`, then the variant seeds 1 and 2). No item-4 run in this session. No server, contract,

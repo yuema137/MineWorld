@@ -29,6 +29,7 @@ def rows(yaw: float = 90.0, foot_x: float = 0.1) -> list[dict[str, object]]:
             "LeftFoot": [foot_x, 0.05, 0.1],
             "state": "move",
             "off_rest_deg": 84.0,
+            "stand_advance_s": 1.0,
         }
         for t in range(1, fps_invariance.SECONDS + 1)
     ]
@@ -43,6 +44,17 @@ def test_a_standing_person_at_rest_makes_the_check_fail() -> None:
             row["off_rest_deg"] = 0.04
     found = fps_invariance.judge(recs, Tolerances.load(), STEP)
     assert found and all(f.what == "not in its standing loop (deg from rest)" for f in found)
+
+
+def test_a_standing_person_held_in_a_clip_pose_makes_the_check_fail() -> None:
+    # red team, re-check of 0479b908: frozen in a clip pose at rate 0 -- in `move`, drawn off its rest,
+    # identical at every rate -- passed the off-rest condition; its Stand clip does not advance
+    recs = records()
+    for rate in fps_invariance.RATES:
+        for row in recs[rate]["standing"]:
+            row["stand_advance_s"] = 0.0
+    found = fps_invariance.judge(recs, Tolerances.load(), STEP)
+    assert found and all(f.what == "its Stand clip did not play (s advanced in 1 s)" for f in found)
 
 
 def records() -> dict[int, dict[str, object]]:

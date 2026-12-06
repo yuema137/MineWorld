@@ -14,7 +14,9 @@ extends SceneTree
 ## default pack (a checkout without the cast's LFS files says `SKIP`, never a pass), each built as the client builds a
 ## person, at gait 0 (standing) and at the reference body's walking speed. After FRAMES frames: the machine's current
 ## node must be `move`, and the largest bone rotation from the skeleton's rest, after every modifier, at least
-## OFF_REST_DEG, read from the pose the animation wrote (between updates). Prints one `ANIMATES` row per case, `[FAIL] ...` per breach, `stand_animates_check: PASS` only when
+## OFF_REST_DEG, read from the pose the animation wrote (between updates); and over WINDOW_S of game time after that,
+## the clip the gait selects (Stand standing, Walk walking) must advance by at least ADVANCE_SHARE of the time, so a
+## body held in a clip pose with its rate at 0 fails too. Prints one `ANIMATES` row per case, `[FAIL] ...` per breach, `stand_animates_check: PASS` only when
 ## none.
 
 ## Frames a body gets to leave `Start`: the transition is AUTO with no cross-fade, taken in the first processed frame;
@@ -25,6 +27,13 @@ const FRAMES := 10
 ## line between the two measured states, not a pose criterion.
 const OFF_REST_DEG := 1.0
 const FIGURE_HEIGHT_M := 1.72
+## The game time over which the clip must be seen playing, seconds. Half a second, measured (§15 session 14, R3): a
+## playing clip advanced 0.50 s (Stand) and 0.70 s (Walk) in it, a clip held at rate 0 exactly 0.000 s; it is shorter
+## than both clips (Walk 1.33 s, Stand longer), so a frame's step never wraps the clip more than once.
+const WINDOW_S := 0.5
+## The share of that time the clip must advance. Measured: 1.00 standing, 1.39-1.40 walking at 1.45 m/s (the gait rate
+## `Human.set_gait` sets), 0.00 held at rate 0; one half is a line between the two measured states, not a rate criterion.
+const ADVANCE_SHARE := 0.5
 
 var _fails := 0
 
@@ -67,6 +76,28 @@ func _case(label: String, spec: Dictionary, gait: float) -> void:
 		_fail("%s at %.2f m/s is in %s, not move, after %d frames" % [label, gait, node, FRAMES])
 	if off < OFF_REST_DEG:
 		_fail("%s at %.2f m/s is drawn %.2f deg from its rest, under %.1f: frozen" % [label, gait, off, OFF_REST_DEG])
+	# the clip itself plays (red team, re-check of 0479b908): a body held in a clip pose with its rate at 0 is off its
+	# rest and in `move`, yet frozen. Over WINDOW_S of game time the clip the gait selects (Stand at 0, Walk at walking
+	# speed) must advance by at least ADVANCE_SHARE of that time.
+	var clip := "Stand" if gait == 0.0 else "Walk"
+	var path := "parameters/move/Locomotion/%s/current_position" % clip
+	var length := (n.body._player().get_animation(clip) as Animation).length
+	var last := float(n.body._tree.get(path))
+	var advanced := 0.0
+	var elapsed := 0.0
+	while elapsed < WINDOW_S:
+		n.step(root.get_process_delta_time(), gait)
+		await process_frame
+		elapsed += root.get_process_delta_time()
+		var pos := float(n.body._tree.get(path))
+		advanced += fposmod(pos - last, length)
+		last = pos
+	var share := advanced / maxf(elapsed, 1e-6)
+	print("ANIMATES %-22s gait %.2f m/s: %s advanced %.3f s in %.3f s of game time (%.2f of it)" % [label, gait, clip,
+		advanced, elapsed, share])
+	if share < ADVANCE_SHARE:
+		_fail("%s at %.2f m/s: %s advanced %.3f s in %.3f s (%.2f, under %.2f): held in a pose, not playing" % [label,
+			gait, clip, advanced, elapsed, share, ADVANCE_SHARE])
 	n.queue_free()
 	await process_frame
 

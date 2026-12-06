@@ -46,6 +46,9 @@ PINNED_STEP_RAD = 0.0006
 # `stand_animates_check.gd`, between a frozen body (0.04 deg) and a moving one (80-87 deg); red team, final
 # review.
 STAND_OFF_REST_DEG = 1.0
+# The Stand clip's own advance over each 1 s between rows, seconds. Measured (§15 session 14, R3): a playing
+# clip 0.93-1.00 s at every rate, one held at rate 0 exactly 0; half is a line between the two measured.
+STAND_ADVANCE_SHARE = 0.5
 BONES = ("Hips", "LeftShoulder", "LeftFoot")
 
 
@@ -171,6 +174,20 @@ def judge(records: Mapping[int, Mapping], tolerances: Tolerances, step_rad: floa
                         "not in its standing loop (deg from rest)",
                         off,
                         STAND_OFF_REST_DEG,
+                    )
+                )
+            # and the Stand clip plays: over the second before the row it advances at least this share of it
+            # (red team, re-check of 0479b908: a body held in a clip pose at rate 0 is off rest, yet frozen)
+            advanced = float(row.get("stand_advance_s", 0.0))
+            if advanced < STAND_ADVANCE_SHARE:
+                found.append(
+                    Finding(
+                        "standing",
+                        rate,
+                        int(row["t_s"]),
+                        "its Stand clip did not play (s advanced in 1 s)",
+                        advanced,
+                        STAND_ADVANCE_SHARE,
                     )
                 )
     return found

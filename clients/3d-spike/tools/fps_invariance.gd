@@ -87,7 +87,11 @@ func _record(n: NPC, into: Array, from: int, seconds: int) -> void:
 	var ids := BONES.map(func(b: String) -> int: return sk.find_bone(b))
 	# the pose the animation wrote (the largest bone rotation from the rest), read between updates where Godot has
 	# restored the poses the modifiers changed, as `stand_animates_check.gd` reads it; taken at each frame's start
-	var anim := {"off": 0.0}
+	# and how far the Stand clip itself played since the last row (red team, re-check of 0479b908: a body held in a
+	# clip pose with its rate at 0 is off its rest yet frozen), summed with fposmod over the clip's length
+	var anim := {"off": 0.0, "advanced": 0.0, "last": -1.0}
+	var stand_path := "parameters/move/Locomotion/Stand/current_position"
+	var stand_len := (n.body._player().get_animation("Stand") as Animation).length
 	process_frame.connect(func() -> void:
 		if not is_instance_valid(n):
 			return
@@ -95,7 +99,11 @@ func _record(n: NPC, into: Array, from: int, seconds: int) -> void:
 		for b in sk.get_bone_count():
 			worst = maxf(worst, rad_to_deg(sk.get_bone_pose_rotation(b).angle_to(
 				sk.get_bone_rest(b).basis.get_rotation_quaternion())))
-		anim["off"] = worst)
+		anim["off"] = worst
+		var pos := float(n.body._tree.get(stand_path))
+		if float(anim["last"]) >= 0.0:
+			anim["advanced"] = float(anim["advanced"]) + fposmod(pos - float(anim["last"]), stand_len)
+		anim["last"] = pos)
 	var on_update := func() -> void:
 		if _frame <= from or (_frame - from) % _rate != 0 or into.size() >= seconds:
 			return
@@ -106,6 +114,9 @@ func _record(n: NPC, into: Array, from: int, seconds: int) -> void:
 		var pb := n.body._tree.get("parameters/playback") as AnimationNodeStateMachinePlayback
 		row["state"] = String(pb.get_current_node())
 		row["off_rest_deg"] = anim["off"]
+		# the Stand clip's own advance over the second before this row (the first row: since the record began)
+		row["stand_advance_s"] = anim["advanced"]
+		anim["advanced"] = 0.0
 		for k in BONES.size():
 			var p: Vector3 = sk.global_transform * sk.get_bone_global_pose(ids[k]).origin
 			row[BONES[k]] = [p.x, p.y, p.z]
