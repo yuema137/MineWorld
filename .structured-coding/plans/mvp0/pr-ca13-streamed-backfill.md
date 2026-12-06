@@ -2,12 +2,18 @@
 
 ## Status and authority
 
-**DRAFT r3. Not frozen.** No implementation may start from this document until the operator approves a
-`DESIGN FROZEN` header.
+**DESIGN FROZEN 2026-12-06.** Operator ruling, 2026-12-06 evening, relayed by the primary coordinator.
+- On the list item "#723 streamed backfill, all five questions as recommended", the operator answered:
+  "我觉得这些可以都按建议" ("I think all of these can go as recommended").
+- Every question in §10 is therefore answered as recommended (answers recorded there).
+- Frozen text: r3 as confirmed freezable by red team rt2, plus the conditional welcome bound below.
+- Implementation runs in a fresh execution session, dispatched by the coordinator after this design is on
+  `main`, under the §15 execution contract.
+- The welcome bound stays conditional on the pre-C1 Windows measurement.
 
 - It changes frozen networking semantics: `server/PROTOCOL.md` §4.1, §5.5, §5.6 and §5.8.
 - It adds an acceptance criterion to step-12's CA-13.
-- Both are operator decisions (§10).
+- Both were operator decisions, now taken (§10).
 
 ```text
 Requested by:  primary coordinator, 2026-12-06, after the CA-13 investigation (lane report of the same day)
@@ -18,21 +24,22 @@ Evidence logs: /Users/yuema137/mineworld-worktrees/inv-ca13-logs/ (ca13.log, ca1
 Review r1:     red team rt2, /Users/yuema137/mineworld-worktrees/_reviews/723-20261206.md — "freezable after
                fixes", R1–R6 + nits; coordinator agreed with all six. r2 applies them; r3 applies the r2 re-check F1–F4 (§13).
 Decided:       Q5 (the PerceivedHistory seam) — coordinator, 2026-12-06: approved (§3.4).
+               Q1′, Q2, Q2b, Q3′, Q4 — operator, 2026-12-06 evening: as recommended (§10).
 ```
 
 **Pre-freeze condition (coordinator, 2026-12-06).** Before the 2 s bound of §6 is fixed, take one Windows
 measurement: the cold open of the 74 MB 300-day save and the decode of its first fact, on the CI Windows
 runner. This is the work that runs before the welcome (§3.1), and it is where Windows Defender's first
-scan of the file lands. If it exceeds 0.5 s, the bound is revisited before the freeze.
+scan of the file lands. At the freeze this condition became the pre-C1 gate below and in §14.
 
 **The 2 s welcome bound is conditional (coordinator, 2026-12-06).** The Windows measurement is taken before
 C1, as one Windows CI run on the base with no implementation.
 - If the cold open plus first-fact decode of the 74 MB save takes **at most 0.5 s**, the 2 s bound of §6.1
   stands.
 - If it takes **more than 0.5 s**, the welcome bound goes back to the operator as a **deviation**, with that
-  measurement, before C2 asserts it.
+  measurement, before any commit asserts it (C5, the CA-13 clauses).
 
-C2 asserts no welcome bound until one of those two outcomes is recorded in §14.
+No commit asserts a welcome bound until one of those two outcomes is recorded in §14.
 
 ## 1. Outcome
 
@@ -600,7 +607,7 @@ history's read is slowed by a gate the test controls. Assert:
 - So the agent's fixed 15 s wait is the defect that streaming exposes. Any fixed number fails for a long
   enough history.
 
-**Proposed fix, inside this PR (C3, §11).** `first_observation` waits on **progress**, not a fixed total:
+**Proposed fix, inside this PR (C4, §11).** `first_observation` waits on **progress**, not a fixed total:
 - it gives up only when **no frame of any kind** has arrived for 15 s;
 - every `perceived` backfill frame resets the wait;
 - it gives up at once on a seat loss, as today.
@@ -656,7 +663,7 @@ that a failed read now ends in `cursor_unavailable` after one resume (§3.5) ins
 - **Evidence.** CA-13 records the server's peak RSS during the backfill on **both the base and the head**. It is
   recorded, not asserted, because RSS is platform-noisy. F-7 is the deterministic proof.
 
-## 10. Open questions for the operator
+## 10. Operator questions and answers
 
 1. **Q1′, point (a).** How does a read that fails after the welcome end, given that a permanent failure would
    make plain `lagged` loop forever on today's clients (Godot resumes on `lagged` every 1 s with its backoff
@@ -665,23 +672,34 @@ that a failed read now ends in `cursor_unavailable` after one resume (§3.5) ins
      this design.
    - (ii) A new non-retried `closing.reason` `history_unavailable`.
    - (iii) `lagged` with a cap on failures per `resume`.
+
+   **Answer (operator, 2026-12-06): (i), `lagged` plus the server latch of §3.5.**
 2. **Q2, point (b).** Keep the 4 096-fact `perceived_backlog` rule during the streamed backfill, proven by the
    CA-13 peak-pending clause (recommended), or suspend it until the backfill drains?
    - **Q2b.** What bounds a slow or stalled client while it holds a read transaction? Proposed: a backfill
      stall deadline S on every send of a backfill frame, including the first. The server's own read time
      before a frame exists is not counted against the client. When it expires, the client is released
      `lagged` and the read ends. Recommended **S = 10 s** (§4).
+
+   **Answer (operator, 2026-12-06): keep the 4 096 bound, proven by the CA-13 peak-pending clause; S = 10 s
+   on every send, including the first.**
 3. **Q3′.** The CA-13 clauses of §6.1 with N = 2 s, for `since: null`, including clock-to-first-frame. The bound
    is fixed only after the pre-freeze Windows cold-open measurement.
+
+   **Answer (operator, 2026-12-06): as recommended. The 2 s bounds stand, conditional on the pre-C1 Windows
+   measurement (Status); a measurement over 0.5 s returns the welcome bound to the operator as a
+   deviation.**
 4. **Q4.** Accept that a near-head resume still waits for the whole read after the `clock`, recorded in §5.8's
    text, with the snapshot-seeded read (QS11C-8) as a measured follow-up PR? Recommended: yes.
+
+   **Answer (operator, 2026-12-06): yes.** The limit is stated in §5.8's text. QS11C-8 is the follow-up.
 5. **Q5.** Approve the `PerceivedHistory` seam change (`Vec` → sink, plus `verify`, §3.4)? **Decided by the
    coordinator on 2026-12-06: approved; no decision record needed.** Listed so that the operator sees it.
 
-The agent player's progress-based join wait (§7, C3) is part of this design, not a separate question: no wire
+The agent player's progress-based join wait (§7, C4) is part of this design, not a separate question: no wire
 or server change, and it is subject to the freeze like the rest.
 
-## 11. Commit plan (for the frozen design; not authorised yet)
+## 11. Commit plan
 
 Each commit tracks implementation, deterministic validation and LLM logic review as separate items.
 
@@ -692,20 +710,28 @@ Each commit tracks implementation, deterministic validation and LLM logic review
   the branch itself.
 - Validation: `cargo test -p mineworld-server`; `-p mineworld-cli --test perceived` (non-ignored).
 
-**C2. Streamed backfill.**
-- §3.1–§3.3: the open before the welcome, the reader and bounded channel, the backfill as `stream`'s first
-  source with live delivery gated.
-- §3.5 latch; §4 stall deadline and stop handling.
-- The `PROTOCOL.md` delta of §5.1 and the step-12 §17 ledger row.
-- F-1 (the golden, unchanged), F-2..F-8.
-- Mutations M-CA13c (F-7), M-CA13d and M-CA13e, applied and reverted.
+**C2. The `PROTOCOL.md` wording delta, as its own commit.**
+- Exactly the §5.1 text: §4.1 row 5 and the "all pass" row; §5.5 `cursor_unavailable` and `lagged`; §5.6 `lagged`;
+  §5.8 *The head*. The figure 10 s is the ruled S.
+- The step-12 §17 CA-13 ledger row amended to §6.1's text.
+- No code. It lands before C3 so that the behaviour commit implements text already on the branch.
+- Validation: read against §5.1 word for word; `git diff --stat` touches only `server/PROTOCOL.md` and
+  step-12.
 
-**C3. Clients.**
+**C3. Streamed backfill (server).**
+- §3.1–§3.3: the open before the welcome, the reader with its cancel flag, the bounded channel, and the
+  backfill as `stream`'s first source with live delivery gated.
+- §3.5 latch (sticky on a second failure; cleared only by `Completed` or restart).
+- §4: the per-send stall deadline raced in the select, and the shutdown order.
+- Tests: F-1 (the golden, unchanged from C1), F-2, F-2b, F-2d, F-3..F-8.
+- Mutations M-CA13c (F-7), M-CA13d, M-CA13d2, M-CA13e and M-CA13f, applied and reverted.
+
+**C4. Clients.**
 - The agent's progress-based join wait (§7) and its test.
 - F-2c through the real SDK.
 - Validation: the agent and SDK Python tests for the touched modules.
 
-**C4. CA-13.**
+**C5. CA-13.**
 - The §6.1 clauses in `tools/cli/tests/perceived.rs`.
 - The shutdown line's peak pending depth.
 - Peak RSS recorded.
@@ -717,7 +743,7 @@ Each commit tracks implementation, deterministic validation and LLM logic review
 **Validation budget.**
 - CA-13: at most 4 local runs.
 - Save creation: about 3 minutes each at 300 days; saves deleted afterwards.
-- Plus the pre-freeze Windows cold-open measurement (one CI dispatch).
+- Plus the pre-C1 Windows cold-open measurement (one CI dispatch, §14).
 
 ## 12. Alternatives rejected
 
@@ -744,7 +770,7 @@ Each commit tracks implementation, deterministic validation and LLM logic review
 | R3 collect-after-welcome passes; the 1.9 s claim | §6.1 clock-to-first-frame clause, F-7, M-CA13c; §6.2 corrected; `since: null` scope stated |
 | R4 I-CA13-5 untested; golden edge cases | F-8; F-1 cases named; golden committed in C1 on unchanged behaviour |
 | R5 §4.1 table rows | §5.1 (row 5, "all pass"); the §5.6 row names all meanings |
-| R6 clients | §7; the agent's progress-based wait (C3) |
+| R6 clients | §7; the agent's progress-based wait (C4) |
 | r2 re-check F1 the probe clears the latch | §3.5: a passing probe admits but does not clear; a second failure makes the latch sticky; at most 2 full reads per process; F-2d, M-CA13d2 |
 | r2 re-check F2 a first send that blocks | §4: S bounds every send, including the first, raced in the select; F-5 with a small send buffer; §5.5 wording |
 | r2 re-check F3 no sink call during the fold | §3.3 cancel flag per folded fact; §4 shutdown order; F-6 near-head stop; M-CA13f |
@@ -755,7 +781,98 @@ One correction to R6 as stated in the review: the agent's 15 s wait does not get
 sits inside the SDK's 10 s wait; afterwards it sits inside the agent's 15 s wait. It is still a fixed bound that a
 long enough history breaks. So it is fixed here (§7) rather than left as found.
 
-## 14. What was not run for this draft
+## 14. Pre-C1 gate: the Windows cold-open measurement
+
+**Status: requested from the CI lane, 2026-12-06. Not yet recorded.**
+
+**Procedure** (base `origin/main` with no implementation; one Windows CI run):
+1. On the Windows runner, make the 300-day market-town save with the stability job's recipe:
+   `mineworld run worlds/market-town --headless --seed 7 --days 300 --save <S>`, about 74 MB.
+2. Without touching `<S>` in between, run a **measurement-only** ignored test twice, each in a new
+   process. The first run is the cold open, with Windows Defender's first scan by a reading process; the
+   second is the warm open.
+   - The test lives on a throwaway branch (`measure/ca13-cold-open`) that is never merged and changes no
+     product code.
+   - Suggested home: `persistence/tests/cold_open.rs`, reading the save path from an environment variable.
+   - It times `SqliteBackend::open(<S>, Durability::ProcessCrash)` plus the first row of `facts_after(None)`,
+     decoded as `tools/cli/src/history.rs::Decoded` does. That is exactly §3.1 step 3.
+3. Record both wall times, the save's size and its fact count.
+
+**Why not an existing command.** No CLI command does only this:
+- `mineworld inspect` checks that every fact has a cause, so it reads the whole log.
+- `mineworld perceived` folds from genesis.
+
+Both are O(history), and would measure the wrong thing.
+
+**Reading the result.**
+- At or under 0.5 s: **PASS**, and the 2 s bound stands.
+- Over 0.5 s: **FAIL**, and the welcome bound returns to the operator as a deviation, with the figures,
+  before any commit asserts it.
+
+**Result:** _to be recorded: date, run id, cold s, warm s, size, facts, PASS / INCONCLUSIVE / FAIL._
+
+## 15. Execution contract (for a cold start)
+
+**Owner and checkout.**
+- One fresh implementation session, dispatched by the coordinator after this design is on `main`.
+- Its own worktree under `/Users/yuema137/mineworld-worktrees/`, on a branch from `origin/main` at dispatch
+  (suggested name `mvp0/pr-ca13-streamed-backfill`).
+- Before editing, confirm no other session holds that worktree.
+
+**Read first, in full.**
+- This document, §§1–14.
+- `server/PROTOCOL.md` §4.1, §5.5, §5.6, §5.8.
+- step-12 §17 CA-13 and R-SC2.
+- `docs/ENGINEERING_RULES.md`, `docs/ENGINEERING_STANDARDS.md`.
+
+**Paths it may change.**
+- `server/src/perception.rs`, `server/src/protocol/fact.rs`, `server/src/session.rs`, `server/src/session/join.rs`.
+- The host and runtime files that hold the history and the latch: `server/src/host.rs`,
+  `server/src/host/handles.rs`, `server/src/runtime.rs`, `server/src/runtime/delivery.rs`; a new
+  `server/src/session/backfill.rs` if the reader and its channel need a home.
+- `server/tests/facts.rs`, plus a new golden file under `server/tests/`.
+- `tools/cli/src/history.rs`, `tools/cli/tests/perceived.rs`, `tools/cli/tests/support/` (no `PATIENCE`
+  change).
+- `clients/agent/src/mineworld_agent/handle.py`, `player.py` and their tests; `sdk/python/tests` (F-2c).
+- `server/PROTOCOL.md` (C2 only), the step-12 §17 CA-13 row, this ledger.
+
+Anything else is a bounded discovery to record, or a deviation to bring back.
+
+**Commits.** C1 → C5 in §11's order, each semantic, with `Co-Authored-By: Claude Opus 5.5
+<noreply.com>`.
+- C1 captures the golden on unchanged behaviour.
+- C2 is the `PROTOCOL.md` wording delta alone.
+- No commit asserts the welcome bound before §14's result is recorded as PASS, or the operator rules on a
+  deviation.
+
+**Each commit has three separate checklist items:** implementation, deterministic validation, and LLM logic
+review, each with evidence. `N/A` only with the audited reason.
+
+**Validation.**
+- Server and CLI tests of the touched crates only (not the full workspace; R-LOAD-1).
+- The CA-13 budget of §11.
+- Heavy jobs only through `/Users/yuema137/mineworld-worktrees/cast-slots/with-slot.sh`.
+- Mutations applied and reverted, each recorded with its failing test.
+- Local and remote results recorded separately. CI relevant-per-PR; no `milestone` label.
+
+**Stop and return to the coordinator** on any change to:
+- a wire value (frame kind, field, refusal code, closing reason);
+- §5.1's text beyond the ruled figure;
+- the 4 096 bound or S;
+- ownership (the server owns delivery; the CLI composes the history);
+- scope beyond §11.
+
+The same applies if the Windows measurement or C5 shows the 2 s bounds cannot hold.
+
+**Never.** Raise `PATIENCE`; push `main`; force-push; merge; tag; spend.
+
+**Done means.**
+- C1–C5 green locally.
+- CA-13 recorded on 100 and 300 days with all §6.1 figures.
+- Mutations caught.
+- PR opened with evidence, then READY FOR OPERATOR REVIEW, not merged.
+
+## 16. What was not run for this design
 
 - Windows and Linux locally.
 - The pre-freeze Windows cold-open measurement.
