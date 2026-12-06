@@ -1,8 +1,9 @@
 # PR S35 N-i — Food errands: a hungry person goes to the nearest place that has food
 
-**Lifecycle:** `DRAFT, questions ruled 2026-12-06; freeze pending red-team re-review of r2` (operator ruling: every
-open question answered as recommended, `social-framework.md` §13.1). Not frozen; the coordinator freezes it. Implementation needs the operator's `DESIGN FROZEN` header and a filled
-execution contract. Nothing here is authorized yet.
+**Lifecycle:** `DESIGN FROZEN 2026-12-06` (operator approved in the primary session, "都同意": every open
+question answered as recommended, `social-framework.md` §13.1; the red team confirmed r2 freezable,
+`_reviews/679-20261206.md` and its r2 re-check). Scope, invariants and acceptance are frozen; the execution contract,
+progress, evidence and bounded discoveries stay writable. Implementation starts in a fresh session.
 
 **Context:**
 - Issue #600; finding F-600-1 of PR #677.

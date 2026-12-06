@@ -1,14 +1,12 @@
 # PR GOV-a — Provisions: a vote that changes a rule, answered by its owner
 
-**Lifecycle:** `DRAFT, questions ruled 2026-12-06; freeze pending red-team re-review of r2` (operator ruling: every
-open question answered as recommended, `social-framework.md` §13.1). Not frozen; the coordinator freezes it. Revision r2 (2026-12-06): applies red-team review `_reviews/679-20261206.md`
-(H1 terms, H2 unknown ids refused at genesis and precedence stated, M2 non-vacuous acceptance, M4 wording). Implementation needs the operator's `DESIGN FROZEN` header and a filled
-execution contract (`CLAUDE.md` §3.1). Nothing here is authorized yet.
-**Effort:** `research-use`. **Direction:** [`person-model.md`](person-model.md) stage P-1, which the operator
-ruled to come first after MVP-0A (§9.1 there). **Ontology:** [`social-framework.md`](social-framework.md), where
-this PR is the first instance of shape (c), collective choice, and of a Provision (§§6.2, 7).
-**Audit base:** `origin/main @ 963f0ae5`. Branch `docs/plan-social-framework`.
-**Order:** after the errand fix [`../mvp0/pr-s35-ni-food-errand.md`](../mvp0/pr-s35-ni-food-errand.md).
+**Lifecycle:** `DESIGN FROZEN 2026-12-06` (operator approved in the primary session, "都同意": every open
+question answered as recommended, `social-framework.md` §13.1; the red team confirmed r2 freezable,
+`_reviews/679-20261206.md` and its r2 re-check). Scope, invariants and acceptance are frozen; the execution contract,
+progress, evidence and bounded discoveries stay writable. Implementation starts in a fresh session.
+Revision r2 (2026-12-06) applied red-team review `_reviews/679-20261206.md` (H1 terms, H2 unknown ids refused at
+genesis and precedence stated, M2 non-vacuous acceptance, M4 wording). The decision record for `while:` takes the next
+free id at or after `ARC-380` (`ARC-378` and `ARC-379` are taken).
 
 ---
 
