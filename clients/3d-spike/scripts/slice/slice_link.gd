@@ -119,6 +119,9 @@ var _unknown_said := false
 ## EntityId string -> the label last shown for it, so someone heard after they
 ## have left view is still named as they were seen
 var _labels := {}
+## EntityId string -> the `display-name` payload last disclosed for it (`{name, forms}`), so the screen names
+## it in the language selected now, even after it has left view (`shown_label`, `ARC-363`)
+var _named := {}
 var intents := SliceIntents.new()  ## every interaction request, and what each token asked
 var things: SliceThings            ## what the things the world mentions are called (PR 16d)
 ## The pack's cast binding: which body draws a person, from the look the world disclosed (ARC-92).
@@ -243,18 +246,29 @@ func display_label(id: String) -> String:
 			shown = _role(obs.entity(id).get("tags", []))
 		if shown != "":
 			_labels[id] = shown
+		var named := obs.component(id, "display-name")
+		if not named.is_empty():
+			_named[id] = named
 	return _labels.get(id, "Someone")
 
 
-## `display_label` as the player reads it, for a message's argument: a disclosed
-## name or role as the world states it (never translated), or "You" / "Someone"
-## as a catalog reference, worded in the language selected whenever the message
-## is rendered. The log keeps `display_label`'s English.
+## `display_label` as the player reads it, for a message's argument: the disclosed
+## name in the language selected when the world's author wrote a form for it
+## (`ARC-363`; never translated, `ARC-70`), else the name or role as the world
+## states it, or "You" / "Someone" as a catalog reference, worded in the language
+## selected whenever the message is rendered. The log keeps `display_label`, the
+## world's own name, whatever the language (INV-SET-6).
 func shown_label(id: String) -> Variant:
 	if client != null and id == client.observer:
 		return MineWorldText.ref("link.you")
 	var label := display_label(id)
-	return MineWorldText.ref("link.someone") if not _labels.has(id) else label
+	if not _labels.has(id):
+		return MineWorldText.ref("link.someone")
+	if _named.has(id):
+		var form := MineWorldObservation.form_for(_named[id], MineWorldText.language()).strip_edges()
+		if form != "":
+			return form
+	return label
 
 
 ## `shown_label` worded now, for a node's text (a figure's label).
@@ -277,11 +291,18 @@ static func _shown_reason(code: Variant) -> Variant:
 	return MineWorldText.code_ref("reason", String(code))
 
 
-## The name the world disclosed for a perceived entity, in the selected language
-## when the author wrote a form for it, or "" when it disclosed none: the
-## `naming` pack's `display-name`, read by the protocol module's own
-## `shown_name` (`ARC-31`, `ARC-363`) so the payload's shape lives in one place.
+## The name the world disclosed for a perceived entity, as the world states it
+## (its default name, whatever the language selected), or "" when it disclosed
+## none: the `naming` pack's `display-name`, read by the protocol module's own
+## `display_name` (`ARC-31`) so the payload's shape lives in one place. The log
+## names entities by it (INV-SET-6); `_shown_name` is the player's.
 func _disclosed_name(obs: MineWorldObservation, id: String) -> String:
+	return obs.display_name(id).strip_edges()
+
+
+## The disclosed name in the selected language when the world's author wrote a
+## form for it, else the default (`shown_name`, `ARC-363`), or "": for the screen.
+func _shown_name(obs: MineWorldObservation, id: String) -> String:
 	return obs.shown_name(id, MineWorldText.language()).strip_edges()
 
 
@@ -294,7 +315,7 @@ func door_text(to: String, fallback: String = "") -> String:
 		var doors := obs.door_names()
 		if doors.has(to):
 			return MineWorldObservation.form_for(doors[to], MineWorldText.language())
-		var shown := _disclosed_name(obs, to)
+		var shown := _shown_name(obs, to)
 		if shown != "":
 			return shown
 	return fallback
