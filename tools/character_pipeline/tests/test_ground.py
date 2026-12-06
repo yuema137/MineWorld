@@ -138,14 +138,28 @@ CLEAN_LOG = "Godot Engine v4.7.2\nhuman.gd: MW_Meshy imported roughness 0.80\n"
 
 
 def _probe_row(
-    body: str, rest: float, low: float, high: float, turned: float = 84.0, advanced: float = 13.133
+    body: str,
+    rest: float,
+    low: float,
+    high: float,
+    change: float = 40.0,
+    advanced: float = 13.133,
+    stall: float = 0.0,
+    readable: bool = True,
 ) -> dict[str, object]:
-    """A probe row; by default an animated body (its bones up to 84° from rest, the 13.166 s clip played)."""
+    """A probe row; by default an animated body (its pose changing over the loop, the 13.166 s clip played
+    through without a stall)."""
     return {
         "id": body,
         "rest_mm": rest,
         "stand": {"min_mm": low, "max_mm": high},
-        "stand_motion": {"from_rest_deg": turned, "clip_advanced_s": advanced, "clip_length_s": 13.166},
+        "stand_motion": {
+            "position_readable": readable,
+            "loop_change_deg": change,
+            "clip_advanced_s": advanced,
+            "clip_length_s": 13.166,
+            "longest_stall_s": stall,
+        },
     }
 
 
@@ -199,7 +213,7 @@ def test_a_probe_whose_scripts_did_not_build_is_refused_not_judged(
 ) -> None:
     _fake_probe(monkeypatch, probe_log=BROKEN_LOG)
 
-    with pytest.raises(ground.GroundError, match='scripts did not build.*SkinArrays" not declared'):
+    with pytest.raises(ground.GroundError, match='did not build.*SkinArrays" not declared'):
         _run(tmp_path, [])
     assert ground.broken_build(BROKEN_LOG) == [
         'SCRIPT ERROR: Parse Error: Identifier "SkinArrays" not declared in the current scope.',
@@ -217,25 +231,32 @@ def test_an_import_error_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPa
 def test_a_body_the_probe_never_animated_is_refused_whatever_godot_printed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # #704's shape with a clean log: every reading at the exports' sole depth, the bones at rest (0.04°, the
-    # #608 lane's frozen reading) and the clip's playback never advancing
-    frozen = _probe_row("elin-berg", -17.7, -17.7, -17.7, turned=0.04, advanced=0.0)
+    # #704's shape with a clean log: every reading at the exports' sole depth, the pose unchanged over the
+    # loop and the clip's playback never advancing
+    frozen = _probe_row("elin-berg", -17.7, -17.7, -17.7, change=0.0, advanced=0.0, stall=13.1)
     _fake_probe(monkeypatch, rows=[_probe_row("vera-lindgren", -0.0, -0.3, -0.2), frozen])
 
     with pytest.raises(ground.GroundError) as refused:
         _run(tmp_path, [VERA, ELIN])
     message = str(refused.value)
     assert "elin-berg: the Stand loop did not play" in message
-    assert "turned at most 0.04° from rest, the clip advanced 0.0 s of 13.166 s" in message
+    assert "changed at most 0.0° over the loop, the clip advanced 0.0 s of 13.166 s" in message
     assert "vera-lindgren" not in str(refused.value)
 
 
-@pytest.mark.parametrize(("turned", "advanced"), [(84.0, 0.0), (0.04, 13.133)])
-def test_either_half_of_the_motion_signal_missing_is_refused(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, turned: float, advanced: float
+@pytest.mark.parametrize(
+    ("change", "advanced", "stall"),
+    [
+        (40.0, 0.0, 13.1),  # posed but not playing (a clip stuck on one frame)
+        (0.0, 13.133, 0.0),  # a clip that advances but whose tracks never reach the skeleton
+        (40.0, 6.6, 6.5),  # half the clip played, then stopped (the old 0.5 threshold accepted it)
+        (40.0, 12.0, 1.2),  # most of the clip, with a stall longer than 1 s
+    ],
+)
+def test_a_loop_that_did_not_play_through_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, change: float, advanced: float, stall: float
 ) -> None:
-    # posed but not playing (a clip stuck on one frame), or playing a clip that moves nothing
-    row = _probe_row("elin-berg", -0.0, -0.4, -0.3, turned=turned, advanced=advanced)
+    row = _probe_row("elin-berg", -0.0, -0.4, -0.3, change=change, advanced=advanced, stall=stall)
     _fake_probe(monkeypatch, rows=[row])
 
     with pytest.raises(ground.GroundError, match="elin-berg: the Stand loop did not play"):
@@ -250,6 +271,16 @@ def test_a_body_whose_lowest_point_never_moves_is_accepted_when_its_loop_played(
     _fake_probe(monkeypatch, rows=[_probe_row("hugo-marchetti", 0.0, 0.0, 0.0)])
 
     assert [r["id"] for r in _run(tmp_path, [hugo])["bodies"]] == ["hugo-marchetti"]  # type: ignore[index]
+
+
+def test_a_stand_position_that_cannot_be_read_is_refused_by_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # PR #738 review R1: a client tree whose layout the accessor does not follow reads no position
+    _fake_probe(monkeypatch, rows=[_probe_row("elin-berg", -0.0, -0.4, -0.3, readable=False)])
+
+    with pytest.raises(ground.GroundError, match="elin-berg: no Stand position"):
+        _run(tmp_path, [ELIN])
 
 
 def test_a_row_without_the_motion_reading_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

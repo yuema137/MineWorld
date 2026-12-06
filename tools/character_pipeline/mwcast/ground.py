@@ -63,10 +63,15 @@ CLIPS = ("stand", "walk", "jog")
 COMMAND = "uv run --locked python tools/character_pipeline/cast.py ground --out <dir>"
 # module -> distribution: what `measure` imports to judge (numpy for G-4w, libigl for G-9w).
 NEEDED = {"numpy": "numpy", "igl": "libigl"}
-# The least turn of any bone from its rest that says the Stand loop played (a filter, not a bound): the
-# #608 lane's `stand_animates_check.gd` measured 0.04° on a frozen body and 80-87° on an animated one, and
-# used 1°.
-STAND_MOTION_DEG = 1.0
+# What says the Stand loop played (filters, not bounds; PR #738 review, measured through the real probe):
+# - some bone's pose changed at least this much over the loop from its first frame (a frozen body reads about
+#   0; the turn from the global rest cannot tell, an unanimated body reads 71° from it);
+STAND_CHANGE_DEG = 1.0
+# - the Stand clip's playback advanced at least this share of the clip, forward steps only (an animated body
+#   reads 1.000 of it, a frozen tree 0.0);
+STAND_ADVANCE_SHARE = 0.9
+# - and no run of frames longer than this went without advancing (a clip that plays, then stops).
+STAND_STALL_S = 1.0
 # A probe log line that means the scratch project did not build the client as the client builds it: a
 # script that did not parse or load, or a call into one that did not. The numbers it dumps describe a
 # broken build (issue #704: every body unanimated and unlifted), so the run is refused, not judged.
@@ -107,11 +112,13 @@ def import_errors(log: str) -> list[str]:
 
 def unmeasured(report: Mapping[str, object], chosen: Sequence[Body]) -> list[str]:
     """The positive check, whatever Godot printed: every body asked for has a row with numeric rest and Stand
-    readings, and its Stand loop played. "Played" is the probe's own `stand_motion` (`pose_sheet.gd`): some
-    bone turned at least `STAND_MOTION_DEG` from its rest, and the Stand clip's playback advanced by at least
-    half the clip over the loop. The lowest point alone cannot say: a body standing still on the floor reads
-    the same at rest and through the loop (hugo-marchetti: 0.0 mm for all three), and so does a body the probe
-    never animated (issue #704). One line per failing body."""
+    readings, and its Stand loop played. "Played" is the probe's own `stand_motion` (`pose_sheet.gd`): the
+    Stand clip's position could be read (`Human.stand_clip_position`, which follows the client's tree layout),
+    some bone's pose changed at least `STAND_CHANGE_DEG` over the loop, the clip advanced at least
+    `STAND_ADVANCE_SHARE` of its length in forward steps, and it never stalled longer than `STAND_STALL_S`.
+    The lowest point alone cannot say: a body standing still on the floor reads the same at rest and through
+    the loop (hugo-marchetti: 0.0 mm for all three), and so does a body the probe never animated (issue #704).
+    One line per failing body."""
     rows = {str(r.get("id")): r for r in cast(list[dict[str, object]], report.get("bodies", []))}
     problems: list[str] = []
     for body in chosen:
@@ -123,16 +130,32 @@ def unmeasured(report: Mapping[str, object], chosen: Sequence[Body]) -> list[str
         if rest is None or low is None or high is None:
             problems.append(f"{body.id}: no rest or Stand reading in the probe's result")
             continue
-        turned = _at(row, ("stand_motion", "from_rest_deg"))
+        motion = row.get("stand_motion")
+        readable = _get(motion, "position_readable")
+        change = _at(row, ("stand_motion", "loop_change_deg"))
         advanced = _at(row, ("stand_motion", "clip_advanced_s"))
         length = _at(row, ("stand_motion", "clip_length_s"))
-        if turned is None or advanced is None or length is None:
-            problems.append(f"{body.id}: no Stand motion reading in the probe's result")
-        elif turned < STAND_MOTION_DEG or advanced < 0.5 * length:
+        stall = _at(row, ("stand_motion", "longest_stall_s"))
+        if readable is False:
             problems.append(
-                f"{body.id}: the Stand loop did not play (the bones turned at most {turned}° from rest, "
-                f"the clip advanced {advanced} s of {length} s): the body was never animated"
+                f"{body.id}: no Stand position: the probe could not read the Stand clip's playback position "
+                "(Human.stand_clip_position returned no number; does it follow the client's tree layout?)"
             )
+        elif readable is not True or None in (change, advanced, length, stall):
+            problems.append(f"{body.id}: no Stand motion reading in the probe's result")
+        else:
+            change_v, advanced_v = cast(float, change), cast(float, advanced)
+            length_v, stall_v = cast(float, length), cast(float, stall)
+            if (
+                change_v < STAND_CHANGE_DEG
+                or advanced_v < STAND_ADVANCE_SHARE * length_v
+                or stall_v > STAND_STALL_S
+            ):
+                problems.append(
+                    f"{body.id}: the Stand loop did not play (the pose changed at most {change_v}° over the "
+                    f"loop, the clip advanced {advanced_v} s of {length_v} s, longest stall {stall_v} s): "
+                    "the body was never animated"
+                )
     return problems
 
 
@@ -270,8 +293,9 @@ def run(
     broken = broken_build((out / "probe.log").read_text(errors="replace"))
     if broken:
         raise GroundError(
-            f"the scratch project's scripts did not build ({len(broken)} lines, first: {broken[0]}); "
-            f"a file the client loads is probably missing from pose_sheet.COPIED; see {out / 'probe.log'}"
+            f"the probe's scratch project did not build ({len(broken)} lines, first: {broken[0]}): a script "
+            "error in the client or probe code, or a file the client loads missing from pose_sheet.COPIED; "
+            f"see {out / 'probe.log'}"
         )
     if not result.exists():
         raise GroundError(f"Godot wrote no {result}; see {out / 'probe.log'}")
