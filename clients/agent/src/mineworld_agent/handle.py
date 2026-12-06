@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import sys
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -71,6 +72,9 @@ class Handle:
     on_inbox: Callable[[], None] | None = None
     """Called, synchronously, after this handle's inbox gained at least one fact (S27-d's inbox hook). The
     `Player` binds it to the handle string; it must not raise."""
+    on_unconfirmed_leave: Callable[[], None] | None = None
+    """Called, synchronously, when a `leave` the world did not confirm (#709): the `Player` counts it. It must not
+    raise."""
     lexicon: Lexicon = field(default_factory=Lexicon)
     """The currency, item names and reference values this seat's observations disclosed (pr-s31g §5.2)."""
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
@@ -150,7 +154,18 @@ class Handle:
             left = await self.seat.leave()
         except Exception:
             left = "unconfirmed"
-        if left != "unconfirmed" and self.states is not None:
+        if left == "unconfirmed":
+            # Never silent, on every path that gives a seat back (the `leave` tool, the idle release, a join that
+            # saw no observation, `Player.close`): one line on standard error, and the Player's count.
+            print(
+                f"mineworld-agent: the world did not confirm leaving seat {self.key}; its state is kept, so "
+                "joining it again re-takes the held seat",
+                file=sys.stderr,
+                flush=True,
+            )
+            if self.on_unconfirmed_leave is not None:
+                self.on_unconfirmed_leave()
+        elif self.states is not None:
             self.states.delete(self.key)
         return left
 

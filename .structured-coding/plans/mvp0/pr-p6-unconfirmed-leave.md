@@ -55,15 +55,15 @@ docstring says so and points to `leave()` for callers that must know. `detach()`
 
 | Caller | What it does with an unconfirmed `leave` |
 | --- | --- |
-| `SeatRunner._serve` (handback, §5.8) | keeps the resume secret, counts `unconfirmed_leaves`; the rejoin after `handback_s` passes the secret (§5.10's read at join), re-takes the held seat (`took_over: "held"`) and serves it — the handback period has passed, so it does **not** leave again (a second `leave` would only start a second handback; this replaces "re-take and leave again" proposed in the #708 report) |
+| `SeatRunner._serve` (handback, §5.8) and `_join_and_serve` (D1, ruled 2026-12-06) | keeps the resume secret and counts `unconfirmed_leaves`. The rejoin after `handback_s` passes the secret (§5.10's read at join) and re-takes the held seat (`took_over: "held"`), then **gives it back once more**: during the first period the seat was held for the runner, so the person's fallback never drove, and the point of a handback is that it does. A confirmed second `leave` is a real handback: the runner waits `handback_s` again while the fallback drives. **Bound: one retry per handback.** An unconfirmed second `leave` keeps the secret, is counted and said (one stderr line), and the runner re-takes and serves the seat — never a loop. (This replaces "no second leave" of this note's first draft.) |
 | `SeatRunner._hosted_here` (F-P6-3's guard) | a later fallback on the re-taken seat may hand back again: the guard reads `took_over: "hosted"` or a `"held"` welcome after an earlier `"hosted"` one in this runner's life (otherwise one unconfirmed leave would end handbacks for the rest of the run). A process restarted inside the hold knows no earlier welcome and stands, as before (AP6-9) |
 | `SeatRunner._leave_on_stop` (shutdown, §5.16) | keeps the resume secret and counts `unconfirmed_leaves`; the next start re-takes the held seat inside the hold, as after a kill (F-P6-4) |
-| `mineworld_agent` `Handle.stop(give_back=True)` and the `leave` tool | keeps the handle's state file (its resume secret and cursor), so the agent's next `join` re-takes the held seat; the `leave` tool's result gains `confirmed: false`, and its description says what that means |
+| `mineworld_agent` `Handle.stop(give_back=True)` — the `leave` tool, the idle release, a join that saw no observation, `Player.close` (#715 review R1) | keeps the handle's state file (its resume secret and cursor), so the agent's next `join` re-takes the held seat; on every path writes one stderr line and counts `Player.unconfirmed_leaves`; the `leave` tool's result also gains `confirmed: false` |
 
 ## 4. Invariants
 
-- **I-UL-1** A failed `leave` is never silent: every caller either reports it (`LeaveResult.confirmed`) or counts
-  it (`unconfirmed_leaves`, written with the runner's counters).
+- **I-UL-1** A failed `leave` is never silent: every caller reports it (`LeaveResult.confirmed`, a stderr line) and
+  counts it (`unconfirmed_leaves` in the runner's counters, `Player.unconfirmed_leaves` in the agent).
 - **I-UL-2** No client deletes the resume secret of a seat it may still hold: only a `"confirmed"` or
   `"already_ended"` leave deletes it.
 - **I-UL-3** The wire protocol, the server and its hold are unchanged: nothing here sends a new frame or relies on
@@ -74,17 +74,22 @@ docstring says so and points to `leave()` for callers that must know. `detach()`
 ## 5. Acceptance
 
 - **AC-UL-1** (`cognition/lm-controller/tests/test_controller_unconfirmed_leave.py`, real server, `--hold 30`,
-  `handback_s` 10, `seat_retry_s` 60, the SDK's `leave` made unconfirmed): after the handback the runner has
-  re-taken the seat (the resume secret written again, a welcome `took_over: "held"`) within `handback_s` plus 5 s —
-  never after `seat_retry_s`; `unconfirmed_leaves` is 1 in the runner's counters.
-- **AC-UL-2** The same test with the leave confirmed: the secret is deleted at the handback and the rejoin is as
-  before (within `handback_s` plus 5 s), `unconfirmed_leaves` 0.
+  `handback_s` 10, `seat_retry_s` 60; the SDK's first `leave` unanswered): the person's in-server controller
+  **drives** (a request by her, which the runner never sends for a refused consult) within two handback periods plus 5 s,
+  and the runner consults again only after it, at least two periods after the handback — never at `seat_retry_s`;
+  `unconfirmed_leaves` 1. **Twice unconfirmed:** no loop — the runner consults again about one period after the
+  handback, its re-taken seat hands back again (the third, answered, `leave` deletes the secret), `unconfirmed_leaves` 2.
+- **AC-UL-2** The same test with the leave confirmed: the fallback drives during the period and the runner consults
+  again after it, `unconfirmed_leaves` 0. A unit case pins the give-back rule: only `"unconfirmed"` keeps the secret.
 - **AC-UL-3** SDK (`sdk/python/tests`): `leave()` is `"confirmed"` against a server that answers `closing`,
   `"unconfirmed"` when the answer does not come or the socket fails, `"already_ended"` on an ended seat.
 - **AC-UL-4** Agent (`clients/agent/tests`): an unconfirmed `leave` keeps the state file and answers
-  `confirmed: false`; a confirmed one deletes it and answers `confirmed: true`.
+  `confirmed: false`; a confirmed one deletes it and answers `confirmed: true`; the idle release, a join that saw no
+  observation and `Player.close` each say an unconfirmed leave on stderr, count it and keep the state file.
 - Mutations: the runner deleting the secret regardless → AC-UL-1 fails; `leave()` reporting `"confirmed"` always →
-  AC-UL-3 and AC-UL-4 fail.
+  AC-UL-3 and AC-UL-4 fail; the second `leave` never sent → AC-UL-1 fails (the runner consults at about 11 s);
+  `already_ended` treated as unconfirmed → the unit case fails; a re-taken seat that can never hand back → the
+  twice-unconfirmed case fails.
 
 ## 6. Contract impact
 
@@ -126,3 +131,24 @@ state file on a world with no save carries no cursor, and `player.join` refused 
 state. It now falls back to the unstreamed join (D-c-19) whenever the saved state has no cursor: there is no position
 to lose. A saved cursor is still final, as before. The `leave` tool's new field regenerates
 `docs/reference/agent-tools.json` and `agent-tools.md` with the adapter's own commands.
+
+### #715 review (R1, R2, D1 ruled option (b)), 2026-12-06
+
+```text
+D1  the re-taken seat is given back once more (one retry per handback); AC-UL-1 now shows the fallback drives
+R1  the agent's idle release, join-without-observation and Player.close say and count an unconfirmed leave
+R2  unit case for the give-back rule; the twice-unconfirmed case pins a re-taken seat's own handback
+
+test_controller_unconfirmed_leave.py (confirmed, unconfirmed, unconfirmed-twice), 3 runs   PASS 3 passed each
+  e.g. unconfirmed: the fallback drove 10.9 s after the handback, the runner consulted again at 20.0 s
+clients/agent/tests/test_leave_unconfirmed.py (5 cases incl. the 3 paths), 2 runs          PASS 5 passed each
+test_controller_seat.py + test_controller_log.py                                          PASS 36 passed
+test_controller_server.py                                                                 PASS 5 passed
+M-D1 the second leave never sent -> FAILS: "back before the handback period ended" (back 10.96 s, 2 periods)
+M3   _hosted_here "hosted" only  -> FAILS: "the re-taken seat's own handback"
+M2   already_ended as unconfirmed -> the unit case FAILS
+```
+
+Not done, recorded: the red team's nit "a leave sent whose `closing` is dropped leaves a stale secret; the rejoin gets
+`invalid_resume`, retries without it and joins `hosted`" — the SDK's row 7 already does this (`test_row_7_…`); no
+runner-level test pins it here.

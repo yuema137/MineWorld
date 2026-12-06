@@ -239,6 +239,9 @@ class Player:
         """Called with a handle string when that handle's inbox gains facts (S27-d's `MCP` subscription);
         synchronous, and it must not raise."""
         self._handles: dict[str, Handle] = {}
+        self.unconfirmed_leaves = 0
+        """Seats this Player gave back without the world's confirmation (#709), on any path; each also said once on
+        standard error, its state kept."""
         self._ending: set[asyncio.Task[object]] = set()
         """Lost handles being cleaned up: held so the loop does not drop the tasks."""
         self._states = None if config.state_dir is None else StateDir(config.state_dir)
@@ -367,6 +370,7 @@ class Player:
             fresh=fresh,
             locale=self._config.locale,
             on_inbox=None if hook is None else partial(hook, name),
+            on_unconfirmed_leave=self._count_unconfirmed_leave,
         )
         handle.pacer = Pacer(
             walking=lambda: _walking(handle),
@@ -384,6 +388,9 @@ class Player:
         del self._handles[args.handle]
         left = await handle.stop(give_back=True)
         return LeaveResult(confirmed=left != "unconfirmed")
+
+    def _count_unconfirmed_leave(self) -> None:
+        self.unconfirmed_leaves += 1
 
     def active(self) -> int:
         """How many handles are still playing their seats (not ended, not lost). Read-only; S27-e's pool

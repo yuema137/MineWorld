@@ -23,6 +23,7 @@ the same submit lock as the consults, so one request is in flight. Nothing walks
 from __future__ import annotations
 
 import asyncio
+import sys
 from collections.abc import Awaitable, Callable, Mapping
 from pathlib import Path
 from typing import Literal
@@ -203,6 +204,8 @@ class SeatRunner:
         self._resume_path = store_dir / f"{key}.resume"
         self._took_hosted = False
         """Whether a welcome in this runner's life said `took_over: "hosted"`: the seat's default is its in-server controller."""
+        self._retry_leave = False
+        """Set when a handback's `leave` was not confirmed: the next join gives the re-taken seat back once more (D1)."""
         self._log = DecisionLog(store_dir / f"{key}.decisions.jsonl")
         self._said_from = SaidFrom()
         """Built from the log once the welcome names the world instance (`_hold_store`); empty until then."""
@@ -239,6 +242,28 @@ class SeatRunner:
     # ── Joining ───────────────────────────────────────────────────────────────────────────────────
 
     async def _join_and_serve(self) -> Literal["handback", "ended"]:
+        seat = await self._joined()
+        if self._retry_leave:
+            # The handback's `leave` was not confirmed, so the seat was held for this runner and its fallback never
+            # drove (#709, D1). Re-taken with the kept secret, it is given back once more, so the fallback really
+            # drives for a handback period. Once per handback: a second unconfirmed `leave` is kept, counted and
+            # said, and the seat is served again — never a loop.
+            self._retry_leave = False
+            left = await seat.leave()
+            self._give_back(left)
+            if left != "unconfirmed":
+                return "handback"
+            print(
+                f"[cognition] {self._key}: the world did not confirm giving the seat back, twice; serving it again",
+                file=sys.stderr,
+                flush=True,
+            )
+            seat = await self._joined()
+        return await self._serve(seat)
+
+    async def _joined(self) -> ResumingSeat:
+        """A joined seat, its store held and its secret written: joins again at `seat_retry_s` while another client
+        holds the seat (§5.8), and refuses a seat the welcome does not list (D-P6b-21)."""
         while True:
             try:
                 seat = await self._open()
@@ -257,7 +282,7 @@ class SeatRunner:
             )
         await self._hold_store(seat)
         self._persist(seat)
-        return await self._serve(seat)
+        return seat
 
     async def _open(self) -> ResumingSeat:
         """One join, retried while the socket cannot be opened, with delays capped at `seat_retry_s`."""
@@ -368,7 +393,9 @@ class SeatRunner:
                 raise error
         if consults.cancelled() or consults.result() is not True:
             return "ended"
-        self._give_back(await seat.leave())
+        left = await seat.leave()
+        self._give_back(left)
+        self._retry_leave = left == "unconfirmed"
         self._runner_counts["handbacks"] += 1
         return "handback"
 

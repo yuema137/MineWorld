@@ -622,7 +622,9 @@ welcomed `took_over: "hosted"`, receives every fact it missed from its cursor (P
 file as above. An unconfirmed one (no `closing` within `LEAVE_PATIENCE`, a refused frame, a dropped socket) may
 leave the seat held for this runner for `hold_seconds`, so the runner keeps the file and counts
 `unconfirmed_leaves`; the rejoin after the handback period presents it and re-takes the held seat
-(`took_over: "held"`) instead of being refused `seat_occupied` and waiting `seat_retry_s`. A seat this runner
+(`took_over: "held"`) instead of being refused `seat_occupied` and waiting `seat_retry_s`, then gives it back once more
+(one retry per handback; D1, ruled 2026-12-06), so the fallback drives for a whole handback period; a second
+unconfirmed `leave` is counted and said, and the seat is served again — never a loop. A seat this runner
 re-took after its own `hosted` welcome may hand back again (F-P6-3 reads "hosted" through the runner's
 earlier welcome); a process restarted inside the hold still stands, as before (AP6-9).
 
