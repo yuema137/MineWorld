@@ -61,7 +61,7 @@ cross-check (§6.4) folded in; operator ruling R-5 recorded.
 | F-5 | `relate` checks only existence; component `insert` does not check the entity at runtime. | `view.rs:305`; `components.rs:136` |
 | F-6 | A `Deferral` fires as its emitter's fact without consulting the emitter and cannot be cancelled. | `system.rs:392`; `schedule.rs` |
 | F-7 | `Dormant` is never produced and treated nowhere differently. | grep |
-| F-8 | Only `economy` (`money.rs:26`, `offer.rs:18`, `proposal.rs:331`, `system.rs:324, 539`) and `bodies` (`shove.rs:44`, `genesis.rs`) read `!= Destroyed`. | grep |
+| F-8 | Only `economy` (`money.rs:26`, `offer.rs:18`, `proposal.rs:331`, `system.rs:324, 539`), `bodies` (`shove.rs:44`, `genesis.rs`), `presence` (`resolve.rs:346`, `event.rs:195`) and `conversation` (`system.rs:134, 301`: a departed listener is unavailable, tested) read the lifecycle. | grep |
 | F-9 | `start_process` takes any `ProcessKind`; process kinds are not part of `SystemDeclaration`, so a composition check cannot see them. | `system.rs:103–118`; `view.rs:350` |
 
 ### 1.4 Newcomers (ARC-123, ARC-128) are not kernel entry
@@ -134,7 +134,8 @@ refused before the world runs, not discovered at the first death (H1).**
    --before <revision>`, a new CLI path, Q-A1-10); the original save is never edited.
 9. **Typed "already retired".** `WorldView::retire` returns `Retirement::Retiring` or `Retirement::AlreadyRetired`;
    only a retirement the call then fails to mark is an error. Two observers dissolving one household is ordinary.
-10. **Guards**: dispatch rejects an intent whose actor is not `Active` (`actor-not-active`); `relate` refuses a
+10. **Guards**: dispatch rejects an intent whose actor is not `Active` (`Rejection::ActorNotActive`, wire
+    `"actor_not_active"`); `relate` refuses a
     `Dissolve` edge to a retired entity (posthumous `parent-of` stays possible).
 11. **Permission** is code: `retiring(types)`/`entering(types)` are declaration builders, checked at install; World or
     Entity Pack data cannot grant them. `mortality` holds `retiring({Person})` for death (§6.4).
@@ -151,7 +152,7 @@ refused before the world runs, not discovered at the first death (H1).**
 Exact types and invariants are fixed in [`pr-a1a-retirement.md`](pr-a1a-retirement.md) §3. In outline:
 `LifecycleMark { Retired{entity, from} | Entered{entity, key, entity_type, tags} }`; `LifecycleChange`; `Retirement`;
 `RetirePolicy`; `SystemDeclaration::{retiring, entering, observing_lifecycle, unaffected_by_retirement}`;
-`System::lifecycle`; rejection code `actor-not-active`; invariants L-1 … L-9 there.
+`System::lifecycle`; `Rejection::ActorNotActive`; invariants L-1 … L-11 there.
 
 ## 6. Entry, stages, family requirements, health cross-check
 
@@ -180,7 +181,7 @@ headless seats `stride − 1` (`ARC-341`), memory-home growth per seat, monotoni
 | --- | --- |
 | E1 System-reachable end citing a cause | **Confirmed.** `mortality` declares `retiring({Person})`, calls `retire`, marks its `died` fact; `died` carries the cause `EventId` in its payload and its causation chain. |
 | E2 identity, record, components readable | **Confirmed** (L-7: the kernel removes nothing). |
-| E3 intents refused with a typed reason; seat final notice | **Confirmed with a correction**: `Rejected(actor-not-active)`, not `ActionUnavailable` (which means "no provider", INV-10). The seat notice is the server's `ClosingReason::PersonRetired` (A1-b1), not kernel. |
+| E3 intents refused with a typed reason; seat final notice | **Confirmed with a correction**: `Rejected(ActorNotActive)`, not `ActionUnavailable` (which means "no provider", INV-10). The seat notice is the server's `ClosingReason::PersonRetired` (A1-b1), not kernel. |
 | E4 domain-neutral `entity-ended` notice | **Corrected**: no kernel-stated event (the kernel owns no event vocabulary); the neutral notice is the mark plus the `lifecycle` call. "Edges returned as today" is withdrawn. |
 | E5 owners react in the same instant | **Confirmed** (same cascade generation, before any later input). |
 
@@ -188,9 +189,9 @@ headless seats `stride − 1` (`ARC-341`), memory-home growth per seat, monotoni
 
 - **J-1 No kernel-stated "entity-ended" fact.** The retire mark rides on the causing pack's own event (`mortality`'s
   `died`); owners learn through `observing_lifecycle`. A pack that wants a subscribable fact subscribes to `died`.
-- **J-2 Intents by a retired Person** are answered `Rejected` with code `actor-not-active`. A client sees
-  `{ "t": "result", …, "result": { "rejected": { "code": "actor-not-active", … } } }` (`PROTOCOL.md` §5.4) — a
-  rejection, not `unavailable`. In practice the seat is closed first with `ClosingReason::PersonRetired`; the rejection
+- **J-2 Intents by a retired Person** are answered `Rejected(ActorNotActive)`, a new closed `Rejection` variant
+  (Q-A1a-1). A client sees `{ "t": "result", …, "result": { "rejected": "actor_not_active" } }` (`PROTOCOL.md` §5.4)
+  — a rejection, not `unavailable`. In practice the seat is closed first with `ClosingReason::PersonRetired`; the rejection
   answers any intent already in flight and any non-seated controller.
 - **J-3 The body.** `presence` removes the retired Person from every Place. Remains as a perceivable thing are a later
   deathcare pack's own entity (FR-1).
