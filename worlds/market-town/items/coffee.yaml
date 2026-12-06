@@ -1,5 +1,10 @@
-# A cup of coffee from the café's counter.
+# A cup of black coffee from the café's counter.
 tags: [drink, hot]
-item: { category: drink, name: Coffee }
-# What eating one does to hunger (`needs` section, ARC-285; step-35 §5.5, pr-s35-nd §2.3).
-needs: { nourishment: { hunger: 0 } }
+item: { category: drink, name: "Coffee (black)" }
+# What eating one whole serving gives (`needs` section in the food-energy model; FE-a §3.2, FE-b design §3).
+# One inventory unit is one whole serving. Sources and status: .structured-coding/plans/mvp0/pr-fe-b-market-town-food-content.md §3.
+# kcal: USDA FDC 171890 brewed coffee 1 kcal/100 g x 355 g = 3.55, declared 0 under the FDA label rule
+# (< 5 kcal -> 0, 21 CFR 101.9(c)(1)) (Q-FEb-2). Price (café): Palomar College Comet Café Starbucks licensed
+# menu board (San Marcos, San Diego County), "Freshly Brewed Coffee" Tall $3.50 (template 1/25; read
+# 2026-11-27 and 2026-11-28, sha256 6614c03a...f5486a). Status: Sourced - San Diego County, licensed menu.
+needs: { nourishment: { energy_kcal: 0, serving: { label: "1 Tall black brewed coffee", quantity: { unit: ml, amount: 355 } } } }

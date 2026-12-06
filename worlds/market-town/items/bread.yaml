@@ -1,5 +1,9 @@
-# A loaf of bread.
+# A loaf of bread: the whole 20 oz loaf is one serving, eaten at once (a game simplification, Q-FEb-3).
 tags: [food, bakery]
 item: { category: food, name: Bread }
-# What eating one does to hunger (`needs` section, ARC-285; step-35 §5.5, pr-s35-nd §2.3).
-needs: { nourishment: { hunger: 500 } }
+# What eating one whole serving gives (`needs` section in the food-energy model; FE-a §3.2, FE-b design §3).
+# One inventory unit is one whole serving. Sources and status: .structured-coding/plans/mvp0/pr-fe-b-market-town-food-content.md §3.
+# kcal: USDA FDC 174924 "Bread, white, commercially prepared" 266 kcal/100 g x 567 g = 1508.
+# Price (store): BLS Average Retail Food Prices, West region, Oct 2026, white pan bread $2.135/lb x 1.25 lb
+# = $2.669 -> 267 (read 2026-11-27 and 2026-11-28). Status: Sourced - BLS West regional average.
+needs: { nourishment: { energy_kcal: 1508, serving: { label: "1 white sliced loaf (20 oz)", quantity: { unit: g, amount: 567 } } } }

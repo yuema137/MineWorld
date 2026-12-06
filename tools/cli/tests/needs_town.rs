@@ -25,11 +25,14 @@
 //! growth bound (≤ 0.28 MiB per simulated day from day 30 to day 300, Market Town; 0.25 until the
 //! operator's 2026-10-26 ruling, `ARC-89`); AC-S35-2 (a) is the milestone's `scripts/baselines.txt` comparison for Social Café, Lakeside and Bodies Yard.
 //!
-//! Hunger is replayed from the facts with the step's rates (both worlds run them: Market Town states
-//! them in `configure/needs.yaml`, Commute Town leaves them unsaid): 120 an hour awake, 30 asleep, clamped
-//! to 0 … 1 000, lowered at each nourishing `items-consumed` by the kind's `nourishment-assigned` value.
+//! Hunger is replayed from the facts in the model each world configures (`ARC-370`): Commute Town is
+//! unitless at the step's rates (120 an hour awake, 30 asleep, clamped to 0 … 1 000, lowered at each
+//! nourishing `items-consumed` by the kind's `nourishment-assigned` value); Market Town is food-energy
+//! since FE-b (a kcal reserve draining its daily use, refilled by each kind's kcal; famished = hunger ≥
+//! 900, a reserve at or below a tenth of the daily use — `Model` below).
 //! Facts are read as JSON by their slugs, so this test links neither the needs nor a market crate.
 
+mod energy;
 mod headless;
 mod social;
 mod variants;
@@ -46,6 +49,7 @@ use mineworld_contracts::EventEnvelope;
 use mineworld_test_support::process;
 use serde_json::Value;
 
+use energy::{DAY, HOUR, Hunger, Model};
 use headless::{BINARY, Tables, fresh, mineworld};
 
 const MARKET: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../worlds/market-town");
@@ -53,15 +57,6 @@ const COMMUTE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/worlds/commute
 /// Each world and its seated people (Market Town's Otto has needs and no seat).
 const WORLDS: [(&str, usize); 2] = [(MARKET, 11), (COMMUTE, 4)];
 
-const DAY: i64 = 86_400;
-const HOUR: i64 = 3_600;
-/// The step's rates (step-35 §5.5), per hour.
-const HUNGER_AWAKE: i64 = 120;
-const HUNGER_ASLEEP: i64 = 30;
-const FAMISHED: i64 = 900;
-/// The rule controller's eat band line (`NeedsPolicy::eat_from`, SD-Nc-5): an eat at or above it is a
-/// hungry one (Q-FEd-8's report; a reserve at or below 800 kcal at 2 000 a day).
-const EAT_FROM: i64 = 600;
 /// The ATUS table the oracle reads; the test does not depend on the model crate for it.
 const ATUS: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -165,26 +160,48 @@ fn measure(run: &Run) -> Measured {
     let mut nourishment: BTreeMap<u64, i64> = BTreeMap::new();
     let mut hunger: BTreeMap<u64, Hunger> = BTreeMap::new();
     let mut since: BTreeMap<u64, i64> = BTreeMap::new();
+    let mut model = Model::Unitless;
     for fact in &run.facts {
         let at = fact.at().seconds();
         let value = payload(fact);
         let person = || id_of(&value["person"]);
         match fact.event_type().as_str() {
+            "needs-interactions-configured" => {
+                // The base entry's model (`ARC-370`): Market Town is food-energy since FE-b, Commute
+                // Town stays unitless.
+                let base = &value["base"]["parameters"];
+                if base["hunger_model"].as_str() == Some("food-energy") {
+                    model = Model::FoodEnergy {
+                        daily_kcal: base["energy_kcal_per_day"]
+                            .as_i64()
+                            .expect("a food-energy world states its daily use"),
+                    };
+                }
+            }
             "needs-assigned" => {
                 let person = person().expect("needs-assigned names a person");
-                // Schema 2 (`ARC-370`): `{ hunger: { unitless: { hunger } }, tiredness }` in these
-                // unitless worlds; schema 1's `levels.hunger` is still read.
-                let level = value["hunger"]["unitless"]["hunger"]
-                    .as_i64()
-                    .or_else(|| value["levels"]["hunger"].as_i64())
-                    .expect("needs-assigned states a unitless hunger");
+                // Schema 2 (`ARC-370`): `{ hunger: { unitless: { hunger } } }` or
+                // `{ hunger: { food-energy: { initial_kcal } } }`; schema 1's `levels.hunger` is still read.
+                let level = match model {
+                    Model::Unitless => value["hunger"]["unitless"]["hunger"]
+                        .as_i64()
+                        .or_else(|| value["levels"]["hunger"].as_i64())
+                        .expect("needs-assigned states a unitless hunger"),
+                    Model::FoodEnergy { daily_kcal } => {
+                        daily_kcal
+                            - value["hunger"]["food-energy"]["initial_kcal"]
+                                .as_i64()
+                                .expect("needs-assigned states an initial reserve")
+                    }
+                };
                 measured.with_needs.insert(person);
-                hunger.insert(person, Hunger::new(at, level));
+                hunger.insert(person, Hunger::new(model, at, level));
             }
             "nourishment-assigned" => {
                 let item = id_of(&value["item"]).expect("an item");
                 let amount = value["nourishment"]["unitless"]["hunger"]
                     .as_i64()
+                    .or_else(|| value["nourishment"]["food-energy"]["energy_kcal"].as_i64())
                     .or_else(|| value["hunger"].as_i64());
                 nourishment.insert(item, amount.unwrap_or(0));
             }
@@ -217,8 +234,8 @@ fn measure(run: &Run) -> Measured {
                     }
                 }
             }
-            // Q-FEd-8 (`ARC-375`): each nourishing portion eaten is one eat; it lowers hunger by portion
-            // j = of − left of the kind's amount K, ⌊K·j/of⌋ − ⌊K·(j−1)/of⌋.
+            // Q-FEd-8 (`ARC-375`): each nourishing portion eaten is one eat; it lowers hunger (or adds
+            // kcal) by portion j = of − left of the kind's amount K, ⌊K·j/of⌋ − ⌊K·(j−1)/of⌋.
             "portion-used" => {
                 let holder = id_of(&value["holder"]).expect("a holder");
                 let item = id_of(&value["item"]).expect("an item");
@@ -245,77 +262,36 @@ fn measure(run: &Run) -> Measured {
     measured
 }
 
-/// Hunger replayed from the facts, in 1/3 600 of a point so an hour's rise is exact.
-struct Hunger {
-    level: i64,
-    at: i64,
-    asleep: bool,
-    famished_from: Option<i64>,
-    longest: i64,
-}
-
-impl Hunger {
-    const SCALE: i64 = HOUR;
-
-    fn new(at: i64, level: i64) -> Self {
-        let mut hunger = Self {
-            level: level * Self::SCALE,
-            at,
-            asleep: false,
-            famished_from: None,
-            longest: 0,
-        };
-        if level >= FAMISHED {
-            hunger.famished_from = Some(at);
-        }
-        hunger
-    }
-
-    fn rate(&self) -> i64 {
-        if self.asleep {
-            HUNGER_ASLEEP
-        } else {
-            HUNGER_AWAKE
-        }
-    }
-
-    /// Rises to `to`, noting the instant it crosses into famished.
-    fn advance(&mut self, to: i64) {
-        let rate = self.rate();
-        let threshold = FAMISHED * Self::SCALE;
-        let next = (self.level + rate * (to - self.at)).min(1_000 * Self::SCALE);
-        if self.famished_from.is_none() && next >= threshold {
-            let crossing = self.at + (threshold - self.level).max(0) / rate;
-            self.famished_from = Some(crossing);
-        }
-        self.level = next;
-        self.at = to;
-    }
-
-    fn turn(&mut self, at: i64, asleep: bool) {
-        self.advance(at);
-        self.asleep = asleep;
-    }
-
-    /// Whether the replayed hunger at `at` is at or above the rule controller's eat line.
-    fn hungry(&mut self, at: i64) -> bool {
-        self.advance(at);
-        self.level >= EAT_FROM * Self::SCALE
-    }
-
-    fn eat(&mut self, at: i64, fed: i64) {
-        self.advance(at);
-        self.level = (self.level - fed * Self::SCALE).max(0);
-        if self.level < FAMISHED * Self::SCALE {
-            self.close(at);
-        }
-    }
-
-    fn close(&mut self, at: i64) {
-        if let Some(from) = self.famished_from.take() {
-            self.longest = self.longest.max(at - from);
-        }
-    }
+/// The kcal replay against literal FE-a §3.1 arithmetic (2 000 kcal a day; 83⅓ kcal an hour, asleep
+/// too): 1 500 kcal at 07:00 → 750 at 16:00 (9 h × 83⅓) → 1 270 after a 520 kcal sandwich → famished
+/// (≤ 200 kcal) 1 070 kcal later, 12 h 50 m 24 s on, and out of it an hour later at a 1 508 kcal
+/// loaf; a second loaf fills it to the cap.
+#[test]
+fn the_kcal_replay_follows_the_frozen_arithmetic() {
+    let model = Model::FoodEnergy { daily_kcal: 2_000 };
+    let mut reserve = Hunger::new(model, 7 * HOUR, 500);
+    assert_eq!(reserve.available_kcal(), 1_500);
+    reserve.turn(10 * HOUR, true);
+    reserve.turn(12 * HOUR, false);
+    reserve.advance(16 * HOUR);
+    assert_eq!(reserve.available_kcal(), 750, "the same rate asleep");
+    reserve.eat(16 * HOUR, 520);
+    assert_eq!(reserve.available_kcal(), 1_270);
+    let famished = 16 * HOUR + 46_224;
+    reserve.advance(famished - 1);
+    assert_eq!(reserve.famished_from, None, "a second before: not famished");
+    reserve.advance(famished + 3_600);
+    assert_eq!(reserve.famished_from, Some(famished));
+    reserve.eat(famished + 3_600, 1_508);
+    assert_eq!(reserve.longest, 3_600);
+    assert_eq!(reserve.available_kcal(), 1_624, "116⅔ + 1 508, floored");
+    reserve.eat(famished + 3_600, 1_508);
+    assert_eq!(reserve.available_kcal(), 2_000, "capped at the daily use");
+    // The unitless model is unchanged: 120 an hour awake, 30 asleep.
+    let mut level = Hunger::new(Model::Unitless, 0, 510);
+    level.turn(HOUR, true);
+    level.advance(3 * HOUR);
+    assert_eq!(level.level, (510 + 120 + 60) * HOUR);
 }
 
 fn asleep_at(sleeps: &[(i64, i64)], at: i64) -> bool {
