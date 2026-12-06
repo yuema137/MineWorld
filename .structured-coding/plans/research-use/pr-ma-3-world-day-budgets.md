@@ -568,6 +568,11 @@ change together).
   seat consults without the instant — CAUGHT (1 failed); M7 the world-day refusal ignored — CAUGHT (8 failed).
   After the D-MA3a-2 revision (test_world_day_budget.py, 12 tests): M8 the old ledger deleted instead of renamed —
   CAUGHT (2 failed); M9 an earlier `.schema1` overwritten — CAUGHT (1 failed); M10 no report line — CAUGHT (2 failed).
+  Coordinator's mutation on ce1552ee, `WORLD_DAY_S = 86400 * 2`, was caught by the token-reservation test alone, so the
+  day boundary was weakly pinned. Added `test_the_world_day_boundary_is_at_86_400_world_seconds_for_both_ceilings`,
+  parametrized over `calls_per_world_day = 1` and `tokens_per_world_day = 100`: world seconds 86 399 and 86 400 are
+  both allowed and charged to days 0 and 1, and 86 401 is refused on day 1. Under the mutant, both parameters fail and so
+  does the reservation test: 3 failed, 11 passed. Unmutated: 14 passed.
 - [x] LLM logic review (implementer's own pass; the red team reviews the PR): order matches §3 (wall pre-check
   first, then world day, then the timeout); unset ceilings return before any ledger read; the day is computed only
   from the caller's `world_at`; every charge path (completed, failed, timeout, cancellation) carries the day; every

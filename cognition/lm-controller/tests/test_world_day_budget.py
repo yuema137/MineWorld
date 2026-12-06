@@ -13,6 +13,7 @@ import sqlite3
 from pathlib import Path
 from typing import assert_never
 
+import pytest
 from memory_fixtures import alice_identity
 from mineworld_sdk.wire.ids import EntityKey, WorldInstanceId
 from retention_driver import built
@@ -508,3 +509,39 @@ def test_an_assisted_pass_charges_its_world_day_and_is_capped_by_it(tmp_path: Pa
     assert max(per_day(free).values()) > 1  # without the ceiling some pass asks more than once
     assert set(per_day(capped).values()) == {1}
     assert len(per_day(capped)) >= 2
+
+
+@pytest.mark.parametrize(
+    ("limit", "ceiling"), [("calls_per_world_day", 1), ("tokens_per_world_day", 100)]
+)
+def test_the_world_day_boundary_is_at_86_400_world_seconds_for_both_ceilings(
+    limit: str, ceiling: int
+) -> None:
+    # Coordinator's mutation on #691 (`WORLD_DAY_S = 86400 * 2`): the day boundary itself is pinned. World second
+    # 86 399 is the last of day 0 and 86 400 the first of day 1, so with a ceiling of 1 (one call, or room for one
+    # call's tokens) both are allowed, each charged to its own day, and a third at 86 401 is refused on day 1.
+    def outcomes(**ceiling: int) -> tuple[list[str], MemoryLedger]:
+        ledger = MemoryLedger()
+        backend = ScriptedBackend(
+            lambda call: completion(call.messages[0].text, input_tokens=40, output_tokens=40)
+        )
+        gateway = _gateway(backend, ledger, FakeClock(), _policy(**ceiling))
+
+        async def session() -> list[str]:
+            return [
+                _describe(
+                    await gateway.complete(
+                        ALICE, request(f"t{at}"), world_at=at, world_instance=WORLD
+                    )
+                )
+                for at in (86_399, 86_400, 86_401)
+            ]
+
+        return run(session()), ledger
+
+    # `request` reserves its estimated input (a few tokens) plus 64 output tokens, and each answer is charged 80:
+    # a ceiling of 100 tokens admits a day's first call and refuses its second.
+    described, ledger = outcomes(**{limit: ceiling})
+    assert described == ["completed:t86399", "completed:t86400", f"refused:{limit}"]
+    assert ledger.world_day(ALICE, WorldDay(WORLD, 0)).calls == 1
+    assert ledger.world_day(ALICE, WorldDay(WORLD, 1)).calls == 1
