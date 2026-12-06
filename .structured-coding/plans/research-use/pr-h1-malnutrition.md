@@ -46,6 +46,19 @@ commute-town fingerprints):**
   same drift; unchanged. Both fixtures' bytes stay untouched and both refusals keep passing (AC-H1a-2).
 - Saves made by the current build (needs 3) of any needs world are refused the same way after H-1a (CHANGELOG).
 
+**Consequence for players and researchers (stated plainly):** saves made by the current build of any world that
+enables `needs` — Market Town — stop loading at H-1a, with no migration; such a save plays only in the build that made it.
+
+**Parent:** [`health-affect.md`](health-affect.md) r3, stage H-1 (§9).
+**Reviews:** `_reviews/688-20261206.md` (r1 → r2 of the parent); `_reviews/688-20261206-b.md` ("H-1 freezable after
+C1–C3"). r2 of this document: C1 no SDK marker — ordinary parameters, needs version bump, one re-record; C2 no
+registration-order coupling — the eat reaction reschedules the watch to `now`; C3 per-person `core.mass`/`core.stature`
+read through ARC-120's view rule; BMI in per-mille, rounding stated, "one fact per grade crossed", ARC id at commit.
+**Audit base:** `origin/main @ b2d2323f1`. Branch `docs/plan-health-mood` (design); implementation gets its own branch
+and worktree under `/Users/yuema137/mineworld-worktrees/`.
+**Binding:** `CLAUDE.md` §4; INV-7, INV-11, INV-13, INV-15; `ARC-28`, `ARC-63`, `ARC-86`, `ARC-88`, `ARC-120`,
+`ARC-284`, `ARC-370`, `ARC-375`; `health-affect.md` §§1.3, 2.1, 2.2, 2.4.
+
 ## 0. Goal, non-goals
 
 **Goal.** In a world that opts in, a person whose food-energy reserve stays empty accrues an **overrun** (kcal owed),
