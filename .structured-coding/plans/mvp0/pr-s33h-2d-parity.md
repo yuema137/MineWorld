@@ -499,6 +499,33 @@ a per-world `(pack, seat, roots)` table is the fix when a third world needs a br
   at 291 then calls `queue_free` on it) is filed as issue #719, with two null guards and a Godot test as the fix.
 - This PR changes `fast`, so it needs one full CI run on its final head.
 
+**Full CI run on `1e5b327a` (run 47678535549) red, 2026-12-06: two Lakeside summary fixtures.**
+
+- Failing tests (Linux, macOS, Windows and the removability shards, nothing else):
+  - `posture_life::a_world_without_posture_decides_as_before` ("AC-d-6: no-posture lakeside moved against its
+    base record").
+  - `lakeside_bodies::without_bodies_only_the_doorways_moved`.
+- Cause: the zh_Hans forms move the genesis `place-named` payload, so the run summary's `history` fingerprint line
+  moves, exactly as `summary-*` and `sealed-300s` moved in `baselines.txt`. I re-recorded the baselines but ran
+  only `shown_parity` and `client_2d_many` locally.
+- Diff against each fixture: the only moved line is `history … fingerprint …`.
+  - Lakeside 3 days no-posture: 8 670 facts, `0da2d26212331058` → `46e2aa8427ea9f7e`.
+  - Doorways-only 30 days: 72 996 facts, `5b0088ce1a6f8888` → `40824c96d905aea6`.
+  - No day, facts, consult, request or activity line moved; the fact counts are equal.
+- Re-recorded as each source prescribes:
+  - `posture_life/`: by the test's writer (`MINEWORLD_WRITE_NO_POSTURE=1`). Market Town and Social Café came out
+    byte-identical. `SOURCE.md` gains a dated S33-h entry, keeping AD-b's and the earlier ones.
+  - `lakeside/doorways-only-30d-seed7.txt`: from the test's own output, with a dated `# reason` line; the earlier
+    reason lines are kept.
+- Other pins: a search of every tracked fixture and test for the two old fingerprints and for Lakeside summary text
+  finds no other. `cargo test -p mineworld-cli --test posture_life --test lakeside_bodies`: 4 + 7 passed.
+- The `python (windows-2025, 1/3)` failure in the same run is `clients/agent/tests/test_play_mcp.py::
+  test_the_play_test_over_stdio`, Alice in Social Café: `say` answered `refused not_offered`. That is a timing race in
+  the agent play test, not Lakeside and not this PR.
+- **Lesson:** a change to a world's genesis facts must run every test that pins that world's summary
+  (`posture_life`, `lakeside_bodies`, and any fixture carrying a `history … fingerprint` line), not only the
+  `baselines.txt` record. Grep the fixtures for the world's old fingerprint before pushing.
+
 **Design review (2026-10-18).** One independent Opus reviewer, verdict REQUEST CHANGES, no blockers; the price
 arithmetic confirmed. Applied before the PR opened: M-h-1 names the 3D depiction, not the stub.
 
