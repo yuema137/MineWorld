@@ -593,3 +593,36 @@ against the three-margin `2·lead(here→to) + lead_here`:
 - **Review:** `options.rs` 590 → 687 lines (over the 500 review trigger before N-i). `commute.rs` 404 → 458.
   `paced.rs` +20. The test files `fetch_tests.rs` (802) and `needs_tests.rs` (829) pass 800: the growth is N-i's
   scenario tests; no split is proposed in this PR. No new dependency, no contract or kernel change.
+
+### C4 review fixes — red team `_reviews/729-20261206.md` (R1, R2, S1)
+
+- [x] **S1 (made required by the coordinator).**
+  - `commute::agenda_walk` is now the one place that decides where an agenda walk goes, shared by `rule`'s agenda
+    band and `motivated`'s `Agenda` choice.
+  - Where `needs` is disclosed:
+    - an unreached obligation in force wins first;
+    - then a punctual next part elsewhere that the walk would make me late for;
+    - otherwise the agenda's place.
+  - Without `needs` the walk is unchanged (I-Nc-1).
+  - This implements §2.1 rule 1's intent ("an obligation keeps priority"); the frozen wording is unchanged.
+  - The duplicated branch in `paced.rs` and `options.rs` is gone.
+- [x] **New tests:**
+
+  | Finding | Test |
+  | --- | --- |
+  | R1 | `needs_tests::an_errand_that_no_longer_fits_gives_the_agenda_back` |
+  | R2 | `fetch_tests::a_night_shift_across_midnight_is_in_force_and_its_start_is_fitted` (22:00–06:00: in force at 23:00 and 02:00, off at 07:00, no room at 21:30) |
+  | S1 | `commute_tests::an_unreached_obligation_in_force_outranks_a_later_part` (`rule`) and `needs_tests::an_unreached_obligation_in_force_outranks_a_later_part` (`motivated`) |
+
+- [x] **Mutants killed:**
+
+  | Mutant | Killed by |
+  | --- | --- |
+  | o.M2 (`needs_first` reset made a no-op) | R1's test |
+  | c.M4 (`\|\|` → `&&` across midnight) | R2's test |
+  | the obligation branch removed from `agenda_walk` | both S1 tests |
+
+- [x] **Checks:** rule-controller 111 and motivated 68 tests pass; clippy `-D warnings` is clean on both crates.
+  `options.rs` 687 → 681 lines, so the `context.rs` split stays a follow-up.
+- [ ] **AC-Ni-6:** re-measured on the merged tree once #733 merges. Then main is merged in (never rebased), and AC-Ni-6
+  is run for seeds 1, 7 and 42.

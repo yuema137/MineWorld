@@ -550,23 +550,17 @@ pub fn request(
     match choice {
         Choice::Agenda => {
             let agenda = context.agenda.as_ref()?;
-            let to = match (commute::pending(observation), context.host) {
-                // Only where `needs` is disclosed (I-Nc-1, AC-Ni-4).
-                (Some(next), Some((pace, stride)))
-                    if context.felt.is_some()
-                        && next.place != agenda.place()
-                        && !commute::errand_fits(
-                            observation,
-                            &context.settings.commute,
-                            pace,
-                            stride,
-                            agenda.place(),
-                        ) =>
-                {
-                    next.place
-                }
-                _ => agenda.place(),
-            };
+            // S35 N-i §2.1 rule 1: an unreached obligation in force, or a punctual part the walk would make me
+            // late for, comes first — only where `needs` is disclosed (`commute::agenda_walk`).
+            let to = context.host.map_or(agenda.place(), |(pace, stride)| {
+                commute::agenda_walk(
+                    observation,
+                    &context.settings.commute,
+                    pace,
+                    stride,
+                    agenda.place(),
+                )
+            });
             act::head_for(observation, to)?.request()
         }
         Choice::Stay => None,

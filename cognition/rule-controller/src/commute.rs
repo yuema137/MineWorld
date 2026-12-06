@@ -304,6 +304,40 @@ pub fn errand_fits(
     back_by <= next.from.seconds()
 }
 
+/// Where a walk to my agenda's `place` should go instead (S35 N-i §2.1 rule 1), where `needs` is
+/// disclosed — a world without needs walks to `place` as before (I-Nc-1):
+///
+/// ```text
+/// an obligation in force I have not reached        → its place (it wins over any later part; S1)
+/// a punctual next part elsewhere that a walk to
+///   `place` would make me late for                 → that part's place
+/// otherwise                                        → `place`
+/// ```
+///
+/// Shared by `rule`'s agenda band and `motivated`'s `Agenda` choice.
+pub fn agenda_walk(
+    observation: &Observation<Value>,
+    commute: &Commute,
+    pace: SimDuration,
+    stride: SimDuration,
+    place: PlaceId,
+) -> PlaceId {
+    if crate::needs::own(observation).is_none() {
+        return place;
+    }
+    if let Some((obliged, false)) = obligation_in_force(observation) {
+        return obliged;
+    }
+    match pending(observation) {
+        Some(next)
+            if next.place != place && !errand_fits(observation, commute, pace, stride, place) =>
+        {
+            next.place
+        }
+        _ => place,
+    }
+}
+
 /// [`holds`]' window, in world seconds: the round trip to the part in force, at most the cap.
 fn hold_window(
     observation: &Observation<Value>,

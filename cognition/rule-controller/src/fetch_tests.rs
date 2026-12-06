@@ -800,3 +800,38 @@ fn the_errand_fit_counts_the_round_trip_once_and_the_commute_lead() {
     assert!(fits(edge), "at the edge the errand fits");
     assert!(!fits(edge + 1), "a second later it would make me late");
 }
+
+/// S35 N-i §2.1 rule 1 across midnight (red team R2): a 22:00 – 06:00 shift at the store is in force at 23:00
+/// and at 02:00 — late and not there, a hungry person walks to no shop — and not at 07:00, when the errand
+/// fits again; at 21:30 the round trip no longer fits before the 22:00 start.
+#[test]
+fn a_night_shift_across_midnight_is_in_force_and_its_start_is_fitted() {
+    let policy = NeedsPolicy::default();
+    let (pace, stride) = (
+        SimDuration::from_seconds(900),
+        SimDuration::from_seconds(30),
+    );
+    let at = |now: i64| {
+        let scene = Scene {
+            job: Some((STORE, "22:00", "06:00")),
+            now,
+            ..far_shops()
+        };
+        let observation = scene.build();
+        policy
+            .fetch_within(&observation, false, |to| {
+                errand_fits(&observation, &Commute::default(), pace, stride, to)
+            })
+            .flatten()
+    };
+    let day = 86_400;
+    assert_eq!(at(day + 23 * 3_600), None, "23:00: in force, not there");
+    assert_eq!(at(2 * day + 2 * 3_600), None, "02:00: still in force");
+    let morning = at(2 * day + 7 * 3_600).expect("07:00: off shift, the errand walks");
+    assert_eq!(what(&morning), ("walk-to".to_owned(), walked(DELI)));
+    assert_eq!(
+        at(2 * day + 21 * 3_600 + 1_800),
+        None,
+        "21:30: no room before 22:00"
+    );
+}

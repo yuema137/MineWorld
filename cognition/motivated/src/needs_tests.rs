@@ -472,6 +472,8 @@ struct Errand {
     agenda: Option<u64>,
     /// Whether food for me is sold where I stand.
     sells: bool,
+    /// A punctual next part of my day at this place, an hour from now (with `agenda`).
+    next: Option<u64>,
 }
 
 impl Errand {
@@ -485,6 +487,7 @@ impl Errand {
             job: None,
             agenda: None,
             sells: false,
+            next: None,
         }
     }
 
@@ -539,7 +542,14 @@ impl Errand {
                 WorldTime::from_seconds(self.at + 3_600),
                 mineworld_contracts::ProcessId::from_raw(1),
             );
-            let disclosed = mineworld_schedule::DisclosedAgenda { agenda, next: None };
+            // A punctual next part at `next`, beginning when the part in force ends (one hour on).
+            let next = self.next.map(|to| mineworld_schedule::NextPart {
+                place: place(to),
+                label: mineworld_schedule::AgendaLabel::new("meet").expect("a label"),
+                from: WorldTime::from_seconds(self.at + 3_600),
+                punctual: true,
+            });
+            let disclosed = mineworld_schedule::DisclosedAgenda { agenda, next };
             mine.push(ComponentRecord::new::<mineworld_schedule::Agenda>(
                 id(ME),
                 serde_json::to_value(&disclosed).expect("serializes"),
@@ -825,5 +835,63 @@ fn the_agenda_walk_yields_to_a_shift_it_would_make_late_only_where_needs_are_dis
         heading(false),
         json!(STREET.to_string()),
         "as before without needs"
+    );
+}
+
+/// S35 N-i §2.1 rule 4 (red team R1): an errand that no longer fits before an obligation, with no food here,
+/// gives the agenda back — at 12:00, a shift at 15:00 (no way to work disclosed: a two-hour lead) leaves no
+/// room for the café 40 m and two doorways away and back, but does for the agenda's street; so `Agenda` is
+/// offered, no errand, and the agenda walk goes to the street.
+#[test]
+fn an_errand_that_no_longer_fits_gives_the_agenda_back() {
+    let settings = Settings::defaults();
+    let observation = Errand {
+        agenda: Some(STREET),
+        job: Some("15:00"),
+        ..Errand::hungry(12 * 3_600, 900)
+    }
+    .build();
+    let mut context = crate::options::Context::new(&observation, &settings).expect("me");
+    assert!(
+        context.needs_first,
+        "unhosted, the errand stands and the need comes first"
+    );
+    context.hosted(&settings.commute, PACE, STRIDE);
+    assert_eq!(context.errand, None, "the errand no longer fits");
+    assert!(!context.needs_first, "rule 4: the agenda is back");
+    let choices = crate::options::choices(&context);
+    assert!(choices.contains(&Choice::Agenda), "{choices:?}");
+    let request =
+        crate::options::request(&Choice::Agenda, &context, "hi", "chat", (0, 0)).expect("a walk");
+    let payload: Value =
+        serde_json::from_slice(request.payload().payload()).expect("a JSON payload");
+    assert_eq!(
+        payload["to"]["place"]["place"]["entity"],
+        json!(STREET.to_string())
+    );
+}
+
+/// S35 N-i §2.1 rule 1 (red team S1), `motivated`: late for a shift in force that I have not reached, with a
+/// later punctual part elsewhere pending, the agenda walk goes to the shift — an unreached obligation in
+/// force outranks a later part.
+#[test]
+fn an_unreached_obligation_in_force_outranks_a_later_part() {
+    let settings = Settings::defaults();
+    let observation = Errand {
+        agenda: Some(STREET),
+        next: Some(SHOP),
+        job: Some("11:00"),
+        ..Errand::hungry(12 * 3_600, 100)
+    }
+    .build();
+    let mut context = crate::options::Context::new(&observation, &settings).expect("me");
+    context.hosted(&settings.commute, PACE, STRIDE);
+    let request =
+        crate::options::request(&Choice::Agenda, &context, "hi", "chat", (0, 0)).expect("a walk");
+    let payload: Value =
+        serde_json::from_slice(request.payload().payload()).expect("a JSON payload");
+    assert_eq!(
+        payload["to"]["place"]["place"]["entity"],
+        json!(WORK.to_string())
     );
 }
