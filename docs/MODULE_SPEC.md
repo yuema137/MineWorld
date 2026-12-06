@@ -2063,6 +2063,16 @@ declarations into [`docs/reference/interaction-list.md`](reference/interaction-l
 | **reference list** | A section compiled into a pack: always `default` (today's behaviour), and any named list the pack ships. |
 | **region** | A place whose section entries override the world's for that place. |
 
+**The list and rules-in-use** (`ARC-379`). The list is the operational part of an Institution's rules-in-use
+([`CORE_CONCEPTS.md`](CORE_CONCEPTS.md) §9.3) for the installed actions:
+- A **role** here is a position in one interaction. It is not an **Office**, which is a slot a Person holds in an
+  Institution.
+- An entity class is a tag, fixed during play. Holding an Office is a Relation that may change.
+- A **rule** here is a permission (`permit` or `forbid`). An obligation is a **Commitment** (CORE_CONCEPTS §9.2),
+  never a rule.
+- A list's conditions are places and regions only. An entry that applies while a **Provision** is in force is not
+  part of this grammar until a decision record adds it.
+
 **Classes** (`ARC-64`). `configure/classes.yaml`, listed as `classes` in `configure:`:
 
 ```yaml
