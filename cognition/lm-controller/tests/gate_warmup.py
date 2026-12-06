@@ -26,9 +26,10 @@ from mineworld_cognition.controller.persona import Persona
 from mineworld_cognition.controller.prompt import Trigger, build_request
 from mineworld_cognition.controller.situation import Situation
 from mineworld_cognition.memory.retrieve import MemorySection
+from mineworld_cognition.secrets import resolve_key
 
 
-async def warm(base_url: str, model: str) -> int:
+async def warm(base_url: str, model: str, preset: str | None = None) -> int:
     situation = Situation(
         me="Alice Moreau", place="Café", at=25200, present=(), talk_to=(), offers=()
     )
@@ -44,17 +45,17 @@ async def warm(base_url: str, model: str) -> int:
         (),
         choice_schema(go=False, amount=False),
     )
-    backend = build_backend(
-        BackendConfig.model_validate(
-            {
-                "base_url": base_url,
-                "model": model,
-                "structured_output": "json_schema",
-                "reasoning": "off",
-            }
-        ),
-        None,
+    fields: dict[str, str] = (
+        {"preset": preset, "model": model}
+        if preset is not None
+        else {"base_url": base_url, "model": model}
     )
+    config = BackendConfig.model_validate(
+        {**fields, "structured_output": "json_schema", "reasoning": "off"}
+    )
+    # A hosted preset names its key's variable (`key_env`); the key is read from the environment and never shown.
+    key = resolve_key(config.key_env, None, backend="warm-up") if config.key_env else None
+    backend = build_backend(config, key)
     started = time.monotonic()
     answer = await backend.complete(request)
     await backend.aclose()
@@ -71,11 +72,14 @@ async def warm(base_url: str, model: str) -> int:
         )
         return 1
     print(
-        f"[warm-up] answered in {elapsed:.1f} s ({answer.usage.output_tokens} tokens): {answer.text!r}",
+        f"[warm-up] answered in {elapsed:.1f} s ({answer.usage.input_tokens} input + "
+        f"{answer.usage.output_tokens} output tokens): {answer.text!r}",
         flush=True,
     )
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(asyncio.run(warm(sys.argv[1], sys.argv[2])))
+    raise SystemExit(
+        asyncio.run(warm(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None))
+    )
