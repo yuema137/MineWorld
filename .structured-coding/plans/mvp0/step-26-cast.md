@@ -1482,15 +1482,19 @@ small new PRs, each mergeable on its own.
   recorded as a finding in `neck_reference.json`; re-fitting them is a follow-up batch for the operator to schedule
   (each re-fit also refreshes its 2D walk sheet). The same measurement shows the rest fixer re-rests both shoulders
   16-23 deg on most bodies (the shoulder lane's cause of the seated shrug).
-- **F-S26-14** (2026-12-01, the neck lane; follow-up candidate, not started) **Standing neck links outside ANSUR II
-  D20 whose bind link is already out of band; cause not established.** After the neck fix, some bodies' standing neck
-  link (CC-13a, PIPELINE.md §15.3) stays outside the band because the bind link, measured on the authored body by the
-  same estimator, is already out of it (`neck_reference.json` findings: their names and readings). Eight of the eleven
-  men sit above +2 SD, which looks as much like a bias of the estimator (the cervicale carried from the shoulder picks
-  by ANSUR's mean offset) as like the assets (red-team review of #662, 2026-12-01). Next: validate the estimator on two
-  or three bodies against the mesh's own C7 and tragion vertices, scale the acromion rise by stature if that holds up,
-  and run check_cast in one CI job with Git LFS so the real-bytes re-read runs in CI. Only if the assets are shown to
-  be the cause is regenerating or re-fitting them an operator decision (it may need paid generation, US$100 cap).
+- **F-S26-14** (2026-12-01, the neck lane; validated 2026-12-05; **ruled 2026-12-05**) **The neck estimator's
+  cervicale anchor reads men's necks long.** Eight bodies' standing neck links (the first CC-13a, PIPELINE.md §15.3)
+  sat above ANSUR II D20's +2 SD because their bind link, measured by the same estimator, already did. Four men read
+  on the mesh itself (PIPELINE.md §15.3 Validation: Dev, Felix and Bruno among the eight, Finn as a control) have
+  necks of 75–90 mm, not long: the cervicale carried from the A-posed shoulder picks lands 16–77 mm below the neck's
+  base, the tragion 6–14 mm high. The other five (Bob, Elin, Hugo, Ivan, Otto) were not read and are not attributed.
+  Scaling the rise by stature does not help (it is scaled already). **Operator ruling 2026-12-05 ("同意你的推荐",
+  option 2):** CC-13a gates only the runtime change, the standing link minus the bind link, within 1 SD of D20
+  scaled by stature; the absolute band stays in each neck block as information, estimator-limited, never a gate.
+  Wes Calloway before the neck fix moves +36.9..+41.0 mm against a 13.5 mm bound and fails; every current body
+  passes, the three fitted before the fix (Felix, Greta, Nils) as recorded findings that their re-fit clears. The
+  eight absolute-band findings are removed. CI re-reads CC-13b's tilt on the real LFS bytes of the bodies a change
+  reaches (`scripts/ci_cast_lfs.py`).
 
 ## 15. Records and edits (ids assigned 2026-10-14; all ten used)
 

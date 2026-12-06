@@ -23,3 +23,9 @@ consumption 2, needs 3), so no-posture Market Town's `history` fingerprint line 
 unitless here. Re-written by the test's writer; Lakeside and Social Café unchanged. Independence check repeated on
 this head: with the posture System Pack withheld (confirmed by `validate`'s refusal), the test **PASSES
 byte-for-byte** against the committed files.
+
+**FE-b (#597), 2026-12-01 (`mvp0/pr-fe-b` on FE-d and main `da197e76`, head `2bd31e69`).** FE-b's food content and FE-d's
+portions change what no-posture Market Town does, so its file is re-written by the test's writer as this branch's
+regression baseline; Lakeside and Social Café unchanged. Independence check repeated on this head: with the posture
+System Pack withheld (confirmed by `validate`'s refusal), the test **PASSES byte-for-byte** against the committed
+files.

@@ -14,6 +14,7 @@ To make a world of your own, follow the guide: [`guide/`](guide/README.md).
 | [`reference/`](reference/) | every field a World Pack's files may set — generated from the code, never edited by hand |
 | [`PACKAGE_FORMAT.md`](PACKAGE_FORMAT.md) | how packs are published: `.mwpack`, glTF, extension tiers |
 | [`NETWORKING.md`](NETWORKING.md) | server authority, hosting, transport |
+| [`HEADLESS_INSTALL.md`](HEADLESS_INSTALL.md) | the headless-only install: a sparse clone for simulation work, with no Godot or Git LFS |
 | [`MVP.md`](MVP.md) | what the first milestone must prove |
 | [`MVP_STATUS.md`](MVP_STATUS.md) | what actually runs today, and the current blocker |
 | [`ACCEPTANCE.md`](ACCEPTANCE.md) | what the agent decides, what the operator decides, and the gates between |

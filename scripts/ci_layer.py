@@ -80,6 +80,8 @@ LAYERS: dict[str, list[list[str]]] = {
         # The cast binding's structure (`ARC-92`): the committed file, then the checker's own cases.
         ["python3", "scripts/check_cast.py"],
         ["python3", "scripts/check_cast.py", "--self-test"],
+        # Which cast bodies the LFS re-read of CC-13b pulls (the step itself runs in ci.yml's `fast` job).
+        ["python3", "scripts/ci_cast_lfs.py", "--self-test"],
         # #609: every quit of the 3D client drains pipeline compilation first (SliceQuit); none quits directly.
         ["python3", "scripts/check_quit_paths.py"],
         ["python3", "scripts/check_quit_paths.py", "--self-test"],
@@ -88,7 +90,7 @@ LAYERS: dict[str, list[list[str]]] = {
         ["python3", "scripts/check_pack_size.py", "--self-test"],
         # Optional packs stay optional (X-S30-18, S30-h1 §5.10): no tracked file outside an optional pack
         # and its declared paths names it; the checker's planted cases. Its declared binary checks run in
-        # `core`; the copy without every optional pack, in the nightly.
+        # `python` (the `entities` area); the copy without every optional pack, in the nightly.
         ["python3", "scripts/check_optional_packs.py", "scan"],
         ["python3", "scripts/check_optional_packs.py", "--self-test"],
         ["python3", "scripts/ci_changes.py", "--self-test"],
