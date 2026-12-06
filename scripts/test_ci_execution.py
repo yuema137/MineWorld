@@ -270,6 +270,38 @@ class ExecutionTests(unittest.TestCase):
             ("docs, nothing ran", {**windows, "MODE": "docs", "CODE": "false", "PLATFORMS": "skipped"}, 0),
         ])
 
+    def test_a_platform_specific_python_change_is_judged_on_each_os_by_its_own_gate(self):
+        """#712 review: impact-python ran on ubuntu only, so a Windows-only Python change never ran on Windows.
+        A platform-specific change with a selected area runs impact-python-windows and impact-python-macos, and
+        `test-windows` / `test-macos` each judge their own OS's leg (beside impact-core-native); without a
+        platform-specific change the legs are not selected and not judged. Executes each gate's own script."""
+        text = (ci_layer.ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        selected = ("needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_python != '' &&\n"
+                    "      needs.changes.outputs.impact_platforms == 'true' &&")
+        for gate, leg, runner in (("test-windows", "impact-python-windows", "windows-2025"),
+                                  ("test-macos", "impact-python-macos", "macos-26")):
+            job = text[text.index(f"\n  {leg}:\n") :]
+            job = job[: job.index("\n\n")]
+            self.assertIn(selected, job, leg)
+            self.assertIn(f"runs-on: {runner}", job, leg)
+            self.assertIn('ci_layer.py python --areas "$AREAS"', job, leg)
+            body = self._gate(text, gate)
+            needs = re.search(r"^    needs: \[(.*)\]$", body, re.MULTILINE)
+            self.assertIsNotNone(needs, gate)
+            self.assertIn(leg, {n.strip() for n in needs.group(1).split(",")}, gate)
+            self.assertIn(f"NATIVE_PYTHON: ${{{{ needs.{leg}.result }}}}", body)
+            base = {"CHANGES": "success", "CODE": "true", "MODE": "impact", "WANT": "false", "NATIVE": "skipped",
+                    "WANT_PYTHON": "false", "NATIVE_PYTHON": "skipped", "RESULT": "skipped"}
+            self._run_gate(body, [
+                (f"{gate}: no platform-specific change", base, 0),
+                (f"{gate}: platform Python, its leg green", {**base, "WANT_PYTHON": "true", "NATIVE_PYTHON": "success"}, 0),
+                (f"{gate}: platform Python, its leg red", {**base, "WANT_PYTHON": "true", "NATIVE_PYTHON": "failure"}, 1),
+                (f"{gate}: platform Python, its leg skipped", {**base, "WANT_PYTHON": "true"}, 1),
+                (f"{gate}: platform Rust and Python, Rust red", {**base, "WANT": "true", "NATIVE": "failure",
+                                                               "WANT_PYTHON": "true", "NATIVE_PYTHON": "success"}, 1),
+                (f"{gate}: platform Rust only, green", {**base, "WANT": "true", "NATIVE": "success"}, 0),
+            ])
+
     def test_fast_installs_godot_only_when_the_change_can_reach_the_parse(self):
         """DP-2 (operator, 2026-12-05): `fast`'s Godot action, the GDScript parse and the slice-probe regression run
         only when `changes` says `gdscript`; no other step of `fast` is gated on it. Read as text."""
