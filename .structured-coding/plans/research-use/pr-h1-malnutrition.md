@@ -14,23 +14,37 @@ Decision record: **ARC-382** (next free at this commit; ARC-380 is GOV-a's, ARC-
 implementation merge). Scope, invariants and acceptance are frozen; the execution contract, progress, evidence and
 bounded discoveries stay writable. Implementation starts in a fresh session, H-1a first.
 
-**Opt-in and byte identity (stated at freeze).** Everything here is opt-in per world. A world that enables neither
-`needs` nor `health` is byte-identical in facts, printed summaries, composition digests and saves. H-1a changes `needs`'
-declaration (`NeedsSystem` 4 and its configured fact's schema), so — as GOV-a showed for a pack whose declaration changes
-— it moves the **composition digests, snapshot keys and goldens of every world that enables `needs`**: Market Town,
-`tools/cli/tests/worlds/commute-town`, and the needs test fixtures (`systems/consumption/tests/needs_world/`, `tools/cli`
-needs fixtures; the full list is enumerated at H-1a's C0). Each is re-recorded once, with a reason line ("needs 4: carry
-and overrun parameters; no behaviour change with carry off"). Their facts and printed summaries are otherwise unchanged
-(I-H1-1). H-1b adds a pack no existing world enables and moves no existing world's keys (checked at its C0).
-**Parent:** [`health-affect.md`](health-affect.md) r3, stage H-1 (§9).
-**Reviews:** `_reviews/688-20261206.md` (r1 → r2 of the parent); `_reviews/688-20261206-b.md` ("H-1 freezable after
-C1–C3"). r2 of this document: C1 no SDK marker — ordinary parameters, needs version bump, one re-record; C2 no
-registration-order coupling — the eat reaction reschedules the watch to `now`; C3 per-person `core.mass`/`core.stature`
-read through ARC-120's view rule; BMI in per-mille, rounding stated, "one fact per grade crossed", ARC id at commit.
-**Audit base:** `origin/main @ b2d2323f1`. Branch `docs/plan-health-mood` (design); implementation gets its own branch
-and worktree under `/Users/yuema137/mineworld-worktrees/`.
-**Binding:** `CLAUDE.md` §4; INV-7, INV-11, INV-13, INV-15; `ARC-28`, `ARC-63`, `ARC-86`, `ARC-88`, `ARC-120`,
-`ARC-284`, `ARC-370`, `ARC-375`; `health-affect.md` §§1.3, 2.1, 2.2, 2.4.
+**Opt-in and byte identity (stated at freeze; corrected per review c, a correction to evidence and re-record scope,
+not to frozen scope).** Everything here is opt-in per world. A world that enables neither `needs` nor `health` is
+byte-identical in facts, printed summaries, composition digests and saves. H-1a changes `needs`' declaration
+(`NeedsSystem` 4) and the schema of its configured fact, so in **every world that enables `needs`** the genesis
+`needs-interactions-configured` fact changes, and with it the composition digest, every later event's position-dependent
+digest (facts, journal, sealed blocks) and the printed summary's `history … fingerprint` line. **With `carry` off, nothing
+else moves:** no day, consult, request, activity or count line of any printed summary. That is an acceptance check of C1
+(AC-H1a-1): the re-record's diff is shown and contains only the configured fact's bytes, digests and `history` lines.
+
+**What re-records (named now, from a grep of `tools/cli/tests/fixtures/` and the tests for pinned Market Town or
+commute-town fingerprints):**
+
+| Artifact | Why it moves | Action |
+| --- | --- | --- |
+| `scripts/baselines.txt` `[world market-town]`: `summary-300`, `summary-1000`, `summary-300s`, `facts-300s`, `journal-300s`, `sealed-300s` | configured fact and `history` line | re-record once, one `reason` line ("needs 4 …") |
+| `tools/cli/tests/fixtures/posture_life/market-town-seed-7-3-days.txt` | pins `history … fingerprint` (line 89) | re-record that line only; diff shown; `SOURCE.md` updated |
+| `tools/cli/tests/fixtures/pre-n2-market-town/run-seed-7-days-2.txt` | its SOURCE.md removes the `history` line, so it is expected **not** to move | verify unchanged; re-record only if it moves, with the diff explained |
+| `tools/cli/tests/worlds/commute-town` (enables `needs`) and tests that pin its output | configured fact | re-record whatever pins it (none pinned by hash found; its tests compare runs) |
+| `systems/consumption/tests/needs_world/` (built in code, `mod.rs`) | version labels in asserted records, if any | update assertions, no pinned bytes found |
+| `tools/cli/tests/closed_stdout.rs`, `third_party.rs` | compare two runs' fingerprints, not a pinned value | no change expected |
+
+**The two older saves (fixtures that exist to test a refusal; they are never regenerated):**
+- `tools/cli/tests/fixtures/pre-n2-market-town/world.sqlite` (written at `bdb83457`): `sleep_until.rs` asserts it is
+  refused by "the world's configuration differs from the save's", "system 'sleep'", `sleep-interactions-configured`.
+  Under needs 4 the save's `needs` configured fact drifts as it already does today; the first applicable error is
+  unchanged (sleep), so the test and the fixture stay as they are. C1 runs it; if needs were reported first, the
+  assertion — not the fixture — is restated to the first applicable error, with the reason.
+- `tools/cli/tests/fixtures/pre-fe-save/world.sqlite` (written at `d252338e`, needs v1): `food_energy.rs` asserts it is
+  refused by configuration drift on `needs` (`needs-interactions-configured`). Under needs 4 it is still refused by the
+  same drift; unchanged. Both fixtures' bytes stay untouched and both refusals keep passing (AC-H1a-2).
+- Saves made by the current build (needs 3) of any needs world are refused the same way after H-1a (CHANGELOG).
 
 ## 0. Goal, non-goals
 
@@ -175,6 +189,9 @@ reference_stature_mm                 500 … 2 500, 1 750         actor-scoped (
    unchanged (the re-recorded goldens differ only in version labels and the configured fact's two default fields).
 5. **Acceptance.** AC-HA-1 (revised): a world that does not opt in behaves identically — same facts, values and
    observations except version labels — and its genesis bytes and goldens are re-recorded once, with reason lines.
+   AC-H1a-1: the re-record diff touches only the genesis configured fact, digests and `history … fingerprint` lines (no
+   day, consult, request or activity line), shown in the PR. AC-H1a-2: `sleep_until.rs`'s and `food_energy.rs`'s
+   refusals of the two older saves pass with both fixtures byte-untouched.
 6. **Edge cases.** `t < at` → `None` (as today); overrun at the limit → drain stops at the limit (documented); old save
    → explicit version refusal (stop, not fallback).
 7. **Commands.** `cargo test -p mineworld-needs -p mineworld-consumption`; the impact-selected CI set for needs worlds
