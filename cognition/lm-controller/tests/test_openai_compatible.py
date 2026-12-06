@@ -286,3 +286,20 @@ def test_an_unsafe_base_url_is_refused(base_url: str, why: str) -> None:
 def test_base_url_has_no_default() -> None:
     with pytest.raises(ValidationError, match="base_url"):
         BackendConfig.model_validate({"kind": "openai-compatible", "model": "m"})
+
+
+def test_the_openai_preset_caps_output_with_max_completion_tokens() -> None:
+    # OpenAI's current models refuse `max_tokens` with HTTP 400 ("Unsupported parameter: 'max_tokens' is not
+    # supported with this model. Use 'max_completion_tokens' instead."; gpt-5.6-luna, 2026-11-29). A local
+    # server keeps `max_tokens`, and a table may choose either.
+    handler = Recorder()
+    _ask(_config(preset="openai", base_url="http://127.0.0.1:9/v1"), handler)
+    sent = json.loads(handler.seen[0].content)
+    assert sent["max_completion_tokens"] == 256
+    assert "max_tokens" not in sent
+    handler = Recorder()
+    _ask(
+        _config(preset="openai", base_url="http://127.0.0.1:9/v1", output_limit="max_tokens"),
+        handler,
+    )
+    assert json.loads(handler.seen[0].content)["max_tokens"] == 256

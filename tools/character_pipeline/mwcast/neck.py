@@ -117,7 +117,7 @@ class Ansur:
 
 def load_reference(path: Path = REFERENCE) -> tuple[dict[str, Ansur], Mapping[str, object]]:
     doc = cast(dict[str, object], json.loads(path.read_text(encoding="utf-8")))
-    sds = float(cast(float, doc["gate_sd"]))
+    sds = float(cast(float, doc["band_sd"]))  # the informational band, never a gate
     out: dict[str, Ansur] = {}
     for sex, row in cast(dict[str, dict[str, float]], doc["ansur2"]).items():
         out[sex] = Ansur(
@@ -279,6 +279,8 @@ def measure(frames: Frames, bind: Bind, eye_y: float, ref: Ansur, stature_m: flo
         "bind_mm": round(bind_mm, 1),
         "rest_mm": round(rest_mm, 1),
         "stand_mm": [round(min(stand), 1), round(max(stand), 1)],
+        # CC-13a's reading (operator ruling 2026-12-05): the runtime change from the authored link
+        "stand_change_mm": [round(min(stand) - bind_mm, 1), round(max(stand) - bind_mm, 1)],
         "stand_ratio": [round(min(stand) / s, 4), round(max(stand) / s, 4)],
         "bind_ratio": round(bind_mm / s, 4),
         "worst_ratio": round(worst / s, 4),
