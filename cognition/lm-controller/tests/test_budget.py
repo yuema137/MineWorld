@@ -135,7 +135,8 @@ def test_the_sqlite_ledger_survives_a_restart(tmp_path: Path) -> None:
 
 
 def test_no_budget_code_reads_simulated_time() -> None:
-    # (v), P5-3: budget.py and gateway.py import nothing from the world contract and take no WorldTime.
+    # (v), P5-3: budget.py and gateway.py import nothing from the world contract and take no WorldTime. The
+    # world-day ceilings (MA-3a) read only the integer `world_at` a caller passes, never an Observation itself.
     for name in ("budget.py", "gateway.py"):
         tree = ast.parse((SOURCE / name).read_text(encoding="utf-8"))
         for node in ast.walk(tree):

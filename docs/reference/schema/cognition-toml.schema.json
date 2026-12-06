@@ -155,6 +155,20 @@
           "title": "Calls Per Wall Hour",
           "type": "integer"
         },
+        "calls_per_world_day": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The most model calls one person's seat may make in one day of the world's own calendar (world seconds divided by 86 400), whatever the time scale or the wall clock. Unset, the default, means no such ceiling. Summary calls of `lm-summarise` count too.",
+          "title": "Calls Per World Day"
+        },
         "ledger": {
           "anyOf": [
             {
@@ -165,7 +179,7 @@
             }
           ],
           "default": null,
-          "description": "A SQLite file that keeps the spend, so a restart neither resets it nor counts a call twice. Unset keeps the spend in memory only. A relative path is resolved against this configuration file.",
+          "description": "A SQLite file that keeps the spend, so a restart neither resets it nor counts a call twice. Unset keeps the spend in memory only. A relative path is resolved against this configuration file. A ledger written by an older version is refused by name and never migrated: delete the file and it is recreated empty.",
           "title": "Ledger"
         },
         "max_in_flight": {
@@ -181,6 +195,20 @@
           "minimum": 1,
           "title": "Tokens Per Wall Day",
           "type": "integer"
+        },
+        "tokens_per_world_day": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The most tokens one seat may use in one day of the world's own calendar. Unset, the default, means no such ceiling.",
+          "title": "Tokens Per World Day"
         }
       },
       "title": "BudgetConfig",

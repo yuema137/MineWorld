@@ -208,7 +208,13 @@ async def _assisted(
     asked = RetentionBudget.model_construct(
         store_bytes=budget.store_bytes, now=budget.now, calls_left=calls
     )
-    summary = SummaryGateway(gateway, store.identity.seat, calls)
+    summary = SummaryGateway(
+        gateway,
+        store.identity.seat,
+        calls,
+        world_at=budget.now,
+        world_instance=store.identity.world_instance,
+    )
     try:
         answer: object = await policy.plan_assisted(extracted.items, asked, summary, fallback_plan)
     except SummaryUnavailable:

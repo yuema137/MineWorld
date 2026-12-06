@@ -67,7 +67,7 @@ from mineworld_cognition.memory.retention.selection import (
 )
 from mineworld_cognition.memory.scopes.host import accounted
 from mineworld_cognition.memory.scopes.stack import MemoryStack
-from mineworld_cognition.record import CassetteMiss
+from mineworld_cognition.record import Cassette, CassetteMiss, RecordingBackend, ReplayBackend
 
 ALICE = EntityKey("alice")
 WALL_NOW = 1_700_000_000
@@ -133,8 +133,9 @@ def _runner(
     clock: FakeClock,
     backend: ModelBackend,
     key: EntityKey = ALICE,
+    policy: BudgetPolicy | None = None,
 ) -> SeatRunner:
-    budget = Budget.of(BudgetPolicy(), MemoryLedger(), _WallClock())
+    budget = Budget.of(policy or BudgetPolicy(), MemoryLedger(), _WallClock())
     router = Router({"social": ModelGateway(backend, budget)}, budget)
     return SeatRunner(
         _config(),
@@ -371,6 +372,65 @@ def test_a_fallback_at_a_hosted_seat_hands_it_back_and_rejoins_after_the_handbac
     assert 10.0 in sleeps
     assert joins == 1
     assert [record.record.outcome for record in _decisions(tmp_path)] == ["fell_back"]
+
+
+def _world_day_capped_seat(where: Path, backend: ModelBackend) -> list[str]:
+    """MA-3a C-a2: a hosted seat with `calls_per_world_day = 1`. Day 3 brings two lines and day 4 one. Returns the
+    kinds the first connection sent."""
+    day = 86_400
+
+    async def scenario() -> list[str]:
+        first = Link(welcome(resume=1, took_over="hosted"), observation(1, at=3 * day + 1))
+        second = Link(welcome(resume=2, took_over="hosted"), observation(2, at=4 * day + 1))
+        server = ScriptedServer(first, second)
+        task = asyncio.create_task(
+            _runner(
+                where,
+                server,
+                FakeClock(),
+                backend,
+                policy=BudgetPolicy(calls_per_world_day=1),
+            ).run()
+        )
+        await until(lambda: "join" in first.kinds(), "the first join")
+        first.say(perceived("2", spoke("2", speaker="5", at=3 * day + 2)))
+        await _logged(where, 1)
+        first.say(perceived("3", spoke("3", speaker="5", utterance="again", at=3 * day + 3)))
+        await until(lambda: len(second.joins()) == 1, "the rejoin after the handback")
+        second.say(perceived("4", spoke("4", speaker="5", utterance="next day", at=4 * day + 2)))
+        await _logged(where, 3)
+        await _cancel(task)
+        return first.kinds()
+
+    return run(scenario())
+
+
+def test_a_world_day_ceiling_hands_a_hosted_seat_back_and_it_consults_again_the_next_world_day(
+    tmp_path: Path,
+) -> None:
+    # MA-3a C-a2: the seat passes each consult's world instant to the gateway. With one call per world day, the
+    # second line of day 3 is refused `calls_per_world_day` before any model call, logged as `budget` with the
+    # limit's name, and the hosted seat is handed back; the line of day 4 is consulted again. The wall clock (a
+    # constant here) never moves: only the world day does. Record, then replay from the cassette: the same log.
+    cassette = tmp_path / "seat.cassette"
+    recorder = RecordingBackend(
+        ScriptedAnswers(_nothing), cassette, binding="scripted", model="none"
+    )
+    kinds = _world_day_capped_seat(tmp_path / "record", recorder)
+    run(recorder.aclose())
+    assert "leave" in kinds
+    recorded = read_decisions(tmp_path / "record" / "store" / "alice.decisions.jsonl")
+    assert [each.record.outcome for each in recorded] == ["chose", "budget", "chose"]
+    refused = recorded[1].record.attempts[-1].failure
+    assert refused is not None
+    assert (refused.cls, refused.reason) == ("budget", "calls_per_world_day")
+    assert len(Cassette.load(cassette).entries) == 2  # the refused consult reached no backend
+
+    _world_day_capped_seat(tmp_path / "replay", ReplayBackend(Cassette.load(cassette)))
+    replayed = read_decisions(tmp_path / "replay" / "store" / "alice.decisions.jsonl")
+    assert [each.model_dump(mode="json") for each in replayed] == [
+        each.model_dump(mode="json") for each in recorded
+    ]
 
 
 def test_a_fallback_at_a_seat_that_is_not_hosted_stands_and_sends_nothing(tmp_path: Path) -> None:

@@ -603,11 +603,12 @@ class SeatRunner:
         counterparts = tuple(person.entity for person in situation.present)
         if trigger.speaker is not None and trigger.speaker not in counterparts:
             counterparts = (*counterparts, trigger.speaker)
+        world_at = max(observation.at, heard_at)
         recalled = recall_view(
             store,
             self._stack,
             RecallQuery(
-                at=max(observation.at, heard_at),
+                at=world_at,
                 counterparts=counterparts,
                 words=trigger.words,
                 speaker=trigger.speaker,
@@ -645,8 +646,19 @@ class SeatRunner:
                 await self._pacer.start()
             return answer
 
+        # MA-3a: every model call of this consult is made for one world instant, the instant its recall is made
+        # at (`world_at` above), from the newest observation and the trigger's fact; the world-day ceilings read it.
+        async def ask(request: CompletionRequest, timeout: float) -> GateOutcome:
+            return await self._gateway.complete(
+                self._key,
+                request,
+                timeout_s=timeout,
+                world_at=world_at,
+                world_instance=seat.instance,
+            )
+
         deps = ConsultDeps(
-            ask=self._ask,
+            ask=ask,
             newest=self._newest_state,
             current=lambda: not self._superseded(trigger),
             submit=submit,
@@ -682,9 +694,6 @@ class SeatRunner:
             tuple(said),
         )
         return record
-
-    async def _ask(self, request: CompletionRequest, timeout: float) -> GateOutcome:
-        return await self._gateway.complete(self._key, request, timeout_s=timeout)
 
     def _observation(self) -> Observation:
         if self._newest is None:

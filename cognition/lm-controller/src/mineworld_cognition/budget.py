@@ -1,9 +1,14 @@
 """Cognition budgets: cost ceilings keyed on wall time, decided before any call (ARC-57; D-P5-8).
 
 Per seat, two rolling windows: calls per wall hour and tokens per wall day. Per process: a limit on calls
-in flight, and a timeout per call (applied by the gateway). Every window reads only `Clock.now()`, the
-wall clock in UTC epoch seconds: nothing here knows simulated time (P5-3). The context bound, which is on
-simulated time, is memory's and context assembly's (P4, P6), not this module's.
+in flight, and a timeout per call (applied by the gateway). Every wall window reads only `Clock.now()`, the
+wall clock in UTC epoch seconds (P5-3). The context bound, which is on simulated time, is memory's and
+context assembly's (P4, P6), not this module's.
+
+Beside them, optional and off by default, two ceilings per seat of one world instance and **world day**
+(`pr-ma-3-world-day-budgets.md` §3; ARC-57 dated note 2026-12-06): calls and tokens per `world_at // 86 400`,
+a calendar bucket. They read only the world instant the caller passes, which comes from an Observation or a
+perceived fact; nothing here reads a host clock or a time scale to find it.
 """
 
 from __future__ import annotations
@@ -15,15 +20,21 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Literal, Protocol
 
-from mineworld_sdk.wire.ids import EntityKey
+from mineworld_sdk.wire.ids import EntityKey, WorldInstanceId
 from pydantic import BaseModel, ConfigDict, Field
 
 from mineworld_cognition.backend.model import CompletionRequest, estimate_tokens
+from mineworld_cognition.errors import ConfigError
 
 HOUR_S = 3600
 DAY_S = 86400
 KEEP_S = 2 * DAY_S
 """How far back `SqliteLedger` keeps rows: twice the longest window (wall time, QFGb-9)."""
+WORLD_DAY_S = 86400
+"""One world day in world seconds: the day memory uses (`compress/summarize.py` `DAY_S`)."""
+LEDGER_SCHEMA = 2
+"""`SqliteLedger`'s schema, in SQLite's `user_version`. 2 adds the world instance and the world day (MA-3a); a
+ledger of any other schema is refused by name and never migrated."""
 
 
 class Clock(Protocol):
@@ -76,9 +87,42 @@ class BudgetPolicy(BaseModel):
             ),
         ),
     ] = 20
+    calls_per_world_day: Annotated[
+        int | None,
+        Field(
+            ge=1,
+            description=(
+                "The most model calls one person's seat may make in one day of the world's own calendar "
+                "(world seconds divided by 86 400), whatever the time scale or the wall clock. Unset, the "
+                "default, means no such ceiling. Summary calls of `lm-summarise` count too."
+            ),
+        ),
+    ] = None
+    tokens_per_world_day: Annotated[
+        int | None,
+        Field(
+            ge=1,
+            description=(
+                "The most tokens one seat may use in one day of the world's own calendar. Unset, the "
+                "default, means no such ceiling."
+            ),
+        ),
+    ] = None
+
+    def per_world_day(self) -> bool:
+        """Whether a world-day ceiling is set: only then does a call need its world instant."""
+        return self.calls_per_world_day is not None or self.tokens_per_world_day is not None
 
 
-Limit = Literal["calls_per_wall_hour", "tokens_per_wall_day"]
+Limit = Literal[
+    "calls_per_wall_hour",
+    "tokens_per_wall_day",
+    "calls_per_world_day",
+    "tokens_per_world_day",
+    "world_time_unknown",
+]
+"""Which ceiling refused a call. `world_time_unknown`: a world-day ceiling is set and the caller passed no world
+instant (or no world instance), so the day cannot be known and is never guessed; its `spent` and `ceiling` are 0."""
 
 
 @dataclass(frozen=True)
@@ -97,15 +141,42 @@ class Window:
     tokens: int
 
 
+@dataclass(frozen=True)
+class WorldDay:
+    """One world day of one world instance: the bucket of the world-day ceilings. Seats of different worlds never
+    share one, even under the same seat key."""
+
+    instance: WorldInstanceId
+    day: int
+
+    @staticmethod
+    def of(instance: WorldInstanceId | None, world_at: int | None) -> WorldDay | None:
+        """The day of the world instant `world_at` (`world_at // 86 400`), or None when either is unknown."""
+        if instance is None or world_at is None:
+            return None
+        return WorldDay(instance, world_at // WORLD_DAY_S)
+
+
 class Ledger(Protocol):
-    """What each seat spent, and when (wall seconds)."""
+    """What each seat spent, and when: wall seconds, and the world day when the caller knew it."""
 
     def window(self, seat: EntityKey, now: int, seconds: int) -> Window:
-        """The sums of every charge made after `now - seconds`."""
+        """The sums of every charge made after `now - seconds` (wall time; every world instance together)."""
+        ...
+
+    def world_day(self, seat: EntityKey, day: WorldDay) -> Window:
+        """The sums of every charge of `seat` dated in `day` of its world instance."""
         ...
 
     def charge(
-        self, seat: EntityKey, at: int, *, calls: int, tokens: int, estimated: bool
+        self,
+        seat: EntityKey,
+        at: int,
+        *,
+        calls: int,
+        tokens: int,
+        estimated: bool,
+        day: WorldDay | None = None,
     ) -> None: ...
 
     def close(self) -> None: ...
@@ -118,6 +189,7 @@ class _Charge:
     calls: int
     tokens: int
     estimated: bool
+    day: WorldDay | None
 
 
 class MemoryLedger:
@@ -130,25 +202,54 @@ class MemoryLedger:
         inside = [c for c in self._charges if c.seat == seat and c.at > now - seconds]
         return Window(sum(c.calls for c in inside), sum(c.tokens for c in inside))
 
-    def charge(self, seat: EntityKey, at: int, *, calls: int, tokens: int, estimated: bool) -> None:
-        self._charges.append(_Charge(seat, at, calls, tokens, estimated))
+    def world_day(self, seat: EntityKey, day: WorldDay) -> Window:
+        inside = [c for c in self._charges if c.seat == seat and c.day == day]
+        return Window(sum(c.calls for c in inside), sum(c.tokens for c in inside))
+
+    def charge(
+        self,
+        seat: EntityKey,
+        at: int,
+        *,
+        calls: int,
+        tokens: int,
+        estimated: bool,
+        day: WorldDay | None = None,
+    ) -> None:
+        self._charges.append(_Charge(seat, at, calls, tokens, estimated, day))
 
     def close(self) -> None:
         return None
 
 
+class UnsupportedLedger(ConfigError):
+    """The ledger file was written by other code (an older schema, or a newer one). A ledger holds no world truth,
+    so it is never migrated: the operator deletes it and it is recreated empty, as a memory home is (QS28-8)."""
+
+    def __init__(self, path: Path, found: int) -> None:
+        super().__init__(
+            f"budgets.ledger: {path} is a budget ledger of schema {found}, and this code keeps schema "
+            f"{LEDGER_SCHEMA}; it is never migrated: delete the file and it is recreated empty"
+        )
+        self.path = path
+        self.found = found
+
+
 class SqliteLedger:
-    """Durable across restarts (R-P5-5), at a path the operator configures — never in a world save."""
+    """Durable across restarts (R-P5-5), at a path the operator configures — never in a world save.
+
+    A row is one charge: the seat, its wall instant, and the world instance and world day when the caller passed
+    them (both NULL otherwise). Wall windows read every row of the seat; a world-day window reads only the rows of
+    its (world instance, seat, day). Schema `LEDGER_SCHEMA`; any other is refused (`UnsupportedLedger`)."""
 
     def __init__(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         self._connection = sqlite3.connect(path)
-        self._connection.execute(
-            "CREATE TABLE IF NOT EXISTS budget_ledger ("
-            "seat TEXT NOT NULL, at INTEGER NOT NULL, calls INTEGER NOT NULL, "
-            "tokens INTEGER NOT NULL, estimated INTEGER NOT NULL)"
-        )
-        self._connection.commit()
+        try:
+            _open_schema(self._connection, path)
+        except BaseException:
+            self._connection.close()
+            raise
 
     def window(self, seat: EntityKey, now: int, seconds: int) -> Window:
         row: tuple[int, int] = self._connection.execute(
@@ -158,20 +259,78 @@ class SqliteLedger:
         ).fetchone()
         return Window(row[0], row[1])
 
-    def charge(self, seat: EntityKey, at: int, *, calls: int, tokens: int, estimated: bool) -> None:
-        """Records a charge, and in the same commit forgets every row older than `KEEP_S` before it:
-        no window reads further back than a day, so no window's sum changes, and the ledger stops
-        growing (pr-fg-b §5.12; G9). The margin of a second day tolerates a wall clock stepped back."""
+    def world_day(self, seat: EntityKey, day: WorldDay) -> Window:
+        row: tuple[int, int] = self._connection.execute(
+            "SELECT COALESCE(SUM(calls), 0), COALESCE(SUM(tokens), 0) FROM budget_ledger "
+            "WHERE world_instance = ? AND seat = ? AND world_day = ?",
+            (day.instance, seat, day.day),
+        ).fetchone()
+        return Window(row[0], row[1])
+
+    def charge(
+        self,
+        seat: EntityKey,
+        at: int,
+        *,
+        calls: int,
+        tokens: int,
+        estimated: bool,
+        day: WorldDay | None = None,
+    ) -> None:
+        """Records a charge, and in the same commit forgets every row older than `KEEP_S` before it, unless the row
+        is in the newest world day charged for its (world instance, seat): no wall window reads further back than a
+        day, and a world-day window only matters while its day is current, so no window's sum changes, and the
+        ledger stops growing (pr-fg-b §5.12; G9). The margin of a second day tolerates a wall clock stepped back.
+        A world day can last many wall days (a paused or slow world), which is why its rows are kept by day."""
         self._connection.execute(
-            "INSERT INTO budget_ledger (seat, at, calls, tokens, estimated) VALUES (?, ?, ?, ?, ?)",
-            (seat, at, calls, tokens, int(estimated)),
+            "INSERT INTO budget_ledger "
+            "(seat, at, calls, tokens, estimated, world_instance, world_day) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                seat,
+                at,
+                calls,
+                tokens,
+                int(estimated),
+                None if day is None else day.instance,
+                None if day is None else day.day,
+            ),
         )
-        self._connection.execute("DELETE FROM budget_ledger WHERE at < ?", (at - KEEP_S,))
+        self._connection.execute(
+            "DELETE FROM budget_ledger WHERE at < ? AND (world_day IS NULL OR world_day < ("
+            "SELECT MAX(newer.world_day) FROM budget_ledger AS newer "
+            "WHERE newer.world_instance = budget_ledger.world_instance "
+            "AND newer.seat = budget_ledger.seat))",
+            (at - KEEP_S,),
+        )
         self._connection.commit()
 
     def close(self) -> None:
         """Closes the connection, which Windows requires before the file is moved or deleted."""
         self._connection.close()
+
+
+def _open_schema(connection: sqlite3.Connection, path: Path) -> None:
+    """Creates the table in an empty file, accepts one of `LEDGER_SCHEMA`, and refuses anything else by name."""
+    version: int = connection.execute("PRAGMA user_version").fetchone()[0]
+    table = connection.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'budget_ledger'"
+    ).fetchone()
+    if table is not None or version != 0:
+        if version != LEDGER_SCHEMA:
+            raise UnsupportedLedger(path, version)
+        return
+    connection.execute(
+        "CREATE TABLE budget_ledger ("
+        "seat TEXT NOT NULL, at INTEGER NOT NULL, calls INTEGER NOT NULL, "
+        "tokens INTEGER NOT NULL, estimated INTEGER NOT NULL, "
+        "world_instance TEXT, world_day INTEGER)"
+    )
+    connection.execute(
+        "CREATE INDEX budget_ledger_world_day ON budget_ledger (world_instance, seat, world_day)"
+    )
+    connection.execute(f"PRAGMA user_version = {LEDGER_SCHEMA}")
+    connection.commit()
 
 
 def reservation(request: CompletionRequest) -> int:
@@ -186,17 +345,31 @@ class Reservations:
 
     def __init__(self) -> None:
         self._held: dict[EntityKey, Window] = {}
+        self._held_days: dict[tuple[EntityKey, WorldDay], Window] = {}
 
     def held(self, seat: EntityKey) -> Window:
         return self._held.get(seat, Window(0, 0))
 
-    def hold(self, seat: EntityKey, tokens: int) -> None:
+    def held_in(self, seat: EntityKey, day: WorldDay) -> Window:
+        return self._held_days.get((seat, day), Window(0, 0))
+
+    def hold(self, seat: EntityKey, tokens: int, day: WorldDay | None = None) -> None:
         current = self.held(seat)
         self._held[seat] = Window(current.calls + 1, current.tokens + tokens)
+        if day is not None:
+            within = self.held_in(seat, day)
+            self._held_days[(seat, day)] = Window(within.calls + 1, within.tokens + tokens)
 
-    def release(self, seat: EntityKey, tokens: int) -> None:
+    def release(self, seat: EntityKey, tokens: int, day: WorldDay | None = None) -> None:
         current = self.held(seat)
         self._held[seat] = Window(current.calls - 1, current.tokens - tokens)
+        if day is not None:
+            within = self.held_in(seat, day)
+            left = Window(within.calls - 1, within.tokens - tokens)
+            if left == Window(0, 0):
+                del self._held_days[(seat, day)]
+            else:
+                self._held_days[(seat, day)] = left
 
 
 def precheck(
@@ -207,7 +380,7 @@ def precheck(
     now: int,
     tokens: int,
 ) -> BudgetRefusal | None:
-    """Refuses when one more call, or `tokens` more tokens, would exceed a ceiling."""
+    """Refuses when one more call, or `tokens` more tokens, would exceed a wall ceiling."""
     held = reservations.held(seat)
     hour = ledger.window(seat, now, HOUR_S)
     spent_calls = hour.calls + held.calls
@@ -219,6 +392,34 @@ def precheck(
         return BudgetRefusal(
             "tokens_per_wall_day", spent_tokens, tokens, policy.tokens_per_wall_day
         )
+    return None
+
+
+def precheck_world_day(
+    policy: BudgetPolicy,
+    ledger: Ledger,
+    reservations: Reservations,
+    seat: EntityKey,
+    day: WorldDay | None,
+    tokens: int,
+) -> BudgetRefusal | None:
+    """Refuses when one more call, or `tokens` more tokens, would exceed a world-day ceiling of `day`. With no
+    world-day ceiling set it reads nothing and refuses nothing; with one set and `day` unknown it refuses
+    `world_time_unknown` rather than guess the day."""
+    if not policy.per_world_day():
+        return None
+    calls_ceiling = policy.calls_per_world_day
+    tokens_ceiling = policy.tokens_per_world_day
+    if day is None:
+        return BudgetRefusal("world_time_unknown", 0, 1, 0)
+    held = reservations.held_in(seat, day)
+    spent = ledger.world_day(seat, day)
+    spent_calls = spent.calls + held.calls
+    if calls_ceiling is not None and spent_calls + 1 > calls_ceiling:
+        return BudgetRefusal("calls_per_world_day", spent_calls, 1, calls_ceiling)
+    spent_tokens = spent.tokens + held.tokens
+    if tokens_ceiling is not None and spent_tokens + tokens > tokens_ceiling:
+        return BudgetRefusal("tokens_per_world_day", spent_tokens, tokens, tokens_ceiling)
     return None
 
 

@@ -49,7 +49,9 @@ The `[budgets]` table: the limits of `BudgetPolicy`, and where the spend is kept
 | `tokens_per_wall_day` | whole number | no | `30000` | >= 1 | The most tokens one seat may use in any rolling 24 hours of real time. |
 | `max_in_flight` | whole number | no | `2` | >= 1 | The most model calls that may run at the same time in this process. |
 | `call_timeout_s` | whole number | no | `20` | >= 1 | Seconds to wait for one model call, its wait for an in-flight slot included, before it is abandoned. |
-| `ledger` | text, or unset | no | unset | none | A SQLite file that keeps the spend, so a restart neither resets it nor counts a call twice. Unset keeps the spend in memory only. A relative path is resolved against this configuration file. |
+| `calls_per_world_day` | whole number, or unset | no | unset | >= 1 | The most model calls one person's seat may make in one day of the world's own calendar (world seconds divided by 86 400), whatever the time scale or the wall clock. Unset, the default, means no such ceiling. Summary calls of `lm-summarise` count too. |
+| `tokens_per_world_day` | whole number, or unset | no | unset | >= 1 | The most tokens one seat may use in one day of the world's own calendar. Unset, the default, means no such ceiling. |
+| `ledger` | text, or unset | no | unset | none | A SQLite file that keeps the spend, so a restart neither resets it nor counts a call twice. Unset keeps the spend in memory only. A relative path is resolved against this configuration file. A ledger written by an older version is refused by name and never migrated: delete the file and it is recreated empty. |
 
 ## `[backends.<name>]`
 
