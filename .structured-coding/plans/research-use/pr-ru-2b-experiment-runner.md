@@ -69,6 +69,8 @@ grid:                                    # optional: crossed with every listed a
 decisions:                               # optional, per arm or top level: {file: …} or {merge: {…}}
   merge: {models: {rule: {parameters: {}}}}
 exports: [events, requests, entities, state]     # RU-3a tables, per run; [] for none
+saves: keep                              # or drop-after-export (Q-RUT-16; batch 1 B-4: a 300-day save is about 1.5 GB)
+stride: 30                               # optional, passed to run (a scaled world needs e.g. 100; B-3)
 ```
 
 Rules:
@@ -105,6 +107,9 @@ Rules:
   - its `reproduction` block matches the plan's argv inputs (seed, days, input hashes);
   - each requested export's `tables.json` hashes recompute from the files.
 
+  With `saves: drop-after-export`, the save is deleted only after the manifest and the export are verified.
+  Such a run is done on its manifest `digest` and its export hashes alone, and `index.json` marks that
+  weaker verification per run (Q-RUT-16).
   Anything else is not done. A run with a save but no valid manifest is resumed by the same `run` command
   (RU-1 A-5: a resume equals an uninterrupted run). Its partial export is deleted and redone.
 - **I-2b-5 One writer per save.** A child that cannot take its save's writer lock exits with a named error.

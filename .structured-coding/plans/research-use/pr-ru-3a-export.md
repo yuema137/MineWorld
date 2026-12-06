@@ -93,7 +93,8 @@ audience holds no Person (step §2 E-3).
                            [{name, type}], rows, content_sha256
 <out>/events.csv           one row per fact: envelope columns + payload_form + payload_json
 <out>/events/<type>.csv    one per fact type: event_id, revision, at + flattened payload columns
-<out>/requests.csv         revision, at, action_id, actor, action_type, intent_json, outcome_kind, outcome_json
+<out>/requests.csv         revision, at, action_id, actor, action_type, target, intent_json, outcome_kind,
+                           outcome_code, outcome_json   (one row per request, refusals included: batch 1 B-2c)
 <out>/entities.csv         as_of_revision, entity_id, key, entity_type, lifecycle, tags
 <out>/state.csv            as_of_revision, entity_id, component_type, payload_json
 ```
@@ -150,6 +151,16 @@ Primary keys:
 - `entities`: `entity_id`.
 - `state`: (`entity_id`, `component_type`).
 
+**Behavioural hash (batch 1 B-5, Q-RUT-17).** Every events table also carries
+`content_sha256_after_genesis`. It applies the same byte rule to:
+- the rows with `revision > 1`;
+- with `event_id`, `revision`, and `cause_id` where `cause_kind = event` dropped, because those
+  identifiers shift when the genesis fact count changes;
+- ordered by (`at`, `event_type`, canonical `payload_json`, `cause_kind`, the `cause_id` that is kept).
+
+Two arms whose genesis differs (a placebo configuration) but whose behaviour is equal therefore get equal
+behavioural hashes.
+
 ### 5.4 CSV
 
 - RFC 4180 with `\n` line endings on every platform.
@@ -174,8 +185,14 @@ Primary keys:
   - U ⊆ `events`.
   - For `spoke`, U = `events/spoke` exactly (a `spoke` always has its speaker and listener in the
     audience).
-  - At least one fact type exists with rows in `events` and none in U. This is recorded with its name, or
-    marked N/A with evidence if Market Town has none.
+  - At least one fact type exists with rows in `events` and none in U. Batch 1 names
+    `nourishment-assigned` (step §2.1 B-2a); its row count in `events` is > 0, and in U it is 0.
+- **A-3b (behavioural hash, B-5).** Compare a Market Town run at seed 7 with a copy whose only change is
+  the currency symbol:
+  - `content_sha256_after_genesis` of `events/spoke` is **equal**;
+  - `content_sha256` of `events` **differs**.
+
+  Mutation that must make A-3b FAIL: keeping `event_id` in the behavioural hash.
 - **A-4 (independent hash).** For every table, the Python reference recomputes `content_sha256` from the CSV
   file and `tables.json` alone, and gets the value `tables.json` states.
 - **A-5 (determinism).**
@@ -297,6 +314,8 @@ Primary keys:
    - [ ] Integration: A-3 against `mineworld perceived --json` run as a subprocess for every Person of
      Market Town.
    - [ ] Integration: A-5 with two fresh saves at seed 7 and one at seed 8.
+   - [ ] Integration: A-3b with a scratch copy of Market Town whose `configure/economy.yaml` changes only
+     `currency.symbol`.
    - [ ] Integration: `--out` refusal and `--force`.
    - [ ] `cargo test -p mineworld-cli --test reference`, so the regenerated reference matches.
 5. **Acceptance.** A-3 and A-5. Mutation that must make A-3 FAIL: filtering facts through `perceived_by`
