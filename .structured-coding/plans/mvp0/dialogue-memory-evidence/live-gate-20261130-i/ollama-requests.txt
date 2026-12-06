@@ -1,0 +1,8 @@
+[GIN] 2026/11/30 - 15:56:47 | 200 | 45.380691542s |       127.0.0.1 | POST     "/v1/chat/completions"
+[GIN] 2026/11/30 - 15:57:01 | 200 |     7.028704s |       127.0.0.1 | POST     "/v1/chat/completions"
+[GIN] 2026/11/30 - 15:57:03 | 500 |  197.176917ms |       127.0.0.1 | POST     "/v1/chat/completions"
+[GIN] 2026/11/30 - 15:57:10 | 200 |  6.748377083s |       127.0.0.1 | POST     "/v1/chat/completions"
+[GIN] 2026/11/30 - 15:57:14 | 200 |      4.52876s |       127.0.0.1 | POST     "/v1/chat/completions"
+[GIN] 2026/11/30 - 15:57:22 | 200 |  7.367225041s |       127.0.0.1 | POST     "/v1/chat/completions"
+[GIN] 2026/11/30 - 15:57:33 | 200 |  8.061800917s |       127.0.0.1 | POST     "/v1/chat/completions"
+[GIN] 2026/11/30 - 15:57:33 | 500 |   21.268666ms |       127.0.0.1 | POST     "/v1/chat/completions"

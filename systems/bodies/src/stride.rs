@@ -164,7 +164,7 @@ pub(crate) fn stride(
             fallback,
             walls,
         )
-        .and_then(|nudged| nudged.startable(&starts))
+        .and_then(|nudged| nudged.startable(&others, &starts))
         {
             Ok(nudged) => Tried {
                 candidate: Candidate {
@@ -411,11 +411,20 @@ pub(crate) struct Nudged {
 }
 
 impl Nudged {
-    /// This pass when every person it moved stands where a route can start ([`Starts`]); otherwise
-    /// the pass fails like any other, and the caller degrades to blocked at first contact: a nudge
-    /// never leaves a body where no route can start (Q-S34d1-3).
-    pub(crate) fn startable(self, starts: &Starts<'_>) -> Result<Self, ()> {
-        if self.moved.iter().all(|(_, at)| starts.from(*at)) {
+    /// This pass when every person it moved, from where they stood in `others` (the people the pass
+    /// was given), lands where [`Starts`] lets them; otherwise the pass fails like any other, and the
+    /// caller degrades to blocked at first contact: a nudge never leaves a body where no route can
+    /// start, nor where no route leads back (Q-S34d1-3, F-Ni-3).
+    pub(crate) fn startable(
+        self,
+        others: &[(EntityId, Point)],
+        starts: &Starts<'_>,
+    ) -> Result<Self, ()> {
+        if self
+            .moved
+            .iter()
+            .all(|(index, at)| starts.lands(others[*index].1, *at))
+        {
             Ok(self)
         } else {
             Err(())

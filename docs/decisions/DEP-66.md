@@ -28,4 +28,15 @@
 
 **Consequences.** The workspace, every reference world and every test run without the pack; a world uses it only by requiring it and naming `backend:` for it. `worlds/matraix-demo` (S30-h) shows its attributes in casting briefs, "who I am" and "who I see", the agent description and both inspect panels, including a zh-Hans panel from its label pack, and a CI-executed guide section walks through switching backend and mask and back. Under it, the appearance group and quantities still come from `core` (`ARC-125`, `ARC-126`).
 
+*Note 2026-11-28 (S30-h1; `DEP-69` records the import as built).* Items 2–4 as built: the 50 exclusions confirmed
+against the file (28 `citation-only`, 22 `research-use-reference`; 1,240 kept); values carried as generated slugs
+with the verbatim text as their words, categories as facets `category.<slug>` placed in five groups by an overlay
+table (Q-S30h-2); `socioeconomic_band` is a private plain trait owned by `attributes`, and no mapping targets
+`economy.wealth-band` or any owner's attribute (Q-S30h-3, an owner change from item 3); the privacy list adds gender
+identity, politics and migration (Q-S30h-5); `age_bracket` derives from `core.age-years` (MineWorld's one age); the
+mapping file is `mappings/matraix.yaml` with 27 views; `keeps: [core.natal-sex, core.ancestry, core.age-band]`
+(Q-S30h-4); the default mask holds 38 entries under the operator's 16 KiB ruling on the holder block (F-h1-2). The
+zh-Hans panel moves to S30-k (Q-S30h-7). Item 7's allow-list is read from the pack's own `.optional.yaml` by a
+generic check (F-S30h-6); tools live in `.tools/` (R-S30h-a-1).
+
 **Revisit** when a pinned upstream release changes the schema, when an excluded dimension's licence is confirmed, or when the authors' terms for joint promotion are agreed (the operator's).

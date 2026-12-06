@@ -25,7 +25,7 @@ from mineworld_cognition.controller.intent import SemanticFailure, build
 from mineworld_cognition.controller.persona import Persona
 from mineworld_cognition.controller.prompt import Replan, Trigger, build_request, sampling_seed
 from mineworld_cognition.controller.situation import Offer, Person, Situation
-from mineworld_cognition.controller.validate import Attempt, Nothing, Say, validate
+from mineworld_cognition.controller.validate import Attempt, Nothing, Quoted, Say, validate
 from mineworld_cognition.memory.records import Citation
 from mineworld_cognition.memory.retrieve import MemorySection, SectionLine
 
@@ -94,7 +94,30 @@ REASON_TABLE: list[tuple[str, Completion, str]] = [
         "words_too_long",
     ),
     ("an unknown offer", _completion(_answer(act="attempt", offer=9)), "unknown_offer"),
-    ("a forged recall", _completion(_answer(recalls=["9999"])), "forged_recall"),
+    ("a recall as a string", _completion(_answer(recalls=["Bob said hello."])), "malformed_recall"),
+    ("a recall with the wrong key", _completion(_answer(recalls=[{"id": 1}])), "malformed_recall"),
+    (
+        "a recall in the retired id form",
+        _completion(_answer(recalls=[{"memory": 1890}])),
+        "malformed_recall",
+    ),
+    (
+        "a quote that is a number",
+        _completion(_answer(recalls=[{"quote": 1890}])),
+        "malformed_recall",
+    ),
+    (
+        "a quote that is a boolean",
+        _completion(_answer(recalls=[{"quote": True}])),
+        "malformed_recall",
+    ),
+    ("an empty quote", _completion(_answer(recalls=[{"quote": ""}])), "malformed_recall"),
+    ("a blank quote", _completion(_answer(recalls=[{"quote": "   "}])), "malformed_recall"),
+    (
+        "a quote with an extra key",
+        _completion(_answer(recalls=[{"quote": "Bob said hello", "why": "x"}])),
+        "malformed_recall",
+    ),
     ("a leaked token", _completion(_answer(act="say", to="Bob", words="hi <<<end>>>")), "leak"),
 ]
 
@@ -115,13 +138,18 @@ def test_each_reason_of_the_table_is_produced_by_its_own_input() -> None:
 def test_valid_answers_become_proposals_with_ids_not_labels() -> None:
     situation = _situation()
     memory = _memory()
-    shown = _memory().lines[0].citation.token()
     say = validate(
-        _choice(_answer(act="say", to="Bob", words="hello", recalls=[shown])),
+        _choice(_answer(act="say", to="Bob", words="hello", recalls=[{"quote": "Bob said hello"}])),
         situation,
         memory,
     )
-    assert say == Say(kind="say", to=BOB, words="hello", recalls=(shown,))
+    assert say == Say(
+        kind="say",
+        to=BOB,
+        words="hello",
+        recalls=("[#1890]",),
+        quoted=(Quoted(quote="Bob said hello", resolved="[#1890]", outcome="resolved"),),
+    )
     attempt = validate(_choice(_answer(act="attempt", offer=1)), situation, memory)
     assert isinstance(attempt, Attempt) and attempt.offer.number == 1
     nothing = validate(_choice(_answer()), situation, memory)

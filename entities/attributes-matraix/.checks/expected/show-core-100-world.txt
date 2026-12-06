@@ -1,0 +1,12 @@
+alice
+  "attributes-matraix.lstyle_sleep_schedule"  {"category":"early-bird"}  "authored"
+  "core.natal-sex"  {"category":"female"}  "authored"
+  "core.visible-marks"  {"set":[]}  "default"
+  holder: their sleep schedule is Early bird; an early bird; female
+  another observer: 
+bob
+  "attributes-matraix.lstyle_smoking"  {"level":"regular","rank":3}  "authored"
+  "core.birth"  {"instant":-1072915200}  "authored"
+  "core.visible-marks"  {"set":[]}  "default"
+  holder: their smoking / vaping is Regular; in their thirties; 33 years old; a smoker
+  another observer: their smoking / vaping is Regular; in their thirties; a smoker

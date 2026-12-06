@@ -8,7 +8,8 @@
 //!            the declared requirement: same place, within 1 000 mm        TooFarAway
 //! resolve    person-shoved { by, person }, then presence's arrivals() for the target 500 mm on,
 //!            straight away from the shover — resolved by the registered resolvers like any arrival;
-//!            where that lands the target at no point a route can start from ([`Starts`], Q-S34d1-3),
+//!            where that lands the target at no point a route can start from and lead back from
+//!            ([`Starts`], Q-S34d1-3, F-Ni-3),
 //!            the shove is shortened in LATTICE (50 mm) steps to the farthest such point, and with
 //!            none it moves nobody (person-shoved alone)
 //! ```
@@ -19,7 +20,7 @@
 
 use mineworld_contracts::{
     ActionIntent, EntityId, EntityType, Event, LifecycleState, LocalPosition, Location,
-    Millimetres, PersonId, PlaceId, Rejection,
+    Millimetres, PersonId, Rejection,
 };
 use mineworld_kernel::{Emission, KernelError, SystemIdentity, WorldRead};
 use mineworld_presence::{Arrived, Presence, PresenceSystem, arrivals};
@@ -114,21 +115,22 @@ pub(crate) fn resolve(
     };
     let (by, shoved) = (person(intent.actor())?, person(target)?);
     let mut facts = vec![person_shoved(by, shoved, there.place())];
-    facts.extend(startable_arrival(world, shoved, there.place(), toward)?);
+    facts.extend(startable_arrival(world, shoved, &there, toward)?);
     Ok(facts)
 }
 
 /// The shoved person's arrival facts. A person moved by someone else lands only where a route can start
-/// (Q-S34d1-3, `ARC-330` note 2026-11-29): the full shove as presence's resolvers resolve it when its
-/// landing passes [`Starts`]; otherwise the farthest shorter shove along the same line whose resolved
-/// landing passes, tried every [`LATTICE`] (the planner's own point spacing, so no startable point is
-/// stepped over at a finer grain than the planner sees); with none, no arrival — the shove moves nobody.
+/// and lead back to where they stood (Q-S34d1-3; `ARC-330` notes 2026-11-29 and F-Ni-3): the full shove
+/// as presence's resolvers resolve it when its landing passes [`Starts`]; otherwise the farthest shorter
+/// shove along the same line whose resolved landing passes, tried every [`LATTICE`] (the planner's own
+/// point spacing, so no startable point is stepped over at a finer grain than the planner sees); with
+/// none, no arrival — the shove moves nobody.
 ///
 /// The full shove's refusal is the shove's refusal; a shorter try that presence refuses is skipped.
 fn startable_arrival(
     world: &WorldRead<'_>,
     shoved: PersonId,
-    place: PlaceId,
+    there: &Location,
     toward: impl Fn(i32) -> Location,
 ) -> Result<Vec<Emission>, KernelError> {
     let full = arrivals(world, shoved, toward(SHOVE_DISTANCE.value())).map_err(|reason| {
@@ -138,6 +140,7 @@ fn startable_arrival(
             reason,
         }
     })?;
+    let (place, was) = (there.place(), ground(there));
     let room = world
         .component::<PlaceShape>(place.entity_id())
         .expect("a shaped place, checked by validate")
@@ -147,7 +150,8 @@ fn startable_arrival(
         .map(|(_, placed)| placed)
         .collect();
     let starts = Starts::new(&room, &placed);
-    let passes = |emitted: &[Emission]| landed(emitted).is_some_and(|reached| starts.from(reached));
+    let passes =
+        |emitted: &[Emission]| landed(emitted).is_some_and(|reached| starts.lands(was, reached));
     if passes(&full) {
         return Ok(full);
     }
