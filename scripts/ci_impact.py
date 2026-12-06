@@ -269,6 +269,15 @@ def git_readers(prefix: str, root: Path = ROOT) -> list[str]:
     return [line for line in result.stdout.splitlines() if line]
 
 
+GUIDE_TEST_TARGET = "guide"
+"""The test target that checks the guide's links into the specifications (`tools/cli/tests/guide.rs`)."""
+
+
+def is_guide_linked_spec(path: str) -> bool:
+    """A specification under docs/ that is code only because a guide page links into it (`data_prefix`)."""
+    return path.startswith("docs/") and not path.startswith(("docs/guide/", "docs/reference/"))
+
+
 def data_prefix(path: str) -> str:
     """The directory a reader names: the first two segments of a deeper path, else the path itself. A
     specification under docs/ that is code (ci_changes.is_docs) is so because a guide page links into it:
@@ -389,6 +398,12 @@ def select_readers(selection: Selection, workspace: Workspace, path: str, reader
             tests += [(name, package.name) for name in module_users(package, inner, readers)]
         else:
             sources.add(package.name)
+    if is_guide_linked_spec(path):
+        # A specification a guide page links into is read by the guide's own test alone, which checks the links
+        # (ci_changes.guide_link_targets, F-25d-2). Other Rust files that name docs/guide (the far-field checks,
+        # for example) do not read the specification: #684, a docs-only change, ran the Godot tests through them.
+        tests = [(target, name) for target, name in tests if target == GUIDE_TEST_TARGET]
+        sources = set()
     for target, package_name in tests:
         selection.add_test(target, package_name)
     selection.packages |= sources

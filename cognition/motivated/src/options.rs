@@ -41,6 +41,10 @@ pub const CLOSE_ENOUGH: i64 = 1_500;
 /// Seconds in an hour.
 const HOUR: i64 = 3_600;
 
+/// The offers that may be food, by their slugs: consumption's `eat` and `drink`, and economy's `buy` — named,
+/// never linked (`ARC-35` check 2). One is a [`Choice::Eat`] only when its kind nourishes me ([`is_food`]).
+const FOOD_OFFERS: [&str; 3] = ["eat", "drink", "buy"];
+
 /// One thing a person could do at this consult.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Choice {
@@ -60,8 +64,12 @@ pub enum Choice {
     Leave,
     /// Walk through the doorway to this place.
     Door(PlaceId),
-    /// Attempt the complete affordance at this index of the observation's affordances.
+    /// Attempt the complete affordance at this index of the observation's affordances, when it is not food.
     Offered(usize),
+    /// Attempt the complete food offer at this index of the observation's affordances: an `eat`, `drink` or
+    /// `buy` ([`FOOD_OFFERS`]) of a kind that nourishes me ([`is_food`]), weighed by `base.eat` and the eating
+    /// hour (#600, F-Nc3-1; operator ruling 2026-12-05).
+    Eat(usize),
     /// Wander to a point nearby.
     Wander,
     /// Set out for the punctual next part of my day, at this place (`ARC-282`).
@@ -397,7 +405,11 @@ pub fn choices(context: &Context<'_>) -> Vec<Choice> {
             // Sitting is its own two options below, and nobody stands by chance (S34-d1 SD-d-4, F-d-7).
             && ![rest::SIT, rest::STAND].contains(&affordance.action_type().as_str())
         {
-            choices.push(Choice::Offered(index));
+            if is_food(affordance, context.felt.as_ref()) {
+                choices.push(Choice::Eat(index));
+            } else {
+                choices.push(Choice::Offered(index));
+            }
         }
     }
     // Where my day keeps me, `rule`'s rest rule says which seat, if any: one available here, else the
@@ -420,6 +432,21 @@ pub fn choices(context: &Context<'_>) -> Vec<Choice> {
         choices.push(Choice::Wander);
     }
     choices
+}
+
+/// Whether `affordance` is food to me: an `eat`, `drink` or `buy` ([`FOOD_OFFERS`]) of a kind that my own
+/// disclosed `needs` says nourishes me (`Felt::kind_score`: the world's every-kind list, else what I carry;
+/// `rule`'s fetch band reads the same). A candle, a newspaper or a zero-kcal coffee is not, and neither is
+/// anything when `needs` discloses nothing: those stay [`Choice::Offered`] (#677 review; FE-b Q-FEb-7).
+pub fn is_food(affordance: &mineworld_contracts::Affordance<Value>, felt: Option<&Felt>) -> bool {
+    FOOD_OFFERS.contains(&affordance.action_type().as_str())
+        && felt.is_some_and(|felt| {
+            affordance
+                .payload()
+                .and_then(|payload| payload.get("item"))
+                .and_then(|item| serde_json::from_value(item.clone()).ok())
+                .is_some_and(|item| felt.kind_score(item) > 0)
+        })
 }
 
 /// The person a perceived entity id names, when the observation lists them as a person.
@@ -470,7 +497,7 @@ pub fn request(
         }
         // The pricing block's buyer hook: the chosen offer's own request, unless `buy.choose` says to buy
         // the same kind more cheaply (`ARC-117`; no draw).
-        Choice::Offered(index) => {
+        Choice::Offered(index) | Choice::Eat(index) => {
             let affordance = observation.affordances().get(*index)?;
             mineworld_rule_controller::price::on_chosen_buy(
                 observation,
@@ -527,6 +554,7 @@ pub const fn option_name(choice: &Choice) -> &'static str {
         Choice::Leave => "leave",
         Choice::Door(_) => "door",
         Choice::Offered(_) => "offered",
+        Choice::Eat(_) => "eat",
         Choice::Wander => "wander",
         Choice::Commute(_) => "commute",
         Choice::Penalize(_) => "penalize",
@@ -549,6 +577,7 @@ pub fn base(choice: &Choice, settings: &Settings) -> u32 {
         Choice::Leave => weights.leave,
         Choice::Door(_) => weights.door,
         Choice::Offered(_) => weights.offered,
+        Choice::Eat(_) => weights.eat,
         Choice::Wander => weights.wander,
         Choice::Commute(_) => weights.commute,
         Choice::Penalize(_) => weights.penalize,
