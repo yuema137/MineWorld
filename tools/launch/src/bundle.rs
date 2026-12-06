@@ -104,6 +104,19 @@ impl Bundle {
     pub fn overrides(&self) -> PathBuf {
         self.runtime.join("launch.toml")
     }
+
+    /// The pack roots every server start names (`--packs`, `ARC-54`; pr-s33j §16.4 item 1b): the bundle's
+    /// Entity Packs and its Presentation Pack, each only when the bundle has it. A world that requires
+    /// nothing from them is unaffected; Lakeside's `modern-goods` and `mineworld-default-2d/-3d` resolve.
+    pub fn pack_roots(&self) -> Vec<PathBuf> {
+        [
+            self.runtime.join("entities"),
+            self.runtime.join("presentation").join("mineworld-default"),
+        ]
+        .into_iter()
+        .filter(|root| root.is_dir())
+        .collect()
+    }
 }
 
 fn exists(path: &Path) -> Result<(), Failure> {

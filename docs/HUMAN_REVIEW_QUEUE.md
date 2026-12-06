@@ -194,6 +194,46 @@ identifies one thing.
 | **VIS-3D-UE5-1** | Unreal slice of equivalent scope | ⏸ **parked** — spike phase one done (`ARC-21`), operator paused the install |
 | **VIS-3D-AB-1** | Godot vs Unreal side-by-side, same reference, same scope | ⏸ parked with `VIS-3D-UE5-1` |
 | **VIS-3D-WARDROBE-P** | S32-p wardrobe pilot: route B (`ARC-138`) on Vera, Ivan and Hana, two outfits each, beside the fused Vera | 🟡 **READY FOR HUMAN VISUAL REVIEW** (2026-10-19): `/Users/yuema137/mineworld-demos/wardrobe-pilot/index.html` (private, outside the repository). The pilot's own reading leads the page: route B as built does not reach the v2/Vera look (garment subtraction, poke-through); the levers and costs are listed. Your verdict sets `ARC-138`'s status |
+| **VIS-3D-LAKESIDE** | Lakeside in 3D, as it ships in the release (S33-j) | 🟡 **READY FOR OPERATOR RUN** (2026-11-29): the perf session (AC-S33-5) and the walk (AC-S33-11) below. PR #612 merges only after both are recorded here |
+
+### `VIS-3D-LAKESIDE` — the perf session and the walk (S33-j, 2026-11-29)
+
+**What this is** (`.structured-coding/plans/mvp0/pr-s33j-release-perf.md` §5.4, AC-j-4, AC-j-5): Lakeside ships in
+the release as a playable world, drawn from its depiction file
+(`presentation/mineworld-default/3D/depictions/lakeside.yaml`). Two hands-on items are yours; an agent cannot
+record them (local agent timings are INCONCLUSIVE, R-LOAD-1). Run both on the M5, from the PR #612 head (or
+`main` once it merges), with nothing else heavy running.
+
+**1. The perf session (AC-j-4, AC-S33-5).**
+
+1. `cd /Users/yuema137/MineWorld && ./mineworld-slice --perf --world-key=lakeside` — RL-b's protocol: three fresh
+   runs, 1920 × 1080, gi=voxel, settle 6 / warm 120 / measure 300 frames per view; an inconclusive run is re-run
+   by the script. It prints the session folder (`clients/3d-spike/shots/slice/perf/<stamp>-voxel-1920x1080`) and
+   a median table at the end.
+2. Check that the run log's start line reads `[slice] world lakeside, drawn by SliceDataDepiction from …
+   depictions/lakeside.yaml` (not the plain drawing).
+3. Pass when **every view's p95 ≤ 16.7 ms and video memory ≤ 2 048 MB**. Draw calls and primitives are
+   advisory; record them too.
+4. Record here, per view: p95 (ms), video memory (MB), draw calls, primitives, and the session folder.
+5. Note: the depiction file declares **six** perf views (`lane wide`, `shore across the lake`, `square`,
+   `lakeside crowd`, `pier head looking north`, `halt platform`); step-33 §8.1 listed eight, and `bakery
+   interior` and `boathouse shed` are not declared. Say whether six is acceptable or the two interiors must be
+   added (that would be a follow-up PR, not S33-j). A view over 16.7 ms is a material stop for S33-j (step-33
+   §8.1); the fix goes to the owning PR.
+
+**2. The walk (AC-j-5, AC-S33-11).**
+
+1. `cd /Users/yuema137/MineWorld && ./mineworld-slice --world=lakeside --seat=elin --fresh`. You are Elin, in
+   the cottages' yard.
+2. Walk to the pier head.
+3. Turn round: the village across the water.
+4. Walk to the halt and read the board: it reads "No service yet".
+5. Enter the bakery.
+6. Go back to the pier and sit on the bench.
+7. Record here: pass or fail for each step, and anything that looked wrong (clipping, floating, a missing
+   wall, a wrong label).
+
+**Results:** not yet run.
 
 ### `VIS-2D-1` — the review package (S12 PR 13f, 2026-10-21)
 
