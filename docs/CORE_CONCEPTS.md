@@ -55,8 +55,8 @@ this document defines the vocabulary every pack that models social life must use
 | Question | Concept family | Section |
 | --- | --- | --- |
 | who acts | Actor; Resource | §§3.2, 3.3 |
-| what an actor is like inside | inner state: Issue, Stance | §4.6 |
-| how actors stand to each other | Relation ends, lifecycle and value dimensions; Commitment | §§9.1, 9.2 |
+| what an Actor is like inside | inner state: Issue, Stance | §4.6 |
+| how Actors stand to each other | Relation ends, lifecycle and value dimensions; Commitment | §§9.1, 9.2 |
 | what is permitted, owed, and how that changes | Institution: Office, Provision, rules-in-use | §9.3 |
 | the shape of a social act | interaction shapes: Act, Agreement, Collective choice, joint Process; Assertion | §12.2 |
 | how any of it changes | Event with a cause; update function | §11.1 |
@@ -139,6 +139,11 @@ right.
 An **Actor** is an entity that acts: a Person, or an Organization. An Organization acts through a seat. The seat
 is either a Person who holds one of its Offices (§9.3) or a Controller seated for the Organization. Places and
 Items never act; Systems change them.
+
+**Relation to the lower-case `actor`.** An `ActionIntent`'s `actor` field (§12) and the Interaction List's `actor` role
+([`MODULE_SPEC.md`](MODULE_SPEC.md) §4.2) keep their meanings unchanged: the entity that submits or performs one
+act. That entity is always an Actor, or the Person seated for one. "Actor", capitalised, names the kind of entity;
+the lower-case `actor` names a position in one act.
 
 ## 3.3 Resource
 
@@ -326,7 +331,7 @@ Controller memory (INV-4, §5.3).
 | --- | --- | --- | --- |
 | (i) stable traits | identity (§4.1), `fixed` attributes, an authored persona | the attribute's owner; the persona's System | never |
 | (ii) dispositions | `evolving` attributes such as personality and values (§4.2), a revision of the persona, a **Stance** on an **Issue** | the attribute's owner; the persona's System; the System that declares the Issue | only by its owner accepting a change that cites its cause (INV-15) |
-| (iii) fast states | needs; **affect**, the `mood` of §4.3 | the System that models each | lazily, from Events and the passage of time |
+| (iii) fast states | needs; **affect** (the `mood` of §4.3), a Person's own state and never a Relation's | the System that models each | lazily, from Events and the passage of time |
 | (iv) memory | episodes, consolidated summaries, beliefs, a self-narrative, intentions | none: Controller-side (§5.3) | by the Controller's memory policy |
 
 **Issue.** An Issue is a declared subject on which a Person may hold a Stance, such as a public question or a
@@ -349,7 +354,8 @@ choice of taste.
 2. Memory (iv) never becomes world truth by being written. It reaches the world only as Intents.
 3. A Controller may keep deterministic state of its own, such as learned weights or expectations about others,
    only if that state is a pure function of the Observations it received and its seed. That state is then rebuilt
-   on replay and never stored as a second history.
+   on replay and never stored as a second history. This rule is about such Controller state only. Memory
+   (kind iv), including a language-model Controller's persisted memory home, is governed by §5.3.
 
 `Inner state`, `Issue` and `Stance` are defined terms with these meanings only.
 
@@ -719,7 +725,7 @@ ItemInstance
 ```
 
 Not every world needs individual instances. A system may support unique items, stacked items,
-or abstract resources. This is what prevents a world from being forced to instantiate millions
+or abstract quantities with no instances (a count, not a Resource in the sense of §3.3). This is what prevents a world from being forced to instantiate millions
 of forks, plates, and coins.
 
 In MVP-0, an Item authored in a World Pack is an item kind, and what anybody holds of it is a count
@@ -764,7 +770,8 @@ An Organization sells through a shop: a Place where its asking prices are on dis
 the Organization being present. The Persons its shop names as keepers change those prices while standing in the
 shop (`ARC-112`). A Person sells for itself, face to face.
 
-The `roles` an Organization has are its **Offices** (§9.3). An Organization may operate an Institution (§9.3); a
+In the list of possible Organization state above, `roles` means the Organization's **Offices** (§9.3). It is unrelated
+to the Interaction List's roles ([`MODULE_SPEC.md`](MODULE_SPEC.md) §4.2), which are positions in one act. An Organization may operate an Institution (§9.3); a
 household is an Organization.
 
 ---
@@ -804,7 +811,8 @@ curve.
 
 Wherever a System models them, it keeps these apart:
 - **familiarity**: how well one knows the other. Never negative.
-- **affect**: liking, a signed valence. One may know someone well and dislike them.
+- **regard**: liking, a signed valence. One may know someone well and dislike them. This is the dimension the
+  relationships System already keeps under that name (`ARC-28`, `ARC-86`).
 - **trust**, or another evaluative dimension: only where a System needs it.
 
 A named level ("friend", "close") may be **derived** from the dimensions for display or a prompt. It is never
@@ -812,7 +820,8 @@ stored in place of them. By default, friendship, courtship and enmity differ by 
 Commitments (§9.2) they carry; they are not different Relation types. A separate type, such as `partner-of`,
 exists only when a System forms it, by an Agreement (§12.2), and owns its lifecycle.
 
-`end`, `familiarity` and `affect` are defined terms with these meanings when they name a Relation's parts.
+`end`, `familiarity` and `regard` are defined terms with these meanings when they name a Relation's parts. A Person's
+mood is **affect**, a fast state (§4.6), never a Relation dimension.
 
 ## 9.2 Commitment
 
@@ -821,19 +830,26 @@ A **Commitment** is what an accepted Agreement (§12.2), or an Office held (§9.
 - **what** is owed: an act, a transfer, or presence at a Place;
 - **by when**.
 
-It is owned by the System that formed it. It ends by exactly one Event from that System, citing its cause:
-- **fulfilled**;
-- **breached**;
-- **released**: the creditor lets it go;
-- **expired**.
+It is owned by the System that formed it. Its owner states these Events about it, each citing its cause:
+- **breached**: a failure to meet it, such as being late or missing a payment. The owner declares, per kind of
+  Commitment, whether a breach **ends** the Commitment or only records a partial failure while it continues.
+- It **ends** by exactly one of:
+  - **fulfilled**;
+  - **released**: the creditor lets it go;
+  - **expired**;
+  - **defaulted**: a breach the owner declares final.
 
 What a breach costs is that owner's consequence: its own Events, and nothing the owner did not declare.
 
 A Commitment is the **single home** of obligations, contracts, debts, promises a System records, and terms of
 office. The rules-in-use of §9.3 have no "must" of their own: a "must" is a Commitment plus its owner's
 consequence of a breach.
-- **Existing examples:** a shift is a Commitment from a job, and lateness is its breach (`ARC-287`); a punctual
-  agenda part (`ARC-280`); an accepted invitation's activity.
+- **Existing mechanisms read as Commitments.** These are interpretations at specification level, not instances.
+  No code has a Commitment type, a debtor and creditor, or the Events above.
+  - A shift reads as a Commitment from a job. `late-for-shift` reads as a partial breach (`ARC-287`), and the shift
+    still ends normally.
+  - A punctual agenda part (`ARC-280`).
+  - An accepted invitation's activity.
 - **What is not a Commitment:** a promise said only in speech is the speaker's intention in memory (§4.6, kind iv)
   until a System records it.
 
@@ -891,7 +907,8 @@ The constitutional level does not change while a World runs.
 **Informal norms are not world truth.** Nobody enforces them (INV-6). They live in Controller policy and memory. A
 System may let a Person act on one in two ways:
 - an act that **cites a fact the actor perceived** as its object, such as a reproach, praise, a report or
-  retaliation. The owner checks only that the actor's Observation contained that Event;
+  retaliation. The owner checks, from world truth, only that the actor was in the cited Event's audience when it
+  was recorded. Systems never read a Controller's Observations;
 - a **shared statement** that an author seeds as a System's data and discloses to an audience. It grants and
   forbids nothing.
 
@@ -999,8 +1016,16 @@ System's own typed Payload, where it is that System's contract rather than the k
 
 ## 11.1 Change and update functions
 
-Every change to a Person's inner state (§4.6), to a Relation's values (§9.1), to a Commitment (§9.2) or to the
-rules in force (§9.3) is an Event that cites its cause (INV-15).
+Every **discrete** change to authored or slow state is a fact with a cause (INV-15). That covers:
+- a disposition or Stance (§4.6, kind ii);
+- a Relation formed or dissolved, or its value moved by a contact (§9.1);
+- a Commitment (§9.2);
+- the rules in force (§9.3).
+
+A **lazily evolving** value is a pure function of its owner's last Event about it and of time, and writes no Event
+while it evolves. Examples are a need rising (§4.6, kind iii) and a familiarity fading. The next Event that touches
+it starts from its current reading (`ARC-284`, `ARC-86`). Its change is therefore traceable to that Event and the
+owner's declared rule.
 
 An **update function** is a pure, integer function that a System applies to Events it hears, in order to state or
 propose such a change. It is listed in an extension catalog (`ARC-62`). Examples:
@@ -1008,8 +1033,8 @@ propose such a change. It is listed in an extension catalog (`ARC-62`). Examples
 - bounded-confidence averaging;
 - a decay curve.
 
-A World driven only by rule-based Controllers changes only through update functions, so its changes are seeded and
-reproduce byte for byte. A language model changes world truth only through an Intent its owner validates. Removing
+In a World driven only by rule-based Controllers, every change comes from Systems resolving Intents, from Systems'
+Processes and reductions, and from update functions, all seeded. Such a World therefore reproduces byte for byte. A language model changes world truth only through an Intent its owner validates. Removing
 every model leaves every update function working.
 
 `update function` is a defined term with this meaning only.
