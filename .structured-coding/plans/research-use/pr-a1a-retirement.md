@@ -1,6 +1,6 @@
 # PR A1-a — Kernel and contracts for retiring an entity mid-run (entry mark's shape fixed)
 
-**Lifecycle:** `DRAFT` (2026-12-06). Not frozen. Implementation needs the operator's `DESIGN FROZEN` on this document.
+**Lifecycle:** `DRAFT` r2 (2026-12-06; red-team B1–B4 of `_reviews/687-20261206-b.md` folded in). Not frozen. Implementation needs the operator's `DESIGN FROZEN` on this document.
 **Direction:** [`a1-person-entry-exit.md`](a1-person-entry-exit.md) (AGREED DIRECTION, operator 2026-12-06, R-5).
 **Base audited:** `origin/main` `b2d2323f1`. **Branch (when frozen):** `kernel/a1a-retirement`, one worktree under
 `/Users/yuema137/mineworld-worktrees/`. **Decision record:** `ARC-381` (§9).
@@ -17,7 +17,7 @@ retirable type is refused before the world runs; a retired actor's intents are r
 
 **Non-goals.** Entry (`enter`, `Entered` marks produced) — A1-c. Any pack's handler or stance — A1-b1/b2. The
 `mortality` pack — #688 M-1. The save-fork recovery tool — A1-r. Seat closing (`PersonRetired`) — A1-b1. Client
-depiction — A1-d. No change to genesis, persistence formats or journal kinds.
+depiction — A1-d. No change to genesis, persistence formats or journal kinds; persistence gains only the halt (C3b).
 
 ## 2. Audit (what the commits touch)
 
@@ -27,17 +27,18 @@ depiction — A1-d. No change to genesis, persistence formats or journal kinds.
 | `contracts/src/event.rs:383–394, 510–540` | `EventEnvelope` and `EventEnvelopeFields` (deser via `try_from`) | `lifecycle: Vec<LifecycleMark>` in both, `serde(default, skip_serializing_if = "Vec::is_empty")` |
 | `contracts/src/relation.rs:122–130` | `RelationTypeDeclaration` (6 fields) | `on_retire: RetirePolicy`, `serde(default, skip_serializing_if = "RetirePolicy::is_dissolve")` |
 | `contracts/src/action.rs:215–244` | closed `Rejection` | `ActorNotActive` variant (`"actor_not_active"`) |
-| `kernel/src/system.rs:103–245` | `SystemDeclaration` builders | `retiring`, `observing_lifecycle`, `unaffected_by_retirement`; each field skipped when empty/false |
+| `kernel/src/system.rs:103–245, 495–700` | `SystemDeclaration` builders; `System` trait | persisted builders `retiring`, `observing_lifecycle` (skipped when empty); a **non-persisted** `System::retirement_stance()` (B2) |
 | `kernel/src/system.rs:276–335, 495–700` | `Emission`; `System`/`DynSystem` | `Emission::retiring`; `System::lifecycle` (default: no facts) |
 | `kernel/src/view.rs:242–480` | `WorldView` | `retire(entity) -> Result<Retirement, KernelError>`; `relate` guard |
 | `kernel/src/dispatch.rs` (749 lines) | `call`, `record`, `reduce`, `dispatch` | call-scoped pending retirements; mark check in `record`; observers in `reduce`; actor guard in `dispatch`; logic in a new `kernel/src/lifecycle.rs` so `dispatch.rs` does not grow past ~800 |
 | `kernel/src/world.rs:288–297, 440–520, 572–610` | `run_at`, `restore`, `enable/disable`, `destroy_entity` | composition check at genesis/restore/first `run_at`/enable/disable; restore refuses a surviving `Dissolve` edge; **`destroy_entity` removed** |
-| `kernel/src/relations.rs:205–235` | `remove_edges_of_destroyed_entity` | removed |
+| `kernel/src/relations.rs:205–235`, `relations/tests.rs:394`, `entities.rs:11,144`, `error.rs:165` | `remove_edges_of_destroyed_entity`; `Destroyed` in docs and code; `EntityNotDestroyed` | C1 renames mechanically (`EntityNotRetired`); C3 removes the function and the error |
+| `persistence/src/world.rs:117, 288–330, 380–465` | a kernel fault is journaled and the world goes on; `refuse_if_ahead` refuses after a failed commit | halting faults: journal the fault, then refuse every later input by name, write no snapshot (C3b) |
 | `kernel/src/error.rs` | `KernelError` | new variants (§3.5) |
 | `server/src/protocol/fact.rs:120–135` | `wire_fact` serializes the whole envelope | drop `lifecycle` from the projection (M3) |
 | `sdk/python/src/mineworld_sdk/wire/contract.py:122–131` | `Rejection` literals | add `"actor_not_active"` |
 | `Destroyed` readers: `systems/economy/src/{money,offer,proposal,system}.rs`, `systems/bodies/src/{shove,genesis}.rs`, `systems/presence/src/{resolve,event}.rs`, `systems/conversation/src/system.rs` | read `!= Destroyed` / `== Active` | mechanical rename only |
-| `destroy_entity` test callers: `kernel/tests/{world,two_systems}.rs`, `systems/presence/tests/presence.rs`, `systems/conversation/tests/conversation_and_presence.rs`, `tests/acceptance/tests/arrival_resolvers.rs` | host-side destroy | kernel tests: a test retirer through the pipeline; pack tests: a retired record built by `WorldSnapshot` restore (§6 F-9) |
+| the **seven** `destroy_entity` call sites: `kernel/tests/world.rs:249, 268`, `kernel/tests/two_systems.rs:352`, `systems/presence/tests/presence.rs:1043, 1084`, `systems/conversation/tests/conversation_and_presence.rs:664`, `tests/acceptance/tests/arrival_resolvers.rs:196` | host-side destroy | kernel tests: a test retirer through the pipeline; pack tests: a retired record built by `WorldSnapshot` restore (§6 F-9) |
 
 Persistence: a `KernelError` out of dispatch/advance is journaled as a `Fault` outcome; writes before it stand
 (`persistence/src/world.rs:288–310`). Composition equality is checked on restore (`world.rs:498`).
@@ -73,8 +74,14 @@ enum Rejection + ActorNotActive                          wire "actor_not_active"
 SystemDeclaration
   + retiring(EntityTypeSet)            the types this System may retire
   + observing_lifecycle(EntityTypeSet) the types whose retirement this System is told of
-  + unaffected_by_retirement()         a stance: holds no per-entity state any retirement must change
-  all three serialized only when non-empty/true (InstalledSystemRecord bytes unchanged for every existing System)
+  both persisted in InstalledSystemRecord only when non-empty (bytes unchanged for every existing System)
+
+enum NonObservingStance { Unaffected, Retains }
+System::retirement_stance(&self) -> Option<NonObservingStance>      default None
+  Unaffected  holds no component on, and runs no Process with, a retired entity
+  Retains     may hold components on a retired entity, kept unchanged as history; runs no Process with it
+  a code property: held in the registry entry, NEVER serialized, NOT part of composition equality (B2);
+  re-derived from the running build at every check, including restore
 
 enum Retirement { Retiring, AlreadyRetired }   #[must_use]
 
@@ -104,13 +111,23 @@ System::lifecycle(&self, world: &mut WorldView<Self>, change: &LifecycleChange) 
   caused by `Event(fact)` and join the next generation. `CASCADE_DEPTH_LIMIT` applies unchanged.
 - **L-5 (static, primary).** Checked by `World::check_lifecycle_composition` at `genesis`, `restore`, the first
   `run_at` of a world that had neither, and every `enable`/`disable`. If an enabled System declares `retiring(T)`:
-  (i) every enabled System declares `observing_lifecycle(S)` with `T ∈ S`, or `unaffected_by_retirement()`, or is
-  itself the retirer of `T` *and* observes `T`; (ii) no System declares both observing and unaffected;
+  (i) every enabled System declares `observing_lifecycle(S)` with `T ∈ S` or has a `retirement_stance()`, the
+  retirer included; (ii) no System both observes some type and has a non-observing stance;
   (iii) every relation type with `on_retire = Dissolve` whose `from_types` or `to_types` contains `T` is owned by a
   System observing `T`. Refusals name the System, the type and the relation type.
-- **L-6 (runtime backstop).** After each dispatch or fired instant has fully reduced, no `Dissolve` edge touches an
-  entity retired in that pass; else `EdgeSurvivedRetirement{relation_type, owner, entity}` (journaled `Fault`).
-  `restore` refuses the same state (`PersistedEdgeSurvivedRetirement`).
+- **L-6 (runtime backstop, halting; B1).** After each dispatch or fired instant has fully reduced, no `Dissolve` edge
+  touches an entity retired in that pass; else `EdgeSurvivedRetirement{relation_type, owner, entity}`. This is a
+  **halting** fault: the kernel sets `World::halted` (`Halt { revision_cause, error }`), returns the error, and refuses
+  every later `dispatch`/`advance_to` with `WorldHalted` without running anything; `snapshot` refuses while halted.
+  `PersistentWorld` journals the faulting input's `Fault` outcome as today, then refuses every later input by name
+  (`PersistError::Halted { revision, recovery: "mineworld save fork --before <revision>" }`) **without journaling
+  it**; a resume replays to that revision, reproduces the fault, and comes up halted. So no history is written on a
+  state restore would refuse, and `restore` still refuses a snapshot holding it (`PersistedEdgeSurvivedRetirement`).
+  The halt is not persisted; it is re-derived by replay. **For a composition L-5 accepts and whose handlers are
+  correct, a halt is unreachable.**
+- **L-12 (stale stance, halting; B3).** In the same check: a component row on the retired entity owned by an
+  `Unaffected` System, or a running or suspended Process listing it as a participant owned by an `Unaffected` or
+  `Retains` System, is `StanceStale{system, component_type | process_type, entity}`, halting as L-6.
 - **L-7** The kernel never removes a component or an edge, ends or edits a process, or cancels a deferral.
 - **L-8** `dispatch` returns `Rejected(ActorNotActive)` when the intent's actor record exists and is not `Active`, after
   routing (an unprovided action stays `Unavailable`, INV-10) and before `validate`. An unknown actor is unchanged.
@@ -131,8 +148,9 @@ them. Snapshots already persist lifecycle states.
 `RetireNotDeclared`, `UnmarkedLifecycleChange`, `LifecycleMarkWithoutRetirement`, `LifecycleMarkAtGenesis`,
 `LifecycleMarkDeferred`, `RetirementStanceMissing{retiring, system, entity_type}`,
 `RetirementStanceContradictory{system}`, `DissolveEdgeOwnerNotObserving{relation_type, owner, entity_type}`,
-`EdgeSurvivedRetirement{relation_type, owner, entity}`, `PersistedEdgeSurvivedRetirement{relation_type, entity}`,
-`RelateToRetired{relation_type, entity}`. Removed: `EntityNotDestroyed`.
+`EdgeSurvivedRetirement{relation_type, owner, entity}`, `StanceStale{system, held, entity}`, `WorldHalted{cause}`,
+`PersistedEdgeSurvivedRetirement{relation_type, entity}`, `RelateToRetired{relation_type, entity}`. Removed in C3:
+`EntityNotDestroyed` (renamed `EntityNotRetired` in C1). Persistence: `PersistError::Halted{revision, recovery}`.
 
 ## 4. Commit plan
 
@@ -147,35 +165,45 @@ them. Snapshots already persist lifecycle states.
   §3 is stated in a spec, not only here.
 
 ### C1 — contracts: retired state, marks, `on_retire`, `ActorNotActive`; wire stays unchanged
-- **Scope:** §3.1; `server/src/protocol/fact.rs` (`wire_fact` drops `lifecycle`); SDK literal; mechanical rename in
-  the four packs; `contracts/tests/entity.rs`, `contracts/tests/compile_fail/entity_lifecycle_cannot_be_assigned.rs`.
+- **Scope:** §3.1; `server/src/protocol/fact.rs` (`wire_fact` drops `lifecycle`); SDK literal; the mechanical rename
+  **everywhere it is referenced, so C1 is green alone (B4)**: kernel `entities.rs:11,144`, `relations.rs:210,221`,
+  `relations/tests.rs:394`, `world.rs:604`, `error.rs:165` (`EntityNotDestroyed` → `EntityNotRetired`); the four packs;
+  `contracts/tests/entity.rs`, `contracts/tests/compile_fail/entity_lifecycle_cannot_be_assigned.rs`. No deprecated
+  alias constant (pre-1.0, CLAUDE.md §4 rule 12).
 - [ ] rename + alias; [ ] `LifecycleMark`; [ ] envelope + fields + accessor + builder + repeat refusal
 - [ ] `RetirePolicy` + builder; [ ] `Rejection::ActorNotActive`; [ ] `wire_fact` strip; [ ] SDK literal
 - **Validation:** an existing envelope serializes byte-identically; JSON without `lifecycle` deserializes; a marked
   envelope round-trips; `"destroyed"` deserializes to `Retired`; a relation declaration without `on_retire` round-trips
   byte-identically; `wire_fact` of a marked and an unmarked envelope are equal; SDK parses
   `{"rejected":"actor_not_active"}`; `persistence/tests/fixtures/format-{2,3}` and `tools/cli/tests/fixtures/*` load.
-- **Acceptance:** `cargo test -p mineworld-contracts -p mineworld-server`, SDK `pytest` wire tests pass; no fixture
-  file changes.
+- **Acceptance:** `cargo check --workspace` green; `cargo test -p mineworld-contracts -p mineworld-kernel
+  -p mineworld-server` and the four packs' tests, SDK `pytest` wire tests pass; no fixture file changes.
 
 ### C2 — kernel: declarations and the static composition check
 - **Scope:** `system.rs` builders; new `kernel/src/lifecycle.rs` (`check_lifecycle_composition`); `world.rs` call
   sites (genesis path in `dispatch.rs:371`, `restore`, `run_at`, `enable`, `disable`); `error.rs`.
-- [ ] builders + skip-serialization; [ ] check (i)–(iii); [ ] call sites; [ ] errors
+- [ ] builders + skip-serialization; [ ] `retirement_stance()` held outside the persisted declaration
+- [ ] check (i)–(iii); [ ] call sites; [ ] errors
 - **Validation (kernel/tests/lifecycle_composition.rs):** a retirer with an observer and an unaffected System
   assembles; a System with no stance is refused naming it; observing+unaffected refused; a `Dissolve` relation owned by
   a non-observer refused; a `Keep` relation owned by a non-observer accepted when the owner is unaffected; disabling an
   observer after genesis refused; a world with no retirer and Systems with no stance assembles (inert);
-  `InstalledSystemRecord` bytes of a System without the new builders are unchanged.
+  `InstalledSystemRecord` bytes of a System without the new builders are unchanged; a System with a
+  `retirement_stance()` serializes byte-identically to the same System without one, and a save written by one restores
+  into the other (stance not in composition equality).
 - **Acceptance:** each refusal names system/type/relation as §3.5; `cargo test -p mineworld-kernel`.
 
 ### C3 — kernel: retire, marks, observers, guards, backstop; `destroy_entity` removed
 - **Scope:** `view.rs` (`retire`, `relate` guard), `system.rs` (`Emission::retiring`, `System::lifecycle`,
   `DynSystem`), `dispatch.rs` (`call` collects pending; `record` checks L-2/L-10 and applies L-3; `reduce` runs L-4;
   `dispatch` L-8; backstop L-6 after reduce and after `fire_instant`), `advance.rs`, `world.rs`
-  (`destroy_entity` removed; restore L-6), `relations.rs` (remove `remove_edges_of_destroyed_entity`); test migration.
+  (`destroy_entity` removed; restore L-6; `halted`), `relations.rs` (remove `remove_edges_of_destroyed_entity`); and
+  all **seven** call sites in the same commit: `kernel/tests/world.rs:249, 268` and `kernel/tests/two_systems.rs:352`
+  (a test retirer through the pipeline), `systems/presence/tests/presence.rs:1043, 1084`,
+  `systems/conversation/tests/conversation_and_presence.rs:664`, `tests/acceptance/tests/arrival_resolvers.rs:196`
+  (a retired record built by `WorldSnapshot` restore).
 - [ ] pending set per call; [ ] `Retirement` result; [ ] mark check + application; [ ] observer calls
-- [ ] actor guard; [ ] relate guard; [ ] backstop + restore check; [ ] genesis/deferral refusals
+- [ ] actor guard; [ ] relate guard; [ ] backstops L-6 and L-12, halting; [ ] restore check; [ ] genesis/deferral refusals
 - [ ] migrate `kernel/tests/{world,two_systems}.rs` to a test retirer; pack tests build the retired record via
   snapshot restore
 - **Validation (kernel/tests/retirement.rs):** retire in `resolve`, `react`, `wake`, `interrupt`, `lifecycle`;
@@ -183,22 +211,36 @@ them. Snapshots already persist lifecycle states.
   retiring one Organization: the second gets `AlreadyRetired`, no error; unmarked retire → error; mark without retire →
   error; undeclared type → `RetireNotDeclared`; a retired actor → `Rejected(ActorNotActive)` and no fact; a `Dormant`
   actor likewise; an unprovided action by a retired actor → `Unavailable`; relate `Dissolve` to retired refused, `Keep`
-  allowed; an observer that leaves its `Dissolve` edge → `EdgeSurvivedRetirement`; a deferral carrying a mark refused;
-  restore of a snapshot with a surviving `Dissolve` edge refused.
+  allowed; an observer that leaves its `Dissolve` edge → `EdgeSurvivedRetirement`, then the next dispatch and advance
+  → `WorldHalted` and `snapshot` refused; an `Unaffected` System holding a component on the retired → `StanceStale`;
+  a `Retains` System holding a component → accepted; a `Retains` System with a running Process listing the retired →
+  `StanceStale`; a deferral carrying a mark refused; restore of a snapshot with a surviving `Dissolve` edge refused.
 - **Acceptance:** `cargo test -p mineworld-kernel` and the migrated pack/acceptance tests; no `destroy_entity` in tree.
+
+### C3b — persistence: halting faults are honoured
+- **Goal:** B1 at the save level. **Scope:** `persistence/src/world.rs` (`dispatch`, `advance_to`, `snapshot`
+  writing, resume), `persistence/src/error.rs`; the server host maps `PersistError::Halted` to stopping the world with
+  the existing `ClosingReason::WorldStopped` and logs the recovery command; `mineworld run` prints it.
+- [ ] journal the halting fault; [ ] refuse later inputs unjournaled; [ ] no snapshot while halted; [ ] resume → halted
+- **Validation (persistence/tests/halt.rs):** a test world whose observer leaves an edge: the faulting input is
+  journaled with its `Fault`; the next input returns `Halted` naming the revision and the recovery and adds no journal
+  row; the save's row counts are unchanged by it; reopening the save replays to the fault and refuses the next input
+  identically; `verify` passes on the save as it stands.
+- **Acceptance:** `cargo test -p mineworld-persistence -p mineworld-server`.
 
 ### C4 — acceptance: the tiny retirement world, replayed and resumed; byte-identity
 - **Scope:** `tests/acceptance/tests/retirement_world.rs` (or `persistence/tests/retirement_resume.rs`, reusing
   `persistence/tests/support`). The world: three Persons, one Place; test Systems `reaper` (`retiring({Person})`,
   observes Person; an action `reap` and a scheduled `reap-at`), `ties` (owns a `Dissolve` relation `tied-to` over
   Persons, a per-Person component and a Process with Person participants; observes Person; on retire: unrelate, end
-  process, fact `untied`), `lamp` (unaffected).
+  process, fact `untied`), `lamp` (`Unaffected`), `badge` (`Retains`; a per-Person component).
 - [ ] world + scripts; [ ] kill-and-resume around the retiring revision (control / victim / survivor, as IC-1)
 - [ ] `verify` from genesis; [ ] fact-log-only reconstruction of who is retired
 - **Validation:** survivor's facts, journal and snapshots byte-equal the control's; `verify` passes; the retired
   Person's old facts still resolve; `reap` again → `AlreadyRetired` path emits a refusal fact of `reaper`'s own; intent
   by the retired → `actor_not_active` on the wire through `server` `wire` result frame test.
-- **AC-A1-1 (byte identity, no client change):** the full suite runs (a kernel change has undecidable reach,
+- **AC-A1-1 (A1-a: byte identity, no client change; the b-stage cost is AC-A1-1′ in the review §9 and is not
+  incurred here):** the full suite runs (a kernel change has undecidable reach,
   `ci_impact.py`): every existing test, fixture save (`format-2`, `format-3`, `pre-fe-save`, `pre-n2-market-town`)
   loads and verifies unchanged, `clients/agent/tests/golden` and `cognition/.../tests/golden` unchanged, and no file
   under `clients/` changes. Local runs follow R-LOAD-1 (crate-scoped locally; CI on the exact head is the gate).
@@ -219,6 +261,9 @@ them. Snapshots already persist lifecycle states.
 | M-10 | remove the backstop | C3 surviving-edge test |
 | M-11 | accept a mark on a deferral | C3 deferral test |
 | M-12 | composition check skipped on restore | C2/C4 restore test |
+| M-13 | `ties` declares `Unaffected` instead of observing (and its relation is `Keep`, so L-5 passes) | C4: `StanceStale` halts at the first `reap` (B3) |
+| M-14 | a halted world accepts the next input | C3/C3b halt tests |
+| M-15 | `retirement_stance()` serialized into the composition | C2 byte-equality of declarations |
 
 ## 6. Failure and edge cases
 
@@ -229,7 +274,10 @@ rejection (system bug). F-6 observer retires another entity: allowed, its own de
 F-7 cascade loop through retire/observe: bounded by the depth limit. F-8 a Process whose participants include the
 retired: its owner's duty (L-7); the static check guarantees the owner has a stance. F-9 pack tests needing a retired
 record: build it in a `WorldSnapshot` (public shapes) and `restore`; no test-only kernel door. F-10 an old save
-containing `"destroyed"`: none can exist (no production path), alias covers test fixtures.
+containing `"destroyed"`: none can exist (no production path), alias covers test fixtures. F-11 a halting fault:
+journaled, then the world refuses every input by name until the operator forks the save (C3b); unreachable for a
+correct composition. F-12 a pack's stance goes stale after a later code change: `StanceStale` at its first retirement,
+halting, never silent.
 
 ## 7. Verification commands (to fill with counts and wall time)
 
@@ -261,12 +309,16 @@ and check (inert without retirers); C3 behaviour; C4 tests only. No pack gains a
 > transition (`Retired`, renamed from `Destroyed`) applies when that fact is recorded; Systems declaring
 > `observing_lifecycle(T)` are called in the same instant; relation types declare `on_retire: Dissolve | Keep`; owners
 > clean their own state; the kernel removes nothing. A composition in which some enabled System has no stance on a
-> retirable type, or a non-observer owns a `Dissolve` relation over it, is refused before the world runs; a surviving
-> edge at runtime is a backstop fault, recovered by forking the save before that revision. A non-`Active` actor's
+> retirable type, or a non-observer owns a `Dissolve` relation over it, is refused before the world runs. Stances other
+> than observing are code properties, never persisted. A surviving edge or a stale stance at runtime is a halting
+> backstop fault: journaled, then every later input is refused until the operator forks the save before that revision. A non-`Active` actor's
 > intent is `Rejected(ActorNotActive)`. Marks are not projected to clients. Entry uses the same mechanism
 > (`entering(T)`, `Entered` marks; shape fixed now, built in A1-c) and covers Items and Organizations.
 >
-> **Consequences.** Worlds without a retirer are byte-identical. `World::destroy_entity` is removed. Packs gain a
+> **Consequences.** Worlds without a retirer are byte-identical after A1-a. When a pack becomes an observer (A1-b),
+> its persisted declaration changes, so existing saves of worlds composing it are refused as composition drift and
+> journal/sealed baselines re-record; facts do not move (`a1-person-entry-exit.md` §9, Q-A1-9). `World::destroy_entity`
+> is removed. Packs gain a
 > stance and handlers in A1-b; a world may install `mortality` exactly when the static check accepts its composition.
 
 ## 10. Open questions (A1-a)
@@ -277,7 +329,8 @@ and check (inert without retirers); C3 behaviour; C4 tests only. No pack gains a
 | Q-A1a-2 | Run the static check at genesis, restore, first `run_at` and enable/disable (not per `install`, which is incremental)? | **Yes.** |
 | Q-A1a-3 | Per fact: subscribers first, then lifecycle observers (L-4)? | **Yes**: a System reacting to `died` and observing retirement sees its own reaction first, deterministically. |
 | Q-A1a-4 | Ship `LifecycleMark::Entered` in contracts now, unproduced until A1-c? | **Yes**: the shape is the frozen part; a test pins its serialization. |
-| Q-A1a-5 | `unaffected_by_retirement()` is one global stance per System, not per type? | **Yes**: per-type observation is where precision is needed; "unaffected" is a whole-System statement. |
+| Q-A1a-5 | Non-observing stances (`Unaffected`, `Retains`) are one per System, not per type, and are never persisted? | **Yes**: per-type observation is where precision is needed; "unaffected" is a whole-System statement. |
 | Q-A1a-6 | Pack tests build retired records by snapshot restore instead of a test-only kernel API? | **Yes**: no back door into lifecycle survives in the kernel. |
 | Q-A1a-7 | Refuse retire marks at genesis (no authored dead ancestors in A1-a)? | **Yes**; deceased ancestors for kinship are a family-pack question with entry (A1-c). |
+| Q-A1a-9 | Halting is a kernel `World` state (re-derived by replay, never persisted) that persistence honours without journaling refused inputs? | **Yes** (B1): it holds for persisted and unpersisted hosts alike. |
 | Q-A1a-8 | Put the C4 world in `tests/acceptance` (subprocess kill/resume via `persistence/tests/support`) rather than extending IC-1's `kill_and_resume.rs`? | **Yes**: IC-1 stays as is; the new scenario is self-contained. |

@@ -8,7 +8,8 @@ the relevant PR design (first: [`pr-a1a-retirement.md`](pr-a1a-retirement.md)) c
 **Origin.** Gap A-1 (`overall.md` §5, `docs/plan-research-use`), TC-8 (`theory-coverage.md` rows 55, 69–73), Q-23 of
 `social-framework.md`. **Base:** `origin/main` `b2d2323f1`; branches `mvp0/pr-ad-a-conversation` (#683),
 `mvp0/pr-ad-b-meal` (#682), `docs/plan-social-framework` (#679, GOV-a), `docs/plan-health-mood` (#688) were read too.
-**Revision r2 (2026-12-06):** red-team review `_reviews/687-20261206.md` (H1, H2, M1–M3, nits) and the health-affect
+**Revision r3 (2026-12-06):** red-team second review `_reviews/687-20261206-b.md` (B1–B4) folded in: halting faults,
+non-persisted stances, a stale-stance check, the exact save cost of A1-b. **Revision r2 (2026-12-06):** red-team review `_reviews/687-20261206.md` (H1, H2, M1–M3, nits) and the health-affect
 cross-check (§6.4) folded in; operator ruling R-5 recorded.
 
 ## 0. Operator rulings (2026-12-06, translated by the coordinator)
@@ -38,7 +39,7 @@ cross-check (§6.4) folded in; operator ruling R-5 recorded.
 - `WorldView` exposes component writes, `relate`/`unrelate`, `defer`, process control and interrupts; **no entity
   creation or lifecycle change is reachable from a System** (`view.rs`).
 - A `KernelError` out of a dispatch is journaled as that input's `Fault` outcome and the world goes on; writes made
-  before the error stand, and replay reproduces the fault byte for byte (`persistence/src/world.rs:288–310`).
+  before the error stand, and replay reproduces the fault byte for byte (A-1 adds *halting* faults, §4.8) (`persistence/src/world.rs:288–310`).
 - There is no tool to rewind or fork a save before a revision (no `truncate`/`rewind` in `persistence/` or
   `tools/cli/`).
 
@@ -124,14 +125,22 @@ refused before the world runs, not discovered at the first death (H1).**
    edge; owners unrelate their own.
 7. **Static composition check (primary guard, H1).** Before genesis, on restore and on enable/disable: if any enabled
    System declares `retiring(T)`, every enabled System must declare its **stance** on `T` —
-   `observing_lifecycle(T)` or `unaffected_by_retirement()` — and no System may own a `Dissolve` relation type whose
+   `observing_lifecycle(T)`, a non-persisted `retirement_stance()` of `Unaffected` (holds no state about a retired entity) or
+   `Retains` (holds per-entity state that stays unchanged as history, runs no Process with it) — and
+   no System may own a `Dissolve` relation type whose
    ends admit `T` without observing `T`. Otherwise the composition is refused, naming the System. This covers
    components, processes (F-9) and edges without declaring process kinds, and it refuses an unprepared Market Town at
    assembly instead of at the first death.
-8. **Runtime backstop.** At the end of each instant's cascade, a `Dissolve` edge still touching a retired entity is a
-   `KernelError::EdgeSurvivedRetirement` (journaled as a fault, per §1.1). Recovery (operator): fork the save from the
-   last snapshot before the faulting revision into a new instance with a fixed composition (`mineworld save fork
-   --before <revision>`, a new CLI path, Q-A1-10); the original save is never edited.
+8. **Runtime backstops halt the world (B1, B3).** After a pass that retired something has fully reduced: a `Dissolve`
+   edge still touching the retired entity (`EdgeSurvivedRetirement`); or a component on it owned by an `unaffected`
+   System, or a running/suspended Process listing it owned by an `unaffected` or `retains` System (`StanceStale`), is a
+   **halting** fault. The fault is journaled as that input's outcome, like every kernel fault, and then the world is
+   **halted**: every later input is refused by name (`WorldHalted { revision, recovery }`) without being journaled, no
+   further snapshot is written, and a resume that replays to that revision comes up halted again. So no history is
+   ever written on a state that restore would refuse. Recovery (operator): `mineworld save fork --before <revision>`
+   (A1-r, Q-A1-10) builds a new instance from the last snapshot before the faulting revision under a fixed composition;
+   the original save is never edited. **For a composition the static check accepts and whose stances are true, these
+   halts are unreachable**; they catch a stance that went stale or a handler that is wrong.
 9. **Typed "already retired".** `WorldView::retire` returns `Retirement::Retiring` or `Retirement::AlreadyRetired`;
    only a retirement the call then fails to mark is an error. Two observers dissolving one household is ordinary.
 10. **Guards**: dispatch rejects an intent whose actor is not `Active` (`Rejection::ActorNotActive`, wire
@@ -151,7 +160,7 @@ refused before the world runs, not discovered at the first death (H1).**
 
 Exact types and invariants are fixed in [`pr-a1a-retirement.md`](pr-a1a-retirement.md) §3. In outline:
 `LifecycleMark { Retired{entity, from} | Entered{entity, key, entity_type, tags} }`; `LifecycleChange`; `Retirement`;
-`RetirePolicy`; `SystemDeclaration::{retiring, entering, observing_lifecycle, unaffected_by_retirement}`;
+`RetirePolicy`; `SystemDeclaration::{retiring, entering, observing_lifecycle}`; `System::retirement_stance()`;
 `System::lifecycle`; `Rejection::ActorNotActive`; invariants L-1 … L-11 there.
 
 ## 6. Entry, stages, family requirements, health cross-check
@@ -204,7 +213,7 @@ headless seats `stride − 1` (`ARC-341`), memory-home growth per seat, monotoni
 ## 7. Obligations when a Person retires (method: every `impl ProcessKind` and every `.owning::<_>` in the tree)
 
 `Kind` = per-Person component (C), Process with Person participants (P), edge (E). "Obs" = must observe; "Unaff" =
-may declare `unaffected_by_retirement()`. Entry duties are in A1-c.
+stance `Unaffected`; "Retains" = stance `Retains` (§4.7). Entry duties are in A1-c.
 
 | Owner | State (code) | Retire duty | Stance | Stage |
 | --- | --- | --- | --- | --- |
@@ -226,7 +235,7 @@ may declare `unaffected_by_retirement()`. Entry duties are in A1-c.
 | price-survey | C `PriceBook` per surveyor | keep frozen (no resurvey) | Obs | b2 |
 | attributes | C `Traits`; P `NewcomersProcess`, `CatalogueProcess` | keep traits; refuse an in-flight `evolving` change about a retired Person (`person-retired`); a retired newcomer not yet admitted is never admitted | Obs | b2 |
 | governance (GOV-a, designed) | P `ballot` (tallies, who voted) | cast votes stand; uncast = not cast; quorum counts the electorate at close among `Active` Persons; Offices vacated when Offices exist | Obs | its own PRs |
-| persona, naming, appearance | C `PersonaComponent`, `DisplayName`, `Look` | keep (history, labels) | Unaff | b1 |
+| persona, naming, appearance | C `PersonaComponent`, `DisplayName`, `Look` | keep (history, labels) | Retains | b1 |
 | calendar, weather, happenings, item | P `CalendarProcess`, `ClimateProcess`, `RecordProcess`, `AlmanacProcess`, `HappeningProcess`; C world/place/item-level | none (world-level) | Unaff | b1 |
 | any pack with a `Deferral` naming a Person | — | its reducer tolerates a retired subject (F-6) | — | b1/b2 |
 | any action whose **target** is a Person | — | `validate` refuses a retired target | — | b1/b2 |
@@ -244,10 +253,30 @@ ARC-128's keyed words only.
 
 ## 9. Acceptance highlights (detailed in each PR design)
 
-AC-A1-1 (A1-a): with no System declaring the new builders, every golden, save, snapshot and `verify` is byte-identical;
-no client change. AC-A1-1′ (b-stages): a world that installs no retirer keeps byte-identical **facts and observation
-goldens**; snapshot composition records change only where a pack adds a declaration (the existing rule for any
-declaration change, Q-A1-9). AC-A1-2: a tiny test world retires a Person, is killed, resumed and verified.
+**What is persisted (B2).** `retiring(T)` and `observing_lifecycle(T)` change behaviour and are persisted in the
+composition record (skipped when empty). the stances `Unaffected` and `Retains` change only the
+static check; they are code properties, **never persisted**, re-derived from the running build and re-checked at every
+restore. `on_retire` is persisted only when `Keep`; no shipped relation type becomes `Keep` in A1-b (`present-in` stays
+`Dissolve`, J-3), so relation declarations do not move.
+
+- **AC-A1-1 (A1-a):** no shipped System declares any new builder, so every fact, journal row, sealed block,
+  snapshot, fingerprint, summary and `verify` result of every shipped world, and every committed fixture save, is
+  byte-identical; no file under `clients/` or the SDK's parsing of existing frames changes.
+- **AC-A1-1′ (A1-b1, A1-b2), the true cost.** Each pack that becomes an **observer** gains a persisted
+  `observing_lifecycle(Person)`: in A1-b1 presence, bodies, posture, movement, sleep, needs, schedule, consumption; in
+  A1-b2 conversation, relationships, employment, economy, inventory, item-transfer, group-activity, notices,
+  price-survey, attributes. Every shipped world composes presence, movement, bodies and conversation, so:
+  - **facts** (`facts-300s`, fact fingerprints) of every world without a retirer stay byte-identical;
+  - the **genesis journal row** carries the composition, so `journal-300s`, `sealed-300s`, snapshots and any summary
+    that prints the composition move in bodies-yard, social-cafe, market-town and lakeside — once at A1-b1 and once
+    at A1-b2 — re-recorded with a `reason` line in `scripts/baselines.txt` (the AD-a/AD-b precedent);
+  - **every existing save of those four worlds is refused at resume** as composition drift
+    (`RestoredCompositionDiffers`), by name, and left unchanged — the documented path of FE-a (`C-FE-2`,
+    `pre-fe-save`) and N2 (`N2-I14`, `pre-n2-market-town`). No migration tool exists or is proposed. Each observer
+    pack bumps its `SystemVersion` in its A1-b PR so the drift names the cause, and each A1-b PR adds a fixture-save
+    refusal test.
+  - Packs that become `unaffected` or `retains` change no byte.
+- **AC-A1-2:** a tiny test world retires a Person, is killed, resumed and verified.
 
 ## 10. Staged PRs (H2 restated)
 
@@ -255,7 +284,7 @@ declaration change, Q-A1-9). AC-A1-2: a tiny test world retires a Person, is kil
 | --- | --- | --- |
 | A1-0 | this review + ARC-381 + `CORE_CONCEPTS` §3/`MODULE_SPEC` text | — |
 | A1-a | kernel and contracts for retirement; entry mark's shape fixed | **death in a tiny test world** whose packs are all observers or unaffected (its own fixture) |
-| A1-b1 | presence, bodies, posture, movement, sleep, needs, schedule, consumption; persona/naming/appearance/world-level packs declare unaffected; server seat close + roster; cognition archive | death in a world composed of only those packs |
+| A1-b1 | presence, bodies, posture, movement, sleep, needs, schedule, consumption; persona/naming/appearance declare `retains`, world-level packs `unaffected`; server seat close + roster; cognition archive | death in a world composed of only those packs |
 | A1-b2 | conversation, relationships, employment, economy, inventory/item-transfer, group-activity, notices, price-survey, attributes | **death in Market Town** |
 | A1-r | `mineworld save fork --before <revision>` recovery path | operator recovery for the backstop |
 | A1-c | entry: `enter`, attributes entrant sampling/inheritance, roster rule, cognition lazy section | births |
@@ -265,7 +294,7 @@ declaration change, Q-A1-9). AC-A1-2: a tiny test world retires a Person, is kil
 composition check (§4.7) refuses any world in which `mortality` (`retiring({Person})`) is enabled while some enabled
 System has no stance on `Person` or owns a `Dissolve` edge over Persons without observing. The minimal handler set of
 a world is therefore exactly *its own enabled Systems*, each declaring `observing_lifecycle(Person)` or
-`unaffected_by_retirement()`. For Market Town that set spans A1-b1 and A1-b2, so `mortality` there needs
+a `retirement_stance()`. For Market Town that set spans A1-b1 and A1-b2, so `mortality` there needs
 **A1-a + A1-b1 + A1-b2**; before that it runs in the A1-a test world or a world of b1 packs only, and Market Town keeps
 #688's interim "out of play" grade.
 
@@ -277,17 +306,20 @@ dynamic roster.
 
 ## 12. Questions
 
-| ID | Question | Answer |
-| --- | --- | --- |
-| Q-A1-1 | Adopt option (a) for entry and exit? | **Ruled yes** (R-5). |
-| Q-A1-2 | Rename `Destroyed` → `Retired`? | **Ruled yes**, in A1-a, with `serde(alias = "destroyed")`. |
-| Q-A1-3 | Entrant keys from the entering pack? | **Ruled yes.** |
-| Q-A1-4 | Emigration with return uses `Dormant`, later? | **Ruled yes.** |
-| Q-A1-5 | Entered Persons seatable by a world roster rule, ≤ `stride − 1`? | **Ruled yes.** |
-| Q-A1-6 | Accept monotonic registry growth? | **Ruled yes**; measure in A1-c. |
-| Q-A1-7 | Missed cleanup handling | **Ruled, refined (R-5):** static composition check first; the runtime fail-stop is a backstop with a documented recovery. |
-| Q-A1-8 | Reject intents of any non-`Active` actor, `Dormant` included? | **Ruled yes.** |
-| Q-A1-9 | Persist the new declarations in the snapshot composition (so b-stage packs change composition bytes, as any declaration change does)? | **Recommend yes**: a composition that hides behaviour from the save is worse than a composition change. |
-| Q-A1-10 | Add `mineworld save fork --before <revision>` (A1-r) before any opt-in world ships? | **Recommend yes**; it never edits the original save. |
-| Q-A1-11 | Conversation with a retired partner ends at once (`conversation-ended`) rather than timing out? | **Recommend end at once.** |
-| Q-A1-12 | Remains: presence removes the retired Person from every Place; perceivable remains are a later deathcare pack's own entity (e.g. an Item entered at that Place)? | **Settled jointly with #688 (J-3)**; recorded as FR-1 (§6.5), not designed. |
+Status: whether the answer changed since R-5 ("按照这些", 2026-12-06).
+
+| ID | Question | Answer | Changed since R-5? |
+| --- | --- | --- | --- |
+| Q-A1-1 | Adopt option (a) for entry and exit? | **Ruled yes.** | no |
+| Q-A1-2 | Rename `Destroyed` → `Retired`? | **Ruled yes**, in A1-a (C1), with `serde(alias = "destroyed")`. | no |
+| Q-A1-3 | Entrant keys from the entering pack? | **Ruled yes.** | no |
+| Q-A1-4 | Emigration with return uses `Dormant`, later? | **Ruled yes.** | no |
+| Q-A1-5 | Entered Persons seatable by a world roster rule, ≤ `stride − 1`? | **Ruled yes.** | no |
+| Q-A1-6 | Accept monotonic registry growth? | **Ruled yes**; measure in A1-c. | no |
+| Q-A1-7 | Missed cleanup handling | **Ruled, refined:** static composition check first; runtime backstops (`EdgeSurvivedRetirement`, `StanceStale`) **halt the world**, recovered by `save fork --before`. | refined (red team; halting added in r3 within the ruling's intent) |
+| Q-A1-8 | Reject intents of any non-`Active` actor, `Dormant` included? | **Ruled yes**, as `Rejection::ActorNotActive`. | no (variant named) |
+| Q-A1-9 | **Needs an explicit operator answer.** Accept the cost in §9 AC-A1-1′: persist `retiring`/`observing` only; at A1-b1 and again at A1-b2 every existing save of all four shipped worlds is refused as drift and journal/sealed baselines re-record; facts unchanged? | **Recommend yes**, landing A1-b1 and A1-b2 back to back so users meet one break. Narrower alternative if unacceptable: persist only `retiring` (no save breaks until a world installs a retirer), at the price of a composition record that does not show who is told of retirements. | **new, changed** (r1's "persist all" withdrawn) |
+| Q-A1-10 | Add `mineworld save fork --before <revision>` (A1-r) before any opt-in world ships? | **Recommend yes**; it never edits the original save. | new |
+| Q-A1-11 | Conversation with a retired partner ends at once (`conversation-ended`) rather than timing out? | **Recommend end at once.** | new |
+| Q-A1-12 | Remains: presence removes the retired Person from every Place; perceivable remains are a later deathcare pack's own entity? | **Settled jointly with #688 (J-3)**; FR-1. | new, settled |
+| Q-A1-13 | Two non-persisted stances, `unaffected` (no state about the entity) and `retains` (per-entity state kept as history, no Process), both checked by `StanceStale`? | **Recommend yes** (B3; persona, naming, appearance retain). | new |
