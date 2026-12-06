@@ -277,8 +277,9 @@ time**, including every social, commercial, eating and posture act a reader of h
 
 | # | Commit | Implementation | Deterministic validation | LLM logic review |
 | --- | --- | --- | --- | --- |
-| 1 | `feat(consumption): a meal is a meal Process ending in meal-ended` | [ ] | [ ] | [ ] |
-| 2 | `test(goldens): re-record for the meal Process` | [ ] | [ ] | [ ] |
+| 1 | `2c32ba15` `feat(consumption): a meal is a meal Process ending in meal-ended` | [x] `src/meal.rs` (new, 170 lines), `system.rs` resolve/wake, `codec.rs`, `lib.rs`, README, MODULE_SPEC §4.2 | [x] `cargo test -p mineworld-consumption` all binaries PASS (meal 3/3, eat, paced, needs_* incl. restart); fmt, `clippy --all-targets -D warnings` clean | [x] §8.5 |
+| 2 | `498be28d` `test(goldens): re-record the CLI fixtures for the meal Process` | [x] pre-n2 `run-seed-7-days-2.txt`, posture_life Market Town + Lakeside, Lakeside `doorways-only-30d-seed7.txt`, each with its reason | [x] `sleep_until`, `posture_life`, `lakeside_bodies::without_bodies_only_the_doorways_moved` PASS on the new files; posture-withheld independence check PASS; withheld-offer build identical to unmodified | [x] every moved line is a `meal-ended` count or a day line moved by exactly the meal ends |
+| 3 | `test(baselines): re-record scripts/baselines.txt for the meal Process` | [x] lakeside and market-town sections, one AD-b reason line each | [x] `ci_parity.py record --profile long` of `2c32ba15` (Darwin/arm64, 3 010 s); `baseline check` before: FAIL on lakeside and market-town only (bodies-yard, social-cafe PASS: AC-AD-3); after `baseline write`: PASS | [x] every summary is +1 line (`facts meal-ended`); no number edited by hand |
 
 ### 8.4 Review dispositions (red-team `_reviews/669-20261205.md`)
 
@@ -292,3 +293,65 @@ time**, including every social, commercial, eating and posture act a reader of h
   and the pre-n2 `run-seed-7-days-2.txt` (withheld-offer method, SOURCE.md) besides `scripts/baselines.txt`. Whichever
   of AD-a / AD-b merges second re-records all of them.
 - **B1, M2** — AD-a's; not touched here. **L1** — no motivated-run counts are added to AD-b's goldens.
+
+### 8.5 Evidence and review (AD-b)
+
+**AC-AD-1 (meal half), Market Town headless, 2 days, local debug build of `2c32ba15`.** `mineworld run
+worlds/market-town --headless --seed {7,11} --days 2 --save <scratch>`, then for every person `mineworld perceived
+… --json` checked by a scratch script (each `items-consumed` / `portion-used` lies in `[started, at)` of one of that
+person's `meal-ended` and is in its `items`; the item counts match; every `meal-ended` has the eater as sole
+participant):
+
+```text
+seed 7   acts 73 (items-consumed 24, portion-used 49)  meals 67  acts in a meal still open at the end 0  violations 0
+seed 11  acts 75 (items-consumed 22, portion-used 53)  meals 71  acts in a meal still open at the end 0  violations 0
+```
+
+Before / after (Alice, seed 7, `mineworld perceived … --person alice`):
+
+```text
+before (main build a9cc944d, 1 day)              after (2c32ba15, 2 days)
+640  27900 items-consumed  action:336            709  28800 items-consumed  action:390
+671  28800 items-consumed  action:355            787  29400 meal-ended      process:23   (a drink: 10 min)
+1101 39600 items-consumed  action:655            975  34200 items-consumed  action:577
+2654 60300 items-consumed  action:1809           1014 34800 meal-ended      process:27
+                                                 2065 55800 items-consumed  action:1345
+                                                 2103 57000 meal-ended      process:34   (food: 20 min)
+```
+
+`meal-ended` payload, e.g. `{"items":[{"entity":"29","entity_type":"item"}],"person":{"entity":"10",…},"started":28800}`.
+The seed-7 2-day summary differs from the base only by `facts meal-ended 67` and day lines that move by exactly those
+67 facts and their advance rows: no decision moved.
+
+**AC-AD-2.** `mineworld replay worlds/market-town --save …`: seed 7 5 301 revisions, 7 365 facts and 4 snapshots
+reproduced byte for byte; seed 11 5 288 / 7 329 / 4. Neither run ends with an open meal (nobody eats at midnight);
+an open meal across save/restore is covered by AC-AD-4's test, whose resume re-executes the journal.
+
+**AC-AD-3.** The long record's `baseline check` against the base's `scripts/baselines.txt`: bodies-yard and social-cafe keep every key; only lakeside and market-town move. PASS.
+
+**AC-AD-4.** `systems/consumption/tests/meal.rs::a_world_stopped_mid_meal_and_resumed_ends_the_meal_with_its_whole_extent`:
+SQLite save, a portion of a loaf at 05:00 (`portion-used`), stop at 05:10 (meal running, end 05:20), drop, resume,
+the meal is still there; another portion at 05:15 (end → 05:35), water at 05:30 (end → 05:40); `meal-ended` at 05:40
+with `started` 05:00 and `items` [loaf, loaf, water]; the resumed world's facts equal the uninterrupted world's byte
+for byte. PASS.
+
+**Mutation checks.** (a) the meal is never extended (`reschedule_process` skipped): `meal::a_meal_starts_…` and
+`meal::a_world_stopped_mid_meal_…` FAIL by name. (b) the meal never ends (`finish` reschedules to no end and states
+nothing): all three `meal` tests FAIL by name. Both reverted; 3/3 PASS.
+
+**Review (debt, boundaries, sizes).**
+- Boundaries: the Process kind, its state and `meal-ended` are `consumption`'s; no other pack, no kernel, contract,
+  client or controller file changed. Inventory's facts and needs' fold are untouched (effects at each act's instant).
+- `ARC-173`: `meal-ended` is `Visibility::Participants` with the eater alone; `consumption` still discloses no
+  component. Perceived streams of others carry nothing about a meal (checked by the scratch script: every
+  `meal-ended` a person perceives is their own).
+- Sizes: `meal.rs` 170 lines, longest function `partake` 35 lines; `system.rs` 131 → 147; `tests/meal.rs` 308. No new
+  debt; no threshold crossed.
+- Lookup is a scan of the running Processes (one per eater at most, a few dozen in a town); a component index would
+  add an owned component for no measured need (BD-AD-b-4). Reconsider if a world runs thousands of eaters.
+- Robustness: a Process whose state does not decode is an explicit `ProcessNotRunning` error, as sleep does; a
+  superseded wake is ignored by the kernel.
+
+**Merge order (M3, L1).** #600's fix and AD-a move the same Market Town keys and fixtures. Whichever merges after
+AD-b re-records all of them (`scripts/baselines.txt` long record; pre-n2 by the withheld-offer method; posture_life with
+the posture-withheld check; Lakeside doorways-only); if AD-b merges after them, it does so itself before merge.
