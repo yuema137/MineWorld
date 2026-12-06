@@ -254,3 +254,30 @@ functional-only).
 | **Q-DP-5** | One `mineworld` binary for both stacks, or feature-gate game-only commands (`far-field`, Presentation Pack validation)? | **One binary, no feature flag.** The weight is small (no heavy dependency), a flag doubles the test matrix, and validating a Presentation Pack is a platform function. |
 | **Q-DP-6** | Is Lakeside a game-stack world (requires Presentation Packs) and Market Town the simulation stack's reference world? | **Yes.** No contract change to ARC-54/ARC-102; simulation-rule tests use worlds that do not require a Presentation Pack (DP-3). |
 | **Q-DP-7** | Land DP-1 and DP-2 before the MVP trial? | **Yes.** Docs plus a CI condition; neither touches the trial's code. |
+
+## 8. DP-1 evidence (2026-12-06)
+
+The headless install of `docs/HEADLESS_INSTALL.md` §2 was run in a fresh clone from GitHub, in
+`/Users/yuema137/mineworld-worktrees/_scratch/dp1-headless/`, on macOS. The clone was deleted afterwards.
+
+| Command | Result |
+| --- | --- |
+| `git clone --filter=blob:none --no-checkout https://github.com/yuema137/MineWorld` | PASS; 1.1 s; `.git` 6.6 MB; 4 260 commits; `origin/main` = `963f0ae5` |
+| `git sparse-checkout set --cone …` (the 23 paths) then `git checkout main` | PASS; checkout plus `.git` = 33 MB (`.git` 12 MB); `git lfs ls-files` printed nothing, so LFS was never invoked |
+| `cargo build --release -p mineworld-cli` (through `cast-slots/with-slot.sh`, after `PRIORITY_ONLY` cleared) | PASS; 1 min 41 s with a warm `~/.cargo` registry; `target/release/mineworld` is 42.6 MB |
+| `mineworld validate worlds/market-town` | PASS; exit 0; prints "worlds/market-town is a valid World Pack." |
+| `mineworld run worlds/market-town --headless --seed 7 --days 3 --save ../market-town-run` | PASS; exit 0; `faults 0`; 10 917 facts; 1.6 s wall |
+| `mineworld inspect ../market-town-run` | PASS; exit 0; lists the save, all 22 systems and the head revision |
+| `validate` of `worlds/social-cafe` and `worlds/bodies-yard` | PASS; exit 0 each |
+| `validate worlds/lakeside` (expected refusal, §4 of the spec) | PASS as documented; exit 1, "requires: mineworld-default-2d is not in this build, and no pack directory was given" |
+
+Checks: `scripts/check_decision_ids.py` (277 ids, all distinct; index current) and
+`scripts/check_doc_headings.py` (257 numbered sections, none duplicated). Both PASS.
+
+Not verified:
+- the Windows PowerShell form;
+- Linux;
+- a cold `~/.cargo` cache.
+
+These are stated as such in the spec. The guide's CI covers a full-clone build on all three platforms; the
+cone gets a CI proof with DP-3.

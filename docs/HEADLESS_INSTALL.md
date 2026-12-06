@@ -98,6 +98,6 @@ about 786 MiB. The cold release build is the same as the full build's.
 ## 5. Keeping this file true
 
 The commands in §2 were run in a fresh clone under `/Users/yuema137/mineworld-worktrees/_scratch/` on
-2026-12-06 with the results recorded in the dual-platform plan (§8, DP-1 evidence). Until DP-3 makes
+2026-12-06 (macOS, `main` @ `963f0ae5`; the results are recorded in the dual-platform plan §8). The Windows form, Linux and a cold Cargo cache were not run. Until DP-3 makes
 CI prove the cone, any change to the workspace members, to `include_str!`/`include_bytes!` paths, or to a
 World Pack's `requires:` must re-run §2 by hand and update §3.
