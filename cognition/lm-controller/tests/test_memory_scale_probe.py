@@ -41,8 +41,9 @@ def test_the_cafe_for_seventy_days_holds_the_steady_state_relations(tmp_path: Pa
     run = run_scale(spec, tmp_path)
     seats = [seat for home in run.homes for seat in home.seats]
     assert len(seats) == 12
+    # Every check first, so a failure names its S-n (a stopped daily pass is S-7c, not a missing count).
+    assert check(run) == []
     # The relations covered something on every seat: never a vacuous pass.
     assert all(seat.rw0_covered and seat.rw1_covered for seat in seats), [
         (seat.seat, seat.rw0_covered, seat.rw1_covered) for seat in seats
     ]
-    assert check(run) == []

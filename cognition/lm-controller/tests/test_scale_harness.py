@@ -113,6 +113,14 @@ def test_each_check_fires_on_its_planted_violation(smoke: ScaleRun) -> None:
             windowed, homes=(replace(home, seats=(planted_seat, *home.seats[1:])), *smoke.homes[1:])
         )
         assert any(m.startswith("S-7w") and word in m for m in check(run))
+    # R-W0 is judged only when the daily passes hold (S-7c): without them only S-7c speaks.
+    no_passes = replace(broken, day_passes=broken.day_passes[:-1])
+    run = replace(
+        windowed, homes=(replace(home, seats=(no_passes, *home.seats[1:])), *smoke.homes[1:])
+    )
+    messages = check(run)
+    assert any(m.startswith("S-7c") for m in messages)
+    assert not any("R-W0" in m for m in messages)
     marked = replace(
         seat, dump_sha256="0" * 64, l2_empty_days=(9,), most_met_in_l3=False, unexplained=3
     )

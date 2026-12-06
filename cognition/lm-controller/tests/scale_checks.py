@@ -91,8 +91,10 @@ def _seat_steady(spec: ScaleSpec, seat: SeatResult) -> list[str]:
                 f"S-7b {seat.seat}: private {seat.private_end} B > {PLATEAU} * {seat.private_at_plateau} B "
                 f"at day {spec.plateau_day}"
             )
+    passes_hold = True
     if spec.steady:
         wanted = list(seat.fact_days[1:])
+        passes_hold = bool(wanted) and list(seat.day_passes) == wanted
         if not wanted:
             out.append(f"S-7c {seat.seat}: INCONCLUSIVE, no fact day after the first")
         elif list(seat.day_passes) != wanted:
@@ -104,17 +106,19 @@ def _seat_steady(spec: ScaleSpec, seat: SeatResult) -> list[str]:
                 f"(missing {missing[:5]}, extra {extra[:5]}, repeated {twice})"
             )
     if spec.window_checks:
-        out.extend(_seat_windows(seat))
+        out.extend(_seat_windows(seat, rw0=passes_hold))
     return out
 
 
-def _seat_windows(seat: SeatResult) -> list[str]:
-    """R-W0 and R-W1 (S-7w): each must have covered something, and nothing may break it."""
+def _seat_windows(seat: SeatResult, *, rw0: bool) -> list[str]:
+    """R-W0 and R-W1 (S-7w): each must have covered something, and nothing may break it. R-W0 is judged only when
+    S-7c held (step-28 section 15.1.6): "older than the last daily pass" means nothing without the daily passes, so with
+    S-7c failed its message stands for both."""
     out: list[str] = []
-    for name, covered, broken in (
-        ("R-W0", seat.rw0_covered, seat.rw0_broken),
-        ("R-W1", seat.rw1_covered, seat.rw1_broken),
-    ):
+    relations = [("R-W1", seat.rw1_covered, seat.rw1_broken)]
+    if rw0:
+        relations.insert(0, ("R-W0", seat.rw0_covered, seat.rw0_broken))
+    for name, covered, broken in relations:
         if not covered:
             out.append(f"S-7w {seat.seat}: {name} INCONCLUSIVE, covered {covered}")
         elif broken:
