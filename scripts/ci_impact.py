@@ -284,6 +284,25 @@ def module_users(package: Package, inner: str, readers: Readers) -> list[str]:
     return sorted(users) or sorted(package.tests)
 
 
+def data_users(package: Package, inner: str, readers: Readers) -> list[str]:
+    """The test targets of `package` whose Rust files name the test data file `inner` (`tests/...`, not a `.rs`
+    file), by its path under `tests/`, else by its directory's (#664: `tests/fixtures/posture_life/SOURCE.md`
+    is read by `posture_life.rs` through `"/tests/fixtures/posture_life"`). Empty when nothing names either:
+    the caller then fails closed. A data file is never a shared test module, which would select every target."""
+    relative = inner[len("tests/"):]
+    directory = relative.rsplit("/", 1)[0] if "/" in relative else ""
+    for name in [relative, *([directory] if directory else [])]:
+        users = set()
+        for reader in readers(name):
+            if reader.startswith(package.directory + "/tests/"):
+                within = reader[len(package.directory) + 1:]
+                target = target_of(package, within)
+                users |= {target} if target is not None else set(module_users(package, within, readers))
+        if users:
+            return sorted(users)
+    return []
+
+
 def select_in_package(selection: Selection, workspace: Workspace, package: Package, path: str,
                       readers: Readers) -> None:
     inner = path[len(package.directory) + 1:]
@@ -294,6 +313,14 @@ def select_in_package(selection: Selection, workspace: Workspace, package: Packa
             selection.changed_tests.add(target)
             selection.reasons.append(f"{path}: test target {package.name}::{target}")
             return
+        if not inner.endswith(".rs"):
+            users = data_users(package, inner, readers)
+            if users:
+                for target in users:
+                    selection.add_test(target, package.name)
+                selection.reasons.append(f"{path}: test data of {len(users)} test target(s) of {package.name} "
+                                         f"that name it or its directory")
+                return
         users = module_users(package, inner, readers)
         for target in users:
             selection.add_test(target, package.name)
