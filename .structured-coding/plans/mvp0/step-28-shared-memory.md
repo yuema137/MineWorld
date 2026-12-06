@@ -1040,8 +1040,14 @@ continuity off. The reports are in `/Users/yuema137/mineworld-worktrees/diag-s7-
 > `private_s(300) ≤ 1.5 × private_s(100)` for every seat. Private bytes are the seat view's bytes less `l0` and
 > `l0_who`.
 >
-> (c) **Retention ran, gated.** Every seat has a `day`-cause pass for every world day after its first on which it
-> ingested facts. The harness's absorb reports already carry the passes.
+> (c) **Retention ran, gated.** For each seat, there is exactly one `day`-cause pass for every world day after the
+> first on which the seat absorbed at least one fact. The harness's absorb reports already carry the passes.
+>
+> - **The catch-up case.** `absorb` runs the daily pass at the first fact of each new day
+>   (`memory/retention/absorb.py`), so a day on which the seat absorbed nothing has no pass, and none is required.
+> - The next day with a fact runs one pass. That pass applies `consolidate`'s age rules to everything older, so it
+>   covers the empty days. The check therefore iterates over the days that have facts, never over calendar days.
+> - The check also asserts that this set of days is non-empty after the first day, so it cannot pass vacuously.
 >
 > (d) **Reported, not gated:** the whole-home ratio `physical / logical`, ρ, and the shareable and private split, in
 > `timings-memory-scale.json`. S-2's `physical ≤ logical ≤ N·B` stays gated.
@@ -1134,9 +1140,19 @@ either.**
     from 104 s at 30 days and 334 s at 100 days.
   - Why 70 days: an episode merges only once it is 8 weeks old, so the episode window can only be violated after
     about 9 weeks.
-  - It checks (a) and (c), plus two window relations that need no day-100 point:
+  - It checks (a) and (c), plus two window relations that need no day-100 point. Neither may pass vacuously:
     - **R-W0:** every held L0 record older than the last pass lies in the open episode or is a keepsake.
+      - It is meaningful only because (c) runs in the same probe: with no pass, "older than the last pass" selects
+        nothing. So R-W0 is evaluated only after (c) passes.
+      - It asserts that the records it covered are more than 0. That count is the records older than the last pass:
+        those still held, plus those merged, counted from closed episodes' `records`. So it proves that the window was
+        reached, not merely that nothing was found.
     - **R-W1:** every closed episode older than `l1_weeks` weeks whose week has a chapter holds a keepsake.
+      - At 70 days only about two weeks of episodes are past the window (weeks 0–1).
+      - It asserts that the episodes it covered are more than 0. That count is every episode past the window in a
+        week that has a chapter, surviving or merged, counted from the chapters' `first_episode … last_episode`.
+        In the café that is about 8 per seat-day × about 14 days ≈ 110 per seat. The probe records the count.
+      - If a world or policy yields 0, the probe fails as `INCONCLUSIVE`, not `PASS`.
   - It reports the whole ratio and ρ.
 - **Where it runs.** `scripts/ci_impact.py` selects it per PR when a change touches any of:
   - `cognition/lm-controller/src/mineworld_cognition/{memory,forgetting,compress}/`
