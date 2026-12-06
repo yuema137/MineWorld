@@ -121,14 +121,25 @@ class TreeJob(Protocol):
     def close(self) -> None: ...
 
 
-def contain(process: asyncio.subprocess.Process) -> TreeJob | None:
-    """On Windows, the Job Object holding `process`'s tree (`winjob.contain`), or `None` where there is none
-    (POSIX, which kills by process group; or a Windows that refused the job). Called right after the spawn."""
+def spawn_flags() -> tuple[int, bool]:
+    """`creationflags` and `start_new_session` for a bridged CLI: POSIX, a new session (killed by `killpg`); Windows,
+    a new process group, started suspended so it is in its job before it can run (`winjob.py`)."""
+    if sys.platform != "win32":
+        return 0, True
+    from mineworld_cognition.backend.winjob import CREATE_SUSPENDED
+
+    return subprocess.CREATE_NEW_PROCESS_GROUP | CREATE_SUSPENDED, False
+
+
+def job_for(process: asyncio.subprocess.Process) -> TreeJob | None:
+    """On Windows, assigns the suspended `process` to a Job Object and resumes it (`winjob.contain_suspended`);
+    `None` where there is no job (POSIX, which kills by process group; or a Windows that refused the job, which is
+    said and counted). Raises `RuntimeError` when the child could not be resumed."""
     if sys.platform != "win32":
         return None
     from mineworld_cognition.backend import winjob
 
-    return winjob.contain(process.pid)
+    return winjob.contain_suspended(process.pid)
 
 
 async def kill_tree(process: asyncio.subprocess.Process, job: TreeJob | None = None) -> None:
@@ -219,10 +230,7 @@ class CliBridgeBackend:
     async def _run(
         self, argv: list[str], workdir: Path, prompt: bytes, request: CompletionRequest
     ) -> Completion | BackendFailure:
-        if sys.platform == "win32":
-            creationflags, new_session = subprocess.CREATE_NEW_PROCESS_GROUP, False
-        else:
-            creationflags, new_session = 0, True
+        creationflags, new_session = spawn_flags()
         try:
             process = await asyncio.create_subprocess_exec(
                 *argv,
@@ -236,8 +244,14 @@ class CliBridgeBackend:
             )
         except OSError:
             return BackendFailure(reason="unreachable")
-        # Before anything is awaited: the child's descendants are created into the job from here on (winjob.py).
-        job = contain(process)
+        try:
+            # Windows: the child is still suspended here; it is in its job before it runs (winjob.py).
+            job = job_for(process)
+        except RuntimeError as unresumed:
+            # It could not be resumed: never left running uncontained, never silent.
+            print(f"[cognition] {unresumed}", file=sys.stderr, flush=True)
+            await kill_tree(process)
+            return BackendFailure(reason="unreachable")
         try:
             async with asyncio.timeout(self._timeout_s):
                 stdout, stderr = await process.communicate(prompt)
