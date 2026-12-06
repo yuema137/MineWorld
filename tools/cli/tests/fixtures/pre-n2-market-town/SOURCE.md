@@ -58,7 +58,7 @@ build printed the identical 86 compared lines (N2-I1b holds on FE-b); its sha256
 
 **Re-recorded 2026-12-05 for AD-a (action-duration D-AD-1, branch `mvp0/pr-ad-a-conversation` on main `90fba8b0`).**
 Every conversation now ends with a `conversation-ended` fact, so each day's revision and fact counts move and a
-`facts conversation-ended 173` line appears (equal to `conversation-started`); every consult, request and activity
+`facts conversation-ended 173` line appears (here as many as `conversation-started`; not a rule: a run may end with a conversation open); every consult, request and activity
 line is unchanged. Same withheld-offer method on this commit: a local, uncommitted build with `offered()` returning
 `vec![sleep]`, then the same 2-day seed-7 run with the three lines removed. The unmodified build printed the identical
 87 compared lines (N2-I1b holds on AD-a); its sha256 is the one in the table (previous `7f97f834…`).
