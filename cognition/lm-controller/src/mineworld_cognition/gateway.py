@@ -4,7 +4,8 @@
 
 1. key material: `canonical_json(request)` — a float raises `KeyMaterialError` (a bug, raised);
 2. budget pre-check against the seat's wall-time windows — over a ceiling, `Refused`, and nothing below
-   runs (P5-2);
+   runs (P5-2); the first refusal of a seat and ceiling in its window prints one stderr line naming the
+   ceiling, the spend and the `[budgets]` key that raises it (`budget.refusal_notice`);
 3. the timeout starts: the smaller of `call_timeout_s` and the caller's `timeout_s`, around both the slot
    and the backend, so a call still queued when it ends never reaches the backend and costs nothing;
 4. an in-flight slot (process-wide, first in first out); the bound is checked again once the slot is held;
@@ -24,6 +25,7 @@ the controller falls back (P6).
 from __future__ import annotations
 
 import asyncio
+import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal
@@ -43,8 +45,10 @@ from mineworld_cognition.budget import (
     Clock,
     InFlightLimiter,
     Ledger,
+    RefusalNotices,
     Reservations,
     precheck,
+    refusal_notice,
     reservation,
 )
 
@@ -83,10 +87,18 @@ class Budget:
     clock: Clock
     limiter: InFlightLimiter
     reservations: Reservations
+    notices: RefusalNotices
 
     @staticmethod
     def of(policy: BudgetPolicy, ledger: Ledger, clock: Clock) -> Budget:
-        return Budget(policy, ledger, clock, InFlightLimiter(policy.max_in_flight), Reservations())
+        return Budget(
+            policy,
+            ledger,
+            clock,
+            InFlightLimiter(policy.max_in_flight),
+            Reservations(),
+            RefusalNotices(),
+        )
 
 
 class ModelGateway:
@@ -104,10 +116,11 @@ class ModelGateway:
         canonical_json(request)
         budget = self._budget
         held = reservation(request)
-        refusal = precheck(
-            budget.policy, budget.ledger, budget.reservations, seat, budget.clock.now(), held
-        )
+        now = budget.clock.now()
+        refusal = precheck(budget.policy, budget.ledger, budget.reservations, seat, now, held)
         if refusal is not None:
+            if budget.notices.due(seat, refusal.limit, now):
+                print(refusal_notice(seat, refusal), file=sys.stderr, flush=True)
             return Refused(refusal)
         limit = budget.policy.call_timeout_s
         if timeout_s is not None:

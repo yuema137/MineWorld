@@ -318,6 +318,14 @@ SCHEMA_VERSION = 6
 - Bytes: one line of ≈ 45 B per anchor per holder. In `social-cafe` only `walk-started` names a place in its payload
   (D-3), so the seat view grows by well under 1 %. Every byte is charged to the person (D-S28-4), because it is
   part of what they remember.
+  - **Dated note, 2026-12-06 (finding, issue #724; step-28 §15.1.5).** The "well under 1 %" premise no longer holds.
+    - Measured on social-cafe, seed 7, with the default `consolidate`: `access_anchor` is 6.5 % of logical at 30
+      days, 4.3 % at 100 and 5.1 % at 300.
+    - All rows are `place` anchors: `arrived` 3 429, `walk-started` 696, `walk-ended` 675, `stopped-short` 177,
+      `group-activity-*` 270 at 300 days. More movement and activity facts now name a place, not only
+      `walk-started`. No item anchors are held.
+    - QS28d-2's choice stands for now: no schema change. The cost is about 17 KB per seat at 300 days against 20 MiB.
+      Re-decide when a busier world measures it.
 
 ### 5.4 The scope-table host (`memory/home/scope_tables.py`)
 

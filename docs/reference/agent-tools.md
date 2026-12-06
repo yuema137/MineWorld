@@ -328,6 +328,7 @@ Annotations: destructive, not idempotent.
 | Field | Type | Required | Bounds and default | Description |
 | --- | --- | --- | --- | --- |
 | `closing` | `left` | no | default `left` | — |
+| `confirmed` | boolean | no | default `true` | True when the world confirmed the seat is its own again. False when no confirmation came: the world may hold the seat for this client for up to the join's `hold_seconds`, and joining the same seat again re-takes it. |
 
 ## Errors
 
