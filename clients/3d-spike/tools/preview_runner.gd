@@ -25,4 +25,4 @@ func _ready() -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("res://preview_%s_%s.png" % [anim, s[0]])
 		print("saved ", s[0])
-	get_tree().quit()
+	await SliceQuit.when_drained(get_tree(), 0)

@@ -179,6 +179,15 @@ not --hosted-here      →  quit with exit code 0, as before
 `SETTINGS.md` §3), shown in the General tab only to a client started `--hosted-here`
 (`MineWorldSettingsMenu.CAP_HOSTED_HERE`).
 
+The 3D client (Forward+, RenderingDevice) handles every window close itself (`auto_accept_quit = false`), hosted
+or not. Each quit above is preceded by a short drain of background pipeline compilation
+(`SliceQuit.when_drained_closing`): the client shows `hud.closing` ("Closing…") and waits at most
+`SliceQuit.CLOSE_LIMIT_MS` (3 s) for the queued compilations to leave Godot's worker pool, then quits with the exit
+code above whether or not they have (logged). Without the drain, Godot's exit can hang forever when compilations
+are still queued at quit (#609; godotengine/godot#117064). The exit codes and the order of the steps do not
+change. Check, probe and tool runs use the strict `SliceQuit.when_drained` instead: a 10-minute cap that fails
+loudly. `scripts/check_quit_paths.py` (in `fast`) refuses any other `quit(` in `clients/3d-spike`.
+
 ## 6. The launcher contract
 
 When a reference launcher (`./mineworld-2d`, `./mineworld-slice --world`) hosts the world itself:

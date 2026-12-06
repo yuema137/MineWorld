@@ -52,6 +52,10 @@ msgstr ""
 msgid "hud.paused"
 msgstr ""
 
+#. Closing…
+msgid "hud.closing"
+msgstr ""
+
 #. Mon
 msgid "hud.weekday.0"
 msgstr ""
