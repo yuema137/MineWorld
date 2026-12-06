@@ -13,7 +13,10 @@ joints folded away), its units, and the actions to cut. Nothing here is a pose n
    following the recording in world space (Copy Transforms, baked with visual keying), so no rotation of the
    recording is lost; for a spec with `rest_frame`, that copy's rest is the performer's own standing pose at that
    frame (turned rigidly about the vertical to the rest's facing), because the client retargets each frame as a
-   rotation from the rest and the CMU conversion's rest is not a standing pose (PR S34-f C1 repair);
+   rotation from the rest and the CMU conversion's rest is not a standing pose (PR S34-f C1 repair); for a spec with
+   `rest_align`, each clavicle of that rest is then raised by the angle the standing library's rest holds the
+   clavicle above its standing loop, measured from that library (I-34f-7 amended 2026-12-05, operator approved), so
+   the performer's relaxed stance plays as the standing loop's;
 3. renames the bones to the `mixamorig_*` names the 3D client's bone map (`vitruvian_bonemap.tres`) maps onto
    `SkeletonProfileHumanoid`, so the clips retarget through the same import path as every body;
 4. cuts each action from the take. Two kinds:
@@ -38,6 +41,7 @@ import hashlib
 import json
 import math
 import sys
+from pathlib import Path
 
 import bpy
 from mathutils import Matrix, Vector
@@ -50,6 +54,56 @@ spec = json.load(open(SPEC))
 digest = hashlib.sha256(open(BVH, "rb").read()).hexdigest()
 if digest != spec["sha256"]:
     raise SystemExit(f"clip_from_bvh: {BVH} has SHA-256 {digest}, the spec pins {spec['sha256']}")
+
+
+def clavicle_elevation(pos: dict, side: str) -> float:
+    """The clavicle's elevation, degrees: the clavicle joint -> shoulder joint vector against the thorax's up axis
+    (chest joint -> neck joint), from joint positions keyed by the client's names (`mixamorig_` dropped). The same
+    measure as the client's `JointAngles.clavicle_elevation` (Chest = mixamorig_Spine1, vitruvian_bonemap.tres)."""
+    up = (pos["Neck"] - pos["Spine1"]).normalized()
+    clav = (pos[f"{side}Arm"] - pos[f"{side}Shoulder"]).normalized()
+    return math.degrees(math.asin(max(-1.0, min(1.0, clav.dot(up)))))
+
+
+def standing_rest_offsets(library: str) -> dict:
+    """`rest_align` (I-34f-7 amended 2026-12-05, operator approved; PR S34-f §15 session 14): per side, how far the
+    standing library's rest holds the clavicle above its own standing loop, degrees -- the loop's mean clavicle
+    elevation over every frame of its action, less the rest's, by `clavicle_elevation`, negated. Measured here from
+    the committed library, never typed."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=library)
+    arm = next(o for o in bpy.context.scene.objects if o.type == "ARMATURE")
+    action = next(a for a in bpy.data.actions if a.name.startswith("Stand"))
+    arm.animation_data_create()
+    arm.animation_data.action = action
+
+    def joints(rest: bool) -> dict:
+        out = {}
+        for b in arm.pose.bones:
+            key = b.name.removeprefix("mixamorig_")
+            out[key] = (arm.data.bones[b.name].head_local if rest else b.head).copy()
+        return out
+
+    rest = joints(True)
+    lo, hi = (round(x) for x in action.frame_range)
+    sums = {"Left": 0.0, "Right": 0.0}
+    for f in range(lo, hi + 1):
+        bpy.context.scene.frame_set(f)
+        p = joints(False)
+        for side in sums:
+            sums[side] += clavicle_elevation(p, side)
+    n = hi - lo + 1
+    out = {side: clavicle_elevation(rest, side) - sums[side] / n for side in sums}
+    print(f"clip_from_bvh: {library}: {action.name} frames {lo}..{hi}; its rest holds the clavicles "
+          f"L {out['Left']:+.3f} R {out['Right']:+.3f} deg above the loop's mean")
+    return out
+
+
+ALIGN = None
+if "rest_align" in spec:
+    if "rest_frame" not in spec:
+        raise SystemExit("clip_from_bvh: rest_align aligns a rest_frame's rest; the spec has no rest_frame")
+    ALIGN = standing_rest_offsets(str((Path(SPEC).parent / spec["rest_align"]["library"]).resolve()))
 
 # each rig's joint -> the mixamorig name the client's bone map uses (vitruvian_bonemap.tres); joints folded away
 RIGS = {
@@ -238,6 +292,31 @@ if "rest_frame" in spec:
     rest_hips_h = eb["Hips"].head.z
     print(f"{tag}: rest set to the standing pose at frame {spec['rest_frame']} (turned {math.degrees(rest_turn):+.1f} "
           f"deg, lifted {relift:+.3f} m; hips rest height {rest_hips_h:.3f} m)")
+    if ALIGN is not None:
+        # `rest_align` (I-34f-7 amended 2026-12-05, operator approved): the performer's standing frame is a relaxed
+        # stance, while the standing library's rest holds the clavicles above its relaxed loop (100STYLE's T-pose).
+        # The client plays a clip as rotations from its rest, so each clavicle's rest here is raised by the standing
+        # library's measured offset (`standing_rest_offsets`): the performer's relaxed stance then plays as the
+        # standing loop's. The clavicle and the bones it carries turn rigidly about the clavicle joint (the axis
+        # across the clavicle and the thorax's up), so only the clavicle's rest changes; the motion is baked in
+        # world space below and is unchanged. No pose is keyed.
+        by_name = {v: k for k, v in NAMES.items()}
+
+        def rest_pos() -> dict:
+            return {v: eb[k].head.copy() for k, v in NAMES.items() if k in eb}
+
+        for side, deg in ALIGN.items():
+            pos = rest_pos()
+            before = clavicle_elevation(pos, side)
+            up = (pos["Neck"] - pos["Spine1"]).normalized()
+            clav = eb[by_name[f"{side}Shoulder"]]
+            axis = (pos[f"{side}Arm"] - pos[f"{side}Shoulder"]).normalized().cross(up).normalized()
+            pivot = clav.head.copy()
+            turn_m = Matrix.Translation(pivot) @ Matrix.Rotation(math.radians(deg), 4, axis) @ Matrix.Translation(-pivot)
+            for b in [clav, *clav.children_recursive]:
+                b.transform(turn_m)
+            after = clavicle_elevation(rest_pos(), side)
+            print(f"{tag}: rest_align {side} clavicle {before:+.3f} -> {after:+.3f} deg (raised {deg:+.3f} deg)")
 
 bpy.ops.object.mode_set(mode="POSE")
 for pb in tgt.pose.bones:

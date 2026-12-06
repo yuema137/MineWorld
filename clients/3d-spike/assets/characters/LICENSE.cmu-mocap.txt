@@ -32,6 +32,9 @@ cut out (sitting down, sitting -- looped --, getting up); the take turned about 
 performer faces the client's forward; the hip, second neck, finger and thumb joints folded into their neighbours
 in world space; the skeleton's rest pose set to the performer's own standing pose at a recorded frame (the chair
 take: the first frame of sitting down; the stool take: its standing frame nearest a neutral stance, frame 127; the
-`rest_frame` of each spec) (the recording is baked in world space, so its motion is unchanged); the joints renamed to the client's bone map; the hips' horizontal path taken off the clips and
+`rest_frame` of each spec) (the recording is baked in world space, so its motion is unchanged); in that rest, each
+clavicle and the arm it carries turned up about the clavicle joint by the angle the 100STYLE standing library's rest
+holds the clavicle above its standing loop, measured from stand_lib.glb (the spec's `rest_align`; the motion is
+unchanged); the joints renamed to the client's bone map; the hips' horizontal path taken off the clips and
 written to the sidecar JSON (the seated loop's drift removed instead); the units converted to metres; the result
 exported as glTF. No rotation of the recording was edited. No warranty is given by CMU or by the converter.

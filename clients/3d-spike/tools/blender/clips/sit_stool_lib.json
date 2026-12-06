@@ -8,6 +8,7 @@
  "name": "sit_stool_lib",
  "face_frame": 720,
  "rest_frame": 127,
+ "rest_align": {"library": "../../../assets/characters/stand_lib.glb", "about": "I-34f-7 amended 2026-12-05 (operator approved): each clavicle's rest raised by how far the standing library's rest holds it above its standing loop (measured from the library by clip_from_bvh.py), so the performer's relaxed standing frame plays as the body's standing loop (PR S34-f §15 sessions 13, 14)."},
  "actions": [
   {"name": "SitDown", "kind": "frames", "frames": [320, 580]},
   {"name": "SitIdle", "kind": "frames", "frames": [580, 895], "loop": true},

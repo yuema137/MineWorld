@@ -112,6 +112,12 @@ filter `LeftShoulder` and `RightShoulder`. Their rest is the performer's own sta
 frame plays as a rotation from it. Silhouette fixing re-rests any clavicle more than 15° off the profile's, and the
 stool take's performer holds the right clavicle at 29.6° at rest, so every body played that resting angle as a
 seated shrug (+22° / +24°). With the shoulders filtered, both takes keep the performer's rest as the clavicle's zero.
+That rest is the performer's relaxed stance, while the standing library's rest (100STYLE's T-pose) holds the clavicles
+9.6° / 7.7° above its relaxed loop, so the two libraries disagreed on the clavicle's zero by that much: the seated
+clavicles read +11 / +6.5° over the same body's standing loop (PR S34-f §15 session 13). `clip_from_bvh.py`'s
+`rest_align` (I-34f-7 amended 2026-12-05, operator approved) therefore raises each sitting library's clavicle rest by
+the offset it measures from `stand_lib.glb` (its rest less the mean of its `Stand` loop); the motion is baked in world
+space and unchanged. The performer's relaxed stance now plays as the standing loop's.
 `check_cast.py` CC-13 judges the seated clavicle elevation (`sit_joint_ranges.json`, `clavicle_elevation`).
 
 ### The check that clears all of this at once
