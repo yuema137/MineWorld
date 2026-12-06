@@ -3,6 +3,9 @@
 //! ```text
 //! place-shaped   the people authored into the place fit it                              (12b)
 //!                and so does a person standing on each of its doorway points            (12d)
+//!                and from each authored person and each doorway point the wayfinder   (F-Ni-3)
+//!                plans a route to the place's first doorway point: nobody is authored
+//!                into a pocket its planner seals, and no doorway opens into one
 //! body-formed    a living Item with no shape yet; then `object-placed` is stated        (gen 1)
 //! object-placed  the object fits its place: shaped, not a held kind, ≤ 32, inside the   (gen 2)
 //!                floor, out of the solids, clear of the other objects and the people,
@@ -27,6 +30,7 @@ use crate::event::{BodyFormed, ObjectPlaced, object_placed};
 use crate::footprint::{Flaw, Placed, blocks, flaw};
 use crate::geometry::{CLEARANCE, GAP, OBJECTS_MAX, PERSON_RADIUS, Point, Room, closest_pair};
 use crate::objects::lying_in;
+use crate::route::Starts;
 use crate::system::{name, standing_in};
 use mineworld_movement::Passages;
 use mineworld_presence::Presence;
@@ -39,6 +43,8 @@ const IN_SOLID: RejectionCode = RejectionCode::from_static("bodies-in-solid");
 const CAPACITY: RejectionCode = RejectionCode::from_static("bodies-capacity");
 /// A doorway point of the place where a person does not fit (step-11 SD-D5).
 const DOORWAY: RejectionCode = RejectionCode::from_static("bodies-doorway");
+/// A person or a doorway point from which no route leads to the place's first doorway (F-Ni-3).
+const SEALED_IN: RejectionCode = RejectionCode::from_static("bodies-sealed-in");
 
 /// Why an object was refused at genesis (step-11 SD-O5), in the order the checks run.
 const UNSHAPED: RejectionCode = RejectionCode::from_static("bodies-unshaped");
@@ -171,7 +177,56 @@ pub(crate) fn fits(
             ),
         ));
     }
-    doorways_fit(world, place, &room)
+    doorways_fit(world, place, &room)?;
+    routable(world, place, &room, &people)
+}
+
+/// F-Ni-3 (`ARC-330` note): the authored positions of `place` satisfy the same rule as a person moved
+/// by somebody else ([`Starts`]) — from each authored person and from each doorway point, a route can
+/// start, and the wayfinder plans one to the place's first doorway point. Planner routes are reversible,
+/// so this holds every doorway and every authored person in one connected part of the place. A place
+/// with no doorway point has nothing to route to and nothing to check. Loose objects are not placed
+/// yet (they are, a generation later); the check is against the fixed geometry, as a nudge's sweep is.
+fn routable(
+    world: &WorldRead<'_>,
+    place: PlaceId,
+    room: &Room,
+    people: &[(EntityId, Point)],
+) -> Result<(), Rejection> {
+    let doors = doorways(world, place);
+    let Some((first_to, first)) = doors.first().copied() else {
+        return Ok(());
+    };
+    let starts = Starts::new(room, &[]);
+    let sealed = |what: String, at: Point| {
+        refuse(
+            SEALED_IN,
+            format!(
+                "{what} at ({}, {}) in {}: no route leads from there to the doorway to {} at ({}, \
+                 {}); a person must be able to walk out",
+                at.x,
+                at.y,
+                name(world, place.entity_id()),
+                name(world, first_to),
+                first.x,
+                first.y,
+            ),
+        )
+    };
+    for (other, at) in doors.iter().skip(1) {
+        if !starts.lands(first, *at) {
+            return Err(sealed(
+                format!("the doorway to {} lies", name(world, *other)),
+                *at,
+            ));
+        }
+    }
+    for (person, at) in people {
+        if !starts.lands(first, *at) {
+            return Err(sealed(format!("{} stands", name(world, *person)), *at));
+        }
+    }
+    Ok(())
 }
 
 /// SD-D5 (step-11 §19; `ARC-39` note 7): every doorway point of `place` lies where a person fits —

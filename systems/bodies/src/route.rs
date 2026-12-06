@@ -287,10 +287,20 @@ fn begin(room: &Room, floor: Area, boxes: &[Area], start: Point) -> Option<Point
 /// between a terrace table and a bollard, landed in a pocket of the street that the planner's grown
 /// obstacles seal off (a body fits through the slot; the planner's margin does not). Every point of the
 /// pocket had a free point within GROWN, and no route led out of it, so every walk from there was
-/// refused `no-route` for the rest of the run. `back` asks the question that matters: a move by
-/// somebody else never cuts a person off from where they stood, and so from everywhere they could
-/// walk to before. Planner routes are reversible, so a point that can route back lies in the same
-/// part of the place as the point the person left.
+/// refused `no-route` for the rest of the run.
+///
+/// What the rule guarantees is exactly `back`: the moved person's next walk can at least lead back to
+/// where they stood. The stronger property — the move cuts them off from nowhere `was` reaches — follows
+/// from it only approximately (a route `at → was` joined to one `was → x` is a path in the planner's
+/// graph, but the joined path may exceed [`WAYPOINTS_MAX`], and `x`'s goal snap is not `was`'s start
+/// snap), so it is a tested property (`route/landing_tests.rs`, every shipped shaped place), not a
+/// guarantee. Checking reference points here as well was rejected: a full search across a large place
+/// per candidate landing, in the stride's hot path, for a gap the test has not found.
+///
+/// The direction is the next walk's: the plan starts at `at`, as the moved person's own next route
+/// will, so `lands` asks the wayfinder the very question it will be asked. Under the `start` clause
+/// the reverse plan (`was → at`) gives the same answer except when `was` itself has no free point
+/// within GROWN; for a sealed pocket both directions fail, so the tests do not tell them apart.
 ///
 /// Deliberately stricter than the planner in one respect: a start with no free point within GROWN is
 /// held by N-D7's core rule, which only sometimes finds an edge out (step-11 §21.15 M-3); such a point

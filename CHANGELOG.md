@@ -61,7 +61,9 @@ First pre-alpha. Packaged clients for macOS, Windows and Linux are not yet publi
   v10; ARC-330 note of 2026-11-29). Saves from before do not load.
 - A person who steps aside for a walker, is nudged or is shoved is no longer sealed into a corner they cannot walk
   out of (Market Town's street, between a terrace table and a bollard, F-Ni-3 #692): they are moved only to a point
-  from which a walk leads back to where they stood (bodies v11; ARC-330 note F-Ni-3). Saves from before do not load.
+  from which a walk leads back to where they stood, and an arrival is placed only at such a point (bodies v11; ARC-330
+  note F-Ni-3). A world that places a person or a doorway inside such a pocket is refused at load,
+  `bodies-sealed-in`. Saves from before do not load.
 - `uv sync` in a fresh clone no longer picks Python 3.15, for which `python-fcl` ships no build: the Python
   packages now require Python 3.12 to 3.14. Guide chapter 01 now gives the install commands for
   Git LFS and Rust and names the C compiler a build needs; the server lines shown in chapters 06 and 14 match the

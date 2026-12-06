@@ -142,3 +142,47 @@ fn doorway_points_400_mm_inside_load_and_an_unshaped_place_has_nothing_to_check(
     Yard::try_new(&plan(None, (1_610, 400), (0, 3_100)))
         .expect("an unshaped street is not checked");
 }
+
+/// A yard 6 × 4 m whose north part is a pocket the route planner seals: a bar across it from x 1 000
+/// to the east wall and a post against the west wall leave a 541 mm slot — a body fits it (2 × 260),
+/// the planner's grown obstacles (2 × 310) do not — like Market Town's terrace table and bollard
+/// (F-Ni-3). Its one doorway is in the open south part.
+fn yard_with_a_pocket() -> PlaceShape {
+    shape(
+        (0, 0, 6_000, 4_000),
+        &[
+            ((1_000, 2_000, 6_000, 2_400), 850),
+            ((0, 2_000, 459, 2_400), 850),
+        ],
+    )
+}
+
+fn pocket_plan(alice: (i32, i32), doorways: Vec<(Side, Side)>) -> Plan {
+    Plan {
+        places: vec![("yard", Some(yard_with_a_pocket())), ("street", None)],
+        people: vec![("alice", "yard", Some(alice))],
+        passages: doorways,
+        ..Plan::default()
+    }
+}
+
+/// F-Ni-3's closure at load: an authored person, or a doorway point, inside a pocket no route leads
+/// out of is refused by name, `bodies-sealed-in`; the same person in the open part loads.
+#[test]
+fn a_person_or_a_doorway_sealed_in_a_pocket_is_refused() {
+    let south = (("yard", (3_000, 400)), ("street", (0, 0)));
+    let (code, detail) = refused(&pocket_plan((3_000, 3_200), vec![south]));
+    assert_eq!(code, "bodies-sealed-in");
+    assert_names(
+        &detail,
+        &["alice", "(3000, 3200)", "yard", "street", "(3000, 400)"],
+    );
+
+    let north = (("yard", (3_000, 3_400)), ("street", (5_000, 0)));
+    let (code, detail) = refused(&pocket_plan((3_000, 1_200), vec![south, north]));
+    assert_eq!(code, "bodies-sealed-in");
+    assert_names(&detail, &["the doorway to street", "(3000, 3400)"]);
+
+    Yard::try_new(&pocket_plan((3_000, 1_200), vec![south]))
+        .expect("alice in the open part, one doorway: loads");
+}

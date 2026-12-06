@@ -11,8 +11,6 @@
 //! E3  else the nearest such free point of the 50 mm lattice; nobody moves
 //! ```
 
-use std::collections::{BTreeSet, VecDeque};
-
 use mineworld_contracts::EntityId;
 
 use crate::footprint::{Footprint, Placed};
@@ -47,9 +45,10 @@ pub(crate) fn entry(here: &Here, target: Point) -> Answer {
     if free(target) {
         return Answer::plain(target, Route::Entered);
     }
+    let placed: Vec<Placed> = here.objects.iter().map(|(_, placed)| *placed).collect();
+    let starts = Starts::new(room, &placed);
     // E2: only people are in the way; nudge them from `to`, under the same bounds.
     if room.admits(target, PERSON_RADIUS.value()) && clear_of_objects(target, &objects) {
-        let placed: Vec<Placed> = here.objects.iter().map(|(_, placed)| *placed).collect();
         let scene = Scene::build(room, &points, &placed);
         let in_scene: Vec<usize> = (0..standing.len()).collect();
         if let Ok(nudged) = nudge(
@@ -63,7 +62,7 @@ pub(crate) fn entry(here: &Here, target: Point) -> Answer {
             Point::new(1, 0),
             Against::Walls,
         )
-        .and_then(|nudged| nudged.startable(standing, &Starts::new(room, &placed)))
+        .and_then(|nudged| nudged.startable(standing, &starts))
         {
             let candidate = Candidate {
                 walker: target,
@@ -87,20 +86,15 @@ pub(crate) fn entry(here: &Here, target: Point) -> Answer {
             }
         }
     }
-    // E3: the nearest free point of the lattice that a person can walk to from `to` — never a pocket
-    // sealed off by solids, from which no route leads out (S35 N-h D-Nh-11: an arrival at a crowded
-    // café door was placed between the door jamb and a plant, and stayed there for good); nobody moves.
-    // With no such point, the nearest free point at all, as before.
-    // The nearest free point is usually in reach: check it with a search that stops when it gets
-    // there, and only when it does not, search the whole reachable component for the nearest one.
-    let nearest = nearest_free(room, target, &free);
-    let reached = match nearest {
-        Some(p) if reach(room, &objects, target, Some(p)).is_none() => Some(p),
-        _ => {
-            let connected = reach(room, &objects, target, None).unwrap_or_default();
-            nearest_free(room, target, &|p| free(p) && connected.contains(&p)).or(nearest)
-        }
-    }
+    // E3: the nearest free point of the lattice from which the wayfinder plans a route back to `to` —
+    // the landing rule of every move by somebody else (`Starts`; F-Ni-3) — so an arrival is never put in
+    // a pocket no route leads out of, whether solids seal it off (S35 N-h D-Nh-11: an arrival at a
+    // crowded café door was placed between the door jamb and a plant, and stayed there for good) or
+    // only the planner's margin does (F-Ni-3); nobody moves. With no such point, the nearest free point
+    // at all, as before. The nearest free point is usually the answer, and a point in the open sees
+    // `to`, so the plan ends on its fast path.
+    let reached = nearest_free(room, target, &|p| free(p) && starts.lands(target, p))
+        .or_else(|| nearest_free(room, target, &free))
     .unwrap_or_else(|| {
         panic!(
             "bodies: no free point for an arrival at ({}, {}): the place's capacity, checked at \
@@ -218,50 +212,6 @@ fn nearest(
         }
     }
     best.map(|(_, y, x)| Point::new(x, y))
-}
-
-/// Every point of the [`LATTICE`] a person can walk to from `target`, people aside: the 4-connected
-/// component, over points where a person fits between the solids and clear of the objects, of the
-/// such point nearest `target`. Two neighbouring points both fit, so the 50 mm step between them is a
-/// stride a person can take; a gap narrower than a person's width joins nothing. Empty when no point
-/// fits. Integers only; ordered sets, so the answer is the same on every run (`ARC-25`).
-///
-/// With `goal`, the search stops as soon as it reaches it and answers [`None`]: the goal is in reach.
-/// Otherwise — no goal, or a goal outside the component — it answers the whole component.
-fn reach(
-    room: &Room,
-    objects: &[Footprint],
-    target: Point,
-    goal: Option<Point>,
-) -> Option<BTreeSet<Point>> {
-    let passable = |p: Point| room.admits(p, PERSON_RADIUS.value()) && clear_of_objects(p, objects);
-    let mut seen = BTreeSet::new();
-    let Some(start) = nearest_free(room, target, &passable) else {
-        return Some(seen);
-    };
-    let step = LATTICE.value();
-    let mut queue = VecDeque::from([start]);
-    seen.insert(start);
-    if goal == Some(start) {
-        return None;
-    }
-    while let Some(p) = queue.pop_front() {
-        for next in [
-            Point::new(p.x + step, p.y),
-            Point::new(p.x - step, p.y),
-            Point::new(p.x, p.y + step),
-            Point::new(p.x, p.y - step),
-        ] {
-            if !seen.contains(&next) && passable(next) {
-                seen.insert(next);
-                if goal == Some(next) {
-                    return None;
-                }
-                queue.push_back(next);
-            }
-        }
-    }
-    Some(seen)
 }
 
 /// What made `target` unfree: the lowest-`EntityId` person whose disc covers it, else the first
