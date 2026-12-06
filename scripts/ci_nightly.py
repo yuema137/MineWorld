@@ -224,8 +224,10 @@ def with_night_verdicts(repo: str, sha: str, runs: list[dict[str, object]]) -> l
     for run in runs:
         if run.get("head_sha") == sha:
             try:
-                answer = gh("api", f"repos/{repo}/actions/runs/{run.get('id')}/jobs?per_page=100")
-                verdict = recorded_verdict(list(json.loads(answer)["jobs"]))
+                # Every page (#721 review nit): one JSON job per line, so a nightly past 100 jobs still finds `report`.
+                answer = gh("api", "--paginate", f"repos/{repo}/actions/runs/{run.get('id')}/jobs?per_page=100",
+                            "--jq", ".jobs[] | {name, steps}")
+                verdict = recorded_verdict([json.loads(line) for line in answer.splitlines() if line.strip()])
             except (Unmet, ValueError, KeyError) as error:
                 print(f"[gate] run {run.get('id')}: its verdict could not be read ({error}); inconclusive")
                 verdict = "inconclusive"
