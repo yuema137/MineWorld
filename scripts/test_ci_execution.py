@@ -155,6 +155,19 @@ class ExecutionTests(unittest.TestCase):
         impact = text[text.index("\n  impact-godot:\n") :]
         self.assertIn("layer: clients-impact", impact[: impact.index("\n\n")])
 
+    def test_fast_installs_godot_only_when_the_change_can_reach_the_parse(self):
+        """DP-2 (operator, 2026-12-05): `fast`'s Godot action, the GDScript parse and the slice-probe regression run
+        only when `changes` says `gdscript`; no other step of `fast` is gated on it. Read as text."""
+        text = (ci_layer.ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn("gdscript: ${{ steps.classify.outputs.gdscript }}", text[: text.index("\n  fast:\n")])
+        fast = text[text.index("\n  fast:\n") : text.index("\n\n", text.index("\n  fast:\n") + 1)]
+        gated = "needs.changes.outputs.gdscript == 'true'"
+        for step in ("uses: ./.github/actions/godot", "name: Parse the Godot clients' scripts",
+                     "name: Slice-probe failed-check exit regression"):
+            head = fast[: fast.index(step)]
+            self.assertIn(gated, head[head.rindex("      - if:") :], step)
+        self.assertEqual(fast.count(gated), 3, "exactly the three Godot steps")
+
     def test_the_workflow_runs_every_removability_shard_and_the_gate_needs_them(self):
         """#646 review: the workflow's removability-shard matrix is exactly {3d, lm} x {1/N .. N/N}, and the
         required gate needs that job, so a shard dropped from the matrix cannot leave tests unrun behind a green

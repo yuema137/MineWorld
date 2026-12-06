@@ -242,7 +242,46 @@ def fixed(paths: list[str]) -> Diff:
     return diff
 
 
+# DP-2 (operator approval of 2026-12-05, dual-platform): `fast` installs Godot and runs the GDScript parse and the
+# slice-probe exit regression only when a change can reach them: a `.gd` file, a Godot project file, the pinned
+# Godot build (scripts/ci_godot.py), the parse itself, or the Godot action; always on a full run and when the
+# change set is unknown (fail closed).
+GDSCRIPT_INPUTS = ("scripts/ci_godot.py", "scripts/ci_gdparse.py", ".github/actions/godot/action.yml")
+
+
+def gdscript_changed(mode: str, paths: list[str]) -> tuple[bool, str]:
+    """Whether `fast` runs its Godot steps, and why."""
+    if mode == "full":
+        return True, "a full run"
+    if not paths:
+        return True, "the change set is unknown"
+    for path in paths:
+        if path.endswith((".gd", ".gdshader", "project.godot", ".tscn", ".tres")) or path in GDSCRIPT_INPUTS:
+            return True, f"{path} reaches the Godot parse"
+    return False, "no GDScript, Godot project file or Godot pin changed"
+
+
+GDSCRIPT_CASES: list[tuple[str, str, list[str], bool]] = [
+    ("a GDScript file", "impact", ["clients/2d/scripts/app.gd"], True),
+    ("a scene", "impact", ["clients/3d-spike/scenes/slice.tscn"], True),
+    ("a project file", "impact", ["clients/3d-spike/project.godot"], True),
+    ("the Godot pin", "impact", ["scripts/ci_godot.py"], True),
+    ("the parse script", "impact", ["scripts/ci_gdparse.py"], True),
+    ("a Rust change only", "impact", ["kernel/src/lib.rs", "Cargo.toml"], False),
+    ("a Python change only", "impact", ["clients/agent/src/mineworld_agent/player.py"], False),
+    ("docs only", "docs", ["docs/MVP.md"], False),
+    ("a full run", "full", ["kernel/src/lib.rs"], True),
+    ("an unknown change set", "deferred", [], True),
+]
+
+
 def self_test() -> int:
+    for name, mode, paths, want in GDSCRIPT_CASES:
+        got, why = gdscript_changed(mode, paths)
+        if got != want:
+            print(f"[self-test] FAIL gdscript {name}: {got} ({why}), expected {want}")
+            return 1
+    print(f"[self-test] gdscript passed: {len(GDSCRIPT_CASES)} case(s)")
     """Each case must get its stated verdict (step-14 §16.5 A-X1)."""
     pr = ("pull_request", "refs/pull/1/merge", "a" * 40, "b" * 40)
     docs = ["docs/DECISIONS.md", "docs/images/readme/hero-en-dark.svg", "docs/references/MICROVERSE_AUDIT.md",
@@ -385,6 +424,8 @@ def main(arguments: list[str]) -> int:
         # ci.yml gates every job but `changes` and `fast` on a non-draft pull request (#540): the mode above is
         # what the run would be once the pull request is ready for review.
         print("[changes] draft: gated jobs skipped (mark the pull request ready for review to run them)")
+    gdscript, gd_why = gdscript_changed(mode, paths)
+    print(f"[changes] gdscript={'true' if gdscript else 'false'}: {gd_why} (DP-2: fast's Godot steps)")
     for line in why:
         print(f"[changes]   {line}")
     if mode == "impact":
@@ -397,6 +438,7 @@ def main(arguments: list[str]) -> int:
             output.write(f"clients={far}\n")
             output.write(f"mode={mode}\n")
             output.write(f"note={note_of(mode)}\n")
+            output.write(f"gdscript={'true' if gdscript else 'false'}\n")
             for key, value in impact.items():
                 output.write(f"impact_{key}={value}\n")
     return 0
