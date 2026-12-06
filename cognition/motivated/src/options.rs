@@ -41,9 +41,9 @@ pub const CLOSE_ENOUGH: i64 = 1_500;
 /// Seconds in an hour.
 const HOUR: i64 = 3_600;
 
-/// The offers that are food, by their slugs: consumption's `eat` and `drink`, and economy's `buy` — named,
-/// never linked (`ARC-35` check 2). Each is a [`Choice::Eat`], which my hunger raises.
-pub const FOOD_OFFERS: [&str; 3] = ["eat", "drink", "buy"];
+/// The offers that may be food, by their slugs: consumption's `eat` and `drink`, and economy's `buy` — named,
+/// never linked (`ARC-35` check 2). One is a [`Choice::Eat`] only when its kind nourishes me ([`is_food`]).
+const FOOD_OFFERS: [&str; 3] = ["eat", "drink", "buy"];
 
 /// One thing a person could do at this consult.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -67,8 +67,8 @@ pub enum Choice {
     /// Attempt the complete affordance at this index of the observation's affordances, when it is not food.
     Offered(usize),
     /// Attempt the complete food offer at this index of the observation's affordances: an `eat`, `drink` or
-    /// `buy` ([`FOOD_OFFERS`]), weighed by `base.eat` and the eating hour (#600, F-Nc3-1; operator ruling
-    /// 2026-12-05).
+    /// `buy` ([`FOOD_OFFERS`]) of a kind that nourishes me ([`is_food`]), weighed by `base.eat` and the eating
+    /// hour (#600, F-Nc3-1; operator ruling 2026-12-05).
     Eat(usize),
     /// Wander to a point nearby.
     Wander,
@@ -405,7 +405,7 @@ pub fn choices(context: &Context<'_>) -> Vec<Choice> {
             // Sitting is its own two options below, and nobody stands by chance (S34-d1 SD-d-4, F-d-7).
             && ![rest::SIT, rest::STAND].contains(&affordance.action_type().as_str())
         {
-            if FOOD_OFFERS.contains(&affordance.action_type().as_str()) {
+            if is_food(affordance, context.felt.as_ref()) {
                 choices.push(Choice::Eat(index));
             } else {
                 choices.push(Choice::Offered(index));
@@ -432,6 +432,21 @@ pub fn choices(context: &Context<'_>) -> Vec<Choice> {
         choices.push(Choice::Wander);
     }
     choices
+}
+
+/// Whether `affordance` is food to me: an `eat`, `drink` or `buy` ([`FOOD_OFFERS`]) of a kind that my own
+/// disclosed `needs` says nourishes me (`Felt::kind_score`: the world's every-kind list, else what I carry;
+/// `rule`'s fetch band reads the same). A candle, a newspaper or a zero-kcal coffee is not, and neither is
+/// anything when `needs` discloses nothing: those stay [`Choice::Offered`] (#677 review; FE-b Q-FEb-7).
+pub fn is_food(affordance: &mineworld_contracts::Affordance<Value>, felt: Option<&Felt>) -> bool {
+    FOOD_OFFERS.contains(&affordance.action_type().as_str())
+        && felt.is_some_and(|felt| {
+            affordance
+                .payload()
+                .and_then(|payload| payload.get("item"))
+                .and_then(|item| serde_json::from_value(item.clone()).ok())
+                .is_some_and(|item| felt.kind_score(item) > 0)
+        })
 }
 
 /// The person a perceived entity id names, when the observation lists them as a person.

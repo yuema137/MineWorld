@@ -188,7 +188,7 @@ The base weight of each kind of choice, per mille (§5.4).
 | `approach` | whole number | no | — | 0 to 1000 | Walk to somebody. |
 | `commute` | whole number | no | — | 0 to 1000 | Set out for a punctual next part of my day (`ARC-282`). |
 | `door` | whole number | no | — | 0 to 1000 | Walk through a doorway. |
-| `eat` | whole number | no | — | 0 to 1000 | Attempt a food offer the world makes — an `eat`, `drink` or `buy` — scored by the eating hour and my hunger (#600, F-Nc3-1). |
+| `eat` | whole number | no | — | 0 to 1000 | Attempt a food offer the world makes — an `eat`, `drink` or `buy` of a kind my `needs` says nourishes me — scored by the eating hour and my hunger (#600, F-Nc3-1). Any other buy is `offered`. |
 | `greet` | whole number | no | — | 0 to 1000 | Greet somebody. |
 | `invite` | whole number | no | — | 0 to 1000 | Invite somebody to an activity. |
 | `join` | whole number | no | — | 0 to 1000 | Join somebody's activity. |

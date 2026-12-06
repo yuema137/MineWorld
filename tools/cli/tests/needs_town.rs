@@ -820,6 +820,31 @@ fn hungry_motivated_residents_buy_and_eat_at_mealtimes() {
         .filter(|fact| fact.event_type().as_str() == "sold")
         .filter(|fact| id_of(&payload(fact)["buyer"]).is_some_and(|buyer| seated.contains(&buyer)))
         .count();
+    // The kinds the world says nourish (`nourishment-assigned`, either hunger model), read as `measure` does.
+    let nourishing: BTreeSet<u64> = run
+        .facts
+        .iter()
+        .filter(|fact| fact.event_type().as_str() == "nourishment-assigned")
+        .map(payload)
+        .filter(|value| {
+            value["nourishment"]["unitless"]["hunger"]
+                .as_i64()
+                .or_else(|| value["nourishment"]["food-energy"]["energy_kcal"].as_i64())
+                .or_else(|| value["hunger"].as_i64())
+                .unwrap_or(0)
+                > 0
+        })
+        .filter_map(|value| id_of(&value["item"]))
+        .collect();
+    let not_food: Vec<u64> = run
+        .facts
+        .iter()
+        .filter(|fact| fact.event_type().as_str() == "sold")
+        .map(payload)
+        .filter(|value| id_of(&value["buyer"]).is_some_and(|buyer| seated.contains(&buyer)))
+        .filter_map(|value| id_of(&value["item"]))
+        .filter(|item| !nourishing.contains(item))
+        .collect();
     let meals: Vec<(i64, i64, bool)> = seated
         .iter()
         .flat_map(|person| measured.meals.get(person).cloned().unwrap_or_default())
@@ -849,6 +874,13 @@ fn hungry_motivated_residents_buy_and_eat_at_mealtimes() {
         "#600: residents eat, at least two nourishing meals per seated person per day",
         i64::try_from(meals.len()).expect("fits") >= 2 * person_days,
         &format!("{} meals, {person_days} person-days", meals.len()),
+    );
+    // #677 review: a food offer is `eat` only for a kind that nourishes the buyer; a candle, a newspaper
+    // or a zero-kcal kind keeps `offered`'s score, which never reaches `stay`'s band.
+    holds &= verdict(
+        "#600: no seat buys a kind that does not nourish",
+        not_food.is_empty(),
+        &format!("non-nourishing kinds bought {not_food:?}"),
     );
     holds &= verdict(
         "#600: nobody eats outside mealtimes (22:00 – 06:59)",

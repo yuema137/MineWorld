@@ -49,8 +49,8 @@ pub struct Base {
     /// Attempt a complete affordance the world offers that is not food (`eat` weighs food offers).
     #[schemars(range(min = 0, max = 1_000))]
     pub offered: u32,
-    /// Attempt a food offer the world makes — an `eat`, `drink` or `buy` — scored by the eating hour and my
-    /// hunger (#600, F-Nc3-1).
+    /// Attempt a food offer the world makes — an `eat`, `drink` or `buy` of a kind my `needs` says nourishes
+    /// me — scored by the eating hour and my hunger (#600, F-Nc3-1). Any other buy is `offered`.
     #[schemars(range(min = 0, max = 1_000))]
     pub eat: u32,
     /// Wander to a point nearby.

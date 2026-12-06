@@ -269,7 +269,8 @@ Size: about 350 lines of Rust and tests. Implementer: Opus (the fit needs judgem
     scoring change, so a design question).
   - **F-Nc3-1 ruled and fixed (operator, 2026-12-05; issue #600).** Ruling, as relayed by the coordinator: "the
     `base.eat` weight is raised to at least 300; food offers use the eating hour, not the shopping hour." Fix
-    (branch `fix/600-residents-eat`): an offered `eat`, `drink` or `buy` is the option `eat` (`Choice::Eat`),
+    (branch `fix/600-residents-eat`): an offered `eat`, `drink` or `buy` of a kind the seat's `needs` says
+    nourishes it (red-team MEDIUM on #677: a candle or a zero-kcal kind is no food) is the option `eat` (`Choice::Eat`),
     scored `base.eat` (default 500, measured; `ARC-286` note of 2026-12-05) × the `eating` hour × `hungry`; other
     offers stay `offered` × `shopping`. Evidence, Market Town every seat `motivated`, 3 days, seeds 1 / 7 / 42:
     purchases 0 / 0 / 0 before, 150 / 148 / 143 after; items consumed 0 / 0 / 0 before, 142 / 139 / 133 after;
@@ -281,8 +282,9 @@ Size: about 350 lines of Rust and tests. Implementer: Opus (the fit needs judgem
     AC-Nc3-1's sleep bound FAIL (9.73 h, before and after, unchanged by this fix). AC-Nc3-4 unchanged (all
     shifts present, 0 late). Doors to food places are unchanged (not ruled); residents whose agenda never
     leads past a café (Dev; after day 1 often Bob and Erin) still eat nothing, which is the 716.8 h —
-    recorded as **F-600-1** for the operator (a door to an `eat` place, or leaving the agenda to eat, is a
-    further design question).
+    recorded as **F-600-1**, routed by the coordinator to the errand design (#679 §8.2), not fixed here.
+    The nourishing-kind restriction: with it reverted, seed 7's 3-day run bought 31 non-nourishing kinds
+    (FAIL in `needs_town`); with it, 0, and 123 purchases and 138 nourishing meals (FE-b content).
 - 2026-10-26 — **After-the-fact confirmation and a deferral** (operator, "all pending questions as recommended",
   relayed by the coordinator). PR #438 (N-c3: two-process sleep, tiredness recovering exponentially, Q-Nc3-5) is
   confirmed as merged. F-Nc3-1, the `motivated` controller's eat weight (a `base.eat` weight and the `eating`
