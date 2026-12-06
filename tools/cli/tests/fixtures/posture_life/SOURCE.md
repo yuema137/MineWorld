@@ -8,7 +8,7 @@ never edited by hand.
 | File | Recorded |
 | --- | --- |
 | `lakeside-seed-7-3-days.txt`, `social-cafe-seed-7-3-days.txt` | S34-d1 (`pr-s34d1-*.md` §13), unchanged since |
-| `market-town-seed-7-3-days.txt` | 2026-12-01, `fix/wake-spread-goldens` on `origin/main @ 4dd0fdd9` |
+| `market-town-seed-7-3-days.txt` | 2026-12-01, `fix/wake-spread-goldens` on `origin/main @ 4dd0fdd9`; re-written for FE-d (#620) and FE-b (#597), below |
 
 **Re-recorded 2026-12-01 (Market Town only).** #656 (operator ruling 2026-11-30) gave Market Town a `decisions.yaml`
 whose `needs.wake_spread_minutes: 180` makes residents wake at seeded times across 06:00–09:00, so the no-posture
@@ -19,7 +19,7 @@ list), and only Market Town's moved.
 **What Market Town's file is (corrected 2026-12-01, red-team review of #661).** Re-recorded by the test's own writer,
 it is a **regression baseline from `4dd0fdd9` onward**, not evidence by itself that removing posture leaves Market
 Town as it was before posture: reading back what the same code wrote proves determinism only. Its independence
-evidence is S34-d1's original recording plus the two files that came out unchanged, and the check below.
+evidence is S34-d1's original recording plus the two files that came out unchanged, and the checks below.
 
 **Independence check, 2026-12-01 (#648-style; `fix/posture-baseline` on `40353474`, i.e. #661's head).** A local,
 uncommitted build with the posture System Pack withheld — `systems/installed/src/lib.rs` without its `Posture =>
@@ -29,3 +29,16 @@ that build, `cargo test -p mineworld-cli --test posture_life a_world_without_pos
 no-posture variants of all three worlds and compared each summary with the committed file: **PASS, byte-for-byte**
 (the test asserts equality of the whole summary). So no-posture Market Town decides the same with the posture code
 absent from the build as with it present and unenabled: the baseline does not depend on posture.
+
+**FE-d (#620), 2026-12-01 (`mvp0/pr-fe-d` on main `da197e76`).** FE-d changes the genesis composition (inventory 2,
+consumption 2, needs 3), so no-posture Market Town's `history` fingerprint line moved (13 069 facts, fingerprint
+`a3b3af00…` → `68929d4d…`); every other line, facts and counts included, is unchanged, since Market Town is still
+unitless here. Re-written by the test's writer; Lakeside and Social Café unchanged. Independence check repeated on
+this head: with the posture System Pack withheld (confirmed by `validate`'s refusal), the test **PASSES
+byte-for-byte** against the committed files.
+
+**FE-b (#597), 2026-12-01 (`mvp0/pr-fe-b` on FE-d and main `da197e76`, head `2bd31e69`).** FE-b's food content and FE-d's
+portions change what no-posture Market Town does, so its file is re-written by the test's writer as this branch's
+regression baseline; Lakeside and Social Café unchanged. Independence check repeated on this head: with the posture
+System Pack withheld (confirmed by `validate`'s refusal), the test **PASSES byte-for-byte** against the committed
+files.

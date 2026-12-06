@@ -27,6 +27,8 @@ import sys
 from pathlib import Path
 from typing import cast
 
+import cast_neck_check
+
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT = (
     ROOT / "presentation" / "mineworld-default" / "3D" / "characters" / "cast.yaml"
@@ -537,6 +539,9 @@ def reference_failures() -> list[tuple[str, str]]:
                         f"{INDEX_3D}: {character}: {detail}",
                     )
                 )
+            pack_dir = DEFAULT.parent / "cast" / character
+            for detail in cast_neck_check.body_failures(pack_dir, character, entry.get("ground"), str(entry.get("scene"))):
+                failures.append(("CC-13", f"{INDEX_3D}: {character}: {detail}"))
     return failures
 
 
@@ -580,6 +585,10 @@ def character_failures(path: Path, data: dict[str, object]) -> list[tuple[str, s
                 for detail in stand_failures(cast(dict[str, object], parsed).get("stand_gates")):
                     rule = detail.split(" ")[0] if detail.startswith("CC-") else "CC-11"
                     failures.append((rule, f"{manifest}: {detail}"))
+                for detail in cast_neck_check.body_failures(
+                    directory, character, cast(dict[str, object], parsed).get("ground")
+                ):
+                    failures.append(("CC-13", f"{manifest}: {detail}"))
     return failures + reference_failures()
 
 
@@ -813,7 +822,11 @@ def self_test() -> int:
     if not ground_failures(None):
         print("self-test: a manifest without a ground block should fail")
         return 1
-    print(f"self-test: {len(cases) + 21} cases, all as expected")
+    neck_problems = cast_neck_check.self_test()
+    if neck_problems:
+        print("self-test: CC-13: " + "; ".join(neck_problems))
+        return 1
+    print(f"self-test: {len(cases) + 30} cases, all as expected")
     return 0
 
 

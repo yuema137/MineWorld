@@ -4,8 +4,9 @@ tags: [business, cafe]
 note: Runs the café. Alice works its counter.
 
 # What it has on the shelf at genesis (inventory's `holdings`, ARC-37). An organization carries any
-# number. Alice's shift makes more every morning (her `job:` in people/alice.yaml).
-holdings: { coffee: 20, tea: 10, croissant: 10, cake: 6, sandwich: 6, soup: 6 }
+# number. Alice's shift makes more every morning (her `job:` in people/alice.yaml). Two full shifts' worth
+# to open with (FE-b §4, §5.3), so the sandwiches alone can feed every rule-driven seat even if the store is shut.
+holdings: { coffee: 24, tea: 12, croissant: 12, cake: 12, sandwich: 132, soup: 12 }
 
 # `economy` is a section the `economy` system owns (ARC-38): the opening balance, in integer minor
 # units, and the shop it runs. A pack owns one section, so a shop is authored here, on its operator,
@@ -13,12 +14,13 @@ holdings: { coffee: 20, tea: 10, croissant: 10, cake: 6, sandwich: 6, soup: 6 }
 # kind, and the café sells food and drink by choice. Customers pay the company; the company pays
 # Alice's wage.
 economy:
-  wallet: 20000
+  # Wages for 1 000 full shifts of Alice's with no sale at all: 1 000 × 15 087 = 15 087 000 (FE-b §4, §5.2).
+  wallet: 15100000
   shop:
     at: cafe
-    # At most 0.28 minor units per point of nourishment, so a 200 000 endowment feeds a person three
-    # meals a day for 300 days (pr-s35-nd §2.3).
-    prices: { coffee: 80, tea: 70, croissant: 95, cake: 110, sandwich: 175, soup: 160 }
+    # Dated US observations, contextual; cake authored (each item file cites its source and status;
+    # FE-b §3). The most per kcal is the croissant, 1.60 cents; the liquidity proof needs at most 1.66.
+    prices: { coffee: 350, tea: 325, croissant: 400, cake: 425, sandwich: 800, soup: 249 }
     # Sales hours (economy, ARC-364; operator ruling Q-L1, 2026-11-27): 05:30–22:00, unattended. US
     # coffeehouse chains commonly open 05:30–06:00 on weekdays and close 20:00–22:00 (Starbucks general
     # hours; https://about.starbucks.com and its store locator). Alice's shift begins at opening.

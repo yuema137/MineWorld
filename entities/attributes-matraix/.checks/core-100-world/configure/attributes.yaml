@@ -1,0 +1,4 @@
+format: 1
+backend: matraix
+profile: matraix-core-100-priors
+seed: core-100-v1

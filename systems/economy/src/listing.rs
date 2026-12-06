@@ -53,11 +53,9 @@ fn seller_of(
     Ok((shop.operator().entity_id(), Some(place)))
 }
 
-/// Whether `seller` holds at least one `item`.
+/// Whether `seller` holds at least one intact `item`: an opened unit is never for sale (`ARC-375`).
 fn holds(world: &WorldRead<'_>, seller: EntityId, item: ItemId) -> bool {
-    world
-        .component::<Holdings>(seller)
-        .is_some_and(|held| held.count(item) > 0)
+    mineworld_inventory::intact(world, seller, item) > 0
 }
 
 /// The one judgement of a seller action, in the order §5.6 states: the actor a living Person; for a
@@ -168,7 +166,7 @@ pub(crate) fn seller_offers(
         world.component::<Holdings>(seller).is_some_and(|held| {
             held.held()
                 .iter()
-                .any(|line| line.count() > 0 && asks.price(line.item()).is_none())
+                .any(|line| holds(world, seller, line.item()) && asks.price(line.item()).is_none())
         })
     };
     let asking = |seller: EntityId| !asks_of(world, seller).asks().is_empty();

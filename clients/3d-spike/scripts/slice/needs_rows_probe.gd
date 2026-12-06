@@ -28,9 +28,9 @@ func _init() -> void:
 			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(directory.path_join(fixture + ".json")))
 			if typeof(parsed) != TYPE_DICTIONARY:
 				printerr("ROWS %s: not an observation" % fixture)
-				quit(1)
+				await SliceQuit.when_drained(self, 1)
 				return
 			var observation := MineWorldObservation.new(parsed)
 			var rows := NeedsHud.rows(observation, Callable(NeedsHud, "place_tags"))
 			print("ROWS %s %s %s" % [fixture, locale, JSON.stringify(Array(rows))])
-	quit(0)
+	await SliceQuit.when_drained(self, 0)

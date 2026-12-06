@@ -47,7 +47,7 @@ func _ready() -> void:
 		var spec := cast.body_for(args[at + 1])
 		if String(spec.get("kind", "")) != "cast":
 			printerr("measure_stride: %s has no drawable cast body" % args[at + 1])
-			get_tree().quit(1)
+			await SliceQuit.when_drained(get_tree(), 1)
 			return
 		h = Human.build_character(spec["manifest"])
 		who = args[at + 1]
@@ -57,7 +57,7 @@ func _ready() -> void:
 			NPC.REF_TEE, NPC.REF_JEANS, NPC.REF_SHOE)
 	if h == null:
 		printerr("measure_stride: the body could not be built")
-		get_tree().quit(1)
+		await SliceQuit.when_drained(get_tree(), 1)
 		return
 	add_child(h)
 	var float_m := _bound_mm("floor.float.planted") / 1000.0
@@ -111,7 +111,7 @@ func _ready() -> void:
 			"contact_mps": snappedf(contact, 0.001), "planted_share_contact": snappedf(at_contact, 0.001),
 			"planted_share_stride": snappedf(at_stride, 0.001)}
 	print("MEASURE " + JSON.stringify(out))
-	get_tree().quit()
+	await SliceQuit.when_drained(get_tree(), 0)
 
 
 ## Per frame, per foot: the index of the lowest support point.
