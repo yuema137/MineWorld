@@ -277,7 +277,9 @@ below.
 **qwen** (`$TQ/local.toml`). Copy the example and change only `model`, under `[backends.local]`, to
 `model = "qwen3.5:9b-q4_K_M-mwgate"`. Since #716, the example itself sets `structured_output = "json_schema"`,
 the setting #565's live gate 9 used for this model, and a `[budgets]` table of 120 calls an hour and 2 000 000
-tokens a day. That is enough for this check: the defaults, 20 calls and 30 000 tokens, stopped the seat after about
+tokens a day. Only `structured_output` matches gate 9; gate 9's budgets and controller settings differed
+(7 calls an hour, `max_calls = 1`, `feeling = false`), so this is not gate 9's configuration. The `[budgets]` table
+is enough for this check: the defaults, 20 calls and 30 000 tokens, stopped the seat after about
 seven consults. Without `ledger`, the budget's count lives in memory and restarts with each session, which does no
 harm for a model that costs nothing.
 
@@ -319,8 +321,8 @@ file, not something MineWorld needs at run time.
 . ~/.config/mineworld/secrets.env; export OPENAI_API_KEY; test -n "$OPENAI_API_KEY" && echo "key set"
 ```
 
-Then, for either model. If port 7878 is already taken, give terminal 1 `--listen 127.0.0.1:<port>` and set
-`server = "ws://127.0.0.1:<port>/ws"` in `local.toml` to match.
+Then run the following for either model. If port 7878 is already taken, give terminal 1
+`--listen 127.0.0.1:<port>` and set `server = "ws://127.0.0.1:<port>/ws"` in `local.toml` to match.
 
 ```sh
 $MW decisions worlds/market-town --decisions cognition/lm-controller/examples/alice-lm.decisions.yaml --json > $X/seats.json
@@ -389,6 +391,15 @@ cat $TL/calls/*.jsonl $TL/calls.jsonl | grep -o '"input_tokens": [0-9]*\|"output
 
 There is no minimum for `acted`, because `docs/MVP.md` defines none. Record both sessions' consults, acted,
 invalid_answers and fallbacks anyway (§3), so that a mostly invalid run stays visible.
+
+**Reading the counts.**
+- **`acted` > 0 stays the pass relation.**
+- **`invalid_answers` counts failed attempts, not consults.** It counts one per attempt whose answer was invalid,
+  and a consult may retry, so it can exceed `consults` (session 1 of the qwen example: 11 of 10).
+- **A healthy session acts on most consults,** with few invalid answers and timeouts compared with its consults, as
+  the luna example and qwen's session 2 show.
+- **If invalid answers or timeouts outnumber `acted`,** as in qwen's session 1 (acted 4, 6 timeouts), the machine is
+  probably loaded. Check `uptime`, rerun on a quiet machine, and report the load with the result.
 
 **What this check does not show.**
 - A-5 also requires that the memory store hold *only* what Alice perceived. This check verifies that only for the

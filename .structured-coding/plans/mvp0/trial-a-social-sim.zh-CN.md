@@ -247,7 +247,8 @@ TQ=$T/qwen; TL=$T/luna; mkdir -p $TQ $TL
 
 **qwen**（`$TQ/local.toml`）。复制示例，只改 `[backends.local]` 下的 `model`，改成 `model = "qwen3.5:9b-q4_K_M-mwgate"`。
 从 #716 起，示例本身就设了 `structured_output = "json_schema"`（#565 的 live gate 9 对这个模型用的设置），以及每小时
-120 次调用、每天 2 000 000 个 token 的 `[budgets]` 表。这对这项检查够用：默认值（20 次调用、30 000 个 token）大约七次决策后
+120 次调用、每天 2 000 000 个 token 的 `[budgets]` 表。只有 `structured_output` 和 gate 9 一致；gate 9 的预算和 controller 设置
+不同（每小时 7 次调用、`max_calls = 1`、`feeling = false`），所以这不是 gate 9 的配置。这个 `[budgets]` 表对这项检查够用：默认值（20 次调用、30 000 个 token）大约七次决策后
 就会让 seat 停下。没有 `ledger` 时，预算的计数存在内存里，每次会话重新开始，对不花钱的模型没有坏处。
 
 **luna**（`$TL/local.toml`），和 2026-12-06 实际运行的完全一样：
@@ -286,7 +287,7 @@ luna 要先把 key 放进这个 shell，而且只放这一个：只导出 `OPENA
 . ~/.config/mineworld/secrets.env; export OPENAI_API_KEY; test -n "$OPENAI_API_KEY" && echo "key set"
 ```
 
-然后，两个模型都一样。如果 7878 端口已被占用，给终端 1 加 `--listen 127.0.0.1:<port>`，并在 `local.toml` 里把
+然后，两个模型都运行下面的命令。如果 7878 端口已被占用，给终端 1 加 `--listen 127.0.0.1:<port>`，并在 `local.toml` 里把
 `server = "ws://127.0.0.1:<port>/ws"` 设成一致。
 
 ```sh
@@ -350,6 +351,14 @@ cat $TL/calls/*.jsonl $TL/calls.jsonl | grep -o '"input_tokens": [0-9]*\|"output
 
 `acted` 没有最低数值，因为 `docs/MVP.md` 没有定义。但两次会话的 consults、acted、invalid_answers、fallbacks 都要记下来（§3），
 这样大部分回答无效的运行也看得出来。
+
+**怎么看这些计数。**
+- **`acted` > 0 仍然是通过条件。**
+- **`invalid_answers` 统计的是失败的尝试，不是决策次数。** 每一次回答无效的尝试记一次，而一次决策可能重试，所以它可能比
+  `consults` 还大（qwen 例子的第 1 次会话：10 次决策里 11 次）。
+- **健康的会话在大多数决策上都会行动，** 无效回答和超时比决策次数少得多，就像 luna 的例子和 qwen 的第 2 次会话那样。
+- **如果无效回答或超时比 `acted` 还多，** 像 qwen 的第 1 次会话那样（acted 4，超时 6 次），多半是机器负载高。看一下 `uptime`，
+  在空闲的机器上重跑，并把负载和结果一起报告。
 
 **这项检查没有说明什么。**
 - A-5 还要求记忆库里*只*有 Alice 感知过的东西。这项检查只对 trace 引用的编号验证了这一点。记忆库的其余部分依靠 #565 自己的验收：
