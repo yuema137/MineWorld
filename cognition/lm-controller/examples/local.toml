@@ -37,11 +37,14 @@ tokens_per_wall_day = 2000000
 [backends.local]
 base_url          = "http://127.0.0.1:11434/v1"
 model             = "qwen3.5:4b"
-# The dialogue-and-memory gate (pr-playable-dialogue-memory.md §11) certified `json_schema` on the Q4_K_M
-# builds (`qwen3.5:9b-q4_K_M`, gate 9; `qwen3.5:4b-q4_K_M`). A build without enforced output, such as the
-# default nvfp4 `qwen3.5:4b`, answers HTTP 501: you then see one stderr line, "[cognition] structured output
-# dropped: the server refused the output schema, so this session asks without it", that one call is sent
-# twice (charged as two calls), and the session continues without the schema.
+# `json_schema` works out of the box on the two Q4_K_M builds (pr-playable-dialogue-memory.md §11.13, §11.24):
+#   ollama pull qwen3.5:9b-q4_K_M    # the build the dialogue-and-memory gate certified (gate 9, 2026-11-30)
+#   ollama pull qwen3.5:4b-q4_K_M    # the smaller build; enforced output works, not gate-certified
+# and then set `model` below to that tag. The model named below, the nvfp4 `qwen3.5:4b` (the admitted default
+# local model, pr-s10-p6-lm-controller.md §0.1), refuses enforced output with HTTP 501. Every session started
+# from this file unchanged therefore takes the one-time dropped-schema path: one stderr line, "[cognition]
+# structured output dropped: the server refused the output schema, so this session asks without it", that
+# first call sent twice (charged as two calls), and the rest of the session asks without the schema.
 structured_output = "json_schema"
 reasoning         = "off"                 # thinking spends the 256 output tokens and the answer arrives empty (S10 P7 F-P7-4)
 

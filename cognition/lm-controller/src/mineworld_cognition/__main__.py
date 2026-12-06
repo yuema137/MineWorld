@@ -196,7 +196,9 @@ def _invite(config: CognitionConfig) -> Invite:
 
 
 def _status(store_dir: Path, seat: LmSeat) -> str:
-    """One status line per seat, from the last counters line of its decision log (§5.12)."""
+    """One status line per seat, from the last counters line of its decision log (§5.12).
+
+    `budget_refusals` is a subset of `fallbacks` (a refused consult is counted in both): never add the two."""
     path = store_dir / f"{seat.key}.decisions.jsonl"
     last: dict[str, object] | None = None
     if path.is_file():

@@ -489,6 +489,43 @@ def test_a_refusal_says_once_per_seat_and_ceiling_which_budget_and_how_to_raise_
     ]
 
 
+def test_a_daily_token_refusal_is_said_once_per_day_with_the_spend_and_the_key(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # The ceiling Trial A hit: 30 000 tokens a day. Said once, not again within the 24 h, again after it.
+    clock = FakeClock()
+    backend = ScriptedBackend(
+        lambda call: completion("x", input_tokens=10_000, output_tokens=9_000)
+    )
+    gateway = _gateway(backend, MemoryLedger(), clock)
+
+    async def session() -> list[str]:
+        outcomes = [await gateway.complete(ALICE, request("a", max_output_tokens=1000))]
+        # 19 000 spent; the estimate (1) + 12 000 more would exceed 30 000, twice.
+        outcomes.append(await gateway.complete(ALICE, request("b", max_output_tokens=12_000)))
+        clock.at += 3600 * 23  # still inside the rolling 24 h: quiet
+        outcomes.append(await gateway.complete(ALICE, request("b", max_output_tokens=12_000)))
+        clock.at += 3600 + 1  # past 24 h since the first call and the first notice
+        outcomes.append(await gateway.complete(ALICE, request("a", max_output_tokens=1000)))
+        outcomes.append(await gateway.complete(ALICE, request("b", max_output_tokens=12_000)))
+        return [_describe(outcome) for outcome in outcomes]
+
+    assert run(session()) == [
+        "completed:x",
+        "refused:tokens_per_wall_day",
+        "refused:tokens_per_wall_day",
+        "completed:x",
+        "refused:tokens_per_wall_day",
+    ]
+    said = (
+        "[cognition] alice: budget reached: tokens_per_wall_day 19000 of 30000 tokens used in the "
+        "rolling 24 h (this call asked 12001 more); no model call until the window frees. "
+        "Raise [budgets] tokens_per_wall_day in the cognition configuration."
+    )
+    lines = [line for line in capsys.readouterr().err.splitlines() if "budget reached" in line]
+    assert lines == [said, said]
+
+
 def test_the_built_in_budget_defaults_stay_the_paid_safe_ones_of_qp5_4() -> None:
     # The local example raises its own `[budgets]`; the code default must not follow it (QP5-4).
     policy = BudgetPolicy()
