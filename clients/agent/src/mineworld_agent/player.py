@@ -239,7 +239,7 @@ class Player:
         """Called with a handle string when that handle's inbox gains facts (S27-d's `MCP` subscription);
         synchronous, and it must not raise."""
         self._handles: dict[str, Handle] = {}
-        self._ending: set[asyncio.Task[None]] = set()
+        self._ending: set[asyncio.Task[object]] = set()
         """Lost handles being cleaned up: held so the loop does not drop the tasks."""
         self._states = None if config.state_dir is None else StateDir(config.state_dir)
         self._caps = Caps(max_bytes=config.max_result_bytes - WRAPPER_BYTES)
@@ -306,7 +306,10 @@ class Player:
             try:
                 seat = await opened(streamed)
             except SdkSeatLost as lost:
-                if lost.reason != "cursor_unavailable" or saved is not None:
+                # A saved state with no cursor (kept after an unconfirmed leave, #709) has no position to lose.
+                if lost.reason != "cursor_unavailable" or (
+                    saved is not None and saved.since is not None
+                ):
                     raise
                 # A world without a save keeps no history to stream from its beginning (§5.8):
                 # play it as a client without the stream does (D-c-19). The refusal granted nothing.
@@ -379,8 +382,8 @@ class Player:
         """Give this seat back to the world now. The seat returns to its default at once, and the handle ends."""
         handle = self._seated(args.handle)
         del self._handles[args.handle]
-        await handle.stop(give_back=True)
-        return LeaveResult()
+        left = await handle.stop(give_back=True)
+        return LeaveResult(confirmed=left != "unconfirmed")
 
     def active(self) -> int:
         """How many handles are still playing their seats (not ended, not lost). Read-only; S27-e's pool

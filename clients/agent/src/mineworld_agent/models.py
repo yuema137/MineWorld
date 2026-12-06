@@ -1601,9 +1601,13 @@ class ClockResult(Timed):
 
 
 class LeaveResult(AgentModel):
-    """The seat was given back; `closing` is always `left`."""
+    """The seat was given back; `closing` is always `left`. `confirmed` says whether the world answered it."""
 
     closing: Literal["left"] = "left"
+    confirmed: bool = True
+    """True when the world confirmed the seat is its own again. False when no confirmation came: the world may
+    hold the seat for this client for up to the join's `hold_seconds`, and joining the same seat again re-takes
+    it."""
 
 
 class InboxStatus(AgentModel):

@@ -8,7 +8,8 @@ every model call goes through the router's social gateway, every submit through 
 
 Handback (§5.8): a consult that fell back, a budget refusal, a disconnect, or an open breaker hands the seat back by
 `leave`, and only when the welcome said `took_over: "hosted"`; otherwise the seat stands and sends nothing for that
-consult (F-P6-3). A handback deletes the resume secret, waits `handback_s` (or the breaker's cooldown, if longer), and
+consult (F-P6-3). A handback deletes the resume secret — only when the server confirmed the `leave`; an unconfirmed
+one keeps it and is counted (#709) — waits `handback_s` (or the breaker's cooldown, if longer), and
 rejoins with the store's cursor. A killed process sends no `leave` (F-P6-4): it rejoins inside the hold with its
 persisted secret (§5.10).
 
@@ -30,7 +31,7 @@ from mineworld_sdk.offers import NotOffered
 from mineworld_sdk.offers import request as offered_request
 from mineworld_sdk.pacer import Pacer, Step, Wait, Walking
 from mineworld_sdk.reconnect import AnswerLost, NotConnected, ReconnectPolicy, SeatLost
-from mineworld_sdk.resuming import Connector, ResumingSeat, Seen
+from mineworld_sdk.resuming import Connector, LeaveOutcome, ResumingSeat, Seen
 from mineworld_sdk.session import TRANSPORT_FAILURES, Answered, RefusedRequest
 from mineworld_sdk.wire.contract import (
     Accepted,
@@ -200,6 +201,8 @@ class SeatRunner:
         self._verify = config.memory.verify
         self._fill = config.fill
         self._resume_path = store_dir / f"{key}.resume"
+        self._took_hosted = False
+        """Whether a welcome in this runner's life said `took_over: "hosted"`: the seat's default is its in-server controller."""
         self._log = DecisionLog(store_dir / f"{key}.decisions.jsonl")
         self._said_from = SaidFrom()
         """Built from the log once the welcome names the world instance (`_hold_store`); empty until then."""
@@ -215,7 +218,8 @@ class SeatRunner:
         self._consult_count = 0
         self._records: list[DecisionRecord] = []
         self._runner_counts = dict.fromkeys(
-            ("breaker_trips", "stale_triggers", "handbacks", "scope_defects"), 0
+            ("breaker_trips", "stale_triggers", "handbacks", "unconfirmed_leaves", "scope_defects"),
+            0,
         )
         self._asked: Asked | None = None
         self._felt: Felt | None = None
@@ -315,6 +319,16 @@ class SeatRunner:
         else:
             resume_file.write(self._resume_path, secret)
         self._written = seat.connection
+        if seat.welcome.took_over == "hosted":
+            self._took_hosted = True
+
+    def _hosted_here(self, seat: ResumingSeat) -> bool:
+        """Whether a handback has a fallback to hand to (F-P6-3): the welcome said `took_over: "hosted"`, or it said
+        `"held"` because this runner re-took its own seat after an unconfirmed give-back (#709) and an earlier welcome
+        in its life said `"hosted"`. A process that restarts inside the hold knows no earlier welcome and stands,
+        as before (AP6-9)."""
+        took_over = seat.welcome.took_over
+        return took_over == "hosted" or (took_over == "held" and self._took_hosted)
 
     def _handback_wait(self) -> float:
         wait = float(self._controller.handback_s)
@@ -354,10 +368,18 @@ class SeatRunner:
                 raise error
         if consults.cancelled() or consults.result() is not True:
             return "ended"
-        await seat.leave()
-        resume_file.delete(self._resume_path)
+        self._give_back(await seat.leave())
         self._runner_counts["handbacks"] += 1
         return "handback"
+
+    def _give_back(self, left: LeaveOutcome) -> None:
+        """After a `leave` (§5.8 handback, §5.16 shutdown): a confirmed one kills the secret, so it is deleted. An
+        unconfirmed one may leave the seat held for this runner (`hold_seconds`), so the secret is kept — the next
+        join re-takes the held seat with it (§5.10) instead of being refused `seat_occupied` — and counted (#709)."""
+        if left == "unconfirmed":
+            self._runner_counts["unconfirmed_leaves"] += 1
+        else:
+            resume_file.delete(self._resume_path)
 
     async def _ingest(self, seat: ResumingSeat, store: SeatView) -> None:
         """Absorbs each batch, then detects triggers in it (R-P6-FG-1, I-P6-6), then offers them to the pending slot."""
@@ -567,18 +589,21 @@ class SeatRunner:
             record = await self._pending.unless_preempted(consult, trigger)
             if record is None:
                 continue
-            if self._handback_due(record) and seat.welcome.took_over == "hosted":
+            if self._handback_due(record) and self._hosted_here(seat):
                 return True
 
     async def _leave_on_stop(self, seat: ResumingSeat) -> None:
         """A shutdown (Ctrl-C, §5.16) gives the seat back at once, within `STOP_LEAVE_S`, and deletes the
-        secret. A killed process sends nothing: the hold runs out instead (F-P6-4)."""
+        secret. A killed process sends nothing: the hold runs out instead (F-P6-4). A give-back that is not
+        confirmed in time keeps the secret and is counted: the next start re-takes the held seat, as after a
+        kill (#709)."""
+        left: LeaveOutcome = "unconfirmed"
         try:
             async with asyncio.timeout(STOP_LEAVE_S):
-                await seat.leave()
+                left = await seat.leave()
         except Exception:
-            pass
-        resume_file.delete(self._resume_path)
+            left = "unconfirmed"
+        self._give_back(left)
 
     # ── One consult ───────────────────────────────────────────────────────────────────────────────
 

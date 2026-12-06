@@ -617,6 +617,15 @@ welcomed `took_over: "hosted"`, receives every fact it missed from its cursor (P
   file, and retries joining every 60 wall s (`seat_retry_s`, a default accepted with QP6-9); `seat_occupied` keeps it waiting
   until the human leaves (R-S11-4, `AC-5`). The world never waits for it.
 
+**Dated note (2026-12-06, #709, `pr-p6-unconfirmed-leave.md`).** The `leave` of a handback is now checked:
+`ResumingSeat.leave()` says whether the server confirmed it (`LeaveOutcome`). A confirmed one deletes the resume
+file as above. An unconfirmed one (no `closing` within `LEAVE_PATIENCE`, a refused frame, a dropped socket) may
+leave the seat held for this runner for `hold_seconds`, so the runner keeps the file and counts
+`unconfirmed_leaves`; the rejoin after the handback period presents it and re-takes the held seat
+(`took_over: "held"`) instead of being refused `seat_occupied` and waiting `seat_retry_s`. A seat this runner
+re-took after its own `hosted` welcome may hand back again (F-P6-3 reads "hosted" through the runner's
+earlier welcome); a process restarted inside the hold still stands, as before (AP6-9).
+
 ### 5.9 Seat assignment through DL-a's decision list, and the memory policy through FG-b
 
 1. The operator writes a decision list (or uses `examples/alice-lm.decisions.yaml`):
@@ -660,6 +669,11 @@ in P6b.
 - **Deleted** on `leave` (handback, clean shutdown) and on `SeatLost`, because the secret is dead.
 - Never logged, never in a `repr`, never in the decision log (I-16; the SDK's `ResumeSecret` already hides
   itself). AP6-9 plants a known secret and scans every artefact.
+
+**Dated note (2026-12-06, #709).** "Deleted on `leave`" now means on a **confirmed** `leave` (`LeaveOutcome`
+`"confirmed"`, or `"already_ended"`). After an unconfirmed one — at a handback or at a shutdown (§5.16) — the
+file is kept: the seat may still be held for it, and the next join re-takes it with the secret, as after a kill
+(F-P6-4). Counted in `unconfirmed_leaves`.
 
 ### 5.11 Cassette determinism
 

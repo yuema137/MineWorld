@@ -28,7 +28,7 @@ from mineworld_sdk.errors import SessionClosed
 from mineworld_sdk.pacer import Pacer
 from mineworld_sdk.perceived import CursorCell, PerceivedBatch
 from mineworld_sdk.reconnect import SeatLost as SdkSeatLost
-from mineworld_sdk.resuming import ResumingSeat, Seen
+from mineworld_sdk.resuming import LeaveOutcome, ResumingSeat, Seen
 from mineworld_sdk.session import Outcome as SdkOutcome
 from mineworld_sdk.session import RefusedRequest
 from mineworld_sdk.wire.contract import ActionRequest
@@ -131,9 +131,11 @@ class Handle:
         then wait on it: nothing that happens in between is missed."""
         return self._observed
 
-    async def stop(self, *, give_back: bool) -> None:
-        """Ends the handle: stops the pacer and the tasks; with `give_back`, sends `leave` and deletes
-        the state file."""
+    async def stop(self, *, give_back: bool) -> LeaveOutcome | None:
+        """Ends the handle: stops the pacer and the tasks; with `give_back`, sends `leave` and returns whether the
+        server confirmed it. A confirmed (or already ended) seat's state file is deleted; an unconfirmed one keeps
+        it — the seat may still be held for it, and its `resume` re-takes it at the next `join` (#709). Without
+        `give_back`, `None`."""
         if self.pacer is not None:
             await self.pacer.stop()
         current = asyncio.current_task()
@@ -141,11 +143,16 @@ class Handle:
             if task is not current and not task.done():
                 task.cancel()
         await asyncio.gather(*(t for t in self._tasks if t is not current), return_exceptions=True)
-        if give_back:
-            with contextlib.suppress(Exception):
-                await self.seat.leave()
-            if self.states is not None:
-                self.states.delete(self.key)
+        if not give_back:
+            return None
+        left: LeaveOutcome = "unconfirmed"
+        try:
+            left = await self.seat.leave()
+        except Exception:
+            left = "unconfirmed"
+        if left != "unconfirmed" and self.states is not None:
+            self.states.delete(self.key)
+        return left
 
     def touch(self) -> None:
         self.last_call = self.wall()

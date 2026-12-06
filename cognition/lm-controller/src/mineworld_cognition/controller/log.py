@@ -122,6 +122,9 @@ class Counters(CognitionModel):
     """Triggers lost in the pending slot (`triggers.Pending.offer`): displaced, or dropped behind a person's words."""
     dropped: int = Field(ge=0, default=0)
     handbacks: int = Field(ge=0, default=0)
+    unconfirmed_leaves: int = Field(ge=0, default=0)
+    """Gives-back (`leave`) the server did not confirm (pr-p6-unconfirmed-leave.md, #709): at a handback or at a
+    shutdown. The resume secret is kept, so the held seat is re-taken; counted by the runner, as `handbacks` is."""
     model_calls: int = Field(ge=0, default=0)
     """Calls that reached a backend; a budget refusal and a `queue_timeout` (no slot in time) are not counted."""
     scope_defects: int = Field(ge=0, default=0)
