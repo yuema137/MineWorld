@@ -1,11 +1,11 @@
 # Overall — Research use: headless social simulation on the same world framework
 
 **Effort ID:** `research-use`
-**Lifecycle:** `DRAFT — AWAITING OPERATOR AGREEMENT`. This document is overall planning only. It
-authorizes no step, PR or code.
-**Authority:** once the operator agrees to it, this is the top-level plan for the effort. Step documents
-refine it, and PR documents refine those. A lower document never silently overrides this one. Until the
-operator agrees, it is a proposal.
+**Lifecycle:** `AGREED OVERALL PLAN (operator, 2026-12-06)`. The operator answered Q-RU-0 … Q-RU-6 as
+recommended (§9). Agreement covers the requirements, the route and the step boundaries. Each step and PR
+design still freezes separately, with its own operator approval, before implementation.
+**Authority:** the operator agreed to it on 2026-12-06, so this is the top-level plan for the effort. Step documents
+refine it, and PR documents refine those. A lower document never silently overrides this one.
 **Repository:** `/Users/yuema137/MineWorld`. Drafted in worktree
 `/Users/yuema137/mineworld-worktrees/plan-research-use`, branch `docs/plan-research-use`, audit base
 `origin/main @ 61712a3e` (2026-12-05).
@@ -19,6 +19,8 @@ operator agrees, it is a proposal.
   - Cut scope that goes beyond the five guarantees.
   - Corrected the G-5 and A-1 code claims.
   - Replaced RM-1 with an experiment driven by interaction between people.
+- r4, 2026-12-06: recorded the operator's ruling on Q-RU-0 … Q-RU-6, marked the plan agreed, and added
+  the person-model track's governance vote (#673) as a candidate for RM-1.
 
 **Relation to MVP-0:** this effort does not reorder, delay or re-scope any MVP-0 step or PR. §6 lists the
 sibling plans it depends on.
@@ -393,10 +395,16 @@ RU-4  A-1 architecture review → Person entry/exit (kernel change if ruled) ─
 
 ## 7.1 RM-1, the first research milestone
 
-**One reproducible experiment whose outcome arises from interaction between people (S-4).** The experiment
-is chosen from the simulation-demo audit's demos that are live today, for example message diffusion,
-network formation, bargained prices or peer influence. The choice is recorded when the audit lands.
-RM-1 does not use the lateness lever or food prices.
+**One reproducible experiment whose outcome arises from interaction between people (S-4).** There are two
+candidates. RM-1 uses whichever is live first, and the choice is recorded when it is made.
+
+- The person-model track (#673, `person-model.md`) now puts a **minimal governance vote** first: Persons
+  vote on lateness fines. The fine is then the *outcome of a collective decision*, not a single-person
+  accounting lever.
+- One of the simulation-demo audit's demos that is live today: message diffusion, network formation,
+  bargained prices or peer influence.
+
+The lateness lever alone, or food prices alone, is not an RM-1 experiment.
 
 - **Arms** vary an interaction mechanism or its parameters (L1–L4), or the Controller assignment. Examples:
   - a relationship decay profile;
@@ -450,6 +458,17 @@ RM-1 does not use the lateness lever or food prices.
 | **Q-RU-4** | A-1: open the architecture review for Person entry and exit now, or when `person-model.md` needs it? | **When `person-model.md` needs it.** Then RU-4 is scheduled on real demand. |
 | **Q-RU-5** | Approve the `VISION.md` amendment text of §10? | **Yes**, in RU-0. |
 | **Q-RU-6** | Chinese mirror? | **After the operator agrees to the document.** |
+
+**Ruling, 2026-12-06 (operator, relayed by the primary coordinator):** Q-RU-0 … Q-RU-6 are all answered as
+recommended.
+
+- The effort is accepted, with RM-1 as its first milestone.
+- The runner is Rust (`mineworld experiment`).
+- Arms do not patch YAML; sweepable values move into the Interaction List.
+- G-5: add a pack before replacing one, and a replacement keeps the same pack id and fact contract.
+- The A-1 review opens when `person-model.md` needs it.
+- The `VISION.md` amendment of §10 is approved for RU-0.
+- A Chinese mirror follows the agreement.
 
 ---
 
