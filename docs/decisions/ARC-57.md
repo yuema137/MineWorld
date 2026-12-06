@@ -110,10 +110,17 @@ wall time).
   (world instance, seat, day): seats of different worlds never share one. The wall windows keep their key (the
   seat, across worlds). Pruning by wall age keeps the rows of the newest world day charged for each (world
   instance, seat), since a world day can outlast `KEEP_S` of wall time in a paused or slow world. The file's
-  schema is SQLite's `user_version` = 2; a ledger of any other schema (every ledger written before MA-3a) is
-  refused by name (`UnsupportedLedger`, a `ConfigError`) and left unmodified. It is never migrated: a ledger holds
-  no world truth, so the operator deletes it and it is recreated empty, as a memory home is (QS28-8). Refusing
-  rather than recreating it silently keeps this record's rule that a restart never resets the spend.
+  schema is SQLite's `user_version` = 2. A ledger of schema 1 (every ledger written before MA-3a: the table, and
+  `user_version` 0) is **recreated, never migrated, and loudly** (Q-MA3a-4 as ruled; red team 691, D-2): on
+  opening, it is renamed to `<ledger>.schema1`, never deleted (when that name is taken, the first free
+  `<ledger>.schema1.<n>`, n = 2, 3, …, so an earlier upgrade's file is never overwritten and the upgrade is never
+  refused); an empty schema-2 ledger is created in its place; and one line on standard error names both files and
+  says that the spend history of the current wall windows was reset, once, by the upgrade. A second start finds
+  schema 2 and does nothing. This is the one exception to this record's rule that a restart never resets the
+  spend: a single, reported reset at the upgrade, which a ledger permits because it holds no world truth (as a
+  memory home, QS28-8). Refusing instead would have made every hosted operator delete a file by hand even with
+  the world-day ceilings unset. A ledger of any other schema (a newer version's) is refused by name
+  (`UnsupportedLedger`, a `ConfigError`) and left untouched.
 - **`lm-summarise`.** Its `calls_per_sim_day` stays the policy's own retention parameter, not a cost ceiling. Its
   calls also count toward the seat's world-day ceilings when one is set: the retention host gives each assisted
   pass's gateway the pass's `now` (fixed by the triggering fact) and the home's world instance.

@@ -52,8 +52,9 @@ whatever the world's time scale. Optionally, `calls_per_world_day` and `tokens_p
 of the world's calendar (world seconds ÷ 86 400), read from what the seat observes, never from a clock; they are
 unset by default, and `lm-summarise`'s calls count toward them. A refused call reaches no model: the consult ends
 `budget` in the decision log, naming the ceiling, and a hosted seat is handed back to its fallback until the next
-trigger. Set `ledger` to keep the spend across restarts; a ledger from an older version is refused by name, and
-deleting it recreates it empty.
+trigger. Set `ledger` to keep the spend across restarts. A ledger from before world-day ceilings is not migrated: on the
+first start it is renamed to `<ledger>.schema1` (kept, never deleted), a fresh ledger replaces it, and one line
+says so; that resets the current wall windows once.
 
 **Subscriptions** (`ARC-60`). API keys, above, are the recommended route for every hosted model. A
 subscription is your account with a vendor, and its terms decide what another program may do with it:

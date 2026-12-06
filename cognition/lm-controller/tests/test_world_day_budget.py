@@ -36,6 +36,7 @@ from mineworld_cognition.budget import (
     MemoryLedger,
     SqliteLedger,
     UnsupportedLedger,
+    Window,
     WorldDay,
 )
 from mineworld_cognition.errors import ConfigError
@@ -365,39 +366,95 @@ def test_a_current_world_days_rows_outlive_the_wall_pruning(tmp_path: Path) -> N
         ledger.close()
 
 
-def test_a_ledger_of_another_schema_is_refused_by_name_and_left_untouched(tmp_path: Path) -> None:
-    # Q-MA3a-4: never migrated. The refusal names the file and the schemas and says how to recreate it; the old
-    # file is not modified; once deleted, a ledger of the current schema is created in its place.
-    path = tmp_path / "budget.sqlite"
+def _old_ledger(path: Path, rows: int = 1) -> bytes:
+    """A ledger as code before MA-3a wrote it (schema 1: the table without world columns, `user_version` 0)."""
     old = sqlite3.connect(path)
     old.execute(
         "CREATE TABLE budget_ledger (seat TEXT NOT NULL, at INTEGER NOT NULL, calls INTEGER NOT NULL, "
         "tokens INTEGER NOT NULL, estimated INTEGER NOT NULL)"
     )
-    old.execute("INSERT INTO budget_ledger VALUES ('alice', 1, 1, 10, 0)")
+    for at in range(rows):
+        old.execute("INSERT INTO budget_ledger VALUES ('alice', ?, 1, 10, 0)", (at,))
     old.commit()
     old.close()
-    before = path.read_bytes()
+    return path.read_bytes()
+
+
+def test_a_schema_1_ledger_is_set_aside_loudly_and_a_second_start_does_nothing(
+    tmp_path: Path,
+) -> None:
+    # Red team 691 D-2, Q-MA3a-4 as ruled: recreated, never migrated, loudly. The old file is renamed to
+    # `<ledger>.schema1`, byte for byte, never deleted; an empty schema-2 ledger takes its place; one line names both
+    # files and says the current wall windows' spend was reset once. Starting again reports nothing and keeps the
+    # new ledger's spend.
+    path = tmp_path / "budget.sqlite"
+    before = _old_ledger(path)
+    lines: list[str] = []
+    first = SqliteLedger(path, report=lines.append)
     try:
-        SqliteLedger(path)
-    except UnsupportedLedger as refused:
-        assert isinstance(refused, ConfigError)
-        message = str(refused)
-        assert str(path) in message
-        assert f"schema 0, and this code keeps schema {LEDGER_SCHEMA}" in message
-        assert "never migrated" in message
-        assert "delete the file" in message
-    else:
-        raise AssertionError("an old ledger was opened")
-    assert path.read_bytes() == before
-    path.unlink()
-    recreated = SqliteLedger(path)
-    recreated.close()
+        assert first.window(ALICE, 10, DAY_S) == Window(0, 0)
+        first.charge(ALICE, 10, calls=1, tokens=5, estimated=False)
+    finally:
+        first.close()
+    aside = tmp_path / "budget.sqlite.schema1"
+    assert aside.read_bytes() == before
+    (line,) = lines
+    assert str(path) in line and str(aside) in line
+    assert "reset, once, by this upgrade" in line
     connection = sqlite3.connect(path)
     try:
         assert connection.execute("PRAGMA user_version").fetchone()[0] == LEDGER_SCHEMA
     finally:
         connection.close()
+
+    again: list[str] = []
+    second = SqliteLedger(path, report=again.append)
+    try:
+        assert second.window(ALICE, 10, DAY_S) == Window(1, 5)
+    finally:
+        second.close()
+    assert again == []
+    assert sorted(each.name for each in tmp_path.iterdir()) == [
+        "budget.sqlite",
+        "budget.sqlite.schema1",
+    ]
+
+
+def test_an_earlier_set_aside_file_is_never_overwritten(tmp_path: Path) -> None:
+    # When `<ledger>.schema1` exists already (say, a ledger restored from a backup and upgraded twice), the next old
+    # ledger takes the first free `<ledger>.schema1.<n>`; nothing is overwritten and nothing is refused.
+    path = tmp_path / "budget.sqlite"
+    earlier = tmp_path / "budget.sqlite.schema1"
+    earlier.write_bytes(b"an earlier upgrade's file")
+    (tmp_path / "budget.sqlite.schema1.2").write_bytes(b"and another")
+    before = _old_ledger(path, rows=3)
+    lines: list[str] = []
+    SqliteLedger(path, report=lines.append).close()
+    assert earlier.read_bytes() == b"an earlier upgrade's file"
+    assert (tmp_path / "budget.sqlite.schema1.3").read_bytes() == before
+    assert "budget.sqlite.schema1.3" in lines[0]
+
+
+def test_a_ledger_of_a_newer_schema_is_refused_by_name_and_left_untouched(tmp_path: Path) -> None:
+    # Only schema 1 is recreated from. A newer version's ledger is refused (`UnsupportedLedger`, a `ConfigError`)
+    # and left as it is, so a downgrade never discards a newer ledger.
+    path = tmp_path / "budget.sqlite"
+    newer = sqlite3.connect(path)
+    newer.execute("CREATE TABLE budget_ledger (anything TEXT)")
+    newer.execute(f"PRAGMA user_version = {LEDGER_SCHEMA + 1}")
+    newer.commit()
+    newer.close()
+    before = path.read_bytes()
+    try:
+        SqliteLedger(path, report=lambda line: None)
+    except UnsupportedLedger as refused:
+        assert isinstance(refused, ConfigError)
+        assert str(path) in str(refused)
+        assert f"schema {LEDGER_SCHEMA + 1}" in str(refused)
+    else:
+        raise AssertionError("a newer ledger was opened")
+    assert path.read_bytes() == before
+    assert [each.name for each in tmp_path.iterdir()] == ["budget.sqlite"]
 
 
 def _summary_rows(

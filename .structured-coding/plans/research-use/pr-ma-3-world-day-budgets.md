@@ -281,8 +281,8 @@ per seat-day on Market Town with a scripted backend. That number sets the recomm
   - `config.py`: new fields, with descriptions.
   - `docs/reference/cognition-toml.md` regenerated.
   - Non-goal: wall behaviour.
-- [x] Add the fields, unset by default; world-day window and charge columns; ledger key (instance, seat); refuse old
-  ledgers by name. (§11.2 C-a1)
+- [x] Add the fields, unset by default; world-day window and charge columns; ledger key (instance, seat); recreate old
+  ledgers aside, loudly (D-MA3a-2 as revised). (§11.2 C-a1)
 - [x] Gateway: the world-day pre-check after the wall pre-check; `world_time_unknown`. (§11.2 C-a1)
 - [x] `ARC-57` dated note; `docs/DECISIONS.md` index line: N/A, a dated note leaves the index unchanged
   (`docs/DECISIONS.md` §3; `scripts/check_decision_ids.py`: "index current"). (§11.2 C-a1)
@@ -497,12 +497,20 @@ STOP CONDITIONS:   as §10, and any change to ARC-57's wall ceilings' meaning or
   but names only the `world_at` keyword. The gateway gains a second keyword, `world_instance`, beside `world_at`;
   both come from the caller (the seat's welcome; the memory home's identity for an assisted pass). Either absent with
   a world-day ceiling set is `world_time_unknown`. No other surface changes.
-- **D-MA3a-2 · "refused by name and recreated".** Read as: an old ledger is refused by name (`UnsupportedLedger`, a
-  `ConfigError`, so the supervised process reports `config_invalid`) and left unmodified; the message tells the
-  operator to delete it, and a deleted ledger is recreated empty. It is never migrated and never silently reset,
-  which keeps ARC-57's "a restart never resets the spend". Schema detection is SQLite's `user_version` (2); an old
-  file has the table and `user_version` 0. No shipped example points a fresh install at an existing ledger;
-  `hosted.toml.example` names one, which an upgraded operator deletes once.
+- **D-MA3a-2 · an old ledger is recreated loudly, not refused** (revised 2026-12-06 after red team 691,
+  `_reviews/691-20261206.md`; coordinator's decision following the operator's ruled answer to Q-MA3a-4, "recreate,
+  don't migrate"). The first implementation (596beb8f) refused every schema-1 ledger by name and asked the operator
+  to delete it. The red team found that this applies whether or not world-day ceilings are set, so every hosted
+  operator with an LM seat would have had to delete a file by hand after upgrading, contradicting "unset means
+  unchanged" in practice while forcing the same spend reset anyway. Now: on opening a schema-1 ledger (the table
+  with `user_version` 0, as every pre-MA-3a ledger is), `SqliteLedger` renames it to `<ledger>.schema1`, never
+  deleting it; creates an empty schema-2 ledger at the configured path; and writes one line to standard error
+  (`[cognition] budgets.ledger: …`) naming both files and saying that the spend history of the current wall windows
+  was reset, once, by this upgrade. A second start finds schema 2 and does nothing. **If `<ledger>.schema1` already
+  exists, it is never overwritten: the first free `<ledger>.schema1.<n>` (n = 2, 3, …) is used, and the upgrade is
+  not refused.** A ledger of any other schema (a newer version's) is still refused by name (`UnsupportedLedger`, a
+  `ConfigError`) and left untouched, so a downgrade never discards a newer ledger. ARC-57's dated note records the
+  single, reported reset as the one exception to "a restart never resets the spend".
 - **D-MA3a-3 · pruning.** The wall-age prune (`KEEP_S`, pr-fg-b §5.12) would forget a current world day's rows in a
   world paused or slow for more than two wall days, letting the seat spend that day again. Rows of the newest world day
   charged per (world instance, seat) are kept regardless of wall age; every other row prunes as before
@@ -537,8 +545,10 @@ change together).
   `world_time_unknown` for a missing instant or instance, and no effect with ceilings unset; the same instants at wall
   steps 0 s, 3 600 s and 172 800 s give identical refusals; world instances do not share a day while wall windows
   still count both; a consult and summaries share the ceiling; the SQLite ledger keeps the day across a restart; the
-  current day's rows outlive wall pruning; an old ledger is refused by name and left byte-identical, then recreated
-  after deletion; a real `lm-summarise` 12-day stream charges every summary in its pass's world day and instance and
+  current day's rows outlive wall pruning; a schema-1 ledger is renamed to `.schema1` byte-identical, an empty
+  schema-2 ledger replaces it, one line names both files and the reset, and a second start reports nothing and keeps
+  the new spend; an existing `.schema1` (and `.schema1.2`) is never overwritten, the next free `.schema1.3` is used; a
+  newer-schema ledger is refused by name and left untouched; a real `lm-summarise` 12-day stream charges every summary in its pass's world day and instance and
   a ceiling of 1 leaves exactly one call per charged day. `tests/test_controller_seat.py::
   test_a_world_day_ceiling_hands_a_hosted_seat_back_and_it_consults_again_the_next_world_day` passed: outcomes
   `chose, budget, chose`, failure `(budget, calls_per_world_day)`, `leave` sent, cassette 2 entries; record then
@@ -556,6 +566,8 @@ change together).
   without the world instant — CAUGHT (1 failed); M3 the summary gateway drops the instant — CAUGHT (2 failed);
   M4 prune by wall age only — CAUGHT (1 failed); M5 the world-day reservation not held — CAUGHT (6 failed); M6 the
   seat consults without the instant — CAUGHT (1 failed); M7 the world-day refusal ignored — CAUGHT (8 failed).
+  After the D-MA3a-2 revision (test_world_day_budget.py, 12 tests): M8 the old ledger deleted instead of renamed —
+  CAUGHT (2 failed); M9 an earlier `.schema1` overwritten — CAUGHT (1 failed); M10 no report line — CAUGHT (2 failed).
 - [x] LLM logic review (implementer's own pass; the red team reviews the PR): order matches §3 (wall pre-check
   first, then world day, then the timeout); unset ceilings return before any ledger read; the day is computed only
   from the caller's `world_at`; every charge path (completed, failed, timeout, cancellation) carries the day; every
@@ -568,7 +580,7 @@ change together).
 
 **C-a3 — docs.**
 - [x] Implementation: cognition README **Budgets** paragraph; trial-a Check 10 note (world-day ceilings off by default,
-  how a refusal shows, an old ledger is refused); ARC-57 dated note (2026-12-06, MA-3a).
+  how a refusal shows, an old ledger is set aside with one line); ARC-57 dated note (2026-12-06, MA-3a).
 - [x] Validation: `python3 scripts/check_decision_ids.py` — "278 decision ids, all distinct; index current";
   `test_reference.py` passed against the regenerated reference.
 - N/A LLM code review beyond the docs (§5 C-a3).

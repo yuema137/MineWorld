@@ -293,8 +293,9 @@ class BudgetConfig(BudgetPolicy):
         description=(
             "A SQLite file that keeps the spend, so a restart neither resets it nor counts a call "
             "twice. Unset keeps the spend in memory only. A relative path is resolved against this "
-            "configuration file. A ledger written by an older version is refused by name and never "
-            "migrated: delete the file and it is recreated empty."
+            "configuration file. A ledger written before world-day ceilings existed is never migrated: "
+            "it is renamed to `<ledger>.schema1` (or `.schema1.2`, … when that name is taken), an empty "
+            "ledger replaces it, and one line on standard error says so."
         ),
     )
     """A SQLite file, so a restart neither resets nor double-counts; unset keeps the ledger in memory."""

@@ -15,7 +15,9 @@ from __future__ import annotations
 
 import asyncio
 import sqlite3
+import sys
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Literal, Protocol
@@ -33,8 +35,11 @@ KEEP_S = 2 * DAY_S
 WORLD_DAY_S = 86400
 """One world day in world seconds: the day memory uses (`compress/summarize.py` `DAY_S`)."""
 LEDGER_SCHEMA = 2
-"""`SqliteLedger`'s schema, in SQLite's `user_version`. 2 adds the world instance and the world day (MA-3a); a
-ledger of any other schema is refused by name and never migrated."""
+"""`SqliteLedger`'s schema, in SQLite's `user_version`. 2 adds the world instance and the world day (MA-3a). A
+ledger of schema 1 (written before MA-3a: the table, and `user_version` 0) is set aside and recreated, never
+migrated; a ledger of any other schema is refused by name."""
+OLD_SCHEMA = 1
+"""The one older schema a ledger is recreated from (`set_aside`)."""
 
 
 class Clock(Protocol):
@@ -223,16 +228,24 @@ class MemoryLedger:
 
 
 class UnsupportedLedger(ConfigError):
-    """The ledger file was written by other code (an older schema, or a newer one). A ledger holds no world truth,
-    so it is never migrated: the operator deletes it and it is recreated empty, as a memory home is (QS28-8)."""
+    """The ledger file has a schema this code neither keeps nor recreates from (a newer version's, or a file that is
+    not a ledger of schema 1). It is left untouched."""
 
     def __init__(self, path: Path, found: int) -> None:
         super().__init__(
             f"budgets.ledger: {path} is a budget ledger of schema {found}, and this code keeps schema "
-            f"{LEDGER_SCHEMA}; it is never migrated: delete the file and it is recreated empty"
+            f"{LEDGER_SCHEMA} and recreates only from schema {OLD_SCHEMA}; it is left untouched"
         )
         self.path = path
         self.found = found
+
+
+type Report = Callable[[str], None]
+"""Where `SqliteLedger` tells the operator it set an old ledger aside: one line, standard error by default."""
+
+
+def _to_stderr(line: str) -> None:
+    print(line, file=sys.stderr, flush=True)
 
 
 class SqliteLedger:
@@ -240,10 +253,22 @@ class SqliteLedger:
 
     A row is one charge: the seat, its wall instant, and the world instance and world day when the caller passed
     them (both NULL otherwise). Wall windows read every row of the seat; a world-day window reads only the rows of
-    its (world instance, seat, day). Schema `LEDGER_SCHEMA`; any other is refused (`UnsupportedLedger`)."""
+    its (world instance, seat, day). Schema `LEDGER_SCHEMA`.
 
-    def __init__(self, path: Path) -> None:
+    A ledger of schema 1 (before MA-3a) is recreated, never migrated, and loudly (QS-MA3a-4 as ruled; red team
+    691 D-2): it is renamed aside (`set_aside`), never deleted, an empty ledger of schema 2 is created at `path`,
+    and `report` gets one line naming both files and saying that the spend of the current wall windows was reset,
+    once, by the upgrade. Any other schema is refused by name (`UnsupportedLedger`)."""
+
+    def __init__(self, path: Path, *, report: Report = _to_stderr) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
+        if _schema_of(path) == OLD_SCHEMA:
+            aside = set_aside(path)
+            report(
+                f"[cognition] budgets.ledger: {path} was a budget ledger of schema {OLD_SCHEMA}; it is kept, "
+                f"renamed to {aside}, and an empty ledger of schema {LEDGER_SCHEMA} replaces it. The spend "
+                "history of the current wall windows was reset, once, by this upgrade."
+            )
         self._connection = sqlite3.connect(path)
         try:
             _open_schema(self._connection, path)
@@ -308,6 +333,36 @@ class SqliteLedger:
     def close(self) -> None:
         """Closes the connection, which Windows requires before the file is moved or deleted."""
         self._connection.close()
+
+
+def _schema_of(path: Path) -> int | None:
+    """The schema of an existing ledger file: its `user_version`, or `OLD_SCHEMA` for the table with version 0;
+    None for a missing or empty file. Opens the file read-only and creates nothing."""
+    if not path.exists() or path.stat().st_size == 0:
+        return None
+    connection = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
+    try:
+        version: int = connection.execute("PRAGMA user_version").fetchone()[0]
+        table = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'budget_ledger'"
+        ).fetchone()
+    finally:
+        connection.close()
+    if version == 0:
+        return OLD_SCHEMA if table is not None else None
+    return version
+
+
+def set_aside(path: Path) -> Path:
+    """Renames an old ledger to `<ledger>.schema1`, or, when that name is taken (an earlier upgrade's file is never
+    overwritten), to the first free `<ledger>.schema1.<n>`, n = 2, 3, …. Returns the new name."""
+    aside = path.with_name(f"{path.name}.schema{OLD_SCHEMA}")
+    number = 2
+    while aside.exists():
+        aside = path.with_name(f"{path.name}.schema{OLD_SCHEMA}.{number}")
+        number += 1
+    path.rename(aside)
+    return aside
 
 
 def _open_schema(connection: sqlite3.Connection, path: Path) -> None:

@@ -51,7 +51,7 @@ The `[budgets]` table: the limits of `BudgetPolicy`, and where the spend is kept
 | `call_timeout_s` | whole number | no | `20` | >= 1 | Seconds to wait for one model call, its wait for an in-flight slot included, before it is abandoned. |
 | `calls_per_world_day` | whole number, or unset | no | unset | >= 1 | The most model calls one person's seat may make in one day of the world's own calendar (world seconds divided by 86 400), whatever the time scale or the wall clock. Unset, the default, means no such ceiling. Summary calls of `lm-summarise` count too. |
 | `tokens_per_world_day` | whole number, or unset | no | unset | >= 1 | The most tokens one seat may use in one day of the world's own calendar. Unset, the default, means no such ceiling. |
-| `ledger` | text, or unset | no | unset | none | A SQLite file that keeps the spend, so a restart neither resets it nor counts a call twice. Unset keeps the spend in memory only. A relative path is resolved against this configuration file. A ledger written by an older version is refused by name and never migrated: delete the file and it is recreated empty. |
+| `ledger` | text, or unset | no | unset | none | A SQLite file that keeps the spend, so a restart neither resets it nor counts a call twice. Unset keeps the spend in memory only. A relative path is resolved against this configuration file. A ledger written before world-day ceilings existed is never migrated: it is renamed to `<ledger>.schema1` (or `.schema1.2`, … when that name is taken), an empty ledger replaces it, and one line on standard error says so. |
 
 ## `[backends.<name>]`
 
