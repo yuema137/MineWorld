@@ -16,9 +16,11 @@ pub enum Consideration {
     Sociable,
     /// Hours since my newest contact with anybody.
     Lonely,
-    /// My familiarity with the person the choice names.
-    Liking,
-    /// My regard for the person the choice names.
+    /// How well I know the person the choice names: `relationships`' familiarity, 0 for a stranger
+    /// (operator ruling 2026-12-06, F-DLb-6). Not how I feel about them: that is `Regard`.
+    Familiarity,
+    /// What I think of the person the choice names: `relationships`' regard, 0 (neutral) for a stranger
+    /// (operator ruling 2026-12-06, F-DLb-6).
     Regard,
     /// The hour's rest (ATUS, sleeping), while I am at home.
     Rested,
@@ -53,7 +55,8 @@ pub enum Consideration {
     /// My tiredness: defined and overridable, carried by no choice since `pressure` replaced it for sleep and
     /// a door home (`pr-s35-nc3` SD-Nc3-2).
     Tired,
-    /// The inverse: how readily I greet, approach, invite and wander while tired.
+    /// How readily I greet, approach, invite and wander: the inverse of `Pressure`, so it falls as sleep
+    /// draws near and not merely as the day goes on (operator ruling 2026-12-06, #686).
     Wakeful,
     /// My own disclosed value of the attribute the `attributes` entry at this index names (S30-f §5.7).
     Attribute(usize),
@@ -192,10 +195,12 @@ fn needs_considerations(
                 _ => Vec::new(),
             }
         }
-        Choice::Greet(_) | Choice::Approach(_) | Choice::Invite(_) | Choice::Wander => vec![(
-            Consideration::Wakeful,
-            curves.wakeful.at(i64::from(felt.tiredness)),
-        )],
+        // Against the two-process threshold, as sleep reads it (SD-Nc3-2): raw tiredness rises all day, so read
+        // alone it cancels the evening's sociability (#686; operator ruling 2026-12-06).
+        Choice::Greet(_) | Choice::Approach(_) | Choice::Invite(_) | Choice::Wander => {
+            let (_, pressing) = pressure(context, settings, i64::from(felt.tiredness));
+            vec![(Consideration::Wakeful, 1_000 - pressing)]
+        }
         _ => Vec::new(),
     }
 }
@@ -230,20 +235,22 @@ fn by_choice(
             .map(|hours| curves.loneliness.at(hours))
             .unwrap_or(1_000),
     );
-    let liking_regard = |person: mineworld_contracts::PersonId| {
+    // A person I hold no acquaintance record of is a stranger: familiarity 0 and regard 0, neither sought out
+    // like a friend nor avoided like an enemy (operator ruling 2026-12-06, F-DLb-6). Each is its own input.
+    let familiarity_regard = |person: mineworld_contracts::PersonId| {
         let values = context.knows(person);
         (
             (
-                Consideration::Liking,
-                values
-                    .map(|v| curves.familiarity.at(i64::from(v.familiarity())))
-                    .unwrap_or(1_000),
+                Consideration::Familiarity,
+                curves
+                    .familiarity
+                    .at(i64::from(values.map_or(0, |v| v.familiarity()))),
             ),
             (
                 Consideration::Regard,
-                values
-                    .map(|v| curves.regard.at(i64::from(v.regard())))
-                    .unwrap_or(1_000),
+                curves
+                    .regard
+                    .at(i64::from(values.map_or(0, |v| v.regard()))),
             ),
         )
     };
@@ -281,12 +288,12 @@ fn by_choice(
             vec![pressure(context, settings, i64::from(tiredness))]
         }
         Choice::Greet(person) | Choice::Approach(person) | Choice::Invite(person) => {
-            let (liking, regard) = liking_regard(*person);
-            vec![sociable, lonely, liking, regard]
+            let (familiarity, regard) = familiarity_regard(*person);
+            vec![sociable, lonely, familiarity, regard]
         }
         Choice::Join(person) => {
-            let (liking, regard) = liking_regard(*person);
-            vec![sociable, liking, regard]
+            let (familiarity, regard) = familiarity_regard(*person);
+            vec![sociable, familiarity, regard]
         }
         Choice::Leave => {
             let minutes = context

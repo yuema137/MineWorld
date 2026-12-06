@@ -254,3 +254,64 @@ fn an_attribute_consideration_is_added_only_when_my_value_is_disclosed_and_named
         assert_eq!(absent, without, "{value:?}: nothing is appended");
     }
 }
+
+/// What I hold about a counterpart, as `relationships` discloses it: familiarity and regard set, the rest as at
+/// a meeting at the start of the day.
+fn known(counterpart: u64, familiarity: i32, regard: i32) -> Value {
+    let met = mineworld_relationships::RelationshipValues::met(
+        WorldTime::from_seconds(0),
+        mineworld_contracts::EventId::from_raw(1),
+    );
+    let mut values = serde_json::to_value(met).expect("values encode");
+    values["familiarity"] = familiarity.into();
+    values["regard"] = regard.into();
+    let person = PersonId::new(id(counterpart), EntityType::Person).expect("a person");
+    serde_json::json!({ "counterpart": person, "values": values })
+}
+
+/// Familiarity and feeling are separate inputs (operator rulings of 2026-12-06, F-DLb-6): three people at
+/// the same distance, each addressable — a liked friend, a disliked acquaintance I know as well, and a
+/// stranger — are greeted, approached and invited in that order: friend, stranger, disliked.
+#[test]
+fn a_liked_friend_outscores_a_stranger_who_outscores_a_disliked_acquaintance() {
+    const FRIEND: u64 = 5;
+    const DISLIKED: u64 = 6;
+    const STRANGER: u64 = 7;
+    let acquaintances =
+        mineworld_contracts::ComponentRecord::new::<mineworld_relationships::Acquaintances>(
+            id(ME),
+            serde_json::json!({ "known": [known(FRIEND, 500, 500), known(DISLIKED, 500, -500)] }),
+        );
+    let me = PerceivedEntity::new(id(ME), EntityType::Person)
+        .at(here())
+        .with_components(vec![acquaintances]);
+    let others = [FRIEND, DISLIKED, STRANGER];
+    let mut perceived = vec![me];
+    perceived.extend(
+        others
+            .iter()
+            .map(|who| PerceivedEntity::new(id(*who), EntityType::Person).at(here())),
+    );
+    let offers = others
+        .iter()
+        .map(|who| Affordance::available(Talk::ACTION_TYPE, Some(id(*who)), talk_requirement()))
+        .collect();
+    let observation = Observation::new(id(ME), WorldTime::from_seconds(18 * 3_600))
+        .at_location(here())
+        .perceiving(perceived)
+        .offering(offers);
+    let scored = crate::explain(&Settings::defaults(), &observation).expect("I am in it");
+    let person = |raw: u64| PersonId::new(id(raw), EntityType::Person).expect("a person");
+    let greet = |raw: u64| {
+        scored
+            .iter()
+            .find(|entry| entry.choice == Choice::Greet(person(raw)))
+            .map(|entry| entry.score)
+            .expect("each of them may be greeted")
+    };
+    let (friend, stranger, disliked) = (greet(FRIEND), greet(STRANGER), greet(DISLIKED));
+    assert!(
+        friend > stranger && stranger > disliked,
+        "friend {friend}, stranger {stranger}, disliked {disliked}: {scored:?}"
+    );
+}
