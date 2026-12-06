@@ -501,6 +501,45 @@ arm; `proto/{bob,vera,wes}-bisect.txt`):
 - **Alternative (b):** re-derive the grip against the trunk inside this PR. That is out of scope (§8: the grip is
   solved on the strap).
 
+### 9a.4c Evidence after the first bakes (2026-12-06; the look is still the operator's to judge)
+
+- **Real-client stills and clips** of Bob, Wes and Vera, before and after: `_evidence/s26ac/stills-real/`. Each is
+  the client's own build with the baked table applied. G-9w on the drawn pose, with the asset-only reading beside it
+  (`_evidence/s26ac/g9w3/judged.json`):
+
+  | Body | Asset limb / hand (mm) | Drawn limb / hand (mm) |
+  | --- | --- | --- |
+  | Bob | 86.6 / 95.8 | 3.9 / 0.0 |
+  | Wes | 103.4 / 56.9 | 0.0 / 0.0 |
+  | Vera, right arm (her left grip arm keeps 37.2 mm, §9a.4b) | 49.5 / 12.7 | clear / 0.0 |
+
+  On all three: AC-2's forward wrist displacement is ≤ 0.6 mm, and AC-5's arm speed stays under the asset's own. The
+  garments render clean, but the stance reads as arms held out, about 15° on Bob and up to 19° on Wes.
+- **Would another rotation direction give a more natural pose?** No. Measured with the same instrument and bound
+  (`_evidence/s26ac/proto/directions.py`, `dir-bob.txt`, `dir-wes.txt`; 12 Stand frames per body):
+  - Shoulder flexion alone needs 31–66° and puts the hand 290–530 mm forward.
+  - Rotating the arm chain about the vertical never clears within 90°.
+  - The best abduction + flexion combination saves 0–6° of abduction (only on Wes's right arm and Bob's right arm),
+    at the cost of a hand 21–86 mm forward, which AC-2 forbids.
+  - The binding constraint is the `upper_arm` and `sleeve` query vertices against the wearer's own garment bulk at
+    the flank, at c = 5 mm. Once the abduction clears them, the hand ends 66–160 mm clear of the core.
+  - So the operator has exactly two levers on the look: the bound on `upper_arm`/`sleeve` vertices against the
+    wearer's own garment (`contact_tolerances.json`), or a garment re-fit at the flank. Changing the search
+    direction is not one.
+- **The hanging hand reads as a claw because the skin folds, not because of the angles.**
+  - The drawn finger angles are exactly `HandPose.HANGING` on every body: PIP 18–25°, DIP 1–12°, MCP about 20° added
+    to each body's own rest (`_evidence/s26ac/fingers.txt`, seven bodies). The same hand is used everywhere.
+  - The skin between the fingers and at the knuckles folds through itself: back-face shards between index and
+    middle, and a bunched palm (`_evidence/s26ac/hands/bob_{left,right}_compare.png`, the real client, rest hand
+    against `HANGING`).
+  - This is step-26 F-S26-12, palm skin weighted to the proximal phalanges, and C3 as written would fail its own AC-7
+    fold check. The coordinator is taking a sequencing change to the operator: C3 waits for F-S26-12 (hand weights
+    re-derived in pipeline stage 8b).
+- **Baking is paused** until the operator rules on the stance. The tables code, the applier, CC-14 and the tests
+  stay on the branch. When the 22 bodies are baked, they are baked with whichever hand ships: `hand_pose.gd` is one
+  of each table's inputs, so a later hand change makes every table stale in CC-14 until re-baked. The three tables
+  baked so far (Bob, Wes, Vera, with `HANGING`) are evidence for the stills and will be re-baked then.
+
 ### 9a.5 Commit plan delta
 
 - **C1** becomes: `mwcast/arm_bake.py` (the search, with its fixtures: a sphere field against the analytic distance
