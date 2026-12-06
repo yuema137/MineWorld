@@ -12,8 +12,8 @@
 ##     `Human.sit_on(seat_height_m)` (the depiction's placement, the one every seated person gets), and
 ##     its lowest seat vertex measured (`SeatContact.lowest`);
 ##   - the row: the contact's height against the drawn seat's, within `_seat_mm` (G-13, `seat_contact`).
-## A character whose body this checkout cannot build (no manifest, a Git LFS pointer) is reported
-## `SKIP <character> no body`, never as a pass. Verdict: `all seat checks pass` or
+## A requested character whose body this checkout cannot build (no manifest, a Git LFS pointer) FAILS by name
+## (`requested_bodies`); a subset is only ever the explicit `--slice-seat-bodies=`. Verdict: `all seat checks pass` or
 ## `<n> SEAT CHECKS FAILED`, each failure naming the point and the body. The bodies come from the pack's
 ## cast binding (its looks, its extras, its default) and the town figure.
 ##
@@ -151,9 +151,29 @@ func _seat_check() -> void:
 	await _hold(0.2)
 
 
-## The bodies to seat: [[name, spec]] -- every character the cast binding can resolve, and the town
-## figure; a character with no buildable body is reported and left out.
+## The bodies to seat: [[name, spec]] -- every character the cast binding names, and the town figure. A run wanting a
+## subset says so (`--slice-seat-bodies=`, a partial run, never the gate); otherwise every named character is
+## requested, and one with no buildable body (its files missing, or Git LFS pointers) FAILS by name: a gate that
+## seated two of 22 bodies must not say all seat checks pass (CI lane's A/B, PR S34-f §15 session 14).
 func _bodies(cast: SliceCast) -> Array:
+	var only := _arg("--slice-seat-bodies=")
+	var got := requested_bodies(cast, only.split(",", false))
+	if only != "":
+		# a local smoke run over some bodies only: said, so it is never read as the full gate
+		print("FILTERED bodies to %s (a partial run, not the gate)" % only)
+	for m: Array in got["missing"]:
+		_fails += 1
+		print("FAIL: %s has no body: %s; it was not judged (fetch the cast's files with `git lfs pull`)" % [m[0], m[1]])
+	print("bodies   %s" % ", ".join(PackedStringArray((got["bodies"] as Array).map(func(b): return b[0]))))
+	print("bodies   %d requested, %d not built (never counted as passes)" % [(got["bodies"] as Array).size()
+		+ (got["missing"] as Array).size(), (got["missing"] as Array).size()])
+	return got["bodies"]
+
+
+## The bodies a run asks for: `only` (names; empty = every character `cast` names, and the town figure) split into
+## {bodies: [[name, spec]], missing: [[name, why]]}. A requested character with no buildable body is missing, never
+## dropped: the caller fails it.
+static func requested_bodies(cast: SliceCast, only: PackedStringArray) -> Dictionary:
 	var names := {}
 	if cast != null:
 		for look in cast.looks:
@@ -162,21 +182,25 @@ func _bodies(cast: SliceCast) -> Array:
 			names[String(e)] = true
 		if cast.default_character != "":
 			names[cast.default_character] = true
-	var out := [["town-figure", {}]]
-	var keys := names.keys()
-	keys.sort()
-	for c in keys:
+	var keys: Array = ["town-figure"]
+	var rest := names.keys()
+	rest.sort()
+	keys.append_array(rest)
+	var out := {"bodies": [], "missing": []}
+	if not only.is_empty():
+		for o: String in only:
+			if not o in keys:
+				(out["missing"] as Array).append([o, "not a character this pack names"])
+		keys = keys.filter(func(k: String) -> bool: return k in only)
+	for c: String in keys:
+		if c == "town-figure":
+			(out["bodies"] as Array).append([c, {}])
+			continue
 		var spec: Dictionary = cast.body_for(c)
 		if spec.is_empty():
-			print("SKIP %s no body" % c)
-			continue
-		out.append([c, spec])
-	var only := _arg("--slice-seat-bodies=")
-	if only != "":
-		# a local smoke run over some bodies only: said, so it is never read as the full gate
-		out = out.filter(func(b: Array) -> bool: return String(b[0]) in only.split(","))
-		print("FILTERED bodies to %s (a partial run, not the gate)" % only)
-	print("bodies   %s" % ", ".join(PackedStringArray(out.map(func(b): return b[0]))))
+			(out["missing"] as Array).append([c, cast.why_no_body(c)])
+		else:
+			(out["bodies"] as Array).append([c, spec])
 	return out
 
 

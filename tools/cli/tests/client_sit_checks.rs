@@ -98,6 +98,18 @@ fn the_3d_client_measures_a_seat_the_same_wherever_the_body_stands() {
     );
 }
 
+/// PR S34-f §15 session 14 (CI lane's A/B): the seat gate never passes a body it did not build: a cast body whose
+/// files are Git LFS pointers is reported missing by name, never dropped.
+#[test]
+#[ignore = "starts Godot"]
+fn the_seat_gate_fails_a_body_it_could_not_build() {
+    run(
+        THREE_D,
+        "res://scripts/checks/seat_bodies_check.gd",
+        "seat_bodies_check: PASS",
+    );
+}
+
 /// PR S34-f §15 session 14 (red team, final review R1): a person nobody sits or stands plays its locomotion,
 /// standing and walking (the state machine leaves `Start` for `move`; the body is drawn off its rest).
 #[test]
