@@ -455,8 +455,9 @@ Commits (one per planned commit, in plan order; SHAs in the PR body, since a com
   seed differing, no ballot = identical decisions); `cargo test -p mineworld-motivated` 58 pass (2 new);
   `uv run pytest tests/test_governance.py tests/test_leave_early.py tests/test_controller_choice.py` 22 pass —
   the LM seat votes `no` from a recorded answer, with no model; ruff, ruff format, pyright clean on the touched
-  files. The 7 LM tests that start a real server (`test_controller_server.py`, `test_controller_resilience.py`)
-  were INCONCLUSIVE locally (no built server binary on that path); CI owns them.
+  files. The LM tests that start a real server were INCONCLUSIVE locally (no built server binary on that
+  path): 31 tests, not the 7 first recorded here (corrected after the red-team review of #706); CI's python
+  matrix owns them.
 - [x] Review: no world without `governance` discloses `ballots` or offers `vote`, so every rule and motivated
   decision there is unchanged (confirmed by the parity run below); the stance consumes no Draw.
 
@@ -470,7 +471,9 @@ Commits (one per planned commit, in plan order; SHAs in the PR body, since a com
 - [x] Validation (`cargo test -p mineworld-cli --test governance_vote`, 4 tests, 4 days each, seeds as listed):
   - every arm, every seed: one `ballot-closed`, yes + no ≥ 3, never `no-quorum`.
   - AC-GA-1: yes-all seeds 1, 7, 42 → (9, 0) passed, enacted; no-all → (0, 9) failed, nothing enacted.
-  - AC-GA-2 (pilot recorded 2026-12-06 with base 500, per_own_lateness 0, then fixed as `MIXED_BASE`):
+  - AC-GA-2 (pilot recorded 2026-12-06 with base 500, per_own_lateness 0, then fixed as `MIXED_BASE`; with
+    nine voters at p = 0.5 each seed passes with probability 1/2 (yes ≥ 5 of 9), so five seeds show both
+    outcomes with probability 1 − 2 × (1/2)^5 ≈ 0.94: the arm is evidence, not tuning):
     seed 1 (5, 4) passed; 3 (5, 4) passed; 7 (3, 6) failed; 11 (5, 4) passed; 42 (3, 6) failed.
   - AC-GA-3: enacted runs: deductions after `provision-applied` 5 / 7 / 6 (yes-all 1, 7, 42), 5 / 7 / 7 (mixed
     1, 3, 11), each caused by a `late-for-shift` and answered by `money-transferred` or `deduction-unpaid`;
@@ -503,8 +506,11 @@ Commits (one per planned commit, in plan order; SHAs in the PR body, since a com
 - **D-GA-3 (a ballot at the genesis instant).** A Process cannot be due at the instant it starts, so a scheduled
   ballot must open strictly after genesis; one at or before it is refused (the design said "before").
 - **D-GA-4 (run-time pass-over).** A scheduled ballot whose provision has an open (proposed) ballot, or whose change
-  no longer applies after an earlier ballot failed, opens nothing (MODULE_SPEC §4.1 states it). The load check
-  reads the schedule as though every earlier ballot passed.
+  no longer applies after an earlier ballot failed, opens nothing. The load check reads the schedule as though
+  every earlier ballot passed. *Revised in review round 1 (coordinator ruling):* the pass-over is no longer silent —
+  the pack states `ballot-passed-over { provision, change, entry, reason: already-open | change-not-applicable }`,
+  Public, caused by the provisions Process; MODULE_SPEC §4.1 lists it with the other governance facts and ARC-380
+  names it. A governance-owned event type only; no kernel or contracts change.
 - **D-GA-5 (STOP: composition-carrying baselines).** `employment`'s declaration now subscribes to governance's three
   facts and emits two, and its version is 3 (C4's frozen scope). The kernel's composition, which every snapshot and
   the genesis journal row carry, therefore changes for every world that enables employment (Market Town only).
@@ -533,4 +539,60 @@ Commits (one per planned commit, in plan order; SHAs in the PR body, since a com
 
 ### Not run locally
 The full workspace suite (CI on the exact head is the gate); the long-profile parity record and the nightly
-baselines; Lakeside; the LM tests that need a real server binary.
+baselines; the LM tests that need a real server binary (31, CI's python matrix).
+
+### Review round 1 (red team `_reviews/706-20261206.md`; coordinator rulings, 2026-12-06)
+Verdict on 6bf204bdf: FAIL until R1, then PASS-WITH-NITS. Done in one push, with origin/main merged (faf89e396:
+#677, #690, #659; one conflict in `motivated/src/parameters.rs`, resolved as `eat` from main plus `vote`, 18
+options).
+- [x] **R1, residents vote from their own disclosed situation, end to end.**
+  - Implementation: `governance_vote.rs::r1_each_voter_votes_from_its_own_disclosed_lateness`, an arm with base
+    1 000 and `per_own_lateness` −1 000, run twice on seed 1: Felix a `rule` seat, then a `motivated` seat.
+    `rule-controller` `governance_tests.rs::the_attribute_term_reads_my_disclosed_level` drives the attribute term
+    through `Disclosed` from a schema-3 `traits` block.
+  - Validation: per voter, from the save's `voted` facts, every voter with its own `late-for-shift` before its
+    vote voted no and every other voted yes. 9 voters in each run; Felix (#15, late on day 0 under the boundary
+    commute) voted no as `rule` and as `motivated`, everyone else yes. PASS.
+  - Mutation "`own()` ignores the record" (`Own::default()`): the R1 CLI test FAILS, and so do 2 rule-controller
+    tests (the attribute term and the lateness-seeded one). Restored.
+  - Limitation: Market Town enables no `attributes` pack, so the attribute term is covered by the unit test
+    over a disclosed block, not by the CLI arm.
+- [x] **AC-GA-2 as evidence.** The pilot's probability is recorded next to it (≈ 0.94 for a fair coin over five
+  seeds). After the merge the outcomes are unchanged: passed on 1, 3, 11, failed on 7, 42.
+- [x] **Item 2, pass-over is a fact** (D-GA-4 above).
+  - Validation: `governance.rs::a_scheduled_ballot_that_opens_nothing_is_a_fact_with_its_reason` covers both
+    reasons. `already-open`: Ada proposes at 00:30 and the 01:00 scheduled ballot is passed over, only one
+    `ballot-opened`. `change-not-applicable`: the enactment closes `no-quorum` and the 03:00 repeal is passed
+    over, entry 0. governance tests 14 pass.
+- [x] **Item 3, the in-force set fails closed.**
+  - Implementation: `provisions::in_force` returns `Result`; `parameters`, `complaint` and `consequences`
+    propagate it, so a lateness cannot be reduced over an unreadable record. `admit` refuses `PreconditionFailed`.
+    A perception (offers, `late_staff`) shows nothing rather than failing.
+  - Validation: `provisions.rs::an_unreadable_in_force_record_is_an_error_not_an_empty_set` corrupts the
+    `employment-provisions` state in a snapshot, restores it, and Carol's late arrival is refused with
+    `ProcessNotRunning`. Planting the old `.ok().flatten()` turns it red. Employment and economy tests pass.
+- [x] **Item 4, parity fails closed and Lakeside runs.**
+  - Implementation: `_evidence/gov-a/parity.sh` reports NOT RUN, exit 1, for a world whose run or save fails
+    on either side, and passes `--packs entities --packs presentation/mineworld-default`.
+  - Validation: re-run against main as merged (c6a1cd3ef) vs the branch, seed 7, 10 days. market-town lines
+    and facts EQUAL, sealed DIFFER (D-GA-5); social-cafe, lakeside (31 793 facts on both sides) and bodies-yard
+    lines, facts and sealed EQUAL. `_evidence/gov-a/parity-result.txt`.
+- [x] **Item 5, `while:` in reference lists.** The frozen design says "parameter entries only" and never "the
+  world's section only", so the spec sentence is amended (MODULE_SPEC §4.2): accepted on the world's section and
+  on an owner's compiled reference lists, which are written in code; never in a region.
+- [x] **Nits recorded, not fixed.**
+  - D-GA-7 keys on the bare action names `vote`/`propose`; the SDK `check_conditions` helper and the duplicated
+    Levenshtein go to issue #710.
+  - `section.rs` (1 013 → 1 062), `resolve.rs` (501 → 628) and `situation.py` (565 → 627) are growth in
+    existing debt: issue #711.
+  - Ledger corrected: 31 LM tests were INCONCLUSIVE locally, not 7.
+- [x] **CI on 6bf204bdf:** removability shards (3d 2/6, lm 2/6) failed `client_text::the_catalogs_are_complete_and_consistent`:
+  the shared catalogs lacked `action.vote` and `action.propose` (codes a System Pack sends). Added to `en.po` and
+  `zh_Hans.po`; `messages.pot` regenerated (`MINEWORLD_WRITE_POT=1`); `cargo test -p mineworld-acceptance --test
+  client_text` 6 pass. D-GA-9: a new action type needs its client catalog entries.
+- [ ] **D-GA-5 baselines:** waiting for the operator's ruling (coordinator); not re-recorded.
+- Local validation on this round:
+  - `cargo test` passes for governance, employment, economy, rule-controller, motivated and
+    `mineworld-cli --test governance_vote` (5 tests).
+  - `mineworld reference --check` is current; `check_decision_ids.py` is current; fmt and clippy
+    `-D warnings` are clean on the touched crates.
