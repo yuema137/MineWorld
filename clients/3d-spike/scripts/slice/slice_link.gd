@@ -249,6 +249,8 @@ func display_label(id: String) -> String:
 		var named := obs.component(id, "display-name")
 		if not named.is_empty():
 			_named[id] = named
+		else:
+			_named.erase(id)  # a name withdrawn while in view is not shown on from the cache (#668 review)
 	return _labels.get(id, "Someone")
 
 
