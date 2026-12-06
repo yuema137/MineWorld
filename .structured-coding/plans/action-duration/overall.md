@@ -132,6 +132,17 @@ pack. Reader-derivation is the fallback if goldens churn is unwelcome (Q-AD-1).
     the meal test fail by name.
 - **AC-AD-2:** `mineworld replay` of that save reproduces every fact byte for byte.
 - **AC-AD-3:** A world without `conversation` and `consumption` (bodies-yard) keeps its `scripts/baselines.txt` keys.
+  - **Amendment 2026-12-06 (operator approved, relayed by the coordinator; AD-a discovery):** the bodies-yard wording is
+    a factual error in the frozen design. `worlds/bodies-yard/world.yaml` composes `conversation`, so its keys move with
+    AD-a, and no shipped world lacks the pack. AC-AD-3 now reads: *a world without the `conversation` (or
+    `consumption`) pack is unchanged.* For conversation this is shown by
+    `systems/conversation/tests/conversation_and_presence.rs`
+    `disabling_conversation_makes_talk_unavailable_with_nothing_else_changing`, which compares entities, presence,
+    relations and arrivals between two worlds differing only in that pack. For consumption the matching test is
+    `systems/consumption/tests/removable.rs` `a_world_without_consumption_offers_no_meal_answers_unavailable_and_holds_still`,
+    with negative control M-E7. It is narrower than the conversation test: it checks that no `eat`/`drink` is offered,
+    that both answer `Unavailable` with no facts, and that holdings are unchanged, but it does not compare the rest of
+    the world's state. AD-b decides whether that is enough or widens it.
 - **AC-AD-4 (added 2026-12-05; operator approved in the primary session, after red-team finding B2 of
   `_reviews/669-20261205.md`):** a conversation, and a meal, that is in progress when the world is saved and restarted
   still ends correctly after the restart, with the same end fact (`first_line_at`, `last_line_at`, `lines`; the meal's
@@ -215,7 +226,7 @@ plus `origin/docs/plan-action-duration` (this design, AC-AD-4 at `ec821012`).
 - AC-AD-2: `mineworld replay worlds/market-town` of the seed-7 2-day save: 5 359 revisions re-executed, 7 471 facts and 4
   snapshots reproduced byte for byte. PASS. (Headless runs end with no open conversation; the open-Process replay is covered
   by the AC-AD-4 test, whose saves are resumed — tail re-executed — and `verify`d with a conversation open.)
-- AC-AD-3: **premise wrong.** bodies-yard composes `conversation` (`worlds/bodies-yard/world.yaml`), so its keys move like the
+- AC-AD-3 (amended 2026-12-06, see §5): **premise wrong.** bodies-yard composes `conversation` (`worlds/bodies-yard/world.yaml`), so its keys move like the
   towns' (`facts conversation-ended 89 130` in 300 days). No shipped world lacks conversation; the intent (a world without the
   pack is unchanged) is held by `disabling_conversation_makes_talk_unavailable_with_nothing_else_changing`. Flagged to the
   operator as a correction of the AC's named world, not of its intent.
