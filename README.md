@@ -227,6 +227,25 @@ cargo run -p mineworld-cli -- run worlds/market-town --headless --seed 7 --days 
 cargo run -p mineworld-cli -- create my-world
 ```
 
+### Headless only: simulation without Godot or Git LFS
+
+For simulation work you can skip the art, which is about 90 % of the checkout. You need only Git
+and Rust. A sparse clone of about 33 MB holds the engine, the Systems and the worlds:
+
+```sh
+git clone --filter=blob:none --no-checkout https://github.com/yuema137/MineWorld && cd MineWorld
+git sparse-checkout set --cone .cargo .config authoring cognition/decision cognition/installed \
+  cognition/motivated cognition/price-reporter cognition/rule-controller contracts entities kernel \
+  packages persistence presentation/settings sdk/rust server systems tests/acceptance tests/support \
+  tools/cli tools/launch tools/weather-fetch worldpack worlds
+git checkout main
+cargo build --release -p mineworld-cli
+target/release/mineworld run worlds/market-town --headless --seed 7 --days 3 --save ../market-town-run
+```
+
+[`docs/HEADLESS_INSTALL.md`](docs/HEADLESS_INSTALL.md) explains each path, gives the Windows commands
+and lists the limits.
+
 To build your own world step by step (two rooms, three people and a shop), follow the
 [guide](docs/guide/README.md). Every command in it runs in CI on all three platforms.
 

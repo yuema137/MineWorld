@@ -201,6 +201,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-375](ARC-375.md) | Food is eaten by the portion: inventory owns partly used units in a domain-neutral vocabulary, needs computes the portions, consumption states one fact per eat |
 | [ARC-376](ARC-376.md) | A new world's far field is chosen from a reviewed set of settings and written into its own pack; clients read it through `--far-field` |
 | [ARC-377](ARC-377.md) | Removability runs in six shards per target; the required `removability` gate keeps its name |
+| [ARC-378](ARC-378.md) | One shared skeleton, two product stacks: game → skeleton ← simulation |
 
 ## DEP — Dependencies, and building our own instead
 
@@ -269,6 +270,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [DEP-66](DEP-66.md) | The MatrAIx persona schema: adopted as an optional backend pack (licence check, pinned commit and digest, update procedure, attribution, isolation); earlier texts kept |
 | [DEP-67](DEP-67.md) | The population sampler is our own; pgmpy, pomegranate, PopulationSim and MatrAIx's sampler code declined; MatrAIx's DAG as an optional `log-linear` mode |
 | [DEP-68](DEP-68.md) | Population data sources: ACS and NHANES (public domain), the Monk Skin Tone scale (CC BY 4.0) |
+| [DEP-69](DEP-69.md) | The MatrAIx files as imported: which files, their digests, the value-slug transform, what is not committed, and the graph's calibration sources |
 | [DEP-72](DEP-72.md) | MPFB2 / MakeHuman as a hidden fitting tool: the `hm08` template, the `mixamo` rig, `.mhclo` and MakeClothes; never the look, never shipped |
 | [DEP-73](DEP-73.md) | Garments at Vera's tier: Meshy image-to-3D of the garment on the wearer's clay figure, OpenAI references through `mineworld_gen`, Blender subtraction and MakeClothes binding |
 | [DEP-74](DEP-74.md) | Rejected as the wardrobe base or garment generator, with reasons: CharMorph, VRoid/VRM, Quaternius, Kenney, Synty, Character Creator, Ready Player Me, Hunyuan3D-Part, Garment3DGen, Meshy Auto Split |

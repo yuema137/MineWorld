@@ -68,6 +68,7 @@ jobs:
       impact_shards: ${{ steps.classify.outputs.impact_shards }}
       impact_python: ${{ steps.classify.outputs.impact_python }}
       impact_godot: ${{ steps.classify.outputs.impact_godot }}
+      impact_farfield: ${{ steps.classify.outputs.impact_farfield }}
       impact_removability: ${{ steps.classify.outputs.impact_removability }}
       impact_platforms: ${{ steps.classify.outputs.impact_platforms }}
     steps:
@@ -85,13 +86,16 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha || github.event.after }}
           LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
           MILESTONE: ${{ inputs.milestone && 'true' || 'false' }}
+          # A draft pull request runs no gated job (the `!github.event.pull_request.draft` conditions below); the
+          # classification still prints its mode, so it says the gated jobs are skipped.
+          DRAFT: ${{ github.event.pull_request.draft && 'true' || 'false' }}
           # The selection reads `cargo metadata --no-deps` (no build, no network). The runner's own stable
           # cargo reads the manifests; installing the pinned toolchain here would cost the minute this job
           # exists to save. A cargo that cannot read them makes the run `full`, never a silent pass.
           RUSTUP_TOOLCHAIN: stable
         run: >-
           python3 scripts/ci_changes.py --event "$EVENT" --ref "$REF" --base "$BASE" --head "$HEAD"
-          --labels "$LABELS" --milestone "$MILESTONE" --github-output "$GITHUB_OUTPUT"
+          --labels "$LABELS" --milestone "$MILESTONE" --draft "$DRAFT" --github-output "$GITHUB_OUTPUT"
 
   fast:
     name: fast
@@ -123,6 +127,16 @@ jobs:
         uses: ./.github/actions/layer
         with:
           layer: fast
+      # CC-13b on the real bytes (PIPELINE.md §15.3): the cast's .bin are Git LFS, which the layer above checks
+      # out as pointers, so there the neck tilt is the recorded one, held to the pointer's SHA-256. This pulls the
+      # .bin of the bodies this change can reach (all of them when the neck check changes; none for an unrelated
+      # change, LFS bandwidth being metered) and re-reads every tilt from the inverse bind matrices.
+      - if: "!cancelled() && needs.changes.outputs.code == 'true' && github.event_name == 'pull_request'"
+        name: Cast neck tilt on the real bytes (Git LFS)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/ci_cast_lfs.py --base "$BASE" --head "$HEAD"
       # Every GDScript file of the 2D and 3D clients and their shared modules parses and compiles
       # (ARC-154's note of 2026-10-26): `godot --check-only` exits 0 on a broken script, so scripts/ci_gdparse.py reads the
       # log. The pinned binary only (cached), a scripts-only import, one headless loader run per project.
@@ -175,7 +189,8 @@ jobs:
   #
   # Triggers: non-draft PRs, main, dispatch, and scratch branches pushed to show a mutation turning CI red
   # (step-14 §9.0 R-4). A `-image` scratch branch exists for the image job only; a `-nightly` one for
-  # nightly.yml (ARC-83), which runs its own samples of this suite. Windows and macOS run natively, with
+  # nightly.yml (ARC-83), which runs its own samples of this suite; a `-weekly` one for weekly.yml (ARC-83
+  # note of 2026-11-30). Windows and macOS run natively, with
   # `test`'s commands (step-14 §15.5); the whole checkout, whose longest path is 120 characters, far inside
   # Windows' MAX_PATH; .gitattributes checks text out with LF on every platform (step-14 W-3). Runner
   # labels are pinned, never `-latest`, as AC-8's are (DEP-19, step-14 §13.0.3).
@@ -189,7 +204,7 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -219,7 +234,7 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     strategy:
       fail-fast: false
       matrix:
@@ -318,8 +333,9 @@ jobs:
 
   # The Godot client tests on Linux, as the nightly's `clients` layer runs them (ci_godot.py, its named
   # skips included), in three shards by GODOT_WEIGHTS, when a client, a Presentation Pack, a launcher or
-  # the server changed. The 3D rendered far-field check stays in `farfield` (full runs) and the nightly.
-  # Judged by `test`.
+  # the server changed. `client_far_field` is in none of them (ci_godot.py IMPACT_OWN_JOB): its 3D renders
+  # take about an hour on lavapipe and ran out a 60-minute shard (#668); it runs in `farfield` below, as in a
+  # full run. Judged by `test`.
   impact-godot:
     name: impact-godot (${{ matrix.shard }})
     needs: changes
@@ -339,12 +355,12 @@ jobs:
       - uses: ./.github/actions/godot
       - uses: ./.github/actions/native
         with:
-          layer: clients
+          layer: clients-impact
           shard: ${{ matrix.shard }}
 
   test:
     name: test
-    needs: [changes, test-archive, test-shard, impact-core, impact-python, impact-godot]
+    needs: [changes, test-archive, test-shard, impact-core, impact-python, impact-godot, farfield]
     if: >-
       always() && !cancelled() && (
       github.event_name == 'workflow_dispatch' ||
@@ -352,7 +368,7 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.mode == 'full') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -370,6 +386,8 @@ jobs:
           PYTHON: ${{ needs.impact-python.result }}
           WANT_GODOT: ${{ needs.changes.outputs.impact_godot }}
           GODOT: ${{ needs.impact-godot.result }}
+          WANT_FARFIELD: ${{ needs.changes.outputs.impact_farfield }}
+          FARFIELD: ${{ needs.farfield.result }}
         run: |
           if [ "$CHANGES" != success ]; then echo "changes: $CHANGES: nothing is known, so nothing passes"; exit 1; fi
           if [ "$MODE" = impact ]; then
@@ -378,7 +396,10 @@ jobs:
             if [ "$WANT_CORE" = true ]; then echo "impact-core: $CORE" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$CORE" = success ] || status=1; fi
             if [ -n "$WANT_PYTHON" ]; then echo "impact-python ($WANT_PYTHON): $PYTHON" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$PYTHON" = success ] || status=1; fi
             if [ "$WANT_GODOT" = true ]; then echo "impact-godot: $GODOT" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$GODOT" = success ] || status=1; fi
-            if [ "$WANT_CORE" != true ] && [ -z "$WANT_PYTHON" ] && [ "$WANT_GODOT" != true ]; then
+            # client_far_field runs in farfield on an impact run (#674): judged here as it was inside impact-godot.
+            # Wanted, only success passes; not wanted, farfield is not judged (a skipped run is neutral).
+            if [ "$WANT_FARFIELD" = true ]; then echo "farfield: $FARFIELD" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$FARFIELD" = success ] || status=1; fi
+            if [ "$WANT_CORE" != true ] && [ -z "$WANT_PYTHON" ] && [ "$WANT_GODOT" != true ] && [ "$WANT_FARFIELD" != true ]; then
               echo "impact: no test reachable from this change beyond fast" | tee -a "$GITHUB_STEP_SUMMARY"
             fi
             exit "$status"
@@ -402,7 +423,7 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     runs-on: windows-2025
     timeout-minutes: 45
     steps:
@@ -432,7 +453,7 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     strategy:
       fail-fast: false
       matrix:
@@ -464,7 +485,7 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.mode == 'full') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -514,7 +535,7 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -544,7 +565,7 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     strategy:
       fail-fast: false
       matrix:
@@ -581,7 +602,7 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.mode == 'full') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -628,7 +649,7 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     strategy:
       fail-fast: false
       matrix:
@@ -647,7 +668,8 @@ jobs:
   # RL-e0 (Q-FF-5, operator 2026-10-15): the far-field checks on Linux -- the 3D rendered check, the 2D
   # clear-colour check and the two validators' agreement (tools/cli/tests/client_far_field.rs) -- on a
   # full run (ARC-154) when scripts/ci_changes.py says a client, a Presentation Pack, a launcher or the
-  # harness changed (a milestone dispatch: always). Godot under Xvfb with Mesa
+  # harness changed (a milestone dispatch: always), and on a pull request's impact run whenever it runs the
+  # Godot client tests (`impact-godot`, which leaves `client_far_field` here; #668). Godot under Xvfb with Mesa
   # (.github/actions/godot, DEP-45). Not a required check until the operator makes it one. This is the
   # hosted Linux run of the 3D rendered check (R-FF-1, ruled 2026-10-15): the nightly `clients` group runs
   # the 3D check on Windows only, and the 2D check and the validators on all three OSes
@@ -656,13 +678,14 @@ jobs:
     name: farfield
     needs: changes
     if: >-
-      needs.changes.outputs.clients == 'true' && needs.changes.outputs.mode == 'full' && (
+      ((needs.changes.outputs.clients == 'true' && needs.changes.outputs.mode == 'full') ||
+       (needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_farfield == 'true')) && (
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     runs-on: ubuntu-24.04
     # R-FF-1 (ruled 2026-10-15, (b); placement ruled 2026-10-17, primary): the 3D check (import included)
     # took 41.7-46.9 min on lavapipe, the job 50-53 min.
@@ -697,7 +720,7 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     strategy:
       fail-fast: false
       matrix:
@@ -754,7 +777,7 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     strategy:
       fail-fast: false
       matrix:
@@ -782,7 +805,7 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.mode == 'full') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
-       !endsWith(github.ref, '-nightly')))
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
