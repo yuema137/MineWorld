@@ -122,12 +122,13 @@ class Job:
             self._handle = None
 
 
-def _resume(pid: int) -> bool:
-    """Resumes every thread of `pid` (a suspended child has one). Whether one was resumed."""
+def _resume(pid: int) -> str | None:
+    """Resumes every thread of `pid` (a suspended child has one). `None` when one was resumed; otherwise what failed,
+    with Windows' error read at the failing call (before any other call can overwrite it)."""
     snapshot = _kernel32.CreateToolhelp32Snapshot(_TH32CS_SNAPTHREAD, 0)
     if not snapshot or snapshot == _INVALID_HANDLE_VALUE:
-        return False
-    resumed = False
+        return f"CreateToolhelp32Snapshot: {ctypes.WinError(ctypes.get_last_error())}"
+    failed = "no thread of the process was found"
     try:
         entry = _ThreadEntry()
         entry.dwSize = ctypes.sizeof(_ThreadEntry)
@@ -135,15 +136,19 @@ def _resume(pid: int) -> bool:
         while more:
             if entry.th32OwnerProcessID == pid:
                 thread = _kernel32.OpenThread(_THREAD_SUSPEND_RESUME, False, entry.th32ThreadID)
-                if thread:
+                if not thread:
+                    failed = f"OpenThread: {ctypes.WinError(ctypes.get_last_error())}"
+                else:
                     try:
-                        resumed = _kernel32.ResumeThread(thread) != _RESUME_FAILED or resumed
+                        if _kernel32.ResumeThread(thread) != _RESUME_FAILED:
+                            return None
+                        failed = f"ResumeThread: {ctypes.WinError(ctypes.get_last_error())}"
                     finally:
                         _kernel32.CloseHandle(thread)
             more = _kernel32.Thread32Next(snapshot, ctypes.byref(entry))
     finally:
         _kernel32.CloseHandle(snapshot)
-    return resumed
+    return failed
 
 
 def _assigned(pid: int) -> Job | None:
@@ -171,11 +176,10 @@ def contain_suspended(pid: int) -> Job | None:
     child is resumed all the same, and the caller kills its tree by `taskkill`). A child that cannot be resumed is a
     `RuntimeError`: it would hang the call until its timeout."""
     job = _assigned(pid)
-    if not _resume(pid):
+    failed = _resume(pid)
+    if failed is not None:
         if job is not None:
             job.terminate()
             job.close()
-        raise RuntimeError(
-            f"the suspended CLI process {pid} could not be resumed: {ctypes.WinError(ctypes.get_last_error())}"
-        )
+        raise RuntimeError(f"the suspended CLI process {pid} could not be resumed: {failed}")
     return job

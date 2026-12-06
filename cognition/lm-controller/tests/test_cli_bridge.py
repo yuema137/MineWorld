@@ -309,6 +309,15 @@ def test_a_failing_cli_is_classified_from_stderr_and_carries_none_of_it(tmp_path
     assert "logged" not in repr(answer)
 
 
+def _assert_the_job_was_used() -> None:
+    """On Windows, no job step was refused in this process, so the tree was killed by its Job Object and not by the
+    `taskkill` fallback (#712 review nit 1): a refused job would otherwise pass AB-5 on an idle runner."""
+    if sys.platform == "win32":
+        from mineworld_cognition.backend import winjob
+
+        assert winjob.fallbacks() == 0, "a job step was refused: the tree was killed by taskkill"
+
+
 def test_the_timeout_kills_the_whole_tree(tmp_path: Path) -> None:
     # AB-5: through the gateway, whose timeout cancels the call.
     record = tmp_path / "record.jsonl"
@@ -332,6 +341,7 @@ def test_the_timeout_kills_the_whole_tree(tmp_path: Path) -> None:
     while time.monotonic() < deadline and any(_alive(p) for p in processes.values()):
         time.sleep(0.05)
     assert [name for name, p in processes.items() if _alive(p)] == []
+    _assert_the_job_was_used()
 
 
 def test_the_bridges_own_bound_also_kills_the_tree(tmp_path: Path) -> None:
@@ -457,6 +467,7 @@ def test_on_windows_a_grandchild_started_at_once_is_in_the_job(tmp_path: Path) -
     while time.monotonic() < deadline and any(_alive(p) for p in processes):
         time.sleep(0.05)
     assert not any(_alive(p) for p in processes), (pid, grandchildren)
+    _assert_the_job_was_used()
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="the Job Object is Windows' tree (R-B5)")
@@ -476,3 +487,4 @@ def test_on_windows_a_kill_at_once_leaves_no_grandchild_behind(tmp_path: Path) -
     time.sleep(3)  # anything that escaped would have announced itself by now
     survivors = [g for g in _announced(record) if _alive(_process(g))]
     assert not _alive(_process(pid)) and survivors == [], (pid, survivors)
+    _assert_the_job_was_used()
