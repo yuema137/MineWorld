@@ -240,3 +240,56 @@ function takes the observation alone and reads `needs`' `kinds` and `holdings` f
 **BD-Ni-2 (bounded).** `explain` has no host pace/stride, so its context is not `hosted`: it lists the errand before
 the punctual-part gate, exactly as it omits the commute. `decide` always hosts the context, so a decision is never made
 from the ungated errand.
+
+### C3 — town acceptance: STOPPED, material deviation (escalated 2026-12-05)
+
+- [x] AC-Ni-1 gate added to `needs_town::motivated_towns_sleep_by_the_two_process_model_and_go_for_food`: in Market
+  Town every seated person eats on ≥ 25 of 30 days (printed, not gated, for Commute Town).
+- [ ] Goldens and #670 numbers: **not re-recorded** — held until the deviation below is ruled, since the behaviour
+  that would be recorded is not the accepted one. Known movers on this head: `sleep_until` (pre-N2 2-day summary:
+  `sold` 30 → 37, …) and `posture_life::a_world_without_posture_decides_as_before` (Market Town); Market Town's
+  `scripts/baselines.txt` section. Trial-checklist numbers measured on this head (rule seats): Check 2 `sold 60`,
+  `items-consumed 51`, `portion-used 65`, `wage-due 7`, `money-transferred 67`, `fell-asleep 33`, `woke 25`;
+  Check 3 `7933 revision(s) … 10906 fact(s) and 4 snapshot(s)`; Check 6 all-motivated `sold 110`,
+  `items-consumed 108`; Check 8 `18353 facts, fingerprint 06d5ce18b3321b1c`, replay 13621 revisions; Check 5
+  unchanged. Evidence: `/Users/yuema137/mineworld-worktrees/_evidence/ni-errand/trial/`.
+
+**Evidence (local macOS, `--ignored`, one heavy job at a time; logs in `_evidence/ni-errand/`).** "Before" is this
+head with the errand disabled in both models (row 7's fallback removed, `Choice::Errand` never pushed), which is
+behaviourally the base; it is also the planted-mutation run.
+
+| Run (30 days × seeds 1/7/42) | Before (errand off) | After (frozen design) |
+| --- | --- | --- |
+| Market Town, all `motivated`: longest famished | 704.4 / 704.4 / 704.4 h | 700.0 / 700.0 / 683.9 h — **AC-Nc3-3 FAIL** |
+| Market Town, `motivated`: days eaten, Dev (#13) | 0 / 0 / 0 | 8 / 8 / 10 |
+| Market Town, `motivated`: days eaten, wanderer (#21) | 30 / 30 / 30 | **1 / 1 / 2 (regression)** |
+| Market Town, `motivated`: Bob, Erin, everyone else | 29–30 | 29–30 |
+| Market Town, `motivated`: meals per person per day | 4.46 / 4.43 / 4.45 | 4.22 / 4.32 / 4.26 |
+| Market Town, `motivated`: sleep h/day (AC-Nc3-1) | — | 8.82 / 8.80 / 8.83 (PASS) |
+| Commute Town, `motivated`: longest famished | 21.9 / 23.7 / 22.2 h | 21.9 / 23.7 / 22.2 h (AC-Ni-3 holds) |
+| Market Town, all `rule` (AC-S35-8): longest famished | 8.7 / 8.5 / 9.0 h | 4.1 / 4.7 / 3.1 h, every row PASS |
+| Commute Town, `rule` (AC-S35-8) | 0.2 / 0.4 / 0.4 h | 0.4 / 0.4 / 0.3 h, PASS |
+| Shifts, all `rule` (AC-Nc-3 / AC-Ni-2's AC-Nc3-4 clause) | 90/90 ×3, 120/120 ×3, 0 late | Market Town seed 42: **89 of 90, 1 late — FAIL** (Felix, day 17, 08:03, 215 s late) |
+| Shifts, all `motivated` (AC-Nc3-4) | Market Town seed 7: 1 late (pre-existing FAIL) | Commute Town seed 1: 1 late (FAIL) |
+| Kill-and-resume (AC-Ni-5) | — | PASS (heads 85023 / 22968) |
+
+Wall time: the after-run of `needs_town` (three tests) and `needs_controllers` (two) ≈ 8 + 3 min; the before-run ≈ 2 + 2 min.
+
+**Finding F-Ni-1 (material).** Away from the agenda place `Choice::Agenda` scores `base.agenda` 900 × `lateness`
+(≥ 600) ≥ 540, and an `eat` offer at most `base.eat` 500. So an errand away from the agenda reaches the shop and the
+agenda pulls the person back before they buy; back at the agenda place there is no `Agenda` option and the errand
+wins again. The wanderer ping-pongs park ↔ store every ~30 min from 17:00 and no longer reaches the café that fed
+him at 13:00 (trace: `_evidence/ni-errand/diag/`). Dev oscillates likewise between work and a shop. The frozen
+design (§2: four gates, `Eat`'s score) cannot meet AC-Ni-1, and makes one resident worse.
+
+**Finding F-Ni-2 (material).** With `rule` seats the fallback costs one late shift in 90 (Market Town seed 42) that
+the base does not have, although row 10 (`errand_fits`) gated the walk; not yet diagnosed beyond the fact.
+
+**Prototype R-Ni-1 (not committed; `_evidence/ni-errand/prototype-R-Ni-1.diff`).** In `motivated`: (a) the errand is
+offered only at hunger ≥ `rule`'s `fetch_from` (600, the line at which a person goes for food), and (b) a person
+at or above that line, holding nothing nourishing, where food for them is offered available, is held there as an
+early arrival is (`at_agenda`), so the agenda does not call them away before they buy. Result: Dev 30/30/30 days;
+every `motivated` shift present in both towns (fixes the base's late too); Commute Town longest famished 17.6 /
+12.3 / 10.8 h; but the wanderer still eats on only 2 / 12 / 4 days (longest famished 688 / 441 / 632 h). AC-Ni-1
+still FAIL. It needs a ruling and more work; it is a change to §2's option semantics (a hold rule and a threshold),
+so it is not applied.
