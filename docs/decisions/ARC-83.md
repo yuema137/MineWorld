@@ -220,3 +220,34 @@ with `ci_parity.py baseline`.
     - dropping the gate from `verify_tag` fails the tag case;
     - dropping `--suite weekly` fails the report-job case;
     - reading weekly verdicts under the nightly prefix fails two weekly-report cases.
+
+## ARC-83 note: a skipped red night says so, and the nightly watches the weekly (2026-12-06)
+
+**Date** 2026-12-06 · **Status** accepted. Coordinator ruling of 2026-12-06, after the audit behind #720 · **Design** `scripts/ci_nightly.py` (`report`, `check_weekly`, `weekly_overdue`)
+
+**What the audit found.**
+
+- The scheduled nights of 11-24 to 11-27 and 12-03 to 12-05 were skipped because main had not moved. Each followed a red real night (11-23, 12-02).
+- They concluded `success` and posted nothing to #298 ("Nightly CI is red on main"). #697 already makes such a night inherit red.
+- `weekly.yml`'s cron (`41 3 * * 0`) did not start a run on its first Sunday, 2026-12-06. The workflow was active and on main.
+- The nightly's own cron (`17 10 * * *`) started anywhere from 08:01 to 23:25Z over two weeks, and dropped 12-01 entirely. GitHub does not guarantee schedules.
+
+**The rules now.**
+
+- **A skipped night that inherits red** comments on the open nightly issue, or opens it: "Nightly skipped, last real night red", with the gate's reason. A skipped night that inherits green touches no issue; the green real night already closed it.
+- **Every `nightly`-labelled report checks the weekly.** It is overdue when no scheduled or dispatched weekly run on main has completed within 8 days (`WEEKLY_STALE_DAYS`). Pushes to a scratch branch, cancelled runs and runs in progress do not count.
+  - An overdue weekly opens or comments on the weekly's own issue ("Weekly memory scale is red on main"), saying it is overdue and how to dispatch it.
+  - A failed read of the weekly's runs is printed and changes nothing.
+- **Permissions are unchanged.** `report` already had `issues: write`.
+- **Who reads it.** The coordinator reads #298 at the start of every session and after each nightly, and reports the nightly's verdict each morning they are active. There is no mention line.
+
+**What this cannot see.** A nightly that GitHub never starts cannot report itself. The next run that does start reports what it inherits. A dropped weekly is caught by the 8-day rule.
+
+**Tests.** `ci_nightly.py --self-test` covers:
+
+- a skipped red night commenting after checking the weekly;
+- a skipped green night touching no issue but still checking;
+- a scratch night not checking;
+- seven `weekly_overdue` cases.
+
+Mutations caught: a red skipped night posting nothing, a green one posting, a push or a cancelled run counting as a weekly, never overdue, and the check never run.
