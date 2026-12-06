@@ -11,7 +11,7 @@ use mineworld_movement::{Passage, Passages, WalkTo, Ways, move_offer_requirement
 use mineworld_schedule::{Agenda, AgendaLabel, DisclosedAgenda, NextPart};
 use serde_json::{Value, json};
 
-use crate::commute::{Commute, errand_fits, next_part, pending};
+use crate::commute::{Commute, errand_fits, estimate, next_part, pending, way_to};
 use crate::fetch::{FreeHand, nearest_food};
 use crate::needs::NeedsPolicy;
 
@@ -77,6 +77,10 @@ struct Scene {
     stock: Option<Vec<(u64, Vec<u64>)>>,
     /// `ways`: place, doors, length in millimetres; `None` discloses no record.
     ways: Option<Vec<(u64, u8, i32)>>,
+    /// My disclosed job: workplace, from, until; `None` discloses no record.
+    job: Option<(u64, &'static str, &'static str)>,
+    /// The instant, in world seconds.
+    now: i64,
 }
 
 impl Scene {
@@ -90,6 +94,8 @@ impl Scene {
             offers: Vec::new(),
             stock: None,
             ways: None,
+            job: None,
+            now: MORNING,
         }
     }
 
@@ -176,6 +182,17 @@ impl Scene {
                 .collect();
             mine.push(ComponentRecord::new::<Ways>(id(ME), json!(ways)));
         }
+        if let Some((workplace, from, until)) = self.job {
+            mine.push(record(
+                ME,
+                "employment",
+                json!({ "job": {
+                    "employer": { "entity": "40", "entity_type": "organization" },
+                    "workplace": serde_json::to_value(place(workplace)).expect("serializes"),
+                    "from": from, "until": until, "wage": 100, "produces": [],
+                }}),
+            ));
+        }
         let me = PerceivedEntity::new(id(ME), EntityType::Person)
             .at(here)
             .with_components(mine);
@@ -202,7 +219,7 @@ impl Scene {
             };
             affordances.push(offer.with_payload(json!({ "item": item(*kind) })));
         }
-        Observation::new(id(ME), WorldTime::from_seconds(MORNING))
+        Observation::new(id(ME), WorldTime::from_seconds(self.now))
             .at_location(here)
             .perceiving(vec![site, me, bob])
             .offering(affordances)
@@ -524,7 +541,9 @@ fn an_errand_fits_only_while_the_commute_stays_ahead_of_it() {
         let observation = day(at, Some((STORE, seven, false)), job);
         errand_fits(&observation, &Commute::default(), pace, stride, place(CAFE))
     };
-    let edge = seven - 7_200 - 900 - 7_200;
+    // There and back (2 × travel, the cap with no way) + the buying and departing consults (2 × pace)
+    // + the commute from here (the cap): the conservative to→here→next bound (S35 N-i §2.1 rule 1).
+    let edge = seven - 2 * 900 - 2 * 7_200 - 7_200; // no way disclosed: travel is the cap, as lead is
     assert!(
         fits(edge, Some((STORE, "07:00"))),
         "at the edge it still fits"
@@ -710,4 +729,74 @@ fn without_ways_or_shop_stock_the_band_decides_as_before() {
     };
     let errand = decided(&policy, &planned).expect("walks");
     assert_eq!(what(&errand), ("walk-to".to_owned(), walked(DELI)));
+}
+
+/// S35 N-i §2.1 rule 1 (F2), the `rule` seat: late for a shift in force (05:00 – 13:00 at the store) and not
+/// yet there, a hungry person walks to no shop, however near — the obligation comes first. Food sold where
+/// I stand is still bought. Off shift (13:00 – 21:00), the same errand fits.
+#[test]
+fn late_and_hungry_a_rule_seat_walks_to_no_shop_but_still_buys_here() {
+    let policy = NeedsPolicy::default();
+    let (pace, stride) = (
+        SimDuration::from_seconds(900),
+        SimDuration::from_seconds(30),
+    );
+    let decide = |scene: &Scene| {
+        let observation = scene.build();
+        policy
+            .fetch_within(&observation, false, |to| {
+                errand_fits(&observation, &Commute::default(), pace, stride, to)
+            })
+            .flatten()
+    };
+    let late = Scene {
+        job: Some((STORE, "05:00", "13:00")),
+        ..far_shops()
+    };
+    assert_eq!(
+        decide(&late),
+        None,
+        "late for the shift: no errand to the deli"
+    );
+    let here = late.clone().offer("buy", BREAD, None, Stand::Yes);
+    let bought = decide(&here).expect("buys here");
+    assert_eq!(what(&bought), ("buy".to_owned(), json!(BREAD.to_string())));
+    let off_shift = Scene {
+        job: Some((STORE, "13:00", "21:00")),
+        ..far_shops()
+    };
+    let walk = decide(&off_shift).expect("walks");
+    assert_eq!(what(&walk), ("walk-to".to_owned(), walked(DELI)));
+}
+
+/// S35 N-i §2.1 rule 1, the single-margin fit with disclosed ways: an errand to the deli before a 07:00 shift
+/// at the store fits exactly while `now + 2·pace + 2·travel(deli) + lead(store) ≤ 07:00` — the round trip at
+/// its estimate, one margin (the commute's lead from here), and the two consults.
+#[test]
+fn the_errand_fit_counts_the_round_trip_once_and_the_commute_lead() {
+    let (pace, stride) = (
+        SimDuration::from_seconds(900),
+        SimDuration::from_seconds(30),
+    );
+    let commute = Commute::default();
+    let shift = MORNING + 3_600;
+    let base = Scene {
+        job: Some((STORE, "07:00", "12:00")),
+        ways: Some(vec![(STORE, 1, 10_000), (DELI, 2, 30_000)]),
+        ..far_shops()
+    };
+    let observation = base.build();
+    let travel = estimate(&way_to(&observation, place(DELI)).expect("a way"), stride);
+    let lead = commute.lead(way_to(&observation, place(STORE)).as_ref(), stride);
+    assert!(lead > estimate(&way_to(&observation, place(STORE)).expect("a way"), stride));
+    let edge = shift - 2 * 900 - 2 * travel - lead;
+    let fits = |now: i64| {
+        let scene = Scene {
+            now,
+            ..base.clone()
+        };
+        errand_fits(&scene.build(), &commute, pace, stride, place(DELI))
+    };
+    assert!(fits(edge), "at the edge the errand fits");
+    assert!(!fits(edge + 1), "a second later it would make me late");
 }

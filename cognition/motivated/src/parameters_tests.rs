@@ -179,3 +179,21 @@ fn an_attributes_entry_is_checked_where_it_is_written() {
     let (message, ..) = refusal(&block(&nine));
     assert!(message.contains("at most 8"), "{message}");
 }
+
+/// S35 N-i §2.1 rule 5: `fetch_from` is `motivated`'s own line, defaulting to the shared `FETCH_LINE`;
+/// a world may set it, within 1 … 1 000.
+#[test]
+fn the_fetch_line_is_a_parameter_defaulting_to_the_shared_line() {
+    assert_eq!(
+        accepted("{}").settings().fetch_from,
+        mineworld_rule_controller::fetch::FETCH_LINE
+    );
+    assert_eq!(
+        accepted(r#"{"fetch_from": 700}"#).settings().fetch_from,
+        700
+    );
+    for bad in ["0", "1001"] {
+        let (message, ..) = refusal(&format!(r#"{{"fetch_from": {bad}}}"#));
+        assert!(message.contains("'fetch_from' is 1 … 1000"), "{message}");
+    }
+}

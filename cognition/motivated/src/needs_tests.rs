@@ -468,6 +468,10 @@ struct Errand {
     ways: bool,
     needs: bool,
     job: Option<&'static str>,
+    /// The part of my day in force, at this place (a habit: not punctual), with no next part.
+    agenda: Option<u64>,
+    /// Whether food for me is sold where I stand.
+    sells: bool,
 }
 
 impl Errand {
@@ -479,6 +483,8 @@ impl Errand {
             ways: true,
             needs: true,
             job: None,
+            agenda: None,
+            sells: false,
         }
     }
 
@@ -525,6 +531,20 @@ impl Errand {
                 }}),
             ));
         }
+        if let Some(part) = self.agenda {
+            let agenda = mineworld_schedule::Agenda::new(
+                place(part),
+                mineworld_schedule::AgendaLabel::new("wander").expect("a label"),
+                WorldTime::from_seconds(self.at - 3_600),
+                WorldTime::from_seconds(self.at + 3_600),
+                mineworld_contracts::ProcessId::from_raw(1),
+            );
+            let disclosed = mineworld_schedule::DisclosedAgenda { agenda, next: None };
+            mine.push(ComponentRecord::new::<mineworld_schedule::Agenda>(
+                id(ME),
+                serde_json::to_value(&disclosed).expect("serializes"),
+            ));
+        }
         let me = PerceivedEntity::new(id(ME), EntityType::Person)
             .at(at_home)
             .with_components(mine);
@@ -541,11 +561,30 @@ impl Errand {
         Observation::new(id(ME), WorldTime::from_seconds(self.at))
             .at_location(at_home)
             .perceiving(vec![me, home])
-            .offering(vec![Affordance::available(
-                mineworld_movement::WalkTo::ACTION_TYPE,
-                None,
-                mineworld_movement::move_offer_requirement(),
-            )])
+            .offering(self.offers())
+    }
+
+    /// `walk-to`, and a complete `buy` of the loaf where I stand when `sells`.
+    fn offers(&self) -> Vec<Affordance<Value>> {
+        let mut offers = vec![Affordance::available(
+            mineworld_movement::WalkTo::ACTION_TYPE,
+            None,
+            mineworld_movement::move_offer_requirement(),
+        )];
+        if self.sells {
+            offers.push(
+                Affordance::available(
+                    ActionTypeId::from_static("buy"),
+                    None,
+                    SpatialRequirement::NONE,
+                )
+                .with_payload(
+                    json!({ "item": { "entity": LOAF.to_string(), "entity_type": "item" },
+                                      "price": 95 }),
+                ),
+            );
+        }
+        offers
     }
 }
 
@@ -680,4 +719,111 @@ fn without_needs_or_ways_there_is_no_errand() {
         .build(),
     );
     assert!(!carries(&needless, Consideration::Hungry));
+}
+
+/// S35 N-i §2.1 rule 1 (F2): late for a shift in force that I have not reached, hungry: no errand — the obligation comes first.
+#[test]
+fn late_and_hungry_there_is_no_errand() {
+    let settings = Settings::defaults();
+    let lunch = 12 * 3_600;
+    let hosted = |job: &'static str| {
+        let observation = Errand {
+            job: Some(job),
+            ..Errand::hungry(lunch, 900)
+        }
+        .build();
+        let mut context = crate::options::Context::new(&observation, &settings).expect("me");
+        context.hosted(&settings.commute, PACE, STRIDE);
+        (context.errand, context.needs_first)
+    };
+    // The shift began at 11:00 and runs to 23:59; I am at home, not at work.
+    assert_eq!(
+        hosted("11:00"),
+        (None, false),
+        "late: no errand, and the agenda is not overridden"
+    );
+    // Off shift (it begins at 22:00): the errand stands, and the need outranks the habit.
+    assert_eq!(hosted("22:00"), (Some(place(SHOP)), true));
+    // Late, with food sold right here: the need still does not outrank the shift (§2.1 rule 2).
+    let observation = Errand {
+        job: Some("11:00"),
+        sells: true,
+        ..Errand::hungry(lunch, 900)
+    }
+    .build();
+    let mut context = crate::options::Context::new(&observation, &settings).expect("me");
+    context.hosted(&settings.commute, PACE, STRIDE);
+    assert!(
+        !context.needs_first,
+        "late for a shift in force: the obligation comes first"
+    );
+}
+
+/// S35 N-i §2.1 rules 2 and 4: at or above the fetch line with food reachable, a habit (the agenda's park)
+/// does not call me away — no `Agenda` choice, and the errand stands. Below the line there is no errand and
+/// the agenda stays; with no food reachable (no `ways`) the agenda stays too.
+#[test]
+fn a_need_at_the_fetch_line_outranks_a_habit_while_food_is_reachable() {
+    let settings = Settings::defaults();
+    let lunch = 12 * 3_600;
+    let choices = |scene: Errand| {
+        let observation = scene.build();
+        let mut context = crate::options::Context::new(&observation, &settings).expect("me");
+        context.hosted(&settings.commute, PACE, STRIDE);
+        crate::options::choices(&context)
+    };
+    let at_park = |hunger: u16| Errand {
+        agenda: Some(STREET),
+        ..Errand::hungry(lunch, hunger)
+    };
+    let hungry = choices(at_park(900));
+    assert!(hungry.contains(&Choice::Errand(place(SHOP))), "{hungry:?}");
+    assert!(!hungry.contains(&Choice::Agenda), "{hungry:?}");
+    let peckish = choices(at_park(500));
+    assert!(peckish.contains(&Choice::Agenda), "{peckish:?}");
+    assert!(
+        !peckish
+            .iter()
+            .any(|choice| matches!(choice, Choice::Errand(_)))
+    );
+    let unreachable = choices(Errand {
+        ways: false,
+        ..at_park(900)
+    });
+    assert!(unreachable.contains(&Choice::Agenda), "{unreachable:?}");
+}
+
+/// S35 N-i §2.1 rule 1, the agenda walk: with `needs` disclosed, heading for a habit (the street) that would
+/// no longer fit before a punctual shift elsewhere (13:00, no way to work disclosed: a two-hour lead) sets out
+/// for the shift instead. Without `needs` the agenda walk is as before (I-Nc-1).
+#[test]
+fn the_agenda_walk_yields_to_a_shift_it_would_make_late_only_where_needs_are_disclosed() {
+    let settings = Settings::defaults();
+    let lunch = 12 * 3_600;
+    let heading = |needs: bool| {
+        let observation = Errand {
+            agenda: Some(STREET),
+            job: Some("13:00"),
+            needs,
+            ..Errand::hungry(lunch, 100)
+        }
+        .build();
+        let mut context = crate::options::Context::new(&observation, &settings).expect("me");
+        context.hosted(&settings.commute, PACE, STRIDE);
+        let request = crate::options::request(&Choice::Agenda, &context, "hi", "chat", (0, 0))
+            .expect("a walk");
+        let payload: Value =
+            serde_json::from_slice(request.payload().payload()).expect("a JSON payload");
+        payload["to"]["place"]["place"]["entity"].clone()
+    };
+    assert_eq!(
+        heading(true),
+        json!(WORK.to_string()),
+        "sets out for the shift"
+    );
+    assert_eq!(
+        heading(false),
+        json!(STREET.to_string()),
+        "as before without needs"
+    );
 }

@@ -210,6 +210,28 @@ impl PacedRuleController {
         commute.due(observation, self.pace, stride)
     }
 
+    /// The agenda's place, unless, where `needs` is disclosed, a walk there would no longer fit before a
+    /// punctual next part elsewhere: then that part's place (S35 N-i §2.1 rule 1).
+    fn agenda_or_obligation(&self, observation: &Observation<Value>, place: PlaceId) -> PlaceId {
+        match (self.commute, crate::commute::pending(observation)) {
+            // Only where `needs` is disclosed (I-Nc-1, AC-Ni-4): a world without needs decides as before.
+            (Some((commute, stride)), Some(next))
+                if crate::needs::own(observation).is_some()
+                    && next.place != place
+                    && !crate::commute::errand_fits(
+                        observation,
+                        &commute,
+                        self.pace,
+                        stride,
+                        place,
+                    ) =>
+            {
+                next.place
+            }
+            _ => place,
+        }
+    }
+
     /// The precedence of a due commute among the hard rungs.
     fn precedence(&self) -> Precedence {
         self.commute
@@ -335,7 +357,10 @@ impl PacedRuleController {
                 .is_some_and(|agenda| agenda::is_there(observation, agenda));
         if let Some(agenda) = mine.as_ref().filter(|_| !at_agenda)
             && agenda::follows(&draw)
-            && let Some(walked) = head_for(observation, agenda.place())
+            && let Some(walked) = head_for(
+                observation,
+                self.agenda_or_obligation(observation, agenda.place()),
+            )
         {
             return walked.request();
         }

@@ -61,6 +61,11 @@ use crate::act::head_for;
 use crate::needs::{Felt, FeltModel, NeedsPolicy, fed_item, own};
 use crate::read::{destination_tags, disclosed, doorways};
 
+/// The hunger at which a person goes for food when nothing nourishing is held: the default of `rule`'s
+/// `fetch_from` and of `motivated`'s own `fetch_from` (S35 N-i §2.1 rule 5). Each controller's line is its
+/// own decision-list parameter; this is only the shared default.
+pub const FETCH_LINE: u16 = 600;
+
 /// One way to free a hand, as a world writes it in `free_hand`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]

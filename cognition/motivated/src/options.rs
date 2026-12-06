@@ -195,6 +195,11 @@ pub struct Context<'a> {
     /// The nearest shop with food for me, when I would go for food (`errand`, S35 N-i); the host context
     /// keeps it only while the errand fits before a punctual next part ([`Self::hosted`]).
     pub errand: Option<PlaceId>,
+    /// Hungry past my fetch line with no food held, food reachable, and no obligation in force: the agenda
+    /// does not call me away (S35 N-i §2.1 rule 2).
+    pub needs_first: bool,
+    /// The host's pace and stride, once [`Self::hosted`]; never defaulted.
+    pub host: Option<(SimDuration, SimDuration)>,
 }
 
 impl<'a> Context<'a> {
@@ -220,7 +225,12 @@ impl<'a> Context<'a> {
         let last_contact_hours = last_contact_hours(&acquaintances, mine, now);
         let felt = needs::own(observation);
         let sleep_for = sleep_for(observation, settings, felt.as_ref(), None);
-        let errand = errand(observation, felt.as_ref());
+        let line = settings.fetch_from;
+        let errand = errand(observation, felt.as_ref(), line);
+        // §2.1 rule 2: a need past the fetch line outranks a habit, never an obligation (a punctual part in
+        // force, F1), while food is reachable: offered here, or an errand to a shop that stocks it.
+        let needs_first = (held_by_food(observation, felt.as_ref(), line) || errand.is_some())
+            && commute::obligation_in_force(observation).is_none();
         Some(Self {
             observation,
             settings,
@@ -249,6 +259,8 @@ impl<'a> Context<'a> {
             sleep_for,
             attributes: Disclosed::of(mine),
             errand,
+            needs_first,
+            host: None,
         })
     }
 
@@ -267,6 +279,13 @@ impl<'a> Context<'a> {
         self.errand = self
             .errand
             .filter(|place| commute::errand_fits(observation, commute, pace, stride, *place));
+        self.host = Some((pace, stride));
+        // §2.1 rule 4: with the errand gone (it no longer fits) and no food here, the agenda is back.
+        if self.errand.is_none()
+            && !held_by_food(observation, self.felt.as_ref(), self.settings.fetch_from)
+        {
+            self.needs_first = false;
+        }
     }
 
     /// The acquaintance record of `person`, if I hold one.
@@ -304,9 +323,9 @@ fn sleep_for(
 /// food for me offered here, the nearest shop that has some ([`fetch::nearest_food`], `rule`'s row 7
 /// fallback). A food offer here refused `insufficient-funds` or `cannot-carry` counts as food here: a walk
 /// would not mend either (F-Nh-3). Nothing without `needs`, `shop-stock` or `ways` (I-Nc-1).
-fn errand(observation: &Observation<Value>, felt: Option<&Felt>) -> Option<PlaceId> {
+fn errand(observation: &Observation<Value>, felt: Option<&Felt>, line: u16) -> Option<PlaceId> {
     let felt = felt?;
-    if felt.nourishment.iter().any(|food| food.hunger > 0) {
+    if !goes_hungry(Some(felt), line) {
         return None;
     }
     let food_here = observation.affordances().iter().any(|affordance| {
@@ -322,6 +341,22 @@ fn errand(observation: &Observation<Value>, felt: Option<&Felt>) -> Option<Place
         return None;
     }
     fetch::nearest_food(observation).map(|way| way.place)
+}
+
+/// Hungry past my `fetch_from` line with nothing nourishing held (S35 N-i §2.1).
+fn goes_hungry(felt: Option<&Felt>, line: u16) -> bool {
+    felt.is_some_and(|felt| {
+        felt.hunger >= line && !felt.nourishment.iter().any(|food| food.hunger > 0)
+    })
+}
+
+/// Hungry past the fetch line, holding none, and food for me offered available here.
+fn held_by_food(observation: &Observation<Value>, felt: Option<&Felt>, line: u16) -> bool {
+    goes_hungry(felt, line)
+        && observation
+            .affordances()
+            .iter()
+            .any(|affordance| affordance.is_available() && is_food(affordance, felt))
 }
 
 /// The refusals of a food offer here that a walk to another shop would not mend: too poor, hands full.
@@ -380,7 +415,7 @@ pub fn choices(context: &Context<'_>) -> Vec<Choice> {
     // Heading back to the part in force would undo a commute that has begun to matter, so the agenda is
     // not offered while one is pressing (`ARC-282`).
     let pressing = context.commute.is_some_and(|pending| pending.pressing());
-    if context.agenda.is_some() && !context.at_agenda && !pressing {
+    if context.agenda.is_some() && !context.at_agenda && !pressing && !context.needs_first {
         choices.push(Choice::Agenda);
     }
     if let Some(pending) = context.commute {
@@ -515,7 +550,24 @@ pub fn request(
     match choice {
         Choice::Agenda => {
             let agenda = context.agenda.as_ref()?;
-            act::head_for(observation, agenda.place())?.request()
+            let to = match (commute::pending(observation), context.host) {
+                // Only where `needs` is disclosed (I-Nc-1, AC-Ni-4).
+                (Some(next), Some((pace, stride)))
+                    if context.felt.is_some()
+                        && next.place != agenda.place()
+                        && !commute::errand_fits(
+                            observation,
+                            &context.settings.commute,
+                            pace,
+                            stride,
+                            agenda.place(),
+                        ) =>
+                {
+                    next.place
+                }
+                _ => agenda.place(),
+            };
+            act::head_for(observation, to)?.request()
         }
         Choice::Stay => None,
         Choice::Greet(person) => {

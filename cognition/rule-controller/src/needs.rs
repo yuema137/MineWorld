@@ -268,7 +268,7 @@ impl Default for NeedsPolicy {
             wake_for_commute: true,
             sleep_until: SleepUntil::NightEnd,
             fetch_food: true,
-            fetch_from: 600,
+            fetch_from: crate::fetch::FETCH_LINE,
             shop_tags: default_shop_tags(),
             bed_clear_of_doors_mm: 1_500,
             free_hand: default_free_hand(),

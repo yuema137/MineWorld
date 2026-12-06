@@ -217,6 +217,9 @@ pub struct Settings {
     /// The tiredness a door home adds before it reads `pressure` (SD-Nc3-2): one hour's rise at `needs`'
     /// default rate, so a person heads home about an hour before sleep would win.
     pub homeward: u16,
+    /// The hunger at which I go for food when I hold none (S35 N-i §2.1 rule 5), 1 … 1 000; default
+    /// `fetch::FETCH_LINE`, `rule`'s default too.
+    pub fetch_from: u16,
     /// How this seat prices what it sells and chooses what it buys: `rule`'s block, shared (`ARC-117`).
     pub pricing: Pricing,
 }
@@ -304,6 +307,7 @@ impl Settings {
                 pressure: curve(&[(-300, 0), (-100, 300), (0, 1_000)]),
             },
             homeward: HOMEWARD,
+            fetch_from: mineworld_rule_controller::fetch::FETCH_LINE,
             commute: Commute::default(),
             attributes: Vec::new(),
             pricing: Pricing::DEFAULT,

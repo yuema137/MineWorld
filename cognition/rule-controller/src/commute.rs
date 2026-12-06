@@ -257,21 +257,23 @@ pub fn holds(
         })
 }
 
-/// Whether an errand walk to `to` still lets me set out in time for a punctual next part (F-Nh-7).
+/// Whether an errand walk to `to` still lets me reach my obligations in time (F-Nh-7; S35 N-i §2.1 rule 1).
 ///
-/// The due test asks whether waiting one pace *here* could make me late; an errand moves me first. So
-/// the errand is judged as a round trip, as [`holds`] judges a walk back to the part in force:
+/// An obligation keeps priority. Late for one in force that I have not reached, no errand fits (F2).
+/// Otherwise the errand is judged as the whole round trip and the purchase, from wherever I stand,
+/// including the next part's own place (where the due test is silent):
 ///
 /// ```text
-/// fits(to)  ⇔  ¬ due at t with pace + window          no punctual next part, or at-boundary: fits
-/// window     = min(cap, estimate(way to) + lead(way to))   the walk there, and back again at most
-/// window     = cap                                       no way to `to` disclosed
+/// fits(to)  ⇔  mode = at-boundary ∨ no punctual next part ahead
+///              ∨ now + 2·pace + 2·travel(here→to) + lead_here ≤ next.from
+/// travel(w)  = estimate(w); the cap when no way to `to` is disclosed
+/// lead_here  = 0 at next.place, else lead(here→next.place)
 /// ```
 ///
-/// By the triangle inequality the commute from `to` is at most the commute from here plus the way
-/// back, so an errand that fits leaves the commute due no earlier than a later consult. Nothing names
-/// a place, a person or a world: a hungry passer-by 15 minutes before a shift no longer walks to the
-/// far end of the street for breakfast and back (Market Town seeds 7 and 42).
+/// `2·pace` is the consult that buys and the consult that sets out. The return leg is modelled as
+/// `to → here → next`, a conservative upper bound by the triangle inequality, since `ways` is disclosed only
+/// from where I stand. The one margin is `lead_here`'s slack and margin; two more bought no punctuality
+/// (the design's sensitivity row). Nothing names a place, a person or a world.
 pub fn errand_fits(
     observation: &Observation<Value>,
     commute: &Commute,
@@ -279,12 +281,27 @@ pub fn errand_fits(
     stride: SimDuration,
     to: PlaceId,
 ) -> bool {
+    if obligation_in_force(observation).is_some_and(|(_, reached)| !reached) {
+        return false;
+    }
+    if commute.mode == Mode::AtBoundary {
+        return true;
+    }
+    let Some(next) =
+        next_part(observation).filter(|next| next.punctual && observation.at() < next.from)
+    else {
+        return true;
+    };
+    let here = observation.self_location().map(|location| location.place());
     let cap = commute.cap_minutes * 60;
-    let window = way_to(observation, to).map_or(cap, |way| {
-        cap.min(estimate(&way, stride).saturating_add(commute.lead(Some(&way), stride)))
-    });
-    let ahead = SimDuration::from_seconds(pace.seconds().saturating_add(window));
-    commute.due(observation, ahead, stride).is_none()
+    let travel = way_to(observation, to).map_or(cap, |way| estimate(&way, stride));
+    let lead_here = if here == Some(next.place) {
+        0
+    } else {
+        commute.lead(way_to(observation, next.place).as_ref(), stride)
+    };
+    let back_by = observation.at().seconds() + 2 * pace.seconds() + 2 * travel + lead_here;
+    back_by <= next.from.seconds()
 }
 
 /// [`holds`]' window, in world seconds: the round trip to the part in force, at most the cap.
@@ -367,6 +384,8 @@ struct DisclosedEmployment {
 struct DisclosedJob {
     workplace: PlaceId,
     from: String,
+    #[serde(default)]
+    until: Option<String>,
 }
 
 /// The next start of my disclosed shift, strictly after now, as a punctual part at the workplace;
@@ -395,6 +414,41 @@ pub fn next_shift(observation: &Observation<Value>) -> Option<NextPart> {
 
 /// The label a shift is given as a part of the day.
 const SHIFT_LABEL: &str = "work";
+
+/// The obligation in force now (S35 N-i §2.1, F1/F2; Option A, no disclosure change), if any, and whether I am at
+/// its place. Schedule discloses the punctual flag of the *next* part only, so the obligation in force is a
+/// disclosed shift in force (R6: a shift counts as a punctual part). Known limit: a punctual part that is
+/// not a shift is treated as a habit while in force; no shipped world with needs has one (Option C, a
+/// schedule-disclosed flag, is the follow-up if a world needs it).
+pub fn obligation_in_force(observation: &Observation<Value>) -> Option<(PlaceId, bool)> {
+    let here = observation.self_location().map(|location| location.place());
+    let place = shift_in_force(observation)?;
+    Some((place, here == Some(place)))
+}
+
+/// The workplace of my disclosed shift when it is in force now (from ≤ time of day < until, across
+/// midnight when until < from).
+fn shift_in_force(observation: &Observation<Value>) -> Option<PlaceId> {
+    let me = observation.entity(observation.observer())?;
+    let record = me
+        .components()
+        .iter()
+        .find(|record| record.component_type().as_str() == EMPLOYMENT)?;
+    let employment: DisclosedEmployment = serde_json::from_value(record.payload().clone()).ok()?;
+    let minute = |text: &str| -> Option<i64> {
+        let (hours, minutes) = text.split_once(':')?;
+        Some(hours.parse::<i64>().ok()? * 60 + minutes.parse::<i64>().ok()?)
+    };
+    let from = minute(&employment.job.from)?;
+    let until = minute(employment.job.until.as_deref()?)?;
+    let now = observation.at().seconds().rem_euclid(DAY) / 60;
+    let inside = if from <= until {
+        from <= now && now < until
+    } else {
+        now >= from || now < until
+    };
+    inside.then_some(employment.job.workplace)
+}
 
 /// The way to `place` that movement disclosed to the observer, if it did.
 pub fn way_to(observation: &Observation<Value>, place: PlaceId) -> Option<Way> {
