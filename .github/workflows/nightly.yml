@@ -53,6 +53,7 @@ jobs:
       run: ${{ steps.gate.outputs.run }}
       groups: ${{ steps.gate.outputs.groups }}
       reason: ${{ steps.gate.outputs.reason }}
+      inherited: ${{ steps.gate.outputs.inherited }}
       issue: ${{ steps.gate.outputs.issue }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1260,6 +1261,7 @@ jobs:
           GATE_RUN: ${{ needs.gate.outputs.run }}
           GATE_GROUPS: ${{ needs.gate.outputs.groups }}
           GATE_REASON: ${{ needs.gate.outputs.reason }}
+          GATE_INHERITED: ${{ needs.gate.outputs.inherited }}
           GATE_ISSUE: ${{ needs.gate.outputs.issue }}
           SHA: ${{ github.sha }}
           REF: ${{ github.ref }}

@@ -9,7 +9,9 @@
         dispatch on `main` with force=false decides the same way; force=true, a dispatch elsewhere and a
         scratch push always run; any `gh api` error runs the night, with the error as the reason. Groups
         come from the dispatch input or, on `scratch/<name>[-<group>][-issue]-nightly`, from the branch
-        name; an unknown group is an error (exit 1), never "none".
+        name; an unknown group is an error (exit 1), never "none". A skipped night inherits the verdict of
+        the last real night on the same commit (`inherited` red or green, its date in the reason), so an
+        unmoved main after a red night stays red.
         Environment: EVENT, REF, SHA, REPO, RUN_ID, FORCE, GROUPS, GH_TOKEN.
     python3 scripts/ci_nightly.py verdict --job NAME --outcome STATUS [--layer L ...] [--step NAME=OUTCOME ...]
         One job's verdict, PASS only on positive evidence (I-13c-3), written to
@@ -19,8 +21,9 @@
     python3 scripts/ci_nightly.py report --artifacts DIR
         The night: one row per expected job, `main`'s push run for the commit, flake candidates, baseline
         drift, a benchmark; then the issue (label `nightly` on main, `nightly-scratch` on a scratch
-        `-issue-nightly` branch). Exits 1 iff the night is red.
-        Environment: NEEDS (toJSON(needs)), GATE_RUN, GATE_GROUPS, GATE_REASON, GATE_ISSUE, SHA, REF, REPO,
+        `-issue-nightly` branch). Exits 1 iff the night is red, a skipped night included when it inherits red
+        ("Nightly skipped, last real night red").
+        Environment: NEEDS (toJSON(needs)), GATE_RUN, GATE_GROUPS, GATE_REASON, GATE_ISSUE, GATE_INHERITED, SHA, REF, REPO,
         RUN_ID, SERVER_URL, GH_TOKEN, GITHUB_STEP_SUMMARY.
     python3 scripts/ci_nightly.py --self-test
         The gate's decisions on recorded `gh api` answers (MN-6) and the verdict and report classifications.
@@ -105,6 +108,7 @@ class Gate:
     reason: str
     issue: str = ""
     last: str = ""
+    inherited: str = ""     # on a skipped night: "red" or "green", the last real night's verdict
 
 
 def groups_of(event: str, ref: str, requested: str) -> tuple[list[str], bool]:
@@ -143,7 +147,18 @@ def decide(event: str, ref: str, sha: str, run_id: str, force: str, requested: s
     last = earlier[0]
     previous = f"run {last.get('id')} on {str(last.get('head_sha'))[:12]}"
     if last.get("head_sha") == sha:
-        return Gate(False, groups, f"skipped: main unmoved since {previous}", label, previous)
+        # The last real night is the oldest of the run of nights on this same commit: the one that ran (a skipped
+        # night inherits its verdict, so the run of nights keeps it). A skipped night never reads green after a red
+        # one (#668's audit: three skipped nights on 61712a3e concluded success after the real night was red).
+        real = last
+        for run in earlier:
+            if run.get("head_sha") != sha:
+                break
+            real = run
+        verdict = "red" if real.get("conclusion") == "failure" else "green"
+        when = str(real.get("created_at", ""))[:10] or "unknown date"
+        return Gate(False, groups, f"skipped: main unmoved since {previous}; last real night {when} "
+                    f"(run {real.get('id')}) {verdict}", label, previous, verdict)
     return Gate(True, groups, f"run: main moved since {previous} to {sha[:12]}", label, previous)
 
 
@@ -170,6 +185,7 @@ def gate(output: str) -> int:
         out.write(f"reason={decided.reason}\n")
         out.write(f"issue={decided.issue}\n")
         out.write(f"last={decided.last}\n")
+        out.write(f"inherited={decided.inherited}\n")
     return 0
 
 
@@ -544,17 +560,25 @@ def handle_issue(repo: str, label: str, is_red: bool, body: str, sha: str, run_i
     print(f"[report] issue ({label}): {action}" + (f" #{open_issue}" if open_issue else ""), flush=True)
 
 
+def skipped_night(reason: str, inherited: str) -> tuple[str, int]:
+    """A skipped night's summary and exit code: it keeps the last real night's verdict, so an unmoved main after a
+    red night stays red ("skipped, last real night <date> red"), never green for having run nothing."""
+    if inherited == "red":
+        return f"## Nightly skipped, last real night red\n\n{reason}\n", 1
+    return f"## Nightly skipped\n\n{reason}\n", 0
+
+
 def report(artifacts: Path) -> int:
     env = dict(os.environ)
     needs = json.loads(env.get("NEEDS", "{}") or "{}")
     gate_result = str(needs.get("gate", {}).get("result", "absent"))
     summary = Path(env["GITHUB_STEP_SUMMARY"]) if env.get("GITHUB_STEP_SUMMARY") else None
     if gate_result == "success" and env.get("GATE_RUN") != "true":
-        text = f"## Nightly skipped\n\n{env.get('GATE_REASON', '')}\n"
+        text, code = skipped_night(env.get("GATE_REASON", ""), env.get("GATE_INHERITED", ""))
         print(text)
         if summary:
             summary.write_text(text, encoding="utf-8")
-        return 0
+        return code
     groups = [name for name in env.get("GATE_GROUPS", "").split(",") if name]
     rows = classify_jobs(needs, groups, artifacts)
     repo, sha, run_id, ref = env.get("REPO", ""), env.get("SHA", ""), env.get("RUN_ID", ""), env.get("REF", "")
@@ -596,6 +620,23 @@ def self_test() -> int:
         ("MN-6 an api error runs, with the error as the reason",
          (lambda g: g.run and "boom" in g.reason)(decide("schedule", MAIN, sha, "10", "", "", Unmet("boom")))),
         ("no earlier night runs", decide("schedule", MAIN, sha, "10", "", "", []).run),
+        # #668's audit: a red night, then unmoved nights, stay red, naming the real night's date.
+        ("a red night followed by an unmoved night inherits red, with the real night's date",
+         (lambda g: not g.run and g.inherited == "red" and "last real night 2026-12-02 (run 8) red" in g.reason)(
+             decide("schedule", MAIN, sha, "10", "", "",
+                    [{"id": 8, "head_sha": sha, "conclusion": "failure", "created_at": "2026-12-02T08:01:36Z"},
+                     {"id": 7, "head_sha": other, "conclusion": "success", "created_at": "2026-12-01T08:00:00Z"}]))),
+        ("a chain of skipped nights keeps the oldest real night on the commit",
+         (lambda g: g.inherited == "red" and "2026-12-02 (run 8)" in g.reason)(
+             decide("schedule", MAIN, sha, "11", "", "",
+                    [{"id": 10, "head_sha": sha, "conclusion": "failure", "created_at": "2026-12-04T08:00:00Z"},
+                     {"id": 9, "head_sha": sha, "conclusion": "failure", "created_at": "2026-12-03T08:00:00Z"},
+                     {"id": 8, "head_sha": sha, "conclusion": "failure", "created_at": "2026-12-02T08:01:36Z"},
+                     {"id": 7, "head_sha": other, "conclusion": "success", "created_at": "2026-12-01T08:00:00Z"}]))),
+        ("an unmoved night after a green one stays green", unmoved.inherited == "green"),
+        ("a skipped night that inherits red exits 1 and says so",
+         (lambda t: t[1] == 1 and "last real night red" in t[0])(skipped_night("skipped: …", "red"))),
+        ("a skipped night that inherits green exits 0", skipped_night("skipped: …", "green")[1] == 0),
         ("this run itself is never the last night", decide("schedule", MAIN, sha, "8", "", "", runs[1:2]).run),
         ("a scratch push runs its named group",
          decide("push", "refs/heads/scratch/13c-mn4-clients-nightly", sha, "1", "", "", []).groups == ["clients"]),
