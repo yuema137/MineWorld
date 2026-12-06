@@ -1,5 +1,9 @@
-# A cup of tea.
+# A cup of plain tea.
 tags: [drink, hot]
-item: { category: drink, name: Tea }
-# What eating one does to hunger (`needs` section, ARC-285; step-35 §5.5, pr-s35-nd §2.3).
-needs: { nourishment: { hunger: 0 } }
+item: { category: drink, name: "Tea (plain)" }
+# What eating one whole serving gives (`needs` section in the food-energy model; FE-a §3.2, FE-b design §3).
+# One inventory unit is one whole serving. Sources and status: .structured-coding/plans/mvp0/pr-fe-b-market-town-food-content.md §3.
+# kcal: USDA FDC 173227 brewed black tea 1 kcal/100 g x 355 g = 3.55, declared 0 (21 CFR 101.9(c)(1)).
+# Price (café): the same Palomar menu board, "Hot Brewed Tea Filterbags" Tall $3.25. Status: Sourced -
+# San Diego County, licensed menu.
+needs: { nourishment: { energy_kcal: 0, serving: { label: "1 Tall hot brewed tea", quantity: { unit: ml, amount: 355 } } } }

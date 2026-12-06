@@ -5,6 +5,12 @@
 # behind it, so the hall's walls and stairs are this file's own, sized to its description and its
 # people (step-11 §19.3.1).
 
+# What people call it (`naming`, `ARC-363`), with its form in Simplified Chinese.
+name:
+  default: The Flats
+  forms:
+    zh_Hans: 公寓楼
+
 tags:
   - apartments
   - residential

@@ -192,3 +192,8 @@ shop sells `newspaper` (category `goods`), approved by step-29 §7.2 and step-31
 ("shops sell consumables only") is a content rule that no code enforces; this shop departs from it until S31-a
 lifts it (`ARC-112`). Item 5's reason, that a bought good keeps one of a person's six places, still holds for the
 paper and is measured at the milestone (`pr-s29b-newsstand.md` F-S29b-4).
+
+**Note (2026-11-29, FE-d) — a meal may use a portion of a unit (`ARC-375`).** `consumption` still owns nothing and
+inventory still alone writes holdings. For a kind bigger than a meal in a food-energy world, an `eat` states
+inventory's `portion-used` instead of `items-consumed`; inventory keeps the partly used unit as `opened-units`, and
+only intact units move or are used whole (`inventory-unit-opened`).

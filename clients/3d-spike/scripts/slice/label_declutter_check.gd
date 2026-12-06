@@ -21,7 +21,7 @@ func _init() -> void:
 	_figures("three in a row, Zz on the middle one", [Vector3(0, 0, -3), Vector3(0.2, 0, -4.5),
 		Vector3(-0.1, 0, -6)], 1)
 	_figures("two apart stay put", [Vector3(-1.5, 0, -4), Vector3(1.5, 0, -4)], -1, true)
-	quit(1 if _failed else 0)
+	await SliceQuit.when_drained(self, 1 if _failed else 0)
 
 
 func _check(ok: bool, name: String, why: String) -> void:

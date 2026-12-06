@@ -229,7 +229,8 @@ async fn r4_landmark_elsewhere() {
     fixtures_shut(&lines);
 }
 
-/// R-5 (V3): every station place lists its tags in reverse: the same pictures, specs and names.
+/// R-5 (V3): every station place lists its tags in reverse: the same pictures, specs and names. The door
+/// labels carry the names the world's author gave the places (ARC-363), read from the copy's files.
 #[tokio::test]
 #[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_2d_station -- --ignored"]
 async fn r5_tag_order() {
@@ -264,10 +265,12 @@ async fn r5_tag_order() {
                 .collect()
         })
         .unwrap_or_default();
-    assert!(
-        labels.iter().any(|l| l.contains("ticket office")),
-        "{labels:?}"
-    );
-    assert!(labels.iter().any(|l| l.contains("platform")), "{labels:?}");
+    for place in ["station-tickets", "station-platform"] {
+        let name = support::names::place(&copy, place).default;
+        assert!(
+            labels.iter().any(|l| l.contains(&name)),
+            "{name}: {labels:?}"
+        );
+    }
     fixtures_shut(&lines);
 }

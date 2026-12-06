@@ -4,6 +4,12 @@
 # its door is on its north edge, the counter on its south wall. Shut: no shop is declared here until S21's
 # `fares` composes one (step-29 §5.2), so nothing is sold and nothing pretends to be.
 
+# What people call it (`naming`, `ARC-363`), with its form in Simplified Chinese.
+name:
+  default: Ticket Office
+  forms:
+    zh_Hans: 售票处
+
 tags:
   - station
   - ticket-office

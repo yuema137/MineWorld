@@ -3,6 +3,8 @@
   "characters": {
     "vera-lindgren": {
       "body": "reference",
+      "role": "protagonist",
+      "scene": "res://assets/characters/meshy_d/meshy_d.glb",
       "ground": {
         "rest_mm": -0.0,
         "stand": {
@@ -171,7 +173,52 @@
         "pass": false,
         "tolerances_sha256": "fd271e6488faf8136f9644977cba33ca833da1f9385828ea5274a110def25785",
         "tolerances": "tools/character_pipeline/contact_tolerances.json",
-        "measured_by": "tools/character_pipeline/cast.py ground (pose_sheet.gd --ground-only --dump-frames, mwcast/gait.py, Godot 4.7.2-stable (official))"
+        "measured_by": "tools/character_pipeline/cast.py ground (pose_sheet.gd --ground-only --dump-frames, mwcast/gait.py, Godot 4.7.2-stable (official))",
+        "neck": {
+          "bind_mm": 129.8,
+          "rest_mm": 122.7,
+          "stand_mm": [
+            126.9,
+            128.2
+          ],
+          "stand_ratio": [
+            0.0718,
+            0.0726
+          ],
+          "bind_ratio": 0.0735,
+          "worst_ratio": 0.0726,
+          "band_ratio": [
+            0.0508,
+            0.0798
+          ],
+          "stature_m": 1.767,
+          "head_pitch_deg": [
+            0.2,
+            4.6
+          ],
+          "head_agreement_mm": 3.2,
+          "rest_fixes_deg": {
+            "Spine": 0.0,
+            "Chest": 0.0,
+            "UpperChest": 0.0,
+            "Neck": 20.0,
+            "LeftShoulder": 17.6,
+            "RightShoulder": 17.5,
+            "LeftUpperArm": 53.8,
+            "RightUpperArm": 53.8,
+            "LeftLowerArm": 59.6,
+            "RightLowerArm": 59.6,
+            "LeftUpperLeg": 0.0,
+            "RightUpperLeg": 0.0,
+            "LeftLowerLeg": 0.0,
+            "RightLowerLeg": 0.0
+          },
+          "frames": 132,
+          "tilt_deg": 20.0,
+          "scene_sha256": "4bc1280fd5134d15c849c216175e2fc0f56f935894dc8d4f8345460829178d95",
+          "sex": "female",
+          "reference": "tools/character_pipeline/neck_reference.json"
+        }
       },
       "grip": "Left",
       "stand_gates": {
@@ -220,9 +267,9 @@
         "sides": {
           "Left": {
             "gated": false,
-            "palm_deg": 69.2,
-            "thumb_ahead_mm": -12.6,
-            "reach_mm": -14.4,
+            "palm_deg": 99.1,
+            "thumb_ahead_mm": -2.9,
+            "reach_mm": -43.6,
             "rom_deg": {
               "shoulder_flexion": [
                 -21.6,

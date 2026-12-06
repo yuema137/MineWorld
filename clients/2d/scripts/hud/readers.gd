@@ -26,6 +26,9 @@ const CATALOGUE := "item-catalogue"
 ## id → the last display name the world disclosed for it in this instance (presentation memory,
 ## like the layout cache: dropped when the instance changes).
 var _names: Dictionary = {}
+## place id → its disclosed name with its forms, `{name, forms}`: where one stood, or over a doorway
+## (presentation memory, dropped with `_names`). Kept whole so a language switch re-picks the form.
+var _place_names: Dictionary = {}
 var _instance := ""
 var _latest: MineWorldObservation = null
 ## The layout learned (`town.gd`): the tags of places seen before, for naming a place not in view.
@@ -37,6 +40,7 @@ func reset(instance: String) -> void:
 	if instance != _instance:
 		_instance = instance
 		_names.clear()
+		_place_names.clear()
 
 
 ## Remembers every name the observation discloses: people's and places' display names, and the item
@@ -53,6 +57,12 @@ func learn(observation: MineWorldObservation) -> void:
 		var name := observation.display_name(id)
 		if name != "":
 			_names[id] = name
+			if observation.entity(id).get("entity_type", "") == "place":
+				_place_names[id] = observation.component(id, "display-name")
+	# The names over the doorways of the place in view, remembered as a doorway's tags are (`ARC-363`).
+	var doors := observation.door_names()
+	for to in doors:
+		_place_names[to] = doors[to]
 
 
 ## What a person is called: the name disclosed now, else the last one disclosed, else the id.
@@ -97,9 +107,14 @@ static func loose_shapes(observation: MineWorldObservation) -> Dictionary:
 	return out
 
 
-## A place: its tags as the world lists them now, else as they were last seen (where one stood, or on a
-## doorway's sign), else "place <id>" for a place the world has not named to this observer.
+## A place: the name the world gave it, in the selected language when the author wrote a form for it
+## (disclosed now, else as last disclosed — where one stood, or over a doorway, `ARC-363`); else its tags
+## as the world lists them now, else as they were last seen (where one stood, or on a doorway's sign),
+## else "place <id>" for a place the world has not named to this observer.
 func place(id: String) -> String:
+	var named := _place_name(id)
+	if named != "":
+		return named
 	if _latest != null:
 		var tags: Variant = _latest.entity(id).get("tags", [])
 		if typeof(tags) == TYPE_ARRAY and not tags.is_empty():
@@ -107,6 +122,18 @@ func place(id: String) -> String:
 	if town != null and town.tags.has(id) and not town.tags[id].is_empty():
 		return ", ".join(town.tags[id])
 	return Words.text("ui.place", {"id": id}) if id != "" else ""
+
+
+## A place's name in the selected language: disclosed now, else as last disclosed; `""` when the
+## world named it nowhere this observer was told.
+func _place_name(id: String) -> String:
+	if id == "":
+		return ""
+	if _latest != null and not _latest.component(id, "display-name").is_empty():
+		return _latest.shown_name(id, Words.language())
+	if _place_names.has(id):
+		return MineWorldObservation.form_for(_place_names[id], Words.language())
+	return ""
 
 
 func _known_name(id: String) -> String:
@@ -231,8 +258,7 @@ func _rows(kind: String, payload: Variant, observation: MineWorldObservation) ->
 		return null
 	# My own attributes (S30-f §5.9): the own sheet, `label: text`, from the server's phrases.
 	if kind == "traits":
-		var sheet := MineWorldAttributes.sheet(MineWorldAttributes.merged([{"component_type": kind,
-			"payload": payload}]))
+		var sheet := _attribute_sheet(kind, payload)
 		return sheet if not sheet.is_empty() else null
 	match kind:
 		"wallet":
@@ -257,8 +283,11 @@ func _rows(kind: String, payload: Variant, observation: MineWorldObservation) ->
 			return PackedStringArray([Words.text("ui.row.sleep-terms", {
 				"shortest": int(payload["shortest_minutes"]), "longest": int(payload["longest_minutes"])})])
 		"holdings":
+			# A started unit adds its portions left (`ARC-375`), worded by the shared trade module.
+			var opened := MineWorldTrade.opened_of(observation)
 			return _list(payload.get("held"), func(h: Dictionary) -> String:
-				return Words.text("ui.row.holding", {"item": thing(_ref(h.get("item"))), "count": int(h.get("count", 0))}))
+				return MineWorldTrade.holding_words(thing(_ref(h.get("item"))), int(h.get("count", 0)),
+					opened.get(_ref(h.get("item")))))
 		# What I ask (S31-e): read by the shared trade module, formatted in the world's money. What I am
 		# worth is the `wealth` row above.
 		"asks":
@@ -302,13 +331,21 @@ func _rows(kind: String, payload: Variant, observation: MineWorldObservation) ->
 			if payload.get("shift") != null:
 				rows.append(Words.text("ui.row.on-shift"))
 			# The attributes this owner discloses within its own record, by the same sheet.
-			rows.append_array(MineWorldAttributes.sheet(MineWorldAttributes.merged([{"component_type": kind,
-				"payload": payload}])))
+			rows.append_array(_attribute_sheet(kind, payload))
 			return rows
 	return null
 
 
 ## Each entry of a listing through `row`, or null when the listing is not an array of objects.
+## The own sheet of the one attribute block `payload` carries (the `traits` payload, or an owner's
+## `attributes` member), in the player's language when the world offers it (S30-k §5.6), English
+## otherwise; re-read on every draw, so a language change shows at once.
+static func _attribute_sheet(kind: String, payload: Dictionary) -> PackedStringArray:
+	var records := [{"component_type": kind, "payload": payload}]
+	return MineWorldAttributes.sheet(MineWorldAttributes.merged(records),
+		MineWorldAttributes.reading(MineWorldText.language(), MineWorldAttributes.merged_words(records)))
+
+
 static func _list(listing: Variant, row: Callable) -> Variant:
 	if typeof(listing) != TYPE_ARRAY:
 		return null

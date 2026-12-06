@@ -333,10 +333,21 @@ def peak_rss_bytes() -> int:
 
         counters = Counters()
         counters.cb = ctypes.sizeof(Counters)
-        psapi = ctypes.WinDLL("psapi")
+        psapi = ctypes.WinDLL("psapi", use_last_error=True)
         kernel = ctypes.WinDLL("kernel32")
         kernel.GetCurrentProcess.restype = wintypes.HANDLE
-        psapi.GetProcessMemoryInfo(kernel.GetCurrentProcess(), ctypes.byref(counters), counters.cb)
+        # Without argtypes, ctypes converts the pseudo-handle (-1 as an unsigned 64-bit HANDLE) as a C int and
+        # raises "int too long to convert" (windows-2025, run 46386342390).
+        psapi.GetProcessMemoryInfo.argtypes = [
+            wintypes.HANDLE,
+            ctypes.POINTER(Counters),
+            wintypes.DWORD,
+        ]
+        psapi.GetProcessMemoryInfo.restype = wintypes.BOOL
+        if not psapi.GetProcessMemoryInfo(
+            kernel.GetCurrentProcess(), ctypes.byref(counters), counters.cb
+        ):
+            raise ctypes.WinError(ctypes.get_last_error())
         return int(counters.PeakWorkingSetSize)
     if sys.platform == "linux":
         # Not `ru_maxrss`: Linux carries the parent's high-water mark into a child across `exec`

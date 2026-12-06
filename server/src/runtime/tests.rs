@@ -551,3 +551,247 @@ fn a_persisted_session_is_a_function_of_its_journal_not_of_tick_timing() {
         let _ = std::fs::remove_dir_all(directory);
     }
 }
+
+/// Reopens the save in `directory` with an un-hosted roster, as a restarted `mineworld server` does; the
+/// error, if the save cannot be hosted.
+fn reopen(directory: &Path) -> Result<WorldRuntime, String> {
+    reopen_at(directory, World::new(), Instant::now())
+}
+
+/// [`reopen`] with the composed world (its systems) and the host's wall base given.
+fn reopen_at(directory: &Path, composed: World, base: Instant) -> Result<WorldRuntime, String> {
+    let backend =
+        SqliteBackend::open(directory, Durability::ProcessCrash).map_err(|e| e.to_string())?;
+    let (persisted, _) =
+        PersistentWorld::resume(Box::new(backend), composed).map_err(|e| e.to_string())?;
+    let hosted = HostedWorld::persisted(persisted, 64)
+        .map_err(|e| e.to_string())?
+        .seating(SeatRoster::new([key("paced"), key("reactive")]));
+    let config = HostConfig {
+        time_scale: TimeScaleChoice {
+            flag: Some(scale(12)),
+            pack: None,
+        },
+        ..HostConfig::default()
+    };
+    WorldRuntime::new_at(hosted, Arc::new(config), base).map_err(|e| format!("{e:?}"))
+}
+
+/// #602 (red-team #582 re-review N1, the F1 class in the host journal): the clock runs past the save's head
+/// through instants that fire nothing (no revision, `ARC-25`), the host pauses there, and the process is killed.
+/// The restart records `Started` at the durable instant it resumes at — earlier than the `Paused` record — and
+/// the save must still open afterwards, and `verify` must still pass.
+#[test]
+fn a_pause_past_the_head_then_a_kill_leaves_a_save_that_opens_twice() {
+    let directory = scratch("pause-past-head");
+    {
+        let mut idle = town(Some(&directory), false);
+        // Thirty wall seconds at 12×, nobody asking anything: six world minutes, no revision.
+        run(&mut idle, &steady(), &[(30_000, Event::Pause)], 30);
+        let paused = journal(&idle)
+            .last()
+            .map(|record| (record.change, record.at.seconds()))
+            .expect("a record");
+        assert_eq!(paused.0, PacingChange::Paused);
+        assert!(
+            paused.1 >= 300,
+            "paused past the head, which is still genesis: {paused:?}"
+        );
+        // Killed: no shutdown, no `Stopped` record, no checkpoint.
+        drop(idle);
+    }
+    let first = reopen(&directory).expect("the first restart hosts the save");
+    drop(first);
+    let second = reopen(&directory);
+    assert!(
+        second.is_ok(),
+        "the second restart must host the save: {:?}",
+        second.err()
+    );
+    drop(second);
+    let verified = mineworld_persistence::verify(
+        &SqliteBackend::open(&directory, Durability::ProcessCrash).expect("opens"),
+        World::new(),
+    );
+    assert!(verified.is_ok(), "{verified:?}");
+    let _ = std::fs::remove_dir_all(&directory);
+}
+
+/// #604 red-team note: the restart starts the clock at the latest host record's instant P, past the world's own
+/// instant; work the kernel had due in between had not fired yet. It is not skipped: the first sweep fires it,
+/// once, at its own instant.
+mod due_before_the_pause {
+    use mineworld_contracts::{
+        ActionIntent, Event, EventSchemaVersion, EventTypeId, Rejection, Visibility,
+    };
+    use mineworld_kernel::{
+        KernelError, System, SystemDeclaration, SystemIdentity, SystemVersion, WorldRead, WorldView,
+    };
+    use mineworld_persistence::PersistenceBackend;
+
+    use super::*;
+
+    /// A bell: `ring` defers a public `rang` [`RING_AFTER`] world seconds ahead — a kernel entry, owned by the
+    /// world's queue, that no controller has to be consulted for.
+    #[derive(Default)]
+    struct Bell;
+
+    impl SystemIdentity for Bell {
+        const ID: SystemId = SystemId::from_static("probe-bell");
+    }
+
+    #[derive(Serialize, Deserialize)]
+    struct Ring {}
+
+    impl Action for Ring {
+        const ACTION_TYPE: ActionTypeId = ActionTypeId::from_static("ring");
+        const OWNER: SystemId = Bell::ID;
+    }
+
+    #[derive(Serialize, Deserialize)]
+    struct Rang {}
+
+    impl Event for Rang {
+        const EVENT_TYPE: EventTypeId = EventTypeId::from_static("rang");
+        const OWNER: SystemId = Bell::ID;
+        const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(1);
+    }
+
+    const RING_AFTER: i64 = 200;
+
+    impl System for Bell {
+        const VERSION: SystemVersion = SystemVersion::new(1);
+
+        fn declaration(&self) -> SystemDeclaration {
+            SystemDeclaration::of::<Self>()
+                .providing::<Ring>()
+                .emitting::<Rang>()
+        }
+
+        fn validate(&self, _: &WorldRead<'_>, _: &ActionIntent) -> Result<(), Rejection> {
+            Ok(())
+        }
+
+        fn resolve(
+            &self,
+            world: &mut WorldView<'_, Self>,
+            _: &ActionIntent,
+        ) -> Result<Vec<Emission>, KernelError> {
+            world.defer(
+                WorldTime::from_seconds(world.at().seconds() + RING_AFTER),
+                Emission::new::<Rang>(b"{}".to_vec(), Visibility::Public),
+            )?;
+            Ok(Vec::new())
+        }
+    }
+
+    fn composed() -> World {
+        let mut world = World::new();
+        world.install(Bell).expect("the bell installs");
+        world
+    }
+
+    /// Every `rang` the save holds, by the instant it states.
+    fn rang(directory: &Path) -> Vec<i64> {
+        let backend = SqliteBackend::open(directory, Durability::ProcessCrash).expect("opens");
+        backend
+            .facts_after(None)
+            .expect("reads")
+            .map(|fact| serde_json::from_slice::<serde_json::Value>(&fact.expect("a fact").bytes))
+            .map(|fact| fact.expect("json"))
+            .filter(|fact| fact["event_type"] == "rang")
+            .map(|fact| fact["at"].as_i64().expect("an instant"))
+            .collect()
+    }
+
+    #[test]
+    fn work_due_between_the_head_and_a_pause_fires_once_at_its_own_instant_after_a_kill() {
+        let directory = scratch("due-before-pause");
+        let base = Instant::now();
+        {
+            let mut world = composed();
+            for seat in ["paced", "reactive"] {
+                world
+                    .create_entity(key(seat), EntityType::Person)
+                    .expect("a person");
+            }
+            let backend =
+                SqliteBackend::create(&directory, Durability::ProcessCrash).expect("a save");
+            let (persisted, _) = PersistentWorld::create(
+                Box::new(backend),
+                world,
+                Creation {
+                    instance: 0x5eed_0000_0000_0000_0000_0000_0000_0604,
+                    pack: "probe".to_owned(),
+                    at: WorldTime::EPOCH,
+                    facts: Vec::<Emission>::new(),
+                },
+            )
+            .expect("begun");
+            let hosted = HostedWorld::persisted(persisted, 64)
+                .expect("persisted")
+                .seating(SeatRoster::new([key("paced"), key("reactive")]));
+            let config = HostConfig {
+                time_scale: TimeScaleChoice {
+                    flag: Some(scale(12)),
+                    pack: None,
+                },
+                ..HostConfig::default()
+            };
+            let mut runtime = WorldRuntime::new_at(hosted, Arc::new(config), base).expect("starts");
+            let ringer = runtime
+                .world
+                .world()
+                .read()
+                .resolve_key(&key("paced"))
+                .expect("resolves");
+            let payload = serde_json::to_vec(&Ring {}).expect("encodes");
+            let request = ActionRequest::new(ringer, ActionRecord::<Vec<u8>>::new::<Ring>(payload));
+            // The head: the ring at the epoch, its `rang` due at 200 s.
+            runtime
+                .submit_at(ringer, request, WorldTime::EPOCH)
+                .expect("dispatched");
+            // A sweep at wall 10 s (world 120 s) — nothing due yet — then a pause at wall 20 s (world 240 s),
+            // past the bell, before any sweep reached it.
+            runtime.tick_at(base + Duration::from_secs(10));
+            assert_eq!(runtime.world.world().now().seconds(), 120);
+            let paused = runtime.control_at(
+                ControlCommand::Change(ClockChange {
+                    paused: Some(true),
+                    time_scale: None,
+                }),
+                base + Duration::from_secs(20),
+            );
+            assert!(matches!(paused, ControlAnswer::Clock(_)), "{paused:?}");
+            assert!(rang(&directory).is_empty(), "the bell has not rung");
+            // Killed: no shutdown, no checkpoint.
+            drop(runtime);
+        }
+        let restarted_at = Instant::now();
+        let mut restarted =
+            reopen_at(&directory, composed(), restarted_at).expect("the restart hosts the save");
+        assert_eq!(
+            restarted.clock.now_at(restarted_at).seconds(),
+            240,
+            "the clock starts at the pause, the latest host record"
+        );
+        restarted.tick_at(restarted_at);
+        assert_eq!(restarted.world.world().now().seconds(), 240);
+        drop(restarted);
+        assert_eq!(
+            rang(&directory),
+            [RING_AFTER],
+            "the bell rang once, at its own instant, on the first sweep"
+        );
+        let verified = mineworld_persistence::verify(
+            &SqliteBackend::open(&directory, Durability::ProcessCrash).expect("opens"),
+            composed(),
+        );
+        assert!(verified.is_ok(), "{verified:?}");
+        assert!(
+            reopen_at(&directory, composed(), Instant::now()).is_ok(),
+            "and the save opens again"
+        );
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+}

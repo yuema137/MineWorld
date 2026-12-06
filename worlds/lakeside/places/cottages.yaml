@@ -4,6 +4,9 @@
 # to the north (step-33 S33-b Q-S33b-2 (A)); the yard's gate onto the lane is on its south edge.
 # Millimetres from the gate's frame: x east, y north (docs/CORE_CONCEPTS.md §6.1).
 
+# What people call it (`naming`, `ARC-363`).
+name: Pump Yard Cottages
+
 tags:
   - cottages
   - residential

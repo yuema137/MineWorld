@@ -16,6 +16,7 @@ a component not disclosed to this observer, or a shape a newer pack writes. Noth
 | `subscriptions`  | notices        | the holder           | `MeLine.subscriptions`       |
 | `notice-board`   | notices        | the holder           | `View.notices`               |
 | `holdings`       | inventory      | the holder           | `MeLine.holdings`            |
+| `opened-units`   | inventory      | the holder           | `ItemCount.opened` in `MeLine.holdings` |
 | `employment`     | employment     | the employee         | `MeLine.job`                 |
 | `agenda`         | schedule       | the person           | `MeLine.agenda`, `MeLine.plans` |
 | `ways`           | movement       | the person           | `MeLine.plans.walk_minutes`  |
@@ -27,6 +28,8 @@ a component not disclosed to this observer, or a shape a newer pack writes. Noth
 | `weather-now`, `weather-today` | weather | anyone in the place | `View.weather`        |
 | `needs`          | needs          | the holder           | `MeLine.needs`               |
 | `asleep`         | sleep          | the sleeper sees `alarm`; anyone perceiving sees `since` | `MeLine.asleep`, `PersonLine.asleep` |
+| `posture-state`  | posture        | anyone perceiving the person | `MeLine.seated`, `PersonLine.seated` |
+| `sit-points`     | posture        | anyone in the place  | `Here.sit_points`; each `SeatedLine.words` |
 | `traits`         | attributes     | the holder: every non-hidden entry; anyone else: perceivable ones | `MeLine.attributes`, `PersonLine.description` |
 | an owner's `attributes` member | the owning pack | as `traits` | `MeLine.attributes`, `PersonLine.description` |
 
@@ -40,6 +43,9 @@ there. A loose object (bodies' `loose-objects` listing on my place) is not a kin
 called by the tags its listing entry carries ([`loose_tags`]), as a place is. An item neither lists has no name.
 The handle's `Lexicon` keeps every catalogue name and the newest `currency` it was disclosed (`lexicon.py`), so
 a name learned in one place still names the kind elsewhere, and every amount is formatted from the world.
+
+A sit point is named in one place only: the `sit` offer's own payload ([`sit_point_of`]), as a price is. Whether a sit
+point is free is never read or computed here; the `sit` offer for it carries the server's verdict (`I-S34-4`).
 
 A price is read from one place only: the `buy` offer's own payload ([`buy_price`], pr-s31g SD-S31g-3), the
 price the world settles at. The `shop` listing is not read for prices.
@@ -55,10 +61,12 @@ from mineworld_sdk.wire.contract import PerceivedEntity
 from mineworld_sdk.wire.ids import EntityId, JsonValue
 from pydantic import ValidationError
 
+from mineworld_agent import portions
 from mineworld_agent.food_energy import NEEDS_SCHEMAS, food_energy
 from mineworld_agent.lexicon import Currency, Lexicon
 from mineworld_agent.models import (
     NEED_LEVEL_MAX,
+    SIT_POINT_PATTERN,
     TOPIC_PATTERN,
     AcquaintanceLine,
     AgendaLine,
@@ -77,8 +85,11 @@ from mineworld_agent.models import (
     NoticeLine,
     NoticePriceLine,
     PlansLine,
+    Point,
     ProposalLine,
     ProposalsLine,
+    SeatedLine,
+    SitPointLine,
     WealthLine,
     WeatherLine,
     WorldText,
@@ -86,6 +97,9 @@ from mineworld_agent.models import (
 from mineworld_agent.refs import RefTable
 
 type Json = dict[str, JsonValue]
+
+SIT_POINT = re.compile(SIT_POINT_PATTERN)
+"""A sit point's or sit group's key: the models' own pattern (`SitPointName`)."""
 
 
 def payload(entity: PerceivedEntity | None, component: str) -> JsonValue:
@@ -445,10 +459,20 @@ def _counts(
 
 
 def holdings(refs: RefTable, me: PerceivedEntity | None, lexicon: Lexicon) -> list[ItemCount]:
+    """My holdings, each kind I have started eating carrying its `opened` line from `opened-units`
+    (ARC-375); a malformed `opened-units` adds nothing and never changes a count."""
     found = _obj(payload(me, "holdings"))
     if found is None:
         return []
-    return _counts(refs, _list(found.get("held")), "count", lexicon, valued=True)
+    counts = _counts(refs, _list(found.get("held")), "count", lexicon, valued=True)
+    started = portions.opened(_obj(payload(me, "opened-units")))
+    if not started:
+        return counts
+    by_ref = {refs.ref(item): line for item, line in started.items()}
+    return [
+        count.model_copy(update={"opened": by_ref[count.item]}) if count.item in by_ref else count
+        for count in counts
+    ]
 
 
 def job(refs: RefTable, me: PerceivedEntity | None, lexicon: Lexicon) -> JobLine | None:
@@ -586,7 +610,7 @@ def doing(entity: PerceivedEntity | None) -> DoingLine | None:
 def needs(me: PerceivedEntity | None) -> NeedsLine | None:
     """My needs, as the `needs` record names them: each key of its `words` map, with the pack's word and the
     level stored under that key. A need whose word or level does not read is skipped; nothing is compared.
-    The record's schema is read first (ARC-370): 1 and 2 are read, anything else is not; in the food-energy
+    The record's schema is read first (ARC-370, ARC-375): 1, 2 and 3 are read, anything else is not; in the food-energy
     model the reserve's kcal ride along as `food_energy`, as disclosed."""
     schema = next(
         (
@@ -614,6 +638,63 @@ def needs(me: PerceivedEntity | None) -> NeedsLine | None:
     return NeedsLine(needs=lines, food_energy=food_energy(found))
 
 
+SIT = "sit"
+
+
+def _sit_point(value: JsonValue) -> str | None:
+    """A sit point's key as posture writes it, or `None` for anything that is not one."""
+    return value if isinstance(value, str) and SIT_POINT.fullmatch(value) else None
+
+
+def sit_points(refs: RefTable, place: PerceivedEntity | None) -> list[SitPointLine]:
+    """My place's sit points (posture's `sit-points`, `[{ key, at: { x, y }, facing, group? }]`), in the order
+    disclosed, which is key order. An entry that does not read is skipped; nothing about who sits is shown."""
+    if place is None:
+        return []
+    lines: list[SitPointLine] = []
+    for entry in _list(payload(place, "sit-points")):
+        found = _obj(entry)
+        at = None if found is None else _obj(found.get("at"))
+        key = None if found is None else _sit_point(found.get("key"))
+        x, y = (None, None) if at is None else (_int(at.get("x")), _int(at.get("y")))
+        if found is None or key is None or x is None or y is None:
+            continue
+        group = _sit_point(found.get("group"))
+        lines.append(
+            SitPointLine(
+                point=key,
+                words=_sit_point_words(key, group),
+                position=Point(place=refs.ref(place.id), x_mm=x, y_mm=y),
+            )
+        )
+    return lines
+
+
+def _sit_point_words(key: str, group: str | None) -> WorldText:
+    """A sit point in words: its group with its hyphens as spaces (`window-stools` is "window stools"), else its key."""
+    return _label(key if group is None else group.replace("-", " "))
+
+
+def seated(entity: PerceivedEntity | None, words: dict[str, WorldText]) -> SeatedLine | None:
+    """The sit point `entity` sits on (posture's `posture-state`, `{ seated: { place, point, since } }`), named by
+    `words` (my place's sit points, by key) or else by its key; `None` when it stands or the record does not read."""
+    found = _obj(payload(entity, "posture-state"))
+    row = None if found is None else _obj(found.get("seated"))
+    point = None if row is None else _sit_point(row.get("point"))
+    since = None if row is None else _int(row.get("since"))
+    if point is None or since is None:
+        return None
+    return SeatedLine(point=point, words=words.get(point, _label(point)), since=since)
+
+
+def sit_point_of(action_type: str, value: JsonValue) -> str | None:
+    """The sit point of posture's `sit` payload (`{ point }`), read by name; `None` for anything else."""
+    found = _obj(value)
+    if action_type != SIT or found is None:
+        return None
+    return _sit_point(found.get("point"))
+
+
 def asleep(entity: PerceivedEntity | None) -> AsleepLine | None:
     """Whether `entity` sleeps, since when, and its alarm where the pack discloses one (to the sleeper only)."""
     found = _obj(payload(entity, "asleep"))
@@ -628,11 +709,17 @@ DESCRIPTION_BYTES = 160
 """Who I see of a person: the facet and the byte budget every surface shares (S30-f §5.4)."""
 
 
-def description(entity: PerceivedEntity | None) -> WorldText | None:
-    """How `entity` looks to me, composed from its own disclosed attributes; `None` when there is nothing."""
+def description(
+    entity: PerceivedEntity | None, locale: str = attributes.ENGLISH
+) -> WorldText | None:
+    """How `entity` looks to me, composed from its own disclosed attributes in `locale` where the world
+    offers it (S30-k); `None` when there is nothing."""
     if entity is None:
         return None
-    text = attributes.compose(attributes.blocks(entity), DESCRIPTION_FACET, DESCRIPTION_BYTES)
+    seen = attributes.read(entity)
+    text = attributes.compose(
+        seen.entries, DESCRIPTION_FACET, DESCRIPTION_BYTES, seen.reading(locale)
+    )
     return WorldText(text=text, kind="label") if text else None
 
 
@@ -658,21 +745,32 @@ def _value(value: attributes.AttributeValue) -> AttributeValueLine:
             return AttributeValueLine(instant=seconds)
 
 
-def my_attributes(me: PerceivedEntity | None) -> list[AttributeLine]:
-    """My own sheet, in rank order: every entry that shows a phrase or a value (`attributes.sheet`'s rule)."""
+def my_attributes(
+    me: PerceivedEntity | None, locale: str = attributes.ENGLISH
+) -> list[AttributeLine]:
+    """My own sheet, in rank order: every entry that shows a phrase or a value (`attributes.sheet`'s rule);
+    an entry the world renders in `locale` carries its label and text in it, any other its English ones
+    (S30-k §5.6)."""
     if me is None:
         return []
-    return [
-        AttributeLine(
-            attribute=_label(entry.attribute),
-            label=_label(entry.label),
-            kind=entry.kind,
-            value=None if entry.value is None else _value(entry.value),
-            text=_label(entry.text) if entry.text else None,
+    mine = attributes.read(me)
+    reading = mine.reading(locale)
+    lines: list[AttributeLine] = []
+    for entry in mine.entries:
+        if attributes.sheet_line(entry, reading) is None:
+            continue
+        localised = reading.label(entry)
+        text = reading.text(entry) if localised is not None else entry.text
+        lines.append(
+            AttributeLine(
+                attribute=_label(entry.attribute),
+                label=_label(localised if localised is not None else entry.label),
+                kind=entry.kind,
+                value=None if entry.value is None else _value(entry.value),
+                text=_label(text) if text else None,
+            )
         )
-        for entry in attributes.blocks(me)
-        if attributes.shown(entry) is not None
-    ]
+    return lines
 
 
 def named_entities(value: JsonValue) -> list[EntityId]:

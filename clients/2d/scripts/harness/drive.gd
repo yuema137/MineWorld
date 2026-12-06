@@ -225,6 +225,33 @@ func _run() -> void:
 	_finish()
 
 
+## Whether `start` and `other` are the world's only places as disclosed: each has exactly one passage, and it
+## leads to the other.
+func _two_places(start: String, other: String) -> bool:
+	var here: Array = app.town.passages.get(start, [])
+	var there: Array = app.town.passages.get(other, [])
+	return app.town.passages.size() == 2 and here.size() == 1 and there.size() == 1 \
+		and here[0]["to"] == other and there[0]["to"] == start
+
+
+## The end of the walk in a two-place world: one place change, every stride accepted, the body steady and
+## seated, with the same evidence line as the three-place walk.
+func _walk_ends_in(place: String) -> void:
+	var tags: Array = app.latest.entity(app.latest.place()).get("tags", [])
+	print("EVIDENCE ", JSON.stringify({"entered": {"place": place, "tags": tags}}))
+	var accepted := 0
+	for result in _results:
+		if result.has("accepted"):
+			accepted += 1
+	_check(accepted == _results.size() and accepted > 0, "every stride accepted", "%d of %d" % [accepted, _results.size()])
+	_check(_place_changes == 1, "place changed once (two places)", "%d changes" % _place_changes)
+	_check_facing_steady()
+	_check_gait()
+	print("EVIDENCE ", JSON.stringify({"walk": {"accepted": accepted, "results": _results.size(),
+		"place_changes": _place_changes, "observer": app.latest.observer()}}))
+	_check_seated()
+
+
 ## AC-W1's walk, with AC-W2 and AC-W12 checked on the way.
 ## Every waypoint is derived from the disclosed passages (12d moves the café's doorway, QD-11): out
 ## through the starting place's doorway and 1.5 m toward the middle of the street; to the nearest other
@@ -258,6 +285,12 @@ func _walk() -> void:
 			target = p["to"]
 			door = p["here"]
 	if target == "":
+		# A world of two places joined by one doorway (the guide's Corner Shop: home and shop) has no street
+		# beyond the first doorway: the walk out through it was the walk into the other place, so that is
+		# where it ends (ON-c1, guide 6.4). Any other street with no second doorway is still refused.
+		if _two_places(start, street):
+			_walk_ends_in(street)
+			return
 		_check(false, "walk", "the street discloses no other doorway")
 		return
 	if _capture != null:
@@ -539,8 +572,20 @@ func _report_shown() -> void:
 			affordances.append_array(_menu_report(observation, id))
 	print("SHOWN ", JSON.stringify({"place": here, "places": places,
 		"doorways": app.places.drawn_doorways(), "doorway_labels": app.places.door_labels(),
-		"people": people, "objects": objects, "affordances": affordances}))
+		"people": people, "objects": objects, "affordances": affordances,
+		"named": [_named_in("en"), _named_in("zh_Hans")]}))
 	report_identity()
+
+
+## My place's I-panel label and the door labels of its doorways in `locale`, the language restored after
+## (`ARC-363`, pr-pdn AC-PDN-5): the world's own forms are selected by the language, never translated.
+func _named_in(locale: String) -> Dictionary:
+	var start := MineWorldText.language()
+	MineWorldText.set_language(locale)
+	var out := {"language": locale, "here": app.readers.place(app.latest.place()),
+		"doorway_labels": app.places.door_labels()}
+	MineWorldText.set_language(start)
+	return out
 
 
 ## One subject's menu as `open` would build it: each offer with the server's verdict, in the server's

@@ -15,6 +15,8 @@
 //!                   only list of System Packs, expanded into the catalog the loader reads
 //! extension         installed!'s optional lines, one per catalog: a pack-owned trait, its register
 //!                   function, and the types other packs implement it with (ARC-62)
+//! advance           AdvanceStop: how a host learns when a single-player advance stops, from the
+//!                   state a pack owns, and its catalog (an extension line; ARC-374)
 //! interactions      a pack's section of the World's Interaction List: InteractionSection,
 //!                   parameters!, interactions!, and the lookups permits / parameters / consequence
 //!                   (ARC-63 … ARC-65)
@@ -35,6 +37,7 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+pub mod advance;
 mod installed;
 pub mod interactions;
 mod pack;
@@ -54,8 +57,8 @@ pub mod __private {
     pub use mineworld_authoring::{
         AuthoredConfiguration, AuthoredContent, AuthoredSection, DataDirectory, DataOrigin,
         DataRefusal, Decode, DecodeConfiguration, DecodeIn, ErasedSubject, OwnerContext, OwnsData,
-        PackConfiguration, ResolveRefusal, ResolvedSeeds, ShippedData, data_context,
-        decode_data_file, resolve_erased,
+        PackConfiguration, ProviderContexts, ResolveRefusal, ResolvedSeeds, ShippedData,
+        data_context, decode_data_file, resolve_erased,
     };
     pub use mineworld_contracts::{EventTypeId, SystemId};
     pub use mineworld_kernel::{KernelError, System, SystemIdentity, SystemVersion, World};
