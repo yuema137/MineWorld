@@ -15,6 +15,7 @@ use serde::de::{DeserializeOwned, DeserializeSeed, Error as _, MapAccess, SeqAcc
 use serde::{Deserialize, Deserializer, Serialize};
 
 use super::InteractionSection;
+use super::condition::Condition;
 use super::decl::{Audience, Effect, Role};
 use super::selector::{Selector, Selectors};
 
@@ -53,6 +54,10 @@ pub trait Fields:
     /// Sets every field `other` sets.
     fn overlay(&mut self, other: &Self);
 
+    /// Unsets every field `other` sets: what a later level's entry with the same selectors takes back
+    /// from an earlier conditional entry (`ARC-380`).
+    fn clear(&mut self, other: &Self);
+
     /// The first field both set, to different values.
     fn conflict(&self, other: &Self) -> Option<&'static str>;
 
@@ -72,6 +77,8 @@ impl Fields for () {
     }
 
     fn overlay(&mut self, _: &Self) {}
+
+    fn clear(&mut self, _: &Self) {}
 
     fn conflict(&self, _: &Self) -> Option<&'static str> {
         None
@@ -273,6 +280,14 @@ macro_rules! parameters {
                 )+
             }
 
+            fn clear(&mut self, other: &Self) {
+                $(
+                    if other.$field.is_some() {
+                        self.$field = ::core::option::Option::None;
+                    }
+                )+
+            }
+
             fn conflict(&self, other: &Self) -> ::core::option::Option<&'static str> {
                 $(
                     if let (::core::option::Option::Some(a), ::core::option::Option::Some(b)) =
@@ -325,12 +340,16 @@ pub struct RuleEntry {
     pub effect: Effect,
 }
 
-/// A parameter entry: its selectors, and the fields it sets.
+/// A parameter entry: its selectors, the condition it applies under, and the fields it sets.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(bound = "P: Fields")]
 pub struct ParamEntry<P> {
     /// One selector per role; all `*` is the section's base.
     pub selectors: Selectors,
+    /// `while:` — the condition the entry applies under, or none: it always applies (`ARC-380`).
+    /// Absent from the encoding when none, so a section without `while` encodes as before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub condition: Option<Condition>,
     /// The fields it sets.
     pub fields: P,
 }
@@ -749,6 +768,7 @@ fn rule<'de, S: InteractionSection, A: MapAccess<'de>>(
                 action = Some(declared);
             }
             "effect" => effect = Some(map.next_value::<Effect>()?),
+            "while" => return Err(A::Error::custom(WHILE_ON_PARAMETERS_ONLY)),
             other => match Role::named(other) {
                 Some(role) => {
                     let selector: Selector = map.next_value()?;
@@ -782,16 +802,22 @@ fn rule<'de, S: InteractionSection, A: MapAccess<'de>>(
     })
 }
 
+/// The refusal of `while` anywhere but a parameter entry of the world's section (`ARC-380`).
+const WHILE_ON_PARAMETERS_ONLY: &str = "'while' is a key of parameter entries only: a rule, a consequence or a region carries no condition";
+
 fn param<'de, S: InteractionSection, A: MapAccess<'de>>(
     mut map: A,
     in_region: bool,
 ) -> Result<ParamEntry<Partial<S>>, A::Error> {
     let mut fields = Partial::<S>::default();
     let mut selectors = Selectors::any();
+    let mut condition = None;
     let mut named: Vec<Role> = Vec::new();
     let what = format!("the parameters of '{}'", S::ID.as_str());
     while let Some(key) = map.next_key::<String>()? {
-        if let Some(role) = Role::named(&key) {
+        if key == "while" {
+            condition = Some(condition_of::<S, A>(&mut map, in_region)?);
+        } else if let Some(role) = Role::named(&key) {
             let selector = role_selector(&mut map, role, S::PARAMETER_ROLES, &what)?;
             selectors = selectors.with(role, selector);
             named.push(role);
@@ -804,7 +830,29 @@ fn param<'de, S: InteractionSection, A: MapAccess<'de>>(
         }
     }
     field_roles::<S>(&fields.set_names(), &named, in_region).map_err(A::Error::custom)?;
-    Ok(ParamEntry { selectors, fields })
+    Ok(ParamEntry {
+        selectors,
+        condition,
+        fields,
+    })
+}
+
+/// A parameter entry's `while` value: refused in a region, and in the section of a pack that does not
+/// answer conditions ([`InteractionSection::CONDITIONS`]), while the decoder stands at it (`ARC-380`).
+fn condition_of<'de, S: InteractionSection, A: MapAccess<'de>>(
+    map: &mut A,
+    in_region: bool,
+) -> Result<Condition, A::Error> {
+    if in_region {
+        return Err(A::Error::custom(WHILE_ON_PARAMETERS_ONLY));
+    }
+    if !S::CONDITIONS {
+        return Err(A::Error::custom(format!(
+            "'while' is not a key of the parameters of '{}': it answers no condition",
+            S::ID.as_str()
+        )));
+    }
+    map.next_value()
 }
 
 /// Whether a parameter entry that sets `set` and names the roles `named` — in a region when
@@ -874,6 +922,7 @@ fn cons<'de, S: InteractionSection, A: MapAccess<'de>>(
             }
             "audience" => audience = Some(map.next_value::<Audience>()?),
             "biography" => biography = Some(map.next_value::<OnOff>()?.0),
+            "while" => return Err(A::Error::custom(WHILE_ON_PARAMETERS_ONLY)),
             other => match Role::named(other) {
                 Some(role) => {
                     let selector: Selector = map.next_value()?;

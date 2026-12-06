@@ -169,6 +169,7 @@ fn entry(draw: &mut SplitMix64) -> Drawn {
         }),
         1 => Drawn::Param(ParamEntry {
             selectors,
+            condition: None,
             fields: SyntheticPartial {
                 first: value(draw),
                 second: value(draw),
