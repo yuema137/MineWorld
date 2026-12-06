@@ -548,7 +548,9 @@ change together).
   test_supervised, test_milestone_d_replay, test_reference, test_structural_isolation: 288 passed, 1 skipped
   (pre-existing skip), unchanged. `test_controller_server.py` and `test_controller_resilience.py` need the built
   `mineworld` binary and were not run locally: INCONCLUSIVE locally, CI on the exact head decides. ruff check,
-  ruff format --check and strict pyright on every touched file: clean.
+  ruff format --check and strict pyright on every touched file: clean. Goldens and adjacent suites
+  (test_home_golden, test_retention_policies, test_retention_size, test_leave_early): 51 passed; test_ac10's
+  8 tests errored with `FileNotFoundError` for the unbuilt `mineworld` binary (INCONCLUSIVE locally, CI decides).
 - [x] Planted mutations (each applied alone, the two test files run, the source restored by the script):
   M1 world day computed from the wall clock — CAUGHT (7 failed); M2 the retention host builds the pass's gateway
   without the world instant — CAUGHT (1 failed); M3 the summary gateway drops the instant — CAUGHT (2 failed);
