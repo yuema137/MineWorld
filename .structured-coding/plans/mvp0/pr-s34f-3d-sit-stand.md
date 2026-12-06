@@ -3118,6 +3118,74 @@ at its cause.** Owner: Claude (Opus 5.5), resuming on `f8d76047`. Logs and scrip
     it already imports, follow-up). `HumanSeat` reads `Human`'s private fields (`_inst`, `_tree`, `_ground`, `_feet`,
     `_posture`): **new** debt of this PR (the extraction moved code, not the boundary; S34-f's own split), recorded
     for a follow-up that gives `Human` a seat-facing interface.
+- **Red team final review on `e82596c3`: FAIL until R1, R2 (coordinator ruling: one push, with the merge of main and
+  the seat gate failing closed on unbuilt bodies).** The frozen-standing defect was in the game: from `3599f0dd7`
+  (2026-11-29) to `e82596c3` the body's state machine left `Start` only on a travel, so every person built by
+  `NPC.make_body` and never seated stood in its rest pose, standing or walking (0.04 deg from rest).
+  - **Which earlier PASS claims were weakened (taken with frozen non-sitting bodies), and which stand:**
+    - Weakened: item 4's matrix (every run before `e82596c3`: the walk-in to the point and the cross-fade into
+      `SitDown` started from a frozen pose); `leave_rising_check`'s walk to the door (the walk was a frozen glide);
+      the walk part of AC-34f-1 (`client_3d_sit_observer`: the sitter's walk to the seat); the standing half of
+      `fps-invariance` (it compared rest poses: only its heading drift was checked); the stills and clips of this
+      branch since 2026-11-29 that show bystanders or walk-ins. All re-taken on the final head below.
+    - Stand: the 22-body sit gate (every body is seated by `sit_on` / `premeasure`, which travel the machine; on the
+      final head every recorded extreme changed by at most 0.3 mm, no cut or set changed), items 1-3 and 5 (seated
+      bodies), the sitting clips' joint, clavicle and G-13 rows, and the seated half of `fps-invariance`.
+  - [x] **R1: `scripts/checks/stand_animates_check.gd`** (`client_sit_checks.rs`
+    `a_standing_and_a_walking_person_animate`): the reference body and a cast body (the first buildable look), at
+    gait 0 and at `Player.WALK_SPEED`, built by `NPC.make_body`, must be in `move` and drawn at least 1 deg from their
+    rest after 10 frames, the pose read between updates (what the animation wrote). The line: frozen bodies read
+    0.04 deg, moving ones 79.8-86.8 deg (the red team's probe and this check agree); 1 deg is 25 times the one and an
+    eightieth of the other. **PASS** on the fix (reference 79.77 / 86.82 deg, alba-ferreira 79.80 / 86.82 deg, all in
+    `move`); **FAIL** on `a2ef2430`'s `human.gd` ("Start never advances": every case in `Start`, 0.04 deg).
+    `fps-invariance` is no longer vacuous: each standing row carries the machine's state and the animation pose's
+    distance from rest, and fails unless `move` and at least 1 deg (`STAND_OFF_REST_DEG`); **PASS** on the fix,
+    **FAIL** on `a2ef2430`'s `human.gd` (24 findings, "not in its standing loop ... 0.040").
+  - [x] **The seat gate fails closed on bodies it could not build** (the CI lane's A/B on `e82596c3`: with the cast's
+    files as LFS pointers, Social Café @60 seated 2 of 22 bodies and printed "all seat checks pass"):
+    `SliceProbeSeat.requested_bodies` lists every requested character, and one with no buildable body FAILS by name
+    with why (missing files, an LFS pointer) and how to fetch; a subset is only the explicit `--slice-seat-bodies=`
+    (a name the pack lacks fails too); the run prints how many bodies were requested and how many were not built.
+    `--sit-points` and `--seat` share the probe. `scripts/checks/seat_bodies_check.gd` (`client_sit_checks.rs`
+    `the_seat_gate_fails_a_body_it_could_not_build`) builds one cast body whose glTF is an LFS pointer: **PASS** (the
+    body missing, the pointer named); with the old silent skip planted it **FAILS** (4); end to end, `--sit-points`
+    asking for `alba-ferreira,no-such-body` gives "1 SEAT CHECKS FAILED". **Every #608 matrix result must state
+    "0 bodies not built"** (the run's `bodies N requested, 0 not built` line); the final matrix below does.
+  - [x] **Main merged twice** (`4246a6df`, then `e840a4fa` with #717): main's neck gate took CC-13 and PIPELINE
+    §15.3, so the sitting gate is **CC-14**, PIPELINE **§15.4** (check_cast keeps both; the self-test counts 62 cases);
+    `pose_sheet.py` keeps main's `hand_pose.gd` beside #608's staged files. The matrix and every check below ran on the
+    merged head (`11731c55` plus the fixture re-pin below; `s14/r2last/`).
+  - [x] **R2: the re-runs on the merged head, standing bodies moving.** Item 4, hosted runs one at a time, cover
+    groups; every run printed **"23 requested, 0 not built"**:
+
+    | world | @60 | @240 |
+    | --- | --- | --- |
+    | Social Café | PASS (345 rows; 44 body runs; 15 cut; 0 not built) | PASS (345; 44; 15; 0) |
+    | Market Town | PASS (345; 44; 15; 0) | PASS (345; 44; 15; 0) |
+    | Lakeside | PASS (667; 138; 23; 0) | PASS (667; 138; 23; 0) |
+    | variant seed 1 | PASS (345; 44; 15; 0) | PASS (345; 44; 15; 0) |
+    | variant seed 2 | PASS (345; 44; 15; 0) | PASS (345; 44; 15; 0) |
+
+    0 FAIL in all ten; no clip failed with animated walk-ins. Also on this head: `stand_animates_check` PASS;
+    `fps-invariance` PASS (FAIL on `a2ef2430`'s `human.gd`); the 22-body sit gate PASS 19 / 25 / 0, 0 cut/set changes,
+    largest recorded-extreme change 0.3 mm; **AC-34f-1** (`cargo test -p mineworld-cli --test client_3d_sit_observer --
+    --ignored --test-threads=1`) **PASS (2)**, the sitter's walk to the seat with moving bodies (a first parallel run
+    failed on the harness, two tests sharing one scratch, "already in use by another test in this process"; one thread
+    is how the suite runs); `client_sit_checks` (same flags) **PASS (7)**, `stand_animates_check`, `seat_bodies_check`
+    and `leave_rising_check` among them; `cast.py ground --only vera-lindgren bob-achterberg` passes #717's positive
+    check and reproduces the recorded blocks but for main's new `neck.stand_change_mm` field (which the records do not
+    carry yet, as on main). **#717 note (not #608):** its positive check refuses hugo-marchetti, "the Stand loop did not
+    move", because his rest, stand lowest and stand highest read 0.0 mm; his recorded block on main reads the same, so
+    main refuses him too: a false positive in #717's check.
+  - [x] **The S34-B seat fixture re-pinned** (`tools/cli/tests/fixtures/seat-surfaces.json`, `station/pieces.gd`'s
+    SHA-256): `sit_pose_check` failed "measurement source unchanged: clients/3d-spike/scripts/station/pieces.gd" since
+    `bd989553` (the bench's seat front from the measured shins). The seat surfaces do not move: the bench row draws its
+    full seat whenever the zones' front is at least half the seat depth, and the one measured seat height reads 0.2429 m
+    against 0.21 m (`front_check.py`); the slats and seat heights are unchanged, as at the last re-pin (`0bbd1ed4`).
+  - [x] **Stills retaken** on this head (shadowed, normal render cost; standing bodies moving):
+    `mineworld-worktrees/_evidence/s34f-retake-20261206/` — `{vera-lindgren,elin-berg,greta-novak,hana-sato}-street-bench-north-2{,-side}.png`
+    (Social Café's street-bench-north.2 review camera) and `lakeside-square-wide.png`, `lakeside-tree-bench-east-2.png`
+    (Lakeside's square from tree-bench-east.2, the bystanders on the pier standing in their loop).
 - Superseded: "Ready for item 4, alone" below; item 4 no longer needs the machine alone.
 - **Ready for item 4**, alone (decision (d)): `_scratch/s34f/s14/run_item4.sh` (`CAST_PRIORITY=1`; the three worlds with
   `--slice-seat-clips=groups`, then the variant seeds 1 and 2). No item-4 run in this session. No server, contract,
