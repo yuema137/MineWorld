@@ -191,45 +191,79 @@ def test_the_controller_schema_closes_the_act_set_and_try_is_refused_without_it(
 
 
 class SlowRepeat:
-    """Refuses the schema at once, then holds the repeat far past any bound."""
+    """A loopback server on real sockets (so the HTTP transport traces when a request's body is written): it
+    refuses the schema at once, then reads the repeat whole and holds it far past any bound."""
 
     def __init__(self) -> None:
         self.seen = 0
+        self.port = 0
+        self._held: list[asyncio.StreamWriter] = []
+        self._server: asyncio.Server | None = None
 
-    async def __call__(self, sent: httpx2.Request) -> httpx2.Response:
-        self.seen += 1
-        if self.seen == 1:
-            return httpx2.Response(OLLAMA_REFUSAL[0], content=OLLAMA_REFUSAL[1])
-        await asyncio.sleep(60)
-        return httpx2.Response(200, content=json.dumps(ANSWER).encode())
+    async def start(self) -> None:
+        self._server = await asyncio.start_server(self._serve, "127.0.0.1", 0)
+        self.port = self._server.sockets[0].getsockname()[1]
+
+    async def _serve(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        while True:
+            try:
+                head = await reader.readuntil(b"\r\n\r\n")
+            except (asyncio.IncompleteReadError, ConnectionError):
+                return
+            length = next(
+                int(line.split(b":")[1])
+                for line in head.split(b"\r\n")
+                if line.lower().startswith(b"content-length:")
+            )
+            await reader.readexactly(length)
+            self.seen += 1
+            if self.seen > 1:
+                self._held.append(writer)
+                await asyncio.sleep(60)
+                return
+            status, body = OLLAMA_REFUSAL
+            writer.write(
+                f"HTTP/1.1 {status} Not Implemented\r\nContent-Type: application/json\r\n"
+                f"Content-Length: {len(body)}\r\n\r\n".encode()
+                + body
+            )
+            await writer.drain()
+
+    async def stop(self) -> None:
+        for writer in self._held:
+            writer.close()
+        if self._server is not None:
+            self._server.close()
 
 
 def _slow_backend(server: SlowRepeat) -> OpenAICompatibleBackend:
     config = BackendConfig.model_validate(
         {
             "kind": "openai-compatible",
-            "base_url": "http://127.0.0.1:9/v1",
+            "base_url": f"http://127.0.0.1:{server.port}/v1",
             "model": "test-model",
             "structured_output": "json_schema",
         }
     )
-    return OpenAICompatibleBackend(config, None, transport=httpx2.MockTransport(server))
+    return OpenAICompatibleBackend(config, None)
 
 
 def test_a_repeat_cut_by_the_bound_is_charged_as_two() -> None:
     """Red team 565-g6 §2b: two requests were sent, so two are charged, even though the call ended in a timeout."""
     server = SlowRepeat()
-    backend = _slow_backend(server)
     ledger = MemoryLedger()
-    gateway = ModelGateway(backend, Budget.of(BudgetPolicy(), ledger, Clock()))
 
     async def session() -> Completed | Failed:
+        await server.start()
+        backend = _slow_backend(server)
+        gateway = ModelGateway(backend, Budget.of(BudgetPolicy(), ledger, Clock()))
         try:
-            outcome = await gateway.complete(SEAT, golden_request(), timeout_s=0.5)
+            outcome = await gateway.complete(SEAT, golden_request(), timeout_s=1.0)
             assert isinstance(outcome, Completed | Failed)
             return outcome
         finally:
             await backend.aclose()
+            await server.stop()
 
     outcome = run(session())
     assert isinstance(outcome, Failed) and outcome.failure.reason == "timeout"
@@ -239,11 +273,12 @@ def test_a_repeat_cut_by_the_bound_is_charged_as_two() -> None:
 
 def test_a_repeat_cut_by_a_stop_is_charged_as_two() -> None:
     server = SlowRepeat()
-    backend = _slow_backend(server)
     ledger = MemoryLedger()
-    gateway = ModelGateway(backend, Budget.of(BudgetPolicy(), ledger, Clock()))
 
     async def session() -> None:
+        await server.start()
+        backend = _slow_backend(server)
+        gateway = ModelGateway(backend, Budget.of(BudgetPolicy(), ledger, Clock()))
         call = asyncio.ensure_future(gateway.complete(SEAT, golden_request()))
         while server.seen < 2:
             await asyncio.sleep(0.01)
@@ -253,6 +288,7 @@ def test_a_repeat_cut_by_a_stop_is_charged_as_two() -> None:
         except asyncio.CancelledError:
             pass
         await backend.aclose()
+        await server.stop()
 
     run(session())
     assert ledger.window(SEAT, Clock().now() + 1, 3600).calls == 2
@@ -314,3 +350,55 @@ def test_a_consult_cancelled_before_its_request_left_is_not_charged_one_in_fligh
     Ollama logged both, answered 500 when the client closed)."""
     assert _cancelled(after_send=False) == 0
     assert _cancelled(after_send=True) == 1
+
+
+class GatedTransport(httpx2.AsyncBaseTransport):
+    """A transport that, like httpcore, traces `send_request_body.complete` once a request's body is written; here
+    the write waits for `opened`, so a test can cut a call before or after its request left."""
+
+    def __init__(self) -> None:
+        self.opened = asyncio.Event()
+        self.written = asyncio.Event()
+
+    async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+        await self.opened.wait()
+        trace = request.extensions.get("trace")
+        if trace is not None:
+            await trace("http11.send_request_body.complete", {})
+        self.written.set()
+        await asyncio.sleep(60)
+        return httpx2.Response(200, content=json.dumps(ANSWER).encode())
+
+
+def _cut_through_the_adapter(after_written: bool) -> int:
+    transport = GatedTransport()
+    config = BackendConfig.model_validate(
+        {"kind": "openai-compatible", "base_url": "http://127.0.0.1:9/v1", "model": "test-model"}
+    )
+    backend = OpenAICompatibleBackend(config, None, transport=transport)
+    ledger = MemoryLedger()
+    gateway = ModelGateway(backend, Budget.of(BudgetPolicy(), ledger, Clock()))
+
+    async def session() -> None:
+        call = asyncio.ensure_future(gateway.complete(SEAT, golden_request()))
+        await asyncio.sleep(0.05)
+        if after_written:
+            transport.opened.set()
+            await transport.written.wait()
+        call.cancel()
+        try:
+            await call
+        except asyncio.CancelledError:
+            pass
+        await backend.aclose()
+
+    run(session())
+    return ledger.window(SEAT, Clock().now() + 1, 3600).calls
+
+
+def test_the_adapter_counts_a_request_once_its_body_is_written() -> None:
+    """#565 CI: a consult preempted while its request was still being handed to the connection was charged though
+    the model never saw it (2 charged, 1 request). The HTTP adapter now counts a request on the transport's
+    `send_request_body.complete` trace, so a call cut before that costs nothing and one cut after costs one."""
+    assert _cut_through_the_adapter(after_written=False) == 0
+    assert _cut_through_the_adapter(after_written=True) == 1

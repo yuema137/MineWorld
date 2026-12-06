@@ -2105,3 +2105,44 @@ covered by `test_controller_seat.py::test_the_logged_decision_carries_the_seats_
 to a world with a non-default instance whose logged decision must carry that instance. The planted mutation (drop
 `world_instance=seat.instance` from `_account`) is **killed** (`mutation_seat_instance.log`). Seat suite 29 passed;
 ruff, strict pyright clean.
+
+### 11.26 CI on `becfdc06` red after the main merge: causes and fixes (2026-12-05)
+
+`origin/main` was merged again (`bf5e5f47`, with #657's quit-drain fix). Every failure reported in `gh pr checks 565`
+was one of the following.
+
+1. **`reference.rs` `the_checked_in_reference_is_what_this_build_generates`** (all platforms).
+   - *Cause:* `docs/reference/` holds only generated pages, and `mineworld reference --check` refuses a file there that
+     no generator wrote. The hand-written `docs/reference/cognition-supervised.md` (this PR, C3) is one.
+   - *Fix:* the spec moved to **`docs/cognition-supervised.md`**, with every link rewritten: `MODULE_SPEC.md`,
+     `ARC-372`, `LAUNCHER.md`, the cognition package's docstrings, `tools/launch`, and the generated
+     `cognition-toml.md` with its generator `tools/reference.py`.
+   - `mineworld reference --check` passes; the reference tests 9/9 and `test_reference.py` 9/9.
+2. **`launcher` `cognition_failures_leave_the_world_playing`** (macOS, Linux, Windows).
+   - *Cause:* main's #661 gave Market Town its own decision list (all `rule`, the wake spread), so the server's
+     `; decisions` clause appears with or without a profile. The test's "no `; decisions` at all" stood for "the
+     profile's list is not in effect".
+   - *Fix:* `profile_decisions_in_effect` checks what the test means: no seat counted under `lm` and no `; alice:`
+     assignment. The positive test now asserts it holds when the profile is on, so the helper is not vacuous.
+   - The **Windows-only** `cognition_child_is_started_with_its_own_environment_and_stopped_before_the_server` built
+     the expected path as `join("operator/cognition.toml")` (mixed separators). Now `join("operator").join(...)`.
+   - Launcher suite 10/10 locally.
+3. **`test_supervised_process` "one request was sent, and nothing after the stop"** (Linux, `(2, 2)`).
+   - *Cause, established by recording what the held model heard:* the visitor's walk into reach is a real arrival,
+     and its greeting consult races the visitor's words, which preempt it. If the greeting's request was already
+     written, the model saw two requests (CI). If not, one (locally). In the second case the gateway still charged 2,
+     because the HTTP adapter counted a request when it handed it to the client, not when it was written: an
+     unsent request was charged.
+   - *Fixes, both at the root:*
+     - The adapter counts a request on httpcore's `send_request_body.complete` trace event, or once answered for a
+       transport that emits no trace. `requests_sent` is now "requests sent", so §11.17 (3) holds exactly.
+     - The test asserts what is true of a living town: the requests are the visitor's plus at most one per preempted
+       consult; the visitor's request is the one held at the stop; nothing is sent after the stop; and **each request
+       sent is charged exactly once** (`charged == asked`, tighter than before).
+   - New `test_the_adapter_counts_a_request_once_its_body_is_written` (a gated transport cut before and after the
+     write: 0 and 1). Its planted mutation, counting before the hand-off, is **killed** (`mutation_sent.log`). The
+     cut-repeat tests moved to a real loopback server, so the trace fires.
+   - The supervised test passed **10/10** after the fix; before it, 3 of 6 runs failed.
+4. **Windows `check_scratch` leftovers** (`mineworld-n2c3-*`): the nightlife N2 tests from main, not this PR.
+   **`farfield`** (timed out at 1 h 30 m): the 3D slice hang that #657, now merged in, removes. Neither touches this
+   PR's code.

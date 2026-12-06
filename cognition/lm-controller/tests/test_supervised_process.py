@@ -69,10 +69,9 @@ consult_deadline_s = 20
 
 
 def _preempted_consults(store: Path) -> int:
-    """`preempted_consults` from Alice's counters line in her decision log. Under load a resident's newer line can
-    preempt the held consult: the next consult takes the in-flight slot (the call counts as started) and the stop
-    cancels it before its request leaves, so it is charged without reaching the model, the safe direction (seen
-    as 2 charged against 1 request; red team 565-aprime §3, diagnosed 2026-11-29)."""
+    """`preempted_consults` from Alice's counters line in her decision log: consults abandoned for a person's newer
+    words. Here, the greeting consult the visitor's arrival raises, when it reached the model before the visitor
+    spoke (seen in CI as 2 requests, 2026-12-01; earlier as 2 charged against 1 before §11.17 (3))."""
     total = 0
     for log in store.rglob("alice.decisions.jsonl"):
         for line in log.read_text(encoding="utf-8").splitlines():
@@ -87,6 +86,8 @@ class _HeldModel:
 
     def __init__(self) -> None:
         self.asked = 0
+        self.heard: list[str] = []
+        """What each request's last message reported as just happened, in arrival order."""
         self.release = threading.Event()
         owner = self
 
@@ -95,7 +96,9 @@ class _HeldModel:
                 self._send({"object": "list", "data": [{"id": MODEL, "object": "model"}]})
 
             def do_POST(self) -> None:
-                self.rfile.read(int(self.headers.get("Content-Length", "0")))
+                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
+                text = str(body["messages"][-1]["content"])
+                owner.heard.append(text.split("WHAT JUST HAPPENED", 1)[-1].strip())
                 owner.asked += 1
                 owner.release.wait(120)
                 self._send({"choices": []})
@@ -208,7 +211,10 @@ def test_closing_stdin_stops_a_supervised_process_mid_request_and_the_town_keeps
                 alice = _alice_id((await visitor.changed()).observation)
                 await _talk_available(visitor, alice)
                 await _say(visitor, alice, "Good morning, is the oven on?")
-                await _wait_for(lambda: model.asked == 1, "Alice's request reached the model")
+                await _wait_for(
+                    lambda: any("is the oven on?" in heard for heard in model.heard),
+                    "Alice's request on the visitor's words reached the model",
+                )
                 held_at = len(_requests_by(server.save))
                 await asyncio.sleep(6)  # the model is still thinking: the town is not
                 return held_at, model.asked
@@ -228,7 +234,7 @@ def test_closing_stdin_stops_a_supervised_process_mid_request_and_the_town_keeps
             rest
         )
         assert code == 0 and took <= STOP_BOUND_S, (code, took)
-        assert (asked, model.asked) == (1, 1), "one request was sent, and nothing after the stop"
+        assert model.asked == asked, "nothing was sent after the stop"
 
         async def join_after() -> str:
             fresh = await ResumingSeat.open(
@@ -250,14 +256,23 @@ def test_closing_stdin_stops_a_supervised_process_mid_request_and_the_town_keeps
             charged = ledger.execute(
                 "SELECT COALESCE(SUM(calls), 0) FROM budget_ledger"
             ).fetchone()[0]
+        # The visitor's walk into reach is a real arrival, and its greeting consult races the visitor's words:
+        # the words preempt it either before its request is sent (one request; seen locally) or after (two; seen
+        # in CI). So the requests are the visitor's plus at most one per preempted consult, the visitor's is the
+        # one held at the stop, and each request sent is charged once, the last cancelled in flight by the stop
+        # (ARC-57 note of 2026-11-27; §11.17 (3): only requests sent are charged).
         preempted = _preempted_consults(store)
-        assert asked <= charged <= asked + preempted, (
-            "the cancelled in-flight call is charged once (ARC-57 note of 2026-11-27); a consult a newer line"
-            " preempted may add one started call that never reached the model (red team 565-aprime §3)",
-            charged,
+        assert 1 <= asked <= 1 + preempted, (
+            "the visitor's request, and one at most per preempted consult",
             asked,
             preempted,
+            model.heard,
         )
+        assert "is the oven on?" in model.heard[-1], (
+            "the request held at the stop is the visitor's",
+            model.heard,
+        )
+        assert charged == asked, ("each request sent is charged once", charged, asked)
 
         stderr = process.stderr.read() if process.stderr is not None else ""
         assert INVITE not in stderr
