@@ -1,9 +1,9 @@
 # Overall — Dual platform: one shared skeleton, two product stacks
 
 **Effort ID:** `dual-platform`
-**Lifecycle:** `DRAFT — AWAITING OPERATOR AGREEMENT`, except **DP-1 and DP-2, approved for before the
-MVP trial (operator, 2026-12-06; §0.1)**. Otherwise overall planning only; it authorizes no other step, PR
-or code.
+**Lifecycle:** `AGREED OVERALL PLAN` (operator, 2026-12-06: Q-DP-7, then "都同意" for Q-DP-1 … Q-DP-6;
+§0.1). DP-1 is delivered; DP-2 runs in the CI lane before the MVP trial. Each later step still needs its own
+PR design, and code changes need their own freeze.
 **Audit base:** `origin/main @ 963f0ae5` (2026-12-05). Every number below was measured there with
 `git ls-files`, `wc -l`, `stat`, `cargo metadata`/`cargo tree` and `scripts/ci_impact.py`; nothing was built.
 **Author:** delegated Claude subagent for the primary coordinator, worktree
@@ -42,6 +42,7 @@ or code.
 | Date | Ruling (relayed by the primary coordinator) | Effect |
 | --- | --- | --- |
 | 2026-12-06 | **Q-DP-7 = yes**: do DP-1 and DP-2 before the MVP trial. Q-DP-1 … Q-DP-6 stay open until after the trial. | DP-1 is delivered in this PR (#671): `docs/decisions/ARC-378.md`, the `ARCHITECTURE.md` §14 note, `docs/HEADLESS_INSTALL.md` and the README sections (§8). DP-2 goes to the CI lane as its own PR. |
+| 2026-12-06 | "都同意" ("agree to all"): **Q-DP-1 … Q-DP-6 answered as recommended.** Q-DP-1: one repository. Q-DP-2: add `tools/art/` to RL1b's map; `tools/launch` stays unless free. Q-DP-3: a kernel or System change may skip the Godot client tests only **after** DP-5(b)'s coverage audit; today's rule stays until then. Q-DP-4: ship a headless release archive as a GitHub release asset; each release action still needs the operator at release time. Q-DP-5: one binary, no feature flag. Q-DP-6: Lakeside is a game-stack world and Market Town is the simulation stack's reference world. | The plan becomes the **AGREED OVERALL PLAN**. Each step still needs its own PR design, and its own freeze where code changes; DP-3, DP-4 and DP-5 keep the timing in §5. The §7 recommendations are now rulings. |
 
 ## 1. Operator direction (2026-12-05, translated) and scope
 
@@ -243,7 +244,7 @@ functional-only).
 - No change to MVP-0A/0B acceptance; no change to the experiment/export scope owned by #667.
 - No removal or demotion of either reference client.
 
-## 7. Open questions for the operator (each with a recommendation)
+## 7. Questions for the operator (all ruled 2026-12-06 as recommended; §0.1)
 
 | # | Question | Recommendation |
 | --- | --- | --- |
