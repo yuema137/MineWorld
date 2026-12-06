@@ -63,6 +63,7 @@ mineworld_sdk::installed! {
     Calendar => mineworld_calendar::CalendarSystem,
     Weather => mineworld_weather::WeatherSystem,
     Happenings => mineworld_happenings::HappeningsSystem,
+    Governance => mineworld_governance::GovernanceSystem,
     Fishing => acme_fishing::FishingSystem,
     Appearance => mineworld_appearance::AppearanceSystem,
     Attributes => mineworld_attributes::AttributesSystem,

@@ -1,0 +1,33 @@
+[package]
+name = "mineworld-governance"
+description = "MineWorld's governance System Pack: Provisions a world declares, and ballots that enact or repeal them — scheduled by the author or proposed by a Person, voted by an electorate, aggregated by quorum and a per-mille threshold. Every vote, closing and enactment is a fact; the pack never changes another System's state."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+# The configuration seam (ARC-61): `PackConfiguration`, decoded and seeded by the loader.
+mineworld-authoring = { workspace = true }
+mineworld-contracts = { workspace = true }
+mineworld-kernel = { workspace = true }
+# The perception trait and `Offer` only: governance depends on no system (ARC-380).
+mineworld-presence = { workspace = true }
+# What the build needs to know about this pack, said by the pack (DECISIONS.md ARC-33); and the
+# condition grammar a provision id shares with `while:` (ARC-380).
+mineworld-sdk = { workspace = true }
+# TimeOfDay only, for a scheduled ballot's `at`: the town keeps one time-of-day convention (ARC-32),
+# as employment and economy do. No system dependency.
+mineworld-schedule = { workspace = true }
+# The configuration's JSON Schema, for the generated reference (ARC-90, DEP-49).
+schemars = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+# The tests refuse configuration through the real World Pack loader (with this pack in the installed
+# set), drive a world built by it, and resume a saved world with a ballot open.
+mineworld-persistence = { workspace = true }
+mineworld-test-support = { workspace = true }
+mineworld-worldpack = { workspace = true }
