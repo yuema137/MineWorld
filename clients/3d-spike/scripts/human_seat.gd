@@ -171,6 +171,30 @@ func seat_settled_pose() -> void:
 			return
 
 
+## Awaitable: until the seated loop starts over (its play position wraps, the take's own loop point), resuming inside
+## that skeleton update, after every modifier: a check that reads the seated pose then reads it at the same instant of
+## the loop whatever the frame rate or the window (red team F2, PR S34-f §15 session 14: read on the first calm frame,
+## a loop whose seat contact moves 10-14 mm gave two run modes 4.6 mm apart). At most two loops' time; false when the
+## loop did not wrap in it (the caller reads the pose it has, and says so).
+func seat_loop_start() -> bool:
+	var playback := h._tree.get("parameters/playback") as AnimationNodeStateMachinePlayback
+	var idle := "%s_idle" % _seat_set
+	var length := (Human._sit_clips(_seat_set)["SitIdle"] as Animation).length
+	var last := -1.0
+	var t := 0.0
+	while t <= 2.0 * length:
+		await h.skeleton.skeleton_updated
+		t += h.get_process_delta_time()
+		if String(playback.get_current_node()) != idle:
+			last = -1.0
+			continue
+		var now := playback.get_current_play_position()
+		if last >= 0.0 and now < last:
+			return true
+		last = now
+	return false
+
+
 ## Stand again after sitting. `animate`: the recorded `StandUp` plays and the body follows the take's path out to
 ## `depth_m` in front of the node; at its end [signal seat_settled] reports where the body stands. Otherwise the
 ## body stands at once on the node.

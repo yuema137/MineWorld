@@ -2881,6 +2881,49 @@ at its cause.** Owner: Claude (Opus 5.5), resuming on `f8d76047`. Logs and scrip
   23), variant seed 1 **PASS** (345, 44, 15), variant seed 2 **PASS** (345, 44, 15); 0 FAIL, 0 RETRY; gdparse PASS (162).
   Cut points and pairs are never counted as passes.
 - CI (X-34f-2): a draft for a small separate PR after #674 is with the coordinator (`s14/ci_seat_job_draft.md`).
+- **Red team, 2026-12-06 (`_reviews/608-20261206-item4.md`): PASS-WITH-FIXES on `64bed6bf`** (skeleton_updated claim,
+  fail-closed guard, cross-fade wait and "no bound changed" confirmed). Fixed:
+  - [x] **F1 (must), fixed frame rates.** `mineworld-slice --fixed-fps=N` runs headless with Godot `--fixed-fps N
+    --max-fps N` (command-line reference: "Force a fixed number of frames per second. This setting disables real-time
+    synchronization"; `main/main_timer_sync.cpp` `advance_checked`: `p_process_step = 1.0 / fixed_fps`, physics steps
+    accumulated from it in `advance_core`; `--max-fps` keeps game time to the wall clock the hosted server runs on).
+    **The drift mutation** (npc.gd's seated guard removed, restored after, `git diff` clean) on Market Town's six street
+    points (`s14/f1/drift_*.log`): **@60: not caught** (alba, hugo 0.0 mm: the per-frame drift is small at 60/s);
+    **@240: caught, both bodies at all six points** — alba LeftLowerLeg 25.0 mm into the standard + 17.3-17.5 mm into
+    the seat's front edge, hugo 25.0 mm + 15.2-16.9 mm (12 FAIL). The matrix as a whole catches both, which is why it
+    runs at both rates. (The uncapped run was dropped from the matrix: its rate is the machine's, not reproducible.)
+  - [x] **The item-4 verdict, fixed-fps matrix** (headless, normal slots, no PRIORITY_ONLY, `s14/f1/fps{60,240}/`):
+
+    | world | @60 | @240 |
+    | --- | --- | --- |
+    | Social Café | PASS (345 rows; 44 body runs; 15 cut) | PASS (345; 44; 15) |
+    | Market Town | PASS (345; 44; 15) | PASS (345; 44; 15) |
+    | Lakeside | PASS (667; 138; 23) | PASS (667; 138; 23) |
+    | variant seed 1 | PASS (345; 44; 15) | PASS (345; 44; 15) |
+    | variant seed 2 | PASS (345; 44; 15) | PASS (345; 44; 15) |
+
+    0 FAIL, 0 RETRY in all ten. Cut points and pairs never count as passes. (A first Social Café @60 started together
+    with the @240 one was refused "seat occupied" by the shared hosted world in 12 s and was run again alone; same-world
+    runs must not overlap.)
+  - [x] **Per-frame accumulators, grep** (`+=`/`-=`/`*=` and `lerp`/`slerp`/`move_toward` without a delta in `npc.gd`,
+    `human.gd`, `human_seat.gd`, `foot_grounding.gd`, `ground_contact.gd`, `posture.gd`, `seat_contact.gd`,
+    `slice/figures.gd`, `slice/player_seat.gd`, `player.gd`): the drift (`npc.gd`, fixed while seated; standing it is
+    still per frame) is the only per-frame *addition to a pose*. `FootGrounding`'s `bias` adds the residual left under
+    the ground each frame, clamped: an integrator whose fixed point (no residual) does not depend on the rate, only how
+    fast it converges. `Posture`'s head lag uses the wall clock (`Time.get_ticks_usec`), not game time: frame-rate free,
+    but in a `--fixed-fps` run faster than real time it would lag differently; `Posture` is off while seated
+    (`_enter_seat`). Neither changed here; both noted.
+  - [x] **F2 (should), a fixed loop phase.** Items 1-3 read the seated pose at the seated loop's start
+    (`Human.seat_loop_start`: the loop's play position wraps, read inside that skeleton update; every row says "at the
+    seated loop's start", or that the loop did not wrap: none did). Windowed vs headless @240, Social Café
+    (`compare_runs.py`, `bound_distance.py`): contact 345 / 345, |Δ| ≤ **1.3 mm** (was 4.6), mean −0.38 (one frame's
+    granularity after the wrap), feet ≤ 0.5 mm; each row's distance to G-13's ±20 mm bound under both modes: nearest
+    7.3 mm (wes-calloway, window-stools), modes differ 0.0 mm there; **0 rows refused** (no row nearer its bound than the
+    two modes differ).
+  - [x] gdparse PASS (162) (`s14/f1/gdparse.log`).
+  - [x] CI draft revised: fps axis (60, 240), impact reach (#674's client prefixes + `systems/posture/` + all of
+    `presentation/mineworld-default/3D/` and more), the required `test` gate judging `seat3d` when wanted (as farfield),
+    timeout from these times (65 min). Not opened; with the coordinator.
 - Superseded: "Ready for item 4, alone" below; item 4 no longer needs the machine alone.
 - **Ready for item 4**, alone (decision (d)): `_scratch/s34f/s14/run_item4.sh` (`CAST_PRIORITY=1`; the three worlds with
   `--slice-seat-clips=groups`, then the variant seeds 1 and 2). No item-4 run in this session. No server, contract,

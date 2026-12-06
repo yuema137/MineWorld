@@ -209,6 +209,7 @@ bodies=0
 rules=0
 save_dir=""
 time_scale=""
+fixed_fps=""
 settings=""
 fresh=0
 world_key=""
@@ -256,6 +257,11 @@ while [ $# -gt 0 ]; do
     --fresh)                               fresh=1; continue ;;
     --save=*)                              save_dir="${a#--save=}"; continue ;;
     --time-scale=*)                        time_scale="${a#--time-scale=}"; continue ;;
+    # S34-f session 14 (red team F1): a headless run at a fixed frame rate, Godot's `--fixed-fps` (every frame steps
+    # 1/N s of game time, physics ticks accumulated from it; `main_timer_sync.cpp`): the seat gate runs at the rates
+    # players see, so a per-frame accumulator shows at each. `--max-fps` the same, so game time keeps to the wall clock
+    # the hosted server's walks and answers run on (a client faster than real time would cut its waits on them short)
+    --fixed-fps=*)                         fixed_fps="${a#--fixed-fps=}"; continue ;;
     --geometry)                            args+=("--slice-geometry"); scripted=1; headless=1; continue ;;
     # S34-f session 14: headless. The seat contact and the no-clipping gate skin the bodies' vertices on the CPU and
     # read every pose in the skeleton's update, after every modifier (Godot 4.7 `Skeleton3D.skeleton_updated`), so
@@ -512,7 +518,7 @@ fi
 
 if [ "$headless" = "1" ]; then
   set +e
-  "$godot_bin" --headless --path "$proj" "$scene" -- "${args[@]}"
+  "$godot_bin" --headless --path "$proj" ${fixed_fps:+--fixed-fps "$fixed_fps" --max-fps "$fixed_fps"} "$scene" -- "${args[@]}"
   rc=$?
   set -e
   if [ "$bodies" = "1" ] && [ -n "$save_dir" ] && [ "$world" = "1" ]; then

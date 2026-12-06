@@ -793,6 +793,11 @@ func seat_settled_pose() -> void:
 	await seat.seat_settled_pose()
 
 
+## [method HumanSeat.seat_loop_start]. Awaitable.
+func seat_loop_start() -> bool:
+	return await seat.seat_loop_start()
+
+
 ## [method HumanSeat.stand].
 func stand(animate := false, depth_m := 0.0) -> void:
 	seat.stand(animate, depth_m)

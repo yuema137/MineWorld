@@ -477,6 +477,8 @@ func _row(point: String, name: String, spec: Dictionary, at: Vector3, yaw: float
 	await n.body.sit_on(height)
 	# read once the seated pose has settled (the foot grounding's IK ramps in and lifts the thighs, PR S34-f §15)
 	await n.body.seat_settled_pose()
+	# and at the seated loop's start, so every run mode reads the same instant of the loop (red team F2, session 14)
+	var phased := await n.body.seat_loop_start()
 	if n.body.seat_unreached(height):
 		# drawn seated in one frame (D-s4-1): the legs do not reach the floor from the set the seat takes (decision 2 of
 		# 2026-12-01); contact still judged below
@@ -500,8 +502,9 @@ func _row(point: String, name: String, spec: Dictionary, at: Vector3, yaw: float
 		var ok := absf(err) <= SEAT_MM
 		if not ok:
 			_fails += 1
-		print("%s %s with %s: contact %.3f m, drawn seat %.3f m, %+.1f mm (%s)" % ["ok      " if ok else "FAIL:",
-			point, name, low - at.y, top - at.y, err, n.body.ik_state()])
+		print("%s %s with %s: contact %.3f m, drawn seat %.3f m, %+.1f mm (%s, %s)" % ["ok      " if ok else "FAIL:",
+			point, name, low - at.y, top - at.y, err, n.body.ik_state(),
+			"at the seated loop's start" if phased else "the loop did not wrap: read after the settle"])
 		await _feet_row(point, name, n, height)
 	n.queue_free()
 	await get_tree().process_frame
