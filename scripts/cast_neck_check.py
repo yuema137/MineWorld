@@ -307,7 +307,8 @@ def self_test() -> list[str]:
 
     if run("a", good):
         problems.append(f"a runtime change inside the bound failed: {run('a', good)}")
-    # Wes Calloway before the neck fix: bind 110.9 mm, standing 126.2..130.9 mm (+15.3..+20.0)
+    # Synthetic: a 15-20 mm lift, the smallest the first (shoulder-joint) estimator read for Wes Calloway before the
+    # neck fix (+15.3..+20.0 mm); this estimator reads his real lift as +36.9..+41.0 mm (PIPELINE.md §15.3)
     lifted = {**good, "bind_mm": 110.9, "stand_mm": [126.2, 130.9]}
     if not run("a", lifted):
         problems.append(

@@ -745,6 +745,10 @@ drop, when the `Stand` clip lowers the arms, as neck: Erin's, Ivan's and Nils's 
 their standing links read 15–27 mm over their bind links. C7 is a trunk landmark, so it is carried with the upper
 chest's vertices. The same run showed that keeping the shoulders out of the rest fixer is no fix for the neck: it
 moved only one of six bodies into the band and deepened the arms' clipping into the body on all three it changed.
+For Wes Calloway before the neck fix the error ran the other way: the rest fixer re-rested his shoulders
+18.9°/19.5° upward, so the shoulder joints rose with them and the first version put his cervicale too high. It read
+his runtime lift as +15.3..+20.0 mm; carried with the upper chest it is +36.9..+41.0 mm. The first reading
+understated the lift.
 
 `cast.py ground --write --write-keys neck` records only the neck block, and `--from-judged <out>/judged.json`
 records a finished run without running the probe again.
