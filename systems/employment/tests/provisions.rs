@@ -1,0 +1,242 @@
+//! Employment answers Provisions (`ARC-380`; `pr-gov-a-provisions.md` §3.3, C4), over the support café
+//! with `governance` installed beside it. The script is the support day: Carol walks in late at 11:00,
+//! Dave never comes and is complained about at 12:00, the shift's end.
+//!
+//! ```text
+//! 11:00  Carol late       before the enactment: no deduction
+//! 11:30  ballot 1 opens   Alice votes yes; closes 11:45 passed → provision-enacted → provision-applied
+//! 12:00  Dave absent      after it: wage-deduction-due, caused by the complaint, 600 (capped)
+//! 12:30  ballot 2 opens   repeal; Alice votes yes; closes 12:45 → provision-repealed → provision-lifted
+//! day 1  12:00            Bob and Dave absent after the repeal: no deduction
+//! ```
+
+mod support;
+
+use mineworld_authoring::{
+    Attached, AuthoredSection, ConfigurationContext, EntityClasses, Seeding,
+};
+use mineworld_contracts::{
+    ActionId, ActionIntent, ActionRecord, ActionResult, Causation, EventEnvelope, Visibility,
+};
+use mineworld_employment::{
+    EmploymentSystem, LateForShift, ProvisionApplied, ProvisionLifted, WHILE_UNDECLARED,
+    WageDeductionDue,
+};
+use mineworld_governance::{BallotId, Choice, GovernanceSystem, ProvisionEnacted, Vote};
+use mineworld_kernel::{Emission, KernelError, SystemIdentity, World};
+use mineworld_sdk::SystemPack;
+use mineworld_sdk::interactions::{self, InteractionSection, Section, SectionConfigured};
+use serde::Deserialize;
+use support::{GENESIS, HOUR, PLACED, Town, compose, job, key, of, t};
+
+const DAY: i64 = 86_400;
+
+const GOVERNANCE: &str = "provisions:
+  lateness-fines: { quorum: 1, pass_permille: 501, voting_minutes: 15 }
+ballots:
+  - { provision: lateness-fines, change: enact, day: 0, at: \"11:30\" }
+  - { provision: lateness-fines, change: repeal, day: 0, at: \"12:30\" }
+";
+
+/// Off, and on while `lateness-fines` is in force.
+const FINES: &str = r#"{ "parameters": [ { "deduction_enabled": false },
+    { "while": "lateness-fines", "deduction_enabled": true } ] }"#;
+
+fn section_fact(section: &str) -> Emission {
+    let section: Section<EmploymentSystem> =
+        Section::deserialize(&mut serde_json::Deserializer::from_str(section)).expect("decodes");
+    let classes = EntityClasses::default();
+    let resolved = interactions::resolve(&section, &classes).expect("resolves");
+    Emission::new::<SectionConfigured<EmploymentSystem>>(
+        <EmploymentSystem as InteractionSection>::encode(&resolved),
+        Visibility::SystemInternal,
+    )
+}
+
+/// The café with governance: every job seeded, then the two configured facts — the section's first
+/// when `section_first`, as a world whose `configure:` lists employment before governance states them.
+fn town(section: &str, governance: &str, section_first: bool) -> Result<Town, KernelError> {
+    let mut world = compose(true);
+    world
+        .install(GovernanceSystem)
+        .expect("governance installs: it depends on nothing");
+    let (mut world, keys, mut facts): (World, _, _) = Town::assemble(world, false);
+    let configured = {
+        let read = world.read();
+        let seeding = Seeding::new(&read, &keys);
+        for (person, _) in PLACED {
+            facts.extend(
+                EmploymentSystem::seed(
+                    &seeding,
+                    keys[&key(person)],
+                    &job(support::JOB).expect("a job"),
+                )
+                .expect("seeded"),
+            );
+        }
+        let decoded = serde_saphyr::with_deserializer_from_str(governance, |file| {
+            GovernanceSystem::decode_configuration(file)
+        })
+        .expect("the configuration decodes");
+        decoded
+            .seed(
+                &seeding,
+                &ConfigurationContext::new(&EntityClasses::default(), &Attached::none()),
+            )
+            .expect("seeds")
+    };
+    if section_first {
+        facts.push(section_fact(section));
+        facts.extend(configured);
+    } else {
+        facts.extend(configured);
+        facts.push(section_fact(section));
+    }
+    let genesis = world.genesis(GENESIS, facts)?;
+    Ok(Town {
+        world,
+        keys,
+        genesis,
+    })
+}
+
+fn vote(town: &mut Town, ballot: u32, at: i64, id: u64) -> Vec<EventEnvelope> {
+    let mut facts = town.advance(at);
+    let intent = ActionIntent::new(
+        ActionId::from_raw(id),
+        town.id("alice"),
+        ActionRecord::new::<Vote>(
+            serde_json::to_vec(&Vote::new(BallotId::new(ballot), Choice::Yes)).expect("encodes"),
+        ),
+        t(at),
+    );
+    let done = town
+        .world
+        .dispatch(&intent, t(at))
+        .expect("dispatch answers");
+    assert!(
+        matches!(done.result(), ActionResult::Accepted { .. }),
+        "{:?}",
+        done.result()
+    );
+    facts.extend(done.events().iter().cloned());
+    facts
+}
+
+/// The support day with both ballots voted through, then day 1 to 13:00.
+fn two_days(section: &str) -> (Town, Vec<EventEnvelope>) {
+    let mut town = town(section, GOVERNANCE, false).expect("begins");
+    let mut facts = town.walk("bob", "street", 10 * HOUR, 1);
+    facts.extend(town.walk("carol", "cafe", 11 * HOUR, 2));
+    facts.extend(vote(&mut town, 1, 11 * HOUR + 31 * 60, 3));
+    facts.extend(vote(&mut town, 2, 12 * HOUR + 31 * 60, 4));
+    facts.extend(town.advance(DAY + 13 * HOUR));
+    (town, facts)
+}
+
+/// Each deduction as (instant, amount).
+fn deductions(facts: &[EventEnvelope]) -> Vec<(i64, u64)> {
+    of::<WageDeductionDue>(facts)
+        .into_iter()
+        .map(|(due, envelope)| (envelope.at().seconds(), due.amount()))
+        .collect()
+}
+
+#[test]
+fn a_lateness_costs_money_only_while_the_provision_is_in_force() {
+    let (_, facts) = two_days(FINES);
+    let late: Vec<i64> = of::<LateForShift>(&facts)
+        .iter()
+        .map(|(_, envelope)| envelope.at().seconds())
+        .collect();
+    assert_eq!(
+        late,
+        [11 * HOUR, 12 * HOUR, DAY + 12 * HOUR, DAY + 12 * HOUR],
+        "Carol before, Dave after the enactment; Bob and Dave after the repeal"
+    );
+    assert_eq!(
+        deductions(&facts),
+        [(12 * HOUR, 600)],
+        "only Dave's absence, between enactment and repeal, costs"
+    );
+    // The cause chain: late-for-shift → wage-deduction-due, with provision-applied earlier in the log,
+    // itself caused by governance's provision-enacted.
+    let (_, due) = &of::<WageDeductionDue>(&facts)[0];
+    let (_, dave) = &of::<LateForShift>(&facts)[1];
+    assert_eq!(*due.caused_by(), Causation::Event(dave.id()));
+    let applied = of::<ProvisionApplied>(&facts);
+    assert_eq!(applied.len(), 1);
+    let (applied_fact, applied) = &applied[0];
+    assert_eq!(applied_fact.provision().as_str(), "lateness-fines");
+    assert!(applied.id() < due.id(), "applied before the deduction");
+    let (_, enacted) = &of::<ProvisionEnacted>(&facts)[0];
+    assert_eq!(*applied.caused_by(), Causation::Event(enacted.id()));
+    assert_eq!(*applied.visibility(), Visibility::SystemInternal);
+    assert_eq!(of::<ProvisionLifted>(&facts).len(), 1);
+}
+
+/// Specificity first: an actor-scoped unconditional entry keeps everybody exempt while the provision is
+/// in force; a conditional entry naming the same role reaches them.
+#[test]
+fn precedence_is_specificity_first_then_condition() {
+    let exempt = r#"{ "parameters": [ { "actor": "person", "deduction_enabled": false },
+        { "while": "lateness-fines", "deduction_enabled": true } ] }"#;
+    assert!(deductions(&two_days(exempt).1).is_empty());
+    let reached = r#"{ "parameters": [ { "actor": "person", "deduction_enabled": false },
+        { "while": "lateness-fines", "actor": "person", "deduction_enabled": true } ] }"#;
+    assert_eq!(deductions(&two_days(reached).1), [(12 * HOUR, 600)]);
+}
+
+/// A section that does not name the provision answers nothing: no provision-applied, no deduction.
+#[test]
+fn a_provision_the_section_does_not_name_is_not_answered() {
+    let (_, facts) = two_days(r#"{ "parameters": [ { "per_late_minute": 5 } ] }"#);
+    assert_eq!(
+        of::<ProvisionEnacted>(&facts).len(),
+        1,
+        "governance enacted it"
+    );
+    assert!(of::<ProvisionApplied>(&facts).is_empty());
+    assert!(deductions(&facts).is_empty());
+}
+
+/// An id governance does not declare is the author's error at genesis, whichever genesis fact comes
+/// second, naming the id and the nearest declared one.
+#[test]
+fn an_undeclared_while_id_is_refused_at_genesis_in_either_order() {
+    let typo = r#"{ "parameters": [ { "while": "lateness-fine", "deduction_enabled": true } ] }"#;
+    for section_first in [true, false] {
+        match town(typo, GOVERNANCE, section_first) {
+            Err(KernelError::InvalidGenesisContent {
+                system,
+                subject,
+                code,
+                detail,
+                ..
+            }) => {
+                assert_eq!(system, EmploymentSystem::ID);
+                assert_eq!(subject.as_str(), "lateness-fine");
+                assert_eq!(code, WHILE_UNDECLARED);
+                assert!(
+                    detail.contains("nearest declared: lateness-fines"),
+                    "{detail}"
+                );
+            }
+            Err(other) => panic!("section first {section_first}: {other:?}"),
+            Ok(_) => panic!("section first {section_first}: accepted"),
+        }
+    }
+    town(FINES, GOVERNANCE, true).expect("a declared id begins in either order");
+}
+
+/// The section names `while:`, so it requires governance; one without does not.
+#[test]
+fn a_section_naming_while_requires_governance() {
+    let section: Section<EmploymentSystem> =
+        Section::deserialize(&mut serde_json::Deserializer::from_str(FINES)).expect("decodes");
+    assert_eq!(
+        <EmploymentSystem as InteractionSection>::requires(&section),
+        [GovernanceSystem::ID]
+    );
+    assert!(<EmploymentSystem as InteractionSection>::requires(&Section::empty()).is_empty());
+}

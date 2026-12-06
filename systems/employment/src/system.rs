@@ -31,6 +31,8 @@ use crate::event::{Hired, LateForShift, ShiftEnded, ShiftStarted, WageDeductionD
 use crate::interactions::parameters;
 use crate::lateness;
 use crate::process::{ShiftProcess, ShiftState};
+use crate::provisions::{self, ProvisionApplied, ProvisionLifted};
+use mineworld_governance::{GovernanceConfigured, ProvisionEnacted, ProvisionRepealed};
 
 /// Which of this pack's facts belong in a person's biography (`ARC-29`): being hired — once per job, a
 /// life event — and being late for a shift, a few a month at most, which a person remembers
@@ -136,8 +138,10 @@ fn refused(event_type: EventTypeId, reason: Rejection) -> KernelError {
 
 impl System for EmploymentSystem {
     /// 2 since PR LE-b (`ARC-287`): the Interaction List section, `late-for-shift`,
-    /// `wage-deduction-due`, `penalize`, and the lateness `Employment` keeps.
-    const VERSION: SystemVersion = SystemVersion::new(2);
+    /// `wage-deduction-due`, `penalize`, and the lateness `Employment` keeps. 3 since PR GOV-a
+    /// (`ARC-380`): `while:` entries, governance's facts heard, `provision-applied` and
+    /// `provision-lifted`, and the `employment-provisions` Process.
+    const VERSION: SystemVersion = SystemVersion::new(3);
 
     /// Depends on inventory, whose `items-produced` it states (`ARC-26`), and on presence, whose
     /// positions it reads and whose `person-entered-place` it hears. Provides `penalize`, a manager's
@@ -155,12 +159,19 @@ impl System for EmploymentSystem {
                 .emitting::<LateForShift>()
                 .emitting::<WageDeductionDue>()
                 .emitting::<ItemsProduced>()
+                .emitting::<ProvisionApplied>()
+                .emitting::<ProvisionLifted>()
                 .subscribing_to::<Hired>()
                 .subscribing_to::<ShiftStarted>()
                 .subscribing_to::<ShiftEnded>()
                 .subscribing_to::<LateForShift>()
                 .subscribing_to::<WageDeductionDue>()
-                .subscribing_to::<PersonEnteredPlace>(),
+                .subscribing_to::<PersonEnteredPlace>()
+                .subscribing_to::<GovernanceConfigured>()
+                .subscribing_to::<ProvisionEnacted>()
+                .subscribing_to::<ProvisionRepealed>()
+                .subscribing_to::<ProvisionApplied>()
+                .subscribing_to::<ProvisionLifted>(),
         )
     }
 
@@ -205,13 +216,17 @@ impl System for EmploymentSystem {
     /// workplace opens a present span, leaving it closes one, and a first arrival past the grace states
     /// `late-for-shift`; `late-for-shift` → the lateness kept, and the deduction or the open lateness it
     /// leaves; `wage-deduction-due` → that lateness closed. These are the only writes of [`Employment`].
+    /// Governance's facts and this pack's answers to them are `src/provisions.rs`'s (`ARC-380`).
     fn react(
         &self,
         world: &mut WorldView<'_, Self>,
         event: &EventEnvelope,
     ) -> Result<Vec<Emission>, KernelError> {
-        if interactions::reduce(world, event)? {
-            return Ok(Vec::new());
+        let section = interactions::reduce(world, event)?;
+        // Provisions (`src/provisions.rs`, `ARC-380`): the section's `while:` ids checked once
+        // governance's are known, and governance's facts answered.
+        if let Some(answered) = provisions::react(world, event, section) {
+            return answered;
         }
         let kind = event.event_type();
         if *kind == Hired::EVENT_TYPE {

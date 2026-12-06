@@ -22,10 +22,22 @@
 //! ```
 //!
 //! With nothing configured every default holds: complaints, and no money moves.
+//!
+//! **Provisions** (`ARC-380`). A parameter entry may say `while: <provision>`: it applies only while that
+//! provision of `configure/governance.yaml` is in force, as this pack answers it (`src/provisions.rs`):
+//!
+//! ```yaml
+//! parameters:
+//!   - { deduction_enabled: false }
+//!   - { while: lateness-fines, deduction_enabled: true, per_late_minute: 5, cap_per_shift: 300 }
+//! ```
+//!
+//! A section naming any `while:` requires `governance`; an id governance does not declare is refused at
+//! genesis. The parameters in force at the instant of `late-for-shift` decide what that lateness costs.
 
-use mineworld_contracts::{ComponentTypeId, EntityId, EventTypeId, PlaceId};
-use mineworld_kernel::WorldRead;
-use mineworld_sdk::interactions::{self, InteractionSection, Resolved, Role, Roles};
+use mineworld_contracts::{ComponentTypeId, EntityId, EventTypeId, PlaceId, SystemId};
+use mineworld_kernel::{SystemIdentity, WorldRead};
+use mineworld_sdk::interactions::{self, InteractionSection, Resolved, Role, Roles, Section};
 
 use crate::component::{Job, Level};
 use crate::system::EmploymentSystem;
@@ -93,6 +105,22 @@ impl InteractionSection for EmploymentSystem {
     const CONFIGURED: EventTypeId = EventTypeId::from_static("employment-interactions-configured");
     const COMPONENT: ComponentTypeId = ComponentTypeId::from_static("employment-interactions");
     const PARAMETER_ROLES: &'static [Role] = ROLES;
+    const CONDITIONS: bool = true;
+
+    /// `governance`, when an entry names a provision with `while:`: removing governance and leaving the
+    /// entries behind is refused by name, never silently inert (`ARC-380`).
+    fn requires(section: &Section<Self>) -> Vec<SystemId> {
+        let conditional = section
+            .entries
+            .parameters
+            .iter()
+            .any(|entry| entry.condition.is_some());
+        if conditional {
+            vec![mineworld_governance::GovernanceSystem::ID]
+        } else {
+            Vec::new()
+        }
+    }
 
     fn encode(resolved: &Resolved<Self>) -> Vec<u8> {
         serde_json::to_vec(resolved).expect("a resolved section encodes")
@@ -103,7 +131,8 @@ impl InteractionSection for EmploymentSystem {
     }
 }
 
-/// The parameters in force for `employee`'s `job`, at its workplace.
+/// The parameters in force for `employee`'s `job`, at its workplace, at the read's instant: a
+/// `while:` entry applies while its provision is in force (`src/provisions.rs`, `ARC-380`).
 pub(crate) fn parameters(
     world: &WorldRead<'_>,
     employee: EntityId,
@@ -113,7 +142,8 @@ pub(crate) fn parameters(
         .with(Role::Actor, employee)
         .with(Role::Target, job.employer().entity_id());
     let place: PlaceId = job.workplace();
-    interactions::parameters::<EmploymentSystem>(world, place, &roles)
+    let held = crate::provisions::in_force(world);
+    interactions::parameters_while::<EmploymentSystem>(world, place, &roles, &held)
 }
 
 #[cfg(test)]
