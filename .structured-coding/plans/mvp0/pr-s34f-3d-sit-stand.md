@@ -2924,6 +2924,35 @@ at its cause.** Owner: Claude (Opus 5.5), resuming on `f8d76047`. Logs and scrip
   - [x] CI draft revised: fps axis (60, 240), impact reach (#674's client prefixes + `systems/posture/` + all of
     `presentation/mineworld-default/3D/` and more), the required `test` gate judging `seat3d` when wanted (as farfield),
     timeout from these times (65 min). Not opened; with the coordinator.
+- **Red team PASS on `c7374810`** (appended to `_reviews/608-20261206-item4.md`), with two additions, done:
+  - [x] **Frame-rate invariance check** (`cast.py fps-invariance`, `mwcast/fps_invariance.py`, `tools/fps_invariance.gd`;
+    tests `test_fps_invariance.py`): one standing and one seated person (`NPC.make_body`, hugo-marchetti, seat 0.45 m)
+    advanced over the same game time at `--fixed-fps` 30, 60, 144, 240; at every whole second (frame `k * rate`, the same
+    instant at every rate), inside the skeleton's update, node yaw and position and Hips, LeftShoulder, LeftFoot; the
+    seated person's record starts on a whole second after its loop first starts over, where the loop is started again.
+    Judged against @30: positions within `item.overlap.parts` (2 mm, the smallest contact bound the seat gate judges);
+    yaw within two ticks of the standing drift's step (read from `npc.gd`: Godot's tick accumulator leaves each rate
+    within one tick of the exact count, so two rates within two — first set at one tick, which flagged exactly that
+    two-tick spread at @144 / @240, 0.0685 deg; corrected to the mechanism's two, recorded here); the seated person's
+    yaw equal to its seat facing within the same. **Result `inv/final`: PASS** — standing ≤ 0.204 mm / 0.0685 deg,
+    seated ≤ 0.668 mm / 0.0516 deg, seated turn 0.0000 deg at every rate. **Mutations, both red:** (m1) `npc.gd` as of
+    `f8d76047` (the drift per drawn frame, seated too): 140 findings, standing 100.8 mm / 34.5 deg and seated 248.8 mm /
+    40.7 deg apart @240, the seated person turned 4.5-16 deg; (m2) the drift per tick but not held while seated: 80
+    findings, seated turn 3.6-8.9 deg. `npc.gd` restored (`cmp` with the saved copy).
+  - [x] **The standing drift made frame-rate free** (`npc.gd`): the step now runs in `_physics_process`, once per tick
+    of the engine's default 60 a second (unchanged step: what a 60 frames/s display drew), not per drawn frame. A
+    standing person's heading no longer depends on the client's frame rate; the client's frame rate is not capped.
+  - [x] **Claim:** no clip at 60 and 240 frames/s (the item-4 matrix); a person's pose independent of the frame rate
+    from 30 to 240 (the invariance check). **The matrix again on the final code** (`s14/f1c/`): Social Café, Market
+    Town, Lakeside, variant seeds 1, 2 **PASS at 60 and at 240** (345 / 345 / 667 / 345 / 345 rows; 44 / 44 / 138 / 44 /
+    44 body runs; 15 / 15 / 23 / 15 / 15 cut; 0 FAIL). Two runs started while another hosted `--world` run was starting
+    were refused at the join ("unknown seat", 87-115 s, no verdict) and were run again alone: **hosted runs must not
+    start together** (any two worlds), a harness constraint, not a gate result. Times (wall s, two runs sharing the
+    machine): @60 521-978, @240 956-1731.
+  - [x] pytest `tools/character_pipeline` **257 passed**; ruff (pipeline config) on the new and changed files clean;
+    gdparse **PASS (163)**.
+  - CI draft: one rate per PR must be 240 (60 cannot see the class); the invariance check runs with every seat3d
+    selection; timeouts from these times. With the coordinator; not opened.
 - Superseded: "Ready for item 4, alone" below; item 4 no longer needs the machine alone.
 - **Ready for item 4**, alone (decision (d)): `_scratch/s34f/s14/run_item4.sh` (`CAST_PRIORITY=1`; the three worlds with
   `--slice-seat-clips=groups`, then the variant seeds 1 and 2). No item-4 run in this session. No server, contract,

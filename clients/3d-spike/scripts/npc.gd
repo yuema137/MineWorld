@@ -194,7 +194,14 @@ func _process(delta: float) -> void:
 		var facing := -seg.normalized() if back else seg.normalized()
 		rotation.y = atan2(facing.x, facing.z)
 		body.set_gait(speed)
-	elif pose == Pose.STAND or pose == Pose.LEAN:
+
+
+## The standing heading drift, once per physics tick (`Engine.physics_ticks_per_second`), not once per drawn frame: per
+## frame, it turned a person further the faster the client drew (PR S34-f §15 session 14, the frame-rate invariance
+## check). The step is unchanged, now per tick (the engine's default 60 a second; `project.godot` sets none): what a
+## 60 frames/s display drew before.
+func _physics_process(delta: float) -> void:
+	if pose == Pose.STAND or pose == Pose.LEAN:
 		_t += delta
 		# A person sitting, sitting down or getting up holds the seat's facing (PR S34-f §15 session 14): the drift
 		# below turned a seated body on its seat, by a share that grew with the frame rate (32 deg at 240 frames/s

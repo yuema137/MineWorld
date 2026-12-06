@@ -49,6 +49,7 @@ SUBCOMMANDS: dict[str, str] = {
     "ground": "the ground contact of every body the 3D client draws (Godot 4.7, headless; §15.1)",
     "feet": "planted feet on uneven ground with runtime foot grounding (S36-P4; Godot 4.7, headless)",
     "sit-gates": "joint limits, feet and seat contact over the sitting clips (S34-f C3; Godot 4.7, headless)",
+    "fps-invariance": "a standing and a seated person's pose at 30-240 frames/s (S34-f; Godot 4.7, headless)",
     "contact": "C-1 limb in trunk at rest, and C-2 garment layer order with --outfit (S36-P1)",
     "contact-items": "C-3 floor rest and C-4 part overlap over every prop of a model library (S36-P1)",
     "contact-scene": "the drawn props of a props dump against their place's solids and support (S36-P5)",
@@ -196,6 +197,10 @@ def build_parser() -> argparse.ArgumentParser:
             subparser.add_argument(
                 "--plant-shrug", type=float, default=0.0, metavar="DEG", help="the girdle row's mutation"
             )
+        if name == "fps-invariance":
+            subparser.add_argument("--out", type=Path, required=True)
+            subparser.add_argument("--body", default="hugo-marchetti", help="a cast body's id")
+            subparser.add_argument("--seat", type=float, default=0.45, metavar="M", help="the seat's height")
         if name == "contact":
             subparser.add_argument("asset", type=Path)
             subparser.add_argument("--outfit", type=Path, default=None, help="outfit_manifest.json (C-2)")
@@ -548,6 +553,33 @@ def _depiction_depths() -> list[float]:
     return [d for d in depths if d > 0.0]
 
 
+def _fps_invariance(args: argparse.Namespace) -> int:
+    from mwcast import fps_invariance
+    from mwcast.tolerances import ToleranceError, Tolerances
+
+    body = next((b for b in ground.bodies(REPO_ROOT) if b.id == args.body and b.manifest is not None), None)
+    if body is None or body.manifest is None:
+        print(f"fps-invariance: no cast body {args.body!r}", file=sys.stderr)
+        return 2
+    try:
+        tolerances = Tolerances.load()
+        step = fps_invariance.drift_step(REPO_ROOT)
+        records = fps_invariance.run(REPO_ROOT, Path(args.out), body.manifest, os.environ, float(args.seat))
+        found = fps_invariance.judge(records, tolerances, step)
+    except (fps_invariance.FpsInvarianceError, pose_sheet.PoseSheetError, ToleranceError) as exc:
+        print(f"fps-invariance: {exc}", file=sys.stderr)
+        return 1
+    lines = [fps_invariance.table(records), *(f.line() for f in found[:100])]
+    status = "PASS" if not found else "FAIL"
+    lines.append(
+        f"fps-invariance: {status}; {args.body}, rates {list(fps_invariance.RATES)}, "
+        f"{fps_invariance.SECONDS} s; {len(found)} findings"
+    )
+    print("\n".join(lines))
+    (Path(args.out) / "verdict.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return 0 if not found else 1
+
+
 def _sit_gates(args: argparse.Namespace) -> int:
     from mwcast import sit_gates
     from mwcast.tolerances import ToleranceError, Tolerances
@@ -803,6 +835,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _feet(args)
     if command == "sit-gates":
         return _sit_gates(args)
+    if command == "fps-invariance":
+        return _fps_invariance(args)
     if command == "walk-sheets":
         return _walk_sheets(args)
     print(f"cast.py {command}: not yet implemented in this commit", file=sys.stderr)
