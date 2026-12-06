@@ -167,11 +167,25 @@ async def _stop(task: asyncio.Task[None]) -> None:
     await asyncio.gather(task, return_exceptions=True)
 
 
-async def _wait_for(predicate: Callable[[], bool], what: str, within: float = PATIENCE_S) -> None:
+async def _wait_for(
+    predicate: Callable[[], bool],
+    what: str,
+    within: float = PATIENCE_S,
+    *,
+    runner: asyncio.Task[None] | None = None,
+    detail: Callable[[], str] | None = None,
+) -> None:
+    """Waits for `predicate`. With `runner`, a runner that has ended fails the wait at once with its own
+    exception — a dead runner otherwise reads as "did not happen" and its error is swallowed by `_stop`. With
+    `detail`, a wait that runs out says what the runner's own log held then."""
     deadline = time.monotonic() + within
     while not predicate():
+        if runner is not None and runner.done():
+            error = None if runner.cancelled() else runner.exception()
+            raise AssertionError(f"the runner ended before {what}: {error!r}") from error
         if time.monotonic() > deadline:
-            pytest.fail(f"{what} did not happen within {within:.0f} s")
+            said = f"; {detail()}" if detail is not None else ""
+            pytest.fail(f"{what} did not happen within {within:.0f} s{said}")
         await asyncio.sleep(0.1)
 
 
@@ -543,6 +557,12 @@ def test_b_a_failing_script_hands_the_seat_back_and_the_runner_rejoins(tmp_path:
 
         async def scenario() -> tuple[int, int, bool, int]:
             task = _start(server, store, _refuses, handback_s=10)
+
+            def runner_log() -> str:
+                """The runner's own record: each logged consult's outcome, and the resume secret's presence."""
+                outcomes = [r.record.outcome for r in _decisions(store)]
+                return f"consult outcomes {outcomes}, secret {(store / 'alice.resume').exists()}"
+
             await _wait_for(lambda: (store / "alice.resume").exists(), "the runner joined Alice")
             visitor = await _visitor(server.url)
             async with visitor:
@@ -566,6 +586,8 @@ def test_b_a_failing_script_hands_the_seat_back_and_the_runner_rejoins(tmp_path:
                     lambda: not (store / "alice.resume").exists(),
                     "the runner handed the seat back",
                     within=30,
+                    runner=task,
+                    detail=runner_log,
                 )
                 # Read after the secret was seen gone: every consult logged from here on ran on a seat joined
                 # after that handback, since a session writes the secret at its join and deletes it only after
@@ -582,6 +604,8 @@ def test_b_a_failing_script_hands_the_seat_back_and_the_runner_rejoins(tmp_path:
                     ),
                     "the runner rejoined after the handback period",
                     within=30,
+                    runner=task,
+                    detail=runner_log,
                 )
                 rejoined = True
             await _stop(task)

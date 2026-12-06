@@ -131,6 +131,19 @@ class _HeldModel:
         self.server.server_close()
 
 
+def _stopped_account(process: subprocess.Popen[str]) -> str:
+    """Stops `process` as its supervisor does (standard input closed) and returns what it wrote to standard error:
+    the stop line and each seat's counters. A process that does not stop within the bound is killed."""
+    if process.stdin is not None and not process.stdin.closed:
+        process.stdin.close()
+    try:
+        process.wait(timeout=STOP_BOUND_S + 5)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+    return process.stderr.read() if process.stderr is not None else ""
+
+
 def _statuses(process: subprocess.Popen[str]) -> Iterator[dict[str, object]]:
     assert process.stdout is not None
     for line in process.stdout:
@@ -219,7 +232,16 @@ def test_closing_stdin_stops_a_supervised_process_mid_request_and_the_town_keeps
                 await asyncio.sleep(6)  # the model is still thinking: the town is not
                 return held_at, model.asked
 
-        held_at, asked = run(ask_and_wait(), timeout_s=120)
+        try:
+            held_at, asked = run(ask_and_wait(), timeout_s=120)
+        except BaseException as failed:
+            # Issue #703: the words did not reach the model once in CI, and the killed process took its own
+            # account with it. Stop it the supervised way first (stdin closed), so its counters line —
+            # superseded, stale, preempted, dropped triggers and fallbacks — says where the request went.
+            raise AssertionError(
+                f"{failed}; the model heard {model.heard} ({model.asked} requests); "
+                f"the process said: {_stopped_account(process)}"
+            ) from failed
         during = _requests_by(server.save)[held_at:]
         others = {actor for _, actor in during}
         assert others, f"other residents acted while Alice's request was held: {during}"
