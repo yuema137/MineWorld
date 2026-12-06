@@ -45,7 +45,9 @@ def synthetic() -> Workspace:
                 [("mw-installed", "systems/installed"), ("mw-server", "server"), ("mw-support", "tests/support")],
                 lib=False, binary=True, homes={"guide": "tests/guide/main.rs"}),
         package("mw-support", "tests/support", ["scratch"]),
-        package("mw-acceptance", "tests/acceptance", ["client_rules"], [("mw-kernel", "kernel")]),
+        package("mw-acceptance", "tests/acceptance", ["client_rules", "newcomers_admission", "newcomers_refusals",
+                                                         "newcomers_resume", "newcomers_variants"],
+                [("mw-kernel", "kernel")]),
         package("mw-posture", "systems/posture", ["worlds"], [("mw-kernel", "kernel")]),
     ]})
 
@@ -61,6 +63,11 @@ SYNTHETIC_READERS = {
     "mod godot2d;": ["tools/cli/tests/client_2d.rs"],
     # #664: a fixture directory, named by the one test that reads it (`concat!(…, "/tests/fixtures/posture_life")`).
     "fixtures/posture_life": ["tools/cli/tests/posture_life.rs"],
+    # #674 review: a data file in a test module's directory, read by the module by bare name and by one target by path.
+    "newcomers/arrivals.yaml": ["tests/acceptance/tests/newcomers_refusals.rs"],
+    "arrivals.yaml": ["tests/acceptance/tests/newcomers/mod.rs", "tests/acceptance/tests/newcomers_refusals.rs"],
+    "mod newcomers;": ["tests/acceptance/tests/newcomers_admission.rs", "tests/acceptance/tests/newcomers_refusals.rs",
+                        "tests/acceptance/tests/newcomers_resume.rs", "tests/acceptance/tests/newcomers_variants.rs"],
     "docs/guide": ["tools/cli/tests/guide/page_run.rs", "kernel/src/lib.rs"],
     "scripts/depiction_variant.py": ["tools/cli/tests/guide.rs"],
     "sdk/python": [],
@@ -110,6 +117,9 @@ def cases() -> list[tuple[str, list[str], list[str], dict]]:
         ("#664: its whole change set stays an impact run",
          ["tools/cli/tests/fixtures/posture_life/SOURCE.md", "tools/cli/tests/market_town.rs"], [],
          {"full": False, "tests": {"posture_life", "market_town"}, "notests": {"speech_both_ways"}}),
+        ("#674 review: data in a test module's directory selects every target that declares the module, and its readers",
+         ["tests/acceptance/tests/newcomers/arrivals.yaml"], [],
+         {"full": False, "tests": {"newcomers_admission", "newcomers_refusals", "newcomers_resume", "newcomers_variants"}}),
         ("test data nothing names fails closed: every target, a nightly one among them: full",
          ["tools/cli/tests/fixtures/orphan/data.txt"], [], {"full": True}),
         ("a dev-only helper reaches its users", ["tests/support/src/lib.rs"], [],

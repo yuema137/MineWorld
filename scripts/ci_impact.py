@@ -285,22 +285,43 @@ def module_users(package: Package, inner: str, readers: Readers) -> list[str]:
 
 
 def data_users(package: Package, inner: str, readers: Readers) -> list[str]:
-    """The test targets of `package` whose Rust files name the test data file `inner` (`tests/...`, not a `.rs`
-    file), by its path under `tests/`, else by its directory's (#664: `tests/fixtures/posture_life/SOURCE.md`
-    is read by `posture_life.rs` through `"/tests/fixtures/posture_life"`). Empty when nothing names either:
-    the caller then fails closed. A data file is never a shared test module, which would select every target."""
+    """The test targets of `package` that read the test data file `inner` (`tests/...`, not a `.rs` file): the union
+    of the targets whose Rust files name its path under `tests/`, name its directory, or (inside that directory, as
+    `include_str!("arrivals.yaml")` does) its bare file name, and, when it sits in a test module's directory
+    (`tests/m/...`), every target that declares `mod m;`. Never the first hit alone: #674 review, where
+    `tests/acceptance/tests/newcomers/arrivals.yaml` is read by `newcomers/mod.rs`, which four targets declare, and
+    by name by `newcomers_refusals.rs`. #664: `tests/fixtures/posture_life/SOURCE.md` is named by `posture_life.rs`
+    through `"/tests/fixtures/posture_life"`. Empty when nothing reads it: the caller then fails closed. A data file
+    is never a shared test module in its own right, which would select every target.
+
+    Only Rust readers in this package are seen. A reader in another package, a Python test or a Godot script is
+    invisible here, as it was before: such a file falls under the rule that fails closed when nothing is found."""
     relative = inner[len("tests/"):]
     directory = relative.rsplit("/", 1)[0] if "/" in relative else ""
-    for name in [relative, *([directory] if directory else [])]:
-        users = set()
-        for reader in readers(name):
-            if reader.startswith(package.directory + "/tests/"):
-                within = reader[len(package.directory) + 1:]
-                target = target_of(package, within)
-                users |= {target} if target is not None else set(module_users(package, within, readers))
-        if users:
-            return sorted(users)
-    return []
+    tests_dir = package.directory + "/tests/"
+    users: set[str] = set()
+
+    def add(reader: str) -> None:
+        if reader.startswith(tests_dir):
+            within = reader[len(package.directory) + 1:]
+            target = target_of(package, within)
+            users.update({target} if target is not None else module_users(package, within, readers))
+
+    for reader in readers(relative):
+        add(reader)
+    if directory:
+        for reader in readers(directory):
+            add(reader)
+        for reader in readers(relative.rsplit("/", 1)[1]):
+            if reader.startswith(tests_dir + directory + "/"):
+                add(reader)
+        if "/" not in directory and target_of(package, inner) is None:
+            declared = [r for r in readers(f"mod {directory};") if r.startswith(tests_dir)]
+            for reader in declared:
+                target = target_of(package, reader[len(package.directory) + 1:])
+                if target is not None:
+                    users.add(target)
+    return sorted(users)
 
 
 def select_in_package(selection: Selection, workspace: Workspace, package: Package, path: str,
