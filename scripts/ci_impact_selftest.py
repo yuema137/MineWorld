@@ -69,6 +69,8 @@ SYNTHETIC_READERS = {
     # The same outside the scan package (which joins every selection whole, so it cannot tell): a data file in
     # mw-cli's `godot2d` module, read by the module by bare name and by `guide.rs` by path.
     "godot2d/scene.txt": ["tools/cli/tests/guide.rs"],
+    # Named by path by guide.rs alone; nothing in the module names it: only `mod godot2d;` links client_2d.
+    "godot2d/config.txt": ["tools/cli/tests/guide.rs"],
     "scene.txt": ["tools/cli/tests/godot2d/mod.rs"],
     "newcomers/arrivals.yaml": ["tests/acceptance/tests/newcomers_refusals.rs"],
     "arrivals.yaml": ["tests/acceptance/tests/newcomers/mod.rs", "tests/acceptance/tests/newcomers_refusals.rs"],
@@ -129,8 +131,8 @@ def cases() -> list[tuple[str, list[str], list[str], dict]]:
         ("#674 review: data in a module's directory is the union of its readers and the module's users, not the first hit",
          ["tools/cli/tests/godot2d/scene.txt"], [],
          {"full": False, "tests": {"client_2d", "guide"}, "notests": {"market_town", "milestone_d"}}),
-        ("#674 review C: data only the `mod m;` declaration links selects that module's users",
-         ["tools/cli/tests/godot2d/other.txt"], [], {"full": False, "tests": {"client_2d"}, "notests": {"guide"}}),
+        ("#674 review C: data in a module's directory that another target names still selects the module's users",
+         ["tools/cli/tests/godot2d/config.txt"], [], {"full": False, "tests": {"client_2d", "guide"}}),
         ("test data nothing names fails closed: every target, a nightly one among them: full",
          ["tools/cli/tests/fixtures/orphan/data.txt"], [], {"full": True}),
         ("a dev-only helper reaches its users", ["tests/support/src/lib.rs"], [],
