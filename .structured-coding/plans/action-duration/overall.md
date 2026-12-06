@@ -132,6 +132,11 @@ pack. Reader-derivation is the fallback if goldens churn is unwelcome (Q-AD-1).
     the meal test fail by name.
 - **AC-AD-2:** `mineworld replay` of that save reproduces every fact byte for byte.
 - **AC-AD-3:** A world without `conversation` and `consumption` (bodies-yard) keeps its `scripts/baselines.txt` keys.
+- **AC-AD-4 (added 2026-12-05; operator approved in the primary session, after red-team finding B2 of
+  `_reviews/669-20261205.md`):** a conversation, and a meal, that is in progress when the world is saved and restarted
+  still ends correctly after the restart, with the same end fact (`first_line_at`, `last_line_at`, `lines`; the meal's
+  start and items) as an uninterrupted run. The state those facts need lives in persisted Process or component state,
+  never only in pack memory. Each pack bumps its `SystemVersion`.
 
 ## 6. PR split (proposed)
 
