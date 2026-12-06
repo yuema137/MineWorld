@@ -394,6 +394,60 @@ def test_an_answered_request_is_counted_once_traced_or_not() -> None:
     assert run(answered(_backend(mock, structured_output="none"), 3)) == 3
 
 
+REQUEST_EVENTS = (
+    # A realistic httpcore stream for one request on a fresh connection whose first connect attempt failed and was
+    # retried, with a duplicated body-written event (as a transport retrying a stalled write could report it).
+    "connection.connect_tcp.started",
+    "connection.connect_tcp.failed",
+    "connection.connect_tcp.started",
+    "connection.connect_tcp.complete",
+    "http11.send_request_headers.started",
+    "http11.send_request_headers.complete",
+    "http11.send_request_body.started",
+    "http11.send_request_body.complete",
+    "http11.send_request_body.complete",
+    "http11.receive_response_headers.started",
+    "http11.receive_response_headers.complete",
+    "http11.receive_response_body.started",
+    "http11.receive_response_body.complete",
+    "http11.response_closed.started",
+    "http11.response_closed.complete",
+)
+
+
+class ReplayingTransport(httpx2.AsyncBaseTransport):
+    """Replays `REQUEST_EVENTS` on the request's trace callback, then answers."""
+
+    async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+        trace = request.extensions.get("trace")
+        if trace is not None:
+            for event in REQUEST_EVENTS:
+                await trace(event, {})
+        return httpx2.Response(200, content=json.dumps(ANSWER).encode())
+
+
+def test_a_realistic_trace_stream_counts_each_request_once() -> None:
+    """Coordinator mutant on #718 (survived): counting every `.started` event, or every body-written event without
+    the once-guard, over-charges on a real stream (several events per request, a connection retry, a repeated
+    body-written event). Each request is one request sent, however many events it traces."""
+    config = BackendConfig.model_validate(
+        {"kind": "openai-compatible", "base_url": "http://127.0.0.1:9/v1", "model": "test-model"}
+    )
+    backend = OpenAICompatibleBackend(config, None, transport=ReplayingTransport())
+
+    async def counts() -> list[int]:
+        seen: list[int] = []
+        try:
+            for _ in range(2):
+                assert isinstance(await backend.complete(golden_request()), Completion)
+                seen.append(backend.requests_sent)
+        finally:
+            await backend.aclose()
+        return seen
+
+    assert run(counts()) == [1, 2]
+
+
 def _cut_through_the_adapter(after_written: bool) -> int:
     transport = GatedTransport()
     config = BackendConfig.model_validate(
