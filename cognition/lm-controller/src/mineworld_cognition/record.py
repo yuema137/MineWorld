@@ -304,6 +304,12 @@ class RecordingBackend:
         self._file.flush()
         return answer
 
+    @property
+    def requests_sent(self) -> int | None:
+        """The inner backend's count of requests begun, when it keeps one (`gateway.requests_begun`)."""
+        sent = getattr(self._inner, "requests_sent", None)
+        return sent if isinstance(sent, int) else None
+
     def _abandon(self) -> None:
         self._abandoned = True
         if self._file is not None:

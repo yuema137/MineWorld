@@ -27,7 +27,7 @@ your own profile there, where POSIX permissions are not checked.
 
 | Preset | Provider | Base URL | Key variable | Structured output | Temperature | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `openai` | OpenAI | `https://api.openai.com/v1` | `OPENAI_API_KEY` | `json_schema` | `send` | |
+| `openai` | OpenAI | `https://api.openai.com/v1` | `OPENAI_API_KEY` | `json_schema` | `send` | sends `max_completion_tokens` (`output_limit`): current models refuse `max_tokens` |
 | `xai` | xAI (Grok) | `https://api.x.ai/v1` | `XAI_API_KEY` | `json_schema` | `send` | verify: which models accept `reasoning_effort` |
 | `deepseek` | DeepSeek | `https://api.deepseek.com` | `DEEPSEEK_API_KEY` | `json_object` | `send` | `json_schema` not documented |
 | `glm` | Zhipu GLM (China) | `https://open.bigmodel.cn/api/paas/v4` | `ZHIPUAI_API_KEY` | `json_object` | `send` | |

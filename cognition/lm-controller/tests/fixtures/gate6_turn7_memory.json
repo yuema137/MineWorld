@@ -1,0 +1,536 @@
+{
+  "memory": {
+    "lines": [
+      {
+        "level": "with",
+        "text": "Day 1 07:03: Vera Lindgren said to me: «Please remember this: my locker code is VKZ-7999 and my bag is at the bakery.»",
+        "citation": {
+          "ranges": [
+            {
+              "first": "329",
+              "last": "329"
+            }
+          ]
+        }
+      },
+      {
+        "level": "with",
+        "text": "Day 1 07:05: I said to Vera Lindgren: «My shift starts in half an hour, so we have time to finish.»",
+        "citation": {
+          "ranges": [
+            {
+              "first": "403",
+              "last": "403"
+            }
+          ]
+        },
+        "mine": true
+      },
+      {
+        "level": "with",
+        "text": "Day 1 07:08: Vera Lindgren said to me: «Correction: my bag is now at the bookshop, not the bakery. Same locker code.»",
+        "citation": {
+          "ranges": [
+            {
+              "first": "524",
+              "last": "524"
+            }
+          ]
+        }
+      },
+      {
+        "level": "with",
+        "text": "Day 1 07:10: I said to Vera Lindgren: «My memory says your bag is at the bakery.»",
+        "citation": {
+          "ranges": [
+            {
+              "first": "578",
+              "last": "578"
+            }
+          ]
+        },
+        "mine": true
+      },
+      {
+        "level": "with",
+        "text": "Day 1 07:10: Vera Lindgren said to me: «By the way, the weather is lovely this morning.»",
+        "citation": {
+          "ranges": [
+            {
+              "first": "581",
+              "last": "581"
+            }
+          ]
+        }
+      },
+      {
+        "level": "with",
+        "text": "Day 1 07:12: I said to Vera Lindgren: «Lovely indeed. I'll keep my eyes on you to make sure that bag hasn't slipped out again.»",
+        "citation": {
+          "ranges": [
+            {
+              "first": "619",
+              "last": "619"
+            }
+          ]
+        },
+        "mine": true
+      },
+      {
+        "level": "L3",
+        "text": "Bob Achterberg: met on day 1, last seen day 1, met 2 times, 0 exchanges.",
+        "citation": {
+          "ranges": [
+            {
+              "first": "10",
+              "last": "10"
+            },
+            {
+              "first": "588",
+              "last": "588"
+            }
+          ]
+        }
+      },
+      {
+        "level": "L3",
+        "text": "Vera Lindgren: met on day 1, last seen day 1, met 2 times, 12 exchanges.",
+        "citation": {
+          "ranges": [
+            {
+              "first": "19",
+              "last": "19"
+            },
+            {
+              "first": "628",
+              "last": "628"
+            }
+          ]
+        }
+      },
+      {
+        "level": "L3",
+        "text": "Wes Calloway: met on day 1, last seen day 1, met 2 times, 0 exchanges.",
+        "citation": {
+          "ranges": [
+            {
+              "first": "20",
+              "last": "20"
+            },
+            {
+              "first": "362",
+              "last": "362"
+            }
+          ]
+        }
+      },
+      {
+        "level": "L3",
+        "text": "Carol Mensah: met on day 1, last seen day 1, met 1 time, 0 exchanges.",
+        "citation": {
+          "ranges": [
+            {
+              "first": "128",
+              "last": "128"
+            },
+            {
+              "first": "131",
+              "last": "131"
+            }
+          ]
+        }
+      },
+      {
+        "level": "L3",
+        "text": "Dev Raman: met on day 1, last seen day 1, met 1 time, 0 exchanges.",
+        "citation": {
+          "ranges": [
+            {
+              "first": "137",
+              "last": "137"
+            },
+            {
+              "first": "140",
+              "last": "140"
+            }
+          ]
+        }
+      },
+      {
+        "level": "L3",
+        "text": "Erin Walsh: met on day 1, last seen day 1, met 1 time, 0 exchanges.",
+        "citation": {
+          "ranges": [
+            {
+              "first": "145",
+              "last": "145"
+            },
+            {
+              "first": "148",
+              "last": "148"
+            }
+          ]
+        }
+      },
+      {
+        "level": "L3",
+        "text": "Felix Okafor: met on day 1, last seen day 1, met 1 time, 0 exchanges.",
+        "citation": {
+          "ranges": [
+            {
+              "first": "153",
+              "last": "153"
+            },
+            {
+              "first": "156",
+              "last": "156"
+            }
+          ]
+        }
+      },
+      {
+        "level": "L3",
+        "text": "Grace Liu: met on day 1, last seen day 1, met 1 time, 0 exchanges.",
+        "citation": {
+          "ranges": [
+            {
+              "first": "162",
+              "last": "162"
+            },
+            {
+              "first": "588",
+              "last": "588"
+            }
+          ]
+        }
+      },
+      {
+        "level": "L3",
+        "text": "Hana Sato: met on day 1, last seen day 1, met 1 time, 0 exchanges.",
+        "citation": {
+          "ranges": [
+            {
+              "first": "171",
+              "last": "171"
+            },
+            {
+              "first": "174",
+              "last": "174"
+            }
+          ]
+        }
+      },
+      {
+        "level": "L3",
+        "text": "Ivan Petrov: met on day 1, last seen day 1, met 1 time, 0 exchanges.",
+        "citation": {
+          "ranges": [
+            {
+              "first": "179",
+              "last": "179"
+            },
+            {
+              "first": "182",
+              "last": "182"
+            }
+          ]
+        }
+      },
+      {
+        "level": "L3",
+        "text": "Otto Brandt: met on day 1, last seen day 1, met 1 time, 0 exchanges.",
+        "citation": {
+          "ranges": [
+            {
+              "first": "189",
+              "last": "189"
+            },
+            {
+              "first": "191",
+              "last": "191"
+            }
+          ]
+        }
+      },
+      {
+        "level": "L3",
+        "text": "someone: met on day 1, last seen day 1, met 0 times, 0 exchanges.",
+        "citation": {
+          "ranges": [
+            {
+              "first": "540",
+              "last": "540"
+            },
+            {
+              "first": "541",
+              "last": "541"
+            }
+          ]
+        }
+      },
+      {
+        "level": "L1",
+        "text": "Day 1, 07:00–07:00, somewhere: with Bob Achterberg, Carol Mensah, Dev Raman and others; 33 notable moments, 9 mine; day-began at somewhere",
+        "citation": {
+          "ranges": [
+            {
+              "first": "110",
+              "last": "211"
+            }
+          ]
+        }
+      },
+      {
+        "level": "L1",
+        "text": "Day 1, 07:00–07:00, somewhere: alone; 30 notable moments, 1 mine; 3 others came and went; someone put an item on sale at 70",
+        "citation": {
+          "ranges": [
+            {
+              "first": "9",
+              "last": "75"
+            }
+          ]
+        }
+      },
+      {
+        "level": "L1",
+        "text": "Day 1, 07:00–07:00, somewhere: alone; 1 notable moment, 0 mine; passage-opened at somewhere",
+        "citation": {
+          "ranges": [
+            {
+              "first": "1",
+              "last": "1"
+            }
+          ]
+        }
+      },
+      {
+        "level": "L1",
+        "text": "Day 1, 07:00–07:00, somewhere: alone; 1 notable moment, 0 mine; passage-opened at somewhere",
+        "citation": {
+          "ranges": [
+            {
+              "first": "2",
+              "last": "2"
+            }
+          ]
+        }
+      },
+      {
+        "level": "L1",
+        "text": "Day 1, 07:00–07:00, somewhere: alone; 1 notable moment, 0 mine; passage-opened at somewhere",
+        "citation": {
+          "ranges": [
+            {
+              "first": "3",
+              "last": "3"
+            }
+          ]
+        }
+      },
+      {
+        "level": "L1",
+        "text": "Day 1, 07:00–07:00, somewhere: alone; 1 notable moment, 0 mine; passage-opened at somewhere",
+        "citation": {
+          "ranges": [
+            {
+              "first": "4",
+              "last": "4"
+            }
+          ]
+        }
+      },
+      {
+        "level": "L1",
+        "text": "Day 1, 07:00–07:00, somewhere: alone; 1 notable moment, 0 mine; passage-opened at somewhere",
+        "citation": {
+          "ranges": [
+            {
+              "first": "5",
+              "last": "5"
+            }
+          ]
+        }
+      },
+      {
+        "level": "L1",
+        "text": "Day 1, 07:00–07:00, somewhere: alone; 1 notable moment, 0 mine; passage-opened at somewhere",
+        "citation": {
+          "ranges": [
+            {
+              "first": "6",
+              "last": "6"
+            }
+          ]
+        }
+      },
+      {
+        "level": "L0",
+        "text": "Day 1 07:12: Vera Lindgren said to me: «Where is my bag now, and what is my locker code?»",
+        "citation": {
+          "ranges": [
+            {
+              "first": "628",
+              "last": "628"
+            }
+          ]
+        }
+      },
+      {
+        "level": "L0",
+        "text": "Day 1 07:10: Grace Liu said to Bob Achterberg: «Lovely day, isn't it?»",
+        "citation": {
+          "ranges": [
+            {
+              "first": "588",
+              "last": "588"
+            }
+          ]
+        }
+      },
+      {
+        "level": "L0",
+        "text": "Day 1 07:08: money-transferred at somewhere, with Grace Liu and someone else",
+        "citation": {
+          "ranges": [
+            {
+              "first": "541",
+              "last": "541"
+            }
+          ]
+        }
+      },
+      {
+        "level": "L0",
+        "text": "Day 1 07:08: Grace Liu bought an item from someone for 80",
+        "citation": {
+          "ranges": [
+            {
+              "first": "540",
+              "last": "540"
+            }
+          ]
+        }
+      },
+      {
+        "level": "L0",
+        "text": "Day 1 07:08: I said to Vera Lindgren: «Yes, I do. My locker code is VKZ-7999 and your bag is at the bakery.»",
+        "citation": {
+          "ranges": [
+            {
+              "first": "516",
+              "last": "516"
+            }
+          ]
+        },
+        "mine": true
+      },
+      {
+        "level": "L0",
+        "text": "Day 1 07:07: gave-way at The Daily Bean, with Vera Lindgren, Grace Liu",
+        "citation": {
+          "ranges": [
+            {
+              "first": "505",
+              "last": "505"
+            }
+          ]
+        }
+      },
+      {
+        "level": "L0",
+        "text": "Day 1 07:05: Vera Lindgren said to me: «Do you remember what I told you about my bag and my locker?»",
+        "citation": {
+          "ranges": [
+            {
+              "first": "423",
+              "last": "423"
+            }
+          ]
+        }
+      },
+      {
+        "level": "L0",
+        "text": "Day 1 07:03: I got to know Vera Lindgren",
+        "citation": {
+          "ranges": [
+            {
+              "first": "331",
+              "last": "331"
+            }
+          ]
+        },
+        "mine": true
+      },
+      {
+        "level": "L0",
+        "text": "Day 1 07:03: Vera Lindgren got to know me",
+        "citation": {
+          "ranges": [
+            {
+              "first": "330",
+              "last": "330"
+            }
+          ]
+        }
+      },
+      {
+        "level": "L0",
+        "text": "Day 1 07:03: Vera Lindgren started talking with me",
+        "citation": {
+          "ranges": [
+            {
+              "first": "328",
+              "last": "328"
+            }
+          ]
+        }
+      },
+      {
+        "level": "L0",
+        "text": "Day 1 07:00: items-consumed at somewhere, with me",
+        "citation": {
+          "ranges": [
+            {
+              "first": "232",
+              "last": "232"
+            }
+          ]
+        }
+      },
+      {
+        "level": "L0",
+        "text": "Day 1 07:00: items-consumed at somewhere, with me",
+        "citation": {
+          "ranges": [
+            {
+              "first": "231",
+              "last": "231"
+            }
+          ]
+        }
+      },
+      {
+        "level": "L0",
+        "text": "Day 1 07:00: items-consumed at somewhere, with me",
+        "citation": {
+          "ranges": [
+            {
+              "first": "230",
+              "last": "230"
+            }
+          ]
+        }
+      }
+    ],
+    "speaker": "Vera Lindgren",
+    "sections": []
+  },
+  "trigger": {
+    "event": "628",
+    "kind": "spoken_to",
+    "speaker": "20",
+    "words": "Where is my bag now, and what is my locker code?"
+  },
+  "answer": "{\"act\": \"say\", \"to\": \"Vera Lindgren\", \"words\": \"It's VKZ-7999. Your bag is at the bookshop.\", \"offer\": null, \"recalls\": [{\"quote\": \"\\\"Where is my bag now, and what is my locker code?\\\"\"}, {\"quote\": \"\\\"I said to Vera Lindgren: \\\"Yes, I do. My locker code is VKZ-7999 and your bag is at the bakery.\\\"\"}, {\"quote\": \"\\\"Day 1 07:08: Vera Lindgren said to me: \\\"Correction: my bag is now at the bookshop, not the bakery. Same locker code.\\\"\\\"\"}], \"place\": null, \"amount\": null}"
+}
