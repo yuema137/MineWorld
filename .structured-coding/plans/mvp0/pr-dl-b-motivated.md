@@ -927,5 +927,21 @@ STOP CONDITION:          READY FOR OPERATOR REVIEW — DO NOT MERGE
     nights.
   - Eats count `portion-used` as well as `items-consumed` (FE-d).
   - Each of (1), (2) and (3) reverted is still red, and so is `invite` 120 on its own (0 invited).
+  Second review round (2026-12-06):
+  - **Existing debt, now closed.** Since DL-b, no test showed that each input of a social choice moves its
+    score. `join` dropping `regard` survived all 61 unit tests and `motivated_town` (the coordinator's
+    planted M2; 62 lines and 15 pairs, unchanged).
+  - `social_tests.rs` now varies one input at a time between two people or two moments, with every other
+    input equal:
+    - **regard:** liked against disliked, both at familiarity 500;
+    - **familiarity:** 1 000 against 10, both at regard 0;
+    - **lonely:** last contact ten minutes ago against ten hours ago.
+  - Planted and red:
+    - `join` without `regard`;
+    - `join` without `familiarity`;
+    - `greet`/`approach`/`invite` without `regard`, without `familiarity`, or without `lonely`.
+  - `tests::a_perfectly_suited_social_choice_scores_its_ruled_base` pins the ruled bases: greet, approach,
+    invite and stay must score exactly 600, 650, 600 and 300. Swapping greet with approach, or approach with
+    invite, turns it red.
   AC-DLb-4 is not re-measured here; its status is the milestone's. The defaults hold for Market Town's shipped
   runs, because its seats are `rule`.
