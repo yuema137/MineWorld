@@ -13,7 +13,7 @@
 //!
 //! The pairs come from a fixed 64-bit LCG, so every run checks the same points.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use mineworld_contracts::{LocalPosition, Millimetres};
 use mineworld_movement::RouteAnswer;
@@ -25,7 +25,7 @@ use crate::geometry::{PERSON_RADIUS, Point};
 use crate::section::Body;
 
 /// Every shaped place of every world under `worlds/`, by its file's path.
-fn shipped_places() -> Vec<(String, PlaceShape)> {
+fn shipped_places() -> Vec<(PathBuf, PlaceShape)> {
     #[derive(serde::Deserialize)]
     struct File {
         body: Option<Body>,
@@ -50,7 +50,7 @@ fn shipped_places() -> Vec<(String, PlaceShape)> {
         .filter_map(|path| {
             let text = std::fs::read_to_string(&path).expect("a place file");
             match serde_saphyr::from_str::<File>(&text).ok()?.body? {
-                Body::Place(shape) => Some((path.display().to_string(), shape)),
+                Body::Place(shape) => Some((path, shape)),
                 Body::Object { .. } => None,
             }
         })
@@ -104,7 +104,8 @@ fn a_person_moved_by_somebody_else_is_never_cut_off() {
     );
     let mut cases = Cases(0x0F_4E_13);
     let (mut accepted, mut refused) = (0_usize, 0_usize);
-    for (file, shape) in &places {
+    for (path, shape) in &places {
+        let file = path.display();
         let room = shape.room();
         if room.solids.is_empty() {
             continue;
@@ -176,7 +177,9 @@ fn a_person_moved_by_somebody_else_is_never_cut_off() {
 fn the_wanderer_may_not_be_moved_into_the_street_pocket() {
     let (_, street) = shipped_places()
         .into_iter()
-        .find(|(file, _)| file.ends_with("market-town/places/street.yaml"))
+        .find(|(path, _)| {
+            path.ends_with(Path::new("market-town").join("places").join("street.yaml"))
+        })
         .expect("Market Town's street");
     let room = street.room();
     let starts = Starts::new(&room, &[]);
