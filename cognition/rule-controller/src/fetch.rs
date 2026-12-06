@@ -24,6 +24,8 @@
 //! 6  shop-stock disclosed and no shop anywhere stocks food for me          → nothing: stay on my day
 //! 7  a doorway to a shop-tagged place that stocks food for me (or that
 //!    shop-stock does not list)                                             → walk there (lowest PlaceId)
+//!    else the nearest shop that stocks food for me, by `ways`
+//!    ([`nearest_food`], S35 N-i, F-600-1)                                   → walk there
 //! 8  shop-tagged doorways, none stocking food for me                       → nothing (F-Ng-3)
 //! 9  a place with one doorway                                              → walk out through it
 //! 10 (7 or 9) the walk would make me miss setting out for a punctual next
@@ -40,16 +42,24 @@
 //! give          that kind, to the person present the server lets me give it to, lowest id
 //! ```
 //!
+//! Row 7's fallback is [`nearest_food`], shared with `motivated`'s errand: among the shops `shop-stock`
+//! lists, not the place I stand in, that stock a kind worth having for me and that movement discloses a
+//! way to (`ways`, at most `DISCLOSED_WAYS` places), the one with the fewest doorways, then the shortest
+//! way, then the lowest `PlaceId`. Without `needs`, `shop-stock` or `ways` it finds nothing, so such a
+//! world decides exactly as before (I-Nc-1); a shop beyond the disclosed ways is invisible, which is the
+//! disclosure's bound, not worked around.
+//!
 //! No draw, no state: a pure function of the observation and the policy (`ARC-27`).
 
 use mineworld_contracts::{ActionRequest, Affordance, ItemId, Observation, PlaceId, Rejection};
+use mineworld_movement::{Way, Ways};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::act::head_for;
 use crate::needs::{Felt, FeltModel, NeedsPolicy, fed_item, own};
-use crate::read::{destination_tags, doorways};
+use crate::read::{destination_tags, disclosed, doorways};
 
 /// One way to free a hand, as a world writes it in `free_hand`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -324,7 +334,11 @@ impl NeedsPolicy {
                     .is_none_or(stocks_food)
             })
         };
-        let to = match shops.iter().copied().find(worth_walking) {
+        // 7's fallback (S35 N-i): no adjacent shop has food, so the nearest one that does, by `ways`.
+        let adjacent = shops.iter().copied().find(worth_walking);
+        let to = match adjacent
+            .or_else(|| nearest_with(observation, &food, &held).map(|way| way.place))
+        {
             Some(place) => place,
             None if !shops.is_empty() => return None,
             // 9: a dead end leads to the rest of the world.
@@ -380,6 +394,43 @@ impl NeedsPolicy {
         }
         None
     }
+}
+
+/// The nearest shop that has food for me (the module's row 7 fallback, S35 N-i): among the shops
+/// `shop-stock` lists, not the place I stand in, stocking a kind worth having for me (`needs`' `kinds`),
+/// to which movement discloses a way, the least by (doors, length, `PlaceId`).
+///
+/// ```text
+/// candidates  shop-stock shops ≠ here, stocking a kind that nourishes me
+/// reachable   the shop's place has an entry in my disclosed `ways`
+/// order       (doors, length, PlaceId) ascending
+/// ```
+///
+/// Nothing when `needs`, `shop-stock` or `ways` is not disclosed to me. It reads disclosures only, names
+/// no place, item or person, takes no draw and keeps no state (`ARC-27`). `rule`'s fetch band and
+/// `motivated`'s errand both decide with it.
+pub fn nearest_food(observation: &Observation<Value>) -> Option<Way> {
+    let felt = own(observation)?;
+    let food = Food { felt: &felt };
+    nearest_with(observation, &food, &held(observation))
+}
+
+/// [`nearest_food`], for a band that has already read my needs and holdings.
+fn nearest_with(
+    observation: &Observation<Value>,
+    food: &Food<'_>,
+    held: &[(ItemId, u32)],
+) -> Option<Way> {
+    let stock = mine::<DisclosedStock>(observation, SHOP_STOCK)?;
+    let Ways(ways) = disclosed::<Ways>(observation.entity(observation.observer())?)?;
+    let here = observation.self_location().map(|location| location.place());
+    stock
+        .shops
+        .iter()
+        .filter(|shop| Some(shop.place) != here)
+        .filter(|shop| shop.stocked.iter().any(|item| food.worth(*item, held)))
+        .filter_map(|shop| ways.iter().find(|way| way.place == shop.place).copied())
+        .min_by_key(|way| (way.doors, way.length, way.place))
 }
 
 /// This band's payload encoding for an offered affordance: JSON bytes.

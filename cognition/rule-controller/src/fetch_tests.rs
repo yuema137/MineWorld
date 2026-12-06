@@ -7,12 +7,12 @@ use mineworld_contracts::{
     Location, Observation, PerceivedEntity, PlaceId, ProcessId, Rejection, RejectionCode,
     SimDuration, SpatialRequirement, Tag, Tags, WorldTime,
 };
-use mineworld_movement::{Passage, Passages, WalkTo, move_offer_requirement};
+use mineworld_movement::{Passage, Passages, WalkTo, Ways, move_offer_requirement};
 use mineworld_schedule::{Agenda, AgendaLabel, DisclosedAgenda, NextPart};
 use serde_json::{Value, json};
 
 use crate::commute::{Commute, errand_fits, next_part, pending};
-use crate::fetch::FreeHand;
+use crate::fetch::{FreeHand, nearest_food};
 use crate::needs::NeedsPolicy;
 
 const ME: u64 = 3;
@@ -20,6 +20,9 @@ const BOB: u64 = 4;
 const STREET: u64 = 30;
 const STORE: u64 = 31;
 const CAFE: u64 = 33;
+const MARKET: u64 = 34;
+const BAKERY: u64 = 35;
+const DELI: u64 = 36;
 const HOME: u64 = 20;
 const APPLE: u64 = 10;
 const BREAD: u64 = 11;
@@ -72,6 +75,8 @@ struct Scene {
     offers: Vec<(&'static str, u64, Option<u64>, Stand)>,
     /// `shop-stock`: shop place, stocked kinds; `None` discloses no record.
     stock: Option<Vec<(u64, Vec<u64>)>>,
+    /// `ways`: place, doors, length in millimetres; `None` discloses no record.
+    ways: Option<Vec<(u64, u8, i32)>>,
 }
 
 impl Scene {
@@ -84,6 +89,7 @@ impl Scene {
             held: Vec::new(),
             offers: Vec::new(),
             stock: None,
+            ways: None,
         }
     }
 
@@ -157,6 +163,18 @@ impl Scene {
                 })
                 .collect();
             mine.push(record(ME, "shop-stock", json!({ "shops": shops })));
+        }
+        if let Some(ways) = &self.ways {
+            let ways: Vec<Value> = ways
+                .iter()
+                .map(|(to, doors, length)| {
+                    json!({
+                        "place": serde_json::to_value(place(*to)).expect("serializes"),
+                        "doors": doors, "length": length,
+                    })
+                })
+                .collect();
+            mine.push(ComponentRecord::new::<Ways>(id(ME), json!(ways)));
         }
         let me = PerceivedEntity::new(id(ME), EntityType::Person)
             .at(here)
@@ -516,4 +534,180 @@ fn an_errand_fits_only_while_the_commute_stays_ahead_of_it() {
         "a second later the walk back would make me late"
     );
     assert!(fits(seven - 600, None), "no appointment: any errand fits");
+}
+
+// ---- S35 N-i: the nearest shop that has food (F-600-1) -------------------------------------------
+
+/// On a street with no shop through any doorway: three shops two or more doorways away, all stocking
+/// food for me, each with its disclosed way.
+fn far_shops() -> Scene {
+    Scene {
+        place_tags: vec!["street"],
+        doors: vec![(HOME, vec!["residential"]), (STREET + 10, vec!["street"])],
+        stock: Some(vec![
+            (MARKET, vec![APPLE]),
+            (BAKERY, vec![BREAD]),
+            (DELI, vec![BREAD, TEA]),
+        ]),
+        ways: Some(vec![
+            (HOME, 1, 2_000),
+            (STREET + 10, 1, 4_000),
+            (DELI, 2, 30_000),
+            (BAKERY, 3, 9_000),
+            (MARKET, 3, 12_000),
+        ]),
+        ..Scene::at(STREET)
+    }
+}
+
+/// The ranking is (doors, length, `PlaceId`), whatever order `ways` and `shop-stock` list them in, and
+/// row 7 walks to the winner.
+#[test]
+fn the_nearest_shop_with_food_is_ranked_by_doors_then_length_then_place() {
+    let policy = NeedsPolicy::default();
+    let scene = far_shops();
+    let nearest = |scene: &Scene| nearest_food(&scene.build()).map(|way| way.place);
+    assert_eq!(
+        nearest(&scene),
+        Some(place(DELI)),
+        "fewest doorways wins over length"
+    );
+    let walk = decided(&policy, &scene).expect("walks");
+    assert_eq!(what(&walk), ("walk-to".to_owned(), walked(DELI)));
+    let three_doors = Scene {
+        ways: Some(vec![
+            (MARKET, 3, 12_000),
+            (BAKERY, 3, 9_000),
+            (DELI, 4, 1_000),
+        ]),
+        ..scene.clone()
+    };
+    assert_eq!(
+        nearest(&three_doors),
+        Some(place(BAKERY)),
+        "then the shorter way"
+    );
+    let tied = Scene {
+        ways: Some(vec![(BAKERY, 3, 9_000), (MARKET, 3, 9_000)]),
+        ..scene.clone()
+    };
+    assert_eq!(
+        nearest(&tied),
+        Some(place(MARKET)),
+        "then the lowest PlaceId"
+    );
+    // An adjacent shop with food still wins; nearest_food is only the fallback.
+    let adjacent = Scene {
+        doors: vec![(CAFE, vec!["shop"])],
+        stock: Some(vec![(CAFE, vec![APPLE]), (DELI, vec![BREAD])]),
+        ..scene
+    };
+    let walk = decided(&policy, &adjacent).expect("walks");
+    assert_eq!(what(&walk), ("walk-to".to_owned(), walked(CAFE)));
+}
+
+/// A closed shop lists nothing, a shop with only tea has nothing for me, and the place I stand in is
+/// not an errand: each is skipped for the next one.
+#[test]
+fn a_closed_shop_or_one_without_food_for_me_is_skipped() {
+    let scene = far_shops();
+    let skipped = Scene {
+        stock: Some(vec![
+            (MARKET, vec![APPLE]),
+            (BAKERY, Vec::new()),
+            (DELI, vec![TEA]),
+            (STREET, vec![BREAD]),
+        ]),
+        ways: Some(vec![
+            (STREET, 0, 0),
+            (DELI, 2, 30_000),
+            (BAKERY, 3, 9_000),
+            (MARKET, 3, 12_000),
+        ]),
+        ..scene
+    };
+    assert_eq!(
+        nearest_food(&skipped.build()).map(|way| way.place),
+        Some(place(MARKET))
+    );
+    let walk = decided(&NeedsPolicy::default(), &skipped).expect("walks");
+    assert_eq!(what(&walk), ("walk-to".to_owned(), walked(MARKET)));
+}
+
+/// A shop movement discloses no way to — beyond the 32 nearest places — is invisible: the band stays on
+/// my day rather than guess (the disclosure's bound, `DISCLOSED_WAYS`).
+#[test]
+fn a_shop_not_in_my_ways_is_not_an_errand() {
+    let unreachable = Scene {
+        ways: Some(vec![(HOME, 1, 2_000), (STREET + 10, 1, 4_000)]),
+        ..far_shops()
+    };
+    assert_eq!(nearest_food(&unreachable.build()), None);
+    assert_eq!(decided(&NeedsPolicy::default(), &unreachable), None);
+    let one_of_three = Scene {
+        ways: Some(vec![(HOME, 1, 2_000), (BAKERY, 3, 9_000)]),
+        ..far_shops()
+    };
+    assert_eq!(
+        nearest_food(&one_of_three.build()).map(|way| way.place),
+        Some(place(BAKERY)),
+        "only the shop with a way is a candidate"
+    );
+}
+
+/// Row 10 gates the fallback exactly as it gates a doorway: an errand that would make me late is not
+/// walked.
+#[test]
+fn an_errand_that_does_not_fit_is_not_walked() {
+    let scene = far_shops().build();
+    let policy = NeedsPolicy::default();
+    assert_eq!(policy.fetch_within(&scene, false, |_| false), None);
+    let walked_to = policy
+        .fetch_within(&scene, false, |to| to == place(DELI))
+        .flatten()
+        .expect("walks");
+    assert_eq!(what(&walked_to), ("walk-to".to_owned(), walked(DELI)));
+}
+
+/// I-Nc-1: without `ways`, or without `shop-stock`, or without `needs`, nothing is found and the band
+/// decides as before the fallback — here nothing on a two-door street, and out of a one-door home.
+#[test]
+fn without_ways_or_shop_stock_the_band_decides_as_before() {
+    let policy = NeedsPolicy::default();
+    let no_ways = Scene {
+        ways: None,
+        ..far_shops()
+    };
+    assert_eq!(nearest_food(&no_ways.build()), None);
+    assert_eq!(
+        decided(&policy, &no_ways),
+        None,
+        "two doors, no shop: as before"
+    );
+    let no_stock = Scene {
+        stock: None,
+        ..far_shops()
+    };
+    assert_eq!(nearest_food(&no_stock.build()), None);
+    assert_eq!(decided(&policy, &no_stock), None);
+    let home = Scene {
+        at: HOME,
+        place_tags: vec!["residential"],
+        doors: vec![(STREET, vec!["street"])],
+        ways: None,
+        ..far_shops()
+    };
+    let out = decided(&policy, &home).expect("goes out");
+    assert_eq!(
+        what(&out),
+        ("walk-to".to_owned(), walked(STREET)),
+        "a dead end, as before"
+    );
+    // With `ways`, the same home walks straight for the nearest shop instead.
+    let planned = Scene {
+        ways: Some(vec![(STREET, 1, 2_000), (DELI, 3, 30_000)]),
+        ..home
+    };
+    let errand = decided(&policy, &planned).expect("walks");
+    assert_eq!(what(&errand), ("walk-to".to_owned(), walked(DELI)));
 }

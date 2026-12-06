@@ -169,3 +169,53 @@ Social Café has no `needs`, so it is byte-identical (I-Nc-1).
 | Q-Ni-2 | Only shops count as food sources (`shop-stock`), not eat-tagged places without a shop? | **Yes** for this PR. A place with free food would need its own disclosure. |
 | Q-Ni-3 | `Errand` reuses `base.eat` with no new weight? | **Yes.** No hand-tuning. |
 | Q-Ni-4 | Accept the golden and #670 re-records as part of this PR? | **Yes.** The behaviour change is the point. |
+
+---
+
+## 7. Execution contract (filled at implementation start, 2026-12-05)
+
+```text
+PROJECT / PR:            MVP-0 S35 N-i — food errands (F-600-1), PR "S35 N-i: a hungry person goes to the
+                         nearest place that has food (F-600-1)"
+PRIMARY DESIGN DOC:      .structured-coding/plans/mvp0/pr-s35-ni-food-errand.md (this file)
+RELATED / BINDING DOCS:  pr-s35-nh-hands-and-errands.md (fetch band, errand_fits); research-use/social-framework.md §9;
+                         trial-a-social-sim.md (the #670 checklist); CLAUDE.md; docs/ENGINEERING_STANDARDS.md
+IMPLEMENTATION BASE:     origin/main @ dd8a66297 + origin/docs/plan-social-framework @ 94e54eb9 (#679, this design)
+                         + origin/fix/600-residents-eat @ 6409fcab (#677, Choice::Eat and base.eat); main is merged
+                         again before the final push
+BRANCH / WORKTREE:       mvp0/pr-s35-ni-food-errand, /Users/yuema137/mineworld-worktrees/impl-ni-errand (one owner)
+APPROVED SCOPE:          §2–§4 of this document: nearest_food + rule row 7 fallback (C1); motivated Choice::Errand
+                         (C2); town acceptance and golden/checklist re-records (C3)
+FROZEN INVARIANTS:       no contract change; no kernel change; no new disclosure, world rule or client logic; no new
+                         weight (Errand scores base.eat × hungry × eating hour); I-Nc-1 (worlds without needs,
+                         shop-stock or ways decide as before); ARC-27 (pure, no draw, no state); Social Café
+                         byte-identical
+AUTONOMOUS VALIDATION:   affected test binaries, fmt, clippy on touched crates; the #[ignore]d town tests once on
+                         the final head (one heavy job, R-LOAD-1); no full-workspace run, no milestone dispatch, no
+                         Godot
+ENDPOINT AUTHORITY:      implementation + local validation: authorized (primary's dispatch, 2026-12-05)
+                         semantic commits: authorized (same); branch push: authorized, never force, never main
+                         (CLAUDE.md §3.4 grant 2026-11-27); PR creation: authorized (same); CI repair: authorized
+                         merge: explicit operator / primary authorization only — not this session
+POST-MERGE SYNC OWNER:   the primary session (step/overall); this session owns this ledger and the evidence
+NORMAL STOP CONDITION:   PR opened, pushed, evidence recorded — READY FOR REVIEW, DO NOT MERGE
+```
+
+## 8. Ledger
+
+### C1 — the shared function and `rule`
+
+- [x] Implementation: `fetch::nearest_food` (public, reads `needs` itself) and its private twin `nearest_with`
+  (for the band, which has already read `needs` and holdings); row 7's fallback; module doc table.
+- [x] Validation (`cargo test -p mineworld-rule-controller`, 106 passed): five new tests in `fetch_tests.rs`
+  (ranking on a three-shop fixture, closed/no-food/here skipped, not in `ways` skipped, `errand_fits` false gives no
+  walk, without `ways`/`shop-stock` as before plus the one-door dead end unchanged); every existing test unchanged.
+- [x] Mutations: (a) dropping the `ways` filter (a missing way ranks as 0 doors) fails 3 tests including
+  `a_shop_not_in_my_ways_is_not_an_errand`; (b) ranking by (length, doors, id) fails 2 tests; (c) removing the
+  fallback fails 4 tests.
+- [x] Review: `fetch.rs` 443 → 494 lines; `fetch_within` grows by 3 lines (it was already ~90; no new branch). No new
+  dependency (`mineworld_movement` was already one). Bounded deviation BD-Ni-1 below.
+
+**BD-Ni-1 (bounded).** §2 writes `nearest_food(observation, food)`; `Food` is private to `fetch.rs`, so the public
+function takes the observation alone and reads `needs`' `kinds` and `holdings` from it, and the band calls the private
+`nearest_with` with what it has already read. Same inputs, same result; no public type was added.
