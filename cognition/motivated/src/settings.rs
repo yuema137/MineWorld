@@ -47,9 +47,13 @@ pub struct Base {
     /// Walk through a doorway.
     #[schemars(range(min = 0, max = 1_000))]
     pub door: u32,
-    /// Attempt a complete affordance the world offers.
+    /// Attempt a complete affordance the world offers that is not food (`eat` weighs food offers).
     #[schemars(range(min = 0, max = 1_000))]
     pub offered: u32,
+    /// Attempt a food offer the world makes — an `eat`, `drink` or `buy` of a kind my `needs` says nourishes
+    /// me — scored by the eating hour and my hunger (#600, F-Nc3-1). Any other buy is `offered`.
+    #[schemars(range(min = 0, max = 1_000))]
+    pub eat: u32,
     /// Wander to a point nearby.
     #[schemars(range(min = 0, max = 1_000))]
     pub wander: u32,
@@ -224,6 +228,18 @@ pub struct Settings {
     pub governance: GovernancePolicy,
 }
 
+/// The default of [`Base::eat`] (#600, F-Nc3-1; the operator's ruling of 2026-12-05: at least 300).
+///
+/// A food offer scores `eat` × the `eating` hour × `hungry`, so `eat` sets how hungry a person must be,
+/// and at which hours, before a food offer reaches the band of `stay` (300, cutoff 270). Measured on
+/// Market Town with every seat `motivated` (seed 7, 3 days): at 300 people ate only at 12:00 and
+/// 18:00–19:00, about two items a day, TV distance 672 ‰ from ATUS Table A-3's eating-and-drinking row;
+/// at 400, 521 ‰ and no breakfast; at 500, 380 ‰, breakfast, lunch and dinner, about six items a day,
+/// which is the town's sizing (2 160 hunger points a day); at 600 people also ate at 10:00, 14:00 and
+/// 16:00. At 500 a food offer to a person below hunger 270 scores under 270 at every hour, so `stay` wins
+/// over food when nobody is hungry.
+pub const EAT: u32 = 500;
+
 /// The default of [`Settings::homeward`]: `needs`' default `tiredness_per_hour`.
 pub const HOMEWARD: u16 = 60;
 
@@ -255,6 +271,9 @@ impl Settings {
                 leave: 150,
                 door: 250,
                 offered: 200,
+                // The operator's ruling of 2026-12-05 on F-Nc3-1 (#600): at least `stay`'s 300, so a hungry
+                // person at a mealtime reaches the band `stay` sets.
+                eat: EAT,
                 wander: 250,
                 commute: 1_000,
                 penalize: 600,

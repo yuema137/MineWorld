@@ -53,8 +53,8 @@ struct RawRule {
 }
 
 /// The options a `base` entry may name (§5.4; `commute`, `ARC-282`; `sleep`, `ARC-286`; `sit` and
-/// `seek-seat`, S34-d1 SD-d-4).
-const OPTIONS: [&str; 17] = [
+/// `seek-seat`, S34-d1 SD-d-4; `eat`, #600 F-Nc3-1; `vote`, ARC-380).
+const OPTIONS: [&str; 18] = [
     "agenda",
     "stay",
     "greet",
@@ -64,6 +64,7 @@ const OPTIONS: [&str; 17] = [
     "leave",
     "door",
     "offered",
+    "eat",
     "wander",
     "commute",
     "penalize",
@@ -357,6 +358,7 @@ fn set_base<E: DeError>(base: &mut Base, name: &str, value: u32) -> Result<(), E
         "leave" => &mut base.leave,
         "door" => &mut base.door,
         "offered" => &mut base.offered,
+        "eat" => &mut base.eat,
         "wander" => &mut base.wander,
         "commute" => &mut base.commute,
         "penalize" => &mut base.penalize,
