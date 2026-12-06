@@ -420,3 +420,30 @@ fn a_hungry_resident_at_mealtime_buys_food() {
         assert_eq!(buys_of(at, 900, CANDLE), 0, "a candle at {}:00", at / 3_600);
     }
 }
+
+/// #677: where `needs` discloses nothing, nothing tells food from a candle, so an `eat` (and any `buy`)
+/// stays the generic `offered` option, scored `offered` × the shopping hour, exactly as before #600.
+#[test]
+fn without_needs_a_food_offer_is_offered_by_the_shopping_hour() {
+    let settings = Settings::defaults();
+    for hour in [8, 12, 15, 18] {
+        let entries = scored(&view(hour * 3_600, None).build());
+        assert!(
+            !entries
+                .iter()
+                .any(|entry| matches!(entry.choice, Choice::Eat(_))),
+            "{hour}:00 {entries:?}"
+        );
+        let shopping = settings
+            .curves
+            .atus
+            .get("shopping")
+            .expect("the shopping curve")
+            .at(hour);
+        assert_eq!(
+            score_of(&entries, |choice| *choice == Choice::Offered(1)),
+            crate::score::combine(settings.base.offered, &[shopping]),
+            "the eat of item 7 at {hour}:00"
+        );
+    }
+}
