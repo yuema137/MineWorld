@@ -433,6 +433,46 @@ a per-world `(pack, seat, roots)` table is the fix when a third world needs a br
 - Godot on the merge (slot wrapper): `shown_parity` Lakeside cases 2/2 PASS (53 s); `client_2d_many` place names
   PASS (26 s).
 
+**Coordinator mutation follow-up, 2026-12-06 (M1 survived at `3e69022c`).**
+
+- **M1:** `outdoor.square.dressing[0].role` `"prop:lime-tree"` → `"prop:lime-treex"` in `2D/renderer/godot.yaml`.
+  `check_client_rules.py --check-pack presentation/mineworld-default/2D` reported PASS. Cause: the role scan matched
+  only `(prop|texture):[a-z_]+`, so no hyphenated role (`prop:lime-tree`, `prop:arcade-pier`,
+  `prop:departures-board`, `prop:ticket-window`) was ever checked. Also, `--check-pack` was not run by any CI layer
+  (my earlier hand-back said it runs in `fast`; that was wrong).
+- **Fix:**
+  - `check_client_rules.py` now collects every `role` value of the renderer file, plus role-shaped `prop:`/`texture:`
+    literals (`[a-z0-9_-]`), and reports each one the default set does not bind, with its path. The message says
+    it is a missing reference, not AC-h-5's `facade:unknown` fallback. Façade roles come from a place's tags, not
+    from this file, so AC-h-5's behaviour is unchanged.
+  - Four self-test cases: the M1 role is found; a bound hyphenated role passes; an unbound literal is found; a
+    renderer without roles passes.
+  - `ci_layer.py` `fast` now runs `check_client_rules.py --self-test` and `--check-pack presentation/mineworld-default/2D`.
+    This changes CI, so the PR needs one full run on its final head (CLAUDE.md §3.4).
+  - The default pack passes with the wider scan, so no existing pack relied on an unbound renderer role.
+  - M1 re-planted: FAIL (1 finding, `outdoor.square.dressing[0].role names prop:lime-treex …`); restored: PASS.
+  - M1 against the Godot tests (macOS, slot wrapper): `shown_parity::lakeside_lane_one_world_two_views` FAILS, but only
+    incidentally. In its `--drop-doorway` negative, the 2D client hits `SCRIPT ERROR: Cannot call method
+    'queue_free' on a null value` at `clients/2d/scripts/scene/places.gd:291` (`_rebuild`): an unbound dressing role
+    leaves a null in `_dressing`. `lakeside_without_the_bakery_depiction_still_shows_its_doorway` and
+    `client_2d_many` place names PASS under M1. The pack check is the intended gate; the null handling in
+    `places.gd` is a separate client robustness finding, recorded here and not fixed in this PR.
+- **Disclosed gap, zh_Hans removal:** no world declares the languages it supports anywhere (`world.yaml` has no such
+  field; `ARC-363` forms are the only record). Rule adopted, test-only (no validator or contract change):
+  *every locale that any named place of a world has a form in must have a non-empty form on every named place of
+  that world.* Bodies Yard (no forms) passes; Social Café, Market Town and Lakeside have full `zh_Hans` coverage.
+  - New `tests/acceptance/tests/place_name_forms.rs`: the scan over every tracked `worlds/*/places/*.yaml`, plus
+    a synthetic case test (dropped, empty, full, none). `tests/acceptance` joins every non-empty Rust selection,
+    and a `worlds/` change selects the Rust tests that name `worlds`, so it runs on PRs.
+  - Mutation: the `zh_Hans` form dropped from `pier.yaml` → FAIL naming `worlds/lakeside/places/pier.yaml: no
+    zh_Hans form`; restored: PASS.
+  - An empty form was already refused by `mineworld validate` ("a name must be 1 to 64 bytes"); checked by hand.
+  - Proposal for later (not done here): if worlds should declare their languages, a `world.yaml` field listing
+    locales would let the validator refuse a missing form; it is a `MODULE_SPEC.md` §4.1 change for review.
+- **Record-keeping:** the merge commit `dec09f06`'s message says "#693 bodies v11". Main's reason line, and S33-h's
+  reason line that cites it, say `#692` (F-Ni-3). The commit message cannot be amended after push; no tracked file
+  carries the wrong number.
+
 **Design review (2026-10-18).** One independent Opus reviewer, verdict REQUEST CHANGES, no blockers; the price
 arithmetic confirmed. Applied before the PR opened: M-h-1 names the 3D depiction, not the stub.
 

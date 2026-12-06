@@ -412,6 +412,20 @@ def self_test() -> list[str]:
         ("an unknown way to show is found", {"spoke": {"show": "shout"}}, True),
         ("a well-formed table passes", {"spoke": {"show": "bubble", "text": "utterance"}}, False),
     ]
+    role_cases = [
+        ("a dressing role with no binding is found (M1, S33-h)",
+         {"outdoor": {"square": {"dressing": [{"role": "prop:lime-treex"}]}}}, True),
+        ("a hyphenated dressing role that is bound passes",
+         {"outdoor": {"square": {"dressing": [{"role": "prop:lime-tree"}]}}}, False),
+        ("an unbound prop literal outside a role key is found", {"paper": "texture:papyrus"}, True),
+        ("a renderer without roles passes", {"events": {}}, False),
+    ]
+    for claim, renderer, expect in role_cases:
+        found = unbound_roles(renderer, {"prop:lime-tree": "tree_lime", "texture:paper": "paper"})
+        if bool(found) != expect:
+            failures.append(f"roles self-test FAIL: {claim}: {found}")
+        else:
+            print(f"roles self-test PASS: {claim}")
     for claim, types, expect in pack_cases:
         found = check_events({"events": {"bubble_seconds": 6, "notice_seconds": 5, "types": types}})
         if bool(found) != expect:
@@ -442,6 +456,41 @@ def check_scope(base: str) -> list[str]:
         if path in SCOPE_FILES or path.startswith(SCOPE_PREFIXES):
             continue
         findings.append(f"{path}: outside the 2D client's allowed paths (I-4)")
+    return findings
+
+
+# A role the renderer file names (`"role": ...` in a dressing, fitting or prop list, or a `prop:`/`texture:`
+# literal elsewhere) must be bound by the pack's default set. A renderer role without a binding is a missing
+# reference, like a sprite whose file is missing: the drawing it asks for silently vanishes. That is not the
+# deliberate fallback of AC-h-5 (S33-h): a place whose `facade:<tag>` has no binding draws `facade:unknown`,
+# and façade roles come from a place's tags, never from this file, so they are not checked here.
+ROLE_LITERAL = re.compile(r'^(?:prop|texture):[a-z0-9_-]+$')
+
+
+def renderer_roles(node, where: str = "") -> list[tuple[str, str]]:
+    """Every role the renderer file names, with where: `role` values, and role-shaped string literals."""
+    found: list[tuple[str, str]] = []
+    if isinstance(node, dict):
+        for key, value in node.items():
+            here = f"{where}.{key}" if where else str(key)
+            if key == "role" and isinstance(value, str):
+                found.append((value, here))
+            else:
+                found.extend(renderer_roles(value, here))
+    elif isinstance(node, list):
+        for index, value in enumerate(node):
+            found.extend(renderer_roles(value, f"{where}[{index}]"))
+    elif isinstance(node, str) and ROLE_LITERAL.match(node):
+        found.append((node, where))
+    return found
+
+
+def unbound_roles(renderer: dict, default: dict) -> list[str]:
+    findings = []
+    for role, where in renderer_roles(renderer):
+        if role not in default:
+            findings.append(f"renderer/godot.yaml {where} names {role}, which the default set does not bind: "
+                            "a missing reference (the drawing would vanish), not AC-h-5's facade:unknown fallback")
     return findings
 
 
@@ -492,11 +541,8 @@ def check_pack(directory: str) -> list[str]:
         for role, target in roles.items():
             if not directional(target):
                 findings.append(f"asset_bindings.yaml: set {set_name}: {role} -> {target} is no sprite")
-    asked = set(re.findall(r'"((?:prop|texture):[a-z_]+)"', json.dumps(renderer)))
     default = resolved.get(bindings.get("default_set"), {})
-    for role in sorted(asked):
-        if role not in default:
-            findings.append(f"renderer/godot.yaml names {role}, which the default set does not bind")
+    findings.extend(unbound_roles(renderer, default))
     for key in ("shader",):
         for effect in renderer.get("effects", {}).values():
             if key in effect and not (pack / effect[key]).is_file():
