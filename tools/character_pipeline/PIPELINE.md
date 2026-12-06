@@ -105,6 +105,7 @@ Any other number in a Blender script is a parameter, and a review question (B7) 
 | `identifiers <file> …` | AI-identifier inspection (port of `inspect_ids.py`) | standard library |
 | `pose-sheet <asset.glb or .gltf> --out <dir> [--character-yaml <path>] [--label <name>] [--grip] [--project <dir>] [--plant-seat-gap <m>]` | the step-26 §6.4 pose sheet (§15): frames, `report.json`, `sheet.html`; exit 1 when any frame is flagged | Godot 4.7, windowed |
 | `contact <asset.glb> [--outfit <outfit_manifest.json>] [--tolerances <pack file>]` | C-1 on a body at rest; with `--outfit`, C-2 on an assembled outfit (§18); exit 1 on any FAIL | the root uv environment (numpy, libigl, trimesh, python-fcl) |
+| `ground --out <dir> [--only <id> …] [--write] [--keep-dumps] [--dump-pose]` | the ground and arm contact of every body the 3D client draws (§15.1, G-4w, G-9w, CC-11's readings); `--write` records the blocks CC-9, CC-10 and CC-11 re-judge; exit 1 when a body fails. Run as `uv run --locked python tools/character_pipeline/cast.py ground …` (§15.1, "The reproducing command") | Godot 4.7, headless; the root uv environment |
 | `contact-items [--root <model library>] [--tolerances <pack file>]` | C-3 and C-4 over every prop of the library (§18); exit 1 on a failure that is not a recorded finding | the root uv environment |
 | `contact-scene <dump dir> [--root <model library>] [--tolerances <pack file>]` | the drawn props of a props dump (every `props-*.json` under the directory) against their places' solids and support (§18); exit 1 on a failure that is not a recorded finding | the root uv environment |
 
@@ -581,6 +582,29 @@ with every committed body at its own `res://` path (the client's index's referen
 the probe headless at 30 fps with each body built exactly as the client builds it (`Human.build_character` from its
 manifest; the protagonist on the `REFERENCE` slot), prints the table and every failure, writes `<out>/judged.json`,
 and exits 1 if any body fails.
+
+**The reproducing command (issue #704).** The recorded `ground`, `ground.arms` and `stand_gates` blocks are reproduced
+by exactly one command, from the repository root, through the heavy-job slot on a shared machine:
+
+```sh
+uv run --locked python tools/character_pipeline/cast.py ground --out <dir> [--only <id> …]
+```
+
+No other step or flag produces `arms`: G-9w judges every full frame of the same run. The command needs the
+repository's uv environment, whose dev group holds numpy and libigl (`pyproject.toml`, DEP-142); a bare `python3`
+lacks them, every G-9w frame would "cannot look", and the arms block would come back empty. So `ground` refuses
+before Godot runs when either is missing, naming this command. It also refuses, instead of judging, a run whose
+scratch project did not build the client as the client builds it. On issue #704's branch a file the client loads was
+missing from `pose_sheet.COPIED`, and every body stood unanimated and unlifted, rest −17.7 mm, so its numbers describe
+no body. The checks, in order:
+- an `ERROR:` line in `import.log`;
+- a `SCRIPT ERROR:`, `Failed to load script`, `Failed loading resource`, `Resource file not found` or
+  `Cannot open file` line in `probe.log` (named diagnoses, read first because they say what broke);
+- the positive check, which holds whatever Godot printed: every body asked for has a row in `ground.json`, and its
+  rest reading and its Stand loop's lowest and highest readings are not all equal. A body that never animated reads
+  the same lowest point in all three; the refusal names the body and the three readings. Run without `--write`, the output
+compares field by field with the recorded blocks; on `main` at `ee7bf46a` it matched them exactly for
+`vera-lindgren` and `bob-achterberg`.
 
 **Plants (generated variants).** `--plant-sole-offset <m>` raises the floor reference the gate reads by `m` in every
 dumped frame, so the body reads as sunk by `m` (lowering the body itself would not work: `GroundContact` lifts it back
