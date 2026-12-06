@@ -2063,6 +2063,16 @@ declarations into [`docs/reference/interaction-list.md`](reference/interaction-l
 | **reference list** | A section compiled into a pack: always `default` (today's behaviour), and any named list the pack ships. |
 | **region** | A place whose section entries override the world's for that place. |
 
+**The list and rules-in-use** (`ARC-379`). The list is the operational part of an Institution's rules-in-use
+([`CORE_CONCEPTS.md`](CORE_CONCEPTS.md) §9.3) for the installed actions:
+- A **role** here is a position in one interaction. It is not an **Office**, which is a slot a Person holds in an
+  Institution.
+- An entity class is a tag, fixed during play. Holding an Office is a Relation that may change.
+- A **rule** here is a permission (`permit` or `forbid`). An obligation is a **Commitment** (CORE_CONCEPTS §9.2),
+  never a rule.
+- A list's conditions are places and regions only. An entry that applies while a **Provision** is in force is not
+  part of this grammar until a decision record adds it.
+
 **Classes** (`ARC-64`). `configure/classes.yaml`, listed as `classes` in `configure:`:
 
 ```yaml
@@ -2347,6 +2357,17 @@ refused.
   whose `of` is not the kind's `n` is refused by `needs` (`needs-portion-count-differs`), a bug guard: `M` and
   every `K` are genesis facts, so `n` never changes for a save's life and an opened unit can always be eaten
   to the end. The motivation score stays that of the whole kind.
+
+  **The meal (`consumption` v3, `action-duration` D-AD-2).** Every accepted `eat` or `drink` — whichever of
+  `items-consumed` or `portion-used` it states — also starts the eater's `meal` Process (owned by `consumption`,
+  one per eater, participants `[eater]`) when they are not at one, ending at the act's instant plus
+  `MEAL_LENGTH` (1 200 s) for food or `DRINK_LENGTH` (600 s) for a drink. A further act during it appends its
+  item to the meal and moves the end to its instant plus its length when that is later; a shorter act never
+  pulls the end in. At the end `consumption` states `meal-ended { person, items, started }`, caused by the
+  Process, `Visibility::Participants` with the eater as sole participant, not biographical: `items` is the item
+  of every act in order (a portion contributes its kind once per bite), `started` the first act's instant. Both
+  lengths are compiled defaults, not section parameters. Effects stay at each act's instant; nothing about a
+  meal is disclosed to others (`ARC-173`); no action is refused because of a meal.
 
   **The record is schema 3**: each `kinds[]` and `nourishment[]` entry adds `portions` (an integer ≥ 2) only
   when the kind is eaten in two or more, so a reader says "a loaf feeds 3 meals" without computing it. Schema 3
