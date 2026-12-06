@@ -80,6 +80,8 @@ LAYERS: dict[str, list[list[str]]] = {
         # The cast binding's structure (`ARC-92`): the committed file, then the checker's own cases.
         ["python3", "scripts/check_cast.py"],
         ["python3", "scripts/check_cast.py", "--self-test"],
+        # Which cast bodies the LFS re-read of CC-13b pulls (the step itself runs in ci.yml's `fast` job).
+        ["python3", "scripts/ci_cast_lfs.py", "--self-test"],
         # #609: every quit of the 3D client drains pipeline compilation first (SliceQuit); none quits directly.
         ["python3", "scripts/check_quit_paths.py"],
         ["python3", "scripts/check_quit_paths.py", "--self-test"],

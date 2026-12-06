@@ -1,8 +1,10 @@
 {
   "format": 1,
   "about": "The neck-link reference of mwcast/neck.py and scripts/check_cast.py CC-13 (PIPELINE.md §15.3). Means and SDs in mm, from C. C. Gordon et al., '2012 Anthropometric Survey of U.S. Army Personnel: Methods and Summary Statistics', NATICK/TR-15/007 (2014), summary tables read from https://tools.openlab.psu.edu/publicData/ANSURII-TR15-007.pdf on 2026-11-30: (75) Stature, (22) Cervicale Height, (2) Acromial Height, derived (D16) Eye Height, (D31) Tragion Height and (D20) Neck Link, the vertical distance from the cervicale to the tragion (STATURE minus TRAGION-TOP OF HEAD minus CERVICALE HEIGHT). Females n = 1986, males n = 4082.",
-  "gate_sd": 2,
-  "gate_why": "A standing body's neck link, as a ratio to its stature, lies within the ANSUR II mean +/- 2 SD of D20 over the mean stature of its sex (about 95 % of the surveyed adults). The SD is D20's own (11.1 % and 11.8 % coefficient of variation), not a tolerance chosen for the cast.",
+  "runtime_gate_sd": 1,
+  "runtime_gate_why": "Operator ruling 2026-12-05 (option 2 of step-26 F-S26-14): CC-13a gates only the runtime change, the standing neck link minus the bind (authored) link, within 1 SD of D20 scaled by stature over the mean stature of the sex. Both links come from the same estimator, so the bias of its cervicale anchor (PIPELINE.md §15.3, Validation) cancels. One SD is the person-to-person spread of D20: a runtime that moves a neck by more makes the body read as someone else's neck. Wes Calloway before the neck fix moved +36.9..+41.0 mm against a 13.5 mm bound (the first, shoulder-joint estimator understated it as +15.3..+20.0 mm: his shoulders rose).",
+  "band_sd": 2,
+  "band_why": "Informational only, estimator-limited (operator ruling 2026-12-05): the standing link's ratio to stature against D20's mean +/- 2 SD is recorded in each neck block (band_ratio) and never gated. The estimator's cervicale anchor reads men's links 16-77 mm long on the bodies read (PIPELINE.md §15.3, Validation).",
   "ansur2": {
     "female": {
       "stature_mm": 1628.5,
@@ -44,12 +46,6 @@
         "value": 19.0,
         "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
         "why": "fitted before the neck fix: Neck -> Head 19.0 deg against CharMorph's 20.7; in the Stand loop the head stands -2.4..1.7 deg from its authored pitch (+ chin up)"
-      },
-      {
-        "reading": "neck.stand_ratio",
-        "value": 0.0841,
-        "lane": "the cast pipeline (step-26 F-S26-14): first validate the neck estimator against the mesh's own C7 and tragion; only then is regenerating or re-fitting this body an operator decision (it may need paid generation). Not the neck fit, not the shoulder re-rest",
-        "why": "bind link already out of band (cause not established: authored proportions or the cervicale landmark): 159.7 mm, 0.0882 of stature; standing neck link 150.0..152.2 mm (0.0829..0.0841 of stature) outside ANSUR II D20 0.0469..0.0758 (male)"
       }
     ],
     "bruno-lindqvist": [
@@ -58,12 +54,6 @@
         "value": 19.6,
         "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
         "why": "fitted before the neck fix: Neck -> Head 19.6 deg against CharMorph's 20.7; in the Stand loop the head stands -2.2..2.0 deg from its authored pitch (+ chin up)"
-      },
-      {
-        "reading": "neck.stand_ratio",
-        "value": 0.08,
-        "lane": "the cast pipeline (step-26 F-S26-14): first validate the neck estimator against the mesh's own C7 and tragion; only then is regenerating or re-fitting this body an operator decision (it may need paid generation). Not the neck fit, not the shoulder re-rest",
-        "why": "bind link already out of band (cause not established: authored proportions or the cervicale landmark): 140.3 mm, 0.083 of stature; standing neck link 133.6..135.2 mm (0.0791..0.08 of stature) outside ANSUR II D20 0.0469..0.0758 (male)"
       }
     ],
     "carol-mensah": [
@@ -96,12 +86,6 @@
         "value": 22.8,
         "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
         "why": "fitted before the neck fix: Neck -> Head 22.8 deg against CharMorph's 20.7; in the Stand loop the head stands 2.0..6.1 deg from its authored pitch (+ chin up)"
-      },
-      {
-        "reading": "neck.stand_ratio",
-        "value": 0.0802,
-        "lane": "the cast pipeline (step-26 F-S26-14): first validate the neck estimator against the mesh's own C7 and tragion; only then is regenerating or re-fitting this body an operator decision (it may need paid generation). Not the neck fit, not the shoulder re-rest",
-        "why": "bind link already out of band (cause not established: authored proportions or the cervicale landmark): 135.2 mm, 0.08 of stature; standing neck link 133.8..135.5 mm (0.0792..0.0802 of stature) outside ANSUR II D20 0.0469..0.0758 (male)"
       }
     ],
     "elin-berg": [
@@ -110,12 +94,6 @@
         "value": 26.1,
         "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
         "why": "fitted before the neck fix: Neck -> Head 26.1 deg against CharMorph's 20.7; in the Stand loop the head stands 4.4..8.4 deg from its authored pitch (+ chin up)"
-      },
-      {
-        "reading": "neck.stand_ratio",
-        "value": 0.0814,
-        "lane": "the cast pipeline (step-26 F-S26-14): first validate the neck estimator against the mesh's own C7 and tragion; only then is regenerating or re-fitting this body an operator decision (it may need paid generation). Not the neck fit, not the shoulder re-rest",
-        "why": "bind link already out of band (cause not established: authored proportions or the cervicale landmark): 119.4 mm, 0.0807 of stature; standing neck link 119.5..120.4 mm (0.0807..0.0814 of stature) outside ANSUR II D20 0.0508..0.0798 (female)"
       }
     ],
     "erin-walsh": [
@@ -134,10 +112,10 @@
         "why": "fitted before the neck fix: Neck -> Head 17.3 deg against CharMorph's 20.7; in the Stand loop the head stands -4.6..-0.6 deg from its authored pitch (+ chin up)"
       },
       {
-        "reading": "neck.stand_ratio",
-        "value": 0.0835,
-        "lane": "the cast pipeline (step-26 F-S26-14): first validate the neck estimator against the mesh's own C7 and tragion; only then is regenerating or re-fitting this body an operator decision (it may need paid generation). Not the neck fit, not the shoulder re-rest",
-        "why": "bind link already out of band (cause not established: authored proportions or the cervicale landmark): 162.8 mm, 0.0904 of stature; standing neck link 146.2..150.3 mm (0.0812..0.0835 of stature) outside ANSUR II D20 0.0469..0.0758 (male)"
+        "reading": "neck.stand_change_mm",
+        "value": -16.6,
+        "lane": "cast re-fit through fit_bind.py (fix/cast-neck-refit-19b, after #608)",
+        "why": "fitted before the neck fix (Neck -> Head off CharMorph's 20.7 deg, see neck.tilt_deg): the standing link moves -16.6..-12.5 mm from the authored one; the re-fitted body moves -11.9..-8.4 mm (scratch probe 2026-12-05) and passes"
       }
     ],
     "finn-halvorsen": [
@@ -164,10 +142,10 @@
         "why": "fitted before the neck fix: Neck -> Head 27.3 deg against CharMorph's 20.7; in the Stand loop the head stands 7.1..11.1 deg from its authored pitch (+ chin up)"
       },
       {
-        "reading": "neck.stand_ratio",
-        "value": 0.0891,
-        "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19)",
-        "why": "fitted before the neck fix (bind link 121.5 mm, 0.0779 of stature, is in band; the head stands tipped in the Stand loop); standing neck link 131.9..139.0 mm (0.0846..0.0891 of stature) outside ANSUR II D20 0.0508..0.0798 (female)"
+        "reading": "neck.stand_change_mm",
+        "value": 17.5,
+        "lane": "cast re-fit through fit_bind.py (fix/cast-neck-refit-19b, after #608)",
+        "why": "fitted before the neck fix (Neck -> Head off CharMorph's 20.7 deg, see neck.tilt_deg): the standing link moves +10.4..+17.5 mm from the authored one; the re-fitted body moves -5.5..+2.9 mm (scratch probe 2026-12-05) and passes"
       }
     ],
     "hana-sato": [
@@ -184,12 +162,6 @@
         "value": 23.4,
         "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
         "why": "fitted before the neck fix: Neck -> Head 23.4 deg against CharMorph's 20.7; in the Stand loop the head stands 2.0..6.1 deg from its authored pitch (+ chin up)"
-      },
-      {
-        "reading": "neck.stand_ratio",
-        "value": 0.0771,
-        "lane": "the cast pipeline (step-26 F-S26-14): first validate the neck estimator against the mesh's own C7 and tragion; only then is regenerating or re-fitting this body an operator decision (it may need paid generation). Not the neck fit, not the shoulder re-rest",
-        "why": "bind link already out of band (cause not established: authored proportions or the cervicale landmark): 129.8 mm, 0.0782 of stature; standing neck link 126.3..128.0 mm (0.0761..0.0771 of stature) outside ANSUR II D20 0.0469..0.0758 (male)"
       }
     ],
     "ines-duarte": [
@@ -206,12 +178,6 @@
         "value": 25.7,
         "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
         "why": "fitted before the neck fix: Neck -> Head 25.7 deg against CharMorph's 20.7; in the Stand loop the head stands 5.0..9.2 deg from its authored pitch (+ chin up)"
-      },
-      {
-        "reading": "neck.stand_ratio",
-        "value": 0.0793,
-        "lane": "the cast pipeline (step-26 F-S26-14): first validate the neck estimator against the mesh's own C7 and tragion; only then is regenerating or re-fitting this body an operator decision (it may need paid generation). Not the neck fit, not the shoulder re-rest",
-        "why": "bind link already out of band (cause not established: authored proportions or the cervicale landmark): 128.9 mm, 0.0772 of stature; standing neck link 131.1..132.5 mm (0.0785..0.0793 of stature) outside ANSUR II D20 0.0469..0.0758 (male)"
       }
     ],
     "nils-aaltonen": [
@@ -220,6 +186,12 @@
         "value": 23.8,
         "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
         "why": "fitted before the neck fix: Neck -> Head 23.8 deg against CharMorph's 20.7; in the Stand loop the head stands 1.4..5.7 deg from its authored pitch (+ chin up)"
+      },
+      {
+        "reading": "neck.stand_change_mm",
+        "value": 16.0,
+        "lane": "cast re-fit through fit_bind.py (fix/cast-neck-refit-19b, after #608)",
+        "why": "fitted before the neck fix (Neck -> Head off CharMorph's 20.7 deg, see neck.tilt_deg): the standing link moves +5.6..+16.0 mm from the authored one; the re-fitted body moves -4.6..+6.6 mm (scratch probe 2026-12-05) and passes"
       }
     ],
     "otto-brandt": [
@@ -228,12 +200,6 @@
         "value": 22.5,
         "lane": "cast re-fit through fit_bind.py (follow-up branch fix/cast-neck-refit-19, coordinator ruling 2026-12-01)",
         "why": "fitted before the neck fix: Neck -> Head 22.5 deg against CharMorph's 20.7; in the Stand loop the head stands 2.3..6.6 deg from its authored pitch (+ chin up)"
-      },
-      {
-        "reading": "neck.stand_ratio",
-        "value": 0.0838,
-        "lane": "the cast pipeline (step-26 F-S26-14): first validate the neck estimator against the mesh's own C7 and tragion; only then is regenerating or re-fitting this body an operator decision (it may need paid generation). Not the neck fit, not the shoulder re-rest",
-        "why": "bind link already out of band (cause not established: authored proportions or the cervicale landmark): 143.9 mm, 0.0852 of stature; standing neck link 139.7..141.6 mm (0.0827..0.0838 of stature) outside ANSUR II D20 0.0469..0.0758 (male)"
       }
     ]
   }
