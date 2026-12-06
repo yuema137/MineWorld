@@ -172,7 +172,10 @@ class OpenAICompatibleBackend:
         """Every request whose body this backend has finished writing to the server, for the gateway's charge of a
         call cut mid-flight (`gateway.requests_begun`; red team 565-g6 §2b; §11.17 (3)). Counted on the HTTP
         transport's `send_request_body.complete` trace event, or, for a transport that emits no trace (httpx2's
-        mock), once it answered; a call cut before its body left is not a request sent."""
+        mock), once it answered; a call cut before its body left is not a request sent. Accepted residual (red
+        team 565-20261205, LOW): a cancellation delivered on the trace callback's own `await`, after the last byte
+        reached the socket but before it is counted, leaves that request uncharged; the window is the trace
+        call's, sub-millisecond, and every other path counts (pr-playable-dialogue-memory.md §11.27)."""
 
     async def complete(self, request: CompletionRequest) -> Completion | BackendFailure:
         first = await self._send(request)

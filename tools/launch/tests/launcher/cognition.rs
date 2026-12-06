@@ -287,9 +287,12 @@ pub fn cognition_child_is_started_with_its_own_environment_and_stopped_before_th
         .map(|path| fs::read_to_string(path).expect("the server's log"))
         .collect::<String>();
     assert!(server_log.contains("; decisions "), "{server_log}");
-    assert!(
-        profile_decisions_in_effect(&server_log),
-        "the profile's list is the one in effect: {server_log}"
+    let logged = logged_decisions_digest(&server_log);
+    assert!(logged.is_some(), "{server_log}");
+    assert_ne!(
+        logged,
+        Some(pack_decisions_digest(&bundle)),
+        "the profile's list, not the pack's own, is the one in effect: {server_log}"
     );
     let document: Value =
         serde_json::from_str(&fs::read_to_string(&assignment).expect("the assignment"))
@@ -360,16 +363,30 @@ fn files_containing(root: &Path, needle: &[u8]) -> Vec<PathBuf> {
 /// process that exits, one that claims a player's seat, one that never becomes ready, one that ignores the
 /// end of its input — is logged as its closed reason, the owned child is stopped (killed only past the
 /// bound), and the world keeps playing: another player still joins, and the run ends normally.
-/// Whether the server's `; decisions <digest> (<n> <model>, …)` clause (`decision::resolve::clause`) shows the
-/// profile's list in effect: a seat counted under `lm`, or a seat assigned an external model (`; alice: …`).
-fn profile_decisions_in_effect(server_log: &str) -> bool {
-    let counted_lm = server_log.split("; decisions ").skip(1).any(|clause| {
-        clause
-            .split_once('(')
-            .and_then(|(_, rest)| rest.split_once(')'))
-            .is_some_and(|(counts, _)| counts.split(", ").any(|count| count.ends_with(" lm")))
-    });
-    counted_lm || server_log.contains("; alice: ")
+/// The digest of the last `; decisions <digest> (…)` clause in the server's log (`decision::resolve::clause`).
+fn logged_decisions_digest(server_log: &str) -> Option<String> {
+    let clause = server_log.rsplit("; decisions ").next()?;
+    (clause.len() < server_log.len()).then(|| clause.split(' ').next().unwrap_or("").to_owned())
+}
+
+/// The digest of Market Town's own decision list, as `mineworld decisions <world>` reads it with no profile:
+/// what a run without a profile is given (red team 565-20261205: the exact oracle for "plays exactly as without a
+/// profile", since the pack carries its own list, #661).
+fn pack_decisions_digest(bundle: &Bundle) -> String {
+    let output = Command::new(bundle.runtime().join(exe("mineworld")))
+        .arg("decisions")
+        .arg(bundle.runtime().join("worlds").join("market-town"))
+        .output()
+        .expect("mineworld decisions runs");
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8(output.stdout).expect("UTF-8");
+    let header = stdout.lines().next().expect("a header line");
+    header
+        .rsplit("decisions ")
+        .next()
+        .expect("`… : decisions <digest>`")
+        .trim()
+        .to_owned()
 }
 
 pub fn cognition_failures_leave_the_world_playing() {
@@ -419,11 +436,11 @@ pub fn cognition_failures_leave_the_world_playing() {
                 "{mode}: the owned child is gone"
             );
         } else {
-            // Market Town's pack carries its own decision list (all `rule`, its wake spread, #661), so the
-            // server's `; decisions` clause is there with or without a profile; what conversation-off must
-            // leave out is the profile's list: no seat driven by `lm`, no `; alice:` assignment.
-            assert!(
-                !profile_decisions_in_effect(&server_log),
+            // Market Town's pack carries its own decision list (#661), so the server's `; decisions` clause is
+            // there with or without a profile; conversation off means the list in effect is exactly the pack's.
+            assert_eq!(
+                logged_decisions_digest(&server_log),
+                Some(pack_decisions_digest(&bundle)),
                 "{mode}: with conversation off before the server, it plays exactly as without a profile: \
                  {server_log}"
             );

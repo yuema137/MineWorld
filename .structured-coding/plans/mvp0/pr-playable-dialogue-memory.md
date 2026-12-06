@@ -2146,3 +2146,24 @@ was one of the following.
 4. **Windows `check_scratch` leftovers** (`mineworld-n2c3-*`): the nightlife N2 tests from main, not this PR.
    **`farfield`** (timed out at 1 h 30 m): the 3D slice hang that #657, now merged in, removes. Neither touches this
    PR's code.
+
+### 11.27 Follow-up PR after #565 (red team `_reviews/565-20261205.md`, PASS; LOW and MEDIUM-LOW items)
+
+Branch `mvp0/pr-dialogue-b-followup`, opened after #565 lands. No production behaviour changes beyond one docstring.
+1. **The no-trace fallback is pinned (LOW).** Removing it had passed the whole non-real cognition suite. It is now
+   covered by `test_an_answered_request_is_counted_once_traced_or_not`: three answered calls through httpx2's mock
+   transport count 3.
+2. **The double-count mutant is pinned (LOW)** rather than argued equivalent. Dropping `sent = True` in the trace
+   callback would count a traced and answered request twice. Today that is harmless, because the gateway reads
+   `requests_sent` only as a delta for a cut call, and a cut call never reaches the answer path. But the counter's
+   contract is "requests sent", so the same test checks that two traced, answered calls count 2. Both mutations are
+   **killed** (`mutations_followup.log`).
+3. **The launcher conversation-off check uses the exact oracle (MEDIUM-LOW).** The digest of the server's
+   `; decisions` clause must **equal** the pack's own list's digest, as `mineworld decisions <world>` prints it with
+   no profile. The profile case must **differ** from it. This replaces the `lm`/`; alice:` heuristic, which a profile
+   that changed only `rule` parameters, or assigned a non-`lm` model to another seat, would have passed.
+4. **Accepted residual, recorded (LOW).** A cancellation delivered on the trace callback's own `await`, after the
+   last byte reached the socket but before the request is counted, leaves that request uncharged. The window is the
+   trace call's own (sub-millisecond), every other path counts, and the cap is otherwise enforced before the call. The
+   operator-facing risk is at most one uncounted request in that race. Noted in `requests_sent`'s docstring.
+   A traceless transport that raises after sending is likewise uncounted; only test mocks are traceless today.
