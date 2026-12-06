@@ -2,8 +2,10 @@
 
 Every rule is one row of the table in §5.2.6, applied in order for the chosen `act`. Fields that do not belong to
 the chosen act are ignored, not refused. A proposal names people and offers by id and position, never by label.
-A recall is valid only if it is a citation token shown in the memory section, or an event id inside a range the
-section cites (`forged_recall`).
+A recall is `{"quote": "<words>"}` (DM-20261128-4 A2', operator 2026-11-29, replacing A2's `{"memory": N}`): any
+other shape is `malformed_recall`, never repaired. The controller resolves the quote to the one citable shown line
+whose words contain it and keeps that line's token (`[#N]` or `[#A-B]`); a quote that matches no line or several is
+rejected and left out. `forged_recall` is no longer raised; the reason stays so that older decision logs parse.
 """
 
 from __future__ import annotations
@@ -11,18 +13,43 @@ from __future__ import annotations
 import re
 from typing import Literal
 
-from mineworld_sdk.wire.ids import ActionTypeId, EntityId, EventId, JsonValue
+from mineworld_sdk.wire.ids import ActionTypeId, EntityId, JsonValue
+from pydantic import Field
 
 from mineworld_cognition.backend.model import CognitionModel
 from mineworld_cognition.controller.choice import WORDS_MAX_CHARS, ContentFailure, SocialChoice
 from mineworld_cognition.controller.fill.base import Fillable
 from mineworld_cognition.controller.situation import Offer, Situation
-from mineworld_cognition.memory.records import EventRange, event_key
 from mineworld_cognition.memory.retrieve import MemorySection
 
 CITATION = re.compile(r"\[#[^\]]*\]")
 DELIMITERS = ("<<<", ">>>")
 WORDS_MAX_BYTES = 480
+
+QuoteOutcome = Literal["resolved", "no_line", "ambiguous", "own_line", "traced"]
+"""`own_line` (§11.17): the quote is held only by a record of my own act or words, and its recorded citations lead
+to no other person's shown line. `traced` (§11.20): held by one line of mine whose recorded citations led back to
+other people's shown lines (`sources`)."""
+
+
+def _empty(value: tuple[str, ...]) -> bool:
+    return not value
+
+
+class Quoted(CognitionModel):
+    """One recall the model claimed (DM-20261128-4 A2'): its quote, and the token it resolved to, if any; for a
+    traced quote (§11.20), the tokens visited (`chain`, starting at my own line) and the sources reached."""
+
+    quote: str
+    resolved: str | None
+    outcome: QuoteOutcome
+    chain: tuple[str, ...] = Field(default=(), exclude_if=_empty)
+    sources: tuple[str, ...] = Field(default=(), exclude_if=_empty)
+
+
+def _no_quotes(value: tuple[Quoted, ...]) -> bool:
+    """`quoted` is left out of a logged record when empty, so a record without quotes is written as before."""
+    return not value
 
 
 class Say(CognitionModel):
@@ -30,12 +57,16 @@ class Say(CognitionModel):
     to: EntityId
     words: str
     recalls: tuple[str, ...]
+    quoted: tuple[Quoted, ...] = Field(default=(), exclude_if=_no_quotes)
+    """Every quote the answer claimed, resolved or rejected (DM-20261128-4 A2')."""
 
 
 class Attempt(CognitionModel):
     kind: Literal["attempt"]
     offer: Offer
     recalls: tuple[str, ...]
+    quoted: tuple[Quoted, ...] = Field(default=(), exclude_if=_no_quotes)
+    """Every quote the answer claimed, resolved or rejected (DM-20261128-4 A2')."""
     amount: int | None = None
     """The amount chosen for an offer with an `up_to`; `None` takes the offer as it stands."""
 
@@ -46,6 +77,8 @@ class Go(CognitionModel):
     kind: Literal["go"]
     place: EntityId
     recalls: tuple[str, ...]
+    quoted: tuple[Quoted, ...] = Field(default=(), exclude_if=_no_quotes)
+    """Every quote the answer claimed, resolved or rejected (DM-20261128-4 A2')."""
 
 
 class Sleep(CognitionModel):
@@ -54,11 +87,15 @@ class Sleep(CognitionModel):
     kind: Literal["sleep"]
     minutes: int
     recalls: tuple[str, ...]
+    quoted: tuple[Quoted, ...] = Field(default=(), exclude_if=_no_quotes)
+    """Every quote the answer claimed, resolved or rejected (DM-20261128-4 A2')."""
 
 
 class Nothing(CognitionModel):
     kind: Literal["nothing"]
     recalls: tuple[str, ...]
+    quoted: tuple[Quoted, ...] = Field(default=(), exclude_if=_no_quotes)
+    """Every quote the answer claimed, resolved or rejected (DM-20261128-4 A2')."""
 
 
 class Fill(CognitionModel):
@@ -70,6 +107,8 @@ class Fill(CognitionModel):
     target: EntityId | None
     payload: JsonValue
     recalls: tuple[str, ...]
+    quoted: tuple[Quoted, ...] = Field(default=(), exclude_if=_no_quotes)
+    """Every quote the answer claimed, resolved or rejected (DM-20261128-4 A2')."""
 
 
 Proposal = Say | Attempt | Go | Sleep | Fill | Nothing
@@ -105,11 +144,11 @@ def validate(
         if isinstance(proposal, ContentFailure):
             return proposal
     else:
-        proposal = Nothing(kind="nothing", recalls=tuple(choice.recalls))
-    forged = _forged_recall(choice.recalls, memory)
-    if forged is not None:
-        return forged
-    return _with_recalls(proposal, tuple(choice.recalls))
+        proposal = Nothing(kind="nothing", recalls=())
+    recalls = _recalls(choice.recalls, memory)
+    if isinstance(recalls, ContentFailure):
+        return recalls
+    return _with_recalls(proposal, recalls)
 
 
 def _say(choice: SocialChoice, situation: Situation) -> Say | ContentFailure:
@@ -179,26 +218,50 @@ def _fill(choice: SocialChoice, fillables: tuple[Fillable, ...]) -> Fill | Conte
     )
 
 
-def _forged_recall(recalls: list[str], memory: MemorySection) -> ContentFailure | None:
-    shown = {line.citation.token() for line in memory.lines}
-    ranges = memory.citations()
+def _recalls(
+    recalls: list[JsonValue], memory: MemorySection
+) -> tuple[tuple[str, ...], tuple[Quoted, ...]] | ContentFailure:
+    """The recalls as the tokens of the lines they quote (DM-20261128-4 A2'), with every quote the model claimed
+    and what it resolved to; or `malformed_recall` for a shape other than `{"quote": "<words>"}` (never
+    repaired). A quote is resolved by `MemorySection.quoted`: one line → that line's token; no line, or several,
+    → the recall is rejected and left out of `recalls` (kept in `quoted`), and the answer itself stands."""
+    tokens: dict[str, None] = {}
+    claimed: list[Quoted] = []
     for recall in recalls:
-        if recall in shown:
+        quote = recall.get("quote") if isinstance(recall, dict) and len(recall) == 1 else None
+        if not isinstance(quote, str) or not quote.strip():
+            return ContentFailure(
+                reason="malformed_recall",
+                detail='a recall is not {"quote": "<words of a memory line>"}',
+            )
+        found = memory.quoted(quote)
+        if len(found) == 1:
+            tokens.setdefault(found[0], None)
+            claimed.append(Quoted(quote=quote, resolved=found[0], outcome="resolved"))
             continue
-        if _inside_a_cited_range(recall, ranges):
+        if found:
+            claimed.append(Quoted(quote=quote, resolved=None, outcome="ambiguous"))
             continue
-        return ContentFailure(
-            reason="forged_recall", detail="a recall names nothing that was shown"
-        )
-    return None
+        claimed.append(_traced(quote, memory, tokens))
+    return tuple(tokens), tuple(claimed)
 
 
-def _inside_a_cited_range(recall: str, ranges: tuple[EventRange, ...]) -> bool:
-    if not recall.isdigit():
-        return False
-    key = event_key(EventId(recall))
-    return any(event_key(item.first) <= key <= event_key(item.last) for item in ranges)
+def _traced(quote: str, memory: MemorySection, tokens: dict[str, None]) -> Quoted:
+    """A quote no citable line holds: if exactly one line of mine holds it, that line's recorded citations are
+    followed back to another person's lines (operator ruling 2026-11-30, §11.20), which become recalls; a trace that
+    reaches none is `own_line`, and a quote no line holds is `no_line`."""
+    own = memory.own_lines_holding(quote)
+    if len(own) != 1:
+        return Quoted(quote=quote, resolved=None, outcome="own_line" if own else "no_line")
+    sources, chain = memory.trace(own[0])
+    if not sources:
+        return Quoted(quote=quote, resolved=None, outcome="own_line", chain=chain)
+    for source in sources:
+        tokens.setdefault(source, None)
+    return Quoted(quote=quote, resolved=None, outcome="traced", chain=chain, sources=sources)
 
 
-def _with_recalls(proposal: Proposal, recalls: tuple[str, ...]) -> Proposal:
-    return proposal.model_copy(update={"recalls": recalls})
+def _with_recalls(
+    proposal: Proposal, recalls: tuple[tuple[str, ...], tuple[Quoted, ...]]
+) -> Proposal:
+    return proposal.model_copy(update={"recalls": recalls[0], "quoted": recalls[1]})

@@ -31,7 +31,7 @@ VERA = "res://assets/characters/meshy_d/meshy_d.glb"
 COPIED = (
     "scripts/human.gd",
     "scripts/posture.gd",
-    "scripts/hand_pose.gd",  # the measured relaxed hand human.gd and posture.gd pose the fingers with
+    "scripts/hand_pose.gd",  # posture.gd's strap grip: the measured relaxed hand (HandPose.REST)
     "scripts/skin_arrays.gd",  # ground_contact.gd's skin read-back (class SkinArrays)
     "scripts/mats.gd",  # human.gd's shader loader (class Mats) since main's 2026-10-18 anisotropy change
     "scripts/ground_contact.gd",

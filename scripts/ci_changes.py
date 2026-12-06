@@ -205,7 +205,7 @@ def resolve(mode: str, paths: list[str], workspace: Callable[[], ci_impact.Works
             readers: ci_impact.Readers, lines: Callable[[], list[str]]) -> tuple[str, list[str], dict]:
     """The final mode, why, and the impact outputs. An `impact` run whose change set is unknown, whose
     selection fails, or that touches a global path becomes `full` (fail closed)."""
-    empty = {"core": "false", "select": "{}", "shards": "[]", "python": "", "godot": "false",
+    empty = {"core": "false", "select": "{}", "shards": "[]", "python": "", "godot": "false", "farfield": "false",
              "removability": "false", "platforms": "false"}
     if mode != "impact":
         return mode, [], empty
@@ -225,6 +225,7 @@ def resolve(mode: str, paths: list[str], workspace: Callable[[], ci_impact.Works
         "shards": json.dumps(selection.shards(built)),
         "python": ",".join(sorted(selection.python)),
         "godot": str(selection.godot).lower(),
+        "farfield": str(selection.farfield).lower(),
         "removability": str(selection.removability).lower(),
         "platforms": str(selection.platforms).lower(),
     }
@@ -241,8 +242,107 @@ def fixed(paths: list[str]) -> Diff:
     return diff
 
 
+# DP-2 (operator approval of 2026-12-05, dual-platform): `fast` installs Godot and runs the GDScript parse and the
+# slice-probe exit regression only when a change can reach them: a file Godot reads at parse time (below), the
+# pinned Godot build (scripts/ci_godot.py), the parse itself, or the Godot action; always on a full run and when the
+# change set is unknown (fail closed).
+GDSCRIPT_INPUTS = ("scripts/ci_godot.py", "scripts/ci_gdparse.py", ".github/actions/godot/action.yml")
+# What Godot reads when it parses and loads the clients' scripts, by file suffix and by file name (#697 review,
+# item 8): scripts and shaders and their includes, scenes and resources, the UID sidecars (preload and `uid://`
+# resolve through them at parse time), GDExtension manifests, and the project's own configuration files.
+GDSCRIPT_SUFFIXES = (".gd", ".gdshader", ".gdshaderinc", ".tscn", ".tres", ".uid", ".gdextension")
+GDSCRIPT_NAMES = ("project.godot", ".gdignore", "override.cfg", "export_presets.cfg")
+
+
+def gdscript_changed(mode: str, paths: list[str]) -> tuple[bool, str]:
+    """Whether `fast` runs its Godot steps, and why."""
+    if mode == "full":
+        return True, "a full run"
+    if not paths:
+        return True, "the change set is unknown"
+    for path in paths:
+        if path.endswith(GDSCRIPT_SUFFIXES) or path.rsplit("/", 1)[-1] in GDSCRIPT_NAMES or path in GDSCRIPT_INPUTS:
+            return True, f"{path} reaches the Godot parse"
+    return False, "no GDScript, Godot project file or Godot pin changed"
+
+
+# One representative path per trigger: the self-test checks the table covers GDSCRIPT_SUFFIXES, GDSCRIPT_NAMES and
+# GDSCRIPT_INPUTS exactly, so an entry dropped from either side fails by name.
+GDSCRIPT_TRIGGERS = {
+    ".gd": "clients/2d/scripts/app.gd",
+    ".gdshader": "clients/3d-spike/shaders/water.gdshader",
+    ".gdshaderinc": "clients/3d-spike/shaders/common.gdshaderinc",
+    ".tscn": "clients/3d-spike/scenes/slice.tscn",
+    ".tres": "clients/2d/theme/default.tres",
+    ".uid": "clients/3d-spike/scripts/slice/slice_main.gd.uid",
+    ".gdextension": "clients/3d-spike/addons/x/x.gdextension",
+    "project.godot": "clients/3d-spike/project.godot",
+    ".gdignore": "clients/3d-spike/assets/raw/.gdignore",
+    "override.cfg": "clients/2d/override.cfg",
+    "export_presets.cfg": "clients/runtime/export_presets.cfg",
+    "scripts/ci_godot.py": "scripts/ci_godot.py",
+    "scripts/ci_gdparse.py": "scripts/ci_gdparse.py",
+    ".github/actions/godot/action.yml": ".github/actions/godot/action.yml",
+}
+
+GDSCRIPT_CASES: list[tuple[str, str, list[str], bool]] = [
+    *[(f"trigger {key}", "impact", [path], True) for key, path in GDSCRIPT_TRIGGERS.items()],
+    ("a config file that is not Godot's", "impact", ["clients/agent/config.cfg"], False),
+    ("a Rust change only", "impact", ["kernel/src/lib.rs", "Cargo.toml"], False),
+    ("a Python change only", "impact", ["clients/agent/src/mineworld_agent/player.py"], False),
+    ("docs only", "docs", ["docs/MVP.md"], False),
+    ("a full run", "full", ["kernel/src/lib.rs"], True),
+    ("an unknown change set", "deferred", [], True),
+]
+
+
+def draft_state(raw: str) -> bool:
+    """A pull request's live draft state from the API's answer (`gh api repos/R/pulls/N --jq .draft`): exactly
+    `true` or `false`, else ValueError. Never a default: an unreadable answer read as "not a draft" would let a
+    draft's gates pass unjudged, and read as "draft" would skip a ready one's (#696; ci.yml's `changes` fails on
+    the error, and every required gate with it)."""
+    answer = raw.strip()
+    if answer == "true":
+        return True
+    if answer == "false":
+        return False
+    raise ValueError(f"the pull request's draft state is unreadable: {raw!r}")
+
+
+DRAFT_CASES: list[tuple[str, bool | None]] = [
+    ("true", True), ("false", False), ("true\n", True), ("", None), ("null", None), ("True", None),
+    ("gh: Not Found (HTTP 404)", None), ('{"message":"Bad credentials"}', None),
+]
+
+
 def self_test() -> int:
     """Each case must get its stated verdict (step-14 §16.5 A-X1)."""
+    listed = set(GDSCRIPT_SUFFIXES) | set(GDSCRIPT_NAMES) | set(GDSCRIPT_INPUTS)
+    if set(GDSCRIPT_TRIGGERS) != listed:
+        print(f"[self-test] FAIL gdscript triggers: the table misses {sorted(listed - set(GDSCRIPT_TRIGGERS))} "
+              f"and has extra {sorted(set(GDSCRIPT_TRIGGERS) - listed)}")
+        return 1
+    expected = {".gd", ".gdshader", ".gdshaderinc", ".tscn", ".tres", ".uid", ".gdextension", "project.godot",
+                ".gdignore", "override.cfg", "export_presets.cfg", "scripts/ci_godot.py", "scripts/ci_gdparse.py",
+                ".github/actions/godot/action.yml"}
+    if listed != expected:
+        print(f"[self-test] FAIL gdscript triggers: missing {sorted(expected - listed)}, extra {sorted(listed - expected)}")
+        return 1
+    for name, mode, paths, want in GDSCRIPT_CASES:
+        got, why = gdscript_changed(mode, paths)
+        if got != want:
+            print(f"[self-test] FAIL gdscript {name}: {got} ({why}), expected {want}")
+            return 1
+    print(f"[self-test] gdscript passed: {len(GDSCRIPT_CASES)} case(s)")
+    for raw, want in DRAFT_CASES:
+        try:
+            got: bool | None = draft_state(raw)
+        except ValueError:
+            got = None
+        if got != want:
+            print(f"[self-test] FAIL draft_state({raw!r}) = {got}, expected {'an error' if want is None else want}")
+            return 1
+    print(f"[self-test] draft_state passed: {len(DRAFT_CASES)} case(s)")
     pr = ("pull_request", "refs/pull/1/merge", "a" * 40, "b" * 40)
     docs = ["docs/DECISIONS.md", "docs/images/readme/hero-en-dark.svg", "docs/references/MICROVERSE_AUDIT.md",
             ".structured-coding/plans/mvp0/step-14-ci.md", "README.md", "README.zh-CN.md", "CLAUDE.md"]
@@ -358,6 +458,13 @@ def self_test() -> int:
 def main(arguments: list[str]) -> int:
     if arguments == ["--self-test"]:
         return self_test()
+    if len(arguments) == 2 and arguments[0] == "--draft-state":
+        try:
+            print("true" if draft_state(arguments[1]) else "false")
+        except ValueError as error:
+            print(f"ci_changes.py: {error}", file=sys.stderr)
+            return 1
+        return 0
     parser = argparse.ArgumentParser(description="Classify a CI run's change set as code or docs.")
     parser.add_argument("--event", required=True)
     parser.add_argument("--ref", required=True)
@@ -381,9 +488,13 @@ def main(arguments: list[str]) -> int:
     print(f"[changes] clients={far}: the far-field job {'runs' if far == 'true' and mode == 'full' else 'is skipped'}")
     print(f"[changes] mode={mode}{': ' + note_of(mode) if note_of(mode) else ': every layer on every OS'}")
     if options.draft == "true":
-        # ci.yml gates every job but `changes` and `fast` on a non-draft pull request (#540): the mode above is
-        # what the run would be once the pull request is ready for review.
-        print("[changes] draft: gated jobs skipped (mark the pull request ready for review to run them)")
+        # ci.yml skips every job but `changes`, `fast` and the required gates on a pull request that is a draft now
+        # (its live state, never the event payload); the required gates fail on it, so a draft is never reported
+        # as passed by skipping. The mode above is what the run would be once the pull request is ready for review.
+        print("[changes] draft: gated jobs skipped and the required gates fail (mark the pull request ready for "
+              "review to run them)")
+    gdscript, gd_why = gdscript_changed(mode, paths)
+    print(f"[changes] gdscript={'true' if gdscript else 'false'}: {gd_why} (DP-2: fast's Godot steps)")
     for line in why:
         print(f"[changes]   {line}")
     if mode == "impact":
@@ -396,6 +507,7 @@ def main(arguments: list[str]) -> int:
             output.write(f"clients={far}\n")
             output.write(f"mode={mode}\n")
             output.write(f"note={note_of(mode)}\n")
+            output.write(f"gdscript={'true' if gdscript else 'false'}\n")
             for key, value in impact.items():
                 output.write(f"impact_{key}={value}\n")
     return 0

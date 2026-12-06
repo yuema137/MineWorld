@@ -177,7 +177,7 @@ func _print_identity(link: SliceLink) -> void:
 					drawn = str(SliceDoors.rows[link.layout.doors[to]][2])
 				doors.append({"to": to, "text": link.door_text(to, drawn)})
 			print("DOOR_LABELS ", JSON.stringify({"place": obs.place(),
-				"here": link.display_label(obs.place()), "language": language, "doors": doors}))
+				"here": link.shown_text(obs.place()), "language": language, "doors": doors}))
 		MineWorldText.set_language(start)
 
 

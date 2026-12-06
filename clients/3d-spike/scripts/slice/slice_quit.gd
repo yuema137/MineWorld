@@ -21,9 +21,14 @@ class_name SliceQuit
 ## waits at most `CLOSE_LIMIT_MS`, then quits anyway and logs it: a close always closes.
 
 const STABLE_FRAMES := 10
-const LIMIT_MS := 10 * 60 * 1000
-## A player's close. The measured drains: 69 ms on Metal with nothing queued (local macOS, 2026-12-01); under
-## lavapipe see #657's proof run. Three seconds covers a weak GPU's tail without making a close feel stuck.
+## Check, probe and tool runs. Measured under lavapipe on a hosted runner (#657's proof run 46555274059, one
+## round each): 474 s after the landmark check, 231 s, 55 s, 43 s and 9 s after the far-field checks, 28 s and
+## 20 s after the pier's. The longest is 79 % of the first cap of 10 min; 20 min leaves a slower runner room
+## before it fails closed for capacity alone, inside the tests' 60-minute slice limit.
+const LIMIT_MS := 20 * 60 * 1000
+## A player's close. The measured drains: 56-69 ms on Metal with nothing queued (local macOS, 2026-12-01); under
+## lavapipe, 9-474 s after a check run (above), so a close there quits at the cap with compilation still queued,
+## and logs it. Three seconds covers a weak GPU's tail without making a close feel stuck.
 const CLOSE_LIMIT_MS := 3000
 const DRAIN_FAILED := 4
 
