@@ -133,6 +133,21 @@ def test_the_speakers_first_and_newest_exchanges_come_first() -> None:
     assert len(rendered.encode("utf-8")) <= CEILING
 
 
+def test_my_own_words_are_shown_but_never_citable() -> None:
+    # §11.17: the line I said to Carol (#11) is in the `with` section for context, marked as mine, and no recall may
+    # resolve to it; her lines stay citable. The mark comes from the store's `access.mine` (a `spoke` I said).
+    with _store(_with_carol()) as store:
+        section = retrieve(store, RecallQuery(at=10 * DAY, speaker=CAROL, heard=EventId("40")))
+    mine = {line.citation.token() for line in section.lines if line.mine}
+    assert mine == {"[#11]"}
+    assert "I'll keep it behind the counter." in section.render(for_model=True)
+    cited = {(r.first, r.last) for r in section.citations(for_model=True)}
+    assert (EventId("11"), EventId("11")) not in cited and (EventId("10"), EventId("10")) in cited
+    assert section.quoted("I'll keep it behind the counter") == ()
+    assert section.quotes_my_own("I'll keep it behind the counter")
+    assert section.quoted("I left a red umbrella here") == ("[#10]",)
+
+
 def test_without_a_speaker_there_is_no_with_section() -> None:
     # The section is the speaker's: a consult on an arrival without a known person, or a retrieval with no
     # speaker, shows none, and the L0 section is as before.
