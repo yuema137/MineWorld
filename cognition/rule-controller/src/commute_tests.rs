@@ -127,6 +127,10 @@ struct View {
     way_home: bool,
     walking_to: Option<u64>,
     heard: Vec<Heard>,
+    /// Whether `needs` is disclosed to me (fed: hunger 0).
+    needs: bool,
+    /// My disclosed job: workplace, from, until.
+    job: Option<(u64, &'static str, &'static str)>,
 }
 
 impl View {
@@ -139,6 +143,8 @@ impl View {
             way_home: false,
             walking_to: None,
             heard: Vec::new(),
+            needs: false,
+            job: None,
         }
     }
 
@@ -192,6 +198,28 @@ impl View {
                 id(ME),
                 serde_json::to_value(&ways).expect("serializes"),
             ));
+        }
+        if let Some((workplace, from, until)) = self.job {
+            mine.push(
+                serde_json::from_value(json!({
+                    "entity": ME.to_string(), "component_type": "employment", "schema_version": 1,
+                    "payload": { "job": {
+                        "employer": { "entity": "40", "entity_type": "organization" },
+                        "workplace": serde_json::to_value(place(workplace)).expect("serializes"),
+                        "from": from, "until": until, "wage": 100, "produces": [],
+                    }},
+                }))
+                .expect("a record"),
+            );
+        }
+        if self.needs {
+            mine.push(
+                serde_json::from_value(json!({
+                    "entity": ME.to_string(), "component_type": "needs", "schema_version": 1,
+                    "payload": { "hunger": 0, "tiredness": 0, "nourishment": [] },
+                }))
+                .expect("a record"),
+            );
         }
         if let Some(to) = self.walking_to {
             let destination = Destination::Place(Location::in_place(place(to)));
@@ -432,4 +460,80 @@ fn the_policy_decodes_with_defaults_and_refuses_out_of_bounds_by_name() {
         let error = serde_json::from_value::<Commute>(wrong.clone()).expect_err("refused");
         assert!(error.to_string().contains(says), "{wrong}: {error}");
     }
+}
+
+/// S35 N-i §2.1 rule 1, the agenda walk in `rule`: away from home (the part in force) with the café shift
+/// ahead, but not yet due, the walk home would not fit before the shift (no way home disclosed: the cap each
+/// way). With `needs` disclosed, every seed that follows its agenda heads for the café instead; without
+/// `needs`, it heads home as before (I-Nc-1).
+#[test]
+fn the_agenda_walk_yields_to_a_shift_it_would_make_late_only_where_needs_are_disclosed() {
+    let commute = Commute::default();
+    let lead = commute.lead(
+        Some(&Way {
+            place: place(CAFE),
+            doors: 1,
+            length: Millimetres::new(LENGTH),
+        }),
+        seconds(STRIDE),
+    );
+    let at = FROM - lead - 2 * PACE;
+    let view = |needs: bool| View {
+        here: 30,
+        needs,
+        ..View::at_home(at)
+    };
+    assert_eq!(
+        due(&view(true), commute),
+        None,
+        "the commute is not yet due"
+    );
+    let heads = |needs: bool| -> Vec<PlaceId> {
+        let observation = view(needs).build();
+        (0..SEEDS)
+            .filter_map(|seed| controller(seed, commute).decide(&observation))
+            .filter_map(|request| walks_into(&request))
+            .collect()
+    };
+    let with = heads(true);
+    assert!(
+        !with.is_empty() && with.iter().all(|to| *to == place(CAFE)),
+        "{with:?}"
+    );
+    let without = heads(false);
+    assert!(
+        !without.is_empty() && without.iter().all(|to| *to == place(HOME)),
+        "{without:?}"
+    );
+}
+
+/// S35 N-i §2.1 rule 1 (red team S1), `rule`: late for a shift in force (03:00 – 12:00 at place 41) that I have
+/// not reached, with the café's punctual part pending but not yet due, every seed that follows its agenda heads
+/// for the shift — an unreached obligation in force outranks a later part (and the agenda's home).
+#[test]
+fn an_unreached_obligation_in_force_outranks_a_later_part() {
+    let commute = Commute::default();
+    let lead = commute.lead(
+        Some(&Way {
+            place: place(CAFE),
+            doors: 1,
+            length: Millimetres::new(LENGTH),
+        }),
+        seconds(STRIDE),
+    );
+    let view = View {
+        here: 30,
+        needs: true,
+        job: Some((41, "03:00", "12:00")),
+        ..View::at_home(FROM - lead - 2 * PACE)
+    };
+    let observation = view.build();
+    let heads: Vec<PlaceId> = (0..SEEDS)
+        .filter_map(|seed| controller(seed, commute).decide(&observation))
+        .filter_map(|request| walks_into(&request))
+        .collect();
+    assert!(
+        !heads.is_empty() && heads.iter().all(|to| *to == place(41)),
+        "{heads:?}"
+    );
 }

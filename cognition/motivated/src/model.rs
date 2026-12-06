@@ -17,6 +17,9 @@
 //! the hour's `rest`), eating and buying carry `hungry`, a door home carries `tired`, and small talk
 //! and wandering carry `wakeful`. Without it no consideration is added and every score is as before.
 //!
+//! Hungry with no food here and none held, `errand` walks to the nearest shop with food for me
+//! (`fetch::nearest_food`, S35 N-i), scored as `eat` is and offered only while `errand_fits`.
+//!
 //! `decide` is a function of `(settings, seed, pace, stride, observation)`: no state is kept between consults (ARC-27),
 //! and every draw is `Draw::salted` with this model's own salt, so it is independent of `rule`'s.
 

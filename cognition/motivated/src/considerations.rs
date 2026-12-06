@@ -175,7 +175,7 @@ fn needs_considerations(
         curves.hungry.at(i64::from(felt.hunger)),
     );
     match choice {
-        Choice::Eat(_) => vec![hungry],
+        Choice::Eat(_) | Choice::Errand(_) => vec![hungry],
         Choice::Door(place) => {
             let door = context.doors.iter().find(|door| door.to == *place);
             match door.and_then(|door| role_of(&settings.roles, &door.tags)) {
@@ -303,7 +303,7 @@ fn by_choice(
         Choice::Offered(_) => vec![(Consideration::ShopHour, atus("shopping"))],
         // Food is taken at the hours people eat, not the hours they shop (#600, F-Nc3-1; operator ruling
         // 2026-12-05): ATUS Table A-3's eating-and-drinking row, as a door to somewhere to eat reads it.
-        Choice::Eat(_) => vec![(Consideration::HungryHour, atus("eating"))],
+        Choice::Eat(_) | Choice::Errand(_) => vec![(Consideration::HungryHour, atus("eating"))],
         Choice::Penalize(index) => {
             let count = context
                 .penalties
