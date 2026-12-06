@@ -221,6 +221,36 @@ def test_a_body_the_probe_never_animated_is_refused_whatever_godot_printed(
     assert "vera-lindgren" not in str(refused.value)
 
 
+@pytest.mark.parametrize(
+    ("path", "value"),
+    [
+        (("rest_mm",), None),
+        (("stand", "min_mm"), None),
+        (("stand", "max_mm"), None),
+        (("rest_mm",), "missing"),
+        (("stand", "min_mm"), "missing"),
+        (("stand", "max_mm"), "missing"),
+        (("rest_mm",), "-17.7"),
+        (("stand", "min_mm"), True),
+    ],
+)
+def test_a_row_without_a_numeric_rest_or_stand_reading_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, path: tuple[str, ...], value: object
+) -> None:
+    # a half-broken probe: the row exists, a reading is absent, null or not a number; never compared, refused
+    row = _probe_row("elin-berg", -0.0, -0.4, -0.3)
+    parent = row if len(path) == 1 else row[path[0]]
+    assert isinstance(parent, dict)
+    if value == "missing":
+        del parent[path[-1]]
+    else:
+        parent[path[-1]] = value
+    _fake_probe(monkeypatch, rows=[_probe_row("vera-lindgren", -0.0, -0.3, -0.2), row])
+
+    with pytest.raises(ground.GroundError, match="elin-berg: no rest or Stand reading in the probe's result"):
+        _run(tmp_path, [VERA, ELIN])
+
+
 def test_a_body_missing_from_the_result_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _fake_probe(monkeypatch, rows=[_probe_row("vera-lindgren", -0.0, -0.3, -0.2)])
 
