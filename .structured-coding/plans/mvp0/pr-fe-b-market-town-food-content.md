@@ -500,3 +500,14 @@ design `pr-s35-nc-controllers.md` amendment W); the FE stage is then rebased on 
 **Open design item (not FE-b's scope): lunch and dinner peaks.** With any variant the town eats about half of ATUS's
 share at 12:00 (≈ 50 against 108 ‰) and 18:00 (≈ 50 against 115 ‰): eating follows each reserve, not mealtimes. Restoring
 them needs a mealtime element in the rule's eat decision — its own design, owner the rule controller.
+
+### 10.9 Debt recorded at merge (red-team review of #597, 2026-12-05)
+
+- **`tools/cli/tests/food_liquidity.rs` is 1 148 lines, and `proof()` (line 431) about 500.** Both are past the §4
+  size triggers. It is a milestone harness that replays one long run, so it was accepted as is. **Split it when it is
+  next touched**, along its three concerns: the reserve and eat folding (with `energy/`), the sale rules (FB-L1/L2,
+  P3 sequencing), and the stock and timeline reports (FB-S1, FB-N1). Owner: whoever next changes the FE-b proof.
+- **The superseded FE-b reason line** in `scripts/baselines.txt`'s Market Town block is marked superseded (follow-up
+  to #597); the current keys are the FE-b + FE-d record's.
+- **`needs_controllers`' `nourishing` helper** gains its own self-test (0 kcal is not counted as nourishing; 520 kcal
+  is), so the oracle no longer depends on the buying filter to kill that mutant (review LOW).
