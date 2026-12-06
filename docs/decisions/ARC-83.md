@@ -237,7 +237,10 @@ with `ci_parity.py baseline`.
 - **A skipped night that inherits red** comments on the open nightly issue, or opens it: "Nightly skipped, last real night red", with the gate's reason. A skipped night that inherits green touches no issue; the green real night already closed it.
 - **Every `nightly`-labelled report checks the weekly.** It is overdue when no scheduled or dispatched weekly run on main has completed within 8 days (`WEEKLY_STALE_DAYS`). Pushes to a scratch branch, cancelled runs and runs in progress do not count.
   - An overdue weekly opens or comments on the weekly's own issue ("Weekly memory scale is red on main"), saying it is overdue and how to dispatch it.
-  - A failed read of the weekly's runs is printed and changes nothing.
+  - **Cadence:** it comments once per fact, not once a night. Each comment carries a marker holding the last completed run's id, or `none`. A night whose last comment on the issue already carries that marker says nothing. A new weekly run, or a different reason, is said once.
+- **Order and failures (#721 review S1).** The night's own issue (#298) is written first. The weekly check runs after it, so it can never keep a red night off #298.
+  - Either failure is printed and makes the `report` job red, never a silent success: a `gh` failure posting or closing #298, or a failure of the weekly check (its read or its issue).
+  - When posting to #298 fails, the weekly check still runs.
 - **Permissions are unchanged.** `report` already had `issues: write`.
 - **Who reads it.** The coordinator reads #298 at the start of every session and after each nightly, and reports the nightly's verdict each morning they are active. There is no mention line.
 
@@ -245,9 +248,23 @@ with `ci_parity.py baseline`.
 
 **Tests.** `ci_nightly.py --self-test` covers:
 
-- a skipped red night commenting after checking the weekly;
-- a skipped green night touching no issue but still checking;
+- a skipped red night commenting on #298 first and then checking the weekly, red;
+- a skipped green night touching no issue but still checking, green;
 - a scratch night not checking;
+- a failing weekly check leaving the #298 comment written and the job red, on a red night and on a green one;
+- a failure to post to, or to close, #298 making the job red, the weekly still checked;
+- the overdue marker staying the same from night to night for the same last run, and the dedupe reading the issue's last comment (or its body);
 - seven `weekly_overdue` cases.
 
-Mutations caught: a red skipped night posting nothing, a green one posting, a push or a cancelled run counting as a weekly, never overdue, and the check never run.
+Mutations caught (11):
+
+- a red skipped night posting nothing;
+- a green one posting;
+- a push or a cancelled run counting as a weekly;
+- never overdue;
+- the check never run;
+- the weekly check run first and unguarded;
+- a weekly failure swallowed;
+- a #298 failure swallowed;
+- an overdue key changing nightly;
+- the dedupe reading the first comment.

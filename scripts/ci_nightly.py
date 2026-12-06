@@ -610,36 +610,72 @@ WEEKLY_STALE_DAYS = 8
 runs (weekly.yml's first Sunday, 2026-12-06 03:41Z, started nothing)."""
 
 
-def weekly_overdue(runs: list[dict[str, object]], now: datetime.datetime) -> str | None:
-    """Why the weekly is overdue, or None: no scheduled or dispatched run on main completed in WEEKLY_STALE_DAYS.
-    A push run (a scratch branch) does not count."""
+def weekly_overdue(runs: list[dict[str, object]], now: datetime.datetime) -> tuple[str, str] | None:
+    """Why the weekly is overdue and a key that changes only when that fact does (the last completed run's id, or
+    `none`), or None: no scheduled or dispatched run on main completed in WEEKLY_STALE_DAYS. A push run (a scratch
+    branch), a cancelled or skipped run and one in progress do not count."""
     done = [run for run in runs if run.get("event") in ("schedule", "workflow_dispatch")
             and run.get("status") == "completed" and run.get("conclusion") not in ("cancelled", "skipped")]
     if not done:
-        return f"no scheduled or dispatched weekly run on main has completed (in the last {len(runs)} runs read)"
+        return (f"no scheduled or dispatched weekly run on main has completed (in the last {len(runs)} runs read)",
+                "none")
     last = max(done, key=lambda run: str(run.get("created_at", "")))
     started = datetime.datetime.fromisoformat(str(last.get("created_at", "")).replace("Z", "+00:00"))
     age = (now - started).days
     if age >= WEEKLY_STALE_DAYS:
-        return f"the last completed weekly run ({last.get('id')}, {str(last.get('created_at'))[:10]}) is {age} days old"
+        return (f"the last completed weekly run ({last.get('id')}, {str(last.get('created_at'))[:10]}) is "
+                f"{age} days old", str(last.get("id")))
     return None
+
+
+def overdue_marker(key: str) -> str:
+    """The line an overdue comment carries, so the next night comments only when the fact changed (#721 review)."""
+    return f"<!-- weekly-overdue: {key} -->"
+
+
+def already_said(repo: str, marker: str) -> bool:
+    """Whether the open weekly issue's last comment (or its body, when it has none) carries `marker`."""
+    listed = json.loads(gh("issue", "list", "-R", repo, "--label", WEEKLY.label, "--state", "open", "--json",
+                           "number"))
+    if not listed:
+        return False
+    seen = json.loads(gh("issue", "view", str(listed[0]["number"]), "-R", repo, "--json", "body,comments"))
+    comments = seen.get("comments") or []
+    last = str(comments[-1].get("body", "")) if comments else str(seen.get("body", ""))
+    return marker in last
 
 
 def check_weekly(repo: str) -> None:
     """The nightly watches the weekly (#720's audit): an overdue weekly opens or updates the weekly's own issue, so a
-    scheduler that dropped it is seen. A read that fails says so and changes nothing."""
-    try:
-        answer = gh("api", f"repos/{repo}/actions/workflows/{WEEKLY_WORKFLOW}/runs?branch=main&per_page=20")
-        runs = list(json.loads(answer)["workflow_runs"])
-    except (Unmet, ValueError, KeyError) as error:
-        print(f"[report] weekly check: the weekly runs could not be read ({error})", flush=True)
+    scheduler that dropped it is seen; once per fact, not once a night (the last completed run's id, in a marker).
+    A failure raises: `report` runs this after the nightly's own issue and turns a failure into a red job."""
+    answer = gh("api", f"repos/{repo}/actions/workflows/{WEEKLY_WORKFLOW}/runs?branch=main&per_page=20")
+    runs = list(json.loads(answer)["workflow_runs"])
+    overdue = weekly_overdue(runs, datetime.datetime.now(datetime.timezone.utc))
+    print(f"[report] weekly check: {overdue[0] if overdue else 'on time'}", flush=True)
+    if overdue is None:
         return
-    why = weekly_overdue(runs, datetime.datetime.now(datetime.timezone.utc))
-    print(f"[report] weekly check: {why or 'on time'}", flush=True)
-    if why:
-        body = (f"## {WEEKLY.issue_title}: overdue\n\n{why}; the weekly gate has no recent result. Dispatch it "
-                f"(`gh workflow run {WEEKLY_WORKFLOW}`) or find why its schedule did not start.\n")
-        handle_issue(repo, WEEKLY.label, True, body, "", "", WEEKLY)
+    why, key = overdue
+    marker = overdue_marker(key)
+    if already_said(repo, marker):
+        print("[report] weekly check: already said on the weekly issue; no new comment", flush=True)
+        return
+    body = (f"## {WEEKLY.issue_title}: overdue\n\n{why}; the weekly gate has no recent result. Dispatch it "
+            f"(`gh workflow run {WEEKLY_WORKFLOW}`) or find why its schedule did not start.\n\n{marker}\n")
+    handle_issue(repo, WEEKLY.label, True, body, "", "", WEEKLY)
+
+
+def weekly_after(env: dict[str, str], code: int) -> int:
+    """The weekly check, after the nightly's own issue has been written (#721 review S1): it cannot keep the night's
+    comment from #298. Its failure is printed and makes the job red, never silent."""
+    if env.get("GATE_ISSUE") != NIGHTLY.label:
+        return code
+    try:
+        check_weekly(env.get("REPO", ""))
+    except (Unmet, ValueError, KeyError, OSError) as error:
+        print(f"[report] weekly check FAILED: {error}; the night's own verdict and issue stand", flush=True)
+        return 1
+    return code
 
 
 def report(artifacts: Path) -> int:
@@ -647,8 +683,6 @@ def report(artifacts: Path) -> int:
     needs = json.loads(env.get("NEEDS", "{}") or "{}")
     gate_result = str(needs.get("gate", {}).get("result", "absent"))
     summary = Path(env["GITHUB_STEP_SUMMARY"]) if env.get("GITHUB_STEP_SUMMARY") else None
-    if env.get("GATE_ISSUE") == NIGHTLY.label:
-        check_weekly(env.get("REPO", ""))
     if gate_result == "success" and env.get("GATE_RUN") != "true":
         text, code = skipped_night(env.get("GATE_REASON", ""), env.get("GATE_INHERITED", ""))
         print(text)
@@ -657,9 +691,8 @@ def report(artifacts: Path) -> int:
         # A skipped night that keeps a red verdict says so on the one issue (#720's audit: three skipped nights
         # after the red 2026-12-02 posted nothing). A green one changes nothing: the real night already closed it.
         if code != 0 and env.get("GATE_ISSUE"):
-            handle_issue(env.get("REPO", ""), env["GATE_ISSUE"], True, text, env.get("SHA", ""),
-                         env.get("RUN_ID", ""))
-        return code
+            code = post_nightly(env, True, text, code)
+        return weekly_after(env, code)
     groups = [name for name in env.get("GATE_GROUPS", "").split(",") if name]
     rows = classify_jobs(needs, groups, artifacts)
     repo, sha, run_id, ref = env.get("REPO", ""), env.get("SHA", ""), env.get("RUN_ID", ""), env.get("REF", "")
@@ -676,9 +709,21 @@ def report(artifacts: Path) -> int:
     print(body, flush=True)
     if summary:
         summary.write_text(body, encoding="utf-8")
+    code = 1 if is_red else 0
     if env.get("GATE_ISSUE"):
-        handle_issue(repo, env["GATE_ISSUE"], is_red, body, sha, run_id)
-    return 1 if is_red else 0
+        code = post_nightly(env, is_red, body, code)
+    return weekly_after(env, code)
+
+
+def post_nightly(env: dict[str, str], is_red: bool, body: str, code: int) -> int:
+    """The night's own issue (#298): written first. A failure to write it is printed and makes the job red, never a
+    silent success; the weekly check still runs after it (#721 review S1)."""
+    try:
+        handle_issue(env.get("REPO", ""), env["GATE_ISSUE"], is_red, body, env.get("SHA", ""), env.get("RUN_ID", ""))
+    except (Unmet, ValueError, KeyError, OSError) as error:
+        print(f"[report] nightly issue FAILED: {error}; the night's verdict was not posted", flush=True)
+        return 1
+    return code
 
 
 def weekly_label(ref: str) -> str:
@@ -720,24 +765,63 @@ def _weekly_run(event: str, conclusion: str, days_ago: int) -> dict[str, object]
             "created_at": started.strftime("%Y-%m-%dT%H:%M:%SZ")}
 
 
-def skipped_report_calls(inherited: str, label: str = "nightly") -> list[str]:
-    """The issue labels `report` writes to on a skipped night that inherits `inherited`, and `weekly-check` when it
-    checked the weekly (no network: the issue and the weekly check are stubbed)."""
+def skipped_report_calls(inherited: str, label: str = "nightly", fail: str = "") -> tuple[list[str], int]:
+    """What `report` does on a skipped night that inherits `inherited`: the issue labels it writes (in order) with
+    `weekly-check` when it checked the weekly, and its exit code. No network: the issue and the weekly check are
+    stubbed; `fail` names the one that raises (`nightly` or `weekly`)."""
     calls: list[str] = []
     saved = (handle_issue, check_weekly, dict(os.environ))
-    globals()["handle_issue"] = lambda repo, label, is_red, *rest, **kw: calls.append(label) if is_red else None
-    globals()["check_weekly"] = lambda repo: calls.append("weekly-check")
+
+    def issue(repo: str, label: str, is_red: bool, *rest: object, **kw: object) -> None:
+        if fail == "nightly":
+            raise Unmet("gh issue comment: HTTP 502")
+        if is_red:
+            calls.append(label)
+
+    def weekly(repo: str) -> None:
+        calls.append("weekly-check")
+        if fail == "weekly":
+            raise Unmet("gh issue list: HTTP 502")
+
+    globals()["handle_issue"], globals()["check_weekly"] = issue, weekly
     os.environ.update({"NEEDS": json.dumps({"gate": {"result": "success"}}), "GATE_RUN": "false",
                        "GATE_REASON": "skipped: main unmoved", "GATE_INHERITED": inherited, "GATE_ISSUE": label})
     os.environ.pop("GITHUB_STEP_SUMMARY", None)
     try:
         with contextlib.redirect_stdout(io.StringIO()):
-            report(Path(tempfile.gettempdir()))
+            code = report(Path(tempfile.gettempdir()))
     finally:
         globals()["handle_issue"], globals()["check_weekly"] = saved[0], saved[1]
         os.environ.clear()
         os.environ.update(saved[2])
-    return calls
+    return calls, code
+
+
+def green_close_fails() -> int:
+    """post_nightly on a green night whose closing of #298 fails: its exit code (no network)."""
+    saved = globals()["handle_issue"]
+
+    def failing(*arguments: object, **kw: object) -> None:
+        raise Unmet("gh issue close: HTTP 502")
+
+    globals()["handle_issue"] = failing
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            return post_nightly({"GATE_ISSUE": "nightly"}, False, "green", 0)
+    finally:
+        globals()["handle_issue"] = saved
+
+
+def said_on_weekly(comments: list[str], body: str, marker: str) -> bool:
+    """already_said over a stubbed `gh`: an open weekly issue with `body` and `comments`."""
+    saved = globals()["gh"]
+    answers = {"list": json.dumps([{"number": 7}]),
+               "view": json.dumps({"body": body, "comments": [{"body": c} for c in comments]})}
+    globals()["gh"] = lambda *arguments: answers[arguments[1]]
+    try:
+        return already_said("o/r", marker)
+    finally:
+        globals()["gh"] = saved
 
 
 def self_test() -> int:
@@ -783,11 +867,29 @@ def self_test() -> int:
          (lambda t: t[1] == 1 and "last real night red" in t[0])(skipped_night("skipped: …", "red"))),
         ("a skipped night that inherits green exits 0", skipped_night("skipped: …", "green")[1] == 0),
         # #720's audit: the skipped nights after a red one posted nothing; they now say so on the one issue.
-        ("a skipped night that inherits red comments on the nightly issue, after checking the weekly",
-         skipped_report_calls("red") == ["weekly-check", "nightly"]),
-        ("a skipped night that inherits green touches no issue, and still checks the weekly",
-         skipped_report_calls("green") == ["weekly-check"]),
-        ("a scratch night does not check the weekly", skipped_report_calls("green", "nightly-scratch") == []),
+        ("a skipped night that inherits red comments on the nightly issue first, then checks the weekly; red",
+         skipped_report_calls("red") == (["nightly", "weekly-check"], 1)),
+        ("a skipped night that inherits green touches no issue, and still checks the weekly; green",
+         skipped_report_calls("green") == (["weekly-check"], 0)),
+        ("a scratch night does not check the weekly", skipped_report_calls("green", "nightly-scratch") == ([], 0)),
+        # #721 review S1: the weekly check cannot keep a red night off #298, and neither failure is silent.
+        ("a failing weekly check leaves the nightly comment written, and the job red",
+         skipped_report_calls("red", fail="weekly") == (["nightly", "weekly-check"], 1)),
+        ("a failing weekly check on a green night makes the job red, not silent",
+         skipped_report_calls("green", fail="weekly") == (["weekly-check"], 1)),
+        ("a green night whose closing of #298 fails is a red job, not a silent success", green_close_fails() == 1),
+        ("a failure to post to #298 is a red job, and the weekly is still checked",
+         skipped_report_calls("red", fail="nightly") == (["weekly-check"], 1)),
+        # The weekly alarm comments once per fact, not once a night (#721 review nit).
+        ("weekly: the same last run keeps the same marker",
+         weekly_overdue([_weekly_run("schedule", "success", 9)], NOW)[1]
+         == weekly_overdue([_weekly_run("schedule", "success", 9)], NOW + datetime.timedelta(days=1))[1]),
+        ("weekly: an overdue fact already in the last comment is not said again",
+         said_on_weekly(["older", "x " + overdue_marker("109")], "", overdue_marker("109"))),
+        ("weekly: a new fact is said",
+         not said_on_weekly(["x " + overdue_marker("none")], "", overdue_marker("109"))),
+        ("weekly: an issue whose only text is its body is read",
+         said_on_weekly([], "y " + overdue_marker("none"), overdue_marker("none"))),
         # The weekly's cron did not fire on its first Sunday (2026-12-06): an overdue weekly opens its issue.
         *[(f"weekly: {name}", (weekly_overdue(runs_, NOW) is None) == on_time) for name, runs_, on_time in (
             ("no run at all is overdue", [], False),
