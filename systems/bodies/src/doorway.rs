@@ -12,7 +12,8 @@
 //!                    (`ARC-333` R1) a walk that started later, ties to the higher id — moves each of
 //!                    them, nearest the walker first, to the nearest free lattice point out of the
 //!                    walker's corridor, within GIVE_WAY_MAX, reached without crossing a solid, from
-//!                    which a route can start (route.rs Starts; Q-S34d1-3) — THRESHOLD_CLEAR from
+//!                    which a route can start and lead back (route.rs Starts; Q-S34d1-3, F-Ni-3) —
+//!                    THRESHOLD_CLEAR from
 //!                    every doorway point when such a point exists; the result is verified (V1–V4)
 //!                    like every candidate (stride.rs)
 //! ```
@@ -76,9 +77,10 @@ const GIVE_WAY_PEOPLE: usize = 2 * NUDGED_MAX;
 /// [`GIVE_WAY_MAX`] that is free (a radius inside the floor and from every solid, two radii and a gap
 /// from everyone, a radius from every object), out of the walker's corridor and reached by a segment
 /// that meets no solid — preferring a point [`THRESHOLD_CLEAR`] from every doorway, and taking the
-/// nearest one off the corridor only when none is. Every such point is one a route can start from
-/// ([`Starts`]): a person who gives way can always set off again (Q-S34d1-3). Like a nudge, the step
-/// aside sweeps against the fixed geometry only; the result is verified against everyone by the caller.
+/// nearest one off the corridor only when none is. Every such point is one a route can start from and
+/// lead back to where they stood ([`Starts`]): a person who gives way can always set off again
+/// (Q-S34d1-3, F-Ni-3). Like a nudge, the step aside sweeps against the fixed geometry only; the
+/// result is verified against everyone by the caller.
 pub(crate) fn give_way(
     here: &Here,
     others: &[Point],
@@ -123,7 +125,7 @@ pub(crate) fn give_way(
                     .iter()
                     .all(|footprint| !footprint.within(p, PERSON_RADIUS.value()))
                 && clear_of_solids(room, from, p)
-                && starts.from(p)
+                && starts.lands(from, p)
         };
         let to = nearest_free_within(room, from, reach, &|p| {
             aside(p) && off_the_threshold(p, doors)
