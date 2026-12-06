@@ -156,6 +156,12 @@ runtime refuses enforced output); `gpt-5-nano` under `json_schema` (every call a
 was not exercised: inconclusive). Run the spike again after a runtime upgrade; an admission does not carry over
 to a new runtime version.
 
+`examples/local.toml` ships `json_schema`, the setting the dialogue-and-memory gate certified on the Q4_K_M
+builds (`qwen3.5:9b-q4_K_M`, gate 9, 2026-11-30). The nvfp4 `qwen3.5:4b` still refuses it. The controller then
+prints one `structured output dropped` line and asks again without the schema, so that build runs as its
+admitted `none` triple. The example also sets its own `[budgets]`, sized for a free local model. The built-in
+defaults (20 calls an hour, 30 000 tokens a day per seat) are for paid endpoints.
+
 **Choosing the default local model** is an operator-run spike, never run by CI or an agent:
 
 ```sh

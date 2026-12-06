@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 from typing import assert_never
 
+import pytest
 from mineworld_sdk.wire.ids import EntityKey
 from support import completion, request, run
 
@@ -450,3 +451,45 @@ def test_a_stop_during_an_in_flight_consult_cancels_it_and_charges_its_started_c
     alice = ledger.window(ALICE, clock.now(), 3600)
     assert (alice.calls, alice.tokens) == (1, 0), "the started call is charged once"
     assert budget.reservations.held(ALICE).calls == 0
+
+
+def test_a_refusal_says_once_per_seat_and_ceiling_which_budget_and_how_to_raise_it(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # Trial A (main 68a312f05): refusals were silent. The first refusal of a seat and ceiling prints one
+    # line; later ones in the same window do not; another seat, and the next window, print again.
+    clock = FakeClock()
+    backend = ScriptedBackend(_answer)
+    gateway = _gateway(backend, MemoryLedger(), clock, BudgetPolicy(calls_per_wall_hour=1))
+
+    async def session() -> list[str]:
+        outcomes = [await gateway.complete(ALICE, request(f"q{i}")) for i in range(4)]
+        outcomes.append(await gateway.complete(BOB, request("b0")))
+        outcomes.append(await gateway.complete(BOB, request("b1")))
+        clock.at += 1800  # the hour has not passed since the first notice: still quiet
+        outcomes.append(await gateway.complete(ALICE, request("half")))
+        clock.at += 1801  # an hour and a second after the first notice: the window rolled
+        outcomes.append(await gateway.complete(ALICE, request("next")))
+        outcomes.append(await gateway.complete(ALICE, request("again")))
+        return [_describe(outcome) for outcome in outcomes]
+
+    described = run(session())
+    assert described.count("refused:calls_per_wall_hour") == 6
+    lines = [line for line in capsys.readouterr().err.splitlines() if "budget reached" in line]
+    assert lines == [
+        "[cognition] alice: budget reached: calls_per_wall_hour 1 of 1 calls used in the rolling hour "
+        "(this call asked 1 more); no model call until the window frees. "
+        "Raise [budgets] calls_per_wall_hour in the cognition configuration.",
+        "[cognition] bob: budget reached: calls_per_wall_hour 1 of 1 calls used in the rolling hour "
+        "(this call asked 1 more); no model call until the window frees. "
+        "Raise [budgets] calls_per_wall_hour in the cognition configuration.",
+        "[cognition] alice: budget reached: calls_per_wall_hour 1 of 1 calls used in the rolling hour "
+        "(this call asked 1 more); no model call until the window frees. "
+        "Raise [budgets] calls_per_wall_hour in the cognition configuration.",
+    ]
+
+
+def test_the_built_in_budget_defaults_stay_the_paid_safe_ones_of_qp5_4() -> None:
+    # The local example raises its own `[budgets]`; the code default must not follow it (QP5-4).
+    policy = BudgetPolicy()
+    assert (policy.calls_per_wall_hour, policy.tokens_per_wall_day) == (20, 30000)

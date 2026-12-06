@@ -692,6 +692,13 @@ deadline, budget, disconnected, cap, stand), breaker_trips, timeouts (call and d
 (Rejected/Unavailable by code), frame_refusals, stale_triggers, dropped, handbacks, model_calls
 ```
 
+Dated note 2026-12-06 (example-config fix, additive): `Counters` gains `budget_refusals`, the consults
+with outcome `budget` (also still counted in `fallbacks`). D-P6b-12 had folded them into `fallbacks`, and
+Trial A (main 68a312f05) showed the cost: seven refusals by the 30 000-token default were invisible in the
+status line. The first refusal of a seat and ceiling in its window also prints one stderr line naming the
+ceiling, the spend and the `[budgets]` key that raises it (`budget.refusal_notice`). QP5-4's defaults are
+unchanged.
+
 - Written to the seat's decision log as a `counters` record every 50 consults and at shutdown, and printed
   as one status line per seat at shutdown (`[cognition] alice: 212 consults, 205 acted, …`), as the server
   prints its seat statistics. Never a world fact, never journaled (ruling (4)).

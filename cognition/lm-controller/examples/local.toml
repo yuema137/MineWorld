@@ -23,10 +23,26 @@ mode = "live"
 social    = "local"
 summarize = "none"                        # no summarising tier: the seat's retention runs its no-model fallback
 
+# Budgets for a FREE LOCAL model only. A local model costs nothing per call, so these sit far above the
+# built-in defaults (20 calls an hour, 30 000 tokens a day per seat; QP5-4), which stay conservative because
+# a hosted endpoint costs money. Never copy these numbers to a paid endpoint: see hosted.toml.example.
+# At about 2 000-3 000 tokens a consult, the built-in 30 000 tokens a day stops a seat after roughly ten
+# consults; a refusal prints one "[cognition] <seat>: budget reached: ..." line naming the key to raise, and
+# the shutdown status line counts it as `budget_refusals`. No `ledger` here: run by hand, the spend is kept in
+# memory; supervised by the launcher, it is kept in <store>/budget.sqlite (docs/cognition-supervised.md).
+[budgets]
+calls_per_wall_hour = 120
+tokens_per_wall_day = 2000000
+
 [backends.local]
 base_url          = "http://127.0.0.1:11434/v1"
 model             = "qwen3.5:4b"
-structured_output = "none"                # the runtime refuses enforced output for this build; admitted 39/40 on 2026-10-13
+# The dialogue-and-memory gate (pr-playable-dialogue-memory.md §11) certified `json_schema` on the Q4_K_M
+# builds (`qwen3.5:9b-q4_K_M`, gate 9; `qwen3.5:4b-q4_K_M`). A build without enforced output, such as the
+# default nvfp4 `qwen3.5:4b`, answers HTTP 501: you then see one stderr line, "[cognition] structured output
+# dropped: the server refused the output schema, so this session asks without it", that one call is sent
+# twice (charged as two calls), and the session continues without the schema.
+structured_output = "json_schema"
 reasoning         = "off"                 # thinking spends the 256 output tokens and the answer arrives empty (S10 P7 F-P7-4)
 
 [controller]
