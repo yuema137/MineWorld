@@ -30,6 +30,15 @@ design's ledger (linked per row).
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-29 | S33-h #601 (Lakeside 2D sprites, round 1) | OpenAI Images · `gpt-image-2.5-flare` | 20 (+22 refused, $0) | 1.54 | 1.54 | `pr-s33h-2d-parity.md` §15 on `mvp0/pr-s33h`; sidecars `presentation/mineworld-default/2D/candidates/lakeside/` |
 | 2026-11-29 | OpenAI LM trial (luna NPCs), metered | OpenAI · `gpt-5.6-luna` | 1 160 (as of 2026-11-29 late PT) | 0.52 | 2.06 | `~/mineworld-worktrees/trial-luna/trial/spend.py` (live meter; re-read it and update this row) |
+| 2026-12-06 | #565 dialogue gate on luna (operator ruling 2026-12-06: acceptance on both models; task allowance US$3) | OpenAI · `gpt-5.6-luna` | 7 (warm-up 1 + 5 answered + 1 preempted in flight) | 0.0031 (upper bound) | 2.0631 | `pr-playable-dialogue-memory.md` §11.28 on `mvp0/pr-dialogue-b-followup`; cassettes in `dialogue-memory-evidence/live-gate-20261206-luna/` |
 
-**Running total: US$2.06 of US$100.00** (last updated 2026-11-29 by the S33-h lane; moved into the repository
-unchanged by the coordinator, 2026-11-29).
+**Running total: US$2.0631 of US$100.00** (last updated 2026-12-06 by the dialogue PR-B follow-up lane).
+
+**Luna running total (operator's luna pre-approval, US$20.00, 2026-12-06): US$0.5231** — the 2026-11-29 trial
+US$0.52 + the 2026-12-06 #565 gate US$0.0031.
+
+Cost of the 2026-12-06 row, from the cassettes' recorded usage at the prices the trial recorded
+(`https://developers.openai.com/api/docs/pricing`, read 2026-11-29: US$0.20 per 1M input tokens, US$1.20 per 1M
+output tokens): 5 answered calls 8 403 input + 453 output tokens; warm-up 550 + 25; the preempted call's usage is
+not reported, so it is bounded at 2 000 input + 256 output (the request size and the output cap). Total ≤ 10 953
+input + 734 output tokens = US$0.0022 + US$0.0009 = **US$0.0031**.

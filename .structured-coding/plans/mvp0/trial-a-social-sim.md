@@ -236,8 +236,22 @@ $MW decisions worlds/market-town --decisions cognition/lm-controller/examples/al
 MINEWORLD_INVITE=trial-a-invite uv run python -m mineworld_cognition --config $T/local.toml
 ```
 
-In the copied `local.toml`, set `model` under `[backends.local]` to the model you run: #565's gate passed on
-`qwen3.5:9b-q4_K_M-mwgate`; the example's `qwen3.5:4b` also runs but is not the gated model.
+**Both models must pass (operator ruling 2026-12-06).** LM acceptance of this check is held on two models: the local
+pinned Qwen and OpenAI `gpt-5.6-luna`. Run the check once with each; a pass on one alone does not accept it.
+
+- *Local Qwen:* in the copied `local.toml`, set `model` under `[backends.local]` to `qwen3.5:9b-q4_K_M-mwgate` (built
+  from `cognition/lm-controller/tests/fixtures/ollama/qwen3.5-9b-q4km-gate.Modelfile` with `ollama create`;
+  `structured_output = "json_schema"`). The example's `qwen3.5:4b` also runs but is not the gated model.
+- *OpenAI luna:* in the copied `local.toml`, replace the `[backends.local]` table's `base_url` and `model` with
+  `preset = "openai"` and `model = "gpt-5.6-luna"` (keep `reasoning = "off"`), and start terminal 2 with the key in
+  its environment: `set -a; . ~/.config/mineworld/secrets.env; set +a` before the `uv run` line (never print the key;
+  check it only with `test -n "$OPENAI_API_KEY"`). This costs money: under a cent per gate run; record the spend in
+  `spend-ledger.md`.
+- *The gate itself, per model* (§6 of `pr-playable-dialogue-memory.md`): local —
+  `MINEWORLD_CORRECTION_GATE_OUT=<dir> cargo test -p mineworld-cli --test correction_memory -- --ignored --exact the_bounded_live_gate --nocapture`
+  (defaults to the 9B pin; run under the coordinator's pause); luna — the same with
+  `MINEWORLD_CORRECTION_GATE_PRESET=openai MINEWORLD_CORRECTION_GATE_MODEL=gpt-5.6-luna` and the key sourced as above.
+  Results so far: Qwen 9B gate 9 PASS on (a)–(f) (§11.25); luna 2026-12-06 FAIL on (e) only (§11.28).
 
 Let it run for about ten minutes (two simulated hours at Market Town's time scale 12), so that residents
 speak to Alice at the café. Stop terminal 2 with Ctrl-C, then terminal 1 with Ctrl-C. Then:

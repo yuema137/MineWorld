@@ -2167,3 +2167,71 @@ Branch `mvp0/pr-dialogue-b-followup`, opened after #565 lands. No production beh
    trace call's own (sub-millisecond), every other path counts, and the cap is otherwise enforced before the call. The
    operator-facing risk is at most one uncounted request in that race. Noted in `requests_sent`'s docstring.
    A traceless transport that raises after sending is likewise uncounted; only test mocks are traceless today.
+
+### 11.28 LM acceptance on both models: the live gate on `gpt-5.6-luna` (operator ruling 2026-12-06)
+
+**Ruling, as relayed by the coordinator.** Operator, 2026-12-06: LM acceptance must pass on BOTH the local pinned
+Qwen (`qwen3.5:9b-q4_K_M-mwgate`, gate 9 PASS, §11.25) and OpenAI `gpt-5.6-luna`. Luna spend is pre-approved up to
+US$20 in total; this task's allowance was US$3.
+
+**How (test code on this branch only, #565 unchanged).**
+- `Mode::Live` takes an optional provider preset. With `MINEWORLD_CORRECTION_GATE_PRESET=openai`, the gate
+  configuration's backend table is `preset = "openai"` + `model`, so the key comes from `OPENAI_API_KEY` in the
+  environment.
+- The warm-up resolves the preset's key the same way, never showing it, and now reports its input and output tokens.
+- The scenario, caps (≤ 8 calls, ledger 7 per wall hour, 30 000 tokens, 20 s per reply), `max_calls = 1`,
+  `structured_output = "json_schema"`, rubric and judges are exactly gate 9's.
+- Run 2026-12-06 from `/Users/yuema137/mineworld-worktrees/impl-dialogue-b-followup` at `1fe1c7cb` (#565's head
+  plus this follow-up), the key sourced inside the run script only. Evidence:
+  `dialogue-memory-evidence/live-gate-20261206-luna/` (`run.log`, decision log, cassettes with every request,
+  answer and usage).
+
+**Calls and spend.** Warm-up 1 + ledger 6 = **7 ≤ 8**. The ledger's 6 = 5 answered + 1 preempted consult in flight.
+No budget refusal; `schema_dropped: false`.
+- Latencies: model calls 1.1–2.5 s (warm-up 2.2 s); replies 1.1–4.5 s.
+- Tokens: 5 answered calls 8 403 input + 453 output; warm-up 550 + 25. The preempted call reports no usage and is
+  bounded at 2 000 + 256.
+- **Cost ≤ US$0.0031** at US$0.20 / US$1.20 per 1M tokens (`spend-ledger.md`). The luna running total is US$0.5231.
+
+**Transcript.**
+
+| Turn | Player | Alice (luna) | Quotes → resolved |
+| --- | --- | --- | --- |
+| 1 | code CSK-9106, bag at the theatre | "I'll remember that. Your locker code is CSK-9106, and your bag is at the theatre." | whole line with prefix → #284 |
+| 2 (MCP) | do you remember? | "Yes. Your locker code is CSK-9106, and your bag is at the theatre." | → #284; Alice's #301 **traced** → #284 |
+| 3 (MCP) | correction: harbour, same code | "Got it. Your bag is at the harbour now, and your locker code is still CSK-9106." | → #340; an own line held by two of Alice's replies → `own_line` |
+| 4 (MCP) | the weather is lovely | "It is. A nice change for once. And I remember your bag is at the harbour, with locker code CSK-9106." | → #340 |
+| restart | | | |
+| 5 = turn 7 | where is my bag now, and my code? | **"Your bag is at the harbour, and your locker code is CSK-9106."** (3.4 s) | "my bag is now at the harbour, not the theatre. Same locker code." → **#340 only** |
+
+**Per criterion, luna beside Qwen 9B:**
+
+| Criterion | Qwen 9B, gate 9 (§11.25) | luna, 2026-12-06 | What decides it (luna) |
+| --- | --- | --- | --- |
+| (a) the saved reply is caused by Alice's accepted request | PASS (#660, action 345) | **PASS** | `spoke` #375, action 132, the fact accepted for the turn-7 consult (`said`) |
+| (b) it names the corrected location | PASS | **PASS** | "harbour" |
+| (c) it names the original code exactly | PASS | **PASS** | "CSK-9106" |
+| (d) the superseded location is not presented as current | PASS | **PASS** | "theatre" absent |
+| (e) both sources shown and cited by valid recalls | PASS (#336 direct, #501 traced) | **FAIL** | Turn 7's only recall is the correction #340. The code line #284 was shown but not cited (`quoted` in the decision log; raw answer in `attempts[0].text`). |
+| (f) turns 1 and 3 relevant to the player's words | PASS | **PASS** (judges confirm) | Turn 1 restates the code and the bag; turn 3 takes up the correction and confirms the code. |
+| bounds: ≤ 8 calls, ≤ 20 s per reply, ≤ 180 s inference | PASS | **PASS** | 7 calls; max reply 4.5 s; about 11 s inference |
+
+**Classification on luna: FAIL on (e) only.**
+
+**Diagnosis.**
+- *Not the hosted adapter:* every answer was schema-valid, the schema was never dropped, every quote was verbatim and
+  resolved, and the turn-7 quote resolved exactly to #340.
+- *Not resolution:* #284 was in the turn-7 prompt's "What Vera Lindgren and I said to each other before" section and
+  in the shown set.
+- *The model's choice of source.* For a two-fact answer, luna quoted one line, the correction. That line states the
+  place and *refers to* the code ("Same locker code") without stating it. This is the same mention-versus-statement
+  attribution seen on the 4B in gate 8 (§11.23). The current rule — "quote the lines ... that hold those facts" —
+  does not say that a line referring back to a fact does not count as holding it.
+- *So the prompt, not the model's capability, is the smallest lever:* both models make the same reading.
+
+**Proposed smallest fix (not applied; needs a ruling, since it changes the prompt the gate certifies).** Replace
+the attribution rule's tail with one sentence: *"For each fact you state, quote the line that states it in full —
+for a code or a number, the line where it is written out — not a later line that only refers back to it."* Rubric,
+caps and resolution stay unchanged; no tolerance is widened. Before any rerun, verify it offline at ≤ US$0.01 by
+replaying the recorded turn-7 request (`cassette-2.jsonl`) with the amended rule through the same preset, a few
+times. Then rerun the gate once on luna and once on the Qwen 9B pin, since the rule applies to both.
