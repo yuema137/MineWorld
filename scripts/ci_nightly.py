@@ -172,12 +172,11 @@ def decide(event: str, ref: str, sha: str, run_id: str, force: str, requested: s
         # The last real night is the oldest of the run of nights on this same commit: the one that ran (a skipped
         # night inherits its verdict, so the run of nights keeps it). A skipped night never reads green after a red
         # one (#668's audit: three skipped nights on 61712a3e concluded success after the real night was red).
-        real = last
-        for run in earlier:
-            if run.get("head_sha") != sha:
-                break
-            real = run
-        verdict = "red" if real.get("conclusion") == "failure" else "green"
+        # The real night is the first one on this commit, whatever its conclusion: a cancelled or startup-failed
+        # night is a real night that proved nothing. Green only on `success` (#697 review, item 4).
+        on_commit = [run for run in runs if str(run.get("id")) != run_id and run.get("head_sha") == sha]
+        real = min(on_commit, key=lambda run: int(run.get("id", 0)))
+        verdict = "green" if real.get("conclusion") == "success" else "red"
         when = str(real.get("created_at", ""))[:10] or "unknown date"
         return Gate(False, groups, f"skipped: main unmoved since {previous}; last real night {when} "
                     f"(run {real.get('id')}) {verdict}", label, previous, verdict)
@@ -696,6 +695,14 @@ def self_test() -> int:
                      {"id": 8, "head_sha": sha, "conclusion": "failure", "created_at": "2026-12-02T08:01:36Z"},
                      {"id": 7, "head_sha": other, "conclusion": "success", "created_at": "2026-12-01T08:00:00Z"}]))),
         ("an unmoved night after a green one stays green", unmoved.inherited == "green"),
+        # #697 review, item 4: only a successful real night is green.
+        *[(f"a real night that ended {how} is inherited red, never green",
+           (lambda g: not g.run and g.inherited == "red" and "(run 8) red" in g.reason)(
+               decide("schedule", MAIN, sha, "10", "", "",
+                      [{"id": 9, "head_sha": sha, "conclusion": "success", "created_at": "2026-12-03T08:00:00Z"},
+                       {"id": 8, "head_sha": sha, "conclusion": how, "created_at": "2026-12-02T08:00:00Z"},
+                       {"id": 7, "head_sha": other, "conclusion": "success", "created_at": "2026-12-01T08:00:00Z"}])))
+          for how in ("cancelled", "startup_failure")],
         ("a skipped night that inherits red exits 1 and says so",
          (lambda t: t[1] == 1 and "last real night red" in t[0])(skipped_night("skipped: …", "red"))),
         ("a skipped night that inherits green exits 0", skipped_night("skipped: …", "green")[1] == 0),
