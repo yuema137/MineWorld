@@ -32,7 +32,7 @@ func _init() -> void:
 			_report("3d/%s" % file.get_basename(), SliceDepictionFile.load_file(files.path_join(file)))
 			count += 1
 	print("depiction_check: %d files" % count)
-	quit(0)
+	await SliceQuit.when_drained(self, 0)
 
 
 func _report(name: String, file: SliceDepictionFile) -> void:

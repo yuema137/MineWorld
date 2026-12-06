@@ -7,10 +7,14 @@
 //! ```text
 //! provides    eat { item }       a held kind whose category is `food`
 //!             drink { item }     a held kind whose category is `drink`
-//! states      items-consumed     inventory's fact, through `mineworld_inventory::consume`
+//! states      items-consumed     inventory's fact, through `mineworld_inventory::consume`, for a kind
+//!                                eaten whole
+//!             portion-used       through `mineworld_inventory::use_portion`, for a kind bigger than a
+//!                                meal: one fact per eat, never both (ARC-375)
 //! offers      one complete eat or drink per edible or drinkable kind held, no target (ARC-34)
 //! owns        nothing
-//! depends on  inventory          (and reads item's ItemKind)
+//! depends on  inventory          (and reads item's ItemKind and needs' published `portions`, by crate
+//!                                only: a world without needs eats whole units)
 //! ```
 //!
 //! There is no spatial requirement: a person eats what they carry, wherever they are (step-10 QS-40).

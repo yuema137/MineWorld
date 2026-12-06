@@ -48,7 +48,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::act::head_for;
-use crate::needs::{Felt, NeedsPolicy, own};
+use crate::needs::{Felt, FeltModel, NeedsPolicy, fed_item, own};
 use crate::read::{destination_tags, doorways};
 
 /// One way to free a hand, as a world writes it in `free_hand`.
@@ -422,5 +422,22 @@ impl NeedsPolicy {
         };
         u128::from(price) * 1_000
             > u128::from(wallet.balance) * u128::from(self.chance_spend_permille)
+    }
+
+    /// Whether `affordance` is an `eat`/`drink` the chance band leaves alone (`ARC-375`, Q-FEd-7 (a)):
+    /// with a food-energy hunger bar, I eat what nourishes me (a kind whose score for me is above 0)
+    /// only when the eat band decides, so an opened unit carried between meals is never nibbled near a
+    /// full bar and every portion is a meal. A zero-kcal drink stays a chance pick (FE-c's chance-bought
+    /// coffee is still drunk); a unitless or needs-less person is never held back.
+    pub fn nourishes_by_chance(
+        observation: &Observation<Value>,
+        affordance: &Affordance<Value>,
+    ) -> bool {
+        let Some(item) = fed_item(affordance) else {
+            return false;
+        };
+        own(observation).is_some_and(|felt| {
+            felt.hunger_model == FeltModel::FoodEnergy && felt.kind_score(item) > 0
+        })
     }
 }

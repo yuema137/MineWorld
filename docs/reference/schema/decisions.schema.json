@@ -532,6 +532,13 @@
         "wake_for_commute": {
           "description": "Whether to sleep no longer than the departure for a punctual next part allows.",
           "type": "boolean"
+        },
+        "wake_spread_minutes": {
+          "description": "Minutes, 0 … 240: a sleep that runs to the night's end runs on by a seeded per-person offset up to this, so a town does not wake all at once (operator ruling 2026-11-30; BLS ATUS Table A-3, 2023: 66.6 % asleep at 06:00, 42.9 % at 07:00, 23.8 % at 08:00). 0, the default, wakes everyone at `night.until`, as before.",
+          "format": "uint16",
+          "maximum": 240,
+          "minimum": 0,
+          "type": "integer"
         }
       },
       "required": [],

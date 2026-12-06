@@ -178,7 +178,7 @@ func _process(_d: float) -> void:
 		return
 	set_process(false)
 	await _run(_mode)
-	get_tree().quit(_exit_status())
+	await SliceQuit.when_drained(get_tree(), _exit_status())
 
 
 ## Each mode has finished its producers before returning. Remove before diagnostics to avoid

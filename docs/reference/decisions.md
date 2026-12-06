@@ -362,6 +362,7 @@ Whether the person plans the way at all.
 | `sleep_until` | [SleepUntil](#decisions-sleepuntil) | no | — | — | `night-end` (sleep from bedtime to the next end of the night, even when exhaustion sent me to bed before it began) or `rested`. |
 | `tired_from` | whole number | no | — | 1 to 1000 | Tiredness at which bed is chosen inside the night, 1 … 1 000. |
 | `wake_for_commute` | true or false | no | — | — | Whether to sleep no longer than the departure for a punctual next part allows. |
+| `wake_spread_minutes` | whole number | no | — | 0 to 240 | Minutes, 0 … 240: a sleep that runs to the night's end runs on by a seeded per-person offset up to this, so a town does not wake all at once (operator ruling 2026-11-30; BLS ATUS Table A-3, 2023: 66.6 % asleep at 06:00, 42.9 % at 07:00, 23.8 % at 08:00). 0, the default, wakes everyone at `night.until`, as before. |
 
 <a id="decisions-night"></a>
 

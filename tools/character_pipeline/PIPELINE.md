@@ -396,6 +396,7 @@ sun's azimuth. The floor is a neutral grey plane.
 | --- | --- | --- |
 | `P-1_front`, `P-1_three-quarter`, `P-1_side`, `P-1_rear` | P-1 | the `Stand` loop 1 s in; full body from 0°, 35°, 90°, 180°, fov 30°, distance from the skinned stature so nothing crops |
 | `P-8_face` | P-8 | the same stand; the camera 2.5 m from the eyes, 8° off the front, fov 13.7° |
+| `P-9_hand-left`, `P-9_hand-right` | P-9 (operator hand review, 2026-11-29) | the same stand; each hand from 0.55 m, between the front and that side, aimed at the middle of the hand (wrist to the middle finger's second joint), a 0.26 m field |
 | `P-1_lineup-with-vera` | P-1, §6.3 | the subject and the protagonist side by side, front, same light (the quality-tier control) |
 | `P-6_two-shot-with-vera` | P-6 | facing the protagonist at 1.1 m, three-quarter on the subject; idle (no gesture clip exists yet) |
 | `P-2_walk-contact`, `P-2_walk-passing` | P-2 | `Walk` at its clip speed on a treadmill; side; the frames of largest and smallest foot separation in one cycle, taken one cycle later |
@@ -654,6 +655,60 @@ manifest `stance` block): the operator rejected hand-tuned pose numbers and sear
 - `scripts/check_cast.py` (CI) re-checks every recorded number. CC-11 fails on ROM and forearm rotation, and on a
   missing palm or reach measurement. A miss fails the build. CC-10 judges the rest and stand arm depths (§15.1).
 - Arms the protagonist's grip holds are recorded but not gated.
+
+### 15.3 The neck (`ground.neck`, CC-13)
+
+The operator reported a man in orange whose neck looked too long (2026-11-30): Wes Calloway. His mesh is right; the
+client lifted his head. Godot's rest fixer (`fix_silhouette`, threshold 15°, every cast import) straightens any bone
+more than 15° off the profile's reference pose, and the profile's neck is vertical. The fit had tilted his Neck ->
+Head bone 39.2° forward: the midspan step moved the head joint alone into the head's section (his spine joints sit in
+the backpack's depth), so the rest fixer turned the head back by that much, and the `Stand` clip, whose neck leans
+about 18° forward of the profile's, left it 18–22° chin up and 16–20 mm higher over the shoulders than authored.
+
+**The fit (stage 7, `blender/fit_bind.py`).** The Neck -> Head bone keeps CharMorph's direction, not its 31 mm depth
+offset: the landmark map stretches the neck's height per body, and a fixed offset over a shorter neck tilts it further.
+In the midspan step the neck and the head move as one piece (the shift the head needs, or failing that the neck's), and
+both must then lie inside their sections, or the stage stops and asks for a landmark override. A re-fit changes only
+the Neck and Head joints and the weights the bind derives from them; the mesh and the texture are unchanged.
+
+**The measurement (`mwcast/neck.py`, run by `cast.py ground` on every body's dump).** ANSUR II's D20 *Neck Link*
+(cervicale to tragion, vertical) cannot be read off a clothed, haired mesh, so its landmarks are carried from ones the
+pipeline fits, by ANSUR II's mean offsets scaled by stature (`neck_reference.json`, every value with its table):
+
+| Landmark | From | ANSUR II offset (female / male, mm) |
+| --- | --- | --- |
+| tragion | the G-4 eye line, rigid with the head | Eye Height − Tragion Height: 17.5 / 17.3 below |
+| cervicale | the authored shoulder joints (the fit's shoulder picks), then rigid with the upper chest | Cervicale Height − Acromial Height: 60.6 / 76.6 above |
+
+The bind link is read on the glTF; the standing link on every full `Stand` frame. The rest frame is the bind placed
+and re-rested, so the tragion goes bind -> rest by the trunk's joint origins and the turn of the Neck -> Head bone,
+and the rest frame's own head vertices confirm it (`head_agreement_mm`, 0–4 mm on all 22 bodies). The block also
+records the head's pitch from its authored pose in the trunk's frame (+ is chin up) and, per bone, how far Godot's
+rest fixer turned it (`rest_fixes_deg`).
+
+**The gate (CC-13, `scripts/cast_neck_check.py`, run by `scripts/check_cast.py`).**
+- CC-13a: the standing link's ratio to stature lies within ANSUR II D20's mean ± 2 SD over the mean stature of the
+  body's sex (female 0.0508–0.0798, male 0.0469–0.0758), recomputed from `neck_reference.json`.
+- CC-13b: the committed scene's Neck -> Head tilt is CharMorph's (`vitruvian.glb`, 20.7°) within 1.0°, the
+  protagonist's accepted rig's own distance from it (20.0°). The neck block records the tilt (`tilt_deg`) and the
+  SHA-256 of the file it was read from (`scene_sha256`). With the real bytes, CC-13 re-reads the tilt from the
+  inverse bind matrices and requires both to match. In a checkout without Git LFS (CI `fast`) the cast's `.bin` is a
+  pointer: the recorded tilt decides, and only when the pointer's `oid sha256:` is the recorded SHA-256. A pointer
+  is never parsed as joints, and a stale record fails by name.
+- A reading this lane cannot fix is excused by a finding in `neck_reference.json` (`findings`) while it stays at
+  its recorded value; a finding whose reading passes is stale and fails. Two kinds remain: bodies fitted before the
+  fix (their re-fit is the follow-up PR), and standing links outside the band whose bind link is already out of
+  the band: cause not established (authored proportions or the cervicale landmark), step-26 F-S26-14.
+
+**Why the cervicale rides the upper chest.** A first version read it from the shoulder joints in every frame. A
+scratch run with the shoulders kept out of `fix_silhouette` (2026-12-01) showed that this counted the shoulders'
+drop, when the `Stand` clip lowers the arms, as neck: Erin's, Ivan's and Nils's shoulders are never re-rested, yet
+their standing links read 15–27 mm over their bind links. C7 is a trunk landmark, so it is carried with the upper
+chest's vertices. The same run showed that keeping the shoulders out of the rest fixer is no fix for the neck: it
+moved only one of six bodies into the band and deepened the arms' clipping into the body on all three it changed.
+
+`cast.py ground --write --write-keys neck` records only the neck block, and `--from-judged <out>/judged.json`
+records a finished run without running the probe again.
 
 ## 16. Route B and the garment pipeline (S32-p)
 

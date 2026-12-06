@@ -76,6 +76,7 @@ func _init() -> void:
 	_board(trade)
 	_answers()
 	_proposals(trade)
+	_opened()
 	print("trade_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	quit(0 if _fails == 0 else 1)
 
@@ -214,6 +215,28 @@ func _proposals(trade: MineWorldTrade) -> void:
 		str(rows[2]))
 	seen.records = {}
 	_check(trade.answer_rows(seen, CROWN).is_empty(), "no record, no answer rows")
+
+
+## A started unit (`ARC-375`): its portions left read from `opened-units`, worded beside its count in
+## English and Chinese; a malformed entry is left out, so it never alters a count.
+func _opened() -> void:
+	var seen := Seen.new()
+	seen.records = {"1": {"opened-units": {"opened": [
+		{"item": item("43"), "left": 2, "of": 3},
+		{"item": item("41"), "left": 3, "of": 3},
+		{"item": item("42"), "left": 1.5, "of": 3},
+	]}}}
+	var opened := MineWorldTrade.opened_of(seen)
+	_check(opened == {"43": {"left": 2, "of": 3}}, "only the well-formed started unit reads", JSON.stringify(opened))
+	var words := MineWorldTrade.holding_words("Bread", 1, opened.get("43"))
+	_check(words == "Bread × 1 (2 of 3 portions left)", "a started unit's row says its portions left", words)
+	var whole := MineWorldTrade.holding_words("Scarf", 2, opened.get("42"))
+	_check(whole == "Scarf × 2", "a kind with no started unit reads as before", whole)
+	MineWorldText.set_language("zh_Hans")
+	var chinese := MineWorldTrade.holding_words("面包", 1, opened.get("43"))
+	_check(chinese == "面包 × 1（共 3 份，还剩 2 份）", "the row in Chinese", chinese)
+	MineWorldText.set_language("en")
+	_check(MineWorldTrade.opened_of(Seen.new()).is_empty(), "no record, nothing started")
 
 
 func _check(ok: bool, what: String, detail: String = "") -> void:

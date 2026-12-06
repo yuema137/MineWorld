@@ -26,11 +26,6 @@ schemars = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 
-[dev-dependencies]
-# The test worlds eat with consumption, hold items with item and inventory, and walk with movement.
-mineworld-consumption = { path = "../consumption" }
-mineworld-item = { path = "../item" }
-mineworld-movement = { workspace = true }
-mineworld-persistence = { workspace = true }
-mineworld-test-support = { workspace = true }
-serde-saphyr = { workspace = true }
+# No dev-dependencies: needs' integration tests eat through consumption, which depends on this crate
+# for `portions` (ARC-375), so they live in `systems/consumption/tests` (`needs_*.rs`, `needs_world/`)
+# and no crate cycle exists, not even a dev-only one.

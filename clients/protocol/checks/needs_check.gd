@@ -190,7 +190,11 @@ func _food_energy() -> void:
 	_claim("schema 2 unitless reads as schema 1", Needs.own_needs(_energy_frame(2, null, "unitless")), [
 		{"need": "hunger", "word": "ok", "level": 250},
 		{"need": "tiredness", "word": "tired", "level": 700}])
-	_claim("an unknown schema reads nothing", Needs.own_needs(_energy_frame(3, _good_reserve())), [])
+	_claim("schema 3 (ARC-375: 2 plus portions) reads as schema 2", Needs.own_needs(_energy_frame(3, _good_reserve())), [
+		{"need": "hunger", "word": "ok", "level": -1, "reserve": {"available_kcal": 1500,
+			"capacity_kcal": 2000, "use_kcal_per_world_day": 2000, "bar": 750, "maximum": 1000}},
+		{"need": "tiredness", "word": "tired", "level": 700}])
+	_claim("an unknown schema reads nothing", Needs.own_needs(_energy_frame(4, _good_reserve())), [])
 	_claim("a record with no schema_version reads nothing (never a deficit bar)",
 		Needs.own_needs(_energy_frame(null, _good_reserve())), [])
 	_claim("an unknown model reads nothing", Needs.own_needs(_energy_frame(2, _good_reserve(), "kilojoule")), [])

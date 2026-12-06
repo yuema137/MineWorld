@@ -18,8 +18,18 @@ First pre-alpha. Packaged clients for macOS, Windows and Linux are not yet publi
 - A world may state the time of day it begins, `begins: "HH:MM"` in `world.yaml`; Market Town, Social Café and
   Lakeside now begin at 07:00, with residents rested and ready for breakfast. A save keeps the start it was
   created with (#564).
+- Food is eaten by the portion: in a food-energy world a food bigger than one meal (`meal_kcal`, 600 kcal by
+  default) is eaten over several meals, one equal portion per eat, and stays in your hands until the last
+  portion. A part-eaten food cannot be given, put down or sold; the HUDs show how many portions are left
+  (`ARC-375`).
+- The rule controller's needs policy gains `wake_spread_minutes` (default 0): people wake across the morning
+  instead of all at the night's end. Market Town sets 180 minutes, so its residents wake between 06:00 and
+  09:00, as the American Time Use Survey shows people do.
 
 ### Changed
+
+- Saves of Lakeside and Market Town made by an earlier build no longer load; play them with the build that
+  made them (food eaten by the portion changes `inventory`, `consumption` and `needs`, `ARC-375`).
 
 - On macOS the packaged clients render through Vulkan (MoltenVK) instead of Godot's Metal driver. A first
   launch with a cold shader cache now reaches the 3D first view in about 47 s instead of about 164 s; the

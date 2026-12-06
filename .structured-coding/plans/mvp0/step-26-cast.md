@@ -1281,6 +1281,10 @@ the `cast_albedo` role and the town body's `albedo` role, so a character added l
 setting. Measured `3d.pck` 236.4 MB on macOS universal, Linux x86_64 and Windows x86_64 (hard 250). Archives:
 344.6 / 312.1 / 322.2 MB (hard 400). The numbers are in `DEP-162`.
 
+**Amended (operator ruling 2026-11-29, dated note in `DEP-162`):** the protagonist's base colour ships at 2048²
+(`protagonist_albedo`, chosen by her `role` in the client's index); every other character keeps 1024². +2.81 MB in
+the pack, inside the 250 MB hard limit.
+
 **Repository growth.** An accepted character commits ≈ 10 MB once (texture stored once, A-7 fixed); 21
 characters ≈ 210 MB of history, against `.git`'s 654 MB today (A-27). Rejected runs never enter the
 repository. **Ruled (Q-S26-10):** accepted characters only, the texture stored once, no Git LFS.
@@ -1454,6 +1458,39 @@ small new PRs, each mergeable on its own.
   tested (`tests/test_pose_sheet.py`). A later PR adds a CI test of the Godot checks (a headless run on a
   committed fixture character, or the checks moved into tested Python) and splits the script by concern
   (scene set-up, posing, capture, checks). Owner: the S26 lane, before S26-d's batches rely on the sheet.
+- **F-S26-12** (2026-11-30, PR #652; follow-up candidate, not done in #652) **Knuckle crease on a flexed hand.**
+  With the measured relaxed hand (`clients/3d-spike/scripts/hand_pose.gd`), the protagonist's gripping index and
+  middle knuckles still crease (pose sheet `P-9_hand-left`). Cause, measured on `meshy_d.glb`: palm skin is
+  weighted to the proximal finger bones. Vertices with weight > 0.5 on `LeftHandIndex1` reach 24.3 mm palm-side of
+  the knuckle, Middle 19.0 mm, Pinky 17.7 mm. The mean weight on palm skin within 5 cm of a knuckle is 0.04–0.25. Add
+  that to a low-poly finger (19–144 dominant vertices per segment) and the palm folds with the finger. **Tool route:**
+  re-derive the hand weights automatically in pipeline stage 8b (`blender/weights_fingers.py`): Blender's bone heat
+  (Armature Deform, automatic weights) restricted to the hand vertex group, or the voxel heat diffuse skinning add-on
+  where heat fails on non-manifold Meshy hands. Then re-export every body (stored once, PIPELINE.md §9) and re-run
+  `cast.py ground --write` and `walk-sheets --write`. Never paint weights by hand. Acceptance: no fold on
+  `P-9_hand-left` or `P-9_hand-right` for every body of the default pack, and G-9w unchanged.
+
+- **F-S26-13** (2026-12-01, the neck lane; operator report 2026-11-30 "a man in orange clothes has a neck that's
+  too long") **Godot's rest fixer lifts and tips back any neck the fit tilted past CharMorph's.** Wes Calloway's
+  Neck -> Head bone was fitted 39.2 deg forward (the midspan step moved the head joint alone; his spine joints sit in
+  the backpack's depth). `fix_silhouette` (threshold 15 deg, every cast import) re-rests it vertical, and the
+  `Stand` clip left his head 18-22 deg chin up and 16-20 mm higher over the shoulders than authored. Fixed at the
+  fit (`blender/fit_bind.py`: the neck keeps CharMorph's direction, and the neck and head move as one piece), Wes
+  re-fitted (only the Neck joint moved, 35.6 mm; mesh and texture identical), and gated (CC-13, PIPELINE.md §15.3:
+  ANSUR II D20 standing neck link, and the scene's neck tilt against CharMorph's). The other 20 bodies were fitted
+  before the fix: tilts 17.3-29.3 deg, heads -4.6..+11.1 deg from their authored pitch in the Stand loop. Each is
+  recorded as a finding in `neck_reference.json`; re-fitting them is a follow-up batch for the operator to schedule
+  (each re-fit also refreshes its 2D walk sheet). The same measurement shows the rest fixer re-rests both shoulders
+  16-23 deg on most bodies (the shoulder lane's cause of the seated shrug).
+- **F-S26-14** (2026-12-01, the neck lane; follow-up candidate, not started) **Standing neck links outside ANSUR II
+  D20 whose bind link is already out of band; cause not established.** After the neck fix, some bodies' standing neck
+  link (CC-13a, PIPELINE.md §15.3) stays outside the band because the bind link, measured on the authored body by the
+  same estimator, is already out of it (`neck_reference.json` findings: their names and readings). Eight of the eleven
+  men sit above +2 SD, which looks as much like a bias of the estimator (the cervicale carried from the shoulder picks
+  by ANSUR's mean offset) as like the assets (red-team review of #662, 2026-12-01). Next: validate the estimator on two
+  or three bodies against the mesh's own C7 and tragion vertices, scale the acromion rise by stature if that holds up,
+  and run check_cast in one CI job with Git LFS so the real-bytes re-read runs in CI. Only if the assets are shown to
+  be the cause is regenerating or re-fitting them an operator decision (it may need paid generation, US$100 cap).
 
 ## 15. Records and edits (ids assigned 2026-10-14; all ten used)
 
