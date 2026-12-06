@@ -53,6 +53,8 @@ const MWCF_VERSION := 1
 ## The Stand loop writes every vertex in every this-many-th frame and the ground set only in the others. G-9w
 ## judges the arms on every full Stand frame (PR S36-CC10, Q-CC10-2: every 3rd, about 126 frames).
 const STAND_FULL_EVERY := 3
+## AC-11's cross-fade: 3 s at 30 fps (up 1 s, held 1 s, down 1 s).
+const BLEND_FRAMES := 90
 ## The stance-lift plant lifts the left foot while its ankle moves backward faster than this share of the gait speed
 ## (a plant's choice of frames, not a gate's rule; G-4w's planted rule is `mwcast/gait.py`'s).
 const STANCE_SHARE := 0.25
@@ -946,6 +948,14 @@ func _ground(h: Human, walk_mps: float, jog_mps: float, gates: RefCounted = null
 		"length_s": Human._stand_clip().length, "positions_s": Array(positions),
 		"arm_clearance": "applied" if h._arms != null else ("off" if not ArmClearance.enabled else "none"),
 		"theta_deg": {"Left": Array(theta["Left"]), "Right": Array(theta["Right"])}}
+	# AC-11 (PR S26-ac): the cross-fade out of Stand and back, every frame full: the blend position ramped to walking
+	# pace over 1 s, held 1 s, ramped back over 1 s (the table is scaled by Stand's weight, a linear guess there)
+	for k in BLEND_FRAMES:
+		var t := k / FPS
+		var v := walk_mps * minf(t, 1.0) if t < 2.0 else walk_mps * maxf(3.0 - t, 0.0)
+		h.set_gait(v)
+		await process_frame
+		_dump_frame(dump, "blend:%d" % k, true, _poses[sk])
 	for g in [["walk", "Walk", walk_mps], ["jog", "Jog_Fwd", jog_mps]]:
 		h.set_gait(g[2])
 		var period := roundi((h._player().get_animation(g[1]).length) * FPS)

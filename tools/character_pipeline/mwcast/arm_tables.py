@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import json
 import shutil
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import cast
 
@@ -61,6 +61,17 @@ def table(
         ),
         **baked,
     }
+
+
+def _progress(body: str) -> Callable[[int, Mapping[str, arm_bake.ArmFrame]], None]:
+    """A line every 50 dumped frames: where the bake is and the last frame's angles."""
+
+    def show(k: int, solved: Mapping[str, arm_bake.ArmFrame]) -> None:
+        if k % 50 == 0:
+            angles = ", ".join(f"{side} {a.theta_deg:.1f}°" for side, a in solved.items())
+            print(f"arm-bake: {body}: frame {k}: {angles}", flush=True)
+
+    return show
 
 
 def _scene(repo_root: Path, body: ground.Body) -> str:
@@ -126,7 +137,13 @@ def run(
             dump = run_dir / "dumps" / f"{body.id}.mwcf"
             skip = [body.grip] if body.grip else []
             print(f"arm-bake: {body.id}: baking {dump.name} (skipping {skip or 'no arm'})", flush=True)
-            baked = arm_bake.bake(read(dump), cast(Mapping[str, object], row["stand_clip"]), skip, tol)
+            baked = arm_bake.bake(
+                read(dump),
+                cast(Mapping[str, object], row["stand_clip"]),
+                skip,
+                tol,
+                progress=_progress(body.id),
+            )
             t = table(repo_root, body, row, baked, plant_deg)
             (out / "tables" / f"{body.id}.json").write_text(json.dumps(t, indent=1) + "\n")
             tables.append(t)

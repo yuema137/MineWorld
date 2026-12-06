@@ -67,6 +67,8 @@ NEEDED = {"numpy": "numpy", "igl": "libigl"}
 # A probe log line that means the scratch project did not build the client as the client builds it: a
 # script that did not parse or load, or a call into one that did not. The numbers it dumps describe a
 # broken build (issue #704: every body unanimated and unlifted), so the run is refused, not judged.
+# AC-11's slack over the worse end of the cross-fade: the recorded readings' own rounding (0.1 mm).
+BLEND_SLACK_MM = 0.1
 BROKEN_BUILD = (
     "SCRIPT ERROR:",
     "Failed to load script",
@@ -406,11 +408,39 @@ def measure(row: dict[str, object], dump: Path, tolerances: Tolerances) -> None:
         row.update(arms.block)
         reasons += list(arms.result.reasons)
         g9w = arms.result.verdict.value
+        blend = blend_failures(cast(Mapping[str, object], arms.block["arms"]))
+        if blend:
+            reasons += blend
+            g9w = "FAIL"
     row["gates"] = {"G-4w": ground.result.verdict.value, "G-9w": g9w}
     row["looked_at"] = list(ground.result.looked_at) + ([] if arms is None else list(arms.result.looked_at))
     row["reasons"] = reasons
     row["pass"] = ground.result.verdict.value == "PASS" and g9w == "PASS"
     row["probe_agreement_mm"] = agreement(probe, row)
+
+
+def blend_failures(arms: Mapping[str, object]) -> list[str]:
+    """AC-11 (PR S26-ac §9a.3): over the cross-fade out of Stand and back, each arm reading (limb, hand) is
+    no deeper than the worse of its two ends (the drawn Stand and the walk) + 0.1 mm. The table is scaled by
+    Stand's weight there, a linear guess that need not clear by the bound, but must never make the fade worse
+    than either end. A dump without the cross-fade is not judged by it."""
+    blend = arms.get("blend")
+    if blend is None:
+        return []
+    out: list[str] = []
+    for kind in ("limb_mm", "hand_mm"):
+        ends = [_at(arms, (clip, kind)) for clip in ("stand", "walk")]
+        depth = _at(arms, ("blend", kind))
+        if depth is None or any(e is None for e in ends):
+            continue
+        worst = max(cast(list[float], ends))
+        if depth > worst + BLEND_SLACK_MM:
+            at = _get(_get(blend, "at"), kind.removesuffix("_mm"))
+            out.append(
+                f"AC-11 blend {kind}: {depth} mm at {at}, deeper than the worse end ({worst} mm, stand or "
+                "walk)"
+            )
+    return out
 
 
 def measure_neck(repo_root: Path, row: dict[str, object], dump: Path) -> None:

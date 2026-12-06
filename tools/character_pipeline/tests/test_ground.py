@@ -304,3 +304,22 @@ def test_the_gate_refuses_a_body_drawn_without_its_arm_table(
         tmp_path, tmp_path / "off", [VERA, ELIN], {}, tolerances=Tolerances.load(), arm_clearance="off"
     )
     assert off["arm_clearance"] == "off"
+
+
+def test_the_cross_fade_may_not_be_deeper_than_either_end() -> None:
+    # AC-11: the drawn Stand 3.9 mm, the walk 24.7 mm; the fade may reach the worse end + 0.1 mm, not past it
+    def arms(blend_limb: float) -> dict[str, object]:
+        return {
+            "stand": {"limb_mm": 3.9, "hand_mm": 0.0},
+            "walk": {"limb_mm": 24.7, "hand_mm": 2.0},
+            "blend": {
+                "limb_mm": blend_limb,
+                "hand_mm": 1.0,
+                "at": {"limb": "blend:40 Left sleeve", "hand": ""},
+            },
+        }
+
+    assert ground.blend_failures(arms(24.8)) == []
+    found = ground.blend_failures(arms(30.0))
+    assert len(found) == 1 and "AC-11 blend limb_mm: 30.0 mm at blend:40 Left sleeve" in found[0]
+    assert ground.blend_failures({"stand": {"limb_mm": 1.0}}) == []  # no cross-fade dumped: not judged

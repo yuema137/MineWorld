@@ -566,3 +566,25 @@ operator froze revision 5 on 2026-12-06. C1 onward is implemented on this branch
   tools/character_pipeline/godot` is INCONCLUSIVE ("no main scene defined", killed at 600 s): that directory is not a
   project.
 - [ ] Logic review: pending with the `--arm-clearance` flag (the mutation is the modifier forced off under `on`).
+
+### C1–C3 under revision 5 (in progress)
+
+Bounded discoveries and decisions inside §9a's contract (recorded as they arose):
+
+- **The search's surface is G-9w's whole core, per drawn frame.** §4.1's per-segment fields were a runtime proxy for
+  speed. Offline, the bake asks G-9w's own instrument (`contact.closest` and `contact.inside(confirm_sign=True)` on
+  `core_shell`) of every drawn Stand frame. This is exact where the fields were approximate (bone-frame rigidity,
+  10 mm cells, the open trunk/thigh partition). The fields are not built.
+- **Re-skinning per candidate** is linear blend skinning of the one rotation applied to the whole arm chain, by each
+  vertex's limb weight share. It is exact for vertices weighted only to the arm chain, which covers the query
+  vertices (trunk share ≤ `MIX_W`). The lateral offset moves vertices rigidly with their dominant segment. G-9w
+  judges the drawn result regardless.
+- **The client's wrist offset is the bake's own two-bone solve**, ported to GDScript, not a `TwoBoneIK3D` node. That
+  way the drawn pose is the pose that was baked; the node's own solver could differ.
+- **The Stand clip's position** is read from `AnimationTree` `parameters/Locomotion/Stand/current_position`
+  (verified on Godot 4.7.2; `bench/tree_params.gd`). The clip is 13.166 s, 395 frames at 30 fps (§4.5 said 394).
+- **The hanging hand (C3) is keyed before the bake**, and `hand_pose.gd` is one of the table's inputs. The tables are
+  therefore baked once, with the hand in place, rather than baked for C1 and again for C3.
+- **Bake cost:** about 9 min per body (a 3 min probe, then 395 frames × 2 arms), one body per slot.
+- **Ground probe on a broken build:** a scratch project that fails to compile leaves Godot running until the
+  probe's timeout. C0's refusal reads the log only afterwards. Recorded, not fixed here.

@@ -174,9 +174,9 @@ func stand_weight() -> float:
 func at(side: String, t: float) -> Vector2:
 	var row: Dictionary = arms[side]
 	var f := fposmod(t * fps, float(frames))
-	var i0 := int(floor(f)) % frames
+	var i0 := int(floorf(f)) % frames
 	var i1 := (i0 + 1) % frames
-	var u := f - floor(f)
+	var u := f - floorf(f)
 	var th: PackedFloat32Array = row["theta"]
 	var sh: PackedFloat32Array = row["shift"]
 	return Vector2(lerpf(th[i0], th[i1], u), lerpf(sh[i0], sh[i1], u))

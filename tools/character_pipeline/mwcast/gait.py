@@ -421,7 +421,8 @@ class Arms:
     block: Mapping[str, object]
 
 
-CLIPS_G9W = ("rest", "stand", "walk", "jog")
+# "blend" is the cross-fade out of Stand and back (PR S26-ac AC-11), recorded like walk and jog
+CLIPS_G9W = ("rest", "stand", "walk", "jog", "blend")
 JUDGED_G9W = ("rest", "stand")
 
 
