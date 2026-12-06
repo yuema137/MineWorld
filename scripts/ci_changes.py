@@ -241,8 +241,36 @@ def fixed(paths: list[str]) -> Diff:
     return diff
 
 
+def draft_state(raw: str) -> bool:
+    """A pull request's live draft state from the API's answer (`gh api repos/R/pulls/N --jq .draft`): exactly
+    `true` or `false`, else ValueError. Never a default: an unreadable answer read as "not a draft" would let a
+    draft's gates pass unjudged, and read as "draft" would skip a ready one's (#696; ci.yml's `changes` fails on
+    the error, and every required gate with it)."""
+    answer = raw.strip()
+    if answer == "true":
+        return True
+    if answer == "false":
+        return False
+    raise ValueError(f"the pull request's draft state is unreadable: {raw!r}")
+
+
+DRAFT_CASES: list[tuple[str, bool | None]] = [
+    ("true", True), ("false", False), ("true\n", True), ("", None), ("null", None), ("True", None),
+    ("gh: Not Found (HTTP 404)", None), ('{"message":"Bad credentials"}', None),
+]
+
+
 def self_test() -> int:
     """Each case must get its stated verdict (step-14 §16.5 A-X1)."""
+    for raw, want in DRAFT_CASES:
+        try:
+            got: bool | None = draft_state(raw)
+        except ValueError:
+            got = None
+        if got != want:
+            print(f"[self-test] FAIL draft_state({raw!r}) = {got}, expected {'an error' if want is None else want}")
+            return 1
+    print(f"[self-test] draft_state passed: {len(DRAFT_CASES)} case(s)")
     pr = ("pull_request", "refs/pull/1/merge", "a" * 40, "b" * 40)
     docs = ["docs/DECISIONS.md", "docs/images/readme/hero-en-dark.svg", "docs/references/MICROVERSE_AUDIT.md",
             ".structured-coding/plans/mvp0/step-14-ci.md", "README.md", "README.zh-CN.md", "CLAUDE.md"]
@@ -358,6 +386,13 @@ def self_test() -> int:
 def main(arguments: list[str]) -> int:
     if arguments == ["--self-test"]:
         return self_test()
+    if len(arguments) == 2 and arguments[0] == "--draft-state":
+        try:
+            print("true" if draft_state(arguments[1]) else "false")
+        except ValueError as error:
+            print(f"ci_changes.py: {error}", file=sys.stderr)
+            return 1
+        return 0
     parser = argparse.ArgumentParser(description="Classify a CI run's change set as code or docs.")
     parser.add_argument("--event", required=True)
     parser.add_argument("--ref", required=True)

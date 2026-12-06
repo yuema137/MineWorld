@@ -17,6 +17,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import ci_archive
+import ci_changes
 import ci_layer
 import ci_python_shard
 import ci_removability
@@ -146,8 +147,21 @@ class ExecutionTests(unittest.TestCase):
         text = (workflows / "ci.yml").read_text(encoding="utf-8")
         changes = text[text.index("\n  changes:\n") : text.index("\n  fast:\n")]
         self.assertIn("draft: ${{ steps.draft.outputs.draft || 'false' }}", changes)
-        self.assertIn('gh api "repos/$REPO/pulls/$NUMBER" --jq .draft', changes)
         self.assertIn("pull-requests: read", changes)
+        # The live read fails closed (#696 review): the step runs under `set -euo pipefail`, so a failed `gh api`
+        # fails it; the answer goes through ci_changes.draft_state, which takes exactly true or false and exits 1
+        # on anything else (its self-test); and the step never assigns a draft value of its own.
+        step = changes[changes.index("      - id: draft\n") : changes.index("      - id: classify\n")]
+        self.assertIn("shell: bash", step)
+        self.assertEqual(step.split("run: |\n", 1)[1].splitlines()[0].strip(), "set -euo pipefail", step)
+        self.assertIn('raw=$(gh api "repos/$REPO/pulls/$NUMBER" --jq .draft)', step)
+        self.assertIn('draft=$(python3 scripts/ci_changes.py --draft-state "$raw")', step)
+        self.assertEqual(re.findall(r"\bdraft=", step), ["draft=", "draft="], "only the checked value and its output")
+        self.assertNotIn("||", step.split("run: |\n", 1)[1], "no fallback after the read")
+        self.assertIn("checkout", changes[: changes.index("      - id: draft\n")], "the script is checked out first")
+        with self.assertRaises(ValueError):
+            ci_changes.draft_state("null")
+        self.assertIs(ci_changes.draft_state("false"), False)
         for gate in ("test", "test-macos", "test-windows", "removability"):
             start = text.index(f"\n  {gate}:\n")
             body = text[start : text.index("\n\n", start + 1)]

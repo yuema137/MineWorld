@@ -79,23 +79,27 @@ jobs:
       contents: read
       pull-requests: read
     steps:
-      - id: draft
-        if: github.event_name == 'pull_request'
-        name: Read the pull request's draft state now
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          draft=$(gh api "repos/$REPO/pulls/$NUMBER" --jq .draft)
-          case "$draft" in true|false) ;; *) echo "draft state unreadable: '$draft'"; exit 1;; esac
-          echo "draft now: $draft"
-          echo "draft=$draft" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
+      # Fail-closed by construction: `set -euo pipefail` (a failed `gh api` fails the step), and
+      # `ci_changes.py --draft-state` accepts exactly true or false and exits 1 on anything else (its self-test).
+      - id: draft
+        if: github.event_name == 'pull_request'
+        name: Read the pull request's draft state now
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          raw=$(gh api "repos/$REPO/pulls/$NUMBER" --jq .draft)
+          draft=$(python3 scripts/ci_changes.py --draft-state "$raw")
+          echo "draft now: $draft"
+          echo "draft=$draft" >> "$GITHUB_OUTPUT"
       - id: classify
         name: Classify the change set
         env:
