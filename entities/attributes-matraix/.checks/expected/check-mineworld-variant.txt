@@ -1,0 +1,98 @@
+backend: mineworld 1.0.0
+mask: core 1
+core: 93 attribute(s)
+core: 93 attribute(s), each with its reader line
+  core.age-band: C, OV: in her sixties
+  core.age-years: ME, DM: what a person of that age does
+  core.agreeableness: DM, ME: the five traits weigh every choice
+  core.alcohol: DM: drinks at the bar
+  core.ambition: DM: overtime, errands
+  core.ancestry: C: the profile parent of skin tone and hair; never rendered to others
+  core.birth: ME, DM: through age
+  core.body-form: C, OV: the body casting builds and an observer sees
+  core.build: C, OV: slim to heavy-set
+  core.caffeine: DM: café visits
+  core.children: ME, DM: who waits at home
+  core.chronotype: DM: when they rise and go home
+  core.clothing-style: C, OV: clothing
+  core.conscientiousness: DM, ME: the five traits weigh every choice
+  core.core-value: ME, DM: what they put first
+  core.curiosity: DM: explores new places and people
+  core.diet: DM: what they buy and eat
+  core.dietary-restrictions: DM: what they will not eat
+  core.education-level: CV: register
+  core.exercise-habit: DM: the runner runs
+  core.extraversion: DM, ME: the five traits weigh every choice
+  core.eye-colour: C, OV: eye colour at conversation distance
+  core.eye-shape: C: distinct faces
+  core.face-shape: C: distinct faces
+  core.facial-hair: C, OV: facial hair
+  core.faith-practice: DM: observance days
+  core.fitness: ME, DM: how far and fast they go
+  core.food-favourites: DM: orders at the counter
+  core.formality: CV: the register of their speech
+  core.generosity: DM: treats, tips, help
+  core.glasses: C, OV: glasses
+  core.gossip: DM, CV: passes on news
+  core.greeting-style: CV, OV: how they greet
+  core.hair-colour: C, OV: hair colour; greys with age
+  core.hair-length: C, OV: hair length
+  core.hair-style: C, OV: hair style
+  core.hair-texture: C: hair texture at casting
+  core.headwear: C, OV: headwear
+  core.helpfulness: DM: helps others
+  core.hobbies: DM, ME: where they spend free time
+  core.hometown: ME: what they talk about
+  core.honesty: ME: whether the LM character shades the truth
+  core.household: ME, DM: who waits at home
+  core.humour: CV: the jokes they make
+  core.languages-spoken: ME, CV: who switches language with whom
+  core.lips: C: distinct faces
+  core.marital-status: ME: a partner in their story
+  core.mass: C: drives build consistency at casting
+  core.music-taste: ME: what they listen to
+  core.natal-sex: C: the profile parent of stature, build and facial hair (Q-S30a-1)
+  core.native-language: ME, CV: the first language in memory and speech
+  core.neuroticism: DM, ME: the five traits weigh every choice
+  core.news-interest: S31: default notice subscriptions
+  core.nose: C: distinct faces
+  core.openness: DM, ME: the five traits weigh every choice
+  core.optimism: ME, CV: how hopeful they sound
+  core.outdoor-preference: DM: park or indoors
+  core.patience: CV, DM: how long they wait or argue
+  core.pet: ME: the pet at home
+  core.posture: C, OV: an older person's stoop
+  core.pronouns: ME, OV, CV: how others refer to them
+  core.punctuality: DM: on time or late to work
+  core.reading-habit: DM, S31: the bench reader, the newspaper
+  core.religion: ME: faith in their own story
+  core.risk-tolerance: DM, S31: buying and trying
+  core.routine-adherence: DM: keeps the agenda or drifts
+  core.skill.baking: ME, DM: what they choose to do and how they talk about it
+  core.skill.boat-handling: ME, DM: what they choose to do and how they talk about it
+  core.skill.care: ME, DM: what they choose to do and how they talk about it
+  core.skill.coffee: ME, DM: what they choose to do and how they talk about it
+  core.skill.cooking: ME, DM: what they choose to do and how they talk about it
+  core.skill.fishing: ME, DM: what they choose to do and how they talk about it
+  core.skill.gardening: ME, DM: what they choose to do and how they talk about it
+  core.skill.music: ME, DM: what they choose to do and how they talk about it
+  core.skill.painting: ME, DM: what they choose to do and how they talk about it
+  core.skill.selling: ME, DM: what they choose to do and how they talk about it
+  core.skill.teaching: ME, DM: what they choose to do and how they talk about it
+  core.skill.woodwork: ME, DM: what they choose to do and how they talk about it
+  core.skin-tone: C, OV: skin tone in both clients
+  core.sleep-need: DM: when they go to bed
+  core.smoking: OV, ME: a smoker seen outside
+  core.sociability: DM: joins group activities
+  core.spending-style: DM, S31: buying and offers
+  core.sport-followed: ME: the team they follow
+  core.stature: C, OV: height in both clients; tall
+  core.talkativeness: DM, CV: who starts conversations, and how long they talk
+  core.tipping: DM: tips at the counter
+  core.trust-propensity: ME, DM: warmth to strangers
+  core.visible-marks: C, OV: tattoos, scars, birthmarks
+  core.voice: OV, CV: a deep, slow voice
+  core.walking-pace: DM, OV: walks briskly
+  core.weather-sensitivity: DM: stays in when it rains
+  core.years-in-town: ME, DM: newcomer or old-timer
+93 attribute(s); clean

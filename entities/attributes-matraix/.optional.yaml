@@ -1,0 +1,62 @@
+{
+  "format": 1,
+  "optional": "attributes-matraix",
+  "words": ["matraix"],
+  "may_name": [
+    "README.md",
+    "README.zh-CN.md",
+    "docs/MODULE_SPEC.md",
+    "docs/assets/readme/",
+    "docs/decisions/",
+    ".structured-coding/plans/",
+    "tests/acceptance/tests/attribute_consumers.rs"
+  ],
+  "dependents": [],
+  "nightly": [
+    ["python3", "-I", "entities/attributes-matraix/.tools/import.py", "--check", "--fetch-graph"]
+  ],
+  "checks": [
+    ["python3", "-I", "entities/attributes-matraix/.tools/import.py", "--check"],
+    ["python3", "-I", "-m", "unittest", "discover", "-s", "entities/attributes-matraix/.tools", "-p", "test_*.py"],
+    {
+      "command": ["mineworld", "attributes", "check", "entities/attributes-matraix/.checks/core-100-world", "--packs", "entities"],
+      "expect": "entities/attributes-matraix/.checks/expected/check-core-100-world.txt"
+    },
+    {
+      "command": ["python3", "-I", "entities/attributes-matraix/.checks/counts.py", "mineworld", "entities/attributes-matraix/.checks/core-100-world"],
+      "expect": "entities/attributes-matraix/.checks/expected/counts-core-100-world.txt"
+    },
+    {
+      "command": ["python3", "-I", "entities/attributes-matraix/.checks/holder_bytes.py", "mineworld", "entities/attributes-matraix/.checks/core-100-world"],
+      "expect": "entities/attributes-matraix/.checks/expected/holder-bytes-core-100-world.txt"
+    },
+    {
+      "command": ["mineworld", "attributes", "show", "entities/attributes-matraix/.checks/core-100-world", "--packs", "entities"],
+      "expect": "entities/attributes-matraix/.checks/expected/show-core-100-world.txt"
+    },
+    {
+      "command": ["mineworld", "attributes", "backends", "entities/attributes-matraix/.checks/core-100-world", "--packs", "entities"],
+      "expect": "entities/attributes-matraix/.checks/expected/backends-core-100-world.txt"
+    },
+    {
+      "command": ["mineworld", "attributes", "check", "entities/attributes-matraix/.checks/all-world", "--packs", "entities"],
+      "expect": "entities/attributes-matraix/.checks/expected/check-all-world.txt"
+    },
+    {
+      "command": ["python3", "-I", "entities/attributes-matraix/.checks/counts.py", "mineworld", "entities/attributes-matraix/.checks/all-world"],
+      "expect": "entities/attributes-matraix/.checks/expected/counts-all-world.txt"
+    },
+    {
+      "command": ["mineworld", "attributes", "check", "entities/attributes-matraix/.checks/mineworld-variant", "--packs", "entities"],
+      "expect": "entities/attributes-matraix/.checks/expected/check-mineworld-variant.txt"
+    },
+    {
+      "command": ["python3", "-I", "entities/attributes-matraix/.checks/counts.py", "mineworld", "entities/attributes-matraix/.checks/mineworld-variant"],
+      "expect": "entities/attributes-matraix/.checks/expected/counts-mineworld-variant.txt"
+    },
+    {
+      "command": ["mineworld", "attributes", "show", "entities/attributes-matraix/.checks/mineworld-variant", "--packs", "entities", "--person", "alice"],
+      "expect": "entities/attributes-matraix/.checks/expected/show-mineworld-variant-alice.txt"
+    }
+  ]
+}
