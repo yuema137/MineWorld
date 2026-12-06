@@ -156,6 +156,8 @@ pub struct MotivatedParameters {
     /// How a seat prices what it sells and chooses what it buys: `rule`'s block (`ARC-117`).
     pub pricing: Pricing,
     /// How the seat votes: `rule`'s `governance` block, a stance per provision (`ARC-380`).
+    // Left out of the canonical encoding when it has no stance (as `rule`'s).
+    #[serde(skip_serializing_if = "GovernancePolicy::is_empty")]
     pub governance: GovernancePolicy,
     /// The settings the parameters derive, built at decode time and never serialized.
     #[serde(skip)]

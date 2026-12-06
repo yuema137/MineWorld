@@ -42,6 +42,9 @@ pub struct RuleParameters {
     /// How a seat prices what it sells and chooses what it buys; default `hold` / `any` (`ARC-117`).
     pub pricing: Pricing,
     /// How the seat votes, a stance per provision; with none it never votes (`ARC-380`).
+    // Left out of the canonical encoding when it has no stance, so a decision list that names no
+    // governance digests (`run`'s header) and prints as before.
+    #[serde(skip_serializing_if = "GovernancePolicy::is_empty")]
     pub governance: GovernancePolicy,
 }
 

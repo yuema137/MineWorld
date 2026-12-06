@@ -80,6 +80,9 @@ pub struct Base {
     pub stay_seated: u32,
     /// Vote on an open ballot by my stance, in a world with `governance` (`ARC-380`): the yes or no is the
     /// stance's; this weight makes a seat vote promptly.
+    // Left out of the canonical encoding at its default, so a decision list that does not set it digests as
+    // before (`ARC-380`).
+    #[serde(skip_serializing_if = "is_default_vote")]
     #[schemars(range(min = 0, max = 1_000))]
     pub vote: u32,
 }
@@ -330,4 +333,9 @@ fn tags(names: &[&str]) -> Vec<Tag> {
 
 fn curve(points: &[(i64, u32)]) -> Curve {
     Curve::new(points.to_vec()).expect("an authored curve is a valid curve")
+}
+
+/// Whether `vote` is its default weight (`Settings::with_table`'s 1 000): left out of the canonical encoding.
+fn is_default_vote(vote: &u32) -> bool {
+    *vote == 1_000
 }

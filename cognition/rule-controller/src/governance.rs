@@ -192,6 +192,13 @@ impl<'de> Deserialize<'de> for GovernancePolicy {
     }
 }
 
+impl GovernancePolicy {
+    /// Whether it has no stance: the seat never votes.
+    pub fn is_empty(&self) -> bool {
+        self.stances.is_empty()
+    }
+}
+
 impl fmt::Display for Stance {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{} at {}", self.provision, self.base)
