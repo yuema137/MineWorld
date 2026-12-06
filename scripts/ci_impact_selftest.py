@@ -14,7 +14,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import ci_shard
-from ci_impact import BINARY_AREAS, MAX_SHARDS, PYTHON_AREAS, WORD, Selection, Workspace, git_readers, select
+from ci_impact import BINARY_AREAS, FARFIELD_CLIENT_PREFIXES, MAX_SHARDS, PYTHON_AREAS, WORD, Selection, Workspace, git_readers, select
 
 
 def synthetic() -> Workspace:
@@ -40,11 +40,14 @@ def synthetic() -> Workspace:
                                                           ("mw-weather", "systems/weather"),
                                                           ("mw-posture", "systems/posture")]),
         package("mw-server", "server", ["handshake"], [("mw-kernel", "kernel")]),
-        package("mw-cli", "tools/cli", ["market_town", "guide", "client_2d", "milestone_d", "speech_both_ways"],
+        package("mw-cli", "tools/cli", ["market_town", "guide", "client_2d", "milestone_d", "speech_both_ways",
+                                    "posture_life", "client_far_field"],
                 [("mw-installed", "systems/installed"), ("mw-server", "server"), ("mw-support", "tests/support")],
                 lib=False, binary=True, homes={"guide": "tests/guide/main.rs"}),
         package("mw-support", "tests/support", ["scratch"]),
-        package("mw-acceptance", "tests/acceptance", ["client_rules"], [("mw-kernel", "kernel")]),
+        package("mw-acceptance", "tests/acceptance", ["client_rules", "newcomers_admission", "newcomers_refusals",
+                                                         "newcomers_resume", "newcomers_variants"],
+                [("mw-kernel", "kernel")]),
         package("mw-posture", "systems/posture", ["worlds"], [("mw-kernel", "kernel")]),
     ]})
 
@@ -56,10 +59,27 @@ SYNTHETIC_READERS = {
     "word:worlds": ["systems/weather/src/fixture.rs", "tools/cli/tests/market_town.rs",
                     "systems/posture/tests/worlds.rs", "tools/cli/tests/guide.rs"],
     "clients/2d": ["tools/cli/tests/client_2d.rs", "tools/cli/src/launch.rs", "tools/cli/tests/godot2d/mod.rs"],
+    # #674: the far-field check reads the 3D client; nothing else here does.
+    "clients/3d-spike": ["tools/cli/tests/client_far_field.rs"],
     "clients/shared": ["tests/acceptance/tests/client_rules.rs"],
     "mod godot2d;": ["tools/cli/tests/client_2d.rs"],
+    # #664: a fixture directory, named by the one test that reads it (`concat!(…, "/tests/fixtures/posture_life")`).
+    "fixtures/posture_life": ["tools/cli/tests/posture_life.rs"],
+    # #674 review: a data file in a test module's directory, read by the module by bare name and by one target by path.
+    # The same outside the scan package (which joins every selection whole, so it cannot tell): a data file in
+    # mw-cli's `godot2d` module, read by the module by bare name and by `guide.rs` by path.
+    "godot2d/scene.txt": ["tools/cli/tests/guide.rs"],
+    # Named by path by guide.rs alone; nothing in the module names it: only `mod godot2d;` links client_2d.
+    "godot2d/config.txt": ["tools/cli/tests/guide.rs"],
+    "scene.txt": ["tools/cli/tests/godot2d/mod.rs"],
+    "newcomers/arrivals.yaml": ["tests/acceptance/tests/newcomers_refusals.rs"],
+    "arrivals.yaml": ["tests/acceptance/tests/newcomers/mod.rs", "tests/acceptance/tests/newcomers_refusals.rs"],
+    "mod newcomers;": ["tests/acceptance/tests/newcomers_admission.rs", "tests/acceptance/tests/newcomers_refusals.rs",
+                        "tests/acceptance/tests/newcomers_resume.rs", "tests/acceptance/tests/newcomers_variants.rs"],
     "docs/guide": ["tools/cli/tests/guide/page_run.rs", "kernel/src/lib.rs"],
     "scripts/depiction_variant.py": ["tools/cli/tests/guide.rs"],
+    # A synthetic Rust reader of an area's script: the area does not end the classification (#665 review).
+    "scripts/check_optional_packs.py": ["tools/cli/tests/guide.rs"],
     "sdk/python": [],
     # Readers of the CI definition and build configuration, so that only GLOBAL_PREFIXES (not the "nothing
     # reads it" fallback) can make these paths full (coordinator mutation of 2026-11-29).
@@ -100,6 +120,23 @@ def cases() -> list[tuple[str, list[str], list[str], dict]]:
          {"full": False, "tests": {"client_2d"}, "notests": {"market_town", "guide"}, "godot": True}),
         ("a shared test module nobody declares: every target, a nightly one among them: full",
          ["tools/cli/tests/common/mod.rs"], [], {"full": True}),
+        # #664: test data under tests/ is data, not a shared module: it selects its readers alone.
+        ("#664: a fixture file selects the test that names its directory, not every target",
+         ["tools/cli/tests/fixtures/posture_life/SOURCE.md"], [],
+         {"full": False, "tests": {"posture_life"}, "notests": {"speech_both_ways", "market_town", "guide"}}),
+        ("#664: its whole change set stays an impact run",
+         ["tools/cli/tests/fixtures/posture_life/SOURCE.md", "tools/cli/tests/market_town.rs"], [],
+         {"full": False, "tests": {"posture_life", "market_town"}, "notests": {"speech_both_ways"}}),
+        ("#674 review: data in a test module's directory selects every target that declares the module, and its readers",
+         ["tests/acceptance/tests/newcomers/arrivals.yaml"], [],
+         {"full": False, "tests": {"newcomers_admission", "newcomers_refusals", "newcomers_resume", "newcomers_variants"}}),
+        ("#674 review: data in a module's directory is the union of its readers and the module's users, not the first hit",
+         ["tools/cli/tests/godot2d/scene.txt"], [],
+         {"full": False, "tests": {"client_2d", "guide"}, "notests": {"market_town", "milestone_d"}}),
+        ("#674 review C: data in a module's directory that another target names still selects the module's users",
+         ["tools/cli/tests/godot2d/config.txt"], [], {"full": False, "tests": {"client_2d", "guide"}}),
+        ("test data nothing names fails closed: every target, a nightly one among them: full",
+         ["tools/cli/tests/fixtures/orphan/data.txt"], [], {"full": True}),
         ("a dev-only helper reaches its users", ["tests/support/src/lib.rs"], [],
          {"full": False, "packages": {"mw-support", "mw-cli", "mw-acceptance"}, "absent": {"mw-kernel"}}),
         ("python-only: the SDK", ["sdk/python/mineworld/client.py"], [],
@@ -112,12 +149,27 @@ def cases() -> list[tuple[str, list[str], list[str], dict]]:
          {"full": False, "python": {"tools/onboarding", "clients/agent"}}),
         ("#631: the root pyproject.toml runs every area, clients/agent among them", ["pyproject.toml"], [],
          {"full": False, "python_has": {"clients/agent"}}),
+        ("a script an area's command runs selects that area and still its Rust readers (the optional packs' "
+         "checker, S30-h1; #665 review)",
+         ["scripts/check_optional_packs.py"], [],
+         {"full": False, "python_has": {"entities"}, "tests": {"guide"}}),
         ("Godot-only: the 2D client; the CLI source that launches it reaches the binary",
          ["clients/2d/scripts/app.gd"], [],
          {"full": False, "godot": True, "tests": {"client_2d"}, "absent": {"mw-kernel"}, "platforms": False}),
         ("Godot-only: a shared client file", ["clients/shared/hud/hud.gd"], [],
          {"full": False, "godot": True, "python": set(), "absent": {"mw-cli", "mw-kernel"}}),
         ("Godot-only: a launcher", ["mineworld-slice"], [], {"full": False, "godot": True}),
+        # #674: client_far_field runs in farfield, never in impact-godot; farfield runs only when it is selected.
+        ("#674: a 3D client change selects client_far_field, so farfield runs", ["clients/3d-spike/scripts/x.gd"], [],
+         {"full": False, "tests": {"client_far_field"}, "farfield": True, "godot": True}),
+        ("#674: a shared client file: both clients load it, so farfield too",
+         ["clients/shared/hud/hud.gd"], [], {"full": False, "farfield": True, "godot": True}),
+        ("#674 review C: a protocol file no Rust file names still runs farfield", ["clients/protocol/mineworld/observation.gd"],
+         [], {"full": False, "farfield": True, "godot": True}),
+        ("#674: a launcher is Godot-only and no client the far-field check loads: no farfield", ["mineworld-slice"], [],
+         {"full": False, "farfield": False, "godot": True}),
+        ("#674: a change to client_far_field.rs alone runs farfield and not impact-godot",
+         ["tools/cli/tests/client_far_field.rs"], [], {"full": False, "farfield": True, "godot": False}),
         ("docs-only", ["docs/MVP.md", "README.md"], [], {"full": False, "packages": set(), "shards": 0,
                                                         "godot": False, "python": set()}),
         ("workflow change: full", [".github/workflows/ci.yml"], [], {"full": True}),
@@ -165,7 +217,25 @@ def cases() -> list[tuple[str, list[str], list[str], dict]]:
         ("a crate manifest: removability", ["systems/economy/Cargo.toml"], [],
          {"full": False, "removability": True, "packages": {"mw-economy", "mw-installed", "mw-cli",
                                                              "mw-acceptance"}}),
-    ]
+    ] + farfield_prefix_cases()
+
+
+# One representative path under every prefix the Godot clients load (#674 review D: dropping clients/runtime/
+# survived when only protocol and shared were pinned). Each must run farfield; `FARFIELD_PREFIX_PATHS` must cover
+# FARFIELD_CLIENT_PREFIXES exactly, so a prefix dropped from either fails by name.
+FARFIELD_PREFIX_PATHS = {
+    "clients/2d/": "clients/2d/scripts/hud/status.gd",
+    "clients/3d-spike/": "clients/3d-spike/scripts/slice/slice_main.gd",
+    "clients/shared/": "clients/shared/settings/menu.gd",
+    "clients/protocol/": "clients/protocol/mineworld/observation.gd",
+    "clients/runtime/": "clients/runtime/export_presets.cfg",
+    "tools/far-field/": "tools/far-field/README.txt",
+}
+
+
+def farfield_prefix_cases() -> list[tuple[str, list[str], list[str], dict]]:
+    return [(f"#674: every client prefix runs farfield: {prefix}", [path], [], {"full": False, "farfield": True})
+            for prefix, path in FARFIELD_PREFIX_PATHS.items()]
 
 def self_test(is_docs: Callable[[str], bool] | None = None) -> int:
     if is_docs is None:
@@ -173,6 +243,14 @@ def self_test(is_docs: Callable[[str], bool] | None = None) -> int:
         is_docs = ci_changes.is_docs
     workspace = synthetic()
     failed = 0
+    expected_prefixes = {"clients/2d/", "clients/3d-spike/", "clients/shared/", "clients/protocol/",
+                         "clients/runtime/", "tools/far-field/"}
+    for what, have in (("FARFIELD_CLIENT_PREFIXES", set(FARFIELD_CLIENT_PREFIXES)),
+                       ("FARFIELD_PREFIX_PATHS", set(FARFIELD_PREFIX_PATHS))):
+        if have != expected_prefixes:
+            failed += 1
+            print(f"[self-test] FAIL impact: {what} is not the client prefixes the far-field check needs: "
+                  f"missing {sorted(expected_prefixes - have)}, extra {sorted(have - expected_prefixes)}")
     for name, paths, lines, expected in cases():
         got = select(paths, workspace, lambda prefix: SYNTHETIC_READERS.get(prefix, []), lines, is_docs)
         core = got.core(workspace)
@@ -191,7 +269,7 @@ def self_test(is_docs: Callable[[str], bool] | None = None) -> int:
             problems.append(f"tests={sorted(core['owners'])}")
         if not expected.get("notests", set()).isdisjoint(core["owners"]):
             problems.append(f"extra tests={sorted(expected['notests'] & set(core['owners']))}")
-        for flag in ("python", "godot", "removability", "platforms"):
+        for flag in ("python", "godot", "farfield", "removability", "platforms"):
             if flag in expected and getattr(got, flag) != expected[flag]:
                 problems.append(f"{flag}={getattr(got, flag)}")
         if "shards" in expected and len(got.shards(workspace)) != expected["shards"]:

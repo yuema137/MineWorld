@@ -7,7 +7,7 @@ Both files were written by the `mineworld` binary built from `origin/main @ bdb8
 | File | sha256 | What |
 | --- | --- | --- |
 | `world.sqlite` | `7c0ef090d23f736c1bdfa872a2eae4af89f8c1f74bd685c3d642dcd02fe11140` (999 424 bytes) | A genesis-only Market Town save (220 facts): its `sleep-interactions-configured` fact and its `sleep` v1 composition are the earlier build's own bytes. N2-I14: the N2 binary refuses it by name as configuration drift |
-| `run-seed-7-days-2.txt` | `a4d094631eb007717dcedcf39a6e3310e0678761ffa2f31cd27dd789129b36bb` | `mineworld run worlds/market-town --headless --seed 7 --days 2`'s summary without its first line (the save path), its `history` line (a fingerprint of every fact, which the changed configuration fact moves) and its `wall` line. N2-I1b: the N2 binary prints the same lines |
+| `run-seed-7-days-2.txt` | `3a60fb22a7f4977ad68eb49940b6f541da0090cafe4b555f207bdf85e6eaf8a9` | `mineworld run worlds/market-town --headless --seed 7 --days 2`'s summary without its first line (the save path), its `history` line (a fingerprint of every fact, which the changed configuration fact moves) and its `wall` line. N2-I1b: the N2 binary prints the same lines |
 
 How `world.sqlite` was made:
 
@@ -56,9 +56,10 @@ portions move every Market Town resident's day. Same withheld-offer method on th
 with `offered()` returning `vec![sleep]`, then the same 2-day seed-7 run with the three lines removed. The unmodified
 build printed the identical 86 compared lines (N2-I1b holds on FE-b); its sha256 is the one in the table.
 
-**Re-recorded 2026-12-05 for AD-a (action-duration D-AD-1, branch `mvp0/pr-ad-a-conversation` on main `90fba8b0`).**
-Every conversation now ends with a `conversation-ended` fact, so each day's revision and fact counts move and a
-`facts conversation-ended 173` line appears (here as many as `conversation-started`; not a rule: a run may end with a conversation open); every consult, request and activity
-line is unchanged. Same withheld-offer method on this commit: a local, uncommitted build with `offered()` returning
-`vec![sleep]`, then the same 2-day seed-7 run with the three lines removed. The unmodified build printed the identical
-87 compared lines (N2-I1b holds on AD-a); its sha256 is the one in the table (previous `7f97f834…`).
+**Re-recorded 2026-12-05 for AD-b (`mvp0/pr-ad-b-meal`, on main `963f0ae5`, head `2c32ba15`).** A meal is now a `meal`
+Process (`action-duration` D-AD-2, consumption v3): each meal states `meal-ended` at its end, a new advance row, so the
+day lines move (revision / facts: day 1 2646 / 3814 → 2661 / 3842, day 2 5255 / 7298 → 5301 / 7365) and one line is added,
+`facts meal-ended 67`; the 67 extra facts are exactly the meal ends, and every other compared line is unchanged, so no
+decision moved. Same withheld-offer method on this commit: a local, uncommitted build (separate target directory)
+with `offered()` returning `vec![sleep]`, then the same 2-day seed-7 run with the three lines removed. The unmodified
+build printed the identical 87 compared lines (N2-I1b holds on AD-b); its sha256 is the one in the table.

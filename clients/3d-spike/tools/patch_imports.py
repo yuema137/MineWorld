@@ -213,15 +213,23 @@ def protagonist_dirs() -> set[str]:
         scene = str(entry.get("scene", ""))
         if not scene.startswith("res://"):
             raise SystemExit(f"{INDEX}: {character} has the {PROTAGONIST} role but no res:// scene")
-        dirs.add(os.path.dirname(os.path.join(PROJ, scene.removeprefix("res://"))))
+        path = os.path.join(PROJ, scene.removeprefix("res://"))
+        if not os.path.isfile(path):
+            raise SystemExit(f"{INDEX}: {character}'s {PROTAGONIST} scene {scene} does not exist")
+        dirs.add(os.path.dirname(path))
     return dirs
 
 
 def cast_base_colours() -> list[tuple[str, str]]:
-    """Every character base colour with its texture role: by the character's role, never its name."""
+    """Every character base colour with its texture role: by the character's role, never its name. A protagonist
+    folder with no base colour is refused, so a role that promotes nothing never passes silently."""
     protagonists = protagonist_dirs()
-    return [(p, "protagonist_albedo" if os.path.dirname(p) in protagonists else "cast_albedo")
-            for p in sorted(glob.glob(os.path.join(PROJ, CAST_BASE_COLOURS), recursive=True))]
+    paths = sorted(glob.glob(os.path.join(PROJ, CAST_BASE_COLOURS), recursive=True))
+    for folder in sorted(protagonists):
+        if not any(os.path.dirname(p) == folder for p in paths):
+            raise SystemExit(f"{os.path.relpath(folder, PROJ)}: a {PROTAGONIST} scene's folder with no "
+                             f"*_base_color.png.import")
+    return [(p, "protagonist_albedo" if os.path.dirname(p) in protagonists else "cast_albedo") for p in paths]
 
 
 def check() -> int:
