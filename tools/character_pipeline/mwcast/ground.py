@@ -16,6 +16,7 @@ this module too.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import shutil
 from collections.abc import Mapping, Sequence
@@ -57,10 +58,36 @@ AGREE = (
     ("jog", "min_mm"),
 )
 CLIPS = ("stand", "walk", "jog")
+# The one command that reproduces the recorded blocks (PIPELINE.md §15.1; issue #704): the repository's uv
+# environment holds the contact libraries G-9w judges with (`pyproject.toml` dev group, DEP-142).
+COMMAND = "uv run --locked python tools/character_pipeline/cast.py ground --out <dir>"
+# module -> distribution: what `measure` imports to judge (numpy for G-4w, libigl for G-9w).
+NEEDED = {"numpy": "numpy", "igl": "libigl"}
+# A probe log line that means the scratch project did not build the client as the client builds it: a
+# script that did not parse or load, or a call into one that did not. The numbers it dumps describe a
+# broken build (issue #704: every body unanimated and unlifted), so the run is refused, not judged.
+BROKEN_BUILD = ("SCRIPT ERROR:", "Failed to load script")
 
 
 class GroundError(Exception):
-    """A body cannot be staged, Godot is missing, or the run wrote no measurement."""
+    """A body cannot be staged, Godot is missing, the run wrote no measurement, the probe's build broke,
+    or the contact libraries are missing."""
+
+
+def require_judge() -> None:
+    """Refuse before Godot runs when the interpreter cannot judge: without libigl every G-9w frame
+    "cannot look", and the arms block comes back empty (issue #704)."""
+    missing = [dist for module, dist in NEEDED.items() if importlib.util.find_spec(module) is None]
+    if missing:
+        raise GroundError(
+            f"this interpreter lacks {', '.join(missing)}, which the gates judge with; run `{COMMAND}` "
+            "from the repository root (PIPELINE.md §15.1)"
+        )
+
+
+def broken_build(log: str) -> list[str]:
+    """The probe log's lines that mean the scratch project's scripts did not build (`BROKEN_BUILD`)."""
+    return [line.strip() for line in log.splitlines() if any(mark in line for mark in BROKEN_BUILD)]
 
 
 @dataclass(frozen=True)
@@ -143,6 +170,7 @@ def run(
 ) -> dict[str, object]:
     """Run the probe and judge every body from its dump. Each dump is deleted once read, unless kept."""
     plants = plants or Plants()
+    require_judge()
     godot = pose_sheet.find_godot(environ)
     project = out / ".project"
     stage(repo_root, project, chosen)
@@ -187,6 +215,12 @@ def run(
         (out / "poses").mkdir(parents=True, exist_ok=True)
         probe += ["--dump-pose", str((out / "poses").resolve())]
     pose_sheet.run_logged(probe, out / "probe.log", pose_sheet.RENDER_TIMEOUT_S * 6)
+    broken = broken_build((out / "probe.log").read_text(errors="replace"))
+    if broken:
+        raise GroundError(
+            f"the scratch project's scripts did not build ({len(broken)} lines, first: {broken[0]}); "
+            f"a file the client loads is probably missing from pose_sheet.COPIED; see {out / 'probe.log'}"
+        )
     if not result.exists():
         raise GroundError(f"Godot wrote no {result}; see {out / 'probe.log'}")
     report = cast(dict[str, object], json.loads(result.read_text()))

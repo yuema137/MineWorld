@@ -126,3 +126,69 @@ def test_a_body_whose_neck_cannot_be_measured_records_why(tmp_path: Path) -> Non
     ground.measure_neck(tmp_path, row, tmp_path / "none.mwcf")
 
     assert "cannot_look" in row["neck"]  # type: ignore[operator]
+
+
+# Issue #704: lines from the probe log of a scratch project that missed a file the client loads.
+BROKEN_LOG = """Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+SCRIPT ERROR: Parse Error: Identifier "SkinArrays" not declared in the current scope.
+          at: GDScript::reload (res://scripts/ground_contact.gd:120)
+ERROR: Failed to load script "res://pose_sheet.gd" with error "Compilation failed".
+"""
+
+
+def _fake_probe(log: str, monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
+    """Godot replaced: each call writes `log` to its log file and the probe writes an (empty) report."""
+    calls: list[list[str]] = []
+
+    def run_logged(args: list[str], log_path: Path | None, _timeout: int) -> None:
+        calls.append(list(args))
+        if log_path is not None:
+            log_path.write_text(log)
+        if "--ground-only" in args:
+            out = Path(args[args.index("--out") + 1])
+            (out / "ground.json").write_text(json.dumps({"godot": "4.7.2", "bodies": []}))
+
+    def find_godot(_environ: object) -> str:
+        return "godot"
+
+    def stage(*_args: object) -> None:
+        return None
+
+    monkeypatch.setattr(ground.pose_sheet, "run_logged", run_logged)
+    monkeypatch.setattr(ground.pose_sheet, "find_godot", find_godot)
+    monkeypatch.setattr(ground, "stage", stage)
+    return calls
+
+
+def test_a_probe_whose_scripts_did_not_build_is_refused_not_judged(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _fake_probe(BROKEN_LOG, monkeypatch)
+
+    with pytest.raises(ground.GroundError, match='SkinArrays" not declared'):
+        ground.run(tmp_path, tmp_path / "out", [], {})
+
+    assert ground.broken_build(BROKEN_LOG) == [
+        'SCRIPT ERROR: Parse Error: Identifier "SkinArrays" not declared in the current scope.',
+        'ERROR: Failed to load script "res://pose_sheet.gd" with error "Compilation failed".',
+    ]
+    from mwcast.tolerances import Tolerances
+
+    _fake_probe("Godot Engine v4.7.2\nhuman.gd: MW_Meshy imported roughness 0.80\n", monkeypatch)
+    assert ground.run(tmp_path, tmp_path / "clean", [], {}, tolerances=Tolerances.load())["bodies"] == []
+
+
+def test_an_interpreter_without_the_contact_libraries_is_refused_before_godot_runs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = _fake_probe("", monkeypatch)
+    real = ground.importlib.util.find_spec
+
+    def find_spec(name: str) -> object:
+        return None if name == "igl" else real(name)
+
+    monkeypatch.setattr(ground.importlib.util, "find_spec", find_spec)
+
+    with pytest.raises(ground.GroundError, match="lacks libigl.*uv run --locked python"):
+        ground.run(tmp_path, tmp_path / "out", [], {})
+    assert calls == []
