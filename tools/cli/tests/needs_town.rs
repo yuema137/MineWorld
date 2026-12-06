@@ -814,3 +814,70 @@ fn motivated_towns_sleep_by_the_two_process_model_and_go_for_food() {
     }
     assert!(holds, "AC-Nc3-1 … -3: see the FAIL lines above");
 }
+
+// ── #600, F-Nc3-1: hungry `motivated` residents buy food at mealtimes ────────────────────────────────
+
+/// The hours whose share of ATUS's eating and drinking is below this, per mille of the day's total, are
+/// no mealtime: 22:00 to 06:59 (each under 20 ‰; 06:00 is 18 ‰).
+const NO_MEALTIME: i64 = 20;
+
+/// #600 (F-Nc3-1; operator ruling 2026-12-05): with every seat `motivated`, Market Town's residents buy
+/// food and eat it, at mealtimes. Before the fix a food offer scored at most 200 against `stay`'s 300 and
+/// nobody bought or ate (0 purchases, 0 meals). Three days, seed 7; the 30-day acceptance with its
+/// famished bound is AC-Nc3-3 above.
+#[test]
+fn hungry_motivated_residents_buy_and_eat_at_mealtimes() {
+    let days = 3;
+    let run = run_with(
+        MARKET,
+        days,
+        7,
+        "needs-town-motivated-meals",
+        Some(ALL_MOTIVATED),
+    );
+    let measured = measure(&run);
+    let seated = &measured.seated;
+    let person_days = i64::try_from(seated.len()).expect("fits") * days;
+    let bought = run
+        .facts
+        .iter()
+        .filter(|fact| fact.event_type().as_str() == "sold")
+        .filter(|fact| id_of(&payload(fact)["buyer"]).is_some_and(|buyer| seated.contains(&buyer)))
+        .count();
+    let meals: Vec<(i64, i64, bool)> = seated
+        .iter()
+        .flat_map(|person| measured.meals.get(person).cloned().unwrap_or_default())
+        .collect();
+    let atus = atus_eating();
+    let off_hours: Vec<i64> = meals
+        .iter()
+        .map(|(at, ..)| at.rem_euclid(DAY) / HOUR)
+        .filter(|hour| atus[usize::try_from(*hour).expect("an hour")] < NO_MEALTIME)
+        .collect();
+    let hungry = meals.iter().filter(|(.., hungry)| *hungry).count();
+    let numbers = rhythm(&run, &measured);
+    println!(
+        "{} seated, {bought} bought, {} nourishing meals ({hungry} at hunger ≥ {EAT_FROM}), by hour {:?}, \
+         TV {} ‰",
+        seated.len(),
+        meals.len(),
+        measured.by_hour,
+        numbers.tv
+    );
+    let mut holds = verdict(
+        "#600: residents buy food, at least one purchase per seated person per day",
+        i64::try_from(bought).expect("fits") >= person_days,
+        &format!("{bought} purchases, {person_days} person-days"),
+    );
+    holds &= verdict(
+        "#600: residents eat, at least two nourishing meals per seated person per day",
+        i64::try_from(meals.len()).expect("fits") >= 2 * person_days,
+        &format!("{} meals, {person_days} person-days", meals.len()),
+    );
+    holds &= verdict(
+        "#600: nobody eats outside mealtimes (22:00 – 06:59)",
+        off_hours.is_empty(),
+        &format!("off-hour meals at {off_hours:?}"),
+    );
+    assert!(holds, "#600: see the FAIL lines above");
+}
