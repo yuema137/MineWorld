@@ -351,6 +351,10 @@ below: the grip stays outside `ArmClearance`, and F-S26-12 stays a separate foll
 Branch `mvp0/pr-s26ac-arm-clearance-impl`, worktree `/Users/yuema137/mineworld-worktrees/impl-s26ac`, base
 `origin/main` `ee7bf46a5`. Evidence under `/Users/yuema137/mineworld-worktrees/_evidence/s26ac/`.
 
+**Status on `main`:** only C0 below has landed, through its own PR (#717). C1 onward is on the implementation branch
+and **stopped at AC-9** (O-1's runtime cost). It waits for the operator's ruling on a revised design. Nothing beyond
+C0 is under way on `main`, and §§1–8 describe a design whose runtime part is not built.
+
 ### C0 — issue #704: the record path, reproducible by one command (bounded tooling fix, before C1)
 
 - **Finding.** Not drift on `main`. `uv run --locked python tools/character_pipeline/cast.py ground --out <dir>
@@ -370,3 +374,8 @@ Branch `mvp0/pr-s26ac-arm-clearance-impl`, worktree `/Users/yuema137/mineworld-w
   Six earlier `main`-based probe logs carry no `SCRIPT ERROR` line, so the new refusal does not fire on a good run.
 - [x] Logic review: mutations planted and caught: the broken-build refusal disabled (the #704 log test fails); the
   interpreter check removed (the missing-libigl test fails).
+- [x] #717 red-team S1 (required by the coordinator): the positive check `unmeasured` (every body asked for has a
+  row; rest, Stand lowest and highest are not all equal), the `import.log` `ERROR:` scan, and more named probe-log
+  diagnoses. `test_ground.py` 13 passed. Mutations planted and caught: the positive check removed (the #704-shape
+  test with a clean log and the missing-row test fail); the import check removed (the import-error test fails); the
+  script-error check removed (the #704 log test fails).

@@ -593,10 +593,16 @@ uv run --locked python tools/character_pipeline/cast.py ground --out <dir> [--on
 No other step or flag produces `arms`: G-9w judges every full frame of the same run. The command needs the
 repository's uv environment, whose dev group holds numpy and libigl (`pyproject.toml`, DEP-142); a bare `python3`
 lacks them, every G-9w frame would "cannot look", and the arms block would come back empty. So `ground` refuses
-before Godot runs when either is missing, naming this command. It also refuses, instead of judging, a probe whose log
-carries a Godot `SCRIPT ERROR:` or `Failed to load script` line: such a scratch project did not build the client as
-the client builds it (on issue #704's branch a file the client loads was missing from `pose_sheet.COPIED`, and every
-body stood unanimated and unlifted, rest −17.7 mm), so its numbers describe no body. Run without `--write`, the output
+before Godot runs when either is missing, naming this command. It also refuses, instead of judging, a run whose
+scratch project did not build the client as the client builds it. On issue #704's branch a file the client loads was
+missing from `pose_sheet.COPIED`, and every body stood unanimated and unlifted, rest −17.7 mm, so its numbers describe
+no body. The checks, in order:
+- an `ERROR:` line in `import.log`;
+- a `SCRIPT ERROR:`, `Failed to load script`, `Failed loading resource`, `Resource file not found` or
+  `Cannot open file` line in `probe.log` (named diagnoses, read first because they say what broke);
+- the positive check, which holds whatever Godot printed: every body asked for has a row in `ground.json`, and its
+  rest reading and its Stand loop's lowest and highest readings are not all equal. A body that never animated reads
+  the same lowest point in all three; the refusal names the body and the three readings. Run without `--write`, the output
 compares field by field with the recorded blocks; on `main` at `ee7bf46a` it matched them exactly for
 `vera-lindgren` and `bob-achterberg`.
 

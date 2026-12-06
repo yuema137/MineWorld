@@ -66,7 +66,13 @@ NEEDED = {"numpy": "numpy", "igl": "libigl"}
 # A probe log line that means the scratch project did not build the client as the client builds it: a
 # script that did not parse or load, or a call into one that did not. The numbers it dumps describe a
 # broken build (issue #704: every body unanimated and unlifted), so the run is refused, not judged.
-BROKEN_BUILD = ("SCRIPT ERROR:", "Failed to load script")
+BROKEN_BUILD = (
+    "SCRIPT ERROR:",
+    "Failed to load script",
+    "Failed loading resource",
+    "Resource file not found",
+    "Cannot open file",
+)
 
 
 class GroundError(Exception):
@@ -88,6 +94,33 @@ def require_judge() -> None:
 def broken_build(log: str) -> list[str]:
     """The probe log's lines that mean the scratch project's scripts did not build (`BROKEN_BUILD`)."""
     return [line.strip() for line in log.splitlines() if any(mark in line for mark in BROKEN_BUILD)]
+
+
+def import_errors(log: str) -> list[str]:
+    """The import log's `ERROR:` lines: an asset the scratch project could not import."""
+    return [line.strip() for line in log.splitlines() if "ERROR:" in line]
+
+
+def unmeasured(report: Mapping[str, object], chosen: Sequence[Body]) -> list[str]:
+    """The positive check, whatever Godot printed: every body asked for has a row, and its Stand loop moved.
+    A body the probe never animated reads the same lowest point at rest, at the Stand loop's lowest and at
+    its highest (issue #704: −17.7 mm for all three on every body). One line per failing body."""
+    rows = {str(r.get("id")): r for r in cast(list[dict[str, object]], report.get("bodies", []))}
+    problems: list[str] = []
+    for body in chosen:
+        row = rows.get(body.id)
+        if row is None:
+            problems.append(f"{body.id}: no row in the probe's result")
+            continue
+        rest, low, high = _at(row, ("rest_mm",)), _at(row, ("stand", "min_mm")), _at(row, ("stand", "max_mm"))
+        if rest is None or low is None or high is None:
+            problems.append(f"{body.id}: no rest or Stand reading in the probe's result")
+        elif rest == low == high:
+            problems.append(
+                f"{body.id}: the Stand loop did not move (rest {rest} mm, stand lowest {low} mm, "
+                f"stand highest {high} mm): the body was never animated"
+            )
+    return problems
 
 
 @dataclass(frozen=True)
@@ -215,6 +248,12 @@ def run(
         (out / "poses").mkdir(parents=True, exist_ok=True)
         probe += ["--dump-pose", str((out / "poses").resolve())]
     pose_sheet.run_logged(probe, out / "probe.log", pose_sheet.RENDER_TIMEOUT_S * 6)
+    imported = import_errors((out / "import.log").read_text(errors="replace"))
+    if imported:
+        raise GroundError(
+            f"the scratch project did not import ({len(imported)} lines, first: {imported[0]}); "
+            f"see {out / 'import.log'}"
+        )
     broken = broken_build((out / "probe.log").read_text(errors="replace"))
     if broken:
         raise GroundError(
@@ -224,6 +263,9 @@ def run(
     if not result.exists():
         raise GroundError(f"Godot wrote no {result}; see {out / 'probe.log'}")
     report = cast(dict[str, object], json.loads(result.read_text()))
+    problems = unmeasured(report, chosen)
+    if problems:
+        raise GroundError(f"the probe did not measure every body: {'; '.join(problems)}")
     tol = tolerances or Tolerances.load(repo_root / TOLERANCES)
     for row in cast(list[dict[str, object]], report["bodies"]):
         dump = dumps / f"{row['id']}.mwcf"
