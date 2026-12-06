@@ -1,0 +1,14 @@
+# The dialogue gate's local model (pr-playable-dialogue-memory.md §11.14, §11.15): the same Qwen3.5-4B model as the
+# Q4_K_M GGUF build `qwen3.5:4b-q4_K_M`, with the sampling defaults of the build §6 first bound (`qwen3.5:4b`, nvfp4)
+# stated explicitly. The Q4_K_M build lists no `min_p` or `repeat_penalty`, so the engine's own defaults would apply;
+# the OpenAI-compatible endpoint the controller uses cannot carry them per request. Temperature, seed and the output
+# limit still come from each request (`Sampling`).
+#
+#   ollama create qwen3.5:4b-q4_K_M-mwgate -f cognition/lm-controller/tests/fixtures/ollama/qwen3.5-4b-q4km-gate.Modelfile
+FROM qwen3.5:4b-q4_K_M
+PARAMETER top_k 20
+PARAMETER top_p 0.95
+PARAMETER min_p 0
+PARAMETER presence_penalty 1.5
+PARAMETER repeat_penalty 1
+PARAMETER temperature 1
