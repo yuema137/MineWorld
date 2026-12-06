@@ -12,7 +12,8 @@
    miss raises `CassetteMiss`, which is never an outcome;
 6. the charge, dated when the call reached the backend: one call, and the reported usage (or the estimate,
    flagged); a failure, a timeout or a cancellation charges the call and no tokens. A cancellation is
-   charged, then raised.
+   charged, then raised. A call the backend had to send twice (`requests == 2`: the server refused the output
+   schema and the call went again without it, §11.13 item 4) is charged as two calls.
 
 Every exit releases the reservation and the slot it took (ARC-57 dated note 2026-11-27).
 
@@ -113,6 +114,7 @@ class ModelGateway:
             limit = min(limit, timeout_s)
         budget.reservations.hold(seat, held)
         started: int | None = None
+        before = requests_begun(self._backend)
         try:
             async with asyncio.timeout(limit) as bound:
                 async with budget.limiter:
@@ -120,23 +122,27 @@ class ModelGateway:
                     started = budget.clock.now()
                     answer = await self._backend.complete(request)
         except TimeoutError:
-            answer = BackendFailure(reason="timeout")
+            cut = _cut(self._backend, before)
+            if cut == 0:
+                started = None  # the bound ended before any request left: like a queue timeout, it costs nothing
+            answer = BackendFailure(reason="timeout", requests=max(1, cut))
         except asyncio.CancelledError:
-            if started is not None:
-                budget.ledger.charge(seat, started, calls=1, tokens=0, estimated=False)
+            cut = _cut(self._backend, before)
+            if started is not None and cut > 0:
+                budget.ledger.charge(seat, started, calls=cut, tokens=0, estimated=False)
             raise
         finally:
             budget.reservations.release(seat, held)
         if started is None:
             return Failed(BackendFailure(reason="queue_timeout"))
         if isinstance(answer, BackendFailure):
-            budget.ledger.charge(seat, started, calls=1, tokens=0, estimated=False)
+            budget.ledger.charge(seat, started, calls=answer.requests, tokens=0, estimated=False)
             return Failed(answer)
         usage = answer.usage
         budget.ledger.charge(
             seat,
             started,
-            calls=1,
+            calls=answer.requests,
             tokens=usage.input_tokens + usage.output_tokens,
             estimated=usage.estimated,
         )
@@ -153,6 +159,25 @@ class ModelGateway:
 
     def __repr__(self) -> str:
         return f"ModelGateway({self._backend!r})"
+
+
+def requests_begun(backend: object) -> int | None:
+    """A backend's running count of requests begun (`requests_sent`), when it keeps one: the HTTP adapter does, and
+    the recording wrapper forwards it. `None` for a backend that sends one request per call."""
+    sent = getattr(backend, "requests_sent", None)
+    return sent if isinstance(sent, int) else None
+
+
+def _cut(backend: object, before: int | None) -> int:
+    """What a call cut by a timeout or a cancellation is charged: the requests the backend began to send during it,
+    0 to 2 (red team 565-g6 §2b: a cut repeat without the schema is charged as two; §11.17: a call cut before its
+    request left, e.g. a consult preempted while the backend was still preparing, is charged nothing). A backend
+    that keeps no count is charged 1, as before. With two calls in flight on one backend the difference can include
+    the other's request: an over-charge, never an under-charge."""
+    after = requests_begun(backend)
+    if before is None or after is None:
+        return 1
+    return min(2, max(0, after - before))
 
 
 def _still_open(bound: asyncio.Timeout) -> None:
