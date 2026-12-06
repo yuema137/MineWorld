@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import copy
 import math
+from pathlib import Path
 
+import pytest
 from conftest import REPO_ROOT
 
 from mwcast import fps_invariance
@@ -62,3 +64,11 @@ def test_a_seated_turn_and_a_rate_dependent_pose_fail() -> None:
 
 def test_the_drift_step_is_the_clients_own() -> None:
     assert fps_invariance.drift_step(REPO_ROOT) == STEP
+
+
+def test_a_larger_drift_step_is_refused_not_a_wider_bound(tmp_path: Path) -> None:
+    scripts = tmp_path / "clients" / "3d-spike" / "scripts"
+    scripts.mkdir(parents=True)
+    (scripts / "npc.gd").write_text("\t\trotation.y += sin(_t * 0.35) * 0.0012\n", encoding="utf-8")
+    with pytest.raises(fps_invariance.FpsInvarianceError):
+        fps_invariance.drift_step(tmp_path)

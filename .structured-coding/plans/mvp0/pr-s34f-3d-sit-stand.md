@@ -451,27 +451,43 @@ Static ownership: `gdlint`/Godot import errors and `ruff`/`pyright` for the tool
 
 Each commit tracks Implementation, Validation and Review separately.
 
+**Reconciled 2026-12-06 (session 14), strictly from the ledger.** Ticked, with the evidence: C0 (frozen design;
+`check_doc_headings.py` PASS in C9; questions with recommendations at the freeze). C1 Validation (both sit GLBs, the
+sidecars and `stand_lib.glb` rebuilt byte-equal, 2026-11-29 and again session 14). C2 Validation (G-13 PASS on all 22
+bodies, both sets; `--seat` on Lakeside PASS, sessions 2-14; X-34f-6/-7 red; P-4's re-render recorded as not applicable
+by the operator's decision 2, option (a), confirmed by the red team 2026-11-30). C3 Validation (AC-34f-6 PASS, sessions
+5-14; X-34f-5 red, 2026-11-30 h3 and session 2; `--self-test` PASS 53) and Review (ranges sourced in a data file,
+red team 2026-11-30; no bound changed, red team 2026-12-06). C6 Implementation (café rows format 2, the street rows from
+the world's bench; the park outside the ruling) and Validation (tool tests PASS; X-34f-1 red; `cargo test --test
+sit_point_depictions` PASS, session 4). C7 Implementation (items 1-5, item 4 headless) and Validation (items 1-5 PASS on
+three worlds and the variant at 60 and 240 frames/s; X-34f-2, X-S34-6, X-S34-7 red on `b7a00835`'s code, §15 session 14).
+**Left unticked:** C1 Review (F1 now writes the clavicle rest, as I-34f-7 amended 2026-12-05 allows; that change has
+had no independent review); C2 Review and C5 Review (self-reviewed; no independent review recorded for I-34f-7's
+"no rotation solved" or I-34f-1's "no distance or occupancy test"); C4 Review (its own open point: a figure leaving
+while rising keeps playing the clip); C6 Review (no recorded check that the tool reads no name); C7 Review ("no bound
+set in code": the seat probe carries G-13's ±20 mm as `SEAT_MM`, an existing bound named in code, so not strictly met).
+
 ### C0 — Design (this file), docs only
-- [ ] Implementation: this file.
-- [ ] Validation: `python3 -I scripts/check_doc_headings.py`.
-- [ ] Review: scope equals step §8.3 minus S33-f's delivered part (§1); every question in §14 has a recommendation.
+- [x] Implementation: this file. **Ticked 2026-12-06 (session 14) from the ledger:** the frozen design (Lifecycle: FROZEN 2026-10-27).
+- [x] Validation: `python3 -I scripts/check_doc_headings.py`. **Ticked 2026-12-06 (session 14) from the ledger:** PASS in C9 (session 8).
+- [x] Review: scope equals step §8.3 minus S33-f's delivered part (§1); every question in §14 has a recommendation. **Ticked 2026-12-06 (session 14) from the ledger:** reviewed at the operator's freeze (2026-10-27); §14's questions each carry a recommendation.
 
 ### C1 — Recorded sitting clips (needs the `DEP-` ruling, Q-S34f-2)
 - **Goal:** the motion comes from real people. **Files:** `clients/3d-spike/tools/blender/clip_from_bvh.py` (generalized from `stand_from_bvh.py`, which it replaces), `assets/characters/sit_lib.glb` and its `.import`, `assets/characters/LICENSE.cmu-mocap.txt`, `clients/3d-spike/ASSETS.md`, the `DEP-` record with the coordinator's id.
 - [x] Implementation: SD-34f-1. Download the chosen takes (no purchase), record each file's SHA-256 and source URL; pick and record frame ranges; build `sit_lib.glb`. Done in `1fc7bf15` (two GLBs, bounded deviation, §15).
-- [ ] Validation: `clip_from_bvh.py` rebuilds `stand_lib.glb` byte-equivalent and `sit_lib.glb` reproducibly (AC-34f-8); Godot imports `sit_lib.glb` through `vitruvian_bonemap.tres` with no unmapped bone. Partial: `stand_lib.glb` byte-equal PASS and both sit GLBs import (`ci_gdparse` PASS), §15. 2026-11-29 (C1 repair, §15): the sit GLBs and sidecars rebuild byte-equal (PASS, before the repair, from `1fc7bf15`'s script); after the repair `stand_lib.glb` is still byte-equal (PASS) and the converted clips keep the take's segment tilts within 1.2° (PASS); the repaired sit GLBs' own byte-equal rebuild: NOT RUN. 2026-11-30: chair `SitIdle` and the stool set re-picked under §5.1 (`144372a3`, `aaaddf17`; §15); rebuilt by the unchanged converter; byte-equal re-run: NOT RUN. 2026-11-29 (after the ruling, §15): both sit GLBs, both sidecars and `stand_lib.glb` rebuilt **byte-equal (PASS)**; `ci_gdparse` PASS. Unchecked only for the Review item below.
+- [x] Validation: `clip_from_bvh.py` rebuilds `stand_lib.glb` byte-equivalent and `sit_lib.glb` reproducibly (AC-34f-8); Godot imports `sit_lib.glb` through `vitruvian_bonemap.tres` with no unmapped bone. Partial: `stand_lib.glb` byte-equal PASS and both sit GLBs import (`ci_gdparse` PASS), §15. 2026-11-29 (C1 repair, §15): the sit GLBs and sidecars rebuild byte-equal (PASS, before the repair, from `1fc7bf15`'s script); after the repair `stand_lib.glb` is still byte-equal (PASS) and the converted clips keep the take's segment tilts within 1.2° (PASS); the repaired sit GLBs' own byte-equal rebuild: NOT RUN. 2026-11-30: chair `SitIdle` and the stool set re-picked under §5.1 (`144372a3`, `aaaddf17`; §15); rebuilt by the unchanged converter; byte-equal re-run: NOT RUN. 2026-11-29 (after the ruling, §15): both sit GLBs, both sidecars and `stand_lib.glb` rebuilt **byte-equal (PASS)**; `ci_gdparse` PASS. Unchecked only for the Review item below.
 - [ ] Review: no rotation is written by the script except the world-space fold and the rename; the notice ships with the clip (I-34f-9).
 
 ### C2 — Playing and fitting the clips in `human.gd`
 - **Files:** `clients/3d-spike/scripts/human.gd`, `foot_grounding.gd` only if a call site is needed.
 - [x] Implementation: SD-34f-2: the state machine; the three fits; the set choice from `seat_height_m`; cached hips-over-seat; `animate` flags; `is_settling()`; delete `_sit_clip()`. Committed as C2 (§15, 2026-11-29 entry); the feet fit needed `GroundContact.lift_hips` (bounded deviation, §15).
-- [ ] Validation: the pose sheet's P-4 re-rendered from `SitIdle`; G-13 passes on all 22 bodies (I-34f-5); `--seat` on Lakeside passes; X-34f-6 and X-34f-7 red with C3's run. `ci_gdparse` PASS. G-13 on the first two bodies: **FAIL** for the protagonist at the chair seat (−26.1 mm at the seated loop's first frame), PASS for bob-achterberg and for both at the stool (§15). P-4 re-render, the 22-body run, `--seat` on Lakeside, X-34f-6/-7: NOT RUN. 2026-11-30 (`1ebede9d`, `aaaddf17`, §15): G-13 **PASS on all 22 bodies, both sets** (chair −4.5…+12.7 mm, stool −4.8…+19.2) and ground PASS, after the grounded seat measurement and the IK-carry fix; X-34f-6 and X-34f-7 red (PASS as mutations). P-4 re-render and `--seat` on Lakeside: NOT RUN.
+- [x] Validation: the pose sheet's P-4 re-rendered from `SitIdle`; G-13 passes on all 22 bodies (I-34f-5); `--seat` on Lakeside passes; X-34f-6 and X-34f-7 red with C3's run. `ci_gdparse` PASS. G-13 on the first two bodies: **FAIL** for the protagonist at the chair seat (−26.1 mm at the seated loop's first frame), PASS for bob-achterberg and for both at the stool (§15). P-4 re-render, the 22-body run, `--seat` on Lakeside, X-34f-6/-7: NOT RUN. 2026-11-30 (`1ebede9d`, `aaaddf17`, §15): G-13 **PASS on all 22 bodies, both sets** (chair −4.5…+12.7 mm, stool −4.8…+19.2) and ground PASS, after the grounded seat measurement and the IK-carry fix; X-34f-6 and X-34f-7 red (PASS as mutations). P-4 re-render and `--seat` on Lakeside: NOT RUN.
 - [ ] Review: I-34f-7 — the diff keys, searches or solves no bone rotation; every number traces to the seat, the body or the take. Self-review done: the clip is only moved (`_inst.position`) and grounded by `DEP-144`'s IK; `_sit_clip` deleted; `SEAT_XFADE_S` (0.2 s) is a blend time, not a pose. Independent review pending.
 
 ### C3 — The joint-limit gate on the clips
 - **Files:** `tools/character_pipeline/godot/stand_gates.gd` (or a sibling `clip_gates.gd` sharing its swing–twist code), `pose_sheet.gd` (run the gates over the three clips), `scripts/check_cast.py`, `PIPELINE.md` §15.
 - [x] Implementation: SD-34f-3: hip, knee, ankle, spine rows with citations; every frame, all 22 bodies, both sets, the fit applied; the ground gate and G-13 on the same run; the seeded seat-height and depth sweep (AC-34f-6's variant). As `clients/3d-spike/tools/sit_gates.gd` + `mwcast/sit_gates.py` + `cast.py sit-gates [--sweep SEED] [--write] [--no-ik|--plant-knee DEG|--plant-lift F]` + check_cast **CC-13** + PIPELINE.md §15.3 (bounded deviation: client-project probe, §15). CC-13 is not yet wired to the manifests (nothing recorded).
-- [ ] Validation: AC-34f-6 passes; X-34f-5 red naming the joint and range, reverted; recorded numbers re-checked by `check_cast.py --self-test`. `check_cast.py --self-test` PASS (44 cases, incl. CC-13: knee 20° past extension, ankle, sunk foot, seat +25 mm, stale hash). Two-body run **FAIL** (61 misses) because the converted clips' pelvis channel is impossible (C1 defect, §15); the 22-body run, the sweep and X-34f-5/-6/-7: NOT RUN (meaningless until C1 is repaired). After the C1 repair (§15, 2026-11-29 late): two-body run **FAIL, 20 misses** (from 61): trunk −18…+47°, hip flexion ≤114.3° now plausible; left: chair G-13 +25…+66 mm, feet −10…−37 mm in the transitions, chair hip rotation −59°, ankle dorsiflexion up to 13.6°. 2026-11-30 (§15): 22 bodies **FAIL, 19 misses** (from 188): chair ankle dorsiflexion 13.2–15.6° (IK on long legs; take ≤ 2.7°) and knee −0.2…−1.5° in the cross-fade's first frames; sweep (seed 1) FAIL, 49 misses, same two classes (ankle up to 16.9°). X-34f-5 red naming body, clip, frame, joint and range (PASS as mutation). Escalated; `--write`/CC-13 withheld. 2026-11-29, after the operator's ruling ((A) foot placement, (B) cross-fade judged by the standing loop's rows; §15): 22 bodies **PASS, 0 misses**; sweep (seed 1) **FAIL, 3 misses** (hip flexion 120.2–121.2° vs 120 at 0.427 m, three long-legged bodies); X-34f-5/-6/-7 red (PASS as mutations); `--self-test` PASS (46). Stopped; `--write`/CC-13 withheld pending a ruling on the hip class. 2026-11-30, h1 (coordinator, §15): 22 bodies **PASS**; sweep seeds 1–5: **FAIL** 2 / 4 / 1 / 5 misses, seed 5 PASS — hip flexion 120.2–121.3° at seats 0.423–0.432 m on vera, felix, nils; X-34f-5/-6/-7 red. Stopped again; `--write`/CC-13 withheld. 2026-11-30, h3 (operator ruling, popliteal knee, §15):
+- [x] Validation: AC-34f-6 passes; X-34f-5 red naming the joint and range, reverted; recorded numbers re-checked by `check_cast.py --self-test`. `check_cast.py --self-test` PASS (44 cases, incl. CC-13: knee 20° past extension, ankle, sunk foot, seat +25 mm, stale hash). Two-body run **FAIL** (61 misses) because the converted clips' pelvis channel is impossible (C1 defect, §15); the 22-body run, the sweep and X-34f-5/-6/-7: NOT RUN (meaningless until C1 is repaired). After the C1 repair (§15, 2026-11-29 late): two-body run **FAIL, 20 misses** (from 61): trunk −18…+47°, hip flexion ≤114.3° now plausible; left: chair G-13 +25…+66 mm, feet −10…−37 mm in the transitions, chair hip rotation −59°, ankle dorsiflexion up to 13.6°. 2026-11-30 (§15): 22 bodies **FAIL, 19 misses** (from 188): chair ankle dorsiflexion 13.2–15.6° (IK on long legs; take ≤ 2.7°) and knee −0.2…−1.5° in the cross-fade's first frames; sweep (seed 1) FAIL, 49 misses, same two classes (ankle up to 16.9°). X-34f-5 red naming body, clip, frame, joint and range (PASS as mutation). Escalated; `--write`/CC-13 withheld. 2026-11-29, after the operator's ruling ((A) foot placement, (B) cross-fade judged by the standing loop's rows; §15): 22 bodies **PASS, 0 misses**; sweep (seed 1) **FAIL, 3 misses** (hip flexion 120.2–121.2° vs 120 at 0.427 m, three long-legged bodies); X-34f-5/-6/-7 red (PASS as mutations); `--self-test` PASS (46). Stopped; `--write`/CC-13 withheld pending a ruling on the hip class. 2026-11-30, h1 (coordinator, §15): 22 bodies **PASS**; sweep seeds 1–5: **FAIL** 2 / 4 / 1 / 5 misses, seed 5 PASS — hip flexion 120.2–121.3° at seats 0.423–0.432 m on vera, felix, nils; X-34f-5/-6/-7 red. Stopped again; `--write`/CC-13 withheld. 2026-11-30, h3 (operator ruling, popliteal knee, §15):
   22 bodies **PASS** (34 pass, 10 cut, 0 miss); sweep seeds 1–5 **PASS** (0 misses each; cut pairs reported);
   X-34f-5/-6/-7 red on alba-ferreira; `--write` done; CC-13 wired, `check_cast.py` PASS, `--self-test` PASS (48).
   **AC-34f-6: PASS.** Superseded 2026-11-30 (session 2) by option (iii) (§5.4, §15): 22 bodies **PASS, 44 pass / 0
@@ -488,7 +504,7 @@ Each commit tracks Implementation, Validation and Review separately.
   Session 12 (decision 1, the step faded out before `StandUp`'s last transition; decision 2, §5.2's set rule restored):
   22 bodies **PASS, 19 / 25 / 0** (`--zones --write`, recorded; hana-sato cut at 0.45 m), sweeps 1-5 **PASS, 0
   misses**, `check_cast.py` PASS, `--self-test` PASS (52), pytest 254 passed. Mutations: NOT RUN this session.
-- [ ] Review: each new bound has its source beside it; no bound was widened after a measurement. Bounds and sources were fixed before the first run and are unchanged; hip rotation and trunk ranges are flagged as second-hand sources.
+- [x] Review: each new bound has its source beside it; no bound was widened after a measurement. Bounds and sources were fixed before the first run and are unchanged; hip rotation and trunk ranges are flagged as second-hand sources.
 
 ### C4 — Other people sit and stand
 - **Files:** `slice/figures.gd`, `slice/seating.gd`.
@@ -514,12 +530,12 @@ defect recorded, §15 session 7); Lakeside re-run **PASS**.
 
 ### C6 — Depiction files from world data
 - **Files:** `tools/presentation/sit_point_depictions.py` and its test; `presentation/mineworld-default/3D/sit_points/social-cafe.yaml`, `market-town.yaml`.
-- [ ] Implementation: SD-34f-6; sources block as `lakeside.yaml` has. 2026-11-30: café rows are S34-e's format-2 files
+- [x] Implementation: SD-34f-6; sources block as `lakeside.yaml` has. 2026-11-30: café rows are S34-e's format-2 files
   (bounded deviation, §15); the street-bench rows are BLOCKED: the drawn bench (1.165 m wide, top 0.65 m) cannot carry
   the three disclosed places of a 1.9 m bench (escalated, §15 session 2, decision 4). Session 3 (coordinator decision,
   change the art): the street bench is drawn from the world's bench, and the tool writes the 6 street rows per world
   (`91df5803`, §15 session 3). Park points: no drawn bench, no row (outside the ruling).
-- [ ] Validation: tool tests on both worlds and on the generated variant; X-34f-1 red with C7. Session 3: the tool's
+- [x] Validation: tool tests on both worlds and on the generated variant; X-34f-1 red with C7. Session 3: the tool's
   tests 3 PASS (`python3 -I`, incl. a seeded moved-bench variant); its rows checked by `--sit-points` on both worlds:
   PASS (345 rows each). X-34f-1 red (session 2). `cargo test --test sit_point_depictions` after its count change: NOT RUN
   (both slots held by other lanes). Session 4: **PASS** (2 passed).
@@ -527,10 +543,10 @@ defect recorded, §15 session 7); Lakeside re-run **PASS**.
 
 ### C7 — The seat gate and the no-clipping gate over the played clips
 - **Files:** `slice/slice_probe_seat.gd`, `mineworld-slice` (help text), `scripts/ci_layer.py` (Social Café and Market Town `--seat` lines), `contact_tolerances.json` only if an existing region does not fit (then a new region with rationale and source).
-- [ ] Implementation: SD-34f-7 items 1–5. Items 1, 2, 5 done (`bcb0c8d5`, `f4660ea1`); session 2: rows name the IK state,
+- [x] Implementation: SD-34f-7 items 1–5. Items 1, 2, 5 done (`bcb0c8d5`, `f4660ea1`); session 2: rows name the IK state,
   a run with no row fails. Item 4 (no-clipping over the played clips): NOT BUILT. Session 3: seats in place art; item 4
   built (`f289b633`, opt-in); the Social Café and Market Town lines in `ci_layer.py` (`--limit 1800`).
-- [ ] Validation: the probe passes on three worlds and the variant; X-S34-6, X-S34-7, X-34f-2 each red, reverted, outputs recorded.
+- [x] Validation: the probe passes on three worlds and the variant; X-S34-6, X-S34-7, X-34f-2 each red, reverted, outputs recorded.
   Session 3: items 1-3, 5 **PASS** on Social Café and Market Town (345 rows each) and Lakeside (667, session 2); item 4
   **INCONCLUSIVE** (built; feet sink findings and an inside test that misses the chair under X-34f-2; §15 session 3);
   X-34f-2 not red by its own class; the generated variant: NOT RUN. Session 4: item 4's two defects fixed (poses read
@@ -2942,8 +2958,12 @@ at its cause.** Owner: Claude (Opus 5.5), resuming on `f8d76047`. Logs and scrip
   - [x] **The standing drift made frame-rate free** (`npc.gd`): the step now runs in `_physics_process`, once per tick
     of the engine's default 60 a second (unchanged step: what a 60 frames/s display drew), not per drawn frame. A
     standing person's heading no longer depends on the client's frame rate; the client's frame rate is not capped.
-  - [x] **Claim:** no clip at 60 and 240 frames/s (the item-4 matrix); a person's pose independent of the frame rate
-    from 30 to 240 (the invariance check). **The matrix again on the final code** (`s14/f1c/`): Social Café, Market
+  - [x] **Claim** (narrowed per the red team, `_reviews/608-20261206-fps.md` F1): no clip at 60 and 240 frames/s (the
+    item-4 matrix). Standing and seated idle poses of one cast body (hugo-marchetti) agree within 2 mm and two drift
+    ticks at fixed 30/60/144/240 frames/s, sampled each second at the node, pelvis, left clavicle and left foot.
+    Transitions, walking, the right side, the head and hands, and variable frame times are not checked (#702). The
+    time a person takes to be seated is frame-counted and differs by about 2 s between 30 and 240 (`seated_from_s`
+    8/7/7/6; #701). **The matrix again on the final code** (`s14/f1c/`): Social Café, Market
     Town, Lakeside, variant seeds 1, 2 **PASS at 60 and at 240** (345 / 345 / 667 / 345 / 345 rows; 44 / 44 / 138 / 44 /
     44 body runs; 15 / 15 / 23 / 15 / 15 cut; 0 FAIL). Two runs started while another hosted `--world` run was starting
     were refused at the join ("unknown seat", 87-115 s, no verdict) and were run again alone: **hosted runs must not
@@ -2953,6 +2973,37 @@ at its cause.** Owner: Claude (Opus 5.5), resuming on `f8d76047`. Logs and scrip
     gdparse **PASS (163)**.
   - CI draft: one rate per PR must be 240 (60 cannot see the class); the invariance check runs with every seat3d
     selection; timeouts from these times. With the coordinator; not opened.
+- **Tidy pass (coordinator, 2026-12-06), on `b7a00835` plus this pass's changes** (`s14/x/`, `s14/sg/`):
+  - [x] **The hosted-run race, fixed at its cause** (`mineworld-slice`): every hosted `--world` launch wrote
+    `shots/slice/server.log`, so a run started while another was starting read the other server's join line ("unknown
+    seat", "seat occupied"). Each launch now writes `shots/slice/server-<pid>.log`; the launcher's comment says the saves
+    named by `--street` and `--bodies` are still shared. Check: Social Café `table-1.1` and Market Town
+    `street-bench-north.1`, alba-ferreira, started together (both servers at 02:56:37, logs `server-52811.log` and
+    `server-52812.log`): **both PASS**.
+  - [x] **X-34f-2 red** (`xmut.py x2`: the seat gate's `depth <= 0` cut and the fit's `_seat_depth > 0` dropped, so the
+    slide goes straight through the chair; `ci_godot.py slice --world=social-cafe --sit-points
+    --slice-seat-points=table-1.1 --slice-seat-bodies=alba-ferreira --fixed-fps=60 --slice-seat-clips=all`, headless):
+    **FAIL**, 1150 findings, "table-1.1 alba-ferreira SitDown frame 33: LeftLowerLeg 213.4 mm inside
+    2/table_east_chair-w", "StandUp frame 37: LeftUpperLeg 127.2 mm inside the backrest", "SitDown frame 50:
+    LeftLowerLeg 70.5 mm inside the seat's front edge". Restored (`cmp`).
+  - [x] **X-S34-6 red** (`xmut.py x6`: `table-1.1`'s pelvis 0.20 m further along its displacement; same command without
+    clips): **FAIL**, "table-1.1: no drawn seat under the pelvis at (6.34009, 0.29, -11.51764) (prop
+    table.east.chair-w)". Restored.
+  - [x] **X-S34-7 red** (`xmut.py x7`: `table-1.1`'s seat height +0.05 m): **FAIL**, "table-1.1 with alba-ferreira:
+    contact 0.498 m, drawn seat 0.453 m, +45.3 mm". Restored.
+  - [x] **The yaw bound pinned** (red team nit): `fps_invariance.PINNED_STEP_RAD` (0.0006); `drift_step` refuses any
+    other step in `npc.gd` instead of widening the bound (test `test_a_larger_drift_step_is_refused_not_a_wider_bound`).
+    pytest **258 passed**; ruff clean.
+  - [x] **Issues:** #699 (Posture's head lag on the wall clock; the red team's note added), #700 (the reference body
+    measured at 1.767 m, drawn at 1.72 m), #701 (time to seated is frame-counted: `seated_from_s` 8/7/7/6), #702 (the
+    invariance check's coverage gaps).
+  - [x] **`cast.py sit-gates` re-run on the final code** (red team, fps delta: the standing drift now steps 60 times
+    a second at the gate's fixed 30 frames/s): 22 bodies **PASS, 19 pass / 25 cut / 0 miss**, sweeps 1-5 **PASS** (57/9,
+    50/16, 59/7, 59/7, 56/10 pass/cut, 0 miss) — **no outcome changed**; against the recorded run (`c2`,
+    `compare_sit.py`): no cut or set changed, the largest change of any recorded extreme 3.5 mm (wes-calloway's right
+    leg zone in `SitDown.xfade`, the cross-fade out of standing, not a judged row), sweeps ≤ 0.9 mm (seated feet). The
+    records are not re-written (they still pass check_cast; the differences are within the standing frames' drift).
+  - §10's commit plan reconciled from this ledger (ticked and left unticked, with reasons, under §10's heading).
 - Superseded: "Ready for item 4, alone" below; item 4 no longer needs the machine alone.
 - **Ready for item 4**, alone (decision (d)): `_scratch/s34f/s14/run_item4.sh` (`CAST_PRIORITY=1`; the three worlds with
   `--slice-seat-clips=groups`, then the variant seeds 1 and 2). No item-4 run in this session. No server, contract,

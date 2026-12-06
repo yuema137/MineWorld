@@ -416,7 +416,10 @@ if [ "$world" = "1" ]; then
   fi
   export PATH="$HOME/.cargo/bin:$PATH"
   (cd "$here" && cargo build --quiet -p mineworld-cli) || exit 1
-  log="$proj/shots/slice/server.log"
+  # one log per launch (PR S34-f §15 session 14): two hosted runs started together shared one server.log, and
+  # the later server's join line gave the earlier client the other world's invite ("unknown seat", "seat
+  # occupied"). Saves named below (--street, --bodies) are still shared: do not start two of those together.
+  log="$proj/shots/slice/server-$$.log"
   mkdir -p "$(dirname "$log")"
   hosted=()
   { [ "$scripted" = "0" ] || [ "$street" = "1" ]; } && hosted+=(--town)

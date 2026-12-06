@@ -39,6 +39,9 @@ PROBE_TIMEOUT_S = 1800
 # (high-refresh displays; 240 is where the seated drift clipped). Compared with the first.
 RATES = (30, 60, 144, 240)
 SECONDS = 6
+# The standing drift's step the yaw bound was reviewed with (red team, 2026-12-06: the bound must not
+# follow the code under test); `drift_step` refuses any other.
+PINNED_STEP_RAD = 0.0006
 BONES = ("Hips", "LeftShoulder", "LeftFoot")
 
 
@@ -69,7 +72,14 @@ def drift_step(repo_root: Path) -> float:
     at = text.find(marker)
     if at < 0:
         raise FpsInvarianceError("npc.gd has no heading drift line; update fps_invariance.drift_step")
-    return float(text[at + len(marker) :].split()[0])
+    step = float(text[at + len(marker) :].split()[0])
+    # the bound is not taken from the code under test alone: a changed step fails here instead of widening it
+    if step != PINNED_STEP_RAD:
+        raise FpsInvarianceError(
+            f"npc.gd's drift step is {step} rad, the check pins {PINNED_STEP_RAD}: "
+            "review the yaw bound, then the pin"
+        )
+    return step
 
 
 def run(
