@@ -718,8 +718,11 @@ jobs:
        !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     runs-on: ubuntu-24.04
     # R-FF-1 (ruled 2026-10-15, (b); placement ruled 2026-10-17, primary): the 3D check (import included)
-    # took 41.7-46.9 min on lavapipe, the job 50-53 min.
-    timeout-minutes: 90
+    # took 41.7-46.9 min on lavapipe, the job 50-53 min. With every far-field test now finishing (#657's drain) it
+    # takes 67 min (run 46555274059) to more than 90: run 47631923165 was cancelled at 90 in both its first attempt
+    # and its rerun, inside the last test. So 150 (coordinator, 2026-12-06; carried by #668, which needs it to
+    # go green since #674 makes `test` judge farfield).
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
