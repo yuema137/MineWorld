@@ -1,21 +1,63 @@
 # A-1 — Persons entering and leaving a world mid-run: architecture review and recommended design
 
-**Lifecycle:** `AGREED DIRECTION (operator 2026-12-06)`, with every question ruled (R-5, R-6). The first kernel PR
-design, [`pr-a1a-retirement.md`](pr-a1a-retirement.md), is `DESIGN FROZEN 2026-12-06`; later PR designs (A1-b, A1-r,
-A1-c, A1-d) still need their own freeze. This changes the kernel and its public contracts (`mineworld-contracts` `EventEnvelope`, `LifecycleState`,
+**Lifecycle:** `AGREED DIRECTION (operator 2026-12-06)`. **Ruled:** option (a), Q-A1-1 … Q-A1-8 (R-5) and Q-A1-9 =
+option (ii) (R-6). **Recommended, not ruled:** Q-A1-10 … Q-A1-14 and Q-A1a-1 … Q-A1a-9. The first kernel PR design,
+[`pr-a1a-retirement.md`](pr-a1a-retirement.md), is `CONVERGED r4, awaiting the operator's freeze`; later PR designs
+(A1-b, A1-r, A1-c, A1-d) need their own freeze. This changes the kernel and its public contracts (`mineworld-contracts` `EventEnvelope`, `LifecycleState`,
 `RelationTypeDeclaration`; `mineworld-kernel` `SystemDeclaration`, `WorldView`, dispatch). No code may be written until
 the relevant PR design (first: [`pr-a1a-retirement.md`](pr-a1a-retirement.md)) carries a `DESIGN FROZEN` header.
 
 **Origin.** Gap A-1 (`overall.md` §5, `docs/plan-research-use`), TC-8 (`theory-coverage.md` rows 55, 69–73), Q-23 of
 `social-framework.md`. **Base:** `origin/main` `b2d2323f1`; branches `mvp0/pr-ad-a-conversation` (#683),
 `mvp0/pr-ad-b-meal` (#682), `docs/plan-social-framework` (#679, GOV-a), `docs/plan-health-mood` (#688) were read too.
-**Revision r5 (2026-12-06, evening):** operator ruling R-6 (Q-A1-9 = option (ii)) recorded; option (iii) moved to
+**Revision r6 (2026-12-06, evening):** correction on the coordinator's word: the A1-a freeze and Q-A1-10 … Q-A1-14,
+Q-A1a-1 … Q-A1a-9 were not put to the operator, so they are marked recommended, not ruled; A1-a is CONVERGED r4,
+awaiting the freeze; ARC-381 is proposed; "For the operator" block added. R-6 confirmed: the list stated
+"内核'退场'设计的存档问题：建议做法二". **Revision r5 (2026-12-06, evening):** operator ruling R-6 (Q-A1-9 = option (ii)) recorded; option (iii) moved to
 §9.3 as rejected; the single save break stated precisely; merged `origin/main` `0697f5937`.
 **Revision r4 (2026-12-06):** red-team `_reviews/687-20261206-c.md` (A1–A3) and the coordinator's direction:
 Q-A1-9 restated as option (iii) (lifecycle-conditional persistence, §9) versus option (ii) (batched save break).
 **Revision r3 (2026-12-06):** red-team second review `_reviews/687-20261206-b.md` (B1–B4) folded in: halting faults,
 non-persisted stances, a stale-stance check, the exact save cost of A1-b. **Revision r2 (2026-12-06):** red-team review `_reviews/687-20261206.md` (H1, H2, M1–M3, nits) and the health-affect
 cross-check (§6.4) folded in; operator ruling R-5 recorded.
+
+## For the operator (2026-12-06; to be put verbatim)
+
+**Request: freeze the A1-a kernel design** (`pr-a1a-retirement.md`, CONVERGED r4). It lets a declared System retire a
+Person or other entity mid-run through the event pipeline; owners clean their own state; a world without a retirer
+changes no byte and every save still loads. It touches the kernel and public contracts; implementation goes to a fresh
+session after the freeze. Recommend: **freeze.**
+
+Still-unruled questions, each with the recommendation and its cost:
+
+1. **Q-A1-10** — Build `mineworld save fork --before <revision>`, the recovery for the (normally unreachable) halting
+   fault, before any world with death ships. Recommend **yes**. Cost: one small persistence/CLI PR (A1-r); the
+   original save is never edited.
+2. **Q-A1-11** — When a participant retires, an open conversation ends at once (`conversation-ended`), not by timeout.
+   Recommend **yes**. Cost: one handler in the conversation pack (part of A1-b).
+3. **Q-A1-12** — A retired Person is removed from every Place; perceivable remains (a body) are a later deathcare
+   pack's own entity, as settled with the health design (#688). Recommend **yes**. Cost: no corpse in the world until
+   a deathcare pack exists; entry must later cover Items.
+4. **Q-A1-13** — Two non-persisted "stances" for Systems that need not react: `Unaffected` (holds nothing about the
+   retired) and `Retains` (keeps its per-person state as history), both checked at runtime. Recommend **yes**. Cost:
+   one more concept for pack authors; in exchange packs like naming and appearance change no save byte.
+5. **Q-A1-14** — Versioning under option (ii): a pack bumps `SystemVersion` whenever its persisted declaration or
+   reachable behaviour changes; handler-body-only changes need no bump until the first death pack ships, then always.
+   Recommend **yes**. Cost: besides the one break at A1-b, **every later change that adds a lifecycle declaration to a
+   pack breaks existing saves of every world composing that pack again**, even worlds without death (the accepted
+   price of (ii)).
+6. **Q-A1a-1** — A retired Person's actions are refused with a new typed reason `actor_not_active` (the SDK learns
+   one new word). Recommend **yes**. Cost: one contract variant and one SDK literal.
+7. **Q-A1a-4** — Fix the shape of the future "entered" (birth/arrival) mark now, though nothing produces it until
+   births land. Recommend **yes**. Cost: one unused type until A1-c; avoids a second contract change.
+8. **Q-A1a-7** — A world cannot begin with already-dead people (no authored deceased ancestors) in A1-a. Recommend
+   **yes**. Cost: family trees with dead ancestors wait for the birth/family work.
+9. **Q-A1a-9** — A runtime cleanup failure halts the world (later inputs refused by name until the save is forked),
+   instead of letting it run on in an inconsistent state. Recommend **yes**. Cost: a faulty pack stops a run outright;
+   the static check makes this unreachable for correctly declared packs.
+
+The other A1-a questions (Q-A1a-2, -3, -5, -6, -8) are implementation details approved with the freeze.
+
 
 ## 0. Operator rulings (2026-12-06, translated by the coordinator)
 
@@ -26,7 +68,7 @@ cross-check (§6.4) folded in; operator ruling R-5 recorded.
 | R-3 | "Population control goes through fertility policy, and the childbearing age can be given as a range." | Requirements on the future family pack (§6.3); nothing in the kernel. |
 | R-4 | "These are all social-simulation requirements … The game can have no death and no birth." | Opt-in per world by composition, inert otherwise (`ARC-378`: shared skeleton, mechanisms chosen per world). |
 | R-5 | "嗯好的 我们就按照这些" ("OK, let's go with these"), after seeing the recommendation and Q-A1-1 … Q-A1-8 | **Option (a) adopted; Q-A1-1 … Q-A1-8 answered as recommended.** The red team's refinement of Q-A1-7 — *static composition check first; the runtime fail-stop is a backstop with a documented recovery* — is accepted by the coordinator within the ruling's intent. No other ruled answer changes. |
-| R-6 | "我觉得这些可以都按建议" ("I think these can all go as recommended"), 2026-12-06 evening, on the coordinator's decision list whose A-1 item was Q-A1-9 with option (ii) recommended; relayed by the coordinator | **Q-A1-9 = option (ii):** persist every declaration as today; A1-b1 and A1-b2 land together, with one documented save break (§9.2). Option (iii) is rejected (§9.3). (This review had recommended (iii); the coordinator's list recommended (ii), and the operator ruled on that list.) |
+| R-6 | "我觉得这些可以都按建议" ("I think these can all go as recommended"), 2026-12-06 evening, on the coordinator's decision list whose A-1 item read "内核'退场'设计的存档问题：建议做法二" (Q-A1-9, option (ii) recommended); relayed by the coordinator | **Q-A1-9 = option (ii):** persist every declaration as today; A1-b1 and A1-b2 land together, with one documented save break (§9.2). Option (iii) is rejected (§9.3). (This review had recommended (iii); the coordinator's list recommended (ii), and the operator ruled on that list.) |
 
 ---
 
@@ -338,9 +380,8 @@ dynamic roster.
 
 ## 12. Questions
 
-Ruled: Q-A1-1 … Q-A1-8 by R-5 ("嗯好的 我们就按照这些"); Q-A1-9 (and Q-A1-14, the versioning rule that follows from it) by
-R-6. Q-A1-10 … Q-A1-13 stand as recommended and are adopted for the A1-a freeze on the coordinator's relay; whether
-each was on the operator's R-6 list is for the coordinator to confirm. Status: whether the answer changed since R-5.
+Ruled: Q-A1-1 … Q-A1-8 by R-5 ("嗯好的 我们就按照这些"); Q-A1-9 by R-6. Q-A1-10 … Q-A1-14 are **recommended, not ruled**;
+they are put to the operator in "For the operator" above. Status: whether the answer changed since R-5.
 
 | ID | Question | Answer | Changed since R-5? |
 | --- | --- | --- | --- |
@@ -353,8 +394,8 @@ each was on the operator's R-6 list is for the coordinator to confirm. Status: w
 | Q-A1-7 | Missed cleanup handling | **Ruled, refined:** static composition check first; runtime backstops (`EdgeSurvivedRetirement`, `StanceStale`) **halt the world**, recovered by `save fork --before`. | refined (red team; halting added in r3 within the ruling's intent) |
 | Q-A1-8 | Reject intents of any non-`Active` actor, `Dormant` included? | **Ruled yes**, as `Rejection::ActorNotActive`. | no (variant named) |
 | Q-A1-9 | How are lifecycle declarations persisted? | **Ruled (ii)** (R-6): persist everything; A1-b1 and A1-b2 land together; one documented save break (§9.2). (iii) rejected (§9.3). | **changed**: ruled after r4, against this review's (iii) recommendation, on the coordinator's list recommending (ii) |
-| Q-A1-10 | Add `mineworld save fork --before <revision>` (A1-r) before any opt-in world ships? | **Recommend yes**; it never edits the original save. | new; adopted as recommended |
-| Q-A1-11 | Conversation with a retired partner ends at once (`conversation-ended`) rather than timing out? | **Recommend end at once.** | new; adopted as recommended (A1-b) |
-| Q-A1-12 | Remains: presence removes the retired Person from every Place; perceivable remains are a later deathcare pack's own entity? | **Settled jointly with #688 (J-3)**; FR-1. | new, settled |
-| Q-A1-14 | Versioning rule | **Ruled with (ii):** bump `SystemVersion` on any persisted-declaration or reachable-behaviour change; a handler-body-only change needs no bump until the first retirer pack ships, then always (A2); a new emitted/subscribed type always bumps (A3). No `lifecycle_version`. | changed (follows Q-A1-9) |
-| Q-A1-13 | Two non-persisted stances, `unaffected` (no state about the entity) and `retains` (per-entity state kept as history, no Process), both checked by `StanceStale`? | **Recommend yes** (B3; persona, naming, appearance retain); stances stay non-persisted under (ii). | new; adopted as recommended |
+| Q-A1-10 | Add `mineworld save fork --before <revision>` (A1-r) before any opt-in world ships? | **Recommend yes**; it never edits the original save. | new; recommended, not ruled |
+| Q-A1-11 | Conversation with a retired partner ends at once (`conversation-ended`) rather than timing out? | **Recommend end at once.** | new; recommended, not ruled |
+| Q-A1-12 | Remains: presence removes the retired Person from every Place; perceivable remains are a later deathcare pack's own entity? | **Recommend yes**, as settled jointly with #688 (J-3); FR-1. | new; recommended, not ruled |
+| Q-A1-14 | Versioning rule | **Recommend, following (ii):** bump `SystemVersion` on any persisted-declaration or reachable-behaviour change; a handler-body-only change needs no bump until the first retirer pack ships, then always (A2); a new emitted/subscribed type always bumps (A3). No `lifecycle_version`. | changed (follows Q-A1-9); recommended, not ruled |
+| Q-A1-13 | Two non-persisted stances, `unaffected` (no state about the entity) and `retains` (per-entity state kept as history, no Process), both checked by `StanceStale`? | **Recommend yes** (B3; persona, naming, appearance retain); stances stay non-persisted under (ii). | new; recommended, not ruled |

@@ -1,10 +1,10 @@
 # PR A1-a — Kernel and contracts for retiring an entity mid-run (entry mark's shape fixed)
 
-**Lifecycle:** `DESIGN FROZEN 2026-12-06` (r4). Approved by the operator: option (a) and Q-A1-1 … Q-A1-8 with
-"嗯好的 我们就按照这些" ("OK, let's go with these", 2026-12-06); Q-A1-9 = option (ii) with "我觉得这些可以都按建议" ("I think
-these can all go as recommended", 2026-12-06 evening), both relayed by the primary coordinator, who instructed this
-freeze for the A1-a kernel part. Scope, invariants and acceptance below are frozen; progress, evidence and bounded
-corrections stay writable. Red-team rounds: `_reviews/687-20261206{,-b,-c}.md` (H1–H2, M1–M3, B1–B4, A1–A3).
+**Lifecycle:** `CONVERGED r4, awaiting the operator's freeze` (2026-12-06). Ruled by the operator: option (a) and
+Q-A1-1 … Q-A1-8 ("嗯好的 我们就按照这些", 2026-12-06); Q-A1-9 = option (ii) ("我觉得这些可以都按建议", 2026-12-06 evening, on a
+list stating "内核'退场'设计的存档问题：建议做法二"), both relayed by the primary coordinator. The freeze itself and
+Q-A1-10 … Q-A1-14 and Q-A1a-1 … Q-A1a-9 are **recommended, not ruled** (see the review's "For the operator" block).
+No code until this header reads `DESIGN FROZEN`. Red-team rounds: `_reviews/687-20261206{,-b,-c}.md`.
 **Direction:** [`a1-person-entry-exit.md`](a1-person-entry-exit.md) (AGREED DIRECTION, operator 2026-12-06, R-5).
 **Base audited:** `origin/main` `b2d2323f1`. **Branch (when frozen):** `kernel/a1a-retirement`, one worktree under
 `/Users/yuema137/mineworld-worktrees/`. **Decision record:** `ARC-381` (§9).
@@ -312,8 +312,8 @@ and check (inert without retirers); C3 behaviour; C4 tests only. No pack gains a
 ## 9. ARC-381 (text to commit in C0)
 
 > **ARC-381 — Entities leave and enter a running world through the pipeline, as lifecycle marks on a declared
-> System's fact.** **Date** 2026-12-06 · **Status** accepted (operator 2026-12-06: "嗯好的 我们就按照这些";
-> Q-A1-9 option (ii): "我觉得这些可以都按建议"), implementation per `pr-a1a-retirement.md` (frozen 2026-12-06) · **Relates to** INV-7, INV-11, INV-12, INV-15, `ARC-25`,
+> System's fact.** **Date** 2026-12-06 · **Status** proposed (direction ruled by the operator 2026-12-06: "嗯好的 我们就按照这些";
+> Q-A1-9 option (ii): "我觉得这些可以都按建议"; the A1-a freeze awaits the operator), implementation per `pr-a1a-retirement.md` · **Relates to** INV-7, INV-11, INV-12, INV-15, `ARC-25`,
 > `ARC-26`, `ARC-40`, `ARC-123`, `ARC-128`, `ARC-341`, `ARC-378`, QPL-11, TC-8.
 >
 > **Problem.** No System can retire or create an entity mid-run; `World::destroy_entity` mutated outside the pipeline,
@@ -349,8 +349,8 @@ and check (inert without retirers); C3 behaviour; C4 tests only. No pack gains a
 
 ## 10. Open questions (A1-a)
 
-All adopted as recommended for the freeze (coordinator's relay of the operator rulings R-5/R-6, 2026-12-06); listed
-for the red team's check that the frozen text matches.
+Recommended, not ruled. Q-A1a-1, -4, -7 and -9 are real choices and are put to the operator in the review's "For the
+operator" block; the others are implementation details the freeze approves with the design.
 
 | ID | Question | Recommendation |
 | --- | --- | --- |
