@@ -12,6 +12,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use mineworld_authoring::Locale;
+
 /// The repository root.
 fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -44,13 +46,27 @@ fn place_files() -> BTreeMap<String, Vec<String>> {
     worlds
 }
 
-/// A named place's forms by locale (empty when it has none), or `None` for a place without a `name`.
-fn forms_of(value: &serde_json::Value) -> Option<BTreeMap<String, String>> {
+/// A named place's forms by canonical locale (empty when it has none), or `None` for a place without a
+/// `name`. A key is read as the loader reads it, through `Locale::parse`, so `zh-Hans` and `zh_Hans` are the
+/// same locale; a key that is no locale is pushed to `refused`.
+fn forms_of(
+    path: &str,
+    value: &serde_json::Value,
+    refused: &mut Vec<String>,
+) -> Option<BTreeMap<String, String>> {
     let name = value.get("name")?;
     let mut forms = BTreeMap::new();
     if let Some(map) = name.get("forms").and_then(serde_json::Value::as_object) {
-        for (locale, form) in map {
-            forms.insert(locale.clone(), form.as_str().unwrap_or_default().to_owned());
+        for (key, form) in map {
+            match Locale::parse(key) {
+                Ok(locale) => {
+                    forms.insert(
+                        locale.as_str().to_owned(),
+                        form.as_str().unwrap_or_default().to_owned(),
+                    );
+                }
+                Err(error) => refused.push(format!("{path}: name.forms key {error}")),
+            }
         }
     }
     Some(forms)
@@ -91,9 +107,11 @@ fn every_named_place_of_a_world_has_a_form_in_each_of_its_worlds_locales() {
         for path in paths {
             let text = std::fs::read_to_string(repository().join(path)).expect("readable");
             let value: serde_json::Value = serde_saphyr::from_str(&text).expect("YAML");
-            if let Some(forms) = forms_of(&value) {
+            let mut refused = Vec::new();
+            if let Some(forms) = forms_of(path, &value, &mut refused) {
                 places.push((path.clone(), forms));
             }
+            findings.extend(refused);
         }
         if places.iter().any(|(_, forms)| !forms.is_empty()) {
             covered += 1;
@@ -144,6 +162,28 @@ fn the_rule_finds_a_dropped_or_empty_form_and_passes_a_world_without_forms() {
         place("lane.yaml", &[("zh_Hans", "湖滨小巷")]),
     ];
     assert_eq!(uncovered(&empty), ["pier.yaml: its zh_Hans form is empty"]);
+    let mut refused = Vec::new();
+    let spelled: serde_json::Value =
+        serde_saphyr::from_str("name:\n  default: The Pier\n  forms:\n    zh-Hans: 码头\n")
+            .expect("YAML");
+    let hyphen = forms_of("pier.yaml", &spelled, &mut refused).expect("named");
+    assert!(refused.is_empty(), "zh-Hans is a locale: {refused:?}");
+    let with_hyphen = vec![
+        ("pier.yaml".to_owned(), hyphen),
+        place("lane.yaml", &[("zh_Hans", "湖滨小巷")]),
+    ];
+    assert!(
+        uncovered(&with_hyphen).is_empty(),
+        "zh-Hans and zh_Hans are one locale, as Locale::parse reads them"
+    );
+    let bad: serde_json::Value =
+        serde_saphyr::from_str("name:\n  default: X\n  forms:\n    Chinese: 码头\n").expect("YAML");
+    forms_of("x.yaml", &bad, &mut refused);
+    assert_eq!(
+        refused.len(),
+        1,
+        "a key that is no locale is its own finding: {refused:?}"
+    );
     let none = vec![place("yard.yaml", &[]), place("shed.yaml", &[])];
     assert!(
         uncovered(&none).is_empty(),

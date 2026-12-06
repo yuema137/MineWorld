@@ -11,6 +11,8 @@ Three checks, each reporting by file and line and exiting non-zero on any findin
                                                          well formed, every file they name exists,
                                                          and its i18n/*.po wording parses
                                                          (clients/2d/PRESENTATION.md §7)
+  python3 scripts/check_client_rules.py --check-packs    --check-pack over every tracked pack with a
+                                                         */2D/renderer/godot.yaml
 
 The rules, on code with comments removed:
 
@@ -420,12 +422,17 @@ def self_test() -> list[str]:
         ("an unbound prop literal outside a role key is found", {"paper": "texture:papyrus"}, True),
         ("a renderer without roles passes", {"events": {}}, False),
     ]
+    role_cases += [
+        ("an unbound hyphenated name in a plain list is found", {"random": {"roles": ["prop:lime-treex"]}}, True),
+        ("a bound hyphenated name in a plain list passes", {"random": {"roles": ["prop:lime-tree"]}}, False),
+    ]
     for claim, renderer, expect in role_cases:
         found = unbound_roles(renderer, {"prop:lime-tree": "tree_lime", "texture:paper": "paper"})
         if bool(found) != expect:
             failures.append(f"roles self-test FAIL: {claim}: {found}")
         else:
             print(f"roles self-test PASS: {claim}")
+    failures.extend(self_test_pack_wiring())
     for claim, types, expect in pack_cases:
         found = check_events({"events": {"bubble_seconds": 6, "notice_seconds": 5, "types": types}})
         if bool(found) != expect:
@@ -460,10 +467,16 @@ def check_scope(base: str) -> list[str]:
 
 
 # A role the renderer file names (`"role": ...` in a dressing, fitting or prop list, or a `prop:`/`texture:`
-# literal elsewhere) must be bound by the pack's default set. A renderer role without a binding is a missing
-# reference, like a sprite whose file is missing: the drawing it asks for silently vanishes. That is not the
-# deliberate fallback of AC-h-5 (S33-h): a place whose `facade:<tag>` has no binding draws `facade:unknown`,
-# and façade roles come from a place's tags, never from this file, so they are not checked here.
+# name written as a plain string anywhere else, such as the `random.roles` list) must be bound by the pack's
+# default set. Only the default set is held to this: the client draws the renderer file's roles from it, and
+# the sets that are not default (`full`, `people`, `procedural`) bind people or fall back to procedural drawing
+# by design. A renderer role without a binding is a missing reference, like a sprite whose file is missing:
+# the drawing it asks for silently vanishes. That is not the deliberate fallback of AC-h-5 (S33-h): a place
+# whose `facade:<tag>` has no binding draws `facade:unknown`.
+# Not covered here, by design, because the client builds them from world data or code rather than this
+# file: `facade:<tag>` (a place's tags), `furnishing.<kind>` (a world furnishing's kind), `person:`/`look:`
+# roles (a person's appearance), stateful roles (`<role>_open`/`_shut`, `<role>_front` directions) and any
+# role hard-coded in a client script.
 ROLE_LITERAL = re.compile(r'^(?:prop|texture):[a-z0-9_-]+$')
 
 
@@ -491,6 +504,51 @@ def unbound_roles(renderer: dict, default: dict) -> list[str]:
         if role not in default:
             findings.append(f"renderer/godot.yaml {where} names {role}, which the default set does not bind: "
                             "a missing reference (the drawing would vanish), not AC-h-5's facade:unknown fallback")
+    return findings
+
+
+def self_test_pack_wiring() -> list[str]:
+    """check_pack itself, on a tiny planted pack: a bound renderer role passes, an unbound one is found."""
+    import tempfile
+    failures: list[str] = []
+    for claim, role, expect in [
+        ("check_pack finds an unbound dressing role in a planted pack", "prop:lime-treex", True),
+        ("check_pack passes the same pack with the role bound", "prop:lime-tree", False),
+    ]:
+        with tempfile.TemporaryDirectory() as scratch:
+            pack = Path(scratch)
+            (pack / "assets").mkdir()
+            (pack / "renderer").mkdir()
+            (pack / "art").mkdir()
+            (pack / "art" / "lime.png").write_bytes(b"png")
+            (pack / "assets" / "asset_bindings.yaml").write_text(json.dumps({
+                "default_set": "town", "sprites": {"tree_lime": {"file": "art/lime.png"}},
+                "sets": {"town": {"roles": {"prop:lime-tree": "tree_lime"}}}}), encoding="utf-8")
+            (pack / "renderer" / "godot.yaml").write_text(json.dumps({
+                "outdoor": {"square": {"dressing": [{"role": role}]}}}), encoding="utf-8")
+            found = check_pack(str(pack))
+        if bool(found) != expect or (expect and not any(role in f for f in found)):
+            failures.append(f"pack self-test FAIL: {claim}: {found}")
+        else:
+            print(f"pack self-test PASS: {claim}")
+    return failures
+
+
+def pack_dirs() -> list[str]:
+    """Every tracked Presentation Pack with a 2D renderer file (`*/2D/renderer/godot.yaml`)."""
+    listed = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z", "--", "*/2D/renderer/godot.yaml"],
+                            capture_output=True, check=True).stdout.decode("utf-8")
+    return sorted(str(Path(path).parent.parent) for path in listed.split("\0") if path)
+
+
+def check_all_packs() -> list[str]:
+    dirs = pack_dirs()
+    if not dirs:
+        return ["no tracked */2D/renderer/godot.yaml: the pack scan found nothing to check"]
+    findings = []
+    for directory in dirs:
+        print(f"check_client_rules pack: {directory}")
+        findings.extend(f"{directory}: {finding}" for finding in check_pack(directory))
     return findings
 
 
@@ -687,6 +745,8 @@ def main(argv: list[str]) -> int:
         findings, what = self_test(), "self-test"
     elif len(argv) >= 2 and argv[0] == "--scope":
         findings, what = check_scope(argv[1]), "scope"
+    elif argv == ["--check-packs"]:
+        findings, what = check_all_packs(), "packs"
     elif len(argv) >= 2 and argv[0] == "--check-pack":
         findings, what = check_pack(argv[1]), "pack"
     elif not argv:

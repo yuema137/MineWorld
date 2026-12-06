@@ -88,11 +88,11 @@ LAYERS: dict[str, list[list[str]]] = {
         # Every pack's place art within its 10 MB budget (operator ruling on F-d1-5, S14 16f-d2).
         ["python3", "scripts/check_pack_size.py"],
         ["python3", "scripts/check_pack_size.py", "--self-test"],
-        # The default 2D Presentation Pack's two files: every file named exists, every renderer role is bound
+        # Every tracked 2D Presentation Pack's two files: every file named exists, every renderer role is bound
         # (S33-h #601 review: a typo in a dressing role made the lime tree vanish with no finding), and the
         # checker's own planted cases.
         ["python3", "scripts/check_client_rules.py", "--self-test"],
-        ["python3", "scripts/check_client_rules.py", "--check-pack", "presentation/mineworld-default/2D"],
+        ["python3", "scripts/check_client_rules.py", "--check-packs"],
         # Optional packs stay optional (X-S30-18, S30-h1 §5.10): no tracked file outside an optional pack
         # and its declared paths names it; the checker's planted cases. Its declared binary checks run in
         # `python` (the `entities` area); the copy without every optional pack, in the nightly.

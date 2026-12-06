@@ -473,6 +473,32 @@ a per-world `(pack, seat, roots)` table is the fix when a third world needs a br
   reason line that cites it, say `#692` (F-Ni-3). The commit message cannot be amended after push; no tracked file
   carries the wrong number.
 
+**Delta review follow-up, 2026-12-06 (`_reviews/601-20261206-delta.md`, coordinator agreed).**
+
+- **R1 (two surviving mutants of the role checker).**
+  - Ma: deleting `findings.extend(unbound_roles(...))` from `check_pack`.
+  - Mb: removing `-` from `ROLE_LITERAL`.
+  - Added `self_test_pack_wiring()`, which runs `check_pack` on a tiny planted pack (an unbound dressing role is
+    found; the same pack with the role bound passes). Added cases for an unbound and a bound hyphenated name in a
+    plain list (`random.roles`).
+  - Ma → self-test FAIL ("check_pack finds an unbound dressing role in a planted pack"). Mb → self-test FAIL ("an
+    unbound hyphenated name in a plain list is found"). Restored: PASS.
+- **R2 (locale spelling).** `place_name_forms.rs` now reads each `name.forms` key through
+  `mineworld_authoring::Locale::parse`, as the loader does, so `zh-Hans` and `zh_Hans` are one locale. A key that
+  is no locale is its own finding. Probe: `pier.yaml` written `zh-Hans:` → PASS (was a false FAIL). The dropped-form
+  mutation still fails naming `pier.yaml`. A synthetic case covers both.
+- **Nits taken.**
+  - New `--check-packs` mode checks every tracked `*/2D/renderer/godot.yaml`; `fast` runs it instead of naming one
+    pack. Today that is the default pack only.
+  - The `ROLE_LITERAL` comment now lists the role kinds the scan does not cover by design: `facade:<tag>`,
+    `furnishing.<kind>`, `person:`/`look:`, stateful and directional variants, and roles hard-coded in client
+    scripts.
+  - It also states that only the default binding set must bind renderer roles. The other sets (`full`, `people`,
+    `procedural`) bind people or draw procedurally by design.
+- **Not fixed here:** the `places.gd` null-dressing defect (lines 348 and 365 append a null from `_prop`; `_rebuild`
+  at 291 then calls `queue_free` on it) is filed as issue #719, with two null guards and a Godot test as the fix.
+- This PR changes `fast`, so it needs one full CI run on its final head.
+
 **Design review (2026-10-18).** One independent Opus reviewer, verdict REQUEST CHANGES, no blockers; the price
 arithmetic confirmed. Applied before the PR opened: M-h-1 names the 3D depiction, not the stub.
 
