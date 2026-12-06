@@ -190,8 +190,11 @@ parameters:
 ### 3.5 Invariants
 
 - **I-GA-1.** No kernel or `contracts/` change. `git diff --stat origin/main -- kernel contracts` is empty.
-- **I-GA-2** (amended 2026-12-06 by operator ruling; original wording kept below). A world without the
-  `governance` pack produces byte-identical facts and printed summaries. Composition digests (snapshots, the genesis
+- **I-GA-2** (amended 2026-12-06 by operator ruling; original wording kept below; condition restored after the
+  red-team re-check). A world without the `governance` pack and without `while:` produces byte-identical facts,
+  printed summaries and goldens other than composition digests. (No world can have `while:` without
+  `governance`: a section naming it requires governance and is refused at load otherwise, and no other pack
+  opts into conditions; tested in C4 and C6.) Composition digests (snapshots, the genesis
   journal row, sealed blocks, and the baseline keys that digest them) move only for worlds that enable a pack whose
   declaration changed — here Market Town, because `employment` becomes version 3 — and are re-recorded with a reason
   line (precedent #605, #692). Ruling, relayed by the coordinator on D-GA-5: the operator, on the list item "#706
@@ -612,7 +615,7 @@ options).
   - `baseline check` PASS for all four worlds (bodies-yard, lakeside, market-town, social-cafe).
 - [x] **D-GA-10 (found by the first long record, fixed).**
   - Finding: the first record (on 06f38b417) also moved Market Town's `summary-300` and `summary-1000`. The only
-    differing line was the in-memory header, `decisions 8127dd90…` (main) vs `a2a0e779…`: `run` digests the
+    differing line was the in-memory header, `decisions a2a0e779…` (main) vs `8127dd90…` (branch): `run` digests the
     decision list's canonical encoding, and `RuleParameters` serialized an empty `governance` block.
   - Fix: the block is left out of the encoding when it has no stance, as are motivated's `governance` and
     `base.vote` at its default (plain comments, so the generated reference is unchanged). The header is main's
@@ -631,3 +634,25 @@ options).
     `mineworld-cli --test governance_vote` (5 tests).
   - `mineworld reference --check` is current; `check_decision_ids.py` is current; fmt and clippy
     `-D warnings` are clean on the touched crates.
+
+### Review round 3 (red team re-check of 69610b609: PASS-WITH-NITS, one question)
+- [x] **Q1.** The amended I-GA-2 had dropped "and without `while:`". I restored the condition rather than widening
+  the claim. A world cannot have `while:` without `governance`: the section then requires governance and is
+  refused at load, and no other pack opts into conditions (C4 `a_section_naming_while_requires_governance`;
+  C6 refusal test). The wording now reads "goldens other than composition digests".
+- [x] **D-GA-10 pinned by fast tests.**
+  - `rule-controller` `a_rule_block_without_governance_encodes_as_before_arc_380`: the default `rule` block encodes
+    exactly the pre-ARC-380 keys `boss`, `commute`, `needs`, `pricing`; one stance adds `governance`.
+  - `motivated` `a_motivated_block_without_governance_encodes_as_before_arc_380`: no `governance` key and no
+    `base.vote` at the default; `vote: 900` or one stance appears.
+  - CLI `market_towns_decision_digest_is_unchanged_by_arc_380`: Market Town's 1-day `run` header ends
+    `decisions a2a0e779a366a6e1 (11 rule)`, main's value.
+  - Planted: removing the rule block's `skip_serializing_if` fails the rule unit test and the CLI pin. Removing
+    `base.vote`'s fails the motivated unit test; the CLI pin does not catch it, because Market Town has no
+    motivated seat. Both restored.
+- [x] **Nits.**
+  - `DEFAULT_VOTE` is the one constant, used by `Settings::with_table` and the encoding test.
+  - `GovernancePolicy::is_empty` compares with `Default` as a whole.
+  - `parity.sh` keeps the run header and normalises only the save path. It was not re-run (the base binary is
+    deleted for disk); the long record's in-memory summaries, which include the header, stand as that evidence.
+  - Ledger D-GA-10 now attributes the digests correctly: main `a2a0e779…`, branch `8127dd90…` before the fix.

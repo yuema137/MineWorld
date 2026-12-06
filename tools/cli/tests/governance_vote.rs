@@ -420,3 +420,26 @@ fn r1_each_voter_votes_from_its_own_disclosed_lateness() {
         );
     }
 }
+
+/// D-GA-10 pinned end to end: Market Town's own decision list (no governance) digests in `run`'s header
+/// exactly as on main before `ARC-380` (`a2a0e779a366a6e1`). A deliberate change to `decisions.yaml` moves
+/// this value and updates it here.
+#[test]
+fn market_towns_decision_digest_is_unchanged_by_arc_380() {
+    let output = mineworld(&[
+        "run",
+        variants::MARKET,
+        "--headless",
+        "--seed",
+        "7",
+        "--days",
+        "1",
+    ]);
+    assert!(output.status.success(), "{}", headless::stderr(&output));
+    let header = headless::stdout(&output);
+    let header = header.lines().next().unwrap_or_default();
+    assert!(
+        header.ends_with("decisions a2a0e779a366a6e1 (11 rule)"),
+        "{header}"
+    );
+}

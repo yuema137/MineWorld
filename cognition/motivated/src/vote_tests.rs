@@ -102,3 +102,28 @@ fn a_motivated_seat_votes_by_its_stance_and_only_with_one() {
         "no stance: abstain"
     );
 }
+
+/// D-GA-10 pinned: a `motivated` block without governance and with the default vote weight encodes no
+/// `governance` key and no `base.vote`, as before `ARC-380`; a non-default vote or one stance changes it.
+#[test]
+fn a_motivated_block_without_governance_encodes_as_before_arc_380() {
+    use mineworld_decision::ModelParameters;
+
+    use crate::parameters::MotivatedParameters;
+    let decoded = |json: &str| {
+        MotivatedParameters::decode(&mut serde_json::Deserializer::from_str(json)).expect("decodes")
+    };
+    let encoded =
+        |parameters: &MotivatedParameters| serde_json::to_value(parameters).expect("encodes");
+    let plain = encoded(&MotivatedParameters::default());
+    assert!(plain.get("governance").is_none(), "{plain}");
+    assert!(plain["base"].get("vote").is_none(), "{plain}");
+    assert_eq!(encoded(&decoded("{}")), plain);
+    let weighted = encoded(&decoded(r#"{ "base": { "vote": 900 } }"#));
+    assert_eq!(weighted["base"]["vote"], 900);
+    let voting = encoded(&decoded(
+        r#"{ "governance": { "stances": [{ "provision": "fines", "base": 500 }] } }"#,
+    ));
+    assert!(voting.get("governance").is_some());
+    assert_ne!(voting, plain);
+}

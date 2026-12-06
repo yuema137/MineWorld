@@ -287,7 +287,7 @@ impl Settings {
                 seek_seat: 400,
                 stay_seated: 1_000,
                 // `pr-gov-a-provisions.md` §3.4, fixed before any run: a seat votes promptly.
-                vote: 1_000,
+                vote: DEFAULT_VOTE,
             },
             roles: Roles {
                 home: tags(&["residential"]),
@@ -335,7 +335,11 @@ fn curve(points: &[(i64, u32)]) -> Curve {
     Curve::new(points.to_vec()).expect("an authored curve is a valid curve")
 }
 
-/// Whether `vote` is its default weight (`Settings::with_table`'s 1 000): left out of the canonical encoding.
+/// The default `vote` weight (`pr-gov-a-provisions.md` §3.4): a seat votes promptly.
+pub const DEFAULT_VOTE: u32 = 1_000;
+
+/// Whether `vote` is [`DEFAULT_VOTE`]: left out of the canonical encoding, so a decision list that does not
+/// set it digests as before `ARC-380`.
 fn is_default_vote(vote: &u32) -> bool {
-    *vote == 1_000
+    *vote == DEFAULT_VOTE
 }

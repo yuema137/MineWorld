@@ -193,9 +193,10 @@ impl<'de> Deserialize<'de> for GovernancePolicy {
 }
 
 impl GovernancePolicy {
-    /// Whether it has no stance: the seat never votes.
+    /// Whether it is the default block (no stance: the seat never votes). Compared with the default as a whole,
+    /// so a field added later is never left out of the canonical encoding by this test.
     pub fn is_empty(&self) -> bool {
-        self.stances.is_empty()
+        *self == Self::default()
     }
 }
 

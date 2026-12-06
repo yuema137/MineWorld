@@ -283,3 +283,29 @@ fn the_attribute_term_reads_my_disclosed_level() {
         assert_eq!(low.as_deref(), Some("no"), "rank 0 subtracts 1 000");
     }
 }
+
+/// D-GA-10 pinned: a `rule` block without governance encodes exactly the keys it encoded before `ARC-380`, so
+/// the decision list's digest (`run`'s header) does not move; one stance adds the key and changes the encoding.
+#[test]
+fn a_rule_block_without_governance_encodes_as_before_arc_380() {
+    use crate::RuleParameters;
+    let keys = |parameters: &RuleParameters| -> Vec<String> {
+        let value = serde_json::to_value(parameters).expect("encodes");
+        value.as_object().expect("a map").keys().cloned().collect()
+    };
+    let plain = RuleParameters::default();
+    assert_eq!(
+        keys(&plain),
+        ["boss", "commute", "needs", "pricing"],
+        "pre-ARC-380 keys"
+    );
+    let voting = RuleParameters {
+        governance: policy(r#"{ "stances": [{ "provision": "fines", "base": 500 }] }"#),
+        ..RuleParameters::default()
+    };
+    assert!(keys(&voting).contains(&"governance".to_owned()));
+    assert_ne!(
+        serde_json::to_vec(&plain).expect("encodes"),
+        serde_json::to_vec(&voting).expect("encodes")
+    );
+}
