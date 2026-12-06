@@ -251,6 +251,7 @@ def test_a_body_the_probe_never_animated_is_refused_whatever_godot_printed(
         (0.0, 13.133, 0.0),  # a clip that advances but whose tracks never reach the skeleton
         (40.0, 6.6, 6.5),  # half the clip played, then stopped (the old 0.5 threshold accepted it)
         (40.0, 12.0, 1.2),  # most of the clip, with a stall longer than 1 s
+        (40.0, 6.6, 0.0),  # played without a stall, but at half rate: half the clip in the loop
     ],
 )
 def test_a_loop_that_did_not_play_through_is_refused(
