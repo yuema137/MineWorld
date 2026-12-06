@@ -148,7 +148,7 @@ primitive that a family treats as fundamental. Rows the inputs agree on are stat
 | MAIA | constitutional structure (roles, norms, dependencies, objectives) | Office, rules-in-use; Norms unnamed | A | CC | SD-7 Norm; dependence derived (SD-5). Role objectives stay Controller-side (corrected: CSS called this a gap; it is a deliberate boundary) |
 | MAIA | violable norms with detection | `forbid` makes violation impossible | A | C | SD-7: permit + detection + consequence |
 | MAIA | physical structure (open or fenced resources, composition) | Places, Items; a located stock with no holder has no home | N | C | SD-2, SD-3 entitlement; composition of Items stays pack-level |
-| MAIA | operational structure (action situations, plans, order) | Places + Processes + affordances; plans Controller-side | CC | CC | plan order is the activation schedule (tooling) |
+| MAIA | operational structure (action situations, plans, order) | Places + Processes + affordances; plans Controller-side | CC | CC | plan order is the activation schedule, a CC§17 run property (SD-19, V) |
 | MAIA | evaluative structure | none | N | CC | SD-19 outcome variables |
 | MoHuB † | goals and needs, knowledge, assets, options, perception, selection | needs catalog, memory, Resource, affordances, Observation, Controller | C | C | — |
 | MoHuB † | biophysical environment and its dynamics | no unowned stock | N | C | SD-2 plus a lazily evolving value |
@@ -300,7 +300,7 @@ primitive that a family treats as fundamental. Rows the inputs agree on are stat
 | balance sheets, liabilities, net worth | money only; no liabilities | N | C | SD-3 |
 | credit money, deposits, loans | money only from genesis `funded` | N | C | SD-3 issuer: a loan creates a matching deposit and repayment destroys money (Bank of England 2014 Q1 bulletin, ECON r2 [V]) |
 | arrears: an unpaid wage (#728) | `wage-unpaid` and `deduction-unpaid` move nothing and leave nothing owed | N | C | §3.4 *Default*: a breach that is not final leaves the claim open (arrears); a default ends the Commitment "in default" and keeps the claim in history. **#728** is the first concrete case, a design gap on main |
-| ownership of an Organization (equity): dividends; ownership passing to creditors on default | `owns` edge only | N | C | SD-3: equity is a claim on an Organization's income and assets, held by Persons or Organizations; on default, the claim may be assigned to creditors (SD-10 assignment) |
+| ownership of an Organization (equity): dividends; ownership passing to creditors on default | `owns` edge only | N | C | SD-3: a **share** is a Resource held by Persons or Organizations, carrying entitlements to distributions, residual assets and votes; on default, shares may pass to creditors (§3.4) |
 | transaction-flow matrix | `money-transferred` | CC | C | a **flow category** on transfers is pack vocabulary (ECON G-16), not ontology |
 | several currencies | one currency (`ARC-111`) | N | N | known boundary |
 | order books, posted prices, labour-market matching | asks; nothing else | A | C | SD-11 |
@@ -710,8 +710,8 @@ leads.
     (falsification);
   - **false enforcement** is a **sanction** citing a perceived deviation (an Assertion of the opposite view);
   - each Person's estimate of what others privately hold is a **higher-order belief** in memory (#680 M2);
-  - a cascade is an update function, or a Controller policy, on *expression* driven by perceived expressions and
-    sanctions, with the *held* Stance unchanged;
+  - a cascade is an update function, or a Controller policy, on the expressed Stance (Assertion), driven by
+    perceived expressed Stances (Assertions) and sanctions, with the *held* Stance unchanged;
   - the analyst measures the gap between held and expressed Stances from world truth, which no participant can see
     (INV-13).
 - *Remains awkward:* nothing at the concept level once Norm, valuation over a Norm and sanction exist. The
