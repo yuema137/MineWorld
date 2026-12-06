@@ -2808,5 +2808,12 @@ at its cause.** Owner: Claude (Opus 5.5), resuming on `f8d76047`. Logs and scrip
   frame rate while standing); the reference body is measured at `CANONICAL_HEIGHT` (1.767 m) while `SliceFigures`
   draws it at 1.72 m.
 - [x] `uv run --locked pytest tools/character_pipeline`: **254 passed**.
-- Not run yet in this entry: `--sit-points` items 1-3 and 5 on the three worlds and the variant (next). No item-4 run.
-  No server, contract, System or `clients/shared/sitting/` change. Remote CI: not consulted.
+- Pushed `2bf4a525` (F1 `44eeccb9`, then the fix and records).
+- [x] **`--sit-points` items 1-3 and 5** on `2bf4a525` (`s14/items/`, windowed, normal slots): Market Town **PASS** (345
+  rows, 0 FAIL, 0 places skipped), Social Café **PASS** (345), Lakeside **PASS** (667); the generated variant seeds 1
+  and 2 **PASS** (345 rows each; the generator's rc 1 is its documented "no drawn seat" for the park benches the
+  slice does not draw, A-17, judged by the gate). Seated-feet rows `cut` (legs reach no floor from the set) are counted,
+  never passed (105 / 105 / 87).
+- **Ready for item 4**, alone (decision (d)): `_scratch/s34f/s14/run_item4.sh` (`CAST_PRIORITY=1`; the three worlds with
+  `--slice-seat-clips=groups`, then the variant seeds 1 and 2). No item-4 run in this session. No server, contract,
+  System or `clients/shared/sitting/` change. Remote CI: not consulted.
