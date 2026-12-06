@@ -296,12 +296,12 @@ so it is not applied.
 
 ---
 
-## 9. PROPOSED revision r3 — proposed, NOT frozen (r3 second draft, 2026-12-06; red-team review `_reviews/ni-r3-20261206.md`)
+## 9. PROPOSED revision r3 — proposed, NOT frozen (r3 second draft with the single-margin fit, 2026-12-06; red-team review `_reviews/ni-r3-20261206.md`)
 
 > **Status: proposal.** Nothing here is frozen or implemented on this branch; the branch carries r2 (§2) as frozen. The
-> operator's answer is pending. The prototype of this text is `prototype-r3e.diff`, kept outside the repository in
+> operator's answer is pending. The prototype of this text is `prototype-r3f.diff` (r3e with the single-margin fit), kept outside the repository in
 > `/Users/yuema137/mineworld-worktrees/_evidence/ni-errand/`. Earlier drafts are in the same folder:
-> `prototype-R-Ni-1.diff`, `-r3.diff`, `-r3b.diff`, `-r3c.diff`, `-r3d.diff`.
+> `prototype-R-Ni-1.diff`, `-r3.diff`, `-r3b.diff`, `-r3c.diff`, `-r3d.diff`, `-r3e.diff` (the three-margin fit).
 >
 > This draft answers the red team's F1–F4 and Q-Ni-r3-3, and the coordinator's rulings of 2026-12-06:
 > - Q-Ni-r3-4 is taken as **Option A**: no contract change.
@@ -363,14 +363,16 @@ relations and institutions.* So the order is obligations > needs > habits.
    - Otherwise, with a punctual next part ahead:
      ```text
      fits(to) ⇔ mode = at-boundary ∨ no punctual next part ahead
-               ∨ now + 2·pace + 2·lead(here→to) + lead_here ≤ next.from
-     lead_here = 0 at next.place, else lead(here→next.place)
+               ∨ now + 2·pace + 2·travel(here→to) + lead_here ≤ next.from
+     travel(w)  = estimate(w), the walk's own duration; the cap when the way is not disclosed
+     lead_here  = 0 at next.place, else lead(here→next.place)
      ```
    - This is a **conservative upper bound**. The return leg is modelled as `to → here → next`, because `ways` is
      disclosed only from where the person stands, so `to → next` cannot be known. The bound follows from the triangle
      inequality.
      - `2·pace` covers the consult that buys and the consult that sets out.
-     - `lead` already carries slack and margin.
+     - **One margin only**: `lead_here`'s slack and margin. The first draft costed each leg with `lead` (three
+       margins). §9.3a shows the extra two bought no punctuality, so they are dropped.
      - Cost: a shop near work but far from home fails the fit from home although it is feasible.
    - Where `needs` is disclosed, a walk to the agenda's place while a punctual next part is pending elsewhere must also
      fit. Otherwise the person sets out for the obligation. This applies in both models.
@@ -405,7 +407,9 @@ relations and institutions.* So the order is obligations > needs > habits.
 
 ### 9.3 Evaluation — 30 days × seeds 1 / 7 / 42, both towns (local macOS; the r3 column is `prototype-r3e.diff`)
 
-"Base" is r2's head with the errand off in both models. Late counts are out of 90 shifts (MT) or 120 (CT) per run.
+"Base" is r2's head with the errand off in both models. Late counts are out of 90 shifts (MT) or 120 (CT) per run. The r3 column is the single-margin fit
+(`prototype-r3f.diff`). Its `motivated` rows are identical to the three-margin r3e run except Commute Town sleep
+(8.88 / 8.61 / 9.13 h) and meals (3.94 / 3.95 / 3.98).
 MT = Market Town; CT = Commute Town.
 
 | Measure | Base | r2 (frozen) | R-Ni-1 | r3 |
@@ -418,26 +422,47 @@ MT = Market Town; CT = Commute Town.
 | MT `motivated` sleep h/day (AC-Nc3-1) | — | 8.82 / 8.80 / 8.83 | 8.79 / 9.10 / 8.87 | 9.07 / 8.93 / 8.93 |
 | MT `motivated` AC-Nc3-2 | — | — | 319 / 319 | 319 / 319 |
 | CT `motivated` longest famished (h) | 21.9 / 23.7 / 22.2 | same as base | 17.6 / 12.3 / 10.8 | 17.6 / 17.1 / 10.0 |
-| MT `rule` longest famished (h), AC-S35-8 | 8.7 / 8.5 / 9.0 | 4.1 / 4.7 / 3.1 | = r2 | 9.0 / 8.7 / 9.0, PASS (TV 316 / 340 / 326 ‰) |
+| MT `rule` longest famished (h), AC-S35-8 | 8.7 / 8.5 / 9.0 | 4.1 / 4.7 / 3.1 | = r2 | 9.0 / 8.7 / 8.3, PASS (TV 316 / 331 / 325 ‰) |
 | CT `rule` longest famished (h) | 0.2 / 0.4 / 0.4 | 0.4 / 0.4 / 0.3 | = r2 | 0.4 / 0.4 / 0.3, PASS |
 | **Default MT (`rule` seats): wanderer days eaten** | **30 / 30 / 30** | — | = r2 | **30 / 30 / 30** |
 | Late shifts, MT `rule` | 0 / 0 / 0 | 0 / 0 / **1** | 0 / 0 / **1** | 0 / 0 / 0 |
 | Late shifts, CT `rule` | 0 / 0 / 0 | not run | 0 / 0 / 0 | 0 / 0 / 0 |
 | Late shifts, MT `motivated` | 0 / **1** / not run | not run | 0 / 0 / 0 | 0 / 0 / 0 |
 | Late shifts, CT `motivated` | not run | **1** / not run | 0 / 0 / 0 | 0 / 0 / 0 |
-| Kill-and-resume (AC-S35-1 / AC-Ni-5) | — | PASS | — | PASS (heads 89 088 / 23 127) |
+| Kill-and-resume (AC-S35-1 / AC-Ni-5) | — | PASS | — | PASS (heads 89 114 / 23 204) |
 | Social Café byte identity (AC-Ni-4) | — | — | — | PASS: `decisions::with_no_decision_list_run_prints_what_the_base_printed`; no-posture Social Café and Lakeside unchanged |
 
 **Notes on the table:**
 - **The shipped world does not regress.** Under the default `rule` seats the wanderer eats on 30 of 30 days in base
-  and in r3. The stranding point is reached there too: 20 / 14 / 17 `no-route` refusals in base, 10 / 12 / 30 in r3.
+  and in r3. The stranding point is reached there too: 20 / 14 / 17 `no-route` refusals in base, 10 / 16 / 25 in r3.
   But a `rule` seat is shoved or re-routed out of it, so he keeps eating. F-Ni-3 is a pre-existing defect that only
   the all-`motivated` errand pattern turns into starvation.
-- **`rule` famished under r3** is 9.0 / 8.7 / 9.0 h, against r2's 4.1 / 4.7 / 3.1 h and base's 8.7 / 8.5 / 9.0 h. It
-  moved from 4.1 h (r3c) to 9.0 h (r3d) when the agenda walk began to yield to the shift. That trades some early
-  food for punctuality, and stays far inside the 24 h bound.
+- **`rule` famished under r3** is 9.0 / 8.7 / 8.3 h, against r2's 4.1 / 4.7 / 3.1 h and base's 8.7 / 8.5 / 9.0 h.
+  - The margins do not cause the rise (§9.3a).
+  - F2's late-and-hungry gate does. With the gate removed (single-margin build, `single_noF2_rule.txt`) the bound is
+    4.1 / 4.4 / 3.1 h again.
+  - A worker who is late for a shift in force no longer stops for food on the way, as the red team required. This
+    returns `rule` seats to the base level, well inside the 24 h bound.
 - The `motivated` numbers for every other seated person were 30 / 30 in r3c and are unchanged in r3e.
 - Logs: `_evidence/ni-errand/r3e_*.txt|log`, `base_wanderer_rule.txt`.
+
+### 9.3a Sensitivity of the fit formula (red-team request before freeze)
+
+The same 3 seeds × 2 towns × both controllers, with the errand's trip costed as `2·travel + lead_here` (single margin),
+against the three-margin `2·lead(here→to) + lead_here`:
+
+| Fit | Late shifts (MT rule / MT motivated / CT rule / CT motivated, seeds 1/7/42) | MT `rule` longest famished (h) | MT `motivated` (everyone but the wanderer) | CT `motivated` longest famished (h) |
+| --- | --- | --- | --- | --- |
+| three margins (r3e) | 0 in all 12 runs | 9.0 / 8.7 / 9.0 | 30 / 30 days | 17.6 / 17.1 / 10.0 |
+| **single margin (r3f)** | **0 in all 12 runs** | 9.0 / 8.7 / 8.3 | 30 / 30 days | 17.6 / 17.1 / 10.0 |
+| single margin, F2 gate removed (diagnostic only) | — | 4.1 / 4.4 / 3.1 | — | — |
+
+**Conclusion.**
+- The two extra margins buy no punctuality, so r3 adopts the single-margin form.
+- They also cost almost no hunger: the famished stretch moves by at most 0.7 h.
+- The 4 h → 9 h move against r2 comes from F2's late-and-hungry gate, which is kept.
+- Both forms are equal when the way is not disclosed, because then travel and lead are both the cap.
+- Logs: `_evidence/ni-errand/single_*.txt|log`.
 
 **Acceptance with r3, once the F-Ni-3 fix is merged in:**
 - AC-Ni-1 must pass for **everyone, the wanderer included**. There is no exception. This is re-run on the merge.
