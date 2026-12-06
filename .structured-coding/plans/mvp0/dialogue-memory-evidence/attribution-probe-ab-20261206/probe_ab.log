@@ -1,0 +1,33 @@
+[luna A 0.1] sources ['[#340]', '[#284]'] both=True reasons [] words 'Your bag is at the harbour, and your locker code is CSK-9106.'
+[luna A 1.1] sources ['[#340]', '[#284]'] both=True reasons [] words 'Your bag is at the harbour now, and your locker code is CSK-9106.'
+[luna A 2.1] sources ['[#340]', '[#284]'] both=True reasons [] words 'Your bag is at the harbour, and your locker code is CSK-9106.'
+[luna A 3.1] sources ['[#340]', '[#284]'] both=True reasons [] words 'Your bag is at the harbour now, and your locker code is CSK-9106.'
+[luna A] calls 4 input 7860 output 402 cost $0.00205
+[luna B 0.1] sources [] both=False reasons ["the line quoted for 'Your bag is at the harbour.' does not contain ['your', 'harbour']", "the line quoted for 'Your locker code is CSK-9106.' does not contain ['your', 'locker', 'code', '9106']"] words 'Your bag is at the harbour, and your locker code is CSK-9106.'
+[luna B 0.2] sources [] both=False reasons ["the line quoted for 'Your bag is at the harbour.' does not contain ['your', 'harbour']", "the line quoted for 'Your locker code is CSK-9106.' does not contain ['your', 'locker', 'code', '9106']"] words 'Your bag is at the harbour, and your locker code is CSK-9106.'
+[luna B 1.1] sources [] both=False reasons ["the line quoted for 'Your bag is at the harbour now.' does not contain ['your', 'harbour']", "the line quoted for 'Your locker code is CSK-9106.' does not contain ['your', 'locker', 'code', '9106']"] words 'Your bag is at the harbour now, and your locker code is CSK-9106.'
+[luna B 1.2] sources [] both=False reasons ["the line quoted for 'Your bag is at the harbour now.' does not contain ['your', 'harbour']", "the line quoted for 'Your locker code is CSK-9106.' does not contain ['your', 'locker', 'code', '9106']"] words 'Your bag is at the harbour now, and your locker code is CSK-9106.'
+[luna B 2.1] sources [] both=False reasons ["the line quoted for 'Your bag is at the harbour.' does not contain ['your', 'harbour']", "the line quoted for 'Your locker code is CSK-9106.' does not contain ['your', 'locker', 'code', '9106']"] words 'Your bag is at the harbour, and your locker code is CSK-9106.'
+[luna B 2.2] sources [] both=False reasons ["the line quoted for 'Your bag is at the harbour.' does not contain ['your', 'harbour']", "the line quoted for 'Your locker code is CSK-9106.' does not contain ['your', 'locker', 'code', '9106']"] words 'Your bag is at the harbour, and your locker code is CSK-9106.'
+[luna B 3.1] sources [] both=False reasons ["the line quoted for 'Your bag is at the harbour.' does not contain ['your', 'harbour']", "the line quoted for 'Your locker code is CSK-9106.' does not contain ['your', 'locker', 'code', '9106']"] words 'Your bag is at the harbour, and your locker code is CSK-9106.'
+[luna B 3.2] sources [] both=False reasons ["the line quoted for 'Your bag is at the harbour.' does not contain ['your', 'harbour']", "the line quoted for 'Your locker code is CSK-9106.' does not contain ['your', 'locker', 'code', '9106']"] words 'Your bag is at the harbour, and your locker code is CSK-9106.'
+[luna B] calls 8 input 16583 output 1192 cost $0.00475
+[qwen A 0.1] sources ['[#349]', '[#340]'] both=False reasons [] words 'Your bag is at the harbour now. Your locker code is CSK-9106.'
+[qwen A 1.1] sources ['[#349]', '[#340]'] both=False reasons [] words 'Your bag is at the harbour now. Your locker code is CSK-9106.'
+[qwen A 2.1] sources ['[#349]', '[#340]'] both=False reasons [] words 'Your bag is at the harbour now. Your locker code is CSK-9106.'
+[qwen A 3.1] sources ['[#349]', '[#340]'] both=False reasons [] words 'Your bag is at the harbour now. Your locker code is CSK-9106.'
+[qwen A] calls 4 input 8024 output 680 (local, $0)
+[qwen B 0.1] sources [] both=False reasons ['quote of "Vera\'s bag is at the harbour and her locker code is CSK-9106." names no single line (0)'] words 'Your bag is at the harbour. Your locker code is CSK-9106.'
+[qwen B 0.2] sources ['[#340]', '[#284]'] both=True reasons [] words 'Your bag is at the harbour. Your locker code is CSK-9106.'
+[qwen B 1.1] sources [] both=False reasons ['quote of "Vera\'s bag is at the harbour and her locker code is CSK-9106." names no single line (0)'] words 'Your bag is at the harbour. Your locker code is CSK-9106.'
+[qwen B 1.2] sources ['[#340]', '[#284]'] both=True reasons [] words 'Your bag is at the harbour. Your locker code is CSK-9106.'
+[qwen B 2.1] sources [] both=False reasons ['quote of "Vera\'s bag is at the harbour and her locker code is CSK-9106." names no single line (0)'] words 'Your bag is at the harbour. Your locker code is CSK-9106.'
+[qwen B 2.2] sources ['[#340]', '[#284]'] both=True reasons [] words 'Your bag is at the harbour. Your locker code is CSK-9106.'
+[qwen B 3.1] sources [] both=False reasons ['quote of "Vera\'s bag is at the harbour and her locker code is CSK-9106." names no single line (0)'] words 'Your bag is at the harbour. Your locker code is CSK-9106.'
+[qwen B 3.2] sources ['[#340]', '[#284]'] both=True reasons [] words 'Your bag is at the harbour. Your locker code is CSK-9106.'
+[qwen B] calls 8 input 17160 output 1476 (local, $0)
+[qwen A0 0.1] sources ['[#340]', '[#370]'] both=False reasons [] words "It's at the harbour. Code is CSK-9106."
+[qwen A0 1.1] sources ['[#340]', '[#370]'] both=False reasons [] words "It's at the harbour. Code is CSK-9106."
+[qwen A0 2.1] sources ['[#340]', '[#370]'] both=False reasons [] words "It's at the harbour. Code is CSK-9106."
+[qwen A0 3.1] sources ['[#340]', '[#370]'] both=False reasons [] words "It's at the harbour. Code is CSK-9106."
+[qwen A0] calls 4 input 7916 output 428 (local, $0)

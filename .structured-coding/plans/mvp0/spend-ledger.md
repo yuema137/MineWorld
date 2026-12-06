@@ -33,11 +33,13 @@ design's ledger (linked per row).
 | 2026-12-06 | #565 dialogue gate on luna (operator ruling 2026-12-06: acceptance on both models; task allowance US$3) | OpenAI · `gpt-5.6-luna` | 7 (warm-up 1 + 5 answered + 1 preempted in flight) | 0.0031 (upper bound) | 2.0631 | `pr-playable-dialogue-memory.md` §11.28 on `mvp0/pr-dialogue-b-followup`; cassettes in `dialogue-memory-evidence/live-gate-20261206-luna/` |
 | 2026-12-06 | #565 follow-up: attribution-rule check on luna (turn-7 replay ×4, allowance US$0.01) | OpenAI · `gpt-5.6-luna` | 4 | 0.0019 | 2.0650 | `pr-playable-dialogue-memory.md` §11.29; answers in `dialogue-memory-evidence/attribution-probe-20261206/` |
 
-**Running total: US$2.0650 of US$100.00** (last updated 2026-12-06 by the dialogue PR-B follow-up lane).
+| 2026-12-06 | #565 follow-up: attribution probes A (wording 2) and B (fact + quote schema), turn-7 replay (allowance US$0.05) | OpenAI · `gpt-5.6-luna` | 12 (A 4, B 8 incl. 4 re-asks) | 0.0068 | 2.0718 | `pr-playable-dialogue-memory.md` §11.30; answers in `dialogue-memory-evidence/attribution-probe-ab-20261206/` |
 
-**Luna running total (operator's luna pre-approval, US$20.00, 2026-12-06): US$0.5250** — the 2026-11-29 trial
+**Running total: US$2.0718 of US$100.00** (last updated 2026-12-06 by the dialogue PR-B follow-up lane).
+
+**Luna running total (operator's luna pre-approval, US$20.00, 2026-12-06): US$0.5318** — the 2026-11-29 trial
 US$0.52 + the 2026-12-06 #565 gate US$0.0031 + the attribution-rule check US$0.0019 (7 756 input + 307 output
-tokens, measured).
+tokens, measured) + the A/B probes US$0.0068 (A: 7 860 + 402; B: 16 583 + 1 192 tokens, measured).
 
 Cost of the 2026-12-06 row, from the cassettes' recorded usage at the prices the trial recorded
 (`https://developers.openai.com/api/docs/pricing`, read 2026-11-29: US$0.20 per 1M input tokens, US$1.20 per 1M

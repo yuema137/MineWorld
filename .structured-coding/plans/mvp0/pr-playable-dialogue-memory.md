@@ -2261,3 +2261,67 @@ Options for the coordinator:
 2. Ask for one recall per fact in the answer's schema. That is a contract change: a `recalls` item per stated fact.
 3. Fall back to Qwen-only certification for #565 as it stands, with luna recorded as failing (e) on attribution
    alone: (a)–(d) and (f) pass, and the facts are correct.
+
+### 11.30 Attribution: wording (A) against structure (B), cheap probes only (coordinator, 2026-12-06)
+
+**Instruction.** Option 3 is out: the operator requires both models to pass. Decide by evidence, with cheap probes only
+and no full gates. Luna at most US$0.05; Qwen is free. Probe turn 7 four times per model and variant. Prototype B's
+schema and check in a probe script only; do not wire it in.
+
+**Setup.** All probes rebuild the **luna gate's turn-7 request** from its logged decision input (the same memory for
+both models), with the branch's prompt (the §11.29 clarified rule).
+- **A0:** the clarified rule alone, as the baseline.
+- **A:** A0 plus *"A line that says 'same code' or 'as before' does not state the code; quote the line that gives
+  it."*
+- **B:** `recalls` items `{"fact", "quote"}`, one per stated fact. The check resolves the quote to one shown citable
+  line (directly, or traced through a line of mine) and requires every digit-bearing token of the fact verbatim in
+  that line. A failure is re-asked once with the reason.
+- Script, answers and logs: `dialogue-memory-evidence/attribution-probe-ab-20261206/`.
+- **Caveat:** the request carries the seat's fixed sampling seed, so four repeats are near-identical: about one
+  independent sample per cell, not four.
+- **Checker defect, recorded.** The first run's B checker also demanded every word of four letters or more, and so
+  rejected luna's correct first answers on a pronoun ("your" against "my"). `recheck_b.py` re-scored the recorded
+  answers offline with the rule as specified (digits only), with no new calls. The numbers below are the re-scored
+  ones. luna's second B attempts were answers to that checker's spurious feedback.
+
+**Results (turn 7, both sources #284 and #340 required):**
+
+| Model | A0 (clarified rule only) | A (wording 2) | B, first try | B, after one re-ask |
+| --- | --- | --- | --- | --- |
+| luna | 0/4 (§11.29) | **4/4** (#284 + #340) | **4/4**: place → #340, code → #284 | (n/a, first try passed) |
+| Qwen 9B pin | 0/4 (cites #340 and the trigger #370) | 0/4 (cites the weather line #349, #340, and an own reply traced to #340) | 0/4: one combined fact whose quote spans three lines, so it resolves to none | **4/4**: place → #340, code → #284 |
+
+luna's (spurious) second B attempts quoted Alice's own turn-3 reply for the code. The trace resolved it to #340, and
+the value check refused it ("9106 not in #340"). **The check catches exactly the mention-versus-statement case.**
+
+Spend: luna A US$0.00205, B US$0.00475, total **US$0.0068**. The luna running total is US$0.5318.
+
+**Reading.**
+- *A* fixes luna but not Qwen on this memory. It is not a regression for Qwen, whose A0 baseline also fails here
+  (Qwen passed gate 9 on its own run's memory). Wording remains model-specific.
+- *B* makes the attribution check mechanical and independent of the model. luna passes on the first try; Qwen passes
+  after one re-ask, which a model-independent rule can rely on, since the reason names the failure.
+
+**Recommendation: B**, with one consequence the operator must rule on: Qwen needs the re-ask, and §6 fixes
+`max_calls = 1`.
+
+**What B changes:**
+- *Cognition answer schema:*
+  - `RECALL_SCHEMA` becomes `{"fact": string, "quote": string}`, both required.
+  - `validate` adds the value check: every digit-bearing token of `fact` must appear verbatim in the resolved, or
+    traced, source line. On failure, a new content reason (`unsupported_fact`), re-asked under the content retry
+    layer, or the fact is dropped when no call is left.
+  - `Quoted` records `fact` and a `value_missing` outcome.
+- *Prompt and goldens:* the recall rule and the example change. That touches `social_choice.schema.json`,
+  `fill_choice.schema.json`, `prompt_request.json` and `prompt_request_attributes.json`.
+- *Cassette format:* none. Cassettes store request and answer verbatim. But the committed scripted recordings
+  (Milestone D, price clerk) and their decision logs are re-recorded with the scripted stubs answering `fact` +
+  `quote`, with no model.
+- *Gate:* `max_calls` 1 → 2 for content re-asks only, inside the unchanged `CALL_CAP` 8 and ledger 7 per hour.
+  - Budget: gate 9 used 8 calls including 2 in-flight preemptions. With re-asks the cap can bind, and the loud budget
+    rule then fails the gate rather than hiding it.
+  - The alternative, dropping unsupported facts without a re-ask, leaves Qwen's turn 7 with no recalls, so (e) would
+    fail.
+- *Rubric:* unchanged. (e) stays "both source lines are shown and cited by valid recalls". B only makes "valid"
+  stricter: a recall must actually contain the value it supports.
+- *#565:* unchanged. B lands on the follow-up branch with its own gates on both models.
