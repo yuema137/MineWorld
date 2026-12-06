@@ -230,30 +230,34 @@ fn route_among(
     let boxes = obstacles(&room, objects, avoid, GROWN);
     let floor = grow(room.floor, -GROWN);
     let height = to.z();
-    let Some(goal) = goal(&room, floor, &boxes, point(to)) else {
+    let Some(path) = plan(&room, floor, &boxes, point(from), point(to)) else {
         return RouteAnswer::Unreachable;
     };
-    // A start that is not free first steps out of the margin (`begin`); a start with no free point
-    // that near is held where it is, and N-D7's core rule lets it leave the box holding it.
-    let start = point(from);
-    let snapped = begin(&room, floor, &boxes, start).filter(|p| *p != start);
-    let graph = Graph::new(snapped.unwrap_or(start), goal, floor, boxes);
-    let Some(mut path) = graph.search() else {
-        return RouteAnswer::Unreachable;
-    };
-    if let Some(first) = snapped
-        && path.first() != Some(&first)
-    {
-        path.insert(0, first);
-    }
-    if path.len() > WAYPOINTS_MAX {
-        return RouteAnswer::Unreachable;
-    }
     let waypoints = path
         .into_iter()
         .map(|p| LocalPosition::new(Millimetres::new(p.x), Millimetres::new(p.y), height))
         .collect();
     Waypoints::new(waypoints).map_or(RouteAnswer::Unreachable, RouteAnswer::Waypoints)
+}
+
+/// The planner itself, on obstacles already grown: the points of the route from `start` to `to`
+/// after `start` — the start snap's step first when there is one — or [`None`] when the goal has no
+/// free point, the search finds no way, or the way has more than [`WAYPOINTS_MAX`] points. The one
+/// computation behind both the wayfinder's answer and [`Starts`], so that "a route can be planned
+/// from here" means the same thing to both.
+fn plan(room: &Room, floor: Area, boxes: &[Area], start: Point, to: Point) -> Option<Vec<Point>> {
+    let goal = goal(room, floor, boxes, to)?;
+    // A start that is not free first steps out of the margin (`begin`); a start with no free point
+    // that near is held where it is, and N-D7's core rule lets it leave the box holding it.
+    let snapped = begin(room, floor, boxes, start).filter(|p| *p != start);
+    let graph = Graph::new(snapped.unwrap_or(start), goal, floor, boxes.to_vec());
+    let mut path = graph.search()?;
+    if let Some(first) = snapped
+        && path.first() != Some(&first)
+    {
+        path.insert(0, first);
+    }
+    (path.len() <= WAYPOINTS_MAX).then_some(path)
 }
 
 /// Where a route from `start` begins (SD-N5; step-11 §21.15 M-3): `start` itself when it is free;
@@ -269,19 +273,43 @@ fn begin(room: &Room, floor: Area, boxes: &[Area], start: Point) -> Option<Point
     nearest_free_within(room, start, i64::from(GROWN), &|p| free(floor, boxes, p))
 }
 
-/// The points a route of this planner can start from, in one place as its solids and loose objects
-/// stand: those where [`begin`] finds a free point. A person moved by someone else — nudged (step-11
-/// SD-B7) or giving way (`ARC-330` R2) — is only ever moved to such a point, so that a nudge never
-/// leaves a body where no route can start (Q-S34d1-3: Market Town's Erin, given way into the 541 mm
-/// slot between a terrace table and a clay pot, had every walk refused `no-route` for 30 days).
+/// Where a person moved by somebody else may land, in one place as its solids and loose objects
+/// stand. A person nudged (step-11 SD-B7), giving way (`ARC-330` R2) or shoved is only ever moved to a
+/// point from which they can set off again (Q-S34d1-3, F-Ni-3):
 ///
-/// Deliberately stricter than the planner: a start with no free point within GROWN is held by N-D7's
-/// core rule, which only sometimes finds an edge out (step-11 §21.15 M-3); such a point is not offered.
-/// Other people are not obstacles here: they move, and a re-plan plans round them.
+/// ```text
+/// start   the point is free, or its nearest free point lies within GROWN (the start snap, `begin`)
+/// back    the planner — the wayfinder's own `plan`, not a copy — finds a route from there to the point
+///         the person was moved from
+/// ```
+///
+/// `start` alone was the rule until F-Ni-3: Market Town's wanderer, given way through the 541 mm slot
+/// between a terrace table and a bollard, landed in a pocket of the street that the planner's grown
+/// obstacles seal off (a body fits through the slot; the planner's margin does not). Every point of the
+/// pocket had a free point within GROWN, and no route led out of it, so every walk from there was
+/// refused `no-route` for the rest of the run.
+///
+/// What the rule guarantees is exactly `back`: the moved person's next walk can at least lead back to
+/// where they stood. The stronger property — the move cuts them off from nowhere `was` reaches — follows
+/// from it only approximately (a route `at → was` joined to one `was → x` is a path in the planner's
+/// graph, but the joined path may exceed [`WAYPOINTS_MAX`], and `x`'s goal snap is not `was`'s start
+/// snap), so it is a tested property (`route/landing_tests.rs`, every shipped shaped place), not a
+/// guarantee. Checking reference points here as well was rejected: a full search across a large place
+/// per candidate landing, in the stride's hot path, for a gap the test has not found.
+///
+/// The direction is the next walk's: the plan starts at `at`, as the moved person's own next route
+/// will, so `lands` asks the wayfinder the very question it will be asked. Under the `start` clause
+/// the reverse plan (`was → at`) gives the same answer except when `was` itself has no free point
+/// within GROWN; for a sealed pocket both directions fail, so the tests do not tell them apart.
+///
+/// Deliberately stricter than the planner in one respect: a start with no free point within GROWN is
+/// held by N-D7's core rule, which only sometimes finds an edge out (step-11 §21.15 M-3); such a point
+/// is not offered. Other people are not obstacles here: they move, and a re-plan plans round them.
 ///
 /// Lazy: the grown obstacles are built the first time a point is asked about, so a stride that moves
-/// nobody pays nothing; each question is then a box test, and only a point inside the margin searches
-/// the lattice, no farther than GROWN.
+/// nobody pays nothing. A landing in the open sees the point it came from (a step of at most
+/// [`GIVE_WAY_MAX`](crate::GIVE_WAY_MAX), swept clear of every solid), so the search ends on its fast
+/// path; only a landing in a sealed pocket searches, and then only the pocket's own corners.
 pub(crate) struct Starts<'a> {
     room: &'a Room,
     objects: &'a [Placed],
@@ -289,7 +317,7 @@ pub(crate) struct Starts<'a> {
 }
 
 impl<'a> Starts<'a> {
-    /// The start rule for `room` holding `objects`, as the wayfinder plans in it.
+    /// The landing rule for `room` holding `objects`, as the wayfinder plans in it.
     pub(crate) const fn new(room: &'a Room, objects: &'a [Placed]) -> Self {
         Self {
             room,
@@ -298,8 +326,9 @@ impl<'a> Starts<'a> {
         }
     }
 
-    /// Whether a route can start from `p`.
-    pub(crate) fn from(&self, p: Point) -> bool {
+    /// Whether a person who stood at `was` may be moved to `at` by somebody else: a route can start
+    /// at `at`, and the wayfinder can plan one from there back to `was`.
+    pub(crate) fn lands(&self, was: Point, at: Point) -> bool {
         let (floor, boxes) = self.plan.get_or_init(|| {
             let objects: Vec<(BodyShape, LocalPosition)> =
                 self.objects.iter().map(as_planned).collect();
@@ -310,7 +339,8 @@ impl<'a> Starts<'a> {
         });
         floor.min.x <= floor.max.x
             && floor.min.y <= floor.max.y
-            && begin(self.room, *floor, boxes, p).is_some()
+            && begin(self.room, *floor, boxes, at).is_some()
+            && plan(self.room, *floor, boxes, at, was).is_some()
     }
 }
 
@@ -479,6 +509,9 @@ impl Graph {
         Some(path.into_iter().skip(1).map(|i| self.nodes[i]).collect())
     }
 }
+
+#[cfg(test)]
+mod landing_tests;
 
 #[cfg(test)]
 mod tests {

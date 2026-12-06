@@ -212,8 +212,10 @@ LAYERS.update({
     # The memory scale gates (pr-s28g §5.5): 12 people and the tiled 100-person café, each for 300 days, through
     # the release binary (the gates set MINEWORLD_BIN to it) and the shipped memory code. `-m scale` replaces the
     # member's `addopts` expression; the timings land in artifacts/nightly/timings-memory-scale.json. One layer
-    # per gate, each its own nightly job (ARC-83 note of 2026-11-30): together, the 100-person gate outran the
-    # job after the 12-person gate failed, and pytest never printed why.
+    # per gate, each its own job (ARC-83 notes of 2026-11-30): together, the 100-person gate outran the job
+    # after the 12-person gate failed, and pytest never printed why. `memory-scale-12` runs nightly;
+    # `memory-scale-100` runs weekly and before every release (.github/workflows/weekly.yml, operator ruling
+    # 2026-11-30).
     "memory-scale-12": [
         # Every `scale` test is named by exactly one of these layers: a new one is never skipped unseen.
         ["python3", "scripts/check_scale_named.py"],
@@ -248,6 +250,14 @@ LAYERS.update({
     "clients": [
         ["cargo", "build", "-p", "mineworld-cli"],
         ["python3", "scripts/ci_godot.py", "tests"],
+        ["python3", "scripts/ci_godot.py", "coverage"],
+        ["python3", "scripts/check_scratch.py", "left", "--target-dir", "target"],
+    ],
+    # A pull request's `impact-godot` shards (ci.yml): `clients` without the targets an impact run gives
+    # their own job (ci_godot.py IMPACT_OWN_JOB: `client_far_field`, in `farfield`), as a full run does (#668).
+    "clients-impact": [
+        ["cargo", "build", "-p", "mineworld-cli"],
+        ["python3", "scripts/ci_godot.py", "tests", "--impact"],
         ["python3", "scripts/ci_godot.py", "coverage"],
         ["python3", "scripts/check_scratch.py", "left", "--target-dir", "target"],
     ],
@@ -662,7 +672,7 @@ def result(layer: str, line: str) -> None:
 # `removability-3d` and `removability-lm` pass the shard to ci_removability.py, which runs `core`'s partition of
 # the workspace's tests in its copy (#610). `python` shards its area commands and lm-controller's test files by
 # ci_python_shard.py's weights (#611: one Windows job outran 75 minutes).
-SHARDABLE = {"core", "core-repeat", "clients", "removability-3d", "removability-lm", "python"}
+SHARDABLE = {"core", "core-repeat", "clients", "clients-impact", "removability-3d", "removability-lm", "python"}
 GODOT_TESTS_COMMAND = ["python3", "scripts/ci_godot.py", "tests"]
 
 
@@ -695,8 +705,8 @@ def commands_of(layer: str, shard: str | None, archive: Path | None = None, sele
         return LAYERS[layer]
     if layer == "python":
         return python_shard_commands(shard)
-    if layer == "clients":
-        return [[*command, "--shard", shard] if command == GODOT_TESTS_COMMAND else command
+    if layer in ("clients", "clients-impact"):
+        return [[*command, "--shard", shard] if command[:3] == GODOT_TESTS_COMMAND else command
                 for command in LAYERS[layer]]
     if layer in ("removability-3d", "removability-lm"):
         return [[*command, "--shard", shard] for command in LAYERS[layer]]

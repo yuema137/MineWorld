@@ -406,3 +406,41 @@ fn a_person_who_gives_way_can_still_set_off() {
         walk.result
     );
 }
+
+/// F-Ni-3 (S35 N-i, Market Town, every seed): on the street, a walker coming out of the bakery's door
+/// (0, 2 800) heads south-west past the wanderer, idle at (180, 2 323) in its corridor. The nearest
+/// point to step aside to, off the threshold, lay at (1 350, 2 300): through the 541 mm slot between a
+/// terrace table and a bollard, which a body fits (500 mm) and the planner's grown obstacles do not,
+/// inside a pocket of the street they seal. Every point of the pocket has a free point within the start
+/// snap, so it passed the start rule; no route leads out of it, so every later walk was refused
+/// `no-route` for the rest of the run. Now the wanderer steps aside somewhere a route leads back from,
+/// and his own walk to the bakery arrives.
+#[test]
+fn a_person_who_gives_way_on_market_towns_street_is_not_sealed_in() {
+    let mut yard = Yard::new(&Plan {
+        places: vec![("street", Some(market_town_street())), ("bakery", None)],
+        people: vec![
+            ("walker", "street", Some((0, 2_800))),
+            ("wanderer", "street", Some((180, 2_323))),
+        ],
+        passages: vec![(("street", (0, 2_800)), ("bakery", (1_610, 400)))],
+        ..Plan::default()
+    });
+    let south_west = yard.at("street", (-131, 1_467));
+    walk_to(&mut yard, "walker", south_west);
+    let (ended, _) = step_all(&mut yard, &["walker"], "street", 10);
+    let wanderer = yard
+        .point("wanderer")
+        .expect("the wanderer stands on the street");
+    println!("walker: {ended:?}; wanderer now at {wanderer:?}");
+    assert_ne!(wanderer, (180, 2_323), "the wanderer gave way");
+    assert_ne!(wanderer, (1_350, 2_300), "not into the sealed pocket");
+    let bakery = Location::in_place(yard.places["bakery"]);
+    walk_to(&mut yard, "wanderer", bakery);
+    let (ended, _) = step_all(&mut yard, &["wanderer"], "street", 20);
+    assert_eq!(
+        ended[0].map(|(_, outcome)| outcome),
+        Some(Ended::Arrived),
+        "the wanderer, moved aside to {wanderer:?}, can still walk to the bakery"
+    );
+}

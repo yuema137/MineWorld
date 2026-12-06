@@ -102,6 +102,10 @@ GODOT_PREFIXES = (
     "clients/2d/", "clients/3d-spike/", "clients/shared/", "clients/protocol/", "clients/runtime/",
     "presentation/", "tools/presentation/", "tools/far-field/",
 )
+# The Godot clients and what they load at run time: a change here reaches the far-field check whether or not a
+# Rust file names the path (#674: `farfield` runs on an impact run when its selection reaches client_far_field).
+FARFIELD_CLIENT_PREFIXES = ("clients/2d/", "clients/3d-spike/", "clients/shared/", "clients/protocol/",
+                            "clients/runtime/", "tools/far-field/")
 GODOT_FILES = frozenset({"mineworld-2d", "mineworld-3d", "mineworld-slice"})
 
 # IC-7 and ARC-347 (ci_removability.py): what deleting the LM controller or the 3D client touches, by path,
@@ -210,6 +214,7 @@ class Selection:
     changed_tests: set[str] = field(default_factory=set)  # targets a changed test file selected (rule 1, I-1)
     python: set[str] = field(default_factory=set)
     godot: bool = False
+    farfield: bool = False  # a Godot target an impact run gives its own job (ci_godot.IMPACT_OWN_JOB)
     removability: bool = False
     platforms: bool = False
     reasons: list[str] = field(default_factory=list)
@@ -264,6 +269,15 @@ def git_readers(prefix: str, root: Path = ROOT) -> list[str]:
     return [line for line in result.stdout.splitlines() if line]
 
 
+GUIDE_TEST_TARGET = "guide"
+"""The test target that checks the guide's links into the specifications (`tools/cli/tests/guide.rs`)."""
+
+
+def is_guide_linked_spec(path: str) -> bool:
+    """A specification under docs/ that is code only because a guide page links into it (`data_prefix`)."""
+    return path.startswith("docs/") and not path.startswith(("docs/guide/", "docs/reference/"))
+
+
 def data_prefix(path: str) -> str:
     """The directory a reader names: the first two segments of a deeper path, else the path itself. A
     specification under docs/ that is code (ci_changes.is_docs) is so because a guide page links into it:
@@ -293,6 +307,46 @@ def module_users(package: Package, inner: str, readers: Readers) -> list[str]:
     return sorted(users) or sorted(package.tests)
 
 
+def data_users(package: Package, inner: str, readers: Readers) -> list[str]:
+    """The test targets of `package` that read the test data file `inner` (`tests/...`, not a `.rs` file): the union
+    of the targets whose Rust files name its path under `tests/`, name its directory, or (inside that directory, as
+    `include_str!("arrivals.yaml")` does) its bare file name, and, when it sits in a test module's directory
+    (`tests/m/...`), every target that declares `mod m;`. Never the first hit alone: #674 review, where
+    `tests/acceptance/tests/newcomers/arrivals.yaml` is read by `newcomers/mod.rs`, which four targets declare, and
+    by name by `newcomers_refusals.rs`. #664: `tests/fixtures/posture_life/SOURCE.md` is named by `posture_life.rs`
+    through `"/tests/fixtures/posture_life"`. Empty when nothing reads it: the caller then fails closed. A data file
+    is never a shared test module in its own right, which would select every target.
+
+    Only Rust readers in this package are seen. A reader in another package, a Python test or a Godot script is
+    invisible here, as it was before: such a file falls under the rule that fails closed when nothing is found."""
+    relative = inner[len("tests/"):]
+    directory = relative.rsplit("/", 1)[0] if "/" in relative else ""
+    tests_dir = package.directory + "/tests/"
+    users: set[str] = set()
+
+    def add(reader: str) -> None:
+        if reader.startswith(tests_dir):
+            within = reader[len(package.directory) + 1:]
+            target = target_of(package, within)
+            users.update({target} if target is not None else module_users(package, within, readers))
+
+    for reader in readers(relative):
+        add(reader)
+    if directory:
+        for reader in readers(directory):
+            add(reader)
+        for reader in readers(relative.rsplit("/", 1)[1]):
+            if reader.startswith(tests_dir + directory + "/"):
+                add(reader)
+        if "/" not in directory and target_of(package, inner) is None:
+            declared = [r for r in readers(f"mod {directory};") if r.startswith(tests_dir)]
+            for reader in declared:
+                target = target_of(package, reader[len(package.directory) + 1:])
+                if target is not None:
+                    users.add(target)
+    return sorted(users)
+
+
 def select_in_package(selection: Selection, workspace: Workspace, package: Package, path: str,
                       readers: Readers) -> None:
     inner = path[len(package.directory) + 1:]
@@ -303,6 +357,14 @@ def select_in_package(selection: Selection, workspace: Workspace, package: Packa
             selection.changed_tests.add(target)
             selection.reasons.append(f"{path}: test target {package.name}::{target}")
             return
+        if not inner.endswith(".rs"):
+            users = data_users(package, inner, readers)
+            if users:
+                for target in users:
+                    selection.add_test(target, package.name)
+                selection.reasons.append(f"{path}: test data of {len(users)} test target(s) of {package.name} "
+                                         f"that name it or its directory")
+                return
         users = module_users(package, inner, readers)
         for target in users:
             selection.add_test(target, package.name)
@@ -336,6 +398,12 @@ def select_readers(selection: Selection, workspace: Workspace, path: str, reader
             tests += [(name, package.name) for name in module_users(package, inner, readers)]
         else:
             sources.add(package.name)
+    if is_guide_linked_spec(path):
+        # A specification a guide page links into is read by the guide's own test alone, which checks the links
+        # (ci_changes.guide_link_targets, F-25d-2). Other Rust files that name docs/guide (the far-field checks,
+        # for example) do not read the specification: #684, a docs-only change, ran the Godot tests through them.
+        tests = [(target, name) for target, name in tests if target == GUIDE_TEST_TARGET]
+        sources = set()
     for target, package_name in tests:
         selection.add_test(target, package_name)
     selection.packages |= sources
@@ -381,7 +449,10 @@ def cover_selected(selection: Selection, workspace: Workspace) -> None:
     coverage = ignored_coverage()
     for target in sorted(selection.tests):
         where = coverage.get(target)
-        if where == "godot":
+        if where == "godot" and target in ci_godot.IMPACT_OWN_JOB:
+            selection.farfield = True
+            selection.reasons.append(f"{target}: its ignored tests run in {ci_godot.IMPACT_OWN_JOB[target]}")
+        elif where == "godot":
             selection.godot = True
             selection.reasons.append(f"{target}: its ignored tests run in impact-godot")
         elif where == "nightly" and target in selection.changed_tests:
@@ -394,6 +465,7 @@ def cover_selected(selection: Selection, workspace: Workspace) -> None:
     binary = next((p.name for p in workspace.packages.values() if p.directory == BINARY_PACKAGE_DIR), None)
     if binary is not None and binary in selection.packages:
         selection.godot = True
+        selection.farfield = True
         selection.python.update(BINARY_AREAS)
         selection.reasons.append(f"{binary} is selected: the Godot client tests and the Python areas that "
                                  "drive the binary run too")
@@ -420,6 +492,7 @@ def flag_data(selection: Selection, path: str) -> bool:
     root = content_root(path)
     if root is not None:
         selection.godot = True
+        selection.farfield = True
         selection.python.update(BINARY_AREAS)
         if root == "presentation":
             selection.python.add(ci_layer.PIPELINE)
@@ -430,6 +503,11 @@ def flag_data(selection: Selection, path: str) -> bool:
         selection.godot = True
         selection.reasons.append(f"{path}: the Godot client tests")
         claimed = True
+    if path.startswith(FARFIELD_CLIENT_PREFIXES):
+        # Both clients load these at run time, and no Rust file names them, so readers cannot link them to
+        # client_far_field: a change here may break the far-field renders (#674 review C).
+        selection.farfield = True
+        selection.reasons.append(f"{path}: a Godot client the far-field check runs: farfield")
     if path.startswith(REMOVABILITY_PREFIXES) or path in PYTHON_ROOT_FILES:
         selection.removability = True
     return claimed

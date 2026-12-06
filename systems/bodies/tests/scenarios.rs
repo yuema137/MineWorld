@@ -1077,3 +1077,41 @@ fn a_walk_to_a_person_behind_a_counter_ends_on_the_walkers_side() {
         "the direct approach: {end:?}"
     );
 }
+
+/// F-Ni-3, entry E3: a crossing onto a point inside a bar, beside a 541 mm slot between the bar and a
+/// post — a body fits the slot, the route planner's margin does not. The nearest free lattice point,
+/// (750, 2 200), lies in the slot, where no route can start (no planner point within the start snap);
+/// E3 used to put the arrival there, reachable on foot and stranded for every walk. Now it takes the
+/// nearest free point from which the wayfinder plans a route back to the crossing point, at the slot's
+/// open mouth, and the walker's next walk is accepted.
+#[test]
+fn a_crossing_beside_a_slot_is_not_placed_where_no_route_starts() {
+    let yard_shape = shape(
+        (0, 0, 6_000, 4_000),
+        &[
+            ((1_000, 2_000, 6_000, 2_400), 850),
+            ((0, 2_000, 459, 2_400), 850),
+        ],
+    );
+    let mut yard = Yard::new(&Plan {
+        places: vec![("lane", None), ("hall", Some(yard_shape))],
+        people: vec![("walker", "lane", Some((1_000, 1_000)))],
+        passages: vec![(("lane", (1_000, 1_000)), ("hall", (1_050, 1_500)))],
+        ..Plan::default()
+    });
+    let (outcome, _) = cross(&mut yard, (1_050, 2_200));
+    assert_eq!(outcome.route, Route::Placed);
+    let placed = yard.point("walker").expect("placed in the hall");
+    assert_ne!(placed, (750, 2_200), "not in the slot");
+    let walk = yard.submit(
+        "walker",
+        ActionRecord::new::<WalkTo>(encode(&WalkTo::new(Destination::Place(
+            yard.at("hall", (3_000, 1_000)),
+        )))),
+    );
+    assert!(
+        walk.accepted(),
+        "placed at {placed:?}, the walker can set off: {:?}",
+        walk.result
+    );
+}

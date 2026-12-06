@@ -9,7 +9,9 @@
         dispatch on `main` with force=false decides the same way; force=true, a dispatch elsewhere and a
         scratch push always run; any `gh api` error runs the night, with the error as the reason. Groups
         come from the dispatch input or, on `scratch/<name>[-<group>][-issue]-nightly`, from the branch
-        name; an unknown group is an error (exit 1), never "none".
+        name; an unknown group is an error (exit 1), never "none". A skipped night inherits the verdict of
+        the last real night on the same commit (`inherited` red or green, its date in the reason), so an
+        unmoved main after a red night stays red.
         Environment: EVENT, REF, SHA, REPO, RUN_ID, FORCE, GROUPS, GH_TOKEN.
     python3 scripts/ci_nightly.py verdict --job NAME --outcome STATUS [--layer L ...] [--step NAME=OUTCOME ...]
         One job's verdict, PASS only on positive evidence (I-13c-3), written to
@@ -19,9 +21,15 @@
     python3 scripts/ci_nightly.py report --artifacts DIR
         The night: one row per expected job, `main`'s push run for the commit, flake candidates, baseline
         drift, a benchmark; then the issue (label `nightly` on main, `nightly-scratch` on a scratch
-        `-issue-nightly` branch). Exits 1 iff the night is red.
-        Environment: NEEDS (toJSON(needs)), GATE_RUN, GATE_GROUPS, GATE_REASON, GATE_ISSUE, SHA, REF, REPO,
+        `-issue-nightly` branch). Exits 1 iff the night is red, a skipped night included when it inherits red
+        ("Nightly skipped, last real night red").
+        Environment: NEEDS (toJSON(needs)), GATE_RUN, GATE_GROUPS, GATE_REASON, GATE_ISSUE, GATE_INHERITED, SHA, REF, REPO,
         RUN_ID, SERVER_URL, GH_TOKEN, GITHUB_STEP_SUMMARY.
+    python3 scripts/ci_nightly.py report --artifacts DIR --suite weekly
+        The weekly memory-scale gate (`weekly.yml`, ARC-83 note of 2026-11-30) through the same verdicts,
+        rows and issue code: one row per WEEKLY_JOBS job, then the issue (label `weekly` on main, titled
+        WEEKLY_ISSUE_TITLE; none on a scratch branch). Exits 1 iff the week is red.
+        Environment: NEEDS, SHA, REF, REPO, RUN_ID, SERVER_URL, GH_TOKEN, RELEASE, GITHUB_STEP_SUMMARY.
     python3 scripts/ci_nightly.py --self-test
         The gate's decisions on recorded `gh api` answers (MN-6) and the verdict and report classifications.
 
@@ -63,24 +71,41 @@ JOBS = (
     ("clients-windows", "clients"),
     ("farfield-windows", "clients"), ("speech-linux", "clients"),
     *((job, "repeat") for _, shards, _ in REPEAT_OS for job in shards),
-    # pr-s28g: the memory scale gates, 12 and 100 people for 300 days, one job per gate and OS (ARC-83 note of
-    # 2026-11-30).
-    *((f"memory-scale-{gate}-{os_name}", "memory-scale") for os_name in ("linux", "mac", "windows")
-      for gate in ("12", "100")),
+    # pr-s28g: the 12-person memory scale gate for 300 days, one job per OS (ARC-83 notes of 2026-11-30). The
+    # 100-person gate runs weekly and before every release, in WEEKLY_WORKFLOW (operator ruling 2026-11-30).
+    *((f"memory-scale-12-{os_name}", "memory-scale") for os_name in ("linux", "mac", "windows")),
     # S30-h1: optional packs' nightly checks and the workspace without them (X-S30-19).
     ("optional-linux", "optional"),
 )
+WEEKLY_WORKFLOW = "weekly.yml"
+WEEKLY_JOBS = tuple(f"memory-scale-100-{os_name}" for os_name in ("linux", "mac", "windows"))
+WEEKLY_ISSUE_TITLE = "Weekly memory scale is red on main"
+# The run-name of a weekly run dispatched with `release: true` (weekly.yml); ci_release.py's verify-tag looks
+# for a green run of this name on the tagged commit.
+WEEKLY_RELEASE_RUN_NAME = "Weekly memory scale (release gate)"
 # Reds whose cause is measured and recorded, waiting for a ruling. Each row still counts red (the night is RED
 # while one is); the summary names the explanation first and lists them under "Known reds". Remove an entry
 # when its ruling lands.
-KNOWN_REDS = {
-    "memory-scale-100-linux": (
-        "the 100-person gate does not fit 240 min on Linux: QS28g-2 puts all 100 seats in one home, absorbed by "
-        "one process (~3.3 h at ~3 500 facts/s); awaiting the operator's ruling (ARC-83 note of 2026-11-30)"
-    ),
-}
+# The 100-person gate's entry was removed when the operator ruled it weekly (2026-11-30).
+KNOWN_REDS: dict[str, str] = {}
 TREND_NIGHTS = 14
 ISSUE_TITLE = "Nightly CI is red on main"
+
+
+@dataclass(frozen=True)
+class Suite:
+    """A workflow whose jobs the report judges: its jobs with their groups, the artifact prefix its jobs upload
+    under, and its one issue. The nightly and the weekly share every verdict, row and issue rule."""
+    name: str
+    jobs: tuple[tuple[str, str], ...]
+    prefix: str
+    issue_title: str
+    label: str
+
+
+NIGHTLY = Suite("Nightly", JOBS, "nightly-", ISSUE_TITLE, "nightly")
+WEEKLY = Suite("Weekly memory scale", tuple((job, "memory-scale") for job in WEEKLY_JOBS), "weekly-",
+               WEEKLY_ISSUE_TITLE, "weekly")
 VERDICTS = ("PASS", "FAIL", "INCONCLUSIVE")
 
 
@@ -105,6 +130,7 @@ class Gate:
     reason: str
     issue: str = ""
     last: str = ""
+    inherited: str = ""     # on a skipped night: "red" or "green", the last real night's verdict
 
 
 def groups_of(event: str, ref: str, requested: str) -> tuple[list[str], bool]:
@@ -143,7 +169,17 @@ def decide(event: str, ref: str, sha: str, run_id: str, force: str, requested: s
     last = earlier[0]
     previous = f"run {last.get('id')} on {str(last.get('head_sha'))[:12]}"
     if last.get("head_sha") == sha:
-        return Gate(False, groups, f"skipped: main unmoved since {previous}", label, previous)
+        # The last real night is the oldest of the run of nights on this same commit: the one that ran (a skipped
+        # night inherits its verdict, so the run of nights keeps it). A skipped night never reads green after a red
+        # one (#668's audit: three skipped nights on 61712a3e concluded success after the real night was red).
+        # The real night is the first one on this commit, whatever its conclusion: a cancelled or startup-failed
+        # night is a real night that proved nothing. Green only on `success` (#697 review, item 4).
+        on_commit = [run for run in runs if str(run.get("id")) != run_id and run.get("head_sha") == sha]
+        real = min(on_commit, key=lambda run: int(run.get("id", 0)))
+        verdict = "green" if real.get("conclusion") == "success" else "red"
+        when = str(real.get("created_at", ""))[:10] or "unknown date"
+        return Gate(False, groups, f"skipped: main unmoved since {previous}; last real night {when} "
+                    f"(run {real.get('id')}) {verdict}", label, previous, verdict)
     return Gate(True, groups, f"run: main moved since {previous} to {sha[:12]}", label, previous)
 
 
@@ -170,6 +206,7 @@ def gate(output: str) -> int:
         out.write(f"reason={decided.reason}\n")
         out.write(f"issue={decided.issue}\n")
         out.write(f"last={decided.last}\n")
+        out.write(f"inherited={decided.inherited}\n")
     return 0
 
 
@@ -253,14 +290,14 @@ class Row:
     wall: str = ""
 
 
-def artifact_dir(artifacts: Path, name: str) -> Path:
+def artifact_dir(artifacts: Path, name: str, prefix: str = "nightly-") -> Path:
     """Where the report job's download put artifact `name`. `download-artifact` with a pattern extracts each
     match into `<path>/<name>/`, except when exactly one artifact matches: then it extracts that one straight
     into `<path>/` (a single-group scratch night, run 46444219556). The flat layout is taken as `name`'s only when
     its own verdict file (`verdict-<job>.txt`, which every nightly job uploads) lies there, so another job's
     files are never read as this one's."""
     folder = artifacts / name
-    job = name.removeprefix("nightly-")
+    job = name.removeprefix(prefix)
     if not folder.is_dir() and (artifacts / f"verdict-{job}.txt").is_file():
         return artifacts
     return folder
@@ -294,18 +331,20 @@ def known_red(row: Row) -> Row:
     return row
 
 
-def classify_jobs(needs: dict[str, dict[str, object]], groups: list[str], artifacts: Path) -> list[Row]:
-    return [known_red(row) for row in _classify_jobs(needs, groups, artifacts)]
+def classify_jobs(needs: dict[str, dict[str, object]], groups: list[str], artifacts: Path,
+                  suite: Suite = NIGHTLY) -> list[Row]:
+    return [known_red(row) for row in _classify_jobs(needs, groups, artifacts, suite)]
 
 
-def _classify_jobs(needs: dict[str, dict[str, object]], groups: list[str], artifacts: Path) -> list[Row]:
+def _classify_jobs(needs: dict[str, dict[str, object]], groups: list[str], artifacts: Path,
+                   suite: Suite) -> list[Row]:
     rows = []
-    for job, group in JOBS:
+    for job, group in suite.jobs:
         if group not in groups:
             rows.append(Row(job, group, "skipped", ["not in tonight's groups"]))
             continue
         result = str(needs.get(job, {}).get("result", "absent from needs"))
-        found = read_verdict(artifact_dir(artifacts, f"nightly-{job}") / f"verdict-{job}.txt")
+        found = read_verdict(artifact_dir(artifacts, f"{suite.prefix}{job}", suite.prefix) / f"verdict-{job}.txt")
         if found is None:
             rows.append(Row(job, group, "INCONCLUSIVE", [f"no verdict artifact (job result: {result})"]))
         elif result == "cancelled":
@@ -492,12 +531,11 @@ def drift_section(repo: str, ref: str, sha: str, run_id: str, artifacts: Path) -
                     "```text", *located.stdout.splitlines()[:60], "```"]
 
 
-def render_report(rows: list[Row], env: dict[str, str], main_line: str, flakes: list[str], drift: list[str],
-                  bench: list[str], trend: list[str], is_red: bool) -> str:
+def render_rows(suite: Suite, rows: list[Row], env: dict[str, str], is_red: bool, run_line: str) -> list[str]:
+    """The heading, the run line and one table row per job; the known reds after it. Every suite's report."""
     run_url = f"{env.get('SERVER_URL', '')}/{env.get('REPO', '')}/actions/runs/{env.get('RUN_ID', '')}"
-    out = [f"## Nightly {'RED' if is_red else 'green'} on {env.get('SHA', '')[:12]} ({env.get('REF', '')})", "",
-           f"Run: {run_url}. Gate: {env.get('GATE_REASON', '')}.", "",
-           "| job | verdict | wall | detail |", "| --- | --- | --- | --- |"]
+    out = [f"## {suite.name} {'RED' if is_red else 'green'} on {env.get('SHA', '')[:12]} ({env.get('REF', '')})", "",
+           f"Run: {run_url}. {run_line}", "", "| job | verdict | wall | detail |", "| --- | --- | --- | --- |"]
     for row in rows:
         detail = "; ".join(row.detail)[:500].replace("|", "\\|")
         out.append(f"| {row.job} | {row.verdict} | {row.wall} | {detail} |")
@@ -505,6 +543,12 @@ def render_report(rows: list[Row], env: dict[str, str], main_line: str, flakes: 
              if row.job in KNOWN_REDS and row.verdict not in ("PASS", "skipped")]
     if known:
         out += ["", "### Known reds (explained, awaiting a ruling; still red)", *known]
+    return out
+
+
+def render_report(rows: list[Row], env: dict[str, str], main_line: str, flakes: list[str], drift: list[str],
+                  bench: list[str], trend: list[str], is_red: bool) -> str:
+    out = render_rows(NIGHTLY, rows, env, is_red, f"Gate: {env.get('GATE_REASON', '')}.")
     out += ["", f"**ci.yml's own push run for this commit:** {main_line}", "", "### Flake candidates", *flakes,
             "", "### Baseline drift", *drift, "", "### Benchmark", *bench, "", f"### Trend (last {TREND_NIGHTS} nights)",
             *trend, ""]
@@ -527,13 +571,19 @@ def walls(repo: str, run_id: str) -> dict[str, str]:
     return found
 
 
-def handle_issue(repo: str, label: str, is_red: bool, body: str, sha: str, run_id: str) -> None:
+def issue_title(suite: Suite, label: str) -> str:
+    """The suite's own title on main; on a scratch label, marked as scratch evidence."""
+    return suite.issue_title if label == suite.label else f"{suite.issue_title} (scratch evidence, {label})"
+
+
+def handle_issue(repo: str, label: str, is_red: bool, body: str, sha: str, run_id: str,
+                 suite: Suite = NIGHTLY) -> None:
     gh("label", "create", label, "-R", repo, "--force", "--color", "B60205",
-       "--description", "The nightly workflow (ARC-83) is red")
+       "--description", f"The {suite.name} workflow (ARC-83) is red")
     listed = json.loads(gh("issue", "list", "-R", repo, "--label", label, "--state", "open", "--json", "number"))
     open_issue = str(listed[0]["number"]) if listed else None
     action = decide_issue(is_red, open_issue)
-    title = ISSUE_TITLE if label == "nightly" else f"{ISSUE_TITLE} (scratch evidence, {label})"
+    title = issue_title(suite, label)
     if action == "create":
         gh("issue", "create", "-R", repo, "--label", label, "--title", title, "--body", body[:60000])
     elif action == "comment":
@@ -544,17 +594,25 @@ def handle_issue(repo: str, label: str, is_red: bool, body: str, sha: str, run_i
     print(f"[report] issue ({label}): {action}" + (f" #{open_issue}" if open_issue else ""), flush=True)
 
 
+def skipped_night(reason: str, inherited: str) -> tuple[str, int]:
+    """A skipped night's summary and exit code: it keeps the last real night's verdict, so an unmoved main after a
+    red night stays red ("skipped, last real night <date> red"), never green for having run nothing."""
+    if inherited == "red":
+        return f"## Nightly skipped, last real night red\n\n{reason}\n", 1
+    return f"## Nightly skipped\n\n{reason}\n", 0
+
+
 def report(artifacts: Path) -> int:
     env = dict(os.environ)
     needs = json.loads(env.get("NEEDS", "{}") or "{}")
     gate_result = str(needs.get("gate", {}).get("result", "absent"))
     summary = Path(env["GITHUB_STEP_SUMMARY"]) if env.get("GITHUB_STEP_SUMMARY") else None
     if gate_result == "success" and env.get("GATE_RUN") != "true":
-        text = f"## Nightly skipped\n\n{env.get('GATE_REASON', '')}\n"
+        text, code = skipped_night(env.get("GATE_REASON", ""), env.get("GATE_INHERITED", ""))
         print(text)
         if summary:
             summary.write_text(text, encoding="utf-8")
-        return 0
+        return code
     groups = [name for name in env.get("GATE_GROUPS", "").split(",") if name]
     rows = classify_jobs(needs, groups, artifacts)
     repo, sha, run_id, ref = env.get("REPO", ""), env.get("SHA", ""), env.get("RUN_ID", ""), env.get("REF", "")
@@ -573,6 +631,33 @@ def report(artifacts: Path) -> int:
         summary.write_text(body, encoding="utf-8")
     if env.get("GATE_ISSUE"):
         handle_issue(repo, env["GATE_ISSUE"], is_red, body, sha, run_id)
+    return 1 if is_red else 0
+
+
+def weekly_label(ref: str) -> str:
+    """The weekly's issue label: `weekly` on main; none on a scratch branch (its evidence is the run itself)."""
+    return WEEKLY.label if ref == MAIN else ""
+
+
+def weekly_report(artifacts: Path) -> int:
+    """The week (weekly.yml): WEEKLY's rows through the nightly's verdict files and rules, and the same issue
+    handling under its own label. Every weekly job always runs, so there is no gate and every row is judged."""
+    env = dict(os.environ)
+    needs = json.loads(env.get("NEEDS", "{}") or "{}")
+    rows = classify_jobs(needs, ["memory-scale"], artifacts, WEEKLY)
+    repo, sha, run_id, ref = env.get("REPO", ""), env.get("SHA", ""), env.get("RUN_ID", ""), env.get("REF", "")
+    measured = walls(repo, run_id)
+    for row in rows:
+        row.wall = measured.get(row.job, "")
+    is_red = red(rows, "success")
+    gate_line = ("Pre-release gate (`release: true`)." if env.get("RELEASE") == "true"
+                 else "Weekly schedule or a plain dispatch.")
+    body = "\n".join([*render_rows(WEEKLY, rows, env, is_red, gate_line), ""])
+    print(body, flush=True)
+    if env.get("GITHUB_STEP_SUMMARY"):
+        Path(env["GITHUB_STEP_SUMMARY"]).write_text(body, encoding="utf-8")
+    if label := weekly_label(ref):
+        handle_issue(repo, label, is_red, body, sha, run_id, WEEKLY)
     return 1 if is_red else 0
 
 
@@ -596,6 +681,31 @@ def self_test() -> int:
         ("MN-6 an api error runs, with the error as the reason",
          (lambda g: g.run and "boom" in g.reason)(decide("schedule", MAIN, sha, "10", "", "", Unmet("boom")))),
         ("no earlier night runs", decide("schedule", MAIN, sha, "10", "", "", []).run),
+        # #668's audit: a red night, then unmoved nights, stay red, naming the real night's date.
+        ("a red night followed by an unmoved night inherits red, with the real night's date",
+         (lambda g: not g.run and g.inherited == "red" and "last real night 2026-12-02 (run 8) red" in g.reason)(
+             decide("schedule", MAIN, sha, "10", "", "",
+                    [{"id": 8, "head_sha": sha, "conclusion": "failure", "created_at": "2026-12-02T08:01:36Z"},
+                     {"id": 7, "head_sha": other, "conclusion": "success", "created_at": "2026-12-01T08:00:00Z"}]))),
+        ("a chain of skipped nights keeps the oldest real night on the commit",
+         (lambda g: g.inherited == "red" and "2026-12-02 (run 8)" in g.reason)(
+             decide("schedule", MAIN, sha, "11", "", "",
+                    [{"id": 10, "head_sha": sha, "conclusion": "failure", "created_at": "2026-12-04T08:00:00Z"},
+                     {"id": 9, "head_sha": sha, "conclusion": "failure", "created_at": "2026-12-03T08:00:00Z"},
+                     {"id": 8, "head_sha": sha, "conclusion": "failure", "created_at": "2026-12-02T08:01:36Z"},
+                     {"id": 7, "head_sha": other, "conclusion": "success", "created_at": "2026-12-01T08:00:00Z"}]))),
+        ("an unmoved night after a green one stays green", unmoved.inherited == "green"),
+        # #697 review, item 4: only a successful real night is green.
+        *[(f"a real night that ended {how} is inherited red, never green",
+           (lambda g: not g.run and g.inherited == "red" and "(run 8) red" in g.reason)(
+               decide("schedule", MAIN, sha, "10", "", "",
+                      [{"id": 9, "head_sha": sha, "conclusion": "success", "created_at": "2026-12-03T08:00:00Z"},
+                       {"id": 8, "head_sha": sha, "conclusion": how, "created_at": "2026-12-02T08:00:00Z"},
+                       {"id": 7, "head_sha": other, "conclusion": "success", "created_at": "2026-12-01T08:00:00Z"}])))
+          for how in ("cancelled", "startup_failure")],
+        ("a skipped night that inherits red exits 1 and says so",
+         (lambda t: t[1] == 1 and "last real night red" in t[0])(skipped_night("skipped: …", "red"))),
+        ("a skipped night that inherits green exits 0", skipped_night("skipped: …", "green")[1] == 0),
         ("this run itself is never the last night", decide("schedule", MAIN, sha, "8", "", "", runs[1:2]).run),
         ("a scratch push runs its named group",
          decide("push", "refs/heads/scratch/13c-mn4-clients-nightly", sha, "1", "", "", []).groups == ["clients"]),
@@ -614,6 +724,7 @@ def self_test() -> int:
     except Unmet as unmet:
         cases.append(("MN-6 an unknown group is an error", "nonsense" in str(unmet)))
     cases += self_test_verdicts()
+    cases += self_test_weekly_report()
     cases += self_test_workflow()
     cases += self_test_layout()
     failed = 0
@@ -695,6 +806,66 @@ def self_test_workflow() -> list[tuple[str, bool]]:
          and len(needs) == len(jobs) + 1),
         ("every repeat shard of an OS is in JOBS",
          all(job in jobs for _, shards, _ in REPEAT_OS for job in shards)),
+        *self_test_weekly(keys, jobs),
+    ]
+
+
+def self_test_weekly(nightly_keys: set[str], jobs: set[str]) -> list[tuple[str, bool]]:
+    """The 100-person memory scale gate runs weekly and before every release, never nightly (operator ruling
+    2026-11-30; ARC-83 note of that date): its jobs are in WEEKLY_WORKFLOW, whose only schedule is one day a
+    week and which takes a `release` input, and in neither nightly.yml nor JOBS."""
+    text = (ROOT / ".github" / "workflows" / WEEKLY_WORKFLOW).read_text(encoding="utf-8")
+    keys = set(re.findall(r"^  ([a-z0-9-]+):\n    name: \1$", text, re.MULTILINE))
+    crons = re.findall(r'^    - cron: "([^"]+)"$', text, re.MULTILINE)
+    fields = [cron.split() for cron in crons]
+    weekly = len(fields) == 1 and len(fields[0]) == 5 and fields[0][2] == "*" and fields[0][3] == "*" and \
+        fields[0][4].isdigit() and fields[0][0].isdigit() and fields[0][1].isdigit()
+    layers = re.findall(r"^          layer: (\S+)$", text, re.MULTILINE)
+    report = text[text.index("\n  report:\n"):] if "\n  report:\n" in text else ""
+    needs = re.findall(r"^      - ([a-z0-9-]+)$", report.split("    if:", 1)[0], re.MULTILINE)
+    return [
+        ("the 100-person jobs and the report are the weekly workflow's jobs", keys == {*WEEKLY_JOBS, "report"}),
+        ("the weekly report needs every weekly job, always runs, may write the issue, and runs the weekly suite",
+         needs == list(WEEKLY_JOBS) and "    if: always()\n" in report and "      issues: write\n" in report
+         and "run: python3 scripts/ci_nightly.py report --artifacts reports --suite weekly\n" in report
+         and "          pattern: weekly-*\n" in report),
+        ("the weekly workflow is scheduled once a week, on one day", weekly),
+        ("the weekly workflow takes a `release` dispatch input",
+         re.search(r"^  workflow_dispatch:\n    inputs:\n      release:\n", text, re.MULTILINE) is not None),
+        ("every weekly job runs the memory-scale-100 layer, with 360 minutes",
+         layers == ["memory-scale-100"] * len(WEEKLY_JOBS) and text.count("    timeout-minutes: 360\n") == len(WEEKLY_JOBS)),
+        ("no 100-person job is nightly", not (set(WEEKLY_JOBS) & (nightly_keys | jobs))),
+    ]
+
+
+def self_test_weekly_report() -> list[tuple[str, bool]]:
+    """The weekly report judges WEEKLY_JOBS by the nightly's own rules and raises the weekly issue on main."""
+    with tempfile.TemporaryDirectory(prefix="mineworld-weekly-selftest-") as tmp:
+        artifacts = Path(tmp)
+        for job, verdict_line in (("memory-scale-100-linux", "verdict PASS"), ("memory-scale-100-mac", "verdict FAIL")):
+            (artifacts / f"weekly-{job}").mkdir()
+            (artifacts / f"weekly-{job}" / f"verdict-{job}.txt").write_text(verdict_line + "\n", encoding="utf-8")
+        needs = {job: {"result": "success"} for job in WEEKLY_JOBS}
+        rows = {row.job: row for row in classify_jobs(needs, ["memory-scale"], artifacts, WEEKLY)}
+        green = {job: {"result": "success"} for job in WEEKLY_JOBS}
+        for job in WEEKLY_JOBS:
+            (artifacts / f"weekly-{job}").mkdir(exist_ok=True)
+            (artifacts / f"weekly-{job}" / f"verdict-{job}.txt").write_text("verdict PASS\n", encoding="utf-8")
+        all_green = classify_jobs(green, ["memory-scale"], artifacts, WEEKLY)
+    body = "\n".join(render_rows(WEEKLY, list(rows.values()), {"SHA": "a" * 40}, True, "x"))
+    return [
+        ("the weekly rows are exactly WEEKLY_JOBS", list(rows) == list(WEEKLY_JOBS)),
+        ("a weekly verdict file is read under its weekly- artifact",
+         rows["memory-scale-100-linux"].verdict == "PASS" and rows["memory-scale-100-mac"].verdict == "FAIL"),
+        ("a weekly job without a verdict is INCONCLUSIVE", rows["memory-scale-100-windows"].verdict == "INCONCLUSIVE"),
+        ("a red or inconclusive week is red, and an all-green week is not",
+         red(list(rows.values()), "success") and not red(all_green, "success")),
+        ("a red week on main opens the weekly issue under its own title",
+         weekly_label(MAIN) == "weekly" and decide_issue(True, None) == "create"
+         and issue_title(WEEKLY, weekly_label(MAIN)) == WEEKLY_ISSUE_TITLE),
+        ("a scratch week touches no issue", weekly_label("refs/heads/scratch/ms100-weekly") == ""),
+        ("the weekly summary is headed as the weekly's", body.startswith("## Weekly memory scale RED on aaaaaaaaaaaa")),
+        ("the nightly keeps its own issue title", issue_title(NIGHTLY, "nightly") == ISSUE_TITLE),
     ]
 
 
@@ -730,13 +901,20 @@ def self_test_verdicts() -> list[tuple[str, bool]]:
         needs = {"gate": {"result": "success"}, "stability-linux": {"result": "cancelled"},
                  "stability-mac": {"result": "success"}, "stability-windows": {"result": "failure"}}
         rows = {row.job: row for row in classify_jobs(needs, ["stability"], artifacts)}
-        scale = {row.job: row for row in classify_jobs({"memory-scale-100-linux": {"result": "cancelled"}},
-                                                        ["memory-scale"], artifacts)}
-        known_row, plain_row = scale["memory-scale-100-linux"], scale["memory-scale-100-mac"]
-        green = known_red(Row("memory-scale-100-linux", "memory-scale", "PASS", []))
-        text = render_report(list(scale.values()), {}, "", [], [], [], [], True)
+        cases.append(("every known red is a job of JOBS", set(KNOWN_REDS) <= {job for job, _ in JOBS}))
+        saved = dict(KNOWN_REDS)
+        KNOWN_REDS.clear()
+        KNOWN_REDS["memory-scale-12-linux"] = "a self-test explanation"
+        try:
+            scale = {row.job: row for row in classify_jobs({"memory-scale-12-linux": {"result": "cancelled"}},
+                                                            ["memory-scale"], artifacts)}
+            known_row, plain_row = scale["memory-scale-12-linux"], scale["memory-scale-12-mac"]
+            green = known_red(Row("memory-scale-12-linux", "memory-scale", "PASS", []))
+            text = render_report(list(scale.values()), {}, "", [], [], [], [], True)
+        finally:
+            KNOWN_REDS.clear()
+            KNOWN_REDS.update(saved)
         cases += [
-            ("every known red is a job of JOBS", set(KNOWN_REDS) <= {job for job, _ in JOBS}),
             ("a known red that is not green names its explanation first",
              known_row.verdict == "INCONCLUSIVE" and known_row.detail[0].startswith("known red: ")),
             ("a known red still makes the night red", red([known_row], "success")),
@@ -744,7 +922,7 @@ def self_test_verdicts() -> list[tuple[str, bool]]:
             ("a job that is not a known red carries no note",
              not any(line.startswith("known red") for line in plain_row.detail)),
             ("the summary lists the known reds",
-             "### Known reds" in text and "- **memory-scale-100-linux** (INCONCLUSIVE):" in text),
+             "### Known reds" in text and "- **memory-scale-12-linux** (INCONCLUSIVE):" in text),
         ]
         cases += [
             ("a job outside tonight's groups is skipped, not red",
@@ -787,10 +965,13 @@ def main(arguments: list[str]) -> int:
             return verdict(arguments[1:])
         if arguments[:1] == ["report"] and len(arguments) == 3 and arguments[1] == "--artifacts":
             return report(Path(arguments[2]))
+        if arguments[:1] == ["report"] and arguments[1::2] == ["--artifacts", "--suite"] and arguments[4:] == ["weekly"]:
+            return weekly_report(Path(arguments[2]))
     except Unmet as unmet:
         print(f"[nightly] FAIL {unmet}", file=sys.stderr)
         return 1
-    print("usage: ci_nightly.py gate --github-output FILE | verdict … | report --artifacts DIR | --self-test",
+    print("usage: ci_nightly.py gate --github-output FILE | verdict … | report --artifacts DIR [--suite weekly]"
+          " | --self-test",
           file=sys.stderr)
     return 2
 
