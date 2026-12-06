@@ -65,10 +65,17 @@ class Usage(CognitionModel):
     """True when the backend reported no usage and the numbers are the gateway's estimate."""
 
 
+def _one_request(value: int) -> bool:
+    return value == 1
+
+
 class Completion(CognitionModel):
     text: str
     finish: Finish
     usage: Usage
+    requests: Annotated[int, Field(ge=1, le=2)] = Field(default=1, exclude_if=_one_request)
+    """How many requests the backend sent for this one call: 2 only when a server refused the output schema and
+    the call was sent once more without it (§11.13 item 4); the gateway charges each. Left out when 1."""
 
 
 class BackendFailure(CognitionModel):
@@ -80,6 +87,8 @@ class BackendFailure(CognitionModel):
     retry_after_s: Annotated[int, Field(ge=0, le=3600)] | None = None
     """The server's `Retry-After` in whole seconds, when it sent one as delta-seconds (pr-s10-p6 F-P6-2).
     Only the integer reaches this type; an HTTP date, or no header, leaves it unset."""
+    requests: Annotated[int, Field(ge=1, le=2)] = Field(default=1, exclude_if=_one_request)
+    """As `Completion.requests`: 2 when the call without the schema failed too."""
 
     @model_validator(mode="after")
     def _status_with_http_status_only(self) -> BackendFailure:

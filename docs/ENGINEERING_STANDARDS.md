@@ -495,8 +495,10 @@ tests in this section and in §16 run at milestones, not per change:
    coordinator dispatches it with `milestone: true`, or labels the completing PR `milestone`. Its
    failures are fixed there, in one batch.
 4. **The nightly** (ARC-83) runs unchanged on `main`.
-5. **The required checks always report on a pull request.** A check whose tests are deferred passes and
-   states "deferred to milestone". It never silently skips, and its green never means "tested".
+5. **The required checks always report on a pull request.** They are `fast`, `test`, `test-macos`,
+   `test-windows` and `removability` (`test-windows` since the operator's ruling of 2026-12-06; `ARC-154`'s
+   note of that date). A check whose tests are deferred passes and states "deferred to milestone". It never
+   silently skips, and its green never means "tested".
 
 The cost is stated, not hidden: no merge is test-gated. A break is found by the nightly or at the next
 milestone run, not per pull request or per merge, and `main` may hold several breaks between milestones.

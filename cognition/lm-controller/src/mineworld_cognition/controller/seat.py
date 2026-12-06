@@ -79,11 +79,13 @@ from mineworld_cognition.controller.log import (
 from mineworld_cognition.controller.memory_view import recall_view
 from mineworld_cognition.controller.persona import Persona
 from mineworld_cognition.controller.prompt import Trigger
+from mineworld_cognition.controller.provenance import SaidFrom
 from mineworld_cognition.controller.retry import BoundRetry, RetryRegistry
 from mineworld_cognition.controller.situation import WALKING_COMPONENT, Situation, anchors_of
 from mineworld_cognition.controller.triggers import (
     Asked,
     Felt,
+    Greetings,
     Pending,
     body_of,
     detect,
@@ -199,6 +201,8 @@ class SeatRunner:
         self._fill = config.fill
         self._resume_path = store_dir / f"{key}.resume"
         self._log = DecisionLog(store_dir / f"{key}.decisions.jsonl")
+        self._said_from = SaidFrom()
+        """Built from the log once the welcome names the world instance (`_hold_store`); empty until then."""
         self._cursor = _StoreCursor()
         self._held: HeldSeat | None = None
         self._store: SeatView | None = None
@@ -206,16 +210,13 @@ class SeatRunner:
         self._newest: Seen | None = None
         self._observed = asyncio.Event()
         self._written: int | None = None
-        self._greeted: dict[EntityId, int] = {}
+        self._greetings = Greetings()
         self._last_line: dict[EntityId, EventId] = {}
         self._consult_count = 0
         self._records: list[DecisionRecord] = []
-        self._runner_counts = {
-            "breaker_trips": 0,
-            "stale_triggers": 0,
-            "handbacks": 0,
-            "scope_defects": 0,
-        }
+        self._runner_counts = dict.fromkeys(
+            ("breaker_trips", "stale_triggers", "handbacks", "scope_defects"), 0
+        )
         self._asked: Asked | None = None
         self._felt: Felt | None = None
         """How I felt at the newest observation the `feeling` trigger compared (S35 N-e)."""
@@ -284,6 +285,10 @@ class SeatRunner:
                 world_instance=seat.instance, seat=self._key, self_entity=seat.observer
             )
             self._store_dir.mkdir(parents=True, exist_ok=True)
+            # §11.20, red team 565-attrA: what my lines rested on, from this world instance's records only.
+            self._said_from = SaidFrom.from_logs(
+                self._store_dir / f"{self._key}.decisions.jsonl", seat.instance
+            )
             self._held = held = await self._homes.hold(identity)
             self._store = held.view
             # pr-s28d §5.9: the stack decides which scope rows the seat has; a change is logged once. Binding
@@ -376,16 +381,19 @@ class SeatRunner:
                 store,
                 here,
                 now_at,
-                self._greeted,
+                self._greetings.greeted,
                 self._controller.greet_cooldown_s,
             )
             # A seat no filler lists detects exactly as before fillers (I-d-8): no `due_events` is passed.
             due = self._due_events(store)
             found = detect(*arguments, due_events=due) if due else detect(*arguments)
             for trigger in found:
-                if trigger.kind == "arrived" and trigger.speaker is not None:
-                    self._greeted[trigger.speaker] = now_at
-                self._pending.offer(trigger, heard_at[trigger.event], self._clock())
+                if trigger.kind == "arrived":
+                    self._greetings.arrived(trigger, heard_at[trigger.event])
+                else:
+                    self._pending.offer(trigger, heard_at[trigger.event], self._clock())
+            if self._newest is not None:
+                self._greetings.offer(self._newest.frame.observation, self._pending, self._clock())
 
     def _due_events(self, store: SeatView) -> Mapping[str, str]:
         """The fact types that raise a `due` consult now: those of the fillers the newest observation lists
@@ -435,12 +443,13 @@ class SeatRunner:
             self._observed.set()
             self._offer_upcoming(seen.frame.observation)
             self._offer_feeling(seen.frame.observation)
+            self._greetings.offer(seen.frame.observation, self._pending, self._clock())
 
     def _offer_feeling(self, observation: Observation) -> None:
         """The `feeling` trigger (S35 N-e, §4.7): when my needs' words change, or on waking. Its event is the newest
         fact the store holds, as `upcoming`'s is; it names no speaker. The baseline moves at each observation, so
         one change is told once."""
-        if self._store is None:
+        if self._store is None or not self._controller.feeling:
             return
         situation = Situation.of(
             observation,
@@ -554,7 +563,10 @@ class SeatRunner:
             if isinstance(observed, Expired) or expiry.passed(self._clock()):
                 self._runner_counts["stale_triggers"] += 1
                 continue
-            record = await self._consult_once(seat, trigger, heard_at, expiry)
+            consult = self._consult_once(seat, trigger, heard_at, expiry)
+            record = await self._pending.unless_preempted(consult, trigger)
+            if record is None:
+                continue
             if self._handback_due(record) and seat.welcome.took_over == "hosted":
                 return True
 
@@ -615,8 +627,9 @@ class SeatRunner:
                     error=defect.error,
                 )
             )
-        memory = recalled.section
+        memory = self._said_from.annotate(recalled.section)
         answers: list[str] = []
+        said: list[EventId] = []
 
         async def submit(request: ActionRequest) -> Answered | RefusedRequest | Expired:
             walk = request.action_type == WALK_TO
@@ -626,6 +639,8 @@ class SeatRunner:
             if isinstance(answer, Expired):
                 return answer
             answers.append(_answer_kind(answer))
+            if isinstance(answer, Answered) and isinstance(answer.result, Accepted):
+                said.extend(answer.result.accepted.events)
             if walk and _accepted(answer) and self._pacer is not None:
                 await self._pacer.start()
             return answer
@@ -664,6 +679,7 @@ class SeatRunner:
             ),
             record,
             tuple(answers),
+            tuple(said),
         )
         return record
 
@@ -712,6 +728,7 @@ class SeatRunner:
         inputs: DecisionInput,
         record: ConsultRecord,
         answers: tuple[str, ...],
+        said: tuple[EventId, ...] = (),
     ) -> None:
         self._consult_count += 1
         decision = DecisionRecord(
@@ -720,8 +737,11 @@ class SeatRunner:
             input=inputs,
             record=record,
             answers=answers,
+            said=said,
+            world_instance=seat.instance,
         )
         self._log.append(decision)
+        self._said_from.add(decision)
         self._records.append(decision)
         outcome = breaker_outcome(record)
         if outcome is not None:
@@ -741,7 +761,9 @@ class SeatRunner:
     # ── Ending ────────────────────────────────────────────────────────────────────────────────────
 
     def _counters(self) -> Counters:
-        return counters_from(self._records).model_copy(update=self._runner_counts)
+        return counters_from(self._records).model_copy(
+            update=self._runner_counts | self._pending.counts()
+        )
 
     def _close(self) -> None:
         # A seat refused before its store was opened (D-P6b-21) has no directory to write its counters into.
