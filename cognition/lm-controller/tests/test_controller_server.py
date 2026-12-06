@@ -559,8 +559,15 @@ def test_b_a_failing_script_hands_the_seat_back_and_the_runner_rejoins(tmp_path:
             task = _start(server, store, _refuses, handback_s=10)
 
             def runner_log() -> str:
-                """The runner's own record: each logged consult's outcome, and the resume secret's presence."""
-                outcomes = [r.record.outcome for r in _decisions(store)]
+                """The runner's own record: each logged consult's outcome, and the resume secret's presence. Never
+                raises: a line the runner is still writing must not mask the failure this describes."""
+                try:
+                    outcomes: object = [r.record.outcome for r in _decisions(store)]
+                except (
+                    ValueError,
+                    OSError,
+                ) as unreadable:  # a half-written JSON line, or the file mid-rotation
+                    outcomes = f"unreadable ({type(unreadable).__name__})"
                 return f"consult outcomes {outcomes}, secret {(store / 'alice.resume').exists()}"
 
             await _wait_for(lambda: (store / "alice.resume").exists(), "the runner joined Alice")

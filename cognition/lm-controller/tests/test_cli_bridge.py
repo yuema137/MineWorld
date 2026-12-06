@@ -45,8 +45,6 @@ from mineworld_cognition.secrets import resolve_key
 FAKE_CLI = Path(__file__).resolve().parent / "fakes" / "fake_cli.py"
 SOURCE = Path(__file__).resolve().parent.parent / "src" / "mineworld_cognition"
 ALICE = EntityKey("alice")
-HANG_S = 60
-"""How long `fake_cli.py --mode hang` (and its grandchild) sleeps before exiting on its own."""
 
 
 def run_loop[T](coroutine: Coroutine[Any, Any, T], *, timeout_s: float = 30) -> T:
@@ -322,14 +320,10 @@ def test_the_timeout_kills_the_whole_tree(tmp_path: Path) -> None:
     outcome = run_loop(gateway.complete(ALICE, request("hang")))
     elapsed = time.monotonic() - started
     assert outcome == Failed(BackendFailure(reason="timeout"))
-    # What the product guarantees (I-B4, `cli_bridge.kill_tree`): the call is cancelled at the 1 s timeout,
-    # and it returns only after the whole tree has been killed and the child reaped. It guarantees no bound
-    # on how long that kill takes: on Windows it runs `taskkill /T /F` as a process of its own, which took
-    # 2.4 s on a loaded runner (run 47654915448: elapsed 3.375 s, the child up 0.04 s after the call began).
-    # So the test holds the call to what is guaranteed: not before the timeout, and long before the child's
-    # own 60 s hang (`fakes/fake_cli.py`) — the timeout cut it, the hang did not end it.
+    # Where the time went, should it ever exceed the bound again (pr-s10-p6 D-P6b-49): when the child had
+    # started and written its record, against the 1 s timeout and the tree kill after it.
     recorded = record.stat().st_mtime - wall if record.exists() else None
-    assert 0.9 <= elapsed < HANG_S / 2, (
+    assert elapsed < 2, (
         f"elapsed {elapsed:.3f} s; the child's record written {recorded} s after the call began"
     )
     (seen,) = _records(record)

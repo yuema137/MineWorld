@@ -133,7 +133,8 @@ class _HeldModel:
 
 def _stopped_account(process: subprocess.Popen[str]) -> str:
     """Stops `process` as its supervisor does (standard input closed) and returns what it wrote to standard error:
-    the stop line and each seat's counters. A process that does not stop within the bound is killed."""
+    the stop line and each seat's counters. A process that does not stop within the bound is killed. Reading
+    standard error to its end assumes no child of the process inherited the pipe (none does: the backend is HTTP)."""
     if process.stdin is not None and not process.stdin.closed:
         process.stdin.close()
     try:
@@ -234,7 +235,10 @@ def test_closing_stdin_stops_a_supervised_process_mid_request_and_the_town_keeps
 
         try:
             held_at, asked = run(ask_and_wait(), timeout_s=120)
-        except BaseException as failed:
+        except (
+            Exception,
+            pytest.fail.Exception,
+        ) as failed:  # never a KeyboardInterrupt or SystemExit
             # Issue #703: the words did not reach the model once in CI, and the killed process took its own
             # account with it. Stop it the supervised way first (stdin closed), so its counters line —
             # superseded, stale, preempted, dropped triggers and fallbacks — says where the request went.
