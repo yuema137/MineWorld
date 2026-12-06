@@ -1,6 +1,17 @@
 # PR S26-ac — standing arms that clear the body core, then one relaxed hand for every body
 
-**Lifecycle:** DESIGN FROZEN 2026-12-05 (operator approved in the primary session: every question answered as recommended), revision 4 (2026-12-01). Revisions 2–4 answer red-team review
+**Lifecycle:** DESIGN FROZEN 2026-12-06, **revision 5** (§9a): the offline bake replaces O-1's runtime search,
+AC-5(b) is restated, AC-10 is moot, AC-11 (blends) is added, and AC-1 excludes the strap-grip arm (§9a.4b).
+- **Ruling.** The operator, 2026-12-06 evening, on the coordinator's list (the bake, recommended; AC-1 without the
+  grip arm, recommended): "我觉得这些可以都按建议". Relayed by the coordinator the same evening.
+- **Where r5 governs.** Wherever §§3–6 (revision 4) and §9a differ, §9a governs. In particular §§4.1–4.3's runtime
+  fields, queries and search become the bake's offline instrument (§9a.2).
+- **Pending: the look.** The coordinator relayed that the operator has **not yet judged the look** of the resulting
+  stance (arms held out about 12–19° on bulky-clothed bodies, §9a.4a). That visual confirmation is a **gate before
+  merge** (like AC-7's visual check), not before implementation. Real-client stills and a clip of Bob, Wes and Vera,
+  before and after, go to the progress page for it.
+- **Revision 4's own lifecycle.** DESIGN FROZEN 2026-12-05 (the operator approved in the primary session: every
+  question answered as recommended), revision 4 (2026-12-01). Revisions 2–4 answer red-team review
 `_reviews/658-20261130.md` (FREEZE-AFTER-FIXES): H1, H2, M1–M3, L1–L3, then R2-H1, R2-M1 and R3 (the wrist search), listed in §9. Implementation starts in a fresh session
 after this design PR merges.
 **Ruling:** on 2026-11-30 the operator chose option A ("都按你的推荐"), relayed by the coordinator. Re-solve the
@@ -346,10 +357,11 @@ below: the grip stays outside `ArmClearance`, and F-S26-12 stays a separate foll
 | R2-M1 size and budget | Arithmetic corrected and measured on Bob and Alba (§4.1). 10 mm cells, ±60 mm band and delta encoding are the default: ≈ 0.094 MB per body, ≈ 2.1 MB for 22. Godot `ImageTexture3D` R8 `.res` storage. AC-10 capped at 3 MB. Base re-measured at C1. |
 | R3 wrist push undefined in the band | The gradient push is replaced by the same measured search as the shoulder: the smallest lateral offset at which every `hand`/`sleeve` point clears by 5 mm, a 10 mm coarse scan before bisection (not assumed monotone), capped where the IK leaves the AAOS ranges, `unreached` otherwise (§4.3.2). The shoulder search also scans first (2° steps). The band and AC-10 are unchanged. |
 
-## 9a. PROPOSAL — revision 5: the offline bake (NOT FROZEN; awaiting the operator)
+## 9a. Revision 5: the offline bake (DESIGN FROZEN 2026-12-06)
 
-**Status: proposal only.** Nothing in this section is approved. §§1–8 (revision 4) stay the frozen design until the
-operator rules. No table, bake stage or client applier is built before that ruling. Red-team view:
+**Status: frozen.** The operator ruled 2026-12-06 ("我觉得这些可以都按建议"), relayed by the coordinator. This
+section governs wherever it differs from §§3–6. The look of the resulting stance is still pending the operator's
+visual confirmation, a gate before merge (see the header). Red-team view:
 `/Users/yuema137/mineworld-worktrees/_reviews/s26ac-ac9-20261206.md` (the bake, under the conditions below).
 
 ### 9a.1 Why: AC-9 fails O-1 by two orders of magnitude, and the solve is nearly constant
@@ -475,7 +487,7 @@ arm; `proto/{bob,vera,wes}-bisect.txt`):
   (`proto/*.txt`, "upper"), so a smaller angle cannot clear without changing c (a frozen bound, `contact_tolerances.json`)
   or the asset.
 
-### 9a.4b Vera's strap-grip arm and AC-1 (frozen-design gap; option (a) proposed, NOT FROZEN)
+### 9a.4b Vera's strap-grip arm and AC-1 (option (a), FROZEN 2026-12-06)
 
 - G-9w on `main` (`_evidence/s26ac/i704/main2.log`, `cast.py ground --only vera-lindgren`):
   `ground: vera-lindgren: G-9w Left sleeve, stand frames 0–393, 37.2 mm inside the core (bound 5 mm,
@@ -483,7 +495,7 @@ arm; `proto/{bob,vera,wes}-bisect.txt`):
 - §4.3.5 and §8's ruling keep the grip outside `ArmClearance`, and G-9w tests both of the protagonist's arms
   (Q-CC10-4). So AC-1 ("on every body … `limb_mm` ≤ 5 mm, `ground_findings.json` keeps no `arms.stand.*` entry")
   cannot pass for Vera as frozen, under O-1 or under the bake. Her after still keeps 36.5 mm in that arm.
-- **Proposed (a):** AC-1 excludes the grip arm. Vera's left-sleeve `arms.stand.limb_mm` reading stays a recorded
+- **Frozen (a), operator 2026-12-06:** AC-1 excludes the grip arm. Vera's left-sleeve `arms.stand.limb_mm` reading stays a recorded
   finding in `ground_findings.json`, re-worded to name the strap grip, and owed by the grip lane (`Posture.holding_strap`).
   `ground_findings.json` keeps no other `arms.stand.*` entry. CC-10 still fails it if it grows.
 - **Alternative (b):** re-derive the grip against the trunk inside this PR. That is out of scope (§8: the grip is
@@ -504,9 +516,9 @@ arm; `proto/{bob,vera,wes}-bisect.txt`):
 Branch `mvp0/pr-s26ac-arm-clearance-impl`, worktree `/Users/yuema137/mineworld-worktrees/impl-s26ac`, base
 `origin/main` `ee7bf46a5`. Evidence under `/Users/yuema137/mineworld-worktrees/_evidence/s26ac/`.
 
-**Status on `main`:** only C0 below has landed, through its own PR (#717). C1 onward is on the implementation branch
-and **stopped at AC-9** (O-1's runtime cost). It waits for the operator's ruling on a revised design. Nothing beyond
-C0 is under way on `main`, and §§1–8 describe a design whose runtime part is not built.
+**Status:** C0 landed on `main` through its own PR (#717). C1 stopped at AC-9 (O-1's runtime cost) until the
+operator froze revision 5 on 2026-12-06. C1 onward is implemented on this branch to §9a; the branch was rebuilt on
+`origin/main` `a7559b9d7` without a duplicate of C0.
 
 ### C0 — issue #704: the record path, reproducible by one command (bounded tooling fix, before C1)
 
@@ -537,7 +549,7 @@ C0 is under way on `main`, and §§1–8 describe a design whose runtime part is
 
 - Before C1's runtime was built, a GDScript micro-benchmark (`bench/bench.gd`) put O-1 at ≈ 13 ms per body-frame
   against AC-9's +0.3 ms for the crowd. Reported to the coordinator. The red team concurred with an offline bake
-  (`_reviews/s26ac-ac9-20261206.md`). §9a holds the proposal, NOT FROZEN, awaiting the operator. No field resource,
+  (`_reviews/s26ac-ac9-20261206.md`). §9a held the proposal until the operator froze it as revision 5 on 2026-12-06. Before that, no field resource,
   table or client applier is built until the ruling.
 - Offline prototype and stills (`proto/`, `stills/`) went to the coordinator for the progress page.
 
