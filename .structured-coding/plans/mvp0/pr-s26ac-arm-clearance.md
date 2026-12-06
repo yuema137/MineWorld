@@ -451,6 +451,44 @@ the pipeline, per body and per Stand frame. The client applies its result.
 - O-1 would have followed each of these live, but it was never proven on blends either: it was judged on the same
   two Stand loops.
 
+### 9a.4a The minimum angle, bisected (the look)
+
+The operator reads the after stills (`_evidence/s26ac/stills/`) as arms held visibly out. Those stills used the 2°
+grid's first clearing step, rounded up per arm (Bob 16/16°, Vera R 14°, Wes 18/20°). The prototype was re-run with
+bisection to 0.1° inside the first clearing interval, as §4.3.1 specifies, on every 9th Stand frame (44 frames per
+arm; `proto/{bob,vera,wes}-bisect.txt`):
+
+| Body | Arm | Min | Mean | Max (the loop's worst frame) |
+| --- | --- | --- | --- | --- |
+| bob-achterberg | Left | 13.9° | 14.9° | 15.8° |
+| bob-achterberg | Right | 14.7° | 15.2° | 15.6° |
+| vera-lindgren | Right | 11.8° | 12.4° | 12.9° |
+| wes-calloway | Left | 15.2° | 15.7° | 16.3° |
+| wes-calloway | Right | 17.4° | 18.8° | 19.4° |
+
+- Bisection saves 0.2–1.9° against the stills, not more. A per-frame bake follows the mean, not the max, so the drawn
+  arm sits about 1–2° under the stills on most frames.
+- With bisection, Bob needs a 10 mm lateral wrist offset on three of 88 arm-frames (`stand:72` left; `stand:108` and
+  `stand:243` right). Elsewhere it is 0.
+- What sets the angle is the clearance c = 5 mm outside the core, applied to every `upper_arm` and `sleeve` query
+  vertex. These bodies' sleeves sit 50–70 mm inside their own cardigan or jacket front at rest of the idle
+  (`proto/*.txt`, "upper"), so a smaller angle cannot clear without changing c (a frozen bound, `contact_tolerances.json`)
+  or the asset.
+
+### 9a.4b Vera's strap-grip arm and AC-1 (frozen-design gap; option (a) proposed, NOT FROZEN)
+
+- G-9w on `main` (`_evidence/s26ac/i704/main2.log`, `cast.py ground --only vera-lindgren`):
+  `ground: vera-lindgren: G-9w Left sleeve, stand frames 0–393, 37.2 mm inside the core (bound 5 mm,
+  self.limb_in_trunk)`. That is Vera's left arm, the strap grip, on every Stand frame.
+- §4.3.5 and §8's ruling keep the grip outside `ArmClearance`, and G-9w tests both of the protagonist's arms
+  (Q-CC10-4). So AC-1 ("on every body … `limb_mm` ≤ 5 mm, `ground_findings.json` keeps no `arms.stand.*` entry")
+  cannot pass for Vera as frozen, under O-1 or under the bake. Her after still keeps 36.5 mm in that arm.
+- **Proposed (a):** AC-1 excludes the grip arm. Vera's left-sleeve `arms.stand.limb_mm` reading stays a recorded
+  finding in `ground_findings.json`, re-worded to name the strap grip, and owed by the grip lane (`Posture.holding_strap`).
+  `ground_findings.json` keeps no other `arms.stand.*` entry. CC-10 still fails it if it grows.
+- **Alternative (b):** re-derive the grip against the trunk inside this PR. That is out of scope (§8: the grip is
+  solved on the strap).
+
 ### 9a.5 Commit plan delta
 
 - **C1** becomes: `mwcast/arm_bake.py` (the search, with its fixtures: a sphere field against the analytic distance
