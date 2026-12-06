@@ -88,6 +88,13 @@
           "minimum": 0,
           "type": "integer"
         },
+        "eat": {
+          "description": "Attempt a food offer the world makes — an `eat`, `drink` or `buy` of a kind my `needs` says nourishes me — scored by the eating hour and my hunger (#600, F-Nc3-1). Any other buy is `offered`.",
+          "format": "uint32",
+          "maximum": 1000,
+          "minimum": 0,
+          "type": "integer"
+        },
         "greet": {
           "description": "Greet somebody.",
           "format": "uint32",
@@ -117,7 +124,7 @@
           "type": "integer"
         },
         "offered": {
-          "description": "Attempt a complete affordance the world offers.",
+          "description": "Attempt a complete affordance the world offers that is not food (`eat` weighs food offers).",
           "format": "uint32",
           "maximum": 1000,
           "minimum": 0,

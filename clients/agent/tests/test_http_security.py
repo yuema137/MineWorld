@@ -23,7 +23,15 @@ from mineworld_sdk.wire.frames import Invite
 from starlette.datastructures import Headers
 from support import run
 
-from mineworld_agent.mcp_server import Adapter, bearer_of, http_app, security_settings, tools
+from mineworld_agent.mcp_server import (
+    FAILURE_FLOOR_S,
+    Adapter,
+    bearer_of,
+    http_app,
+    security_settings,
+    tools,
+    wait_until,
+)
 from mineworld_agent.models import LeaveArgs, LeaveResult
 from mineworld_agent.player import Player, PlayerConfig
 from mineworld_agent.pool import Credentials
@@ -272,3 +280,20 @@ def test_the_tool_list_over_http_is_the_published_one() -> None:
 
     published = [tool.model_dump(mode="json", by_alias=True, exclude_none=True) for tool in tools()]
     assert run(scenario(), timeout_s=60) == published
+
+
+def test_the_refusal_floor_holds_on_a_clock_whose_sleeps_end_one_tick_early() -> None:
+    # windows-2025 answered a refused bearer after 0.485 s (AC-e-5 wants >= 0.5): the event loop runs a timer one
+    # clock tick (~15.6 ms) early. The first sleep here ends 15 ms short of what it was asked, the next on time;
+    # wait_until must still not return before the deadline.
+    now = [100.0]
+    asked: list[float] = []
+
+    async def early(seconds: float) -> None:
+        asked.append(seconds)
+        now[0] += seconds - 0.015 if len(asked) == 1 else seconds
+
+    deadline = now[0] + FAILURE_FLOOR_S
+    asyncio.run(wait_until(deadline, clock=lambda: now[0], sleep=early))
+    assert now[0] >= deadline, (now[0], deadline)
+    assert len(asked) == 2 and asked[0] == FAILURE_FLOOR_S, asked
