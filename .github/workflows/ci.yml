@@ -74,6 +74,8 @@ jobs:
       impact_farfield: ${{ steps.classify.outputs.impact_farfield }}
       impact_removability: ${{ steps.classify.outputs.impact_removability }}
       impact_platforms: ${{ steps.classify.outputs.impact_platforms }}
+      impact_python_native: ${{ steps.classify.outputs.impact_python_native }}
+      impact_python_native_shards: ${{ steps.classify.outputs.impact_python_native_shards }}
       # The pull request's draft state NOW, read from the API, never the event payload: a push made while a
       # draft and a `ready_for_review` seconds later start two runs, the concurrency group keeps the newer, and
       # when that is the push's run its payload still says draft (#685, run 47615668181). Every gated job reads
@@ -360,63 +362,56 @@ jobs:
           layer: python
           areas: ${{ needs.changes.outputs.impact_python }}
 
-  # The same Python areas natively, for a platform-specific change (a path, a changed line, or a changed Python
-  # file that names the platform anywhere: scripts/ci_impact.py). One job per OS, so each gate judges its own
-  # leg: `test-windows` judges impact-python-windows, `test-macos` impact-python-macos. Installed as the full
-  # run's `python` job installs them off Linux.
+  # The Python areas that hold a platform-marked changed file, natively (scripts/ci_impact.py: a platform path, or
+  # a changed `.py` that names the platform anywhere at the base or the head). Only those areas: a binary fan-out
+  # stays on Linux (#713 review R1). Sharded like the full run's `python` so no shard carries more than one of its
+  # thirds (ci_python_shard.shard_count). One job per OS, so each gate judges its own leg: `test-windows` judges
+  # impact-python-windows, `test-macos` impact-python-macos. Timeouts from the full run's thirds (run 47640381561:
+  # Windows 41-60 min, macOS 23-39 min) with half again as margin. Not yet executed in impact mode when added:
+  # the first platform-specific pull request after #713 records the real times (ARC-154).
   impact-python-windows:
-    name: impact-python (windows-2025)
+    name: impact-python (windows-2025, ${{ matrix.shard }})
     needs: changes
     if: >-
-      needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_python != '' &&
-      needs.changes.outputs.impact_platforms == 'true' &&
+      needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_python_native != '' &&
       github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.changes.outputs.impact_python_native_shards) }}
     runs-on: windows-2025
-    timeout-minutes: 75
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           filter: blob:none
-      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+      - uses: ./.github/actions/python-native
         with:
-          version: "0.12.5"
-          python-version: "3.12"
-          enable-cache: false
-      - name: Install the pinned Rust toolchain (rust-toolchain.toml)
-        run: rustup toolchain install
-      - name: Run layer python over the selected areas
-        shell: bash
-        env:
-          AREAS: ${{ needs.changes.outputs.impact_python }}
-        run: uv run --locked python scripts/ci_layer.py python --areas "$AREAS"
+          shard: ${{ matrix.shard }}
+          areas: ${{ needs.changes.outputs.impact_python_native }}
 
   impact-python-macos:
-    name: impact-python (macos-26)
+    name: impact-python (macos-26, ${{ matrix.shard }})
     needs: changes
     if: >-
-      needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_python != '' &&
-      needs.changes.outputs.impact_platforms == 'true' &&
+      needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_python_native != '' &&
       github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.changes.outputs.impact_python_native_shards) }}
     runs-on: macos-26
-    timeout-minutes: 75
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           filter: blob:none
-      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+      - uses: ./.github/actions/python-native
         with:
-          version: "0.12.5"
-          python-version: "3.12"
-          enable-cache: false
-      - name: Install the pinned Rust toolchain (rust-toolchain.toml)
-        run: rustup toolchain install
-      - name: Run layer python over the selected areas
-        shell: bash
-        env:
-          AREAS: ${{ needs.changes.outputs.impact_python }}
-        run: uv run --locked python scripts/ci_layer.py python --areas "$AREAS"
+          shard: ${{ matrix.shard }}
+          areas: ${{ needs.changes.outputs.impact_python_native }}
 
   # The Godot client tests on Linux, as the nightly's `clients` layer runs them (ci_godot.py, its named
   # skips included), in three shards by GODOT_WEIGHTS, when a client, a Presentation Pack, a launcher or
@@ -596,7 +591,7 @@ jobs:
           ARCHIVE: ${{ needs.test-windows-archive.result }}
           WANT: ${{ needs.changes.outputs.impact_core == 'true' && needs.changes.outputs.impact_platforms == 'true' }}
           NATIVE: ${{ needs.impact-core-native.result }}
-          WANT_PYTHON: ${{ needs.changes.outputs.impact_python != '' && needs.changes.outputs.impact_platforms == 'true' }}
+          WANT_PYTHON: ${{ needs.changes.outputs.impact_python_native != '' }}
           NATIVE_PYTHON: ${{ needs.impact-python-windows.result }}
           PLATFORMS: ${{ needs.platforms.result }}
         run: |
@@ -722,7 +717,7 @@ jobs:
           ARCHIVE: ${{ needs.test-macos-archive.result }}
           WANT: ${{ needs.changes.outputs.impact_core == 'true' && needs.changes.outputs.impact_platforms == 'true' }}
           NATIVE: ${{ needs.impact-core-native.result }}
-          WANT_PYTHON: ${{ needs.changes.outputs.impact_python != '' && needs.changes.outputs.impact_platforms == 'true' }}
+          WANT_PYTHON: ${{ needs.changes.outputs.impact_python_native != '' }}
           NATIVE_PYTHON: ${{ needs.impact-python-macos.result }}
         run: |
           if [ "$CHANGES" != success ]; then echo "changes: $CHANGES: nothing is known, so nothing passes"; exit 1; fi
@@ -856,17 +851,9 @@ jobs:
           layer: python
           shard: ${{ matrix.shard }}
       - if: runner.os != 'Linux'
-        uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        uses: ./.github/actions/python-native
         with:
-          version: "0.12.5"
-          python-version: "3.12"
-          enable-cache: false
-      - if: runner.os != 'Linux'
-        name: Install the pinned Rust toolchain (rust-toolchain.toml)
-        run: rustup toolchain install
-      - if: runner.os != 'Linux'
-        name: Run layer python shard ${{ matrix.shard }}
-        run: uv run --locked python scripts/ci_layer.py python --shard ${{ matrix.shard }}
+          shard: ${{ matrix.shard }}
 
   # IC-7 (S10 P7, step-17 §3.16.1): the LM controller is removable by deletion. A copy of the checkout
   # without cognition/lm-controller/ and its uv workspace line syncs, builds and passes the SDK's, the

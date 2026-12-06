@@ -1,0 +1,40 @@
+# The `python` layer natively on Windows or macOS: uv (DEP-26) with Python at the floor `requires-python`
+# declares, the pinned Rust toolchain (rust-toolchain.toml) for the binary the real_server tests start, then
+# `scripts/ci_layer.py python` over one shard, of every area or of the given areas. Linux runs the layer in the
+# toolchain container instead (`./.github/actions/layer`). Shared by the full run's `python` matrix off Linux and
+# the impact run's native legs (impact-python-windows, impact-python-macos; #713), so the setup exists once.
+#
+# The caller has checked the repository out already.
+name: Run the python layer natively
+description: Install uv, Python and the pinned Rust toolchain, then run one shard of the python layer.
+inputs:
+  shard:
+    description: "K/N: the shard to run (scripts/ci_python_shard.py places the units)."
+    required: true
+  areas:
+    description: "Comma-separated Python areas (an impact selection); empty runs every area."
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+      with:
+        version: "0.12.5"
+        python-version: "3.12"
+        enable-cache: false
+    - name: Install the pinned Rust toolchain (rust-toolchain.toml)
+      shell: bash
+      run: rustup toolchain install
+    - name: Run layer python shard ${{ inputs.shard }}
+      shell: bash
+      env:
+        SHARD: ${{ inputs.shard }}
+        AREAS: ${{ inputs.areas }}
+      run: |
+        set -euo pipefail
+        if [ -n "$AREAS" ]; then
+          uv run --locked python scripts/ci_layer.py python --areas "$AREAS" --shard "$SHARD"
+        else
+          uv run --locked python scripts/ci_layer.py python --shard "$SHARD"
+        fi

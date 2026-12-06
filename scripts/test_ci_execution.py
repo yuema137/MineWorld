@@ -133,7 +133,11 @@ class ExecutionTests(unittest.TestCase):
         self.assertGreater(count, 0)
         self.assertEqual(listed, [f"{k}/{count}" for k in range(1, count + 1)])
         self.assertIn("shard: ${{ matrix.shard }}", job)
-        self.assertIn("python --shard ${{ matrix.shard }}", job)
+        # Off Linux the shard goes through the shared native action (#713), which passes it to the layer.
+        self.assertIn("uses: ./.github/actions/python-native\n        with:\n          shard: ${{ matrix.shard }}", job)
+        action = (ci_layer.ROOT / ".github" / "actions" / "python-native" / "action.yml").read_text(encoding="utf-8")
+        self.assertIn('ci_layer.py python --shard "$SHARD"', action)
+        self.assertIn('ci_layer.py python --areas "$AREAS" --shard "$SHARD"', action)
 
     def test_a_draft_is_read_live_and_a_required_gate_fails_on_it_never_skips(self):
         """#685: a run started by a push made while the pull request was a draft, kept by the concurrency group
@@ -276,21 +280,24 @@ class ExecutionTests(unittest.TestCase):
         `test-windows` / `test-macos` each judge their own OS's leg (beside impact-core-native); without a
         platform-specific change the legs are not selected and not judged. Executes each gate's own script."""
         text = (ci_layer.ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-        selected = ("needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_python != '' &&\n"
-                    "      needs.changes.outputs.impact_platforms == 'true' &&")
+        # #713 R1: only the areas holding a platform-marked file, sharded; the gate's WANT is the job's selection.
+        selected = "needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_python_native != '' &&"
         for gate, leg, runner in (("test-windows", "impact-python-windows", "windows-2025"),
                                   ("test-macos", "impact-python-macos", "macos-26")):
             job = text[text.index(f"\n  {leg}:\n") :]
             job = job[: job.index("\n\n")]
             self.assertIn(selected, job, leg)
             self.assertIn(f"runs-on: {runner}", job, leg)
-            self.assertIn('ci_layer.py python --areas "$AREAS"', job, leg)
+            self.assertIn("shard: ${{ fromJSON(needs.changes.outputs.impact_python_native_shards) }}", job, leg)
+            self.assertIn("uses: ./.github/actions/python-native", job, leg)
+            self.assertIn("areas: ${{ needs.changes.outputs.impact_python_native }}", job, leg)
             body = self._gate(text, gate)
             needs = re.search(r"^    needs: \[(.*)\]$", body, re.MULTILINE)
             self.assertIsNotNone(needs, gate)
             self.assertIn(leg, {n.strip() for n in needs.group(1).split(",")}, gate)
             self.assertIn(f"NATIVE_PYTHON: ${{{{ needs.{leg}.result }}}}", body)
-            base = {"CHANGES": "success", "CODE": "true", "MODE": "impact", "WANT": "false", "NATIVE": "skipped",
+            self.assertIn("WANT_PYTHON: ${{ needs.changes.outputs.impact_python_native != '' }}", body)
+            base ={"CHANGES": "success", "CODE": "true", "MODE": "impact", "WANT": "false", "NATIVE": "skipped",
                     "WANT_PYTHON": "false", "NATIVE_PYTHON": "skipped", "RESULT": "skipped"}
             self._run_gate(body, [
                 (f"{gate}: no platform-specific change", base, 0),
@@ -301,6 +308,20 @@ class ExecutionTests(unittest.TestCase):
                                                                "WANT_PYTHON": "true", "NATIVE_PYTHON": "success"}, 1),
                 (f"{gate}: platform Rust only, green", {**base, "WANT": "true", "NATIVE": "success"}, 0),
             ])
+        # A native leg's shards run exactly the selected areas' commands, each once (ci_layer `--areas --shard`).
+        areas = {"cognition/lm-controller", "sdk/python"}
+        lm_pytest = ["uv", "run", "--locked", "pytest", "cognition/lm-controller"]
+        setup = [["cargo", "build", "-p", "mineworld-cli"], *ci_layer.PYTHON_STATIC]
+        whole = [c for c in ci_layer.commands_of("python", None, areas=areas)
+                 if c != lm_pytest and c not in setup and "check_scratch.py" not in " ".join(c)]
+        shards = [ci_layer.commands_of("python", f"{k}/3", areas=areas) for k in (1, 2, 3)]
+        flat = [c for shard in shards for c in shard]
+        for command in whole:
+            self.assertEqual(flat.count(command), 1, command)
+        lm = sorted(f for c in flat if c[:4] == lm_pytest[:4] for f in c[4:] if f.startswith("cognition/lm-controller/"))
+        self.assertEqual(lm, ci_python_shard.lm_files(ci_layer.ROOT))
+        self.assertFalse([c for c in flat if c not in setup and "clients/agent" in " ".join(c)],
+                         "an unselected area's tests never run (the static checks cover every area, as on Linux)")
 
     def test_fast_installs_godot_only_when_the_change_can_reach_the_parse(self):
         """DP-2 (operator, 2026-12-05): `fast`'s Godot action, the GDScript parse and the slice-probe regression run

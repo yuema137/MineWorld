@@ -125,20 +125,29 @@ PLATFORM_LINE = re.compile(
 
 # A Python file that names the platform anywhere, not only on a changed line (#712 review): an edit inside an
 # existing `if sys.platform == "win32":` body, or to a module that imports a Windows-only or POSIX-only module,
-# changes behaviour on one OS. Its areas then also run on Windows and macOS (impact-python-windows/-macos).
-# Each marker's reach over the tracked Python files is counted in the PR that added it (about 27 of 507 area
-# files on 2026-12-06, most of them through sys.platform). An OS difference with no marker (timer resolution,
-# path case, file locking, signal delivery) is invisible here: full runs and a scratch branch cover it (ARC-154).
-PYTHON_PLATFORM_MARKER = re.compile(
-    r"sys\.platform|\bos\.name\b|platform\.system\(\)"
-    r"|\bctypes\b|\bmsvcrt\b|\bwinreg\b|\b_winapi\b"
-    r"|\bfcntl\b|\btermios\b|\bimport pwd\b|\bpwd\.|\bimport grp\b|\bgrp\.|\bimport resource\b"
-    r"|\bresource\.(?:setrlimit|getrlimit|getrusage)"
-    r"|CREATE_NEW_PROCESS_GROUP|CREATE_NO_WINDOW|DETACHED_PROCESS|STARTUPINFO|STARTF_"
-    r"|CTRL_BREAK_EVENT|CTRL_C_EVENT|SIGBREAK|signal\.SIGKILL"
-    r"|start_new_session|preexec_fn|\bos\.setsid\b|\bos\.killpg\b|\bos\.getpgid\b"
-)
-NATIVE_RUNS = "macOS and Windows run the Rust and Python selection"
+# changes behaviour on one OS. The file's area then also runs on Windows and macOS (impact-python-windows/-macos),
+# the file's own area only (#713 review R1). The file is read at the base and at the head, so removing a platform
+# branch counts too. One entry per family; the self-test holds a sample for each (ci_impact_selftest
+# PLATFORM_SAMPLES, exactly these keys), and the PR that adds an entry counts its reach over the tracked Python
+# files. An OS difference with no marker (timer resolution, path case, file locking, signal delivery) is invisible
+# here: full runs and a scratch branch cover it (ARC-154).
+PYTHON_PLATFORM_MARKERS: dict[str, str] = {
+    "platform names": r"sys\.platform|\bos\.name\b|platform\.system\(\)",
+    "Windows-only modules": r"\bctypes\b|\bmsvcrt\b|\bwinreg\b|\b_winapi\b",
+    "POSIX-only modules": r"\bfcntl\b|\btermios\b|\bimport pwd\b|\bpwd\.|\bimport grp\b|\bgrp\.|\bimport resource\b"
+                          r"|\bresource\.(?:setrlimit|getrlimit|getrusage)",
+    "Windows process creation": r"CREATE_NEW_PROCESS_GROUP|CREATE_NO_WINDOW|DETACHED_PROCESS|STARTUPINFO|STARTF_",
+    "one-OS signals and console events": r"CTRL_BREAK_EVENT|CTRL_C_EVENT|\bSIGBREAK\b"
+                                         r"|signal\.SIG(?:KILL|HUP|USR1|USR2|CHLD|ALRM|PIPE|QUIT|STOP|CONT|WINCH|TSTP)\b",
+    "POSIX sessions and process groups": r"start_new_session|preexec_fn|\bos\.setsid\b|\bos\.killpg\b|\bos\.getpgid\b",
+    "event loops and their OS hooks": r"SelectorEventLoop|ProactorEventLoop|EventLoopPolicy|\badd_signal_handler\b"
+                                      r"|\badd_reader\b|\bAF_UNIX\b",
+    # Not `shutil.which`, `os.pathsep` or `os.linesep` (#713 review nit): 9, 4 and 0 area files on 2026-12-06, used
+    # for ordinary lookups far more than for OS branches; their differences are left to full runs (ARC-154).
+    "paths and file modes": r"\bPurePosixPath\b|\bPureWindowsPath\b|\bos\.symlink\b|\bos\.chmod\b",
+}
+PYTHON_PLATFORM_MARKER = re.compile("|".join(f"(?:{pattern})" for pattern in PYTHON_PLATFORM_MARKERS.values()))
+NATIVE_RUNS = "macOS and Windows run the Rust selection, and the Python areas that hold a platform-marked file"
 
 # The repository-scan suite: joins every non-empty Rust selection.
 SCAN_PACKAGE_DIR = "tests/acceptance"
@@ -234,6 +243,7 @@ class Selection:
     farfield: bool = False  # a Godot target an impact run gives its own job (ci_godot.IMPACT_OWN_JOB)
     removability: bool = False
     platforms: bool = False
+    native_python: set[str] = field(default_factory=set)  # areas holding a platform-marked changed file (#713)
     reasons: list[str] = field(default_factory=list)
 
     def add_test(self, target: str, package: str) -> None:
@@ -551,9 +561,10 @@ def is_platform_path(path: str) -> bool:
 
 
 def select(paths: list[str], workspace: Workspace, readers: Readers, changed_lines: list[str],
-           is_docs: Callable[[str], bool], read: Callable[[str], str | None]) -> Selection:
-    """The impact selection of a change set. `read` gives a changed file's text at the head (None when the head
-    deletes it): a Python file that names the platform anywhere makes the change platform-specific."""
+           is_docs: Callable[[str], bool], versions: Callable[[str], list[str]]) -> Selection:
+    """The impact selection of a change set. `versions` gives a changed file's texts at the base and the head
+    (those that exist): a Python file that names the platform anywhere in either makes the change platform-specific
+    and runs its own area natively."""
     selection = Selection()
     rust = False
     for path in paths:
@@ -573,13 +584,21 @@ def select(paths: list[str], workspace: Workspace, readers: Readers, changed_lin
         elif fast_covered(path):
             selection.reasons.append(f"{path}: covered by fast")
             continue
+        marker = None
+        if path.endswith(".py"):
+            marker = next((m for text in versions(path) if (m := PYTHON_PLATFORM_MARKER.search(text))), None)
         if is_platform_path(path):
             selection.platforms = True
             selection.reasons.append(f"{path}: platform-specific: {NATIVE_RUNS}")
-        elif path.endswith(".py") and (marker := PYTHON_PLATFORM_MARKER.search(read(path) or "")):
+        elif marker is not None:
             selection.platforms = True
-            selection.reasons.append(f"{path}: names the platform (`{marker.group(0)}`, anywhere in the file): "
-                                     f"{NATIVE_RUNS}")
+            selection.reasons.append(f"{path}: names the platform (`{marker.group(0)}`, anywhere in the file at "
+                                     f"the base or the head): {NATIVE_RUNS}")
+        if path.endswith(".py") and (marker is not None or is_platform_path(path)):
+            owners = {area for area in PYTHON_AREAS if path.startswith(area + "/")} | PYTHON_AREA_SCRIPTS.get(path, set())
+            selection.native_python |= owners
+            if owners:
+                selection.reasons.append(f"{path}: natively on Windows and macOS: {', '.join(sorted(owners))}")
         if path.endswith("/Cargo.toml"):
             selection.removability = True
         package = workspace.owner(path)
@@ -625,20 +644,34 @@ def workspace_of(root: Path = ROOT) -> Workspace:
         raise Unknown(f"cargo metadata unreadable: {error}") from error
 
 
-def head_reader(head: str) -> Callable[[str], str | None]:
-    """A changed file's text at `head`: None when the head has no such file (a deletion); any other git failure
-    raises Unknown, so the run fails closed to full rather than missing a platform marker."""
+def git_text(revision: str, path: str, root: Path = ROOT) -> str | None:
+    """`path`'s text at `revision`: None when the revision has no such file (an addition or a deletion); any other
+    git failure raises Unknown, so the run fails closed to full rather than missing a platform marker (#713 R2)."""
+    result = subprocess.run(["git", "show", f"{revision}:{path}"], cwd=root, capture_output=True, text=True,
+                            encoding="utf-8", errors="replace")
+    if result.returncode == 0:
+        return result.stdout
+    # git says "exists on disk, but not in <sha>" for a commit it does not have (a shallow fetch) as well as for a
+    # file the commit lacks: only a commit that exists makes the answer "no such file".
+    known = subprocess.run(["git", "cat-file", "-e", f"{revision}^{{commit}}"], cwd=root, capture_output=True)
+    if known.returncode == 0 and ("does not exist" in result.stderr or "exists on disk, but not in" in result.stderr):
+        return None
+    raise Unknown(f"`git show {revision}:{path}` failed: {result.stderr.strip()}")
 
-    def read(path: str) -> str | None:
-        result = subprocess.run(["git", "show", f"{head}:{path}"], cwd=ROOT, capture_output=True, text=True,
-                                encoding="utf-8", errors="replace")
-        if result.returncode == 0:
-            return result.stdout
-        if "does not exist" in result.stderr or "exists on disk, but not in" in result.stderr:
-            return None
-        raise Unknown(f"`git show {head}:{path}` failed: {result.stderr.strip()}")
 
-    return read
+def file_versions(base: str, head: str, root: Path = ROOT) -> Callable[[str], list[str]]:
+    """A changed file's texts at the merge base of `base` and `head` (where the three-dot diff starts) and at the
+    head, those that exist. The merge base is found once; failing to find it raises Unknown (full)."""
+    result = subprocess.run(["git", "merge-base", base, head], cwd=root, capture_output=True, text=True)
+    if result.returncode != 0 or not result.stdout.strip():
+        raise Unknown(f"`git merge-base {base} {head}` failed: {result.stderr.strip()}")
+    merge_base = result.stdout.strip()
+
+    def versions(path: str) -> list[str]:
+        texts = [git_text(merge_base, path, root), git_text(head, path, root)]
+        return [text for text in texts if text is not None]
+
+    return versions
 
 
 def changed_lines(base: str, head: str) -> list[str]:
@@ -677,7 +710,7 @@ def main(arguments: list[str]) -> int:
         paths = ci_changes.git_diff(base, head, False)
         workspace = workspace_of()
         selection = select(paths, workspace, git_readers, changed_lines(base, head), ci_changes.is_docs,
-                           head_reader(head))
+                           file_versions(base, head))
         print("\n".join(f"[impact] {reason}" for reason in selection.reasons + selection.full))
         print(json.dumps({"full": selection.full, "shards": selection.shards(workspace),
                           "python": sorted(selection.python), "godot": selection.godot,

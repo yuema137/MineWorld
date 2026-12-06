@@ -87,16 +87,34 @@ def place(weights: list[float], count: int) -> list[int]:
     return shard_of
 
 
-def shard_commands(area_commands: list[tuple[str, list[str]]], root: Path, indices: list[int],
-                   count: int) -> tuple[list[list[str]], list[list[str]]]:
-    """The `pytest` and other area commands of shards `indices` (1-based) of `count`: (lm pytest command, others).
-    `area_commands` is the layer's (area, command) list; lm-controller's own pytest command is replaced by its
-    files."""
+def units(area_commands: list[tuple[str, list[str]]], root: Path) -> tuple[list[str], list[list[str]], list[float]]:
+    """The layer's units: lm-controller's test files (when its pytest command is among `area_commands`), the other
+    area commands, and every unit's weight in Linux seconds, files first."""
     lm_pytest = ["uv", "run", "--locked", "pytest", LM]
     others = [command for _, command in area_commands if command != lm_pytest]
     files = lm_files(root) if any(command == lm_pytest for _, command in area_commands) else []
     weights = [LM_FILE_SECONDS.get(Path(name).name, DEFAULT_FILE) for name in files]
     weights += [weight_of_command(command) for command in others]
+    return files, others, weights
+
+
+NATIVE_SHARD_SECONDS = 1600.0
+"""The Linux seconds one native impact-python shard carries at most, as one third of the full layer does (the full
+run's thirds took 19-35 min on Linux, 23-39 on macOS and 41-60 on Windows, run 47640381561)."""
+
+
+def shard_count(area_commands: list[tuple[str, list[str]]], root: Path, most: int = 3) -> int:
+    """How many shards the selected areas need so that none carries more than NATIVE_SHARD_SECONDS (1..most)."""
+    total = sum(units(area_commands, root)[2])
+    return max(1, min(most, -int(-total // NATIVE_SHARD_SECONDS)))
+
+
+def shard_commands(area_commands: list[tuple[str, list[str]]], root: Path, indices: list[int],
+                   count: int) -> tuple[list[list[str]], list[list[str]]]:
+    """The `pytest` and other area commands of shards `indices` (1-based) of `count`: (lm pytest command, others).
+    `area_commands` is the layer's (area, command) list; lm-controller's own pytest command is replaced by its
+    files."""
+    files, others, weights = units(area_commands, root)
     shard_of = place(weights, count)
     wanted = {index - 1 for index in indices}
     mine_files = [name for unit, name in enumerate(files) if shard_of[unit] in wanted]

@@ -14,7 +14,11 @@ from collections.abc import Callable
 from pathlib import Path
 
 import ci_shard
-from ci_impact import BINARY_AREAS, FARFIELD_CLIENT_PREFIXES, MAX_SHARDS, PYTHON_AREAS, WORD, Selection, Workspace, git_readers, select
+import re
+
+from ci_impact import (BINARY_AREAS, FARFIELD_CLIENT_PREFIXES, MAX_SHARDS, PYTHON_AREAS, PYTHON_PLATFORM_MARKER,
+                       PYTHON_PLATFORM_MARKERS, WORD, Selection, Unknown, Workspace, file_versions, git_readers,
+                       git_text, select)
 
 
 def synthetic() -> Workspace:
@@ -98,13 +102,42 @@ SYNTHETIC_READERS = {
     "scripts/test_ci_execution.py": ["tools/cli/tests/guide.rs"],
 }
 
-# A changed file's text at the head, for the whole-file platform scan (#712 review); any other path reads as None.
-SYNTHETIC_TEXTS = {
-    "sdk/python/mineworld/client.py": "import json\n\ndef connect():\n    return json.dumps({})\n",
-    "sdk/python/mineworld/console.py": "import msvcrt\n\ndef key():\n    return msvcrt.getwch()\n",
+# A changed file's texts at the merge base and the head, for the whole-file platform scan (#712 review, #713);
+# any other path has none.
+SYNTHETIC_TEXTS: dict[str, list[str]] = {
+    "sdk/python/mineworld/client.py": ["import json\n\ndef connect():\n    return json.dumps({})\n"],
+    "sdk/python/mineworld/branch.py": ["def pick():\n    return 1\n",
+                                       'import sys\n\ndef pick():\n    if sys.platform == "win32":\n        return 2\n'],
+    "sdk/python/mineworld/console.py": ["import msvcrt\n\ndef key():\n    return msvcrt.getwch()\n"] * 2,
     "cognition/lm-controller/src/mineworld_cognition/backend/winjob.py":
-        "import ctypes\n\ndef assign(handle):\n    return ctypes.windll.kernel32.AssignProcessToJobObject(handle)\n",
+        ["import ctypes\n\ndef assign(handle):\n    return ctypes.windll.kernel32.AssignProcessToJobObject(handle)\n"],
+    # The head removes the platform branch: the base still names it, so the change is platform-specific.
+    "sdk/python/mineworld/session.py": ["import os\n\ndef detach():\n    os.setsid()\n", "def detach():\n    pass\n"],
+    "scripts/check_optional_packs.py": ["import sys\nWINDOWS = sys.platform == 'win32'\n"],
 }
+
+# One sample per PYTHON_PLATFORM_MARKERS family (#713 R2): the self-test requires exactly these keys, each sample
+# matched by its own family's pattern, so a family dropped or emptied fails by name. Several alternatives per family
+# are listed: each is checked on its own (a line per alternative).
+PLATFORM_SAMPLES: dict[str, list[str]] = {
+    "platform names": ['if sys.platform == "win32":', 'if os.name == "nt":', "platform.system()"],
+    "Windows-only modules": ["import ctypes", "import msvcrt", "import winreg", "import _winapi"],
+    "POSIX-only modules": ["import fcntl", "import termios", "import pwd", "grp.getgrnam(x)", "import resource",
+                           "resource.setrlimit(a, b)"],
+    "Windows process creation": ["subprocess.CREATE_NEW_PROCESS_GROUP", "CREATE_NO_WINDOW", "DETACHED_PROCESS",
+                                 "subprocess.STARTUPINFO()", "STARTF_USESHOWWINDOW"],
+    "one-OS signals and console events": ["signal.CTRL_BREAK_EVENT", "signal.CTRL_C_EVENT", "signal.SIGBREAK",
+                                          "signal.SIGKILL", "signal.SIGHUP", "signal.SIGCHLD", "signal.SIGUSR1"],
+    "POSIX sessions and process groups": ["Popen(x, start_new_session=True)", "preexec_fn=f", "os.setsid()",
+                                          "os.killpg(g, s)", "os.getpgid(p)"],
+    "event loops and their OS hooks": ["asyncio.SelectorEventLoop()", "asyncio.ProactorEventLoop()",
+                                       "asyncio.WindowsSelectorEventLoopPolicy()", "loop.add_signal_handler(s, f)",
+                                       "loop.add_reader(fd, f)", "socket.AF_UNIX"],
+    "paths and file modes": ["PurePosixPath(x)", "PureWindowsPath(x)", "os.symlink(a, b)", "os.chmod(p, 0o755)"],
+}
+# Lines that must not mark a file: signals both OSes have, look-alikes, and the lookups left out on purpose.
+NOT_PLATFORM = ["signal.SIGINT", "signal.SIGTERM", "import platformdirs", "self.name", "resources = []",
+                "pathlib.Path(x)", "os.path.join(a, b)", "shutil.which('uv')", "os.pathsep", "os.linesep"]
 
 
 def cases() -> list[tuple[str, list[str], list[str], dict]]:
@@ -180,17 +213,31 @@ def cases() -> list[tuple[str, list[str], list[str], dict]]:
         ("#660: a file in a fixtures directory a source lists selects that package",
          ["clients/agent/tests/fixtures/market-town-start.json"], [],
          {"full": False, "packages_has": {"mw-support"}, "absent": {"mw-cli"}, "farfield": False}),
-        ("#712 review: a changed Python line that branches on sys.platform runs the area natively",
-         ["sdk/python/mineworld/client.py"], ['if sys.platform == "win32":'],
-         {"full": False, "python": {"sdk/python"}, "platforms": True}),
+        ("#712 review: a changed Python line that branches on sys.platform runs its area natively",
+         ["sdk/python/mineworld/branch.py"], ['    if sys.platform == "win32":'],
+         {"full": False, "python": {"sdk/python"}, "platforms": True, "native": {"sdk/python"}}),
         ("#712 review: an edit to a file that imports msvcrt, on a line that names no platform, runs it natively",
          ["sdk/python/mineworld/console.py"], ["    return 1"],
-         {"full": False, "python": {"sdk/python"}, "platforms": True}),
+         {"full": False, "python": {"sdk/python"}, "platforms": True, "native": {"sdk/python"}}),
         ("#712 review: a module that drives the OS through ctypes (winjob.py; its name matches no platform "
          "segment) runs natively", ["cognition/lm-controller/src/mineworld_cognition/backend/winjob.py"], ["x = 1"],
-         {"full": False, "python_has": {"cognition/lm-controller"}, "platforms": True}),
+         {"full": False, "python_has": {"cognition/lm-controller"}, "platforms": True,
+          "native": {"cognition/lm-controller"}}),
+        ("#713: removing a platform branch is platform-specific (the base names it)",
+         ["sdk/python/mineworld/session.py"], ["    pass"],
+         {"full": False, "platforms": True, "native": {"sdk/python"}}),
+        ("#713 R1: only the marked file's area runs natively, never the whole selection: a marked file beside a "
+         "Rust change that reaches the binary", ["sdk/python/mineworld/console.py", "server/src/lib.rs"], [],
+         {"full": False, "python_has": set(BINARY_AREAS), "platforms": True, "native": {"sdk/python"}}),
+        ("#713 R1: an unmarked area changed beside a marked one stays on Linux",
+         ["tools/onboarding/src/onboarding/plan.py", "sdk/python/mineworld/console.py"], [],
+         {"full": False, "python_has": {"tools/onboarding", "sdk/python"}, "native": {"sdk/python"}}),
+        ("#713 R1: a platform-specific Rust change keeps the binary areas on Linux", ["kernel/src/windows.rs"], [],
+         {"full": False, "platforms": True, "native": set()}),
+        ("#713: a marked repository script runs the areas that run it natively", ["scripts/check_optional_packs.py"],
+         [], {"full": False, "platforms": True, "native": {"entities"}}),
         ("#712 review: a plain Python change stays on Linux", ["sdk/python/mineworld/client.py"], ["    return 1"],
-         {"full": False, "python": {"sdk/python"}, "platforms": False}),
+         {"full": False, "python": {"sdk/python"}, "platforms": False, "native": set()}),
         ("#631: a member's pyproject.toml runs its area and clients/agent's confinement test",
          ["tools/onboarding/pyproject.toml"], [],
          {"full": False, "python": {"tools/onboarding", "clients/agent"}}),
@@ -284,6 +331,62 @@ def farfield_prefix_cases() -> list[tuple[str, list[str], list[str], dict]]:
     return [(f"#674: every client prefix runs farfield: {prefix}", [path], [], {"full": False, "farfield": True})
             for prefix, path in FARFIELD_PREFIX_PATHS.items()]
 
+def platform_marker_checks() -> int:
+    """Every marker family has samples, each matched by its own family and by the union; the look-alikes are not
+    (#713 R2: a family or an alternative dropped fails by name)."""
+    failed = 0
+    if set(PLATFORM_SAMPLES) != set(PYTHON_PLATFORM_MARKERS):
+        failed += 1
+        print(f"[self-test] FAIL impact: platform samples and markers differ: "
+              f"{sorted(set(PLATFORM_SAMPLES) ^ set(PYTHON_PLATFORM_MARKERS))}")
+    for family, samples in PLATFORM_SAMPLES.items():
+        pattern = re.compile(PYTHON_PLATFORM_MARKERS.get(family, "(?!)"))
+        missed = [sample for sample in samples if not (pattern.search(sample) and PYTHON_PLATFORM_MARKER.search(sample))]
+        failed += bool(missed)
+        print(f"[self-test] {'FAIL' if missed else 'ok  '} impact: platform marker family {family}"
+              f"{': misses ' + repr(missed) if missed else ''}")
+    marked = [line for line in NOT_PLATFORM if PYTHON_PLATFORM_MARKER.search(line)]
+    failed += bool(marked)
+    print(f"[self-test] {'FAIL' if marked else 'ok  '} impact: look-alikes are not platform markers"
+          f"{': ' + repr(marked) if marked else ''}")
+    return failed
+
+
+def git_text_checks() -> int:
+    """The real reader of a changed file's texts fails closed (#713 R2): a missing file is None (an addition or a
+    deletion), any other git failure raises Unknown, which makes the run full (ci_changes.resolve)."""
+    failed = 0
+    with tempfile.TemporaryDirectory() as directory:
+        repo = Path(directory)
+        commit = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "x"]
+        (repo / "a.py").write_text("import sys\n", encoding="utf-8")
+        (repo / "b.py").write_text("import os\nos.setsid()\n", encoding="utf-8")
+        for command in (["git", "init", "-q"], ["git", "add", "."], commit):
+            subprocess.run(command, cwd=repo, check=True)
+        base = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True).stdout.strip()
+        (repo / "b.py").write_text("pass\n", encoding="utf-8")  # the head removes the platform call
+        for command in (["git", "add", "."], commit):
+            subprocess.run(command, cwd=repo, check=True)
+        checks = [("a file at the head is read", lambda: git_text("HEAD", "a.py", repo) == "import sys\n"),
+                  ("a file the revision lacks is None", lambda: git_text("HEAD", "gone.py", repo) is None),
+                  ("a changed file is read at the merge base and the head (a removed platform call is seen)",
+                   lambda: file_versions(base, "HEAD", repo)("b.py") == ["import os\nos.setsid()\n", "pass\n"])]
+        for name, check in checks:
+            good = check()
+            failed += not good
+            print(f"[self-test] {'ok  ' if good else 'FAIL'} impact: {name}")
+        for name, call in (("an unknown revision", lambda: git_text("0" * 40, "a.py", repo)),
+                           ("no merge base", lambda: file_versions("0" * 40, "HEAD", repo))):
+            try:
+                call()
+                good = False
+            except Unknown:
+                good = True
+            failed += not good
+            print(f"[self-test] {'ok  ' if good else 'FAIL'} impact: {name} raises Unknown (the run is full)")
+    return failed
+
+
 def self_test(is_docs: Callable[[str], bool] | None = None) -> int:
     if is_docs is None:
         import ci_changes  # beside this script; imported late: it imports ci_impact
@@ -300,7 +403,7 @@ def self_test(is_docs: Callable[[str], bool] | None = None) -> int:
                   f"missing {sorted(expected_prefixes - have)}, extra {sorted(have - expected_prefixes)}")
     for name, paths, lines, expected in cases():
         got = select(paths, workspace, lambda prefix: SYNTHETIC_READERS.get(prefix, []), lines, is_docs,
-                     SYNTHETIC_TEXTS.get)
+                     lambda path: SYNTHETIC_TEXTS.get(path, []))
         core = got.core(workspace)
         problems = []
         if "full" in expected and bool(got.full) != expected["full"]:
@@ -320,6 +423,8 @@ def self_test(is_docs: Callable[[str], bool] | None = None) -> int:
         for flag in ("python", "godot", "farfield", "removability", "platforms"):
             if flag in expected and getattr(got, flag) != expected[flag]:
                 problems.append(f"{flag}={getattr(got, flag)}")
+        if "native" in expected and got.native_python != expected["native"]:
+            problems.append(f"native={sorted(got.native_python)}")
         if "shards" in expected and len(got.shards(workspace)) != expected["shards"]:
             problems.append(f"shards={got.shards(workspace)}")
         failed += bool(problems)
@@ -343,6 +448,8 @@ def self_test(is_docs: Callable[[str], bool] | None = None) -> int:
         good = found == ["a/tests/relative.rs", "b/tests/concat.rs"]
         failed += not good
         print(f"[self-test] {'ok  ' if good else 'FAIL'} impact: git grep matches a content root as a whole word: {found}")
+    failed += platform_marker_checks()
+    failed += git_text_checks()
     # The shard count follows ARC-110's weights: a hub-sized selection takes the full run's six shards.
     heavy = Selection(tests={unit: {"mw-cli"} for unit in ci_shard.WEIGHTS if unit not in (ci_shard.DOC, ci_shard.LIB_BINS)})
     count = len(heavy.shards(workspace))
@@ -350,7 +457,7 @@ def self_test(is_docs: Callable[[str], bool] | None = None) -> int:
     failed += not good
     print(f"[self-test] {'ok  ' if good else 'FAIL'} impact: every weighed unit takes {MAX_SHARDS} shards ({count})")
     # The partition stays complete: each shard's units together are the selection's.
-    sel = select(["kernel/src/lib.rs"], workspace, lambda prefix: [], [], is_docs, lambda path: None)
+    sel = select(["kernel/src/lib.rs"], workspace, lambda prefix: [], [], is_docs, lambda path: [])
     core = sel.core(workspace)
     parts = ci_shard.partition(core["units"], 3, ci_shard.WEIGHTS)
     good = sorted(u for part in parts for u in part) == sorted(core["units"])
