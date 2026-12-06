@@ -1,10 +1,20 @@
-# PR design — dialogue B2: one recall per stated fact, value-checked against the line and the words (DRAFT r2)
+# PR design — dialogue B2: one recall per stated fact, value-checked against the line and the words
 
-**Status:** DRAFT r2, 2026-12-06. **Not approved; do not implement.** Revised after the red team's review
-(`_reviews/dialogue-b2-20261206.md`: "freezable after fixes"; H1, M1–M3 and the safety rule are applied here; §10
-records what changed). It waits for the operator's ruling (§9, Q1 and Q2). Branch: a new branch of its own, named
-when this design is frozen (not `mvp0/pr-dialogue-b-followup`, #718, which only carries this document for review and
-merges without B2). #565 is merged, as certified on Qwen.
+**DESIGN FROZEN 2026-12-06.** Operator ruling, 2026-12-06 evening, relayed by the primary coordinator: on the list
+item "dialogue B2: structured recalls `{fact, quote}` with a deterministic value check and one content re-ask;
+`max_calls` 1→2 for content re-asks; gate cap 8→10 and ledger 7→9 per hour, with evidence recording calls per turn
+and at most one content re-ask per turn; Q1 and Q2 as recommended", the operator answered **"我觉得这些可以都按建议"**
+("I think these can all go as recommended"). Q1 and Q2 (§9) are therefore answered **as recommended**; Q3–Q7 stand
+as recommended. Text r2 (red team `_reviews/dialogue-b2-20261206.md`, "freezable after fixes", applied; §10). The
+frozen text is confirmed by the second reviewer before implementation starts.
+
+**Frozen:** scope (§1–§8), invariants (§3–§5), acceptance (§8, with §11's evidence rules). Progress, evidence and
+bounded corrections stay writable in §12. A change to a check, an outcome, a cap or the acceptance goes back to the
+operator.
+
+**Branch:** `mvp0/pr-dialogue-b2-fact-recalls` from `main` (this document's freeze is its first commit, a docs PR).
+Implementation runs in a fresh session on its own branch, `mvp0/pr-dialogue-b2-impl` from `main` after this freeze
+merges, per the execution contract (§11). #565 and #718 are merged; #565 remains certified on Qwen.
 
 **Why.** LM acceptance must pass on both the local Qwen 9B pin and `gpt-5.6-luna` (operator, 2026-12-06). On luna, the
 gate fails criterion (e) only. Turn 7 quoted the correction line "Same locker code" as the source of the code, a line
@@ -117,7 +127,7 @@ correction):
   - (a) Raise this gate's `CALL_CAP` to **10** (ledger 9 per wall hour) in the same ruling as `max_calls` 1 → 2.
   - (b) Keep 8, and classify a miss caused by the cap (a re-ask refused by the precheck, or a `GATE FAILED ON BUDGET`)
     as **INCONCLUSIVE**, not FAIL.
-- **Recommendation: (a), cap 10.**
+- **Recommendation: (a), cap 10. Ruled 2026-12-06: (a), cap 10, ledger 9 per wall hour.**
   - It makes the gate measure the model and the contract rather than the scheduler.
   - The extra 2 calls are exactly the measured re-ask demand.
   - It costs $0 on Qwen and under a cent on luna.
@@ -189,7 +199,7 @@ correction):
   - **E-1** (attribution accuracy) is computed from `Quoted` outcomes.
   - B is a step toward MA-4 and M1′, not a detour.
 
-**Operator questions (final):**
+**Operator questions (final; both answered 2026-12-06 "as recommended": Q1 yes, Q2 cap 10 and ledger 9):**
 
 | # | Question | Recommendation |
 | --- | --- | --- |
@@ -214,3 +224,89 @@ Q6, settled: the §11.29 clarified sentence never reached `main` (removed in #71
   it back; descriptive facts keep the words with `value_missing`.
 - **Reruns:** the #565 dry gates (g16) and Milestone D IC-8 are added to the re-record step; the committed recorded
   decision logs are listed.
+
+## 11. Execution contract (for a fresh session that starts cold)
+
+**Authority.** This document, frozen. Read it in full first, then `pr-playable-dialogue-memory.md` §6 (the gate,
+its rubric (a)–(f), the loud budget rule), §11.14, §11.17, §11.20 (quote resolution and trace), §11.24 (the 9B pin),
+§11.28 (the luna FAIL on (e)), §11.30 (the A/B probes); `docs/ENGINEERING_STANDARDS.md`; `CLAUDE.md`. No other
+document may widen scope.
+
+**Base and ownership.** Branch `mvp0/pr-dialogue-b2-impl` from current `origin/main`, in its own worktree under
+`/Users/yuema137/mineworld-worktrees/`. One session owns it. Heavy jobs (cargo builds, the gates) go through
+`/Users/yuema137/mineworld-worktrees/cast-slots/with-slot.sh`; respect the coordinator's `cast-slots/PAUSE`.
+
+**Affected paths (audit each before editing; do not invent structure).**
+- `cognition/lm-controller/src/mineworld_cognition/controller/choice.py`: `RECALL_SCHEMA` (today `{"quote"}`),
+  `RECALLS_MAX` 8 unchanged.
+- `cognition/lm-controller/src/mineworld_cognition/controller/validate.py`: `_recalls`, `_traced`, `Quoted`; the new
+  outcomes and checks C1–C4; the digit safety rule (§5).
+- `cognition/lm-controller/src/mineworld_cognition/memory/attribution.py` (new): `value_words`, `STOP_WORDS`
+  (English, keyed by `locale`); `memory/retrieve.py` keeps `normal_words`, `quoted`, `trace`.
+- `cognition/lm-controller/src/mineworld_cognition/controller/consult.py`: the content re-ask (reasons
+  `unsupported_fact`, `fact_not_said`, `uncovered_value`) through the existing `Reask` path; the ledger precheck
+  before a re-ask (§4); at most **one content re-ask per consult**.
+- `cognition/lm-controller/src/mineworld_cognition/controller/prompt.py`: the recall rule and its example, for
+  `{fact, quote}`.
+- Goldens: `cognition/lm-controller/tests/fixtures/{social_choice,fill_choice}.schema.json`,
+  `prompt_request.json`, `prompt_request_attributes.json`.
+- Scripted stubs: `cognition/lm-controller/tests/milestone_d_cognition.py` (`cited`),
+  `cognition/lm-controller/tests/correction_cognition.py` (`_say`), plus the new variants of §8.3.
+- Re-recordings, no model: Milestone D via `cognition/lm-controller/tests/milestone_d_stub_server.py` and
+  `record_the_milestone_d_cassette` (`tools/cli/tests/milestone_d.rs`), giving
+  `tests/cassettes/milestone_d.jsonl` and `tests/fixtures/milestone_d.decisions.jsonl`; the price clerk with
+  `PRICE_REPORTER_RECORD=1` (`test_price_reporter_replay.py`). Diff-review every re-recorded file.
+- Gate harness: `tools/cli/tests/correction/mod.rs` — `CALL_CAP` 8 → **10**, `LEDGER_CALLS_PER_HOUR` 7 → **9**, the
+  gate's `max_calls = 1` → **2** with transport and semantic retry attempts held so that only a content re-ask can use
+  the second call; `tools/cli/tests/correction_memory.rs` evidence (below).
+
+**Invariants (frozen).** §3's C1–C4 exactly; `no_value` never valid for (e); fail-closed normalization as §2 lists;
+the digit safety rule (a wrong or uncited number is never spoken as remembered); the controller never rewrites the
+model's words; no world, server, protocol, System Pack or rule-controller change; the rubric text unchanged.
+
+**Evidence the gate must record (ruled 2026-12-06).** In `evidence.json` per turn: the model calls charged to that
+turn (first ask and re-ask separately), and the content re-asks used. A run with **more than one content re-ask in a
+turn** is a FAIL of the harness's integrity, not of the model. The total against the cap of 10 and the ledger of 9
+per hour, and a `GATE FAILED ON BUDGET` line on an 11th call, as §6 of the gate requires.
+
+**Commits (each with implementation, deterministic validation and LLM logic review as separate items, §3.1).**
+1. `value_words`, the stop list and C1–C4 as pure functions, with §8.1's unit cases and §8.2's planted mutations.
+2. Schema, validation outcomes, the re-ask and the safety rule in the controller; prompt and goldens.
+3. Stubs and re-recordings; reruns: #565's dry gates (`g16` set, 4 runs, `MINEWORLD_CORRECTION_GATE_DRY=1`), Milestone
+   D IC-8, the correction scenario, the replay tests, the cognition suite (impact-selected; no local full workspace
+   run with other lanes busy).
+4. Gate harness caps and evidence; the dry scripted cases of §8.3 (i)–(iii).
+5. Live gates (§8.4), evidence committed under `dialogue-memory-evidence/`, plan §12 updated.
+
+**Acceptance (frozen).** All of §8, and specifically:
+- **luna:** the §6 live gate with `MINEWORLD_CORRECTION_GATE_PRESET=openai MINEWORLD_CORRECTION_GATE_MODEL=gpt-5.6-luna`
+  passes (a)–(f), **including (e)**, recorded;
+- **Qwen:** the same gate on the pinned `qwen3.5:9b-q4_K_M-mwgate` (built from
+  `cognition/lm-controller/tests/fixtures/ollama/qwen3.5-9b-q4km-gate.Modelfile`; verify with
+  `ollama show --parameters`) **still passes** (a)–(f), recorded, under the coordinator's pause;
+- both evidence directories record calls per turn and at most one content re-ask per turn.
+A failure of either gate stops the work and goes to the coordinator with the evidence; no rubric, cap or check is
+loosened to pass.
+
+**Spending.** luna only, inside the operator's US$20 pre-approval (US$0.5604 used as of 2026-12-06, per
+`spend-ledger.md`). Expected under US$0.01 per luna gate run. Log every paid call's row (date, lane, calls, tokens,
+cost, running totals) in `spend-ledger.md` before reporting. Qwen is local and free. Stop and ask before any run that
+would take the luna total past US$5.
+
+**Secrets.** Load the key only inside the command that calls the API: `. ~/.config/mineworld/secrets.env; export
+OPENAI_API_KEY`; check it only with `test -n "$OPENAI_API_KEY"`. Never print, copy or commit it. No `set -a`.
+
+**Validation and CI.** Local: ruff, pyright (strict), the impact-selected pytest set, `cargo clippy -p mineworld-cli
+--tests -D warnings`, the dry gates. Remote: the PR's impact-selected CI on the exact head. Record local and remote
+separately; a test not run is not a pass.
+
+**Stop conditions.** Any change to a frozen invariant, an outcome name, a cap, the rubric, a public contract beyond
+the recall shape, or a spend beyond the above goes back to the coordinator with evidence and the smallest revision.
+
+**Lane rules.** No `sed -i`, no inline `python -c`, no heredocs, no curl; scripts and commit messages are files.
+Never push `main`, never force-push, never merge, never tag. One push per review round unless the coordinator says
+otherwise.
+
+## 12. Progress and evidence
+
+- 2026-12-06: frozen (this commit). Implementation not started.

@@ -364,7 +364,7 @@ cat $TL/calls/*.jsonl $TL/calls.jsonl | grep -o '"input_tokens": [0-9]*\|"output
 - Alice 的回复是否真正用上她记得的内容，也是 #565 的验收：那个场景，加上它在固定 qwen 模型上的 live gate 9。
   同一个 gate 在 luna 上（2026-12-06）只在 (e) 上失败（`pr-playable-dialogue-memory.md` §11.28）。按两个模型都要通过的
   规定，luna 上的这一半在某个修复在两个模型上都通过 gate 之前保持未完成；候选是 B2 设计
-  （`pr-dialogue-b2-fact-recalls.md`，DRAFT，未批准）。
+  （`pr-dialogue-b2-fact-recalls.md`，2026-12-06 冻结，尚未实现）。
 
 停掉模型（或者根本不启动），Alice 继续按 `rule` 生活，检查 9 已经说明了这一点。
 

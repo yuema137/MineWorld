@@ -401,8 +401,8 @@ invalid_answers and fallbacks anyway (§3), so that a mostly invalid run stays v
 - Whether Alice's replies actually use what she remembers is also #565's acceptance: that scenario plus live gate 9
   on the pinned qwen model. The same gate on luna (2026-12-06) failed on (e) only
   (`pr-playable-dialogue-memory.md` §11.28). Under the both-models rule, that half stays open on luna until a fix
-  passes the gate on both models; the candidate is the B2 design (`pr-dialogue-b2-fact-recalls.md`, DRAFT, not
-  approved).
+  passes the gate on both models; the candidate is the B2 design (`pr-dialogue-b2-fact-recalls.md`, frozen
+  2026-12-06, not yet implemented).
 
 Stopping the model, or never starting it, leaves Alice living on `rule`, as check 9 shows.
 
