@@ -2618,6 +2618,8 @@ is decided and recorded before the director PR (step-24 QS24-2), and `CORE_CONCE
   the world offers it is a choice (base `sleep`, default 1 000; considerations: the hour's `rest` and
   `tired`), for the length `rule` computes; `hungry` scales `eat`, `drink` and `buy` offers and doors to an
   `eat` role; `tired` scales doors to a `home` role; `wakeful` scales greet, approach, invite and wander.
+  Since 2026-12-06 (#686, operator ruling), `wakeful`'s value is `1 000 − pressure`: the inverse of the two-process
+  margin that `sleep` reads, not the `wakeful` curve over raw tiredness.
   The curves `hungry` (0 → 100, 600 → 800, 900 → 1 000), `sated` (its inverse; carried by no choice in
   MVP-0), `tired` (0 → 0, 600 → 700, 900 → 1 000) and `wakeful` (its inverse) are overridable, input
   0 … 1 000. Without `needs`, no choice and no consideration is added. Nobody greets, approaches or invites

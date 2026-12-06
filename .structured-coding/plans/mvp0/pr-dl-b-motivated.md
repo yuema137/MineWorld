@@ -243,8 +243,8 @@ parameter, §6) intersects the place's tags (own place: perceived tags; a door: 
 | --- | --- | --- | --- |
 | `sociable` | `h` | `sociability` (ATUS *Socializing and communicating*, normalised to its max) | greet, approach, invite, join, accept, reply |
 | `lonely` | hours since my newest `last_contact` over my acquaintances; else since my newest heard line; else none | `loneliness` (authored: 0 h → 200, `social_need_hours` → 1 000) | greet, approach, invite |
-| `liking P` | my familiarity of P (0 … 1 000) | `familiarity` (authored: 0 → 400, 1 000 → 1 000) | greet, approach, invite, accept, reply |
-| `regard P` | my regard of P (−1 000 … 1 000) | `regard` (authored: −1 000 → 0, −200 → 300, 0 → 800, 1 000 → 1 000) | the same |
+| `familiarity P` (was `liking P`; renamed 2026-12-06, F-DLb-6) | my familiarity of P (0 … 1 000); 0 for a stranger | `familiarity` (authored: 0 → 400, 1 000 → 1 000) | greet, approach, invite, accept, reply |
+| `regard P` | my regard of P (−1 000 … 1 000); 0 for a stranger (2026-12-06) | `regard` (authored: −1 000 → 0, −200 → 300, 0 → 800, 1 000 → 1 000) | the same |
 | `rested` | `h`, when I stand in a `home` place | `rest` (ATUS *Sleeping*) | stay (raises it) |
 | `restless` | `h`, when I am not at home | inverse `rest` (1 000 − rest) | door to a `home` place is raised by `rest`; other doors by `1 000 − rest` |
 | `hungry hour` | `h` | `eating` (ATUS *Eating and drinking*) | door to an `eat` place |
@@ -258,7 +258,8 @@ parameter, §6) intersects the place's tags (own place: perceived tags; a door: 
 ATUS-derived curves are data (§7); "authored" curves are defaults stated here, fixed before measurement,
 overridable per world (§6), and never retuned against a bad-looking run (R-S24-2). Base weights per option are
 parameters (§6) with defaults `agenda 900, stay 300, greet 300, approach 350, invite 120, join 100, leave 150,
-door 250, offered 200, wander 250`.
+door 250, offered 200, wander 250`. *Amended 2026-12-06 (operator ruling, F-DLb-5, #686):* `greet 600, approach 650,
+invite 600`.
 
 ### 5.5 Draws (SD-DLb-5)
 
@@ -869,3 +870,55 @@ STOP CONDITION:          READY FOR OPERATOR REVIEW — DO NOT MERGE
   - This is not the cause of F-DLb-5. Reading strangers as familiarity 0 would cap `greet` at 300 × 580 / 1 000
     = 174 < 270 away from home at every hour, which removes more speech. So it was left unchanged under the
     ruling (fix only bugs), and recorded for the operator's revision of the model.
+- **Operator rulings of 2026-12-06 on F-DLb-5 and F-DLb-6 (#686; "三件事都按照你的建议", the three items as
+  proposed).** The interaction-demos audit found all-`motivated` Market Town silent: 0 `spoke` and 0 `invited`
+  in 3 days at seeds 1, 7 and 42, while Social Café spoke 44, 30 and 26 lines and never invited. Traced scores
+  (a temporary dump, not committed) showed 554 offered greets on day 1 of seed 7, none chosen. The highest
+  greet was 184 at 13:00, against a cutoff of 270 set by `stay`'s 300. The rulings lift the F-DLb-5 stop for
+  these three items only:
+  1. **`wakeful` reads the two-process threshold.** It is now `1 000 − pressure(tiredness)`, the margin over
+     `sleep_from` at this minute, as `sleep` reads it (SD-Nc3-2). It no longer reads the `wakeful` curve over
+     raw tiredness. Raw tiredness rises all day (`wakeful` 930 at 08:00, 240 at 18:00), so it cancelled the
+     evening peak of ATUS sociability. That is the difference between Market Town (with `needs`) and Social
+     Café. The `wakeful` curve stays defined and overridable but is carried by no choice, like `tired`.
+  2. **Familiarity and feeling are separate inputs (F-DLb-6).** The consideration `liking` is renamed
+     `familiarity`: it always read `relationships`' familiarity, not a feeling. `regard` stays the feeling.
+     A person with no acquaintance record is a stranger, with familiarity 0 (curve 400) and regard 0 (curve
+     800, neutral). Before, both were a neutral 1 000. Neither is new world state: `relationships` already holds
+     familiarity (from `spoke` +10, and +50 per shared activity) apart from regard (+50 for an accepted
+     invitation, −30 for a declined one, +20 per shared activity). At equal distance and 18:00, the greet scores
+     are 497 for a liked friend (familiarity 500, regard 500), 320 for a stranger and 154 for a disliked
+     acquaintance (familiarity 500, regard −500). Unit test:
+     `tests::a_liked_friend_outscores_a_stranger_who_outscores_a_disliked_acquaintance`.
+  3. **Social base weights, proposal P2: `greet` 600, `approach` 650, `invite` 600** (were 300, 350 and 120).
+     A social choice can now out-score `stay` (300) away from home, and `invite` can reach the band at all.
+     The other candidates measured on Market Town, seed 7, 3 days, after items 1 and 2:
+     - 500/550/400: 31 lines, 0 invitations.
+     - 600/650/500: 94 lines, 0 invitations.
+     - P1, 700/750/600: 142 lines, 0 invitations.
+     - `stay` 200: 0 lines, and doors churned (1 203 walks against 432).
+     P2 is the only candidate that brought invitations to life. No other default changed: `stay`, `sit`,
+     `stay-seated`, `top_band` and every curve are unchanged.
+
+  Evidence, every seat `motivated`, 3 days, before → after (seeds 1 / 7 / 42):
+  - **Market Town.**
+    - `spoke`: 0 / 0 / 0 → 66 / 62 / 62.
+    - `invited`: 0 / 0 / 0 → 37 / 30 / 34 (accepted 17 / 16 / 10).
+    - Unchanged at every seed: `shift-started` 9, `wage-due` 7, `fell-asleep` 33.
+    - `items-consumed`: 107 / 114 / 118 → 114 / 111 / 113.
+    - faults 0.
+  - **Social Café.**
+    - `spoke`: 44 / 30 / 26 → 68 / 55 / 57.
+    - `invited`: 0 / 0 / 0 → 33 / 36 / 40 (accepted 16 / 16 / 10).
+    - faults 0.
+
+  Integration test: `tools/cli/tests/motivated_town.rs`. Each of the three items reverted alone turns it
+  red:
+  - (1) gives 0 lines.
+  - (2) spreads talk over 36 distinct pairs, against 15.
+  - (3) gives 0 lines.
+  Unit tests: `needs_tests::an_ordinary_evening_leaves_a_person_wakeful` is red under (1). The ordering test
+  is red under (2), with the stranger at 600 above the friend at 497.
+
+  AC-DLb-4 is not re-measured here; its status is the milestone's. The defaults hold for Market Town's shipped
+  runs, because its seats are `rule`.
