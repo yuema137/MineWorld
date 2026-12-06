@@ -17,6 +17,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import ci_archive
+import ci_changes
 import ci_layer
 import ci_python_shard
 import ci_removability
@@ -133,6 +134,67 @@ class ExecutionTests(unittest.TestCase):
         self.assertEqual(listed, [f"{k}/{count}" for k in range(1, count + 1)])
         self.assertIn("shard: ${{ matrix.shard }}", job)
         self.assertIn("python --shard ${{ matrix.shard }}", job)
+
+    def test_a_draft_is_read_live_and_a_required_gate_fails_on_it_never_skips(self):
+        """#685: a run started by a push made while the pull request was a draft, kept by the concurrency group
+        after a `ready_for_review` seconds later, read `github.event.pull_request.draft == true` and skipped every
+        required gate, which branch protection counts as passed. No workflow reads the payload's draft flag; every
+        gated job reads `changes`' live `draft`; each required gate runs on every pull request and fails on a
+        draft, so it is never reported skipped. Read as text, without YAML."""
+        workflows = ci_layer.ROOT / ".github" / "workflows"
+        for path in sorted(workflows.glob("*.yml")):
+            self.assertNotIn("pull_request.draft", path.read_text(encoding="utf-8"), path.name)
+        text = (workflows / "ci.yml").read_text(encoding="utf-8")
+        changes = text[text.index("\n  changes:\n") : text.index("\n  fast:\n")]
+        self.assertIn("draft: ${{ steps.draft.outputs.draft || 'false' }}", changes)
+        self.assertIn("pull-requests: read", changes)
+        # The live read fails closed (#696 review): the step runs under `set -euo pipefail`, so a failed `gh api`
+        # fails it; the answer goes through ci_changes.draft_state, which takes exactly true or false and exits 1
+        # on anything else (its self-test); and the step never assigns a draft value of its own.
+        step = changes[changes.index("      - id: draft\n") : changes.index("      - id: classify\n")]
+        self.assertIn("shell: bash", step)
+        self.assertEqual(step.split("run: |\n", 1)[1].splitlines()[0].strip(), "set -euo pipefail", step)
+        self.assertIn('raw=$(gh api "repos/$REPO/pulls/$NUMBER" --jq .draft)', step)
+        self.assertIn('draft=$(python3 scripts/ci_changes.py --draft-state "$raw")', step)
+        self.assertEqual(re.findall(r"\bdraft=", step), ["draft=", "draft="], "only the checked value and its output")
+        self.assertNotIn("||", step.split("run: |\n", 1)[1], "no fallback after the read")
+        self.assertIn("checkout", changes[: changes.index("      - id: draft\n")], "the script is checked out first")
+        with self.assertRaises(ValueError):
+            ci_changes.draft_state("null")
+        self.assertIs(ci_changes.draft_state("false"), False)
+        for gate in ("test", "test-macos", "test-windows", "removability"):
+            start = text.index(f"\n  {gate}:\n")
+            body = text[start : text.index("\n\n", start + 1)]
+            head = body[: body.index("\n    steps:")]
+            # The gate runs on every pull request: no draft condition in its `if`.
+            self.assertIn("github.event_name == 'pull_request' ||", head, gate)
+            self.assertNotIn("outputs.draft", head, gate)
+            self.assertIn("DRAFT: ${{ needs.changes.outputs.draft }}", body, gate)
+            self.assertIn('if [ "$DRAFT" = true ]; then echo "draft:', body, gate)
+            self.assertIn('exit 1; fi', body[body.index('if [ "$DRAFT" = true ]') :], gate)
+        gated = re.findall(r"github\.event_name == 'pull_request' && needs\.changes\.outputs\.draft != 'true'", text)
+        self.assertGreaterEqual(len(gated), 10, "the gated jobs read the live draft state")
+
+    def test_an_impact_run_judges_farfield_in_test_when_it_selected_client_far_field(self):
+        """#674: client_far_field left impact-godot for `farfield`, which runs on an impact run only when the
+        selection names it (`impact_farfield`); the required `test` gate judges farfield's result then, as it
+        judged impact-godot's: wanted, only success passes; not wanted, it is not judged. Read as text, without YAML."""
+        text = (ci_layer.ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        start = text.index("\n  farfield:\n")
+        farfield = text[start : text.index("\n    steps:", start)]
+        self.assertIn("needs.changes.outputs.impact_farfield == 'true'", farfield)
+        self.assertNotIn("impact_godot", farfield)
+        gate_start = text.index("\n  test:\n")
+        gate = text[gate_start : text.index("\n\n", gate_start + 1)]
+        needs = re.search(r"^    needs: \[(.*)\]$", gate, re.MULTILINE)
+        self.assertIsNotNone(needs, gate)
+        self.assertIn("farfield", [n.strip() for n in needs.group(1).split(",")])
+        self.assertIn("WANT_FARFIELD: ${{ needs.changes.outputs.impact_farfield }}", gate)
+        self.assertIn('[ "$FARFIELD" = success ] || status=1; fi', gate)
+        self.assertNotIn('"$FARFIELD" = skipped', gate)
+        self.assertIn('if [ "$WANT_FARFIELD" = true ]', gate)
+        impact = text[text.index("\n  impact-godot:\n") :]
+        self.assertIn("layer: clients-impact", impact[: impact.index("\n\n")])
 
     def test_the_workflow_runs_every_removability_shard_and_the_gate_needs_them(self):
         """#646 review: the workflow's removability-shard matrix is exactly {3d, lm} x {1/N .. N/N}, and the

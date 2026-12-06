@@ -21,7 +21,7 @@ from mineworld_sdk.errors import MineWorldError
 from mineworld_sdk.session import Answered, RefusedRequest
 from mineworld_sdk.wire.contract import Accepted, ActionRequest, ActionResult, Observation, Rejected
 from mineworld_sdk.wire.frames import RefusalCode
-from mineworld_sdk.wire.ids import ActionId, EntityKey
+from mineworld_sdk.wire.ids import ActionId, EntityKey, EventIdField, WorldInstanceIdField
 from pydantic import Field
 
 from mineworld_cognition.backend.model import CognitionModel, CompletionRequest
@@ -71,6 +71,14 @@ class DecisionInput(CognitionModel):
     """Who I am and how I speak (S30-f §5.6); empty in a log written before them, and then left out."""
 
 
+def _nothing_said(value: tuple[object, ...]) -> bool:
+    return not value
+
+
+def _no_instance(value: object) -> bool:
+    return value is None
+
+
 class DecisionRecord(CognitionModel):
     kind: Literal["decision"] = "decision"
     seat: str
@@ -79,6 +87,12 @@ class DecisionRecord(CognitionModel):
     record: ConsultRecord
     answers: tuple[str, ...]
     """The world's answer to each submit, in order: `accepted`, `rejected`, `unavailable`, or `refused:<code>`."""
+    said: tuple[EventIdField, ...] = Field(default=(), exclude_if=_nothing_said)
+    """The events the world accepted for this consult's request (§11.20): what links a line I said back to the
+    recalls I cited for it (`controller.provenance`). Left out when empty, so older logs parse unchanged."""
+    world_instance: WorldInstanceIdField | None = Field(default=None, exclude_if=_no_instance)
+    """The world instance the consult ran in (red team 565-attrA): event ids restart in a fresh world, so `said`
+    means something only within its instance. Left out when unknown, so older logs parse unchanged."""
 
 
 class Counters(CognitionModel):
@@ -102,6 +116,10 @@ class Counters(CognitionModel):
     server_refusals: int = Field(ge=0, default=0)
     frame_refusals: int = Field(ge=0, default=0)
     stale_triggers: int = Field(ge=0, default=0)
+    superseded_triggers: int = Field(ge=0, default=0)
+    preempted_consults: int = Field(ge=0, default=0)
+    """Consults abandoned because a person's newer words superseded their trigger (`Pending.unless_preempted`)."""
+    """Triggers lost in the pending slot (`triggers.Pending.offer`): displaced, or dropped behind a person's words."""
     dropped: int = Field(ge=0, default=0)
     handbacks: int = Field(ge=0, default=0)
     model_calls: int = Field(ge=0, default=0)

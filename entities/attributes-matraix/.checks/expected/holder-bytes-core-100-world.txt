@@ -1,0 +1,2 @@
+alice: holder 67 entries, 13506 bytes (bound 16384)
+bob: holder 69 entries, 13757 bytes (bound 16384)

@@ -681,7 +681,7 @@ async fn a_poor_visitor_still_sees_every_buy() {
         "O-5 needs an affordable and an unaffordable kind: wallet {wallet}, prices {prices:?}"
     );
     let changed = authored.replacen(
-        "economy: { wallet: 200000 }",
+        "economy: { wallet: 1000000 }",
         &format!("economy: {{ wallet: {wallet} }}"),
         1,
     );

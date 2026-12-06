@@ -2,10 +2,13 @@
 
 Two readings, each with its bound outside the body being judged:
 
-- **CC-13a, the standing neck link** (`cast.py ground --write` records it as the body's `ground.neck` block,
-  `mwcast/neck.py`): its ratio to stature over every full `Stand` frame lies within ANSUR II's D20 Neck Link mean
-  +/- `gate_sd` SD over the mean stature of the body's sex, recomputed here from `neck_reference.json`, never taken
-  from the block's own band.
+- **CC-13a, the runtime change of the neck link** (operator ruling 2026-12-05, option 2 of step-26 F-S26-14;
+  `cast.py ground --write` records the body's `ground.neck` block, `mwcast/neck.py`): over every full `Stand`
+  frame, the standing neck link minus the bind (authored) link stays within `runtime_gate_sd` x ANSUR II D20's SD,
+  scaled by the body's stature over the mean stature of its sex. Both links come from the same estimator, so its
+  anchor's bias cancels; recomputed here from `stand_mm` and `bind_mm`, never from the block's own verdict. The
+  absolute band (the ratio to stature against D20's mean +/- `band_sd` SD) is informational only and
+  estimator-limited (PIPELINE.md §15.3, Validation): the block keeps it (`band_ratio`), CC-13 never gates it.
 - **CC-13b, the Neck -> Head bone** of the committed scene, read from its inverse bind matrices: its forward tilt is
   CharMorph's (the rig source, `vitruvian.glb`) within `TILT_TOL_DEG`. Godot's rest fixer straightens a neck bone
   tilted past 15 deg, so a tilt past CharMorph's tips the head back in every clip by about as much (Wes Calloway:
@@ -20,6 +23,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import os
 import struct
 from pathlib import Path
 from typing import cast
@@ -38,7 +42,7 @@ TEMPLATE = (
 # The fit copies CharMorph's neck direction (fit_bind.py); the protagonist's accepted rig (D+, `meshy_d.glb`) is
 # 0.7 deg off it, so the bound admits that much and no more.
 TILT_TOL_DEG = 1.0
-SLACK = {"neck.tilt_deg": 0.1, "neck.stand_ratio": 0.0005}
+SLACK = {"neck.tilt_deg": 0.1, "neck.stand_change_mm": 0.5}
 
 
 def _document(path: Path) -> tuple[dict[str, object], bytes]:
@@ -98,6 +102,13 @@ def tilt_deg(path: Path) -> float:
 
 
 LFS_POINTER = b"version https://git-lfs.github.com/spec/"
+# Bodies whose `.bin` must be real bytes (comma-separated ids): `scripts/ci_cast_lfs.py` sets it for the bodies it
+# pulled, so a pull that left a pointer fails here instead of falling back to the recorded tilt.
+REAL_BYTES_ENV = "MINEWORLD_CC13_REAL_BYTES"
+
+
+def required_real() -> set[str]:
+    return {b for b in os.environ.get(REAL_BYTES_ENV, "").split(",") if b}
 
 
 def _binary_path(scene: Path) -> Path:
@@ -118,7 +129,9 @@ def lfs_oid(path: Path) -> str | None:
     raise ValueError(f"{path}: a Git LFS pointer without an oid")
 
 
-def scene_tilt(scene: Path, block: dict[str, object]) -> tuple[float | None, list[str]]:
+def scene_tilt(
+    scene: Path, block: dict[str, object], character: str = ""
+) -> tuple[float | None, list[str]]:
     """The scene's Neck -> Head tilt for CC-13b, and any failure. With the real bytes it is read here and must
     match the block's record; in a checkout without Git LFS (CI `fast`) the `.bin` is a pointer, so the tilt is the
     block's record, accepted only when the pointer names the SHA-256 the record was measured on."""
@@ -129,6 +142,10 @@ def scene_tilt(scene: Path, block: dict[str, object]) -> tuple[float | None, lis
         ]
     binary = _binary_path(scene)
     oid = lfs_oid(binary)
+    if oid is not None and character in required_real():
+        return None, [
+            f"CC-13 {binary.name} is still a Git LFS pointer where its real bytes were required ({REAL_BYTES_ENV})"
+        ]
     if oid is not None:
         if oid != recorded_sha:
             why = (
@@ -158,12 +175,11 @@ def load() -> dict[str, object]:
     return cast(dict[str, object], json.loads(REFERENCE.read_text(encoding="utf-8")))
 
 
-def band(reference: dict[str, object], sex: str) -> tuple[float, float]:
+def change_bound_mm(reference: dict[str, object], sex: str, stature_m: float) -> float:
+    """CC-13a's bound: `runtime_gate_sd` x D20's SD, scaled by stature over ANSUR II's mean stature (mm)."""
     row = cast(dict[str, dict[str, float]], reference["ansur2"])[sex]
-    k = float(cast(float, reference["gate_sd"]))
-    lo = (row["neck_link_mm"] - k * row["neck_link_sd_mm"]) / row["stature_mm"]
-    hi = (row["neck_link_mm"] + k * row["neck_link_sd_mm"]) / row["stature_mm"]
-    return lo, hi
+    k = float(cast(float, reference["runtime_gate_sd"]))
+    return k * row["neck_link_sd_mm"] * stature_m * 1000.0 / row["stature_mm"]
 
 
 def _finding(
@@ -222,7 +238,7 @@ def neck_failures(
     if not scene.is_file():
         failures.append(f"CC-13 no scene {scene}")
     else:
-        t, why = scene_tilt(scene, b)
+        t, why = scene_tilt(scene, b, character)
         failures += why
         if t is not None:
             _judge(
@@ -238,20 +254,23 @@ def neck_failures(
         failures.append(
             f"CC-13 the block was measured as {b.get('sex')} {b.get('stature_m')} m, the body is {sex} {stature_m} m"
         )
-    ratio = b.get("stand_ratio")
-    if not (isinstance(ratio, list) and len(cast(list[object], ratio)) == 2):
-        return failures + ["CC-13 neck.stand_ratio is missing"]
-    lo, hi = band(reference, sex)
-    a, z = cast(list[float], ratio)
-    worst = a if (lo - a) > (z - hi) else z
+    stand, bind = b.get("stand_mm"), b.get("bind_mm")
+    if not (
+        isinstance(stand, list) and len(cast(list[object], stand)) == 2
+    ) or not isinstance(bind, (int, float)):
+        return failures + ["CC-13 neck.stand_mm or neck.bind_mm is missing"]
+    a, z = (float(v) - float(bind) for v in cast(list[float], stand))
+    worst = round(a if abs(a) > abs(z) else z, 1)
+    bound = change_bound_mm(reference, sex, stature_m)
     _judge(
         failures,
         reference,
         character,
-        "neck.stand_ratio",
+        "neck.stand_change_mm",
         worst,
-        lo <= a and z <= hi,
-        f"standing neck link {a}..{z} of stature outside ANSUR II D20 {lo:.4f}..{hi:.4f} ({sex})",
+        abs(worst) <= bound,
+        f"standing neck link moves {a:+.1f}..{z:+.1f} mm from the authored one, beyond +/- {bound:.1f} mm "
+        f"({reference['runtime_gate_sd']} x ANSUR II D20 SD at {stature_m} m, {sex})",
     )
     return failures
 
@@ -260,7 +279,7 @@ def self_test() -> list[str]:
     """Problems with the rule itself; empty when it holds."""
     problems: list[str] = []
     ref = {
-        "gate_sd": 2,
+        "runtime_gate_sd": 1,
         "ansur2": {
             "male": {
                 "stature_mm": 1756.2,
@@ -268,9 +287,15 @@ def self_test() -> list[str]:
                 "neck_link_sd_mm": 12.7,
             }
         },
-        "findings": {"x": [{"reading": "neck.stand_ratio", "value": 0.08}]},
+        "findings": {"x": [{"reading": "neck.stand_change_mm", "value": 18.0}]},
     }
-    good = {"sex": "male", "stature_m": 1.8, "stand_ratio": [0.06, 0.065]}
+    # bound at 1.8 m: 12.7 x 1800 / 1756.2 = 13.0 mm
+    good = {
+        "sex": "male",
+        "stature_m": 1.8,
+        "bind_mm": 110.0,
+        "stand_mm": [105.0, 112.0],
+    }
     nowhere = Path("/nonexistent.gltf")
 
     def run(character: str, block: object) -> list[str]:
@@ -281,17 +306,26 @@ def self_test() -> list[str]:
         ]
 
     if run("a", good):
-        problems.append(f"a body inside the band failed: {run('a', good)}")
-    long_neck = {**good, "stand_ratio": [0.07, 0.08]}
-    if not run("a", long_neck):
-        problems.append("a standing neck link above the band passed")
-    if not run("a", {**good, "stand_ratio": [0.04, 0.05]}):
-        problems.append("a standing neck link below the band passed")
+        problems.append(f"a runtime change inside the bound failed: {run('a', good)}")
+    # Synthetic: a 15-20 mm lift, the smallest the first (shoulder-joint) estimator read for Wes Calloway before the
+    # neck fix (+15.3..+20.0 mm); this estimator reads his real lift as +36.9..+41.0 mm (PIPELINE.md §15.3)
+    lifted = {**good, "bind_mm": 110.9, "stand_mm": [126.2, 130.9]}
+    if not run("a", lifted):
+        problems.append(
+            "a neck lifted 15-20 mm by the runtime (Wes before the fix) passed"
+        )
+    if not run("a", {**good, "stand_mm": [94.0, 108.0]}):
+        problems.append("a neck shortened 16 mm by the runtime passed")
+    if run("a", {**good, "bind_mm": 160.0, "stand_mm": [158.0, 161.0]}):
+        problems.append(
+            "an absolute link above the informational band failed the runtime gate"
+        )
+    long_neck = {**good, "stand_mm": [127.0, 128.0]}
     if run("x", long_neck):
         problems.append(
             f"a recorded finding did not excuse its reading: {run('x', long_neck)}"
         )
-    if not run("x", {**good, "stand_ratio": [0.07, 0.09]}):
+    if not run("x", {**good, "stand_mm": [127.0, 131.0]}):
         problems.append("a finding excused a reading that moved")
     if not run("x", good):
         problems.append("a stale finding (the reading passes) passed")
@@ -333,6 +367,14 @@ def _pointer_self_test(ref: dict[str, object], good: dict[str, object]) -> list[
             problems.append(
                 "a block without tilt_deg/scene_sha256 passed behind a pointer"
             )
+        os.environ[REAL_BYTES_ENV] = "a"
+        try:
+            if not run({**good, "tilt_deg": 20.7, "scene_sha256": oid}):
+                problems.append(
+                    "a pointer passed for a body whose real bytes were required"
+                )
+        finally:
+            del os.environ[REAL_BYTES_ENV]
     return problems
 
 
