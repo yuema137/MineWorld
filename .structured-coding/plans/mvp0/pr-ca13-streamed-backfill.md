@@ -706,8 +706,9 @@ Each commit tracks implementation, deterministic validation and LLM logic review
 **C1. Seam and golden, no behaviour change.**
 - `PerceivedHistory` becomes the sink form plus `verify`.
 - `read_backfill` collects through the sink into the same `Vec`, so behaviour is identical.
-- The F-1 golden is captured on this commit and committed, so it is captured against unchanged behaviour on
-  the branch itself.
+- The F-1 golden is captured on the **base commit**, before the trait edit, through today's
+  `backfill_frames`, and committed in C1. C1's F-1 then reproduces it through the new sink form. So the golden
+  is proven against the untouched code, not against code that has already been edited.
 - Validation: `cargo test -p mineworld-server`; `-p mineworld-cli --test perceived` (non-ignored).
 
 **C2. The `PROTOCOL.md` wording delta, as its own commit.**
@@ -809,7 +810,14 @@ Both are O(history), and would measure the wrong thing.
 - Over 0.5 s: **FAIL**, and the welcome bound returns to the operator as a deviation, with the figures,
   before any commit asserts it.
 
-**Result:** _to be recorded: date, run id, cold s, warm s, size, facts, PASS / INCONCLUSIVE / FAIL._
+**Result:** _to be recorded: date, run id, cold s, warm s, size, facts, PASS / FAIL._
+
+- "Cold" here means the first open by a new process after the runner wrote the file. That is fair for
+  CA-13, where the server opens a save the same job just made. It understates a cold start after a reboot,
+  which is not measured.
+- Evidence kept: the measurement test's source (`persistence/tests/cold_open.rs` on
+  `measure/ca13-cold-open`) is copied with the run id into
+  `/Users/yuema137/mineworld-worktrees/inv-ca13-logs/` before the branch is deleted.
 
 ## 15. Execution contract (for a cold start)
 
@@ -839,7 +847,7 @@ Both are O(history), and would measure the wrong thing.
 Anything else is a bounded discovery to record, or a deviation to bring back.
 
 **Commits.** C1 → C5 in §11's order, each semantic, with `Co-Authored-By: Claude Opus 5.5
-<noreply.com>`.
+<noreply@anthropic.com>`.
 - C1 captures the golden on unchanged behaviour.
 - C2 is the `PROTOCOL.md` wording delta alone.
 - No commit asserts the welcome bound before §14's result is recorded as PASS, or the operator rules on a
