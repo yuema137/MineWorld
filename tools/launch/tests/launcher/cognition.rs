@@ -263,7 +263,9 @@ pub fn cognition_child_is_started_with_its_own_environment_and_stopped_before_th
         format!("--server-url=ws://{}/ws", client.user("server"))
     );
     assert_eq!(after(&record, "--store-dir"), store.display().to_string());
-    let assignment = store.join("run/assignment.json");
+    // Joined component by component, as the launcher builds it: a "/" inside one component stays a literal "/"
+    // on Windows, where the launcher's path uses "\".
+    let assignment = store.join("run").join("assignment.json");
     assert_eq!(
         after(&record, "--assignment"),
         assignment.display().to_string()
