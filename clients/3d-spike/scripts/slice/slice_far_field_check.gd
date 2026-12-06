@@ -44,6 +44,25 @@ const SECTOR_NAMES := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 const SHOT_SIZE := Vector2i(1600, 900)
 const SHOT_SAVE := Vector2i(960, 540)
 const SHOT_QUALITY := 0.85
+## WHEN A VIEW IS SAVED (issue #514). Godot (4.4+) compiles the specialised render pipelines a view first
+## needs in the background and draws with fallbacks meanwhile; meshes built at run time, which the engine
+## did not see at load, are not precompiled. Until those compilations land the frame is not the picture:
+## on `main @ 64557fc1` (the café built by script) the first view, ff_1, came out with the street furniture
+## west of the café nearly black (foreground luminance 0.008 against 0.201) for 1 to 4 drawn frames, and it
+## turned right as the specialisation counter rose (140 or 165 -> 189). The shots took the first frame, so
+## ff_1 alone, and only on some runs, carried that false shade: F-d2-6's "too dark tree shade", measured
+## against such a capture. So `shots` draws every view once first (the warm-up starts those compilations),
+## then saves each view once two consecutive frames agree to SETTLED_PSNR_DB with no pipeline compiled
+## between them. It fails closed: a view that does not settle within SETTLE_MAX_FRAMES, or during whose
+## taking any pipeline compiled (a pending compilation draws the same fallback in two frames, so "agree"
+## alone could settle on it), is taken again; after SHOT_ATTEMPTS the run stops `INCONCLUSIVE` with exit
+## 3 and no shot is written (the previous set stays whole). 50 dB is below JPEG q85's own noise, so a
+## settled frame saves the same JPEG as any later one.
+const SETTLED_PSNR_DB := 50.0
+const SETTLE_MAX_FRAMES := 60
+const SHOT_ATTEMPTS := 2
+## The flag that renders the world-independent shot set instead of the depiction's (ON-c1 §4.5).
+const PLAIN_SET_FLAG := "--slice-farfield-shots-set=plain"
 
 var probe: SliceProbe
 
@@ -102,25 +121,101 @@ func run() -> void:
 				var above := _band(shown, hidden, sky[i], e_h, e_h + ABOVE_TO)
 				fails += _judge(where, "above", above, N_ABOVE)
 	fails += await _id_criteria(kept, sky)
+	fails += _plain_ground_check()
 	restore.call()
 	_teardown()
 	print("\n%s" % ("all farfield checks pass" if fails == 0 else "%d FARFIELD CHECKS FAILED" % fails))
 
 
-## The regression views of sec.7, JPEG q85 at 960 x 540.
+## The regression views of sec.7, JPEG q85 at 960 x 540: the depiction's `farfield_shots`, under
+## shots/<world>/farfield. With `--slice-farfield-shots-set=plain` (ON-c1 §4.5, R-c1) the depiction's list
+## is ignored and the world-independent set `SlicePlainDepiction.SHOT_SET` is rendered instead, whatever
+## the world, under shots/<world>/farfield-plain, with an ID-colour frame (`ARC-290`'s flat colours) of
+## each eye-level view beside it: a setting chosen for one world and the world it came from are then shot
+## from the same eyes, so the pair compares like with like.
 func shots() -> void:
+	var plain := PLAIN_SET_FLAG in OS.get_cmdline_user_args()
 	_setup(SHOT_SIZE)
 	_cam.keep_aspect = Camera3D.KEEP_HEIGHT
 	_cam.fov = CameraRig.FOV
-	var dir := "res://shots/%s/farfield" % probe.slice.far_field.path.get_file().get_basename()
+	var dir := "res://shots/%s/%s" % [probe.slice.far_field.path.get_file().get_basename(),
+		"farfield-plain" if plain else "farfield"]
 	DirAccess.make_dir_recursive_absolute(dir)
-	for s in SliceWorlds.current.viewpoints().get("farfield_shots", []):
-		var img := await _render(s[1], float(s[2]), float(s[3]), "S")
+	var views: Array = SlicePlainDepiction.SHOT_SET if plain \
+		else SliceWorlds.current.viewpoints().get("farfield_shots", [])
+	var before_warm := SliceQuit.pipeline_compilations()
+	for s in views:
+		await _render(s[1], float(s[2]), float(s[3]), "S")
+	print("[farfield] warm-up: %d pipeline compilations" % (SliceQuit.pipeline_compilations() - before_warm))
+	# Every view is held until all have settled, then all are written: a stopped run leaves the previous
+	# set whole, never a mix of old and new shots.
+	var taken: Array[Image] = []
+	for s in views:
+		var img: Image = null
+		for attempt in SHOT_ATTEMPTS:
+			var before := SliceQuit.pipeline_compilations()
+			img = await _settled(await _render(s[1], float(s[2]), float(s[3]), "S"), s[0])
+			var late := SliceQuit.pipeline_compilations() - before
+			if img != null and late == 0:
+				break
+			print("[farfield] shot %s attempt %d: %s" % [s[0], attempt + 1,
+				"not settled after %d frames" % SETTLE_MAX_FRAMES if img == null
+				else "%d pipeline compilations while it was taken" % late])
+			img = null
+		if img == null:
+			# Fail closed: a fallback frame is never saved as a regression view (#514).
+			print("INCONCLUSIVE far-field shot %s not settled in %d attempts; no shot saved, the run stops"
+				% [s[0], SHOT_ATTEMPTS])
+			_teardown()
+			await SliceQuit.when_drained(probe.get_tree(), 3)
+			return
 		img.resize(SHOT_SAVE.x, SHOT_SAVE.y, Image.INTERPOLATE_LANCZOS)
-		var path := "%s/%s.jpg" % [dir, s[0]]
-		img.save_jpg(path, SHOT_QUALITY)
+		taken.append(img)
+	for i in views.size():
+		var s: Array = views[i]
+		taken[i].save_jpg("%s/%s.jpg" % [dir, s[0]], SHOT_QUALITY)
 		print("farfield shot %-22s at %s yaw %.0f pitch %.0f" % [s[0], s[1], s[2], s[3]])
+	if plain:
+		var ids := SliceFarFieldIds.new(probe.slice.far_field)
+		var undo := _id_state_on(ids)
+		# review evidence only (no regression view is judged from them): taken once each, after every view
+		# above was drawn and settled, so the pipelines they share are already compiled
+		for s in views:
+			if float(s[3]) >= 0.0:
+				await _save_shot(dir, "%s_id" % s[0], s[1], float(s[2]), float(s[3]), "I")
+		undo.call()
 	_teardown()
+
+
+## FF-PLAIN-GROUND (ON-c1b, the operator's ruling on Q-OC-6): a world drawn plainly has its ground end at the
+## far field's `boundary.reach_m`, so the foreground and its water are seen past it (a 400 m square hid them).
+## Its half-extent in plan must equal `reach_m` within PLAIN_GROUND_TOL on both axes (the 96-gon circumscribes
+## the circle: 0.05 % over). Prints one verdict line for a plain world; nothing for a depicted one. Returns
+## the number of failures.
+const PLAIN_GROUND_TOL := 0.01
+func _plain_ground_check() -> int:
+	var plain := SliceWorlds.current as SlicePlainDepiction
+	if plain == null:
+		return 0
+	# The far field's presentation radius (its boundary), not an interaction rule (I-S14-1).
+	var far_edge_m := float(probe.slice.far_field.boundary()["reach_m"])
+	var half := plain.ground_half_extent()
+	var ok := absf(half.x - far_edge_m) <= PLAIN_GROUND_TOL * far_edge_m \
+		and absf(half.y - far_edge_m) <= PLAIN_GROUND_TOL * far_edge_m
+	if ok:
+		print("[farfield] plain-ground half-extent %.2f x %.2f m, reach %.2f m   ok" % [half.x, half.y, far_edge_m])
+		return 0
+	print("FAIL farfield plain-ground: half-extent %.2f x %.2f m, reach %.2f m (tolerance %d %%)"
+		% [half.x, half.y, far_edge_m, int(PLAIN_GROUND_TOL * 100)])
+	return 1
+
+
+## One review frame (the plain set's ID frames), saved as `<dir>/<name>.jpg` (not `_shot`:
+## `SliceLandmarkCheck`, a subclass, owns that name).
+func _save_shot(dir: String, name: String, pos: Vector3, yaw: float, pitch: float, mode: String) -> void:
+	var img := await _render(pos, yaw, pitch, mode)
+	img.resize(SHOT_SAVE.x, SHOT_SAVE.y, Image.INTERPOLATE_LANCZOS)
+	img.save_jpg("%s/%s.jpg" % [dir, name], SHOT_QUALITY)
 
 
 # --- rendering -----------------------------------------------------------------------------------
@@ -214,6 +309,28 @@ func _render(pos: Vector3, yaw_deg: float, pitch_deg: float, mode: String) -> Im
 	return img
 
 
+## The view `first` was drawn from, once it stops changing: draws on until two consecutive frames agree
+## to SETTLED_PSNR_DB with no pipeline compiled between them (see SETTLED_PSNR_DB), at most
+## SETTLE_MAX_FRAMES more, and returns the last; null when it did not settle.
+func _settled(first: Image, view_id: String) -> Image:
+	var img := first
+	img.convert(Image.FORMAT_RGB8)
+	var compiled := SliceQuit.pipeline_compilations()
+	for i in SETTLE_MAX_FRAMES:
+		await _drawn()
+		var next := _sv.get_texture().get_image()
+		next.convert(Image.FORMAT_RGB8)
+		var psnr: float = next.compute_image_metrics(img, false).get("peak_snr", 0.0)
+		var now := SliceQuit.pipeline_compilations()
+		img = next
+		var quiet := now == compiled
+		compiled = now
+		if psnr >= SETTLED_PSNR_DB and quiet:
+			print("[farfield] shot %s settled after %d more frames" % [view_id, i + 1])
+			return img
+	return null
+
+
 ## Waits for the next drawn frame, or stops the run with `INCONCLUSIVE window not drawing` when the window
 ## has drawn nothing for `UNDRAWN_LIMIT_MS` and `UNDRAWN_FRAMES` process frames (see the constants).
 func _drawn() -> void:
@@ -229,9 +346,7 @@ func _drawn() -> void:
 		if frames >= UNDRAWN_FRAMES and waited >= UNDRAWN_LIMIT_MS:
 			print("INCONCLUSIVE window not drawing: %d process frames in %d s without a drawn frame (covered, minimised or the display asleep); the check stops"
 				% [frames, waited / 1000])
-			probe.get_tree().quit(3)
-			# The quit takes effect at the end of this frame; nothing after it runs.
-			await probe.get_tree().process_frame
+			await SliceQuit.when_drained(probe.get_tree(), 3)
 			return
 
 

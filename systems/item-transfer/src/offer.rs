@@ -1,6 +1,6 @@
 //! What a person is offered: one complete give per kind they hold, to each other person present.
 
-use mineworld_contracts::{EntityId, EntityType, LifecycleState};
+use mineworld_contracts::{EntityId, EntityType, LifecycleState, Rejection};
 use mineworld_inventory::Holdings;
 use mineworld_kernel::WorldRead;
 use mineworld_presence::Offer;
@@ -41,9 +41,17 @@ pub(crate) fn gives(
         .held()
         .iter()
         .map(|held| {
-            Offer::complete(&Give::new(held.item(), 1), give_requirement())
+            let offer = Offer::complete(&Give::new(held.item(), 1), give_requirement())
                 .expect("a give encodes")
-                .with_target_available(takes)
+                .with_target_available(takes);
+            // A kind whose only unit is opened is offered refused with inventory's own reason
+            // (`inventory-unit-opened`, `ARC-375`, the one system code `admit_transfer` gives): the
+            // opened unit stays with its holder, so a controller is never offered a give that must
+            // fail. Capacity stays the target's availability, as before.
+            match mineworld_inventory::admit_transfer(world, observer, target, held.item(), 1) {
+                Err(reason @ Rejection::System { .. }) => offer.refused(reason),
+                _ => offer,
+            }
         })
         .collect()
 }

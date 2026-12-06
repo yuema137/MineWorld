@@ -1,0 +1,7 @@
+alice
+  "core.chronotype"  {"level":"early-bird","rank":0}  "authored"
+  "core.dietary-restrictions"  {"set":[]}  "default"
+  "core.natal-sex"  {"category":"female"}  "authored"
+  "core.visible-marks"  {"set":[]}  "default"
+  holder: an early bird; female
+  another observer: 

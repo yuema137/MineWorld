@@ -27,7 +27,7 @@ func _init() -> void:
 	# a wall along y at x = 3: a doorway's position is its y
 	_expect("openings along y", Spans.openings([Vector2(3.2, 4.0), Vector2(1.0, 4.0)], false, 3.0, 0.5), [4.0])
 	print("all span checks pass" if _fails == 0 else "%d SPAN CHECKS FAILED" % _fails)
-	quit(0 if _fails == 0 else 1)
+	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
 
 
 func _expect(name: String, got: Array, want: Array) -> void:

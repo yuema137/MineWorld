@@ -96,3 +96,33 @@ def test_a_planted_run_is_never_recorded(tmp_path: Path) -> None:
 
     with pytest.raises(ground.GroundError, match="never recorded"):
         ground.write(repo, report, ground.bodies(repo))
+
+
+def test_write_keys_replaces_only_the_named_reading(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    chosen = ground.bodies(repo)
+    ground.write(
+        repo, {"godot": "4.7.2", "bodies": [_row("vera-lindgren", -0.8), _row("elin-berg", -0.9)]}, chosen
+    )
+    later = _row("elin-berg", -3.0)
+    later["neck"] = {"stand_ratio": [0.06, 0.061]}
+    vera = _row("vera-lindgren", -2.0)
+    vera["neck"] = {"stand_ratio": [0.062, 0.063]}
+
+    ground.write(repo, {"godot": "4.7.2", "bodies": [vera, later]}, chosen, keys=["neck"])
+
+    elin = json.loads((repo / ground.PACK_CAST / "elin-berg/character.yaml").read_text())
+    assert elin["ground"]["neck"] == {"stand_ratio": [0.06, 0.061]}
+    assert elin["ground"]["walk"]["min_mm"] == -0.9  # the earlier record, not the later run's -3.0
+    index = json.loads((repo / "clients/3d-spike/assets/characters/cast/index.json").read_text())
+    assert index["characters"]["vera-lindgren"]["ground"]["neck"]["stand_ratio"] == [0.062, 0.063]
+    assert index["characters"]["vera-lindgren"]["ground"]["walk"]["min_mm"] == -0.8
+    with pytest.raises(ground.GroundError, match="not a recorded ground key"):
+        ground.write(repo, {"godot": "4.7.2", "bodies": [later]}, chosen, keys=["colour"])
+
+
+def test_a_body_whose_neck_cannot_be_measured_records_why(tmp_path: Path) -> None:
+    row = _row("elin-berg", 0.0)
+    ground.measure_neck(tmp_path, row, tmp_path / "none.mwcf")
+
+    assert "cannot_look" in row["neck"]  # type: ignore[operator]

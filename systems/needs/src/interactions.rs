@@ -12,6 +12,8 @@
 //! parameters   hunger_model             unitless | food-energy, unitless; base only (ARC-370)
 //!              energy_kcal_per_day      1 … 100 000, 2 000   food-energy use per world day and capacity;
 //!                                       only in food-energy, where a base entry must set it
+//!              meal_kcal                1 … 100 000, 600     the most one eat takes; a bigger kind is
+//!                                       eaten by the portion (ARC-375); base only, food-energy only
 //!              hunger_per_hour          10 … 500,   120   rise awake (unitless only)
 //!              hunger_asleep_per_hour    0 … 500,    30   rise asleep
 //!              tiredness_per_hour       10 … 500,    60   rise awake (and asleep without `sleeping`)
@@ -224,6 +226,12 @@ mineworld_sdk::parameters! {
         /// by default, the FDA Daily Value reference intake on US Nutrition Facts labels (21 CFR
         /// 101.9(c)(9)). Only in `food-energy`, where a base entry must set it.
         energy_kcal_per_day: u32 = 2_000, 1 ..= 100_000;
+        /// The most food energy one eat takes, kcal: a kind bigger than this is eaten in the fewest
+        /// equal portions that each fit one meal (`ARC-375`). 600 by default, the main-meal figure of
+        /// Public Health England's "400-600-600" guidance (gov.uk, 6 March 2018) inside the 2 000 kcal
+        /// reference day. Base only, since a kind's portions are the same for every eater; only in
+        /// `food-energy`.
+        meal_kcal: u32 = 600, 1 ..= 100_000;
         /// How much hunger rises per hour awake: from sated to hungry (600) in 5 hours by default,
         /// the spacing of the American Time Use Survey's meal peaks.
         hunger_per_hour: u16 = 120, 10 ..= 500;
@@ -266,11 +274,13 @@ impl InteractionSection for NeedsSystem {
         biography_configurable: false,
     }];
     const PARAMETER_ROLES: &'static [Role] = PERSON;
-    const CONFIGURED_SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(2);
-    const COMPONENT_SCHEMA_VERSION: ComponentSchemaVersion = ComponentSchemaVersion::new(2);
+    /// 3 since `meal_kcal` (`ARC-375`).
+    const CONFIGURED_SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(3);
+    const COMPONENT_SCHEMA_VERSION: ComponentSchemaVersion = ComponentSchemaVersion::new(3);
     const FIELD_ROLES: &'static [(&'static str, &'static [Role])] = &[
         ("hunger_model", BASE),
         ("energy_kcal_per_day", PERSON),
+        ("meal_kcal", BASE),
         ("hunger_per_hour", PERSON),
         ("hunger_asleep_per_hour", PERSON),
         ("tiredness_per_hour", PERSON),
@@ -293,8 +303,8 @@ impl InteractionSection for NeedsSystem {
         systems
     }
 
-    /// The two models' parameters are exclusive (`ARC-370`): in `unitless`, `energy_kcal_per_day` is
-    /// refused wherever written; in `food-energy`, `hunger_per_hour` and `hunger_asleep_per_hour` are,
+    /// The two models' parameters are exclusive (`ARC-370`): in `unitless`, `energy_kcal_per_day` and
+    /// `meal_kcal` (`ARC-375`) are refused wherever written; in `food-energy`, `hunger_per_hour` and `hunger_asleep_per_hour` are,
     /// even shadowed, and a base entry must set `energy_kcal_per_day`.
     fn validate_authored(
         section: &Section<Self>,
@@ -313,7 +323,14 @@ impl InteractionSection for NeedsSystem {
                 })
         };
         match model {
-            HungerModel::Unitless => conflict("energy_kcal_per_day").map_or(Ok(()), Err),
+            HungerModel::Unitless => {
+                for field in ["energy_kcal_per_day", "meal_kcal"] {
+                    if let Some(refusal) = conflict(field) {
+                        return Err(refusal);
+                    }
+                }
+                Ok(())
+            }
             HungerModel::FoodEnergy => {
                 for field in ["hunger_per_hour", "hunger_asleep_per_hour"] {
                     if let Some(refusal) = conflict(field) {
@@ -390,11 +407,15 @@ mod tests {
     /// The section's defaults are fixed before any run (`ARC-23`, I-Nb-8) and pinned to the version.
     #[test]
     fn the_default_section_is_pinned_to_the_version() {
-        assert_eq!(NeedsSystem::VERSION.get(), 2);
+        assert_eq!(NeedsSystem::VERSION.get(), 3);
         let defaults = NeedsParameters::default();
         assert_eq!(
-            (defaults.hunger_model, defaults.energy_kcal_per_day),
-            (HungerModel::Unitless, 2_000)
+            (
+                defaults.hunger_model,
+                defaults.energy_kcal_per_day,
+                defaults.meal_kcal
+            ),
+            (HungerModel::Unitless, 2_000, 600)
         );
         assert_eq!(
             (

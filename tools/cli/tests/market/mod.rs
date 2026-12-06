@@ -337,6 +337,14 @@ pub enum MarketFact {
         item: ItemId,
         count: u32,
     },
+    /// One portion of a unit divided into `of` was eaten and `left` remain (`ARC-375`): the unit leaves
+    /// holdings with its last portion, `left = 0`.
+    PortionUsed {
+        holder: EntityId,
+        item: ItemId,
+        of: u32,
+        left: u32,
+    },
     /// One of the four proposal facts (`ARC-118`): `price-proposed`, `proposal-declined`,
     /// `proposal-withdrawn` or `proposal-accepted`, by its slug.
     Proposal {
@@ -352,7 +360,8 @@ pub enum MarketFact {
 /// The market fact types the tests read, by slug, each with the schema version the mirror reads.
 /// `shop-opened` is at 2 since S31-a: its prices left it, as the operator's `listed` (`ARC-112`). The
 /// four proposal facts since S31-h (`ARC-118`).
-pub const MARKET_SLUGS: [(&str, u32); 16] = [
+pub const MARKET_SLUGS: [(&str, u32); 17] = [
+    ("portion-used", 1),
     ("price-proposed", 1),
     ("proposal-declined", 1),
     ("proposal-withdrawn", 1),
@@ -513,6 +522,15 @@ pub fn market_fact(fact: &EventEnvelope) -> Option<MarketFact> {
                 workplace: place(&job, "workplace"),
             }
         }
+        "portion-used" => {
+            let map = exactly(&value, &what, &["holder", "item", "of", "left"]);
+            MarketFact::PortionUsed {
+                holder: entity(&map, "holder"),
+                item: item(&map, "item"),
+                of: count(&map, "of"),
+                left: count(&map, "left"),
+            }
+        }
         "items-transferred" => {
             let map = exactly(&value, &what, &["from", "to", "item", "count"]);
             MarketFact::ItemsTransferred {
@@ -594,7 +612,8 @@ pub fn listing(value: &Value) -> (OrganizationId, BTreeMap<EntityId, (u64, u32)>
 // ── The ledger: wallets and holdings replayed from the facts ─────────────────────────────────────
 
 /// Wallets and holdings, replayed from `funded`, `money-transferred`, `stocked`, `items-transferred`,
-/// `items-produced` and `items-consumed` in fact order.
+/// `items-produced`, `items-consumed` and `portion-used` (a unit leaves with its last portion, `ARC-375`)
+/// in fact order.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Ledger {
     pub wallets: BTreeMap<EntityId, u64>,
@@ -630,6 +649,12 @@ impl Ledger {
                 item,
                 count,
             } => self.remove(holder, item.entity_id(), count)?,
+            MarketFact::PortionUsed {
+                holder,
+                item,
+                left: 0,
+                ..
+            } => self.remove(holder, item.entity_id(), 1)?,
             MarketFact::ItemsTransferred {
                 from,
                 to,

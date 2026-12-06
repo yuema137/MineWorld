@@ -1,0 +1,21 @@
+# AC-h1-3 (AC-S30-1; the S30-h design §8): core-100-world under the mask `all`, people generated from the pack's
+# priors over every kept dimension. Read with --packs entities by the pack's declared checks (.optional.yaml).
+world:
+  id: all-world
+  name: All World
+  version: 0.1.0
+  license: MIT
+mineworld: "^0.1"
+requires:
+  person-attributes: "^1"
+  attributes-matraix: "^1"
+systems:
+  - presence
+  - naming
+  - attributes
+configure:
+  - attributes
+places:
+  - cafe
+population: [alice, bob]
+seats: [alice, bob]

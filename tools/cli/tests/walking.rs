@@ -110,7 +110,8 @@ fn world(directory: &Path, people: &[Placed], objects: &[Object], bodies: bool) 
     std::fs::write(pack.join("places/hall.yaml"), hall).expect("hall.yaml");
     let court = std::fs::read_to_string(COURT).expect("the yard's court");
     let court = if bodies {
-        court
+        // The yard's court names itself (PDN, ARC-363); this test world does not enable `naming`.
+        bodies::strip_section(&court, "name").0
     } else {
         "tags:\n  - court\n".to_owned()
     };

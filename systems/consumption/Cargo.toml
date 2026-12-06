@@ -19,6 +19,10 @@ mineworld-sdk = { workspace = true }
 mineworld-inventory = { path = "../inventory" }
 # ItemKind's category: what is edible or drinkable is this pack's rule about item's attribute.
 mineworld-item = { path = "../item" }
+# Needs' published `portions(world, item)`: how many portions a kind is eaten in (ARC-375). A sibling
+# pack, named by path (MODULE_SPEC §3.1); no registry dependency, so a world without needs eats whole
+# units as before. Needs' dev-dependency on this crate is the only cycle, which Cargo permits.
+mineworld-needs = { path = "../needs" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 
@@ -31,3 +35,10 @@ serde-saphyr = { workspace = true }
 # The unchanged paced controller eats and drinks without knowing either action (ARC-34). A
 # dependency from a market pack's tests to the controller, the direction ARC-35 check 2 allows.
 mineworld-rule-controller = { workspace = true }
+# Needs' integration tests live here (`tests/needs_*.rs`, `tests/needs_world/`), not in needs: they eat
+# through this pack, which depends on needs (`portions`, ARC-375), so a dev-dependency from needs back to
+# consumption would be a crate cycle. They also sleep with sleep and restart a saved world with
+# persistence.
+mineworld-sleep = { path = "../sleep" }
+mineworld-persistence = { workspace = true }
+mineworld-test-support = { workspace = true }

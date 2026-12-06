@@ -67,6 +67,20 @@ pub fn play_in(
     steps: &Value,
     extra: &[&str],
 ) -> (ExitStatus, Vec<String>) {
+    play_env(world_key, server, seat, name, steps, extra, &[])
+}
+
+/// [`play_in`] with environment variables for the client process only — the admin token a launcher hands
+/// its client (`clients/shared/HOST.md` §6), never this test process's own environment.
+pub fn play_env(
+    world_key: &str,
+    server: SocketAddr,
+    seat: &str,
+    name: &str,
+    steps: &Value,
+    extra: &[&str],
+    environment: &[(&str, &str)],
+) -> (ExitStatus, Vec<String>) {
     let dir = mineworld_test_support::scratch!(empty name);
     let path = dir.join("steps.json");
     std::fs::write(&path, serde_json::to_string_pretty(steps).expect("JSON"))
@@ -82,7 +96,7 @@ pub fn play_in(
         format!("--steps={}", path.to_str().expect("a UTF-8 path")),
     ];
     arguments.extend(extra.iter().map(|a| (*a).to_owned()));
-    let ran = slice(&arguments);
+    let ran = slice_env(&arguments, environment);
     drop(dir);
     ran
 }
@@ -92,6 +106,11 @@ pub fn play_in(
 /// printed, standard error included (a script error is printed there). A run past [`RUN_LIMIT`] is
 /// killed and the test fails, naming what it printed.
 pub fn slice(arguments: &[String]) -> (ExitStatus, Vec<String>) {
+    slice_env(arguments, &[])
+}
+
+/// [`slice`] with environment variables for the client process only (see [`play_env`]).
+pub fn slice_env(arguments: &[String], environment: &[(&str, &str)]) -> (ExitStatus, Vec<String>) {
     let binary = imported();
     let mut child = Command::new(binary)
         .args([
@@ -102,6 +121,7 @@ pub fn slice(arguments: &[String]) -> (ExitStatus, Vec<String>) {
             "--",
         ])
         .args(arguments)
+        .envs(environment.iter().copied())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()

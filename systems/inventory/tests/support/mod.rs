@@ -22,6 +22,7 @@ use mineworld_contracts::{
 };
 use mineworld_inventory::{
     AuthoredHoldings, Holdings, InventorySystem, ItemsConsumed, ItemsProduced, ItemsTransferred,
+    PortionUsed, Portions,
 };
 use mineworld_item::{AuthoredItem, ItemSystem};
 use mineworld_kernel::{
@@ -159,6 +160,49 @@ impl SystemIdentity for Workshop {
     const ID: SystemId = SystemId::from_static("workshop");
 }
 
+/// Use one portion of `item`, a unit divided into `of`, from `holder`'s holdings (`ARC-375`). With
+/// `forged_left`, the fact is built by hand past the checked constructor, claiming that many left.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Bite {
+    pub holder: EntityId,
+    pub item: ItemId,
+    pub of: u32,
+    pub forged_left: Option<u32>,
+}
+
+impl Action for Bite {
+    const ACTION_TYPE: ActionTypeId = ActionTypeId::from_static("bite");
+    const OWNER: SystemId = Workshop::ID;
+}
+
+impl Workshop {
+    fn validate_bite(world: &WorldRead<'_>, bite: &Bite) -> Result<(), Rejection> {
+        if bite.forged_left.is_some() {
+            return Ok(());
+        }
+        let of = Portions::new(bite.of).ok_or(Rejection::PreconditionFailed)?;
+        mineworld_inventory::admit_portion(world, bite.holder, bite.item, of).map(|_| ())
+    }
+
+    fn resolve_bite(world: &WorldRead<'_>, bite: &Bite) -> Emission {
+        if let Some(left) = bite.forged_left {
+            let bytes = serde_json::to_vec(&serde_json::json!({
+                "holder": bite.holder,
+                "item": bite.item,
+                "of": bite.of,
+                "left": left,
+            }))
+            .expect("encodes");
+            return Emission::new::<PortionUsed>(bytes, Visibility::Participants)
+                .about(vec![bite.holder])
+                .with_participants(vec![bite.holder]);
+        }
+        let of = Portions::new(bite.of).expect("validated");
+        mineworld_inventory::use_portion(world, bite.holder, bite.item, of)
+            .expect("validated against the same rule")
+    }
+}
+
 impl System for Workshop {
     const VERSION: SystemVersion = SystemVersion::new(1);
 
@@ -166,12 +210,17 @@ impl System for Workshop {
         SystemDeclaration::of::<Self>()
             .depending_on([InventorySystem::ID])
             .providing::<Change>()
+            .providing::<Bite>()
             .emitting::<ItemsProduced>()
             .emitting::<ItemsConsumed>()
+            .emitting::<PortionUsed>()
     }
 
     /// The honest path asks the owner's rule; the forged one asks nothing.
     fn validate(&self, world: &WorldRead<'_>, intent: &ActionIntent) -> Result<(), Rejection> {
+        if *intent.payload().action_type() == Bite::ACTION_TYPE {
+            return Self::validate_bite(world, &read_bite(intent));
+        }
         let change = read_change(intent);
         if change.forged {
             return Ok(());
@@ -197,6 +246,9 @@ impl System for Workshop {
         world: &mut WorldView<'_, Self>,
         intent: &ActionIntent,
     ) -> Result<Vec<Emission>, KernelError> {
+        if *intent.payload().action_type() == Bite::ACTION_TYPE {
+            return Ok(vec![Self::resolve_bite(&world.read(), &read_bite(intent))]);
+        }
         let change = read_change(intent);
         if change.forged {
             let bytes = serde_json::to_vec(&serde_json::json!({
@@ -232,6 +284,37 @@ impl PerceptionProvider for Workshop {}
 
 fn read_change(intent: &ActionIntent) -> Change {
     serde_json::from_slice(intent.payload().payload()).expect("a change")
+}
+
+fn read_bite(intent: &ActionIntent) -> Bite {
+    serde_json::from_slice(intent.payload().payload()).expect("a bite")
+}
+
+/// Dispatches one `bite` at the workshop, asked by `actor`.
+pub fn bite(
+    world: &mut World,
+    actor: EntityId,
+    bite: &Bite,
+    id: u64,
+) -> Result<Dispatched, KernelError> {
+    let at = t(i64::try_from(id).expect("small"));
+    let intent = ActionIntent::new(
+        ActionId::from_raw(id),
+        actor,
+        ActionRecord::new::<Bite>(serde_json::to_vec(bite).expect("encodes")),
+        at,
+    );
+    world.dispatch(&intent, at)
+}
+
+/// [`compose`]'s world with the workshop installed after inventory: what a save of a workshop town
+/// resumes into.
+pub fn compose_with_workshop() -> World {
+    let mut world = compose();
+    world
+        .install(Workshop)
+        .expect("the workshop installs after inventory");
+    world
 }
 
 /// The town of [`Town::begun`] with the workshop installed after inventory.

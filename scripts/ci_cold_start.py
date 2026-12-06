@@ -84,7 +84,7 @@ KEPT_BY_DESIGN = (
     "Homebrew, PowerShell"
 )
 NOT_COVERED = (
-    "06.3 on Windows; 06.3 from the bundle; 14.8; 14.9; any live model (INV-S25-6)"
+    "06.4 on Windows; 06.4 from the bundle; 14.8; 14.9; any live model (INV-S25-6)"
 )
 CLEAN_JOBS = ("cold-start-a", "cold-start-b")
 
