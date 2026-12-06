@@ -190,8 +190,16 @@ parameters:
 ### 3.5 Invariants
 
 - **I-GA-1.** No kernel or `contracts/` change. `git diff --stat origin/main -- kernel contracts` is empty.
-- **I-GA-2.** A world without `governance` and without `while:` produces byte-identical facts, snapshots and
-  goldens.
+- **I-GA-2** (amended 2026-12-06 by operator ruling; original wording kept below). A world without the
+  `governance` pack produces byte-identical facts and printed summaries. Composition digests (snapshots, the genesis
+  journal row, sealed blocks, and the baseline keys that digest them) move only for worlds that enable a pack whose
+  declaration changed — here Market Town, because `employment` becomes version 3 — and are re-recorded with a reason
+  line (precedent #605, #692). Ruling, relayed by the coordinator on D-GA-5: the operator, on the list item "#706
+  D-GA-5, accept that Market Town's `journal-300s` and `sealed-300s` move because `employment` becomes version 3;
+  re-record them with a reason line; amend I-GA-2's wording", answered "我觉得这些可以都按建议" ("I think these can all
+  follow the recommendation").
+  *Original (frozen 2026-12-06):* A world without `governance` and without `while:` produces byte-identical facts,
+  snapshots and goldens.
 - **I-GA-3.** Only `employment` changes employment's behaviour, and only to values its section declared within its
   bounds.
 - **I-GA-4.** Every vote, closing, enactment and answer is a fact with a cause. Replay needs no model.
@@ -590,7 +598,34 @@ options).
   the shared catalogs lacked `action.vote` and `action.propose` (codes a System Pack sends). Added to `en.po` and
   `zh_Hans.po`; `messages.pot` regenerated (`MINEWORLD_WRITE_POT=1`); `cargo test -p mineworld-acceptance --test
   client_text` 6 pass. D-GA-9: a new action type needs its client catalog entries.
-- [ ] **D-GA-5 baselines:** waiting for the operator's ruling (coordinator); not re-recorded.
+- [x] **D-GA-5 baselines, ruled 2026-12-06 evening.** The operator accepted the recommendation
+  ("我觉得这些可以都按建议", relayed by the coordinator). I-GA-2 is amended in §3.5, dated, with the original wording
+  kept.
+  - Steps: merged origin/main (06f38b417, then a76ed0a93). Recorded the long profile on a76ed0a93 through the
+    heavy-job slot (`ci_parity.py record --profile long`, 2 922 s, Darwin/arm64). Ran `baseline write` into a
+    scratch copy and spliced only Market Town's moved key into `scripts/baselines.txt`
+    (`_evidence/gov-a/splice.py`, which refuses if any other key moved). Every existing reason line is kept, and
+    one is added.
+  - Keys: only `sealed-300s` moved, `93c990a5…` → `40aa4eb8…`. The genesis composition lives in sealed block 1.
+    `journal-300s` did not move, against the expectation of two keys.
+  - `summary-300`, `summary-1000`, `summary-300s` and `facts-300s` are unchanged.
+  - `baseline check` PASS for all four worlds (bodies-yard, lakeside, market-town, social-cafe).
+- [x] **D-GA-10 (found by the first long record, fixed).**
+  - Finding: the first record (on 06f38b417) also moved Market Town's `summary-300` and `summary-1000`. The only
+    differing line was the in-memory header, `decisions 8127dd90…` (main) vs `a2a0e779…`: `run` digests the
+    decision list's canonical encoding, and `RuleParameters` serialized an empty `governance` block.
+  - Fix: the block is left out of the encoding when it has no stance, as are motivated's `governance` and
+    `base.vote` at its default (plain comments, so the generated reference is unchanged). The header is main's
+    again, so no decision list without governance digests differently.
+  - Why the earlier evidence missed it: the round-1 parity script drops the header line.
+  - Validation: on the merged base `a7559b9d7` and on the branch, the 1-day header reads `a2a0e779a366a6e1`. The
+    second record leaves every summary key equal.
+- [x] **Fixtures that pin Market Town.**
+  - Searched `tools/cli/tests/fixtures`: `posture_life/market-town-seed-7-3-days.txt` (posture_life),
+    `pre-n2-market-town/` (sleep_until) and `pre-fe-save/` (food_energy) are the Market Town ones. The other
+    pinned fingerprints are Social Café, Lakeside or attributes fixtures.
+  - `cargo test -p mineworld-cli --test posture_life --test sleep_until --test food_energy` passes unchanged, so
+    no fixture needed re-recording and no day, consult, request or activity line moved.
 - Local validation on this round:
   - `cargo test` passes for governance, employment, economy, rule-controller, motivated and
     `mineworld-cli --test governance_vote` (5 tests).
