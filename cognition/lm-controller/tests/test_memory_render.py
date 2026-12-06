@@ -9,6 +9,7 @@ from memory_fixtures import (
     CAROL,
     DEV,
     arrived,
+    conversation_ended,
     entered,
     fact,
     names_of_everyone,
@@ -53,6 +54,29 @@ def test_speech_renders_as_heard_said_and_overheard() -> None:
     assert gists["13"] == "someone said to me: «Who am I?»"
     assert gists["1"] == "I am called Alice Moreau"
     assert gists["2"] == "I learned the name Bob Achterberg"
+    assert report.decode_fallbacks == 0
+
+
+def test_a_conversations_end_is_remembered_with_its_extent_from_each_side() -> None:
+    # action-duration D-AD-1: not the generic "conversation-ended at …, with me" line.
+    day_one_noon = 12 * 3600
+    gists, report = _gists(
+        [
+            conversation_ended(
+                10, day_one_noon + 601, BOB, ALICE, CAFE, day_one_noon, day_one_noon + 300, 4
+            ),
+            conversation_ended(
+                11, day_one_noon + 602, ALICE, BOB, CAFE, day_one_noon, day_one_noon + 60, 1
+            ),
+            conversation_ended(12, 90_000, BOB, CAROL, CAFE, 86_000, 87_000, 2),
+        ]
+    )
+    assert gists["10"] == "I talked with Bob Achterberg, Day 1 12:00 to 12:05 (4 lines)"
+    assert gists["11"] == "I talked with Bob Achterberg, Day 1 12:00 to 12:01 (1 line)"
+    assert (
+        gists["12"]
+        == "Bob Achterberg talked with Carol Mensah, Day 1 23:53 to Day 2 00:10 (2 lines)"
+    )
     assert report.decode_fallbacks == 0
 
 

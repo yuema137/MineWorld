@@ -132,6 +132,7 @@ def _registry() -> dict[str, Renderer]:
     return {
         "spoke": conversation.spoke,
         "conversation-started": conversation.conversation_started,
+        "conversation-ended": conversation.conversation_ended,
         "arrived": presence.arrived,
         "person-entered-place": presence.person_entered_place,
         "became-acquainted": relationships.became_acquainted,

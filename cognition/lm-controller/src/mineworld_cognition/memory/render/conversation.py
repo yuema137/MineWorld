@@ -1,5 +1,6 @@
-"""The conversation pack's facts: `spoke {speaker, listener, utterance}` and `conversation-started
-{speaker, listener}`."""
+"""The conversation pack's facts: `spoke {speaker, listener, utterance}`, `conversation-started
+{speaker, listener}` and `conversation-ended {speaker, listener, first_line_at, last_line_at, lines}`
+(action-duration D-AD-1: the end gives the conversation its extent in world time)."""
 
 from __future__ import annotations
 
@@ -8,6 +9,7 @@ from typing import Literal
 from mineworld_sdk.wire.contract import PerceivedEvent
 from mineworld_sdk.wire.ids import EntityId, EntityIdField
 
+from mineworld_cognition.compress.summarize import clock, counted, day_number
 from mineworld_cognition.memory.names import NameBook
 from mineworld_cognition.memory.render import (
     Payload,
@@ -35,6 +37,14 @@ class Started(Payload):
     listener: PersonRef
 
 
+class Ended(Payload):
+    speaker: PersonRef
+    listener: PersonRef
+    first_line_at: int
+    last_line_at: int
+    lines: int
+
+
 def _between(
     speaker: EntityId, listener: EntityId, me: EntityId, names: NameBook, verb: str
 ) -> str:
@@ -51,8 +61,12 @@ SPOKEN_BY_ME = 600
 OVERHEARD = 200
 STARTED_WITH_ME = 400
 STARTED_WITHOUT_ME = 150
+ENDED_WITH_ME = 300
+ENDED_WITHOUT_ME = 100
 """Base importance (pr-fg-b §5.4): a line addressed to me, said by me, overheard; a conversation I am in,
-or one between others."""
+or one between others. A conversation's end ranks below its start and below the generic 500: what was said
+is already held line by line, and the end adds only the extent (action-duration D-AD-1; structural
+constants, never fitted, ARC-23)."""
 
 EXCHANGE_KINDS: tuple[str, ...] = ("spoke",)
 """The event types that are words exchanged between two people. A record of one of them whose only
@@ -79,3 +93,24 @@ def conversation_started(fact: PerceivedEvent, me: EntityId, names: NameBook) ->
     gist = _between(speaker, listener, me, names, "started talking with")
     importance = STARTED_WITH_ME if me in (speaker, listener) else STARTED_WITHOUT_ME
     return Rendered(gist, counterparts(fact, me), "notable", speaker == me, importance)
+
+
+def conversation_ended(fact: PerceivedEvent, me: EntityId, names: NameBook) -> Rendered:
+    """`I talked with Bob, Day 1 12:30 to 12:34 (4 lines)`, or `Bob talked with Carol, …`."""
+    payload = decode(Ended, fact)
+    if payload is None:
+        return fallback(fact, me, names)
+    speaker, listener = payload.speaker.entity, payload.listener.entity
+    began = speaker == me
+    first, last = payload.first_line_at, payload.last_line_at
+    span = f"Day {day_number(first)} {clock(first)} to "
+    span += (
+        clock(last)
+        if day_number(last) == day_number(first)
+        else f"Day {day_number(last)} {clock(last)}"
+    )
+    if me == listener:
+        speaker, listener = listener, speaker
+    gist = f"{_between(speaker, listener, me, names, 'talked with')}, {span} ({counted(payload.lines, 'line')})"
+    importance = ENDED_WITH_ME if me in (speaker, listener) else ENDED_WITHOUT_ME
+    return Rendered(gist, counterparts(fact, me), "notable", began, importance)
