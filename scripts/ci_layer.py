@@ -88,7 +88,7 @@ LAYERS: dict[str, list[list[str]]] = {
         ["python3", "scripts/check_pack_size.py", "--self-test"],
         # Optional packs stay optional (X-S30-18, S30-h1 §5.10): no tracked file outside an optional pack
         # and its declared paths names it; the checker's planted cases. Its declared binary checks run in
-        # `core`; the copy without every optional pack, in the nightly.
+        # `python` (the `entities` area); the copy without every optional pack, in the nightly.
         ["python3", "scripts/check_optional_packs.py", "scan"],
         ["python3", "scripts/check_optional_packs.py", "--self-test"],
         ["python3", "scripts/ci_changes.py", "--self-test"],
