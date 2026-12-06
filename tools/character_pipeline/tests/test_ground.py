@@ -137,8 +137,16 @@ ERROR: Failed to load script "res://pose_sheet.gd" with error "Compilation faile
 CLEAN_LOG = "Godot Engine v4.7.2\nhuman.gd: MW_Meshy imported roughness 0.80\n"
 
 
-def _probe_row(body: str, rest: float, low: float, high: float) -> dict[str, object]:
-    return {"id": body, "rest_mm": rest, "stand": {"min_mm": low, "max_mm": high}}
+def _probe_row(
+    body: str, rest: float, low: float, high: float, turned: float = 84.0, advanced: float = 13.133
+) -> dict[str, object]:
+    """A probe row; by default an animated body (its bones up to 84° from rest, the 13.166 s clip played)."""
+    return {
+        "id": body,
+        "rest_mm": rest,
+        "stand": {"min_mm": low, "max_mm": high},
+        "stand_motion": {"from_rest_deg": turned, "clip_advanced_s": advanced, "clip_length_s": 13.166},
+    }
 
 
 def _fake_probe(
@@ -209,16 +217,48 @@ def test_an_import_error_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPa
 def test_a_body_the_probe_never_animated_is_refused_whatever_godot_printed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # #704's shape with a clean log: every reading at the exports' sole depth, the Stand loop still
-    rows = [_probe_row("vera-lindgren", -0.0, -0.3, -0.2), _probe_row("elin-berg", -17.7, -17.7, -17.7)]
-    _fake_probe(monkeypatch, rows=rows)
+    # #704's shape with a clean log: every reading at the exports' sole depth, the bones at rest (0.04°, the
+    # #608 lane's frozen reading) and the clip's playback never advancing
+    frozen = _probe_row("elin-berg", -17.7, -17.7, -17.7, turned=0.04, advanced=0.0)
+    _fake_probe(monkeypatch, rows=[_probe_row("vera-lindgren", -0.0, -0.3, -0.2), frozen])
 
     with pytest.raises(ground.GroundError) as refused:
         _run(tmp_path, [VERA, ELIN])
     message = str(refused.value)
-    assert "elin-berg: the Stand loop did not move" in message
-    assert "(rest -17.7 mm, stand lowest -17.7 mm, stand highest -17.7 mm)" in message
+    assert "elin-berg: the Stand loop did not play" in message
+    assert "turned at most 0.04° from rest, the clip advanced 0.0 s of 13.166 s" in message
     assert "vera-lindgren" not in str(refused.value)
+
+
+@pytest.mark.parametrize(("turned", "advanced"), [(84.0, 0.0), (0.04, 13.133)])
+def test_either_half_of_the_motion_signal_missing_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, turned: float, advanced: float
+) -> None:
+    # posed but not playing (a clip stuck on one frame), or playing a clip that moves nothing
+    row = _probe_row("elin-berg", -0.0, -0.4, -0.3, turned=turned, advanced=advanced)
+    _fake_probe(monkeypatch, rows=[row])
+
+    with pytest.raises(ground.GroundError, match="elin-berg: the Stand loop did not play"):
+        _run(tmp_path, [ELIN])
+
+
+def test_a_body_whose_lowest_point_never_moves_is_accepted_when_its_loop_played(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # hugo-marchetti on main: 0.0 mm at rest, at the Stand loop's lowest and at its highest, yet animated
+    hugo = ground.Body("hugo-marchetti", Path("hugo-marchetti/character.yaml"))
+    _fake_probe(monkeypatch, rows=[_probe_row("hugo-marchetti", 0.0, 0.0, 0.0)])
+
+    assert [r["id"] for r in _run(tmp_path, [hugo])["bodies"]] == ["hugo-marchetti"]  # type: ignore[index]
+
+
+def test_a_row_without_the_motion_reading_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    row = _probe_row("elin-berg", -0.0, -0.4, -0.3)
+    del row["stand_motion"]
+    _fake_probe(monkeypatch, rows=[row])
+
+    with pytest.raises(ground.GroundError, match="elin-berg: no Stand motion reading"):
+        _run(tmp_path, [ELIN])
 
 
 @pytest.mark.parametrize(

@@ -53,6 +53,8 @@ const MWCF_VERSION := 1
 ## The Stand loop writes every vertex in every this-many-th frame and the ground set only in the others. G-9w
 ## judges the arms on every full Stand frame (PR S36-CC10, Q-CC10-2: every 3rd, about 126 frames).
 const STAND_FULL_EVERY := 3
+## The Stand clip's playback position in the body's AnimationTree (the locomotion blend space's Stand point).
+const STAND_POSITION := "parameters/Locomotion/Stand/current_position"
 ## The stance-lift plant lifts the left foot while its ankle moves backward faster than this share of the gait speed
 ## (a plant's choice of frames, not a gate's rule; G-4w's planted rule is `mwcast/gait.py`'s).
 const STANCE_SHARE := 0.25
@@ -890,9 +892,25 @@ func _ground(h: Human, walk_mps: float, jog_mps: float, gates: RefCounted = null
 	var hi := -INF
 	var hips_lo := INF
 	var lifts := PackedFloat32Array()
+	# the positive signal that the Stand loop played (`mwcast/ground.py` `unmeasured`): how far any bone turned
+	# from its rest, and how far the Stand clip's own playback advanced over the loop. A body the probe never
+	# animated (issue #704) reads about 0 for both; the lowest point alone cannot say, since a body standing still
+	# on the floor reads the same lowest point throughout (hugo-marchetti: 0.0 mm at rest and over the loop).
+	var from_rest := 0.0
+	var advanced := 0.0
+	var length := Human._stand_clip().length
+	var last_pos := float(h._tree.get(STAND_POSITION)) if h._tree != null else 0.0
 	for k in n:
 		await process_frame
 		var poses: Array = _poses[sk]
+		for b in sk.get_bone_count():
+			var turn := (rest[b] as Transform3D).basis.get_rotation_quaternion().angle_to(
+				(poses[b] as Transform3D).basis.get_rotation_quaternion())
+			from_rest = maxf(from_rest, rad_to_deg(turn))
+		if h._tree != null:
+			var pos := float(h._tree.get(STAND_POSITION))
+			advanced += fposmod(pos - last_pos, length)
+			last_pos = pos
 		var y: float = _ground_low(h, gset, poses)[0]
 		lo = minf(lo, y)
 		hi = maxf(hi, y)
@@ -905,6 +923,8 @@ func _ground(h: Human, walk_mps: float, jog_mps: float, gates: RefCounted = null
 			_dump["stand"] = _deltas(h, poses)
 	out["stand"] = {"min_mm": _mm(lo), "max_mm": _mm(hi), "hips_m": snappedf(hips_lo, 0.0001), "frames": n,
 		"lift_mm": _lift_stats(lifts)}
+	out["stand_motion"] = {"from_rest_deg": snappedf(from_rest, 0.01), "clip_advanced_s": snappedf(advanced, 0.001),
+		"clip_length_s": snappedf(length, 0.001)}
 	for g in [["walk", "Walk", walk_mps], ["jog", "Jog_Fwd", jog_mps]]:
 		h.set_gait(g[2])
 		var period := roundi((h._player().get_animation(g[1]).length) * FPS)

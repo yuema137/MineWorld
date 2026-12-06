@@ -63,6 +63,10 @@ CLIPS = ("stand", "walk", "jog")
 COMMAND = "uv run --locked python tools/character_pipeline/cast.py ground --out <dir>"
 # module -> distribution: what `measure` imports to judge (numpy for G-4w, libigl for G-9w).
 NEEDED = {"numpy": "numpy", "igl": "libigl"}
+# The least turn of any bone from its rest that says the Stand loop played (a filter, not a bound): the
+# #608 lane's `stand_animates_check.gd` measured 0.04° on a frozen body and 80-87° on an animated one, and
+# used 1°.
+STAND_MOTION_DEG = 1.0
 # A probe log line that means the scratch project did not build the client as the client builds it: a
 # script that did not parse or load, or a call into one that did not. The numbers it dumps describe a
 # broken build (issue #704: every body unanimated and unlifted), so the run is refused, not judged.
@@ -102,9 +106,12 @@ def import_errors(log: str) -> list[str]:
 
 
 def unmeasured(report: Mapping[str, object], chosen: Sequence[Body]) -> list[str]:
-    """The positive check, whatever Godot printed: every body asked for has a row, and its Stand loop moved.
-    A body the probe never animated reads the same lowest point at rest, at the Stand loop's lowest and at
-    its highest (issue #704: −17.7 mm for all three on every body). One line per failing body."""
+    """The positive check, whatever Godot printed: every body asked for has a row with numeric rest and Stand
+    readings, and its Stand loop played. "Played" is the probe's own `stand_motion` (`pose_sheet.gd`): some
+    bone turned at least `STAND_MOTION_DEG` from its rest, and the Stand clip's playback advanced by at least
+    half the clip over the loop. The lowest point alone cannot say: a body standing still on the floor reads
+    the same at rest and through the loop (hugo-marchetti: 0.0 mm for all three), and so does a body the probe
+    never animated (issue #704). One line per failing body."""
     rows = {str(r.get("id")): r for r in cast(list[dict[str, object]], report.get("bodies", []))}
     problems: list[str] = []
     for body in chosen:
@@ -115,10 +122,16 @@ def unmeasured(report: Mapping[str, object], chosen: Sequence[Body]) -> list[str
         rest, low, high = _at(row, ("rest_mm",)), _at(row, ("stand", "min_mm")), _at(row, ("stand", "max_mm"))
         if rest is None or low is None or high is None:
             problems.append(f"{body.id}: no rest or Stand reading in the probe's result")
-        elif rest == low == high:
+            continue
+        turned = _at(row, ("stand_motion", "from_rest_deg"))
+        advanced = _at(row, ("stand_motion", "clip_advanced_s"))
+        length = _at(row, ("stand_motion", "clip_length_s"))
+        if turned is None or advanced is None or length is None:
+            problems.append(f"{body.id}: no Stand motion reading in the probe's result")
+        elif turned < STAND_MOTION_DEG or advanced < 0.5 * length:
             problems.append(
-                f"{body.id}: the Stand loop did not move (rest {rest} mm, stand lowest {low} mm, "
-                f"stand highest {high} mm): the body was never animated"
+                f"{body.id}: the Stand loop did not play (the bones turned at most {turned}° from rest, "
+                f"the clip advanced {advanced} s of {length} s): the body was never animated"
             )
     return problems
 
