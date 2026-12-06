@@ -260,8 +260,9 @@ always bumps."
   by the retired → `actor_not_active` on the wire through `server` `wire` result frame test.
 - **AC-A1-1 (A1-a: byte identity, no client change; the b-stage cost is AC-A1-1′ in the review §9.2 and is not
   incurred here):** the full suite runs (a kernel change has undecidable reach,
-  `ci_impact.py`): every existing test, fixture save (`format-2`, `format-3`, `pre-fe-save`, `pre-n2-market-town`)
-  loads and verifies unchanged, `clients/agent/tests/golden` and `cognition/.../tests/golden` unchanged, and no file
+  `ci_impact.py`): every existing test passes unchanged, including each committed fixture save's
+  existing assertion (`format-2`, `format-3`: refused as `SaveFormatOutdated`; `pre-fe-save`, `pre-n2-market-town`:
+  refused as configuration drift), `clients/agent/tests/golden` and `cognition/.../tests/golden` unchanged, and no file
   under `clients/` changes. Local runs follow R-LOAD-1 (crate-scoped locally; CI on the exact head is the gate).
 
 ## 5. Mutations (each must be caught by a named test)

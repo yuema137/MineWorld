@@ -24,40 +24,35 @@ cross-check (§6.4) folded in; operator ruling R-5 recorded.
 ## For the operator (2026-12-06; to be put verbatim)
 
 **Request: freeze the A1-a kernel design** (`pr-a1a-retirement.md`, CONVERGED r4). It lets a declared System retire a
-Person or other entity mid-run through the event pipeline; owners clean their own state; a world without a retirer
-changes no byte and every save still loads. It touches the kernel and public contracts; implementation goes to a fresh
-session after the freeze. Recommend: **freeze.**
+Person or other entity mid-run through the event pipeline; owners clean their own state. A1-a itself changes no byte
+and every save still loads. **What option (ii), already ruled, costs in saves, in plain words:** when the follow-up
+A1-b lands (the packs learning to clean up after a departure), **every existing save of every shipped world is refused
+once, with no migration** — the player starts a new world; and **the same happens again**, for the worlds that compose
+a pack, **whenever that pack later gains a lifecycle declaration**. Once saves matter to players, option (ii) will need
+a **save migration story** — recorded as a future need, not designed now. Recommend: **freeze.**
 
-Still-unruled questions, each with the recommendation and its cost:
+Choices that matter, most important first (recommendation; cost):
 
-1. **Q-A1-10** — Build `mineworld save fork --before <revision>`, the recovery for the (normally unreachable) halting
-   fault, before any world with death ships. Recommend **yes**. Cost: one small persistence/CLI PR (A1-r); the
-   original save is never edited.
-2. **Q-A1-11** — When a participant retires, an open conversation ends at once (`conversation-ended`), not by timeout.
-   Recommend **yes**. Cost: one handler in the conversation pack (part of A1-b).
-3. **Q-A1-12** — A retired Person is removed from every Place; perceivable remains (a body) are a later deathcare
-   pack's own entity, as settled with the health design (#688). Recommend **yes**. Cost: no corpse in the world until
-   a deathcare pack exists; entry must later cover Items.
-4. **Q-A1-13** — Two non-persisted "stances" for Systems that need not react: `Unaffected` (holds nothing about the
-   retired) and `Retains` (keeps its per-person state as history), both checked at runtime. Recommend **yes**. Cost:
-   one more concept for pack authors; in exchange packs like naming and appearance change no save byte.
-5. **Q-A1-14** — Versioning under option (ii): a pack bumps `SystemVersion` whenever its persisted declaration or
-   reachable behaviour changes; handler-body-only changes need no bump until the first death pack ships, then always.
-   Recommend **yes**. Cost: besides the one break at A1-b, **every later change that adds a lifecycle declaration to a
-   pack breaks existing saves of every world composing that pack again**, even worlds without death (the accepted
-   price of (ii)).
-6. **Q-A1a-1** — A retired Person's actions are refused with a new typed reason `actor_not_active` (the SDK learns
-   one new word). Recommend **yes**. Cost: one contract variant and one SDK literal.
-7. **Q-A1a-4** — Fix the shape of the future "entered" (birth/arrival) mark now, though nothing produces it until
-   births land. Recommend **yes**. Cost: one unused type until A1-c; avoids a second contract change.
-8. **Q-A1a-7** — A world cannot begin with already-dead people (no authored deceased ancestors) in A1-a. Recommend
-   **yes**. Cost: family trees with dead ancestors wait for the birth/family work.
-9. **Q-A1a-9** — A runtime cleanup failure halts the world (later inputs refused by name until the save is forked),
-   instead of letting it run on in an inconsistent state. Recommend **yes**. Cost: a faulty pack stops a run outright;
-   the static check makes this unreachable for correctly declared packs.
+1. **Q-A1-10 — a recovery tool.** Build `mineworld save fork --before <revision>` before any world with death ships.
+   **Yes**; one small persistence/CLI PR (A1-r); the original save is never edited.
+2. **Q-A1a-9 (with L-6/L-12) — a cleanup failure halts the world.** If a pack fails to clean up after a retirement,
+   the world stops and refuses every later input by name until the operator forks the save. **Yes**; a faulty pack
+   stops a run outright, while the static composition check makes this unreachable for correctly declared packs.
+3. **Q-A1a-7 — no dead ancestors at genesis.** A world cannot begin with already-dead people. **Yes**; family trees
+   with dead ancestors wait for the birth/family work.
+4. **Q-A1-11 — a conversation with a retired partner ends at once** (`conversation-ended`), not by timeout. **Yes**;
+   one handler in the conversation pack (A1-b).
+5. **Q-A1-14 — versioning under (ii).** A pack bumps `SystemVersion` whenever its saved declaration or reachable
+   behaviour changes (handler-body-only changes need no bump until the first death pack ships). **Yes**; this is the
+   rule that produces the **recurring** save break above each time a pack gains a lifecycle declaration.
 
-The other A1-a questions (Q-A1a-2, -3, -5, -6, -8) are implementation details approved with the freeze.
+Details approved with the freeze unless the operator objects: Q-A1-12 (a retired Person leaves every Place; a body is a
+later deathcare pack's entity, as settled with the health design), Q-A1-13 (two non-saved stances, `Unaffected` and
+`Retains`, checked at runtime), Q-A1a-1 (typed refusal `actor_not_active`, one SDK word), Q-A1a-4 (the future "entered"
+mark's shape fixed now), Q-A1a-2, -3, -5, -6, -8 (implementation details).
 
+**Future need recorded (not designed):** FN-1 — a save migration path for composition changes, needed before saves
+are something players keep across releases.
 
 ## 0. Operator rulings (2026-12-06, translated by the coordinator)
 
@@ -310,8 +305,8 @@ the red team), so packs that only declare a stance change no persisted byte. `on
 `Keep`; no shipped relation type becomes `Keep` in A1-b (`present-in` stays `Dissolve`, J-3).
 
 - **AC-A1-1 (A1-a):** no shipped System declares any new builder, so every fact, journal row, sealed block, snapshot,
-  fingerprint, summary and `verify` result of every shipped world, and every committed fixture save, is byte-identical;
-  every existing save resumes; no file under `clients/` changes.
+  fingerprint, summary and `verify` result of every shipped world is byte-identical; every existing save that resumes
+  today still resumes, and every committed fixture save gives today's outcome; no file under `clients/` changes.
 
 ### 9.2 AC-A1-1′: the single save break, stated exactly
 
@@ -324,8 +319,15 @@ the red team), so packs that only declare a stance change no persisted byte. `on
   `SystemVersion`. Their persisted declarations change.
 - **Which saves stop loading:** every save written before A1-b of any world composing at least one of those packs —
   all four shipped worlds (bodies-yard, social-cafe, market-town, lakeside, each composing presence, movement, bodies
-  and conversation), the committed fixture saves `pre-fe-save` and `pre-n2-market-town`, and any user world composing
-  them. Saves written by the A1-b build and later resume normally.
+  and conversation), and any user world composing them. Saves written by the A1-b build and later resume normally.
+- **The committed fixture saves (F3b):** none of them loads today, and none changes role.
+  - `persistence/tests/fixtures/format-2` and `format-3` are refused by save format (`SaveFormatOutdated`) in
+    `PersistentWorld::resume` and `verify` before any composition is compared (`persistence/tests/save.rs:565`), so
+    A1-b does not touch them; their test asserts exactly what it asserts today.
+  - `tools/cli/tests/fixtures/pre-fe-save` and `pre-n2-market-town` are already refusal fixtures for configuration drift
+    (`food_energy.rs`, `sleep_until.rs`). A1-b keeps them as refusal fixtures and must confirm that their asserted first
+    error is still the configuration drift; if composition drift is now reached first, their expected message is
+    updated in A1-b and the fixture files stay as they are.
 - **The error they get:** at resume, `PersistError::CompositionDiffers` — "the save's composition differs at position
   {position}: saved {saved}, running {running}" (`persistence/src/error.rs:49`; the kernel's
   `RestoredCompositionDiffers` underneath), naming the first differing System. The save is left untouched (the FE-a
