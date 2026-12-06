@@ -9,6 +9,7 @@ use mineworld_kernel::{Emission, WorldRead};
 use crate::codec;
 use crate::component::Holdings;
 use crate::event::{ItemsConsumed, ItemsProduced, ItemsTransferred, Stocked};
+use crate::opened::admit_intact;
 
 /// How many items a person can carry, every kind together.
 ///
@@ -74,6 +75,8 @@ pub fn can_take(world: &WorldRead<'_>, holder: EntityId, count: u32) -> bool {
 ///
 /// - [`Rejection::PreconditionFailed`]: a count of zero; `from` and `to` the same; either not a living
 ///   Person or Organization; `item` not a declared kind; `from` holding fewer than `count`.
+/// - [`Rejection::System`] [`UNIT_OPENED`](crate::UNIT_OPENED): `from` holds `count` only by counting
+///   its opened unit of `item`, which stays with it (`ARC-375`): only intact units move.
 /// - [`Rejection::TargetUnavailable`]: `to` cannot take `count` more ([`can_take`]).
 pub fn admit_transfer(
     world: &WorldRead<'_>,
@@ -88,12 +91,7 @@ pub fn admit_transfer(
     if !mineworld_item::is_declared(world, item) {
         return Err(Rejection::PreconditionFailed);
     }
-    let has = world
-        .component::<Holdings>(from)
-        .map_or(0, |held| held.count(item));
-    if has < count {
-        return Err(Rejection::PreconditionFailed);
-    }
+    admit_intact(world, from, item, count)?;
     if !can_take(world, to, count) {
         return Err(Rejection::TargetUnavailable);
     }
@@ -216,7 +214,9 @@ pub fn produce(
 /// # Errors
 ///
 /// [`Rejection::PreconditionFailed`]: a count of zero; `holder` not a living Person or Organization;
-/// `item` not a declared kind; `holder` holding fewer than `count`.
+/// `item` not a declared kind; `holder` holding fewer than `count`. [`Rejection::System`]
+/// [`UNIT_OPENED`](crate::UNIT_OPENED) when `holder` holds `count` only by counting its opened unit:
+/// a unit is used whole only intact; an opened one is used by the portion (`ARC-375`).
 pub fn admit_consumption(
     world: &WorldRead<'_>,
     holder: EntityId,
@@ -226,13 +226,7 @@ pub fn admit_consumption(
     if count == 0 || !is_holder(world, holder) || !mineworld_item::is_declared(world, item) {
         return Err(Rejection::PreconditionFailed);
     }
-    let has = world
-        .component::<Holdings>(holder)
-        .map_or(0, |held| held.count(item));
-    if has < count {
-        return Err(Rejection::PreconditionFailed);
-    }
-    Ok(())
+    admit_intact(world, holder, item, count)
 }
 
 /// The checked constructor: `count` of `item` used up from `holder`'s holdings, as this pack's
