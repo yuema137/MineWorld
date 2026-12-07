@@ -79,6 +79,19 @@ docstring says so and points to `leave()` for callers that must know. `detach()`
   and the runner consults again only after it, at least two periods after the handback — never at `seat_retry_s`;
   `unconfirmed_leaves` 1. **Twice unconfirmed:** no loop — the runner consults again about one period after the
   handback, its re-taken seat hands back again (the third, answered, `leave` deletes the secret), `unconfirmed_leaves` 2.
+- **AC-UL-1/2 measurement, revised 2026-12-07 (#755).** The test now measures what each criterion is about: the
+  runner's own steps, not fixed windows of world time.
+  - **Recorded:** when each `leave` is sent, when each of the runner's connections begins to open, and when each
+    consult calls the model.
+  - **"Drives within two periods plus 5 s"** is now checked as: the fallback has driven by the runner's next consult,
+    read from the save at that consult.
+  - **"Only after it, at least two periods after"** is now checked as: exactly the mode's leaves before the next
+    consult, and each rejoin at least `handback_s` after its leave and less than `seat_retry_s` after it.
+  - **Why:** the windows-2025 shard overran both fixed windows. One run was 25.375 s against 25 s, after a stalled
+    connection open; another was 29.17 s against 29 s, because the next consult waits for a world trigger (run
+    47830976708).
+  - **Mutations still caught:** the second leave never sent, the secret deleted regardless, and a second leave after a
+    `hosted` re-take.
 - **AC-UL-2** The same test with the leave confirmed: the fallback drives during the period and the runner consults
   again after it, `unconfirmed_leaves` 0. A unit case pins the give-back rule: only `"unconfirmed"` keeps the secret.
 - **AC-UL-3** SDK (`sdk/python/tests`): `leave()` is `"confirmed"` against a server that answers `closing`,

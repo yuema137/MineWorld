@@ -26,12 +26,12 @@ from pathlib import Path
 import pytest
 from mineworld_sdk import session as sdk_session
 from mineworld_sdk.wire.frames import ClosingReason
+from mineworld_sdk.wire.ids import EntityId
 from realserver import Server
 from support import run
 from test_controller_server import (
     _alice_id,  # pyright: ignore[reportPrivateUsage]
     _count,  # pyright: ignore[reportPrivateUsage]
-    _decisions,  # pyright: ignore[reportPrivateUsage]
     _last_counters,  # pyright: ignore[reportPrivateUsage]
     _latest,  # pyright: ignore[reportPrivateUsage]
     _refuses,  # pyright: ignore[reportPrivateUsage]
@@ -43,24 +43,34 @@ from test_controller_server import (
     _visitor,  # pyright: ignore[reportPrivateUsage]
     _walk_into_reach,  # pyright: ignore[reportPrivateUsage]
 )
+from websockets.asyncio.client import ClientConnection
+
+from mineworld_cognition.backend.model import BackendFailure, Completion, CompletionRequest
 
 pytestmark = pytest.mark.real_binary
-
 HOLD_S = 30
 """The server's default hold: longer than the handback, so a seat not given back is still held at the rejoin."""
 HANDBACK_S = 10
-SLACK_S = 5
-"""What a step may take past its handback period: a join, a pace of the fallback, one consult."""
+SEAT_RETRY_S = 60
+"""The runner's default `seat_retry_s` (config.py): the wait the runner must never fall back to here."""
+CLOCK_TICK_S = time.get_clock_info("monotonic").resolution
+"""How early a measured gap may read: one tick of the monotonic clock (15.6 ms on Windows, 1 ns elsewhere)."""
+PATIENCE_S = 30.0
+"""The real-server tests' patience (`test_controller_server.PATIENCE_S`), for a wait on what the world decides when."""
 
-
-async def _until(predicate: object, what: str, by: float) -> float:
-    """Waits until `predicate()` holds, failing by name at the monotonic instant `by`; returns when it held."""
-    assert callable(predicate)
-    while not predicate():
-        assert time.monotonic() < by, what
-        await asyncio.sleep(0.05)
-    return time.monotonic()
-
+# Timing (#755). The contract is about the runner's own steps, so the test measures those and bounds nothing else:
+# it records when each `leave` was sent, when each of the runner's connections began to open, and when each consult
+# called the model. Then:
+# - before its next consult the runner sends exactly the leaves its mode needs: no needless extra handback period
+#   (counted, not timed);
+# - its first connection after each leave begins a whole `handback_s` later, never as late as `seat_retry_s`;
+# - at that consult the fallback has driven, so it drove during the handback; for twice-unconfirmed it has not, as
+#   the seat was never released (read from the save at the consult itself, not by a poll racing the rejoin);
+# - at the serving rejoin a confirmed give-back has already deleted the secret.
+# The first version bounded the world instead and failed on windows-2025 (#755): a fixed window from the handback,
+# which a connection open stalled to its 10 s timeout overran (25.375 s against 25 s), and the next consult, which
+# comes when the world raises a trigger (29.17 s against 29 s, run 47830976708). Waits for what the world decides
+# wait on the condition, for `PATIENCE_S`, and fail by name.
 
 MODES = {
     "confirmed": (0, False),
@@ -70,31 +80,76 @@ MODES = {
 }
 """(how many of the first `leave`s go unconfirmed, whether each was sent before its `closing` was lost)."""
 
+PERIODS = {"confirmed": 1, "unconfirmed": 2, "unconfirmed-twice": 2, "closing-dropped": 1}
+"""The `leave`s the runner sends before its next consult, each followed by a rejoin. One for a give-back that is
+confirmed, or that reached the server with only its `closing` lost. Two when the first went unanswered: the runner
+re-takes the held seat and gives it back once more (D1). Two, not three, when the second went unanswered too: the
+runner serves the re-taken seat, with no loop."""
+WAITS = {"confirmed": 1, "unconfirmed": 2, "unconfirmed-twice": 1, "closing-dropped": 1}
+"""How many of those leaves are followed by a whole handback period before the rejoin. All of them, except the
+twice-unconfirmed second: the runner then serves the seat it re-took, and reconnects to it at once."""
+
+
+async def _until(predicate: object, what: str, within: float = PATIENCE_S) -> None:
+    """Waits until `predicate()` holds, failing by name after `within` seconds."""
+    assert callable(predicate)
+    by = time.monotonic() + within
+    while not predicate():
+        assert time.monotonic() < by, what
+        await asyncio.sleep(0.05)
+
 
 @pytest.mark.parametrize("mode", list(MODES))
 def test_after_a_handback_the_fallback_drives_and_the_runner_returns_on_time(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str
 ) -> None:
     unconfirmed, delivered = MODES[mode]
-    sent = {"leaves": 0}
+    periods = PERIODS[mode]
+    server = Server(tmp_path / "save", hold=HOLD_S)
+    store = tmp_path / "store"
+    secret = store / "alice.resume"
+    leaves: list[float] = []
+    opens: list[tuple[float, bool]] = []
+    """(when it began, whether the secret existed then) of each connection that opened, the visitor's included."""
+    failed_opens: list[tuple[float, float, str]] = []
+    consults: list[tuple[float, int]] = []
+    """(when, Alice's requests since the first consult) of each consult's model call: one per consult (`_refuses`)."""
+    alice: list[EntityId] = []
     give_back = sdk_session.SeatSession.leave
+    connect = sdk_session.websocket_connect  # pyright: ignore[reportPrivateImportUsage]
 
     async def leave(self: sdk_session.SeatSession) -> ClosingReason:
-        sent["leaves"] += 1
-        if sent["leaves"] > unconfirmed:
+        leaves.append(time.monotonic())
+        if len(leaves) > unconfirmed:
             return await give_back(self)
         if delivered:
             # The server read `leave` and released the seat; only its `closing` is lost on the way back.
             await give_back(self)
         raise TimeoutError("no closing within LEAVE_PATIENCE (the test's)")
 
-    monkeypatch.setattr(sdk_session.SeatSession, "leave", leave)
-    server = Server(tmp_path / "save", hold=HOLD_S)
-    store = tmp_path / "store"
-    secret = store / "alice.resume"
+    async def timed_connect(url: str, **options: object) -> ClientConnection:
+        began, existed = time.monotonic(), secret.exists()
+        try:
+            opened = await connect(url, **options)  # pyright: ignore[reportArgumentType]
+        except BaseException as error:
+            failed_opens.append((began, time.monotonic(), repr(error)))
+            raise
+        opens.append((began, existed))
+        return opened
 
-    def fell_back() -> int:
-        return sum(1 for r in _decisions(store) if r.record.outcome == "fell_back")
+    marked: list[int] = []
+
+    def refuses(request: CompletionRequest) -> Completion | BackendFailure:
+        # Read at the consult itself: the runner sends nothing for a refused consult, so a request by Alice since the
+        # first consult is her in-server controller's, made while the seat was released (#715 review F1).
+        if not marked:
+            marked.append(_latest(server.save))
+        driven = _requests_by(server.save, alice[0], marked[0]) if alice else 0
+        consults.append((time.monotonic(), driven))
+        return _refuses(request)
+
+    monkeypatch.setattr(sdk_session.SeatSession, "leave", leave)
+    monkeypatch.setattr(sdk_session, "websocket_connect", timed_connect)
 
     def secret_now() -> str | None:
         try:
@@ -102,126 +157,60 @@ def test_after_a_handback_the_fallback_drives_and_the_runner_returns_on_time(
         except OSError:
             return None
 
-    # The handback periods before the runner consults again: one; two when the first leave went unanswered and the
-    # seat was held (held for one, then given back once more for a whole one, D1); one when both did (served at
-    # once, no loop) or when the leave did reach the server (only its closing lost: the handback happened).
-    periods = 2 if mode == "unconfirmed" else 1
-
-    t0 = time.monotonic()
-
-    def mark(what: str) -> None:
-        print(
-            f"T755 {mode} {time.monotonic() - t0:7.3f} leaves={sent['leaves']} {what}", flush=True
-        )
-
-    async def lag() -> None:
-        worst = 0.0
-        while True:
-            before = time.monotonic()
-            await asyncio.sleep(0.05)
-            late = time.monotonic() - before - 0.05
-            worst = max(worst, late)
-            if late > 0.2:
-                mark(f"loop blocked {late:.3f}")
-
-    real_connect = sdk_session.websocket_connect  # pyright: ignore[reportPrivateImportUsage]
-
-    async def timed_connect(*args: object, **kwargs: object) -> object:
-        began = time.monotonic()
-        mark("ws open begins")
-        try:
-            opened = await real_connect(*args, **kwargs)  # type: ignore[misc]
-        except BaseException as error:
-            mark(f"ws open FAILED after {time.monotonic() - began:.3f}: {error!r}")
-            raise
-        mark(f"ws open took {time.monotonic() - began:.3f}")
-        return opened
-
-    monkeypatch.setattr(sdk_session, "websocket_connect", timed_connect)
-
-    async def scenario() -> dict[str, object]:
-        lagging = asyncio.create_task(lag())
-        task = _start(server, store, _refuses, handback_s=HANDBACK_S)
-        await _until(secret.exists, "the runner joined", time.monotonic() + 30)
-        mark("joined")
+    async def scenario() -> str | None:
+        task = _start(server, store, refuses, handback_s=HANDBACK_S)
+        await _until(secret.exists, "the runner joined")
         first_secret = secret_now()
-        seen: dict[str, object] = {"periods": periods}
-        mark("visitor connecting")
         visitor = await _visitor(server.url)
-        mark("visitor joined")
         async with visitor:
             await _walk_into_reach(visitor)
-            alice = _alice_id((await visitor.changed()).observation)
-            await _talk_available(visitor, alice)
-            await _say(visitor, alice, "Good morning.")
-            mark("said")
-            handed_back = await _until(
-                lambda: fell_back() >= 1, "a fallen-back consult", time.monotonic() + 30
+            alice.append(_alice_id((await visitor.changed()).observation))
+            await _talk_available(visitor, alice[0])
+            await _say(visitor, alice[0], "Good morning.")
+            await _until(
+                lambda: len(consults) >= 2,
+                "the runner's next consult after the handback",
+                within=periods * HANDBACK_S + PATIENCE_S,
             )
-            mark("handed back")
-            marked = _latest(server.save)
-            if mode != "unconfirmed-twice":
-                # The fallback drives: a request by Alice while the runner has not consulted again. The runner sends
-                # nothing for a refused consult, and its next consult would come first if it served the re-taken
-                # seat instead of giving it back (#715 review F1).
-                drove = await _until(
-                    lambda: _requests_by(server.save, alice, marked) > 0,
-                    "a request by Alice's in-server controller during the handback",
-                    handed_back + periods * HANDBACK_S + SLACK_S,
-                )
-                seen["drove"] = drove - handed_back
-                mark("fallback drove")
-                seen["consults_when_it_drove"] = fell_back()
-                # While the fallback drives, the seat was given back for good: no secret (#715 review F2).
-                seen["secret_when_it_drove"] = secret.exists()
-            back_by = handed_back + periods * HANDBACK_S + 2 * SLACK_S
-            while fell_back() < 2:
-                assert time.monotonic() < back_by, (
-                    f"the runner's next consult after the handback ({seen})"
-                )
-                await asyncio.sleep(0.05)
-            seen["back"] = time.monotonic() - handed_back
-            mark("runner back")
-            # The rejoin replaced or (at its own handback) deleted the stale secret: it never stays behind.
-            seen["stale_secret_left"] = secret_now() == first_secret
             if mode == "unconfirmed-twice":
                 # The re-taken seat hands back again: the third leave is answered and kills the secret.
-                await _until(
-                    lambda: not secret.exists(),
-                    "the re-taken seat's own handback",
-                    time.monotonic() + SLACK_S,
-                )
+                await _until(lambda: not secret.exists(), "the re-taken seat's own handback")
+            stale = secret_now() == first_secret
         await _stop(task)
-        lagging.cancel()
-        mark("lag watch done")
-        return seen
+        return "stale secret left" if stale else None
 
     try:
-        seen = run(scenario(), timeout_s=150)
-    except BaseException:
-        mark("FAILED; server stderr follows")
-        print(server.stderr()[-6000:], flush=True)
-        raise
+        stale = run(scenario(), timeout_s=180)
     finally:
         server.stop()
+    timeline = {
+        "leaves": leaves,
+        "opens": opens,
+        "failed_opens": failed_opens,
+        "consults": consults,
+    }
     counters = _last_counters(store)
-    assert _count(counters, "unconfirmed_leaves") == unconfirmed, (counters, seen)
-    back = seen["back"]
-    assert isinstance(back, float)
-    # The runner consults again only after the fallback's whole period, never sooner, never at `seat_retry_s`; and
-    # never a period later than its mode allows (a needless second handback would idle the seat one more period).
-    assert periods * HANDBACK_S - 1 <= back < (periods + 1) * HANDBACK_S - 1, seen
-    if mode != "unconfirmed-twice":
-        assert seen["consults_when_it_drove"] == 1, (
-            f"the runner consulted before the fallback drove: {seen}"
-        )
+    assert _count(counters, "unconfirmed_leaves") == unconfirmed, (counters, timeline)
+    next_consult, driven = consults[1]
+    runner_opens = [
+        opened for index, opened in enumerate(opens) if index != 1
+    ]  # the visitor's is the second
+    handback = [at for at in leaves if at < next_consult]
+    assert len(handback) == periods, (
+        f"{periods} leave(s) before the next consult, no more: {timeline}"
+    )
+    # The runner's first connection after each leave (a rejoin refused `invalid_resume` opens a second at once).
+    rejoins = [next(opened for opened in runner_opens if opened[0] >= left) for left in handback]
+    for left, (rejoined, _) in list(zip(handback, rejoins, strict=True))[: WAITS[mode]]:
+        # A whole handback period after the leave, and never at `seat_retry_s` (before #709: 70 s).
+        assert HANDBACK_S - CLOCK_TICK_S <= rejoined - left < SEAT_RETRY_S, timeline
+    if mode == "unconfirmed-twice":
+        assert driven == 0, f"the held seat was never released, yet Alice was driven: {timeline}"
+    else:
+        assert driven > 0, f"the fallback did not drive during the handback: {timeline}"
     if mode in ("confirmed", "unconfirmed"):
         # A confirmed give-back (the first, or the retry) deletes the secret (#715 review F2). After a dropped
         # closing the secret is kept (the runner cannot know the leave arrived) until the rejoin replaces it.
-        assert seen["secret_when_it_drove"] is False, (
-            f"a secret was left while the fallback drove: {seen}"
-        )
+        assert rejoins[-1][1] is False, f"a secret was left while the fallback drove: {timeline}"
     if mode == "closing-dropped":
-        assert seen["stale_secret_left"] is False, (
-            f"the stale secret was left after the rejoin: {seen}"
-        )
+        assert stale is None, f"the stale secret was left after the rejoin: {timeline}"
