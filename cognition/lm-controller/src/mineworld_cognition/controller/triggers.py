@@ -20,8 +20,9 @@ from dataclasses import dataclass
 from typing import Any, NamedTuple
 
 from mineworld_sdk.wire.contract import Observation, PerceivedEvent, PlaceId
-from mineworld_sdk.wire.ids import EntityId, JsonValue
+from mineworld_sdk.wire.ids import EntityId, EntityIdField, JsonValue
 
+from mineworld_cognition.backend.model import CognitionModel
 from mineworld_cognition.controller.prompt import Trigger
 from mineworld_cognition.controller.situation import NextPart, Situation
 from mineworld_cognition.memory.home import SeatView
@@ -274,6 +275,16 @@ class Pending:
             if changed is not None:
                 changed.cancel()
 
+    def peek(self) -> Waiting | None:
+        """The waiting trigger, left in the slot."""
+        return self._waiting
+
+    def take_waiting(self) -> Waiting | None:
+        """The waiting trigger, removed, or `None`, without waiting: lockstep's one-thread step (`lockstep.py`)."""
+        waiting, self._waiting = self._waiting, None
+        self._ready.clear()
+        return waiting
+
     def counts(self) -> dict[str, int]:
         """The slot's counters, as the decision log names them."""
         return {"superseded_triggers": self.superseded, "preempted_consults": self.preempted}
@@ -283,6 +294,15 @@ class Pending:
         if waiting is None or waiting.trigger.kind != "spoken_to":
             return False
         return current.kind != "spoken_to" or current.speaker == waiting.trigger.speaker
+
+
+class GreetingsState(CognitionModel):
+    """`Greetings` as data: who was greeted when, the arrivals waiting, and who the last observation let me talk to."""
+
+    greeted: dict[EntityIdField, int]
+    waiting: list[tuple[Trigger, int]]
+    reach: list[EntityIdField]
+    reach_at: int | None
 
 
 GREETING_WAIT_S = 900
@@ -327,6 +347,28 @@ class Greetings:
         for trigger in self.in_reach(reach, observation.at):
             pending.offer(trigger, observation.at, received_at)
         self._reach, self._reach_at = reach, observation.at
+
+    def snapshot(self) -> GreetingsState:
+        """Everything a greeting decision depends on, for a lockstep seat that resumes in a new process."""
+        return GreetingsState(
+            greeted=dict(self.greeted),
+            waiting=[(trigger, at) for trigger, at in self._waiting.values()],
+            reach=sorted(self._reach),
+            reach_at=self._reach_at,
+        )
+
+    @staticmethod
+    def restored(state: GreetingsState) -> Greetings:
+        greetings = Greetings()
+        greetings.greeted = dict(state.greeted)
+        greetings._waiting = {
+            trigger.speaker: (trigger, at)
+            for trigger, at in state.waiting
+            if trigger.speaker is not None
+        }
+        greetings._reach = set(state.reach)
+        greetings._reach_at = state.reach_at
+        return greetings
 
     def in_reach(self, talkable: set[EntityId], now_at: int) -> list[Trigger]:
         """The waiting arrivals of people I may talk to now, marked greeted at `now_at` and no longer waiting."""

@@ -1,0 +1,512 @@
+"""The lockstep seat: an `lm` seat of `mineworld run --cognition`, stepped by the run (`pr-ma-3-world-day-budgets.md`
+§4.4, `ARC-383`).
+
+`python -m mineworld_cognition --lockstep --config FILE` reads the run's frames on stdin and answers on stdout
+(`mineworld_sdk.wire.lockstep`). The run owns world time: it sends a seat's `step` at each of its instants and waits
+until `done`. A `LockstepSeat` is the hosted `SeatRunner`'s seat without the socket and without the wall clock: the
+same memory home and `absorb`, the same `detect`, `Greetings` and `upcoming`/`feeling` triggers, the same consult
+inputs (`consult_inputs.prepare`), `consult()`, decision log and retention — fed only from `step` and `answer`
+frames, so every memory pass is a function of the facts (§4.4 rule 4).
+
+```text
+step     absorb the perceived facts → detect → offer the observation's triggers → the walk's next stride → one
+         consult on the waiting trigger → done{handback: the consult fell back or was refused a world-day budget}
+submit   the frame round trip: `submit`, then the run's `answer` (dispatched at the step's instant)
+```
+
+Wall time never changes a decision: no consult deadline (`NEVER`); the wall ceilings wait and a failed call is sent
+again below the consult (`gateway.Lockstep`); a model that stays unavailable stops the run (`fatal`), never a
+fallback. No breaker is kept: its cooldown is wall time. A `go` walks one `walk-step` per step, the walk pacer's rule
+at the run's cadence. What the seat holds between steps beyond its home — the waiting trigger, the greetings, how it
+last felt, its last `upcoming` ask, whether it walks — is written to `<store>/<seat>.lockstep.json` after every step,
+so a resumed run continues exactly where the stopped one was (A-8).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import sys
+import time
+from collections.abc import Awaitable, Callable
+from pathlib import Path
+
+from mineworld_sdk.session import Answered, RefusedRequest
+from mineworld_sdk.wire.contract import (
+    Accepted,
+    ActionRecord,
+    ActionRequest,
+    Observation,
+    PerceivedEvent,
+)
+from mineworld_sdk.wire.ids import ActionTypeId, EntityId, EventId, EventIdField, WorldInstanceId
+from mineworld_sdk.wire.lockstep import ActionAnswer, Answer, Step
+
+from mineworld_cognition.backend.model import CognitionModel, CompletionRequest
+from mineworld_cognition.config import CognitionConfig, ControllerConfig, controller_for
+from mineworld_cognition.controller import fill
+from mineworld_cognition.controller.assignment import LmSeat
+from mineworld_cognition.controller.consult import (
+    ConsultDeps,
+    ConsultLimits,
+    ConsultRecord,
+    LayerPolicies,
+    NewestState,
+    consult,
+)
+from mineworld_cognition.controller.consult_inputs import prepare
+from mineworld_cognition.controller.deadline import NEVER, Expired
+from mineworld_cognition.controller.homes import HeldSeat, SeatHomes
+from mineworld_cognition.controller.log import (
+    Counters,
+    DecisionInput,
+    DecisionLog,
+    DecisionRecord,
+    ScopeDefectRecord,
+    counters_from,
+)
+from mineworld_cognition.controller.prompt import Trigger
+from mineworld_cognition.controller.provenance import SaidFrom
+from mineworld_cognition.controller.seat import layer_policies
+from mineworld_cognition.controller.situation import WALKING_COMPONENT, Situation
+from mineworld_cognition.controller.triggers import (
+    Asked,
+    Felt,
+    Greetings,
+    GreetingsState,
+    Pending,
+    body_of,
+    detect,
+    feeling_due,
+    felt_of,
+    person_of,
+    upcoming_due,
+)
+from mineworld_cognition.errors import ConfigError
+from mineworld_cognition.gateway import GateOutcome, Router
+from mineworld_cognition.memory.home import SeatView
+from mineworld_cognition.memory.names import NameBook
+from mineworld_cognition.memory.records import StoreIdentity, event_key
+from mineworld_cognition.memory.retention.absorb import absorb
+from mineworld_cognition.memory.retention.registry import PolicyRegistry
+from mineworld_cognition.memory.retention.selection import DEFAULT_CHOICE, Retention, resolve
+from mineworld_cognition.memory.scopes.registry import ScopeRegistry
+from mineworld_cognition.memory.scopes.stack import MemoryStack, resolve_stack
+from mineworld_cognition.summary_boundary import SummaryBoundaryGateway
+
+HANDBACK_OUTCOMES = frozenset({"fell_back", "budget", "disconnected"})
+"""The consult outcomes after which the run consults the seat's fallback at the same instant (§4.3)."""
+SPOKE = "spoke"
+WALK_TO = ActionTypeId("walk-to")
+WALK_STEP = ActionTypeId("walk-step")
+SLEEP = ActionTypeId("sleep")
+
+type Submit = Callable[[ActionRequest], Awaitable[Answer]]
+"""One `submit` frame, and the run's `answer` to it."""
+type Dispatch = Callable[[ActionRequest], Awaitable[Answered | RefusedRequest]]
+"""One request of the step, its answer read as the consult reads a hosted one."""
+
+
+class SeatState(CognitionModel):
+    """What a lockstep seat holds between steps beyond its memory home, as of the home's `cursor`."""
+
+    world_instance: str
+    cursor: EventIdField | None
+    consults: int
+    walking: bool
+    pending: tuple[Trigger, int] | None
+    greetings: GreetingsState
+    felt: tuple[tuple[tuple[str, str], ...], bool] | None
+    asked: tuple[int, int] | None
+    last_line: dict[str, EventIdField]
+
+
+class LockstepSeat:
+    """One `lm` seat stepped by the run. `open()` holds its home and says its cursor; `step()` serves one instant."""
+
+    def __init__(
+        self,
+        config: CognitionConfig,
+        seat: LmSeat,
+        *,
+        router: Router,
+        homes: SeatHomes,
+        store_dir: Path,
+        instance: WorldInstanceId,
+        entity: EntityId,
+        stride_s: int,
+    ) -> None:
+        key = str(seat.key)
+        social = config.tiers.get("social")
+        gateway = router.for_tier("social")
+        if social is None or gateway is None:
+            raise ConfigError("tiers.social: no model is bound to the social tier")
+        self._key = seat.key
+        self._me = entity
+        self._instance = instance
+        self._stride_s = max(1, stride_s)
+        self._controller: ControllerConfig = controller_for(config, key)
+        self._gateway = gateway
+        self._policies: LayerPolicies = layer_policies(config, key, social)
+        summarize = router.for_tier("summarize")
+        self._retention: Retention = resolve(
+            seat.memory or DEFAULT_CHOICE,
+            PolicyRegistry.installed(),
+            None if summarize is None else summarize.sharing(SummaryBoundaryGateway),
+            seat=seat.key,
+        )
+        self._stack: MemoryStack = resolve_stack(
+            seat.memory or DEFAULT_CHOICE, ScopeRegistry.installed(), seat=seat.key
+        )
+        self._homes = homes
+        self._fill = config.fill
+        self._store_dir = store_dir
+        self._log = DecisionLog(store_dir / f"{key}.decisions.jsonl")
+        self._state_path = store_dir / f"{key}.lockstep.json"
+        self._said_from = SaidFrom()
+        self._held: HeldSeat | None = None
+        self._store: SeatView | None = None
+        self._pending = Pending()
+        self._greetings = Greetings()
+        self._last_line: dict[EntityId, EventId] = {}
+        self._felt: Felt | None = None
+        self._asked: Asked | None = None
+        self._walking = False
+        self._consult_count = 0
+        self._records: list[DecisionRecord] = []
+        self._handbacks = 0
+
+    @property
+    def key(self) -> str:
+        return str(self._key)
+
+    # ── Opening and closing ───────────────────────────────────────────────────────────────────────
+
+    async def open(self) -> EventId | None:
+        """Holds the seat's memory home for this world instance, binds its stack, restores what it held between
+        steps, and returns the home's cursor: what `ready` tells the run."""
+        identity = StoreIdentity(
+            world_instance=self._instance, seat=self._key, self_entity=self._me
+        )
+        self._store_dir.mkdir(parents=True, exist_ok=True)
+        self._said_from = SaidFrom.from_logs(
+            self._store_dir / f"{self._key}.decisions.jsonl", self._instance
+        )
+        self._held = held = await self._homes.hold(identity)
+        self._store = held.view
+        async with held.lock:
+            held.view.home.bind_scopes(held.view, self._stack)
+        self._restore(held.view.cursor())
+        return held.view.cursor()
+
+    def close(self) -> None:
+        if self._store_dir.is_dir():
+            self._log.counters(self._counters())
+        if self._held is not None:
+            self._homes.release(self._key)
+            self._held = None
+            self._store = None
+
+    # ── One step ─────────────────────────────────────────────────────────────────────────────────
+
+    async def step(self, frame: Step, submit: Submit) -> bool:
+        """Serves one instant; returns whether the run should consult the seat's fallback now."""
+        store = self._store_or_raise()
+        observation = frame.observation
+        held = store.cursor()
+        fresh = tuple(
+            fact for fact in frame.perceived if held is None or event_key(fact.id) > event_key(held)
+        )
+        await self._take_in(store, frame.perceived, frame.through)
+        here = None if observation.self_location is None else observation.self_location.place
+        heard_at = {fact.id: fact.at for fact in fresh}
+        due = fill.due_events(fill.listed(observation, NameBook.load(store), self._fill))
+        arguments = (
+            fresh,
+            observation.observer,
+            store,
+            here,
+            observation.at,
+            self._greetings.greeted,
+            self._controller.greet_cooldown_s,
+        )
+        found = detect(*arguments, due_events=due) if due else detect(*arguments)
+        for trigger in found:
+            if trigger.kind == "arrived":
+                self._greetings.arrived(trigger, heard_at[trigger.event])
+            else:
+                self._pending.offer(trigger, heard_at[trigger.event], 0.0)
+        self._offer_upcoming(store, observation)
+        self._offer_feeling(store, observation)
+        self._greetings.offer(observation, self._pending, 0.0)
+
+        async def answered(request: ActionRequest) -> Answered | RefusedRequest:
+            """The frame round trip; what the dispatch let the seat perceive is absorbed before the answer is
+            read, as the hosted seat's perceived stream runs ahead of its consult."""
+            answer = await submit(request)
+            await self._take_in(store, answer.perceived, answer.through)
+            result = answer.result
+            if isinstance(result, ActionAnswer):
+                return Answered(action_id=result.action_id, result=result.result)
+            return RefusedRequest(code=result.code, detail=result.detail)
+
+        await self._stride(observation, answered)
+        handback = False
+        waiting = self._pending.take_waiting()
+        if waiting is not None:
+            record = await self._consult(observation, waiting.trigger, waiting.heard_at, answered)
+            handback = record.outcome in HANDBACK_OUTCOMES
+            self._handbacks += handback
+        self._save_state(store.cursor())
+        return handback
+
+    async def _take_in(
+        self, store: SeatView, facts: list[PerceivedEvent], through: EventId | None
+    ) -> None:
+        """One `absorb` of the step's or the answer's facts under the home's lock, its passes logged; then the
+        speakers' newest lines are noted (the consult's supersession check)."""
+        if not facts or through is None:
+            return
+        assert self._held is not None, "the store is held before the seat steps"
+        async with self._held.lock:
+            report = await absorb(store, tuple(facts), through, self._retention)
+            if report.passes:
+                self._log.passes(str(self._key), report.passes)
+        for fact in facts:
+            if fact.event_type == SPOKE:
+                speaker = person_of(body_of(fact), "speaker")
+                if speaker is not None:
+                    self._last_line[speaker] = fact.id
+
+    def _situation(self, store: SeatView, observation: Observation) -> Situation:
+        return Situation.of(
+            observation,
+            NameBook.load(store),
+            stride_s=self._stride_s,
+            locale=self._controller.locale,
+        )
+
+    def _offer_upcoming(self, store: SeatView, observation: Observation) -> None:
+        """As the hosted seat's `_offer_upcoming`, at the step's observation."""
+        situation = self._situation(store, observation)
+        here = None if observation.self_location is None else observation.self_location.place.entity
+        if not upcoming_due(
+            situation.next,
+            here,
+            situation.walking,
+            observation.at,
+            self._controller.horizon_minutes * 60,
+            self._controller.reask_minutes * 60,
+            self._asked,
+        ):
+            return
+        assert situation.next is not None
+        self._asked = Asked(from_at=situation.next.from_at, at=observation.at)
+        event = store.cursor() or EventId("0")
+        trigger = Trigger(event=event, kind="upcoming", speaker=None, words="")
+        self._pending.offer(trigger, observation.at, 0.0)
+
+    def _offer_feeling(self, store: SeatView, observation: Observation) -> None:
+        """As the hosted seat's `_offer_feeling`, at the step's observation."""
+        if not self._controller.feeling:
+            return
+        now = felt_of(self._situation(store, observation))
+        words = feeling_due(now, self._felt)
+        self._felt = now
+        if words is None:
+            return
+        event = store.cursor() or EventId("0")
+        trigger = Trigger(event=event, kind="feeling", speaker=None, words=words)
+        self._pending.offer(trigger, observation.at, 0.0)
+
+    async def _stride(self, observation: Observation, answered: Dispatch) -> None:
+        """The walk's next stride, once per step while my own walk is disclosed: the pacer's rule (`walk-step`
+        while the `walking` record is mine) at the run's cadence instead of one per wall second."""
+        if not self._walking:
+            return
+        me = next((e for e in observation.entities if e.id == observation.observer), None)
+        if me is None or not any(c.component_type == WALKING_COMPONENT for c in me.components):
+            self._walking = False
+            return
+        request = ActionRequest(
+            actor=observation.observer,
+            action_type=WALK_STEP,
+            target=None,
+            payload=ActionRecord(action_type=WALK_STEP, payload={}),
+        )
+        answer = await answered(request)
+        self._walking = _accepted(answer)
+
+    # ── One consult ───────────────────────────────────────────────────────────────────────────────
+
+    async def _consult(
+        self, observation: Observation, trigger: Trigger, heard_at: int, answered: Dispatch
+    ) -> ConsultRecord:
+        store = self._store_or_raise()
+        prepared = prepare(
+            seat=self._key,
+            store=store,
+            stack=self._stack,
+            controller=self._controller,
+            fill_config=self._fill,
+            said_from=self._said_from,
+            observation=observation,
+            trigger=trigger,
+            heard_at=heard_at,
+            stride_s=self._stride_s,
+        )
+        for defect in prepared.defects:
+            self._log.scope_defect(
+                ScopeDefectRecord(
+                    seat=str(self._key),
+                    consult=self._consult_count + 1,
+                    scope=defect.scope,
+                    error=defect.error,
+                )
+            )
+        answers: list[str] = []
+        said: list[EventId] = []
+
+        async def submit(request: ActionRequest) -> Answered | RefusedRequest | Expired:
+            walk = request.action_type == WALK_TO
+            if walk or request.action_type == SLEEP:
+                self._walking = False
+            answer = await answered(request)
+            answers.append(_answer_kind(answer))
+            if isinstance(answer, Answered) and isinstance(answer.result, Accepted):
+                said.extend(answer.result.accepted.events)
+            if walk and _accepted(answer):
+                self._walking = True
+            return answer
+
+        world_at = prepared.world_at
+
+        async def ask(request: CompletionRequest, timeout: float) -> GateOutcome:
+            return await self._gateway.complete(
+                self._key,
+                request,
+                timeout_s=timeout,
+                world_at=world_at,
+                world_instance=self._instance,
+            )
+
+        def newest() -> NewestState:
+            return NewestState(
+                situation=self._situation(store, observation), observation=observation
+            )
+
+        record = await consult(
+            prepared.consult,
+            ConsultDeps(
+                ask=ask,
+                newest=newest,
+                current=lambda: not self._superseded(trigger),
+                submit=submit,
+                # Wall time, never world time: no deadline is measured on it (`NEVER`, §4.4 rule 1), and a
+                # retry's jitter is a real wall sleep while the run waits.
+                clock=time.monotonic,
+                sleep=asyncio.sleep,
+                policies=self._policies,
+                limits=ConsultLimits(expiry=NEVER, max_calls=self._controller.max_calls),
+            ),
+        )
+        self._account(prepared.decision, record, tuple(answers), tuple(said))
+        return record
+
+    def _superseded(self, trigger: Trigger) -> bool:
+        if trigger.speaker is None:
+            return False
+        last = self._last_line.get(trigger.speaker)
+        return last is not None and event_key(last) > event_key(trigger.event)
+
+    def _account(
+        self,
+        inputs: DecisionInput,
+        record: ConsultRecord,
+        answers: tuple[str, ...],
+        said: tuple[EventId, ...],
+    ) -> None:
+        self._consult_count += 1
+        decision = DecisionRecord(
+            seat=str(self._key),
+            consult=self._consult_count,
+            input=inputs,
+            record=record,
+            answers=answers,
+            said=said,
+            world_instance=self._instance,
+        )
+        self._log.append(decision)
+        self._said_from.add(decision)
+        self._records.append(decision)
+        if self._consult_count % 50 == 0:
+            self._log.counters(self._counters())
+
+    def _counters(self) -> Counters:
+        return counters_from(self._records).model_copy(
+            update={"handbacks": self._handbacks} | self._pending.counts()
+        )
+
+    def _store_or_raise(self) -> SeatView:
+        if self._store is None:
+            raise RuntimeError("the store is opened before the seat steps")
+        return self._store
+
+    # ── What the seat holds between steps ─────────────────────────────────────────────────────────
+
+    def _save_state(self, cursor: EventId | None) -> None:
+        waiting = self._pending.peek()
+        state = SeatState(
+            world_instance=str(self._instance),
+            cursor=cursor,
+            consults=self._consult_count,
+            walking=self._walking,
+            pending=None if waiting is None else (waiting.trigger, waiting.heard_at),
+            greetings=self._greetings.snapshot(),
+            felt=None if self._felt is None else (self._felt.pairs, self._felt.asleep),
+            asked=None if self._asked is None else (self._asked.from_at, self._asked.at),
+            last_line={str(speaker): line for speaker, line in self._last_line.items()},
+        )
+        partial = self._state_path.with_suffix(".json.partial")
+        partial.write_text(state.model_dump_json(), encoding="utf-8")
+        partial.replace(self._state_path)
+
+    def _restore(self, cursor: EventId | None) -> None:
+        """What the seat held when the home was last stepped, if the file is of this world and this cursor. A file
+        of another world or another cursor (a step stopped half-way) is set aside, and said."""
+        if not self._state_path.is_file():
+            return
+        try:
+            state = SeatState.model_validate_json(self._state_path.read_text(encoding="utf-8"))
+        except ValueError:
+            state = None
+        if state is None or state.world_instance != str(self._instance) or state.cursor != cursor:
+            print(
+                f"[cognition] {self._key}: {self._state_path} is not this home's last step; the seat starts "
+                "with no waiting trigger, greeting or walk",
+                file=sys.stderr,
+                flush=True,
+            )
+            return
+        self._consult_count = state.consults
+        self._walking = state.walking
+        if state.pending is not None:
+            self._pending.offer(state.pending[0], state.pending[1], 0.0)
+            self._pending.superseded = 0
+        self._greetings = Greetings.restored(state.greetings)
+        self._felt = None if state.felt is None else Felt(pairs=state.felt[0], asleep=state.felt[1])
+        self._asked = (
+            None if state.asked is None else Asked(from_at=state.asked[0], at=state.asked[1])
+        )
+        self._last_line = {EntityId(speaker): line for speaker, line in state.last_line.items()}
+
+
+def _accepted(answer: Answered | RefusedRequest) -> bool:
+    return isinstance(answer, Answered) and isinstance(answer.result, Accepted)
+
+
+def _answer_kind(answer: Answered | RefusedRequest) -> str:
+    if isinstance(answer, RefusedRequest):
+        return f"refused:{answer.code}"
+    if isinstance(answer.result, Accepted):
+        return "accepted"
+    return "unavailable" if answer.result == "unavailable" else "rejected"
