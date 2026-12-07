@@ -42,6 +42,11 @@ def _one(run: ScaleRun, prefix: str) -> list[str]:
     return [message for message in check(run) if message.startswith(prefix)]
 
 
+def _of(run: ScaleRun, seat: str) -> list[str]:
+    """The planted seat's own messages (`S-n <seat>: ...`): another seat's finding never decides a plant."""
+    return [message for message in check(run) if message.partition(":")[0].split(" ")[-1] == seat]
+
+
 @pytest.mark.real_binary
 def test_the_smoke_run_holds_every_check(smoke: ScaleRun) -> None:
     assert len(smoke.homes) == 2
@@ -99,11 +104,14 @@ def test_each_check_fires_on_its_planted_violation(smoke: ScaleRun) -> None:
             *smoke.homes[1:],
         ),
     )
-    assert any("S-7b" in m and "151" in m for m in check(grown))
+    assert any("S-7b" in m and "151" in m for m in _of(grown, seat.seat))
     # (c): a fact day without its daily pass, a repeated pass, and a seat with one fact day only.
-    assert _one(with_seat(day_passes=seat.day_passes[:-1]), "S-7c")
-    assert _one(with_seat(day_passes=(*seat.day_passes, *seat.day_passes[-1:])), "S-7c")
-    assert _one(with_seat(fact_days=seat.fact_days[:1], day_passes=()), "S-7c")
+    for planted in (
+        with_seat(day_passes=seat.day_passes[:-1]),
+        with_seat(day_passes=(*seat.day_passes, *seat.day_passes[-1:])),
+        with_seat(fact_days=seat.fact_days[:1], day_passes=()),
+    ):
+        assert any(m.startswith("S-7c") for m in _of(planted, seat.seat))
     # The probe's windows: a broken relation, and one that covered nothing (INCONCLUSIVE).
     windowed = replace(smoke, spec=replace(smoke.spec, window_checks=True))
     broken = replace(seat, rw0_covered=10, rw0_broken=1, rw1_covered=10, rw1_broken=0)
@@ -112,15 +120,15 @@ def test_each_check_fires_on_its_planted_violation(smoke: ScaleRun) -> None:
         run = replace(
             windowed, homes=(replace(home, seats=(planted_seat, *home.seats[1:])), *smoke.homes[1:])
         )
-        assert any(m.startswith("S-7w") and word in m for m in check(run))
+        assert any(m.startswith("S-7w") and word in m for m in _of(run, seat.seat))
     # R-W0 is judged only when the daily passes hold (S-7c): without them only S-7c speaks.
     no_passes = replace(broken, day_passes=broken.day_passes[:-1])
     run = replace(
         windowed, homes=(replace(home, seats=(no_passes, *home.seats[1:])), *smoke.homes[1:])
     )
-    messages = check(run)
-    assert any(m.startswith("S-7c") for m in messages)
-    assert not any("R-W0" in m for m in messages)
+    mine = _of(run, seat.seat)
+    assert any(m.startswith("S-7c") for m in mine)
+    assert not any("R-W0" in m for m in mine), mine
     marked = replace(
         seat, dump_sha256="0" * 64, l2_empty_days=(9,), most_met_in_l3=False, unexplained=3
     )
