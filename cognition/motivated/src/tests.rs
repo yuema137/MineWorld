@@ -12,6 +12,7 @@ use mineworld_conversation::{Talk, talk_requirement};
 use mineworld_decision::Draw;
 use serde_json::Value;
 
+use crate::considerations::Consideration;
 use crate::model::{MOTIVATED_SALT, decide};
 use crate::options::Choice;
 use crate::score::{Scored, combine, select};
@@ -253,4 +254,139 @@ fn an_attribute_consideration_is_added_only_when_my_value_is_disclosed_and_named
         let without = stay_of(&observation, &defaults);
         assert_eq!(absent, without, "{value:?}: nothing is appended");
     }
+}
+
+/// What I hold about a counterpart, as `relationships` discloses it: familiarity and regard set, the rest as at
+/// a meeting at the start of the day.
+fn known(counterpart: u64, familiarity: i32, regard: i32) -> Value {
+    let met = mineworld_relationships::RelationshipValues::met(
+        WorldTime::from_seconds(0),
+        mineworld_contracts::EventId::from_raw(1),
+    );
+    let mut values = serde_json::to_value(met).expect("values encode");
+    values["familiarity"] = familiarity.into();
+    values["regard"] = regard.into();
+    let person = PersonId::new(id(counterpart), EntityType::Person).expect("a person");
+    serde_json::json!({ "counterpart": person, "values": values })
+}
+
+/// Familiarity and feeling are separate inputs (operator rulings of 2026-12-06, F-DLb-6): three people at
+/// the same distance, each addressable — a liked friend, a disliked acquaintance I know as well, and a
+/// stranger — are greeted, approached and invited in that order: friend, stranger, disliked.
+#[test]
+fn a_liked_friend_outscores_a_stranger_who_outscores_a_disliked_acquaintance() {
+    const FRIEND: u64 = 5;
+    const DISLIKED: u64 = 6;
+    const STRANGER: u64 = 7;
+    let acquaintances =
+        mineworld_contracts::ComponentRecord::new::<mineworld_relationships::Acquaintances>(
+            id(ME),
+            serde_json::json!({ "known": [known(FRIEND, 500, 500), known(DISLIKED, 500, -500)] }),
+        );
+    let me = PerceivedEntity::new(id(ME), EntityType::Person)
+        .at(here())
+        .with_components(vec![acquaintances]);
+    let others = [FRIEND, DISLIKED, STRANGER];
+    let mut perceived = vec![me];
+    perceived.extend(
+        others
+            .iter()
+            .map(|who| PerceivedEntity::new(id(*who), EntityType::Person).at(here())),
+    );
+    let offers = others
+        .iter()
+        .map(|who| Affordance::available(Talk::ACTION_TYPE, Some(id(*who)), talk_requirement()))
+        .collect();
+    let observation = Observation::new(id(ME), WorldTime::from_seconds(18 * 3_600))
+        .at_location(here())
+        .perceiving(perceived)
+        .offering(offers);
+    let scored = crate::explain(&Settings::defaults(), &observation).expect("I am in it");
+    let person = |raw: u64| PersonId::new(id(raw), EntityType::Person).expect("a person");
+    let greet = |raw: u64| {
+        scored
+            .iter()
+            .find(|entry| entry.choice == Choice::Greet(person(raw)))
+            .map(|entry| entry.score)
+            .expect("each of them may be greeted")
+    };
+    // A stranger reads exactly familiarity 0 and regard 0 (neutral) through the curves, each its own input.
+    let curves = &Settings::defaults().curves;
+    let stranger_inputs = scored
+        .iter()
+        .find(|entry| entry.choice == Choice::Greet(person(STRANGER)))
+        .map(|entry| entry.considerations.clone())
+        .expect("the stranger may be greeted");
+    for (consideration, at_zero) in [
+        (Consideration::Familiarity, curves.familiarity.at(0)),
+        (Consideration::Regard, curves.regard.at(0)),
+    ] {
+        assert!(
+            stranger_inputs.contains(&(consideration, at_zero)),
+            "{consideration:?} of a stranger reads 0: {stranger_inputs:?}"
+        );
+    }
+    let (friend, stranger, disliked) = (greet(FRIEND), greet(STRANGER), greet(DISLIKED));
+    assert!(
+        friend > stranger && stranger > disliked,
+        "friend {friend}, stranger {stranger}, disliked {disliked}: {scored:?}"
+    );
+}
+
+/// The ruled social base weights (operator ruling of 2026-12-06, F-DLb-5, #686) are what a perfectly suited
+/// social choice scores: an old friend (familiarity and regard 1 000), across the room, at 18:00 when ATUS
+/// sociability peaks, not seen for hours. Every consideration is then 1 000, so each score is its base:
+/// `greet` 600, `approach` 650, `invite` 600 — each above `stay`'s 300.
+#[test]
+fn a_perfectly_suited_social_choice_scores_its_ruled_base() {
+    const FRIEND: u64 = 5;
+    let acquaintances =
+        mineworld_contracts::ComponentRecord::new::<mineworld_relationships::Acquaintances>(
+            id(ME),
+            serde_json::json!({ "known": [known(FRIEND, 1_000, 1_000)] }),
+        );
+    let me = PerceivedEntity::new(id(ME), EntityType::Person)
+        .at(here())
+        .with_components(vec![acquaintances]);
+    let across =
+        Location::in_place(PlaceId::new(id(CAFE), EntityType::Place).expect("a place")).with_local(
+            LocalPosition::on_ground(Millimetres::new(6_200), Millimetres::new(2_400)),
+        );
+    let friend = PerceivedEntity::new(id(FRIEND), EntityType::Person).at(across);
+    let offers = vec![
+        Affordance::available(Talk::ACTION_TYPE, Some(id(FRIEND)), talk_requirement()),
+        Affordance::available(
+            mineworld_movement::WalkTo::ACTION_TYPE,
+            None,
+            mineworld_movement::move_offer_requirement(),
+        ),
+        Affordance::available(
+            mineworld_group_activity::Invite::ACTION_TYPE,
+            Some(id(FRIEND)),
+            mineworld_contracts::SpatialRequirement::NONE,
+        ),
+    ];
+    let observation = Observation::new(id(ME), WorldTime::from_seconds(18 * 3_600))
+        .at_location(here())
+        .perceiving(vec![me, friend])
+        .offering(offers);
+    let scored = crate::explain(&Settings::defaults(), &observation).expect("I am in it");
+    let person = PersonId::new(id(FRIEND), EntityType::Person).expect("a person");
+    let score = |choice: Choice| {
+        scored
+            .iter()
+            .find(|entry| entry.choice == choice)
+            .map(|entry| entry.score)
+            .unwrap_or_else(|| panic!("{choice:?} is offered: {scored:?}"))
+    };
+    assert_eq!(
+        (
+            score(Choice::Greet(person)),
+            score(Choice::Approach(person)),
+            score(Choice::Invite(person)),
+            score(Choice::Stay),
+        ),
+        (600, 650, 600, 300),
+        "{scored:?}"
+    );
 }
