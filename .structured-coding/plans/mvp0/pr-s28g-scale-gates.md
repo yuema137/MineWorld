@@ -377,7 +377,11 @@ harness, write `timings(...)`, and assert `check(...) == []`. The checks:
 | S-4 | Per worker: `peak_rss ≤ page_cache_kib × 1 024 + cache_records × 512 + 256 MiB`, with `cache_records = 0` while no LRU exists (R-S28g-f-1) | AS28-17 |
 | S-5 | Each sampled seat's rebuilt-alone sha256 equals its seat view's in the run | AS28-17 "rebuild determinism"; I-S28-2 at 300 days |
 | S-6 | Every seat's `anchor_known` row count ≤ the `place` and `item` scopes' `anchors_max` | §7.3 place/item private |
-| S-7 | The café only: `physical ≤ 0.70 × logical` | AS28-12 steady state |
+| ~~S-7~~ | ~~The café only: `physical ≤ 0.70 × logical`~~. Replaced 2026-12-06 by S-7a … S-7w (AS28-12′, operator ruling; step-28 §15.1): the whole-home ratio is reported, not gated | ~~AS28-12 steady state~~ |
+| S-7a | The café only: `fact` + `access` + `fact_who` dump bytes ≤ 0.70 × the seats' `l0` + `l0_who` bytes (measured 0.577 × 1.2) | AS28-12′ (a) |
+| S-7b | The café's 300-day gate: each seat's private bytes (view less `l0`, `l0_who`) at the end ≤ 1.5 × at day 100 | AS28-12′ (b) |
+| S-7c | The café only: exactly one daily pass for each world day after the first on which the seat absorbed a fact | AS28-12′ (c) |
+| S-7w | The per-PR probe (café, 70 days): R-W0 and R-W1, each covering a non-zero count | step-28 §15.1.6 |
 | S-8 | The café only, sampled seats: no L2-empty day from day 8; the most-met counterpart is in L3 | C-8 **[QS28g-5]** |
 | S-9 | The café only, sampled seats: 0 unexplained of 1 000 ids | C-7 **[QS28g-5]** |
 

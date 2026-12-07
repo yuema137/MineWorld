@@ -30,6 +30,9 @@ const FAR := 1600.0
 
 ## Eye height, first person. Unchanged from the original controller.
 const EYE_HEIGHT := 1.66
+## The first-person eye's height while the body gives it (seated: its `Head` bone, `Player._held_step`, PR S34-f
+## SD-34f-5); NAN: [constant EYE_HEIGHT].
+var eye_height := NAN
 ## Orbit centre for both third-person cameras: roughly the shoulders.
 const PIVOT_HEIGHT := 1.45
 
@@ -145,7 +148,7 @@ func apply_mode(m: Mode) -> void:
 ## the body transform is then final for the tick, and a space query is legal.
 ## Reads the body, writes the cameras.
 func update(delta: float) -> void:
-	first_person.position = Vector3(bob.x, EYE_HEIGHT + bob.y, 0.0)
+	first_person.position = Vector3(bob.x, (EYE_HEIGHT if is_nan(eye_height) else eye_height) + bob.y, 0.0)
 	first_person.rotation = Vector3(pitch, 0.0, 0.0)
 
 	var pivot := global_position + Vector3.UP * PIVOT_HEIGHT

@@ -20,6 +20,8 @@
         verdict remains the semantic authority: PASS needs exactly one `all <mode> checks
         pass` line and no line beginning `FAIL`; a `<n> <MODE> CHECKS FAILED` line or a `FAIL` line is
         FAIL; neither summary (an early return, a crash, a hang killed at the limit) is INCONCLUSIVE.
+        A `--sit-points` run also needs exactly one `bodies N requested, M not built` line with N > 0 and
+        M = 0, or it is FAIL (`seat_bodies_failures`).
         Exits 0, 1 or 3, and writes the decisive lines to artifacts/nightly/probe-<mode>.txt.
     python3 scripts/ci_godot.py tests
         The ignored Godot tests, one at a time (`--test-threads=1`: each starts Godot and a server), with
@@ -118,6 +120,10 @@ GODOT_TESTS = ["client_2d", "client_2d_interact", "client_2d_interact_stub", "cl
                # S34-e (I-e-3, S34-B, SD-e-4): the shared sit chain, pose/depiction loader and 2D seated
                # sprite checks; and the live 2D click-walk-sit-stand lifecycle on two hosted worlds (AC-e-3/7)
                "client_sit_checks", "client_2d_sit",
+               # S34-f (AC-34f-1): a 2D sitter seen by the 3D client walking, turning, sitting down and standing
+               # up (Social Café, Lakeside); (AC-34f-2/3, AC-S34-8) the 3D player sits and stands by E and the
+               # movement keys on two worlds, and the 2D click and 3D E on one seat send one sit's semantic core
+               "client_3d_sit_observer", "client_3d_sit_player",
                # S14 16e (ARC-347): Demo B — AC-13 and AC-15 with the real 2D and 3D clients, and "one
                # world, two views" (the 3D runs take the ARC-291 low-cost flags like every slice launch)
                "ac13_clients", "ac15_clients", "shown_parity"]
@@ -136,8 +142,12 @@ IMPACT_OWN_JOB: dict[str, str] = {"client_far_field": "farfield"}
 GODOT_WEIGHTS: dict[str, int] = {
     "client_settings": 1139, "client_far_field": 411, "ac13_clients": 300, "client_2d": 291, "demo_a": 227,
     "shown_parity": 170, "ac15_clients": 128, "client_2d_interact": 89, "client_2d_interact_stub": 31,
-    "client_sit_rule": 13, "client_2d_sit": 40, "client_sit_checks": 15, "client_station": 9, "client_2d_attributes": 8, "item_names": 5,
+    "client_sit_rule": 13, "client_2d_sit": 40, "client_sit_checks": 135, "client_station": 9, "client_2d_attributes": 8, "item_names": 5,
     "client_depiction": 4, "needs_rows_parity": 2,
+    # S34-f: local wall times on an M-series Mac (2026-11-30, pr-s34f ledger session 9) until a night measures
+    # them; client_sit_checks grew from 15 s with S34-f's seat_measure_check (the reference body measured on
+    # five seats in four surroundings)
+    "client_3d_sit_player": 199, "client_3d_sit_observer": 103,
 }
 # SET-b's connected 3D settings tests. They hung on llvmpipe and on WARP (nightly 38919486641: fewer than 12
 # frames in 240 s; ARC-149) and were skipped there. Since ARC-291 every harness launch of the slice passes
@@ -349,11 +359,30 @@ def templates(system: str) -> int:
 # ---------------------------------------------------------------------------------------------- slice
 
 
-def judge_probe(lines: list[str]) -> tuple[str, list[str]]:
-    """The probe's verdict from what it printed. The exit status never decides PASS."""
+SEAT_BODIES = re.compile(r"bodies +(\d+) requested, (\d+) not built\b.*")
+
+
+def seat_bodies_failures(lines: list[str]) -> list[str]:
+    """The seat gate's (`--sit-points`) body count, parsed and asserted: exactly one `bodies N requested, M not built`
+    line, with N > 0 and M = 0 (PR S34-f, red team R6: a body it could not build is never a pass, whatever the
+    summary line says)."""
+    counts = [m for line in lines if (m := SEAT_BODIES.fullmatch(line.strip()))]
+    if len(counts) != 1:
+        return [f"FAIL the seat gate printed {len(counts)} `bodies N requested, M not built` lines, expected one"]
+    requested, unbuilt = int(counts[0].group(1)), int(counts[0].group(2))
+    if requested == 0 or unbuilt != 0:
+        return [f"FAIL the seat gate built {requested - unbuilt} of {requested} requested bodies: {counts[0].group(0)}"]
+    return []
+
+
+def judge_probe(lines: list[str], seat: bool = False) -> tuple[str, list[str]]:
+    """The probe's verdict from what it printed. The exit status never decides PASS. `seat`: a `--sit-points` run,
+    whose body count is asserted too (`seat_bodies_failures`)."""
     passes = [line.strip() for line in lines if re.fullmatch(r"all [a-z]+ checks pass", line.strip())]
     failed = [line.strip() for line in lines if re.fullmatch(r"\d+ [A-Z]+ CHECKS FAILED", line.strip())]
     bare = [line.strip() for line in lines if line.strip().startswith("FAIL")]
+    if seat:
+        bare += seat_bodies_failures(lines)
     if failed or bare:
         return "FAIL", failed + bare[:20]
     if len(passes) == 1:
@@ -388,7 +417,7 @@ def slice_probe(flags: list[str], limit: float) -> int:
         status = None
         kill_group(process)
     reader.join(timeout=10)
-    verdict, decisive = judge_probe(lines)
+    verdict, decisive = judge_probe(lines, seat="--sit-points" in flags)
     if status is None:
         decisive.append(f"killed at the {limit:.0f} s limit")
         verdict = "INCONCLUSIVE" if verdict == "PASS" else verdict
@@ -549,6 +578,7 @@ def self_test() -> int:
     failing = ["  FAIL the door opens (expected Cafe.Door)", "", "1 DRIVE CHECKS FAILED"]
     aborted = ["FAIL: the world never connected"]
     truncated = ["[slice] drive: walking in", "  ok  the door opens"]
+    seated = ["rows     345", "all seat checks pass"]
     tests = ["client_2d::a", "client_2d::b"]
     cases = [
         ("a summary pass and no FAIL line is PASS", judge_probe(passing)[0] == "PASS"),
@@ -559,6 +589,13 @@ def self_test() -> int:
         ("an empty transcript is INCONCLUSIVE", judge_probe([])[0] == "INCONCLUSIVE"),
         ("a pass line beside a FAIL line is FAIL", judge_probe(passing + ["FAIL late"])[0] == "FAIL"),
         ("two summaries are INCONCLUSIVE", judge_probe(passing + passing)[0] == "INCONCLUSIVE"),
+        ("a seat gate with every body built is PASS",
+         judge_probe(seated + ["bodies   23 requested, 0 not built (never counted as passes)"], seat=True)[0] == "PASS"),
+        ("a seat gate with an unbuilt body is FAIL, though its summary says pass",
+         judge_probe(seated + ["bodies   23 requested, 1 not built (never counted as passes)"], seat=True)[0] == "FAIL"),
+        ("a seat gate that requested no body is FAIL",
+         judge_probe(seated + ["bodies   0 requested, 0 not built (never counted as passes)"], seat=True)[0] == "FAIL"),
+        ("a seat gate with no body count is FAIL", judge_probe(seated, seat=True)[0] == "FAIL"),
         ("coverage with no skips passes", judge_coverage(tests, {}) == []),
         ("a test skipped on every OS fails coverage",
          judge_coverage(tests, {o: {"client_2d::a": "no window"} for o in OSES})
