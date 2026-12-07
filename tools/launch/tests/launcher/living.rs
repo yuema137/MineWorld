@@ -314,6 +314,12 @@ async fn movement_after_release(address: &str, invite: &str) {
         .send(Message::Text(json!({"t":"leave"}).to_string().into()))
         .await
         .unwrap();
+    // The seat is given back only when the server says so: a socket dropped before `closing` can be read as a
+    // drop and hold the seat (#754).
+    until(&mut resumed, |v| {
+        v["t"] == "closing" && v["reason"] == "left"
+    })
+    .await;
 }
 
 pub fn played_town_and_private_clock_controls() {

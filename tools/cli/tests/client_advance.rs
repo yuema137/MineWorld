@@ -111,7 +111,9 @@ async fn carol_home(world: &World) {
             "{slept:?}"
         );
     }
-    carol.send(json!({ "t": "leave" })).await;
+    // Wait for `closing(left)`: the 2D or 3D client joins `carol` next, and a leave read as a drop would hold her
+    // seat (#754).
+    carol.leave().await;
 }
 
 fn residential_passage(observation: &Value) -> Option<EntityId> {

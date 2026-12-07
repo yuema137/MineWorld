@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 use futures_util::{SinkExt, StreamExt};
 use mineworld_contracts::{ActionId, ActionResult, EntityId, EventId, PerceivedEntity};
 use mineworld_conversation::ConversationHistory;
-use mineworld_server::{ServerFrame, WireObservation, WorldRevision, WorldSummary};
+use mineworld_server::{ClosingReason, ServerFrame, WireObservation, WorldRevision, WorldSummary};
 use mineworld_test_support::process::{self, InterruptibleChild, Killed};
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -31,6 +31,8 @@ pub mod ticks;
 
 /// How long a test waits for the server to come up, and for a frame to arrive.
 pub const PATIENCE: Duration = Duration::from_secs(20);
+/// How long [`Client::leave`] waits for the server's `closing(left)`.
+pub const LEAVE_PATIENCE: Duration = Duration::from_secs(10);
 
 /// The wait before each `walk-step` [`Client::walk_there`] sends: just over one token of the default
 /// request budget's 10 a second (`ARC-97`), so a walk of any length stays inside it.
@@ -764,6 +766,32 @@ impl Client {
             self.observer = Some(*observer);
         }
         answer
+    }
+
+    /// Gives the seat back as a client that means it does (`PROTOCOL.md` §4.2): sends `leave`, waits for the
+    /// server's `closing` with reason `left`, then closes. Closing the socket right after `leave` races the server's
+    /// session loop: if it sends a frame to the closed socket before reading the `leave`, the connection ends as a
+    /// drop and the seat is held for `--hold` (#754). Fails by name when no `closing(left)` comes within
+    /// [`LEAVE_PATIENCE`].
+    pub async fn leave(mut self) {
+        self.send(json!({ "t": "leave" })).await;
+        let closing = tokio::time::timeout(LEAVE_PATIENCE, async {
+            loop {
+                if let ServerFrame::Closing { reason, .. } = self.frame().await {
+                    return reason;
+                }
+            }
+        })
+        .await
+        .unwrap_or_else(|_| {
+            panic!("the server answers a leave with closing(left) within {LEAVE_PATIENCE:?}")
+        });
+        assert_eq!(
+            closing,
+            ClosingReason::Left,
+            "the server closes a left connection as left"
+        );
+        let _ = self.socket.close(None).await;
     }
 
     /// Closes the connection, as a killed client does.

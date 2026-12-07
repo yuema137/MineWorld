@@ -390,3 +390,86 @@ async fn a_player_takes_alice_from_her_controller_and_she_is_the_same_person() {
         "and carries one more thing"
     );
 }
+
+/// #754, end to end: a seat given back with `Client::leave` is free for the very next join, every time, with a long
+/// `--hold` and the world streaming frames. This does not reproduce the race on its own (a no-wait leave passed it
+/// 3 times of 3 on macOS, where a send to a just-closed peer still succeeds); the deterministic pin is
+/// `the_harness_leave_keeps_the_socket_open_until_the_server_says_closing`. It stays as the realistic check, and
+/// may catch the race on Windows, where #754 was seen.
+#[tokio::test]
+async fn a_seat_left_is_free_for_the_next_join_at_once() {
+    let save = SaveDir::new("ac5-leave-then-join");
+    let mut server = Server::start(&[
+        "server",
+        support::PACK,
+        "--hold",
+        "600",
+        "--save",
+        save.path(),
+    ])
+    .await;
+    for round in 0..LEAVE_ROUNDS {
+        let mut player = Client::connect(server.address).await;
+        let answer = player.join_as(join_frame("visitor")).await;
+        assert!(
+            matches!(answer, ServerFrame::Welcome { .. }),
+            "round {round}: the seat left in the round before is free, not held: {answer:?}"
+        );
+        // Let the world stream to this connection, so the server has frames to send when the leave arrives.
+        let _ = player.frame().await;
+        player.leave().await;
+    }
+    server.kill();
+}
+
+/// Rounds of join, leave, join again in `a_seat_left_is_free_for_the_next_join_at_once`.
+const LEAVE_ROUNDS: usize = 40;
+
+/// #754, deterministic: the harness's `Client::leave` keeps its socket open until the server's `closing(left)`
+/// arrives, then closes. A scripted server reads the `leave`, holds its `closing` back for a while and checks the
+/// client is still connected; a leave that closes at once (the defect: the server can then read the connection as
+/// dropped and hold the seat) is seen closing during that wait.
+#[tokio::test]
+async fn the_harness_leave_keeps_the_socket_open_until_the_server_says_closing() {
+    use futures_util::{SinkExt, StreamExt};
+    use tokio_tungstenite::tungstenite::Message;
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("a port");
+    let address = listener.local_addr().expect("its address");
+    let server = tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.expect("the client connects");
+        let mut socket = tokio_tungstenite::accept_async(stream)
+            .await
+            .expect("the upgrade");
+        match socket.next().await {
+            Some(Ok(Message::Text(text))) if text.contains(r#""leave""#) => {}
+            other => panic!("the client's first frame is its leave: {other:?}"),
+        }
+        let early = tokio::time::timeout(Duration::from_millis(300), socket.next()).await;
+        assert!(
+            early.is_err(),
+            "the client closed before the server said closing: {early:?}"
+        );
+        let closing = ServerFrame::Closing {
+            reason: ClosingReason::Left,
+            detail: None,
+        };
+        socket
+            .send(Message::Text(
+                serde_json::to_string(&closing).expect("JSON").into(),
+            ))
+            .await
+            .expect("closing is sent");
+        let after = tokio::time::timeout(Duration::from_secs(5), socket.next())
+            .await
+            .expect("the client closes once it has its closing");
+        assert!(
+            matches!(after, None | Some(Ok(Message::Close(_)) | Err(_))),
+            "the client's last word is its close: {after:?}"
+        );
+    });
+    Client::connect(address).await.leave().await;
+    server.await.expect("the scripted server's checks hold");
+}

@@ -36,9 +36,10 @@ pub async fn hold(server: &Server, seat: &str) -> Held {
     }
 }
 
-pub async fn leave(mut held: Held) {
-    held.client.send(json!({ "t": "leave" })).await;
-    held.client.disconnect().await;
+/// Gives the seat back and waits for the server's `closing(left)` (`Client::leave`), so the next join of the
+/// same seat never meets a hold left by a leave the server read as a drop (#754).
+pub async fn leave(held: Held) {
+    held.client.leave().await;
 }
 
 /// Where a held person stands: their place and their position, from their own observation.
