@@ -15,7 +15,8 @@
 //!
 //! With `needs` disclosed (`ARC-286`), `sleep` where the world offers it is a scored choice (`tired` and
 //! the hour's `rest`), eating and buying carry `hungry`, a door home carries `tired`, and small talk
-//! and wandering carry `wakeful`. Without it no consideration is added and every score is as before.
+//! and wandering carry `wakeful` (`1 000 − pressure`, #686). Without it no consideration is added and every
+//! score is as before.
 //!
 //! `decide` is a function of `(settings, seed, pace, stride, observation)`: no state is kept between consults (ARC-27),
 //! and every draw is `Draw::salted` with this model's own salt, so it is independent of `rule`'s.
