@@ -23,8 +23,11 @@ import sys
 from mineworld_cognition.__main__ import main
 from mineworld_cognition.backend.model import BackendFailure, Completion, CompletionRequest, Usage
 from mineworld_cognition.backend.scripted import ScriptedBackend
+from mineworld_cognition.memory.attribution import FactWords
 
 TALK_LINE = "I can talk to: "
+MINE = re.compile(r"^(?:Day \d+ \d\d:\d\d: )?I said to ")
+"""A line of my own words as the prompt shows it (`I said to Vera: «…»`): never citable (§11.17)."""
 REMEMBERED = re.compile(
     r"^(?:Day (?P<day>\d+) (?P<hm>\d\d:\d\d): )?(?P<who>.+?) said to me: «(?P<words>[^»]*)»$"
 )
@@ -42,25 +45,32 @@ def remembers(request: CompletionRequest) -> Completion | BackendFailure:
     if speaker is None or speaker not in talk_to(user) or not lines:
         return answer({"act": "nothing", "to": None, "words": "", "offer": None, "recalls": []})
     words, line = lines[0]
-    # The reply echoes all but the first word: a verbatim echo of the whole line would hold every word of it, and a
-    # quote of a line that another shown line holds whole names neither (DM-20261128-4 A2', quotes inside «…»).
+    # The reply echoes all but the first word (DM-20261128-4 A2'), unless those words state nothing but stop words
+    # ("Hello again." → "again."): then it echoes the whole line, so the fact it cites names something (B2 C1).
     echo = words.split(" ", 1)[-1]
+    if not FactWords.of(echo, ()).terms:
+        echo = words
     return answer(
         {
             "act": "say",
             "to": speaker,
             "words": f'I remember you told me: "…{echo}"',
             "offer": None,
-            "recalls": [cited(line, echo)],
+            "recalls": [cited(line, echo, user)],
         }
     )
 
 
-def cited(line: str, fact: str) -> dict[str, str]:
+def cited(line: str, fact: str, user: str = "") -> dict[str, str]:
     """A shown line as the answer cites it (`pr-dialogue-b2-fact-recalls.md` §1): the fact the answer states, as the
-    words state it, and the words said in the line, inside `«…»`, quoted whole, since a quote is matched against the
-    words said, never the time or attribution prefix."""
-    return {"fact": fact, "quote": line.split("«", 1)[-1].rsplit("»", 1)[0]}
+    words state it, and the words said in the line, inside `«…»`, quoted whole. When another line said to me under
+    WHAT I REMEMBER (`user`, the request's user message) holds the same words, the whole line is quoted instead, its
+    time and speaker included, so the quote names the one line it means (B2: an ambiguous quote supports nothing).
+    Lines of my own are never citable (§11.17), so they do not make a quote ambiguous."""
+    words = line.split("«", 1)[-1].rsplit("»", 1)[0]
+    section = user.split("WHAT I REMEMBER", 1)[-1].split("WHAT JUST HAPPENED", 1)[0]
+    holding = [shown for shown in section.splitlines() if words in shown and not MINE.search(shown)]
+    return {"fact": fact, "quote": line if len(holding) > 1 else words}
 
 
 def speaker_of(user: str) -> str | None:

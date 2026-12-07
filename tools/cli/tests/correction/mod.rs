@@ -33,7 +33,8 @@ pub const CLOSES: i64 = 13 * 3_600;
 pub const AT_THE_COUNTER: (i32, i32) = (6_000, 6_200);
 pub const ALICE_SPOT: (i32, i32) = (6_000, 8_000);
 pub const COUNTER_MM: i64 = 1_000;
-/// How long a consult may take to be logged: the 20 s deadline plus the process's own work.
+/// How long a consult may take to be logged: the reply deadline (at most `LOCAL_REPLY_S`, 40 s) plus the process's
+/// own work.
 pub const CONSULT_PATIENCE: Duration = Duration::from_secs(60);
 /// How long a person stands before speaking (D-P6b-30), and how long a held seat is kept (`--hold`).
 pub const SETTLE: Duration = Duration::from_secs(2);
@@ -49,6 +50,10 @@ pub const LEDGER_CALLS_PER_HOUR: u64 = 9;
 /// The gate's calls per consult (B2 Q1): the first ask and at most one content re-ask. Transport and semantic retries
 /// are held off (`none`), so only a content re-ask can use the second call.
 pub const GATE_MAX_CALLS: u64 = 2;
+/// The reply deadline per backend (operator ruling 2026-12-07): a hosted model 20 s, a local one 40 s, so a content
+/// re-ask fits on the local 9B pin. Written into the backend's table (`consult_deadline_s`).
+pub const HOSTED_REPLY_S: u64 = 20;
+pub const LOCAL_REPLY_S: u64 = 40;
 
 pub const QUESTION: &str = "Do you remember what I told you about my bag and my locker?";
 pub const UNRELATED: &str = "By the way, the weather is lovely this morning.";
@@ -227,8 +232,12 @@ impl Mode {
             } => (
                 format!("mode = \"record\"\ncassette = \"cassette-{phase}.jsonl\""),
                 match preset {
-                    Some(preset) => format!("preset = \"{preset}\"\nmodel = \"{model}\""),
-                    None => format!("base_url = \"{base_url}\"\nmodel = \"{model}\""),
+                    Some(preset) => format!(
+                        "preset = \"{preset}\"\nmodel = \"{model}\"\nconsult_deadline_s = {HOSTED_REPLY_S}"
+                    ),
+                    None => format!(
+                        "base_url = \"{base_url}\"\nmodel = \"{model}\"\nconsult_deadline_s = {LOCAL_REPLY_S}"
+                    ),
                 },
             ),
         };

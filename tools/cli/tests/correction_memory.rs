@@ -58,7 +58,9 @@ use correction::evidence::{
     calls_of, checked_citations, cited_validly, dir_size, facts, isolated, machine_checks,
     no_trigger_replayed, others_acted, over_reasked, per_turn, store_resumed, write_evidence,
 };
-use correction::people::{Agent, Held, Player, feed, hold, leave, own_component, whereabouts};
+use correction::people::{
+    Agent, Held, Player, feed, hold, hold_when_free, leave, own_component, whereabouts,
+};
 use correction::{
     ADMIN_TOKEN, ALICE_AND_DEV, ALICE_ONLY, ALICE_SPOT, AT_THE_COUNTER, CALL_CAP, CLOSES,
     COUNTER_MM, FAST, LAST, LEDGER_CALLS_PER_HOUR, Lines, Mode, NOT_STOLEN, OPENS, PLAYED,
@@ -411,7 +413,7 @@ async fn null_store_rebuild(
 /// LM → rule → person: a person takes Alice again and is the same Person, holding what she held, with every
 /// player line in her own conversation history.
 async fn the_same_alice(run: &mut Run, server: &Server) {
-    let mut alice = hold(server, "alice").await;
+    let mut alice = hold_when_free(server, "alice", NOT_STOLEN + NOT_STOLEN).await;
     assert_eq!(alice.id, run.alice, "the same Alice under every controller");
     let holdings = (
         own_component(&mut alice, "holdings").await,

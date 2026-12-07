@@ -194,6 +194,15 @@ class BackendConfig(ConfigModel):
         ),
     )
 
+    consult_deadline_s: Annotated[int, Field(ge=1, le=120)] | None = Field(
+        default=None,
+        description=(
+            "Wall seconds from a trigger's receipt to the submit for the seats whose `social` tier uses this "
+            "backend, from 1 to 120: a slow local model may need more than a hosted one. Between a seat's own "
+            "override and `[controller]` consult_deadline_s; unset uses `[controller]`."
+        ),
+    )
+
     retry: RetryConfig | None = Field(
         default=None,
         description=(
@@ -527,9 +536,13 @@ def layer_policy(
 
 
 def controller_for(config: CognitionConfig, seat: str) -> ControllerConfig:
-    """The seat's controller bounds: `[controller]` with the seat's overrides applied, validated."""
+    """The seat's controller bounds: `[controller]`, then the `consult_deadline_s` of the backend its `social` tier
+    uses (B2, operator ruling 2026-12-07: a reply deadline per backend), then the seat's own overrides, validated."""
     seat_override = config.seat_overrides.get(seat)
     merged = config.controller.model_dump()
+    social = config.backends.get(config.tiers.get("social", ""))
+    if social is not None and social.consult_deadline_s is not None:
+        merged["consult_deadline_s"] = social.consult_deadline_s
     if seat_override is not None:
         merged.update(seat_override.controller.model_dump(exclude_none=True))
     return ControllerConfig.model_validate(merged)

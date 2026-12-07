@@ -78,9 +78,7 @@ def heard(user: str) -> str:
     return happened.split(HEARD_OPEN, 1)[-1].split(HEARD_CLOSE, 1)[0]
 
 
-def newest(
-    user: str, speaker: str, pattern: re.Pattern[str], group: str
-) -> tuple[str, str] | None:
+def newest(user: str, speaker: str, pattern: re.Pattern[str], group: str) -> tuple[str, str] | None:
     """(value, line) of the newest shown line said to me by `speaker` that matches `pattern` (`remembered`'s
     order: its time, then its place in the prompt), the line being what the answer quotes."""
     best: tuple[str, str] | None = None
