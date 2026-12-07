@@ -91,6 +91,38 @@ class BudgetRefusal:
     ceiling: int
 
 
+WINDOW_S: dict[Limit, int] = {"calls_per_wall_hour": HOUR_S, "tokens_per_wall_day": DAY_S}
+WINDOW_NAME: dict[Limit, str] = {
+    "calls_per_wall_hour": "rolling hour",
+    "tokens_per_wall_day": "rolling 24 h",
+}
+
+
+def refusal_notice(seat: EntityKey, refusal: BudgetRefusal) -> str:
+    """The stderr line a budget refusal prints: which ceiling, what is spent, and the key that raises it."""
+    unit = "calls" if refusal.limit == "calls_per_wall_hour" else "tokens"
+    return (
+        f"[cognition] {seat}: budget reached: {refusal.limit} {refusal.spent} of {refusal.ceiling} {unit} "
+        f"used in the {WINDOW_NAME[refusal.limit]} (this call asked {refusal.asked} more); no model call "
+        f"until the window frees. Raise [budgets] {refusal.limit} in the cognition configuration."
+    )
+
+
+class RefusalNotices:
+    """Says a refusal once per seat and ceiling per window: the first refusal prints, and the next one
+    prints again only after that ceiling's window has passed since. Wall time only, as every window here."""
+
+    def __init__(self) -> None:
+        self._said: dict[tuple[EntityKey, Limit], int] = {}
+
+    def due(self, seat: EntityKey, limit: Limit, now: int) -> bool:
+        said = self._said.get((seat, limit))
+        if said is not None and now - said < WINDOW_S[limit]:
+            return False
+        self._said[(seat, limit)] = now
+        return True
+
+
 @dataclass(frozen=True)
 class Window:
     calls: int
