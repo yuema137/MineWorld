@@ -1,0 +1,73 @@
+# #760: a connection never welcomed is released, not held
+
+## Status and authority
+
+- **Ruled by the operator, 2026-12-07** ("按照你的建议就可以"), relayed by the primary coordinator: a connection
+  whose join was granted but which never received its welcome is released, not held.
+- `server/PROTOCOL.md` §4.2 was frozen (S11-B). This document and the §4.2 amendment beside it in the same commit
+  are the record of that change, written before the code.
+- Issue: #760. Evidence: run 47891683017 (jobs 146883307649, 146883307183); the earlier timeline in #760 (run
+  47881562575, job 146847372653).
+- Base: `origin/main` 223819ec7 (#742 merged). Branch `fix/760-prewelcome-release`, worktree
+  `/Users/yuema137/mineworld-worktrees/impl-760`.
+
+## 1. Problem
+
+`session.rs::run` treats every connection that ends without `leave` as `Ending::Gone` and calls
+`host.leave(seated, Departure::Dropped)`, so its seat is **held** for `--hold`. That includes a connection whose
+client gave up before its welcome arrived (the SDK's `JOIN_PATIENCE`, then a close). No `resume` was ever delivered
+to anyone, so nothing can end that hold but its timeout. Meanwhile the seat is driven by nobody: its in-server
+fallback stops, and the rightful runner's next join is refused `seat_occupied` and waits `seat_retry_s` (60 s). A
+player's line to that Person goes unanswered for the hold plus the retry, about 70 s in #760.
+
+#742 removed the slow-welcome trigger #760 probably hit (the backfill is no longer read before the welcome), but
+any other late welcome reproduces the orphaned hold.
+
+## 2. The rule (as ruled)
+
+**A seat is held only for a connection that was welcomed.**
+
+- **Never welcomed** = the server observed the client gone **before its welcome was written**, by either of:
+  1. the client's close frame, or the end of its socket, had already arrived when the welcome was about to be
+     written (checked without waiting, reading only what has arrived: a ping or pong is consumed, a text frame is
+     left for the stream);
+  2. writing the welcome failed.
+
+  Such a connection ends exactly as one that sent `leave`: `Departure::Left`. Its seat returns to its default at
+  once — a hosted seat's controller is built afresh and drives again. No `closing` frame is sent (nobody reads it),
+  and the session is never listed on the admin surface.
+- **Welcomed** = the welcome was written. A connection that then ends without `leave` is `Departure::Dropped`, and
+  its seat is held for `--hold`, unchanged.
+
+**Limit, stated.** The server cannot know whether a written welcome was read: a client whose close crosses its
+welcome in flight is treated as welcomed, and its seat is held. #760's case is not that race: the client gave up
+`JOIN_PATIENCE` (10 s) before the welcome, so its close has long arrived.
+
+**Unchanged.** No wire value changes: no frame, field, refusal code or closing reason. `leave`, `lagged`,
+`kicked`, takeover and resume behave as before. A hold still starts only from a connection holding a `resume`.
+
+## 3. Implementation
+
+- `server/src/session.rs`: the incoming half becomes `Peekable` (so the check reads without consuming a text
+  frame); `run` checks `gone_before_welcome` before `greet`, and `greet` reports whether the welcome was written.
+  A never-welcomed connection: `host.leave(seated, Departure::Left)`, no listing, no closing. Its backfill reader,
+  if any, stops when its `Streaming` is dropped (#742).
+- No change to the world thread or the seat table: `Departure::Left` already returns a seat to its default.
+
+## 4. Acceptance
+
+- **P-1 (pre-welcome drop releases).** A world whose seat `bob` is hosted by an in-server controller that counts
+  its decisions. A client joins `bob` with a backfill whose history's open is held at a gate (so the welcome cannot
+  be written yet), then closes its socket. The gate opens. Then: the hosted controller is built afresh and decides
+  again (the fallback drives), and an immediate join to `bob` with the invite is welcomed `took_over: hosted`.
+- **P-2 (post-welcome drop still holds).** A client joins `bob`, reads its welcome, and drops its socket without
+  `leave`: a plain join to `bob` is refused `seat_occupied`, and a join with the welcome's `resume` is welcomed
+  `took_over: held`.
+- **Mutant M-760:** a never-welcomed connection keeps ending `Departure::Dropped` (held). P-1 must fail.
+- Existing server tests unchanged and green; clippy and fmt clean.
+
+## 5. Ledger
+
+- [x] Design and `PROTOCOL.md` §4.2 amendment (this commit): the `held` state and "Leaving and dropping".
+- [ ] Implementation, P-1, P-2.
+- [ ] M-760 planted and killed.
