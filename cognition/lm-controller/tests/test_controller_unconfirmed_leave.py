@@ -52,17 +52,24 @@ pytestmark = pytest.mark.real_binary
 HOLD_S = 30
 """The server's default hold: longer than the handback, so a seat not given back is still held at the rejoin."""
 HANDBACK_S = 10
-SEAT_RETRY_S = 60
-"""The runner's default `seat_retry_s` (config.py): the wait the runner must never fall back to here."""
 CLOCK_TICK_S = time.get_clock_info("monotonic").resolution
-"""How early a measured gap may read: one tick of the monotonic clock (15.6 ms on Windows, 1 ns elsewhere)."""
+"""How far a measured gap may read off: one tick of the monotonic clock (15.6 ms on Windows, 1 ns elsewhere)."""
+SAMPLE_S = 0.02
+"""How often the test's loop monitor wakes (`_Busy`). Work shorter than one sample can go unseen by it, so each
+of the runner's synchronous stretches between a leave and its rejoin is allowed one sample on top of what the
+monitor saw."""
+STRETCHES = 3
+"""The runner's synchronous stretches between the end of a handback `leave` and the start of the rejoin's open
+(`SeatRunner.run`, `_serve`, `_join_and_serve`): giving the seat back and returning `"handback"`; waking from
+`sleep(_handback_wait())`; `_joined()` up to the connector's open. Everything else in that interval is the one sleep."""
 
 # Timing (#755). The contract is about the runner's own steps, so the test measures those and bounds nothing else:
 # it records when each `leave` was sent, when each of the runner's connections began to open, and when each consult
 # called the model. Then:
 # - before its next consult the runner sends exactly the leaves its mode needs: no needless extra handback period
 #   (counted, not timed);
-# - its first connection after each leave begins a whole `handback_s` later, never as late as `seat_retry_s`;
+# - its first connection after each leave begins one `handback_s` after the leave ended: never sooner, and never later
+#   than, per synchronous stretch, the loop's longest measured stall plus a sample and a tick allow;
 # - at that consult the fallback has driven, so it drove during the handback; for twice-unconfirmed it has not, as
 #   the seat was never released (read from the save at the consult itself, not by a poll racing the rejoin);
 # - at the serving rejoin a confirmed give-back has already deleted the secret.
@@ -91,6 +98,31 @@ WAITS = {"confirmed": 1, "unconfirmed": 2, "unconfirmed-twice": 1, "closing-drop
 twice-unconfirmed second: the runner then serves the seat it re-took, and reconnects to it at once."""
 
 
+class _Busy:
+    """When this event loop, which the runner shares (`_start` runs it in-process), was busy: each wake of a
+    `SAMPLE_S` sleep that came late is a stall from when it was due to when it ran. A runner step that waits on the
+    loop can be delayed by those stalls and by nothing else."""
+
+    def __init__(self) -> None:
+        self.stalls: list[tuple[float, float]] = []
+
+    async def watch(self) -> None:
+        while True:
+            due = time.monotonic() + SAMPLE_S
+            await asyncio.sleep(SAMPLE_S)
+            woke = time.monotonic()
+            if woke > due + CLOCK_TICK_S:
+                self.stalls.append((due, woke))
+
+    def longest(self, start: float, end: float) -> float:
+        """The longest stall overlapping `start` to `end`: the most any one of the runner's steps in that interval
+        can have been held back by the loop."""
+        return max(
+            (until - since for since, until in self.stalls if since < end and until > start),
+            default=0.0,
+        )
+
+
 async def _until(
     predicate: object, what: str, within: float = PATIENCE_S, detail: object = None
 ) -> None:
@@ -117,6 +149,9 @@ def test_after_a_handback_the_fallback_drives_and_the_runner_returns_on_time(
     for each consult's model call, one per consult (`_refuses`). Ordered by happening, not by clock: Windows'
     monotonic clock ticks every 15.6 ms, and a leave and the open after it can read the same instant (#755)."""
     failed_opens: list[tuple[float, float, str]] = []
+    left_at: dict[int, float] = {}
+    """When each `leave` returned or raised, by its index in `steps`: the runner's wait starts after it."""
+    busy = _Busy()
     visiting: list[bool] = []
     alice: list[EntityId] = []
 
@@ -131,12 +166,16 @@ def test_after_a_handback_the_fallback_drives_and_the_runner_returns_on_time(
 
     async def leave(self: sdk_session.SeatSession) -> ClosingReason:
         steps.append(("leave", time.monotonic(), None))
-        if len(of("leave")) > unconfirmed:
-            return await give_back(self)
-        if delivered:
-            # The server read `leave` and released the seat; only its `closing` is lost on the way back.
-            await give_back(self)
-        raise TimeoutError("no closing within LEAVE_PATIENCE (the test's)")
+        index = len(steps) - 1
+        try:
+            if len(of("leave")) > unconfirmed:
+                return await give_back(self)
+            if delivered:
+                # The server read `leave` and released the seat; only its `closing` is lost on the way back.
+                await give_back(self)
+            raise TimeoutError("no closing within LEAVE_PATIENCE (the test's)")
+        finally:
+            left_at[index] = time.monotonic()
 
     async def timed_connect(url: str, **options: object) -> ClientConnection:
         began, existed = time.monotonic(), secret.exists()
@@ -170,9 +209,15 @@ def test_after_a_handback_the_fallback_drives_and_the_runner_returns_on_time(
             return None
 
     def timeline() -> dict[str, object]:
-        return {"steps": steps, "failed_opens": failed_opens}
+        return {
+            "steps": steps,
+            "left_at": left_at,
+            "failed_opens": failed_opens,
+            "stalls": busy.stalls,
+        }
 
     async def scenario() -> str | None:
+        watching = asyncio.create_task(busy.watch())
         task = _start(server, store, refuses, handback_s=HANDBACK_S)
         await _until(secret.exists, "the runner joined")
         first_secret = secret_now()
@@ -212,6 +257,7 @@ def test_after_a_handback_the_fallback_drives_and_the_runner_returns_on_time(
                 )
             stale = secret_now() == first_secret
         await _stop(task)
+        watching.cancel()
         return "stale secret left" if stale else None
 
     try:
@@ -221,6 +267,9 @@ def test_after_a_handback_the_fallback_drives_and_the_runner_returns_on_time(
     seen = timeline()
     counters = _last_counters(store)
     assert _count(counters, "unconfirmed_leaves") == unconfirmed, (counters, seen)
+    # The breaker never opens here (two refused consults), so the runner's wait is `handback_s` itself and not a
+    # longer cooldown (`SeatRunner._handback_wait`); a run that tripped it would need its own bound.
+    assert _count(counters, "breaker_trips") == 0, (counters, seen)
     next_consult = of("consult")[1]
     driven = steps[next_consult][2]
     assert isinstance(driven, int), seen
@@ -230,8 +279,17 @@ def test_after_a_handback_the_fallback_drives_and_the_runner_returns_on_time(
     rejoins = [after(left, "open") for left in handback]
     for left, rejoin in list(zip(handback, rejoins, strict=True))[: WAITS[mode]]:
         assert rejoin is not None, seen
-        # A whole handback period after the leave, and never at `seat_retry_s` (before #709: 70 s).
-        assert HANDBACK_S - CLOCK_TICK_S <= steps[rejoin][1] - steps[left][1] < SEAT_RETRY_S, seen
+        # One handback period from the end of the leave to the start of the rejoin's open: never less (the fallback
+        # gets its whole period), and never more than the runner's own scheduling allows (an overlong handback gives
+        # the seat away for longer than configured; #756 review R1). The open's start is the runner's own step,
+        # so a slow open (#757) cannot move it. The slack is, per synchronous stretch (`STRETCHES`), the longest stall
+        # this event loop was measured to have in that interval (which can hold the stretch back), one monitor sample
+        # (the stretch's own work, which the monitor may not see) and one clock tick.
+        waited = steps[rejoin][1] - left_at[left]
+        slack = STRETCHES * (
+            busy.longest(left_at[left], steps[rejoin][1]) + SAMPLE_S + CLOCK_TICK_S
+        )
+        assert HANDBACK_S - CLOCK_TICK_S <= waited <= HANDBACK_S + slack, (waited, slack, seen)
     serving = rejoins[-1]
     assert serving is not None, seen
     if mode == "unconfirmed-twice":

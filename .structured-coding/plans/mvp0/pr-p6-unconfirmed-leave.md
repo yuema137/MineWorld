@@ -87,7 +87,8 @@ docstring says so and points to `leave()` for callers that must know. `detach()`
     read from the save at that consult. That next consult comes on a second line from the visitor, said once the
     runner serves the seat again.
   - **"Only after it, at least two periods after"** is now checked as: exactly the mode's leaves before the next
-    consult, and each rejoin at least `handback_s` after its leave and less than `seat_retry_s` after it.
+    consult, and each rejoin's open starting one `handback_s` after its leave ended: never sooner, and never later than
+    per synchronous stretch, the event loop's longest measured stall plus a sample and a clock tick (#756 review R1).
   - **Why:** the windows-2025 shard overran both fixed windows. One run was 25.375 s against 25 s, after a stalled
     connection open; another was 29.17 s against 29 s, because the next consult waits for a world trigger (run
     47830976708).
