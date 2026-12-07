@@ -1,6 +1,9 @@
 # Experiments 1 — first social-simulation studies on `main`: coverage map and pre-registration
 
-**Status.** `DRAFT` — pre-registration, written before any study run. Pilots (one seed each, labelled) were
+**Status.** `DRAFT` — pre-registration, committed (`4cc10382e`) before any study run; batch 1 has since been run as
+registered and is reported, as the baseline diagnostic of the current mechanisms, in
+[`experiments-1-findings.md`](experiments-1-findings.md). Additions made after the first commit and before any
+study run (on the coordinator's instruction) are marked "added 2026-12-06, before any run". Pilots (one seed each, labelled) were
 run only to check that every measure is computable and every manipulation takes effect. Nothing here
 authorizes code. Findings go to `experiments-1-findings.md`; deviations from this document are listed there
 as deviations.
@@ -244,6 +247,15 @@ worlds into `_evidence/exp-social-1/worlds/`; every copy passes `mineworld valid
   related (`ρ < 0.5`): familiarity comes from talk, regard from invitation answers. H4: some negative-regard
   edges exist (declines) and none is a friendly tie. **Against** H1: observed clustering above the
   co-presence graph's interval.
+- **H5 (added on the coordinator's instruction before any study run, 2026-12-06): relations have no causal
+  role in `rule` behaviour.** `rule` picks greeting partners uniformly among people in reach and never reads
+  relationships. Decisive test: for every greeting, the chosen listener's percentile, among everybody in the
+  speaker's place at that instant, by the speaker's prior folded familiarity (and, separately, regard) toward
+  each candidate. Under independence the mean percentile is 0.5. Estimate: mean over seeds with a bootstrap
+  interval. **Against**: an interval excluding 0.5. The contrast is B1-CTRL H4 (`motivated`, which reads
+  relations). Limitation stated in advance: the candidate set is the place, not the 3 m reach (positions are
+  not exported), so physical proximity correlated with familiarity could bias the percentile upward even under
+  uniform choice within reach; a percentile of 0.5 is therefore a stronger result than a small excess.
 - **Arms.** base, plus increments sensitivity: `spoke_familiarity` 5 / 20, `declined_regard` −100
   (`configure/relationships.yaml` copies). Robustness: `social-cafe`, `lakeside`.
 - **Outcomes.** friendly-tie density, isolates (no friendly tie), reciprocity of greeting initiation
@@ -321,9 +333,17 @@ worlds into `_evidence/exp-social-1/worlds/`; every copy passes `mineworld valid
   unknown ones. H3: with `relationships`, `motivated` talk is **less** concentrated on repeat partners than
   without (anti-preferential), the opposite of homophily. **Against** H3: repeat-partner share higher with
   relationships.
+- **H4 (added 2026-12-06, before any run).** In `motivated`, partner choice is **not** independent of prior
+  familiarity: the percentile test of B1-NET H5 departs from 0.5. Pre-registered direction on this commit:
+  **below** 0.5 (the stranger curve favours the less familiar). After #689 (stranger at familiarity 0 with
+  neutral regard): above 0.5.
 - **Outcomes.** spoke volume; repeat-partner share (share of greetings to someone greeted before);
-  concentration (Gini of `W`); distinct pairs.
-- **Does not show.** What a fixed `motivated` (#689) would do.
+  concentration (Gini of `W`); distinct pairs; partner-choice percentiles.
+- **Second pass (coordinator, 2026-12-06).** When #689 is on `main`, every arm involving `motivated`
+  (B1-CTRL, B1-COORD's motivated arm, Market Town all-`motivated`) is re-run on that commit, rebuilt in a
+  separate target, labelled "after #689"; both passes are reported, and the change between them is itself a
+  finding (sensitivity of social structure to three controller parameters).
+- **Does not show.** What a fixed `motivated` (#689) would do, until the second pass.
 
 ### B1-MEM — Memory and its feedback
 
@@ -393,6 +413,15 @@ qualitative result is tested; a model that cannot be expressed is reported, neve
 | Posted-price market (Smith 1962; Bertrand) | prices converge; competition | **no** (buyers price-blind; two shops sell no common kind) | price-aware buying, overlapping kinds, haggling (#678 §3.3) |
 | Contact structure from activity spaces (time geography, Hägerstrand) | who meets is set by space-time paths | **yes** (B1-ENC, B1-SHIFT) | — |
 | Collective choice (median voter, Condorcet) | majority rule outcomes | **no** | #706 |
+
+The framework lane's de-duplicated list of 20 canonical models (`superstructure.md` §7, draft PR #731, r2 head
+`f02a5162e`: row 10 split into 10a status from expectation states, valuation layer only, and 10b status from
+deference ties, a pack-declared deference value; row 14 measures trust as an act, sending money) refines this
+table: rows 1, 2, 4, 5 (public goods with punishment then a voted fine; bounded confidence held vs
+expressed; the iterated prisoner's dilemma tournament with Controller rebinding; threshold / complex contagion)
+need packs over today's concepts plus GOV-a; rows 3, 6, 9, 10 need the proposed vocabulary; row 20 waits for
+A-1. None of the 20 is runnable on `main @ a7559b9d7` as a faithful re-expression; batch 1 reports that, row by
+row, in the findings' "what the simulation cannot yet do" section.
 
 ---
 

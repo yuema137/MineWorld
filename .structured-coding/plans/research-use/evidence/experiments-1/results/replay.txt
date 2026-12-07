@@ -1,0 +1,6 @@
+== mt-base seed 2
+/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/saves/replay-mt-base-s2-d7/world.sqlite: 18719 revision(s) re-executed from genesis, 25226 fact(s) and 7 snapshot(s) reproduced byte for byte; head revision 18719
+== mt-shift-late seed 2
+/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/saves/replay-mt-shift-late-s2-d7/world.sqlite: 19324 revision(s) re-executed from genesis, 25652 fact(s) and 7 snapshot(s) reproduced byte for byte; head revision 19324
+== sc-motivated seed 2
+/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/saves/replay-sc-motivated-s2-d7/world.sqlite: 21394 revision(s) re-executed from genesis, 34288 fact(s) and 8 snapshot(s) reproduced byte for byte; head revision 21394

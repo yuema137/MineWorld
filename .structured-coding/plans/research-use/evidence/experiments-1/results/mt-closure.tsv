@@ -1,0 +1,7 @@
+mt-base	clustering_friendly − clustering_copresence_null	30	-0.186	[-0.242, -0.125]
+mt-range1500	clustering_friendly − clustering_copresence_null	30	-0.116	[-0.169, -0.0619]
+mt-range6000	clustering_friendly − clustering_copresence_null	30	-0.195	[-0.248, -0.144]
+mt-nowake	clustering_friendly − clustering_copresence_null	30	-0.208	[-0.258, -0.154]
+mt-rel-f5	clustering_friendly − clustering_copresence_null	30	-0.116	[-0.18, -0.05]
+mt-rel-f20	clustering_friendly − clustering_copresence_null	30	-0.225	[-0.257, -0.192]
+mt-rel-decl100	clustering_friendly − clustering_copresence_null	30	-0.21	[-0.268, -0.148]
