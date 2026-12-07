@@ -925,6 +925,37 @@ def cache_warm_verdict(result: str) -> tuple[int, bool]:
     return code, "cache-warm: " in body
 
 
+def real_green_night_with_cache_warm(result: str) -> tuple[int, bool]:
+    """The verdict step on a night that ran (GATE_RUN=true), every JOBS row PASS, whose cache-warm ended `result`
+    (#722 review: cache-warm runs only when the gate ran): its exit code, and whether the text notes it. The jobs'
+    rows and the network sections are stubbed; the verdict and the note are the code under test."""
+    names = ("classify_jobs", "walls", "main_push_run", "drift_section", "trend_section", "flake_section",
+             "benchmark_section")
+    saved = ({name: globals()[name] for name in names}, dict(os.environ))
+    globals().update({
+        "classify_jobs": lambda needs, groups, artifacts, *rest: [Row(job, group, "PASS") for job, group in JOBS],
+        "walls": lambda repo, run_id: {},
+        "main_push_run": lambda repo, sha: ("main push run: stub", {}),
+        "drift_section": lambda *arguments: [],
+        "trend_section": lambda *arguments: [],
+        "flake_section": lambda *arguments: [],
+        "benchmark_section": lambda *arguments: [],
+    })
+    needs = {"gate": {"result": "success"}, "cache-warm": {"result": result},
+             **{job: {"result": "success"} for job, _ in JOBS}}
+    os.environ.update({"NEEDS": json.dumps(needs), "GATE_RUN": "true", "GATE_GROUPS": "," + ",".join(GROUPS) + ","})
+    os.environ.pop("GITHUB_STEP_SUMMARY", None)
+    try:
+        with tempfile.TemporaryDirectory() as scratch, contextlib.redirect_stdout(io.StringIO()):
+            code = night_verdict(Path(scratch))
+            body = json.loads((Path(scratch) / VERDICT_FILE).read_text(encoding="utf-8"))["body"]
+    finally:
+        globals().update(saved[0])
+        os.environ.clear()
+        os.environ.update(saved[1])
+    return code, "cache-warm: " in body
+
+
 def green_close_fails() -> int:
     """post_nightly on a green night whose closing of #298 fails: its exit code (no network)."""
     saved = globals()["handle_issue"]
@@ -1174,6 +1205,10 @@ def self_test_workflow() -> list[tuple[str, bool]]:
          cache_warm_note({"cache-warm": {"result": "success"}}) == cache_warm_note({}) == ""),
         ("a failed cache-warm leaves a green night green",
          cache_warm_verdict("failure") == (0, True)),
+        ("a night that ran, every row green, cache-warm failed: green, and noted",
+         real_green_night_with_cache_warm("failure") == (0, True)),
+        ("a night that ran, every row green, cache-warm green: green, no note",
+         real_green_night_with_cache_warm("success") == (0, False)),
         ("every repeat shard of an OS is in JOBS",
          all(job in jobs for _, shards, _ in REPEAT_OS for job in shards)),
         # #721 review R1: the gate reads the verdict step by name; it runs first, always, before the report step.
