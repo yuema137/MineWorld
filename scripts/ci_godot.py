@@ -30,6 +30,9 @@
         The same, over shard K of N of the test targets, partitioned by GODOT_WEIGHTS (ARC-110's rule).
         `--impact` (a pull request's `impact-godot` job) leaves out IMPACT_OWN_JOB's targets, which run in
         their own job as in a full run (`client_far_field` in ci.yml's `farfield`).
+    python3 scripts/ci_godot.py warm-up
+        The connected 3D warm-up alone (#749), as `tests` runs it first: not a check, exits 0, and WARNs
+        when the client never reached `client scene visible`.
     python3 scripts/ci_godot.py coverage
         Lists the ignored Godot tests (`cargo test … -- --ignored --list`) and fails if none is found, if
         a skip below names a test that does not exist, or if a test is skipped on every OS (QC-5).
@@ -770,7 +773,8 @@ def self_test() -> int:
 USAGE = ("usage: ci_godot.py fetch --dest DIR [--github-env FILE] [--github-path FILE]\n"
          "       ci_godot.py templates\n"
          "       ci_godot.py slice [--limit SECONDS] FLAGS ...\n"
-         "       ci_godot.py tests [--shard K/N] | coverage | --self-test")
+         "       ci_godot.py tests [--shard K/N] | coverage | --self-test\n"
+         "       ci_godot.py warm-up")
 
 
 def main(arguments: list[str]) -> int:
@@ -779,6 +783,9 @@ def main(arguments: list[str]) -> int:
             return self_test()
         if arguments == ["coverage"]:
             return coverage()
+        if arguments == ["warm-up"]:
+            warm_3d_client(platform.system(), {})
+            return 0
         if arguments == ["templates"]:
             return templates(platform.system())
         if arguments == ["tests"]:
