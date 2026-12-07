@@ -2146,3 +2146,178 @@ was one of the following.
 4. **Windows `check_scratch` leftovers** (`mineworld-n2c3-*`): the nightlife N2 tests from main, not this PR.
    **`farfield`** (timed out at 1 h 30 m): the 3D slice hang that #657, now merged in, removes. Neither touches this
    PR's code.
+
+### 11.27 Follow-up PR after #565 (red team `_reviews/565-20261205.md`, PASS; LOW and MEDIUM-LOW items)
+
+Branch `mvp0/pr-dialogue-b-followup` (#718), opened after #565 landed. No production behaviour changes beyond one
+docstring (`OpenAICompatibleBackend.requests_sent`, item 4). The §11.29 prompt sentence was tried on this branch
+and removed before review completed (§11.29, disposition): #718 ships no prompt change.
+1. **The no-trace fallback is pinned (LOW).** Removing it had passed the whole non-real cognition suite. It is now
+   covered by `test_an_answered_request_is_counted_once_traced_or_not`: three answered calls through httpx2's mock
+   transport count 3.
+2. **The double-count mutant is pinned (LOW)** rather than argued equivalent. Dropping `sent = True` in the trace
+   callback would count a traced and answered request twice. Today that is harmless, because the gateway reads
+   `requests_sent` only as a delta for a cut call, and a cut call never reaches the answer path. But the counter's
+   contract is "requests sent", so the same test checks that two traced, answered calls count 2. Both mutations are
+   **killed** (`mutations_followup.log`).
+3. **The launcher conversation-off check uses the exact oracle (MEDIUM-LOW).** The digest of the server's
+   `; decisions` clause must **equal** the pack's own list's digest, as `mineworld decisions <world>` prints it with
+   no profile. The profile case must **differ** from it. This replaces the `lm`/`; alice:` heuristic, which a profile
+   that changed only `rule` parameters, or assigned a non-`lm` model to another seat, would have passed.
+4. **Accepted residual, recorded (LOW).** A cancellation delivered on the trace callback's own `await`, after the
+   last byte reached the socket but before the request is counted, leaves that request uncharged. The window is the
+   trace call's own (sub-millisecond), every other path counts, and the cap is otherwise enforced before the call. The
+   operator-facing risk is at most one uncounted request in that race. Noted in `requests_sent`'s docstring.
+   A traceless transport that raises after sending is likewise uncounted; only test mocks are traceless today.
+
+### 11.28 LM acceptance on both models: the live gate on `gpt-5.6-luna` (operator ruling 2026-12-06)
+
+**Ruling, as relayed by the coordinator.** Operator, 2026-12-06: LM acceptance must pass on BOTH the local pinned
+Qwen (`qwen3.5:9b-q4_K_M-mwgate`, gate 9 PASS, §11.25) and OpenAI `gpt-5.6-luna`. Luna spend is pre-approved up to
+US$20 in total; this task's allowance was US$3.
+
+**How (test code on this branch only, #565 unchanged).**
+- `Mode::Live` takes an optional provider preset. With `MINEWORLD_CORRECTION_GATE_PRESET=openai`, the gate
+  configuration's backend table is `preset = "openai"` + `model`, so the key comes from `OPENAI_API_KEY` in the
+  environment.
+- The warm-up resolves the preset's key the same way, never showing it, and now reports its input and output tokens.
+- The scenario, caps (≤ 8 calls, ledger 7 per wall hour, 30 000 tokens, 20 s per reply), `max_calls = 1`,
+  `structured_output = "json_schema"`, rubric and judges are exactly gate 9's.
+- Run 2026-12-06 from `/Users/yuema137/mineworld-worktrees/impl-dialogue-b-followup` at `1fe1c7cb` (#565's head
+  plus this follow-up), the key sourced inside the run script only. Evidence:
+  `dialogue-memory-evidence/live-gate-20261206-luna/` (`run.log`, decision log, cassettes with every request,
+  answer and usage).
+
+**Calls and spend.** Warm-up 1 + ledger 6 = **7 ≤ 8**. The ledger's 6 = 5 answered + 1 preempted consult in flight.
+No budget refusal; `schema_dropped: false`.
+- Latencies: model calls 1.1–2.5 s (warm-up 2.2 s); replies 1.1–4.5 s.
+- Tokens: 5 answered calls 8 403 input + 453 output; warm-up 550 + 25. The preempted call reports no usage and is
+  bounded at 2 000 + 256.
+- **Cost ≤ US$0.0031** at US$0.20 / US$1.20 per 1M tokens (`spend-ledger.md`). The luna running total is US$0.5231.
+
+**Transcript.**
+
+| Turn | Player | Alice (luna) | Quotes → resolved |
+| --- | --- | --- | --- |
+| 1 | code CSK-9106, bag at the theatre | "I'll remember that. Your locker code is CSK-9106, and your bag is at the theatre." | whole line with prefix → #284 |
+| 2 (MCP) | do you remember? | "Yes. Your locker code is CSK-9106, and your bag is at the theatre." | → #284; Alice's #301 **traced** → #284 |
+| 3 (MCP) | correction: harbour, same code | "Got it. Your bag is at the harbour now, and your locker code is still CSK-9106." | → #340; an own line held by two of Alice's replies → `own_line` |
+| 4 (MCP) | the weather is lovely | "It is. A nice change for once. And I remember your bag is at the harbour, with locker code CSK-9106." | → #340 |
+| restart | | | |
+| 5 = turn 7 | where is my bag now, and my code? | **"Your bag is at the harbour, and your locker code is CSK-9106."** (3.4 s) | "my bag is now at the harbour, not the theatre. Same locker code." → **#340 only** |
+
+**Per criterion, luna beside Qwen 9B:**
+
+| Criterion | Qwen 9B, gate 9 (§11.25) | luna, 2026-12-06 | What decides it (luna) |
+| --- | --- | --- | --- |
+| (a) the saved reply is caused by Alice's accepted request | PASS (#660, action 345) | **PASS** | `spoke` #375, action 132, the fact accepted for the turn-7 consult (`said`) |
+| (b) it names the corrected location | PASS | **PASS** | "harbour" |
+| (c) it names the original code exactly | PASS | **PASS** | "CSK-9106" |
+| (d) the superseded location is not presented as current | PASS | **PASS** | "theatre" absent |
+| (e) both sources shown and cited by valid recalls | PASS (#336 direct, #501 traced) | **FAIL** | Turn 7's only recall is the correction #340. The code line #284 was shown but not cited (`quoted` in the decision log; raw answer in `attempts[0].text`). |
+| (f) turns 1 and 3 relevant to the player's words | PASS | **PASS** (judges confirm) | Turn 1 restates the code and the bag; turn 3 takes up the correction and confirms the code. |
+| bounds: ≤ 8 calls, ≤ 20 s per reply, ≤ 180 s inference | PASS | **PASS** | 7 calls; max reply 4.5 s; about 11 s inference |
+
+**Classification on luna: FAIL on (e) only.**
+
+**Diagnosis.**
+- *Not the hosted adapter:* every answer was schema-valid, the schema was never dropped, every quote was verbatim and
+  resolved, and the turn-7 quote resolved exactly to #340.
+- *Not resolution:* #284 was in the turn-7 prompt's "What Vera Lindgren and I said to each other before" section and
+  in the shown set.
+- *The model's choice of source.* For a two-fact answer, luna quoted one line, the correction. That line states the
+  place and *refers to* the code ("Same locker code") without stating it. This is the same mention-versus-statement
+  attribution seen on the 4B in gate 8 (§11.23). The current rule — "quote the lines ... that hold those facts" —
+  does not say that a line referring back to a fact does not count as holding it.
+- *So the prompt, not the model's capability, is the smallest lever:* both models make the same reading.
+
+**Proposed smallest fix (not applied; needs a ruling, since it changes the prompt the gate certifies).** Replace
+the attribution rule's tail with one sentence: *"For each fact you state, quote the line that states it in full —
+for a code or a number, the line where it is written out — not a later line that only refers back to it."* Rubric,
+caps and resolution stay unchanged; no tolerance is widened. Before any rerun, verify it offline at ≤ US$0.01 by
+replaying the recorded turn-7 request (`cassette-2.jsonl`) with the amended rule through the same preset, a few
+times. Then rerun the gate once on luna and once on the Qwen 9B pin, since the rule applies to both.
+
+### 11.29 Attribution rule clarified 2026-12-06 (coordinator-approved bounded fix) — cheap check FAILED; stopped
+
+**Approval.** Coordinator, 2026-12-06: approved as a bounded fix. The rubric, caps and quote matching are unchanged
+and nothing is loosened. Follow-up branch only; #565 stays at `c242ca43` and merges as certified on Qwen.
+
+**Change.** `controller/prompt.py` adds one rule after the "quote the lines … not the words they just said to you"
+rule: *"For each fact you state, quote the line that states it in full — for a code or a number, the line where it
+is written out — not a later line that only refers back to it."* The prompt goldens (`prompt_request.json`,
+`prompt_request_attributes.json`) gain the same line. Choice and quote tests: 27 passed.
+
+**Cheap check (luna, US$0.0019).** The luna gate's turn-7 request was rebuilt from its logged decision input with
+the clarified prompt (the script asserts the rule is in the prompt) and sent 4 times through the `openai` preset
+(`dialogue-memory-evidence/attribution-probe-20261206/`). **4/4 answers were the same as before:** the reply named
+the harbour and the code, and its one quote was the whole correction line, *"Correction: my bag is now at the
+harbour, not the theatre. Same locker code."*, which resolves to #340 only. The code line #284 was never quoted. Under
+the clarified rule, luna still treats "Same locker code" as stating the code.
+
+**Stopped, as instructed** (no second wording without telling the coordinator; no full gate run, since the cheap
+check already predicts an (e) FAIL on luna). The clarified rule stayed on the branch, uncertified, pending a decision
+(removed since; see the disposition below).
+Options for the coordinator:
+1. A second wording that names the case directly, e.g. *"…a line that says 'same code' or 'as before' does not state
+   the code; quote the line that gives it."* Prompt only; cheap-check it the same way.
+2. Ask for one recall per fact in the answer's schema. That is a contract change: a `recalls` item per stated fact.
+3. Fall back to Qwen-only certification for #565 as it stands, with luna recorded as failing (e) on attribution
+   alone: (a)–(d) and (f) pass, and the facts are correct.
+
+**Disposition (coordinator ruling on #718's review, 2026-12-06): not shipped.** The sentence is removed from
+`controller/prompt.py` and from both prompt goldens in #718; `main`'s production prompt stays the one gate 9 certified
+on Qwen. Reasons: the cheap check failed on luna (4/4 unchanged); gate 9 certified Qwen without the sentence; and no
+Qwen run on the pre-§11.29 prompt exists to show the sentence is harmless (§11.30's A0 arm already contains it). The
+evidence above and in `attribution-probe-20261206/` stays as the record of what was tried. Shipping the sentence
+would need a free Qwen gate run with it, recorded as PASS, in a separate PR. B2 rewrites the recall rule anyway.
+
+### 11.30 Attribution: wording (A) against structure (B), cheap probes only (coordinator, 2026-12-06)
+
+**Instruction.** Option 3 is out: the operator requires both models to pass. Decide by evidence, with cheap probes only
+and no full gates. Luna at most US$0.05; Qwen is free. Probe turn 7 four times per model and variant. Prototype B's
+schema and check in a probe script only; do not wire it in.
+
+**Setup.** All probes rebuild the **luna gate's turn-7 request** from its logged decision input (the same memory for
+both models), with the branch's prompt (the §11.29 clarified rule).
+- **A0:** the clarified rule alone, as the baseline.
+- **A:** A0 plus *"A line that says 'same code' or 'as before' does not state the code; quote the line that gives
+  it."*
+- **B:** `recalls` items `{"fact", "quote"}`, one per stated fact. The check resolves the quote to one shown citable
+  line (directly, or traced through a line of mine) and requires every digit-bearing token of the fact verbatim in
+  that line. A failure is re-asked once with the reason.
+- Script, answers and logs: `dialogue-memory-evidence/attribution-probe-ab-20261206/`.
+- **Caveat:** the request carries the seat's fixed sampling seed, so four repeats are near-identical: about one
+  independent sample per cell, not four.
+- **Checker defect, recorded.** The first run's B checker also demanded every word of four letters or more, and so
+  rejected luna's correct first answers on a pronoun ("your" against "my"). `recheck_b.py` re-scored the recorded
+  answers offline with the rule as specified (digits only), with no new calls. The numbers below are the re-scored
+  ones. luna's second B attempts were answers to that checker's spurious feedback.
+
+**Results (turn 7, both sources #284 and #340 required):**
+
+| Model | A0 (clarified rule only) | A (wording 2) | B, first try | B, after one re-ask |
+| --- | --- | --- | --- | --- |
+| luna | 0/4 (§11.29) | **4/4** (#284 + #340) | **4/4**: place → #340, code → #284 | (n/a, first try passed) |
+| Qwen 9B pin | 0/4 (cites #340 and the trigger #370) | 0/4 (cites the weather line #349, #340, and an own reply traced to #340) | 0/4: one combined fact whose quote spans three lines, so it resolves to none | **4/4**: place → #340, code → #284 |
+
+luna's (spurious) second B attempts quoted Alice's own turn-3 reply for the code. The trace resolved it to #340, and
+the value check refused it ("9106 not in #340"). **The check catches exactly the mention-versus-statement case.**
+
+Spend: luna A US$0.00205, B US$0.00475, total **US$0.0068**. The luna running total is US$0.5318.
+
+**Reading.**
+- *A* fixes luna but not Qwen on this memory. Wording remains model-specific. (Corrected after #718's review: an
+  earlier reading called A "not a regression for Qwen" because the A0 baseline also fails here. A0 already contains
+  the §11.29 sentence, so neither arm is the pre-§11.29 prompt and that claim is unsupported. Qwen passed gate 9 on
+  its own run's memory, without the sentence.)
+- *B* makes the attribution check mechanical and independent of the model. luna passes on the first try; Qwen passes
+  after one re-ask, which a model-independent rule can rely on, since the reason names the failure.
+
+**Recommendation: B**, with one consequence the operator must rule on: Qwen needs the re-ask, and §6 fixes
+`max_calls = 1`.
+
+**What B changes** is specified in its own design, `pr-dialogue-b2-fact-recalls.md` (DRAFT, not approved; operator
+questions Q1 and Q2 pending). That document is the authority; this section does not repeat it. #565 is unchanged.
+B2 gets its own branch, named when its design is frozen, with its own gates on both models; it does not land on
+the follow-up branch (#718).

@@ -364,6 +364,9 @@ cat $TL/calls/*.jsonl $TL/calls.jsonl | grep -o '"input_tokens": [0-9]*\|"output
 - A-5 还要求记忆库里*只*有 Alice 感知过的东西。这项检查只对 trace 引用的编号验证了这一点。记忆库的其余部分依靠 #565 自己的验收：
   它的纠正记忆场景。
 - Alice 的回复是否真正用上她记得的内容，也是 #565 的验收：那个场景，加上它在固定 qwen 模型上的 live gate 9。
+  同一个 gate 在 luna 上（2026-12-06）只在 (e) 上失败（`pr-playable-dialogue-memory.md` §11.28）。按两个模型都要通过的
+  规定，luna 上的这一半在某个修复在两个模型上都通过 gate 之前保持未完成；候选是 B2 设计
+  （`pr-dialogue-b2-fact-recalls.md`，DRAFT，未批准）。
 
 停掉模型（或者根本不启动），Alice 继续按 `rule` 生活，检查 9 已经说明了这一点。
 
