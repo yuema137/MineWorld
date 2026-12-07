@@ -43,6 +43,10 @@ PACK = "presentation/mineworld-default/3D"
 SERVER_WAIT_S = 30.0
 BODIES = re.compile(r"^bodies\s+(\d+) requested, (\d+) not built\b")
 VERDICT = re.compile(r"all seat checks pass|\d+ SEAT CHECKS FAILED")
+FPS_RATES = (30, 60, 144, 240)
+"""The rates the invariance check compares (mwcast/fps_invariance.py RATES); a verdict over fewer is not the check."""
+FPS_VERDICT = re.compile(r"^fps-invariance: (?P<status>PASS|FAIL); (?P<body>\S+), rates \[(?P<rates>\d+(?:, \d+)*)\], "
+                         r"\d+(?:\.\d+)? s; (?P<findings>\d+) findings$")
 INVITE = re.compile(r"^\[mineworld\] invite (\S+) .* join with: (\S+)")
 
 
@@ -91,6 +95,30 @@ def judge(output: str, status: int) -> tuple[bool, list[str]]:
         good = False
         lines.append("FAIL: a filtered run (FILTERED bodies to …) is not the gate")
     return good, lines
+
+
+def judge_fps(stdout: str, status: int, written: str | None) -> tuple[bool, list[str]]:
+    """The frame-rate invariance check's verdict (#765 review nit): cast.py's one structured line
+    (`fps-invariance: PASS|FAIL; <body>, rates [..], <s> s; <n> findings`, mwcast/cli.py `_fps_invariance`) as the
+    last line of both its output and `verdict.txt`, PASS with 0 findings over every rate, and exit 0. Anything
+    else (no line, two lines, a word that merely contains PASS, findings, a missing file) fails, and says why."""
+    found = [m for m in map(FPS_VERDICT.match, stdout.splitlines()) if m]
+    last = (stdout.strip().splitlines() or [""])[-1]
+    if len(found) != 1:
+        return False, [f"{len(found)} fps-invariance verdict lines (want 1; exit {status})"]
+    verdict = found[0]
+    why = []
+    if verdict.group(0) != last:
+        why.append("the verdict is not the last line printed")
+    if written is None or (written.strip().splitlines() or [""])[-1] != verdict.group(0):
+        why.append("verdict.txt does not end with the same verdict")
+    if verdict["status"] != "PASS" or int(verdict["findings"]) != 0:
+        why.append(f"{verdict['status']} with {verdict['findings']} findings")
+    if {int(r) for r in verdict["rates"].split(",")} != set(FPS_RATES):
+        why.append(f"rates [{verdict['rates']}], not {list(FPS_RATES)}")
+    if status != 0:
+        why.append(f"exit {status}")
+    return not why, [verdict.group(0), *why]
 
 
 def host(server: list[str], log: Path, clock: Callable[[], float] = time.monotonic) -> tuple[subprocess.Popen, str, str]:
@@ -175,6 +203,36 @@ def self_test() -> int:
         bad = got != want
         failed += bad
         print(f"[self-test] {'FAIL' if bad else 'ok  '} {name}: {got} {lines}")
+    # cast.py's own lines (mwcast/cli.py `_fps_invariance`).
+    passed = "fps-invariance: PASS; alba-ferreira, rates [30, 60, 144, 240], 6 s; 0 findings"
+    table = "rate  frames  drift\n30    180     0.000\n"
+    finding = "FAIL fps-invariance hip @240 vs @30 t=2.0s: drift 0.031 outside 0.020"
+    fps_cases = [
+        ("fps: the one PASS verdict, written and exit 0", table + passed + "\n", 0, passed + "\n", True),
+        ("fps: FAIL with findings", table + finding + "\n" + passed.replace("PASS", "FAIL").replace("0 f", "1 f"),
+         1, None, False),
+        ("fps: a PASS line with findings", table + passed.replace("0 findings", "2 findings"), 0,
+         passed.replace("0 findings", "2 findings"), False),
+        ("fps: a word containing PASS is not the verdict", table + "fps-invariance: PASSED? see log\n", 0, None,
+         False),
+        ("fps: an error line, no verdict", "fps-invariance: no cast body 'x'\n", 2, None, False),
+        ("fps: two verdicts", table + passed + "\n" + passed + "\n", 0, passed, False),
+        ("fps: a verdict over fewer rates", passed.replace("[30, 60, 144, 240]", "[30, 60]"), 0,
+         passed.replace("[30, 60, 144, 240]", "[30, 60]"), False),
+        ("fps: verdict.txt missing", table + passed, 0, None, False),
+        ("fps: output after the verdict", table + passed + "\nTraceback (most recent call last):\n", 0, passed,
+         False),
+        ("fps: a PASS verdict but a non-zero exit", table + passed, 1, passed, False),
+    ]
+    for name, out, status, written, want in fps_cases:
+        got, lines = judge_fps(out, status, written)
+        bad = got != want
+        failed += bad
+        print(f"[self-test] {'FAIL' if bad else 'ok  '} {name}: {got} {lines}")
+    source = (ROOT / "tools/character_pipeline/mwcast/fps_invariance.py").read_text(encoding="utf-8")
+    bad = f"\nRATES = {FPS_RATES}\n" not in source
+    failed += bad
+    print(f"[self-test] {'FAIL' if bad else 'ok  '} FPS_RATES is the check's own RATES {FPS_RATES}")
     command = slice_command("lakeside", 240)
     want = ["scripts/ci_godot.py", "slice", "--limit", str(LIMIT_S), "--world=lakeside", "--sit-points",
             "--slice-seat-clips=groups", "--fixed-fps=240"]
@@ -214,9 +272,10 @@ def main(arguments: list[str]) -> int:
     done = subprocess.run([sys.executable, "tools/character_pipeline/cast.py", "fps-invariance", "--out",
                            str(options.out)], cwd=ROOT, capture_output=True, text=True)
     print(done.stdout + done.stderr)
-    verdict = [line for line in done.stdout.splitlines() if line.startswith("fps-invariance:")]
-    good = done.returncode == 0 and bool(verdict) and "PASS" in verdict[-1]
-    summarize("fps-invariance", good, [verdict[-1] if verdict else f"no verdict (exit {done.returncode})"])
+    written = options.out / "verdict.txt"
+    good, lines = judge_fps(done.stdout, done.returncode,
+                            written.read_text(encoding="utf-8") if written.is_file() else None)
+    summarize("fps-invariance", good, lines)
     return 0 if good else 1
 
 

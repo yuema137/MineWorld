@@ -405,7 +405,27 @@ class ExecutionTests(unittest.TestCase):
                                             "SEAT3D_FPS": "success"}, 0),
             ("impact, selected and red", {**impact, "WANT_SEAT3D": "true", "SEAT3D": "failure",
                                           "SEAT3D_FPS": "success"}, 1),
+            ("impact, seat selected and red beside a green farfield",
+             {**impact, "WANT_SEAT3D": "true", "SEAT3D": "success", "SEAT3D_FPS": "failure", "WANT_FARFIELD": "true",
+              "FARFIELD": "success"}, 1),
+            ("full, farfield red beside a green seat gate", {**full, "WANT_FARFIELD": "true", "FARFIELD": "failure"}, 1),
         ])
+        # #765 review: the seat gate keeps its own flag, so a seat failure is never farfield's and the reverse. The
+        # gate's script up to its mode branch, then the two flags it judged.
+        script = "\n".join(line[10:] for line in gate.split("        run: |\n", 1)[1].splitlines())
+        flags = script[: script.index('if [ "$MODE" = impact ]')] + 'echo "farfield=$farfield seat=$seat"\n'
+        bash = shutil.which("bash")
+        self.assertIsNotNone(bash)
+        for env, want in (({**full, "SEAT3D": "failure", "WANT_FARFIELD": "true", "FARFIELD": "success"},
+                           "farfield=0 seat=1"),
+                          ({**full, "WANT_FARFIELD": "true", "FARFIELD": "failure"}, "farfield=1 seat=0"),
+                          ({**full, "SEAT3D_FPS": "cancelled"}, "farfield=0 seat=1")):
+            with tempfile.TemporaryDirectory() as scratch:
+                done = subprocess.run(
+                    [bash, "--noprofile", "--norc", "-eo", "pipefail", "-c", flags],
+                    env={"PATH": os.environ["PATH"], "GITHUB_STEP_SUMMARY": str(Path(scratch) / "summary"), **env},
+                    capture_output=True, text=True, check=False)
+            self.assertEqual(done.stdout.strip().splitlines()[-1], want, f"{env}: {done.stdout}{done.stderr}")
 
     def test_fast_installs_godot_only_when_the_change_can_reach_the_parse(self):
         """DP-2 (operator, 2026-12-05): `fast`'s Godot action, the GDScript parse and the slice-probe regression run

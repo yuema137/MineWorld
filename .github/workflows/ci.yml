@@ -486,15 +486,17 @@ jobs:
           # skipped run is neutral). Impact runs judged it inside impact-godot before #674.
           farfield=0
           if [ "$WANT_FARFIELD" = true ]; then echo "farfield: $FARFIELD" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$FARFIELD" = success ] || farfield=1; fi
-          # The seat gate, the same rule: selected, both its jobs must succeed; not selected, not judged.
-          if [ "$WANT_SEAT3D" = true ]; then echo "seat3d: $SEAT3D; seat3d-fps: $SEAT3D_FPS" | tee -a "$GITHUB_STEP_SUMMARY"; { [ "$SEAT3D" = success ] && [ "$SEAT3D_FPS" = success ]; } || farfield=1; fi
+          # The seat gate, the same rule and its own flag (#765 review): selected, both its jobs must succeed; not
+          # selected, not judged. A seat failure is never reported as farfield's.
+          seat=0
+          if [ "$WANT_SEAT3D" = true ]; then echo "seat3d: $SEAT3D; seat3d-fps: $SEAT3D_FPS" | tee -a "$GITHUB_STEP_SUMMARY"; { [ "$SEAT3D" = success ] && [ "$SEAT3D_FPS" = success ]; } || seat=1; fi
           if [ "$MODE" = impact ]; then
             echo "test: $NOTE (the selection and its reasons are in the changes job's log)" | tee -a "$GITHUB_STEP_SUMMARY"
-            status=$farfield
+            status=$((farfield | seat))
             if [ "$WANT_CORE" = true ]; then echo "impact-core: $CORE" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$CORE" = success ] || status=1; fi
             if [ -n "$WANT_PYTHON" ]; then echo "impact-python ($WANT_PYTHON): $PYTHON" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$PYTHON" = success ] || status=1; fi
             if [ "$WANT_GODOT" = true ]; then echo "impact-godot: $GODOT" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$GODOT" = success ] || status=1; fi
-            if [ "$WANT_CORE" != true ] && [ -z "$WANT_PYTHON" ] && [ "$WANT_GODOT" != true ] && [ "$WANT_FARFIELD" != true ]; then
+            if [ "$WANT_CORE" != true ] && [ -z "$WANT_PYTHON" ] && [ "$WANT_GODOT" != true ] && [ "$WANT_FARFIELD" != true ] && [ "$WANT_SEAT3D" != true ]; then
               echo "impact: no test reachable from this change beyond fast" | tee -a "$GITHUB_STEP_SUMMARY"
             fi
             exit "$status"
@@ -505,9 +507,9 @@ jobs:
           fi
           # A full code run always selects the `python` matrix (same condition as the shards), so it is judged here
           # and only success passes: a skip is never a default (#697; run 47640381561's python shard was red under
-          # a green `test`). farfield was judged above, when selected.
+          # a green `test`). farfield and the seat gate were judged above, when selected.
           echo "test archive: $ARCHIVE; shards: $RESULT; python: $FULL_PYTHON" | tee -a "$GITHUB_STEP_SUMMARY"
-          test "$RESULT" = success && test "$FULL_PYTHON" = success && test "$farfield" = 0
+          test "$RESULT" = success && test "$FULL_PYTHON" = success && test "$farfield" = 0 && test "$seat" = 0
 
   # Eight shards: windows-2025 is the slowest of the three (the suite's tests ~1.3x Linux's, ~1.7x
   # macOS's, measured per binary; ARC-110 re-weigh note). Full runs only (ARC-154).

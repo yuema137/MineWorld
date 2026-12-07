@@ -145,6 +145,9 @@ SEAT3D_PATHS: dict[str, tuple[str, ...]] = {
         "clients/3d-spike/scripts/slice/client_bodies.gd", "clients/3d-spike/scripts/slice/cast_binding.gd",
         "clients/3d-spike/scripts/slice/character_slot.gd",
     ),
+    "the station's pieces: the depot's bench rows a seated body rests on are built there (pieces.gd)": (
+        "clients/3d-spike/scripts/station/",
+    ),
     "the sit chain both clients share": ("clients/3d-spike/mineworld_sitting/", "clients/shared/sitting/"),
     "the character assets and their clips": ("clients/3d-spike/assets/characters/",),
     "the character pipeline: the cast, the clips, their fitting": ("tools/character_pipeline/",),
@@ -155,6 +158,14 @@ SEAT3D_PATHS: dict[str, tuple[str, ...]] = {
     ),
     "the gated worlds' places: their floors, solids, furnishings and sit points": (
         "worlds/social-cafe/places/", "worlds/market-town/places/", "worlds/lakeside/places/",
+    ),
+    # A gated world's composition decides whether anybody sits at all (world.yaml loads `sitting` and `posture`
+    # and lists the places), and its people decide which bodies the probe requests and where they start
+    # (people/<key>.yaml: `appearance.look` binds the cast body, `location` its first place). A change there can
+    # leave a body unbuilt or a sitter without a seat, so it runs the gate (#765 review R1; ARC-154's note).
+    "the gated worlds' composition and people: which systems seat a body, which bodies, starting where": (
+        "worlds/social-cafe/world.yaml", "worlds/market-town/world.yaml", "worlds/lakeside/world.yaml",
+        "worlds/social-cafe/people/", "worlds/market-town/people/", "worlds/lakeside/people/",
     ),
     "the seat gate itself: its probes, tools, the variant generator and the launcher flags it runs with": (
         "clients/3d-spike/scripts/slice/slice_probe_seat.gd", "clients/3d-spike/scripts/slice/slice_probe_sit.gd",
