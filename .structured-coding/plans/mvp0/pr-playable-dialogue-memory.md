@@ -2317,7 +2317,8 @@ Spend: luna A US$0.00205, B US$0.00475, total **US$0.0068**. The luna running to
 **Recommendation: B**, with one consequence the operator must rule on: Qwen needs the re-ask, and §6 fixes
 `max_calls = 1`.
 
-**What B changes** is specified in its own design, `pr-dialogue-b2-fact-recalls.md` (DRAFT, not approved; operator
-questions Q1 and Q2 pending). That document is the authority; this section does not repeat it. #565 is unchanged.
+**What B changes** is specified in its own design, `pr-dialogue-b2-fact-recalls.md` (DESIGN FROZEN 2026-12-06:
+operator ruling "我觉得这些可以都按建议", Q1 and Q2 as recommended). That document is the authority; this section
+does not repeat it. #565 is unchanged.
 B2 gets its own branch, named when its design is frozen, with its own gates on both models; it does not land on
 the follow-up branch (#718).
