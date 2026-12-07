@@ -84,7 +84,8 @@ docstring says so and points to `leave()` for callers that must know. `detach()`
   - **Recorded:** when each `leave` is sent, when each of the runner's connections begins to open, and when each
     consult calls the model.
   - **"Drives within two periods plus 5 s"** is now checked as: the fallback has driven by the runner's next consult,
-    read from the save at that consult.
+    read from the save at that consult. That next consult comes on a second line from the visitor, said once the
+    runner serves the seat again.
   - **"Only after it, at least two periods after"** is now checked as: exactly the mode's leaves before the next
     consult, and each rejoin at least `handback_s` after its leave and less than `seat_retry_s` after it.
   - **Why:** the windows-2025 shard overran both fixed windows. One run was 25.375 s against 25 s, after a stalled

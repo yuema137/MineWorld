@@ -69,8 +69,9 @@ PATIENCE_S = 30.0
 # - at the serving rejoin a confirmed give-back has already deleted the secret.
 # The first version bounded the world instead and failed on windows-2025 (#755): a fixed window from the handback,
 # which a connection open stalled to its 10 s timeout overran (25.375 s against 25 s), and the next consult, which
-# comes when the world raises a trigger (29.17 s against 29 s, run 47830976708). Waits for what the world decides
-# wait on the condition, for `PATIENCE_S`, and fail by name.
+# comes when the world raises a trigger (29.17 s against 29 s, run 47830976708; once more than 30 s after the rejoin,
+# run 47840175050). So the next consult is made to come on the visitor's second line, said once the runner serves the
+# seat again. Waits for what the world decides wait on the condition, for `PATIENCE_S`, and fail by name.
 
 MODES = {
     "confirmed": (0, False),
@@ -90,12 +91,14 @@ WAITS = {"confirmed": 1, "unconfirmed": 2, "unconfirmed-twice": 1, "closing-drop
 twice-unconfirmed second: the runner then serves the seat it re-took, and reconnects to it at once."""
 
 
-async def _until(predicate: object, what: str, within: float = PATIENCE_S) -> None:
-    """Waits until `predicate()` holds, failing by name after `within` seconds."""
+async def _until(
+    predicate: object, what: str, within: float = PATIENCE_S, detail: object = None
+) -> None:
+    """Waits until `predicate()` holds, failing by name, and with `detail()` when given, after `within` seconds."""
     assert callable(predicate)
     by = time.monotonic() + within
     while not predicate():
-        assert time.monotonic() < by, what
+        assert time.monotonic() < by, f"{what}: {detail() if callable(detail) else ''}"
         await asyncio.sleep(0.05)
 
 
@@ -157,6 +160,14 @@ def test_after_a_handback_the_fallback_drives_and_the_runner_returns_on_time(
         except OSError:
             return None
 
+    def timeline() -> dict[str, object]:
+        return {
+            "leaves": leaves,
+            "opens": opens,
+            "failed_opens": failed_opens,
+            "consults": consults,
+        }
+
     async def scenario() -> str | None:
         task = _start(server, store, refuses, handback_s=HANDBACK_S)
         await _until(secret.exists, "the runner joined")
@@ -167,14 +178,33 @@ def test_after_a_handback_the_fallback_drives_and_the_runner_returns_on_time(
             alice.append(_alice_id((await visitor.changed()).observation))
             await _talk_available(visitor, alice[0])
             await _say(visitor, alice[0], "Good morning.")
+            await _until(lambda: len(consults) >= 1, "the first consult", detail=timeline)
+
+            def served() -> bool:
+                return len(leaves) >= periods and any(
+                    began >= leaves[periods - 1] for began, _ in opens
+                )
+
+            # The handback: the mode's leaves, each followed by a rejoin, the last of which serves the seat. Bounded by
+            # the runner's own periods, plus the patience for a join.
             await _until(
-                lambda: len(consults) >= 2,
-                "the runner's next consult after the handback",
-                within=periods * HANDBACK_S + PATIENCE_S,
+                served,
+                "the runner serving the seat again",
+                periods * HANDBACK_S + PATIENCE_S,
+                timeline,
+            )
+            # The visitor speaks again: the runner's next consult comes on these words, not on whatever trigger the
+            # world raises next (that took 9 s, and once more than 30 s, in the windows-2025 shard: #755).
+            await _talk_available(visitor, alice[0])
+            await _say(visitor, alice[0], "Are you back?")
+            await _until(
+                lambda: len(consults) >= 2, "the consult on the second line", detail=timeline
             )
             if mode == "unconfirmed-twice":
                 # The re-taken seat hands back again: the third leave is answered and kills the secret.
-                await _until(lambda: not secret.exists(), "the re-taken seat's own handback")
+                await _until(
+                    lambda: not secret.exists(), "the re-taken seat's own handback", detail=timeline
+                )
             stale = secret_now() == first_secret
         await _stop(task)
         return "stale secret left" if stale else None
@@ -183,34 +213,27 @@ def test_after_a_handback_the_fallback_drives_and_the_runner_returns_on_time(
         stale = run(scenario(), timeout_s=180)
     finally:
         server.stop()
-    timeline = {
-        "leaves": leaves,
-        "opens": opens,
-        "failed_opens": failed_opens,
-        "consults": consults,
-    }
+    seen = timeline()
     counters = _last_counters(store)
-    assert _count(counters, "unconfirmed_leaves") == unconfirmed, (counters, timeline)
+    assert _count(counters, "unconfirmed_leaves") == unconfirmed, (counters, seen)
     next_consult, driven = consults[1]
     runner_opens = [
         opened for index, opened in enumerate(opens) if index != 1
     ]  # the visitor's is the second
     handback = [at for at in leaves if at < next_consult]
-    assert len(handback) == periods, (
-        f"{periods} leave(s) before the next consult, no more: {timeline}"
-    )
+    assert len(handback) == periods, f"{periods} leave(s) before the next consult, no more: {seen}"
     # The runner's first connection after each leave (a rejoin refused `invalid_resume` opens a second at once).
     rejoins = [next(opened for opened in runner_opens if opened[0] >= left) for left in handback]
     for left, (rejoined, _) in list(zip(handback, rejoins, strict=True))[: WAITS[mode]]:
         # A whole handback period after the leave, and never at `seat_retry_s` (before #709: 70 s).
-        assert HANDBACK_S - CLOCK_TICK_S <= rejoined - left < SEAT_RETRY_S, timeline
+        assert HANDBACK_S - CLOCK_TICK_S <= rejoined - left < SEAT_RETRY_S, seen
     if mode == "unconfirmed-twice":
-        assert driven == 0, f"the held seat was never released, yet Alice was driven: {timeline}"
+        assert driven == 0, f"the held seat was never released, yet Alice was driven: {seen}"
     else:
-        assert driven > 0, f"the fallback did not drive during the handback: {timeline}"
+        assert driven > 0, f"the fallback did not drive during the handback: {seen}"
     if mode in ("confirmed", "unconfirmed"):
         # A confirmed give-back (the first, or the retry) deletes the secret (#715 review F2). After a dropped
         # closing the secret is kept (the runner cannot know the leave arrived) until the rejoin replaces it.
-        assert rejoins[-1][1] is False, f"a secret was left while the fallback drove: {timeline}"
+        assert rejoins[-1][1] is False, f"a secret was left while the fallback drove: {seen}"
     if mode == "closing-dropped":
-        assert stale is None, f"the stale secret was left after the rejoin: {timeline}"
+        assert stale is None, f"the stale secret was left after the rejoin: {seen}"
