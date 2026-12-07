@@ -425,3 +425,26 @@ otherwise.
     scripted, `b2_dry_case_*` 3/3, g16 ×4, `the_evidence_reads…` PASS; harness mutants 4/4 KILLED
     (`mutations-4.log`, `mutations-4b.log`); `speech_both_ways` with #748's version of the test: 5/5 PASS
     (its `quote`/`outcome`/`resolved` assertions hold with `fact` added).
+  - **luna gate at `4811dc209`: FAIL on turn 7**, recorded (`live-gate-20261207-b2-luna/`). The first answer joined
+    the place and the code in one recall citing the correction line; the re-ask's reason named what the line lacked,
+    and luna then quoted its own reply, traced to the same line; the safety rule handed the act back (no code spoken,
+    as designed), so (a), (c), (e) failed. Not rerun for luck (§6): a probe of that re-ask
+    (`reask-probe-20261207/`, 8 calls, US$0.0049) gave 0/4 split answers with the reason as written and 4/4 with one
+    added sentence ("A fact joined from different lines is several facts: give one recall for each fact, each quoting
+    the line that states it."), which `3ff9d976c` adds to every re-ask with an unsupported recall (`SPLIT_FACTS`;
+    mutant killed). No check, outcome, cap or rubric changed.
+  - **luna gate at `3ff9d976c`: PASS (a)–(f)** (`live-gate-20261207-b2-luna-2/`). Turn 7 "Your bag is at the bakery,
+    not the bookshop, and your locker code is HLY-2859." (6.0 s): place → #339, code → #280, both `resolved`, one call.
+    Calls warm-up 1 + ledger 8 = 9 ≤ 10; content re-asks per turn 1, 0, 0, 0, 0 (turn 1's first answer joined facts).
+    (d): "not the bookshop" names the superseded place only as superseded; for the judges.
+  - **Qwen 9B pin gate** (pin `9c36a8f31547`; local reply deadline 40 s; load 6.5–16.4 under other lanes' jobs):
+    at `3ff9d976c` the run stopped on budget before turn 7 and then panicked in the harness (phase 2's process stopped
+    mid-import; fixed by `seat_retaken`, `98fa02548`; evidence `live-gate-20261207-b2-qwen-harness-panic/`). Rerun at
+    `98fa02548` (`live-gate-20261207-b2-qwen/`): turn 7 answered "The code stays YWE-2996. But the bag moved to the
+    theatre now." (14.8 s): (a), (b), (c), (d) hold; **(e) FAILS**: the code is cited by #332 (`resolved`), but the
+    place fact "bag moved to the theatre" is `value_missing` against the correction line ("moved" is not in it: the
+    fail-closed inflection rule, §2), and the ledger had no call left for its re-ask (turns 1 and 2 each needed one;
+    warm-up 1 + ledger 9 = 10 = cap), so it finished under §5. Per the operator's ruling this is **recorded as a
+    Qwen 9B limitation, not blocking**: the model paraphrases its facts and needs a re-ask on most turns.
+  - The 100-day fallback bound (scripted model, not Qwen) is 3.9 % after the stub fix, so no Qwen ledger entry is
+    needed for it.
