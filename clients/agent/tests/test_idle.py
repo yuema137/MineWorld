@@ -3,7 +3,8 @@
 AC-c-7, as ruled (QS27c-2, "换成新标准"): a handle left idle for 30 wall seconds at `--time-scale 12` in the
 café — the world clock advanced by 360 ± 24 world seconds; the server's `events_dropped` stayed 0 and no
 `lagged` closing reached the Player's socket; the next `observe` shows the newest observation (its `at`
-within 2 world seconds of `/status.at`); the inbox dropped nothing it did not count. The oracles are
+within 2 world seconds of the `/status.at` read just before it, and not past the one read after it); the inbox
+dropped nothing it did not count. The oracles are
 `/status` and the frames on the Player's own socket.
 
 Idle release: with `idle_release_s=2`, a handle with no call gives its seat back by itself — a plain client
@@ -52,7 +53,7 @@ def test_an_idle_handle_holds_up_nothing(mineworld: Start, tmp_path: Path) -> No
     )
     wire = Wire(server)
 
-    async def play() -> tuple[int, int, View, int]:
+    async def play() -> tuple[int, WorldSummary, View, int]:
         async with Player(PlayerConfig(server=server.url), Invite(INVITE), connector=wire) as p:
             joined = await p.join(JoinArgs(seat="visitor", nickname="idle"))
             before = (await _status(server)).at
@@ -63,15 +64,24 @@ def test_an_idle_handle_holds_up_nothing(mineworld: Start, tmp_path: Path) -> No
             elapsed = time.monotonic() - began
             seen = (await p.observe(ObserveArgs(handle=joined.handle))).view
             assert isinstance(seen, View)
-            print(f"AC-c-7: {elapsed:.1f} wall s idle, {advanced} world s, view at {seen.at}")
-            return advanced, status.events_dropped, seen, (await _status(server)).at
+            now = (await _status(server)).at
+            print(
+                f"AC-c-7: {elapsed:.1f} wall s idle, {advanced} world s, /status at {status.at} before the "
+                f"observe and {now} after it, view at {seen.at}"
+            )
+            return advanced, status, seen, now
 
-    advanced, events_dropped, seen, now = run(play(), timeout_s=80)
+    advanced, status, seen, now = run(play(), timeout_s=80)
+    events_dropped = status.events_dropped
     assert abs(advanced - IDLE_S * SCALE) <= 24, advanced
     assert events_dropped == 0
     assert not any('"lagged"' in frame for tap in wire.taps for frame in tap.received)
     assert len(wire.taps) == 1, "the connection was never closed for falling behind"
-    assert now - seen.at <= 2, (now, seen.at)
+    # The newest observation: within 2 world seconds of `/status.at` read just before the `observe`, and never
+    # ahead of the one read after it. Measured from a `/status` read after the call, the bound also absorbed the
+    # observe and that read's own wall time times SCALE: on windows-2025 one second of it is 12 world seconds
+    # (run 46557362836: 30.8 wall s for a 30 s sleep, the view 13 world s behind the later read).
+    assert status.at - seen.at <= 2 and seen.at <= now, (status.at, seen.at, now)
     assert seen.inbox.dropped == 0 and seen.inbox.unread > 0
 
 

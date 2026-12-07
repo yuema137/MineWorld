@@ -67,3 +67,9 @@ mod price_tests;
 
 #[cfg(test)]
 mod seat_tests;
+
+#[cfg(test)]
+mod vote_tests;
+
+#[cfg(test)]
+mod social_tests;

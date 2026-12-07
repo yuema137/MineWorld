@@ -11,10 +11,11 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Coroutine, Sequence
 from pathlib import Path
 
 import pytest
+from mineworld_sdk.resuming import LeaveOutcome
 from mineworld_sdk.wire.contract import Observation, PerceivedEvent, PlaceId
 from mineworld_sdk.wire.frames import Invite
 from mineworld_sdk.wire.ids import EntityId, EntityKey, EventId, WorldInstanceId
@@ -46,7 +47,7 @@ from mineworld_cognition.controller import seat as seat_module
 from mineworld_cognition.controller.assignment import LmSeat, read_assignment
 from mineworld_cognition.controller.deadline import EXPIRED, Expiry, send_locked
 from mineworld_cognition.controller.homes import SeatHomes
-from mineworld_cognition.controller.log import DecisionRecord, read_decisions
+from mineworld_cognition.controller.log import DecisionRecord, counters_from, read_decisions
 from mineworld_cognition.controller.prompt import Trigger
 from mineworld_cognition.controller.seat import SeatRunner
 from mineworld_cognition.controller.triggers import detect
@@ -67,7 +68,7 @@ from mineworld_cognition.memory.retention.selection import (
 )
 from mineworld_cognition.memory.scopes.host import accounted
 from mineworld_cognition.memory.scopes.stack import MemoryStack
-from mineworld_cognition.record import CassetteMiss
+from mineworld_cognition.record import Cassette, CassetteMiss, RecordingBackend, ReplayBackend
 
 ALICE = EntityKey("alice")
 WALL_NOW = 1_700_000_000
@@ -133,8 +134,9 @@ def _runner(
     clock: FakeClock,
     backend: ModelBackend,
     key: EntityKey = ALICE,
+    policy: BudgetPolicy | None = None,
 ) -> SeatRunner:
-    budget = Budget.of(BudgetPolicy(), MemoryLedger(), _WallClock())
+    budget = Budget.of(policy or BudgetPolicy(), MemoryLedger(), _WallClock())
     router = Router({"social": ModelGateway(backend, budget)}, budget)
     return SeatRunner(
         _config(),
@@ -371,6 +373,66 @@ def test_a_fallback_at_a_hosted_seat_hands_it_back_and_rejoins_after_the_handbac
     assert 10.0 in sleeps
     assert joins == 1
     assert [record.record.outcome for record in _decisions(tmp_path)] == ["fell_back"]
+
+
+def _world_day_capped_seat(where: Path, backend: ModelBackend) -> list[str]:
+    """MA-3a C-a2: a hosted seat with `calls_per_world_day = 1`. Day 3 brings two lines and day 4 one. Returns the
+    kinds the first connection sent."""
+    day = 86_400
+
+    async def scenario() -> list[str]:
+        first = Link(welcome(resume=1, took_over="hosted"), observation(1, at=3 * day + 1))
+        second = Link(welcome(resume=2, took_over="hosted"), observation(2, at=4 * day + 1))
+        server = ScriptedServer(first, second)
+        task = asyncio.create_task(
+            _runner(
+                where,
+                server,
+                FakeClock(),
+                backend,
+                policy=BudgetPolicy(calls_per_world_day=1),
+            ).run()
+        )
+        await until(lambda: "join" in first.kinds(), "the first join")
+        first.say(perceived("2", spoke("2", speaker="5", at=3 * day + 2)))
+        await _logged(where, 1)
+        first.say(perceived("3", spoke("3", speaker="5", utterance="again", at=3 * day + 3)))
+        await until(lambda: len(second.joins()) == 1, "the rejoin after the handback")
+        second.say(perceived("4", spoke("4", speaker="5", utterance="next day", at=4 * day + 2)))
+        await _logged(where, 3)
+        await _cancel(task)
+        return first.kinds()
+
+    return run(scenario())
+
+
+def test_a_world_day_ceiling_hands_a_hosted_seat_back_and_it_consults_again_the_next_world_day(
+    tmp_path: Path,
+) -> None:
+    # MA-3a C-a2: the seat passes each consult's world instant to the gateway. With one call per world day, the
+    # second line of day 3 is refused `calls_per_world_day` before any model call, logged as `budget` with the
+    # limit's name, and the hosted seat is handed back; the line of day 4 is consulted again. The wall clock (a
+    # constant here) never moves: only the world day does. Record, then replay from the cassette: the same log.
+    cassette = tmp_path / "seat.cassette"
+    recorder = RecordingBackend(
+        ScriptedAnswers(_nothing), cassette, binding="scripted", model="none"
+    )
+    kinds = _world_day_capped_seat(tmp_path / "record", recorder)
+    run(recorder.aclose())
+    assert "leave" in kinds
+    recorded = read_decisions(tmp_path / "record" / "store" / "alice.decisions.jsonl")
+    assert [each.record.outcome for each in recorded] == ["chose", "budget", "chose"]
+    refused = recorded[1].record.attempts[-1].failure
+    assert refused is not None
+    assert (refused.cls, refused.reason) == ("budget", "calls_per_world_day")
+    assert counters_from(recorded).budget_refusals == 1  # #716's counter counts a world-day refusal
+    assert len(Cassette.load(cassette).entries) == 2  # the refused consult reached no backend
+
+    _world_day_capped_seat(tmp_path / "replay", ReplayBackend(Cassette.load(cassette)))
+    replayed = read_decisions(tmp_path / "replay" / "store" / "alice.decisions.jsonl")
+    assert [each.model_dump(mode="json") for each in replayed] == [
+        each.model_dump(mode="json") for each in recorded
+    ]
 
 
 def test_a_fallback_at_a_seat_that_is_not_hosted_stands_and_sends_nothing(tmp_path: Path) -> None:
@@ -1126,3 +1188,118 @@ def test_a_persons_newer_words_abandon_a_consult_their_answer_would_not_serve() 
         return abandoned, kept, pending.preempted
 
     assert run(scenario()) == (None, "bob", 1)
+
+
+def test_a_consult_that_loses_its_cancellation_is_still_abandoned_at_once_and_on_a_stop() -> None:
+    """#703: one `cancel()` is not always delivered. On CPython 3.13 with anyio 4.15, a cancellation that lands while
+    httpcore2 is in `connect_tcp` was absorbed. The greeting's request was sent anyway and waited 20 s for its own
+    deadline, while the player's line waited behind it and was then dropped as stale. Here the consult absorbs its
+    first cancellation, as that stack did. Preempted, it must still end within about one re-cancel interval, and the
+    player's line must be next. A stop must end it too, and re-raise the stop."""
+    from mineworld_cognition.controller.triggers import RECANCEL_AFTER_S, Pending
+
+    vera = EntityId("20")
+    arrived = Trigger(event=EventId("1"), kind="arrived", speaker=vera, words="")
+    vera_line = Trigger(event=EventId("2"), kind="spoken_to", speaker=vera, words="Is the oven on?")
+    bound = RECANCEL_AFTER_S * 4
+
+    def deaf(ended: list[str], name: str) -> Coroutine[object, object, str]:
+        async def consult() -> str:
+            try:
+                await asyncio.sleep(60)  # the request sent, its answer held
+            except asyncio.CancelledError:
+                pass  # absorbed, as the HTTP stack did
+            try:
+                await asyncio.sleep(60)  # waiting for an answer that will not come
+            finally:
+                ended.append(name)
+            return name
+
+        return consult()
+
+    async def scenario() -> tuple[object, Trigger, int, list[str], bool]:
+        pending = Pending()
+        ended: list[str] = []
+        first = asyncio.ensure_future(pending.unless_preempted(deaf(ended, "greeting"), arrived))
+        await asyncio.sleep(0.01)
+        pending.offer(vera_line, 3, 0.0)
+        abandoned = await asyncio.wait_for(first, bound)
+        next_up = (await asyncio.wait_for(pending.take(), bound)).trigger
+
+        stopped = asyncio.ensure_future(pending.unless_preempted(deaf(ended, "stopped"), vera_line))
+        await asyncio.sleep(0.01)
+        stopped.cancel()
+        outcome = (await asyncio.wait_for(asyncio.gather(stopped, return_exceptions=True), bound))[
+            0
+        ]
+        return (
+            abandoned,
+            next_up,
+            pending.preempted,
+            ended,
+            isinstance(outcome, asyncio.CancelledError),
+        )
+
+    abandoned, next_up, preempted, ended, restopped = run(scenario())
+    assert (abandoned, next_up, preempted) == (None, vera_line, 1), (
+        "abandoned, and the player's line is next"
+    )
+    assert ended == ["greeting", "stopped"], "neither consult outlives its abandonment or its stop"
+    assert restopped, "the stop is re-raised"
+
+
+def test_a_stop_ends_a_serving_task_that_loses_its_first_cancellation(tmp_path: Path) -> None:
+    """#752 review S1: a stop cancels the seat's `ingest`, `watch` and `consults` tasks. `ingest` can be in a
+    `summarize` model call, whose connect absorbed one cancellation on CPython 3.13 (#703). Cancelled once, such a
+    task would hold the stop for the rest of that call's timeout, possibly past `STOP_BOUND_S`. Here `ingest`
+    absorbs its first cancellation. The stop must still end it within about one re-cancel interval."""
+    from mineworld_cognition.controller.triggers import RECANCEL_AFTER_S
+
+    ended: list[str] = []
+
+    async def deaf_ingest(*_: object) -> None:
+        try:
+            await asyncio.sleep(60)  # in a summarize call
+        except asyncio.CancelledError:
+            pass  # absorbed, as the HTTP stack did
+        try:
+            await asyncio.sleep(60)  # waiting out that call's timeout
+        finally:
+            ended.append("ingest")
+
+    async def scenario() -> float:
+        link = Link(welcome(resume=1), observation(1))
+        runner = _runner(tmp_path, ScriptedServer(link), FakeClock(), ScriptedAnswers(_nothing))
+        runner._ingest = deaf_ingest  # pyright: ignore[reportPrivateUsage, reportAttributeAccessIssue]
+        task = asyncio.create_task(runner.run())
+        await until(lambda: "join" in link.kinds(), "the join")
+        await _settle()
+        began = time.monotonic()
+        await asyncio.wait_for(_cancel(task), RECANCEL_AFTER_S * 4)
+        return time.monotonic() - began
+
+    took = run(scenario())
+    assert ended == ["ingest"], "the serving task ended with the stop"
+    assert took < 2.0, took
+
+
+def test_a_give_back_keeps_the_secret_only_when_the_world_may_still_hold_the_seat(
+    tmp_path: Path,
+) -> None:
+    # #709 / #715 review R2 (M2): a confirmed leave kills the secret and a seat that had already ended has none to
+    # keep, so both delete it and count nothing; only an unconfirmed one keeps it and is counted.
+    runner = _runner(
+        tmp_path, ScriptedServer(Link()), FakeClock(), ScriptedAnswers(lambda request: REFUSING)
+    )
+    secret = tmp_path / "store" / "alice.resume"
+    secret.parent.mkdir(parents=True, exist_ok=True)
+    cases: tuple[tuple[LeaveOutcome, bool, int], ...] = (
+        ("already_ended", False, 0),
+        ("confirmed", False, 0),
+        ("unconfirmed", True, 1),
+    )
+    for left, kept, counted in cases:
+        secret.write_text("0" * 32, encoding="ascii")
+        runner._give_back(left)  # pyright: ignore[reportPrivateUsage, reportAttributeAccessIssue]
+        assert secret.exists() is kept, left
+        assert runner._counters().unconfirmed_leaves == counted, left  # pyright: ignore[reportPrivateUsage, reportAttributeAccessIssue]

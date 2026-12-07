@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import sys
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -28,7 +29,7 @@ from mineworld_sdk.errors import SessionClosed
 from mineworld_sdk.pacer import Pacer
 from mineworld_sdk.perceived import CursorCell, PerceivedBatch
 from mineworld_sdk.reconnect import SeatLost as SdkSeatLost
-from mineworld_sdk.resuming import ResumingSeat, Seen
+from mineworld_sdk.resuming import LeaveOutcome, ResumingSeat, Seen
 from mineworld_sdk.session import Outcome as SdkOutcome
 from mineworld_sdk.session import RefusedRequest
 from mineworld_sdk.wire.contract import ActionRequest
@@ -71,6 +72,9 @@ class Handle:
     on_inbox: Callable[[], None] | None = None
     """Called, synchronously, after this handle's inbox gained at least one fact (S27-d's inbox hook). The
     `Player` binds it to the handle string; it must not raise."""
+    on_unconfirmed_leave: Callable[[], None] | None = None
+    """Called, synchronously, when a `leave` the world did not confirm (#709): the `Player` counts it. It must not
+    raise."""
     lexicon: Lexicon = field(default_factory=Lexicon)
     """The currency, item names and reference values this seat's observations disclosed (pr-s31g §5.2)."""
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
@@ -86,6 +90,8 @@ class Handle:
     _rendered_seen: Seen | None = None
     _next_view: int = 1
     _observed: asyncio.Event = field(default_factory=asyncio.Event)
+    _progress: asyncio.Event = field(default_factory=asyncio.Event)
+    """Set, and replaced, whenever a `perceived` batch arrives (`_progressed`)."""
     _tasks: list[asyncio.Task[None]] = field(default_factory=list[asyncio.Task[None]])
     streamed: bool = True
     """Whether the seat has the reliable `perceived` stream. A world without a save serves none from the
@@ -118,22 +124,38 @@ class Handle:
 
     async def first_observation(self, patience: float) -> None:
         """Waits for the seat's first observation (the stream's first frame, `PROTOCOL.md` §5), or for
-        the seat to end (`lost`)."""
-        async with asyncio.timeout(patience):
-            while True:
-                signal = self.signal()
-                if self.newest is not None or self.lost is not None:
-                    return
-                await signal.wait()
+        the seat to end (`lost`).
+
+        Gives up (`TimeoutError`) only after `patience` seconds in which nothing arrived: every `perceived`
+        batch of the backfill, which comes before the first observation (§5.8), is progress and restarts
+        the wait — so a long history is waited for while it streams, however long it is
+        (pr-ca13-streamed-backfill §7)."""
+        while True:
+            signal, progress = self.signal(), self._progress
+            if self.newest is not None or self.lost is not None:
+                return
+            observed = asyncio.ensure_future(signal.wait())
+            progressed = asyncio.ensure_future(progress.wait())
+            try:
+                done, _ = await asyncio.wait(
+                    (observed, progressed), timeout=patience, return_when=asyncio.FIRST_COMPLETED
+                )
+            finally:
+                observed.cancel()
+                progressed.cancel()
+            if not done:
+                raise TimeoutError
 
     def signal(self) -> asyncio.Event:
         """Set when a newer observation arrives or the seat ends. Take it *before* looking at `newest`,
         then wait on it: nothing that happens in between is missed."""
         return self._observed
 
-    async def stop(self, *, give_back: bool) -> None:
-        """Ends the handle: stops the pacer and the tasks; with `give_back`, sends `leave` and deletes
-        the state file."""
+    async def stop(self, *, give_back: bool) -> LeaveOutcome | None:
+        """Ends the handle: stops the pacer and the tasks; with `give_back`, sends `leave` and returns whether the
+        server confirmed it. A confirmed (or already ended) seat's state file is deleted; an unconfirmed one keeps
+        it — the seat may still be held for it, and its `resume` re-takes it at the next `join` (#709). Without
+        `give_back`, `None`."""
         if self.pacer is not None:
             await self.pacer.stop()
         current = asyncio.current_task()
@@ -141,11 +163,27 @@ class Handle:
             if task is not current and not task.done():
                 task.cancel()
         await asyncio.gather(*(t for t in self._tasks if t is not current), return_exceptions=True)
-        if give_back:
-            with contextlib.suppress(Exception):
-                await self.seat.leave()
-            if self.states is not None:
-                self.states.delete(self.key)
+        if not give_back:
+            return None
+        left: LeaveOutcome = "unconfirmed"
+        try:
+            left = await self.seat.leave()
+        except Exception:
+            left = "unconfirmed"
+        if left == "unconfirmed":
+            # Never silent, on every path that gives a seat back (the `leave` tool, the idle release, a join that
+            # saw no observation, `Player.close`): one line on standard error, and the Player's count.
+            print(
+                f"mineworld-agent: the world did not confirm leaving seat {self.key}; its state is kept, so "
+                "joining it again re-takes the held seat",
+                file=sys.stderr,
+                flush=True,
+            )
+            if self.on_unconfirmed_leave is not None:
+                self.on_unconfirmed_leave()
+        elif self.states is not None:
+            self.states.delete(self.key)
+        return left
 
     def touch(self) -> None:
         self.last_call = self.wall()
@@ -251,6 +289,7 @@ class Handle:
     async def _drain(self) -> None:
         try:
             async for batch in self.seat.perceived():
+                self._progressed()
                 if self.fresh and not self._head_known:
                     self._held.append(batch)
                 else:
@@ -334,6 +373,11 @@ class Handle:
     def _bump(self) -> None:
         observed, self._observed = self._observed, asyncio.Event()
         observed.set()
+
+    def _progressed(self) -> None:
+        """A `perceived` batch arrived: what `first_observation` counts as progress."""
+        progress, self._progress = self._progress, asyncio.Event()
+        progress.set()
 
     # ── The state file ────────────────────────────────────────────────────────────────────────────
 

@@ -30,7 +30,13 @@ governor = { workspace = true }
 # The world thread's CPU time per tick, for CP-B4's bound (DEP-59), named only in src/runtime/world.rs.
 cpu-time = { workspace = true }
 
+[features]
+# Observation points for this crate's own tests (src/test_hooks.rs); enabled only by the dev-dependency below.
+test-hooks = []
+
 [dev-dependencies]
+# This crate with its test hooks, for its integration tests (server/tests/backfill.rs, F-5).
+mineworld-server = { path = ".", features = ["test-hooks"] }
 # The acceptance tests connect real WebSocket clients over a real TCP socket, so they need a
 # client implementation: `tokio-tungstenite` is the client half of the stack DEP-3 chose, and
 # `tungstenite` is already what axum's WebSocket support is built on.

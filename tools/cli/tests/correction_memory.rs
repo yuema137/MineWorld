@@ -39,6 +39,10 @@
 //! grammar-constrain, with the gate's sampling lines pinned by
 //! `cognition/lm-controller/tests/fixtures/ollama/qwen3.5-9b-q4km-gate.Modelfile`, §11.24; the earlier 4B pin is
 //! `qwen3.5-4b-q4km-gate.Modelfile`, §11.14 and §11.15);
+//! `MINEWORLD_CORRECTION_GATE_PRESET=openai` with `MINEWORLD_CORRECTION_GATE_MODEL=gpt-5.6-luna` runs the gate
+//! against the hosted model through the `openai` provider preset (its key from `OPENAI_API_KEY` in the
+//! environment; operator ruling 2026-12-06: the gate must pass on both models, §11.28). A preset brings its own
+//! endpoint, so setting `MINEWORLD_CORRECTION_GATE_BASE_URL` beside it is refused;
 //! `MINEWORLD_CORRECTION_GATE_DRY=1` runs the same harness, gate
 //! configuration and evidence with the scripted model instead (no warm-up, no model call).
 
@@ -492,8 +496,13 @@ fn alice_requests(run: &Run) -> Vec<String> {
 /// The whole scenario, through the real server, the real cognition process and the real clients.
 async fn corrected(mode: &Mode) -> Run {
     let (mut run, hosting, people) = position(mode).await;
-    if let Mode::Live { base_url, model } = mode {
-        run.warmed = warm_up(base_url, model).await;
+    if let Mode::Live {
+        base_url,
+        model,
+        preset,
+    } = mode
+    {
+        run.warmed = warm_up(base_url, model, preset.as_deref()).await;
     }
     before_the_restart(mode, &mut run, hosting, people).await;
     let before = store_rows(&run.store, "alice");
@@ -582,7 +591,7 @@ async fn she_answers_with_the_corrected_place_after_a_restart() {
 /// mode and the gate's configuration. It writes every artefact to `MINEWORLD_CORRECTION_GATE_OUT` and asserts
 /// only the harness's own integrity: the rubric is scored from that evidence (§6 Judges).
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "operator-run: the bounded live gate against the local model (pr-playable-dialogue-memory.md §6)"]
+#[ignore = "operator-run: the bounded live gate, local model or hosted preset (pr-playable-dialogue-memory.md §6, §11.28)"]
 async fn the_bounded_live_gate() {
     let out = PathBuf::from(
         std::env::var("MINEWORLD_CORRECTION_GATE_OUT")
@@ -591,12 +600,12 @@ async fn the_bounded_live_gate() {
     let mode = if std::env::var("MINEWORLD_CORRECTION_GATE_DRY").is_ok_and(|dry| dry == "1") {
         Mode::scripted(true)
     } else {
-        Mode::Live {
-            base_url: std::env::var("MINEWORLD_CORRECTION_GATE_BASE_URL")
-                .unwrap_or_else(|_| "http://127.0.0.1:11434/v1".to_owned()),
-            model: std::env::var("MINEWORLD_CORRECTION_GATE_MODEL")
-                .unwrap_or_else(|_| "qwen3.5:9b-q4_K_M-mwgate".to_owned()),
-        }
+        Mode::live(
+            std::env::var("MINEWORLD_CORRECTION_GATE_PRESET").ok(),
+            std::env::var("MINEWORLD_CORRECTION_GATE_BASE_URL").ok(),
+            std::env::var("MINEWORLD_CORRECTION_GATE_MODEL").ok(),
+        )
+        .unwrap_or_else(|refusal| panic!("{refusal}"))
     };
     let started = Instant::now();
     let run = corrected(&mode).await;
@@ -649,4 +658,40 @@ async fn the_bounded_live_gate() {
         !run.schema_dropped,
         "GATE FAILED: a cognition process dropped the output schema and ran unconstrained"
     );
+}
+
+/// The gate's binding from its environment (run in CI, unlike the gate): the local pin by default, a hosted preset
+/// with its own endpoint, and a preset beside a base URL refused rather than the URL silently ignored.
+#[test]
+fn the_live_gate_binding_refuses_a_preset_beside_a_base_url() {
+    let owned = |text: &str| Some(text.to_owned());
+    let Ok(Mode::Live {
+        base_url,
+        model,
+        preset,
+    }) = Mode::live(None, None, None)
+    else {
+        panic!("the default binding is the local pin");
+    };
+    assert_eq!(
+        (base_url.as_str(), model.as_str(), preset),
+        (
+            "http://127.0.0.1:11434/v1",
+            "qwen3.5:9b-q4_K_M-mwgate",
+            None
+        )
+    );
+    let Ok(Mode::Live { preset, model, .. }) =
+        Mode::live(owned("openai"), None, owned("gpt-5.6-luna"))
+    else {
+        panic!("a preset alone is accepted");
+    };
+    assert_eq!(
+        (preset.as_deref(), model.as_str()),
+        (Some("openai"), "gpt-5.6-luna")
+    );
+    let refused = Mode::live(owned("openai"), owned("http://127.0.0.1:11434/v1"), None)
+        .err()
+        .expect("a preset beside a base URL is refused");
+    assert!(refused.contains("MINEWORLD_CORRECTION_GATE_PRESET") && refused.contains("BASE_URL"));
 }

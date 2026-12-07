@@ -85,8 +85,8 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: native-${{ runner.os }}-core-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
-          restore-keys: native-${{ runner.os }}-core-
+          key: native-${{ runner.os }}-core@${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: native-${{ runner.os }}-core@
       - name: Build the guide test executable
         run: cargo test --no-run --locked -p mineworld-cli --test guide --message-format=json > "$RUNNER_TEMP/build.json"
       - name: Gather the harness

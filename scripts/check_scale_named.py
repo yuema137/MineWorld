@@ -36,8 +36,14 @@ def named_by_layers() -> list[str]:
             for command in commands if "pytest" in command for argument in command if "::" in argument]
 
 
-def collected() -> list[str]:
-    command = ["uv", "run", "--locked", "pytest", MEMBER, "-m", "scale", "--collect-only", "-qq", "-p", "no:cacheprovider"]
+def named_by_probe() -> list[str]:
+    """The node ids the `memory-scale-probe` Python area's command names (step-28 §15.1.6)."""
+    return [key(argument) for area, command in ci_layer.PYTHON_AREA_COMMANDS if area == ci_layer.PROBE_AREA
+            for argument in command if argument.endswith(".py")]
+
+
+def collected(marker: str = "scale") -> list[str]:
+    command = ["uv", "run", "--locked", "pytest", MEMBER, "-m", marker, "--collect-only", "-qq", "-p", "no:cacheprovider"]
     result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if result.returncode not in (0, 5):  # 5: nothing collected, which the comparison below judges
         print(result.stdout + result.stderr, file=sys.stderr)
@@ -56,11 +62,20 @@ def main() -> int:
         print(f"check_scale_named: a {PREFIX}* layer names {test}, which is not a collected `scale` test")
     for test in twice:
         print(f"check_scale_named: {test} is named by more than one {PREFIX}* layer")
+    # The per-PR probe: every `scale_probe` test's file is the one the probe area's command runs, and that command
+    # collects it with its own `-m scale_probe` (the last `-m` wins over the member's `addopts`).
+    probes = collected("scale_probe")
+    probe_files = sorted({test.partition("::")[0] for test in probes})
+    named_files = sorted({name.partition("::")[0] for name in named_by_probe()})
+    if not probes or probe_files != named_files:
+        print(f"check_scale_named: `scale_probe` tests in {probe_files}, the probe area runs {named_files}")
+        return 1
     if unnamed or stale or twice or not found:
         if not found:
             print("check_scale_named: no `scale` test was collected")
         return 1
-    print(f"check_scale_named: {len(found)} `scale` test(s), each run by one {PREFIX}* layer")
+    print(f"check_scale_named: {len(found)} `scale` test(s), each run by one {PREFIX}* layer; "
+          f"{len(probes)} `scale_probe` test(s), run by the {ci_layer.PROBE_AREA} area")
     return 0
 
 

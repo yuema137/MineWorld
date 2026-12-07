@@ -347,12 +347,89 @@ static func _part_bounds(set: Node3D, part: String) -> AABB:
 	return xf * mi.get_aabb()
 
 
+## The street's benches are drawn from the world's own bench definition (PR S34-f C6, coordinator decision
+## 2026-11-30): the bench's solid box and the sit points along it, as disclosed in
+## `worlds/social-cafe/places/street.yaml` (Market Town shares the file), street millimetres:
+## [min x, min y, max x, max y, height], the facing of the bench's three sit points and their `at`s
+## (`sit-points`, 600 mm apart, 260 mm in front of the box; S34-c). The drawn bench is the station's furnishing
+## piece (`StationPieces.bench_row`: slatted seat, back, iron standards) built to the solid's length and depth,
+## its back on the side its sit points face away from, its seat at BENCH_SEAT_M. The collider is the solid.
+## Its standards and armrests (coordinator decisions D-s4-2, 2026-11-30) stand where the sitters' hands and feet
+## do not go: of the piece's own end positions and the points halfway between neighbouring sitters, a standard (the
+## iron leg) only where every sitter's feet zone leaves room for it, an armrest on it only where every sitter's hands
+## zone does, and a back post on it where the hands' zone behind the back does (decision 4, 2026-12-01) -- the zones the recorded seated loop is measured to hold on every body at this
+## seat height (`sit_zones.json`, `cast.py sit-gates --zones --write`; [method _layout]); where no standard is clear,
+## the two end standards and no armrest (D-s4-2 (b)). No position is typed.
+const BENCHES := [
+	[[-19400, -150, -17500, 550, 840], 180000, [[-19050, -410], [-18450, -410], [-17850, -410]]],
+	[[-7400, -10350, -5500, -9650, 840], 0, [[-7050, -9390], [-6450, -9390], [-5850, -9390]]],
+]
+## 0.45 m: within VISUAL_SLICE sec.3.4 (0.42-0.47 m) and the 2010 ADA Standards sec.903.5 (bench seat
+## 17-19 in, 430-485 mm above the finish floor), as `sit_points/lakeside.yaml` cites.
+const BENCH_SEAT_M := 0.45
+## Where the street place's (0, 0) stands in the scene; `source.gd`'s FRAME_ORIGIN is this one.
+const FRAME_ORIGIN := Vector3(3.45, 0.0, -4.90)
+
+
 static func _seating_and_bins(g: Node3D) -> void:
-	var warm := Color(1.02, 0.96, 0.88)
-	Props.place(g, "painted_wooden_bench", Vector3(-15.0, WALK, -5.10), 0.0, warm)
-	Build.box_blocker(g, Vector3(-15.0, WALK + 0.42, -5.10), Vector3(1.9, 0.84, 0.7))
-	Props.place(g, "painted_wooden_bench", Vector3(-3.0, WALK, 5.10), PI, warm)
-	Build.box_blocker(g, Vector3(-3.0, WALK + 0.42, 5.10), Vector3(1.9, 0.84, 0.7))
+	for b: Array in BENCHES:
+		var box: Array = b[0]
+		var lo := MineWorldSpace.to_3d({"x": box[0], "y": box[1]})
+		var hi := MineWorldSpace.to_3d({"x": box[2], "y": box[3]})
+		var c := FRAME_ORIGIN + (lo + hi) * 0.5
+		var size := Vector3(absf(hi.x - lo.x), float(box[4]) / 1000.0, absf(hi.z - lo.z))
+		# the piece faces -Z at yaw 0 (its back on +Z), as `furnishings.yaml`'s `bench.station` (front_md 0)
+		var yaw := deg_to_rad(-float(b[1]) / 1000.0)
+		var along_x := absf(sin(yaw)) < 0.7
+		var length := size.x if along_x else size.z
+		var depth := size.z if along_x else size.x
+		var basis := Basis(Vector3.UP, yaw)
+		var lay := _layout(b)
+		var n := StationPieces.bench_row(g, length, depth, BENCH_SEAT_M, StationPieces.style_of("timber"),
+			lay["standards"], lay["arms"], lay["setback"], lay["fronts"], lay["posts"], lay["seat_front"])
+		n.transform = Transform3D(basis, Vector3(c.x, WALK, c.z))
+		Build.box_blocker(g, Vector3(c.x, WALK + size.y * 0.5, c.z), size)
+
+
+## One street bench's standards and armrests ([constant BENCHES] row `b`), x along the piece from its middle:
+## {standards, arms, clear, fallback}, by the rule every bench row with disclosed sitters follows
+## (`StationPieces.bench_layout`, the sitters' measured zones at BENCH_SEAT_M, `StationPieces.bench_zones`).
+static func _layout(b: Array) -> Dictionary:
+	var box: Array = b[0]
+	var lo := MineWorldSpace.to_3d({"x": box[0], "y": box[1]})
+	var hi := MineWorldSpace.to_3d({"x": box[2], "y": box[3]})
+	var c := FRAME_ORIGIN + (lo + hi) * 0.5
+	var yaw := deg_to_rad(-float(b[1]) / 1000.0)
+	var along_x := absf(sin(yaw)) < 0.7
+	var length := absf(hi.x - lo.x) if along_x else absf(hi.z - lo.z)
+	var basis := Basis(Vector3.UP, yaw)
+	var along: Array = []
+	for p: Array in b[2]:
+		var at := FRAME_ORIGIN + MineWorldSpace.to_3d({"x": p[0], "y": p[1]})
+		along.append((at - c).dot(basis.x))
+	along.sort()
+	return StationPieces.bench_layout(length, along, StationPieces.bench_zones(BENCH_SEAT_M))
+
+
+## The least room any street bench's zone-placed standards and armrests leave the sitters' zones (metres; [method
+## _layout]): the export's SCALE row, which refuses unmeasured zones. A bench on its end standards (D-s4-2 (b)) adds
+## nothing here; it is printed, and item 4 judges it.
+static func bench_clearance() -> float:
+	var least := INF
+	for b: Array in BENCHES:
+		var lay := _layout(b)
+		if lay["fallback"]:
+			print("streetscape: a street bench stands on its end standards %s with no armrest: no standard position is clear of the sitters' measured feet zone (D-s4-2 (b))" % [lay["standards"]])
+		# D-s6-1: the back behind the played clips' trunk, each leg clear of the played legs
+		print("streetscape: a street bench's back set back %.4f m, its standards' legs end %s m forward of the seat's middle, legless %s (D-s6-1); back posts on %s (decision 4, 2026-12-01); seat front %s m forward of its middle (decision (b))" % [
+			float(lay["setback"]), lay["fronts"], lay["legless"], lay["posts"], lay["seat_front"]])
+		if (lay["posts"] as Array).is_empty():
+			# the back would stand on nothing: refused like a legless standard
+			least = minf(least, -1.0)
+		if not (lay["legless"] as Array).is_empty():
+			least = minf(least, -1.0)
+		least = minf(least, float(lay["clear"]))
+	return least
 
 
 ## The fingerpost from `01` and `02`, and the street-name plate from `05`.

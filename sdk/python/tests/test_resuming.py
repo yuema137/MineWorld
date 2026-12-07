@@ -9,6 +9,7 @@ export, is `test_real_resume.py`'s (real binary). Every test checks that no task
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import re
 from collections.abc import Callable, Coroutine
@@ -249,6 +250,44 @@ def test_row_2_detach_closes_without_leave_and_never_rejoins() -> None:
     run(scenario)
 
 
+def test_leave_says_whether_the_server_confirmed_it() -> None:
+    # #709: a give-back the server answered is `confirmed`; one whose socket ended with no `closing` is
+    # `unconfirmed` (the server may hold the seat, and its resume can re-take it); a seat already ended has
+    # nothing to give back.
+    async def scenario() -> None:
+        answered = Link(welcome(resume=1))
+        seat = await opened(ScriptedServer(answered), FakeClock(), cursor=CursorCell())
+        assert await seat.leave() == "confirmed"
+        assert await seat.leave() == "already_ended"
+
+        silent = Link(welcome(resume=2))
+        silent.answers_leave = False
+        seat = await opened(ScriptedServer(silent), FakeClock(), cursor=CursorCell())
+        assert await seat.leave() == "unconfirmed"
+        assert silent.kinds() == ["join", "leave"]
+
+        detached = Link(welcome(resume=3))
+        seat = await opened(ScriptedServer(detached), FakeClock(), cursor=CursorCell())
+        await seat.detach()
+        assert await seat.leave() == "already_ended"
+
+    run(scenario)
+
+
+def test_a_leave_between_connections_is_unconfirmed() -> None:
+    # #709: no socket to say it on while a rejoin waits; the server holds the seat until its hold runs out.
+    async def scenario() -> None:
+        one = Link(welcome(resume=1))
+        gate = Gate(Link(welcome(resume=2)))
+        seat = await opened(ScriptedServer(one, gate), FakeClock(), cursor=CursorCell())
+        one.drop()
+        await until(lambda: seat.connection == 1 and one.closed, "the loss")
+        await settle()
+        assert await seat.leave() == "unconfirmed"
+
+    run(scenario)
+
+
 @pytest.mark.parametrize("how", ["leave", "detach"])
 def test_leaving_while_a_rejoin_is_in_flight_stops_it_cleanly(how: str) -> None:
     # C4 review: leave and detach race a rejoin waiting on its connect; neither leaks a task, and the
@@ -364,6 +403,47 @@ def test_row_8_cursor_unavailable_is_final_and_no_other_cursor_is_tried() -> Non
             await seat.leave()
             pytest.fail(f"P3b-3: cursor_unavailable was answered by a rejoin ({seen.connection})")
         assert server.attempts == 2, "P3b-3: a refused cursor is never followed by another join"
+
+    run(scenario)
+
+
+def test_a_history_that_keeps_failing_ends_the_seat_after_one_lagged_retry() -> None:
+    # F-2c (pr-ca13-streamed-backfill §3.5): the server's history fails part-way through the backfill. The
+    # connection ends `lagged` after frames whose `through` is a cursor; the seat retries at once, with its
+    # resume and that cursor; the server, its latch set and the failed fact failing again, refuses
+    # `cursor_unavailable` before any welcome. The seat is lost with that reason after exactly one retry —
+    # no loop of full reads.
+    failed = json.dumps(
+        {
+            "t": "refused",
+            "code": "lagged",
+            "detail": "the history could not be read: the save could not be read: a damaged block",
+        }
+    )
+    unavailable = json.dumps(
+        {
+            "t": "refused",
+            "code": "cursor_unavailable",
+            "detail": "the history could not be read at 13: the save could not be read: a damaged block",
+        }
+    )
+
+    async def scenario() -> None:
+        one = Link(welcome(resume=1), perceived("12", "7", "12"))
+        server = ScriptedServer(one, Link(unavailable), Link(welcome(resume=3)))
+        clock = FakeClock()
+        cell = CursorCell()
+        seat = await opened(server, clock, cursor=cell)
+        cell.commit(await anext(seat.perceived()))
+        one.say(failed, golden_text("closing-lagged"))
+        with pytest.raises(SeatLost) as lost:
+            await asyncio.wait_for(seat.changed(), 1)
+        assert lost.value.reason == "cursor_unavailable", lost.value
+        assert server.attempts == 2, "one retry, then the refusal is final"
+        retry = server.links[1].join()
+        assert retry["resume"] == secret(1) and retry["perceived"] == {"since": "12"}
+        assert all(delay == 0 for delay in clock.sleeps), f"the retry was immediate: {clock.sleeps}"
+        no_secret(lost.value, seat)
 
     run(scenario)
 

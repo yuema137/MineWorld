@@ -1,0 +1,9 @@
+pair class	pairs	mean ΔW per pair	CI95	mean Δco-presence h per pair	CI95
+moved-moved/S-changed	3	8.6	[5.2, 12]	-1.62	[-3.26, 0.0154]
+moved-moved/all	3	8.6	[5.2, 12]	-1.62	[-3.26, 0.0154]
+moved-unmoved/S-changed	23	-4.29	[-4.93, -3.59]	-14	[-14.5, -13.5]
+moved-unmoved/S-same	1	-1.47	[-4.2, 1.2]	-3.39	[-4.54, -2.23]
+moved-unmoved/all	24	-4.17	[-4.74, -3.56]	-13.5	[-14, -13]
+unmoved-unmoved/S-same	28	1.86	[1.33, 2.41]	0.0562	[-0.367, 0.458]
+unmoved-unmoved/all	28	1.86	[1.33, 2.41]	0.0562	[-0.367, 0.458]
+mt-shift-late − mt-base	pairs alice|bob,alice|visitor,bob|visitor	seeds 30	mean ΔW per pair 4.6	[1.29, 7.74]

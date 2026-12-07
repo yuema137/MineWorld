@@ -82,7 +82,22 @@ for _area, _command in ci_layer.PYTHON_AREA_COMMANDS:
         if isinstance(_argument, str) and _argument.startswith("scripts/") and _argument.endswith(".py"):
             PYTHON_AREA_SCRIPTS.setdefault(_argument, set()).add(_area)
 # The areas whose tests start the real `mineworld` binary (real_server / real_binary markers).
-BINARY_AREAS = tuple(area for area in PYTHON_AREAS if area not in ci_layer.PYTHON_NO_BINARY)
+# The memory scale probe (step-28 §15.1.6) is a pseudo-area that the paths below select, never a content root:
+# other worlds, entities and presentation do not reach it.
+PROBE_AREA = ci_layer.PROBE_AREA
+PROBE_PATHS = (
+    "cognition/lm-controller/src/mineworld_cognition/memory/",
+    "cognition/lm-controller/src/mineworld_cognition/forgetting/",
+    "cognition/lm-controller/src/mineworld_cognition/compress/",
+    "cognition/lm-controller/tests/scale_harness.py",
+    "cognition/lm-controller/tests/scale_checks.py",
+    "cognition/lm-controller/tests/scale_relations.py",
+    "cognition/lm-controller/tests/test_memory_scale_probe.py",
+    "worlds/social-cafe/",
+)
+BINARY_AREAS = tuple(
+    area for area in PYTHON_AREAS if area not in ci_layer.PYTHON_NO_BINARY and area != PROBE_AREA
+)
 PYTHON_ROOT_FILES = frozenset({"pyproject.toml", "uv.lock", ".python-version"})
 # The area whose tests scan the whole repository's Python manifests (`test_mcp_confined.py`, INV-S27-9).
 CONFINEMENT_AREA = "clients/agent"
@@ -122,6 +137,32 @@ PLATFORM_LINE = re.compile(
     r"|std::os::(?:unix|windows)|consts::OS\b|MAIN_SEPARATOR"
     r"|sys\.platform|os\.name\s*==|platform\.system\(\)|OS\.get_name\(|OS\.has_feature\("
 )
+
+# A Python file that names the platform anywhere, not only on a changed line (#712 review): an edit inside an
+# existing `if sys.platform == "win32":` body, or to a module that imports a Windows-only or POSIX-only module,
+# changes behaviour on one OS. The file's area then also runs on Windows and macOS (impact-python-windows/-macos),
+# the file's own area only (#713 review R1). The file is read at the base and at the head, so removing a platform
+# branch counts too. One entry per family; the self-test holds a sample for each (ci_impact_selftest
+# PLATFORM_SAMPLES, exactly these keys), and the PR that adds an entry counts its reach over the tracked Python
+# files. An OS difference with no marker (timer resolution, path case, file locking, signal delivery) is invisible
+# here: full runs and a scratch branch cover it (ARC-154).
+PYTHON_PLATFORM_MARKERS: dict[str, str] = {
+    "platform names": r"sys\.platform|\bos\.name\b|platform\.system\(\)",
+    "Windows-only modules": r"\bctypes\b|\bmsvcrt\b|\bwinreg\b|\b_winapi\b",
+    "POSIX-only modules": r"\bfcntl\b|\btermios\b|\bimport pwd\b|\bpwd\.|\bimport grp\b|\bgrp\.|\bimport resource\b"
+                          r"|\bresource\.(?:setrlimit|getrlimit|getrusage)",
+    "Windows process creation": r"CREATE_NEW_PROCESS_GROUP|CREATE_NO_WINDOW|DETACHED_PROCESS|STARTUPINFO|STARTF_",
+    "one-OS signals and console events": r"CTRL_BREAK_EVENT|CTRL_C_EVENT|\bSIGBREAK\b"
+                                         r"|signal\.SIG(?:KILL|HUP|USR1|USR2|CHLD|ALRM|PIPE|QUIT|STOP|CONT|WINCH|TSTP)\b",
+    "POSIX sessions and process groups": r"start_new_session|preexec_fn|\bos\.setsid\b|\bos\.killpg\b|\bos\.getpgid\b",
+    "event loops and their OS hooks": r"SelectorEventLoop|ProactorEventLoop|EventLoopPolicy|\badd_signal_handler\b"
+                                      r"|\badd_reader\b|\bAF_UNIX\b",
+    # Not `shutil.which`, `os.pathsep` or `os.linesep` (#713 review nit): 9, 4 and 0 area files on 2026-12-06, used
+    # for ordinary lookups far more than for OS branches; their differences are left to full runs (ARC-154).
+    "paths and file modes": r"\bPurePosixPath\b|\bPureWindowsPath\b|\bos\.symlink\b|\bos\.chmod\b",
+}
+PYTHON_PLATFORM_MARKER = re.compile("|".join(f"(?:{pattern})" for pattern in PYTHON_PLATFORM_MARKERS.values()))
+NATIVE_RUNS = "macOS and Windows run the Rust selection, and the Python areas that hold a platform-marked file"
 
 # The repository-scan suite: joins every non-empty Rust selection.
 SCAN_PACKAGE_DIR = "tests/acceptance"
@@ -217,6 +258,7 @@ class Selection:
     farfield: bool = False  # a Godot target an impact run gives its own job (ci_godot.IMPACT_OWN_JOB)
     removability: bool = False
     platforms: bool = False
+    native_python: set[str] = field(default_factory=set)  # areas holding a platform-marked changed file (#713)
     reasons: list[str] = field(default_factory=list)
 
     def add_test(self, target: str, package: str) -> None:
@@ -269,6 +311,15 @@ def git_readers(prefix: str, root: Path = ROOT) -> list[str]:
     return [line for line in result.stdout.splitlines() if line]
 
 
+GUIDE_TEST_TARGET = "guide"
+"""The test target that checks the guide's links into the specifications (`tools/cli/tests/guide.rs`)."""
+
+
+def is_guide_linked_spec(path: str) -> bool:
+    """A specification under docs/ that is code only because a guide page links into it (`data_prefix`)."""
+    return path.startswith("docs/") and not path.startswith(("docs/guide/", "docs/reference/"))
+
+
 def data_prefix(path: str) -> str:
     """The directory a reader names: the first two segments of a deeper path, else the path itself. A
     specification under docs/ that is code (ci_changes.is_docs) is so because a guide page links into it:
@@ -277,6 +328,11 @@ def data_prefix(path: str) -> str:
         return "docs/guide"
     parts = path.split("/")
     return "/".join(parts[:2]) if len(parts) > 2 else path
+
+
+def python_tests_home(path: str) -> str | None:
+    """`<area>/tests` when `path` is under a Python area's own tests directory, else None (#660)."""
+    return next((f"{area}/tests" for area in PYTHON_AREAS if path.startswith(f"{area}/tests/")), None)
 
 
 def target_of(package: Package, inner: str) -> str | None:
@@ -373,8 +429,18 @@ def select_readers(selection: Selection, workspace: Workspace, path: str, reader
     launcher) selects that whole package. Under a content root, the readers are every Rust file that names
     the root itself, since its readers also list directories (red-team B-2)."""
     root = content_root(path)
-    prefixes = [f"{WORD}{root}"] if root else [data_prefix(path)]
+    home = None if root else python_tests_home(path)
+    prefixes = [f"{WORD}{root}"] if root else [home or data_prefix(path)]
     prefix = " or ".join(prefixes)
+    # A Python area's own test file (#660): its area runs it (flag_data). A Rust test that runs a script from that
+    # directory may import it (correction_mcp_player.py imports test_play_mcp), so test targets are matched by the
+    # directory; a package's source only by the file's full path, never by a mention of the area (a doc comment in
+    # tools/cli/src/reference/pages.rs selected the whole binary, and farfield with it). A directory below the area's
+    # tests (a fixtures directory a source lists) counts as the full path of every file in it.
+    named = None
+    if home:
+        parts = path[len(home) + 1:].split("/")
+        named = {r for i in range(1, len(parts) + 1) for r in readers(f"{home}/{'/'.join(parts[:i])}")}
     tests: list[tuple[str, str]] = []
     sources: set[str] = set()
     for reader in sorted({reader for query in prefixes for reader in readers(query)}):
@@ -387,8 +453,14 @@ def select_readers(selection: Selection, workspace: Workspace, path: str, reader
             tests.append((target, package.name))
         elif inner.startswith("tests/"):
             tests += [(name, package.name) for name in module_users(package, inner, readers)]
-        else:
+        elif named is None or reader in named:
             sources.add(package.name)
+    if is_guide_linked_spec(path):
+        # A specification a guide page links into is read by the guide's own test alone, which checks the links
+        # (ci_changes.guide_link_targets, F-25d-2). Other Rust files that name docs/guide (the far-field checks,
+        # for example) do not read the specification: #684, a docs-only change, ran the Godot tests through them.
+        tests = [(target, name) for target, name in tests if target == GUIDE_TEST_TARGET]
+        sources = set()
     for target, package_name in tests:
         selection.add_test(target, package_name)
     selection.packages |= sources
@@ -474,6 +546,10 @@ def flag_data(selection: Selection, path: str) -> bool:
         selection.python.add(CONFINEMENT_AREA)
         selection.reasons.append(f"{path}: {CONFINEMENT_AREA}'s confinement test reads every pyproject.toml")
         claimed = True
+    if path.startswith(PROBE_PATHS):
+        selection.python.add(PROBE_AREA)
+        selection.reasons.append(f"{path}: the memory scale probe ({PROBE_AREA})")
+        claimed = True
     root = content_root(path)
     if root is not None:
         selection.godot = True
@@ -504,7 +580,10 @@ def is_platform_path(path: str) -> bool:
 
 
 def select(paths: list[str], workspace: Workspace, readers: Readers, changed_lines: list[str],
-           is_docs: Callable[[str], bool]) -> Selection:
+           is_docs: Callable[[str], bool], versions: Callable[[str], list[str]]) -> Selection:
+    """The impact selection of a change set. `versions` gives a changed file's texts at the base and the head
+    (those that exist): a Python file that names the platform anywhere in either makes the change platform-specific
+    and runs its own area natively."""
     selection = Selection()
     rust = False
     for path in paths:
@@ -524,9 +603,21 @@ def select(paths: list[str], workspace: Workspace, readers: Readers, changed_lin
         elif fast_covered(path):
             selection.reasons.append(f"{path}: covered by fast")
             continue
+        marker = None
+        if path.endswith(".py"):
+            marker = next((m for text in versions(path) if (m := PYTHON_PLATFORM_MARKER.search(text))), None)
         if is_platform_path(path):
             selection.platforms = True
-            selection.reasons.append(f"{path}: platform-specific: macOS and Windows run the selection")
+            selection.reasons.append(f"{path}: platform-specific: {NATIVE_RUNS}")
+        elif marker is not None:
+            selection.platforms = True
+            selection.reasons.append(f"{path}: names the platform (`{marker.group(0)}`, anywhere in the file at "
+                                     f"the base or the head): {NATIVE_RUNS}")
+        if path.endswith(".py") and (marker is not None or is_platform_path(path)):
+            owners = {area for area in PYTHON_AREAS if path.startswith(area + "/")} | PYTHON_AREA_SCRIPTS.get(path, set())
+            selection.native_python |= owners
+            if owners:
+                selection.reasons.append(f"{path}: natively on Windows and macOS: {', '.join(sorted(owners))}")
         if path.endswith("/Cargo.toml"):
             selection.removability = True
         package = workspace.owner(path)
@@ -543,7 +634,7 @@ def select(paths: list[str], workspace: Workspace, readers: Readers, changed_lin
             selection.full.append(f"{path}: no rule names it and no Rust file reads it")
     if any(PLATFORM_LINE.search(line) for line in changed_lines):
         selection.platforms = True
-        selection.reasons.append("a changed line branches on the platform: macOS and Windows run the selection")
+        selection.reasons.append(f"a changed line branches on the platform: {NATIVE_RUNS}")
     if any(name in line for line in changed_lines for name in REMOVABILITY_NAMES):
         selection.removability = True
         selection.reasons.append("a changed line names the LM controller or the 3D client: removability runs")
@@ -570,6 +661,36 @@ def workspace_of(root: Path = ROOT) -> Workspace:
         return Workspace.from_metadata(json.loads(result.stdout))
     except (KeyError, ValueError) as error:
         raise Unknown(f"cargo metadata unreadable: {error}") from error
+
+
+def git_text(revision: str, path: str, root: Path = ROOT) -> str | None:
+    """`path`'s text at `revision`: None when the revision has no such file (an addition or a deletion); any other
+    git failure raises Unknown, so the run fails closed to full rather than missing a platform marker (#713 R2)."""
+    result = subprocess.run(["git", "show", f"{revision}:{path}"], cwd=root, capture_output=True, text=True,
+                            encoding="utf-8", errors="replace")
+    if result.returncode == 0:
+        return result.stdout
+    # git says "exists on disk, but not in <sha>" for a commit it does not have (a shallow fetch) as well as for a
+    # file the commit lacks: only a commit that exists makes the answer "no such file".
+    known = subprocess.run(["git", "cat-file", "-e", f"{revision}^{{commit}}"], cwd=root, capture_output=True)
+    if known.returncode == 0 and ("does not exist" in result.stderr or "exists on disk, but not in" in result.stderr):
+        return None
+    raise Unknown(f"`git show {revision}:{path}` failed: {result.stderr.strip()}")
+
+
+def file_versions(base: str, head: str, root: Path = ROOT) -> Callable[[str], list[str]]:
+    """A changed file's texts at the merge base of `base` and `head` (where the three-dot diff starts) and at the
+    head, those that exist. The merge base is found once; failing to find it raises Unknown (full)."""
+    result = subprocess.run(["git", "merge-base", base, head], cwd=root, capture_output=True, text=True)
+    if result.returncode != 0 or not result.stdout.strip():
+        raise Unknown(f"`git merge-base {base} {head}` failed: {result.stderr.strip()}")
+    merge_base = result.stdout.strip()
+
+    def versions(path: str) -> list[str]:
+        texts = [git_text(merge_base, path, root), git_text(head, path, root)]
+        return [text for text in texts if text is not None]
+
+    return versions
 
 
 def changed_lines(base: str, head: str) -> list[str]:
@@ -607,7 +728,8 @@ def main(arguments: list[str]) -> int:
         base, head = arguments[1], arguments[3]
         paths = ci_changes.git_diff(base, head, False)
         workspace = workspace_of()
-        selection = select(paths, workspace, git_readers, changed_lines(base, head), ci_changes.is_docs)
+        selection = select(paths, workspace, git_readers, changed_lines(base, head), ci_changes.is_docs,
+                           file_versions(base, head))
         print("\n".join(f"[impact] {reason}" for reason in selection.reasons + selection.full))
         print(json.dumps({"full": selection.full, "shards": selection.shards(workspace),
                           "python": sorted(selection.python), "godot": selection.godot,

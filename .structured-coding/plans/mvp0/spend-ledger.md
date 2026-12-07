@@ -29,7 +29,24 @@ design's ledger (linked per row).
 | Date | Lane / PR | Provider · model | Calls | Cost (USD) | Running total (USD) | Detail |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-29 | S33-h #601 (Lakeside 2D sprites, round 1) | OpenAI Images · `gpt-image-2.5-flare` | 20 (+22 refused, $0) | 1.54 | 1.54 | `pr-s33h-2d-parity.md` §15 on `mvp0/pr-s33h`; sidecars `presentation/mineworld-default/2D/candidates/lakeside/` |
-| 2026-11-29 | OpenAI LM trial (luna NPCs), metered | OpenAI · `gpt-5.6-luna` | 1 160 (as of 2026-11-29 late PT) | 0.52 | 2.06 | `~/mineworld-worktrees/trial-luna/trial/spend.py` (live meter; re-read it and update this row) |
+| 2026-11-29 | OpenAI LM trial (luna NPCs), metered | OpenAI · `gpt-5.6-luna` | 1 166 (meter re-read 2026-12-06: US$0.5250) | 0.53 | 2.07 | `~/mineworld-worktrees/trial-luna/trial/spend.py` (live meter; re-read it and update this row) |
+| 2026-12-06 | MVP-0A trial, check 10 on luna (docs/trial-a-final) | OpenAI · `gpt-5.6-luna` | 51 (92 718 in, 4 204 out tokens) | 0.02 (0.0236) | 2.09 | `trial-a-social-sim.md` check 10; metered by a copy of `trial-luna/trial/spend.py` with a US$2.00 hard stop |
+| 2026-12-06 | #565 dialogue gate on luna (operator ruling 2026-12-06: acceptance on both models; task allowance US$3) | OpenAI · `gpt-5.6-luna` | 7 (warm-up 1 + 5 answered + 1 preempted in flight) | 0.0031 (upper bound) | 2.0917 | `pr-playable-dialogue-memory.md` §11.28; cassettes in `dialogue-memory-evidence/live-gate-20261206-luna/` |
+| 2026-12-06 | #565 follow-up: attribution-rule check on luna (turn-7 replay ×4, allowance US$0.01) | OpenAI · `gpt-5.6-luna` | 4 | 0.0019 | 2.0936 | `pr-playable-dialogue-memory.md` §11.29; answers in `dialogue-memory-evidence/attribution-probe-20261206/` |
+| 2026-12-06 | #565 follow-up: attribution probes A (wording 2) and B (fact + quote schema), turn-7 replay (allowance US$0.05) | OpenAI · `gpt-5.6-luna` | 12 (A 4, B 8 incl. 4 re-asks) | 0.0068 | 2.1004 | `pr-playable-dialogue-memory.md` §11.30; answers in `dialogue-memory-evidence/attribution-probe-ab-20261206/` |
+| 2026-12-06 | Experiments 1, B1-DIFF-LM (research/experiments-1) | OpenAI · `gpt-5.6-luna` | 190 (345 605 in, 19 904 out tokens) | 0.0930 | 2.1934 | `research-use/experiments-1-findings.md` §3.10; lane meter `evidence/experiments-1/lm/spend.py`, US$1.00 stop per session, lane cap US$5 |
 
-**Running total: US$2.06 of US$100.00** (last updated 2026-11-29 by the S33-h lane; moved into the repository
-unchanged by the coordinator, 2026-11-29).
+**Running total: US$2.1934 of US$100.00** (last updated 2026-12-06 by the experiments-1 lane, #743,
+reconciling with #718). The running totals of the last four rows continue from the exact sum before them, US$2.0886 (1.54 + 0.5250 +
+0.0236), not from the rounded 2.09.
+
+**Luna running total (test LM `gpt-5.6-luna`): US$0.6534 of the pre-approved US$20.00** — the 2026-11-29 trial
+US$0.5250, the 2026-12-06 MVP-0A check 10 US$0.0236, the #565 gate on luna US$0.0031, the attribution-rule check
+US$0.0019 (7 756 input + 307 output tokens, measured), the A/B probes US$0.0068 (A: 7 860 + 402; B: 16 583 +
+1 192 tokens, measured) and the experiments-1 sessions US$0.0930 (345 605 input + 19 904 output tokens, measured). It is part of the US$100.00 total above, not in addition to it.
+
+Cost of the #565 gate row, from the cassettes' recorded usage at the prices the trial recorded
+(`https://developers.openai.com/api/docs/pricing`, read 2026-11-29: US$0.20 per 1M input tokens, US$1.20 per 1M
+output tokens): 5 answered calls 8 403 input + 453 output tokens; warm-up 550 + 25; the preempted call's usage is
+not reported, so it is bounded at 2 000 input + 256 output (the request size and the output cap). Total ≤ 10 953
+input + 734 output tokens = US$0.0022 + US$0.0009 = **US$0.0031**.

@@ -4,6 +4,7 @@
 # reason 2026-11-28: re-recorded by PR PDN (ARC-363): Lakeside names its ten places, so genesis gains ten place-named facts; every day's count is exactly 10 higher, with a 'facts place-named 10' line; captured from this test's own output on the merge with main 805498ce. No bodies or doorway change.
 # reason 2026-11-29: re-recorded by #613 at main 6191246e (PDN merged). PDN's capture above predates its own later commits (8e1298ac, one Locale for names; 11f57fc2, place-named system-internal), which change fact bytes but no count: every line is the same but the history fingerprint (6d86db8fbc5de28f -> c20e387b12279317). Taken from CI's own Linux output of this test (milestone run 46355920823, head 8dc2c877). No bodies or doorway change.
 # reason 2026-12-05: re-recorded by AD-b (action-duration D-AD-2, consumption v3): a meal is a meal Process that states meal-ended at its end; every day's count rises by exactly that day's meal ends (400 in 30 days, a 'facts meal-ended 400' line) and the history fingerprint moves; every other line is the same; captured from this test's own output on 2c32ba15 (main 963f0ae5). No bodies or doorway change.
+# reason 2026-12-06: re-recorded by S33-h #601 (ARC-363): Lakeside's ten places gain zh_Hans name forms, carried by the genesis place-named facts; only the history fingerprint line moves (5b0088ce1a6f8888 -> 40824c96d905aea6), the fact count and every day, facts, consult, request and activity line are unchanged; captured from this test's own output on 1e5b327a (merge with main 31d71760). No bodies or doorway change.
 [mineworld] run Lakeside (lakeside): seats alba, bruno, celia, dario, elin, finn, greta, hugo, ines, nils; seed 7; to day 30; pace 900s; in memory
 day 1  revision -  facts 2617
 day 2  revision -  facts 5087
@@ -80,4 +81,4 @@ facts      walk-ended 9906
 facts      walk-started 9906
 activity   days 1-30  alba move 2502 talk 983  bruno move 2627 talk 904  celia move 2953 talk 937  dario move 2252 talk 936  elin move 2564 talk 901  finn move 2314 talk 977  greta move 3063 talk 896  hugo move 2964 talk 637  ines move 2620 talk 871  nils move 2244 talk 854
 faults     0
-history    72996 facts, fingerprint 5b0088ce1a6f8888 (FNV-1a 64, for reading; not evidence)
+history    72996 facts, fingerprint 40824c96d905aea6 (FNV-1a 64, for reading; not evidence)

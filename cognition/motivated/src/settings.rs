@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 use mineworld_attributes_model::{QualifiedId, ValueSlug};
 use mineworld_contracts::Tag;
 use mineworld_rule_controller::commute::Commute;
+use mineworld_rule_controller::governance::GovernancePolicy;
 use mineworld_rule_controller::price::Pricing;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -77,6 +78,13 @@ pub struct Base {
     #[serde(rename = "stay-seated")]
     #[schemars(range(min = 0, max = 1_000))]
     pub stay_seated: u32,
+    /// Vote on an open ballot by my stance, in a world with `governance` (`ARC-380`): the yes or no is the
+    /// stance's; this weight makes a seat vote promptly.
+    // Left out of the canonical encoding at its default, so a decision list that does not set it digests as
+    // before (`ARC-380`).
+    #[serde(skip_serializing_if = "is_default_vote")]
+    #[schemars(range(min = 0, max = 1_000))]
+    pub vote: u32,
 }
 
 /// The tags that make a place a role (§5.4): the first role whose tags intersect a place's tags names it.
@@ -130,7 +138,9 @@ pub struct Curves {
     pub sated: Curve,
     /// My tiredness (0 … 1 000), to how much sleep appeals.
     pub tired: Curve,
-    /// The inverse: my tiredness, to how readily I take up small talk and wandering.
+    /// The inverse of `tired`: defined and overridable, carried by no choice since the operator's ruling of
+    /// 2026-12-06 (#686), when small talk's `wakeful` became `1 000 − pressure`, as `tired` gave way to
+    /// `pressure` for sleep (SD-Nc3-2).
     pub wakeful: Curve,
     /// The minute of the day (0 … 1 439), to the tiredness at which sleep appeals then: the two-process
     /// model's upper threshold `H(t)` (`pr-s35-nc3` SD-Nc3-1).
@@ -219,6 +229,8 @@ pub struct Settings {
     pub homeward: u16,
     /// How this seat prices what it sells and chooses what it buys: `rule`'s block, shared (`ARC-117`).
     pub pricing: Pricing,
+    /// How the seat votes: `rule`'s block, a stance per provision (`ARC-380`).
+    pub governance: GovernancePolicy,
 }
 
 /// The default of [`Base::eat`] (#600, F-Nc3-1; the operator's ruling of 2026-12-05: at least 300).
@@ -257,9 +269,11 @@ impl Settings {
             base: Base {
                 agenda: 900,
                 stay: 300,
-                greet: 300,
-                approach: 350,
-                invite: 120,
+                // The operator's ruling of 2026-12-06 on F-DLb-5 (#686, "三件事都按照你的建议"): above `stay`'s
+                // 300, so a social choice can out-score idling away from home, and `invite` beside `greet`.
+                greet: 600,
+                approach: 650,
+                invite: 600,
                 join: 100,
                 leave: 150,
                 door: 250,
@@ -276,6 +290,8 @@ impl Settings {
                 sit: 1_000,
                 seek_seat: 400,
                 stay_seated: 1_000,
+                // `pr-gov-a-provisions.md` §3.4, fixed before any run: a seat votes promptly.
+                vote: DEFAULT_VOTE,
             },
             roles: Roles {
                 home: tags(&["residential"]),
@@ -307,6 +323,7 @@ impl Settings {
             commute: Commute::default(),
             attributes: Vec::new(),
             pricing: Pricing::DEFAULT,
+            governance: GovernancePolicy::default(),
         }
     }
 }
@@ -320,4 +337,13 @@ fn tags(names: &[&str]) -> Vec<Tag> {
 
 fn curve(points: &[(i64, u32)]) -> Curve {
     Curve::new(points.to_vec()).expect("an authored curve is a valid curve")
+}
+
+/// The default `vote` weight (`pr-gov-a-provisions.md` §3.4): a seat votes promptly.
+pub const DEFAULT_VOTE: u32 = 1_000;
+
+/// Whether `vote` is [`DEFAULT_VOTE`]: left out of the canonical encoding, so a decision list that does not
+/// set it digests as before `ARC-380`.
+fn is_default_vote(vote: &u32) -> bool {
+    *vote == DEFAULT_VOTE
 }
