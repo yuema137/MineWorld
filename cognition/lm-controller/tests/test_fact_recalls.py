@@ -441,6 +441,9 @@ def test_a_mention_only_code_is_reasked_once_with_its_reason_and_the_second_answ
     reask = model.requests[1].messages[-1].text
     assert reask.startswith("That answer was not usable: unsupported_fact: recall 2")
     assert "does not state 9106, csk" in reask
+    assert "give one recall for each fact, each quoting the line that states it" in reask, (
+        "an unsupported recall's reason asks for one recall per fact (the 2026-12-07 probe)"
+    )
     assert isinstance(record.proposal, Say) and record.proposal.recalls == ("[#340]", "[#284]")
 
 

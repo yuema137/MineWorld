@@ -310,6 +310,13 @@ class Unattributed(CognitionModel):
 
 FACT_SHOWN_CHARS = 120
 """The most characters of a fact a re-ask's reason repeats."""
+SPLIT_FACTS = (
+    "A fact joined from different lines is several facts: give one recall for each fact, each quoting the line"
+    " that states it."
+)
+"""Added to a re-ask's reason when a recall is unsupported (B2 §4: the reason names the failure). Probed on luna's
+turn 7 of 2026-12-07, whose first answer joined the place and the code in one recall: 0/4 re-asked answers split
+without it, 4/4 with it (`dialogue-memory-evidence/reask-probe-20261207/`)."""
 
 
 @dataclass(frozen=True)
@@ -396,7 +403,10 @@ def _attributed(
     if not failures:
         return kept
     unsafe = bool(loose) or any(item.unsafe for item in checked)
-    failure = ContentFailure(reason=failures[0][0], detail="; ".join(text for _, text in failures))
+    detail = "; ".join(text for _, text in failures)
+    if any(reason == "unsupported_fact" for reason, _ in failures):
+        detail = f"{detail}. {SPLIT_FACTS}"
+    failure = ContentFailure(reason=failures[0][0], detail=detail)
     return Unattributed(failure=failure, checked=kept, unsafe=unsafe)
 
 

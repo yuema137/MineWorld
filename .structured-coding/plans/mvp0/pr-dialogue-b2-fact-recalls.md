@@ -401,3 +401,27 @@ otherwise.
   the line; words without "code"); turn 3's re-ask hit the 20 s deadline (`fell_back`); turn 4 a semantic
   rejection. **Stopped and reported to the coordinator**, as the contract requires when one model passes and the
   other fails.
+- **Operator rulings, 2026-12-07** (relayed by the coordinator; "qwen我们不要费劲调了，如果是模型本身的限制我们也没办法的"):
+  luna gates the acceptance; Qwen is run and reported, and a Qwen-only shortfall from the model's own limits is
+  recorded, not blocking. No prompt iteration for Qwen. A reply deadline per backend (hosted 20 s, local 40 s) is
+  infrastructure, implemented; the cap stays 10. One content re-ask per consult stays as frozen (no extra
+  attribution re-ask). A harness artefact in the scripted stub is fixed.
+- **Resumed execution** (main merged twice, normal merges; head `4811dc209` before the gates):
+  - [x] *Reply deadline per backend:* `[backends.<name>] consult_deadline_s` (1–120), between a seat's override and
+    `[controller]`, read from the backend the seat's `social` tier uses (`controller_for`). The gate writes 20 s for
+    a preset, 40 s for a local base URL (`HOSTED_REPLY_S`, `LOCAL_REPLY_S`). Test
+    `test_controller_config.py::test_the_social_backend_sets_the_reply_deadline…`; mutants (backend ignored;
+    backend beating the seat) 2/2 KILLED (`mutations-6.log`).
+  - [x] *The 100-day fallback was a stub artefact:* re-validating the 191 refused first answers of the failing run
+    offline (`_evidence/b2-impl/why_unsupported.py`) gave 159 `ambiguous` quotes (the stub quoted the words of a line
+    that other lines said to Alice also hold: "Hello again.", nested "I remember you…") and 32 `value_missing` (an
+    echo of stop words only, "again."). `remembers` now quotes the whole line with its time and speaker when another
+    non-own line holds its words, and echoes the whole line when the shortened echo names nothing. Result: 47 of
+    1 200 consults fell back (3.9 % ≤ 5 %), 2 first answers refused for attribution; test PASS
+    (`heavy-6/fallback.log`). Milestone D's recording is unchanged by it (replay PASS on the committed cassette).
+  - [x] *A race B2 exposed:* in dry case (ii) the LM seat hands back after the invalid act, and the seat can still be
+    held when a person takes Alice again; `hold_when_free` waits for it (bounded). Dry cases 3/3 PASS after it.
+  - [x] Local, on this head: clippy `-D warnings`, ruff, strict pyright clean; Milestone D IC-8, correction
+    scripted, `b2_dry_case_*` 3/3, g16 ×4, `the_evidence_reads…` PASS; harness mutants 4/4 KILLED
+    (`mutations-4.log`, `mutations-4b.log`); `speech_both_ways` with #748's version of the test: 5/5 PASS
+    (its `quote`/`outcome`/`resolved` assertions hold with `fact` added).
