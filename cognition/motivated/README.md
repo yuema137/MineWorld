@@ -15,9 +15,10 @@ scores going to sleep high at night, a hungry one scores eating and buying food 
 slower to start small talk. A sleeper decides nothing until it is time to leave for work. The curves are
 parameters (`hungry`, `sated`, `tired`, `wakeful`; [`docs/MODULE_SPEC.md`](../../docs/MODULE_SPEC.md) §5.1).
 
-Status: the rhythm acceptance AC-DLb-4 is a recorded FAIL. With the default weights it speaks rarely, and
-only in the evening. The design and the diagnosis are in
-[`pr-dl-b-motivated.md`](../../.structured-coding/plans/mvp0/pr-dl-b-motivated.md) §15 (F-DLb-5).
+Status: since the operator's ruling of 2026-12-06 (#686), people talk and invite in both towns. Strangers
+score as unfamiliar, and how well you know someone is kept apart from how much you like them. The rhythm
+acceptance AC-DLb-4 was a recorded FAIL and has not been re-measured since the ruling. The details are in
+[`pr-dl-b-motivated.md`](../../.structured-coding/plans/mvp0/pr-dl-b-motivated.md) §15 (F-DLb-5, F-DLb-6).
 
 The calibration data is Table A-3 of the **American Time Use Survey** (U.S. Bureau of Labor Statistics,
 2025 annual averages). The table is in the public domain. Credit: *Source: U.S. Bureau of Labor

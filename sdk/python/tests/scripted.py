@@ -149,12 +149,14 @@ def result(token: str, action_id: str) -> str:
 
 
 class Link:
-    """One scripted socket. A `leave` is answered `closing { left }`, as the server answers it (§2)."""
+    """One scripted socket. A `leave` is answered `closing { left }`, as the server answers it (§2); with
+    `answers_leave` false the socket ends instead, with no `closing` (an unconfirmed give-back, #709)."""
 
     def __init__(self, *frames: str) -> None:
         self.inbound: asyncio.Queue[object] = asyncio.Queue()
         self.sent: list[dict[str, JsonValue]] = []
         self.closed = False
+        self.answers_leave = True
         for frame in frames:
             self.inbound.put_nowait(frame)
 
@@ -164,7 +166,10 @@ class Link:
         frame = json.loads(message)
         self.sent.append(frame)
         if frame["t"] == "leave":
-            self.say(closing("left"))
+            if self.answers_leave:
+                self.say(closing("left"))
+            else:
+                self.drop()
 
     async def recv(self) -> str:
         item = await self.inbound.get()

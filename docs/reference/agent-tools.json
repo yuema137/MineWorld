@@ -9851,12 +9851,17 @@
       "name": "leave",
       "outputSchema": {
         "additionalProperties": false,
-        "description": "The seat was given back; `closing` is always `left`.",
+        "description": "The seat was given back; `closing` is always `left`. `confirmed` says whether the world answered it.",
         "properties": {
           "closing": {
             "const": "left",
             "default": "left",
             "type": "string"
+          },
+          "confirmed": {
+            "default": true,
+            "description": "True when the world confirmed the seat is its own again. False when no confirmation came: the world may\nhold the seat for this client for up to the join's `hold_seconds`, and joining the same seat again re-takes\nit.",
+            "type": "boolean"
           }
         },
         "type": "object"

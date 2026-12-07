@@ -8,7 +8,8 @@ import time
 from pathlib import Path
 from typing import assert_never
 
-from mineworld_sdk.wire.ids import EntityKey
+import pytest
+from mineworld_sdk.wire.ids import EntityKey, WorldInstanceId
 from support import completion, request, run
 
 from mineworld_cognition.backend.model import (
@@ -135,7 +136,8 @@ def test_the_sqlite_ledger_survives_a_restart(tmp_path: Path) -> None:
 
 
 def test_no_budget_code_reads_simulated_time() -> None:
-    # (v), P5-3: budget.py and gateway.py import nothing from the world contract and take no WorldTime.
+    # (v), P5-3: budget.py and gateway.py import nothing from the world contract and take no WorldTime. The
+    # world-day ceilings (MA-3a) read only the integer `world_at` a caller passes, never an Observation itself.
     for name in ("budget.py", "gateway.py"):
         tree = ast.parse((SOURCE / name).read_text(encoding="utf-8"))
         for node in ast.walk(tree):
@@ -450,3 +452,201 @@ def test_a_stop_during_an_in_flight_consult_cancels_it_and_charges_its_started_c
     alice = ledger.window(ALICE, clock.now(), 3600)
     assert (alice.calls, alice.tokens) == (1, 0), "the started call is charged once"
     assert budget.reservations.held(ALICE).calls == 0
+
+
+def test_a_refusal_says_once_per_seat_and_ceiling_which_budget_and_how_to_raise_it(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # Trial A (main 68a312f05): refusals were silent. The first refusal of a seat and ceiling prints one
+    # line; later ones in the same window do not; another seat, and the next window, print again.
+    clock = FakeClock()
+    backend = ScriptedBackend(_answer)
+    gateway = _gateway(backend, MemoryLedger(), clock, BudgetPolicy(calls_per_wall_hour=1))
+
+    async def session() -> list[str]:
+        outcomes = [await gateway.complete(ALICE, request(f"q{i}")) for i in range(4)]
+        outcomes.append(await gateway.complete(BOB, request("b0")))
+        outcomes.append(await gateway.complete(BOB, request("b1")))
+        clock.at += 1800  # the hour has not passed since the first notice: still quiet
+        outcomes.append(await gateway.complete(ALICE, request("half")))
+        clock.at += 1801  # an hour and a second after the first notice: the window rolled
+        outcomes.append(await gateway.complete(ALICE, request("next")))
+        outcomes.append(await gateway.complete(ALICE, request("again")))
+        return [_describe(outcome) for outcome in outcomes]
+
+    described = run(session())
+    assert described.count("refused:calls_per_wall_hour") == 6
+    lines = [line for line in capsys.readouterr().err.splitlines() if "budget reached" in line]
+    assert lines == [
+        "[cognition] alice: budget reached: calls_per_wall_hour 1 of 1 calls used in the rolling hour "
+        "(this call asked 1 more); no model call until the window frees. "
+        "Raise [budgets] calls_per_wall_hour in the cognition configuration.",
+        "[cognition] bob: budget reached: calls_per_wall_hour 1 of 1 calls used in the rolling hour "
+        "(this call asked 1 more); no model call until the window frees. "
+        "Raise [budgets] calls_per_wall_hour in the cognition configuration.",
+        "[cognition] alice: budget reached: calls_per_wall_hour 1 of 1 calls used in the rolling hour "
+        "(this call asked 1 more); no model call until the window frees. "
+        "Raise [budgets] calls_per_wall_hour in the cognition configuration.",
+    ]
+
+
+def test_a_daily_token_refusal_is_said_once_per_day_with_the_spend_and_the_key(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # The ceiling Trial A hit: 30 000 tokens a day. Said once, not again within the 24 h, again after it.
+    clock = FakeClock()
+    backend = ScriptedBackend(
+        lambda call: completion("x", input_tokens=10_000, output_tokens=9_000)
+    )
+    gateway = _gateway(backend, MemoryLedger(), clock)
+
+    async def session() -> list[str]:
+        outcomes = [await gateway.complete(ALICE, request("a", max_output_tokens=1000))]
+        # 19 000 spent; the estimate (1) + 12 000 more would exceed 30 000, twice.
+        outcomes.append(await gateway.complete(ALICE, request("b", max_output_tokens=12_000)))
+        clock.at += 3600 * 23  # still inside the rolling 24 h: quiet
+        outcomes.append(await gateway.complete(ALICE, request("b", max_output_tokens=12_000)))
+        clock.at += 3600 + 1  # past 24 h since the first call and the first notice
+        outcomes.append(await gateway.complete(ALICE, request("a", max_output_tokens=1000)))
+        outcomes.append(await gateway.complete(ALICE, request("b", max_output_tokens=12_000)))
+        return [_describe(outcome) for outcome in outcomes]
+
+    assert run(session()) == [
+        "completed:x",
+        "refused:tokens_per_wall_day",
+        "refused:tokens_per_wall_day",
+        "completed:x",
+        "refused:tokens_per_wall_day",
+    ]
+    said = (
+        "[cognition] alice: budget reached: tokens_per_wall_day 19000 of 30000 tokens used in the "
+        "rolling 24 h (this call asked 12001 more); no model call until the window frees. "
+        "Raise [budgets] tokens_per_wall_day in the cognition configuration."
+    )
+    lines = [line for line in capsys.readouterr().err.splitlines() if "budget reached" in line]
+    assert lines == [said, said]
+
+
+def test_each_ceiling_of_one_seat_keeps_its_own_notice_and_its_own_window(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # "Once per seat and ceiling": a seat's calls notice never silences its tokens notice, or the reverse,
+    # and each is re-armed by its own window (an hour for calls, 24 h for tokens) while both are live.
+    clock = FakeClock()
+    backend = ScriptedBackend(lambda call: completion("x", input_tokens=5, output_tokens=5))
+    gateway = _gateway(backend, MemoryLedger(), clock, BudgetPolicy(calls_per_wall_hour=2))
+
+    def small() -> CompletionRequest:
+        return request("s", max_output_tokens=10)
+
+    def big() -> CompletionRequest:
+        return request("b", max_output_tokens=30_000)  # over the 30 000-token day on its own
+
+    async def session() -> list[str]:
+        asked = [
+            small(),  # t0: call 1
+            big(),  # t0: tokens refused -> the tokens line
+            small(),  # t0: call 2
+            small(),  # t0: calls refused -> the calls line, though the tokens line was just said
+        ]
+        outcomes = [await gateway.complete(ALICE, call) for call in asked]
+        clock.at += 1800
+        outcomes.append(await gateway.complete(ALICE, small()))  # calls refused again: quiet
+        clock.at += 1801  # an hour and a second after t0: the calls window rolled, the day did not
+        outcomes.append(await gateway.complete(ALICE, big()))  # tokens refused: quiet for 24 h
+        for _ in range(
+            3
+        ):  # calls 1 and 2 of the new hour, then calls refused: the calls line again
+            outcomes.append(await gateway.complete(ALICE, small()))
+        return [_describe(outcome) for outcome in outcomes]
+
+    assert run(session()) == [
+        "completed:x",
+        "refused:tokens_per_wall_day",
+        "completed:x",
+        "refused:calls_per_wall_hour",
+        "refused:calls_per_wall_hour",
+        "refused:tokens_per_wall_day",
+        "completed:x",
+        "completed:x",
+        "refused:calls_per_wall_hour",
+    ]
+    said = [
+        line.split(": budget reached: ")[1].split(" ")[0]
+        for line in capsys.readouterr().err.splitlines()
+        if line.startswith("[cognition] alice: budget reached: ")
+    ]
+    assert said == ["tokens_per_wall_day", "calls_per_wall_hour", "calls_per_wall_hour"]
+
+
+def test_a_world_day_refusal_is_said_once_per_seat_ceiling_and_world_day_with_its_key(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # MA-3a with #716: a world-day refusal is a refusal the operator must see, as a wall one is. Its window is the
+    # world day: quiet for the rest of that day however far the wall clock moves, said again in the next world day;
+    # the line names the world day, the world and the `[budgets]` key. `world_time_unknown` is said once per seat.
+    world = WorldInstanceId("1a2b3c4d5e6f70819293a4b5c6d7e8f9")
+    clock = FakeClock()
+    backend = ScriptedBackend(_answer)
+    gateway = _gateway(
+        backend,
+        MemoryLedger(),
+        clock,
+        BudgetPolicy(calls_per_world_day=1, tokens_per_world_day=500),
+    )
+    day3, day4 = 3 * 86_400, 4 * 86_400
+
+    async def at(world_at: int | None, text: str = "q", *, seat: EntityKey = ALICE) -> str:
+        return _describe(
+            await gateway.complete(seat, request(text), world_at=world_at, world_instance=world)
+        )
+
+    async def session() -> list[str]:
+        out = [await at(day3 + 1), await at(day3 + 2), await at(day3 + 3)]
+        clock.at += 2 * 86_400  # two wall days later, still world day 3: quiet
+        out.append(await at(day3 + 4))
+        out += [await at(day4 + 1), await at(day4 + 2)]  # world day 4: said again
+        out += [
+            await at(day3 + 5, seat=BOB),
+            await at(day3 + 6, seat=BOB),
+        ]  # another seat: its own line
+        out += [await at(None), await at(None)]  # no instant: said once
+        out.append(await at(day4 + 3, "t" * 2_000, seat=BOB))  # the tokens ceiling: its own line
+        return out
+
+    assert run(session()) == [
+        "completed:q",
+        "refused:calls_per_world_day",
+        "refused:calls_per_world_day",
+        "refused:calls_per_world_day",
+        "completed:q",
+        "refused:calls_per_world_day",
+        "completed:q",
+        "refused:calls_per_world_day",
+        "refused:world_time_unknown",
+        "refused:world_time_unknown",
+        "refused:tokens_per_world_day",
+    ]
+    lines = [line for line in capsys.readouterr().err.splitlines() if "budget reached" in line]
+
+    def calls_line(seat: str, day: int) -> str:
+        return (
+            f"[cognition] {seat}: budget reached: calls_per_world_day 1 of 1 calls used in world day {day} of "
+            f"world {world} (this call asked 1 more); no model call until the next world day. "
+            "Raise [budgets] calls_per_world_day in the cognition configuration."
+        )
+
+    assert lines[:3] == [calls_line("alice", 3), calls_line("alice", 4), calls_line("bob", 3)]
+    assert lines[3].startswith("[cognition] alice: budget reached: world_time_unknown: ")
+    assert "[budgets] calls_per_world_day and tokens_per_world_day" in lines[3]
+    assert lines[4].startswith(
+        "[cognition] bob: budget reached: tokens_per_world_day 0 of 500 tokens "
+    )
+    assert "Raise [budgets] tokens_per_world_day in the cognition configuration." in lines[4]
+    assert len(lines) == 5
+
+
+def test_the_built_in_budget_defaults_stay_the_paid_safe_ones_of_qp5_4() -> None:
+    # The local example raises its own `[budgets]`; the code default must not follow it (QP5-4).
+    policy = BudgetPolicy()
+    assert (policy.calls_per_wall_hour, policy.tokens_per_wall_day) == (20, 30000)

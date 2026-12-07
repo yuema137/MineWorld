@@ -17,6 +17,7 @@ from mineworld_cognition.backend.canonical import cassette_key
 from mineworld_cognition.backend.model import CompletionRequest
 from mineworld_cognition.backend.providers import PRESETS
 from mineworld_cognition.backend.scripted import ScriptedBackend
+from mineworld_cognition.budget import BudgetPolicy
 from mineworld_cognition.config import (
     BackendConfig,
     CognitionConfig,
@@ -281,3 +282,19 @@ def test_the_hosted_example_is_a_valid_configuration() -> None:
     assert isinstance(config, CognitionConfig)
     assert config.backends["deepseek"].key_env == "DEEPSEEK_API_KEY"
     assert config.backends["local"].key_env == ""
+
+
+def test_the_local_example_runs_the_gate_certified_output_mode_with_local_budgets() -> None:
+    # Trial A (main 68a312f05): copied with only `model` changed, `structured_output = "none"` and the
+    # built-in 30 000 tokens a day gave 0 actions in 14 consults. The example ships what the gate certified,
+    # and budgets of its own that only a free local model may use; the paid-safe defaults stay in the code.
+    config = load(EXAMPLES / "local.toml")
+    assert isinstance(config, CognitionConfig)
+    assert config.backends["local"].structured_output == "json_schema"
+    assert config.budgets.calls_per_wall_hour > BudgetPolicy().calls_per_wall_hour
+    assert config.budgets.tokens_per_wall_day > BudgetPolicy().tokens_per_wall_day
+    hosted = load(EXAMPLES / "hosted.toml.example")
+    assert (hosted.budgets.calls_per_wall_hour, hosted.budgets.tokens_per_wall_day) == (
+        BudgetPolicy().calls_per_wall_hour,
+        BudgetPolicy().tokens_per_wall_day,
+    )
