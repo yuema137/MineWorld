@@ -381,7 +381,8 @@ fn a_broken_child_stops_the_run_by_name_and_the_save_resumes() {
         (
             "dies",
             &["--mode", "die-at", "--at", "40"],
-            "ended while `submit` or `done` for seat alice was awaited: exit status: 3",
+            // The status reads `exit status: 3` on Unix and `exit code: 3` on Windows.
+            "ended while `submit` or `done` for seat alice was awaited: exit",
         ),
         (
             "garbage",

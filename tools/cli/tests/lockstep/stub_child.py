@@ -42,15 +42,22 @@ def main() -> int:
     arguments, rest = parser.parse_known_args()
     mode = arguments.mode
     nth = int(rest[0]) if rest else arguments.at
-    out = sys.stdout
+    # Bytes both ways, UTF-8 and LF exactly, as the frames are: a text stream would use the platform's encoding and
+    # line endings (cp1252 and CRLF on Windows).
+    out = sys.stdout.buffer
+    stdin = sys.stdin.buffer
     log = open(arguments.log, "a", encoding="utf-8") if arguments.log else None  # noqa: SIM115
 
     def send(frame: dict[str, object]) -> None:
-        out.write(json.dumps(frame, separators=(",", ":")) + "\n")
+        out.write(
+            (
+                json.dumps(frame, separators=(",", ":"), ensure_ascii=False) + "\n"
+            ).encode("utf-8")
+        )
         out.flush()
 
     def read() -> dict[str, object] | None:
-        line = sys.stdin.readline()
+        line = stdin.readline().decode("utf-8")
         if not line:
             return None
         if log is not None:
@@ -65,9 +72,9 @@ def main() -> int:
         time.sleep(3_600)
         return 5
     if mode == "garbage":
-        out.write("I am thinking about it...\n")
+        out.write(b"I am thinking about it...\n")
         out.flush()
-        sys.stdin.readline()
+        stdin.readline()
         return 0
     seats = [seat["seat"] for seat in hello["seats"]]  # type: ignore[index]
     send(
