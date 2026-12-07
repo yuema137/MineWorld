@@ -270,6 +270,10 @@ max_in_flight       = 2                                 # the default, stated as
 call_timeout_s      = 20                                # the default, stated as run
 ```
 
+这里不用按世界日计的预算（MA-3a，PR #691）：`calls_per_world_day` 和 `tokens_per_world_day` 只有写在 `[budgets]` 下才生效。
+MA-3a 之前的版本写下的 `ledger` 不做迁移：第一次启动时它被改名为 `cognition-state/budget.sqlite.schema1`，由一个新的 ledger
+取代，终端 2 会打印一行 `[cognition] budgets.ledger:` 说明此事。两次 luna 会话要用同一个版本运行，这样上限才能跨越两次会话。
+
 **依次跑每个模型**（`X` 是 `$TQ` 或 `$TL`）。在 checkout 根目录开两个终端，最后再用第三个终端查看。终端 1 运行无界面的世界，
 Alice 用语言模型，其他人用规则：
 

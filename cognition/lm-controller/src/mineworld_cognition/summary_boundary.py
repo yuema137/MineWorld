@@ -9,7 +9,7 @@ Only the assisted seat's gateway is wrapped here. A compression path's `Cassette
 
 from __future__ import annotations
 
-from mineworld_sdk.wire.ids import EntityKey
+from mineworld_sdk.wire.ids import EntityKey, WorldInstanceId
 
 from mineworld_cognition.backend.model import CompletionRequest
 from mineworld_cognition.gateway import GateOutcome, ModelGateway
@@ -21,10 +21,22 @@ class SummaryBoundaryGateway(ModelGateway):
     """A `ModelGateway` whose cassette miss is `SummaryUnavailable`, chained to the original miss."""
 
     async def complete(
-        self, seat: EntityKey, request: CompletionRequest, *, timeout_s: float | None = None
+        self,
+        seat: EntityKey,
+        request: CompletionRequest,
+        *,
+        timeout_s: float | None = None,
+        world_at: int | None = None,
+        world_instance: WorldInstanceId | None = None,
     ) -> GateOutcome:
         try:
-            return await super().complete(seat, request, timeout_s=timeout_s)
+            return await super().complete(
+                seat,
+                request,
+                timeout_s=timeout_s,
+                world_at=world_at,
+                world_instance=world_instance,
+            )
         except CassetteMiss as miss:
             raise SummaryUnavailable(
                 "the recording holds no answer for this summary request"

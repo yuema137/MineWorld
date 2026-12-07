@@ -303,6 +303,12 @@ max_in_flight       = 2                                 # the default, stated as
 call_timeout_s      = 20                                # the default, stated as run
 ```
 
+Budgets per world day (MA-3a, PR #691) are not used here: `calls_per_world_day` and `tokens_per_world_day` are off
+unless set under `[budgets]`. A `ledger` written by a build before MA-3a is not migrated. On the first start it is
+renamed to `cognition-state/budget.sqlite.schema1` and a fresh ledger replaces it, and terminal 2 prints one
+`[cognition] budgets.ledger:` line that says so. Run both luna sessions on the same build, so that the ceilings
+span both.
+
 **Each model, in turn** (`X` is `$TQ` or `$TL`). Use two terminals from the checkout root, then a third for the
 inspection. In terminal 1, run the world headless, with Alice on the language model and everyone else on rules:
 
