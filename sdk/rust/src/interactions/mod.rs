@@ -4,8 +4,9 @@
 //! ```text
 //! decl        what a pack declares its section may say: roles, actions, facts, effects, audiences
 //! selector    `*` or a class, one per role; specificity, overlap, matching
+//! condition   the opaque id a conditional parameter entry is written under (`while:`, ARC-380)
 //! section     the authored section and its decoding (refusals at their line and column); parameters!
-//! resolve     levels, then specificity, then forbid; ambiguity refused at load; one sorted value
+//! resolve     levels, then specificity, then condition, then forbid; ambiguity refused at load
 //! lookup      the configured fact, the per-Place component, and permits / parameters / consequence
 //! biography   the selection the biography projection asks
 //! ```
@@ -13,6 +14,7 @@
 //! The SDK supplies the shape; the pack supplies the meaning. Nothing here names a pack.
 
 pub mod biography;
+mod condition;
 mod decl;
 mod lookup;
 mod resolve;
@@ -32,10 +34,12 @@ use mineworld_kernel::{Emission, SystemIdentity};
 use serde::{Deserialize, Deserializer};
 
 pub use biography::{Configured, ConsequenceTable, Known, consequences, selected};
+pub use condition::{CONDITION_MAX_BYTES, Condition};
 pub use decl::{ActionDecl, Audience, Effect, FactDecl, Position, Role, SectionDecl};
 pub use lookup::{
-    Consequence, Interactions, Ruling, SectionConfigured, consequence, declare, install,
-    parameters, parameters_unplaced, permits, reduce, ruling,
+    Consequence, Interactions, Ruling, SectionConfigured, conditions, consequence, declare,
+    install, parameters, parameters_unplaced, parameters_unplaced_while, parameters_while, permits,
+    reduce, ruling,
 };
 pub use resolve::{Chosen, Resolution, Resolved, resolve};
 pub use schema::Declarations;
@@ -91,6 +95,13 @@ pub trait InteractionSection:
     /// a listed field whose roles exclude `place`, is refused at its line and column. A field no place
     /// may scope is looked up with [`parameters_unplaced`].
     const FIELD_ROLES: &'static [(&'static str, &'static [Role])] = &[];
+
+    /// Whether the pack answers conditions (`ARC-380`): a parameter entry of its section may then carry
+    /// `while: <condition>`, an opaque [`Condition`] id that applies the entry only while the condition
+    /// holds. Which facts make a condition hold is the pack's to say; it passes the set that holds to
+    /// [`parameters_while`]. Off by default: a `while` in the section of a pack that does not answer
+    /// conditions is refused at its line and column. Rules, consequences and regions never carry one.
+    const CONDITIONS: bool = false;
 
     /// Its compiled reference lists (`ARC-63` item 4): always `default`, today's behaviour.
     fn reference_lists() -> Vec<(&'static str, Section<Self>)> {

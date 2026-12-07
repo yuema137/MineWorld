@@ -135,6 +135,11 @@
             "minimum": 1,
             "type": "integer"
           },
+          "while": {
+            "description": "A condition this pack answers: the entry applies only while it holds. Between entries of equal specificity, a held conditional entry wins over an unconditional one; an entry naming more roles still wins.",
+            "pattern": "^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$",
+            "type": "string"
+          },
           "window_days": {
             "default": 7,
             "description": "Days a lateness counts towards the level of the next one.",

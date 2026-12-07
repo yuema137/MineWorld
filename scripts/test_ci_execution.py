@@ -274,6 +274,53 @@ class ExecutionTests(unittest.TestCase):
             ("docs, nothing ran", {**windows, "MODE": "docs", "CODE": "false", "PLATFORMS": "skipped"}, 0),
         ])
 
+    def test_main_writes_the_removability_and_import_caches_and_pull_requests_only_restore_them(self):
+        """#698: 8 pull requests' removability Cargo caches held 9.3 GB of the 10 GB budget while main held none, and
+        concurrent pull-request jobs raced to save the Godot import. A pull request restores those caches and never
+        saves them; main writes them: the nightly's `cache-warm` builds the removability copies (checking nothing)
+        under the removability layers' own keys, and its clients job saves the import. Read as text, without YAML."""
+        actions = ci_layer.ROOT / ".github" / "actions"
+        layer = (actions / "layer" / "action.yml").read_text(encoding="utf-8")
+        self.assertIn("uses: actions/cache/restore@", layer)
+        self.assertNotIn("uses: actions/cache@", layer, "a combined cache step would save on a pull request")
+        save = layer[layer.index("- name: Save the Cargo caches") :]
+        self.assertIn("(github.event_name != 'pull_request' || !startsWith(inputs.cache || inputs.layer, "
+                      "'removability'))", save)
+        self.assertIn("key: cargo-${{ inputs.cache || inputs.layer }}@", layer)
+        self.assertLess(layer.index("- name: Prune target/ before the cache is saved"), layer.index(
+            "- name: Save the Cargo caches"), "the entry is pruned before it is saved")
+        godot = (actions / "godot" / "action.yml").read_text(encoding="utf-8")
+        import_save = godot[godot.index("- name: Save the client projects' import cache") :]
+        self.assertIn("github.event_name != 'pull_request' &&", import_save[: import_save.index("uses:")])
+        nightly = (ci_layer.ROOT / ".github" / "workflows" / "nightly.yml").read_text(encoding="utf-8")
+        warm = nightly[nightly.index("\n  cache-warm:\n") :]
+        warm = warm[: warm.index("\n\n")]
+        self.assertIn("github.ref == 'refs/heads/main'", warm)
+        self.assertIn("target: [3d, lm]", warm)
+        self.assertIn("layer: removability-${{ matrix.target }}-warm", warm)
+        self.assertIn("cache: removability-${{ matrix.target }}", warm)
+        # The report needs cache-warm only to note it (ci_nightly.py NOTED_JOBS): never a verdict job (#722 review).
+        import ci_nightly
+        self.assertNotIn("cache-warm", {job for job, _ in ci_nightly.JOBS}, "warming is not a verdict job")
+        self.assertIn("cache-warm", ci_nightly.NOTED_JOBS)
+        for target in ("3d", "lm"):
+            self.assertEqual(ci_layer.LAYERS[f"removability-{target}-warm"],
+                             [[*ci_layer.LAYERS[f"removability-{target}"][0], "--build-only"]])
+        # An empty PATH: if the refusal ever regressed, the run would fail at its first git or cargo call instead of
+        # building a workspace copy here.
+        # The warm commands are the checks' own (#722 review): clippy with its `-- -D warnings` byte for byte (its
+        # arguments are part of its fingerprint), the builds, and the workspace's tests built, not run.
+        import ci_removability
+        self.assertEqual(ci_removability.build_only(ci_removability.COMMANDS_3D),
+                         [ci_removability.COMMANDS_3D[1], [*ci_removability.WORKSPACE_TEST, "--no-run"]])
+        self.assertIn(["cargo", "clippy", "--workspace", "--all-targets", "--", "-D", "warnings"],
+                      ci_removability.build_only(ci_removability.COMMANDS_3D))
+        self.assertEqual(ci_removability.build_only(ci_removability.COMMANDS),
+                         [["cargo", "build", "-p", "mineworld-cli"], [*ci_removability.WORKSPACE_TEST, "--no-run"]])
+        refused = subprocess.run([sys.executable, "scripts/ci_removability.py", "--build-only", "--shard", "1/6"],
+                                 cwd=ci_layer.ROOT, capture_output=True, text=True, env={"PATH": ""})
+        self.assertEqual(refused.returncode, 2, "a build-only run takes no shard")
+
     def test_a_platform_specific_python_change_is_judged_on_each_os_by_its_own_gate(self):
         """#712 review: impact-python ran on ubuntu only, so a Windows-only Python change never ran on Windows.
         A platform-specific change with a selected area runs impact-python-windows and impact-python-macos, and
