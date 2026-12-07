@@ -16,7 +16,7 @@ from pathlib import Path
 import ci_shard
 import re
 
-from ci_impact import (BINARY_AREAS, FARFIELD_CLIENT_PREFIXES, MAX_SHARDS, PYTHON_AREAS, PYTHON_PLATFORM_MARKER,
+from ci_impact import (BINARY_AREAS, FARFIELD_CLIENT_PREFIXES, MAX_SHARDS, PROBE_AREA, PYTHON_AREAS, PYTHON_PLATFORM_MARKER,
                        PYTHON_PLATFORM_MARKERS, WORD, Selection, Unknown, Workspace, file_versions, git_readers,
                        git_text, select)
 
@@ -146,6 +146,23 @@ def cases() -> list[tuple[str, list[str], list[str], dict]]:
     (subset), godot, removability, platforms, shards (exact count)."""
     binary = set(BINARY_AREAS)
     return [
+        # The memory scale probe (step-28 §15.1.6): its paths select it; other content roots and the rest of
+        # cognition do not.
+        ("probe: a memory module selects the cognition area and the probe",
+         ["cognition/lm-controller/src/mineworld_cognition/memory/retrieve.py"], [],
+         {"full": False, "python": {"cognition/lm-controller", PROBE_AREA}}),
+        ("probe: the scale harness selects the cognition area and the probe",
+         ["cognition/lm-controller/tests/scale_harness.py"], [],
+         {"full": False, "python": {"cognition/lm-controller", PROBE_AREA}}),
+        ("probe: a controller module selects the cognition area only",
+         ["cognition/lm-controller/src/mineworld_cognition/controller/seat.py"], [],
+         {"full": False, "python": {"cognition/lm-controller"}}),
+        ("probe: the café world selects the binary areas and the probe",
+         ["worlds/social-cafe/world.yaml"], [],
+         {"full": False, "python": binary | {PROBE_AREA}}),
+        ("probe: another world selects the binary areas, not the probe",
+         ["worlds/market-town/world.yaml"], [],
+         {"full": False, "python": binary}),
         ("single crate: a leaf System Pack reaches the binary, so Godot and Python run (M-1)",
          ["systems/weather/src/lib.rs"], [],
          {"full": False, "packages": {"mw-weather", "mw-installed", "mw-cli", "mw-acceptance"},
