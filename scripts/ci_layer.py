@@ -461,6 +461,12 @@ PYTHON_AREA_COMMANDS: list[tuple[str, list[str]]] = [
         "cargo", "test", "-p", "mineworld-cli", "--test", "correction_memory", "--",
         "--ignored", "--exact", "she_answers_with_the_corrected_place_after_a_restart",
     ]),
+    # B2 (pr-dialogue-b2-fact-recalls.md §8.3): the three dry cases of the fact-recall checks, the same scenario under
+    # the gate's configuration with scripted models (`correction_b2_cognition.py`).
+    ("cognition/lm-controller", [
+        "cargo", "test", "-p", "mineworld-cli", "--test", "correction_memory", "--",
+        "--ignored", "b2_dry_case_",
+    ]),
     # S31-d AC-d-11: the price clerk on a scripted LM (the real cognition process) and on `price-reporter`
     # post the same kind of notice, in two worlds; ignored in `core` for the same reason as Milestone D.
     ("cognition/lm-controller", ["cargo", "test", "-p", "mineworld-cli", "--test", "price_reporter_lm", "--",

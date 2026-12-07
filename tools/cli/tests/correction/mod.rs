@@ -42,9 +42,13 @@ pub const HOLD: &str = "3";
 pub const NOT_STOLEN: Duration = Duration::from_secs(4);
 /// The graceful stop's bound for the server after stdin EOF.
 pub const SERVER_STOP: Duration = Duration::from_secs(30);
-/// The §6 caps: model calls including the warm-up, and the ledger's own per-hour ceiling.
-pub const CALL_CAP: u64 = 8;
-pub const LEDGER_CALLS_PER_HOUR: u64 = 7;
+/// The §6 caps: model calls including the warm-up, and the ledger's own per-hour ceiling; raised 8 → 10 and 7 → 9 for
+/// B2's one content re-ask per turn (operator ruling 2026-12-06, `pr-dialogue-b2-fact-recalls.md` §6, Q2).
+pub const CALL_CAP: u64 = 10;
+pub const LEDGER_CALLS_PER_HOUR: u64 = 9;
+/// The gate's calls per consult (B2 Q1): the first ask and at most one content re-ask. Transport and semantic retries
+/// are held off (`none`), so only a content re-ask can use the second call.
+pub const GATE_MAX_CALLS: u64 = 2;
 
 pub const QUESTION: &str = "Do you remember what I told you about my bag and my locker?";
 pub const UNRELATED: &str = "By the way, the weather is lovely this morning.";
@@ -107,7 +111,12 @@ impl Lines {
 pub enum Mode {
     /// The scripted `corrects`, behind a backend address this test listens on and that must accept nothing.
     /// `gate` runs the §6 configuration (one LM seat, the gate's budgets); otherwise Dev is a second LM seat.
-    Scripted { sink: TcpListener, gate: bool },
+    /// `variant` names one of B2's dry cases (§8.3; `correction_b2_cognition.py`), which answers turn 7 its own way.
+    Scripted {
+        sink: TcpListener,
+        gate: bool,
+        variant: Option<&'static str>,
+    },
     /// A live model in `record` mode, with the §6 configuration (operator-run): the local binding at `base_url`, or,
     /// with `preset`, a hosted provider preset (`openai`, key from its `key_env` in the environment; operator
     /// ruling 2026-12-06: the gate must pass on the local pin and on `gpt-5.6-luna`).
@@ -122,7 +131,35 @@ impl Mode {
     pub fn scripted(gate: bool) -> Self {
         let sink = TcpListener::bind("127.0.0.1:0").expect("a sink for the backend's address");
         sink.set_nonblocking(true).expect("non-blocking");
-        Self::Scripted { sink, gate }
+        Self::Scripted {
+            sink,
+            gate,
+            variant: None,
+        }
+    }
+
+    /// B2's dry case `variant` (`reask_once`, `wrong_code`, `vague`; `pr-dialogue-b2-fact-recalls.md` §8.3) under the
+    /// gate's configuration.
+    pub fn variant(variant: &'static str) -> Self {
+        let Self::Scripted { sink, gate, .. } = Self::scripted(true) else {
+            unreachable!("scripted")
+        };
+        Self::Scripted {
+            sink,
+            gate,
+            variant: Some(variant),
+        }
+    }
+
+    /// The environment of the cognition process: the dry case's name, for its scripted model.
+    pub fn env(&self) -> Vec<(&'static str, &'static str)> {
+        match self {
+            Self::Scripted {
+                variant: Some(variant),
+                ..
+            } => vec![("MINEWORLD_CORRECTION_VARIANT", *variant)],
+            _ => Vec::new(),
+        }
     }
 
     pub const fn gate(&self) -> bool {
@@ -143,8 +180,11 @@ impl Mode {
 
     pub fn program(&self) -> Program {
         match self {
-            Self::Scripted { .. } => Program::Script(
+            Self::Scripted { variant: None, .. } => Program::Script(
                 repository().join("cognition/lm-controller/tests/correction_cognition.py"),
+            ),
+            Self::Scripted { .. } => Program::Script(
+                repository().join("cognition/lm-controller/tests/correction_b2_cognition.py"),
             ),
             Self::Live { .. } => Program::Module,
         }
@@ -179,14 +219,18 @@ impl Mode {
             .collect();
         let (controller, budgets) = if self.gate() {
             (
-                "max_calls = 1\ngreet_cooldown_s = 86400\nfeeling = false\n",
+                format!(
+                    "max_calls = {GATE_MAX_CALLS}\ngreet_cooldown_s = 86400\nfeeling = false\n"
+                ),
                 format!(
                     "\n[budgets]\ncalls_per_wall_hour = {LEDGER_CALLS_PER_HOUR}\ntokens_per_wall_day = 30000\n\
-                     max_in_flight = 1\nledger = \"gate-ledger.sqlite\"\n"
+                     max_in_flight = 1\nledger = \"gate-ledger.sqlite\"\n\n\
+                     [retry.transport]\npolicy = \"none\"\n\n[retry.semantic]\npolicy = \"none\"\n\n\
+                     [retry.content]\npolicy = \"fixed\"\nparameters = {{ attempts = {GATE_MAX_CALLS} }}\n"
                 ),
             )
         } else {
-            ("", String::new())
+            (String::new(), String::new())
         };
         let text = format!(
             "server = \"ws://{}/ws\"\ninvite_env = \"MINEWORLD_INVITE\"\nnickname = \"cognition\"\n\
