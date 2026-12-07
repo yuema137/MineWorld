@@ -475,8 +475,10 @@ JOIN_LINE = "[mineworld] join with: "
 class Launch:
     """How one watched launch ended: whether it printed WARM_SCENE, how it ended, its time, its last lines."""
 
-    def __init__(self, reached: bool, ended: str, seconds: float, tail: list[str]) -> None:
+    def __init__(self, reached: bool, ended: str, seconds: float, tail: list[str],
+                 process: subprocess.Popen[bytes] | None = None) -> None:
         self.reached, self.ended, self.seconds, self.tail = reached, ended, seconds, tail
+        self.process = process  # the launched process, so a check can see that it is gone
 
 
 def watch_launch(command: list[str], scene_limit: float, settle_limit: float,
@@ -517,7 +519,8 @@ def watch_launch(command: list[str], scene_limit: float, settle_limit: float,
             ended = f"killed {settle_limit:.0f} s after the scene, still running"
             kill_group(process)
     reader.join(timeout=10)
-    return Launch(scene.is_set(), ended or f"exit {process.returncode}", time.monotonic() - began, lines[-20:])
+    return Launch(scene.is_set(), ended or f"exit {process.returncode}", time.monotonic() - began, lines[-20:],
+                  process)
 
 
 def warm_note(system: str, launch: Launch) -> tuple[str, str | None]:
@@ -682,11 +685,18 @@ def warm_up_cases() -> list[tuple[str, bool]]:
     seen = watch_launch([*child, f"{people}; print('[startup] 32100 ms: {WARM_SCENE}')"], 5.0, 5.0)
     lingers = watch_launch([*child, f"{people}; print('[startup] 32100 ms: {WARM_SCENE}'); import time; "
                                     "time.sleep(30)"], 5.0, 1.0)
+    # Whether each killed child is really gone (waitpid, through Popen.poll), read before any clean-up; a
+    # survivor (a kill that was never sent) is then killed here so the self-test leaves no orphan behind.
+    gone = {name: launch.process is not None and launch.process.poll() is not None
+            for name, launch in (("hung", hung), ("lingers", lingers))}
+    for launch in (hung, lingers):
+        if launch.process is not None and launch.process.poll() is None:
+            kill_group(launch.process)
     hung_note, hung_warn = warm_note("Darwin", hung)
     key, restore = shader_cache_keys((ROOT / ".github/workflows/nightly.yml").read_text(encoding="utf-8"))
     return [
-        ("a warm-up that never prints the scene line is killed at its limit and WARNs, in the note too",
-         not hung.reached and hung.ended == "killed at the 1 s limit" and hung.seconds < 15
+        ("a warm-up that never prints the scene line is killed at its limit (the child is gone) and WARNs, in the note too",
+         not hung.reached and hung.ended == "killed at the 1 s limit" and hung.seconds < 15 and gone["hung"]
          and hung_warn is not None and hung_note == hung_warn and hung_warn.startswith("WARN warm-up on Darwin")
          and WARM_SCENE in hung_warn),
         ("a warm-up whose window never drew (scene ready, not visible) WARNs",
@@ -694,8 +704,9 @@ def warm_up_cases() -> list[tuple[str, bool]]:
         ("a warm-up that reaches the scene line and exits is noted without a WARN",
          seen.reached and seen.ended == "exit 0" and warm_note("Darwin", seen)[1] is None
          and "reached" in warm_note("Darwin", seen)[0]),
-        ("a warm-up still running WARM_SETTLE after the scene is killed, noted without a WARN",
+        ("a warm-up still running WARM_SETTLE after the scene is killed (the child is gone), noted without a WARN",
          lingers.reached and lingers.ended == "killed 1 s after the scene, still running" and lingers.seconds < 15
+         and gone["lingers"]
          and warm_note("Linux", lingers)[1] is None),
         ("a warm-up that cannot start WARNs", warm_note("Windows", Launch(False, "not started: x", 0.0, []))[1]
          is not None),
