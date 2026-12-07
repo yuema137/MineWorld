@@ -68,7 +68,9 @@ use correction::{
     warm_up,
 };
 use serde_json::{Value, json};
-use support::cognition::{Cognition, decisions, repository, seat_taken, store_rows, write_seats};
+use support::cognition::{
+    Cognition, decisions, repository, seat_retaken, seat_taken, store_rows, write_seats,
+};
 use support::{Captured, MARKET_PACK, SaveDir, Server, may_talk_to, run_command, talk};
 
 /// A hosted world and the standard input whose end stops it gracefully (`--stop-on-stdin-eof`).
@@ -319,8 +321,11 @@ async fn after_the_restart(
     let mut window = hold(&hosting.server, "visitor").await;
     assert_eq!(window.id, run.visitor, "the same visitor after the restart");
     let config = mode.write_config(&run.root, &hosting.server, "2", "store");
+    // The store keeps phase 1's resume file: the seat is this process's once the file is written again (a run whose
+    // turn 7 the budget refused stops this process at once, and must not stop it mid-import).
+    let started = std::time::SystemTime::now();
     let mut cognition = Cognition::start(&run.root, &mode.program(), &config, &mode.env());
-    seat_taken(&run.store, "alice", &mut cognition).await;
+    seat_retaken(&run.store, "alice", &mut cognition, started).await;
     // §6 row 6 (§11.10): the player re-enters only if she is not already at the counter, in the café's own frame.
     let (place, spot) = whereabouts(&mut window).await;
     let off =

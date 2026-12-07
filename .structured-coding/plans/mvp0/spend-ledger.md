@@ -36,12 +36,17 @@ design's ledger (linked per row).
 | 2026-12-06 | #565 follow-up: attribution probes A (wording 2) and B (fact + quote schema), turn-7 replay (allowance US$0.05) | OpenAI · `gpt-5.6-luna` | 12 (A 4, B 8 incl. 4 re-asks) | 0.0068 | 2.1004 | `pr-playable-dialogue-memory.md` §11.30; answers in `dialogue-memory-evidence/attribution-probe-ab-20261206/` |
 | 2026-12-06 | Experiments 1, B1-DIFF-LM (research/experiments-1) | OpenAI · `gpt-5.6-luna` | 190 (345 605 in, 19 904 out tokens) | 0.0930 | 2.1934 | `research-use/experiments-1-findings.md` §3.10; lane meter `evidence/experiments-1/lm/spend.py`, US$1.00 stop per session, lane cap US$5 |
 | 2026-12-06 | B2 fact recalls (mvp0/pr-dialogue-b2-impl): the §6 live gate on luna (pre-approval US$20, stop at US$5) | OpenAI · `gpt-5.6-luna` | 9 (warm-up 1 + 7 answered, 2 of them content re-asks + 1 charged without usage) | 0.0045 (upper bound) | 2.1979 | `pr-dialogue-b2-fact-recalls.md` §12; cassettes in `dialogue-memory-evidence/live-gate-20261206-b2-luna/` |
+| 2026-12-07 | B2 fact recalls: the §6 live gate on luna, rerun at `4811dc209` after the operator's 2026-12-07 rulings (FAIL on turn 7, recorded) | OpenAI · `gpt-5.6-luna` | 9 (warm-up 1 + 7 answered + 1 without usage) | 0.0046 (upper bound) | 2.2025 | `pr-dialogue-b2-fact-recalls.md` §12; `dialogue-memory-evidence/live-gate-20261207-b2-luna/` |
+| 2026-12-07 | B2 fact recalls: re-ask probe of that turn 7 (4 + 4 draws) | OpenAI · `gpt-5.6-luna` | 8 (17 284 in, 1 202 out tokens, measured) | 0.0049 | 2.2074 | `dialogue-memory-evidence/reask-probe-20261207/` |
+| 2026-12-07 | B2 fact recalls: the §6 live gate on luna at `3ff9d976c` (PASS) | OpenAI · `gpt-5.6-luna` | 9 (warm-up 1 + 7 answered + 1 without usage) | 0.0044 (upper bound) | 2.2118 | `dialogue-memory-evidence/live-gate-20261207-b2-luna-2/` |
 
-**Running total: US$2.1979 of US$100.00** (last updated 2026-12-06 by the B2 fact-recalls lane; before it, by the
-experiments-1 lane, #743, reconciling with #718). The running totals of the last five rows continue from the exact sum before them, US$2.0886 (1.54 + 0.5250 +
+**Running total: US$2.2118 of US$100.00** (last updated 2026-12-07 by the B2 fact-recalls lane; before it, by the
+experiments-1 lane, #743, reconciling with #718). The running totals of the last eight rows continue from the exact sum before them, US$2.0886 (1.54 + 0.5250 +
 0.0236), not from the rounded 2.09.
 
-**Luna running total (test LM `gpt-5.6-luna`): US$0.6579 of the pre-approved US$20.00** — the 2026-11-29 trial
+**Luna running total (test LM `gpt-5.6-luna`): US$0.6718 of the pre-approved US$20.00** (2026-12-07: the B2 rows
+below the first B2 gate add US$0.0139: the 4811dc209 gate 12 832 + 944 tokens answered, the probe 17 284 + 1 202, the
+3ff9d976c gate 12 586 + 836, each gate with its warm-up 591 + 25 and one unreported call bounded at 2 000 + 256) — the 2026-11-29 trial
 US$0.5250, the 2026-12-06 MVP-0A check 10 US$0.0236, the #565 gate on luna US$0.0031, the attribution-rule check
 US$0.0019 (7 756 input + 307 output tokens, measured), the A/B probes US$0.0068 (A: 7 860 + 402; B: 16 583 +
 1 192 tokens, measured) the experiments-1 sessions US$0.0930 (345 605 input + 19 904 output tokens, measured) and the B2 luna gate US$0.0045
