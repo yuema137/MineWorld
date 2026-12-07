@@ -9,6 +9,25 @@ written from this plan once it is agreed and **before** the theme's first run.
 in #743) is the baseline diagnostic this plan builds on.
 **Author.** Delegated Claude subagent (lane `exp-social-1`), for the primary coordinator.
 
+**Revisions.**
+- r1 (`ec3898cc8`, 2026-12-07): first draft.
+- r2 (2026-12-07): applies the red-team review `_reviews/766-20261207.md` (FAIL, R1–R5 and N1–N5) and the MA-3b
+  lane's audit of prompt order at `c41f99fe7`:
+  - **R1.** H2.1 is now a paired contrast against all-`rule` and all-`motivated` reach, with second-hand reach
+    counted identically in every arm.
+  - **R2.** Position bias (G-13) is audited and is a level-4 prerequisite for T1 and T2, resolved by its own
+    `lm-controller` PR.
+  - **R3.** An exact paired sign-flip test with t-intervals replaces the session bootstrap and the "4 of 5" rule.
+    The MDE at n = 5 is stated, and n comes from the pilots.
+  - **R4.** H3.4 is tested with the Provision in force by configuration, against a configured, not-in-force
+    placebo, apart from any ballot.
+  - **R5.** The crosswalk rows are corrected.
+  - **N1.** An exposure-opportunity null and talk volume are added for T2.
+  - **N2–N4.** The cost basis now includes resends and longer replies; summarize calls are excluded by
+    configuration; the T3 figures are consistent.
+  - **N5.** G-18's owner is named from #687.
+  - Q-RP-2 and Q-RP-4 are restated, and Q-RP-7 is added.
+
 ---
 
 ## 0. Operator direction this plan implements
@@ -70,20 +89,43 @@ only by pre-registered evidence: hypotheses written before the runs, with seeds 
 
 | Theme | Target | Why |
 | --- | --- | --- |
-| T1 Relation networks | **level 4** | all mechanisms exist; the open question is whether relations ever steer behaviour |
-| T2 Information and opinion diffusion | **level 4** | content is the LM's distinctive contribution; `rule` can only echo |
-| T3 A vote changes a rule and behaviour | **level 4** | GOV-a is on `main`; persuasion and response to an enacted rule are not scripted in any controller |
+| T1 Relation networks | **level 4** | all mechanisms exist; the open question is whether relations ever steer behaviour. Needs G-13 resolved (§2.1 item 6) |
+| T2 Information and opinion diffusion | **level 4** | content is the LM's distinctive contribution; `rule` can only echo. Needs G-13 resolved |
+| T3 A vote changes a rule and behaviour | **level 4 for persuasion (H3.3), if its budget is granted (Q-RP-4 b); otherwise level 2** | GOV-a is on `main`; persuasion is not scripted in any controller. The response to a rule in force (H3.4) is secondary: alone it is a single-person response (S-4) |
 | T4 Commons and sanctions | level 2 | needs a new System Pack (§5); level 2 is the first honest target after it lands |
 | T5 Scarcity and inequality | level 3 | needs binding money and price-aware buying (§5); then it is a scripted-controller phenomenon |
-| T6 Adaptation over time | **stretch: level 4** | needs memory to feed back into itineraries; the least certain |
+| T6 Adaptation over time | **stretch: level 4** | needs memory to feed back into itineraries; the least certain; needs a separate budget decision (Q-RP-4 c) |
 
 ### 2.1 The level-4 conditions, stated precisely
 
-1. **Repeated sessions.**
-   - At least 5 luna sessions per arm.
-   - Each session is a full lockstep run with its own seed.
-   - The registered effect must appear in at least 4 of 5 sessions, **and** the session-level mean difference from
-     the baseline must have a 95 % bootstrap interval (over sessions) that excludes 0.
+1. **Repeated sessions, with a test that is valid at small n (r2, red-team R3).**
+   - Each session is a full lockstep run with its own seed. Sessions of the LM arm and of its comparison arm are
+     **paired by seed**.
+   - **Test.** For each seed s, take the session difference d_s = (LM arm) − (comparison). The comparison is the
+     stronger scripted baseline (item 3) or the channel-cut arm (item 4b).
+     - The primary test is the **exact paired sign-flip permutation test** over the d_s: all 2ⁿ sign assignments,
+       one-sided in the pre-registered direction, α = 0.05.
+     - The effect is reported as the mean of d_s with a **t-interval** (t with n − 1 degrees of freedom), never with
+       a percentile bootstrap over sessions: with n = 5 that has only 126 distinct resamples and is
+       anti-conservative.
+     - The former "≥ 4 of 5 sessions" rule is dropped as a criterion: under a coin-flip null, P(≥ 4/5) = 0.19. It is
+       only reported, as a description.
+   - **Minimum n.** The exact one-sided test cannot reject at α = 0.05 with fewer than 5 sessions: with n = 5 the
+     smallest attainable p is 1/32 = 0.031, and it requires all 5 differences in the registered direction. A
+     two-sided test needs n ≥ 6. So **n = 5 is the floor**, not the plan.
+   - **Minimum detectable effect at n = 5.** For a paired t-test, one-sided α = 0.05 and 80 % power, the MDE is
+     (t₀.₉₅,₄ + t₀.₈₀,₄) × SD_d / √5 = (2.132 + 0.941) × SD_d / 2.236 ≈ **1.37 SD_d**, where SD_d is the
+     between-session SD of the paired difference. An effect smaller than about 1.4 between-session SDs is not
+     detectable with 5 sessions.
+   - **Session count from the pilots.** Phase 3 runs **2 pilot sessions** of each theme's primary LM arm, paired with
+     its baseline, to estimate SD_d. The confirmatory n is then
+     n = max(5, ⌈((t₀.₉₅,n−1 + t₀.₈₀,n−1) × SD_d / Δ)²⌉), solved iteratively, where Δ is the registered threshold
+     effect.
+     - n is written into the theme's pre-registration **before** its confirmatory sessions.
+     - Pilot sessions are not counted in the confirmatory test.
+     - If the n needed exceeds the theme's budget (§7), the theme does not run confirmatory sessions under that
+       threshold. It goes back to the operator with the pilot SD: either a budget decision, or a larger registered Δ
+       declared as such.
 2. **Recorded replies with replay (MA-3b, #751).**
    - Every LM session runs as `mineworld run … --cognition -- python -m mineworld_cognition --lockstep` with
      `[recording] mode = "record"`.
@@ -107,6 +149,39 @@ only by pre-registered evidence: hypotheses written before the runs, with seeds 
      model limitation (D-5).
    - Qwen sessions run with the machine reserved (`cast-slots` priority), so that load is not a confound. Batch 1's
      Qwen run was INCONCLUSIVE under load.
+6. **Position bias resolved before any partner or recipient claim (r2, red-team R2; gap G-13).**
+   - **Audit.** This lane read the code, and the MA-3b lane audited it read-only at `c41f99fe7`. All orders are
+     deterministic and stable across consults.
+     - **"People here"** is sorted by (label, entity), alphabetically
+       (`cognition/lm-controller/src/mineworld_cognition/controller/situation.py:160-172`). A label is a name only
+       once the seat has learned it (`_learn`, `_labels`); an unnamed person is the lowercase "someone", which sorts
+       after every capitalised name. Where names are learned by introduction, **familiar people are listed
+       first**: a direct correlation between position and familiarity.
+     - **"I can talk to" and the numbered offers** are in entity-id order (the order of pack declarations). That is
+       fixed per person and can follow household or workplace structure.
+     - **Memory L3, "People I know"**, is ordered by meeting count on purpose and cut to 16 lines. It is a
+       **direct familiarity cue**, not noise. Using it is what H1.4 asks of an LM. But its order and its cut-off
+       must be separated from the effect of the content.
+   - Consequence: without this item, a familiarity percentile above 0.5 (H1.4) or a recipient pattern (T2) could
+     be a list-order artefact.
+   - **Resolution: a prerequisite for T1 and T2 at level 4.**
+     - **A separate `lm-controller` PR** (designed, reviewed and tested on its own, before phase 3; never inside a
+       study, §3.1) adds a **seeded per-consult permutation** of "People here" and "I can talk to". Optionally it
+       also permutes the offers, keeping each offer's number mapped to its action.
+     - The permutation is applied at prompt render. Its seed is a hash of (seat, trigger event id, `world_at`), so
+       a session stays **byte-identical under #751 replay**.
+     - It sits behind `[controller] shuffle_people`, **default off**, so existing goldens and cassettes do not
+       change.
+     - Every T1 and T2 LM session (pilots included) runs with `shuffle_people = true`.
+     - **Analysis of the L3 cue.** For every decision that names a person, the analysis logs whether, and at what
+       rank, the chosen person appears in the seat's L3 "People I know" list, from the recorded prompt in the
+       cassette. H1.4 reports the familiarity percentile conditioned on L3 rank. One added arm separates the cue's
+       order and cut-off from its content: **L3 disabled, or L3 balanced** (alphabetical order, no cut-off), if the
+       memory configuration allows it. That needs checking in the same PR; if neither is possible, it is a gap
+       recorded with G-14.
+     - A fallback, if the PR does not land: route (i). The pilot cassettes would have to show that the rank
+       correlation between list position and prior familiarity is inside ±0.1. The audit above makes this
+       unlikely, so route (i) is not recommended (Q-RP-7).
 
 ---
 
@@ -141,8 +216,10 @@ only by pre-registered evidence: hypotheses written before the runs, with seeds 
 
 - **Runs.**
   - Scripted arms use seeds 1…30, common across arms, so differences are paired.
-  - LM arms use seeds 1…5 (luna) and 1…3 (Qwen).
-  - Placebo arms use seeds 1…3, or 1…5 where they gate level 4.
+  - LM arms use seeds 1…n, with n set from the pilots and at least 5 (§2.1 item 1), for luna; Qwen uses 1…3.
+  - Pilot sessions use seeds 101, 102.
+  - Placebo (channel-cut) arms that gate level 4 use the same seeds 1…n as the LM arm, so they can be paired. Other
+    placebos use seeds 1…3.
 - **Manipulation.** Only by decision lists, `--seat-model`, Interaction List sections, the `systems:` composition, or
   authored world content in a **copy**. No system, kernel, contract or controller edit inside a study. A study
   that needs one is a gap (§5).
@@ -150,9 +227,11 @@ only by pre-registered evidence: hypotheses written before the runs, with seeds 
   - `run_one.sh` and the union of `perceived --json`;
   - the fold of relation values, validated against `relationship-changed`.
 - **Statistics.**
-  - Per seed or session, one value per metric. Report median, IQR and mean with a 95 % percentile bootstrap
-    interval.
-  - Paired differences over common seeds.
+  - Per seed or session, one value per metric.
+  - **Scripted arms (30 seeds):** report median, IQR and mean with a 95 % percentile bootstrap interval (10 000
+    resamples), and paired differences over common seeds. This is as in batch 1, and it is adequate at n = 30.
+  - **LM arms (n ≥ 5 sessions):** the exact paired sign-flip test and a t-interval over session differences (§2.1
+    item 1). No percentile bootstrap over sessions.
   - Intervals are per comparison. Each theme names **one primary** hypothesis per level, and the others are
     secondary.
 - **Determinism.** Seeds 1–3 of every scripted arm are re-run, and 3 saves per theme are replayed. Every LM save is
@@ -188,7 +267,7 @@ each person's future contacts depend on others' past behaviour toward them.
 - World: `mt-two-quarters`, a Market Town copy (world content, made by composition) with two residential places of
   6 each, so homes are a structural variable.
 - `relationships` decay: half-life 30 days (`configure/relationships.yaml`), so relations can fall as well as rise.
-- 12 people. Scripted arms run 14 days; LM arms run 7 days.
+- 12 people. Scripted arms run 14 days; LM arms run 5 days (r2: cost, §7).
 
 **Manipulated.**
 - (a) Controller: `rule` / `motivated` / luna / Qwen, all seats.
@@ -206,7 +285,7 @@ each person's future contacts depend on others' past behaviour toward them.
 | H1.1 | 2 | `rule` is relation-blind in the new world too | partner-choice percentile in [0.48, 0.52], CI inside [0.46, 0.54] | percentile outside the band |
 | H1.2 | 3 | `motivated` (after #689) prefers known partners | familiarity percentile ≥ 0.55 (CI lower bound > 0.52); repeat share ≥ rule's + 0.05; dose-response in `declined_regard`: P(re-invite \| declined) falls as the penalty grows (3 levels, monotone) | percentile ≤ 0.52 or no monotone response |
 | H1.3 | 3 | Ties beyond co-presence | friendly-tie clustering − co-presence null ≥ +0.05, CI excluding 0, for `motivated`; for `rule` it stays ≤ 0 (batch 1) | difference ≤ 0 |
-| **H1.4** | **4** | **luna people choose partners by relations, and regard acts apart from familiarity** | (i) familiarity percentile ≥ 0.60 in ≥ 4/5 sessions; (ii) **divergence**: within pairs of equal familiarity tercile, P(invite \| regard < 0) − P(invite \| regard ≥ 100) ≤ −0.15, CI over sessions excluding 0, while `rule`'s is 0 ± 0.05; (iii) placebo arms below | any of (i)–(ii) fails, or the channel-cut placebo keeps the effect |
+| **H1.4** | **4** | **luna people choose partners by relations, and regard acts apart from familiarity** | (i) per seed, d_s = luna familiarity percentile − the stronger scripted baseline's ≥ Δ = 0.08, by the exact one-sided paired sign-flip test at α = 0.05 (§2.1 item 1); (ii) **divergence**: within pairs of equal familiarity tercile, P(invite \| regard < 0) − P(invite \| regard ≥ 100) ≤ −0.15 in the luna arm, and the paired difference from `rule` (whose value is 0 ± 0.05) passes the same test; (iii) the channel-cut arm, paired by seed, shows neither (i) nor (ii). Regard here moves only through the existing invitation answers, so H1.4 does not depend on a regard-only act (G-5) | (i) or (ii) not significant, or the channel-cut arm keeps the effect, or G-13 unresolved |
 | H1.5 | 4 (report) | Qwen, same protocol | reported; a shortfall is a model limitation | — |
 
 **Prompt-leak placebo.**
@@ -214,21 +293,28 @@ each person's future contacts depend on others' past behaviour toward them.
   "dislike" in authored text.
 - (b) Channel-cut: the luna arm runs with `relationships` removed from `systems:` and with the LM seat's memory
   choice set to the no-memory policy (to verify, gap G-14). H1.4 (i)–(ii) must vanish.
-- A **position-bias check**: the order in which people are listed in the prompt is permuted per consult (gap
-  G-13). If the percentile follows list position, the effect is a prompt artefact.
+- **Position bias (prerequisite, §2.1 item 6).** The prompt's people list is sorted by label, and a label is a name
+  only for people already known, so list position can correlate with familiarity. T1 at level 4 needs G-13
+  resolved first.
 
 **Analysis.**
-- Paired differences against the stronger scripted baseline.
-- For the LM arm, the session is the unit: bootstrap over sessions.
+- Paired session differences against the stronger scripted baseline (the same seed), and against the channel-cut
+  arm.
+- Exact sign-flip test, plus a t-interval (§2.1 item 1). The session is the unit.
 - ρ(F, R) and the share of high-familiarity, negative-regard pairs are reported for every arm.
+- Talk volume per arm is reported beside every percentile.
 
 **Runs.**
 - Scripted: 3 controllers × 3 penalty levels × 30 seeds × 14 days, plus 30 seeds of each at the default in Social
-  Café (robustness).
-- LM: luna 5 sessions × 7 days, Qwen 3, placebo 5 (luna).
+  Café (robustness). The 5-day prefix of each scripted run is the paired baseline for the LM arm.
+- LM:
+  - 2 pilot sessions;
+  - luna n sessions (n ≥ 5, from the pilots), and channel-cut n sessions paired by seed;
+  - Qwen 3 sessions.
 
-**luna estimate.** 12 seats × 7 days × 15 consults × US$0.0006 ≈ US$0.76 per session. 10 sessions (5 arm + 5
-placebo) ≈ US$7.6. With the T1 runs shortened to 5 days for the placebo: **≈ US$6.5**.
+**luna estimate** (§7 basis: US$0.00078 per consult including overheads). 12 seats × 5 days × 15 consults ≈ US$0.70
+per session. With n = 5: 2 pilots + 5 + 5 channel-cut = 12 sessions ≈ **US$8.4**. Each extra session pair adds
+US$1.4.
 
 **Re-expresses.** Feld's foci (1981); homophily (McPherson, Smith-Lovin & Cook 2001); triadic closure (Rapoport
 1953; Kossinets & Watts 2006); structural balance (Heider 1946) (superstructure row 11).
@@ -247,7 +333,7 @@ it reach people the schedule never puts next to the source?
   and in no other prompt text.
 
 **Manipulated.**
-- (a) Controllers: all luna / seed-only luna (others `rule`) / all Qwen.
+- (a) Controllers: all luna / all `rule` / all `motivated` (the paired baselines for H2.1) / all Qwen. A seed-only-luna arm (others `rule`) is reported as a descriptive replication of batch 1, not as a baseline.
 - (b) Seed position: Alice, the café hub, vs Dev, peripheral (park, workplace).
 - (c) Overhearing: `spoke` audience `place` (default) vs `participants` (a `configure/conversation.yaml`
   consequence).
@@ -261,10 +347,10 @@ it reach people the schedule never puts next to the source?
 
 | ID | Level | Hypothesis | Success threshold | Counts against |
 | --- | --- | --- | --- | --- |
-| **H2.1** | **4** | **All-luna people pass the news on beyond the seed's own contacts** | median reach at day 3 ≥ 6 of 11 and ≥ 1 person reached only second-hand (never heard it from the seed) in ≥ 4/5 sessions; seed-only-luna baseline ≤ 3 reached and 0 second-hand (batch 1) | median reach ≤ 3, or no second-hand reach |
+| **H2.1** | **4** | **All-luna people carry the news further than scripted people do in the same setting** | **Outcome:** *second-hand reach at day 3*, the number of people told the token (as listener) by someone other than the seed and never by the seed, counted by the **same script in every arm** (`rule` relays count, G-8). **Test:** per seed, d_s = luna second-hand reach − max(all-`rule`, all-`motivated` second-hand reach, same seed) ≥ Δ = 2 persons, by the exact one-sided paired sign-flip test at α = 0.05. Total reach and the exposure-opportunity ratio (below) are secondary | d_s not significant; or the ratio of reach to exposure-opportunity does not exceed the scripted arms' (the gain is co-presence, not relaying) |
 | H2.2 | 4 | Fidelity | share of relayed lines that keep the token and "cancelled" ≥ 0.8 (luna) | < 0.5 |
-| H2.3 | 3/4 | Overhearing widens reach | reach(place audience) − reach(participants) ≥ +2, CI over sessions excluding 0 | difference ≤ 0 |
-| H2.4 | 3/4 | Seed position matters | time to 50 % reach shorter for the hub seed than for the peripheral one in ≥ 4/5 paired sessions | no difference |
+| H2.3 | 3/4 | Overhearing widens reach | per seed, reach(place audience) − reach(participants) ≥ +2, by the paired sign-flip test | not significant |
+| H2.4 | 3/4 | Seed position matters | per seed, time to 50 % reach (peripheral) − (hub) > 0, by the paired sign-flip test | not significant |
 | H2.5 | 2 | `rule` relays mechanically, ≤ 2 hops | second-hand mentions exist but stay within the seed's co-present group (batch 1 replication) | — |
 
 **Prompt-leak placebo.**
@@ -274,16 +360,32 @@ it reach people the schedule never puts next to the source?
   seed must be 0.
 - (c) No-news control: the same world without the sentence, so the token must occur 0 times.
 
+**Exposure-opportunity null (r2, red-team N1).** LM people may move differently, so wider reach could come from
+more co-presence rather than more relaying. For every arm:
+- *Exposure opportunity* is, for each uninformed person, the co-present seconds with any already-informed person
+  before they were informed, or to the end. Summed over people, this is O.
+- The arm's **reach per exposure-hour** is (people informed) / (O / 3600).
+- H2.1 counts only if the luna arm's reach per exposure-hour also exceeds the scripted arms' (the same paired
+  test, reported). A larger reach with an unchanged ratio is classified as "more co-presence", not as relaying.
+- **Talk volume** (`spoke` per person-day) is reported for every arm.
+
 **Analysis.**
-- Reach R(t) per session; the who-told-whom tree (depth, branching); share of first-hand exposures; fidelity.
-- Session-level bootstrap.
+- Reach R(t) per session; the who-told-whom tree (depth, branching); first-hand vs second-hand exposures;
+  fidelity; reach per exposure-hour; talk volume.
+- Paired sign-flip tests and t-intervals over sessions (§2.1 item 1).
 
 **Runs.**
-- Scripted: `rule` and `motivated` 30 seeds × 3 days per seed position (L2, H2.5).
-- luna: 5 sessions × (all-LM hub, all-LM peripheral, all-LM participants-only), plus 5 channel-cut sessions.
+- Scripted: `rule` and `motivated`, 30 seeds × 3 days per seed position. Seeds 1…n are the paired baseline for
+  H2.1, and the rest are for H2.5 at level 2.
+- luna:
+  - 2 pilots;
+  - n all-LM hub sessions and n channel-cut, paired by seed (primary);
+  - 3 peripheral and 3 participants-only (secondary, H2.3/H2.4, reported as exploratory unless the pilots show 3
+    are enough).
 - Qwen: 3 × all-LM hub.
 
-**luna estimate.** 12 seats × 3 days × 15 × US$0.0006 ≈ US$0.32 per session. 20 sessions ≈ **US$6.5**.
+**luna estimate** (US$0.00078 per consult). 12 seats × 3 days × 15 ≈ US$0.42 per session. With n = 5:
+2 + 5 + 5 + 3 + 3 = 18 sessions ≈ **US$7.6**. The primary part alone (2 + 5 + 5) is US$5.0.
 
 **Re-expresses.** DeGroot (1974) and bounded confidence (Deffuant et al. 2000; Hegselmann & Krause 2002), both for
 expressed positions only; threshold and complex contagion (Granovetter 1978; Centola & Macy 2007); weak ties
@@ -293,25 +395,35 @@ expressed positions only; threshold and complex contagion (Granovetter 1978; Cen
 
 **Question.**
 - (a) Does what people say to each other change how they vote?
-- (b) Once a rule is enacted, do people change what they do?
+- (b) When a rule is in force, do people change what they do?
 
-**Interaction channel.**
-- (a) Persuasion: one person's talk changes another's vote.
-- (b) An enacted Provision changes everyone's consequences. A response is a person acting on a collective
-  decision.
+**Interaction channel and its limit (r2).**
+- (a) Persuasion: one person's talk changes another's vote. The rule that follows is a collective outcome. **This
+  is the theme's interaction claim.**
+- (b) Response to a rule in force is each worker's own reaction to a consequence. Tested alone, it is close to the
+  single-person accounting the operator excluded (S-4). It is therefore a **secondary** hypothesis. It counts
+  toward T3 only together with (a): a rule people voted in, and the behaviour it changes.
 
 **Setting.**
-- GOV-a's Market Town variant: a ballot on the Provision `lateness-fines`.
+- GOV-a's Market Town variant: the Provision `lateness-fines`, with `employment`'s `while: lateness-fines` entry.
 - `commute.mode: at-boundary`, so that lateness occurs.
-- **More employed people** in a world copy: 6 jobs instead of 3 (world content), so that behaviour change has a
-  sample.
-- 12 people, 7 days: the ballot opens on day 2 and closes on day 3; days 4–7 observe the response in scripted arms (LM arms: 4 days, §7).
+- **More employed people** in a world copy: 6 jobs instead of 3 (world content), so that the response has a sample.
+- 12 people.
+- **Persuasion part.** The ballot opens on day 1 and closes at the end of day 2. Scripted arms run 7 days; LM arms
+  run 3 days.
+- **Response part (r2, red-team R4)** is **independent of any ballot**:
+  - the Provision is put in force by configuration (`in_force: true` at genesis, `configure/governance.yaml`);
+  - its placebo has the same Provision configured but `in_force: false`, with no ballot.
+  - Both prompts show the same provisions line; only "in force" differs. That makes the placebo also a
+    prompt-content control.
+  - 3 days.
 
 **Manipulated.**
 - (a) Stance data for `rule` voters: the share in favour, p ∈ {0.3, 0.5, 0.7} (dose-response).
 - (b) An **advocate**: one person whose persona states a reasoned view as a fact about them ("She thinks late staff
-  should pay a fine"). No instruction to campaign. Present or absent.
+  should pay a fine"). No instruction to campaign. Present or absent, paired by seed.
 - (c) Controllers: `rule` / `motivated` / luna / Qwen.
+- (d) Response part: in force vs not in force.
 
 **Hypotheses.** H3.3 is the primary hypothesis.
 
@@ -319,36 +431,44 @@ expressed positions only; threshold and complex contagion (Granovetter 1978; Cen
 | --- | --- | --- | --- | --- |
 | H3.1 | 2 | Scripted votes aggregate stance data | `rule`: P(enacted) rises monotonically with p over 3 levels, 30 seeds each; with p = 0.5, P(enacted) ∈ (0.2, 0.8) | not monotone |
 | H3.2 | 2 | An enacted fine moves money | `wage-deduction-due` > 0 after enactment, 0 when the ballot failed (by construction) | — |
-| **H3.3** | **4** | **luna voters are persuaded by talk** | yes share (advocate present) − yes share (absent) ≥ +0.15, CI over 5 paired sessions excluding 0; `rule`/`motivated` difference 0 ± 0.05 (they ignore talk) | difference < 0.05 |
-| H3.4 | 4 | **luna workers respond to the enacted fine** | late minutes per shift after enactment ≤ 0.7 × before, in ≥ 4/5 sessions where it passed; `rule` 1.0 ± 0.1 | ratio > 0.9 |
+| **H3.3** | **4** | **luna voters are persuaded by talk** | per seed, d_s = yes share (advocate present) − yes share (absent) ≥ Δ = 0.15 in the luna arm, by the exact one-sided paired sign-flip test at α = 0.05. The same difference in `rule`/`motivated` is 0 ± 0.05 (they ignore talk). The channel-cut arm (advocate present, `talk` forbidden everywhere) does not differ from the no-advocate arm | d_s not significant, or the channel-cut arm keeps the difference |
+| H3.4 | 4 (secondary) | **luna workers respond to a fine in force** | per seed, d_s = late minutes per shift (in force) − (not in force) ≤ −30 % of the not-in-force mean, by the paired sign-flip test; `rule`'s ratio is 1.0 ± 0.1 | not significant |
 | H3.5 | 4 (report) | Qwen, same protocol | reported | — |
 
 **Prompt-leak placebo.**
 - (a) Audit: no "vote yes/no", "campaign" or "persuade" text. The Provision's own text is the neutral GOV-a wording.
-- (b) Channel-cut for H3.3: the advocate arm with `talk` forbidden everywhere, so the yes-share difference must
-  vanish.
-- (c) For H3.4: a session where the Provision is configured but **never balloted** (no ballot scheduled), so the
-  response must be absent. This also checks whether the LM changes behaviour merely because a provisions line
-  appears in its prompt.
+- (b) Channel-cut for H3.3: the advocate arm with `talk` forbidden everywhere, paired by seed. The yes-share
+  difference must vanish.
+- (c) For H3.4: the configured-but-not-in-force arm is the placebo (above).
 
 **Analysis.**
-- Paired advocate vs no-advocate sessions with the same seed.
-- Late minutes from `late-for-shift`.
-- Who voted how, from `voted` facts (each disclosed to the voter, read from the save).
+- Paired sessions with the same seed: advocate vs no-advocate; in force vs not in force.
+- Exact sign-flip tests and t-intervals (§2.1 item 1).
+- Late minutes from `late-for-shift`. Who voted how, from `voted` facts read from the save.
+- Talk volume per arm.
 
 **Runs.**
-- Scripted: 3 p-levels × 2 advocate states × 2 controllers × 30 seeds.
-- luna: 5 sessions × 2 advocate states, plus 3 channel-cut and 3 never-balloted.
-- Qwen: 3 × 2.
+- Scripted: 3 p-levels × 2 advocate states × 2 controllers × 30 seeds; response part 2 × 2 controllers × 30
+  seeds.
+- luna:
+  - 2 pilots;
+  - persuasion: n × 2 advocate states + n channel-cut;
+  - response: n × 2, with **only the 6 workers on luna** (others `rule`), since each worker's own response is
+    measured.
+- Qwen: 3 × 2 for persuasion.
 
-**luna estimate.** 12 seats × 7 days × 15 × US$0.0006 ≈ US$0.76 per session. 16 sessions ≈ US$12. That is too
-much, so **LM sessions run 4 days** (ballot on days 2–3, response on day 4), at about US$0.43 per session,
-with the never-balloted placebo cut to 2 sessions (§7): **≈ US$6.5**. H3.4 then has one post-enactment day and 6
-workers, so it may be underpowered. That is stated in its pre-registration, and the response part is the first to
-extend if budget is released.
+**luna estimate** (US$0.00078 per consult). Persuasion: 12 seats × 3 days × 15 ≈ US$0.42 per session; with n = 5,
+2 + 10 + 5 = 17 sessions ≈ US$7.2. Response: 6 seats × 3 days ≈ US$0.21 per session; 10 sessions ≈ US$2.1.
+**Total ≈ US$9.3.** It does not fit in the pre-approval after T2 and T1 (§7).
 
-**Re-expresses.** The median voter and Condorcet aggregation; Meltzer & Richard (1981, row 6) once values are
-voted; Ostrom's collective-choice level; Fehr & Gächter's voted sanction (row 1, partly).
+**Re-expresses (r2, red-team R5).**
+- **Majority rule on a binary Provision**, with a quorum and a per-mille threshold. GOV-a aggregates a yes/no
+  ballot on one Provision.
+- The median-voter theorem needs a one-dimensional policy choice, and Meltzer & Richard (1981) a voted
+  redistributive rate. Neither is expressible today (level 0).
+- Ostrom's **collective-choice and operational levels only**. The constitutional level (people choosing the rules
+  for making rules) is authored by the world's author and not expressible.
+- Fehr & Gächter's voted sanction (row 1): partly, once T4's commons exists.
 
 ### T4 — Cooperation under a shared resource or public good, with and without sanctions
 
@@ -402,9 +522,14 @@ Axelrod's iterated prisoner's dilemma (row 4, as a 2-person special case).
 - H5.3: under `scarcity` pricing, prices rise and the jobless buy less, so a Gini of consumption appears that
   `fixed` does not show.
 
-**Re-expresses.** Sugarscape (Epstein & Axtell 1996, row 16, trade only); posted-price markets (Bertrand); the
-double auction (Smith 1962; Gode & Sunder 1993, row 13) once haggling is used; El Farol (Arthur 1994, row 7) for
-crowding at a place.
+**Re-expresses (r2, red-team R5).**
+- **Sugarscape (Epstein & Axtell 1996, row 16): partial.** Only trade and wealth inequality. Sugarscape's core is
+  harvesting a renewable spatial landscape, with vision and metabolism, and none of that is here. Inequality here
+  comes from wages and scarcity.
+- **Posted-price markets** (Bertrand): `economy`'s posted prices.
+- **The double auction** (Smith 1962; Gode & Sunder 1993, row 13): level 0, since no controller haggles.
+- **El Farol (Arthur 1994, row 7): partial.** Crowding is observed, but it is a consequence of the schedule. No
+  controller chooses attendance by predicting the crowd, so the model's mechanism is absent (at best T6).
 
 ### T6 — People adapting over time (stretch: level 4)
 
@@ -424,15 +549,17 @@ endogenous.
 - H6.1 (level 2, `motivated`): after the perturbation, visits to the café fall by ≥ 20 % against the unperturbed
   arm, through needs and agenda scoring, without any memory.
 - **H6.2 (level 4, luna):** people whose café encounters were positive (accepted invitations) keep visiting more
-  than those whose encounters were negative (declines). The difference in post-day-7 visit share is ≥ 0.15, CI over
-  sessions excluding 0. `rule` shows 0 by construction, since routines are fixed.
-- Placebo: memory-off LM seats (G-14), where H6.2 must vanish.
+  than those whose encounters were negative (declines). The difference in post-day-7 visit share is ≥ 0.15, by the
+  paired sign-flip test against the memory-off arm (§2.1 item 1). `rule` shows 0 by construction, since routines
+  are fixed.
+- Placebo: memory-off LM seats (G-14), paired by seed, where H6.2 must vanish.
 
-**Runs and cost.** luna 5 + placebo 3 sessions × 14 days is about US$1.5 per session, about US$12 in all. Too
-much, so T6 runs **6 LM seats** (the others `rule`), at about **US$6**. It is the first theme cut if the budget
-binds (§7).
+**Runs and cost** (US$0.00078 per consult). With 6 LM seats (the others `rule`) × 14 days ≈ US$0.98 per session:
+2 pilots + 5 + 5 memory-off ≈ **US$11.8**. **Not within the pre-approval** (§7). T6 needs a separate operator
+decision.
 
-**Re-expresses.** Axelrod's tournament with learning (row 4); El Farol learning (row 7); the memory and reflection
+**Re-expresses.** Axelrod's tournament with learning (row 4); El Farol learning (row 7: attendance chosen by
+predicted crowding, the model's real mechanism, here only if LM people come to do it); the memory and reflection
 of Generative Agents (Park et al. 2023); habit formation in time-use research.
 
 ---
@@ -447,7 +574,7 @@ Batch 1's findings are marked **[B1]**. The class terms are as in `experiments-1
 | G-2 | `rule` never reads relations **[B1]**. Kept deliberately as the relation-blind null; no change proposed | T1 | — (a feature for this plan) | `cognition/rule-controller` |
 | G-3 | `motivated` after #689 not yet measured **[B1]** | T1, T3, T6 | evidence | this lane (phase 0) |
 | G-4 | Relations saturate without decay; defaults have no decay **[B1]** | T1, T6 | world content | each World Pack's `configure/relationships.yaml` (the decay catalogue exists in `relationships`) |
-| G-5 | Familiarity and regard move together (ρ 0.84) **[B1]**; no act moves regard alone | T1 | mechanism | a reproach/praise Act citing a perceived fact (`CORE_CONCEPTS` §9.3), reduced by `relationships`; owning pack to be decided (superstructure #731 §6) |
+| G-5 | Familiarity and regard move together (ρ 0.84) **[B1]**; no act moves regard alone | T1 | mechanism | a reproach/praise Act citing a perceived fact (`CORE_CONCEPTS` §9.3), reduced by `relationships`; owning pack **to be decided in #731 (superstructure §6) before T1 relies on a regard-only act**. H1.4 as registered uses only invitation answers, so it does not wait for this |
 | G-6 | No held position: Stance and Issue specified, not implemented | T2 (opinion), T4 | concept to code | superstructure #731 §6 (new pack) |
 | G-7 | Co-presence explains talk; everyone shares one home **[B1]** | T1, T2, T6 | world content | a `mt-two-quarters` world copy per study, or a shipped variant under `worlds/` (operator decision) |
 | G-8 | `rule` relays by reply formatting, nests and truncates quotes **[B1]**, #740 | T2 | mechanism / defect | `cognition/rule-controller` (`act.rs`, `paced.rs`) |
@@ -455,18 +582,18 @@ Batch 1's findings are marked **[B1]**. The class terms are as in `experiments-1
 | G-10 | Money does not bind **[B1]** | T5 | world content | World Pack person files (`economy:` wallets, `job:` wages) |
 | G-11 | Buyers are price-blind; no overlapping kinds | T5 | mechanism | `cognition/rule-controller` (`fetch.rs`, `price/buy.rs`), `cognition/motivated` (`considerations.rs` eat), LM prompt offers (`cognition/lm-controller` `situation.py`); world content for kinds |
 | G-12 | A sold-out kind leaves no fact; refusals are only aggregates **[B1]** | T5 | observation/tooling | `economy` (an out-of-stock fact) or RU-3a refusal table |
-| G-13 | LM prompt lists people in a fixed order (possible position bias) | T1, T2 | mechanism (to verify) | `cognition/lm-controller` prompt construction |
+| G-13 | **Position bias (audited, r2; MA-3b lane at `c41f99fe7`).** "People here" is sorted by (label, entity), and named people precede "someone", so familiar people come first. "I can talk to" and the offers are in entity-id order. Memory L3 is ordered by meeting count, a direct familiarity cue. Every order is deterministic | T1, T2 (level-4 **prerequisite**, §2.1 item 6) | mechanism | `cognition/lm-controller` (`controller/situation.py`, `prompt.py`), **its own PR**: a seeded per-consult permutation at render; seed = hash(seat, trigger event id, `world_at`), so replay-stable under #751; `[controller] shuffle_people`, default off. The analysis logs the chosen person's L3 rank; one arm has L3 disabled or balanced |
 | G-14 | A no-memory LM policy for the placebo | T1, T6 | knob (to verify) | `cognition/lm-controller` memory choice (`decisions.yaml` `memory:`) |
 | G-15 | Relation values, needs and positions not exported **[B1]** | all | observation/tooling | RU-3c (#726) |
 | G-16 | Hand-built manifests and arms **[B1]** | all | tooling | RU-1, RU-2a (#726) |
 | G-17 | No controller responds to fines or deductions | T3 (H3.4 baseline) | mechanism | `cognition/rule-controller` (`commute`), `cognition/motivated` (lateness consideration). The baseline staying at 0 is acceptable, since it is the scripted null |
-| G-18 | Persons cannot enter or leave mid-run | none here (excluded) | kernel | A-1 (#687) |
+| G-18 | Persons cannot enter or leave mid-run | none here (excluded) | kernel and contracts | `mineworld-kernel` and `mineworld-contracts`: A1-a retirement, `pr-a1a-retirement.md` (#687, CONVERGED r4, awaiting freeze). It changes `EventEnvelope`, `LifecycleState`, `RelationTypeDeclaration`, `SystemDeclaration`, `WorldView` and dispatch, so that a declared System retires a Person and each owner cleans its own state. Entry, and the population or family pack that uses it, are later A-1 PRs |
 | G-19 | Conversation has no end or duration | T2 (turn-taking) | mechanism | `conversation`, AD-a (#683) |
 
 **Prerequisites for the targets:**
-- **T1 to level 4** needs G-1, G-3, G-4 and G-7, and G-13/G-14 checked.
-- **T2 to level 4** needs G-1, plus G-13 checked.
-- **T3 to level 4** needs G-1 and a jobs-world copy.
+- **T1 to level 4** needs G-1, G-3, G-4, G-7, **G-13 resolved** (§2.1 item 6) and G-14 confirmed.
+- **T2 to level 4** needs G-1 and **G-13 resolved**.
+- **T3 to level 4** needs G-1 and a jobs-world copy. G-13 does not gate T3: a vote is not a partner choice. The pilots still report list-position effects on who the advocate talks to.
 - **T4** needs G-9.
 - **T5** needs G-10…G-12.
 - **T6** needs G-1, G-4, G-7 and G-14.
@@ -487,51 +614,71 @@ reproduce the model's setting; "level" is the highest level this plan aims for.
 | DeGroot (1974); bounded confidence (Deffuant 2000; Hegselmann-Krause 2002) | CSS | T2 | expressed positions only, until Stance (G-6) | 1 → 4 after G-6 |
 | Threshold / complex contagion (Granovetter 1978; Centola & Macy 2007); weak ties (Granovetter 1973) | CSS, sociology | T2 | news token over talk chains; reach, hops | 4 |
 | Pluralistic ignorance (Kuran 1995; Centola, Willer & Macy 2005) | sociology | T2 | needs held vs expressed | 0 until G-6 |
-| Median voter; Condorcet; Meltzer & Richard (1981) | economics, political science | T3 | GOV-a ballot; stance data; advocate | 4 (persuasion), 2 (aggregation) |
-| Ostrom's institutional levels (2005) | institutions | T3, T4 | constitutional = World Pack; collective choice = GOV-a; operational = acts | 3 |
+| Majority rule on a binary Provision (quorum, per-mille threshold) | political science | T3 | GOV-a ballot; stance data; persuasion by an advocate (H3.3, not a claim of any named theorem) | 4 (persuasion), 2 (aggregation) |
+| Median-voter theorem; Meltzer & Richard (1981) | economics, political science | — | needs a one-dimensional policy and a voted redistributive rate; GOV-a votes yes/no on one Provision | **0** |
+| Ostrom's institutional levels (2005): **collective-choice and operational only** | institutions | T3, T4 | collective choice = GOV-a ballots; operational = acts under the rules in force. The constitutional level (people choosing the rules for making rules) is **not expressible**: the World Pack author fixes it | 3 (constitutional: 0) |
 | Commons (Ostrom, Gardner & Walker 1994) | institutions | T4 | `commons` pack (G-9) | 2 |
 | Public goods with punishment (Fehr & Gächter 2000) | economics | T4 | contribution plus sanction Provision | 2 |
 | Iterated prisoner's dilemma (Axelrod 1984) | CSS | T4, T6 | pairwise act and Controller rebinding | later |
-| Sugarscape trade (Epstein & Axtell 1996) | CSS | T5 | binding money, scarce stock, trade | 3 |
+| Sugarscape (Epstein & Axtell 1996): **partial, trade and wealth inequality only** | CSS | T5 | binding money, scarce stock, trade; no renewable spatial landscape, vision or metabolism | 3 (partial) |
 | Posted price, Bertrand; double auction (Smith 1962; Gode & Sunder 1993) | economics | T5 | `economy` posted prices; haggling (unused by controllers) | 3 / 0 |
-| El Farol (Arthur 1994) | CSS | T5, T6 | crowding at a place; learning attendance | 3 / 4 |
+| El Farol (Arthur 1994): **partial** | CSS | T5, T6 | crowding at a place is observed but is a schedule effect; no controller predicts crowds. Attendance by predicted crowding only if LM people come to do it (T6) | 1 (partial) / 4 (T6 stretch) |
 | Generative Agents memory and reflection (Park et al. 2023) | CSS (LLM) | T6 | LM memory steering itineraries | 4 (stretch) |
 
 ---
 
 ## 7. luna budget (within the US$20 pre-approval)
 
-- Price basis: luna US$0.20 per 1 M input tokens and US$1.20 per 1 M output tokens (as recorded in the spend
-  ledger).
-- Batch 1 measured about US$0.0005 per call. This plan uses **US$0.0006 per consult** to allow for longer memory
-  in long runs.
-- Consult rate: **15 per seat-day** (#751 measured 12–15).
+**Cost basis (r2, red-team N2–N4).**
+- **Prices.** US$0.20 per 1 M input tokens and US$1.20 per 1 M output tokens (spend ledger). Output tokens cost 6×
+  input.
+- **Measured.** Batch 1: about US$0.00049 per call (190 calls, US$0.093), with one LM seat talking to rule seats.
+- **Allowances.** This plan uses **US$0.00078 per consult**: US$0.0006 for longer memory in multi-day runs, plus
+  30 % for:
+  - lockstep resends (MA-3b resends a failed call identically, up to `lockstep_attempts`);
+  - longer replies in all-luna conversation, where output tokens dominate.
+- **Summarize tier.** Every study configuration sets `[tiers] summarize = "none"`, as batch 1 did. Memory retention
+  then runs its no-model fallback, so there are **no summarize-tier calls**. A theme that needs assisted memory
+  (T6, possibly) adds them to its own estimate.
+- **Consult rate.** 15 per seat-day (#751 measured 12–15).
+- **The meter.** The lane meter sums the token usage of **every call recorded in each session's cassette**
+  (`[recording] mode = "record"`). The phase-3 pilots verify that resends appear in the cassette, by comparing the
+  call count with consults plus logged retries, before any confirmatory session. Until that is shown, resends are
+  covered only by the 30 % allowance.
+- **The pilots measure the real cost** per seat-day and tokens per consult (input and output) per theme. Every
+  estimate below is recomputed from them before the theme's confirmatory sessions start.
 
-| Item | Sessions | Estimate (US$) |
-| --- | --- | --- |
-| Pilots, 1 short session per level-4 theme, to check measures and cassettes | 4 | 1.0 |
-| T2 diffusion (3 days) | 15 + 5 placebo | 6.5 |
-| T1 relation networks (7 days; placebo 5 days) | 5 + 5 placebo | 6.5 |
-| T3 vote and response (5 days) | 10 + 6 placebo | 8.6 |
-| T6 adaptation (14 days, 6 LM seats) | 5 + 3 placebo | 6.0 |
-| **Total if everything runs** | | **28.6** |
+| Theme | Sessions (n = 5) | Per session (US$) | Estimate (US$) |
+| --- | --- | --- | --- |
+| T2 diffusion, primary: 2 pilots + 5 all-LM + 5 channel-cut (3 days, 12 seats) | 12 | 0.42 | 5.0 |
+| T2 secondary: 3 peripheral + 3 participants-only | 6 | 0.42 | 2.5 |
+| T1 relation networks: 2 pilots + 5 + 5 channel-cut (5 days, 12 seats) | 12 | 0.70 | 8.4 |
+| T3 persuasion: 2 pilots + 5 × 2 advocate states + 5 channel-cut (3 days, 12 seats) | 17 | 0.42 | 7.2 |
+| T3 response: 5 × 2 in force / not in force (3 days, 6 seats) | 10 | 0.21 | 2.1 |
+| T6 adaptation: 2 pilots + 5 + 5 memory-off (14 days, 6 seats) | 12 | 0.98 | 11.8 |
+| **Total if everything runs at n = 5** | | | **37.0** |
 
-**Available: about US$19.3** (US$20 − US$0.66). So the plan is **staged, with stop rules:**
+**Available: about US$19.3** (US$20 − US$0.66 already used).
 
-1. **Order of spend:** pilots → T2 → T1 → T3. That totals about **US$22.6**, still over, so the following trims
-   apply before any run:
-   - T1's placebo is cut to 3 sessions (−US$1.1).
-   - T3's never-balloted placebo is cut to 2 sessions (−US$0.5).
-   - T2's peripheral-seed arm is cut to 3 sessions (−US$0.6).
-   - T3's LM sessions run **4 days** instead of 5: ballot on days 2–3, response on day 4. The 15 remaining sessions
-     then cost about US$0.43 each, US$6.5 in all (−US$1.6).
+**What fits, in order of spend:**
 
-   That gives about **US$18.7**: pilots 1.0, T2 5.9, T1 5.4, T3 6.5. If the pilots show a lower cost per consult, the
-   trims are released in reverse order.
-2. **Hard stop at US$19.0 cumulative luna** (leaving US$1 margin under the pre-approval). The lane meter stops a
-   session at the line; no theme starts unless its full estimate fits under the line.
-3. **T6 is not started within this pre-approval.** It needs an operator decision on more luna budget (about
-   US$6), or on fewer seats or days.
+| Step | Cumulative (US$) |
+| --- | --- |
+| T2 primary | 5.0 |
+| T2 secondary | 7.5 |
+| T1 | 15.9 |
+| T3 pilots (2 × 0.42) and the T3 response part | 18.8 |
+
+**Stop rules:**
+1. **Hard stop at US$19.0 cumulative luna**, leaving US$1 margin under the pre-approval. The lane meter stops a
+   session at the line. A theme's confirmatory sessions start only if its full pilot-derived estimate fits under
+   the line.
+2. **Session counts come from the pilots** (§2.1 item 1). If a theme's pilot-derived n is above 5, its cost scales
+   with n, and the theme either fits under the line or goes back to the operator. No confirmatory run is started
+   that the budget cannot finish.
+3. **Not within the pre-approval** (operator decisions, Q-RP-4):
+   - **T3's confirmatory persuasion sessions** (≈ US$6.4 beyond its pilots);
+   - **T6** (≈ US$11.8).
 4. Every session's actual cost is appended to `.structured-coding/plans/mvp0/spend-ledger.md` after it ends.
 
 Qwen costs nothing in money, but needs the machine reserved (§2.1 item 5).
@@ -540,18 +687,20 @@ Qwen costs nothing in money, but needs the machine reserved (§2.1 item 5).
 
 ## 8. Run order
 
-| Phase | Content | Depends on | Spend |
+| Phase | Content | Depends on | Spend (US$) |
 | --- | --- | --- | --- |
-| 0 | After-#689 pass of batch 1's `motivated` arms (owed). Build `mt-two-quarters` and the jobs-world copy, validated. Confirm G-13 and G-14 by reading the LM controller. | — | 0 |
-| 1 | Scripted levels 2–3: T1 (H1.1–H1.3), T2 H2.5, T3 H3.1–H3.2, 30 seeds each | phase 0 | 0 |
-| 2 | Per-theme pre-registration documents for the LM arms, red-teamed | this plan agreed; phase 1 numbers in hand | 0 |
-| 3 | LM pilots (luna, 1 session each, with cassette and replay check) | MA-3b #751 merged | ≈ 1 |
-| 4 | **T2 level 4** (luna, then Qwen) | phase 3 | ≈ 5.9 |
-| 5 | **T1 level 4** | phase 3 | ≈ 5.4 |
-| 6 | **T3 level 4** | phase 3 | ≈ 6.5 |
+| 0 | After-#689 pass of batch 1's `motivated` arms (owed). Build `mt-two-quarters` and the jobs-world copy, validated. Confirm G-14 (no-memory policy) by reading the LM controller | — | 0 |
+| 1 | Scripted levels 2–3: T1 (H1.1–H1.3), T2 H2.5 and the scripted baselines for H2.1, T3 H3.1–H3.2, and the scripted response arms; 30 seeds each | phase 0 | 0 |
+| 2a | Per-theme pre-registration documents for the LM arms, red-teamed | this plan agreed; phase 1 numbers in hand | 0 |
+| 2b | **G-13 resolved** for T1 and T2: the seeded per-consult permutation lands in its own `lm-controller` PR (designed, reviewed, tested), or the independence route of §2.1 item 6 is pre-registered for the pilots | this plan agreed | 0 |
+| 3 | LM pilots, 2 sessions per theme's primary arm with cassette and replay check. They measure cost per seat-day, tokens per consult, call vs consult counts (resends), the between-session SD of the primary difference, and, on the independence route, list-position correlations. Then n and the budget are recomputed | MA-3b #751 merged; 2b | ≈ 0.8 per theme (included in §7) |
+| 4 | **T2 level 4** (luna, then Qwen) | phase 3; n fits the budget | ≈ 7.5 |
+| 5 | **T1 level 4** | phase 3; n fits the budget | ≈ 8.4 |
+| 6 | T3 response part (secondary H3.4) | phase 3 | ≈ 2.1 |
+| 6b | **T3 level 4 persuasion** (H3.3) | operator budget decision (Q-RP-4) | ≈ 6.4 |
 | 7 | T5 at level 3 | G-10…G-12 merged | 0 |
 | 8 | T4 at level 2 | G-9 (`commons` pack) merged | 0 |
-| 9 | T6 stretch | operator budget decision | ≈ 6 |
+| 9 | T6 stretch | operator budget decision (Q-RP-4) | ≈ 11.8 |
 
 **Why T2 first among the LM themes:**
 - It is the cheapest per session.
@@ -568,12 +717,13 @@ them, and a run list re-expressed as an RU-2 experiment file is a cross-check.
 
 | ID | Question | Recommendation |
 | --- | --- | --- |
-| Q-RP-1 | Agree the six themes and the success levels 0–4 (§2) | **Yes** |
-| Q-RP-2 | Targets: level 4 for T1, T2, T3; T6 stretch; T4 level 2; T5 level 3 | **Yes** |
+| Q-RP-1 | Agree the six themes and the success levels 0–4 (§2), with the r2 level-4 conditions: paired exact test, n from the pilots, channel-cut placebo, position bias resolved | **Yes** |
+| Q-RP-2 | Targets (r2): **T2 level 4** (needs G-1 and G-13 resolved). **T1 level 4** (needs G-1, G-13 resolved, G-14 confirmed). **T3: level 4 for persuasion (H3.3) only if the budget of Q-RP-4 (b) is granted, otherwise level 2** (aggregation, H3.1–H3.2) plus the secondary response test. **T6 stretch** (budget, Q-RP-4 (c)). **T4 level 2** after the `commons` pack. **T5 level 3** after G-10…G-12 | **Yes** |
 | Q-RP-3 | Scale 10–12 people per world (§3.0) | **Yes** (coordinator's default) |
-| Q-RP-4 | luna: stay within US$20 with the trims and hard stop of §7; T6 waits for a separate decision | **Yes** |
+| Q-RP-4 | luna (r2): **(a)** within the US$20 pre-approval: T2, T1, the T3 pilots and the T3 response part (≈ US$18.8), with a hard stop at US$19.0 and n from the pilots; **(b)** an additional ≈ US$7 for T3's confirmatory persuasion sessions; **(c)** an additional ≈ US$12 for T6. (b) and (c) are separate decisions, and either may be declined | **(a) yes**; (b) **yes, after T2's pilots confirm the cost basis**; (c) **defer** until T1 and T2 have reported |
 | Q-RP-5 | `mt-two-quarters` and the jobs-world: world copies in study evidence only, or shipped variants under `worlds/` | **Copies in evidence** until a study shows they are needed by others |
 | Q-RP-6 | Keep `rule` relation-blind as the null baseline (G-2) rather than add relation-reading to it | **Yes** |
+| Q-RP-7 | (new in r2) G-13: per-consult permutation in `lm-controller` as its own PR (route ii) rather than an independence test only (route i) | **Route ii.** The label ordering is a known correlate of acquaintance, so independence is unlikely to hold |
 
 ---
 
