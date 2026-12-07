@@ -345,3 +345,37 @@ below: the grip stays outside `ArmClearance`, and F-S26-12 stays a separate foll
 | R2-H1 abduction formula | Replaced by the measured 1-D search (coarse scan, then bisection) on the field over all query points, capped by AAOS, `unreached` otherwise (§4.3.1). Trunk re-check after the wrist IK (§4.3.3). Armpit risk and its stop rule (§7). |
 | R2-M1 size and budget | Arithmetic corrected and measured on Bob and Alba (§4.1). 10 mm cells, ±60 mm band and delta encoding are the default: ≈ 0.094 MB per body, ≈ 2.1 MB for 22. Godot `ImageTexture3D` R8 `.res` storage. AC-10 capped at 3 MB. Base re-measured at C1. |
 | R3 wrist push undefined in the band | The gradient push is replaced by the same measured search as the shoulder: the smallest lateral offset at which every `hand`/`sleeve` point clears by 5 mm, a 10 mm coarse scan before bisection (not assumed monotone), capped where the IK leaves the AAOS ranges, `unreached` otherwise (§4.3.2). The shoulder search also scans first (2° steps). The band and AC-10 are unchanged. |
+
+## 10. Execution ledger (writable after freeze)
+
+Branch `mvp0/pr-s26ac-arm-clearance-impl`, worktree `/Users/yuema137/mineworld-worktrees/impl-s26ac`, base
+`origin/main` `ee7bf46a5`. Evidence under `/Users/yuema137/mineworld-worktrees/_evidence/s26ac/`.
+
+**Status on `main`:** only C0 below has landed, through its own PR (#717). C1 onward is on the implementation branch
+and **stopped at AC-9** (O-1's runtime cost). It waits for the operator's ruling on a revised design. Nothing beyond
+C0 is under way on `main`, and §§1–8 describe a design whose runtime part is not built.
+
+### C0 — issue #704: the record path, reproducible by one command (bounded tooling fix, before C1)
+
+- **Finding.** Not drift on `main`. `uv run --locked python tools/character_pipeline/cast.py ground --out <dir>
+  --only vera-lindgren bob-achterberg` on `ee7bf46a5` reproduces the recorded `ground`, `ground.arms` and
+  `stand_gates` blocks exactly, hash included (`i704/main2/judged.json`, `i704/compare.py`: 0 differences except
+  `ground.neck.stand_change_mm`, which the code produces and the records lack; the neck lane's CC-13a field, not
+  this PR's). #704's run was on #608's branch with `/opt/homebrew/bin/python3.12`: its scratch project did not
+  compile (`Identifier "SkinArrays" not declared`, `Failed to load script "res://pose_sheet.gd"`,
+  `sit_chair_lib.glb` not found), so every body stood unanimated and unlifted (rest = stand lo = stand hi =
+  −17.7 mm) with its arms clear, and the probe still wrote a report. The neck lane's scratch runs judged with a
+  `python3` that lacks libigl: G-9w "cannot look" on every frame and an empty arms block.
+- [x] Implementation: `mwcast/ground.py` `require_judge` (refuses before Godot when numpy or libigl is missing,
+  naming the command) and `broken_build` (refuses a probe log with `SCRIPT ERROR:` / `Failed to load script`);
+  PIPELINE.md §3 `ground` row and §15.1 "The reproducing command".
+- [x] Deterministic validation: `tests/test_ground.py` 9 passed (two new tests); ruff, ruff format, pyright 0
+  errors on both files; `scripts/check_cast.py` valid and `--self-test` 46 cases; `check_doc_headings.py` clean.
+  Six earlier `main`-based probe logs carry no `SCRIPT ERROR` line, so the new refusal does not fire on a good run.
+- [x] Logic review: mutations planted and caught: the broken-build refusal disabled (the #704 log test fails); the
+  interpreter check removed (the missing-libigl test fails).
+- [x] #717 red-team S1 (required by the coordinator): the positive check `unmeasured` (every body asked for has a
+  row; rest, Stand lowest and highest are not all equal), the `import.log` `ERROR:` scan, and more named probe-log
+  diagnoses. `test_ground.py` 13 passed. Mutations planted and caught: the positive check removed (the #704-shape
+  test with a clean log and the missing-row test fail); the import check removed (the import-error test fails); the
+  script-error check removed (the #704 log test fails).

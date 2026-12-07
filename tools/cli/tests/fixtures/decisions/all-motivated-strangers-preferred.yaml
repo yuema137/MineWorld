@@ -1,0 +1,11 @@
+# Test-only (#686, motivated_town.rs): every seat `motivated`, with the stranger-preferring scoring that
+# F-DLb-6 removed, rebuilt from data. A stranger reads familiarity 0, which this curve maps to 1 000, while
+# anybody spoken to once (familiarity ≥ 1) falls back to the default curve (400 at 0, 1 000 at 1 000). The
+# unknown then outscore the known, as they did when a stranger scored a neutral 1 000. It is the
+# counterfactual the default run is compared with, on the same seed.
+models:
+  motivated:
+    parameters:
+      curve:
+        familiarity: [[0, 1000], [1, 400], [1000, 1000]]
+default: motivated

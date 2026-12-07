@@ -16,6 +16,7 @@ this module too.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import shutil
 from collections.abc import Mapping, Sequence
@@ -57,10 +58,105 @@ AGREE = (
     ("jog", "min_mm"),
 )
 CLIPS = ("stand", "walk", "jog")
+# The one command that reproduces the recorded blocks (PIPELINE.md §15.1; issue #704): the repository's uv
+# environment holds the contact libraries G-9w judges with (`pyproject.toml` dev group, DEP-142).
+COMMAND = "uv run --locked python tools/character_pipeline/cast.py ground --out <dir>"
+# module -> distribution: what `measure` imports to judge (numpy for G-4w, libigl for G-9w).
+NEEDED = {"numpy": "numpy", "igl": "libigl"}
+# What says the Stand loop played (filters, not bounds; PR #738 review, measured through the real probe):
+# - some bone's pose changed at least this much over the loop from its first frame (a frozen body reads about
+#   0; the turn from the global rest cannot tell, an unanimated body reads 71° from it);
+STAND_CHANGE_DEG = 1.0
+# - the Stand clip's playback advanced at least this share of the clip, forward steps only (an animated body
+#   reads 1.000 of it, a frozen tree 0.0);
+STAND_ADVANCE_SHARE = 0.9
+# - and no run of frames longer than this went without advancing (a clip that plays, then stops).
+STAND_STALL_S = 1.0
+# A probe log line that means the scratch project did not build the client as the client builds it: a
+# script that did not parse or load, or a call into one that did not. The numbers it dumps describe a
+# broken build (issue #704: every body unanimated and unlifted), so the run is refused, not judged.
+BROKEN_BUILD = (
+    "SCRIPT ERROR:",
+    "Failed to load script",
+    "Failed loading resource",
+    "Resource file not found",
+    "Cannot open file",
+)
 
 
 class GroundError(Exception):
-    """A body cannot be staged, Godot is missing, or the run wrote no measurement."""
+    """A body cannot be staged, Godot is missing, the run wrote no measurement, the probe's build broke,
+    or the contact libraries are missing."""
+
+
+def require_judge() -> None:
+    """Refuse before Godot runs when the interpreter cannot judge: without libigl every G-9w frame
+    "cannot look", and the arms block comes back empty (issue #704)."""
+    missing = [dist for module, dist in NEEDED.items() if importlib.util.find_spec(module) is None]
+    if missing:
+        raise GroundError(
+            f"this interpreter lacks {', '.join(missing)}, which the gates judge with; run `{COMMAND}` "
+            "from the repository root (PIPELINE.md §15.1)"
+        )
+
+
+def broken_build(log: str) -> list[str]:
+    """The probe log's lines that mean the scratch project's scripts did not build (`BROKEN_BUILD`)."""
+    return [line.strip() for line in log.splitlines() if any(mark in line for mark in BROKEN_BUILD)]
+
+
+def import_errors(log: str) -> list[str]:
+    """The import log's `ERROR:` lines: an asset the scratch project could not import."""
+    return [line.strip() for line in log.splitlines() if "ERROR:" in line]
+
+
+def unmeasured(report: Mapping[str, object], chosen: Sequence[Body]) -> list[str]:
+    """The positive check, whatever Godot printed: every body asked for has a row with numeric rest and Stand
+    readings, and its Stand loop played. "Played" is the probe's own `stand_motion` (`pose_sheet.gd`): the
+    Stand clip's position could be read (`Human.stand_clip_position`, which follows the client's tree layout),
+    some bone's pose changed at least `STAND_CHANGE_DEG` over the loop, the clip advanced at least
+    `STAND_ADVANCE_SHARE` of its length in forward steps, and it never stalled longer than `STAND_STALL_S`.
+    The lowest point alone cannot say: a body standing still on the floor reads the same at rest and through
+    the loop (hugo-marchetti: 0.0 mm for all three), and so does a body the probe never animated (issue #704).
+    One line per failing body."""
+    rows = {str(r.get("id")): r for r in cast(list[dict[str, object]], report.get("bodies", []))}
+    problems: list[str] = []
+    for body in chosen:
+        row = rows.get(body.id)
+        if row is None:
+            problems.append(f"{body.id}: no row in the probe's result")
+            continue
+        rest, low, high = _at(row, ("rest_mm",)), _at(row, ("stand", "min_mm")), _at(row, ("stand", "max_mm"))
+        if rest is None or low is None or high is None:
+            problems.append(f"{body.id}: no rest or Stand reading in the probe's result")
+            continue
+        motion = row.get("stand_motion")
+        readable = _get(motion, "position_readable")
+        change = _at(row, ("stand_motion", "loop_change_deg"))
+        advanced = _at(row, ("stand_motion", "clip_advanced_s"))
+        length = _at(row, ("stand_motion", "clip_length_s"))
+        stall = _at(row, ("stand_motion", "longest_stall_s"))
+        if readable is False:
+            problems.append(
+                f"{body.id}: no Stand position: the probe could not read the Stand clip's playback position "
+                "(Human.stand_clip_position returned no number; does it follow the client's tree layout?)"
+            )
+        elif readable is not True or None in (change, advanced, length, stall):
+            problems.append(f"{body.id}: no Stand motion reading in the probe's result")
+        else:
+            change_v, advanced_v = cast(float, change), cast(float, advanced)
+            length_v, stall_v = cast(float, length), cast(float, stall)
+            if (
+                change_v < STAND_CHANGE_DEG
+                or advanced_v < STAND_ADVANCE_SHARE * length_v
+                or stall_v > STAND_STALL_S
+            ):
+                problems.append(
+                    f"{body.id}: the Stand loop did not play (the pose changed at most {change_v}° over the "
+                    f"loop, the clip advanced {advanced_v} s of {length_v} s, longest stall {stall_v} s): "
+                    "the body was never animated"
+                )
+    return problems
 
 
 @dataclass(frozen=True)
@@ -143,6 +239,7 @@ def run(
 ) -> dict[str, object]:
     """Run the probe and judge every body from its dump. Each dump is deleted once read, unless kept."""
     plants = plants or Plants()
+    require_judge()
     godot = pose_sheet.find_godot(environ)
     project = out / ".project"
     stage(repo_root, project, chosen)
@@ -187,9 +284,25 @@ def run(
         (out / "poses").mkdir(parents=True, exist_ok=True)
         probe += ["--dump-pose", str((out / "poses").resolve())]
     pose_sheet.run_logged(probe, out / "probe.log", pose_sheet.RENDER_TIMEOUT_S * 6)
+    imported = import_errors((out / "import.log").read_text(errors="replace"))
+    if imported:
+        raise GroundError(
+            f"the scratch project did not import ({len(imported)} lines, first: {imported[0]}); "
+            f"see {out / 'import.log'}"
+        )
+    broken = broken_build((out / "probe.log").read_text(errors="replace"))
+    if broken:
+        raise GroundError(
+            f"the probe's scratch project did not build ({len(broken)} lines, first: {broken[0]}): a script "
+            "error in the client or probe code, or a file the client loads missing from pose_sheet.COPIED; "
+            f"see {out / 'probe.log'}"
+        )
     if not result.exists():
         raise GroundError(f"Godot wrote no {result}; see {out / 'probe.log'}")
     report = cast(dict[str, object], json.loads(result.read_text()))
+    problems = unmeasured(report, chosen)
+    if problems:
+        raise GroundError(f"the probe did not measure every body: {'; '.join(problems)}")
     tol = tolerances or Tolerances.load(repo_root / TOLERANCES)
     for row in cast(list[dict[str, object]], report["bodies"]):
         dump = dumps / f"{row['id']}.mwcf"

@@ -9,7 +9,8 @@ quits itself bypasses the drain, and the next one is easy to miss by eye; this c
 
 - a call: `get_tree().quit(...)`, `probe.get_tree().quit(...)`, a SceneTree script's bare `quit(...)`;
 - by name: `"quit"` (or `&"quit"`) as the method of `call`, `callv`, `call_deferred` or `Callable(...)`;
-- by reference: `quit.call(...)`, `quit.callv(...)`, `quit.call_deferred(...)`, `quit.bind(...)`.
+- by reference: `quit.call(...)`, `quit.bind(...)` and the rest, and a reference stored or passed
+  (`var f := get_tree().quit`, `connect(get_tree().quit)`): any use of the word `quit` as code.
 
 The headless checks and tools are held to it too. Without a RenderingDevice the helper quits at once, so for
 them the rule costs nothing and keeps one quit path everywhere. `clients/protocol` is outside the scan: its checks
@@ -35,8 +36,11 @@ HELPER = f"{CLIENT}/scripts/slice/slice_quit.gd"
 # read with string literals removed.
 QUIT_CALL = re.compile(r"(?<![A-Za-z0-9_])quit\s*\(")
 DECLARATION = re.compile(r"^\s*(static\s+)?func\s+quit\s*\(")
-# `quit` as a Callable: `quit.call(`, `.callv(`, `.call_deferred(`, `.bind(`; read with string literals removed.
-QUIT_REFERENCE = re.compile(r"(?<![A-Za-z0-9_])quit\s*\.\s*(call|callv|call_deferred|bind)\b")
+# `quit` as a Callable: any other use of the word `quit` as code, which in GDScript names the method itself:
+# `quit.call(`, `.bind(`, a reference stored (`var f := get_tree().quit`) or passed (`connect(get_tree().quit)`,
+# `timeout.connect(quit)`) (#657 review, LOW). Read with string literals removed; a longer name (`quit_requested`,
+# `auto_accept_quit`) is not the word.
+QUIT_REFERENCE = re.compile(r"(?<![A-Za-z0-9_])quit(?![A-Za-z0-9_])(?!\s*\()")
 # "quit" named as the method of a dynamic call or a Callable; read with the string literals kept.
 QUIT_BY_NAME = re.compile(
     r"(?<![A-Za-z0-9_])(call|callv|call_deferred)\s*\(\s*&?[\"']quit[\"']"
@@ -128,6 +132,14 @@ CASES = [
     ("\tvar q := get_tree().quit.bind(0)", True),
     ("\tquit.call_deferred(1)", True),
     ("\tcall_deferred_quit.call(0)", False),
+    # A reference stored or passed (#657 review, LOW).
+    ("\tvar f := get_tree().quit", True),
+    ("\ttimer.timeout.connect(get_tree().quit)", True),
+    ("\ttimer.timeout.connect(quit)", True),
+    ("\tvar q: Callable = probe.get_tree().quit  # later q.call(0)", True),
+    ("\tmenu.quit_requested.connect(close_game)", False),
+    ("\tget_tree().auto_accept_quit = false", False),
+    ("\tvar quitting := true", False),
 ]
 
 

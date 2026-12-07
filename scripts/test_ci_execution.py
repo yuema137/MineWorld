@@ -133,7 +133,11 @@ class ExecutionTests(unittest.TestCase):
         self.assertGreater(count, 0)
         self.assertEqual(listed, [f"{k}/{count}" for k in range(1, count + 1)])
         self.assertIn("shard: ${{ matrix.shard }}", job)
-        self.assertIn("python --shard ${{ matrix.shard }}", job)
+        # Off Linux the shard goes through the shared native action (#713), which passes it to the layer.
+        self.assertIn("uses: ./.github/actions/python-native\n        with:\n          shard: ${{ matrix.shard }}", job)
+        action = (ci_layer.ROOT / ".github" / "actions" / "python-native" / "action.yml").read_text(encoding="utf-8")
+        self.assertIn('ci_layer.py python --shard "$SHARD"', action)
+        self.assertIn('ci_layer.py python --areas "$AREAS" --shard "$SHARD"', action)
 
     def test_a_draft_is_read_live_and_a_required_gate_fails_on_it_never_skips(self):
         """#685: a run started by a push made while the pull request was a draft, kept by the concurrency group
@@ -189,12 +193,148 @@ class ExecutionTests(unittest.TestCase):
         needs = re.search(r"^    needs: \[(.*)\]$", gate, re.MULTILINE)
         self.assertIsNotNone(needs, gate)
         self.assertIn("farfield", [n.strip() for n in needs.group(1).split(",")])
-        self.assertIn("WANT_FARFIELD: ${{ needs.changes.outputs.impact_farfield }}", gate)
-        self.assertIn('[ "$FARFIELD" = success ] || status=1; fi', gate)
+        # The gate's WANT_FARFIELD is farfield's own selection, verbatim (#697): one rule for every mode.
+        selection = re.search(r"    if: >-\n(.*?)\) && \(\n", farfield, re.DOTALL)
+        self.assertIsNotNone(selection, farfield)
+        want = re.search(r"WANT_FARFIELD: \$\{\{ (.*) \}\}", gate)
+        self.assertIsNotNone(want, gate)
+        self.assertEqual(" ".join(want.group(1).split()), " ".join(selection.group(1).split())[1:])
+        self.assertIn('[ "$FARFIELD" = success ] || farfield=1; fi', gate)
         self.assertNotIn('"$FARFIELD" = skipped', gate)
-        self.assertIn('if [ "$WANT_FARFIELD" = true ]', gate)
+        self.assertEqual(gate.count('if [ "$WANT_FARFIELD" = true ]'), 1, "judged in one place")
         impact = text[text.index("\n  impact-godot:\n") :]
         self.assertIn("layer: clients-impact", impact[: impact.index("\n\n")])
+
+    def _gate(self, text: str, name: str) -> str:
+        start = text.index(f"\n  {name}:\n")
+        return text[start : text.index("\n\n", start + 1)]
+
+    def _run_gate(self, gate: str, cases: list[tuple[str, dict[str, str], int]]) -> None:
+        """Executes a gate's own `run:` script under the runner's bash flags (`bash -e {0}` with pipefail)."""
+        bash = shutil.which("bash")
+        self.assertIsNotNone(bash, "the gates are bash scripts; fast runs on ubuntu")
+        script = "\n".join(line[10:] for line in gate.split("        run: |\n", 1)[1].splitlines())
+        with tempfile.TemporaryDirectory() as scratch:
+            path = Path(scratch) / "gate.sh"
+            path.write_text(script, encoding="utf-8")
+            for name, env, want in cases:
+                environment = {"PATH": os.environ["PATH"], "GITHUB_STEP_SUMMARY": str(Path(scratch) / "summary"), **env}
+                done = subprocess.run(
+                    [bash, "--noprofile", "--norc", "-eo", "pipefail", str(path)],
+                    env=environment, capture_output=True, text=True, check=False,
+                )
+                self.assertEqual(done.returncode, want, f"{name}: {done.stdout}{done.stderr}")
+
+    def test_a_full_run_judges_python_farfield_and_platforms_and_an_unselected_job_is_not_judged(self):
+        """#697: on a full code run the `python` matrix, `platforms (windows-2025)` and (when clients changed)
+        `farfield` ran but fed no required gate, so run 47640381561 reported `test` green with a python shard red.
+        `test` now judges python and farfield, `test-windows` judges platforms: selected, only success passes;
+        not selected by the mode, the skip is not judged. Executes each gate's own script."""
+        text = (ci_layer.ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        selected = "needs.changes.outputs.code == 'true' && needs.changes.outputs.mode == 'full' && ("
+        for job in ("test-shard", "python", "platforms"):
+            start = text.index(f"\n  {job}:\n")
+            self.assertIn(selected, text[start : text.index("\n    steps:", start)], job)
+        for name, judged, env in (("test", {"python", "farfield"}, "FULL_PYTHON: ${{ needs.python.result }}"),
+                                  ("test-windows", {"platforms"}, "PLATFORMS: ${{ needs.platforms.result }}")):
+            gate = self._gate(text, name)
+            needs = re.search(r"^    needs: \[(.*)\]$", gate, re.MULTILINE)
+            self.assertIsNotNone(needs, gate)
+            self.assertLessEqual(judged, {n.strip() for n in needs.group(1).split(",")}, name)
+            self.assertIn(env, gate)
+        self.assertNotIn("platforms", self._gate(text, "test"), "platforms is Windows-only: test-windows judges it")
+        green = {"CHANGES": "success", "CODE": "true", "RESULT": "success", "ARCHIVE": "success"}
+        full = {**green, "MODE": "full", "FULL_PYTHON": "success", "WANT_FARFIELD": "true", "FARFIELD": "success"}
+        impact = {**green, "MODE": "impact", "FULL_PYTHON": "skipped", "WANT_FARFIELD": "false",
+                  "FARFIELD": "skipped", "RESULT": "skipped"}
+        self._run_gate(self._gate(text, "test"), [
+            ("full, all green", full, 0),
+            ("full, a python shard red", {**full, "FULL_PYTHON": "failure"}, 1),
+            ("full, python skipped", {**full, "FULL_PYTHON": "skipped"}, 1),
+            ("full, python cancelled", {**full, "FULL_PYTHON": "cancelled"}, 1),
+            ("full, clients changed, farfield cancelled", {**full, "FARFIELD": "cancelled"}, 1),
+            ("full, clients changed, farfield red", {**full, "FARFIELD": "failure"}, 1),
+            ("full, clients changed, farfield skipped", {**full, "FARFIELD": "skipped"}, 1),
+            ("full, clients unchanged, farfield skipped", {**full, "WANT_FARFIELD": "false", "FARFIELD": "skipped"}, 0),
+            ("impact, nothing selected", impact, 0),
+            ("impact, core wanted and green", {**impact, "WANT_CORE": "true", "CORE": "success"}, 0),
+            ("impact, impact-python wanted and red", {**impact, "WANT_PYTHON": "x", "PYTHON": "failure"}, 1),
+            ("impact, farfield wanted and cancelled", {**impact, "WANT_FARFIELD": "true", "FARFIELD": "cancelled"}, 1),
+            ("impact, farfield wanted and green", {**impact, "WANT_FARFIELD": "true", "FARFIELD": "success"}, 0),
+            ("docs, nothing ran", {**impact, "MODE": "docs", "CODE": "false"}, 0),
+        ])
+        windows = {**green, "MODE": "full", "PLATFORMS": "success", "WANT": "false", "NATIVE": "skipped"}
+        self._run_gate(self._gate(text, "test-windows"), [
+            ("full, all green", windows, 0),
+            ("full, platforms red", {**windows, "PLATFORMS": "failure"}, 1),
+            ("full, platforms skipped", {**windows, "PLATFORMS": "skipped"}, 1),
+            ("full, a shard red", {**windows, "RESULT": "failure"}, 1),
+            ("impact, platforms not selected", {**windows, "MODE": "impact", "PLATFORMS": "skipped",
+                                                "RESULT": "skipped"}, 0),
+            ("docs, nothing ran", {**windows, "MODE": "docs", "CODE": "false", "PLATFORMS": "skipped"}, 0),
+        ])
+
+    def test_a_platform_specific_python_change_is_judged_on_each_os_by_its_own_gate(self):
+        """#712 review: impact-python ran on ubuntu only, so a Windows-only Python change never ran on Windows.
+        A platform-specific change with a selected area runs impact-python-windows and impact-python-macos, and
+        `test-windows` / `test-macos` each judge their own OS's leg (beside impact-core-native); without a
+        platform-specific change the legs are not selected and not judged. Executes each gate's own script."""
+        text = (ci_layer.ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        # #713 R1: only the areas holding a platform-marked file, sharded; the gate's WANT is the job's selection.
+        selected = "needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_python_native != '' &&"
+        for gate, leg, runner in (("test-windows", "impact-python-windows", "windows-2025"),
+                                  ("test-macos", "impact-python-macos", "macos-26")):
+            job = text[text.index(f"\n  {leg}:\n") :]
+            job = job[: job.index("\n\n")]
+            self.assertIn(selected, job, leg)
+            self.assertIn(f"runs-on: {runner}", job, leg)
+            self.assertIn("shard: ${{ fromJSON(needs.changes.outputs.impact_python_native_shards) }}", job, leg)
+            self.assertIn("uses: ./.github/actions/python-native", job, leg)
+            self.assertIn("areas: ${{ needs.changes.outputs.impact_python_native }}", job, leg)
+            body = self._gate(text, gate)
+            needs = re.search(r"^    needs: \[(.*)\]$", body, re.MULTILINE)
+            self.assertIsNotNone(needs, gate)
+            self.assertIn(leg, {n.strip() for n in needs.group(1).split(",")}, gate)
+            self.assertIn(f"NATIVE_PYTHON: ${{{{ needs.{leg}.result }}}}", body)
+            self.assertIn("WANT_PYTHON: ${{ needs.changes.outputs.impact_python_native != '' }}", body)
+            base ={"CHANGES": "success", "CODE": "true", "MODE": "impact", "WANT": "false", "NATIVE": "skipped",
+                    "WANT_PYTHON": "false", "NATIVE_PYTHON": "skipped", "RESULT": "skipped"}
+            self._run_gate(body, [
+                (f"{gate}: no platform-specific change", base, 0),
+                (f"{gate}: platform Python, its leg green", {**base, "WANT_PYTHON": "true", "NATIVE_PYTHON": "success"}, 0),
+                (f"{gate}: platform Python, its leg red", {**base, "WANT_PYTHON": "true", "NATIVE_PYTHON": "failure"}, 1),
+                (f"{gate}: platform Python, its leg skipped", {**base, "WANT_PYTHON": "true"}, 1),
+                (f"{gate}: platform Rust and Python, Rust red", {**base, "WANT": "true", "NATIVE": "failure",
+                                                               "WANT_PYTHON": "true", "NATIVE_PYTHON": "success"}, 1),
+                (f"{gate}: platform Rust only, green", {**base, "WANT": "true", "NATIVE": "success"}, 0),
+            ])
+        # A native leg's shards run exactly the selected areas' commands, each once (ci_layer `--areas --shard`).
+        areas = {"cognition/lm-controller", "sdk/python"}
+        lm_pytest = ["uv", "run", "--locked", "pytest", "cognition/lm-controller"]
+        setup = [["cargo", "build", "-p", "mineworld-cli"], *ci_layer.PYTHON_STATIC]
+        whole = [c for c in ci_layer.commands_of("python", None, areas=areas)
+                 if c != lm_pytest and c not in setup and "check_scratch.py" not in " ".join(c)]
+        shards = [ci_layer.commands_of("python", f"{k}/3", areas=areas) for k in (1, 2, 3)]
+        flat = [c for shard in shards for c in shard]
+        for command in whole:
+            self.assertEqual(flat.count(command), 1, command)
+        lm = sorted(f for c in flat if c[:4] == lm_pytest[:4] for f in c[4:] if f.startswith("cognition/lm-controller/"))
+        self.assertEqual(lm, ci_python_shard.lm_files(ci_layer.ROOT))
+        self.assertFalse([c for c in flat if c not in setup and "clients/agent" in " ".join(c)],
+                         "an unselected area's tests never run (the static checks cover every area, as on Linux)")
+
+    def test_fast_installs_godot_only_when_the_change_can_reach_the_parse(self):
+        """DP-2 (operator, 2026-12-05): `fast`'s Godot action, the GDScript parse and the slice-probe regression run
+        only when `changes` says `gdscript`; no other step of `fast` is gated on it. Read as text."""
+        text = (ci_layer.ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn("gdscript: ${{ steps.classify.outputs.gdscript }}", text[: text.index("\n  fast:\n")])
+        fast = text[text.index("\n  fast:\n") : text.index("\n\n", text.index("\n  fast:\n") + 1)]
+        gated = "needs.changes.outputs.gdscript == 'true'"
+        for step in ("uses: ./.github/actions/godot", "name: Parse the Godot clients' scripts",
+                     "name: Slice-probe failed-check exit regression"):
+            head = fast[: fast.index(step)]
+            self.assertIn(gated, head[head.rindex("      - if:") :], step)
+        self.assertEqual(fast.count(gated), 3, "exactly the three Godot steps")
 
     def test_the_workflow_runs_every_removability_shard_and_the_gate_needs_them(self):
         """#646 review: the workflow's removability-shard matrix is exactly {3d, lm} x {1/N .. N/N}, and the
@@ -239,6 +379,23 @@ class ExecutionTests(unittest.TestCase):
                         tested += [ci_shard.LIB_BINS] if "--lib" in command else []
                         tested += [ci_shard.DOC] if "--doc" in command else []
         self.assertEqual(sorted(tested), sorted(units))
+
+    def test_a_cargo_cache_restores_only_its_own_layer(self):
+        """#655 review: `native-<os>-core-` prefix-matched `native-<os>-core-archive-<hash>`, so a shard restored the
+        archive job's cache. The layer name ends at `@`, which no layer name holds: every Cargo cache key is
+        `<prefix>@<hash>` and its restore key is exactly `<prefix>@`."""
+        names = [".github/actions/layer/action.yml", ".github/actions/native/action.yml", ".github/workflows/cold-start.yml"]
+        for name in names:
+            text = (ci_layer.ROOT / name).read_text(encoding="utf-8")
+            keys = re.findall(r"^\s+key: ((?:cargo|native)-.*)$", text, re.MULTILINE)
+            restores = re.findall(r"^\s+restore-keys: ((?:cargo|native)-.*)$", text, re.MULTILINE)
+            self.assertTrue(keys, name)
+            self.assertEqual(len(keys), len(restores), name)
+            for key, restore in zip(keys, restores, strict=True):
+                self.assertTrue(restore.endswith("@"), (name, restore))
+                self.assertEqual(key[: len(restore)], restore, (name, key))
+                self.assertNotIn("@", restore[:-1], (name, restore))
+        self.assertTrue(all("@" not in layer for layer in ci_layer.LAYERS))
 
     def test_archive_has_no_regular_cargo_build(self):
         commands = ci_shard.commands(
