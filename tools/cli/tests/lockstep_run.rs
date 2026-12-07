@@ -435,6 +435,14 @@ fn a_broken_child_stops_the_run_by_name_and_the_save_resumes() {
             .expect("the binary runs");
         let said = failed(&output);
         assert!(said.contains(named), "{name}: {said}");
+        if name == "dies" {
+            // The planted exit code: `exit status: 3` on Unix, `exit code: 3` on Windows.
+            assert!(
+                said.lines()
+                    .any(|line| line.contains(named) && line.trim_end().ends_with(": 3")),
+                "{name}: the child's exit code 3 is named: {said}"
+            );
+        }
         resumes_without_the_child(&save);
     }
 }
