@@ -453,6 +453,118 @@ def test_a_realistic_trace_stream_counts_each_request_once() -> None:
     assert run(counts()) == [1, 2]
 
 
+class SteppedTransport(httpx2.AsyncBaseTransport):
+    """Replays a given trace stream and records `requests_sent` after each event, then answers, fails mid-request
+    (`httpx2.WriteError`, as httpcore2 raises when a body write fails), or hangs until cancelled."""
+
+    def __init__(self, events: tuple[str, ...], end: str) -> None:
+        self.events = events
+        self.end = end
+        self.backend: OpenAICompatibleBackend | None = None
+        self.counts: list[tuple[str, int]] = []
+        self.reached = asyncio.Event()
+
+    async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+        trace = request.extensions.get("trace")
+        assert trace is not None and self.backend is not None
+        for event in self.events:
+            await trace(event, {})
+            self.counts.append((event, self.backend.requests_sent))
+        self.reached.set()
+        if self.end == "fail":
+            raise httpx2.WriteError("the body write failed")
+        if self.end == "hang":
+            await asyncio.sleep(60)
+        return httpx2.Response(200, content=json.dumps(ANSWER).encode())
+
+
+def _stepped(events: tuple[str, ...], end: str) -> tuple[SteppedTransport, OpenAICompatibleBackend]:
+    transport = SteppedTransport(events, end)
+    config = BackendConfig.model_validate(
+        {"kind": "openai-compatible", "base_url": "http://127.0.0.1:9/v1", "model": "test-model"}
+    )
+    backend = OpenAICompatibleBackend(config, None, transport=transport)
+    transport.backend = backend
+    return transport, backend
+
+
+BEFORE_THE_BODY = (
+    "connection.connect_tcp.started",
+    "connection.connect_tcp.complete",
+    "http11.send_request_headers.started",
+    "http11.send_request_headers.complete",
+    "http11.send_request_body.started",
+)
+
+
+def test_a_request_whose_body_never_completes_is_not_sent_however_much_else_completed() -> None:
+    """Coordinator mutant on #745 (survived): counting on any `.complete` event charges a request whose connection
+    and headers completed but whose body never left. The rule is "a call cut before its body left is not a request
+    sent": a body write that fails, or a call cancelled mid-body, leaves `requests_sent` at 0."""
+    failed, backend = _stepped((*BEFORE_THE_BODY, "http11.send_request_body.failed"), "fail")
+
+    async def fails() -> int:
+        try:
+            outcome = await backend.complete(golden_request())
+            assert isinstance(outcome, BackendFailure) and outcome.reason == "unreachable"
+            return backend.requests_sent
+        finally:
+            await backend.aclose()
+
+    assert run(fails()) == 0
+    assert all(count == 0 for _, count in failed.counts), failed.counts
+
+    hanging, backend = _stepped(BEFORE_THE_BODY, "hang")
+
+    async def cancelled() -> int:
+        call = asyncio.ensure_future(backend.complete(golden_request()))
+        await hanging.reached.wait()
+        call.cancel()
+        try:
+            await call
+        except asyncio.CancelledError:
+            pass
+        await backend.aclose()
+        return backend.requests_sent
+
+    assert run(cancelled()) == 0
+
+
+def test_a_connection_retried_after_a_completed_connect_counts_once_and_only_at_the_body() -> None:
+    """A connect that completed, then a connection that failed and was retried (httpcore2's `connection.retry.*`):
+    nothing counts until the body is written, and then exactly once."""
+    events = (
+        "connection.connect_tcp.started",
+        "connection.connect_tcp.complete",
+        "connection.start_tls.started",
+        "connection.start_tls.failed",
+        "connection.retry.started",
+        "connection.retry.complete",
+        "connection.connect_tcp.started",
+        "connection.connect_tcp.complete",
+        "http11.send_request_headers.started",
+        "http11.send_request_headers.complete",
+        "http11.send_request_body.started",
+        "http11.send_request_body.complete",
+        "http11.receive_response_headers.started",
+        "http11.receive_response_headers.complete",
+    )
+    transport, backend = _stepped(events, "answer")
+
+    async def answered() -> int:
+        try:
+            assert isinstance(await backend.complete(golden_request()), Completion)
+            return backend.requests_sent
+        finally:
+            await backend.aclose()
+
+    assert run(answered()) == 1
+    body = events.index("http11.send_request_body.complete")
+    assert [count for _, count in transport.counts] == [0] * body + [1] * (len(events) - body), (
+        transport.counts
+    )
+
+
 def _cut_through_the_adapter(after_written: bool) -> int:
     transport = GatedTransport()
     config = BackendConfig.model_validate(
