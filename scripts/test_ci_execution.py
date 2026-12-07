@@ -299,8 +299,10 @@ class ExecutionTests(unittest.TestCase):
         self.assertIn("target: [3d, lm]", warm)
         self.assertIn("layer: removability-${{ matrix.target }}-warm", warm)
         self.assertIn("cache: removability-${{ matrix.target }}", warm)
-        report = nightly[nightly.index("\n  report:\n") :]
-        self.assertNotIn("cache-warm", report[: report.index("    steps:")], "warming is not a verdict job")
+        # The report needs cache-warm only to note it (ci_nightly.py NOTED_JOBS): never a verdict job (#722 review).
+        import ci_nightly
+        self.assertNotIn("cache-warm", {job for job, _ in ci_nightly.JOBS}, "warming is not a verdict job")
+        self.assertIn("cache-warm", ci_nightly.NOTED_JOBS)
         for target in ("3d", "lm"):
             self.assertEqual(ci_layer.LAYERS[f"removability-{target}-warm"],
                              [[*ci_layer.LAYERS[f"removability-{target}"][0], "--build-only"]])

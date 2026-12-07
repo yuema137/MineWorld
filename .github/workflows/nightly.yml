@@ -1166,6 +1166,8 @@ jobs:
       - memory-scale-12-mac
       - memory-scale-12-windows
       - optional-linux
+      # Noted, not judged (ci_nightly.py NOTED_JOBS): a failed cache-warm is one line in the night's text.
+      - cache-warm
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 10

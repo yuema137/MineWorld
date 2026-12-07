@@ -729,6 +729,21 @@ VERDICT_FILE = "night-verdict.json"
 """What the verdict step hands the report step: {"verdict": "green"|"red", "skipped": bool, "body": str}."""
 
 
+NOTED_JOBS = ("cache-warm",)
+"""Jobs the report needs but does not judge (#722 review): their result is a line in the night's text, never a verdict
+row and never a reporting failure. `cache-warm` writes main's removability Cargo caches; a failure means slower pull
+requests, not a red night."""
+
+
+def cache_warm_note(needs: dict[str, dict[str, object]]) -> str:
+    """One line when `cache-warm` neither succeeded nor was skipped, so a cold cache does not go unnoticed."""
+    result = str(needs.get("cache-warm", {}).get("result", "skipped"))
+    if result in ("success", "skipped"):
+        return ""
+    return (f"\n**cache-warm: {result}.** Pull requests restore an older removability Cargo cache, or none, until it "
+            f"succeeds; this does not change the night's verdict (#698).\n")
+
+
 def night_verdict(artifacts: Path) -> int:
     """`report`'s first step, VERDICT_STEP: the night's own verdict, written to VERDICT_FILE and the job summary
     before anything is reported. It exits 1 iff the night is not green, so its conclusion is the verdict the next
@@ -743,6 +758,7 @@ def night_verdict(artifacts: Path) -> int:
     else:
         body, code = night_body(env, needs, gate_result, artifacts)
         skipped = False
+    body += cache_warm_note(needs)
     print(body, flush=True)
     if env.get("GITHUB_STEP_SUMMARY"):
         Path(env["GITHUB_STEP_SUMMARY"]).write_text(body, encoding="utf-8")
@@ -890,6 +906,23 @@ def no_verdict_file_report() -> tuple[list[tuple[str, bool]], int]:
         os.environ.clear()
         os.environ.update(saved[2])
     return posted, code
+
+
+def cache_warm_verdict(result: str) -> tuple[int, bool]:
+    """The verdict step on a green skipped night whose cache-warm ended `result`: its exit code, and whether the
+    night's text notes it (no network)."""
+    saved = dict(os.environ)
+    os.environ.update({"NEEDS": json.dumps({"gate": {"result": "success"}, "cache-warm": {"result": result}}),
+                       "GATE_RUN": "false", "GATE_REASON": "skipped: main unmoved", "GATE_INHERITED": "green"})
+    os.environ.pop("GITHUB_STEP_SUMMARY", None)
+    try:
+        with tempfile.TemporaryDirectory() as scratch, contextlib.redirect_stdout(io.StringIO()):
+            code = night_verdict(Path(scratch))
+            body = json.loads((Path(scratch) / VERDICT_FILE).read_text(encoding="utf-8"))["body"]
+    finally:
+        os.environ.clear()
+        os.environ.update(saved)
+    return code, "cache-warm: " in body
 
 
 def green_close_fails() -> int:
@@ -1131,8 +1164,16 @@ def self_test_workflow() -> list[tuple[str, bool]]:
         ("every layer a nightly job runs or judges records its result (NIGHTLY_LAYERS)",
          bool(recorded) and bool(run) and (run | judged) <= recorded),
         ("every job of JOBS is a job of the workflow", jobs <= keys),
-        ("the report needs the gate and exactly JOBS", needs[:1] == ["gate"] and set(needs[1:]) == jobs
-         and len(needs) == len(jobs) + 1),
+        ("the report needs the gate, exactly JOBS and the noted jobs",
+         needs[:1] == ["gate"] and set(needs[1:]) == jobs | set(NOTED_JOBS)
+         and len(needs) == len(jobs) + len(NOTED_JOBS) + 1 and not set(NOTED_JOBS) & jobs),
+        # #722 review: a failed cache-warm is a line, never a verdict row or a reporting failure.
+        ("a failed cache-warm adds one line", "cache-warm: failure" in cache_warm_note({"cache-warm": {"result":
+                                                                                                        "failure"}})),
+        ("a successful or skipped cache-warm adds nothing",
+         cache_warm_note({"cache-warm": {"result": "success"}}) == cache_warm_note({}) == ""),
+        ("a failed cache-warm leaves a green night green",
+         cache_warm_verdict("failure") == (0, True)),
         ("every repeat shard of an OS is in JOBS",
          all(job in jobs for _, shards, _ in REPEAT_OS for job in shards)),
         # #721 review R1: the gate reads the verdict step by name; it runs first, always, before the report step.
