@@ -356,9 +356,10 @@ class GatedTransport(httpx2.AsyncBaseTransport):
     """A transport that, like httpcore, traces `send_request_body.complete` once a request's body is written; here
     the write waits for `opened`, so a test can cut a call before or after its request left."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, hold_s: float = 60.0) -> None:
         self.opened = asyncio.Event()
         self.written = asyncio.Event()
+        self.hold_s = hold_s
 
     async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
         await self.opened.wait()
@@ -366,8 +367,31 @@ class GatedTransport(httpx2.AsyncBaseTransport):
         if trace is not None:
             await trace("http11.send_request_body.complete", {})
         self.written.set()
-        await asyncio.sleep(60)
+        await asyncio.sleep(self.hold_s)
         return httpx2.Response(200, content=json.dumps(ANSWER).encode())
+
+
+def test_an_answered_request_is_counted_once_traced_or_not() -> None:
+    """Red team 565-20261205 (LOW): `requests_sent` counts each answered request exactly once, whether the
+    transport traced the write (counted there, not again on the answer) or emitted no trace (httpx2's mock:
+    counted on the answer, the fallback)."""
+    traced = GatedTransport(hold_s=0)
+    traced.opened.set()
+    config = BackendConfig.model_validate(
+        {"kind": "openai-compatible", "base_url": "http://127.0.0.1:9/v1", "model": "test-model"}
+    )
+
+    async def answered(backend: OpenAICompatibleBackend, calls: int) -> int:
+        try:
+            for _ in range(calls):
+                assert isinstance(await backend.complete(golden_request()), Completion)
+            return backend.requests_sent
+        finally:
+            await backend.aclose()
+
+    assert run(answered(OpenAICompatibleBackend(config, None, transport=traced), 2)) == 2
+    mock = Server(_ok())
+    assert run(answered(_backend(mock, structured_output="none"), 3)) == 3
 
 
 def _cut_through_the_adapter(after_written: bool) -> int:

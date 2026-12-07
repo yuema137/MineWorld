@@ -270,6 +270,10 @@ max_in_flight       = 2                                 # the default, stated as
 call_timeout_s      = 20                                # the default, stated as run
 ```
 
+这里不用按世界日计的预算（MA-3a，PR #691）：`calls_per_world_day` 和 `tokens_per_world_day` 只有写在 `[budgets]` 下才生效。
+MA-3a 之前的版本写下的 `ledger` 不做迁移：第一次启动时它被改名为 `cognition-state/budget.sqlite.schema1`，由一个新的 ledger
+取代，终端 2 会打印一行 `[cognition] budgets.ledger:` 说明此事。两次 luna 会话要用同一个版本运行，这样上限才能跨越两次会话。
+
 **依次跑每个模型**（`X` 是 `$TQ` 或 `$TL`）。在 checkout 根目录开两个终端，最后再用第三个终端查看。终端 1 运行无界面的世界，
 Alice 用语言模型，其他人用规则：
 
@@ -364,6 +368,9 @@ cat $TL/calls/*.jsonl $TL/calls.jsonl | grep -o '"input_tokens": [0-9]*\|"output
 - A-5 还要求记忆库里*只*有 Alice 感知过的东西。这项检查只对 trace 引用的编号验证了这一点。记忆库的其余部分依靠 #565 自己的验收：
   它的纠正记忆场景。
 - Alice 的回复是否真正用上她记得的内容，也是 #565 的验收：那个场景，加上它在固定 qwen 模型上的 live gate 9。
+  同一个 gate 在 luna 上（2026-12-06）只在 (e) 上失败（`pr-playable-dialogue-memory.md` §11.28）。按两个模型都要通过的
+  规定，luna 上的这一半在某个修复在两个模型上都通过 gate 之前保持未完成；候选是 B2 设计
+  （`pr-dialogue-b2-fact-recalls.md`，DRAFT，未批准）。
 
 停掉模型（或者根本不启动），Alice 继续按 `rule` 生活，检查 9 已经说明了这一点。
 

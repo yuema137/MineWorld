@@ -303,6 +303,12 @@ max_in_flight       = 2                                 # the default, stated as
 call_timeout_s      = 20                                # the default, stated as run
 ```
 
+Budgets per world day (MA-3a, PR #691) are not used here: `calls_per_world_day` and `tokens_per_world_day` are off
+unless set under `[budgets]`. A `ledger` written by a build before MA-3a is not migrated. On the first start it is
+renamed to `cognition-state/budget.sqlite.schema1` and a fresh ledger replaces it, and terminal 2 prints one
+`[cognition] budgets.ledger:` line that says so. Run both luna sessions on the same build, so that the ceilings
+span both.
+
 **Each model, in turn** (`X` is `$TQ` or `$TL`). Use two terminals from the checkout root, then a third for the
 inspection. In terminal 1, run the world headless, with Alice on the language model and everyone else on rules:
 
@@ -405,7 +411,10 @@ invalid_answers and fallbacks anyway (§3), so that a mostly invalid run stays v
 - A-5 also requires that the memory store hold *only* what Alice perceived. This check verifies that only for the
   ids the trace cites. The rest of the store rests on #565's own acceptance: its corrected-memory scenario.
 - Whether Alice's replies actually use what she remembers is also #565's acceptance: that scenario plus live gate 9
-  on the pinned qwen model.
+  on the pinned qwen model. The same gate on luna (2026-12-06) failed on (e) only
+  (`pr-playable-dialogue-memory.md` §11.28). Under the both-models rule, that half stays open on luna until a fix
+  passes the gate on both models; the candidate is the B2 design (`pr-dialogue-b2-fact-recalls.md`, DRAFT, not
+  approved).
 
 Stopping the model, or never starting it, leaves Alice living on `rule`, as check 9 shows.
 
