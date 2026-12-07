@@ -782,6 +782,10 @@ macOS (arm64), per-lane target `_targets/ma-3b`, through `cast-slots/with-slot.s
   stepped_again_on_resume`. Mutants: MR6 stride re-run at the checkpoint — CAUGHT; RM9 head instant not stepped again —
   CAUGHT. Local: seat tests 17 passed; `lockstep_run --ignored` 12 passed; `--test run --test run_restart` 7 passed;
   e2e 5 passed (round6.log); clippy clean.
+- **Coordinator's mutant (another world accepted):** dropping the world-instance comparison in `_restore` survived
+  all lockstep tests. `test_a_home_whose_seat_state_is_not_at_its_cursor_is_refused_by_name` now has one case per
+  refusal R1 names (deleted, one step behind, unreadable, another world at the same cursor), each requiring
+  `SeatStateUnavailable: seat alice:` and the file's path in the reason. The mutant is CAUGHT (1 failed, 17 passed).
 - N2 (debt, recorded): `run.rs` is 790 lines, at the 800-line warning. The next `run` feature moves the lockstep
   branch of the round loop out of `run.rs` (into `run/host.rs` or `lockstep/`) before adding to it.
 

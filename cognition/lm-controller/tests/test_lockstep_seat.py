@@ -401,12 +401,14 @@ def _state_file(tmp_path: Path) -> Path:
     return tmp_path / "store" / "alice.lockstep.json"
 
 
-@pytest.mark.parametrize("damage", ["deleted", "one step behind", "unreadable"])
+@pytest.mark.parametrize("damage", ["deleted", "one step behind", "unreadable", "another world"])
 def test_a_home_whose_seat_state_is_not_at_its_cursor_is_refused_by_name(
     tmp_path: Path, damage: str
 ) -> None:
     """Red team 751 R1: a stop between the home's write and the state file's, or a lost file, would resume into a
-    different history in silence; it is refused by name instead."""
+    different history in silence; it is refused by name instead. Each refusal R1 names has its own case: missing,
+    one step behind (stale), unreadable, and written by another world at the same cursor (a store reused across two
+    worlds: the other world's run wrote the file last)."""
     backend = ScriptedBackend(answering(NOTHING))
     serve(tmp_path, [hello(), *lines_to_alice((100, "2"), (130, "4")), {"t": "bye"}], backend)
     state = _state_file(tmp_path)
@@ -414,6 +416,11 @@ def test_a_home_whose_seat_state_is_not_at_its_cursor_is_refused_by_name(
         state.unlink()
     elif damage == "unreadable":
         state.write_text("{", encoding="utf-8")
+    elif damage == "another world":
+        written = json.loads(state.read_text(encoding="utf-8"))
+        assert written["cursor"] == "4", "the same cursor: only the world differs"
+        other = "ffeeddccbbaa99887766554433221100"
+        state.write_text(json.dumps({**written, "world_instance": other}), encoding="utf-8")
     else:
         written = json.loads(state.read_text(encoding="utf-8"))
         state.write_text(json.dumps({**written, "cursor": "2"}), encoding="utf-8")
@@ -424,6 +431,9 @@ def test_a_home_whose_seat_state_is_not_at_its_cursor_is_refused_by_name(
         "does not hold the seat's state at its memory home's cursor (fact 4)"
         in fake.received[0]["reason"]
     )
+    reason = fake.received[0]["reason"]
+    assert reason.startswith("SeatStateUnavailable: seat alice: "), reason
+    assert str(state) in reason, "the refusal names the file"
 
 
 def test_a_stop_before_a_consult_resumes_at_the_same_instant_and_consults_the_same_trigger(
