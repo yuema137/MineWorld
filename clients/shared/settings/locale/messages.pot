@@ -980,6 +980,14 @@ msgstr ""
 msgid "action.penalize"
 msgstr ""
 
+#. Vote
+msgid "action.vote"
+msgstr ""
+
+#. Propose a vote
+msgid "action.propose"
+msgstr ""
+
 #. Pick up {item}
 msgid "action.pick-up"
 msgstr ""

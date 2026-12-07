@@ -904,3 +904,341 @@ The same applies if the Windows measurement or C5 shows the 2 s bounds cannot ho
 - Any implementation.
 - WAL growth under a stalled reader: reasoned from SQLite's WAL rules, not measured.
 - Nightly 47687140210 (the CI lane reports it).
+
+## 17. Execution ledger (live)
+
+```text
+Session:       fresh implementation session, dispatched by the primary coordinator 2026-12-06
+Worktree:      /Users/yuema137/mineworld-worktrees/impl-ca13 (this session alone)
+Branch:        mvp0/pr-ca13-streamed-backfill-impl, from origin/main f47b1ad64 (design merged at a3ba82575)
+Target dir:    /Users/yuema137/mineworld-worktrees/_targets/impl-ca13 (deleted at the end)
+Evidence:      /Users/yuema137/mineworld-worktrees/_evidence/ca13-impl/
+Endpoint:      implement, validate, commit, push the branch, open the PR ready for review (coordinator's
+               dispatch, CLAUDE.md §3.4 grants); merge: never (operator only).
+```
+
+### 17.1 Bounded discoveries and deviations
+
+**D-1. The read's stop flag is a parameter of `perceived` (seam detail, §3.3 vs §3.4).**
+- Previous assumption: §3.4's signature (`each` only) carries the stop; §3.3 also requires a cancel flag
+  checked "on every folded fact, admitted or not".
+- Audit: the fold is inside the history (`SavedHistory` runs `perceived_by` over the save); `each` is called
+  only for admitted facts, so nothing outside the history can see a folded-but-not-admitted fact.
+- Decision: `perceived(&self, observer, since, through, stop: &AtomicBool, each)`; the history reads `stop`
+  (one relaxed load) per folded fact. Both implementers are in this repository (§3.4), ownership does not
+  move, and §3.3's behaviour is exactly what the flag implements. No other seam change.
+- Validation: F-6's near-head stop and M-CA13f (C3).
+
+**D-2. `HistoryUnavailable` carries the failed position.**
+- §3.5's latch records "the `EventId` (or block) at which a read failed", and `verify(Some(at))` probes it.
+  Only the history knows the failed fact (the reader sees admitted facts only). `HistoryUnavailable` changes
+  from `HistoryUnavailable(pub String)` to `{ cause, at: Option<EventId> }` with `new`, `at`, `cause`,
+  `position`; its `Display` is the cause, so every `detail` text built from it is unchanged.
+- `SavedHistory` reports the id of the row whose decode failed, or the fact after the last decoded one when
+  the row itself could not be read.
+
+**D-3. F-1's "unrenderable" cases cannot be constructed.**
+- Audit: `wire_fact` fails only if `serde_json::to_value(EventEnvelope)` or the read-back through the
+  contract's `TryFrom<EventEnvelopeFields>` fails. Every constructor of an envelope's parts validates
+  (`EventTypeId::from_static`/`SystemId::from_static` are compile-time checked, `PlaceId::new` checks the
+  type, the opaque ids round-trip any `u64`, `EventEnvelope::new` takes the event type from the record), and
+  `EventEnvelope` has no constructor that lets the halves disagree. So no test can hand the server an
+  envelope that `wire_fact` refuses.
+- Consequence: the skip of an unrenderable fact stays the same `filter_map` before chunking. For the chunker,
+  "every admitted fact is unrenderable" is "no rendered fact", which F-1 pins as the "nothing learned" case
+  (one empty frame, `through` = head). Recorded rather than faked with a test-only renderer.
+
+### 17.2 Commit ledger
+
+**C1. Seam and golden, no behaviour change.**
+- [x] Implementation.
+  - `server/src/perception.rs`: `PerceivedHistory::perceived` pushes into `each` and returns
+    `Result<ReadEnd, HistoryUnavailable>`; `verify(at)`; `ReadEnd { Completed, Stopped }`;
+    `HistoryUnavailable { cause, at }` (D-1, D-2). `ReadEnd` re-exported from `lib.rs`.
+  - `server/src/protocol/fact.rs::read_backfill`: collects through the sink into the same `Vec`, with a stop
+    flag that is never set, then today's `backfill_frames`. Behaviour identical.
+  - `tools/cli/src/history.rs`: `SavedHistory::perceived` streams into the sink (stop flag read per folded
+    fact); `verify` opens the save and decodes the fact `at` (or the first) through `facts_after(at - 1)`;
+    `Decoded` keeps the failed fact's id. `with_saved_facts` (used by `mineworld perceived`) is unchanged.
+  - `server/tests/facts.rs`: `TableHistory` in the sink form (`offer`, `read_all` helpers); CA-5 reads
+    through `read_all`; F-1 `the_backfill_frames_are_the_golden_frames` with `GoldenHistory` and the
+    golden world (800 genesis facts; seats learning 0, 256, 768, 257 of them).
+  - `server/tests/backfill_frames.golden` (562 319 bytes, sha256
+    `ebe7bc6440f71665a609a0652937801500c8aa9bfe093f36bac48feb2ae6df4f`): 7 cases, 11 frames.
+- [x] Validation.
+  - Golden captured on the **unchanged base** f47b1ad64 (only `server/tests/facts.rs` edited), through
+    today's `read_backfill`/`backfill_frames` over a real socket:
+    `MINEWORLD_WRITE_BACKFILL_GOLDEN=1 cargo test -p mineworld-server --test facts the_backfill_frames_are_the_golden_frames`;
+    then the comparing run twice on the base: PASS, PASS (deterministic).
+  - After the seam edit: `cargo test -p mineworld-server`: every target PASS (lib 94, facts 7 including F-1
+    byte-equal to the base golden, the other socket tests unchanged).
+  - `cargo test -p mineworld-cli --test perceived`: 3 passed, CA-13 ignored as before (41 s).
+  - `cargo clippy -p mineworld-server -p mineworld-cli --all-targets -- -D warnings`: clean. `cargo fmt`: clean.
+- [x] Review.
+  - Every implementer (2) and caller (`read_backfill`, CA-5) audited; `with_saved_facts`'s other caller
+    (`tools/cli/src/perceived.rs`) keeps its error type. `Display` of `HistoryUnavailable` is the cause, so
+    the `cursor_unavailable` detail text is unchanged.
+  - `SavedHistory`: a sink `Break` returns `Stopped` before the decode error is consulted, which is right (the
+    consumer left; the history is not judged). A `take_while` ended by the flag is `Stopped`, never `Completed`.
+  - `verify(Some(1))` reads from the first fact (`checked_sub` then `> 0`), so the probe of fact 1 is the
+    same as the open.
+
+**C2. The `PROTOCOL.md` wording delta.** Commit 8baf729e6.
+- [x] Implementation: §4.1 row 5 and the "all pass" row; §5.5 `cursor_unavailable` and `lagged` (S = 10 s);
+  §5.6 `lagged`; §5.8 *The head*, appended — exactly the §5.1 text. The step-12 §17 CA-13 row carries the §6.1
+  text, marked as amended by this PR and the operator's ruling.
+- [x] Validation: `git show --stat 8baf729e6`: `server/PROTOCOL.md` and `step-12-server.md` only; the diff read
+  against §5.1 phrase by phrase (no wire value, no other row touched). No Chinese mirror of `PROTOCOL.md`
+  exists (`ls server/`).
+- [x] Review: the four meanings of `lagged` in §5.5/§5.6 are the ones C3 sends (overflow: unchanged text;
+  stall: "the backfill stalled"; read failure: "the history could not be read: …"); `cursor_unavailable`'s new
+  meanings are the open failure (cause as before) and the latched probe ("… could not be read at <id>: …").
+
+**C3. Streamed backfill (server).**
+- [x] Implementation.
+  - `server/src/protocol/fact.rs`: `read_backfill` and the collect-then-chunk `backfill_frames` are replaced by
+    `BackfillFrames`, a streaming chunker: `push(fact)` renders (skipping and logging an unrenderable fact, as
+    before) and hands back the previous frame once it is full **and** another fact follows; `finish()` is the
+    last frame, `through` = head, empty when nothing was rendered. Byte-identical by construction; F-1 proves it.
+  - `server/src/session/backfill.rs` (new, 313 lines): `Backfills` (one per host): the latch
+    (`Clear`/`Failed`/`Sticky`), the running readers (a `watch` of their stops) and `stopping`.
+    `open()` (§3.1 steps 2–3: sticky → refused unprobed; latched → `verify(Some(at))`; else `verify(None)`; on a
+    blocking task). `start()` spawns the reader on the blocking pool with a channel of `CHANNEL_FRAMES` = 4;
+    the reader folds through the sink into `BackfillFrames` and hands each frame over with `hand_over`, which
+    waits on the channel or the reader's stop (`Notify` + flag; the history reads the same flag per folded
+    fact, D-1). A panic in the history is caught and treated as a failed read. `ended()` updates the latch
+    (Completed clears; a failure sets, or makes sticky when already set; Stopped leaves it) **before** the
+    session can hear the outcome, then deregisters. `stop()` raises every stop and waits for every reader.
+    `Streaming` (the session's end): `next()` frames in order, `ended()` the outcome; dropping it stops the reader.
+  - `server/src/session/join.rs`: after the seat is granted, a join owed a backfill runs `Backfills::open`
+    (refusal → `leave(Left)` and `cursor_unavailable`, as today) and starts the reader before the welcome is sent.
+  - `server/src/session.rs`: `greet` sends welcome and clock only. `stream` takes the backfill as its first
+    source: while it runs, the observation channel and the clock are not polled (they queue exactly as they
+    did when the backfill was sent before `stream`), `released` and incoming frames are, and every send is
+    `send_bounded`: raced with `released` and bounded by `STALL` = 10 s. New `Ending::Lagged(detail)`:
+    `host.lagged(seated)` then `refused lagged` + `closing lagged`, the epilogue itself bounded by `STALL`.
+    A reader stopped under the session (only a server stop does that) ends `world_stopped`.
+  - `server/src/host.rs`: `WorldHost` owns `Arc<Backfills>`; `backfills()`, `lagged(seated)` (new
+    `Command::Lag`, handled in `runtime.rs` by the existing `lag`, made `pub(super)` in `runtime/delivery.rs`);
+    `shutdown()` stops and waits for every reader **before** it stops the world (§4 order).
+  - `server/src/session/tests.rs`: the greeting fixture loses its `backfill` field (bounded: the type changed).
+  - Tests: `server/tests/backfill.rs` (F-2, F-2b, F-2d, F-3, F-4, F-5, F-6 ×2, F-8),
+    `server/tests/backfill/scripted.rs` (the scripted history and world), `server/tests/backfill/golden.rs`
+    (F-1, moved from `facts.rs` unchanged in substance), `server/src/session/backfill/tests.rs` (F-7).
+- [x] Validation (local, macOS, base 8baf729e6 + this diff).
+  - `cargo test -p mineworld-server`: every target PASS — lib 95 (incl. F-7), `backfill` 10 (F-1 byte-equal to
+    the C1 golden, which this commit does not touch; F-2..F-8), `facts` 6, all other socket targets unchanged.
+  - Figures: F-7 read 1 281 facts (5.00 frames) ahead of a session that reads nothing (bound 1 536); F-5
+    released 10.03 s after the join (bound 11 s), the read held open until then and closed after; F-6 stop
+    3 ms while streaming and 0 ms during a near-head fold.
+  - `cargo test -p mineworld-cli --test perceived --test facts --test server_command --test save_retention`:
+    3 + 2 + 10 + 1 passed (CA-13 and one retention test ignored as before).
+  - `cargo clippy -p mineworld-server -p mineworld-cli --all-targets -- -D warnings`: clean; `cargo fmt`: clean.
+  - Mutations, each applied to the final C3 code, run alone, and reverted (`_evidence/ca13-impl/mutants/`,
+    `c3-final.txt`); every one FAILED its test:
+
+    | Mutant | Change | Killed by | How |
+    | --- | --- | --- | --- |
+    | M-CA13c | the reader collects every frame, then sends from memory | F-7 | "ran 5 120 facts ahead … (bound 1 536)" |
+    | M-CA13d | a failure never sets the latch | F-2b | a second welcome instead of `cursor_unavailable` |
+    | M-CA13d2 | a passing probe clears the latch | F-2d | a third welcome instead of the sticky refusal |
+    | M-CA13e | no stall deadline on a backfill send | F-5 | "released 20.0 s after the join; the bound is 10 s + 1 s" |
+    | M-CA13f | the history is handed a stop flag nobody sets | F-6 near-head | "the stop took 3.94 s" |
+    | M-g | observations not gated during the backfill | F-8 | an observation and a live fact before the backfill's frames |
+    | M-h | `shutdown` does not stop the readers first | F-6 streaming | a reader still open when the stop returned |
+    | M-i | dropping the session's end does not stop the reader | F-4 | the reader never stopped (the test gate gives up at 20 s so it fails, not hangs) |
+    | M-j | no open before the welcome | F-3 | a welcome instead of `cursor_unavailable` |
+    | M-k | the last frame's `through` is its last fact, not the head | F-1 | the golden differs at line 3 |
+
+    M-CA13 and M-CA13b are C5's (the binary, 300 days).
+- [x] Review.
+  - Order (I-CA13-5): the observation channel is the only path for live facts, observations and deltas, and it
+    is not polled until `Ended::Completed` has been read, which follows the last frame's send. A `result` may go
+    between backfill frames (§3.2); its facts are live and queue. F-8 and M-g.
+  - The latch is updated before the reader's `JoinHandle` completes, so a client told `lagged` can never rejoin
+    ahead of the latch (the SDK retries at once).
+  - Every send during a backfill is bounded (not only backfill frames): a stalled client that also submitted
+    would otherwise hold the read behind a `result` send. Recorded as D-5.
+  - Server stop: the readers are stopped and joined before `Command::Shutdown`, so a stalled or folding reader
+    never holds a handle on the save while the world closes it (F-6, M-h).
+  - Debt: `stream` grew from 71 to 85 lines (the select gained one branch and the gating); `backfilled` and
+    `send_bounded` were extracted to keep it there. New files are within the size triggers (largest new source
+    file 313 lines; test files 643, 324, 162). `facts.rs` shrank by the moved F-1. No new dependency.
+
+### 17.3 Further discoveries (C3)
+
+**D-4. Test layout.** F-1 moved from `server/tests/facts.rs` (where C1 committed it) to
+`server/tests/backfill/golden.rs`, and the new socket tests went into `server/tests/backfill.rs` with the scripted
+history in `server/tests/backfill/scripted.rs` (`#[path]` modules of one test binary), instead of growing
+`facts.rs` past 1 500 lines. F-7 is a unit test in `server/src/session/backfill/tests.rs`: through a socket the OS
+buffers would absorb several frames, so "at most capacity + 2 frames produced" is only observable at the channel.
+
+**D-5. Every send while a backfill runs is bounded by S, not only backfill frames.** §4 bounds the backfill's
+sends; a `result`, a refusal of a malformed frame, or the `lagged` epilogue sent to a client that stopped reading
+would otherwise block the session — and with it the reader on its full channel — without bound. Same S, same
+`lagged` ("the backfill stalled"). No frame, order or reason changes.
+
+**D-6. A reader stopped while its session still reads it ends the connection `world_stopped`.** Only the server's
+stop does that (the session's own drop is the other way to stop a reader, and then nobody reads). The world stops
+right after, and `world_stopped` is what the client would be told a moment later anyway.
+
+**C4. Clients.**
+- [x] Implementation.
+  - `clients/agent/src/mineworld_agent/handle.py`: `first_observation(patience)` waits on the observation signal
+    **or** a new progress event, set (and replaced) by `_progressed()` on every `perceived` batch `_drain` takes;
+    it raises `TimeoutError` only after `patience` seconds with neither. A seat loss still ends it at once.
+    `player.py`: `JOIN_PATIENCE`'s docstring says what it now bounds (15 s unchanged).
+  - `clients/agent/tests/test_join_patience.py` (new): a scripted socket welcomes at once, then sends backfill
+    frames at a set pace, then the first observation. With `JOIN_PATIENCE` lowered to 1 s: eight frames 0.4 s
+    apart (3.2 s in all) keep the join, which returns after the observation; one frame and then 2 s of silence
+    gives up `not_connected`, as before.
+  - `sdk/python/tests/test_resuming.py`: F-2c `test_a_history_that_keeps_failing_ends_the_seat_after_one_lagged_retry`
+    — the real `ResumingSeat` through its reconnect loop against a scripted server that answers as C3's server
+    does: frames, `refused lagged` ("the history could not be read: …"), `closing lagged`; the immediate retry
+    (resume and the committed cursor) is refused `cursor_unavailable` ("… could not be read at 13: …"). The seat
+    is lost `cursor_unavailable` after exactly two attempts, the retry undelayed.
+  - No SDK source change: its table already retries `lagged` at once and ends on `cursor_unavailable`.
+- [x] Validation (local, macOS).
+  - `uv run --locked pytest` in `sdk/python`: `test_resuming.py test_perceived.py test_real_resume.py
+    test_real_server.py`: 56 passed (the real ones against this branch's binary, `MINEWORLD_BIN`).
+  - In `clients/agent`: `test_join_patience.py test_leave_unconfirmed.py test_restart.py test_two_handles.py`:
+    9 passed (`test_restart`/`test_two_handles` against this branch's binary).
+  - `uv run --locked ruff check`, `ruff format --check`, `pyright` over `clients/agent sdk/python`: clean.
+  - Mutations (reverted after each): the old fixed `asyncio.timeout(patience)` wait → FAILED
+    `test_a_backfill_that_keeps_arriving_keeps_the_join_waiting` ("not_connected: no observation arrived");
+    `cursor_unavailable` removed from the SDK's final refusals → FAILED F-2c (a third attempt).
+- [x] Review.
+  - The agent's wait now has no total bound while frames keep coming; a server that streams forever without an
+    observation is not a case §5.8 allows (the backfill ends at the head), and a seat loss still ends the wait.
+  - Not fixed, as §7 records: a near-head resume gets no frame between the `clock` and its first backfill frame
+    for the whole fold (Q4's limit; QS11C-8).
+  - The progress event is separate from `_observed`, so `wait(view_changed)` and the other `signal()` users are
+    not woken by backfill batches.
+
+**C5. CA-13.**
+- [x] Implementation.
+  - `server/src/runtime.rs`, `runtime/delivery.rs`: `perceived_peak`, the most `perceived` facts any one
+    connection had waiting, updated where a live fact is queued; printed on the graceful stop as
+    `[world] perceived backlog peak N of B`, after the ticks line. `docs/MODULE_SPEC.md`'s `server` row names the
+    new line (D-7).
+  - `tools/cli/tests/perceived.rs`: CA-13 asserts §6.1's clauses — welcome and clock ≤ 2 s after the join, the
+    first backfill frame ≤ 2 s after the clock, every gap between backfill frames ≤ 2 s, at least two frames
+    (no vacuous gap), the peak pending ≤ half of `perceived_backlog`, and the tick budget as before — and
+    records the backfill's size and time, the frame count and the server's peak RSS (`ps` from outside every
+    100 ms; "not measured here" where there is no `ps`). The latencies are printed before the stop so that a
+    run of a server without the backlog line (the base) still records them.
+  - `a_stop_mid_backfill_lets_go_of_the_save` (F-6 through the binary, not ignored, every platform): a 10-day
+    market-town save; a client with a 4 KiB receive buffer reads its welcome and nothing more; Ctrl-C; the
+    client then holds fewer backfill facts than `mineworld perceived` exports (the stop was mid-backfill), and
+    the save directory is renamed away and back (on Windows a handle left open refuses it).
+  - `tools/cli/tests/support/mod.rs`: `Server::pid()`. `PATIENCE` unchanged.
+- [x] Validation (local, macOS arm64, saves made with this branch's binary under `cast-slots/with-slot.sh`:
+  100 days 84 s, 200 days 170 s, 300 days 269 s; `_evidence/ca13-impl/ca13-*.log`).
+
+  | Run (300-day unless noted) | Welcome | Clock | Clock → first frame | Longest gap | Frames | Backfill | Peak pending | Peak RSS | Tick cpu p99 / wall p99 | Result |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |
+  | head, 100 days | 2 ms | 2 ms | 5 ms | 5 ms | 447 | 114 249 facts, 1.3 s | 4 of 4 096 | 45 MiB | 3.1 / 3.2 ms | PASS |
+  | head, 200 days | 2 ms | 2 ms | 5 ms | 6 ms | 891 | 228 022 facts, 2.7 s | 0 of 4 096 | 46 MiB | 4.6 / 4.6 ms | PASS (peak clause INCONCLUSIVE: no live fact during the backfill) |
+  | head, 300 days | 6 ms | 6 ms | 7 ms | 13 ms | 1 340 | 342 932 facts, 4.0 s | 2 of 4 096 | 44 MiB | 1.4 / 1.5 ms | PASS |
+  | base f47b1ad64 source (= M-CA13b), 300 days | **5 311 ms** | 5 311 ms | 1 ms | 2 ms | 1 340 | 342 935 facts, 6.5 s | (no line) | **2 659 MiB** | 2.0 / 4.5 ms | FAIL |
+  | M-CA13 (history folded on the world thread), 300 days | **3 465 ms** | 3 465 ms | 8 ms | 10 ms | 1 341 | 342 942 facts, 8.5 s | 6 of 4 096 | 47 MiB | 3.0 / 3.0 ms | FAIL |
+
+  - Peak RSS per joiner: 44–46 MiB for the whole server on the head, flat from 100 to 300 days; 2 659 MiB on the
+    base at 300 days (every admitted envelope, rendered fact and frame held at once, §9).
+  - M-CA13b was run as the base's own server and CLI source with this branch's test (`ca13-base.sh`): its welcome
+    came 5.3 s after the join, over the 2 s bound; the test failed at the next step, the base printing no
+    backlog line, so the welcome assertion itself did not get to fire. Its measurement is the evidence.
+  - **Finding F-C5-1: M-CA13 is no longer caught by the tick bound, and never was by the tick statistic.**
+    Folding the history inside the world thread's `Join` command blocks the thread for ~3.4 s, but the tick
+    histogram times only sweeps (`Command::Sweep`), and sweeps are `try_send`-skipped while the thread is
+    blocked, so no tick records the stall (longest tick 8 ms). CA-13's new welcome clause catches it (3.5 s).
+    The claim "M-CA13 → the p99 tick bound fails" (step-12 CA-13) does not hold as measured; the welcome
+    clause is what pins I-CA13-4 now. Reported to the coordinator; no frozen text changed.
+  - `cargo test -p mineworld-cli --test perceived` (non-ignored): F-6 through the binary PASS — "stopped in 6 ms
+    with 768 of 11 562 backfilled facts sent", the rename away and back succeeded (meaningful on Windows only:
+    elsewhere a rename succeeds with handles open; the server-level F-6 and M-h own the order).
+  - `cargo clippy -p mineworld-server -p mineworld-cli --all-targets -- -D warnings`, `cargo fmt`: clean.
+  - CA-13 local runs: 5 (100, 200, 300 on the head; base; M-CA13) against §11's budget of 4: the 200-day run
+    was asked for by the coordinator's dispatch.
+- [x] Review.
+  - A zero peak (200 days) is recorded as INCONCLUSIVE for that clause, not PASS; 100 and 300 days saw live facts
+    queued during the backfill (4 and 2).
+  - The RSS sampler reads `ps`; on Windows it prints "not measured here" (recorded, not asserted, §9).
+  - Remote: the nightly stability jobs on all three platforms are not run by this PR's CI; recorded as not run.
+
+**D-7. `docs/MODULE_SPEC.md` gains one clause** (outside §15's path list): the operator-visible shutdown output
+it documents now has the `[world] perceived backlog peak N of B` line that §6.1 asks CA-13 to read.
+
+### 17.4 Not run
+
+- Linux and Windows locally; the nightly stability jobs (CA-13 on CI) — remote, after merge or by dispatch.
+- The Godot 2D/3D clients' own tests (no wire change; CI selects them by impact).
+- The full workspace suite (R-LOAD-1; CI on the exact head is the gate).
+- M-CA13b as an in-branch mutant with the welcome assertion firing (the base run measures it instead).
+- Peak RSS on Windows.
+
+### 17.5 Remote CI on 1c62ea840 (PR #742, run 47721847846) — STOPPED, returned to the coordinator
+
+- 48 pass, 11 skipped, 1 job failed: `test-windows (8/8)`, one test —
+  `backfill::a_client_that_reads_nothing_is_released_lagged_within_the_stall_bound` (F-5):
+  "released 12.04 s after the join; the bound is 10 s + 1 s". On macOS CI it passed at 10.1 s; every other
+  backfill test passed on Windows (F-6 streaming 0.67 s, near-head 0.53 s, F-1, F-2, F-2b, F-2d, F-3, F-4, F-8);
+  F-6 through the binary passed on Linux and macOS.
+- Reading: the deadline is per send (Q2b), so the release is S after the start of the first send that never
+  completes. F-5 assumes that send is the **first** frame's, which holds where a small `SO_SNDBUF`/`SO_RCVBUF`
+  stops the first 512 KiB frame at once (macOS, local and CI). On Windows the release came ~2 s later, i.e. some
+  of the backfill was still accepted by the loopback socket for ~2 s before a send stalled — Winsock
+  buffering of a small-buffer socket that this session cannot verify without a Windows machine.
+- Not done: widening the 1 s margin (forbidden: a test that only passes by widening a bound), or a speculative
+  Windows-only test change. Options for the coordinator: (a) make the first frame unabsorbable on Windows (larger
+  first-frame payloads; costs render time before the first send, which also counts against "S + 1 s of the
+  welcome"); (b) state F-5's bound per stalled send, observed through a server-side hook, which would need a
+  test seam in the server; (c) a Windows run with diagnostics (bytes accepted per send) before choosing.
+
+### 17.6 F-5 measured per stalled send (coordinator decision, 2026-12-07: (c), then (b))
+
+- **(c) Diagnostics.** Scratch branch `scratch/ca13-f5-diag` (5937ea885, never merged), run 47761400575:
+  `send_bounded` logged each send's start, size and outcome. macOS and Linux: the first 598 984-byte frame
+  stalled at once (release 10.03 s after the join). **Windows: the first frame was taken in 1 ms, the second
+  (599 084 bytes) in 1 435 ms, the third began 1.46 s after the join and stalled; release 10.02 s after it
+  began, 11.48 s after the join.** So Windows' loopback took ~1.2 MB over ~1.4 s before a send stalled, and
+  the server released exactly S after the stalled send began. Confirms §17.5's reading.
+- **(b) Fix, test side only, no production surface.** `server/src/test_hooks.rs` (compiled only with the new
+  `test-hooks` feature; `server/Cargo.toml` enables it solely through a dev-dependency on the crate itself, so
+  `cargo tree -p mineworld-cli -e features -i mineworld-server` shows no `test-hooks`) records the instant each
+  stalled backfill send began; `send_bounded` calls it under `#[cfg(feature = "test-hooks")]`. F-5 asserts
+  exactly one stalled send, `release − stall_start ∈ [S, S + 1 s]` (the frozen Q2b quantity), and, stated not
+  tuned, `join → release ≤ S + 1 s + (stall_start − join)`.
+  - Local: "the stalled send began 5 ms after the join; released 10023 ms after it began". `cargo test -p
+    mineworld-server` all PASS; clippy clean.
+  - M-CA13e (no stall deadline) still killed: "one stalled send, not 0; released 20.0 s after the join".
+  - Paths outside §15's list (bounded): `server/Cargo.toml` (the feature and the self dev-dependency),
+    `server/src/test_hooks.rs`, `server/src/lib.rs` (the `#[cfg]` module).
+- **F-C5-1** filed as issue #747.
+
+### 17.7 F-5 pins the release reason and the held seat (coordinator's surviving mutant, 2026-12-07)
+
+- Finding: the coordinator's mutant on c3b14fbfd — the stall arm of `send_bounded` returning `Ending::Gone`
+  instead of `Ending::Lagged` — passed every server test. F-5's doc said "released `lagged` — its seat held" but
+  asserted neither distinctly: `Gone` also holds the seat (`leave(Dropped)`), so the `seat_occupied` check alone
+  could not tell them apart, and nothing read the closing.
+- Fix (test only): after the release, the stalled client reads again — inside the server's bounded epilogue —
+  and must see its welcome, the frames already sent, then `refused { code: lagged, detail: "the backfill stalled" }`
+  and `closing { reason: lagged }`. A plain join to the seat is refused `seat_occupied`, and a join with the
+  welcome's `resume` is welcomed `took_over: held` (§5.5: the client rejoins with its resume and loses nothing).
+- Mutants (each run alone, reverted): stall → `Ending::Gone`: FAILED (the socket ends
+  `ResetWithoutClosingHandshake`, no refusal); `host.lagged(seated)` → `host.leave(seated, Departure::Left)` (no
+  hold): FAILED (the plain join is welcomed). M-CA13e still FAILED (§17.6). Backfill binary 10/10 PASS; clippy clean.
+- No red-team finding had reached the PR when this was committed.
+
+### 17.8 Red team on c3b14fbfd: PASS-WITH-NITS (`_reviews/742-20261207.md`), N1 and N2 folded in
+
+- 219dc8f27 (§17.7) was already pushed when the review arrived, so N1/N2 are one follow-up commit (no force-push).
+- **N2.** `test_hooks` records `(WorldInstanceId, Instant)`; `backfill_stalls(instance)` returns one world's stalls.
+  The hook moved from `send_bounded` to its call site in `stream`, which knows the world (`seated.world().instance`),
+  and records only a backfill send that ended `lagged` (only a stall does). F-5 reads its host's instance from
+  `/status`. Mutants: stall → `Gone`: FAILED ("one stalled send, not 0"); M-CA13e: FAILED (released 20.0 s).
+- **N1.** `scripts/check_test_hooks.py` (in `fast`, with `--self-test`): `cargo tree --locked -p mineworld-cli
+  -e features,normal -i mineworld-server` must name `mineworld-server` and not `feature "test-hooks"`. Local: PASS;
+  self-test 4 cases PASS. No `compile_error!` (it would break `cargo test --release`).
+- Local: `cargo test -p mineworld-server` all PASS; clippy (server, cli, all targets) clean; fmt clean.

@@ -90,6 +90,7 @@ from mineworld_cognition.controller.triggers import (
     Greetings,
     Pending,
     body_of,
+    cancel_until_done,
     detect,
     feeling_due,
     felt_of,
@@ -385,9 +386,9 @@ class SeatRunner:
             raise
         finally:
             await self._stop_pacing()
-            for task in (ingest, watch, consults):
-                task.cancel()
-            await asyncio.gather(ingest, watch, consults, return_exceptions=True)
+            # Each until it has ended, not once (#703): `ingest` can be in a `summarize` call's connect, where one
+            # cancellation was seen to be absorbed, and a stop must not wait out that call's timeout.
+            await asyncio.gather(*(cancel_until_done(task) for task in (ingest, watch, consults)))
         for task in (ingest, watch, consults):
             error = None if task.cancelled() else task.exception()
             if error is not None:

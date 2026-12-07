@@ -53,10 +53,11 @@
 //! 14, 15   attempt a complete affordance, and which one                      offered.rs
 //! 16       sit, or set off for a free seat                                   rest.rs
 //! —        a due commute takes no draw                                       commute.rs
+//! —        a vote takes no draw (the stance's roll is a mix)                 governance.rs
 //! —        asleep, eat, bed and fetch take no draw (the bedtime offset is a mix)  needs.rs
 //! ```
 //!
-//! The order of the hard rungs: asleep (wake or nothing) → a due commute → eat → an invitation, a
+//! The order of the hard rungs: asleep (wake or nothing) → a due commute → vote (ARC-380) → eat → an invitation, a
 //! reply → the boss policy → a bed spot clear of the doors → bed → fetch food, unless waiting for a
 //! punctual part (Q-S35-OP1) → the agenda → the social bands → rest (`rest.rs`) → everything after (`pr-s35-nc-controllers.md` SD-Nc-2, N-c2). Greeting, approaching and inviting skip a person disclosed asleep; with nobody asleep the
 //! lists are the same, so the same index is drawn.
@@ -81,6 +82,7 @@ use serde_json::Value;
 use crate::act::{GREETINGS, Walked, head_for, record, reply_to, walk_to};
 use crate::boss::Boss;
 use crate::commute::{Commute, Precedence};
+use crate::governance::{self, GovernancePolicy};
 use crate::needs::{NeedsPolicy, is_asleep, sleeping};
 use crate::price::{self, Pricing};
 use crate::read::{
@@ -155,6 +157,8 @@ pub struct PacedRuleController {
     needs: Option<NeedsPolicy>,
     /// The pricing block; the default holds every price and buys what the draw chose (`price/`).
     pricing: Pricing,
+    /// The governance block; the default has no stance, so it never votes (`governance.rs`).
+    governance: GovernancePolicy,
 }
 
 impl PacedRuleController {
@@ -171,7 +175,17 @@ impl PacedRuleController {
             boss: None,
             needs: None,
             pricing: Pricing::DEFAULT,
+            governance: GovernancePolicy {
+                stances: Vec::new(),
+            },
         }
+    }
+
+    /// The same controller, voting by `governance`'s stances where a ballot is open (`ARC-380`).
+    #[must_use]
+    pub fn voting(mut self, governance: GovernancePolicy) -> Self {
+        self.governance = governance;
+        self
     }
 
     /// The same controller, pricing what it sells and choosing what it buys by `pricing` (`ARC-117`).
@@ -262,6 +276,11 @@ impl PacedRuleController {
             && let Some(decided) = self.commute(observation, &draw, place)
         {
             return decided;
+        }
+        // An open ballot I have a stance on and have not voted on: vote by the stance, with no draw
+        // (`governance.rs`, `ARC-380`). No ballot disclosed, nothing here changes.
+        if let Some(cast) = governance::vote(&self.governance, self.seed, observation) {
+            return Some(cast);
         }
         // Hungry with something nourishing in hand: eat it, with no draw (`needs.rs`). No `needs`
         // disclosed, nothing here changes.

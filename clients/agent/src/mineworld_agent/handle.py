@@ -90,6 +90,8 @@ class Handle:
     _rendered_seen: Seen | None = None
     _next_view: int = 1
     _observed: asyncio.Event = field(default_factory=asyncio.Event)
+    _progress: asyncio.Event = field(default_factory=asyncio.Event)
+    """Set, and replaced, whenever a `perceived` batch arrives (`_progressed`)."""
     _tasks: list[asyncio.Task[None]] = field(default_factory=list[asyncio.Task[None]])
     streamed: bool = True
     """Whether the seat has the reliable `perceived` stream. A world without a save serves none from the
@@ -122,13 +124,27 @@ class Handle:
 
     async def first_observation(self, patience: float) -> None:
         """Waits for the seat's first observation (the stream's first frame, `PROTOCOL.md` §5), or for
-        the seat to end (`lost`)."""
-        async with asyncio.timeout(patience):
-            while True:
-                signal = self.signal()
-                if self.newest is not None or self.lost is not None:
-                    return
-                await signal.wait()
+        the seat to end (`lost`).
+
+        Gives up (`TimeoutError`) only after `patience` seconds in which nothing arrived: every `perceived`
+        batch of the backfill, which comes before the first observation (§5.8), is progress and restarts
+        the wait — so a long history is waited for while it streams, however long it is
+        (pr-ca13-streamed-backfill §7)."""
+        while True:
+            signal, progress = self.signal(), self._progress
+            if self.newest is not None or self.lost is not None:
+                return
+            observed = asyncio.ensure_future(signal.wait())
+            progressed = asyncio.ensure_future(progress.wait())
+            try:
+                done, _ = await asyncio.wait(
+                    (observed, progressed), timeout=patience, return_when=asyncio.FIRST_COMPLETED
+                )
+            finally:
+                observed.cancel()
+                progressed.cancel()
+            if not done:
+                raise TimeoutError
 
     def signal(self) -> asyncio.Event:
         """Set when a newer observation arrives or the seat ends. Take it *before* looking at `newest`,
@@ -273,6 +289,7 @@ class Handle:
     async def _drain(self) -> None:
         try:
             async for batch in self.seat.perceived():
+                self._progressed()
                 if self.fresh and not self._head_known:
                     self._held.append(batch)
                 else:
@@ -356,6 +373,11 @@ class Handle:
     def _bump(self) -> None:
         observed, self._observed = self._observed, asyncio.Event()
         observed.set()
+
+    def _progressed(self) -> None:
+        """A `perceived` batch arrived: what `first_observation` counts as progress."""
+        progress, self._progress = self._progress, asyncio.Event()
+        progress.set()
 
     # ── The state file ────────────────────────────────────────────────────────────────────────────
 
