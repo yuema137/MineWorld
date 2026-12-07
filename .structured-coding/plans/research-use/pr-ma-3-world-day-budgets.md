@@ -689,4 +689,71 @@ change together).
 
 ### 12.2 Commits
 
-(filled as the work proceeds)
+Mapping to the plan: C-b1..C-b3 landed as one commit (`40bdccb6f`: the frames, the child and the host loop only
+compile together); C-b4 `74ddbf445`; C-b6 `bf6aec930`; C-b5 `1e8e5bc41` + `8a32b3194`. All local runs below are on
+macOS (arm64), per-lane target `_targets/ma-3b`, through `cast-slots/with-slot.sh`; logs under
+`_evidence/ma-3b/`. CI on the exact PR head is the gate; Linux and Windows are covered only there.
+
+**C-b1..C-b3 — frames, supervision, host loop.**
+- [x] Implementation: `tools/cli/src/lockstep/{frames,child,hearing,mod}.rs`, `tools/cli/src/run.rs` (flags, external
+  seats, `Begun::advance_to/dispatch` feeding the hearing fold, handback at the same instant), `run/host.rs`
+  (`lockstep::Host` for the run: advance, observe, actor check, allocate, dispatch), `decisions.rs` (listing text),
+  `main.rs` (`--cognition` + `-- CMD`), `cognition/decision/src/resolve.rs` (`clause_with`, additive),
+  `sdk/python/src/mineworld_sdk/wire/lockstep.py`, goldens `tools/cli/tests/lockstep_frames/`, ARC-383 + index,
+  `scripts/ci_layer.py`/`ci_python_shard.py` (the ignored stub tests run in the `python` layer).
+- [x] Validation: `cargo clippy -p mineworld-cli -p mineworld-decision --tests -D warnings` clean; unit
+  `cargo test --bin mineworld lockstep` 5 passed (golden round trip, unknown field/kind, version, out of turn / other
+  seat / fifth submit, step ordering); `cargo test -p mineworld-decision` 19 passed; `--test lockstep_run
+  --include-ignored` 11 passed in 26 s (refusals ×3; clean run, header, 5 760 steps, two runs byte-identical; latency
+  1 s + stall 2 s vs none identical (A-3, stub); two submits at one instant both dispatch, in order (A-4b); handback
+  requests only at handed-back instants; the child is shown exactly `mineworld perceived`'s prefix; impostor refused
+  `actor_not_observer` and nothing dispatched; home ahead of the save refused; dies / garbage / five submits / fatal /
+  hello hang each named and the save resumes without the child (A-7)). SDK `test_lockstep_frames.py` 14 passed.
+- [x] Mutations (each alone, `_evidence/ma-3b/rust-mutants.sh`, round2.log): RM1 drop per-submit advance — CAUGHT
+  (unit); RM2 deliver every fact — CAUGHT; RM3 step external seats on the lattice only — CAUGHT; RM4 ignore handback
+  — CAUGHT; RM5 no actor check — CAUGHT; RM6 submit cap unchecked — CAUGHT; RM7 home-ahead unchecked — CAUGHT; RM8
+  advance past the step's instant — CAUGHT. Not run: a mutant that drops the hello timeout (it would hang the test).
+- [x] Review: no kernel, server, contracts, protocol or System Pack file touched; the child proposes, `run` allocates
+  and dispatches through the same authority path; `run.rs` 690 → 786 lines (the host moved to `run/host.rs` to stay
+  under the 800 warning); no function over ~60 lines added. See D-MA3b-7 for H2.
+
+**C-b4 — cognition lockstep entry.**
+- [x] Implementation: `__main__.py --lockstep`, `controller/lockstep.py` (`LockstepSeat`), `controller/lockstep_host.py`
+  (exchange, `StdioChannel`), `controller/consult_inputs.py` (shared with `SeatRunner`, unchanged behaviour),
+  `gateway.py` (`Lockstep` rule in the shared `Budget`: wall ceilings wait, failures resent then `ModelUnavailable`),
+  `config.py` (`lockstep_attempts`), `triggers.py` (`Pending.peek/take_waiting`, `Greetings.snapshot/restored`),
+  reference regenerated.
+- [x] Validation: `test_lockstep_gateway.py` 5 passed (wall ceiling waits; failure twice then completion: identical
+  request ×3, one cassette entry; unavailable after attempts; world-day still refuses; no rule = unchanged);
+  `test_lockstep_seat.py` 12 passed (hello/ready/bye and resumed cursor; world-day refusal hands back, a choice does
+  not; no deadline with a model slower than `consult_deadline_s`; a model unavailable is `fatal`; version, unknown seat,
+  malformed, out of turn, closed input each `fatal` by name; invalid answers recorded and replayed to the same
+  fallback; the summarize gateway shares the rule; an answer's facts are absorbed). ruff, ruff format, strict pyright
+  clean on every touched file. `test_reference.py` 9 passed.
+- [x] Mutations: PM1 wall refusal returned — CAUGHT; PM2 failure not retried — CAUGHT (4); PM3 deadline applied —
+  CAUGHT; PM4 budget not handed back — CAUGHT; PM5 turn unchecked — CAUGHT; PM6 version unchecked — CAUGHT; PM7 answer
+  facts not absorbed — first SURVIVED, test added, then CAUGHT.
+- [x] Review: hosted path unchanged (`SeatRunner` only calls the extracted `prepare` and `layer_policies`);
+  `seat.py` 864 → 833 lines. New `lockstep.py` 512 lines (one concept; reviewed, not split).
+
+**C-b5 — end to end, record and replay.**
+- [x] Implementation: `tests/lockstep_cognition.py` (shipped entry + scripted model `replies`), `tests/test_lockstep_run.py`.
+- [x] Validation (py-e2e-4.log, 4 passed in 153 s): (i)/A-4 record then replay — identical `facts`, `journal`,
+  `sealed` tables and fingerprint; decision logs identical apart from `world_instance` (measured: the only differing
+  field; no wall field exists in a decision record); (ii) `mineworld replay` of the save passes with no child;
+  (iii)/A-8 2 + 1 days equals 3 days, home marker unchanged, decision logs equal; (iv)/A-5 an `acted` consult whose
+  `said` events include a `spoke` fact caused by a request; (v) every fact in the home is in `mineworld perceived`
+  for Alice; (vi) a world-day ceiling of 1 refuses `calls_per_world_day`, hands back, and two runs are identical;
+  A-3 with real cognition: model delay 1 s/call + 2 s stall every 97th read vs none — identical history and decisions.
+- [x] Mutations: PM8 the seat state not restored — CAUGHT by A-8 (decision logs differ at consult 25); PM9 budget not a
+  handback — CAUGHT by (vi).
+- **Measured speed** (scripted recorded cognition, debug binary, macOS, loaded machine): 2 world days in 10.0–10.8 s
+  wall, 3 days in 15.7 s, i.e. about **11–12 world-days per wall minute** (§4.8 computed nothing for a zero-latency
+  model; with ~10 s per real call its estimate is the consult time). **Triggers per seat-day measured**: Alice had 9
+  consults on the first (partial) world day and 15 on the second: about 12–15 per seat-day on Market Town, under
+  §9.1's research example of 48.
+
+**C-b6 — docs.**
+- [x] README "Headless research runs"; MODULE_SPEC QS24-12 amended under `--cognition`; `docs/reference/cli.md`
+  regenerated; trial-a Check 9 listing text and new Check 11 (English and its mirror).
+- N/A code review beyond docs. The optional live local-model run was not made (operator approval only).
