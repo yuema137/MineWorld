@@ -769,6 +769,12 @@ msgstr "You went to sleep until morning"
 msgid "action.penalize"
 msgstr "Penalize {target}"
 
+msgid "action.vote"
+msgstr "Vote"
+
+msgid "action.propose"
+msgstr "Propose a vote"
+
 msgid "action.pick-up"
 msgstr "Pick up {item}"
 

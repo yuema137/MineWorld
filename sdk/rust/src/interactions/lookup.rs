@@ -5,6 +5,7 @@
 //! the compiled default and reads nothing else, which is what keeps an unconfigured world
 //! byte-identical (IL-I1).
 
+use std::collections::BTreeSet;
 use std::marker::PhantomData;
 
 use mineworld_authoring::EntityClasses;
@@ -18,6 +19,7 @@ use mineworld_kernel::{
 use serde::{Deserialize, Serialize};
 
 use super::InteractionSection;
+use super::condition::Condition;
 use super::decl::{Audience, Effect, Role};
 use super::resolve::Resolution;
 use super::selector::{RoleSubjects, Roles};
@@ -216,17 +218,47 @@ pub fn ruling<S: InteractionSection>(
 }
 
 /// The pack's parameters for these roles at `at`. With nothing configured, the compiled defaults.
+/// Conditional entries are ignored: [`parameters_while`] with no condition holding.
 pub fn parameters<S: InteractionSection>(
     read: &WorldRead<'_>,
     at: PlaceId,
     roles: &Roles,
 ) -> S::Parameters {
+    parameters_while::<S>(read, at, roles, &BTreeSet::new())
+}
+
+/// The pack's parameters for these roles at `at` while the conditions `held` hold (`ARC-380`): a
+/// conditional entry applies only when its condition is in `held`, after the unconditional entries of
+/// its specificity. With nothing configured, the compiled defaults; with nothing held, exactly
+/// [`parameters`].
+pub fn parameters_while<S: InteractionSection>(
+    read: &WorldRead<'_>,
+    at: PlaceId,
+    roles: &Roles,
+    held: &BTreeSet<Condition>,
+) -> S::Parameters {
     match configured::<S>(read, Some(at)) {
         None => S::Parameters::default(),
-        Some((found, _)) => found
-            .here()
-            .parameters(&found.classes, &subjects(read, roles, Some(at))),
+        Some((found, _)) => {
+            found
+                .here()
+                .parameters_while(&found.classes, &subjects(read, roles, Some(at)), held)
+        }
     }
+}
+
+/// Every condition the world's configured section of `S` names (`ARC-380`), read from any Place's
+/// component; none when nothing is configured or the world has no place.
+pub fn conditions<S: InteractionSection>(read: &WorldRead<'_>) -> BTreeSet<Condition> {
+    configured::<S>(read, None)
+        .map(|(found, _)| {
+            core::iter::once(&found.base)
+                .chain(found.region.as_ref())
+                .flat_map(|resolution| &resolution.conditional)
+                .filter_map(|entry| entry.condition.clone())
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// The pack's parameters for these roles with no place: the base resolution, the place role unfilled
@@ -239,11 +271,23 @@ pub fn parameters_unplaced<S: InteractionSection>(
     read: &WorldRead<'_>,
     roles: &Roles,
 ) -> S::Parameters {
+    parameters_unplaced_while::<S>(read, roles, &BTreeSet::new())
+}
+
+/// [`parameters_unplaced`] while the conditions `held` hold, as [`parameters_while`] reads them
+/// (`ARC-380`). With nothing held, exactly [`parameters_unplaced`].
+pub fn parameters_unplaced_while<S: InteractionSection>(
+    read: &WorldRead<'_>,
+    roles: &Roles,
+    held: &BTreeSet<Condition>,
+) -> S::Parameters {
     match configured::<S>(read, None) {
         None => S::Parameters::default(),
-        Some((found, _)) => found
-            .base
-            .parameters(&found.classes, &subjects(read, roles, None)),
+        Some((found, _)) => {
+            found
+                .base
+                .parameters_while(&found.classes, &subjects(read, roles, None), held)
+        }
     }
 }
 

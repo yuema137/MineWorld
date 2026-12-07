@@ -141,13 +141,15 @@ A `join` is answered by these checks, in this order. The first that fails decide
               credential       not_granted; nothing is granted, the connection stays, and may
               names            join again (with a seat the grant names)
 5  perceived  a cursor this    from S11-C, only when the join carries perceived (§5.8): refused
-              world can serve  cursor_unavailable; nothing is granted, the connection stays, and
-                               may join again. Before control, so that a refused cursor never
-                               displaces or resumes anybody
+              world can serve, cursor_unavailable; nothing is granted, the connection stays, and
+              from a history   may join again. Before control, so that a refused cursor never
+              that opens       displaces or resumes anybody. A history that opens but fails part-way
+                               is found only after the welcome (§5.8)
 6  control    §4.2's rules     refused invalid_resume / seat_occupied / not_granted; the
                                connection stays, and may join again
-   all pass                    welcome, then (§5.8) the perceived backfill, then the observation
-                               stream
+   all pass                    welcome, then (§5.8) the perceived backfill, sent as it is read, then the
+                               observation stream; a backfill that cannot be read to the end, or that the
+                               client stops reading, ends lagged (§5.5)
 ```
 
 The protocol is checked first, so a client of another revision is told that rather than that its
@@ -497,8 +499,8 @@ the seat's budget will admit one request.
 | `invalid_nickname` | Empty after trimming, longer than 32 scalar values, or containing a control character. |
 | `seat_occupied` | Another connection holds the seat, or it is held for a dropped connection, and the `join` gave neither a valid `resume` nor `take_over: true` (§4.2). |
 | `invalid_resume` | A `resume` that matches neither the seat's hold nor its live connection (expired, superseded, or for another seat); the client may retry without it (§4.2). |
-| `cursor_unavailable` | From S11-C: a `join`'s `perceived.since` is a cursor this world cannot serve — older than what it can replay (a world with no save serves only from the join on), newer than the newest fact it has recorded, or one whose history could not be read just now (`detail` says which). Nothing is granted; the connection stays and may join again, for example with `since` set to `null` on a persisted world. |
-| `lagged` | From S11-C: this connection's `perceived` stream fell further behind than the server holds for it. Followed by `closing { reason: "lagged" }`; the client rejoins with its `resume` and its last `perceived` cursor, and loses nothing. |
+| `cursor_unavailable` | From S11-C: a `join`'s `perceived.since` is a cursor this world cannot serve — older than what it can replay (a world with no save serves only from the join on), newer than the newest fact it has recorded, or one whose history could not be opened just now, or failed to be read for an earlier connection and still fails at the same place (`detail` says which; a history that fails after the welcome is `lagged`). Nothing is granted; the connection stays and may join again, for example with `since` set to `null` on a persisted world. |
+| `lagged` | From S11-C: this connection's `perceived` stream fell further behind than the server holds for it — its live facts overflowed (§5.8 Flow), one frame of its backfill could not be sent within 10 seconds, or its backfill could not be read to the end (`detail` says which). Followed by `closing { reason: "lagged" }`; the client rejoins with its `resume` and its last `perceived` cursor, and loses nothing. A history that keeps failing is refused `cursor_unavailable` on that rejoin, before anything is granted. |
 | `paused` | The host has paused the world's clock (§5.9, §11.3): a `submit` is refused before the server allocates an `ActionId` for it, so nothing is half-done and nothing is journaled. The client may submit again after a `clock` frame says `paused: false`. From S11-D. |
 | `not_granted` | From S27-a: the `join` presented a seat grant (§4.1) that does not name this seat (check 4a), or asked `take_over: true` of a connected or held seat with a grant that does not carry take-over (§4.2 rule 4). Nothing is granted and nobody is displaced; the connection stays and may join again. Retrying the same join with the same grant gets the same answer. |
 | `advance_in_progress` | From N2 (`ARC-374`): the host is running a single-player advance (§11.4) for another seat. A `join` (any seat), and a `submit` from any connection but the sleeper's, is refused before anything is granted, allocated or dispatched. Not final: join or submit again once the advance has ended. On a world not started `--solo` it is never sent. |
@@ -530,7 +532,7 @@ arrives with them, which would lose this frame and the refusal before it.
 | `kicked` | the operator removed this connection, or released the seat it held (`POST /admin/sessions/{session}/kick`, `POST /admin/seats/{seat}/release`, §11). The seat returns to its default at once, with no hold, and this connection's `resume` is dead | S11-D — **landed** |
 | `superseded` | the seat was re-taken with this connection's `resume` by a newer connection | S11-B |
 | `taken_over` | another connection took the seat with `take_over: true` (§4.2) | S11-B |
-| `lagged` | the connection's `perceived` stream overflowed (§5.8); preceded by `refused { code: "lagged" }` | S11-C |
+| `lagged` | the connection's `perceived` stream overflowed, its backfill stalled, or its backfill could not be read to the end (§5.8); preceded by `refused { code: "lagged" }` | S11-C |
 | `server_stopping` | the server process is shutting down | the S11 pull request that wires shutdown into sessions |
 
 ### 5.7 `GET /status` and `welcome.world`: what the world is
@@ -600,7 +602,13 @@ same facts, judged by the same rule, as `observation.events` (§5.2), but none i
   the connection's head. Facts recorded after it reach the connection live. If `since` is `null` or
   older than the head, the server first sends the **backfill** — the facts in `(since, head]` this
   observer learned, in frames of at most 256 events, the last with `through` equal to the head — and only
-  then the live stream and the observation stream.
+  then the live stream and the observation stream. The backfill follows the `welcome` and the `clock` and
+  is sent as it is read: a client is welcomed without waiting for its history. Its first backfill frame
+  may still wait while the server reads up to its cursor — the history is judged from the world's first
+  fact, so a cursor near the head waits for nearly the whole read. A history that cannot be opened is
+  answered `cursor_unavailable` before anything is granted; one that fails part-way, or a backfill the
+  client stops reading, ends with `refused { code: "lagged" }` and `closing { reason: "lagged" }`, after
+  frames whose `through` is a valid cursor (§5.5).
 - **Where a backfill comes from.** A persisted world replays it from its save, judged by the same rule
   as the live stream; that is the function `mineworld perceived` runs, so a client's stream and the
   export of the same save agree fact for fact. A world with no save keeps no history beyond its

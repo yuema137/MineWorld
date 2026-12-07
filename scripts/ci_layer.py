@@ -85,6 +85,9 @@ LAYERS: dict[str, list[list[str]]] = {
         # #609: every quit of the 3D client drains pipeline compilation first (SliceQuit); none quits directly.
         ["python3", "scripts/check_quit_paths.py"],
         ["python3", "scripts/check_quit_paths.py", "--self-test"],
+        # The server's test hooks never reach a production build (pr-ca13 §17.6, red team N1 on #742).
+        ["python3", "scripts/check_test_hooks.py", "--self-test"],
+        ["python3", "scripts/check_test_hooks.py"],
         # Every pack's place art within its 10 MB budget (operator ruling on F-d1-5, S14 16f-d2).
         ["python3", "scripts/check_pack_size.py"],
         ["python3", "scripts/check_pack_size.py", "--self-test"],
@@ -518,6 +521,10 @@ LAYERS["removability"] = [
 # `--shard K/N` is passed through to ci_removability.py.
 LAYERS["removability-3d"] = [LAYERS["removability"][0]]
 LAYERS["removability-lm"] = [LAYERS["removability"][1]]
+# #698: the nightly's `cache-warm` builds what each target's checks compile, and nothing is checked, under that
+# target's Cargo cache key (the layer action's `cache: removability-3d|lm`), so pull requests restore main's entry.
+LAYERS["removability-3d-warm"] = [[*LAYERS["removability-3d"][0], "--build-only"]]
+LAYERS["removability-lm-warm"] = [[*LAYERS["removability-lm"][0], "--build-only"]]
 # No Rust build: the tests that need the binary — the SDK's real_server tests and the cognition
 # package's real_binary AC-10 scenario (pr-s10-p4 §5.10) — are deselected by name, visibly, here and
 # nowhere else. A `-m` on the command line replaces the member's `addopts` `-m "not live_model"` rather

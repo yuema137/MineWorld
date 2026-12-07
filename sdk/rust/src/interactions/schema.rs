@@ -178,9 +178,22 @@ fn effect(description: &str) -> Value {
 }
 
 /// The schema of a parameter entry.
-fn parameter_entry<S: InteractionSection>(partial: &Schema) -> Value {
+fn parameter_entry<S: InteractionSection>(partial: &Schema, in_region: bool) -> Value {
     let mut properties = role_properties(S::PARAMETER_ROLES.iter().copied());
     properties.extend(properties_of(partial));
+    // `while` only where the owner answers conditions, and never in a region (`ARC-380`).
+    if S::CONDITIONS && !in_region {
+        properties.insert(
+            "while".to_owned(),
+            serde_json::json!({
+                "type": "string",
+                "pattern": super::condition::PATTERN,
+                "description": "A condition this pack answers: the entry applies only while it \
+                                holds. Between entries of equal specificity, a held conditional entry \
+                                wins over an unconditional one; an entry naming more roles still wins.",
+            }),
+        );
+    }
     serde_json::json!({
         "type": "object",
         "description": "A parameter entry: a selector per role it names, and the parameters it sets. \
@@ -277,7 +290,7 @@ impl<S: InteractionSection> JsonSchema for Section<S> {
             serde_json::json!({
                 "rules": { "type": "array", "items": rule::<S>(in_region),
                            "description": "Who may do what to whom: rules about this pack's actions." },
-                "parameters": { "type": "array", "items": parameter_entry::<S>(&partial),
+                "parameters": { "type": "array", "items": parameter_entry::<S>(&partial, in_region),
                                 "description": "This pack's numbers, for everyone or for the classes \
                                                 the entry names." },
                 "consequences": { "type": "array", "items": consequence_entry::<S>(&knobs),
