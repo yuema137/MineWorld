@@ -55,9 +55,16 @@ HANDBACK_S = 10
 CLOCK_TICK_S = time.get_clock_info("monotonic").resolution
 """How far a measured gap may read off: one tick of the monotonic clock (15.6 ms on Windows, 1 ns elsewhere)."""
 SAMPLE_S = 0.02
-"""How often the test's loop monitor wakes (`_Busy`). Work shorter than one sample can go unseen by it, so each
-of the runner's synchronous stretches between a leave and its rejoin is allowed one sample on top of what the
-monitor saw."""
+"""How often the test's loop monitor wakes (`_Busy`). A wake later than one more sample (and a tick) is a stall: the
+loop missed a whole sample. Less is a timer's ordinary lateness, or work the monitor cannot see, so each of the
+runner's synchronous stretches between a leave and its rejoin is allowed one sample and one tick on top of the
+stalls."""
+STALLS_CAP_S = 1.0
+"""The most stall time an interval may hold for the rejoin bound to be judged (#756 review R2). The largest stall
+measured on windows-2025 was 0.450 s (run 47830976708, the test file alone three times, each at a rejoin while the
+runner absorbed its backfill); the cap is about twice that. A loop stalled for longer in the interval is INCONCLUSIVE,
+never a wider bound: the stalls may be the runner's own blocking, and slack that grew with them would let a runner
+that over-waits by blocking the loop pass."""
 STRETCHES = 3
 """The runner's synchronous stretches between the end of a handback `leave` and the start of the rejoin's open
 (`SeatRunner.run`, `_serve`, `_join_and_serve`): giving the seat back and returning `"handback"`; waking from
@@ -69,7 +76,7 @@ STRETCHES = 3
 # - before its next consult the runner sends exactly the leaves its mode needs: no needless extra handback period
 #   (counted, not timed);
 # - its first connection after each leave begins one `handback_s` after the leave ended: never sooner, and never later
-#   than, per synchronous stretch, the loop's longest measured stall plus a sample and a tick allow;
+#   than the loop's measured stalls in between (capped: more is INCONCLUSIVE) plus a sample and a tick per stretch;
 # - at that consult the fallback has driven, so it drove during the handback; for twice-unconfirmed it has not, as
 #   the seat was never released (read from the save at the consult itself, not by a poll racing the rejoin);
 # - at the serving rejoin a confirmed give-back has already deleted the secret.
@@ -111,16 +118,13 @@ class _Busy:
             due = time.monotonic() + SAMPLE_S
             await asyncio.sleep(SAMPLE_S)
             woke = time.monotonic()
-            if woke > due + CLOCK_TICK_S:
+            if woke > due + SAMPLE_S + CLOCK_TICK_S:
                 self.stalls.append((due, woke))
 
-    def longest(self, start: float, end: float) -> float:
-        """The longest stall overlapping `start` to `end`: the most any one of the runner's steps in that interval
-        can have been held back by the loop."""
-        return max(
-            (until - since for since, until in self.stalls if since < end and until > start),
-            default=0.0,
-        )
+    def within(self, start: float, end: float) -> float:
+        """How long the loop was stalled between `start` and `end`: the most the runner's steps in that interval can
+        have been held back by it."""
+        return sum(max(0.0, min(end, until) - max(start, since)) for since, until in self.stalls)
 
 
 async def _until(
@@ -282,13 +286,16 @@ def test_after_a_handback_the_fallback_drives_and_the_runner_returns_on_time(
         # One handback period from the end of the leave to the start of the rejoin's open: never less (the fallback
         # gets its whole period), and never more than the runner's own scheduling allows (an overlong handback gives
         # the seat away for longer than configured; #756 review R1). The open's start is the runner's own step,
-        # so a slow open (#757) cannot move it. The slack is, per synchronous stretch (`STRETCHES`), the longest stall
-        # this event loop was measured to have in that interval (which can hold the stretch back), one monitor sample
-        # (the stretch's own work, which the monitor may not see) and one clock tick.
+        # so a slow open (#757) cannot move it. The slack is the time this event loop was measured stalled in that
+        # interval, at most `STALLS_CAP_S`, plus one monitor sample and one clock tick per synchronous stretch
+        # (`STRETCHES`). More stall time than the cap makes the bound unjudgeable: INCONCLUSIVE, never wider.
         waited = steps[rejoin][1] - left_at[left]
-        slack = STRETCHES * (
-            busy.longest(left_at[left], steps[rejoin][1]) + SAMPLE_S + CLOCK_TICK_S
+        stalled = busy.within(left_at[left], steps[rejoin][1])
+        assert stalled <= STALLS_CAP_S, (
+            f"INCONCLUSIVE: the event loop was stalled {stalled:.3f} s between a leave and its rejoin, more than "
+            f"{STALLS_CAP_S} s, so the rejoin's timing cannot be judged: {seen}"
         )
+        slack = stalled + STRETCHES * (SAMPLE_S + CLOCK_TICK_S)
         assert HANDBACK_S - CLOCK_TICK_S <= waited <= HANDBACK_S + slack, (waited, slack, seen)
     serving = rejoins[-1]
     assert serving is not None, seen

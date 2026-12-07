@@ -88,7 +88,8 @@ docstring says so and points to `leave()` for callers that must know. `detach()`
     runner serves the seat again.
   - **"Only after it, at least two periods after"** is now checked as: exactly the mode's leaves before the next
     consult, and each rejoin's open starting one `handback_s` after its leave ended: never sooner, and never later than
-    per synchronous stretch, the event loop's longest measured stall plus a sample and a clock tick (#756 review R1).
+    the event loop's measured stalls in between plus a sample and a clock tick per synchronous stretch; more than 1 s
+    of stalls there is INCONCLUSIVE, never a wider bound (#756 reviews R1, R2).
   - **Why:** the windows-2025 shard overran both fixed windows. One run was 25.375 s against 25 s, after a stalled
     connection open; another was 29.17 s against 29 s, because the next consult waits for a world trigger (run
     47830976708).
