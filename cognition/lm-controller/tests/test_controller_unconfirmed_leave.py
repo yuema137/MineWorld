@@ -124,7 +124,7 @@ def test_after_a_handback_the_fallback_drives_and_the_runner_returns_on_time(
             if late > 0.2:
                 mark(f"loop blocked {late:.3f}")
 
-    real_connect = sdk_session.websocket_connect
+    real_connect = sdk_session.websocket_connect  # pyright: ignore[reportPrivateImportUsage]
 
     async def timed_connect(*args: object, **kwargs: object) -> object:
         began = time.monotonic()
@@ -192,6 +192,8 @@ def test_after_a_handback_the_fallback_drives_and_the_runner_returns_on_time(
                     time.monotonic() + SLACK_S,
                 )
         await _stop(task)
+        lagging.cancel()
+        mark("lag watch done")
         return seen
 
     try:
