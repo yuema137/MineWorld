@@ -1081,3 +1081,36 @@ would otherwise block the session — and with it the reader on its full channel
 **D-6. A reader stopped while its session still reads it ends the connection `world_stopped`.** Only the server's
 stop does that (the session's own drop is the other way to stop a reader, and then nobody reads). The world stops
 right after, and `world_stopped` is what the client would be told a moment later anyway.
+
+**C4. Clients.**
+- [x] Implementation.
+  - `clients/agent/src/mineworld_agent/handle.py`: `first_observation(patience)` waits on the observation signal
+    **or** a new progress event, set (and replaced) by `_progressed()` on every `perceived` batch `_drain` takes;
+    it raises `TimeoutError` only after `patience` seconds with neither. A seat loss still ends it at once.
+    `player.py`: `JOIN_PATIENCE`'s docstring says what it now bounds (15 s unchanged).
+  - `clients/agent/tests/test_join_patience.py` (new): a scripted socket welcomes at once, then sends backfill
+    frames at a set pace, then the first observation. With `JOIN_PATIENCE` lowered to 1 s: eight frames 0.4 s
+    apart (3.2 s in all) keep the join, which returns after the observation; one frame and then 2 s of silence
+    gives up `not_connected`, as before.
+  - `sdk/python/tests/test_resuming.py`: F-2c `test_a_history_that_keeps_failing_ends_the_seat_after_one_lagged_retry`
+    — the real `ResumingSeat` through its reconnect loop against a scripted server that answers as C3's server
+    does: frames, `refused lagged` ("the history could not be read: …"), `closing lagged`; the immediate retry
+    (resume and the committed cursor) is refused `cursor_unavailable` ("… could not be read at 13: …"). The seat
+    is lost `cursor_unavailable` after exactly two attempts, the retry undelayed.
+  - No SDK source change: its table already retries `lagged` at once and ends on `cursor_unavailable`.
+- [x] Validation (local, macOS).
+  - `uv run --locked pytest` in `sdk/python`: `test_resuming.py test_perceived.py test_real_resume.py
+    test_real_server.py`: 56 passed (the real ones against this branch's binary, `MINEWORLD_BIN`).
+  - In `clients/agent`: `test_join_patience.py test_leave_unconfirmed.py test_restart.py test_two_handles.py`:
+    9 passed (`test_restart`/`test_two_handles` against this branch's binary).
+  - `uv run --locked ruff check`, `ruff format --check`, `pyright` over `clients/agent sdk/python`: clean.
+  - Mutations (reverted after each): the old fixed `asyncio.timeout(patience)` wait → FAILED
+    `test_a_backfill_that_keeps_arriving_keeps_the_join_waiting` ("not_connected: no observation arrived");
+    `cursor_unavailable` removed from the SDK's final refusals → FAILED F-2c (a third attempt).
+- [x] Review.
+  - The agent's wait now has no total bound while frames keep coming; a server that streams forever without an
+    observation is not a case §5.8 allows (the backfill ends at the head), and a seat loss still ends the wait.
+  - Not fixed, as §7 records: a near-head resume gets no frame between the `clock` and its first backfill frame
+    for the whole fold (Q4's limit; QS11C-8).
+  - The progress event is separate from `_observed`, so `wait(view_changed)` and the other `signal()` users are
+    not woken by backfill batches.
