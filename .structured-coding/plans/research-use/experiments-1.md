@@ -2,8 +2,9 @@
 
 **Status.** `DRAFT` — pre-registration, committed (`4cc10382e`) before any study run; batch 1 has since been run as
 registered and is reported, as the baseline diagnostic of the current mechanisms, in
-[`experiments-1-findings.md`](experiments-1-findings.md). Additions made after the first commit and before any
-study run (on the coordinator's instruction) are marked "added 2026-12-06, before any run". Pilots (one seed each, labelled) were
+[`experiments-1-findings.md`](experiments-1-findings.md). Additions made after the first commit, on the coordinator's instruction, are marked "added 2026-12-06".
+They are not in `4cc10382e`. Their timing relative to the first study run rests on the coordinator's message and the
+run logs, not on a commit (findings §4 item 5). Pilots (one seed each, labelled) were
 run only to check that every measure is computable and every manipulation takes effect. Nothing here
 authorizes code. Findings go to `experiments-1-findings.md`; deviations from this document are listed there
 as deviations.
@@ -247,7 +248,7 @@ worlds into `_evidence/exp-social-1/worlds/`; every copy passes `mineworld valid
   related (`ρ < 0.5`): familiarity comes from talk, regard from invitation answers. H4: some negative-regard
   edges exist (declines) and none is a friendly tie. **Against** H1: observed clustering above the
   co-presence graph's interval.
-- **H5 (added on the coordinator's instruction before any study run, 2026-12-06): relations have no causal
+- **H5 (added 2026-12-06 on the coordinator's instruction; timing: findings §4 item 5): relations have no causal
   role in `rule` behaviour.** `rule` picks greeting partners uniformly among people in reach and never reads
   relationships. Decisive test: for every greeting, the chosen listener's percentile, among everybody in the
   speaker's place at that instant, by the speaker's prior folded familiarity (and, separately, regard) toward
@@ -333,7 +334,7 @@ worlds into `_evidence/exp-social-1/worlds/`; every copy passes `mineworld valid
   unknown ones. H3: with `relationships`, `motivated` talk is **less** concentrated on repeat partners than
   without (anti-preferential), the opposite of homophily. **Against** H3: repeat-partner share higher with
   relationships.
-- **H4 (added 2026-12-06, before any run).** In `motivated`, partner choice is **not** independent of prior
+- **H4 (added 2026-12-06 on the coordinator's instruction; timing: findings §4 item 5).** In `motivated`, partner choice is **not** independent of prior
   familiarity: the percentile test of B1-NET H5 departs from 0.5. Pre-registered direction on this commit:
   **below** 0.5 (the stranger curve favours the less familiar). After #689 (stranger at familiarity 0 with
   neutral regard): above 0.5.

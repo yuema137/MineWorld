@@ -13,7 +13,9 @@ any study run). Everything below is about **what this simulated world does under
 **Data.** Manifests, per-run metric tables, analysis scripts and small result tables are in
 [`evidence/experiments-1/`](evidence/experiments-1/). The saves were deleted after extraction; any run is
 reproduced by `scripts/run_one.sh ARM SEED DAYS WORLD [ARGS]` with the world copy rebuilt by
-`scripts/make_arms.py` (and `make_nobodies.py`, `make_scaled.py`).
+`scripts/make_arms.py` (and `make_nobodies.py`, `make_scaled.py`). The shell scripts hard-code this host's paths
+(`/Users/yuema137/mineworld-worktrees/…`): they reproduce a run on this machine, and on another host only
+after those paths are edited. A portable runner is RU-2's job.
 **Author.** Delegated Claude subagent, lane `exp-social-1`.
 
 ---
@@ -75,7 +77,8 @@ kernel, contract, controller or shipped world file was edited.
   increment-sensitivity arms read with their own configured increments). The arms without the pack or with
   decay are excluded by construction.
 - **Placebos (behaviour must not change).** Spoke rows (time, place, speaker, listener, text structure) are
-  byte-identical to the base in 30/30 seeds for each of:
+  byte-identical to the base in 30/30 seeds for each of the following (`results/placebo.txt`, from
+  `compare.py placebo`, which compares every `spoke` row of each seed pair):
   - `mt-placebo-currency` (`$` → `US$`);
   - `mt-spoke-private` (overhearing removed; rule reads only lines addressed to it);
   - `mt-rel-f5`, `mt-rel-f20`, `mt-rel-decl100`, `mt-norel`;
@@ -101,7 +104,9 @@ kernel, contract, controller or shipped world file was edited.
 ## 3. Results by study
 
 Numbers: mean over seeds [95 % percentile bootstrap interval, 10 000 resamples]; "paired" means the same seeds
-in both arms. Full tables: `evidence/experiments-1/results/`.
+in both arms. Intervals are per comparison, with no correction for the roughly 100 intervals reported. A single
+interval that just excludes zero should therefore be weighed as exploratory. The headline results are either
+far from zero or byte-level identities. Full tables: `evidence/experiments-1/results/`.
 
 ### 3.1 B1-ENC — who meets and talks with whom
 
@@ -167,6 +172,11 @@ Dev, Grace and Hana (the workplace residents) moved to a late shift (`mt-shift-l
 | moved–moved | 3 | +8.6 [5.2, 12.0] | −1.6 [−3.3, 0.0] |
 | moved–unmoved | 24 | −4.2 [−4.7, −3.6] | −13.5 [−14.0, −13.0] |
 | **unmoved–unmoved** | 28 | **+1.86 [1.33, 2.41]** | +0.06 [−0.37, 0.46] |
+| of which the pre-registered subclass: unmoved people at the café in the morning (Alice, Bob, the visitor) | 3 | **+4.6 [1.3, 7.7]** | — |
+
+H2 was registered for the subclass "pairs among unmoved people present at the café in the morning". Those are
+the three pairs among Alice (café from 05:30), Bob (07:00–11:00) and the visitor (08:00–12:00). It holds there:
++4.6 [1.3, 7.7] per pair. The all-28-pairs row is a broadening, reported beside it.
 
 Totals: distinct pairs −6.3 [−7.4, −5.2]; friendly ties −2.2 [−3.1, −1.3]; talk in the park +28.
 
@@ -209,6 +219,13 @@ one line. The second result is an artefact of the increment parameters as much a
 22, and from 66 to 6. In both arms 36 sandwiches are sold per week (≈ 5 a day) and no buy is refused. A rule
 person buys only when hungry, one serving at a time, so 12 people never reach the stock. Contention at larger
 population: §3.9.
+**Verdicts.**
+- **H1** (sold saturates at production): **not supported at 12 people.** 36 sandwiches are sold a week against a
+  production of 42–462 a week (6–66 a shift). It **is supported at 89 people** in the B1-SCALE dose, where every
+  kind is bought up to its cap (§3.9).
+- **H2** (the shortfall falls on late arrivals): untestable at 12 people. It is **rejected in the opposite
+  direction** at 89 (§3.9).
+
 **Conclusion.** In this composition the shared stock is not a scarce resource. "Who loses out" cannot arise at
 12 people.
 
@@ -394,8 +411,11 @@ Overhearing removed: identical behaviour (rule reads only lines addressed to it)
 - Alice's lines are therefore mostly rule fallback lines. The news appeared in 4 / 0 / 4 of them and reached 3 / 0 / 2
   people, never second-hand.
 - The machine was shared with other lanes' heavy jobs (a Godot matrix and CI parity runs) during these sessions.
-  MVP-0A check 10 ran the same model with the same settings at 11–13 acted of 14–16 consults. Load is the likely
-  cause, but it is not established.
+  - The configuration here is the one MVP-0A check 10 used at `68a312f05`, before #716: the example with
+    `structured_output = "json_schema"` and raised budgets, copied from `_trial-a-final/run-qwen2/local.toml`.
+    That run reached 11–13 acted of 14–16 consults.
+  - The red-team review reports that #737's run at `d69d8b815` also showed 4 of 10 acted under load.
+  - Load is the likely cause, but it is not established.
 - **Classification: INCONCLUSIVE** for qwen. The failure is a property of the local model under load, not evidence
   about diffusion.
 - **Control.** With Alice on rule (no model), the token appears 0 times in 60 lines, as it must by construction.
@@ -414,15 +434,29 @@ Overhearing removed: identical behaviour (rule reads only lines addressed to it)
 3. **B1-COORD H2** cannot be tested, because `motivated` never invites.
 4. **Lakeside world copy** keeps the directory name `lakeside`, so that its world id (and the Presentation
    Pack's far field) resolves. The arm is `worlds/lk-norel/lakeside`.
-5. **Added before the runs, on the coordinator's instruction:** B1-NET H5 and B1-CTRL H4 (the partner-choice
-   test), and the second pass after #689.
+5. **Registered on the coordinator's instruction, after the first commit:** B1-NET H5 and B1-CTRL H4 (the
+   partner-choice test), and the second pass after #689.
+   - They are not in the pre-registration commit `4cc10382e` (13:33 PST). They first appear in a commit together
+     with the findings (`ed37cb4c2`).
+   - Their timing rests on the coordinator's message ("Go for batch 1 …", item 3, received after 13:33). Two
+     run-log times bound it: the first study run's manifest is dated 13:50:58, and `batch1.log` records the start
+     at 13:50:48. The lane's record is that the text was written while the sweep waited for a slot, before that
+     start. No commit shows it.
+   - The tests are analyses of the same saves and change no run. They were fixed, with the stated direction for
+     `motivated`, before any study output was analysed. The analysis code (`analyse.py`, the choice percentile)
+     was written before the Market Town sweep finished.
 
 ---
 
 ## 5. What the simulation cannot yet do (for the framework and RU lanes)
 
-Classified as: **concept** (no term in `CORE_CONCEPTS`), **mechanism** (the concepts allow it, no pack or
-controller implements it), **knob** (implemented, not variable by configuration).
+Classes:
+- **concept**: no term in `CORE_CONCEPTS`.
+- **mechanism**: the concepts allow it, but no pack or controller implements it.
+- **knob**: implemented, but not variable by configuration.
+- **observation/tooling**: the state exists, but is not exported or stated as facts.
+- **world content**: a limit of a shipped World Pack, not of the framework.
+- **kernel**: needs a kernel effect.
 
 | Capability | Needed by | Class | Detail |
 | --- | --- | --- | --- |
@@ -435,9 +469,9 @@ controller implements it), **knob** (implemented, not variable by configuration)
 | Collective choice | votes, Provisions (rows 1, 6) | mechanism | #706 |
 | Partner choice that reads relations positively | preferential attachment, closure, reputation | mechanism (`motivated` exists; its curve is inverted) | #689 |
 | Rule controller's social rates (greet, invite, accept) | dose-response on sociability | knob | compile-time constants |
-| Relation values as facts or panels | every network study | knob / export | only level crossings are facts |
+| Relation values as facts or panels | every network study | observation/tooling | only level crossings are facts |
 | Population beyond ≈ 13 in Market Town | scale | world content | `bodies` capacity; a no-`bodies` composition runs 89 |
-| Entry and exit mid-run | turnover, demography (row 20) | concept/kernel | A-1 |
+| Entry and exit mid-run | turnover, demography (row 20) | kernel | A-1 |
 
 ---
 

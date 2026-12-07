@@ -190,8 +190,24 @@ def within(runs, arm, m1, m2):
     print(f"{arm}\t{m1} − {m2}\t{len(diffs)}\t{fmt(mean)}\t[{fmt(lo)}, {fmt(hi)}]")
 
 
+def pairs(runs, base, arm, wanted):
+    """Mean paired change in talk W for a named set of pairs ("a|b,c|d"), per pair, over common seeds."""
+    a, b = load(runs, base), load(runs, arm)
+    keys = [p for p in wanted.split(",")]
+    diffs = []
+    for key in sorted(set(a) & set(b)):
+        pa, pb = json.loads(a[key]["_pairs"]), json.loads(b[key]["_pairs"])
+        sel = [k if k in pa else "|".join(reversed(k.split("|"))) for k in keys]
+        diffs.append(sum(pb[k][0] - pa[k][0] for k in sel) / len(sel))
+    mean, lo, hi = boot(diffs)
+    print(f"{arm} − {base}\tpairs {wanted}\tseeds {len(diffs)}\tmean ΔW per pair {fmt(mean)}\t[{fmt(lo)}, {fmt(hi)}]")
+
+
 def main():
     cmd, runs = sys.argv[1], sys.argv[2]
+    if cmd == "pairs":
+        pairs(runs, sys.argv[3], sys.argv[4], sys.argv[5])
+        return
     if cmd == "within":
         within(runs, sys.argv[3], sys.argv[4], sys.argv[5])
         return
