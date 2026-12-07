@@ -454,7 +454,10 @@ def skips_on(system: str) -> dict[str, str]:
 # connected 3D test is about to run, one launch draws what those tests draw before them: the connected slice
 # (`--slice-controls`, as client_settings' first launch) against a hosted social-cafe with alice's agent seat
 # and its seated figures, run until `client scene visible` (WARM_LIMIT) and then to its own exit
-# (WARM_SETTLE), which writes Godot's pipeline cache. Until #749 it was the standalone `--slice-measure`
+# (WARM_SETTLE), which writes Godot's pipeline cache. The macOS runner exits 22 s after the scene; llvmpipe and
+# WARP run the probe's look sweep for 130-180 s more (run 47765584902: Linux 279-381 s, Windows 311 s in all),
+# so past WARM_SETTLE the launch is killed: their in-job caches are written as they compile, and nothing
+# of theirs is kept between nights. Until #749 it was the standalone `--slice-measure`
 # (ARC-149): no server, no café depiction, no figures, so it never compiled the connected scene's pipelines,
 # and it exited 1 on every night unnoticed.
 #
@@ -463,7 +466,7 @@ def skips_on(system: str) -> dict[str, str]:
 # a launch that does not reach the line prints a WARN line (and a GitHub warning annotation) and writes the
 # same line to notes.txt, which the night's report shows.
 WARM_LIMIT = 600.0
-WARM_SETTLE = 180.0
+WARM_SETTLE = 60.0
 WARM_SCENE = "client scene visible"
 WARM_WORLD = "social-cafe"
 JOIN_LINE = "[mineworld] join with: "
@@ -677,6 +680,8 @@ def warm_up_cases() -> list[tuple[str, bool]]:
     undrawn = watch_launch([*child, f"{people}; print('[startup] 32100 ms: client scene ready (window not "
                                     "drawing)')"], 5.0, 1.0)
     seen = watch_launch([*child, f"{people}; print('[startup] 32100 ms: {WARM_SCENE}')"], 5.0, 5.0)
+    lingers = watch_launch([*child, f"{people}; print('[startup] 32100 ms: {WARM_SCENE}'); import time; "
+                                    "time.sleep(30)"], 5.0, 1.0)
     hung_note, hung_warn = warm_note("Darwin", hung)
     key, restore = shader_cache_keys((ROOT / ".github/workflows/nightly.yml").read_text(encoding="utf-8"))
     return [
@@ -689,6 +694,9 @@ def warm_up_cases() -> list[tuple[str, bool]]:
         ("a warm-up that reaches the scene line and exits is noted without a WARN",
          seen.reached and seen.ended == "exit 0" and warm_note("Darwin", seen)[1] is None
          and "reached" in warm_note("Darwin", seen)[0]),
+        ("a warm-up still running WARM_SETTLE after the scene is killed, noted without a WARN",
+         lingers.reached and lingers.ended == "killed 1 s after the scene, still running" and lingers.seconds < 15
+         and warm_note("Linux", lingers)[1] is None),
         ("a warm-up that cannot start WARNs", warm_note("Windows", Launch(False, "not started: x", 0.0, []))[1]
          is not None),
         ("the macOS shader cache's key and restore prefix name no file hash, only the Godot build (#749)",
