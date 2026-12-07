@@ -40,9 +40,14 @@ ContentReason = Literal[
     "duplicate_item",
     "price_out_of_range",
     "basis_out_of_range",
+    "unsupported_fact",
+    "fact_not_said",
+    "uncovered_value",
 ]
-"""The content failure reasons of §5.2.6, one per row of its table; the last six are a filler's (S31-d §5.8.3,
-`ARC-183`): an F-number not listed, then the `publish-notice` filler's checks."""
+"""The content failure reasons of §5.2.6, one per row of its table; then six of a filler's (S31-d §5.8.3,
+`ARC-183`): an F-number not listed, then the `publish-notice` filler's checks; then the three attribution reasons
+(`pr-dialogue-b2-fact-recalls.md` §4): a recall whose line does not state its fact (C1, C2), a fact the words do not
+say (C3), and a spoken number no supported fact covers (C4)."""
 
 
 class SocialChoice(CognitionModel):
@@ -53,7 +58,8 @@ class SocialChoice(CognitionModel):
     words: Annotated[str, Field(max_length=WORDS_MAX_CHARS)]
     offer: int | None
     recalls: Annotated[list[JsonValue], Field(max_length=RECALLS_MAX)]
-    """Each `{"quote": "<words>"}` (DM-20261128-4 A2'): the shape is judged by `validate`, never loosened here."""
+    """Each `{"fact": "<a fact the answer states>", "quote": "<words of the line that states it>"}`
+    (`pr-dialogue-b2-fact-recalls.md` §1): the shape is judged by `validate`, never loosened here."""
     place: str | None = None
     """`go`: a place listed under "Places I can walk to" (LE-c). Absent from an answer to the base schema."""
     amount: int | None = None
@@ -73,10 +79,11 @@ class ContentFailure(CognitionModel):
 RECALL_SCHEMA: dict[str, JsonValue] = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["quote"],
-    "properties": {"quote": {"type": "string"}},
+    "required": ["fact", "quote"],
+    "properties": {"fact": {"type": "string"}, "quote": {"type": "string"}},
 }
-"""One citation (DM-20261128-4 A2'): words copied from one memory line shown; the controller finds the line."""
+"""One recall per stated fact (`pr-dialogue-b2-fact-recalls.md` §1): the fact as the answer states it, and words
+copied from the one memory line shown that states it; the controller finds the line and checks the fact against it."""
 
 SOCIAL_CHOICE_SCHEMA: dict[str, JsonValue] = {
     "type": "object",

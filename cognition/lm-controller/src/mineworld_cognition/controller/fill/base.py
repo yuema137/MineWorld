@@ -72,6 +72,25 @@ class Filler(Protocol):
         """The answer under `key`, checked against what was shown, as the request it becomes."""
         ...
 
+    def delivered(self, content: JsonValue) -> str | None:
+        """The text this fill delivers to other people, which the attribution checks C3 and C4 read
+        (`pr-dialogue-b2-fact-recalls.md` §3, coordinator 2026-12-06: they protect what another person receives).
+        A filler that publishes what the model wrote returns `answered_text(content)`, the default; `None` only for
+        fields that deliver no words of the model's (state why in the filler)."""
+        ...
+
+
+def answered_text(content: JsonValue) -> str:
+    """Every string and number the model answered under a filler's key, in order, one per line: the default of
+    `Filler.delivered`, so a filler that publishes text is checked unless it says otherwise."""
+    if isinstance(content, dict):
+        return "\n".join(answered_text(value) for value in content.values())
+    if isinstance(content, list):
+        return "\n".join(answered_text(value) for value in content)
+    if isinstance(content, bool) or content is None:
+        return ""
+    return str(content)
+
 
 @dataclass(frozen=True)
 class Fillable:

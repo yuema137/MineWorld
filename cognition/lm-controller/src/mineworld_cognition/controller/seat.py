@@ -719,6 +719,9 @@ class SeatRunner:
             sleep=self._sleep,
             policies=self._policies,
             limits=ConsultLimits(expiry=expiry, max_calls=self._controller.max_calls),
+            affordable=lambda request: self._gateway.affords(
+                self._key, request, world_at=world_at, world_instance=seat.instance
+            ),
         )
         record = await consult(
             ConsultInput(
@@ -729,6 +732,7 @@ class SeatRunner:
                 trigger=trigger,
                 attributes=attributes,
                 fillables=fill.listed(observation, names, self._fill),
+                locale=self._controller.locale,
             ),
             deps,
         )
