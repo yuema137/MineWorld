@@ -434,7 +434,10 @@ def test_a_stop_before_a_consult_resumes_at_the_same_instant_and_consults_the_sa
     working = ScriptedBackend(answering(NOTHING))
     status, fake = serve(tmp_path, [hello(), step(130), {"t": "bye"}], working)
     assert status == 1
-    assert "served through world second 100 (or stopped before a consult there)" in fake.received[-1]["reason"]
+    assert (
+        "served through world second 100 (or stopped before a consult there)"
+        in fake.received[-1]["reason"]
+    )
     # A skipped instant that brings facts the home has not absorbed is another history.
     status, fake = serve(tmp_path, [hello(), *lines_to_alice((70, "3"))], working)
     assert status == 1
