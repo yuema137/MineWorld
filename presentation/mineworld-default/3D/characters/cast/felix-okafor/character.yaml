@@ -352,5 +352,738 @@
     "misses": [],
     "pass": true,
     "measured_by": "tools/character_pipeline/cast.py ground (stand_gates.gd on every Stand frame, Godot 4.7.2-stable (official))"
+  },
+  "sit_gates": {
+    "clavicle_zero_deg": {
+      "left": -9.73,
+      "right": -7.88
+    },
+    "seats": [
+      {
+        "clips": {
+          "SitDown": {
+            "arm_lateral_mm": [
+              309.4,
+              32,
+              427.9,
+              64
+            ],
+            "arm_left_mm": [
+              293.0,
+              29,
+              422.3,
+              61
+            ],
+            "arm_right_mm": [
+              309.4,
+              32,
+              427.9,
+              64
+            ],
+            "frames": 79,
+            "hips_lateral_mm": [
+              -0.1,
+              86,
+              22.3,
+              36
+            ],
+            "left_ankle_dorsiflexion": [
+              -3.2,
+              86,
+              8.6,
+              40
+            ],
+            "left_clavicle_elevation": [
+              -0.7,
+              49,
+              0.1,
+              86
+            ],
+            "left_foot_mm": [
+              0.0,
+              86,
+              0.1,
+              70
+            ],
+            "left_hip_abduction": [
+              -5.0,
+              32,
+              0.3,
+              86
+            ],
+            "left_hip_flexion": [
+              16.3,
+              8,
+              116.8,
+              68
+            ],
+            "left_hip_rotation": [
+              -16.8,
+              86,
+              1.2,
+              9
+            ],
+            "left_knee_flexion": [
+              36.4,
+              8,
+              97.2,
+              86
+            ],
+            "leg_forward_mm": [
+              593.9,
+              85,
+              618.1,
+              37
+            ],
+            "leg_front_bins": {
+              "-10": 526.2,
+              "-9": 285.5,
+              "-8": 259.5,
+              "-7": 245.6,
+              "-6": 267.7,
+              "-5": 295.2,
+              "-4": 313.0,
+              "-3": 318.2,
+              "-2": 322.1,
+              "-1": 329.2
+            },
+            "leg_lateral_mm": [
+              259.5,
+              86,
+              290.3,
+              8
+            ],
+            "leg_left_mm": [
+              259.5,
+              86,
+              290.3,
+              8
+            ],
+            "leg_right_mm": [
+              235.8,
+              56,
+              271.1,
+              22
+            ],
+            "right_ankle_dorsiflexion": [
+              -9.8,
+              86,
+              2.8,
+              8
+            ],
+            "right_clavicle_elevation": [
+              0.1,
+              85,
+              0.8,
+              62
+            ],
+            "right_foot_mm": [
+              0.0,
+              85,
+              0.0,
+              86
+            ],
+            "right_hip_abduction": [
+              0.4,
+              8,
+              6.9,
+              55
+            ],
+            "right_hip_flexion": [
+              17.1,
+              8,
+              117.9,
+              64
+            ],
+            "right_hip_rotation": [
+              -1.8,
+              9,
+              28.4,
+              56
+            ],
+            "right_knee_flexion": [
+              36.9,
+              8,
+              97.6,
+              86
+            ],
+            "spine_flexion": [
+              -12.4,
+              38,
+              4.1,
+              17
+            ],
+            "trunk_back_mm": [
+              -271.2,
+              8,
+              159.3,
+              86
+            ]
+          },
+          "SitDown.xfade": {
+            "arm_lateral_mm": [
+              277.5,
+              0,
+              367.7,
+              88
+            ],
+            "arm_left_mm": [
+              277.5,
+              0,
+              335.5,
+              88
+            ],
+            "arm_right_mm": [
+              241.3,
+              1,
+              367.7,
+              88
+            ],
+            "frames": 10,
+            "hips_lateral_mm": [
+              -0.3,
+              87,
+              9.3,
+              1
+            ],
+            "left_ankle_dorsiflexion": [
+              -3.4,
+              88,
+              3.8,
+              5
+            ],
+            "left_clavicle_elevation": [
+              0.0,
+              7,
+              0.2,
+              88
+            ],
+            "left_foot_mm": [
+              0.0,
+              88,
+              17.7,
+              0
+            ],
+            "left_hip_abduction": [
+              -1.2,
+              7,
+              2.3,
+              88
+            ],
+            "left_hip_flexion": [
+              -8.8,
+              1,
+              100.0,
+              87
+            ],
+            "left_hip_rotation": [
+              -20.6,
+              88,
+              0.9,
+              7
+            ],
+            "left_knee_flexion": [
+              4.5,
+              0,
+              97.3,
+              87
+            ],
+            "leg_forward_mm": [
+              224.9,
+              0,
+              648.5,
+              2
+            ],
+            "leg_front_bins": {
+              "-10": 489.9,
+              "-9": -202.2,
+              "-8": -203.2,
+              "-7": -189.6,
+              "-6": -178.5,
+              "-5": -174.9,
+              "-4": -170.0,
+              "-3": -165.8,
+              "-2": -161.1,
+              "-1": -157.0
+            },
+            "leg_lateral_mm": [
+              259.2,
+              87,
+              301.3,
+              1
+            ],
+            "leg_left_mm": [
+              259.2,
+              87,
+              301.3,
+              1
+            ],
+            "leg_right_mm": [
+              227.2,
+              88,
+              265.3,
+              7
+            ],
+            "right_ankle_dorsiflexion": [
+              -10.3,
+              88,
+              5.3,
+              5
+            ],
+            "right_clavicle_elevation": [
+              0.0,
+              88,
+              0.4,
+              0
+            ],
+            "right_foot_mm": [
+              0.0,
+              7,
+              14.4,
+              0
+            ],
+            "right_hip_abduction": [
+              0.4,
+              7,
+              4.4,
+              87
+            ],
+            "right_hip_flexion": [
+              -7.5,
+              1,
+              99.9,
+              87
+            ],
+            "right_hip_rotation": [
+              -1.5,
+              7,
+              23.3,
+              87
+            ],
+            "right_knee_flexion": [
+              4.6,
+              1,
+              97.9,
+              88
+            ],
+            "spine_flexion": [
+              -10.8,
+              87,
+              8.8,
+              0
+            ],
+            "trunk_back_mm": [
+              -290.0,
+              3,
+              190.1,
+              88
+            ]
+          },
+          "SitIdle": {
+            "arm_lateral_mm": [
+              372.8,
+              0,
+              389.5,
+              13
+            ],
+            "arm_left_mm": [
+              331.5,
+              6,
+              337.5,
+              1
+            ],
+            "arm_right_mm": [
+              372.8,
+              0,
+              389.5,
+              13
+            ],
+            "frames": 15,
+            "hips_lateral_mm": [
+              0.0,
+              2,
+              0.7,
+              13
+            ],
+            "left_ankle_dorsiflexion": [
+              -4.9,
+              11,
+              -3.6,
+              0
+            ],
+            "left_clavicle_elevation": [
+              0.4,
+              0,
+              1.8,
+              7
+            ],
+            "left_foot_mm": [
+              0.0,
+              13,
+              0.1,
+              7
+            ],
+            "left_hip_abduction": [
+              3.0,
+              14,
+              4.4,
+              2
+            ],
+            "left_hip_flexion": [
+              93.9,
+              7,
+              97.1,
+              0
+            ],
+            "left_hip_rotation": [
+              -32.6,
+              14,
+              -23.9,
+              0
+            ],
+            "left_knee_flexion": [
+              94.6,
+              4,
+              96.9,
+              0
+            ],
+            "leg_forward_mm": [
+              589.3,
+              0,
+              614.9,
+              13
+            ],
+            "leg_front_bins": {
+              "-10": 535.0,
+              "-9": 311.1,
+              "-8": 262.5,
+              "-7": 270.8,
+              "-6": 289.8,
+              "-5": 298.1,
+              "-4": 302.4,
+              "-3": 307.3,
+              "-2": 310.4,
+              "-1": 316.7
+            },
+            "leg_lateral_mm": [
+              239.5,
+              13,
+              273.9,
+              0
+            ],
+            "leg_left_mm": [
+              232.7,
+              14,
+              273.9,
+              0
+            ],
+            "leg_right_mm": [
+              222.5,
+              0,
+              241.8,
+              14
+            ],
+            "right_ankle_dorsiflexion": [
+              -11.2,
+              4,
+              -10.6,
+              0
+            ],
+            "right_clavicle_elevation": [
+              -1.6,
+              7,
+              -0.2,
+              0
+            ],
+            "right_foot_mm": [
+              -0.4,
+              8,
+              0.0,
+              11
+            ],
+            "right_hip_abduction": [
+              2.3,
+              1,
+              3.6,
+              13
+            ],
+            "right_hip_flexion": [
+              98.7,
+              1,
+              100.7,
+              14
+            ],
+            "right_hip_rotation": [
+              13.7,
+              14,
+              18.6,
+              0
+            ],
+            "right_knee_flexion": [
+              97.9,
+              0,
+              99.6,
+              10
+            ],
+            "seat_contact_mm": [
+              -1.2,
+              13,
+              7.6,
+              1
+            ],
+            "spine_flexion": [
+              -11.9,
+              6,
+              -8.1,
+              13
+            ],
+            "trunk_back_mm": [
+              187.9,
+              13,
+              205.7,
+              7
+            ]
+          },
+          "StandUp": {
+            "arm_lateral_mm": [
+              344.6,
+              40,
+              474.1,
+              24
+            ],
+            "arm_left_mm": [
+              323.5,
+              51,
+              474.1,
+              24
+            ],
+            "arm_right_mm": [
+              315.5,
+              39,
+              472.1,
+              19
+            ],
+            "frames": 57,
+            "hips_lateral_mm": [
+              -3.7,
+              55,
+              19.4,
+              35
+            ],
+            "left_ankle_dorsiflexion": [
+              -4.9,
+              5,
+              7.9,
+              32
+            ],
+            "left_clavicle_elevation": [
+              0.0,
+              52,
+              1.6,
+              5
+            ],
+            "left_foot_mm": [
+              0.0,
+              55,
+              0.0,
+              56
+            ],
+            "left_hip_abduction": [
+              -5.7,
+              40,
+              3.6,
+              13
+            ],
+            "left_hip_flexion": [
+              0.5,
+              56,
+              113.6,
+              29
+            ],
+            "left_hip_rotation": [
+              -32.6,
+              0,
+              1.6,
+              55
+            ],
+            "left_knee_flexion": [
+              12.1,
+              56,
+              97.9,
+              12
+            ],
+            "leg_forward_mm": [
+              564.3,
+              55,
+              640.7,
+              39
+            ],
+            "leg_front_bins": {
+              "-10": 463.1,
+              "-9": 301.3,
+              "-8": 197.3,
+              "-7": 182.0,
+              "-6": 202.5,
+              "-5": 231.7,
+              "-4": 259.0,
+              "-3": 281.7,
+              "-2": 302.0,
+              "-1": 320.4
+            },
+            "leg_lateral_mm": [
+              240.5,
+              5,
+              292.4,
+              55
+            ],
+            "leg_left_mm": [
+              231.7,
+              3,
+              292.4,
+              55
+            ],
+            "leg_right_mm": [
+              236.9,
+              30,
+              263.9,
+              55
+            ],
+            "right_ankle_dorsiflexion": [
+              -11.2,
+              0,
+              7.1,
+              55
+            ],
+            "right_clavicle_elevation": [
+              -1.5,
+              4,
+              0.1,
+              56
+            ],
+            "right_foot_mm": [
+              0.0,
+              56,
+              0.0,
+              40
+            ],
+            "right_hip_abduction": [
+              0.8,
+              55,
+              6.0,
+              31
+            ],
+            "right_hip_flexion": [
+              3.9,
+              56,
+              114.8,
+              18
+            ],
+            "right_hip_rotation": [
+              0.0,
+              55,
+              25.1,
+              31
+            ],
+            "right_knee_flexion": [
+              18.4,
+              56,
+              99.5,
+              0
+            ],
+            "spine_flexion": [
+              -10.7,
+              0,
+              11.6,
+              21
+            ],
+            "trunk_back_mm": [
+              -258.3,
+              55,
+              190.5,
+              0
+            ]
+          }
+        },
+        "depth_m": 0.45,
+        "height_m": 0.45,
+        "reach_m": {
+          "chair": 0.518485,
+          "stool": 0.533629
+        },
+        "seat_flexion_deg": 117.9,
+        "set": "chair",
+        "sets_by_take": [
+          "chair",
+          "stool"
+        ]
+      },
+      {
+        "clips": {
+          "SitIdle.placed": {
+            "frames": 41,
+            "left_clavicle_elevation": [
+              0.0,
+              0,
+              3.3,
+              24
+            ],
+            "right_clavicle_elevation": [
+              -1.9,
+              26,
+              0.1,
+              0
+            ]
+          }
+        },
+        "cut": true,
+        "depth_m": 0.477,
+        "height_m": 0.6893,
+        "reach_m": {
+          "chair": 0.518485,
+          "stool": 0.533629
+        },
+        "set": "stool",
+        "sets_by_take": [
+          "chair",
+          "stool"
+        ],
+        "unreached": true
+      }
+    ],
+    "rom_deg": {
+      "hip_flexion": [
+        -17.4,
+        120.0
+      ],
+      "hip_abduction": [
+        -20.0,
+        40.0
+      ],
+      "hip_rotation": [
+        -45.0,
+        45.0
+      ],
+      "knee_flexion": [
+        0.0,
+        135.0
+      ],
+      "ankle_dorsiflexion": [
+        -50.0,
+        12.7
+      ],
+      "spine_flexion": [
+        -25.0,
+        80.0
+      ],
+      "clavicle_elevation": [
+        -5.3,
+        6.0
+      ]
+    },
+    "seat_mm": 20.0,
+    "tolerances": "tools/character_pipeline/contact_tolerances.json",
+    "tolerances_sha256": "fd271e6488faf8136f9644977cba33ca833da1f9385828ea5274a110def25785",
+    "pass": true,
+    "measured_by": "tools/character_pipeline/cast.py sit-gates (clients/3d-spike/tools/sit_gates.gd, every frame of SitDown, SitIdle and StandUp, the fit applied, foot grounding on; Godot 4.7.2-stable (official))"
   }
 }

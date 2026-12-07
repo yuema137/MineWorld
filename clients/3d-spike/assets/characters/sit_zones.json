@@ -1,0 +1,271 @@
+{
+  "format": 1,
+  "about": "Where the recorded seated loop (SitIdle of sit_chair_lib.glb, sit_stool_lib.glb) puts the hands and the feet round a seat, per seat height: the farthest forearm, hand or finger vertex above the seat to either side of the pelvis point (arm_lateral_m), and the farthest shin, foot or toe vertex below the seat to either side (leg_lateral_m) and forward (leg_forward_m), over every frame of the seated loop with the fit applied, on every body that sits there (a cut pair sits in one frame and is left out); by_body keeps each body's own per side. The transitions are judged where they meet drawn furniture by the no-clipping gate over the played clips, not here. A seat furnishing's standards and armrests are drawn outside these zones (PR S34-f, coordinator decisions D-s4-2, 2026-11-30). The same, per band of how far forward of the pelvis point a vertex is (arm_lateral_by_forward_m, leg_lateral_by_forward_m: the band's near edge, metres, band_m wide), so a part is kept clear only of what reaches where it stands. Over every frame of the three played clips (SitDown, SitIdle, StandUp; D-s6-1, strict reading, 2026-11-30): trunk_back_by_height_m, per band of height over the seat, the farthest hips, spine, chest, shoulder or neck vertex behind the pelvis point (a bench's back is drawn behind it); leg_played_lateral_by_forward_m, the shins' and feet's lateral reach per forward band (a bench's end standards stand clear of it); leg_front_by_drop_m, per band of depth below the seat top, the nearest any shin, foot or toe vertex comes forward of the pelvis point (a bench's seat front stands behind it; decision (b), 2026-12-01). The measure is checked against Godot's own skinning and a T-pose's span (sit_gates.gd --zones-check).",
+  "measured_by": "tools/character_pipeline/cast.py sit-gates --zones --write (clients/3d-spike/tools/sit_gates.gd; Godot 4.7.2-stable (official))",
+  "band_m": 0.05,
+  "seats": [
+    {
+      "height_m": 0.45,
+      "bodies": [
+        "vera-lindgren",
+        "alba-ferreira",
+        "alice-moreau",
+        "bob-achterberg",
+        "bruno-lindqvist",
+        "carol-mensah",
+        "celia-okafor",
+        "dario-russo",
+        "dev-raman",
+        "erin-walsh",
+        "felix-okafor",
+        "finn-halvorsen",
+        "grace-liu",
+        "hugo-marchetti",
+        "ines-duarte",
+        "ivan-petrov",
+        "nils-aaltonen",
+        "otto-brandt",
+        "wes-calloway"
+      ],
+      "by_body": {
+        "vera-lindgren": {
+          "set": "chair",
+          "arm_left_m": 0.332,
+          "arm_right_m": 0.3716,
+          "leg_left_m": 0.1889,
+          "leg_right_m": 0.1732,
+          "leg_forward_m": 0.595
+        },
+        "alba-ferreira": {
+          "set": "chair",
+          "arm_left_m": 0.2953,
+          "arm_right_m": 0.3491,
+          "leg_left_m": 0.3164,
+          "leg_right_m": 0.3022,
+          "leg_forward_m": 0.4761
+        },
+        "alice-moreau": {
+          "set": "chair",
+          "arm_left_m": 0.2827,
+          "arm_right_m": 0.3348,
+          "leg_left_m": 0.2126,
+          "leg_right_m": 0.1917,
+          "leg_forward_m": 0.5502
+        },
+        "bob-achterberg": {
+          "set": "chair",
+          "arm_left_m": 0.3175,
+          "arm_right_m": 0.37,
+          "leg_left_m": 0.2481,
+          "leg_right_m": 0.2189,
+          "leg_forward_m": 0.5902
+        },
+        "bruno-lindqvist": {
+          "set": "chair",
+          "arm_left_m": 0.3317,
+          "arm_right_m": 0.382,
+          "leg_left_m": 0.2655,
+          "leg_right_m": 0.2284,
+          "leg_forward_m": 0.528
+        },
+        "carol-mensah": {
+          "set": "chair",
+          "arm_left_m": 0.2964,
+          "arm_right_m": 0.3464,
+          "leg_left_m": 0.2283,
+          "leg_right_m": 0.2072,
+          "leg_forward_m": 0.5152
+        },
+        "celia-okafor": {
+          "set": "chair",
+          "arm_left_m": 0.2929,
+          "arm_right_m": 0.3426,
+          "leg_left_m": 0.214,
+          "leg_right_m": 0.1856,
+          "leg_forward_m": 0.5364
+        },
+        "dario-russo": {
+          "set": "chair",
+          "arm_left_m": 0.2946,
+          "arm_right_m": 0.3365,
+          "leg_left_m": 0.2529,
+          "leg_right_m": 0.2166,
+          "leg_forward_m": 0.5739
+        },
+        "dev-raman": {
+          "set": "chair",
+          "arm_left_m": 0.2848,
+          "arm_right_m": 0.3395,
+          "leg_left_m": 0.2546,
+          "leg_right_m": 0.2224,
+          "leg_forward_m": 0.5451
+        },
+        "erin-walsh": {
+          "set": "chair",
+          "arm_left_m": 0.3026,
+          "arm_right_m": 0.3512,
+          "leg_left_m": 0.2347,
+          "leg_right_m": 0.1996,
+          "leg_forward_m": 0.5332
+        },
+        "felix-okafor": {
+          "set": "chair",
+          "arm_left_m": 0.3375,
+          "arm_right_m": 0.3895,
+          "leg_left_m": 0.2739,
+          "leg_right_m": 0.2418,
+          "leg_forward_m": 0.6149
+        },
+        "finn-halvorsen": {
+          "set": "chair",
+          "arm_left_m": 0.3692,
+          "arm_right_m": 0.4156,
+          "leg_left_m": 0.2903,
+          "leg_right_m": 0.2563,
+          "leg_forward_m": 0.5419
+        },
+        "grace-liu": {
+          "set": "chair",
+          "arm_left_m": 0.2489,
+          "arm_right_m": 0.3064,
+          "leg_left_m": 0.2176,
+          "leg_right_m": 0.1754,
+          "leg_forward_m": 0.506
+        },
+        "hugo-marchetti": {
+          "set": "chair",
+          "arm_left_m": 0.3221,
+          "arm_right_m": 0.3704,
+          "leg_left_m": 0.2502,
+          "leg_right_m": 0.2285,
+          "leg_forward_m": 0.4809
+        },
+        "ines-duarte": {
+          "set": "chair",
+          "arm_left_m": 0.2815,
+          "arm_right_m": 0.3307,
+          "leg_left_m": 0.2168,
+          "leg_right_m": 0.1717,
+          "leg_forward_m": 0.5072
+        },
+        "ivan-petrov": {
+          "set": "chair",
+          "arm_left_m": 0.3104,
+          "arm_right_m": 0.3595,
+          "leg_left_m": 0.2538,
+          "leg_right_m": 0.2225,
+          "leg_forward_m": 0.5583
+        },
+        "nils-aaltonen": {
+          "set": "chair",
+          "arm_left_m": 0.365,
+          "arm_right_m": 0.4187,
+          "leg_left_m": 0.2752,
+          "leg_right_m": 0.2457,
+          "leg_forward_m": 0.613
+        },
+        "otto-brandt": {
+          "set": "chair",
+          "arm_left_m": 0.3443,
+          "arm_right_m": 0.3901,
+          "leg_left_m": 0.2546,
+          "leg_right_m": 0.2325,
+          "leg_forward_m": 0.5561
+        },
+        "wes-calloway": {
+          "set": "chair",
+          "arm_left_m": 0.3228,
+          "arm_right_m": 0.3824,
+          "leg_left_m": 0.3047,
+          "leg_right_m": 0.2448,
+          "leg_forward_m": 0.6542
+        }
+      },
+      "arm_lateral_m": 0.4187,
+      "leg_lateral_m": 0.3164,
+      "leg_forward_m": 0.6542,
+      "arm_lateral_by_forward_m": {
+        "-0.15": 0.3553,
+        "-0.10": 0.3688,
+        "-0.05": 0.3898,
+        "0.00": 0.4187,
+        "0.05": 0.4187,
+        "0.10": 0.4103,
+        "0.15": 0.3887,
+        "0.20": 0.3589,
+        "0.25": 0.3585,
+        "0.30": 0.3475,
+        "0.35": 0.3217,
+        "0.40": 0.2941,
+        "0.45": 0.2344,
+        "-0.20": 0.2281
+      },
+      "leg_lateral_by_forward_m": {
+        "0.25": 0.3019,
+        "0.30": 0.3161,
+        "0.35": 0.3164,
+        "0.40": 0.3082,
+        "0.45": 0.3038,
+        "0.50": 0.3047,
+        "0.55": 0.2996,
+        "0.15": 0.2364,
+        "0.20": 0.2736,
+        "0.60": 0.2769,
+        "0.65": 0.2109
+      },
+      "trunk_back_by_height_m": {
+        "0.05": 0.1588,
+        "0.10": 0.2139,
+        "0.15": 0.2466,
+        "0.20": 0.3111,
+        "0.25": 0.3234,
+        "0.30": 0.323,
+        "0.35": 0.3212,
+        "0.40": 0.3169,
+        "0.45": 0.313,
+        "0.50": 0.2907,
+        "0.55": 0.293,
+        "0.60": 0.2887,
+        "0.65": 0.2557,
+        "0.70": 0.2268,
+        "0.75": 0.1338,
+        "0.80": 0.0,
+        "0.85": 0.0,
+        "0.90": 0.0,
+        "0.95": 0.0,
+        "1.00": 0.0,
+        "1.05": 0.0,
+        "1.10": 0.0,
+        "0.00": 0.0907,
+        "1.15": 0.0,
+        "1.20": 0.0
+      },
+      "leg_played_lateral_by_forward_m": {
+        "0.25": 0.3355,
+        "0.30": 0.3372,
+        "0.35": 0.3354,
+        "0.40": 0.3304,
+        "0.45": 0.309,
+        "0.50": 0.3047,
+        "0.55": 0.2996,
+        "0.15": 0.294,
+        "0.20": 0.3125,
+        "0.10": 0.2618,
+        "0.60": 0.2837,
+        "0.65": 0.255
+      },
+      "leg_front_by_drop_m": {
+        "-0.50": 0.3732,
+        "-0.45": 0.1925,
+        "-0.40": 0.1424,
+        "-0.35": 0.1506,
+        "-0.30": 0.1738,
+        "-0.25": 0.1903,
+        "-0.20": 0.2041,
+        "-0.15": 0.225,
+        "-0.10": 0.2276,
+        "-0.05": 0.2429
+      }
+    }
+  ]
+}
