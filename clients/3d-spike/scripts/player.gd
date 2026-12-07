@@ -224,8 +224,18 @@ func look(relative: Vector2) -> void:
 ## Jumps made since start, for the drive test's "no jump in mid-air" check.
 var jumps := 0
 
+## Held by a seat (PR S34-f C5, `SlicePlayerSeat`): the world says this person sits, so the controller moves
+## nothing -- no stride, no jump, no gait -- until it says they stand. A movement key pressed meanwhile is reported
+## once per press ([signal move_wished]); what it does is the seat's (it asks to stand), never a step here.
+var held := false
+signal move_wished
+var _held_wish := false
+
 
 func _physics_process(delta: float) -> void:
+	if held:
+		_held_step(delta)
+		return
 	var driving := look_enabled or scripted_look
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
@@ -280,6 +290,40 @@ func _physics_process(delta: float) -> void:
 	if close != _too_close:
 		_too_close = close
 		_sync_body()
+
+
+## One tick held by a seat: nothing moves; the first-person eye follows the body's `Head` bone (the seated eye is
+## wherever the body puts it, SD-34f-5); a movement key's first frame is reported.
+func _held_step(delta: float) -> void:
+	velocity = Vector3.ZERO
+	var driving := look_enabled or scripted_look
+	var wish := driving and (Input.get_vector("move_left", "move_right", "move_forward", "move_back") != Vector2.ZERO
+		or Input.is_action_pressed("jump"))
+	if wish and not _held_wish:
+		move_wished.emit()
+	_held_wish = wish
+	_speed_smooth = 0.0
+	rig.bob = Vector2.ZERO
+	rig.eye_height = head_height()
+	rig.update(delta)
+
+
+## The `Head` bone's height above this node (metres), or NAN without a skinned body.
+func head_height() -> float:
+	var human: Human = body.body if body != null else null
+	if human == null or human.skeleton == null:
+		return NAN
+	var b := human.skeleton.find_bone("Head")
+	if b < 0:
+		return NAN
+	return (human.skeleton.global_transform * human.skeleton.get_bone_global_pose(b)).origin.y - global_position.y
+
+
+## Back to the controller (the seat let go): the eye returns to standing height.
+func release_hold() -> void:
+	held = false
+	_held_wish = false
+	rig.eye_height = NAN
 
 
 ## PRESS-THROUGH (step-11 §22 SD-E5). A body stopped locally at a person never

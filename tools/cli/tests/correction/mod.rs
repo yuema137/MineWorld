@@ -125,6 +125,26 @@ impl Mode {
         Self::Scripted { sink, gate }
     }
 
+    /// The live binding from the gate's environment variables (`MINEWORLD_CORRECTION_GATE_{PRESET,BASE_URL,MODEL}`):
+    /// the local pin by default. A preset brings its own endpoint, so a base URL beside it is refused rather
+    /// than silently ignored (#718 review).
+    pub fn live(
+        preset: Option<String>,
+        base_url: Option<String>,
+        model: Option<String>,
+    ) -> Result<Self, String> {
+        if preset.is_some() && base_url.is_some() {
+            return Err("MINEWORLD_CORRECTION_GATE_PRESET and MINEWORLD_CORRECTION_GATE_BASE_URL are both set: \
+                        a preset brings its own endpoint, so unset one of them"
+                .to_owned());
+        }
+        Ok(Self::Live {
+            base_url: base_url.unwrap_or_else(|| "http://127.0.0.1:11434/v1".to_owned()),
+            model: model.unwrap_or_else(|| "qwen3.5:9b-q4_K_M-mwgate".to_owned()),
+            preset,
+        })
+    }
+
     pub const fn gate(&self) -> bool {
         matches!(self, Self::Live { .. } | Self::Scripted { gate: true, .. })
     }

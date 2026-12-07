@@ -205,6 +205,43 @@ fn a_click_and_a_walk_up_submit_the_same_semantic_core() {
     );
 }
 
+/// `AC-S34-8` (step 34; S34-e AC-e-4, S34-f §5.8): **a click on a seat and an E on it ask for the same `sit`.**
+///
+/// The frames are the real clients' (`request-2d-sit.json`: the 2D client clicked `window-stools.1`;
+/// `request-3d-sit.json`: the 3D client walked up to it, looked at it and pressed E), each run as seat `visitor` on a
+/// fresh Social Café, recorded by `client_3d_sit_player.rs`'s `both_clients_ask_for_the_same_seat`. Each run sent
+/// exactly one `sit`, naming that point; their semantic cores are equal, and nothing but the reported position may
+/// differ.
+#[test]
+fn a_click_and_an_e_on_a_seat_submit_the_same_sit() {
+    let sit_from = |flavour: &str| -> ActionRequest<WirePayload> {
+        let sits: Vec<_> = submitted_by(flavour)
+            .into_iter()
+            .filter(|submitted| submitted.action_type == "sit")
+            .collect();
+        assert_eq!(sits.len(), 1, "the {flavour} run sent one sit");
+        assert_eq!(
+            sits[0].frame["payload"]["payload"]["point"], "window-stools.1",
+            "the {flavour} run asked for the seat it was pointed at"
+        );
+        sits.into_iter().next().expect("one sit").request
+    };
+    let clicked = sit_from("2d-sit");
+    let pressed = sit_from("3d-sit");
+    assert_eq!(
+        semantic_core(&clicked),
+        semantic_core(&pressed),
+        "actor, action type, target and payload — the same seat asked for"
+    );
+    let differing = differing_fields(&clicked, &pressed);
+    assert!(
+        differing
+            .iter()
+            .all(|field| *field == RequestField::ActorLocation),
+        "only the reported position may differ: {differing:?}"
+    );
+}
+
 /// `AC-13`'s second half: **resolved by the same system to the same result.**
 ///
 /// Both frames are replayed against a server of their own — the real binary, the real pack — so that

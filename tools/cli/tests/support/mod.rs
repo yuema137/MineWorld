@@ -302,6 +302,11 @@ impl Server {
     pub fn interrupt(&mut self) -> std::process::ExitStatus {
         process::interrupt(&mut self.process).expect("the interrupt is delivered")
     }
+
+    /// The server's process id, for a test that measures the process from outside (CA-13's peak RSS).
+    pub fn pid(&self) -> u32 {
+        self.process.id()
+    }
 }
 
 /// The first file under `directory` whose bytes contain `needle`, if any — for the claim that a
