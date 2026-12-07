@@ -10,6 +10,12 @@ inputs:
   layer:
     description: A layer of scripts/ci_layer.py (fast, core).
     required: true
+  cache:
+    description: >-
+      The layer whose Cargo cache to restore and save; the default is `layer`. The nightly's `cache-warm` builds
+      the removability copies under the removability layers' own keys, so pull requests restore them (#698).
+    required: false
+    default: ""
   shard:
     description: >-
       Optional K/N: run shard K of N of the layer (`core` only; docs/DECISIONS.md ARC-110). The Cargo
@@ -47,16 +53,18 @@ runs:
         cache-to: type=gha,mode=max,scope=toolchain
 
     # One cache per layer: `fast` holds check/clippy metadata, `core` test builds. A PR restores
-    # main's entry through the prefix; an entry is saved only when the layer passed.
-    - name: Restore the Cargo caches
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+    # main's entry through the prefix; an entry is saved (last step) only when the layer passed, and a
+    # removability layer's only outside a pull request (#698).
+    - id: cargo-cache
+      name: Restore the Cargo caches
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           ~/.mineworld-ci-cargo/registry
           ~/.mineworld-ci-cargo/git
           target
-        key: cargo-${{ inputs.layer }}@${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', 'Dockerfile') }}
-        restore-keys: cargo-${{ inputs.layer }}@
+        key: cargo-${{ inputs.cache || inputs.layer }}@${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', 'Dockerfile') }}
+        restore-keys: cargo-${{ inputs.cache || inputs.layer }}@
 
     # The checkout is mounted at its own path, and RUNNER_TEMP read-only beside it: actions/checkout
     # keeps the fetch credential in a RUNNER_TEMP file included by path from .git/config, and the
@@ -129,3 +137,19 @@ runs:
           --env HOME=/tmp \
           --env CARGO_HOME="$HOME/.mineworld-ci-cargo" \
           mineworld-toolchain:ci python3 scripts/ci_layer.py --prune-cache
+
+    # As actions/cache's own post step did: only when the layer passed and the entry is new. The removability
+    # layers' caches are saved only outside a pull request (#698): a pull request's entry is readable by that pull
+    # request alone, and 8 of them held 9.3 GB on 2026-12-06 while main held none; the nightly's `cache-warm`
+    # writes main's. The other layers' entries are small and still saved per pull request (re-measured later).
+    - name: Save the Cargo caches
+      if: >-
+        success() && steps.cargo-cache.outputs.cache-hit != 'true' &&
+        (github.event_name != 'pull_request' || !startsWith(inputs.cache || inputs.layer, 'removability'))
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.mineworld-ci-cargo/registry
+          ~/.mineworld-ci-cargo/git
+          target
+        key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
