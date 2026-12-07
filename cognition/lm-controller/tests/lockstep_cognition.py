@@ -9,6 +9,7 @@ line naming them; otherwise nothing. Its arguments, before the shipped ones:
                     "scripted"); without it and with `recording.mode = "replay"`, the cassette answers instead
     --delay S       wall seconds each model call takes (A-3: latency)
     --stall S       wall seconds slept before reading every 97th frame (A-3: the wall interval between steps)
+    --fail-from N   every model call from the N-th on times out (the run then stops `fatal`)
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ import argparse
 import asyncio
 import json
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 from milestone_d_cognition import speaker_of, talk_to
@@ -62,6 +64,18 @@ def replies(request: CompletionRequest) -> Completion | BackendFailure:
     )
 
 
+def failing_from(n: int) -> Callable[[CompletionRequest], Completion | BackendFailure]:
+    """`replies` for the first n - 1 calls, then a timeout on every call."""
+    calls = 0
+
+    def answer(request: CompletionRequest) -> Completion | BackendFailure:
+        nonlocal calls
+        calls += 1
+        return replies(request) if calls < n else BackendFailure(reason="timeout")
+
+    return answer
+
+
 def stalled(every: int, seconds: float) -> None:
     """Slows the child's reading: a sleep before every `every`-th frame read."""
     read = StdioChannel.read
@@ -82,10 +96,12 @@ if __name__ == "__main__":
     parser.add_argument("--record", type=Path, default=None)
     parser.add_argument("--delay", type=float, default=0.0)
     parser.add_argument("--stall", type=float, default=0.0)
+    parser.add_argument("--fail-from", type=int, default=0)
     ours, shipped = parser.parse_known_args(sys.argv[1:])
     if ours.stall:
         stalled(97, ours.stall)
-    scripted: ModelBackend = ScriptedBackend(replies, delay_s=ours.delay)
+    script = replies if not ours.fail_from else failing_from(ours.fail_from)
+    scripted: ModelBackend = ScriptedBackend(script, delay_s=ours.delay)
     if ours.record is not None:
         scripted = RecordingBackend(scripted, ours.record, binding="local", model="replies")
     raise SystemExit(main(shipped, scripted=scripted))

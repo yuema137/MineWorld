@@ -18,14 +18,14 @@ Wall time never changes a decision: no consult deadline (`NEVER`); the wall ceil
 again below the consult (`gateway.Lockstep`); a model that stays unavailable stops the run (`fatal`), never a
 fallback. No breaker is kept: its cooldown is wall time. A `go` walks one `walk-step` per step, the walk pacer's rule
 at the run's cadence. What the seat holds between steps beyond its home — the waiting trigger, the greetings, how it
-last felt, its last `upcoming` ask, whether it walks — is written to `<store>/<seat>.lockstep.json` after every step,
-so a resumed run continues exactly where the stopped one was (A-8).
+last felt, its last `upcoming` ask, whether it walks — is written to `<store>/<seat>.lockstep.json` before each consult and after
+every step, so a resumed run continues exactly where the stopped one was (A-8); a home whose file does not match its
+cursor is refused by name, never resumed into a different history.
 """
 
 from __future__ import annotations
 
 import asyncio
-import sys
 import time
 from collections.abc import Awaitable, Callable
 from pathlib import Path
@@ -118,6 +118,10 @@ class SeatState(CognitionModel):
     felt: tuple[tuple[tuple[str, str], ...], bool] | None
     asked: tuple[int, int] | None
     last_line: dict[str, EventIdField]
+    checkpoint_at: int | None = None
+    served_through: int | None = None
+    """The instant of the last step served whole."""
+    """The instant of a step stopped before its consult (the checkpoint), which a resumed run must step again."""
 
 
 class LockstepSeat:
@@ -174,6 +178,8 @@ class LockstepSeat:
         self._consult_count = 0
         self._records: list[DecisionRecord] = []
         self._handbacks = 0
+        self._resume_at: int | None = None
+        self._served_through: int | None = None
 
     @property
     def key(self) -> str:
@@ -211,6 +217,8 @@ class LockstepSeat:
     async def step(self, frame: Step, submit: Submit) -> bool:
         """Serves one instant; returns whether the run should consult the seat's fallback now."""
         store = self._store_or_raise()
+        if self._already_served(frame, store):
+            return False
         observation = frame.observation
         held = store.cursor()
         fresh = tuple(
@@ -250,13 +258,16 @@ class LockstepSeat:
             return RefusedRequest(code=result.code, detail=result.detail)
 
         await self._stride(observation, answered)
+        # A checkpoint before the consult, while its trigger still waits: a model that stays unavailable stops the
+        # run here (`fatal`), and the resumed run, which steps this instant again, consults the same trigger.
+        self._save_state(store.cursor(), at=frame.at, checkpoint_at=frame.at)
         handback = False
         waiting = self._pending.take_waiting()
         if waiting is not None:
             record = await self._consult(observation, waiting.trigger, waiting.heard_at, answered)
             handback = record.outcome in HANDBACK_OUTCOMES
             self._handbacks += handback
-        self._save_state(store.cursor())
+        self._save_state(store.cursor(), at=frame.at)
         return handback
 
     async def _take_in(
@@ -453,7 +464,31 @@ class LockstepSeat:
 
     # ── What the seat holds between steps ─────────────────────────────────────────────────────────
 
-    def _save_state(self, cursor: EventId | None) -> None:
+    def _already_served(self, frame: Step, store: SeatView) -> bool:
+        """After a resume, whether this instant was served by the stopped process. `run` resumes from its save's last
+        journaled instant, so it may step again instants after it that recorded nothing: those the state file says
+        were served are answered `done` and change nothing, as they changed nothing the first time. The instant a
+        consult was stopped at (`checkpoint_at`) is served again from the checkpoint. A later instant first, or a
+        skipped instant that brings facts the home has not absorbed, would continue another history: refused."""
+        served, checkpoint = self._served_through, self._resume_at
+        if served is None and checkpoint is None:
+            return False
+        at = frame.at
+        if checkpoint is not None and at > checkpoint:
+            raise SeatStateUnavailable(self._key, self._state_path, at, stopped_at=checkpoint)
+        if (checkpoint is not None and at == checkpoint) or (served is not None and at > served):
+            self._served_through, self._resume_at = None, None
+            return False
+        held = store.cursor()
+        if any(held is None or event_key(fact.id) > event_key(held) for fact in frame.perceived):
+            raise SeatStateUnavailable(
+                self._key, self._state_path, at, stopped_at=checkpoint or served
+            )
+        return True
+
+    def _save_state(
+        self, cursor: EventId | None, *, at: int, checkpoint_at: int | None = None
+    ) -> None:
         waiting = self._pending.peek()
         state = SeatState(
             world_instance=str(self._instance),
@@ -465,28 +500,27 @@ class LockstepSeat:
             felt=None if self._felt is None else (self._felt.pairs, self._felt.asleep),
             asked=None if self._asked is None else (self._asked.from_at, self._asked.at),
             last_line={str(speaker): line for speaker, line in self._last_line.items()},
+            checkpoint_at=checkpoint_at,
+            served_through=None if checkpoint_at is not None else at,
         )
         partial = self._state_path.with_suffix(".json.partial")
         partial.write_text(state.model_dump_json(), encoding="utf-8")
         partial.replace(self._state_path)
 
     def _restore(self, cursor: EventId | None) -> None:
-        """What the seat held when the home was last stepped, if the file is of this world and this cursor. A file
-        of another world or another cursor (a step stopped half-way) is set aside, and said."""
-        if not self._state_path.is_file():
+        """What the seat held at its home's cursor. A fresh home (no cursor) starts with nothing held. A home with a
+        cursor needs the file of this world written at that cursor: a file that is missing, unreadable, of another
+        world or of another cursor (a stop between the home's write and the file's) would make the resumed history
+        differ from an uninterrupted one in silence, so it is refused by name (`SeatStateUnavailable`)."""
+        if cursor is None:
             return
+        state: SeatState | None = None
         try:
             state = SeatState.model_validate_json(self._state_path.read_text(encoding="utf-8"))
-        except ValueError:
+        except (OSError, ValueError):
             state = None
         if state is None or state.world_instance != str(self._instance) or state.cursor != cursor:
-            print(
-                f"[cognition] {self._key}: {self._state_path} is not this home's last step; the seat starts "
-                "with no waiting trigger, greeting or walk",
-                file=sys.stderr,
-                flush=True,
-            )
-            return
+            raise SeatStateUnavailable(self._key, self._state_path, cursor)
         self._consult_count = state.consults
         self._walking = state.walking
         if state.pending is not None:
@@ -498,6 +532,8 @@ class LockstepSeat:
             None if state.asked is None else Asked(from_at=state.asked[0], at=state.asked[1])
         )
         self._last_line = {EntityId(speaker): line for speaker, line in state.last_line.items()}
+        self._resume_at = state.checkpoint_at
+        self._served_through = state.served_through
 
 
 def _accepted(answer: Answered | RefusedRequest) -> bool:
@@ -510,3 +546,27 @@ def _answer_kind(answer: Answered | RefusedRequest) -> str:
     if isinstance(answer.result, Accepted):
         return "accepted"
     return "unavailable" if answer.result == "unavailable" else "rejected"
+
+
+class SeatStateUnavailable(ConfigError):
+    """A memory home with a cursor whose between-steps state is not the one written at that cursor."""
+
+    def __init__(
+        self, seat: object, path: Path, cursor: EventId | int, *, stopped_at: int | None = None
+    ) -> None:
+        if stopped_at is not None:
+            super().__init__(
+                f"seat {seat}: {path} holds the seat as served through world second {stopped_at} (or stopped before "
+                f"a consult there), but the resumed run stepped it at {cursor} out of that order or with facts its "
+                "memory has not absorbed. "
+                "Resuming would not continue the same history. Delete this world's memory home and the file to go on "
+                "with a rebuilt memory, knowing the history may then differ"
+            )
+            return
+        super().__init__(
+            f"seat {seat}: {path} does not hold the seat's state at its memory home's cursor (fact {cursor}): it is "
+            "missing, unreadable, of another world, or one step behind after a stop between the two writes. "
+            "Resuming would not continue the same history. To go on anyway, delete this world's memory home "
+            "(<store>/<instance>/) and the file: the seat rebuilds its memory from the perceived stream, and the "
+            "resumed history may then differ from an uninterrupted one"
+        )

@@ -87,7 +87,7 @@ class Lane:
         path.write_text("\n".join(lines) + "\n", encoding="utf-8")
         return path
 
-    def run(self, days: int, config: Path, *entry: str) -> str:
+    def run(self, days: int, config: Path, *entry: str, fails: bool = False) -> str:
         """`mineworld run … --cognition -- <python> lockstep_cognition.py [entry] --lockstep --config FILE`."""
         import subprocess
 
@@ -125,6 +125,9 @@ class Lane:
         print(
             f"[lockstep] {days} day(s) in {time.monotonic() - started:.1f} s wall", file=sys.stderr
         )
+        if fails:
+            assert result.returncode != 0, "the run was to stop"
+            return result.stderr
         if result.returncode != 0:
             raise RuntimeError(f"lockstep run exited {result.returncode}: {result.stderr[-4000:]}")
         return result.stdout
@@ -271,3 +274,24 @@ def test_a_world_day_ceiling_of_one_hands_back_to_rule_at_the_same_instant(tmp_p
     handbacks = next(line for line in out.splitlines() if line.startswith("lockstep "))
     assert " 0 handbacks" not in handbacks, handbacks
     assert history(first.save) == history(second.save), "deterministically"
+
+
+@pytest.mark.real_binary
+def test_a_model_that_fails_stops_the_run_and_the_resume_continues_the_same_history(
+    tmp_path: Path,
+) -> None:
+    """Q-MA3b-2 and red team 751 R1: the model fails past its retries, the run stops naming it with a resumable
+    save, and resuming with a working model gives exactly the history of a run that never stopped."""
+    stopped, whole = Lane(tmp_path / "stopped"), Lane(tmp_path / "whole")
+    for lane in (stopped, whole):
+        lane.root.mkdir()
+    said = stopped.run(2, stopped.config(mode="scripted"), "--fail-from", "5", fails=True)
+    assert "the cognition process stopped the run (seat alice)" in said, said[-2000:]
+    assert "ModelUnavailable" in said
+    resumed = stopped.run(2, stopped.config(mode="scripted"))
+    assert "resumed" in resumed
+    whole.run(2, whole.config(mode="scripted"))
+    assert history(stopped.save) == history(whole.save), "the resumed run is the uninterrupted one"
+    assert [without_wall(d) for d in stopped.decisions()] == [
+        without_wall(d) for d in whole.decisions()
+    ]

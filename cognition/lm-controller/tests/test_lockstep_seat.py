@@ -393,3 +393,58 @@ def test_what_an_answer_lets_the_seat_perceive_is_absorbed(tmp_path: Path) -> No
     assert "submit" in fake.kinds(), fake.received
     _, again = serve(tmp_path, [hello(), {"t": "bye"}], ScriptedBackend(answering(NOTHING)))
     assert again.received[0]["cursors"] == {"alice": "9"}
+
+
+def _state_file(tmp_path: Path) -> Path:
+    return tmp_path / "store" / "alice.lockstep.json"
+
+
+@pytest.mark.parametrize("damage", ["deleted", "one step behind", "unreadable"])
+def test_a_home_whose_seat_state_is_not_at_its_cursor_is_refused_by_name(
+    tmp_path: Path, damage: str
+) -> None:
+    """Red team 751 R1: a stop between the home's write and the state file's, or a lost file, would resume into a
+    different history in silence; it is refused by name instead."""
+    backend = ScriptedBackend(answering(NOTHING))
+    serve(tmp_path, [hello(), *lines_to_alice((100, "2"), (130, "4")), {"t": "bye"}], backend)
+    state = _state_file(tmp_path)
+    if damage == "deleted":
+        state.unlink()
+    elif damage == "unreadable":
+        state.write_text("{", encoding="utf-8")
+    else:
+        written = json.loads(state.read_text(encoding="utf-8"))
+        state.write_text(json.dumps({**written, "cursor": "2"}), encoding="utf-8")
+    status, fake = serve(tmp_path, [hello(), {"t": "bye"}], backend)
+    assert status == 1
+    assert fake.kinds() == ["fatal"]
+    assert (
+        "does not hold the seat's state at its memory home's cursor (fact 4)"
+        in fake.received[0]["reason"]
+    )
+
+
+def test_a_stop_before_a_consult_resumes_at_the_same_instant_and_consults_the_same_trigger(
+    tmp_path: Path,
+) -> None:
+    failing = ScriptedBackend(lambda _: BackendFailure(reason="timeout"))
+    status, fake = serve(tmp_path, [hello(), *lines_to_alice((100, "2"))], failing)
+    assert (status, fake.kinds()) == (1, ["ready", "fatal"])
+    # The run resumes at another instant: the waiting trigger would be consulted later than it was heard.
+    working = ScriptedBackend(answering(NOTHING))
+    status, fake = serve(tmp_path, [hello(), step(130), {"t": "bye"}], working)
+    assert status == 1
+    assert "served through world second 100 (or stopped before a consult there)" in fake.received[-1]["reason"]
+    # A skipped instant that brings facts the home has not absorbed is another history.
+    status, fake = serve(tmp_path, [hello(), *lines_to_alice((70, "3"))], working)
+    assert status == 1
+    assert "facts its memory has not absorbed" in fake.received[-1]["reason"]
+    # The run resumes from its save's last journaled instant (70, served and empty), then reaches the stopped one:
+    # 70 is answered `done` and changes nothing; at 100 the same trigger is consulted.
+    status, fake = serve(tmp_path, [hello(), step(70), step(100), {"t": "bye"}], working)
+    assert status == 0, fake.received
+    assert [frame["t"] for frame in fake.received] == ["ready", "done", "done"]
+    (decision,) = read_decisions(tmp_path / "store" / "alice.decisions.jsonl")
+    assert decision.input.trigger.kind == "spoken_to"
+    assert decision.input.trigger.event == "2"
+    assert decision.record.outcome == "chose"

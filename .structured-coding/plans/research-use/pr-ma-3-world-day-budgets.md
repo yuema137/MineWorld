@@ -660,9 +660,13 @@ change together).
   (counted in `faults`, as today).
 - **D-MA3b-3 · what a seat holds between steps.** Beyond its memory home, a seat holds a waiting trigger, its greetings,
   how it last felt, its last `upcoming` ask and whether it walks. A new process would lose them and a resumed run could
-  differ from an uninterrupted one (A-8). `LockstepSeat` writes them to `<store>/<seat>.lockstep.json` after every step,
-  keyed by world instance and home cursor; a file of another world or cursor (a step stopped half-way) is set aside and
-  said. `Greetings.snapshot/restored` and `Pending.peek/take_waiting` are additive helpers.
+  differ from an uninterrupted one (A-8). `LockstepSeat` writes them to `<store>/<seat>.lockstep.json` after every step
+  and, as a checkpoint naming the step's instant, before each consult, keyed by world instance and home cursor.
+  **Revised after red team 751 R1:** the first version set a mismatching file aside with one stderr line and resumed
+  with nothing held, a silent history change on exactly the stop a resume is for. Now a home with a cursor whose file is
+  missing, unreadable, of another world or of another cursor is refused by name (`SeatStateUnavailable`, a `fatal`), and
+  so is a resume that does not step again the instant a consult was stopped at; a model failure before a consult (the
+  designed `fatal`) resumes at that instant and consults the same trigger. `Greetings.snapshot/restored` and `Pending.peek/take_waiting` are additive helpers.
 - **D-MA3b-4 · no breaker in lockstep.** The circuit breaker's state is wall time (cooldown); in lockstep it would let
   wall time decide a handback. Transport failures never reach the consult (rule 3), so the breaker is not kept there.
 - **D-MA3b-5 · the walk.** The SDK `Pacer` is a wall-clock task loop; lockstep applies its rule directly: after an
@@ -752,6 +756,24 @@ macOS (arm64), per-lane target `_targets/ma-3b`, through `cast-slots/with-slot.s
   model; with ~10 s per real call its estimate is the consult time). **Triggers per seat-day measured**: Alice had 9
   consults on the first (partial) world day and 15 on the second: about 12–15 per seat-day on Market Town, under
   §9.1's research example of 48.
+
+**R1 — red team 751 (seat state at the cursor), N1, N2.**
+- [x] Implementation: `lockstep.py` (`SeatStateUnavailable`, pre-consult checkpoint with `checkpoint_at`, resume instant
+  check, and on resume instants the stopped process already served are answered `done` unchanged, since `run` resumes
+  from its save's last journaled instant); ARC-383 "Stopping and resuming" (N1: every model call is bounded and retried, only the child can hang; Ctrl-C
+  or kill ends `run` and its child; the save resumes); `lockstep_cognition.py --fail-from N`.
+- [x] Validation: `test_lockstep_seat.py` 16 passed (state file deleted, one step behind, unreadable: each `fatal` naming
+  the cursor; a stop before a consult refused when resumed at another instant, and at the same instant consults the same
+  trigger; a served instant bringing unabsorbed facts refused; served instants skipped). e2e (round5.log): 5 passed
+  in 189 s, among them `test_a_model_that_fails_stops_the_run_and_the_resume_continues_the_same_history` (the model
+  times out from its 5th call, the run stops `fatal` naming `ModelUnavailable`, the resume with a working model gives
+  the same facts/journal/sealed tables and decision logs as an uninterrupted 2-day run).
+- [x] Mutations: MR1 silent restore — CAUGHT (3); MR2 no pre-consult checkpoint — CAUGHT; MR3 resume instant unchecked
+  — CAUGHT; MR4 a served instant with unabsorbed facts skipped — CAUGHT; MR5 served instants not skipped — CAUGHT;
+  PM10 (the red team's: no state file written) — CAUGHT by both resume e2e tests, now as a named
+  `SeatStateUnavailable` refusal instead of a silent divergence.
+- N2 (debt, recorded): `run.rs` is 790 lines, at the 800-line warning. The next `run` feature moves the lockstep
+  branch of the round loop out of `run.rs` (into `run/host.rs` or `lockstep/`) before adding to it.
 
 **C-b6 — docs.**
 - [x] README "Headless research runs"; MODULE_SPEC QS24-12 amended under `--cognition`; `docs/reference/cli.md`
