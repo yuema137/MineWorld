@@ -68,7 +68,7 @@ func _run() -> void:
 	f.store_string(JSON.stringify(out, "  "))
 	f.close()
 	print("fps_invariance: rate %d wrote %s" % [_rate, _args["out"]])
-	quit(0)
+	await SliceQuit.when_drained(self, 0)
 
 
 func _person(stage: Node3D, m: Variant, seed_name: String, at: Vector3) -> NPC:
@@ -90,7 +90,6 @@ func _record(n: NPC, into: Array, from: int, seconds: int) -> void:
 	# and how far the Stand clip itself played since the last row (red team, re-check of 0479b908: a body held in a
 	# clip pose with its rate at 0 is off its rest yet frozen), summed with fposmod over the clip's length
 	var anim := {"off": 0.0, "advanced": 0.0, "last": -1.0}
-	var stand_path := "parameters/move/Locomotion/Stand/current_position"
 	var stand_len := (n.body._player().get_animation("Stand") as Animation).length
 	process_frame.connect(func() -> void:
 		if not is_instance_valid(n):
@@ -100,7 +99,11 @@ func _record(n: NPC, into: Array, from: int, seconds: int) -> void:
 			worst = maxf(worst, rad_to_deg(sk.get_bone_pose_rotation(b).angle_to(
 				sk.get_bone_rest(b).basis.get_rotation_quaternion())))
 		anim["off"] = worst
-		var pos := float(n.body._tree.get(stand_path))
+		# the Stand clip's playback position through the body's own accessor (#738); none read, no advance counted
+		var at: Variant = n.body.stand_clip_position()
+		if at == null:
+			return
+		var pos := float(at)
 		if float(anim["last"]) >= 0.0:
 			anim["advanced"] = float(anim["advanced"]) + fposmod(pos - float(anim["last"]), stand_len)
 		anim["last"] = pos)

@@ -76,13 +76,13 @@ func _run() -> void:
 	var out: String = _args.get("out", "")
 	if out == "" or not _args.has("bodies") or not _args.has("seats"):
 		printerr("sit_gates: --out, --bodies and --seats are required")
-		quit(2)
+		await SliceQuit.when_drained(self, 2)
 		return
 	DirAccess.make_dir_recursive_absolute(out)
 	var listing: Variant = JSON.parse_string(FileAccess.get_file_as_string(String(_args["bodies"])))
 	if typeof(listing) != TYPE_ARRAY:
 		printerr("sit_gates: --bodies is not a JSON array")
-		quit(2)
+		await SliceQuit.when_drained(self, 2)
 		return
 	var seats: Array = []
 	for pair: String in String(_args["seats"]).split(","):
@@ -127,7 +127,7 @@ func _run() -> void:
 	f.store_string(JSON.stringify(report, "  "))
 	f.close()
 	print("sit_gates: wrote %s" % out.path_join("sit.json"))
-	quit(0)
+	await SliceQuit.when_drained(self, 0)
 
 
 ## The floor the feet's rays meet: a `LAYER_WORLD` slab whose top is y = 0. No seat collider: the seat is the

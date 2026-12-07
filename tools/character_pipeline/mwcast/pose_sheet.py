@@ -47,7 +47,7 @@ COPIED = (
     "assets/characters/cast/index.json",  # the reference body's grip side (PIPELINE.md §15.2)
     "assets/characters/stand_lib.glb",  # the recorded standing loop (DEP-146)
     "assets/characters/stand_lib.glb.import",
-    # human.gd builds its seat states from the recorded sitting libraries and their sidecars (PR S34-f C1; #704)
+    # human.gd builds its seat states from the recorded sitting libraries and sidecars (PR S34-f C1; #704)
     "assets/characters/sit_chair_lib.glb",
     "assets/characters/sit_chair_lib.glb.import",
     "assets/characters/sit_chair_lib.json",

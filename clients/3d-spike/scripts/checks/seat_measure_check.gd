@@ -100,7 +100,7 @@ func _run() -> void:
 				heights.append(h)
 	if heights.is_empty():
 		print("[FAIL] no depicted seat height in %s" % [WORLDS])
-		quit(1)
+		await SliceQuit.when_drained(self, 1)
 		return
 	var gate := await _measure("gate", heights)
 	for kind: String in ["pavement", "one foot on the pavement", "no floor", "far camera"]:
@@ -120,4 +120,4 @@ func _run() -> void:
 		print("seat_measure_check: PASS (%d seat heights, 4 surroundings against the gate's)" % heights.size())
 	else:
 		print("seat_measure_check: FAIL, %d disagreements" % _fails)
-	quit(0 if _fails == 0 else 1)
+	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)

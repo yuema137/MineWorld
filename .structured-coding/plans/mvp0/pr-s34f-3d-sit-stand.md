@@ -3238,6 +3238,30 @@ at its cause.** Owner: Claude (Opus 5.5), resuming on `f8d76047`. Logs and scrip
     so `seat_d = D`, every slat and the leg end equal the unshortened bench's. The design body's CC-13 mentions of the
     sitting gate (§5.3's clavicle and hip-flexion rows, §15's first record) are annotated "renumbered CC-14"; later
     ledger mentions are historical. AC-34f-1's per-scene names: the item above. gdparse 169 scripts, 0 failed.
+  - [x] **CI red at `ec19501e3` (run 47716606413), fixed; origin/main merged (#738).**
+    - `fast` failed at `scripts/check_quit_paths.py` (#609, merged on main after this branch's last merge): 11
+      direct `quit(...)` in this PR's checks and tools (`leave_rising_check`, `seat_bodies_check`,
+      `seat_measure_check`, `stand_animates_check`, `fps_invariance.gd`, `sit_frames.gd`, `sit_gates.gd`) now
+      `await SliceQuit.when_drained(self, <code>)`; the check passes (137 scripts), its self-test 31 cases. The log's
+      "CAST CHECK FAILED (nobody perceived)" and "CONVERSATION CHECK FAILED (...)" lines are not that step's: they
+      are the negative cases of the probe-verdict regression (`tools/test_probe_verdict.gd`), which ended "all
+      verdict regression checks pass" in the same job.
+    - The python layer failed at `ruff check tools/character_pipeline` (three lines over 110 in `pose_sheet.py`
+      and `sit_gates.py`, from the main merge) and, behind it, `ruff format --check` (3 files) and `pyright`
+      (82 errors, all in this session's code: `fps_invariance`'s untyped JSON records, two untyped
+      `monkeypatch` parameters, one `dict.get` in `sit_gates.zero_failures`). The probe's record is now parsed at
+      the boundary into typed `Sample` / `Record` dataclasses (`parse_record`; a missing or mistyped field is an
+      error, never a default, with a test); `judge` and `table` take `Record`; the tests set `sys.path` through
+      the typed `monkeypatch.setattr`. Local: ruff check and format clean, pyright 0 errors, pipeline tests
+      287 passed, `ci_godot.py --self-test` passed.
+    - Merged origin/main (#738, `fix/cast-ground-stand-animated`): no conflict. #738's accessor
+      `Human.stand_clip_position()` is kept as merged (it reads both paths); `stand_animates_check` and
+      `fps_invariance.gd` now read the Stand clip through it (one reader), Walk at its blend point. The S26-ac
+      lane is told to drop main's old `parameters/Locomotion/...` path.
+    - On the merged head (`_scratch/s34f/s14/merge738/`): gdparse 169, 0 failed; `stand_animates_check` PASS
+      (Stand 1.00, Walk 1.39-1.40), `seat_bodies_check` PASS (gate 1 / 1 / 1), `leave_rising_check` PASS,
+      `seat_measure_check` PASS, `fps-invariance` PASS (table unchanged); M2 again: `stand_animates_check`
+      FAIL 4, `fps-invariance` FAIL 24; `human.gd` restored, `cmp` equal.
 - Superseded: "Ready for item 4, alone" below; item 4 no longer needs the machine alone.
 - **Ready for item 4**, alone (decision (d)): `_scratch/s34f/s14/run_item4.sh` (`CAST_PRIORITY=1`; the three worlds with
   `--slice-seat-clips=groups`, then the variant seeds 1 and 2). No item-4 run in this session. No server, contract,

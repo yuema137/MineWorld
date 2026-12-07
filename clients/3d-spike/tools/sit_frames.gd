@@ -98,7 +98,7 @@ func _run() -> void:
 		strip.blit_rect(frames[i], Rect2i(Vector2i.ZERO, frames[i].get_size()), Vector2i(frames[i].get_width() * i, 0))
 	strip.save_png(out.path_join("strip.png"))
 	print("SIT_FRAMES wrote %s (%d frames)" % [out.path_join("strip.png"), frames.size()])
-	quit(0)
+	await SliceQuit.when_drained(self, 0)
 
 
 func _shot(label: String) -> Image:

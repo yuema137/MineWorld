@@ -60,6 +60,14 @@ func _off_rest(n: NPC) -> float:
 	return worst
 
 
+## A locomotion clip's playback position, seconds: Stand through the body's own accessor (`Human.stand_clip_position`,
+## #738), Walk at its blend point in the `move` state; -1 when the tree has none (then no advance is counted).
+func _clip_position(n: NPC, clip: String) -> float:
+	var at: Variant = n.body.stand_clip_position() if clip == "Stand" else \
+		n.body._tree.get("parameters/move/Locomotion/%s/current_position" % clip)
+	return float(at) if typeof(at) in [TYPE_FLOAT, TYPE_INT] else -1.0
+
+
 func _case(label: String, spec: Dictionary, gait: float) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(label)
@@ -80,17 +88,17 @@ func _case(label: String, spec: Dictionary, gait: float) -> void:
 	# rest and in `move`, yet frozen. Over WINDOW_S of game time the clip the gait selects (Stand at 0, Walk at walking
 	# speed) must advance by at least ADVANCE_SHARE of that time.
 	var clip := "Stand" if gait == 0.0 else "Walk"
-	var path := "parameters/move/Locomotion/%s/current_position" % clip
 	var length := (n.body._player().get_animation(clip) as Animation).length
-	var last := float(n.body._tree.get(path))
+	var last := _clip_position(n, clip)
 	var advanced := 0.0
 	var elapsed := 0.0
 	while elapsed < WINDOW_S:
 		n.step(root.get_process_delta_time(), gait)
 		await process_frame
 		elapsed += root.get_process_delta_time()
-		var pos := float(n.body._tree.get(path))
-		advanced += fposmod(pos - last, length)
+		var pos := _clip_position(n, clip)
+		if pos >= 0.0 and last >= 0.0:
+			advanced += fposmod(pos - last, length)
 		last = pos
 	var share := advanced / maxf(elapsed, 1e-6)
 	print("ANIMATES %-22s gait %.2f m/s: %s advanced %.3f s in %.3f s of game time (%.2f of it)" % [label, gait, clip,
@@ -123,4 +131,4 @@ func _run() -> void:
 		for gait: float in [0.0, Player.WALK_SPEED]:
 			await _case(String(s[0]), s[1], gait)
 	print("stand_animates_check: %s" % ("PASS" if _fails == 0 else "FAIL, %d" % _fails))
-	quit(0 if _fails == 0 else 1)
+	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)

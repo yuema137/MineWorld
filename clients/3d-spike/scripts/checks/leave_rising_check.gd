@@ -76,7 +76,7 @@ func _run() -> void:
 		await process_frame
 		if _frame - t0 > 3000:
 			_fail("never seated (phase %s)" % n.body.seat._seat_phase)
-			quit(1)
+			await SliceQuit.when_drained(self, 1)
 			return
 	for i in 30:
 		await process_frame
@@ -133,4 +133,4 @@ func _run() -> void:
 	if not walked:
 		_fail("the person never walked into the door")
 	print("leave_rising_check: %s" % ("PASS" if _fails == 0 else "FAIL, %d" % _fails))
-	quit(0 if _fails == 0 else 1)
+	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)

@@ -64,10 +64,11 @@ ROM_DEG: dict[str, tuple[float, float]] = {
 # clavicle row less it; a body without that zero fails. Bounds by the coordinator's decision of 2026-12-01.
 # Depression -5.3:
 # Hallaceli H, Cimbiz A, Cavlak U, Gunal I, "Ranges of scapular elevation and depression in healthy male
-# subjects", Joint Dis Rel Surg 2006;17(2):85-88, Table I, Fig. 1 -- 907 seated men aged 19-30, active movement,
-# a goniometer along the jugular-notch-to-anterior-acromion line; Table I gives absolute positions: rest
-# R 9.48 +- 4.37 deg / L 10.71 deg, depression R 4.16 +- 4.47 deg / L 5.38 deg; -5.3 deg is the mean maximum
-# active depression relative to relaxed rest, derived by subtraction (not stated in the paper). Elevation 6:
+# subjects", Joint Dis Rel Surg 2006;17(2):85-88, Table I, Fig. 1 -- 907 seated men aged 19-30, active
+# movement, a goniometer along the jugular-notch-to-anterior-acromion line; Table I gives absolute positions:
+# rest R 9.48 +- 4.37 deg / L 10.71 deg, depression R 4.16 +- 4.47 deg / L 5.38 deg; -5.3 deg is the mean
+# maximum active depression relative to relaxed rest, derived by subtraction (not stated in the paper).
+# Elevation 6:
 # Ludewig PM et al., J Bone Joint Surg Am 2009;91(2):378-389 -- Table I gives a rest of 5.9 +- 1 deg; the
 # text's "about 6 deg rise" is "from 11 to 17 deg" in Fig. 5-A, which starts at 11 deg, not at rest, so
 # measured from rest the rise may be larger; the per-angle data is in the online appendix, not read.
@@ -80,7 +81,9 @@ CLAV_ZERO = "clavicle_zero_deg"
 def zero_failures(body: str, row: Mapping[str, object]) -> list[Failure]:
     """GIRDLE's zero: the body's standing-loop clavicle elevation, both sides, must be recorded."""
     z = row.get(CLAV_ZERO)
-    if isinstance(z, dict) and all(isinstance(z.get(s), (int, float)) for s in SIDES):
+    if isinstance(z, dict) and all(
+        isinstance(cast(Mapping[str, object], z).get(s), (int, float)) for s in SIDES
+    ):
         return []
     return [
         Failure(body, "-", "Stand", f"{CLAV_ZERO}: no measurement", 0.0, -1, "the standing loop's clavicles")
@@ -382,9 +385,7 @@ def judge(report: Mapping[str, object], tolerances: Tolerances) -> list[Failure]
     out: list[Failure] = []
     for row in cast(list[dict[str, object]], report["bodies"]):
         out += zero_failures(str(row["id"]), row)
-        out += failures(
-            str(row["id"]), cast(list[dict[str, object]], row["seats"]), sink, float_mm, seat_mm
-        )
+        out += failures(str(row["id"]), cast(list[dict[str, object]], row["seats"]), sink, float_mm, seat_mm)
     return out
 
 

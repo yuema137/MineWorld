@@ -79,4 +79,4 @@ func _run() -> void:
 	_gate()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SCENE))
 	print("seat_bodies_check: %s" % ("PASS" if _fails == 0 else "FAIL, %d" % _fails))
-	quit(0 if _fails == 0 else 1)
+	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
