@@ -164,6 +164,7 @@ impl WorldRuntime {
             }
             if let Some(perceiving) = &mut subscriber.perceiving {
                 perceiving.pending.push(wire);
+                self.perceived_peak = self.perceived_peak.max(perceiving.pending.len());
                 if perceiving.pending.len() > perceived_backlog {
                     lagged.push(subscriber.subscription);
                 }

@@ -1114,3 +1114,65 @@ right after, and `world_stopped` is what the client would be told a moment later
     for the whole fold (Q4's limit; QS11C-8).
   - The progress event is separate from `_observed`, so `wait(view_changed)` and the other `signal()` users are
     not woken by backfill batches.
+
+**C5. CA-13.**
+- [x] Implementation.
+  - `server/src/runtime.rs`, `runtime/delivery.rs`: `perceived_peak`, the most `perceived` facts any one
+    connection had waiting, updated where a live fact is queued; printed on the graceful stop as
+    `[world] perceived backlog peak N of B`, after the ticks line. `docs/MODULE_SPEC.md`'s `server` row names the
+    new line (D-7).
+  - `tools/cli/tests/perceived.rs`: CA-13 asserts §6.1's clauses — welcome and clock ≤ 2 s after the join, the
+    first backfill frame ≤ 2 s after the clock, every gap between backfill frames ≤ 2 s, at least two frames
+    (no vacuous gap), the peak pending ≤ half of `perceived_backlog`, and the tick budget as before — and
+    records the backfill's size and time, the frame count and the server's peak RSS (`ps` from outside every
+    100 ms; "not measured here" where there is no `ps`). The latencies are printed before the stop so that a
+    run of a server without the backlog line (the base) still records them.
+  - `a_stop_mid_backfill_lets_go_of_the_save` (F-6 through the binary, not ignored, every platform): a 10-day
+    market-town save; a client with a 4 KiB receive buffer reads its welcome and nothing more; Ctrl-C; the
+    client then holds fewer backfill facts than `mineworld perceived` exports (the stop was mid-backfill), and
+    the save directory is renamed away and back (on Windows a handle left open refuses it).
+  - `tools/cli/tests/support/mod.rs`: `Server::pid()`. `PATIENCE` unchanged.
+- [x] Validation (local, macOS arm64, saves made with this branch's binary under `cast-slots/with-slot.sh`:
+  100 days 84 s, 200 days 170 s, 300 days 269 s; `_evidence/ca13-impl/ca13-*.log`).
+
+  | Run (300-day unless noted) | Welcome | Clock | Clock → first frame | Longest gap | Frames | Backfill | Peak pending | Peak RSS | Tick cpu p99 / wall p99 | Result |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |
+  | head, 100 days | 2 ms | 2 ms | 5 ms | 5 ms | 447 | 114 249 facts, 1.3 s | 4 of 4 096 | 45 MiB | 3.1 / 3.2 ms | PASS |
+  | head, 200 days | 2 ms | 2 ms | 5 ms | 6 ms | 891 | 228 022 facts, 2.7 s | 0 of 4 096 | 46 MiB | 4.6 / 4.6 ms | PASS (peak clause INCONCLUSIVE: no live fact during the backfill) |
+  | head, 300 days | 6 ms | 6 ms | 7 ms | 13 ms | 1 340 | 342 932 facts, 4.0 s | 2 of 4 096 | 44 MiB | 1.4 / 1.5 ms | PASS |
+  | base f47b1ad64 source (= M-CA13b), 300 days | **5 311 ms** | 5 311 ms | 1 ms | 2 ms | 1 340 | 342 935 facts, 6.5 s | (no line) | **2 659 MiB** | 2.0 / 4.5 ms | FAIL |
+  | M-CA13 (history folded on the world thread), 300 days | **3 465 ms** | 3 465 ms | 8 ms | 10 ms | 1 341 | 342 942 facts, 8.5 s | 6 of 4 096 | 47 MiB | 3.0 / 3.0 ms | FAIL |
+
+  - Peak RSS per joiner: 44–46 MiB for the whole server on the head, flat from 100 to 300 days; 2 659 MiB on the
+    base at 300 days (every admitted envelope, rendered fact and frame held at once, §9).
+  - M-CA13b was run as the base's own server and CLI source with this branch's test (`ca13-base.sh`): its welcome
+    came 5.3 s after the join, over the 2 s bound; the test failed at the next step, the base printing no
+    backlog line, so the welcome assertion itself did not get to fire. Its measurement is the evidence.
+  - **Finding F-C5-1: M-CA13 is no longer caught by the tick bound, and never was by the tick statistic.**
+    Folding the history inside the world thread's `Join` command blocks the thread for ~3.4 s, but the tick
+    histogram times only sweeps (`Command::Sweep`), and sweeps are `try_send`-skipped while the thread is
+    blocked, so no tick records the stall (longest tick 8 ms). CA-13's new welcome clause catches it (3.5 s).
+    The claim "M-CA13 → the p99 tick bound fails" (step-12 CA-13) does not hold as measured; the welcome
+    clause is what pins I-CA13-4 now. Reported to the coordinator; no frozen text changed.
+  - `cargo test -p mineworld-cli --test perceived` (non-ignored): F-6 through the binary PASS — "stopped in 6 ms
+    with 768 of 11 562 backfilled facts sent", the rename away and back succeeded (meaningful on Windows only:
+    elsewhere a rename succeeds with handles open; the server-level F-6 and M-h own the order).
+  - `cargo clippy -p mineworld-server -p mineworld-cli --all-targets -- -D warnings`, `cargo fmt`: clean.
+  - CA-13 local runs: 5 (100, 200, 300 on the head; base; M-CA13) against §11's budget of 4: the 200-day run
+    was asked for by the coordinator's dispatch.
+- [x] Review.
+  - A zero peak (200 days) is recorded as INCONCLUSIVE for that clause, not PASS; 100 and 300 days saw live facts
+    queued during the backfill (4 and 2).
+  - The RSS sampler reads `ps`; on Windows it prints "not measured here" (recorded, not asserted, §9).
+  - Remote: the nightly stability jobs on all three platforms are not run by this PR's CI; recorded as not run.
+
+**D-7. `docs/MODULE_SPEC.md` gains one clause** (outside §15's path list): the operator-visible shutdown output
+it documents now has the `[world] perceived backlog peak N of B` line that §6.1 asks CA-13 to read.
+
+### 17.4 Not run
+
+- Linux and Windows locally; the nightly stability jobs (CA-13 on CI) — remote, after merge or by dispatch.
+- The Godot 2D/3D clients' own tests (no wire change; CI selects them by impact).
+- The full workspace suite (R-LOAD-1; CI on the exact head is the gate).
+- M-CA13b as an in-branch mutant with the welcome assertion firing (the base run measures it instead).
+- Peak RSS on Windows.
