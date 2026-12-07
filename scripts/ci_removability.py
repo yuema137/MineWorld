@@ -2,7 +2,10 @@
 """IC-7: the LM controller is removable by deletion (S10 P7; `step-17-cognition.md` §3.16.1, §10 IC-7); and,
 since S14 PR 16e (ARC-347), the 3D client is too (`docs/MVP.md` §9.1, `step-15-demo-3d.md` §9.1).
 
-    python3 scripts/ci_removability.py [--target lm|3d] [--keep] [--python-only | --no-godot]
+    python3 scripts/ci_removability.py [--target lm|3d] [--keep] [--python-only | --no-godot] [--build-only]
+
+`--build-only` (#698) compiles in the copy what the checks compile (the binary, the workspace's test targets, clippy's
+metadata) and checks nothing: the nightly's `cache-warm` job, whose Cargo cache pull requests restore.
 
 `--target lm` (the default) is IC-7, below. `--target 3d` checks HEAD out the same way, deletes the 3D client
 (`clients/3d-spike/`) and its two launcher scripts (`mineworld-slice`, `mineworld-3d`) there, and in the copy runs:
@@ -66,6 +69,22 @@ COMMANDS_3D: list[list[str]] = [
     ["cargo", "test", "-p", "mineworld-cli", "--test", "demo_a", "--", "--ignored", "--test-threads=1"],
 ]
 """How the root pyproject.toml names the member, inside `members = [...]`."""
+def build_only(checks: list[list[str]]) -> list[list[str]]:
+    """`--build-only` (#698): what a target's checks compile, in the copy, and nothing else: the nightly's
+    `cache-warm` job runs it on main so every pull request's removability shards restore main's Cargo cache instead
+    of saving their own (a pull request's entry serves that pull request alone; 8 held 9.3 GB on 2026-12-06).
+    Taken from the checks themselves, so the two cannot drift (#722 review): their own `cargo build` and
+    `cargo clippy` commands byte for byte (clippy's arguments are part of its fingerprint), and the workspace's
+    test targets built without running (`cargo test --workspace --no-run`)."""
+    out: list[list[str]] = []
+    for command in checks:
+        if command == WORKSPACE_TEST:
+            out.append([*WORKSPACE_TEST, "--no-run"])
+        elif command[:2] in (["cargo", "build"], ["cargo", "clippy"]):
+            out.append(command)
+    return out
+
+
 COMMANDS: list[list[str]] = [
     ["uv", "sync"],
     # The SDK's and the agent library's real_server tests start this binary (`MINEWORLD_BIN`).
@@ -152,7 +171,7 @@ def main(arguments: list[str]) -> int:
             return 2
         target = arguments[at + 1]
         del arguments[at:at + 2]
-    known = {"--keep", "--python-only", "--no-godot"}
+    known = {"--keep", "--python-only", "--no-godot", "--build-only"}
     wrong_target = "--python-only" in arguments if target == "3d" else "--no-godot" in arguments
     if target not in ("lm", "3d") or not set(arguments) <= known or wrong_target:
         print(__doc__)
@@ -167,6 +186,13 @@ def main(arguments: list[str]) -> int:
         print("[removability] SKIPPED: the 2D client's scripted drive (demo_a), which starts Godot (--no-godot)")
     else:
         commands = COMMANDS_3D
+    if "--build-only" in arguments:
+        if shard is not None or "--python-only" in arguments:
+            print(__doc__)
+            return 2
+        commands = build_only(COMMANDS if lm else COMMANDS_3D)
+        print(f"[removability] build only (#698): what the {target} copy's checks compile, for the Cargo cache main "
+              "saves; nothing is checked")
     if shard is not None:
         commands = sharded(commands, shard)
     scratch =Path(tempfile.mkdtemp(prefix="mineworld-removability-")) / "checkout"

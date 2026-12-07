@@ -85,6 +85,7 @@ fn class(name: &'static str) -> Selector {
 fn param(selectors: Selectors, step: Option<u32>, reach: Option<u32>) -> ParamEntry<ProbePartial> {
     ParamEntry {
         selectors,
+        condition: None,
         fields: ProbePartial { step, reach },
     }
 }
