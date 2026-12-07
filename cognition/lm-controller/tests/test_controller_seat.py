@@ -1248,6 +1248,41 @@ def test_a_consult_that_loses_its_cancellation_is_still_abandoned_at_once_and_on
     assert restopped, "the stop is re-raised"
 
 
+def test_a_stop_ends_a_serving_task_that_loses_its_first_cancellation(tmp_path: Path) -> None:
+    """#752 review S1: a stop cancels the seat's `ingest`, `watch` and `consults` tasks. `ingest` can be in a
+    `summarize` model call, whose connect absorbed one cancellation on CPython 3.13 (#703). Cancelled once, such a
+    task would hold the stop for the rest of that call's timeout, possibly past `STOP_BOUND_S`. Here `ingest`
+    absorbs its first cancellation. The stop must still end it within about one re-cancel interval."""
+    from mineworld_cognition.controller.triggers import RECANCEL_AFTER_S
+
+    ended: list[str] = []
+
+    async def deaf_ingest(*_: object) -> None:
+        try:
+            await asyncio.sleep(60)  # in a summarize call
+        except asyncio.CancelledError:
+            pass  # absorbed, as the HTTP stack did
+        try:
+            await asyncio.sleep(60)  # waiting out that call's timeout
+        finally:
+            ended.append("ingest")
+
+    async def scenario() -> float:
+        link = Link(welcome(resume=1), observation(1))
+        runner = _runner(tmp_path, ScriptedServer(link), FakeClock(), ScriptedAnswers(_nothing))
+        runner._ingest = deaf_ingest  # pyright: ignore[reportPrivateUsage, reportAttributeAccessIssue]
+        task = asyncio.create_task(runner.run())
+        await until(lambda: "join" in link.kinds(), "the join")
+        await _settle()
+        began = time.monotonic()
+        await asyncio.wait_for(_cancel(task), RECANCEL_AFTER_S * 4)
+        return time.monotonic() - began
+
+    took = run(scenario())
+    assert ended == ["ingest"], "the serving task ended with the stop"
+    assert took < 2.0, took
+
+
 def test_a_give_back_keeps_the_secret_only_when_the_world_may_still_hold_the_seat(
     tmp_path: Path,
 ) -> None:
@@ -1265,6 +1300,6 @@ def test_a_give_back_keeps_the_secret_only_when_the_world_may_still_hold_the_sea
     )
     for left, kept, counted in cases:
         secret.write_text("0" * 32, encoding="ascii")
-        runner._give_back(left)  # pyright: ignore[reportPrivateUsage]
+        runner._give_back(left)  # pyright: ignore[reportPrivateUsage, reportAttributeAccessIssue]
         assert secret.exists() is kept, left
-        assert runner._counters().unconfirmed_leaves == counted, left  # pyright: ignore[reportPrivateUsage]
+        assert runner._counters().unconfirmed_leaves == counted, left  # pyright: ignore[reportPrivateUsage, reportAttributeAccessIssue]
