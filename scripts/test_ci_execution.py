@@ -89,9 +89,10 @@ class ExecutionTests(unittest.TestCase):
         others: list[list[str]] = []
         for commands in shards:
             for command in commands:
-                if command[:4] == lm_pytest[:4] and command[4].startswith(f"{ci_python_shard.LM}/tests/"):
+                area_command = command in [c for _, c in ci_layer.PYTHON_AREA_COMMANDS]
+                if command[:4] == lm_pytest[:4] and command[4].startswith(f"{ci_python_shard.LM}/tests/") and not area_command:
                     files += command[4:]
-                elif command in [c for _, c in ci_layer.PYTHON_AREA_COMMANDS]:
+                elif area_command:
                     others.append(command)
             self.assertEqual(commands[0], ["uv", "sync", "--locked"])
             self.assertEqual(commands[-1][1:3], ["scripts/check_scratch.py", "left"])

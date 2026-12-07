@@ -470,7 +470,7 @@ PYTHON_AREA_COMMANDS: list[tuple[str, list[str]]] = [
     # The memory scale probe (step-28 §15.1.6, AS28-12' approved 2026-12-06): the café for 70 days through the debug
     # binary, about 4 min. A pseudo-area, not a path: scripts/ci_impact.py PROBE_PATHS selects it. `-m scale_probe`
     # replaces the member's `addopts` expression, which deselects the marker everywhere else.
-    (PROBE_AREA, ["uv", "run", "--locked", "pytest", "-m", "scale_probe", MEMORY_SCALE_PROBE]),
+    (PROBE_AREA, ["uv", "run", "--locked", "pytest", MEMORY_SCALE_PROBE, "-m", "scale_probe"]),
 ]
 # The areas none of whose commands needs the `mineworld` binary.
 PYTHON_NO_BINARY = {PIPELINE, ASSET_GENERATION}
@@ -533,7 +533,7 @@ LAYERS["python-smoke"] = [
     ["uv", "run", "--locked", "pytest", "sdk/python", "-m", "not real_server"],
     [
         "uv", "run", "--locked", "pytest", "cognition/lm-controller",
-        "-m", "not live_model and not real_binary and not slow and not scale",
+        "-m", "not live_model and not real_binary and not slow and not scale and not scale_probe",
     ],
     ["uv", "run", "--locked", "pytest", "clients/agent", "-m", "not real_server"],
     ["uv", "run", "--locked", "pytest", "tools/onboarding", "-m", "not real_binary"],
