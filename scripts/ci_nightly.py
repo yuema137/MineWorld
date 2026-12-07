@@ -1209,6 +1209,11 @@ def self_test_workflow() -> list[tuple[str, bool]]:
          real_green_night_with_cache_warm("failure") == (0, True)),
         ("a night that ran, every row green, cache-warm green: green, no note",
          real_green_night_with_cache_warm("success") == (0, False)),
+        # A cancelled (timed-out) cache-warm leaves the cache as cold as a failed one: noted, by its result.
+        ("a night that ran, every row green, cache-warm cancelled: green, and noted",
+         real_green_night_with_cache_warm("cancelled") == (0, True)),
+        *[(f"the note names the result: {result}", f"cache-warm: {result}." in cache_warm_note(
+            {"cache-warm": {"result": result}})) for result in ("failure", "cancelled")],
         ("every repeat shard of an OS is in JOBS",
          all(job in jobs for _, shards, _ in REPEAT_OS for job in shards)),
         # #721 review R1: the gate reads the verdict step by name; it runs first, always, before the report step.
