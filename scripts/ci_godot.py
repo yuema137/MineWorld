@@ -444,32 +444,146 @@ def skips_on(system: str) -> dict[str, str]:
     return found
 
 
-# The 3D client's first launch on a runner builds its scene with cold shader and pipeline caches: on the
-# macOS runner its scene took 58 s to build against 3.3-3.7 s at every later launch (nightly 39007080793),
-# and the connected 3D test that ran first spent its 240 s deadline there and hung, whichever test it was
-# (ARC-149). One launch in the standalone `measure` mode warms the caches before the tests. It is not a
-# check and is never judged: its exit and time go to the notes, and the tests' verdicts are their own.
+# The 3D client's first windowed launch on a runner compiles every render pipeline in the first frame
+# through the player's camera, one blocking frame that prints nothing (clients/shared/LOADING.md, "First
+# camera frame"): about 117 s on a cold Metal cache, longer on the hosted macOS runner, where the first
+# connected 3D test hit the harness's 180 s idle limit every night from 2026-11-28 (#749). So, where a
+# connected 3D test is about to run, one launch draws what those tests draw before them: the connected slice
+# (`--slice-controls`, as client_settings' first launch) against a hosted social-cafe with alice's agent seat
+# and its seated figures, run until `client scene visible` (WARM_LIMIT) and then to its own exit
+# (WARM_SETTLE), which writes Godot's pipeline cache. Until #749 it was the standalone `--slice-measure`
+# (ARC-149): no server, no café depiction, no figures, so it never compiled the connected scene's pipelines,
+# and it exited 1 on every night unnoticed.
+#
+# It is not a check (#749): the tests' verdicts decide the night, and a warm-up that fails only moves the
+# cold compile into the first test, which then passes or fails on its own evidence. But it is never silent:
+# a launch that does not reach the line prints a WARN line (and a GitHub warning annotation) and writes the
+# same line to notes.txt, which the night's report shows.
 WARM_LIMIT = 600.0
+WARM_SETTLE = 180.0
+WARM_SCENE = "client scene visible"
+WARM_WORLD = "social-cafe"
+JOIN_LINE = "[mineworld] join with: "
+
+
+class Launch:
+    """How one watched launch ended: whether it printed WARM_SCENE, how it ended, its time, its last lines."""
+
+    def __init__(self, reached: bool, ended: str, seconds: float, tail: list[str]) -> None:
+        self.reached, self.ended, self.seconds, self.tail = reached, ended, seconds, tail
+
+
+def watch_launch(command: list[str], scene_limit: float, settle_limit: float,
+                 env: dict[str, str] | None = None) -> Launch:
+    """Runs `command`, echoing its `[startup]` lines, until it prints WARM_SCENE (at most `scene_limit` s)
+    and then until it exits by itself (at most `settle_limit` s more); killed at either limit."""
+    began = time.monotonic()
+    try:
+        process = subprocess.Popen(command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env,
+                                   start_new_session=os.name != "nt")
+    except OSError as error:
+        return Launch(False, f"not started: {error}", 0.0, [])
+    lines: list[str] = []
+    scene = threading.Event()
+
+    def read() -> None:
+        assert process.stdout is not None
+        for raw in process.stdout:
+            text = raw.decode("utf-8", errors="replace").rstrip("\r\n")
+            lines.append(text)
+            if "[startup]" in text:
+                print(f"[godot] warm-up: {text}", flush=True)
+            if text.endswith(f"ms: {WARM_SCENE}"):
+                scene.set()
+
+    reader = threading.Thread(target=read, daemon=True)
+    reader.start()
+    ended = ""
+    while not scene.is_set() and process.poll() is None and time.monotonic() - began < scene_limit:
+        scene.wait(0.2)
+    if not scene.is_set() and process.poll() is None:
+        ended = f"killed at the {scene_limit:.0f} s limit"
+        kill_group(process)
+    elif process.poll() is None:
+        try:
+            process.wait(timeout=settle_limit)
+        except subprocess.TimeoutExpired:
+            ended = f"killed {settle_limit:.0f} s after the scene, still running"
+            kill_group(process)
+    reader.join(timeout=10)
+    return Launch(scene.is_set(), ended or f"exit {process.returncode}", time.monotonic() - began, lines[-20:])
+
+
+def warm_note(system: str, launch: Launch) -> tuple[str, str | None]:
+    """The notes line for a warm-up, and the WARN line when it did not reach WARM_SCENE (#749)."""
+    what = f"the connected 3D client's first launch (--slice-controls on {WARM_WORLD})"
+    if launch.reached:
+        return (f"warm-up on {system}: {what} reached \"{WARM_SCENE}\"; {launch.ended}, {launch.seconds:.0f} s "
+                "(#749; not a check)"), None
+    warn = (f"WARN warm-up on {system}: {what} never reached \"{WARM_SCENE}\" ({launch.ended}, "
+            f"{launch.seconds:.0f} s), so the first connected 3D test compiles the pipelines itself and may hit "
+            "its 180 s idle limit (#749; not a check: the tests decide the night)")
+    return warn, warn
+
+
+def host_world(world: str, invite: str) -> tuple[subprocess.Popen[bytes] | None, str]:
+    """`mineworld server worlds/<world> --agent alice` on a port the OS chooses, as client_settings' tests
+    host it; returns the process and its join address, or None and the reason."""
+    binary = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) / "debug" / \
+        ("mineworld.exe" if os.name == "nt" else "mineworld")
+    env = {k: v for k, v in os.environ.items() if k not in ("MINEWORLD_INVITE", "MINEWORLD_ADMIN_TOKEN")}
+    command = [str(binary), "server", str(ROOT / "worlds" / world), "--agent", "alice",
+               "--listen", "127.0.0.1:0", "--invite", invite]
+    try:
+        server = subprocess.Popen(command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env,
+                                  start_new_session=os.name != "nt")
+    except OSError as error:
+        return None, f"the server did not start: {error}"
+    joined: list[str] = []
+    seen = threading.Event()
+
+    def read() -> None:
+        assert server.stdout is not None
+        for raw in server.stdout:  # every line read, so the server never blocks on a full pipe
+            text = raw.decode("utf-8", errors="replace").rstrip("\r\n")
+            if text.startswith(JOIN_LINE) and not seen.is_set():
+                joined.append(text[len(JOIN_LINE):].split(" ")[0])
+                seen.set()
+
+    threading.Thread(target=read, daemon=True).start()
+    if not seen.wait(60) or not joined[0]:
+        kill_group(server)
+        return None, f"the server printed no join line in 60 s (exit {server.returncode})"
+    return server, joined[0]
 
 
 def warm_3d_client(system: str, skips: dict[str, str]) -> None:
-    """One unjudged launch of the 3D slice, where a connected 3D test is about to run, with the flags the
-    tests pass (SLICE_CI_FLAGS), so it compiles the pipelines they use."""
+    """One unjudged launch of the connected 3D slice, where a connected 3D test is about to run, with the
+    flags the tests pass (SLICE_CI_FLAGS), so it compiles the pipelines their first frame uses (#749)."""
     if all(name in skips for name in _SOFTWARE_3D_TESTS):
         return
-    command = [os.environ.get("GODOT", "godot"), "--always-on-top", "--path", str(ROOT / "clients" / "3d-spike"),
-               "res://scenes/slice.tscn", "--", "--slice-measure", "--settings=none", *SLICE_CI_FLAGS]
-    print(f"[godot] warm-up (not a check): $ {' '.join(command)} (limit {WARM_LIMIT:.0f} s)", flush=True)
-    began = time.monotonic()
-    try:
-        ended = f"exit {subprocess.run(command, cwd=ROOT, capture_output=True, timeout=WARM_LIMIT).returncode}"
-    except subprocess.TimeoutExpired:
-        ended = f"killed at the {WARM_LIMIT:.0f} s limit"
-    except OSError as error:
-        ended = f"not started: {error}"
-    note = f"warm-up on {system}: the 3D client's first launch (--slice-measure), {ended}, " \
-           f"{time.monotonic() - began:.0f} s (ARC-149; not a check)"
+    invite = hashlib.sha256(os.urandom(16)).hexdigest()[:24]
+    server, address = host_world(WARM_WORLD, invite)
+    if server is None:
+        launch = Launch(False, f"not started: {address}", 0.0, [])
+    else:
+        command = [os.environ.get("GODOT", "godot"), "--always-on-top", "--path",
+                   str(ROOT / "clients" / "3d-spike"), "res://scenes/slice.tscn", "--", "--slice-controls",
+                   f"--server={address}", f"--world-key={WARM_WORLD}", f"--invite={invite}", *SLICE_CI_FLAGS,
+                   "--settings=none"]
+        print(f"[godot] warm-up (not a check): $ {' '.join(command)} (until \"{WARM_SCENE}\", limit "
+              f"{WARM_LIMIT:.0f} s, then its own exit, limit {WARM_SETTLE:.0f} s)", flush=True)
+        try:
+            launch = watch_launch(command, WARM_LIMIT, WARM_SETTLE)
+        finally:
+            kill_group(server)
+    note, warn = warm_note(system, launch)
     print(f"[godot] {note}", flush=True)
+    if warn is not None:
+        for line in launch.tail:
+            print(f"[godot] warm-up's last lines: {line}", flush=True)
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            print(f"::warning title=3D warm-up::{warn}", flush=True)
     OUT.mkdir(parents=True, exist_ok=True)
     with open(OUT / "notes.txt", "a", encoding="utf-8", newline="\n") as out:
         out.write(note + "\n")
@@ -544,6 +658,42 @@ def coverage() -> int:
 # ------------------------------------------------------------------------------------------ self-test
 
 
+def shader_cache_keys(workflow: str) -> tuple[str, str]:
+    """The `key` and `restore-keys` of the step with `id: shader-cache` in a workflow's text."""
+    step = workflow.split("- id: shader-cache\n", 1)[1].split("\n      - ", 1)[0]
+    found = dict(re.findall(r"^\s+(key|restore-keys): (.+)$", step, re.MULTILINE))
+    return found.get("key", ""), found.get("restore-keys", "")
+
+
+def warm_up_cases() -> list[tuple[str, bool]]:
+    """#749: the warm-up is never silent when it misses the scene, and the macOS shader cache restores
+    across script changes. Two real child processes stand in for Godot (one second each at most)."""
+    child = [sys.executable, "-u", "-c"]
+    people = "print('[startup] 32000 ms: Wes Calloway is here')"
+    hung = watch_launch([*child, f"{people}; import time; time.sleep(30)"], 1.0, 1.0)
+    undrawn = watch_launch([*child, f"{people}; print('[startup] 32100 ms: client scene ready (window not "
+                                    "drawing)')"], 5.0, 1.0)
+    seen = watch_launch([*child, f"{people}; print('[startup] 32100 ms: {WARM_SCENE}')"], 5.0, 5.0)
+    hung_note, hung_warn = warm_note("Darwin", hung)
+    key, restore = shader_cache_keys((ROOT / ".github/workflows/nightly.yml").read_text(encoding="utf-8"))
+    return [
+        ("a warm-up that never prints the scene line is killed at its limit and WARNs, in the note too",
+         not hung.reached and hung.ended == "killed at the 1 s limit" and hung.seconds < 15
+         and hung_warn is not None and hung_note == hung_warn and hung_warn.startswith("WARN warm-up on Darwin")
+         and WARM_SCENE in hung_warn),
+        ("a warm-up whose window never drew (scene ready, not visible) WARNs",
+         not undrawn.reached and undrawn.ended == "exit 0" and warm_note("Linux", undrawn)[1] is not None),
+        ("a warm-up that reaches the scene line and exits is noted without a WARN",
+         seen.reached and seen.ended == "exit 0" and warm_note("Darwin", seen)[1] is None
+         and "reached" in warm_note("Darwin", seen)[0]),
+        ("a warm-up that cannot start WARNs", warm_note("Windows", Launch(False, "not started: x", 0.0, []))[1]
+         is not None),
+        ("the macOS shader cache's key and restore prefix name no file hash, only the Godot build (#749)",
+         "hashFiles" not in key + restore and "steps.godot-pin.outputs.version" in restore
+         and restore.endswith("-") and key.startswith(restore)),
+    ]
+
+
 def self_test() -> int:
     passing = ["[slice] drive: walking in", "  ok  the door opens", "", "all drive checks pass"]
     failing = ["  FAIL the door opens (expected Cafe.Door)", "", "1 DRIVE CHECKS FAILED"]
@@ -608,6 +758,7 @@ def self_test() -> int:
         ("the heaviest target, client_settings, opens shard 1 and client_far_field shard 2",
          "client_settings" in shard_targets("1/2")[0] and "client_far_field" in shard_targets("2/2")[0]),
     ]
+    cases += warm_up_cases()
     failed = 0
     for name, good in cases:
         failed += not good
