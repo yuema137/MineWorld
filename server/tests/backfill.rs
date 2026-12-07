@@ -436,10 +436,8 @@ async fn a_client_that_reads_nothing_is_released_lagged_within_the_stall_bound()
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
     let release = Instant::now();
-    let stalls: Vec<Instant> = mineworld_server::test_hooks::backfill_stalls()
-        .into_iter()
-        .filter(|began| *began >= joined)
-        .collect();
+    let instance = host.status().await.expect("status").instance;
+    let stalls = mineworld_server::test_hooks::backfill_stalls(instance);
     let [stalled] = stalls[..] else {
         panic!(
             "one stalled send, not {}; released {:?} after the join",

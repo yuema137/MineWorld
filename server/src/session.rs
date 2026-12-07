@@ -286,6 +286,8 @@ async fn stream(
     mut backfill: Option<Streaming>,
 ) -> Ending {
     let observer = seated.observer();
+    #[cfg(feature = "test-hooks")]
+    let seated_world = seated.world().instance;
     let subscription = seated.subscription();
     let mut encoder = delta::Encoder::new(seated.keyframe_every());
     let Streams {
@@ -355,7 +357,14 @@ async fn stream(
             }
         };
         if backfill.is_some() {
+            #[cfg(feature = "test-hooks")]
+            let began = std::time::Instant::now();
             if let Err(ending) = send_bounded(outgoing, &frame, released).await {
+                // `lagged` comes out of a backfill send only when it stalled (pr-ca13 §4).
+                #[cfg(feature = "test-hooks")]
+                if matches!(ending, Ending::Lagged(_)) {
+                    crate::test_hooks::stalled(seated_world, began);
+                }
                 return ending;
             }
         } else if send(outgoing, &frame).await.is_err() {
@@ -392,19 +401,13 @@ async fn send_bounded(
     frame: &ServerFrame,
     released: &mut tokio::sync::oneshot::Receiver<ClosingReason>,
 ) -> Result<(), Ending> {
-    #[cfg(feature = "test-hooks")]
-    let began = std::time::Instant::now();
     tokio::select! {
         biased;
         reason = &mut *released => Err(reason.map_or(Ending::WorldStopped, Ending::Released)),
         sent = tokio::time::timeout(STALL, send(outgoing, frame)) => match sent {
             Ok(Ok(())) => Ok(()),
             Ok(Err(ConnectionGone)) => Err(Ending::Gone),
-            Err(_) => {
-                #[cfg(feature = "test-hooks")]
-                crate::test_hooks::stalled(began);
-                Err(Ending::Lagged("the backfill stalled".to_owned()))
-            }
+            Err(_) => Err(Ending::Lagged("the backfill stalled".to_owned())),
         },
     }
 }

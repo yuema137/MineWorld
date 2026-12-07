@@ -1230,3 +1230,15 @@ it documents now has the `[world] perceived backlog peak N of B` line that §6.1
   `ResetWithoutClosingHandshake`, no refusal); `host.lagged(seated)` → `host.leave(seated, Departure::Left)` (no
   hold): FAILED (the plain join is welcomed). M-CA13e still FAILED (§17.6). Backfill binary 10/10 PASS; clippy clean.
 - No red-team finding had reached the PR when this was committed.
+
+### 17.8 Red team on c3b14fbfd: PASS-WITH-NITS (`_reviews/742-20261207.md`), N1 and N2 folded in
+
+- 219dc8f27 (§17.7) was already pushed when the review arrived, so N1/N2 are one follow-up commit (no force-push).
+- **N2.** `test_hooks` records `(WorldInstanceId, Instant)`; `backfill_stalls(instance)` returns one world's stalls.
+  The hook moved from `send_bounded` to its call site in `stream`, which knows the world (`seated.world().instance`),
+  and records only a backfill send that ended `lagged` (only a stall does). F-5 reads its host's instance from
+  `/status`. Mutants: stall → `Gone`: FAILED ("one stalled send, not 0"); M-CA13e: FAILED (released 20.0 s).
+- **N1.** `scripts/check_test_hooks.py` (in `fast`, with `--self-test`): `cargo tree --locked -p mineworld-cli
+  -e features,normal -i mineworld-server` must name `mineworld-server` and not `feature "test-hooks"`. Local: PASS;
+  self-test 4 cases PASS. No `compile_error!` (it would break `cargo test --release`).
+- Local: `cargo test -p mineworld-server` all PASS; clippy (server, cli, all targets) clean; fmt clean.

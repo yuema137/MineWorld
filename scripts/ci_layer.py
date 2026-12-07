@@ -85,6 +85,9 @@ LAYERS: dict[str, list[list[str]]] = {
         # #609: every quit of the 3D client drains pipeline compilation first (SliceQuit); none quits directly.
         ["python3", "scripts/check_quit_paths.py"],
         ["python3", "scripts/check_quit_paths.py", "--self-test"],
+        # The server's test hooks never reach a production build (pr-ca13 §17.6, red team N1 on #742).
+        ["python3", "scripts/check_test_hooks.py", "--self-test"],
+        ["python3", "scripts/check_test_hooks.py"],
         # Every pack's place art within its 10 MB budget (operator ruling on F-d1-5, S14 16f-d2).
         ["python3", "scripts/check_pack_size.py"],
         ["python3", "scripts/check_pack_size.py", "--self-test"],
