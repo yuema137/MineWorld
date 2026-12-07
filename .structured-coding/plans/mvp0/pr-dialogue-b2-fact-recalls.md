@@ -1,0 +1,216 @@
+# PR design — dialogue B2: one recall per stated fact, value-checked against the line and the words (DRAFT r2)
+
+**Status:** DRAFT r2, 2026-12-06. **Not approved; do not implement.** Revised after the red team's review
+(`_reviews/dialogue-b2-20261206.md`: "freezable after fixes"; H1, M1–M3 and the safety rule are applied here; §10
+records what changed). It waits for the operator's ruling (§9, Q1 and Q2). Branch: a new branch of its own, named
+when this design is frozen (not `mvp0/pr-dialogue-b-followup`, #718, which only carries this document for review and
+merges without B2). #565 is merged, as certified on Qwen.
+
+**Why.** LM acceptance must pass on both the local Qwen 9B pin and `gpt-5.6-luna` (operator, 2026-12-06). On luna, the
+gate fails criterion (e) only. Turn 7 quoted the correction line "Same locker code" as the source of the code, a line
+that *mentions* the code without *stating* it (`pr-playable-dialogue-memory.md` §11.28). Wording alone fixed luna but
+not Qwen. A structured recall with a value check passed luna on the first try and Qwen after one re-ask (§11.30
+probes). This design turns that probe into the controller's contract: attribution checked mechanically and
+independently of the model, **and tied to what is actually said**.
+
+## 1. Answer schema
+
+`recalls` items change from `{"quote": "<words>"}` (DM-20261128-4 A2′) to:
+
+```json
+{"fact": "<one fact the answer states, as the answer states it>",
+ "quote": "<words copied from the one memory line that states that fact>"}
+```
+
+- Both keys are required; `additionalProperties: false`; at most `RECALLS_MAX` (8) items. One item per stated fact;
+  an answer stating no remembered fact has `recalls: []`.
+- `RECALL_SCHEMA` (`controller/choice.py`) changes for every act, fillers included. A shape other than exactly
+  `{fact: non-blank string, quote: non-blank string}`, including the retired `{"quote"}` and `{"memory": N}`, is
+  `malformed_recall` (never repaired).
+- Quote resolution is unchanged (A2′ with §11.14, §11.17, §11.20): `MemorySection.quoted`, then `trace` for a quote
+  held only by one line of mine.
+
+## 2. Tokens
+
+All checks compare token sets from one function, `memory/attribution.py::value_words(text)`:
+
+1. `normal_words` (NFKC, case-fold, `\w+` runs).
+2. **Clitics:** the tokens `s`, `t`, `d`, `ll`, `re`, `ve`, `m` are dropped. These are what "Vera's", "don't",
+   "I'd" and "we're" split into; they carry no value.
+3. **Plural:** a token of four or more letters, no digit, ending in `s` but not `ss`, is reduced by that one `s`
+   ("keys" → "key", "lockers" → "locker"). It never applies to a token with a digit, and never removes more than one
+   letter. Deliberately simple: deterministic, symmetric (applied to every side), and it covers the plural refusals
+   the red team named.
+
+Not normalized, and **fail-closed by design**: spelling variants ("harbor" against "harbour"), inflection beyond a
+trailing `s` ("baked" against "bakes"), hyphen and space variants ("ice-cream" against "icecream"), and **numbers
+written as words** ("nine" against "9", "half past eight" against "8:30"). The quote must be copied from the line,
+and a value must be said as remembered. Each of these refusals is a test case.
+
+**Stop list** (`STOP_WORDS`, closed, English): articles, personal and possessive pronouns, auxiliaries and copulas,
+prepositions, conjunctions, and the discourse words `now`, `still`, `same`, `again`, `yes`, `no`, `just`, `also`,
+`here`, `there`, `then`, `so`. Reviewed as a list; a seat's `locale` selects it (English only for now, Q4).
+
+## 3. The checks (a recall is supported only if all of these hold)
+
+For each recall, with `F` = `value_words(fact)` minus stop words, `L` = `value_words` of the resolved line (for a
+traced recall, each traced source line in turn), and `W` = `value_words(words)`:
+
+- **C1, the line states the fact (anchoring).** `F ∩ L` is not empty. At least one non-stop token of the fact,
+  question words included, appears in the line. This closes M1: a confirmation question ("Is my bag at the harbour?"
+  → "Yes, your bag is at the harbour") still needs a line that says "harbour"; a mention-only line ("same as before")
+  shares nothing and is refused.
+- **C2, the line holds the fact's value.** Every token of `F` that carries a digit, or that is not in the trigger's
+  words, is in `L`. These are the fact's *value tokens*. This is the original check: "Same locker code" cannot
+  support "CSK-9106". The trigger subtraction only decides which tokens must be present beyond C1; it never makes an
+  empty requirement pass on its own, because C1 still applies.
+- **C3, the fact was said (H1).** Every value token of the fact is in `W`. A fact the words do not state is
+  `fact_not_said`.
+
+And for the answer as a whole:
+
+- **C4, every spoken number is covered (H1).** Every token of `W` that carries a digit and is not in the trigger's
+  words must be a value token of some **supported** recall. Otherwise the answer is `uncovered_value`. The player
+  never hears an uncited number: "your code is 1234" with a fact "CSK-9106" citing #284 fails C3 (CSK-9106 not said)
+  and C4 (1234 uncovered).
+
+A recall that resolves and passes C1–C3 is **supported**. Its outcome is `resolved` or `traced`, with `fact` and
+`sources` recorded. When the fact has no value tokens (everything in `F` is also in the trigger and carries no
+digit), it is supported by C1 alone and recorded as **`no_value`**. **`no_value` never counts as a valid recall for
+criterion (e)** (M1): (e) needs the stating lines cited with checked values.
+
+Worked turn 7 (trigger "Where is my bag now, and what is my locker code?"; #284 = code + old place; #340 =
+correction):
+
+| Fact | `F` | Value tokens | #284 | #340 | Words "Your bag is at the harbour, and your locker code is CSK-9106." |
+| --- | --- | --- | --- | --- | --- |
+| "Your bag is at the harbour" | bag, harbour | harbour | C1 ok (bag), C2 fails | **supported** | said |
+| "Your locker code is CSK-9106" | locker, code, csk, 9106 | csk, 9106 | **supported** | C1 ok (code), C2 fails | said |
+| "Your code is CSK-9106", words say "1234" | code, csk, 9106 | csk, 9106 | C1, C2 ok | — | C3 fails (`fact_not_said`); C4: 1234 uncovered |
+
+## 4. The single content re-ask
+
+- An answer with any recall failing C1–C3, or failing C4, is a content failure, re-asked **once** under the existing
+  content retry layer with the reason (which fact, which check, which line). The reasons are `unsupported_fact`,
+  `fact_not_said` and `uncovered_value`, the same `Reask` mechanism a schema failure uses today.
+- **This needs `max_calls` 1 → 2 for content re-asks only** (Q1). Transport and semantic retries are unchanged.
+- **Before a re-ask**, the controller asks the gateway's existing ledger precheck whether one more call is affordable.
+  If not, the answer is finished under §5 without a call.
+
+## 5. After the re-ask (or when no re-ask is affordable)
+
+- **Safety rule (red team):** if any unsupported or uncovered value carries a **digit** (a code, a number, a price),
+  the act is **invalid** and the consult is handed back like any other invalid act: `fell_back`, and the rule
+  controller answers or stays silent. **A wrong code is never spoken as remembered.**
+- **Descriptive facts** (no digit): the words are kept, the unsupported recall is dropped from `recalls` and
+  recorded with the outcome `value_missing`, and the consult is `acted`. Criterion (e) then fails visibly if a
+  source is missing.
+- The controller never rewrites the model's words.
+
+## 6. Caps, and the operator question they raise (M3)
+
+- **Measured:** gate 9 (Qwen) spent **8 of 8**: warm-up 1, 5 answers and 2 in-flight preemptions. The §11.30 probes
+  show Qwen needs one re-ask on a multi-fact answer, likely turns 2 and 7. The expected Qwen total is **8–10**.
+  With the cap at 8, the re-ask on turn 7 can be unaffordable through no fault of the model: (e) then depends on
+  preemption luck.
+- **Options for the ruling:**
+  - (a) Raise this gate's `CALL_CAP` to **10** (ledger 9 per wall hour) in the same ruling as `max_calls` 1 → 2.
+  - (b) Keep 8, and classify a miss caused by the cap (a re-ask refused by the precheck, or a `GATE FAILED ON BUDGET`)
+    as **INCONCLUSIVE**, not FAIL.
+- **Recommendation: (a), cap 10.**
+  - It makes the gate measure the model and the contract rather than the scheduler.
+  - The extra 2 calls are exactly the measured re-ask demand.
+  - It costs $0 on Qwen and under a cent on luna.
+  - It keeps the loud budget rule meaningful: a run that needs an 11th call still fails loudly.
+  - (b) would let a gate end with no verdict, and a pattern of INCONCLUSIVE results would never certify the
+    acceptance the operator asked for.
+
+## 7. Records, goldens, recordings, reruns
+
+- `Quoted` gains `fact` and the outcomes `value_missing`, `no_value` and `fact_not_said`. The consult record names
+  `uncovered_value` when C4 fails. Older logs parse, since new fields are left out when empty.
+- **Prompt and schema goldens:** `social_choice.schema.json`, `fill_choice.schema.json`, `prompt_request.json`,
+  `prompt_request_attributes.json`.
+- **Scripted stubs:**
+  - `milestone_d_cognition.cited` and `correction_cognition._say` emit `{fact, quote}` with facts their words state.
+  - A new stub variant for the acceptance (§8).
+- **Re-recordings with the scripted stubs, no model:**
+  - the Milestone D cassette and its decision log (`cognition/lm-controller/tests/cassettes/milestone_d.jsonl`,
+    `tests/fixtures/milestone_d.decisions.jsonl`, via `record_md.sh`);
+  - the price-clerk cassette (`PRICE_REPORTER_RECORD=1`).
+  - These are the only committed recorded decision logs and recall-bearing fixtures (grep of `tools/`, `cognition/`,
+    `tests/` on 2026-12-06).
+  - The cassette format is unchanged.
+- **Reruns after re-recording:** #565's dry gates (the `g16` set, 4 runs), Milestone D's scripted test (IC-8), the
+  correction scenario, the replay tests, and the cognition suite.
+
+## 8. Acceptance
+
+1. **Unit tests for `value_words` and C1–C4**, with the §3 table and these cases:
+   - clitic "Vera's";
+   - plural "keys"/"key";
+   - fail-closed "harbor"/"harbour", "nine"/"9", "8:30"/"half past eight";
+   - the confirmation question (M1), refused on a mention-only line;
+   - the decoupled fact "CSK-9106" against the words "1234" (H1);
+   - `no_value` never valid for (e).
+2. **Planted mutations, each caught:**
+   - no trigger subtraction (`bag` wrongly required);
+   - digits subtracted with the trigger;
+   - stop list ignored;
+   - value checked against the quote instead of the resolved line;
+   - **C1 removed** (the confirmation question passes on a mention-only line, M1);
+   - **C3 removed** (fact not said, H1);
+   - **C4 removed** (uncovered spoken number, H1);
+   - **the digit safety rule removed** (a wrong code is spoken);
+   - plural normalization removed (the "keys" case is refused).
+3. **Dry scripted cases** (`correction_memory.rs`, new stub variants):
+   - (i) turn 7 first gives the code with a mention-only quote; the controller refuses it (`unsupported_fact`) and
+     re-asks; the stub answers correctly; (e) holds; 2 calls charged for turn 7.
+   - (ii) the stub's words state a code its fact does not support, both times: the act is invalid and handed back;
+     no code is spoken; the consult is `fell_back`.
+   - (iii) a descriptive fact stays unsupported: the words are kept, the outcome is `value_missing`, and (e) fails.
+4. **Gates:** the same §6 live gate, the same scenario and scoring (cap per the ruling), **once on the Qwen 9B pin**
+   (under the coordinator's pause) **and once on `gpt-5.6-luna`** (preset `openai`, metered, cassettes recorded, spend
+   in `spend-ledger.md`). Both must pass (a)–(f).
+5. **Rubric text:** unchanged. (e) stays "both source lines are shown and cited by valid recalls". "Valid" now means
+   C1–C3 hold, and `no_value` is not valid.
+
+## 9. Scope, fit, open questions
+
+- **Rule controller and motivated (rule-based) controllers: unaffected.** Only LM seats build prompts and parse model
+  answers (`SocialChoice`, `validate`). No world, server, protocol or System Pack change.
+- **Memory architecture** (`research-use/memory-architecture.md`). `{fact, quote}` with the value check against the
+  utterance is the per-reply form of an **M2 told-by belief** `(subject, slot, value, source = told-by, cites)`.
+  - MA-4's quote-anchored, model-proposed beliefs need the same "the value is in the cited line" check.
+    `memory/attribution.py::value_words` and C1–C2 are that shared piece. C3–C4 are the reply-side counterpart,
+    which beliefs do not need.
+  - **M1′:** the `mine` refusal and trace (§11.17, §11.20) are source monitoring. When MA-1 moves `said_from` into
+    the home, B's trace reads it there unchanged.
+  - **E-1** (attribution accuracy) is computed from `Quoted` outcomes.
+  - B is a step toward MA-4 and M1′, not a detour.
+
+**Operator questions (final):**
+
+| # | Question | Recommendation |
+| --- | --- | --- |
+| **Q1** | Allow `max_calls` 1 → 2 for **content re-asks only** (attribution checks C1–C4), transport and semantic unchanged? | **Yes.** Without it Qwen's first-try combined fact leaves turn 7 uncited (§11.30), and the safety rule would hand back answers that one re-ask fixes. |
+| **Q2** | In the same ruling: raise this gate's `CALL_CAP` 8 → **10** (ledger 7 → 9 per wall hour), or keep 8 and classify a cap-caused miss as INCONCLUSIVE? | **Raise to 10** (§6): it matches the measured Qwen demand, costs nothing on Qwen and under a cent on luna, and keeps every verdict PASS or FAIL. |
+
+Coordinator-level questions (recommendations stand unless overruled): Q3, when the ledger cannot afford a re-ask,
+finish without one (§5); Q4, English stop list keyed by `locale`; Q5, `value_words` in `memory/attribution.py`;
+Q6, settled: the §11.29 clarified sentence never reached `main` (removed in #718, coordinator 2026-12-06); Q7, the same recall shape for every act, usually `[]`.
+
+## 10. Revision r2 (red team `_reviews/dialogue-b2-20261206.md`)
+
+- **H1:** C3 (each fact's value tokens are in the words) and C4 (every spoken digit token not from the question is
+  covered by a supported fact) are added, with outcomes `fact_not_said` and `uncovered_value`, re-asked, and planted
+  as mutations.
+- **M1:** C1 (overlap of the resolved line with the fact's non-stop tokens, question words included) is added, and
+  `no_value` never counts for (e).
+- **M2:** clitics and the trailing plural are normalized; spelling, inflection, hyphenation and numbers-as-words are
+  documented fail-closed, with tests.
+- **M3:** the cap is put to the operator as Q2, with a recommendation (raise to 10).
+- **Safety rule:** an unsupported or uncovered digit-bearing value after the re-ask makes the act invalid and hands
+  it back; descriptive facts keep the words with `value_missing`.
+- **Reruns:** the #565 dry gates (g16) and Milestone D IC-8 are added to the re-record step; the committed recorded
+  decision logs are listed.

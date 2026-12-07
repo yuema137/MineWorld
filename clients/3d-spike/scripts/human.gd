@@ -629,6 +629,20 @@ static func _stand_clip() -> Animation:
 	return _stand
 
 
+## The `Stand` clip's playback position, seconds, or null when the tree has no Stand point. The pipeline's ground
+## probe reads it to tell a played Stand loop from a frozen one (`tools/character_pipeline/godot/pose_sheet.gd`); the
+## path is this file's tree layout, so it is kept here, beside the tree it names: the locomotion blend space at the
+## root of the blend tree, or under the state machine's `move` state (PR #608's layout, `stand_animates_check.gd`).
+func stand_clip_position() -> Variant:
+	if _tree == null:
+		return null
+	for path in ["parameters/Locomotion/Stand/current_position", "parameters/move/Locomotion/Stand/current_position"]:
+		var at: Variant = _tree.get(path)
+		if typeof(at) in [TYPE_FLOAT, TYPE_INT]:
+			return at
+	return null
+
+
 ## Drive the body from a ground speed measured elsewhere -- the same contract the
 ## capsule mannequin had, so `npc.gd` and `player.gd` did not have to change.
 ## The cadence rule, stated so it is testable: **animation phase advances with

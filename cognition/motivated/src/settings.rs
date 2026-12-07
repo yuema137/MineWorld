@@ -130,7 +130,9 @@ pub struct Curves {
     pub sated: Curve,
     /// My tiredness (0 … 1 000), to how much sleep appeals.
     pub tired: Curve,
-    /// The inverse: my tiredness, to how readily I take up small talk and wandering.
+    /// The inverse of `tired`: defined and overridable, carried by no choice since the operator's ruling of
+    /// 2026-12-06 (#686), when small talk's `wakeful` became `1 000 − pressure`, as `tired` gave way to
+    /// `pressure` for sleep (SD-Nc3-2).
     pub wakeful: Curve,
     /// The minute of the day (0 … 1 439), to the tiredness at which sleep appeals then: the two-process
     /// model's upper threshold `H(t)` (`pr-s35-nc3` SD-Nc3-1).
@@ -257,9 +259,11 @@ impl Settings {
             base: Base {
                 agenda: 900,
                 stay: 300,
-                greet: 300,
-                approach: 350,
-                invite: 120,
+                // The operator's ruling of 2026-12-06 on F-DLb-5 (#686, "三件事都按照你的建议"): above `stay`'s
+                // 300, so a social choice can out-score idling away from home, and `invite` beside `greet`.
+                greet: 600,
+                approach: 650,
+                invite: 600,
                 join: 100,
                 leave: 150,
                 door: 250,

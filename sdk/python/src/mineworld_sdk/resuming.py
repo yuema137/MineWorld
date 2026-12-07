@@ -23,7 +23,7 @@ import random
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from types import TracebackType
-from typing import Self
+from typing import Literal, Self
 
 from mineworld_sdk.errors import ForeignObserver, MineWorldError, SessionClosed
 from mineworld_sdk.perceived import CursorAhead, CursorSource, LocalLag, PerceivedStream
@@ -53,6 +53,7 @@ from mineworld_sdk.wire.ids import EntityId, EntityKey, EventId, ResumeSecret, W
 __all__ = [
     "AnswerLost",
     "Connector",
+    "LeaveOutcome",
     "NotConnected",
     "ReconnectPolicy",
     "ResumingSeat",
@@ -60,6 +61,16 @@ __all__ = [
     "SeatLost",
     "Seen",
 ]
+
+type LeaveOutcome = Literal["confirmed", "unconfirmed", "already_ended"]
+"""What `ResumingSeat.leave()` achieved (pr-p6-unconfirmed-leave.md §3):
+
+- `"confirmed"`: the server answered `closing` to this connection's `leave`; the seat is the world's again.
+- `"unconfirmed"`: a live connection's `leave` got no `closing` (a refused frame, a transport failure, no answer
+  within `LEAVE_PATIENCE`), or there was no live connection to say it on. The server may hold the seat for the
+  welcome's `hold_seconds`, and its `resume` can still re-take it: a caller must not delete that secret.
+- `"already_ended"`: the seat had ended before (lost, left or detached); there was nothing to give back.
+"""
 
 type Connector = Callable[[], Awaitable[Connection]]
 """Opens one socket to the server. `ResumingSeat.connect(url)` builds the default; a test gives one that
@@ -302,10 +313,14 @@ class ResumingSeat:
         except (MineWorldError, *TRANSPORT_FAILURES):
             raise await asyncio.shield(verdict) from None
 
-    async def leave(self) -> None:
+    async def leave(self) -> LeaveOutcome:
         """Gives the seat back (`closing { left }`) and ends the seat; the stream ends after what it
-        accepted. Between connections there is no socket to say it on: the hold simply runs out."""
-        await self._stop(SessionClosed("left"), give_back=True)
+        accepted. Returns whether the server confirmed it ([`LeaveOutcome`]). Between connections there is
+        no socket to say it on: the hold simply runs out, and that is `"unconfirmed"`. A caller that keeps the
+        welcome's `resume` must keep it on `"unconfirmed"`: the seat may still be held for it."""
+        if self._end is not None:
+            return "already_ended"
+        return await self._stop(SessionClosed("left"), give_back=True)
 
     async def detach(self) -> None:
         """Closes without `leave`: the server holds the seat, and `welcome.resume` re-takes it."""
@@ -320,6 +335,8 @@ class ResumingSeat:
         error: BaseException | None,
         traceback: TracebackType | None,
     ) -> None:
+        # Best effort: an exit cannot return the outcome. A caller that must know whether the seat was given
+        # back (and keep its `resume` if not) calls `leave()` itself.
         await self.leave()
 
     def __repr__(self) -> str:
@@ -443,24 +460,30 @@ class ResumingSeat:
 
     # ── Ending ────────────────────────────────────────────────────────────────────────────────────
 
-    async def _stop(self, end: SessionClosed, *, give_back: bool) -> None:
+    async def _stop(self, end: SessionClosed, *, give_back: bool) -> LeaveOutcome:
+        """Ends the seat; with `give_back`, sends `leave` on every live connection. `"confirmed"` only when a
+        live connection received its `closing`; otherwise `"unconfirmed"` (the seat may be held)."""
         if self._end is not None:
-            return
+            return "already_ended"
         self._stopping = True
         supervisor = self._supervisor
         if supervisor is not None and not supervisor.done():
             supervisor.cancel()
             await asyncio.gather(supervisor, return_exceptions=True)
+        answered: list[bool] = []
         for session in (self._candidate, self._session):
             if session is None or session.ended is not None:
                 continue
             if give_back:
                 try:
                     await session.leave()
+                    answered.append(True)
                 except (MineWorldError, *TRANSPORT_FAILURES):
-                    pass
+                    # Not confirmed: reported to the caller below, never swallowed (#709).
+                    answered.append(False)
             await session.close()
         self._finish(end)
+        return "confirmed" if answered and all(answered) else "unconfirmed"
 
     def _settle(self, error: MineWorldError) -> None:
         """Gives every submit pending on the connection that just ended the error the table names."""
