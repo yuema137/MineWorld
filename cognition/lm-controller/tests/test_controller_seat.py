@@ -15,6 +15,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import pytest
+from mineworld_sdk.resuming import LeaveOutcome
 from mineworld_sdk.wire.contract import Observation, PerceivedEvent, PlaceId
 from mineworld_sdk.wire.frames import Invite
 from mineworld_sdk.wire.ids import EntityId, EntityKey, EventId, WorldInstanceId
@@ -1126,3 +1127,25 @@ def test_a_persons_newer_words_abandon_a_consult_their_answer_would_not_serve() 
         return abandoned, kept, pending.preempted
 
     assert run(scenario()) == (None, "bob", 1)
+
+
+def test_a_give_back_keeps_the_secret_only_when_the_world_may_still_hold_the_seat(
+    tmp_path: Path,
+) -> None:
+    # #709 / #715 review R2 (M2): a confirmed leave kills the secret and a seat that had already ended has none to
+    # keep, so both delete it and count nothing; only an unconfirmed one keeps it and is counted.
+    runner = _runner(
+        tmp_path, ScriptedServer(Link()), FakeClock(), ScriptedAnswers(lambda request: REFUSING)
+    )
+    secret = tmp_path / "store" / "alice.resume"
+    secret.parent.mkdir(parents=True, exist_ok=True)
+    cases: tuple[tuple[LeaveOutcome, bool, int], ...] = (
+        ("already_ended", False, 0),
+        ("confirmed", False, 0),
+        ("unconfirmed", True, 1),
+    )
+    for left, kept, counted in cases:
+        secret.write_text("0" * 32, encoding="ascii")
+        runner._give_back(left)  # pyright: ignore[reportPrivateUsage]
+        assert secret.exists() is kept, left
+        assert runner._counters().unconfirmed_leaves == counted, left  # pyright: ignore[reportPrivateUsage]
