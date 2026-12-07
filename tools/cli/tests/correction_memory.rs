@@ -600,20 +600,12 @@ async fn the_bounded_live_gate() {
     let mode = if std::env::var("MINEWORLD_CORRECTION_GATE_DRY").is_ok_and(|dry| dry == "1") {
         Mode::scripted(true)
     } else {
-        let preset = std::env::var("MINEWORLD_CORRECTION_GATE_PRESET").ok();
-        let base_url = std::env::var("MINEWORLD_CORRECTION_GATE_BASE_URL").ok();
-        // A preset names its own endpoint; a base URL beside it would be silently ignored, so refuse the pair.
-        assert!(
-            preset.is_none() || base_url.is_none(),
-            "MINEWORLD_CORRECTION_GATE_PRESET and MINEWORLD_CORRECTION_GATE_BASE_URL are both set: a preset brings \
-             its own endpoint, so unset one of them"
-        );
-        Mode::Live {
-            base_url: base_url.unwrap_or_else(|| "http://127.0.0.1:11434/v1".to_owned()),
-            model: std::env::var("MINEWORLD_CORRECTION_GATE_MODEL")
-                .unwrap_or_else(|_| "qwen3.5:9b-q4_K_M-mwgate".to_owned()),
-            preset,
-        }
+        Mode::live(
+            std::env::var("MINEWORLD_CORRECTION_GATE_PRESET").ok(),
+            std::env::var("MINEWORLD_CORRECTION_GATE_BASE_URL").ok(),
+            std::env::var("MINEWORLD_CORRECTION_GATE_MODEL").ok(),
+        )
+        .unwrap_or_else(|refusal| panic!("{refusal}"))
     };
     let started = Instant::now();
     let run = corrected(&mode).await;
@@ -666,4 +658,40 @@ async fn the_bounded_live_gate() {
         !run.schema_dropped,
         "GATE FAILED: a cognition process dropped the output schema and ran unconstrained"
     );
+}
+
+/// The gate's binding from its environment (run in CI, unlike the gate): the local pin by default, a hosted preset
+/// with its own endpoint, and a preset beside a base URL refused rather than the URL silently ignored.
+#[test]
+fn the_live_gate_binding_refuses_a_preset_beside_a_base_url() {
+    let owned = |text: &str| Some(text.to_owned());
+    let Ok(Mode::Live {
+        base_url,
+        model,
+        preset,
+    }) = Mode::live(None, None, None)
+    else {
+        panic!("the default binding is the local pin");
+    };
+    assert_eq!(
+        (base_url.as_str(), model.as_str(), preset),
+        (
+            "http://127.0.0.1:11434/v1",
+            "qwen3.5:9b-q4_K_M-mwgate",
+            None
+        )
+    );
+    let Ok(Mode::Live { preset, model, .. }) =
+        Mode::live(owned("openai"), None, owned("gpt-5.6-luna"))
+    else {
+        panic!("a preset alone is accepted");
+    };
+    assert_eq!(
+        (preset.as_deref(), model.as_str()),
+        (Some("openai"), "gpt-5.6-luna")
+    );
+    let refused = Mode::live(owned("openai"), owned("http://127.0.0.1:11434/v1"), None)
+        .err()
+        .expect("a preset beside a base URL is refused");
+    assert!(refused.contains("MINEWORLD_CORRECTION_GATE_PRESET") && refused.contains("BASE_URL"));
 }
