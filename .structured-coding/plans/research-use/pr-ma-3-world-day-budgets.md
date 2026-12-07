@@ -488,6 +488,55 @@ PUBLICATION:       push the feature branch (no force-push, never main); open the
 STOP CONDITIONS:   as §10, and any change to ARC-57's wall ceilings' meaning or to a hosted default
 ```
 
+### 10.2 MA-3b execution contract (filled 2026-12-06, implementation session)
+
+```text
+PR:                MA-3b "lockstep run hosting"; branch research-use/pr-ma-3b-lockstep
+PRIMARY DESIGN:    this document (§§4, 5 "PR MA-3b", 6, 7, 8, 9.2); ledger in §12
+BINDING:           CLAUDE.md; docs/ENGINEERING_RULES.md; docs/ENGINEERING_STANDARDS.md; docs/NETWORKING.md;
+                   server/PROTOCOL.md (unchanged; its encodings are reused); memory-architecture.md §8; red team
+                   _reviews/685-20261206.md; ARC-27, ARC-56, ARC-57 (+ notes), ARC-58, ARC-67, ARC-69, ARC-72/73,
+                   ARC-84, ARC-341, QS24-12, INV-1, INV-4, INV-13, MODULE_SPEC.md §5
+BASE:              origin/main f7c075d7e (MA-3a merged as PR #691)
+OWNER / WORKTREE:  one implementation subagent; /Users/yuema137/mineworld-worktrees/impl-ma-3b (sole writer);
+                   evidence under /Users/yuema137/mineworld-worktrees/_evidence/ma-3b/; a per-lane
+                   CARGO_TARGET_DIR, deleted at the end
+REQUIRED READING:  this document in full; the structured-coding execute phase (SKILL.md, agent-workflow.md,
+                   adaptation.md, implementation-working-rules.md, test-ci-gate-rules.md); the binding list above
+ALLOWED PATHS:     tools/cli (src/run.rs, src/decisions.rs, src/main.rs, new src/lockstep/, tests/lockstep_*,
+                   tests/support), cognition/decision (an additive header-clause helper only),
+                   cognition/lm-controller (new controller/lockstep.py and its entry, gateway/budget lockstep
+                   wait-and-retry, config field, tests, README), sdk/python (new mineworld_sdk/wire/lockstep.py
+                   and its test), docs/decisions (one new ARC, index line), docs/reference (regenerated),
+                   docs/MODULE_SPEC.md (the QS24-12 lines, amended by name), scripts/ci_layer.py and
+                   scripts/ci_python_shard.py (registering the new Python-needing Rust test), trial-a check,
+                   this document
+NOT TOUCHED:       kernel, System Packs, server/, contracts/, the WebSocket protocol, hosted pacing and defaults,
+                   SeatRunner's hosted behaviour, the 2D/3D clients
+COMMIT RULES:      semantic commits C-b1..C-b6 (a planned commit may split; mapping recorded); each tracks
+                   implementation, deterministic validation and LLM logic review separately with evidence;
+                   `git commit -F file`; Co-Authored-By trailer; no force-push, no rebase of a pushed branch
+VALIDATION:        affected crates' and members' tests only (R-LOAD-1), heavy jobs through
+                   cast-slots/with-slot.sh; the whole tests directory of every Python member touched; cargo fmt,
+                   clippy -D warnings on the touched crates; ruff, ruff format --check and strict pyright on
+                   touched Python files; every acceptance criterion and named failure case shown by a test that
+                   passes on the head and fails under a planted mutant; zero-count measurements are INCONCLUSIVE;
+                   CI on the exact head is the gate; no live model, no paid API, no milestone label or dispatch
+SPENDING:          $0. Any live model call (luna) needs the operator's explicit go-ahead with a cost estimate;
+                   the optional local-model run of C-b6 is operator-approved only
+ENDPOINT AUTHORITY: implementation + local validation: authorized (coordinator's dispatch, 2026-12-06)
+                   semantic commits: authorized (same); branch push and PR creation: authorized (CLAUDE.md §3.4
+                   operator grant 2026-11-27, delegated agents push their own branches and open PRs); CI repair to
+                   review readiness: authorized (same); merge: never by this session (the primary merges)
+POST-MERGE SYNC:   this session owns §12 (evidence, deviations, remaining issues); the coordinator owns parent
+                   documents (memory-architecture.md, overall.md)
+STOP CONDITIONS:   as §10; and a change to a frozen invariant, a public contract beyond §4.2's additive frames,
+                   an ownership boundary, the kernel or scope; a test that passes only by widening a bound; any
+                   need for a paid model call. Stop and report to the coordinator with evidence
+DEFINITION OF DONE: C-b1..C-b6 implemented, validated and reviewed with evidence in §12; A-3, A-4, A-4b, A-5, A-6,
+                   A-7, A-8 shown; the PR open, ready for review, CI on the exact head tracked; final report sent
+```
+
 
 ## 11. MA-3a ledger (implementation, 2026-12-06)
 
@@ -596,3 +645,13 @@ change together).
 - [x] Validation: `python3 scripts/check_decision_ids.py` — "278 decision ids, all distinct; index current";
   `test_reference.py` passed against the regenerated reference.
 - N/A LLM code review beyond the docs (§5 C-a3).
+
+## 12. MA-3b ledger (implementation, 2026-12-06)
+
+### 12.1 Bounded discoveries and interpretations (resolved within the contract)
+
+(filled as the work proceeds)
+
+### 12.2 Commits
+
+(filled as the work proceeds)
