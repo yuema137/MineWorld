@@ -404,15 +404,49 @@ def slice_probe(flags: list[str], limit: float) -> int:
 
 
 def kill_group(process: subprocess.Popen[bytes]) -> None:
-    """The launcher and everything it started (Godot, a server): one process group, killed together."""
+    """The launcher and everything it started (Godot, a server), killed together, and reaped. On POSIX it is
+    one process group (each launch starts its own session). On Windows there are no groups, and Godot's
+    `_console.exe` (what CI runs) is a wrapper whose child is the real Godot, so `process.kill()` alone left
+    that child running (#750 review R1): the tree is ended with `taskkill /T /F`, the same tool #712's
+    Job Object falls back to, and with `process.kill()` if taskkill cannot run. Never raises (#750 N4): a
+    process that outlives the 60 s wait is reported, and the caller goes on."""
     try:
         if os.name != "nt":
             os.killpg(process.pid, 9)
         else:
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True, timeout=60)
             process.kill()
-    except OSError:
-        pass
-    process.wait(timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        try:
+            process.kill()
+        except OSError:
+            pass
+    try:
+        process.wait(timeout=60)
+    except subprocess.TimeoutExpired:
+        print(f"[godot] WARN process {process.pid} did not exit 60 s after it was killed", flush=True)
+
+
+def pid_alive(pid: int) -> bool:
+    """Whether a process with this id is still running (the self-test's oracle for a killed tree)."""
+    if os.name == "nt":
+        import ctypes
+        kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+        handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            return False
+        code = ctypes.c_ulong()
+        try:
+            return bool(kernel32.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value == 259  # STILL_ACTIVE
+        finally:
+            kernel32.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
 
 
 # ------------------------------------------------------------------------------------------- coverage
@@ -566,6 +600,17 @@ def host_world(world: str, invite: str) -> tuple[subprocess.Popen[bytes] | None,
     return server, joined[0]
 
 
+def godot_processes() -> list[str]:
+    """The running processes whose name contains `godot` (any case), one line each: after the warm-up there
+    must be none, or the first test shares the GPU and the user directory with a leftover (#750 review R1)."""
+    command = ["tasklist", "/FO", "CSV", "/NH"] if os.name == "nt" else ["ps", "-A", "-o", "pid=,comm="]
+    try:
+        listed = subprocess.run(command, capture_output=True, text=True, timeout=30).stdout
+    except (OSError, subprocess.SubprocessError) as error:
+        return [f"(no process listing: {error})"]
+    return [line.strip() for line in listed.splitlines() if "godot" in line.lower()]
+
+
 def warm_3d_client(system: str, skips: dict[str, str]) -> None:
     """One unjudged launch of the connected 3D slice, where a connected 3D test is about to run, with the
     flags the tests pass (SLICE_CI_FLAGS), so it compiles the pipelines their first frame uses (#749)."""
@@ -587,6 +632,12 @@ def warm_3d_client(system: str, skips: dict[str, str]) -> None:
         finally:
             kill_group(server)
     note, warn = warm_note(system, launch)
+    left = godot_processes() if server is not None else []
+    if left:
+        note += f"; WARN Godot still running after it: {' | '.join(left)}"
+        warn = note
+    elif server is not None:
+        print("[godot] warm-up left no Godot process running", flush=True)
     print(f"[godot] {note}", flush=True)
     if warn is not None:
         for line in launch.tail:
@@ -674,29 +725,52 @@ def shader_cache_keys(workflow: str) -> tuple[str, str]:
     return found.get("key", ""), found.get("restore-keys", "")
 
 
+def grandchild_of(launch: Launch) -> int | None:
+    """The id the self-test's stand-in printed for the grandchild it started (`grandchild <pid>`)."""
+    found = [line.split()[1] for line in launch.tail if line.startswith("grandchild ")]
+    return int(found[0]) if found and found[0].isdigit() else None
+
+
+def tree_gone(launch: Launch) -> bool:
+    """Whether a killed launch left nothing running: the child itself (Popen.poll, waitpid) and the grandchild
+    it started, as Godot's `_console.exe` wrapper starts the real Godot (#750 review R1). A survivor is then
+    killed, so a failing case leaves no orphan behind."""
+    child_gone = launch.process is not None and launch.process.poll() is not None
+    if launch.process is not None and not child_gone:
+        kill_group(launch.process)
+    grandchild = grandchild_of(launch)
+    deadline = time.monotonic() + 5  # a killed grandchild is reaped by init (or Windows) a moment later
+    while grandchild is not None and pid_alive(grandchild) and time.monotonic() < deadline:
+        time.sleep(0.1)
+    grandchild_gone = grandchild is not None and not pid_alive(grandchild)
+    if grandchild is not None and not grandchild_gone:
+        try:
+            os.kill(grandchild, 9)
+        except OSError:
+            pass
+    return child_gone and grandchild_gone
+
+
 def warm_up_cases() -> list[tuple[str, bool]]:
-    """#749: the warm-up is never silent when it misses the scene, and the macOS shader cache restores
-    across script changes. Two real child processes stand in for Godot (one second each at most)."""
+    """#749: the warm-up is never silent when it misses the scene, a killed launch leaves no process behind,
+    and the macOS shader cache restores across script changes. Real child processes stand in for Godot; the
+    ones that are killed each start a grandchild first, as Godot's console wrapper does (a few seconds)."""
     child = [sys.executable, "-u", "-c"]
     people = "print('[startup] 32000 ms: Wes Calloway is here')"
-    hung = watch_launch([*child, f"{people}; import time; time.sleep(30)"], 1.0, 1.0)
+    spawn = ("import subprocess, sys, time; g = subprocess.Popen([sys.executable, '-c', 'import time; "
+             "time.sleep(60)'], stdout=subprocess.DEVNULL); print('grandchild', g.pid)")
+    hung = watch_launch([*child, f"{spawn}; {people}; time.sleep(30)"], 2.0, 1.0)
     undrawn = watch_launch([*child, f"{people}; print('[startup] 32100 ms: client scene ready (window not "
                                     "drawing)')"], 5.0, 1.0)
     seen = watch_launch([*child, f"{people}; print('[startup] 32100 ms: {WARM_SCENE}')"], 5.0, 5.0)
-    lingers = watch_launch([*child, f"{people}; print('[startup] 32100 ms: {WARM_SCENE}'); import time; "
+    lingers = watch_launch([*child, f"{spawn}; {people}; print('[startup] 32100 ms: {WARM_SCENE}'); "
                                     "time.sleep(30)"], 5.0, 1.0)
-    # Whether each killed child is really gone (waitpid, through Popen.poll), read before any clean-up; a
-    # survivor (a kill that was never sent) is then killed here so the self-test leaves no orphan behind.
-    gone = {name: launch.process is not None and launch.process.poll() is not None
-            for name, launch in (("hung", hung), ("lingers", lingers))}
-    for launch in (hung, lingers):
-        if launch.process is not None and launch.process.poll() is None:
-            kill_group(launch.process)
+    gone = {"hung": tree_gone(hung), "lingers": tree_gone(lingers)}
     hung_note, hung_warn = warm_note("Darwin", hung)
     key, restore = shader_cache_keys((ROOT / ".github/workflows/nightly.yml").read_text(encoding="utf-8"))
     return [
-        ("a warm-up that never prints the scene line is killed at its limit (the child is gone) and WARNs, in the note too",
-         not hung.reached and hung.ended == "killed at the 1 s limit" and hung.seconds < 15 and gone["hung"]
+        ("a warm-up that never prints the scene line is killed at its limit (child and grandchild gone) and WARNs, in the note too",
+         not hung.reached and hung.ended == "killed at the 2 s limit" and hung.seconds < 15 and gone["hung"]
          and hung_warn is not None and hung_note == hung_warn and hung_warn.startswith("WARN warm-up on Darwin")
          and WARM_SCENE in hung_warn),
         ("a warm-up whose window never drew (scene ready, not visible) WARNs",
@@ -704,14 +778,15 @@ def warm_up_cases() -> list[tuple[str, bool]]:
         ("a warm-up that reaches the scene line and exits is noted without a WARN",
          seen.reached and seen.ended == "exit 0" and warm_note("Darwin", seen)[1] is None
          and "reached" in warm_note("Darwin", seen)[0]),
-        ("a warm-up still running WARM_SETTLE after the scene is killed (the child is gone), noted without a WARN",
+        ("a warm-up still running WARM_SETTLE after the scene is killed (child and grandchild gone), noted without a WARN",
          lingers.reached and lingers.ended == "killed 1 s after the scene, still running" and lingers.seconds < 15
          and gone["lingers"]
          and warm_note("Linux", lingers)[1] is None),
         ("a warm-up that cannot start WARNs", warm_note("Windows", Launch(False, "not started: x", 0.0, []))[1]
          is not None),
-        ("the macOS shader cache's key and restore prefix name no file hash, only the Godot build (#749)",
+        ("the macOS shader cache's key and restore prefix name no file hash, only the image and the Godot build (#749)",
          "hashFiles" not in key + restore and "steps.godot-pin.outputs.version" in restore
+         and "steps.godot-pin.outputs.image" in restore
          and restore.endswith("-") and key.startswith(restore)),
     ]
 
