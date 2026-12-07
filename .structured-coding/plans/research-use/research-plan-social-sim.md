@@ -1,7 +1,8 @@
 # Social-simulation research plan: themes, settings, success criteria
 
-**Status.** `DRAFT`, for red-team review and the operator's agreement. It is a plan only: it authorizes no study
-run and no code. Each theme's studies are pre-registered in their own document (as `experiments-1.md` was),
+**Status.** `APPROVED (operator, 2026-12-07)`: Q-RP-1 … Q-RP-7 answered as recommended (§9). The red team passed r2
+and accepted r3. It authorizes the free, model-less work of §8 phases 0–2a once on `main`. luna spend only under §7
+and §9 (go conditions), and no code: each code change is its own PR. Each theme's studies are pre-registered in their own document (as `experiments-1.md` was),
 written from this plan once it is agreed and **before** the theme's first run.
 **Effort.** `research-use` (`overall.md`, AGREED 2026-12-06). This document is the research layer above RU-1…RU-3
 (tooling, PR #726) and below the operator's direction. It does not change any step of the overall plan.
@@ -31,6 +32,9 @@ in #743) is the baseline diagnostic this plan builds on.
   - **N1.** The MDE and the session count are computed for the sign-flip test itself, which stays primary (§2.1
     item 1): at n = 5 it needs about 1.71 SD_d above Δ for 0.80 power, and n is set by simulation from the pilots.
   - **N2.** Every "d_s ≥ Δ" is a test of d_s − Δ with H0: mean ≤ Δ.
+- r4 (2026-12-07): the operator approved the plan, answering Q-RP-1 … Q-RP-7 as recommended. §9 now records the
+  rulings in place of the open questions. §7 gains the ruled stop rule that n > 5 sessions returns to the operator.
+  The status is APPROVED.
 
 ---
 
@@ -696,9 +700,9 @@ reproduce the model's setting; "level" is the highest level this plan aims for.
 1. **Hard stop at US$19.0 cumulative luna**, leaving US$1 margin under the pre-approval. The lane meter stops a
    session at the line. A theme's confirmatory sessions start only if its full pilot-derived estimate fits under
    the line.
-2. **Session counts come from the pilots** (§2.1 item 1). If a theme's pilot-derived n is above 5, its cost scales
-   with n, and the theme either fits under the line or goes back to the operator. No confirmatory run is started
-   that the budget cannot finish.
+2. **Session counts come from the pilots** (§2.1 item 1). If a theme's pilot-derived n is above 5, it **goes back to the
+   operator before any confirmatory session** (ruling Q-RP-4), even if the larger n would fit under the line. No
+   confirmatory run is started that the budget cannot finish.
 3. **Not within the pre-approval** (operator decisions, Q-RP-4):
    - **T3's confirmatory persuasion sessions** (≈ US$6.4 beyond its pilots);
    - **T6** (≈ US$11.8).
@@ -736,17 +740,27 @@ them, and a run list re-expressed as an RU-2 experiment file is a cross-check.
 
 ---
 
-## 9. Decisions requested from the operator
+## 9. Decisions (operator, 2026-12-07)
 
-| ID | Question | Recommendation |
+The operator answered Q-RP-1 … Q-RP-7 one at a time on 2026-12-07, all as recommended. The rulings were relayed
+by the primary coordinator. They replace the open questions of r1–r3.
+
+| ID | Ruling | Consequence in this plan |
 | --- | --- | --- |
-| Q-RP-1 | Agree the six themes and the success levels 0–4 (§2), with the r2 level-4 conditions: paired exact test, n from the pilots, channel-cut placebo, position bias resolved | **Yes** |
-| Q-RP-2 | Targets (r2): **T2 level 4** (needs G-1 and G-13 resolved). **T1 level 4** (needs G-1, G-13 resolved, G-14 confirmed). **T3: level 4 for persuasion (H3.3) only if the budget of Q-RP-4 (b) is granted, otherwise level 2** (aggregation, H3.1–H3.2) plus the secondary response test. **T6 stretch** (budget, Q-RP-4 (c)). **T4 level 2** after the `commons` pack. **T5 level 3** after G-10…G-12 | **Yes** |
-| Q-RP-3 | Scale 10–12 people per world (§3.0) | **Yes** (coordinator's default) |
-| Q-RP-4 | luna (r2): **(a)** within the US$20 pre-approval: T2, T1, the T3 pilots and the T3 response part (≈ US$18.8), with a hard stop at US$19.0 and n from the pilots; **(b)** an additional ≈ US$7 for T3's confirmatory persuasion sessions; **(c)** an additional ≈ US$12 for T6. (b) and (c) are separate decisions, and either may be declined | **(a) yes**; (b) **yes, after T2's pilots confirm the cost basis**; (c) **defer** until T1 and T2 have reported |
-| Q-RP-5 | `mt-two-quarters` and the jobs-world: world copies in study evidence only, or shipped variants under `worlds/` | **Copies in evidence** until a study shows they are needed by others |
-| Q-RP-6 | Keep `rule` relation-blind as the null baseline (G-2) rather than add relation-reading to it | **Yes** |
-| Q-RP-7 | (new in r2) G-13: per-consult permutation in `lm-controller` as its own PR (route ii) rather than an independence test only (route i) | **Route ii.** The label ordering is a known correlate of acquaintance, so independence is unlikely to hold |
+| Q-RP-1 | **Agreed:** the six themes and success levels 0–4, with the r2/r3 level-4 conditions: paired exact sign-flip test on d_s − Δ, n from the pilots, channel-cut placebo, position bias resolved | §2, §2.1 binding |
+| Q-RP-2 | **Agreed:** targets as in r2/r3. T1 and T2 level 4 (each needs G-1 and G-13 resolved; T1 also G-14). T3 level 4 for persuasion only if its budget is granted (Q-RP-4), otherwise level 2 plus the secondary response test. T6 stretch. T4 level 2 after `commons`. T5 level 3 after G-10…G-12 | §2 targets table |
+| Q-RP-3 | **Agreed:** 10–12 people per world | §3.0 |
+| Q-RP-4 | **Agreed: only the pre-approval set.** That is T2, T1, the T3 pilots and the T3 response part (≈ US$18.8), with a **hard stop at US$19.0** cumulative luna. **Ask the operator before:**<br>- T3's confirmatory persuasion sessions (≈ +US$6.4), once T2's pilots have confirmed the cost basis;<br>- T6 (≈ US$11.8), once T1 and T2 have reported;<br>- **any theme whose pilot-derived n exceeds 5 sessions**. | §7 stop rules, plus a new stop rule: n > 5 returns to the operator even if it would fit the budget |
+| Q-RP-5 | **Agreed:** world variants (`mt-two-quarters`, the jobs-world) stay in the study evidence directory only, not under `worlds/` | §4 settings, G-7 |
+| Q-RP-6 | **Agreed:** `rule` stays relation-blind, as the null baseline | G-2 |
+| Q-RP-7 | **Agreed:** G-13 is resolved by `shuffle_people` in its own `lm-controller` PR, default off | §2.1 item 6, §8 phase 2b |
+
+**Go conditions for luna.** No luna call is made under this plan until all three hold:
+- MA-3b (#751) has merged;
+- the G-13 `shuffle_people` PR has merged;
+- the coordinator gives the go.
+
+Free, model-less work (phases 0–2a of §8) may start once this plan is on `main`.
 
 ---
 
