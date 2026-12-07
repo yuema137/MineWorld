@@ -51,15 +51,16 @@ def remembers(request: CompletionRequest) -> Completion | BackendFailure:
             "to": speaker,
             "words": f'I remember you told me: "…{echo}"',
             "offer": None,
-            "recalls": [cited(line)],
+            "recalls": [cited(line, echo)],
         }
     )
 
 
-def cited(line: str) -> dict[str, str]:
-    """A shown line as the answer cites it (DM-20261128-4 A2'): the words said in it, inside `«…»`, quoted whole,
-    since a quote is matched against the words said, never the time or attribution prefix."""
-    return {"quote": line.split("«", 1)[-1].rsplit("»", 1)[0]}
+def cited(line: str, fact: str) -> dict[str, str]:
+    """A shown line as the answer cites it (`pr-dialogue-b2-fact-recalls.md` §1): the fact the answer states, as the
+    words state it, and the words said in the line, inside `«…»`, quoted whole, since a quote is matched against the
+    words said, never the time or attribution prefix."""
+    return {"fact": fact, "quote": line.split("«", 1)[-1].rsplit("»", 1)[0]}
 
 
 def speaker_of(user: str) -> str | None:

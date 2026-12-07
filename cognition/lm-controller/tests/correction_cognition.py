@@ -9,8 +9,9 @@ The model is `corrects`, a pure function of the request that answers **only from
 
 - a line I am told that is not a question is acknowledged ("Noted."), citing nothing;
 - a question is answered from the lines under WHAT I REMEMBER that the asker said to me: the newest line that states
-  where their bag is, and the newest line that states their locker code, each cited by quoting the words said in that
-  line (DM-20261128-4 A2'). A fact that is not shown is not known: with neither shown it says so and cites nothing.
+  where their bag is, and the newest line that states their locker code, each cited as one recall per fact: the
+  fact as the reply states it, and the words said in that line (`pr-dialogue-b2-fact-recalls.md` §1). A fact that
+  is not shown is not known: with neither shown it says so and cites nothing.
 
 The words it reads are the scenario's (`correction_memory.rs` `Lines`): "my locker code is <CODE>" and "my bag is
 [now] at the <PLACE>". "Newest" is the line's shown `Day N HH:MM` time, then its place in the prompt (the prompt shows
@@ -40,44 +41,44 @@ def corrects(request: CompletionRequest) -> Completion | BackendFailure:
     speaker = speaker_of(user)
     if speaker is None or speaker not in talk_to(user):
         return answer({"act": "nothing", "to": None, "words": "", "offer": None, "recalls": []})
-    if not _heard(user).rstrip().endswith("?"):
-        return _say(speaker, "Noted.", [])
-    place = _newest(user, speaker, PLACE, "place")
-    code = _newest(user, speaker, CODE, "code")
+    if not heard(user).rstrip().endswith("?"):
+        return say(speaker, "Noted.", [])
+    place = newest(user, speaker, PLACE, "place")
+    code = newest(user, speaker, CODE, "code")
     if place is None and code is None:
-        return _say(speaker, "I don't remember you telling me about that.", [])
+        return say(speaker, "I don't remember you telling me about that.", [])
     parts: list[str] = []
-    recalls: list[str] = []
+    recalls: list[tuple[str, str]] = []
     if place is not None:
         parts.append(f"your bag is at the {place[0]}")
-        recalls.append(place[1])
+        recalls.append((parts[-1], place[1]))
     if code is not None:
         parts.append(f"your locker code is {code[0]}")
-        if code[1] not in recalls:
-            recalls.append(code[1])
+        recalls.append((parts[-1], code[1]))
     sentence = " and ".join(parts)
-    return _say(speaker, sentence[0].upper() + sentence[1:] + ".", recalls)
+    return say(speaker, sentence[0].upper() + sentence[1:] + ".", recalls)
 
 
-def _say(to: str, words: str, recalls: list[str]) -> Completion:
+def say(to: str, words: str, recalls: list[tuple[str, str]]) -> Completion:
+    """`recalls` is (fact, line) per fact the words state (B2 §1)."""
     return answer(
         {
             "act": "say",
             "to": to,
             "words": words,
             "offer": None,
-            "recalls": [cited(t) for t in recalls],
+            "recalls": [cited(line, fact) for fact, line in recalls],
         }
     )
 
 
-def _heard(user: str) -> str:
+def heard(user: str) -> str:
     """The words of the line that triggered this consult, as WHAT JUST HAPPENED quotes them."""
     happened = user.split("WHAT JUST HAPPENED", 1)[-1]
     return happened.split(HEARD_OPEN, 1)[-1].split(HEARD_CLOSE, 1)[0]
 
 
-def _newest(
+def newest(
     user: str, speaker: str, pattern: re.Pattern[str], group: str
 ) -> tuple[str, str] | None:
     """(value, line) of the newest shown line said to me by `speaker` that matches `pattern` (`remembered`'s
