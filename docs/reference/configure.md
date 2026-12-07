@@ -765,6 +765,109 @@ A non-empty set of weekdays, written as their names: `[saturday, sunday]`.
 
 **Type:** list of text.
 
+<a id="configure-governance"></a>
+
+## `configure/governance.yaml`
+
+Read when `world.yaml` lists `governance` under `configure:`.
+Read by the `governance` system (package `mineworld-governance`), which a world enables in `systems:`.
+
+The file as written.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `ballots` | list of [RawBallot](#configure-governance-rawballot) | no | — | — | Ballots the author schedules, at most 64. Two on one provision may not overlap in time. |
+| `provisions` | mapping: each key matches `^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$`, each value is [RawProvision](#configure-governance-rawprovision) | yes | — | — | The world's provisions, by id: 1 to 64. |
+
+Any other key is refused with `unknown field`, naming the key.
+
+Example:
+
+```yaml
+ballots:
+  - at: "18:00"
+    change: enact
+    day: 0
+    provision: lateness-fines
+provisions:
+  lateness-fines:
+    electorate:
+      tag: resident
+    in_force: false
+    pass_permille: 501
+    quorum: 3
+    title: Fines for lateness
+    voting_minutes: 720
+```
+
+### Types used above
+
+<a id="configure-governance-change"></a>
+
+#### `Change`
+
+What a ballot asks: to put a provision in force, or to take it out.
+
+**Type:** `enact` or `repeal`.
+
+- `enact`: Put it in force.
+- `repeal`: Take it out of force.
+
+<a id="configure-governance-provisionid"></a>
+
+#### `ProvisionId`
+
+A provision's id: lowercase letters, digits and inner '-', at most 64 bytes.
+
+**Type:** text. **Bounds:** matches `^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$`.
+
+<a id="configure-governance-rawballot"></a>
+
+#### `RawBallot`
+
+One scheduled ballot as written.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `at` | [TimeOfDay](#configure-governance-timeofday) | yes | — | — | The local time it opens at, HH:MM; it must lie after the world's beginning. |
+| `change` | [Change](#configure-governance-change) | yes | — | — | enact or repeal: the change must apply to the provision at that point of the schedule. |
+| `day` | whole number | yes | — | at least 0 | The world day it opens on, 0 … 36 500; day 0 is the day the world begins. |
+| `provision` | [ProvisionId](#configure-governance-provisionid) | yes | — | — | The provision it is on: one `provisions` declares. |
+
+<a id="configure-governance-rawprovision"></a>
+
+#### `RawProvision`
+
+One provision as written.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `electorate` | [RawSelection](#configure-governance-rawselection) | no | — | — | Who may vote: the Persons carrying this tag; every Person when unsaid. |
+| `in_force` | true or false | no | `false` | — | Whether the provision is in force when the world begins; false when unsaid. |
+| `pass_permille` | whole number | yes | — | at least 0 | Yes votes needed, per mille of votes cast, 1 … 1 000: passed when yes × 1 000 ≥ this × cast. |
+| `proposers` | [RawSelection](#configure-governance-rawselection) | no | — | — | Who may propose a ballot on it: the Persons carrying this tag; the electorate when unsaid. |
+| `quorum` | whole number | yes | — | at least 0 | Votes cast a ballot needs to count, 1 … 10 000; abstentions do not count. |
+| `title` | text | no | `null` | — | A title for display, at most 80 bytes; no System reads it. |
+| `voting_minutes` | whole number | yes | — | at least 0 | How long a ballot is open, in minutes, 15 … 43 200. |
+
+<a id="configure-governance-rawselection"></a>
+
+#### `RawSelection`
+
+`{ tag: <tag> }`.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `tag` | text | yes | — | — | The tag every selected Person carries. |
+
+<a id="configure-governance-timeofday"></a>
+
+#### `TimeOfDay`
+
+A time of day on a 24-hour clock, HH:MM, such as "06:30" — quoted in YAML.
+
+**Type:** text. **Bounds:** matches `^([01][0-9]|2[0-3]):[0-5][0-9]$`.
+
 <a id="configure-attributes"></a>
 
 ## `configure/attributes.yaml`
