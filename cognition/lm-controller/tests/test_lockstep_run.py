@@ -33,7 +33,9 @@ from binary import REPOSITORY, TIMEOUT_S, binary, mineworld
 TESTS = Path(__file__).resolve().parent
 MARKET = "worlds/market-town"
 ALICE_LM = "packaging/decisions/market-town-alice-lm.yaml"
-WALL_FIELDS = frozenset({"wall", "started", "elapsed_s", "latency_s", "wall_s", "at_wall"})
+WALL_FIELDS = frozenset({"world_instance"})
+"""What two decision logs of one history may differ in: the world instance, which every save allocates anew (§4.7).
+Measured: a decision record holds no wall-time field, so nothing else is excluded."""
 
 
 @dataclass
@@ -75,7 +77,11 @@ class Lane:
             'base_url = "http://127.0.0.1:9/v1"',
             'model = "replies"',
             'structured_output = "none"',
-            *(["[budgets]", f"calls_per_world_day = {world_day_calls}"] if world_day_calls else []),
+            # A scripted model costs nothing: the wall ceilings, which wait in lockstep, are set out of reach.
+            "[budgets]",
+            "calls_per_wall_hour = 1000000",
+            "tokens_per_wall_day = 1000000000",
+            *([f"calls_per_world_day = {world_day_calls}"] if world_day_calls else []),
         ]
         path = self.root / f"cognition-{mode}.toml"
         path.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -195,18 +201,10 @@ def test_record_then_replay_gives_the_same_history_and_the_save_replays_alone(
     acted = [d for d in recorded.decisions() if d["record"]["outcome"] == "acted"]
     assert acted, "Alice acted on at least one consult"
     said = {event for decision in acted for event in decision.get("said", [])}
-    spoke = (
-        [
-            json.loads(row[-1])
-            for row in sqlite3.connect(recorded.save / "world.sqlite").execute(
-                "SELECT id, bytes FROM facts"
-            )
-            if str(row[0]) in said
-        ]
-        if said
-        else []
-    )
+    facts = history(recorded.save)["facts"]
+    spoke = [json.loads(row[-1]) for row in facts if str(row[0]) in said]
     assert any(fact["event_type"] == "spoke" for fact in spoke), "her words are a spoke fact"
+    assert all(fact["caused_by"].get("action") for fact in spoke), "caused by her request"
 
     # (ii) The save replays with no cognition process at all.
     mineworld("replay", MARKET, "--save", str(recorded.save))
