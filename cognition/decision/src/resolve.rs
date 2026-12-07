@@ -304,6 +304,12 @@ impl ResolvedDecisions {
     /// list is in effect: `; decisions <digest> (<n> <model>, …)`, then one `; <seat>: <assigned> → …
     /// (<why>)` per seat assigned an external model. `None` when no list is in effect.
     pub fn clause(&self, why: &str) -> Option<String> {
+        self.clause_with(|seat| format!("{} ({why})", seat.chain.join(" → ")))
+    }
+
+    /// As [`ResolvedDecisions::clause`], each seat assigned an external model described by `describe`: a host
+    /// that does run the external model says so (`run --cognition`: `; alice: lm (lockstep cognition)`, `ARC-383`).
+    pub fn clause_with(&self, describe: impl Fn(&ResolvedSeat) -> String) -> Option<String> {
         if !self.source.in_effect() {
             return None;
         }
@@ -328,11 +334,7 @@ impl ResolvedDecisions {
             counted.join(", ")
         );
         for seat in self.seats.iter().filter(|seat| seat.assigned.is_some()) {
-            clause.push_str(&format!(
-                "; {}: {} ({why})",
-                seat.seat,
-                seat.chain.join(" → ")
-            ));
+            clause.push_str(&format!("; {}: {}", seat.seat, describe(seat)));
         }
         Some(clause)
     }

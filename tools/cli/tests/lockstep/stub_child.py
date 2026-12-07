@@ -1,0 +1,148 @@
+"""A scripted cognition child for `tools/cli/tests/lockstep_run.rs`: the lockstep frames, and no model.
+
+Standard library only, run with `-I` by the workspace's interpreter. It plays the child's side of
+`tools/cli/src/lockstep/frames.rs` deterministically from what it is sent, so that the run's history is a function of
+the pack, the seed and this script, whatever the wall time:
+
+    --mode quiet        every step is done at once, nothing submitted
+    --mode talk         every --every-th step, `talk` to the first person the observation offers it to (if any)
+    --mode twice        as talk, and a second `talk` in the same step (two submits at one instant)
+    --mode five         five submits in one step (the run refuses the fifth)
+    --mode impostor     as talk, but the request names the other person as its actor
+    --mode die-at N     exits 3 on reading the N-th step, answering nothing
+    --mode hang-hello   never answers hello
+    --mode garbage      answers hello with a line that is not a frame
+    --mode fatal-at N   reports `fatal` on the N-th step and exits 1
+    --mode handback     every --every-th step is handed back
+    --latency S         wall seconds slept before each step that submits is done (a model's latency)
+    --stall S           wall seconds slept before reading every --stall-every-th step (a slow child)
+    --cursor ID         the cursor `ready` reports for every seat (default: none)
+    --log FILE          every frame received, one per line (the facts the child was shown)
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--mode", default="quiet")
+    parser.add_argument("--at", type=int, default=0)
+    parser.add_argument("--every", type=int, default=100)
+    parser.add_argument("--latency", type=float, default=0.0)
+    parser.add_argument("--stall", type=float, default=0.0)
+    parser.add_argument("--stall-every", type=int, default=500)
+    parser.add_argument("--cursor", default=None)
+    parser.add_argument("--log", default=None)
+    arguments, rest = parser.parse_known_args()
+    mode = arguments.mode
+    nth = int(rest[0]) if rest else arguments.at
+    out = sys.stdout
+    log = open(arguments.log, "a", encoding="utf-8") if arguments.log else None  # noqa: SIM115
+
+    def send(frame: dict[str, object]) -> None:
+        out.write(json.dumps(frame, separators=(",", ":")) + "\n")
+        out.flush()
+
+    def read() -> dict[str, object] | None:
+        line = sys.stdin.readline()
+        if not line:
+            return None
+        if log is not None:
+            log.write(line)
+            log.flush()
+        return json.loads(line)
+
+    hello = read()
+    if hello is None or hello.get("t") != "hello":
+        return 4
+    if mode == "hang-hello":
+        time.sleep(3_600)
+        return 5
+    if mode == "garbage":
+        out.write("I am thinking about it...\n")
+        out.flush()
+        sys.stdin.readline()
+        return 0
+    seats = [seat["seat"] for seat in hello["seats"]]  # type: ignore[index]
+    send(
+        {
+            "t": "ready",
+            "version": hello["version"],
+            "cursors": dict.fromkeys(seats, arguments.cursor),
+        }
+    )
+    steps = 0
+    while True:
+        if arguments.stall and steps % arguments.stall_every == 1:
+            time.sleep(arguments.stall)
+        frame = read()
+        if frame is None:
+            return 6
+        if frame["t"] == "bye":
+            return 0
+        steps += 1
+        seat = frame["seat"]
+        if mode == "die-at" and steps == nth:
+            return 3
+        if mode == "fatal-at" and steps == nth:
+            send(
+                {
+                    "t": "fatal",
+                    "seat": seat,
+                    "reason": "the stub's model is unavailable",
+                }
+            )
+            return 1
+        submits = 0
+        if steps % arguments.every == 0 and mode in (
+            "talk",
+            "twice",
+            "five",
+            "impostor",
+        ):
+            observation = frame["observation"]
+            targets = sorted(
+                offer["target"]
+                for offer in observation["affordances"]  # type: ignore[index]
+                if offer["action_type"] == "talk"
+                and offer["available"]
+                and offer["target"]
+            )
+            times = {"talk": 1, "twice": 2, "five": 5, "impostor": 1}[mode]
+            for n in range(times if targets else 0):
+                words = f"stub line {steps}.{n}"
+                send(
+                    {
+                        "t": "submit",
+                        "seat": seat,
+                        "request": {
+                            "actor": targets[0]
+                            if mode == "impostor"
+                            else observation["observer"],  # type: ignore[index]
+                            "action_type": "talk",
+                            "target": targets[0],
+                            "payload": {
+                                "action_type": "talk",
+                                "payload": {"utterance": words},
+                            },
+                            "actor_location": None,
+                        },
+                    }
+                )
+                answer = read()
+                if answer is None or answer.get("t") != "answer":
+                    return 7
+                submits += 1
+        if submits and arguments.latency:
+            time.sleep(arguments.latency)
+        handback = mode == "handback" and (steps - 1) % arguments.every == 0
+        send({"t": "done", "seat": seat, "handback": handback})
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

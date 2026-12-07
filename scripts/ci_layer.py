@@ -465,6 +465,10 @@ PYTHON_AREA_COMMANDS: list[tuple[str, list[str]]] = [
     # post the same kind of notice, in two worlds; ignored in `core` for the same reason as Milestone D.
     ("cognition/lm-controller", ["cargo", "test", "-p", "mineworld-cli", "--test", "price_reporter_lm", "--",
                                  "--ignored"]),
+    # MA-3b (ARC-383): `run --cognition` with a scripted stub child, run by the workspace's interpreter; ignored in
+    # `core` for the same reason. Its refusals start no child and run in `core`.
+    ("cognition/lm-controller", ["cargo", "test", "-p", "mineworld-cli", "--test", "lockstep_run", "--",
+                                 "--ignored"]),
 ]
 # The areas none of whose commands needs the `mineworld` binary.
 PYTHON_NO_BINARY = {PIPELINE, ASSET_GENERATION}

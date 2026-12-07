@@ -205,6 +205,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-378](ARC-378.md) | One shared skeleton, two product stacks: game → skeleton ← simulation |
 | [ARC-379](ARC-379.md) | Social concepts at specification level: actors, inner state, Relation dimensions, Commitments, Institutions, interaction shapes, update functions |
 | [ARC-382](ARC-382.md) | Unmet needs have consequences: a `needs` overrun and a `health` pack whose grade facts fall at predicted instants |
+| [ARC-383](ARC-383.md) | Headless lockstep hosting of out-of-process controllers: `run --cognition` waits for its model seats |
 
 ## DEP — Dependencies, and building our own instead
 

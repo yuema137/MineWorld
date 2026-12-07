@@ -18,6 +18,11 @@
 //! timing (step-08 §2.3). This loop is synchronous, on one thread, and calls only what the server
 //! calls — so everything it prints before the `wall` line, and everything it saves, is a function of
 //! the pack, the seed, the age and the code (step-08 I-2).
+//!
+//! With `--cognition -- CMD` (`ARC-383`), each seat assigned an out-of-process model is stepped at every stride
+//! instant through the cognition process instead (`crate::lockstep`, the host side in `run/host.rs`): the loop
+//! waits for its `done`, so the history is also a function of the model's answers, never of their latency. A
+//! handed-back instant runs the seat's fallback model here, at the same instant.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -40,7 +45,11 @@ use mineworld_server::WorldInstanceId;
 use mineworld_worldpack::{PackRoots, WorldPack};
 
 use crate::decisions::{self, DecisionArgs};
+use crate::lockstep::{self, hearing::Hearing};
 use crate::{described, saved_genesis};
+
+mod host;
+use host::RunHost;
 
 /// How often each seat is consulted: every fifteen simulated minutes. Ten in S7 (step-08 HD-2); raised
 /// when the twelve-person town made one 300-day debug run take 77 s, under the rule that the pace
@@ -81,6 +90,9 @@ pub struct RunRequest {
     pub stride: SimDuration,
     /// `--decisions` and `--seat-model` (`ARC-84`). Never saved: a resume reads the list it is given.
     pub decisions: DecisionArgs,
+    /// `--cognition -- CMD ARGS…`: the process that drives the external seats in lockstep (`ARC-383`). `None`:
+    /// QS24-12 stands, and each external seat runs the end of its fallback chain.
+    pub cognition: Option<Vec<String>>,
 }
 
 /// Runs the world and prints what happened.
@@ -126,6 +138,12 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
     let models: Vec<Option<Arc<dyn SeatModel>>> = (0..seats.len())
         .map(|k| resolved.drives(k).map(|drives| Arc::clone(drives.model())))
         .collect();
+    let external = lockstep::externals(
+        &pack,
+        &resolved,
+        request.cognition.is_some(),
+        request.save.is_some(),
+    )?;
 
     let mut begun = Begun::new(&pack, request.save.as_deref())?;
     let genesis = begun.genesis;
@@ -141,9 +159,12 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
         days,
         pace,
         begun.how,
-        resolved
-            .clause(decisions::RUN_HOSTS_NONE)
-            .unwrap_or_default(),
+        if external.is_empty() {
+            resolved.clause(decisions::RUN_HOSTS_NONE)
+        } else {
+            resolved.clause_with(|seat| format!("{} ({})", seat.chain[0], lockstep::HOSTED))
+        }
+        .unwrap_or_default(),
     );
 
     let observers: Vec<EntityId> = seats
@@ -163,6 +184,22 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
         .collect();
     let seed = Seed::new(request.seed);
     let mut tally = Tally::new(&begun.began);
+    let mut hosting = match (&request.cognition, &request.save) {
+        (Some(command), Some(save)) if !external.is_empty() => {
+            let (hosting, hearing) = lockstep::open(
+                command,
+                save,
+                begun.newest_fact()?,
+                external
+                    .iter()
+                    .map(|&k| (k, seats[k].clone(), observers[k])),
+                stride,
+            )?;
+            begun.hearing = Some(hearing);
+            Some(hosting)
+        }
+        _ => None,
+    };
     let seat_count = i64::try_from(seats.len()).unwrap_or(i64::MAX);
 
     let mut next_day = ((begun.start - genesis) / DAY + 1).max(1);
@@ -181,21 +218,40 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
             if at >= end {
                 break 'rounds;
             }
-            // A seat whose fallback chain ends at `none` is never consulted.
-            let Some(model) = &models[k] else {
+            let hosted = hosting.as_ref().is_some_and(|_| external.contains(&k));
+            // A seat whose fallback chain ends at `none` is never consulted, unless the cognition process hosts it.
+            if models[k].is_none() && !hosted {
                 continue;
-            };
+            }
             // Between lattice instants only a walker is consulted. A Walking is created only by a
             // request, so a seat not walking now is not walking at `at`, and its clock need not move.
-            if at < begun.start || (!lattice && !walking(&begun.driven, persons[k])) {
+            // An external seat in lockstep is stepped at every stride instant (Q-MA3b-1).
+            if at < begun.start || (!lattice && !hosted && !walking(&begun.driven, persons[k])) {
                 continue;
             }
             while next_day <= days && genesis + next_day * DAY <= at {
                 tally.day(next_day, begun.driven.revision());
                 next_day += 1;
             }
-            let fired = begun.driven.advance_to(WorldTime::from_seconds(at))?;
+            let fired = begun.advance_to(WorldTime::from_seconds(at))?;
             tally.facts(&fired);
+            if let (true, Some(hosting)) = (hosted, &mut hosting) {
+                let bucket = (at - genesis) / (BUCKET_DAYS * DAY);
+                let mut host = RunHost {
+                    begun: &mut begun,
+                    tally: &mut tally,
+                    seat,
+                    bucket,
+                };
+                let handed_back = hosting.step(&mut host, (k, seat, *observer), at)?;
+                // A handback runs the fallback at this same instant, exactly as for a rule seat (§4.3).
+                if !handed_back || !(lattice || walking(&begun.driven, persons[k])) {
+                    continue;
+                }
+            }
+            let Some(model) = &models[k] else {
+                continue;
+            };
             // A reaction during the advance may have ended the walk.
             if !lattice && !walking(&begun.driven, persons[k]) {
                 continue;
@@ -211,11 +267,14 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
             consult.run(&**model, seed, pace, &mut begun, &mut tally)?;
         }
     }
-    let fired = begun.driven.advance_to(WorldTime::from_seconds(end))?;
+    let fired = begun.advance_to(WorldTime::from_seconds(end))?;
     tally.facts(&fired);
     while next_day <= days {
         tally.day(next_day, begun.driven.revision());
         next_day += 1;
+    }
+    if let Some(hosting) = hosting {
+        hosting.finish()?;
     }
 
     // A saved world's history includes what earlier invocations recorded, so it is read back whole.
@@ -279,7 +338,7 @@ impl Consult<'_> {
         let action = decided.payload().action_type().as_str().to_owned();
         let intent = ActionIntent::allocate(decided, ActionId::from_raw(begun.next_action), at);
         begun.next_action += 1;
-        match begun.driven.dispatch(&intent, at)? {
+        match begun.dispatch(&intent, at)? {
             Some(dispatched) => tally.answered(self.seat, self.bucket, &action, &dispatched),
             None => tally.faults += 1,
         }
@@ -311,6 +370,44 @@ struct Begun {
     /// The genesis facts, when this invocation began the world.
     began: Vec<EventEnvelope>,
     how: String,
+    /// What each external seat perceived, when the cognition process hosts them (`run --cognition`).
+    pub(crate) hearing: Option<Hearing>,
+}
+
+impl Begun {
+    /// Advances the world, and lets the external seats hear what fired.
+    fn advance_to(&mut self, at: WorldTime) -> Result<Vec<EventEnvelope>, String> {
+        let fired = self.driven.advance_to(at)?;
+        if let Some(hearing) = &mut self.hearing {
+            hearing.record(&fired);
+        }
+        Ok(fired)
+    }
+
+    /// Dispatches, and lets the external seats hear what the request caused.
+    fn dispatch(
+        &mut self,
+        intent: &ActionIntent,
+        at: WorldTime,
+    ) -> Result<Option<Dispatched>, String> {
+        let dispatched = self.driven.dispatch(intent, at)?;
+        if let (Some(hearing), Some(dispatched)) = (&mut self.hearing, &dispatched) {
+            hearing.record(dispatched.events());
+        }
+        Ok(dispatched)
+    }
+
+    /// The saved world's newest fact: where the save's history ends, for `hello.since`.
+    pub(crate) fn newest_fact(&self) -> Result<Option<mineworld_contracts::EventId>, String> {
+        match &self.driven {
+            Driven::Memory(_) => Ok(None),
+            Driven::Saved(world) => Ok(world
+                .recent_facts(1)
+                .map_err(stopped)?
+                .last()
+                .map(EventEnvelope::id)),
+        }
+    }
 }
 
 impl Begun {
@@ -329,6 +426,7 @@ impl Begun {
                 next_action: 1,
                 began,
                 how: "in memory".to_owned(),
+                hearing: None,
             });
         };
         let file = SqliteBackend::file(save).display().to_string();
@@ -357,6 +455,7 @@ impl Begun {
                 next_action: 1,
                 began,
                 how: format!("created {file}"),
+                hearing: None,
             });
         }
 
@@ -389,6 +488,7 @@ impl Begun {
                 resumed.snapshot.raw(),
                 resumed.replayed,
             ),
+            hearing: None,
         })
     }
 }

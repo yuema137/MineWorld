@@ -1,0 +1,529 @@
+//! `mineworld run --cognition -- CMD` — the run's external seats hosted in lockstep (MA-3b C-b2, C-b3; `ARC-383`).
+//!
+//! ```text
+//! refusals     --cognition without --save, or with no external seat, before the world loads; a command
+//!              that does not start
+//! supervision  a clean exit; a child that dies mid-step, hangs at hello, writes garbage, submits five times
+//!              or reports fatal: the run stops naming it, and the save resumes without the child
+//! loop         two saved runs with one scripted child are identical; the same child slowed (a model's latency,
+//!              a stall before reading a step) leaves an identical history (A-3); two submits at one instant
+//!              both dispatch (A-4b); a handback runs the fallback at the same instant; the child is shown
+//!              exactly the facts `mineworld perceived` exports for its seat (§4.3)
+//! ```
+//!
+//! The child is `tests/lockstep/stub_child.py`, standard library only, run with `-I` by the workspace's
+//! interpreter: no model and no cognition package. The tests that start it need that interpreter, which the `core`
+//! job does not install, so they are ignored with a reason and run by the `python` layer
+//! (`scripts/ci_layer.py`), as Milestone D's are. The refusals start no child and run everywhere. The real
+//! cognition process in lockstep is `cognition/lm-controller/tests/test_lockstep_run.py` (C-b5).
+
+mod headless;
+mod support;
+
+use std::path::{Path, PathBuf};
+use std::process::Output;
+
+use headless::{Tables, fresh, mineworld, stderr, stdout};
+use serde_json::Value;
+
+const MARKET: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../worlds/market-town");
+const CAFE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../worlds/social-cafe");
+/// Alice on `lm`, falling back to `rule` (the bundle's decision list).
+const ALICE_LM: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../packaging/decisions/market-town-alice-lm.yaml"
+);
+const NEEDS_PYTHON: &str =
+    "needs the Python workspace (uv sync --locked): run by the python layer, scripts/ci_layer.py";
+
+fn stub() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/lockstep/stub_child.py")
+}
+
+/// `run` Market Town with Alice on `lm`, saved in `save`, hosted by the stub child with `child` arguments.
+fn hosted(save: &Path, days: &str, child: &[&str]) -> Output {
+    let python = support::cognition::interpreter();
+    let save = save.to_str().expect("UTF-8");
+    let mut arguments = vec![
+        "run",
+        MARKET,
+        "--headless",
+        "--seed",
+        "7",
+        "--days",
+        days,
+        "--save",
+        save,
+        "--decisions",
+        ALICE_LM,
+        "--cognition",
+        "--",
+        python.to_str().expect("UTF-8"),
+        "-I",
+    ];
+    let script = stub();
+    arguments.push(script.to_str().expect("UTF-8"));
+    arguments.extend(child);
+    mineworld(&arguments)
+}
+
+fn succeeded(output: &Output) -> String {
+    assert!(
+        output.status.success(),
+        "run failed: {}\n{}",
+        stderr(output),
+        stdout(output)
+    );
+    stdout(output)
+}
+
+fn failed(output: &Output) -> String {
+    assert!(
+        !output.status.success(),
+        "run succeeded: {}",
+        stdout(output)
+    );
+    stderr(output)
+}
+
+/// The save resumes, and runs on, with no cognition process: its fallback drives Alice (QS24-12 stands).
+fn resumes_without_the_child(save: &Path) {
+    let output = mineworld(&[
+        "run",
+        MARKET,
+        "--headless",
+        "--seed",
+        "7",
+        "--days",
+        "1",
+        "--save",
+        save.to_str().expect("UTF-8"),
+        "--decisions",
+        ALICE_LM,
+    ]);
+    let printed = succeeded(&output);
+    assert!(printed.contains("resumed"), "{printed}");
+    assert!(
+        printed.contains("alice: lm → rule (run hosts no out-of-process model)"),
+        "{printed}"
+    );
+}
+
+fn history_line(printed: &str) -> &str {
+    printed
+        .lines()
+        .find(|line| line.starts_with("history "))
+        .expect("a history line")
+}
+
+#[test]
+fn cognition_without_a_save_is_refused_before_the_world_loads() {
+    let output = mineworld(&[
+        "run",
+        MARKET,
+        "--headless",
+        "--seed",
+        "7",
+        "--days",
+        "1",
+        "--decisions",
+        ALICE_LM,
+        "--cognition",
+        "--",
+        "no-such-program",
+    ]);
+    let said = failed(&output);
+    assert!(said.contains("--cognition requires --save"), "{said}");
+    assert!(
+        stdout(&output).is_empty(),
+        "no header: the world never loaded"
+    );
+}
+
+#[test]
+fn cognition_with_no_external_seat_is_refused_before_the_world_loads() {
+    let save = fresh("lockstep-no-lm");
+    let output = mineworld(&[
+        "run",
+        CAFE,
+        "--headless",
+        "--seed",
+        "7",
+        "--days",
+        "1",
+        "--save",
+        save.to_str().expect("UTF-8"),
+        "--cognition",
+        "--",
+        "no-such-program",
+    ]);
+    let said = failed(&output);
+    assert!(
+        said.contains("is assigned an out-of-process model"),
+        "{said}"
+    );
+    assert!(!save.exists(), "nothing was created");
+}
+
+#[test]
+fn a_command_that_does_not_start_is_named_and_the_save_resumes() {
+    let save = fresh("lockstep-no-program");
+    let output = mineworld(&[
+        "run",
+        MARKET,
+        "--headless",
+        "--seed",
+        "7",
+        "--days",
+        "1",
+        "--save",
+        save.to_str().expect("UTF-8"),
+        "--decisions",
+        ALICE_LM,
+        "--cognition",
+        "--",
+        "mineworld-no-such-cognition-program",
+    ]);
+    let said = failed(&output);
+    assert!(
+        said.contains("the cognition process `mineworld-no-such-cognition-program` did not start"),
+        "{said}"
+    );
+    resumes_without_the_child(&save);
+}
+
+#[test]
+#[ignore = "needs the Python workspace (uv sync --locked): run by the python layer, scripts/ci_layer.py"]
+fn a_clean_lockstep_run_says_so_and_two_runs_are_identical() {
+    let _ = NEEDS_PYTHON;
+    let (first, second) = (fresh("lockstep-twice-a"), fresh("lockstep-twice-b"));
+    let child = ["--mode", "talk", "--every", "13"];
+    let one = succeeded(&hosted(&first, "2", &child));
+    let two = succeeded(&hosted(&second, "2", &child));
+    assert!(
+        one.contains("; alice: lm (lockstep cognition)"),
+        "the header names the hosting: {one}"
+    );
+    assert!(!one.contains("run hosts no out-of-process model"), "{one}");
+    let steps = one
+        .lines()
+        .find(|line| line.starts_with("lockstep "))
+        .expect("a lockstep line");
+    // Two days of a 30 s stride: Alice is stepped at every stride instant.
+    assert!(steps.starts_with("lockstep   5760 steps"), "{steps}");
+    assert!(
+        submits(&one) > 0,
+        "the child's talk was dispatched: {steps}"
+    );
+    assert_eq!(history_line(&one), history_line(&two));
+    Tables::read(&first).assert_same_history(&Tables::read(&second), "two lockstep runs");
+}
+
+#[test]
+#[ignore = "needs the Python workspace (uv sync --locked): run by the python layer, scripts/ci_layer.py"]
+fn a_slow_child_leaves_the_same_history_as_a_fast_one() {
+    let (fast, slow) = (fresh("lockstep-fast"), fresh("lockstep-slow"));
+    let fast_out = succeeded(&hosted(&fast, "1", &["--mode", "talk", "--every", "61"]));
+    let slow_out = succeeded(&hosted(
+        &slow,
+        "1",
+        &[
+            "--mode",
+            "talk",
+            "--every",
+            "61",
+            "--latency",
+            "1",
+            "--stall",
+            "2",
+        ],
+    ));
+    assert!(submits(&fast_out) > 0, "{fast_out}");
+    assert_eq!(history_line(&fast_out), history_line(&slow_out));
+    Tables::read(&fast)
+        .assert_same_history(&Tables::read(&slow), "latency 0 s vs 1 s, stall 0 s vs 2 s");
+}
+
+#[test]
+#[ignore = "needs the Python workspace (uv sync --locked): run by the python layer, scripts/ci_layer.py"]
+fn two_submits_at_one_instant_both_dispatch() {
+    let save = fresh("lockstep-twice-one-instant");
+    let printed = succeeded(&hosted(&save, "1", &["--mode", "twice", "--every", "7"]));
+    assert!(printed.contains("faults     0"), "{printed}");
+    // Both of a step's lines are facts at the step's instant, in submit order.
+    let spoken: Vec<(i64, String)> = Tables::read(&save)
+        .facts
+        .iter()
+        .map(|(_, bytes)| serde_json::from_slice::<Value>(bytes).expect("a JSON fact"))
+        .filter(|fact| fact["event_type"] == "spoke")
+        .filter_map(|fact| {
+            let words = payload(&fact)["utterance"].as_str()?.to_owned();
+            words
+                .starts_with("stub line")
+                .then(|| (fact["at"].as_i64().expect("an instant"), words))
+        })
+        .collect();
+    let pairs: Vec<_> = spoken
+        .chunks(2)
+        .filter(|pair| pair.len() == 2 && pair[0].0 == pair[1].0)
+        .collect();
+    assert!(!pairs.is_empty(), "two lines at one instant: {spoken:?}");
+    for pair in pairs {
+        assert!(
+            pair[0].1.ends_with(".0") && pair[1].1.ends_with(".1"),
+            "{pair:?}"
+        );
+    }
+}
+
+#[test]
+#[ignore = "needs the Python workspace (uv sync --locked): run by the python layer, scripts/ci_layer.py"]
+fn a_handback_runs_the_fallback_at_the_same_instant() {
+    let handed = fresh("lockstep-handback");
+    let log = fresh("lockstep-handback-log");
+    std::fs::create_dir_all(&log).expect("a log directory");
+    let frames = log.join("frames.jsonl");
+    let printed = succeeded(&hosted(
+        &handed,
+        "1",
+        &[
+            "--mode",
+            "handback",
+            "--every",
+            "30",
+            "--log",
+            frames.to_str().expect("UTF-8"),
+        ],
+    ));
+    let line = printed
+        .lines()
+        .find(|line| line.starts_with("lockstep "))
+        .expect("a lockstep line");
+    // Steps 1, 31, 61, … are handed back: one per 900 s pace, on the lattice where the rule decides.
+    assert!(line.ends_with("96 handbacks (this invocation)"), "{line}");
+    let steps: Vec<Value> = std::fs::read_to_string(&frames)
+        .expect("the child's log")
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).expect("a frame"))
+        .filter(|frame| frame["t"] == "step")
+        .collect();
+    let alice = steps[0]["observation"]["observer"].clone();
+    let handed_back: std::collections::BTreeSet<i64> = steps
+        .iter()
+        .step_by(30)
+        .map(|step| step["at"].as_i64().expect("an instant"))
+        .collect();
+    // The stub submits nothing, so every request of Alice's is her fallback's, made at a handed-back instant.
+    let requests: Vec<i64> = Tables::read(&handed)
+        .journal
+        .iter()
+        .map(|(_, bytes)| serde_json::from_slice::<Value>(bytes).expect("a JSON journal entry"))
+        .filter(|entry| entry["input"]["dispatch"]["intent"]["actor"] == alice)
+        .map(|entry| {
+            entry["input"]["dispatch"]["at"]
+                .as_i64()
+                .expect("the request's instant")
+        })
+        .collect();
+    assert!(!requests.is_empty(), "the fallback acted for Alice");
+    for at in &requests {
+        assert!(
+            handed_back.contains(at),
+            "Alice's request at {at} is not at a handed-back step"
+        );
+    }
+}
+
+#[test]
+#[ignore = "needs the Python workspace (uv sync --locked): run by the python layer, scripts/ci_layer.py"]
+fn the_child_is_shown_exactly_what_its_seat_perceived() {
+    let save = fresh("lockstep-perceived");
+    let log = fresh("lockstep-perceived-log");
+    std::fs::create_dir_all(&log).expect("a log directory");
+    let frames = log.join("frames.jsonl");
+    succeeded(&hosted(
+        &save,
+        "1",
+        &[
+            "--mode",
+            "talk",
+            "--every",
+            "200",
+            "--log",
+            frames.to_str().expect("UTF-8"),
+        ],
+    ));
+    let shown: Vec<Value> = std::fs::read_to_string(&frames)
+        .expect("the child's log")
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).expect("a frame"))
+        .filter(|frame| frame["t"] == "step" || frame["t"] == "answer")
+        .flat_map(|frame| frame["perceived"].as_array().cloned().unwrap_or_default())
+        .collect();
+    let exported = support::cognition::perceived(MARKET, save.to_str().expect("UTF-8"), "alice");
+    // Every fact the seat perceived up to its last step, in log order, and nothing else.
+    assert!(!shown.is_empty());
+    assert_eq!(shown.as_slice(), &exported[..shown.len()]);
+    let last = support::cognition::id_of(&shown.last().expect("a fact")["id"]);
+    assert!(
+        exported[shown.len()..]
+            .iter()
+            .all(|fact| support::cognition::id_of(&fact["id"]) > last),
+        "only facts after the last step were not yet shown"
+    );
+}
+
+/// C-b2: each way a child can break the exchange stops the run with a named error, and the save resumes.
+#[test]
+#[ignore = "needs the Python workspace (uv sync --locked): run by the python layer, scripts/ci_layer.py"]
+fn a_broken_child_stops_the_run_by_name_and_the_save_resumes() {
+    let cases: [(&str, &[&str], &str); 5] = [
+        (
+            "dies",
+            &["--mode", "die-at", "--at", "40"],
+            "ended while `submit` or `done` for seat alice was awaited: exit status: 3",
+        ),
+        (
+            "garbage",
+            &["--mode", "garbage"],
+            "broke the lockstep exchange: not a lockstep frame",
+        ),
+        (
+            "five",
+            &["--mode", "five", "--every", "200"],
+            "seat alice submitted more than 4 requests in one step",
+        ),
+        (
+            "fatal",
+            &["--mode", "fatal-at", "--at", "40"],
+            "the cognition process stopped the run (seat alice): the stub's model is unavailable",
+        ),
+        (
+            "hangs",
+            &["--mode", "hang-hello"],
+            "did not answer `hello` within 3 s",
+        ),
+    ];
+    for (name, child, named) in cases {
+        let save = fresh(&format!("lockstep-broken-{name}"));
+        let python = support::cognition::interpreter();
+        let script = stub();
+        let mut arguments = vec![
+            "run",
+            MARKET,
+            "--headless",
+            "--seed",
+            "7",
+            "--days",
+            "1",
+            "--save",
+            save.to_str().expect("UTF-8"),
+            "--decisions",
+            ALICE_LM,
+            "--cognition",
+            "--",
+            python.to_str().expect("UTF-8"),
+            "-I",
+            script.to_str().expect("UTF-8"),
+        ];
+        arguments.extend(child);
+        let output = std::process::Command::new(headless::BINARY)
+            .args(&arguments)
+            .env("MINEWORLD_COGNITION_HELLO_S", "3")
+            .output()
+            .expect("the binary runs");
+        let said = failed(&output);
+        assert!(said.contains(named), "{name}: {said}");
+        resumes_without_the_child(&save);
+    }
+}
+
+/// The submits of the `lockstep` line: the child's requests dispatched in this invocation.
+fn submits(printed: &str) -> u64 {
+    let line = printed
+        .lines()
+        .find(|line| line.starts_with("lockstep "))
+        .expect("a lockstep line");
+    line.split(", ")
+        .nth(1)
+        .and_then(|part| part.split(' ').next())
+        .and_then(|count| count.parse().ok())
+        .expect("a submit count")
+}
+
+/// A stored fact's own payload: the bytes of its JSON, as the save keeps them.
+fn payload(fact: &Value) -> Value {
+    let bytes: Vec<u8> =
+        serde_json::from_value(fact["payload"]["payload"].clone()).expect("payload bytes");
+    serde_json::from_slice(&bytes).expect("a JSON payload")
+}
+
+/// The authority rule holds on this path too: a request naming another person as its actor is refused
+/// `actor_not_observer`, and nothing is dispatched for it (`NETWORKING.md` §2, `INV-1`).
+#[test]
+#[ignore = "needs the Python workspace (uv sync --locked): run by the python layer, scripts/ci_layer.py"]
+fn a_request_as_somebody_else_is_refused_and_not_dispatched() {
+    let save = fresh("lockstep-impostor");
+    let log = fresh("lockstep-impostor-log");
+    std::fs::create_dir_all(&log).expect("a log directory");
+    let frames = log.join("frames.jsonl");
+    let printed = succeeded(&hosted(
+        &save,
+        "1",
+        &[
+            "--mode",
+            "impostor",
+            "--every",
+            "13",
+            "--log",
+            frames.to_str().expect("UTF-8"),
+        ],
+    ));
+    assert!(submits(&printed) > 0, "{printed}");
+    let answers: Vec<Value> = std::fs::read_to_string(&frames)
+        .expect("the child's log")
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).expect("a frame"))
+        .filter(|frame| frame["t"] == "answer")
+        .collect();
+    assert!(!answers.is_empty());
+    assert!(
+        answers
+            .iter()
+            .all(|answer| answer["result"]["code"] == "actor_not_observer"),
+        "{answers:?}"
+    );
+    let impostors = Tables::read(&save)
+        .journal
+        .iter()
+        .map(|(_, bytes)| serde_json::from_slice::<Value>(bytes).expect("a JSON journal entry"))
+        .filter_map(|entry| {
+            let utterance = &entry["input"]["dispatch"]["intent"]["payload"]["payload"];
+            let bytes: Vec<u8> = serde_json::from_value(utterance.clone()).ok()?;
+            let said: Value = serde_json::from_slice(&bytes).ok()?;
+            said["utterance"]
+                .as_str()
+                .filter(|words| words.starts_with("stub line"))
+                .map(str::to_owned)
+        })
+        .count();
+    assert_eq!(impostors, 0, "no stub line was dispatched");
+}
+
+/// A memory home that has absorbed facts past the save's newest is of another branch of history: refused by name.
+#[test]
+#[ignore = "needs the Python workspace (uv sync --locked): run by the python layer, scripts/ci_layer.py"]
+fn a_home_ahead_of_the_save_is_refused_by_name() {
+    let save = fresh("lockstep-home-ahead");
+    let said = failed(&hosted(
+        &save,
+        "1",
+        &["--mode", "quiet", "--cursor", "999999999"],
+    ));
+    assert!(
+        said.contains(
+            "seat alice: the memory home has absorbed up to fact 999999999, past the save's newest"
+        ),
+        "{said}"
+    );
+}
