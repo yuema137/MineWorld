@@ -107,20 +107,58 @@ def test_after_a_handback_the_fallback_drives_and_the_runner_returns_on_time(
     # once, no loop) or when the leave did reach the server (only its closing lost: the handback happened).
     periods = 2 if mode == "unconfirmed" else 1
 
+    t0 = time.monotonic()
+
+    def mark(what: str) -> None:
+        print(
+            f"T755 {mode} {time.monotonic() - t0:7.3f} leaves={sent['leaves']} {what}", flush=True
+        )
+
+    async def lag() -> None:
+        worst = 0.0
+        while True:
+            before = time.monotonic()
+            await asyncio.sleep(0.05)
+            late = time.monotonic() - before - 0.05
+            worst = max(worst, late)
+            if late > 0.2:
+                mark(f"loop blocked {late:.3f}")
+
+    real_connect = sdk_session.websocket_connect
+
+    async def timed_connect(*args: object, **kwargs: object) -> object:
+        began = time.monotonic()
+        mark("ws open begins")
+        try:
+            opened = await real_connect(*args, **kwargs)  # type: ignore[misc]
+        except BaseException as error:
+            mark(f"ws open FAILED after {time.monotonic() - began:.3f}: {error!r}")
+            raise
+        mark(f"ws open took {time.monotonic() - began:.3f}")
+        return opened
+
+    monkeypatch.setattr(sdk_session, "websocket_connect", timed_connect)
+
     async def scenario() -> dict[str, object]:
+        lagging = asyncio.create_task(lag())
         task = _start(server, store, _refuses, handback_s=HANDBACK_S)
         await _until(secret.exists, "the runner joined", time.monotonic() + 30)
+        mark("joined")
         first_secret = secret_now()
         seen: dict[str, object] = {"periods": periods}
+        mark("visitor connecting")
         visitor = await _visitor(server.url)
+        mark("visitor joined")
         async with visitor:
             await _walk_into_reach(visitor)
             alice = _alice_id((await visitor.changed()).observation)
             await _talk_available(visitor, alice)
             await _say(visitor, alice, "Good morning.")
+            mark("said")
             handed_back = await _until(
                 lambda: fell_back() >= 1, "a fallen-back consult", time.monotonic() + 30
             )
+            mark("handed back")
             marked = _latest(server.save)
             if mode != "unconfirmed-twice":
                 # The fallback drives: a request by Alice while the runner has not consulted again. The runner sends
@@ -132,6 +170,7 @@ def test_after_a_handback_the_fallback_drives_and_the_runner_returns_on_time(
                     handed_back + periods * HANDBACK_S + SLACK_S,
                 )
                 seen["drove"] = drove - handed_back
+                mark("fallback drove")
                 seen["consults_when_it_drove"] = fell_back()
                 # While the fallback drives, the seat was given back for good: no secret (#715 review F2).
                 seen["secret_when_it_drove"] = secret.exists()
@@ -142,6 +181,7 @@ def test_after_a_handback_the_fallback_drives_and_the_runner_returns_on_time(
                 )
                 await asyncio.sleep(0.05)
             seen["back"] = time.monotonic() - handed_back
+            mark("runner back")
             # The rejoin replaced or (at its own handback) deleted the stale secret: it never stays behind.
             seen["stale_secret_left"] = secret_now() == first_secret
             if mode == "unconfirmed-twice":
@@ -156,6 +196,10 @@ def test_after_a_handback_the_fallback_drives_and_the_runner_returns_on_time(
 
     try:
         seen = run(scenario(), timeout_s=150)
+    except BaseException:
+        mark("FAILED; server stderr follows")
+        print(server.stderr()[-6000:], flush=True)
+        raise
     finally:
         server.stop()
     counters = _last_counters(store)
