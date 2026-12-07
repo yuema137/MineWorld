@@ -147,7 +147,8 @@ WRAPPER_BYTES: Final = 512
 """Room a view leaves for the result around it (a join's handle and seat, an act's outcome)."""
 
 JOIN_PATIENCE: Final = 15.0
-"""Wall seconds a join waits for the seat's first observation."""
+"""Wall seconds a join waits for the seat's first observation with nothing arriving: each backfill frame
+before it restarts the wait (pr-ca13-streamed-backfill §7)."""
 
 CAUSED_PATIENCE: Final = 1.0
 """Wall seconds an accepted act waits for the facts it caused to arrive (pr-s27c §5.6)."""

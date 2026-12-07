@@ -18,6 +18,8 @@
 //! `INV-13` requires that what is exposed be added deliberately.
 
 use std::fmt;
+use std::ops::ControlFlow;
+use std::sync::atomic::AtomicBool;
 
 use mineworld_contracts::{EntityId, EventEnvelope, EventId, Observation, WorldTime};
 use mineworld_kernel::{World, WorldRead};
@@ -158,29 +160,88 @@ impl EventPerception for PerceivesNoEvents {
 /// unlike the two seams above, it is `Send + Sync`: it holds no world, only the means to read a
 /// history (a persisted world's save) and the same judgement [`EventPerception`] makes live, so that
 /// a resumed stream and a live one agree.
+///
+/// A read **pushes** each fact into the caller's sink rather than returning them all (pr-ca13 §3.4):
+/// the caller sends the backfill as it is read, and holds a bounded part of it at any time.
 pub trait PerceivedHistory: Send + Sync + 'static {
-    /// The facts with an identity in `(since, through]` that `observer` learned of, oldest first —
-    /// every one, from the world's first fact when `since` is `None`.
+    /// Offers `each` the facts with an identity in `(since, through]` that `observer` learned of,
+    /// oldest first — every one, from the world's first fact when `since` is `None`.
+    ///
+    /// The read ends [`ReadEnd::Stopped`] as soon as `each` answers [`ControlFlow::Break`], or as soon
+    /// as `stop` is found set. `stop` is checked on **every fact the read folds**, whether the observer
+    /// learned of it or not: a read whose first learned fact lies near the end of a long history calls
+    /// `each` for none of the facts before it, and must still stop promptly (pr-ca13 §3.3).
     ///
     /// # Errors
     ///
-    /// [`HistoryUnavailable`] when the history cannot be read now; the connection is told its cursor
-    /// is unavailable and may try again.
+    /// [`HistoryUnavailable`] when the history cannot be read, with where it failed when that is known;
+    /// whatever `each` was offered before stays offered.
     fn perceived(
         &self,
         observer: EntityId,
         since: Option<EventId>,
         through: EventId,
-    ) -> Result<Vec<EventEnvelope>, HistoryUnavailable>;
+        stop: &AtomicBool,
+        each: &mut dyn FnMut(EventEnvelope) -> ControlFlow<()>,
+    ) -> Result<ReadEnd, HistoryUnavailable>;
+
+    /// Opens the history and reads one fact, then lets go of it: the fact `at`, or the first fact when
+    /// `at` is `None` (pr-ca13 §3.1 step 3). With `at`, it is the probe of a position an earlier read
+    /// failed at (§3.5), and costs the read of the part of the history that holds it, not a fold.
+    ///
+    /// # Errors
+    ///
+    /// [`HistoryUnavailable`] when the history cannot be opened, or that fact cannot be read.
+    fn verify(&self, at: Option<EventId>) -> Result<(), HistoryUnavailable>;
 }
 
-/// A history that could not be read just now, and why — for the `detail` of `cursor_unavailable`.
+/// How a read of a history ended, when it did not fail.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReadEnd {
+    /// Every fact through `through` was offered.
+    Completed,
+    /// The reader broke off — its sink answered `Break`, or its stop flag was set. Nothing is wrong
+    /// with the history.
+    Stopped,
+}
+
+/// A history that could not be read, why, and where when the history knows.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HistoryUnavailable(pub String);
+pub struct HistoryUnavailable {
+    cause: String,
+    at: Option<EventId>,
+}
+
+impl HistoryUnavailable {
+    /// A history that could not be read, for `cause`.
+    pub fn new(cause: impl Into<String>) -> Self {
+        Self {
+            cause: cause.into(),
+            at: None,
+        }
+    }
+
+    /// The same failure, found at the fact `at` — the fact that could not be read.
+    #[must_use]
+    pub const fn at(mut self, at: EventId) -> Self {
+        self.at = Some(at);
+        self
+    }
+
+    /// Why the history could not be read.
+    pub fn cause(&self) -> &str {
+        &self.cause
+    }
+
+    /// The fact the read failed at, when the history knows it.
+    pub const fn position(&self) -> Option<EventId> {
+        self.at
+    }
+}
 
 impl fmt::Display for HistoryUnavailable {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.0)
+        formatter.write_str(&self.cause)
     }
 }
 

@@ -1,0 +1,1 @@
+[cognition] alice: consults 12, acted 7, chose_nothing 0, invalid_answers 7, retries_transport 0, retries_content 4, retries_semantic 0, fallbacks 4, breaker_trips 2, timeouts 4, server_refusals 0, frame_refusals 0, stale_triggers 1, superseded_triggers 39, preempted_consults 4, dropped 1, handbacks 5, model_calls 18, scope_defects 0

@@ -252,15 +252,16 @@ class Pending:
         #565, gate 2). Another speaker's line waits its turn. A started model call is charged on cancellation (C1).
 
         Cancelled itself (a stop, D-P6-43), it cancels and awaits the consult before re-raising, so no consult outlives
-        its seat (red team, gate 3: an orphan ran on after the stop and its started call went uncharged)."""
+        its seat (red team, gate 3: an orphan ran on after the stop and its started call went uncharged).
+
+        Either way the consult is cancelled until it has ended ([`cancel_until_done`]), not once (#703)."""
         task = asyncio.ensure_future(consult)
         changed: asyncio.Future[Any] | None = None
         try:
             while True:
                 if self._preempts(current):
                     self.preempted += 1
-                    task.cancel()
-                    await asyncio.gather(task, return_exceptions=True)
+                    await cancel_until_done(task)
                     return None
                 self._changed.clear()
                 changed = asyncio.ensure_future(self._changed.wait())
@@ -268,8 +269,7 @@ class Pending:
                 if task.done():
                     return task.result()
         except asyncio.CancelledError:
-            task.cancel()
-            await asyncio.gather(task, return_exceptions=True)
+            await cancel_until_done(task)
             raise
         finally:
             if changed is not None:
@@ -303,6 +303,26 @@ class GreetingsState(CognitionModel):
     waiting: list[tuple[Trigger, int]]
     reach: list[EntityIdField]
     reach_at: int | None
+
+
+RECANCEL_AFTER_S = 0.5
+"""How long a cancelled consult is given to end before it is cancelled again (#703). Ending normally takes
+milliseconds (the HTTP stack closes its connection); the wait leaves that cleanup alone and only re-delivers a
+cancellation that was lost."""
+
+
+async def cancel_until_done(task: asyncio.Future[Any]) -> None:
+    """Cancels `task` and waits for it to end, cancelling it again every `RECANCEL_AFTER_S` while it runs on.
+
+    One `cancel()` is not always delivered (#703). Seen on CPython 3.13 with anyio 4.15: a cancellation that lands
+    while httpcore2 is still in `connect_tcp` is absorbed. The model request is then sent anyway, and the consult
+    waits for its answer until its own deadline (`consult_deadline_s`, 20 s). Meanwhile the person's words it was
+    cancelled for wait in the slot, and they are dropped as stale when the consult finally ends. Cancelling again
+    ends it within one interval. The task's outcome is retrieved here; the caller does not use it."""
+    while not task.done():
+        task.cancel()
+        await asyncio.wait({task}, timeout=RECANCEL_AFTER_S)
+    await asyncio.gather(task, return_exceptions=True)
 
 
 GREETING_WAIT_S = 900

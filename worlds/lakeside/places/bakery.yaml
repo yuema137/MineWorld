@@ -5,8 +5,11 @@
 # y north (docs/CORE_CONCEPTS.md §6.1). Lakeside has no shops (no economy is enabled): the bakery is
 # where people gather in the morning, not somewhere to buy.
 
-# What people call it (`naming`, `ARC-363`).
-name: Lakeside Bakery
+# What people call it (`naming`, `ARC-363`), with its form in Simplified Chinese.
+name:
+  default: Lakeside Bakery
+  forms:
+    zh_Hans: 湖畔面包房
 
 tags:
   - bakery

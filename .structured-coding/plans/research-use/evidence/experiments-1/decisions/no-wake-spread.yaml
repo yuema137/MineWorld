@@ -1,0 +1,6 @@
+# B1-ENC sensitivity: Market Town's own decision list with the wake spread switched off
+# (trial-a-social-sim.md check 5). Only wake_spread_minutes differs from worlds/market-town/decisions.yaml.
+models:
+  rule:
+    parameters:
+      needs: { chance_spend_permille: 0, wake_spread_minutes: 0 }

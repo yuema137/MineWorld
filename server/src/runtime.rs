@@ -95,6 +95,9 @@ pub(crate) struct WorldRuntime {
     dropped: u64,
     /// Learned facts dropped from a full per-connection queue before a frame carried them.
     events_dropped: u64,
+    /// The most perceived facts any one connection has had waiting at once — reported on the shutdown
+    /// line, against `perceived_backlog` (pr-ca13 §6.1).
+    perceived_peak: usize,
     /// Dispatches and advances that ended in a `KernelError` — a system breaking its own contract.
     faults: u64,
     /// Set when the save could not be written. The loop ends after the command that found it.
@@ -181,6 +184,7 @@ impl WorldRuntime {
             recent: hosted.recent,
             dropped: 0,
             events_dropped: 0,
+            perceived_peak: 0,
             faults: 0,
             stopped: None,
             ticks: TickTimes::default(),
@@ -222,6 +226,7 @@ impl WorldRuntime {
                 }
                 // `seated` (the connection's streams) is dropped after the departure is recorded.
                 Command::Leave(seated, departure) => self.depart(seated.subscription(), departure),
+                Command::Lag(seated) => self.lag(seated.subscription()),
                 Command::Submit {
                     subscription,
                     observer,
@@ -244,6 +249,10 @@ impl WorldRuntime {
                     let now = self.clock.now();
                     self.journal_or_stop(PacingChange::Stopped, now);
                     println!("{}", self.ticks.report());
+                    println!(
+                        "[world] perceived backlog peak {} of {}",
+                        self.perceived_peak, self.config.perceived_backlog
+                    );
                     let _ = done.send(());
                     break;
                 }

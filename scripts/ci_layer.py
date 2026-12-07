@@ -85,9 +85,17 @@ LAYERS: dict[str, list[list[str]]] = {
         # #609: every quit of the 3D client drains pipeline compilation first (SliceQuit); none quits directly.
         ["python3", "scripts/check_quit_paths.py"],
         ["python3", "scripts/check_quit_paths.py", "--self-test"],
+        # The server's test hooks never reach a production build (pr-ca13 §17.6, red team N1 on #742).
+        ["python3", "scripts/check_test_hooks.py", "--self-test"],
+        ["python3", "scripts/check_test_hooks.py"],
         # Every pack's place art within its 10 MB budget (operator ruling on F-d1-5, S14 16f-d2).
         ["python3", "scripts/check_pack_size.py"],
         ["python3", "scripts/check_pack_size.py", "--self-test"],
+        # Every tracked 2D Presentation Pack's two files: every file named exists, every renderer role is bound
+        # (S33-h #601 review: a typo in a dressing role made the lime tree vanish with no finding), and the
+        # checker's own planted cases.
+        ["python3", "scripts/check_client_rules.py", "--self-test"],
+        ["python3", "scripts/check_client_rules.py", "--check-packs"],
         # Optional packs stay optional (X-S30-18, S30-h1 §5.10): no tracked file outside an optional pack
         # and its declared paths names it; the checker's planted cases. Its declared binary checks run in
         # `python` (the `entities` area); the copy without every optional pack, in the nightly.
@@ -522,6 +530,10 @@ LAYERS["removability"] = [
 # `--shard K/N` is passed through to ci_removability.py.
 LAYERS["removability-3d"] = [LAYERS["removability"][0]]
 LAYERS["removability-lm"] = [LAYERS["removability"][1]]
+# #698: the nightly's `cache-warm` builds what each target's checks compile, and nothing is checked, under that
+# target's Cargo cache key (the layer action's `cache: removability-3d|lm`), so pull requests restore main's entry.
+LAYERS["removability-3d-warm"] = [[*LAYERS["removability-3d"][0], "--build-only"]]
+LAYERS["removability-lm-warm"] = [[*LAYERS["removability-lm"][0], "--build-only"]]
 # No Rust build: the tests that need the binary — the SDK's real_server tests and the cognition
 # package's real_binary AC-10 scenario (pr-s10-p4 §5.10) — are deselected by name, visibly, here and
 # nowhere else. A `-m` on the command line replaces the member's `addopts` `-m "not live_model"` rather

@@ -80,6 +80,9 @@ pub mod protocol;
 mod runtime;
 pub mod seats;
 mod session;
+#[cfg(feature = "test-hooks")]
+#[doc(hidden)]
+pub mod test_hooks;
 
 pub use admission::{
     AdminToken, Admission, AdmissionError, Credential, CredentialKind, GrantToken, InviteToken,
@@ -97,7 +100,7 @@ pub use mineworld_persistence::WorldRevision;
 pub use parity::{RequestField, SemanticCore, differing_fields, semantic_core};
 pub use perception::{
     EventPerception, HistoryUnavailable, PerceivedHistory, PerceivesNoEvents, PerceivesNothing,
-    Perception, PerceptionContext,
+    Perception, PerceptionContext, ReadEnd,
 };
 pub use protocol::{
     ClientFrame, ClockState, ClosingReason, CorrelationToken, PROTOCOL_VERSION, PayloadForm,
