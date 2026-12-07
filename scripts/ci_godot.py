@@ -473,7 +473,20 @@ def pid_alive(pid: int) -> bool:
         return False
     except PermissionError:
         return True
-    return True
+    # A zombie has exited and waits only to be reaped. An orphan becomes one wherever PID 1 does not reap: in
+    # ci.yml's `fast` container (`docker run` without --init, PID 1 is ci_layer.py), PR 750's self-test saw the
+    # killed grandchild still "alive" (job 146816059570) though nightly Linux runs found it gone.
+    try:
+        with open(f"/proc/{pid}/stat", encoding="utf-8") as stat:
+            return stat.read().rpartition(")")[2].split()[:1] != ["Z"]
+    except OSError:
+        pass
+    try:
+        state = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True,
+                               timeout=30).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return True
+    return state != "" and not state.startswith("Z")
 
 
 # ------------------------------------------------------------------------------------------- coverage
@@ -627,13 +640,15 @@ def host_world(world: str, invite: str) -> tuple[subprocess.Popen[bytes] | None,
     return server, joined[0]
 
 
-# How long a killed Godot tree may take to leave the process list: termination is asynchronous, and on run
-# 47847789510 the real Godot (D3D12 WARP, 1.8 GB) was still listed right after taskkill had ended its console
-# wrapper.
+# How long a killed Godot tree may take to leave the process list. The observed mechanism on Windows (run
+# 47872447095, job 146815338594, lines 693-699): the real Godot_v4.7.2-stable_win64.exe is a child of the
+# _console.exe wrapper that was launched (9668 parent 6236), `taskkill /T /F` of the wrapper ends both, and
+# the tree leaves the list within a second. Run 47847789510 had listed it at once, with no wait: its D3D12
+# teardown was still under way, not a tree that escaped the kill.
 GODOT_GONE_WAIT = 30.0
 
 
-def godot_processes() -> list[str]:
+def godot_processes() -> list[str] | None:
     """The running processes whose name contains `godot` (any case), one line each: after the warm-up there
     must be none, or the first test shares the GPU and the user directory with a leftover (#750 review R1).
     It assumes one job per machine, as on GitHub-hosted runners: on a shared machine it also lists other
@@ -642,7 +657,8 @@ def godot_processes() -> list[str]:
     try:
         listed = subprocess.run(command, capture_output=True, text=True, timeout=30).stdout
     except (OSError, subprocess.SubprocessError) as error:
-        return [f"(no process listing: {error})"]
+        print(f"[godot] the process listing failed: {error}", flush=True)
+        return None  # unknown, never "Godot still running" (#750 review N6)
     return [line.strip() for line in listed.splitlines() if "godot" in line.lower()]
 
 
@@ -652,11 +668,14 @@ def listed_pids(lines: list[str], windows: bool) -> list[int]:
     return [int(field) for field in fields if field.isdigit()]
 
 
-def godot_left_after(wait: float) -> tuple[list[str], float]:
-    """godot_processes, polled once a second until it is empty or `wait` s have passed; and the time taken."""
+def godot_left_after(wait: float) -> tuple[list[str] | None, float]:
+    """godot_processes, polled once a second until it is empty or `wait` s have passed (None: the listing
+    failed); and the time taken."""
     began, shown = time.monotonic(), None
     while True:
         left = godot_processes()
+        if left is None:
+            return None, time.monotonic() - began
         if left != shown:  # the timeline: each change of what is listed, with its time
             print(f"[godot] {time.monotonic() - began:.1f} s after the kill: {' | '.join(left) or 'no Godot listed'}",
                   flush=True)
@@ -670,8 +689,8 @@ def end_leftovers(left: list[str]) -> str:
     """Last resort, after a WARN: in a CI run only (one job per machine), ends every Godot still listed
     GODOT_GONE_WAIT s after the warm-up's kill, and says what remains. It never makes the night green by
     itself: the WARN with the listing stays in the note, so a real tree-kill defect stays visible."""
-    if os.environ.get("GITHUB_ACTIONS") != "true":
-        return "not ended (not a CI run, so they may not be the warm-up's)"
+    if os.environ.get("GITHUB_ACTIONS") != "true" or os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted":
+        return "not ended (not a GitHub-hosted run, so they may not be the warm-up's)"  # #750 review N5
     for pid in listed_pids(left, os.name == "nt"):
         try:
             if os.name == "nt":
@@ -681,6 +700,8 @@ def end_leftovers(left: list[str]) -> str:
         except (OSError, subprocess.SubprocessError):
             pass
     remaining, _ = godot_left_after(GODOT_GONE_WAIT)
+    if remaining is None:
+        return "ended them; the process listing failed after that"
     return f"ended them; still listed after that: {' | '.join(remaining) or 'none'}"
 
 
@@ -706,7 +727,10 @@ def warm_3d_client(system: str, skips: dict[str, str]) -> None:
             kill_group(server)
     note, warn = warm_note(system, launch)
     left, waited = godot_left_after(GODOT_GONE_WAIT) if server is not None else ([], 0.0)
-    if left:
+    if left is None:
+        note += "; WARN the process listing failed, so whether a Godot outlived the warm-up is unknown"
+        warn = note
+    elif left:
         note += (f"; WARN Godot still running {waited:.0f} s after it: {' | '.join(left)}; "
                  f"{end_leftovers(left)}")
         warn = note
@@ -822,6 +846,10 @@ def tree_gone(launch: Launch) -> bool:
             os.kill(grandchild, 9)
         except OSError:
             pass
+    if not (child_gone and grandchild_gone):
+        print(f"[self-test] not gone: child {'gone' if child_gone else 'running'}, grandchild "
+              f"{grandchild if grandchild is not None else 'never printed'} "
+              f"{'gone' if grandchild_gone else 'running'}; {launch.ended}; lines {launch.tail}", flush=True)
     return child_gone and grandchild_gone
 
 
@@ -840,6 +868,10 @@ def warm_up_cases() -> list[tuple[str, bool]]:
     lingers = watch_launch([*child, f"{spawn}; {people}; print('[startup] 32100 ms: {WARM_SCENE}'); "
                                     "time.sleep(30)"], 5.0, 1.0)
     gone = {"hung": tree_gone(hung), "lingers": tree_gone(lingers)}
+    exited = subprocess.Popen([*child, "pass"])  # never waited on until checked: a zombie on POSIX
+    time.sleep(2.0)
+    zombie_gone = not pid_alive(exited.pid)
+    exited.wait()
     hung_note, hung_warn = warm_note("Darwin", hung)
     key, restore = shader_cache_keys((ROOT / ".github/workflows/nightly.yml").read_text(encoding="utf-8"))
     return [
@@ -856,6 +888,7 @@ def warm_up_cases() -> list[tuple[str, bool]]:
          lingers.reached and lingers.ended == "killed 1 s after the scene, still running" and lingers.seconds < 15
          and gone["lingers"]
          and warm_note("Linux", lingers)[1] is None),
+        ("a process that has exited but is not yet reaped (a zombie) counts as gone", zombie_gone),
         ("a Godot listing's process ids are read from tasklist's CSV and from ps",
          listed_pids(['"Godot_v4.7.2-stable_win64.exe","8024","Console","2","1,867,732 K"'], True) == [8024]
          and listed_pids(['4321 /Users/runner/.mineworld-godot/Godot.app/Contents/MacOS/Godot'], False) == [4321]),
