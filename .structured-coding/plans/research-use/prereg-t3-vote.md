@@ -55,11 +55,19 @@ Pilot (`rule`, seed 1, 3 days):
 
 Identical lateness under `rule` is what the scripted null predicts.
 
-**When #769 is fixed**, the arms switch to the plan's design: `in_force: true` vs `in_force: false`, with no ballot.
-- The switch is recorded here as a deviation, with the commit.
-- Sessions run under the workaround stay valid, and are reported as such.
-- The first ~2.5 hours of day 0 (the ballot) are excluded from H3.4's lateness counts **in both designs**, so the
-  two remain comparable.
+**One design for the whole study (red-team F2 on #770).** The certain-ballot design above is used for **every**
+H3.4 session: scripted, pilot and confirmatory.
+- If #769 is fixed while this study runs, the study does not switch. It finishes under the certain-ballot design,
+  because the two designs also differ in what the workers' prompts show (an enacted ballot against a Provision
+  configured in force). Pooling them would mix two treatments in one test.
+- A later study may use `in_force` at genesis, as a separate study.
+
+**One exclusion window (red-team N3).** Shifts starting before **day 0 10:00** are excluded from every H3.4 lateness
+count, in every arm. The ballot closes at 09:30, and `scripts/t3_analyse.py` uses `WINDOW_START` = 10:00.
+
+**Manipulation check for every session (red-team F1).** Every response session must show `provision-enacted` in the
+**on** arm and its absence in the **off** arm. Each scripted response arm must show this in 30 of 30 seeds. A session
+that fails the check is **void**: it is excluded and reported.
 
 ## 4. Arms and seeds
 
@@ -69,7 +77,6 @@ Identical lateness under `rule` is what the scripted null predicts.
 | S-advocate-{rule,mot}-p500 | ballot-advocate | all scripted | `t3-<model>-p500` | 1…30 | 7 |
 | S-resp-{on,off}-{rule,mot} | resp | all scripted | `t3-resp-<on/off>-<model>` | 1…30 | 3 |
 | L-persuade-{adv,noadv} | ballot-advocate / ballot | all luna | stance not used by LM | pilots 101–102; confirmatory 1…n (operator decision) | 3 |
-| L-persuade-cut | ballot-advocate with `talk` forbidden | all luna | — | 1…n (sanity, see §5) | 3 |
 | L-resp-{on,off} | resp | the 6 workers on luna; voters and others scripted | `t3-resp-<on/off>-rule` for the scripted seats | 1…5 each, paired | 3 |
 | Q-persuade | ballot / advocate | all Qwen | — | 1…3 each | 3 |
 
@@ -87,13 +94,24 @@ Tests follow plan §2.1: the exact one-sided sign-flip test on d_s − Δ, paire
 | H3.1 | 2 | Scripted votes aggregate stance data | P(enacted) monotone in p over 300/500/700 (30 seeds each, bootstrap CIs ordered); P(enacted \| p = 500) ∈ (0.2, 0.8) | not monotone |
 | H3.2 | 2 | An enacted fine moves money | `wage-deduction-due` > 0 in every enacted run, 0 in every failed run | any exception |
 | **H3.3 (primary)** | 4 | luna voters are persuaded by talk | d_s = yes share (advocate) − yes share (no advocate), paired by seed, Δ = 0.15. Scripted: the same difference is 0 ± 0.05 (they ignore persona and talk) | not significant |
-| H3.3-c | — (sanity) | No persuasion without talk | the advocate arm with `talk` forbidden: its yes-share difference from no-advocate is reported. The advocate's own vote still differs, so it is **not 0 by construction**. Its interval must include 0 after the advocate's own vote is excluded | the difference persists without talk |
 | H3.4 | 4 (secondary) | luna workers respond to a fine in force | d_s = late minutes per worker-shift (on) − (off), excluding day 0 until 10:00, decreasing, Δ = 30 % of the off mean; tested on −d_s − Δ. Scripted ratio 1.0 ± 0.1 | not significant |
 | H3.5 | 4 (report) | Qwen, same protocol | reported | — |
 
-**Measurement of yes share.** `voted` is disclosed only to the voter, so the union of `perceived --json` streams
-contains every vote. The yes share is the share of cast votes with `choice = yes`. The advocate's own vote is
-excluded from H3.3 and H3.3-c, so persuasion is measured on the **other** voters.
+**Measurement of yes share (red-team F3 on #770).** `voted` is disclosed only to the voter, so the union of
+`perceived --json` streams contains every vote.
+- **Grace's vote is excluded in both arms**: as the advocate, and as an ordinary luna voter in the no-advocate arm.
+  The electorates compared are therefore identical.
+- **Primary session value:** yes share of the cast non-Grace votes.
+- **When no non-Grace vote is cast** in a session, its primary value is undefined. A pair with an undefined session
+  is given d_s − Δ < 0: it counts against, like a zero (plan §2.1 item 1), so the test never gains from
+  abstention.
+- **Reported beside it:** **turnout** (non-Grace votes cast ÷ non-Grace electorate) and **yes share of the
+  electorate** (non-Grace yes ÷ non-Grace electorate), which is secondary. Persuasion may move abstention as well as
+  choice.
+
+**Leakage (red-team F4).** H3.3-c and its talk-forbidden arm are dropped. Leakage is controlled by the phrase audit
+(§6), which also checks that the advocate's sentence appears only in Grace's persona. There is no extra arm, so no
+extra spend.
 
 ## 6. Prompt-leak audit
 
