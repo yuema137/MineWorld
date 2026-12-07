@@ -395,10 +395,14 @@ def test_an_answered_request_is_counted_once_traced_or_not() -> None:
 
 
 REQUEST_EVENTS = (
-    # A realistic httpcore stream for one request on a fresh connection whose first connect attempt failed and was
-    # retried, with a duplicated body-written event (as a transport retrying a stalled write could report it).
+    # httpcore2 2.13.1's stream for one request on a fresh connection whose first connect attempt failed and was
+    # retried after its back-off (`connection.retry.*`, connection.py). One addition is NOT observed behaviour:
+    # httpcore2 completes each trace context once, so `send_request_body.complete` comes once per request; the second
+    # one below is a defensive case for other transports, and it is what pins the once-guard.
     "connection.connect_tcp.started",
     "connection.connect_tcp.failed",
+    "connection.retry.started",
+    "connection.retry.complete",
     "connection.connect_tcp.started",
     "connection.connect_tcp.complete",
     "http11.send_request_headers.started",
@@ -427,9 +431,10 @@ class ReplayingTransport(httpx2.AsyncBaseTransport):
 
 
 def test_a_realistic_trace_stream_counts_each_request_once() -> None:
-    """Coordinator mutant on #718 (survived): counting every `.started` event, or every body-written event without
-    the once-guard, over-charges on a real stream (several events per request, a connection retry, a repeated
-    body-written event). Each request is one request sent, however many events it traces."""
+    """Coordinator mutant on #718 (survived): counting every `.started` event over-charges on a real stream (several
+    events per request, a connection retry). The repeated body-written event is defensive, not httpcore2's behaviour
+    (see `REQUEST_EVENTS`); it is what catches a missing once-guard. Each request is one request sent, however many
+    events it traces."""
     config = BackendConfig.model_validate(
         {"kind": "openai-compatible", "base_url": "http://127.0.0.1:9/v1", "model": "test-model"}
     )
