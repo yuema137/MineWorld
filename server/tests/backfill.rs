@@ -470,10 +470,54 @@ async fn a_client_that_reads_nothing_is_released_lagged_within_the_stall_bound()
         "the read is closed"
     );
     assert_eq!(script.stopped.load(Ordering::SeqCst), 1);
-    // Released `lagged`, so its seat is held for its resume.
+    // Released `lagged` (`PROTOCOL.md` §5.5), so its seat is held for its resume: a plain join is refused.
     let mut other = Client::connect(address).await;
     refused(&other.join(BOB, json!({})).await, RefusalCode::SeatOccupied);
-    drop(client);
+
+    // What the stalled client is told once it reads again — within the bounded epilogue: its welcome, the
+    // frames already on their way, then `refused lagged` ("the backfill stalled") and `closing lagged`.
+    let resume = welcomed(&client.frame().await);
+    let ending = loop {
+        match client.frame().await {
+            ServerFrame::Perceived { .. } => {}
+            ServerFrame::Refused { code, detail, .. } => break (code, detail),
+            other => panic!("expected the backfill, then the refusal; got {other:?}"),
+        }
+    };
+    assert_eq!(
+        ending,
+        (RefusalCode::Lagged, Some("the backfill stalled".to_owned())),
+        "a stalled backfill is released lagged"
+    );
+    let closing = client.frame().await;
+    assert!(
+        matches!(
+            closing,
+            ServerFrame::Closing {
+                reason: mineworld_server::ClosingReason::Lagged,
+                ..
+            }
+        ),
+        "{closing:?}"
+    );
+    // And the held seat is resumed with the welcome's secret, as `lagged` tells the client to do.
+    let mut again = Client::connect(address).await;
+    let answer = again
+        .join(
+            BOB,
+            json!({ "resume": resume, "perceived": { "since": null } }),
+        )
+        .await;
+    assert!(
+        matches!(
+            answer,
+            ServerFrame::Welcome {
+                took_over: mineworld_server::TookOver::Held,
+                ..
+            }
+        ),
+        "the held seat is resumed: {answer:?}"
+    );
 }
 
 /// F-6, while frames stream: the client reads nothing, so the reader waits on a full channel. The stop

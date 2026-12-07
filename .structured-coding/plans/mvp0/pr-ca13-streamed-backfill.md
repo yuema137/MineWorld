@@ -1215,3 +1215,18 @@ it documents now has the `[world] perceived backlog peak N of B` line that §6.1
   - Paths outside §15's list (bounded): `server/Cargo.toml` (the feature and the self dev-dependency),
     `server/src/test_hooks.rs`, `server/src/lib.rs` (the `#[cfg]` module).
 - **F-C5-1** filed as issue #747.
+
+### 17.7 F-5 pins the release reason and the held seat (coordinator's surviving mutant, 2026-12-07)
+
+- Finding: the coordinator's mutant on c3b14fbfd — the stall arm of `send_bounded` returning `Ending::Gone`
+  instead of `Ending::Lagged` — passed every server test. F-5's doc said "released `lagged` — its seat held" but
+  asserted neither distinctly: `Gone` also holds the seat (`leave(Dropped)`), so the `seat_occupied` check alone
+  could not tell them apart, and nothing read the closing.
+- Fix (test only): after the release, the stalled client reads again — inside the server's bounded epilogue —
+  and must see its welcome, the frames already sent, then `refused { code: lagged, detail: "the backfill stalled" }`
+  and `closing { reason: lagged }`. A plain join to the seat is refused `seat_occupied`, and a join with the
+  welcome's `resume` is welcomed `took_over: held` (§5.5: the client rejoins with its resume and loses nothing).
+- Mutants (each run alone, reverted): stall → `Ending::Gone`: FAILED (the socket ends
+  `ResetWithoutClosingHandshake`, no refusal); `host.lagged(seated)` → `host.leave(seated, Departure::Left)` (no
+  hold): FAILED (the plain join is welcomed). M-CA13e still FAILED (§17.6). Backfill binary 10/10 PASS; clippy clean.
+- No red-team finding had reached the PR when this was committed.
