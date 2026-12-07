@@ -48,9 +48,10 @@ NOTHING = json.dumps({"act": "nothing", "to": None, "words": "", "offer": None, 
 class FakeRun:
     """`mineworld run`'s side of the pipe: frames to send, frames received, and a reply to each `submit`."""
 
-    def __init__(self, frames: list[dict[str, Any]]) -> None:
+    def __init__(self, frames: list[dict[str, Any]], *, accept: bool = False) -> None:
         self._to_send: deque[str] = deque(json.dumps(frame) for frame in frames)
         self.received: list[dict[str, Any]] = []
+        self._result: object = {"accepted": {"events": []}} if accept else "unavailable"
 
     async def read(self) -> str | None:
         await asyncio.sleep(0)
@@ -65,7 +66,7 @@ class FakeRun:
                     {
                         "t": "answer",
                         "seat": frame["seat"],
-                        "result": {"t": "result", "action_id": "9", "result": "unavailable"},
+                        "result": {"t": "result", "action_id": "9", "result": self._result},
                         "perceived": [],
                         "through": None,
                     }
@@ -166,10 +167,11 @@ def serve(
     backend: ModelBackend,
     *,
     budgets: dict[str, int] | None = None,
+    accept: bool = False,
 ) -> tuple[int, FakeRun]:
     chosen = config(tmp_path, budgets=budgets)
     router = build_router(chosen, scripted=backend, lockstep=Lockstep(attempts=2, sleep=_no_wait))
-    fake = FakeRun(frames)
+    fake = FakeRun(frames, accept=accept)
 
     async def serving() -> int:
         try:
@@ -451,3 +453,51 @@ def test_a_stop_before_a_consult_resumes_at_the_same_instant_and_consults_the_sa
     assert decision.input.trigger.kind == "spoken_to"
     assert decision.input.trigger.event == "2"
     assert decision.record.outcome == "chose"
+
+
+def walking_step(at: int, *facts: dict[str, Any]) -> dict[str, Any]:
+    """A step whose observation discloses my own walk."""
+    frame = step(at, *facts)
+    frame["observation"]["entities"] = [
+        {
+            "id": OBSERVER,
+            "entity_type": "person",
+            "location": None,
+            "tags": [],
+            "components": [
+                {
+                    "entity": OBSERVER,
+                    "component_type": "walking",
+                    "schema_version": 1,
+                    "payload": {},
+                }
+            ],
+        }
+    ]
+    return frame
+
+
+def test_a_stop_before_a_consult_on_a_walking_instant_takes_the_stride_once(tmp_path: Path) -> None:
+    """Red team 751 Q1: the checkpoint is written after the instant's stride, whose `walk-step` is journaled. Stepping
+    that instant again after the stop consults the waiting trigger and does not stride a second time."""
+    working = ScriptedBackend(answering(NOTHING))
+    serve(tmp_path, [hello(), step(70, spoke("1", speaker="5", at=70)), {"t": "bye"}], working)
+    state = _state_file(tmp_path)
+    state.write_text(
+        json.dumps({**json.loads(state.read_text(encoding="utf-8")), "walking": True}),
+        encoding="utf-8",
+    )
+    failing = ScriptedBackend(lambda _: BackendFailure(reason="timeout"))
+    status, fake = serve(
+        tmp_path,
+        [hello(), walking_step(100, spoke("3", speaker="5", at=100))],
+        failing,
+        accept=True,
+    )
+    assert (status, fake.kinds()) == (1, ["ready", "submit", "fatal"])
+    assert fake.received[1]["request"]["action_type"] == "walk-step"
+    status, fake = serve(tmp_path, [hello(), walking_step(100), {"t": "bye"}], working, accept=True)
+    assert status == 0, fake.received
+    assert fake.kinds() == ["ready", "done"], "no second walk-step at the same instant"
+    decisions = read_decisions(tmp_path / "store" / "alice.decisions.jsonl")
+    assert [d.input.trigger.event for d in decisions] == ["1", "3"]

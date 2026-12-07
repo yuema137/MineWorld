@@ -180,6 +180,7 @@ class LockstepSeat:
         self._handbacks = 0
         self._resume_at: int | None = None
         self._served_through: int | None = None
+        self._stride_taken = False
 
     @property
     def key(self) -> str:
@@ -257,7 +258,10 @@ class LockstepSeat:
                 return Answered(action_id=result.action_id, result=result.result)
             return RefusedRequest(code=result.code, detail=result.detail)
 
-        await self._stride(observation, answered)
+        if self._stride_taken:
+            self._stride_taken = False
+        else:
+            await self._stride(observation, answered)
         # A checkpoint before the consult, while its trigger still waits: a model that stays unavailable stops the
         # run here (`fatal`), and the resumed run, which steps this instant again, consults the same trigger.
         self._save_state(store.cursor(), at=frame.at, checkpoint_at=frame.at)
@@ -477,6 +481,8 @@ class LockstepSeat:
         if checkpoint is not None and at > checkpoint:
             raise SeatStateUnavailable(self._key, self._state_path, at, stopped_at=checkpoint)
         if (checkpoint is not None and at == checkpoint) or (served is not None and at > served):
+            # The checkpoint was written after the instant's stride: its walk-step, if any, is journaled already.
+            self._stride_taken = checkpoint is not None and at == checkpoint
             self._served_through, self._resume_at = None, None
             return False
         held = store.cursor()

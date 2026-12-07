@@ -9,6 +9,7 @@ the pack, the seed and this script, whatever the wall time:
     --mode twice        as talk, and a second `talk` in the same step (two submits at one instant)
     --mode five         five submits in one step (the run refuses the fifth)
     --mode impostor     as talk, but the request names the other person as its actor
+    --mode talk-then-fatal  as talk, then `fatal` in the step that submitted
     --mode die-at N     exits 3 on reading the N-th step, answering nothing
     --mode hang-hello   never answers hello
     --mode garbage      answers hello with a line that is not a frame
@@ -104,6 +105,7 @@ def main() -> int:
             "twice",
             "five",
             "impostor",
+            "talk-then-fatal",
         ):
             observation = frame["observation"]
             targets = sorted(
@@ -113,7 +115,13 @@ def main() -> int:
                 and offer["available"]
                 and offer["target"]
             )
-            times = {"talk": 1, "twice": 2, "five": 5, "impostor": 1}[mode]
+            times = {
+                "talk": 1,
+                "twice": 2,
+                "five": 5,
+                "impostor": 1,
+                "talk-then-fatal": 1,
+            }[mode]
             for n in range(times if targets else 0):
                 words = f"stub line {steps}.{n}"
                 send(
@@ -138,6 +146,15 @@ def main() -> int:
                 if answer is None or answer.get("t") != "answer":
                     return 7
                 submits += 1
+        if submits and mode == "talk-then-fatal":
+            send(
+                {
+                    "t": "fatal",
+                    "seat": seat,
+                    "reason": "the stub's model failed after a submit",
+                }
+            )
+            return 1
         if submits and arguments.latency:
             time.sleep(arguments.latency)
         handback = mode == "handback" and (steps - 1) % arguments.every == 0

@@ -772,6 +772,16 @@ macOS (arm64), per-lane target `_targets/ma-3b`, through `cast-slots/with-slot.s
   — CAUGHT; MR4 a served instant with unabsorbed facts skipped — CAUGHT; MR5 served instants not skipped — CAUGHT;
   PM10 (the red team's: no state file written) — CAUGHT by both resume e2e tests, now as a named
   `SeatStateUnavailable` refusal instead of a silent divergence.
+- **Q1 (red team 751, re-check):** the checkpoint is written after the instant's stride. Two gaps closed:
+  (a) `run` resumed at `now + 1` when the save's head was a request, so a step stopped after its stride's `walk-step`
+  (or any submit) was never stepped again and the resume was refused; now, when the head request is an external
+  seat's, `run` steps that seat's instant again (`run.rs`, `head_actor`; no change without `--cognition`, and no two
+  seats share an instant). (b) Stepping the checkpoint instant again skips the stride, which is journaled already.
+  Tests: `test_a_stop_before_a_consult_on_a_walking_instant_takes_the_stride_once` (walk-step submitted, model fails;
+  the resume sends no second walk-step and consults the trigger); `lockstep_run::a_step_stopped_after_a_submit_is_
+  stepped_again_on_resume`. Mutants: MR6 stride re-run at the checkpoint — CAUGHT; RM9 head instant not stepped again —
+  CAUGHT. Local: seat tests 17 passed; `lockstep_run --ignored` 12 passed; `--test run --test run_restart` 7 passed;
+  e2e 5 passed (round6.log); clippy clean.
 - N2 (debt, recorded): `run.rs` is 790 lines, at the 800-line warning. The next `run` feature moves the lockstep
   branch of the round loop out of `run.rs` (into `run/host.rs` or `lockstep/`) before adding to it.
 

@@ -196,6 +196,15 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
                 stride,
             )?;
             begun.hearing = Some(hearing);
+            // A request of an external seat at the head: that seat's step may have stopped before its consult (a
+            // model that failed past its retries), so its instant is stepped again; the cognition process answers an
+            // instant it already served `done` and changes nothing. No two seats share an instant (`ARC-341`).
+            if begun
+                .head_actor
+                .is_some_and(|actor| external.iter().any(|&k| observers[k] == actor))
+            {
+                begun.start -= 1;
+            }
             Some(hosting)
         }
         _ => None,
@@ -370,6 +379,9 @@ struct Begun {
     /// The genesis facts, when this invocation began the world.
     began: Vec<EventEnvelope>,
     how: String,
+    /// The actor of the request at the save's head, when the head was one: a resumed external seat's step there may
+    /// have stopped before its consult, and is stepped again (`ARC-383`).
+    head_actor: Option<EntityId>,
     /// What each external seat perceived, when the cognition process hosts them (`run --cognition`).
     pub(crate) hearing: Option<Hearing>,
 }
@@ -426,6 +438,7 @@ impl Begun {
                 next_action: 1,
                 began,
                 how: "in memory".to_owned(),
+                head_actor: None,
                 hearing: None,
             });
         };
@@ -455,6 +468,7 @@ impl Begun {
                 next_action: 1,
                 began,
                 how: format!("created {file}"),
+                head_actor: None,
                 hearing: None,
             });
         }
@@ -462,7 +476,7 @@ impl Begun {
         let backend = SqliteBackend::open(save, Durability::ProcessCrash).map_err(stopped)?;
         let genesis = genesis_instant(&backend)?;
         let head = backend.head().map_err(stopped)?;
-        let head_was_a_request = head_input(&backend, head)?;
+        let head_actor = head_input(&backend, head)?;
         pack.check_configuration(&saved_genesis(&backend).map_err(stopped)?)
             .map_err(described)?;
         let composed = pack.compose().map_err(described)?;
@@ -479,7 +493,8 @@ impl Begun {
             genesis,
             // A request at the head was that consult's; anything else leaves the head's instant to
             // be consulted (step-08 HD-7).
-            start: if head_was_a_request { now + 1 } else { now },
+            start: if head_actor.is_some() { now + 1 } else { now },
+            head_actor,
             next_action,
             began: Vec::new(),
             how: format!(
@@ -513,10 +528,10 @@ pub(crate) fn genesis_instant(backend: &SqliteBackend) -> Result<i64, String> {
     Ok(entry.input.at().seconds())
 }
 
-/// Whether the head revision's input was a request.
-fn head_input(backend: &SqliteBackend, head: WorldRevision) -> Result<bool, String> {
+/// The actor of the head revision's input, when it was a request.
+fn head_input(backend: &SqliteBackend, head: WorldRevision) -> Result<Option<EntityId>, String> {
     if head == WorldRevision::GENESIS {
-        return Ok(false);
+        return Ok(None);
     }
     let row = backend
         .revisions_after(WorldRevision::from_raw(head.raw() - 1))
@@ -525,7 +540,10 @@ fn head_input(backend: &SqliteBackend, head: WorldRevision) -> Result<bool, Stri
         .ok_or_else(|| "[mineworld] the save's head has no journal row".to_owned())?
         .map_err(stopped)?;
     let entry: JournalEntry = format::decode(&row.entry, "journal entry").map_err(stopped)?;
-    Ok(matches!(entry.input, WorldInput::Dispatch { .. }))
+    Ok(match &entry.input {
+        WorldInput::Dispatch { intent, .. } => Some(intent.actor()),
+        _ => None,
+    })
 }
 
 fn stopped(error: PersistError) -> String {

@@ -527,3 +527,46 @@ fn a_home_ahead_of_the_save_is_refused_by_name() {
         "{said}"
     );
 }
+
+/// A child that stops after a submit, before its step is done (a model that failed after a stride's `walk-step`): the
+/// resumed run steps that seat's instant again, so the cognition process can finish it there (red team 751 Q1).
+#[test]
+#[ignore = "needs the Python workspace (uv sync --locked): run by the python layer, scripts/ci_layer.py"]
+fn a_step_stopped_after_a_submit_is_stepped_again_on_resume() {
+    let save = fresh("lockstep-stopped-after-submit");
+    let log = fresh("lockstep-stopped-after-submit-log");
+    std::fs::create_dir_all(&log).expect("a log directory");
+    let (first, second) = (log.join("first.jsonl"), log.join("second.jsonl"));
+    let said = failed(&hosted(
+        &save,
+        "1",
+        &[
+            "--mode",
+            "talk-then-fatal",
+            "--every",
+            "13",
+            "--log",
+            first.to_str().expect("UTF-8"),
+        ],
+    ));
+    assert!(said.contains("failed after a submit"), "{said}");
+    let frames = |path: &Path| -> Vec<Value> {
+        std::fs::read_to_string(path)
+            .expect("the child's log")
+            .lines()
+            .map(|line| serde_json::from_str::<Value>(line).expect("a frame"))
+            .filter(|frame| frame["t"] == "step")
+            .collect()
+    };
+    let stopped_at = frames(&first).last().expect("a step")["at"].clone();
+    succeeded(&hosted(
+        &save,
+        "1",
+        &["--mode", "quiet", "--log", second.to_str().expect("UTF-8")],
+    ));
+    assert_eq!(
+        frames(&second).first().expect("a step")["at"],
+        stopped_at,
+        "the stopped instant is stepped again"
+    );
+}
