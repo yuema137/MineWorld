@@ -245,22 +245,11 @@ TQ=$T/qwen; TL=$T/luna; mkdir -p $TQ $TL
 
 **每个模型的配置**都是复制 `cognition/lm-controller/examples/local.toml` 后做下面的改动。
 
-**qwen**（`$TQ/local.toml`）。在 `[backends.local]` 下设：
-- `model = "qwen3.5:9b-q4_K_M-mwgate"`；
-- `structured_output = "json_schema"`。只有这一项和 #565 的 live gate 9 一致。gate 9 的预算和 controller 设置不同：每小时
-  7 次调用、`max_calls = 1`、`feeling = false`。
-
-然后加上这一段：
-
-```toml
-[budgets]
-calls_per_wall_hour = 120
-tokens_per_wall_day = 2000000
-```
-
-需要这一段，是因为默认值（每个 seat 每小时 20 次调用、每天 30 000 个 token）大约七次决策后就会让 seat 停下，之后退回 `rule`。
-没有 `ledger` 时，预算的计数存在内存里，每次会话重新开始，对不花钱的模型没有坏处。PR #716 会把这两项直接放进示例。等它合并到
-`main`，qwen 的配置就只是：复制示例，只改 `model`。
+**qwen**（`$TQ/local.toml`）。复制示例，只改 `[backends.local]` 下的 `model`，改成 `model = "qwen3.5:9b-q4_K_M-mwgate"`。
+从 #716 起，示例本身就设了 `structured_output = "json_schema"`（#565 的 live gate 9 对这个模型用的设置），以及每小时
+120 次调用、每天 2 000 000 个 token 的 `[budgets]` 表。只有 `structured_output` 和 gate 9 一致；gate 9 的预算和 controller 设置
+不同（每小时 7 次调用、`max_calls = 1`、`feeling = false`），所以这不是 gate 9 的配置。这个 `[budgets]` 表对这项检查够用：默认值（20 次调用、30 000 个 token）大约七次决策后
+就会让 seat 停下。没有 `ledger` 时，预算的计数存在内存里，每次会话重新开始，对不花钱的模型没有坏处。
 
 **luna**（`$TL/local.toml`），和 2026-12-06 实际运行的完全一样：
 - 在 `[recording]` 下设 `mode = "record"` 并加 `cassette = "calls.jsonl"`，这样每次调用和它的 token 用量都有记录；
@@ -281,6 +270,10 @@ max_in_flight       = 2                                 # the default, stated as
 call_timeout_s      = 20                                # the default, stated as run
 ```
 
+这里不用按世界日计的预算（MA-3a，PR #691）：`calls_per_world_day` 和 `tokens_per_world_day` 只有写在 `[budgets]` 下才生效。
+MA-3a 之前的版本写下的 `ledger` 不做迁移：第一次启动时它被改名为 `cognition-state/budget.sqlite.schema1`，由一个新的 ledger
+取代，终端 2 会打印一行 `[cognition] budgets.ledger:` 说明此事。两次 luna 会话要用同一个版本运行，这样上限才能跨越两次会话。
+
 **依次跑每个模型**（`X` 是 `$TQ` 或 `$TL`）。在 checkout 根目录开两个终端，最后再用第三个终端查看。终端 1 运行无界面的世界，
 Alice 用语言模型，其他人用规则：
 
@@ -298,7 +291,8 @@ luna 要先把 key 放进这个 shell，而且只放这一个：只导出 `OPENA
 . ~/.config/mineworld/secrets.env; export OPENAI_API_KEY; test -n "$OPENAI_API_KEY" && echo "key set"
 ```
 
-然后，两个模型都一样：
+然后，两个模型都运行下面的命令。如果 7878 端口已被占用，给终端 1 加 `--listen 127.0.0.1:<port>`，并在 `local.toml` 里把
+`server = "ws://127.0.0.1:<port>/ws"` 设成一致。
 
 ```sh
 $MW decisions worlds/market-town --decisions cognition/lm-controller/examples/alice-lm.decisions.yaml --json > $X/seats.json
@@ -306,7 +300,11 @@ MINEWORLD_INVITE=trial-a-invite uv run python -m mineworld_cognition --config $X
 ```
 
 让它跑十分钟：Market Town 的时间倍率是 12，约两个模拟小时，够居民在咖啡馆和 Alice 说话。先在终端 2 按 Ctrl-C，再在终端 1
-按 Ctrl-C。**记下终端 2 的最后一行**（`alice: consults N, acted M, invalid_answers …, fallbacks …`）。然后：
+按 Ctrl-C。**记下终端 2 的最后一行**（`alice: consults N, acted M, invalid_answers …, fallbacks …, budget_refusals …`）。如果某个 `[budgets]` 上限让 seat 停下，
+终端 2 会打印下面这样的行，每个上限、每个时间窗只打印一次：`[cognition] alice: budget reached: tokens_per_wall_day <spent> of
+<ceiling> tokens used in the rolling 24 h (this call asked <n> more); no model call until the window frees. Raise
+[budgets] tokens_per_wall_day in the cognition configuration.` 调用次数上限的那一行写的是 `calls_per_wall_hour` 和 rolling hour。
+`budget_refusals` 统计这些决策，Alice 在这些决策上退回 `rule`。然后：
 
 ```sh
 $MW inspect $X/lm --last 3 | grep -E '^world|^head'      # 世界实例 id，以及 t<秒> 形式的最新时间
@@ -358,29 +356,38 @@ cat $TL/calls/*.jsonl $TL/calls.jsonl | grep -o '"input_tokens": [0-9]*\|"output
 `acted` 没有最低数值，因为 `docs/MVP.md` 没有定义。但两次会话的 consults、acted、invalid_answers、fallbacks 都要记下来（§3），
 这样大部分回答无效的运行也看得出来。
 
+**怎么看这些计数。**
+- **`acted` > 0 仍然是通过条件。**
+- **`invalid_answers` 统计的是失败的尝试，不是决策次数。** 每一次回答无效的尝试记一次，而一次决策可能重试，所以它可能比
+  `consults` 还大（qwen 例子的第 1 次会话：10 次决策里 11 次）。
+- **健康的会话在大多数决策上都会行动，** 无效回答和超时比决策次数少得多，就像 luna 的例子和 qwen 的第 2 次会话那样。
+- **如果无效回答或超时比 `acted` 还多，** 像 qwen 的第 1 次会话那样（acted 4，超时 6 次），多半是机器负载高。看一下 `uptime`，
+  在空闲的机器上重跑，并把负载和结果一起报告。
+
 **这项检查没有说明什么。**
 - A-5 还要求记忆库里*只*有 Alice 感知过的东西。这项检查只对 trace 引用的编号验证了这一点。记忆库的其余部分依靠 #565 自己的验收：
   它的纠正记忆场景。
 - Alice 的回复是否真正用上她记得的内容，也是 #565 的验收：那个场景，加上它在固定 qwen 模型上的 live gate 9。
+  同一个 gate 在 luna 上（2026-12-06）只在 (e) 上失败（`pr-playable-dialogue-memory.md` §11.28）。按两个模型都要通过的
+  规定，luna 上的这一半在某个修复在两个模型上都通过 gate 之前保持未完成；候选是 B2 设计
+  （`pr-dialogue-b2-fact-recalls.md`，2026-12-06 冻结，尚未实现）。
 
 停掉模型（或者根本不启动），Alice 继续按 `rule` 生活，检查 9 已经说明了这一点。
 
-`68a312f05` 的例子（2026-12-06）：
+例子（2026-12-06）。qwen 在 `d69d8b815`（#716 已合并）上运行，复制了示例、只改了 `model`。luna 在 `68a312f05` 上运行。
 
-| | qwen `qwen3.5:9b-q4_K_M-mwgate` | luna `gpt-5.6-luna` |
+| | qwen `qwen3.5:9b-q4_K_M-mwgate`，`d69d8b815` | luna `gpt-5.6-luna`，`68a312f05` |
 | --- | --- | --- |
-| 第 1 次，10 分钟 | consults 16，acted 11，无效回答 2，后备 1 | consults 39，acted 37，无效回答 1，后备 0 |
-| 第 2 次，5 分钟 | consults 14，acted 13，无效回答 0，后备 0 | consults 11，acted 10，无效回答 0，后备 0 |
-| `cited … not perceived …` | `cited 32  not perceived 0` | `cited 34  not perceived 0` |
-| 比较结果 | `11 people in recall-1, 0 lost or with fewer exchanges`；Bob 24 → 51，Grace 33 → 48 | `11 people in recall-1, 0 lost or with fewer exchanges`；Bob 31 → 50，Grace 39 → 55 |
-| Alice 说的话（例子） | "Morning, Grace. Coffee's ready."；"Good morning, Grace. I remember you." | "I remember. You asked if I'd been here long, and I said I was meant to start at five-thirty." |
+| 第 1 次，10 分钟 | consults 10，acted 4，无效回答 11，后备 6，budget_refusals 0（超时 6 次、breaker 触发 1 次，机器负载高） | consults 39，acted 37，无效回答 1，后备 0 |
+| 第 2 次，5 分钟 | consults 9，acted 8，无效回答 1，后备 1，budget_refusals 0 | consults 11，acted 10，无效回答 0，后备 0 |
+| `cited … not perceived …` | `cited 34  not perceived 0` | `cited 34  not perceived 0` |
+| 比较结果 | `11 people in recall-1, 0 lost or with fewer exchanges`；Bob 10 → 23，Grace 29 → 38 | `11 people in recall-1, 0 lost or with fewer exchanges`；Bob 31 → 50，Grace 39 → 55 |
+| Alice 说的话（例子） | "Not for long. Just got started."；"That was a long time ago." | "I remember. You asked if I'd been here long, and I said I was meant to start at five-thirty." |
 | 花费 | US$0 | `calls 51  input 92718  output 4204  US$0.0236` |
 
-在这个版本上第一次运行时，复制了 `local.toml` 而只改了 `model`，结果失败了：
+#716 之前，示例里是 `structured_output = "none"`，也没有 `[budgets]` 表。在 `68a312f05` 上复制它、只改 `model` 的那次运行失败了：
 - 14 次决策里，Alice 通过模型行动 0 次，无效回答 14 次（`not_offered`、`unknown_person`、超时）；
-- 大约七次决策之后，默认的 token 预算拒绝了之后的所有调用（`tokens_per_wall_day`）。
-
-上面的 qwen 设置就是让这项检查通过的原因。
+- 大约七次决策之后，默认的 token 预算拒绝了之后的所有调用。
 
 ## 3. 要回报什么
 

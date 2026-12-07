@@ -1,0 +1,7 @@
+placebo mt-placebo-currency vs mt-base: spoke rows (time, place, payload) identical in 30 runs, differ in 0
+placebo mt-spoke-private vs mt-base: spoke rows (time, place, payload) identical in 30 runs, differ in 0
+placebo mt-rel-f5 vs mt-base: spoke rows (time, place, payload) identical in 30 runs, differ in 0
+placebo mt-rel-f20 vs mt-base: spoke rows (time, place, payload) identical in 30 runs, differ in 0
+placebo mt-rel-decl100 vs mt-base: spoke rows (time, place, payload) identical in 30 runs, differ in 0
+placebo mt-norel vs mt-base: spoke rows (time, place, payload) identical in 30 runs, differ in 0
+placebo sc-norel-rule vs sc-rule: spoke rows (time, place, payload) identical in 30 runs, differ in 0
