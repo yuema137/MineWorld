@@ -2873,9 +2873,16 @@ CA-12 cursor_unavailable, both worlds. Ephemeral server: a join with perceived {
 
 CA-13 A resume of a long save does not stall the world. A 300-day market-town save (`mineworld run
       --days 300 --save`), hosted with --town; a client joins with perceived {since: null}: the
-      backfill completes without lagged, and the world thread's p99 tick in the shutdown line is
+      `welcome` and the `clock` arrive within 2 s of the `join`; no more than 2 s pass from the
+      `clock` to the first backfill frame, or between consecutive backfill frames; the backfill
+      completes without lagged; the connection's pending live facts never exceed half of
+      `perceived_backlog` while it runs; and the world thread's p99 tick in the shutdown line is
       ≤ 50 ms (CP-B4 as ruled on D-SB12; the maximum is reported beside it and recorded). Backfill
-      wall time and fact count recorded.
+      wall time, fact count, time to welcome, time from `clock` to the first backfill frame, the
+      longest gap between backfill frames, the peak pending depth, and the server's peak RSS (base
+      and head) recorded. These latency bounds are for `since: null`; a resume near the head waits
+      for the read after the `clock` (§5.8, QS11C-8). (Amended by pr-ca13-streamed-backfill §6.1,
+      operator ruling 2026-12-06.)
       [tools/cli/tests/perceived.rs, #[ignore] if > 2 min, run in the close commit]
       M-CA13 history read on the world thread → the p99 tick bound fails.
 
