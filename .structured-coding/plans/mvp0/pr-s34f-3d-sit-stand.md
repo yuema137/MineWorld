@@ -3262,6 +3262,35 @@ at its cause.** Owner: Claude (Opus 5.5), resuming on `f8d76047`. Logs and scrip
       (Stand 1.00, Walk 1.39-1.40), `seat_bodies_check` PASS (gate 1 / 1 / 1), `leave_rising_check` PASS,
       `seat_measure_check` PASS, `fps-invariance` PASS (table unchanged); M2 again: `stand_animates_check`
       FAIL 4, `fps-invariance` FAIL 24; `human.gd` restored, `cmp` equal.
+  - [x] **CI red at `afa5ac954` (run 47762706895), the client rules (CLAUDE.md §4 rules 3, 15), fixed in the code.**
+    `tests/acceptance/tests/client_rules.rs` failed on every OS (#608's client scripts had not met it on a run
+    since they were written). No rule is widened; each finding is fixed where it is, or admitted through the
+    rule's own list where the file is the client's request builder, as the 2D client's is:
+    - I-e-4, `slice/furnishings.gd` read the posture component `sit-points` itself: it now reads
+      `MineWorldSitRule.disclosed_of(obs)`, the shared sit module (the place is the observer's, as before).
+    - `slice/intents.gd`'s `walk-step`, `sit`, `stand`: the 3D client's one request builder, admitted in
+      `ACTION_LITERALS` with the 2D `intents.gd`'s reasons (the shared chain's constants; one stride of a planned
+      walk). Admissions 42 -> 44.
+    - `human_seat.gd` (8 lines) and `stand_animates_check.gd` named the animation state `"move"`: the state is
+      now `Human.MOVE_STATE`, named once in `human.gd` (admitted there, its reason updated); the stale
+      `human.gd` `"sit"` admission (the AnimationNodeTransition input this PR's state machine replaced) is
+      removed, so it no longer admits nothing.
+    - `slice_probe_sit.gd`'s seat dictionary key `"stand"` (where the probe walks to) is `"approach"`.
+    - Rule-named declarations that are measurements, not server rules: `clip_contact.gd` `REACH_M` ->
+      `AROUND_M` (how far around a seat drawn triangles are taken), its local `reach` -> `rings` (grid cells
+      searched); `human_seat.gd` `_seat_reach` -> `_take_seat_m` (the seat height a take reaches).
+    - Local: `client_rules` 13/13; the `mineworld-acceptance` crate all pass; gdparse 169, 0 failed;
+      `stand_animates_check`, `leave_rising_check`, `seat_bodies_check`, `seat_measure_check` PASS
+      (`_scratch/s34f/s14/rules/`).
+    - **Windows python 1/3, `test_play_sit_mcp.py::test_an_agent_sits_and_stands[lakeside]`: not this PR.** The
+      server offered `sit` at long-table.2 `target_unavailable` while the view showed it free (seated points
+      long-table.3 and long-table.1): an offer/view disagreement in the server and agent path. #608 changes no
+      file that path reads (`git diff origin/main` over `systems`, `worlds`, `entities`, `cognition`,
+      `clients/agent`, `tools/cli/src`, `crates`: only presentation files, the 3D client's cast manifests,
+      depictions and two other worlds' sit-point depictions). The same case on Windows in the last 60 CI runs:
+      PASSED in 7 runs on other branches (2026-12-06 23:27 to 2026-12-07 06:51, among them `ci/cache-trim`
+      and `mvp0/pr-s33h` beside this run), FAILED only in this run; market-town and social-cafe passed in the same
+      job. Recorded as a flake, for the CI lane; a re-run of the job is the check.
 - Superseded: "Ready for item 4, alone" below; item 4 no longer needs the machine alone.
 - **Ready for item 4**, alone (decision (d)): `_scratch/s34f/s14/run_item4.sh` (`CAST_PRIORITY=1`; the three worlds with
   `--slice-seat-clips=groups`, then the variant seeds 1 and 2). No item-4 run in this session. No server, contract,

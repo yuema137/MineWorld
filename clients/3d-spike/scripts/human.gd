@@ -36,6 +36,10 @@ const MESHY_MATERIAL := "MW_Meshy"
 ## The standing loop every body plays: the 100STYLE `Neutral` idle (CC BY 4.0, `DEP-146`, `LICENSE.100style.txt`),
 ## retargeted at import through the same bone map and humanoid profile as every body (PR S26-c-pose).
 const STAND_LIB := "res://assets/characters/stand_lib.glb"
+## The animation state machine's locomotion state (Stand, Walk and Jog blended by speed), named once: every script
+## that plays or reads it uses this name. It shares its spelling with an action type and builds no request (the
+## client-rules scan admits it here, `tests/acceptance/tests/client_rules.rs`).
+const MOVE_STATE := "move"
 ## Sitting down, sitting and getting up: recorded CMU motion capture takes, one per seat kind (`DEP-166`,
 ## `LICENSE.cmu-mocap.txt`; PR S34-f C1), converted by `tools/blender/clip_from_bvh.py`. Each set is one take of one
 ## performer: a chair-height seat (114_05) and a high stool (13_03). Beside each GLB its sidecar (`.json`) holds the
@@ -581,19 +585,19 @@ func _build_tree(inst: Node, _grip: bool, body: Body, lib_key: Variant = null) -
 	# a transition (a person first seen seated, the probes, a cut seat): into the seated loop by the same cross-fade as
 	# the others (`SEAT_XFADE_S`; the hidden measurements start the loop at once, `_play(..., true)`), out of it at once.
 	var machine := AnimationNodeStateMachine.new()
-	machine.add_node("move", move, Vector2(0, 0))
+	machine.add_node(MOVE_STATE, move, Vector2(0, 0))
 	var row := 1
 	for kind: String in SIT_SETS:
 		for pair in [["down", "SitDown"], ["idle", "SitIdle"], ["up", "StandUp"]]:
 			var n := AnimationNodeAnimation.new()
 			n.animation = "%s_%s" % [kind, pair[1]]
 			machine.add_node("%s_%s" % [kind, pair[0]], n, Vector2(300 * row, 200 * (["down", "idle", "up"].find(pair[0]))))
-		_seat_transition(machine, "move", kind + "_down", false)
+		_seat_transition(machine, MOVE_STATE, kind + "_down", false)
 		_seat_transition(machine, kind + "_down", kind + "_idle", true)
 		_seat_transition(machine, kind + "_idle", kind + "_up", false)
-		_seat_transition(machine, kind + "_up", "move", true)
-		_seat_transition(machine, "move", kind + "_idle", false)
-		_seat_transition(machine, kind + "_idle", "move", false, 0.0)
+		_seat_transition(machine, kind + "_up", MOVE_STATE, true)
+		_seat_transition(machine, MOVE_STATE, kind + "_idle", false)
+		_seat_transition(machine, kind + "_idle", MOVE_STATE, false, 0.0)
 		row += 1
 	# a body plays its locomotion from its first frame, as before the seat states: the machine advances from Start to
 	# `move` by itself (an ENABLED transition waits for a travel, and a body nobody sat or stood again stayed in its
@@ -601,7 +605,7 @@ func _build_tree(inst: Node, _grip: bool, body: Body, lib_key: Variant = null) -
 	var start := AnimationNodeStateMachineTransition.new()
 	start.xfade_time = 0.0
 	start.advance_mode = AnimationNodeStateMachineTransition.ADVANCE_MODE_AUTO
-	machine.add_transition("Start", "move", start)
+	machine.add_transition("Start", MOVE_STATE, start)
 
 	_tree = AnimationTree.new()
 	_tree.name = "AnimationTree"

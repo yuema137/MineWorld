@@ -78,7 +78,8 @@ func observe(obs: MineWorldObservation, layout: SliceLayout, world_root: Node3D)
 	var shape: Variant = obs.component_value(here, "place-shape")
 	if typeof(shape) != TYPE_DICTIONARY or shape == _built_from.get(here):
 		return false
-	var seats: Variant = obs.component_value(here, "sit-points")
+	# read through the shared sit module, the one client code that names the posture component (I-e-4)
+	var seats: Variant = MineWorldSitRule.disclosed_of(obs)
 	sit_points[here] = seats if typeof(seats) == TYPE_ARRAY else []
 	_build_into(world_root, here, shape, layout.to_scene(here, {"x": 0, "y": 0}))
 	return true

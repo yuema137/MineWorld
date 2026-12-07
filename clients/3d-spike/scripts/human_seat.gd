@@ -43,8 +43,9 @@ var _seat_over: Dictionary = {}
 ## longer the last when its measurements end was overtaken, and is not drawn.
 var _sit_gen := 0
 var _stood_gen := -1
-## Per set, measured with them: the body's reach on that take ([method seat_reach]).
-var _seat_reach: Dictionary = {}
+## Per set, measured with them: the seat height the body's take reaches, metres ([method seat_reach]); a measurement
+## of the drawn body, not a rule (the server decides who may sit where).
+var _take_seat_m: Dictionary = {}
 ## "<set>@<surface mm>" -> the hips-over-seat as drawn with the feet grounded ([method _measure_seat_grounded]).
 var _seat_grounded: Dictionary = {}
 ## The seat measurements of one look at one scale ("<look>@<scale>" -> { over, hips, grounded, busy }), shared by every
@@ -126,7 +127,7 @@ func sit_on(surface_y: float, animate := false, depth_m := 0.0) -> float:
 		# stood up (or sat elsewhere) while this sit was measuring: it is not drawn (I-34f-2)
 		if _stood_gen == _sit_gen:
 			_leave_seat()
-			h._play("move", true)
+			h._play(Human.MOVE_STATE, true)
 		return -1.0
 	if _seat_was_cut:
 		animate = false
@@ -210,7 +211,7 @@ func stand(animate := false, depth_m := 0.0) -> void:
 		h._play("%s_up" % _seat_set, false)
 		return
 	_leave_seat()
-	h._play("move", true)
+	h._play(Human.MOVE_STATE, true)
 	if animate and _seat_was_cut:
 		# a cut seat is left in one frame; a caller that asked for the clip still hears that standing ended
 		h.seat_settled.emit("up", Vector3.ZERO)
@@ -257,7 +258,7 @@ func seat_cut(surface_y: float) -> bool:
 ## foot grounding raises them (`DEP-144`, fit (c) and (d)).
 func seat_reach(kind: String) -> float:
 	_bind_seat_cache()
-	return float(_seat_reach.get(kind, -1.0))
+	return float(_take_seat_m.get(kind, -1.0))
 
 
 ## Whether this body's legs do not reach the floor from a seat `surface_y` high on the set the seat takes ([method
@@ -265,9 +266,9 @@ func seat_reach(kind: String) -> float:
 ## set measured and that set's reach below the seat. Unmeasured: false.
 func seat_unreached(surface_y: float) -> bool:
 	_bind_seat_cache()
-	if _seat_reach.size() < Human.SIT_SETS.size() or _seat_over.size() < Human.SIT_SETS.size():
+	if _take_seat_m.size() < Human.SIT_SETS.size() or _seat_over.size() < Human.SIT_SETS.size():
 		return false
-	var r := float(_seat_reach[set_for_surface(surface_y)])
+	var r := float(_take_seat_m[set_for_surface(surface_y)])
 	return r >= 0.0 and r < surface_y
 
 
@@ -285,7 +286,7 @@ func _bind_seat_cache() -> Dictionary:
 		_seat_cache[key] = {"over": {}, "hips": {}, "reach": {}, "grounded": {}, "flex": {}, "busy": 0}
 	var e: Dictionary = _seat_cache[key]
 	_seat_over = e["over"]
-	_seat_reach = e["reach"]
+	_take_seat_m = e["reach"]
 	_seat_hips = e["hips"]
 	_seat_grounded = e["grounded"]
 	return e
@@ -339,7 +340,7 @@ func premeasure(heights: Array) -> void:
 		if over > 0.0:
 			await _measure_seat_flexion(height, over)
 	_leave_seat()
-	h._play("move", true)
+	h._play(Human.MOVE_STATE, true)
 	h._inst.visible = shown
 	e["busy"] = int(e["busy"]) - 1
 
@@ -400,7 +401,7 @@ func _measure_seat_flexion(surface_y: float, over: float) -> float:
 	h._inst.position = Vector3(0.0, -h._ground.sole_y if h._ground else 0.0, 0.0)
 	if h._feet:
 		h._feet.set_enabled(false)
-	h._play("move", true)
+	h._play(Human.MOVE_STATE, true)
 	await h.get_tree().process_frame
 	await h.get_tree().process_frame
 	_reference_floor(false)
@@ -451,11 +452,11 @@ func set_for_surface(surface_y: float) -> String:
 	_bind_seat_cache()
 	var order := take_order()
 	for kind: String in order:
-		if float(_seat_reach.get(kind, -1.0)) < 0.0:
+		if float(_take_seat_m.get(kind, -1.0)) < 0.0:
 			return _set_for_hips(surface_y + float(_seat_over.get("chair", 0.0)))
 	var chosen: String = order[0]
 	for i in range(1, order.size()):
-		var mid := (float(_seat_reach[order[i - 1]]) + float(_seat_reach[order[i]])) * 0.5
+		var mid := (float(_take_seat_m[order[i - 1]]) + float(_take_seat_m[order[i]])) * 0.5
 		if surface_y >= mid:
 			chosen = order[i]
 	return chosen
@@ -488,11 +489,11 @@ func _measure_seat(kind: String) -> float:
 		await h.get_tree().process_frame
 		_seat_hips[kind] = h.skeleton.get_bone_global_pose(h.skeleton.find_bone("Hips")).origin.y
 		_seat_over[kind] = SeatContact.hips_over_seat(h)
-		_seat_reach[kind] = _reach_now()
+		_take_seat_m[kind] = _reach_now()
 		# back to standing, so a transition starts from the standing state the body was drawn in: still hidden, and
 		# with the IK still off, until the tree has written the standing pose again (two frames, as above), so
 		# neither the drawing nor the IK's carried residual keeps anything of the measured seated pose
-		h._play("move", true)
+		h._play(Human.MOVE_STATE, true)
 		await h.get_tree().process_frame
 		await h.get_tree().process_frame
 		if h._feet:
@@ -610,7 +611,7 @@ func _measure_seat_grounded(surface_y: float, over: float) -> float:
 	_seat_phase = "measure"
 	h._inst.position = Vector3(0.0, -h._ground.sole_y if h._ground else 0.0, 0.0)
 	h._feet.set_enabled(false)
-	h._play("move", true)
+	h._play(Human.MOVE_STATE, true)
 	await h.get_tree().process_frame
 	await h.get_tree().process_frame
 	_reference_floor(false)
@@ -637,7 +638,7 @@ func _fit_seat() -> void:
 		_seat_phase = "idle"
 		if not _quiet:
 			h.seat_settled.emit("down", Vector3.ZERO)
-	elif _seat_phase == "up" and state == "move":
+	elif _seat_phase == "up" and state == Human.MOVE_STATE:
 		var offset := h.global_transform.basis * Vector3(h._inst.position.x, 0.0, h._inst.position.z)
 		_leave_seat()
 		if not _quiet:
@@ -652,7 +653,7 @@ func _fit_seat() -> void:
 	var blend := 1.0
 	# while the machine still cross-fades into the seated loop from standing (a seat taken in one frame, [method sit_on])
 	# the height follows the drawn hips as in the transitions (I-34f-7 (a))
-	var fading_in := _seat_phase == "idle" and String(playback.get_fading_from_node()) == "move"
+	var fading_in := _seat_phase == "idle" and String(playback.get_fading_from_node()) == Human.MOVE_STATE
 	if (_seat_phase in ["down", "up"] or fading_in) and h_rest - h_seat > 1e-4:
 		blend = clampf((h_rest - h_now) / (h_rest - h_seat), 0.0, 1.0)
 	var y_stand := -h._ground.sole_y if h._ground else 0.0

@@ -80,7 +80,7 @@ func _case(label: String, spec: Dictionary, gait: float) -> void:
 	var node := String(playback.get_current_node())
 	var off := await _off_rest(n)
 	print("ANIMATES %-22s gait %.2f m/s: node %s, %.2f deg from rest after %d frames" % [label, gait, node, off, FRAMES])
-	if node != "move":
+	if node != Human.MOVE_STATE:
 		_fail("%s at %.2f m/s is in %s, not move, after %d frames" % [label, gait, node, FRAMES])
 	if off < OFF_REST_DEG:
 		_fail("%s at %.2f m/s is drawn %.2f deg from its rest, under %.1f: frozen" % [label, gait, off, OFF_REST_DEG])

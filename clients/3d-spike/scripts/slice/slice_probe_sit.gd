@@ -103,7 +103,7 @@ func _seat(link: SliceLink, point: String) -> Dictionary:
 	var away := (at - pelvis).normalized() if (at - pelvis).length() > 1.0 else Vector2.ZERO
 	return {"pelvis": link.on_drawn_ground(link.to_scene(link.here, {"x": pelvis.x, "y": pelvis.y})),
 		"at": link.on_drawn_ground(link.to_scene(link.here, {"x": at.x, "y": at.y})),
-		"stand": {"x": at.x + away.x * STAND_OFF * Player.CAPSULE_RADIUS * 1000.0,
+		"approach": {"x": at.x + away.x * STAND_OFF * Player.CAPSULE_RADIUS * 1000.0,
 			"y": at.y + away.y * STAND_OFF * Player.CAPSULE_RADIUS * 1000.0},
 		"height": float(pose["seat_height_m"])}
 
@@ -111,7 +111,7 @@ func _seat(link: SliceLink, point: String) -> Dictionary:
 ## Walk to stand in front of `point` and aim at its pick volume, at the seat's point (in front of the pelvis, so a
 ## person sitting there does not take the ray first). Returns the aim, as the link reads it.
 func _face_seat(link: SliceLink, seat: Dictionary) -> Dictionary:
-	await _route_to(link, seat["stand"], 20.0)
+	await _route_to(link, seat["approach"], 20.0)
 	await _hold(0.5)
 	await _aim_at((seat["at"] as Vector3) + Vector3.UP * float(seat["height"]) * 0.5)
 	await _hold(0.2)

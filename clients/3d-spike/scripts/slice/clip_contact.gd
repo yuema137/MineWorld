@@ -18,7 +18,7 @@
 ##     floor by more than that fails, naming the bone.
 ##
 ## The floor's own triangles (any drawn triangle wholly lower than LOWEST_SEAT over the floor: cobbles, a kerb) and
-## what hangs beyond REACH_M over it (open awnings and leaf cards) are left out of the solids; the floor is judged by
+## what hangs beyond AROUND_M over it (open awnings and leaf cards) are left out of the solids; the floor is judged by
 ## its own bound.
 ##
 ## The pose is recorded in the skeleton's update of each processed frame (`Skeleton3D.skeleton_updated`, Godot 4.7:
@@ -38,7 +38,7 @@ const SAMPLE_HZ := 30.0
 ## How long the seated loop plays between the two clips, seconds: one pass of the judged frames, not a bound.
 const IDLE_S := 1.0
 ## How far around the seat drawn triangles are taken, metres: the clips' reach (a body's height) plus the slide.
-const REACH_M := 2.0
+const AROUND_M := 2.0
 ## A drawn surface wholly lower than this above the floor is the floor (cobbles, a kerb, a manhole), not a solid to
 ## clip: the seat probe's LOWEST_SEAT, its own line between a floor and a seat. The floor is judged by its own bound.
 const LOWEST_SEAT := SliceProbeSeat.LOWEST_SEAT
@@ -223,10 +223,10 @@ func _disconnect(sk: Skeleton3D, h: Human, settled: Callable, on_update: Callabl
 ## The drawn triangles near the seat, the floor's left out, with each triangle's owner (the drawn node's name),
 ## binned by plan cell.
 func _solids(drawn: Array, at: Vector3, floor_y: float) -> Dictionary:
-	# up to REACH_M over the floor: what hangs higher (an awning, a canopy's leaf cards) is open, out of a seated
+	# up to AROUND_M over the floor: what hangs higher (an awning, a canopy's leaf cards) is open, out of a seated
 	# body's reach, and would break the inside test's count
-	var near := AABB(Vector3(at.x - REACH_M, floor_y - 0.5, at.z - REACH_M), Vector3(REACH_M * 2.0, REACH_M + 0.5,
-		REACH_M * 2.0))
+	var near := AABB(Vector3(at.x - AROUND_M, floor_y - 0.5, at.z - AROUND_M), Vector3(AROUND_M * 2.0, AROUND_M + 0.5,
+		AROUND_M * 2.0))
 	var faces := PackedVector3Array()
 	var owner: Array[String] = []
 	for root: Variant in drawn:
@@ -250,7 +250,7 @@ func _solids(drawn: Array, at: Vector3, floor_y: float) -> Dictionary:
 				if nrm.length_squared() < 1e-14:
 					continue
 				var top := maxf(a.y, maxf(b.y, c.y))
-				if top - floor_y < LOWEST_SEAT or minf(a.y, minf(b.y, c.y)) > floor_y + REACH_M:
+				if top - floor_y < LOWEST_SEAT or minf(a.y, minf(b.y, c.y)) > floor_y + AROUND_M:
 					continue   # the floor: judged by its own bound
 				faces.append_array([a, b, c])
 				owner.append(name)
@@ -467,13 +467,13 @@ static func seat_surface(near: Dictionary, at: Vector3, fwd: Vector3, seat_top: 
 static func _nearest(solid: Dictionary, p: Vector3) -> Dictionary:
 	var faces: PackedVector3Array = solid["faces"]
 	var grid: Dictionary = solid["grid"]
-	var reach := ceili(DEPTH_SEARCH_M / CELL_M)
+	var rings := ceili(DEPTH_SEARCH_M / CELL_M)
 	var cx := floori(p.x / CELL_M)
 	var cz := floori(p.z / CELL_M)
 	var seen := {}
 	var best := {"d": INF}
-	for dx in range(-reach, reach + 1):
-		for dz in range(-reach, reach + 1):
+	for dx in range(-rings, rings + 1):
+		for dz in range(-rings, rings + 1):
 			var cell: Variant = grid.get(Vector2i(cx + dx, cz + dz))
 			if cell == null:
 				continue
