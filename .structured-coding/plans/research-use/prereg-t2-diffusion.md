@@ -184,7 +184,18 @@ any further change goes to the operator.
 - Anything about real people's rumour spreading (S-3).
 - Spread beyond 3 days or in other worlds, unless run later.
 
-## 9. Phase-1 status (scripted arms; filled in as run)
+## 9. Phase-1 status (scripted arms, run 2026-12-07 on `0d446145b`)
 
-_A-rule-hub and A-mot-hub (seeds 1–30) are queued in phase 1 (`list-phase1.txt`); results will be recorded
-here._
+Each arm ran 30 seeds × 3 days with faults 0. Evidence: `evidence/experiments-2/results/phase1-t2-*.tsv`.
+
+| Arm | `spoke` / 3 days | distinct pairs | token "Harbor City" in any fact | attributed third-party mentions told (pairs) |
+| --- | --- | --- | --- | --- |
+| A-rule-hub | 380 [349, 402] | 38.2 | **0 in 30/30** | 36.2, of which 16.3 before any direct contact |
+| A-mot-hub | 58 [53, 62] | 17.0 | **0 in 30/30** | 6.7, of which 4.1 before direct contact |
+| A-rule-peripheral | identical to hub, seed by seed (rule ignores personas) | | 0 | |
+| A-mot-peripheral | 58 [52, 62]; differs from hub in a few seeds (world ids differ; under investigation, not a T2 measure) | | 0 | |
+
+- **H2.5 holds.** `rule` relays attributions mechanically. Scripted people never carry the token, as §4 states, so
+  S = 0 by construction in every scripted arm.
+- Talk volume under `motivated` after #689 is about 1/7 of `rule`'s. Exposure opportunity in any LM arm will be
+  read against these volumes.

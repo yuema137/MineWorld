@@ -134,6 +134,24 @@ extra spend.
 - Persuasion among people with held positions: there is no Stance (G-6).
 - Long-run compliance: only 3 days.
 
-## 9. Phase-1 status
+## 9. Phase-1 status (scripted arms, run 2026-12-07 on `0d446145b`)
 
-Scripted arms S-* are queued in phase 1 (`list-phase1.txt`). Results will be recorded here.
+30 seeds per arm, faults 0. Evidence: `evidence/experiments-2/results/phase1-t3.tsv` and per-run `t3.tsv`.
+
+| Arm | P(enacted) | yes share (cast, non-Grace) | turnout | late min per shift (from day 0 10:00) | deductions per run |
+| --- | --- | --- | --- | --- | --- |
+| rule p = 300 | 0.17 [0.03, 0.30] | 0.29 | 0.89 | 32.2 | 3.9 |
+| rule p = 500 | 0.50 [0.33, 0.67] | 0.48 | 0.89 | 32.2 | 11.9 |
+| rule p = 700 | 0.77 [0.60, 0.90] | 0.64 | 0.89 | 32.2 | 18.5 |
+| motivated p = 300 / 500 / 700 | 0.17 / 0.50 / 0.77 | same as rule | 0.89 | 30.0 | 4.1 / 12.3 / 18.7 |
+| advocate, rule / motivated, p = 500 | 0.50 / 0.50 | identical to no-advocate, seed by seed | 0.89 | — | — |
+| response on, rule / motivated | 30/30 enacted | — | — | 26.8 / 26.4 | 14.5 |
+| response off, rule / motivated | 0/30 enacted | — | — | 26.8 / 26.4 | 0 |
+
+- **H3.1 holds.** P(enacted) is monotone in p, and P(enacted | p = 500) = 0.50 ∈ (0.2, 0.8).
+- **H3.2 holds.** Deductions occur in every enacted run and in no failed run (0 violations in 240 runs).
+- **F1 manipulation check:** 30/30 in every response arm.
+- **Scripted nulls as registered.**
+  - The advocate changes nothing: scripted seats ignore personas and talk, so the H3.3 baseline is 0 exactly.
+  - Lateness is identical on and off under both scripted controllers, so the H3.4 baseline ratio is 1.00.
+- Turnout is 8/9: Otto holds the `resident` tag but is not a seat, so he never votes.

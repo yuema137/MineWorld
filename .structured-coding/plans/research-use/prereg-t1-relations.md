@@ -127,6 +127,32 @@ Tests follow plan §2.1.
 - Real friendship (S-3).
 - More than 5 days of LM behaviour.
 
-## 9. Phase-1 status
+## 9. Phase-1 status (scripted arms, run 2026-12-07 on `0d446145b`; recorded while H1.4 is on hold)
 
-Scripted arms S-* are queued in phase 1 (`list-phase1.txt`). Results will be recorded here.
+`mt-two-quarters-decay30` at decline −30 / 0 / −100, 30 seeds × 14 days each, plus Social Café. Faults 0. Evidence:
+`evidence/experiments-2/results/phase1-t1-*.tsv`.
+
+| Arm | percentile F | percentile R | divergence gap | P(re-invite \| declined) | friendly ties | isolates | clustering − null |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| rule, −30 | 0.499 | 0.497 | +0.065 [−0.006, 0.138] | 0.78 | 29.5 | 0 | −0.14 |
+| rule, 0 | 0.499 | 0.495 | — (no negative regard) | 0.78 | 30.4 | 0 | −0.09 |
+| rule, −100 | 0.499 | 0.497 | +0.048 [0.013, 0.082] | 0.79 | 24.6 | 0.4 | −0.36 |
+| motivated, −30 | 0.842 | 0.827 | −0.21 [−0.32, −0.11] | 0.72 [0.68, 0.75] | 7.0 | 1.2 | −0.59 |
+| motivated, 0 | 0.857 | 0.828 | — | 0.77 [0.74, 0.79] | 8.2 | 0.4 | −0.64 |
+| motivated, −100 | 0.809 | 0.814 | −0.44 [−0.50, −0.37] | 0.56 [0.54, 0.59] | 4.4 | 3.7 | −0.27 |
+| Social Café rule / motivated | 0.504 / 0.921 | 0.502 / 0.905 | +0.04 / −0.45 | 0.84 / 0.78 | 54.8 / 8.8 | 0 / 0.1 | 0 / −0.16 |
+
+- **H1.1 holds** at every level: 0.499 in [0.48, 0.52].
+- **H1.2:** the percentile holds (≥ 0.81).
+  - The dose-response of P(re-invite | declined) is monotone in its means (0.77 > 0.72 > 0.56).
+  - But the pre-registered "CIs not overlapping" fails between 0 and −30 (0.744 against 0.749). So H1.2's
+    dose-response is **not met as registered**; it holds between −30 and −100.
+- **H1.3 fails.** `motivated`'s friendly-tie clustering is far **below** the co-presence null (−0.59). Talk
+  concentrates on a few repeated partners, and no triangles form.
+- **Divergence.** `motivated` invites people it regards negatively less, and the gap grows with the decline penalty
+  (−0.21 → −0.44). The `rule` gap is positive (+0.05 to +0.07), as noted in §5.
+- **Fold check:** 239 of 240 runs reproduce every crossing exactly. One run (rule, −30, seed 1) mismatches under
+  decay. It is under investigation and excluded from fold-based measures.
+- **Homes** (Market Town two-quarters, rule): pairs in the same home talk more per pair (37.1 against 25.9), but
+  less per co-present hour (0.22 against 0.89), because the homes are crowded places. Homophily is again
+  co-presence.

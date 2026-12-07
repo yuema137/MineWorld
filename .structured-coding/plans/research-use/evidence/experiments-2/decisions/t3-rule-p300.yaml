@@ -1,0 +1,9 @@
+# T3 (research-plan-social-sim §4): every seat rule, boundary commute (lateness occurs), one stance on
+# lateness-fines with base 300 per mille and no own-lateness term. Built like tools/cli/tests/governance_vote.rs.
+models:
+  rule:
+    parameters:
+      commute: { mode: at-boundary }
+      needs: { chance_spend_permille: 0, wake_spread_minutes: 180 }
+      governance: { stances: [ { provision: lateness-fines, base: 300, per_own_lateness: 0 } ] }
+default: rule
