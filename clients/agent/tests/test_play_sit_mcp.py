@@ -50,6 +50,10 @@ so that the agent, standing at its own point, is within reach of the taken one a
 `target_unavailable` for it (the test's own choice, adversary (b))."""
 CHOICES = 5
 """How many sit points one sit may try before it fails by name."""
+SIT_POINT_SPACING_MM = 510
+"""Posture's `SIT_POINT_SPACING` (`systems/posture/src/point.rs`). A person standing closer than this to a sit point
+makes sitting on it `target_unavailable` (`sit_verdict` rule 6, `systems/posture/src/system.rs`), although nobody
+sits on it (#753)."""
 TIME_SCALE = "10"
 WORLDS = posture_worlds(REPOSITORY / "worlds")
 JUDGED_BESIDE_TAKEN: dict[str, bool] = {}
@@ -222,7 +226,7 @@ def own_seat(view: Json, chosen: Json) -> tuple[Json | None, Json]:
         line for line in view["here"]["people"] if field(line, "seated", "point") == chosen["point"]
     ]
     reason = None if offer is None else offer["unavailable"]["reason"]
-    if seated_on and reason == "target_unavailable":
+    if (seated_on or crowding(view, chosen)) and reason == "target_unavailable":
         offers = sit_offers(view)
         others = [
             point
@@ -238,8 +242,33 @@ def own_seat(view: Json, chosen: Json) -> tuple[Json | None, Json]:
         return None, chosen
     raise AssertionError(
         f"the agent's sit point {chosen['point']} is offered {offer} while the view shows it free"
-        f" ({[field(line, 'seated', 'point') for line in view['here']['people']]}) and within reach of"
+        f" ({[field(line, 'seated', 'point') for line in view['here']['people']]}), nobody standing within"
+        f" {SIT_POINT_SPACING_MM} mm of it ({standing(view, chosen)}), and within reach of"
         f" {view['me'].get('position')}"
+    )
+
+
+def standing(view: Json, point: Json) -> list[tuple[object, int | None]]:
+    """Each standing person in `point`'s place, with their distance in mm from it; `None` when the view gives no
+    position."""
+    found: list[tuple[object, int | None]] = []
+    for line in view["here"]["people"]:
+        if line.get("seated") is not None:
+            continue
+        position = line.get("position")
+        if position is None:
+            found.append((line.get("ref"), None))
+            continue
+        if position.get("place") != point["position"].get("place", position.get("place")):
+            continue  # in another place
+        found.append((line.get("ref"), round(apart({"position": position}, point) ** 0.5)))
+    return found
+
+
+def crowding(view: Json, point: Json) -> bool:
+    """Whether a standing person here is closer than `SIT_POINT_SPACING_MM` to `point`, as posture judges it."""
+    return any(
+        away is not None and away < SIT_POINT_SPACING_MM for _, away in standing(view, point)
     )
 
 
@@ -690,6 +719,30 @@ def test_step4_sits_re_picks_a_taken_point_walks_back_and_fails_otherwise() -> N
         own_seat(_step4_view(100, None, "target_unavailable"), a)
     with pytest.raises(AssertionError, match=r"too_far_away.*shows it free.*within reach"):
         own_seat(_step4_view(100, None, "too_far_away"), a)
+
+
+def test_step4_re_picks_a_point_a_standing_person_crowds_and_fails_otherwise() -> None:
+    # #753 (windows-2025, run 47832116088): `point-02` was refused `target_unavailable` while nobody sat on it.
+    # Posture also refuses a point a standing person is closer to than `SIT_POINT_SPACING` (`sit_verdict` rule 6),
+    # and the view shows where people stand: within the spacing `own_seat` re-picks; at it or beyond, or with no
+    # position shown, the refusal is unexplained and fails with the distances.
+    a: Json = {"point": "a", "position": {"x_mm": 0, "y_mm": 0}}
+
+    def crowded(at: int | None) -> Json:
+        view = _step4_view(100, None, "target_unavailable")
+        view["here"]["people"][0]["position"] = None if at is None else {"x_mm": 0, "y_mm": at}
+        return view
+
+    assert own_seat(crowded(SIT_POINT_SPACING_MM - 1), a) == (
+        None,
+        _step4_view(0, None, None)["here"]["sit_points"][1],
+    )
+    with pytest.raises(
+        AssertionError, match=r"nobody standing within 510 mm of it \(\[\(\x27E9\x27, 510\)\]\)"
+    ):
+        own_seat(crowded(SIT_POINT_SPACING_MM), a)
+    with pytest.raises(AssertionError, match=r"\(\[\(\x27E9\x27, None\)\]\)"):
+        own_seat(crowded(None), a)
 
 
 def test_step4_reads_the_reach_the_offer_discloses_and_names_a_place_with_no_free_point() -> None:
