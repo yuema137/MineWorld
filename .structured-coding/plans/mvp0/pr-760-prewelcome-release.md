@@ -69,5 +69,20 @@ welcome in flight is treated as welcomed, and its seat is held. #760's case is n
 ## 5. Ledger
 
 - [x] Design and `PROTOCOL.md` §4.2 amendment (this commit): the `held` state and "Leaving and dropping".
-- [ ] Implementation, P-1, P-2.
-- [ ] M-760 planted and killed.
+- [x] Implementation, P-1, P-2.
+  - `server/src/session.rs`: `Incoming` is `Peekable<SplitStream<WebSocket>>`; `gone_before_welcome` (non-blocking
+    `peek().now_or_never()`, pings and pongs consumed, a text frame left); `greet` returns `Greeted::{Welcomed,
+    NotWelcomed, GoneAfterWelcome}`; `run` ends a never-welcomed connection with `host.leave(seated,
+    Departure::Left)` and returns: no listing, no closing. `session/tests.rs`: the two `greet` unit tests read the
+    new outcome (a failed welcome write is `NotWelcomed`).
+  - Tests in `server/tests/backfill.rs` (the scripted history gains `hold_open`/`open_gate`, and an optional hosted
+    `bob` whose `Counting` controller counts its consults, in `backfill/scripted.rs`):
+    `a_connection_gone_before_its_welcome_releases_the_seat` (P-1) and
+    `a_welcomed_connection_that_drops_still_holds_its_seat` (P-2). Both PASS.
+  - Local: `cargo test -p mineworld-server` all PASS (backfill 12); clippy `-D warnings` and fmt clean.
+- [x] M-760 planted and killed.
+  - Both never-welcomed branches → `Departure::Dropped`: P-1 FAILED ("released, not held: the fallback drives
+    bob again"); P-2 still PASS.
+  - Finding: only the pre-welcome check catches #760's case. Skipping it (`if false && gone_before_welcome(..)`)
+    also fails P-1: writing the welcome to a socket whose client has already closed succeeds (the bytes are
+    buffered), so the write-failure path alone would not release. That path is pinned by the `greet` unit test.
