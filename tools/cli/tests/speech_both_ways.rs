@@ -412,6 +412,78 @@ fn recall_names(recall: &str, id: u64) -> bool {
     })
 }
 
+/// The words her answer quotes from memory: the scripted model (`milestone_d_cognition.remembers`, since #565's
+/// DM-20261128-4 A2') answers `I remember you told me: "…<words>"`, echoing the remembered line less its first word.
+fn recalled_span(answer: &str) -> Option<&str> {
+    answer.split_once("\"…")?.1.strip_suffix('"')
+}
+
+/// Whether `span` is the told line with at most a leading run of whole words elided: a non-empty tail of `told`
+/// that starts at a word boundary (the whole line, for a line without spaces) and keeps the run's unique tag, the
+/// line's last word.
+fn is_told_tail(told: &str, span: &str) -> bool {
+    let Some(elided) = told.strip_suffix(span) else {
+        return false;
+    };
+    let tag = told.rsplit(' ').next().unwrap_or(told);
+    !span.is_empty() && (elided.is_empty() || elided.ends_with(' ')) && span.ends_with(tag)
+}
+
+/// The ids of every fact `person` perceived (`mineworld perceived --json`).
+fn perceived_ids(pack: &str, save: &str, person: &str) -> Vec<u64> {
+    let (status, out) = run_command(&[
+        "perceived",
+        pack,
+        "--save",
+        save,
+        "--person",
+        person,
+        "--json",
+    ]);
+    assert!(status.success(), "mineworld perceived ran for {person}");
+    out.lines()
+        .map(|line| serde_json::from_str::<Value>(line).expect("one PerceivedEvent per line"))
+        .map(|fact| id_of(&fact["id"]))
+        .collect()
+}
+
+#[test]
+fn a_recalled_span_is_the_told_line_less_a_leading_run_of_whole_words() {
+    let told = "I left a red umbrella by the door. (1e3fed00982)";
+    let answer = "I remember you told me: \"…left a red umbrella by the door. (1e3fed00982)\"";
+    assert_eq!(
+        recalled_span(answer),
+        Some("left a red umbrella by the door. (1e3fed00982)")
+    );
+    assert!(is_told_tail(
+        told,
+        "left a red umbrella by the door. (1e3fed00982)"
+    ));
+    assert!(is_told_tail(told, told), "nothing elided");
+    assert!(
+        is_told_tail("雨伞在门边（ab12）", "雨伞在门边（ab12）"),
+        "a line without spaces is echoed whole"
+    );
+    assert!(
+        !is_told_tail(told, "eft a red umbrella by the door. (1e3fed00982)"),
+        "cut inside a word"
+    );
+    assert!(
+        !is_told_tail(told, "I left a red umbrella by the door."),
+        "the tag dropped from the end"
+    );
+    assert!(
+        !is_told_tail(told, "left a blue umbrella by the door. (1e3fed00982)"),
+        "different content"
+    );
+    assert!(!is_told_tail(told, ""), "empty");
+    assert_eq!(
+        recalled_span("I remember you told me: \"left a red umbrella\""),
+        None,
+        "no ellipsis"
+    );
+}
+
 /// A short tag no other run shares, so a line can only be recalled from this run's memory.
 fn nonce() -> String {
     let nanos = SystemTime::now()
@@ -487,9 +559,16 @@ async fn told_then_recalled(world: &World, tells: View, asks: View, told: &str) 
         .iter()
         .find(|f| f.id > asked_fact.id && f.speaker == alice && f.listener == visitor)
         .unwrap_or_else(|| panic!("{label}: Alice answers the asking view: {facts:?}"));
+    let recalled = recalled_span(&answer.words).unwrap_or_else(|| {
+        panic!(
+            "{label}: her answer to the {asks:?} view quotes a remembered line as `\"…<words>\"`: {:?}",
+            answer.words
+        )
+    });
     assert!(
-        answer.words.contains(told),
-        "{label}: her answer to the {asks:?} view quotes what the {tells:?} view told her: {:?}",
+        is_told_tail(told, recalled),
+        "{label}: her answer to the {asks:?} view quotes what the {tells:?} view told her ({told:?}), \
+         eliding at most a leading run of whole words and keeping its unique tag: {:?}",
         answer.words
     );
 
@@ -513,6 +592,26 @@ async fn told_then_recalled(world: &World, tells: View, asks: View, told: &str) 
     assert!(
         recalls.iter().any(|r| recall_names(r, told_fact.id)),
         "{label}: her recalls cite the told line #{}: {recalls:?}",
+        told_fact.id
+    );
+    // DM-20261128-4 A2': the model quotes; the controller resolves the quote to the one line holding it. Her quote is
+    // the told words themselves, and it resolved to the told fact.
+    let quoted = consult["record"]["proposal"]["quoted"]
+        .as_array()
+        .expect("the proposal's quoted recalls");
+    assert!(
+        quoted.iter().any(|q| q["quote"] == json!(told)
+            && q["outcome"] == "resolved"
+            && q["resolved"]
+                .as_str()
+                .is_some_and(|r| recall_names(r, told_fact.id))),
+        "{label}: her quote is the told words and resolves to #{}: {quoted:?}",
+        told_fact.id
+    );
+    // The cited id is a fact Alice herself perceived, not only one the visitor did.
+    assert!(
+        perceived_ids(&world.pack, &save, "alice").contains(&told_fact.id),
+        "{label}: the cited #{} is a fact Alice perceived",
         told_fact.id
     );
     assert_eq!(
