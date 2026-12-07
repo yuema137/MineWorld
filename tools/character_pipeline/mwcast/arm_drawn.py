@@ -1,4 +1,4 @@
-"""The drawn arms against the asset's, frame by frame (PR S26-ac AC-2 and AC-5; PIPELINE.md §15.4).
+"""The drawn arms against the asset's, frame by frame (PR S26-ac AC-2 and AC-5; PIPELINE.md §15.5).
 
 Two ground probe runs of one body, the same protocol (two continuous Stand loops, the second dumped), one with
 its arm table applied (`--arm-clearance on`) and one without (`off`). The dumps carry every bone's origin on

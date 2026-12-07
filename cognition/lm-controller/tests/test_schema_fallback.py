@@ -356,9 +356,10 @@ class GatedTransport(httpx2.AsyncBaseTransport):
     """A transport that, like httpcore, traces `send_request_body.complete` once a request's body is written; here
     the write waits for `opened`, so a test can cut a call before or after its request left."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, hold_s: float = 60.0) -> None:
         self.opened = asyncio.Event()
         self.written = asyncio.Event()
+        self.hold_s = hold_s
 
     async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
         await self.opened.wait()
@@ -366,8 +367,202 @@ class GatedTransport(httpx2.AsyncBaseTransport):
         if trace is not None:
             await trace("http11.send_request_body.complete", {})
         self.written.set()
-        await asyncio.sleep(60)
+        await asyncio.sleep(self.hold_s)
         return httpx2.Response(200, content=json.dumps(ANSWER).encode())
+
+
+def test_an_answered_request_is_counted_once_traced_or_not() -> None:
+    """Red team 565-20261205 (LOW): `requests_sent` counts each answered request exactly once, whether the
+    transport traced the write (counted there, not again on the answer) or emitted no trace (httpx2's mock:
+    counted on the answer, the fallback)."""
+    traced = GatedTransport(hold_s=0)
+    traced.opened.set()
+    config = BackendConfig.model_validate(
+        {"kind": "openai-compatible", "base_url": "http://127.0.0.1:9/v1", "model": "test-model"}
+    )
+
+    async def answered(backend: OpenAICompatibleBackend, calls: int) -> int:
+        try:
+            for _ in range(calls):
+                assert isinstance(await backend.complete(golden_request()), Completion)
+            return backend.requests_sent
+        finally:
+            await backend.aclose()
+
+    assert run(answered(OpenAICompatibleBackend(config, None, transport=traced), 2)) == 2
+    mock = Server(_ok())
+    assert run(answered(_backend(mock, structured_output="none"), 3)) == 3
+
+
+REQUEST_EVENTS = (
+    # httpcore2 2.13.1's stream for one request on a fresh connection whose first connect attempt failed and was
+    # retried after its back-off (`connection.retry.*`, connection.py). One addition is NOT observed behaviour:
+    # httpcore2 completes each trace context once, so `send_request_body.complete` comes once per request; the second
+    # one below is a defensive case for other transports, and it is what pins the once-guard.
+    "connection.connect_tcp.started",
+    "connection.connect_tcp.failed",
+    "connection.retry.started",
+    "connection.retry.complete",
+    "connection.connect_tcp.started",
+    "connection.connect_tcp.complete",
+    "http11.send_request_headers.started",
+    "http11.send_request_headers.complete",
+    "http11.send_request_body.started",
+    "http11.send_request_body.complete",
+    "http11.send_request_body.complete",
+    "http11.receive_response_headers.started",
+    "http11.receive_response_headers.complete",
+    "http11.receive_response_body.started",
+    "http11.receive_response_body.complete",
+    "http11.response_closed.started",
+    "http11.response_closed.complete",
+)
+
+
+class ReplayingTransport(httpx2.AsyncBaseTransport):
+    """Replays `REQUEST_EVENTS` on the request's trace callback, then answers."""
+
+    async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+        trace = request.extensions.get("trace")
+        if trace is not None:
+            for event in REQUEST_EVENTS:
+                await trace(event, {})
+        return httpx2.Response(200, content=json.dumps(ANSWER).encode())
+
+
+def test_a_realistic_trace_stream_counts_each_request_once() -> None:
+    """Coordinator mutant on #718 (survived): counting every `.started` event over-charges on a real stream (several
+    events per request, a connection retry). The repeated body-written event is defensive, not httpcore2's behaviour
+    (see `REQUEST_EVENTS`); it is what catches a missing once-guard. Each request is one request sent, however many
+    events it traces."""
+    config = BackendConfig.model_validate(
+        {"kind": "openai-compatible", "base_url": "http://127.0.0.1:9/v1", "model": "test-model"}
+    )
+    backend = OpenAICompatibleBackend(config, None, transport=ReplayingTransport())
+
+    async def counts() -> list[int]:
+        seen: list[int] = []
+        try:
+            for _ in range(2):
+                assert isinstance(await backend.complete(golden_request()), Completion)
+                seen.append(backend.requests_sent)
+        finally:
+            await backend.aclose()
+        return seen
+
+    assert run(counts()) == [1, 2]
+
+
+class SteppedTransport(httpx2.AsyncBaseTransport):
+    """Replays a given trace stream and records `requests_sent` after each event, then answers, fails mid-request
+    (`httpx2.WriteError`, as httpcore2 raises when a body write fails), or hangs until cancelled."""
+
+    def __init__(self, events: tuple[str, ...], end: str) -> None:
+        self.events = events
+        self.end = end
+        self.backend: OpenAICompatibleBackend | None = None
+        self.counts: list[tuple[str, int]] = []
+        self.reached = asyncio.Event()
+
+    async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+        trace = request.extensions.get("trace")
+        assert trace is not None and self.backend is not None
+        for event in self.events:
+            await trace(event, {})
+            self.counts.append((event, self.backend.requests_sent))
+        self.reached.set()
+        if self.end == "fail":
+            raise httpx2.WriteError("the body write failed")
+        if self.end == "hang":
+            await asyncio.sleep(60)
+        return httpx2.Response(200, content=json.dumps(ANSWER).encode())
+
+
+def _stepped(events: tuple[str, ...], end: str) -> tuple[SteppedTransport, OpenAICompatibleBackend]:
+    transport = SteppedTransport(events, end)
+    config = BackendConfig.model_validate(
+        {"kind": "openai-compatible", "base_url": "http://127.0.0.1:9/v1", "model": "test-model"}
+    )
+    backend = OpenAICompatibleBackend(config, None, transport=transport)
+    transport.backend = backend
+    return transport, backend
+
+
+BEFORE_THE_BODY = (
+    "connection.connect_tcp.started",
+    "connection.connect_tcp.complete",
+    "http11.send_request_headers.started",
+    "http11.send_request_headers.complete",
+    "http11.send_request_body.started",
+)
+
+
+def test_a_request_whose_body_never_completes_is_not_sent_however_much_else_completed() -> None:
+    """Coordinator mutant on #745 (survived): counting on any `.complete` event charges a request whose connection
+    and headers completed but whose body never left. The rule is "a call cut before its body left is not a request
+    sent": a body write that fails, or a call cancelled mid-body, leaves `requests_sent` at 0."""
+    failed, backend = _stepped((*BEFORE_THE_BODY, "http11.send_request_body.failed"), "fail")
+
+    async def fails() -> int:
+        try:
+            outcome = await backend.complete(golden_request())
+            assert isinstance(outcome, BackendFailure) and outcome.reason == "unreachable"
+            return backend.requests_sent
+        finally:
+            await backend.aclose()
+
+    assert run(fails()) == 0
+    assert all(count == 0 for _, count in failed.counts), failed.counts
+
+    hanging, backend = _stepped(BEFORE_THE_BODY, "hang")
+
+    async def cancelled() -> int:
+        call = asyncio.ensure_future(backend.complete(golden_request()))
+        await hanging.reached.wait()
+        call.cancel()
+        try:
+            await call
+        except asyncio.CancelledError:
+            pass
+        await backend.aclose()
+        return backend.requests_sent
+
+    assert run(cancelled()) == 0
+
+
+def test_a_connection_retried_after_a_completed_connect_counts_once_and_only_at_the_body() -> None:
+    """A connect that completed, then a connection that failed and was retried (httpcore2's `connection.retry.*`):
+    nothing counts until the body is written, and then exactly once."""
+    events = (
+        "connection.connect_tcp.started",
+        "connection.connect_tcp.complete",
+        "connection.start_tls.started",
+        "connection.start_tls.failed",
+        "connection.retry.started",
+        "connection.retry.complete",
+        "connection.connect_tcp.started",
+        "connection.connect_tcp.complete",
+        "http11.send_request_headers.started",
+        "http11.send_request_headers.complete",
+        "http11.send_request_body.started",
+        "http11.send_request_body.complete",
+        "http11.receive_response_headers.started",
+        "http11.receive_response_headers.complete",
+    )
+    transport, backend = _stepped(events, "answer")
+
+    async def answered() -> int:
+        try:
+            assert isinstance(await backend.complete(golden_request()), Completion)
+            return backend.requests_sent
+        finally:
+            await backend.aclose()
+
+    assert run(answered()) == 1
+    body = events.index("http11.send_request_body.complete")
+    assert [count for _, count in transport.counts] == [0] * body + [1] * (len(events) - body), (
+        transport.counts
+    )
 
 
 def _cut_through_the_adapter(after_written: bool) -> int:

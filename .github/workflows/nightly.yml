@@ -1103,6 +1103,33 @@ jobs:
           path: artifacts/nightly/
           if-no-files-found: warn
 
+  # ----------------------------------------------------------------------------------- cache-warm
+  # #698: pull requests restore Cargo and import caches and never save them; main is their one writer. Most keys
+  # are written by the nightly's own jobs on main (the layer actions save outside a pull request). Nothing on main
+  # ran the removability checks, so their copies' builds are made here, under the removability layers' own keys,
+  # checking nothing (`ci_removability.py --build-only`). Not a verdict job: the report does not need it, and a
+  # failure to warm the cache is a slower pull request, not a red night. Main only, when main moved.
+  cache-warm:
+    name: cache-warm (removability-${{ matrix.target }})
+    needs: gate
+    if: needs.gate.outputs.run == 'true' && github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [3d, lm]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - uses: ./.github/actions/layer
+        with:
+          layer: removability-${{ matrix.target }}-warm
+          cache: removability-${{ matrix.target }}
+
   # --------------------------------------------------------------------------------------- report
   # The night's verdict, its summary, and the one issue. The only job with a write permission (13c QC-1),
   # through the automatic token; it fails iff the night is red.
@@ -1139,6 +1166,8 @@ jobs:
       - memory-scale-12-mac
       - memory-scale-12-windows
       - optional-linux
+      # Noted, not judged (ci_nightly.py NOTED_JOBS): a failed cache-warm is one line in the night's text.
+      - cache-warm
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -1157,7 +1186,10 @@ jobs:
         with:
           pattern: nightly-*
           path: reports
-      - name: Report the night
+      # The night's own verdict, before anything is reported: this step's conclusion (success: green, failure: red)
+      # is what a later skipped night on the same commit inherits (ci_nightly.py VERDICT_STEP; #721 review R1).
+      # The name is read by the gate: keep them equal.
+      - name: Verdict of the night
         if: always()
         env:
           NEEDS: ${{ toJSON(needs) }}
@@ -1171,5 +1203,16 @@ jobs:
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
           SERVER_URL: ${{ github.server_url }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci_nightly.py night-verdict --artifacts reports
+      # The issues (#298, and the weekly's when it is overdue). It fails only when reporting failed, which it prints;
+      # it never changes the night's verdict above.
+      - name: Report the night
+        if: always()
+        env:
+          GATE_ISSUE: ${{ needs.gate.outputs.issue }}
+          SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/ci_nightly.py report --artifacts reports

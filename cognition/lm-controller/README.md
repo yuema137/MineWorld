@@ -46,6 +46,16 @@ constrained output natively and omits the temperature unless you set `temperatur
 
 A hosted API costs you money; MineWorld never calls one in a test.
 
+**Budgets** (`[budgets]`; `ARC-57`). Every call is checked before it is made. Per seat, the wall ceilings
+`calls_per_wall_hour` (20) and `tokens_per_wall_day` (30 000) bound what you spend per hour of your own day,
+whatever the world's time scale. Optionally, `calls_per_world_day` and `tokens_per_world_day` bound a seat per day
+of the world's calendar (world seconds ÷ 86 400), read from what the seat observes, never from a clock; they are
+unset by default, and `lm-summarise`'s calls count toward them. A refused call reaches no model: the consult ends
+`budget` in the decision log, naming the ceiling, and a hosted seat is handed back to its fallback until the next
+trigger. Set `ledger` to keep the spend across restarts. A ledger from before world-day ceilings is not migrated: on the
+first start it is renamed to `<ledger>.schema1` (kept, never deleted), a fresh ledger replaces it, and one line
+says so; that resets the current wall windows once.
+
 **Subscriptions** (`ARC-60`). API keys, above, are the recommended route for every hosted model. A
 subscription is your account with a vendor, and its terms decide what another program may do with it:
 
@@ -124,7 +134,8 @@ MINEWORLD_INVITE=<the server's invite> python -m mineworld_cognition --config co
 - Ctrl-C or SIGTERM leaves every seat within 5 s and deletes its resume secret, even while the server is
   down or a model call is in flight; a second Ctrl-C, or a stop still running after 15 s, exits at once. A killed
   process leaves nothing behind, and the seat returns to its fallback after the hold. Each seat prints one status line at exit,
-  from its decision log's last counters line.
+  from its decision log's last counters line. `budget_refusals` (consults a `[budgets]` ceiling refused) are also
+  counted in `fallbacks`: do not add the two.
 - When the server's per-seat request budget refuses a request (`rate_limited`), the controller waits at least
   the time the server names and sends the same request again; the model is not asked again (`D-P6b-35`).
 - A seat with a punctual next part of its day is told when it begins and about how long walking there takes,
@@ -155,6 +166,13 @@ Refused, not admitted: `qwen3.5:4b` under `json_schema` on Ollama 0.40.2 (every 
 runtime refuses enforced output); `gpt-5-nano` under `json_schema` (every call answered HTTP 400, so the claim
 was not exercised: inconclusive). Run the spike again after a runtime upgrade; an admission does not carry over
 to a new runtime version.
+
+`examples/local.toml` ships `json_schema`, the setting the dialogue-and-memory gate certified on
+`qwen3.5:9b-q4_K_M` (gate 9, 2026-11-30). It works out of the box on `qwen3.5:9b-q4_K_M` and `qwen3.5:4b-q4_K_M`;
+the example's comment gives the pull commands. The model the example names, the nvfp4 `qwen3.5:4b`, refuses it:
+the controller prints one `structured output dropped` line and asks again without the schema, so that build runs
+as its admitted `none` triple. The example also sets its own `[budgets]`, sized for a free local model. The built-in
+defaults (20 calls an hour, 30 000 tokens a day per seat) are for paid endpoints.
 
 **Choosing the default local model** is an operator-run spike, never run by CI or an agent:
 

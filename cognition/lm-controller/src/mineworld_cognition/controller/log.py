@@ -111,6 +111,8 @@ class Counters(CognitionModel):
     retries_content: int = Field(ge=0, default=0)
     retries_semantic: int = Field(ge=0, default=0)
     fallbacks: int = Field(ge=0, default=0)
+    budget_refusals: int = Field(ge=0, default=0)
+    """Consults a `[budgets]` ceiling refused before any call (outcome `budget`); also counted in `fallbacks`."""
     breaker_trips: int = Field(ge=0, default=0)
     timeouts: int = Field(ge=0, default=0)
     server_refusals: int = Field(ge=0, default=0)
@@ -122,6 +124,9 @@ class Counters(CognitionModel):
     """Triggers lost in the pending slot (`triggers.Pending.offer`): displaced, or dropped behind a person's words."""
     dropped: int = Field(ge=0, default=0)
     handbacks: int = Field(ge=0, default=0)
+    unconfirmed_leaves: int = Field(ge=0, default=0)
+    """Gives-back (`leave`) the server did not confirm (pr-p6-unconfirmed-leave.md, #709): at a handback or at a
+    shutdown. The resume secret is kept, so the held seat is re-taken; counted by the runner, as `handbacks` is."""
     model_calls: int = Field(ge=0, default=0)
     """Calls that reached a backend; a budget refusal and a `queue_timeout` (no slot in time) are not counted."""
     scope_defects: int = Field(ge=0, default=0)
@@ -220,6 +225,8 @@ def counters_from(records: Iterable[DecisionRecord]) -> Counters:
             counts["dropped"] += 1
         if result.outcome in ("fell_back", "budget", "disconnected"):
             counts["fallbacks"] += 1
+        if result.outcome == "budget":
+            counts["budget_refusals"] += 1
         if result.cause == "frame":
             counts["frame_refusals"] += 1
         if result.cause == "deadline":

@@ -292,7 +292,7 @@ def test_counters_count_calls_refusals_and_fallbacks_as_the_engine_ended_them() 
     )
     # timeouts: the transport timeout, then the queued attempt and its deadline cause.
     assert counted == Counters(
-        consults=5, fallbacks=5, timeouts=3, server_refusals=1, model_calls=3
+        consults=5, fallbacks=5, budget_refusals=1, timeouts=3, server_refusals=1, model_calls=3
     )
 
 

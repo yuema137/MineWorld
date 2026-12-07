@@ -1,5 +1,5 @@
-"""CC-14, the standing arm-clearance table of every drawn body (`scripts/check_cast.py`; PR S26-ac revision 5, §9a;
-PIPELINE.md §15.4).
+"""CC-15, the standing arm-clearance table of every drawn body (`scripts/check_cast.py`; PR S26-ac revision 5, §9a;
+PIPELINE.md §15.5).
 
 `cast.py arm-bake --write` records one table per body in `clients/3d-spike/assets/characters/arm_clearance/<id>.json`:
 per Stand clip frame, each arm's shoulder abduction and outward wrist offset, baked from the body's own surface. The
@@ -110,7 +110,7 @@ def table_failures(table: object, character: str, scene: str, root: Path = ROOT)
 
 
 def body_failures(character: str, scene: str, root: Path = ROOT) -> list[str]:
-    """CC-14 for one drawn body: its table exists and is today's."""
+    """CC-15 for one drawn body: its table exists and is today's."""
     path = root / "clients" / "3d-spike" / "assets" / "characters" / "arm_clearance" / f"{character}.json"
     if not path.is_file():
         return [f"no arm-clearance table {path.relative_to(root)} (cast.py arm-bake --write)"]

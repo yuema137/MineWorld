@@ -55,6 +55,9 @@ const MWCF_VERSION := 1
 const STAND_FULL_EVERY := 3
 ## AC-11's cross-fade: 3 s at 30 fps (up 1 s, held 1 s, down 1 s).
 const BLEND_FRAMES := 90
+## A Stand frame's playback step counts as advance up to this many frame times (1 at rate 1; a reset back or a
+## jump forward does not count). It assumes the probe's `--fixed-fps 30` (`FPS`): a frame is 1/30 s of clip time.
+const STEP_ALLOW := 2.0
 ## The stance-lift plant lifts the left foot while its ankle moves backward faster than this share of the gait speed
 ## (a plant's choice of frames, not a gate's rule; G-4w's planted rule is `mwcast/gait.py`'s).
 const STANCE_SHARE := 0.25
@@ -923,15 +926,54 @@ func _ground(h: Human, walk_mps: float, jog_mps: float, gates: RefCounted = null
 	var full_every := 1 if _args.has("stand-full") else STAND_FULL_EVERY
 	var positions := PackedFloat32Array()
 	var theta := {"Left": PackedFloat32Array(), "Right": PackedFloat32Array()}
+	# the positive signal that the Stand loop played (`mwcast/ground.py` `unmeasured`): how far any bone's pose
+	# changed over the loop from its first frame, and how far the Stand clip's own playback advanced, counting only
+	# forward steps of at most STEP_ALLOW frames and the one wrap at the clip's end (a reset back is no advance),
+	# with the longest run of frames that did not advance. The position is read through `Human.stand_clip_position`,
+	# which follows the client's tree layout; a body whose position cannot be read is reported so, never guessed. A
+	# body the probe never animated (issue #704) reads about 0 for the change and the advance; the lowest point
+	# alone cannot say, since a body standing still on the floor reads the same lowest point throughout
+	# (hugo-marchetti: 0.0 mm at rest and over the loop), and the turn from the global rest cannot either (an
+	# unanimated body reads 71° from it).
+	var change := 0.0
+	var first: Array = []
+	var advanced := 0.0
+	var stall := 0
+	var longest_stall := 0
+	var readable := true
+	var length := Human._stand_clip().length
+	var allow := STEP_ALLOW / FPS
+	var last_pos: Variant = h.stand_clip_position()
+	readable = typeof(last_pos) in [TYPE_FLOAT, TYPE_INT]
 	for k in n:
 		await process_frame
 		var poses: Array = _poses[sk]
+		for b in sk.get_bone_count():
+			var q := (poses[b] as Transform3D).basis.get_rotation_quaternion()
+			if k == 0:
+				first.append(q)
+			else:
+				change = maxf(change, rad_to_deg((first[b] as Quaternion).angle_to(q)))
+		var pos_v: Variant = h.stand_clip_position()
+		if readable and typeof(pos_v) in [TYPE_FLOAT, TYPE_INT]:
+			var step := float(pos_v) - float(last_pos)
+			if step < 0.0:
+				step += length  # the one wrap at the clip's end; a reset back lands far over the allowance
+			if step > 0.0 and step <= allow:
+				advanced += step
+				stall = 0
+			else:
+				stall += 1
+				longest_stall = maxi(longest_stall, stall)
+			last_pos = pos_v
+		else:
+			readable = false
 		var y: float = _ground_low(h, gset, poses)[0]
 		lo = minf(lo, y)
 		hi = maxf(hi, y)
 		hips_lo = minf(hips_lo, (sk.global_transform * (poses[hips] as Transform3D)).origin.y - h.global_position.y)
 		lifts.append(_last_lift(h))
-		positions.append(float(h._tree.get(ArmClearance.STAND_POSITION)))
+		positions.append(float(pos_v) if typeof(pos_v) in [TYPE_FLOAT, TYPE_INT] else -1.0)
 		for side: String in theta:
 			var applied: Dictionary = h._arms.last.get(side, {}) if h._arms != null else {}
 			(theta[side] as PackedFloat32Array).append(float(applied.get("theta", 0.0)))
@@ -956,6 +998,9 @@ func _ground(h: Human, walk_mps: float, jog_mps: float, gates: RefCounted = null
 		h.set_gait(v)
 		await process_frame
 		_dump_frame(dump, "blend:%d" % k, true, _poses[sk])
+	out["stand_motion"] = {"position_readable": readable, "loop_change_deg": snappedf(change, 0.01),
+		"clip_advanced_s": snappedf(advanced, 0.001), "clip_length_s": snappedf(length, 0.001),
+		"longest_stall_s": snappedf(longest_stall / FPS, 0.001)}
 	for g in [["walk", "Walk", walk_mps], ["jog", "Jog_Fwd", jog_mps]]:
 		h.set_gait(g[2])
 		var period := roundi((h._player().get_animation(g[1]).length) * FPS)

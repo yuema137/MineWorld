@@ -11,9 +11,12 @@ from pathlib import Path
 
 import pytest
 from binary import REPOSITORY
-from scale_harness import ScaleRun, ScaleSpec, check, run_scale, tiled_world
+from scale_checks import check
+from scale_harness import ScaleRun, ScaleSpec, run_scale, tiled_world
 
-HARNESS = Path(__file__).resolve().parent / "scale_harness.py"
+TESTS = Path(__file__).resolve().parent
+HARNESS = TESTS / "scale_harness.py"
+MODULES = (HARNESS, TESTS / "scale_checks.py", TESTS / "scale_relations.py")
 
 
 @pytest.fixture(scope="module")
@@ -29,12 +32,19 @@ def smoke(tmp_path_factory: pytest.TempPathFactory) -> ScaleRun:
         workers=2,
         sample=2,
         continuity=False,
+        steady=True,
+        window_checks=False,
     )
     return run_scale(spec, scratch)
 
 
 def _one(run: ScaleRun, prefix: str) -> list[str]:
     return [message for message in check(run) if message.startswith(prefix)]
+
+
+def _of(run: ScaleRun, seat: str) -> list[str]:
+    """The planted seat's own messages (`S-n <seat>: ...`): another seat's finding never decides a plant."""
+    return [message for message in check(run) if message.partition(":")[0].split(" ")[-1] == seat]
 
 
 @pytest.mark.real_binary
@@ -72,8 +82,53 @@ def test_each_check_fires_on_its_planted_violation(smoke: ScaleRun) -> None:
     assert _one(replace(smoke, homes=(replace(owner, seats=planted), *others)), "S-5")
     assert _one(with_home(anchor_rows_max=home.anchors_max + 1), "S-6")
     cafe = replace(smoke, spec=replace(smoke.spec, continuity=True))
-    dense = replace(cafe, homes=(replace(home, physical=home.logical), *smoke.homes[1:]))
-    assert _one(dense, "S-7")
+    # AS28-12' (a): sharing lost, the shared lines as large as the seats' own copies would be.
+    unshared = replace(
+        cafe,
+        homes=(
+            replace(home, shared_physical=sum(s.shareable for s in home.seats) + 1),
+            *smoke.homes[1:],
+        ),
+    )
+    assert _one(unshared, "S-7a")
+    # (b): private bytes grew past 1.5 x the plateau point, and a plateau point never measured.
+    plateau = replace(cafe, spec=replace(cafe.spec, plateau_day=1))
+    assert _one(plateau, "S-7b")  # the smoke run has no day-1 measurement: INCONCLUSIVE
+    grown = replace(
+        plateau,
+        homes=(
+            replace(
+                home,
+                seats=(replace(seat, private_at_plateau=100, private_end=151), *home.seats[1:]),
+            ),
+            *smoke.homes[1:],
+        ),
+    )
+    assert any("S-7b" in m and "151" in m for m in _of(grown, seat.seat))
+    # (c): a fact day without its daily pass, a repeated pass, and a seat with one fact day only.
+    for planted in (
+        with_seat(day_passes=seat.day_passes[:-1]),
+        with_seat(day_passes=(*seat.day_passes, *seat.day_passes[-1:])),
+        with_seat(fact_days=seat.fact_days[:1], day_passes=()),
+    ):
+        assert any(m.startswith("S-7c") for m in _of(planted, seat.seat))
+    # The probe's windows: a broken relation, and one that covered nothing (INCONCLUSIVE).
+    windowed = replace(smoke, spec=replace(smoke.spec, window_checks=True))
+    broken = replace(seat, rw0_covered=10, rw0_broken=1, rw1_covered=10, rw1_broken=0)
+    empty = replace(seat, rw0_covered=10, rw0_broken=0, rw1_covered=0, rw1_broken=0)
+    for planted_seat, word in ((broken, "R-W0 broken"), (empty, "R-W1 INCONCLUSIVE")):
+        run = replace(
+            windowed, homes=(replace(home, seats=(planted_seat, *home.seats[1:])), *smoke.homes[1:])
+        )
+        assert any(m.startswith("S-7w") and word in m for m in _of(run, seat.seat))
+    # R-W0 is judged only when the daily passes hold (S-7c): without them only S-7c speaks.
+    no_passes = replace(broken, day_passes=broken.day_passes[:-1])
+    run = replace(
+        windowed, homes=(replace(home, seats=(no_passes, *home.seats[1:])), *smoke.homes[1:])
+    )
+    mine = _of(run, seat.seat)
+    assert any(m.startswith("S-7c") for m in mine)
+    assert not any("R-W0" in m for m in mine), mine
     marked = replace(
         seat, dump_sha256="0" * 64, l2_empty_days=(9,), most_met_in_l3=False, unexplained=3
     )
@@ -87,7 +142,7 @@ def test_each_check_fires_on_its_planted_violation(smoke: ScaleRun) -> None:
 
 def test_the_harness_writes_no_perceived_fact_and_imports_no_model() -> None:
     # AC-g-6: the only file the harness opens for writing is the timings file; no backend, gateway or record.
-    text = HARNESS.read_text(encoding="utf-8")
+    text = "\n".join(module.read_text(encoding="utf-8") for module in MODULES)
     # A bare `open(` or `Path.open(` (never `MemoryHome.open(`, which opens the home) would be a file write.
     assert re.findall(r"\.write_text\(|\.write_bytes\(|(?<![\w.])open\(|\b\w+\.open\(", text) == [
         "MemoryHome.open(",

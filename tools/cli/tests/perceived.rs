@@ -16,6 +16,8 @@ mod support;
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
+use futures_util::{SinkExt, StreamExt};
+
 use headless::{PACK, Tables, fresh, mineworld, run, stderr, stdout};
 use mineworld_contracts::{
     Causation, EntityId, EntityKey, Event, EventEnvelope, PerceivedEvent, PlaceId, Visibility,
@@ -420,12 +422,63 @@ async fn a_resumed_stream_equals_the_offline_export() {
     );
 }
 
-/// CA-13: a resume of a long save does not stall the world. A 300-day seed-7 market-town save
-/// (`MINEWORLD_CA13_SAVE` names one already made, or it is made here — minutes), hosted with `--town`;
-/// a client joins with `perceived { since: null }`. The backfill — the save's whole log, judged off
-/// the world thread — completes without `lagged`, and the world thread's tick on the graceful stop is
-/// within CP-B4's bound (CPU p99 and wall p50, `support/ticks.rs`, F-tick-1); the wall p99 and maximum
-/// are printed beside it, with the backfill's wall time and size.
+/// The server's resident memory, sampled every 100 ms from outside until [`PeakRss::stop`]: the peak, in
+/// KiB. Read with `ps` where there is one (macOS, Linux); `None` elsewhere, and recorded as not measured —
+/// CA-13 records the peak, it does not assert it (pr-ca13 §9: RSS is platform-noisy).
+struct PeakRss {
+    stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    sampler: std::thread::JoinHandle<Option<u64>>,
+}
+
+impl PeakRss {
+    fn watch(pid: u32) -> Self {
+        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let stopped = std::sync::Arc::clone(&stop);
+        let sampler = std::thread::spawn(move || {
+            let mut peak = None;
+            while !stopped.load(std::sync::atomic::Ordering::Relaxed) {
+                let sample = std::process::Command::new("ps")
+                    .args(["-o", "rss=", "-p", &pid.to_string()])
+                    .output()
+                    .ok()
+                    .and_then(|output| String::from_utf8(output.stdout).ok())
+                    .and_then(|text| text.trim().parse::<u64>().ok());
+                if let Some(kib) = sample {
+                    peak = Some(peak.unwrap_or(0).max(kib));
+                }
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            peak
+        });
+        Self { stop, sampler }
+    }
+
+    fn stop(self) -> Option<u64> {
+        self.stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        self.sampler.join().ok().flatten()
+    }
+}
+
+/// The bound CA-13 asserts on the welcome, on the wait from the `clock` to the first backfill frame, and on
+/// every gap between backfill frames (pr-ca13 §6.1, operator ruling Q3′; §14's Windows cold open: 9.6 ms).
+const CA13_BOUND: Duration = Duration::from_secs(2);
+
+/// CA-13: a resume of a long save does not stall the world, and neither does it stall the client. A 300-day
+/// seed-7 market-town save (`MINEWORLD_CA13_SAVE` names one already made, or it is made here — minutes),
+/// hosted with `--town`; a client joins with `perceived { since: null }`.
+///
+/// ```text
+/// the welcome and the clock arrive within 2 s of the join
+/// at most 2 s pass from the clock to the first backfill frame, and between consecutive backfill frames
+/// the backfill completes without lagged
+/// the connection's pending live facts never exceed half of perceived_backlog (the shutdown line's peak)
+/// the world thread's tick on the graceful stop is within CP-B4's bound (CPU p99 and wall p50,
+///   support/ticks.rs, F-tick-1)
+/// ```
+///
+/// Recorded: the backfill's wall time and size, the time to the welcome, from the clock to the first frame,
+/// the longest gap, the peak pending depth and the server's peak RSS. These latency bounds are for
+/// `since: null`; a resume near the head waits for the read after the `clock` (`PROTOCOL.md` §5.8, QS11C-8).
 ///
 /// Every platform: the shutdown statistics need a graceful stop, which `Server::interrupt` gives on
 /// Unix and Windows alike (step-12 §17.14, R-S13-W1; step-14 §15, QW-3).
@@ -464,15 +517,28 @@ async fn a_resume_of_a_long_save_does_not_stall_the_world() {
         None,
     )
     .await;
+    let rss = PeakRss::watch(server.pid());
     let mut client = Client::connect(server.address).await;
     let started = Instant::now();
     client.send(joining("wanderer", None, Value::Null)).await;
+    let (mut welcomed, mut clocked) = (None, None);
+    let mut frames: Vec<Instant> = Vec::new();
     let mut backfilled = 0usize;
     loop {
-        match client.frame().await {
-            ServerFrame::Perceived { events, .. } => backfilled += events.len(),
+        let frame = client.frame().await;
+        let now = Instant::now();
+        match frame {
+            ServerFrame::Welcome { .. } => {
+                welcomed.get_or_insert(now);
+            }
+            ServerFrame::Clock { .. } => {
+                clocked.get_or_insert(now);
+            }
+            ServerFrame::Perceived { events, .. } => {
+                backfilled += events.len();
+                frames.push(now);
+            }
             ServerFrame::Observation { .. } => break,
-            ServerFrame::Welcome { .. } | ServerFrame::Clock { .. } => {}
             other => panic!("the backfill ended in {other:?}"),
         }
     }
@@ -484,14 +550,180 @@ async fn a_resume_of_a_long_save_does_not_stall_the_world() {
             panic!("the connection was closed: {reason:?}");
         }
     }
+    let peak_rss = rss.stop();
+    let welcome = welcomed.expect("a welcome") - started;
+    let clock = clocked.expect("a clock") - started;
+    let first = frames
+        .first()
+        .expect("a backfill frame")
+        .saturating_duration_since(clocked.expect("a clock"));
+    let gap = frames
+        .windows(2)
+        .map(|pair| pair[1] - pair[0])
+        .max()
+        .unwrap_or_default();
+    let ms = |duration: Duration| duration.as_millis();
+    // Printed before the stop, so that a run of a server that prints no backlog line (the base, for its
+    // RSS) still records what it measured.
+    println!(
+        "CA-13: {facts} facts in the save; backfill of {backfilled} facts in {} frames, {:.1} s; welcome {} ms, \
+         clock {} ms after the join; first frame {} ms after the clock; longest gap {} ms; server peak RSS {}",
+        frames.len(),
+        backfill.as_secs_f64(),
+        ms(welcome),
+        ms(clock),
+        ms(first),
+        ms(gap),
+        peak_rss.map_or_else(
+            || "not measured here".to_owned(),
+            |kib| format!("{} MiB", kib / 1024)
+        ),
+    );
     let ended = server.interrupt();
     assert!(ended.success(), "Ctrl-C is a clean stop: {ended:?}");
     let ticks = TickStats::parse(&output.line_starting("[world] ticks ").await);
+    let (peak, bound) = backlog_peak(
+        &output
+            .line_starting("[world] perceived backlog peak ")
+            .await,
+    );
     println!(
-        "CA-13: {facts} facts in the save; backfill of {backfilled} facts in {:.1} s; tick {}",
-        backfill.as_secs_f64(),
+        "CA-13: perceived backlog peak {peak} of {bound}; tick {}",
         ticks.summary()
     );
     assert!(backfilled > 0, "the wanderer learned something in 300 days");
+    assert!(
+        frames.len() >= 2,
+        "not vacuous: a gap needs two frames ({})",
+        frames.len()
+    );
+    assert!(
+        welcome <= CA13_BOUND,
+        "the welcome came {welcome:?} after the join"
+    );
+    assert!(
+        clock <= CA13_BOUND,
+        "the clock came {clock:?} after the join"
+    );
+    assert!(
+        first <= CA13_BOUND,
+        "the first backfill frame came {first:?} after the clock"
+    );
+    assert!(
+        gap <= CA13_BOUND,
+        "{gap:?} passed between two backfill frames"
+    );
+    assert!(
+        peak * 2 <= bound,
+        "the connection's pending live facts reached {peak}, past half of {bound}"
+    );
     ticks.assert_within_budget();
+}
+
+/// `[world] perceived backlog peak N of B` → (N, B).
+fn backlog_peak(line: &str) -> (usize, usize) {
+    let numbers: Vec<usize> = line
+        .split_whitespace()
+        .filter_map(|word| word.parse().ok())
+        .collect();
+    let [peak, bound] = numbers[..] else {
+        panic!("not a backlog line: {line}")
+    };
+    (peak, bound)
+}
+
+/// F-6 through the binary (pr-ca13 §6.4): a client whose socket takes in little joins a 10-day market-town
+/// save with `since: null` and then reads nothing, so the server's backfill reader is left waiting mid-read,
+/// holding the save. A graceful stop ends it — the stop ends every reader before it closes the world — and
+/// then the save directory can be moved: on Windows a handle left open on the save would refuse the rename.
+#[tokio::test]
+async fn a_stop_mid_backfill_lets_go_of_the_save() {
+    let save = fresh("perceived-stop-mid-backfill");
+    let path = save.to_str().expect("a printable path").to_owned();
+    let made = mineworld(&[
+        "run",
+        support::MARKET_PACK,
+        "--headless",
+        "--seed",
+        "7",
+        "--days",
+        "10",
+        "--save",
+        &path,
+    ]);
+    assert!(made.status.success(), "{}", stderr(&made));
+    let mut server = Server::start(&["server", support::MARKET_PACK, "--save", &path]).await;
+
+    let socket = tokio::net::TcpSocket::new_v4().expect("a socket");
+    socket
+        .set_recv_buffer_size(4_096)
+        .expect("a receive buffer");
+    let stream = socket.connect(server.address).await.expect("connected");
+    let (mut client, _) = tokio_tungstenite::client_async(
+        format!("ws://{}/ws", server.address),
+        tokio_tungstenite::MaybeTlsStream::Plain(stream),
+    )
+    .await
+    .expect("upgraded");
+    let join = joining("wanderer", None, Value::Null).to_string();
+    client
+        .send(tokio_tungstenite::tungstenite::Message::Text(join.into()))
+        .await
+        .expect("sent");
+    // The welcome, and then nothing more is read until the server has stopped.
+    loop {
+        let message = tokio::time::timeout(support::PATIENCE, client.next())
+            .await
+            .expect("an answer")
+            .expect("open")
+            .expect("readable");
+        if let tokio_tungstenite::tungstenite::Message::Text(text) = message {
+            match serde_json::from_str::<ServerFrame>(&text).expect("a frame") {
+                ServerFrame::Welcome { .. } => break,
+                ServerFrame::Clock { .. } => {}
+                other => panic!("expected the welcome, got {other:?}"),
+            }
+        }
+    }
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let stopping = Instant::now();
+    let ended = server.interrupt();
+    let took = stopping.elapsed();
+    assert!(ended.success(), "Ctrl-C is a clean stop: {ended:?}");
+
+    // Mid-backfill: what the socket still holds is less than the whole backfill.
+    let mut received = 0usize;
+    while let Ok(Some(Ok(message))) = tokio::time::timeout(support::PATIENCE, client.next()).await {
+        if let tokio_tungstenite::tungstenite::Message::Text(text) = message
+            && let Ok(ServerFrame::Perceived { events, .. }) = serde_json::from_str(&text)
+        {
+            received += events.len();
+        }
+    }
+    let export = mineworld(&[
+        "perceived",
+        support::MARKET_PACK,
+        "--save",
+        &path,
+        "--person",
+        "wanderer",
+    ]);
+    assert!(export.status.success(), "{}", stderr(&export));
+    let lines: Vec<&str> = std::str::from_utf8(&export.stdout)
+        .expect("text")
+        .lines()
+        .collect();
+    eprintln!(
+        "F-6 (binary): stopped in {} ms with {received} of {} backfilled facts sent",
+        took.as_millis(),
+        lines.len()
+    );
+    assert!(
+        received < lines.len(),
+        "the stop came mid-backfill ({received} of {} sent)",
+        lines.len()
+    );
+    let moved = std::path::PathBuf::from(format!("{path}-moved"));
+    std::fs::rename(&path, &moved).expect("the save directory moves: no handle on it remains");
+    std::fs::rename(&moved, &path).expect("and back");
 }

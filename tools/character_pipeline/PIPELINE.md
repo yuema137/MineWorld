@@ -106,7 +106,7 @@ Any other number in a Blender script is a parameter, and a review question (B7) 
 | `pose-sheet <asset.glb or .gltf> --out <dir> [--character-yaml <path>] [--label <name>] [--grip] [--project <dir>] [--plant-seat-gap <m>]` | the step-26 §6.4 pose sheet (§15): frames, `report.json`, `sheet.html`; exit 1 when any frame is flagged | Godot 4.7, windowed |
 | `contact <asset.glb> [--outfit <outfit_manifest.json>] [--tolerances <pack file>]` | C-1 on a body at rest; with `--outfit`, C-2 on an assembled outfit (§18); exit 1 on any FAIL | the root uv environment (numpy, libigl, trimesh, python-fcl) |
 | `ground --out <dir> [--only <id> …] [--write] [--keep-dumps] [--dump-pose]` | the ground and arm contact of every body the 3D client draws (§15.1, G-4w, G-9w, CC-11's readings); `--write` records the blocks CC-9, CC-10 and CC-11 re-judge; exit 1 when a body fails. Run as `uv run --locked python tools/character_pipeline/cast.py ground …` (§15.1, "The reproducing command") | Godot 4.7, headless; the root uv environment |
-| `arm-bake --out <dir> [--only <id> …] [--batch N] [--write] [--keep-dumps] [--plant-arm-adduct <deg>]` | the standing arm-clearance table of every body the 3D client draws (§15.4, CC-14); `--write` copies the tables into the client; exit 1 on any unreached frame. Run as `uv run --locked python tools/character_pipeline/cast.py arm-bake …` | Godot 4.7, headless; the root uv environment |
+| `arm-bake --out <dir> [--only <id> …] [--batch N] [--write] [--keep-dumps] [--plant-arm-adduct <deg>]` | the standing arm-clearance table of every body the 3D client draws (§15.5, CC-15); `--write` copies the tables into the client; exit 1 on any unreached frame. Run as `uv run --locked python tools/character_pipeline/cast.py arm-bake …` | Godot 4.7, headless; the root uv environment |
 | `contact-items [--root <model library>] [--tolerances <pack file>]` | C-3 and C-4 over every prop of the library (§18); exit 1 on a failure that is not a recorded finding | the root uv environment |
 | `contact-scene <dump dir> [--root <model library>] [--tolerances <pack file>]` | the drawn props of a props dump (every `props-*.json` under the directory) against their places' solids and support (§18); exit 1 on a failure that is not a recorded finding | the root uv environment |
 
@@ -778,7 +778,79 @@ understated the lift.
 `cast.py ground --write --write-keys neck` records only the neck block, and `--from-judged <out>/judged.json`
 records a finished run without running the probe again.
 
-### 15.4 The standing arms' clearance (`arm-bake`, CC-14)
+### 15.4 The sitting clips and their gates (CC-14)
+
+Authority: PR S34-f (`.structured-coding/plans/mvp0/pr-s34f-3d-sit-stand.md` §§5.2–5.3, SD-34f-2, SD-34f-3;
+I-34f-5, I-34f-7, I-34f-8; AC-34f-6).
+
+**The motion.** `Human` plays recorded CMU motion capture (`DEP-166`): `SitDown`, `SitIdle`, `StandUp` of a
+chair-height take (114_05, `sit_chair_lib.glb`) and of a high-stool take (13_03, `sit_stool_lib.glb`). The set is
+chosen per seat from the seat height against each take's own seated hips height (scaled to the body). Code only
+fits a clip to a seat (I-34f-7): the pelvis is offset vertically so the body's own seat vertex (`SeatContact`)
+lands on the seat, blended in step with the take's pelvis descent; the take's horizontal hips path is scaled to the
+seat's depth; and `FootGrounding`'s IK (`DEP-144`) keeps the planted feet on the floor (`GroundContact.lift_hips`
+is off while seated, so the seat, not the floor, carries the body). Where the seat is low for the body, the take's
+seated feet reach below the floor and the IK raises them; while the body is on its way into, on or out of the seat,
+the raised planted foot's IK target also steps forward along the floor by the distance that keeps the shin at its
+posed tilt (`FootGrounding.seat_advance`: the thigh keeps its length, `|t + (0, r, a)| = |t|`, with `r` the IK's
+raise) — I-34f-7 (d), amended by the operator's ruling of 2026-11-29. No bone rotation is keyed, searched
+or solved beyond `DEP-144`'s IK.
+
+**The probe** (`clients/3d-spike/tools/sit_gates.gd`, run by `cast.py sit-gates`, headless, in the client
+project as `cast.py feet` runs). Every body the client draws (`mwcast/ground.py bodies()`) sits down, holds the
+seated loop once and stands up at each seat (`--seats height:depth,...`; default the 0.45 m chair seat and Social
+Café's depicted 0.6893 m bar stool), foot grounding on, a `LAYER_WORLD` floor under it. Every drawn frame, after
+every modifier, it records the extreme of:
+- **ROM**, per side, by geometry on the posed skeleton less the rest (the retargeted rest is the humanoid
+  profile's: legs straight down, feet forward, trunk upright): hip flexion/extension (the thigh in the pelvis's
+  sagittal plane), hip abduction/adduction (the thigh's angle out of that plane), hip rotation (the thigh's twist),
+  knee flexion (signed about the pelvis's lateral axis, so hyperextension is negative), ankle dorsiflexion (the
+  change of the shin–foot angle), and trunk flexion (the upper chest's up axis in the pelvis's frame). Ranges
+  (`mwcast/sit_gates.py` `ROM_DEG`, each with its source there): hip −17.4…120 (extension CDC, flexion AAOS),
+  abduction −20…40 (AAOS), rotation ±45 (AAOS 1965, read second-hand: inconclusive), knee 0…135 (AAOS), ankle
+  −50…12.7 (plantarflexion AAOS, dorsiflexion CDC), trunk −25…80 (AAOS 1965, second-hand: inconclusive). AAOS:
+  Greene & Heckman 1994, as tabulated by Hendriks et al. 2020; CDC: Soucie et al. 2011, the lower of the women's
+  and men's means at 20–44, where stricter.
+- **Ground.** Each foot's lowest support point (`GroundContact`'s) against the floor: no sink beyond
+  `floor.sink.foot` of `contact_tolerances.json`.
+- **G-13.** In the seated loop, the lowest seat vertex within ±20 mm of the seat.
+- **Shoulder girdle.** Per side, the clavicle's elevation (`JointAngles.clavicle_elevation`, against the thorax's
+  transverse plane) **less the body's own standing loop**: the probe first plays one whole loop of `Stand` and records
+  its mean per side as `clavicle_zero_deg` (coordinator decision (B) of 2026-12-01, PR S34-f §5.3). The cited bounds
+  (−5.3…+6, Hallaceli et al. 2006; Ludewig et al. 2009) are measured from relaxed standing, which is the standing
+  loop, not the skeleton's rest (the rig's T-pose clavicle, 9.7 / 7.9° above vera-lindgren's standing loop). Also
+  judged on a cut seat's placed seated loop (`SitIdle.placed`). A body without the zero fails.
+**The cross-fade out of the standing loop** (operator ruling 2026-11-29; PR S34-f §5.3). The frames of `SitDown`
+drawn while the engine's cross-fade from `move` still runs (the clip's position below `Human.SEAT_XFADE_S`, or the
+state machine not yet in the clip) blend the standing loop with the take. The probe records them apart, as
+`SitDown.xfade`, and they are judged by the standing loop's own rows only: the ground row (§15.1) here; the arm rows
+(§15.2) are measured on the `Stand` loop itself. Not by the sitting ROM rows nor G-13. Explicitly and only those
+frames: every later frame of `SitDown`, and every frame of `SitIdle` and `StandUp`, is judged by every row
+(`mwcast/sit_gates.py` `XFADE`, `scripts/check_cast.py` `SIT_XFADE`).
+The arm rows of §15.2 are not re-measured on the sitting clips (their measurement lives in `stand_gates.gd`, which
+the client project does not hold).
+
+**Generated variant (AC-34f-6).** `cast.py sit-gates --sweep <seed>` draws three chair seats across 0.42–0.47 m
+(`VISUAL_SLICE.md` §3.4) and depths across the depiction files' range.
+
+**Plants (the design's §8).** `--plant-knee 20` (X-34f-5: the left knee of one chair `SitDown` key 20° past full
+extension), `--plant-lift 2` (X-34f-6: the fit's seated pelvis offset doubled), `--no-ik` (X-34f-7: no foot
+grounding). A planted run is never recorded.
+
+**Recording and re-checking.** `cast.py sit-gates --write` records the per-seat, per-clip extremes (each with the
+frame it occurred on), the ranges, the tolerance file's hash and the verdict as the body's `sit_gates` block (the
+manifest; the reference body's index entry). `scripts/check_cast.py` CC-14 re-judges every recorded extreme in CI.
+
+**Cut seats (PR S34-f §5.4, coordinator decision (iii) of 2026-11-30).** Before a body sits on a seat height it plays
+the recorded clips onto it hidden, with the fit, and records its highest hip flexion (`Human.seat_flexion`, by the same
+`JointAngles.hip_flexion` the probe uses; the cross-fade frames left out). Where that passes the hip-flexion range's
+end, the seat is `cut` for that body: the client draws it seated in one frame and plays no clip, and the probe records
+`{cut: true, seat_flexion_deg}` instead of clip extremes; `mwcast/sit_gates.py` and CC-14 accept a recorded cut only
+when its flexion really passes `ROM_DEG` / `SIT_ROM_DEG`'s end, and count it neither as a pass nor as a miss. The client
+reads the range from `clients/3d-spike/assets/characters/sit_joint_ranges.json` (the same rows, each with its source);
+CC-14 fails when that file differs from `SIT_ROM_DEG`.
+
+### 15.5 The standing arms' clearance (`arm-bake`, CC-15)
 
 Authority: PR S26-ac revision 5 (`.structured-coding/plans/mvp0/pr-s26ac-arm-clearance.md` §9a). The recorded idle
 (`Stand`) crosses a broad or bulky-clothed body's own surface with its arms (G-9w measured up to 103 mm). The
@@ -817,7 +889,7 @@ planted bake (`--plant-arm-adduct`, AC-5(b)) is never written.
 body), `inputs` (each input file's content SHA-256: the recording, `posture.gd`, `hand_pose.gd`, the tolerance file,
 `arm_bake.py`, and the body's scene and buffers) and `inputs_sha256`.
 
-**CC-14** (`scripts/cast_arm_check.py`, run by `scripts/check_cast.py`): every drawn body has its table; each input's
+**CC-15** (`scripts/cast_arm_check.py`, run by `scripts/check_cast.py`): every drawn body has its table; each input's
 content SHA-256 is today's (a Git LFS pointer's `oid` is its content's, so a checkout without the LFS objects reads
 the same); no plant; one row per frame; θ inside 0–180°; s at least 0 and under a metre; no unreached frame. A stale
 table fails naming the file that changed: re-bake.

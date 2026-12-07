@@ -10,12 +10,13 @@
 ##
 ## What it does, after the AnimationTree, `Posture`, `GroundContact` and `FootGrounding`, only in how the body is drawn:
 ##
-## 1. It reads the Stand clip's playback position from the tree and interpolates the table between frames.
+## 1. It reads the Stand clip's playback position (`Human.stand_clip_position`, which knows the tree layout) and
+##    interpolates the table between frames.
 ## 2. Each baked arm is turned outward about the body's forward axis through its shoulder joint by θ, then, where the
 ##    table holds an offset s, the wrist is moved outward by s along the body's lateral axis only (never forward, back
 ##    or up) by a two-bone solve with the elbow's pole held: the same solve the bake judged.
-## 3. Both are scaled by Stand's weight in the locomotion blend (1 standing, 0 from walking pace on, 0 seated): a
-##    linear approximation across cross-fades (§9a.4, AC-11 bounds it).
+## 3. Both are scaled by Stand's weight (`Human.stand_weight`: 1 standing, 0 from walking pace on, 0 in every sit
+##    state): a linear approximation across cross-fades (§9a.4, AC-11 bounds it).
 ## 4. `LimitAngularVelocityModifier3D` after it holds the arm chains under `max_arm_deg_per_s`.
 ##
 ## Refusal. A table baked from another recording (its `stand_clip_sha256` is not the playing Stand's) or under another
@@ -28,8 +29,6 @@ const DIR := "res://assets/characters/arm_clearance/"
 const DATA := "res://assets/characters/arm_clearance.json"
 const INDEX := "res://assets/characters/cast/index.json"
 const SIDES := ["Left", "Right"]
-const STAND_POSITION := "parameters/Locomotion/Stand/current_position"
-const BLEND := "parameters/Locomotion/blend_position"
 
 ## Off: no body gets the modifier (the ground probe's `--arm-clearance off`, the asset-only reading).
 static var enabled := true
@@ -39,10 +38,8 @@ static var plant_deg := 0.0
 static var _clip_hash := {}
 static var _rate := -1.0
 
-var human: Node3D
-var tree: AnimationTree
-## The walking pace at which Stand's weight in the locomotion blend reaches 0.
-var walk_mps := 1.0
+## The body (`Human`): its Stand clip position and Stand weight are read through it, which knows the tree layout.
+var human: Human
 ## Per side: {"theta": PackedFloat32Array, "shift": PackedFloat32Array}; only the baked sides.
 var arms := {}
 var frames := 0
@@ -59,7 +56,7 @@ var _limit: LimitAngularVelocityModifier3D
 
 ## The modifier for body `id`, or null when there is no table (the town figure), the arm clearance is off, or the
 ## table is refused (logged once, naming the body).
-static func for_body(h: Node3D, sk: Skeleton3D, id: String, stand: Animation) -> ArmClearance:
+static func for_body(h: Human, sk: Skeleton3D, id: String, stand: Animation) -> ArmClearance:
 	if not enabled or id == "":
 		return null
 	var path := DIR + id + ".json"
@@ -160,16 +157,6 @@ func reset_limit() -> void:
 		_limit.reset()
 
 
-## Stand's weight in the locomotion blend: 1 standing, falling linearly to 0 at walking pace; 0 seated.
-func stand_weight() -> float:
-	if tree == null:
-		return 0.0
-	if String(tree.get("parameters/Mode/current_state")) == "sit":
-		return 0.0
-	var b := float(tree.get(BLEND))
-	return clampf(1.0 - b / maxf(walk_mps, 1e-3), 0.0, 1.0)
-
-
 ## The table's θ (degrees) and s (metres) for `side` at clip time `t`, linearly between frames, cyclic.
 func at(side: String, t: float) -> Vector2:
 	var row: Dictionary = arms[side]
@@ -184,14 +171,19 @@ func at(side: String, t: float) -> Vector2:
 
 func _process_modification() -> void:
 	var sk := get_skeleton()
-	if sk == null or tree == null:
+	if sk == null or human == null:
 		return
 	if hips_scale < 0.0:
 		var rest := sk.global_transform * sk.get_bone_global_rest(sk.find_bone("Hips"))
 		var here := rest.origin.y - human.global_position.y
 		hips_scale = here / _baked_hips_m if _baked_hips_m > 0.0 and here > 0.0 else 1.0
-	var w := stand_weight()
-	var t := float(tree.get(STAND_POSITION))
+	var w: float = human.stand_weight()
+	var at: Variant = human.stand_clip_position()
+	if w <= 0.0 or typeof(at) not in [TYPE_FLOAT, TYPE_INT]:
+		for side: String in arms:
+			last[side] = {"theta": 0.0, "shift": 0.0}
+		return
+	var t := float(at)
 	var to_sk := sk.global_transform.affine_inverse()
 	var fwd: Vector3 = to_sk.basis * human.global_transform.basis.z
 	fwd = Vector3(fwd.x, 0.0, fwd.z).normalized()

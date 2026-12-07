@@ -486,6 +486,6 @@
       "cafe frontage",
       "interior"
     ],
-    "probe_route": []
+    "probe_route": [["street"], ["cafe"], ["street"]]
   }
 }

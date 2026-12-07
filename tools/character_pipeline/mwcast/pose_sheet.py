@@ -41,12 +41,22 @@ COPIED = (
     "scripts/arm_clearance.gd",  # human.gd builds it (S26-ac); `--arm-clearance off` leaves it out
     "assets/characters/arm_clearance.json",  # its tunables (references only)
     "assets/characters/arm_clearance",  # the baked per-body tables (`cast.py arm-bake --write`)
+    "scripts/joint_angles.gd",  # human.gd's seat cut (class JointAngles) since S34-f §5.4 (iii)
+    "scripts/human_seat.gd",  # human.gd's seat logic (class HumanSeat) since the #608 review split
+    "assets/characters/sit_joint_ranges.json",  # the ranges JointAngles reads
     "assets/characters/foot_grounding.json",
     "shaders/hair_card.gdshader",
     "assets/characters/meshy_d",
     "assets/characters/cast/index.json",  # the reference body's grip side (PIPELINE.md §15.2)
     "assets/characters/stand_lib.glb",  # the recorded standing loop (DEP-146)
     "assets/characters/stand_lib.glb.import",
+    # human.gd builds its seat states from the recorded sitting libraries and sidecars (PR S34-f C1; #704)
+    "assets/characters/sit_chair_lib.glb",
+    "assets/characters/sit_chair_lib.glb.import",
+    "assets/characters/sit_chair_lib.json",
+    "assets/characters/sit_stool_lib.glb",
+    "assets/characters/sit_stool_lib.glb.import",
+    "assets/characters/sit_stool_lib.json",
     "assets/characters/quaternius_ual.glb",
     "assets/characters/quaternius_ual.glb.import",
     "assets/characters/quaternius_ual_bonemap.tres",

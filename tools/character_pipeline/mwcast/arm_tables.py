@@ -1,5 +1,5 @@
 """`cast.py arm-bake`: the standing arm-clearance tables of every body the 3D client draws (PR S26-ac revision
-5, §9a; PIPELINE.md §15.4).
+5, §9a; PIPELINE.md §15.5).
 
 Per batch of bodies it runs the ground probe with the arm clearance off and every Stand frame dumped full
 (`ground.run(arm_clearance="off", stand_full=True, judge=False)`), bakes each body's dump (`arm_bake.bake`),

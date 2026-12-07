@@ -201,7 +201,7 @@ link is a `SkeletonModifier3D` on the body's skeleton, in this order:
 6. **`ArmClearance`** (`arm_clearance.gd`, PR S26-ac revision 5): the standing arms clear the body. The pipeline
    bakes, per body and per `Stand` clip frame, the smallest shoulder abduction (and, where the forearm still meets
    the thigh, the smallest outward wrist offset) at which every arm query vertex is the contact tolerance outside the
-   body core, on the drawn pose (`cast.py arm-bake`; PIPELINE.md §15.4). The client reads the table
+   body core, on the drawn pose (`cast.py arm-bake`; PIPELINE.md §15.5). The client reads the table
    (`assets/characters/arm_clearance/<id>.json`) by the `Stand` clip's own playback position, scaled by Stand's
    weight in the locomotion blend (0 from walking pace on, 0 seated): it turns the upper arm outward about the body's
    forward axis and moves the wrist outward only, never forward, back or up. A `LimitAngularVelocityModifier3D` after
@@ -703,3 +703,21 @@ of their disclosed position once they have not moved for 2 s of world time, unle
 entity id is drawn there already (step-33 SD-S33-7). Neither client holds a copy of the rule
 (`client_rules.rs`, I-f-6); `tools/cli/tests/client_sit_rule.rs` checks that both clients draw the same person
 on a contested seat.
+
+**Disclosed points first (PR S34-f).** Where a place discloses `sit-points`, the disclosed points are the list: a
+disclosed point with no row here fails `--sit-points` by name (world, place, key), and every row is checked against
+what is drawn (pelvis over the drawn seat with margin, every body within ±20 mm of `seat_height_m`, seated feet on
+the floor). Social Café's and Market Town's café rows are S34-e's, measured from the furniture meshes and kept
+unchanged; the rows they lack (the street benches, drawn by the street's place art) are added by
+`tools/presentation/sit_point_depictions.py`, which measures the drawn place art itself: vertical rays every
+`STEP_M` along the point's facing line behind the point, each taking the highest drawn triangle inside the gate's
+window (`LOWEST_SEAT_M` up to the ADA bench height plus the gate's `WINDOW`); the seat is the first run of hits
+within G-13's band (`sit_joint_ranges.json` `seat_contact`), slat gaps under the gate's item-2 margin bridged; the
+row's anchor is the run's middle and its seat height the run's median over the drawn floor. It reads no catalogue
+and has no default: a point with no such run is reported `NO SEAT` and gets no row (Market Town's park benches,
+which the slice does not draw). A value the probe refuses is fixed in the world data or the place art, never in the
+output by hand. How a row is played: a seat whose pelvis lies behind its point
+on the point's facing line, within the takes' own sideways travel, is sat on by the recorded clips
+(`SliceSeating.slide_of`); any other (a chair's point behind the chair, `table-2.2`'s point to the side) is `cut`,
+taken in one frame, until S34-f2. Each depicted point of the drawn place also carries a pick volume on
+`Build.LAYER_TARGET` (`SlicePlayerSeat`), so E sits on the seat the reticle meets.

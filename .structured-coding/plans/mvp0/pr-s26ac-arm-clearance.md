@@ -535,9 +535,9 @@ arm; `proto/{bob,vera,wes}-bisect.txt`):
   - This is step-26 F-S26-12, palm skin weighted to the proximal phalanges, and C3 as written would fail its own AC-7
     fold check. The coordinator is taking a sequencing change to the operator: C3 waits for F-S26-12 (hand weights
     re-derived in pipeline stage 8b).
-- **Baking is paused** until the operator rules on the stance. The tables code, the applier, CC-14 and the tests
+- **Baking is paused** until the operator rules on the stance. The tables code, the applier, CC-15 and the tests
   stay on the branch. When the 22 bodies are baked, they are baked with whichever hand ships: `hand_pose.gd` is one
-  of each table's inputs, so a later hand change makes every table stale in CC-14 until re-baked. The three tables
+  of each table's inputs, so a later hand change makes every table stale in CC-15 until re-baked. The three tables
   baked so far (Bob, Wes, Vera, with `HANGING`) are evidence for the stills and will be re-baked then.
 
 ### 9a.5 Commit plan delta

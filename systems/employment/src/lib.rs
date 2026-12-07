@@ -19,10 +19,14 @@
 //!             wage-deduction-due   deduction on: at once without a manager, or from an accepted
 //!                                  `penalize` — economy answers it
 //!             items-produced       inventory's fact, for the employer, through `produce` (ARC-26)
+//!             provision-applied    a provision its section names with `while:` is in force (ARC-380)
+//!             provision-lifted     … and no longer is; both SystemInternal, caused by governance's fact
 //! provides    penalize             a manager's, offered complete per open lateness, up to its bound
 //! owns        Employment           on the employee; the `employed-by` edge (Person → Organization);
 //!                                  one `shift` Process per job
 //! hears       person-entered-place presence's: arriving at or leaving the workplace mid-shift
+//!             governance's         governance-configured, provision-enacted, provision-repealed:
+//!                                  published types only, no system dependency (ARC-380)
 //! discloses   Employment           to the employee only; a manager's carries `late_staff`
 //! depends on  inventory, presence
 //! ```
@@ -37,6 +41,8 @@
 mod codec;
 mod lateness;
 mod section;
+
+pub mod provisions;
 
 pub mod action;
 pub mod component;
@@ -56,6 +62,7 @@ pub use event::{Hired, LateForShift, ShiftEnded, ShiftStarted, WageDeductionDue,
 pub use interactions::{EmploymentParameters, EmploymentPartial};
 pub use lateness::PENALTY_OUT_OF_BOUNDS;
 pub use process::{ShiftProcess, ShiftState};
+pub use provisions::{ProvisionApplied, ProvisionLifted, ProvisionsProcess, WHILE_UNDECLARED};
 pub use section::AuthoredJob;
 pub use system::{
     BIOGRAPHICAL, EmploymentSystem, SECOND_MANAGER, employed_by, employed_by_declaration,

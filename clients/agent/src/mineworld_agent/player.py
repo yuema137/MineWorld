@@ -147,7 +147,8 @@ WRAPPER_BYTES: Final = 512
 """Room a view leaves for the result around it (a join's handle and seat, an act's outcome)."""
 
 JOIN_PATIENCE: Final = 15.0
-"""Wall seconds a join waits for the seat's first observation."""
+"""Wall seconds a join waits for the seat's first observation with nothing arriving: each backfill frame
+before it restarts the wait (pr-ca13-streamed-backfill §7)."""
 
 CAUSED_PATIENCE: Final = 1.0
 """Wall seconds an accepted act waits for the facts it caused to arrive (pr-s27c §5.6)."""
@@ -239,7 +240,10 @@ class Player:
         """Called with a handle string when that handle's inbox gains facts (S27-d's `MCP` subscription);
         synchronous, and it must not raise."""
         self._handles: dict[str, Handle] = {}
-        self._ending: set[asyncio.Task[None]] = set()
+        self.unconfirmed_leaves = 0
+        """Seats this Player gave back without the world's confirmation (#709), on any path; each also said once on
+        standard error, its state kept."""
+        self._ending: set[asyncio.Task[object]] = set()
         """Lost handles being cleaned up: held so the loop does not drop the tasks."""
         self._states = None if config.state_dir is None else StateDir(config.state_dir)
         self._caps = Caps(max_bytes=config.max_result_bytes - WRAPPER_BYTES)
@@ -306,7 +310,10 @@ class Player:
             try:
                 seat = await opened(streamed)
             except SdkSeatLost as lost:
-                if lost.reason != "cursor_unavailable" or saved is not None:
+                # A saved state with no cursor (kept after an unconfirmed leave, #709) has no position to lose.
+                if lost.reason != "cursor_unavailable" or (
+                    saved is not None and saved.since is not None
+                ):
                     raise
                 # A world without a save keeps no history to stream from its beginning (§5.8):
                 # play it as a client without the stream does (D-c-19). The refusal granted nothing.
@@ -364,6 +371,7 @@ class Player:
             fresh=fresh,
             locale=self._config.locale,
             on_inbox=None if hook is None else partial(hook, name),
+            on_unconfirmed_leave=self._count_unconfirmed_leave,
         )
         handle.pacer = Pacer(
             walking=lambda: _walking(handle),
@@ -379,8 +387,11 @@ class Player:
         """Give this seat back to the world now. The seat returns to its default at once, and the handle ends."""
         handle = self._seated(args.handle)
         del self._handles[args.handle]
-        await handle.stop(give_back=True)
-        return LeaveResult()
+        left = await handle.stop(give_back=True)
+        return LeaveResult(confirmed=left != "unconfirmed")
+
+    def _count_unconfirmed_leave(self) -> None:
+        self.unconfirmed_leaves += 1
 
     def active(self) -> int:
         """How many handles are still playing their seats (not ended, not lost). Read-only; S27-e's pool
