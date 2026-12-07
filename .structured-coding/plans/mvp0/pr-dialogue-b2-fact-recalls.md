@@ -310,3 +310,21 @@ otherwise.
 ## 12. Progress and evidence
 
 - 2026-12-06: frozen (this commit). Implementation not started.
+- 2026-12-06, execution session (branch `mvp0/pr-dialogue-b2-impl` from `main` @ `01472b3c7`, worktree
+  `mineworld-worktrees/impl-b2`, evidence `mineworld-worktrees/_evidence/b2-impl/`). The luna total read from
+  `spend-ledger.md` on `main` at start: **US$0.5604** (#743 not yet merged); that figure, not §11's, is the base.
+- **Commit 1 — `value_words`, the stop list, C1–C4 as pure functions** (`memory/attribution.py`).
+  - [x] Implementation: `value_words` (clitics dropped, one trailing plural `s`), `STOP_WORDS` keyed by locale
+    (English; a listed word is stopped in its normalized form too, "does" → "doe"), `FactWords` (`terms` = F,
+    `values` = the value tokens), `anchored` (C1), `states`/`missing` (C2 against a line, C3 against the words),
+    `uncovered` (C4).
+  - [x] Deterministic validation: `tests/test_attribution.py` 9 passed (local, `uv run --locked pytest`); ruff,
+    ruff format, strict pyright clean on the new files. The §3 table, clitics, plurals, the fail-closed cases
+    (harbor/harbour, bakes/baked, ice-cream/icecream, nine/9, 8:30/half past eight both ways), M1's confirmation
+    question, C4. Lines from the luna gate's turn-7 memory (`fixtures/luna_turn7_memory.json`).
+  - [x] Planted mutations (`_evidence/b2-impl/mutations-1.log`): no trigger subtraction, digits subtracted with
+    the trigger, stop list ignored, plural normalization removed, C1 removed, C4 removed — 6/6 KILLED. The
+    validate-level mutations (quote instead of line, C1/C3/C4 in the controller, the safety rule) are commit 2's.
+  - [x] Logic review: the trigger subtraction can only shrink the value set, never C1's terms (C1 uses `terms`);
+    a digit token is a value even when heard (C2/C3) but exempt from C4 when heard, as §3 states; the plural rule
+    is applied to every side through `value_words`, so it is symmetric.
