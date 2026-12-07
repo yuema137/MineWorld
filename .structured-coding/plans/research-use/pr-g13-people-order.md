@@ -58,10 +58,10 @@ it). No change to the offers' order or numbering. No change to the world, the se
 **C1. This design.** Docs only.
 
 **C2. The switch and the permutation.**
-- [ ] Implementation: `prompt.py` (`people_order_seed`, permutation at render), `config.py` (`shuffle_people`),
+- [x] Implementation: `prompt.py` (`people_order_seed`, permutation at render), `config.py` (`shuffle_people`),
   `consult.py` (`ConsultInput.shuffle_people` passed through), `seat.py` (set from the controller config),
   reference regenerated.
-- [ ] Validation:
+- [x] Validation (local, macOS; see §5):
   - off: the golden render and cassette suites (`test_home_golden`, `test_record_replay`, `test_controller_consult`,
     `test_milestone_d_replay`, `test_reference`, …) pass unchanged, and a direct test that a request built with the
     switch off equals today's;
@@ -71,7 +71,10 @@ it). No change to the offers' order or numbering. No change to the world, the se
     rank → the independence test fails;
   - determinism: the same inputs give byte-identical requests; record then replay a scripted consult with the switch
     on gives identical decision records and a full cassette hit.
-- [ ] Review: purity of `build_request` kept; the default path untouched.
+- [x] Review: purity of `build_request` kept (a seeded generator, no clock, no unseeded draw); the default path is
+  `shown = situation`, so every request with the switch off is the one built before; the offers keep their order and
+  numbering; `Situation` and the decision log are unchanged. The per-seat override `[seat_overrides.<key>.controller]
+  shuffle_people` was added beside the global key (every controller field has one), for within-world study arms.
 
 **C3. After MA-3b (#751) merges:** a lockstep record-then-replay e2e with `shuffle_people = true`
 (`test_lockstep_run.py` style), showing an identical history. Until #751 is on main, replay is shown on the hosted
@@ -87,4 +90,27 @@ consult path (C2), which uses the same `build_request` and cassette keying.
 
 ## 5. Ledger
 
-(filled during implementation)
+**Bounded discoveries.**
+- D-G13-1: `world_at` is the rendered situation's instant (`Situation.at`, the observation's). `build_request` sees
+  no other instant, and a re-ask with the same situation keeps its order.
+- D-G13-2: on `main` the consult input is assembled in `SeatRunner._consult_once`; MA-3b (#751) moves that assembly
+  into `controller/consult_inputs.py`. Whichever merges second carries `shuffle_people` into that one place: a
+  one-line merge resolution, and the lockstep seat then inherits the switch.
+
+**Evidence (C2).** `tests/test_people_order.py`, 6 passed:
+- off: both lists in the situation's order; that order fails the uniformity and independence tests, as a control;
+- on: 3 000 consults, chi-square below 52.62 (p = 0.001, 25 df) for both lists, |r| with familiarity rank under
+  0.06; the two lists are drawn apart;
+- pure: the same inputs give the same cassette key; other triggers or instants give other orders;
+- plumbing: `consult()` passes the switch, and a hosted `SeatRunner` takes it from `[controller]`;
+- replay (G13-3, hosted path): recorded with the switch on, the consult replays from the cassette with the same
+  request.
+
+Mutants, each alone, all caught: GM1 the shuffled list sorted by familiarity (2 failed); GM2 no shuffle (5); GM3 an
+unseeded generator (3); GM4 one order for both lists (1); GM5 a seed without the instant (1); GM6 `consult` drops the
+switch (2); GM7 the seat drops it (1).
+
+Goldens and cassettes (G13-1): `test_reference`, `test_controller_consult`, `test_record_replay`, `test_needs_prompt`
+51 passed; the whole `cognition/lm-controller` directory: see the PR body.
+
+C3 (lockstep record and replay) waits for #751.

@@ -1,6 +1,6 @@
 """`build_request`: the decision request, assembled from typed parts (pr-s10-p6 §5.2.4, C6).
 
-A pure function. It reads no clock, no randomness and no environment, and it never writes an entity id, a
+A pure function. It reads no clock, no unseeded randomness and no environment, and it never writes an entity id, a
 provider name or a key into the request (I-10). Heard words are data: the delimiter tokens `<<<` and `>>>` are
 replaced before quoting, so a heard line cannot close the quote. The sampling seed is derived from the seat and
 the trigger's event id, so the same trigger always yields the same request (§5.2.4).
@@ -13,6 +13,7 @@ requests keep their keys.
 from __future__ import annotations
 
 import hashlib
+import random
 from typing import Literal
 
 from mineworld_sdk.wire.ids import EntityId, EntityKey, EventId, JsonValue
@@ -68,6 +69,25 @@ def sampling_seed(seat: EntityKey, event: EventId) -> int:
     return int.from_bytes(hashlib.sha256(f"{seat}:{event}".encode()).digest()[:4], "big")
 
 
+def people_order_seed(seat: EntityKey, event: EventId, world_at: int) -> int:
+    """`sha256("people:<seat>:<event>:<world_at>")`, the first eight bytes as an unsigned integer (G-13): a pure
+    function of the request's own inputs, like `sampling_seed`, so record and replay draw the same order."""
+    digest = hashlib.sha256(f"people:{seat}:{event}:{world_at}".encode()).digest()
+    return int.from_bytes(digest[:8], "big")
+
+
+def _people_shuffled(seat: EntityKey, trigger: Trigger, situation: Situation) -> Situation:
+    """The situation as shown with its two people lists permuted (G-13): `People here`, then `I can talk to`, each
+    by its own draw from one generator seeded by `people_order_seed` at the situation's instant. Nothing else
+    changes: the offers keep their order, so their numbers keep their meaning."""
+    draw = random.Random(people_order_seed(seat, trigger.event, situation.at))
+    present = list(situation.present)
+    draw.shuffle(present)
+    talk_to = list(situation.talk_to)
+    draw.shuffle(talk_to)
+    return situation.model_copy(update={"present": tuple(present), "talk_to": tuple(talk_to)})
+
+
 def build_request(
     seat: EntityKey,
     persona: Persona,
@@ -79,15 +99,19 @@ def build_request(
     *,
     attributes: SelfAttributes = NO_ATTRIBUTES,
     fillables: tuple[Fillable, ...] = (),
+    shuffle_people: bool = False,
 ) -> CompletionRequest:
     """The request for one attempt. `feedback` is empty for the first attempt; a re-ask adds the previous
     raw answer and the reason; a re-plan adds the refusal. The schema defaults to `choice_schema` of the
     situation. `attributes` adds who I am and how I speak (S30-f §5.6); empty, it adds nothing. `fillables`
     adds the `fill` act, its rule line, the `TO FILL` sections and the `fill` property (S31-d §5.8.3); empty, it
-    adds nothing, so the request is byte for byte what it was before fillers (I-d-8)."""
+    adds nothing, so the request is byte for byte what it was before fillers (I-d-8). `shuffle_people` (G-13) shows
+    `People here` and `I can talk to` in an order drawn from `people_order_seed`, so a person's place in a list says
+    nothing about who they are; off, the lists keep the situation's order and the request is what it was."""
+    shown = _people_shuffled(seat, trigger, situation) if shuffle_people else situation
     messages = [
         Message(role="system", text=_system(persona, attributes, situation, bool(fillables))),
-        Message(role="user", text=_user(situation, memory, trigger, fillables)),
+        Message(role="user", text=_user(shown, memory, trigger, fillables)),
     ]
     for note in feedback:
         if note.kind == "reask":

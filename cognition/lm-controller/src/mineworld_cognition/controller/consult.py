@@ -111,6 +111,8 @@ class ConsultInput:
     attributes: SelfAttributes = NO_ATTRIBUTES
     fillables: tuple[Fillable, ...] = ()
     """The fillers listed for this consult's observation (S31-d §5.8); none, and the consult is as before."""
+    shuffle_people: bool = False
+    """Show the people lists in a seeded per-consult order (`[controller] shuffle_people`, G-13); off by default."""
 
 
 class AttemptRecord(CognitionModel):
@@ -196,6 +198,7 @@ async def consult(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
             feedback,
             attributes=input.attributes,
             fillables=input.fillables,
+            shuffle_people=input.shuffle_people,
         )
         key = str(cassette_key(request))
         gate = await deps.ask(request, remaining())

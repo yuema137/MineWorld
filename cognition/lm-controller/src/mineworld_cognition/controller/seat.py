@@ -730,6 +730,7 @@ class SeatRunner:
                 trigger=trigger,
                 attributes=attributes,
                 fillables=fill.listed(observation, names, self._fill),
+                shuffle_people=self._controller.shuffle_people,
             ),
             deps,
         )
