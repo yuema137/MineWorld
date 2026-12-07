@@ -2183,7 +2183,9 @@ parameters:
   (`InvalidGenesisContent`, `ARC-370`), so a typo never makes an entry silently inert. `employment` is the first
   owner: its conditions are `governance`'s Provisions (`configure/governance.yaml`, §4.1), answered with its own
   `provision-applied` and `provision-lifted`; the parameters in force at the instant of `late-for-shift` decide
-  what that lateness costs.
+  what that lateness costs. A provision in force at genesis is answered at genesis with the same
+  `provision-applied` an enactment gets, caused by whichever of `governance-configured` and the owner's
+  configured section is reduced second (`ARC-380` note of 2026-12-07, #769).
 
 **A rule decided in a reaction.** A pack may declare a rule name for a yes/no decision it makes while
 reducing another pack's fact rather than while validating an action — `relationships`' `acquaint`, asked
