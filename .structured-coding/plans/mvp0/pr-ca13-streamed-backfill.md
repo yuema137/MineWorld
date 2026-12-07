@@ -982,3 +982,102 @@ Endpoint:      implement, validate, commit, push the branch, open the PR ready f
     consumer left; the history is not judged). A `take_while` ended by the flag is `Stopped`, never `Completed`.
   - `verify(Some(1))` reads from the first fact (`checked_sub` then `> 0`), so the probe of fact 1 is the
     same as the open.
+
+**C2. The `PROTOCOL.md` wording delta.** Commit 8baf729e6.
+- [x] Implementation: §4.1 row 5 and the "all pass" row; §5.5 `cursor_unavailable` and `lagged` (S = 10 s);
+  §5.6 `lagged`; §5.8 *The head*, appended — exactly the §5.1 text. The step-12 §17 CA-13 row carries the §6.1
+  text, marked as amended by this PR and the operator's ruling.
+- [x] Validation: `git show --stat 8baf729e6`: `server/PROTOCOL.md` and `step-12-server.md` only; the diff read
+  against §5.1 phrase by phrase (no wire value, no other row touched). No Chinese mirror of `PROTOCOL.md`
+  exists (`ls server/`).
+- [x] Review: the four meanings of `lagged` in §5.5/§5.6 are the ones C3 sends (overflow: unchanged text;
+  stall: "the backfill stalled"; read failure: "the history could not be read: …"); `cursor_unavailable`'s new
+  meanings are the open failure (cause as before) and the latched probe ("… could not be read at <id>: …").
+
+**C3. Streamed backfill (server).**
+- [x] Implementation.
+  - `server/src/protocol/fact.rs`: `read_backfill` and the collect-then-chunk `backfill_frames` are replaced by
+    `BackfillFrames`, a streaming chunker: `push(fact)` renders (skipping and logging an unrenderable fact, as
+    before) and hands back the previous frame once it is full **and** another fact follows; `finish()` is the
+    last frame, `through` = head, empty when nothing was rendered. Byte-identical by construction; F-1 proves it.
+  - `server/src/session/backfill.rs` (new, 313 lines): `Backfills` (one per host): the latch
+    (`Clear`/`Failed`/`Sticky`), the running readers (a `watch` of their stops) and `stopping`.
+    `open()` (§3.1 steps 2–3: sticky → refused unprobed; latched → `verify(Some(at))`; else `verify(None)`; on a
+    blocking task). `start()` spawns the reader on the blocking pool with a channel of `CHANNEL_FRAMES` = 4;
+    the reader folds through the sink into `BackfillFrames` and hands each frame over with `hand_over`, which
+    waits on the channel or the reader's stop (`Notify` + flag; the history reads the same flag per folded
+    fact, D-1). A panic in the history is caught and treated as a failed read. `ended()` updates the latch
+    (Completed clears; a failure sets, or makes sticky when already set; Stopped leaves it) **before** the
+    session can hear the outcome, then deregisters. `stop()` raises every stop and waits for every reader.
+    `Streaming` (the session's end): `next()` frames in order, `ended()` the outcome; dropping it stops the reader.
+  - `server/src/session/join.rs`: after the seat is granted, a join owed a backfill runs `Backfills::open`
+    (refusal → `leave(Left)` and `cursor_unavailable`, as today) and starts the reader before the welcome is sent.
+  - `server/src/session.rs`: `greet` sends welcome and clock only. `stream` takes the backfill as its first
+    source: while it runs, the observation channel and the clock are not polled (they queue exactly as they
+    did when the backfill was sent before `stream`), `released` and incoming frames are, and every send is
+    `send_bounded`: raced with `released` and bounded by `STALL` = 10 s. New `Ending::Lagged(detail)`:
+    `host.lagged(seated)` then `refused lagged` + `closing lagged`, the epilogue itself bounded by `STALL`.
+    A reader stopped under the session (only a server stop does that) ends `world_stopped`.
+  - `server/src/host.rs`: `WorldHost` owns `Arc<Backfills>`; `backfills()`, `lagged(seated)` (new
+    `Command::Lag`, handled in `runtime.rs` by the existing `lag`, made `pub(super)` in `runtime/delivery.rs`);
+    `shutdown()` stops and waits for every reader **before** it stops the world (§4 order).
+  - `server/src/session/tests.rs`: the greeting fixture loses its `backfill` field (bounded: the type changed).
+  - Tests: `server/tests/backfill.rs` (F-2, F-2b, F-2d, F-3, F-4, F-5, F-6 ×2, F-8),
+    `server/tests/backfill/scripted.rs` (the scripted history and world), `server/tests/backfill/golden.rs`
+    (F-1, moved from `facts.rs` unchanged in substance), `server/src/session/backfill/tests.rs` (F-7).
+- [x] Validation (local, macOS, base 8baf729e6 + this diff).
+  - `cargo test -p mineworld-server`: every target PASS — lib 95 (incl. F-7), `backfill` 10 (F-1 byte-equal to
+    the C1 golden, which this commit does not touch; F-2..F-8), `facts` 6, all other socket targets unchanged.
+  - Figures: F-7 read 1 281 facts (5.00 frames) ahead of a session that reads nothing (bound 1 536); F-5
+    released 10.03 s after the join (bound 11 s), the read held open until then and closed after; F-6 stop
+    3 ms while streaming and 0 ms during a near-head fold.
+  - `cargo test -p mineworld-cli --test perceived --test facts --test server_command --test save_retention`:
+    3 + 2 + 10 + 1 passed (CA-13 and one retention test ignored as before).
+  - `cargo clippy -p mineworld-server -p mineworld-cli --all-targets -- -D warnings`: clean; `cargo fmt`: clean.
+  - Mutations, each applied to the final C3 code, run alone, and reverted (`_evidence/ca13-impl/mutants/`,
+    `c3-final.txt`); every one FAILED its test:
+
+    | Mutant | Change | Killed by | How |
+    | --- | --- | --- | --- |
+    | M-CA13c | the reader collects every frame, then sends from memory | F-7 | "ran 5 120 facts ahead … (bound 1 536)" |
+    | M-CA13d | a failure never sets the latch | F-2b | a second welcome instead of `cursor_unavailable` |
+    | M-CA13d2 | a passing probe clears the latch | F-2d | a third welcome instead of the sticky refusal |
+    | M-CA13e | no stall deadline on a backfill send | F-5 | "released 20.0 s after the join; the bound is 10 s + 1 s" |
+    | M-CA13f | the history is handed a stop flag nobody sets | F-6 near-head | "the stop took 3.94 s" |
+    | M-g | observations not gated during the backfill | F-8 | an observation and a live fact before the backfill's frames |
+    | M-h | `shutdown` does not stop the readers first | F-6 streaming | a reader still open when the stop returned |
+    | M-i | dropping the session's end does not stop the reader | F-4 | the reader never stopped (the test gate gives up at 20 s so it fails, not hangs) |
+    | M-j | no open before the welcome | F-3 | a welcome instead of `cursor_unavailable` |
+    | M-k | the last frame's `through` is its last fact, not the head | F-1 | the golden differs at line 3 |
+
+    M-CA13 and M-CA13b are C5's (the binary, 300 days).
+- [x] Review.
+  - Order (I-CA13-5): the observation channel is the only path for live facts, observations and deltas, and it
+    is not polled until `Ended::Completed` has been read, which follows the last frame's send. A `result` may go
+    between backfill frames (§3.2); its facts are live and queue. F-8 and M-g.
+  - The latch is updated before the reader's `JoinHandle` completes, so a client told `lagged` can never rejoin
+    ahead of the latch (the SDK retries at once).
+  - Every send during a backfill is bounded (not only backfill frames): a stalled client that also submitted
+    would otherwise hold the read behind a `result` send. Recorded as D-5.
+  - Server stop: the readers are stopped and joined before `Command::Shutdown`, so a stalled or folding reader
+    never holds a handle on the save while the world closes it (F-6, M-h).
+  - Debt: `stream` grew from 71 to 85 lines (the select gained one branch and the gating); `backfilled` and
+    `send_bounded` were extracted to keep it there. New files are within the size triggers (largest new source
+    file 313 lines; test files 643, 324, 162). `facts.rs` shrank by the moved F-1. No new dependency.
+
+### 17.3 Further discoveries (C3)
+
+**D-4. Test layout.** F-1 moved from `server/tests/facts.rs` (where C1 committed it) to
+`server/tests/backfill/golden.rs`, and the new socket tests went into `server/tests/backfill.rs` with the scripted
+history in `server/tests/backfill/scripted.rs` (`#[path]` modules of one test binary), instead of growing
+`facts.rs` past 1 500 lines. F-7 is a unit test in `server/src/session/backfill/tests.rs`: through a socket the OS
+buffers would absorb several frames, so "at most capacity + 2 frames produced" is only observable at the channel.
+
+**D-5. Every send while a backfill runs is bounded by S, not only backfill frames.** §4 bounds the backfill's
+sends; a `result`, a refusal of a malformed frame, or the `lagged` epilogue sent to a client that stopped reading
+would otherwise block the session — and with it the reader on its full channel — without bound. Same S, same
+`lagged` ("the backfill stalled"). No frame, order or reason changes.
+
+**D-6. A reader stopped while its session still reads it ends the connection `world_stopped`.** Only the server's
+stop does that (the session's own drop is the other way to stop a reader, and then nobody reads). The world stops
+right after, and `world_stopped` is what the client would be told a moment later anyway.

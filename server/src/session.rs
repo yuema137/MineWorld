@@ -41,9 +41,13 @@ use crate::protocol::{
     delta, into_kernel_request,
 };
 use crate::seats::Departure;
+use backfill::{Ended, STALL, Streaming};
 use join::{Joining, Offered, join};
 
+mod backfill;
 mod join;
+
+pub(crate) use backfill::Backfills;
 
 type Outgoing = SplitSink<WebSocket, Message>;
 type Incoming = SplitStream<WebSocket>;
@@ -69,6 +73,9 @@ enum Ending {
     /// The world unbound this connection from its seat: another connection took it over or
     /// superseded it.
     Released(ClosingReason),
+    /// Its backfill stalled or could not be read to the end (pr-ca13 §4, §5 (a)): the connection is
+    /// released `lagged` with its seat held, and the refusal says which.
+    Lagged(String),
 }
 
 /// What a session is given besides its socket: the world, who may join it, and its own identity.
@@ -116,15 +123,14 @@ pub(crate) async fn run(socket: WebSocket, connection: Connection) {
         joined,
         welcome,
         clock,
-        backfill,
     };
     let ending = if let Some(listed) = greet(&mut outgoing, &connection.registry, greeting).await {
         let ending = stream(
-            &mut outgoing,
-            &mut incoming,
+            (&mut outgoing, &mut incoming),
             &connection.host,
             &mut seated,
             &listed,
+            backfill,
         )
         .await;
         // Off the admin surface as soon as the stream ends — before the closing handshake.
@@ -158,6 +164,17 @@ pub(crate) async fn run(socket: WebSocket, connection: Connection) {
             }
         }
         Ending::Released(reason) => close(&mut outgoing, &mut incoming, reason).await,
+        Ending::Lagged(detail) => {
+            host.lagged(seated);
+            // Bounded: a client that stopped reading would otherwise hold this task for good.
+            let _ = tokio::time::timeout(STALL, async {
+                let lagged = Refusal::new(RefusalCode::Lagged).detail(detail);
+                if send(&mut outgoing, &lagged.into_frame()).await.is_ok() {
+                    close(&mut outgoing, &mut incoming, ClosingReason::Lagged).await;
+                }
+            })
+            .await;
+        }
     }
 }
 
@@ -167,13 +184,12 @@ struct Greeting {
     joined: Joined,
     welcome: ServerFrame,
     clock: ServerFrame,
-    /// The `perceived` backfill (§5.8), sent after the clock and before the stream.
-    backfill: Vec<ServerFrame>,
 }
 
-/// Lists the session on the admin surface, then sends the welcome, the clock as it stood at the
-/// welcome (`PROTOCOL.md` §5.9) and the backfill. `None` if the connection went while they were being
-/// sent — and the session is off the list again, because the guard is dropped with it.
+/// Lists the session on the admin surface, then sends the welcome and the clock as it stood at the
+/// welcome (`PROTOCOL.md` §5.9); the backfill follows in the stream (pr-ca13 §3.2). `None` if the
+/// connection went while they were being sent — and the session is off the list again, because the
+/// guard is dropped with it.
 async fn greet<S>(
     outgoing: &mut S,
     registry: &Arc<Registry>,
@@ -185,9 +201,8 @@ where
     // Listed first: the welcome is the client's proof that it is seated, so from the moment it can
     // be read the admin surface must list this session (F-SD1).
     let listed = registry.register(greeting.session, greeting.joined);
-    let first = [greeting.welcome, greeting.clock];
-    for frame in first.iter().chain(&greeting.backfill) {
-        send(outgoing, frame).await.ok()?;
+    for frame in [greeting.welcome, greeting.clock] {
+        send(outgoing, &frame).await.ok()?;
     }
     Some(listed)
 }
@@ -197,7 +212,7 @@ async fn handshake(
     outgoing: &mut Outgoing,
     incoming: &mut Incoming,
     connection: &Connection,
-) -> Option<(Seated, Nickname, Credential, Vec<ServerFrame>)> {
+) -> Option<(Seated, Nickname, Credential, Option<Streaming>)> {
     loop {
         let received = receive(incoming).await;
         let arrived = Instant::now();
@@ -250,18 +265,25 @@ async fn handshake(
     }
 }
 
-/// The seated phase: observations out, requests in, until either end stops.
+/// The seated phase: the backfill, then observations out; requests in throughout; until either end
+/// stops.
 ///
 /// One task, so the two directions take turns rather than running concurrently. That is a
 /// deliberate limit and not a coupling: the work between turns is a `serde_json` encode and a
 /// message to the world thread, and the *world* never waits for any of it — it delivers
 /// observations with `try_send` and answers requests without touching a client.
+///
+/// While a backfill runs it is the stream's first source (pr-ca13 §3.2): its frames are sent in order,
+/// and the connection's observations, live facts and clock stay queued exactly as they did when the
+/// backfill was sent before the stream, so none precedes its last frame (`PROTOCOL.md` §5.8 Order). Its
+/// release, a world stop and its incoming frames are still heard, and every send is bounded by
+/// [`STALL`] (§4), so a client that stops reading cannot hold the backfill's read for good.
 async fn stream(
-    outgoing: &mut Outgoing,
-    incoming: &mut Incoming,
+    (outgoing, incoming): (&mut Outgoing, &mut Incoming),
     host: &WorldHost,
     seated: &mut Seated,
     listed: &Registered,
+    mut backfill: Option<Streaming>,
 ) -> Ending {
     let observer = seated.observer();
     let subscription = seated.subscription();
@@ -273,20 +295,22 @@ async fn stream(
     } = seated.streams();
 
     loop {
-        let frame = tokio::select! {
+        let backfilling = backfill.is_some();
+        // `None` only from the backfill: every frame of it has been taken.
+        let next = tokio::select! {
             // First, so that a connection unbound from its seat is told why rather than being
             // told the world stopped when its observation stream ends with the binding.
             biased;
             reason = &mut *released => {
                 return reason.map_or(Ending::WorldStopped, Ending::Released);
             }
-            observation = observations.recv() => {
+            observation = observations.recv(), if !backfilling => {
                 // `None` means the world has stopped, or unbound this connection — which the
                 // `released` branch, polled first, has said if so. The connection ends with it.
                 let Some(streamed) = observation else {
                     return released.try_recv().map_or(Ending::WorldStopped, Ending::Released);
                 };
-                match streamed {
+                Some(match streamed {
                     Streamed::Facts { through, events } => ServerFrame::Perceived {
                         through,
                         events: events.iter().map(|event| (**event).clone()).collect(),
@@ -298,16 +322,16 @@ async fn stream(
                         perceived.acted_through,
                         perceived.observation,
                     ),
-                }
+                })
             }
-            changed = clock.changed() => {
+            changed = clock.changed(), if !backfilling => {
                 // The world thread holds the sender for as long as it runs.
                 if changed.is_err() {
                     return released.try_recv().map_or(Ending::WorldStopped, Ending::Released);
                 }
-                clock.borrow_and_update().into_frame()
+                Some(clock.borrow_and_update().into_frame())
             }
-            received = receive(incoming) => match received {
+            received = receive(incoming) => Some(match received {
                 Received::Gone => return Ending::Gone,
                 Received::NotText => not_text().into_frame(),
                 Received::Text(text) => match ClientFrame::decode(&text) {
@@ -320,11 +344,62 @@ async fn stream(
                     }
                     Ok(ClientFrame::Leave {}) => return Ending::Left,
                 },
-            },
+            }),
+            // After the client's frames, so that a long backfill does not keep a `leave` waiting.
+            frame = next_of(&mut backfill), if backfilling => frame,
         };
-        if send(outgoing, &frame).await.is_err() {
+        let Some(frame) = next else {
+            match backfilled(backfill.take()).await {
+                Some(ending) => return ending,
+                None => continue,
+            }
+        };
+        if backfill.is_some() {
+            if let Err(ending) = send_bounded(outgoing, &frame, released).await {
+                return ending;
+            }
+        } else if send(outgoing, &frame).await.is_err() {
             return Ending::Gone;
         }
+    }
+}
+
+/// Once a backfill's frames have all been taken: `None` to go on with the live stream, or how the
+/// connection ends — `world_stopped` for a reader stopped by the server's stop, `lagged` for a history
+/// that could not be read to the end (pr-ca13 §5 (a)).
+async fn backfilled(streaming: Option<Streaming>) -> Option<Ending> {
+    match streaming?.ended().await {
+        Ended::Completed => None,
+        Ended::Stopped => Some(Ending::WorldStopped),
+        Ended::Failed(failure) => Some(Ending::Lagged(format!(
+            "the history could not be read: {failure}"
+        ))),
+    }
+}
+
+/// The backfill's next frame, or `None` once it has none left; never completes without a backfill.
+async fn next_of(backfill: &mut Option<Streaming>) -> Option<ServerFrame> {
+    match backfill {
+        Some(streaming) => streaming.next().await,
+        None => std::future::pending().await,
+    }
+}
+
+/// Sends one frame while a backfill runs (pr-ca13 §4): within [`STALL`], or the connection is released
+/// `lagged`; raced against its release and a world stop, which end the stream as they would anywhere.
+async fn send_bounded(
+    outgoing: &mut Outgoing,
+    frame: &ServerFrame,
+    released: &mut tokio::sync::oneshot::Receiver<ClosingReason>,
+) -> Result<(), Ending> {
+    tokio::select! {
+        biased;
+        reason = &mut *released => Err(reason.map_or(Ending::WorldStopped, Ending::Released)),
+        sent = tokio::time::timeout(STALL, send(outgoing, frame)) => match sent {
+            Ok(Ok(())) => Ok(()),
+            Ok(Err(ConnectionGone)) => Err(Ending::Gone),
+            Err(_) => Err(Ending::Lagged("the backfill stalled".to_owned())),
+        },
     }
 }
 

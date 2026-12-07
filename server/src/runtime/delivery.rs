@@ -210,9 +210,10 @@ impl WorldRuntime {
         }
     }
 
-    /// Releases a connection whose perceived stream overflowed: it is told `lagged`, and its seat is
-    /// held as for a dropped socket, so that it resumes with its `resume` and its cursor.
-    fn lag(&mut self, subscription: SubscriptionId) {
+    /// Releases a connection whose perceived stream overflowed — or whose backfill stalled or failed
+    /// (pr-ca13 §4) — : it is told `lagged`, and its seat is held as for a dropped socket, so that it
+    /// resumes with its `resume` and its cursor.
+    pub(super) fn lag(&mut self, subscription: SubscriptionId) {
         self.release(subscription, ClosingReason::Lagged);
         self.table.depart(
             subscription,

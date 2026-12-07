@@ -222,6 +222,7 @@ impl WorldRuntime {
                 }
                 // `seated` (the connection's streams) is dropped after the departure is recorded.
                 Command::Leave(seated, departure) => self.depart(seated.subscription(), departure),
+                Command::Lag(seated) => self.lag(seated.subscription()),
                 Command::Submit {
                     subscription,
                     observer,
