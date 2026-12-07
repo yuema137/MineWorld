@@ -296,6 +296,20 @@ plus `origin/docs/plan-action-duration` (this design, AC-AD-4 at `ec821012`).
   by a debug build of main `31d71760` and once by this branch. The summaries, every line but `wall`, are
   **byte-identical** (sha256 `62bbdd8f…`, 53 lines, 123 154 facts). A world without the pack is unchanged by AD-a.
 
+### Final record (2026-12-07, after #601)
+
+- Merge `d4bf64fa`: a normal merge of main, after #601 and the other merges of 2026-12-06 and 2026-12-07. It merged
+  without conflicts.
+- **Cli goldens.** Re-recorded at `482a4f24`:
+  - Lakeside doorways-only.
+  - posture_life Lakeside and Market Town, by the writer. The posture-withheld independence check passes.
+  - Pre-N2 Market Town, by the withheld-offer method. The unmodified build prints the same 88 lines; new sha256
+    `06bacfbc…`.
+  - Social Café's two summaries already carried AD-a's line and still pass.
+- **Baselines.** All 24 keys come from one long record of `d4bf64fa` (heavy-job slot, 1 725 s) by `baseline write`;
+  `baseline check` PASS. Every earlier reason line is kept, and one AD-a reason line is added per world. Every
+  `summary-*` key grows by exactly one line, the `facts conversation-ended` line.
+
 ## Open questions (each with a recommendation)
 
 **Ruled 2026-12-05 (operator, primary session):** every question below is answered as recommended ("好的 我们就用这些").
