@@ -290,3 +290,37 @@ The earlier ones:
 - a #298 failure swallowed;
 - an overdue key changing nightly;
 - the dedupe reading the first comment.
+
+## ARC-83 note: stability-windows split; client_far_field gets nightly jobs of its own on Linux and Windows (2026-12-07, #746)
+
+**Date** 2026-12-07 · **Status** accepted. Coordinator ruling of 2026-12-06 on #746 · **Design** `.github/workflows/nightly.yml`, `scripts/ci_layer.py` (`stability-replay`, `stability-slow`, `farfield-3d`), `scripts/ci_godot.py` (`OWN_JOB_SYSTEMS`)
+
+Nightly 47687140210 (4246a6df) cancelled three jobs at their timeouts. The stage durations come from their logs.
+
+**stability-windows (90 min).**
+
+- Tonight on Windows: build 10.8 min, restarts 0.9, replay with CA-13 39.5, then `pytest cognition/lm-controller -m slow` cancelled after 38 min.
+- The slow cases take 24.3 min on Linux and 30.8 on macOS.
+- **Now:** Windows runs the two halves as separate jobs.
+  - `stability-windows` runs layer `stability-replay`: build, restarts, replay; about 52 min.
+  - `stability-windows-slow` runs layer `stability-slow`: the slow cases, which need no binary; about 45 min expected.
+  - Both keep a 90 min cap. Linux and macOS keep the whole `stability` layer, now built from the same two lists.
+
+**clients-windows (100 min) and clients-linux-2 (75 min).**
+
+- Both were cancelled inside `client_far_field`, after 70 and 48 min of that target. The cause is its other tests, not the two sector checks, which were already dedicated.
+- Since #657 those tests finish instead of hanging; they take 67 to 100 min in the per-PR `farfield` job.
+- **Now:** the nightly clients jobs on Linux and Windows leave the target out, sharded or not, as an impact run does (`OWN_JOB_SYSTEMS`).
+  - **Linux:** a new `farfield-linux` job runs it with layer `farfield`, 150 min, as ci.yml does per pull request.
+  - **Windows:** `farfield-windows` runs the whole target (layer `farfield-3d`), now 150 min.
+  - **macOS:** keeps the target in clients-mac (69 min in all that night), with its two sector checks skipped by name as before.
+- **Coverage.** The by-name coverage check is unchanged: the two sector checks stay skipped by name and dedicated on Windows.
+
+**Tests.** `ci_godot.py --self-test` covers:
+
+- the target left out on Linux and Windows, unsharded and sharded;
+- the Linux shards still holding every other target exactly once;
+- macOS keeping every target;
+- each leaving OS having a nightly job of its own.
+
+`ci_nightly.py --self-test` covers the report needing exactly `JOBS`, which now includes `farfield-linux` and `stability-windows-slow`.

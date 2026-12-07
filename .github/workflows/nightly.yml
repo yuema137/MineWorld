@@ -366,19 +366,58 @@ jobs:
         run: |
           echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
           echo "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      # #746: the replay half only; the `slow` cases run in stability-windows-slow (together they outran 90 min).
       - uses: ./.github/actions/native
         with:
-          layer: stability
+          layer: stability-replay
       - name: Verdict
         if: always()
         shell: bash
         env:
           STATUS: ${{ job.status }}
-        run: python scripts/ci_nightly.py verdict --job stability-windows --outcome "$STATUS" --layer stability
+        run: python scripts/ci_nightly.py verdict --job stability-windows --outcome "$STATUS" --layer stability-replay
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nightly-stability-windows
+          path: artifacts/nightly/
+          if-no-files-found: warn
+
+  # #746: the cognition package's `slow` cases on Windows, apart from the replay (Linux 24.3 min, macOS 30.8; on
+  # Windows they were cancelled after 38 min at the shared job's 90, nightly 47687140210). No binary needed.
+  stability-windows-slow:
+    name: stability-windows-slow
+    needs: gate
+    if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',stability,')
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          version: "0.12.5"
+          python-version: "3.12"
+          enable-cache: false
+      - name: Scratch on the runner's local disk
+        shell: bash
+        run: |
+          echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          echo "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/native
+        with:
+          layer: stability-slow
+      - name: Verdict
+        if: always()
+        shell: bash
+        env:
+          STATUS: ${{ job.status }}
+        run: python scripts/ci_nightly.py verdict --job stability-windows-slow --outcome "$STATUS" --layer stability-slow
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-stability-windows-slow
           path: artifacts/nightly/
           if-no-files-found: warn
 
@@ -749,15 +788,45 @@ jobs:
           path: artifacts/nightly/
           if-no-files-found: warn
 
-  # RL-e0 R-FF-1 (F-FF-CI-3, 2026-10-18): the 3D rendered far-field check alone on Windows (D3D12 WARP), which
-  # `clients-windows` skips by name (ci_godot.py DEDICATED). Beside the other Godot tests it outran that job's
-  # 75 minutes (nightly 39099056342); its own harness limit is 60 minutes, so this job ends with a verdict.
+  # #746: the whole `client_far_field` target on Linux (lavapipe), which the nightly clients-linux shards leave out
+  # (ci_godot.py OWN_JOB_SYSTEMS), as ci.yml's per-pull-request `farfield` job runs it (layer `farfield`: every test
+  # but Lakeside's sector check, which farfield-windows runs). 67 to 100 min there; 150 as there.
+  farfield-linux:
+    name: farfield-linux
+    needs: gate
+    if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',clients,')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/godot
+      - uses: ./.github/actions/native
+        with:
+          layer: farfield
+      - name: Verdict
+        if: always()
+        env:
+          STATUS: ${{ job.status }}
+        run: python3 scripts/ci_nightly.py verdict --job farfield-linux --outcome "$STATUS" --layer farfield
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-farfield-linux
+          path: artifacts/nightly/
+          if-no-files-found: warn
+
+  # RL-e0 R-FF-1 (F-FF-CI-3, 2026-10-18): the 3D rendered far-field checks on Windows (D3D12 WARP); since #746 the
+  # whole `client_far_field` target, which clients-windows leaves out (ci_godot.py OWN_JOB_SYSTEMS): its two sector
+  # checks took 33 min alone and its other tests ran more than 70 min inside clients-windows before that job was
+  # cancelled (nightly 47687140210). 150 min.
   farfield-windows:
     name: farfield-windows
     needs: gate
     if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',clients,')
     runs-on: windows-2025
-    timeout-minutes: 120
+    timeout-minutes: 150
     steps:
       # The clients' shared modules are symbolic links (W-11); without this they check out as text files.
       - name: Check symbolic links out as links
@@ -1118,10 +1187,12 @@ jobs:
       - stability-linux
       - stability-mac
       - stability-windows
+      - stability-windows-slow
       - clients-linux
       - clients-linux-2
       - clients-mac
       - clients-windows
+      - farfield-linux
       - farfield-windows
       - speech-linux
       - repeat-linux-1

@@ -126,6 +126,12 @@ GODOT_TESTS = ["client_2d", "client_2d_interact", "client_2d_interact_stub", "cl
 # (#657's proof run 46555274059: 3 756 s), so in a 60-minute impact shard they ran out the clock
 # (#668, run 47596392479, job 145914412559), while ci.yml's `farfield` job (90 min) runs them.
 IMPACT_OWN_JOB: dict[str, str] = {"client_far_field": "farfield"}
+# #746: the nightly `clients` jobs on these OSes leave IMPACT_OWN_JOB's targets out too, as an impact run does: since
+# #657 `client_far_field`'s other tests finish and take an hour or more on lavapipe and WARP, which outran
+# clients-linux-2 (75 min) and clients-windows (100 min) in nightly 47687140210. The nightly runs the target in
+# farfield-linux (layer `farfield`) and farfield-windows (layer `farfield-3d`). macOS keeps it in clients-mac (69 min
+# in all that night), with its two 3D sector checks skipped by name as before.
+OWN_JOB_SYSTEMS = frozenset({"Linux", "Windows"})
 # Seconds per Godot test target, for `tests --shard K/N` (ARC-110's rule, ci_shard.partition): the wall time
 # between cargo's `Running` lines on macos-26 in nightly 40412844680 (2026-10-26). Linux matched macOS within
 # 3 % per target on the night both ran whole (39676698282, 2026-10-21), so one table serves both. ac13_clients
@@ -475,13 +481,26 @@ def warm_3d_client(system: str, skips: dict[str, str]) -> None:
         out.write(note + "\n")
 
 
+def tests_targets(system: str, shard: str | None, impact: bool) -> tuple[list[str] | None, bool]:
+    """The targets this `tests` run takes (None: every target) and whether IMPACT_OWN_JOB's are left out: on an
+    impact run, and in the nightly clients jobs of OWN_JOB_SYSTEMS (#746)."""
+    own = impact or system in OWN_JOB_SYSTEMS
+    if shard is not None:
+        return shard_targets(shard, own)[0], own
+    return ([t for t in GODOT_TESTS if t not in IMPACT_OWN_JOB] if own else None), own
+
+
 def run_tests(system: str, shard: str | None = None, impact: bool = False) -> int:
     skips = skips_on(system)
-    targets = None
+    targets, own_left_out = tests_targets(system, shard, impact)
+    own = (f"; in their own job: {', '.join(f'{t} ({j})' for t, j in IMPACT_OWN_JOB.items())}"
+           if own_left_out else "")
     if shard is not None:
-        targets, account = shard_targets(shard, impact)
-        own = f"; in their own job: {', '.join(f'{t} ({j})' for t, j in IMPACT_OWN_JOB.items())}" if impact else ""
-        print(f"[godot] shard {shard} of the Godot tests: {' '.join(targets)} (partition: {account}){own}", flush=True)
+        _, account = shard_targets(shard, own_left_out)
+        print(f"[godot] shard {shard} of the Godot tests: {' '.join(targets or [])} (partition: {account}){own}",
+              flush=True)
+    elif own:
+        print(f"[godot] the Godot tests but {', '.join(IMPACT_OWN_JOB)}{own}", flush=True)
     warm_3d_client(system, skips)
     command = godot_tests_command("--test-threads=1", "--exact",
                                   *[part for name in sorted(skips) for part in ("--skip", name)],
@@ -607,6 +626,19 @@ def self_test() -> int:
                  for job in IMPACT_OWN_JOB.values())),
         ("the heaviest target, client_settings, opens shard 1 and client_far_field shard 2",
          "client_settings" in shard_targets("1/2")[0] and "client_far_field" in shard_targets("2/2")[0]),
+        # #746: the nightly clients jobs on Linux and Windows leave client_far_field out, sharded or not; macOS
+        # keeps it; and each of those OSes runs it in a nightly job of its own.
+        *[(f"the nightly clients job on {system} leaves client_far_field out ({how})",
+           (lambda t: t[1] and t[0] is not None and "client_far_field" not in t[0])(tests_targets(system, shard, False)))
+          for system in ("Linux", "Windows") for how, shard in (("unsharded", None), ("shard 2/2", "2/2"))],
+        ("the Linux shards without client_far_field still hold every other target exactly once",
+         sorted(tests_targets("Linux", "1/2", False)[0] + tests_targets("Linux", "2/2", False)[0])
+         == sorted(t for t in GODOT_TESTS if t not in IMPACT_OWN_JOB)),
+        ("the nightly clients job on macOS keeps every target", tests_targets("Darwin", None, False) == (None, False)),
+        ("each OS that leaves client_far_field out runs it in a nightly job of its own",
+         all(f"\n  {job}:\n" in (ROOT / ".github/workflows/nightly.yml").read_text(encoding="utf-8")
+             for job in ("farfield-linux", "farfield-windows"))
+         and OWN_JOB_SYSTEMS == {"Linux", "Windows"}),
     ]
     failed = 0
     for name, good in cases:

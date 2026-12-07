@@ -188,6 +188,17 @@ LAYERS: dict[str, list[list[str]]] = {
 # Layer 4, nightly (docs/DECISIONS.md ARC-83; .github/workflows/nightly.yml). None of these runs on a
 # pull request or in `core`; each writes its result to artifacts/nightly/ for the night's verdict.
 NIGHTLY_OUT = "artifacts/nightly"
+# The stability layer's two halves (#746): the release binary's restarts and the 300-day saves replayed byte for
+# byte (with CA-13), and the cognition package's `slow` cases, which no PR runs (pr-s28a D-a-15; primary ruling
+# 2026-10-16): the busy-store retention tests, the transparency harness's frames of 1 and 4 096, and the full
+# 50-kill test. None of the `slow` cases needs the binary. `-m slow` replaces the member's `addopts` expression.
+STABILITY_REPLAY = [
+    ["cargo", "build", "--release", "--locked", "-p", "mineworld-cli"],
+    ["uv", "run", "--locked", "python", "scripts/ci_stability.py", "restarts", "--binary", "target/release/mineworld"],
+    ["python3", "scripts/ci_stability.py", "replay", "--binary", "target/release/mineworld"],
+]
+STABILITY_SLOW = [["uv", "run", "--locked", "pytest", "cognition/lm-controller", "-m", "slow"]]
+SCRATCH_LEFT = ["python3", "scripts/check_scratch.py", "left", "--target-dir", "target"]
 MEMORY_SCALE = "cognition/lm-controller/tests/test_memory_scale.py"
 LAYERS.update({
     # AC-8 at the long horizon on a native runner (macOS, Windows); the Linux legs record from the
@@ -199,16 +210,12 @@ LAYERS.update({
     ],
     # The server killed and restarted under a seated SDK client, every world's 300-day save replayed, and
     # CA-13 on market-town's save (ENGINEERING_STANDARDS.md §16 layer 4). The SDK runs through the lock.
-    "stability": [
-        ["cargo", "build", "--release", "--locked", "-p", "mineworld-cli"],
-        ["uv", "run", "--locked", "python", "scripts/ci_stability.py", "restarts", "--binary", "target/release/mineworld"],
-        ["python3", "scripts/ci_stability.py", "replay", "--binary", "target/release/mineworld"],
-        # The cognition package's `slow` cases, which no PR runs (pr-s28a D-a-15; primary ruling
-        # 2026-10-16): the busy-store retention tests, the transparency harness's frames of 1 and 4 096, and
-        # the full 50-kill test. None needs the binary. `-m slow` replaces the member's `addopts` expression.
-        ["uv", "run", "--locked", "pytest", "cognition/lm-controller", "-m", "slow"],
-        ["python3", "scripts/check_scratch.py", "left", "--target-dir", "target"],
-    ],
+    "stability": [*STABILITY_REPLAY, *STABILITY_SLOW, SCRATCH_LEFT],
+    # #746: on Windows the two halves are separate nightly jobs (stability-windows, stability-windows-slow): together
+    # they outran 90 min (nightly 47687140210: build 10.8, restarts 0.9, replay 39.5 min, then `-m slow` cancelled
+    # after 38 min; Linux 24.3 and macOS 30.8 min for it).
+    "stability-replay": [*STABILITY_REPLAY, SCRATCH_LEFT],
+    "stability-slow": [*STABILITY_SLOW, SCRATCH_LEFT],
     # The memory scale gates (pr-s28g §5.5): 12 people and the tiled 100-person café, each for 300 days, through
     # the release binary (the gates set MINEWORLD_BIN to it) and the shipped memory code. `-m scale` replaces the
     # member's `addopts` expression; the timings land in artifacts/nightly/timings-memory-scale.json. One layer
@@ -284,13 +291,13 @@ LAYERS.update({
     ],
     # RL-e0 R-FF-1 on Windows (F-FF-CI-3, 2026-10-18): the 3D rendered far-field check alone, in the nightly
     # `farfield-windows` job (120 min), which `clients-windows` skips by name (ci_godot.py DEDICATED).
+    # #746: the whole `client_far_field` target on Windows, its two 3D sector checks (R-FF-1, S33-d AC-d-1) among
+    # them: since #657 its other tests finish instead of hanging and take an hour or more, which outran
+    # clients-windows (cancelled 70 min into the target, nightly 47687140210). The nightly clients jobs on Linux and
+    # Windows leave the target out (ci_godot.py OWN_JOB_SYSTEMS); Linux runs it in `farfield` (nightly farfield-linux).
     "farfield-3d": [
         ["cargo", "build", "-p", "mineworld-cli"],
-        ["cargo", "test", "-p", "mineworld-cli", "--test", "client_far_field", "--", "--ignored", "--exact",
-         "three_d_far_field_closes_every_open_sector", "--test-threads=1"],
-        # S33-d AC-d-1: Lakeside drawn from its depiction file
-        ["cargo", "test", "-p", "mineworld-cli", "--test", "client_far_field", "--", "--ignored", "--exact",
-         "three_d_lakeside_far_field_closes_every_open_sector", "--test-threads=1"],
+        ["cargo", "test", "-p", "mineworld-cli", "--test", "client_far_field", "--", "--ignored", "--test-threads=1"],
         ["python3", "scripts/check_scratch.py", "left", "--target-dir", "target"],
     ],
     # The bash launchers' probes, Linux and macOS (W-9): the 3D slice's verdicts parsed (they exit 0 on
@@ -365,7 +372,7 @@ LAYERS.update({
 # `passed` or `failed at: <command>`. The night's verdict reads it, so that a layer that never started is
 # INCONCLUSIVE and one that ran and failed is FAIL (I-13c-3). Per-PR layers write nothing.
 NIGHTLY_LAYERS = {
-    "parity-long", "stability", "core-repeat", "clients", "clients-probes", "agent-observer", "farfield-3d",
+    "parity-long", "stability", "stability-replay", "stability-slow", "farfield", "core-repeat", "clients", "clients-probes", "agent-observer", "farfield-3d",
     "memory-scale-12", "memory-scale-100", "speech", "optional",
 }
 
