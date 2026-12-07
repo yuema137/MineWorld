@@ -418,15 +418,10 @@ fn recalled_span(answer: &str) -> Option<&str> {
     answer.split_once("\"…")?.1.strip_suffix('"')
 }
 
-/// Whether `span` is the told line with at most a leading run of whole words elided: a non-empty tail of `told`
-/// that starts at a word boundary (the whole line, for a line without spaces) and keeps the run's unique tag, the
-/// line's last word.
-fn is_told_tail(told: &str, span: &str) -> bool {
-    let Some(elided) = told.strip_suffix(span) else {
-        return false;
-    };
-    let tag = told.rsplit(' ').next().unwrap_or(told);
-    !span.is_empty() && (elided.is_empty() || elided.ends_with(' ')) && span.ends_with(tag)
+/// The span the scripted model speaks for a remembered `told` line, exactly (`milestone_d_cognition.remembers`:
+/// `words.split(" ", 1)[-1]`): the line less its first word, or the whole line when it has no space.
+fn scripted_echo(told: &str) -> &str {
+    told.split_once(' ').map_or(told, |(_, rest)| rest)
 }
 
 /// The ids of every fact `person` perceived (`mineworld perceived --json`).
@@ -448,35 +443,37 @@ fn perceived_ids(pack: &str, save: &str, person: &str) -> Vec<u64> {
 }
 
 #[test]
-fn a_recalled_span_is_the_told_line_less_a_leading_run_of_whole_words() {
+fn the_recalled_span_is_exactly_the_told_line_less_its_first_word() {
     let told = "I left a red umbrella by the door. (1e3fed00982)";
     let answer = "I remember you told me: \"…left a red umbrella by the door. (1e3fed00982)\"";
     assert_eq!(
         recalled_span(answer),
         Some("left a red umbrella by the door. (1e3fed00982)")
     );
-    assert!(is_told_tail(
-        told,
+    assert_eq!(
+        scripted_echo(told),
         "left a red umbrella by the door. (1e3fed00982)"
-    ));
-    assert!(is_told_tail(told, told), "nothing elided");
-    assert!(
-        is_told_tail("雨伞在门边（ab12）", "雨伞在门边（ab12）"),
-        "a line without spaces is echoed whole"
     );
-    assert!(
-        !is_told_tail(told, "eft a red umbrella by the door. (1e3fed00982)"),
-        "cut inside a word"
+    assert_eq!(
+        scripted_echo("我叫小魏，我画船。（ab12）"),
+        "我叫小魏，我画船。（ab12）",
+        "a line without a space is echoed whole"
     );
-    assert!(
-        !is_told_tail(told, "I left a red umbrella by the door."),
-        "the tag dropped from the end"
-    );
-    assert!(
-        !is_told_tail(told, "left a blue umbrella by the door. (1e3fed00982)"),
-        "different content"
-    );
-    assert!(!is_told_tail(told, ""), "empty");
+    for wrong in [
+        "(1e3fed00982)",                                   // the tag alone (red team #748 R1)
+        "red umbrella by the door. (1e3fed00982)",         // more than the first word elided
+        told,                                              // nothing elided
+        "eft a red umbrella by the door. (1e3fed00982)",   // cut inside a word
+        "left a red umbrella by the door.",                // the tag dropped
+        "left a blue umbrella by the door. (1e3fed00982)", // different content
+        "",
+    ] {
+        assert_ne!(
+            scripted_echo(told),
+            wrong,
+            "{wrong:?} is not the scripted echo"
+        );
+    }
     assert_eq!(
         recalled_span("I remember you told me: \"left a red umbrella\""),
         None,
@@ -565,10 +562,11 @@ async fn told_then_recalled(world: &World, tells: View, asks: View, told: &str) 
             answer.words
         )
     });
-    assert!(
-        is_told_tail(told, recalled),
-        "{label}: her answer to the {asks:?} view quotes what the {tells:?} view told her ({told:?}), \
-         eliding at most a leading run of whole words and keeping its unique tag: {:?}",
+    assert_eq!(
+        recalled,
+        scripted_echo(told),
+        "{label}: her answer to the {asks:?} view quotes what the {tells:?} view told her ({told:?}), less only its \
+         first word: {:?}",
         answer.words
     );
 
