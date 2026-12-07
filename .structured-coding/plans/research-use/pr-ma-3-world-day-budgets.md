@@ -650,7 +650,42 @@ change together).
 
 ### 12.1 Bounded discoveries and interpretations (resolved within the contract)
 
-(filled as the work proceeds)
+- **D-MA3b-1 · `hello.stride`.** The prompt's walking estimate (`Situation.of(stride_s=…)`, `ways.estimate`) needs the
+  world seconds between two of a seat's strides; hosted it is the time scale, in `run` it is `--stride`. `hello` carries
+  it as `stride` (one field inside §4.2's own new frame; no existing contract changes).
+- **D-MA3b-2 · `answer.result`.** §4.2 says "the action answer (Accepted or the refusal)". It is a tagged union reusing
+  the server's frames: `{t: "result", action_id, result: ActionResult}` (the `result` frame without its token) or
+  `{t: "refused", code: RefusalCode, detail}`. `run` refuses as the server does: an undecodable payload
+  `malformed_frame`, an actor other than the seat's person `actor_not_observer`, a System fault `dispatch_failed`
+  (counted in `faults`, as today).
+- **D-MA3b-3 · what a seat holds between steps.** Beyond its memory home, a seat holds a waiting trigger, its greetings,
+  how it last felt, its last `upcoming` ask and whether it walks. A new process would lose them and a resumed run could
+  differ from an uninterrupted one (A-8). `LockstepSeat` writes them to `<store>/<seat>.lockstep.json` after every step,
+  keyed by world instance and home cursor; a file of another world or cursor (a step stopped half-way) is set aside and
+  said. `Greetings.snapshot/restored` and `Pending.peek/take_waiting` are additive helpers.
+- **D-MA3b-4 · no breaker in lockstep.** The circuit breaker's state is wall time (cooldown); in lockstep it would let
+  wall time decide a handback. Transport failures never reach the consult (rule 3), so the breaker is not kept there.
+- **D-MA3b-5 · the walk.** The SDK `Pacer` is a wall-clock task loop; lockstep applies its rule directly: after an
+  accepted `walk-to`, one `walk-step` per step while the step's observation shows the seat's own `walking` record, at
+  the run's stride (the same cadence `run` gives a walking rule seat).
+- **D-MA3b-6 · `embellish`.** Audited: `compress.model_summarizer.embellish` has no caller on any seat path and no
+  configuration key enables it (`grep -rn embellish src/`), so there is nothing for `--lockstep` to refuse; the rule
+  is recorded in ARC-383 and holds structurally. N/A as a code change.
+- **D-MA3b-7 · H2 cannot arise with this kernel.** `WorldView::defer` refuses `at <= now` (`DeferralNotInTheFuture`),
+  `start_process` and `reschedule_process` refuse an end `<= now` (`ProcessEndNotInTheFuture`). A dispatch at `t`
+  therefore never leaves work due at or before `t`, and two submits at one instant cannot meet `ScheduledWorkDue`.
+  The per-submit `advance_to(t)` is kept (it is what the hosted host does and costs nothing). A-4b is shown two ways:
+  a unit test of `lockstep::step` with a recording host (advance to `t` before every submit, never to another instant;
+  the mutation "drop the per-submit advance" fails it), and a real run in which two submits at one instant both
+  dispatch. The design's mutation "must fail with `ScheduledWorkDue`" is not reproducible against the real kernel:
+  reported to the coordinator, no frozen invariant touched.
+- **D-MA3b-8 · the `decisions` listing.** QS24-12's listing text changes (`… unless run --cognition hosts it in
+  lockstep`, as §4.2 asks); the run header without `--cognition` is unchanged. Trial-a Check 9's expected listing text
+  is updated accordingly; its run header line is not.
+- **D-MA3b-9 · shared consult inputs.** The hosted `SeatRunner._consult_once` input assembly moved, unchanged, into
+  `controller/consult_inputs.prepare`, used by both seats, so the lockstep seat does not duplicate it.
+- **D-MA3b-10 · the hello wait.** `HELLO_PATIENCE` is 120 s, overridable by `MINEWORLD_COGNITION_HELLO_S` (an operator
+  with a slow model server; the hang test uses 3 s).
 
 ### 12.2 Commits
 
