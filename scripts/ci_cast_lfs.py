@@ -14,7 +14,13 @@ neck check pulls nothing and says so by name.
 Usage:
 
     python3 scripts/ci_cast_lfs.py --base SHA --head SHA
+    python3 scripts/ci_cast_lfs.py checkout --cache-hit true|false
     python3 scripts/ci_cast_lfs.py --self-test
+
+`checkout` (the seat gate, S34-f X-34f-2; operator ruling 2026-12-06; `.github/actions/cast-lfs`): every cast
+`.bin` and `.png` from the restored `.git/lfs/objects` (`git lfs checkout`, no network), pulling only what the
+objects lacked; it prints the bytes downloaded (the job summary carries them) and exits 1 if any file is still a
+pointer.
 """
 
 from __future__ import annotations
@@ -108,6 +114,38 @@ def run(base: str, head: str) -> int:
     return result.returncode
 
 
+def cast_files(root: Path) -> list[str]:
+    """Every cast `.bin` and `.png`: the LFS files the seat gate needs (#720's A/B: a body with `.png` pointers is
+    not built)."""
+    return sorted(p.relative_to(root).as_posix() for pattern in ("*/*.bin", "*/*.png")
+                  for p in (root / CLIENT_CAST).glob(pattern))
+
+
+def objects_bytes(root: Path) -> int:
+    objects = root / ".git" / "lfs" / "objects"
+    return sum(p.stat().st_size for p in objects.rglob("*") if p.is_file()) if objects.is_dir() else 0
+
+
+def checkout(cache_hit: bool, root: Path = ROOT, git: list[str] | None = None) -> tuple[int, str]:
+    """The seat gate's cast (operator ruling 2026-12-06): the cast's files from the restored objects, pulling only
+    what they did not hold; the bytes downloaded, for the job summary; exit 1 if any file is still a pointer."""
+    git = git or ["git"]
+    paths = cast_files(root)
+    before = objects_bytes(root)
+    if cache_hit:
+        subprocess.run([*git, "lfs", "checkout", CLIENT_CAST], cwd=root, check=True)
+    missing = still_pointers(root, paths)
+    if missing:
+        print(f"ci_cast_lfs: {'cache miss' if not cache_hit else 'the cached objects lacked some'}: pulling "
+              f"{len(missing)} cast files through Git LFS", flush=True)
+        subprocess.run([*git, "lfs", "pull", "--include", ",".join(missing)], cwd=root, check=True)
+    downloaded = objects_bytes(root) - before
+    still = still_pointers(root, paths)
+    line = (f"cast LFS: cache {'hit' if cache_hit else 'miss'}; {len(paths)} files; downloaded "
+            f"{downloaded / 1048576:.1f} MB" + (f"; FAIL: still pointers: {', '.join(still)}" if still else ""))
+    return (1 if still else 0), line
+
+
 def self_test() -> int:
     bodies = ["alba-ferreira", "wes-calloway"]
     cases = [
@@ -138,6 +176,22 @@ def self_test() -> int:
         if got != ["left.bin"]:
             print(f"self-test: the post-pull guard found {got}, expected ['left.bin']")
             return 1
+        # checkout: a git that does nothing (no network): real files pass with 0 MB downloaded; a file still a
+        # pointer afterwards fails, by name.
+        noop = [sys.executable, "-c", "pass"]
+        cast = root / CLIENT_CAST / "alba-ferreira"
+        cast.mkdir(parents=True)
+        (cast / "alba-ferreira.bin").write_bytes(b"\x00real")
+        (cast / "alba-ferreira_base_color.png").write_bytes(b"\x89PNGreal")
+        code, line = checkout(True, root, noop)
+        if code != 0 or "cache hit; 2 files; downloaded 0.0 MB" not in line:
+            print(f"self-test: checkout of real files: {code} {line}")
+            return 1
+        (cast / "alba-ferreira_base_color.png").write_bytes(POINTER + b"v1\n")
+        code, line = checkout(False, root, noop)
+        if code != 1 or "cache miss" not in line or "FAIL: still pointers" not in line or "base_color.png" not in line:
+            print(f"self-test: checkout leaving a pointer: {code} {line}")
+            return 1
     if bad:
         return 1
     print(f"self-test: {len(cases) + 1} cases, all as expected")
@@ -145,6 +199,16 @@ def self_test() -> int:
 
 
 def main(argv: list[str]) -> int:
+    if argv[:1] == ["checkout"]:
+        if argv[1:2] != ["--cache-hit"] or len(argv) != 3:
+            print("usage: ci_cast_lfs.py checkout --cache-hit true|false|''", file=sys.stderr)
+            return 2
+        code, line = checkout(argv[2] == "true")
+        print(line, flush=True)
+        if os.environ.get("GITHUB_STEP_SUMMARY"):
+            with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+                summary.write(f"- {line}\n")
+        return code
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--base")
     parser.add_argument("--head")

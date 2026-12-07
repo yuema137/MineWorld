@@ -1129,6 +1129,12 @@ jobs:
         with:
           layer: removability-${{ matrix.target }}-warm
           cache: removability-${{ matrix.target }}
+      # S34-f X-34f-2 (operator ruling 2026-12-06): main writes the cast's Git LFS objects' cache too, so a pull
+      # request's seat3d restores main's entry instead of downloading 205 MB; one leg of the matrix does it.
+      - if: matrix.target == '3d'
+        uses: ./.github/actions/cast-lfs
+        with:
+          save: "true"
 
   # --------------------------------------------------------------------------------------- report
   # The night's verdict, its summary, and the one issue. The only job with a write permission (13c QC-1),

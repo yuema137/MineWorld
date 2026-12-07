@@ -371,6 +371,42 @@ class ExecutionTests(unittest.TestCase):
         self.assertFalse([c for c in flat if c not in setup and "clients/agent" in " ".join(c)],
                          "an unselected area's tests never run (the static checks cover every area, as on Linux)")
 
+    def test_the_seat_gate_is_judged_by_test_when_selected_and_only_then(self):
+        """S34-f X-34f-2: `seat3d` (worlds x frame rates) and `seat3d-fps` run on every full code run and on an
+        impact run whose selection reached SEAT3D_PATHS; `test` judges both exactly then, as farfield: selected, only
+        success passes; not selected, not judged. WANT_SEAT3D is the jobs' own selection, verbatim."""
+        text = (ci_layer.ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        gate = self._gate(text, "test")
+        want = re.search(r"WANT_SEAT3D: \$\{\{ (.*) \}\}", gate)
+        self.assertIsNotNone(want, gate)
+        for job in ("seat3d", "seat3d-fps"):
+            start = text.index(f"\n  {job}:\n")
+            body = text[start : text.index("\n    steps:", start)]
+            selection = re.search(r"    if: >-\n(.*?)\) && \(\n", body, re.DOTALL)
+            self.assertIsNotNone(selection, job)
+            self.assertEqual(" ".join(want.group(1).split()), " ".join(selection.group(1).split())[1:], job)
+        needs = re.search(r"^    needs: \[(.*)\]$", gate, re.MULTILINE)
+        self.assertLessEqual({"seat3d", "seat3d-fps"}, {n.strip() for n in needs.group(1).split(",")})
+        seat = text[text.index("\n  seat3d:\n") :]
+        self.assertIn("fps: ${{ fromJSON(needs.changes.outputs.mode == 'full' && '[60, 240]' || '[240]') }}", seat)
+        base = {"CHANGES": "success", "CODE": "true", "RESULT": "success", "ARCHIVE": "success", "FULL_PYTHON": "success",
+                "WANT_FARFIELD": "false", "FARFIELD": "skipped"}
+        full = {**base, "MODE": "full", "WANT_SEAT3D": "true", "SEAT3D": "success", "SEAT3D_FPS": "success"}
+        impact = {**base, "MODE": "impact", "RESULT": "skipped", "FULL_PYTHON": "skipped", "WANT_SEAT3D": "false",
+                  "SEAT3D": "skipped", "SEAT3D_FPS": "skipped"}
+        self._run_gate(gate, [
+            ("full, seat gate green", full, 0),
+            ("full, a seat3d shard red", {**full, "SEAT3D": "failure"}, 1),
+            ("full, the invariance check red", {**full, "SEAT3D_FPS": "failure"}, 1),
+            ("full, seat3d cancelled (a timeout)", {**full, "SEAT3D": "cancelled"}, 1),
+            ("full, seat3d skipped though selected", {**full, "SEAT3D": "skipped"}, 1),
+            ("impact, not selected: not judged", impact, 0),
+            ("impact, selected and green", {**impact, "WANT_SEAT3D": "true", "SEAT3D": "success",
+                                            "SEAT3D_FPS": "success"}, 0),
+            ("impact, selected and red", {**impact, "WANT_SEAT3D": "true", "SEAT3D": "failure",
+                                          "SEAT3D_FPS": "success"}, 1),
+        ])
+
     def test_fast_installs_godot_only_when_the_change_can_reach_the_parse(self):
         """DP-2 (operator, 2026-12-05): `fast`'s Godot action, the GDScript parse and the slice-probe regression run
         only when `changes` says `gdscript`; no other step of `fast` is gated on it. Read as text."""
