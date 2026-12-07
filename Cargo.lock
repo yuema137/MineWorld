@@ -1595,6 +1595,7 @@ dependencies = [
  "mineworld-kernel",
  "mineworld-persistence",
  "mineworld-sdk",
+ "mineworld-server",
  "serde",
  "serde_json",
  "subtle",

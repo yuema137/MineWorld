@@ -392,13 +392,19 @@ async fn send_bounded(
     frame: &ServerFrame,
     released: &mut tokio::sync::oneshot::Receiver<ClosingReason>,
 ) -> Result<(), Ending> {
+    #[cfg(feature = "test-hooks")]
+    let began = std::time::Instant::now();
     tokio::select! {
         biased;
         reason = &mut *released => Err(reason.map_or(Ending::WorldStopped, Ending::Released)),
         sent = tokio::time::timeout(STALL, send(outgoing, frame)) => match sent {
             Ok(Ok(())) => Ok(()),
             Ok(Err(ConnectionGone)) => Err(Ending::Gone),
-            Err(_) => Err(Ending::Lagged("the backfill stalled".to_owned())),
+            Err(_) => {
+                #[cfg(feature = "test-hooks")]
+                crate::test_hooks::stalled(began);
+                Err(Ending::Lagged("the backfill stalled".to_owned()))
+            }
         },
     }
 }

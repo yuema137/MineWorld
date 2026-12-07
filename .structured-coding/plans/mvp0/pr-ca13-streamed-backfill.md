@@ -1194,3 +1194,24 @@ it documents now has the `[world] perceived backlog peak N of B` line that §6.1
   first-frame payloads; costs render time before the first send, which also counts against "S + 1 s of the
   welcome"); (b) state F-5's bound per stalled send, observed through a server-side hook, which would need a
   test seam in the server; (c) a Windows run with diagnostics (bytes accepted per send) before choosing.
+
+### 17.6 F-5 measured per stalled send (coordinator decision, 2026-12-07: (c), then (b))
+
+- **(c) Diagnostics.** Scratch branch `scratch/ca13-f5-diag` (5937ea885, never merged), run 47761400575:
+  `send_bounded` logged each send's start, size and outcome. macOS and Linux: the first 598 984-byte frame
+  stalled at once (release 10.03 s after the join). **Windows: the first frame was taken in 1 ms, the second
+  (599 084 bytes) in 1 435 ms, the third began 1.46 s after the join and stalled; release 10.02 s after it
+  began, 11.48 s after the join.** So Windows' loopback took ~1.2 MB over ~1.4 s before a send stalled, and
+  the server released exactly S after the stalled send began. Confirms §17.5's reading.
+- **(b) Fix, test side only, no production surface.** `server/src/test_hooks.rs` (compiled only with the new
+  `test-hooks` feature; `server/Cargo.toml` enables it solely through a dev-dependency on the crate itself, so
+  `cargo tree -p mineworld-cli -e features -i mineworld-server` shows no `test-hooks`) records the instant each
+  stalled backfill send began; `send_bounded` calls it under `#[cfg(feature = "test-hooks")]`. F-5 asserts
+  exactly one stalled send, `release − stall_start ∈ [S, S + 1 s]` (the frozen Q2b quantity), and, stated not
+  tuned, `join → release ≤ S + 1 s + (stall_start − join)`.
+  - Local: "the stalled send began 5 ms after the join; released 10023 ms after it began". `cargo test -p
+    mineworld-server` all PASS; clippy clean.
+  - M-CA13e (no stall deadline) still killed: "one stalled send, not 0; released 20.0 s after the join".
+  - Paths outside §15's list (bounded): `server/Cargo.toml` (the feature and the self dev-dependency),
+    `server/src/test_hooks.rs`, `server/src/lib.rs` (the `#[cfg]` module).
+- **F-C5-1** filed as issue #747.

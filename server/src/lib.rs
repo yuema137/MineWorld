@@ -80,6 +80,9 @@ pub mod protocol;
 mod runtime;
 pub mod seats;
 mod session;
+#[cfg(feature = "test-hooks")]
+#[doc(hidden)]
+pub mod test_hooks;
 
 pub use admission::{
     AdminToken, Admission, AdmissionError, Credential, CredentialKind, GrantToken, InviteToken,

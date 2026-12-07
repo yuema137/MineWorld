@@ -405,9 +405,12 @@ async fn a_client_that_goes_mid_backfill_stops_the_reader() {
 // F-5, F-6: a client that reads nothing, and a server stop.
 // ---------------------------------------------------------------------------------------------
 
-/// F-5: a client sends `join` and then reads nothing at all, not even its welcome. Its first backfill
-/// frame is larger than the sockets between them take in, so that send blocks; within the stall bound and
-/// a second of the join, the connection is released `lagged` — its seat held — and the read is closed.
+/// F-5: a client sends `join` and then reads nothing at all, not even its welcome. Its backfill frames are
+/// larger than the sockets between them take in, so a send stalls: the first on macOS and Linux, a later
+/// one where the loopback takes more first (Windows took two ~600 KB frames over 1.4 s, run 47761400575).
+/// The bound is per send (`PROTOCOL.md` §5.5, pr-ca13 Q2b): the connection is released `lagged` — its seat
+/// held — between S and S + 1 s after the stalled send began (the server's test hook says when), and the
+/// read is closed. Stated beside it, not tuned: join to release ≤ S + 1 s + the time before the stall.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_client_that_reads_nothing_is_released_lagged_within_the_stall_bound() {
     let script = Arc::new(Script::new());
@@ -432,18 +435,33 @@ async fn a_client_that_reads_nothing_is_released_lagged_within_the_stall_bound()
     while clients(&host).await == 1 && joined.elapsed() < STALL * 2 {
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
-    let released = joined.elapsed();
+    let release = Instant::now();
+    let stalls: Vec<Instant> = mineworld_server::test_hooks::backfill_stalls()
+        .into_iter()
+        .filter(|began| *began >= joined)
+        .collect();
+    let [stalled] = stalls[..] else {
+        panic!(
+            "one stalled send, not {}; released {:?} after the join",
+            stalls.len(),
+            release - joined
+        )
+    };
+    let (before, after) = (stalled - joined, release - stalled);
     eprintln!(
-        "F-5: released {:.2} s after the join",
-        released.as_secs_f64()
+        "F-5: the stalled send began {} ms after the join; released {} ms after it began ({} ms after the join)",
+        before.as_millis(),
+        after.as_millis(),
+        (release - joined).as_millis()
     );
     assert!(
-        released <= STALL + Duration::from_secs(1),
-        "released {released:?} after the join; the bound is {STALL:?} + 1 s"
+        after >= STALL && after <= STALL + Duration::from_secs(1),
+        "released {after:?} after the stalled send began; the bound is [{STALL:?}, {STALL:?} + 1 s]"
     );
     assert!(
-        released >= STALL - Duration::from_millis(500),
-        "by the stall rule, not before it: {released:?}"
+        release - joined <= STALL + Duration::from_secs(1) + before,
+        "join to release {:?}, over S + 1 s + the {before:?} before the stall",
+        release - joined
     );
     assert!(
         within(Duration::from_secs(1), || script.reading() == 0)
