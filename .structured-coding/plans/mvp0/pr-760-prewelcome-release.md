@@ -36,6 +36,9 @@ any other late welcome reproduces the orphaned hold.
   Such a connection ends exactly as one that sent `leave`: `Departure::Left`. Its seat returns to its default at
   once — a hosted seat's controller is built afresh and drives again. No `closing` frame is sent (nobody reads it),
   and the session is never listed on the admin surface.
+  The seat's history therefore shows a join followed at once by a leave for that connection: it was granted
+  (check 6 of §4.1, before the history's open) and then given back. A reader of the history should expect such
+  a pair wherever a client gave up before its welcome (red team N3 on #767).
 - **Welcomed** = the welcome was written. A connection that then ends without `leave` is `Departure::Dropped`, and
   its seat is held for `--hold`, unchanged.
 

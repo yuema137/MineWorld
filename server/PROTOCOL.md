@@ -258,7 +258,15 @@ found the client gone before its `welcome` was written — its close, or the end
 arrived — or the `welcome` could not be written. No `closing` is sent to it. The server cannot know whether a
 written `welcome` was read, so a client whose close crosses its `welcome` in flight is a dropped, welcomed
 connection, and its seat is held. (Amended 2026-12-07 by operator ruling on #760: §4.2 was frozen in S11-B;
-`.structured-coding/plans/mvp0/pr-760-prewelcome-release.md`.)
+`.structured-coding/plans/mvp0/pr-760-prewelcome-release.md`.) The frozen text before the amendment, kept for
+the record:
+
+> held — its connection dropped without `leave`; nobody drives it — not even its in-server controller — until
+> the hold ends or the connection's `resume` comes back
+>
+> A connection whose socket ends without `leave` leaves its seat **held** for the server's hold
+> (`welcome.hold_seconds`, wall seconds; `mineworld server --hold`, default 30; `0` means no hold, and a dropped
+> seat returns to its default at once).
 
 **Resuming.** `welcome.resume` is a secret for this connection's binding. A client whose socket drops
 may join the same seat presenting it, within the hold, and is welcomed `took_over: "held"`, as the same
