@@ -1157,7 +1157,10 @@ jobs:
         with:
           pattern: nightly-*
           path: reports
-      - name: Report the night
+      # The night's own verdict, before anything is reported: this step's conclusion (success: green, failure: red)
+      # is what a later skipped night on the same commit inherits (ci_nightly.py VERDICT_STEP; #721 review R1).
+      # The name is read by the gate: keep them equal.
+      - name: Verdict of the night
         if: always()
         env:
           NEEDS: ${{ toJSON(needs) }}
@@ -1171,5 +1174,16 @@ jobs:
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
           SERVER_URL: ${{ github.server_url }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci_nightly.py night-verdict --artifacts reports
+      # The issues (#298, and the weekly's when it is overdue). It fails only when reporting failed, which it prints;
+      # it never changes the night's verdict above.
+      - name: Report the night
+        if: always()
+        env:
+          GATE_ISSUE: ${{ needs.gate.outputs.issue }}
+          SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/ci_nightly.py report --artifacts reports
