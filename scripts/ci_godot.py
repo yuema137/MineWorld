@@ -403,20 +403,47 @@ def slice_probe(flags: list[str], limit: float) -> int:
     return {"PASS": 0, "FAIL": 1}.get(verdict, 3)
 
 
+def windows_godot_tree() -> list[str]:
+    """Windows only: `ProcessId ParentProcessId Name` of every process whose name contains `godot`, from
+    Win32_Process, so a log shows whether the real Godot is a child of the `_console.exe` being killed
+    (#750 review R1). A listing that cannot run says so."""
+    script = ("Get-CimInstance Win32_Process -Filter \"Name like '%godot%'\" | "
+              "ForEach-Object { '{0} parent {1} {2}' -f $_.ProcessId, $_.ParentProcessId, $_.Name }")
+    try:
+        listed = subprocess.run(["powershell", "-NoProfile", "-Command", script], capture_output=True, text=True,
+                                timeout=60)
+    except (OSError, subprocess.SubprocessError) as error:
+        return [f"(no process tree: {error})"]
+    return [line.strip() for line in listed.stdout.splitlines() if line.strip()] or \
+        [f"(no Godot process listed; exit {listed.returncode} {listed.stderr.strip()[:200]!r})"]
+
+
 def kill_group(process: subprocess.Popen[bytes]) -> None:
     """The launcher and everything it started (Godot, a server), killed together, and reaped. On POSIX it is
     one process group (each launch starts its own session). On Windows there are no groups, and Godot's
     `_console.exe` (what CI runs) is a wrapper whose child is the real Godot, so `process.kill()` alone left
     that child running (#750 review R1): the tree is ended with `taskkill /T /F`, the same tool #712's
-    Job Object falls back to, and with `process.kill()` if taskkill cannot run. Never raises (#750 N4): a
-    process that outlives the 60 s wait is reported, and the caller goes on."""
+    Job Object falls back to; a taskkill that fails is printed with its exit and message, and the
+    `process.kill()` fallback (the launched process only) is named. Never raises (#750 N4): a process that
+    outlives the 60 s wait is reported, and the caller goes on."""
     try:
         if os.name != "nt":
             os.killpg(process.pid, 9)
         else:
-            subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True, timeout=60)
-            process.kill()
-    except (OSError, subprocess.SubprocessError):
+            for line in windows_godot_tree():
+                print(f"[godot] at the kill of {process.pid}: {line}", flush=True)
+            done = subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True,
+                                  text=True, timeout=60)
+            print(f"[godot] taskkill /T /F /PID {process.pid}: exit {done.returncode}; stdout "
+                  f"{done.stdout.strip()!r}; stderr {done.stderr.strip()!r}", flush=True)
+            if done.returncode != 0 and process.poll() is None:
+                print(f"[godot] taskkill /T /F /PID {process.pid} exited {done.returncode}: "
+                      f"{(done.stderr or done.stdout).strip()}; falling back to process.kill(), which ends the "
+                      "launched process only", flush=True)
+                process.kill()
+    except (OSError, subprocess.SubprocessError) as error:
+        print(f"[godot] could not kill process {process.pid}'s tree ({error}); falling back to process.kill(), "
+              "which ends the launched process only", flush=True)
         try:
             process.kill()
         except OSError:
@@ -600,15 +627,61 @@ def host_world(world: str, invite: str) -> tuple[subprocess.Popen[bytes] | None,
     return server, joined[0]
 
 
+# How long a killed Godot tree may take to leave the process list: termination is asynchronous, and on run
+# 47847789510 the real Godot (D3D12 WARP, 1.8 GB) was still listed right after taskkill had ended its console
+# wrapper.
+GODOT_GONE_WAIT = 30.0
+
+
 def godot_processes() -> list[str]:
     """The running processes whose name contains `godot` (any case), one line each: after the warm-up there
-    must be none, or the first test shares the GPU and the user directory with a leftover (#750 review R1)."""
+    must be none, or the first test shares the GPU and the user directory with a leftover (#750 review R1).
+    It assumes one job per machine, as on GitHub-hosted runners: on a shared machine it also lists other
+    users' Godot, which is why only a CI run ever ends what it lists (`end_leftovers`)."""
     command = ["tasklist", "/FO", "CSV", "/NH"] if os.name == "nt" else ["ps", "-A", "-o", "pid=,comm="]
     try:
         listed = subprocess.run(command, capture_output=True, text=True, timeout=30).stdout
     except (OSError, subprocess.SubprocessError) as error:
         return [f"(no process listing: {error})"]
     return [line.strip() for line in listed.splitlines() if "godot" in line.lower()]
+
+
+def listed_pids(lines: list[str], windows: bool) -> list[int]:
+    """The process ids in godot_processes' lines: tasklist's CSV second field, or ps's first column."""
+    fields = [line.split('","')[1] if windows and '","' in line else (line.split() or [""])[0] for line in lines]
+    return [int(field) for field in fields if field.isdigit()]
+
+
+def godot_left_after(wait: float) -> tuple[list[str], float]:
+    """godot_processes, polled once a second until it is empty or `wait` s have passed; and the time taken."""
+    began, shown = time.monotonic(), None
+    while True:
+        left = godot_processes()
+        if left != shown:  # the timeline: each change of what is listed, with its time
+            print(f"[godot] {time.monotonic() - began:.1f} s after the kill: {' | '.join(left) or 'no Godot listed'}",
+                  flush=True)
+            shown = left
+        if not left or time.monotonic() - began >= wait:
+            return left, time.monotonic() - began
+        time.sleep(1.0)
+
+
+def end_leftovers(left: list[str]) -> str:
+    """Last resort, after a WARN: in a CI run only (one job per machine), ends every Godot still listed
+    GODOT_GONE_WAIT s after the warm-up's kill, and says what remains. It never makes the night green by
+    itself: the WARN with the listing stays in the note, so a real tree-kill defect stays visible."""
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        return "not ended (not a CI run, so they may not be the warm-up's)"
+    for pid in listed_pids(left, os.name == "nt"):
+        try:
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], capture_output=True, timeout=60)
+            else:
+                os.kill(pid, 9)
+        except (OSError, subprocess.SubprocessError):
+            pass
+    remaining, _ = godot_left_after(GODOT_GONE_WAIT)
+    return f"ended them; still listed after that: {' | '.join(remaining) or 'none'}"
 
 
 def warm_3d_client(system: str, skips: dict[str, str]) -> None:
@@ -632,12 +705,13 @@ def warm_3d_client(system: str, skips: dict[str, str]) -> None:
         finally:
             kill_group(server)
     note, warn = warm_note(system, launch)
-    left = godot_processes() if server is not None else []
+    left, waited = godot_left_after(GODOT_GONE_WAIT) if server is not None else ([], 0.0)
     if left:
-        note += f"; WARN Godot still running after it: {' | '.join(left)}"
+        note += (f"; WARN Godot still running {waited:.0f} s after it: {' | '.join(left)}; "
+                 f"{end_leftovers(left)}")
         warn = note
     elif server is not None:
-        print("[godot] warm-up left no Godot process running", flush=True)
+        print(f"[godot] warm-up left no Godot process running ({waited:.0f} s after the kill)", flush=True)
     print(f"[godot] {note}", flush=True)
     if warn is not None:
         for line in launch.tail:
@@ -782,6 +856,9 @@ def warm_up_cases() -> list[tuple[str, bool]]:
          lingers.reached and lingers.ended == "killed 1 s after the scene, still running" and lingers.seconds < 15
          and gone["lingers"]
          and warm_note("Linux", lingers)[1] is None),
+        ("a Godot listing's process ids are read from tasklist's CSV and from ps",
+         listed_pids(['"Godot_v4.7.2-stable_win64.exe","8024","Console","2","1,867,732 K"'], True) == [8024]
+         and listed_pids(['4321 /Users/runner/.mineworld-godot/Godot.app/Contents/MacOS/Godot'], False) == [4321]),
         ("a warm-up that cannot start WARNs", warm_note("Windows", Launch(False, "not started: x", 0.0, []))[1]
          is not None),
         ("the macOS shader cache's key and restore prefix name no file hash, only the image and the Godot build (#749)",
