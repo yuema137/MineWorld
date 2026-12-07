@@ -274,23 +274,14 @@ TQ=$T/qwen; TL=$T/luna; mkdir -p $TQ $TL
 **The configuration for each model** is a copy of `cognition/lm-controller/examples/local.toml` with the changes
 below.
 
-**qwen** (`$TQ/local.toml`). Under `[backends.local]`, set:
-- `model = "qwen3.5:9b-q4_K_M-mwgate"`;
-- `structured_output = "json_schema"`. This is the one setting that matches #565's live gate 9. Gate 9's budgets
-  and controller settings were different: 7 calls an hour, `max_calls = 1`, `feeling = false`.
-
-Then add this block:
-
-```toml
-[budgets]
-calls_per_wall_hour = 120
-tokens_per_wall_day = 2000000
-```
-
-This block is needed because the defaults (20 calls an hour, 30 000 tokens a day per seat) stop the seat after
-about seven consults, and it then falls back to `rule`. Without `ledger`, the budget's count lives in memory and
-restarts with each session, which is harmless for a model that costs nothing. PR #716 ships both settings in the
-example itself. Once it is on `main`, the qwen configuration is just: copy the example and change only `model`.
+**qwen** (`$TQ/local.toml`). Copy the example and change only `model`, under `[backends.local]`, to
+`model = "qwen3.5:9b-q4_K_M-mwgate"`. Since #716, the example itself sets `structured_output = "json_schema"`,
+the setting #565's live gate 9 used for this model, and a `[budgets]` table of 120 calls an hour and 2 000 000
+tokens a day. Only `structured_output` matches gate 9; gate 9's budgets and controller settings differed
+(7 calls an hour, `max_calls = 1`, `feeling = false`), so this is not gate 9's configuration. The `[budgets]` table
+is enough for this check: the defaults, 20 calls and 30 000 tokens, stopped the seat after about
+seven consults. Without `ledger`, the budget's count lives in memory and restarts with each session, which does no
+harm for a model that costs nothing.
 
 **luna** (`$TL/local.toml`), exactly as run on 2026-12-06:
 - under `[recording]`, set `mode = "record"` and add `cassette = "calls.jsonl"`, so that every call and its token
@@ -312,6 +303,12 @@ max_in_flight       = 2                                 # the default, stated as
 call_timeout_s      = 20                                # the default, stated as run
 ```
 
+Budgets per world day (MA-3a, PR #691) are not used here: `calls_per_world_day` and `tokens_per_world_day` are off
+unless set under `[budgets]`. A `ledger` written by a build before MA-3a is not migrated. On the first start it is
+renamed to `cognition-state/budget.sqlite.schema1` and a fresh ledger replaces it, and terminal 2 prints one
+`[cognition] budgets.ledger:` line that says so. Run both luna sessions on the same build, so that the ceilings
+span both.
+
 **Each model, in turn** (`X` is `$TQ` or `$TL`). Use two terminals from the checkout root, then a third for the
 inspection. In terminal 1, run the world headless, with Alice on the language model and everyone else on rules:
 
@@ -330,7 +327,8 @@ file, not something MineWorld needs at run time.
 . ~/.config/mineworld/secrets.env; export OPENAI_API_KEY; test -n "$OPENAI_API_KEY" && echo "key set"
 ```
 
-Then, for either model:
+Then run the following for either model. If port 7878 is already taken, give terminal 1
+`--listen 127.0.0.1:<port>` and set `server = "ws://127.0.0.1:<port>/ws"` in `local.toml` to match.
 
 ```sh
 $MW decisions worlds/market-town --decisions cognition/lm-controller/examples/alice-lm.decisions.yaml --json > $X/seats.json
@@ -339,7 +337,12 @@ MINEWORLD_INVITE=trial-a-invite uv run python -m mineworld_cognition --config $X
 
 Let it run for ten minutes: about two simulated hours at Market Town's time scale 12, enough for residents to speak to
 Alice at the café. Stop terminal 2 with Ctrl-C, then terminal 1 with Ctrl-C. **Write down terminal 2's last line**
-(`alice: consults N, acted M, invalid_answers …, fallbacks …`). Then:
+(`alice: consults N, acted M, invalid_answers …, fallbacks …, budget_refusals …`). If a `[budgets]` ceiling
+stops the seat, terminal 2 prints, once per ceiling and window: `[cognition] alice: budget reached:
+tokens_per_wall_day <spent> of <ceiling> tokens used in the rolling 24 h (this call asked <n> more); no model call
+until the window frees. Raise [budgets] tokens_per_wall_day in the cognition configuration.` For the calls ceiling,
+the line names `calls_per_wall_hour` and the rolling hour. `budget_refusals` counts those consults, and Alice falls
+back to `rule` for them. Then:
 
 ```sh
 $MW inspect $X/lm --last 3 | grep -E '^world|^head'      # the instance id, and the head time as t<seconds>
@@ -395,30 +398,42 @@ cat $TL/calls/*.jsonl $TL/calls.jsonl | grep -o '"input_tokens": [0-9]*\|"output
 There is no minimum for `acted`, because `docs/MVP.md` defines none. Record both sessions' consults, acted,
 invalid_answers and fallbacks anyway (§3), so that a mostly invalid run stays visible.
 
+**Reading the counts.**
+- **`acted` > 0 stays the pass relation.**
+- **`invalid_answers` counts failed attempts, not consults.** It counts one per attempt whose answer was invalid,
+  and a consult may retry, so it can exceed `consults` (session 1 of the qwen example: 11 of 10).
+- **A healthy session acts on most consults,** with few invalid answers and timeouts compared with its consults, as
+  the luna example and qwen's session 2 show.
+- **If invalid answers or timeouts outnumber `acted`,** as in qwen's session 1 (acted 4, 6 timeouts), the machine is
+  probably loaded. Check `uptime`, rerun on a quiet machine, and report the load with the result.
+
 **What this check does not show.**
 - A-5 also requires that the memory store hold *only* what Alice perceived. This check verifies that only for the
   ids the trace cites. The rest of the store rests on #565's own acceptance: its corrected-memory scenario.
 - Whether Alice's replies actually use what she remembers is also #565's acceptance: that scenario plus live gate 9
-  on the pinned qwen model.
+  on the pinned qwen model. The same gate on luna (2026-12-06) failed on (e) only
+  (`pr-playable-dialogue-memory.md` §11.28). Under the both-models rule, that half stays open on luna until a fix
+  passes the gate on both models; the candidate is the B2 design (`pr-dialogue-b2-fact-recalls.md`, frozen
+  2026-12-06, not yet implemented).
 
 Stopping the model, or never starting it, leaves Alice living on `rule`, as check 9 shows.
 
-Example at `68a312f05` (2026-12-06):
+Examples (2026-12-06). qwen was run at `d69d8b815` (#716 merged) with the example copied and only `model`
+changed. luna was run at `68a312f05`.
 
-| | qwen `qwen3.5:9b-q4_K_M-mwgate` | luna `gpt-5.6-luna` |
+| | qwen `qwen3.5:9b-q4_K_M-mwgate` at `d69d8b815` | luna `gpt-5.6-luna` at `68a312f05` |
 | --- | --- | --- |
-| Session 1, 10 min | consults 16, acted 11, invalid answers 2, fallbacks 1 | consults 39, acted 37, invalid answers 1, fallbacks 0 |
-| Session 2, 5 min | consults 14, acted 13, invalid answers 0, fallbacks 0 | consults 11, acted 10, invalid answers 0, fallbacks 0 |
-| `cited … not perceived …` | `cited 32  not perceived 0` | `cited 34  not perceived 0` |
-| Comparison | `11 people in recall-1, 0 lost or with fewer exchanges`; Bob 24 → 51, Grace 33 → 48 | `11 people in recall-1, 0 lost or with fewer exchanges`; Bob 31 → 50, Grace 39 → 55 |
-| Alice's lines (examples) | "Morning, Grace. Coffee's ready."; "Good morning, Grace. I remember you." | "I remember. You asked if I'd been here long, and I said I was meant to start at five-thirty." |
+| Session 1, 10 min | consults 10, acted 4, invalid answers 11, fallbacks 6, budget_refusals 0 (6 timeouts, 1 breaker trip, on a loaded machine) | consults 39, acted 37, invalid answers 1, fallbacks 0 |
+| Session 2, 5 min | consults 9, acted 8, invalid answers 1, fallbacks 1, budget_refusals 0 | consults 11, acted 10, invalid answers 0, fallbacks 0 |
+| `cited … not perceived …` | `cited 34  not perceived 0` | `cited 34  not perceived 0` |
+| Comparison | `11 people in recall-1, 0 lost or with fewer exchanges`; Bob 10 → 23, Grace 29 → 38 | `11 people in recall-1, 0 lost or with fewer exchanges`; Bob 31 → 50, Grace 39 → 55 |
+| Alice's lines (examples) | "Not for long. Just got started."; "That was a long time ago." | "I remember. You asked if I'd been here long, and I said I was meant to start at five-thirty." |
 | Cost | US$0 | `calls 51  input 92718  output 4204  US$0.0236` |
 
-The first run at this commit copied `local.toml` and changed only `model`, and it failed:
+Before #716, the example had `structured_output = "none"` and no `[budgets]` table. A run at `68a312f05` that
+copied it and changed only `model` failed:
 - of 14 consults, Alice acted on 0 and gave 14 invalid answers (`not_offered`, `unknown_person`, timeouts);
-- after about seven consults, the default token budget refused every further call (`tokens_per_wall_day`).
-
-The qwen settings above are what made the check pass.
+- after about seven consults, the default token budget refused every further call.
 
 ## 3. What to send back
 

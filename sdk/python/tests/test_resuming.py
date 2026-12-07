@@ -249,6 +249,44 @@ def test_row_2_detach_closes_without_leave_and_never_rejoins() -> None:
     run(scenario)
 
 
+def test_leave_says_whether_the_server_confirmed_it() -> None:
+    # #709: a give-back the server answered is `confirmed`; one whose socket ended with no `closing` is
+    # `unconfirmed` (the server may hold the seat, and its resume can re-take it); a seat already ended has
+    # nothing to give back.
+    async def scenario() -> None:
+        answered = Link(welcome(resume=1))
+        seat = await opened(ScriptedServer(answered), FakeClock(), cursor=CursorCell())
+        assert await seat.leave() == "confirmed"
+        assert await seat.leave() == "already_ended"
+
+        silent = Link(welcome(resume=2))
+        silent.answers_leave = False
+        seat = await opened(ScriptedServer(silent), FakeClock(), cursor=CursorCell())
+        assert await seat.leave() == "unconfirmed"
+        assert silent.kinds() == ["join", "leave"]
+
+        detached = Link(welcome(resume=3))
+        seat = await opened(ScriptedServer(detached), FakeClock(), cursor=CursorCell())
+        await seat.detach()
+        assert await seat.leave() == "already_ended"
+
+    run(scenario)
+
+
+def test_a_leave_between_connections_is_unconfirmed() -> None:
+    # #709: no socket to say it on while a rejoin waits; the server holds the seat until its hold runs out.
+    async def scenario() -> None:
+        one = Link(welcome(resume=1))
+        gate = Gate(Link(welcome(resume=2)))
+        seat = await opened(ScriptedServer(one, gate), FakeClock(), cursor=CursorCell())
+        one.drop()
+        await until(lambda: seat.connection == 1 and one.closed, "the loss")
+        await settle()
+        assert await seat.leave() == "unconfirmed"
+
+    run(scenario)
+
+
 @pytest.mark.parametrize("how", ["leave", "detach"])
 def test_leaving_while_a_rejoin_is_in_flight_stops_it_cleanly(how: str) -> None:
     # C4 review: leave and detach race a rejoin waiting on its connect; neither leaks a task, and the

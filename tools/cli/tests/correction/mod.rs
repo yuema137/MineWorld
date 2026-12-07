@@ -108,8 +108,14 @@ pub enum Mode {
     /// The scripted `corrects`, behind a backend address this test listens on and that must accept nothing.
     /// `gate` runs the §6 configuration (one LM seat, the gate's budgets); otherwise Dev is a second LM seat.
     Scripted { sink: TcpListener, gate: bool },
-    /// The local model in `record` mode, with the §6 configuration (operator-run).
-    Live { base_url: String, model: String },
+    /// A live model in `record` mode, with the §6 configuration (operator-run): the local binding at `base_url`, or,
+    /// with `preset`, a hosted provider preset (`openai`, key from its `key_env` in the environment; operator
+    /// ruling 2026-12-06: the gate must pass on the local pin and on `gpt-5.6-luna`).
+    Live {
+        base_url: String,
+        model: String,
+        preset: Option<String>,
+    },
 }
 
 impl Mode {
@@ -154,9 +160,16 @@ impl Mode {
                     sink.local_addr().expect("bound")
                 ),
             ),
-            Self::Live { base_url, model } => (
+            Self::Live {
+                base_url,
+                model,
+                preset,
+            } => (
                 format!("mode = \"record\"\ncassette = \"cassette-{phase}.jsonl\""),
-                format!("base_url = \"{base_url}\"\nmodel = \"{model}\""),
+                match preset {
+                    Some(preset) => format!("preset = \"{preset}\"\nmodel = \"{model}\""),
+                    None => format!("base_url = \"{base_url}\"\nmodel = \"{model}\""),
+                },
             ),
         };
         let seats: Vec<String> = self
@@ -386,7 +399,7 @@ pub fn keep_cassette(root: &Path, phase: &str) {
 /// The counted warm-up (§6 as amended in §11.5, operator 2026-11-28): one request of the real prompt shape about a
 /// neutral moment, built and sent by the shipped code (`cognition/lm-controller/tests/gate_warmup.py`), before
 /// cognition starts. Returns the calls it counts for (1).
-pub async fn warm_up(base_url: &str, model: &str) -> u64 {
+pub async fn warm_up(base_url: &str, model: &str, preset: Option<&str>) -> u64 {
     let started = Instant::now();
     let output = std::process::Command::new(crate::support::cognition::interpreter())
         .arg(
@@ -394,6 +407,7 @@ pub async fn warm_up(base_url: &str, model: &str) -> u64 {
                 .join("cognition/lm-controller/tests/gate_warmup.py"),
         )
         .args([base_url, model])
+        .args(preset)
         .output()
         .expect("the warm-up runs");
     println!(

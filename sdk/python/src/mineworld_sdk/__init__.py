@@ -20,6 +20,7 @@ from mineworld_sdk.perceived import (
 from mineworld_sdk.resuming import (
     AnswerLost,
     Connector,
+    LeaveOutcome,
     NotConnected,
     ReconnectPolicy,
     ResumingSeat,
@@ -51,6 +52,7 @@ __all__ = [
     "ForeignObserver",
     "Invite",
     "JoinRefused",
+    "LeaveOutcome",
     "LocalLag",
     "MalformedFrame",
     "MineWorldError",
