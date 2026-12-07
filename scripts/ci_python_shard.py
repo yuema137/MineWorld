@@ -60,6 +60,7 @@ COMMAND_SECONDS: dict[str, float] = {
     "milestone_d": 300.0,
     "price_reporter_lm": 300.0,
     "lockstep_run": 300.0,
+    "test_memory_scale_probe": 300.0,
 }
 """Seconds per other area command on Linux, keyed by a word of the command; the two cargo tests are estimates
 (their build is the binary's, already done)."""

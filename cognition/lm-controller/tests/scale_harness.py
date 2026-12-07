@@ -14,9 +14,6 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-import json
-import math
-import os
 import re
 import subprocess
 import sys
@@ -35,8 +32,10 @@ from binary import REPOSITORY, binary
 from mineworld_sdk.wire.contract import PerceivedEvent
 from mineworld_sdk.wire.ids import EntityId, EntityKey, EventId, WorldInstanceId
 from retention_stream import draw
+from scale_relations import home_share, private_bytes, shareable_bytes, windows
 
 from mineworld_cognition.controller.assignment import ResolvedDecisions
+from mineworld_cognition.forgetting.consolidate import ConsolidateParameters
 from mineworld_cognition.memory.config import MemoryConfig
 from mineworld_cognition.memory.explain import explain
 from mineworld_cognition.memory.home import MemoryHome, SeatView
@@ -62,8 +61,14 @@ RSS_SLACK = 256 * MIB
 RECORD_BYTES = 512
 CACHE_RECORDS = 0
 """No record LRU exists (QS28f-1 as ruled), so AS28-17's `cache_records` term is 0 (R-S28g-f-1)."""
-STEADY_STATE = 0.70
-"""AS28-12's steady state: physical at most 0.70 of logical at 300 days, on the café."""
+SHARED_STATE = 0.70
+"""AS28-12' (a) (step-28 §15.1, operator 2026-12-06): the shareable part's physical bytes at most 0.70 of what the
+seats would store alone. A measured bound with a margin, as `K_FILE` is: the largest measured value, 0.577 at
+100 days, x 1.2. Complete loss of sharing reads about 1.12."""
+PLATEAU = 1.5
+"""AS28-12' (b): each seat's private bytes at the end at most 1.5 x at `plateau_day`. Steady state reads about
+1.08; a retention that consolidates nothing reads about 3; `consolidate`'s chapters stay under it at any age
+while `l2_years` is 5 (§15.1.3)."""
 K_FILE = 3.95
 """S-3's factor (QS28g-3): the largest measured `file_bytes / physical` plus 25 %, rounded up to 0.05. Until the
 first nightly measures it (C4, INCONCLUSIVE at implementation), FG-b2's 3.13 (G-9) times 1.25 = 3.9125, so 3.95. The
@@ -85,7 +90,13 @@ class ScaleSpec:
     sample: int
     """Seats rebuilt alone and compared (S-5)."""
     continuity: bool
-    """C-7 / C-8 recall points and the steady state (S-7 … S-9): the café only."""
+    """C-7 / C-8 recall points (S-8, S-9): the café only."""
+    steady: bool = False
+    """AS28-12' (a) and (c) (S-7a, S-7c): the café only."""
+    plateau_day: int | None = None
+    """AS28-12' (b) (S-7b): the day, counted from each seat's first fact, its private bytes are measured at."""
+    window_checks: bool = False
+    """The probe's R-W0 and R-W1 (S-7w, step-28 §15.1.6): `consolidate` only."""
 
 
 @dataclass(frozen=True)
@@ -103,6 +114,18 @@ class SeatResult:
     l2_empty_days: tuple[int, ...] = ()
     most_met_in_l3: bool | None = None
     unexplained: int | None = None
+    shareable: int = 0
+    """`l0` + `l0_who` bytes at the end (AS28-12' (a))."""
+    private_at_plateau: int | None = None
+    private_end: int = 0
+    fact_days: tuple[int, ...] = ()
+    """The world days on which the seat absorbed at least one fact, ascending (AS28-12' (c))."""
+    day_passes: tuple[int, ...] = ()
+    """The day of every daily pass, in order: one per fact day after the first (c)."""
+    rw0_covered: int | None = None
+    rw0_broken: int = 0
+    rw1_covered: int | None = None
+    rw1_broken: int = 0
 
 
 @dataclass(frozen=True)
@@ -116,6 +139,10 @@ class HomeResult:
     anchor_rows_max: int
     anchors_max: int
     wall: dict[str, float] = field(default_factory=dict[str, float])
+    shared_physical: int = 0
+    """The `fact`, `access` and `fact_who` lines' bytes (AS28-12' (a))."""
+    distinct_held: int = 0
+    held_copies: int = 0
 
 
 @dataclass(frozen=True)
@@ -258,10 +285,17 @@ def memory_choice(world: Path) -> MemoryPolicyChoice:
 
 
 def frames(
-    world: Path, save: Path, person: EntityKey, size: int, split_days: bool
+    world: Path,
+    save: Path,
+    person: EntityKey,
+    size: int,
+    split_days: bool,
+    split_at: int | None = None,
 ) -> Iterator[list[PerceivedEvent]]:
     """The person's perceived facts in frames of `size`, read from the binary's pipe. With `split_days`, a frame
-    also ends at each first fact of a new day (that fact included), where a day's pass runs."""
+    also ends at each first fact of a new day (that fact included), where a day's pass runs; with `split_at`, at
+    the first fact of that day counted from the first fact's (the plateau point, AS28-12' (b)). Frames never
+    change memory (I-5), only where a measurement can be taken."""
     command = [
         str(binary()),
         "perceived",
@@ -278,6 +312,7 @@ def frames(
         assert process.stdout is not None
         frame: list[PerceivedEvent] = []
         day: int | None = None
+        first_day: int | None = None
         for text in process.stdout:
             if not text.strip():
                 continue
@@ -285,7 +320,10 @@ def frames(
             frame.append(one)
             new_day = day is not None and one.at // DAY > day
             day = one.at // DAY
-            if len(frame) >= size or (split_days and new_day):
+            if first_day is None:
+                first_day = day
+            at_mark = split_at is not None and new_day and day - first_day == split_at
+            if len(frame) >= size or (split_days and new_day) or at_mark:
                 yield frame
                 frame = []
         if frame:
@@ -447,7 +485,14 @@ def absorb_group(job: GroupJob) -> HomeResult:
                 anchors_max = _anchors_max(stack)
                 sampled = str(person.key) in job.sampled
                 watched = sampled and spec.continuity
-                stream = frames(spec.world, job.save, person.key, spec.frame, split_days=watched)
+                stream = frames(
+                    spec.world,
+                    job.save,
+                    person.key,
+                    spec.frame,
+                    split_days=watched,
+                    split_at=spec.plateau_day,
+                )
                 identity, first = _identity(job.instance, person, stream)
                 view = home.seat(identity)
                 home.bind_scopes(view, stack)
@@ -457,12 +502,23 @@ def absorb_group(job: GroupJob) -> HomeResult:
                 names: dict[EntityId, str] = {}
                 """The C-8 oracle's names: from the `named` facts this seat perceived, never from memory."""
                 ids: list[EventId] = []
+                fact_days: set[int] = set()
+                day_passes: list[int] = []
+                private_at_plateau: int | None = None
                 for frame in chain(first, stream):
                     began = time.monotonic()
                     report = loop.run_until_complete(absorb(view, frame, frame[-1].id, retention))
                     wall["absorb"] = wall.get("absorb", 0.0) + time.monotonic() - began
                     facts += len(frame)
                     passes += len(report.passes)
+                    fact_days.update(one.at // DAY for one in frame)
+                    day_passes.extend(one.day for one in report.passes if one.cause == "day")
+                    if (
+                        spec.plateau_day is not None
+                        and private_at_plateau is None
+                        and frame[-1].at // DAY - min(fact_days) >= spec.plateau_day
+                    ):
+                        private_at_plateau = private_bytes(view)
                     largest = max(largest, view.size())
                     after = max([after, *(one.bytes_after for one in report.passes)])
                     if watched:
@@ -505,6 +561,15 @@ def absorb_group(job: GroupJob) -> HomeResult:
                         explain(view, event, perceived).kind == "never-perceived" for event in drawn
                     )
                 dump = hashlib.sha256(view.dump()).hexdigest() if sampled else None
+                found = (
+                    windows(
+                        view,
+                        day_passes[-1] * DAY,
+                        ConsolidateParameters.model_validate(job.choice.parameters),
+                    )
+                    if spec.window_checks and job.choice.policy == "consolidate" and day_passes
+                    else None
+                )
                 results.append(
                     SeatResult(
                         seat=str(person.key),
@@ -517,6 +582,15 @@ def absorb_group(job: GroupJob) -> HomeResult:
                         l2_empty_days=tuple(empty_days),
                         most_met_in_l3=most_met_in_l3,
                         unexplained=unexplained,
+                        shareable=shareable_bytes(view),
+                        private_at_plateau=private_at_plateau,
+                        private_end=private_bytes(view),
+                        fact_days=tuple(sorted(fact_days)),
+                        day_passes=tuple(day_passes),
+                        rw0_covered=None if found is None else found.rw0_covered,
+                        rw0_broken=0 if found is None else found.rw0_broken,
+                        rw1_covered=None if found is None else found.rw1_covered,
+                        rw1_broken=0 if found is None else found.rw1_broken,
                     )
                 )
                 anchor_rows = max(anchor_rows, _anchor_rows(home, view))
@@ -525,6 +599,7 @@ def absorb_group(job: GroupJob) -> HomeResult:
             physical = sum(len(text.encode("utf-8")) + 1 for text in home.dump_lines())
             wall["dump"] = time.monotonic() - began
             logical = sum(home.view_of(EntityKey(one.seat)).size() for one in results)
+            share = home_share(home)
     finally:
         loop.close()
     wall["group"] = time.monotonic() - started
@@ -538,6 +613,9 @@ def absorb_group(job: GroupJob) -> HomeResult:
         anchor_rows_max=anchor_rows,
         anchors_max=anchors_max,
         wall=dict(wall),
+        shared_physical=share.shared_physical,
+        distinct_held=share.distinct_held,
+        held_copies=share.held_copies,
     )
 
 
@@ -656,99 +734,3 @@ def run_scale(spec: ScaleSpec, scratch: Path) -> ScaleRun:
         MemoryConfig().page_cache_kib,
         wall,
     )
-
-
-# ── The checks (§5.5) ───────────────────────────────────────────────────────────────────────────
-
-
-def check(run: ScaleRun) -> list[str]:
-    """Every S-n violation of the run, as text; empty when every check holds."""
-    bounds = run.bounds
-    out: list[str] = []
-    for home in run.homes:
-        for seat in home.seats:
-            if seat.largest_size > bounds.bound:
-                out.append(f"S-1 {seat.seat}: view {seat.largest_size} B > bound {bounds.bound} B")
-            if seat.largest_after_pass > bounds.target:
-                out.append(
-                    f"S-1 {seat.seat}: after a pass {seat.largest_after_pass} B > target {bounds.target} B"
-                )
-            if seat.seat in run.rebuilt and seat.dump_sha256 != run.rebuilt[seat.seat]:
-                out.append(
-                    f"S-5 {seat.seat}: rebuilt alone {run.rebuilt[seat.seat]} != in the run {seat.dump_sha256}"
-                )
-            if run.spec.continuity and seat.dump_sha256 is not None:
-                if seat.l2_empty_days:
-                    out.append(f"S-8 {seat.seat}: L2 empty on days {list(seat.l2_empty_days)}")
-                if seat.most_met_in_l3 is False:
-                    out.append(f"S-8 {seat.seat}: the most-met counterpart is not in L3")
-                if seat.unexplained:
-                    out.append(
-                        f"S-9 {seat.seat}: {seat.unexplained} of {EXPLAINED_IDS} ids unexplained"
-                    )
-        seats = len(home.seats)
-        if not home.physical <= home.logical <= seats * bounds.bound:
-            out.append(
-                f"S-2 {home.path}: physical {home.physical} B, logical {home.logical} B, {seats} seats"
-            )
-        limit = math.floor(home.physical * K_FILE) + FILE_SLACK
-        if home.file_bytes > limit:
-            out.append(
-                f"S-3 {home.path}: file {home.file_bytes} B > {limit} B (physical * {K_FILE} + 8 MiB)"
-            )
-        rss = run.page_cache_kib * 1024 + CACHE_RECORDS * RECORD_BYTES + RSS_SLACK
-        if home.peak_rss > rss:
-            out.append(f"S-4 {home.path}: peak RSS {home.peak_rss} B > {rss} B")
-        if home.anchor_rows_max > home.anchors_max:
-            out.append(
-                f"S-6 {home.path}: {home.anchor_rows_max} anchor rows > anchors_max {home.anchors_max}"
-            )
-        if run.spec.continuity and home.physical > STEADY_STATE * home.logical:
-            out.append(
-                f"S-7 {home.path}: physical {home.physical} B > {STEADY_STATE} * logical {home.logical} B"
-            )
-    return out
-
-
-def timings(run: ScaleRun) -> dict[str, object]:
-    """The night's measurements (advisory, never asserted): walls, rates, bytes, ratios, peaks."""
-    facts = sum(seat.facts for home in run.homes for seat in home.seats)
-    absorb_s = run.wall.get("absorb", 0.0)
-    return {
-        "world": run.spec.world.name,
-        "days": run.spec.days,
-        "homes_mode": run.spec.homes,
-        "workers": run.spec.workers,
-        "platform": sys.platform,
-        "cpus": os.cpu_count(),
-        "wall_s": run.wall,
-        "facts": facts,
-        "facts_per_s_absorb": facts / absorb_s if absorb_s else None,
-        "k_file": K_FILE,
-        "homes": [
-            {
-                "path": Path(home.path).name,
-                "seats": len(home.seats),
-                "physical": home.physical,
-                "logical": home.logical,
-                "physical_over_logical": home.physical / home.logical if home.logical else None,
-                "file_bytes": home.file_bytes,
-                "file_over_physical": home.file_bytes / home.physical if home.physical else None,
-                "peak_rss": home.peak_rss,
-                "anchor_rows_max": home.anchor_rows_max,
-                "wall_s": home.wall,
-            }
-            for home in run.homes
-        ],
-    }
-
-
-def write_timings(run: ScaleRun, name: str) -> Path:
-    out = REPOSITORY / "artifacts" / "nightly" / f"timings-{name}.json"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    existing: dict[str, object] = {}
-    if out.is_file():
-        existing = cast(dict[str, object], json.loads(out.read_text(encoding="utf-8")))
-    existing[run.spec.world.name] = timings(run)
-    out.write_text(json.dumps(existing, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    return out

@@ -197,6 +197,8 @@ LAYERS: dict[str, list[list[str]]] = {
 # pull request or in `core`; each writes its result to artifacts/nightly/ for the night's verdict.
 NIGHTLY_OUT = "artifacts/nightly"
 MEMORY_SCALE = "cognition/lm-controller/tests/test_memory_scale.py"
+MEMORY_SCALE_PROBE = "cognition/lm-controller/tests/test_memory_scale_probe.py"
+PROBE_AREA = "memory-scale-probe"
 LAYERS.update({
     # AC-8 at the long horizon on a native runner (macOS, Windows); the Linux legs record from the
     # runtime image instead (ARC-49's legs, the long profile).
@@ -313,9 +315,15 @@ LAYERS.update({
         # S33-f the bakery's and the boat shed's rooms (S33-d sec.15, C11; D-S33d-16)
         ["python3", "scripts/ci_godot.py", "slice", "--world=lakeside", "--link"],
         ["python3", "scripts/ci_godot.py", "slice", "--world=lakeside", "--geometry"],
-        # S33-f (AC-f-2, AC-S33-3): every Lakeside sit point holds every body this checkout can build
-        # within 20 mm of the drawn seat; bodies a checkout without LFS lacks are reported SKIP
+        # S33-f (AC-f-2, AC-S33-3): every Lakeside sit point holds every body the cast names within
+        # 20 mm of the drawn seat; a body it cannot build (LFS pointers) FAILS by name, and ci_godot
+        # asserts `bodies N requested, 0 not built` (S34-f, red team R6)
         ["python3", "scripts/ci_godot.py", "slice", "--world=lakeside", "--sit-points"],
+        # S34-f (SD-34f-7 items 1-3, 5): Social Café's and Market Town's disclosed points (the café's and the
+        # street benches') each have a depiction, a pelvis over the drawn seat with margin, and every body within
+        # 20 mm; 15 points x 23 bodies take ~870 s locally, so the limit is twice the default
+        ["python3", "scripts/ci_godot.py", "slice", "--limit", "1800", "--world=social-cafe", "--sit-points"],
+        ["python3", "scripts/ci_godot.py", "slice", "--limit", "1800", "--world=market-town", "--sit-points"],
         # SJ C3: the world-agnostic join check (seated, a place disclosed, then leave; nothing submitted),
         # self-hosted so CI needs no external server
         ["python3", "scripts/ci_godot.py", "slice", "--world=market-town", "--join-check"],
@@ -477,6 +485,10 @@ PYTHON_AREA_COMMANDS: list[tuple[str, list[str]]] = [
     # `core` for the same reason. Its refusals start no child and run in `core`.
     ("cognition/lm-controller", ["cargo", "test", "-p", "mineworld-cli", "--test", "lockstep_run", "--",
                                  "--ignored"]),
+    # The memory scale probe (step-28 §15.1.6, AS28-12' approved 2026-12-06): the café for 70 days through the debug
+    # binary, about 4 min. A pseudo-area, not a path: scripts/ci_impact.py PROBE_PATHS selects it. `-m scale_probe`
+    # replaces the member's `addopts` expression, which deselects the marker everywhere else.
+    (PROBE_AREA, ["uv", "run", "--locked", "pytest", MEMORY_SCALE_PROBE, "-m", "scale_probe"]),
 ]
 # The areas none of whose commands needs the `mineworld` binary.
 PYTHON_NO_BINARY = {PIPELINE, ASSET_GENERATION}
@@ -543,7 +555,7 @@ LAYERS["python-smoke"] = [
     ["uv", "run", "--locked", "pytest", "sdk/python", "-m", "not real_server"],
     [
         "uv", "run", "--locked", "pytest", "cognition/lm-controller",
-        "-m", "not live_model and not real_binary and not slow and not scale",
+        "-m", "not live_model and not real_binary and not slow and not scale and not scale_probe",
     ],
     ["uv", "run", "--locked", "pytest", "clients/agent", "-m", "not real_server"],
     ["uv", "run", "--locked", "pytest", "tools/onboarding", "-m", "not real_binary"],
