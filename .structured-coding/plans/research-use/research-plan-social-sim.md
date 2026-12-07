@@ -27,6 +27,10 @@ in #743) is the baseline diagnostic this plan builds on.
     configuration; the T3 figures are consistent.
   - **N5.** G-18's owner is named from #687.
   - Q-RP-2 and Q-RP-4 are restated, and Q-RP-7 is added.
+- r3 (2026-12-07): applies the red-team re-review's two nits.
+  - **N1.** The MDE and the session count are computed for the sign-flip test itself, which stays primary (§2.1
+    item 1): at n = 5 it needs about 1.71 SD_d above Δ for 0.80 power, and n is set by simulation from the pilots.
+  - **N2.** Every "d_s ≥ Δ" is a test of d_s − Δ with H0: mean ≤ Δ.
 
 ---
 
@@ -98,34 +102,53 @@ only by pre-registered evidence: hypotheses written before the runs, with seeds 
 
 ### 2.1 The level-4 conditions, stated precisely
 
-1. **Repeated sessions, with a test that is valid at small n (r2, red-team R3).**
+1. **Repeated sessions, with a test that is valid at small n (r2, red-team R3; r3, red-team N1–N2).**
    - Each session is a full lockstep run with its own seed. Sessions of the LM arm and of its comparison arm are
      **paired by seed**.
-   - **Test.** For each seed s, take the session difference d_s = (LM arm) − (comparison). The comparison is the
-     stronger scripted baseline (item 3) or the channel-cut arm (item 4b).
-     - The primary test is the **exact paired sign-flip permutation test** over the d_s: all 2ⁿ sign assignments,
-       one-sided in the pre-registered direction, α = 0.05.
-     - The effect is reported as the mean of d_s with a **t-interval** (t with n − 1 degrees of freedom), never with
-       a percentile bootstrap over sessions: with n = 5 that has only 126 distinct resamples and is
-       anti-conservative.
-     - The former "≥ 4 of 5 sessions" rule is dropped as a criterion: under a coin-flip null, P(≥ 4/5) = 0.19. It is
-       only reported, as a description.
-   - **Minimum n.** The exact one-sided test cannot reject at α = 0.05 with fewer than 5 sessions: with n = 5 the
-     smallest attainable p is 1/32 = 0.031, and it requires all 5 differences in the registered direction. A
-     two-sided test needs n ≥ 6. So **n = 5 is the floor**, not the plan.
-   - **Minimum detectable effect at n = 5.** For a paired t-test, one-sided α = 0.05 and 80 % power, the MDE is
-     (t₀.₉₅,₄ + t₀.₈₀,₄) × SD_d / √5 = (2.132 + 0.941) × SD_d / 2.236 ≈ **1.37 SD_d**, where SD_d is the
-     between-session SD of the paired difference. An effect smaller than about 1.4 between-session SDs is not
-     detectable with 5 sessions.
-   - **Session count from the pilots.** Phase 3 runs **2 pilot sessions** of each theme's primary LM arm, paired with
-     its baseline, to estimate SD_d. The confirmatory n is then
-     n = max(5, ⌈((t₀.₉₅,n−1 + t₀.₈₀,n−1) × SD_d / Δ)²⌉), solved iteratively, where Δ is the registered threshold
-     effect.
+   - **The hypothesis tested (r3, N2).** For each seed s, take the session difference d_s = (LM arm) −
+     (comparison). The comparison is the stronger scripted baseline (item 3) or the channel-cut arm (item 4b). Every
+     level-4 threshold "d_s ≥ Δ" means a test of the **shifted differences x_s = d_s − Δ**:
+     - **H0:** the distribution of d_s is symmetric about a mean μ ≤ Δ.
+     - **H1:** μ > Δ.
+     - For a hypothesis registered in the decreasing direction ("≤ −Δ"), x_s = −d_s − Δ.
+     - A hypothesis registered as "> 0" has Δ = 0.
+     - So a pass means the effect is **larger than Δ**, not merely larger than 0.
+   - **Primary test: the exact paired sign-flip permutation test on the x_s,** one-sided, α = 0.05: all 2ⁿ sign
+     assignments, p = the share of assignments whose sum is at least the observed sum. **Why this and not the
+     t-test (r3, N1):**
+     - with 5–10 sessions, normality of d_s cannot be checked;
+     - several outcomes are bounded counts (reach out of 11) or shares, where a t-test's level is not guaranteed;
+     - the sign-flip test's level is exact under symmetry alone.
+
+     The **t-interval** (n − 1 degrees of freedom) of the mean of d_s is reported beside it as the effect estimate,
+     with a t-test on x_s as a check. A disagreement between the two is reported, and the permutation test decides.
+     A percentile bootstrap over sessions is never used: with n = 5 it has only 126 distinct resamples and is
+     anti-conservative.
+   - The former "≥ 4 of 5 sessions" rule is dropped as a criterion: under a coin-flip null, P(≥ 4/5) = 0.19. It is
+     only reported, as a description.
+   - **Minimum n.** With n = 5, the smallest attainable p is 1/32 = 0.031. The test therefore rejects **only when
+     all 5 x_s are positive**, and a two-sided test needs n ≥ 6. So **n = 5 is the floor**, not the plan.
+   - **Minimum detectable effect, computed for the sign-flip test itself (r3, N1).**
+     - At n = 5, power is exactly P(all five x_s > 0) = Φ((μ − Δ)/SD_d)⁵ if d_s is normal with between-session SD
+       SD_d.
+     - **Power 0.80 needs Φ(z) = 0.80^(1/5) = 0.956, i.e. μ − Δ ≈ 1.71 SD_d.** At the t-test MDE stated in r2
+       (1.37 SD_d), the sign-flip test's power is only 0.915⁵ ≈ 0.64.
+     - So at n = 5 the detectable effect is **about 1.7 between-session SDs above Δ**.
+     - For n ≥ 6, power is not closed-form and is computed by simulation (next item).
+   - **Session count from the pilots, by simulation of the sign-flip test (r3, N1).**
+     - **Pilots.** Phase 3 runs **2 pilot sessions** of each theme's primary LM arm, paired with its baseline, to
+       estimate SD_d and the mean difference m.
+     - **Alternative used for power.** It is deliberately not the pilot mean itself: two sessions estimate it
+       poorly. It is **μ₁ = Δ + ½ (m − Δ)**, halfway between the threshold and the pilot mean. If m ≤ Δ, the theme is
+       not expected to pass. It goes back to the operator with the pilot numbers before any confirmatory run.
+     - **Simulation.** For n = 5, 6, … 12: draw 20 000 sets of n values from Normal(μ₁, SD_d), shift by Δ, and apply
+       the exact one-sided sign-flip test at α = 0.05. **n is the smallest value with simulated power ≥ 0.80.**
+       The simulation script and its seed are committed with the theme's pre-registration.
      - n is written into the theme's pre-registration **before** its confirmatory sessions.
      - Pilot sessions are not counted in the confirmatory test.
-     - If the n needed exceeds the theme's budget (§7), the theme does not run confirmatory sessions under that
-       threshold. It goes back to the operator with the pilot SD: either a budget decision, or a larger registered Δ
-       declared as such.
+     - If the n needed exceeds 12, or the theme's budget (§7), the theme does not run confirmatory sessions under
+       that threshold. It goes back to the operator with the pilot SD: either a budget decision, or a larger
+       registered Δ declared as such.
 2. **Recorded replies with replay (MA-3b, #751).**
    - Every LM session runs as `mineworld run … --cognition -- python -m mineworld_cognition --lockstep` with
      `[recording] mode = "record"`.
@@ -285,7 +308,7 @@ each person's future contacts depend on others' past behaviour toward them.
 | H1.1 | 2 | `rule` is relation-blind in the new world too | partner-choice percentile in [0.48, 0.52], CI inside [0.46, 0.54] | percentile outside the band |
 | H1.2 | 3 | `motivated` (after #689) prefers known partners | familiarity percentile ≥ 0.55 (CI lower bound > 0.52); repeat share ≥ rule's + 0.05; dose-response in `declined_regard`: P(re-invite \| declined) falls as the penalty grows (3 levels, monotone) | percentile ≤ 0.52 or no monotone response |
 | H1.3 | 3 | Ties beyond co-presence | friendly-tie clustering − co-presence null ≥ +0.05, CI excluding 0, for `motivated`; for `rule` it stays ≤ 0 (batch 1) | difference ≤ 0 |
-| **H1.4** | **4** | **luna people choose partners by relations, and regard acts apart from familiarity** | (i) per seed, d_s = luna familiarity percentile − the stronger scripted baseline's ≥ Δ = 0.08, by the exact one-sided paired sign-flip test at α = 0.05 (§2.1 item 1); (ii) **divergence**: within pairs of equal familiarity tercile, P(invite \| regard < 0) − P(invite \| regard ≥ 100) ≤ −0.15 in the luna arm, and the paired difference from `rule` (whose value is 0 ± 0.05) passes the same test; (iii) the channel-cut arm, paired by seed, shows neither (i) nor (ii). Regard here moves only through the existing invitation answers, so H1.4 does not depend on a regard-only act (G-5) | (i) or (ii) not significant, or the channel-cut arm keeps the effect, or G-13 unresolved |
+| **H1.4** | **4** | **luna people choose partners by relations, and regard acts apart from familiarity** | (i) per seed, d_s = luna familiarity percentile − the stronger scripted baseline's ≥ Δ = 0.08, by the exact one-sided sign-flip test on d_s − Δ (H0: mean ≤ Δ; §2.1 item 1); (ii) **divergence**: within pairs of equal familiarity tercile, P(invite \| regard < 0) − P(invite \| regard ≥ 100) ≤ −0.15 in the luna arm; per seed, d_s = (luna gap) − (`rule` gap, whose value is 0 ± 0.05), decreasing direction with Δ = 0.15, tested by the sign-flip test on −d_s − Δ (H0: mean reduction ≤ Δ); (iii) the channel-cut arm, paired by seed, shows neither (i) nor (ii). Regard here moves only through the existing invitation answers, so H1.4 does not depend on a regard-only act (G-5) | (i) or (ii) not significant, or the channel-cut arm keeps the effect, or G-13 unresolved |
 | H1.5 | 4 (report) | Qwen, same protocol | reported; a shortfall is a model limitation | — |
 
 **Prompt-leak placebo.**
@@ -347,10 +370,10 @@ it reach people the schedule never puts next to the source?
 
 | ID | Level | Hypothesis | Success threshold | Counts against |
 | --- | --- | --- | --- | --- |
-| **H2.1** | **4** | **All-luna people carry the news further than scripted people do in the same setting** | **Outcome:** *second-hand reach at day 3*, the number of people told the token (as listener) by someone other than the seed and never by the seed, counted by the **same script in every arm** (`rule` relays count, G-8). **Test:** per seed, d_s = luna second-hand reach − max(all-`rule`, all-`motivated` second-hand reach, same seed) ≥ Δ = 2 persons, by the exact one-sided paired sign-flip test at α = 0.05. Total reach and the exposure-opportunity ratio (below) are secondary | d_s not significant; or the ratio of reach to exposure-opportunity does not exceed the scripted arms' (the gain is co-presence, not relaying) |
+| **H2.1** | **4** | **All-luna people carry the news further than scripted people do in the same setting** | **Outcome:** *second-hand reach at day 3*, the number of people told the token (as listener) by someone other than the seed and never by the seed, counted by the **same script in every arm** (`rule` relays count, G-8). **Test:** per seed, d_s = luna second-hand reach − max(all-`rule`, all-`motivated` second-hand reach, same seed) ≥ Δ = 2 persons, by the exact one-sided sign-flip test on d_s − Δ (H0: mean ≤ Δ; §2.1 item 1). Total reach and the exposure-opportunity ratio (below) are secondary | d_s not significant; or the ratio of reach to exposure-opportunity does not exceed the scripted arms' (the gain is co-presence, not relaying) |
 | H2.2 | 4 | Fidelity | share of relayed lines that keep the token and "cancelled" ≥ 0.8 (luna) | < 0.5 |
-| H2.3 | 3/4 | Overhearing widens reach | per seed, reach(place audience) − reach(participants) ≥ +2, by the paired sign-flip test | not significant |
-| H2.4 | 3/4 | Seed position matters | per seed, time to 50 % reach (peripheral) − (hub) > 0, by the paired sign-flip test | not significant |
+| H2.3 | 3/4 | Overhearing widens reach | per seed, d_s = reach(place audience) − reach(participants), Δ = 2, by the sign-flip test on d_s − 2 (H0: mean ≤ 2) | not significant |
+| H2.4 | 3/4 | Seed position matters | per seed, d_s = time to 50 % reach (peripheral) − (hub), Δ = 0, by the sign-flip test on d_s (H0: mean ≤ 0) | not significant |
 | H2.5 | 2 | `rule` relays mechanically, ≤ 2 hops | second-hand mentions exist but stay within the seed's co-present group (batch 1 replication) | — |
 
 **Prompt-leak placebo.**
@@ -431,8 +454,8 @@ expressed positions only; threshold and complex contagion (Granovetter 1978; Cen
 | --- | --- | --- | --- | --- |
 | H3.1 | 2 | Scripted votes aggregate stance data | `rule`: P(enacted) rises monotonically with p over 3 levels, 30 seeds each; with p = 0.5, P(enacted) ∈ (0.2, 0.8) | not monotone |
 | H3.2 | 2 | An enacted fine moves money | `wage-deduction-due` > 0 after enactment, 0 when the ballot failed (by construction) | — |
-| **H3.3** | **4** | **luna voters are persuaded by talk** | per seed, d_s = yes share (advocate present) − yes share (absent) ≥ Δ = 0.15 in the luna arm, by the exact one-sided paired sign-flip test at α = 0.05. The same difference in `rule`/`motivated` is 0 ± 0.05 (they ignore talk). The channel-cut arm (advocate present, `talk` forbidden everywhere) does not differ from the no-advocate arm | d_s not significant, or the channel-cut arm keeps the difference |
-| H3.4 | 4 (secondary) | **luna workers respond to a fine in force** | per seed, d_s = late minutes per shift (in force) − (not in force) ≤ −30 % of the not-in-force mean, by the paired sign-flip test; `rule`'s ratio is 1.0 ± 0.1 | not significant |
+| **H3.3** | **4** | **luna voters are persuaded by talk** | per seed, d_s = yes share (advocate present) − yes share (absent) ≥ Δ = 0.15 in the luna arm, by the exact one-sided sign-flip test on d_s − Δ (H0: mean ≤ Δ; §2.1 item 1). The same difference in `rule`/`motivated` is 0 ± 0.05 (they ignore talk). The channel-cut arm (advocate present, `talk` forbidden everywhere) does not differ from the no-advocate arm | d_s not significant, or the channel-cut arm keeps the difference |
+| H3.4 | 4 (secondary) | **luna workers respond to a fine in force** | per seed, d_s = late minutes per shift (in force) − (not in force); Δ = 30 % of the not-in-force mean; decreasing direction, so the sign-flip test is on −d_s − Δ (H0: mean reduction ≤ Δ); `rule`'s ratio is 1.0 ± 0.1 | not significant |
 | H3.5 | 4 (report) | Qwen, same protocol | reported | — |
 
 **Prompt-leak placebo.**
@@ -549,8 +572,8 @@ endogenous.
 - H6.1 (level 2, `motivated`): after the perturbation, visits to the café fall by ≥ 20 % against the unperturbed
   arm, through needs and agenda scoring, without any memory.
 - **H6.2 (level 4, luna):** people whose café encounters were positive (accepted invitations) keep visiting more
-  than those whose encounters were negative (declines). The difference in post-day-7 visit share is ≥ 0.15, by the
-  paired sign-flip test against the memory-off arm (§2.1 item 1). `rule` shows 0 by construction, since routines
+  than those whose encounters were negative (declines). Per seed, d_s = that difference in post-day-7 visit share (memory-on) − (memory-off), Δ = 0.15, by the
+  sign-flip test on d_s − Δ (H0: mean ≤ Δ; §2.1 item 1). `rule` shows 0 by construction, since routines
   are fixed.
 - Placebo: memory-off LM seats (G-14), paired by seed, where H6.2 must vanish.
 
