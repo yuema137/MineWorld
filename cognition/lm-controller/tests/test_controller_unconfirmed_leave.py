@@ -22,6 +22,7 @@ from __future__ import annotations
 import asyncio
 import time
 from pathlib import Path
+from typing import Any
 
 import pytest
 from mineworld_sdk import session as sdk_session
@@ -149,8 +150,9 @@ def test_after_a_handback_the_fallback_drives_and_the_runner_returns_on_time(
     secret = store / "alice.resume"
     steps: list[tuple[str, float, object]] = []
     """The runner's steps in the order they happened: (`leave`, when, None); (`open`, when it began, whether the
-    secret existed then), for each of its connections; (`consult`, when, Alice's requests since the first consult),
-    for each consult's model call, one per consult (`_refuses`). Ordered by happening, not by clock: Windows'
+    secret existed then), for each of its connections; (`welcome`, when, `took_over`) or (`join-failed`, when, the
+    error) for each of its joins; (`consult`, when, Alice's requests since the first consult), for each consult's
+    model call, one per consult (`_refuses`). Ordered by happening, not by clock: Windows'
     monotonic clock ticks every 15.6 ms, and a leave and the open after it can read the same instant (#755)."""
     failed_opens: list[tuple[float, float, str]] = []
     left_at: dict[int, float] = {}
@@ -205,6 +207,20 @@ def test_after_a_handback_the_fallback_drives_and_the_runner_returns_on_time(
 
     monkeypatch.setattr(sdk_session.SeatSession, "leave", leave)
     monkeypatch.setattr(sdk_session, "websocket_connect", timed_connect)
+    join = sdk_session.SeatSession.join
+
+    async def timed_join(_: type[sdk_session.SeatSession], *args: Any, **kwargs: Any) -> Any:  # noqa: ANN401
+        try:
+            session = await join(*args, **kwargs)
+        except BaseException as error:
+            if not visiting:
+                steps.append(("join-failed", time.monotonic(), repr(error)))
+            raise
+        if not visiting:
+            steps.append(("welcome", time.monotonic(), session.welcome.took_over))
+        return session
+
+    monkeypatch.setattr(sdk_session.SeatSession, "join", classmethod(timed_join))
 
     def secret_now() -> str | None:
         try:
@@ -237,10 +253,12 @@ def test_after_a_handback_the_fallback_drives_and_the_runner_returns_on_time(
 
             def served() -> bool:
                 leaves = of("leave")
-                return len(leaves) >= periods and after(leaves[periods - 1], "open") is not None
+                return len(leaves) >= periods and after(leaves[periods - 1], "welcome") is not None
 
-            # The handback: the mode's leaves, each followed by a rejoin, the last of which serves the seat. Bounded by
-            # the runner's own periods, plus the patience for a join.
+            # The handback: the mode's leaves, each followed by a rejoin, the last welcomed: the runner serves the seat
+            # again. The visitor speaks only after that welcome. On windows-2025 a rejoin's connection once opened but was
+            # welcomed only on the runner's retry 11 s later (#757, run 47881562575); a line said before the welcome
+            # was never consulted on. Bounded by the runner's own periods, plus the patience for a join.
             await _until(
                 served,
                 "the runner serving the seat again",
