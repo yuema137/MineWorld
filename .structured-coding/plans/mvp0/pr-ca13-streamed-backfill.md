@@ -1176,3 +1176,21 @@ it documents now has the `[world] perceived backlog peak N of B` line that §6.1
 - The full workspace suite (R-LOAD-1; CI on the exact head is the gate).
 - M-CA13b as an in-branch mutant with the welcome assertion firing (the base run measures it instead).
 - Peak RSS on Windows.
+
+### 17.5 Remote CI on 1c62ea840 (PR #742, run 47721847846) — STOPPED, returned to the coordinator
+
+- 48 pass, 11 skipped, 1 job failed: `test-windows (8/8)`, one test —
+  `backfill::a_client_that_reads_nothing_is_released_lagged_within_the_stall_bound` (F-5):
+  "released 12.04 s after the join; the bound is 10 s + 1 s". On macOS CI it passed at 10.1 s; every other
+  backfill test passed on Windows (F-6 streaming 0.67 s, near-head 0.53 s, F-1, F-2, F-2b, F-2d, F-3, F-4, F-8);
+  F-6 through the binary passed on Linux and macOS.
+- Reading: the deadline is per send (Q2b), so the release is S after the start of the first send that never
+  completes. F-5 assumes that send is the **first** frame's, which holds where a small `SO_SNDBUF`/`SO_RCVBUF`
+  stops the first 512 KiB frame at once (macOS, local and CI). On Windows the release came ~2 s later, i.e. some
+  of the backfill was still accepted by the loopback socket for ~2 s before a send stalled — Winsock
+  buffering of a small-buffer socket that this session cannot verify without a Windows machine.
+- Not done: widening the 1 s margin (forbidden: a test that only passes by widening a bound), or a speculative
+  Windows-only test change. Options for the coordinator: (a) make the first frame unabsorbable on Windows (larger
+  first-frame payloads; costs render time before the first send, which also counts against "S + 1 s of the
+  welcome"); (b) state F-5's bound per stalled send, observed through a server-side hook, which would need a
+  test seam in the server; (c) a Windows run with diagnostics (bytes accepted per send) before choosing.
