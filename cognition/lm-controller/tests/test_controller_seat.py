@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Coroutine, Sequence
 from pathlib import Path
 
 import pytest
@@ -1188,6 +1188,64 @@ def test_a_persons_newer_words_abandon_a_consult_their_answer_would_not_serve() 
         return abandoned, kept, pending.preempted
 
     assert run(scenario()) == (None, "bob", 1)
+
+
+def test_a_consult_that_loses_its_cancellation_is_still_abandoned_at_once_and_on_a_stop() -> None:
+    """#703: one `cancel()` is not always delivered. On CPython 3.13 with anyio 4.15, a cancellation that lands while
+    httpcore2 is in `connect_tcp` was absorbed. The greeting's request was sent anyway and waited 20 s for its own
+    deadline, while the player's line waited behind it and was then dropped as stale. Here the consult absorbs its
+    first cancellation, as that stack did. Preempted, it must still end within about one re-cancel interval, and the
+    player's line must be next. A stop must end it too, and re-raise the stop."""
+    from mineworld_cognition.controller.triggers import RECANCEL_AFTER_S, Pending
+
+    vera = EntityId("20")
+    arrived = Trigger(event=EventId("1"), kind="arrived", speaker=vera, words="")
+    vera_line = Trigger(event=EventId("2"), kind="spoken_to", speaker=vera, words="Is the oven on?")
+    bound = RECANCEL_AFTER_S * 4
+
+    def deaf(ended: list[str], name: str) -> Coroutine[object, object, str]:
+        async def consult() -> str:
+            try:
+                await asyncio.sleep(60)  # the request sent, its answer held
+            except asyncio.CancelledError:
+                pass  # absorbed, as the HTTP stack did
+            try:
+                await asyncio.sleep(60)  # waiting for an answer that will not come
+            finally:
+                ended.append(name)
+            return name
+
+        return consult()
+
+    async def scenario() -> tuple[object, Trigger, int, list[str], bool]:
+        pending = Pending()
+        ended: list[str] = []
+        first = asyncio.ensure_future(pending.unless_preempted(deaf(ended, "greeting"), arrived))
+        await asyncio.sleep(0.01)
+        pending.offer(vera_line, 3, 0.0)
+        abandoned = await asyncio.wait_for(first, bound)
+        next_up = (await asyncio.wait_for(pending.take(), bound)).trigger
+
+        stopped = asyncio.ensure_future(pending.unless_preempted(deaf(ended, "stopped"), vera_line))
+        await asyncio.sleep(0.01)
+        stopped.cancel()
+        outcome = (await asyncio.wait_for(asyncio.gather(stopped, return_exceptions=True), bound))[
+            0
+        ]
+        return (
+            abandoned,
+            next_up,
+            pending.preempted,
+            ended,
+            isinstance(outcome, asyncio.CancelledError),
+        )
+
+    abandoned, next_up, preempted, ended, restopped = run(scenario())
+    assert (abandoned, next_up, preempted) == (None, vera_line, 1), (
+        "abandoned, and the player's line is next"
+    )
+    assert ended == ["greeting", "stopped"], "neither consult outlives its abandonment or its stop"
+    assert restopped, "the stop is re-raised"
 
 
 def test_a_give_back_keeps_the_secret_only_when_the_world_may_still_hold_the_seat(
