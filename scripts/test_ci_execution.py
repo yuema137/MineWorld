@@ -370,6 +370,23 @@ class ExecutionTests(unittest.TestCase):
         self.assertFalse([c for c in flat if c not in setup and "clients/agent" in " ".join(c)],
                          "an unselected area's tests never run (the static checks cover every area, as on Linux)")
 
+    def test_the_far_field_jobs_run_client_far_field(self):
+        """#746 (#763 review R2): the nightly jobs that own `client_far_field` on Linux and Windows run that target,
+        whole, through their layers; job names alone would let a layer run something else."""
+        nightly = (ci_layer.ROOT / ".github" / "workflows" / "nightly.yml").read_text(encoding="utf-8")
+        for job, layer in (("farfield-linux", "farfield"), ("farfield-windows", "farfield-3d")):
+            start = nightly.index(f"\n  {job}:\n")
+            body = nightly[start : nightly.index("\n\n", start + 1)]
+            self.assertIn(f"          layer: {layer}\n", body, job)
+            self.assertIn(f"--layer {layer}", body, job)
+            tests = [c for c in ci_layer.LAYERS[layer] if c[:2] == ["cargo", "test"]]
+            self.assertTrue(tests, layer)
+            for command in tests:
+                self.assertEqual(command[command.index("--test") + 1], "client_far_field", (layer, command))
+                self.assertIn("--ignored", command, layer)
+        # Windows runs the whole target (no `--exact`), so its sector checks and every other test run there.
+        self.assertFalse([c for c in ci_layer.LAYERS["farfield-3d"] if "--exact" in c])
+
     def test_fast_installs_godot_only_when_the_change_can_reach_the_parse(self):
         """DP-2 (operator, 2026-12-05): `fast`'s Godot action, the GDScript parse and the slice-probe regression run
         only when `changes` says `gdscript`; no other step of `fast` is gated on it. Read as text."""
