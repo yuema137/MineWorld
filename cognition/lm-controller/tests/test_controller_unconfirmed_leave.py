@@ -30,6 +30,7 @@ from mineworld_sdk.wire.ids import EntityId
 from realserver import Server
 from support import run
 from test_controller_server import (
+    PATIENCE_S,
     _alice_id,  # pyright: ignore[reportPrivateUsage]
     _count,  # pyright: ignore[reportPrivateUsage]
     _last_counters,  # pyright: ignore[reportPrivateUsage]
@@ -55,8 +56,6 @@ SEAT_RETRY_S = 60
 """The runner's default `seat_retry_s` (config.py): the wait the runner must never fall back to here."""
 CLOCK_TICK_S = time.get_clock_info("monotonic").resolution
 """How early a measured gap may read: one tick of the monotonic clock (15.6 ms on Windows, 1 ns elsewhere)."""
-PATIENCE_S = 30.0
-"""The real-server tests' patience (`test_controller_server.PATIENCE_S`), for a wait on what the world decides when."""
 
 # Timing (#755). The contract is about the runner's own steps, so the test measures those and bounds nothing else:
 # it records when each `leave` was sent, when each of the runner's connections began to open, and when each consult
@@ -71,7 +70,8 @@ PATIENCE_S = 30.0
 # which a connection open stalled to its 10 s timeout overran (25.375 s against 25 s), and the next consult, which
 # comes when the world raises a trigger (29.17 s against 29 s, run 47830976708; once more than 30 s after the rejoin,
 # run 47840175050). So the next consult is made to come on the visitor's second line, said once the runner serves the
-# seat again. Waits for what the world decides wait on the condition, for `PATIENCE_S`, and fail by name.
+# seat again. Waits for what the world decides wait on the condition, for `PATIENCE_S` (the real-server tests'
+# patience, `test_controller_server`, since S10 P6b; a test value, not a product contract), and fail by name.
 
 MODES = {
     "confirmed": (0, False),
@@ -111,19 +111,27 @@ def test_after_a_handback_the_fallback_drives_and_the_runner_returns_on_time(
     server = Server(tmp_path / "save", hold=HOLD_S)
     store = tmp_path / "store"
     secret = store / "alice.resume"
-    leaves: list[float] = []
-    opens: list[tuple[float, bool]] = []
-    """(when it began, whether the secret existed then) of each connection that opened, the visitor's included."""
+    steps: list[tuple[str, float, object]] = []
+    """The runner's steps in the order they happened: (`leave`, when, None); (`open`, when it began, whether the
+    secret existed then), for each of its connections; (`consult`, when, Alice's requests since the first consult),
+    for each consult's model call, one per consult (`_refuses`). Ordered by happening, not by clock: Windows'
+    monotonic clock ticks every 15.6 ms, and a leave and the open after it can read the same instant (#755)."""
     failed_opens: list[tuple[float, float, str]] = []
-    consults: list[tuple[float, int]] = []
-    """(when, Alice's requests since the first consult) of each consult's model call: one per consult (`_refuses`)."""
+    visiting: list[bool] = []
     alice: list[EntityId] = []
+
+    def of(kind: str) -> list[int]:
+        return [index for index, step in enumerate(steps) if step[0] == kind]
+
+    def after(index: int, kind: str) -> int | None:
+        return next((later for later in of(kind) if later > index), None)
+
     give_back = sdk_session.SeatSession.leave
     connect = sdk_session.websocket_connect  # pyright: ignore[reportPrivateImportUsage]
 
     async def leave(self: sdk_session.SeatSession) -> ClosingReason:
-        leaves.append(time.monotonic())
-        if len(leaves) > unconfirmed:
+        steps.append(("leave", time.monotonic(), None))
+        if len(of("leave")) > unconfirmed:
             return await give_back(self)
         if delivered:
             # The server read `leave` and released the seat; only its `closing` is lost on the way back.
@@ -132,12 +140,13 @@ def test_after_a_handback_the_fallback_drives_and_the_runner_returns_on_time(
 
     async def timed_connect(url: str, **options: object) -> ClientConnection:
         began, existed = time.monotonic(), secret.exists()
+        if not visiting:
+            steps.append(("open", began, existed))
         try:
             opened = await connect(url, **options)  # pyright: ignore[reportArgumentType]
         except BaseException as error:
             failed_opens.append((began, time.monotonic(), repr(error)))
             raise
-        opens.append((began, existed))
         return opened
 
     marked: list[int] = []
@@ -148,7 +157,7 @@ def test_after_a_handback_the_fallback_drives_and_the_runner_returns_on_time(
         if not marked:
             marked.append(_latest(server.save))
         driven = _requests_by(server.save, alice[0], marked[0]) if alice else 0
-        consults.append((time.monotonic(), driven))
+        steps.append(("consult", time.monotonic(), driven))
         return _refuses(request)
 
     monkeypatch.setattr(sdk_session.SeatSession, "leave", leave)
@@ -161,29 +170,25 @@ def test_after_a_handback_the_fallback_drives_and_the_runner_returns_on_time(
             return None
 
     def timeline() -> dict[str, object]:
-        return {
-            "leaves": leaves,
-            "opens": opens,
-            "failed_opens": failed_opens,
-            "consults": consults,
-        }
+        return {"steps": steps, "failed_opens": failed_opens}
 
     async def scenario() -> str | None:
         task = _start(server, store, refuses, handback_s=HANDBACK_S)
         await _until(secret.exists, "the runner joined")
         first_secret = secret_now()
+        visiting.append(True)
         visitor = await _visitor(server.url)
+        visiting.clear()
         async with visitor:
             await _walk_into_reach(visitor)
             alice.append(_alice_id((await visitor.changed()).observation))
             await _talk_available(visitor, alice[0])
             await _say(visitor, alice[0], "Good morning.")
-            await _until(lambda: len(consults) >= 1, "the first consult", detail=timeline)
+            await _until(lambda: len(of("consult")) >= 1, "the first consult", detail=timeline)
 
             def served() -> bool:
-                return len(leaves) >= periods and any(
-                    began >= leaves[periods - 1] for began, _ in opens
-                )
+                leaves = of("leave")
+                return len(leaves) >= periods and after(leaves[periods - 1], "open") is not None
 
             # The handback: the mode's leaves, each followed by a rejoin, the last of which serves the seat. Bounded by
             # the runner's own periods, plus the patience for a join.
@@ -198,7 +203,7 @@ def test_after_a_handback_the_fallback_drives_and_the_runner_returns_on_time(
             await _talk_available(visitor, alice[0])
             await _say(visitor, alice[0], "Are you back?")
             await _until(
-                lambda: len(consults) >= 2, "the consult on the second line", detail=timeline
+                lambda: len(of("consult")) >= 2, "the consult on the second line", detail=timeline
             )
             if mode == "unconfirmed-twice":
                 # The re-taken seat hands back again: the third leave is answered and kills the secret.
@@ -216,17 +221,19 @@ def test_after_a_handback_the_fallback_drives_and_the_runner_returns_on_time(
     seen = timeline()
     counters = _last_counters(store)
     assert _count(counters, "unconfirmed_leaves") == unconfirmed, (counters, seen)
-    next_consult, driven = consults[1]
-    runner_opens = [
-        opened for index, opened in enumerate(opens) if index != 1
-    ]  # the visitor's is the second
-    handback = [at for at in leaves if at < next_consult]
+    next_consult = of("consult")[1]
+    driven = steps[next_consult][2]
+    assert isinstance(driven, int), seen
+    handback = [index for index in of("leave") if index < next_consult]
     assert len(handback) == periods, f"{periods} leave(s) before the next consult, no more: {seen}"
     # The runner's first connection after each leave (a rejoin refused `invalid_resume` opens a second at once).
-    rejoins = [next(opened for opened in runner_opens if opened[0] >= left) for left in handback]
-    for left, (rejoined, _) in list(zip(handback, rejoins, strict=True))[: WAITS[mode]]:
+    rejoins = [after(left, "open") for left in handback]
+    for left, rejoin in list(zip(handback, rejoins, strict=True))[: WAITS[mode]]:
+        assert rejoin is not None, seen
         # A whole handback period after the leave, and never at `seat_retry_s` (before #709: 70 s).
-        assert HANDBACK_S - CLOCK_TICK_S <= rejoined - left < SEAT_RETRY_S, seen
+        assert HANDBACK_S - CLOCK_TICK_S <= steps[rejoin][1] - steps[left][1] < SEAT_RETRY_S, seen
+    serving = rejoins[-1]
+    assert serving is not None, seen
     if mode == "unconfirmed-twice":
         assert driven == 0, f"the held seat was never released, yet Alice was driven: {seen}"
     else:
@@ -234,6 +241,6 @@ def test_after_a_handback_the_fallback_drives_and_the_runner_returns_on_time(
     if mode in ("confirmed", "unconfirmed"):
         # A confirmed give-back (the first, or the retry) deletes the secret (#715 review F2). After a dropped
         # closing the secret is kept (the runner cannot know the leave arrived) until the rejoin replaces it.
-        assert rejoins[-1][1] is False, f"a secret was left while the fallback drove: {seen}"
+        assert steps[serving][2] is False, f"a secret was left while the fallback drove: {seen}"
     if mode == "closing-dropped":
         assert stale is None, f"the stale secret was left after the rejoin: {seen}"
