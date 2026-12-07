@@ -328,3 +328,76 @@ otherwise.
   - [x] Logic review: the trigger subtraction can only shrink the value set, never C1's terms (C1 uses `terms`);
     a digit token is a value even when heard (C2/C3) but exempt from C4 when heard, as §3 states; the plural rule
     is applied to every side through `value_words`, so it is symmetric.
+- **Bounded interpretations recorded during execution (coordinator, 2026-12-06):**
+  - *C3 and C4 read what an act delivers to other people.* §3 writes `W = value_words(words)`, but only some acts
+    deliver words: a `go`, `sleep`, `attempt` or `nothing` ignores `words`, and applying C3 literally would refuse
+    every value-bearing recall on such an act (with a digit, the safety rule would hand it back). H1's purpose is that
+    another person never receives an uncited number, so the coordinator ruled: C3/C4 apply to every act whose text is
+    delivered, derived in one place (`Proposal.delivered()`): a `say` delivers its words; a `fill` delivers what its
+    filler declares (`Filler.delivered`, by default every value the model answered, `answered_text`, so a new
+    text-publishing filler is covered by default); the other acts deliver none. C1, C2 and the digit safety rule apply
+    to every act.
+  - *publish-notice declares no delivered text* (`PublishNoticeFiller.delivered` → `None`; coordinator agreed,
+    2026-12-06): its numbers are computed suggestions judged deterministically by the notices pack
+    (`judge_publish`, AC-S31-11), not remembered facts. Its fields are a kind from the shown book, a suggested price and a count of book notes,
+    which the notices pack judges against the book (`judge_publish`); none is a remembered value a quote could reach
+    (the book is under TO FILL, not WHAT I REMEMBER), so C4 would refuse every LM notice. A free-text filler is tested
+    instead (`test_fact_recalls.py`, `_MessageFiller`).
+  - *An unresolved quote fails C1* (no single line states the fact): `no_line`, `ambiguous` and `own_line` recalls are
+    `unsupported_fact`, re-asked, and after the re-ask dropped (or handed back when the fact has a digit). This is the
+    §11.30 probe B reading, where Qwen's unresolved combined quote was what the re-ask fixed.
+  - *One content re-ask per consult:* an attribution re-ask is made only when no content re-ask preceded it, and no
+    content re-ask follows it, whatever the content layer's attempts.
+- **Commit 2 — schema, validation outcomes, the re-ask and the safety rule; prompt and goldens** (`ded18a5fc`).
+  - [x] Implementation: `RECALL_SCHEMA` `{fact, quote}`; `ContentReason` gains `unsupported_fact`, `fact_not_said`,
+    `uncovered_value`; `validate` returns `Unattributed(failure, checked, unsafe)` with `kept` (§5);
+    `Quoted.fact` and the outcomes `value_missing`, `no_value`, `fact_not_said` (left out when empty, so older logs
+    parse); `Proposal.delivered()`, `Filler.delivered` + `answered_text`; `consult` re-asks once through the
+    existing `Reask` (reason names the recall, its fact, and what the line or words lack) after
+    `ConsultDeps.affordable` (`ModelGateway.affords`, the same wall/world-day prechecks without a call, charge,
+    reservation or notice); `ConsultInput.locale`; the seat passes both. The prompt's recall rule and example are
+    §11.30 probe B's words; the four goldens follow (same text replaced mechanically).
+  - [x] Deterministic validation (local): `test_fact_recalls.py` 15, `test_recall_quotes.py` 18 (moved to the new
+    shape: resolution isolated with fact = quote on a `nothing` act; gate-6 and gate-7 fixtures now show B2 refusing
+    their own-line and mention-only codes), `test_controller_choice.py`, `test_budget.py::…affords…`; ruff, ruff
+    format, strict pyright on `cognition/lm-controller` clean. The whole cognition test directory:
+    `_evidence/b2-impl/cognition-suite-2.log`, 856 passed, 17 failed + 20 errors, every one either the missing
+    `target/debug/mineworld` binary (this lane builds under its own target dir; rerun with `MINEWORLD_BIN` below)
+    or the Milestone D replay's cassette miss (commit 3 re-records it).
+  - [x] Planted mutations (`_evidence/b2-impl/mutations-2.log`): value checked against the quote; C1 removed in the
+    controller; C3 removed; C4 removed; the digit safety rule removed; C3/C4 applied to a `go`; a fill's text not
+    checked; the filler default delivering nothing; no attribution re-ask; the ledger precheck ignored; a second
+    content re-ask after an attribution re-ask — 11/11 KILLED.
+  - [x] Logic review: a failing recall never adds its tokens; `no_value` adds its token to `recalls` (it is
+    supported) but is not "valid" for (e), which the harness now reads from `quoted` (commit 4). The safety rule
+    covers unresolved and unsupported digit facts and any uncovered spoken digit; `fact_not_said` alone is not unsafe
+    (nothing unsupported is spoken; a spoken wrong number is caught by C4). Not covered by a test: the seat's
+    `affordable` lambda wiring (`seat.py`); the gateway method it calls is.
+- **Commit 3 — stubs and re-recordings** (`9f4501a79`). Milestone D cassette and decision log re-recorded over
+  loopback with `remembers` (no model, $0; `_evidence/b2-impl/record_md.sh`), price-clerk cassette with
+  `PRICE_REPORTER_RECORD=1`; diff-reviewed (prompt rule, schema, keys, each quote's fact; the Milestone D log also
+  gains `said`, `world_instance`, `cites`, which main added since its last recording, so `test_provenance` builds the
+  old shape itself now). Local: Milestone D IC-8 `she_remembers_across_the_two_views` PASS; replay tests PASS.
+- **Commit 4 — gate harness caps and evidence; §8.3 dry cases** (`544723921`). Local: clippy `-D warnings` clean;
+  `she_answers_with_the_corrected_place_after_a_restart` PASS; `b2_dry_case_*` 3/3 PASS; g16 dry gate ×4 PASS
+  (evidence records calls per turn; 0 consults over one re-ask). The `cited_validly` refactor and its unit test were
+  added after those runs and are not yet run (cargo, slot) — nor are the four harness mutants
+  (`_evidence/b2-impl/mutations-4.json`).
+- **Real-binary cognition suite** (`MINEWORLD_BIN`, `_evidence/b2-impl/heavy-2/real_py.log`): 893 passed, **1 failed:
+  `test_milestone_d_fallback` 118/1200 = 9.8 % > the ruled 5 % bound**. The scripted `remembers` behind 30 % garbage
+  often quotes an ambiguous line or states a fact with no non-stop token ("again."); each now costs the attribution
+  re-ask, and with no content re-ask allowed after it, the next garbage answer falls back. Not fixed (stop condition):
+  narrowing "one content re-ask per consult" to "one attribution re-ask" restores the content layer's other retries,
+  and needs a ruling.
+- **speech_both_ways** (main's version): 2/5 pass, 3 fail at line 490 on the "…" echo elision that #748 fixes, before
+  any recall assertion. Not yet run with #748's version.
+- **Live gate, luna** (`dialogue-memory-evidence/live-gate-20261206-b2-luna/`, head `544723921`): **PASS** (a)–(f).
+  Turn 7: first answer cited the code by the correction line → `unsupported_fact` → re-asked → code cited by #282,
+  place by #340. Calls: warm-up 1 + ledger 8 = 9 ≤ 10; content re-asks on turns 4 and 7, one each. US$0.0045,
+  luna total US$0.6579 (`spend-ledger.md`).
+- **Live gate, Qwen 9B pin** (`dialogue-memory-evidence/live-gate-20261206-b2-qwen/`, pin `9c36a8f31547`, load
+  3.0–4.2, under PRIORITY_ONLY): **FAIL — GATE FAILED ON BUDGET**, turn 7 not said (ledger 9 + warm-up 1 = cap 10
+  after turn 4). Turns 1 and 2 each needed a re-ask (facts phrased "Vera Lindgren told me…", values "told" not in
+  the line; words without "code"); turn 3's re-ask hit the 20 s deadline (`fell_back`); turn 4 a semantic
+  rejection. **Stopped and reported to the coordinator**, as the contract requires when one model passes and the
+  other fails.
