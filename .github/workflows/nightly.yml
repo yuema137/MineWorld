@@ -385,12 +385,13 @@ jobs:
 
   # #746: the cognition package's `slow` cases on Windows, apart from the replay (Linux 24.3 min, macOS 30.8; on
   # Windows they were cancelled after 38 min at the shared job's 90, nightly 47687140210). No binary needed.
+  # Measured 39.8 min on its own (dispatch 47929666347 on #763's head, 2026-12-07); 55 is about 1.4x.
   stability-windows-slow:
     name: stability-windows-slow
     needs: gate
     if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',stability,')
     runs-on: windows-2025
-    timeout-minutes: 90
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -820,13 +821,14 @@ jobs:
   # RL-e0 R-FF-1 (F-FF-CI-3, 2026-10-18): the 3D rendered far-field checks on Windows (D3D12 WARP); since #746 the
   # whole `client_far_field` target, which clients-windows leaves out (ci_godot.py OWN_JOB_SYSTEMS): its two sector
   # checks took 33 min alone and its other tests ran more than 70 min inside clients-windows before that job was
-  # cancelled (nightly 47687140210). 150 min.
+  # cancelled (nightly 47687140210). Measured 121.7 min for the whole job, the target 6708 s, with one test red
+  # (dispatch 47929666347 on #763's head, 2026-12-07); 160 is about 1.3x.
   farfield-windows:
     name: farfield-windows
     needs: gate
     if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',clients,')
     runs-on: windows-2025
-    timeout-minutes: 150
+    timeout-minutes: 160
     steps:
       # The clients' shared modules are symbolic links (W-11); without this they check out as text files.
       - name: Check symbolic links out as links

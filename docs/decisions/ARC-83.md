@@ -324,3 +324,21 @@ Nightly 47687140210 (4246a6df) cancelled three jobs at their timeouts. The stage
 - each leaving OS having a nightly job of its own.
 
 `ci_nightly.py --self-test` covers the report needing exactly `JOBS`, which now includes `farfield-linux` and `stability-windows-slow`.
+
+**Measured on #763's head** (dispatch 47929666347, groups stability and clients, 2026-12-07; review R1). Job times, start to end:
+
+| Job | Time | Cap before | Cap now |
+| --- | --- | --- | --- |
+| stability-windows (`stability-replay`) | 41.1 min, success | 90 | 90 |
+| stability-windows-slow (`stability-slow`) | 39.8 min, success | 90 | 55 |
+| farfield-linux (`farfield`) | 68.5 min, success | 150 | 150 (67 to 100 min per pull request) |
+| farfield-windows (`farfield-3d`) | 121.7 min (target 6708 s), one test red | 150 | 160 |
+| stability-linux / stability-mac | 51.0 / 64.8 min, success | | |
+| clients-linux / clients-linux-2 / clients-windows / clients-mac | 48.5 / 31.2 / 63.9 / 79.0 min | | |
+
+- Every job finished inside its cap. The reds were tests, not timeouts:
+  - **farfield-windows:** `the_plain_shot_set_is_the_same_for_a_setting_and_its_source_world` (client_far_field.rs:578) failed. Before this change no Windows job ran it: clients-windows was cancelled inside the target, and farfield-windows ran only the sector checks. So this red is newly visible, not new. It needs an owner before the first nightly after merge.
+  - **clients-linux and clients-mac:** the plain Lakeside `--sit-points` probe failed with 2 SEAT CHECKS FAILED. #765's seat shards (run 47927895223, `--slice-seat-clips=groups`, on main plus #765) passed Lakeside at 60 and at 240.
+  - **clients-mac** also failed `ci_godot.py tests`.
+  - **speech-linux** failed `speech_both_ways` (#748).
+- `test_the_far_field_jobs_run_client_far_field` (test_ci_execution.py) checks that each far-field job's layer runs `--test client_far_field --ignored`, and that Windows runs the whole target (review R2).
