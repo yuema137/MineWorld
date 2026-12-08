@@ -258,6 +258,9 @@ LAYERS.update({
     # client_settings with `--ignored --test-threads=1`, minus this OS's named skips (QC-5), which
     # ci_godot.py holds with their reasons; it records the failing tests' names for the night's verdict.
     "clients": [
+        # #750: the warm-up's kill test runs on each OS (on Windows it is the taskkill tree kill); `fast` is
+        # Linux only.
+        ["python3", "scripts/ci_godot.py", "--self-test"],
         ["cargo", "build", "-p", "mineworld-cli"],
         ["python3", "scripts/ci_godot.py", "tests"],
         ["python3", "scripts/ci_godot.py", "coverage"],
