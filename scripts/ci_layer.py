@@ -117,6 +117,8 @@ LAYERS: dict[str, list[list[str]]] = {
         # otherwise be found only by a red night that never comes.
         ["python3", "scripts/ci_nightly.py", "--self-test"],
         ["python3", "scripts/ci_godot.py", "--self-test"],
+        # The seat gate's own verdicts (#765 review): its judge, the fps verdict, the variant rule, the limits.
+        ["python3", "scripts/ci_seat3d.py", "--self-test"],
         ["python3", "scripts/ci_gdparse.py", "--self-test"],
         ["python3", "scripts/ci_repeat.py", "--self-test"],
         ["python3", "scripts/ci_stability.py", "--self-test"],

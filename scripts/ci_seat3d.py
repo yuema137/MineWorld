@@ -8,7 +8,8 @@ frame-rate invariance check. ci.yml's `seat3d` jobs run it; the required `test` 
     python3 scripts/ci_seat3d.py --self-test
 
 The binary is built first (`cargo build -p mineworld-cli`, ci.yml), and Godot with the clients imported
-(`./.github/actions/godot`). A variant shard writes the seeded copy (`tools/presentation/sit_point_variant.py`), hosts
+(`./.github/actions/godot`). A variant shard writes the seeded copy (`tools/presentation/sit_point_variant.py`) outside
+the repository (`variant_copy`; accepted per `variant_made`), hosts
 it with the built server on a free port, runs the gate against it, and stops only the server it started; a shard
 hosts one server at a time (shards run in their own jobs).
 
@@ -23,6 +24,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -36,13 +38,20 @@ VARIANT_WORLD = "market-town"
 VARIANT_SEEDS = (1, 2)
 SHARDS = (*WORLDS, *(f"variant-{seed}" for seed in VARIANT_SEEDS))
 RATES = (60, 240)
-LIMIT_S = 4500
-"""The slice's own limit, under the job's 90 minutes: Lakeside at 240 frames/s took 1928 s on a local M5 (#608 §15
-session 14); a hosted runner is slower, and the first dispatch's times reset this (ARC-154)."""
+LIMIT_S = 5200
+"""The slice's own limit, about 1.3x the slowest probe measured on a hosted runner (run 47927895223, 2026-12-08):
+Lakeside at 240 frames/s 3980 s, Market Town at 240 2794 s, Social Café at 240 1663 s; at 60: 1565, 1027, 993 s. The
+job's 105 minutes add the setup measured there (about 11 min: checkout, cast LFS, Godot, the cold build) and a
+margin (ARC-154)."""
+SLOWEST_PROBE_S = 3980
+"""Lakeside at 240 on run 47927895223's hosted runner, the slowest probe measured; a slower one re-sets LIMIT_S."""
+SETUP_S = 660
+"""That job's setup before the probe (checkout, the cast's LFS on a miss, Godot, the cold build): 10.6 min."""
 PACK = "presentation/mineworld-default/3D"
 SERVER_WAIT_S = 30.0
 BODIES = re.compile(r"^bodies\s+(\d+) requested, (\d+) not built\b")
 VERDICT = re.compile(r"all seat checks pass|\d+ SEAT CHECKS FAILED")
+NO_SEAT = re.compile(r"^NO SEAT \S+ \S+ (\S+): ")
 FPS_RATES = (30, 60, 144, 240)
 """The rates the invariance check compares (mwcast/fps_invariance.py RATES); a verdict over fewer is not the check."""
 FPS_VERDICT = re.compile(r"^fps-invariance: (?P<status>PASS|FAIL); (?P<body>\S+), rates \[(?P<rates>\d+(?:, \d+)*)\], "
@@ -66,18 +75,62 @@ def variant_commands(seed: int, out: Path) -> tuple[list[str], list[str]]:
     return generate, server
 
 
+def variant_copy(seed: int) -> Path:
+    """A fresh directory for the seeded copy, outside the repository: sit_point_variant.py refuses one inside it (a
+    variant is a scratch copy, never a tracked world; run 47927895223 put it under target/ and both variant shards
+    failed before the probe). The runner's temporary directory on CI, the system's elsewhere."""
+    return Path(tempfile.mkdtemp(prefix=f"seat3d-variant-{seed}-", dir=os.environ.get("RUNNER_TEMP") or None))
+
+
+def source_check() -> list[str]:
+    """The depiction tool on the unmodified world, read-only (no `--write`): which points it cannot depict there."""
+    return [sys.executable, "-I", "tools/presentation/sit_point_depictions.py", VARIANT_WORLD]
+
+
+def variant_made(output: str, status: int, source: str, source_status: int) -> tuple[bool, list[str]]:
+    """Whether the seeded copy was made. The generator ends with the depiction tool (`--write`), which exits 1 when
+    any sit point has no drawn seat behind it, and Market Town's park benches have none yet (places/park.yaml: "The
+    park has no drawn bench yet"), so the unmodified world exits 1 too. Exit 1 is accepted only when every
+    `NO SEAT` point of the copy is one the unmodified world cannot depict either, and there is at least one (an
+    exit 1 with nothing named is unexplained); exit 0 passes; anything else fails. A point the move left without a
+    seat is a new `NO SEAT` and fails."""
+    copy, original = undepicted(output), undepicted(source)
+    if status == 0:
+        return True, ["variant made"]
+    if status != 1 or source_status not in (0, 1):
+        return False, [f"FAIL: the variant generator exited {status} (the source world's check {source_status})"]
+    if not copy:
+        return False, ["FAIL: the variant generator exited 1 and named no undepicted point"]
+    new = sorted(copy - original)
+    if new:
+        return False, [f"FAIL: the variant left {len(new)} sit point(s) with no drawn seat: {', '.join(new)}"]
+    return True, [f"variant made; {len(copy)} point(s) undepicted as in the source world ({', '.join(sorted(copy))})"]
+
+
+def undepicted(output: str) -> set[str]:
+    """The sit points sit_point_depictions.py printed `NO SEAT <world> <place> <point>: …` for."""
+    return {m.group(1) for m in map(NO_SEAT.match, output.splitlines()) if m}
+
+
 def judge(output: str, status: int) -> tuple[bool, list[str]]:
     """The shard's verdict and its summary lines, as ci_godot.py's `seat_bodies_failures` judges `--sit-points`
     (#608 R6): exactly one `bodies N requested, M not built` line with N > 0 and M = 0; no line starting `FAIL`
     (a body not built prints `FAIL: <name> has no body: …`); not a filtered run (`FILTERED bodies to …`: a partial
-    run, never the gate); exactly one verdict, `all seat checks pass`; exit 0."""
-    plain = [re.sub(r"^\[godot\] ", "", line) for line in output.splitlines()]
+    run, never the gate); exactly one verdict, `all seat checks pass`; exit 0.
+
+    Only the probe's own lines are judged. ci_godot.py's lines start `[godot] ` and repeat the probe's decisive
+    lines after its own verdict (`[godot] probe probe: PASS …`, `[godot] all seat checks pass`); counting those
+    would see two verdicts on every passing run (run 47927895223). ci_godot.py's verdict is its exit status: 0 only
+    on its PASS."""
+    plain = [line for line in output.splitlines() if not line.startswith("[godot] ")]
     bodies = [m for line in plain if (m := BODIES.match(line))]
     fails = [line for line in plain if line.startswith("FAIL")]
     filtered = [line for line in plain if line.startswith("FILTERED bodies to")]
     verdict = [line for line in plain if VERDICT.fullmatch(line)]
     lines = [f"probe verdict: {verdict[-1] if verdict else 'none printed'} (exit {status})"]
     good = status == 0 and len(verdict) == 1 and verdict[0] == "all seat checks pass"
+    if len(verdict) != 1:
+        lines.append(f"FAIL: {len(verdict)} probe verdict lines, expected exactly one")
     if len(bodies) != 1:
         good = False
         lines.append(f"FAIL: {len(bodies)} `bodies … requested, … not built` lines, expected exactly one")
@@ -146,21 +199,27 @@ def run_shard(shard: str, fps: int, out: Path) -> tuple[bool, list[str]]:
         print(done.stdout + done.stderr)
         return judge(done.stdout + done.stderr, done.returncode)
     seed = int(shard.removeprefix("variant-"))
-    copy = Path(tempfile.mkdtemp(prefix=f"seat3d-variant-{seed}-", dir=ROOT / "target"))
-    generate, server = variant_commands(seed, copy)
-    made = subprocess.run(generate, cwd=ROOT, capture_output=True, text=True)
-    print(made.stdout + made.stderr)
-    if made.returncode != 0:
-        return False, [f"FAIL: the variant generator exited {made.returncode}"]
-    process, invite, address = host(server, out / "server.log")
+    copy = variant_copy(seed)
     try:
-        extra = [f"--server={address}", f"--invite={invite}", f"--world-key={VARIANT_WORLD}",
-                 f"--presentation={copy / PACK}"]
-        command = [c for c in slice_command(VARIANT_WORLD, fps, extra) if c != f"--world={VARIANT_WORLD}"]
-        done = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+        generate, server = variant_commands(seed, copy)
+        made = subprocess.run(generate, cwd=ROOT, capture_output=True, text=True)
+        print(made.stdout + made.stderr)
+        source = subprocess.run(source_check(), cwd=ROOT, capture_output=True, text=True)
+        good, lines = variant_made(made.stdout + made.stderr, made.returncode, source.stdout + source.stderr,
+                                   source.returncode)
+        if not good:
+            return False, lines
+        process, invite, address = host(server, out / "server.log")
+        try:
+            extra = [f"--server={address}", f"--invite={invite}", f"--world-key={VARIANT_WORLD}",
+                     f"--presentation={copy / PACK}"]
+            command = [c for c in slice_command(VARIANT_WORLD, fps, extra) if c != f"--world={VARIANT_WORLD}"]
+            done = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+        finally:
+            process.terminate()
+            process.wait(timeout=30)
     finally:
-        process.terminate()
-        process.wait(timeout=30)
+        shutil.rmtree(copy, ignore_errors=True)
     (out / "seat.log").write_text(done.stdout + done.stderr, encoding="utf-8")
     print(done.stdout + done.stderr)
     return judge(done.stdout + done.stderr, done.returncode)
@@ -177,18 +236,25 @@ def summarize(title: str, good: bool, lines: list[str]) -> None:
 
 def self_test() -> int:
     failed = 0
-    # The probe's own lines (#608 R6, slice_probe_seat.gd `_bodies`).
-    bodies_ok = "[godot] bodies   23 requested, 0 not built (never counted as passes)\n"
-    good_log = bodies_ok + "[godot] rows     345\n[godot] all seat checks pass\n"
-    no_body = ("[godot] FAIL: alba-ferreira has no body: a Git LFS pointer; it was not judged (fetch the cast's files "
-               "with `git lfs pull`)\n[godot] bodies   23 requested, 21 not built (never counted as passes)\n"
-               "rows     12\n1 SEAT CHECKS FAILED\n")
+    # The probe's own lines (#608 R6, slice_probe_seat.gd `_bodies`), unprefixed, and ci_godot.py's `[godot] `
+    # lines after them, as a hosted run prints them (run 47927895223, social-cafe @240).
+    bodies_ok = "bodies   23 requested, 0 not built (never counted as passes)\n"
+    echo = "[godot] probe probe: PASS (exit 0, 1663 s)\n[godot] all seat checks pass\n"
+    good_log = ("[godot] $ bash mineworld-slice --world=social-cafe --sit-points (limit 5200 s)\n" + bodies_ok
+                + "rows     345\nall seat checks pass\n[link] disconnected: probe done\n" + echo)
+    no_body = ("FAIL: alba-ferreira has no body: a Git LFS pointer; it was not judged (fetch the cast's files "
+               "with `git lfs pull`)\nbodies   23 requested, 21 not built (never counted as passes)\n"
+               "rows     12\n1 SEAT CHECKS FAILED\n[godot] probe probe: FAIL (exit 1, 153 s)\n")
     cases = [
         ("every body built and judged, the probe passes", good_log, 0, True),
         ("bodies not built (no LFS)", no_body, 1, False),
         ("not built bodies but a pass line and exit 0 (a probe that miscounts)",
          no_body.replace("1 SEAT CHECKS FAILED", "all seat checks pass"), 0, False),
-        ("no bodies line", "[godot] rows     345\n[godot] all seat checks pass\n", 0, False),
+        ("no bodies line", "rows     345\nall seat checks pass\n" + echo, 0, False),
+        ("ci_godot.py's echo alone is not the probe's verdict", bodies_ok + "rows     345\n" + echo, 0, False),
+        ("ci_godot.py's echo of a body line is not the probe's", "[godot] " + bodies_ok + "all seat checks pass\n"
+         + echo, 0, False),
+        ("two verdicts from the probe", good_log + "all seat checks pass\n", 0, False),
         ("two bodies lines", bodies_ok + good_log, 0, False),
         ("zero requested", good_log.replace("23 requested", "0 requested"), 0, False),
         ("a FAIL line beside a pass verdict", good_log + "FAIL: points in no place the route reached: x\n", 0, False),
@@ -233,6 +299,40 @@ def self_test() -> int:
     bad = f"\nRATES = {FPS_RATES}\n" not in source
     failed += bad
     print(f"[self-test] {'FAIL' if bad else 'ok  '} FPS_RATES is the check's own RATES {FPS_RATES}")
+    # sit_point_depictions.py's own lines (`fill`), as the generator and the source check print them.
+    park = "".join(f"NO SEAT market-town park park-bench-{s}.{i}: no drawn seat behind the point\n"
+                   for s in ("west", "east") for i in (1, 2, 3))
+    moved = "NO SEAT market-town cafe table-3.1: no drawn seat behind the point\n"
+    made_cases = [
+        ("variant: exit 0", "wrote 6 rows\n", 0, park, 1, True),
+        ("variant: exit 1 on the park benches the source cannot depict either", park + "wrote 6 rows\n", 1, park, 1,
+         True),
+        ("variant: a moved seat with no drawn seat behind it", park + moved, 1, park, 1, False),
+        ("variant: exit 1 naming nothing", "wrote 6 rows\n", 1, park, 1, False),
+        ("variant: the generator refused (exit 2)", "x: inside the repository\n", 2, park, 1, False),
+        ("variant: the source check crashed", park, 1, "Traceback\n", 2, False),
+    ]
+    for name, out, status, source, source_status, want in made_cases:
+        got, lines = variant_made(out, status, source, source_status)
+        bad = got != want
+        failed += bad
+        print(f"[self-test] {'FAIL' if bad else 'ok  '} {name}: {got} {lines}")
+    copy = variant_copy(1)
+    try:
+        bad = copy.resolve().is_relative_to(ROOT) or any(copy.iterdir())
+    finally:
+        shutil.rmtree(copy, ignore_errors=True)
+    failed += bad
+    print(f"[self-test] {'FAIL' if bad else 'ok  '} a variant's copy is a fresh directory outside the repository")
+    # The limits against the hosted measurement: the probe's limit leaves >= 1.25x the slowest probe measured, and the
+    # job's timeout holds the measured setup plus that limit.
+    workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    job = workflow[workflow.index("\n  seat3d:\n") :]
+    timeout = int(re.search(r"\n    timeout-minutes: (\d+)\n", job).group(1))
+    bad = not (LIMIT_S >= 1.25 * SLOWEST_PROBE_S and SETUP_S + LIMIT_S <= timeout * 60)
+    failed += bad
+    print(f"[self-test] {'FAIL' if bad else 'ok  '} limits: probe {LIMIT_S} s vs slowest {SLOWEST_PROBE_S} s; "
+          f"job {timeout} min vs setup {SETUP_S} s + the probe's limit")
     command = slice_command("lakeside", 240)
     want = ["scripts/ci_godot.py", "slice", "--limit", str(LIMIT_S), "--world=lakeside", "--sit-points",
             "--slice-seat-clips=groups", "--fixed-fps=240"]
