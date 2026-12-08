@@ -256,7 +256,8 @@ $MW run worlds/market-town --headless --seed 7 --days 1 \
 grep -E '^\[mineworld\]|faults' $T/alice-lm-run.txt
 ```
 
-You should see: `alice lm → rule (run hosts no out-of-process model)` in the listing, a run header ending
+You should see: `alice lm → rule (run hosts no out-of-process model unless run --cognition hosts it in lockstep)`
+in the listing (the listing names `run --cognition`, ARC-383), a run header ending
 `(11 rule); alice: lm → rule (run hosts no out-of-process model)`, and the run completes with Alice driven
 by her fallback, `rule`. The world never needs a model. (This example list replaces Market Town's
 own `decisions.yaml`, so its runs have no wake spread; that is the list's choice, not a fault.)
@@ -434,6 +435,28 @@ Before #716, the example had `structured_output = "none"` and no `[budgets]` tab
 copied it and changed only `model` failed:
 - of 14 consults, Alice acted on 0 and gave 14 invalid answers (`not_offered`, `unknown_person`, timeouts);
 - after about seven consults, the default token budget refused every further call.
+
+### Check 11 — a model seat in a headless run (A-5, A-7) · main; qwen
+
+`mineworld run --cognition` hosts Alice's `lm` seat in lockstep (`ARC-383`): the world waits for each consult, so
+one simulated day with the local model takes as long as its consults take. Use the qwen configuration of Check 10
+(`$TQ/local.toml`) without its `server` line, and a fresh folder:
+
+```sh
+TH=$T/headless; mkdir -p $TH
+grep -v '^server' $TQ/local.toml > $TH/local.toml
+$MW decisions worlds/market-town --decisions cognition/lm-controller/examples/alice-lm.decisions.yaml --json > $TH/seats.json
+# in $TH/local.toml set decisions_json = "seats.json" and store = "cognition-state"
+$MW run worlds/market-town --headless --seed 7 --days 1 --save $TH/save \
+    --decisions cognition/lm-controller/examples/alice-lm.decisions.yaml \
+    --cognition -- .venv/bin/python -m mineworld_cognition --lockstep --config $TH/local.toml > $TH/run.txt
+grep -E '^\[mineworld\]|^lockstep|faults|talk' $TH/run.txt
+$MW replay worlds/market-town --save $TH/save
+```
+
+You should see: a run header ending `alice: lm (lockstep cognition)`, a line `lockstep   2880 steps, …`, at least
+one `requests   talk accepted` line, `faults     0`, and the replay passing with no cognition process running. If
+the model fails three times in a row, the run stops naming it; run the same command again and it resumes.
 
 ## 3. What to send back
 
