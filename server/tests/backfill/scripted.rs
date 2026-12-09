@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 use mineworld_contracts::{EntityId, EntityType, EventEnvelope, EventId, Visibility, WorldTime};
 use mineworld_kernel::{Emission, World};
 use mineworld_server::{
-    EventPerception, HistoryUnavailable, HostError, HostedWorld, PerceivedHistory,
-    PerceivesNothing, ReadEnd, WorldHost, app,
+    EventPerception, HistoryUnavailable, HostError, HostedController, HostedWorld,
+    PerceivedHistory, PerceivesNothing, ReadEnd, WorldHost, app,
 };
 
 use crate::support::{self, ALICE, BOB, CAROL, DAVE, key};
@@ -110,6 +110,11 @@ pub struct Script {
     pub offered: AtomicUsize,
     pub stopped: AtomicUsize,
     pub completed: AtomicUsize,
+    /// The history's open (`verify(None)`) waits at `open_gate`: the welcome cannot be written yet (#760).
+    pub hold_open: bool,
+    pub open_gate: Gate,
+    /// When set, `bob` is hosted by an in-server controller that counts its decisions here (#760).
+    pub hosted_decisions: Option<Arc<AtomicUsize>>,
 }
 
 impl Script {
@@ -131,6 +136,9 @@ impl Script {
             offered: AtomicUsize::new(0),
             stopped: AtomicUsize::new(0),
             completed: AtomicUsize::new(0),
+            hold_open: false,
+            open_gate: Gate::default(),
+            hosted_decisions: None,
         }
     }
 
@@ -229,6 +237,9 @@ impl PerceivedHistory for ScriptedHistory {
         match at {
             None => {
                 script.opens.fetch_add(1, Ordering::SeqCst);
+                if script.hold_open {
+                    script.open_gate.pass(&AtomicBool::new(false));
+                }
                 if script.open_fails {
                     return Err(HistoryUnavailable::new(
                         "a scripted history that will not open",
@@ -281,11 +292,40 @@ pub fn scripted_world(
     }
     *script.genesis.lock().expect("sound") = world.genesis(WorldTime::EPOCH, genesis)?;
     *script.alice.lock().expect("sound") = Some(people[0]);
-    Ok(HostedWorld::new(world)
+    let hosted = HostedWorld::new(world)
         .seating(support::seats())
         .perceiving(PerceivesNothing)
         .perceiving_events(TableAudience(Arc::clone(&script.log)))
-        .with_history(ScriptedHistory(Arc::clone(script))))
+        .with_history(ScriptedHistory(Arc::clone(script)));
+    Ok(match &script.hosted_decisions {
+        Some(decisions) => {
+            let decisions = Arc::clone(decisions);
+            hosted.hosting(key(BOB), move |_bound| {
+                Box::new(Counting(Arc::clone(&decisions)))
+            })
+        }
+        None => hosted,
+    })
+}
+
+/// An in-server controller that decides nothing, every world second, and counts each time it is asked: what
+/// shows the fallback drives a seat.
+struct Counting(Arc<AtomicUsize>);
+
+impl HostedController for Counting {
+    fn next_consult(&self, after: WorldTime) -> WorldTime {
+        WorldTime::from_seconds(after.seconds() + 1)
+    }
+
+    fn decide(
+        &mut self,
+        _observation: &mineworld_server::WireObservation,
+    ) -> Option<mineworld_contracts::ActionRequest> {
+        self.0.fetch_add(1, Ordering::SeqCst);
+        None
+    }
+
+    fn rescaled(&mut self, _pending: WorldTime, _scale: std::num::NonZeroU32) {}
 }
 
 /// The id of the n-th public line, counting from 1 (the four `placed` facts come first).
