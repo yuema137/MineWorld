@@ -695,7 +695,7 @@ def test_an_assisted_seat_with_no_summarize_model_resolves_to_its_no_model_fallb
     )
 
 
-FORMAT_3 = Path(__file__).parent / "fixtures" / "decisions_format3.json"
+FORMAT_4 = Path(__file__).parent / "fixtures" / "decisions_format4.json"
 
 
 def _retention_for(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, seat: LmSeat) -> Retention:
@@ -737,7 +737,7 @@ def test_a_seats_configured_store_bound_reaches_its_retention_host(
 ) -> None:
     """D-P6b-39: format 2's `store_bound_mib: 40` read from the decision JSON is the bound, target and size
     trigger `absorb` and the retention host run with (FG-b2 §4.1), not the 20 MiB default."""
-    (alice,) = read_assignment(FORMAT_3, None).seats
+    (alice,) = read_assignment(FORMAT_4, None).seats
     bounds = _retention_for(tmp_path, monkeypatch, alice).bounds
     assert (bounds.bound, bounds.target, bounds.trigger) == (41_943_040, 31_457_280, 39_321_600)
 

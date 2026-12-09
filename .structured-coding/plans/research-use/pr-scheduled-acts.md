@@ -393,7 +393,7 @@ kickoff of 2026-12-09; merge is the coordinator's only. Spend $0.
 | C1 schema, catalog, adapter | [x] see 9.2 | [x] see 9.3 | [x] see 9.4 |
 | C2 band, host wrapping, `--pace` check, acts already submitted | [x] 9.5 (`d6d01938e`) | [x] 9.6 | [x] 9.7 |
 | C3 schedule report | [x] 9.8 | [x] 9.8 | [x] 9.8 |
-| C4 LM seat (hosted pending + N3, lockstep) | [ ] | [ ] | [ ] |
+| C4 LM seat (hosted pending + N3, lockstep) | [x] 9.9 | [x] 9.9 | [x] 9.9 |
 | C5 docs | [ ] | [ ] | [ ] |
 
 ### 9.2 C1 implementation
@@ -592,3 +592,64 @@ test, whose second post is prevented twice over.
   instant (an `advance` is journaled only when something was due, so a save's head may be earlier than the run's
   end; an act whose window ended after that head is honestly `window open`). A save of another pack is refused by
   name; a seat key that is not a person of the pack is refused.
+
+### 9.9 C4 the LM seat
+
+- **Implementation.**
+  - `controller/scheduled.py` (new): `ScheduledAct` / `PublishNoticeFields` / `SourceSpan` (strict models of format
+    4's `scheduled` entries); the pure band — `offered`, `done` (own `notice-board`, by me, topic, exact text,
+    `issued_at ≥ P`; no record = not done), `request_for` (the same `publish-notice` payload the Rust adapter
+    builds), `due(acts, observation, skipped)` ordered by `(P, list order)`; `SeatBand` (`submitted` set + waiting
+    acts: `_Sent(connection, since)` freed after `SCHEDULED_ANSWER_S = 30` wall seconds on the next observation,
+    `_Lost(connection)` freed by an observation of a later connection; `answered(index, considered)` makes a world
+    answer final and frees a request the server refused before the world saw it); `ScheduledRecord` (log kind
+    `scheduled`: seat, world instance, act identity `[P, act, fields]`, instant, the world instant it fired at,
+    answer); `logged_answer`; `submitted_from_logs(log, instance, acts)` (D-SA-1: records of this instance whose
+    answer the world gave — `accepted`, `rejected:*`, `unavailable` — matched to acts by identity, over `<log>.1`
+    and `<log>`).
+  - `assignment.py`: format 4 (`FORMAT = 4`, `Literal[4]`); `SeatEntry.scheduled` (required) → `LmSeat.scheduled`.
+    `log.py`: `ScheduledRecord` in `LogLine`, `DecisionLog.scheduled`.
+  - Hosted `seat.py`: the band is built in `_hold_store` (the welcome names the instance) with the log's submitted
+    acts; a fourth task `_scheduled` reads every observation (`seat.changed`), asks `band.next(observation,
+    connection, clock())`, submits under the submit lock, and waits for the answer at most `SCHEDULED_ANSWER_S`
+    (`before`, the shielded submit keeps running; a late answer is applied and logged by a done-callback);
+    `AnswerLost` / `NotConnected` mark the act lost on that connection; every outcome is one `scheduled` record.
+  - Lockstep `lockstep.py`: the band is built in `open()` from the log; each step absorbs the step's facts, then runs
+    the band before trigger detection (`_scheduled`): dispatched in the step, so its answer is read at once.
+  - Fixtures: `tests/fixtures/decisions_format3.json` → `decisions_format4.json` (with one scheduled act on alice);
+    test documents in `test_inspect_cli.py`, `test_lockstep_seat.py` at format 4; `test_assignment.py` refuses formats
+    1, 2, 3 and 5 by name and pins the act reaching the seat.
+- **Bounded deviation — the `acted_through` gate is subsumed.** §4.3 clears `pending` "once an accepted answer's action
+  id is reflected in an observation", using only observations with `acted_through` at or past it. With D-SA-1, an
+  answered act is in the submitted set and never sent again, so a stale observation after the answer can never
+  resubmit; before the answer, the act waits. The gate would add nothing, so the band does not read
+  `acted_through`; the R2 vector (observations with `acted_through` short of the act, before and after the answer)
+  still pins the behaviour. Impact: none on what is sent.
+- **Known limit (recorded).** The in-process fallback band (at a lockstep handback instant) and the LM band each keep
+  their own submitted set; the Rust host also records the cognition process's requests (C2), but the Python seat
+  does not learn of a request the Rust fallback made in the same process. An accepted post is still guarded by the
+  board; a refused one could be tried once more by the other band. Rare (a handback at an act's instant), bounded,
+  and listed by the schedule report.
+- **Validation.**
+  - `tests/test_scheduled_band.py`: the 20 shared vectors that list Python (all but the stride case) PASS, each fired
+    request's payload checked against the act; `test_every_shared_case_for_python_ran`.
+  - `tests/test_scheduled_seat.py` (real `SeatRunner`, scripted server): `test_a_delayed_observation_after_the_submit_sends_no_second_one`
+    (R2: one submit across a stale observation, the answer and two observations with the notice; one `scheduled`
+    record `accepted` at P); `test_a_restarted_process_rebuilds_what_it_submitted_from_its_log` (a refused act —
+    `rejected:unknown-topic` — is not sent again by a new runner over the same store, inside the window, board
+    empty). 2 PASS.
+  - `tests/test_lockstep_scheduled.py` (real binary, `run --cognition` with the shipped `--lockstep` entry and the
+    scripted model, scratch social-cafe with notices, hana on `lm`): record then replay — one `notice-published` at
+    32 407 caused by her request, one `scheduled` record `accepted` at 32 407 for P = 32 400, the replay's fact log,
+    journal, decision and scheduled records equal; a resume inside the window posts once and the split save equals
+    the uninterrupted one. 2 PASS (19 s).
+  - `test_assignment.py`, `test_lockstep_seat.py`, `test_controller_seat.py`, `test_inspect_cli.py`,
+    `test_shutdown.py`, `test_supervised.py`: PASS (95 + 31 tests) after the format move.
+  - `ruff check`, `ruff format --check`, strict `pyright` on `cognition/lm-controller`: PASS (0 errors).
+- **Review.** The Python band's rules are line for line the Rust band's (`covers`, order, skip, done, offered),
+  pinned by one vector file read by both. The hosted task never blocks the consults (its own task; one request in
+  flight through the shared submit lock). A world refusal is final in both seats; a server refusal before the world
+  saw it is not journaled and frees the act, as in the Rust in-server seat. No secret or provider concept enters the
+  `scheduled` record (I-P6-8): act identity, instants and the answer code only. `seat.py` grows by ~90 lines
+  (pre-existing ~840 → ~930: the file was already past the strong-warning size; the new logic lives in
+  `scheduled.py` and the seat only wires it).
