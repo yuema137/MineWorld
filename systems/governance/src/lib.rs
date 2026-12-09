@@ -49,10 +49,12 @@ pub use action::{
     ALREADY_VOTED, BALLOT_OPEN, PROVISION_IN_FORCE, PROVISION_NOT_IN_FORCE, Propose, Vote,
 };
 pub use component::{Ballots, Provisions, ShownBallot, ShownProvision};
-pub use configuration::{GovernanceConfiguration, Provision, Scheduled, Selection};
+pub use configuration::{
+    GovernanceConfiguration, Provision, Scheduled, ScheduledChange, Selection,
+};
 pub use event::{
-    BallotClosed, BallotOpened, BallotPassedOver, GovernanceConfigured, PassOver, ProvisionChanged,
-    ProvisionEnacted, ProvisionRepealed, Voted,
+    BallotClosed, BallotOpened, BallotPassedOver, By, GovernanceConfigured, NoChange, PassOver,
+    ProvisionChanged, ProvisionEnacted, ProvisionRepealed, ScheduledChangePassedOver, Voted,
 };
 pub use ids::{BallotId, Change, Choice, Outcome, ProvisionId};
 pub use process::{BallotProcess, BallotState, ProvisionsProcess, ProvisionsState};

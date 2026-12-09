@@ -21,8 +21,8 @@ use crate::action::{Propose, Vote};
 use crate::component::{Ballots, Provisions};
 use crate::configuration::GovernanceConfiguration;
 use crate::event::{
-    BallotClosed, BallotOpened, BallotPassedOver, GovernanceConfigured, PassOver, ProvisionChanged,
-    ProvisionEnacted, ProvisionRepealed, Voted,
+    BallotClosed, BallotOpened, BallotPassedOver, GovernanceConfigured, NoChange, PassOver,
+    ProvisionChanged, ProvisionEnacted, ProvisionRepealed, ScheduledChangePassedOver, Voted,
 };
 use crate::ids::{Change, Outcome};
 use crate::process::{BallotProcess, BallotState, ProvisionsProcess, ProvisionsState};
@@ -104,7 +104,9 @@ fn public<E: Event>(fact: &impl Serialize) -> Emission {
 }
 
 impl System for GovernanceSystem {
-    const VERSION: SystemVersion = SystemVersion::new(1);
+    /// 2 since G20-B (`ARC-385`): scheduled ballot-free changes, `provision-enacted` and `-repealed` at
+    /// schema version 2 (`ballot` optional, `by`), and `scheduled-change-passed-over`.
+    const VERSION: SystemVersion = SystemVersion::new(2);
 
     /// Depends on nothing: who may vote is read from entity tags, and nothing spatial is asked.
     fn declaration(&self) -> SystemDeclaration {
@@ -116,6 +118,7 @@ impl System for GovernanceSystem {
             .emitting::<GovernanceConfigured>()
             .emitting::<BallotOpened>()
             .emitting::<BallotPassedOver>()
+            .emitting::<ScheduledChangePassedOver>()
             .emitting::<Voted>()
             .emitting::<BallotClosed>()
             .emitting::<ProvisionEnacted>()
@@ -235,7 +238,8 @@ impl System for GovernanceSystem {
             let state = state.closed(closed.provision());
             world.set_process_state::<ProvisionsProcess>(provisions, encode(&state))?;
             if closed.outcome() == Outcome::Passed && applies {
-                let changed = ProvisionChanged::new(closed.provision().clone(), closed.ballot());
+                let changed =
+                    ProvisionChanged::by_ballot(closed.provision().clone(), closed.ballot());
                 return Ok(vec![match closed.change() {
                     Change::Enact => public::<ProvisionEnacted>(&ProvisionEnacted(changed)),
                     Change::Repeal => public::<ProvisionRepealed>(&ProvisionRepealed(changed)),
@@ -298,24 +302,41 @@ fn configure(
         return Err(refused(kind, Rejection::PreconditionFailed));
     }
     let now = world.at();
-    if let Some(early) = configured
+    let early_ballot = configured
         .ballots()
         .iter()
         .find(|ballot| ballot.opens_at <= now)
-    {
+        .map(|ballot| {
+            (
+                &ballot.provision,
+                format!("ballots[{}]", ballot.entry),
+                ballot.opens_at,
+            )
+        });
+    let early_change = configured
+        .scheduled()
+        .iter()
+        .find(|change| change.at <= now)
+        .map(|change| {
+            (
+                &change.provision,
+                format!("scheduled[{}]", change.entry),
+                change.at,
+            )
+        });
+    if let Some((provision, field, at)) = early_ballot.or(early_change) {
         let detail = format!(
-            "configure/governance.yaml ballots[{}] opens at world second {}, not after the world \
+            "configure/governance.yaml {field} applies at world second {}, not after the world \
              begins (second {})",
-            early.entry,
-            early.opens_at.seconds(),
+            at.seconds(),
             now.seconds()
         );
         return Err(match event.caused_by() {
             Causation::WorldGenesis => KernelError::InvalidGenesisContent {
                 system: GovernanceSystem::ID,
-                subject: EntityKey::new(early.provision.as_str()).map_err(KernelError::Contract)?,
+                subject: EntityKey::new(provision.as_str()).map_err(KernelError::Contract)?,
                 code: BALLOT_NOT_AFTER_GENESIS,
-                field: format!("ballots[{}]", early.entry).into(),
+                field: field.into(),
                 detail: detail.into(),
             },
             _ => refused(
@@ -329,7 +350,7 @@ fn configure(
     }
     let state = ProvisionsState::configured(configured);
     let mut start = ProcessStart::<ProvisionsProcess>::new(encode(&state)).uninterruptible();
-    if let Some(first) = state.next_opening() {
+    if let Some(first) = state.next_wake() {
         start = start.ending_at(first);
     }
     world.start_process(start)?;
@@ -382,7 +403,36 @@ fn open_scheduled(
         number = number.next();
     }
     let state = state.scheduled_through(index);
-    let next = state.next_opening().filter(|at| *at > now);
+    // Then the scheduled ballot-free changes due now, in list order (`ARC-385`).
+    let mut change_index = state.next_change();
+    let changes = state.configuration().scheduled().to_vec();
+    while let Some(due) = changes.get(change_index).filter(|due| due.at <= now) {
+        change_index += 1;
+        let in_force = state.in_force(&due.provision);
+        let no_change = match (due.change, in_force) {
+            (Change::Enact, true) => Some(NoChange::AlreadyInForce),
+            (Change::Repeal, false) => Some(NoChange::NotInForce),
+            _ => None,
+        };
+        if let Some(reason) = no_change {
+            facts.push(public::<ScheduledChangePassedOver>(
+                &ScheduledChangePassedOver::new(
+                    due.provision.clone(),
+                    due.change,
+                    due.entry,
+                    reason,
+                ),
+            ));
+            continue;
+        }
+        let changed = ProvisionChanged::by_schedule(due.provision.clone());
+        facts.push(match due.change {
+            Change::Enact => public::<ProvisionEnacted>(&ProvisionEnacted(changed)),
+            Change::Repeal => public::<ProvisionRepealed>(&ProvisionRepealed(changed)),
+        });
+    }
+    let state = state.changed_through(change_index);
+    let next = state.next_wake().filter(|at| *at > now);
     world.set_process_state::<ProvisionsProcess>(provisions, encode(&state))?;
     world.reschedule_process::<ProvisionsProcess>(provisions, next)?;
     Ok(facts)
