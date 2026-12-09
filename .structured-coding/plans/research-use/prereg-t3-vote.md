@@ -99,6 +99,11 @@ The guard keeps digits in its normal form, so counteroffers stay distinct. `loop
 because it measures degeneracy, not the guard; the two normal forms are different on purpose. Until #811 freezes,
 nothing here changes.
 
+#811 r2 (coordinator FYI, 2026-12-09): the guard counts suppressed consults per seat by reason (`closed`, `repeat`,
+`budget`), so the by-arm measure reads those counts directly. Its Gate 1 sets independent cost and length gates:
+US$ per LM seat-day ≤ 0.012, calls ≤ 26, median lines ≥ 2, median minutes ≤ 11. The cost re-estimate session
+(plan §8) checks against them. Q-CC-11 is the operator's.
+
 ### Loop share: a degeneracy check on every LM session (r2, after red-team review 2026-12-09)
 
 Added after exploratory round 1 (`evidence/experiments-2/explore-round1.md`, F1). In the one session run, LM people
