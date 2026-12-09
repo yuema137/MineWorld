@@ -10,8 +10,14 @@
 #   - the fork-PR approval policy (I-LR-2): reading it needs an administrator's token, and mwci holds no
 #     secret (I-LR-3). The install script refuses without it, and health-check reads it every 30 min.
 #   - the runner's release feed: `gh` needs a login mwci does not have. health-check warns instead.
+# The inventory below is checked on the jobs' PATH (the plist's, inherited); preflight's own commands run
+# on a fixed system PATH, set before any external command (B1 on #806).
+job_path="$PATH"
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+export PATH
+unset CDPATH ENV BASH_ENV
 set -u
-HERE="$(dirname "$0")"
+HERE="${MWCI_LIBEXEC:-/usr/local/libexec/mineworld-ci}"
 . "$HERE/lib.sh"
 dry=0
 [ "${1:-}" = --dry-run ] && dry=1
@@ -81,7 +87,7 @@ rm -rf "$events"
 check() {
   name="$1"
   shift
-  if out="$("$@" 2>&1)"; then ok "$name: $(printf '%s' "$out" | head -n 1)"; else miss "$name: $(printf '%s' "$out" | head -n 1)"; fi
+  if out="$(PATH="$job_path" "$@" 2>&1)"; then ok "$name: $(printf '%s' "$out" | head -n 1)"; else miss "$name: $(printf '%s' "$out" | head -n 1)"; fi
 }
 check "Xcode command-line tools" xcode-select -p
 check "git" git --version

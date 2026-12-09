@@ -11,8 +11,14 @@
 #   - version:  a runner release newer than the installed one has been out 16 days or more. GitHub stops
 #               assigning jobs to a runner about 30 days after a newer release, and this runner never
 #               updates itself (--disableupdate), so this is the two weeks' warning.
+# On approval drift it also creates /Users/Shared/mineworld-slots/PAUSE, which the job-started hook honours,
+# so drift stops new local jobs and does not only alert (#806 review). The operator removes PAUSE once the
+# policy is set back. Limit: a LaunchAgent runs only while the operator is logged in to a GUI session.
 # --dry-run prints what it would post and posts nothing.
+PATH=/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin
+export PATH
 set -u
+SLOTS="${MINEWORLD_SLOTS:-/Users/Shared/mineworld-slots}"
 REPO="${MWCI_REPO:-yuema137/MineWorld}"
 ISSUE="${MWCI_ALERT_ISSUE:-298}"
 RUNNER_NAME="${MWCI_RUNNER_NAME:-mw-mac-1}"
@@ -48,8 +54,13 @@ status="$(gh api "repos/$REPO/actions/runners" --jq ".runners[] | select(.name =
 alert offline $? "the runner is '${status:-not registered}' while CI_RUNNER=local. Local jobs wait up to 24 h. Roll back with \`gh variable set CI_RUNNER --body hosted\`, then cancel and rerun the queued runs (LR1 §8)."
 
 policy="$(gh api "repos/$REPO/actions/permissions/fork-pr-contributor-approval" --jq .approval_policy 2>/dev/null)"
-[ "$policy" != all_external_contributors ]
-alert approval $? "the fork-PR approval policy is '${policy:-unreadable}', not all_external_contributors (I-LR-2). The runner's hook still refuses fork code, but the precondition no longer holds: set it back, or set CI_RUNNER=hosted."
+if [ "$policy" != all_external_contributors ]; then
+  drift=0
+  if [ "$dry" = 1 ]; then echo "would create $SLOTS/PAUSE"; else : >"$SLOTS/PAUSE"; fi
+else
+  drift=1
+fi
+alert approval "$drift" "the fork-PR approval policy is '${policy:-unreadable}', not all_external_contributors (I-LR-2). The runner's hook still refuses fork code, but the precondition no longer holds, so $SLOTS/PAUSE now holds new local jobs. Set the policy back and remove PAUSE, or set CI_RUNNER=hosted."
 
 installed="$(cat "$INSTALLED_FILE" 2>/dev/null)"
 latest="$(gh release view -R actions/runner --json tagName --jq .tagName 2>/dev/null)"

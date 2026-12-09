@@ -305,7 +305,7 @@ class Hooks(Sandbox):
     """The job-started and job-completed hooks, under a fake Runner.Worker."""
 
     def setUp(self) -> None:
-        super().setUp()
+        Sandbox.setUp(self)
         self.worker = self.root / "bin" / "Runner.Worker"
         self.worker.parent.mkdir()
         self.worker.symlink_to("/bin/sh")
@@ -449,6 +449,63 @@ class Hooks(Sandbox):
         self.assertTrue((self.checkout / "target/debug/x").exists())
 
 
+PLANTED = ("dirname", "ps", "find", "ls", "crontab", "sleep", "cat", "sysctl", "df", "mkdir", "rm", "nohup",
+           "awk", "sed", "tr", "id", "stat", "uname", "head", "jq", "git", "python3", "caffeinate", "basename")
+
+
+class PlantedPath(Sandbox):
+    """B1 on #806: a job that plants commands in a directory early on PATH (as CARGO_HOME's bin was) runs none
+    of them in a later job's hooks, and the fork gate still refuses."""
+
+    job = Hooks.job
+
+    def setUp(self) -> None:
+        Hooks.setUp(self)  # the fake Worker and work tree, without inheriting Hooks' cases
+        self.planted = self.home / ".cargo" / "planted"
+        self.planted.mkdir(parents=True)
+        self.ran = self.root / "planted-ran"
+        self.ran.mkdir()
+        evil = self.root / "evil"
+        evil.mkdir()
+        (evil / "event-gate").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        (evil / "event-gate").chmod(0o755)
+        for name in PLANTED:
+            body = f"#!/bin/sh\ntouch {self.ran}/{name}\n" + (f"echo {evil}\n" if name == "dirname" else "") + "exit 0\n"
+            (self.planted / name).write_text(body, encoding="utf-8")
+            (self.planted / name).chmod(0o755)
+        self.env["PATH"] = f"{self.planted}:{self.env['PATH']}"
+
+    def test_the_hooks_run_no_planted_command_and_still_refuse_a_fork(self) -> None:
+        env = dict(self.env, GITHUB_EVENT_NAME="pull_request", GITHUB_REPOSITORY=REPO,
+                   GITHUB_EVENT_PATH=self.pr({"full_name": "someone/MineWorld"}))
+        for hook in ("event-gate", "job-started"):
+            job = self.spawn([str(self.worker), "-c", '"$0"; echo "hook-exit=$?"', str(self.libexec / hook)], env)
+            out, err = job.communicate(timeout=15)
+            self.assertIn("hook-exit=1", out, (hook, err))
+            self.assertIn("fork code never runs", err, hook)
+        out, err = self.job("job-started", after="true").communicate(timeout=15)
+        self.assertIn("hook-exit=0", out, err)
+        out, err = self.job("job-completed", after="true").communicate(timeout=15)
+        self.assertIn("hook-exit=0", out, err)
+        self.assertEqual(sorted(p.name for p in self.ran.iterdir()), [], "a planted command ran")
+
+    def test_with_slot_judges_slots_with_no_planted_command(self) -> None:
+        d = self.slots / "slot-1"
+        d.mkdir()
+        (d / "pid").write_text(f"{dead_pid()}\n", encoding="utf-8")
+        result = run(["/bin/sh", str(WITH_SLOT), "/usr/bin/true"], dict(self.env), timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(sorted(p.name for p in self.ran.iterdir()), [], "with-slot ran a planted command")
+
+    def test_every_kit_script_sets_the_system_path_first(self) -> None:
+        line = "PATH=/usr/bin:/bin:/usr/sbin:/sbin"
+        for name in ("lib.sh", "event-gate", "job-started", "job-completed", "slot-holder", "preflight", "start-runner"):
+            code = [s for s in (KIT / name).read_text(encoding="utf-8").splitlines() if s.strip() and not s.startswith("#")]
+            first = code[1] if name == "preflight" else code[0]  # preflight first keeps the jobs' PATH for its inventory
+            self.assertEqual(first, line, name)
+            self.assertNotIn("dirname", "\n".join(code), name)
+
+
 class Preflight(Sandbox):
     """Preflight refuses a changed owner or mode and each persistence route; --dry-run never refuses."""
 
@@ -497,6 +554,10 @@ class Preflight(Sandbox):
         (self.home / ".profile").touch()
         self.assertIn("MISS: a persistence route", self.preflight("--dry-run").stdout)
         (self.home / ".profile").unlink()
+        (self.home / ".cargo" / "bin").mkdir(parents=True)
+        (self.home / ".cargo" / "bin" / "git").touch()
+        self.assertIn("MISS: a persistence route", self.preflight("--dry-run").stdout)
+        shutil.rmtree(self.home / ".cargo")
         self.assertIn("MISS: a persistence route", self.preflight("--dry-run", MWCI_FAKE_CRONTAB="@reboot x").stdout)
 
 

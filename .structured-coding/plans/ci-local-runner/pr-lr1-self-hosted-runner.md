@@ -500,3 +500,55 @@ Checklist (implementation / validation / review, each with evidence):
   Run without root, the install refuses at once (`install: refused: run it with sudo`, exit 1). Both plist
   templates pass `plutil -lint`. The install itself is unexecuted until the operator runs it: **INCONCLUSIVE**
   until then.
+
+### 13.5 Red-team review of #806 (`_reviews/806-20261209.md`, FAIL) and the repair (commit 6)
+
+F-1 and F-4 were accepted.
+
+- **B1, I-LR-1 bypass by a planted PATH entry.**
+  - *Finding.* The jobs' PATH put `$CI_HOME/.cargo/bin`, which `mwci` can write, before `/usr/bin`. The hooks then
+    found `dirname` (and `ps`, `find`, …) on that PATH, so one job could plant `dirname` and make every later hook
+    source its own `lib.sh`.
+  - *Fix.* Every kit script and `lib.sh` sets `PATH=/usr/bin:/bin:/usr/sbin:/sbin` and unsets `CDPATH ENV
+    BASH_ENV` as its first statement. Preflight first saves the jobs' PATH for its inventory only. The libexec
+    directory comes from `MWCI_LIBEXEC` (the root plist sets none; the default is fixed), never from `dirname`.
+  - *with-slot.sh.* It keeps its caller's PATH for the command it runs, and calls `/bin/ls`, `/bin/mkdir`,
+    `/bin/cat`, `/bin/ps`, `/bin/rm` and `/bin/sleep` by absolute path.
+  - *The jobs' PATH* no longer holds `$CI_HOME/.cargo/bin`.
+  - *Persistence.* `persistence_hits` requires CARGO_HOME's bin to be empty. job-started empties it before that
+    check, and so do start-runner and job-completed.
+  - *Tests.* New `PlantedPath` cases put 24 planted commands, `dirname` among them, first on PATH. A fork is still
+    refused by `event-gate` and `job-started`. A same-repository job-started and job-completed, and `with-slot.sh`,
+    run none of the planted commands. A static case requires the PATH line first in every kit script, and no
+    `dirname` in any.
+- **B2, root ran downloaded and operator-writable code.**
+  - *Fix.* Root now executes nothing it downloaded and nothing the operator's account or an agent can write.
+    Downloads run as the operator. rustup-init uses `curl --proto =https` from static.rust-lang.org; uv and
+    cargo-nextest come as their GitHub release tarballs. Root copies each into the root-owned `$STAGE` and checks
+    it there against the upstream-published SHA-256 pinned in `scripts/ci_runner/pins`.
+  - *Pins:* rustup-init 1.29.0, uv 0.12.5, nextest 0.9.148. The install refuses when the pins differ from the
+    workflow's uv and nextest pins.
+  - *Unprivileged build.* With the daemon stopped and no `mwci` process alive, the toolchain directory is `mwci`'s.
+    `mwci` runs rustup-init, `rustup toolchain install` and `uv python install`. Then the directory is
+    `chown -R root:wheel`, and root copies in the two verified release binaries. Nothing is compiled.
+  - *Sources of the pins:* the `.sha256` assets of `astral-sh/uv` 0.12.5 and `nextest-rs/nextest`
+    cargo-nextest-0.9.148, read with `gh release download`; `static.rust-lang.org/rustup/archive/1.29.0/
+    aarch64-apple-darwin/rustup-init.sha256`.
+- **Recommendation adopted.** On approval drift, `health-check` also creates `/Users/Shared/mineworld-slots/PAUSE`,
+  so new local jobs stop, not only alert. Stated limit: the LaunchAgent runs only while the operator is logged in to
+  a GUI session.
+- **N1.** The user and both groups get an explicit `GeneratedUID` (`uuidgen`). The install prints both members'
+  `mwslots` membership and refuses unless `ls -le` shows `user:<operator>` and `user:mwci` resolved by name.
+- **N2.** The registration and removal tokens reach `config.sh` on stdin, as `ACTIONS_RUNNER_INPUT_TOKEN`, and are
+  never in an argv. Source: `actions/runner` `src/Runner.Listener/CommandSettings.cs` (prefix
+  `ACTIONS_RUNNER_INPUT_`, `GetEnvArg`).
+- **N3.** `--remove` deletes `/Library/Logs/mineworld-ci-runner.log` and says that `$SLOTS`, `mwslots` and the
+  operator's health-check log stay.
+- **Validation.**
+  - `selftest.py`: 26 tests **PASS** (54 s).
+  - Kit mutants: 16 of 16 caught. They are M1-M9 and M14-M16, as before, plus:
+    - M18: job-started without its PATH line, with HERE from `dirname`;
+    - M19: event-gate without its PATH line;
+    - M20: `with-slot.sh` using `ps` from PATH;
+    - M21: the persistence check ignoring CARGO_HOME's bin.
+  - The install still refuses at once without root. `health-check --dry-run` **PASS**.

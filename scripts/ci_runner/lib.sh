@@ -6,6 +6,12 @@
 # hooks' environment comes from the root-owned LaunchDaemon plist, which sets none of them, and a job's
 # `env:` never reaches a hook (the Worker runs the hook from its own environment before any step).
 
+# B1 on #806: every kit script runs on a fixed system PATH. A job's PATH holds no directory mwci can write,
+# and this repeats it for whoever sources the library.
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+export PATH
+unset CDPATH ENV BASH_ENV
+
 MWCI_LIBEXEC="${MWCI_LIBEXEC:-/usr/local/libexec/mineworld-ci}"
 MWCI_USER="${MWCI_USER:-mwci}"
 MWCI_HOME="${MWCI_HOME:-/Users/mwci}"
@@ -60,6 +66,11 @@ persistence_hits() {
   for f in .zshrc .zprofile .zshenv .zlogin .bash_profile .bashrc .profile; do
     if [ -e "$MWCI_HOME/$f" ] || [ -L "$MWCI_HOME/$f" ]; then say "persistence: $MWCI_HOME/$f exists"; hits=1; fi
   done
+  # CARGO_HOME's bin (taiki-e/install-action writes there during a job) is on no PATH, and must hold
+  # nothing between jobs: job-completed and start-runner empty it.
+  if [ -d "$MWCI_HOME/.cargo/bin" ] && [ -n "$(ls -A "$MWCI_HOME/.cargo/bin" 2>/dev/null)" ]; then
+    say "persistence: $MWCI_HOME/.cargo/bin is not empty"; hits=1
+  fi
   btm="$MWCI_HOME/Library/Application Support/com.apple.backgroundtaskmanagementagent"
   if [ -d "$btm" ] && [ -n "$(ls -A "$btm" 2>/dev/null)" ]; then
     say "persistence: login items registered in $btm"; hits=1

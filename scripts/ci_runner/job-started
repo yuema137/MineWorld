@@ -14,8 +14,11 @@
 #   6. Empty the work tree except the checkouts' target/ (lib.sh clean_work).
 #   7. Hold a machine slot for the job's lifetime (slot-holder, tied to the Worker's PID).
 #   8. Keep the Mac awake while the Worker lives (caffeinate).
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+export PATH
+unset CDPATH ENV BASH_ENV
 set -u
-HERE="$(dirname "$0")"
+HERE="${MWCI_LIBEXEC:-/usr/local/libexec/mineworld-ci}"
 . "$HERE/lib.sh"
 
 fail() {
@@ -25,6 +28,8 @@ fail() {
 
 "$HERE/event-gate" || exit 1
 
+# On no PATH, so never run by the hooks; emptied first so a killed job's install-action leftovers are no hit.
+rm -rf "$MWCI_HOME/.cargo/bin"
 persistence_hits || fail "a persistence route of $MWCI_USER exists (listed above); the operator must remove it"
 
 controls_readable() {

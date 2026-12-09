@@ -6,8 +6,11 @@
 #   2. Kill every `mwci` process not descended from the runner daemon (a job's rogue listener, a stray
 #      build server, the slot holder and caffeinate, which were detached from the job). A-LR-2(b).
 #   3. Empty the work tree except the checkouts' target/, the downloaded actions included.
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+export PATH
+unset CDPATH ENV BASH_ENV
 set -u
-HERE="$(dirname "$0")"
+HERE="${MWCI_LIBEXEC:-/usr/local/libexec/mineworld-ci}"
 . "$HERE/lib.sh"
 KILL="${MWCI_KILL:-kill}"
 # The process table as "user pid ppid" lines (MWCI_PS_TABLE, a file, in the self-test).

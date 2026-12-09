@@ -10,7 +10,8 @@ A continuation aid, never a design authority; the authority is
   `CI_RUNNER` is unset or `hosted`.
 - **Endpoint authority:** design §13.1. No `sudo`, no repository-settings change, no runner registration, no
   live slot move: those are the operator's post-merge steps. Merge is the coordinator's.
-- **Checkpoint:** C-1 to C-4 committed; branch pushed and PR opened; one full CI run on the final head pending.
+- **Checkpoint:** C-1 to C-4 committed, PR #806 opened. The red team failed it (B1, B2, N1-N3); commit 6
+  repairs all of it (design §13.5). One full CI run on the final head pending.
 - **Next actions:** watch the PR's CI on the exact head; repair routine failures; report the PR, the evidence and
   the install script (`scripts/ci_runner/install`) to the coordinator.
 - **Raised with the coordinator:** F-4 (preflight cannot read the approval policy, because `mwci` holds no

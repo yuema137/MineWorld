@@ -7,8 +7,11 @@
 # writes the slot's path to the status file once it holds it, and polls the Worker every MWCI_POLL
 # seconds (10). When the Worker is gone (the job ended, or it was killed) the slot is freed. A killed
 # holder leaves a slot whose pid is dead, which any lane reclaims through `ps -p`.
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+export PATH
+unset CDPATH ENV BASH_ENV
 set -u
-. "$(dirname "$0")/lib.sh"
+. "${MWCI_LIBEXEC:-/usr/local/libexec/mineworld-ci}/lib.sh"
 worker="$1"
 status="$2"
 CAST_PRIORITY=0 MINEWORLD_SLOTS="$MINEWORLD_SLOTS" exec "$MWCI_LIBEXEC/with-slot.sh" sh -c '
