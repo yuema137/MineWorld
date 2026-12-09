@@ -466,3 +466,103 @@ kickoff of 2026-12-09; merge is the coordinator's only. Spend $0.
   + W_i + 60` (next minute) is "adjacent" and accepted.
 - `--seat-model` does not touch a seat's schedule; a seat whose chain ends at `none` keeps its acts (applied only
   by a host that drives the seat).
+
+### 9.5 C2 implementation
+
+- `cognition/scheduled/src/band.rs` (new): `Scheduled::new(acts) -> Option<Self>` (none for an empty schedule, so
+  only seats with acts are wrapped), `due(observation, submitted)` (due by `covers(t)`, ordered by `(P, list
+  order)`, skipping submitted and done acts, first offered → `(index, request)`), `decide(model, consult,
+  submitted)` (band, else `model.decide().or_else(model.step())`, as every host's lattice consult), `step(model,
+  consult)` (model only: the band never runs on a stride), `realised(record, at, submitted)` (D-SA-1: the first
+  act by `(P, order)` covering `at`, not yet submitted, whose adapter recognises the request), `shortest_window()`.
+  `Submitted` is a `BTreeSet<usize>` of act indices.
+- `tools/cli/src/scheduled.rs` (new): `SeatSchedule { band, submitted }` with `record(record, at)`; `bands(resolved)`;
+  `check_pace(resolved, schedules, pace)` refuses `pace > W_min` naming the seat, the act's instant, file, line
+  and column; `rebuild(backend, observers, record)` streams the journal (`revisions_after(0)`) and hands each
+  `WorldInput::Dispatch` of a seat to `record(k, intent.payload(), at)`.
+- `run.rs`: bands built and the pace checked after resolution; on a resumed save with any act, the journal is read
+  once on a second read-only connection and every seat's submitted acts rebuilt; `Consult::run` takes the seat's
+  `Option<&mut SeatSchedule>`, runs the band on the lattice, and records every dispatched request of the seat
+  (accepted, rejected or faulted — all journaled). `run/host.rs`: the lockstep host records the cognition
+  process's requests of a scheduled seat the same way, so a fallback consult at a handed-back instant never
+  repeats an act the LM seat already submitted.
+- `hosted.rs` (`server --town`): `PacedSeat::scheduled(Option<SharedSchedule>)`; the lattice branch runs the band
+  under the shared lock; `answered` marks the fired act submitted when the world considered it
+  (`HostedAnswer::Answered`), not when the server refused it before the world saw it (never journaled, so tried
+  again). `SharedSchedule = Arc<Mutex<SeatSchedule>>` is shared by every controller a seat's factory builds, so a
+  rebinding never forgets. `serve.rs`: schedules built once; `rebuild_submitted` reads the save's journal on the
+  world thread, after resume, on a second connection. No server-crate or protocol change.
+
+**Discovery (bounded, validation route only) — "asleep" does not make `publish-notice` unavailable.**
+
+```text
+Previous assumption:  §5 test 3, "the clerk asleep at P and awake inside the window: it posts at the first consult
+                      after waking", assumed sleep withdraws the notices offer.
+Audit evidence:       systems/notices/src/system.rs `offers` offers publish-notice to any living person who
+                      publishes some topic, with no other condition; systems/sleep/src/offer.rs refuses only its
+                      own acts (`Busy`); no kernel rule withdraws other packs' offers from a sleeper (presence
+                      interaction.rs: availability is each owning pack's question). social-cafe does not enable
+                      sleep either. No installed pack makes publish-notice's offer vary over time.
+Corrected understanding: in today's packs a seat is either offered publish-notice throughout (a publisher) or
+                      never (not a publisher).
+Implementation consequence: none; the band's retry-until-offered rule is generic and stays as designed.
+Validation consequence: "not offered at P, fired at the first offered consult inside the window" is owned by the
+                      shared vectors (real adapter, real observation shapes; case "not offered: nothing, then
+                      fired …"); the end-to-end half of test 3 uses a seat that is never offered (not a
+                      publisher), whose report line is `not offered in its window` (C3). A realistic "asleep"
+                      case needs notices (or a future availability rule) to withdraw the offer from a sleeper —
+                      outside this PR's scope (System Packs untouched); recorded as a follow-up.
+```
+
+**Discovery — D-SA-1 also guards an accepted post across a resume.** With the journal-derived submitted set, a
+resumed `run` never re-fires an act it already posted, even if the board check were gone; the board check remains
+the guard within a hosted LM seat and the only one an observation alone gives. Consequence for the mutant "board
+check dropped": it is caught by the shared vectors ("done: … issued at P counts"), not by the run-level resume
+test, whose second post is prevented twice over.
+
+### 9.6 C2 validation
+
+- `cognition/scheduled/tests/vectors.json` (new, shared with Python in C4): 21 cases; 15 run in Rust
+  (`tests/band.rs`, `the_shared_vectors_hold_for_the_rust_band`): window edges `P`, `P + W` fire, `P + W + 1`,
+  `P − 1` do not; done with `issued_at = P`; not done for the same text before `P` (R1(b)), a different text,
+  another publisher, an empty board record; not offered then fired at the first offered consult, then done; never
+  offered through the window; already submitted; a refused answer final; two acts due, earliest by `P` first;
+  a stride never runs the band. Each fired request is also checked to realise its own act (D-SA-1). Plus
+  `a_dispatched_request_realises_its_act_only_inside_the_window_and_once` (edges, topic, text, validity ignored,
+  once). `cargo test -p mineworld-scheduled` 15 PASS (13 read + 2 band).
+- `tools/cli/tests/scheduled.rs` (new, real binary, scratch social-cafe with `notices` and topic `rail`):
+  `one_post_at_the_first_lattice_consult` (test 1: exactly one accepted `publish-notice`, one `notice-published`
+  at 32 407 = hana's first lattice consult at or after `P` = 32 400, caused by a request; hana, bob and carol
+  perceive it, dev does not); `a_resumed_run_posts_once` (test 2: `--days 1` then `--days 2` with `P` = 110 700
+  posting at 110 707 just before the first run ends at 111 600; the resumed run posts nothing; the split save
+  equals the uninterrupted save byte for byte — facts, journal, snapshots); `a_refused_act_is_final_across_a_resume`
+  (test 4 + D-SA-1: one `unknown-topic` rejection, never retried, also after a resume inside the window; split equals
+  uninterrupted); `a_pace_longer_than_a_window_is_refused` (`--pace 3600` against a 30-minute window refused by
+  name; `--pace 1800` runs); `decisions_prints_each_act_s_instant` (`day 0 06:00 … (before the world begins)` and
+  `day 0 09:00` without the warning). 5 PASS.
+- `tools/cli/src/hosted.rs` `a_paced_seat_runs_its_band_on_the_lattice_only` (in-server seat: fires on the lattice in
+  the window; a request refused before the world saw it is tried again; a stride never runs the band); hosted
+  tests 8 PASS.
+- Test 5 (an empty schedule changes nothing): `cargo test -p mineworld-cli --test decision_models` 1 PASS (every
+  installed model, twice and across a resume, 52 s); `--test run` 4 PASS (incl. the 300-day same-seed history,
+  207 s) — through one slot.
+- `cargo clippy -p mineworld-cli --bin mineworld --test scheduled -p mineworld-scheduled --tests -D warnings` PASS;
+  `cargo fmt --all` applied.
+
+### 9.7 C2 review
+
+- The band is pure and the host owns the only state (the submitted set), rebuilt from the journal; `run`'s history
+  stays a function of pack, seed, decision list and code (the split-equals-whole tests pin it with an act).
+- A seat without acts is never wrapped (`Scheduled::new` → `None`; `Consult::run`'s `(None, true)` branch is the
+  old code path), so every existing history is unchanged (template test).
+- `record` runs for every dispatched request of a scheduled seat, whatever the answer, matching what the journal
+  rebuild will see; the lockstep host does the same for the cognition process's requests.
+- Server: `answered` marks submitted only on `HostedAnswer::Answered` (the world considered it, so it is journaled);
+  the factory shares one `SharedSchedule` per seat across rebindings; the journal rebuild runs on the world thread
+  after resume. The `Answered` branch has no unit test (the server's `Submitted` has no public constructor); it
+  is two lines, reviewed, and the same rule as `run`'s, which the resume tests pin.
+- Size: `run.rs` grows from 808 to ~835 lines (pre-existing strong-warning size; the growth is the minimum wiring:
+  bands + pace check, the resume rebuild, `Consult::run`'s band branch and record). No new function over 50 lines.
+  Test helper `copy_dir`/`replaced_once` duplicates `tests/notices.rs`'s private ones (two small test helpers;
+  recorded as minor test debt, not refactored to keep `notices.rs` untouched).
+- Follow-up: a sleeper is still offered `publish-notice` (notices' offer ignores sleep) — realism gap outside scope.

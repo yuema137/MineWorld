@@ -1,0 +1,243 @@
+{
+  "about": "Shared vectors of the scheduled band (pr-scheduled-acts.md 4.3, red team 799 N2). Read by cognition/scheduled/tests/band.rs (Rust, in-process band) and cognition/lm-controller/tests/test_scheduled_band.py (Python, the LM seat's band). A case runs in each host it lists. Each act is written as decisions --json format 4 writes it (without source). An observe event builds the seat's observation: world time t, publish-notice offered (available, no target) or not, the seat's own notice-board (null: no record; otherwise its notices, by 'self' or 'other', each issued at issued_at and valid for 240 minutes), and for the Python seat the observation's acted_through and connection number. expect is the index of the act whose request the band makes there, or null. A fired act is submitted: Rust counts it at once (in-process dispatch is synchronous and journaled); Python keeps it pending until its answer. answer, lost and wait events are the hosted seat's (Python only). The read-time cases (the validity edge, per-topic overlap) are the Rust reader's, in tests/read.rs: Python reads the resolved JSON and never parses YAML.",
+  "seat": "7",
+  "other": "8",
+  "cases": [
+    {
+      "name": "the window's first edge: t = P fires",
+      "hosts": ["rust", "python"],
+      "acts": [{ "act": "publish-notice", "day": 1, "at": "07:30", "instant": 113400, "window_minutes": 60,
+                 "fields": { "topic": "rail", "text": "The 08:10 to the coast is cancelled.", "valid_for_minutes": 240 } }],
+      "submitted": [],
+      "events": [{ "observe": { "t": 113400, "offered": true, "board": null }, "expect": 0 }]
+    },
+    {
+      "name": "the window's last edge: t = P + W fires",
+      "hosts": ["rust", "python"],
+      "acts": [{ "act": "publish-notice", "day": 1, "at": "07:30", "instant": 113400, "window_minutes": 60,
+                 "fields": { "topic": "rail", "text": "The 08:10 to the coast is cancelled.", "valid_for_minutes": 240 } }],
+      "submitted": [],
+      "events": [{ "observe": { "t": 117000, "offered": true, "board": null }, "expect": 0 }]
+    },
+    {
+      "name": "past the window: t = P + W + 1 does not fire",
+      "hosts": ["rust", "python"],
+      "acts": [{ "act": "publish-notice", "day": 1, "at": "07:30", "instant": 113400, "window_minutes": 60,
+                 "fields": { "topic": "rail", "text": "The 08:10 to the coast is cancelled.", "valid_for_minutes": 240 } }],
+      "submitted": [],
+      "events": [{ "observe": { "t": 117001, "offered": true, "board": null }, "expect": null }]
+    },
+    {
+      "name": "before the instant: t = P - 1 does not fire",
+      "hosts": ["rust", "python"],
+      "acts": [{ "act": "publish-notice", "day": 1, "at": "07:30", "instant": 113400, "window_minutes": 60,
+                 "fields": { "topic": "rail", "text": "The 08:10 to the coast is cancelled.", "valid_for_minutes": 240 } }],
+      "submitted": [],
+      "events": [{ "observe": { "t": 113399, "offered": true, "board": null }, "expect": null }]
+    },
+    {
+      "name": "done: my current notice on this topic with this text issued at P counts",
+      "hosts": ["rust", "python"],
+      "acts": [{ "act": "publish-notice", "day": 1, "at": "07:30", "instant": 113400, "window_minutes": 60,
+                 "fields": { "topic": "rail", "text": "The 08:10 to the coast is cancelled.", "valid_for_minutes": 240 } }],
+      "submitted": [],
+      "events": [{ "observe": { "t": 114300, "offered": true,
+                                "board": [{ "topic": "rail", "by": "self", "text": "The 08:10 to the coast is cancelled.", "issued_at": 113400 }] },
+                   "expect": null }]
+    },
+    {
+      "name": "not done: the same text issued before P (R1(b))",
+      "hosts": ["rust", "python"],
+      "acts": [{ "act": "publish-notice", "day": 1, "at": "07:30", "instant": 113400, "window_minutes": 60,
+                 "fields": { "topic": "rail", "text": "The 08:10 to the coast is cancelled.", "valid_for_minutes": 240 } }],
+      "submitted": [],
+      "events": [{ "observe": { "t": 113400, "offered": true,
+                                "board": [{ "topic": "rail", "by": "self", "text": "The 08:10 to the coast is cancelled.", "issued_at": 113340 }] },
+                   "expect": 0 }]
+    },
+    {
+      "name": "not done: a different text on the topic",
+      "hosts": ["rust", "python"],
+      "acts": [{ "act": "publish-notice", "day": 1, "at": "07:30", "instant": 113400, "window_minutes": 60,
+                 "fields": { "topic": "rail", "text": "The 08:10 to the coast is cancelled.", "valid_for_minutes": 240 } }],
+      "submitted": [],
+      "events": [{ "observe": { "t": 113500, "offered": true,
+                                "board": [{ "topic": "rail", "by": "self", "text": "Evening service as normal.", "issued_at": 113450 }] },
+                   "expect": 0 }]
+    },
+    {
+      "name": "not done: the same text by another publisher",
+      "hosts": ["rust", "python"],
+      "acts": [{ "act": "publish-notice", "day": 1, "at": "07:30", "instant": 113400, "window_minutes": 60,
+                 "fields": { "topic": "rail", "text": "The 08:10 to the coast is cancelled.", "valid_for_minutes": 240 } }],
+      "submitted": [],
+      "events": [{ "observe": { "t": 113500, "offered": true,
+                                "board": [{ "topic": "rail", "by": "other", "text": "The 08:10 to the coast is cancelled.", "issued_at": 113450 }] },
+                   "expect": 0 }]
+    },
+    {
+      "name": "not done: a notice-board record with no notice",
+      "hosts": ["rust", "python"],
+      "acts": [{ "act": "publish-notice", "day": 1, "at": "07:30", "instant": 113400, "window_minutes": 60,
+                 "fields": { "topic": "rail", "text": "The 08:10 to the coast is cancelled.", "valid_for_minutes": 240 } }],
+      "submitted": [],
+      "events": [{ "observe": { "t": 113400, "offered": true, "board": [] }, "expect": 0 }]
+    },
+    {
+      "name": "not offered: nothing, then fired at the first offered consult inside the window, then done",
+      "hosts": ["rust", "python"],
+      "acts": [{ "act": "publish-notice", "day": 1, "at": "07:30", "instant": 113400, "window_minutes": 60,
+                 "fields": { "topic": "rail", "text": "The 08:10 to the coast is cancelled.", "valid_for_minutes": 240 } }],
+      "submitted": [],
+      "events": [
+        { "observe": { "t": 113400, "offered": false, "board": null }, "expect": null },
+        { "observe": { "t": 114300, "offered": false, "board": null }, "expect": null },
+        { "observe": { "t": 115200, "offered": true, "board": null }, "expect": 0 },
+        { "answer": "accepted", "action_id": 5 },
+        { "observe": { "t": 116100, "offered": true, "acted_through": 5,
+                       "board": [{ "topic": "rail", "by": "self", "text": "The 08:10 to the coast is cancelled.", "issued_at": 115200 }] },
+          "expect": null }
+      ]
+    },
+    {
+      "name": "not offered through the whole window: never fired",
+      "hosts": ["rust", "python"],
+      "acts": [{ "act": "publish-notice", "day": 1, "at": "07:30", "instant": 113400, "window_minutes": 60,
+                 "fields": { "topic": "rail", "text": "The 08:10 to the coast is cancelled.", "valid_for_minutes": 240 } }],
+      "submitted": [],
+      "events": [
+        { "observe": { "t": 113400, "offered": false, "board": null }, "expect": null },
+        { "observe": { "t": 116100, "offered": false, "board": null }, "expect": null },
+        { "observe": { "t": 117900, "offered": true, "board": null }, "expect": null }
+      ]
+    },
+    {
+      "name": "already submitted (a refusal is final, D-SA-1): not fired again",
+      "hosts": ["rust", "python"],
+      "acts": [{ "act": "publish-notice", "day": 1, "at": "07:30", "instant": 113400, "window_minutes": 60,
+                 "fields": { "topic": "rail", "text": "The 08:10 to the coast is cancelled.", "valid_for_minutes": 240 } }],
+      "submitted": [0],
+      "events": [{ "observe": { "t": 114300, "offered": true, "board": null }, "expect": null }]
+    },
+    {
+      "name": "a refused answer is final: the board stays empty and the act is not retried",
+      "hosts": ["rust", "python"],
+      "acts": [{ "act": "publish-notice", "day": 1, "at": "07:30", "instant": 113400, "window_minutes": 60,
+                 "fields": { "topic": "nowhere", "text": "The 08:10 to the coast is cancelled.", "valid_for_minutes": 240 } }],
+      "submitted": [],
+      "events": [
+        { "observe": { "t": 113400, "offered": true, "board": null }, "expect": 0 },
+        { "answer": "refused", "action_id": 5 },
+        { "observe": { "t": 114300, "offered": true, "acted_through": 5, "board": null }, "expect": null }
+      ]
+    },
+    {
+      "name": "two acts due: the earliest first, then the next once the first is done",
+      "hosts": ["rust", "python"],
+      "acts": [
+        { "act": "publish-notice", "day": 1, "at": "07:45", "instant": 114300, "window_minutes": 60,
+          "fields": { "topic": "bus", "text": "Route 4 is diverted.", "valid_for_minutes": 240 } },
+        { "act": "publish-notice", "day": 1, "at": "07:30", "instant": 113400, "window_minutes": 60,
+          "fields": { "topic": "rail", "text": "The 08:10 to the coast is cancelled.", "valid_for_minutes": 240 } }
+      ],
+      "submitted": [],
+      "events": [
+        { "observe": { "t": 114600, "offered": true, "board": null }, "expect": 1 },
+        { "answer": "accepted", "action_id": 5 },
+        { "observe": { "t": 114660, "offered": true, "acted_through": 5,
+                       "board": [{ "topic": "rail", "by": "self", "text": "The 08:10 to the coast is cancelled.", "issued_at": 114600 }] },
+          "expect": 0 }
+      ]
+    },
+    {
+      "name": "a walk stride: the band does not run",
+      "hosts": ["rust"],
+      "acts": [{ "act": "publish-notice", "day": 1, "at": "07:30", "instant": 113400, "window_minutes": 60,
+                 "fields": { "topic": "rail", "text": "The 08:10 to the coast is cancelled.", "valid_for_minutes": 240 } }],
+      "submitted": [],
+      "events": [{ "observe": { "t": 113430, "offered": true, "board": null, "stride": true }, "expect": null }]
+    },
+    {
+      "name": "delayed observation (R2): after a submit, an observation from before it yields nothing",
+      "hosts": ["python"],
+      "acts": [{ "act": "publish-notice", "day": 1, "at": "07:30", "instant": 113400, "window_minutes": 60,
+                 "fields": { "topic": "rail", "text": "The 08:10 to the coast is cancelled.", "valid_for_minutes": 240 } }],
+      "submitted": [],
+      "events": [
+        { "observe": { "t": 113400, "offered": true, "acted_through": 4, "board": null }, "expect": 0 },
+        { "observe": { "t": 113401, "offered": true, "acted_through": 4, "board": null }, "expect": null },
+        { "answer": "accepted", "action_id": 5 },
+        { "observe": { "t": 113402, "offered": true, "acted_through": 4, "board": null }, "expect": null },
+        { "observe": { "t": 113403, "offered": true, "acted_through": 5,
+                       "board": [{ "topic": "rail", "by": "self", "text": "The 08:10 to the coast is cancelled.", "issued_at": 113400 }] },
+          "expect": null }
+      ]
+    },
+    {
+      "name": "unanswered submit (N3): after the timeout, an observation showing the notice is done",
+      "hosts": ["python"],
+      "acts": [{ "act": "publish-notice", "day": 1, "at": "07:30", "instant": 113400, "window_minutes": 60,
+                 "fields": { "topic": "rail", "text": "The 08:10 to the coast is cancelled.", "valid_for_minutes": 240 } }],
+      "submitted": [],
+      "events": [
+        { "observe": { "t": 113400, "offered": true, "board": null }, "expect": 0 },
+        { "wait": 31 },
+        { "observe": { "t": 113431, "offered": true,
+                       "board": [{ "topic": "rail", "by": "self", "text": "The 08:10 to the coast is cancelled.", "issued_at": 113400 }] },
+          "expect": null }
+      ]
+    },
+    {
+      "name": "unanswered submit (N3): after the timeout, an observation without the notice fires again",
+      "hosts": ["python"],
+      "acts": [{ "act": "publish-notice", "day": 1, "at": "07:30", "instant": 113400, "window_minutes": 60,
+                 "fields": { "topic": "rail", "text": "The 08:10 to the coast is cancelled.", "valid_for_minutes": 240 } }],
+      "submitted": [],
+      "events": [
+        { "observe": { "t": 113400, "offered": true, "board": null }, "expect": 0 },
+        { "wait": 31 },
+        { "observe": { "t": 113431, "offered": true, "board": null }, "expect": 0 }
+      ]
+    },
+    {
+      "name": "unanswered submit (N3): before the timeout, still pending",
+      "hosts": ["python"],
+      "acts": [{ "act": "publish-notice", "day": 1, "at": "07:30", "instant": 113400, "window_minutes": 60,
+                 "fields": { "topic": "rail", "text": "The 08:10 to the coast is cancelled.", "valid_for_minutes": 240 } }],
+      "submitted": [],
+      "events": [
+        { "observe": { "t": 113400, "offered": true, "board": null }, "expect": 0 },
+        { "wait": 10 },
+        { "observe": { "t": 113410, "offered": true, "board": null }, "expect": null }
+      ]
+    },
+    {
+      "name": "lost answer (N3): an observation of the same connection is not used; a later connection's showing the notice is done",
+      "hosts": ["python"],
+      "acts": [{ "act": "publish-notice", "day": 1, "at": "07:30", "instant": 113400, "window_minutes": 60,
+                 "fields": { "topic": "rail", "text": "The 08:10 to the coast is cancelled.", "valid_for_minutes": 240 } }],
+      "submitted": [],
+      "events": [
+        { "observe": { "t": 113400, "offered": true, "board": null, "connection": 1 }, "expect": 0 },
+        { "lost": "answer_lost" },
+        { "observe": { "t": 113401, "offered": true, "board": null, "connection": 1 }, "expect": null },
+        { "observe": { "t": 113460, "offered": true, "connection": 2,
+                       "board": [{ "topic": "rail", "by": "self", "text": "The 08:10 to the coast is cancelled.", "issued_at": 113400 }] },
+          "expect": null }
+      ]
+    },
+    {
+      "name": "nothing sent (N3, NotConnected): a later connection's observation without the notice fires again",
+      "hosts": ["python"],
+      "acts": [{ "act": "publish-notice", "day": 1, "at": "07:30", "instant": 113400, "window_minutes": 60,
+                 "fields": { "topic": "rail", "text": "The 08:10 to the coast is cancelled.", "valid_for_minutes": 240 } }],
+      "submitted": [],
+      "events": [
+        { "observe": { "t": 113400, "offered": true, "board": null, "connection": 1 }, "expect": 0 },
+        { "lost": "not_connected" },
+        { "observe": { "t": 113401, "offered": true, "board": null, "connection": 1 }, "expect": null },
+        { "observe": { "t": 113460, "offered": true, "board": null, "connection": 2 }, "expect": 0 }
+      ]
+    }
+  ]
+}

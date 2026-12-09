@@ -77,6 +77,7 @@ mod perceive;
 mod perceived;
 mod reference;
 mod run;
+mod scheduled;
 mod serve;
 
 // Where `run` and `replay` find it since it moved beside `persisted` (step-12 D-SD1).

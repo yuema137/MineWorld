@@ -46,6 +46,7 @@ use mineworld_worldpack::{PackRoots, WorldPack};
 
 use crate::decisions::{self, DecisionArgs};
 use crate::lockstep::{self, hearing::Hearing};
+use crate::scheduled::{self, SeatSchedule};
 use crate::{described, saved_genesis};
 
 mod host;
@@ -138,6 +139,9 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
     let models: Vec<Option<Arc<dyn SeatModel>>> = (0..seats.len())
         .map(|k| resolved.drives(k).map(|drives| Arc::clone(drives.model())))
         .collect();
+    // Each seat's scheduled acts, run before its model at lattice consults (`pr-scheduled-acts.md` §4.2).
+    let mut schedules = scheduled::bands(&resolved);
+    scheduled::check_pace(&resolved, &schedules, pace)?;
     let external = lockstep::externals(
         &pack,
         &resolved,
@@ -182,6 +186,21 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
         .iter()
         .map(|observer| person_of(begun.driven.world(), *observer))
         .collect();
+    // A resumed save's acts already submitted, from its journal, so a resumed run equals an uninterrupted one
+    // (D-SA-1).
+    if let (Some(save), true, true) = (
+        &request.save,
+        begun.how.starts_with("resumed"),
+        schedules.iter().any(Option::is_some),
+    ) {
+        let backend = SqliteBackend::open(save, Durability::ProcessCrash).map_err(stopped)?;
+        scheduled::rebuild(&backend, &observers, |k, record, at| {
+            if let Some(schedule) = schedules[k].as_mut() {
+                schedule.record(record, at);
+            }
+        })
+        .map_err(stopped)?;
+    }
     let seed = Seed::new(request.seed);
     let mut tally = Tally::new(&begun.began);
     let mut hosting = match (&request.cognition, &request.save) {
@@ -251,6 +270,7 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
                     tally: &mut tally,
                     seat,
                     bucket,
+                    schedule: schedules[k].as_mut(),
                 };
                 let handed_back = hosting.step(&mut host, (k, seat, *observer), at)?;
                 // A handback runs the fallback at this same instant, exactly as for a rule seat (§4.3).
@@ -273,7 +293,8 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
                 bucket: (at - genesis) / (BUCKET_DAYS * DAY),
                 stride,
             };
-            consult.run(&**model, seed, pace, &mut begun, &mut tally)?;
+            let schedule = schedules[k].as_mut();
+            consult.run(&**model, schedule, seed, pace, &mut begun, &mut tally)?;
         }
     }
     let fired = begun.advance_to(WorldTime::from_seconds(end))?;
@@ -319,6 +340,7 @@ impl Consult<'_> {
     fn run(
         &self,
         model: &dyn SeatModel,
+        schedule: Option<&mut SeatSchedule>,
         seed: Seed,
         pace: SimDuration,
         begun: &mut Begun,
@@ -336,10 +358,11 @@ impl Consult<'_> {
             stride: self.stride,
             observation: &seen,
         };
-        let decided = if self.lattice {
-            model.decide(&asked).or_else(|| model.step(&asked))
-        } else {
-            model.step(&asked)
+        // On the lattice a seat with scheduled acts runs its band first (§4.2); strides are the model's alone.
+        let decided = match (&schedule, self.lattice) {
+            (Some(schedule), true) => schedule.band.decide(model, &asked, &schedule.submitted).0,
+            (None, true) => model.decide(&asked).or_else(|| model.step(&asked)),
+            (_, false) => model.step(&asked),
         };
         let Some(decided) = decided else {
             return Ok(());
@@ -347,7 +370,12 @@ impl Consult<'_> {
         let action = decided.payload().action_type().as_str().to_owned();
         let intent = ActionIntent::allocate(decided, ActionId::from_raw(begun.next_action), at);
         begun.next_action += 1;
-        match begun.dispatch(&intent, at)? {
+        let dispatched = begun.dispatch(&intent, at)?;
+        // Journaled whatever the world answered, so submitted as the journal will say on resume (D-SA-1).
+        if let Some(schedule) = schedule {
+            schedule.record(intent.payload(), at);
+        }
+        match dispatched {
             Some(dispatched) => tally.answered(self.seat, self.bucket, &action, &dispatched),
             None => tally.faults += 1,
         }

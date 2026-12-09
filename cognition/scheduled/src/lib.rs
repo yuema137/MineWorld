@@ -8,6 +8,8 @@
 //! ```text
 //! publish_notice.rs   the publish-notice act adapter: its fields and bounds, its request, its offer,
 //!                     how "done" reads from the seat's own notice-board, how a dispatched request is it
+//! band.rs             Scheduled: the band a host runs before a seat's model at a lattice consult, and
+//!                     Submitted, the acts already submitted that a host rebuilds from the journal
 //! ```
 //!
 //! The adapters build requests from their packs' published types, as `price-reporter` does; nothing is
@@ -18,8 +20,10 @@
 #![warn(missing_docs)]
 #![deny(clippy::float_arithmetic)]
 
+mod band;
 mod publish_notice;
 
+pub use band::{Scheduled, Submitted};
 pub use publish_notice::{PublishNoticeAct, ScheduledNotice, VALID_FOR_MAX};
 
 /// This crate's package identity, from its `Cargo.toml` (`docs/DECISIONS.md` `ARC-53`).

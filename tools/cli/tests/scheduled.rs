@@ -1,0 +1,342 @@
+//! Scheduled acts through the real binary (`pr-scheduled-acts.md` §5 "Tests across the stage"; ruling
+//! D-SA-1).
+//!
+//! A scratch copy of `worlds/social-cafe` enables `notices` and declares one topic, `rail`, which hana
+//! publishes and bob and carol follow. The world begins at day 0 07:00; hana is seat 7, so her lattice is
+//! `25 207 + m·900`.
+//!
+//! ```text
+//! one_post_at_the_first_lattice_consult   test 1   exactly one notice-published, caused by hana's request at
+//!                                                  the first lattice consult at or after P; bob and carol
+//!                                                  perceive it, dev does not
+//! a_resumed_run_posts_once                test 2   a run stopped right after the posting consult and resumed
+//!                                                  inside the window: still one post, and the save equals an
+//!                                                  uninterrupted run's byte for byte
+//! a_refused_act_is_final_across_a_resume  test 4,  an undeclared topic: one journaled unknown-topic, never
+//!                                         D-SA-1   retried — in the run, and after a resume inside the window
+//! a_pace_longer_than_a_window_is_refused  §4.1     run refuses, by name, a --pace no lattice consult could
+//!                                                  fit in the shortest window
+//! decisions_prints_each_act_s_instant     §4.1     mineworld decisions prints day D HH:MM and warns of an act
+//!                                                  before the world begins
+//! ```
+//!
+//! Test 5 (an empty schedule changes nothing) is the template test, `decision_models.rs`, unchanged.
+
+mod headless;
+
+use std::path::{Path, PathBuf};
+
+use headless::{Scratch, Tables, fresh, mineworld, stderr, stdout};
+
+/// The world's one topic: hana publishes `rail`, valid 1 hour to 7 days, at most four a day.
+const CONFIGURATION: &str = "\
+topics:
+  rail:
+    body: text
+    publishers: [hana]
+    valid_for: { min: \"1h\", max: \"7d\" }
+    per_day: 4
+";
+
+const FOLLOWS: &str = "notices: { subscribe: [rail] }\n";
+
+const TEXT: &str = "The 08:10 to the coast is cancelled.";
+
+/// Hana's lattice: genesis (day 0 07:00) + seat 7 + m·900.
+const HANA_FIRST: i64 = 25_207;
+
+fn copy_dir(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).expect("writable");
+    for entry in std::fs::read_dir(from).expect("readable") {
+        let entry = entry.expect("an entry");
+        let target = to.join(entry.file_name());
+        if entry.file_type().expect("a type").is_dir() {
+            copy_dir(&entry.path(), &target);
+        } else {
+            std::fs::copy(entry.path(), target).expect("copied");
+        }
+    }
+}
+
+fn replaced_once(text: &str, old: &str, new: &str) -> String {
+    assert_eq!(text.matches(old).count(), 1, "exactly one {old:?}");
+    text.replacen(old, new, 1)
+}
+
+/// The scratch town and its decision list.
+struct Town {
+    scratch: Scratch,
+}
+
+impl Town {
+    /// The copy with `notices` enabled, configured, bob and carol following `rail`, and `decisions`.
+    fn new(name: &str, decisions: &str) -> Self {
+        let scratch = fresh(name);
+        let world = scratch.join("social-cafe");
+        copy_dir(Path::new(headless::PACK), &world);
+        let manifest = world.join("world.yaml");
+        let original = std::fs::read_to_string(&manifest).expect("reads");
+        let enabled = replaced_once(
+            &original,
+            "  - appearance\n",
+            "  - appearance\n  - notices\n",
+        );
+        let configured = if enabled.contains("\nconfigure:\n") {
+            replaced_once(&enabled, "\nconfigure:\n", "\nconfigure:\n  - notices\n")
+        } else {
+            format!("{enabled}\nconfigure:\n  - notices\n")
+        };
+        std::fs::write(&manifest, configured).expect("writes");
+        std::fs::create_dir_all(world.join("configure")).expect("writable");
+        std::fs::write(world.join("configure/notices.yaml"), CONFIGURATION).expect("writes");
+        for person in ["bob", "carol"] {
+            let file = world.join(format!("people/{person}.yaml"));
+            let original = std::fs::read_to_string(&file).expect("reads");
+            std::fs::write(&file, format!("{original}{FOLLOWS}")).expect("writes");
+        }
+        std::fs::write(scratch.join("decisions.yaml"), decisions).expect("writes");
+        Self { scratch }
+    }
+
+    fn world(&self) -> String {
+        self.path("social-cafe")
+    }
+
+    fn decisions(&self) -> String {
+        self.path("decisions.yaml")
+    }
+
+    fn save(&self, name: &str) -> String {
+        self.path(name)
+    }
+
+    fn path(&self, name: &str) -> String {
+        let path: PathBuf = self.scratch.join(name);
+        path.to_str().expect("a UTF-8 path").to_owned()
+    }
+
+    /// `run` to `days`, kept in `save`; its stdout.
+    fn run(&self, days: u64, save: &str) -> String {
+        let days = days.to_string();
+        let world = self.world();
+        let decisions = self.decisions();
+        let output = mineworld(&[
+            "run",
+            &world,
+            "--headless",
+            "--seed",
+            "7",
+            "--days",
+            &days,
+            "--save",
+            save,
+            "--decisions",
+            &decisions,
+        ]);
+        assert!(
+            output.status.success(),
+            "run failed: {}\n{}",
+            stderr(&output),
+            stdout(&output)
+        );
+        stdout(&output)
+    }
+
+    /// The `notice-published` facts `mineworld perceived` lists for `person`, as their lines.
+    fn perceived_notices(&self, save: &str, person: &str) -> Vec<String> {
+        let world = self.world();
+        let output = mineworld(&["perceived", &world, "--save", save, "--person", person]);
+        assert!(
+            output.status.success(),
+            "perceived {person}: {}",
+            stderr(&output)
+        );
+        stdout(&output)
+            .lines()
+            .filter(|line| line.split_whitespace().nth(2) == Some("notice-published"))
+            .map(str::to_owned)
+            .collect()
+    }
+}
+
+/// hana's one act on `topic` at `day` `at`, with a 60-minute window.
+fn hana_posts(topic: &str, day: u32, at: &str) -> String {
+    format!(
+        "scheduled:\n  - seat: hana\n    acts:\n      - {{ day: {day}, at: \"{at}\", act: publish-notice, \
+         topic: {topic}, text: \"{TEXT}\", valid_for_minutes: 240 }}\n"
+    )
+}
+
+/// The summary's count for `label` (`requests   publish-notice accepted 1`), or 0.
+fn summary(printed: &str, label: &str) -> u64 {
+    printed
+        .lines()
+        .find_map(|line| line.strip_prefix(label))
+        .map_or(0, |rest| rest.trim().parse().expect("a count"))
+}
+
+/// Test 1: P = day 0 09:00 = 32 400; hana's first lattice consult at or after it is 25 207 + 8·900 = 32 407.
+#[test]
+fn one_post_at_the_first_lattice_consult() {
+    let town = Town::new("scheduled-one-post", &hana_posts("rail", 0, "09:00"));
+    let save = town.save("save");
+    let printed = town.run(1, &save);
+    assert_eq!(
+        summary(&printed, "requests   publish-notice accepted"),
+        1,
+        "{printed}"
+    );
+    assert_eq!(
+        summary(&printed, "facts      notice-published"),
+        1,
+        "{printed}"
+    );
+    let posted = HANA_FIRST + 8 * 900;
+    for person in ["hana", "bob", "carol"] {
+        let lines = town.perceived_notices(&save, person);
+        assert_eq!(lines.len(), 1, "{person}: {lines:?}");
+        // `<fact> <instant> notice-published place=- caused_by=action:<id>`: posted at hana's consult, by a
+        // request (the text is the board's, checked by the run's own judgement and the band vectors).
+        let fields: Vec<&str> = lines[0].split_whitespace().collect();
+        assert_eq!(
+            fields.get(1),
+            Some(&posted.to_string().as_str()),
+            "{person} perceives the notice posted at {posted}: {}",
+            lines[0]
+        );
+        assert!(
+            fields
+                .iter()
+                .any(|field| field.starts_with("caused_by=action:")),
+            "{}",
+            lines[0]
+        );
+    }
+    assert!(
+        town.perceived_notices(&save, "dev").is_empty(),
+        "dev follows nothing"
+    );
+}
+
+/// Test 2: P = day 1 06:45 = 110 700, its window to 114 300. `--days 1` ends at day 1 07:00 (111 600), right
+/// after the posting consult at 110 707; the resumed `--days 2` consults hana at 111 607, 112 507 and 113 407
+/// inside the window, sees her own notice on her board, and does not post again.
+#[test]
+fn a_resumed_run_posts_once() {
+    let town = Town::new("scheduled-resume", &hana_posts("rail", 1, "06:45"));
+    let whole = town.save("whole");
+    let split = town.save("split");
+    let printed = town.run(2, &whole);
+    assert_eq!(
+        summary(&printed, "facts      notice-published"),
+        1,
+        "{printed}"
+    );
+    let first = town.run(1, &split);
+    assert_eq!(summary(&first, "facts      notice-published"), 1, "{first}");
+    let resumed = town.run(2, &split);
+    assert!(resumed.contains("resumed"), "{resumed}");
+    assert_eq!(
+        summary(&resumed, "requests   publish-notice accepted"),
+        0,
+        "the resumed run posts nothing: {resumed}"
+    );
+    Tables::read(Path::new(&split))
+        .assert_same_history(&Tables::read(Path::new(&whole)), "a resumed scheduled run");
+}
+
+/// Test 4 and D-SA-1: an undeclared topic is the world's to refuse — one journaled `unknown-topic` — and the
+/// refusal is final: never retried inside the window, by the run that made it or by a run resumed inside it.
+#[test]
+fn a_refused_act_is_final_across_a_resume() {
+    let town = Town::new("scheduled-refused", &hana_posts("nowhere", 1, "06:45"));
+    let whole = town.save("whole");
+    let split = town.save("split");
+    let refused =
+        "requests   publish-notice rejected System { code: RejectionCode(\"unknown-topic\")";
+    let printed = town.run(2, &whole);
+    let rejected: Vec<&str> = printed
+        .lines()
+        .filter(|line| line.starts_with(refused))
+        .collect();
+    assert_eq!(rejected.len(), 1, "{printed}");
+    assert!(rejected[0].ends_with(" 1"), "one refusal: {}", rejected[0]);
+    let first = town.run(1, &split);
+    assert!(
+        first.lines().any(|line| line.starts_with(refused)),
+        "{first}"
+    );
+    let resumed = town.run(2, &split);
+    assert!(
+        !resumed.contains("publish-notice"),
+        "the resumed run never retries the refused act: {resumed}"
+    );
+    Tables::read(Path::new(&split))
+        .assert_same_history(&Tables::read(Path::new(&whole)), "a resumed refused act");
+}
+
+#[test]
+fn a_pace_longer_than_a_window_is_refused() {
+    let decisions = "scheduled:\n  - seat: hana\n    acts:\n      - { day: 0, at: \"09:00\", act: publish-notice, \
+                     topic: rail, text: hi, valid_for_minutes: 240, window_minutes: 30 }\n";
+    let town = Town::new("scheduled-pace", decisions);
+    let world = town.world();
+    let file = town.decisions();
+    let refused = |pace: &str| {
+        mineworld(&[
+            "run",
+            &world,
+            "--headless",
+            "--seed",
+            "7",
+            "--days",
+            "1",
+            "--pace",
+            pace,
+            "--decisions",
+            &file,
+        ])
+    };
+    let output = refused("3600");
+    assert!(!output.status.success());
+    assert!(
+        stderr(&output).contains(
+            "--pace 3600: longer than the 30-minute window of hana's scheduled act at day 0 09:00"
+        ),
+        "{}",
+        stderr(&output)
+    );
+    let output = refused("1800");
+    assert!(
+        output.status.success(),
+        "a pace equal to the window: {}",
+        stderr(&output)
+    );
+}
+
+#[test]
+fn decisions_prints_each_act_s_instant() {
+    let decisions = "scheduled:\n  - seat: hana\n    acts:\n      - { day: 0, at: \"06:00\", act: publish-notice, \
+                     topic: rail, text: early, valid_for_minutes: 240 }\n      - { day: 0, at: \"09:00\", \
+                     act: publish-notice, topic: rail, text: on time, valid_for_minutes: 240 }\n";
+    let town = Town::new("scheduled-decisions", decisions);
+    let output = mineworld(&["decisions", &town.world(), "--decisions", &town.decisions()]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let printed = stdout(&output);
+    let acts: Vec<&str> = printed
+        .lines()
+        .filter(|line| line.contains("scheduled day"))
+        .collect();
+    assert_eq!(acts.len(), 2, "{printed}");
+    assert!(
+        acts[0].contains("scheduled day 0 06:00 +60 min: publish-notice on rail")
+            && acts[0].ends_with("(before the world begins)"),
+        "{}",
+        acts[0]
+    );
+    assert!(
+        acts[1].contains("scheduled day 0 09:00") && !acts[1].contains("before the world begins"),
+        "{}",
+        acts[1]
+    );
+}

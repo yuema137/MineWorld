@@ -1038,6 +1038,7 @@ dependencies = [
  "mineworld-relationships",
  "mineworld-rule-controller",
  "mineworld-schedule",
+ "mineworld-scheduled",
  "mineworld-server",
  "mineworld-sleep",
  "mineworld-test-support",
