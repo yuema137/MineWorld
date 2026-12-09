@@ -122,6 +122,14 @@
             "pattern": "^(\\*|[a-z0-9]([a-z0-9_-]*[a-z0-9])?)$",
             "type": "string"
           },
+          "produce_permille": {
+            "default": 1000,
+            "description": "Per mille of each `produces` count a shift yields, after its proration by time present, rounded down: 1 000 is the job's own output, 500 half, 0 none (`ARC-386`; T5's supply cut).",
+            "format": "uint32",
+            "maximum": 2000,
+            "minimum": 0,
+            "type": "integer"
+          },
           "target": {
             "description": "* for anyone, or an entity class: one defined in configure/classes.yaml, or an implicit class (person, place, item, organization).",
             "pattern": "^(\\*|[a-z0-9]([a-z0-9_-]*[a-z0-9])?)$",
@@ -250,6 +258,14 @@
                   "description": "* for anyone, or an entity class: one defined in configure/classes.yaml, or an implicit class (person, place, item, organization).",
                   "pattern": "^(\\*|[a-z0-9]([a-z0-9_-]*[a-z0-9])?)$",
                   "type": "string"
+                },
+                "produce_permille": {
+                  "default": 1000,
+                  "description": "Per mille of each `produces` count a shift yields, after its proration by time present, rounded down: 1 000 is the job's own output, 500 half, 0 none (`ARC-386`; T5's supply cut).",
+                  "format": "uint32",
+                  "maximum": 2000,
+                  "minimum": 0,
+                  "type": "integer"
                 },
                 "target": {
                   "description": "* for anyone, or an entity class: one defined in configure/classes.yaml, or an implicit class (person, place, item, organization).",

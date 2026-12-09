@@ -538,7 +538,8 @@ Axelrod's iterated prisoner's dilemma (row 4, as a 2-person special case).
 - 30 days.
 
 **Manipulated.**
-- Production (3 levels).
+- Production (3 levels). Since G20-A2 (`ARC-386`) this is employment's `produce_permille` per workplace,
+  also under `while:`, so supply can be cut mid-run by a Provision (scheduled by G20-B, `ARC-385`).
 - Wage dispersion (equal vs unequal).
 - Shop pricing rule: `fixed` vs `scarcity` (existing pricing modes).
 

@@ -385,3 +385,111 @@ fn a_provision_out_of_force_at_genesis_is_not_applied_at_genesis() {
     let town = town(FINES, ENACTED_EARLY, true).expect("begins");
     assert!(of::<ProvisionApplied>(&town.genesis).is_empty());
 }
+
+// ---- `produce_permille` (`ARC-386`; `pr-g20-a2-produce-permille.md` §3) -------------------------------------
+
+/// Each `items-produced` line of a day, as (item, count), in fact order.
+fn produced(town: &Town, facts: &[EventEnvelope]) -> Vec<(&'static str, u32)> {
+    of::<mineworld_inventory::ItemsProduced>(facts)
+        .into_iter()
+        .map(|(event, _)| {
+            let name = if event.item() == town.item("coffee") {
+                "coffee"
+            } else {
+                "croissant"
+            };
+            (name, event.count())
+        })
+        .collect()
+}
+
+/// §3.2: a static `produce_permille` scales each prorated count, rounded down; a kind scaled to nothing states
+/// nothing. Unscaled, the support day yields Alice 4 + 2, Bob 2 + 1, Carol 1 + 0.
+#[test]
+fn produce_permille_scales_each_prorated_count_rounded_down() {
+    let day = |section: &str| {
+        let mut town = town(section, IN_FORCE, false).expect("begins");
+        let facts = the_day(&mut town);
+        produced(&town, &facts)
+    };
+    assert_eq!(
+        day(r#"{ "parameters": [ { "per_late_minute": 10 } ] }"#),
+        [
+            ("coffee", 4),
+            ("croissant", 2),
+            ("coffee", 2),
+            ("croissant", 1),
+            ("coffee", 1)
+        ]
+    );
+    assert_eq!(
+        day(r#"{ "parameters": [ { "produce_permille": 500 } ] }"#),
+        [("coffee", 2), ("croissant", 1), ("coffee", 1)],
+        "half, rounded down: Bob's croissant and Carol's coffee scale to nothing"
+    );
+    assert!(
+        day(r#"{ "parameters": [ { "produce_permille": 0 } ] }"#).is_empty(),
+        "0: none"
+    );
+}
+
+/// §3.3: under `while:`, output halves from the first shift ending after the enactment and is unchanged
+/// before: the day-0 shift (ending 12:00) is whole; the day-1 shifts, after an enactment at 13:15, are halved.
+#[test]
+fn produce_permille_under_while_halves_output_from_the_enactment_on() {
+    let governance = "provisions:
+  lateness-fines: { quorum: 1, pass_permille: 501, voting_minutes: 15 }
+ballots:
+  - { provision: lateness-fines, change: enact, day: 0, at: \"13:00\" }
+";
+    let section = r#"{ "parameters": [ { "while": "lateness-fines", "produce_permille": 500 } ] }"#;
+    let mut town = town(section, governance, false).expect("begins");
+    let first = the_day(&mut town);
+    assert_eq!(
+        produced(&town, &first),
+        [
+            ("coffee", 4),
+            ("croissant", 2),
+            ("coffee", 2),
+            ("croissant", 1),
+            ("coffee", 1)
+        ],
+        "before the enactment: unchanged"
+    );
+    let mut facts = vote(&mut town, 1, 13 * HOUR + 60, 9);
+    facts.extend(town.advance(DAY + 13 * HOUR));
+    assert_eq!(
+        produced(&town, &facts),
+        [
+            ("coffee", 2),
+            ("croissant", 1),
+            ("coffee", 2),
+            ("croissant", 1)
+        ],
+        "day 1, after the enactment: Alice's and Carol's whole shifts each yield half (Bob and Dave absent)"
+    );
+}
+
+/// §3.4: 2 001 and a negative value are refused at decode, with line and column.
+#[test]
+fn produce_permille_out_of_bounds_is_refused_at_load() {
+    for (json, expected) in [
+        (
+            r#"{ "parameters": [ { "produce_permille": 2001 } ] }"#,
+            "'produce_permille' is 0 … 2000, not 2001",
+        ),
+        (
+            r#"{ "parameters": [ { "produce_permille": -1 } ] }"#,
+            "line 1",
+        ),
+    ] {
+        let refused =
+            Section::<EmploymentSystem>::deserialize(&mut serde_json::Deserializer::from_str(json))
+                .expect_err(json)
+                .to_string();
+        assert!(
+            refused.contains(expected) && refused.contains("line 1"),
+            "{refused}"
+        );
+    }
+}

@@ -210,6 +210,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-383](ARC-383.md) | Headless lockstep hosting of out-of-process controllers: `run --cognition` waits for its model seats |
 | [ARC-384](ARC-384.md) | `while:` on a region's rule entries; `conversation` answers Provisions |
 | [ARC-385](ARC-385.md) | Scheduled, ballot-free enact and repeal of Provisions; `provision-enacted` schema 2 |
+| [ARC-386](ARC-386.md) | `employment`'s `produce_permille`; `parameters!`'s opt-in `omitted at default` group |
 
 ## DEP — Dependencies, and building our own instead
 
