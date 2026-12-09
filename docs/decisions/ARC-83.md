@@ -291,11 +291,11 @@ The earlier ones:
 - an overdue key changing nightly;
 - the dedupe reading the first comment.
 
-## ARC-83 note: memory-scale-12-windows gets 240 minutes (2026-12-08)
+## ARC-83 note: memory-scale-12 gets 240 minutes on Windows and 180 on Linux (2026-12-08)
 
-**Date** 2026-12-08 · **Status** accepted. Coordinator ruling of 2026-12-08 · **Design** `.github/workflows/nightly.yml` (`memory-scale-12-windows`)
+**Date** 2026-12-08 · **Status** accepted. Coordinator rulings of 2026-12-08 · **Design** `.github/workflows/nightly.yml` (`memory-scale-12-windows`, `memory-scale-12-linux`)
 
-The 12-person gate on Windows has outgrown the 120 minutes of the note of 2026-11-30. Job times, start to end:
+The 12-person gate on Windows has outgrown the 120 minutes of the note of 2026-11-30, and Linux is close to it. Job times, start to end:
 
 | Night | Run | Windows | Linux | macOS |
 | --- | --- | --- | --- | --- |
@@ -306,4 +306,5 @@ The 12-person gate on Windows has outgrown the 120 minutes of the note of 2026-1
 | 12-08 | 48170943626 | 72.5 | 100.7 | 75.3 |
 
 - **Windows now has 240** (about 2.2x the slowest finished night). A cancelled night proves nothing about the gate; a longer cap costs only when the job actually runs long.
-- **Linux and macOS keep 120.** Linux reached 102.7 min on 12-07 (1.17x margin), so it is the next to watch; raising it is a separate decision.
+- **Linux now has 180.** It took 102.7 min on 12-07 (47948251700) and 100.7 on 12-08 (48170943626), only a 1.17x margin under 120. 180 is about 1.75x the slowest.
+- **macOS keeps 120.** Its worst was 87.7 min on 12-02 (46837570854), about 1.37x margin.
