@@ -1,0 +1,711 @@
+# PR design — `home`: each Person's home Place
+
+**Lifecycle: DRAFT r1, 2026-12-09. NOT FROZEN.** Nothing in this document authorizes implementation. It becomes
+implementable only after the operator approves a freeze. §16 lists the operator questions. The execution contract
+in §17 is a draft until then.
+
+**Request.** The operator ruled on 2026-12-09, on the MSG-a start-up stop S1
+(`pr-messages-pack.md` §16, local commit d37b1bafb, ruling r6 in 45b88bb89): **"先做一个小的“住所”模块"** ("first
+build a small 'residence' module"). That means a separate prerequisite PR: `Home { place }` on a Person, set at
+genesis from a section in the person's file. `messages` reads it as an optional dependency. `sleep` and `motivated`
+may adopt it later; that adoption is out of scope here. The operator values realism (memory `realism-first`) and
+generic, complete concepts with an MVP subset (memory `generic-complete-concepts`). Households and shared homes are
+named explicitly.
+
+**Effort.** `research-use` (`overall.md`). This PR is a prerequisite of the frozen messages design
+(`pr-messages-pack.md`, branch `docs/messages-design`, PR #798), whose MSG-a is **waiting** for this pack to merge.
+
+**Design branch:** `docs/home-pack-design`, worktree `/Users/yuema137/mineworld-worktrees/design-home-pack`, from
+`origin/main` e40c664a1.
+
+---
+
+## What exists today (audited on `origin/main` e40c664a1)
+
+- **No per-Person home exists anywhere.** A search of `systems/`, `contracts/`, `kernel/`, `worldpack/`,
+  `authoring/` and `cognition/` for `home`, `residence`, `household`, `lives` and `dwelling` finds no component,
+  relation, section or attribute that names a Person's home. The MSG-a audit found the same (S1).
+- **`sleep`** decides where a person may sleep from a Place tag, not from the person
+  (`systems/sleep/src/place.rs`). `SLEEPING_TAG = "residential"`. With no matching rule in the world's Interaction
+  List, any `residential` Place is a place to sleep, for anybody.
+- **`motivated`** gives a Place the role `Home` when its tags appear in the configured `roles.home` list
+  (`cognition/motivated/src/considerations.rs` `role_of`). `at_home` means "standing in a Place with a home role",
+  not "standing in my home". It reads tags from the observation (`context.here_tags`).
+- **Schedules** carry a free-text segment label: `{ from: "18:00", place: apartments, label: home }`
+  (`worlds/*/people/*.yaml`; `MODULE_SPEC.md` §4.1). The label is the world's word, and no pack interprets it.
+- **`CORE_CONCEPTS.md`** names `PersonMovedHome` only as an example Event (§11). §8 says "a household is an
+  Organization". §6.2 item 3 says "Hierarchy is a Relation, not a field": that a room is inside a building is a
+  Relation between two Places.
+- **The section seam** (`authoring/src/section.rs`, `ARC-31`, `ARC-36`) works like this:
+  - A pack implements `AuthoredSection` with `SECTION`, `CARRIED_BY`, `type Authored`, `references` and `seed`.
+  - `references` lists the keys a section names, each with the entity type it must be. The loader then refuses an
+    undeclared key, or a key of the wrong type, before any world exists (`PackError::SectionNamesUnknownEntity`).
+  - The loader also refuses:
+    - a section in a kind of file that may not carry it (`SectionNotCarriedHere`);
+    - a section whose owner the world does not enable (`ContentNeedsASystem`, `worldpack/src/read.rs` l. 928,
+      `ARC-121` item 1);
+    - in a build without the pack, any unknown top-level key, as an unknown field
+      (`worldpack/src/content.rs`).
+  - `seed` returns genesis facts in the owner's own vocabulary. The loader refuses any other pack's fact
+    (`SectionStatedAnotherPacksFact`).
+- **Closest precedents for shape:**
+  - `systems/naming`: a person-file section becomes one genesis fact, reduced by its owner into one component. The
+    pack has no system dependency. It implements `PerceptionProvider` through the `mineworld-presence` crate.
+  - `systems/employment`: `job:` names a Place key through `references`. Its `hired` fact is
+    `Entities{employee}`. `discloses` answers only when `observer == subject`. Employment also writes an
+    `employed-by` relation beside its `Job` component.
+- **Genesis-fact visibility precedents.** Some section-seeded facts are `SystemInternal`: naming's `place-named`,
+  economy's `reference-declared` (`systems/economy/src/section.rs` l. 200) and attributes' `attributes-handed`.
+  Others are `Entities{subject}`: `hired`, `funded`, `traits-stated`. A `SystemInternal` fact appears in no
+  person's perceived stream (`mineworld perceived`, presence's audience rule, `ARC-43`).
+- **Relation visibility.** Presence discloses only its own `present-in` edges (`systems/presence/src/observe.rs`
+  `edges`). Other packs' relations reach no observation.
+- **`Causation::WorldGenesis`** (`contracts/src/event.rs` l. 286) marks a loaded World Pack's initial facts. An
+  owner can therefore tell a genesis fact from a later one.
+- **Persons created after genesis exist.** The `attributes` newcomer path (`NewcomerAdmitted`,
+  `authoring/attributes/src/newcomer.rs`; `tests/acceptance/tests/newcomers/`) admits them. They have no person
+  file, and therefore no section.
+- **Person retirement (death) is not on main.** H-1 (`pr-h1-malnutrition.md`, Q-HA-18) rules that no world
+  installs `mortality` until every owner in it handles retirement. Once this pack exists, `home` is such an owner.
+- **Default worlds** (`worlds/`):
+
+  | World | Systems of note | Places tagged `residential` | People's routine `label: home` |
+  | --- | --- | --- | --- |
+  | `social-cafe` | presence … appearance, calendar, posture; **no sleep** | `apartments` ("The Flats") | 10 people → `apartments`; `visitor` (the player seat) and `wanderer` have none |
+  | `market-town` | Social Café's list + market packs + generic packs incl. `sleep`, `needs` | `apartments` | the same 10 → `apartments`; `visitor`, `wanderer` none |
+  | `lakeside` | … fishing, appearance, posture; **no sleep** | `cottages`, `boathouse` | alba, bruno, celia, elin, greta, ines → `cottages`; dario, finn, hugo, nils → `boathouse` |
+  | `bodies-yard` | presence, movement, conversation, bodies, naming | none | none (12 people, no routines) |
+
+  Market Town is Social Café copied byte for byte, plus configuration. AC-1 check 3 enforces that
+  (`tests/acceptance/tests/ac1_composability.rs`):
+  - Market Town may add only market-pack sections and allow-listed generic packs (`GENERIC_PACKS`, currently
+    calendar, weather, happenings, sleep, needs, posture). Each pack joined that list through an `ARC-35` note.
+  - In Market Town, a generic pack must follow the six market packs.
+  - In Social Café, a generic pack may stand anywhere.
+- **Long-run baselines.** `scripts/baselines.txt` holds per-world digests read by the nightly (`ARC-83`). A PR that
+  changes a world's history re-records that world's section, with a reason line. Adding genesis facts changes the
+  history: every later event id shifts. The PDN #588 reason line is the precedent.
+- **Generic observation readers.** The LM controller's `situation.py` reads only the components it names, so an
+  unknown component type is ignored. The MCP agent's `inspect` (`clients/agent/src/mineworld_agent/view.py`
+  `components_of`) lists every disclosed component within a byte budget.
+
+## 1. Reuse first: the models compared
+
+| Model | What it gives | Verdict |
+| --- | --- | --- |
+| **Census "usual residence" and "household"**: UN *Principles and Recommendations for Population and Housing Censuses*; US Census Bureau ("a household includes all the persons who occupy a housing unit as their usual place of residence") | One usual residence per person. A household is the people who share a housing unit. Housing unit and building are distinct. | **Borrow the concepts.** In r1 a person has at most one home. Housemates are the people whose homes are the same Place. Household and housing unit are named in the complete concept (§2) and deferred. |
+| **schema.org `Person.homeLocation`** | A person's residence, as a Place. | **Borrow the name and shape**: one Place per person. |
+| **Kernel Relation** (`CORE_CONCEPTS.md` §9): an edge `Person → Place` | First-class typed edge. Private by default (presence discloses only `present-in`). | **Not in r1** (Q8). One representation is enough. The component is what the operator ruled, and what readers need (`home_of`). A `resides-in` edge becomes worth having when households (Organizations with member relations) arrive (A-2). Employment keeps both a component and an edge, but its edge links to an Organization. |
+| **Household as an Organization** (`CORE_CONCEPTS.md` §8) | Members, owned places, accounts, rules. | **The complete concept, deferred** (A-2). r1 has no household entity. Housemates are derived from shared homes. |
+| **Derive from the schedule label `home` or the `residential` tag** | Nothing new to author. | **Rejected**, as MSG-a S1 (c) found. The label is free text that no pack owns. The tag is not personal: it makes a Place sleepable for anybody. |
+| A **`messages`-owned mailing address** (MSG-a S1 option (b)) | Scoped to post. | **Rejected by the operator's ruling** (S1 (a)). |
+
+The reuse question, both halves:
+- **Are we reinventing a wheel?** No library models in-world residence. The seam (section, fact, component,
+  disclosure) is the framework's own and is reused unchanged.
+- **Are we forcing a wheel where it does not fit?** No. The kernel Relation is declined only for r1, for the stated
+  reason, and is planned for A-2.
+
+## 2. The complete concept, and the r1 subset
+
+The complete concept is defined up front. r1 implements only the rows marked r1.
+
+| Concept | Meaning | r1 |
+| --- | --- | --- |
+| **Home** | A Person's usual residence: one Place. | **r1**: `Home { place }`. |
+| **Housemates** | The Persons whose homes are the same Place. | **r1, derived** (`residents_of`). Nothing is stored. |
+| **Without a home** | A Person with no `Home`: a visitor, a passer-by, a newcomer, someone homeless. | **r1**: the absence of the component. It is a legitimate state, not an error. |
+| **Housing unit** | A dwelling inside a building, such as Flat 2B in The Flats. Modelled as its own Place, inside the building by a hierarchy Relation (`CORE_CONCEPTS.md` §6.2 item 3). It is never a text field on `Home`. | Deferred (A-3, content and the hierarchy Relation). In r1, a home is whatever Place the author names; in the default worlds that is the building (§12). |
+| **Household** | An Organization whose members share a home (`CORE_CONCEPTS.md` §8). It can carry accounts, rules and rent. | Deferred (A-2). |
+| **Tenure** | Owner, tenant or lodger, and the rent `economy` would move. | Deferred (A-2, with `economy`). |
+| **Secondary residence** | A second home: a holiday cottage, or a workweek room. | Deferred (A-4). r1 is one home per person. |
+| **Moving house** | A home changes at runtime, with a biographical fact. | **Not in r1** (§6); A-1. |
+| **Retirement** | What happens to a home when its Person retires (dies). | Deferred to the retirement owner contract (A-6). |
+
+The section is a map (`home: { place: … }`), not a bare key (Q6). A-2 and A-4 can then add fields such as
+`household:` and `tenure:` without changing r1's form.
+
+## 3. Ownership and data shape
+
+- **The pack.** System Pack id `home` (Q1), crate `mineworld-home`, directory `systems/home/`. Its system type is
+  `HomeSystem`, with `SystemIdentity::ID = "home"` and `SystemVersion` 1.
+- **Owns:**
+  - the component `Home` (`component_type = "home"`, `schema_version = 1`), on a Person;
+  - the genesis fact `housed`;
+  - the person-file section `home:`.
+- **`Home`** is `{ place: PlaceId }`, serialized as `{ "place": <PlaceId> }`. It has one accessor,
+  `place() -> PlaceId`. One home per Person in r1. Any number of Persons may name the same Place; those Persons are
+  housemates.
+- **Writes nothing else.** It writes no other pack's component, no Place component, no relation, no process and no
+  action.
+- **Dependencies.**
+  - Declared system dependencies: **none**. A world may enable `home` with nothing else.
+  - Cargo dependencies, by the `naming` precedent: `mineworld-authoring`, `mineworld-contracts`,
+    `mineworld-kernel`, `mineworld-presence` (for the `PerceptionProvider` trait only; no system dependency),
+    `mineworld-sdk`, `schemars`, `serde`, `serde_json`, `thiserror`; and `serde-saphyr` as a dev-dependency.
+  - No new external dependency, so no `DEP-` record.
+- **Reducer order.** `home` reduces only its own fact, so its position in `systems:` changes no other pack's
+  reduction. Default worlds append it at the end of the list (§12).
+
+## 4. The section and its validation
+
+```yaml
+# people/<key>.yaml
+home:
+  place: apartments        # required: a key in `places`. This person's home.
+```
+
+- **`SECTION = "home"`. `CARRIED_BY = [Person]`.**
+- `type Authored = AuthoredHome`, decoded from `RawHome` with `#[serde(deny_unknown_fields)]`. It has one field,
+  `place: EntityKey`, whose schema is `mineworld_authoring::schema::Key`.
+- The doc comment on that field is what an author reads in the generated `docs/reference/sections.md` (`ARC-90`).
+  It must say:
+  - "This person's home: a place key. Several people may name the same place; they are housemates."
+  - "Leave the section out for someone with no home here."
+- `references` returns `[Reference { key: &place, entity_type: Place }]`.
+- `requires` returns none.
+- `seed` resolves the subject as a Person and the key as a Place through `Seeding::resolve`. It returns exactly one
+  `housed { person, place }` emission (§5). It returns `Rejection::PreconditionFailed` only on paths the loader has
+  already closed: a subject that is not a Person, or a key that does not resolve.
+
+**Refusals, all before a world exists, each naming the file:**
+
+| Authored | Refused by | Error |
+| --- | --- | --- |
+| `home:` in a place, item or organization file | loader | `SectionNotCarriedHere` (lists "person") |
+| `home:` in a world whose `systems:` lacks `home` | loader | `ContentNeedsASystem` naming `home` |
+| `home:` in a build without the pack installed | loader | unknown field, listing the legal keys |
+| `place` naming an undeclared key, or a person, item or organization key | loader, via `references` | `SectionNamesUnknownEntity` (`expected: place`) |
+| `place` missing; an unknown field such as `unit:`; `home: apartments` (a string where a map is required, Q6); `place` not a legal key | the section's own decode | serde's message at the line and column |
+| a second `home:` key in one file | YAML reader | the duplicate-key refusal at its line (existing behaviour, not this pack's) |
+
+There is **no rule that a home must carry `residential`** (Q7). Where people sleep is `sleep`'s vocabulary, and
+`home` must not depend on it. In the default worlds, the consistency between home, tag and routine label is checked
+by a content test (§12, b1). The loader does not check it.
+
+## 5. The fact
+
+| Fact (owner) | Payload | Visibility | Causation | When |
+| --- | --- | --- | --- | --- |
+| `housed` (home), `SCHEMA_VERSION` 1 | `{ person: PersonId, place: PlaceId }` | **`SystemInternal`** (Q3) | `WorldGenesis` | at genesis, one per person whose file has `home:` |
+
+- **About and participants.** `.about(vec![person])`. The place is not a participant: it is not an actor in the
+  fact.
+- **Why `SystemInternal`.**
+  1. Where one lives is state one already knows, not news. The person learns it from their own observation (§7).
+  2. It keeps every Person's perceived stream byte-identical. LM memory, prompts and recorded cognition therefore
+     do not move in a world that enables `home`.
+  3. It matches the genesis precedents `place-named`, `reference-declared` and `attributes-handed`.
+  A study reads `housed` from the save's log, as it reads `letter-delivered`.
+- **Biography.** `BIOGRAPHICAL = []` in r1. Being housed at genesis is a starting condition, not an event in a
+  life. A-1's `moved-home` will be biographical.
+- **The reduction** (`react` on `housed`, the only write this pack makes) inserts `Home { place }` on the person
+  only if all of the following hold:
+  1. The fact's causation is `WorldGenesis`. Otherwise it is refused `housed-after-genesis`. This holds even though
+     a dependent pack may state `housed` (`ARC-26`): r1 has no runtime change (§6).
+  2. The person entity exists and is a Person, and the place entity exists and is a Place. Otherwise it is refused
+     `not-a-person` / `not-a-place`.
+  3. The person has no `Home` yet. Otherwise it is refused `already-housed`.
+
+  Each refusal is `KernelError::FactRefusedByOwner` with `Rejection::System { code, detail }`, by the employment
+  precedent (`systems/employment/src/system.rs` `refused`).
+
+## 6. Change at runtime: none in r1
+
+**Recommendation: a home cannot change at runtime in r1.**
+- No act changes it, and no process does. Any `housed` fact not caused by genesis is refused (§5).
+- `Home` is written once, at genesis, and never removed.
+
+This is the smallest honest model. It is also what every r1 consumer needs:
+- `messages` can rely on a home being stable while a letter is in transit. Its reserved `no-home` return then cannot
+  occur from `home`. Absence of a home is a genesis condition.
+
+**Later amendment A-1, moving house** (a design of its own, to the operator):
+- a fact `moved-home { person, from: Option<PlaceId>, to: Option<PlaceId>, because }`, biographical, visible to the
+  person;
+- who causes it: an act (`move-home`, `rent`), an Agreement with a household, or eviction by an `economy` rule;
+- what `messages` does with letters in transit (forward, or return `no-home`);
+- what `sleep` and `motivated` see change.
+
+This PR changes nothing that would make A-1 harder. The reduction already keys on the person, and A-1 adds a second
+fact type rather than reusing `housed`.
+
+## 7. Visibility and disclosure (privacy)
+
+- **`Home` is disclosed about a person only to that person** (`observer == subject`), by the employment precedent.
+  The payload is `{ "place": <PlaceId> }`, the component as stored.
+- Nobody else learns where someone lives from the observation. This includes housemates, visitors standing in the
+  home, and spectators of another seat. The fact is `SystemInternal`, so the perceived stream does not reveal it
+  either.
+- **Co-resident disclosure is not in r1** (Q2). Disclosing a person's `home` to the people who share it would be
+  realistic for a family flat. In the default worlds, though, the home is a whole building ("The Flats", 10
+  residents; §12), so it would claim that every neighbour knows every neighbour's residence. It is deferred with
+  households (A-2 / A-5), where a household is the right audience.
+- **The place's name is not added to the disclosure.** A person perceives a Place's name only where `naming`
+  discloses it: inside it, or over a doorway (`ARC-363`). A controller away from home sees its home's `PlaceId`.
+  A controller or LM memory may map that id to a name it has perceived; this pack adds no second route for a name.
+- **Other packs read `Home` server-side** through the read API (§8). That is world state read by Systems, not
+  disclosure. What they reveal in their own facts is their own design's decision; for example, `messages`'
+  `recipient-unreachable` is governed by `pr-messages-pack.md`.
+- **Wire and clients.** In a world that enables `home`, the self observation gains one record. The 2D and 3D clients
+  show nothing new in r1. The MCP agent's generic `inspect` lists the record within its existing budget, because an
+  outside agent is a player who knows where it lives (memory `agents-first-class-players`).
+
+## 8. The read API other packs use
+
+These are published from `mineworld-home` and are the only supported way to read a home. No pack decodes `housed`
+with a copy of its shape (`ARC-28` item 3).
+
+```rust
+pub use component::Home;                 // Home::place(&self) -> PlaceId
+pub use event::Housed;                   // person(), place(); for log readers
+pub use system::HomeSystem;
+
+/// The home of `person`, if the world records one.
+pub fn home_of(world: &WorldRead<'_>, person: PersonId) -> Option<PlaceId>;
+
+/// Every Person whose home is `place`, in ascending `PersonId` order; empty when nobody lives there.
+pub fn residents_of(world: &WorldRead<'_>, place: PlaceId) -> Vec<PersonId>;
+```
+
+- **`residents_of` cost.** It scans `WorldRead::components::<Home>()`, so it is O(people with a home). With the
+  research worlds' 10 to 12 people and towns of tens, that is cheaper than keeping an index in sync. An index is a
+  later optimization if a measured need appears; no premature abstraction.
+- **Absence.** A world that does not enable `home` has no `Home` rows. `home_of` is then `None` for everyone, and
+  `residents_of` is empty. A consumer handles "no home" exactly as it handles a world without the pack.
+- **The consumer's dependency** is the consumer's own design.
+  - `messages` takes the crate as a Cargo dependency and does not declare a system dependency (its §7, "optional
+    dependencies"). Its letters to someone without a home are refused or returned by its own rules.
+  - `sleep` and `motivated` adopt later (A-7); they are not touched here.
+- **No Python API in r1.** No Python consumer exists. A controller that later needs "am I at home" reads its own
+  observation's `home` record and compares it with its location. This is the shape A-7 gives `motivated`.
+
+## 9. Persistence, restart, replay
+
+- The only state is `Home`, a reduction of `housed`. It is stored in the snapshot like every component and rebuilt
+  identically by replaying the log.
+- There is nothing time-dependent: no process, no schedule entry and no draw. A restart at any instant restores
+  every `Home` from the snapshot. `mineworld replay` re-reduces the genesis facts and must equal the snapshot.
+- **Composition.** Enabling `home` adds `home` (version 1) to the genesis composition. This is the same as any pack,
+  so a world's composition digest moves when it enables `home`, and only then.
+
+## 10. Removability
+
+- **A world without `home` runs unchanged.** Every existing world on main today is such a world, and `bodies-yard`
+  stays one after HOME-b (§12). Removing the pack means removing its `systems:` line and every `home:` section.
+  Leaving a section behind is refused by name (`ContentNeedsASystem`), as for every pack (`ARC-121` item 1).
+- With the pack absent:
+  - no `housed` fact, no `home` record and no composition entry;
+  - `home_of` is `None`, and `residents_of` is empty;
+  - `messages` follows its own rule for "no home".
+- **Byte identity.** A world that does not enable `home` is byte-identical in facts, summaries, composition digests
+  and saves to the same world on the base commit. `home` touches no other pack's code. The `installed/` lines add a
+  variant to the build, which changes no world that does not name it. This is AC-H6.
+
+## 11. The two gates and the change-amplification check
+
+- **Embodied 3D, without redesigning the kernel?** Yes. Home is semantic world state (a PlaceId). A 3D client can
+  later mark the home's door or show "Home" in its UI from the self observation, with no rule in the client.
+- **Both 2D and 3D, without duplicating logic?** Yes. Both clients read the same observation record. Nothing is
+  evaluated in a client.
+- **Change amplification.** The PR adds:
+  - one new pack;
+  - the two `installed/` lines and the root `[workspace.dependencies]` line, the registration every pack adds;
+  - integration tests;
+  - documentation.
+
+  It makes no edit to `Person`, to another pack, to the kernel, to presence, to cognition or to a client. HOME-b's
+  content changes are world data, plus AC-1's allow-list entry, which is the rule's own extension point (`ARC-35`
+  notes).
+
+## 12. The default worlds (HOME-b)
+
+Audited files: each person's routine `label: home` place equals the place below, and each of those places is tagged
+`residential`.
+
+| World | `world.yaml` | Person files gaining `home: { place: … }` | No home |
+| --- | --- | --- | --- |
+| `worlds/social-cafe` | append `home` to `systems:` (a generic pack may stand anywhere here) | `people/{alice,bob,carol,dev,erin,felix,grace,hana,ivan,otto}.yaml` → `apartments` | `visitor` (the player seat, a guest who "stays" at the apartments), `wanderer` ("passing through") |
+| `worlds/market-town` | append `home` to the generic tail after the six market packs | the same ten files, byte-identical to Social Café's (AC-1 check 3) → `apartments` | `visitor`, `wanderer` |
+| `worlds/lakeside` | append `home` to `systems:` | `people/{alba,bruno,celia,elin,greta,ines}.yaml` → `cottages`; `people/{dario,finn,hugo,nils}.yaml` → `boathouse` | none |
+| `worlds/bodies-yard` | **unchanged** | none (no routines; a physics test yard) | all; it stays the baseline world without `home` |
+
+- **Placement in the file.** The `home:` line goes directly after `routine:` in each person file, with a one-line
+  comment citing this pack. Its place is the same as the routine's `home` segment, so the two can be read together.
+- **Granularity (Q8).** In Social Café and Market Town, ten people share The Flats as one Place. In r1 they are
+  housemates of one building, with one front door, which matches the Place as authored. Per-flat Places inside the
+  building are a content amendment (A-3). They need the hierarchy Relation and new geometry, which are out of scope.
+- **Other world-like fixtures are not changed**: `tools/cli/tests/worlds/commute-town`, `docs/guide/examples/*`,
+  `tools/cli/templates/new-world`, the onboarding fixtures, and the `entities/attributes-matraix` checks. A later
+  content PR may add homes to them; nothing requires it.
+
+## 13. PR plan, commits, validation and acceptance
+
+**Two PRs (Q4).**
+- **HOME-a**, the pack, tested on scratch copies of a world, changes no default world. It unblocks MSG-a as soon as
+  it merges.
+- **HOME-b** puts homes into the default worlds and re-records their baselines, a heavy job. It can run in parallel
+  with MSG-a.
+
+If the operator prefers one PR, HOME-b's commits follow HOME-a's in the same branch. The frozen invariants do not
+change.
+
+**Invariants (frozen at freeze):**
+- **I-H1.** `home` alone writes `Home`, and only by reducing `housed`.
+- **I-H2.** At most one `Home` per Person. No change after genesis: a non-genesis `housed` and a second `housed` are
+  refused by name.
+- **I-H3.** `Home` is disclosed only to its own Person. `housed` is `SystemInternal`.
+- **I-H4.** No declared system dependency. No edit to any other pack, the kernel, presence, cognition or clients.
+- **I-H5.** A world without `home` is byte-identical to the base.
+- **I-H6.** In worlds that enable `home`, the history changes only by the added genesis `housed` facts and the
+  composition entry. Every later fact's type and payload are unchanged; only event ids shift.
+
+### HOME-a — the pack (branch `mvp1/pr-home-a-pack`)
+
+#### a1 — the pack: section, fact, component, reduction, disclosure, read API, registration
+
+1. **Goal.** The whole pack, as one reviewable unit. It is small: roughly six source files of under 150 lines each,
+   on the `naming` layout.
+2. **Scope.**
+   - New `systems/home/{Cargo.toml, README.md, src/{lib.rs, codec.rs, component.rs, event.rs, section.rs,
+     system.rs}}`. The read API lives in `system.rs` beside the `discloses` impl, as `names_in` lives in naming's
+     `system.rs`.
+   - Root `Cargo.toml` `[workspace.dependencies]`: `mineworld-home = { path = "systems/home" }`.
+   - `systems/installed/Cargo.toml` (`mineworld-home = { workspace = true }`) and `systems/installed/src/lib.rs`
+     (`Home => mineworld_home::HomeSystem,`).
+   - **Non-goals:** any world file, any other pack, cognition, clients, `sleep`, `motivated`.
+3. **Implementation plan.**
+   - [ ] `component.rs`: `Home { place: PlaceId }`, `owned_component!` (`home`, schema 1, owner `HomeSystem`).
+   - [ ] `event.rs`: `Housed { person, place }`, `Event` impl (`housed`, schema 1), `emission()` →
+     `SystemInternal`, about the person.
+   - [ ] `section.rs`: `RawHome` (`deny_unknown_fields`, doc-commented `place`) → `AuthoredHome`;
+     `AuthoredSection` with `SECTION`, `CARRIED_BY = [Person]`, `references`, `seed`. Include a schemars example.
+   - [ ] `system.rs`:
+     - `HomeSystem` with `SystemIdentity`, `SystemPack` (`PACKAGE`, `BIOGRAPHICAL = []`, `owns_section!()`), and
+       `System` (declaration owning `Home`, emitting and subscribing to `Housed`; `install` declares the
+       component);
+     - `react`: the reduction with the three refusals of §5, codes `housed-after-genesis`, `not-a-person`,
+       `not-a-place`, `already-housed`;
+     - `PerceptionProvider::discloses`: self only;
+     - `home_of`, `residents_of`.
+   - [ ] `lib.rs`: module docs in the pack's table form (section / emits / owns / discloses / reads), and the
+     public re-exports of §8.
+   - [ ] Registration lines in the root `Cargo.toml` and `systems/installed/`.
+   - [ ] `systems/home/tests/home.rs`, integration over a hand-built world with real `presence`, in the style of
+     `systems/naming/tests/naming.rs`. It covers:
+     - (i) seeding through the section contract, reduction, and `home_of` / `residents_of` for three people in two
+       homes plus one without a home;
+     - (ii) disclosure: the person's own observation has `home`; another person in the same Place, and a housemate
+       in the home, get no `home` about them;
+     - (iii) a test-only dependent system that states `housed` from an action, and a second genesis `housed` for
+       the same person: both refused with the named codes;
+     - (iv) the section decoded from YAML text (`serde-saphyr`, as the loader does): `home: apartments`, a missing
+       `place`, and `unit:` are each refused with their message.
+4. **Validation plan.**
+   - Unit and integration: `cargo test -p mineworld-home`.
+   - Negative cases: items (iii) and (iv).
+   - Default parity: none here; no world changes.
+   - Static: `cargo fmt --check`, `cargo clippy -p mineworld-home -p mineworld-installed-systems --tests -D warnings`.
+5. **Acceptance.**
+   - `home_of(alice) == Some(apartments)` and `residents_of(apartments) == [alice, bob]` (ascending), and
+     `home_of(carol) == None`, from facts reduced by the real kernel.
+   - The observation has `home` for the observer only.
+   - Each refusal carries its exact code.
+6. **Failure and edge cases.**
+   - A non-genesis or duplicate `housed` stops the dispatch with the owner's refusal; it never overwrites.
+   - A malformed section stops load at its line.
+   - Nothing is a warning.
+7. **Commands and evidence.** Record the commands above with test counts and wall time, run through the slots
+   (`/Users/yuema137/mineworld-worktrees/cast-slots/with-slot.sh`).
+8. **Commit boundary.** The pack and its registration only.
+
+- [ ] Implementation · [ ] Validation · [ ] Review (logic: refusal order; that `seed` can never emit for a
+  non-Person; that disclosure keys on `observer == subject`, not on a perceived-entity filter)
+
+#### a2 — the real binary: validate, server path, restart, replay, export, removability
+
+1. **Goal.** Prove the pack on the real path:
+   world pack → loader → genesis → server → protocol client → kill → resume → replay → export.
+2. **Scope.**
+   - New `tools/cli/tests/home.rs` on the `tools/cli/tests/notices.rs` pattern (`headless`, `support::{Client,
+     SaveDir, Server, run_command}`).
+   - The fixture is a scratch copy of `worlds/social-cafe` with:
+     - `home` appended to `systems:`;
+     - `home: { place: apartments }` appended to `alice`, `bob` and `carol`;
+     - `dev` left without a home.
+   - **Non-goals:** no bundled world changes.
+3. **Implementation plan.**
+   - [ ] `genesis_refusals_by_validate`: `mineworld validate` fails, naming each of:
+     - `home:` in `places/cafe.yaml` (`SectionNotCarriedHere`);
+     - `place: alice` (`SectionNamesUnknownEntity`);
+     - `place: nowhere`;
+     - `home:` in a copy whose `systems:` lacks `home` (`ContentNeedsASystem` naming `home`).
+   - [ ] `own_home_through_the_server`: a protocol client joins `alice`. Her observation's record about herself has
+     `home` with her home's PlaceId: the id the loader resolved `apartments` to, read from the save's key table, not
+     from `home` itself. A second client on `bob`, in the same Place as Alice, sees no `home` record about Alice.
+     `dev`'s own observation has no `home`.
+   - [ ] `kill_and_resume`: the server dies of SIGKILL, and the same command starts it again. Alice's observation
+     still has the same `home`. `mineworld replay` verifies the save.
+   - [ ] `housed_is_in_nobodys_export`: `mineworld perceived --json --person P` for alice, bob, carol and dev lists
+     no `housed`. The save's log holds exactly three `housed`, all with `WorldGenesis` causation.
+   - [ ] `removable`:
+     - the copy with `home` removed from `systems:` and every `home:` line removed validates and runs one headless
+       day (seed 7);
+     - its facts are byte-identical to the unmodified bundled `social-cafe` run for one day, seed 7 (I-H5,
+       AC-H6).
+4. **Validation plan.**
+   - `cargo test -p mineworld-cli --test home` through a slot.
+   - Removability parity is checked by comparing the two runs' facts in the test, not by hand.
+5. **Acceptance.**
+   - All five tests pass on Linux, macOS and Windows CI.
+   - The audience oracle is presence's export and the observation, never a value `home` reports about itself.
+6. **Failure and edge cases.** `housed` facts are ordinary genesis facts. A kill during genesis behaves as it does for
+   every section-seeded fact; this pack adds no new case, and the implementation session confirms the existing
+   behaviour rather than assuming it. Nothing time-dependent exists to race.
+7. **Commands and evidence.** As above. Local runs and CI runs are recorded separately.
+8. **Commit boundary.** Tests only.
+
+- [ ] Implementation · [ ] Validation · [ ] Review (that no test reads an expected value from `home`'s own API;
+  that the fixture's `dev` really has no section)
+
+#### a3 — documentation and the decision record
+
+1. **Goal.** The pack is documented where authors and agents look.
+2. **Scope.**
+   - `systems/home/README.md`: human orientation, linking to this design.
+   - `systems/README.md`: one row in the pack list.
+   - `docs/MODULE_SPEC.md` §4.1: the `home:` line in the person-file example, and a paragraph with the section's
+     rules, refusals, fact, component and disclosure.
+   - `docs/decisions/ARC-<next free>.md` and `INDEX.md`: a per-Person home pack, its data shape, the r1 subset,
+     the deferred concepts A-1 … A-7, and the terminology note that the System Pack `home` and cognition's "memory
+     home" are unrelated, the latter always written in full.
+   - Regenerate `docs/reference/` with `mineworld reference --out docs/reference`, so `sections.md` and the schema
+     gain `home`. The reference test enforces this.
+3. **Implementation plan.**
+   - [ ] The files above.
+   - [ ] `cargo test -p mineworld-cli --test reference` passes. This is the reference drift check.
+4. **Validation.** The reference test, plus `doc-headings` and `decision-ids` in `fast`.
+5. **Acceptance.** The generated `sections.md` lists `home`, carried by `people/<key>.yaml`, read by `home`, with
+   the field doc of §4.
+6. **Edge cases.** The ARC id is checked free at commit time.
+7. **Evidence.** Recorded in §18.
+8. **Commit boundary.** Documentation only.
+
+- [ ] Implementation · [ ] Validation · [ ] Review (terminology against `CORE_CONCEPTS.md`; no requirement stated
+  only in a README)
+
+### HOME-b — the default worlds (branch `mvp1/pr-home-b-worlds`, after HOME-a merges)
+
+#### b1 — homes in Social Café, Market Town and Lakeside
+
+1. **Goal.** The research and reference worlds have homes (§12).
+2. **Scope.**
+   - The 30 person files and 3 `world.yaml` files of §12, with comment updates in their headers. Market Town's
+     header continues to state that its person files are Social Café's plus market sections.
+   - `tests/acceptance/tests/ac1_composability.rs`: `GENERIC_PACKS` gains `"home"`, with the doc comment's
+     history, and an `ARC-35` note recording the operator's ruling on Q5.
+   - `worldpack/tests/social_cafe.rs` `sections_do_not_move_the_facts_stated_before_them`: `home` and `home:`
+     join the stripped packs and keys.
+   - A new `worldpack/tests/homes.rs` loads each of the three real packs and asserts, for every person:
+     - `home_of` equals the place of their routine's `label: home` segment, where they have one;
+     - that place is tagged `residential`;
+     - the people without a home are exactly the §12 list.
+3. **Implementation plan.**
+   - [ ] Content edits.
+   - [ ] AC-1 allow-list and the `ARC-35` note.
+   - [ ] Test updates.
+   - [ ] New content test.
+4. **Validation.**
+   - `cargo test -p mineworld-worldpack`.
+   - `cargo test -p mineworld-acceptance --test ac1_composability`.
+   - The CI impact selection for `worlds/` changes (broad by design: `scripts/ci_impact.py` content roots).
+   - **Default parity (I-H6):** a 30-day seed-7 headless run of each of the three worlds, before and after. The
+     fact sequences, with event ids removed, are equal except for the added `housed` facts and the composition row.
+     The printed summaries differ only by one `facts housed N` line (N = 10, 10, 10).
+   - The cognition pytest selection passes with **no cassette or golden re-recorded**: the perceived stream and
+     prompts are unchanged.
+5. **Acceptance.** Every condition above holds, with commands and counts recorded.
+6. **Failure and edge cases.**
+   - A test that hardcodes a genesis length or event id in these worlds is corrected to locate facts by type, as
+     `every_person_is_named…` does. It is never loosened.
+   - Each such test is listed in the evidence.
+7. **Evidence.** In §18.
+8. **Commit boundary.** World content and the tests that read it.
+
+- [ ] Implementation · [ ] Validation · [ ] Review (AC-1 delta still exactly "Social Café + configuration"; no
+  person outside §12 gained a home)
+
+#### b2 — baselines re-recorded
+
+1. **Goal.** The nightly long run (`ARC-83`) stays green.
+2. **Scope.** `scripts/baselines.txt` sections `[world social-cafe]`, `[world market-town]`, `[world lakeside]`.
+   Each gets a reason line:
+   - "HOME-b #<n>: genesis gains N system-internal `housed` facts and `home` v1 in the composition. Every later
+     event id shifts. No later fact's type or payload moved (I-H6). Each summary gains exactly one line,
+     `facts housed N`."
+   `bodies-yard` is unchanged.
+3. **Implementation plan.**
+   - [ ] One long record (`scripts/ci_parity.py`, long profile, seed 7) on the merge with main, through a heavy-job
+     slot.
+   - [ ] `ci_parity.py baseline write`.
+   - [ ] Verify that the `bodies-yard` keys are unchanged.
+4. **Validation.** The written keys equal a second platform's record, where CI provides one (`ARC-49`). The
+   reason-line claims are checked against the b1 parity comparison.
+5. **Acceptance.** Only the three sections moved. Every reason claim is evidenced.
+6. **Edge cases.** If main moves a world's baselines first, re-record once on the new merge; never edit a number by
+   hand.
+7. **Evidence.** Commit, platform and wall time of the long record (precedent: about 1 725 s for all worlds).
+8. **Commit boundary.** `scripts/baselines.txt` only.
+
+- [ ] Implementation · [ ] Validation · [ ] Review
+
+### Acceptance (whole design)
+
+- **AC-H1.** A person file's `home: { place }` becomes that person's `Home` at genesis. It is readable through
+  `home_of` and `residents_of`, and survives kill, resume and replay (a1, a2).
+- **AC-H2.** Every refusal in §4 and §5 happens, by name (a1, a2).
+- **AC-H3.** `Home` reaches only its own person's observation. `housed` is in nobody's perceived export (a1, a2).
+- **AC-H4.** No runtime change is possible in r1 (a1 iii).
+- **AC-H5.** The default worlds of §12 carry the listed homes, consistent with routines and tags (b1).
+- **AC-H6.** A world without `home` is byte-identical to the base (a2 `removable`). The worlds with `home` change
+  only as I-H6 states (b1, b2).
+
+## 14. Test ownership (`test-ci-gate-rules.md` §26)
+
+- **Static.**
+  - The compiler owns typed ids and ownership: `owned_component!` with a foreign owner does not compile.
+  - Clippy and fmt own style.
+  - The serde derive owns field-level decoding. Unit tests assert only this pack's semantic messages, such as the
+    map-only form and `unit:` refused, not that serde rejects a type mismatch.
+- **Unit / in-crate integration (a1).** The reduction's refusals, disclosure keyed on self, and `residents_of`
+  order and filtering.
+- **Real lifecycle, the Gate-2 equivalent (a2, b1).** Loader refusals, the server path, SIGKILL resume, replay,
+  export audience, removability byte identity, and default-world parity.
+- **Real-LLM Gate.** **Not required.** No model is involved. The b1 claim that prompts are unchanged is checked
+  deterministically by the existing scripted and cassette suites.
+- **CI impact.**
+  - HOME-a: `systems/home`, `systems/installed`, and every package depending on `installed`, which includes
+    `tools/cli`, so the binary-driving areas run. There is no full-suite fallback.
+  - HOME-b: `worlds/` is a content root, so the selection is broad. Never the `milestone` label.
+
+## 15. Planted mutants (each must be caught by a named test; recorded in the PR evidence)
+
+| # | Mutant | Caught by |
+| --- | --- | --- |
+| M1 | `discloses` returns `Home` for any observer who perceives the subject | a1 (ii); a2 `own_home_through_the_server` |
+| M2 | `housed` emitted `Entities{person}` instead of `SystemInternal` | a2 `housed_is_in_nobodys_export` |
+| M3 | `react` ignores the causation, so a runtime `housed` is accepted | a1 (iii) |
+| M4 | `react` overwrites an existing `Home` instead of refusing `already-housed` | a1 (iii) |
+| M5 | `references` returns nothing, so an unknown or person key reaches `seed` and is refused generically | a2 `genesis_refusals_by_validate` (expects `SectionNamesUnknownEntity`) |
+| M6 | `CARRIED_BY` includes `Place` | a2 `genesis_refusals_by_validate` |
+| M7 | `residents_of` includes persons of another home, or is unsorted | a1 (i) |
+| M8 | `RawHome` without `deny_unknown_fields`, so `unit:` is silently ignored | a1 (iv) |
+| M9 | The reduction is moved into `seed` (a write at load, not a reduction), so replay from the log loses `Home` | a2 `kill_and_resume` (replay) |
+| M10 (HOME-b) | One Social Café person file's home differs from Market Town's copy | b1 `ac1_composability` check 3 |
+| M11 (HOME-b) | One person's home differs from their routine's `home` segment | b1 `homes.rs` |
+
+## 16. Operator questions (each with a recommendation)
+
+- **Q1. The pack's name.**
+  - (a) `home`, with component `Home` (the ruling's words; the schedule label, `motivated`'s `Role::Home` and the
+    messages design all say "home").
+  - (b) `residence`, which avoids any confusion with cognition's "memory home".
+
+  **Recommend (a)**, with the terminology note in the ARC record.
+- **Q2. Who may observe a home.**
+  - (a) Only the person themself.
+  - (b) The person and their housemates.
+
+  **Recommend (a) for r1.** In the default worlds a home is a 10-person building, so (b) would tell every neighbour
+  every neighbour's residence. (b) returns with households (A-2).
+- **Q3. The genesis fact's visibility.**
+  - (a) `SystemInternal`: perceived streams, LM memory and cassettes unchanged. The person knows their home from the
+    observation.
+  - (b) `Entities{person}`, like `hired`.
+
+  **Recommend (a).**
+- **Q4. One PR or two.**
+  - (a) HOME-a (the pack) unblocks MSG-a at once. HOME-b (default worlds and baseline re-record) follows in
+    parallel.
+  - (b) One PR.
+
+  **Recommend (a).**
+- **Q5. Which default worlds get homes.** **Recommend** Social Café, Market Town and Lakeside, with the 30 people of
+  §12. `visitor` and `wanderer` stay without a home. `bodies-yard` stays without the pack. `home` joins AC-1's
+  generic allow-list by an `ARC-35` note.
+- **Q6. The section's form.**
+  - (a) Map only: `home: { place: apartments }`. It leaves room for `household:` and `tenure:` later.
+  - (b) Also the short form `home: apartments`.
+
+  **Recommend (a).** One form, never two.
+- **Q7. Must a home carry the `residential` tag?** **Recommend no.** Homes must not depend on `sleep`'s vocabulary,
+  and a person may live above a shop. The default worlds' consistency is a content test.
+- **Q8. Granularity and representation.**
+  - (a) r1 homes are Places as authored, with The Flats as one building-level home. The model is a component only,
+    with no `resides-in` relation.
+  - (b) Split The Flats into per-flat Places now, or add the relation now.
+
+  **Recommend (a).** Per-flat Places (A-3) and the relation with households (A-2) come later.
+
+## Later amendments (not in this PR; each its own design)
+
+- **A-1. Moving house.** `moved-home`, biographical; acts or agreements that cause it; `messages` forwarding.
+- **A-2. Households and tenure.** A household Organization, a `resides-in` or `member-of` relation, owner, tenant
+  or lodger, and rent through `economy`; co-resident disclosure.
+- **A-3. Housing units.** Per-flat Places inside a building through the hierarchy Relation; content for The Flats.
+- **A-4. Secondary residences.**
+- **A-5. Newcomers housed at admission.** The newcomer path supplies a home.
+- **A-6. Retirement.** `home` as a retirement-handling owner before any world installs `mortality` (H-1 Q-HA-18).
+- **A-7. Adoption.**
+  - `sleep` gains a rule form "own home";
+  - `motivated`'s `at_home` compares the location with the observation's `home`;
+  - an optional lint for a routine `label: home` that names a place other than the person's home.
+
+## 17. Execution contract (DRAFT; completed at freeze)
+
+```text
+PROJECT / PR:            research-use — HOME-a (pack) and HOME-b (default worlds), per Q4
+PRIMARY DESIGN DOC:      .structured-coding/plans/research-use/pr-home-pack.md
+RELATED / BINDING DOCS:  CLAUDE.md; docs/CORE_CONCEPTS.md (§6.2, §8, §9, §11); docs/MODULE_SPEC.md §4.1;
+                         docs/ENGINEERING_RULES.md; docs/ENGINEERING_STANDARDS.md; DECISIONS ARC-26, ARC-28,
+                         ARC-31, ARC-35, ARC-43, ARC-83, ARC-90, ARC-121, ARC-363; pr-messages-pack.md §7, §16;
+                         systems/naming and systems/employment as patterns
+IMPLEMENTATION BASE:     current origin/main at session start (designed on e40c664a1); HOME-b from main after
+                         HOME-a merges
+APPROVED SCOPE:          §13 commits a1–a3, b1–b2; nothing else
+FROZEN INVARIANTS:       I-H1 … I-H6 (§13); §4 refusals; §5 fact, visibility, causation rule and codes; §7
+                         disclosure; §8 API signatures
+AUTONOMOUS VALIDATION:   unit/integration/static unrestricted through cast-slots (respect cast-slots/PAUSE);
+                         no local full-workspace runs while other lanes are busy (R-LOAD-1); HOME-b's long
+                         record: one run in a heavy-job slot
+SPENDING:                $0. No model or API call.
+CONTEXT HANDOFF:         .structured-coding/plans/research-use/handoff.md (section for this PR)
+ENDPOINT AUTHORITY:
+  implementation + local validation: authorized at freeze — source: operator freeze approval (pending)
+  semantic commits:                  authorized — source: CLAUDE.md §3.1 (inside an approved contract)
+  branch push / PR create / update:  authorized for the lane's own branch, never main, never force-push —
+                                     source: CLAUDE.md §3.4 operator grant 2026-11-27
+  CI repair to review readiness:     authorized — source: CLAUDE.md §3.4
+  merge:                             the primary under the CLAUDE.md §3.4 conditions (green exact head,
+                                     red team passed, primary review with a planted mutant caught); otherwise
+                                     explicit operator authorization
+POST-MERGE SYNC OWNER:   the implementation session owns the PR sections (§18); the primary owns overall.md and
+                         notifies the MSG-a lane to merge main and begin a1
+STOP CONDITIONS:         any change to an invariant, fact, field, refusal code, visibility, API signature, or the
+                         default-world list; a needed edit to another pack, the kernel, presence, cognition or a
+                         client; a HOME-b parity difference beyond I-H6; a test that passes only by loosening an
+                         assertion stated here; any spend
+LANE RULES:              no sed -i, no inline python -c, no heredocs, no curl; commit messages from files
+                         (git commit -F); never push main, never force-push, never merge, never tag; worktrees
+                         under /Users/yuema137/mineworld-worktrees/, never /tmp
+NORMAL STOP:             each PR READY FOR OPERATOR REVIEW with CI green on the exact head
+```
+
+## Revisions
+
+- **r1** (2026-12-09): first draft, from the MSG-a S1 ruling and the audit above.
+
+## 18. Progress and evidence
+
+- 2026-12-09: draft r1 written on `docs/home-pack-design` from `origin/main` e40c664a1. Design only; no
+  production code. Awaiting the red team and the operator's answers to Q1–Q8.
