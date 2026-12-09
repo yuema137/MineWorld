@@ -171,3 +171,20 @@ For each world whose summary moves, the PR states which lines moved and why.
   | B: yield filter dropped | a neighbour who does not yield may be moved | `a_neighbour_who_does_not_yield_is_never_moved_to_make_room`, `a_seated_neighbour_is_never_moved_to_make_room`, `a_neighbour_walking_with_a_higher_rank_is_never_moved_to_make_room` |
   | C: neighbour placed against `positions`, not `after` | ignores the person already placed at the point | regression and all six scene tests |
   | D: chain cap check removed | `moved + steps > GIVE_WAY_PEOPLE` never refuses | `a_give_way_that_would_move_more_than_eight_people_is_refused` |
+
+- 2026-12-09, goldens after #601 and #683 (merge with main `cf9beafd`). Main's own default record equals
+  `scripts/baselines.txt` in every world, so every move below is #733's.
+
+  | World | First difference from main | First chained give-way | 300-day `gave-way` | 300-day `stopped-short` |
+  | --- | --- | --- | --- | --- |
+  | bodies-yard | after day 300 (summary-1000; sealed-300s for the version) | after day 300 | unchanged | unchanged |
+  | Lakeside | day-48 line | day 49 01:00:35 | 36947 → 36945 | 10974 → 10967 |
+  | Market Town | day 2 | day 2 15:02:08 (café) | 33585 → 33095 | 10711 → 10897 |
+  | Social Café | day 12 | day 12 09:46:30 (café) | 63223 → 62225 | 15219 → 14318 |
+
+  Every world moves only after its first chained give-way; lateness lines are unchanged.
+  - Re-recorded: `scripts/baselines.txt` (long record of `b6f549d9`); `decisions.rs` golden (this build's
+    own run); `pre-n2-market-town/run-seed-7-days-2.txt` (withheld-offer method).
+  - Unmoved, checked: `posture_life` (3-day no-posture summaries), `lateness.rs`, `punctuality.rs`,
+    `lakeside_bodies` (doorways-only 30 days), `food_energy`.
+  - Recorders only, not run (their consumers read stored observations): `needs_fixtures`.
