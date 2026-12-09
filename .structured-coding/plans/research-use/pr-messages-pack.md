@@ -1,6 +1,6 @@
 # PR design — `messages`: person-to-person messages over channels with real delivery (DRAFT)
 
-**Status:** DRAFT r2, 2026-12-09. **Not approved; do not implement.** Revised after the red team's FAIL on R1 and
+**Status:** DRAFT r3, 2026-12-09 (r2 passed the red team with nits N4–N6, applied in r3). **Not approved; do not implement.** Revised after the red team's FAIL on R1 and
 R2 (`_reviews/798-20261209.md`; §14 lists what changed). Needs the red team again, then the operator's freeze.
 Branch for the design: `docs/messages-design`. Implementation branches are named at freeze (§12).
 
@@ -96,7 +96,7 @@ postage: { payee: post-office }                               # the Organization
 ```
 
 - **Delivery delay** is a pure draw, the `happenings` pattern (R2): `configure/messages.yaml` carries
-  `seed: <u64>`, and the delay of message `id` is `min + (max − min) · u`, with
+  `seed: <u64>`, and the delay of message `id` (the pair `(sender, n)`, §4) is `min + (max − min) · u`, with
   `u = draw(seed, id, DRAW_DELAY) / 2^64` from SplitMix64's mixer over `(seed, message id, draw index)`; an `at`
   window then moves a letter to the next window opening. No draw depends on how many came before it. The result is
   recorded in `message-sent.deliver_at`, so replay never draws again. The mixer is a fourth copy of the weather /
@@ -161,7 +161,18 @@ postage: { payee: post-office }                               # the Organization
   (`start_process` with expected end `deliver_at`; its state is the message). At `deliver_at` the kernel calls
   this System's `wake`, which **decides then**: each recipient who is still a living Person in the world receives
   `message-delivered`; each who is not gets the sender a `message-undeliverable { reason: died | left }` (a
-  returned letter). The Process then ends.
+  returned letter). The Process then ends. **`left` is reserved (N6):** it cannot occur until persons can leave a
+  world mid-run (A-1, G-18); until then only `died` is produced, and no test expects `left`.
+- **Message ids (N4).** A message id is `(sender, n)`: the sender's PersonId and `n`, the sender's count of
+  messages sent, kept in the sender's own `Mailbox` (`sent: u64`) and incremented by the `message-sent` reduction.
+  It is known at dispatch (the delay draw needs it before the fact is recorded, so the fact's own event id cannot
+  serve), is persisted in the snapshot, and is rebuilt identically on replay, so the draw and `deliver_at` are
+  stable across a restart. The draw key is the pair, mixed as two words.
+- **Bound on in-flight deliveries (N5).** One `delivery` Process exists per message in transit, so their number is
+  bounded by Σ over channels of `per_day` × the number of Persons × the channel's longest delay in days (for the
+  defaults: letters 20 × people × 5, texts 200 × people × 2 min ≈ 0.3 × people). The `per_day` limits are therefore
+  also the bound on live Processes: removing or raising them without bound needs another bound on in-flight
+  deliveries, stated in the same change.
 - **Outbox** = the sender's own `message-sent` facts; **inbox** = the recipient's perceived `message-delivered`
   facts, exactly as the agent's inbox is its perceived facts. No hidden queue: a message in transit is a running
   `delivery` Process in the snapshot.
@@ -316,6 +327,8 @@ MSG-a and MSG-b are the MVP of the feature; MSG-c and MSG-d follow.
 - **N2:** postage is settled by `economy` within the same dispatch cascade, so it cannot go unpaid.
 - **N3:** the inbox's byte bound binds (about 4 lines at about 200 bytes); "People I can write to" is bounded to
   12 names / 400 bytes and counted in the situation.
+- **r3 (nits of the r2 re-check):** N4, message ids are `(sender, n)` from a persisted per-sender counter; N5, the
+  bound on in-flight delivery Processes is stated and tied to `per_day`; N6, `left` is reserved until A-1/G-18.
 - Also: group recipients see `to[]` (CC); `answer_messages` never quotes; `message_familiarity` moves familiarity
   only; presence's export includes message facts (pinned by a test in MSG-a); scheduled sends are the shared
   scheduled-acts capability of the MA-3b lane, not designed here.
