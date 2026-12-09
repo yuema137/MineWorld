@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ac10_harness import unlabelled_digits
 from memory_fixtures import (
     ALICE,
     BOB,
@@ -71,13 +72,15 @@ def test_a_conversations_end_is_remembered_with_its_extent_from_each_side() -> N
             conversation_ended(12, 90_000, BOB, CAROL, CAFE, 86_000, 87_000, 2),
         ]
     )
-    assert gists["10"] == "I talked with Bob Achterberg, Day 1 12:00 to 12:05 (4 lines)"
-    assert gists["11"] == "I talked with Bob Achterberg, Day 1 12:00 to 12:01 (1 line)"
+    assert gists["10"] == "I talked with Bob Achterberg, Day 1, 12:00\N{EN DASH}12:05 (4 exchanges)"
+    assert gists["11"] == "I talked with Bob Achterberg, Day 1, 12:00\N{EN DASH}12:01 (1 exchange)"
     assert (
         gists["12"]
-        == "Bob Achterberg talked with Carol Mensah, Day 1 23:53 to Day 2 00:10 (2 lines)"
+        == "Bob Achterberg talked with Carol Mensah, Day 1 23:53 to Day 2 00:10 (2 exchanges)"
     )
     assert report.decode_fallbacks == 0
+    # AP4-4 (d): every number stands in a labelled field, so no entity id can hide in the line.
+    assert [unlabelled_digits(gists[key]) for key in ("10", "11", "12")] == [None, None, None]
 
 
 def test_quoted_words_cannot_close_the_quote_or_break_the_line() -> None:

@@ -310,6 +310,26 @@ plus `origin/docs/plan-action-duration` (this design, AC-AD-4 at `ec821012`).
   `baseline check` PASS. Every earlier reason line is kept, and one AD-a reason line is added per world. Every
   `summary-*` key grows by exactly one line, the `facts conversation-ended` line.
 
+### CI fix after the final record (2026-12-08, run 47935012830 at `d61b2e29`)
+
+- **Failure on every OS:** `cognition/lm-controller/tests/test_ac10.py::test_no_text_holds_an_entity_id_and_every_payload_decoded`
+  failed with `assert leaks == []` (`['I talked wi…1 line)', …]`).
+  - This is the AP4-4 (d) oracle. It allows numbers in a memory text only inside recall's labelled fields
+    (`tests/ac10_harness.py` `LABELLED`).
+  - The `conversation-ended` renderer wrote `Day 1 12:00 to 12:05 (4 lines)`. The end time and the count fell outside
+    those fields.
+- **Fix:** the renderer now writes the span and count in fields the oracle already allows:
+  - `Day n, HH:MM–HH:MM` within one day, the episode field;
+  - `Day n HH:MM to Day m HH:MM` across midnight;
+  - `n exchanges`.
+  - The oracle is unchanged. `test_memory_render.py` now asserts the property on the three gists.
+  - Local result: `test_ac10.py` 8 passed; `test_memory_render.py` passed; ruff and pyright clean.
+- **Windows `python 2/3` was cancelled, not failed.** It reached the job's 75-minute limit while
+  `test_memory_scale_probe` ran, after a 2 264 s pytest step. The probe took 766 s on Ubuntu and 506 s on macOS in this
+  run. In other PRs' runs without AD-a it took 347–597 s on Ubuntu and 466–507 s on macOS. The Windows 2/3 shard of
+  #fix/leave-waits-closing (run 47942220640) also failed. Nothing points to AD-a, so this is recorded as the Windows
+  shard's capacity, not fixed here.
+
 ## Open questions (each with a recommendation)
 
 **Ruled 2026-12-05 (operator, primary session):** every question below is answered as recommended ("好的 我们就用这些").

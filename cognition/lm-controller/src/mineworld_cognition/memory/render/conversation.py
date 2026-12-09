@@ -96,21 +96,23 @@ def conversation_started(fact: PerceivedEvent, me: EntityId, names: NameBook) ->
 
 
 def conversation_ended(fact: PerceivedEvent, me: EntityId, names: NameBook) -> Rendered:
-    """`I talked with Bob, Day 1 12:30 to 12:34 (4 lines)`, or `Bob talked with Carol, …`."""
+    """`I talked with Bob, Day 1, 12:30\N{EN DASH}12:34 (4 exchanges)`, or `Bob talked with Carol, …`.
+
+    The span and the count are written in recall's labelled fields (an episode's `Day n, HH:MM\N{EN DASH}HH:MM`,
+    `Day n HH:MM` at each end when it crosses midnight, and `n exchanges`), so no other number stands in the line
+    (pr-s10-p4 §5.5, AP4-4 (d))."""
     payload = decode(Ended, fact)
     if payload is None:
         return fallback(fact, me, names)
     speaker, listener = payload.speaker.entity, payload.listener.entity
     began = speaker == me
     first, last = payload.first_line_at, payload.last_line_at
-    span = f"Day {day_number(first)} {clock(first)} to "
-    span += (
-        clock(last)
-        if day_number(last) == day_number(first)
-        else f"Day {day_number(last)} {clock(last)}"
-    )
+    if day_number(last) == day_number(first):
+        span = f"Day {day_number(first)}, {clock(first)}\N{EN DASH}{clock(last)}"
+    else:
+        span = f"Day {day_number(first)} {clock(first)} to Day {day_number(last)} {clock(last)}"
     if me == listener:
         speaker, listener = listener, speaker
-    gist = f"{_between(speaker, listener, me, names, 'talked with')}, {span} ({counted(payload.lines, 'line')})"
+    gist = f"{_between(speaker, listener, me, names, 'talked with')}, {span} ({counted(payload.lines, 'exchange')})"
     importance = ENDED_WITH_ME if me in (speaker, listener) else ENDED_WITHOUT_ME
     return Rendered(gist, counterparts(fact, me), "notable", began, importance)
