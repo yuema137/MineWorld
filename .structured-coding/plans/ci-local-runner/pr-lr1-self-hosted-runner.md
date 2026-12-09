@@ -1,7 +1,25 @@
 # PR LR1 — CI on this Mac: a self-hosted GitHub Actions runner
 
-**Lifecycle:** DRAFT revision 5, for operator freeze (red-team r4 passed with nits) and operator freeze. **Not frozen.** Nothing may be
-installed, registered, or changed in a workflow or a repository setting until the operator freezes this design.
+**`DESIGN FROZEN 2026-12-09 (operator: "定稿，开始做"; §0 answered as recommended)`**
+
+**Lifecycle:** FROZEN at revision 5 (`5d0c82d3`). Red team: r1 to r3 failed and were revised; r4 passed with two
+text fixes (C1, C2) and nits, applied in r5. Scope, invariants and acceptance are frozen; progress, evidence and
+bounded corrections stay writable.
+
+**Operator rulings at freeze (2026-12-09), answering §0:**
+- **Q-LR-1:** approval policy `all_external_contributors`, and the repository variable `CI_RUNNER`.
+- **Q-LR-2:** the `mwci` user with its own primary group, and a root-owned LaunchDaemon. One operator `sudo`; the
+  coordinator shows the operator the script first.
+- **Q-LR-3:** slots, `PAUSE` and `PRIORITY_ONLY` move to `/Users/Shared/mineworld-slots`.
+- **Q-LR-4:** concurrency 1, raised to 2 only if the pilot's peak swap stays under 6 GiB (A-LR-7).
+
+**Execution rules (coordinator, at freeze):**
+- The implementation runs in a fresh session.
+- Every root or `sudo` step goes into **one reviewed install script**, which the operator runs himself
+  (`! sudo …`). Agents never run `sudo`.
+- The repository-settings changes (approval policy, `CI_RUNNER`) are made with `gh` only after the operator confirms
+  in chat.
+- Merge requires the operator's authorization, as for every code PR.
 Revision 1 (`eab52559`) failed red-team review (`_reviews/804-20261209.md`, R1-R8, N1-N4); §11 traces each finding.
 Revision 2 (`79532df8`) offered Option S (macOS local) and Option L (also Linux local, in a VM). **The operator
 chose the compromise ("折中吧", 2026-12-09):**
