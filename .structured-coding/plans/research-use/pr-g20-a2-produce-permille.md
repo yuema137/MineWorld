@@ -11,7 +11,6 @@ Scope, invariants and acceptance are frozen. Progress and evidence stay writable
 **Lifecycle.** PR design (frozen; see Status) under [`design-g20-mid-run-interventions.md`](design-g20-mid-run-interventions.md)
 (DESIGN FROZEN, operator 2026-12-09, Q-G20-1b: approved, **under T5, not T6**). Its own freeze is the Status above. **Implemented by the GOV-a lane.**
 **Base.** `origin/main @ 0d446145b`.
-**Author.** Delegated Claude subagent, lane `exp-social-1`.
 
 ---
 
@@ -174,3 +173,26 @@ main once those land. **ARC** `ARC-386`.
 
 ### Not run locally
 The full workspace suite. CI is the gate.
+
+### C4 — brought onto main (2026-12-24)
+
+The three commits were applied to `impl/g20-b-on-main` (G20-B on today's main), as the branch `impl/g20-a2-on-main`.
+Two places conflicted, both because two sides added lines: employment's parameter block (FR-1 added
+`announce_topic`; the marked group now follows it) and the end of `systems/employment/tests/provisions.rs`.
+
+What no longer fits:
+
+- [x] **Employment is at version 4** (`ARC-396`), not 3. The ruling was that A2 bumps nothing, and it still does not.
+- [ ] **Both earlier-build fixtures are stale.** `announce_topic` is written into every configured payload since FR-1,
+  and economy, employment, movement, needs and sleep have new versions. So `a_world_that_does_not_set_it_seeds_the_base_builds_bytes`
+  and `an_earlier_commute_town_save_resumes_and_replays` are expected to fail until `pre-a2-commute-town` and
+  `pre-g20b-governed` are written again by a build of the commits just before A2 and G20-B.
+- [ ] **ENGINEERING_RULES §23.** Nobody is told in words that output changed. `items-produced` reaches only the holder,
+  an organization, and the staff notice (`src/terms.rs`) compares only the terms of lateness. A Person reads that the
+  provision is in force, by its title, and can notice emptier shelves. Whether a sentence is needed is a decision
+  outside this frozen scope.
+- [ ] **PR BT-a** (`ARC-412`, in work) names every parameter in one place, so this one must be placed there when
+  both are on main; until a clause words it, it belongs under what the ballot does not describe.
+
+Validation on this base: see the pull request. No test has been run on it yet; the results of C1 to C3 above are from
+2026-12-09.
