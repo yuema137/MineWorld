@@ -193,6 +193,11 @@ the probe repeats exactly, and one record on `main` was stale.
   measured on another `.bin`. Caught.
 - Mutant (b): Greta Novak's recorded `stand_mm` moved +9 mm -> FAIL, `CC-13 standing neck link moves +3.5..+11.9 mm
   from the authored one, beyond +/- 11.3 mm`. Caught.
+- Coordinator's mutant (2026-12-08, head `170f37393`): `TILT_TOL_DEG` 1.0 -> 10.0 **survived** — `--self-test`
+  still 62/62. With every re-fitted body at exactly 20.7°, neither the cast nor any self-test case reached the bound.
+  Fixed: four self-test cases pin it (`cast_neck_check._pointer_self_test`): the recorded tilt at the template ± 0.5°
+  must pass and at ± 1.5° must fail (66 cases). Re-run, without stale bytecode: 10.0 -> FAIL (both ±1.5 passed),
+  1.6 -> FAIL (the same), 0.4 -> FAIL (both ±0.5 failed), 1.0 -> PASS.
 
 **Stills (A-3).** `cast.py pose-sheet` (Godot 4.7.2, windowed), stopped after the P-8 shots, on `main`'s body
 (before) and the re-fitted body (after):
