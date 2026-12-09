@@ -360,9 +360,14 @@ impl Consult<'_> {
         };
         // On the lattice a seat with scheduled acts runs its band first (§4.2); strides are the model's alone.
         let decided = match (&schedule, self.lattice) {
-            (Some(schedule), true) => schedule.band.decide(model, &asked, &schedule.submitted).0,
+            (Some(schedule), lattice) => {
+                schedule
+                    .band
+                    .consult(model, &asked, lattice, &schedule.submitted)
+                    .0
+            }
             (None, true) => model.decide(&asked).or_else(|| model.step(&asked)),
-            (_, false) => model.step(&asked),
+            (None, false) => model.step(&asked),
         };
         let Some(decided) = decided else {
             return Ok(());

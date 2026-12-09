@@ -191,11 +191,13 @@ fn the_shared_vectors_hold_for_the_rust_band() {
                 stride: SimDuration::from_seconds(30),
                 observation: &seen,
             };
-            let (request, fired) = if observe.stride {
-                (Scheduled::step(&model, &consult), None)
-            } else {
-                band.decide(&model as &dyn SeatModel, &consult, &submitted)
-            };
+            // `run`'s own entry: the band on the lattice, the model's stride between lattice instants.
+            let (request, fired) = band.consult(
+                &model as &dyn SeatModel,
+                &consult,
+                !observe.stride,
+                &submitted,
+            );
             let got = request
                 .as_ref()
                 .map(|request| which(&band, request, seen.observer()));

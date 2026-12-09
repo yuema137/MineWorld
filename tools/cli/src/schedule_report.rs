@@ -81,7 +81,11 @@ pub fn report(request: &DecisionsRequest<'_>, save: &Path) -> Result<(), String>
         .iter()
         .filter_map(|seat| {
             let band = Scheduled::new(seat.scheduled.clone())?;
-            Some(loaded.id(&seat.seat).map(|id| (seat.seat.to_string(), id, band)))
+            Some(
+                loaded
+                    .id(&seat.seat)
+                    .map(|id| (seat.seat.to_string(), id, band)),
+            )
         })
         .collect::<Option<_>>()
         .ok_or_else(|| "[mineworld] a scheduled seat is not a person of the world".to_owned())?;
@@ -112,8 +116,9 @@ pub fn report(request: &DecisionsRequest<'_>, save: &Path) -> Result<(), String>
             .collect(),
     };
     if request.json {
-        let text = serde_json::to_string_pretty(&report)
-            .map_err(|error| format!("[mineworld] the schedule report did not serialize: {error}"))?;
+        let text = serde_json::to_string_pretty(&report).map_err(|error| {
+            format!("[mineworld] the schedule report did not serialize: {error}")
+        })?;
         println!("{text}");
     } else {
         print(&pack, save, &report);
@@ -140,7 +145,10 @@ fn read_journal(
             continue;
         };
         // Matched afresh each time, so a second request realising one act is listed, not hidden.
-        let Some(index) = seats[k].2.realised(intent.payload(), *at, &Submitted::new()) else {
+        let Some(index) = seats[k]
+            .2
+            .realised(intent.payload(), *at, &Submitted::new())
+        else {
             continue;
         };
         let caused = stored
@@ -198,13 +206,18 @@ fn print(pack: &WorldPack, save: &Path, report: &Report) {
             .fields
             .get("topic")
             .and_then(serde_json::Value::as_str)
-            .map_or_else(|| act.act.act.clone(), |topic| format!("{} on {topic}", act.act.act));
+            .map_or_else(
+                || act.act.act.clone(),
+                |topic| format!("{} on {topic}", act.act.act),
+            );
         let outcome = match act.outcome {
             Kind::Fired | Kind::Refused => act
                 .attempts
                 .iter()
                 .map(|attempt| match attempt.answer.as_str() {
-                    "accepted" => format!("fired at {} ({})", attempt.at, attempt.caused.join(", ")),
+                    "accepted" => {
+                        format!("fired at {} ({})", attempt.at, attempt.caused.join(", "))
+                    }
                     code => format!("refused {code} at {}", attempt.at),
                 })
                 .collect::<Vec<_>>()

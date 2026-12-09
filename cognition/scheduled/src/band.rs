@@ -122,6 +122,22 @@ impl Scheduled {
         model.step(consult)
     }
 
+    /// One consult as `run` makes it: [`Scheduled::decide`] on the lattice, [`Scheduled::step`] between lattice
+    /// instants. The host's one entry, so the stride rule the shared vectors pin is the one `run` follows.
+    pub fn consult(
+        &self,
+        model: &dyn SeatModel,
+        consult: &Consult<'_>,
+        lattice: bool,
+        submitted: &Submitted,
+    ) -> (Option<ActionRequest>, Option<usize>) {
+        if lattice {
+            self.decide(model, consult, submitted)
+        } else {
+            (Self::step(model, consult), None)
+        }
+    }
+
     /// The act a request this seat dispatched at `at` realises, if any (D-SA-1): the first act, by (P, list
     /// order), whose window covers `at`, not yet submitted, whose adapter recognises the request. A host calls
     /// it on every dispatched request of the seat — live, and over the journal on resume.
