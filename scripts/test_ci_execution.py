@@ -224,6 +224,45 @@ class ExecutionTests(unittest.TestCase):
         impact = text[text.index("\n  impact-godot:\n") :]
         self.assertIn("layer: clients-impact", impact[: impact.index("\n\n")])
 
+    def test_the_linux_impact_python_job_is_sharded_like_the_native_legs(self):
+        """#773's run 48367925973: lm-controller's whole area (3348 s) and clients/agent in one Linux impact-python
+        job outran 75 minutes. The job is a matrix over `impact_python_shards` (ci_python_shard.shard_count over the
+        selected areas, the probe excepted), every shard passing its K/N and the areas to the layer; the shards are
+        1/N..N/N, none dropped, and together run every selected unit once."""
+        import ci_changes
+        import ci_impact
+
+        def outputs(path: str) -> dict:
+            mode, _, found = ci_changes.resolve("impact", [path], ci_impact.synthetic, lambda prefix: [],
+                                                lambda: ["    return 1"], lambda: lambda p: [""])
+            self.assertEqual(mode, "impact", path)
+            return found
+
+        heavy = outputs("cognition/lm-controller/src/mineworld_cognition/controller/consult.py")
+        shards = json.loads(heavy["python_shards"])
+        areas = set(heavy["python"].split(","))
+        chosen = [(a, c) for a, c in ci_layer.PYTHON_AREA_COMMANDS if a in areas]
+        count = ci_python_shard.shard_count(chosen, ci_layer.ROOT)
+        self.assertGreater(count, 1, "lm-controller's area needs more than one shard")
+        self.assertEqual(shards, [f"{k}/{count}" for k in range(1, count + 1)])
+        self.assertEqual(json.loads(outputs("sdk/python/mineworld/client.py")["python_shards"]), ["1/1"])
+        # Together the shards run each selected unit exactly once (as the full run's shards do).
+        files, others, _ = ci_python_shard.units(chosen, ci_layer.ROOT)
+        seen_files: list[str] = []
+        seen_others: list[list[str]] = []
+        for shard in shards:
+            lm, rest = ci_python_shard.shard_commands(chosen, ci_layer.ROOT, [int(shard.split("/")[0])], count)
+            seen_files += [name for command in lm for name in command[4:]]
+            seen_others += rest
+        self.assertEqual(sorted(seen_files), sorted(files))
+        self.assertEqual(sorted(map(tuple, seen_others)), sorted(map(tuple, others)))
+        text = (ci_layer.ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn("impact_python_shards: ${{ steps.classify.outputs.impact_python_shards }}", text)
+        job = self._gate(text, "impact-python")
+        self.assertIn("shard: ${{ fromJSON(needs.changes.outputs.impact_python_shards) }}", job)
+        self.assertIn("          areas: ${{ needs.changes.outputs.impact_python }}\n          shard: ${{ matrix.shard }}",
+                      job)
+
     def test_the_memory_probe_runs_in_its_own_impact_job_and_test_judges_it(self):
         """#788's run 48228567320: lm-controller's whole area and the memory scale probe in one `impact-python` job
         outran 75 minutes with every test passed. The probe is its own job, selected by the same rule (a probe path puts
