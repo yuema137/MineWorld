@@ -17,16 +17,19 @@ use mineworld_contracts::{Event, EventSchemaVersion, EventTypeId, PersonId, Syst
 use mineworld_kernel::SystemIdentity;
 use serde::{Deserialize, Serialize};
 
-use crate::configuration::{GovernanceConfiguration, Provision, Scheduled};
+use crate::configuration::{GovernanceConfiguration, Provision, Scheduled, ScheduledChange};
 use crate::ids::{BallotId, Change, Choice, Outcome, ProvisionId};
 use crate::system::GovernanceSystem;
 
 macro_rules! governance_event {
     ($Type:ident, $id:literal) => {
+        governance_event!($Type, $id, 1);
+    };
+    ($Type:ident, $id:literal, $version:literal) => {
         impl Event for $Type {
             const EVENT_TYPE: EventTypeId = EventTypeId::from_static($id);
             const OWNER: SystemId = GovernanceSystem::ID;
-            const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(1);
+            const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new($version);
         }
     };
 }
@@ -37,6 +40,10 @@ macro_rules! governance_event {
 pub struct GovernanceConfigured {
     provisions: Vec<Provision>,
     ballots: Vec<Scheduled>,
+    /// The scheduled ballot-free changes (`ARC-385`); absent from the encoding when there are none, so a file
+    /// without `scheduled:` states the same bytes as before.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    scheduled: Vec<ScheduledChange>,
 }
 
 governance_event!(GovernanceConfigured, "governance-configured");
@@ -47,7 +54,13 @@ impl GovernanceConfigured {
         Self {
             provisions: configuration.provisions().to_vec(),
             ballots: configuration.ballots().to_vec(),
+            scheduled: configuration.scheduled().to_vec(),
         }
+    }
+
+    /// The scheduled ballot-free changes, by instant then file order.
+    pub fn scheduled(&self) -> &[ScheduledChange] {
+        &self.scheduled
     }
 
     /// The provisions, by id.
@@ -282,17 +295,43 @@ impl BallotClosed {
     }
 }
 
-/// A provision put in force or taken out, by a ballot: `provision-enacted` and `provision-repealed`.
+/// What changed a provision (`ARC-385`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum By {
+    /// A ballot that passed.
+    Ballot,
+    /// The author's schedule, with no vote.
+    Schedule,
+}
+
+/// A provision put in force or taken out: `provision-enacted` and `provision-repealed`, schema version 2
+/// (`ARC-385`): by a ballot, which it names, or by the author's schedule, with no ballot.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProvisionChanged {
     provision: ProvisionId,
-    ballot: BallotId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    ballot: Option<BallotId>,
+    by: By,
 }
 
 impl ProvisionChanged {
     /// `provision`, changed by `ballot`.
-    pub const fn new(provision: ProvisionId, ballot: BallotId) -> Self {
-        Self { provision, ballot }
+    pub const fn by_ballot(provision: ProvisionId, ballot: BallotId) -> Self {
+        Self {
+            provision,
+            ballot: Some(ballot),
+            by: By::Ballot,
+        }
+    }
+
+    /// `provision`, changed by the author's schedule.
+    pub const fn by_schedule(provision: ProvisionId) -> Self {
+        Self {
+            provision,
+            ballot: None,
+            by: By::Schedule,
+        }
     }
 
     /// The provision.
@@ -300,23 +339,83 @@ impl ProvisionChanged {
         &self.provision
     }
 
-    /// The ballot that changed it.
-    pub const fn ballot(&self) -> BallotId {
+    /// The ballot that changed it; none when the schedule did.
+    pub const fn ballot(&self) -> Option<BallotId> {
         self.ballot
+    }
+
+    /// What changed it.
+    pub const fn by(&self) -> By {
+        self.by
     }
 }
 
-/// `provision-enacted`: in force from this instant. Public; caused by the `ballot-closed` that passed.
+/// Why a scheduled ballot-free change stated nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum NoChange {
+    /// An enactment of a provision already in force.
+    AlreadyInForce,
+    /// A repeal of a provision not in force.
+    NotInForce,
+}
+
+/// `scheduled-change-passed-over`: a scheduled ballot-free change came due and made no difference, and why.
+/// Public; caused by the provisions Process (`ARC-385`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ScheduledChangePassedOver {
+    provision: ProvisionId,
+    change: Change,
+    entry: usize,
+    reason: NoChange,
+}
+
+governance_event!(ScheduledChangePassedOver, "scheduled-change-passed-over");
+
+impl ScheduledChangePassedOver {
+    /// `scheduled[entry]`, asking `change` of `provision`, made no difference for `reason`.
+    pub const fn new(
+        provision: ProvisionId,
+        change: Change,
+        entry: usize,
+        reason: NoChange,
+    ) -> Self {
+        Self {
+            provision,
+            change,
+            entry,
+            reason,
+        }
+    }
+
+    /// The provision.
+    pub const fn provision(&self) -> &ProvisionId {
+        &self.provision
+    }
+
+    /// Its index in the file's `scheduled:`.
+    pub const fn entry(&self) -> usize {
+        self.entry
+    }
+
+    /// Why.
+    pub const fn reason(&self) -> NoChange {
+        self.reason
+    }
+}
+
+/// `provision-enacted`: in force from this instant. Public; caused by the `ballot-closed` that passed, or by
+/// the provisions Process for a scheduled change.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct ProvisionEnacted(pub ProvisionChanged);
 
-governance_event!(ProvisionEnacted, "provision-enacted");
+governance_event!(ProvisionEnacted, "provision-enacted", 2);
 
 /// `provision-repealed`: out of force from this instant. Public; caused by the `ballot-closed` that
-/// passed.
+/// passed, or by the provisions Process for a scheduled change.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct ProvisionRepealed(pub ProvisionChanged);
 
-governance_event!(ProvisionRepealed, "provision-repealed");
+governance_event!(ProvisionRepealed, "provision-repealed", 2);
