@@ -1,6 +1,6 @@
 # PR design — `messages`: letters between people, delivered to a home mailbox (DRAFT)
 
-**Status:** DRAFT r4, 2026-12-09. **Not approved; do not implement; not frozen.** r2 passed the red team with nits
+**Status:** DRAFT r5, 2026-12-09 (r4 passed the red team except text fixes F1 and F2, applied in r5). **Not approved; do not implement; not frozen.** r2 passed the red team with nits
 (N4–N6, applied in r3); r4 applies the operator's rulings below and goes back to the red team, then to the operator
 for the freeze. §14 lists every revision. Branch for the design: `docs/messages-design`; implementation branches are
 named at freeze (§12).
@@ -182,21 +182,27 @@ postage_payee: post-office          # required only when postage > 0: the Organi
   `messages`: the letters delivered there and not yet read, each `{ id, from, to, sent_at, body }`, at most
   `mailbox_max`. Housemates share one mailbox; each reads only letters addressed to them.
 - **Arrival is not perceived remotely.** `letter-delivered` is `SystemInternal`: nobody learns of a letter while away
-  from home. A Person standing at their home Place sees, in their own observation, the **envelopes** addressed to them
-  in that home's mailbox (`from`, `sent_at`, not the body). Away from home their observation carries nothing about
-  it.
+  from home.
+- **The Mailbox is projected per observer, never disclosed raw (F1).** The `Mailbox` component itself is never put in
+  any observation. `messages` discloses, to one observer only, a projection computed for that observer: the
+  envelopes (`id`, `from`, `sent_at`) **addressed to that observer**, **only while that observer is at that home
+  Place**, and **never a body**. A housemate at the same home sees none of another resident's envelopes; a visitor at
+  the home sees none at all; the resident away from home sees nothing. The only fact that carries a body to anyone
+  other than the sender is that reader's own `message-read`.
 - **Reading needs presence at home (ruling Q4).** `read-message { id }` declares
   `SpatialRequirement { place: Specific(<the reader's home Place>) }`; it is offered **complete**, one offer per
   envelope addressed to the reader, only while the reader is at home. Reading removes the letter from the mailbox
   and emits `message-read`, which carries the body: **this is the inbox** — the reader's perceived `message-read`
   facts, exactly as the agent's inbox is its perceived facts. Elsewhere `read-message` is refused `TooFarAway` by the
   kernel's one evaluation, never by a client.
-- **Message ids (N4).** A message id is `(sender, n)`: the sender's PersonId and `n`, the sender's count of letters
-  sent, kept in the sender's own `Correspondence` component (`sent: u64`) and advanced by the `message-sent`
-  reduction. It is known at dispatch (the delay draw needs it before the fact exists, so the fact's event id cannot
-  serve), persisted in the snapshot, and rebuilt identically on replay.
+- **Message ids (N4, F2).** A message id is `(sender, n)`: the sender's PersonId and `n`, the sender's count of
+  ids issued, kept in the sender's own `Correspondence` component (`issued: u64`). `n` is advanced by the reduction
+  of **the first fact that names the id**: `postage-requested` when postage > 0, or `message-sent` when postage is 0.
+  So an id whose postage is refused (`postage-refused` → `message-not-sent`) is spent, and the next letter gets
+  `n + 1`: no `(sender, n)` is ever reused. The id is known at dispatch (the delay draw needs it before the fact
+  exists, so the fact's event id cannot serve), persisted in the snapshot, and rebuilt identically on replay.
 - **Correspondence** (a component on each Person, owned by `messages`, disclosed in that Person's own observation
-  only): `sent`, and `unanswered: [MessageId]`, the letters read and not yet answered by a letter whose `reply_to`
+  only): `issued`, and `unanswered: [MessageId]`, the letters read and not yet answered by a letter whose `reply_to`
   names them, bounded at 32 (oldest dropped from the list only, never from the log).
 - **Bounds (N5).** One `delivery` Process exists per letter in transit, so their number is at most
   `per_day` × the number of Persons × the longest delay in days (defaults: 20 × people × 5). The `per_day` limit is
@@ -317,9 +323,17 @@ lacks (postage > 0 without `economy` or a payee).
    - every refusal by name; `over-daily-limit` at the 21st letter in 24 h;
    - export (`perceived --json`) for sender and reader;
    - removability: the same world without the pack is valid and its history is unchanged.
+   - mailbox privacy (F1): with two residents of one home and a visitor present, each resident's observation lists
+     only the envelopes addressed to them; the housemate and the visitor see none of the other resident's envelopes;
+     the resident away from home sees none; and across the whole run **no observation of anyone carries a letter
+     body** (a scan of every observation frame for every body text);
+   - id allocation (F2): a vector where letter 1's postage is refused (`postage-refused`, forced in a test world
+     whose economy refuses) and letter 2 is then sent: letter 2's id is `(sender, 2)`, not `(sender, 1)`, and both
+     ids are stable across a restart and replay; with postage 0, ids advance at `message-sent`;
    - Planted mutants each caught: reading allowed away from home; delivery decided at dispatch instead of at the
      wake; the draw keyed by a counter that is not persisted; postage moved by `messages`; a letter sent before
-     `postage-paid`.
+     `postage-paid`; **the raw `Mailbox` component disclosed in observations** (F1); **`n` advanced at
+     `message-sent` only, so a refused postage reuses its id** (F2).
    - `ARC-` decision record.
 2. **MSG-b — cognition.** Renderers; `inbox` with the new budgets (a test that the six sections sum to 6 000 bytes);
    situation lines and their bounds; the `message` act and `mail` trigger; prompt goldens; scripted stubs; the MCP
@@ -359,3 +373,7 @@ MSG-a and MSG-b are the MVP of the feature; MSG-c and MSG-d follow.
   success, default postage 0 with no round-trip; `postage-due` removed; the inbox is `message-read`; budgets L0 800 /
   L3 1 000 / inbox 800; the `mail` trigger replaces the `message` trigger; reading is an offer; tests and acceptance
   rewritten to match (§12). The delivery Process, the SplitMix64 seed and everything else reviewed are unchanged.
+- **r5** (red team on r4, text fixes): F1, the Mailbox is projected per observer (own envelopes, only at that home,
+  never a body), with privacy tests and a raw-disclosure mutant; F2, `n` advances at the first fact naming the id
+  (`postage-requested`, or `message-sent` at postage 0), so a refused postage never reuses `(sender, n)`, with a
+  vector and a mutant.
