@@ -154,8 +154,8 @@ feasible at this setting", and the Holm family shrinks to the remaining outcome.
   than the plan's US$8.4: the channel cut is now a 3-session check, not a paired n-session arm.
 - Plan total with T2 US$6.6 and T3 US$3.8: **US$18.1** against the US$19.0 hard stop. A pilot-derived n of 7
   still fits (US$18.8); n ≥ 8 does not.
-- **Operator gates (ruling Q-RP-4):** any n > 5, and therefore every confirmatory T1 run, is put to the operator
-  first. So is a cost above the estimate. The pilots themselves (US$1.4) are inside the pre-approval.
+- **Operator gates (rulings Q-RP-4, Q-RP-8):** n of 6 or 7 is approved (2026-12-08); n ≥ 8 is put to the operator
+  first, as is a cost above the estimate. The pilots themselves (US$1.4) are inside the pre-approval.
 
 ## 8. What this does not show
 
@@ -164,7 +164,11 @@ feasible at this setting", and the Holm family shrinks to the remaining outcome.
 - Real friendship (S-3).
 - More than 5 days of LM behaviour.
 
-## 9. Phase-1 status (scripted arms, run 2026-12-07 on `0d446145b`; recorded while H1.4 is on hold)
+## 9. Phase-1 status (scripted arms, run 2026-12-07 on `0d446145b`), and rulings
+
+**Operator ruling (2026-12-08, relayed by the coordinator; plan §9 Q-RP-8).** T1 confirmatory runs are approved at
+**up to 7 sessions per arm**, within the US$19.0 hard stop. A pilot-derived n of 6 or 7 therefore needs no further
+question. n ≥ 8 must be asked again. The luna go still waits for #768 to merge and the coordinator's word.
 
 `mt-two-quarters-decay30` at decline −30 / 0 / −100, 30 seeds × 14 days each, plus Social Café. Faults 0. Evidence:
 `evidence/experiments-2/results/phase1-t1-*.tsv`.

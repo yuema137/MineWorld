@@ -754,6 +754,7 @@ by the primary coordinator. They replace the open questions of r1–r3.
 | Q-RP-5 | **Agreed:** world variants (`mt-two-quarters`, the jobs-world) stay in the study evidence directory only, not under `worlds/` | §4 settings, G-7 |
 | Q-RP-6 | **Agreed:** `rule` stays relation-blind, as the null baseline | G-2 |
 | Q-RP-7 | **Agreed:** G-13 is resolved by `shuffle_people` in its own `lm-controller` PR, default off | §2.1 item 6, §8 phase 2b |
+| Q-RP-8 (2026-12-08) | **Agreed:** T1 confirmatory runs at **up to 7 sessions per arm**, within the US$19.0 hard stop (Holm across T1's co-primary outcomes C and D needs n ≥ 6; `prereg-t1-relations.md` §5). **8 or more sessions per arm needs asking again.** | §7 stop rules; T1 pre-registration §7, §9 |
 
 **Go conditions for luna.** No luna call is made under this plan until all three hold:
 - MA-3b (#751) has merged;
