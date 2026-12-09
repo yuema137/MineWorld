@@ -778,6 +778,7 @@ The file as written.
 | --- | --- | --- | --- | --- | --- |
 | `ballots` | list of [RawBallot](#configure-governance-rawballot) | no | — | — | Ballots the author schedules, at most 64. Two on one provision may not overlap in time. |
 | `provisions` | mapping: each key matches `^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$`, each value is [RawProvision](#configure-governance-rawprovision) | yes | — | — | The world's provisions, by id: 1 to 64. |
+| `scheduled` | list of [RawChange](#configure-governance-rawchange) | no | — | — | Ballot-free changes the author schedules, at most 64 (`ARC-385`): each enacts or repeals a provision at its instant, with no vote. Never within a scheduled ballot's window on the same provision, and never two for one provision at one instant; at one instant, applied in list order. |
 
 Any other key is refused with `unknown field`, naming the key.
 
@@ -833,6 +834,19 @@ One scheduled ballot as written.
 | `change` | [Change](#configure-governance-change) | yes | — | — | enact or repeal: the change must apply to the provision at that point of the schedule. |
 | `day` | whole number | yes | — | at least 0 | The world day it opens on, 0 … 36 500; day 0 is the day the world begins. |
 | `provision` | [ProvisionId](#configure-governance-provisionid) | yes | — | — | The provision it is on: one `provisions` declares. |
+
+<a id="configure-governance-rawchange"></a>
+
+#### `RawChange`
+
+One scheduled ballot-free change as written.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `at` | [TimeOfDay](#configure-governance-timeofday) | yes | — | — | The local time it applies at, HH:MM; it must lie after the world's beginning. |
+| `change` | [Change](#configure-governance-change) | yes | — | — | enact or repeal. A change that makes no difference when it comes due is stated as passed over. |
+| `day` | whole number | yes | — | at least 0 | The world day it applies on, 0 … 36 500; day 0 is the day the world begins. |
+| `provision` | [ProvisionId](#configure-governance-provisionid) | yes | — | — | The provision it changes: one `provisions` declares. |
 
 <a id="configure-governance-rawprovision"></a>
 

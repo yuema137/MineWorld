@@ -207,7 +207,7 @@ fn a_provision_is_repealed_after_its_enactment() {
     town.advance(at + 2 * HOUR);
     let repealed = of::<ProvisionRepealed>(&town.facts);
     assert_eq!(repealed.len(), 1);
-    assert_eq!(repealed[0].1.0.ballot(), second.ballot());
+    assert_eq!(repealed[0].1.0.ballot(), Some(second.ballot()));
     assert_eq!(
         town.records("ada")["provisions"][0]["in_force"],
         serde_json::Value::Bool(false)

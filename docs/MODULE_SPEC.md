@@ -1452,6 +1452,8 @@ provisions:                        # 1 … 64, by id: lowercase letters, digits 
     voting_minutes: 720            # how long a ballot is open, 15 … 43 200
 ballots:                           # optional, at most 64
   - { provision: lateness-fines, change: enact, day: 0, at: "18:00" }   # world day (0 = the first), HH:MM
+scheduled:                         # optional, at most 64 (ARC-385): ballot-free changes, list order at one instant
+  - { provision: lateness-fines, change: repeal, day: 9, at: "07:00" }
 ```
 
 Refused at load, naming the file, with the line and column the decoder stands at: an unknown key; a bound
@@ -1460,15 +1462,19 @@ provision at that point of the schedule, read as though every earlier ballot on 
 force, `repeal` of one not in force); two ballots on one provision whose voting windows overlap. Refused at
 genesis, by the domain-neutral `InvalidGenesisContent` (`ARC-370`, code `ballot-not-after-genesis`, naming the
 entry): a scheduled ballot that does not open after the world begins. It seeds `governance-configured`,
-SystemInternal. At run time the pack states:
+SystemInternal. A `scheduled:` entry (`ARC-385`; *added 2026-12-09*, PR G20-B) is refused at load, by name, when
+its provision is not declared, its day is out of bound, another entry changes the same provision at the same
+instant, or its instant falls within a scheduled ballot's window on the same provision, opening to closing
+inclusive; at or before genesis it is refused as a ballot is. At run time the pack states:
 
 | Fact | Payload | Audience |
 | --- | --- | --- |
 | `ballot-opened` | `ballot`, `provision`, `change`, `closes_at`, `proposer` (absent when scheduled) | Public |
+| `scheduled-change-passed-over` | `provision`, `change`, `entry` (its index in `scheduled:`), `reason`: `already-in-force` or `not-in-force` — a scheduled ballot-free change that made no difference (`ARC-385`) | Public |
 | `ballot-passed-over` | `provision`, `change`, `entry` (its index in `ballots:`), `reason`: `already-open` (a Person's proposed ballot on the provision is open) or `change-not-applicable` (an earlier ballot did not pass) — a scheduled ballot that came due and opened nothing | Public |
 | `voted` | `ballot`, `voter`, `choice` | the voter only |
 | `ballot-closed` | `ballot`, `provision`, `change`, `yes`, `no`, `outcome` (`passed`, `failed`, `no-quorum`) | Public |
-| `provision-enacted`, `provision-repealed` | `provision`, `ballot`; caused by the `ballot-closed` that passed | Public |
+| `provision-enacted`, `provision-repealed` | schema 2 (`ARC-385`): `provision`, `ballot` (absent for a scheduled change), `by`: `ballot` or `schedule`; caused by the `ballot-closed` that passed, or by the provisions Process for a scheduled change | Public |
 
 The pack's actions, records and aggregation are `ARC-380`'s; every field is in the generated
 [`docs/reference/configure.md`](reference/configure.md).
