@@ -352,6 +352,8 @@ func _follow_drawn_head() -> void:
 
 func _on_drawn() -> void:
 	_drawn_head = _head_now(_drawn_skeleton)
+	# assumes the held eye has no bob: `_held_step` sets `rig.bob` to zero every tick while held, so this is the
+	# position `CameraRig.update` would give; a bob while held would need `update` here instead
 	if held and rig != null:
 		rig.eye_height = _drawn_head
 		rig.first_person.position.y = _drawn_head + rig.bob.y

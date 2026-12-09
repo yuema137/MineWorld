@@ -1,5 +1,12 @@
 {
   "about": "Independent pre-authoring S34-B geometry/engine measurements at 4ce72437; no expected target is derived from depiction displacement. Central drawing anchors only; S34-f owns body/foot/arm clearance. Original measurement reports reviewed PASS; operator approved 2026-11-22. Triangle coordinates are source mesh metres normalized to whole-mesh XZ center/lowest Y; engine import differs <0.066 mm. Legacy executable outputs captured before code change.",
+  "repins": {
+    "method": "A pin is re-recorded only when the source changed without moving a seat surface. For each stale path: (1) show the old pin is the file before the change (`git show <rev>:<path> | shasum -a 256` equals the old value); (2) show the change (`git diff <rev> <merge> -- <path>`) touches nothing the measurement reads; (3) put the new `shasum -a 256 <path>`; (4) run `sit_pose_check` (client_sit_checks). Otherwise re-measure.",
+    "2026-12-08 (#781, PR #783)": [
+      "worlds/lakeside/places/{bakery,pier,square,station,station-platform}.yaml: old pins 9f53a5a9e6d5.., fc286e82a03a.., 1ea5fc6270f5.., 75d80cb81c30.., 3d06017bacaf.. equal each file at 842f699d4^ (before #601); #601 (842f699d4) changed only `name:` (a string to {default, forms.zh_Hans})",
+      "clients/3d-spike/scripts/slice/furnishings.gd: old pin 1eacc2bfd585.. equals the file at ec19501e3 (#608's branch before its client-rules fix); #608 (da08e17f5) changed only the sit-points read, obs.component_value(here, \"sit-points\") to MineWorldSitRule.disclosed_of(obs), the same value"
+    ]
+  },
   "source_sha256": {
     "worlds/social-cafe/places/cafe.yaml": "01ee513ea54c10038a889b20c97ac6e3247d2fca1fbd692fbae3c2187249f218",
     "worlds/market-town/places/cafe.yaml": "01ee513ea54c10038a889b20c97ac6e3247d2fca1fbd692fbae3c2187249f218",
