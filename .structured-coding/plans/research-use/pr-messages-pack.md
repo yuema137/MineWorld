@@ -1,9 +1,13 @@
-# PR design — `messages`: letters between people, delivered to a home mailbox (DRAFT)
+# PR design — `messages`: letters between people, delivered to a home mailbox
 
-**Status:** DRAFT r5, 2026-12-09 (r4 passed the red team except text fixes F1 and F2, applied in r5). **Not approved; do not implement; not frozen.** r2 passed the red team with nits
-(N4–N6, applied in r3); r4 applies the operator's rulings below and goes back to the red team, then to the operator
-for the freeze. §14 lists every revision. Branch for the design: `docs/messages-design`; implementation branches are
-named at freeze (§12).
+**DESIGN FROZEN 2026-12-09.** The operator approved the freeze: **"定稿，开始实现"** ("finalized, start
+implementing"), 2026-12-09, relayed by the coordinator, on text **r5**. r5 passed the red team
+(`_reviews/798-20261209.md`): r2 passed with nits N4–N6 (applied in r3); r4 applied the operator's rulings below
+and passed except text fixes F1 and F2, applied in r5 and confirmed. §14 lists every revision.
+
+**Frozen:** scope (§3–§11), invariants (§3.3, §4, §5's bounds, §7), and acceptance (§12). Progress, evidence and
+bounded corrections stay writable in §16. A change to an invariant, a fact, a refusal, a bound, the ownership or the
+acceptance goes back to the operator. The execution contract is §15. Design branch: `docs/messages-design`.
 
 **Request.** The operator, 2026-12-09: "每个人应该都有inbox才对呀，就是得到各种信息 跟agent一样" ("everyone should
 have an inbox, receiving all kinds of information, like an agent does") and "我们要做的尽量真实" ("make it as
@@ -377,3 +381,101 @@ MSG-a and MSG-b are the MVP of the feature; MSG-c and MSG-d follow.
   never a body), with privacy tests and a raw-disclosure mutant; F2, `n` advances at the first fact naming the id
   (`postage-requested`, or `message-sent` at postage 0), so a refused postage never reuses `(sender, n)`, with a
   vector and a mutant.
+
+## 15. Execution contract
+
+**Authority.** This document, frozen at r5. Read it in full first, then: `CLAUDE.md`, `docs/ENGINEERING_RULES.md`,
+`docs/ENGINEERING_STANDARDS.md`, `docs/CORE_CONCEPTS.md` (§584 spatial requirements, Process), `docs/decisions/ARC-115.md`
+(the `notices` precedent), `systems/notices/` and `systems/happenings/src/draw.rs` (patterns), `systems/economy/README.md`
+and `systems/conversation/README.md`. No other document widens scope.
+
+**Dependencies.**
+- **On main already:** the kernel's owned Processes (`start_process`, `wake`), `Visibility::{Entities, SystemInternal}`,
+  `SpatialRequirement::Specific(PlaceId)`, presence's audience rule, `economy`'s wallets and `money-transferred`, the
+  home component.
+- **#799 (shared scheduled acts in decision lists, MA-3b lane):** a relation, not a prerequisite. This pack does
+  **not** depend on #799: MSG-a defines `send-message` as an ordinary act. #799's adapter for scheduled
+  `send-message` depends on **MSG-a's** published act type and payload; it can be built once MSG-a merges, and
+  nothing in MSG-a may change shape to suit it without the operator. If #799 freezes first and names a
+  `send-message` payload, MSG-a uses exactly §3's payload and reports any difference to the coordinator before
+  either side changes.
+
+**Base and ownership.** Each PR from current `origin/main`, its own branch and worktree under
+`/Users/yuema137/mineworld-worktrees/` (never `/tmp`), held by one session: `mvp1/pr-msg-a-pack`,
+`mvp1/pr-msg-b-cognition`, `mvp1/pr-msg-c-controllers`, `mvp1/pr-msg-d-clients`. MSG-b, MSG-c and MSG-d start after
+MSG-a merges (they read its facts and components). Squash merges.
+
+**Commits.** Each commit tracks **implementation**, **deterministic validation** and **LLM logic review** as
+separate items, each `[x]` only with its evidence, or `N/A` with the audited reason. One never completes another.
+
+*MSG-a (the pack, and economy's own commit):*
+- **a1** configuration and composition: `configure/messages.yaml` parsing (letter block, postal areas, seed,
+  postage, payee, bounds), the composition refusals (`postage-payee-missing`, `postage-needs-economy`); unit tests
+  only where they pin parsing errors by name.
+- **a2** `send-message`: the refusals in §3's order through one function for offer and dispatch; `Correspondence`
+  with `issued` advanced at the first fact naming the id (F2); `message-sent` at postage 0.
+- **a3** delivery: the `delivery` Process, the pure SplitMix64 far draw and post hours, `wake` deciding per
+  recipient (`letter-delivered` into the home's `Mailbox`, or `message-undeliverable` `died` / `no-home` /
+  `mailbox-full`; `left` reserved), the per-observer envelope projection (F1), `read-message` with
+  `Specific(home)`, `message-read`.
+- **a4** `economy` (own commit, reviewed as economy's change): the `postage-requested` subscription settling in the
+  same cascade with `money-transferred` (`Entities{payer, payee}`) and answering `postage-paid` / `postage-refused`;
+  `messages` entering delivery only on `postage-paid`, else `message-not-sent`.
+- **a5** integration tests of §12 item 1, the `perceived --json` export test, removability, the `ARC-` decision record,
+  the pack README (human orientation, links to this design).
+
+*MSG-b (cognition):* **b1** renderers (`message-read`, `message-sent`); **b2** `retrieve.BUDGETS`: `inbox` 800 B, L0
+800, L3 1 000, with a test that the sections sum to 6 000 B; **b3** situation lines (envelopes 4 / 200 B at home only,
+people 12 / 400 B) and the prompt-size test; **b4** the `message` act with `reply_to` and the `mail` trigger; prompt
+and schema goldens; scripted stubs; the MCP agent test.
+
+*MSG-c (controllers, relationships), each default-off:* **c1** `rule` `read_mail` and `answer_letters` (a test that a
+reply never quotes); **c2** `motivated` read and reply options; **c3** `relationships` `message_familiarity`
+(familiarity only), its own commit reviewed as relationships' change.
+
+*MSG-d (clients):* **d1** 2D mailbox at home and write action; **d2** 3D the same; both generated from affordances and
+the observation, no rule in a client; client tests.
+
+**Planted mutants (each must be caught by a named test, recorded in the PR evidence).**
+- MSG-a: reading allowed away from home; delivery decided at dispatch instead of at the wake; the draw keyed by an
+  unpersisted counter; postage moved by `messages`; a letter sent before `postage-paid`; the raw `Mailbox` disclosed
+  in observations (F1); `n` advanced only at `message-sent` so a refused postage reuses its id (F2); a far delay
+  outside `[2d, 5d]`; a delivery outside post hours.
+- MSG-b: the inbox section over 800 B; the section sum over 6 000 B; envelopes shown away from home; a sent letter
+  citable as a recall.
+- MSG-c: a rule reply that quotes the incoming body; `message_familiarity` moving regard.
+- MSG-d: a client deciding reachability or reading itself (a client-side rule).
+
+**Checks.**
+- **Local, through the slots** (`/Users/yuema137/mineworld-worktrees/cast-slots/with-slot.sh`, respecting
+  `cast-slots/PAUSE`), the smallest sufficient set: `cargo fmt --check`, `cargo clippy -p <touched crates> --tests -D
+  warnings`, `cargo test -p mineworld-messages` and the touched crates' tests; for MSG-b, ruff, pyright (strict) and
+  the impact-selected pytest set. No local full-workspace runs while other lanes are busy.
+- **Remote:** each PR runs `fast` plus the tests its change reaches (`scripts/ci_impact.py`), on the exact head.
+  **Never** the `milestone` label on these component PRs. Record local and remote results separately; a test not run
+  is not a pass.
+- **Platforms:** macOS, Linux and Windows through CI; anything time- or socket-sensitive is checked on Windows CI
+  before ready.
+
+**Spending.** **$0.** No paid model or API call in any PR: tests use scripted models and recorded cassettes; no live
+LM gate is part of this feature's acceptance.
+
+**Review.** Each PR gets the independent red team and the coordinator's own review with a planted mutation caught,
+before merge; reviews evaluate debt, boundaries, readability, robustness, oversized functions/files and coupling,
+per `CLAUDE.md` §3.4.
+
+**Stop conditions (stop the dependent action and go to the coordinator with evidence and the smallest revision).**
+- Any change to a frozen fact, field, refusal name or order, visibility, bound, budget, ownership, or the acceptance.
+- `economy` or `relationships` needing more than the change §9 names.
+- A kernel change of any kind (none is expected: Processes, visibilities and spatial requirements exist).
+- A need for a live LM call or any spend.
+- A conflict with #799's `send-message` payload.
+- A test that can only pass by loosening an assertion this design states.
+
+**Lane rules.** No `sed -i`, no inline `python -c`, no heredocs, no `curl`; scripts and commit messages are files.
+Never push `main`, never force-push, never merge, never tag. One push per review round unless the coordinator says
+otherwise.
+
+## 16. Progress and evidence
+
+- 2026-12-09: frozen at r5 (this commit). Implementation not started.
