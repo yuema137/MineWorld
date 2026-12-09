@@ -93,7 +93,7 @@ Between two `rule` people the echo nests:
 answer. That is a small cost (output was 21 % of spend) and parsing still succeeded, but it is a controller or
 prompt defect worth reporting.
 
-**Loop share** (`scripts/loop_share.py` r2, window 3, normal form; `explore/degeneracy-round1.tsv`, sha256 `b10d2028c50225237b4e2e34ca80984d033edee5966e1add088fc538f44d1564`): LM speakers 0.789 (1 594 of 2 021 lines; exact 0.784; distinct ratio 0.204; longest run 483), degenerate at B = 0.10. All speakers (reference, `explore/loop-share-round1.tsv`): 0.750.
+**Loop share** (`scripts/loop_share.py` r2, window 3, normal form; `explore/degeneracy-round1.tsv`, sha256 `6f4da541ec507b3135be080b20237ce7881bf257fa334905a987141a575194ed` in `degeneracy-round1.tsv.sha256`; ack share 0.000): LM speakers 0.789 (1 594 of 2 021 lines; exact 0.784; distinct ratio 0.204; longest run 483), degenerate at B = 0.10. All speakers (reference, `explore/loop-share-round1.tsv`): 0.750.
 
 ## 3. What looks valuable
 

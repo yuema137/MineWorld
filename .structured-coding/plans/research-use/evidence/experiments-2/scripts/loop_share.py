@@ -20,12 +20,15 @@ Definitions (per session; only `spoke` facts):
   top_pair_share  lines of the busiest unordered pair / lines in scope.
   longest_run     the longest run of consecutive repeats (normal form) on one key; a non-repeat on that key
                   ends the run.
+  ack_share       report only (red-team N5): the share of the normal-form repeats whose normal form has 1-2
+                  words ("yes", "ok", "thanks alice"). It never enters the gate.
   degenerate      gate rows only: norm_share > BOUND (default 0.10, pre-registered; F3).
 
 Usage:
   loop_share.py [--lm-speakers ID,ID,...] [--bound 0.10] [--out DEGENERACY.tsv] LABEL=FACTS [LABEL=FACTS ...]
 With --out, the rows are also written to DEGENERACY.tsv and its SHA-256 is printed; that file is committed and
-its hash recorded before any outcome is computed (F4); outcome scripts call gate.require() on it.
+its hash recorded in a committed record file (`shasum -a 256 FILE > FILE.sha256`) before any outcome is computed (F4,
+N3); outcome scripts call gate.require(record, labels) on it. --lm-speakers comes from lm_speakers.py (N4).
 """
 import gzip
 import hashlib
@@ -36,7 +39,7 @@ from collections import Counter, deque
 
 WINDOW = 3
 HEADER = ("label\tscope\tlines\tnorm_repeats\tnorm_share\texact_share\tdistinct_ratio\ttop_pair_share\t"
-          "longest_run\tbound\tdegenerate")
+          "longest_run\tack_share\tbound\tdegenerate")
 
 
 def normal(text):
@@ -68,7 +71,7 @@ def fields(payload, path):
 def measure(path, speakers):
     recent_n, recent_x = {}, {}
     run = Counter()
-    lines = rep_n = rep_x = longest = 0
+    lines = rep_n = rep_x = longest = acks = 0
     forms = set()
     pairs = Counter()
     for payload in spoke_payloads(path):
@@ -84,6 +87,7 @@ def measure(path, speakers):
         window_x = recent_x.setdefault(key, deque(maxlen=WINDOW))
         if form in window_n:
             rep_n += 1
+            acks += len(form.split()) <= 2
             run[key] += 1
             longest = max(longest, run[key])
         else:
@@ -94,7 +98,8 @@ def measure(path, speakers):
         window_x.append(text)
     share = (lambda k: k / lines if lines else 0.0)
     top = max(pairs.values()) / lines if lines else 0.0
-    return lines, rep_n, share(rep_n), share(rep_x), share(len(forms)), top, longest
+    ack = acks / rep_n if rep_n else 0.0
+    return lines, rep_n, share(rep_n), share(rep_x), share(len(forms)), top, longest, ack
 
 
 def main(argv):
@@ -116,10 +121,10 @@ def main(argv):
     scope = "lm" if speakers is not None else "reference"
     rows = [HEADER]
     for label, path in items:
-        lines, rep, norm_share, exact_share, distinct, top, longest = measure(path, speakers)
+        lines, rep, norm_share, exact_share, distinct, top, longest, ack = measure(path, speakers)
         degenerate = ("yes" if norm_share > bound else "no") if scope == "lm" else "n/a"
         rows.append(f"{label}\t{scope}\t{lines}\t{rep}\t{norm_share:.3f}\t{exact_share:.3f}\t{distinct:.3f}\t"
-                    f"{top:.3f}\t{longest}\t{bound:.2f}\t{degenerate}")
+                    f"{top:.3f}\t{longest}\t{ack:.3f}\t{bound:.2f}\t{degenerate}")
     text = "\n".join(rows) + "\n"
     sys.stdout.write(text)
     if out:

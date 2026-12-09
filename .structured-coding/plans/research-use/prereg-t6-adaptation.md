@@ -102,8 +102,8 @@ hold** until the conversation norm and the LM-controller guard merge (operator r
     - `distinct_ratio`, distinct normal forms over lines, a model-free signal;
     - `top_pair_share`;
     - `longest_run`: consecutive repeats on one (speaker, listener) key; a non-repeat ends the run.
-- **Scope (F2).** The gate counts **only LM speakers' lines** (`--lm-speakers` = the session's LM seats' Person
-  ids). In mixed worlds the scripted speakers' lines are excluded. `rule`'s replies are templated (plan G-22), so
+- **Scope (F2).** The gate counts **only LM speakers' lines** (`--lm-speakers` = the Person ids of the seats the arm's decision list assigns to `lm`, derived by
+  `scripts/lm_speakers.py` from `mineworld decisions … --json`, the world's person files and `people.tsv`; red-team N4). In mixed worlds the scripted speakers' lines are excluded. `rule`'s replies are templated (plan G-22), so
   scripted loop share is high by design. It is reported as a **reference** row and **never gates**.
 - **Bound (F3).** **B = 0.10, fixed now**, before any further session. The cost re-estimate session after the fix
   is a pilot outside the confirmatory data. Through a recorded amendment it may **tighten** B, never loosen it.
@@ -123,9 +123,12 @@ hold** until the conversation norm and the LM-controller guard merge (operator r
     gated result. A verdict that holds only in one of the two is reported as such.
 - **Mechanical order (F4).** Exclusions are fixed before any outcome is computed:
   - `loop_share.py --out` writes the session's degeneracy file;
-  - the file is committed and its SHA-256 recorded in this document's evidence;
-  - every LM outcome script starts with `gate.require(file, sha256)` (`scripts/gate.py`). That call refuses to run
-    if the file is missing or its hash differs, and returns the degenerate labels to exclude.
+  - the file is committed with a record file holding its SHA-256 (`shasum -a 256 FILE > FILE.sha256`);
+  - every LM outcome script starts with `gate.require(record, labels)` (`scripts/gate.py`). That call refuses to
+    run if the file is missing, its hash differs from the committed record, any row's bound exceeds 0.10, or any
+    session label the script uses has no row (red-team N1–N3). It returns the degenerate labels to exclude.
+  - Report only (N5): `ack_share`, the share of repeats that are 1–2 word acknowledgements. It never enters the
+    gate.
   - The scripted arms' existing analyses are not gated (F2).
 
 ## 6. Hypotheses
