@@ -390,16 +390,18 @@ cat $TL/calls/*.jsonl $TL/calls.jsonl | grep -o '"input_tokens": [0-9]*\|"output
 
 停掉模型（或者根本不启动），Alice 继续按 `rule` 生活，检查 9 已经说明了这一点。
 
-例子（2026-12-08，两个模型都在 `be60c2bec` 上，按上面写的配置；2026-12-06 在 `d69d8b815` 和 `68a312f05` 上的例子结果相同）。
+例子（2026-12-08，两个模型都在 `be60c2bec` 上，各自按上面写的配置运行：qwen 是当天的第一次运行，luna 是 G-1 修正之后的重跑。
+luna 当天的第一次运行（手工删掉重复的 `[budgets]` 表）也通过了：25/24 和 16/16，US$0.0191。2026-12-06 在 `d69d8b815` 和
+`68a312f05` 上的例子结果相同）。
 
 | | qwen `qwen3.5:9b-q4_K_M-mwgate` | luna `gpt-5.6-luna` |
 | --- | --- | --- |
-| 第 1 次，10 分钟 | consults 18，acted 14，无效回答 2，后备 1，budget_refusals 0（超时 2 次；负载 3.5） | consults 25，acted 24，无效回答 0，后备 0（开始时负载 64） |
-| 第 2 次，5 分钟 | consults 18，acted 16，无效回答 2，后备 1，budget_refusals 0（超时 2 次） | consults 16，acted 16，无效回答 0，后备 0 |
-| `cited … not perceived …` | `cited 34  not perceived 0`（recall-2：31，0） | `cited 34  not perceived 0`（recall-2：30，0） |
-| 比较结果 | `11 people in recall-1, 0 lost or with fewer exchanges`；Bob 7 → 24，Grace 22 → 37，Vera 20 → 40 | `11 people in recall-1, 0 lost or with fewer exchanges`；Bob 26 → 41，Grace 30 → 33，Vera 12 → 31 |
-| Alice 说的话（例子） | "Morning, Bob. Coffee?"；"You remembered again. I'll try not to drop the beans." | "Yes, I remember. Good morning, Vera. Busy in here today." |
-| 花费 | US$0 | `calls 42  input 74872  output 3408  US$0.0191` |
+| 第 1 次，10 分钟 | consults 18，acted 14，无效回答 2，后备 1，budget_refusals 0（超时 2 次；负载 3.5） | consults 18，acted 15，chose_nothing 3，无效回答 0，后备 0 |
+| 第 2 次，5 分钟 | consults 18，acted 16，无效回答 2，后备 1，budget_refusals 0（超时 2 次） | consults 25，acted 25，无效回答 0，后备 0 |
+| `cited … not perceived …` | `cited 34  not perceived 0`（recall-2：31，0） | `cited 34  not perceived 0`（recall-2：29，0） |
+| 比较结果 | `11 people in recall-1, 0 lost or with fewer exchanges`；Bob 7 → 24，Grace 22 → 37，Vera 20 → 40 | `11 people in recall-1, 0 lost or with fewer exchanges`；Bob 25 → 45，Grace 17 → 51，Vera 9 → 11 |
+| Alice 说的话（例子） | "Morning, Bob. Coffee?"；"You remembered again. I'll try not to drop the beans." | "Yes, I remember. Grace said it was busy, and she wasn't wrong. I'm still catching up from that late start." |
+| 花费 | US$0 | `calls 43  input 76900  output 3804  US$0.0199` |
 
 #716 之前，示例里是 `structured_output = "none"`，也没有 `[budgets]` 表。在 `68a312f05` 上复制它、只改 `model` 的那次运行失败了：
 - 14 次决策里，Alice 通过模型行动 0 次，无效回答 14 次（`not_offered`、`unknown_person`、超时）；

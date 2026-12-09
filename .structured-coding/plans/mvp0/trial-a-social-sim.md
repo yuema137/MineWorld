@@ -438,17 +438,19 @@ invalid_answers and fallbacks anyway (§3), so that a mostly invalid run stays v
 
 Stopping the model, or never starting it, leaves Alice living on `rule`, as check 9 shows.
 
-Examples (2026-12-08, both models at `be60c2bec`, the configurations as written above; the 2026-12-06 examples at
-`d69d8b815` and `68a312f05` had the same outcome).
+Examples (2026-12-08, both models at `be60c2bec`, each followed from the configuration as written above: qwen's
+first run, and luna's re-run after the G-1 correction. luna's first run that day, with the duplicate `[budgets]`
+table removed by hand, also passed: 25/24 and 16/16, US$0.0191. The 2026-12-06 examples at `d69d8b815` and
+`68a312f05` had the same outcome).
 
 | | qwen `qwen3.5:9b-q4_K_M-mwgate` | luna `gpt-5.6-luna` |
 | --- | --- | --- |
-| Session 1, 10 min | consults 18, acted 14, invalid answers 2, fallbacks 1, budget_refusals 0 (2 timeouts; load 3.5) | consults 25, acted 24, invalid answers 0, fallbacks 0 (load 64 at the start) |
-| Session 2, 5 min | consults 18, acted 16, invalid answers 2, fallbacks 1, budget_refusals 0 (2 timeouts) | consults 16, acted 16, invalid answers 0, fallbacks 0 |
-| `cited … not perceived …` | `cited 34  not perceived 0` (recall-2: 31, 0) | `cited 34  not perceived 0` (recall-2: 30, 0) |
-| Comparison | `11 people in recall-1, 0 lost or with fewer exchanges`; Bob 7 → 24, Grace 22 → 37, Vera 20 → 40 | `11 people in recall-1, 0 lost or with fewer exchanges`; Bob 26 → 41, Grace 30 → 33, Vera 12 → 31 |
-| Alice's lines (examples) | "Morning, Bob. Coffee?"; "You remembered again. I'll try not to drop the beans." | "Yes, I remember. Good morning, Vera. Busy in here today." |
-| Cost | US$0 | `calls 42  input 74872  output 3408  US$0.0191` |
+| Session 1, 10 min | consults 18, acted 14, invalid answers 2, fallbacks 1, budget_refusals 0 (2 timeouts; load 3.5) | consults 18, acted 15, chose_nothing 3, invalid answers 0, fallbacks 0 |
+| Session 2, 5 min | consults 18, acted 16, invalid answers 2, fallbacks 1, budget_refusals 0 (2 timeouts) | consults 25, acted 25, invalid answers 0, fallbacks 0 |
+| `cited … not perceived …` | `cited 34  not perceived 0` (recall-2: 31, 0) | `cited 34  not perceived 0` (recall-2: 29, 0) |
+| Comparison | `11 people in recall-1, 0 lost or with fewer exchanges`; Bob 7 → 24, Grace 22 → 37, Vera 20 → 40 | `11 people in recall-1, 0 lost or with fewer exchanges`; Bob 25 → 45, Grace 17 → 51, Vera 9 → 11 |
+| Alice's lines (examples) | "Morning, Bob. Coffee?"; "You remembered again. I'll try not to drop the beans." | "Yes, I remember. Grace said it was busy, and she wasn't wrong. I'm still catching up from that late start." |
+| Cost | US$0 | `calls 43  input 76900  output 3804  US$0.0199` |
 
 Before #716, the example had `structured_output = "none"` and no `[budgets]` table. A run at `68a312f05` that
 copied it and changed only `model` failed:
