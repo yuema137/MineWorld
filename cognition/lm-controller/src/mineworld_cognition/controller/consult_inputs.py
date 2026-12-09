@@ -1,0 +1,100 @@
+"""What one consult is asked from: the situation, persona, attributes and recalled memory of one trigger.
+
+Shared by the hosted `SeatRunner` and the lockstep `LockstepSeat` (`pr-ma-3-world-day-budgets.md` §4.4), so both
+hosts build the same consult from the same observation, trigger and memory: the seat's state lives in its host, the
+assembly here. Recall is made at the later of the observation's `at` and the trigger's `heard_at` (D-P6-41).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from mineworld_sdk.wire.contract import Observation
+from mineworld_sdk.wire.ids import EntityKey
+
+from mineworld_cognition.config import ControllerConfig, FillConfig
+from mineworld_cognition.controller import fill
+from mineworld_cognition.controller.attributes import SelfAttributes
+from mineworld_cognition.controller.consult import ConsultInput
+from mineworld_cognition.controller.log import DecisionInput
+from mineworld_cognition.controller.memory_view import recall_view
+from mineworld_cognition.controller.persona import Persona
+from mineworld_cognition.controller.prompt import Trigger
+from mineworld_cognition.controller.provenance import SaidFrom
+from mineworld_cognition.controller.situation import Situation, anchors_of
+from mineworld_cognition.memory.home import SeatView
+from mineworld_cognition.memory.names import NameBook
+from mineworld_cognition.memory.retrieve import RecallQuery
+from mineworld_cognition.memory.scopes.host import ScopeDefect
+from mineworld_cognition.memory.scopes.stack import MemoryStack
+
+
+@dataclass(frozen=True)
+class Prepared:
+    """One consult's input, what the decision log records of it, the world instant it is made for, and the scopes
+    recall withheld (each logged by the host before the consult's record, QS28c-3)."""
+
+    consult: ConsultInput
+    decision: DecisionInput
+    world_at: int
+    defects: tuple[ScopeDefect, ...]
+
+
+def prepare(
+    *,
+    seat: EntityKey,
+    store: SeatView,
+    stack: MemoryStack,
+    controller: ControllerConfig,
+    fill_config: FillConfig,
+    said_from: SaidFrom,
+    observation: Observation,
+    trigger: Trigger,
+    heard_at: int,
+    stride_s: int,
+) -> Prepared:
+    """The consult on `trigger`, whose fact is at world time `heard_at`, from `observation` and the seat's memory."""
+    names = NameBook.load(store)
+    situation = Situation.of(observation, names, stride_s=stride_s, locale=controller.locale)
+    persona, _absent = Persona.of(observation)
+    attributes = SelfAttributes.of(observation, controller.locale)
+    counterparts = tuple(person.entity for person in situation.present)
+    if trigger.speaker is not None and trigger.speaker not in counterparts:
+        counterparts = (*counterparts, trigger.speaker)
+    world_at = max(observation.at, heard_at)
+    recalled = recall_view(
+        store,
+        stack,
+        RecallQuery(
+            at=world_at,
+            counterparts=counterparts,
+            words=trigger.words,
+            speaker=trigger.speaker,
+            heard=trigger.event if trigger.kind == "spoken_to" else None,
+            anchors=anchors_of(observation),
+        ),
+        controller.recall_episodes,
+    )
+    memory = said_from.annotate(recalled.section)
+    return Prepared(
+        consult=ConsultInput(
+            seat=seat,
+            persona=persona,
+            situation=situation,
+            memory=memory,
+            trigger=trigger,
+            attributes=attributes,
+            fillables=fill.listed(observation, names, fill_config),
+            locale=controller.locale,
+        ),
+        decision=DecisionInput(
+            persona=persona,
+            situation=situation,
+            memory=memory,
+            trigger=trigger,
+            observation=observation,
+            attributes=attributes,
+        ),
+        world_at=world_at,
+        defects=tuple(recalled.defects),
+    )

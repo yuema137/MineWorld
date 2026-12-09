@@ -258,6 +258,9 @@ LAYERS.update({
     # client_settings with `--ignored --test-threads=1`, minus this OS's named skips (QC-5), which
     # ci_godot.py holds with their reasons; it records the failing tests' names for the night's verdict.
     "clients": [
+        # #750: the warm-up's kill test runs on each OS (on Windows it is the taskkill tree kill); `fast` is
+        # Linux only.
+        ["python3", "scripts/ci_godot.py", "--self-test"],
         ["cargo", "build", "-p", "mineworld-cli"],
         ["python3", "scripts/ci_godot.py", "tests"],
         ["python3", "scripts/ci_godot.py", "coverage"],
@@ -486,6 +489,10 @@ PYTHON_AREA_COMMANDS: list[tuple[str, list[str]]] = [
     # S31-d AC-d-11: the price clerk on a scripted LM (the real cognition process) and on `price-reporter`
     # post the same kind of notice, in two worlds; ignored in `core` for the same reason as Milestone D.
     ("cognition/lm-controller", ["cargo", "test", "-p", "mineworld-cli", "--test", "price_reporter_lm", "--",
+                                 "--ignored"]),
+    # MA-3b (ARC-383): `run --cognition` with a scripted stub child, run by the workspace's interpreter; ignored in
+    # `core` for the same reason. Its refusals start no child and run in `core`.
+    ("cognition/lm-controller", ["cargo", "test", "-p", "mineworld-cli", "--test", "lockstep_run", "--",
                                  "--ignored"]),
     # The memory scale probe (step-28 §15.1.6, AS28-12' approved 2026-12-06): the café for 70 days through the debug
     # binary, about 4 min. A pseudo-area, not a path: scripts/ci_impact.py PROBE_PATHS selects it. `-m scale_probe`

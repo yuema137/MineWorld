@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import asyncio
 import sys
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from typing import Literal
 
@@ -83,11 +83,36 @@ class Failed:
 
 GateOutcome = Completed | Refused | Failed
 
+WALL_LIMITS = frozenset({"calls_per_wall_hour", "tokens_per_wall_day"})
+"""The ceilings on the operator's wall clock: in lockstep they wait instead of refusing (§4.4 rule 2)."""
+
+
+@dataclass(frozen=True)
+class Lockstep:
+    """How a gateway behaves under `run --cognition` (`pr-ma-3-world-day-budgets.md` §4.4): wall time never changes a
+    decision. A wall-ceiling refusal waits `wall_wait_s` and asks again, for as long as it takes; a failed call (a
+    transport failure, a timeout) is sent again, as the identical request, after `backoff_s`, up to `attempts` calls,
+    and then raises `ModelUnavailable`. A world-day refusal is returned as always: it is a function of world days."""
+
+    attempts: int
+    sleep: Callable[[float], Awaitable[None]]
+    backoff_s: float = 1.0
+    wall_wait_s: float = 30.0
+
+
+class ModelUnavailable(Exception):
+    """In lockstep, a model call that failed on every attempt: the run stops (`fatal`) and resumes later, rather
+    than let a wall-time accident decide what the seat does (Q-MA3b-2)."""
+
+    def __init__(self, seat: EntityKey, attempts: int, reason: str) -> None:
+        super().__init__(f"seat {seat}: the model failed {attempts} times; the last: {reason}")
+        self.seat = seat
+
 
 @dataclass(frozen=True)
 class Budget:
     """What every gateway of one process shares: the ceilings, the ledger, the in-flight limit, the
-    admitted-but-uncharged reservations, and the wall clock."""
+    admitted-but-uncharged reservations, the wall clock, and — under `run --cognition` only — the lockstep rule."""
 
     policy: BudgetPolicy
     ledger: Ledger
@@ -95,9 +120,12 @@ class Budget:
     limiter: InFlightLimiter
     reservations: Reservations
     notices: RefusalNotices
+    lockstep: Lockstep | None = None
 
     @staticmethod
-    def of(policy: BudgetPolicy, ledger: Ledger, clock: Clock) -> Budget:
+    def of(
+        policy: BudgetPolicy, ledger: Ledger, clock: Clock, lockstep: Lockstep | None = None
+    ) -> Budget:
         return Budget(
             policy,
             ledger,
@@ -105,6 +133,7 @@ class Budget:
             InFlightLimiter(policy.max_in_flight),
             Reservations(),
             RefusalNotices(),
+            lockstep,
         )
 
 
@@ -128,7 +157,50 @@ class ModelGateway:
         before it reached the backend is `Failed` with reason `queue_timeout` and costs nothing.
 
         `world_at` and `world_instance` are the world instant the call is made for and its world, from the
-        caller's Observation or fact: the world-day ceilings read them and nothing else (MA-3a)."""
+        caller's Observation or fact: the world-day ceilings read them and nothing else (MA-3a).
+
+        Under a `Lockstep` rule, the call is made by `_lockstep`: never `Failed`, never refused by a wall ceiling."""
+        lockstep = self._budget.lockstep
+        if lockstep is not None:
+            return await self._lockstep(
+                lockstep, seat, request, timeout_s, world_at, world_instance
+            )
+        return await self._once(seat, request, timeout_s, world_at, world_instance)
+
+    async def _lockstep(
+        self,
+        lockstep: Lockstep,
+        seat: EntityKey,
+        request: CompletionRequest,
+        timeout_s: float | None,
+        world_at: int | None,
+        world_instance: WorldInstanceId | None,
+    ) -> GateOutcome:
+        """The call asked again, identically, until it completes, is refused by a world-day ceiling, or has failed
+        `attempts` times (§4.4 rules 2 and 3). Below the consult, so a consult never sees a `Failed` and its own
+        re-ask path, whose request could differ, never runs; the cassette holds only the completion consumed."""
+        failures = 0
+        while True:
+            outcome = await self._once(seat, request, timeout_s, world_at, world_instance)
+            match outcome:
+                case Refused(refusal) if refusal.limit in WALL_LIMITS:
+                    await lockstep.sleep(lockstep.wall_wait_s)
+                case Failed(failure):
+                    failures += 1
+                    if failures >= lockstep.attempts:
+                        raise ModelUnavailable(seat, failures, failure.reason)
+                    await lockstep.sleep(lockstep.backoff_s * failures)
+                case _:
+                    return outcome
+
+    async def _once(
+        self,
+        seat: EntityKey,
+        request: CompletionRequest,
+        timeout_s: float | None,
+        world_at: int | None,
+        world_instance: WorldInstanceId | None,
+    ) -> GateOutcome:
         canonical_json(request)
         budget = self._budget
         held = reservation(request)

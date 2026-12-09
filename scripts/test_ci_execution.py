@@ -371,6 +371,25 @@ class ExecutionTests(unittest.TestCase):
         self.assertFalse([c for c in flat if c not in setup and "clients/agent" in " ".join(c)],
                          "an unselected area's tests never run (the static checks cover every area, as on Linux)")
 
+    def test_the_client_scans_are_every_acceptance_test_that_reads_the_clients(self):
+        """#608's red-team note: `ci_impact.CLIENT_SCANS` is exactly the acceptance test targets whose sources name
+        `clients/` (a module under tests/support/ counts for the targets that declare it), so a new scan of the
+        clients is selected by client changes the day it lands. Read with git grep, as the reader search does."""
+        import ci_impact
+        found = subprocess.run(["git", "grep", "-l", "-F", "clients/", "--", "tests/acceptance/tests/*.rs"],
+                               cwd=ci_layer.ROOT, capture_output=True, text=True, check=True).stdout.split()
+        targets = set()
+        for path in found:
+            name = Path(path).stem
+            if "/support/" in path or name in ("mod", "support"):
+                declared = subprocess.run(["git", "grep", "-l", "-F", f"mod {name};", "--",
+                                           "tests/acceptance/tests/*.rs"], cwd=ci_layer.ROOT, capture_output=True,
+                                          text=True, check=False).stdout.split()
+                targets |= {Path(p).stem for p in declared}
+            else:
+                targets.add(name)
+        self.assertEqual(targets, set(ci_impact.CLIENT_SCANS))
+
     def test_fast_installs_godot_only_when_the_change_can_reach_the_parse(self):
         """DP-2 (operator, 2026-12-05): `fast`'s Godot action, the GDScript parse and the slice-probe regression run
         only when `changes` says `gdscript`; no other step of `fast` is gated on it. Read as text."""
