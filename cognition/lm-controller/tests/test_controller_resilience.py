@@ -631,6 +631,8 @@ def test_a_the_world_stays_valid_under_thirty_percent_garbage_and_five_percent_f
     store = tmp_path / "store"
     prompts: list[str] = []
     welcomes: list[float] = []
+    rejoins: list[float] = []
+    """For each handback, seconds from the test seeing its record to the runner's rejoin (printed)."""
     """When each of the runner's joins to Alice's seat was welcomed: a rejoin after a handback adds one."""
     join = SeatSession.join
 
@@ -661,7 +663,10 @@ def test_a_the_world_stays_valid_under_thirty_percent_garbage_and_five_percent_f
                     said += 1
                     joined = len(welcomes)
                     await _await_record(store, before, f"a consult for line {line}")
-                    if _decisions(store)[-1].record.outcome in HANDBACK_OUTCOMES:
+                    if any(
+                        r.record.outcome in HANDBACK_OUTCOMES for r in _decisions(store)[before:]
+                    ):
+                        handed_back = time.monotonic()
                         # The seed's five percent failure ends a consult `fell_back`, and the runner hands the seat
                         # back for `HANDBACK_S`. Wait for its rejoin (a new welcome) before the next line, so that each
                         # line's wait covers a consult, not a handback. A rejoin slower than the handback plus the
@@ -671,6 +676,7 @@ def test_a_the_world_stays_valid_under_thirty_percent_garbage_and_five_percent_f
                             f"the runner's rejoin after the handback at line {line} (#760)",
                             HANDBACK_S + PATIENCE_S,
                         )
+                        rejoins.append(round(welcomes[joined] - handed_back, 3))
             await _stop(task)
             return alice, said
 
@@ -696,6 +702,7 @@ def test_a_the_world_stays_valid_under_thirty_percent_garbage_and_five_percent_f
         garbage = logged.count("garbage")
         print(
             f"AP6-1/2/3: {said} lines said, {len(records)} consults, outcomes {outcomes}, {len(requests)} acted, "
+            f"handback-to-rejoin {rejoins} s, "
             f"{garbage} content failures logged of {len(logged)} logged calls, {len(script.drawn)} calls drawn "
             f"{script.drawn}; Alice's spoke facts {len(spoken)}; Alice's arrivals {len(moved)} in places "
             f"{sorted(set(moved))}; "
