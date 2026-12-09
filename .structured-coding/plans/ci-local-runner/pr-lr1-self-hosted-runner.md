@@ -1,6 +1,6 @@
 # PR LR1 — CI on this Mac: a self-hosted GitHub Actions runner
 
-**Lifecycle:** DRAFT revision 4, for red-team re-review and operator freeze. **Not frozen.** Nothing may be
+**Lifecycle:** DRAFT revision 5, for operator freeze (red-team r4 passed with nits) and operator freeze. **Not frozen.** Nothing may be
 installed, registered, or changed in a workflow or a repository setting until the operator freezes this design.
 Revision 1 (`eab52559`) failed red-team review (`_reviews/804-20261209.md`, R1-R8, N1-N4); §11 traces each finding.
 Revision 2 (`79532df8`) offered Option S (macOS local) and Option L (also Linux local, in a VM). **The operator
@@ -11,7 +11,7 @@ chose the compromise ("折中吧", 2026-12-09):**
 - no Docker runner at all.
 Option L, the VM and every Linux-on-this-Mac item are removed in this revision.
 Revision 3 (`e14f4a82`) failed on narrow points: R3-1, R3-2 and two nits. Revision 4 answers them in §2, §3,
-§6 and §11.
+§6 and §11. Revision 4 (`c8b4ec60`) passed with two text fixes, C1 and C2, and nits; revision 5 applies them.
 **Requirement (operator, 2026-12-09):** "ci用本地的 别用github的" ("use local CI, not GitHub's"). The coordinator
 chose the option: this Mac becomes a GitHub self-hosted runner.
 **Effort:** `ci-local-runner`, one PR (LR1). This file is the step design and the PR design at once.
@@ -69,7 +69,9 @@ is not a control. The job-started hook is the control.
     (`ACTIONS_RUNNER_HOOK_JOB_STARTED`, `…_COMPLETED`), not in a file `mwci` can write.
   - The runner directory `/Users/mwci/ci-runner/mac` is root-owned (755). Only these are `mwci`'s:
     - `_work/` and `_diag/` (writable);
-    - `.runner`, `.credentials` and `.credentials_rsaparams` (readable, mode 600, owner `mwci`).
+    - `.credentials` and `.credentials_rsaparams` (readable, mode 600, owner `mwci`).
+    - `.runner` (the runner's name, labels and work directory) is root-owned, mode 644: `mwci` reads it and
+      cannot change the labels or the work directory.
   - The runner is configured with `--disableupdate`, so it never rewrites its own binaries. Updates are an operator
     step: download, verify, replace as root.
   - Preflight re-verifies the owner and mode of every one of these at every daemon start, and refuses to start on
@@ -92,16 +94,19 @@ is not a control. The job-started hook is the control.
   - the listener runs under a root-owned LaunchDaemon;
   - the job-completed hook kills any `mwci` process not descended from the daemon;
   - A-LR-2b checks for that.
-- **`mwci`'s persistence routes, checked by preflight at every daemon start.** Any hit refuses the start and names
-  it:
-  - `crontab -l -u mwci` is empty;
+- **`mwci`'s persistence routes, checked by preflight at every daemon start and again by the job-started hook
+  before every job.** Both run as `mwci`. Any hit refuses the start or fails the job, naming it:
+  - `crontab -l` (as `mwci`) prints nothing;
   - `/Users/mwci/Library/LaunchAgents` is absent or empty;
   - no login items or `~/.zshrc`, `~/.zprofile`, `~/.bash_profile` or `~/.profile` exist in `/Users/mwci`;
   - the toolchains `mwci` executes are root-owned or the operator's, not `mwci`-writable: `/opt/homebrew`,
     `/usr/local/libexec/mineworld-ci`, and rustup and uv as installed for `mwci` under a root-owned
     `/Users/mwci/.toolchains` (read-only to `mwci`).
-  A route preflight cannot see (for example a file a job leaves in `_work` and a later job executes) remains a
-  residual same-repo risk. The job-started hook removes `_work/*/*` except `target/`.
+  A route preflight cannot see remains a residual same-repo risk. The job-started hook removes `_work/*/*`
+  except `target/`, so the named residue is **`target/`**. A same-repo job can leave a build script output or a
+  binary there that a later job runs (Cargo's build scripts, test binaries). That needs code already trusted to
+  push to this repository. A `cargo clean` happens whenever the cache key changes (the toolchain or the lock file),
+  and the 55 GB prune ages it out.
 
 **I-LR-2, approval as a precondition.**
 - `approval_policy=all_external_contributors` is set and read back before `CI_RUNNER=local` is set. The install
@@ -124,9 +129,15 @@ is not a control. The job-started hook is the control.
 
 - **The lock directory (R3-1).** Slots, `PAUSE` and `PRIORITY_ONLY` all move to `/Users/Shared/mineworld-slots`.
   - Owner root, mode 0770, group `mwslots`, which holds `yuema137` and `mwci`.
-  - An inherited ACL (`chmod +a "group:mwslots allow
-    list,add_file,add_subdirectory,delete_child,readattr,writeattr,readextattr,writeextattr,file_inherit,directory_inherit"`),
-    so every slot directory and file either user creates is removable by the other. No sticky 1777.
+  - Inherited ACL entries for **each user by name** as well as the group: `user:yuema137` and `user:mwci`, each
+    `allow list,add_file,add_subdirectory,delete_child,readattr,writeattr,readextattr,writeextattr,file_inherit,directory_inherit`.
+    Every slot directory and file either user creates is then removable by the other. No sticky 1777.
+  - **Running lanes.** A process started before `yuema137` joined `mwslots` lacks the group. The named
+    `user:yuema137` entry covers it, so it needs no restart. A-LR-3 tests that from a process started before the
+    group change.
+  - **Loud failure.** The new `with-slot.sh` checks the directory first. If it cannot list it or create a slot for a
+    reason other than "exists" (EACCES, ENOENT), it exits 2 with `with-slot: cannot use
+    /Users/Shared/mineworld-slots: <reason>`. It never waits silently or runs the command unslotted.
   - Nothing CI needs stays under `/Users/yuema137`.
 - **`with-slot.sh`, corrected for two users (C-2).**
   - **A live holder counts as alive across users.** The stale check is `ps -p "$pid" >/dev/null`, not `kill -0`:
@@ -138,13 +149,18 @@ is not a control. The job-started hook is the control.
     script.
 - **Cut-over, never two live directories.**
   1. The operator creates `cast-slots/PAUSE`. New heavy jobs wait.
-  2. Wait until `cast-slots/slot-*` is empty: the running jobs drain.
-  3. Install the new `with-slot.sh` by rename. It reads only `/Users/Shared/mineworld-slots`, and the old
-     `cast-slots/` keeps just a `MOVED` note.
-  4. Create `/Users/Shared/mineworld-slots/PAUSE`. **Leave `cast-slots/PAUSE` in place for good.** A process that
-     started on the old script (which `sh` keeps reading from its open file) waits there forever, logging "paused",
-     instead of taking an old slot. The lanes so waiting are restarted on the new script.
-  5. Remove the new `PAUSE` when ready.
+  2. **Drain by filling.** The cut-over script (C-2) loops every second over `cast-slots/slot-1` … `slot-4`.
+     Whenever one is absent, because its job finished or it was never taken, it creates it at once with no `pid`
+     file. It ends when all four exist with no `pid` file.
+     - The old script checks `PAUSE` only at start. A lane already past that check loops over the slots.
+     - The old script reclaims only a slot whose `pid` names a dead process; a slot with no `pid` is busy to it.
+     - So, as each running job ends, its slot is refilled before an old waiter's next 10 s pass, and old waiters
+       find every slot busy forever (logging nothing). The script's 1 s loop wins the race against the old
+       script's 10 s sleep. A-LR-3 tests a waiter racing it.
+  3. Install the new `with-slot.sh` by rename. It reads only `/Users/Shared/mineworld-slots`. The old `cast-slots/`
+     keeps its `PAUSE`, its four `pid`-less slots and a `MOVED` note, permanently.
+  4. Create `/Users/Shared/mineworld-slots/PAUSE`, restart the lanes found waiting on the old script, then remove
+     the new `PAUSE` when ready.
   There is no period in which two directories count slots, so capacity is never doubled.
 - **The job's slot, held by a host process tied to the job (R4).** The job-started hook, as `mwci`:
   1. **Fails closed on the controls.** If it cannot read the directory, or cannot tell whether `PAUSE` or
@@ -281,7 +297,12 @@ build, uv and rustup behave the same. Each moved job is audited in C-1:
   - `PAUSE` holds a new job, and the hook fails the job when the controls are unreadable;
   - a lane waiting on full slots sleeps rather than spins (CPU under 1 % for one minute);
   - a lane reclaims a slot after its holder, `mwci`'s `slot-holder`, is killed;
-  - while CI holds a slot, a lane never removes it (the EPERM case).
+  - while CI holds a slot, a lane never removes it (the EPERM case);
+  - a lane running the **old** script, started before step 1 and past its `PAUSE` check, never takes a slot
+    during or after the drain: when a running job frees `slot-N`, the drain refills it first, and the old waiter
+    waits on the filled `cast-slots/slot-1..4`;
+  - a lane started before `yuema137` joined `mwslots` takes and frees a new slot through the named ACL entry, and
+    the new script exits 2 with its message when the directory is made unreadable.
 - **A-LR-4:** below the disk floor a job fails with `disk floor`, and is classified INCONCLUSIVE.
 - **A-LR-5:** `CI_RUNNER=hosted` sends the next run to hosted runners, and queued runs are cancelled and rerun.
 - **A-LR-6:** the pilot's wall times are recorded, per job, against hosted.
@@ -298,6 +319,7 @@ build, uv and rustup behave the same. Each moved job is audited in C-1:
 | R4 | A host-side slot holder tied to the Worker PID; killed-Worker acceptance A-LR-3. |
 | R3-1 (r3) | `ps -p` liveness across users; no-spin reclaim; a shared directory with an inherited ACL, not 1777; `PAUSE` and `PRIORITY_ONLY` moved with the slots, read fail-closed by the hook; one cut-over behind a drain; `with-slot.sh` replaced by rename; A-LR-3 extended. |
 | R3-2 (r3) | `--disableupdate`; a root-owned runner directory with only `_work`, `_diag` and the credentials `mwci`'s; hook paths in the root-owned plist; preflight re-verifies at every start. |
+| C1, C2, nits (r4) | The old directory is filled with `slot-1..4` lacking `pid` files, so old-script waiters never take a slot. Named ACL entries for `yuema137` and `mwci`. `with-slot.sh` fails loudly on an unusable directory. `.runner` is root-owned. Preflight uses `crontab -l` as `mwci`, and the job-started hook repeats the persistence checks. `target/` is named as the residue. |
 | Nits (r3) | The hook fails closed on a missing `jq`, an unreadable event, or a null `head.repo`. `mwci`'s persistence routes are checked by preflight; the rest is listed as residual risk. |
 | R5 | Light jobs stay hosted. |
 | R6 | Corrected per-OS estimate; pilot; rollback trigger (§7). |
