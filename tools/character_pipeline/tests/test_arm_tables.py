@@ -27,5 +27,7 @@ def test_a_later_round_adds_onto_the_earlier_one_frame_by_frame() -> None:
 
 def test_a_round_that_adds_nothing_ends_the_rounds_and_an_unreached_frame_does_not() -> None:
     assert not arm_tables._adds(_table([0.0, 0.0], [0.0, 0.0]))  # pyright: ignore[reportPrivateUsage]
+    # a frame found short by less than the search's resolution (0.1 deg, 1 mm) is settled
+    assert not arm_tables._adds(_table([0.0625, 0.0], [0.0, 0.0005]))  # pyright: ignore[reportPrivateUsage]
     assert arm_tables._adds(_table([0.0, 0.4], [0.0, 0.0]))  # pyright: ignore[reportPrivateUsage]
     assert arm_tables._adds(_table([0.0, 0.0], [0.0, 0.0], ["Left clip frame 3"]))  # pyright: ignore[reportPrivateUsage]

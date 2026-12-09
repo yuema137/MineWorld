@@ -27,8 +27,10 @@ FORMAT = 1
 # Rounds of the bake on the drawn pose (§9a.2, PR S26-ac C2 finding): the first round models the arm chain's
 # turn alone, but the client's skinning also carries the body's own vertices that are partly weighted to the
 # arm (the flank, a fused hand-to-thigh skin), so each later round solves the remaining clearance on the pose
-# drawn with the previous round's table, until a round adds nothing.
-ROUNDS = 3
+# drawn with the previous round's table, until a round adds nothing beyond the search's resolution. The
+# increments shrink by about 4x a round (measured on all 22 bodies, 2026-12-09: round 2 up to 3.3 deg, round 3 up
+# to 0.9 deg).
+ROUNDS = 6
 ABOUT = (
     "Derived data, never edited by hand: per Stand clip frame, each arm's shoulder abduction (degrees) "
     "and outward wrist offset (metres) that clear the body core by the contact tolerance (PR S26-ac "
@@ -105,10 +107,13 @@ def _bake_round(
 
 
 def _adds(t: Mapping[str, object]) -> bool:
-    """Whether a round's table adds any correction (or reports an unreached frame)."""
+    """Whether a round's table adds a correction beyond the search's own resolution (`THETA_TOL_DEG`,
+    `SHIFT_TOL_M`; a frame the round finds just short of clear by less than that is settled), or reports an
+    unreached frame."""
     arms = cast(Mapping[str, Mapping[str, list[float]]], t["arms"])
-    moved = any(v > 0.0 for rows in arms.values() for key in ("theta_deg", "shift_m") for v in rows[key])
-    return moved or bool(cast(list[str], t["unreached"]))
+    turned = any(v > arm_bake.THETA_TOL_DEG for rows in arms.values() for v in rows["theta_deg"])
+    shifted = any(v > arm_bake.SHIFT_TOL_M for rows in arms.values() for v in rows["shift_m"])
+    return turned or shifted or bool(cast(list[str], t["unreached"]))
 
 
 def _combined(base: Mapping[str, object], added: Mapping[str, object]) -> dict[str, object]:
@@ -198,6 +203,10 @@ def run(
         if from_tables is not None:
             # resume: the given tables are round 1's (a finished bake's), and the rounds go on from them
             current = {b.id: json.loads((from_tables / f"{b.id}.json").read_text()) for b in group}
+            for t in current.values():  # a resumed bake's "not settled" note is the rounds', not a frame's
+                t["unreached"] = [
+                    u for u in cast(list[str], t["unreached"]) if not u.startswith("not settled")
+                ]
             seed = out / f"tables-{start // max(1, batch):02d}-r1"
             seed.mkdir(parents=True, exist_ok=True)
             for body_id, t in current.items():
