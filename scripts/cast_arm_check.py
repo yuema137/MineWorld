@@ -123,8 +123,8 @@ def body_failures(character: str, scene: str, root: Path = ROOT) -> list[str]:
 
 def self_test() -> list[str]:
     """The rules on a table derived from today's files for a made-up body whose scene is `posture.gd` (any file
-    will do): a fresh one passes; a stale input, a planted bake, a short row, an abduction past AAOS and an
-    unreached frame each fail by name."""
+    will do): a fresh one passes; a stale input, an edited combined hash, a planted bake, a short row, an
+    abduction past AAOS and an unreached frame each fail by name."""
     scene = "res://scripts/posture.gd"
     files = {n: content_sha256(ROOT / n) for n in sorted({*INPUTS, *scene_files(ROOT, scene)})}
     good: dict[str, object] = {
@@ -143,6 +143,7 @@ def self_test() -> list[str]:
     stale_files = {**files, INPUTS[0]: "0" * 64}
     cases: list[tuple[str, dict[str, object], str]] = [
         ("stale input", {"inputs": stale_files, "inputs_sha256": combined(stale_files)}, "stale: " + INPUTS[0]),
+        ("edited combined hash", {"inputs_sha256": "0" * 64}, "inputs_sha256 does not match"),
         ("planted", {"plant_arm_adduct_deg": -20.0}, "adduction plant"),
         ("short row", {"arms": {"Right": {"theta_deg": [1.0], "shift_m": [0.0]}}}, "not one per frame"),
         ("past AAOS", {"arms": {"Right": {"theta_deg": [1.0, 2.0, 181.0], "shift_m": [0, 0, 0]}}}, "AAOS"),
