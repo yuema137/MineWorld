@@ -1,5 +1,22 @@
 # MVP-0 status
 
+> **Historical record, not current status (marked 2026-12-08).** This file was last maintained in
+> October 2026: its header says 2026-10-08 and its last content edit was 2026-10-26. Since then the
+> capability rows, the "Shippable artefacts" table, "Current critical-path blocker" and "Stage progress"
+> have fallen behind `main`, and many 🚧 rows now describe merged work. It is kept, not refreshed, because
+> its rows cite the evidence of their time and rewriting them would erase that record. Refreshing it in
+> place would also create a second status authority beside the ones below.
+>
+> Current status lives in:
+> - [`MVP.md`](MVP.md) §9 (the MVP-0 criteria) and §13 (the MVP-0A and MVP-0B acceptance lists);
+> - `.structured-coding/plans/mvp0/overall.md` §4 (requirement coverage) and §7 (current position);
+> - the nightly verdicts in GitHub issue #298.
+>
+> Two sections are still referenced as live checklists and stay authoritative until they are moved:
+> "Carried to milestone F" (cited by [`HUMAN_REVIEW_QUEUE.md`](HUMAN_REVIEW_QUEUE.md) and by
+> `scripts/ci_godot.py`'s coverage list) and "Non-blocking follow-ups". Do not read any other row as a
+> statement about today's `main` without checking it.
+
 The point of this file is to stop MVP-0 being declared complete while a real path is untested.
 
 `✅` means **actually run and inspected**, never inferred from a passing test suite or a
