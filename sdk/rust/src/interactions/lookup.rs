@@ -170,13 +170,31 @@ pub fn permits<S: InteractionSection>(
     action: &ActionTypeId,
     roles: &Roles,
 ) -> Result<(), Rejection> {
+    permits_while::<S>(read, at, action, roles, &BTreeSet::new())
+}
+
+/// [`permits`] while the conditions `held` hold (`ARC-384`): a region's conditional rule decides only when
+/// its condition is held. With nothing held, exactly [`permits`].
+///
+/// # Errors
+///
+/// [`Rejection::PermissionDenied`] when forbidden.
+pub fn permits_while<S: InteractionSection>(
+    read: &WorldRead<'_>,
+    at: PlaceId,
+    action: &ActionTypeId,
+    roles: &Roles,
+    held: &BTreeSet<Condition>,
+) -> Result<(), Rejection> {
     let Some((found, _)) = configured::<S>(read, Some(at)) else {
         return Ok(());
     };
-    if found
-        .here()
-        .permits(&found.classes, action, &subjects(read, roles, Some(at)))
-    {
+    if found.here().permits_while(
+        &found.classes,
+        action,
+        &subjects(read, roles, Some(at)),
+        held,
+    ) {
         Ok(())
     } else {
         Err(Rejection::PermissionDenied)
@@ -207,11 +225,27 @@ pub fn ruling<S: InteractionSection>(
     action: &ActionTypeId,
     roles: &Roles,
 ) -> Ruling {
+    ruling_while::<S>(read, at, action, roles, &BTreeSet::new())
+}
+
+/// [`ruling`] while the conditions `held` hold (`ARC-384`). With nothing held, exactly [`ruling`].
+pub fn ruling_while<S: InteractionSection>(
+    read: &WorldRead<'_>,
+    at: PlaceId,
+    action: &ActionTypeId,
+    roles: &Roles,
+    held: &BTreeSet<Condition>,
+) -> Ruling {
     let Some((found, _)) = configured::<S>(read, Some(at)) else {
         return Ruling::Unconfigured;
     };
     let here = found.here();
-    match here.rule_effect(&found.classes, action, &subjects(read, roles, Some(at))) {
+    match here.rule_effect_while(
+        &found.classes,
+        action,
+        &subjects(read, roles, Some(at)),
+        held,
+    ) {
         Some(effect) => Ruling::Rule(effect == Effect::Permit),
         None => Ruling::Default(here.default == Effect::Permit),
     }
@@ -254,8 +288,17 @@ pub fn conditions<S: InteractionSection>(read: &WorldRead<'_>) -> BTreeSet<Condi
         .map(|(found, _)| {
             core::iter::once(&found.base)
                 .chain(found.region.as_ref())
-                .flat_map(|resolution| &resolution.conditional)
-                .filter_map(|entry| entry.condition.clone())
+                .flat_map(|resolution| {
+                    let parameters = resolution
+                        .conditional
+                        .iter()
+                        .filter_map(|e| e.condition.clone());
+                    let rules = resolution
+                        .rules
+                        .iter()
+                        .filter_map(|rule| rule.condition.clone());
+                    parameters.chain(rules).collect::<Vec<_>>()
+                })
                 .collect()
         })
         .unwrap_or_default()
