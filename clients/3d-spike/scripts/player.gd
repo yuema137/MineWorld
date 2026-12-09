@@ -304,19 +304,57 @@ func _held_step(delta: float) -> void:
 	_held_wish = wish
 	_speed_smooth = 0.0
 	rig.bob = Vector2.ZERO
+	_follow_drawn_head()
 	rig.eye_height = head_height()
 	rig.update(delta)
 
 
-## The `Head` bone's height above this node (metres), or NAN without a skinned body.
+## The `Head` bone's height above this node (metres) as the body was last drawn, or NAN without a skinned body.
+## Held, the eye takes it from every skeleton update ([method _on_drawn]): the pose is animated every drawn frame
+## and physics ticks fall between them, so an eye set only per tick trailed a moving head by up to a tick
+## (measured 10 mm while a seat's cross-fade raised the head, `client_3d_sit_player`, 2026-12-08).
 func head_height() -> float:
 	var human: Human = body.body if body != null else null
 	if human == null or human.skeleton == null:
 		return NAN
-	var b := human.skeleton.find_bone("Head")
+	if human.skeleton == _drawn_skeleton and not is_nan(_drawn_head):
+		return _drawn_head
+	return _head_now(human.skeleton)
+
+
+## The skeleton whose updates the held eye follows, and its `Head` height at the last one (NAN before any).
+var _drawn_skeleton: Skeleton3D
+var _drawn_head := NAN
+
+
+func _head_now(sk: Skeleton3D) -> float:
+	var b := sk.find_bone("Head")
 	if b < 0:
 		return NAN
-	return (human.skeleton.global_transform * human.skeleton.get_bone_global_pose(b)).origin.y - global_position.y
+	return (sk.global_transform * sk.get_bone_global_pose(b)).origin.y - global_position.y
+
+
+## Follows the body's skeleton: each update (after every modifier, the pose drawn this frame) records the head
+## and, while held, puts the first-person eye there at once.
+func _follow_drawn_head() -> void:
+	var human: Human = body.body if body != null else null
+	var sk: Skeleton3D = human.skeleton if human != null else null
+	if sk == _drawn_skeleton:
+		return
+	if _drawn_skeleton != null and is_instance_valid(_drawn_skeleton) \
+			and _drawn_skeleton.skeleton_updated.is_connected(_on_drawn):
+		_drawn_skeleton.skeleton_updated.disconnect(_on_drawn)
+	_drawn_skeleton = sk
+	_drawn_head = NAN
+	if sk != null:
+		sk.skeleton_updated.connect(_on_drawn)
+
+
+func _on_drawn() -> void:
+	_drawn_head = _head_now(_drawn_skeleton)
+	if held and rig != null:
+		rig.eye_height = _drawn_head
+		rig.first_person.position.y = _drawn_head + rig.bob.y
 
 
 ## Back to the controller (the seat let go): the eye returns to standing height.
