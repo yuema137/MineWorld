@@ -198,8 +198,9 @@ class BackendConfig(ConfigModel):
         default=None,
         description=(
             "Wall seconds from a trigger's receipt to the submit for the seats whose `social` tier uses this "
-            "backend, from 1 to 120: a slow local model may need more than a hosted one. Between a seat's own "
-            "override and `[controller]` consult_deadline_s; unset uses `[controller]`."
+            "backend, from 1 to 120: a slow local model may need more than a hosted one. It is keyed on the backend "
+            "of the `social` tier, and applies to every consult of those seats, even one routed to another tier. "
+            "Between a seat's own override and `[controller]` consult_deadline_s; unset uses `[controller]`."
         ),
     )
 
@@ -540,6 +541,8 @@ def controller_for(config: CognitionConfig, seat: str) -> ControllerConfig:
     uses (B2, operator ruling 2026-12-07: a reply deadline per backend), then the seat's own overrides, validated."""
     seat_override = config.seat_overrides.get(seat)
     merged = config.controller.model_dump()
+    # Keyed on the `social` tier's backend: a seat's consults go through that tier today, and the deadline applies to
+    # every consult of the seat, even one a later change routes to another tier (red team 774-771 N4).
     social = config.backends.get(config.tiers.get("social", ""))
     if social is not None and social.consult_deadline_s is not None:
         merged["consult_deadline_s"] = social.consult_deadline_s

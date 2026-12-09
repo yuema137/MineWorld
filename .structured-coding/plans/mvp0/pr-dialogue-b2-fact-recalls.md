@@ -448,3 +448,33 @@ otherwise.
     Qwen 9B limitation, not blocking**: the model paraphrases its facts and needs a re-ask on most turns.
   - The 100-day fallback bound (scripted model, not Qwen) is 3.9 % after the stub fix, so no Qwen ledger entry is
     needed for it.
+- **PR #771; red team `_reviews/774-771-20261208.md`: FAIL on R1, nits N3, N4.** Coordinator's call on R1: add the
+  instruction to the prompt and keep the stub.
+  - [x] *R1:* the prompt's recall rule gains "If those words appear in more than one line, quote the whole line, its
+    time and speaker included." (prompt goldens, the price-clerk cassette and the Milestone D recording follow, each
+    with its writer). The scripted `remembers` now quotes a whole line **only when the request's rules say so**
+    (`WHOLE_LINE_RULE` in the system message), so the 100-day bound measures the prompt: with the rule, 37 of 1 200
+    consults fall back (3.1 %), 2 first answers refused for attribution; with the rule removed (stub kept), 88 of
+    1 200 (7.3 %) and the test fails. Mutants (`_evidence/b2-impl/mutations-8.log`): the instruction removed is
+    killed by the prompt golden (`test_controller_choice.py::test_the_prompt_golden_equals_the_built_request…`) and,
+    separately, by the 100-day bound (`test_milestone_d_fallback.py`).
+  - [x] *N4:* `consult_deadline_s` is keyed on the `social` tier's backend and applies to every consult of those
+    seats, even one routed to another tier: stated in the field's description (`docs/reference` regenerated) and in
+    `controller_for`.
+  - [x] *N3:* one fresh luna session, 8 minutes, Market Town with trial-A check 10's setup (not the gate's
+    conversation; `dialogue-memory-evidence/luna-session-20261208-n3/`, 13 calls, US$0.0063). 8 consults: 3 acted,
+    3 chose nothing, 1 fell back, 1 dropped (a newer line before the submit).
+    - The re-ask sentence fired once: an arrival consult whose fact "Bob Achterberg asked me, …" was
+      `unsupported_fact` ("asked" is not in the line). The re-asked answer gave one recall per fact; its fact named
+      Bob in full while the words did not (`fact_not_said`), so, descriptive, the words were kept without the recall
+      (the consult was then dropped by a newer line, as designed).
+    - The act was handed back once: a greeting to Grace whose words said "350", "07:19" and "07:11" while its facts
+      named "Grace Liu" (the words say "Grace"): both recalls `fact_not_said`, so the numbers were uncovered (C4),
+      re-asked once, and handed back by the safety rule. As designed and fail-closed; it shows the cost of C3 on
+      full names, recorded for the operator's view, not changed.
+  - [x] Ledger: the Qwen 9B (e) result recorded as a model limitation with its numbers and the 2026-12-07 ruling.
+  - [x] The merge of main took main's `consult_inputs.prepare` (the seat's locale now set there) and gave the new
+    lockstep seat the same ledger precheck before a re-ask (`lockstep.py`).
+  - Local on this head: ruff, strict pyright, clippy `-D warnings` clean; Milestone D IC-8, the correction scenario,
+    `b2_dry_case_*` 3/3, g16 ×4, the 100-day bound, the replay tests PASS; the whole cognition test directory with
+    the real binary: 931 passed, 0 failed (`_evidence/b2-impl/heavy-12/real_py.log`).

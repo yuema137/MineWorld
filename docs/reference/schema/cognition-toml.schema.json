@@ -21,7 +21,7 @@
             }
           ],
           "default": null,
-          "description": "Wall seconds from a trigger's receipt to the submit for the seats whose `social` tier uses this backend, from 1 to 120: a slow local model may need more than a hosted one. Between a seat's own override and `[controller]` consult_deadline_s; unset uses `[controller]`.",
+          "description": "Wall seconds from a trigger's receipt to the submit for the seats whose `social` tier uses this backend, from 1 to 120: a slow local model may need more than a hosted one. It is keyed on the backend of the `social` tier, and applies to every consult of those seats, even one routed to another tier. Between a seat's own override and `[controller]` consult_deadline_s; unset uses `[controller]`.",
           "title": "Consult Deadline S"
         },
         "key_env": {

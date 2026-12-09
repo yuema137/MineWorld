@@ -186,6 +186,7 @@ def _system(
             'Each recall is an object {"fact": "<one fact you state, as you state it>", "quote": "<words copied'
             ' exactly from the line under WHAT I REMEMBER that states that fact>"}: one recall for each fact you'
             " state. The quoted line must contain the fact itself: a code or a number must be written out in it."
+            " If those words appear in more than one line, quote the whole line, its time and speaker included."
             " Never write a recall in any other form.",
             'For example: {"act": "say", "to": "<someone you can talk to>", "words": "<what you say>",'
             ' "offer": null, "recalls": [<{"fact": "<a fact you state>", "quote": "<words copied from the line'

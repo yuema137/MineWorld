@@ -38,13 +38,16 @@ design's ledger (linked per row).
 | 2026-12-06 | B2 fact recalls (mvp0/pr-dialogue-b2-impl): the §6 live gate on luna (pre-approval US$20, stop at US$5) | OpenAI · `gpt-5.6-luna` | 9 (warm-up 1 + 7 answered, 2 of them content re-asks + 1 charged without usage) | 0.0045 (upper bound) | 2.1979 | `pr-dialogue-b2-fact-recalls.md` §12; cassettes in `dialogue-memory-evidence/live-gate-20261206-b2-luna/` |
 | 2026-12-07 | B2 fact recalls: the §6 live gate on luna, rerun at `4811dc209` after the operator's 2026-12-07 rulings (FAIL on turn 7, recorded) | OpenAI · `gpt-5.6-luna` | 9 (warm-up 1 + 7 answered + 1 without usage) | 0.0046 (upper bound) | 2.2025 | `pr-dialogue-b2-fact-recalls.md` §12; `dialogue-memory-evidence/live-gate-20261207-b2-luna/` |
 | 2026-12-07 | B2 fact recalls: re-ask probe of that turn 7 (4 + 4 draws) | OpenAI · `gpt-5.6-luna` | 8 (17 284 in, 1 202 out tokens, measured) | 0.0049 | 2.2074 | `dialogue-memory-evidence/reask-probe-20261207/` |
+| 2026-12-07 | B2 fact recalls: the §6 live gate on the local Qwen 9B pin `9c36a8f31547` at `98fa02548`: **(e) FAIL, recorded as a Qwen 9B model limitation, not blocking (operator ruling 2026-12-07)**. (a)–(d) hold; turn 7's place fact "bag moved to the theatre" is `value_missing` against the correction line ("moved" is not in it; §2 fail-closed inflection); its re-ask was unaffordable: warm-up 1 + ledger 9 = 10 = cap, content re-asks per turn 1, 1, 0, 0, 0 | Ollama (local) · `qwen3.5:9b-q4_K_M-mwgate` | 10 | 0 | 2.2074 | `dialogue-memory-evidence/live-gate-20261207-b2-qwen/`; `pr-dialogue-b2-fact-recalls.md` §12 |
 | 2026-12-07 | B2 fact recalls: the §6 live gate on luna at `3ff9d976c` (PASS) | OpenAI · `gpt-5.6-luna` | 9 (warm-up 1 + 7 answered + 1 without usage) | 0.0044 (upper bound) | 2.2118 | `dialogue-memory-evidence/live-gate-20261207-b2-luna-2/` |
+| 2026-12-08 | B2 fact recalls: red team 774-771 N3, one fresh 8-minute luna session (Market Town, trial-A check 10 setup; not the gate's conversation) | OpenAI · `gpt-5.6-luna` | 13 (23 466 in, 1 360 out tokens, measured) | 0.0063 | 2.2181 | `dialogue-memory-evidence/luna-session-20261208-n3/` |
 
-**Running total: US$2.2118 of US$100.00** (last updated 2026-12-07 by the B2 fact-recalls lane; before it, by the
-experiments-1 lane, #743, reconciling with #718). The running totals of the last eight rows continue from the exact sum before them, US$2.0886 (1.54 + 0.5250 +
+**Running total: US$2.2181 of US$100.00** (last updated 2026-12-08 by the B2 fact-recalls lane; before it, by the
+experiments-1 lane, #743, reconciling with #718). The running totals of the last ten rows continue from the exact sum before them, US$2.0886 (1.54 + 0.5250 +
 0.0236), not from the rounded 2.09.
 
-**Luna running total (test LM `gpt-5.6-luna`): US$0.6718 of the pre-approved US$20.00** (2026-12-07: the B2 rows
+**Luna running total (test LM `gpt-5.6-luna`): US$0.6781 of the pre-approved US$20.00** (2026-12-08: the N3 session
+US$0.0063; 2026-12-07: the B2 rows
 below the first B2 gate add US$0.0139: the 4811dc209 gate 12 832 + 944 tokens answered, the probe 17 284 + 1 202, the
 3ff9d976c gate 12 586 + 836, each gate with its warm-up 591 + 25 and one unreported call bounded at 2 000 + 256) — the 2026-11-29 trial
 US$0.5250, the 2026-12-06 MVP-0A check 10 US$0.0236, the #565 gate on luna US$0.0031, the attribution-rule check

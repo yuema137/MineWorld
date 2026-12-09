@@ -26,6 +26,9 @@ from mineworld_cognition.backend.scripted import ScriptedBackend
 from mineworld_cognition.memory.attribution import FactWords
 
 TALK_LINE = "I can talk to: "
+WHOLE_LINE_RULE = "If those words appear in more than one line, quote the whole line, its time and speaker included."
+"""The prompt's rule for a quote whose words more than one line holds (`controller/prompt.py`); the scripted model
+follows it only when the request carries it."""
 MINE = re.compile(r"^(?:Day \d+ \d\d:\d\d: )?I said to ")
 """A line of my own words as the prompt shows it (`I said to Vera: «…»`): never citable (§11.17)."""
 REMEMBERED = re.compile(
@@ -39,6 +42,7 @@ not quoted."""
 def remembers(request: CompletionRequest) -> Completion | BackendFailure:
     """Answer the person who just spoke to me, if I can talk to them, with the earliest line I remember them
     telling me, citing it; else nothing."""
+    system = request.messages[0].text if request.messages else ""
     user = request.messages[1].text if len(request.messages) > 1 else ""
     speaker = speaker_of(user)
     lines = [(words, line) for who, words, line in remembered(user) if who == speaker]
@@ -56,21 +60,23 @@ def remembers(request: CompletionRequest) -> Completion | BackendFailure:
             "to": speaker,
             "words": f'I remember you told me: "…{echo}"',
             "offer": None,
-            "recalls": [cited(line, echo, user)],
+            "recalls": [cited(line, echo, user, whole_line=WHOLE_LINE_RULE in system)],
         }
     )
 
 
-def cited(line: str, fact: str, user: str = "") -> dict[str, str]:
+def cited(line: str, fact: str, user: str = "", *, whole_line: bool = False) -> dict[str, str]:
     """A shown line as the answer cites it (`pr-dialogue-b2-fact-recalls.md` §1): the fact the answer states, as the
     words state it, and the words said in the line, inside `«…»`, quoted whole. When another line said to me under
-    WHAT I REMEMBER (`user`, the request's user message) holds the same words, the whole line is quoted instead, its
-    time and speaker included, so the quote names the one line it means (B2: an ambiguous quote supports nothing).
-    Lines of my own are never citable (§11.17), so they do not make a quote ambiguous."""
+    WHAT I REMEMBER (`user`, the request's user message) holds the same words, and the prompt's rules ask for it
+    (`whole_line`: the system message carries `WHOLE_LINE_RULE`), the whole line is quoted instead, its time and
+    speaker included, so the quote names the one line it means (B2: an ambiguous quote supports nothing; red team
+    774-771 R1: the scripted model does only what the prompt tells a model). Lines of my own are never citable
+    (§11.17), so they do not make a quote ambiguous."""
     words = line.split("«", 1)[-1].rsplit("»", 1)[0]
     section = user.split("WHAT I REMEMBER", 1)[-1].split("WHAT JUST HAPPENED", 1)[0]
     holding = [shown for shown in section.splitlines() if words in shown and not MINE.search(shown)]
-    return {"fact": fact, "quote": line if len(holding) > 1 else words}
+    return {"fact": fact, "quote": line if whole_line and len(holding) > 1 else words}
 
 
 def speaker_of(user: str) -> str | None:
