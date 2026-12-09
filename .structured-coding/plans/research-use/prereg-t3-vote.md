@@ -86,6 +86,19 @@ that fails the check is **void**: it is excluded and reported.
 - MA-3b lockstep and record mode; `summarize = "none"`.
 - Every chosen person-targeted offer's list position is recorded (#768 R-766-6).
 
+### Pending: LM-guard suppression by arm (to be pre-registered when #811 freezes)
+
+The #811 review (conversation closings, coordinator 2026-12-09) flags that the planned LM-controller guard skips
+consults on repeated lines once a conversation has 4 or more lines. In T3 that could suppress the advocate's
+repeated persuasion lines in one arm only, on the outcome's causal path. When #811 freezes, this pre-registration
+adds:
+- guard-suppression counts by arm, as a reported measure;
+- a stop rule if the arms differ, with its threshold set in that revision.
+
+The guard keeps digits in its normal form, so counteroffers stay distinct. `loop_share.py` maps digits to `#`
+because it measures degeneracy, not the guard; the two normal forms are different on purpose. Until #811 freezes,
+nothing here changes.
+
 ### Loop share: a degeneracy check on every LM session (r2, after red-team review 2026-12-09)
 
 Added after exploratory round 1 (`evidence/experiments-2/explore-round1.md`, F1). In the one session run, LM people
