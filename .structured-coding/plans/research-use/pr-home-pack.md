@@ -1,6 +1,6 @@
 # PR design — `home`: each Person's home Place
 
-**Lifecycle: DRAFT r1, 2026-12-09. NOT FROZEN.** Nothing in this document authorizes implementation. It becomes
+**Lifecycle: DRAFT r2, 2026-12-09 (red-team B1, B2 and nits addressed). NOT FROZEN.** Nothing in this document authorizes implementation. It becomes
 implementable only after the operator approves a freeze. §16 lists the operator questions. The execution contract
 in §17 is a draft until then.
 
@@ -214,7 +214,7 @@ by a content test (§12, b1). The loader does not check it.
 
 **Recommendation: a home cannot change at runtime in r1.**
 - No act changes it, and no process does. Any `housed` fact not caused by genesis is refused (§5).
-- `Home` is written once, at genesis, and never removed.
+- `Home` is written once, at genesis, and never removed in r1.
 
 This is the smallest honest model. It is also what every r1 consumer needs:
 - `messages` can rely on a home being stable while a letter is in transit. Its reserved `no-home` return then cannot
@@ -247,6 +247,21 @@ fact type rather than reusing `housed`.
 - **Other packs read `Home` server-side** through the read API (§8). That is world state read by Systems, not
   disclosure. What they reveal in their own facts is their own design's decision; for example, `messages`'
   `recipient-unreachable` is governed by `pr-messages-pack.md`.
+- **Whether a known person can receive letters (red team B2; a requirement on `messages`, recorded here because
+  `home` is what makes it possible).** MSG-b's prompt line "people I can write to: known people who have a home"
+  needs each sender to learn, about each person they know, whether a letter can reach them. Neither design provided
+  that disclosure. The rule is:
+  - `messages`, not `home`, discloses it, because "can receive letters" is a post concept. A world with `home` and
+    without `messages` must reveal nothing about anybody's home.
+  - It is a **boolean per known person**, for example `{ "can-receive-letters": true }`, true exactly when
+    `home_of(person)` is `Some`.
+  - It is disclosed only to an observer who knows that person, by `messages`' own rule for "known".
+  - It **never names or implies which home**: no PlaceId, no place name, no housemates. Two people who share a home
+    are indistinguishable from two who do not.
+  - `home`'s disclosure stays as above: `Home` goes to its own Person only.
+
+  This changes the frozen messages design (a new disclosed record), so it goes to the operator as a messages
+  amendment (Q9). `home`'s API already supports it (`home_of`), so HOME-a does not wait for it.
 - **Wire and clients.** In a world that enables `home`, the self observation gains one record. The 2D and 3D clients
   show nothing new in r1. The MCP agent's generic `inspect` lists the record within its existing budget, because an
   outside agent is a player who knows where it lives (memory `agents-first-class-players`).
@@ -271,6 +286,10 @@ pub fn residents_of(world: &WorldRead<'_>, place: PlaceId) -> Vec<PersonId>;
 - **`residents_of` cost.** It scans `WorldRead::components::<Home>()`, so it is O(people with a home). With the
   research worlds' 10 to 12 people and towns of tens, that is cheaper than keeping an index in sync. An index is a
   later optimization if a measured need appears; no premature abstraction.
+- **No liveness claim.** `home_of` and `residents_of` report recorded homes, nothing more. They do not say a
+  resident is alive, present, awake or reachable. Person retirement is not on main; when it arrives, what happens to
+  a retired Person's `Home` is A-6's design. Until then, a consumer that needs a living person checks liveness
+  through that person's owner (for example `messages`' `died` return), never through `home`.
 - **Absence.** A world that does not enable `home` has no `Home` rows. `home_of` is then `None` for everyone, and
   `residents_of` is empty. A consumer handles "no home" exactly as it handles a world without the pack.
 - **The consumer's dependency** is the consumer's own design.
@@ -300,7 +319,20 @@ pub fn residents_of(world: &WorldRead<'_>, place: PlaceId) -> Vec<PersonId>;
   - `messages` follows its own rule for "no home".
 - **Byte identity.** A world that does not enable `home` is byte-identical in facts, summaries, composition digests
   and saves to the same world on the base commit. `home` touches no other pack's code. The `installed/` lines add a
-  variant to the build, which changes no world that does not name it. This is AC-H6.
+  variant to the build, which must change no world that does not name it. This is AC-H6.
+- **How byte identity is proven (red team B1).** It is proven against the **base build**, never by comparing a
+  stripped copy with the bundled world. A stripped copy run by the head binary only compares the head with itself,
+  and would pass even if installing `home` perturbed every world. The proof (a2 step "base-build parity") is:
+  1. Build the head's release binary.
+  2. Record all four bundled worlds with `scripts/ci_parity.py record --binary target/release/mineworld` (default
+     profile: validate, 300 days in memory with seed 7, 30 days with a save).
+  3. Assert that every world's `summary-300` key equals the `summary-300` that `scripts/baselines.txt` holds for that
+     world at the base commit.
+  4. Assert that a record made the same way by the base commit's binary equals the head's record in every key
+     (`ci_parity.py diff BASE HEAD` reports no difference).
+  5. Show the check is load-bearing with mutant M12 (§15).
+
+  In HOME-a no bundled world enables `home`, so all four must be equal.
 
 ## 11. The two gates and the change-amplification check
 
@@ -325,13 +357,32 @@ Audited files: each person's routine `label: home` place equals the place below,
 
 | World | `world.yaml` | Person files gaining `home: { place: … }` | No home |
 | --- | --- | --- | --- |
-| `worlds/social-cafe` | append `home` to `systems:` (a generic pack may stand anywhere here) | `people/{alice,bob,carol,dev,erin,felix,grace,hana,ivan,otto}.yaml` → `apartments` | `visitor` (the player seat, a guest who "stays" at the apartments), `wanderer` ("passing through") |
-| `worlds/market-town` | append `home` to the generic tail after the six market packs | the same ten files, byte-identical to Social Café's (AC-1 check 3) → `apartments` | `visitor`, `wanderer` |
+| `worlds/social-cafe` | append `home` to `systems:` (a generic pack may stand anywhere here) | `people/{alice,bob,carol,dev,erin,felix,grace,hana,ivan,otto}.yaml` → `apartments`; **`people/visitor.yaml` → `apartments`** (Q5, recommended) | `wanderer` ("passing through") |
+| `worlds/market-town` | append `home` to the generic tail after the six market packs | the same eleven files, byte-identical to Social Café's (AC-1 check 3) → `apartments` | `wanderer` |
 | `worlds/lakeside` | append `home` to `systems:` | `people/{alba,bruno,celia,elin,greta,ines}.yaml` → `cottages`; `people/{dario,finn,hugo,nils}.yaml` → `boathouse` | none |
 | `worlds/bodies-yard` | **unchanged** | none (no routines; a physics test yard) | all; it stays the baseline world without `home` |
 
 - **Placement in the file.** The `home:` line goes directly after `routine:` in each person file, with a one-line
   comment citing this pack. Its place is the same as the routine's `home` segment, so the two can be read together.
+- **The visitor seat (Q5; red team B2).** `visitor` (Vera Lindgren) is the reference human player's seat in Social
+  Café and Market Town. With no home, the player could never receive or read a letter, because `messages` delivers to
+  a home mailbox and reading needs presence there. That would make the reference player unable to use a whole
+  feature.
+
+  *Audit:* neither world has an inn, a guest house or a guest-room Place. The places are `apartments`, `cafe`,
+  `park`, three station places, `store`, `street` and `workplace`. Vera's own routine already ends the day with
+  `{ from: "20:00", place: apartments, label: stay }`: the world already has her staying at The Flats each night.
+  `apartments` is tagged `residential`, so in Market Town she may already sleep there.
+
+  *Recommendation:* give `visitor` `home: { place: apartments }`. She lodges at The Flats, a short let or guest room
+  in the block. This needs no new Place or geometry, and it matches her authored day. The content test (b1) accepts
+  her routine label `stay` for her home place; it does not demand `home`.
+
+  `wanderer` (the second AC-15 player, "passing through") stays without a home. The two player seats then cover both
+  cases: one who can receive letters and one who cannot.
+
+  A dedicated inn or guest-room Place is a content amendment with geometry (A-3), not needed for r1. In Lakeside,
+  every seat already has a home.
 - **Granularity (Q8).** In Social Café and Market Town, ten people share The Flats as one Place. In r1 they are
   housemates of one building, with one front door, which matches the Place as authored. Per-flat Places inside the
   building are a content amendment (A-3). They need the hierarchy Relation and new geometry, which are out of scope.
@@ -359,6 +410,12 @@ change.
 - **I-H5.** A world without `home` is byte-identical to the base.
 - **I-H6.** In worlds that enable `home`, the history changes only by the added genesis `housed` facts and the
   composition entry. Every later fact's type and payload are unchanged; only event ids shift.
+  - The comparison normalizes event ids **wherever they appear**: in the envelope, and inside payloads that cite an
+    event, such as a `because`, a cause field or a `reply_to`-style reference. Both sides are mapped by the same
+    shift.
+  - If any behaviour diverges after normalization, that is a **stop condition**, not a re-record. The likely cause
+    is randomness or ordering keyed by the fact sequence (an event id, a log position or a fact count used as a
+    draw key). It goes to the coordinator with the first differing fact.
 
 ### HOME-a — the pack (branch `mvp1/pr-home-a-pack`)
 
@@ -398,7 +455,9 @@ change.
      - (ii) disclosure: the person's own observation has `home`; another person in the same Place, and a housemate
        in the home, get no `home` about them;
      - (iii) a test-only dependent system that states `housed` from an action, and a second genesis `housed` for
-       the same person: both refused with the named codes;
+       the same person: both refused with the named codes. After each refusal, the test asserts that **no fact was
+       recorded**: the log's length and last event id are unchanged, and no `housed` was added. It also asserts that
+       the existing `Home` is unchanged, or still absent;
      - (iv) the section decoded from YAML text (`serde-saphyr`, as the loader does): `home: apartments`, a missing
        `place`, and `unit:` are each refused with their message.
 4. **Validation plan.**
@@ -448,16 +507,29 @@ change.
      still has the same `home`. `mineworld replay` verifies the save.
    - [ ] `housed_is_in_nobodys_export`: `mineworld perceived --json --person P` for alice, bob, carol and dev lists
      no `housed`. The save's log holds exactly three `housed`, all with `WorldGenesis` causation.
-   - [ ] `removable`:
-     - the copy with `home` removed from `systems:` and every `home:` line removed validates and runs one headless
-       day (seed 7);
-     - its facts are byte-identical to the unmodified bundled `social-cafe` run for one day, seed 7 (I-H5,
-       AC-H6).
+   - [ ] `removal_is_refused_until_the_sections_go`: the fixture with `home` removed from `systems:` but its sections
+     kept fails `validate` with `ContentNeedsASystem` naming `home`. With the sections also removed, it validates and
+     runs one headless day (seed 7). This is a sanity check of the removal path only. It is **not** the byte-identity
+     proof: a stripped copy run by the head binary compares the head with itself (red team B1).
+   - [ ] **Base-build parity (I-H5, AC-H6; red team B1)**, an evidence step, not a `cargo test`. Run through a
+     heavy-job slot:
+     1. Build `target/release/mineworld` at the PR head.
+     2. Run `python3 scripts/ci_parity.py record --binary target/release/mineworld --out <head record>` over all four
+        bundled worlds.
+     3. Each world's `summary-300` must equal its `summary-300` in `scripts/baselines.txt` at the base commit.
+     4. A record of the base commit's release binary (same command, own worktree) must equal the head record:
+        `ci_parity.py diff <base record> <head record>` reports no difference for any world.
+     5. Record the commands, both commits, platform and wall time in §18.
+   - [ ] **M12 proof**: the same steps with the M12 mutant build (§15) must fail, naming the perturbed world and its
+     first differing summary line.
 4. **Validation plan.**
    - `cargo test -p mineworld-cli --test home` through a slot.
-   - Removability parity is checked by comparing the two runs' facts in the test, not by hand.
+   - The base-build parity record and its M12 counter-run, each once, in a heavy-job slot. The default profile is
+     several minutes per world. This is the PR's only heavy job and is not repeated without a reason.
 5. **Acceptance.**
    - All five tests pass on Linux, macOS and Windows CI.
+   - Base-build parity: all four worlds equal to the base, both by `summary-300` against `baselines.txt` and by
+     `ci_parity.py diff`. The M12 counter-run fails as expected.
    - The audience oracle is presence's export and the observation, never a value `home` reports about itself.
 6. **Failure and edge cases.** `housed` facts are ordinary genesis facts. A kill during genesis behaves as it does for
    every section-seeded fact; this pack adds no new case, and the implementation session confirms the existing
@@ -500,7 +572,8 @@ change.
 
 1. **Goal.** The research and reference worlds have homes (§12).
 2. **Scope.**
-   - The 30 person files and 3 `world.yaml` files of §12, with comment updates in their headers. Market Town's
+   - The 32 person files (30 residents, plus `visitor` in two worlds if Q5 is accepted) and 3 `world.yaml` files of
+     §12, with comment updates in their headers. Market Town's
      header continues to state that its person files are Social Café's plus market sections.
    - `tests/acceptance/tests/ac1_composability.rs`: `GENERIC_PACKS` gains `"home"`, with the doc comment's
      history, and an `ARC-35` note recording the operator's ruling on Q5.
@@ -521,7 +594,16 @@ change.
    - The CI impact selection for `worlds/` changes (broad by design: `scripts/ci_impact.py` content roots).
    - **Default parity (I-H6):** a 30-day seed-7 headless run of each of the three worlds, before and after. The
      fact sequences, with event ids removed, are equal except for the added `housed` facts and the composition row.
-     The printed summaries differ only by one `facts housed N` line (N = 10, 10, 10).
+     The printed summaries differ only by one `facts housed N` line (N = 11, 11, 10 with `visitor`; 10, 10, 10
+     without). Event ids are normalized in envelopes and payloads, as I-H6 states. Any other divergence is a stop.
+   - **MCP agent audit.** The agent's `inspect` lists every disclosed component (`view.py` `components_of`), so the
+     self entity of a seat in these worlds gains a `home` record. Before b1 is ready:
+     - list every test under `clients/agent/tests/` that asserts an exact component list, an inspect payload or a
+       byte budget for a seat's own entity in these worlds (for example `test_market_view.py`, `test_mcp_tools.py`,
+       `test_play_lakeside.py`, and `golden/play_prompt.txt`);
+     - check that the recorded fixtures (`fixtures/market-town-*.json`, `social-cafe-*.json`, provenance in
+       `SOURCE.md`) are not compared with a live server;
+     - update any such expectation deliberately, naming it in the evidence. Never loosen one.
    - The cognition pytest selection passes with **no cassette or golden re-recorded**: the perceived stream and
      prompts are unchanged.
 5. **Acceptance.** Every condition above holds, with commands and counts recorded.
@@ -567,7 +649,7 @@ change.
 - **AC-H3.** `Home` reaches only its own person's observation. `housed` is in nobody's perceived export (a1, a2).
 - **AC-H4.** No runtime change is possible in r1 (a1 iii).
 - **AC-H5.** The default worlds of §12 carry the listed homes, consistent with routines and tags (b1).
-- **AC-H6.** A world without `home` is byte-identical to the base (a2 `removable`). The worlds with `home` change
+- **AC-H6.** A world without `home` is byte-identical to the base build (a2 base-build parity, with M12 proving the check is load-bearing). The worlds with `home` change
   only as I-H6 states (b1, b2).
 
 ## 14. Test ownership (`test-ci-gate-rules.md` §26)
@@ -603,6 +685,8 @@ change.
 | M9 | The reduction is moved into `seed` (a write at load, not a reduction), so replay from the log loses `Home` | a2 `kill_and_resume` (replay) |
 | M10 (HOME-b) | One Social Café person file's home differs from Market Town's copy | b1 `ac1_composability` check 3 |
 | M11 (HOME-b) | One person's home differs from their routine's `home` segment | b1 `homes.rs` |
+| M12 | A build in which installing `home` perturbs worlds that do not enable it. Planted as a one-line change reachable from every world, for example `home`'s registration also adding it to an extension list that every world consults, or failing that, any one-step perturbation of a shared constant in the mutant build | a2 base-build parity: `summary-300` differs from `baselines.txt` and `ci_parity.py diff` names the world |
+| M13 | A refused `housed` still records a fact (the refusal is turned into an accepted no-op) | a1 (iii) log-length assertion |
 
 ## 16. Operator questions (each with a recommendation)
 
@@ -630,9 +714,17 @@ change.
   - (b) One PR.
 
   **Recommend (a).**
-- **Q5. Which default worlds get homes.** **Recommend** Social Café, Market Town and Lakeside, with the 30 people of
-  §12. `visitor` and `wanderer` stay without a home. `bodies-yard` stays without the pack. `home` joins AC-1's
-  generic allow-list by an `ARC-35` note.
+- **Q5. Which default worlds and people get homes, including the reference player.** **Recommend:**
+  - Social Café, Market Town and Lakeside, with the 30 residents of §12.
+  - **`visitor`, the reference human player, gets `home: { place: apartments }`.** She lodges at The Flats, where
+    her routine already has her stay each night. Neither world has an inn or guest room (audited). Without a home,
+    the player could never receive or read letters.
+  - `wanderer` ("passing through") stays without a home, so the two player seats cover both cases.
+  - `bodies-yard` stays without the pack.
+  - `home` joins AC-1's generic allow-list by an `ARC-35` note.
+
+  The alternative is to leave `visitor` without a home, accepting that the reference player is shut out of letters
+  until a guest-room Place exists (A-3).
 - **Q6. The section's form.**
   - (a) Map only: `home: { place: apartments }`. It leaves room for `household:` and `tenure:` later.
   - (b) Also the short form `home: apartments`.
@@ -646,6 +738,22 @@ change.
   - (b) Split The Flats into per-flat Places now, or add the relation now.
 
   **Recommend (a).** Per-flat Places (A-3) and the relation with households (A-2) come later.
+- **Q9. A messages amendment: "can receive letters" (red team B2).** MSG-b's "people I can write to: known people
+  who have a home" needs a disclosure that neither design has. **Recommend:** `messages` discloses, to an observer,
+  for each person that observer knows, one boolean `can-receive-letters` (true exactly when `home_of` is `Some`),
+  and never which home (§7). It is recorded as a revision of the frozen messages design, in MSG-a or MSG-b, as the
+  messages lane proposes. `home` itself discloses nothing to others. This does not block HOME-a.
+- **Q10. A messages amendment: postal locality for a sender with no home.** The frozen messages design decides
+  local (1 day) or far (2–5 days) from the sender's and the recipient's homes. A sender without a home (`wanderer`,
+  a newcomer) has none to measure from. The options:
+  - (a) the origin is the Place the letter is posted from (the sender's location at dispatch), when the sender has
+    no home;
+  - (b) a sender without a home may not send (`no-return-address`);
+  - (c) always treat it as far.
+
+  **Recommend (a).** A postmark records where a letter was posted, so this is the realistic rule, and it keeps
+  `wanderer` able to write. A sender without a home has no address for returns, so a `message-undeliverable` still
+  reaches them as their own fact, which needs no address. This is the messages lane's change, reviewed with Q9.
 
 ## Later amendments (not in this PR; each its own design)
 
@@ -704,8 +812,26 @@ NORMAL STOP:             each PR READY FOR OPERATOR REVIEW with CI green on the 
 ## Revisions
 
 - **r1** (2026-12-09): first draft, from the MSG-a S1 ruling and the audit above.
+- **r2** (2026-12-09): the red team's review `_reviews/805-20261209.md` failed r1 on two blockers.
+  - **B1, the removability proof was vacuous.** A stripped copy was compared with the bundled world, both run by the
+    head binary. The proof is now base-build parity (§10, a2): the head release binary records all four worlds;
+    `summary-300` is compared with the base's `baselines.txt`; `ci_parity.py diff` is run against a base-binary
+    record; and mutant M12 perturbs worlds that do not enable `home`. The old test became a sanity check of the
+    removal path.
+  - **B2, MSG-b's "known people who have a home" had no disclosure.** §7 now specifies that `messages` discloses a
+    per-known-person boolean `can-receive-letters`, never which home (Q9). Q5 now covers the `visitor` seat: audited,
+    no inn or guest room exists, and the recommendation is a home at The Flats. Q10 covers postal locality for a
+    sender without a home.
+  - **Nits:**
+    - "never removed in r1" (§6);
+    - `home_of` and `residents_of` make no liveness claim (§8);
+    - I-H6 normalizes event ids inside payloads, and names divergence from fact-sequence-keyed randomness as a stop;
+    - b1 audits the MCP agent's view tests, goldens and fixtures;
+    - a1 (iii) asserts that a refusal records no fact (M13).
 
 ## 18. Progress and evidence
 
 - 2026-12-09: draft r1 written on `docs/home-pack-design` from `origin/main` e40c664a1. Design only; no
-  production code. Awaiting the red team and the operator's answers to Q1–Q8.
+  production code.
+- 2026-12-09: r2 addresses the red team's B1, B2 and nits (Revisions). Awaiting the re-review and the operator's
+  answers to Q1–Q10.
