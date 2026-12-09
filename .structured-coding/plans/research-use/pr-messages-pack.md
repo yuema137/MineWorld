@@ -381,6 +381,31 @@ MSG-a and MSG-b are the MVP of the feature; MSG-c and MSG-d follow.
   never a body), with privacy tests and a raw-disclosure mutant; F2, `n` advances at the first fact naming the id
   (`postage-requested`, or `message-sent` at postage 0), so a refused postage never reuses `(sender, n)`, with a
   vector and a mutant.
+- **r6, operator-ruled amendments 2026-12-09** (relayed by the coordinator, on MSG-a's start-up stop, §16):
+  - **S1(a):** a Person's home comes from a small **`home` System Pack**, designed, frozen and merged as its own
+    prerequisite PR. `messages` reads it as an **optional dependency**; a person without a home is covered by
+    the existing `recipient-unreachable` (at send) and `no-home` (at delivery). The "existing home component"
+    of §7 and §15 is replaced by this pack's component. **MSG-a resumes only after the `home` pack merges.**
+  - **S2(a):** `PostageRequested` (owner still `messages`) lives in a tiny shared crate holding only that type,
+    added by an explicit workspace-member line, so `economy` and `messages` both depend on it without a Cargo
+    cycle (`ARC-28` item 3 kept). `economy`'s change in §9 gains that one Cargo line.
+  - **S3:** the body's NFC normalization adopts `unicode-normalization`, with a `DEP-` record in
+    `docs/decisions/`.
+  - **`max_body_bytes`:** accepted as an optional key of `configure/messages.yaml` with the default 4 000.
+  - **Q9 (with the `home` pack freeze):** `messages` discloses to an observer, for each person the observer
+    knows, one boolean **`has-postal-address`**, computed from `home_of`; never which home, never housemates.
+    It promises an address, not delivery: a full mailbox or a death stays a `message-undeliverable` return.
+    MSG-b's "People I can write to" reads this record.
+  - **Q10 (with the `home` pack freeze):** a sender without a home has as **postal origin the Place the
+    letter is posted from**, like a postmark; locality (§3.2) compares that Place's postal area with the
+    recipient's home's. `messages` reads the sender's current Place through presence's published API
+    (`mineworld_presence::Presence`). *Dependency check (audit 2026-12-09):* presence is **not** in §7's
+    dependency list, and `messages` does not exist yet, so nothing declares it. `messages` already needs
+    presence's current Place for the at-home envelope projection, the read offers and this origin, and links
+    `mineworld-presence` for `PerceptionProvider` as every pack does; it declares
+    `depending_on([PresenceSystem::ID])`, as `conversation` and `economy` do
+    (`systems/conversation/src/system.rs`, `systems/economy/src/system.rs`). A bounded consequence of Q10, not
+    a further change.
 
 ## 15. Execution contract
 
@@ -479,3 +504,64 @@ otherwise.
 ## 16. Progress and evidence
 
 - 2026-12-09: frozen at r5 (this commit). Implementation not started.
+- 2026-12-09, MSG-a implementation session (worktree `impl-msg-a`, branch `mvp1/pr-msg-a-pack` from
+  `origin/main` e40c664a1 merged with `docs/messages-design` e7ba1c2bd). **STOPPED before a1 on §15 stop
+  conditions.** No production code written. The start-up audit found two false premises in the frozen design
+  and one dependency the design implies but does not record.
+
+  **S1. No home component exists (stop: a central assumption is false; resolving it changes ownership).**
+  - *Previous assumption:* "Reads, never writes: the home of each Person (the existing home component)" (§7);
+    §15 lists "the home component" as on main already.
+  - *Audit evidence:* no component, relation, section or attribute names a Person's home anywhere in
+    `systems/`, `contracts/`, `kernel/`, `worldpack/`, `authoring/` or `cognition/` (searched `home`,
+    `residence`, `household`, `lives`, `dwelling`). What exists: `sleep` treats any Place tagged `residential`
+    as somewhere to sleep (`systems/sleep/src/place.rs`, not per Person); `motivated` gives a Place the role
+    Home from configured tags (`cognition/motivated/src/considerations.rs` `role_of`, not per Person); people's
+    schedules carry a free-text segment label `home` (`worlds/*/people/*.yaml`, a world's own word, e.g.
+    `{ place: apartments, label: home }`). `CORE_CONCEPTS.md` names `PersonMovedHome` only as an example
+    event.
+  - *Consequence:* `recipient-unreachable`, the `Mailbox` on the home Place, `read-message`'s
+    `Specific(home)`, `no-home` returns and postal locality (the sender's and recipient's homes) all need a
+    per-Person home Place that no pack owns. Choosing who owns "home" and how a world authors it is an
+    ownership and ontology decision.
+  - *Options:* (a) a small `home` (or `residence`) System Pack, its own PR first: `Home { place }` on a
+    Person from a person-file section, genesis only in r1, `messages` reading it as an optional dependency
+    (generic; `sleep` and `motivated` could later read the same); (b) `messages` owns a mailing address of its
+    own: a `messages: { address: <place> }` person-file section and a `MailingAddress` component, scoped to
+    post so it does not claim the ontology word "home"; (c) derive it from the schedule label `home` or the
+    `residential` tag: rejected, a free-text label and a non-personal tag.
+  - *Recommendation:* (a), as the ontology-correct and reusable concept; (b) is acceptable if the operator
+    prefers no new pack now.
+
+  **S2. Crate cycle between `messages` and `economy` (stop: the honest fixes change structure or ownership).**
+  - *Audit evidence:* `messages` must read economy's `Wallet`/`balance` for the `cannot-pay` precondition
+    (§3.3 step 1) and decode economy's `postage-paid`/`postage-refused` (§3.3 step 4), so
+    `mineworld-messages` depends on `mineworld-economy`. `economy` must decode `postage-requested`, a
+    `messages` fact (§4, §7), and `ARC-28` item 3 requires decoding through the owner crate's published type
+    ("a local mirror of another pack's payload is refused in review"), so `mineworld-economy` would depend on
+    `mineworld-messages`. Cargo refuses the cycle.
+  - *Options:* (a) a vocabulary crate for the postage request, e.g. `systems/messages/postage`
+    (`mineworld-messages-postage`), holding `PostageRequested` with `OWNER = messages`; `economy` and
+    `messages` both depend on it; one explicit workspace-member line (the `systems/*` glob does not reach a
+    nested crate). Ownership, facts and `ARC-28` are unchanged; `economy`'s change gains one Cargo line
+    beyond §9. (b) Make `postage-requested` economy's vocabulary stated by `messages` (`ARC-26`): changes the
+    frozen ownership and forces a declared dependency on `economy`, breaking the optional dependency and
+    removability with postage 0. (c) Drop the wallet precondition: changes the frozen `cannot-pay` refusal.
+  - *Recommendation:* (a).
+
+  **S3. NFC normalization needs a new dependency (recorded for the operator's confirmation).**
+  - §3 requires the body "NFC-normalized". No Unicode normalization exists in the workspace or `Cargo.lock`.
+    The reuse path is to adopt `unicode-normalization` (MIT/Apache-2.0, pure Rust) with a `DEP-` record, per
+    `REUSE_POLICY.md`; the alternative is to drop NFC from r1.
+
+  **Bounded note (no decision needed):** §3 names `max_body_bytes` (default 4 000) but §3.1's YAML omits it;
+  the implementation would accept it as an optional configuration key with that default.
+
+  **Not a conflict:** #799 (`pr-scheduled-acts.md` on `impl-sa-scheduled`) defers `send-message` to "#798,
+  with fields from that pack's own types"; it names no payload that differs from §3.
+- 2026-12-09: **operator ruled on S1–S3** (recorded as r6 in §14): S1(a) a separate `home` pack first, read as an
+  optional dependency; S2(a) a shared crate holding only `PostageRequested`; S3 adopt `unicode-normalization`
+  with a `DEP-` record; `max_body_bytes` optional, default 4 000. With the `home` pack freeze, Q9
+  (`has-postal-address` disclosure) and Q10 (a homeless sender's postal origin is the posting Place; presence a
+  declared dependency) were added to r6. **MSG-a is WAITING for the `home` pack to
+  merge**; then main is merged into `impl-msg-a` and a1 begins. Worktree kept, branch not pushed.
