@@ -1,7 +1,9 @@
 # Pre-registration — T1: relation networks, and familiarity and regard diverging
 
-**Status.** `DRAFT — ON HOLD` (coordinator, 2026-12-07): H1.4's level-4 outcome is being redesigned, and the operator
-chooses among the red-team options (`_reviews/770-20261207.md`). Only the smaller points R1, N1 and N2 are applied here.
+**Status.** `DRAFT r2` (2026-12-08): H1.4 is rewritten after the operator's ruling of 2026-12-07 on the red team's options
+(`_reviews/770-20261207.md`): **C** (regard acting apart from familiarity) and **D** (network outcomes `motivated`
+lacks) are co-primary with a Holm correction; the familiarity percentile is descriptive only; a pilot feasibility
+rule gates each outcome.
 This is a pre-registration under the approved plan [`research-plan-social-sim.md`](research-plan-social-sim.md)
 (APPROVED 2026-12-07). It is to be red-teamed and frozen before the T1 pilots. No luna call is made until MA-3b
 (#751) and the `shuffle_people` PR (#768, G-13) have merged and the coordinator gives the go.
@@ -39,18 +41,20 @@ contacts depend on how others treated them before.
 | S-rule-d{30,0,100} | decay30 at each decline level | all `rule` | 1…30 | H1.1 (relation-blind null) |
 | S-mot-d{30,0,100} | same | all `motivated` | 1…30 | H1.2, H1.3 |
 | S-sc-rule, S-sc-mot | Social Café (shipped) | all `rule` / all `motivated` | 1…30, 14 days | robustness |
-| L-luna | decay30 (decline −30) | all luna | pilots 101–102; confirmatory 1…n | H1.4 |
-| L-cut | decay30 without `relationships`, LM memory off (if G-14 confirms a no-memory policy) | all luna | 1…n, paired | channel-cut placebo |
+| L-luna | decay30 (decline −30) | all luna | pilots 101–102; confirmatory 1…n, n ≥ 6 (§5 Holm) | H1.4 C, D |
+| S-rule-5d, S-mot-5d | decay30 (decline −30), **5 days** | all `rule` / all `motivated` | 1…n and 101–102 | the paired scripted baselines for C and D, same duration as the LM arm |
+| L-cut | decay30 without `relationships`, LM memory off (if G-14 confirms a no-memory policy) | all luna | 1…3 | channel-cut check (§5; not Holm-tested) |
 | L-qwen | decay30 | all Qwen | 1…3 | reported |
 
 **If G-14 cannot turn memory off (red-team N1 on #770),** L-cut keeps the L3 "People I know" familiarity cue and is not a
 channel cut. It is then **invalid and not run.** In its place:
-- H1.4(iii) is dropped;
-- the level-4 claim rests on (i) and (ii) against the stronger scripted baseline, together with the covariate
-  analyses: the effect must survive conditioning on list position **and** on L3 rank;
+- the channel-cut check of C and D is dropped;
+- the level-4 claim rests on C and D against the stronger scripted baseline, with C also reported conditioned on
+  list position **and** on L3 rank;
 - the theme is reported as "level 4 without a channel-cut placebo". That limitation is stated in the verdict.
 
-Scripted baselines for H1.4 are the **first 5 days** of S-rule-d30 and S-mot-d30, for seeds 1…n (the same seeds).
+Scripted baselines for C and D are the **5-day** scripted arms S-rule-5d and S-mot-5d (free; run in phase 1b), with the
+same seeds as the LM sessions, so every difference is paired.
 **n comes from the pilots** (plan §2.1 item 1). If n > 5, the theme goes back to the operator (Q-RP-4).
 
 ## 4. Outcomes (on facts, the same script in every arm)
@@ -79,34 +83,63 @@ Scripted baselines for H1.4 are the **first 5 days** of S-rule-d30 and S-mot-d30
 ## 5. Hypotheses
 
 Tests follow plan §2.1.
-- **LM contrasts:** exact one-sided sign-flip test on d_s − Δ (H0: mean ≤ Δ), paired by seed, with a t-interval.
+- **LM contrasts:** the exact one-sided sign-flip test on d_s − Δ (H0: mean ≤ Δ), paired by seed. Zeros count
+  against. Each contrast is reported with a t-interval.
 - **Scripted arms:** 30 seeds with bootstrap intervals.
+
+**Level 4 for T1 (operator ruling, 2026-12-07): C and D are co-primary, with a Holm correction across the two.**
+- The smaller of their two p-values must be ≤ 0.025, and the other ≤ 0.05. Level 4 needs at least one of C and D
+  to pass under Holm. The verdict names which.
+- **Consequence for n.** The exact one-sided test's smallest attainable p is 1/2ⁿ: 0.031 at n = 5, and 0.016 at
+  n = 6. **Under Holm, n = 5 can never pass the stricter step, so n ≥ 6.**
+- By ruling Q-RP-4, any n above 5 goes to the operator **before** the confirmatory sessions. n is set from the
+  pilots by plan §2.1 item 1's simulation, run at the Holm level (α = 0.025 for the stricter step), and is never
+  below 6.
 
 | ID | Level | Hypothesis | Test and threshold | Counts against |
 | --- | --- | --- | --- | --- |
 | H1.1 | 2 | `rule` is relation-blind in the new world | percentile in [0.48, 0.52], bootstrap CI inside [0.46, 0.54], at every decline level | outside |
-| H1.2 | 3 | `motivated` prefers known partners, and the decline penalty acts | percentile ≥ 0.55 (CI lower bound > 0.52) at every level. P(re-invite \| declined) is monotone over the decline levels 0 > −30 > −100 (3 levels, CIs not overlapping in that order) | percentile ≤ 0.52, or not monotone |
+| H1.2 | 3 | `motivated` prefers known partners, and the decline penalty acts | percentile ≥ 0.55 (CI lower bound > 0.52) at every level; P(re-invite \| declined) monotone over the decline levels 0 > −30 > −100, with CIs not overlapping in that order | percentile ≤ 0.52, or not monotone |
 | H1.3 | 3 | Ties beyond co-presence | `motivated`: friendly-tie clustering − co-presence null ≥ +0.05, CI excluding 0; `rule` ≤ 0 | ≤ 0 |
-| **H1.4 (primary)** | 4 | luna chooses partners by relations, and regard acts apart from familiarity | (i) d_s = luna percentile − max(rule, motivated) percentile, Δ = 0.08. (ii) Divergence: d_s = (luna gap) − (the stronger scripted gap, i.e. the more negative of the rule and motivated gaps, same seed; red-team R1 on #770), decreasing, Δ = 0.15, tested on −d_s − Δ. (iii) In L-cut, neither (i) nor (ii) holds (paired, its interval includes the scripted value) | (i) or (ii) not significant; L-cut keeps the effect; the effect disappears when conditioned on list position |
+| **H1.4-C (co-primary)** | 4 | **Regard acts apart from familiarity: a well-known person whose relation soured is invited less** | Session value: the divergence gap of §4, P(invite \| regard < 0) − P(invite \| regard ≥ 100) within familiarity terciles. d_s = (luna gap) − (the more negative of the `rule` and `motivated` 5-day gaps, same seed); decreasing direction, Δ = 0.10; tested on −d_s − Δ. **Only paired differences count:** the `rule` gap is not 0 (+0.10/+0.17; positions are not facts, G-15) | not significant under Holm; or below the feasibility minimum (dropped) |
+| **H1.4-D (co-primary)** | 4 | **luna people form a network that `motivated` does not: ties beyond co-presence** | Session value: friendly-tie clustering − co-presence null at the same density (§4). d_s = (luna value) − (the larger of the `rule` and `motivated` 5-day values, same seed); Δ = 0.10. Second outcome, **isolates** (persons with no friendly tie): luna minus the smaller scripted count; reported with a t-interval, not tested | not significant under Holm; or below the feasibility minimum (dropped) |
+| H1.4-(i) | — (descriptive) | Familiarity percentile of chosen partners | reported for every arm, also conditioned on prompt list position and on L3 rank (§4); **not a test** | — |
+| H1.4-cut | — (check) | No C or D without relation information | in L-cut (3 sessions, if G-14 allows), the C and D session values lie within the scripted range | an effect without relation information, reported as a threat to C and D |
 | H1.5 | 4 (report) | Qwen, same protocol | reported; a Qwen-only shortfall is a model limitation | — |
 
-**Note from analysis development (2026-12-07): the scripted divergence gap is not 0.**
-- On batch-1 Market Town data, the divergence measure for `rule` is **+0.10 and +0.17** (seeds 1–2), not the 0 the
-  plan's text assumed. `rule` invites uniformly among people **within its 3 m invite reach**, but the measure's
-  opportunity set is everyone in the place, because positions are not facts (G-15).
-- Pairs with negative regard (earlier declines) are pairs that were often within reach of each other, so they stay
-  over-represented among invitees.
-- **H1.4(ii) therefore uses the paired difference from `rule`, never `rule` = 0.** The rule gap is reported per seed
-  as the baseline. The plan's "0 ± 0.05" is withdrawn for this measure.
+**Pilot feasibility rule (operator ruling).** Before any confirmatory session, the 2 pilot luna sessions must reach
+these minima per session. An outcome that misses is **dropped before the confirmatory runs**, reported as "not
+feasible at this setting", and the Holm family shrinks to the remaining outcome.
+- **C:** at least **5 soured-tie events**, and at least **10 invitation opportunities in each regard class**
+  (regard < 0 and regard ≥ 100), pooled over the familiarity terciles where both classes occur.
+  - A soured-tie event is an `invitation-declined` whose inviter's prior familiarity toward the invitee is in the
+    session's top tercile: a well-known person declining.
+- **D:** at least **6 friendly ties** formed per session, and at least 3 people with 2 or more friendly ties, so
+  that clustering is defined.
+- **Per seed and per arm (red-team F2 on r2).** The minima are checked for each session separately. **Only the luna
+  pilots decide whether an outcome is dropped.** In the paired scripted sessions a miss is handled seed by seed:
+  - **D (red-team F1 on r2).** A scripted session that misses D's minimum has, at most, a clustering of 0. It counts
+    as **max(0, the other scripted arm's value for that seed)**, so the comparator never gets weaker than an arm that
+    formed ties, and stays paired by seed. If both scripted arms miss in a seed, that seed's comparator is 0.
+  - **C.** A scripted session without both regard classes has no gap. It takes the other scripted arm's gap for
+    that seed; if both lack one, the seed's comparator is 0. Every substitution is listed in the findings.
+- **C's weights (red-team F2).** The gap is stratified by familiarity tercile and combined with **fixed weights:
+  each tercile's share of the session's opportunities**, over the terciles where both regard classes occur (as
+  `scripts/analyse.py` `divergence_gap` computes). The 10-per-class minimum is counted over those terciles pooled.
 
-**Note from phase 0 (the after-#689 pass, 30 seeds × 3 worlds).**
-- `motivated` now prefers known partners strongly: percentile 0.81–0.85. Removing `relationships` returns it to
-  0.49–0.51.
-- So `motivated` is the **stronger scripted baseline** for H1.4(i).
-- luna must therefore beat a percentile of about 0.85 by 0.08. That is near the ceiling, and it is stated here so
-  that a null is not misread.
-- The red team should confirm whether H1.4(i)'s comparison stays "max(rule, motivated)" (the plan's rule) or
-  becomes luna against `rule` with `motivated` reported. The plan's rule is kept unless changed before the freeze.
+**Note: the scripted divergence gap is not 0 (2026-12-07).**
+- On batch-1 Market Town data, the divergence measure for `rule` is **+0.10 and +0.17** (seeds 1–2); phase 1 gives
+  +0.05 to +0.07.
+- `rule` invites uniformly among people **within its 3 m reach**, but the measure's opportunity set is everyone in
+  the place, because positions are not facts (G-15). Pairs with negative regard (earlier declines) were often
+  within reach of each other, so they stay over-represented among invitees.
+- C therefore uses only paired differences from the stronger scripted gap.
+
+**Note from phase 0 and phase 1.**
+- After #689, `motivated` prefers known partners (percentile 0.81–0.86) and its divergence gap is already −0.21 at
+  decline −30 (14 days). So C asks luna to go **beyond** `motivated`.
+- `motivated`'s clustering is −0.59 below the co-presence null, and `rule`'s −0.14. D's baseline is therefore the
+  larger, `rule`'s.
 
 ## 6. Prompt-leak audit
 
@@ -116,9 +149,13 @@ Tests follow plan §2.1.
 
 ## 7. Cost and stop rules
 
-- About US$0.70 per 5-day, 12-seat session.
-- Pilots 2 + 5 + 5 cut = US$8.4 at n = 5 (plan §7).
-- Recomputed from the pilots. n > 5, or a cost above the estimate, returns to the operator.
+- About US$0.70 per 5-day, 12-seat session (plan §7 basis). Scripted 5-day baselines cost nothing.
+- At the minimum n = 6 (Holm): 2 pilots + 6 confirmatory + 3 channel-cut = 11 sessions = **US$7.7**. This is less
+  than the plan's US$8.4: the channel cut is now a 3-session check, not a paired n-session arm.
+- Plan total with T2 US$6.6 and T3 US$3.8: **US$18.1** against the US$19.0 hard stop. A pilot-derived n of 7
+  still fits (US$18.8); n ≥ 8 does not.
+- **Operator gates (ruling Q-RP-4):** any n > 5, and therefore every confirmatory T1 run, is put to the operator
+  first. So is a cost above the estimate. The pilots themselves (US$1.4) are inside the pre-approval.
 
 ## 8. What this does not show
 
