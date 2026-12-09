@@ -36,32 +36,46 @@ On `main` this cannot be expressed:
 
 ## 3. Design
 
-The design reuses GOV-a's contract unchanged, and adds two answering packs. A ballot-free scheduler is a separate,
-optional Phase B.
+The design adds two answering packs. A2 stays within GOV-a's grammar. A1 needs the operator's choice between a GOV-a
+amendment and a parameter that bends GOV-a's intent (§3.1). A ballot-free scheduler is a separate, optional Phase B.
 
-### 3.1 Phase A: two more packs answer Provisions (no change to governance)
+### 3.1 Phase A: two more packs answer Provisions (no change to the governance pack itself)
 
-**A1. `conversation` answers Provisions with a place-scoped parameter.**
-- **New parameter** in conversation's section: `talk_enabled: bool = true`, looked up with the speaker's place.
-  Its roles are actor, target and place, as conversation's existing parameters.
-- **Validation.** `talk` is refused `Unavailable` with the detail "talk is not allowed here now" when
-  `talk_enabled` is false for the speaker's place at that instant. The offer says the same.
-- **Why a parameter and not a rule.** GOV-a deliberately allows `while:` only on parameter entries. "Rules,
-  consequences and regions cannot carry `while:`" (`pr-gov-a-provisions.md` §3.2). A parameter keeps GOV-a's
-  grammar as frozen.
-- **Opt-in, exactly as `employment` does** (`pr-gov-a-provisions.md` §3.3):
+**A1. `conversation` lets a Provision forbid talk in a place: two honest options (red-team G20-1).**
+
+Forbidding talk in a place is a **rule**. `conversation` already expresses it through `regions:` entries (T2's
+channel-cut uses exactly that). GOV-a excluded `while:` on rules, consequences and regions on purpose
+(`pr-gov-a-provisions.md` §3.2). So a mid-run talk ban needs one of two things. The operator chooses.
+
+- **(a) Amend GOV-a: allow `while:` on region entries.**
+  - `regions: { cafe: { rules: [ { action: talk, effect: forbid, while: cafe-quiet } ] } }`.
+  - The SDK's Interaction List grammar gains `while:` on region rule entries, for packs that opt in. Precedence
+    follows GOV-a's rule: a conditional entry whose condition holds wins over an unconditional one of equal
+    specificity.
+  - **A real GOV-a change:** an amendment to `pr-gov-a-provisions.md` §3.2, a `MODULE_SPEC.md` §4.2 grammar change,
+    and an ARC record.
+  - There is one mechanism for "talk forbidden here", and it can now be conditional.
+- **(b) Accept a parameter that gates `talk`'s availability.**
+  - `talk_enabled: bool = true`, looked up with the speaker's place. `talk` is refused `Unavailable` ("talk is not
+    allowed here now") while it is false, and the offer says the same.
+  - It is conditional through GOV-a's existing `while:` on parameter entries, so there is **no schema change**. But
+    it **bends §3.2's exclusion in intent**: it is a rule written as a boolean.
+  - **Two mechanisms** then forbid talk in a place: the region rule and the parameter. **Which wins:** talk is
+    refused if **either** forbids it. A region rule `forbid` cannot be lifted by `talk_enabled: true`, and
+    `talk_enabled: false` forbids even where no region rule exists. `mineworld interactions` would print both, and a
+    test pins each combination.
+- **Recommendation: (a).**
+  - It keeps one mechanism per rule and extends the grammar where the concept lives, instead of adding a disguised
+    duplicate. That avoids the change amplification of two ways to say one thing.
+  - Its cost is a reviewed GOV-a amendment, but GOV-a is recent and has two users of `while:` at most.
+  - (b) is quicker and acceptable only if the operator prefers no GOV-a change now, with the duplication recorded
+    as debt.
+- **Under either option, the opt-in is as `employment`'s** (`pr-gov-a-provisions.md` §3.3):
   - a types-only link to `mineworld-governance`;
   - subscriptions to `governance-configured`, `provision-enacted` and `provision-repealed`;
   - its own `provision-applied` / `provision-lifted` facts (SystemInternal), caused by the governance facts;
   - one `conversation-provisions` Process holding the conditions in force;
   - unknown `while:` ids refused at genesis.
-- Example world file:
-
-  ```yaml
-  # configure/conversation.yaml
-  parameters:
-    - { while: cafe-quiet, place: cafe, talk_enabled: false }
-  ```
 
 **A2. `employment` scales production by a parameter.**
 - **New parameter** in employment's section: `produce_permille: u32 = 1000, 0 ..= 2000`, looked up with actor =
@@ -72,15 +86,20 @@ optional Phase B.
   no new machinery.
 - **Why a parameter and not the entity data.** `produces` is genesis entity data, which cannot change mid-run (and
   research-use Q-RU-2 already ruled that sweepable values move into the Interaction List).
+- **Stock ownership (red-team N1).** `employment` only **computes** the count. The produced items are stated as
+  `inventory`'s `items-produced` fact, which `employment` emits through `produce`
+  (`systems/employment/src/lib.rs`, ARC-26), and `inventory` owns the employer's stock. `economy` sells from it.
+  A2 changes only the count `employment` passes, so no other pack's state is written by `employment`.
+- **A2 is a true parameter**: it scales an amount. It is within GOV-a's grammar in letter and in intent.
 
 **A3. The shared answering code** (one decision, two options).
 - Two packs now repeat the same "hear governance, keep the in-force set, check ids at genesis" logic.
-- **Recommended:** extract it from `employment/src/provisions.rs` into a small helper in `mineworld-sdk`
-  (`interactions::conditions`), used by both packs. Each pack still states its own facts, so INV-7 holds (each
-  pack owns its conditions Process).
-- **Alternative:** copy the code into `conversation`, and extract on the third user.
-- The recommendation follows ENGINEERING_STANDARDS "observe the repeated concept, then abstract": this is the
-  second occurrence.
+- **Recommended (red-team G20-2): copy the code into `conversation` now, and extract at the third user.** A helper
+  in `mineworld-sdk` would be public SDK surface for third-party packs, a commitment made at two users. A2 needs no
+  new machinery, so `conversation` is the second user.
+- If extraction is wanted now, it goes **beside governance's published types**, as an internal module of the crate
+  the answering packs already link. It does not go into the SDK.
+- Either way, each pack states its own facts and owns its own conditions Process (INV-7).
 
 **How an experiment schedules the change in Phase A.**
 - It uses GOV-a's existing ballot, as the batch-2 workaround does: a ballot on `cafe-quiet` at day 7, 07:00.
@@ -88,6 +107,11 @@ optional Phase B.
   the off arm.
 - That is contract-compliant today. Its cost is three scripted voters per world, and a ballot that appears in every
   prompt.
+- **What the treatment is (red-team G20-3).** Both arms show the same ballot, and only its result differs. The
+  treatment is therefore **an announced mid-run rule change**, not a silent one. LM people may react to the
+  announcement before any refusal. Experiments report an **anticipation measure**: the café waking-time share
+  between enactment and the first refused `talk` there. Phase B would remove the ballot but not the announcement,
+  because a refusal or the offer still says it.
 
 ### 3.2 Phase B (optional): a scheduled, ballot-free change in `governance`
 
@@ -110,7 +134,8 @@ optional Phase B.
 
 ### 3.3 What is not proposed
 
-- `while:` on rules or regions. That would be a larger grammar change, and GOV-a excluded it on purpose.
+- `while:` on rules generally. Only region rule entries are considered, and only under option (a) of A1, as a GOV-a
+  amendment for the operator to rule on.
 - Changing entity data mid-run.
 - Any kernel change.
 - Re-configuration at resume.
@@ -119,9 +144,9 @@ optional Phase B.
 
 | Part | Owner | Contract change | Touches frozen GOV-a? |
 | --- | --- | --- | --- |
-| A1 `talk_enabled` and the Provisions opt-in | `systems/conversation` | new parameter in conversation's section (additive, default `true`, so pack version bump only); new SystemInternal facts `provision-applied` / `provision-lifted` owned by conversation | **No**: uses GOV-a's `while:` on parameter entries, as designed for any opting-in pack |
-| A2 `produce_permille` | `systems/employment` | new parameter in employment's section (additive, default 1000) | **No** |
-| A3 shared helper | `mineworld-sdk` (`interactions::conditions`), refactoring `employment/src/provisions.rs` | none public (internal helper) | No |
+| A1 talk ban by Provision, and the Provisions opt-in | `systems/conversation` (and, for option (a), the Interaction List grammar in `mineworld-sdk` interactions) | (a): `while:` allowed on region rule entries for opting-in packs, a grammar change; (b): a new parameter `talk_enabled` (additive, default `true`). Both: new SystemInternal facts `provision-applied` / `provision-lifted` owned by conversation | **(a) Yes**: an amendment to `pr-gov-a-provisions.md` §3.2, MODULE_SPEC §4.2 and an ARC. **(b) No schema change, but it bends §3.2's exclusion of `while:` on rules**, and two mechanisms then forbid talk (either forbids) |
+| A2 `produce_permille` | `systems/employment` computes the count; `inventory` owns the stock (`items-produced`) | new parameter in employment's section (additive, default 1000) | **No**: a true parameter |
+| A3 shared answering code | copied into `systems/conversation` now; extracted at the third user, beside governance's published types if ever | none | No |
 | B scheduled changes | `systems/governance` | new optional key `scheduled:`; `provision-enacted` payload `ballot` becomes optional, schema version bump | **Yes**: an amendment to `pr-gov-a-provisions.md` and an ARC |
 
 The dependency direction is unchanged: answering packs link governance's published types only, with no system
@@ -129,7 +154,8 @@ dependency (the `economy` ← `happenings` pattern, `ARC-88`).
 
 ## 5. Acceptance (for the eventual PR designs)
 
-1. **A1.** In a world with `{ while: cafe-quiet, place: cafe, talk_enabled: false }` and the certain ballot at day 7:
+1. **A1.** In a world whose conversation section forbids talk in the café while `cafe-quiet` holds (option (a): a
+   region rule with `while:`; option (b): `talk_enabled: false` with `while:`), and the certain ballot at day 7:
    - every `talk` in the café after enactment is refused, with 0 `spoke` there after that instant;
    - talk elsewhere is unaffected;
    - the save replays byte for byte;
@@ -144,16 +170,21 @@ dependency (the `economy` ← `happenings` pattern, `ARC-88`).
 
 ## 6. What T6 does with it
 
-If A1 or A2 lands before T6's confirmatory runs, `prereg-t6-adaptation.md` adds a **perturbation arm** as the
-**primary causal test**, and the observational measure becomes secondary (§10 of that document):
-- on and off at day 7, paired by seed, luna and scripted;
+If **A1** lands before T6's confirmatory runs, `prereg-t6-adaptation.md` adds a **perturbation arm** as the **primary
+causal test** (red-team G20-4), and the observational measure becomes secondary (§10 of that document):
+- the café talk ban on and off at day 7, paired by seed, luna and scripted; an announced rule, with the anticipation
+  measure;
 - outcome: the change in café time share and in whom people meet, days 8–14 against days 1–7.
+
+A2 (halved production) tests needs-driven relocation, which `motivated` already does by construction. It is a
+**secondary** arm in T6, or belongs to T5 (scarcity), where contention for food is the interaction.
 
 ## 7. Questions for the operator
 
 | ID | Question | Recommendation |
 | --- | --- | --- |
-| Q-G20-1 | Approve Phase A (A1 + A2) for PR designs? | **Yes.** No GOV-a change; it closes T6's causal gap. |
-| Q-G20-2 | A3: extract the shared answering helper now (two users), or copy and extract later? | **Extract now**, as part of A1. |
+| Q-G20-1 | A1: (a) amend GOV-a to allow `while:` on region rule entries, or (b) accept a `talk_enabled` parameter (no schema change; two mechanisms; either forbids)? | **(a)**: one mechanism per rule, extended where the concept lives; (b) only if no GOV-a change is wanted now, recorded as debt |
+| Q-G20-1b | Approve A2 (`produce_permille`) for a PR design, as T6's secondary arm or T5's? | **Yes**, within GOV-a |
+| Q-G20-2 | A3: copy the answering code into `conversation` and extract at the third user? | **Yes** (red-team G20-2); never into the public SDK at two users |
 | Q-G20-3 | Phase B (scheduled, ballot-free changes; amends frozen GOV-a)? | **Later**, only if the three-voter scaffolding proves to confound (for example, if voters' ballot talk shows up in the outcome). |
 | Q-G20-4 | Order relative to T6 | Run T6's observational version as pre-registered. Run the perturbation arm when A1 merges, as a separate confirmatory block within the US$95 budget. |

@@ -92,9 +92,9 @@ Tests follow plan §2.1.
 
 | ID | Level | Hypothesis | Test and threshold | Counts against |
 | --- | --- | --- | --- | --- |
-| H6.1 | 2 | Scripted itineraries do not follow encounters | `rule` D_adapt in [−0.01, 0.01] (share units), bootstrap CI; `motivated` reported (its door and agenda scoring may react to relations) | `rule` outside the band |
-| **H6.2 (primary)** | 4 | luna people go back where encounters were good, and away where they were bad | d_s = D_adapt(L-luna) − max(D_adapt(S-rule), D_adapt(S-mot)) for the same seed; **Δ = 0.02** (2 percentage points of waking time, about 20 minutes a day; the red-team-approved Δ = 0.10 was in ρ units, and D_adapt is in share units) | not significant |
-| H6.2-m | 4 (check) | The adaptation needs memory | d_s = D_adapt(L-luna) − D_adapt(L-nomem), paired, Δ = 0.02, reported with its test (not a second primary). If L-nomem is invalid, it is not run | an effect without memory, reported as a threat to H6.2 |
+| H6.1 | 2 | Scripted itineraries do not follow encounters | `rule` mean D_adapt inside **[−0.039, +0.061]**: its measured 95 % seed range [−0.031, +0.049] (§6.1), widened by a factor of 1.25. `motivated` reported | `rule`'s mean outside the band |
+| **H6.2 (primary)** | 4 | luna people go back where encounters were good, and away where they were bad | d_s = D_adapt(L-luna) − max(D_adapt(S-rule), D_adapt(S-mot)) for the same seed; **Δ = 0.01** (1 percentage point of waking time, about 10 minutes a day; anchored to the scripted spread in §6.1) | not significant |
+| H6.2-m | 4 (check) | The adaptation needs memory | d_s = D_adapt(L-luna) − D_adapt(L-nomem), paired, Δ = 0.01, reported with its test (not a second primary). If L-nomem is invalid, it is not run | an effect without memory, reported as a threat to H6.2 |
 | H6.3 | — (descriptive) | Adaptation changes whom the others meet | the pair-Jaccard (days 1–7 against days 8–14), luna against scripted | — |
 | H6.4 | 4 (report) | Qwen, same protocol | reported; a Qwen-only shortfall is a model limitation | — |
 
@@ -102,6 +102,37 @@ Tests follow plan §2.1.
 and, among cells visited in days 1–7, at least **5 with V > 0 and at least 5 with V < 0**. A difference of means
 needs both sides. If a pilot misses, H6.2 is dropped before any confirmatory session and reported as "not feasible
 at this setting": too few encounters to adapt to.
+
+### 6.1 Anchoring Δ and the H6.1 band in measured spread (red-team T6-1, T6-2, 2026-12-09)
+
+D_adapt was computed before the freeze with T6's own script (`scripts/t6_analyse.py`). It ran over T1 phase-1's 14-day
+runs on this world, seeds 1–30 per arm, which are T6's scripted baselines. Evidence:
+`evidence/experiments-2/results/t6-scripted-dadapt.tsv`.
+
+| Arm | seeds with both signs | mean D_adapt | SD over seeds | 95 % seed range | mean cells with V > 0 / V < 0 |
+| --- | --- | --- | --- | --- | --- |
+| `rule` | 21 / 30 | −0.0009 [−0.0085, 0.0072] | 0.0186 | [−0.031, +0.049] | 26.4 / 1.4 |
+| `motivated` | 29 / 30 | +0.0043 [−0.0016, 0.0088] | 0.0146 | [−0.010, +0.019] | 10.6 / 3.5 |
+
+- **The H6.1 band** is `rule`'s 95 % seed range widened by 1.25: [−0.039, +0.061]. `rule`'s routines repeat
+  weekly, and its mean is about 0, as expected.
+- **Δ is anchored to the spread: Δ = 0.01.** That is about half the scripted seed SD (0.015–0.019), and about 10
+  minutes of waking time a day. The earlier 0.02 had no anchor. Δ is lowered here, never raised, and is fixed now,
+  before any LM run.
+- **What n ≤ 7 can detect (T6-2).**
+  - The primary difference d_s carries both the luna session's noise and the scripted value's (seed SD 0.015–0.019,
+    and the max of two noisy values).
+  - So SD_d is at least about 0.015, and probably more.
+  - At n = 7 with the exact one-sided sign-flip test, 80 % power needs the true mean of d_s to exceed Δ by about
+    1.3–1.5 SD_d. **luna's adaptation must therefore be at least about 0.03 (3 percentage points) above the stronger
+    scripted value to be detectable at n ≤ 7.**
+  - Equivalently, the plan's original Δ = 0.02 would have been reachable only with SD_d ≈ 0.013 or less, which is
+    below the scripted spread alone.
+- **Rule.** If the pilots' SD_d puts the needed n above 7, T6 goes back to the operator before any confirmatory
+  session (Q-RP-9). Δ is never raised to make the numbers fit.
+- **Scripted comparator when a seed lacks one sign.** `rule` lacks negative cells in 9 of 30 seeds, so D_adapt is
+  undefined there. For such a seed the comparator is the other scripted arm's value. If both are undefined, the
+  comparator is 0. Every substitution is reported (as in T1's F1 rule).
 
 ## 7. Prompt-leak audit
 
@@ -127,8 +158,11 @@ at this setting": too few encounters to adapt to.
   `produce_permille`) answer Provisions, enacted mid-run by GOV-a's ballot.
 - **If Phase A merges before T6's confirmatory runs,** T6 adds a **perturbation arm as the primary causal test**,
   and the observational H6.2 above becomes **secondary**:
-  - Arms: café talk ban on at day 7 / off (or production halved / not), paired by seed. Run for luna, `rule` and
-    `motivated`.
+  - Arms: **A1, the café talk ban, on at day 7 / off, is the primary perturbation**, paired by seed, run for luna,
+    `rule` and `motivated`. A2 (halved production) is secondary here, or moves to T5 (red-team G20-4).
+  - The treatment is **an announced mid-run rule** (red-team G20-3): the ballot and its result appear in every
+    prompt, so people may react to the announcement before any refusal. An **anticipation measure** is reported
+    separately: café waking-time share between enactment and the first refused `talk` in the café.
   - Outcome: the change in café waking-time share, days 8–14 minus days 1–7, and the pair-Jaccard of whom people
     meet.
   - **Primary contrast:** d_s = (luna on − luna off) − (the stronger scripted on − off), paired by seed. Same tests,

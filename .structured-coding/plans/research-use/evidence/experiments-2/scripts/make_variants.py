@@ -168,6 +168,19 @@ def persona_fact(dst, person, sentence):
     write(path, text)
 
 
+def forbid_talk_everywhere(dst):
+    """configure/conversation.yaml forbidding `talk` in every place, and `conversation` listed under configure:."""
+    places = sorted(name[:-5] for name in os.listdir(os.path.join(dst, "places")) if name.endswith(".yaml"))
+    regions = "".join(f"  {place}: {{ rules: [ {{ action: talk, effect: forbid }} ] }}\n" for place in places)
+    os.makedirs(os.path.join(dst, "configure"), exist_ok=True)
+    write(os.path.join(dst, "configure", "conversation.yaml"), "regions:\n" + regions)
+    path = os.path.join(dst, "world.yaml")
+    text = read(path)
+    text, n = re.subn(r"^(configure:\n(?:  - .*\n)+)", r"\1  - conversation\n", text, count=1, flags=re.M)
+    assert n == 1
+    write(path, text)
+
+
 def decline_level(dst, declined):
     path = os.path.join(dst, "configure", "relationships.yaml")
     text = read(path).rstrip("\n")
@@ -202,6 +215,15 @@ def main():
     jobs(dst)
     governed(dst, False)
     persona_fact(dst, "grace", ADVOCATE)
+    # T3 matched talk-forbidden pair (prereg-t3-vote.md, Q-RP-9): ballot and advocate worlds with talk forbidden.
+    for name, advocate in (("mt-jobs-ballot-cut", False), ("mt-jobs-ballot-advocate-cut", True)):
+        dst = os.path.join(out, name)
+        copy_world(mt, dst)
+        jobs(dst)
+        governed(dst, False)
+        if advocate:
+            persona_fact(dst, "grace", ADVOCATE)
+        forbid_talk_everywhere(dst)
     # T1: the decline penalty at 0 and -100 (the default -30 is mt-two-quarters-decay30 itself).
     for declined in (0, -100):
         dst = os.path.join(out, f"mt-two-quarters-decay30-decl{abs(declined)}")
