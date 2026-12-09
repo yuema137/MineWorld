@@ -1,7 +1,9 @@
 //! S34-e's headless sitting checks run for real: the shared walk-then-sit chain
 //! (`clients/shared/checks/sit_chain_check.gd`, I-e-3 and the SD-c3-5 row), the shared pose and
 //! depiction loader with its exact legacy corpus and format-2 validation (`sit_pose_check.gd`,
-//! S34-B), and the 2D seated sprite (`clients/2d/scripts/harness/seated_sprite_check.gd`, SD-e-4).
+//! S34-B), and the 2D seated sprite (`clients/2d/scripts/harness/seated_sprite_check.gd`, SD-e-4); and
+//! the 3D client's seat measurement, equal wherever a body is measured
+//! (`clients/3d-spike/scripts/checks/seat_measure_check.gd`, PR S34-f §15 session 8).
 //!
 //! A check passes only when Godot exits cleanly AND prints its PASS line, and no script error was
 //! printed: a parse error can end a script run with exit code 0.
@@ -19,6 +21,7 @@ use std::process::Command;
 
 const SHARED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/shared");
 const TWO_D: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/2d");
+const THREE_D: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/3d-spike");
 
 /// Imports `project`, runs `script` in it headless and asserts the run printed `pass_line`.
 fn run(project: &str, script: &str, pass_line: &str) {
@@ -79,5 +82,54 @@ fn the_2d_seated_sprite_draws_every_mode() {
         TWO_D,
         "res://scripts/harness/seated_sprite_check.gd",
         "seated_sprite_check: PASS",
+    );
+}
+
+/// PR S34-f §15 session 8: the 3D client measures a seat for a body (its reach, grounded hips-over-seat and
+/// hip flexion over the played clips, which decide `cut`) the same on a pavement, with one foot on it, with no
+/// floor and beyond the foot grounding's camera distance as in the seat gate's surroundings.
+#[test]
+#[ignore = "starts Godot"]
+fn the_3d_client_measures_a_seat_the_same_wherever_the_body_stands() {
+    run(
+        THREE_D,
+        "res://scripts/checks/seat_measure_check.gd",
+        "seat_measure_check: PASS",
+    );
+}
+
+/// PR S34-f §15 session 14 (CI lane's A/B): the seat gate never passes a body it did not build: a cast body whose
+/// files are Git LFS pointers is reported missing by name, never dropped.
+#[test]
+#[ignore = "starts Godot"]
+fn the_seat_gate_fails_a_body_it_could_not_build() {
+    run(
+        THREE_D,
+        "res://scripts/checks/seat_bodies_check.gd",
+        "seat_bodies_check: PASS",
+    );
+}
+
+/// PR S34-f §15 session 14 (red team, final review R1): a person nobody sits or stands plays its locomotion,
+/// standing and walking (the state machine leaves `Start` for `move`; the body is drawn off its rest).
+#[test]
+#[ignore = "starts Godot"]
+fn a_standing_and_a_walking_person_animate() {
+    run(
+        THREE_D,
+        "res://scripts/checks/stand_animates_check.gd",
+        "stand_animates_check: PASS",
+    );
+}
+
+/// PR S34-f §15 session 14 (red team R1): a seated person told to stand and leave in the same moment stands up
+/// first, then walks into the door; the node does not move while the getting-up clip plays.
+#[test]
+#[ignore = "starts Godot"]
+fn a_seated_person_leaving_stands_up_before_walking() {
+    run(
+        THREE_D,
+        "res://scripts/checks/leave_rising_check.gd",
+        "leave_rising_check: PASS",
     );
 }

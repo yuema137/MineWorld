@@ -16,7 +16,7 @@ from pathlib import Path
 import ci_shard
 import re
 
-from ci_impact import (BINARY_AREAS, FARFIELD_CLIENT_PREFIXES, MAX_SHARDS, PYTHON_AREAS, PYTHON_PLATFORM_MARKER,
+from ci_impact import (BINARY_AREAS, FARFIELD_CLIENT_PREFIXES, MAX_SHARDS, PROBE_AREA, PYTHON_AREAS, PYTHON_PLATFORM_MARKER,
                        PYTHON_PLATFORM_MARKERS, WORD, Selection, Unknown, Workspace, file_versions, git_readers,
                        git_text, select)
 
@@ -146,6 +146,23 @@ def cases() -> list[tuple[str, list[str], list[str], dict]]:
     (subset), godot, removability, platforms, shards (exact count)."""
     binary = set(BINARY_AREAS)
     return [
+        # The memory scale probe (step-28 §15.1.6): its paths select it; other content roots and the rest of
+        # cognition do not.
+        ("probe: a memory module selects the cognition area and the probe",
+         ["cognition/lm-controller/src/mineworld_cognition/memory/retrieve.py"], [],
+         {"full": False, "python": {"cognition/lm-controller", PROBE_AREA}}),
+        ("probe: the scale harness selects the cognition area and the probe",
+         ["cognition/lm-controller/tests/scale_harness.py"], [],
+         {"full": False, "python": {"cognition/lm-controller", PROBE_AREA}}),
+        ("probe: a controller module selects the cognition area only",
+         ["cognition/lm-controller/src/mineworld_cognition/controller/seat.py"], [],
+         {"full": False, "python": {"cognition/lm-controller"}}),
+        ("probe: the café world selects the binary areas and the probe",
+         ["worlds/social-cafe/world.yaml"], [],
+         {"full": False, "python": binary | {PROBE_AREA}}),
+        ("probe: another world selects the binary areas, not the probe",
+         ["worlds/market-town/world.yaml"], [],
+         {"full": False, "python": binary}),
         ("single crate: a leaf System Pack reaches the binary, so Godot and Python run (M-1)",
          ["systems/weather/src/lib.rs"], [],
          {"full": False, "packages": {"mw-weather", "mw-installed", "mw-cli", "mw-acceptance"},
@@ -253,6 +270,16 @@ def cases() -> list[tuple[str, list[str], list[str], dict]]:
         ("Godot-only: a shared client file", ["clients/shared/hud/hud.gd"], [],
          {"full": False, "godot": True, "python": set(), "absent": {"mw-cli", "mw-kernel"}}),
         ("Godot-only: a launcher", ["mineworld-slice"], [], {"full": False, "godot": True}),
+        # #608's red-team note: the client scans are selected by an explicit rule, not because some Rust file
+        # names the client's prefix. clients/runtime/ has no Rust reader here, so only the rule can select it.
+        ("a client script selects the scans that read client files, with no Rust reader of its prefix",
+         ["clients/runtime/boot.gd"], [], {"full": False, "tests": {"client_rules"}, "godot": True}),
+        *[(f"a client {kind} does too", [path], [], {"full": False, "tests": {"client_rules"}})
+          for kind, path in (("scene", "clients/runtime/x.tscn"), ("resource", "clients/runtime/theme.tres"),
+                             ("shader", "clients/runtime/glow.gdshader"),
+                             ("shader include", "clients/runtime/common.gdshaderinc"))],
+        ("a client's text file that is no script, scene or shader does not", ["clients/runtime/README.txt"], [],
+         {"full": False, "notests": {"client_rules"}}),
         # #674: client_far_field runs in farfield, never in impact-godot; farfield runs only when it is selected.
         ("#674: a 3D client change selects client_far_field, so farfield runs", ["clients/3d-spike/scripts/x.gd"], [],
          {"full": False, "tests": {"client_far_field"}, "farfield": True, "godot": True}),

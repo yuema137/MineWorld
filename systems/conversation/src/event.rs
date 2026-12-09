@@ -1,14 +1,17 @@
 //! The facts this pack records.
 //!
-//! Two of them, because two different things happen when somebody speaks: an exchange, which happens
-//! every time, and the beginning of a conversation, which does not. A single fact carrying a
+//! Three of them. Two because two different things happen when somebody speaks: an exchange, which
+//! happens every time, and the beginning of a conversation, which does not. The third is the end of a
+//! conversation, stated by the `conversation` Process when the pair has fallen silent
+//! ([`crate::process`]). A single fact carrying a
 //! `started: bool` would make every reader re-derive the distinction, and a client that wanted to show
 //! "Alice has started talking to you" would have to know the rule.
 
-use mineworld_contracts::{Event, EventSchemaVersion, EventTypeId, PersonId, SystemId};
+use mineworld_contracts::{Event, EventSchemaVersion, EventTypeId, PersonId, SystemId, WorldTime};
 use mineworld_kernel::SystemIdentity;
 use serde::{Deserialize, Serialize};
 
+use crate::process::ConversationState;
 use crate::system::ConversationSystem;
 use crate::utterance::Utterance;
 
@@ -44,6 +47,66 @@ impl ConversationStarted {
     /// Who was spoken to.
     pub const fn listener(&self) -> PersonId {
         self.listener
+    }
+}
+
+/// A conversation is over: the two have been silent for longer than the gap.
+///
+/// Recorded at the instant the silence became longer than the gap, caused by the `conversation`
+/// Process, and stated for the same audience as [`ConversationStarted`]. The conversation's extent in
+/// world time is `first_line_at … last_line_at`; the instant of this fact is when the world decided it
+/// was over, not when it was. `speaker` and `listener` are the ones its [`ConversationStarted`] named:
+/// who spoke first, and to whom.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConversationEnded {
+    speaker: PersonId,
+    listener: PersonId,
+    first_line_at: WorldTime,
+    last_line_at: WorldTime,
+    lines: u32,
+}
+
+impl Event for ConversationEnded {
+    const EVENT_TYPE: EventTypeId = EventTypeId::from_static("conversation-ended");
+    const OWNER: SystemId = ConversationSystem::ID;
+    const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(1);
+}
+
+impl ConversationEnded {
+    /// States that the conversation `state` describes is over.
+    pub const fn of(state: &ConversationState) -> Self {
+        Self {
+            speaker: state.speaker(),
+            listener: state.listener(),
+            first_line_at: state.first_line_at(),
+            last_line_at: state.last_line_at(),
+            lines: state.lines(),
+        }
+    }
+
+    /// Who spoke first.
+    pub const fn speaker(&self) -> PersonId {
+        self.speaker
+    }
+
+    /// Who was spoken to first.
+    pub const fn listener(&self) -> PersonId {
+        self.listener
+    }
+
+    /// When its first line was said.
+    pub const fn first_line_at(&self) -> WorldTime {
+        self.first_line_at
+    }
+
+    /// When its last line was said.
+    pub const fn last_line_at(&self) -> WorldTime {
+        self.last_line_at
+    }
+
+    /// How many lines were said in it, both directions together.
+    pub const fn lines(&self) -> u32 {
+        self.lines
     }
 }
 

@@ -40,7 +40,10 @@ use serde_json::{Value, json};
 use support::{SaveDir, admin};
 
 const SOCIAL_CAFE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../worlds/social-cafe");
+const LAKESIDE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../worlds/lakeside");
 const SEAT: &str = "visitor";
+/// Lakeside has no `visitor`: its first seat (`worlds/lakeside/world.yaml` `seats:`).
+const LAKESIDE_SEAT: &str = "alba";
 const TOKEN: &str = "shown-parity-admin-token";
 
 fn owned(arguments: &[String]) -> Vec<&str> {
@@ -188,10 +191,29 @@ fn differences(two: &Shown, three: &Shown) -> Vec<String> {
     out
 }
 
+/// The server arguments for `pack` and the seat each client takes. Lakeside, Milestone E's composition, is found
+/// only through its pack roots (`ARC-54`), and has no `visitor`.
+fn server(pack: &str, save: &SaveDir) -> (Vec<String>, &'static str) {
+    if pack != LAKESIDE {
+        return (hosted(pack, save), SEAT);
+    }
+    let mut arguments: Vec<String> = ["server", pack, "--save", save.path()]
+        .map(str::to_owned)
+        .to_vec();
+    for root in ["entities", "presentation/mineworld-default"] {
+        arguments.extend([
+            "--packs".to_owned(),
+            format!("{}/../../{root}", env!("CARGO_MANIFEST_DIR")),
+        ]);
+    }
+    (arguments, LAKESIDE_SEAT)
+}
+
 /// One paused world, `visitor` taken by each client in turn.
 struct Moment {
     world: World,
     key: String,
+    seat: &'static str,
     _save: SaveDir,
 }
 
@@ -200,7 +222,7 @@ impl Moment {
     /// the place of that tag while the world runs; then pauses the clock.
     async fn of(pack: &str, tag: &str, walk_into: Option<&str>) -> Self {
         let save = SaveDir::new(&format!("shown-parity-{tag}"));
-        let mut arguments = hosted(pack, &save);
+        let (mut arguments, seat) = server(pack, &save);
         // `--hold 0`: each client takes the seat the one before it just left (S11-B).
         arguments.extend(["--admin-token", TOKEN, "--hold", "0"].map(str::to_owned));
         let world = World::start(&owned(&arguments), None).await;
@@ -209,7 +231,7 @@ impl Moment {
             let steps = json!([{ "walk_into": place_tag }]);
             let (status, lines) = godot2d::worlds::play(
                 world.address,
-                SEAT,
+                seat,
                 &format!("shown-parity-{tag}-walk"),
                 &steps,
                 &[key.as_str()],
@@ -237,6 +259,7 @@ impl Moment {
         Self {
             world,
             key,
+            seat,
             _save: save,
         }
     }
@@ -251,7 +274,7 @@ impl Moment {
         arguments.extend(extra);
         let (status, lines) = godot2d::worlds::play(
             self.world.address,
-            SEAT,
+            self.seat,
             name,
             &json!([{ "sleep": 2 }, { "report": true }]),
             &arguments,
@@ -270,7 +293,7 @@ impl Moment {
         let (status, lines) = godot3d::play_in(
             self.key.trim_start_matches("--world-key="),
             self.world.address,
-            SEAT,
+            self.seat,
             name,
             &json!([{ "sleep": 2 }, { "report": true }]),
             extra,
@@ -375,4 +398,79 @@ async fn market_town_street_one_world_two_views() {
 #[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test shown_parity -- --ignored"]
 async fn social_cafe_street_one_world_two_views() {
     one_world_two_views(SOCIAL_CAFE, "social-cafe-street", Some("street")).await;
+}
+
+/// S33-h (`ARC-174`, AC-h-2): Lakeside, the third world both clients draw, from its lane: the seat walks
+/// out to the street-tagged lane first, whose doorways lead to every building of the village.
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test shown_parity -- --ignored"]
+async fn lakeside_lane_one_world_two_views() {
+    one_world_two_views(LAKESIDE, "lakeside-lane", Some("street")).await;
+}
+
+/// S33-h M-h-1, as measured (AC-h-4 escalated, pr-s33h §15): the 3D client drawn from a copy of Lakeside's
+/// depiction with the bakery's place entry removed still shows the bakery's disclosed doorway (`ARC-52` point 5: a
+/// place the depiction does not draw is drawn plainly from the disclosure), so the two reports stay equal. A
+/// depiction gap cannot hide a doorway; a client that drops one is caught by the `--drop-doorway` negative.
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test shown_parity -- --ignored"]
+async fn lakeside_without_the_bakery_depiction_still_shows_its_doorway() {
+    let source = format!(
+        "{}/../../presentation/mineworld-default/3D/depictions/lakeside.yaml",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let text = std::fs::read_to_string(&source).expect("Lakeside's depiction reads");
+    let kept: Vec<&str> = text
+        .lines()
+        .filter(|line| !line.trim_start().starts_with(r#"{"tags": ["bakery"]"#))
+        .collect();
+    assert_eq!(
+        kept.len() + 1,
+        text.lines().count(),
+        "exactly the bakery's place entry is removed"
+    );
+    let scratch = SaveDir::new("shown-parity-lakeside-no-bakery-depiction");
+    std::fs::create_dir_all(scratch.path()).expect("a scratch folder");
+    let file = std::path::Path::new(scratch.path()).join("lakeside.yaml");
+    std::fs::write(&file, kept.join("\n") + "\n").expect("the variant writes");
+    let flag = format!("--slice-depiction-file={}", file.display());
+
+    let moment = Moment::of(LAKESIDE, "lakeside-no-bakery", Some("street")).await;
+    let two = Shown::of(&moment.two_d("shown-parity-lakeside-mh1-2d", &[]).await);
+    let three = Shown::of(&moment.three_d("shown-parity-lakeside-mh1-3d", &[&flag]));
+    let found = differences(&two, &three);
+    // The reports name places by identity; the bakery's is the one genesis gave its authored key.
+    let bakery = lakeside_id("bakery");
+    assert!(
+        three.doorways.iter().any(|d| d.1 == bakery),
+        "M-h-1: the 3D client still shows the doorway to the bakery ({bakery}): {three:?}"
+    );
+    assert!(
+        found.is_empty(),
+        "M-h-1: the reports stay equal without the bakery's depiction entry: {found:?}"
+    );
+    println!("lakeside M-h-1: equal; the bakery ({bakery}) is drawn from its disclosure");
+}
+
+/// The identity Lakeside's genesis gives the authored key `key`, read through its pack roots (`ARC-54`).
+fn lakeside_id(key: &str) -> String {
+    let repository = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let roots = mineworld_packages::PackRoots::new(
+        vec![
+            repository.join("entities"),
+            repository.join("presentation/mineworld-default"),
+        ],
+        None,
+    )
+    .expect("the roots exist");
+    let loaded = mineworld_worldpack::WorldPack::read_with(LAKESIDE, &roots)
+        .expect("Lakeside reads")
+        .load(mineworld_contracts::WorldTime::EPOCH)
+        .expect("it loads");
+    loaded
+        .ids()
+        .iter()
+        .find(|(k, _)| k.as_str() == key)
+        .map(|(_, id)| id.raw().to_string())
+        .unwrap_or_else(|| panic!("{key} is an authored key of Lakeside"))
 }

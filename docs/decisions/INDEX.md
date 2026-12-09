@@ -151,6 +151,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-171](ARC-171.md) | No prop moves unless the world moves it |
 | [ARC-172](ARC-172.md) | Lakeside's sit points are fixed in S33-f and written into world data by S34-c |
 | [ARC-173](ARC-173.md) | A client draws an activity only when the world discloses it; an undisclosed Process is not drawn |
+| [ARC-174](ARC-174.md) | The two reference clients show the same places and doorways: the `SHOWN` parity test is their standing contract on every world both draw |
 | [ARC-175](ARC-175.md) | Every world that ships a 3D depiction ships one recorded MCP scenario with a 3D observer, run in CI |
 | [ARC-177](ARC-177.md) | A world's 3D look is a data file of its Presentation Pack, drawn by generic builders |
 | [ARC-178](ARC-178.md) | A deck on piles is depiction data: the `decks` section of format 1 |
@@ -206,6 +207,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-379](ARC-379.md) | Social concepts at specification level: actors, inner state, Relation dimensions, Commitments, Institutions, interaction shapes, update functions |
 | [ARC-380](ARC-380.md) | Provisions: a governance pack; conditional parameter entries answered by their owner |
 | [ARC-382](ARC-382.md) | Unmet needs have consequences: a `needs` overrun and a `health` pack whose grade facts fall at predicted instants |
+| [ARC-383](ARC-383.md) | Headless lockstep hosting of out-of-process controllers: `run --cognition` waits for its model seats |
 
 ## DEP — Dependencies, and building our own instead
 
@@ -281,6 +283,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [DEP-77](DEP-77.md) | Lakeside's terrain: Godot's built-in `ArrayMesh` and `HeightMapShape3D`, not a terrain addon |
 | [DEP-78](DEP-78.md) | Lakeside's near water: the slice's own `water.gdshader`, extended |
 | [DEP-79](DEP-79.md) | Lakeside's woods: the spike's procedural card trees; at most four CC0 material sets |
+| [DEP-96](DEP-96.md) | Lakeside's 2D sprites are generated with OpenAI `gpt-image-2.5-flare` through the existing pipeline |
 | [DEP-140](DEP-140.md) | Needs and sleep: methods and data reused, no needs library adopted |
 | [DEP-141](DEP-141.md) | Git LFS stores the cast's generated characters; a checkout without LFS degrades to the town figure |
 | [DEP-142](DEP-142.md) | Mesh inside/outside and depth: libigl (MPL-2.0 core only), behind `mwcast/contact.py` |
@@ -294,3 +297,4 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [DEP-163](DEP-163.md) | cargo-nextest runs the `core` suite in CI |
 | [DEP-164](DEP-164.md) | The macOS bundle renders through Vulkan (MoltenVK), not Godot's Metal driver |
 | [DEP-165](DEP-165.md) | psutil for test-side process inspection |
+| [DEP-166](DEP-166.md) | Adopted: CMU motion capture takes for sitting down, sitting and getting up |

@@ -1,12 +1,19 @@
 {
   "about": "Independent pre-authoring S34-B geometry/engine measurements at 4ce72437; no expected target is derived from depiction displacement. Central drawing anchors only; S34-f owns body/foot/arm clearance. Original measurement reports reviewed PASS; operator approved 2026-11-22. Triangle coordinates are source mesh metres normalized to whole-mesh XZ center/lowest Y; engine import differs <0.066 mm. Legacy executable outputs captured before code change.",
+  "repins": {
+    "method": "A pin is re-recorded only when the source changed without moving a seat surface. For each stale path: (1) show the old pin is the file before the change (`git show <rev>:<path> | shasum -a 256` equals the old value); (2) show the change (`git diff <rev> <merge> -- <path>`) touches nothing the measurement reads; (3) put the new `shasum -a 256 <path>`; (4) run `sit_pose_check` (client_sit_checks). Otherwise re-measure.",
+    "2026-12-08 (#781, PR #783)": [
+      "worlds/lakeside/places/{bakery,pier,square,station,station-platform}.yaml: old pins 9f53a5a9e6d5.., fc286e82a03a.., 1ea5fc6270f5.., 75d80cb81c30.., 3d06017bacaf.. equal each file at 842f699d4^ (before #601); #601 (842f699d4) changed only `name:` (a string to {default, forms.zh_Hans})",
+      "clients/3d-spike/scripts/slice/furnishings.gd: old pin 1eacc2bfd585.. equals the file at ec19501e3 (#608's branch before its client-rules fix); #608 (da08e17f5) changed only the sit-points read, obs.component_value(here, \"sit-points\") to MineWorldSitRule.disclosed_of(obs), the same value"
+    ]
+  },
   "source_sha256": {
     "worlds/social-cafe/places/cafe.yaml": "01ee513ea54c10038a889b20c97ac6e3247d2fca1fbd692fbae3c2187249f218",
     "worlds/market-town/places/cafe.yaml": "01ee513ea54c10038a889b20c97ac6e3247d2fca1fbd692fbae3c2187249f218",
     "clients/3d-spike/assets/models/contact.json": "732ff8dfca0d3538007a57917cf2e5e486208688875d8b34543a2977085c0645",
     "clients/3d-spike/scripts/slice/dressing.gd": "d287550e7693ba914c96fa31797917e4283343a3a47c269a85a0670e17d36a3b",
     "clients/3d-spike/scripts/slice/settle.gd": "b1bceda65064507458c8689d9f4f96c63bbc5479030f9d696461eadb3c606f59",
-    "clients/3d-spike/scripts/slice/furnishings.gd": "c3300275b48be5d2c67b7b385d6558e26dcf6232a1bed90e2defbdec4ae4080c",
+    "clients/3d-spike/scripts/slice/furnishings.gd": "f82fa7897b1c7a5493cffc4b37b8f5c95aac8c28a683260c3ee153b31324ee32",
     "clients/3d-spike/scripts/props.gd": "24475bd23bd785e16b044c051a233b148ac1a503c9ea158642677cca6d8f451d",
     "presentation/mineworld-default/3D/furniture/furnishings.yaml": "6c5de9bf7ca7f5e5b339ebbd5580e494849c4e36c89e0c684b5bebbe9576af39",
     "clients/3d-spike/assets/models/dining_chair_02/dining_chair_02.gltf": "88352a44a17319846f61fe03ce75c79fb1849aa508b6a262366c149c1bbd06b8",
@@ -18,12 +25,13 @@
     "clients/3d-spike/assets/models/bar_chair_round_01/bar_chair_round_01.gltf": "6a8f92123245268cbb69fc96f305ee710b32a7a06761b143d3049eaabfcbdd32",
     "clients/3d-spike/assets/models/bar_chair_round_01/bar_chair_round_01.bin": "2bda85d89beb91097998b25293f10e72686b972aecffd2c14d1b5412cc1da276",
     "clients/3d-spike/assets/models/bar_chair_round_01/bar_chair_round_01.gltf.import": "ecd308a8c9e903333c53cbd700e76f6f37a9f8afd9c128440533ba2d377bf7bb",
-    "clients/3d-spike/scripts/station/pieces.gd": "aebb795f51acc36d4edb3e8607ae0d8e022e7d2c9ba9f75d23b816617005d110",
-    "worlds/lakeside/places/bakery.yaml": "9f53a5a9e6d5f65cf41aafc03cfc3845497130a98c13520e373eed236d8b5eb6",
-    "worlds/lakeside/places/pier.yaml": "fc286e82a03a8bf863072fe11d805d6152cbe13c06813a2ae3cc935007965e13",
-    "worlds/lakeside/places/square.yaml": "1ea5fc6270f5c6087b4ee6abdd654651f5ce8eec1dc2760cba9522b6966106fd",
-    "worlds/lakeside/places/station.yaml": "75d80cb81c30960866674f34ad84b629d02526db3dd94c8312cf8d3237804f96",
-    "worlds/lakeside/places/station-platform.yaml": "3d06017bacaf1234d224f219309670b6b0541c1ddfd4bcc1aacdbbf503008d4b"
+    "clients/3d-spike/scripts/station/pieces.gd": "4e007dc2a57e31c140899887f3dc0b3f0f00042145699a637c485575ccaa6a98",
+    "clients/3d-spike/assets/characters/sit_zones.json": "1792c4dca737e0e3d83af8159f8caf61c67704ffd9349aa71005c83f22a45992",
+    "worlds/lakeside/places/bakery.yaml": "69036c748da6fbc9f28b99a687b0b42e0b7ea4a86df6162853128b435a5edaba",
+    "worlds/lakeside/places/pier.yaml": "14ef6a326833a1066a1a676dc777c34c86e2b2c36752f4f8c1da8aa5eb98106d",
+    "worlds/lakeside/places/square.yaml": "09d56de2b7e0abbeba6c3a0047ac1008980d0d449d2a1d77f8fa7b6ce0ef73f2",
+    "worlds/lakeside/places/station.yaml": "d7703eb87d5d807bc85b70b6a0b90ab108f8d3b53fb600162c29f6378fcbe519",
+    "worlds/lakeside/places/station-platform.yaml": "c0b4e7f85ceca889ddc51eb0325dd044fa033486681e335c411d0e150905ea45"
   },
   "measurement_artifacts_sha256": {
     "engine.gd": "733c6ec1161f53462469b63d50d32e7721f8060e10c66a10c97d6f64754853fb",
