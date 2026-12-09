@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import shutil
 from collections.abc import Callable, Mapping, Sequence
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import cast
 
@@ -63,6 +64,15 @@ def table(
     }
 
 
+def _bake_one(
+    body: str, dump: str, stand_clip: Mapping[str, object], skip: Sequence[str], tol: Tolerances
+) -> dict[str, object]:
+    """One body's bake in a worker process (module docstring)."""
+    from mwcast.frames import read
+
+    return arm_bake.bake(read(Path(dump)), stand_clip, skip, tol, progress=_progress(body))
+
+
 def _progress(body: str) -> Callable[[int, Mapping[str, arm_bake.ArmFrame]], None]:
     """A line every 50 dumped frames: where the bake is and the last frame's angles."""
 
@@ -108,7 +118,6 @@ def run(
     keep_dumps: bool = False,
 ) -> list[dict[str, object]]:
     """Bake every chosen body, `batch` bodies per probe run (module docstring)."""
-    from mwcast.frames import read
 
     if write and plant_deg:
         raise ArmTableError(f"a planted bake (adduction {plant_deg} degrees) is never written to the client")
@@ -132,23 +141,27 @@ def run(
             judge=False,
         )
         rows = {str(r["id"]): r for r in cast(list[dict[str, object]], report["bodies"])}
+        # the batch's bodies are baked in parallel, one process each (the probe's dumps are independent)
+        jobs: list[tuple[ground.Body, dict[str, object], Path, list[str]]] = []
         for body in group:
             row = {**rows[body.id], "godot": report.get("godot", "")}
             dump = run_dir / "dumps" / f"{body.id}.mwcf"
             skip = [body.grip] if body.grip else []
             print(f"arm-bake: {body.id}: baking {dump.name} (skipping {skip or 'no arm'})", flush=True)
-            baked = arm_bake.bake(
-                read(dump),
-                cast(Mapping[str, object], row["stand_clip"]),
-                skip,
-                tol,
-                progress=_progress(body.id),
-            )
-            t = table(repo_root, body, row, baked, plant_deg)
-            (out / "tables" / f"{body.id}.json").write_text(json.dumps(t, indent=1) + "\n")
-            tables.append(t)
-            if not keep_dumps:
-                dump.unlink(missing_ok=True)
+            jobs.append((body, row, dump, skip))
+        with ProcessPoolExecutor(max_workers=max(1, len(jobs))) as pool:
+            futures = [
+                pool.submit(
+                    _bake_one, body.id, str(dump), cast(Mapping[str, object], row["stand_clip"]), skip, tol
+                )
+                for body, row, dump, skip in jobs
+            ]
+            for (body, row, dump, _skip), future in zip(jobs, futures, strict=True):
+                t = table(repo_root, body, row, future.result(), plant_deg)
+                (out / "tables" / f"{body.id}.json").write_text(json.dumps(t, indent=1) + "\n")
+                tables.append(t)
+                if not keep_dumps:
+                    dump.unlink(missing_ok=True)
         if not keep_dumps:
             shutil.rmtree(run_dir / ".project", ignore_errors=True)
     if write:
