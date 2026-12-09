@@ -92,8 +92,10 @@ fn town(section: &str, governance: &str, section_first: bool) -> Result<Town, Ke
             .expect("created")
     };
     let people = ["alice", "bob", "carol", "dave"].map(|key| create(key, EntityType::Person));
-    let cafe = create("cafe", EntityType::Place);
+    // The park first, so the café, whose region carries the rule, is not the first place: conditions are
+    // read from every place's component, not from whichever comes first.
     let park = create("park", EntityType::Place);
+    let cafe = create("cafe", EntityType::Place);
     let mut facts = Vec::new();
     for (index, person) in people.iter().enumerate() {
         let place =

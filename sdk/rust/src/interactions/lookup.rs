@@ -281,27 +281,24 @@ pub fn parameters_while<S: InteractionSection>(
     }
 }
 
-/// Every condition the world's configured section of `S` names (`ARC-380`), read from any Place's
-/// component; none when nothing is configured or the world has no place.
+/// Every condition the world's configured section of `S` names (`ARC-380`, `ARC-384`), read from every
+/// Place's component: the base, and each place's region, since a region's rules carry conditions of their own
+/// and only that place's component holds them. None when nothing is configured or the world has no place.
 pub fn conditions<S: InteractionSection>(read: &WorldRead<'_>) -> BTreeSet<Condition> {
-    configured::<S>(read, None)
-        .map(|(found, _)| {
-            core::iter::once(&found.base)
-                .chain(found.region.as_ref())
-                .flat_map(|resolution| {
-                    let parameters = resolution
-                        .conditional
-                        .iter()
-                        .filter_map(|e| e.condition.clone());
-                    let rules = resolution
-                        .rules
-                        .iter()
-                        .filter_map(|rule| rule.condition.clone());
-                    parameters.chain(rules).collect::<Vec<_>>()
-                })
-                .collect()
+    read.components::<Interactions<S>>()
+        .flat_map(|(_, found)| core::iter::once(&found.base).chain(found.region.as_ref()))
+        .flat_map(|resolution| {
+            let parameters = resolution
+                .conditional
+                .iter()
+                .filter_map(|entry| entry.condition.clone());
+            let rules = resolution
+                .rules
+                .iter()
+                .filter_map(|rule| rule.condition.clone());
+            parameters.chain(rules).collect::<Vec<_>>()
         })
-        .unwrap_or_default()
+        .collect()
 }
 
 /// The pack's parameters for these roles with no place: the base resolution, the place role unfilled
