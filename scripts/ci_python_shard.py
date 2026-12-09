@@ -7,7 +7,8 @@ the binary once (when its commands need it) and runs its share.
 
     units      every lm-controller test file (`tests/test_*.py`, found on disk, so a new file is never left out),
                and every other area command as one unit, in the layer's order
-    weights    seconds on Linux, run 46348497567 (pytest -v timestamps per file; `[ci] exit` lines per command);
+    weights    Windows seconds, the OS whose shards reach the cap: a file's Linux seconds (run 46348497567, pytest -v
+               timestamps) x WINDOWS_PER_LINUX; a command's measured Windows seconds (COMMAND_SECONDS, 2026-12-08);
                a unit missing from the tables weighs DEFAULT_FILE or DEFAULT_COMMAND, so a new one is still placed
     placing    heaviest first, each into the lightest shard so far (ties: the lower shard); deterministic
     a shard    shard 1 also runs the static checks; the lm-controller files a shard holds run as one pytest
@@ -55,13 +56,26 @@ LM_FILE_SECONDS: dict[str, float] = {
 }
 """Seconds per lm-controller test file on Linux; files under ~20 s weigh DEFAULT_FILE."""
 
+WINDOWS_PER_LINUX = 2.0
+"""Windows seconds per Linux table second for lm-controller's files: a shard's measured Windows pytest over the
+table weight of its files was 2.05, 2.44, 1.97, 1.42 and 1.73 on the passing shards of full runs 47935012830 and
+47942220640 (2026-12-08; mean 1.92). Windows is the OS whose shards reach the 75-minute cap (Linux's took at most
+35 min there), so the shards are balanced in Windows seconds."""
+
 COMMAND_SECONDS: dict[str, float] = {
-    "clients/agent": 615.0,
-    "milestone_d": 300.0,
-    "price_reporter_lm": 300.0,
+    "test_memory_scale_probe": 1083.5,
+    "clients/agent": 900.8,
+    "lockstep_run": 600.0,
+    "tools/onboarding": 145.2,
+    "price_reporter_lm": 51.4,
+    "correction_memory": 37.1,
+    "milestone_d": 33.8,
 }
-"""Seconds per other area command on Linux, keyed by a word of the command; the two cargo tests are estimates
-(their build is the binary's, already done)."""
+"""Windows seconds per other area command, keyed by a word of the command: the larger of two full runs' `[ci] exit
+N after S s` lines on windows-2025 (47935012830 and 47942220640, 2026-12-08). The memory scale probe weighed an
+estimated 300 (Linux) and took 1083 s on Windows; with it, shard 2/3 outran 75 minutes on #683's run (job
+147060001481, a 2264 s pytest before it). `lockstep_run` (MA-3b, ARC-383) is still an estimate, twice the 300 Linux
+seconds it was given: no full run has measured it. A command not listed weighs DEFAULT_COMMAND x WINDOWS_PER_LINUX."""
 
 
 def lm_files(root: Path) -> list[str]:
@@ -70,10 +84,11 @@ def lm_files(root: Path) -> list[str]:
 
 
 def weight_of_command(command: list[str]) -> float:
+    """A command's weight in Windows seconds."""
     for word, seconds in COMMAND_SECONDS.items():
         if any(word in part for part in command):
             return seconds
-    return DEFAULT_COMMAND
+    return DEFAULT_COMMAND * WINDOWS_PER_LINUX
 
 
 def place(weights: list[float], count: int) -> list[int]:
@@ -87,16 +102,39 @@ def place(weights: list[float], count: int) -> list[int]:
     return shard_of
 
 
+def units(area_commands: list[tuple[str, list[str]]], root: Path) -> tuple[list[str], list[list[str]], list[float]]:
+    """The layer's units: lm-controller's test files (when its pytest command is among `area_commands`), the other
+    area commands, and every unit's weight in Windows seconds, files first."""
+    lm_pytest = ["uv", "run", "--locked", "pytest", LM]
+    others = [command for _, command in area_commands if command != lm_pytest]
+    files = lm_files(root) if any(command == lm_pytest for _, command in area_commands) else []
+    weights = [LM_FILE_SECONDS.get(Path(name).name, DEFAULT_FILE) * WINDOWS_PER_LINUX for name in files]
+    weights += [weight_of_command(command) for command in others]
+    return files, others, weights
+
+
+FULL_SHARDS = 4
+"""The full run's `python` shards per OS (ci.yml's matrix; test_ci_execution checks they agree). Three outran the
+75-minute cap on Windows (#683's run 47935012830, fix/leave-waits-closing's 47942220640): about 3 700 s of tests per
+Windows third plus a 6-10 min build. Four carry about 2 900 s each."""
+
+NATIVE_SHARD_SECONDS = 3200.0
+"""The Windows seconds one shard carries at most: a native impact-python leg is split so that none does (its job
+has 90 min), and FULL_SHARDS keeps a full-run shard under it (75 min, the build and setup included)."""
+
+
+def shard_count(area_commands: list[tuple[str, list[str]]], root: Path, most: int = FULL_SHARDS) -> int:
+    """How many shards the selected areas need so that none carries more than NATIVE_SHARD_SECONDS (1..most)."""
+    total = sum(units(area_commands, root)[2])
+    return max(1, min(most, -int(-total // NATIVE_SHARD_SECONDS)))
+
+
 def shard_commands(area_commands: list[tuple[str, list[str]]], root: Path, indices: list[int],
                    count: int) -> tuple[list[list[str]], list[list[str]]]:
     """The `pytest` and other area commands of shards `indices` (1-based) of `count`: (lm pytest command, others).
     `area_commands` is the layer's (area, command) list; lm-controller's own pytest command is replaced by its
     files."""
-    lm_pytest = ["uv", "run", "--locked", "pytest", LM]
-    others = [command for _, command in area_commands if command != lm_pytest]
-    files = lm_files(root) if any(command == lm_pytest for _, command in area_commands) else []
-    weights = [LM_FILE_SECONDS.get(Path(name).name, DEFAULT_FILE) for name in files]
-    weights += [weight_of_command(command) for command in others]
+    files, others, weights = units(area_commands, root)
     shard_of = place(weights, count)
     wanted = {index - 1 for index in indices}
     mine_files = [name for unit, name in enumerate(files) if shard_of[unit] in wanted]

@@ -1437,6 +1437,42 @@ Unknown keys refused; each bound refused at its line, naming the key. It seeds `
 SystemInternal, and economy discloses a `currency` record (the four fields and every kind's reference value)
 about each living Person observer, so a client formats amounts from the world and never from a constant.
 
+**`configure/governance.yaml`** (`ARC-380`; *added 2026-12-06*, PR GOV-a) is the `governance` pack's
+configuration: the world's **Provisions** and the ballots the author schedules on them.
+
+```text
+provisions:                        # 1 … 64, by id: lowercase letters, digits and inner '-', ≤ 64 bytes
+  lateness-fines:
+    title: Fines for lateness      # optional, 1 … 80 bytes; display only, no System reads it
+    in_force: false                # optional, false: whether it is in force at genesis
+    electorate: { tag: resident }  # optional: the Persons carrying the tag; omitted = every Person
+    proposers: { tag: resident }   # optional: who may `propose`; omitted = the electorate
+    quorum: 3                      # votes cast a ballot needs to count, 1 … 10 000
+    pass_permille: 501             # passed when yes × 1 000 ≥ pass_permille × (yes + no), 1 … 1 000
+    voting_minutes: 720            # how long a ballot is open, 15 … 43 200
+ballots:                           # optional, at most 64
+  - { provision: lateness-fines, change: enact, day: 0, at: "18:00" }   # world day (0 = the first), HH:MM
+```
+
+Refused at load, naming the file, with the line and column the decoder stands at: an unknown key; a bound
+exceeded; a ballot on a provision `provisions` does not declare; a ballot whose change does not apply to its
+provision at that point of the schedule, read as though every earlier ballot on it passed (`enact` of one in
+force, `repeal` of one not in force); two ballots on one provision whose voting windows overlap. Refused at
+genesis, by the domain-neutral `InvalidGenesisContent` (`ARC-370`, code `ballot-not-after-genesis`, naming the
+entry): a scheduled ballot that does not open after the world begins. It seeds `governance-configured`,
+SystemInternal. At run time the pack states:
+
+| Fact | Payload | Audience |
+| --- | --- | --- |
+| `ballot-opened` | `ballot`, `provision`, `change`, `closes_at`, `proposer` (absent when scheduled) | Public |
+| `ballot-passed-over` | `provision`, `change`, `entry` (its index in `ballots:`), `reason`: `already-open` (a Person's proposed ballot on the provision is open) or `change-not-applicable` (an earlier ballot did not pass) — a scheduled ballot that came due and opened nothing | Public |
+| `voted` | `ballot`, `voter`, `choice` | the voter only |
+| `ballot-closed` | `ballot`, `provision`, `change`, `yes`, `no`, `outcome` (`passed`, `failed`, `no-quorum`) | Public |
+| `provision-enacted`, `provision-repealed` | `provision`, `ballot`; caused by the `ballot-closed` that passed | Public |
+
+The pack's actions, records and aggregation are `ARC-380`'s; every field is in the generated
+[`docs/reference/configure.md`](reference/configure.md).
+
 **`configure/notices.yaml`** (`ARC-115`) is the `notices` pack's configuration: the world's public-notice
 **topics**, 1 … 32, each a dotted slug such as `prices.ingredients`. Each topic names its body kind
 (`prices` or `text`), its publishers (1 … 16 person keys), how long a notice on it may stay valid
@@ -2062,6 +2098,7 @@ declarations into [`docs/reference/interaction-list.md`](reference/interaction-l
 | **consequence** | For one fact type and role selectors: its audience (narrowed within the owner's bounds), its biographical flag, and the pack's knobs. |
 | **reference list** | A section compiled into a pack: always `default` (today's behaviour), and any named list the pack ships. |
 | **region** | A place whose section entries override the world's for that place. |
+| **condition** | An opaque id a parameter entry is written under with `while:`; the section's owner says which of its facts make it hold (`ARC-380`). |
 
 **The list and rules-in-use** (`ARC-379`). The list is the operational part of an Institution's rules-in-use
 ([`CORE_CONCEPTS.md`](CORE_CONCEPTS.md) §9.3) for the installed actions:
@@ -2070,8 +2107,8 @@ declarations into [`docs/reference/interaction-list.md`](reference/interaction-l
 - An entity class is a tag, fixed during play. Holding an Office is a Relation that may change.
 - A **rule** here is a permission (`permit` or `forbid`). An obligation is a **Commitment** (CORE_CONCEPTS §9.2),
   never a rule.
-- A list's conditions are places and regions only. An entry that applies while a **Provision** is in force is not
-  part of this grammar until a decision record adds it.
+- A list's conditions are places and regions, and — on parameter entries only — a **condition** an owner answers
+  (`while:`, below; `ARC-380`), such as a **Provision** being in force.
 
 **Classes** (`ARC-64`). `configure/classes.yaml`, listed as `classes` in `configure:`:
 
@@ -2109,6 +2146,47 @@ Then the entry naming most roles wins (an implicit class counts as named). Then,
 specificity, `forbid` wins. Two parameter or consequence entries of equal specificity that overlap and
 disagree on a field are **refused at load**, naming both.
 
+**Conditional parameter entries, `while:`** (`ARC-380`; *added 2026-12-06*, PR GOV-a). One optional key, on
+parameter entries only (the frozen design's wording): those of the world's section, and those of an owner's
+compiled reference lists, which the owner writes in code and which resolve as any level does. A region never
+carries one:
+
+```yaml
+parameters:
+  - { deduction_enabled: false }
+  - { while: lateness-fines, deduction_enabled: true, per_late_minute: 5, cap_per_shift: 300 }
+```
+
+- *Meaning.* The entry applies only while its **condition** holds. A condition is an opaque id (lowercase
+  letters, digits and inner `-`, at most 64 bytes). The section's **owner** says which of its own facts make it
+  hold and passes the set that holds to the lookup; the SDK never learns what a condition stands for.
+- *Opt-in.* An owner declares that it answers conditions (`InteractionSection::CONDITIONS`). `while` in the
+  section of an owner that does not is refused at its line and column; so is `while` in a rule, a consequence or
+  a region, of any owner.
+- *Precedence: specificity first, then condition.* Levels and specificity decide as above. Only between entries
+  of **equal specificity** does a conditional entry whose condition holds win over an unconditional one; an entry
+  naming more roles still wins over a held conditional entry naming fewer. So `{ actor: exempt,
+  deduction_enabled: false }` keeps the class exempt while the condition holds, and `{ while: lateness-fines,
+  actor: exempt, … }` reaches it. A conditional entry whose condition does not hold is ignored. A higher level's
+  unconditional entry with the same selectors takes back the fields it sets from a lower level's conditional
+  entry (a region still overrides the world at its place).
+- *Ambiguity.* Two conditional entries of equal specificity that overlap and disagree on a field are refused at
+  load (`AmbiguousEntries`), whatever their conditions: the loader cannot prove that two conditions never hold
+  together.
+- *Bounds and lookup.* Values are decoded against the owner's bounds at load, so a condition can only switch on
+  values the author wrote and the owner accepted. The resolution is still the one genesis fact; its conditional
+  entries are a list of their own, absent from the encoding when empty, so a section without `while` encodes as
+  before. The lookup takes the set of conditions that hold; with an empty set it answers exactly what it answers
+  without conditions.
+- *Owner duties.* An owner that opts in requires the system its conditions come from whenever its section names
+  a `while:` (refused by name otherwise), and refuses at genesis an id that system does not declare
+  (`InvalidGenesisContent`, `ARC-370`), so a typo never makes an entry silently inert. `employment` is the first
+  owner: its conditions are `governance`'s Provisions (`configure/governance.yaml`, §4.1), answered with its own
+  `provision-applied` and `provision-lifted`; the parameters in force at the instant of `late-for-shift` decide
+  what that lateness costs. A provision in force at genesis is answered at genesis with the same
+  `provision-applied` an enactment gets, caused by whichever of `governance-configured` and the owner's
+  configured section is reduced second (`ARC-380` note of 2026-12-07, #769).
+
 **A rule decided in a reaction.** A pack may declare a rule name for a yes/no decision it makes while
 reducing another pack's fact rather than while validating an action — `relationships`' `acquaint`, asked
 per directed pair before an acquaintance forms — and a rule about it is written, resolved and refused
@@ -2143,7 +2221,9 @@ like any other, but it names no action a client can send (`ARC-63` note of 2026-
   parameter outside its bound or unknown; a parameter field set under a role its owner does not let
   scope it, or in a region when its owner does not let a place scope it; an audience wider than the
   owner's default or narrower than its narrowest; `biography` on a fact whose owner does not allow it;
-  a region rule for an action that is not regional; an `extends` naming no reference list, or a cyclic
+  a region rule for an action that is not regional; `while` in a rule, a consequence or a region, in the
+  section of an owner that answers no condition, or naming an id outside the condition grammar (`ARC-380`);
+  an `extends` naming no reference list, or a cyclic
   or over-long chain;
 - with the list and the index of each entry, once the classes are read: a selector naming a class that
   is neither defined nor implicit (`ClassUndefined`); two ambiguous entries (`AmbiguousEntries`);
@@ -2184,6 +2264,33 @@ facts `sat-down` and `stood-up` (actor is participant 0, place; default audience
 `participants`; biography not configurable). `stand` is not declared: a list that names it is refused at
 load, because a list cannot keep a seated person seated. A world without the section decides exactly as
 the compiled defaults say, so the section changes nothing it does not name.
+
+**The `conversation` section and the `conversation` Process** (*added 2026-12-05*, PR AD-a,
+`.structured-coding/plans/action-duration/overall.md` D-AD-1, AC-AD-4). Declared: the action `talk` (actor = speaker,
+target = listener, place; regional); the parameters `gap` (seconds of silence before a new conversation, 1 … 86 400,
+default 300), `range`, `remembered` and `forget_after_days` (target only); the facts `spoke` (default audience
+`place`, narrowest `participants`), `conversation-started` and `conversation-ended` (both `participants`), each with
+the speaker as participant 0, the listener as participant 1 and the place, biography configurable and off; the knob
+`remember`. A conversation as a whole is a Process of type `conversation`, owned by the pack and keyed on the
+unordered pair:
+
+- Whether a line begins or continues a conversation is decided by the pack's rule (the pair continues while either
+  remembers a line from the other no more than `gap` seconds old, `gap` as the list gives this pair here). A line
+  that begins one starts the Process (`conversation-started`); a line that continues one adds a line to the
+  Process's state and moves its expected end.
+- The expected end is the last line's instant + `gap` + 1 s: the first instant at which the silence is longer than
+  the gap. When the Process wakes there, the pack ends it and records `conversation-ended { speaker, listener,
+  first_line_at, last_line_at, lines }` at the wake instant, caused by the Process. `speaker` and `listener` are those
+  of its `conversation-started`; `lines` counts every `spoke` of the pair in it, both directions; the conversation's
+  extent in world time is `first_line_at … last_line_at`.
+- A line the rule begins anew while the pair's Process is still running (a listener who keeps nothing,
+  `remember: off`) first ends the running one at that line (its `conversation-ended`, caused by the action, before
+  the new `conversation-started`), so every `conversation-started` has one `conversation-ended` or is still open, and
+  no two conversations of one pair overlap.
+- The state the end fact needs (who began it, the first and last line instants, the number of lines) is the
+  Process's persisted state, so a world saved and restarted mid-conversation ends it with the same fact as an
+  uninterrupted run (AC-AD-4). Individual lines remain instants (`ARC-67` item 2). Since this change the pack is at
+  `SystemVersion` 5, and a save composed with an earlier version is refused at resume as drift.
 
 **The `sleep` and `needs` sections** (*added 2026-10-18, step 35, DOC-S35*; [`DECISIONS.md`](DECISIONS.md)
 `ARC-283`, `ARC-284`). `sleep` is installed since PR N-a and `needs` since PR N-b (2026-10-19). Both are ordinary sections of the shape
@@ -2557,10 +2664,12 @@ property, and it never changes who a Person is (INV-1).
 - **Out-of-process (any language).** A model is a Controller Pack running as a protocol client
   (step-17 §3.2): it joins a seat with the same frames as any client. Its `decisions.yaml` entry carries
   its `fallback` (and, once the PR that installs it defines them, model-specific parameters). While its
-  process is absent, the seat's host runs the end of the fallback chain: `run` always (it hosts no
-  out-of-process model in MVP-0, QS24-12, and its header says so: `; alice: lm → rule (run hosts no
-  out-of-process model)`), and `server --town` as the seat's in-server controller until the external
-  process takes the seat over through the existing take-over path (S11-B).
+  process is absent, the seat's host runs the end of the fallback chain: `run` without `--cognition`
+  (QS24-12, and its header says so: `; alice: lm → rule (run hosts no out-of-process model)`), and
+  `server --town` as the seat's in-server controller until the external process takes the seat over
+  through the existing take-over path (S11-B). `run --cognition -- CMD` reverses QS24-12 for that run only
+  (`ARC-383`): it spawns CMD and drives each such seat through it in lockstep, world time waiting for every
+  consult; the header says `; alice: lm (lockstep cognition)`, and a handed-back instant runs the fallback.
 
 - **LM Controller (S10 P6b; `ARC-72`, `ARC-73`).** The `lm` model is the one out-of-process model this build
   installs (`external "lm"`). The LM Controller is a Python Controller Pack and a protocol client (`ARC-56`):
@@ -2621,7 +2730,7 @@ offered options; they cannot make an option available.
 | Host | Model kind | Guarantee |
 | --- | --- | --- |
 | `mineworld run` | in-process | Each model is a pure function of `(parameters, seed, pace, observation)`. The same pack, seed, decision list and code give the same history. Kill-and-resume equals an uninterrupted run (AC-6). |
-| `mineworld run` | out-of-process | Not hosted in MVP-0. The seat uses its fallback, and the run header says so (step-24 QS24-12). |
+| `mineworld run` | out-of-process | Without `--cognition`, not hosted: the seat uses its fallback, and the run header says so (step-24 QS24-12). With `--cognition` (`ARC-383`), hosted in lockstep: the history is a function of the pack, seed, decision list, code and the model's answers, not of their latency; re-running from the run's cassette reproduces the fact log and journal, and replay of the save needs no model. |
 | hosted server | any | Requests are journaled. Replay re-executes the journal and never calls a controller (ARC-25). Re-running an LM seat reproduces its decisions only under cassette replay (ARC-58). |
 
 **Examples.** `rule` is today's paced rule controller, unchanged, and remains the default. `motivated` is
@@ -2643,6 +2752,8 @@ is decided and recorded before the director PR (step-24 QS24-2), and `CORE_CONCE
   the world offers it is a choice (base `sleep`, default 1 000; considerations: the hour's `rest` and
   `tired`), for the length `rule` computes; `hungry` scales `eat`, `drink` and `buy` offers and doors to an
   `eat` role; `tired` scales doors to a `home` role; `wakeful` scales greet, approach, invite and wander.
+  Since 2026-12-06 (#686, operator ruling), `wakeful`'s value is `1 000 − pressure`: the inverse of the two-process
+  margin that `sleep` reads, not the `wakeful` curve over raw tiredness.
   The curves `hungry` (0 → 100, 600 → 800, 900 → 1 000), `sated` (its inverse; carried by no choice in
   MVP-0), `tired` (0 → 0, 600 → 700, 900 → 1 000) and `wakeful` (its inverse) are overridable, input
   0 … 1 000. Without `needs`, no choice and no consideration is added. Nobody greets, approaches or invites
@@ -3732,10 +3843,10 @@ lists the world's item kinds composed with every required Entity Pack's (`ARC-71
 
 | Command | What it does |
 | --- | --- |
-| `server` | Hosts a World Pack for clients (`NETWORKING.md`). In-server controllers run on the world thread (`DECISIONS.md` `ARC-42`): `--agent SEAT` drives that seat with the reactive rule controller, which answers only what it hears while bound (`F-13`); `--town` drives every other seat with its resolved decision model (§4.1; with no decision list, the paced rule controller), seeded by `--seed N` (default 0) and consulted every `--cadence SECONDS` **wall** seconds (default 5; `--pace` is removed, with no alias, `ARC-69` item 11), seat `k` at `genesis + (k + m·pace)·time_scale` in world time; the reactive controller is consulted once a wall second. The pack's `decisions:` file, `--decisions FILE` and `--seat-model SEAT=MODEL` choose the `--town` seats' models; `--decisions` or `--seat-model` without `--town` is refused ("decisions choose how in-server seats decide; add --town"), a seat named by both `--agent` and `--seat-model` is refused, `--agent` otherwise wins over the list for its seat, and a seat whose fallback chain ends at `none` is not driven in-server. With a decision list in effect, the statistics line's `town:` statement ends with the decisions clause of §4.1 rule 7. A paced seat whose person is walking is also asked for the next stride of its walk (`walk-step`) once a wall second, every `time_scale` world seconds, so a hosted walker covers 1.34 m per wall second at any time scale (`ARC-42` note of 2026-10-09; `ARC-75`). Cadence is wall time so that the time scale never makes a hosted Person walk or talk faster (QTW-13, amending `ARC-40`). A client joining a seat an in-server controller drives takes it over; when it leaves, or its hold ends, the seat returns to a controller built afresh (`server/PROTOCOL.md` §4.2, `ARC-40`). `--hold SECONDS` is how long a dropped connection's seat is held for its `resume`, in wall seconds (default 30; `0` holds none). `--time-scale N` is how many world seconds pass per wall second (an integer ≥ 1). Its default is the save's last day-length scale in its host journal, else `hosting.time_scale` in `world.yaml` (§4.1), else 1; the startup line names which (`from the save`, `from world.yaml`, `from --time-scale`). A scale above 24 (a fast-forward) needs `--solo`, here and on the live route (`ARC-69` item 5). `--solo` declares a single-player world: it requires a loopback listen address (`127.0.0.0/8` or `::1`), and with any other address the server stops before listening, naming the flag and the address. It selects no code path. The scale is reported as `time_scale` in `/status` and every welcome, and may be changed live by `POST /admin/clock` (`server/PROTOCOL.md` §11.2). `--keyframe-every N` (an integer ≥ 1, default 50) makes every Nth frame to a client a whole observation and the others `delta` frames (`server/PROTOCOL.md` §5.3, `DECISIONS.md` `DEP-15`); `1` sends every frame whole. On Ctrl-C the server prints `[world] ticks N, p50 A ms, p99 B ms, longest tick M ms, cpu p50 C ms, cpu p99 D ms` — the world thread's tick in wall time, then in that thread's own CPU time (`ARC-42` note of 2026-10-15, `DEP-59`) — and one `[world] hosted <seat>: …` line per in-server controller with its consults and outcomes. `--save DIR` keeps the world in `DIR/world.sqlite`, created the first time and resumed afterwards. `--invite TOKEN` (or the environment variable `MINEWORLD_INVITE`; the flag wins) is the invite every client must present in its `join`; with neither, the server generates one and prints it once as `[mineworld] invite <token> — join with: <address> seat=<seat> invite=<token>`. There is no mode without an invite, loopback included (`server/PROTOCOL.md` §4.1, `DECISIONS.md` `DEP-14`). `--admin-token TOKEN` (or the environment variable `MINEWORLD_ADMIN_TOKEN`; the flag wins; `--help` names the variable and never a value) mounts the admin surface under `/admin` — sessions, seats, kick, release, and pausing and resuming the host clock (`server/PROTOCOL.md` §11, `DECISIONS.md` `ARC-44`) — and the server prints `[mineworld] admin surface: http://<address>/admin (bearer token as given)`; without it no `/admin` route exists and the server prints `[mineworld] no admin surface (no --admin-token)`. The admin token follows the invite's rules, is never printed, and must differ from the invite: an illegal token, or one equal to the invite, stops the server before it listens with a message that repeats neither. Launchers pass it through the environment, not the command line. On Ctrl-C — and on Windows also Ctrl-Break, closing the console window, or logging off — the server stops the same graceful way: it stops accepting connections, checkpoints the save and prints its statistics. `--stop-on-stdin-eof` adds one more way to ask for that same stop: end of standard input, or an error reading it. It exists for a parent with no console to signal through — a windowless launcher (`DECISIONS.md` `ARC-78`, [`tools/launch/LAUNCHER.md`](../tools/launch/LAUNCHER.md)) holds the server's standard input as a pipe and closes it, and a parent that dies closes it by dying. Whatever is read before the end is discarded; nothing on standard input is a command. Without the flag standard input is never read, and a closed or empty standard input changes nothing. |
+| `server` | Hosts a World Pack for clients (`NETWORKING.md`). In-server controllers run on the world thread (`DECISIONS.md` `ARC-42`): `--agent SEAT` drives that seat with the reactive rule controller, which answers only what it hears while bound (`F-13`); `--town` drives every other seat with its resolved decision model (§4.1; with no decision list, the paced rule controller), seeded by `--seed N` (default 0) and consulted every `--cadence SECONDS` **wall** seconds (default 5; `--pace` is removed, with no alias, `ARC-69` item 11), seat `k` at `genesis + (k + m·pace)·time_scale` in world time; the reactive controller is consulted once a wall second. The pack's `decisions:` file, `--decisions FILE` and `--seat-model SEAT=MODEL` choose the `--town` seats' models; `--decisions` or `--seat-model` without `--town` is refused ("decisions choose how in-server seats decide; add --town"), a seat named by both `--agent` and `--seat-model` is refused, `--agent` otherwise wins over the list for its seat, and a seat whose fallback chain ends at `none` is not driven in-server. With a decision list in effect, the statistics line's `town:` statement ends with the decisions clause of §4.1 rule 7. A paced seat whose person is walking is also asked for the next stride of its walk (`walk-step`) once a wall second, every `time_scale` world seconds, so a hosted walker covers 1.34 m per wall second at any time scale (`ARC-42` note of 2026-10-09; `ARC-75`). Cadence is wall time so that the time scale never makes a hosted Person walk or talk faster (QTW-13, amending `ARC-40`). A client joining a seat an in-server controller drives takes it over; when it leaves, or its hold ends, the seat returns to a controller built afresh (`server/PROTOCOL.md` §4.2, `ARC-40`). `--hold SECONDS` is how long a dropped connection's seat is held for its `resume`, in wall seconds (default 30; `0` holds none). `--time-scale N` is how many world seconds pass per wall second (an integer ≥ 1). Its default is the save's last day-length scale in its host journal, else `hosting.time_scale` in `world.yaml` (§4.1), else 1; the startup line names which (`from the save`, `from world.yaml`, `from --time-scale`). A scale above 24 (a fast-forward) needs `--solo`, here and on the live route (`ARC-69` item 5). `--solo` declares a single-player world: it requires a loopback listen address (`127.0.0.0/8` or `::1`), and with any other address the server stops before listening, naming the flag and the address. It selects no code path. The scale is reported as `time_scale` in `/status` and every welcome, and may be changed live by `POST /admin/clock` (`server/PROTOCOL.md` §11.2). `--keyframe-every N` (an integer ≥ 1, default 50) makes every Nth frame to a client a whole observation and the others `delta` frames (`server/PROTOCOL.md` §5.3, `DECISIONS.md` `DEP-15`); `1` sends every frame whole. On Ctrl-C the server prints `[world] ticks N, p50 A ms, p99 B ms, longest tick M ms, cpu p50 C ms, cpu p99 D ms` — the world thread's tick in wall time, then in that thread's own CPU time (`ARC-42` note of 2026-10-15, `DEP-59`) — then `[world] perceived backlog peak N of B`, the most `perceived` facts any one connection had waiting at once against the bound B past which it is released `lagged` (`server/PROTOCOL.md` §5.8 Flow; pr-ca13 §6.1) — and one `[world] hosted <seat>: …` line per in-server controller with its consults and outcomes. `--save DIR` keeps the world in `DIR/world.sqlite`, created the first time and resumed afterwards. `--invite TOKEN` (or the environment variable `MINEWORLD_INVITE`; the flag wins) is the invite every client must present in its `join`; with neither, the server generates one and prints it once as `[mineworld] invite <token> — join with: <address> seat=<seat> invite=<token>`. There is no mode without an invite, loopback included (`server/PROTOCOL.md` §4.1, `DECISIONS.md` `DEP-14`). `--admin-token TOKEN` (or the environment variable `MINEWORLD_ADMIN_TOKEN`; the flag wins; `--help` names the variable and never a value) mounts the admin surface under `/admin` — sessions, seats, kick, release, and pausing and resuming the host clock (`server/PROTOCOL.md` §11, `DECISIONS.md` `ARC-44`) — and the server prints `[mineworld] admin surface: http://<address>/admin (bearer token as given)`; without it no `/admin` route exists and the server prints `[mineworld] no admin surface (no --admin-token)`. The admin token follows the invite's rules, is never printed, and must differ from the invite: an illegal token, or one equal to the invite, stops the server before it listens with a message that repeats neither. Launchers pass it through the environment, not the command line. On Ctrl-C — and on Windows also Ctrl-Break, closing the console window, or logging off — the server stops the same graceful way: it stops accepting connections, checkpoints the save and prints its statistics. `--stop-on-stdin-eof` adds one more way to ask for that same stop: end of standard input, or an error reading it. It exists for a parent with no console to signal through — a windowless launcher (`DECISIONS.md` `ARC-78`, [`tools/launch/LAUNCHER.md`](../tools/launch/LAUNCHER.md)) holds the server's standard input as a pipe and closes it, and a parent that dies closes it by dying. Whatever is read before the end is discarded; nothing on standard input is a command. Without the flag standard input is never read, and a closed or empty standard input changes nothing. |
 | `validate` | Reads and loads a World Pack and reports the world it describes: systems, places, people, seats, the identity each key received, the number of genesis facts. When `world.yaml` names a decision list, it is decoded (§4.1) and one line follows the `requires` lines: `  decisions  <n> assignment(s), default <id>`; without the key nothing new is printed. |
 | `replay` | Re-executes a save's whole journal from genesis and checks every fact and snapshot byte for byte (`ARC-25`). |
-| `run` | Runs a World Pack headless: no renderer, no network, no model. Every seat the pack offers is driven by its resolved decision model (§4.1, §5.1) — with no decision list, the seeded paced rule controller (`ARC-27`). `--pace SECONDS` (default 900 world seconds between a seat's consults) is a measurement knob, used by the FX-24 test (`ARC-69` item 11; `.structured-coding/plans/mvp0/pr-tw-c-host-clock.md` §5.8). `--stride SECONDS` (default 30, `RUN_STEP`) is how often a walking seat is asked for its next stride; it divides the pace, and a run takes at most `stride − 1` seats, so a larger World Pack passes a larger divisor of the pace (`ARC-341`). Described below. |
+| `run` | Runs a World Pack headless: no renderer, no network, no model. Every seat the pack offers is driven by its resolved decision model (§4.1, §5.1) — with no decision list, the seeded paced rule controller (`ARC-27`). `--pace SECONDS` (default 900 world seconds between a seat's consults) is a measurement knob, used by the FX-24 test (`ARC-69` item 11; `.structured-coding/plans/mvp0/pr-tw-c-host-clock.md` §5.8). `--stride SECONDS` (default 30, `RUN_STEP`) is how often a walking seat is asked for its next stride; it divides the pace, and a run takes at most `stride − 1` seats, so a larger World Pack passes a larger divisor of the pace (`ARC-341`). `--cognition -- CMD` (with `--save`) hosts every seat assigned an out-of-process model through CMD in lockstep, stepping it at every stride instant while world time waits (`ARC-383`). Described below. |
 | `decisions` | Reads a World Pack and its decision list exactly as `run` does (the same decoder, `--decisions` and `--seat-model`, the same refusals), starts no world and writes nothing. Described below. |
 | `inspect` | Reports what a save holds, without resuming or writing it. Described below. |
 | `biography` | Prints a Person's objective biography, derived from a save's fact log without resuming or writing it ([`DECISIONS.md`](DECISIONS.md) `ARC-29`). Described below. |

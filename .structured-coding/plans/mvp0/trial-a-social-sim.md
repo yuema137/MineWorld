@@ -6,8 +6,11 @@ design authority: what each check must show is defined by acceptance items A-1 �
 `docs/MVP.md` §13.3. The Chinese mirror [`trial-a-social-sim.zh-CN.md`](trial-a-social-sim.zh-CN.md) is
 the operator's copy; this English file is authoritative (`CLAUDE.md` §2.1 rule 5).
 
-**Audit.** Every check below was run as written on macOS on 2026-12-06, with the `mineworld` CLI built from
-`main` @ `68a312f05` (after #565, #675 and #677), and the outputs it quotes are that run's. Check 10 was run on
+**Audit.** Every check below was last run as written on macOS on 2026-12-08, with the `mineworld` CLI built from
+`main` @ `be60c2bec` (after #565, #677, #716 and MA-3b #751), and the examples it quotes are that run's
+(evidence in the dry run's folder, `_evidence/mvp0a-dryrun-20261208/` beside the checkout; every check passed,
+check 10's luna half once its configuration had one `[budgets]` table, as now written). Before that, every check was
+run on 2026-12-06 with the CLI built from `main` @ `68a312f05`. Check 10 was run on
 both models the operator requires (ruling 2026-12-06, "本地qwen和luna 5.6都得跑通"): the pinned local
 `qwen3.5:9b-q4_K_M-mwgate` through Ollama and OpenAI `gpt-5.6-luna`. The first audit, on `963f0ae5`
 (2026-12-05), ran checks 1–9 and only started check 10's server. After the #714 review, the new and changed
@@ -28,11 +31,13 @@ From the root of a checkout of `main`:
 git fetch origin && git checkout origin/main
 cargo build -p mineworld-cli          # 2.5 min from a fresh target on 2026-12-06; up to 15 under load
 MW=target/debug/mineworld
+# or, for faster runs: cargo build --release -p mineworld-cli  (4.4 min on 2026-12-08); MW=target/release/mineworld
 T=../_trial-a                         # the trial's folder, outside the checkout
 mkdir -p $T
 ```
 
-Each run in checks 1–9 takes a few seconds: all their commands together ran in 18 s. Check 10 runs each
+Each run in checks 1–9 takes a few seconds: all their commands together ran in 18 s (debug, 2026-12-06) and in
+34 s (release, 2026-12-08, on a loaded machine). Either build passes the same relations. Check 10 runs each
 model for 15 minutes. With reading, the whole checklist takes about 75 minutes after the build.
 
 **A check passes on relations, not on absolute values.** Each check states its pass condition as a relation
@@ -49,7 +54,7 @@ If they land first, every check still holds as stated; only the example values c
 
 | Mark | Meaning |
 | --- | --- |
-| main | On `main` (audited at `68a312f05`). It includes FE-b #597, the wake spread #656, dialogue + memory #565, the quiet broken-pipe exit #675 and the motivated residents' eating fix #677 (issue #600). |
+| main | On `main` (audited at `be60c2bec`). It includes FE-b #597, the wake spread #656, dialogue + memory #565, the quiet broken-pipe exit #675, the motivated residents' eating fix #677 (issue #600, closed), the example's `[budgets]` table #716 and lockstep run hosting MA-3b #751. |
 | qwen | Ollama runs the #565 gate's pinned local model `qwen3.5:9b-q4_K_M-mwgate` (`ollama create qwen3.5:9b-q4_K_M-mwgate -f cognition/lm-controller/tests/fixtures/ollama/qwen3.5-9b-q4km-gate.Modelfile` after `ollama pull qwen3.5:9b-q4_K_M`). No paid call. |
 | luna | An OpenAI API key is in `~/.config/mineworld/secrets.env` (`OPENAI_API_KEY=…`). Paid: check 10's 15 minutes cost US$0.0236 on 2026-12-06 (§2, check 10). |
 
@@ -72,7 +77,7 @@ $MW decisions worlds/market-town
 ```
 
 You should see: `Market Town (market-town)`, its systems (among them `schedule`, `economy`,
-`employment`, `consumption`, `sleep`, `needs`; 22 at `68a312f05`), its seats (11), and `worlds/market-town is a valid World Pack.`
+`employment`, `consumption`, `sleep`, `needs`; 22 at `be60c2bec`), its seats (11), and `worlds/market-town is a valid World Pack.`
 The decisions listing shows every seat as `rule; memory: default`.
 
 ### Check 2 — run it headless (A-1, A-2, A-3, A-4) · main
@@ -114,7 +119,8 @@ Pass when, with no window, no network and no model:
 - the `activity` line shows `move` above zero for every seat;
 - `faults 0`.
 
-Example at `68a312f05` (unchanged from `963f0ae5`): header `decisions a2a0e779a366a6e1 (11 rule)`; `sold 47`, `items-consumed 29`,
+Example at `be60c2bec` (the same counts as at `68a312f05` and `963f0ae5`; only the fact total moved): header
+`decisions a2a0e779a366a6e1 (11 rule)`; `history 11021 facts`; `sold 47`, `items-consumed 29`,
 `portion-used 87`, `wage-due 7`, `money-transferred 54` (= 47 + 7, no unpaid wage, no deduction),
 `fell-asleep 34`, `woke 26`. Falling asleep: from 20:30 to 00:30 (20:30 once, 21:15–23:45 most nights, 00:00 and
 00:30 twice each). The loop printed 37 `reached` lines for the 11 seats and no `NEVER`.
@@ -138,7 +144,7 @@ Pass when both reports have a `history` line (`grep -c '^history' $T/s7a.txt $T/
 the wall time), and `replay` ends `… reproduced byte for byte`, its fact count equal to the `history` line of
 `$T/s7a.txt`.
 
-Example at `68a312f05`: `7948 revision(s) re-executed from genesis, 10917 fact(s) and 4 snapshot(s)
+Example at `be60c2bec`: `8021 revision(s) re-executed from genesis, 11021 fact(s) and 4 snapshot(s)
 reproduced byte for byte`.
 
 ### Check 4 — a different seed gives a different world (A-7) · main
@@ -149,7 +155,7 @@ diff <(grep -v -e '^wall' -e '^\[mineworld\] run' $T/s7a.txt) \
      <(grep -v -e '^wall' -e '^\[mineworld\] run' $T/s8.txt) | head
 ```
 
-Pass when `diff` prints differences and `$T/s8.txt` ends with `faults 0`. (Example at `68a312f05`: they
+Pass when `diff` prints differences and `$T/s8.txt` ends with `faults 0`. (Example at `be60c2bec`: they
 start at the first `day` line.)
 
 ### Check 5 — change a setting: the wake spread (A-2, A-7) · main
@@ -177,7 +183,7 @@ alarm wakes fall at several different times between 06:00 and 09:00; under `== s
 wake falls at 06:00; and `git status` shows no change under `worlds/`. A wake outside 06:00–09:00 in
 both runs is a resident woken by someone (reason `asked`), not by an alarm, and does not count.
 
-Example at `68a312f05`: digests `a2a0e779a366a6e1` and `3c1981e97904a7ce`; with the spread, each morning
+Example at `be60c2bec` (unchanged from `68a312f05`): digests `a2a0e779a366a6e1` and `3c1981e97904a7ce`; with the spread, each morning
 06:00, 06:02, 07:15, 07:18, 07:21, 07:49, 08:01 twice, 08:20, 08:45; without it, ten residents at 06:00;
 in both, one resident woken at 04:45.
 
@@ -196,11 +202,12 @@ ends `(11 motivated)` and its run shows `facts sold`, `facts items-consumed` and
 zero and `faults 0`: residents on the `motivated` controller buy and eat (#677, issue #600), and no file under
 `worlds/` changed.
 
-Example at `68a312f05`: digests `4b2a7abf9c9370a3` and `bb32b13cc342dc27`; all motivated: `sold 123`,
-`items-consumed 114`, `wage-due 7`, `money-transferred 130` (= 123 + 7). On `963f0ae5`, before #677, the
-all-motivated run had no `sold` and no `items-consumed` line. Known open finding F-600-1 (#677): a resident
-whose schedule never passes a café still does not eat; it awaits an operator ruling and does not change
-this check's relation.
+Example at `be60c2bec`: digests `3e98c9bdae9bb7b2` and `637bede51026abf8`; all motivated: `sold 115`,
+`items-consumed 111`, `wage-due 7`, `money-transferred 122` (= 115 + 7). On `963f0ae5`, before #677, the
+all-motivated run had no `sold` and no `items-consumed` line. Issue #600 was closed by #677 on 2026-12-06. Its
+follow-up, F-600-1 (a resident whose schedule never passes a café still does not eat), was ruled by the operator
+on 2026-12-06: the N-i design (a hungry person goes to the nearest place that has food) was frozen in #679
+(`94e54eb9c`), and its implementation is PR #729, open at `be60c2bec`. Neither changes this check's relation.
 
 ### Check 7 — inspect the fact/event log (A-8) · main
 
@@ -215,14 +222,15 @@ grep -oE '"utterance":"(I remember|Earlier)[^}]*' $T/bob.jsonl | head -3
 grep -cE '"utterance":"(I remember|Earlier)' $T/bob.jsonl
 ```
 
-Pass when `inspect` prints `AC-9 every cause resolves: N fact(s) checked` with N equal to the fact count of
-`$T/s7a.txt`'s `history` line, and the last command prints a count of at least 1: Bob perceived at least one rule
-reply recalling an earlier conversation. This is the rule half of A-5. Example at `68a312f05`: N = 10917 (history
-10917), and 86 such utterances.
+Pass when `inspect` prints a line beginning `AC-9 every cause resolves: N fact(s) checked` with N equal to the fact
+count of `$T/s7a.txt`'s `history` line (the line continues `; K caused by a process or a system tick are counted, not
+resolved — …`, which is not part of the condition), and the last command prints a count of at least 1: Bob perceived at least one rule
+reply recalling an earlier conversation. This is the rule half of A-5. Example at `be60c2bec`: N = 11021 (history
+11021, 338 counted, not resolved), and 86 such utterances.
 
 You should also see: `inspect` names the world instance, every system with its version, the head revision
 and time, a count per fact type, the newest ten facts each with its cause, and the line
-`AC-9 every cause resolves: N fact(s) checked`, N being the save's fact count (10917 at `68a312f05`). `biography` lists Alice's life by time with named
+`AC-9 every cause resolves: N fact(s) checked; …`, N being the save's fact count (11021 at `be60c2bec`). `biography` lists Alice's life by time with named
 people (`with grace "Grace Liu"`). `perceived` lists, by fact id and world second, what Bob perceived:
 his purchases at the store (`sold`, each followed by its `money-transferred`) and what was said near him.
 Add `--json` to `perceived` to see each fact's full payload (for example a sale's `price` in cents). The
@@ -243,8 +251,8 @@ Pass when the first header says `resumed …/s7a/world.sqlite at revision …`; 
 line, and the two are identical (three days, then two more, equals five days at once); and `replay` ends `reproduced byte for
 byte`.
 
-Example at `68a312f05`: resumed at revision 7948; both `history` lines read `17924 facts, fingerprint
-dbb0443cbf221393`; `replay` reproduces 13224 revisions. Interrupting a `run` with Ctrl-C and re-running the
+Example at `be60c2bec`: resumed at revision 8021; both `history` lines read `18105 facts, fingerprint
+cc22b0becac7db67`; `replay` reproduces 13357 revisions. Interrupting a `run` with Ctrl-C and re-running the
 same command finishes the same world.
 
 ### Check 9 — a model seat without a model (A-6) · main
@@ -256,7 +264,8 @@ $MW run worlds/market-town --headless --seed 7 --days 1 \
 grep -E '^\[mineworld\]|faults' $T/alice-lm-run.txt
 ```
 
-You should see: `alice lm → rule (run hosts no out-of-process model)` in the listing, a run header ending
+You should see: `alice lm → rule (run hosts no out-of-process model unless run --cognition hosts it in lockstep)`
+in the listing (the listing names `run --cognition`, ARC-383), a run header ending
 `(11 rule); alice: lm → rule (run hosts no out-of-process model)`, and the run completes with Alice driven
 by her fallback, `rule`. The world never needs a model. (This example list replaces Market Town's
 own `decisions.yaml`, so its runs have no wake spread; that is the list's choice, not a fault.)
@@ -274,28 +283,23 @@ TQ=$T/qwen; TL=$T/luna; mkdir -p $TQ $TL
 **The configuration for each model** is a copy of `cognition/lm-controller/examples/local.toml` with the changes
 below.
 
-**qwen** (`$TQ/local.toml`). Under `[backends.local]`, set:
-- `model = "qwen3.5:9b-q4_K_M-mwgate"`;
-- `structured_output = "json_schema"`. This is the one setting that matches #565's live gate 9. Gate 9's budgets
-  and controller settings were different: 7 calls an hour, `max_calls = 1`, `feeling = false`.
+**qwen** (`$TQ/local.toml`). Copy the example and change only `model`, under `[backends.local]`, to
+`model = "qwen3.5:9b-q4_K_M-mwgate"`. Since #716, the example itself sets `structured_output = "json_schema"`,
+the setting #565's live gate 9 used for this model, and a `[budgets]` table of 120 calls an hour and 2 000 000
+tokens a day. Only `structured_output` matches gate 9; gate 9's budgets and controller settings differed
+(7 calls an hour, `max_calls = 1`, `feeling = false`), so this is not gate 9's configuration. The `[budgets]` table
+is enough for this check: the defaults, 20 calls and 30 000 tokens, stopped the seat after about
+seven consults. Without `ledger`, the budget's count lives in memory and restarts with each session, which does no
+harm for a model that costs nothing.
 
-Then add this block:
-
-```toml
-[budgets]
-calls_per_wall_hour = 120
-tokens_per_wall_day = 2000000
-```
-
-This block is needed because the defaults (20 calls an hour, 30 000 tokens a day per seat) stop the seat after
-about seven consults, and it then falls back to `rule`. Without `ledger`, the budget's count lives in memory and
-restarts with each session, which is harmless for a model that costs nothing. PR #716 ships both settings in the
-example itself. Once it is on `main`, the qwen configuration is just: copy the example and change only `model`.
-
-**luna** (`$TL/local.toml`), exactly as run on 2026-12-06:
+**luna** (`$TL/local.toml`):
 - under `[recording]`, set `mode = "record"` and add `cassette = "calls.jsonl"`, so that every call and its token
   usage are logged;
 - under `[tiers]`, set `social = "luna"`;
+- **delete the example's own `[budgets]` table** (the two lines `calls_per_wall_hour = 120` and
+  `tokens_per_wall_day = 2000000` under `[budgets]`, with the comment block above it). Since #716 the example has
+  that table, and the block below brings its own: with both, terminal 2 stops at once with
+  `[cognition] …/local.toml: Cannot declare ('budgets',) twice (at line 43, column 9)` (dry run, 2026-12-08);
 - replace `[backends.local]` with this block:
 
 ```toml
@@ -311,6 +315,17 @@ tokens_per_wall_day = 2000000
 max_in_flight       = 2                                 # the default, stated as run
 call_timeout_s      = 20                                # the default, stated as run
 ```
+
+After these changes the file has exactly one `[budgets]` table, the one above, and its tables are, in order:
+`[recording]` (`mode = "record"`, `cassette = "calls.jsonl"`), `[tiers]` (`social = "luna"`, `summarize = "none"`),
+`[backends.luna]`, `[budgets]`, then the example's unchanged `[controller]`, `[retry.*]` and `[breaker]`. Check it with
+`grep -c '^\[budgets\]' $TL/local.toml`, which must print `1`.
+
+Budgets per world day (MA-3a, PR #691) are not used here: `calls_per_world_day` and `tokens_per_world_day` are off
+unless set under `[budgets]`. A `ledger` written by a build before MA-3a is not migrated. On the first start it is
+renamed to `cognition-state/budget.sqlite.schema1` and a fresh ledger replaces it, and terminal 2 prints one
+`[cognition] budgets.ledger:` line that says so. Run both luna sessions on the same build, so that the ceilings
+span both.
 
 **Each model, in turn** (`X` is `$TQ` or `$TL`). Use two terminals from the checkout root, then a third for the
 inspection. In terminal 1, run the world headless, with Alice on the language model and everyone else on rules:
@@ -330,7 +345,8 @@ file, not something MineWorld needs at run time.
 . ~/.config/mineworld/secrets.env; export OPENAI_API_KEY; test -n "$OPENAI_API_KEY" && echo "key set"
 ```
 
-Then, for either model:
+Then run the following for either model. If port 7878 is already taken, give terminal 1
+`--listen 127.0.0.1:<port>` and set `server = "ws://127.0.0.1:<port>/ws"` in `local.toml` to match.
 
 ```sh
 $MW decisions worlds/market-town --decisions cognition/lm-controller/examples/alice-lm.decisions.yaml --json > $X/seats.json
@@ -339,7 +355,12 @@ MINEWORLD_INVITE=trial-a-invite uv run python -m mineworld_cognition --config $X
 
 Let it run for ten minutes: about two simulated hours at Market Town's time scale 12, enough for residents to speak to
 Alice at the café. Stop terminal 2 with Ctrl-C, then terminal 1 with Ctrl-C. **Write down terminal 2's last line**
-(`alice: consults N, acted M, invalid_answers …, fallbacks …`). Then:
+(`alice: consults N, acted M, invalid_answers …, fallbacks …, budget_refusals …`). If a `[budgets]` ceiling
+stops the seat, terminal 2 prints, once per ceiling and window: `[cognition] alice: budget reached:
+tokens_per_wall_day <spent> of <ceiling> tokens used in the rolling 24 h (this call asked <n> more); no model call
+until the window frees. Raise [budgets] tokens_per_wall_day in the cognition configuration.` For the calls ceiling,
+the line names `calls_per_wall_hour` and the rolling hour. `budget_refusals` counts those consults, and Alice falls
+back to `rule` for them. Then:
 
 ```sh
 $MW inspect $X/lm --last 3 | grep -E '^world|^head'      # the instance id, and the head time as t<seconds>
@@ -352,7 +373,8 @@ $MW perceived worlds/market-town --save $X/lm --person alice --json > $X/alice.j
 grep '"speaker":{"entity":"10"' $X/alice.jsonl | grep -oE '"utterance":"[^}]*' | tail -8
 ```
 
-- `<instance>` is the world instance the server printed: the one folder under `$X/cognition-state/`.
+- `<instance>` is the world instance the server printed: the one folder under `$X/cognition-state/`. Beside it are
+  files, not folders: `alice.decisions.jsonl`, `alice.resume` and, for luna, `budget.sqlite`.
 - `<seconds>` is the head time without its `t`.
 - Entity 10 is Alice.
 
@@ -395,33 +417,76 @@ cat $TL/calls/*.jsonl $TL/calls.jsonl | grep -o '"input_tokens": [0-9]*\|"output
 There is no minimum for `acted`, because `docs/MVP.md` defines none. Record both sessions' consults, acted,
 invalid_answers and fallbacks anyway (§3), so that a mostly invalid run stays visible.
 
+**Reading the counts.**
+- **`acted` > 0 stays the pass relation.**
+- **`invalid_answers` counts failed attempts, not consults.** It counts one per attempt whose answer was invalid,
+  and a consult may retry, so it can exceed `consults` (session 1 of the qwen example: 11 of 10).
+- **A healthy session acts on most consults,** with few invalid answers and timeouts compared with its consults, as
+  the luna example and qwen's session 2 show.
+- **If invalid answers or timeouts outnumber `acted`,** as in qwen's session 1 (acted 4, 6 timeouts), the machine is
+  probably loaded. Check `uptime`, rerun on a quiet machine, and report the load with the result.
+
 **What this check does not show.**
 - A-5 also requires that the memory store hold *only* what Alice perceived. This check verifies that only for the
   ids the trace cites. The rest of the store rests on #565's own acceptance: its corrected-memory scenario.
 - Whether Alice's replies actually use what she remembers is also #565's acceptance: that scenario plus live gate 9
-  on the pinned qwen model.
+  on the pinned qwen model. The same gate on luna (2026-12-06) failed on (e) only
+  (`pr-playable-dialogue-memory.md` §11.28). Under the both-models rule, that half stays open on luna until a fix
+  passes the gate on both models. The fix is B2 (`pr-dialogue-b2-fact-recalls.md`, frozen 2026-12-06),
+  implemented in PR #771, open at `be60c2bec`. Until #771 merges and its gate passes on luna, record this half of
+  A-5 on luna as `NOT RUN — waits for #771` (§3). It is not one of this check's pass relations, which stand.
 
 Stopping the model, or never starting it, leaves Alice living on `rule`, as check 9 shows.
 
-Example at `68a312f05` (2026-12-06):
+Examples (2026-12-08, both models at `be60c2bec`, each followed from the configuration as written above: qwen's
+first run, and luna's re-run after the G-1 correction. luna's first run that day, with the duplicate `[budgets]`
+table removed by hand, also passed: 25/24 and 16/16, US$0.0191. The 2026-12-06 examples at `d69d8b815` and
+`68a312f05` had the same outcome).
 
 | | qwen `qwen3.5:9b-q4_K_M-mwgate` | luna `gpt-5.6-luna` |
 | --- | --- | --- |
-| Session 1, 10 min | consults 16, acted 11, invalid answers 2, fallbacks 1 | consults 39, acted 37, invalid answers 1, fallbacks 0 |
-| Session 2, 5 min | consults 14, acted 13, invalid answers 0, fallbacks 0 | consults 11, acted 10, invalid answers 0, fallbacks 0 |
-| `cited … not perceived …` | `cited 32  not perceived 0` | `cited 34  not perceived 0` |
-| Comparison | `11 people in recall-1, 0 lost or with fewer exchanges`; Bob 24 → 51, Grace 33 → 48 | `11 people in recall-1, 0 lost or with fewer exchanges`; Bob 31 → 50, Grace 39 → 55 |
-| Alice's lines (examples) | "Morning, Grace. Coffee's ready."; "Good morning, Grace. I remember you." | "I remember. You asked if I'd been here long, and I said I was meant to start at five-thirty." |
-| Cost | US$0 | `calls 51  input 92718  output 4204  US$0.0236` |
+| Session 1, 10 min | consults 18, acted 14, invalid answers 2, fallbacks 1, budget_refusals 0 (2 timeouts; load 3.5) | consults 18, acted 15, chose_nothing 3, invalid answers 0, fallbacks 0 |
+| Session 2, 5 min | consults 18, acted 16, invalid answers 2, fallbacks 1, budget_refusals 0 (2 timeouts) | consults 25, acted 25, invalid answers 0, fallbacks 0 |
+| `cited … not perceived …` | `cited 34  not perceived 0` (recall-2: 31, 0) | `cited 34  not perceived 0` (recall-2: 29, 0) |
+| Comparison | `11 people in recall-1, 0 lost or with fewer exchanges`; Bob 7 → 24, Grace 22 → 37, Vera 20 → 40 | `11 people in recall-1, 0 lost or with fewer exchanges`; Bob 25 → 45, Grace 17 → 51, Vera 9 → 11 |
+| Alice's lines (examples) | "Morning, Bob. Coffee?"; "You remembered again. I'll try not to drop the beans." | "Yes, I remember. Grace said it was busy, and she wasn't wrong. I'm still catching up from that late start." |
+| Cost | US$0 | `calls 43  input 76900  output 3804  US$0.0199` |
 
-The first run at this commit copied `local.toml` and changed only `model`, and it failed:
+Before #716, the example had `structured_output = "none"` and no `[budgets]` table. A run at `68a312f05` that
+copied it and changed only `model` failed:
 - of 14 consults, Alice acted on 0 and gave 14 invalid answers (`not_offered`, `unknown_person`, timeouts);
-- after about seven consults, the default token budget refused every further call (`tokens_per_wall_day`).
+- after about seven consults, the default token budget refused every further call.
 
-The qwen settings above are what made the check pass.
+### Check 11 — a model seat in a headless run (A-5, A-7) · main; qwen
+
+`mineworld run --cognition` hosts Alice's `lm` seat in lockstep (`ARC-383`): the world waits for each consult, so
+one simulated day with the local model takes as long as its consults take. Use the qwen configuration of Check 10
+(`$TQ/local.toml`) without its `server` line, and a fresh folder:
+
+```sh
+TH=$T/headless; mkdir -p $TH
+grep -v '^server' $TQ/local.toml > $TH/local.toml
+$MW decisions worlds/market-town --decisions cognition/lm-controller/examples/alice-lm.decisions.yaml --json > $TH/seats.json
+grep -E '^(decisions_json|store)' $TH/local.toml   # the copied example already has decisions_json = "seats.json" and store = "cognition-state"
+$MW run worlds/market-town --headless --seed 7 --days 1 --save $TH/save \
+    --decisions cognition/lm-controller/examples/alice-lm.decisions.yaml \
+    --cognition -- .venv/bin/python -m mineworld_cognition --lockstep --config $TH/local.toml > $TH/run.txt
+grep -E '^\[mineworld\]|^lockstep|faults|talk' $TH/run.txt
+$MW replay worlds/market-town --save $TH/save
+```
+
+You should see: a run header ending `alice: lm (lockstep cognition)`, a line `lockstep   2880 steps, …`, at least
+one `requests   talk accepted` line, `faults     0`, and the replay passing with no cognition process running. If
+the model fails three times in a row, the run stops naming it; run the same command again and it resumes.
+
+Example at `be60c2bec` (2026-12-08, 227 s): `lockstep   2880 steps, 16 submits, 5 handbacks (this invocation)`,
+`requests   talk accepted 101`, `faults     0`, and `2442 revision(s) … 3547 fact(s) and 3 snapshot(s) reproduced byte for
+byte`. The `activity` line shows `alice move 1`: an LM seat walks only when the model answers `go`, so Alice may
+barely move in a day. That is how the LM controller works, not a condition of this check.
 
 ## 3. What to send back
 
 For each check: its number, PASS / FAIL / NOT RUN, and for each FAIL what was printed instead. For check 10,
 also send, for each model and each session, terminal 2's `consults`, `acted`, `invalid_answers` and `fallbacks`,
-and luna's cost line. Include the commit (`git rev-parse --short HEAD`) the binary was built from.
+and luna's cost line, and record A-5's attribution half on luna (whether Alice's replies cite the lines that hold the
+facts, #565 gate (e)) as `NOT RUN — waits for #771` until #771 merges. Include the commit (`git rev-parse --short HEAD`) the binary was built from.

@@ -20,8 +20,9 @@ from dataclasses import dataclass
 from typing import Any, NamedTuple
 
 from mineworld_sdk.wire.contract import Observation, PerceivedEvent, PlaceId
-from mineworld_sdk.wire.ids import EntityId, JsonValue
+from mineworld_sdk.wire.ids import EntityId, EntityIdField, JsonValue
 
+from mineworld_cognition.backend.model import CognitionModel
 from mineworld_cognition.controller.prompt import Trigger
 from mineworld_cognition.controller.situation import NextPart, Situation
 from mineworld_cognition.memory.home import SeatView
@@ -251,15 +252,16 @@ class Pending:
         #565, gate 2). Another speaker's line waits its turn. A started model call is charged on cancellation (C1).
 
         Cancelled itself (a stop, D-P6-43), it cancels and awaits the consult before re-raising, so no consult outlives
-        its seat (red team, gate 3: an orphan ran on after the stop and its started call went uncharged)."""
+        its seat (red team, gate 3: an orphan ran on after the stop and its started call went uncharged).
+
+        Either way the consult is cancelled until it has ended ([`cancel_until_done`]), not once (#703)."""
         task = asyncio.ensure_future(consult)
         changed: asyncio.Future[Any] | None = None
         try:
             while True:
                 if self._preempts(current):
                     self.preempted += 1
-                    task.cancel()
-                    await asyncio.gather(task, return_exceptions=True)
+                    await cancel_until_done(task)
                     return None
                 self._changed.clear()
                 changed = asyncio.ensure_future(self._changed.wait())
@@ -267,12 +269,21 @@ class Pending:
                 if task.done():
                     return task.result()
         except asyncio.CancelledError:
-            task.cancel()
-            await asyncio.gather(task, return_exceptions=True)
+            await cancel_until_done(task)
             raise
         finally:
             if changed is not None:
                 changed.cancel()
+
+    def peek(self) -> Waiting | None:
+        """The waiting trigger, left in the slot."""
+        return self._waiting
+
+    def take_waiting(self) -> Waiting | None:
+        """The waiting trigger, removed, or `None`, without waiting: lockstep's one-thread step (`lockstep.py`)."""
+        waiting, self._waiting = self._waiting, None
+        self._ready.clear()
+        return waiting
 
     def counts(self) -> dict[str, int]:
         """The slot's counters, as the decision log names them."""
@@ -283,6 +294,35 @@ class Pending:
         if waiting is None or waiting.trigger.kind != "spoken_to":
             return False
         return current.kind != "spoken_to" or current.speaker == waiting.trigger.speaker
+
+
+class GreetingsState(CognitionModel):
+    """`Greetings` as data: who was greeted when, the arrivals waiting, and who the last observation let me talk to."""
+
+    greeted: dict[EntityIdField, int]
+    waiting: list[tuple[Trigger, int]]
+    reach: list[EntityIdField]
+    reach_at: int | None
+
+
+RECANCEL_AFTER_S = 0.5
+"""How long a cancelled consult is given to end before it is cancelled again (#703). Ending normally takes
+milliseconds (the HTTP stack closes its connection); the wait leaves that cleanup alone and only re-delivers a
+cancellation that was lost."""
+
+
+async def cancel_until_done(task: asyncio.Future[Any]) -> None:
+    """Cancels `task` and waits for it to end, cancelling it again every `RECANCEL_AFTER_S` while it runs on.
+
+    One `cancel()` is not always delivered (#703). Seen on CPython 3.13 with anyio 4.15: a cancellation that lands
+    while httpcore2 is still in `connect_tcp` is absorbed. The model request is then sent anyway, and the consult
+    waits for its answer until its own deadline (`consult_deadline_s`, 20 s). Meanwhile the person's words it was
+    cancelled for wait in the slot, and they are dropped as stale when the consult finally ends. Cancelling again
+    ends it within one interval. The task's outcome is retrieved here; the caller does not use it."""
+    while not task.done():
+        task.cancel()
+        await asyncio.wait({task}, timeout=RECANCEL_AFTER_S)
+    await asyncio.gather(task, return_exceptions=True)
 
 
 GREETING_WAIT_S = 900
@@ -327,6 +367,28 @@ class Greetings:
         for trigger in self.in_reach(reach, observation.at):
             pending.offer(trigger, observation.at, received_at)
         self._reach, self._reach_at = reach, observation.at
+
+    def snapshot(self) -> GreetingsState:
+        """Everything a greeting decision depends on, for a lockstep seat that resumes in a new process."""
+        return GreetingsState(
+            greeted=dict(self.greeted),
+            waiting=[(trigger, at) for trigger, at in self._waiting.values()],
+            reach=sorted(self._reach),
+            reach_at=self._reach_at,
+        )
+
+    @staticmethod
+    def restored(state: GreetingsState) -> Greetings:
+        greetings = Greetings()
+        greetings.greeted = dict(state.greeted)
+        greetings._waiting = {
+            trigger.speaker: (trigger, at)
+            for trigger, at in state.waiting
+            if trigger.speaker is not None
+        }
+        greetings._reach = set(state.reach)
+        greetings._reach_at = state.reach_at
+        return greetings
 
     def in_reach(self, talkable: set[EntityId], now_at: int) -> list[Trigger]:
         """The waiting arrivals of people I may talk to now, marked greeted at `now_at` and no longer waiting."""

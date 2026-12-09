@@ -85,9 +85,17 @@ LAYERS: dict[str, list[list[str]]] = {
         # #609: every quit of the 3D client drains pipeline compilation first (SliceQuit); none quits directly.
         ["python3", "scripts/check_quit_paths.py"],
         ["python3", "scripts/check_quit_paths.py", "--self-test"],
+        # The server's test hooks never reach a production build (pr-ca13 §17.6, red team N1 on #742).
+        ["python3", "scripts/check_test_hooks.py", "--self-test"],
+        ["python3", "scripts/check_test_hooks.py"],
         # Every pack's place art within its 10 MB budget (operator ruling on F-d1-5, S14 16f-d2).
         ["python3", "scripts/check_pack_size.py"],
         ["python3", "scripts/check_pack_size.py", "--self-test"],
+        # Every tracked 2D Presentation Pack's two files: every file named exists, every renderer role is bound
+        # (S33-h #601 review: a typo in a dressing role made the lime tree vanish with no finding), and the
+        # checker's own planted cases.
+        ["python3", "scripts/check_client_rules.py", "--self-test"],
+        ["python3", "scripts/check_client_rules.py", "--check-packs"],
         # Optional packs stay optional (X-S30-18, S30-h1 §5.10): no tracked file outside an optional pack
         # and its declared paths names it; the checker's planted cases. Its declared binary checks run in
         # `python` (the `entities` area); the copy without every optional pack, in the nightly.
@@ -189,6 +197,8 @@ LAYERS: dict[str, list[list[str]]] = {
 # pull request or in `core`; each writes its result to artifacts/nightly/ for the night's verdict.
 NIGHTLY_OUT = "artifacts/nightly"
 MEMORY_SCALE = "cognition/lm-controller/tests/test_memory_scale.py"
+MEMORY_SCALE_PROBE = "cognition/lm-controller/tests/test_memory_scale_probe.py"
+PROBE_AREA = "memory-scale-probe"
 LAYERS.update({
     # AC-8 at the long horizon on a native runner (macOS, Windows); the Linux legs record from the
     # runtime image instead (ARC-49's legs, the long profile).
@@ -248,6 +258,9 @@ LAYERS.update({
     # client_settings with `--ignored --test-threads=1`, minus this OS's named skips (QC-5), which
     # ci_godot.py holds with their reasons; it records the failing tests' names for the night's verdict.
     "clients": [
+        # #750: the warm-up's kill test runs on each OS (on Windows it is the taskkill tree kill); `fast` is
+        # Linux only.
+        ["python3", "scripts/ci_godot.py", "--self-test"],
         ["cargo", "build", "-p", "mineworld-cli"],
         ["python3", "scripts/ci_godot.py", "tests"],
         ["python3", "scripts/ci_godot.py", "coverage"],
@@ -305,9 +318,15 @@ LAYERS.update({
         # S33-f the bakery's and the boat shed's rooms (S33-d sec.15, C11; D-S33d-16)
         ["python3", "scripts/ci_godot.py", "slice", "--world=lakeside", "--link"],
         ["python3", "scripts/ci_godot.py", "slice", "--world=lakeside", "--geometry"],
-        # S33-f (AC-f-2, AC-S33-3): every Lakeside sit point holds every body this checkout can build
-        # within 20 mm of the drawn seat; bodies a checkout without LFS lacks are reported SKIP
+        # S33-f (AC-f-2, AC-S33-3): every Lakeside sit point holds every body the cast names within
+        # 20 mm of the drawn seat; a body it cannot build (LFS pointers) FAILS by name, and ci_godot
+        # asserts `bodies N requested, 0 not built` (S34-f, red team R6)
         ["python3", "scripts/ci_godot.py", "slice", "--world=lakeside", "--sit-points"],
+        # S34-f (SD-34f-7 items 1-3, 5): Social Café's and Market Town's disclosed points (the café's and the
+        # street benches') each have a depiction, a pelvis over the drawn seat with margin, and every body within
+        # 20 mm; 15 points x 23 bodies take ~870 s locally, so the limit is twice the default
+        ["python3", "scripts/ci_godot.py", "slice", "--limit", "1800", "--world=social-cafe", "--sit-points"],
+        ["python3", "scripts/ci_godot.py", "slice", "--limit", "1800", "--world=market-town", "--sit-points"],
         # SJ C3: the world-agnostic join check (seated, a place disclosed, then leave; nothing submitted),
         # self-hosted so CI needs no external server
         ["python3", "scripts/ci_godot.py", "slice", "--world=market-town", "--join-check"],
@@ -465,6 +484,14 @@ PYTHON_AREA_COMMANDS: list[tuple[str, list[str]]] = [
     # post the same kind of notice, in two worlds; ignored in `core` for the same reason as Milestone D.
     ("cognition/lm-controller", ["cargo", "test", "-p", "mineworld-cli", "--test", "price_reporter_lm", "--",
                                  "--ignored"]),
+    # MA-3b (ARC-383): `run --cognition` with a scripted stub child, run by the workspace's interpreter; ignored in
+    # `core` for the same reason. Its refusals start no child and run in `core`.
+    ("cognition/lm-controller", ["cargo", "test", "-p", "mineworld-cli", "--test", "lockstep_run", "--",
+                                 "--ignored"]),
+    # The memory scale probe (step-28 §15.1.6, AS28-12' approved 2026-12-06): the café for 70 days through the debug
+    # binary, about 4 min. A pseudo-area, not a path: scripts/ci_impact.py PROBE_PATHS selects it. `-m scale_probe`
+    # replaces the member's `addopts` expression, which deselects the marker everywhere else.
+    (PROBE_AREA, ["uv", "run", "--locked", "pytest", MEMORY_SCALE_PROBE, "-m", "scale_probe"]),
 ]
 # The areas none of whose commands needs the `mineworld` binary.
 PYTHON_NO_BINARY = {PIPELINE, ASSET_GENERATION}
@@ -484,12 +511,14 @@ def python_commands(areas: set[str] | None) -> list[list[str]]:
     ]
 
 
-def python_shard_commands(shard: str) -> list[list[str]]:
-    """Shard K of N of the full `python` layer (#611; scripts/ci_python_shard.py places the units): shard 1
-    runs the static checks (the others only `uv sync --locked`, their first), every shard builds the binary when a command it holds needs it, runs its units,
-    and closes with the scratch check."""
+def python_shard_commands(shard: str, areas: set[str] | None = None) -> list[list[str]]:
+    """Shard K of N of the full `python` layer (#611; scripts/ci_python_shard.py places the units), or of the
+    layer over `areas` alone (a native impact leg, #713): shard 1 runs the static checks (the others only
+    `uv sync --locked`, their first), every shard builds the binary when a command it holds needs it, runs its
+    units, and closes with the scratch check."""
     indices, count = ci_shard.parse_shard(shard)
-    lm, others = ci_python_shard.shard_commands(PYTHON_AREA_COMMANDS, ROOT, indices, count)
+    chosen = [(area, command) for area, command in PYTHON_AREA_COMMANDS if areas is None or area in areas]
+    lm, others = ci_python_shard.shard_commands(chosen, ROOT, indices, count)
     no_binary = {tuple(command) for area, command in PYTHON_AREA_COMMANDS if area in PYTHON_NO_BINARY}
     needs_binary = bool(lm) or any(tuple(command) not in no_binary for command in others)
     return [
@@ -516,6 +545,10 @@ LAYERS["removability"] = [
 # `--shard K/N` is passed through to ci_removability.py.
 LAYERS["removability-3d"] = [LAYERS["removability"][0]]
 LAYERS["removability-lm"] = [LAYERS["removability"][1]]
+# #698: the nightly's `cache-warm` builds what each target's checks compile, and nothing is checked, under that
+# target's Cargo cache key (the layer action's `cache: removability-3d|lm`), so pull requests restore main's entry.
+LAYERS["removability-3d-warm"] = [[*LAYERS["removability-3d"][0], "--build-only"]]
+LAYERS["removability-lm-warm"] = [[*LAYERS["removability-lm"][0], "--build-only"]]
 # No Rust build: the tests that need the binary — the SDK's real_server tests and the cognition
 # package's real_binary AC-10 scenario (pr-s10-p4 §5.10) — are deselected by name, visibly, here and
 # nowhere else. A `-m` on the command line replaces the member's `addopts` `-m "not live_model"` rather
@@ -525,7 +558,7 @@ LAYERS["python-smoke"] = [
     ["uv", "run", "--locked", "pytest", "sdk/python", "-m", "not real_server"],
     [
         "uv", "run", "--locked", "pytest", "cognition/lm-controller",
-        "-m", "not live_model and not real_binary and not slow and not scale",
+        "-m", "not live_model and not real_binary and not slow and not scale and not scale_probe",
     ],
     ["uv", "run", "--locked", "pytest", "clients/agent", "-m", "not real_server"],
     ["uv", "run", "--locked", "pytest", "tools/onboarding", "-m", "not real_binary"],
@@ -698,7 +731,7 @@ def commands_of(layer: str, shard: str | None, archive: Path | None = None, sele
     non-cargo-test commands in their order. `selection` (core) and `areas` (python) narrow a layer to a
     pull request's impact selection (scripts/ci_impact.py)."""
     if layer == "python" and areas is not None:
-        return python_commands(areas)
+        return python_shard_commands(shard, areas) if shard is not None else python_commands(areas)
     if shard is None and layer == "core":
         shard = "1/1"
     if shard is None:

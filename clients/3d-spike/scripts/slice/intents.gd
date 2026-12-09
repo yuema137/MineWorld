@@ -20,6 +20,11 @@ const KICK := "kick"
 const THROW := "throw"
 const SHOVE := "shove"
 const WALK_TO := "walk-to"
+const WALK_STEP := "walk-step"
+## The posture pack's two actions, the action types S34-e's shared chain is given (`MineWorldSitChain.new`), as
+## the 2D client gives its own (`clients/2d/scripts/intents.gd`). The chain sends their offers as offered.
+const SIT := "sit"
+const STAND := "stand"
 
 ## How each request reads in a sentence ("can't talk to Alice Moreau"): the
 ## catalog key of its verb (S20; wording is the client's, `ADOPTION.md` §4). An
@@ -165,6 +170,11 @@ func throw(client: MineWorldClient, object: Variant, toward: Variant, actor_loca
 ## Returns the token.
 func walk_to(client: MineWorldClient, to: Dictionary) -> String:
 	return client.submit(WALK_TO, null, {"to": to}, null)
+
+
+## One stride of the walk the world planned (no payload; the pacing is the caller's, `ADOPTION.md` §4.2).
+func walk_step(client: MineWorldClient) -> String:
+	return client.submit(WALK_STEP, null, {}, null)
 
 
 ## Shove `person`, with an empty payload. Returns the token.

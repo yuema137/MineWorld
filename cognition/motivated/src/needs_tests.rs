@@ -200,7 +200,28 @@ fn hunger_raises_eating_and_tiredness_lowers_small_talk() {
     let greet = |entries: &[Scored]| score_of(entries, |choice| *choice == Choice::Greet(bob));
     let tired = scored(&view(12 * 3_600, Some((0, 900))).build());
     assert!(greet(&tired) < greet(&fed));
-    assert_eq!(greet(&tired), 0, "wakeful is 0 at 900");
+    // `wakeful` is the inverse of `pressure` (#686): 0 once tiredness reaches the two-process threshold.
+    let sleepy = scored(&view(NIGHT, Some((0, 1_000))).build());
+    assert_eq!(
+        greet(&sleepy),
+        0,
+        "wakeful is 0 at the threshold: {sleepy:?}"
+    );
+}
+
+/// The day's ordinary rise in tiredness does not silence the evening (#686, operator ruling 2026-12-06): at
+/// 18:00, with a day's tiredness well short of the sleep threshold, `wakeful` is near its top, where read as raw
+/// tiredness it was 240.
+#[test]
+fn an_ordinary_evening_leaves_a_person_wakeful() {
+    let evening = scored(&view(18 * 3_600, Some((0, 660))).build());
+    let wakeful = evening
+        .iter()
+        .flat_map(|entry| entry.considerations.iter())
+        .find(|(consideration, _)| *consideration == Consideration::Wakeful)
+        .map(|(_, value)| *value)
+        .expect("small talk carries wakeful with needs disclosed");
+    assert!(wakeful >= 900, "wakeful {wakeful} at 18:00, tiredness 660");
 }
 
 #[test]

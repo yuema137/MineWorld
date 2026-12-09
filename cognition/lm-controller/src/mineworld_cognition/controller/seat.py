@@ -8,7 +8,8 @@ every model call goes through the router's social gateway, every submit through 
 
 Handback (§5.8): a consult that fell back, a budget refusal, a disconnect, or an open breaker hands the seat back by
 `leave`, and only when the welcome said `took_over: "hosted"`; otherwise the seat stands and sends nothing for that
-consult (F-P6-3). A handback deletes the resume secret, waits `handback_s` (or the breaker's cooldown, if longer), and
+consult (F-P6-3). A handback deletes the resume secret — only when the server confirmed the `leave`; an unconfirmed
+one keeps it and is counted (#709) — waits `handback_s` (or the breaker's cooldown, if longer), and
 rejoins with the store's cursor. A killed process sends no `leave` (F-P6-4): it rejoins inside the hold with its
 persisted secret (§5.10).
 
@@ -22,6 +23,7 @@ the same submit lock as the consults, so one request is in flight. Nothing walks
 from __future__ import annotations
 
 import asyncio
+import sys
 from collections.abc import Awaitable, Callable, Mapping
 from pathlib import Path
 from typing import Literal
@@ -30,7 +32,7 @@ from mineworld_sdk.offers import NotOffered
 from mineworld_sdk.offers import request as offered_request
 from mineworld_sdk.pacer import Pacer, Step, Wait, Walking
 from mineworld_sdk.reconnect import AnswerLost, NotConnected, ReconnectPolicy, SeatLost
-from mineworld_sdk.resuming import Connector, ResumingSeat, Seen
+from mineworld_sdk.resuming import Connector, LeaveOutcome, ResumingSeat, Seen
 from mineworld_sdk.session import TRANSPORT_FAILURES, Answered, RefusedRequest
 from mineworld_sdk.wire.contract import (
     Accepted,
@@ -53,11 +55,9 @@ from mineworld_cognition.config import (
 )
 from mineworld_cognition.controller import fill, resume_file
 from mineworld_cognition.controller.assignment import LmSeat
-from mineworld_cognition.controller.attributes import SelfAttributes
 from mineworld_cognition.controller.breaker import BreakerRegistry, CircuitBreaker
 from mineworld_cognition.controller.consult import (
     ConsultDeps,
-    ConsultInput,
     ConsultLimits,
     ConsultRecord,
     LayerPolicies,
@@ -65,6 +65,7 @@ from mineworld_cognition.controller.consult import (
     breaker_outcome,
     consult,
 )
+from mineworld_cognition.controller.consult_inputs import prepare
 from mineworld_cognition.controller.deadline import NEVER, Expired, Expiry, before, send_locked
 from mineworld_cognition.controller.homes import HeldSeat, SeatHomes
 from mineworld_cognition.controller.log import (
@@ -76,18 +77,17 @@ from mineworld_cognition.controller.log import (
     ScopeDefectRecord,
     counters_from,
 )
-from mineworld_cognition.controller.memory_view import recall_view
-from mineworld_cognition.controller.persona import Persona
 from mineworld_cognition.controller.prompt import Trigger
 from mineworld_cognition.controller.provenance import SaidFrom
 from mineworld_cognition.controller.retry import BoundRetry, RetryRegistry
-from mineworld_cognition.controller.situation import WALKING_COMPONENT, Situation, anchors_of
+from mineworld_cognition.controller.situation import WALKING_COMPONENT, Situation
 from mineworld_cognition.controller.triggers import (
     Asked,
     Felt,
     Greetings,
     Pending,
     body_of,
+    cancel_until_done,
     detect,
     feeling_due,
     felt_of,
@@ -103,7 +103,6 @@ from mineworld_cognition.memory.records import StoreIdentity, event_key
 from mineworld_cognition.memory.retention.absorb import absorb
 from mineworld_cognition.memory.retention.registry import PolicyRegistry
 from mineworld_cognition.memory.retention.selection import DEFAULT_CHOICE, Retention, resolve
-from mineworld_cognition.memory.retrieve import RecallQuery
 from mineworld_cognition.memory.scopes.host import accounted
 from mineworld_cognition.memory.scopes.registry import ScopeRegistry
 from mineworld_cognition.memory.scopes.stack import MemoryStack, resolve_stack
@@ -200,6 +199,10 @@ class SeatRunner:
         self._verify = config.memory.verify
         self._fill = config.fill
         self._resume_path = store_dir / f"{key}.resume"
+        self._took_hosted = False
+        """Whether a welcome in this runner's life said `took_over: "hosted"`: the seat's default is its in-server controller."""
+        self._retry_leave = False
+        """Set when a handback's `leave` was not confirmed: the next join gives the re-taken seat back once more (D1)."""
         self._log = DecisionLog(store_dir / f"{key}.decisions.jsonl")
         self._said_from = SaidFrom()
         """Built from the log once the welcome names the world instance (`_hold_store`); empty until then."""
@@ -215,7 +218,8 @@ class SeatRunner:
         self._consult_count = 0
         self._records: list[DecisionRecord] = []
         self._runner_counts = dict.fromkeys(
-            ("breaker_trips", "stale_triggers", "handbacks", "scope_defects"), 0
+            ("breaker_trips", "stale_triggers", "handbacks", "unconfirmed_leaves", "scope_defects"),
+            0,
         )
         self._asked: Asked | None = None
         self._felt: Felt | None = None
@@ -235,6 +239,29 @@ class SeatRunner:
     # ── Joining ───────────────────────────────────────────────────────────────────────────────────
 
     async def _join_and_serve(self) -> Literal["handback", "ended"]:
+        seat = await self._joined()
+        retry, self._retry_leave = self._retry_leave, False
+        if retry and seat.welcome.took_over == "held":
+            # The handback's `leave` was not confirmed and the re-take found the seat held for this runner: its
+            # fallback never drove (#709, D1). Given back once more, so the fallback really drives for a handback
+            # period. Once per handback: a second unconfirmed `leave` is kept, counted and said, and the seat is
+            # served again — never a loop. A `hosted` re-take means the first `leave` did reach the server (only its
+            # `closing` was lost): the handback happened, and a second one would only idle the seat again.
+            left = await seat.leave()
+            self._give_back(left)
+            if left != "unconfirmed":
+                return "handback"
+            print(
+                f"[cognition] {self._key}: the world did not confirm giving the seat back, twice; serving it again",
+                file=sys.stderr,
+                flush=True,
+            )
+            seat = await self._joined()
+        return await self._serve(seat)
+
+    async def _joined(self) -> ResumingSeat:
+        """A joined seat, its store held and its secret written: joins again at `seat_retry_s` while another client
+        holds the seat (§5.8), and refuses a seat the welcome does not list (D-P6b-21)."""
         while True:
             try:
                 seat = await self._open()
@@ -253,7 +280,7 @@ class SeatRunner:
             )
         await self._hold_store(seat)
         self._persist(seat)
-        return await self._serve(seat)
+        return seat
 
     async def _open(self) -> ResumingSeat:
         """One join, retried while the socket cannot be opened, with delays capped at `seat_retry_s`."""
@@ -315,6 +342,16 @@ class SeatRunner:
         else:
             resume_file.write(self._resume_path, secret)
         self._written = seat.connection
+        if seat.welcome.took_over == "hosted":
+            self._took_hosted = True
+
+    def _hosted_here(self, seat: ResumingSeat) -> bool:
+        """Whether a handback has a fallback to hand to (F-P6-3): the welcome said `took_over: "hosted"`, or it said
+        `"held"` because this runner re-took its own seat after an unconfirmed give-back (#709) and an earlier welcome
+        in its life said `"hosted"`. A process that restarts inside the hold knows no earlier welcome and stands,
+        as before (AP6-9)."""
+        took_over = seat.welcome.took_over
+        return took_over == "hosted" or (took_over == "held" and self._took_hosted)
 
     def _handback_wait(self) -> float:
         wait = float(self._controller.handback_s)
@@ -345,19 +382,29 @@ class SeatRunner:
             raise
         finally:
             await self._stop_pacing()
-            for task in (ingest, watch, consults):
-                task.cancel()
-            await asyncio.gather(ingest, watch, consults, return_exceptions=True)
+            # Each until it has ended, not once (#703): `ingest` can be in a `summarize` call's connect, where one
+            # cancellation was seen to be absorbed, and a stop must not wait out that call's timeout.
+            await asyncio.gather(*(cancel_until_done(task) for task in (ingest, watch, consults)))
         for task in (ingest, watch, consults):
             error = None if task.cancelled() else task.exception()
             if error is not None:
                 raise error
         if consults.cancelled() or consults.result() is not True:
             return "ended"
-        await seat.leave()
-        resume_file.delete(self._resume_path)
+        left = await seat.leave()
+        self._give_back(left)
+        self._retry_leave = left == "unconfirmed"
         self._runner_counts["handbacks"] += 1
         return "handback"
+
+    def _give_back(self, left: LeaveOutcome) -> None:
+        """After a `leave` (§5.8 handback, §5.16 shutdown): a confirmed one kills the secret, so it is deleted. An
+        unconfirmed one may leave the seat held for this runner (`hold_seconds`), so the secret is kept — the next
+        join re-takes the held seat with it (§5.10) instead of being refused `seat_occupied` — and counted (#709)."""
+        if left == "unconfirmed":
+            self._runner_counts["unconfirmed_leaves"] += 1
+        else:
+            resume_file.delete(self._resume_path)
 
     async def _ingest(self, seat: ResumingSeat, store: SeatView) -> None:
         """Absorbs each batch, then detects triggers in it (R-P6-FG-1, I-P6-6), then offers them to the pending slot."""
@@ -567,18 +614,21 @@ class SeatRunner:
             record = await self._pending.unless_preempted(consult, trigger)
             if record is None:
                 continue
-            if self._handback_due(record) and seat.welcome.took_over == "hosted":
+            if self._handback_due(record) and self._hosted_here(seat):
                 return True
 
     async def _leave_on_stop(self, seat: ResumingSeat) -> None:
         """A shutdown (Ctrl-C, §5.16) gives the seat back at once, within `STOP_LEAVE_S`, and deletes the
-        secret. A killed process sends nothing: the hold runs out instead (F-P6-4)."""
+        secret. A killed process sends nothing: the hold runs out instead (F-P6-4). A give-back that is not
+        confirmed in time keeps the secret and is counted: the next start re-takes the held seat, as after a
+        kill (#709)."""
+        left: LeaveOutcome = "unconfirmed"
         try:
             async with asyncio.timeout(STOP_LEAVE_S):
-                await seat.leave()
+                left = await seat.leave()
         except Exception:
-            pass
-        resume_file.delete(self._resume_path)
+            left = "unconfirmed"
+        self._give_back(left)
 
     # ── One consult ───────────────────────────────────────────────────────────────────────────────
 
@@ -592,32 +642,21 @@ class SeatRunner:
         at `observation.at` alone drops the trigger line and every line said in the same lag, since L0 keeps
         only records at or before the query's `at` (D-P6-41).
         """
-        store = self._store_or_raise()
-        observation = self._observation()
-        names = NameBook.load(store)
-        situation = Situation.of(
-            observation, names, stride_s=self._stride(), locale=self._controller.locale
+        prepared = prepare(
+            seat=self._key,
+            store=self._store_or_raise(),
+            stack=self._stack,
+            controller=self._controller,
+            fill_config=self._fill,
+            said_from=self._said_from,
+            observation=self._observation(),
+            trigger=trigger,
+            heard_at=heard_at,
+            stride_s=self._stride(),
         )
-        persona, _absent = Persona.of(observation)
-        attributes = SelfAttributes.of(observation, self._controller.locale)
-        counterparts = tuple(person.entity for person in situation.present)
-        if trigger.speaker is not None and trigger.speaker not in counterparts:
-            counterparts = (*counterparts, trigger.speaker)
-        recalled = recall_view(
-            store,
-            self._stack,
-            RecallQuery(
-                at=max(observation.at, heard_at),
-                counterparts=counterparts,
-                words=trigger.words,
-                speaker=trigger.speaker,
-                heard=trigger.event if trigger.kind == "spoken_to" else None,
-                anchors=anchors_of(observation),
-            ),
-            self._controller.recall_episodes,
-        )
+        world_at = prepared.world_at
         # QS28c-3: a withheld scope is logged before the consult's record, and no model sees its lines.
-        for defect in recalled.defects:
+        for defect in prepared.defects:
             self._runner_counts["scope_defects"] += 1
             self._log.scope_defect(
                 ScopeDefectRecord(
@@ -627,7 +666,6 @@ class SeatRunner:
                     error=defect.error,
                 )
             )
-        memory = self._said_from.annotate(recalled.section)
         answers: list[str] = []
         said: list[EventId] = []
 
@@ -645,8 +683,19 @@ class SeatRunner:
                 await self._pacer.start()
             return answer
 
+        # MA-3a: every model call of this consult is made for one world instant, the instant its recall is made
+        # at (`world_at` above), from the newest observation and the trigger's fact; the world-day ceilings read it.
+        async def ask(request: CompletionRequest, timeout: float) -> GateOutcome:
+            return await self._gateway.complete(
+                self._key,
+                request,
+                timeout_s=timeout,
+                world_at=world_at,
+                world_instance=seat.instance,
+            )
+
         deps = ConsultDeps(
-            ask=self._ask,
+            ask=ask,
             newest=self._newest_state,
             current=lambda: not self._superseded(trigger),
             submit=submit,
@@ -655,36 +704,9 @@ class SeatRunner:
             policies=self._policies,
             limits=ConsultLimits(expiry=expiry, max_calls=self._controller.max_calls),
         )
-        record = await consult(
-            ConsultInput(
-                seat=self._key,
-                persona=persona,
-                situation=situation,
-                memory=memory,
-                trigger=trigger,
-                attributes=attributes,
-                fillables=fill.listed(observation, names, self._fill),
-            ),
-            deps,
-        )
-        self._account(
-            seat,
-            DecisionInput(
-                persona=persona,
-                situation=situation,
-                memory=memory,
-                trigger=trigger,
-                observation=observation,
-                attributes=attributes,
-            ),
-            record,
-            tuple(answers),
-            tuple(said),
-        )
+        record = await consult(prepared.consult, deps)
+        self._account(seat, prepared.decision, record, tuple(answers), tuple(said))
         return record
-
-    async def _ask(self, request: CompletionRequest, timeout: float) -> GateOutcome:
-        return await self._gateway.complete(self._key, request, timeout_s=timeout)
 
     def _observation(self) -> Observation:
         if self._newest is None:
@@ -775,6 +797,16 @@ class SeatRunner:
             self._held = None
             self._store = None
             self._cursor.store = None
+
+
+def layer_policies(config: CognitionConfig, seat: str, backend: str) -> LayerPolicies:
+    """The seat's three retry layers, bound from the configuration (the hosted and the lockstep seat alike)."""
+    retry = RetryRegistry.installed()
+    return LayerPolicies(
+        transport=_bind(retry, config, seat, backend, "transport"),
+        content=_bind(retry, config, seat, backend, "content"),
+        semantic=_bind(retry, config, seat, backend, "semantic"),
+    )
 
 
 def _bind(

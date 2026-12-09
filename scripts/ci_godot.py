@@ -20,6 +20,8 @@
         verdict remains the semantic authority: PASS needs exactly one `all <mode> checks
         pass` line and no line beginning `FAIL`; a `<n> <MODE> CHECKS FAILED` line or a `FAIL` line is
         FAIL; neither summary (an early return, a crash, a hang killed at the limit) is INCONCLUSIVE.
+        A `--sit-points` run also needs exactly one `bodies N requested, M not built` line with N > 0 and
+        M = 0, or it is FAIL (`seat_bodies_failures`).
         Exits 0, 1 or 3, and writes the decisive lines to artifacts/nightly/probe-<mode>.txt.
     python3 scripts/ci_godot.py tests
         The ignored Godot tests, one at a time (`--test-threads=1`: each starts Godot and a server), with
@@ -30,6 +32,9 @@
         The same, over shard K of N of the test targets, partitioned by GODOT_WEIGHTS (ARC-110's rule).
         `--impact` (a pull request's `impact-godot` job) leaves out IMPACT_OWN_JOB's targets, which run in
         their own job as in a full run (`client_far_field` in ci.yml's `farfield`).
+    python3 scripts/ci_godot.py warm-up
+        The connected 3D warm-up alone (#749), as `tests` runs it first: not a check, exits 0, and WARNs
+        when the client never reached `client scene visible`.
     python3 scripts/ci_godot.py coverage
         Lists the ignored Godot tests (`cargo test … -- --ignored --list`) and fails if none is found, if
         a skip below names a test that does not exist, or if a test is skipped on every OS (QC-5).
@@ -118,6 +123,10 @@ GODOT_TESTS = ["client_2d", "client_2d_interact", "client_2d_interact_stub", "cl
                # S34-e (I-e-3, S34-B, SD-e-4): the shared sit chain, pose/depiction loader and 2D seated
                # sprite checks; and the live 2D click-walk-sit-stand lifecycle on two hosted worlds (AC-e-3/7)
                "client_sit_checks", "client_2d_sit",
+               # S34-f (AC-34f-1): a 2D sitter seen by the 3D client walking, turning, sitting down and standing
+               # up (Social Café, Lakeside); (AC-34f-2/3, AC-S34-8) the 3D player sits and stands by E and the
+               # movement keys on two worlds, and the 2D click and 3D E on one seat send one sit's semantic core
+               "client_3d_sit_observer", "client_3d_sit_player",
                # S14 16e (ARC-347): Demo B — AC-13 and AC-15 with the real 2D and 3D clients, and "one
                # world, two views" (the 3D runs take the ARC-291 low-cost flags like every slice launch)
                "ac13_clients", "ac15_clients", "shown_parity"]
@@ -136,8 +145,12 @@ IMPACT_OWN_JOB: dict[str, str] = {"client_far_field": "farfield"}
 GODOT_WEIGHTS: dict[str, int] = {
     "client_settings": 1139, "client_far_field": 411, "ac13_clients": 300, "client_2d": 291, "demo_a": 227,
     "shown_parity": 170, "ac15_clients": 128, "client_2d_interact": 89, "client_2d_interact_stub": 31,
-    "client_sit_rule": 13, "client_2d_sit": 40, "client_sit_checks": 15, "client_station": 9, "client_2d_attributes": 8, "item_names": 5,
+    "client_sit_rule": 13, "client_2d_sit": 40, "client_sit_checks": 135, "client_station": 9, "client_2d_attributes": 8, "item_names": 5,
     "client_depiction": 4, "needs_rows_parity": 2,
+    # S34-f: local wall times on an M-series Mac (2026-11-30, pr-s34f ledger session 9) until a night measures
+    # them; client_sit_checks grew from 15 s with S34-f's seat_measure_check (the reference body measured on
+    # five seats in four surroundings)
+    "client_3d_sit_player": 199, "client_3d_sit_observer": 103,
 }
 # SET-b's connected 3D settings tests. They hung on llvmpipe and on WARP (nightly 38919486641: fewer than 12
 # frames in 240 s; ARC-149) and were skipped there. Since ARC-291 every harness launch of the slice passes
@@ -349,11 +362,30 @@ def templates(system: str) -> int:
 # ---------------------------------------------------------------------------------------------- slice
 
 
-def judge_probe(lines: list[str]) -> tuple[str, list[str]]:
-    """The probe's verdict from what it printed. The exit status never decides PASS."""
+SEAT_BODIES = re.compile(r"bodies +(\d+) requested, (\d+) not built\b.*")
+
+
+def seat_bodies_failures(lines: list[str]) -> list[str]:
+    """The seat gate's (`--sit-points`) body count, parsed and asserted: exactly one `bodies N requested, M not built`
+    line, with N > 0 and M = 0 (PR S34-f, red team R6: a body it could not build is never a pass, whatever the
+    summary line says)."""
+    counts = [m for line in lines if (m := SEAT_BODIES.fullmatch(line.strip()))]
+    if len(counts) != 1:
+        return [f"FAIL the seat gate printed {len(counts)} `bodies N requested, M not built` lines, expected one"]
+    requested, unbuilt = int(counts[0].group(1)), int(counts[0].group(2))
+    if requested == 0 or unbuilt != 0:
+        return [f"FAIL the seat gate built {requested - unbuilt} of {requested} requested bodies: {counts[0].group(0)}"]
+    return []
+
+
+def judge_probe(lines: list[str], seat: bool = False) -> tuple[str, list[str]]:
+    """The probe's verdict from what it printed. The exit status never decides PASS. `seat`: a `--sit-points` run,
+    whose body count is asserted too (`seat_bodies_failures`)."""
     passes = [line.strip() for line in lines if re.fullmatch(r"all [a-z]+ checks pass", line.strip())]
     failed = [line.strip() for line in lines if re.fullmatch(r"\d+ [A-Z]+ CHECKS FAILED", line.strip())]
     bare = [line.strip() for line in lines if line.strip().startswith("FAIL")]
+    if seat:
+        bare += seat_bodies_failures(lines)
     if failed or bare:
         return "FAIL", failed + bare[:20]
     if len(passes) == 1:
@@ -388,7 +420,7 @@ def slice_probe(flags: list[str], limit: float) -> int:
         status = None
         kill_group(process)
     reader.join(timeout=10)
-    verdict, decisive = judge_probe(lines)
+    verdict, decisive = judge_probe(lines, seat="--sit-points" in flags)
     if status is None:
         decisive.append(f"killed at the {limit:.0f} s limit")
         verdict = "INCONCLUSIVE" if verdict == "PASS" else verdict
@@ -400,16 +432,121 @@ def slice_probe(flags: list[str], limit: float) -> int:
     return {"PASS": 0, "FAIL": 1}.get(verdict, 3)
 
 
+def windows_godot_tree() -> list[str]:
+    """Windows only: `ProcessId ParentProcessId Name` of every process whose name contains `godot`, from
+    Win32_Process, so a log shows whether the real Godot is a child of the `_console.exe` being killed
+    (#750 review R1). A listing that cannot run says so."""
+    script = ("Get-CimInstance Win32_Process -Filter \"Name like '%godot%'\" | "
+              "ForEach-Object { '{0} parent {1} {2}' -f $_.ProcessId, $_.ParentProcessId, $_.Name }")
+    try:
+        listed = subprocess.run(["powershell", "-NoProfile", "-Command", script], capture_output=True, text=True,
+                                timeout=60)
+    except (OSError, subprocess.SubprocessError) as error:
+        return [f"(no process tree: {error})"]
+    return [line.strip() for line in listed.stdout.splitlines() if line.strip()] or \
+        [f"(no Godot process listed; exit {listed.returncode} {listed.stderr.strip()[:200]!r})"]
+
+
+def taskkill_report(pid: int, status: int, stdout: str, stderr: str, tree: list[str], fallback: bool) -> list[str]:
+    """What kill_group prints about one `taskkill /T /F`: nothing when it succeeded (the mechanism was
+    established on #750: run 47872447095, job 146815338594, lines 693-699); otherwise its exit, output and
+    stderr, the Godot tree as it was at the kill, and whether the `process.kill()` fallback is used."""
+    if status == 0:
+        return []
+    lines = [f"[godot] taskkill /T /F /PID {pid} failed: exit {status}; stdout {stdout.strip()!r}; "
+             f"stderr {stderr.strip()!r}"]
+    lines += [f"[godot] at the kill of {pid}: {line}" for line in tree]
+    lines.append(f"[godot] falling back to process.kill() for {pid}, which ends the launched process only"
+                 if fallback else f"[godot] {pid} had exited already; no fallback")
+    return lines
+
+
+def ps_state_alive(stdout: str, stderr: str) -> bool:
+    """`ps -o stat= -p PID`'s answer: a zombie (Z) has exited; no line and no error means no such process
+    (gone); no line with an error means ps could not tell, so it is counted alive (#750 review N7)."""
+    state = stdout.strip()
+    if state == "":
+        return stderr.strip() != ""
+    return not state.startswith("Z")
+
+
+def open_failure_alive(error: int) -> bool:
+    """Windows: OpenProcess failed. Only ERROR_INVALID_PARAMETER (87) means no such process; any other error
+    (access denied, say) leaves it running as far as we know (#750 review N9)."""
+    return error != 87
+
+
+def exit_code_alive(read: bool, code: int) -> bool:
+    """Windows: GetExitCodeProcess's answer. STILL_ACTIVE (259) is running; a call that failed tells nothing,
+    so the process counts as alive (fail closed, #776 review); any other code is an exit."""
+    return not read or code == 259
+
+
 def kill_group(process: subprocess.Popen[bytes]) -> None:
-    """The launcher and everything it started (Godot, a server): one process group, killed together."""
+    """The launcher and everything it started (Godot, a server), killed together, and reaped. On POSIX it is
+    one process group (each launch starts its own session). On Windows there are no groups, and Godot's
+    `_console.exe` (what CI runs) is a wrapper whose child is the real Godot, so `process.kill()` alone left
+    that child running (#750 review R1): the tree is ended with `taskkill /T /F`, the same tool #712's
+    Job Object falls back to; a taskkill that fails is printed with its exit and message, and the
+    `process.kill()` fallback (the launched process only) is named. Never raises (#750 N4): a process that
+    outlives the 60 s wait is reported, and the caller goes on."""
     try:
         if os.name != "nt":
             os.killpg(process.pid, 9)
         else:
+            tree = windows_godot_tree()  # taken before the kill, printed only if the kill fails
+            done = subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True,
+                                  text=True, timeout=60)
+            fallback = done.returncode != 0 and process.poll() is None
+            for line in taskkill_report(process.pid, done.returncode, done.stdout, done.stderr, tree, fallback):
+                print(line, flush=True)
+            if fallback:
+                process.kill()
+    except (OSError, subprocess.SubprocessError) as error:
+        print(f"[godot] could not kill process {process.pid}'s tree ({error}); falling back to process.kill(), "
+              "which ends the launched process only", flush=True)
+        try:
             process.kill()
+        except OSError:
+            pass
+    try:
+        process.wait(timeout=60)
+    except subprocess.TimeoutExpired:
+        print(f"[godot] WARN process {process.pid} did not exit 60 s after it was killed", flush=True)
+
+
+def pid_alive(pid: int) -> bool:
+    """Whether a process with this id is still running (the self-test's oracle for a killed tree)."""
+    if os.name == "nt":
+        import ctypes
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined]
+        handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            return open_failure_alive(ctypes.get_last_error())  # type: ignore[attr-defined]
+        code = ctypes.c_ulong()
+        try:
+            return exit_code_alive(bool(kernel32.GetExitCodeProcess(handle, ctypes.byref(code))), code.value)
+        finally:
+            kernel32.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    # A zombie has exited and waits only to be reaped. An orphan becomes one wherever PID 1 does not reap: in
+    # ci.yml's `fast` container (`docker run` without --init, PID 1 is ci_layer.py), PR 750's self-test saw the
+    # killed grandchild still "alive" (job 146816059570) though nightly Linux runs found it gone.
+    try:
+        with open(f"/proc/{pid}/stat", encoding="utf-8", errors="replace") as stat:  # #750 review N8
+            return stat.read().rpartition(")")[2].split()[:1] != ["Z"]
     except OSError:
         pass
-    process.wait(timeout=60)
+    try:
+        answer = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return True
+    return ps_state_alive(answer.stdout, answer.stderr)
 
 
 # ------------------------------------------------------------------------------------------- coverage
@@ -444,32 +581,227 @@ def skips_on(system: str) -> dict[str, str]:
     return found
 
 
-# The 3D client's first launch on a runner builds its scene with cold shader and pipeline caches: on the
-# macOS runner its scene took 58 s to build against 3.3-3.7 s at every later launch (nightly 39007080793),
-# and the connected 3D test that ran first spent its 240 s deadline there and hung, whichever test it was
-# (ARC-149). One launch in the standalone `measure` mode warms the caches before the tests. It is not a
-# check and is never judged: its exit and time go to the notes, and the tests' verdicts are their own.
+# The 3D client's first windowed launch on a runner compiles every render pipeline in the first frame
+# through the player's camera, one blocking frame that prints nothing (clients/shared/LOADING.md, "First
+# camera frame"): about 117 s on a cold Metal cache, longer on the hosted macOS runner, where the first
+# connected 3D test hit the harness's 180 s idle limit every night from 2026-11-28 (#749). So, where a
+# connected 3D test is about to run, one launch draws what those tests draw before them: the connected slice
+# (`--slice-controls`, as client_settings' first launch) against a hosted social-cafe with alice's agent seat
+# and its seated figures, run until `client scene visible` (WARM_LIMIT) and then to its own exit
+# (WARM_SETTLE), which writes Godot's pipeline cache. The macOS runner exits 22 s after the scene; llvmpipe and
+# WARP run the probe's look sweep for 130-180 s more (run 47765584902: Linux 279-381 s, Windows 311 s in all),
+# so past WARM_SETTLE the launch is killed: their in-job caches are written as they compile, and nothing
+# of theirs is kept between nights. Until #749 it was the standalone `--slice-measure`
+# (ARC-149): no server, no café depiction, no figures, so it never compiled the connected scene's pipelines,
+# and it exited 1 on every night unnoticed.
+#
+# It is not a check (#749): the tests' verdicts decide the night, and a warm-up that fails only moves the
+# cold compile into the first test, which then passes or fails on its own evidence. But it is never silent:
+# a launch that does not reach the line prints a WARN line (and a GitHub warning annotation) and writes the
+# same line to notes.txt, which the night's report shows.
 WARM_LIMIT = 600.0
+WARM_SETTLE = 60.0
+WARM_SCENE = "client scene visible"
+WARM_WORLD = "social-cafe"
+JOIN_LINE = "[mineworld] join with: "
+
+
+class Launch:
+    """How one watched launch ended: whether it printed WARM_SCENE, how it ended, its time, its last lines."""
+
+    def __init__(self, reached: bool, ended: str, seconds: float, tail: list[str],
+                 process: subprocess.Popen[bytes] | None = None) -> None:
+        self.reached, self.ended, self.seconds, self.tail = reached, ended, seconds, tail
+        self.process = process  # the launched process, so a check can see that it is gone
+
+
+def watch_launch(command: list[str], scene_limit: float, settle_limit: float,
+                 env: dict[str, str] | None = None) -> Launch:
+    """Runs `command`, echoing its `[startup]` lines, until it prints WARM_SCENE (at most `scene_limit` s)
+    and then until it exits by itself (at most `settle_limit` s more); killed at either limit."""
+    began = time.monotonic()
+    try:
+        process = subprocess.Popen(command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env,
+                                   start_new_session=os.name != "nt")
+    except OSError as error:
+        return Launch(False, f"not started: {error}", 0.0, [])
+    lines: list[str] = []
+    scene = threading.Event()
+
+    def read() -> None:
+        assert process.stdout is not None
+        for raw in process.stdout:
+            text = raw.decode("utf-8", errors="replace").rstrip("\r\n")
+            lines.append(text)
+            if "[startup]" in text:
+                print(f"[godot] warm-up: {text}", flush=True)
+            if text.endswith(f"ms: {WARM_SCENE}"):
+                scene.set()
+
+    reader = threading.Thread(target=read, daemon=True)
+    reader.start()
+    ended = ""
+    while not scene.is_set() and process.poll() is None and time.monotonic() - began < scene_limit:
+        scene.wait(0.2)
+    if not scene.is_set() and process.poll() is None:
+        ended = f"killed at the {scene_limit:.0f} s limit"
+        kill_group(process)
+    elif process.poll() is None:
+        try:
+            process.wait(timeout=settle_limit)
+        except subprocess.TimeoutExpired:
+            ended = f"killed {settle_limit:.0f} s after the scene, still running"
+            kill_group(process)
+    reader.join(timeout=10)
+    return Launch(scene.is_set(), ended or f"exit {process.returncode}", time.monotonic() - began, lines[-20:],
+                  process)
+
+
+def warm_note(system: str, launch: Launch) -> tuple[str, str | None]:
+    """The notes line for a warm-up, and the WARN line when it did not reach WARM_SCENE (#749)."""
+    what = f"the connected 3D client's first launch (--slice-controls on {WARM_WORLD})"
+    if launch.reached:
+        return (f"warm-up on {system}: {what} reached \"{WARM_SCENE}\"; {launch.ended}, {launch.seconds:.0f} s "
+                "(#749; not a check)"), None
+    warn = (f"WARN warm-up on {system}: {what} never reached \"{WARM_SCENE}\" ({launch.ended}, "
+            f"{launch.seconds:.0f} s), so the first connected 3D test compiles the pipelines itself and may hit "
+            "its 180 s idle limit (#749; not a check: the tests decide the night)")
+    return warn, warn
+
+
+def host_world(world: str, invite: str) -> tuple[subprocess.Popen[bytes] | None, str]:
+    """`mineworld server worlds/<world> --agent alice` on a port the OS chooses, as client_settings' tests
+    host it; returns the process and its join address, or None and the reason."""
+    binary = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) / "debug" / \
+        ("mineworld.exe" if os.name == "nt" else "mineworld")
+    env = {k: v for k, v in os.environ.items() if k not in ("MINEWORLD_INVITE", "MINEWORLD_ADMIN_TOKEN")}
+    command = [str(binary), "server", str(ROOT / "worlds" / world), "--agent", "alice",
+               "--listen", "127.0.0.1:0", "--invite", invite]
+    try:
+        server = subprocess.Popen(command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env,
+                                  start_new_session=os.name != "nt")
+    except OSError as error:
+        return None, f"the server did not start: {error}"
+    joined: list[str] = []
+    seen = threading.Event()
+
+    def read() -> None:
+        assert server.stdout is not None
+        for raw in server.stdout:  # every line read, so the server never blocks on a full pipe
+            text = raw.decode("utf-8", errors="replace").rstrip("\r\n")
+            if text.startswith(JOIN_LINE) and not seen.is_set():
+                joined.append(text[len(JOIN_LINE):].split(" ")[0])
+                seen.set()
+
+    threading.Thread(target=read, daemon=True).start()
+    if not seen.wait(60) or not joined[0]:
+        kill_group(server)
+        return None, f"the server printed no join line in 60 s (exit {server.returncode})"
+    return server, joined[0]
+
+
+# How long a killed Godot tree may take to leave the process list. The observed mechanism on Windows (run
+# 47872447095, job 146815338594, lines 693-699): the real Godot_v4.7.2-stable_win64.exe is a child of the
+# _console.exe wrapper that was launched (9668 parent 6236), `taskkill /T /F` of the wrapper ends both, and
+# the tree leaves the list within a second. Run 47847789510 had listed it at once, with no wait: its D3D12
+# teardown was still under way, not a tree that escaped the kill.
+GODOT_GONE_WAIT = 30.0
+
+
+def godot_processes() -> list[str] | None:
+    """The running processes whose name contains `godot` (any case), one line each: after the warm-up there
+    must be none, or the first test shares the GPU and the user directory with a leftover (#750 review R1).
+    It assumes one job per machine, as on GitHub-hosted runners: on a shared machine it also lists other
+    users' Godot, which is why only a CI run ever ends what it lists (`end_leftovers`)."""
+    command = ["tasklist", "/FO", "CSV", "/NH"] if os.name == "nt" else ["ps", "-A", "-o", "pid=,comm="]
+    try:
+        listed = subprocess.run(command, capture_output=True, text=True, timeout=30).stdout
+    except (OSError, subprocess.SubprocessError) as error:
+        print(f"[godot] the process listing failed: {error}", flush=True)
+        return None  # unknown, never "Godot still running" (#750 review N6)
+    return [line.strip() for line in listed.splitlines() if "godot" in line.lower()]
+
+
+def listed_pids(lines: list[str], windows: bool) -> list[int]:
+    """The process ids in godot_processes' lines: tasklist's CSV second field, or ps's first column."""
+    fields = [line.split('","')[1] if windows and '","' in line else (line.split() or [""])[0] for line in lines]
+    return [int(field) for field in fields if field.isdigit()]
+
+
+def godot_left_after(wait: float) -> tuple[list[str] | None, float]:
+    """godot_processes, polled once a second until it is empty or `wait` s have passed (None: the listing
+    failed); and the time taken."""
+    began, shown = time.monotonic(), None
+    while True:
+        left = godot_processes()
+        if left is None:
+            return None, time.monotonic() - began
+        if left != shown:  # the timeline: each change of what is listed, with its time
+            print(f"[godot] {time.monotonic() - began:.1f} s after the kill: {' | '.join(left) or 'no Godot listed'}",
+                  flush=True)
+            shown = left
+        if not left or time.monotonic() - began >= wait:
+            return left, time.monotonic() - began
+        time.sleep(1.0)
+
+
+def end_leftovers(left: list[str]) -> str:
+    """Last resort, after a WARN: in a CI run only (one job per machine), ends every Godot still listed
+    GODOT_GONE_WAIT s after the warm-up's kill, and says what remains. It never makes the night green by
+    itself: the WARN with the listing stays in the note, so a real tree-kill defect stays visible."""
+    if os.environ.get("GITHUB_ACTIONS") != "true" or os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted":
+        return "not ended (not a GitHub-hosted run, so they may not be the warm-up's)"  # #750 review N5
+    for pid in listed_pids(left, os.name == "nt"):
+        try:
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], capture_output=True, timeout=60)
+            else:
+                os.kill(pid, 9)
+        except (OSError, subprocess.SubprocessError):
+            pass
+    remaining, _ = godot_left_after(GODOT_GONE_WAIT)
+    if remaining is None:
+        return "ended them; the process listing failed after that"
+    return f"ended them; still listed after that: {' | '.join(remaining) or 'none'}"
 
 
 def warm_3d_client(system: str, skips: dict[str, str]) -> None:
-    """One unjudged launch of the 3D slice, where a connected 3D test is about to run, with the flags the
-    tests pass (SLICE_CI_FLAGS), so it compiles the pipelines they use."""
+    """One unjudged launch of the connected 3D slice, where a connected 3D test is about to run, with the
+    flags the tests pass (SLICE_CI_FLAGS), so it compiles the pipelines their first frame uses (#749)."""
     if all(name in skips for name in _SOFTWARE_3D_TESTS):
         return
-    command = [os.environ.get("GODOT", "godot"), "--always-on-top", "--path", str(ROOT / "clients" / "3d-spike"),
-               "res://scenes/slice.tscn", "--", "--slice-measure", "--settings=none", *SLICE_CI_FLAGS]
-    print(f"[godot] warm-up (not a check): $ {' '.join(command)} (limit {WARM_LIMIT:.0f} s)", flush=True)
-    began = time.monotonic()
-    try:
-        ended = f"exit {subprocess.run(command, cwd=ROOT, capture_output=True, timeout=WARM_LIMIT).returncode}"
-    except subprocess.TimeoutExpired:
-        ended = f"killed at the {WARM_LIMIT:.0f} s limit"
-    except OSError as error:
-        ended = f"not started: {error}"
-    note = f"warm-up on {system}: the 3D client's first launch (--slice-measure), {ended}, " \
-           f"{time.monotonic() - began:.0f} s (ARC-149; not a check)"
+    invite = hashlib.sha256(os.urandom(16)).hexdigest()[:24]
+    server, address = host_world(WARM_WORLD, invite)
+    if server is None:
+        launch = Launch(False, f"not started: {address}", 0.0, [])
+    else:
+        command = [os.environ.get("GODOT", "godot"), "--always-on-top", "--path",
+                   str(ROOT / "clients" / "3d-spike"), "res://scenes/slice.tscn", "--", "--slice-controls",
+                   f"--server={address}", f"--world-key={WARM_WORLD}", f"--invite={invite}", *SLICE_CI_FLAGS,
+                   "--settings=none"]
+        print(f"[godot] warm-up (not a check): $ {' '.join(command)} (until \"{WARM_SCENE}\", limit "
+              f"{WARM_LIMIT:.0f} s, then its own exit, limit {WARM_SETTLE:.0f} s)", flush=True)
+        try:
+            launch = watch_launch(command, WARM_LIMIT, WARM_SETTLE)
+        finally:
+            kill_group(server)
+    note, warn = warm_note(system, launch)
+    left, waited = godot_left_after(GODOT_GONE_WAIT) if server is not None else ([], 0.0)
+    if left is None:
+        note += "; WARN the process listing failed, so whether a Godot outlived the warm-up is unknown"
+        warn = note
+    elif left:
+        note += (f"; WARN Godot still running {waited:.0f} s after it: {' | '.join(left)}; "
+                 f"{end_leftovers(left)}")
+        warn = note
+    elif server is not None:
+        print(f"[godot] warm-up left no Godot process running ({waited:.0f} s after the kill)", flush=True)
     print(f"[godot] {note}", flush=True)
+    if warn is not None:
+        for line in launch.tail:
+            print(f"[godot] warm-up's last lines: {line}", flush=True)
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            print(f"::warning title=3D warm-up::{warn}", flush=True)
     OUT.mkdir(parents=True, exist_ok=True)
     with open(OUT / "notes.txt", "a", encoding="utf-8", newline="\n") as out:
         out.write(note + "\n")
@@ -544,11 +876,111 @@ def coverage() -> int:
 # ------------------------------------------------------------------------------------------ self-test
 
 
+def shader_cache_keys(workflow: str) -> tuple[str, str]:
+    """The `key` and `restore-keys` of the step with `id: shader-cache` in a workflow's text."""
+    step = workflow.split("- id: shader-cache\n", 1)[1].split("\n      - ", 1)[0]
+    found = dict(re.findall(r"^\s+(key|restore-keys): (.+)$", step, re.MULTILINE))
+    return found.get("key", ""), found.get("restore-keys", "")
+
+
+def grandchild_of(launch: Launch) -> int | None:
+    """The id the self-test's stand-in printed for the grandchild it started (`grandchild <pid>`)."""
+    found = [line.split()[1] for line in launch.tail if line.startswith("grandchild ")]
+    return int(found[0]) if found and found[0].isdigit() else None
+
+
+def tree_gone(launch: Launch) -> bool:
+    """Whether a killed launch left nothing running: the child itself (Popen.poll, waitpid) and the grandchild
+    it started, as Godot's `_console.exe` wrapper starts the real Godot (#750 review R1). A survivor is then
+    killed, so a failing case leaves no orphan behind."""
+    child_gone = launch.process is not None and launch.process.poll() is not None
+    if launch.process is not None and not child_gone:
+        kill_group(launch.process)
+    grandchild = grandchild_of(launch)
+    deadline = time.monotonic() + 5  # a killed grandchild is reaped by init (or Windows) a moment later
+    while grandchild is not None and pid_alive(grandchild) and time.monotonic() < deadline:
+        time.sleep(0.1)
+    grandchild_gone = grandchild is not None and not pid_alive(grandchild)
+    if grandchild is not None and not grandchild_gone:
+        try:
+            os.kill(grandchild, 9)
+        except OSError:
+            pass
+    if not (child_gone and grandchild_gone):
+        print(f"[self-test] not gone: child {'gone' if child_gone else 'running'}, grandchild "
+              f"{grandchild if grandchild is not None else 'never printed'} "
+              f"{'gone' if grandchild_gone else 'running'}; {launch.ended}; lines {launch.tail}", flush=True)
+    return child_gone and grandchild_gone
+
+
+def warm_up_cases() -> list[tuple[str, bool]]:
+    """#749: the warm-up is never silent when it misses the scene, a killed launch leaves no process behind,
+    and the macOS shader cache restores across script changes. Real child processes stand in for Godot; the
+    ones that are killed each start a grandchild first, as Godot's console wrapper does (a few seconds)."""
+    child = [sys.executable, "-u", "-c"]
+    people = "print('[startup] 32000 ms: Wes Calloway is here')"
+    spawn = ("import subprocess, sys, time; g = subprocess.Popen([sys.executable, '-c', 'import time; "
+             "time.sleep(60)'], stdout=subprocess.DEVNULL); print('grandchild', g.pid)")
+    hung = watch_launch([*child, f"{spawn}; {people}; time.sleep(30)"], 2.0, 1.0)
+    undrawn = watch_launch([*child, f"{people}; print('[startup] 32100 ms: client scene ready (window not "
+                                    "drawing)')"], 5.0, 1.0)
+    seen = watch_launch([*child, f"{people}; print('[startup] 32100 ms: {WARM_SCENE}')"], 5.0, 5.0)
+    lingers = watch_launch([*child, f"{spawn}; {people}; print('[startup] 32100 ms: {WARM_SCENE}'); "
+                                    "time.sleep(30)"], 5.0, 1.0)
+    gone = {"hung": tree_gone(hung), "lingers": tree_gone(lingers)}
+    exited = subprocess.Popen([*child, "pass"])  # never waited on until checked: a zombie on POSIX
+    time.sleep(2.0)
+    zombie_gone = not pid_alive(exited.pid)
+    exited.wait()
+    hung_note, hung_warn = warm_note("Darwin", hung)
+    key, restore = shader_cache_keys((ROOT / ".github/workflows/nightly.yml").read_text(encoding="utf-8"))
+    return [
+        ("a warm-up that never prints the scene line is killed at its limit (child and grandchild gone) and WARNs, in the note too",
+         not hung.reached and hung.ended == "killed at the 2 s limit" and hung.seconds < 15 and gone["hung"]
+         and hung_warn is not None and hung_note == hung_warn and hung_warn.startswith("WARN warm-up on Darwin")
+         and WARM_SCENE in hung_warn),
+        ("a warm-up whose window never drew (scene ready, not visible) WARNs",
+         not undrawn.reached and undrawn.ended == "exit 0" and warm_note("Linux", undrawn)[1] is not None),
+        ("a warm-up that reaches the scene line and exits is noted without a WARN",
+         seen.reached and seen.ended == "exit 0" and warm_note("Darwin", seen)[1] is None
+         and "reached" in warm_note("Darwin", seen)[0]),
+        ("a warm-up still running WARM_SETTLE after the scene is killed (child and grandchild gone), noted without a WARN",
+         lingers.reached and lingers.ended == "killed 1 s after the scene, still running" and lingers.seconds < 15
+         and gone["lingers"]
+         and warm_note("Linux", lingers)[1] is None),
+        ("a process that has exited but is not yet reaped (a zombie) counts as gone", zombie_gone),
+        ("a taskkill that succeeds prints nothing; one that fails prints its exit, stderr, the tree and the "
+         "fallback", taskkill_report(7, 0, "SUCCESS", "", ["7 parent 1 Godot_console.exe"], False) == []
+         and taskkill_report(7, 128, "", "ERROR: not found", ["7 parent 1 Godot_console.exe"], True)
+         == ["[godot] taskkill /T /F /PID 7 failed: exit 128; stdout ''; stderr 'ERROR: not found'",
+             "[godot] at the kill of 7: 7 parent 1 Godot_console.exe",
+             "[godot] falling back to process.kill() for 7, which ends the launched process only"]
+         and taskkill_report(7, 128, "", "x", [], False)[-1] == "[godot] 7 had exited already; no fallback"),
+        ("ps: no line and no error is gone; no line with an error is not known gone; Z is gone (N7)",
+         not ps_state_alive("", "") and ps_state_alive("", "ps: permission denied")
+         and not ps_state_alive("Z+\n", "") and ps_state_alive("S\n", "")),
+        ("Windows: only OpenProcess's ERROR_INVALID_PARAMETER (87) means gone (N9)",
+         not open_failure_alive(87) and open_failure_alive(5)),
+        ("Windows: a failed GetExitCodeProcess counts as alive; STILL_ACTIVE is alive; another code is an exit",
+         exit_code_alive(False, 0) and exit_code_alive(True, 259) and not exit_code_alive(True, 0)),
+        ("a Godot listing's process ids are read from tasklist's CSV and from ps",
+         listed_pids(['"Godot_v4.7.2-stable_win64.exe","8024","Console","2","1,867,732 K"'], True) == [8024]
+         and listed_pids(['4321 /Users/runner/.mineworld-godot/Godot.app/Contents/MacOS/Godot'], False) == [4321]),
+        ("a warm-up that cannot start WARNs", warm_note("Windows", Launch(False, "not started: x", 0.0, []))[1]
+         is not None),
+        ("the macOS shader cache's key and restore prefix name no file hash, only the image and the Godot build (#749)",
+         "hashFiles" not in key + restore and "steps.godot-pin.outputs.version" in restore
+         and "steps.godot-pin.outputs.image" in restore
+         and restore.endswith("-") and key.startswith(restore)),
+    ]
+
+
 def self_test() -> int:
     passing = ["[slice] drive: walking in", "  ok  the door opens", "", "all drive checks pass"]
     failing = ["  FAIL the door opens (expected Cafe.Door)", "", "1 DRIVE CHECKS FAILED"]
     aborted = ["FAIL: the world never connected"]
     truncated = ["[slice] drive: walking in", "  ok  the door opens"]
+    seated = ["rows     345", "all seat checks pass"]
     tests = ["client_2d::a", "client_2d::b"]
     cases = [
         ("a summary pass and no FAIL line is PASS", judge_probe(passing)[0] == "PASS"),
@@ -559,6 +991,13 @@ def self_test() -> int:
         ("an empty transcript is INCONCLUSIVE", judge_probe([])[0] == "INCONCLUSIVE"),
         ("a pass line beside a FAIL line is FAIL", judge_probe(passing + ["FAIL late"])[0] == "FAIL"),
         ("two summaries are INCONCLUSIVE", judge_probe(passing + passing)[0] == "INCONCLUSIVE"),
+        ("a seat gate with every body built is PASS",
+         judge_probe(seated + ["bodies   23 requested, 0 not built (never counted as passes)"], seat=True)[0] == "PASS"),
+        ("a seat gate with an unbuilt body is FAIL, though its summary says pass",
+         judge_probe(seated + ["bodies   23 requested, 1 not built (never counted as passes)"], seat=True)[0] == "FAIL"),
+        ("a seat gate that requested no body is FAIL",
+         judge_probe(seated + ["bodies   0 requested, 0 not built (never counted as passes)"], seat=True)[0] == "FAIL"),
+        ("a seat gate with no body count is FAIL", judge_probe(seated, seat=True)[0] == "FAIL"),
         ("coverage with no skips passes", judge_coverage(tests, {}) == []),
         ("a test skipped on every OS fails coverage",
          judge_coverage(tests, {o: {"client_2d::a": "no window"} for o in OSES})
@@ -608,6 +1047,7 @@ def self_test() -> int:
         ("the heaviest target, client_settings, opens shard 1 and client_far_field shard 2",
          "client_settings" in shard_targets("1/2")[0] and "client_far_field" in shard_targets("2/2")[0]),
     ]
+    cases += warm_up_cases()
     failed = 0
     for name, good in cases:
         failed += not good
@@ -619,7 +1059,8 @@ def self_test() -> int:
 USAGE = ("usage: ci_godot.py fetch --dest DIR [--github-env FILE] [--github-path FILE]\n"
          "       ci_godot.py templates\n"
          "       ci_godot.py slice [--limit SECONDS] FLAGS ...\n"
-         "       ci_godot.py tests [--shard K/N] | coverage | --self-test")
+         "       ci_godot.py tests [--shard K/N] | coverage | --self-test\n"
+         "       ci_godot.py warm-up")
 
 
 def main(arguments: list[str]) -> int:
@@ -628,6 +1069,9 @@ def main(arguments: list[str]) -> int:
             return self_test()
         if arguments == ["coverage"]:
             return coverage()
+        if arguments == ["warm-up"]:
+            warm_3d_client(platform.system(), {})
+            return 0
         if arguments == ["templates"]:
             return templates(platform.system())
         if arguments == ["tests"]:

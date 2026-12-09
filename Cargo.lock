@@ -1093,8 +1093,10 @@ dependencies = [
  "mineworld-contracts",
  "mineworld-kernel",
  "mineworld-movement",
+ "mineworld-persistence",
  "mineworld-presence",
  "mineworld-sdk",
+ "mineworld-test-support",
  "serde",
  "serde_json",
  "thiserror",
@@ -1145,6 +1147,7 @@ dependencies = [
  "mineworld-attributes-model",
  "mineworld-authoring",
  "mineworld-contracts",
+ "mineworld-governance",
  "mineworld-inventory",
  "mineworld-item",
  "mineworld-kernel",
@@ -1159,6 +1162,24 @@ dependencies = [
  "serde-saphyr",
  "serde_json",
  "thiserror",
+]
+
+[[package]]
+name = "mineworld-governance"
+version = "0.1.0"
+dependencies = [
+ "mineworld-authoring",
+ "mineworld-contracts",
+ "mineworld-kernel",
+ "mineworld-persistence",
+ "mineworld-presence",
+ "mineworld-schedule",
+ "mineworld-sdk",
+ "mineworld-test-support",
+ "mineworld-worldpack",
+ "schemars",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -1221,6 +1242,7 @@ dependencies = [
  "mineworld-conversation",
  "mineworld-economy",
  "mineworld-employment",
+ "mineworld-governance",
  "mineworld-group-activity",
  "mineworld-happenings",
  "mineworld-inventory",
@@ -1534,6 +1556,7 @@ dependencies = [
 name = "mineworld-rule-controller"
 version = "0.1.0"
 dependencies = [
+ "mineworld-attributes-model",
  "mineworld-contracts",
  "mineworld-conversation",
  "mineworld-decision",
@@ -1595,6 +1618,7 @@ dependencies = [
  "mineworld-kernel",
  "mineworld-persistence",
  "mineworld-sdk",
+ "mineworld-server",
  "serde",
  "serde_json",
  "subtle",

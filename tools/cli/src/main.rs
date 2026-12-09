@@ -71,6 +71,7 @@ mod hosted;
 mod inspect;
 mod interactions;
 mod invite;
+mod lockstep;
 mod packs;
 mod perceive;
 mod perceived;
@@ -234,8 +235,9 @@ enum Subcommand {
         #[arg(long, default_value_t = 20)]
         last: usize,
     },
-    /// Run a World Pack headless — no renderer, no network, no model — every seat driven by a
-    /// seeded rule, and print what happened.
+    /// Run a World Pack headless — no renderer, no network — every seat driven by its decision
+    /// model, and print what happened. A seat assigned an out-of-process model runs its fallback,
+    /// unless --cognition hosts it in lockstep.
     Run {
         /// The World Pack directory.
         world: PathBuf,
@@ -261,6 +263,13 @@ enum Subcommand {
         /// (`ARC-341`).
         #[arg(long, value_name = "SECONDS", value_parser = clap::value_parser!(u64).range(1..))]
         stride: Option<u64>,
+        /// Host the seats assigned an out-of-process model through the cognition process given after
+        /// `--`, in lockstep: world time waits for each consult (ARC-383). Requires --save.
+        #[arg(long, requires = "command")]
+        cognition: bool,
+        /// The cognition process's command and arguments, exactly as given after `--`.
+        #[arg(last = true, value_name = "CMD", requires = "cognition")]
+        command: Vec<String>,
         #[command(flatten)]
         decisions: DecisionFlags,
         #[command(flatten)]
@@ -672,6 +681,8 @@ async fn main() -> ExitCode {
             save,
             pace,
             stride,
+            cognition,
+            command,
             decisions,
             packs,
         } => packs.roots().and_then(|roots| {
@@ -689,6 +700,7 @@ async fn main() -> ExitCode {
                 pace: pace.map_or(run::PACE, seconds),
                 stride: stride.map_or(run::RUN_STEP, seconds),
                 decisions: decisions.args(),
+                cognition: cognition.then_some(command),
             })
         }),
         Subcommand::Decisions {

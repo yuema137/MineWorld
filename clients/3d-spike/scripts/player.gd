@@ -224,8 +224,18 @@ func look(relative: Vector2) -> void:
 ## Jumps made since start, for the drive test's "no jump in mid-air" check.
 var jumps := 0
 
+## Held by a seat (PR S34-f C5, `SlicePlayerSeat`): the world says this person sits, so the controller moves
+## nothing -- no stride, no jump, no gait -- until it says they stand. A movement key pressed meanwhile is reported
+## once per press ([signal move_wished]); what it does is the seat's (it asks to stand), never a step here.
+var held := false
+signal move_wished
+var _held_wish := false
+
 
 func _physics_process(delta: float) -> void:
+	if held:
+		_held_step(delta)
+		return
 	var driving := look_enabled or scripted_look
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
@@ -280,6 +290,80 @@ func _physics_process(delta: float) -> void:
 	if close != _too_close:
 		_too_close = close
 		_sync_body()
+
+
+## One tick held by a seat: nothing moves; the first-person eye follows the body's `Head` bone (the seated eye is
+## wherever the body puts it, SD-34f-5); a movement key's first frame is reported.
+func _held_step(delta: float) -> void:
+	velocity = Vector3.ZERO
+	var driving := look_enabled or scripted_look
+	var wish := driving and (Input.get_vector("move_left", "move_right", "move_forward", "move_back") != Vector2.ZERO
+		or Input.is_action_pressed("jump"))
+	if wish and not _held_wish:
+		move_wished.emit()
+	_held_wish = wish
+	_speed_smooth = 0.0
+	rig.bob = Vector2.ZERO
+	_follow_drawn_head()
+	rig.eye_height = head_height()
+	rig.update(delta)
+
+
+## The `Head` bone's height above this node (metres) as the body was last drawn, or NAN without a skinned body.
+## Held, the eye takes it from every skeleton update ([method _on_drawn]): the pose is animated every drawn frame
+## and physics ticks fall between them, so an eye set only per tick trailed a moving head by up to a tick
+## (measured 10 mm while a seat's cross-fade raised the head, `client_3d_sit_player`, 2026-12-08).
+func head_height() -> float:
+	var human: Human = body.body if body != null else null
+	if human == null or human.skeleton == null:
+		return NAN
+	if human.skeleton == _drawn_skeleton and not is_nan(_drawn_head):
+		return _drawn_head
+	return _head_now(human.skeleton)
+
+
+## The skeleton whose updates the held eye follows, and its `Head` height at the last one (NAN before any).
+var _drawn_skeleton: Skeleton3D
+var _drawn_head := NAN
+
+
+func _head_now(sk: Skeleton3D) -> float:
+	var b := sk.find_bone("Head")
+	if b < 0:
+		return NAN
+	return (sk.global_transform * sk.get_bone_global_pose(b)).origin.y - global_position.y
+
+
+## Follows the body's skeleton: each update (after every modifier, the pose drawn this frame) records the head
+## and, while held, puts the first-person eye there at once.
+func _follow_drawn_head() -> void:
+	var human: Human = body.body if body != null else null
+	var sk: Skeleton3D = human.skeleton if human != null else null
+	if sk == _drawn_skeleton:
+		return
+	if _drawn_skeleton != null and is_instance_valid(_drawn_skeleton) \
+			and _drawn_skeleton.skeleton_updated.is_connected(_on_drawn):
+		_drawn_skeleton.skeleton_updated.disconnect(_on_drawn)
+	_drawn_skeleton = sk
+	_drawn_head = NAN
+	if sk != null:
+		sk.skeleton_updated.connect(_on_drawn)
+
+
+func _on_drawn() -> void:
+	_drawn_head = _head_now(_drawn_skeleton)
+	# assumes the held eye has no bob: `_held_step` sets `rig.bob` to zero every tick while held, so this is the
+	# position `CameraRig.update` would give; a bob while held would need `update` here instead
+	if held and rig != null:
+		rig.eye_height = _drawn_head
+		rig.first_person.position.y = _drawn_head + rig.bob.y
+
+
+## Back to the controller (the seat let go): the eye returns to standing height.
+func release_hold() -> void:
+	held = false
+	_held_wish = false
+	rig.eye_height = NAN
 
 
 ## PRESS-THROUGH (step-11 §22 SD-E5). A body stopped locally at a person never

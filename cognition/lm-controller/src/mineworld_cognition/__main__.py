@@ -24,15 +24,18 @@ from typing import cast
 
 from mineworld_sdk.session import open_socket
 from mineworld_sdk.wire.frames import Invite
+from mineworld_sdk.wire.lockstep import Fatal, encode
 
 from mineworld_cognition import supervised
 from mineworld_cognition.backend.model import ModelBackend
 from mineworld_cognition.config import CognitionConfig, build_router, load
+from mineworld_cognition.controller import lockstep_host
 from mineworld_cognition.controller.assignment import LmSeat, read_assignment
 from mineworld_cognition.controller.homes import SeatHomes
+from mineworld_cognition.controller.lockstep_host import StdioChannel
 from mineworld_cognition.controller.seat import SeatRunner
 from mineworld_cognition.errors import ConfigError
-from mineworld_cognition.gateway import Router
+from mineworld_cognition.gateway import Lockstep, Router
 from mineworld_cognition.shutdown import Stopper
 
 LOG_KIND = "counters"
@@ -46,8 +49,17 @@ def main(argv: Sequence[str] | None = None, *, scripted: ModelBackend | None = N
         description="Drive the lm seats of a decision file through a language model (S10 P6b).",
     )
     parser.add_argument("--config", type=Path, metavar="FILE")
+    parser.add_argument(
+        "--lockstep",
+        action="store_true",
+        help="Serve `mineworld run --cognition`: frames on stdin and stdout, world time the run's (ARC-383).",
+    )
     supervised.add_arguments(parser)
     arguments = parser.parse_args(argv)
+    if arguments.lockstep:
+        if arguments.config is None:
+            parser.error("--lockstep needs --config FILE")
+        return _lockstep(arguments.config, scripted=scripted)
 
     def serving(
         config: CognitionConfig,
@@ -71,6 +83,42 @@ def main(argv: Sequence[str] | None = None, *, scripted: ModelBackend | None = N
     except ConfigError as error:
         print(f"[cognition] {error}", file=sys.stderr)
         return 2
+
+
+def _lockstep(config_path: Path, *, scripted: ModelBackend | None) -> int:
+    """`--lockstep`: the `lm` seats `mineworld run --cognition` names, stepped over stdin and stdout until `bye`.
+
+    Standard output is claimed for frames first, so every other line goes to standard error. A configuration error
+    is a `fatal` frame (the run names it) and status 2; a model that stays unavailable, a cassette miss or a frame out
+    of turn is a `fatal` frame and status 1. The router is closed however serving ends, which finishes a `record`
+    session's cassette."""
+    channel = StdioChannel.claim()
+    try:
+        config = load(config_path)
+        if config.decisions_json is None:
+            raise ConfigError("decisions_json: not set in the configuration file")
+        if config.store is None:
+            raise ConfigError("store: not set in the configuration file")
+        seats = read_assignment(Path(config.decisions_json), config.seats).seats
+        router = build_router(
+            config,
+            scripted=scripted,
+            lockstep=Lockstep(attempts=config.lockstep_attempts, sleep=asyncio.sleep),
+        )
+    except ConfigError as error:
+        channel.write(encode(Fatal(t="fatal", seat=None, reason=f"ConfigError: {error}")))
+        print(f"[cognition] {error}", file=sys.stderr)
+        return 2
+
+    async def serving() -> int:
+        try:
+            return await lockstep_host.serve(
+                config, seats, router=router, store_dir=Path(config.store or "."), channel=channel
+            )
+        finally:
+            await router.aclose()
+
+    return asyncio.run(serving())
 
 
 def _serve_until_stopped(
@@ -196,7 +244,9 @@ def _invite(config: CognitionConfig) -> Invite:
 
 
 def _status(store_dir: Path, seat: LmSeat) -> str:
-    """One status line per seat, from the last counters line of its decision log (§5.12)."""
+    """One status line per seat, from the last counters line of its decision log (§5.12).
+
+    `budget_refusals` is a subset of `fallbacks` (a refused consult is counted in both): never add the two."""
     path = store_dir / f"{seat.key}.decisions.jsonl"
     last: dict[str, object] | None = None
     if path.is_file():
