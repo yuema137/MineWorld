@@ -1,11 +1,15 @@
 # PR S26-ad — walking and jogging arms that clear the body core (per-clip offline bake)
 
-**Lifecycle:** DRAFT 2026-12-09, for freeze by the operator through the coordinator. Not frozen: nothing below is
-implemented until a `DESIGN FROZEN` header is added by the operator's ruling.
+**Lifecycle:** DRAFT 2026-12-09, **revision 2** (answers red-team review `_reviews/802-20261209.md`: R1–R3, N1,
+N2; §7), for freeze by the operator through the coordinator. Not frozen: nothing below is implemented until a
+`DESIGN FROZEN` header is added by the operator's ruling. Freeze questions Q1 and Q2 agreed as recommended (red team,
+coordinator 2026-12-09); Q3 owed here, re-bounded under §2.5.
 **Ruling it answers (operator, 2026-12-09, relayed by the coordinator):** walking and jogging arm clearance (#794) is
 in MVP-0B B-3's scope. Q-S36P2-2's "recorded, not judged" is lifted for arms. S26-ac, the Stand PR, lands first;
 this PR follows with a per-clip offline bake of `Walk` and `Jog_Fwd`, indexed by each clip's own playback position,
-judged under G-9w / AC-1, with an AC-11-style blend rule.
+judged under G-9w / AC-1, with an AC-11-style blend rule. **Ruling 6 of S26-ac (operator, 2026-12-09):** Grace's
+right-arm Stand ↔ Walk cross-fade finding (42.0 mm, `ground_findings.json` `arms.blend.Right.limb_mm`) is owed by
+this PR.
 **Parent:** [`pr-s26ac-arm-clearance.md`](pr-s26ac-arm-clearance.md) (revision 5, §9a; this PR reuses its mechanism
 unchanged and extends it from one clip to three) · [`step-26-cast.md`](step-26-cast.md) · issue #794.
 **Base:** `origin/main` after S26-ac merges · **Lane:** cast / NPC · **Credits:** none (no paid generation).
@@ -34,9 +38,18 @@ rounds on the drawn pose until no frame gains more than the resolution, `ROUNDS 
 - `Walk` is 1.333 s, 40 frames; `Jog_Fwd` is 0.933 s, 28 frames (`human.gd`, `walk_mps` / `jog_mps` from the clip
   library). The ground probe already samples exactly these cycles (G-9w `walk` 40 frames, `jog` 28).
 - **Index by the clip's own playback position**, `parameters/move/Locomotion/<clip>/current_position`, as S26-ac
-  does for `Stand`. The blend space runs with `sync = true`; C1 verifies on Godot 4.7.2 (as `bench/tree_params.gd`
-  did for Stand) that each blend point's `current_position` is its own clip's position under sync and under
-  `Rate/scale ≠ 1`. If it is not, the stop rule applies (§5).
+  does for `Stand`. The blend space runs with `sync = true`. In Godot, `sync` means that a blend point with zero
+  weight **keeps advancing**; it does not phase-align clips of different lengths (Walk 40 frames, Jog 28). So
+  `Jog_Fwd`'s position at the moment it takes over is whatever it accumulated while hidden, and the table is read
+  there, not from 0. C1 verifies on Godot 4.7.2 (as `bench/tree_params.gd` did for Stand), before anything else is
+  built:
+  - (i) a zero-weight point's `current_position` keeps advancing under `sync = true`;
+  - (ii) it is that point's own clip time (modulo its length), at `Rate/scale` = 1 and ≠ 1 (1.5 and 0.8);
+  - (iii) the drawn arm equals the clip's arm at the reported position (§2.5, the per-clip identity check).
+  If (i) or (ii) fails, the client tracks each clip's own accumulated time instead (advancing by delta × the tree's
+  `Rate/scale` each frame, as the tree advances it, wrapped at the clip's length). C1 checks that track against the
+  drawn pose by (iii). If neither the reported position nor the tracked time matches the drawn pose, **stop**
+  (§5).
 - Rate invariance: `human.gd` carries speeds above walking pace with `Rate/scale`, so the clip plays faster; the
   table is indexed by position, not by time, so it is unaffected.
 
@@ -54,7 +67,9 @@ ENGINEERING_STANDARDS "no early compatibility debt"). Size: about 1.3× today's 
 `w_Stand = 1 − b / walk_mps`, `w_Walk = b / walk_mps`; at the walk point `w_Walk = 1`; at the jog point
 `w_Jog = 1` (`human.gd` pins the blend to one of the two points above walking pace). `Human` exposes the weights and
 positions (`clip_weights()`, `clip_position(c)`), replacing `stand_weight()` / `stand_clip_position()`; the modifier
-keeps knowing nothing of speeds. The rate limit stays `LimitAngularVelocityModifier3D` at `max_arm_deg_per_s`.
+keeps knowing nothing of speeds. If C1 finds the tree's per-point position unusable, `clip_position(c)` returns the
+tracked clip time instead (§2.1); the modifier does not change. The rate limit stays `LimitAngularVelocityModifier3D`
+at `max_arm_deg_per_s`. Its lag at the Walk ↔ Jog switch, where the weights jump, is judged as drawn (§2.5).
 
 ### 2.4 Vera's strap arm
 
@@ -65,56 +80,118 @@ On the Stand → Walk ramp, where the grip fades, her left arm stays excluded fr
 ### 2.5 The gates
 
 - **G-9w judges walk and jog** (`limb_mm`, `hand_mm` ≤ their 5 mm bounds) on the drawn pose, exactly as it judges
-  Stand after S26-ac. The gait gate's `arms.walk` / `arms.jog` readings become verdicts; CC-10 treats them like
-  `arms.stand`.
-- **Blends (AC-11-style):** the probe already dumps the Stand ↔ Walk cross-fade (90 frames). It adds the Walk ↔ Jog
-  switch: a speed ramp across the threshold `(walk_mps + jog_mps) / 2`, both ways, every frame dumped. Per arm, the
-  drawn transition is no deeper than max(the worse of its two drawn ends, the asset-only transition) + 0.1 mm.
+  Stand after S26-ac. The gait gate's `arms.walk` and `arms.jog` readings become verdicts, and CC-10 treats them
+  like `arms.stand` (`ARMS_JUDGED` gains `walk` and `jog`; nothing stays recorded-only).
+- **Transitions (the AC-11 rule, re-bounded; R1).** S26-ac bounded its cross-fade by max(the worse drawn end, the
+  asset-only fade) + 0.1 mm. The asset-only term was there only because the walk end was uncorrected by ruling.
+  Once both ends of a transition are baked here, that term would keep the bound at the asset's own swing (about
+  42 mm for Grace), so a 40 mm transition between two clear ends would pass. So:
+  - **Both ends baked (Stand ↔ Walk, Walk ↔ Jog):** every transition frame is a drawn frame. G-9w judges it under
+    the same bound as AC-1 (the 5 mm of its region key, `self.limb_in_trunk` / `self.arm_in_thigh` /
+    `self.hand_in_trunk` in `contact_tolerances.json`). In AC-11's terms that is max(the two drawn ends, ≤ 5 mm)
+    + δ, with δ = the bound minus the worse end ≥ 0. δ is not tuned: it is G-9w's own penetration allowance, which
+    already applies to every drawn frame. A transition is not allowed to be deeper than any other drawn frame.
+  - **One end uncorrected:** keep S26-ac's form (+ 0.1 mm over the worse end and the asset-only transition).
+    After this PR, the only such case is #608's stand-up end, which is recorded, not judged (S26-ac §9a.4).
+  - **Grace:** her Stand ↔ Walk fade must read ≤ 5 mm. Her S26-ac finding then goes stale (CC-10 fails a passing
+    finding) and is deleted in C4. If it does not pass, C4 stops and reports rather than re-recording it.
+  - A weighted sum of per-clip corrections is not guaranteed to clear a mixed pose. That is why the rule is the
+    full G-9w bound. If the Stand ↔ Walk ramp fails it, the stated remedy is §5's: bake the ramp itself, over
+    sampled weights. The bound is never relaxed.
+- **Walk ↔ Jog is a switch, judged as drawn (R2).** `human.gd` pins the blend position to the walk point or the jog
+  point above walking pace, and crossing `(walk_mps + jog_mps) / 2` moves the weights from 1/0 to 0/1 in one
+  frame. Nothing cross-fades. The summed correction jumps there, and `LimitAngularVelocityModifier3D` (720°/s)
+  delays it, so for a few frames the new clip's swing is drawn with a lagging correction. The probe therefore dumps
+  the client's own switch:
+  - speed stepped across the threshold, walk → jog and jog → walk, at several clip phases (the two clips' positions
+    at the switch are whatever they accumulated; §2.1);
+  - every frame dumped, with the limiter running, from the switch until the drawn correction is within the search's
+    resolution (0.1°, 1 mm) of the table's value;
+  - each frame judged by G-9w under the 5 mm bound above, per arm.
+  If the limiter's lag fails it, the remedy is one of two, brought to the coordinator with the evidence:
+  re-derive `max_arm_deg_per_s` from its reference (it is twice the fastest normal joint swing, by reference to
+  `foot_grounding.json`), or add a short stated cross-fade at the switch in `human.gd`, a behaviour change of the
+  gait with its own skating check. Never a tuned bound.
+- **Per-clip identity check (R3c).** On every clip, an arm-frame whose table row is θ = s = 0 is drawn as the clip
+  within 0.5° at the reported position (S26-ac's AC-5(a) comparison, `mwcast/arm_drawn.py`). It is checked at
+  frames where that clip's blend weight is below 1 (a Stand ↔ Walk ramp frame, and the first frames after a
+  switch), so a wrong position for a partly weighted clip cannot hide behind a full weight.
 - **CC-15** checks every clip block: present, its clip hash current, one row per frame, θ in AAOS, no unreached.
 
 ## 3. Acceptance
 
 - **AC-1 (clearance):** G-9w `arms.walk` and `arms.jog` (limb and hand) ≤ 5 mm on every arm of every body, and
-  `arms.stand` stays as S26-ac left it. `ground_findings.json` keeps no `arms.walk.*` / `arms.jog.*` entry.
+  `arms.stand` stays as S26-ac left it. `ground_findings.json` keeps no `arms.walk.*`, `arms.jog.*` or
+  `arms.blend.*` entry (Grace's goes stale and is deleted).
 - **AC-2 (no forward escape):** per frame, the wrist's displacement along the body's forward axis against the clip's
   ≤ 1 mm (`mwcast/arm_drawn.py`, per clip). The swing's reach is the recording's.
 - **AC-3 / AC-4:** CC-11 (supination, AAOS) passes on every frame of all three clips; `unreached` = 0.
-- **AC-5 (the swing still drives):** (a) an arm-frame already clear by c bakes to θ = s = 0 and is drawn as the clip
-  within 0.5°; (b) the jitter clause per clip: the arm's angular speed ≤ the clip's own maximum + `max_arm_deg_per_s`
-  (the limiter must not clip the jog's swing).
+- **AC-5 (the swing still drives):**
+  - (a) the per-clip identity check of §2.5, at weights below 1;
+  - (b) the jitter clause per clip: the arm's angular speed ≤ the clip's own maximum + `max_arm_deg_per_s` (the
+    limiter must not clip the jog's swing).
 - **AC-6 (mutation):** with `--arm-clearance off`, the drawn run reproduces the pre-PR walk and jog readings within
   0.1 mm (§1's table).
 - **AC-8 (2D = 3D):** the 2D walk sheets are rendered from the 3D walk, so they change: they are re-rendered,
   `test_walk_sheets.py` passes, and each sidecar's `pose_sha256` equals its new dump.
 - **AC-9 (cost):** the S26-ac bench (21 bodies headless, off vs on) while walking and jogging, ≤ +0.3 ms p95.
-- **AC-11 (blends):** §2.5, Stand ↔ Walk and Walk ↔ Jog, per arm. This PR also closes S26-ac's recorded AC-11
-  finding on Grace's right arm, if the operator records it as owed here.
-- **Look:** walking and jogging stills and clips of the worst bodies (Wes, Grace, Hugo, Dario, Greta) before and after,
-  real client, to the progress page. Abducted swinging arms are the operator's call; the stance ruling of
-  2026-12-09 covers Stand only.
+- **AC-11 (transitions):** §2.5. Stand ↔ Walk ramp frames and the Walk ↔ Jog switch, both ways, until settled; every
+  frame ≤ 5 mm per arm. Grace's right arm included.
+- **AC-12 (position, R3):** C1's verification (§2.1 (i)–(iii)) recorded with its evidence before C2. If the tracked-time
+  fallback is used, its agreement with the drawn pose is recorded too.
+- **Look (N1):** before C4's full re-bake, Wes Calloway (the deepest walk, 60.5 mm) is baked alone and his walking
+  and jogging before/after stills and clips (real client) go to the coordinator for the progress page. The operator
+  rules on the look of abducted swinging arms first; the stance ruling of 2026-12-09 covers Stand only. The other
+  worst bodies (Grace, Hugo, Dario, Greta) follow with C4's evidence.
 
 ## 4. Commit plan
 
-- **C1:** `pose_sheet.gd` records each clip's positions and hash (`walk_clip`, `jog_clip`, like `stand_clip`) and
-  dumps full cycles; the Walk ↔ Jog ramp dump; the sync/position verification.
-- **C2:** `arm_bake.py` / `arm_tables.py` per clip, table format 2, CC-15 per clip; PIPELINE.md §15.5.
-- **C3:** `ArmClearance` per-clip weights and lookups; `Human.clip_weights()` / `clip_position()`; PRESENTATION.md.
-- **C4:** G-9w judges walk and jog; the blend rule on both transitions; re-bake all 22 bodies; re-record; findings.
+- **C1:** the position verification (§2.1 (i)–(iii), AC-12). The probe records each clip's positions and hash
+  (`walk_clip`, `jog_clip`, like `stand_clip`) and dumps full cycles, plus the Walk ↔ Jog switch dump. The new gait
+  probe code goes in its own file, `godot/probe_gait.gd`, called from `pose_sheet.gd`'s ground mode, so
+  `pose_sheet.gd` grows only by its dispatch lines (N2; the rest of its split is #803). Any growth that remains is
+  recorded in the ledger.
+- **C2:** `arm_bake.py` and `arm_tables.py` per clip, table format 2, CC-15 per clip; PIPELINE.md §15.5.
+- **C3:** `ArmClearance` per-clip weights and lookups; `Human.clip_weights()` / `clip_position()` (or the tracked
+  time, per C1); PRESENTATION.md.
+- **C3a (look gate, N1):** Wes alone baked and drawn; stills and clips to the coordinator. **C4 waits for the
+  operator's look ruling.**
+- **C4:** G-9w judges walk and jog; the transition rule (§2.5) on the ramp and the switch; re-bake all 22 bodies;
+  re-record; findings (Grace's deleted once stale).
 - **C5:** 2D walk sheets re-rendered (AC-8).
 
 ## 5. Risks and stop rules
 
-- **Sync positions.** If a blend point's `current_position` under `sync = true` is not its own clip's (Godot may
-  report the synced master's), the lookup is wrong. Stop and bring the alternative (derive each clip's position
-  from the master's normalised phase) to the coordinator.
-- **The look.** Clearing a 60 mm swing (Wes) by abduction alone may read as arms held out. If the operator rejects it,
-  the alternative is a re-targeted walk clip (a different asset), not a correction; that is a scope change.
-- **Limiter vs the jog.** If `max_arm_deg_per_s` (720°/s by reference) clips the jog's own swing, AC-5's jitter
-  clause fails; the bound is not tuned, the reference is re-derived and brought back.
-- **Bake cost.** Three clips per body, about 1.2× S26-ac's bake time per round (68 more frames than Stand's 395).
+- **Position (R3).** Stop if neither the tree's reported `current_position` nor the client's tracked clip time
+  (delta × rate, wrapped at the clip's length) draws the clip's arm within 0.5° at weight < 1 (§2.1). Bring the
+  measurements to the coordinator; do not guess a phase.
+- **Mixed pose on the Stand ↔ Walk ramp.** If the weighted sum of the two clips' corrections fails the 5 mm bound
+  mid-ramp, the remedy is to bake the ramp itself: per body, the Stand ↔ Walk mixed pose at sampled weights
+  (w_Walk = 0.25, 0.5, 0.75), with the client interpolating between the samples. That is a table-format change, so
+  it comes back as a revision. The bound is not relaxed.
+- **The limiter at the switch.** §2.5's two remedies (re-derive the reference, or a stated cross-fade), brought to
+  the coordinator with the failing frames. Never a tuned bound.
+- **The look.** Clearing a 60 mm swing (Wes) by abduction alone may read as arms held out. If the operator rejects
+  it at C3a, the alternative is a re-targeted walk clip (a different asset), not a correction. That is a scope
+  change.
+- **Bake cost.** Three clips per body, about 1.2× S26-ac's bake time per round (68 more frames than Stand's 395),
+  plus the switch dumps.
 
 ## 6. Questions for freeze
 
-1. Table format 2, one file per body with three clip blocks (recommended), or one file per clip?
-2. Judge the Walk ↔ Jog switch with the blend rule too (recommended), or Stand ↔ Walk only?
-3. S26-ac's Grace AC-11 finding (right arm, 42.0 mm against 41.9 mm, the walk's own swing): owed here (recommended)?
+1. Table format 2, one file per body with three clip blocks: **agreed** (recommended; red team, coordinator
+   2026-12-09).
+2. Judge the Walk ↔ Jog switch too: **agreed**, as the switch is drawn (§2.5, R2).
+3. S26-ac's Grace AC-11 finding: **owed here** (operator ruling 6), re-bounded under §2.5's 5 mm rule.
+
+## 7. Review response (revision 2, `_reviews/802-20261209.md`)
+
+| Finding | Response |
+| --- | --- |
+| R1: the blend bound is vacuous once both ends are corrected | §2.5: with both ends baked, every transition frame is judged by G-9w's own 5 mm bound (δ = G-9w's allowance, not a tuned number); the asset-only term stays only where one end is uncorrected. Grace must pass at ≤ 5 mm, and her finding goes stale. |
+| R2: Walk ↔ Jog is a one-frame switch | §2.5: the probe dumps the client's own switch, both ways, at several phases, with the limiter, every frame until settled, judged at 5 mm. Remedies if it fails: re-derive the limiter reference, or a stated cross-fade in `human.gd`. |
+| R3(a): zero-weight points under sync | §2.1 (i)–(ii): verified on Godot 4.7.2 in C1, at rate 1 and ≠ 1, before C2 (AC-12). |
+| R3(b): the master-phase fallback is wrong | Replaced: the client tracks each clip's own accumulated time (delta × rate), checked against the drawn pose; stop if neither matches. |
+| R3(c): position-only check | §2.5: the per-clip identity check (θ = s = 0 → drawn as the clip within 0.5°) at weights below 1 (AC-5(a)). |
+| N1: the look before the re-bake | C3a: Wes baked alone, stills and clips to the coordinator; C4 waits for the operator's ruling. |
+| N2: `pose_sheet.gd` growth | C1 puts the gait probe in `godot/probe_gait.gd`; the rest of the split is #803; any remaining growth is recorded. |
