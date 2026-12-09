@@ -165,6 +165,10 @@ pub trait Parameters:
 ///         interval: u32 = 300, 1 ..= 86_400;
 ///         /// A named choice: the bound is a value the pack supplies.
 ///         shape: ShapeName = ShapeName::FLAT, ShapeCatalog;
+///         @omitted at default {
+///             /// A field added after the pack's configured fact was in saves (`ARC-386`).
+///             scale: u32 = 1_000, 0 ..= 2_000;
+///         }
 ///     }
 /// }
 /// ```
@@ -173,6 +177,12 @@ pub trait Parameters:
 /// reference, which refuses a field without one (`docs/DECISIONS.md` `ARC-90`). Both structs implement
 /// `schemars::JsonSchema` with each field's default and, for a number, its bounds; the invoking crate
 /// needs no `schemars` dependency.
+///
+/// **`omitted at default`** (`ARC-386`): the fields of this optional, final group are written into the full
+/// struct's encoding only when they differ from their default, and read back as their default when absent. A
+/// field added after a pack's configured fact is in saves goes here, so every configured payload that does not
+/// set it keeps its bytes. Every other field is written in full, as always; the schema, the bound check and the
+/// partial twin are the same for both kinds.
 #[macro_export]
 macro_rules! parameters {
     (
@@ -182,15 +192,58 @@ macro_rules! parameters {
                 $(#[doc = $doc:literal])*
                 $field:ident : $ty:ty = $default:expr, $bound:expr;
             )+
+            $(
+                @ $omitted:ident at default {
+                    $(
+                        $(#[doc = $odoc:literal])*
+                        $ofield:ident : $oty:ty = $odefault:expr, $obound:expr;
+                    )+
+                }
+            )?
         }
     ) => {
         $(#[$meta])*
-        #[derive(Debug, Clone, PartialEq, Eq, ::serde::Serialize, ::serde::Deserialize)]
+        #[derive(Debug, Clone, PartialEq, Eq, ::serde::Deserialize)]
+        $( #[cfg_attr(any(), doc = stringify!($omitted))] #[serde(default)] )?
         $vis struct $Name {
             $(
                 $(#[doc = $doc])*
                 pub $field: $ty,
             )+
+            $($(
+                $(#[doc = $odoc])*
+                pub $ofield: $oty,
+            )+)?
+        }
+
+        // Written by hand so that an `omitted at default` field is left out at its default; every other field
+        // is written as the derive would, in declaration order, so an existing encoding keeps its bytes.
+        impl ::serde::Serialize for $Name {
+            fn serialize<S: ::serde::Serializer>(
+                &self,
+                serializer: S,
+            ) -> ::core::result::Result<S::Ok, S::Error> {
+                use ::serde::ser::SerializeStruct as _;
+                #[allow(unused_mut)]
+                let mut count = 0usize $( + { let _ = stringify!($field); 1 } )+;
+                $($(
+                    if self.$ofield != $odefault {
+                        count += 1;
+                    }
+                )+)?
+                let mut state = serializer.serialize_struct(stringify!($Name), count)?;
+                $(
+                    state.serialize_field(stringify!($field), &self.$field)?;
+                )+
+                $($(
+                    if self.$ofield != $odefault {
+                        state.serialize_field(stringify!($ofield), &self.$ofield)?;
+                    } else {
+                        state.skip_field(stringify!($ofield))?;
+                    }
+                )+)?
+                state.end()
+            }
         }
 
         impl $crate::__private::schemars::JsonSchema for $Name {
@@ -211,6 +264,15 @@ macro_rules! parameters {
                             &$bound,
                         ),
                     )+
+                    $($(
+                        $crate::interactions::schema::field::<$oty, _>(
+                            generator,
+                            stringify!($ofield),
+                            concat!($($odoc, "\n",)* ""),
+                            &$odefault,
+                            &$obound,
+                        ),
+                    )+)?
                 ])
             }
         }
@@ -229,7 +291,7 @@ macro_rules! parameters {
 
         impl ::core::default::Default for $Name {
             fn default() -> Self {
-                Self { $( $field: $default, )+ }
+                Self { $( $field: $default, )+ $($( $ofield: $odefault, )+)? }
             }
         }
 
@@ -241,34 +303,24 @@ macro_rules! parameters {
                 #[serde(default, skip_serializing_if = "Option::is_none")]
                 pub $field: ::core::option::Option<$ty>,
             )+
+            $($(
+                #[allow(missing_docs)]
+                #[serde(default, skip_serializing_if = "Option::is_none")]
+                pub $ofield: ::core::option::Option<$oty>,
+            )+)?
         }
 
         impl $crate::interactions::Fields for $Partial {
-            const NAMES: &'static [&'static str] = &[ $( stringify!($field), )+ ];
+            const NAMES: &'static [&'static str] =
+                &[ $( stringify!($field), )+ $($( stringify!($ofield), )+)? ];
 
             fn decode_field<'de, A: $crate::__private::MapAccess<'de>>(
                 &mut self,
                 name: &str,
                 map: &mut A,
             ) -> ::core::result::Result<bool, A::Error> {
-                $(
-                    if name == stringify!($field) {
-                        let value: $ty = map.next_value()?;
-                        let bound = $bound;
-                        if !$crate::interactions::ParameterBound::<$ty>::admits(&bound, &value) {
-                            return ::core::result::Result::Err(
-                                <A::Error as $crate::__private::DeError>::custom(format!(
-                                    "'{}' is {}, not {}",
-                                    stringify!($field),
-                                    $crate::interactions::ParameterBound::<$ty>::describe(&bound),
-                                    value
-                                )),
-                            );
-                        }
-                        self.$field = ::core::option::Option::Some(value);
-                        return ::core::result::Result::Ok(true);
-                    }
-                )+
+                $crate::__parameter_decode!(self, name, map, $( $field: $ty, $bound; )+);
+                $($crate::__parameter_decode!(self, name, map, $( $ofield: $oty, $obound; )+);)?
                 ::core::result::Result::Ok(false)
             }
 
@@ -278,6 +330,11 @@ macro_rules! parameters {
                         self.$field = other.$field.clone();
                     }
                 )+
+                $($(
+                    if other.$ofield.is_some() {
+                        self.$ofield = other.$ofield.clone();
+                    }
+                )+)?
             }
 
             fn clear(&mut self, other: &Self) {
@@ -286,6 +343,11 @@ macro_rules! parameters {
                         self.$field = ::core::option::Option::None;
                     }
                 )+
+                $($(
+                    if other.$ofield.is_some() {
+                        self.$ofield = ::core::option::Option::None;
+                    }
+                )+)?
             }
 
             fn conflict(&self, other: &Self) -> ::core::option::Option<&'static str> {
@@ -298,6 +360,15 @@ macro_rules! parameters {
                         }
                     }
                 )+
+                $($(
+                    if let (::core::option::Option::Some(a), ::core::option::Option::Some(b)) =
+                        (&self.$ofield, &other.$ofield)
+                    {
+                        if a != b {
+                            return ::core::option::Option::Some(stringify!($ofield));
+                        }
+                    }
+                )+)?
                 ::core::option::Option::None
             }
 
@@ -308,6 +379,11 @@ macro_rules! parameters {
                         names.push(stringify!($field));
                     }
                 )+
+                $($(
+                    if self.$ofield.is_some() {
+                        names.push(stringify!($ofield));
+                    }
+                )+)?
                 names
             }
         }
@@ -321,8 +397,40 @@ macro_rules! parameters {
                         self.$field = value.clone();
                     }
                 )+
+                $($(
+                    if let ::core::option::Option::Some(value) = &partial.$ofield {
+                        self.$ofield = value.clone();
+                    }
+                )+)?
             }
         }
+    };
+}
+
+/// One field's decoding with its bound, for [`parameters!`](crate::parameters): returns `Ok(true)` from the
+/// caller when `name` is one of these fields. Not for direct use.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __parameter_decode {
+    ($self:ident, $name:ident, $map:ident, $( $field:ident : $ty:ty, $bound:expr; )+) => {
+        $(
+            if $name == stringify!($field) {
+                let value: $ty = $map.next_value()?;
+                let bound = $bound;
+                if !$crate::interactions::ParameterBound::<$ty>::admits(&bound, &value) {
+                    return ::core::result::Result::Err(
+                        <A::Error as $crate::__private::DeError>::custom(format!(
+                            "'{}' is {}, not {}",
+                            stringify!($field),
+                            $crate::interactions::ParameterBound::<$ty>::describe(&bound),
+                            value
+                        )),
+                    );
+                }
+                $self.$field = ::core::option::Option::Some(value);
+                return ::core::result::Result::Ok(true);
+            }
+        )+
     };
 }
 
