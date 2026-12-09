@@ -126,9 +126,11 @@ def objects_bytes(root: Path) -> int:
     return sum(p.stat().st_size for p in objects.rglob("*") if p.is_file()) if objects.is_dir() else 0
 
 
-def checkout(cache_hit: bool, root: Path = ROOT, git: list[str] | None = None) -> tuple[int, str]:
+def checkout(cache_hit: bool, root: Path = ROOT, git: list[str] | None = None,
+             source: str = "cache") -> tuple[int, str]:
     """The seat gate's cast (operator ruling 2026-12-06): the cast's files from the restored objects, pulling only
-    what they did not hold; the bytes downloaded, for the job summary; exit 1 if any file is still a pointer."""
+    what they did not hold; the bytes downloaded, for the job summary; exit 1 if any file is still a pointer.
+    `source`: where the objects came from, `cache` or `artifact` (the run's `cast-lfs-objects`, ARC-154)."""
     git = git or ["git"]
     paths = cast_files(root)
     before = objects_bytes(root)
@@ -136,12 +138,12 @@ def checkout(cache_hit: bool, root: Path = ROOT, git: list[str] | None = None) -
         subprocess.run([*git, "lfs", "checkout", CLIENT_CAST], cwd=root, check=True)
     missing = still_pointers(root, paths)
     if missing:
-        print(f"ci_cast_lfs: {'cache miss' if not cache_hit else 'the cached objects lacked some'}: pulling "
+        print(f"ci_cast_lfs: {f'{source} miss' if not cache_hit else f'the {source} objects lacked some'}: pulling "
               f"{len(missing)} cast files through Git LFS", flush=True)
         subprocess.run([*git, "lfs", "pull", "--include", ",".join(missing)], cwd=root, check=True)
     downloaded = objects_bytes(root) - before
     still = still_pointers(root, paths)
-    line = (f"cast LFS: cache {'hit' if cache_hit else 'miss'}; {len(paths)} files; downloaded "
+    line = (f"cast LFS: {source} {'hit' if cache_hit else 'miss'}; {len(paths)} files; downloaded "
             f"{downloaded / 1048576:.1f} MB" + (f"; FAIL: still pointers: {', '.join(still)}" if still else ""))
     return (1 if still else 0), line
 
@@ -187,6 +189,13 @@ def self_test() -> int:
         if code != 0 or "cache hit; 2 files; downloaded 0.0 MB" not in line:
             print(f"self-test: checkout of real files: {code} {line}")
             return 1
+        code, line = checkout(True, root, noop, source="artifact")
+        if code != 0 or "cast LFS: artifact hit; 2 files; downloaded 0.0 MB" not in line:
+            print(f"self-test: checkout from the run's artifact: {code} {line}")
+            return 1
+        if main(["checkout", "--cache-hit", "true", "--from", "elsewhere"]) != 2:
+            print("self-test: an unknown --from was accepted")
+            return 1
         (cast / "alba-ferreira_base_color.png").write_bytes(POINTER + b"v1\n")
         code, line = checkout(False, root, noop)
         if code != 1 or "cache miss" not in line or "FAIL: still pointers" not in line or "base_color.png" not in line:
@@ -200,10 +209,11 @@ def self_test() -> int:
 
 def main(argv: list[str]) -> int:
     if argv[:1] == ["checkout"]:
-        if argv[1:2] != ["--cache-hit"] or len(argv) != 3:
-            print("usage: ci_cast_lfs.py checkout --cache-hit true|false|''", file=sys.stderr)
+        source = argv[4] if len(argv) == 5 and argv[3] == "--from" else ("cache" if len(argv) == 3 else "")
+        if argv[1:2] != ["--cache-hit"] or source not in ("cache", "artifact"):
+            print("usage: ci_cast_lfs.py checkout --cache-hit true|false|'' [--from cache|artifact]", file=sys.stderr)
             return 2
-        code, line = checkout(argv[2] == "true")
+        code, line = checkout(argv[2] == "true", source=source)
         print(line, flush=True)
         if os.environ.get("GITHUB_STEP_SUMMARY"):
             with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:

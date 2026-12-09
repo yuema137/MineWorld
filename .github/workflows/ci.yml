@@ -825,7 +825,8 @@ jobs:
   # cast body went unmeasured (ci_seat3d.py; #720). Timeout 105 min from the first hosted run (47927895223): the
   # slowest shard, Lakeside at 240, took 77 min (about 11 min setup, a 3980 s probe); the probe's own limit is 5200 s.
   # The cast's Git LFS `.bin` and `.png` (205 MB; operator ruling 2026-12-06) come from `seat3d-lfs`: the one job
-  # that restores them from the cache or pulls them and saves; the shards restore (`.github/actions/cast-lfs`).
+  # that restores them from the cache or pulls them, and hands them to the shards and seat3d-fps as the run's
+  # artifact `cast-lfs-objects` (coordinator ruling 2026-12-08: one LFS pull per run at most; `.github/actions/cast-lfs`).
   seat3d-lfs:
     name: seat3d-lfs
     needs: changes
@@ -846,7 +847,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/cast-lfs
         with:
-          save: "true"
+          role: source
 
   seat3d:
     name: seat3d (${{ matrix.shard }} @${{ matrix.fps }})
@@ -872,6 +873,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/cast-lfs
+        with:
+          role: consumer
       - uses: ./.github/actions/godot
       - uses: ./.github/actions/native
         with:
@@ -883,7 +886,7 @@ jobs:
         run: python3 scripts/ci_seat3d.py run --shard "$SHARD" --fps "$FPS"
 
   # S34-f: the frame-rate invariance check (a standing and a seated person at 30, 60, 144, 240 frames/s), whenever
-  # seat3d is selected. One body; its `.bin` is enough (#720 A/B), but it restores the same cache as seat3d.
+  # seat3d is selected. One body; its `.bin` is enough (#720 A/B), but it takes the same artifact as seat3d.
   seat3d-fps:
     name: seat3d-fps
     needs: [changes, seat3d-lfs]
@@ -909,6 +912,8 @@ jobs:
           python-version: "3.12"
           enable-cache: false
       - uses: ./.github/actions/cast-lfs
+        with:
+          role: consumer
       - uses: ./.github/actions/godot
       - name: The frame-rate invariance check
         run: uv run --locked python scripts/ci_seat3d.py fps-invariance

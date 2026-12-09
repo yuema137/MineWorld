@@ -1,40 +1,76 @@
-# The cast's bodies through Git LFS (operator ruling 2026-12-06: seat3d may pull the cast's `.bin` and `.png`, 205 MB,
-# through a cache of .git/lfs/objects keyed on the cast's pointer files). The 21 cast bodies are LFS
-# (.gitattributes); a checkout without them leaves pointer files, and the seat gate then seats only the town figure
-# (#720). The objects are cached under `cast-lfs-<hash of the pointer files>`, so they are downloaded once per change
-# to a cast body, not once per run.
+# The cast's bodies through Git LFS (operator ruling 2026-12-06: seat3d may pull the cast's `.bin` and `.png`, 205 MB).
+# The 21 cast bodies are LFS (.gitattributes); a checkout without them leaves pointer files, and the seat gate then
+# seats only the town figure (#720).
 #
-# `save: true` (ci.yml's `seat3d-lfs` job, and the nightly's `cache-warm` on main): restore; on a miss pull and save.
-# `save: false` (the seat3d shards and seat3d-fps): restore; on a miss (an eviction between the jobs) pull anyway and
-# say so, never run on pointers. Either way the bytes downloaded go to the job summary, so the bandwidth is visible.
+# One LFS pull per run at most (coordinator ruling 2026-12-08; ARC-154): GitHub meters LFS bandwidth even on a public
+# repository, and the cache alone could not bound it (run 47927895223: the entry was evicted within two hours at the
+# 10 GB cache quota, and all 11 jobs pulled).
 #
-# The caller has checked the repository out already (without LFS).
+# `role: source` (ci.yml's `seat3d-lfs`, the one per run): restore `.git/lfs/objects` from the cache keyed on the
+#   cast's pointer files; on a miss pull and save; then hand the objects to the run's other jobs as the artifact
+#   `cast-lfs-objects` (one day). An artifact is not counted against the cache quota and lives as long as the run.
+# `role: warm` (the nightly's `cache-warm` on main): restore, or pull and save, so main's entry exists; no artifact.
+# `role: consumer` (the seat3d shards and seat3d-fps; needs `seat3d-lfs`): download that artifact and check the cast
+#   out from it, offline. A file it lacks is pulled and the summary says so; nothing runs on pointers.
+#
+# Either way the bytes downloaded from LFS go to the job summary, so the bandwidth is visible. The caller has checked
+# the repository out already (without LFS).
 name: The cast's Git LFS objects
-description: Restore the cast's LFS objects from the cache, or pull them, and check the cast's files out.
+description: Pull the cast's LFS objects once per run (cache, then LFS), hand them to the run's jobs, check them out.
 inputs:
-  save:
-    description: "true: save the objects when the cache missed (one writer per run)."
+  role:
+    description: "source | warm | consumer (see the header)."
     required: false
-    default: "false"
+    default: consumer
 runs:
   using: composite
   steps:
+    - name: The role is one of source, warm, consumer
+      shell: bash
+      env:
+        ROLE: ${{ inputs.role }}
+      run: |
+        case "$ROLE" in
+          source|warm|consumer) ;;
+          *) echo "::error::cast-lfs: unknown role '$ROLE'"; exit 1 ;;
+        esac
+
     - id: lfs-cache
+      if: inputs.role != 'consumer'
       name: Restore the cast's LFS objects
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .git/lfs/objects
         key: cast-lfs-${{ hashFiles('clients/3d-spike/assets/characters/cast/**/*.bin', 'clients/3d-spike/assets/characters/cast/**/*.png') }}
 
-    - name: Check the cast out from the objects, pulling what the cache did not hold
+    - if: inputs.role == 'consumer'
+      name: The run's cast objects, from seat3d-lfs
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: cast-lfs-objects
+        path: .git/lfs/objects
+
+    - name: Check the cast out from the objects, pulling what they did not hold
       shell: bash
       env:
-        HIT: ${{ steps.lfs-cache.outputs.cache-hit }}
-      run: python3 scripts/ci_cast_lfs.py checkout --cache-hit "$HIT"
+        HIT: ${{ inputs.role == 'consumer' && 'true' || steps.lfs-cache.outputs.cache-hit }}
+        FROM: ${{ inputs.role == 'consumer' && 'artifact' || 'cache' }}
+      run: python3 scripts/ci_cast_lfs.py checkout --cache-hit "$HIT" --from "$FROM"
 
     - name: Save the cast's LFS objects
-      if: inputs.save == 'true' && steps.lfs-cache.outputs.cache-hit != 'true'
+      if: inputs.role != 'consumer' && steps.lfs-cache.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .git/lfs/objects
         key: ${{ steps.lfs-cache.outputs.cache-primary-key }}
+
+    - if: inputs.role == 'source'
+      name: Hand the cast objects to this run's jobs
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: cast-lfs-objects
+        path: .git/lfs/objects
+        include-hidden-files: true
+        if-no-files-found: error
+        compression-level: 0
+        retention-days: 1

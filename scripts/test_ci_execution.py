@@ -427,6 +427,42 @@ class ExecutionTests(unittest.TestCase):
                     capture_output=True, text=True, check=False)
             self.assertEqual(done.stdout.strip().splitlines()[-1], want, f"{env}: {done.stdout}{done.stderr}")
 
+    def test_the_cast_is_pulled_once_per_run_and_handed_on_as_an_artifact(self):
+        """Coordinator ruling 2026-12-08 (ARC-154): `seat3d-lfs` is the run's one LFS source and uploads the objects
+        as `cast-lfs-objects`; the shards and seat3d-fps need it and only download that artifact (no cache, which the
+        10 GB quota evicted within two hours on run 47927895223); the nightly's cache-warm writes main's entry."""
+        root = ci_layer.ROOT
+        ci = (root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        roles = {}
+        for job in ("seat3d-lfs", "seat3d", "seat3d-fps"):
+            start = ci.index(f"\n  {job}:\n")
+            body = ci[start : ci.index("\n\n", start + 1)]
+            self.assertEqual(body.count("uses: ./.github/actions/cast-lfs"), 1, job)
+            roles[job] = re.search(r"uses: \./\.github/actions/cast-lfs\n        with:\n          role: (\w+)$", body,
+                                   re.MULTILINE)
+            self.assertIsNotNone(roles[job], job)
+            if job != "seat3d-lfs":
+                self.assertIn("seat3d-lfs", re.search(r"^    needs: \[(.*)\]$", body, re.MULTILINE).group(1), job)
+        self.assertEqual({j: m.group(1) for j, m in roles.items()},
+                         {"seat3d-lfs": "source", "seat3d": "consumer", "seat3d-fps": "consumer"})
+        nightly = (root / ".github" / "workflows" / "nightly.yml").read_text(encoding="utf-8")
+        self.assertIn("uses: ./.github/actions/cast-lfs\n        with:\n          role: warm\n", nightly)
+        action = (root / ".github" / "actions" / "cast-lfs" / "action.yml").read_text(encoding="utf-8")
+        steps = action.split("\n    - ")[1:]
+        def step(word: str) -> str:
+            found = [s for s in steps if word in s]
+            self.assertEqual(len(found), 1, word)
+            return found[0]
+        self.assertIn("if: inputs.role != 'consumer'", step("actions/cache/restore@"))
+        self.assertIn("if: inputs.role != 'consumer'", step("actions/cache/save@"))
+        upload, download = step("actions/upload-artifact@"), step("actions/download-artifact@")
+        self.assertIn("if: inputs.role == 'source'", upload)
+        self.assertIn("if: inputs.role == 'consumer'", download)
+        for part in (upload, download):
+            self.assertIn("name: cast-lfs-objects\n", part)
+            self.assertIn("path: .git/lfs/objects\n", part)
+        self.assertIn("include-hidden-files: true", upload)
+
     def test_fast_installs_godot_only_when_the_change_can_reach_the_parse(self):
         """DP-2 (operator, 2026-12-05): `fast`'s Godot action, the GDScript parse and the slice-probe regression run
         only when `changes` says `gdscript`; no other step of `fast` is gated on it. Read as text."""
