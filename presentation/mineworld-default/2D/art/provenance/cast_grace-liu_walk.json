@@ -60,9 +60,9 @@
     "hold_slide_mm": 107.2,
     "source": "the 3D client's own Stand and Walk poses of this export, dumped by cast.py ground --dump-pose",
     "source_file": "grace-liu.gltf",
-    "source_sha256": "2473e58e0af64573b3862ec841ac13337287e996c4f5783f6d1bb74f9f81c4d5",
-    "source_bin_sha256": "23737613a7f75f814e43e65ad9fb7736397d1a544f9034b5c9f712200b115bd1",
-    "pose_sha256": "ed3cb3b6a1ca3993c712903f1e812aaea9f8ba28c94d777db4794d744c43a22c",
+    "source_sha256": "a925a8e68acda1e22cc8e3fa768508744401fc9eca74c9afadf37a5770eb5532",
+    "source_bin_sha256": "f3fca2d8e8107fbf029c06ea948b7786445286490095091a0cc105503d1218fb",
+    "pose_sha256": "3965b5b083cd3888f30e2baacca1bda25954adc2d9b2e9fef99a0a1974786df8",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",

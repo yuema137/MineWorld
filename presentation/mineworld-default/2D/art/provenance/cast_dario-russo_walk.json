@@ -38,7 +38,7 @@
     "cycle_m": 1.4493,
     "cell": [
       77,
-      125
+      126
     ],
     "anchor": [
       43,
@@ -60,9 +60,9 @@
     "hold_slide_mm": 120.8,
     "source": "the 3D client's own Stand and Walk poses of this export, dumped by cast.py ground --dump-pose",
     "source_file": "dario-russo.gltf",
-    "source_sha256": "970fc23f8929221c4c69141c0cc38252563fa0e5019e40e6c87ca6800426c3fb",
-    "source_bin_sha256": "1a4f7a5bfcdebf529573d004dd9e7909c85d42fe80d74f2f163c2bb33b12cda0",
-    "pose_sha256": "dab910b7fbf963d5f22de0f516476d53262feae31979d12980ea517e8ba2ebcd",
+    "source_sha256": "0b35a010868f9e37ed2cbaf4411612aec55a7afdfb33149227b72511b69ebadb",
+    "source_bin_sha256": "077f032fdd302e5af5e8a8c9174723f63494c50d50cce7fc89b19d4f040badbc",
+    "pose_sha256": "7d5d440574259b06bdf99034980201a79f8eb0728d5205af38811ee4837db3dc",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",
