@@ -1,0 +1,2 @@
+arm	seeds with both signs	mean D_adapt	SD	2.5% seed	97.5% seed	CI95 of mean	mean n_pos	mean n_neg	mean rho_all
+t6-h61-rule	16/30	-0.0069	0.0181	-0.0355	0.0438	[-0.0149, 0.0023]	26.5	0.9	-0.103

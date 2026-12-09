@@ -92,7 +92,7 @@ Tests follow plan §2.1.
 
 | ID | Level | Hypothesis | Test and threshold | Counts against |
 | --- | --- | --- | --- | --- |
-| H6.1 | 2 | Scripted itineraries do not follow encounters | `rule` mean D_adapt inside **[−0.039, +0.061]**: its measured 95 % seed range [−0.031, +0.049] (§6.1), widened by a factor of 1.25. `motivated` reported | `rule`'s mean outside the band |
+| H6.1 | 2 | Scripted itineraries do not follow encounters | judged on **fresh seeds 31–60** (red-team F-T6-3): `rule`'s mean D_adapt over those 30 seeds lies inside the band **[−0.039, +0.061]**, fixed now from seeds 1–30 (§6.1). `motivated` reported | `rule`'s mean outside the band |
 | **H6.2 (primary)** | 4 | luna people go back where encounters were good, and away where they were bad | d_s = D_adapt(L-luna) − max(D_adapt(S-rule), D_adapt(S-mot)) for the same seed; **Δ = 0.01** (1 percentage point of waking time, about 10 minutes a day; anchored to the scripted spread in §6.1) | not significant |
 | H6.2-m | 4 (check) | The adaptation needs memory | d_s = D_adapt(L-luna) − D_adapt(L-nomem), paired, Δ = 0.01, reported with its test (not a second primary). If L-nomem is invalid, it is not run | an effect without memory, reported as a threat to H6.2 |
 | H6.3 | — (descriptive) | Adaptation changes whom the others meet | the pair-Jaccard (days 1–7 against days 8–14), luna against scripted | — |
@@ -115,7 +115,13 @@ runs on this world, seeds 1–30 per arm, which are T6's scripted baselines. Evi
 | `motivated` | 29 / 30 | +0.0043 [−0.0016, 0.0088] | 0.0146 | [−0.010, +0.019] | 10.6 / 3.5 |
 
 - **The H6.1 band** is `rule`'s 95 % seed range widened by 1.25: [−0.039, +0.061]. `rule`'s routines repeat
-  weekly, and its mean is about 0, as expected.
+  weekly, and its mean is about 0, as expected. Because the band comes from seeds 1–30, H6.1 is judged on
+  **fresh seeds 31–60**, so that it is not true by construction (red-team F-T6-3).
+- **H6.1 result (judged 2026-12-09 on fresh seeds 31–60, faults 0; `results/t6-h61-fresh.tsv`).** `rule`'s mean
+  D_adapt is −0.0069 [−0.0149, 0.0023], inside the band fixed beforehand, so **H6.1 holds**. Its SD over seeds is 0.0181,
+  and 16 of 30 seeds have both signs (0.9 negative cells per seed on average).
+- **`rule`'s D_adapt is a noise reference, not a behavioural claim.** `rule` has only about 1.4 negative cells per seed,
+  and none in 9 of 30 seeds, so its D_adapt is dominated by single-cell noise.
 - **Δ is anchored to the spread: Δ = 0.01.** That is about half the scripted seed SD (0.015–0.019), and about 10
   minutes of waking time a day. The earlier 0.02 had no anchor. Δ is lowered here, never raised, and is fixed now,
   before any LM run.
