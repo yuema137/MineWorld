@@ -293,6 +293,12 @@
           "minimum": 1,
           "title": "Seat Retry S",
           "type": "integer"
+        },
+        "shuffle_people": {
+          "default": false,
+          "description": "Whether the prompt shows `People here` and `I can talk to` in an order drawn per consult from the seat, the trigger and the world instant (G-13), so that a person's place in a list carries no information; `false` keeps the world's order. The draw is seeded, so a recording replays.",
+          "title": "Shuffle People",
+          "type": "boolean"
         }
       },
       "title": "ControllerConfig",
@@ -434,6 +440,19 @@
           "default": null,
           "description": "Overrides `[controller]` seat_retry_s for this seat.",
           "title": "Seat Retry S"
+        },
+        "shuffle_people": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Overrides `[controller]` shuffle_people for this seat.",
+          "title": "Shuffle People"
         }
       },
       "title": "ControllerOverrides",
@@ -755,6 +774,14 @@
       "description": "The NAME of the environment variable that holds the server's invite. The invite is read from the environment only; this file never holds it.",
       "title": "Invite Env",
       "type": "string"
+    },
+    "lockstep_attempts": {
+      "default": 3,
+      "description": "Under `--lockstep` (`mineworld run --cognition`) only: how many times one model call is sent, the same request each time, before the process reports the model unavailable and the run stops (resumable), from 1 to 10. A hosted seat ignores it.",
+      "maximum": 10,
+      "minimum": 1,
+      "title": "Lockstep Attempts",
+      "type": "integer"
     },
     "memory": {
       "$ref": "#/$defs/MemoryConfig",

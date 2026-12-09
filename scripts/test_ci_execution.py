@@ -114,6 +114,22 @@ class ExecutionTests(unittest.TestCase):
 
         self.assertEqual(units(both), units(shards[0]) | units(shards[2]))
 
+    def test_every_full_run_python_shard_fits_its_windows_budget(self):
+        """2026-12-08: with three shards Windows 2/3 outran 75 minutes (the memory scale probe, weighed at an
+        estimated 300 s, took 1083 s there). Over the repository's real units, each of the FULL_SHARDS shards carries at
+        most NATIVE_SHARD_SECONDS Windows seconds, and three would not have fitted."""
+        files, others, weights = ci_python_shard.units(ci_layer.PYTHON_AREA_COMMANDS, ci_layer.ROOT)
+        self.assertGreater(len(files), 50)
+        probe = [w for c, w in zip(others, weights[len(files):]) if ci_layer.MEMORY_SCALE_PROBE in c]
+        self.assertEqual(probe, [ci_python_shard.COMMAND_SECONDS["test_memory_scale_probe"]])
+
+        def loads(count: int) -> list[float]:
+            shard_of = ci_python_shard.place(weights, count)
+            return [sum(w for u, w in enumerate(weights) if shard_of[u] == k) for k in range(count)]
+
+        self.assertLessEqual(max(loads(ci_python_shard.FULL_SHARDS)), ci_python_shard.NATIVE_SHARD_SECONDS)
+        self.assertGreater(max(loads(3)), ci_python_shard.NATIVE_SHARD_SECONDS, "three shards are not enough")
+
     def test_the_workflow_runs_every_python_shard_on_every_os(self):
         """#622 review: the python job's matrix is exactly {ubuntu, windows, macos} x {1/N .. N/N}, and every leg
         passes its shard to the layer, so a shard dropped from the matrix cannot leave a Python area unrun on a
@@ -133,6 +149,8 @@ class ExecutionTests(unittest.TestCase):
         count = len(listed)
         self.assertGreater(count, 0)
         self.assertEqual(listed, [f"{k}/{count}" for k in range(1, count + 1)])
+        # The placement plans for the matrix's count (2026-12-08: four, so a Windows shard fits its 75 minutes).
+        self.assertEqual(count, ci_python_shard.FULL_SHARDS)
         self.assertIn("shard: ${{ matrix.shard }}", job)
         # Off Linux the shard goes through the shared native action (#713), which passes it to the layer.
         self.assertIn("uses: ./.github/actions/python-native\n        with:\n          shard: ${{ matrix.shard }}", job)
@@ -370,6 +388,25 @@ class ExecutionTests(unittest.TestCase):
         self.assertEqual(lm, ci_python_shard.lm_files(ci_layer.ROOT))
         self.assertFalse([c for c in flat if c not in setup and "clients/agent" in " ".join(c)],
                          "an unselected area's tests never run (the static checks cover every area, as on Linux)")
+
+    def test_the_client_scans_are_every_acceptance_test_that_reads_the_clients(self):
+        """#608's red-team note: `ci_impact.CLIENT_SCANS` is exactly the acceptance test targets whose sources name
+        `clients/` (a module under tests/support/ counts for the targets that declare it), so a new scan of the
+        clients is selected by client changes the day it lands. Read with git grep, as the reader search does."""
+        import ci_impact
+        found = subprocess.run(["git", "grep", "-l", "-F", "clients/", "--", "tests/acceptance/tests/*.rs"],
+                               cwd=ci_layer.ROOT, capture_output=True, text=True, check=True).stdout.split()
+        targets = set()
+        for path in found:
+            name = Path(path).stem
+            if "/support/" in path or name in ("mod", "support"):
+                declared = subprocess.run(["git", "grep", "-l", "-F", f"mod {name};", "--",
+                                           "tests/acceptance/tests/*.rs"], cwd=ci_layer.ROOT, capture_output=True,
+                                          text=True, check=False).stdout.split()
+                targets |= {Path(p).stem for p in declared}
+            else:
+                targets.add(name)
+        self.assertEqual(targets, set(ci_impact.CLIENT_SCANS))
 
     def test_fast_installs_godot_only_when_the_change_can_reach_the_parse(self):
         """DP-2 (operator, 2026-12-05): `fast`'s Godot action, the GDScript parse and the slice-probe regression run

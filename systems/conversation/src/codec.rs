@@ -60,3 +60,8 @@ pub(crate) fn event_payload<E: Event>(record: &EventRecord) -> Result<E, Contrac
         actual: record.event_type().clone(),
     })
 }
+
+/// Reads this pack's own state for a process back; [`None`] for bytes it did not write.
+pub(crate) fn state<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Option<T> {
+    serde_json::from_slice(bytes).ok()
+}
