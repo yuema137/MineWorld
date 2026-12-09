@@ -84,9 +84,23 @@ profile close-up; `P-1_side` frames the whole body. No gate reads the new frame.
 2026-12-01 scratch re-fit of the abandoned branch `fix/cast-neck-refit-19b` (same `fit.yaml`, same stage scripts):
 the pipeline reproduces. Parity against the committed body (mwcast's GLB readers): equal triangle, vertex and joint
 counts; the only joint that moved is `mixamorig:Head`; vertices identical within 0.0001 mm except Carol Mensah
-(5 vertices beyond 0.01 mm, at most 0.88 mm) and Grace Liu (29 vertices, at most 1.17 mm), from stage 6's decimation
-in the pipeline version they were first fitted with; base colour byte-identical on all 19. The weights move with the
-Head joint (max delta 0.08–0.22), as the bind derives them.
+(5 vertices beyond 0.01 mm, at most 0.88 mm) and Grace Liu (29 vertices, at most 1.17 mm); base colour
+byte-identical on all 19. The weights move with the Head joint (max delta 0.08–0.22), as the bind derives them.
+
+**N1 (red-team review, 2026-12-08): the cause of Carol's and Grace's vertex differences, shown.** The first version of
+this ledger blamed stage 6's decimation. That was wrong: `blender/gameready.py` has not changed since the bodies were
+committed (`811d44bc8`, "all 21 cast bodies re-bound with the bind-time palm frame"). Shown by re-running:
+1. The pipeline at `811d44bc8` (detached worktree, same Blender 5.2.2 LTS, same download and `fit.yaml`) reproduces
+   the committed `carol-mensah.bin` (`11a958244…`) and `grace-liu.bin` (`23737613a…`) byte for byte.
+2. The same `811d44bc8` pipeline with only `blender/fit_bind.py` replaced by today's reproduces today's Carol byte for
+   byte (`f4f7fb51a…`). Between the two, `fit_bind.py` changed in #662 (`1985149e2` "the fit moves the neck with the
+   head", `6a7616c0c` "the fit keeps CharMorph's neck direction") and in S32-p (`5a786462f`, `486b08b9f`: an opt-in
+   `spine_depth: body-centre`, which neither body's `fit.yaml` sets). So the difference is #662's neck fit.
+3. Carol's 5 moved vertices sit at 1.24–1.30 m, at the shoulders, weighted mostly to `LeftArm` / `RightArm`
+   (0.49–0.58): the export evaluates the bound mesh, and the re-derived weights move these few vertices by ≤ 0.88 mm.
+   No gate reading moves for either body (I-3 below).
+(`gameready.json`'s `decimate_ratio` reads 0.0 in one run and 2.6e20 in another: the stage reads the modifier's
+ratio after the modifier is gone. That is a cosmetic defect of the record, not of the mesh; logged, not fixed here.)
 
 **Gate readings (C4).** `cast.py ground --only <19> --dump-pose` (Godot 4.7.2, headless; the root uv environment with
 libigl), then `--from-judged … --write`. Before = the block recorded on `main`; after = this run. Change = standing
@@ -124,19 +138,54 @@ between `main` and the new run: 18 bodies identical. Alice Moreau: `ground.arms.
 27 -> 0; the depth unchanged). The full blocks are recorded as measured. `ground_findings.json` unchanged; CC-9,
 CC-10, CC-11 pass.
 
-**I-3, the S34-f sit gates.** `cast.py sit-gates --zones` over every body (scratch, not recorded): every gated row
-of the 19 (ROM, ground, G-13, shoulder girdle, cuts) is unchanged. Only zone readings move, on 5 bodies:
-`trunk_back_mm` (the farthest hips-to-neck vertex behind the pelvis point, so it includes the re-weighted neck) by at
-most 3.6 mm (Celia, Dario, Erin, Grace, Hugo), arm zones by at most 0.3 mm, and in the aggregate
-`clients/3d-spike/assets/characters/sit_zones.json` the 0.75 m trunk band 0.1338 -> 0.1372 m and the −0.20 band
-0.2281 -> 0.2296 m. The same run also moved Wes Calloway's recorded girdle rows by up to 0.3° though his body is
-untouched here, so the probe is not exactly reproducible on that row. **Bounded discovery D-1, not recorded here:**
-`sit_zones.json` is pinned by SHA in `tools/cli/tests/fixtures/seat-surfaces.json` and drives furniture clearance
-(`pieces.gd`, `streetscape.gd`), which is the sitting lane's; re-recording it with the zones and the fixture is a
-follow-up for that lane. The diff is kept at
-`/Users/yuema137/mineworld-worktrees/cast-scratch-refit19c/sit-zones-refit.diff`.
+**Deviation DV-1 from I-3 (N2, accepted by the red-team review 2026-12-08).** I-3 says a re-fit that moves another
+recorded reading stops the dependent action and goes back to the coordinator. Alice's arm depths (0.1 mm shallower)
+and the low-point frame index (an argmin tie between frames of equal depth; 27 -> 0 is the loop wrapping) moved, and
+the lane recorded them and continued instead of stopping. The change is benign (clearance improved, no depth moved);
+the review accepted it after the fact. Recorded here as the deviation it is.
+
+**I-3, the S34-f sit gates.** `cast.py sit-gates --zones` over every body: every gated row of the 19 (ROM, ground,
+G-13, shoulder girdle, cuts) is unchanged. Zone readings move on 5 bodies: `trunk_back_mm` (the farthest hips-to-neck
+vertex behind the pelvis point, so it includes the re-weighted neck) by at most 3.6 mm (Celia, Dario, Erin, Grace,
+Hugo), arm zones by at most 0.3 mm. In `clients/3d-spike/assets/characters/sit_zones.json` three reaches change, all
+on the 0.45 m seat: `arm_lateral_by_forward_m` band −0.20 0.2281 -> 0.2296 m, `trunk_back_by_height_m` band 0.75
+0.1338 -> 0.1372 m, and Grace's `arm_right_m` 0.3064 -> 0.3066 m.
+
+**Re-recorded (review condition, option (a), coordinator 2026-12-08).** First kept out of the PR as bounded discovery
+D-1 (furniture clearance is the sitting lane's). The review found that leaves `main` data-inconsistent: `pieces.gd` and
+`streetscape.gd` place benches from these zones, so a trunk reaching 3.4 mm further back than the zones say could
+meet a backrest placed from the old ones. So, in this PR:
+- `cast.py sit-gates --zones --write` over every body recorded the five bodies' zones and `sit_zones.json`.
+- The `sit_zones.json` pin in `tools/cli/tests/fixtures/seat-surfaces.json` is re-recorded, with a `repins` entry in
+  #783's format (#783 is not merged yet; the two `repins` blocks are merged when it lands). Of the three changed
+  reaches, the trunk band 0.75 m lies above every back slat (0.055–0.385 m over the seat), so it moves no back; the
+  arm band and Grace's arm move a standard's clearance by at most 1.5 mm; none is a seat height, seat depth or
+  drawing anchor.
+- `client_sit_checks` (`sit_pose_check`, the pin's step 4) and the `--sit-points` item 4 run on the refit bodies:
+  results below.
+
+**Reproducibility of the zone probe.** Two full `sit-gates --zones` runs (2026-12-08, one hour apart) write
+byte-identical records for every body, so the probe reproduces itself. Wes Calloway's recorded girdle rows
+(`clavicle_zero_deg` −9.72 / −7.88 recorded, −9.39 / −7.69 now) differ by up to 0.3° from both runs though his body is
+untouched here: the record on `main` is stale. It was written by #608 (squash-merged 2026-12-07); which change on
+`main` it predates is not established (candidates: #662's re-fitted Wes, 2026-12-01; #738's `Stand` loop read
+through `Human`, 2026-12-06). It is re-recorded here and passes CC-14. The coordinator's note asked for "not fully reproducible"; what the runs show is narrower:
+the probe repeats exactly, and one record on `main` was stale.
 
 **Validation.**
+- `cargo test -p mineworld-cli --test client_sit_checks -- --ignored` (through `with-slot.sh`, 2026-12-08): 6 pass,
+  1 FAIL, `sit_pose_check`, on exactly `main`'s pre-existing stale pins that #783 re-pins (`furnishings.gd` and the
+  five Lakeside place files); the `sit_zones.json` pin re-recorded here passes ("measurement source unchanged" is not
+  reported for it). INCONCLUSIVE for the whole test until #783 lands; PASS for this PR's pin.
+- `--sit-points` with item 4 (`uv run --locked python scripts/ci_godot.py slice --limit 10800 --world=lakeside
+  --sit-points --slice-seat-clips=groups --slice-seat-bodies=<the 19>`, through `with-slot.sh`, on this PR's head
+  with the re-recorded zones): **PASS**, "all seat checks pass" (1570 s). Items 1–3, 5: 551 rows, 0 failures, 87
+  seated-feet rows cut by reach. Item 4: 114 body runs, 0 FAIL rows, every play's deepest 0.0 mm, 23 points cut
+  (never counted as passes). A partial run by its own label (`FILTERED`, 19 bodies), not the full gate.
+  Baseline, the same command on `main` (`be60c2bec`, `main`'s bodies and zones): also PASS (1680 s), the same 551
+  rows, 87 feet cut, 114 body runs, 23 points cut, 0 FAIL rows. Every (point, body) play is in both runs, and none of
+  the 114 plays' deepest reading changed (0.0 mm in both). The refit and the re-recorded zones change no seat
+  check on Lakeside.
 - `scripts/check_cast.py`: PASS (exit 0); with `MINEWORLD_CC13_REAL_BYTES` naming all 19 (every tilt re-read from
   the real inverse bind matrices): PASS. `--self-test`: 62 cases, all as expected.
 - Mutant (a): Finn Halvorsen's pre-refit `.gltf`/`.bin` restored, no finding -> FAIL, `CC-13 Neck -> Head tilt 29.3
