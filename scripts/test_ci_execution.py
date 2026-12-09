@@ -114,6 +114,22 @@ class ExecutionTests(unittest.TestCase):
 
         self.assertEqual(units(both), units(shards[0]) | units(shards[2]))
 
+    def test_every_full_run_python_shard_fits_its_windows_budget(self):
+        """2026-12-08: with three shards Windows 2/3 outran 75 minutes (the memory scale probe, weighed at an
+        estimated 300 s, took 1083 s there). Over the repository's real units, each of the FULL_SHARDS shards carries at
+        most NATIVE_SHARD_SECONDS Windows seconds, and three would not have fitted."""
+        files, others, weights = ci_python_shard.units(ci_layer.PYTHON_AREA_COMMANDS, ci_layer.ROOT)
+        self.assertGreater(len(files), 50)
+        probe = [w for c, w in zip(others, weights[len(files):]) if ci_layer.MEMORY_SCALE_PROBE in c]
+        self.assertEqual(probe, [ci_python_shard.COMMAND_SECONDS["test_memory_scale_probe"]])
+
+        def loads(count: int) -> list[float]:
+            shard_of = ci_python_shard.place(weights, count)
+            return [sum(w for u, w in enumerate(weights) if shard_of[u] == k) for k in range(count)]
+
+        self.assertLessEqual(max(loads(ci_python_shard.FULL_SHARDS)), ci_python_shard.NATIVE_SHARD_SECONDS)
+        self.assertGreater(max(loads(3)), ci_python_shard.NATIVE_SHARD_SECONDS, "three shards are not enough")
+
     def test_the_workflow_runs_every_python_shard_on_every_os(self):
         """#622 review: the python job's matrix is exactly {ubuntu, windows, macos} x {1/N .. N/N}, and every leg
         passes its shard to the layer, so a shard dropped from the matrix cannot leave a Python area unrun on a
@@ -133,6 +149,8 @@ class ExecutionTests(unittest.TestCase):
         count = len(listed)
         self.assertGreater(count, 0)
         self.assertEqual(listed, [f"{k}/{count}" for k in range(1, count + 1)])
+        # The placement plans for the matrix's count (2026-12-08: four, so a Windows shard fits its 75 minutes).
+        self.assertEqual(count, ci_python_shard.FULL_SHARDS)
         self.assertIn("shard: ${{ matrix.shard }}", job)
         # Off Linux the shard goes through the shared native action (#713), which passes it to the layer.
         self.assertIn("uses: ./.github/actions/python-native\n        with:\n          shard: ${{ matrix.shard }}", job)
@@ -205,6 +223,45 @@ class ExecutionTests(unittest.TestCase):
         self.assertEqual(gate.count('if [ "$WANT_FARFIELD" = true ]'), 1, "judged in one place")
         impact = text[text.index("\n  impact-godot:\n") :]
         self.assertIn("layer: clients-impact", impact[: impact.index("\n\n")])
+
+    def test_the_memory_probe_runs_in_its_own_impact_job_and_test_judges_it(self):
+        """#788's run 48228567320: lm-controller's whole area and the memory scale probe in one `impact-python` job
+        outran 75 minutes with every test passed. The probe is its own job, selected by the same rule (a probe path puts
+        PROBE_AREA in the selection), never among `impact_python`'s areas; `test` judges it when wanted."""
+        import ci_changes
+        import ci_impact
+
+        def outputs(path: str) -> dict:
+            mode, _, found = ci_changes.resolve("impact", [path], ci_impact.synthetic, lambda prefix: [],
+                                                lambda: ["    return 1"], lambda: lambda p: [""])
+            self.assertEqual(mode, "impact", path)
+            return found
+
+        memory = outputs("cognition/lm-controller/src/mineworld_cognition/memory/store.py")
+        self.assertEqual(memory["python_probe"], "true")
+        self.assertNotIn(ci_layer.PROBE_AREA, memory["python"].split(","))
+        self.assertIn("cognition/lm-controller", memory["python"].split(","))
+        other = outputs("cognition/lm-controller/src/mineworld_cognition/controller/consult.py")
+        self.assertEqual(other["python_probe"], "false")
+        text = (ci_layer.ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn("impact_python_probe: ${{ steps.classify.outputs.impact_python_probe }}", text)
+        job = self._gate(text, "impact-python-probe")
+        self.assertIn("needs.changes.outputs.impact_python_probe == 'true'", job)
+        self.assertIn(f"          areas: {ci_layer.PROBE_AREA}\n", job + "\n")
+        self.assertIn("          layer: python\n", job)
+        gate = self._gate(text, "test")
+        needs = re.search(r"^    needs: \[(.*)\]$", gate, re.MULTILINE)
+        self.assertIn("impact-python-probe", [n.strip() for n in needs.group(1).split(",")])
+        impact = {"CHANGES": "success", "CODE": "true", "MODE": "impact", "WANT_CORE": "false", "WANT_PYTHON": "",
+                  "WANT_GODOT": "false", "WANT_FARFIELD": "false", "WANT_PROBE": "true", "PROBE": "success"}
+        self._run_gate(gate, [
+            ("probe wanted and green", impact, 0),
+            ("probe wanted and cancelled at its cap", {**impact, "PROBE": "cancelled"}, 1),
+            ("probe wanted and skipped", {**impact, "PROBE": "skipped"}, 1),
+            ("probe not wanted: not judged", {**impact, "WANT_PROBE": "false", "PROBE": "skipped"}, 0),
+            ("areas green, probe red", {**impact, "WANT_PYTHON": "cognition/lm-controller", "PYTHON": "success",
+                                        "PROBE": "failure"}, 1),
+        ])
 
     def _gate(self, text: str, name: str) -> str:
         start = text.index(f"\n  {name}:\n")
