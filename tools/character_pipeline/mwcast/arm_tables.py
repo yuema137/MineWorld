@@ -28,8 +28,8 @@ FORMAT = 1
 # turn alone, but the client's skinning also carries the body's own vertices that are partly weighted to the
 # arm (the flank, a fused hand-to-thigh skin), so each later round solves the remaining clearance on the pose
 # drawn with the previous round's table, until a round adds nothing beyond the search's resolution. The
-# increments shrink by about 4x a round (measured on all 22 bodies, 2026-12-09: round 2 up to 3.3 deg, round 3 up
-# to 0.9 deg).
+# increments shrink by about 4x a round (measured on all 22 bodies, 2026-12-09: round 2 up to 3.3 deg, round 3
+# up to 0.9 deg).
 ROUNDS = 6
 ABOUT = (
     "Derived data, never edited by hand: per Stand clip frame, each arm's shoulder abduction (degrees) "
