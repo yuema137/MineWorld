@@ -18,6 +18,9 @@
 //!                                                  fit in the shortest window
 //! decisions_prints_each_act_s_instant     §4.1     mineworld decisions prints day D HH:MM and warns of an act
 //!                                                  before the world begins
+//! the_schedule_report_names_each_outcome  tests    --schedule-report from a real save: fired (with the
+//!                                         3, 4     notice-published it caused), refused unknown-topic, not
+//!                                                  offered in its window (bob publishes nothing), not yet due
 //! ```
 //!
 //! Test 5 (an empty schedule changes nothing) is the template test, `decision_models.rs`, unchanged.
@@ -338,5 +341,102 @@ fn decisions_prints_each_act_s_instant() {
         acts[1].contains("scheduled day 0 09:00") && !acts[1].contains("before the world begins"),
         "{}",
         acts[1]
+    );
+}
+
+/// C3: the report read from a real save names each outcome (§4.2 "The skip is named"; tests 3 and 4). hana posts
+/// on `rail` at 09:00 and on the undeclared `nowhere` at 12:00; bob, who publishes nothing and so is never
+/// offered `publish-notice`, is scheduled at 09:00; hana's day-3 act is past a one-day run's head.
+#[test]
+fn the_schedule_report_names_each_outcome() {
+    let decisions = format!(
+        "scheduled:\n  - seat: hana\n    acts:\n\
+         \x20     - {{ day: 0, at: \"09:00\", act: publish-notice, topic: rail, text: \"{TEXT}\", valid_for_minutes: 240 }}\n\
+         \x20     - {{ day: 0, at: \"12:00\", act: publish-notice, topic: nowhere, text: \"{TEXT}\", valid_for_minutes: 240 }}\n\
+         \x20     - {{ day: 3, at: \"09:00\", act: publish-notice, topic: rail, text: later, valid_for_minutes: 240 }}\n\
+         \x20 - seat: bob\n    acts:\n\
+         \x20     - {{ day: 0, at: \"09:00\", act: publish-notice, topic: rail, text: \"{TEXT}\", valid_for_minutes: 240 }}\n"
+    );
+    let town = Town::new("scheduled-report", &decisions);
+    let save = town.save("save");
+    town.run(1, &save);
+    let world = town.world();
+    let file = town.decisions();
+    let output = mineworld(&[
+        "decisions",
+        &world,
+        "--decisions",
+        &file,
+        "--schedule-report",
+        &save,
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let printed = stdout(&output);
+    let line = |fragment: &str| -> String {
+        printed
+            .lines()
+            .find(|line| line.contains(fragment))
+            .unwrap_or_else(|| panic!("no line with {fragment:?} in:\n{printed}"))
+            .to_owned()
+    };
+    let fired = line("hana       day 0 09:00 +60 min publish-notice on rail (");
+    assert!(
+        fired.contains(&format!(
+            "fired at {} (notice-published ",
+            HANA_FIRST + 8 * 900
+        )),
+        "{fired}"
+    );
+    let noon = HANA_FIRST + 20 * 900;
+    assert!(
+        line("publish-notice on nowhere").ends_with(&format!("refused unknown-topic at {noon}")),
+        "{printed}"
+    );
+    let bob = printed
+        .lines()
+        .find(|line| line.trim_start().starts_with("bob"))
+        .expect("bob's act");
+    assert!(bob.ends_with("not offered in its window"), "{bob}");
+    assert!(
+        line("day 3 09:00").ends_with("not yet due at the save's head"),
+        "{printed}"
+    );
+
+    let output = mineworld(&[
+        "decisions",
+        &world,
+        "--decisions",
+        &file,
+        "--schedule-report",
+        &save,
+        "--json",
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let document: serde_json::Value =
+        serde_json::from_str(&stdout(&output)).expect("one JSON document");
+    let outcomes: Vec<(&str, &str)> = document["acts"]
+        .as_array()
+        .expect("acts")
+        .iter()
+        .map(|act| {
+            (
+                act["seat"].as_str().expect("a seat"),
+                act["outcome"].as_str().expect("an outcome"),
+            )
+        })
+        .collect();
+    assert_eq!(
+        outcomes,
+        [
+            ("bob", "not-offered"),
+            ("hana", "fired"),
+            ("hana", "refused"),
+            ("hana", "not-yet-due"),
+        ],
+        "roster order, then list order"
+    );
+    assert_eq!(
+        document["acts"][2]["attempts"][0]["answer"],
+        "unknown-topic"
     );
 }

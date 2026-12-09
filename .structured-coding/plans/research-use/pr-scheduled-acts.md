@@ -391,8 +391,8 @@ kickoff of 2026-12-09; merge is the coordinator's only. Spend $0.
 | Commit | Implementation | Validation | Review |
 | --- | --- | --- | --- |
 | C1 schema, catalog, adapter | [x] see 9.2 | [x] see 9.3 | [x] see 9.4 |
-| C2 band, host wrapping, `--pace` check, acts already submitted | [ ] | [ ] | [ ] |
-| C3 schedule report | [ ] | [ ] | [ ] |
+| C2 band, host wrapping, `--pace` check, acts already submitted | [x] 9.5 (`d6d01938e`) | [x] 9.6 | [x] 9.7 |
+| C3 schedule report | [x] 9.8 | [x] 9.8 | [x] 9.8 |
 | C4 LM seat (hosted pending + N3, lockstep) | [ ] | [ ] | [ ] |
 | C5 docs | [ ] | [ ] | [ ] |
 
@@ -566,3 +566,29 @@ test, whose second post is prevented twice over.
   Test helper `copy_dir`/`replaced_once` duplicates `tests/notices.rs`'s private ones (two small test helpers;
   recorded as minor test debt, not refactored to keep `notices.rs` untouched).
 - Follow-up: a sleeper is still offered `publish-notice` (notices' offer ignores sleep) — realism gap outside scope.
+
+### 9.8 C3 schedule report
+
+- **Implementation.** `tools/cli/src/schedule_report.rs` (new); `mineworld decisions <world> [--decisions FILE]
+  --schedule-report SAVE [--json]` (flag in `main.rs`; `perceived::check_save` made `pub(crate)` to refuse a
+  save of another pack the same way). The decision list is read exactly as `run` reads it; seat keys map to
+  entities through the pack's load (`perceived`'s method); one streamed pass over the journal offers every
+  dispatched request of a scheduled seat to its band's `realised` with an empty submitted set (so a second
+  request realising one act — the hosted N3 residual — is listed, not hidden), recording the instant, the answer
+  (`accepted`, a `System` code such as `unknown-topic`, a kernel rejection's name such as `PermissionDenied`,
+  `unavailable`, `faulted`) and the facts the revision caused. Outcome: `fired` (any accepted attempt), `refused`,
+  `not-offered` (no attempt, window ended before the head), `window-open`, `not-yet-due`. Text lines name the
+  seat, `day D HH:MM +W min`, the act, its source position and the outcome; `--json` prints `{ world, head, acts:
+  [{ seat, …ScheduledActJson, outcome, attempts: [{ at, answer, caused }] }] }`, the form the T2 harness reads.
+  `docs/reference/cli.md` regenerated.
+- **Validation.** `tools/cli/tests/scheduled.rs` `the_schedule_report_names_each_outcome` (real save, one-day run):
+  bob (never offered: publishes nothing) `not offered in its window`; hana's 09:00 rail act `fired at 32407
+  (notice-published N)`; hana's 12:00 act on the undeclared `nowhere` `refused unknown-topic at 43207`; hana's
+  day-3 act `not yet due at the save's head`; the `--json` outcomes in roster then list order and the refusal's
+  answer `unknown-topic`. `--test scheduled` 6 PASS; `--test reference` 9 PASS (cli.md current); clippy
+  (`--bin mineworld --test scheduled`) PASS.
+- **Review.** Derived, never logged: the report and a resumed host read the same journal through the same
+  `realised`, so they cannot disagree about which request was which act. `head` is the newest journal entry's
+  instant (an `advance` is journaled only when something was due, so a save's head may be earlier than the run's
+  end; an act whose window ended after that head is honestly `window open`). A save of another pack is refused by
+  name; a seat key that is not a person of the pack is refused.

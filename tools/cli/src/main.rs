@@ -10,6 +10,7 @@
 //!               [--seat-model SEAT=MODEL]...
 //!                                       run it headless, every seat its decision model (ARC-27, 84)
 //! mineworld decisions <world> [--json]  each seat's decision model and memory choice (ARC-84)
+//!               [--schedule-report SAVE] what became of each scheduled act in a save
 //! mineworld inspect <save> [--last N]   what a save holds; every fact's cause checked (AC-9)
 //! mineworld biography|perceived <world> --save DIR --person KEY [--json]
 //!                                       a Person's biography (ARC-29), or what they perceived (ARC-43)
@@ -77,6 +78,7 @@ mod perceive;
 mod perceived;
 mod reference;
 mod run;
+mod schedule_report;
 mod scheduled;
 mod serve;
 
@@ -285,6 +287,9 @@ enum Subcommand {
         /// One JSON document, the form the cognition process reads.
         #[arg(long)]
         json: bool,
+        /// What became of each scheduled act in a save: fired, refused, or not offered in its window.
+        #[arg(long = "schedule-report", value_name = "SAVE")]
+        schedule_report: Option<PathBuf>,
         #[command(flatten)]
         packs: PackDirs,
     },
@@ -708,14 +713,19 @@ async fn main() -> ExitCode {
             world,
             decisions,
             json,
+            schedule_report,
             packs,
         } => packs.roots().and_then(|roots| {
-            decisions::decisions(&decisions::DecisionsRequest {
+            let request = decisions::DecisionsRequest {
                 world: &world,
                 args: decisions.args(),
                 json,
                 roots: &roots,
-            })
+            };
+            match schedule_report {
+                Some(save) => schedule_report::report(&request, &save),
+                None => decisions::decisions(&request),
+            }
         }),
         Subcommand::Biography {
             world,
