@@ -1,0 +1,146 @@
+# Pre-registration — T6: people adapting their days to what happened to them
+
+**Status.** `DRAFT`, red-team PASS after F1 (the exposure-safe primary D_adapt) and F2 (symmetric feasibility), 2026-12-09.
+A pre-registration under the approved plan [`research-plan-social-sim.md`](research-plan-social-sim.md)
+(APPROVED 2026-12-07). The operator approved T6 on 2026-12-09 (plan §9 Q-RP-9: budget US$100, hard stop US$95.0,
+confirmatory n from the pilots, at most 7 per arm). It is to be red-teamed and frozen before the T6 pilots. No luna
+call is made before #768 merges and the coordinator gives the go.
+**Theme.** T6 of the plan (§4): a stretch target, level 4.
+**Base.** `origin/main @ 0d446145b` (MA-3b #751 for lockstep LM runs). Worlds come from
+`_evidence/exp-social-2/scripts/make_variants.py`.
+**Author.** Delegated Claude subagent, lane `exp-social-1` (batch 2).
+
+---
+
+## 1. Question and interaction channel
+
+Do people change their days because of what happened to them? In particular, do they go back to places where they
+had good encounters, and away from places where they had bad ones?
+
+The channel is between people:
+- an encounter is two people's acts: an invitation, and its acceptance or decline;
+- one person's changed itinerary changes whom the others meet, so the schedule itself becomes endogenous.
+
+A scripted resident follows its authored routine, so its itinerary does not respond to encounters.
+
+## 2. What `main` allows, and the perturbation the plan proposed
+
+- The plan (§4 T6) proposed a perturbation on day 7: talk forbidden at the café, or the café's production halved.
+- **This is not possible on `main` without code.** The Interaction List and entity data are genesis facts, and
+  editing them at resume is refused as drift (MODULE_SPEC §4.2).
+- A mid-run rule change exists only through a Provision, and **only `employment` answers Provisions** (`while:`
+  entries, GOV-a). A talk ban or a production change by Provision would need `conversation` or `employment` to
+  declare such entries. That is a new gap, **G-20**: only employment answers Provisions; owner each pack's
+  Interaction List section.
+- T6 therefore uses **no exogenous perturbation**. It measures adaptation to the encounters each person actually
+  had in days 1–7.
+- The stated limit: encounter valence is not randomly assigned. §8 lists what that does not show.
+
+## 3. Setting
+
+| Item | Value |
+| --- | --- |
+| World | `mt-two-quarters-decay30`: two homes, a 30-day half-life on relation values (as T1) |
+| People | 12 (11 seats) |
+| Duration | 14 world days. Days 1–7 are the exposure period; days 8–14 the response period. |
+| LM | luna for **all 11 seats** (Q-RP-9 undoes the 6-seat trim); Qwen reported. MA-3b lockstep and record mode; `summarize = "none"`; `shuffle_people = true` for every seat in every LM session (#768). |
+| Scripted | `rule`, and `motivated` after #689. Their 14-day runs on this world (seeds 1–30) already exist from T1 phase 1 and are the scripted baselines; the LM seeds are paired with seeds 1…n of those runs. |
+
+## 4. Arms and seeds
+
+| Arm | Seats | Seeds | Role |
+| --- | --- | --- | --- |
+| L-luna | all luna | pilots 101–102; confirmatory 1…n (5 ≤ n ≤ 7) | primary |
+| L-nomem | all luna, with no recall of earlier encounters (G-14) | 1…n, paired | placebo, if G-14 allows |
+| S-rule, S-mot | all scripted | 1…30 (n of them paired) | baselines (T1 phase-1 runs) |
+| L-qwen | all Qwen | 1…3 | reported |
+
+**G-14 (a no-memory policy) is still to be confirmed.** The LM controller exposes `recall_episodes` 0…8 and memory
+scope stacks (`decisions.yaml` `memory:`). Whether these remove both the recalled episodes and the L3 "People I know"
+lines is checked before the pilots:
+- If they can, L-nomem runs.
+- If they cannot, L-nomem is **invalid and not run**. The claim then rests on the scripted contrast, reported as
+  "level 4 without a memory placebo".
+
+## 5. Outcomes (on facts, one script in every arm)
+
+- **Time share.** For each person p and each non-home place X (café, park, store, station, workplace, street), the
+  share of p's waking time in X during days 1–7 and during days 8–14. It comes from the `person-entered-place`
+  timeline; sleep is cut from `fell-asleep` to `woke`.
+- **Encounter valence** V(p, X), from facts in days 1–7 at place X:
+  - +1 for each `invitation-accepted` in which p is the inviter or the invitee;
+  - +1 for each `group-activity-ended` with p as a member;
+  - −1 for each `invitation-declined` in which p is either party.
+- **Session value (primary; red-team F1).** Only cells **visited in days 1–7** (share(days 1–7) > 0) are used, because
+  V grows with early exposure, and Δshare(p, X) = share(days 8–14) − share(days 1–7) regresses to the mean against
+  that same early share. The session value is **D_adapt = mean Δshare over cells with V > 0, minus mean Δshare over
+  cells with V < 0**. Visited cells with V = 0 are reported as the reference.
+- **Descriptive only:** Spearman ρ(V, Δshare) over all cells, and the partial Spearman ρ of V and share(days 8–14)
+  given share(days 1–7).
+- **Secondary.**
+  - Itinerary drift: mean absolute Δshare.
+  - Each person's place-entropy change.
+  - Talk volume.
+  - Whom people meet in days 8–14 against days 1–7 (pair Jaccard).
+
+## 6. Hypotheses
+
+Tests follow plan §2.1.
+- **LM contrasts:** the exact one-sided sign-flip test on d_s − Δ (H0: mean ≤ Δ), paired by seed. Zeros count
+  against. Each contrast is reported with a t-interval.
+- **Scripted arms:** 30 seeds with bootstrap intervals.
+
+| ID | Level | Hypothesis | Test and threshold | Counts against |
+| --- | --- | --- | --- | --- |
+| H6.1 | 2 | Scripted itineraries do not follow encounters | `rule` D_adapt in [−0.01, 0.01] (share units), bootstrap CI; `motivated` reported (its door and agenda scoring may react to relations) | `rule` outside the band |
+| **H6.2 (primary)** | 4 | luna people go back where encounters were good, and away where they were bad | d_s = D_adapt(L-luna) − max(D_adapt(S-rule), D_adapt(S-mot)) for the same seed; **Δ = 0.02** (2 percentage points of waking time, about 20 minutes a day; the red-team-approved Δ = 0.10 was in ρ units, and D_adapt is in share units) | not significant |
+| H6.2-m | 4 (check) | The adaptation needs memory | d_s = D_adapt(L-luna) − D_adapt(L-nomem), paired, Δ = 0.02, reported with its test (not a second primary). If L-nomem is invalid, it is not run | an effect without memory, reported as a threat to H6.2 |
+| H6.3 | — (descriptive) | Adaptation changes whom the others meet | the pair-Jaccard (days 1–7 against days 8–14), luna against scripted | — |
+| H6.4 | 4 (report) | Qwen, same protocol | reported; a Qwen-only shortfall is a model limitation | — |
+
+**Pilot feasibility rule (red-team F2).** Each pilot session must have at least **20 person–place cells with V ≠ 0**,
+and, among cells visited in days 1–7, at least **5 with V > 0 and at least 5 with V < 0**. A difference of means
+needs both sides. If a pilot misses, H6.2 is dropped before any confirmatory session and reported as "not feasible
+at this setting": too few encounters to adapt to.
+
+## 7. Prompt-leak audit
+
+- Forbidden phrases in persona or system text: "return", "go back", "avoid", "favourite", "habit", "routine",
+  "prefer".
+- Personas keep their authored routines. The LM prompt shows the agenda as it does today, and that is the routine
+  people may depart from.
+- `shuffle_people = true` for all seats, and each chosen offer's list position is recorded from the cassette (#768).
+
+## 8. What this does not show
+
+- **Causation from an assigned encounter.** Valence comes from the encounters that happened. A person who likes a
+  place may both go there more and have more accepted invitations there. The scripted baseline and the memory
+  placebo bound this, but they do not remove it. An exogenous perturbation needs G-20.
+- Adaptation over months: 14 days only.
+- Needs-driven adaptation (going where food is). `motivated` does this through its needs scoring, outside this
+  test.
+
+## 10. If G-20 lands: the perturbation arm becomes primary (coordinator, 2026-12-09)
+
+- G-20 is drafted as `design-g20-mid-run-interventions.md` (DRAFT; it needs the operator's freeze before anyone
+  implements it). Its Phase A lets `conversation` (a place-scoped `talk_enabled`) and `employment` (a
+  `produce_permille`) answer Provisions, enacted mid-run by GOV-a's ballot.
+- **If Phase A merges before T6's confirmatory runs,** T6 adds a **perturbation arm as the primary causal test**,
+  and the observational H6.2 above becomes **secondary**:
+  - Arms: café talk ban on at day 7 / off (or production halved / not), paired by seed. Run for luna, `rule` and
+    `motivated`.
+  - Outcome: the change in café waking-time share, days 8–14 minus days 1–7, and the pair-Jaccard of whom people
+    meet.
+  - **Primary contrast:** d_s = (luna on − luna off) − (the stronger scripted on − off), paired by seed. Same tests,
+    same 7-per-arm ceiling.
+  - The amended pre-registration (arms, Δ, feasibility) is red-teamed and frozen **before** that block runs.
+- If Phase A has not merged, T6 runs as registered above (observational), and the verdict states that no exogenous
+  perturbation was possible.
+
+## 9. Cost and stop rules
+
+- About US$1.97 per 14-day, 12-seat session (plan §7 basis).
+- At n = 7: 2 pilots + 7 + 7 L-nomem = 16 sessions = **US$31.5**. At n = 5: 12 sessions = US$23.6.
+- Plan total at n = 7 in every theme: US$69.5, under the US$95.0 hard stop (Q-RP-9).
+- If L-nomem is invalid, T6 costs US$17.7 at n = 7.
+- **Stop:** n > 7, or a cost above the estimate, returns to the operator.
