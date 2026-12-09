@@ -454,12 +454,12 @@ change.
      (`Home => mineworld_home::HomeSystem,`).
    - **Non-goals:** any world file, any other pack, cognition, clients, `sleep`, `motivated`.
 3. **Implementation plan.**
-   - [ ] `component.rs`: `Home { place: PlaceId }`, `owned_component!` (`home`, schema 1, owner `HomeSystem`).
-   - [ ] `event.rs`: `Housed { person, place }`, `Event` impl (`housed`, schema 1), `emission()` →
+   - [x] `component.rs`: `Home { place: PlaceId }`, `owned_component!` (`home`, schema 1, owner `HomeSystem`).
+   - [x] `event.rs`: `Housed { person, place }`, `Event` impl (`housed`, schema 1), `emission()` →
      `SystemInternal`, about the person.
-   - [ ] `section.rs`: `RawHome` (`deny_unknown_fields`, doc-commented `place`) → `AuthoredHome`;
+   - [x] `section.rs`: `RawHome` (`deny_unknown_fields`, doc-commented `place`) → `AuthoredHome`;
      `AuthoredSection` with `SECTION`, `CARRIED_BY = [Person]`, `references`, `seed`. Include a schemars example.
-   - [ ] `system.rs`:
+   - [x] `system.rs`:
      - `HomeSystem` with `SystemIdentity`, `SystemPack` (`PACKAGE`, `BIOGRAPHICAL = []`, `owns_section!()`), and
        `System` (declaration owning `Home`, emitting and subscribing to `Housed`; `install` declares the
        component);
@@ -467,10 +467,10 @@ change.
        `not-a-place`, `already-housed`;
      - `PerceptionProvider::discloses`: self only;
      - `home_of`, `residents_of`.
-   - [ ] `lib.rs`: module docs in the pack's table form (section / emits / owns / discloses / reads), and the
+   - [x] `lib.rs`: module docs in the pack's table form (section / emits / owns / discloses / reads), and the
      public re-exports of §8.
-   - [ ] Registration lines in the root `Cargo.toml` and `systems/installed/`.
-   - [ ] `systems/home/tests/home.rs`, integration over a hand-built world with real `presence`, in the style of
+   - [x] Registration lines in the root `Cargo.toml` and `systems/installed/`.
+   - [x] `systems/home/tests/home.rs`, integration over a hand-built world with real `presence`, in the style of
      `systems/naming/tests/naming.rs`. It covers:
      - (i) seeding through the section contract, reduction, and `home_of` / `residents_of` for three people in two
        homes plus one without a home;
@@ -500,7 +500,7 @@ change.
    (`/Users/yuema137/mineworld-worktrees/cast-slots/with-slot.sh`).
 8. **Commit boundary.** The pack and its registration only.
 
-- [ ] Implementation · [ ] Validation · [ ] Review (logic: refusal order; that `seed` can never emit for a
+- [x] Implementation · [x] Validation · [x] Review (logic: refusal order; that `seed` can never emit for a
   non-Person; that disclosure keys on `observer == subject`, not on a perceived-entity filter)
 
 #### a2 — the real binary: validate, server path, restart, replay, export, removability
@@ -978,3 +978,59 @@ MERGE AUTHORITY:
 - 2026-12-09: **DESIGN FROZEN at r3.** The operator answered Q1–Q10 as recommended and approved the freeze
   ("定稿，开始做"). §7 now only points to the messages lane's Q9 amendment. §17 is finalized. Implementation has not
   started; HOME-a begins in a fresh session.
+
+### HOME-a execution (branch `mvp1/pr-home-a-pack`, worktree `impl-home-a`)
+
+- **Session start, 2026-12-09.** Fresh implementation session. Base: origin/main e40c664a1, fast-forwarded to #805's
+  design head 7bb9e72fd (this document only). Main had not moved the touched seams since the audit (same commit).
+  Handoff initialized in `handoff.md`, section HOME-a.
+
+#### a1 — the pack (evidence)
+
+- **Implementation.** `systems/home/{Cargo.toml, src/{lib.rs, codec.rs, component.rs, event.rs, section.rs,
+  system.rs}, tests/home.rs}`; root `Cargo.toml` `[workspace.dependencies]` `mineworld-home`;
+  `systems/installed/Cargo.toml` and `src/lib.rs` (`Home => mineworld_home::HomeSystem`, appended last). Sizes:
+  `system.rs` 180 lines, every other source file under 90.
+- **Bounded deviations.**
+  - *`thiserror` not a dependency.* §3 listed it "by the naming precedent", but naming uses it only for its own
+    error type; `home` has none (the section decodes through `#[serde(from = "RawHome")]`, which cannot fail beyond
+    serde's own messages). An unused dependency would be noise. No behaviour or contract changes.
+  - *Extra public items beside §8's API:* the refusal codes as `mineworld_home::code::{HOUSED_AFTER_GENESIS,
+    NOT_A_PERSON, NOT_A_PLACE, ALREADY_HOUSED}` (employment's `code` precedent, so a consumer or test matches a
+    refusal by constant, not by string), `BIOGRAPHICAL` (naming's precedent), and `AuthoredHome` (the section's
+    decoded type, re-exported so the module docs can link it). §8's five items are unchanged in name and signature.
+  - *(iii) "the log".* The kernel's reduction is not transactional (`KernelError::FactRefusedByOwner` docs): a
+    refused dispatch returns the error and no `Dispatched`, so a host appends nothing. The test keeps the log as a
+    host does (genesis plus every accepted dispatch's facts) and asserts its length, last id and `housed` count are
+    unchanged after both refusals. M13 (an accepted no-op) is caught by the `expect_err` before that.
+  - *Genesis-time refusals (`already-housed`, `not-a-person`, `not-a-place`)* surface from `World::genesis` as
+    `FactRefusedByOwner` with `Rejection::System`, exactly as §5 freezes. (No loader path reaches them: two `home:`
+    keys are a YAML duplicate-key refusal, and `references` refuses a non-Place key.)
+- **Validation (local, macOS arm64, worktree head e40c664a1+working tree, through `cast-slots/with-slot.sh`).**
+  - `cargo test -p mineworld-home`: 7 passed, 0 failed (`tests/home.rs`: seeding and API (i), ascending order,
+    disclosure (ii), runtime refusal + nothing recorded (iii), second genesis `housed` (iii), not-a-person /
+    not-a-place, section decode (iv)). Build + run 32 s cold, under 1 s warm. **PASS.**
+  - `cargo test -p mineworld-installed-systems`: 5 passed (the list-equals-manifest and resolution guards).
+    **PASS.**
+  - `cargo fmt --all -- --check`: clean. `cargo clippy -p mineworld-home -p mineworld-installed-systems --tests --
+    -D warnings`: clean. **PASS.**
+- **Mutants (each planted, the named test run, then the original restored and byte-compared):**
+
+  | # | Planted | Result |
+  | --- | --- | --- |
+  | M1 | `discloses` skips the `observer != subject` guard | caught: `a_home_is_disclosed_to_its_own_person_and_to_nobody_else` (Bob is told Alice's home) |
+  | M3 | `react` skips the causation check | caught: `a_housed_stated_at_runtime_is_refused_and_records_nothing` (got `already-housed`, expected `housed-after-genesis`) |
+  | M4 | `react` skips the `already-housed` check (overwrites) | caught: `a_second_genesis_housed_for_one_person_is_refused_and_never_overwrites` (genesis accepted) |
+  | M7a | `residents_of` keeps every home (no place filter) | caught: `seeded_homes_are_reduced_by_their_owner_and_read_through_the_api` |
+  | M7b | `residents_of` reversed | caught: that test and `residents_are_listed_in_ascending_order_whatever_order_they_were_housed_in` |
+  | M7c | `residents_of`'s sort deleted | **equivalent**, survives by construction: `WorldRead::components` iterates in `EntityId` order ("never in the order they were written", `kernel/src/view.rs`), and ascending `PersonId` is ascending `EntityId`. The explicit sort is kept so the stated order does not rest on a storage detail. |
+  | M8 | `RawHome` without `deny_unknown_fields` | caught: `the_section_takes_only_the_map_form_with_its_one_field` (`unit:` ignored) |
+  | M13 | the runtime refusal turned into `Ok(vec![])` | caught: `a_housed_stated_at_runtime_is_refused_and_records_nothing` (dispatch accepted) |
+
+  M2, M5, M6, M9 and M12 belong to a2.
+- **Review (logic).** Refusal order is causation → person → place → already-housed, as §5 lists it, so a runtime
+  `housed` for a housed person reports `housed-after-genesis`, the rule it actually breaks (M3's result shows the
+  order is pinned). `seed` builds the `PersonId` from the subject's *world* entity type, so it cannot emit for a
+  non-Person; the place goes through `Seeding::resolve(…, Place)`. `discloses` compares `observer == subject`
+  before reading anything; it does not depend on what the observer perceives (M1). The reduction is the only write;
+  the declaration owns `Home`, emits and subscribes to `Housed`, and declares no dependency (I-H1, I-H4).
