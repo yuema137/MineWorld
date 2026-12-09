@@ -290,3 +290,26 @@ The earlier ones:
 - a #298 failure swallowed;
 - an overdue key changing nightly;
 - the dedupe reading the first comment.
+
+## ARC-83 note: a test killed at its limit is INCONCLUSIVE, by name (2026-12-08, #777)
+
+**Date** 2026-12-08 · **Status** accepted. Coordinator ruling of 2026-12-08 on #777 (option 3) · **Design** `scripts/ci_layer.py` (`inconclusive_in`, `inconclusive at:`), `scripts/ci_nightly.py` (`judge_job`), `tools/cli/tests/client_far_field.rs`
+
+farfield-windows killed `the_plain_shot_set_is_the_same_for_a_setting_and_its_source_world` at its 60 min `SLICE_LIMIT` on WARP, and the night read that as a FAIL. Nothing was compared; Linux runs the comparison.
+
+- **The test.** A run killed at its limit now panics with `INCONCLUSIVE: the shots did not finish in <limit>; reached: <stages>`.
+  - The stages are the scene becoming visible, the far-field warm-up and each shot, each with the second it arrived (`godot_timed`, `stages`).
+  - The sibling checks already began their limit messages with `INCONCLUSIVE:`.
+- **The layer.** A `cargo test` command counts as inconclusive only when its output shows all of:
+  - at least one panic;
+  - every panic message beginning `INCONCLUSIVE:`;
+  - libtest's `test result: FAILED. … M failed` counts equal to the number of panics.
+  - Such a command is recorded `inconclusive at: <command> (exit N): <test>: <first message line>` instead of `failed at:`.
+  - Any other failure in that command keeps `failed at:`. The layer and the job still fail, so no per-PR gate reads it as green.
+- **The night.** `judge_job` reads `inconclusive at:` as INCONCLUSIVE, with that line as the detail, so #298's table names the test and how far it got.
+  - Beside a real failure, the job is FAIL and carries both lines.
+  - It is never PASS.
+- **Tests.**
+  - `test_ci_execution.py`: libtest's own lines as farfield-windows printed them (job 147014777372); `stream()` keeping them; `run()` recording either line.
+  - `ci_nightly.py --self-test`: three judge cases.
+  - Five mutants, all caught.

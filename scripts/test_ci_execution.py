@@ -55,6 +55,49 @@ class ExecutionTests(unittest.TestCase):
             self.assertEqual(stream.call_count, 3)
             self.assertIn("exit 23", ci_layer.FAILED_TESTS.read_text())
 
+    def test_a_test_killed_at_its_limit_makes_the_layer_inconclusive_never_a_pass(self):
+        """#777: a `cargo test` whose every failure panicked with `INCONCLUSIVE:` (a Godot check killed at its slice
+        limit) is recorded `inconclusive at:` with the test and its first message line, and the layer still fails;
+        one real failure beside it, a non-INCONCLUSIVE panic, or counts that do not match, and it is `failed at:`.
+        The lines are libtest's own, as farfield-windows printed them (job 147014777372)."""
+        unreached = ["thread 'the_plain_shot_set' (10180) panicked at tools\\cli\\tests\\client_far_field.rs:578:9:",
+                     "INCONCLUSIVE: the shots did not finish in 3600s; reached: [farfield] shot ff_plain_n at 3383 s"]
+        real = ["thread 'other' panicked at tools/cli/tests/client_far_field.rs:90:5:", "assertion failed: x"]
+        summary = lambda n: [f"test result: FAILED. 11 passed; {n} failed; 0 ignored; 0 measured; 0 filtered out"]
+        self.assertEqual(ci_layer.inconclusive_in([*unreached, *summary(1)]),
+                         ["the_plain_shot_set: " + unreached[1]])
+        self.assertEqual(ci_layer.inconclusive_in([*unreached, *real, *summary(2)]), [])
+        self.assertEqual(ci_layer.inconclusive_in([*unreached, *summary(2)]), [], "a failure with no panic line")
+        self.assertEqual(ci_layer.inconclusive_in(summary(1)), [])
+        self.assertEqual(ci_layer.inconclusive_in([*unreached]), [], "no count: nothing proved")
+        # stream() keeps exactly what inconclusive_in reads: the panic line, its message, the summary.
+        with tempfile.TemporaryDirectory() as directory:
+            printer = Path(directory) / "printer.py"
+            noise = ["test the_plain_shot_set ... [godot] Godot Engine v4.7.2", "[godot] [startup] 5561 ms"]
+            printer.write_text(f"print({chr(10).join([*noise, *unreached, *summary(1)])!r})\n", encoding="utf-8")
+            with contextlib.redirect_stdout(io.TextIOWrapper(io.BytesIO())):  # stream() echoes to stdout's buffer
+                status, kept = ci_layer.stream([sys.executable, str(printer)])
+        self.assertEqual(status, 0)
+        self.assertEqual(kept, [*unreached, *summary(1)])
+        command = ["cargo", "test", "-p", "mineworld-cli", "--test", "client_far_field", "--", "--ignored"]
+        for lines, want in (([*unreached, *summary(1)], "inconclusive at: "), ([*real, *summary(1)], "failed at: ")):
+            recorded: list[str] = []
+            with (
+                tempfile.TemporaryDirectory() as directory,
+                patch.object(ci_layer, "FAILED_TESTS", Path(directory) / "fail.md"),
+                patch.object(ci_layer, "commands_of", return_value=[command]),
+                patch.object(ci_layer, "report"),
+                patch.object(ci_layer, "disk"),
+                patch.object(ci_layer, "result", side_effect=lambda _layer, line: recorded.append(line)),
+                patch.object(ci_layer, "stream", return_value=(101, lines)),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                self.assertEqual(ci_layer.run("farfield-3d"), 101)
+            self.assertEqual(len(recorded), 2, recorded)
+            self.assertTrue(recorded[1].startswith(want), recorded)
+            if want == "inconclusive at: ":
+                self.assertIn("the_plain_shot_set: INCONCLUSIVE: the shots did not finish", recorded[1])
+
     def test_build_failure_stops(self):
         commands = ci_shard.commands(["x", ci_shard.DOC])
         with (
