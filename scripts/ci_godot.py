@@ -476,6 +476,12 @@ def open_failure_alive(error: int) -> bool:
     return error != 87
 
 
+def exit_code_alive(read: bool, code: int) -> bool:
+    """Windows: GetExitCodeProcess's answer. STILL_ACTIVE (259) is running; a call that failed tells nothing,
+    so the process counts as alive (fail closed, #776 review); any other code is an exit."""
+    return not read or code == 259
+
+
 def kill_group(process: subprocess.Popen[bytes]) -> None:
     """The launcher and everything it started (Godot, a server), killed together, and reaped. On POSIX it is
     one process group (each launch starts its own session). On Windows there are no groups, and Godot's
@@ -519,7 +525,7 @@ def pid_alive(pid: int) -> bool:
             return open_failure_alive(ctypes.get_last_error())  # type: ignore[attr-defined]
         code = ctypes.c_ulong()
         try:
-            return bool(kernel32.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value == 259  # STILL_ACTIVE
+            return exit_code_alive(bool(kernel32.GetExitCodeProcess(handle, ctypes.byref(code))), code.value)
         finally:
             kernel32.CloseHandle(handle)
     try:
@@ -955,6 +961,8 @@ def warm_up_cases() -> list[tuple[str, bool]]:
          and not ps_state_alive("Z+\n", "") and ps_state_alive("S\n", "")),
         ("Windows: only OpenProcess's ERROR_INVALID_PARAMETER (87) means gone (N9)",
          not open_failure_alive(87) and open_failure_alive(5)),
+        ("Windows: a failed GetExitCodeProcess counts as alive; STILL_ACTIVE is alive; another code is an exit",
+         exit_code_alive(False, 0) and exit_code_alive(True, 259) and not exit_code_alive(True, 0)),
         ("a Godot listing's process ids are read from tasklist's CSV and from ps",
          listed_pids(['"Godot_v4.7.2-stable_win64.exe","8024","Console","2","1,867,732 K"'], True) == [8024]
          and listed_pids(['4321 /Users/runner/.mineworld-godot/Godot.app/Contents/MacOS/Godot'], False) == [4321]),
