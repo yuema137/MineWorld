@@ -45,7 +45,7 @@ use gdscript::lex;
 mod client_3d;
 
 /// The GDScript string literals that name an action: (file, literal, why it may be written there).
-const ACTION_LITERALS: [(&str, &str, &str); 42] = [
+const ACTION_LITERALS: [(&str, &str, &str); 44] = [
     (
         "clients/2d/scripts/intents.gd",
         "walk-to",
@@ -178,6 +178,26 @@ const ACTION_LITERALS: [(&str, &str, &str); 42] = [
     ),
     (
         client_3d!("scripts/slice/intents.gd"),
+        "walk-step",
+        "the 3D client's one request builder steps the walk the server planned (ARC-75, `ADOPTION.md` §4.2), \
+         as the 2D client's intents.gd does; the server routes and the client paces (S34-f C5)",
+    ),
+    (
+        client_3d!("scripts/slice/intents.gd"),
+        "sit",
+        "the name of posture's sit action, admitted as the constant the shared walk-then-sit chain is built \
+         with (`MineWorldSitChain.new`, S34-e §5.5), as the 2D client's intents.gd does; both are complete \
+         offers sent as offered, and this file composes neither (S34-f C5)",
+    ),
+    (
+        client_3d!("scripts/slice/intents.gd"),
+        "stand",
+        "the name of posture's stand action, admitted as the constant the shared walk-then-sit chain is built \
+         with (`MineWorldSitChain.new`, S34-e §5.5), as the 2D client's intents.gd does; both are complete \
+         offers sent as offered, and this file composes neither (S34-f C5)",
+    ),
+    (
+        client_3d!("scripts/slice/intents.gd"),
         "talk",
         "intents.gd builds every interaction request of the 3D client (step-15 §4.4)",
     ),
@@ -237,15 +257,9 @@ const ACTION_LITERALS: [(&str, &str, &str); 42] = [
     (
         client_3d!("scripts/human.gd"),
         "move",
-        "the name of an AnimationNodeBlendTree input of the character's locomotion graph, not a request \
-         (step-15 Q-16a-5)",
-    ),
-    (
-        client_3d!("scripts/human.gd"),
-        "sit",
-        "the name of the seated input of the character's AnimationNodeTransition, as `move` is of its \
-         locomotion graph (step-15 Q-16a-5); it shares its spelling with posture's action type, and the \
-         pose follows the server's posture state, never builds a request (S34-a)",
+        "`Human.MOVE_STATE`, the name of the locomotion state of the character's animation state machine, \
+         not a request (step-15 Q-16a-5); every other script plays or reads the state through the constant \
+         (S34-f, whose seat states replaced the AnimationNodeTransition and its `sit` input)",
     ),
     (
         client_3d!("scripts/slice/slice_probe_market.gd"),

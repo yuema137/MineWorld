@@ -55,11 +55,9 @@ from mineworld_cognition.config import (
 )
 from mineworld_cognition.controller import fill, resume_file
 from mineworld_cognition.controller.assignment import LmSeat
-from mineworld_cognition.controller.attributes import SelfAttributes
 from mineworld_cognition.controller.breaker import BreakerRegistry, CircuitBreaker
 from mineworld_cognition.controller.consult import (
     ConsultDeps,
-    ConsultInput,
     ConsultLimits,
     ConsultRecord,
     LayerPolicies,
@@ -67,6 +65,7 @@ from mineworld_cognition.controller.consult import (
     breaker_outcome,
     consult,
 )
+from mineworld_cognition.controller.consult_inputs import prepare
 from mineworld_cognition.controller.deadline import NEVER, Expired, Expiry, before, send_locked
 from mineworld_cognition.controller.homes import HeldSeat, SeatHomes
 from mineworld_cognition.controller.log import (
@@ -78,12 +77,10 @@ from mineworld_cognition.controller.log import (
     ScopeDefectRecord,
     counters_from,
 )
-from mineworld_cognition.controller.memory_view import recall_view
-from mineworld_cognition.controller.persona import Persona
 from mineworld_cognition.controller.prompt import Trigger
 from mineworld_cognition.controller.provenance import SaidFrom
 from mineworld_cognition.controller.retry import BoundRetry, RetryRegistry
-from mineworld_cognition.controller.situation import WALKING_COMPONENT, Situation, anchors_of
+from mineworld_cognition.controller.situation import WALKING_COMPONENT, Situation
 from mineworld_cognition.controller.triggers import (
     Asked,
     Felt,
@@ -106,7 +103,6 @@ from mineworld_cognition.memory.records import StoreIdentity, event_key
 from mineworld_cognition.memory.retention.absorb import absorb
 from mineworld_cognition.memory.retention.registry import PolicyRegistry
 from mineworld_cognition.memory.retention.selection import DEFAULT_CHOICE, Retention, resolve
-from mineworld_cognition.memory.retrieve import RecallQuery
 from mineworld_cognition.memory.scopes.host import accounted
 from mineworld_cognition.memory.scopes.registry import ScopeRegistry
 from mineworld_cognition.memory.scopes.stack import MemoryStack, resolve_stack
@@ -646,33 +642,21 @@ class SeatRunner:
         at `observation.at` alone drops the trigger line and every line said in the same lag, since L0 keeps
         only records at or before the query's `at` (D-P6-41).
         """
-        store = self._store_or_raise()
-        observation = self._observation()
-        names = NameBook.load(store)
-        situation = Situation.of(
-            observation, names, stride_s=self._stride(), locale=self._controller.locale
+        prepared = prepare(
+            seat=self._key,
+            store=self._store_or_raise(),
+            stack=self._stack,
+            controller=self._controller,
+            fill_config=self._fill,
+            said_from=self._said_from,
+            observation=self._observation(),
+            trigger=trigger,
+            heard_at=heard_at,
+            stride_s=self._stride(),
         )
-        persona, _absent = Persona.of(observation)
-        attributes = SelfAttributes.of(observation, self._controller.locale)
-        counterparts = tuple(person.entity for person in situation.present)
-        if trigger.speaker is not None and trigger.speaker not in counterparts:
-            counterparts = (*counterparts, trigger.speaker)
-        world_at = max(observation.at, heard_at)
-        recalled = recall_view(
-            store,
-            self._stack,
-            RecallQuery(
-                at=world_at,
-                counterparts=counterparts,
-                words=trigger.words,
-                speaker=trigger.speaker,
-                heard=trigger.event if trigger.kind == "spoken_to" else None,
-                anchors=anchors_of(observation),
-            ),
-            self._controller.recall_episodes,
-        )
+        world_at = prepared.world_at
         # QS28c-3: a withheld scope is logged before the consult's record, and no model sees its lines.
-        for defect in recalled.defects:
+        for defect in prepared.defects:
             self._runner_counts["scope_defects"] += 1
             self._log.scope_defect(
                 ScopeDefectRecord(
@@ -682,7 +666,6 @@ class SeatRunner:
                     error=defect.error,
                 )
             )
-        memory = self._said_from.annotate(recalled.section)
         answers: list[str] = []
         said: list[EventId] = []
 
@@ -721,32 +704,8 @@ class SeatRunner:
             policies=self._policies,
             limits=ConsultLimits(expiry=expiry, max_calls=self._controller.max_calls),
         )
-        record = await consult(
-            ConsultInput(
-                seat=self._key,
-                persona=persona,
-                situation=situation,
-                memory=memory,
-                trigger=trigger,
-                attributes=attributes,
-                fillables=fill.listed(observation, names, self._fill),
-            ),
-            deps,
-        )
-        self._account(
-            seat,
-            DecisionInput(
-                persona=persona,
-                situation=situation,
-                memory=memory,
-                trigger=trigger,
-                observation=observation,
-                attributes=attributes,
-            ),
-            record,
-            tuple(answers),
-            tuple(said),
-        )
+        record = await consult(prepared.consult, deps)
+        self._account(seat, prepared.decision, record, tuple(answers), tuple(said))
         return record
 
     def _observation(self) -> Observation:
@@ -838,6 +797,16 @@ class SeatRunner:
             self._held = None
             self._store = None
             self._cursor.store = None
+
+
+def layer_policies(config: CognitionConfig, seat: str, backend: str) -> LayerPolicies:
+    """The seat's three retry layers, bound from the configuration (the hosted and the lockstep seat alike)."""
+    retry = RetryRegistry.installed()
+    return LayerPolicies(
+        transport=_bind(retry, config, seat, backend, "transport"),
+        content=_bind(retry, config, seat, backend, "content"),
+        semantic=_bind(retry, config, seat, backend, "semantic"),
+    )
 
 
 def _bind(

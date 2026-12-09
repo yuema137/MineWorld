@@ -82,7 +82,22 @@ for _area, _command in ci_layer.PYTHON_AREA_COMMANDS:
         if isinstance(_argument, str) and _argument.startswith("scripts/") and _argument.endswith(".py"):
             PYTHON_AREA_SCRIPTS.setdefault(_argument, set()).add(_area)
 # The areas whose tests start the real `mineworld` binary (real_server / real_binary markers).
-BINARY_AREAS = tuple(area for area in PYTHON_AREAS if area not in ci_layer.PYTHON_NO_BINARY)
+# The memory scale probe (step-28 §15.1.6) is a pseudo-area that the paths below select, never a content root:
+# other worlds, entities and presentation do not reach it.
+PROBE_AREA = ci_layer.PROBE_AREA
+PROBE_PATHS = (
+    "cognition/lm-controller/src/mineworld_cognition/memory/",
+    "cognition/lm-controller/src/mineworld_cognition/forgetting/",
+    "cognition/lm-controller/src/mineworld_cognition/compress/",
+    "cognition/lm-controller/tests/scale_harness.py",
+    "cognition/lm-controller/tests/scale_checks.py",
+    "cognition/lm-controller/tests/scale_relations.py",
+    "cognition/lm-controller/tests/test_memory_scale_probe.py",
+    "worlds/social-cafe/",
+)
+BINARY_AREAS = tuple(
+    area for area in PYTHON_AREAS if area not in ci_layer.PYTHON_NO_BINARY and area != PROBE_AREA
+)
 PYTHON_ROOT_FILES = frozenset({"pyproject.toml", "uv.lock", ".python-version"})
 # The area whose tests scan the whole repository's Python manifests (`test_mcp_confined.py`, INV-S27-9).
 CONFINEMENT_AREA = "clients/agent"
@@ -151,6 +166,10 @@ NATIVE_RUNS = "macOS and Windows run the Rust selection, and the Python areas th
 
 # The repository-scan suite: joins every non-empty Rust selection.
 SCAN_PACKAGE_DIR = "tests/acceptance"
+# The repository-scan tests that read the clients' own files (scripts, scenes, resources, shaders): a change to one
+# of those files selects them by this rule, whatever else it reaches.
+CLIENT_SCANS = ("client_rules", "client_text", "attribute_labels", "attribute_consumers", "currency_names")
+CLIENT_FILE_SUFFIXES = (".gd", ".tscn", ".tres", ".gdshader", ".gdshaderinc")
 
 # Seconds of selected tests per Linux shard (ARC-110 weights are Windows seconds, ~1.3x Linux): a hub change
 # lands on 6 shards, like the full run, and a single crate on one.
@@ -531,6 +550,10 @@ def flag_data(selection: Selection, path: str) -> bool:
         selection.python.add(CONFINEMENT_AREA)
         selection.reasons.append(f"{path}: {CONFINEMENT_AREA}'s confinement test reads every pyproject.toml")
         claimed = True
+    if path.startswith(PROBE_PATHS):
+        selection.python.add(PROBE_AREA)
+        selection.reasons.append(f"{path}: the memory scale probe ({PROBE_AREA})")
+        claimed = True
     root = content_root(path)
     if root is not None:
         selection.godot = True
@@ -622,6 +645,16 @@ def select(paths: list[str], workspace: Workspace, readers: Readers, changed_lin
     scan = workspace.scan_package()
     if rust and scan is not None:
         selection.packages.add(scan)
+    # The scans that read the clients' own files, explicitly, for any client script, scene, resource or shader
+    # (#608's red-team note, coordinator 2026-12-07): today a client path reaches them only because some Rust files
+    # happen to name the client prefixes; this must not rest on that.
+    client_files = [path for path in paths if path.startswith("clients/") and path.endswith(CLIENT_FILE_SUFFIXES)]
+    if client_files and scan is not None:
+        present = [t for t in CLIENT_SCANS if t in workspace.packages[scan].tests]
+        for target in present:
+            selection.add_test(target, scan)
+        if present:
+            selection.reasons.append(f"{client_files[0]}: a client file the client scans read: {', '.join(present)}")
     cover_selected(selection, workspace)
     return selection
 

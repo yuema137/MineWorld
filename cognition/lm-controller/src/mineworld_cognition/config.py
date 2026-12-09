@@ -40,7 +40,7 @@ from mineworld_cognition.backend.providers import (
 )
 from mineworld_cognition.budget import BudgetPolicy, Clock, MemoryLedger, SqliteLedger, SystemClock
 from mineworld_cognition.errors import ConfigError
-from mineworld_cognition.gateway import Budget, ModelGateway, Router, Tier
+from mineworld_cognition.gateway import Budget, Lockstep, ModelGateway, Router, Tier
 from mineworld_cognition.memory.config import MemoryConfig, SharingModeUnavailable
 from mineworld_cognition.record import Cassette, RecordingBackend, ReplayBackend
 
@@ -633,6 +633,14 @@ class CognitionConfig(ConfigModel):
             "`seat_overrides` is used so that `seats` can name the subset of seats (D-P6b-3)."
         ),
     )
+    lockstep_attempts: Annotated[int, Field(ge=1, le=10)] = Field(
+        default=3,
+        description=(
+            "Under `--lockstep` (`mineworld run --cognition`) only: how many times one model call is sent, the "
+            "same request each time, before the process reports the model unavailable and the run stops "
+            "(resumable), from 1 to 10. A hosted seat ignores it."
+        ),
+    )
 
     @field_validator("invite_env")
     @classmethod
@@ -730,15 +738,17 @@ def build_router(
     *,
     clock: Clock | None = None,
     scripted: ModelBackend | None = None,
+    lockstep: Lockstep | None = None,
 ) -> Router:
-    """Builds every tier's gateway. Only `live` and `record` import the adapter or read a key."""
+    """Builds every tier's gateway. Only `live` and `record` import the adapter or read a key. `lockstep` is
+    `run --cognition`'s rule, shared by every gateway of the process (`gateway.Lockstep`)."""
     policy = BudgetPolicy.model_validate(config.budgets.model_dump(exclude={"ledger"}))
     ledger = (
         MemoryLedger()
         if config.budgets.ledger is None
         else SqliteLedger(Path(config.budgets.ledger))
     )
-    budget = Budget.of(policy, ledger, clock or SystemClock())
+    budget = Budget.of(policy, ledger, clock or SystemClock(), lockstep)
     mode = config.recording.mode
     gateways: dict[str, ModelGateway] = {}
     if mode == "replay":

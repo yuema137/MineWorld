@@ -1397,6 +1397,7 @@ func _station_walk() -> void:
 ## controller, as a player would; prints `OBSERVE READY {"place": …}` and stands there, drawing whoever the
 ## world shows, until the file `--observe-until=<path>` exists or `--watch=<s>` (default 300) has passed;
 ## then `OBSERVE DONE`. What it drew is in `--observe-log=` (`SliceLink._log_drawn`). It names no place.
+## With `--observe-here` (PR S34-f C4) it stays in the seat's own place instead, standing where it was seated.
 func _observe_from_street() -> void:
 	print("== S33-i -- an observer on the street ==\n")
 	var link := slice.link
@@ -1408,7 +1409,7 @@ func _observe_from_street() -> void:
 		await get_tree().process_frame
 		waited += get_process_delta_time()
 	await _hold(0.8)
-	var street := link.layout.street
+	var street := link.here if "--observe-here" in OS.get_cmdline_user_args() else link.layout.street
 	if street == "" or (link.here != street and not await _cross(link, street)):
 		_exit_code = 1
 		print("FAIL: could not step out onto the street (%s); in %s\n\nOBSERVE FAILED" % [street, link.here])
