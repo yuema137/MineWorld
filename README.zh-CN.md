@@ -1,274 +1,176 @@
-<p align="center">
-  <a href="https://github.com/yuema137/MineWorld/releases/tag/promo-v2.2"><img src="docs/assets/readme/cover.jpg" alt="MineWorld：一个开源框架，用来搭活的、1:1 的数字世界。点击观看三分钟介绍视频。" width="100%"></a>
-  <br>
-  <b><a href="https://github.com/yuema137/MineWorld/releases/download/promo-v2.2/mineworld-intro-v2.2.mp4">▶ 观看三分钟介绍视频</a></b>
-  <sub>（<a href="https://github.com/yuema137/MineWorld/releases/download/promo-v2.2/mineworld-intro-v2.2.en.srt">英文字幕</a>）</sub>
-</p>
+# MineWorld
 
-<p align="center">
-  <a href="https://github.com/yuema137/MineWorld/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/yuema137/MineWorld/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="LICENSE"><img alt="许可证：MIT" src="https://img.shields.io/badge/license-MIT-b8792b?style=flat-square"></a>
-  <img alt="开源" src="https://img.shields.io/badge/open%20source-yes-2f7d4f?style=flat-square">
-  <img alt="支持 macOS、Linux、Windows" src="https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-5b6470?style=flat-square">
-  <img alt="服务器：Rust" src="https://img.shields.io/badge/server-Rust-5b6470?style=flat-square&logo=rust">
-  <img alt="Agent：Python" src="https://img.shields.io/badge/agents-Python-5b6470?style=flat-square&logo=python&logoColor=white">
-  <img alt="视图：Godot 4.7" src="https://img.shields.io/badge/views-Godot%204.7-5b6470?style=flat-square&logo=godotengine&logoColor=white">
-  <img alt="状态：pre-alpha，很早期的版本" src="https://img.shields.io/badge/status-pre--alpha-a46a00?style=flat-square">
-</p>
-
-<p align="center">
-  <a href="README.md">English</a> · <b>简体中文</b>
-  <br>
-  <a href="#一个世界很多玩家">一个世界</a> ·
-  <a href="#一个自己活着的小镇">活的小镇</a> ·
-  <a href="#新世界同一个引擎">新世界</a> ·
-  <a href="#现在能玩什么">现在能玩什么</a> ·
-  <a href="#快速上手">快速上手</a> ·
-  <a href="#里面有什么">里面有什么</a> ·
-  <a href="docs/VISION.md">愿景</a>
-</p>
+[English](README.md) | 简体中文
 
 > 本文是英文 [`README.md`](README.md) 的中文镜像。两者如有出入，以英文版为准。
 
-**MineWorld 是一个开源框架，用来搭活的数字世界：小镇里的人上班、聊天、记事情，不管操控他们的是你、是简单的规则，还是 AI。** 你可以用 2D 或 3D 走进去，可以和朋友一起，也可以和 AI agent 一起，agent 守的规则和你完全一样。
+[![CI](https://github.com/yuema137/MineWorld/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/yuema137/MineWorld/actions/workflows/ci.yml)
+[![许可证：MIT](https://img.shields.io/badge/license-MIT-b8792b?style=flat-square)](LICENSE)
+![支持 macOS、Linux、Windows](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-5b6470?style=flat-square)
+![状态：pre-alpha](https://img.shields.io/badge/status-pre--alpha-a46a00?style=flat-square)
+
+**MineWorld 是一个开源框架，用可安装的部件搭建持久的、活的世界。** 一个人们在里面工作、吃饭、聊天、
+记事、睡觉的小镇，不是写成一整个程序，而是用包（pack）拼起来的：一个包管对话，一个包管钱，一个包管工作，
+一个包管食物，等等。换一组包，就得到另一个世界，底下的引擎不变。
+
+同一个世界有两种用法：
+
+- **玩。** 用 2D 或 3D 客户端走进去，一个人玩、和朋友一起玩，或者和 AI agent 一起玩；agent 遵守的规则和你完全一样。
+- **研究。** 无头运行（完全不要图形），当作社会模拟：固定随机种子，每个事实都有完整记录，并有工具读出每个人做了什么、看到了什么。
+
+两种用法在同一个服务器上跑同一套规则。而且世界从不依赖语言模型：拔掉所有模型，小镇照样靠简单规则活着。
 
 <p align="center">
-  <img src="docs/assets/readme/one-world-three-players.webp" alt="一个小镇，同一时刻三个玩家：2D 客户端里的 Bob，3D 客户端里走进咖啡馆的 Vera，还有一个通过 MCP 读同一个世界的脚本 agent" width="100%">
-  <br><sub>一个小镇，同一时刻三个玩家：一个在 2D，一个在 3D 里走，还有一个 AI agent。</sub>
+  <img src="docs/assets/readme/one-world-three-players.webp" alt="同一时刻的一个小镇和三个玩家：Bob 在 2D 客户端里，Vera 在 3D 客户端里走进咖啡馆，一个脚本 agent 通过 MCP 读取同一个世界" width="100%">
+  <br><sub>一个小镇，同时三个玩家：一个在 2D，一个在 3D，还有一个 AI agent。
+  <a href="https://github.com/yuema137/MineWorld/releases/download/promo-v2.2/mineworld-intro-v2.2.mp4">▶ 观看三分钟介绍视频</a>。</sub>
 </p>
 
-这个小镇不是产品本身。它只是用这个框架搭出来的一个世界，你也可以搭你自己的。
+## 基本想法
 
-## 核心想法：给人的世界一份 physics list
+MineWorld 把一个世界分成三份工作：
 
-做粒子物理的人，不会每做一个实验就重写一个模拟器。在 [Geant4](https://geant4.web.cern.ch) 里，他们选一份 **physics list**：哪些物理过程作用在哪些粒子上。MineWorld 对人的世界做同样的事：Entity 是粒子，System 是物理过程，一个世界的 [Interaction List](docs/MODULE_SPEC.md#42-the-worlds-interaction-list) 决定这个世界用哪些。同一个引擎，换一份列表，就是另一个世界。
+```text
+Simulation creates reality.     服务器和它的规则决定什么是真的。
+Controllers propose actions.    驱动一个人的东西只能提出想做什么。
+Presentation observes reality.  2D 和 3D 客户端只负责显示真实发生的事。
+```
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/physics-list-zh-dark.svg">
-  <img src="docs/assets/readme/physics-list-zh-light.svg" alt="Geant4 和 MineWorld 对照：粒子对应 Entity，物理过程对应 System，physics list 对应 Interaction List，参考列表，step 和 track 对应 ActionIntent 和 Event，探测器对应观察者。" width="100%">
-</picture>
+下文会用到几个词：
 
-这就引出三个问题。下面用真实录屏一个个回答。
+- **Person**（人）是世界里的某个人，比如咖啡师 Alice。
+- **controller**（控制器）决定一个 Person 下一步想做什么。它可以是键盘前的真人、简单规则、权衡这个人各种需要的
+  “motivated”控制器、语言模型，或者外部的 AI agent。
+- **System**（系统）负责规则的一个领域，比如对话、钱或睡眠。它以 **System Pack** 的形式发布，由世界安装。
+- **World Pack** 是一个世界自己的内容：它的地点、它的人，以及它用哪些 System Pack。
+- **kernel**（内核）是底下那个小引擎。它懂时间、空间、事件和存档，但不知道钱或工作是什么。
 
-## 一个世界，很多玩家
+**一个动作，从头到尾。** Vera 站在咖啡馆门口，请求和 Alice 说话。她的客户端什么也不决定，只把一个请求
+（*action intent*，动作意图）发给服务器。对话 System 检查自己的规则后拒绝：`too_far_away`（太远了）。
+Vera 走到柜台前再请求一次。这次 System 接受了，把这个事实（*event*，事件）记进世界的日志，于是每个客户端，
+不管 2D 还是 3D，都显示同一段对话。即使服务器崩溃，日志还在，世界从日志接着运行。
 
-*2D、3D 和 AI 玩家怎样共用一个世界，而且永远不会对不上？*
-
-**客户端只负责问，服务器按规则决定，并说明原因。** Vera 在门口跟 Alice 打招呼，服务器拒绝了：`too_far_away`。她走过去，再说一次，就成功了。客户端里没有任何规则。
-
-<p align="center">
-  <img src="docs/assets/readme/server-decides.webp" alt="2D 客户端：Vera 在门口对 Alice 说话被拒绝，原因是 too_far_away；走到柜台后再说就被接受" width="100%">
-</p>
-
-**一份记录，所有视图都看到。** Vera 在 3D 里买了一杯咖啡。经济 System 记下这笔账，所以她在 2D 里的钱包已经变成 2000.00 → 1999.20。
-
-<table>
-  <tr>
-    <td width="50%"><img src="docs/assets/readme/buy-coffee-3d.webp" alt="3D 客户端：Vera 在咖啡馆柜台买咖啡"></td>
-    <td width="50%"><img src="docs/assets/readme/wallet-2d.webp" alt="2D 客户端：同一个座位，钱从 2000.00 变成 1999.20"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub><b>3D</b>：在柜台买一杯咖啡</sub></td>
-    <td align="center"><sub><b>2D</b>：同一个座位，钱包已经变了</sub></td>
-  </tr>
-</table>
-
-**崩溃也抹不掉一个事实。** 所有事实都存在服务器上。走到一半用 `kill -9` 杀掉服务器，再启动，世界从同一个 revision 接着跑。客户端只是重连一下。
-
-<p align="center">
-  <img src="docs/assets/readme/crash-restart.webp" alt="真实终端：服务器被 kill -9 杀掉，用同一条命令重启，逐字节恢复；2D 客户端从 seated 变成 reconnecting 再变回 seated" width="100%">
-</p>
-
-<details>
-<summary><b>它是怎么工作的</b>：一台权威服务器，以及一个动作的一生</summary>
-<br>
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/one-world-zh-dark.svg">
-  <img src="docs/assets/readme/one-world-zh-light.svg" alt="一个世界，很多种看法。2D 客户端、3D 客户端、AI 角色和外部 agent 都向同一台服务器发请求，再收回各自看到的内容。" width="100%">
-</picture>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/action-life-zh-dark.svg">
-  <img src="docs/assets/readme/action-life-zh-light.svg" alt="一个动作的一生：请求、由负责的 System 裁决、事件、写进事件记录、被观察。被拒绝的请求不改变世界，并返回原因。" width="100%">
+  <img src="docs/assets/readme/action-life-zh-light.svg" alt="一个动作的一生：意图，由拥有它的 System 裁决，成为事件，写入事件日志，被观察到。被拒绝的意图什么也不改变，并返回原因。" width="100%">
 </picture>
-</details>
 
-## 一个自己活着的小镇
+**同一个世界，不同的包。** 因为规则都在包里，新世界靠组合包来做，而不是改引擎：
 
-*没人玩的时候，是什么让小镇继续运转？*
-
-**不是语言模型。** 把模型全拔掉，简单的规则照样让小镇运转：人们上班、吃饭、走回家、睡觉。这是下午 5 点的 Market Town，只用规则控制器。
-
-<p align="center">
-  <img src="docs/assets/readme/alive-without-ai.webp" alt="Market Town 下午 5 点的 3D 街道：人们走回家，只用规则控制器，没有语言模型" width="100%">
-</p>
-
-**每个人都跑在一个可替换的控制器上**：普通规则、会权衡自身需要的动机控制器、语言模型、外部 agent，或者你自己。换控制器不碰世界本身，只是 decisions 文件里的一行。
+- **Social Café**：一个小镇，人们在里面走路、坐下、聊天。
+- **Market Town**：同样的人和地点，再加上物品、钱、商店、工作和食物的包。于是咖啡馆卖咖啡，人们挣工资。
+  内核改动为零行。
+- **Lakeside**：一个湖边村庄，完全用现成的包搭成，其中包括一个在另一个仓库里写的钓鱼包。
 
 <p align="center">
-  <img src="docs/assets/readme/controllers.webp" alt="世界里的 Alice 可以由规则、动机控制器、语言模型、外部 agent 或真人玩家控制；世界本身不变" width="80%">
+  <img src="docs/assets/readme/compose-packs.webp" alt="Social Café 里你自己的菜单（走、坐），旁边是装了经济包的 Market Town（买咖啡、蛋糕等）；然后是 Lakeside，一个第三方钓鱼包给 Nils 的菜单加上了钓鱼" width="100%">
 </p>
 
-**模型只是其中一种选择。** 给 Alice 接一个本地模型，在 2D 里告诉她一个消息。过一会儿在 3D 里见到她，她还记得。
+控制器也是一样：把 Alice 从规则切换成语言模型，只是决策文件里的一行。Alice 还是同一个 Person，历史不变，
+变的只是驱动她的东西。
 
-<p align="center">
-  <img src="docs/assets/readme/memory-across-clients.webp" alt="Vera 在 2D 里告诉 Alice 她姐姐的面包店；之后在 3D 咖啡馆里，Alice 的回答提到了这件事" width="100%">
-</p>
+## 试一试
 
-**agent 也用同样的方式接进来。** Claude Code 通过 MCP 加入，走到柜台买一杯咖啡，守的规则和你一样。Bob 在 2D 里看着这一切发生。
+### 1. 无头运行一个世界（只需要 Rust）
 
-<p align="center">
-  <img src="docs/assets/readme/agent-over-mcp.webp" alt="一个只接了 MineWorld MCP 服务器的 Claude Code 实时会话，以 Wes 的身份加入，走到 Alice 跟前买咖啡；2D 客户端里能看到 Wes 站在柜台前" width="100%">
-</p>
-
-## 新世界，同一个引擎
-
-*怎样搭一个新世界，而不用重写引擎？*
-
-**一个世界就是一份 pack 清单，跑在一个永远不变的内核上。** 下面是咖啡馆真实的 Interaction List 的开头：
-
-```console
-$ mineworld interactions worlds/market-town --place cafe
-interactions  Market Town (market-town)
-section  conversation: default (compiled)
-section  employment: default (compiled)
-section  group-activity: default (compiled)
-section  needs:
-section  posture: default (compiled)
-section  relationships: default (compiled)
-section  sleep:
-…
-```
-
-社交咖啡馆里你可以坐下聊天。加上经济 pack，同一个咖啡馆就变成卖咖啡的集市小镇。再加一个第三方钓鱼 pack，就是湖边村子。内核一行都没改。
-
-<p align="center">
-  <img src="docs/assets/readme/compose-packs.webp" alt="Social Café 里你自己的菜单（走路、坐下）和加了经济 pack 的 Market Town（买咖啡、蛋糕等）并排；然后是 Lakeside，第三方钓鱼 pack 在 Nils 的菜单里加了钓鱼" width="100%">
-  <br><sub>Lakeside 现在能在 2D 里玩；🚧 3D 视图正在做。</sub>
-</p>
-
-<details>
-<summary><b>三个世界，一个内核</b>：每个世界用了哪些 pack</summary>
-<br>
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/compose-zh-dark.svg">
-  <img src="docs/assets/readme/compose-zh-light.svg" alt="用 pack 拼出一个世界。Social Café、Market Town 和 Lakeside 在同一个没改过的内核上用了不同的 System Pack。" width="100%">
-</picture>
-</details>
-
-接下来是用火车连起来的多个区域，然后是市场和各种机构，一次加一个 pack（见[范围](#范围)）。
-
-## 现在能玩什么
-
-2D 的默认世界是 Market Town。3D 的 Market Town 通过启动时间检查之前，3D 先从 Social Café 开始。新游戏从早上 07:00 开始。
-
-- 打包好的版本里，小镇也是活的：人们按简单的规则去上班、吃饭、回家、睡觉。
-- 商店有营业时间。咖啡馆 05:30 到 22:00 卖东西，街角小店 06:00 到 23:00。关门以后，服务器会拒绝购买，并说明原因。
-- 两个客户端启动时都有加载画面，显示当前进行到哪一步。
-- 在 macOS 上，3D 客户端通过 Vulkan（MoltenVK）绘制。第一次启动大约要 47 秒。
-- 退出一个客户端，马上可以打开另一个。你的座位立刻空出来。
-- 一个世界可以用千卡（kcal）来算食物能量（`needs` 引擎）。
-
-正在做：
-
-- 🚧 Market Town 的食物改用千卡：每天 2000 kcal，开局 10,000 美元，真实的食物价格。
-- 🚧 人们在重启以后还记得和你聊过的事。
-- 🚧 一觉睡到早上；一个人玩的时候，夜晚会跑得更快。
-- 🚧 人们坐下时姿势干净自然。
-- 🚧 Agent 上手：agent 根据一份简短的需求，做出一个能玩的世界（[`docs/onboarding`](docs/onboarding/README.zh-CN.md)）。
-
-## 下载和玩
-
-🚧 macOS、Windows 和 Linux 的下载会随第一个正式版本一起发布。在那之前，请用下面的快速上手。
-
-[指南第 01 章](docs/guide/01-get-mineworld.zh-CN.md)讲了拿到 `mineworld` 命令的两种方式。
-
-## 快速上手
-
-你需要装好 [Rust](https://rustup.rs)（版本会自己装对）和 [Godot 4.7](https://godotengine.org)，并且能在 `PATH` 里找到它们。
-
-3D 角色模型用 [Git LFS](https://git-lfs.com) 存放。先装一次：
-
-- macOS：`brew install git-lfs`
-- Linux（Debian 或 Ubuntu）：`sudo apt install git-lfs`
-- Windows：`winget install GitHub.GitLFS`
+安装 [Rust](https://rustup.rs)，正确的版本会自动装好。然后：
 
 ```sh
-git lfs install             # 每台电脑一次
 git clone https://github.com/yuema137/MineWorld && cd MineWorld
-git lfs pull                # 下载 3D 角色模型
-./mineworld-2d               # 2D 的 market town：点地面走路，点一个人弹出菜单
-./mineworld-slice --world    # 3D 走进咖啡馆，在柜台前按 E 和 Alice 说话
+cargo run -p mineworld-cli -- run worlds/market-town --headless --seed 7 --days 3 --save ../market-town-run
 ```
 
-完全不要画面？让一个世界跑 30 天游戏时间，或者做一个你自己的世界：
+这会构建 `mineworld` 命令，并把 Market Town 运行三天游戏时间，不要图形、不要网络、不要语言模型。
+它每模拟一天打印一行，然后打印人们请求做了什么、每个人走动和说话的次数，以及 `faults 0`（具体数字会随世界内容的改动而变化）：
+
+```text
+[mineworld] run Market Town (market-town): seats alice, bob, carol, …; seed 7; to day 3; …
+day 1  revision 2661  facts 3842
+day 2  revision 5300  facts 7359
+day 3  revision 8021  facts 11021
+requests   buy accepted 47
+requests   eat accepted 109
+requests   sleep accepted 34
+requests   talk accepted 396
+…
+activity   days 1-3  alice move 558 talk 27  bob move 619 talk 30  carol move 441 talk 42  …
+faults     0
+```
+
+用同一个种子再跑一次，得到的是同一个世界。然后读出发生了什么：
 
 ```sh
-cargo run -p mineworld-cli -- run worlds/market-town --headless --seed 7 --days 30
-cargo run -p mineworld-cli -- create my-world
+cargo run -p mineworld-cli -- inspect ../market-town-run --last 5     # 最新的事实，每条都有起因
+cargo run -p mineworld-cli -- biography worlds/market-town --save ../market-town-run --person alice
 ```
 
-### 只要无头模拟：不装 Godot，不装 Git LFS
+只想做模拟？一个约 33 MB 的稀疏克隆可以跳过美术资源和 3D 工具：
+[`docs/HEADLESS_INSTALL.md`](docs/HEADLESS_INSTALL.md)。
 
-做模拟研究可以跳过美术资源，它们占了整个 checkout 的约 90%。你只需要 Git 和 Rust。一个约 33 MB 的稀疏克隆就包含引擎、各个 System 和世界：
+### 2. 走进去（需要 Godot 和 Git LFS）
+
+再安装 [Godot 4.7](https://godotengine.org)（放在 `PATH` 上）和 [Git LFS](https://git-lfs.com)，
+3D 人物模型存放在 Git LFS 里。在你的克隆里：
 
 ```sh
-git clone --filter=blob:none --no-checkout https://github.com/yuema137/MineWorld && cd MineWorld
-git sparse-checkout set --cone .cargo .config authoring cognition/decision cognition/installed \
-  cognition/motivated cognition/price-reporter cognition/rule-controller contracts entities kernel \
-  packages persistence presentation/settings sdk/rust server systems tests/acceptance tests/support \
-  tools/cli tools/launch tools/weather-fetch worldpack worlds
-git checkout main
-cargo build --release -p mineworld-cli
-target/release/mineworld run worlds/market-town --headless --seed 7 --days 3 --save ../market-town-run
+git lfs install && git lfs pull
+./mineworld-2d               # 2D 的 Market Town：点击走路，点击一个人打开菜单
+./mineworld-slice --world    # 3D 的咖啡馆：走进去，在柜台按 E 和 Alice 说话
 ```
 
-每个路径为什么需要、Windows 下的命令、以及已知限制，见 [`docs/HEADLESS_INSTALL.md`](docs/HEADLESS_INSTALL.md)。
+这两个命令适用于 macOS 和 Linux。Windows 请看[指南第 06 章](docs/guide/06-play-it.zh-CN.md)。
 
-想一步步搭自己的世界（两个房间、三个人、一家店），跟着[教程](docs/guide/README.md)做。教程里的每条命令，CI 都会在三个平台上真跑一遍。
+### 3. 搭你自己的世界
 
-想用程序来玩，看 [`clients/agent`](clients/agent/README.md)（Python，或者用 MCP 接 Claude Code 等 agent）。想给角色接语言模型，看 [`cognition/lm-controller`](cognition/lm-controller/README.md)。一个世界能设置的每一项，都在自动生成的[参考手册](docs/reference/README.md)里。
+[指南](docs/guide/README.zh-CN.md)一步步搭一个小世界：两个房间、三个人和一家店。指南里的每条命令都由 CI 在
+macOS、Linux 和 Windows 上运行。或者用几句话描述一个世界，让你自己的编程 agent 来搭：
+[`docs/onboarding/`](docs/onboarding/README.zh-CN.md)。
 
-## 里面有什么
+## 现在能用什么
 
-<p align="center">
-  <img src="docs/assets/readme/whats-inside.webp" alt="里面有什么，今天都在 main 上运行：世界与时间、生活、身体、经济、心智、引擎" width="100%">
-</p>
+✅ 在 `main` 上可用并经过测试 · 🚧 正在做
 
-| | | |
-| --- | --- | --- |
-| 🧱 **内核** ✅<br><sub>时间、空间、事件、存储、重放；在 macOS、Linux、Windows 上结果一致</sub> | 🧩 **18 个 System Pack** ✅<br><sub>说话、交朋友、物品、商店、工作、工资、吃喝、身体、日期、天气，再加一个第三方钓鱼 pack</sub> | 📜 **Interaction List** ✅<br><sub>谁能对谁做什么，每个世界自己定，写成数据</sub> |
-| 🗺️ **2D 客户端** ✅<br><sub>走路、说话、邀请、买、给、吃喝，全走服务器给的菜单</sub> | 🏙️ **3D 客户端** ✅<br><sub>走、跑、跳、进咖啡馆、说话、买东西 · 🚧 完整的街道、Lakeside 的 3D</sub> | 🧠 **AI 角色** ✅<br><sub>本地或在线模型，每个人有自己的记忆和遗忘 · 🚧 共享记忆</sub> |
-| 🤖 **agent 当玩家** ✅<br><sub>Python 库和 MCP；座位规则和真人一样 · 🚧 走 HTTP 远程接入</sub> | 👥 **一起玩** ✅<br><sub>邀请码、断线重连、没人在线时小镇照样运转</sub> | 🧬 **有深度的人物** 🚧<br><sub>精选的属性目录、按人口抽样、可选的 MatrAIx 后端</sub> |
+| 方面 | 状态 |
+| --- | --- |
+| **无头模拟** | ✅ Market Town 只靠规则控制器就能活几个月的游戏时间：人们睡觉、工作、领工资、买食物吃（以千卡计），还会聊天。同一个种子，同一个结果。崩溃后存档能接着运行；`inspect`、`biography`、`perceived` 和 `replay` 读取存档。 |
+| **研究工具** | 🚧 实验运行器（参数扫描、重复运行）和数据导出，排在社会模拟里程碑之后。 |
+| **2D 客户端** | ✅ Market Town：走路、说话、邀请、购买、赠送和吃东西，全部通过服务器提供的菜单。 |
+| **3D 客户端** | ✅ Social Café 和 Market Town：走、跑、跳、进入建筑、说话、购买、坐下。🚧 在 Market Town 通过启动时间检查之前，3D 启动器打开的是 Social Café；Lakeside 的 3D。 |
+| **控制器** | ✅ 规则、motivated、语言模型（本地或在线）、真人或外部 agent，每个 Person 单独选择。 |
+| **agent 当玩家** | ✅ 一个 Python 库和一个 MCP 服务器，所以 Claude Code 等 agent 和人遵守同样的规则来玩（[`clients/agent`](clients/agent/README.md)）。 |
+| **一起玩** | ✅ 邀请码、断线重连，以及一个没人在线时也继续活着的托管小镇。 |
+| **包** | ✅ 对话、关系、物品、商店、工作、食物、睡眠、天气等 System Pack，其中一个来自另一个仓库；每个世界的规则以数据形式写在它的 Interaction List 里。 |
+| **下载** | 🚧 macOS、Windows 和 Linux 的开箱即用版本随第一个发布版提供。 |
+| **第一个里程碑** | 🚧 分成两部分：MVP-0A 无头社会模拟，MVP-0B 可玩的小镇（[`docs/MVP.md`](docs/MVP.md) §13）。 |
 
-✅ 已在 `main` 上并有测试 · 🚧 已设计，正在做。最新细节见 [`docs/MVP_STATUS.md`](docs/MVP_STATUS.md)。
+每个里程碑必须展示什么，列在 [`docs/MVP.md`](docs/MVP.md) §13；按能力记录的证据日志是 [`docs/MVP_STATUS.md`](docs/MVP_STATUS.md)。第一个小镇之后的路线图，从火车连接的
+多个地区到市场和制度，见 [`docs/VISION.md`](docs/VISION.md) §5。
 
-## 范围
+## 接下来去哪
 
-咖啡馆小镇只是第一种组合，不是产品本身。MineWorld 要长成一个 1:1 的数字世界：以后的每个新领域，从市场到政治再到自动驾驶，都是多装几个 pack，内核不会变大。
+| 我想…… | 阅读 |
+| --- | --- |
+| 了解 MineWorld 为什么存在、它不是什么 | [`docs/VISION.md`](docs/VISION.md) |
+| 学习这些词（Person、Place、System、Controller……） | [`docs/CORE_CONCEPTS.md`](docs/CORE_CONCEPTS.md) |
+| 看各部分如何组合在一起 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
+| 手动搭一个世界 | [指南](docs/guide/README.zh-CN.md) |
+| 让 agent 根据一段描述搭世界 | [`docs/onboarding/`](docs/onboarding/README.zh-CN.md) |
+| 不要图形，只跑模拟 | [`docs/HEADLESS_INSTALL.md`](docs/HEADLESS_INSTALL.md) |
+| 写一个包 | [`docs/MODULE_SPEC.md`](docs/MODULE_SPEC.md) |
+| 查每个设置和命令 | [自动生成的参考](docs/reference/README.md) |
+| 给人接上语言模型 | [`cognition/lm-controller`](cognition/lm-controller/README.md) |
+| 用程序或 AI agent 来玩 | [`clients/agent`](clients/agent/README.md) |
+| 浏览全部文档 | [`docs/`](docs/README.md) |
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/scope-zh-dark.svg">
-  <img src="docs/assets/readme/scope-zh-light.svg" alt="范围图。已完成、正在做、计划中，以及长期方向：贸易、股市、政治和自动驾驶测试。" width="100%">
-</picture>
+## 参与贡献
 
-| 阶段 | 内容 | 状态 |
-| --- | --- | --- |
-| **MVP-0** | 一个活的小镇，2D 和 3D 都能玩，可以一个人、和朋友、或和 agent 一起 | ✅ 大部分做完 · 🚧 收尾中 |
-| **下一步** | 火车、公交、出租车连起来的多个小镇；地图；真实地形和水 | 🗺 计划中（[`VISION.md` 第 5 节](docs/VISION.md#5-roadmap-beyond-the-mvp)） |
-| **再往后** | World Creator、pack 生态、公开的常驻世界 | 🗺 计划中 |
-| **长期** | 贸易、市场、政治、自动驾驶测试 | 🔭 是方向，不是承诺（[`VISION.md` 第 7 节](docs/VISION.md#7-long-term-scope-direction-recorded-2026-10-18)） |
-
-## 了解更多
-
-- [`docs/VISION.md`](docs/VISION.md)：为什么做这个，要往哪走
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) 和 [`docs/CORE_CONCEPTS.md`](docs/CORE_CONCEPTS.md)：各部分怎么拼在一起，以及我们用的词
-- [`docs/MODULE_SPEC.md`](docs/MODULE_SPEC.md)：怎么写 pack，包括 Interaction List
-- [`docs/reference/`](docs/reference/README.md)：一个世界能设置的每个字段，从代码自动生成
-
-**用到的技术**：Rust · Godot 4.7 · Python · SQLite · Model Context Protocol。
-
-**参与贡献**：先读 [`CLAUDE.md`](CLAUDE.md) 和 [`docs/ENGINEERING_RULES.md`](docs/ENGINEERING_RULES.md)；`python3 scripts/ci_layer.py fast` 会跑快速检查。如果你的改动改变了某条命令的输出，用 `MINEWORLD_WRITE_GUIDE=1` 重新录制指南（[`docs/GUIDE_FORMAT.md`](docs/GUIDE_FORMAT.md) §11.2）。如果你也希望这样的世界存在，点个 ⭐ 能帮更多人找到这个项目。
+请先读 [`CLAUDE.md`](CLAUDE.md) 和 [`docs/ENGINEERING_RULES.md`](docs/ENGINEERING_RULES.md)，它们说明改动如何
+规划、评审和检查。技术栈：Rust、Godot 4.7、Python、SQLite 和 Model Context Protocol。如果你希望这样的世界存在，
+点一个 ⭐ 能帮更多人找到这个项目。
 
 ## 许可证
 
-MIT。例外是 `clients/3d-spike/tools/blender/` 里的 Blender 脚本，它们用到了 Blender 的 GPL 接口，所以是 GPL-2.0-or-later。别人做的美术素材是 CC0。每件美术素材的来源，包括用 AI 工具做的部分，都列在 [`NOTICE`](NOTICE) 里。`docs/images/readme/` 和 `docs/assets/readme/` 里的截图、短片和示意图是为这个项目做的；短片剪自[介绍视频](https://github.com/yuema137/MineWorld/releases/tag/promo-v2.2)，视频旁白是 AI 生成的语音。
+MIT，但 `clients/3d-spike/tools/blender/` 里的 Blender 脚本除外：它们使用 Blender 的 GPL 接口，因此是
+GPL-2.0-or-later。来自他人的美术资源是 CC0。每一份美术资源的来源，包括用 AI 工具制作的部分，都列在
+[`NOTICE`](NOTICE) 里。`docs/images/readme/` 和 `docs/assets/readme/` 里的截图、短片和图表是为本项目制作的；
+短片剪自[介绍视频](https://github.com/yuema137/MineWorld/releases/tag/promo-v2.2)，视频旁白是 AI 生成的声音。
