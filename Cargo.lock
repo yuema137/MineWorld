@@ -1226,6 +1226,7 @@ dependencies = [
  "mineworld-motivated",
  "mineworld-price-reporter",
  "mineworld-rule-controller",
+ "mineworld-scheduled",
 ]
 
 [[package]]
@@ -1589,6 +1590,19 @@ dependencies = [
  "serde-saphyr",
  "serde_json",
  "thiserror",
+]
+
+[[package]]
+name = "mineworld-scheduled"
+version = "0.1.0"
+dependencies = [
+ "mineworld-contracts",
+ "mineworld-decision",
+ "mineworld-notices",
+ "mineworld-packages",
+ "schemars",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

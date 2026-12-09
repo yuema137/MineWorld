@@ -19,6 +19,7 @@ use crate::format::{ClassRef, Roster};
 use crate::model::ModelId;
 use crate::models::{Catalog, Decoded};
 use crate::read::{DecisionList, Fallback, MemoryChoice};
+use crate::scheduled::ScheduledEntry;
 
 /// An operator's `--seat-model SEAT=MODEL`, as given.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -92,6 +93,10 @@ pub struct ResolvedSeat {
     pub chain: Vec<String>,
     /// The memory choice; `None` when no `memory:` entry and no `memory:` default applies.
     pub memory: Option<MemoryPolicyChoice>,
+    /// The seat's scheduled acts, in the order written; empty when the file schedules none for it.
+    /// Independent of the model: whatever drives the seat, the band runs before it
+    /// (`pr-scheduled-acts.md` §4.2).
+    pub scheduled: Vec<ScheduledEntry>,
 }
 
 /// A decision list resolved for every seat, in roster order.
@@ -100,6 +105,7 @@ pub struct ResolvedDecisions {
     source: Source,
     seats: Vec<ResolvedSeat>,
     memory_present: bool,
+    file: String,
 }
 
 impl<C: Catalog> DecisionList<C> {
@@ -133,6 +139,7 @@ impl<C: Catalog> DecisionList<C> {
                 assigned,
                 chain,
                 memory: self.memory_of(&entry.seat, &entry.class),
+                scheduled: self.scheduled.get(&entry.seat).cloned().unwrap_or_default(),
             });
         }
         Ok(ResolvedDecisions {
@@ -142,6 +149,7 @@ impl<C: Catalog> DecisionList<C> {
             },
             seats,
             memory_present: self.memory.is_some(),
+            file: self.file.clone(),
         })
     }
 
@@ -265,9 +273,20 @@ impl ResolvedDecisions {
         self.seats.get(k).and_then(|seat| seat.drives.as_ref())
     }
 
+    /// Whether any seat has scheduled acts.
+    pub fn scheduled_present(&self) -> bool {
+        self.seats.iter().any(|seat| !seat.scheduled.is_empty())
+    }
+
+    /// The file as written in `world.yaml` or passed to `--decisions`; empty for no file.
+    pub fn file(&self) -> &str {
+        &self.file
+    }
+
     /// FNV-1a 64 over the resolved list's canonical encoding: each seat's key, effective model,
-    /// canonical parameters, chain, and — only when the file has `memory:` — its memory choice without
-    /// its source position. For a person to compare two invocations by eye; not evidence.
+    /// canonical parameters, chain, — only when the file has `memory:` — its memory choice without
+    /// its source position, and — only when some seat has scheduled acts — each seat's acts without
+    /// their positions. For a person to compare two invocations by eye; not evidence.
     pub fn digest(&self) -> u64 {
         let canonical: Vec<Canonical<'_>> = self
             .seats
@@ -293,6 +312,17 @@ impl ResolvedDecisions {
                                 .collect()
                         }),
                     })
+                }),
+                scheduled: self.scheduled_present().then(|| {
+                    seat.scheduled
+                        .iter()
+                        .map(|entry| CanonicalAct {
+                            act: entry.act.name(),
+                            instant: entry.instant().seconds(),
+                            window_minutes: entry.window_minutes,
+                            fields: entry.act.fields(),
+                        })
+                        .collect()
                 }),
             })
             .collect();
@@ -348,6 +378,18 @@ struct Canonical<'a> {
     chain: &'a [String],
     #[serde(skip_serializing_if = "Option::is_none")]
     memory: Option<Option<CanonicalMemory<'a>>>,
+    /// Only when some seat has scheduled acts, so a list without any keeps the digest it had
+    /// (`pr-scheduled-acts.md` §4.5).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    scheduled: Option<Vec<CanonicalAct<'a>>>,
+}
+
+#[derive(Serialize)]
+struct CanonicalAct<'a> {
+    act: &'a str,
+    instant: i64,
+    window_minutes: u32,
+    fields: &'a serde_json::Map<String, serde_json::Value>,
 }
 
 #[derive(Serialize)]
