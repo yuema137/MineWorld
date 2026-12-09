@@ -193,3 +193,16 @@ feasible at this setting", and the Holm family shrinks to the remaining outcome.
 - **Homes** (Market Town two-quarters, rule): pairs in the same home talk more per pair (37.1 against 25.9), but
   less per co-present hour (0.22 against 0.89), because the homes are crowded places. Homophily is again
   co-presence.
+
+**Phase 1b: the 5-day scripted baselines** (seeds 1–10 and 101–102, `mt-two-quarters-decay30`, faults 0; evidence:
+`results/phase1b-t1-5d-summary.tsv`).
+
+| Arm | `spoke` | friendly ties | isolates | clustering − null | divergence gap (seeds with both classes) | declines |
+| --- | --- | --- | --- | --- | --- | --- |
+| rule, 5 days | 624 | 13.8 | 0 | 0.28 − 0.76 = −0.48 | +0.07 [−0.05, 0.21] (12/12) | 34.8 |
+| motivated, 5 days | 110 | 0.6 | 9.9 | undefined (no ties) | −0.24 [−0.51, 0.04] (8/12) | 26.0 |
+
+- In 5 days, `motivated` forms almost no friendly ties, so it misses D's minimum in essentially every seed. Under the F1
+  rule its D value becomes max(0, rule's value) = 0, because rule's value is negative. **D's comparator is therefore
+  about 0 per seed**: luna must show clustering at least 0.10 above the co-presence null.
+- `motivated`'s C gap is defined in 8 of 12 seeds. The other seeds take `rule`'s gap (F1, C).
