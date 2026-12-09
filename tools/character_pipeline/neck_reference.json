@@ -113,9 +113,9 @@
       },
       {
         "reading": "neck.stand_change_mm",
-        "value": -16.6,
+        "value": -14.0,
         "lane": "cast re-fit through fit_bind.py (fix/cast-neck-refit-19b, after #608)",
-        "why": "fitted before the neck fix (Neck -> Head off CharMorph's 20.7 deg, see neck.tilt_deg): the standing link moves -16.6..-12.5 mm from the authored one; the re-fitted body moves -11.9..-8.4 mm (scratch probe 2026-12-05) and passes"
+        "why": "fitted before the neck fix (Neck -> Head off CharMorph's 20.7 deg, see neck.tilt_deg): the standing link moves -16.6..-12.5 mm from the authored one; the re-fitted body moves -11.9..-8.4 mm (scratch probe 2026-12-05) and passes; with the S26-ac arm tables the whole Stand reading shifts by +2.6 mm (the arms clear the trunk, and the upper-chest vertices that frame the cervicale follow the abducted upper arms by skinning), now -14.0..-9.9 mm"
       }
     ],
     "finn-halvorsen": [
@@ -143,9 +143,9 @@
       },
       {
         "reading": "neck.stand_change_mm",
-        "value": 17.5,
+        "value": 19.0,
         "lane": "cast re-fit through fit_bind.py (fix/cast-neck-refit-19b, after #608)",
-        "why": "fitted before the neck fix (Neck -> Head off CharMorph's 20.7 deg, see neck.tilt_deg): the standing link moves +10.4..+17.5 mm from the authored one; the re-fitted body moves -5.5..+2.9 mm (scratch probe 2026-12-05) and passes"
+        "why": "fitted before the neck fix (Neck -> Head off CharMorph's 20.7 deg, see neck.tilt_deg): the standing link moves +10.4..+17.5 mm from the authored one; the re-fitted body moves -5.5..+2.9 mm (scratch probe 2026-12-05) and passes; with the S26-ac arm tables the whole Stand reading shifts by +1.5 mm (the arms clear the trunk, and the upper-chest vertices that frame the cervicale follow the abducted upper arms by skinning), now +11.9..+19.0 mm"
       }
     ],
     "hana-sato": [
