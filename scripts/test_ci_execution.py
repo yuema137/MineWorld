@@ -256,6 +256,20 @@ class ExecutionTests(unittest.TestCase):
             seen_others += rest
         self.assertEqual(sorted(seen_files), sorted(files))
         self.assertEqual(sorted(map(tuple, seen_others)), sorted(map(tuple, others)))
+        # The probe is never part of the shard basis (it has its own job, #797): a probe-only selection has no areas'
+        # shards, and lm-controller plus the probe shards exactly as lm-controller alone (#809 review mutant).
+        def with_python(python: set[str]) -> dict:
+            chosen_selection = ci_impact.Selection(python=set(python))
+            with patch.object(ci_impact, "select", return_value=chosen_selection):
+                return outputs("cognition/lm-controller/src/mineworld_cognition/memory/store.py")
+
+        probe_only = with_python({ci_layer.PROBE_AREA})
+        self.assertEqual((probe_only["python_shards"], probe_only["python_probe"], probe_only["python"]),
+                         ("[]", "true", ""))
+        lm_alone = with_python({"cognition/lm-controller"})
+        lm_and_probe = with_python({"cognition/lm-controller", ci_layer.PROBE_AREA})
+        self.assertEqual(lm_and_probe["python_shards"], lm_alone["python_shards"])
+        self.assertEqual(lm_and_probe["python_probe"], "true")
         text = (ci_layer.ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
         self.assertIn("impact_python_shards: ${{ steps.classify.outputs.impact_python_shards }}", text)
         job = self._gate(text, "impact-python")
