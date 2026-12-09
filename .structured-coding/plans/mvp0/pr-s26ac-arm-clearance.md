@@ -458,6 +458,19 @@ the pipeline, per body and per Stand frame. The client applies its result.
     (Stand drawn and the gait's recorded walk reading) + 0.1 mm. A linear weight cannot be shown to clear a cross-fade
     by c, but it must never make one worse than either end.
   - If the operator prefers not to gate it now, it is recorded only, and the limitation below is stated in the PR.
+  - **Revised bound, operator-approved 2026-12-09** (relayed by the coordinator, as proposed):
+    - Per arm, the drawn fade's depth is ≤ max(the worse drawn end, the asset-only fade) + 0.1 mm. The
+      correction may never make a fade worse than the uncorrected fade, nor worse than either end.
+    - Vera's strap-grip arm is excluded from AC-11, as it is from AC-1.
+    - Why: the first full run measured drawn fades of 5.5–13.0 mm (hand) on five bodies (alba, carol, grace, hana,
+      ivan), at the fade back into Stand, between ends of 0.0 mm. The asset fades on the same bodies read 32.6–75.1
+      mm. The correction improves every fade, but an intermediate of two clear poses need not be clear, so the
+      frozen bound failed by construction.
+    - Implementation: `ground.blend_failures`, judged after the asset-only run on G-9w's per-arm readings
+      (`sides`).
+    - #608's `StandUp` → Stand end: the table's weight is 0 in every sit state (`Human.stand_weight`), so the
+      end of a stand-up is drawn as the asset until `move` resumes. It is recorded here as §9a.4's limitation,
+      not sampled.
 
 ### 9a.4 What the bake cannot follow (stated limitation)
 

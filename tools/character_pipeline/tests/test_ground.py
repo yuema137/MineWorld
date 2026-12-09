@@ -378,20 +378,29 @@ def test_the_gate_refuses_a_body_drawn_without_its_arm_table(
     assert off["arm_clearance"] == "off"
 
 
-def test_the_cross_fade_may_not_be_deeper_than_either_end() -> None:
-    # AC-11: the drawn Stand 3.9 mm, the walk 24.7 mm; the fade may reach the worse end + 0.1 mm, not past it
-    def arms(blend_limb: float) -> dict[str, object]:
+def _arms(stand: float, walk: float, blend: float, grip_blend: float = 0.0) -> dict[str, object]:
+    """An arms block with per-arm readings: the right arm's limb as given, the left (a strap grip) at
+    `grip_blend` in the fade."""
+
+    def clip(right: float, left: float = 0.0) -> dict[str, object]:
         return {
-            "stand": {"limb_mm": 3.9, "hand_mm": 0.0},
-            "walk": {"limb_mm": 24.7, "hand_mm": 2.0},
-            "blend": {
-                "limb_mm": blend_limb,
-                "hand_mm": 1.0,
-                "at": {"limb": "blend:40 Left sleeve", "hand": ""},
-            },
+            "sides": {"Left": {"limb_mm": left, "hand_mm": 0.0}, "Right": {"limb_mm": right, "hand_mm": 0.0}}
         }
 
-    assert ground.blend_failures(arms(24.8)) == []
-    found = ground.blend_failures(arms(30.0))
-    assert len(found) == 1 and "AC-11 blend limb_mm: 30.0 mm at blend:40 Left sleeve" in found[0]
-    assert ground.blend_failures({"stand": {"limb_mm": 1.0}}) == []  # no cross-fade dumped: not judged
+    return {"stand": clip(stand), "walk": clip(walk), "blend": clip(blend, grip_blend)}
+
+
+def test_the_cross_fade_may_not_be_deeper_than_its_ends_or_the_uncorrected_fade() -> None:
+    # AC-11 as revised by the operator 2026-12-09: drawn Stand 0, walk 0, the asset-only fade 12 mm: a drawn
+    # fade of 10.7 mm passes (the correction made it shallower); 12.2 mm fails (worse than the uncorrected
+    # fade)
+    asset = _arms(80.0, 0.0, 12.0)
+    assert ground.blend_failures(_arms(0.0, 0.0, 10.7), asset) == []
+    found = ground.blend_failures(_arms(0.0, 0.0, 12.2), asset)
+    assert len(found) == 1 and "AC-11 blend Right limb_mm: 12.2 mm" in found[0] and "(12.0 mm)" in found[0]
+    # the worse drawn end also bounds it: a 24.7 mm walk allows a 24.8 mm fade
+    assert ground.blend_failures(_arms(3.9, 24.7, 24.8), _arms(80.0, 24.7, 0.0)) == []
+    # the strap-grip arm is excluded, as from AC-1; without the asset-only reading, nothing is judged
+    assert ground.blend_failures(_arms(0.0, 0.0, 0.0, grip_blend=41.9), asset, ["Left"]) == []
+    assert ground.blend_failures(_arms(0.0, 0.0, 0.0, grip_blend=41.9), asset)
+    assert ground.blend_failures(_arms(0.0, 0.0, 30.0), None) == []

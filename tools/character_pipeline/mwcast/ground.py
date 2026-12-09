@@ -369,8 +369,8 @@ def add_asset_reading(
     clearance off, into `<out>/asset`; each body's G-9w arms block from it is recorded as `arms_asset`, never
     judged. The drawn run's dumps (`<out>/dumps`, kept by the caller) and the asset run's are then compared
     frame by frame (`arm_drawn.compare`: AC-2's forward escape and AC-5's idle and jitter), recorded as
-    `arms_drawn`; a
-    failure fails the body. Both dumps are deleted afterwards unless `keep_dumps`."""
+    `arms_drawn`, and each arm's cross-fade is judged against both (AC-11, `blend_failures`); a failure fails
+    the body. Both dumps are deleted afterwards unless `keep_dumps`."""
     from mwcast import arm_drawn
     from mwcast.frames import read
 
@@ -393,6 +393,12 @@ def add_asset_reading(
                 r.side: {k: v for k, v in r.__dict__.items() if k != "side"} for r in reports
             }
             failed = [f for r in reports for f in r.failures]
+            grip = next((b.grip for b in chosen if b.id == str(row["id"]) and b.grip), "")
+            failed += blend_failures(
+                cast(Mapping[str, object], row.get("arms", {})),
+                cast(Mapping[str, object], found.get("arms")) if found is not None else None,
+                [grip] if grip else [],
+            )
             if failed:
                 row["reasons"] = [*cast(list[str], row.get("reasons", [])), *failed]
                 row["pass"] = False
@@ -455,10 +461,6 @@ def measure(row: dict[str, object], dump: Path, tolerances: Tolerances) -> None:
         row.update(arms.block)
         reasons += list(arms.result.reasons)
         g9w = arms.result.verdict.value
-        blend = blend_failures(cast(Mapping[str, object], arms.block["arms"]))
-        if blend:
-            reasons += blend
-            g9w = "FAIL"
     row["gates"] = {"G-4w": ground.result.verdict.value, "G-9w": g9w}
     row["looked_at"] = list(ground.result.looked_at) + ([] if arms is None else list(arms.result.looked_at))
     row["reasons"] = reasons
@@ -466,27 +468,34 @@ def measure(row: dict[str, object], dump: Path, tolerances: Tolerances) -> None:
     row["probe_agreement_mm"] = agreement(probe, row)
 
 
-def blend_failures(arms: Mapping[str, object]) -> list[str]:
-    """AC-11 (PR S26-ac §9a.3): over the cross-fade out of Stand and back, each arm reading (limb, hand) is
-    no deeper than the worse of its two ends (the drawn Stand and the walk) + 0.1 mm. The table is scaled by
-    Stand's weight there, a linear guess that need not clear by the bound, but must never make the fade worse
-    than either end. A dump without the cross-fade is not judged by it."""
-    blend = arms.get("blend")
-    if blend is None:
+def blend_failures(
+    arms: Mapping[str, object], asset: Mapping[str, object] | None, skip: Sequence[str] = ()
+) -> list[str]:
+    """AC-11 (PR S26-ac §9a.3, revised by the operator 2026-12-09): over the cross-fade out of Stand and back,
+    each arm's reading (limb, hand) is no deeper than the larger of the worse of its two drawn ends (the drawn
+    Stand and the walk) and the asset-only fade, + 0.1 mm. So the correction never makes a fade worse than the
+    uncorrected fade, nor worse than either end. Judged per arm (`sides`), without the arms in `skip` (the
+    strap grip, excluded as from AC-1). A dump without the cross-fade, or a run without the asset-only
+    reading, is not judged by it."""
+    blend = _get(_get(arms, "blend"), "sides")
+    if not isinstance(blend, Mapping) or asset is None:
         return []
     out: list[str] = []
-    for kind in ("limb_mm", "hand_mm"):
-        ends = [_at(arms, (clip, kind)) for clip in ("stand", "walk")]
-        depth = _at(arms, ("blend", kind))
-        if depth is None or any(e is None for e in ends):
+    for side in sorted(cast(Mapping[str, object], blend)):
+        if side in skip:
             continue
-        worst = max(cast(list[float], ends))
-        if depth > worst + BLEND_SLACK_MM:
-            at = _get(_get(blend, "at"), kind.removesuffix("_mm"))
-            out.append(
-                f"AC-11 blend {kind}: {depth} mm at {at}, deeper than the worse end ({worst} mm, stand or "
-                "walk)"
-            )
+        for kind in ("limb_mm", "hand_mm"):
+            depth = _at(arms, ("blend", "sides", side, kind))
+            ends = [_at(arms, (clip, "sides", side, kind)) for clip in ("stand", "walk")]
+            fade = _at(asset, ("blend", "sides", side, kind))
+            if depth is None or fade is None or any(e is None for e in ends):
+                continue
+            allowed = max(*cast(list[float], ends), fade)
+            if depth > allowed + BLEND_SLACK_MM:
+                out.append(
+                    f"AC-11 blend {side} {kind}: {depth} mm, deeper than both the worse drawn end and the "
+                    f"asset-only fade ({allowed} mm)"
+                )
     return out
 
 

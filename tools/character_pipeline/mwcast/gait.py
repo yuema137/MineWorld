@@ -448,11 +448,22 @@ def _clip_block(per: Sequence[LimbFrame], judged: bool) -> dict[str, object]:
                     d.bound_key,
                     f"{lf.tag} {d.key}",
                 )
+    # each arm's own deepest readings (PR S26-ac AC-11 judges a fade per arm, without the strap-grip arm)
+    sides: dict[str, dict[str, float]] = {}
+    for lf in per:
+        for d in lf.depths:
+            side, _, group = d.key.partition(" ")
+            if group not in ARM_GROUPS:
+                continue
+            kind = "hand_mm" if group == "hand" else "limb_mm"
+            entry = sides.setdefault(side, {"limb_mm": 0.0, "hand_mm": 0.0})
+            entry[kind] = max(entry[kind], _r(d.worst_mm))
     return {
         "limb_mm": _r(worst["limb"].depth),
         "hand_mm": _r(worst["hand"].depth),
         "keys": {kind: w.key for kind, w in worst.items()},
         "at": {kind: w.at if w.depth > 0 else "" for kind, w in worst.items()},
+        "sides": dict(sorted(sides.items())),
         "frames": len(per),
         "judged": judged,
     }
