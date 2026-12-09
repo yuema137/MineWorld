@@ -3,8 +3,9 @@
 **Status:** specification, 2026-12-06 (`DECISIONS.md` ARC-378; plan
 [`.structured-coding/plans/dual-platform/overall.md`](../.structured-coding/plans/dual-platform/overall.md) step
 DP-1, operator ruling 2026-12-06).
-**Audience:** coding agents, and anyone keeping the README's "Headless only" section correct. The README
-section is the human summary; this file is the authority for its commands.
+**Audience:** coding agents, and anyone keeping the README's headless start ("Try it", step 1, and its
+link to this file) correct. The README is the human summary; this file is the authority for the sparse
+clone's commands, which the README no longer repeats.
 
 This document gives the smallest checkout that builds and runs a MineWorld world with no renderer: a sparse
 partial clone of the **shared skeleton** plus the **simulation stack** (`ARCHITECTURE.md` §14 note of

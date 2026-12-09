@@ -132,6 +132,17 @@ pack. Reader-derivation is the fallback if goldens churn is unwelcome (Q-AD-1).
     the meal test fail by name.
 - **AC-AD-2:** `mineworld replay` of that save reproduces every fact byte for byte.
 - **AC-AD-3:** A world without `conversation` and `consumption` (bodies-yard) keeps its `scripts/baselines.txt` keys.
+  - **Amendment 2026-12-06 (operator approved, relayed by the coordinator; AD-a discovery):** the bodies-yard wording is
+    a factual error in the frozen design. `worlds/bodies-yard/world.yaml` composes `conversation`, so its keys move with
+    AD-a, and no shipped world lacks the pack. AC-AD-3 now reads: *a world without the `conversation` (or
+    `consumption`) pack is unchanged.* For conversation this is shown by
+    `systems/conversation/tests/conversation_and_presence.rs`
+    `disabling_conversation_makes_talk_unavailable_with_nothing_else_changing`, which compares entities, presence,
+    relations and arrivals between two worlds differing only in that pack. For consumption the matching test is
+    `systems/consumption/tests/removable.rs` `a_world_without_consumption_offers_no_meal_answers_unavailable_and_holds_still`,
+    with negative control M-E7. It is narrower than the conversation test: it checks that no `eat`/`drink` is offered,
+    that both answer `Unavailable` with no facts, and that holdings are unchanged, but it does not compare the rest of
+    the world's state. AD-b decides whether that is enough or widens it.
 - **AC-AD-4 (added 2026-12-05; operator approved in the primary session, after red-team finding B2 of
   `_reviews/669-20261205.md`):** a conversation, and a meal, that is in progress when the world is saved and restarted
   still ends correctly after the restart, with the same end fact (`first_line_at`, `last_line_at`, `lines`; the meal's
@@ -145,6 +156,179 @@ pack. Reader-derivation is the fallback if goldens churn is unwelcome (Q-AD-1).
 2. **AD-b — meal Process** (D-AD-2): consumption pack, README, MODULE_SPEC, AC-AD-1 meal half, one re-record.
 
 The two PRs are independent and can run in parallel. Either may merge first; the second rebases and re-records.
+
+## 6a. AD-a — execution contract and ledger (conversation Process)
+
+**Status:** IN EXECUTION (2026-12-05). Session: AD-a implementation subagent. Worktree
+`/Users/yuema137/mineworld-worktrees/impl-ad-a`, branch `mvp0/pr-ad-a-conversation`, base `origin/main @ 963f0ae5`
+plus `origin/docs/plan-action-duration` (this design, AC-AD-4 at `ec821012`).
+
+### Execution contract
+
+| Item | Contract |
+| --- | --- |
+| Scope | D-AD-1 only: the `conversation` Process in `systems/conversation`, `conversation-ended`, its section `FactDecl`, the pack README, MODULE_SPEC §4.2, the generated reference, a cognition memory renderer for the new fact (red-team M2), goldens. No kernel, contract, client, server-protocol or `ARC-67` change; no per-line duration; no consumption code (AD-b). |
+| Affected paths | `systems/conversation/**`, `cognition/lm-controller/src/mineworld_cognition/memory/render/{__init__,conversation}.py`, `cognition/lm-controller/tests/{memory_fixtures,test_memory_render}.py`, `docs/MODULE_SPEC.md`, `docs/reference/**` (generated), `scripts/baselines.txt`, `tools/cli/tests/fixtures/**` (re-recorded only), this section. |
+| Invariants | One owner (conversation owns the Process and the fact); the start rule `continues_a_conversation` keeps deciding begin/continue (B1); the end fact's inputs live in persisted Process state (AC-AD-4); replay determinism (wake = integer function of fact instants and section data). |
+| Acceptance | AC-AD-1 conversation half, AC-AD-2, AC-AD-3, AC-AD-4 (conversation), a planted mutation caught by name, goldens re-recorded once with `reason` lines. |
+| Validation | `cargo fmt`, `cargo clippy -D warnings` and `cargo test` on touched crates and the neighbouring crates that compose conversation; `ruff`, `pyright`, `pytest` on the touched cognition files; the cli test binaries whose fixtures move. No full-workspace local run (R-LOAD-1); CI on the exact head is the gate. |
+| Limits | No paid generation; no Godot; no milestone dispatch. Merge after #565 (M2). |
+
+### Bounded details resolved in execution
+
+- **BD-a1 — the wake instant is `last line + gap + 1 s`, not `last line + gap`.** The rule continues while the silence is
+  at most `gap` (inclusive). The kernel refuses a request at or after an instant at which a wake is still due
+  (`KernelError::ScheduledWorkDue`, `kernel/src/dispatch.rs`), so a run loop always fires a due wake before a request at
+  the same instant. A wake at `last + gap` would therefore end a conversation that a line at exactly `last + gap` should
+  continue; at `+ 1 s` the Process ends exactly when the rule stops continuing. Pinned by
+  `a_conversation_ends_when_the_silence_passes_the_gap_and_a_later_line_starts_another` (a line at exactly `gap` keeps it).
+- **BD-a2 — the start rule stays `continues_a_conversation` (red-team B1), and the Process follows it.** The design's
+  "in conversation = the Process exists" and the history rule agree in every world that leaves `remember` and `gap`
+  alone. Where they could part, the rule decides: a line the rule begins anew while the Process runs (a listener with
+  `remember: off`, as the README has documented since IL-e) first ends the running Process at that line
+  (`conversation-ended`, caused by the action), then begins a new one; a line the rule continues with no Process running
+  (a larger `gap` here than where the last line was said) begins one. So every `conversation-started` has exactly one
+  `conversation-ended` or is open, and a pair's conversations never overlap. No wake re-check is needed: every line
+  moves the wake, so at the wake no remembered line of the pair is within the gap.
+- **BD-a3 — `conversation-ended` is stated at the Process's place** (where the conversation began), with the same audience
+  lookup as `conversation-started` (participants unless the list narrows it), speaker as participant 0.
+- **BD-a4 — `SystemVersion` 4 → 5** (declaration gains a fact; the section gains a `FactDecl`). Old saves are refused at
+  resume as composition drift, as AC-AD-4 and N2-I14 expect.
+
+### Commit ledger
+
+| # | Commit | Implementation | Deterministic validation | LLM logic review |
+| --- | --- | --- | --- | --- |
+| 1 | `feat(conversation): a conversation is a Process and has an end` | [x] `process.rs` (kind, persisted state, `ends_after`, pair lookup), `event.rs` `ConversationEnded`, `system.rs` `keep_or_begin`/`ended`/`wake`, section `FactDecl`, version 5 | [x] `cargo test -p mineworld-conversation`: 4 binaries, 22 tests PASS (`conversation_process` 4, `conversation_and_presence` 14, `forgetting` 1, unit 2); clippy `-D warnings` clean; fmt clean | [x] see review items below |
+| 2 | `feat(cognition): remember a conversation's end with its extent` | [x] renderer `conversation_ended` (`I talked with Bob, Day 1 12:00 to 12:05 (4 lines)`), importance 300 with me / 100 without | [x] `pytest test_memory_render.py` 17 PASS; ruff, ruff format, pyright clean | [x] |
+| 3 | `docs: conversation Process in README, MODULE_SPEC §4.2, reference` | [x] | [x] `mineworld reference --out docs/reference` regenerated (2 files) | [x] |
+| 4 | `test(cli): conversation is at v5 in the composition lines` | [x] `inspect.rs`, `social_composition.rs` | [x] both binaries PASS | [x] version strings only |
+| 5 | `test(goldens): re-record the cli summaries for conversation-ended` | [x] decisions 30-day, lakeside doorways-only, posture_life x3 (+ SOURCE.md), pre-n2 2-day (+ SOURCE.md) | [x] `decisions`, `lakeside_bodies`, `posture_life`, `sleep_until`, `inspect`, `social_composition` PASS; posture-withheld independence check PASS byte-for-byte; withheld-offer build and unmodified build print the identical 87 compared lines | [x] only `conversation-ended` lines, day counts and fingerprints move |
+| 6 | `test(goldens): baselines for conversation-ended` | [x] `scripts/baselines.txt`, every key of the four worlds, one `reason AD-a` line each | [x] long record of `57d5b4e6` (Darwin/arm64, 1 578 s); `ci_parity baseline check` PASS | [x] |
+
+### Acceptance evidence
+
+- AC-AD-4: `a_conversation_running_at_a_restart_ends_exactly_as_an_uninterrupted_one` — restart after 1, 2 and 3 lines in a
+  real SQLite save, each resumed world has the Process running, and the end fact's instant, payload bytes and causation equal
+  the uninterrupted run's; `verify` replays each save from genesis. PASS.
+- A new line after the end begins a new conversation; two pairs keep separate Processes; `remember: off` closes the running
+  one first. PASS.
+- **Planted mutations** (each restored after): M1 remove the `reschedule_process` call → `conversation_process` fails 2 tests
+  by name (`a_conversation_ends_…`, `a_conversation_running_at_a_restart_…`); M2 the wake never ends the Process →
+  `a_reply_continues_the_conversation_and_a_later_greeting_starts_another` fails; M3 wrong `last_line_at` (first instead of
+  now) → the same 2 `conversation_process` tests fail. CAUGHT.
+
+- AC-AD-1 (conversation half), Market Town headless, 2 days, union of every resident's `perceived --json`, checked by a
+  scratch script: seed 7 — 173 `conversation-started`, 173 `conversation-ended`, 0 open, 0 problems; seed 11 — 136 / 136,
+  0 open, 0 problems (every end matches its pair's start; `first_line_at`, `last_line_at` and `lines` equal the pair's `spoke`
+  facts in between). Social Café 30 days: 5 514 / 5 514; Lakeside 30 days: 5 764 / 5 764; consults, requests and activity
+  lines identical to the pre-AD-a goldens (no decision change).
+- AC-AD-2: `mineworld replay worlds/market-town` of the seed-7 2-day save: 5 359 revisions re-executed, 7 471 facts and 4
+  snapshots reproduced byte for byte. PASS. (Headless runs end with no open conversation; the open-Process replay is covered
+  by the AC-AD-4 test, whose saves are resumed — tail re-executed — and `verify`d with a conversation open.)
+- AC-AD-3 (amended 2026-12-06, see §5): **premise wrong.** bodies-yard composes `conversation` (`worlds/bodies-yard/world.yaml`), so its keys move like the
+  towns' (`facts conversation-ended 89 130` in 300 days). No shipped world lacks conversation; the intent (a world without the
+  pack is unchanged) is held by `disabling_conversation_makes_talk_unavailable_with_nothing_else_changing`. Flagged to the
+  operator as a correction of the AC's named world, not of its intent.
+- Before / after, Social Café seed 7, day 1, Alice's perceived stream: before (`a9cc944d` build) `968 36906
+  conversation-started`, `969 36906 spoke`, then the next pair's `1448 45002 conversation-started` with nothing in between;
+  after, `976 36906 spoke` … `990 37207 conversation-ended caused_by=process:26` with payload `{first_line_at 36906,
+  last_line_at 36906, lines 1}`, and `1535 46209 conversation-ended {first_line_at 45900, last_line_at 45908, lines 2}`.
+
+### Review items (debt, boundaries, sizes)
+
+- Boundaries: the Process kind, its state and the end fact are the conversation pack's; the kernel gains nothing; no reader
+  re-implements the gap rule. Cognition gains one renderer (a reader of the fact), no pack logic.
+- Sizes: `system.rs` 499 → ~600 lines (grows by `keep_or_begin`, `ended`, `wake`; the file was at the ~500 review trigger
+  before; the new Process code that needs no `WorldView` lives in the new `process.rs`, ~130 lines). No function over ~50
+  lines. Recorded as existing size, slightly grown; not split further, to keep the start rule beside the code that applies it.
+- Robustness: an undecodable Process state or a Process without a place fails `wake` with `ProcessNotRunning`, as
+  group-activity does; `lines` saturates.
+- Debt: `ConversationHistory::last_heard_from` remains the start rule's input (no new debt). The pair lookup scans running
+  Processes (`O(processes)` per line); acceptable at town scale, noted for a later index if profiles show it.
+
+### Red-team dispositions (`_reviews/669-20261205.md`)
+
+- **B1** (boundary): resolved by BD-a1 and BD-a2; the start rule is unchanged, the wake is at `+ 1 s`, keyed on the unordered
+  pair, and a test pins a line at exactly `last + gap`. The `+ 1 s` wake was chosen over a wake re-check because the kernel's
+  `ScheduledWorkDue` ordering makes it exact and a re-check could never find a line.
+- **B2** (restart): AC-AD-4 met by persisted Process state and the restart test; SystemVersion bumped (BD-a4).
+- **M2** (LM memory): a renderer replaces the generic line (commit 2). Re-run of #565's dry gates and the Milestone D checks
+  after #565 lands: pending (#565 open at hand-back; it touches no System Pack or world, so no sim golden moves with it).
+- **M3** (goldens): the re-record covers `scripts/baselines.txt`, `tools/cli/tests/fixtures/posture_life/*` (with the
+  posture-withheld independence check) and `pre-n2-market-town/run-seed-7-days-2.txt` (withheld-offer method). Whichever of
+  AD-a and AD-b merges second re-records everything.
+
+### #683 red-team review (`_reviews/683-20261206.md`, PASS-WITH-NITS at `6ce10b50`) and the final-push plan
+
+- **Mutations** (red team, with-slot): wake at `last + gap` KILLED; dropped `set_process_state` KILLED.
+- **Drift check:** a build at the merge base `90fba8b0` matches that commit's `summary-300` baselines in all four worlds,
+  so no drift was folded into the re-record. Clean.
+- **Nit: no equality assertion.** `conversation-ended` = `conversation-started` held in these runs, but it is not a rule,
+  because a run may end with a conversation open. No test asserts it. The golden notes were reworded at `afb3329f`.
+- **Nit: cross-build evidence for AC-AD-3.** A no-conversation variant of one world, run on main and on this branch, is to
+  print byte-identical summaries. **Pending:** done at the final push.
+- **Merge condition** (written in the PR body): after #565, with its dry gates (`g16`, the correction scenario) and the
+  Milestone D context checks re-run on the merged branch.
+- **Final push, in this order,** once #565 and #682 (AD-b) are on main:
+  1. Merge main.
+  2. Re-run the dry gates and Milestone D.
+  3. Run the AC-AD-3 cross-build check.
+  4. Re-record every golden last: `baselines.txt`, the decisions and lakeside summaries, `posture_life` with the
+     posture-withheld check, and pre-N2 with the withheld offer.
+  5. Push once.
+
+### Bringing #683 current (2026-12-06, after #565 and #682 merged; main `31d71760`)
+
+- **Merge `4815f9fa`.** The conflicts were text only, and none was in code: the cli composition lines, now
+  `conversation v5` with `bodies v11`, and AD-a's goldens and their notes. The goldens and notes were taken from main and
+  will be re-recorded once, last, after #601. No conflict touched the conversation pack, AD-b's meal Process, or
+  dialogue B's code.
+- **Gates on the merged tree (Darwin/arm64):**
+  - `mineworld-conversation`: 21 tests, PASS.
+  - `inspect` and `social_composition`: PASS.
+  - Correction scenario `she_answers_with_the_corrected_place_after_a_restart`: PASS.
+  - Gate dry run (`MINEWORLD_CORRECTION_GATE_DRY=1`): PASS, with (e) holding, 7 consults (5 + 1 + 0 across the phases).
+    No `conversation-ended` reached Alice's shown context: the turns are less than the 300 s gap apart.
+  - Milestone D `she_remembers_across_the_two_views`: PASS. Default `milestone_d`: PASS.
+  - pytest `test_memory_render`, `test_milestone_d_replay`, `test_milestone_d_fallback`: 21 passed.
+- **AC-AD-3 across builds.** `worlds/bodies-yard` with `conversation` removed, run headless with seed 7 for 30 days, once
+  by a debug build of main `31d71760` and once by this branch. The summaries, every line but `wall`, are
+  **byte-identical** (sha256 `62bbdd8f…`, 53 lines, 123 154 facts). A world without the pack is unchanged by AD-a.
+
+### Final record (2026-12-07, after #601)
+
+- Merge `d4bf64fa`: a normal merge of main, after #601 and the other merges of 2026-12-06 and 2026-12-07. It merged
+  without conflicts.
+- **Cli goldens.** Re-recorded at `482a4f24`:
+  - Lakeside doorways-only.
+  - posture_life Lakeside and Market Town, by the writer. The posture-withheld independence check passes.
+  - Pre-N2 Market Town, by the withheld-offer method. The unmodified build prints the same 88 lines; new sha256
+    `06bacfbc…`.
+  - Social Café's two summaries already carried AD-a's line and still pass.
+- **Baselines.** All 24 keys come from one long record of `d4bf64fa` (heavy-job slot, 1 725 s) by `baseline write`;
+  `baseline check` PASS. Every earlier reason line is kept, and one AD-a reason line is added per world. Every
+  `summary-*` key grows by exactly one line, the `facts conversation-ended` line.
+
+### CI fix after the final record (2026-12-08, run 47935012830 at `d61b2e29`)
+
+- **Failure on every OS:** `cognition/lm-controller/tests/test_ac10.py::test_no_text_holds_an_entity_id_and_every_payload_decoded`
+  failed with `assert leaks == []` (`['I talked wi…1 line)', …]`).
+  - This is the AP4-4 (d) oracle. It allows numbers in a memory text only inside recall's labelled fields
+    (`tests/ac10_harness.py` `LABELLED`).
+  - The `conversation-ended` renderer wrote `Day 1 12:00 to 12:05 (4 lines)`. The end time and the count fell outside
+    those fields.
+- **Fix:** the renderer now writes the span and count in fields the oracle already allows:
+  - `Day n, HH:MM–HH:MM` within one day, the episode field;
+  - `Day n HH:MM to Day m HH:MM` across midnight;
+  - `n exchanges`.
+  - The oracle is unchanged. `test_memory_render.py` now asserts the property on the three gists.
+  - Local result: `test_ac10.py` 8 passed; `test_memory_render.py` passed; ruff and pyright clean.
+- **Windows `python 2/3` was cancelled, not failed.** It reached the job's 75-minute limit while
+  `test_memory_scale_probe` ran, after a 2 264 s pytest step. The probe took 766 s on Ubuntu and 506 s on macOS in this
+  run. In other PRs' runs without AD-a it took 347–597 s on Ubuntu and 466–507 s on macOS. The Windows 2/3 shard of
+  #fix/leave-waits-closing (run 47942220640) also failed. Nothing points to AD-a, so this is recorded as the Windows
+  shard's capacity, not fixed here.
 
 ## Open questions (each with a recommendation)
 
