@@ -160,6 +160,7 @@ Keys written before the first table of the file.
 | `store` | text, or unset | no | unset | none | The directory of the controller's own state (memory stores, resume secrets, decision logs). A relative path is resolved against this configuration file. It must not be inside a world. |
 | `decisions_json` | text, or unset | no | unset | none | The JSON that `mineworld decisions … --json` printed for the world the server runs. A relative path is resolved against this configuration file. |
 | `seats` | see the description, or unset | no | unset | none | Optional subset of the `lm` seats in `decisions_json` to join. Every entry must be an `lm` seat of that file; unset joins all of them. |
+| `lockstep_attempts` | whole number | no | `3` | >= 1, <= 10 | Under `--lockstep` (`mineworld run --cognition`) only: how many times one model call is sent, the same request each time, before the process reports the model unavailable and the run stops (resumable), from 1 to 10. A hosted seat ignores it. |
 
 ## Examples
 

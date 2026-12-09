@@ -775,6 +775,14 @@
       "title": "Invite Env",
       "type": "string"
     },
+    "lockstep_attempts": {
+      "default": 3,
+      "description": "Under `--lockstep` (`mineworld run --cognition`) only: how many times one model call is sent, the same request each time, before the process reports the model unavailable and the run stops (resumable), from 1 to 10. A hosted seat ignores it.",
+      "maximum": 10,
+      "minimum": 1,
+      "title": "Lockstep Attempts",
+      "type": "integer"
+    },
     "memory": {
       "$ref": "#/$defs/MemoryConfig",
       "description": "The `[memory]` table: where seats' memory is stored."
