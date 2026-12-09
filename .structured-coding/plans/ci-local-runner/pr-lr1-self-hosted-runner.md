@@ -1,8 +1,15 @@
 # PR LR1 — CI on this Mac: a self-hosted GitHub Actions runner
 
-**Lifecycle:** DRAFT revision 2, for red-team re-review and operator freeze. **Not frozen.** Nothing may be
+**Lifecycle:** DRAFT revision 3, for red-team re-review and operator freeze. **Not frozen.** Nothing may be
 installed, registered, or changed in a workflow or a repository setting until the operator freezes this design.
 Revision 1 (`eab52559`) failed red-team review (`_reviews/804-20261209.md`, R1-R8, N1-N4); §11 traces each finding.
+Revision 2 (`79532df8`) offered Option S (macOS local) and Option L (also Linux local, in a VM). **The operator
+chose the compromise ("折中吧", 2026-12-09):**
+- only the macOS jobs move to this Mac;
+- Linux and Windows stay GitHub-hosted. Windows still runs whenever impact selection reaches it, and a PR
+  that changes CI keeps one full run;
+- no Docker runner at all.
+Option L, the VM and every Linux-on-this-Mac item are removed in this revision.
 **Requirement (operator, 2026-12-09):** "ci用本地的 别用github的" ("use local CI, not GitHub's"). The coordinator
 chose the option: this Mac becomes a GitHub self-hosted runner.
 **Effort:** `ci-local-runner`, one PR (LR1). This file is the step design and the PR design at once.
@@ -11,7 +18,6 @@ chose the option: this Mac becomes a GitHub self-hosted runner.
 - Apple silicon `arm64`, macOS 26.2, 10 cores, 24 GiB RAM, 71 GB free disk.
 - Memory is already under pressure from the agents: swap used 8.2 of 9.2 GiB, about 64 MiB of free pages.
 - Docker Desktop 29.7.2: an aarch64 VM, 7.7 GiB, sharing `/Users` as `yuema137`.
-- `limactl` is installed (Homebrew); colima and tart are not.
 - The repository is PUBLIC.
 - Required checks on `main`: `fast`, `test`, `test-macos`, `removability`, `test-windows`.
 - Fork-PR approval policy today: `first_time_contributors`.
@@ -21,36 +27,24 @@ chose the option: this Mac becomes a GitHub self-hosted runner.
 
 ---
 
-## 0. The plain answer, and the decisions for the operator
+## 0. Ruling and remaining operator decisions
 
-**A fully local runner is not sound on this machine as it stands, so it is not proposed.**
-- **Isolation (R2).** A Linux runner on Docker Desktop can mount and read the operator's credentials. Docker
-  Desktop shares `/Users` as `yuema137`, so any job's `docker run -v /Users/yuema137:/h` reads
-  `secrets.env`, the ssh keys, the gh token and the agents' auth files.
-- **Memory (R8).** The machine is already deep in swap before any CI job runs.
+**Ruled (2026-12-09).** macOS jobs run here on a native runner as `mwci`. Linux, Windows and the light jobs
+(`changes`, the gates) stay GitHub-hosted. There is no Docker runner.
 
-What can be made sound is a split. Two options follow; the operator chooses (Q-LR-1).
-
-| Option | macOS jobs | Linux jobs | Windows jobs | Light jobs (`changes`, gates) |
-| --- | --- | --- | --- | --- |
-| **S (recommended): split** | here, native runner as `mwci` | GitHub-hosted | GitHub-hosted | GitHub-hosted |
-| **L: split plus local Linux** | here | here, in a dedicated lima VM run by `mwci`, nothing shared from the operator's home | GitHub-hosted | GitHub-hosted |
-
-Option L is offered only behind a measured pilot that shows the memory fits (A-LR-7). Option S needs no VM
-and no Docker.
+**Why nothing more is proposed.** A Linux runner on Docker Desktop could read the operator's credentials:
+Docker Desktop shares `/Users` as `yuema137`. The machine is also already swapping before any CI job.
 
 | Q | Question | Recommendation |
 | --- | --- | --- |
-| Q-LR-1 | Option S or L | **S** now; L only after A-LR-7 passes on S's pilot plus a lima trial. |
-| Q-LR-2 | Windows per PR (R7) | **(a) keep GitHub-hosted Windows whenever impact selection reaches it**, as today; it can't run here anyway. Alternative (b) is in §5. Never a green `test-windows` that ran nothing. |
-| Q-LR-3 | Repo settings: approval policy `all_external_contributors` (a precondition, I-LR-2) and the variable `CI_RUNNER` | Approve both. |
-| Q-LR-4 | The `mwci` user, created with its own primary group (not `staff`); runner root `/Users/mwci/ci-runner` | Approve. It needs `sudo` once, an operator step (§2). `mineworld-worktrees/ci-runner` becomes a symlink for the operator's convenience; `mwci` needs no access into `/Users/yuema137`. |
-| Q-LR-5 | Concurrency of local CI jobs | **1** while swap stays above 4 GiB used; **2** only after A-LR-7. |
-| Q-LR-6 | `nightly.yml` and `weekly.yml` | Stay hosted. |
+| Q-LR-1 | Repo settings: approval policy `all_external_contributors` (a precondition, I-LR-2) and the variable `CI_RUNNER` (the switch, §8) | Approve both. |
+| Q-LR-2 | The `mwci` user: its own primary group (not `staff`), runner root `/Users/mwci/ci-runner`, a root-owned LaunchDaemon | Approve. It needs `sudo` once, an operator step (§2, §6). `mineworld-worktrees/ci-runner` is a symlink for the operator's convenience; `mwci` needs no access into `/Users/yuema137`. |
+| Q-LR-3 | Moving the slot lock directory to `/Users/Shared/mineworld-slots`, so `mwci` can take a slot (§3, C-2) | Approve. `with-slot.sh` reads both paths for a week. |
+| Q-LR-4 | Concurrency of local macOS jobs | **1**. Raise to 2 only if A-LR-7 shows peak swap under 6 GiB. |
 
 ## 1. Scope
 
-**In scope (Option S):**
+**In scope:**
 - `runs-on` of the macOS jobs: `test-macos-archive`, `test-macos-shard`, `impact-core-native` (mac leg),
   `impact-python-macos`, `python` (macos legs), `platforms` (macos leg), `mac`.
 - `runner.arch` in every cache key that the moved jobs share with hosted jobs.
@@ -58,7 +52,7 @@ and no Docker.
 - An ARC record and an ARC-154 note.
 
 **Out of scope:**
-- Linux and Windows jobs and their runners, unless Option L is chosen.
+- Linux and Windows jobs: they stay GitHub-hosted, unchanged.
 - `ci_impact.py` and `ci_changes.py` selection.
 - Job names and required checks.
 - Test content, nightly and weekly.
@@ -101,9 +95,6 @@ is not a control. The job-started hook is the control.
   mwci`). It is never stored, exported or placed in a container.
 - **Canary (A-LR-2c).** A file `~/.config/mineworld/ci-canary`, mode 600, owned by `yuema137`. A pilot job tries
   to read it by path, through `/Users/yuema137` traversal and through `find /Users`, and must fail all three.
-- **Option L only.** The lima VM is created by `mwci` with `mounts: []`, so it shares nothing from the host. The
-  workspace is cloned inside the VM, and Docker runs inside the VM. Agents' Docker Desktop use is untouched.
-
 ## 3. Load, slots and disk
 
 - **Slots, held by a host process tied to the job (R4).** The job-started hook (as `mwci`):
@@ -124,12 +115,12 @@ is not a control. The job-started hook is the control.
     50 GB it fails the job with `disk floor: N GB free`.
   - **Reviews classify such a failure as INCONCLUSIVE, never FAIL** (ARC).
   - Job completed: no wipe of `target/`. A warm target is the point of a local runner. The 55 GB prune bounds it.
-- **Memory.** Concurrency 1 (Q-LR-5). The hook also waits while swap used is above 8 GiB (`sysctl
+- **Memory.** Concurrency 1 (Q-LR-4). The hook also waits while swap used is above 8 GiB (`sysctl
   vm.swapusage`), logging why, so a job never starts into a swapping machine.
 
 ## 4. Architecture and the moved jobs (R3)
 
-**Option S moves only macOS jobs**, and those already run on arm64 macOS when hosted (`macos-26`). Godot's macOS
+**Only macOS jobs move**, and those already run on arm64 macOS when hosted (`macos-26`). Godot's macOS
 build, uv and rustup behave the same. Each moved job is audited in C-1:
 
 | Job | Steps | Local assumption to cover |
@@ -147,24 +138,13 @@ build, uv and rustup behave the same. Each moved job is audited in C-1:
   It refuses to start on any miss and names it.
 - **Cache keys.** Every `actions/cache` key used by a moved job gains `${{ runner.arch }}` and the runner kind:
   `-local` versus hosted, so a warm local `target/` is never uploaded over a hosted one or the reverse.
-- **Option L additionally needs:**
-  - an arm64 Godot pin in `ci_godot.py` beside the x86_64 one, selected by architecture, with the arch in the
-    Godot cache key;
-  - `sudo apt-get` available, which holds in a lima Ubuntu VM;
-  - the `layer` action's `$HOME/.mineworld-ci-cargo` and `$RUNNER_TEMP` at real VM paths, which holds because the
-    runner runs in the VM, not in a container.
-  `fast` stays hosted under Option L until an arm64 `fast` run passes with `gdscript=true`.
 
-## 5. Windows (R7)
+## 5. Windows (R7, ruled)
 
-- **(a) Recommended: unchanged.** Hosted Windows runs whenever impact selection reaches it, as the ruling of
-  2026-12-06 made `test-windows` required. The 2026-12-09 ruling says "use local CI" and does not address
-  Windows, which cannot run here.
-- **(b) Alternative, only if the operator rules it:** Windows deferred to milestone and nightly.
-  - `test-windows`'s check-run title and summary say "Windows NOT RUN, deferred (ruling <date>)".
-  - A nightly Windows failure opens a blocking issue.
-  - Windows-specific changes (`cfg(windows)`, `*.ps1`, the platform markers of `ci_impact.py`) still select hosted
-    Windows on the PR.
+- **Unchanged and GitHub-hosted.** Hosted Windows runs whenever impact selection reaches it (operator
+  2026-12-09; `test-windows` required since 2026-12-06). LR1 edits no Windows job.
+- `test-windows` is never a green check that ran nothing. Its existing behaviour stands: a gate whose work was
+  not selected says why in its summary.
 - **A PR that changes CI keeps one full run on its final head** (rule of 2026-11-27), LR1 included.
 
 ## 6. Runner lifecycle
@@ -188,14 +168,11 @@ build, uv and rustup behave the same. Each moved job is audited in C-1:
 
 ## 7. Pilot, throughput and the rollback trigger (R6, R8)
 
-**Corrected estimate.** Option S's local work is the macOS job-minutes alone:
+**Corrected estimate.** The local work is the macOS job-minutes alone:
 - an impact run carries 96 min (#788, 48317911856) and a full run 228 min (48208535669);
 - at concurrency 1 and an unmeasured speed factor of 1, that is about **1.6 h** per impact run and **3.8 h** per
   full run of macOS work;
 - it is serial with other PRs.
-
-For Option L, Linux alone adds about **2.9 h** (impact) and **4.6 h** (full) at concurrency 2 (red-team figures),
-before the agents' CPU share.
 
 **The pilot (acceptance, A-LR-6 and A-LR-7).**
 - One impact run and one full run on the real runner, with agents active.
@@ -251,16 +228,16 @@ before the agents' CPU share.
 - **A-LR-4:** below the disk floor a job fails with `disk floor`, and is classified INCONCLUSIVE.
 - **A-LR-5:** `CI_RUNNER=hosted` sends the next run to hosted runners, and queued runs are cancelled and rerun.
 - **A-LR-6:** the pilot's wall times are recorded, per job, against hosted.
-- **A-LR-7:** the pilot's peak memory pressure and swap are recorded. Q-LR-5's concurrency 2, and Option L, need
-  swap under 6 GiB at peak.
+- **A-LR-7:** the pilot's peak memory pressure and swap are recorded. Q-LR-4's concurrency 2 needs swap under 6 GiB at
+  peak.
 
 ## 11. Red-team findings traced
 
 | Finding | Resolution |
 | --- | --- |
 | R1 | I-LR-1 is now a root-owned runner hook reading `$GITHUB_EVENT_PATH`. I-LR-2 is a precondition. A-LR-2(a) uses a fork that edits `runs-on`. The ARC records the public-repo rationale. |
-| R2 | Docker Desktop is not used for CI. Option S has no Linux runner; Option L uses a lima VM with no host mounts. `mwci` gets its own primary group and no access into `/Users/yuema137`. Canary test A-LR-2(c). The plain statement is in §0. |
-| R3 | Option S moves only macOS jobs, already arm64 when hosted. Cache keys gain `runner.arch`. Option L's Godot pin, apt and mount needs are listed in §4. `fast` stays hosted. |
+| R2 | No Docker runner (ruling). `mwci` gets its own primary group and no access into `/Users/yuema137`. Canary test A-LR-2(c). The plain statement is in §0. |
+| R3 | Only macOS jobs move, and they are already arm64 when hosted. Cache keys gain `runner.arch` and the runner kind. No Docker runner, so the Godot pin, apt and container-mount items do not arise. `fast` stays hosted. |
 | R4 | A host-side slot holder tied to the Worker PID; killed-Worker acceptance A-LR-3. |
 | R5 | Light jobs stay hosted. |
 | R6 | Corrected per-OS estimate; pilot; rollback trigger (§7). |
