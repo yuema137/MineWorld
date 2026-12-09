@@ -646,9 +646,19 @@ jobs:
       - uses: ./.github/actions/godot
       # ARC-291 (F-13c-impl-5 P-3): Godot's shader and pipeline caches, in the 3D project's user directory
       # (custom_user_dir MineWorld), kept between nights. A cold runner compiled every Forward+ material
-      # before the first frame (the warm-up took 373 s on nightly 39134198789). Keyed by the pin (in
-      # ci_godot.py), the shaders and the scripts that build materials; each night saves its own entry and
-      # the next restores the newest one with the same key prefix.
+      # before the first frame (the warm-up took 373 s on nightly 39134198789). With them, the OS's Metal
+      # cache of Godot's compiled pipelines ($DARWIN_USER_CACHE_DIR/org.godotengine.godot). #749: keyed by
+      # the arch, the runner image and the Godot build, never by a file hash (a hash of the client scripts
+      # changed most nights, so the prefix never matched and nothing restored). Each night saves its own entry
+      # and the next restores the newest; stale shaders in it are recompiled by Godot. A new Godot pin or a new
+      # runner image (ImageOS-ImageVersion, #750 review N1: never a Metal cache built by an older OS or driver)
+      # changes the prefix, so that first night restores nothing, the warm-up compiles, and a new line starts.
+      - id: godot-pin
+        name: The Godot build, the runner image and the Metal cache folder, for the shader cache
+        run: |
+          echo "version=$("$GODOT" --headless --version | tr -d '\r')" >> "$GITHUB_OUTPUT"
+          echo "metal=$(getconf DARWIN_USER_CACHE_DIR)org.godotengine.godot" >> "$GITHUB_OUTPUT"
+          echo "image=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
       - id: shader-cache
         name: Restore Godot's shader cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -656,8 +666,9 @@ jobs:
           path: |
             ~/Library/Application Support/MineWorld/shader_cache
             ~/Library/Application Support/MineWorld/vulkan
-          key: godot-shaders-macOS-${{ hashFiles('scripts/ci_godot.py', 'clients/**/*.gdshader', 'clients/3d-spike/scripts/**') }}-${{ github.run_id }}
-          restore-keys: godot-shaders-macOS-${{ hashFiles('scripts/ci_godot.py', 'clients/**/*.gdshader', 'clients/3d-spike/scripts/**') }}-
+            ${{ steps.godot-pin.outputs.metal }}
+          key: godot-shaders-macOS-${{ runner.arch }}-${{ steps.godot-pin.outputs.image }}-${{ steps.godot-pin.outputs.version }}-${{ github.run_id }}
+          restore-keys: godot-shaders-macOS-${{ runner.arch }}-${{ steps.godot-pin.outputs.image }}-${{ steps.godot-pin.outputs.version }}-
       - id: clients
         uses: ./.github/actions/native
         with:
@@ -675,6 +686,7 @@ jobs:
           path: |
             ~/Library/Application Support/MineWorld/shader_cache
             ~/Library/Application Support/MineWorld/vulkan
+            ${{ steps.godot-pin.outputs.metal }}
           key: ${{ steps.shader-cache.outputs.cache-primary-key }}
       - name: Verdict
         if: always()

@@ -488,6 +488,55 @@ PUBLICATION:       push the feature branch (no force-push, never main); open the
 STOP CONDITIONS:   as §10, and any change to ARC-57's wall ceilings' meaning or to a hosted default
 ```
 
+### 10.2 MA-3b execution contract (filled 2026-12-06, implementation session)
+
+```text
+PR:                MA-3b "lockstep run hosting"; branch research-use/pr-ma-3b-lockstep
+PRIMARY DESIGN:    this document (§§4, 5 "PR MA-3b", 6, 7, 8, 9.2); ledger in §12
+BINDING:           CLAUDE.md; docs/ENGINEERING_RULES.md; docs/ENGINEERING_STANDARDS.md; docs/NETWORKING.md;
+                   server/PROTOCOL.md (unchanged; its encodings are reused); memory-architecture.md §8; red team
+                   _reviews/685-20261206.md; ARC-27, ARC-56, ARC-57 (+ notes), ARC-58, ARC-67, ARC-69, ARC-72/73,
+                   ARC-84, ARC-341, QS24-12, INV-1, INV-4, INV-13, MODULE_SPEC.md §5
+BASE:              origin/main f7c075d7e (MA-3a merged as PR #691)
+OWNER / WORKTREE:  one implementation subagent; /Users/yuema137/mineworld-worktrees/impl-ma-3b (sole writer);
+                   evidence under /Users/yuema137/mineworld-worktrees/_evidence/ma-3b/; a per-lane
+                   CARGO_TARGET_DIR, deleted at the end
+REQUIRED READING:  this document in full; the structured-coding execute phase (SKILL.md, agent-workflow.md,
+                   adaptation.md, implementation-working-rules.md, test-ci-gate-rules.md); the binding list above
+ALLOWED PATHS:     tools/cli (src/run.rs, src/decisions.rs, src/main.rs, new src/lockstep/, tests/lockstep_*,
+                   tests/support), cognition/decision (an additive header-clause helper only),
+                   cognition/lm-controller (new controller/lockstep.py and its entry, gateway/budget lockstep
+                   wait-and-retry, config field, tests, README), sdk/python (new mineworld_sdk/wire/lockstep.py
+                   and its test), docs/decisions (one new ARC, index line), docs/reference (regenerated),
+                   docs/MODULE_SPEC.md (the QS24-12 lines, amended by name), scripts/ci_layer.py and
+                   scripts/ci_python_shard.py (registering the new Python-needing Rust test), trial-a check,
+                   this document
+NOT TOUCHED:       kernel, System Packs, server/, contracts/, the WebSocket protocol, hosted pacing and defaults,
+                   SeatRunner's hosted behaviour, the 2D/3D clients
+COMMIT RULES:      semantic commits C-b1..C-b6 (a planned commit may split; mapping recorded); each tracks
+                   implementation, deterministic validation and LLM logic review separately with evidence;
+                   `git commit -F file`; Co-Authored-By trailer; no force-push, no rebase of a pushed branch
+VALIDATION:        affected crates' and members' tests only (R-LOAD-1), heavy jobs through
+                   cast-slots/with-slot.sh; the whole tests directory of every Python member touched; cargo fmt,
+                   clippy -D warnings on the touched crates; ruff, ruff format --check and strict pyright on
+                   touched Python files; every acceptance criterion and named failure case shown by a test that
+                   passes on the head and fails under a planted mutant; zero-count measurements are INCONCLUSIVE;
+                   CI on the exact head is the gate; no live model, no paid API, no milestone label or dispatch
+SPENDING:          $0. Any live model call (luna) needs the operator's explicit go-ahead with a cost estimate;
+                   the optional local-model run of C-b6 is operator-approved only
+ENDPOINT AUTHORITY: implementation + local validation: authorized (coordinator's dispatch, 2026-12-06)
+                   semantic commits: authorized (same); branch push and PR creation: authorized (CLAUDE.md §3.4
+                   operator grant 2026-11-27, delegated agents push their own branches and open PRs); CI repair to
+                   review readiness: authorized (same); merge: never by this session (the primary merges)
+POST-MERGE SYNC:   this session owns §12 (evidence, deviations, remaining issues); the coordinator owns parent
+                   documents (memory-architecture.md, overall.md)
+STOP CONDITIONS:   as §10; and a change to a frozen invariant, a public contract beyond §4.2's additive frames,
+                   an ownership boundary, the kernel or scope; a test that passes only by widening a bound; any
+                   need for a paid model call. Stop and report to the coordinator with evidence
+DEFINITION OF DONE: C-b1..C-b6 implemented, validated and reviewed with evidence in §12; A-3, A-4, A-4b, A-5, A-6,
+                   A-7, A-8 shown; the PR open, ready for review, CI on the exact head tracked; final report sent
+```
+
 
 ## 11. MA-3a ledger (implementation, 2026-12-06)
 
@@ -596,3 +645,151 @@ change together).
 - [x] Validation: `python3 scripts/check_decision_ids.py` — "278 decision ids, all distinct; index current";
   `test_reference.py` passed against the regenerated reference.
 - N/A LLM code review beyond the docs (§5 C-a3).
+
+## 12. MA-3b ledger (implementation, 2026-12-06)
+
+### 12.1 Bounded discoveries and interpretations (resolved within the contract)
+
+- **D-MA3b-1 · `hello.stride`.** The prompt's walking estimate (`Situation.of(stride_s=…)`, `ways.estimate`) needs the
+  world seconds between two of a seat's strides; hosted it is the time scale, in `run` it is `--stride`. `hello` carries
+  it as `stride` (one field inside §4.2's own new frame; no existing contract changes).
+- **D-MA3b-2 · `answer.result`.** §4.2 says "the action answer (Accepted or the refusal)". It is a tagged union reusing
+  the server's frames: `{t: "result", action_id, result: ActionResult}` (the `result` frame without its token) or
+  `{t: "refused", code: RefusalCode, detail}`. `run` refuses as the server does: an undecodable payload
+  `malformed_frame`, an actor other than the seat's person `actor_not_observer`, a System fault `dispatch_failed`
+  (counted in `faults`, as today).
+- **D-MA3b-3 · what a seat holds between steps.** Beyond its memory home, a seat holds a waiting trigger, its greetings,
+  how it last felt, its last `upcoming` ask and whether it walks. A new process would lose them and a resumed run could
+  differ from an uninterrupted one (A-8). `LockstepSeat` writes them to `<store>/<seat>.lockstep.json` after every step
+  and, as a checkpoint naming the step's instant, before each consult, keyed by world instance and home cursor.
+  **Revised after red team 751 R1:** the first version set a mismatching file aside with one stderr line and resumed
+  with nothing held, a silent history change on exactly the stop a resume is for. Now a home with a cursor whose file is
+  missing, unreadable, of another world or of another cursor is refused by name (`SeatStateUnavailable`, a `fatal`), and
+  so is a resume that does not step again the instant a consult was stopped at; a model failure before a consult (the
+  designed `fatal`) resumes at that instant and consults the same trigger. `Greetings.snapshot/restored` and `Pending.peek/take_waiting` are additive helpers.
+- **D-MA3b-4 · no breaker in lockstep.** The circuit breaker's state is wall time (cooldown); in lockstep it would let
+  wall time decide a handback. Transport failures never reach the consult (rule 3), so the breaker is not kept there.
+- **D-MA3b-5 · the walk.** The SDK `Pacer` is a wall-clock task loop; lockstep applies its rule directly: after an
+  accepted `walk-to`, one `walk-step` per step while the step's observation shows the seat's own `walking` record, at
+  the run's stride (the same cadence `run` gives a walking rule seat).
+- **D-MA3b-6 · `embellish`.** Audited: `compress.model_summarizer.embellish` has no caller on any seat path and no
+  configuration key enables it (`grep -rn embellish src/`), so there is nothing for `--lockstep` to refuse; the rule
+  is recorded in ARC-383 and holds structurally. N/A as a code change.
+- **D-MA3b-7 · H2 cannot arise with this kernel.** `WorldView::defer` refuses `at <= now` (`DeferralNotInTheFuture`),
+  `start_process` and `reschedule_process` refuse an end `<= now` (`ProcessEndNotInTheFuture`). A dispatch at `t`
+  therefore never leaves work due at or before `t`, and two submits at one instant cannot meet `ScheduledWorkDue`.
+  The per-submit `advance_to(t)` is kept (it is what the hosted host does and costs nothing). A-4b is shown two ways:
+  a unit test of `lockstep::step` with a recording host (advance to `t` before every submit, never to another instant;
+  the mutation "drop the per-submit advance" fails it), and a real run in which two submits at one instant both
+  dispatch. The design's mutation "must fail with `ScheduledWorkDue`" is not reproducible against the real kernel:
+  reported to the coordinator, no frozen invariant touched.
+- **D-MA3b-8 · the `decisions` listing.** QS24-12's listing text changes (`… unless run --cognition hosts it in
+  lockstep`, as §4.2 asks); the run header without `--cognition` is unchanged. Trial-a Check 9's expected listing text
+  is updated accordingly; its run header line is not.
+- **D-MA3b-9 · shared consult inputs.** The hosted `SeatRunner._consult_once` input assembly moved, unchanged, into
+  `controller/consult_inputs.prepare`, used by both seats, so the lockstep seat does not duplicate it.
+- **D-MA3b-10 · the hello wait.** `HELLO_PATIENCE` is 120 s, overridable by `MINEWORLD_COGNITION_HELLO_S` (an operator
+  with a slow model server; the hang test uses 3 s).
+
+### 12.2 Commits
+
+Mapping to the plan: C-b1..C-b3 landed as one commit (`40bdccb6f`: the frames, the child and the host loop only
+compile together); C-b4 `74ddbf445`; C-b6 `bf6aec930`; C-b5 `1e8e5bc41` + `8a32b3194`. All local runs below are on
+macOS (arm64), per-lane target `_targets/ma-3b`, through `cast-slots/with-slot.sh`; logs under
+`_evidence/ma-3b/`. CI on the exact PR head is the gate; Linux and Windows are covered only there.
+
+**C-b1..C-b3 — frames, supervision, host loop.**
+- [x] Implementation: `tools/cli/src/lockstep/{frames,child,hearing,mod}.rs`, `tools/cli/src/run.rs` (flags, external
+  seats, `Begun::advance_to/dispatch` feeding the hearing fold, handback at the same instant), `run/host.rs`
+  (`lockstep::Host` for the run: advance, observe, actor check, allocate, dispatch), `decisions.rs` (listing text),
+  `main.rs` (`--cognition` + `-- CMD`), `cognition/decision/src/resolve.rs` (`clause_with`, additive),
+  `sdk/python/src/mineworld_sdk/wire/lockstep.py`, goldens `tools/cli/tests/lockstep_frames/`, ARC-383 + index,
+  `scripts/ci_layer.py`/`ci_python_shard.py` (the ignored stub tests run in the `python` layer).
+- [x] Validation: `cargo clippy -p mineworld-cli -p mineworld-decision --tests -D warnings` clean; unit
+  `cargo test --bin mineworld lockstep` 5 passed (golden round trip, unknown field/kind, version, out of turn / other
+  seat / fifth submit, step ordering); `cargo test -p mineworld-decision` 19 passed; `--test lockstep_run
+  --include-ignored` 11 passed in 26 s (refusals ×3; clean run, header, 5 760 steps, two runs byte-identical; latency
+  1 s + stall 2 s vs none identical (A-3, stub); two submits at one instant both dispatch, in order (A-4b); handback
+  requests only at handed-back instants; the child is shown exactly `mineworld perceived`'s prefix; impostor refused
+  `actor_not_observer` and nothing dispatched; home ahead of the save refused; dies / garbage / five submits / fatal /
+  hello hang each named and the save resumes without the child (A-7)). SDK `test_lockstep_frames.py` 14 passed.
+- [x] Mutations (each alone, `_evidence/ma-3b/rust-mutants.sh`, round2.log): RM1 drop per-submit advance — CAUGHT
+  (unit); RM2 deliver every fact — CAUGHT; RM3 step external seats on the lattice only — CAUGHT; RM4 ignore handback
+  — CAUGHT; RM5 no actor check — CAUGHT; RM6 submit cap unchecked — CAUGHT; RM7 home-ahead unchecked — CAUGHT; RM8
+  advance past the step's instant — CAUGHT. Not run: a mutant that drops the hello timeout (it would hang the test).
+- [x] Review: no kernel, server, contracts, protocol or System Pack file touched; the child proposes, `run` allocates
+  and dispatches through the same authority path; `run.rs` 690 → 786 lines (the host moved to `run/host.rs` to stay
+  under the 800 warning); no function over ~60 lines added. See D-MA3b-7 for H2.
+
+**C-b4 — cognition lockstep entry.**
+- [x] Implementation: `__main__.py --lockstep`, `controller/lockstep.py` (`LockstepSeat`), `controller/lockstep_host.py`
+  (exchange, `StdioChannel`), `controller/consult_inputs.py` (shared with `SeatRunner`, unchanged behaviour),
+  `gateway.py` (`Lockstep` rule in the shared `Budget`: wall ceilings wait, failures resent then `ModelUnavailable`),
+  `config.py` (`lockstep_attempts`), `triggers.py` (`Pending.peek/take_waiting`, `Greetings.snapshot/restored`),
+  reference regenerated.
+- [x] Validation: `test_lockstep_gateway.py` 5 passed (wall ceiling waits; failure twice then completion: identical
+  request ×3, one cassette entry; unavailable after attempts; world-day still refuses; no rule = unchanged);
+  `test_lockstep_seat.py` 12 passed (hello/ready/bye and resumed cursor; world-day refusal hands back, a choice does
+  not; no deadline with a model slower than `consult_deadline_s`; a model unavailable is `fatal`; version, unknown seat,
+  malformed, out of turn, closed input each `fatal` by name; invalid answers recorded and replayed to the same
+  fallback; the summarize gateway shares the rule; an answer's facts are absorbed). ruff, ruff format, strict pyright
+  clean on every touched file. `test_reference.py` 9 passed.
+- [x] Mutations: PM1 wall refusal returned — CAUGHT; PM2 failure not retried — CAUGHT (4); PM3 deadline applied —
+  CAUGHT; PM4 budget not handed back — CAUGHT; PM5 turn unchecked — CAUGHT; PM6 version unchecked — CAUGHT; PM7 answer
+  facts not absorbed — first SURVIVED, test added, then CAUGHT.
+- [x] Review: hosted path unchanged (`SeatRunner` only calls the extracted `prepare` and `layer_policies`);
+  `seat.py` 864 → 833 lines. New `lockstep.py` 512 lines (one concept; reviewed, not split).
+
+**C-b5 — end to end, record and replay.**
+- [x] Implementation: `tests/lockstep_cognition.py` (shipped entry + scripted model `replies`), `tests/test_lockstep_run.py`.
+- [x] Validation (py-e2e-4.log, 4 passed in 153 s): (i)/A-4 record then replay — identical `facts`, `journal`,
+  `sealed` tables and fingerprint; decision logs identical apart from `world_instance` (measured: the only differing
+  field; no wall field exists in a decision record); (ii) `mineworld replay` of the save passes with no child;
+  (iii)/A-8 2 + 1 days equals 3 days, home marker unchanged, decision logs equal; (iv)/A-5 an `acted` consult whose
+  `said` events include a `spoke` fact caused by a request; (v) every fact in the home is in `mineworld perceived`
+  for Alice; (vi) a world-day ceiling of 1 refuses `calls_per_world_day`, hands back, and two runs are identical;
+  A-3 with real cognition: model delay 1 s/call + 2 s stall every 97th read vs none — identical history and decisions.
+- [x] Mutations: PM8 the seat state not restored — CAUGHT by A-8 (decision logs differ at consult 25); PM9 budget not a
+  handback — CAUGHT by (vi).
+- **Measured speed** (scripted recorded cognition, debug binary, macOS, loaded machine): 2 world days in 10.0–10.8 s
+  wall, 3 days in 15.7 s, i.e. about **11–12 world-days per wall minute** (§4.8 computed nothing for a zero-latency
+  model; with ~10 s per real call its estimate is the consult time). **Triggers per seat-day measured**: Alice had 9
+  consults on the first (partial) world day and 15 on the second: about 12–15 per seat-day on Market Town, under
+  §9.1's research example of 48.
+
+**R1 — red team 751 (seat state at the cursor), N1, N2.**
+- [x] Implementation: `lockstep.py` (`SeatStateUnavailable`, pre-consult checkpoint with `checkpoint_at`, resume instant
+  check, and on resume instants the stopped process already served are answered `done` unchanged, since `run` resumes
+  from its save's last journaled instant); ARC-383 "Stopping and resuming" (N1: every model call is bounded and retried, only the child can hang; Ctrl-C
+  or kill ends `run` and its child; the save resumes); `lockstep_cognition.py --fail-from N`.
+- [x] Validation: `test_lockstep_seat.py` 16 passed (state file deleted, one step behind, unreadable: each `fatal` naming
+  the cursor; a stop before a consult refused when resumed at another instant, and at the same instant consults the same
+  trigger; a served instant bringing unabsorbed facts refused; served instants skipped). e2e (round5.log): 5 passed
+  in 189 s, among them `test_a_model_that_fails_stops_the_run_and_the_resume_continues_the_same_history` (the model
+  times out from its 5th call, the run stops `fatal` naming `ModelUnavailable`, the resume with a working model gives
+  the same facts/journal/sealed tables and decision logs as an uninterrupted 2-day run).
+- [x] Mutations: MR1 silent restore — CAUGHT (3); MR2 no pre-consult checkpoint — CAUGHT; MR3 resume instant unchecked
+  — CAUGHT; MR4 a served instant with unabsorbed facts skipped — CAUGHT; MR5 served instants not skipped — CAUGHT;
+  PM10 (the red team's: no state file written) — CAUGHT by both resume e2e tests, now as a named
+  `SeatStateUnavailable` refusal instead of a silent divergence.
+- **Q1 (red team 751, re-check):** the checkpoint is written after the instant's stride. Two gaps closed:
+  (a) `run` resumed at `now + 1` when the save's head was a request, so a step stopped after its stride's `walk-step`
+  (or any submit) was never stepped again and the resume was refused; now, when the head request is an external
+  seat's, `run` steps that seat's instant again (`run.rs`, `head_actor`; no change without `--cognition`, and no two
+  seats share an instant). (b) Stepping the checkpoint instant again skips the stride, which is journaled already.
+  Tests: `test_a_stop_before_a_consult_on_a_walking_instant_takes_the_stride_once` (walk-step submitted, model fails;
+  the resume sends no second walk-step and consults the trigger); `lockstep_run::a_step_stopped_after_a_submit_is_
+  stepped_again_on_resume`. Mutants: MR6 stride re-run at the checkpoint — CAUGHT; RM9 head instant not stepped again —
+  CAUGHT. Local: seat tests 17 passed; `lockstep_run --ignored` 12 passed; `--test run --test run_restart` 7 passed;
+  e2e 5 passed (round6.log); clippy clean.
+- **Coordinator's mutant (another world accepted):** dropping the world-instance comparison in `_restore` survived
+  all lockstep tests. `test_a_home_whose_seat_state_is_not_at_its_cursor_is_refused_by_name` now has one case per
+  refusal R1 names (deleted, one step behind, unreadable, another world at the same cursor), each requiring
+  `SeatStateUnavailable: seat alice:` and the file's path in the reason. The mutant is CAUGHT (1 failed, 17 passed).
+- N2 (debt, recorded): `run.rs` is 790 lines, at the 800-line warning. The next `run` feature moves the lockstep
+  branch of the round loop out of `run.rs` (into `run/host.rs` or `lockstep/`) before adding to it.
+
+**C-b6 — docs.**
+- [x] README "Headless research runs"; MODULE_SPEC QS24-12 amended under `--cognition`; `docs/reference/cli.md`
+  regenerated; trial-a Check 9 listing text and new Check 11 (English and its mirror).
+- N/A code review beyond docs. The optional live local-model run was not made (operator approval only).
