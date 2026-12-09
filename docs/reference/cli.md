@@ -83,7 +83,7 @@ Say what a save holds, and check that every fact in it has a cause — without r
 
 ## `mineworld run`
 
-Run a World Pack headless — no renderer, no network, no model — every seat driven by a seeded rule, and print what happened
+Run a World Pack headless — no renderer, no network — every seat driven by its decision model, and print what happened. A seat assigned an out-of-process model runs its fallback, unless --cognition hosts it in lockstep
 
 | Argument | Required | Default | Description |
 | --- | --- | --- | --- |
@@ -94,6 +94,8 @@ Run a World Pack headless — no renderer, no network, no model — every seat d
 | `--save DIR` | no | — | Keep the world in DIR/world.sqlite; an existing save is resumed and run on to the same age, so re-running a killed command finishes the same world. |
 | `--pace SECONDS` | no | — | World seconds between a seat's consults (default 900). A measurement knob for FX-24 (`ARC-69` item 11): a multiple of the run's stride step (`--stride`) |
 | `--stride SECONDS` | no | — | World seconds between a walking seat's stride consults (default 30). A divisor of the pace; a run takes at most one seat fewer than the stride, so a larger world passes a larger one (`ARC-341`) |
+| `--cognition` | no | `false` | Host the seats assigned an out-of-process model through the cognition process given after `--`, in lockstep: world time waits for each consult (ARC-383). Requires --save. |
+| `<command>` … | no | — | The cognition process's command and arguments, exactly as given after `--`. |
 | `--decisions FILE` | no | — | A decision list to use instead of the pack's decisions.yaml. |
 | `--seat-model SEAT=MODEL` … | no | — | Drive that seat with that installed decision model; repeatable. |
 | `--packs DIR` … | no | — | A directory whose immediate subdirectories are packs, searched for the world's requires:. Repeat it for more; MINEWORLD_PACKS adds more after these. |

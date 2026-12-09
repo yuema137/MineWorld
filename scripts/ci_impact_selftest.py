@@ -286,6 +286,16 @@ def cases() -> list[tuple[str, list[str], list[str], dict]]:
         ("Godot-only: a shared client file", ["clients/shared/hud/hud.gd"], [],
          {"full": False, "godot": True, "python": set(), "absent": {"mw-cli", "mw-kernel"}}),
         ("Godot-only: a launcher", ["mineworld-slice"], [], {"full": False, "godot": True}),
+        # #608's red-team note: the client scans are selected by an explicit rule, not because some Rust file
+        # names the client's prefix. clients/runtime/ has no Rust reader here, so only the rule can select it.
+        ("a client script selects the scans that read client files, with no Rust reader of its prefix",
+         ["clients/runtime/boot.gd"], [], {"full": False, "tests": {"client_rules"}, "godot": True}),
+        *[(f"a client {kind} does too", [path], [], {"full": False, "tests": {"client_rules"}})
+          for kind, path in (("scene", "clients/runtime/x.tscn"), ("resource", "clients/runtime/theme.tres"),
+                             ("shader", "clients/runtime/glow.gdshader"),
+                             ("shader include", "clients/runtime/common.gdshaderinc"))],
+        ("a client's text file that is no script, scene or shader does not", ["clients/runtime/README.txt"], [],
+         {"full": False, "notests": {"client_rules"}}),
         # #674: client_far_field runs in farfield, never in impact-godot; farfield runs only when it is selected.
         ("#674: a 3D client change selects client_far_field, so farfield runs", ["clients/3d-spike/scripts/x.gd"], [],
          {"full": False, "tests": {"client_far_field"}, "farfield": True, "godot": True}),

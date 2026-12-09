@@ -22,7 +22,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TREE = [
-    "cargo", "tree", "--locked", "-p", "mineworld-cli", "-e", "features,normal", "-i", "mineworld-server",
+    "cargo", "tree", "--locked", "--charset", "ascii", "-p", "mineworld-cli", "-e", "features,normal",
+    "-i", "mineworld-server",
 ]
 FEATURE = 'feature "test-hooks"'
 
@@ -37,7 +38,7 @@ def verdict(tree: str) -> str | None:
 
 
 def check() -> int:
-    run = subprocess.run(TREE, cwd=ROOT, capture_output=True, text=True, check=False)
+    run = subprocess.run(TREE, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=False)
     if run.returncode != 0:
         print(f"[test-hooks] `{' '.join(TREE)}` failed:\n{run.stderr}")
         return 1
