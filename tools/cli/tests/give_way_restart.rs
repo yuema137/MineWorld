@@ -6,9 +6,9 @@
 //! ```text
 //! the scene    found by its facts, not by the clock: at one instant, one walker's stride makes two or
 //!              more people give way — one who stood in the stride's corridor and steps farther than a
-//!              nudge can push (260 mm) onto a point another of them stood too near (the hemmed-in
+//!              nudge can push (NUDGE_MAX + GAP, 260 mm today) onto a point another of them stood too near (the hemmed-in
 //!              person), and that other, who stood outside the corridor (a neighbour making room). A
-//!              nudge's second generation cannot pass for it: nudged people move at most 260 mm. No such
+//!              nudge's second generation cannot pass for it: nudged people move at most NUDGE_MAX + GAP. No such
 //!              instant fails the test as INCONCLUSIVE: the scene this test exists for did not happen
 //! the walk     the walker's walk that contains it ends `arrived`, with no `stopped-short` in it
 //! restart      the committed prefix at the walker's stride just before that instant — what a crash
@@ -28,7 +28,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use headless::{Tables, fresh, mineworld, stderr, stdout};
-use mineworld_bodies::GaveWay;
+use mineworld_bodies::{GAP, GaveWay, NUDGE_MAX, PERSON_RADIUS};
 use mineworld_contracts::{Event, EventEnvelope};
 use mineworld_movement::{Ended, WalkEnded, WalkStarted};
 use mineworld_persistence::format;
@@ -81,10 +81,11 @@ fn to_segment2(p: Xy, a: Xy, b: Xy) -> i64 {
     (ex * ex + ey * ey) as i64
 }
 
-/// Two radii and a gap: how far a person keeps from a stride's corridor, and from another person.
-const APART: i64 = 2 * 250 + 10;
-/// The farthest a nudge pushes anybody: NUDGE_MAX (a radius) plus the gap.
-const NUDGE_REACH: i64 = 250 + 10;
+/// Two radii and a gap: how far a person keeps from a stride's corridor, and from another person —
+/// read from bodies, so a change of radius or gap moves the test with it.
+const APART: i64 = 2 * PERSON_RADIUS.value() as i64 + GAP.value() as i64;
+/// The farthest a nudge pushes anybody: bodies' NUDGE_MAX plus the gap.
+const NUDGE_REACH: i64 = NUDGE_MAX.value() as i64 + GAP.value() as i64;
 
 /// The chained give-way, found by its facts: its instant, the walker, the hemmed-in person and the
 /// neighbours who made room, and the index of the walker's last fact before that instant.
