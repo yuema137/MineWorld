@@ -1,6 +1,6 @@
 # PR SA: scheduled acts in decision lists
 
-**Lifecycle:** DRAFT (design only; nothing is built until the operator freezes it). Requested by the coordinator on
+**Lifecycle:** DRAFT r2 (red team 799 R1, R2, N1, N2 addressed; design only; nothing is built until the operator freezes it). Requested by the coordinator on
 2026-12-09 for T2 (#766: news seeded through the in-world notices inbox). Scope changed the same day after the red
 team's #798 review: build one shared capability, not a one-off `announcer` model.
 **Base:** `origin/main` at the docs PR's base. Worktree `/Users/yuema137/mineworld-worktrees/plan-announcer`.
@@ -56,7 +56,7 @@ readers through their subscriptions. Nothing is placed in anyone's persona or me
 | Where | `scheduled:` beside a seat's model in `decisions.yaml`; applied by the decision crate to whatever model resolves for the seat | `models: { scheduled: { parameters: { acts: […], then: rule } } }`; the pack delegates to a named in-process model |
 | Rule and motivated seats | yes | yes, by depending on each fallback crate |
 | LM seats | yes: the schedule travels in `decisions --json`, and the LM controller applies it before a consult (one Python implementation, held to the Rust one by shared vectors) | no: an external model cannot be a fallback inside an in-process pack |
-| What changes | `mineworld-decision` (schema, resolve, a combinator); hosts unchanged (they already drive `SeatModel`); the LM controller (read the schedule, one band before triggers) | a new pack and one line in `cognition/installed`; the pack has to learn every model it may delegate to |
+| What changes | a new `cognition/scheduled` crate (adapters and combinator, §4.3b); `mineworld-decision` (generic schema, act catalog); `cognition/installed` (act lines); hosts wrap a seat's model; the LM controller (read the schedule, one band before triggers) | a new pack and one line in `cognition/installed`; the pack has to learn every model it may delegate to |
 | Kernel, contracts, systems | none | none |
 | Determinism | the combinator is a pure function of (schedule, observation, pace); the template test covers every installed model with an empty schedule, and new tests cover a non-empty one | the same, for the pack only |
 
@@ -74,8 +74,8 @@ scheduled:
   - seat: clerk                       # a seat of the roster
     acts:
       - { day: 19742, at: "07:30", act: publish-notice, topic: rail,
-          text: "The 08:10 to the coast is cancelled.", valid_for_minutes: 240, retry_minutes: 60 }
-      - { day: 19743, at: "08:00", act: send-message, to: alice, text: "…", retry_minutes: 30 }   # after #798
+          text: "The 08:10 to the coast is cancelled.", valid_for_minutes: 240, window_minutes: 60 }
+      - { day: 19743, at: "08:00", act: send-message, to: alice, text: "…", window_minutes: 30 }   # after #798
 ```
 
 - **`day`:** the absolute world day, `world_at // 86 400`. This is the same day the MA-3a world-day budgets and
@@ -89,8 +89,11 @@ scheduled:
   - `send-message`: added with #798, with fields from that pack's own types.
   - Each adapter builds its request from the pack's published types, as `price-reporter` builds `PublishNotice`.
     Nothing is decoded as free JSON.
-- **`retry_minutes`:** 0 … 1 440, default 0. How long after `P` the act may still fire if it could not fire at
-  first. For `publish-notice` it must be less than `valid_for_minutes` (see §4.2).
+- **`window_minutes`:** 15 … 1 440, default 60. The act may fire at a lattice consult `t` with `P ≤ t ≤ P + W`,
+  `W = 60·window_minutes`. For `publish-notice` it must be less than `valid_for_minutes`, so any copy posted earlier in
+  the window is still current at every later consult in it (§4.2). The window is fixed, independent of the pace, so the
+  read-time overlap refusal below is exact. `run` refuses at start, by name, a `--pace` longer than the shortest window
+  of any scheduled act (no lattice consult could fall in it); the hosted LM seat has no lattice (§4.3).
 - **Refused when the list is read,** naming file, line and column as decision lists already do:
   - an unknown `act`; an unknown or duplicate key;
   - a missing field;
@@ -99,7 +102,10 @@ scheduled:
   - a malformed `at`, or `day` outside the u32 range;
   - a seat not in the roster;
   - two acts of one seat with the same instant;
-  - two `publish-notice` acts of one seat with the same `(topic, text)` whose firing windows overlap.
+  - two `publish-notice` acts of one seat on the same **topic**, whatever their text, whose firing windows
+    `[P, P + W]` overlap (red team 799 R1(a)). The board keeps only the newest notice of
+    each (topic, publisher) (`notices` `board.rs`, SD-S31b-2), so a second act on that topic inside the first's
+    window would supersede it, and the two could alternate.
 - **Not refusable when the list is read,** because the decision list does not see the world's configuration:
   - **an unknown topic, or a seat that may not publish it.** The world refuses those when the act fires. The refusal
     is journaled with its code (`unknown-topic`, `PermissionDenied`) and appears in `run`'s summary as
@@ -113,13 +119,16 @@ scheduled:
 At a consult at `t` with pace `p` (lattice consults only, never a walk stride), the scheduled band runs **before**
 the seat's model:
 
-1. Collect the seat's acts with `P ≤ t` and `t − P < p + 60·retry_minutes`, that is, the first consult at or after
-   `P`, and later ones inside the retry window. For `publish-notice`, the window is cut further so that
-   `t < P + 60·valid_for_minutes`: any copy posted earlier in the window is then still current, and so visible in
-   the check in step 3.
+1. Collect the seat's acts with `P ≤ t ≤ P + W`: the first consult at or after `P`, and later ones inside the
+   window. Because `W < 60·valid_for_minutes`, a copy posted earlier in the window is still current, and so visible to
+   the check in step 3. The edges are inclusive at both ends (`t = P` fires; `t = P + W` still fires; `P + W + 1` does
+   not).
 2. Take the earliest by `(P, list order)`.
 3. **Done already?** For `publish-notice`: the seat's own disclosed `notice-board` holds a current notice on that
-   topic, by this seat, with this exact text. If so, the act counts as done, and the next due act is tried. For
+   topic, by this seat, with this exact text, **issued at or after `P`** (red team 799 R1(b)). Without that last
+   clause, an act repeating an earlier act's text would find the earlier notice current, count itself done and never
+   fire. If the condition holds, the act counts as done, and the next due act is tried. **An observation without a
+   `notice-board` record** (nothing current on the seat's topics) means not done. For
    `send-message`, the equivalent is the seat's own sent record, defined with #798.
 4. **Offered?** The act's offer must be available in this observation (`publish-notice` with no target). If it is,
    the band returns the request. If not, it returns nothing for this act, and the seat's model decides as usual.
@@ -135,7 +144,7 @@ the seat's model:
   prevented by the board check before it reaches the world.
 
 **If the act is not offered** (the clerk is asleep, gone, or not a publisher at that instant):
-- it is tried again at every consult inside its retry window, and fires at the first consult where it is offered;
+- it is tried again at every consult inside its window, and fires at the first consult where it is offered;
 - once the window ends unfired, it is skipped: the seat's model decides and the act never fires.
 - The skip is named. The decision crate is pure and writes nothing, so the record is derived, not logged:
   - `mineworld decisions --schedule-report SAVE` (new) lists each scheduled act with its outcome, read from the save:
@@ -157,10 +166,49 @@ the seat's model:
   with the same window and the same board check, and submits the act.
 - A fired act is logged as a decision record of kind `scheduled`: the act, its instant, the answer. It is not a
   consult and calls no model.
-- **Hosted, the window is on world time read from observations.** Cadence differs from `run`'s lattice, but "done" is
-  read from the board, so the act still fires once.
-- **Shared vectors:** `cognition/decision/tests/scheduled_vectors.json` lists observations, pace and schedule, with
-  the expected request or none. The Rust tests and the Python tests both read it.
+- **Hosted (red team 799 R2): pending until the world answers or the board shows it. Recommended over restricting
+  scheduled acts to lockstep,** because #798's senders and an operator's hosted LM seats need them too.
+  - Hosted observations arrive asynchronously. An observation computed before the post was dispatched can arrive
+    after the submit, show no notice, and would make the band submit again.
+  - The Python band therefore keeps, per act, `pending`: set when it submits the act. While pending, it never submits
+    that act again. It clears `pending` when the answer is a refusal (the act is then final, Q-SA-3), and once an
+    accepted answer's action id is reflected in an observation (`acted_through ≥ that id`, the SDK's existing marker)
+    that shows the notice. Only observations with `acted_through` at or past the act's action id are used for its
+    "done" check, so a stale observation can never trigger a resubmit.
+  - This is per-process state, but reconstructible: after a restart, the board check (issued at or after `P`) covers
+    a post already made, and a submit whose answer was lost is either on the board or not in the world.
+  - In-process seats need no `pending`: `run` and the server's in-server controller observe, decide and dispatch
+    in one synchronous step, so the next observation always reflects the post.
+  - Hosted, there is no lattice: the band runs at each observation, and the window is world time from observations.
+  - Under lockstep, dispatch is synchronous and the next step's observation already reflects the post; `pending`
+    is still kept, and is simply cleared within the step.
+- **Shared vectors** (`cognition/scheduled/tests/vectors.json`): each case is a schedule, a pace, a sequence of
+  observations (with `acted_through` where it matters) and the expected request or none at each. The Rust tests and the
+  Python tests both read it. The cases (red team 799 N2):
+  - window edges: `t = P` fires; `t = P + W` fires; `t = P + W + 1` does not; `t = P − 1` does not;
+  - the validity edge: `W = 60·valid_for_minutes − 60` accepted at read, `W = 60·valid_for_minutes` refused;
+  - done: a current notice by this seat on this topic with this text issued at `P` or later counts; the same text
+    issued before `P` does not (R1(b)); a different text on the topic does not;
+  - two acts on one topic with overlapping windows refused at read (R1(a)); with adjacent windows accepted;
+  - an observation with no `notice-board` record: not done;
+  - not offered: nothing, then fired at the first offered consult inside the window;
+  - delayed observation (R2): after a submit, an observation with `acted_through` before the act's id and no notice
+    yields nothing (pending), not a second request;
+  - a walk stride (`run`): the band does not run.
+
+### 4.3b Where the code lives (red team 799 N1)
+
+The firing band is runtime controller behaviour, and the act adapters depend on System Packs' published types
+(`mineworld-notices` now, `messages` later). `mineworld-decision` resolves configuration and must not depend on
+System Packs, so the band does **not** go there:
+- **`cognition/scheduled`** (new crate `mineworld-scheduled`): the act adapters (each parses and bounds its own
+  fields, builds its request from its pack's types, and says how "done" reads from the observation), and the
+  `Scheduled` combinator that wraps a seat's `SeatModel`.
+- **`mineworld-decision`**: the `scheduled` section is read generically (a seat, and per act `day`, `at`,
+  `window_minutes`, `act` and the act's own fields as a block), and each block is handed to an **act catalog** for
+  checking, in the same way model parameter blocks are handed to the model catalog. The catalog is provided by
+  `cognition/installed`, which lists the build's act adapters beside its models (one line per act).
+- **The hosts** wrap a seat's resolved model with `Scheduled` when it has acts; nothing else in them changes.
 
 ### 4.4 Say-a-line (`talk` with written words): left out
 
@@ -182,19 +230,21 @@ that text since `P`.
 
 ## 5. Commit plan
 
-- **C1. Schema and resolve** (`cognition/decision`):
-  - Work: the `scheduled` section, the act adapters, every refusal of §4.1, the resolved schedule per seat, and
-    `decisions --json`'s new format.
+- **C1. Schema, catalog and adapters** (`cognition/decision`, new `cognition/scheduled`, `cognition/installed`):
+  - Work: the generic `scheduled` section, the act catalog, the `publish-notice` adapter, every refusal of §4.1, the
+    resolved schedule per seat, and `decisions --json`'s new format.
   - Validation: one read test per refusal; the JSON round trip.
 - **C2. The band:**
-  - Work: `Scheduled<'_>` wraps a seat's `SeatModel`, and `resolve` applies it to seats with acts.
-  - Validation: unit tests on the firing rules (window, earliest, board done, not offered, valid_for cut) against
-    the shared vectors.
+  - Work: `Scheduled` (in `cognition/scheduled`) wraps a seat's `SeatModel`; the hosts apply it to seats with acts;
+    `run` refuses a `--pace` longer than the shortest window.
+  - Validation: the shared vectors (§4.3) in Rust.
 - **C3. The schedule report:** `mineworld decisions --schedule-report SAVE`. Fired, refused and not-offered acts each
   read from a real save.
 - **C4. The LM seat:**
   - Work: the reader, the band in both seats, and the `scheduled` log records.
-  - Validation: the vectors in Python; a lockstep run with a scheduled post, record then replay identical.
+  - Validation: the vectors in Python; a hosted seat test with a delayed observation (a stale observation after the
+    submit yields no second submit; the post appears once); a lockstep run with a scheduled post, record then replay
+    identical.
 - **C5. Docs:** MODULE_SPEC §4.1; the decisions reference regenerated; a T2 example.
 
 **Tests across the stage:**
@@ -203,15 +253,19 @@ that text since `P`.
    - exactly one `notice-published` is caused by the clerk's request at the first lattice consult at or after `P`;
    - its subscribers' `mineworld perceived` streams contain it.
 2. The same run killed right after the posting consult and resumed: still exactly one post.
-3. The clerk asleep at `P` and awake inside the retry window: it posts at the first consult after waking. Asleep
+3. The clerk asleep at `P` and awake inside the window: it posts at the first consult after waking. Asleep
    through the whole window: no post, and the report says `not offered in its window`.
 4. An undeclared topic: a journaled `unknown-topic`, and the report says `refused unknown-topic`.
 5. An empty schedule: every history unchanged (template test, Check 9).
 
 **Mutants:**
 - drop the board check (a second post appears in test 2);
-- `t − P < p` without the retry window (test 3 fails);
-- the window not cut at `valid_for` (a vector with a short validity posts twice);
+- only the first consult at or after `P` considered, without the window (test 3 fails);
+- the read-time `W < valid_for` refusal dropped (the validity-edge vector is accepted);
+- "done" without `issued_at ≥ P` (the R1(b) vector counts an old notice as done);
+- the per-topic overlap refusal reduced to same text (the R1(a) vector is accepted);
+- the Python `pending` dropped, or stale observations used (the delayed-observation vector and the hosted test submit
+  twice);
 - the band running on strides (the vectors fail);
 - the LM band skipping the board check (the lockstep test posts twice after a resume).
 
@@ -238,6 +292,9 @@ with no model.
     needed.
   - It draws `relay_permille` from the existing seeded draw.
   - The utterance is `"I read on <topic>: <text>"`, cut to the talk pack's bound.
+- **Pre-registered, never tuned:** a study fixes `relay_permille` in its pre-registration before any run, with the
+  reason for the value; it is not adjusted after looking at results, and every run records it in its decision list
+  (the resolved list's digest is in the run header).
 - **Default behaviour preserved:** a new parameter `relay_permille` (0 … 1 000, **default 0**), so every existing
   world's history, fingerprint and golden is unchanged. A T2 world sets it.
 - **Size:** about 120–180 lines in `rule-controller`, plus tests: relays at the set rate, never relays twice, a
