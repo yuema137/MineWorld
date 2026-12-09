@@ -79,4 +79,61 @@ profile close-up; `P-1_side` frames the whole body. No gate reads the new frame.
 
 ## 6. Evidence
 
-(filled during execution)
+**Re-fit (C3).** `cast.py run` (Blender 5.2.2 LTS) for each of the 19, run id `r1`, scratch
+`/Users/yuema137/mineworld-worktrees/cast-scratch-refit19c/refit/`. Every export is byte-identical to the
+2026-12-01 scratch re-fit of the abandoned branch `fix/cast-neck-refit-19b` (same `fit.yaml`, same stage scripts):
+the pipeline reproduces. Parity against the committed body (mwcast's GLB readers): equal triangle, vertex and joint
+counts; the only joint that moved is `mixamorig:Head`; vertices identical within 0.0001 mm except Carol Mensah
+(5 vertices beyond 0.01 mm, at most 0.88 mm) and Grace Liu (29 vertices, at most 1.17 mm), from stage 6's decimation
+in the pipeline version they were first fitted with; base colour byte-identical on all 19. The weights move with the
+Head joint (max delta 0.08–0.22), as the bind derives them.
+
+**Gate readings (C4).** `cast.py ground --only <19> --dump-pose` (Godot 4.7.2, headless; the root uv environment with
+libigl), then `--from-judged … --write`. Before = the block recorded on `main`; after = this run. Change = standing
+link minus bind link, mm, against CC-13a's bound; head pitch = the head's pitch from its authored pose over the
+`Stand` loop, + chin up (the protagonist reads 0.2..4.6, Wes after #662 −0.5..3.7).
+
+| Person | Tilt deg (CharMorph 20.7 +/- 1.0) | Change mm (bound) | Head pitch deg | Head joint moved mm | Max vertex delta mm |
+| --- | --- | --- | --- | --- | --- |
+| alice-moreau | 25.9 -> 20.7 | −5.0..−3.9 -> −5.8..−5.1 (+/- 11.7) | 5.8..10.1 -> 0.6..4.8 | 6.89 | 0.0001 |
+| bob-achterberg | 19.0 -> 20.7 | −9.7..−7.5 -> −8.2..−6.2 (+/- 13.1) | −2.4..1.7 -> −0.7..3.4 | 2.94 | 0.0001 |
+| bruno-lindqvist | 19.6 -> 20.7 | −6.7..−5.1 -> −6.1..−4.6 (+/- 12.2) | −2.2..2.0 -> −1.1..3.1 | 1.81 | 0.0001 |
+| carol-mensah | 22.8 -> 20.7 | −8.4..−6.0 -> −10.0..−7.5 (+/- 11.6) | 0.1..4.4 -> −2.0..2.3 | 3.13 | 0.88 |
+| celia-okafor | 23.9 -> 20.7 | −0.8..1.1 -> −2.7..−0.6 (+/- 12.1) | 0.5..4.8 -> −2.8..1.5 | 4.65 | 0.0001 |
+| dario-russo | 22.2 -> 20.7 | −4.8..−2.0 -> −6.7..−3.6 (+/- 12.8) | 0.4..4.5 -> −1.1..3.0 | 2.29 | 0.0001 |
+| dev-raman | 22.8 -> 20.7 | −1.4..0.3 -> −2.7..−0.7 (+/- 12.2) | 2.0..6.1 -> −0.1..4.0 | 3.16 | 0.0001 |
+| elin-berg | 26.1 -> 20.7 | 0.1..1.0 -> −3.9..−2.5 (+/- 10.7) | 4.4..8.4 -> −1.0..3.0 | 7.07 | 0.0001 |
+| erin-walsh | 24.8 -> 20.7 | −2.7..−1.3 -> −3.7..−2.6 (+/- 11.4) | 1.2..5.5 -> −2.9..1.3 | 5.69 | 0.0001 |
+| felix-okafor | 17.3 -> 20.7 | **−16.6**..−12.5 -> −11.8..−8.4 (+/- 13.0) | −4.6..−0.6 -> −1.2..2.8 | 6.52 | 0.0001 |
+| finn-halvorsen | 29.3 -> 20.7 | 1.4..2.6 -> −2.4..−1.1 (+/- 12.6) | 6.7..10.8 -> −1.9..2.2 | 10.10 | 0.0001 |
+| grace-liu | 27.3 -> 20.7 | −3.9..−2.4 -> −7.5..−5.6 (+/- 11.2) | 5.9..10.0 -> −0.8..3.3 | 8.33 | 1.17 |
+| greta-novak | 27.3 -> 20.7 | 10.4..**17.5** -> −5.5..2.9 (+/- 11.3) | 7.1..11.1 -> 0.3..4.3 | 8.33 | 0.0001 |
+| hana-sato | 24.3 -> 20.7 | −4.2..−2.9 -> −6.7..−4.9 (+/- 12.2) | 2.9..7.2 -> −0.7..3.5 | 5.13 | 0.0001 |
+| hugo-marchetti | 23.4 -> 20.7 | −3.5..−1.8 -> −3.7..−2.5 (+/- 12.0) | 2.0..6.1 -> −0.8..3.3 | 3.99 | 0.0 |
+| ines-duarte | 27.6 -> 20.7 | −6.5..−4.7 -> −5.9..−5.2 (+/- 11.7) | 6.9..11.1 -> −0.1..4.2 | 8.63 | 0.0001 |
+| ivan-petrov | 25.7 -> 20.7 | 2.2..3.6 -> −1.7..0.2 (+/- 12.1) | 5.0..9.2 -> −0.3..4.1 | 6.67 | 0.0001 |
+| nils-aaltonen | 23.8 -> 20.7 | 5.6..**16.0** -> −4.6..6.6 (+/- 13.2) | 1.4..5.7 -> −1.8..2.5 | 4.53 | 0.0001 |
+| otto-brandt | 22.5 -> 20.7 | −4.2..−2.3 -> −4.9..−3.2 (+/- 12.2) | 2.3..6.6 -> 0.4..4.7 | 2.82 | 0.0001 |
+
+Bold: a reading that failed before (excused by a finding). After, every tilt is 20.7 and every change is inside its
+bound; all 22 findings are removed and `neck_reference.json` holds `"findings": {}`.
+
+**I-3, other recorded readings.** Every key of every re-fitted body's `character.yaml` outside `ground.neck` compared
+between `main` and the new run: 18 bodies identical. Alice Moreau: `ground.arms.stand.limb_mm` 58.6 -> 58.5,
+`hand_mm` 68.0 -> 67.9 (both shallower), and the frame index of the walk's and jog's lowest point (28 -> 29,
+27 -> 0; the depth unchanged). The full blocks are recorded as measured. `ground_findings.json` unchanged; CC-9,
+CC-10, CC-11 pass.
+
+**Validation.**
+- `scripts/check_cast.py`: PASS (exit 0); with `MINEWORLD_CC13_REAL_BYTES` naming all 19 (every tilt re-read from
+  the real inverse bind matrices): PASS. `--self-test`: 62 cases, all as expected.
+- Mutant (a): Finn Halvorsen's pre-refit `.gltf`/`.bin` restored, no finding -> FAIL, `CC-13 Neck -> Head tilt 29.3
+  deg, CharMorph's is 20.7 +/- 1.0`, `the recorded tilt 20.7 deg is not the scene's 29.3 deg`, and the block
+  measured on another `.bin`. Caught.
+- Mutant (b): Greta Novak's recorded `stand_mm` moved +9 mm -> FAIL, `CC-13 standing neck link moves +3.5..+11.9 mm
+  from the authored one, beyond +/- 11.3 mm`. Caught.
+
+**Stills (A-3).** `cast.py pose-sheet` (Godot 4.7.2, windowed), stopped after the P-8 shots, on `main`'s body
+(before) and the re-fitted body (after):
+`/Users/yuema137/mineworld-demos/progress/visual/evidence-20261208/neck-refit/<id>-{front,side}-{before,after}.png`,
+76 files. Finn's side pair shows the chin-up head (6.7..10.8 deg) come level.
