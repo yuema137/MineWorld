@@ -739,6 +739,7 @@ Qwen costs nothing in money, but needs the machine reserved (§2.1 item 5).
 | 1 | Scripted levels 2–3: T1 (H1.1–H1.3), T2 H2.5 and the scripted baselines for H2.1, T3 H3.1–H3.2, and the scripted response arms; 30 seeds each | phase 0 | 0 |
 | 2a | Per-theme pre-registration documents for the LM arms, red-teamed | this plan agreed; phase 1 numbers in hand | 0 |
 | 2b | **G-13 resolved** for T1 and T2: the seeded per-consult permutation lands in its own `lm-controller` PR (designed, reviewed, tested), or the independence route of §2.1 item 6 is pre-registered for the pilots | this plan agreed | 0 |
+| 2c | **Exploratory luna rounds** (operator direction 2026-12-09, below). Per theme: 1–3 short sessions on exploratory seeds 201+, read for what actually happens; a findings note per round; any proposed pre-registration change goes to the red team, and to the coordinator and operator when it alters thresholds or arms | #768 merged; for T2, its notices seeding (prereg-t2 §2) | a few dollars in total, on its own ledger line |
 | 3 | LM pilots, 2 sessions per theme's primary arm with cassette and replay check. They measure cost per seat-day, tokens per consult, call vs consult counts (resends), the between-session SD of the primary difference, and, on the independence route, list-position correlations. Then n and the budget are recomputed | MA-3b #751 merged; 2b | ≈ 0.8 per theme (included in §7) |
 | 4 | **T2 level 4** (luna, then Qwen) | phase 3; n fits the budget | ≈ 7.5 |
 | 5 | **T1 level 4** | phase 3; n fits the budget | ≈ 8.4 |
@@ -747,6 +748,34 @@ Qwen costs nothing in money, but needs the machine reserved (§2.1 item 5).
 | 7 | T5 at level 3 | G-10…G-12 merged | 0 |
 | 8 | T4 at level 2 | G-9 (`commons` pack) merged | 0 |
 | 9 | T6 stretch | operator budget decision (Q-RP-4) | ≈ 11.8 |
+
+**Exploratory phase 2c (operator direction, 2026-12-09):** "多做小规模实验，收集规律，确保有一些有价值的现象之后再上大规模的"
+("run more small experiments, collect regularities, and make sure there are some valuable phenomena before scaling
+up").
+- **What a round is.** For each theme, 1–3 luna sessions of 1–2 world days, a few tens of cents each.
+- **What is read.** What actually happens, from the facts and the transcripts:
+  - who talks to whom;
+  - whether news spreads;
+  - whether votes move;
+  - whether itineraries shift.
+
+  Patterns and surprises are collected, with transcript examples.
+- **Kept apart from confirmatory evidence.**
+  - Exploratory sessions use their own seeds, **201 and up**. They never reuse a pilot seed (101–102) or a
+    confirmatory seed (1…n).
+  - They are labelled **exploratory** in the evidence directory, in the findings and in the spend ledger.
+  - Their results never enter a confirmatory test and never set a threshold silently.
+- **After each round:**
+  - a short findings note: what was seen, examples, what looks valuable;
+  - proposed pre-registration changes. These go to the red team, and to the coordinator and operator when they
+    alter thresholds or arms.
+- **Gate.** A theme scales to its pilots and confirmatory sessions only once exploration shows a phenomenon worth
+  testing. A theme whose exploration shows nothing goes back to the coordinator, not to more sessions.
+- **Spend.** A running exploratory line in `spend-ledger.md`, expected to total a few dollars, inside the US$95.0
+  hard stop and metered by the same `spend.py` stop.
+- **Order.** Exploration starts when #768 merges. T2 explores on its notices-seeded design (prereg-t2 §2), once
+  its prerequisite `announcer` controller (prereg-t2 §2.1; design with the MA-3b lane, frozen with Q-T2-1) has
+  merged; until then T2 waits, exploration included. T1, T3 and T6 do not wait for T2.
 
 **Why T2 first among the LM themes:**
 - It is the cheapest per session.
