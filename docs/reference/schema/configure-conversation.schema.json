@@ -56,7 +56,8 @@
             "description": "The fact the entry is about: one this pack lets a list govern.",
             "enum": [
               "spoke",
-              "conversation-started"
+              "conversation-started",
+              "conversation-ended"
             ],
             "type": "string"
           },
@@ -197,7 +198,8 @@
                   "description": "The fact the entry is about: one this pack lets a list govern.",
                   "enum": [
                     "spoke",
-                    "conversation-started"
+                    "conversation-started",
+                    "conversation-ended"
                   ],
                   "type": "string"
                 },

@@ -447,6 +447,41 @@ def windows_godot_tree() -> list[str]:
         [f"(no Godot process listed; exit {listed.returncode} {listed.stderr.strip()[:200]!r})"]
 
 
+def taskkill_report(pid: int, status: int, stdout: str, stderr: str, tree: list[str], fallback: bool) -> list[str]:
+    """What kill_group prints about one `taskkill /T /F`: nothing when it succeeded (the mechanism was
+    established on #750: run 47872447095, job 146815338594, lines 693-699); otherwise its exit, output and
+    stderr, the Godot tree as it was at the kill, and whether the `process.kill()` fallback is used."""
+    if status == 0:
+        return []
+    lines = [f"[godot] taskkill /T /F /PID {pid} failed: exit {status}; stdout {stdout.strip()!r}; "
+             f"stderr {stderr.strip()!r}"]
+    lines += [f"[godot] at the kill of {pid}: {line}" for line in tree]
+    lines.append(f"[godot] falling back to process.kill() for {pid}, which ends the launched process only"
+                 if fallback else f"[godot] {pid} had exited already; no fallback")
+    return lines
+
+
+def ps_state_alive(stdout: str, stderr: str) -> bool:
+    """`ps -o stat= -p PID`'s answer: a zombie (Z) has exited; no line and no error means no such process
+    (gone); no line with an error means ps could not tell, so it is counted alive (#750 review N7)."""
+    state = stdout.strip()
+    if state == "":
+        return stderr.strip() != ""
+    return not state.startswith("Z")
+
+
+def open_failure_alive(error: int) -> bool:
+    """Windows: OpenProcess failed. Only ERROR_INVALID_PARAMETER (87) means no such process; any other error
+    (access denied, say) leaves it running as far as we know (#750 review N9)."""
+    return error != 87
+
+
+def exit_code_alive(read: bool, code: int) -> bool:
+    """Windows: GetExitCodeProcess's answer. STILL_ACTIVE (259) is running; a call that failed tells nothing,
+    so the process counts as alive (fail closed, #776 review); any other code is an exit."""
+    return not read or code == 259
+
+
 def kill_group(process: subprocess.Popen[bytes]) -> None:
     """The launcher and everything it started (Godot, a server), killed together, and reaped. On POSIX it is
     one process group (each launch starts its own session). On Windows there are no groups, and Godot's
@@ -459,16 +494,13 @@ def kill_group(process: subprocess.Popen[bytes]) -> None:
         if os.name != "nt":
             os.killpg(process.pid, 9)
         else:
-            for line in windows_godot_tree():
-                print(f"[godot] at the kill of {process.pid}: {line}", flush=True)
+            tree = windows_godot_tree()  # taken before the kill, printed only if the kill fails
             done = subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True,
                                   text=True, timeout=60)
-            print(f"[godot] taskkill /T /F /PID {process.pid}: exit {done.returncode}; stdout "
-                  f"{done.stdout.strip()!r}; stderr {done.stderr.strip()!r}", flush=True)
-            if done.returncode != 0 and process.poll() is None:
-                print(f"[godot] taskkill /T /F /PID {process.pid} exited {done.returncode}: "
-                      f"{(done.stderr or done.stdout).strip()}; falling back to process.kill(), which ends the "
-                      "launched process only", flush=True)
+            fallback = done.returncode != 0 and process.poll() is None
+            for line in taskkill_report(process.pid, done.returncode, done.stdout, done.stderr, tree, fallback):
+                print(line, flush=True)
+            if fallback:
                 process.kill()
     except (OSError, subprocess.SubprocessError) as error:
         print(f"[godot] could not kill process {process.pid}'s tree ({error}); falling back to process.kill(), "
@@ -487,13 +519,13 @@ def pid_alive(pid: int) -> bool:
     """Whether a process with this id is still running (the self-test's oracle for a killed tree)."""
     if os.name == "nt":
         import ctypes
-        kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined]
         handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
         if not handle:
-            return False
+            return open_failure_alive(ctypes.get_last_error())  # type: ignore[attr-defined]
         code = ctypes.c_ulong()
         try:
-            return bool(kernel32.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value == 259  # STILL_ACTIVE
+            return exit_code_alive(bool(kernel32.GetExitCodeProcess(handle, ctypes.byref(code))), code.value)
         finally:
             kernel32.CloseHandle(handle)
     try:
@@ -506,16 +538,15 @@ def pid_alive(pid: int) -> bool:
     # ci.yml's `fast` container (`docker run` without --init, PID 1 is ci_layer.py), PR 750's self-test saw the
     # killed grandchild still "alive" (job 146816059570) though nightly Linux runs found it gone.
     try:
-        with open(f"/proc/{pid}/stat", encoding="utf-8") as stat:
+        with open(f"/proc/{pid}/stat", encoding="utf-8", errors="replace") as stat:  # #750 review N8
             return stat.read().rpartition(")")[2].split()[:1] != ["Z"]
     except OSError:
         pass
     try:
-        state = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True,
-                               timeout=30).stdout.strip()
+        answer = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.SubprocessError):
         return True
-    return state != "" and not state.startswith("Z")
+    return ps_state_alive(answer.stdout, answer.stderr)
 
 
 # ------------------------------------------------------------------------------------------- coverage
@@ -918,6 +949,20 @@ def warm_up_cases() -> list[tuple[str, bool]]:
          and gone["lingers"]
          and warm_note("Linux", lingers)[1] is None),
         ("a process that has exited but is not yet reaped (a zombie) counts as gone", zombie_gone),
+        ("a taskkill that succeeds prints nothing; one that fails prints its exit, stderr, the tree and the "
+         "fallback", taskkill_report(7, 0, "SUCCESS", "", ["7 parent 1 Godot_console.exe"], False) == []
+         and taskkill_report(7, 128, "", "ERROR: not found", ["7 parent 1 Godot_console.exe"], True)
+         == ["[godot] taskkill /T /F /PID 7 failed: exit 128; stdout ''; stderr 'ERROR: not found'",
+             "[godot] at the kill of 7: 7 parent 1 Godot_console.exe",
+             "[godot] falling back to process.kill() for 7, which ends the launched process only"]
+         and taskkill_report(7, 128, "", "x", [], False)[-1] == "[godot] 7 had exited already; no fallback"),
+        ("ps: no line and no error is gone; no line with an error is not known gone; Z is gone (N7)",
+         not ps_state_alive("", "") and ps_state_alive("", "ps: permission denied")
+         and not ps_state_alive("Z+\n", "") and ps_state_alive("S\n", "")),
+        ("Windows: only OpenProcess's ERROR_INVALID_PARAMETER (87) means gone (N9)",
+         not open_failure_alive(87) and open_failure_alive(5)),
+        ("Windows: a failed GetExitCodeProcess counts as alive; STILL_ACTIVE is alive; another code is an exit",
+         exit_code_alive(False, 0) and exit_code_alive(True, 259) and not exit_code_alive(True, 0)),
         ("a Godot listing's process ids are read from tasklist's CSV and from ps",
          listed_pids(['"Godot_v4.7.2-stable_win64.exe","8024","Console","2","1,867,732 K"'], True) == [8024]
          and listed_pids(['4321 /Users/runner/.mineworld-godot/Godot.app/Contents/MacOS/Godot'], False) == [4321]),

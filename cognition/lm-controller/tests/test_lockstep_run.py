@@ -57,7 +57,12 @@ class Lane:
         return self.root / "cassette.jsonl"
 
     def config(
-        self, *, mode: str, cassette: Path | None = None, world_day_calls: int | None = None
+        self,
+        *,
+        mode: str,
+        cassette: Path | None = None,
+        world_day_calls: int | None = None,
+        shuffle_people: bool = False,
     ) -> Path:
         decisions = self.root / "seats.json"
         if not decisions.exists():
@@ -82,6 +87,7 @@ class Lane:
             "calls_per_wall_hour = 1000000",
             "tokens_per_wall_day = 1000000000",
             *([f"calls_per_world_day = {world_day_calls}"] if world_day_calls else []),
+            *(["[controller]", "shuffle_people = true"] if shuffle_people else []),
         ]
         path = self.root / f"cognition-{mode}.toml"
         path.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -294,4 +300,47 @@ def test_a_model_that_fails_stops_the_run_and_the_resume_continues_the_same_hist
     assert history(stopped.save) == history(whole.save), "the resumed run is the uninterrupted one"
     assert [without_wall(d) for d in stopped.decisions()] == [
         without_wall(d) for d in whole.decisions()
+    ]
+
+
+def shown_people(cassette: Path) -> list[tuple[str, ...]]:
+    """The `People here` list of every recorded request, in recording order, as the model was shown it."""
+    from mineworld_cognition.record import Cassette
+
+    shown: list[tuple[str, ...]] = []
+    for entry in Cassette.load(cassette).entries:
+        user = entry.request.messages[1].text if len(entry.request.messages) > 1 else ""
+        line = next((row for row in user.splitlines() if row.startswith("People here: ")), None)
+        if line is not None:
+            shown.append(tuple(line.removeprefix("People here: ").split(", ")))
+    return shown
+
+
+@pytest.mark.real_binary
+def test_shuffled_people_vary_across_consults_and_replay_identically(tmp_path: Path) -> None:
+    """G-13 C3 (and red team 768 N2): under `--lockstep` with `[controller] shuffle_people = true`, the people shown
+    to Alice change order between consults (so the switch reaches the lockstep seat, `consult_inputs.prepare`), and
+    a replay from the run's cassette gives the same history and decisions."""
+    recorded, replayed = Lane(tmp_path / "record"), Lane(tmp_path / "replay")
+    for lane in (recorded, replayed):
+        lane.root.mkdir()
+    recorded.run(
+        1,
+        recorded.config(mode="scripted", shuffle_people=True),
+        "--record",
+        str(recorded.cassette),
+    )
+    shown = shown_people(recorded.cassette)
+    by_group: dict[tuple[str, ...], set[tuple[str, ...]]] = {}
+    for people in shown:
+        if len(people) >= 2:
+            by_group.setdefault(tuple(sorted(people)), set()).add(people)
+    assert by_group, f"no consult showed two or more people: {shown}"
+    assert any(len(orders) > 1 for orders in by_group.values()), (
+        f"the same people were always shown in one order: {by_group}"
+    )
+    replayed.run(1, replayed.config(mode="replay", cassette=recorded.cassette, shuffle_people=True))
+    assert history(recorded.save) == history(replayed.save), "the same history"
+    assert [without_wall(d) for d in recorded.decisions()] == [
+        without_wall(d) for d in replayed.decisions()
     ]
