@@ -474,6 +474,11 @@ Tests should then run through the project's normal test command.
 
 The exact commands may evolve, but quality gates must remain automatic.
 
+Locally, `python3 scripts/ci_layer.py fast` runs the same `fast` layer CI runs (its checks are listed in
+`LAYERS["fast"]` of [`scripts/ci_layer.py`](../scripts/ci_layer.py)). A change that alters what a guide
+command prints re-records the guide with `MINEWORLD_WRITE_GUIDE=1` ([`GUIDE_FORMAT.md`](GUIDE_FORMAT.md)
+§11.2). Both instructions were previously stated only in the root README's contributing note.
+
 Code should not rely on reviewers noticing basic formatting, lint, or type problems manually.
 
 "Every pull request" here and "every change" in §16 mean every change that a check could judge
