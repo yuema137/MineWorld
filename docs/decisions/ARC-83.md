@@ -290,3 +290,20 @@ The earlier ones:
 - a #298 failure swallowed;
 - an overdue key changing nightly;
 - the dedupe reading the first comment.
+
+## ARC-83 note: memory-scale-12-windows gets 240 minutes (2026-12-08)
+
+**Date** 2026-12-08 · **Status** accepted. Coordinator ruling of 2026-12-08 · **Design** `.github/workflows/nightly.yml` (`memory-scale-12-windows`)
+
+The 12-person gate on Windows has outgrown the 120 minutes of the note of 2026-11-30. Job times, start to end:
+
+| Night | Run | Windows | Linux | macOS |
+| --- | --- | --- | --- | --- |
+| 12-02 | 46837570854 | 98.7 min (about 89 of them the test) | 63.0 | 87.7 |
+| 12-06 | 47687140210 | 108.3 | 63.7 | 64.3 |
+| 12-07 (dispatch) | 47927508779 | cancelled at 120: an uncached 11.3 min build, then the test still running after 107 min | 61.8 | 71.9 |
+| 12-07 | 47948251700 | 93.2 | 102.7 | 65.2 |
+| 12-08 | 48170943626 | 72.5 | 100.7 | 75.3 |
+
+- **Windows now has 240** (about 2.2x the slowest finished night). A cancelled night proves nothing about the gate; a longer cap costs only when the job actually runs long.
+- **Linux and macOS keep 120.** Linux reached 102.7 min on 12-07 (1.17x margin), so it is the next to watch; raising it is a separate decision.
