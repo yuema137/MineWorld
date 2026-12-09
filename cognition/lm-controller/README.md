@@ -56,6 +56,25 @@ trigger. Set `ledger` to keep the spend across restarts. A ledger from before wo
 first start it is renamed to `<ledger>.schema1` (kept, never deleted), a fresh ledger replaces it, and one line
 says so; that resets the current wall windows once.
 
+**Headless research runs** (`ARC-383`). `mineworld run` normally runs each `lm` seat's fallback. With
+`--cognition` it hands those seats to this process and waits for every consult, so a run at full speed is
+never starved into the fallback, and its history depends on the model's answers, not on how long they took:
+
+```sh
+mineworld decisions worlds/market-town --decisions packaging/decisions/market-town-alice-lm.yaml --json > seats.json
+mineworld run worlds/market-town --headless --seed 7 --days 30 --save research/save \
+  --decisions packaging/decisions/market-town-alice-lm.yaml \
+  --cognition -- python -m mineworld_cognition --lockstep --config research.toml
+```
+
+`--save` is required. The configuration is the usual one, without `server`: `decisions_json`, `store`, the
+backends and `[recording]`. In this mode no consult deadline applies, the wall ceilings wait instead of refusing,
+and a model call that fails is sent again, the same request each time, up to `lockstep_attempts` (3); after that the
+run stops with the reason and resumes later from its save. Set `calls_per_world_day` to bound cost per simulated
+day; a refused consult runs the fallback at that instant. Record with `[recording] mode = "record"`, then re-run in
+`replay` from the cassette to reproduce the same history. `mineworld replay` of the save needs no model at all.
+Specification: [`pr-ma-3-world-day-budgets.md`](../../.structured-coding/plans/research-use/pr-ma-3-world-day-budgets.md) §4.
+
 **Subscriptions** (`ARC-60`). API keys, above, are the recommended route for every hosted model. A
 subscription is your account with a vendor, and its terms decide what another program may do with it:
 

@@ -64,6 +64,7 @@ rules:
 | --- | --- | --- | --- | --- |
 | `spoke` | `actor`, `target`, `place` | `place` | `participants` | yes |
 | `conversation-started` | `actor`, `target`, `place` | `participants` | `participants` | yes |
+| `conversation-ended` | `actor`, `target`, `place` | `participants` | `participants` | yes |
 
 ### Parameters of `configure/conversation.yaml`
 

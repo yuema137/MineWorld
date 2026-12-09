@@ -58,3 +58,15 @@ fingerprint line moves (8 670 facts, fingerprint `0da2d26212331058` → `46e2aa8
 count included, is unchanged, so no decision moved. Market Town and Social Café came out byte-identical. Re-written by
 the test's writer (`MINEWORLD_WRITE_NO_POSTURE=1`). The posture-withheld independence check was not repeated: only the
 fingerprint of genesis payload moved.
+
+**AD-a (#683), 2026-12-07 (`mvp0/pr-ad-a-conversation` at `d4bf64fa`, a merge with main after #601).** The conversation
+pack ends every conversation with a `conversation-ended` fact (action-duration D-AD-1). Lakeside's and Market Town's files
+move: each day's revision and fact counts, a new `facts conversation-ended` line (Lakeside 585, Market Town 300; here as
+many as `conversation-started`, which is not a rule: a run may end with a conversation open) and the `history`
+fingerprint; every consult, request and activity line is unchanged. Social Café's file already carries this line from
+AD-a's first recording and came out byte-identical. Re-written by the test's writer (`MINEWORLD_WRITE_NO_POSTURE=1`).
+Independence check repeated on this head: with the posture System Pack withheld (`systems/installed/src/lib.rs` without
+its `Posture` entry and with `register_anchorings: []`, never committed, reverted; confirmed by `validate
+worlds/market-town` refusing because the world enables 'posture', which the build does not provide), the test **PASSES
+byte-for-byte** against the committed files.
+

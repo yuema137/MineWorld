@@ -26,6 +26,11 @@ use crate::described;
 /// What `run`'s header and the server's `town:` statement say about an external model's seat.
 pub const RUN_HOSTS_NONE: &str = "run hosts no out-of-process model";
 
+/// What `mineworld decisions` says about an external model's seat: `run` runs the fallback unless `--cognition`
+/// hosts the model in lockstep (`ARC-383`, which reverses QS24-12 under that flag only).
+pub const LISTED_EXTERNAL: &str =
+    "run hosts no out-of-process model unless run --cognition hosts it in lockstep";
+
 /// What the server says about an external model's seat: it runs the fallback until the model joins.
 pub const SERVER_FALLBACK: &str = "in-server until the model's process takes the seat over";
 
@@ -162,7 +167,7 @@ pub fn decisions(request: &DecisionsRequest<'_>) -> Result<(), String> {
     for seat in &document.seats {
         let model = match (&seat.model.id, seat.model.chain.is_empty()) {
             (Some(id), true) => id.clone(),
-            (_, false) => format!("{} ({RUN_HOSTS_NONE})", seat.model.chain.join(" → ")),
+            (_, false) => format!("{} ({LISTED_EXTERNAL})", seat.model.chain.join(" → ")),
             (None, true) => "idle".to_owned(),
         };
         let memory = seat.memory.as_ref().map_or_else(
