@@ -1,9 +1,10 @@
 # PR S26-ad — walking and jogging arms that clear the body core (per-clip offline bake)
 
-**Lifecycle:** DRAFT 2026-12-09, **revision 2** (answers red-team review `_reviews/802-20261209.md`: R1–R3, N1,
-N2; §7), for freeze by the operator through the coordinator. Not frozen: nothing below is implemented until a
-`DESIGN FROZEN` header is added by the operator's ruling. Freeze questions Q1 and Q2 agreed as recommended (red team,
-coordinator 2026-12-09); Q3 owed here, re-bounded under §2.5.
+**Lifecycle:** **DESIGN FROZEN 2026-12-09, revision 2.** The operator approved the freeze: "定稿，开始实现"
+(2026-12-09, relayed by the coordinator), after the red team passed revision 2. Revision 2 answers red-team review
+`_reviews/802-20261209.md` (R1–R3, N1, N2; §7). Freeze questions: Q1 and Q2 agreed as recommended; Q3 owed here,
+re-bounded under §2.5. The execution contract is §8. Implementation runs in a fresh session, after S26-ac (#801)
+has merged with its post-#787 re-bake.
 **Ruling it answers (operator, 2026-12-09, relayed by the coordinator):** walking and jogging arm clearance (#794) is
 in MVP-0B B-3's scope. Q-S36P2-2's "recorded, not judged" is lifted for arms. S26-ac, the Stand PR, lands first;
 this PR follows with a per-clip offline bake of `Walk` and `Jog_Fwd`, indexed by each clip's own playback position,
@@ -195,3 +196,75 @@ On the Stand → Walk ramp, where the grip fades, her left arm stays excluded fr
 | R3(c): position-only check | §2.5: the per-clip identity check (θ = s = 0 → drawn as the clip within 0.5°) at weights below 1 (AC-5(a)). |
 | N1: the look before the re-bake | C3a: Wes baked alone, stills and clips to the coordinator; C4 waits for the operator's ruling. |
 | N2: `pose_sheet.gd` growth | C1 puts the gait probe in `godot/probe_gait.gd`; the rest of the split is #803; any remaining growth is recorded. |
+
+## 8. Execution contract
+
+```text
+Frozen revision:          revision 2 (2026-12-09)
+Frozen by / date:         the operator, "定稿，开始实现", 2026-12-09, relayed by the coordinator; red team passed r2
+Implementation base:      origin/main after S26-ac (#801) merges with its post-#787 re-bake; the implementer records
+                          the exact SHA in §9 at start. Fresh session, own worktree under
+                          /Users/yuema137/mineworld-worktrees/, own branch (one session per worktree)
+Authorized commits:       C1, C2, C3, C3a, C4, C5 as in §4, in that order, plus a final docs/ledger commit
+Authorized files:         tools/character_pipeline/godot/pose_sheet.gd (dispatch lines only),
+                          tools/character_pipeline/godot/probe_gait.gd (new),
+                          tools/character_pipeline/mwcast/{arm_bake,arm_tables,arm_record,arm_drawn,ground,gait,
+                          pose_sheet,cli}.py and their tests, scripts/cast_arm_check.py, scripts/check_cast.py,
+                          clients/3d-spike/scripts/{arm_clearance,human}.gd,
+                          clients/3d-spike/assets/characters/arm_clearance/*.json and arm_clearance.json,
+                          the 22 re-recorded character.yaml / cast index.json ground blocks,
+                          tools/character_pipeline/ground_findings.json (deletions only, plus the Grace stale
+                          removal), the re-rendered 2D walk sheets and sidecars (C5),
+                          tools/character_pipeline/PIPELINE.md §15.5, clients/3d-spike/PRESENTATION.md, this file.
+                          Anything else is a bounded addition recorded in §9, or a stop.
+Not authorized:           contact_tolerances.json (any change goes to the coordinator first); #608's sit records
+                          and sit_joint_ranges.json; neck_reference.json; foot_grounding.json values; any paid
+                          generation or secrets file; the progress page index.html (stills go to the coordinator)
+Heavy jobs:               Godot and Blender only through /Users/yuema137/mineworld-worktrees/cast-slots/with-slot.sh,
+                          general slot (no priority); respect PRIORITY_ONLY / PAUSE
+```
+
+### 8.1 Per-commit checks (local, smallest sufficient)
+
+| Commit | Deterministic validation | Logic review (planted mutants that must be caught) |
+| --- | --- | --- |
+| C1 | AC-12 bench on Godot 4.7.2 (§2.1 (i)–(iii), rates 1, 1.5, 0.8), recorded with numbers; `scripts/ci_gdparse.py` on the edited GDScript, or a probe log with no `SCRIPT ERROR`; one `cast.py ground --only wes-calloway grace-liu` with the new dumps | a probe that reads Walk's position from 0 at the switch (identity check fails); `probe_gait.gd` not staged (C0's broken-build refusal fires) |
+| C2 | `tests/test_arm_bake.py`, `test_arm_tables.py` extended per clip; CC-15 self-test (format 1 refused, a clip block missing, a stale clip hash, a short Walk row) | CC-15's per-clip hash check disabled; a Jog row count off by one accepted |
+| C3 | a two-body probe with tables applied: the per-clip identity check at weights < 1 (AC-5(a)); GDScript parses | weights not summed (Stand weight only); clip position swapped for the master's |
+| C3a | Wes baked alone; real-client walk and jog stills and clips, before/after, to the coordinator | none (evidence only). **C4 waits for the operator's look ruling.** |
+| C4 | `cast.py ground --write` all 22 through the slot: AC-1 walk and jog ≤ 5 mm, AC-2, AC-3/4, AC-5, AC-6, AC-11 (the Stand ↔ Walk ramp and the Walk ↔ Jog switch, both ways, until settled, every frame ≤ 5 mm), Grace's finding stale and deleted; `check_cast.py` valid and `--self-test`; pipeline `ruff check`, `ruff format --check`, `pyright`; `tests/test_ground.py` | the transition bound restored to the asset-only term (a 40 mm mid-ramp fixture must fail); the switch dump cut at the switch frame (a lagging frame fixture must fail); `ARMS_JUDGED` without `walk` |
+| C5 | 2D walk sheets re-rendered; `test_walk_sheets.py`; each sidecar's `pose_sha256` equals its dump | a stale sidecar hash accepted |
+
+Every commit tracks implementation, deterministic validation and logic review as separate items with evidence in §9.
+A test not run is not a pass (`PASS`, `FAIL`, `INCONCLUSIVE` from evidence).
+
+### 8.2 CI
+
+- Relevant tests only, chosen by impact (`scripts/ci_impact.py`): the character pipeline's static checks and tests,
+  `check_cast`, and the Godot jobs the changed client scripts reach. Never the `milestone` label on this PR.
+- Local first, then CI on the exact head as the gate. No repeat of a local full run remotely, and no local
+  full-workspace run (R-LOAD-1). Batch pushes: one push for C1–C3a's evidence round and one for C4–C5, plus fixes.
+
+### 8.3 Stop conditions (stop the dependent action and report to the coordinator with evidence)
+
+1. **Position (R3, §5):** neither the tree's per-point position nor the tracked clip time draws the clip's arm within
+   0.5° at weight < 1.
+2. **Mixed pose:** the Stand ↔ Walk ramp fails 5 mm under the weighted sum. The remedy (bake the ramp at sampled
+   weights) is a format change, so it is a revision.
+3. **The switch:** the limiter's lag fails the Walk ↔ Jog switch. Re-deriving `max_arm_deg_per_s`, or adding a
+   cross-fade in `human.gd`, is brought back first.
+4. **The look:** the operator rejects C3a's look. A re-targeted clip is a scope change.
+5. **Grace:** her fade does not pass at 5 mm after C4.
+6. **Any bound would need changing** (tolerances, the 0.5° identity, the 1 mm forward bound, the AC-9 budget), or
+   any file outside §8's list, or a frozen invariant, public contract or ownership boundary.
+7. **Unreached frames** remain after `ROUNDS = 6` on any body.
+
+### 8.4 Merge path
+
+PR ready for review, no milestone label. The red-team review and the coordinator's review (with a planted mutant
+caught) come before the coordinator merges. The final report lists the head, every AC with its result, the
+mutants, and the new debt.
+
+## 9. Execution ledger (writable after freeze)
+
+Empty until implementation starts.
