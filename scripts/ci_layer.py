@@ -117,6 +117,8 @@ LAYERS: dict[str, list[list[str]]] = {
         # otherwise be found only by a red night that never comes.
         ["python3", "scripts/ci_nightly.py", "--self-test"],
         ["python3", "scripts/ci_godot.py", "--self-test"],
+        # The seat gate's own verdicts (#765 review): its judge, the fps verdict, the variant rule, the limits.
+        ["python3", "scripts/ci_seat3d.py", "--self-test"],
         ["python3", "scripts/ci_gdparse.py", "--self-test"],
         ["python3", "scripts/ci_repeat.py", "--self-test"],
         ["python3", "scripts/ci_stability.py", "--self-test"],
@@ -288,6 +290,11 @@ LAYERS.update({
     # a client, a Presentation Pack or a launcher changed (the `farfield` job of ci.yml) -- the hosted Linux
     # run of the 3D check; the nightly `farfield-3d` layer runs the 3D check on Windows, and the `clients`
     # layer the 2D check and the validators on all three OSes (ci_godot.py SKIPS and DEDICATED, R-FF-1).
+    # S34-f X-34f-2: the binary the seat gate's slices and its variant servers run (ci.yml `seat3d`, which then runs
+    # scripts/ci_seat3d.py per world and frame rate)
+    "seat3d-build": [
+        ["cargo", "build", "-p", "mineworld-cli"],
+    ],
     "farfield": [
         ["cargo", "build", "-p", "mineworld-cli"],
         # S33-d: Lakeside's 3D check runs nightly on Windows (farfield-3d), not in this 50-min job

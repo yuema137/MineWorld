@@ -371,6 +371,98 @@ class ExecutionTests(unittest.TestCase):
         self.assertFalse([c for c in flat if c not in setup and "clients/agent" in " ".join(c)],
                          "an unselected area's tests never run (the static checks cover every area, as on Linux)")
 
+    def test_the_seat_gate_is_judged_by_test_when_selected_and_only_then(self):
+        """S34-f X-34f-2: `seat3d` (worlds x frame rates) and `seat3d-fps` run on every full code run and on an
+        impact run whose selection reached SEAT3D_PATHS; `test` judges both exactly then, as farfield: selected, only
+        success passes; not selected, not judged. WANT_SEAT3D is the jobs' own selection, verbatim."""
+        text = (ci_layer.ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        gate = self._gate(text, "test")
+        want = re.search(r"WANT_SEAT3D: \$\{\{ (.*) \}\}", gate)
+        self.assertIsNotNone(want, gate)
+        for job in ("seat3d", "seat3d-fps"):
+            start = text.index(f"\n  {job}:\n")
+            body = text[start : text.index("\n    steps:", start)]
+            selection = re.search(r"    if: >-\n(.*?)\) && \(\n", body, re.DOTALL)
+            self.assertIsNotNone(selection, job)
+            self.assertEqual(" ".join(want.group(1).split()), " ".join(selection.group(1).split())[1:], job)
+        needs = re.search(r"^    needs: \[(.*)\]$", gate, re.MULTILINE)
+        self.assertLessEqual({"seat3d", "seat3d-fps"}, {n.strip() for n in needs.group(1).split(",")})
+        seat = text[text.index("\n  seat3d:\n") :]
+        self.assertIn("fps: ${{ fromJSON(needs.changes.outputs.mode == 'full' && '[60, 240]' || '[240]') }}", seat)
+        base = {"CHANGES": "success", "CODE": "true", "RESULT": "success", "ARCHIVE": "success", "FULL_PYTHON": "success",
+                "WANT_FARFIELD": "false", "FARFIELD": "skipped"}
+        full = {**base, "MODE": "full", "WANT_SEAT3D": "true", "SEAT3D": "success", "SEAT3D_FPS": "success"}
+        impact = {**base, "MODE": "impact", "RESULT": "skipped", "FULL_PYTHON": "skipped", "WANT_SEAT3D": "false",
+                  "SEAT3D": "skipped", "SEAT3D_FPS": "skipped"}
+        self._run_gate(gate, [
+            ("full, seat gate green", full, 0),
+            ("full, a seat3d shard red", {**full, "SEAT3D": "failure"}, 1),
+            ("full, the invariance check red", {**full, "SEAT3D_FPS": "failure"}, 1),
+            ("full, seat3d cancelled (a timeout)", {**full, "SEAT3D": "cancelled"}, 1),
+            ("full, seat3d skipped though selected", {**full, "SEAT3D": "skipped"}, 1),
+            ("impact, not selected: not judged", impact, 0),
+            ("impact, selected and green", {**impact, "WANT_SEAT3D": "true", "SEAT3D": "success",
+                                            "SEAT3D_FPS": "success"}, 0),
+            ("impact, selected and red", {**impact, "WANT_SEAT3D": "true", "SEAT3D": "failure",
+                                          "SEAT3D_FPS": "success"}, 1),
+            ("impact, seat selected and red beside a green farfield",
+             {**impact, "WANT_SEAT3D": "true", "SEAT3D": "success", "SEAT3D_FPS": "failure", "WANT_FARFIELD": "true",
+              "FARFIELD": "success"}, 1),
+            ("full, farfield red beside a green seat gate", {**full, "WANT_FARFIELD": "true", "FARFIELD": "failure"}, 1),
+        ])
+        # #765 review: the seat gate keeps its own flag, so a seat failure is never farfield's and the reverse. The
+        # gate's script up to its mode branch, then the two flags it judged.
+        script = "\n".join(line[10:] for line in gate.split("        run: |\n", 1)[1].splitlines())
+        flags = script[: script.index('if [ "$MODE" = impact ]')] + 'echo "farfield=$farfield seat=$seat"\n'
+        bash = shutil.which("bash")
+        self.assertIsNotNone(bash)
+        for env, want in (({**full, "SEAT3D": "failure", "WANT_FARFIELD": "true", "FARFIELD": "success"},
+                           "farfield=0 seat=1"),
+                          ({**full, "WANT_FARFIELD": "true", "FARFIELD": "failure"}, "farfield=1 seat=0"),
+                          ({**full, "SEAT3D_FPS": "cancelled"}, "farfield=0 seat=1")):
+            with tempfile.TemporaryDirectory() as scratch:
+                done = subprocess.run(
+                    [bash, "--noprofile", "--norc", "-eo", "pipefail", "-c", flags],
+                    env={"PATH": os.environ["PATH"], "GITHUB_STEP_SUMMARY": str(Path(scratch) / "summary"), **env},
+                    capture_output=True, text=True, check=False)
+            self.assertEqual(done.stdout.strip().splitlines()[-1], want, f"{env}: {done.stdout}{done.stderr}")
+
+    def test_the_cast_is_pulled_once_per_run_and_handed_on_as_an_artifact(self):
+        """Coordinator ruling 2026-12-08 (ARC-154): `seat3d-lfs` is the run's one LFS source and uploads the objects
+        as `cast-lfs-objects`; the shards and seat3d-fps need it and only download that artifact (no cache, which the
+        10 GB quota evicted within two hours on run 47927895223); the nightly's cache-warm writes main's entry."""
+        root = ci_layer.ROOT
+        ci = (root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        roles = {}
+        for job in ("seat3d-lfs", "seat3d", "seat3d-fps"):
+            start = ci.index(f"\n  {job}:\n")
+            body = ci[start : ci.index("\n\n", start + 1)]
+            self.assertEqual(body.count("uses: ./.github/actions/cast-lfs"), 1, job)
+            roles[job] = re.search(r"uses: \./\.github/actions/cast-lfs\n        with:\n          role: (\w+)$", body,
+                                   re.MULTILINE)
+            self.assertIsNotNone(roles[job], job)
+            if job != "seat3d-lfs":
+                self.assertIn("seat3d-lfs", re.search(r"^    needs: \[(.*)\]$", body, re.MULTILINE).group(1), job)
+        self.assertEqual({j: m.group(1) for j, m in roles.items()},
+                         {"seat3d-lfs": "source", "seat3d": "consumer", "seat3d-fps": "consumer"})
+        nightly = (root / ".github" / "workflows" / "nightly.yml").read_text(encoding="utf-8")
+        self.assertIn("uses: ./.github/actions/cast-lfs\n        with:\n          role: warm\n", nightly)
+        action = (root / ".github" / "actions" / "cast-lfs" / "action.yml").read_text(encoding="utf-8")
+        steps = action.split("\n    - ")[1:]
+        def step(word: str) -> str:
+            found = [s for s in steps if word in s]
+            self.assertEqual(len(found), 1, word)
+            return found[0]
+        self.assertIn("if: inputs.role != 'consumer'", step("actions/cache/restore@"))
+        self.assertIn("if: inputs.role != 'consumer'", step("actions/cache/save@"))
+        upload, download = step("actions/upload-artifact@"), step("actions/download-artifact@")
+        self.assertIn("if: inputs.role == 'source'", upload)
+        self.assertIn("if: inputs.role == 'consumer'", download)
+        for part in (upload, download):
+            self.assertIn("name: cast-lfs-objects\n", part)
+            self.assertIn("path: .git/lfs/objects\n", part)
+        self.assertIn("include-hidden-files: true", upload)
+
     def test_the_client_scans_are_every_acceptance_test_that_reads_the_clients(self):
         """#608's red-team note: `ci_impact.CLIENT_SCANS` is exactly the acceptance test targets whose sources name
         `clients/` (a module under tests/support/ counts for the targets that declare it), so a new scan of the

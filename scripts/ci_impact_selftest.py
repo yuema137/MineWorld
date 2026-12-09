@@ -16,9 +16,9 @@ from pathlib import Path
 import ci_shard
 import re
 
-from ci_impact import (BINARY_AREAS, FARFIELD_CLIENT_PREFIXES, MAX_SHARDS, PROBE_AREA, PYTHON_AREAS, PYTHON_PLATFORM_MARKER,
-                       PYTHON_PLATFORM_MARKERS, WORD, Selection, Unknown, Workspace, file_versions, git_readers,
-                       git_text, select)
+from ci_impact import (BINARY_AREAS, FARFIELD_CLIENT_PREFIXES, MAX_SHARDS, PROBE_AREA, PYTHON_AREAS,
+                       PYTHON_PLATFORM_MARKER, PYTHON_PLATFORM_MARKERS, SEAT3D_PATHS, WORD, Selection, Unknown,
+                       Workspace, file_versions, git_readers, git_text, reaches_seat3d, select)
 
 
 def synthetic() -> Workspace:
@@ -255,6 +255,22 @@ def cases() -> list[tuple[str, list[str], list[str], dict]]:
          [], {"full": False, "platforms": True, "native": {"entities"}}),
         ("#712 review: a plain Python change stays on Linux", ["sdk/python/mineworld/client.py"], ["    return 1"],
          {"full": False, "python": {"sdk/python"}, "platforms": False, "native": set()}),
+        ("seat3d: a world's decisions cannot move a body into a chair", ["worlds/market-town/configure/weather.yaml"],
+         [], {"full": False, "seat3d": False}),
+        ("seat3d: a Godot client file that moves no body does not run it", ["clients/3d-spike/scripts/slice/hud.gd"],
+         [], {"full": False, "seat3d": False}),
+        ("seat3d: a CLI source does not run it", ["tools/cli/src/reference/pages.rs"], [], {"seat3d": False}),
+        ("seat3d: docs only", ["docs/MVP.md"], [], {"seat3d": False}),
+        ("seat3d (#765 R1): the station's pieces build the depot bench", ["clients/3d-spike/scripts/station/pieces.gd"],
+         [], {"seat3d": True}),
+        ("seat3d (#765 R1): a gated world's people bind the bodies", ["worlds/lakeside/people/alice.yaml"], [],
+         {"seat3d": True}),
+        ("seat3d (#765 R1): an ungated world's composition does not run it", ["worlds/bodies-yard/world.yaml"], [],
+         {"seat3d": False}),
+        ("seat3d: a .uid sidecar of a listed script runs it", ["clients/3d-spike/scripts/human_seat.gd.uid"], [],
+         {"seat3d": True}),
+        ("seat3d: a script whose name only starts like a listed one does not",
+         ["clients/3d-spike/scripts/human.gd.bak"], [], {"seat3d": False}),
         ("#631: a member's pyproject.toml runs its area and clients/agent's confinement test",
          ["tools/onboarding/pyproject.toml"], [],
          {"full": False, "python": {"tools/onboarding", "clients/agent"}}),
@@ -354,6 +370,51 @@ FARFIELD_PREFIX_PATHS = {
 }
 
 
+# One representative path per SEAT3D_PATHS entry (S34-f X-34f-2): each must run seat3d, and the table must cover
+# SEAT3D_PATHS exactly, so an entry dropped from either side fails by name.
+def seat3d_samples() -> dict[str, str]:
+    return {p: (p + "x.yaml" if p.endswith("/") else p) for paths in SEAT3D_PATHS.values() for p in paths}
+
+
+SEAT3D_EXPECTED = {
+    "systems/posture/", "clients/3d-spike/scripts/human.gd", "clients/3d-spike/scripts/human_seat.gd",
+    "clients/3d-spike/scripts/npc.gd", "clients/3d-spike/scripts/player.gd", "clients/3d-spike/scripts/posture.gd",
+    "clients/3d-spike/scripts/seat_contact.gd", "clients/3d-spike/scripts/foot_grounding.gd",
+    "clients/3d-spike/scripts/ground_contact.gd", "clients/3d-spike/scripts/joint_angles.gd",
+    "clients/3d-spike/scripts/skin_arrays.gd", "clients/3d-spike/scripts/slice/seating.gd",
+    "clients/3d-spike/scripts/slice/player_seat.gd", "clients/3d-spike/scripts/slice/clip_contact.gd",
+    "clients/3d-spike/scripts/slice/furnishings.gd", "clients/3d-spike/scripts/slice/client_bodies.gd",
+    "clients/3d-spike/scripts/slice/cast_binding.gd", "clients/3d-spike/scripts/slice/character_slot.gd",
+    "clients/3d-spike/mineworld_sitting/", "clients/shared/sitting/", "clients/3d-spike/assets/characters/",
+    "tools/character_pipeline/", "presentation/mineworld-default/3D/characters/",
+    "presentation/mineworld-default/3D/sit_points/", "presentation/mineworld-default/3D/furniture/",
+    "presentation/mineworld-default/3D/depictions/", "presentation/mineworld-default/3D/places/",
+    "worlds/social-cafe/places/", "worlds/market-town/places/", "worlds/lakeside/places/",
+    "clients/3d-spike/scripts/station/", "worlds/social-cafe/world.yaml", "worlds/market-town/world.yaml",
+    "worlds/lakeside/world.yaml", "worlds/social-cafe/people/", "worlds/market-town/people/",
+    "worlds/lakeside/people/",
+    "clients/3d-spike/scripts/slice/slice_probe_seat.gd", "clients/3d-spike/scripts/slice/slice_probe_sit.gd",
+    "clients/3d-spike/scripts/slice/slice_probe_bodies.gd", "clients/3d-spike/tools/sit_gates.gd",
+    "clients/3d-spike/tools/fps_invariance.gd", "clients/3d-spike/tools/feet_course.gd",
+    "tools/presentation/sit_point_variant.py", "tools/presentation/sit_point_depictions.py", "mineworld-slice",
+    "scripts/ci_seat3d.py",
+}
+
+
+def seat3d_checks() -> int:
+    failed = 0
+    listed = set(seat3d_samples())
+    if listed != SEAT3D_EXPECTED:
+        failed += 1
+        print(f"[self-test] FAIL impact: SEAT3D_PATHS is not the reviewed list: missing "
+              f"{sorted(SEAT3D_EXPECTED - listed)}, extra {sorted(listed - SEAT3D_EXPECTED)}")
+    missed = [path for path in seat3d_samples().values() if reaches_seat3d(path) is None]
+    failed += bool(missed)
+    print(f"[self-test] {'FAIL' if missed else 'ok  '} impact: every SEAT3D_PATHS entry runs seat3d"
+          f"{': misses ' + repr(missed) if missed else ''}")
+    return failed
+
+
 def farfield_prefix_cases() -> list[tuple[str, list[str], list[str], dict]]:
     return [(f"#674: every client prefix runs farfield: {prefix}", [path], [], {"full": False, "farfield": True})
             for prefix, path in FARFIELD_PREFIX_PATHS.items()]
@@ -447,7 +508,7 @@ def self_test(is_docs: Callable[[str], bool] | None = None) -> int:
             problems.append(f"tests={sorted(core['owners'])}")
         if not expected.get("notests", set()).isdisjoint(core["owners"]):
             problems.append(f"extra tests={sorted(expected['notests'] & set(core['owners']))}")
-        for flag in ("python", "godot", "farfield", "removability", "platforms"):
+        for flag in ("python", "godot", "farfield", "seat3d", "removability", "platforms"):
             if flag in expected and getattr(got, flag) != expected[flag]:
                 problems.append(f"{flag}={getattr(got, flag)}")
         if "native" in expected and got.native_python != expected["native"]:
@@ -476,6 +537,7 @@ def self_test(is_docs: Callable[[str], bool] | None = None) -> int:
         failed += not good
         print(f"[self-test] {'ok  ' if good else 'FAIL'} impact: git grep matches a content root as a whole word: {found}")
     failed += platform_marker_checks()
+    failed += seat3d_checks()
     failed += git_text_checks()
     # The shard count follows ARC-110's weights: a hub-sized selection takes the full run's six shards.
     heavy = Selection(tests={unit: {"mw-cli"} for unit in ci_shard.WEIGHTS if unit not in (ci_shard.DOC, ci_shard.LIB_BINS)})

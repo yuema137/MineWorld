@@ -72,6 +72,7 @@ jobs:
       impact_python: ${{ steps.classify.outputs.impact_python }}
       impact_godot: ${{ steps.classify.outputs.impact_godot }}
       impact_farfield: ${{ steps.classify.outputs.impact_farfield }}
+      impact_seat3d: ${{ steps.classify.outputs.impact_seat3d }}
       impact_removability: ${{ steps.classify.outputs.impact_removability }}
       impact_platforms: ${{ steps.classify.outputs.impact_platforms }}
       impact_python_native: ${{ steps.classify.outputs.impact_python_native }}
@@ -442,7 +443,7 @@ jobs:
 
   test:
     name: test
-    needs: [changes, test-archive, test-shard, impact-core, impact-python, impact-godot, farfield, python]
+    needs: [changes, test-archive, test-shard, impact-core, impact-python, impact-godot, farfield, python, seat3d, seat3d-fps]
     if: >-
       always() && !cancelled() && (
       github.event_name == 'workflow_dispatch' ||
@@ -473,6 +474,10 @@ jobs:
           # run whose selection reached client_far_field (#674).
           WANT_FARFIELD: ${{ (needs.changes.outputs.clients == 'true' && needs.changes.outputs.mode == 'full') || (needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_farfield == 'true') }}
           FARFIELD: ${{ needs.farfield.result }}
+          # seat3d's own selection, both modes (its `if`), as farfield's (S34-f X-34f-2).
+          WANT_SEAT3D: ${{ (needs.changes.outputs.code == 'true' && needs.changes.outputs.mode == 'full') || (needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_seat3d == 'true') }}
+          SEAT3D: ${{ needs.seat3d.result }}
+          SEAT3D_FPS: ${{ needs.seat3d-fps.result }}
           FULL_PYTHON: ${{ needs.python.result }}
         run: |
           if [ "$CHANGES" != success ]; then echo "changes: $CHANGES: nothing is known, so nothing passes"; exit 1; fi
@@ -481,13 +486,17 @@ jobs:
           # skipped run is neutral). Impact runs judged it inside impact-godot before #674.
           farfield=0
           if [ "$WANT_FARFIELD" = true ]; then echo "farfield: $FARFIELD" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$FARFIELD" = success ] || farfield=1; fi
+          # The seat gate, the same rule and its own flag (#765 review): selected, both its jobs must succeed; not
+          # selected, not judged. A seat failure is never reported as farfield's.
+          seat=0
+          if [ "$WANT_SEAT3D" = true ]; then echo "seat3d: $SEAT3D; seat3d-fps: $SEAT3D_FPS" | tee -a "$GITHUB_STEP_SUMMARY"; { [ "$SEAT3D" = success ] && [ "$SEAT3D_FPS" = success ]; } || seat=1; fi
           if [ "$MODE" = impact ]; then
             echo "test: $NOTE (the selection and its reasons are in the changes job's log)" | tee -a "$GITHUB_STEP_SUMMARY"
-            status=$farfield
+            status=$((farfield | seat))
             if [ "$WANT_CORE" = true ]; then echo "impact-core: $CORE" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$CORE" = success ] || status=1; fi
             if [ -n "$WANT_PYTHON" ]; then echo "impact-python ($WANT_PYTHON): $PYTHON" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$PYTHON" = success ] || status=1; fi
             if [ "$WANT_GODOT" = true ]; then echo "impact-godot: $GODOT" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$GODOT" = success ] || status=1; fi
-            if [ "$WANT_CORE" != true ] && [ -z "$WANT_PYTHON" ] && [ "$WANT_GODOT" != true ] && [ "$WANT_FARFIELD" != true ]; then
+            if [ "$WANT_CORE" != true ] && [ -z "$WANT_PYTHON" ] && [ "$WANT_GODOT" != true ] && [ "$WANT_FARFIELD" != true ] && [ "$WANT_SEAT3D" != true ]; then
               echo "impact: no test reachable from this change beyond fast" | tee -a "$GITHUB_STEP_SUMMARY"
             fi
             exit "$status"
@@ -498,9 +507,9 @@ jobs:
           fi
           # A full code run always selects the `python` matrix (same condition as the shards), so it is judged here
           # and only success passes: a skip is never a default (#697; run 47640381561's python shard was red under
-          # a green `test`). farfield was judged above, when selected.
+          # a green `test`). farfield and the seat gate were judged above, when selected.
           echo "test archive: $ARCHIVE; shards: $RESULT; python: $FULL_PYTHON" | tee -a "$GITHUB_STEP_SUMMARY"
-          test "$RESULT" = success && test "$FULL_PYTHON" = success && test "$farfield" = 0
+          test "$RESULT" = success && test "$FULL_PYTHON" = success && test "$farfield" = 0 && test "$seat" = 0
 
   # Eight shards: windows-2025 is the slowest of the three (the suite's tests ~1.3x Linux's, ~1.7x
   # macOS's, measured per binary; ARC-110 re-weigh note). Full runs only (ARC-154).
@@ -807,6 +816,107 @@ jobs:
       - uses: ./.github/actions/native
         with:
           layer: farfield
+
+  # S34-f X-34f-2: the 3D seat gate (`--sit-points` items 1-5, item 4 over the played clips) on Linux, headless,
+  # one job per world (and per seeded Market Town variant) and frame rate: 240 frames/s on an impact run (where a
+  # per-frame accumulator shows; the seated drift's mutation passes at 60), 60 and 240 on a full run. Selected on
+  # an impact run by scripts/ci_impact.py SEAT3D_PATHS (only changes that can move a seated or standing body or the
+  # seat under it); on every full code run. Judged by `test` (WANT_SEAT3D), under its own flag. A shard fails when any
+  # cast body went unmeasured (ci_seat3d.py; #720). Timeout 105 min from the first hosted run (47927895223): the
+  # slowest shard, Lakeside at 240, took 77 min (about 11 min setup, a 3980 s probe); the probe's own limit is 5200 s.
+  # The cast's Git LFS `.bin` and `.png` (205 MB; operator ruling 2026-12-06) come from `seat3d-lfs`: the one job
+  # that restores them from the cache or pulls them, and hands them to the shards and seat3d-fps as the run's
+  # artifact `cast-lfs-objects` (coordinator ruling 2026-12-08: one LFS pull per run at most; `.github/actions/cast-lfs`).
+  seat3d-lfs:
+    name: seat3d-lfs
+    needs: changes
+    if: >-
+      ((needs.changes.outputs.code == 'true' && needs.changes.outputs.mode == 'full') ||
+       (needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_seat3d == 'true')) && (
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true') ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
+       !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cast-lfs
+        with:
+          role: source
+
+  seat3d:
+    name: seat3d (${{ matrix.shard }} @${{ matrix.fps }})
+    needs: [changes, seat3d-lfs]
+    if: >-
+      ((needs.changes.outputs.code == 'true' && needs.changes.outputs.mode == 'full') ||
+       (needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_seat3d == 'true')) && (
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true') ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
+       !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [social-cafe, market-town, lakeside, variant-1, variant-2]
+        fps: ${{ fromJSON(needs.changes.outputs.mode == 'full' && '[60, 240]' || '[240]') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 105
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cast-lfs
+        with:
+          role: consumer
+      - uses: ./.github/actions/godot
+      - uses: ./.github/actions/native
+        with:
+          layer: seat3d-build
+      - name: The seat gate on ${{ matrix.shard }} at ${{ matrix.fps }} frames/s
+        env:
+          SHARD: ${{ matrix.shard }}
+          FPS: ${{ matrix.fps }}
+        run: python3 scripts/ci_seat3d.py run --shard "$SHARD" --fps "$FPS"
+
+  # S34-f: the frame-rate invariance check (a standing and a seated person at 30, 60, 144, 240 frames/s), whenever
+  # seat3d is selected. One body; its `.bin` is enough (#720 A/B), but it takes the same artifact as seat3d.
+  seat3d-fps:
+    name: seat3d-fps
+    needs: [changes, seat3d-lfs]
+    if: >-
+      ((needs.changes.outputs.code == 'true' && needs.changes.outputs.mode == 'full') ||
+       (needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_seat3d == 'true')) && (
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true') ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
+       !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
+       !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
+    runs-on: ubuntu-24.04
+    # Measured 4.8 min on run 47927895223 (cast LFS pulled on a miss, Godot cached); 15 is about 3x.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          version: "0.12.5"
+          python-version: "3.12"
+          enable-cache: false
+      - uses: ./.github/actions/cast-lfs
+        with:
+          role: consumer
+      - uses: ./.github/actions/godot
+      - name: The frame-rate invariance check
+        run: uv run --locked python scripts/ci_seat3d.py fps-invariance
 
   # The Python workspace (sdk/python): ci_layer.py's `python` layer (static checks, the binary, pytest
   # with the real server). Its own job, so the required `fast` and `test` are neither renamed nor slowed
