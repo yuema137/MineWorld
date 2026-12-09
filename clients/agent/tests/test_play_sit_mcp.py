@@ -248,9 +248,9 @@ def own_seat(view: Json, chosen: Json) -> tuple[Json | None, Json]:
     )
 
 
-def standing(view: Json, point: Json) -> list[tuple[object, int | None]]:
-    """Each standing person in `point`'s place, with their distance in mm from it; `None` when the view gives no
-    position."""
+def standing_apart(view: Json, point: Json) -> list[tuple[object, int | None]]:
+    """Each standing person in `point`'s place, with their squared distance in mm² from it; `None` when the view
+    gives no position. Seated people are left out: posture's rule 6 counts only people with no posture."""
     found: list[tuple[object, int | None]] = []
     for line in view["here"]["people"]:
         if line.get("seated") is not None:
@@ -261,14 +261,24 @@ def standing(view: Json, point: Json) -> list[tuple[object, int | None]]:
             continue
         if position.get("place") != point["position"].get("place", position.get("place")):
             continue  # in another place
-        found.append((line.get("ref"), round(apart({"position": position}, point) ** 0.5)))
+        found.append((line.get("ref"), apart({"position": position}, point)))
     return found
 
 
+def standing(view: Json, point: Json) -> list[tuple[object, int | None]]:
+    """`standing_apart` in whole millimetres, for a failure message."""
+    return [
+        (ref, None if squared is None else round(squared**0.5))
+        for ref, squared in standing_apart(view, point)
+    ]
+
+
 def crowding(view: Json, point: Json) -> bool:
-    """Whether a standing person here is closer than `SIT_POINT_SPACING_MM` to `point`, as posture judges it."""
+    """Whether a standing person here is closer than `SIT_POINT_SPACING_MM` to `point`, judged as posture judges it:
+    squared distance against the squared spacing (`sit_verdict` rule 6)."""
     return any(
-        away is not None and away < SIT_POINT_SPACING_MM for _, away in standing(view, point)
+        squared is not None and squared < SIT_POINT_SPACING_MM**2
+        for _, squared in standing_apart(view, point)
     )
 
 
@@ -743,6 +753,12 @@ def test_step4_re_picks_a_point_a_standing_person_crowds_and_fails_otherwise() -
         own_seat(crowded(SIT_POINT_SPACING_MM), a)
     with pytest.raises(AssertionError, match=r"\(\[\(\x27E9\x27, None\)\]\)"):
         own_seat(crowded(None), a)
+    # #773 review R1: a person SEATED on another point within the spacing does not crowd `a` (rule 6 counts standing
+    # people only), so a refusal with only such a neighbour stays unexplained.
+    seated_near = _step4_view(100, "b", "target_unavailable")
+    seated_near["here"]["people"][0]["position"] = {"x_mm": 0, "y_mm": SIT_POINT_SPACING_MM - 1}
+    with pytest.raises(AssertionError, match=r"nobody standing within 510 mm of it \(\[\]\)"):
+        own_seat(seated_near, a)
 
 
 def test_step4_reads_the_reach_the_offer_discloses_and_names_a_place_with_no_free_point() -> None:
