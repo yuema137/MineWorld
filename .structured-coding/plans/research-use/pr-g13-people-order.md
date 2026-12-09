@@ -132,5 +132,11 @@ Goldens and cassettes (G13-1): `test_reference`, `test_controller_consult`, `tes
   its own number — CAUGHT (2); OM3 offers not shuffled — CAUGHT (2); GM1 sort by familiarity — CAUGHT (2); GM3
   unseeded — CAUGHT (3); GM6 consult ignores the switch — CAUGHT (3); GM7 `prepare` drops the switch — CAUGHT by the
   unit seat test and by C3 ("the same people were always shown in one order").
+- **N3 (red team 768):** each logged decision input records `shuffle_people` (`DecisionInput.shuffle_people`, left
+  out of the encoding when false, so logs and goldens with the switch off are byte-identical), and the logged-input
+  replay (`replay_log`) carries it, so a logged consult with the switch on replays to the same keys. Test: the seat
+  test reads the log (on: `true`; off: key absent) and replays the recorded log with no mismatch. Mutants: LM1 the
+  flag not logged — CAUGHT; LM2 always encoded — CAUGHT; LM3 the replay drops it — CAUGHT. Log, seat, lockstep seat,
+  Milestone D replay, record/replay, reference and consult suites: 103 passed; `test_home_golden` passed.
 - Local (macOS): `test_people_order.py` 8 passed; `test_lockstep_run.py` 6 passed (214 s); with
   `test_lockstep_seat`, `test_controller_consult`, `test_reference`: 57 passed.

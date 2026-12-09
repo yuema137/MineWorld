@@ -61,6 +61,7 @@ from mineworld_cognition.controller.consult import (
 )
 from mineworld_cognition.controller.deadline import NEVER, Expired
 from mineworld_cognition.controller.homes import SeatHomes
+from mineworld_cognition.controller.log import replay_log
 from mineworld_cognition.controller.persona import Persona
 from mineworld_cognition.controller.prompt import Trigger, build_request, shown_situation
 from mineworld_cognition.controller.retry import RetryRegistry
@@ -353,6 +354,11 @@ def test_the_seat_runner_takes_the_switch_from_its_configuration(tmp_path: Path)
             await until(lambda: "join" in link.kinds(), "the join")
             link.say(perceived("2", spoke("2", speaker="20", at=4)))
             await until(lambda: bool(texts), "a consult")
+            log = tmp_path / store / "alice.decisions.jsonl"
+            await until(
+                lambda: log.is_file() and '"kind":"decision"' in log.read_text(encoding="utf-8"),
+                "the logged decision",
+            )
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
             await router.aclose()
@@ -370,6 +376,19 @@ def test_the_seat_runner_takes_the_switch_from_its_configuration(tmp_path: Path)
     )
     replayed = asked(True, "replay", lambda _inner: ReplayBackend(Cassette.load(cassette)))
     assert recorded == replayed == on
+
+    # N3 (red team 768): each logged decision says whether the switch was on; off, the key is absent, so a log written
+    # without the switch reads byte for byte as before. And a logged consult with it on replays to the same keys.
+    def logged(store: str) -> list[dict[str, object]]:
+        lines = (
+            (tmp_path / store / "alice.decisions.jsonl").read_text(encoding="utf-8").splitlines()
+        )
+        return [json.loads(line)["input"] for line in lines if '"kind":"decision"' in line]
+
+    assert [entry.get("shuffle_people") for entry in logged("on")] == [True]
+    assert [("shuffle_people" in entry) for entry in logged("off")] == [False]
+    report = run(replay_log(tmp_path / "record" / "alice.decisions.jsonl", cassette))
+    assert report.checked == 1 and report.mismatches == (), report
 
 
 class _Seen:
