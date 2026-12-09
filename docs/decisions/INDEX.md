@@ -208,6 +208,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-380](ARC-380.md) | Provisions: a governance pack; conditional parameter entries answered by their owner |
 | [ARC-382](ARC-382.md) | Unmet needs have consequences: a `needs` overrun and a `health` pack whose grade facts fall at predicted instants |
 | [ARC-383](ARC-383.md) | Headless lockstep hosting of out-of-process controllers: `run --cognition` waits for its model seats |
+| [ARC-387](ARC-387.md) | The macOS CI jobs may run on the operator's Mac, through a self-hosted runner that refuses fork code |
 
 ## DEP — Dependencies, and building our own instead
 

@@ -15,7 +15,7 @@ bounded corrections stay writable.
 
 **Execution rules (coordinator, at freeze):**
 - The implementation runs in a fresh session.
-- Every root or `sudo` step goes into **one reviewed install script**, which the operator runs himself
+- Every root or `sudo` step goes into **one reviewed install script**, which the operator runs themself
   (`! sudo …`). Agents never run `sudo`.
 - The repository-settings changes (approval policy, `CI_RUNNER`) are made with `gh` only after the operator confirms
   in chat.
@@ -352,3 +352,138 @@ build, uv and rustup behave the same. Each moved job is audited in C-1:
 - **R-LR-3, residual same-repo risk** (§2). Mitigation: the root-owned daemon and the stray-process kill.
 - **R-LR-4, moving the lock directory** touches every lane. Mitigation: a separate commit, a drain under `PAUSE`,
   a single cut-over, and replacement by rename.
+
+---
+
+## 13. Execution ledger (live; written by the implementation session)
+
+### 13.1 Execution contract
+
+- **PROJECT / PR:** `ci-local-runner` LR1, self-hosted macOS runner. **Primary design:** this file. **Binding:**
+  `CLAUDE.md` §§3.4, 4; `docs/ENGINEERING_STANDARDS.md`; ARC-154; the red-team record `_reviews/804-20261209.md`.
+- **Implementation base:** `origin/main @ e40c664a` plus the design branch `docs/pr-design-ci-local-runner @ d36eea5a`
+  (a fast-forward). Branch `ci/lr1-self-hosted-runner`, worktree `/Users/yuema137/mineworld-worktrees/impl-lr1-runner`.
+- **Approved scope:** §1 and §9 (C-1 to C-4). **Frozen invariants:** I-LR-1 to I-LR-3, §0's four rulings, and
+  everything stays hosted while `CI_RUNNER` is unset or `hosted`.
+- **Endpoint authority, with sources:**
+  - implementation, local validation and semantic commits: authorized (coordinator dispatch, 2026-12-09);
+  - branch push and PR creation: authorized, never force-push and never push `main` (coordinator dispatch; CLAUDE.md
+    §3.4 grant of 2026-11-27);
+  - CI: one full run on the final head, because this PR changes CI (CLAUDE.md §3.4); never the `milestone` label;
+  - **never** `sudo` or anything as root, never a repository-settings change (approval policy, `CI_RUNNER`), never
+    a runner registration, never moving the live slot directory or replacing the live
+    `cast-slots/with-slot.sh` (coordinator dispatch, from the freeze's execution rules). Every root step is in
+    `scripts/ci_runner/install`, which the operator runs; the cut-over is `scripts/ci_runner/slot-cutover`,
+    which the operator runs after merge;
+  - merge: the coordinator's, after the operator's authorization. Not this session's.
+- **Validation budget:** local, no root. Heavy local jobs through `cast-slots/with-slot.sh`; none was needed (the
+  self-test is shell and Python, about a minute). **Post-merge synchronization owner:** the coordinator.
+- **Stop condition:** PR open, full CI green on the exact final head, the install script reported to the
+  coordinator.
+
+### 13.2 Commit map
+
+| Planned | Commit | Content |
+| --- | --- | --- |
+| C-2 | 1 | `scripts/ci_runner/with-slot.sh`, `slot-cutover`, `tests/with-slot.old.sh` (the live script before LR1, frozen as the mutant and the old-waiter fixture). First, because the kit's slot holder runs it. |
+| C-1 | 2 | `scripts/ci_runner/` kit: `lib.sh`, `event-gate`, `job-started`, `job-completed`, `slot-holder`, `preflight`, `start-runner`, `health-check`, `install`, the two plist templates, `selftest.py` (which also carries C-2's self-test). |
+| C-3 | 3 | `ci.yml` routing, the native cache key, the python-native toolchain step; `test_ci_execution.py` pins. |
+| C-4 | 4 | ARC-387 and the ARC-154 note; this ledger. |
+
+Checklist (implementation / validation / review, each with evidence):
+
+- [x] C-2 implementation. [x] validation: `selftest.py` Slots (6) and Cutover (1) PASS. [x] review: §13.4 F-7, F-9.
+- [x] C-1 implementation. [x] validation: `selftest.py` 23 tests PASS. [x] review: §13.4.
+- [x] C-3 implementation. [x] validation: `test_ci_execution.py` 22 tests PASS. [x] review: every macOS
+  `runs-on` read against the job list; Windows and Linux legs unchanged.
+- [x] C-4 implementation. [x] validation: `check_decision_ids.py` PASS. [x] review: text against §2, §3.
+
+### 13.3 Validation evidence (local, macOS 26.2 arm64, no root)
+
+- `MWCI_SELFTEST_DIR=<worktree>/target/lr1-selftest python3 scripts/ci_runner/selftest.py`: **PASS**, 23 tests in
+  54 s. Groups: Gate 3 (fork refusal from recorded events: same-repo, fork, deleted fork, absent `head.repo`, a
+  non-string name, `pull_request_target`, `issue_comment`, no event; fail-closed on a missing jq, a failing jq, an
+  unreadable, absent or unparsable event, an unset repository); Slots 6; Holder 2; Hooks 7; Preflight 4;
+  Cutover 1.
+- `uv run --locked python scripts/test_ci_execution.py`: **PASS**, 22 tests.
+- `scripts/ci_runner/preflight --dry-run` on this Mac, as the operator: the expected misses (no install yet, so no
+  `mwci`, no root-owned kit, no toolchain record); the inventory present here: Xcode CLT, git 2.50.1,
+  git-lfs 3.7.1, uv 0.12.5. **INCONCLUSIVE** by design for the real inventory, which is the install's last step.
+- `scripts/ci_runner/health-check --dry-run`: `CI_RUNNER is 'unset'`, nothing to check. **PASS** (read-only `gh`).
+- **Not run here, by the freeze's rules:** anything as root (the install, the ACL, the LaunchDaemon), a registered
+  runner, the cut-over on the live directory. A-LR-1, A-LR-2(a)(b)(c), A-LR-3's two-user and pre-group cases,
+  A-LR-5, A-LR-6 and A-LR-7 are the operator's post-merge steps (§9).
+
+**Mutants** (`scratchpad/mutants.py`; kit mutants on a scratch copy, workflow mutants on the file and restored):
+
+| Id | Mutation | Caught by |
+| --- | --- | --- |
+| M1 | the previous `with-slot.sh` (`kill -0`, retry in place, unconditional trap, no loud failure) | Slots: EPERM, spin, trap, unusable directory |
+| M2 | the gate allows any pull request | Gate |
+| M3 | the gate passes a null `head.repo` | Gate |
+| M4 | the hook reads the controls fail-open | Hooks, unreadable controls |
+| M5 | `kill -0` liveness | Slots, EPERM |
+| M6 | a failed reclaim retried in place | Slots, no spin (CPU) |
+| M7 | job-completed kills the daemon's own tree | Hooks, strays |
+| M8 | the holder never polls the Worker | Holder |
+| M9 | the work-tree clean removes `target/` | Hooks |
+| M10 | one macOS job without the fork condition | `test_ci_execution` |
+| M11 | a Linux job on the Mac | `test_ci_execution` |
+| M12 | the native cache key without the runner kind | `test_ci_execution` |
+| M13 | local by default (`CI_RUNNER != 'hosted'`) | `test_ci_execution` |
+| M14 | the disk floor lowered | Hooks, disk |
+| M15 | preflight ignores a changed mode | Preflight |
+| M16 | the persistence check skips the crontab | Hooks, persistence |
+| M17 | `rustup toolchain install` on the local runner | `test_ci_execution` |
+
+### 13.4 Findings and deviations
+
+- **F-1 (bounded deviation, §2 "a pinned, root-owned `/usr/local/libexec/mineworld-ci/jq`").** A copy of Apple's
+  `/usr/bin/jq` is killed by the kernel on execution (SIGKILL, exit 137; a platform `arm64e` binary outside the
+  sealed system volume; observed here with `cp /usr/bin/jq …`, and `ditto` is refused). A copy would make the hook
+  refuse every job. The hook uses `/usr/bin/jq` in place: root-owned, on the sealed system volume, unwritable by
+  `mwci`. Preflight and install verify `codesign --verify -R='anchor apple'`, which survives OS updates and fails on
+  any replacement. The red team's r3 note already proposed `/usr/bin/jq`.
+- **F-2 (bounded correction, §3's ACL rights).** The listed rights lack `search`. Without it a process that holds
+  only the named `user:` entry (C2's lane started before the group change) cannot enter the directory. The
+  install grants `list,search,add_file,add_subdirectory,delete_child,readattr,writeattr,readextattr,writeextattr`
+  plus both inherit flags, for `user:<operator>`, `user:mwci` and `group:mwslots`.
+- **F-3 (bounded deviation, §2 "the job-started hook removes `_work/*/*` except `target/`").** When the hook runs,
+  the runner has written this job's event file under `_work/_temp` (`GITHUB_EVENT_PATH`, which the gate reads) and
+  downloaded its actions into `_work/_actions`. Removing those would break the job. The job-started hook removes
+  every checkout's content except `target/`, and `_work/_tool` (where setup-uv puts its uv). The job-completed hook
+  does the same and also removes `_work/_actions`. Both empty `CARGO_HOME/bin` (`/Users/mwci/.cargo/bin`, where
+  taiki-e/install-action writes); the root-owned toolchains come first on the job's PATH. Residual, added to §2's:
+  `_work/_actions` survives when job-completed never ran (a killed Worker). The pilot confirms the runner's
+  order of "Set up job" and the hook.
+- **F-4 (deviation from I-LR-2's mechanism wording; raised with the coordinator).** I-LR-2 says preflight re-reads
+  the approval policy at every listener start. Preflight runs as `mwci`, and reading
+  `actions/permissions/fork-pr-contributor-approval` needs an administrator's token, which I-LR-3 forbids `mwci`
+  to hold. The same holds for §6's release-feed check (`gh` needs a login). I kept I-LR-3. The install refuses
+  without the policy, as I-LR-2 requires, and `health-check`, the operator's LaunchAgent of §8 step 3, reads the
+  policy every 30 min while `CI_RUNNER=local` and posts on #298 when it is not `all_external_contributors`. It
+  also gives the two-week runner-version warning. The fork control itself, the hook, is unaffected.
+- **F-5 (scope fact).** `platforms` has no macOS leg on `main` (`os: [windows-2025]`), so it needed no routing.
+- **F-6 (hardening).** launchd opens a daemon's `StandardOutPath` as root, so a log in `_diag` would follow a
+  symlink `mwci` planted there. The daemon logs to `/Library/Logs/mineworld-ci-runner.log`.
+- **F-7 (with-slot, C-2).** A `sh` defers a TERM trap until its foreground child ends, so a slot holder could remove
+  a slot late, after job-completed had freed it and a lane had taken it. The EXIT trap now removes the slot only
+  while its `pid` is still the script's own. job-completed kills the holder with KILL and removes the slot itself.
+  After a successful reclaim the same slot is retried at once; after a failed one the next slot is tried.
+- **F-8 (toolchain, read-only).** `rustup toolchain install` writes into `RUSTUP_HOME`, which is root-owned. The
+  python-native action skips it on a self-hosted runner and runs `rustc --version` instead. Consequence: a
+  `rust-toolchain.toml` bump fails the local jobs until the operator re-runs the install, which installs the new
+  channel. Recorded in ARC-387.
+- **F-9 (cut-over order).** The new directory's `PAUSE` is created before the new `with-slot.sh` is installed (the
+  design lists it after), so no job starts there before the operator removes it. The install also creates that
+  `PAUSE`, so the runner, online after the install, holds any job until the cut-over. The drain removes the `pid`
+  file of a slot whose holder is dead, so a killed job's slot becomes a filled tombstone. It ends only after two
+  stable passes, which covers the instant between an old script's `mkdir` and its `pid` write.
+- **F-10 (registration token).** The token lives in a shell variable and in `config.sh`'s argv for that one call,
+  as in §6's `--token "$(cat)"`. It is never written to disk or exported.
+- **F-11 (where the self-test runs).** The CI `fast` layer runs in the toolchain container, which has neither `ps`
+  nor `jq`, so `selftest.py` is not wired into CI. It is run locally (the evidence above), and preflight checks
+  the installed gate end to end at every daemon start. A change under `scripts/ci_runner/` selects the full run
+  (`ci_impact.GLOBAL_PREFIXES` holds `scripts/ci_`).
+- **F-12 (stray kill guard).** job-completed kills only when it runs as `mwci` itself (`id -un`). Run by anyone
+  else, it would otherwise kill the wrong user's processes.
