@@ -1,8 +1,36 @@
 # PR design — `home`: each Person's home Place
 
-**Lifecycle: DRAFT r3, 2026-12-09 (red team: r2 passed with nits, applied in r3). NOT FROZEN.** Nothing in this document authorizes implementation. It becomes
-implementable only after the operator approves a freeze. §16 lists the operator questions. The execution contract
-in §17 is a draft until then.
+## DESIGN FROZEN
+
+```text
+Design revision:      r3 (the text frozen in this commit; §1–§16 and §17's contract)
+Approved by:          the operator, 2026-12-09, relayed by the coordinator: "定稿，开始做" ("finalized, start
+                      building"), on text r3, with Q1–Q10 all answered as recommended (below)
+Red team:             r1 failed (B1, B2; _reviews/805-20261209.md), r2 passed with nits, r3 applied them
+Implementation base:  current origin/main at each PR's session start (designed on e40c664a1)
+Execution contract:   §17
+Lifecycle:            FROZEN — HOME-a starts in a fresh session; HOME-b after HOME-a merges
+```
+
+**Frozen:** scope (§2–§12), the invariants I-H1 … I-H6 and §4/§5/§7/§8's rules, and the acceptance AC-H1 … AC-H6
+with the mutants in §15. Progress, evidence and bounded corrections stay writable in §18. A change to an invariant,
+a fact, a refusal code, a visibility, an API signature or the default-world list goes back to the operator.
+
+**Operator rulings, 2026-12-09 (Q1–Q10, all as recommended; §16 keeps each question):**
+- **Q1:** the pack is named `home`, with component `Home`.
+- **Q2:** in r1, a home is disclosed only to its own Person.
+- **Q3:** `housed` is `SystemInternal`.
+- **Q4:** two PRs, HOME-a (the pack) then HOME-b (default worlds and baselines).
+- **Q5:** the residents of Social Café, Market Town and Lakeside get homes (§12), and `visitor` lives at The Flats
+  (`apartments`). `wanderer` and `bodies-yard` get none.
+- **Q6:** the section takes the map form only, `home: { place: … }`.
+- **Q7:** a home need not carry the `residential` tag.
+- **Q8:** The Flats is one building-level home; there is no `resides-in` relation in r1.
+- **Q9:** `messages` discloses only `has-postal-address`, never which home.
+- **Q10:** a sender with no home posts from the posting Place (the sender's location at dispatch).
+
+Q9 and Q10 are amendments to `pr-messages-pack.md`. The messages lane writes them there, and that document is
+their authority; this design only points to them (§7, §16).
 
 **Request.** The operator ruled on 2026-12-09, on the MSG-a start-up stop S1
 (`pr-messages-pack.md` §16, local commit d37b1bafb, ruling r6 in 45b88bb89): **"先做一个小的“住所”模块"** ("first
@@ -247,27 +275,15 @@ fact type rather than reusing `housed`.
 - **Other packs read `Home` server-side** through the read API (§8). That is world state read by Systems, not
   disclosure. What they reveal in their own facts is their own design's decision; for example, `messages`'
   `recipient-unreachable` is governed by `pr-messages-pack.md`.
-- **Whether a known person has a postal address. PROPOSED; not binding until Q9 is ruled** (red team B2). It is a
-  requirement on `messages`, recorded here because `home` is what makes it possible. Once the operator rules on Q9,
-  the amended `pr-messages-pack.md` becomes the authority for this rule, and this paragraph only points to it.
-
-  MSG-b's prompt line "people I can write to: known people who have a home" needs each sender to learn, about each
-  person they know, whether that person has an address a letter can be sent to. Neither design provided that
-  disclosure. The proposed rule:
-  - `messages`, not `home`, discloses it, because a postal address is a post concept. A world with `home` and
-    without `messages` must reveal nothing about anybody's home.
-  - It is a **boolean per known person**, `{ "has-postal-address": true }`, true exactly when `home_of(person)` is
-    `Some`.
-  - It promises an address, not delivery. A full mailbox or a recipient's death is still discovered only at
-    delivery time, as a `message-undeliverable` return under `messages`' existing rules. The name says "address", not
-    "can receive", so that it never claims more.
-  - It is disclosed only to an observer who knows that person, by `messages`' own rule for "known".
-  - It **never names or implies which home**: no PlaceId, no place name, no housemates. Two people who share a home
-    are indistinguishable from two who do not.
-  - `home`'s disclosure stays as above: `Home` goes to its own Person only.
-
-  This changes the frozen messages design (a new disclosed record), so it goes to the operator as a messages
-  amendment (Q9). `home`'s API already supports it (`home_of`), so HOME-a does not wait for it.
+- **Whether a known person has a postal address: a pointer, not an authority here.** The operator ruled Q9 on
+  2026-12-09. `messages` discloses to an observer, about each person that observer knows, only the boolean
+  `has-postal-address` (true exactly when `home_of` is `Some`). It never discloses which home, and a full mailbox or a
+  death stays a `message-undeliverable` return.
+  - The rule's authority is the messages lane's amendment to `pr-messages-pack.md`. That document governs its
+    record, its audience and its tests.
+  - What binds **this** pack: `home` discloses nothing about a home to anyone but its own Person, and provides
+    `home_of` for `messages` to compute the boolean. HOME-a does not wait for the amendment.
+  - The red-team history of this rule (B2, N-r2-1, N-r2-2) is in Revisions.
 - **Wire and clients.** In a world that enables `home`, the self observation gains one record. The 2D and 3D clients
   show nothing new in r1. The MCP agent's generic `inspect` lists the record within its existing budget, because an
   outside agent is a player who knows where it lives (memory `agents-first-class-players`).
@@ -363,7 +379,7 @@ Audited files: each person's routine `label: home` place equals the place below,
 
 | World | `world.yaml` | Person files gaining `home: { place: … }` | No home |
 | --- | --- | --- | --- |
-| `worlds/social-cafe` | append `home` to `systems:` (a generic pack may stand anywhere here) | `people/{alice,bob,carol,dev,erin,felix,grace,hana,ivan,otto}.yaml` → `apartments`; **`people/visitor.yaml` → `apartments`** (Q5, recommended) | `wanderer` ("passing through") |
+| `worlds/social-cafe` | append `home` to `systems:` (a generic pack may stand anywhere here) | `people/{alice,bob,carol,dev,erin,felix,grace,hana,ivan,otto}.yaml` → `apartments`; **`people/visitor.yaml` → `apartments`** (Q5, ruled) | `wanderer` ("passing through") |
 | `worlds/market-town` | append `home` to the generic tail after the six market packs | the same eleven files, byte-identical to Social Café's (AC-1 check 3) → `apartments` | `wanderer` |
 | `worlds/lakeside` | append `home` to `systems:` | `people/{alba,bruno,celia,elin,greta,ines}.yaml` → `cottages`; `people/{dario,finn,hugo,nils}.yaml` → `boathouse` | none |
 | `worlds/bodies-yard` | **unchanged** | none (no routines; a physics test yard) | all; it stays the baseline world without `home` |
@@ -578,7 +594,7 @@ change.
 
 1. **Goal.** The research and reference worlds have homes (§12).
 2. **Scope.**
-   - The 32 person files (30 residents, plus `visitor` in two worlds if Q5 is accepted) and 3 `world.yaml` files of
+   - The 32 person files (30 residents, plus `visitor` in two worlds, as Q5 ruled) and 3 `world.yaml` files of
      §12, with comment updates in their headers. Market Town's
      header continues to state that its person files are Social Café's plus market sections.
    - `tests/acceptance/tests/ac1_composability.rs`: `GENERIC_PACKS` gains `"home"`, with the doc comment's
@@ -600,8 +616,8 @@ change.
    - The CI impact selection for `worlds/` changes (broad by design: `scripts/ci_impact.py` content roots).
    - **Default parity (I-H6):** a 30-day seed-7 headless run of each of the three worlds, before and after. The
      fact sequences, with event ids removed, are equal except for the added `housed` facts and the composition row.
-     The printed summaries differ only by one `facts housed N` line (N = 11, 11, 10 with `visitor`; 10, 10, 10
-     without). Event ids are normalized in envelopes and payloads, as I-H6 states. Any other divergence is a stop.
+     The printed summaries differ only by one `facts housed N` line (N = 11 in Social Café, 11 in Market Town,
+     10 in Lakeside). Event ids are normalized in envelopes and payloads, as I-H6 states. Any other divergence is a stop.
    - **MCP agent audit.** The agent's `inspect` lists every disclosed component (`view.py` `components_of`), so the
      self entity of a seat in these worlds gains a `home` record. Before b1 is ready:
      - list every test under `clients/agent/tests/` that asserts an exact component list, an inspect payload or a
@@ -696,6 +712,9 @@ change.
 
 ## 16. Operator questions (each with a recommendation)
 
+**Answered 2026-12-09: all ten as recommended** (rulings under DESIGN FROZEN). The questions are kept as asked. Q9
+and Q10 are now amendments the messages lane writes into `pr-messages-pack.md`.
+
 - **Q1. The pack's name.**
   - (a) `home`, with component `Home` (the ruling's words; the schedule label, `motivated`'s `Role::Home` and the
     messages design all say "home").
@@ -747,7 +766,7 @@ change.
 - **Q9. A messages amendment: "has a postal address" (red team B2).** MSG-b's "people I can write to: known people
   who have a home" needs a disclosure that neither design has. **Recommend:**
   - `messages` discloses, to an observer, for each person that observer knows, one boolean `has-postal-address`,
-    true exactly when `home_of` is `Some`. It never reveals which home (§7, proposed).
+    true exactly when `home_of` is `Some`. It never reveals which home (§7).
   - The boolean is an address, not a delivery promise. A full mailbox or a death stays a `message-undeliverable`
     return.
   - Once ruled, it is recorded as a revision of the frozen `pr-messages-pack.md`, in MSG-a or MSG-b as the messages
@@ -785,45 +804,137 @@ change.
   - `motivated`'s `at_home` compares the location with the observation's `home`;
   - an optional lint for a routine `label: home` that names a place other than the person's home.
 
-## 17. Execution contract (DRAFT; completed at freeze)
+## 17. Execution contract (FROZEN with r3, 2026-12-09)
+
+This contract specializes `.claude/skills/structured-coding/prompts/implementation-working-rules.md`. That file's
+body and `test-ci-gate-rules.md` are read in full by each implementation session; nothing here paraphrases them away.
+Fields are given for each PR separately where they differ.
 
 ```text
-PROJECT / PR:            research-use — HOME-a (pack) and HOME-b (default worlds), per Q4
-PRIMARY DESIGN DOC:      .structured-coding/plans/research-use/pr-home-pack.md
-RELATED / BINDING DOCS:  CLAUDE.md; docs/CORE_CONCEPTS.md (§6.2, §8, §9, §11); docs/MODULE_SPEC.md §4.1;
-                         docs/ENGINEERING_RULES.md; docs/ENGINEERING_STANDARDS.md; DECISIONS ARC-26, ARC-28,
-                         ARC-31, ARC-35, ARC-43, ARC-83, ARC-90, ARC-121, ARC-363; pr-messages-pack.md §7, §16;
-                         systems/naming and systems/employment as patterns
-IMPLEMENTATION BASE:     current origin/main at session start (designed on e40c664a1); HOME-b from main after
-                         HOME-a merges
-APPROVED SCOPE:          §13 commits a1–a3, b1–b2; nothing else
-FROZEN INVARIANTS:       I-H1 … I-H6 (§13); §4 refusals; §5 fact, visibility, causation rule and codes; §7
-                         disclosure; §8 API signatures
-AUTONOMOUS VALIDATION:   unit/integration/static unrestricted through cast-slots (respect cast-slots/PAUSE);
-                         no local full-workspace runs while other lanes are busy (R-LOAD-1); HOME-b's long
-                         record: one run in a heavy-job slot
-SPENDING:                $0. No model or API call.
-CONTEXT HANDOFF:         .structured-coding/plans/research-use/handoff.md (section for this PR)
+PROJECT / PR:
+  research-use — HOME-a "the home System Pack" (commits a1–a3), then
+  research-use — HOME-b "homes in the default worlds" (commits b1–b2). Two PRs (Q4), each with its own fresh
+  implementation session and its own context.
+
+PRIMARY DESIGN DOC:
+  .structured-coding/plans/research-use/pr-home-pack.md (this document, frozen at r3)
+
+RELATED / BINDING DOCS:
+  CLAUDE.md; docs/CORE_CONCEPTS.md (§6.2, §8, §9, §11); docs/MODULE_SPEC.md §4.1; docs/ENGINEERING_RULES.md;
+  docs/ENGINEERING_STANDARDS.md; docs/decisions ARC-26, ARC-28, ARC-31, ARC-35, ARC-43, ARC-49, ARC-83, ARC-90,
+  ARC-121, ARC-363; pr-messages-pack.md §7 and §16 (the consumer; its Q9/Q10 amendments are the messages lane's);
+  systems/naming and systems/employment (patterns); tools/cli/tests/notices.rs (real-binary test pattern);
+  scripts/ci_parity.py (base-build parity). No other document widens scope.
+
+IMPLEMENTATION BASE:
+  HOME-a: current origin/main at the session's start (this design was audited on e40c664a1; re-audit the touched
+          seams if main has moved them).
+  HOME-b: origin/main after HOME-a has merged.
+
+BRANCHES / WORKTREES (one session each, CLAUDE.md §3.1):
+  HOME-a: mvp1/pr-home-a-pack,   /Users/yuema137/mineworld-worktrees/impl-home-a
+  HOME-b: mvp1/pr-home-b-worlds, /Users/yuema137/mineworld-worktrees/impl-home-b
+  Never /tmp. Squash merges.
+
+APPROVED SCOPE:
+  HOME-a: §13 a1 (the pack and its registration), a2 (real-binary tests and the base-build parity evidence with
+          M12), a3 (README, systems/README.md row, MODULE_SPEC §4.1, the ARC record, regenerated docs/reference).
+  HOME-b: §13 b1 (the §12 world content as ruled in Q5, including visitor; AC-1 GENERIC_PACKS and its ARC-35 note;
+          worldpack/tests/social_cafe.rs strip list; worldpack/tests/homes.rs; the MCP agent audit) and b2
+          (scripts/baselines.txt for social-cafe, market-town, lakeside).
+  Nothing else: no edit to sleep, motivated, messages, presence, the kernel, cognition or any client.
+
+FROZEN INVARIANTS:
+  - I-H1 … I-H6 (§13), including I-H6's id normalization and its stop on residual divergence.
+  - §4: the section's form (map only), CARRIED_BY = [Person], references, and every refusal in its table.
+  - §5: the fact `housed { person, place }`, SystemInternal, WorldGenesis only, BIOGRAPHICAL = [], and the
+    refusal codes housed-after-genesis, not-a-person, not-a-place, already-housed.
+  - §7: Home disclosed only to its own Person; no disclosure of any home to anyone else by this pack.
+  - §8: the published API (Home, Housed, HomeSystem, home_of, residents_of) and its no-liveness statement.
+  - §12 / Q5: exactly the listed people have homes; wanderer and bodies-yard have none.
+  - Forbidden: a declared system dependency; a relation; a Python API; a runtime change of a home; a `residential`
+    requirement.
+
+APPROVED IMPLEMENTATION SEQUENCE:
+  HOME-a: a1 → a2 → a3, each commit with implementation, deterministic validation and LLM logic review tracked
+          separately in §13 with evidence (or N/A with the audited reason); then push, open the PR, CI on the
+          exact head, red team, ready for review.
+  HOME-b: b1 → b2, the same discipline.
+
+AUTONOMOUS VALIDATION BUDGET:
+  - unit / integration / static: unrestricted, through cast-slots
+    (/Users/yuema137/mineworld-worktrees/cast-slots/with-slot.sh), respecting cast-slots/PAUSE.
+  - no local full-workspace runs while other lanes are busy (R-LOAD-1); CI on the exact head is the gate.
+  - heavy jobs, each once unless a failure gives an independent reason to repeat:
+      HOME-a: the base-build parity records (base and head release binaries, ci_parity default profile, four
+              worlds) and the M12 counter-run;
+      HOME-b: the 30-day before/after parity runs of three worlds and one long record for the baselines
+              (precedent ~1 725 s).
+  - real LLM / Gate 1: NOT REQUIRED (no model is involved).
+  - GPU: none. API / money: none.
+  - anything beyond these: stop with a runtime projection before launching.
+
+SPENDING:
+  $0. No paid model or API call.
+
+REQUIRED LIVE DOCUMENTATION:
+  This document: §13 checkboxes and §18 progress and evidence, kept no more than one milestone stale.
+
+CONTEXT HANDOFF / MEMORY FILE:
+  .structured-coding/plans/research-use/handoff.md, in a section for the active PR (HOME-a or HOME-b), initialized
+  at the session's start with the fields the working rules list; a previous PR's section is replaced, not appended.
+
+PR CONTEXT INITIALIZATION / AUTHORITY ORDER / CONTINUITY / COMPACTION / RESUME / CLOSEOUT:
+  As the working rules' template states, unchanged.
+
 ENDPOINT AUTHORITY:
-  implementation + local validation: authorized at freeze — source: operator freeze approval (pending)
-  semantic commits:                  authorized — source: CLAUDE.md §3.1 (inside an approved contract)
-  branch push / PR create / update:  authorized for the lane's own branch, never main, never force-push —
-                                     source: CLAUDE.md §3.4 operator grant 2026-11-27
-  CI repair to review readiness:     authorized — source: CLAUDE.md §3.4
-  merge:                             the primary under the CLAUDE.md §3.4 conditions (green exact head,
-                                     red team passed, primary review with a planted mutant caught); otherwise
-                                     explicit operator authorization
-POST-MERGE SYNC OWNER:   the implementation session owns the PR sections (§18); the primary owns overall.md and
-                         notifies the MSG-a lane to merge main and begin a1
-STOP CONDITIONS:         any change to an invariant, fact, field, refusal code, visibility, API signature, or the
-                         default-world list; a needed edit to another pack, the kernel, presence, cognition or a
-                         client; a HOME-b parity difference beyond I-H6; a test that passes only by loosening an
-                         assertion stated here; any spend
-LANE RULES:              no sed -i, no inline python -c, no heredocs, no curl; commit messages from files
-                         (git commit -F); never push main, never force-push, never merge, never tag; worktrees
-                         under /Users/yuema137/mineworld-worktrees/, never /tmp
-NORMAL STOP:             each PR READY FOR OPERATOR REVIEW with CI green on the exact head
+  - implementation + local validation:  authorized
+      source: operator freeze, 2026-12-09, "定稿，开始做", relayed by the coordinator
+  - semantic commits:                   authorized; no approval before each commit
+      source: CLAUDE.md §3.1 (inside an approved contract); working rules §14
+  - branch push:                        authorized for the lane's own branch only; never main; never force-push
+      source: CLAUDE.md §3.4, operator grant 2026-11-27
+  - PR creation / update:               authorized
+      source: CLAUDE.md §3.4, operator grant 2026-11-27
+  - CI repair to review readiness:      authorized
+      source: CLAUDE.md §3.4; working rules §21
+  - merge:                              not the implementation session's. The primary merges under CLAUDE.md §3.4's
+                                        conditions (CI green on the exact head with its relevant tests, red team
+                                        passed, the primary's own review with a planted mutant caught, no frozen
+                                        scope, spending or release action); otherwise explicit operator
+                                        authorization. No value here changes this line.
+
+POST-MERGE SYNCHRONIZATION OWNER:
+  The implementation session owns this document's PR sections (§13 checkboxes, §18: merge identity, evidence,
+  deviations, remaining issues). The primary coordinator owns overall.md and the progress page, tells the MSG-a lane
+  to merge main and begin a1 after HOME-a merges, and starts HOME-b in a fresh session.
+
+STOP CONDITIONS (stop the dependent action; go to the coordinator with evidence and the smallest revision):
+  - any change to a frozen invariant, fact, field, refusal code, visibility, API signature or the default-world
+    list;
+  - a needed edit to another pack, the kernel, presence, cognition or a client;
+  - base-build parity failing in HOME-a (a world without `home` moved);
+  - a HOME-b difference beyond I-H6 after normalization;
+  - a test that passes only by loosening an assertion this design states;
+  - any spend, or a heavy job beyond the budget above.
+
+LANE RULES:
+  No sed -i, no inline python -c, no heredocs, no curl; scripts and commit messages are files (git commit -F).
+  Never push main, never force-push, never merge, never tag. Commits end with
+  "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"; PR bodies end with the Claude Code line. Never the
+  `milestone` label. Record local and remote results separately; a test not run is not a pass.
+
+NORMAL STOP CONDITION:
+  HOME-a READY FOR OPERATOR REVIEW — DO NOT MERGE (then, separately, HOME-b the same).
+
+STOP CONDITION (ready for review):
+  implementation complete + required validation complete (including the heavy evidence above) + PR opened or
+  updated + CI green on the exact final head + the red team's review requested.
+
+MERGE AUTHORITY:
+  Never by the implementation session.
 ```
+
 
 ## Revisions
 
@@ -850,6 +961,12 @@ NORMAL STOP:             each PR READY FOR OPERATOR REVIEW with CI green on the 
     stays a `message-undeliverable` return.
   - N-r2-3: Q10 (a) carries a note for the messages lane: it reads presence's location.
   - N-r2-4: M12 goes only through `home`'s registration; the shared-constant fallback is dropped.
+- **Freeze** (2026-12-09): the operator approved r3 ("定稿，开始做"), with Q1–Q10 as recommended. The edits made at
+  freeze are bookkeeping only; no design content changed:
+  - the DESIGN FROZEN header and the rulings;
+  - §7's Q9 paragraph reduced to a pointer (the messages lane's amendment is the authority);
+  - "ruled" in place of "recommended" in §12 and b1, with the visitor counts fixed;
+  - §17 finalized.
 
 ## 18. Progress and evidence
 
@@ -857,5 +974,7 @@ NORMAL STOP:             each PR READY FOR OPERATOR REVIEW with CI green on the 
   production code.
 - 2026-12-09: r2 addresses the red team's B1, B2 and nits (Revisions). Awaiting the re-review and the operator's
   answers to Q1–Q10.
-- 2026-12-09: r2 passed the red team with nits; r3 applies N-r2-1 … N-r2-4. Awaiting the operator's answers to
-  Q1–Q10, then the freeze.
+- 2026-12-09: r2 passed the red team with nits; r3 applies N-r2-1 … N-r2-4.
+- 2026-12-09: **DESIGN FROZEN at r3.** The operator answered Q1–Q10 as recommended and approved the freeze
+  ("定稿，开始做"). §7 now only points to the messages lane's Q9 amendment. §17 is finalized. Implementation has not
+  started; HOME-a begins in a fresh session.
