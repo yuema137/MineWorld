@@ -132,6 +132,8 @@ class ExecutionTests(unittest.TestCase):
         self.assertLessEqual(max(loads(ci_python_shard.FULL_SHARDS)), ci_python_shard.NATIVE_SHARD_SECONDS)
         # Every measured file still exists (a renamed file would silently fall back to DEFAULT_FILE), and the
         # shards stay within 10 % of one another by the measured weights (2026-12-09: Windows 3/4 was 59 min).
+        # The 10 % check tests the placement (no unit too heavy for a quarter), not the weights: whether the tables
+        # match real runner times only a hosted run shows (#795 review).
         names = {Path(name).name for name in files}
         self.assertFalse(set(ci_python_shard.LM_FILE_SECONDS) - names)
         balanced = loads(ci_python_shard.FULL_SHARDS)
@@ -231,6 +233,45 @@ class ExecutionTests(unittest.TestCase):
         self.assertEqual(gate.count('if [ "$WANT_FARFIELD" = true ]'), 1, "judged in one place")
         impact = text[text.index("\n  impact-godot:\n") :]
         self.assertIn("layer: clients-impact", impact[: impact.index("\n\n")])
+
+    def test_the_memory_probe_runs_in_its_own_impact_job_and_test_judges_it(self):
+        """#788's run 48228567320: lm-controller's whole area and the memory scale probe in one `impact-python` job
+        outran 75 minutes with every test passed. The probe is its own job, selected by the same rule (a probe path puts
+        PROBE_AREA in the selection), never among `impact_python`'s areas; `test` judges it when wanted."""
+        import ci_changes
+        import ci_impact
+
+        def outputs(path: str) -> dict:
+            mode, _, found = ci_changes.resolve("impact", [path], ci_impact.synthetic, lambda prefix: [],
+                                                lambda: ["    return 1"], lambda: lambda p: [""])
+            self.assertEqual(mode, "impact", path)
+            return found
+
+        memory = outputs("cognition/lm-controller/src/mineworld_cognition/memory/store.py")
+        self.assertEqual(memory["python_probe"], "true")
+        self.assertNotIn(ci_layer.PROBE_AREA, memory["python"].split(","))
+        self.assertIn("cognition/lm-controller", memory["python"].split(","))
+        other = outputs("cognition/lm-controller/src/mineworld_cognition/controller/consult.py")
+        self.assertEqual(other["python_probe"], "false")
+        text = (ci_layer.ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn("impact_python_probe: ${{ steps.classify.outputs.impact_python_probe }}", text)
+        job = self._gate(text, "impact-python-probe")
+        self.assertIn("needs.changes.outputs.impact_python_probe == 'true'", job)
+        self.assertIn(f"          areas: {ci_layer.PROBE_AREA}\n", job + "\n")
+        self.assertIn("          layer: python\n", job)
+        gate = self._gate(text, "test")
+        needs = re.search(r"^    needs: \[(.*)\]$", gate, re.MULTILINE)
+        self.assertIn("impact-python-probe", [n.strip() for n in needs.group(1).split(",")])
+        impact = {"CHANGES": "success", "CODE": "true", "MODE": "impact", "WANT_CORE": "false", "WANT_PYTHON": "",
+                  "WANT_GODOT": "false", "WANT_FARFIELD": "false", "WANT_PROBE": "true", "PROBE": "success"}
+        self._run_gate(gate, [
+            ("probe wanted and green", impact, 0),
+            ("probe wanted and cancelled at its cap", {**impact, "PROBE": "cancelled"}, 1),
+            ("probe wanted and skipped", {**impact, "PROBE": "skipped"}, 1),
+            ("probe not wanted: not judged", {**impact, "WANT_PROBE": "false", "PROBE": "skipped"}, 0),
+            ("areas green, probe red", {**impact, "WANT_PYTHON": "cognition/lm-controller", "PYTHON": "success",
+                                        "PROBE": "failure"}, 1),
+        ])
 
     def _gate(self, text: str, name: str) -> str:
         start = text.index(f"\n  {name}:\n")

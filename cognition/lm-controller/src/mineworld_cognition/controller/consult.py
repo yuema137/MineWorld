@@ -48,7 +48,14 @@ from mineworld_cognition.controller.failures import (
 from mineworld_cognition.controller.fill.base import Fillable
 from mineworld_cognition.controller.intent import SemanticFailure, build
 from mineworld_cognition.controller.persona import Persona
-from mineworld_cognition.controller.prompt import Feedback, Reask, Replan, Trigger, build_request
+from mineworld_cognition.controller.prompt import (
+    Feedback,
+    Reask,
+    Replan,
+    Trigger,
+    build_request,
+    shown_situation,
+)
 from mineworld_cognition.controller.retry import BoundRetry
 from mineworld_cognition.controller.situation import Situation
 from mineworld_cognition.controller.validate import Proposal, validate
@@ -111,6 +118,8 @@ class ConsultInput:
     attributes: SelfAttributes = NO_ATTRIBUTES
     fillables: tuple[Fillable, ...] = ()
     """The fillers listed for this consult's observation (S31-d §5.8); none, and the consult is as before."""
+    shuffle_people: bool = False
+    """Show the people lists in a seeded per-consult order (`[controller] shuffle_people`, G-13); off by default."""
 
 
 class AttemptRecord(CognitionModel):
@@ -187,10 +196,17 @@ async def consult(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
         if calls >= limits.max_calls:
             return _end("fell_back", "cap", attempts)
         calls += 1
+        # G-13: with the switch on, the people and person-targeted offers are shown in a drawn order, and the answer is
+        # validated against that same shown situation, so an offer number keeps meaning what was shown beside it.
+        shown = (
+            shown_situation(input.seat, input.trigger, situation)
+            if input.shuffle_people
+            else situation
+        )
         request = build_request(
             input.seat,
             input.persona,
-            situation,
+            shown,
             input.memory,
             input.trigger,
             feedback,
@@ -222,7 +238,7 @@ async def consult(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
         parsed = parse_choice(gate.completion, fillers=bool(input.fillables))
         proposal: Proposal | ContentFailure
         if isinstance(parsed, SocialChoice):
-            proposal = validate(parsed, situation, input.memory, input.fillables)
+            proposal = validate(parsed, shown, input.memory, input.fillables)
         else:
             proposal = parsed
         if isinstance(proposal, ContentFailure):

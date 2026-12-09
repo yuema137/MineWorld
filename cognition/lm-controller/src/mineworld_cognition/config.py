@@ -367,6 +367,14 @@ class ControllerConfig(ConfigModel):
             " part begin, from 5 to 120."
         ),
     )
+    shuffle_people: bool = Field(
+        default=False,
+        description=(
+            "Whether the prompt shows `People here` and `I can talk to` in an order drawn per consult from the seat,"
+            " the trigger and the world instant (G-13), so that a person's place in a list carries no information;"
+            " `false` keeps the world's order. The draw is seeded, so a recording replays."
+        ),
+    )
     feeling: bool = Field(
         default=True,
         description=(
@@ -448,6 +456,9 @@ class ControllerOverrides(ConfigModel):
     )
     locale: SeatLocale | None = Field(
         default=None, description="Overrides `[controller]` locale for this seat."
+    )
+    shuffle_people: bool | None = Field(
+        default=None, description="Overrides `[controller]` shuffle_people for this seat."
     )
 
 
