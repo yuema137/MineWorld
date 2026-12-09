@@ -1,0 +1,129 @@
+# Exploratory round 1 (phase 2c), 2026-12-09: findings
+
+**Status.** Exploratory (plan §8 phase 2c). These sessions enter no test and set no threshold.
+**Build.** Binary and LM controller from `research/experiments-2 @ dbbe7f087`: main `e40c664a1`, including #768
+`shuffle_people`.
+**Evidence.** `/Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/explore/` holds:
+- the session script `explore.sh`, the controller configuration `luna.toml` and the decision lists;
+- per session: `run.txt`, `calls.jsonl` (the cassette, prompts included), `facts.tsv.gz` (utterance text kept), the
+  kept save and `all.jsonl.gz`.
+
+**Spend.** US$0.9724 (2 131 calls, 3 848 009 input and 169 002 output tokens). It is logged on its own exploratory
+line in `spend-ledger.md`.
+
+## 1. What ran
+
+One session of the four planned.
+
+| Session | World | Seats | Seed | Days | Calls | Cost | Wall |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| x-t3-resp-on-s201 | `mt-jobs-resp`, certain ballot "on" (the fine in force from day 0, 09:30) | 6 workers (Alice, Bob, Carol, Erin, Felix, Ivan) on luna; the voters and the rest on `rule` | 201 | 2 | 2 131 | US$0.97 | 62 min |
+
+The other three sessions are **not run** (T3 off, T3 persuasion and T1/T6 decay30), because of finding F1.
+
+## 2. Findings
+
+**F1. LM people who talk to each other never stop: polite ping-pong loops dominate talk and cost.**
+- 2 164 `spoke` facts in 2 days. Only 507 distinct lines.
+- Two pairs produced **83 %** of all talk:
+
+  | Pair | Lines |
+  | --- | --- |
+  | Alice ↔ Bob | 973 |
+  | Carol ↔ Felix | 818 |
+
+- The two most frequent lines, repeated every 30 world seconds (one stride) for hours:
+
+  | Count | Speaker | Line |
+  | --- | --- | --- |
+  | 484× | Alice | "You're welcome, Bob. Enjoy the quiet start." |
+  | 483× | Bob | "Thanks, Alice. I will." |
+
+- Felix and Carol loop the same way:
+
+  > Felix: "I'm checking the ready-to-eat food now—one more thing!"
+  > Carol: "You told me you're checking the ready-to-eat food before eating. Go ahead, Felix."
+
+  The pair repeats every 30 s (day 1, about 17:00 onward).
+- **Mechanism, from the code.**
+  - The LM controller consults a seat whenever it is spoken to (trigger T1,
+    `cognition/lm-controller/src/mineworld_cognition/controller/triggers.py`).
+  - In lockstep every consult is waited for, at every stride.
+  - luna answers almost every line with another `say`. Neither side ever leaves the exchange.
+  - Nothing in the world limits it. `conversation`'s `gap` only splits conversations; it does not rate-limit talk.
+- **Consequences.**
+  - **Cost.** US$0.081 per LM seat-day, against the plan's ≈ US$0.012 (plan §7: US$0.42 for 12 seats × 3 days),
+    about **7× the estimate**. Most of it is the loops. At this rate every plan figure in §7 and in each
+    pre-registration's cost section is wrong by about that factor. For example, T1's L-luna alone (11 seats × 5 days × 7 sessions) would cost
+    about US$31.
+  - **Validity.** Talk volume, partner choice, pair counts (T1), exposure hours and telling (T2) would be dominated
+    by two looping pairs. That is an artefact of the controller, not social behaviour.
+  - **This meets the stop rule** ("a cost above the estimate returns to the operator", plan §7 and every prereg §7).
+    No further session is started.
+
+**F2. Under the fine, the LM workers were almost never late, and nobody spoke about the rule.**
+- The provision passed at day 0, 09:30 (3–0, as designed). Every LM prompt shows "Fines for lateness
+  (lateness-fines): in force" once enacted. All 2 131 prompts carry the provision line; before enactment it says "not in force".
+- 2 days had 1 `late-for-shift` (Bob, 32 minutes, day 0) with one `wage-deduction-due` of 165.
+- The scripted pilot (`rule`, seed 1, 3 days) had 16.
+- 0 of 2 164 lines mention a fine, lateness, a deduction, a vote or the ballot.
+- **Reading, exploratory only.** It is not attributable to the fine. Two LM workers (Alice, Felix) never moved
+  (`move 0`) and spent the days in a talk loop at work. Low lateness may come from staying put, not from the rule.
+  Without the off arm there is no contrast.
+
+**F3. Mixed LM–`rule` exchanges show `rule`'s echo template nesting into itself.** In the cross-type exchanges:
+
+> Ivan (luna) to Hana (`rule`): "Good morning, Hana. I'm meant to be at Station Hall already … do you know a quicker
+> way there?"
+> Hana: "I remember you. You said "Have you been here long?". Earlier, someone else said "Good morning, Hana. I'm
+> meant to be at Station Hall already, but I've only just …" to me."
+
+Between two `rule` people the echo nests:
+
+> Grace: "I remember you. You said "I remember you. You said "I remember you. You said "Bu…". You are the first person
+> to speak to me here."
+
+- This matters for T2's seed-only-luna comparator, whose listeners are `rule`. It also matters for T3's L-resp mixed
+  design.
+- The relaying the comparator credits is exactly this template. Its hop depth is now measured, not asserted
+  (prereg-t2 F1). A reader of the transcripts will judge the scripted side as non-human, which the reports must
+  say.
+
+**F4. Output padding.** 19 completions ended `finish: length`, padded with tabs and newlines after a complete
+answer. That is a small cost (output was 21 % of spend) and parsing still succeeded, but it is a controller or
+prompt defect worth reporting.
+
+## 3. What looks valuable
+
+- **The loop itself is a finding about LM agents in a world with no turn-taking norm.** Politeness without exit
+  produces unbounded exchanges. The world, not the agent, would have to supply the norm: fatigue, a time cost for
+  talking, or conversations that end. The question is whether conversation should cost something or end, and
+  that belongs to the world, not the controller. It is worth putting to the operator as a mechanism question
+  rather than only patching the prompt.
+- Workers saw the rule in every prompt and never discussed it. Even in T3's on arm, the rule did not become a topic
+  of talk. That is relevant to H3.3 (persuasion through talk), whose sessions have not run.
+
+## 4. Proposed changes (to the red team and the coordinator; the arms and costs change, so also the operator)
+
+1. **Before any further LM session**, resolve F1 in its owning module. The options:
+   - (a) The LM controller does not re-consult on a line that answers its own last line within the same exchange
+     after K turns, or offers an explicit "end the conversation" act. Owner: `cognition/lm-controller`.
+   - (b) A world-level conversation norm: talk takes time, or a conversation closes after N exchanges or M minutes,
+     and re-opening needs a new reason. Owner: `systems/conversation`, as a configurable parameter. It applies
+     to every controller alike.
+   - Recommendation: (b) for realism and controller-independence, with (a) as a cheap guard. Either needs a design.
+2. **Re-estimate every LM cost** from a short exploratory session after the fix. The plan's §7 table and each
+   prereg's §7 are suspended until then.
+3. **Add a loop measure to every theme's outcomes**: the share of `spoke` lines that repeat the speaker's previous
+   line to the same listener. A session whose share exceeds a pre-registered bound is reported as degenerate.
+4. **T3 response:** run the off arm on the same seed once F1 is fixed, and record movement (stays at the workplace)
+   as a covariate of lateness.
+
+## 5. Spend so far (exploratory line)
+
+| Session | Calls | Input tokens | Output tokens | US$ |
+| --- | --- | --- | --- | --- |
+| x-t3-resp-on-s201 | 2 131 | 3 848 009 | 169 002 | 0.9724 |
+| **Total** | | | | **0.9724** of the US$3.00 exploratory allowance |
+
+The project's luna total is now US$1.6648. The overall ledger total is US$3.2048 of US$100, under the US$95.0 stop.
