@@ -304,3 +304,84 @@ fn an_unreadable_in_force_record_is_an_error_not_an_empty_set() {
         "the unreadable record is an explicit error: {refused}"
     );
 }
+
+/// `lateness-fines` in force when the world begins, with no ballot (#769).
+const IN_FORCE: &str = "provisions:
+  lateness-fines: { in_force: true, quorum: 1, pass_permille: 501, voting_minutes: 15 }
+";
+
+/// `lateness-fines` out of force, enacted by a ballot from 00:30 (closing 00:45), before the first shift.
+const ENACTED_EARLY: &str = "provisions:
+  lateness-fines: { quorum: 1, pass_permille: 501, voting_minutes: 15 }
+ballots:
+  - { provision: lateness-fines, change: enact, day: 0, at: \"00:30\" }
+";
+
+/// The support day after genesis: Bob leaves at 10:00, Carol walks in late at 11:00, Dave never comes.
+fn the_day(town: &mut Town) -> Vec<EventEnvelope> {
+    let mut facts = town.walk("bob", "street", 10 * HOUR, 1);
+    facts.extend(town.walk("carol", "cafe", 11 * HOUR, 2));
+    facts.extend(town.advance(13 * HOUR));
+    facts
+}
+
+/// #769: a provision declared in force at genesis applies from the first shift, answered by the same
+/// `provision-applied` an enactment gets, once, whichever genesis fact comes second, and it costs exactly
+/// what the same provision enacted before the shift costs.
+#[test]
+fn a_provision_in_force_at_genesis_applies_from_the_first_shift_in_either_order() {
+    for section_first in [true, false] {
+        let mut town = town(FINES, IN_FORCE, section_first).expect("begins");
+        let applied = of::<ProvisionApplied>(&town.genesis);
+        assert_eq!(
+            applied.len(),
+            1,
+            "answered once at genesis (section first: {section_first})"
+        );
+        assert_eq!(applied[0].0.provision().as_str(), "lateness-fines");
+        assert!(
+            matches!(applied[0].1.caused_by(), Causation::Event(_)),
+            "caused by the genesis fact reduced second"
+        );
+        let facts = the_day(&mut town);
+        assert_eq!(
+            deductions(&facts),
+            [(11 * HOUR, 600), (12 * HOUR, 600)],
+            "Carol's and Dave's latenesses on the first shift cost (section first: {section_first})"
+        );
+    }
+    let mut enacted = town(FINES, ENACTED_EARLY, false).expect("begins");
+    let mut facts = vote(&mut enacted, 1, 31 * 60, 9);
+    facts.extend(the_day(&mut enacted));
+    assert_eq!(of::<ProvisionApplied>(&facts).len(), 1);
+    assert_eq!(
+        deductions(&facts),
+        [(11 * HOUR, 600), (12 * HOUR, 600)],
+        "the same costs as in force from genesis"
+    );
+}
+
+/// #769: the genesis-in-force provision survives a restart — the world is snapshotted after genesis and
+/// before any lateness, restored into a fresh composition, and the first shift's latenesses still cost.
+#[test]
+fn a_provision_in_force_at_genesis_survives_a_restart() {
+    let town = town(FINES, IN_FORCE, false).expect("begins");
+    let snapshot = town.world.snapshot().expect("a snapshot");
+    let mut world = compose(true);
+    world.install(GovernanceSystem).expect("installs");
+    world.restore(snapshot).expect("restores");
+    let mut resumed = Town {
+        world,
+        keys: town.keys.clone(),
+        genesis: Vec::new(),
+    };
+    let facts = the_day(&mut resumed);
+    assert_eq!(deductions(&facts), [(11 * HOUR, 600), (12 * HOUR, 600)]);
+}
+
+/// A provision out of force at genesis states nothing at genesis, as before #769.
+#[test]
+fn a_provision_out_of_force_at_genesis_is_not_applied_at_genesis() {
+    let town = town(FINES, ENACTED_EARLY, true).expect("begins");
+    assert!(of::<ProvisionApplied>(&town.genesis).is_empty());
+}
