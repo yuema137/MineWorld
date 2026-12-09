@@ -59,21 +59,108 @@ is repealed, talk returns. Worlds without `while:` on rules decide exactly as be
   - refuse undeclared `while:` ids at genesis by name (as GOV-a §3.3).
 - **Validation and offers.** `talk` validates and is offered through `permits_while`, with the conversation's
   in-force set at that instant. The refusal is `PermissionDenied` with the place, as a region rule refusal is today.
+- **Which in-force set judges a request (red-team A1-N1).** A request at instant t is judged with conversation's
+  in-force set **after every fact earlier in (WorldTime, Sequence)**, including facts at t itself.
+  - Governance's `provision-repealed` and conversation's `provision-lifted` are in the same dispatch cascade, so no
+    request can fall between them.
+  - An offer made before a repeal (or an enactment) and acted on after it is judged at the request's instant, as any
+    stale offer is.
 - **Extraction** waits for the third user (ruling Q-G20-2), and never goes into the public SDK.
 
-## 4. Baseline effect: an operator question (Q-A1-1)
+## 4. Compatibility effect and the operator question (Q-A1-1)
 
-- Conversation's declaration change (`CONDITIONS`, the types link) changes the genesis composition. The GOV-a lane's
-  audit expects **`sealed-300s`, and possibly `journal-300s`, to move in all four shipped worlds**, while facts and
-  summaries stay identical.
-- This is the same class as GOV-a's D-GA-5 (a declaration change that moves composition digests with no behavioural
-  change).
-- **Q-A1-1 (to the operator via the coordinator):** accept the moved `sealed-300s` / `journal-300s` baselines,
-  regenerated in this PR with a recorded note, given that every fact log and summary is byte-identical?
-- **Recommendation: yes,** under the D-GA-5 precedent:
-  - the PR shows, for each shipped world and its baseline seeds, that facts and summaries are identical and only
-    the listed digests move;
-  - any other moved digest stops the PR.
+### 4.1 Audit F-G20-1: what a save carries, and what is compared at load (2026-12-09, this lane, on `0d446145b`)
+
+A1, A2 and B all cite this one audit. Every claim below is read from the code at the cited place.
+
+1. **The composition.** `World::composition()` (`kernel/src/world.rs:415`) is the list of `InstalledSystemRecord`
+   (`kernel/src/snapshot.rs:45`): each system's `SystemDeclaration` and whether it is enabled. A
+   `SystemDeclaration` (`kernel/src/system.rs:103`) holds exactly: `system`, `version`, `depends_on`, `owns`
+   (component type, owner, component schema version), `provides`, `emits`, `emits_owned_by_others` and `subscribes`.
+   Event types appear by id only; an event's schema version is not in it.
+2. **Where the composition goes.** Every snapshot (`WorldSnapshot.composition`), the save manifest
+   (`persistence/src/format.rs:47`) and so the genesis journal row, which since SR-b lies in sealed block 1. Of the
+   baseline keys in `scripts/baselines.txt`, it is digested by `sealed-300s`. The precedents moved only that key:
+   #605 (bodies v10), #692 (bodies v11), #620 (inventory v2), and GOV-a #706 (employment v3; market-town only).
+3. **The composition check.** `check_composition` (`persistence/src/replay.rs:127`, called by
+   `PersistentWorld::resume`, `persistence/src/world.rs:207`, and by `verify`) refuses any difference. The same
+   system at another version is `PersistedSystemOutdated` / `PersistedSystemTooNew`; anything else is
+   `CompositionDiffers`. Nothing in a declaration is exempt.
+4. **A parameter declaration is not in the composition.** Parameters are `InteractionSection::Parameters`
+   (`sdk/rust/src/interactions/mod.rs:64`), never part of `SystemDeclaration`. A parameter enters a save only
+   through the pack's configuration:
+   - the configured fact `<pack>-interactions-configured`, seeded at genesis **only for packs the world lists under
+     `configure:`** (`worldpack/src/configure.rs:462`, `seed`, in `configure:` order);
+   - the per-Place component `<pack>-interactions` (`sdk/rust/src/interactions/lookup.rs:47`), reduced from it.
+
+   Both encode `Resolved` / `Resolution` (`sdk/rust/src/interactions/resolve.rs:23`). Its base `parameters` is
+   the **full** parameter struct, every field serialized with no skip (`parameters!`,
+   `sdk/rust/src/interactions/section.rs:188`; F-FGA-7). Scoped and conditional entries are `Partial` structs
+   whose unset fields are omitted (`section.rs:241`). `conditional` is omitted when empty (`resolve.rs:39`).
+5. **The drift check.** `WorldPack::check_configuration` (`worldpack/src/configure.rs:581`) compares, in order,
+   the save's genesis configuration facts with the ones the pack seeds now, **by event type, payload bytes and
+   visibility** (`compare`, `:531`). A changed payload is `ConfigurationDrift`, naming the first differing system.
+6. **Order at load.** Every resuming host runs the drift check **before** the composition check:
+   `tools/cli/src/run.rs:480` (then `PersistentWorld::resume`), `tools/cli/src/main.rs:938` (`replay`, then
+   `verify`) and `tools/cli/src/serve.rs:515`. `inspect` (`tools/cli/src/inspect.rs:3`) and the history export
+   (`tools/cli/src/history.rs`) open a save without resuming, and check neither.
+7. **Who configures what (shipped worlds, `worlds/*/world.yaml`).** All four baseline worlds (bodies-yard,
+   lakeside, market-town, social-cafe) enable `conversation`; none configures it. Only market-town enables
+   `employment`, and it does not configure it (`configure:` lists calendar, weather, happenings, economy, sleep and
+   needs). No shipped world enables `governance`.
+
+### 4.2 What A1 moves
+
+A1 changes conversation's declaration: it subscribes to governance's three facts and emits `provision-applied` and
+`provision-lifted`. Under item 3 that changes the composition whatever the version says. Following the ARC-25 /
+SD-IE-9 practice (GOV-a bumped employment 2 → 3 for the same change), **conversation goes from version 4 to 5**.
+`RuleEntry.condition` is omitted when absent and `conditional` when empty, so no configured-section bytes move
+(item 4).
+
+- **(a) Save break.** Every existing save of a world that composes `conversation` stops loading. That is all four
+  shipped worlds, every user save of them, and every evidence save under
+  `_evidence/exp-social-1` and `_evidence/exp-social-2` (all of those variants compose conversation). `run`,
+  `replay` and `serve` refuse them by name with `PersistedSystemOutdated` (conversation saved 4, running 5), and
+  leave them unchanged. `inspect` and the history export still read them (item 6). The evidence saves stay
+  replayable with the build they record (`BUILD_COMMIT` in `run_one.sh`). This is the same class of break as
+  bodies v11 / v12.
+- **(b) Refusal fixtures.** The drift check runs first (item 6), so a fixture refused by drift keeps its first-named
+  system unless conversation contributes a configuration fact. Neither committed earlier-build fixture configures
+  conversation:
+  - `tools/cli/tests/fixtures/pre-n2-market-town/` (a market-town save; item 7): `sleep_until.rs`
+    `a_market_town_save_from_before_n2_is_refused_by_drift_on_sleep_and_left_as_it_was`;
+  - `tools/cli/tests/fixtures/pre-fe-save/` (a commute-town copy configuring economy, employment and needs, and not
+    enabling conversation; its `SOURCE.md`): `food_energy.rs` (`:383`, `:499`), drift named `needs` first.
+
+  So both are expected to keep naming `sleep` and `needs`. C3 re-runs both. If either names `conversation`, or
+  reports a composition refusal instead of drift, that is a stop and is reported, not re-pinned silently. The
+  persistence format fixtures (`persistence/tests/fixtures/format-2`, `format-3`) are refused by format, which is
+  checked before composition (`persistence/src/world.rs:199`). The in-build drift test `interaction_runs.rs` ib8
+  writes and resumes in one build, so it is unaffected.
+- **(c) Version pins.** The printed composition `conversation v4` becomes `v5` in `tools/cli/tests/inspect.rs:56`
+  and `tools/cli/tests/social_composition.rs:464` and `:504`. No other test or tool pins it (`grep -rn
+  'conversation v4'` outside `target/` and the plans: these files and `scripts/baselines.txt` reason lines only).
+- **(d) Baseline keys.** Under item 2, `sealed-300s` moves in all four worlds, as in the precedents.
+  `summary-300`, `summary-1000`, `summary-300s`, `facts-300s` and `journal-300s` must not move: governance-free worlds
+  state no new fact, because the provisions Process is created only from `governance-configured`.
+
+### 4.3 Q-A1-1 (to the operator via the coordinator)
+
+Accept all four effects of conversation 4 → 5:
+
+- (a) the documented save break for every save of a world composing `conversation`;
+- (b) the two refusal fixtures re-run unchanged, with a stop if their first-named system changes;
+- (c) the three version pins updated;
+- (d) `sealed-300s` re-recorded in the four baseline worlds, with a reason line.
+
+**Recommendation: yes,** under the D-GA-5, #605 and #692 precedents. The guards:
+
+- the PR shows, per baseline world and seed, that every summary, `facts-300s` and `journal-300s` equal `main`'s,
+  and only `sealed-300s` moves;
+- any other moved key, any re-pinned refusal fixture, or any configured-section byte change in a world without
+  `while:` on a rule stops the PR.
+
+No variant of A1 avoids the break, because adding subscriptions changes the composition (item 3).
 
 ## 5. Acceptance
 
@@ -95,17 +182,22 @@ is repealed, talk returns. Worlds without `while:` on rules decide exactly as be
    - with the ballot failing, the fact log equals that of the same world without the `while:` entry.
 4. **Genesis in force.** With `in_force: true` at genesis (after #774), talk in the café is refused from the first
    instant.
-5. **No-use identity.** Shipped worlds' fact logs and summaries are byte-identical to `main`. Only the digests named
-   in §4 move, as ruled.
+5. **No-use identity.** Shipped worlds' fact logs, summaries, `facts-300s` and `journal-300s` are byte-identical to
+   `main`. Only `sealed-300s` moves, as ruled under Q-A1-1. The version pins of §4.2 (c) read `conversation v5`.
 6. **Unknown ids.** An undeclared `while:` id is refused at genesis by name, with no save created.
+7. **Same-instant repeal (A1-N1).** A `talk` request at the repeal's instant, sequenced after `provision-lifted`, is
+   admitted. One sequenced at the enactment's instant after `provision-applied` is refused.
+8. **Save break, pinned.** A save of a `conversation` world written by the base build is refused by `run` and
+   `replay` with `PersistedSystemOutdated` naming `conversation`, and its rows are unchanged. The two refusal
+   fixtures of §4.2 (b) still name `sleep` and `needs`.
 
 ## 6. Commit plan (each with implementation, deterministic validation and LLM review as separate items)
 
 - **C1.** SDK: `RuleEntry.condition`, the resolution key, the `…_while` lookups, precedence and the level
   take-back; schema; the ARC; the MODULE_SPEC §4.2 text.
-- **C2.** `conversation`: `CONDITIONS`, the types link, the requirement, copied `provisions.rs`, and talk validation
-  and offers via `permits_while`.
-- **C3.** Acceptance tests 1–6, baseline regeneration under Q-A1-1, and the docs.
+- **C2.** `conversation`: `CONDITIONS`, the types link, the requirement, copied `provisions.rs`, talk validation
+  and offers via `permits_while`, and `SystemVersion` 4 → 5 with its doc line.
+- **C3.** Acceptance tests 1–8, the version pins of §4.2 (c), `sealed-300s` re-recorded under Q-A1-1, and the docs.
 
 ## 7. Not in scope
 

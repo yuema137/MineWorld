@@ -33,14 +33,64 @@ variable rather than a population side effect.
   state is written by employment.
 - **Conditions.** `employment` already answers Provisions (`while:` on parameter entries, GOV-a), so no new
   machinery is needed.
-- **No version bump; behaviour is unchanged unless the parameter is set** (GOV-a lane audit, 2026-12-09):
-  - Adding the parameter changes employment's configured-section bytes only in worlds that configure employment.
-  - Employment's `SystemVersion` is **not** bumped, so no shipped baseline moves.
+- **Encoding: the parameter is written only when set (red-team A2-R1).** The facts come from audit F-G20-1
+  (`pr-g20-a1-region-while.md` §4.1), the same audit A1 and B cite:
+  - **A parameter declaration is not in the composition** (F-G20-1 item 4). `SystemDeclaration` has no parameter
+    field, so adding one changes neither the composition nor `sealed-300s`. A1 moves the composition because
+    conversation's *subscriptions and emissions* change, not because of any section field. A2 changes no
+    declaration, and the two designs are consistent.
+  - **A parameter does enter the configured fact and the per-Place component**, and today's `parameters!` writes
+    the base struct **in full** (F-G20-1 item 4). Declared like the existing fields, `produce_permille: 1000` would
+    be added to the base (and every region's) `parameters` of every world that configures employment, and the drift
+    check (item 5) would refuse every earlier save of such a world.
+  - **Who that would hit (item 7).** No shipped world configures employment: market-town enables it without a
+    `configure/employment.yaml`, so no shipped world's bytes or baseline keys move under either encoding. The
+    red-team premise that every shipped town configures employment does not hold. Configured employment does
+    exist in:
+    - `tools/cli/tests/worlds/commute-town` (its `configure:` lists economy and employment);
+    - the committed earlier-build fixture `tools/cli/tests/fixtures/pre-fe-save/`, a commute-town copy. Its drift
+      is asserted to name `needs` first (`food_energy.rs:499`). Commute-town's `configure:` order is economy,
+      employment, needs, so a moved employment payload would make it name `employment` first, which is the A1 (b)
+      class;
+    - the `governed()` variant in `tools/cli/tests/variants/mod.rs` (built in-test);
+    - the evidence variants mt-jobs-ballot, mt-jobs-ballot-advocate, mt-jobs-ballot-cut,
+      mt-jobs-ballot-advocate-cut and mt-jobs-resp;
+    - any user world that writes the file.
+  - **Therefore** `parameters!` gains a per-field marker, `omitted at default`, used only by fields added after a
+    pack's configured fact is in saves:
+
+    ```text
+    produce_permille: u32 = 1000, 0 ..= 2000, omitted at default;
+    ```
+
+    - In the full struct the field is `#[serde(default = <default>, skip_serializing_if = <equals default>)]`.
+    - In the `Partial` twin it is unchanged: already omitted when unset.
+    - Every existing field of every pack keeps today's encoding. The marker is opt-in, so no existing byte moves.
+    - The schema and the bound check are unchanged.
+
+    This is an SDK touch (`sdk/rust/src/interactions/section.rs`), part of this PR's freeze, and recorded in the
+    ARC that documents the parameter.
+  - **Version.** Employment stays at **3**. The composition is unchanged (no declaration change). The configured
+    fact and component bytes of every world that does not set the field are unchanged. A world that sets it is new,
+    and no existing save holds it. This is a recorded exception to the SD-IE-9 / D-FGA-9 practice, which bumped
+    the version because a new field grew *every* configured payload. Here no existing payload grows. The record
+    goes in the ARC.
+  - **Save compatibility.** Saves of worlds that do not set `produce_permille` keep loading and replaying (no
+    drift, no composition difference). There is no save break.
 
 ## 3. Acceptance
 
-1. **Default identity.** Worlds that do not set `produce_permille` produce byte-identical fact logs, and every
-   shipped baseline is unchanged.
+1. **Default identity.**
+   - **Section bytes.** For commute-town and for the `governed()` variant, the `employment-interactions-configured`
+     payload and every `employment-interactions` component row are byte-identical to the base build's. The test
+     compares with bytes captured from `0d446145b` and committed beside it with their source.
+   - **Unit pin.** Encoding the default `Resolved<EmploymentSystem>` gives exactly the base build's literal, with no
+     `produce_permille` key in it. With the field set to 500 the key is present, and decoding gives 500 back.
+   - **Earlier saves still load.** The committed `pre-fe-save` fixture is still refused by drift naming `needs`
+     first (not `employment`). A commute-town save written by the base build (a new committed fixture, made as
+     `pre-fe-save`'s `SOURCE.md` describes) resumes and replays byte for byte under the new build.
+   - **Shipped worlds.** Every key in `scripts/baselines.txt` is unchanged, and so is employment's printed version
+     (`employment v3`).
 2. **Static.** With `{ place: cafe, produce_permille: 500 }`, the café's `items-produced` per full shift is half
    (rounded down) of the unscaled count, and the store's is unchanged.
 3. **Conditional.** With `{ while: short-shifts, place: cafe, produce_permille: 500 }` and the Provision enacted on
@@ -50,8 +100,10 @@ variable rather than a population side effect.
 
 ## 4. Commit plan
 
-- **C1.** The parameter, the computation and the bounds tests.
-- **C2.** Acceptance tests 1–5, the docs (`employment` section reference), and the T5 note in
+- **C1.** The SDK `omitted at default` marker with its encode and decode unit tests: an existing field's encoding
+  is unchanged, and a marked field is absent at default and present when set.
+- **C2.** The parameter, the computation, the bounds tests and the base-build fixtures.
+- **C3.** Acceptance tests 1–5, the ARC (the marker and the SD-IE-9 exception), the docs (`employment` section reference), and the T5 note in
   `research-plan-social-sim.md`.
 
 ## 5. Not in scope
