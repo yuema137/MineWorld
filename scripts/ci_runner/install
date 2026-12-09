@@ -56,6 +56,7 @@ die() {
   echo "install: refused: $*" >&2
   exit 1
 }
+. "$KIT/install-lib.sh" # quiesce, owned_by_only: the mwci-to-root hand-overs
 as_op() { sudo -u "$OP" -H "$@"; }
 as_ci() { (cd / && sudo -u "$CI_USER" -H "$@"); }
 # config.sh as mwci, the token on stdin and in its environment only (N2 on #806). The runner reads an
@@ -211,9 +212,9 @@ chmod 644 "$LIBEXEC/toolchain-channel" "$LIBEXEC/nextest-version"
 
 # --- 4. Toolchains, root-owned and read-only to mwci (§2). -----------------------------------------
 step "Toolchains in $TOOLCHAINS: Rust $channel (rustfmt, clippy), cargo-nextest $nextest, uv, Python 3.12"
-# No mwci process may run while the toolchain directory is mwci's: stop the daemon and any stray.
-launchctl bootout system "$DAEMON" 2>/dev/null || true
-pkill -u "$CI_USER" 2>/dev/null || true
+# No mwci process may run while the toolchain directory is mwci's: the daemon confirmed gone, every mwci
+# process ended (install-lib.sh quiesce, C1 of the #806 review).
+quiesce "$CI_USER" com.mineworld.ci-runner "$DAEMON"
 mkdir -p "$STAGE"
 chown root:wheel "$RUNNER_ROOT" "$STAGE"
 chmod 755 "$RUNNER_ROOT" "$STAGE"
@@ -231,12 +232,13 @@ fetched "cargo-nextest-$NEXTEST_VERSION-universal-apple-darwin.tar.gz" "$NEXTEST
 chmod 755 "$STAGE/rustup-init"
 rm -rf "$STAGE/uv" "$STAGE/nextest"
 mkdir -p "$STAGE/uv" "$STAGE/nextest"
-tar -xzf "$STAGE/uv-aarch64-apple-darwin.tar.gz" -C "$STAGE/uv"
-tar -xzf "$STAGE/cargo-nextest-$NEXTEST_VERSION-universal-apple-darwin.tar.gz" -C "$STAGE/nextest"
+tar --no-same-owner --no-same-permissions -xzf "$STAGE/uv-aarch64-apple-darwin.tar.gz" -C "$STAGE/uv"
+tar --no-same-owner --no-same-permissions -xzf "$STAGE/cargo-nextest-$NEXTEST_VERSION-universal-apple-darwin.tar.gz" \
+  -C "$STAGE/nextest"
 uv_bin="$STAGE/uv/uv-aarch64-apple-darwin/uv"
 [ -f "$uv_bin" ] && [ -f "$STAGE/nextest/cargo-nextest" ] || die "unexpected layout of the uv or nextest archive"
 chown -R root:wheel "$STAGE"
-chmod -R go-w "$STAGE"
+chmod -R go-w,u-s,g-s "$STAGE"
 
 # Build unprivileged: the directory is mwci's while rustup and uv write it, and root's afterwards.
 mkdir -p "$TOOLCHAINS/bin"
@@ -248,10 +250,13 @@ fi
 as_ci env $build_env "$TOOLCHAINS/cargo/bin/rustup" toolchain install "$channel" --profile minimal -c rustfmt -c clippy
 as_ci env UV_PYTHON_INSTALL_DIR="$TOOLCHAINS/python" UV_PYTHON_BIN_DIR="$TOOLCHAINS/bin" \
   UV_CACHE_DIR="$TOOLCHAINS/uv-cache" "$uv_bin" python install 3.12
+# The hand-over (C1): no mwci process alive, then root's, then verified root's alone with no set-id bit.
+quiesce "$CI_USER" com.mineworld.ci-runner "$DAEMON"
 rm -rf "$TOOLCHAINS/uv-cache"
 chown -R root:wheel "$TOOLCHAINS"
-chmod -R go-w "$TOOLCHAINS"
+chmod -R go-w,u-s,g-s "$TOOLCHAINS"
 chmod 755 "$TOOLCHAINS"
+owned_by_only root "$TOOLCHAINS"
 # Root only copies the verified release binaries in, after the directory is root's again.
 install -o root -g wheel -m 755 "$uv_bin" "$TOOLCHAINS/bin/uv"
 install -o root -g wheel -m 755 "$STAGE/nextest/cargo-nextest" "$TOOLCHAINS/bin/cargo-nextest"
@@ -278,12 +283,13 @@ chmod 644 "$LIBEXEC/runner-version"
 if [ ! -f "$RUNNER_DIR/.runner" ]; then
   rm -rf "$RUNNER_DIR"
   mkdir -p "$RUNNER_DIR"
-  tar -xzf "$RUNNER_ROOT/dist/$tarball" -C "$RUNNER_DIR"
+  tar --no-same-owner --no-same-permissions -xzf "$RUNNER_ROOT/dist/$tarball" -C "$RUNNER_DIR"
 fi
 
 # --- 6. Register as mwci; then lock the directory down (§2, R3-2). ----------------------------------
 step "Register $RUNNER_NAME ($LABELS, --disableupdate) and lock the runner directory"
 if [ ! -f "$RUNNER_DIR/.runner" ]; then
+  quiesce "$CI_USER" com.mineworld.ci-runner "$DAEMON"
   chown -R "$CI_USER:$CI_USER" "$RUNNER_DIR"
   token="$(as_op gh api -X POST "repos/$REPO/actions/runners/registration-token" --jq .token)"
   # The token lives in this shell's variable, a pipe and config.sh's environment; never in an argv or on disk.
@@ -291,13 +297,19 @@ if [ ! -f "$RUNNER_DIR/.runner" ]; then
     --name "$RUNNER_NAME" --labels "$LABELS" --work _work --replace --disableupdate
   unset token
 fi
+# The hand-over (C1): no mwci process alive, the directory root's, verified root's alone apart from the
+# two leaves mwci keeps, and only then does root write into it (a planted .path or .env symlink is removed).
+quiesce "$CI_USER" com.mineworld.ci-runner "$DAEMON"
+chown -R root:wheel "$RUNNER_DIR"
+chmod -R go-w,u-s,g-s "$RUNNER_DIR"
+chmod 755 "$RUNNER_DIR"
+owned_by_only root "$RUNNER_DIR" "$RUNNER_DIR/_work" "$RUNNER_DIR/_diag"
+rm -f "$RUNNER_DIR/.path" "$RUNNER_DIR/.env"
 mkdir -p "$RUNNER_DIR/_work" "$RUNNER_DIR/_diag"
 printf '%s\n' "$JOB_PATH" >"$RUNNER_DIR/.path"
 printf 'LANG=en_US.UTF-8\nRUSTUP_HOME=%s\nCARGO_HOME=%s\nUV_PYTHON_INSTALL_DIR=%s\nUV_PYTHON_DOWNLOADS=never\n' \
   "$TOOLCHAINS/rustup" "$CI_HOME/.cargo" "$TOOLCHAINS/python" >"$RUNNER_DIR/.env"
-chown -R root:wheel "$RUNNER_DIR"
-chmod -R go-w "$RUNNER_DIR"
-chmod 755 "$RUNNER_DIR"
+chown root:wheel "$RUNNER_DIR/.path" "$RUNNER_DIR/.env"
 chmod 644 "$RUNNER_DIR/.runner" "$RUNNER_DIR/.path" "$RUNNER_DIR/.env"
 chown -R "$CI_USER:$CI_USER" "$RUNNER_DIR/_work" "$RUNNER_DIR/_diag"
 for f in .credentials .credentials_rsaparams; do

@@ -13,8 +13,13 @@
 #   - An unusable directory fails loudly (exit 2), never waits silently or runs the command unslotted.
 # The command sees its slot as MINEWORLD_SLOT. Installed over the old copy by rename (slot-cutover),
 # never edited in place: a running `sh` reads its script as it goes.
-# The script's own tools by absolute path (B1 on #806): its caller's PATH is kept for the command it runs,
-# but never decides which `ps` or `rm` judges a slot.
+# The script runs on the system PATH, and its own tools are called by absolute path as well (B1 and N2 of the
+# #806 review). The caller's PATH is restored only for the command it runs: it never decides which `ps` or
+# `rm` judges a slot.
+caller_path="$PATH"
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+export PATH
+unset CDPATH ENV BASH_ENV
 ROOT="${MINEWORLD_SLOTS:-/Users/Shared/mineworld-slots}"
 SLEEP="${MINEWORLD_SLOT_SLEEP:-10}"
 FIRST=1
@@ -55,6 +60,8 @@ while :; do
       trap '[ "$(/bin/cat "$d/pid" 2>/dev/null)" = "$$" ] && /bin/rm -rf "$d"' EXIT
       trap 'exit 130' INT
       trap 'exit 143' TERM
+      PATH="$caller_path"
+      export PATH
       MINEWORLD_SLOT="$d" "$@"
       exit $?
     fi

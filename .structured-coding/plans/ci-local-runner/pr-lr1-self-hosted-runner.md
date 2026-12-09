@@ -552,3 +552,44 @@ F-1 and F-4 were accepted.
     - M20: `with-slot.sh` using `ps` from PATH;
     - M21: the persistence check ignoring CARGO_HOME's bin.
   - The install still refuses at once without root. `health-check --dry-run` **PASS**.
+
+### 13.6 Re-review at 7d63b396 (PASS-WITH-NITS) and C1 (commit 7)
+
+C1 (required before the install runs) is the window between the `mwci` build and the `chown` to root. A
+surviving `mwci` process could plant a file that the chown launders into a root-owned one. The same window
+exists for `$RUNNER_DIR` during `config.sh`.
+
+- **`scripts/ci_runner/install-lib.sh` (new), sourced by the install.**
+  - *`quiesce <user> <label> <plist>`.* It boots out the daemon and confirms it gone with
+    `launchctl print system/<label>`, dying if it is still loaded. Then it loops until `pgrep -u` finds nothing:
+    TERM for the first three tries, KILL after, dying after 15 tries. It refuses when `pgrep` cannot answer
+    (exit other than 0 or 1, such as an unknown user).
+  - *`owned_by_only <owner> <dir> [allowed…]`.* It dies on anything under `<dir>` that is not `<owner>`'s or
+    carries a set-uid or set-gid bit, apart from pruned allowed leaves. A failing `find` also dies.
+- **Where the install calls them.** It runs `quiesce` before each hand-over to `mwci` and again immediately
+  before each `chown -R root:wheel`.
+  - *The toolchains:* `owned_by_only root` after the chown.
+  - *The runner directory:* the same, with `_work` and `_diag` allowed. Only after that check does root write
+    `.path` and `.env`, first removing any planted file of those names.
+  - Both directories get `chmod -R go-w,u-s,g-s`.
+- **N1.** Every verified tarball (uv, nextest, the runner) is extracted with
+  `tar --no-same-owner --no-same-permissions`, and the stage is stripped of set-id bits.
+- **N2.** `with-slot.sh` now sets the system PATH first as well. It keeps the caller's PATH and restores it only
+  for the command it runs, after the slot is held. The static PATH-first test covers it.
+- **Tests.** A `Handover` group (4 cases) runs the functions as the sandbox user, whose live processes stand in
+  for a surviving `mwci` process; pkill is a recorder that never kills.
+  - A live process: refused after three TERMs and two KILLs.
+  - `nobody`, which has no process, with no daemon: handed over.
+  - A loaded daemon, or an unknown user: refused.
+  - A file not root's, or a set-uid file: refused. An allowed leaf: passes.
+- **Validation.**
+  - `selftest.py`: 30 tests **PASS** (52 s).
+  - Kit mutants: 21 of 22 caught. The new C1 mutants are all caught:
+    - M22: the hand-over proceeds with a live process;
+    - M23: no KILL escalation;
+    - M24: no daemon check;
+    - M25: set-uid ignored;
+    - M26: an unknown user counted as no process;
+    - M27: `with-slot.sh` without its PATH line.
+  - **M20 now survives, as an equivalent mutant.** With the PATH line in `with-slot.sh`, a bare `ps` resolves to
+    `/bin/ps`. The absolute paths are defence in depth, and M27 pins the line itself.

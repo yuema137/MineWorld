@@ -499,11 +499,66 @@ class PlantedPath(Sandbox):
 
     def test_every_kit_script_sets_the_system_path_first(self) -> None:
         line = "PATH=/usr/bin:/bin:/usr/sbin:/sbin"
-        for name in ("lib.sh", "event-gate", "job-started", "job-completed", "slot-holder", "preflight", "start-runner"):
+        for name in ("lib.sh", "event-gate", "job-started", "job-completed", "slot-holder", "preflight", "start-runner",
+                     "with-slot.sh"):
             code = [s for s in (KIT / name).read_text(encoding="utf-8").splitlines() if s.strip() and not s.startswith("#")]
-            first = code[1] if name == "preflight" else code[0]  # preflight first keeps the jobs' PATH for its inventory
+            # preflight first keeps the jobs' PATH for its inventory, with-slot.sh its caller's for the command
+            first = code[1] if name in ("preflight", "with-slot.sh") else code[0]
             self.assertEqual(first, line, name)
             self.assertNotIn("dirname", "\n".join(code), name)
+
+
+class Handover(Sandbox):
+    """C1 of the #806 review: install hands a mwci-built directory to root only when no mwci process lives and the
+    daemon is gone, and refuses when anything under it is not root's alone afterwards. install-lib.sh's functions,
+    run as this user: the sandbox user is the live process, `nobody` the user with none. pkill is a recorder here
+    and never kills."""
+
+    def handover(self, call: str, **extra: str) -> subprocess.CompletedProcess[str]:
+        launchctl = self.root / "launchctl"
+        launchctl.write_text('#!/bin/sh\n[ "$1" = print ] && exit "${FAKE_LOADED:-1}"\nexit 0\n', encoding="utf-8")
+        pkill = self.root / "pkill"
+        pkill.write_text(f'#!/bin/sh\necho "$@" >> {self.root}/pkills\n', encoding="utf-8")
+        for tool in (launchctl, pkill):
+            tool.chmod(0o755)
+        env = dict(self.env, QUIESCE_LAUNCHCTL=str(launchctl), QUIESCE_PKILL=str(pkill), QUIESCE_SLEEP="0",
+                   QUIESCE_TRIES="5", **extra)
+        script = 'die() { echo "install: refused: $*" >&2; exit 1; }; . "$0"; ' + call + '; echo handed-over'
+        return run(["/bin/sh", "-c", script, str(KIT / "install-lib.sh")], env)
+
+    def test_a_live_process_refuses_after_term_then_kill(self) -> None:
+        result = self.handover(f"quiesce {ME} com.mineworld.test /nonexistent.plist")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn(f"processes of {ME} survive TERM and KILL", result.stderr)
+        self.assertNotIn("handed-over", result.stdout)
+        sent = (self.root / "pkills").read_text().split("\n")
+        self.assertEqual([s.split()[0] for s in sent if s], ["-TERM"] * 3 + ["-KILL"] * 2)
+
+    def test_no_process_and_no_daemon_hands_over(self) -> None:
+        result = self.handover("quiesce nobody com.mineworld.test /nonexistent.plist")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("handed-over", result.stdout)
+
+    def test_a_loaded_daemon_or_an_unknown_user_refuses(self) -> None:
+        loaded = self.handover("quiesce nobody com.mineworld.test /nonexistent.plist", FAKE_LOADED="0")
+        self.assertEqual(loaded.returncode, 1)
+        self.assertIn("still loaded after bootout", loaded.stderr)
+        unknown = self.handover("quiesce mwci-no-such-user com.mineworld.test /nonexistent.plist")
+        self.assertEqual(unknown.returncode, 1)
+        self.assertIn("cannot tell whether", unknown.stderr)
+
+    def test_anything_not_roots_alone_refuses(self) -> None:
+        tree = self.root / "tree"
+        (tree / "_work").mkdir(parents=True)
+        (tree / "bin").write_text("x", encoding="utf-8")
+        self.assertEqual(self.handover(f"owned_by_only {ME} {tree}").returncode, 0)
+        refused = self.handover(f"owned_by_only root {tree}")
+        self.assertEqual(refused.returncode, 1)
+        self.assertIn("not root's alone", refused.stderr)
+        (tree / "_work" / "setuid").write_text("x", encoding="utf-8")
+        (tree / "_work" / "setuid").chmod(0o4755)
+        self.assertEqual(self.handover(f"owned_by_only {ME} {tree}").returncode, 1, "a set-uid file passed")
+        self.assertEqual(self.handover(f"owned_by_only {ME} {tree} {tree}/_work").returncode, 0, "the allowed leaf")
 
 
 class Preflight(Sandbox):
