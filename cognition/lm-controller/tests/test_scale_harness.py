@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 from binary import REPOSITORY
-from scale_checks import check
+from scale_checks import RSS_PEAKS, check, rss_bound
 from scale_harness import ScaleRun, ScaleSpec, run_scale, tiled_world
 
 TESTS = Path(__file__).resolve().parent
@@ -138,6 +138,21 @@ def test_each_check_fires_on_its_planted_violation(smoke: ScaleRun) -> None:
     assert any(m.startswith("S-8") and "L2 empty" in m for m in messages)
     assert any(m.startswith("S-8") and "most-met" in m for m in messages)
     assert any(m.startswith("S-9") for m in messages)
+
+
+def test_s4_bounds_are_the_measured_peaks_times_one_and_a_quarter() -> None:
+    # AS28-17 as amended (operator 2026-12-09, #739): per OS, the largest measured peak x 1.25, rounded up to a MiB.
+    # Pinned: a new measured peak changes these numbers here, deliberately, with its run cited in RSS_PEAKS.
+    assert {platform: rss_bound(platform) for platform in RSS_PEAKS} == {
+        "linux": 287 * 1_048_576,  # 240 586 752 x 1.25 = 300 733 440
+        "darwin": 322 * 1_048_576,  # 269 287 424 x 1.25 = 336 609 280
+        "win32": 240 * 1_048_576,  # 200 835 072 x 1.25 = 251 043 840
+    }
+    for platform, (peak, run) in RSS_PEAKS.items():
+        assert peak * 5 // 4 <= rss_bound(platform) < peak * 5 // 4 + 1_048_576, platform
+        assert run.startswith("nightly "), run
+    with pytest.raises(KeyError):
+        rss_bound("an-unmeasured-platform")
 
 
 def test_the_harness_writes_no_perceived_fact_and_imports_no_model() -> None:
