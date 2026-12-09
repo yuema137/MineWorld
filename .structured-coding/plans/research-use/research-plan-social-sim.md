@@ -538,7 +538,9 @@ Axelrod's iterated prisoner's dilemma (row 4, as a 2-person special case).
 - 30 days.
 
 **Manipulated.**
-- Production (3 levels).
+- Production (3 levels), through `employment`'s **`produce_permille`** (G-20 A2, operator ruling Q-G20-1b, 2026-12-09:
+  "under T5, not T6"; [`pr-g20-a2-produce-permille.md`](pr-g20-a2-produce-permille.md)). It can also be changed mid-run
+  under a Provision (`while:`), scheduled by G-20 B, so a supply shock can hit a running market.
 - Wage dispersion (equal vs unequal).
 - Shop pricing rule: `fixed` vs `scarcity` (existing pricing modes).
 

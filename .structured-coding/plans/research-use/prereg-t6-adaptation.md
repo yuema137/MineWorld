@@ -157,26 +157,6 @@ runs on this world, seeds 1–30 per arm, which are T6's scripted baselines. Evi
 - Needs-driven adaptation (going where food is). `motivated` does this through its needs scoring, outside this
   test.
 
-## 10. If G-20 lands: the perturbation arm becomes primary (coordinator, 2026-12-09)
-
-- G-20 is drafted as `design-g20-mid-run-interventions.md` (DRAFT; it needs the operator's freeze before anyone
-  implements it). Its Phase A lets `conversation` (a place-scoped `talk_enabled`) and `employment` (a
-  `produce_permille`) answer Provisions, enacted mid-run by GOV-a's ballot.
-- **If Phase A merges before T6's confirmatory runs,** T6 adds a **perturbation arm as the primary causal test**,
-  and the observational H6.2 above becomes **secondary**:
-  - Arms: **A1, the café talk ban, on at day 7 / off, is the primary perturbation**, paired by seed, run for luna,
-    `rule` and `motivated`. A2 (halved production) is secondary here, or moves to T5 (red-team G20-4).
-  - The treatment is **an announced mid-run rule** (red-team G20-3): the ballot and its result appear in every
-    prompt, so people may react to the announcement before any refusal. An **anticipation measure** is reported
-    separately: café waking-time share between enactment and the first refused `talk` in the café.
-  - Outcome: the change in café waking-time share, days 8–14 minus days 1–7, and the pair-Jaccard of whom people
-    meet.
-  - **Primary contrast:** d_s = (luna on − luna off) − (the stronger scripted on − off), paired by seed. Same tests,
-    same 7-per-arm ceiling.
-  - The amended pre-registration (arms, Δ, feasibility) is red-teamed and frozen **before** that block runs.
-- If Phase A has not merged, T6 runs as registered above (observational), and the verdict states that no exogenous
-  perturbation was possible.
-
 ## 9. Cost and stop rules
 
 - About US$1.97 per 14-day, 12-seat session (plan §7 basis).
@@ -184,3 +164,28 @@ runs on this world, seeds 1–30 per arm, which are T6's scripted baselines. Evi
 - Plan total at n = 7 in every theme: US$69.5, under the US$95.0 hard stop (Q-RP-9).
 - If L-nomem is invalid, T6 costs US$17.7 at n = 7.
 - **Stop:** n > 7, or a cost above the estimate, returns to the operator.
+
+## 10. If G-20 lands: the scheduled perturbation becomes primary (G-20 frozen, operator 2026-12-09)
+
+- G-20 is **DESIGN FROZEN** (`design-g20-mid-run-interventions.md`; operator rulings Q-G20-1 = (a), Q-G20-1b,
+  Q-G20-2, Q-G20-3/4). It is implemented by the GOV-a lane in three PRs:
+  - [`pr-g20-a1-region-while.md`](pr-g20-a1-region-while.md): `while:` on region rules, and `conversation`'s opt-in;
+  - [`pr-g20-b-scheduled-provisions.md`](pr-g20-b-scheduled-provisions.md): scheduled, ballot-free enact and repeal;
+  - [`pr-g20-a2-produce-permille.md`](pr-g20-a2-produce-permille.md): production scaling, **under T5, not T6**.
+- **Once A1 and B have merged, and before T6's confirmatory runs,** T6 adds a **perturbation arm as the primary
+  causal test**, and the observational H6.2 above becomes **secondary**:
+  - **Treatment:** the café talk ban `cafe-quiet` (a region rule under `while:`), **scheduled** by `scheduled:` at
+    day 7, 07:00, on or off, paired by seed. There is no ballot and no voter scaffolding. It runs for luna, `rule`
+    and `motivated`. There is no production arm in T6 (ruling Q-G20-1b).
+  - The treatment is **an announced mid-run rule**: the provisions line, the refusals and the offers say it. The
+    **anticipation measure** is reported separately: café waking-time share between enactment and the first refused
+    `talk` in the café.
+  - **Outcome:** the change in café waking-time share, days 8–14 minus days 1–7, and the pair-Jaccard of whom
+    people meet.
+  - **Primary contrast:** d_s = (luna on − luna off) − (the stronger scripted on − off), paired by seed. Same tests,
+    same 7-per-arm ceiling.
+  - The amended pre-registration (arms, Δ anchored in a scripted on/off run, feasibility) is red-teamed and frozen
+    **before** that block runs.
+- If A1 and B have not merged by then, T6 runs as registered above (observational). Its verdict states that no
+  exogenous perturbation was possible.
+

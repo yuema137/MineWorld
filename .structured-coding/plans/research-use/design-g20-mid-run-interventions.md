@@ -1,7 +1,12 @@
 # Design — G-20: mid-run interventions through Provisions answered by more packs
 
-**Status.** `DRAFT` design, for the operator's freeze. **It authorizes no code.** Nobody implements it before a
-`DESIGN FROZEN` header is set by the operator.
+**Status.** `DESIGN FROZEN (operator, 2026-12-09)`. The operator answered Q-G20-1 … Q-G20-4 one at a time (§7), relayed by
+the primary coordinator. Scope, invariants and acceptance are frozen. Implementation is split into three PR designs,
+each implemented by the GOV-a lane (not by this lane):
+- [`pr-g20-a1-region-while.md`](pr-g20-a1-region-while.md): `while:` on region rule entries, and `conversation`'s opt-in;
+- [`pr-g20-a2-produce-permille.md`](pr-g20-a2-produce-permille.md): `employment`'s `produce_permille`, for T5;
+- [`pr-g20-b-scheduled-provisions.md`](pr-g20-b-scheduled-provisions.md): ballot-free scheduled enact and repeal in
+  `governance`, with an ARC and a schema bump.
 **Effort.** `research-use`. Gap G-20 was found while pre-registering T6 (`prereg-t6-adaptation.md` §2).
 **Base.** `origin/main @ 0d446145b`: GOV-a (#706, `pr-gov-a-provisions.md`, DESIGN FROZEN 2026-12-06, `ARC-380`) is
 merged.
@@ -113,7 +118,7 @@ channel-cut uses exactly that). GOV-a excluded `while:` on rules, consequences a
   between enactment and the first refused `talk` there. Phase B would remove the ballot but not the announcement,
   because a refusal or the offer still says it.
 
-### 3.2 Phase B (optional): a scheduled, ballot-free change in `governance`
+### 3.2 Phase B: a scheduled, ballot-free change in `governance` (in scope, ruling 2026-12-09)
 
 - **Additive key** in `configure/governance.yaml`:
 
@@ -129,7 +134,7 @@ channel-cut uses exactly that). GOV-a excluded `while:` on rules, consequences a
   - This is a change to a **public event schema of a frozen design** (GOV-a, `ARC-380`). It needs an amendment to
     `pr-gov-a-provisions.md`, an `ARC` record, and a schema version bump for `provision-enacted`.
   - Answering packs (`employment`, and `conversation` from A1) read only `provision`, so they are unaffected.
-- **Why optional.** Phase A already gives T6 a causal arm. Phase B only removes the three-voter scaffolding and the
+- **In scope (ruling Q-G20-3/4, 2026-12-09).** Phase B removes the three-voter scaffolding and the
   ballot line from prompts, which is a cleaner treatment.
 
 ### 3.3 What is not proposed
@@ -178,6 +183,17 @@ causal test** (red-team G20-4), and the observational measure becomes secondary 
 
 A2 (halved production) tests needs-driven relocation, which `motivated` already does by construction. It is a
 **secondary** arm in T6, or belongs to T5 (scarcity), where contention for food is the interaction.
+
+## 7a. Operator rulings (2026-12-09, relayed by the coordinator)
+
+| ID | Ruling | Consequence |
+| --- | --- | --- |
+| Q-G20-1 | **(a)**: amend GOV-a to allow `while:` on region rule entries | A1 is a GOV-a amendment (MODULE_SPEC §4.2, `pr-gov-a-provisions.md` §3.2, an ARC). Option (b) (`talk_enabled`) is not built |
+| Q-G20-1b | **Approve `produce_permille`, under T5, not T6** | A2 is its own PR. T5 lists it as its mechanism; T6 no longer has a production arm |
+| Q-G20-2 | **Copy the answering code into `conversation` now, extract it at the third user, never into the public SDK** | A1 copies `employment/src/provisions.rs`, including #774's genesis fix |
+| Q-G20-3 / Q-G20-4 | **"我们要做就做完善"** ("if we do it, we do it completely"): **do Phase B now** as well, not later | B is its own PR. With A1 and B, T6's perturbation is a scheduled, ballot-free change: the voter scaffolding goes. The announcement remains (refusals and offers say it), and the anticipation measure stays |
+
+The recommendations in §7 below are kept as the record of what the operator was asked.
 
 ## 7. Questions for the operator
 
