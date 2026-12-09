@@ -1,0 +1,2 @@
+label	scope	lines	norm_repeats	norm_share	exact_share	distinct_ratio	top_pair_share	longest_run	bound	degenerate
+x-t3-resp-on-s201	lm	2021	1594	0.789	0.784	0.204	0.481	483	0.10	yes

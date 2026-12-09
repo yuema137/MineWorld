@@ -618,8 +618,12 @@ Batch 1's findings are marked **[B1]**. The class terms are as in `experiments-1
 | G-17 | No controller responds to fines or deductions | T3 (H3.4 baseline) | mechanism | `cognition/rule-controller` (`commute`), `cognition/motivated` (lateness consideration). The baseline staying at 0 is acceptable, since it is the scripted null |
 | G-18 | Persons cannot enter or leave mid-run | none here (excluded) | kernel and contracts | `mineworld-kernel` and `mineworld-contracts`: A1-a retirement, `pr-a1a-retirement.md` (#687, CONVERGED r4, awaiting freeze). It changes `EventEnvelope`, `LifecycleState`, `RelationTypeDeclaration`, `SystemDeclaration`, `WorldView` and dispatch, so that a declared System retires a Person and each owner cleans its own state. Entry, and the population or family pack that uses it, are later A-1 PRs |
 | G-19 | Conversation has no end or duration | T2 (turn-taking) | mechanism | `conversation`, AD-a (#683) |
+| G-21 | **LM people answer each other without end** (exploratory round 1 F1, 2026-12-09): in one session 72 % of `spoke` lines repeated the speaker's previous line to the same listener, and two pairs made 83 % of talk. Cost about 7× the §7 estimate; talk-based measures dominated by the loops. Supersedes G-19's priority for every LM theme | T1–T3, T6 (all LM arms) | mechanism / defect | operator ruling 2026-12-09 "世界规则 + 控制器兜底": a realistic conversation norm in `systems/conversation` plus an LM-controller guard (an end-conversation act, no re-consult on phatic closings) in `cognition/lm-controller`; a design session is drafting it. **All LM sessions hold until it merges** |
+| G-22 | **`rule`'s reply template nests into itself and reads as non-human in mixed LM–`rule` worlds** (round 1 F3): "I remember you. You said "I remember you. You said "…"…"". It extends G-8 to the listeners of T2's seed-only-luna comparator and T3's mixed L-resp arm | T2, T3 | defect | `cognition/rule-controller` (`act.rs` `reply_to`); in the design session's brief |
+| G-23 | **LM completions padded to the length limit** (round 1 F4): 19 of 2 131 completions ended `finish: length`, with whitespace after a complete answer. Parsing succeeded; output was 21 % of spend. When fixed, the cost re-estimate checks that no estimate still assumes padded output lengths | all LM themes | defect | `cognition/lm-controller` (backend request / output bound); in the design session's brief |
 
 **Prerequisites for the targets:**
+- **Every LM theme** additionally needs G-21 merged. Then one short cost re-estimate session revises §7 and each pre-registration's cost; those go to the coordinator before any confirmatory run.
 - **T1 to level 4** needs G-1, G-3, G-4, G-7, **G-13 resolved** (§2.1 item 6) and G-14 confirmed.
 - **T2 to level 4** needs G-1 and **G-13 resolved**.
 - **T3 to level 4** needs G-1 and a jobs-world copy. G-13 does not gate T3: a vote is not a partner choice. The pilots still report list-position effects on who the advocate talks to.
@@ -776,6 +780,7 @@ up").
 - **Order.** Exploration starts when #768 merges. T2 explores on its notices-seeded design (prereg-t2 §2), once
   its prerequisite `announcer` controller (prereg-t2 §2.1; design with the MA-3b lane, frozen with Q-T2-1) has
   merged; until then T2 waits, exploration included. T1, T3 and T6 do not wait for T2.
+- **Status (2026-12-09).** Round 1 ran one session and stopped on G-21 (LM talk loops; `evidence/experiments-2/explore-round1.md`). Exploration resumes only after G-21 merges, starting with one short cost re-estimate session, metered against the US$100 cap and gated like any other LM run (spend.py stop, ledger line); the revised costs go to the coordinator before any confirmatory run.
 
 **Why T2 first among the LM themes:**
 - It is the cheapest per session.

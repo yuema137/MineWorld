@@ -83,6 +83,51 @@ lines is checked before the pilots:
   - Talk volume.
   - Whom people meet in days 8–14 against days 1–7 (pair Jaccard).
 
+### Loop share: a degeneracy check on every LM session (r2, after red-team review 2026-12-09)
+
+Added after exploratory round 1 (`evidence/experiments-2/explore-round1.md`, F1). In the one session run, LM people
+answered each other every stride, and the LM speakers' normalised loop share was 0.789. **All LM sessions are on
+hold** until the conversation norm and the LM-controller guard merge (operator ruling 2026-12-09: "世界规则 +
+控制器兜底", world rules plus a controller safeguard). Red-team review: `_reviews/prereg-loopshare-20261209.md`
+(F1–F4, applied here).
+
+- **Measure.** `scripts/loop_share.py`, run on facts extracted with utterance text. Every session of this study is
+  extracted with `--keep-text`.
+  - **Normal form:** NFC, casefold, whitespace collapsed, punctuation removed, digits mapped to `#`.
+  - **Repeat:** a line whose normal form equals any of the speaker's **last 3** lines to the same listener. So
+    alternation (A, B, A, B) and near-duplicates count. A line with no listener is keyed to "-".
+  - **Reported per session:**
+    - `norm_share`, **the gate**: repeats in normal form over lines in scope;
+    - `exact_share`, the same on raw text;
+    - `distinct_ratio`, distinct normal forms over lines, a model-free signal;
+    - `top_pair_share`;
+    - `longest_run`: consecutive repeats on one (speaker, listener) key; a non-repeat ends the run.
+- **Scope (F2).** The gate counts **only LM speakers' lines** (`--lm-speakers` = the session's LM seats' Person
+  ids). In mixed worlds the scripted speakers' lines are excluded. `rule`'s replies are templated (plan G-22), so
+  scripted loop share is high by design. It is reported as a **reference** row and **never gates**.
+- **Bound (F3).** **B = 0.10, fixed now**, before any further session. The cost re-estimate session after the fix
+  is a pilot outside the confirmatory data. Through a recorded amendment it may **tighten** B, never loosen it.
+- **Degenerate session.** An LM-scoped session with `norm_share` > B. It is kept in the evidence and excluded from
+  the primary test, with the count stated.
+- **Guards on exclusion (F4).** Degeneracy can depend on the arm, so exclusion selects on a post-treatment
+  variable. Therefore:
+  - **Counts by arm** are reported for every contrast.
+  - **If two arms of one contrast differ by 2 or more** degenerate sessions, the theme stops and goes back to the
+    coordinator.
+  - **Pairing.** A degenerate seed is removed from both arms of its paired contrast.
+  - **Replacement seeds, pre-listed now, used in this order:** 61, 62, 63, 64, 65. A replacement seed runs in
+    every arm of the contrast, including its free scripted baselines.
+  - **Floor.** The sign-flip floor (n ≥ 5; n ≥ 6 where Holm applies) is checked after removal and replacement. If
+    replacements run out below the floor, the theme stops.
+  - **Sensitivity.** Every primary test is also reported on **all seeds**, degenerate ones included, beside the
+    gated result. A verdict that holds only in one of the two is reported as such.
+- **Mechanical order (F4).** Exclusions are fixed before any outcome is computed:
+  - `loop_share.py --out` writes the session's degeneracy file;
+  - the file is committed and its SHA-256 recorded in this document's evidence;
+  - every LM outcome script starts with `gate.require(file, sha256)` (`scripts/gate.py`). That call refuses to run
+    if the file is missing or its hash differs, and returns the degenerate labels to exclude.
+  - The scripted arms' existing analyses are not gated (F2).
+
 ## 6. Hypotheses
 
 Tests follow plan §2.1.
