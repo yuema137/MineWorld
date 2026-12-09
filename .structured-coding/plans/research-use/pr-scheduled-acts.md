@@ -1,6 +1,9 @@
 # PR SA: scheduled acts in decision lists
 
-**Lifecycle:** DRAFT r3 (red team 799 R1, R2, N1, N2, N3 addressed; design only; nothing is built until the operator freezes it). Requested by the coordinator on
+**Lifecycle:** `DESIGN FROZEN 2026-12-09` (operator: "定稿，开始实现", "finalised, start implementing"; every question of
+§6 answered as recommended, and Q-T2-1(b) as in §7). Revision r3 (red team 799 R1, R2, N1, N2, N3 addressed; r3 passed).
+Scope, invariants and acceptance are frozen; the execution contract (§8), progress, evidence and bounded discoveries
+stay writable. Implementation starts in a fresh session. Requested by the coordinator on
 2026-12-09 for T2 (#766: news seeded through the in-world notices inbox). Scope changed the same day after the red
 team's #798 review: build one shared capability, not a one-off `announcer` model.
 **Base:** `origin/main` at the docs PR's base. Worktree `/Users/yuema137/mineworld-worktrees/plan-announcer`.
@@ -283,14 +286,29 @@ that text since `P`.
 - the band running on strides (the vectors fail);
 - the LM band skipping the board check (the lockstep test posts twice after a resume).
 
-## 6. Open questions for the operator
+## 6. Questions, ruled by the operator on 2026-12-09
 
-| Id | Question | Recommendation |
-| --- | --- | --- |
-| Q-SA-1 | `day` as the absolute world day (`world_at // 86 400`), or as days since the world's genesis? | **Absolute**, as world-day budgets and memory use it. `mineworld decisions` prints each act's day and time for checking. |
-| Q-SA-2 | Include say-a-line (`talk` with written words)? | **No, not in this PR.** Notices and messages carry information realistically; a written spoken line is the weakest realism case. Add later as one adapter if a study needs it. |
-| Q-SA-3 | A refused act retried within its window, or final at the first refusal? | **Final**, as `price-reporter` does, if the notices pack's disclosure lets the band see its own refusal. Otherwise bounded retries, reported once. |
-| Q-SA-4 | Option (A) layer, or (B) own pack? | **(A)**: it serves LM seats, and adds no model-to-model coupling. |
+All four were answered as recommended. The ruling column is the binding answer.
+
+| Id | Question | Recommendation | Ruling |
+| --- | --- | --- | --- |
+| Q-SA-1 | `day` as the absolute world day (`world_at // 86 400`), or as days since the world's genesis? | **Absolute**, as world-day budgets and memory use it. `mineworld decisions` prints each act's day and time for checking. | Absolute world day. |
+| Q-SA-2 | Include say-a-line (`talk` with written words)? | **No, not in this PR.** Notices and messages carry information realistically; a written spoken line is the weakest realism case. Add later as one adapter if a study needs it. | No say-a-line in this PR. |
+| Q-SA-3 | A refused act retried within its window, or final at the first refusal? | **Final**, as `price-reporter` does, if the notices pack's disclosure lets the band see its own refusal. Otherwise bounded retries, reported once. | A refused act is final, and reported (realised as D-SA-1 below). |
+| Q-SA-4 | Option (A) layer, or (B) own pack? | **(A)**: it serves LM seats, and adds no model-to-model coupling. | Option (A), a controller layer. |
+
+**D-SA-1 · how Q-SA-3 ("a refused act is final") is realised.** The band itself sees no refusal: observations do not
+disclose the journal, and the band is a pure function. So the host supplies the band with the seat's **acts already
+submitted**, derived from durable records, and the band never submits such an act again; its outcome is the world's:
+- `run` and the server's in-server controller: from the journal, the seat's dispatched `publish-notice` requests
+  whose topic and text match an act and whose instant lies in its window (rebuilt on resume, so a resumed run equals
+  an uninterrupted one);
+- the LM seat: from its own `scheduled` decision-log records (rebuilt when its store opens, as `SaidFrom` is).
+A refused act is therefore final: not retried within its window, and listed as `refused <code>` by the schedule
+report. The board check stays, as the second guard and as the only one an observation alone can give.
+
+**Q-T2-1(b) ruling (operator, 2026-12-09):** `relay_permille` in `rule`, default 0, as in §7; a study fixes it in its
+pre-registration and never tunes it. It is a separate PR from this one.
 
 ## 7. Option note for Q-T2-1(b): residents relay what they read
 
@@ -316,3 +334,46 @@ with no model.
   reference. No system, kernel or contract change. About one PR.
 - **Interaction with scheduled acts:** independent. Scheduled acts put the news into the world; relaying spreads it
   among rule residents. An LM resident relays, or not, by its own choice from what its prompt shows.
+
+## 8. Execution contract (filled at freeze, 2026-12-09)
+
+```text
+PR:                SA "scheduled acts in decision lists"; one implementation PR, fresh session, own worktree under
+                   /Users/yuema137/mineworld-worktrees/; branch research-use/pr-sa-scheduled-acts from origin/main
+PRIMARY DESIGN:    this document (§§4, 5, 6 rulings, D-SA-1); ledger appended as §9
+SCOPE:             cognition/scheduled (new crate: act catalog entry, publish-notice adapter, Scheduled band);
+                   cognition/decision (generic `scheduled` section, act catalog, resolved schedule, decisions --json
+                   format bump); cognition/installed (one act line); tools/cli (hosts wrap a seat's model; run's
+                   --pace check; acts-already-submitted from the journal; `decisions --schedule-report SAVE`);
+                   server's in-server controller wrapping only if it already drives SeatModel (no protocol change);
+                   cognition/lm-controller (reader of the new format, the band in hosted and lockstep seats,
+                   pending with the N3 clearing rule, `scheduled` log records); docs (MODULE_SPEC §4.1, references
+                   regenerated, a T2 example). send-message waits for #798; say-a-line is out (Q-SA-2)
+NOT TOUCHED:       kernel, contracts, System Packs (notices is read through its published types only), the WebSocket
+                   protocol, clients
+COMMITS:           C1 schema, catalog, adapter; C2 band, host wrapping, --pace check, acts-already-submitted;
+                   C3 schedule report; C4 LM seat (hosted pending + N3, lockstep); C5 docs. Each with implementation,
+                   deterministic validation and LLM logic review tracked separately, with evidence, in §9
+CHECKS (local,     cargo fmt; cargo clippy -D warnings on the touched crates; cargo test -p mineworld-scheduled,
+through slots):    -p mineworld-decision, -p mineworld-installed-models; the new tools/cli tests (scheduled run,
+                   kill-and-resume, asleep window, unknown topic, schedule report) and decision_models (template),
+                   run, decisions, reference; ruff, ruff format --check, strict pyright on touched Python; the whole
+                   cognition/lm-controller test directory with a built binary; the shared vectors in both languages
+MUTANTS (each      board check dropped; window reduced to the first consult; W < valid_for refusal dropped; "done"
+alone, must fail): without issued_at >= P; per-topic overlap refusal reduced to same text; acts-already-submitted
+                   ignored (a refused act retried; a resumed run posts twice); Python pending dropped or stale
+                   observations used; N3 clearing never happens (the unanswered vector stays pending forever) or
+                   happens on an observation from before the timeout; band run on strides; LM band without the
+                   board check (lockstep resume posts twice)
+CI:                relevant only: `fast` plus the impact-selected suites (scripts/ci_impact.py); no milestone label;
+                   the PR touches tools/cli and cognition, so the CLI's and the lm-controller area's suites run;
+                   the full matrix only if the change reaches CI itself
+SPENDING:          $0; no live model; no paid API
+PUBLICATION:       push the feature branch, open the PR ready for review; never force-push or push main; merge is the
+                   coordinator's after review (squash)
+STOP CONDITIONS:   a change to a frozen invariant, a public contract beyond the `scheduled` section and the
+                   decisions --json format, an ownership boundary, the kernel, the protocol or a System Pack; a test
+                   that passes only by widening a bound; any paid model call
+DONE:              C1..C5 implemented, validated and reviewed with evidence; every test of §5 and every mutant above
+                   shown; the PR open with CI on its exact head tracked
+```
