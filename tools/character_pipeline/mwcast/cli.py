@@ -184,6 +184,13 @@ def build_parser() -> argparse.ArgumentParser:
             subparser.add_argument("--out", type=Path, required=True)
             subparser.add_argument("--only", nargs="*", default=None, metavar="ID")
             subparser.add_argument("--batch", type=int, default=2, help="bodies per probe run (dump disk)")
+            subparser.add_argument(
+                "--from-tables",
+                type=Path,
+                default=None,
+                metavar="DIR",
+                help="go on from these tables as round 1 (a finished bake's) instead of baking it again",
+            )
             subparser.add_argument("--write", action="store_true", help="copy the tables into the 3D client")
             subparser.add_argument("--keep-dumps", action="store_true")
             subparser.add_argument(
@@ -601,6 +608,7 @@ def _arm_bake(args: argparse.Namespace) -> int:
             plant_deg=float(args.plant_arm_adduct),
             write=bool(args.write),
             keep_dumps=bool(args.keep_dumps),
+            from_tables=args.from_tables,
         )
     except (
         arm_tables.ArmTableError,

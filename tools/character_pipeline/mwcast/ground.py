@@ -244,13 +244,16 @@ def run(
     arm_clearance: str = "on",
     stand_full: bool = False,
     judge: bool = True,
+    tables: Path | None = None,
 ) -> dict[str, object]:
     """Run the probe and judge every body from its dump. Each dump is deleted once read, unless kept.
 
     `arm_clearance` "on" draws each body with its baked arm table (the pose the gate judges); "off" draws the
-    asset alone (the asset-only reading, and the arm bake's input). `stand_full` dumps every Stand frame with
-    every vertex
-    (the arm bake's input). With `judge` False the dumps are kept unjudged for the caller (the bake)."""
+    asset alone (the asset-only reading, and the arm bake's first input). `stand_full` dumps every Stand frame
+    with every vertex (the arm bake's input). With `judge` False the dumps are kept unjudged for the caller
+    (the bake). `tables`, when given, replaces the client's arm tables in the scratch project (the bake's
+    later
+    rounds, drawn with the previous round's tables)."""
     if arm_clearance not in ("on", "off"):
         raise GroundError(f"--arm-clearance is on or off, not {arm_clearance!r}")
     plants = plants or Plants()
@@ -258,6 +261,12 @@ def run(
     godot = pose_sheet.find_godot(environ)
     project = out / ".project"
     stage(repo_root, project, chosen)
+    if tables is not None:
+        # the arm bake's later rounds draw each body with the previous round's tables, not the committed ones
+        target = project / "assets/characters/arm_clearance"
+        target.mkdir(parents=True, exist_ok=True)
+        for table in sorted(tables.glob("*.json")):
+            shutil.copy2(table, target / table.name)
     out.mkdir(parents=True, exist_ok=True)
     dumps = out / "dumps"
     if dumps.exists():

@@ -24,6 +24,11 @@ from mwcast import arm_bake, ground
 from mwcast.tolerances import Tolerances
 
 FORMAT = 1
+# Rounds of the bake on the drawn pose (§9a.2, PR S26-ac C2 finding): the first round models the arm chain's
+# turn alone, but the client's skinning also carries the body's own vertices that are partly weighted to the
+# arm (the flank, a fused hand-to-thigh skin), so each later round solves the remaining clearance on the pose
+# drawn with the previous round's table, until a round adds nothing.
+ROUNDS = 3
 ABOUT = (
     "Derived data, never edited by hand: per Stand clip frame, each arm's shoulder abduction (degrees) "
     "and outward wrist offset (metres) that clear the body core by the contact tolerance (PR S26-ac "
@@ -62,6 +67,65 @@ def table(
         ),
         **baked,
     }
+
+
+def _bake_round(
+    repo_root: Path,
+    run_dir: Path,
+    group: Sequence[ground.Body],
+    report: Mapping[str, object],
+    tol: Tolerances,
+    plant_deg: float,
+    keep_dumps: bool,
+) -> dict[str, dict[str, object]]:
+    """One round: every body of the batch baked from its dump in parallel, one process each."""
+    rows = {str(r["id"]): r for r in cast(list[dict[str, object]], report["bodies"])}
+    jobs: list[tuple[ground.Body, dict[str, object], Path, list[str]]] = []
+    for body in group:
+        row = {**rows[body.id], "godot": report.get("godot", "")}
+        dump = run_dir / "dumps" / f"{body.id}.mwcf"
+        skip = [body.grip] if body.grip else []
+        print(f"arm-bake: {body.id}: baking {dump.name} (skipping {skip or 'no arm'})", flush=True)
+        jobs.append((body, row, dump, skip))
+    out: dict[str, dict[str, object]] = {}
+    with ProcessPoolExecutor(max_workers=max(1, len(jobs))) as pool:
+        futures = [
+            pool.submit(
+                _bake_one, body.id, str(dump), cast(Mapping[str, object], row["stand_clip"]), skip, tol
+            )
+            for body, row, dump, skip in jobs
+        ]
+        for (body, row, dump, _skip), future in zip(jobs, futures, strict=True):
+            out[body.id] = table(repo_root, body, row, future.result(), plant_deg)
+            if not keep_dumps:
+                dump.unlink(missing_ok=True)
+    if not keep_dumps:
+        shutil.rmtree(run_dir / ".project", ignore_errors=True)
+    return out
+
+
+def _adds(t: Mapping[str, object]) -> bool:
+    """Whether a round's table adds any correction (or reports an unreached frame)."""
+    arms = cast(Mapping[str, Mapping[str, list[float]]], t["arms"])
+    moved = any(v > 0.0 for rows in arms.values() for key in ("theta_deg", "shift_m") for v in rows[key])
+    return moved or bool(cast(list[str], t["unreached"]))
+
+
+def _combined(base: Mapping[str, object], added: Mapping[str, object]) -> dict[str, object]:
+    """A later round's table on top of the earlier one: the abduction about the same axis through the same
+    shoulder, and the lateral offset along the same axis, add frame by frame. The later round's unreached
+    frames
+    are the ones that remain."""
+    arms_a = cast(Mapping[str, Mapping[str, list[float]]], base["arms"])
+    arms_b = cast(Mapping[str, Mapping[str, list[float]]], added["arms"])
+    arms = {
+        side: {
+            key: [round(x + y, 4) for x, y in zip(arms_a[side][key], arms_b[side][key], strict=True)]
+            for key in ("theta_deg", "shift_m")
+        }
+        for side in arms_a
+    }
+    return {**added, "arms": arms}
 
 
 def _bake_one(
@@ -116,9 +180,11 @@ def run(
     plant_deg: float = 0.0,
     write: bool = False,
     keep_dumps: bool = False,
+    from_tables: Path | None = None,
 ) -> list[dict[str, object]]:
-    """Bake every chosen body, `batch` bodies per probe run (module docstring)."""
-
+    """Bake every chosen body, `batch` bodies per probe run, in rounds (module docstring): round 1 on the
+    asset as drawn, each later round on the pose drawn with the previous round's tables, until a round adds
+    nothing."""
     if write and plant_deg:
         raise ArmTableError(f"a planted bake (adduction {plant_deg} degrees) is never written to the client")
     tol = Tolerances.load(repo_root / ground.TOLERANCES)
@@ -127,43 +193,49 @@ def run(
     tables: list[dict[str, object]] = []
     for start in range(0, len(chosen), max(1, batch)):
         group = list(chosen[start : start + max(1, batch)])
-        run_dir = out / f"probe-{start // max(1, batch):02d}"
-        report = ground.run(
-            repo_root,
-            run_dir,
-            group,
-            environ,
-            plants=plants,
-            keep_dumps=True,
-            tolerances=tol,
-            arm_clearance="off",
-            stand_full=True,
-            judge=False,
-        )
-        rows = {str(r["id"]): r for r in cast(list[dict[str, object]], report["bodies"])}
-        # the batch's bodies are baked in parallel, one process each (the probe's dumps are independent)
-        jobs: list[tuple[ground.Body, dict[str, object], Path, list[str]]] = []
+        current: dict[str, dict[str, object]] = {}
+        first = 1
+        if from_tables is not None:
+            # resume: the given tables are round 1's (a finished bake's), and the rounds go on from them
+            current = {b.id: json.loads((from_tables / f"{b.id}.json").read_text()) for b in group}
+            seed = out / f"tables-{start // max(1, batch):02d}-r1"
+            seed.mkdir(parents=True, exist_ok=True)
+            for body_id, t in current.items():
+                (seed / f"{body_id}.json").write_text(json.dumps(t, indent=1) + "\n")
+            first = 2
+        for round_ in range(first, ROUNDS + 1):
+            run_dir = out / f"probe-{start // max(1, batch):02d}-r{round_}"
+            previous = out / f"tables-{start // max(1, batch):02d}-r{round_ - 1}"
+            report = ground.run(
+                repo_root,
+                run_dir,
+                group,
+                environ,
+                plants=plants,
+                keep_dumps=True,
+                tolerances=tol,
+                arm_clearance="off" if round_ == 1 else "on",
+                stand_full=True,
+                judge=False,
+                tables=None if round_ == 1 else previous,
+            )
+            added = _bake_round(repo_root, run_dir, group, report, tol, plant_deg, keep_dumps)
+            current = added if round_ == 1 else {b.id: _combined(current[b.id], added[b.id]) for b in group}
+            done = all(not _adds(added[b.id]) for b in group)
+            print(f"arm-bake: round {round_}: {'nothing added' if done else 'added corrections'}", flush=True)
+            if done:
+                break
+            here = out / f"tables-{start // max(1, batch):02d}-r{round_}"
+            here.mkdir(parents=True, exist_ok=True)
+            for body_id, t in current.items():
+                (here / f"{body_id}.json").write_text(json.dumps(t, indent=1) + "\n")
+        else:
+            for t in current.values():
+                cast(list[str], t["unreached"]).append(f"not settled after {ROUNDS} rounds")
         for body in group:
-            row = {**rows[body.id], "godot": report.get("godot", "")}
-            dump = run_dir / "dumps" / f"{body.id}.mwcf"
-            skip = [body.grip] if body.grip else []
-            print(f"arm-bake: {body.id}: baking {dump.name} (skipping {skip or 'no arm'})", flush=True)
-            jobs.append((body, row, dump, skip))
-        with ProcessPoolExecutor(max_workers=max(1, len(jobs))) as pool:
-            futures = [
-                pool.submit(
-                    _bake_one, body.id, str(dump), cast(Mapping[str, object], row["stand_clip"]), skip, tol
-                )
-                for body, row, dump, skip in jobs
-            ]
-            for (body, row, dump, _skip), future in zip(jobs, futures, strict=True):
-                t = table(repo_root, body, row, future.result(), plant_deg)
-                (out / "tables" / f"{body.id}.json").write_text(json.dumps(t, indent=1) + "\n")
-                tables.append(t)
-                if not keep_dumps:
-                    dump.unlink(missing_ok=True)
-        if not keep_dumps:
-            shutil.rmtree(run_dir / ".project", ignore_errors=True)
+            t = current[body.id]
+            (out / "tables" / f"{body.id}.json").write_text(json.dumps(t, indent=1) + "\n")
+            tables.append(t)
     if write:
         dest = repo_root / arm_bake.TABLES
         dest.mkdir(parents=True, exist_ok=True)
