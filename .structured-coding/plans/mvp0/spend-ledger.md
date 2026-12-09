@@ -56,6 +56,12 @@ US$0.0019 (7 756 input + 307 output tokens, measured), the A/B probes US$0.0068 
 (7 answered calls 12 830 input + 865 output, warm-up 591 + 25, measured from the cassettes; the one ledger call with
 no recorded usage bounded at 2 000 + 256: ≤ 15 421 input + 1 146 output tokens = US$0.0031 + US$0.0014). It is part of the US$100.00 total above, not in addition to it.
 
+Note (B2, red team 774-771 N6; no spend): the Milestone D recording re-recorded in `ee8fdf258` (scripted stub over
+loopback, $0) shows the 3D consult's world `at` 25289 → 25287 and changed `latency_ms` values. Both come from the
+recording run's wall-clock pacing (the real server runs on wall time, so each run's world instants and latencies
+differ by a few seconds or milliseconds), not from the new prompt sentence; the answers, quotes and recalls are the
+same.
+
 Cost of the #565 gate row, from the cassettes' recorded usage at the prices the trial recorded
 (`https://developers.openai.com/api/docs/pricing`, read 2026-11-29: US$0.20 per 1M input tokens, US$1.20 per 1M
 output tokens): 5 answered calls 8 403 input + 453 output tokens; warm-up 550 + 25; the preempted call's usage is

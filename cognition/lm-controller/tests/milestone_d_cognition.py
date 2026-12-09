@@ -28,7 +28,11 @@ from mineworld_cognition.memory.attribution import FactWords
 TALK_LINE = "I can talk to: "
 WHOLE_LINE_RULE = "If those words appear in more than one line, quote the whole line, its time and speaker included."
 """The prompt's rule for a quote whose words more than one line holds (`controller/prompt.py`); the scripted model
-follows it only when the request carries it."""
+follows it only when the request carries it.
+
+The sentence is duplicated here on purpose, not imported from the prompt: a rewording of the prompt then stops the
+scripted model from quoting whole lines, and the 100-day fallback bound (`test_milestone_d_fallback.py`) fails loudly
+instead of drifting silently (red team 774-771 N5). Change both together, deliberately."""
 MINE = re.compile(r"^(?:Day \d+ \d\d:\d\d: )?I said to ")
 """A line of my own words as the prompt shows it (`I said to Vera: «…»`): never citable (§11.17)."""
 REMEMBERED = re.compile(
