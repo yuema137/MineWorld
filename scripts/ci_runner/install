@@ -213,7 +213,9 @@ chmod 644 "$LIBEXEC/toolchain-channel" "$LIBEXEC/nextest-version"
 # --- 4. Toolchains, root-owned and read-only to mwci (§2). -----------------------------------------
 step "Toolchains in $TOOLCHAINS: Rust $channel (rustfmt, clippy), cargo-nextest $nextest, uv, Python 3.12"
 # No mwci process may run while the toolchain directory is mwci's: the daemon confirmed gone, every mwci
-# process ended (install-lib.sh quiesce, C1 of the #806 review).
+# process ended (install-lib.sh quiesce, C1 of the #806 review). Before that, mwci must have no crontab and no
+# LaunchAgent, which could start a process during the build (no_persistence).
+no_persistence "$CI_USER" "$CI_HOME"
 quiesce "$CI_USER" com.mineworld.ci-runner "$DAEMON"
 mkdir -p "$STAGE"
 chown root:wheel "$RUNNER_ROOT" "$STAGE"
@@ -250,8 +252,9 @@ fi
 as_ci env $build_env "$TOOLCHAINS/cargo/bin/rustup" toolchain install "$channel" --profile minimal -c rustfmt -c clippy
 as_ci env UV_PYTHON_INSTALL_DIR="$TOOLCHAINS/python" UV_PYTHON_BIN_DIR="$TOOLCHAINS/bin" \
   UV_CACHE_DIR="$TOOLCHAINS/uv-cache" "$uv_bin" python install 3.12
-# The hand-over (C1): no mwci process alive, then root's, then verified root's alone with no set-id bit.
-quiesce "$CI_USER" com.mineworld.ci-runner "$DAEMON"
+# The hand-over (C1): the build commands have exited, so any mwci process still alive is foreign; strict_handback
+# then discards the toolchains and dies. Then root's, and verified root's alone with no set-id bit.
+strict_handback "$CI_USER" com.mineworld.ci-runner "$DAEMON" "$TOOLCHAINS"
 rm -rf "$TOOLCHAINS/uv-cache"
 chown -R root:wheel "$TOOLCHAINS"
 chmod -R go-w,u-s,g-s "$TOOLCHAINS"
@@ -288,7 +291,10 @@ fi
 
 # --- 6. Register as mwci; then lock the directory down (§2, R3-2). ----------------------------------
 step "Register $RUNNER_NAME ($LABELS, --disableupdate) and lock the runner directory"
+registered_now=0
 if [ ! -f "$RUNNER_DIR/.runner" ]; then
+  registered_now=1
+  no_persistence "$CI_USER" "$CI_HOME"
   quiesce "$CI_USER" com.mineworld.ci-runner "$DAEMON"
   chown -R "$CI_USER:$CI_USER" "$RUNNER_DIR"
   token="$(as_op gh api -X POST "repos/$REPO/actions/runners/registration-token" --jq .token)"
@@ -299,7 +305,13 @@ if [ ! -f "$RUNNER_DIR/.runner" ]; then
 fi
 # The hand-over (C1): no mwci process alive, the directory root's, verified root's alone apart from the
 # two leaves mwci keeps, and only then does root write into it (a planted .path or .env symlink is removed).
-quiesce "$CI_USER" com.mineworld.ci-runner "$DAEMON"
+# After a registration the directory was mwci's, so a surviving mwci process discards it (the registration then
+# stays on GitHub: remove mw-mac-1 in the repository's settings, or run --remove, and install again).
+if [ "$registered_now" = 1 ]; then
+  strict_handback "$CI_USER" com.mineworld.ci-runner "$DAEMON" "$RUNNER_DIR"
+else
+  quiesce "$CI_USER" com.mineworld.ci-runner "$DAEMON"
+fi
 chown -R root:wheel "$RUNNER_DIR"
 chmod -R go-w,u-s,g-s "$RUNNER_DIR"
 chmod 755 "$RUNNER_DIR"

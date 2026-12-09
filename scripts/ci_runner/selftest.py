@@ -547,6 +547,42 @@ class Handover(Sandbox):
         self.assertEqual(unknown.returncode, 1)
         self.assertIn("cannot tell whether", unknown.stderr)
 
+    def test_a_crontab_or_launch_agent_of_mwci_refuses_the_first_hand_over(self) -> None:
+        crontab = self.root / "crontab"
+        crontab.write_text('#!/bin/sh\nprintf "%s" "$FAKE_CRON"\nexit "${FAKE_CRON_RC:-0}"\n', encoding="utf-8")
+        crontab.chmod(0o755)
+        call = f"no_persistence mwci {self.home}"
+        none = self.handover(call, QUIESCE_CRONTAB=str(crontab), FAKE_CRON="crontab: no crontab for mwci", FAKE_CRON_RC="1")
+        self.assertEqual(none.returncode, 0, none.stderr)
+        job = self.handover(call, QUIESCE_CRONTAB=str(crontab), FAKE_CRON="* * * * * /tmp/x")
+        self.assertEqual(job.returncode, 1)
+        self.assertIn("has a crontab", job.stderr)
+        unreadable = self.handover(call, QUIESCE_CRONTAB=str(crontab), FAKE_CRON="crontab: tmp: Permission denied", FAKE_CRON_RC="1")
+        self.assertEqual(unreadable.returncode, 1)
+        self.assertIn("cannot read mwci's crontab", unreadable.stderr)
+        (self.home / "Library" / "LaunchAgents").mkdir(parents=True)
+        (self.home / "Library" / "LaunchAgents" / "x.plist").touch()
+        agent = self.handover(call, QUIESCE_CRONTAB=str(crontab), FAKE_CRON="crontab: no crontab for mwci", FAKE_CRON_RC="1")
+        self.assertEqual(agent.returncode, 1)
+        self.assertIn("has LaunchAgents", agent.stderr)
+
+    def test_a_process_after_the_build_discards_the_directory(self) -> None:
+        built = self.root / "built"
+        (built / "bin").mkdir(parents=True)
+        (built / "bin" / "tool").write_text("x", encoding="utf-8")
+        foreign = self.handover(f"strict_handback {ME} com.mineworld.test /nonexistent.plist {built}")
+        self.assertEqual(foreign.returncode, 1)
+        self.assertIn("outlived the build", foreign.stderr)
+        self.assertFalse(built.exists(), "a directory a foreign process may have written was kept")
+        self.assertIn(f"-KILL -u {ME}", (self.root / "pkills").read_text())
+        built.mkdir()
+        quiet = self.handover(f"strict_handback nobody com.mineworld.test /nonexistent.plist {built}")
+        self.assertEqual(quiet.returncode, 0, quiet.stderr)
+        self.assertTrue(built.exists())
+        loaded = self.handover(f"strict_handback nobody com.mineworld.test /nonexistent.plist {built}", FAKE_LOADED="0")
+        self.assertEqual(loaded.returncode, 1)
+        self.assertFalse(built.exists())
+
     def test_anything_not_roots_alone_refuses(self) -> None:
         tree = self.root / "tree"
         (tree / "_work").mkdir(parents=True)

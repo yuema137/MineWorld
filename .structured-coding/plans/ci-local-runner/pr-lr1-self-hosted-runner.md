@@ -593,3 +593,31 @@ exists for `$RUNNER_DIR` during `config.sh`.
     - M27: `with-slot.sh` without its PATH line.
   - **M20 now survives, as an equivalent mutant.** With the PATH line in `with-slot.sh`, a bare `ps` resolves to
     `/bin/ps`. The absolute paths are defence in depth, and M27 pins the line itself.
+
+### 13.7 Last nit before the operator (C1 confirmed closed; commit 9)
+
+The coordinator's own mutant (removing event-gate's head-equals-repo check) was caught by 4 self-tests. The
+remaining nit: a `mwci` cron job or LaunchAgent could start a process while `mwci` owns the toolchain directory.
+The second `quiesce` would kill it and carry on, and its file would become root-owned.
+
+- **(a) `no_persistence <user> <home>`**, run as root before the first hand-over, and before the runner
+  directory's.
+  - It reads `crontab -l -u mwci`. Only the error "no crontab" counts as none; any other failure dies.
+  - It dies on a non-empty `~mwci/Library/LaunchAgents`.
+- **(b) `strict_handback <user> <label> <plist> <dir>`** replaces the second `quiesce`.
+  - It runs after the build commands have exited, so any process of `mwci` found then is foreign.
+  - On such a process, a loaded daemon, or an unanswerable `pgrep`, it kills the processes, removes the
+    `mwci`-built directory, and dies. The directory is never kept.
+  - It applies to the toolchains, and to the runner directory when `config.sh` ran in this install. In the second
+    case the registration stays on GitHub, and the message says to remove it or run `--remove`. A re-install
+    without a new registration never hands the runner directory to `mwci`, so the plain `quiesce` stays there.
+- **Tests.**
+  - `Handover` adds a crontab and LaunchAgent case: no crontab passes; a crontab line, an unreadable crontab and a
+    LaunchAgent are refused.
+  - It adds a strict-hand-back case: a live process, or a loaded daemon, refuses and removes the directory; with
+    neither, the directory is kept.
+- **Validation.**
+  - `selftest.py`: 32 tests **PASS**.
+  - Kit mutants: 24 of 25 caught. New and caught: M28 (`no_persistence` ignores the crontab), M29
+    (`strict_handback` keeps the directory) and M30 (`strict_handback` kills and carries on).
+  - M20 is equivalent, as recorded in §13.6.
