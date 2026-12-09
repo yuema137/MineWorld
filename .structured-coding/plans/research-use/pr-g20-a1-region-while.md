@@ -1,8 +1,16 @@
 # PR G20-A1 — `while:` on region rule entries, and `conversation` answers Provisions
 
-**Lifecycle.** `DRAFT PR design` under [`design-g20-mid-run-interventions.md`](design-g20-mid-run-interventions.md)
-(DESIGN FROZEN, operator 2026-12-09, Q-G20-1 = (a), Q-G20-2). It needs its own freeze before implementation
-(CLAUDE.md §3.1). **Implemented by the GOV-a lane.** It **starts after #774** (employment's genesis in-force fix for
+**Status.** `DESIGN FROZEN (operator, 2026-12-09)`, relayed by the coordinator after red-team PASS at `ab6191f28`.
+Decision: **Q-A1-1 accepted, (a)–(d)**:
+- (a) the conversation 4 → 5 save break;
+- (b) the two refusal fixtures (pre-n2-market-town, pre-fe-save), with a stop if either changes the system it names;
+- (c) the three `conversation v5` pins;
+- (d) `sealed-300s` re-recorded in the four baseline worlds, with a reason line.
+
+Scope, invariants and acceptance are frozen. Progress and evidence stay writable.
+
+**Lifecycle.** PR design (frozen; see Status) under [`design-g20-mid-run-interventions.md`](design-g20-mid-run-interventions.md)
+(DESIGN FROZEN, operator 2026-12-09, Q-G20-1 = (a), Q-G20-2). Its own freeze is the Status above. **Implemented by the GOV-a lane.** It **starts after #774** (employment's genesis in-force fix for
 #769), because the answering code is copied with that fix.
 **Base.** `origin/main @ 0d446145b`. The audit below is the GOV-a lane's code audit, relayed 2026-12-09.
 **Author.** Delegated Claude subagent, lane `exp-social-1`.
@@ -145,6 +153,8 @@ SD-IE-9 practice (GOV-a bumped employment 2 → 3 for the same change), **conver
   state no new fact, because the provisions Process is created only from `governance-configured`.
 
 ### 4.3 Q-A1-1 (to the operator via the coordinator)
+
+**Answered 2026-12-09: accepted, (a)–(d)** (operator, relayed by the coordinator).
 
 Accept all four effects of conversation 4 → 5:
 

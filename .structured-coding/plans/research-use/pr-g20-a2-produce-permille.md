@@ -1,8 +1,15 @@
 # PR G20-A2 — `employment`'s `produce_permille` (a mechanism for T5)
 
-**Lifecycle.** `DRAFT PR design` under [`design-g20-mid-run-interventions.md`](design-g20-mid-run-interventions.md)
-(DESIGN FROZEN, operator 2026-12-09, Q-G20-1b: approved, **under T5, not T6**). It needs its own freeze before
-implementation. **Implemented by the GOV-a lane.**
+**Status.** `DESIGN FROZEN (operator, 2026-12-09)`, relayed by the coordinator after red-team PASS at `ab6191f28`.
+Decision: approved:
+- the opt-in `omitted at default` SDK marker in `parameters!`;
+- no version bump (employment stays 3);
+- the recorded SD-IE-9 exception.
+
+Scope, invariants and acceptance are frozen. Progress and evidence stay writable.
+
+**Lifecycle.** PR design (frozen; see Status) under [`design-g20-mid-run-interventions.md`](design-g20-mid-run-interventions.md)
+(DESIGN FROZEN, operator 2026-12-09, Q-G20-1b: approved, **under T5, not T6**). Its own freeze is the Status above. **Implemented by the GOV-a lane.**
 **Base.** `origin/main @ 0d446145b`.
 **Author.** Delegated Claude subagent, lane `exp-social-1`.
 

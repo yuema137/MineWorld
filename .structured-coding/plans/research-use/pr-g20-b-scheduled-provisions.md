@@ -1,8 +1,12 @@
 # PR G20-B — scheduled, ballot-free enact and repeal of Provisions (`governance`)
 
-**Lifecycle.** `DRAFT PR design` under [`design-g20-mid-run-interventions.md`](design-g20-mid-run-interventions.md)
+**Status.** `DESIGN FROZEN (operator, 2026-12-09)`, relayed by the coordinator after red-team PASS at `ab6191f28`.
+Decision: **Q-B-1 accepted**, the governance 1 → 2 documented save break (§2.1). Scope, invariants and acceptance are
+frozen. Progress and evidence stay writable.
+
+**Lifecycle.** PR design (frozen; see Status) under [`design-g20-mid-run-interventions.md`](design-g20-mid-run-interventions.md)
 (DESIGN FROZEN, operator 2026-12-09, Q-G20-3/4: "我们要做就做完善" ("if we do it, we do it completely"), Phase B now).
-It needs its own freeze before implementation. **Implemented by the GOV-a lane.** It is an **amendment to frozen
+Its own freeze is the Status above. **Implemented by the GOV-a lane.** It is an **amendment to frozen
 GOV-a** (`pr-gov-a-provisions.md`, `ARC-380`), with an ARC and an event schema bump.
 **Base.** `origin/main @ 0d446145b`.
 **Author.** Delegated Claude subagent, lane `exp-social-1`.
@@ -134,6 +138,8 @@ From audit F-G20-1 (`pr-g20-a1-region-while.md` §4.1):
   amendment text, and the reference docs.
 
 ## 4a. Operator question (Q-B-1)
+
+**Answered 2026-12-09: accepted** (operator, relayed by the coordinator).
 
 Accept the documented save break of §2.1: every save of a world enabling `governance` written before this PR is
 refused by name. No shipped world and no baseline key is affected.
