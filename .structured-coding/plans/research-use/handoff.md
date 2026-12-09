@@ -24,5 +24,7 @@ section per active PR; a finished PR's section is replaced, not appended.
   once each: base and head release `ci_parity.py record` (four worlds) and the M12 counter-run. $0 spend.
 - **Stop conditions:** §17 (frozen content change; edit needed in another pack; a world without `home` moves;
   loosening an assertion; spend).
-- **Current checkpoint:** session start; design and red-team record read; worktree created.
-- **Exact next action:** a1, the pack.
+- **Current checkpoint:** a1 (08fb87337), a2 (9241f4b20) and a3 committed; base-build parity PASS and M12 caught
+  (evidence in the design §18 and `_evidence/home-a/`). No background job running.
+- **Exact next action:** push `mvp1/pr-home-a-pack`, open the PR, watch CI on the exact head, request the red
+  team; keep `target/` for the coordinator's planted mutant.

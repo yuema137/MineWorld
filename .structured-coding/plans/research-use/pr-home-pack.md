@@ -533,7 +533,7 @@ change.
      kept fails `validate` with `ContentNeedsASystem` naming `home`. With the sections also removed, it validates and
      runs one headless day (seed 7). This is a sanity check of the removal path only. It is **not** the byte-identity
      proof: a stripped copy run by the head binary compares the head with itself (red team B1).
-   - [ ] **Base-build parity (I-H5, AC-H6; red team B1)**, an evidence step, not a `cargo test`. Run through a
+   - [x] **Base-build parity (I-H5, AC-H6; red team B1)**, an evidence step, not a `cargo test`. Run through a
      heavy-job slot:
      1. Build `target/release/mineworld` at the PR head.
      2. Run `python3 scripts/ci_parity.py record --binary target/release/mineworld --out <head record>` over all four
@@ -542,7 +542,7 @@ change.
      4. A record of the base commit's release binary (same command, own worktree) must equal the head record:
         `ci_parity.py diff <base record> <head record>` reports no difference for any world.
      5. Record the commands, both commits, platform and wall time in §18.
-   - [ ] **M12 proof**: the same steps with the M12 mutant build (§15) must fail, naming the perturbed world and its
+   - [x] **M12 proof**: the same steps with the M12 mutant build (§15) must fail, naming the perturbed world and its
      first differing summary line.
 4. **Validation plan.**
    - `cargo test -p mineworld-cli --test home` through a slot.
@@ -559,7 +559,7 @@ change.
 7. **Commands and evidence.** As above. Local runs and CI runs are recorded separately.
 8. **Commit boundary.** Tests only.
 
-- [ ] Implementation · [ ] Validation · [ ] Review (that no test reads an expected value from `home`'s own API;
+- [x] Implementation · [x] Validation · [x] Review (that no test reads an expected value from `home`'s own API;
   that the fixture's `dev` really has no section)
 
 #### a3 — documentation and the decision record
@@ -576,8 +576,8 @@ change.
    - Regenerate `docs/reference/` with `mineworld reference --out docs/reference`, so `sections.md` and the schema
      gain `home`. The reference test enforces this.
 3. **Implementation plan.**
-   - [ ] The files above.
-   - [ ] `cargo test -p mineworld-cli --test reference` passes. This is the reference drift check.
+   - [x] The files above.
+   - [x] `cargo test -p mineworld-cli --test reference` passes. This is the reference drift check.
 4. **Validation.** The reference test, plus `doc-headings` and `decision-ids` in `fast`.
 5. **Acceptance.** The generated `sections.md` lists `home`, carried by `people/<key>.yaml`, read by `home`, with
    the field doc of §4.
@@ -585,7 +585,7 @@ change.
 7. **Evidence.** Recorded in §18.
 8. **Commit boundary.** Documentation only.
 
-- [ ] Implementation · [ ] Validation · [ ] Review (terminology against `CORE_CONCEPTS.md`; no requirement stated
+- [x] Implementation · [x] Validation · [x] Review (terminology against `CORE_CONCEPTS.md`; no requirement stated
   only in a README)
 
 ### HOME-b — the default worlds (branch `mvp1/pr-home-b-worlds`, after HOME-a merges)
@@ -1070,3 +1070,55 @@ MERGE AUTHORITY:
   dependency). The fixture's `dev` has no section: only alice, bob and carol are appended, and
   `housed_is_in_nobodys_export` asserts the three `housed` are about exactly alice, bob and carol. The bundled
   `worlds/social-cafe` carries no `home:` on this base, so the copy starts from no section at all.
+
+#### a2 — base-build parity and M12 (evidence; I-H5, AC-H6, red team B1)
+
+Recorded in the a3 commit, because the heavy job ran after the a2 test commit; the binary it measured is the a2
+head (a3 changes documentation only, and no binary embeds any of it).
+
+- **Commits.** Base: `e40c664a1` (origin/main, own worktree `impl-home-a-base`, detached). Head: `9241f4b20` (a2;
+  the a1 code with the a2 tests; the working tree held only uncommitted documentation, none compiled in).
+- **Commands** (each through `cast-slots/with-slot.sh`, once; Python 3.12, because the system `python3` 3.9 lacks
+  `tomllib` — the first base attempt stopped there, before recording anything, and was rerun with the binary already
+  built):
+  - `cargo build --release -p mineworld-cli --bin mineworld` in each worktree;
+  - `python3.12 scripts/ci_parity.py record --binary target/release/mineworld --out <record>` (default profile:
+    validate, 300 days in memory seed 7, 30 days with a save), all four bundled worlds;
+  - `python3.12 scripts/ci_parity.py diff <base record> <head record>`;
+  - each world's `summary-300` key compared with `scripts/baselines.txt` at the base.
+- **Platform and wall time.** Darwin arm64, rustc 1.97.1. Base: build 115 s, record 330 s. Head: build 123 s,
+  record 284 s. M12: build 59 s, record 421 s.
+- **Result: PASS.**
+  - `ci_parity.py diff base head`: "no world differs" (exit 0), over every key of all four worlds
+    (`summary-300`, `summary-30s`, and every stored table of the 30-day save).
+  - Head `summary-300` equals `baselines.txt` for every world: bodies-yard `336 5c478406…`, lakeside
+    `366 bdcdbb13…`, market-town `405 cf34cda3…`, social-cafe `363 379bb0fc…`.
+- **M12: caught.** Planted through `home`'s own registration only: `mineworld_home::HomeSystem` added to presence's
+  `ArrivalResolver` extension line in `systems/installed/src/lib.rs`, with a resolver that stops every arrival
+  within one place at its starting point. That catalog is registered by every host and consulted on every arrival
+  of every world with `presence` (all four), unconditionally; the resolver ignores whether the world enables `home`.
+  No other file or constant was touched. `ci_parity.py diff base m12` exits 1, naming **every** world, e.g.
+  "world bodies-yard differs … summary-300 first differs at line 1: old: 'day 1 revision - facts 4316'; new: 'day 1
+  revision - facts 5576'"; every world's `summary-300` differs from `baselines.txt` (bodies-yard `329 8095a9bd…`,
+  lakeside `362 3cdccfd8…`, market-town `396 30e77327…`, social-cafe `355 b451c9b3…`). The mutant was then
+  removed (both files byte-equal to the a2 commit) and the release binary rebuilt from the clean head.
+- **Evidence files** (durable, outside the repository): `/Users/yuema137/mineworld-worktrees/_evidence/home-a/`
+  `{base,head,m12}.record`, `diff-base-head.txt`, `diff-base-m12.txt`, the build and record logs, and the scripts
+  `base-record.sh`, `head-record.sh`.
+
+#### a3 — documentation and the decision record (evidence)
+
+- **Implementation.** `systems/home/README.md`; a `home/` row in `systems/README.md` (and its count, now fifteen);
+  `docs/MODULE_SPEC.md` §4.1: `home: { place: apartments }` in the person-file example and a `home` row in the
+  section table with the section's rules, refusals, fact, component and disclosure; `docs/decisions/ARC-388.md`
+  and its `INDEX.md` row; `docs/reference/` regenerated (`mineworld reference --out docs/reference`): `sections.md`
+  gains `home`, `README.md` lists it, and `schema/section-home.schema.json` is new.
+- **ARC id.** ARC-381 is reserved (A-1), ARC-384 … 386 are taken on open research branches and ARC-387 on the
+  local-runner CI branch (`git log --all -S`); ARC-388 was free on every branch at commit time.
+- **Validation (local).** `cargo test -p mineworld-cli --test reference`: 9 passed (the drift check). **PASS.**
+  `scripts/check_decision_ids.py`: "286 decision ids, all distinct; index current". `scripts/check_doc_headings.py`:
+  "274 numbered sections across 375 documents, none duplicated". **PASS.** The generated `sections.md` lists `home`,
+  written in `people/<key>.yaml`, read by the `home` system, with §4's field documentation.
+- **Review.** Terminology against `CORE_CONCEPTS.md`: Person, Place, Component, Relation, Organization, System Pack
+  used as defined; "memory home" kept distinct and always written in full (ARC-388). No requirement lives only in a
+  README: the rules are in `MODULE_SPEC.md` §4.1, ARC-388 and this design; the READMEs orient and link.
