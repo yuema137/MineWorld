@@ -1,0 +1,106 @@
+#!/bin/sh
+# Preflight of the MineWorld macOS runner (LR1 §2, §4 N3, §6; docs/decisions/ARC-387.md).
+# Usage: preflight [--dry-run]
+#
+# Run as `mwci` by start-runner before every listener start (the LaunchDaemon's first step), and by the
+# install script once at the end. Prints one line per check, `ok:` or `MISS:`, and exits 1 on any miss,
+# so the listener never starts. --dry-run prints the same lines and exits 0.
+#
+# What it cannot check, and who does instead (recorded in the PR design's ledger):
+#   - the fork-PR approval policy (I-LR-2): reading it needs an administrator's token, and mwci holds no
+#     secret (I-LR-3). The install script refuses without it, and health-check reads it every 30 min.
+#   - the runner's release feed: `gh` needs a login mwci does not have. health-check warns instead.
+set -u
+HERE="$(dirname "$0")"
+. "$HERE/lib.sh"
+dry=0
+[ "${1:-}" = --dry-run ] && dry=1
+misses=0
+ok() { echo "ok: $*"; }
+miss() {
+  echo "MISS: $*"
+  misses=$((misses + 1))
+}
+
+# expect <path> <owner> <mode>
+expect() {
+  got="$(owner_mode "$1")"
+  if [ "$got" = "$2 $3" ]; then ok "$1 is $2 $3"; else miss "$1 is '${got:-absent}', want '$2 $3'"; fi
+}
+
+# I-LR-1: the hook files and their directory, root-owned 755.
+expect "$MWCI_LIBEXEC" "$MWCI_ROOT_OWNER" 755
+for f in lib.sh event-gate job-started job-completed slot-holder with-slot.sh preflight start-runner health-check; do
+  expect "$MWCI_LIBEXEC/$f" "$MWCI_ROOT_OWNER" 755
+done
+# The event parser is Apple's, on the sealed system volume: verified by its Apple signature, which an OS
+# update keeps and any replacement breaks.
+if codesign --verify -R='anchor apple' "$MWCI_JQ" >/dev/null 2>&1; then
+  ok "$MWCI_JQ is Apple-signed"
+else
+  miss "$MWCI_JQ is missing or not Apple-signed"
+fi
+
+# R3-2: the runner directory is root's; only _work, _diag and the credentials are mwci's.
+expect "$MWCI_RUNNER_DIR" "$MWCI_ROOT_OWNER" 755
+expect "$MWCI_RUNNER_DIR/.runner" "$MWCI_ROOT_OWNER" 644
+expect "$MWCI_RUNNER_DIR/.credentials" "$MWCI_USER" 600
+expect "$MWCI_RUNNER_DIR/.credentials_rsaparams" "$MWCI_USER" 600
+for d in _work _diag; do
+  got="$(owner_mode "$MWCI_RUNNER_DIR/$d")"
+  if [ "${got%% *}" = "$MWCI_USER" ]; then ok "$MWCI_RUNNER_DIR/$d is $MWCI_USER's"; else miss "$MWCI_RUNNER_DIR/$d is '${got:-absent}', want owner $MWCI_USER"; fi
+done
+for f in .env .path; do
+  [ -e "$MWCI_RUNNER_DIR/$f" ] && expect "$MWCI_RUNNER_DIR/$f" "$MWCI_ROOT_OWNER" 644
+done
+if [ -d "$MWCI_RUNNER_DIR" ]; then
+  stray="$(find "$MWCI_RUNNER_DIR" \( -path "$MWCI_RUNNER_DIR/_work" -o -path "$MWCI_RUNNER_DIR/_diag" \) -prune -o \
+    ! -path "$MWCI_RUNNER_DIR/.credentials" ! -path "$MWCI_RUNNER_DIR/.credentials_rsaparams" \
+    \( -user "$MWCI_USER" -o -perm -0020 -o -perm -0002 \) ! -type l -print 2>/dev/null | head -n 3)"
+  if [ -z "$stray" ]; then ok "nothing else under $MWCI_RUNNER_DIR is writable by $MWCI_USER"; else miss "writable by $MWCI_USER under the runner directory: $stray"; fi
+fi
+
+# §2: mwci's persistence routes.
+if persistence_hits; then ok "no persistence route of $MWCI_USER"; else miss "a persistence route of $MWCI_USER (listed above)"; fi
+
+# I-LR-1, end to end: the installed gate refuses a fork, a deleted fork and an unknown event, and allows
+# this repository's own pull request. Synthetic events, in a private temporary directory.
+events="$(mktemp -d "${TMPDIR:-/tmp}/mineworld-preflight.XXXXXX")"
+printf '{"pull_request":{"head":{"repo":{"full_name":"someone/MineWorld"}}}}' >"$events/fork.json"
+printf '{"pull_request":{"head":{"repo":null}}}' >"$events/deleted.json"
+printf '{"pull_request":{"head":{"repo":{"full_name":"mineworld/check"}}}}' >"$events/same.json"
+gate() { GITHUB_EVENT_NAME="$1" GITHUB_REPOSITORY=mineworld/check GITHUB_EVENT_PATH="$events/$2" "$MWCI_LIBEXEC/event-gate" >/dev/null 2>&1; }
+if ! gate pull_request fork.json && ! gate pull_request deleted.json && ! gate pull_request_target same.json && gate pull_request same.json; then
+  ok "the installed event-gate refuses a fork, a deleted fork and pull_request_target, and allows a same-repository pull request"
+else
+  miss "the installed event-gate does not refuse fork code"
+fi
+rm -rf "$events"
+
+# N3: the inventory the moved jobs assume (§4).
+check() {
+  name="$1"
+  shift
+  if out="$("$@" 2>&1)"; then ok "$name: $(printf '%s' "$out" | head -n 1)"; else miss "$name: $(printf '%s' "$out" | head -n 1)"; fi
+}
+check "Xcode command-line tools" xcode-select -p
+check "git" git --version
+check "git-lfs (scripts/ci_cast_lfs.py)" git lfs version
+channel="$(cat "$MWCI_LIBEXEC/toolchain-channel" 2>/dev/null)"
+check "rustup toolchain $channel (rust-toolchain.toml)" sh -c "rustup toolchain list | grep -q '^$channel' && rustc +$channel --version"
+check "rustfmt and clippy for $channel" sh -c "rustup component list --installed --toolchain '$channel' | grep -q '^rustfmt' && rustup component list --installed --toolchain '$channel' | grep -q '^clippy'"
+nextest="$(cat "$MWCI_LIBEXEC/nextest-version" 2>/dev/null)"
+check "cargo-nextest $nextest (.github/actions/native)" sh -c "cargo-nextest nextest --version | grep -q ' $nextest'  && cargo-nextest nextest --version"
+check "uv" uv --version
+check "Python 3.12 or newer, uv-managed" uv python find --python-preference only-managed '>=3.12'
+free="$(free_gb "$MWCI_RUNNER_DIR")"
+if [ -n "$free" ] && [ "$free" -ge "$MWCI_DISK_FLOOR_GB" ]; then ok "disk: $free GB free"; else miss "disk floor: ${free:-unknown} GB free, below $MWCI_DISK_FLOOR_GB"; fi
+echo "not checked here: the approval policy (I-LR-2) and the runner's release feed need a token mwci does not hold; install and health-check read them"
+
+if [ "$misses" -gt 0 ]; then
+  echo "preflight: $misses miss(es)"
+  [ "$dry" = 1 ] && exit 0
+  exit 1
+fi
+echo "preflight: every check passed"
+exit 0

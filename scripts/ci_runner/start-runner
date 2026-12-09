@@ -1,0 +1,14 @@
+#!/bin/sh
+# The LaunchDaemon's program (com.mineworld.ci-runner, UserName mwci): preflight first, then the
+# listener (LR1 §6). A failed preflight never starts the listener; launchd retries after its
+# ThrottleInterval, and every attempt's lines are in the daemon's log.
+set -u
+HERE="$(dirname "$0")"
+. "$HERE/lib.sh"
+if ! "$HERE/preflight"; then
+  say "preflight failed: the listener is not started"
+  sleep 60
+  exit 1
+fi
+cd "$MWCI_RUNNER_DIR" || exit 1
+exec ./run.sh

@@ -1,0 +1,64 @@
+#!/bin/sh
+# The operator's health check of the MineWorld macOS runner (LR1 §8 step 3, §6 step 4, I-LR-2).
+# Usage: health-check [--dry-run]
+#
+# Run every 30 min by the operator's LaunchAgent (com.mineworld.ci-health), as the operator, with the
+# operator's `gh` login: it reads what `mwci` cannot. Only while the repository variable CI_RUNNER is
+# `local`, it posts one comment on the nightly issue for each condition that starts to hold, and one
+# when it clears:
+#   - offline:  the runner mw-mac-1 is not online, so local jobs queue (pending, not red) for up to 24 h;
+#   - approval: the fork-PR approval policy is not `all_external_contributors` (I-LR-2's precondition);
+#   - version:  a runner release newer than the installed one has been out 16 days or more. GitHub stops
+#               assigning jobs to a runner about 30 days after a newer release, and this runner never
+#               updates itself (--disableupdate), so this is the two weeks' warning.
+# --dry-run prints what it would post and posts nothing.
+set -u
+REPO="${MWCI_REPO:-yuema137/MineWorld}"
+ISSUE="${MWCI_ALERT_ISSUE:-298}"
+RUNNER_NAME="${MWCI_RUNNER_NAME:-mw-mac-1}"
+INSTALLED_FILE="${MWCI_LIBEXEC:-/usr/local/libexec/mineworld-ci}/runner-version"
+STATE="${MWCI_HEALTH_STATE:-$HOME/Library/Application Support/mineworld-ci}"
+dry=0
+[ "${1:-}" = --dry-run ] && dry=1
+mkdir -p "$STATE"
+
+post() {
+  if [ "$dry" = 1 ]; then echo "would post on #$ISSUE: $1"; return 0; fi
+  printf '%s\n' "$1" >"$STATE/body"
+  gh issue comment "$ISSUE" -R "$REPO" --body-file "$STATE/body" >/dev/null
+}
+
+# alert <name> <holds: 0 yes, 1 no> <message>: post on a change of state only.
+alert() {
+  if [ "$2" = 0 ]; then
+    if [ ! -e "$STATE/$1" ]; then post "CI runner health ($RUNNER_NAME): $3" && : >"$STATE/$1"; fi
+  elif [ -e "$STATE/$1" ]; then
+    post "CI runner health ($RUNNER_NAME): cleared: $1" && rm -f "$STATE/$1"
+  fi
+}
+
+mode="$(gh variable get CI_RUNNER -R "$REPO" 2>/dev/null || echo unset)"
+if [ "$mode" != local ]; then
+  echo "CI_RUNNER is '$mode': macOS jobs run on GitHub-hosted runners; nothing to check"
+  exit 0
+fi
+
+status="$(gh api "repos/$REPO/actions/runners" --jq ".runners[] | select(.name == \"$RUNNER_NAME\") | .status" 2>/dev/null)"
+[ "$status" = online ]
+alert offline $? "the runner is '${status:-not registered}' while CI_RUNNER=local. Local jobs wait up to 24 h. Roll back with \`gh variable set CI_RUNNER --body hosted\`, then cancel and rerun the queued runs (LR1 §8)."
+
+policy="$(gh api "repos/$REPO/actions/permissions/fork-pr-contributor-approval" --jq .approval_policy 2>/dev/null)"
+[ "$policy" != all_external_contributors ]
+alert approval $? "the fork-PR approval policy is '${policy:-unreadable}', not all_external_contributors (I-LR-2). The runner's hook still refuses fork code, but the precondition no longer holds: set it back, or set CI_RUNNER=hosted."
+
+installed="$(cat "$INSTALLED_FILE" 2>/dev/null)"
+latest="$(gh release view -R actions/runner --json tagName --jq .tagName 2>/dev/null)"
+published="$(gh release view -R actions/runner --json publishedAt --jq .publishedAt 2>/dev/null)"
+stale=1
+if [ -n "$latest" ] && [ -n "$installed" ] && [ "${latest#v}" != "${installed#v}" ] && [ -n "$published" ]; then
+  then_s="$(date -j -u -f '%Y-%m-%dT%H:%M:%SZ' "$published" +%s 2>/dev/null || date -u -d "$published" +%s)"
+  age_days=$((($(date -u +%s) - then_s) / 86400))
+  [ "$age_days" -ge 16 ] && stale=0
+fi
+alert version "$stale" "runner $latest has been out ${age_days:-?} days and $installed is installed. Update it as root (download, verify, replace; LR1 §2) before GitHub stops assigning jobs to it."
+exit 0

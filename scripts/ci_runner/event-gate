@@ -1,0 +1,44 @@
+#!/bin/sh
+# I-LR-1: the runner itself refuses fork code (LR1 §2; docs/decisions/ARC-387.md).
+#
+# Run by the job-started hook before any step of a job, so before checkout. A pull request's ci.yml is
+# its author's to edit, so the workflow's own routing is not a control; this script is. It allows:
+#   - `push` and `workflow_dispatch` (only someone with write access can cause either);
+#   - `pull_request` whose head repository is this repository.
+# Everything else fails the job, naming the reason. It fails closed: a missing or failing jq, an
+# unreadable or unparsable event file, and a null or absent `pull_request.head.repo` (a deleted fork)
+# all refuse. GITHUB_EVENT_NAME, GITHUB_REPOSITORY and GITHUB_EVENT_PATH come from the job message the
+# server sends; the pull request cannot set them.
+set -u
+. "$(dirname "$0")/lib.sh"
+JQ="$MWCI_JQ"
+
+refuse() {
+  say "refused: $1"
+  exit 1
+}
+
+event="${GITHUB_EVENT_NAME:-}"
+repo="${GITHUB_REPOSITORY:-}"
+[ -n "$repo" ] || refuse "GITHUB_REPOSITORY is unset"
+case "$event" in
+  push | workflow_dispatch)
+    say "event $event of $repo: allowed"
+    exit 0
+    ;;
+  pull_request) ;;
+  *) refuse "event '$event' never runs on this runner (only push, workflow_dispatch and a pull_request from $repo itself)" ;;
+esac
+
+[ -x "$JQ" ] || refuse "the pinned jq ($JQ) is missing or not executable"
+path="${GITHUB_EVENT_PATH:-}"
+{ [ -n "$path" ] && [ -f "$path" ] && [ -r "$path" ]; } || refuse "the event file '$path' is unreadable"
+if ! "$JQ" -e 'type == "object"' "$path" >/dev/null 2>&1; then
+  refuse "the event file '$path' is not a JSON object, or $JQ failed on it"
+fi
+head="$("$JQ" -r '.pull_request.head.repo.full_name // empty | strings' "$path" 2>/dev/null)" ||
+  refuse "$JQ failed reading pull_request.head.repo.full_name"
+[ -n "$head" ] || refuse "pull_request.head.repo is null or absent (a deleted fork?): never run here"
+[ "$head" = "$repo" ] || refuse "a pull request from '$head', not from $repo: fork code never runs on this runner"
+say "pull request from $repo itself: allowed"
+exit 0
