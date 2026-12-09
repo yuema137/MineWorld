@@ -18,8 +18,20 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import cast
 
+from mwcast import (
+    arm_record,
+    compare,
+    feet,
+    ground,
+    identifiers,
+    mask,
+    meshy,
+    pipeline,
+    pose_sheet,
+    standard,
+    texture,
+)
 from mwcast import blender as blender_cli
-from mwcast import compare, feet, ground, identifiers, mask, meshy, pipeline, pose_sheet, standard, texture
 from mwcast.brief import parse_brief
 from mwcast.gates import GateResult, Verdict, run_static_gates
 from mwcast.glb import GlbError, read_glb
@@ -573,7 +585,7 @@ def _ground(args: argparse.Namespace) -> int:
                 arm_clearance=str(args.arm_clearance),
             )
             if both:
-                ground.add_asset_reading(
+                arm_record.add_asset_reading(
                     REPO_ROOT, Path(args.out), chosen, os.environ, report, plants, bool(args.keep_dumps)
                 )
         except (ground.GroundError, pose_sheet.PoseSheetError) as exc:

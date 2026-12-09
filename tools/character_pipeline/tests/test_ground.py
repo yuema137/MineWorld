@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from conftest import REPO_ROOT
 
-from mwcast import ground
+from mwcast import arm_record, ground
 
 
 def _row(body: str, walk_min: float) -> dict[str, object]:
@@ -395,12 +395,12 @@ def test_the_cross_fade_may_not_be_deeper_than_its_ends_or_the_uncorrected_fade(
     # fade of 10.7 mm passes (the correction made it shallower); 12.2 mm fails (worse than the uncorrected
     # fade)
     asset = _arms(80.0, 0.0, 12.0)
-    assert ground.blend_failures(_arms(0.0, 0.0, 10.7), asset) == []
-    found = ground.blend_failures(_arms(0.0, 0.0, 12.2), asset)
+    assert arm_record.blend_failures(_arms(0.0, 0.0, 10.7), asset) == []
+    found = arm_record.blend_failures(_arms(0.0, 0.0, 12.2), asset)
     assert len(found) == 1 and "AC-11 blend Right limb_mm: 12.2 mm" in found[0] and "(12.0 mm)" in found[0]
     # the worse drawn end also bounds it: a 24.7 mm walk allows a 24.8 mm fade
-    assert ground.blend_failures(_arms(3.9, 24.7, 24.8), _arms(80.0, 24.7, 0.0)) == []
+    assert arm_record.blend_failures(_arms(3.9, 24.7, 24.8), _arms(80.0, 24.7, 0.0)) == []
     # the strap-grip arm is excluded, as from AC-1; without the asset-only reading, nothing is judged
-    assert ground.blend_failures(_arms(0.0, 0.0, 0.0, grip_blend=41.9), asset, ["Left"]) == []
-    assert ground.blend_failures(_arms(0.0, 0.0, 0.0, grip_blend=41.9), asset)
-    assert ground.blend_failures(_arms(0.0, 0.0, 30.0), None) == []
+    assert arm_record.blend_failures(_arms(0.0, 0.0, 0.0, grip_blend=41.9), asset, ["Left"]) == []
+    assert arm_record.blend_failures(_arms(0.0, 0.0, 0.0, grip_blend=41.9), asset)
+    assert arm_record.blend_failures(_arms(0.0, 0.0, 30.0), None) == []

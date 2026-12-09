@@ -78,8 +78,6 @@ STAND_STALL_S = 1.0
 # A probe log line that means the scratch project did not build the client as the client builds it: a
 # script that did not parse or load, or a call into one that did not. The numbers it dumps describe a
 # broken build (issue #704: every body unanimated and unlifted), so the run is refused, not judged.
-# AC-11's slack over the worse end of the cross-fade: the recorded readings' own rounding (0.1 mm).
-BLEND_SLACK_MM = 0.1
 BROKEN_BUILD = (
     "SCRIPT ERROR:",
     "Failed to load script",
@@ -356,67 +354,6 @@ def run(
     return report
 
 
-def add_asset_reading(
-    repo_root: Path,
-    out: Path,
-    chosen: Sequence[Body],
-    environ: Mapping[str, str],
-    report: Mapping[str, object],
-    plants: Plants | None = None,
-    keep_dumps: bool = False,
-) -> None:
-    """The asset-only reading beside the drawn one (PR S26-ac §4.5, Q-ac-1): the same probe with the arm
-    clearance off, into `<out>/asset`; each body's G-9w arms block from it is recorded as `arms_asset`, never
-    judged. The drawn run's dumps (`<out>/dumps`, kept by the caller) and the asset run's are then compared
-    frame by frame (`arm_drawn.compare`: AC-2's forward escape and AC-5's idle and jitter), recorded as
-    `arms_drawn`, and each arm's cross-fade is judged against both (AC-11, `blend_failures`); a failure fails
-    the body. Both dumps are deleted afterwards unless `keep_dumps`."""
-    from mwcast import arm_drawn
-    from mwcast.frames import read
-
-    asset = run(
-        repo_root, out / "asset", chosen, environ, plants=plants, arm_clearance="off", keep_dumps=True
-    )
-    rows = {str(r["id"]): r for r in cast(list[dict[str, object]], asset["bodies"])}
-    rate = _arm_rate(repo_root)
-    for row in cast(list[dict[str, object]], report["bodies"]):
-        found = rows.get(str(row["id"]))
-        row["arms_asset"] = found.get("arms") if found is not None else None
-        on, off = out / "dumps" / f"{row['id']}.mwcf", out / "asset" / "dumps" / f"{row['id']}.mwcf"
-        table_path = repo_root / "clients/3d-spike/assets/characters/arm_clearance" / f"{row['id']}.json"
-        if on.is_file() and off.is_file() and table_path.is_file():
-            positions = cast(list[float], cast(dict[str, object], row["stand_clip"])["positions_s"])
-            reports = arm_drawn.compare(
-                read(on), read(off), json.loads(table_path.read_text()), positions, rate
-            )
-            row["arms_drawn"] = {
-                r.side: {k: v for k, v in r.__dict__.items() if k != "side"} for r in reports
-            }
-            failed = [f for r in reports for f in r.failures]
-            grip = next((b.grip for b in chosen if b.id == str(row["id"]) and b.grip), "")
-            failed += blend_failures(
-                cast(Mapping[str, object], row.get("arms", {})),
-                cast(Mapping[str, object], found.get("arms")) if found is not None else None,
-                [grip] if grip else [],
-            )
-            if failed:
-                row["reasons"] = [*cast(list[str], row.get("reasons", [])), *failed]
-                row["pass"] = False
-        if not keep_dumps:
-            on.unlink(missing_ok=True)
-            off.unlink(missing_ok=True)
-
-
-def _arm_rate(repo_root: Path) -> float:
-    """`max_arm_deg_per_s`, resolved by reference as the client resolves it (`arm_clearance.json`)."""
-    assets = repo_root / "clients/3d-spike/assets/characters"
-    ref = json.loads((assets / "arm_clearance.json").read_text())["tunables"]["max_arm_deg_per_s"][
-        "reference"
-    ]
-    source = json.loads((assets / str(ref["file"]).removeprefix("res://assets/characters/")).read_text())
-    return float(source["tunables"][str(ref["key"])]["value"])
-
-
 def measure(row: dict[str, object], dump: Path, tolerances: Tolerances) -> None:
     """Judge one body from its dump, in place: Godot's numbers stay as diagnosis (`probe`), the dump's replace
     them, and the gates, the per-foot readings and the agreement between the two are added. A missing or
@@ -466,37 +403,6 @@ def measure(row: dict[str, object], dump: Path, tolerances: Tolerances) -> None:
     row["reasons"] = reasons
     row["pass"] = ground.result.verdict.value == "PASS" and g9w == "PASS"
     row["probe_agreement_mm"] = agreement(probe, row)
-
-
-def blend_failures(
-    arms: Mapping[str, object], asset: Mapping[str, object] | None, skip: Sequence[str] = ()
-) -> list[str]:
-    """AC-11 (PR S26-ac §9a.3, revised by the operator 2026-12-09): over the cross-fade out of Stand and back,
-    each arm's reading (limb, hand) is no deeper than the larger of the worse of its two drawn ends (the drawn
-    Stand and the walk) and the asset-only fade, + 0.1 mm. So the correction never makes a fade worse than the
-    uncorrected fade, nor worse than either end. Judged per arm (`sides`), without the arms in `skip` (the
-    strap grip, excluded as from AC-1). A dump without the cross-fade, or a run without the asset-only
-    reading, is not judged by it."""
-    blend = _get(_get(arms, "blend"), "sides")
-    if not isinstance(blend, Mapping) or asset is None:
-        return []
-    out: list[str] = []
-    for side in sorted(cast(Mapping[str, object], blend)):
-        if side in skip:
-            continue
-        for kind in ("limb_mm", "hand_mm"):
-            depth = _at(arms, ("blend", "sides", side, kind))
-            ends = [_at(arms, (clip, "sides", side, kind)) for clip in ("stand", "walk")]
-            fade = _at(asset, ("blend", "sides", side, kind))
-            if depth is None or fade is None or any(e is None for e in ends):
-                continue
-            allowed = max(*cast(list[float], ends), fade)
-            if depth > allowed + BLEND_SLACK_MM:
-                out.append(
-                    f"AC-11 blend {side} {kind}: {depth} mm, deeper than both the worse drawn end and the "
-                    f"asset-only fade ({allowed} mm)"
-                )
-    return out
 
 
 def measure_neck(repo_root: Path, row: dict[str, object], dump: Path) -> None:

@@ -775,6 +775,15 @@ For Wes Calloway before the neck fix the error ran the other way: the rest fixer
 his runtime lift as +15.3..+20.0 mm; carried with the upper chest it is +36.9..+41.0 mm. The first reading
 understated the lift.
 
+**Known artefact: the upper chest still moves a little with the arms.** The upper-chest vertex set the cervicale
+rides is chosen by dominant weight (`UpperChest`), so it includes vertices near the armpit that are partly weighted
+to the arm chain. When S26-ac's arm table abducts the standing arms (§15.5), those vertices follow the upper arms by
+skinning, the Kabsch fit turns a little, and the standing link reading moves through the whole loop. It moved by
++2.6 mm on Felix Okafor and +1.5 mm on Greta Novak in S26-ac's all-body run (2026-12-09). The neck itself does not
+change, and an arm correction should not move a neck reading. The fix, owned by the neck lane, is to fit only
+vertices with no arm-chain weight. Until that lands, compare neck readings only between runs that apply the same
+arm tables.
+
 `cast.py ground --write --write-keys neck` records only the neck block, and `--from-judged <out>/judged.json`
 records a finished run without running the probe again.
 
@@ -898,7 +907,12 @@ table fails naming the file that changed: re-bake.
 in which a body was drawn without it (no table, or refused as stale). It then runs the same probe again with
 `--arm-clearance off` and records that body's G-9w arms block as `ground.arms_asset` (recorded, never judged;
 `--no-asset-reading` skips it). The `Stand` loop plays twice continuously and the second loop is measured (§15.1), so
-the rate limit is judged as it runs.
+the rate limit is judged as it runs. The asset-only reading's record path and AC-11 live in `mwcast/arm_record.py`:
+`add_asset_reading` compares the drawn and asset-only dumps frame by frame (`arm_drawn.compare`, AC-2 and AC-5,
+recorded as `arms_drawn`). `blend_failures` judges each arm's Stand ↔ Walk cross-fade, which must be no deeper than
+the worse drawn end or the asset-only fade, + 0.1 mm. `cast.py ground` judges AC-11 raw. CC-10 re-judges it on the
+committed blocks with `ground_findings.json`, where a finding is `arms.blend.<Side>.<kind>_mm`. A reference body's
+strap arm is not judged.
 
 ## 16. Route B and the garment pipeline (S32-p)
 

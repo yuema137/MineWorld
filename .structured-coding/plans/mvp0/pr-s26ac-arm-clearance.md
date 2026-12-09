@@ -20,6 +20,10 @@ AC-5(b) is restated, AC-10 is moot, AC-11 (blends) is added, and AC-1 excludes t
   5. **Walking and jogging arm clearance (#794) is in B-3's scope.** Q-S36P2-2's "recorded, not judged" is lifted
      for arms. This PR stays the Stand PR and lands first; the per-clip offline bake of `Walk` and `Jog_Fwd` follows
      in the next PR, under its own design (G-9w / AC-1 per clip, with an AC-11-style blend rule).
+  6. **Grace's AC-11 exception (operator, 2026-12-09, option (a)):** her right arm's Stand ↔ Walk cross-fade reads
+     42.0 mm against AC-11's 41.9 mm. It is recorded as a finding at exactly that value
+     (`ground_findings.json`, `arms.blend.Right.limb_mm`, 42.0 mm), so any growth fails CC-10. Its single owner is
+     S26-ad, the walking and jogging arm bake (design PR #802, tracked by #794).
 - **The relaxed hanging hand (C3) is not in this PR.** It folds the skin at the knuckles on every body (§9a.4c), which
   is step-26 F-S26-12's weight defect. The tool route is a re-derivation of the hand weights in pipeline stage 8b,
   which re-exports every body: a separate batch, not a pose fix. So every body keeps the clip's default hand pose
@@ -586,7 +590,10 @@ Branch `mvp0/pr-s26ac-arm-clearance-impl`, worktree `/Users/yuema137/mineworld-w
 **Status:** C0 landed on `main` through its own PR (#717). C1 stopped at AC-9 (O-1's runtime cost) until the
 operator froze revision 5 on 2026-12-06. C1 onward is implemented on this branch to §9a; the branch was rebuilt on
 `origin/main` `a7559b9d7` without a duplicate of C0. **2026-12-09:** C1–C2 complete, every AC evidenced below; AC-11
-fails on one arm (Grace's right, by 0.1 mm beyond the slack), brought to the coordinator. C3 is out (#789).
+fails on one arm (Grace's right, by 0.1 mm beyond the slack), recorded as a finding owed by S26-ad (#802) under
+header ruling 6. C3 is out (#789). **Before merge (#801 red-team condition 2):** #787 merges first; then this
+branch merges `main`, re-bakes the 19 re-fitted bodies' tables, re-records every neck block with the tables applied
+(dropping this branch's Felix and Greta neck findings), and shows all 19 within bounds.
 
 ### C0 — issue #704: the record path, reproducible by one command (bounded tooling fix, before C1)
 
@@ -723,16 +730,26 @@ Implementation, validation and review per commit group:
   - **AC-11:** PASS on every arm of every body but one: **Grace's right arm, limb 42.0 mm at blend frame 71, against
     the allowed 41.9 mm** (max(drawn Stand 0.0, walk 41.8, asset-only fade 41.8) + 0.1). The depth is the walk's
     own swing (walk frame 27 reads 41.8 mm in both runs); the residual table weight on the ramp back to walk adds
-    0.2 mm. Brought to the coordinator 2026-12-09 with a recommendation (a finding owed by the #794 walk PR).
-  - `check_cast.py` valid, `--self-test` 70 cases; CC-15 clean; pipeline `ruff check`, `ruff format --check`,
+    0.2 mm. **Recorded as a finding** at exactly 42.0 mm (header ruling 6), owed by S26-ad (#802, #794). CC-10
+    re-judges AC-11 on the committed blocks (`mwcast/arm_record.blend_failures` with `ground_findings.json`), so
+    a growth past 42.1 mm fails, and the finding goes stale once the fade passes.
+  - `check_cast.py` valid, `--self-test` 75 cases (AC-11 in CC-10: fails raw, excused at the finding, a 0.2 mm
+    growth fails, the strap arm skipped, a stale finding fails); CC-15 clean; pipeline `ruff check`, `ruff format --check`,
     `pyright` clean; `test_ground.py`, `test_arm_bake.py`, `test_arm_drawn.py`, `test_arm_tables.py` 43 passed.
   - Real-client stills (Bob, Wes, Vera, Grace; 4 Stand frames front and three-quarter, before above after; walk
     clips side by side): `/Users/yuema137/mineworld-demos/progress/visual/evidence-20261209/s26ac/`.
 - [x] Logic review: mutations planted and caught: the AC-2 forward check disabled (`test_arm_drawn.py` fails); the
   AC-11 slack widened to 1 mm (`test_ground.py` fails); the grip skip applied to every arm (`test_ground.py`
   fails); CC-15's combined-hash comparison disabled (survived the self-test at first; `b3671f543` adds the case,
-  now caught); the table-not-applied refusal removed (`test_ground.py` fails). Debt: `godot/pose_sheet.gd` grows
-  from 1,637 to 1,670 lines (existing debt, already twice the 800-line warning on `main`); its probe modes want
-  splitting in the cast lane, not in this PR. `mwcast/ground.py` grows from 505 to 640 lines (past the 500-line
-  review trigger; the asset-only reading and the AC-11 rule are its own record path, kept there). The new modules
-  are 486 (`arm_bake.py`), 253 (`arm_tables.py`), 138 (`arm_drawn.py`) and 258 (`arm_clearance.gd`) lines.
+  now caught); the table-not-applied refusal removed (`test_ground.py` fails); in CC-10's AC-11, the finding's
+  excuse ignored and the stale check removed (each fails the self-test).
+- [x] Debt (#801 red-team N1–N3):
+  - `godot/pose_sheet.gd` grows from 1,637 to 1,670 lines. That is existing debt, already twice the 800-line
+    warning on `main`. Its split by probe mode is issue #803, owned by the cast lane after S26-ad.
+  - The asset-only record path and AC-11 moved out of `mwcast/ground.py` into `mwcast/arm_record.py` (152 lines,
+    no numpy, so the checker imports it). `ground.py` is 546 lines against `main`'s 505; the remaining growth is
+    the gate's own table refusal and the two-loop motion checks.
+  - The new modules are 486 (`arm_bake.py`), 253 (`arm_tables.py`), 152 (`arm_record.py`), 138 (`arm_drawn.py`)
+    and 258 (`arm_clearance.gd`) lines.
+  - The neck estimator moving with the arm pose is noted in PIPELINE §15.3 as a known artefact owned by the neck
+    lane.

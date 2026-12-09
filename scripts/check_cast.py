@@ -388,13 +388,17 @@ def arm_failures(
     ground: object,
     bounds: Bounds | None = None,
     findings: dict[str, float] | None = None,
+    skip: tuple[str, ...] = (),
 ) -> list[str]:
     """CC-10: G-9w's arm readings (`ground.arms`, PIPELINE.md §15.1), measured under the current tolerance file,
     are within the bound of their recorded key in every judged clip (rest, stand): per clip, the worst limb and
     the worst hand reading (each arm vertex inside the body core by winding number and pseudonormal sign, its
     depth against its closest face's region key). The walk and jog readings must be present and are not judged.
     `findings` (`arms.<clip>.<kind>_mm` -> recorded mm) excuses a reading up to its recorded value + 0.1 mm; a
-    finding whose reading now passes is stale and fails. Recomputed from the numbers, never the block's verdict."""
+    finding whose reading now passes is stale and fails. Recomputed from the numbers, never the block's verdict.
+    AC-11 (PR S26-ac, `mwcast.arm_record.blend_failures`) is re-judged on the recorded cross-fade (`arms.blend`
+    against the drawn ends and `arms_asset`), per arm, without the arms in `skip` (a reference body's strap
+    grip); its findings are `arms.blend.<Side>.<kind>_mm`."""
     if not isinstance(ground, dict):
         return ["no ground measurement (run `tools/character_pipeline/cast.py ground --write`)"]
     b = bounds or Bounds.load()
@@ -439,6 +443,17 @@ def arm_failures(
             if recorded is not None and value <= recorded + FINDING_SLACK_MM:
                 continue
             failures.append(f"ground.{path}: {value} mm inside the body (the {key} bound of {bound:g} mm)")
+    blend_known = {k: known.pop(k) for k in [k for k in known if k.startswith("arms.blend.")]}
+    asset = g.get("arms_asset")
+    failures += [
+        f"ground.{f}" if f.startswith("arms.") else f
+        for f in blend_failures(
+            cast(dict[str, object], arms),
+            cast(dict[str, object], asset) if isinstance(asset, dict) else None,
+            skip,
+            blend_known,
+        )
+    ]
     for path in sorted(known):
         failures.append(f"ground.{path}: a finding names a reading the block does not have")
     return failures
@@ -528,6 +543,7 @@ from mwcast.sit_gates import GIRDLE as SIT_GIRDLE  # noqa: E402
 from mwcast.sit_gates import PLACED as SIT_PLACED  # noqa: E402
 from mwcast.sit_gates import CLAV_ZERO as SIT_CLAV_ZERO  # noqa: E402
 from mwcast.sit_gates import is_cut, set_for  # noqa: E402
+from mwcast.arm_record import blend_failures  # noqa: E402
 
 # G-13's bound: `seat_contact` of the client's ranges file (SIT_RANGES), the one source (PR S34-f §15 session 14,
 # R2 option (b)); `sit_ranges_failures` refuses the file without it.
@@ -736,7 +752,10 @@ def reference_failures() -> list[tuple[str, str]]:
                 entry.get("ground"), None, load_findings().get(character)
             ):
                 failures.append(("CC-9", f"{INDEX_3D}: {character}: {detail}"))
-            for detail in arm_failures(entry.get("ground"), None, load_findings().get(character)):
+            grip = str(entry.get("grip") or "")
+            for detail in arm_failures(
+                entry.get("ground"), None, load_findings().get(character), (grip,) if grip else ()
+            ):
                 failures.append(("CC-10", f"{INDEX_3D}: {character}: {detail}"))
             for detail in stand_failures(entry.get("stand_gates")):
                 failures.append(
@@ -976,6 +995,30 @@ def self_test() -> int:
     ):
         print("self-test: CC-10 should judge rest and stand, record walk and jog, and honour findings exactly")
         return 1
+    # CC-10 / AC-11 (PR S26-ac): a cross-fade 0.2 mm deeper than the worse end and the asset-only fade fails; its
+    # finding at the exact value excuses it, a 0.2 mm growth past the finding fails, the strap arm is skipped, and
+    # a finding on a fade that passes is stale.
+    def sides(right: float) -> dict[str, object]:
+        return {"sides": {"Right": {"limb_mm": right, "hand_mm": 0.0}}}
+
+    fading = json.loads(json.dumps(ground))
+    fading["arms"].update({"stand": {**fading["arms"]["stand"], **sides(0.0)}, "blend": sides(42.0)})
+    fading["arms"]["walk"] = {**fading["arms"]["walk"], **sides(41.8)}
+    fading["arms_asset"] = {"blend": sides(41.8)}
+    grown = json.loads(json.dumps(fading))
+    grown["arms"]["blend"] = sides(42.2)
+    clear = json.loads(json.dumps(fading))
+    clear["arms"]["blend"] = sides(41.8)
+    blend_finding = {"arms.blend.Right.limb_mm": 42.0}
+    if (
+        not any(f.startswith("AC-11 blend Right limb_mm") for f in arm_failures(fading, bounds))
+        or arm_failures(fading, bounds, blend_finding)
+        or not arm_failures(grown, bounds, blend_finding)
+        or arm_failures(fading, bounds, None, ("Right",))
+        or not any("stale finding" in f for f in arm_failures(clear, bounds, blend_finding))
+    ):
+        print("self-test: CC-10 should judge AC-11 per arm and honour its findings exactly")
+        return 1
     # CC-11: a passing stand block passes; a supinated forearm, one pronated past the relaxed band and one twisted
     # past AAOS's range each fail by name; palm and reach are recorded only (a 150 deg palm passes), but a missing
     # measurement fails; an ungated (strap) side is left alone; no block fails.
@@ -1177,7 +1220,7 @@ def self_test() -> int:
     if neck_problems:
         print("self-test: CC-13: " + "; ".join(neck_problems))
         return 1
-    print(f"self-test: {len(cases) + 54} cases, all as expected")
+    print(f"self-test: {len(cases) + 59} cases, all as expected")
     return 0
 
 
