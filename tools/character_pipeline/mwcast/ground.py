@@ -221,7 +221,6 @@ def stage(repo_root: Path, project: Path, chosen: Sequence[Body]) -> None:
         imp.write_text(pose_sheet.clean_import(imp.read_text()))
     shutil.copy2(repo_root / "tools/character_pipeline/godot/pose_sheet.gd", project / "pose_sheet.gd")
     shutil.copy2(repo_root / "tools/character_pipeline/godot/stand_gates.gd", project / "stand_gates.gd")
-    shutil.copy2(repo_root / "tools/character_pipeline/godot/fold_check.gd", project / "fold_check.gd")
     (project / "project.godot").write_text(pose_sheet.PROJECT_GODOT)
 
 

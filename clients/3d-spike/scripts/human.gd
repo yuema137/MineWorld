@@ -542,11 +542,8 @@ func _build_tree(inst: Node, _grip: bool, body: Body, lib_key: Variant = null) -
 		# duplicated because the imported library is shared and read-only, and
 		# a clip of our own has to go into it
 		var lib := ap.get_animation_library(ap.get_animation_library_list()[0]).duplicate()
-		# the recorded standing loop, with the measured relaxed hand (`_with_hands`, PR S26-ac C3): it carries no
-		# finger tracks, so without it every hand stands open and flat at the body's rest pose. The library is
-		# cached per body (`lib_key`), so the tracks are built on this body's own bone rests. The protagonist's strap
-		# grip is `Posture`'s additive layer on her left arm.
-		lib.add_animation("Stand", _with_hands(_stand_clip(), skeleton))
+		# the recorded standing loop; the protagonist's strap grip is `Posture`'s additive layer on her left arm
+		lib.add_animation("Stand", _stand_clip())
 		# the recorded sitting clips, `<set>_<clip>`
 		for kind: String in SIT_SETS:
 			var clips_of := _sit_clips(kind)
@@ -677,25 +674,6 @@ static func sit_data(kind: String) -> Dictionary:
 		if _sit_data[kind].is_empty():
 			push_error("human.gd: no sidecar at %s" % path)
 	return _sit_data[kind]
-
-
-## The finger joints of the humanoid profile (`SkeletonProfileHumanoid`): thumb, index, middle, ring, little.
-## `clip` with both hands hanging relaxed (`HandPose.HANGING`, measured, not authored): one held key per finger
-## joint, flexed from `sk`'s rest about the profile's bending axis. Every body takes this path, cast, protagonist and
-## town alike. A clip that animates its own fingers keeps them; a body without a finger bone simply lacks that key.
-static func _with_hands(clip: Animation, sk: Skeleton3D) -> Animation:
-	var out := clip.duplicate() as Animation
-	for side in ["Left", "Right"]:
-		var angles := HandPose.flexion(HandPose.HANGING, side)
-		for bone: String in angles:
-			var i := sk.find_bone(bone)
-			var path := NodePath("%%GeneralSkeleton:%s" % bone)
-			if i < 0 or out.find_track(path, Animation.TYPE_ROTATION_3D) >= 0:
-				continue
-			var t := out.add_track(Animation.TYPE_ROTATION_3D)
-			out.track_set_path(t, path)
-			out.rotation_track_insert_key(t, 0.0, HandPose.flexed(sk, i, angles[bone]))
-	return out
 
 
 static func euler_q(e: Vector3) -> Quaternion:

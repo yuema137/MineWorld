@@ -115,11 +115,6 @@ def build_parser() -> argparse.ArgumentParser:
                 help="G-9w plant: the right arm through the trunk",
             )
             subparser.add_argument(
-                "--plant-finger-cross",
-                action="store_true",
-                help="AC-7 plant: the left fingers curled about Z, #652's crossing",
-            )
-            subparser.add_argument(
                 "--outfit", type=Path, default=None, help="S32-p outfit manifest (W-4w, S36-P3)"
             )
             subparser.add_argument(
@@ -513,7 +508,6 @@ def _pose_sheet(args: argparse.Namespace) -> int:
             pair=args.pair,
             manifest=args.manifest,
             plant_arm=bool(args.plant_arm_into_torso),
-            plant_finger_cross=bool(args.plant_finger_cross),
             keep_dumps=bool(args.keep_dumps),
         )
     except pose_sheet.PoseSheetError as exc:

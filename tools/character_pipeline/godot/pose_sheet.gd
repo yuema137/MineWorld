@@ -64,7 +64,6 @@ const STANCE_SHARE := 0.25
 
 const TORSO := ["Spine", "Chest", "UpperChest"]
 const StandGates := preload("res://stand_gates.gd")
-const FoldCheck := preload("res://fold_check.gd")
 const SEAT := ["Hips", "LeftUpperLeg", "RightUpperLeg"]
 
 var _args := {}
@@ -299,17 +298,6 @@ func _run() -> void:
 	var grip: bool = _args.get("grip", "false") == "true"
 	var s := _build(subject_path, grip)
 	_place(s, Vector3.ZERO, _facing)
-	if _args.has("plant-finger-cross"):
-		# AC-7's plant (PR S26-ac): #652's grip curl replayed, each finger of the left hand turned about its bone's Z,
-		# which after `overwrite_axis` is the side-to-side axis: the fingers swing across each other
-		var cross := Posture.new()
-		cross.name = "PlantedFingerCross"
-		for f in ["Index", "Middle", "Ring", "Little"]:
-			cross.rest_relative["Left%sProximal" % f] = Vector3(0, 0, 62.0)
-			cross.rest_relative["Left%sIntermediate" % f] = Vector3(0, 0, 62.0 * 1.25)
-			cross.rest_relative["Left%sDistal" % f] = Vector3(0, 0, 62.0 * 0.7)
-		s.skeleton.add_child(cross)
-		_notes.append("PLANTED: the left fingers curled about Z, #652's crossing (--plant-finger-cross)")
 	if _args.has("plant-arm-into-torso"):
 		# acceptance probe (step-26 X-11's shape): the right arm forced through the trunk's side
 		var plant := Posture.new()
@@ -341,12 +329,6 @@ func _run() -> void:
 	for side in ["Left", "Right"]:
 		_frame_hand(s, side)
 		await _capture("P-9_hand-%s" % side.to_lower(), "P-9", "%s hand close-up, 0.55 m" % side.to_lower(), s, {})
-		# AC-7 (PR S26-ac): no back face drawn in front, which is skin folded through itself (`fold_check.gd`)
-		var fold: Dictionary = await FoldCheck.measure(self, _vp, s)
-		var shot: Dictionary = _frames[_frames.size() - 1]
-		(shot["checks"] as Dictionary)["finger_fold"] = fold
-		shot["pass"] = bool(shot["pass"]) and bool(fold["pass"])
-		print("pose_sheet: %s finger_fold %s" % [shot["id"], JSON.stringify(fold)])
 
 	# the quality-tier control (§6.3): Vera beside the subject, same light; then a conversation two-shot (P-6)
 	var vera: Human = null

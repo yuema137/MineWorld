@@ -864,7 +864,7 @@ uv run --locked python tools/character_pipeline/cast.py arm-bake --out <dir> [--
 ```
 
 Per batch of bodies it runs the ground probe with `--arm-clearance off --stand-full`: the asset as drawn (animation,
-`Posture`, the hanging hands, `GroundContact`), every `Stand` frame dumped with every vertex, and each frame's `Stand`
+`Posture`, the hands as the client draws them, `GroundContact`), every `Stand` frame dumped with every vertex, and each frame's `Stand`
 clip position and the recording's hash in `ground.json` (`stand_clip`). A full-Stand dump is about 0.3 GB and is
 deleted once baked (`--keep-dumps` keeps it). `mwcast/arm_bake.py` then solves every clip frame for every arm except
 the protagonist's strap arm (her index entry's `grip`):

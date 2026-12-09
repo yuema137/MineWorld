@@ -6,10 +6,20 @@ AC-5(b) is restated, AC-10 is moot, AC-11 (blends) is added, and AC-1 excludes t
   grip arm, recommended): "我觉得这些可以都按建议". Relayed by the coordinator the same evening.
 - **Where r5 governs.** Wherever §§3–6 (revision 4) and §9a differ, §9a governs. In particular §§4.1–4.3's runtime
   fields, queries and search become the bake's offline instrument (§9a.2).
-- **Pending: the look.** The coordinator relayed that the operator has **not yet judged the look** of the resulting
-  stance (arms held out about 12–19° on bulky-clothed bodies, §9a.4a). That visual confirmation is a **gate before
-  merge** (like AC-7's visual check), not before implementation. Real-client stills and a clip of Bob, Wes and Vera,
-  before and after, go to the progress page for it.
+- **Ruling 2026-12-09 (operator-approved revision, relayed by the coordinator), all as recommended:**
+  1. **The stance is accepted:** shoulder abduction of 12–20°, each arm's measured minimum per frame (§9a.4a,
+     §9a.4c). The look gate is closed.
+  2. **The offline bake is the approved design:** the arm table is baked per Stand frame in the pipeline, and the
+     client looks it up (§9a.2). Revision 5 is operator-approved as dated here. This includes the sampled blend
+     check (AC-11: G-9w on the Stand ↔ Walk cross-fade; the end of #608's stand-up from sitting is recorded as the
+     limitation of §9a.4, since #608 is now on `main`).
+  3. **Vera's strap arm** is excluded from AC-1's ≤ 5 mm (§9a.4b). Its 37.2 mm reading is a recorded finding owed
+     by the grip lane.
+- **The relaxed hanging hand (C3) is not in this PR.** It folds the skin at the knuckles on every body (§9a.4c), which
+  is step-26 F-S26-12's weight defect. The tool route is a re-derivation of the hand weights in pipeline stage 8b,
+  which re-exports every body: a separate batch, not a pose fix. So every body keeps the clip's default hand pose
+  (no finger keys on `Stand`, as on `main`). The tables are baked with that hand, and `hand_pose.gd` is one of their
+  inputs, so the C3 change after F-S26-12 makes every table stale in CC-15 until re-baked. AC-7 moves with C3.
 - **Revision 4's own lifecycle.** DESIGN FROZEN 2026-12-05 (the operator approved in the primary session: every
   question answered as recommended), revision 4 (2026-12-01). Revisions 2–4 answer red-team review
 `_reviews/658-20261130.md` (FREEZE-AFTER-FIXES): H1, H2, M1–M3, L1–L3, then R2-H1, R2-M1 and R3 (the wrist search), listed in §9. Implementation starts in a fresh session
