@@ -76,16 +76,37 @@ def people_order_seed(seat: EntityKey, event: EventId, world_at: int) -> int:
     return int.from_bytes(digest[:8], "big")
 
 
-def _people_shuffled(seat: EntityKey, trigger: Trigger, situation: Situation) -> Situation:
-    """The situation as shown with its two people lists permuted (G-13): `People here`, then `I can talk to`, each
-    by its own draw from one generator seeded by `people_order_seed` at the situation's instant. Nothing else
-    changes: the offers keep their order, so their numbers keep their meaning."""
+def shown_situation(seat: EntityKey, trigger: Trigger, situation: Situation) -> Situation:
+    """The situation as a consult with `shuffle_people` shows it (G-13), drawn from one generator seeded by
+    `people_order_seed` at the situation's instant, in this order:
+
+    - `People here`, permuted;
+    - `I can talk to`, permuted;
+    - the offers that name a person (`target_label`), permuted among the slots their own action type holds, so the
+      list keeps its categories and its non-person offers in place. Each slot keeps its number: an offer moved into a
+      slot takes that slot's number and keeps its `position`, so the number the model answers with still resolves,
+      through `validate` and `Offer.position`, to the affordance that was shown under it.
+
+    The consult validates against this same situation, which is what keeps numbers and offers paired."""
     draw = random.Random(people_order_seed(seat, trigger.event, situation.at))
     present = list(situation.present)
     draw.shuffle(present)
     talk_to = list(situation.talk_to)
     draw.shuffle(talk_to)
-    return situation.model_copy(update={"present": tuple(present), "talk_to": tuple(talk_to)})
+    offers = list(situation.offers)
+    for action_type in dict.fromkeys(offer.action_type for offer in offers):
+        slots = [
+            index
+            for index, offer in enumerate(offers)
+            if offer.action_type == action_type and offer.target_label is not None
+        ]
+        moved = [offers[index] for index in slots]
+        draw.shuffle(moved)
+        for index, offer in zip(slots, moved, strict=True):
+            offers[index] = offer.model_copy(update={"number": situation.offers[index].number})
+    return situation.model_copy(
+        update={"present": tuple(present), "talk_to": tuple(talk_to), "offers": tuple(offers)}
+    )
 
 
 def build_request(
@@ -99,19 +120,16 @@ def build_request(
     *,
     attributes: SelfAttributes = NO_ATTRIBUTES,
     fillables: tuple[Fillable, ...] = (),
-    shuffle_people: bool = False,
 ) -> CompletionRequest:
     """The request for one attempt. `feedback` is empty for the first attempt; a re-ask adds the previous
     raw answer and the reason; a re-plan adds the refusal. The schema defaults to `choice_schema` of the
     situation. `attributes` adds who I am and how I speak (S30-f §5.6); empty, it adds nothing. `fillables`
     adds the `fill` act, its rule line, the `TO FILL` sections and the `fill` property (S31-d §5.8.3); empty, it
-    adds nothing, so the request is byte for byte what it was before fillers (I-d-8). `shuffle_people` (G-13) shows
-    `People here` and `I can talk to` in an order drawn from `people_order_seed`, so a person's place in a list says
-    nothing about who they are; off, the lists keep the situation's order and the request is what it was."""
-    shown = _people_shuffled(seat, trigger, situation) if shuffle_people else situation
+    adds nothing, so the request is byte for byte what it was before fillers (I-d-8). A consult with
+    `shuffle_people` (G-13) passes `shown_situation(…)` as `situation`."""
     messages = [
         Message(role="system", text=_system(persona, attributes, situation, bool(fillables))),
-        Message(role="user", text=_user(shown, memory, trigger, fillables)),
+        Message(role="user", text=_user(situation, memory, trigger, fillables)),
     ]
     for note in feedback:
         if note.kind == "reask":

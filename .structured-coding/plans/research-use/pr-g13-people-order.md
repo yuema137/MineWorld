@@ -113,4 +113,24 @@ switch (2); GM7 the seat drops it (1).
 Goldens and cassettes (G13-1): `test_reference`, `test_controller_consult`, `test_record_replay`, `test_needs_prompt`
 51 passed; the whole `cognition/lm-controller` directory: see the PR body.
 
-C3 (lockstep record and replay) waits for #751.
+**Red team 768 and C3 (after #751 merged as be60c2bec).**
+- Person-targeted offers (an `invite with Alice` is in pack declaration order): now shuffled too, within their action
+  type, so categories and non-person offers stay in place. Each slot keeps its number; the offer moved into it takes
+  that number and keeps its `position`. The shuffle moved from rendering into `prompt.shown_situation`, which
+  `consult()` applies once per attempt and passes to **both** `build_request` and `validate`, so a chosen number
+  resolves through `Offer.position` to the affordance shown beside it (D-G13-3: the design said "at render only";
+  the offers need the validated situation to be the shown one). `build_request` lost its `shuffle_people` keyword.
+- `controller/consult_inputs.prepare` sets `shuffle_people` from the seat's controller config, so the hosted and the
+  lockstep seat both take it; `seat.py` keeps main's side of the merge.
+- Tests added: person-targeted offers uniform over 3 000 consults and uncorrelated with familiarity, every slot
+  keeping its number, non-person offers in place; the number chosen beside `invite with Cy Ward` submits an invite
+  to Cy in every one of eight consults, though Cy was shown under several numbers. C3
+  (`test_lockstep_run.py::test_shuffled_people_vary_across_consults_and_replay_identically`): a lockstep day with the
+  switch on shows the same group of people in more than one order across consults (red team N2), and a replay from
+  its cassette gives the same history and decisions.
+- Mutants, each alone: OM1 validate against the unshuffled situation (display only) — CAUGHT; OM2 the moved offer keeps
+  its own number — CAUGHT (2); OM3 offers not shuffled — CAUGHT (2); GM1 sort by familiarity — CAUGHT (2); GM3
+  unseeded — CAUGHT (3); GM6 consult ignores the switch — CAUGHT (3); GM7 `prepare` drops the switch — CAUGHT by the
+  unit seat test and by C3 ("the same people were always shown in one order").
+- Local (macOS): `test_people_order.py` 8 passed; `test_lockstep_run.py` 6 passed (214 s); with
+  `test_lockstep_seat`, `test_controller_consult`, `test_reference`: 57 passed.

@@ -85,6 +85,7 @@ def prepare(
             trigger=trigger,
             attributes=attributes,
             fillables=fill.listed(observation, names, fill_config),
+            shuffle_people=controller.shuffle_people,
         ),
         decision=DecisionInput(
             persona=persona,

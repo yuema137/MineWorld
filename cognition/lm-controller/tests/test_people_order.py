@@ -23,9 +23,9 @@ from collections.abc import Callable
 from pathlib import Path
 
 from mineworld_sdk.session import Answered, RefusedRequest
-from mineworld_sdk.wire.contract import ActionRequest
+from mineworld_sdk.wire.contract import Accepted, ActionRequest, Observation
 from mineworld_sdk.wire.frames import Invite
-from mineworld_sdk.wire.ids import EntityId, EntityKey, EventId
+from mineworld_sdk.wire.ids import ActionId, ActionTypeId, EntityId, EntityKey, EventId
 from scripted_seat import (
     INVITE,
     OBSERVER,
@@ -62,10 +62,10 @@ from mineworld_cognition.controller.consult import (
 from mineworld_cognition.controller.deadline import NEVER, Expired
 from mineworld_cognition.controller.homes import SeatHomes
 from mineworld_cognition.controller.persona import Persona
-from mineworld_cognition.controller.prompt import Trigger, build_request
+from mineworld_cognition.controller.prompt import Trigger, build_request, shown_situation
 from mineworld_cognition.controller.retry import RetryRegistry
 from mineworld_cognition.controller.seat import SeatRunner
-from mineworld_cognition.controller.situation import Person, Situation
+from mineworld_cognition.controller.situation import Offer, Person, Situation
 from mineworld_cognition.gateway import Budget, Completed, GateOutcome, ModelGateway, Router
 from mineworld_cognition.memory.config import MemoryConfig
 from mineworld_cognition.memory.retrieve import MemorySection
@@ -95,16 +95,26 @@ def situation(at: int = 4_100) -> Situation:
     )
 
 
+def shown(
+    event: str, *, shuffle: bool, at: int = 4_100, base: Situation | None = None
+) -> Situation:
+    """The situation a consult on `event` shows: drawn (`shown_situation`) with the switch on, as is without."""
+    given = base or situation(at)
+    trigger = Trigger(
+        event=EventId(event), kind="feeling", speaker=None, words="I notice how I feel."
+    )
+    return shown_situation(SEAT, trigger, given) if shuffle else given
+
+
 def lists(event: str, *, shuffle: bool, at: int = 4_100) -> tuple[list[str], list[str]]:
     """`People here` and `I can talk to`, as the request shows them."""
     request = build_request(
         SEAT,
         Persona(),
-        situation(at),
+        shown(event, shuffle=shuffle, at=at),
         MemorySection(lines=()),
         Trigger(event=EventId(event), kind="feeling", speaker=None, words="I notice how I feel."),
         (),
-        shuffle_people=shuffle,
     )
     user = request.messages[1].text
     here = next(line for line in user.splitlines() if line.startswith("People here: "))
@@ -171,11 +181,14 @@ def test_the_order_is_a_pure_function_of_seat_trigger_and_instant() -> None:
                 build_request(
                     SEAT,
                     Persona(),
-                    situation(at),
+                    shown_situation(
+                        SEAT,
+                        Trigger(event=EventId(event), kind="feeling", speaker=None, words="x"),
+                        situation(at),
+                    ),
                     MemorySection(lines=()),
                     Trigger(event=EventId(event), kind="feeling", speaker=None, words="x"),
                     (),
-                    shuffle_people=True,
                 )
             )
         )
@@ -197,13 +210,17 @@ def _user_lines(request_text: str) -> tuple[str, str]:
     return here, talk
 
 
-def test_consult_passes_the_switch_to_the_request() -> None:
+def _policies() -> LayerPolicies:
     retry = RetryRegistry.installed()
-    policies = LayerPolicies(
+    return LayerPolicies(
         transport=retry.bind("none", {}, "retry.transport"),
         content=retry.bind("none", {}, "retry.content"),
         semantic=retry.bind("none", {}, "retry.semantic"),
     )
+
+
+def test_consult_passes_the_switch_to_the_request() -> None:
+    policies = _policies()
     nothing = '{"act": "nothing", "to": null, "words": "", "offer": null, "recalls": []}'
 
     def shown(shuffle: bool) -> tuple[str, str]:
@@ -377,3 +394,165 @@ def _same(backend: ScriptedBackend) -> ModelBackend:
 class _Wall:
     def now(self) -> int:
         return 1_700_000_000
+
+
+# ── Person-targeted offers (red team 768): shuffled within their action type, numbers remapped ────────────────────
+
+INVITE_ACT = ActionTypeId("invite")
+ORDER = ActionTypeId("order")
+
+
+def offered_situation(at: int = 4_100) -> Situation:
+    """`1. order`, then `2..7. invite with <person>` in declaration (= familiarity) order, then `8. order`. Each offer's
+    `position` is its affordance's index in `offered_observation`."""
+    offers = (
+        Offer(number=1, action_type=ORDER, target_label=None, position=0),
+        *(
+            Offer(number=2 + n, action_type=INVITE_ACT, target_label=label, position=1 + n)
+            for n, label in enumerate(PEOPLE)
+        ),
+        Offer(number=8, action_type=ORDER, target_label=None, position=7),
+    )
+    return situation(at).model_copy(update={"offers": offers})
+
+
+def _affordance(action: str, target: str | None) -> dict[str, object]:
+    return {
+        "action_type": action,
+        "target": target,
+        "available": True,
+        "unavailable_reason": None,
+        "requirement": {
+            "place": "any",
+            "within_range": None,
+            "requires_line_of_access": False,
+            "requires_target_available": False,
+        },
+        "payload": {},
+    }
+
+
+def offered_observation() -> Observation:
+    return Observation.model_validate(
+        {
+            "observer": "1",
+            "at": 4_100,
+            "self_location": None,
+            "entities": [],
+            "relations": [],
+            "events": [],
+            "affordances": [
+                _affordance("order", None),
+                *(_affordance("invite", str(10 + n)) for n in range(len(PEOPLE))),
+                _affordance("order", None),
+            ],
+        }
+    )
+
+
+def invite_numbers(event: str, *, shuffle: bool) -> dict[str, int]:
+    """The number each person's invite is shown under."""
+    situation_shown = shown(event, shuffle=shuffle, base=offered_situation())
+    return {
+        str(offer.target_label): offer.number
+        for offer in situation_shown.offers
+        if offer.action_type == INVITE_ACT
+    }
+
+
+def test_person_targeted_offers_are_shuffled_within_their_type_and_their_numbers_are_uniform() -> (
+    None
+):
+    off = invite_numbers("5", shuffle=False)
+    assert off == {label: 2 + n for n, label in enumerate(PEOPLE)}, "off: the declaration order"
+    orders: list[list[str]] = []
+    for event in range(CONSULTS):
+        drawn = shown(str(5_000 + event), shuffle=True, base=offered_situation())
+        numbers = [offer.number for offer in drawn.offers]
+        assert numbers == list(range(1, 9)), "every slot keeps its number"
+        assert [o.target_label for o in (drawn.offers[0], drawn.offers[7])] == [None, None], (
+            "non-person offers stay in place"
+        )
+        by_number = sorted(
+            (offer.number, str(offer.target_label))
+            for offer in drawn.offers
+            if offer.action_type == INVITE_ACT
+        )
+        orders.append([label for _, label in by_number])
+    chi = chi_square(orders)
+    assert chi < CHI_SQUARE_25_DF_P001, f"invite numbers not uniform (chi-square {chi:.1f})"
+    r = correlation(orders)
+    assert abs(r) < CORRELATION_BOUND, f"invite number correlates with familiarity (r = {r:.3f})"
+
+
+def test_the_number_chosen_maps_to_the_offer_shown_under_it() -> None:
+    """The model picks the number shown beside "invite with Cy Ward"; the request the consult submits targets Cy's
+    affordance, whatever slot the draw put him in. A shuffle of the display that left the mapping alone fails here."""
+    cy = "Cy Ward"
+    targets_seen: set[int] = set()
+    for event in ("31", "32", "33", "34", "35", "36", "37", "38"):
+        seen: list[str] = []
+        submitted: list[ActionRequest] = []
+
+        async def ask(
+            request: CompletionRequest, timeout: float, seen: list[str] = seen
+        ) -> GateOutcome:
+            text = request.messages[1].text
+            seen.append(text)
+            line = next(row for row in text.splitlines() if row.endswith(f". invite with {cy}"))
+            number = int(line.split(".", 1)[0])
+            choice: dict[str, object] = {
+                "act": "attempt",
+                "to": None,
+                "words": "",
+                "offer": number,
+                "recalls": [],
+            }
+            return Completed(completion(json.dumps(choice)))
+
+        async def accept(
+            request: ActionRequest, submitted: list[ActionRequest] = submitted
+        ) -> Answered | RefusedRequest | Expired:
+            submitted.append(request)
+            return Answered(
+                action_id=ActionId("1"),
+                result=Accepted.model_validate({"accepted": {"events": []}}),
+            )
+
+        base = offered_situation()
+        record = run(
+            consult(
+                ConsultInput(
+                    seat=SEAT,
+                    persona=Persona(),
+                    situation=base,
+                    memory=MemorySection(lines=()),
+                    trigger=Trigger(event=EventId(event), kind="feeling", speaker=None, words="x"),
+                    shuffle_people=True,
+                ),
+                ConsultDeps(
+                    ask=ask,
+                    newest=lambda base=base: NewestState(
+                        situation=base, observation=offered_observation()
+                    ),
+                    current=lambda: True,
+                    submit=accept,
+                    clock=lambda: 0.0,
+                    sleep=asyncio.sleep,
+                    policies=_policies(),
+                    limits=ConsultLimits(expiry=NEVER, max_calls=1),
+                ),
+            )
+        )
+        assert record.outcome == "acted", record
+        (request,) = submitted
+        assert request.action_type == INVITE_ACT and request.target == EntityId("12"), (
+            f"event {event}: Cy is entity 12; the consult submitted {request.target}"
+        )
+        shown_number = int(
+            next(row for row in seen[0].splitlines() if row.endswith(f". invite with {cy}")).split(
+                ".", 1
+            )[0]
+        )
+        targets_seen.add(shown_number)
+    assert len(targets_seen) > 1, "Cy was shown under more than one number across these consults"
