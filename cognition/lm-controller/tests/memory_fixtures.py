@@ -256,3 +256,31 @@ def names_of_everyone() -> list[PerceivedEvent]:
         named(3, CAROL, "Carol Mensah"),
         named(4, DEV, "Dev Raman"),
     ]
+
+
+def conversation_ended(
+    event: int | str,
+    at: int,
+    speaker: EntityId,
+    listener: EntityId,
+    place: EntityId,
+    first_line_at: int,
+    last_line_at: int,
+    lines: int,
+) -> PerceivedEvent:
+    """The conversation pack's `conversation-ended` (action-duration D-AD-1), stated for the pair."""
+    return fact(
+        event,
+        at,
+        "conversation-ended",
+        {
+            "speaker": _ref(speaker),
+            "listener": _ref(listener),
+            "first_line_at": first_line_at,
+            "last_line_at": last_line_at,
+            "lines": lines,
+        },
+        subjects=[speaker, listener],
+        participants=[speaker, listener],
+        place=place,
+    )
