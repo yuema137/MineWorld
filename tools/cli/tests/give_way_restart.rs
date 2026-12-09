@@ -5,9 +5,11 @@
 //!
 //! ```text
 //! the scene    found by its facts, not by the clock: at one instant, one walker's stride makes two or
-//!              more people give way, one of whom stood in the stride's corridor (the hemmed-in person)
-//!              and one of whom did not (a neighbour making room). No such instant fails the test as
-//!              INCONCLUSIVE: the scene this test exists for did not happen
+//!              more people give way — one who stood in the stride's corridor and steps farther than a
+//!              nudge can push (260 mm) onto a point another of them stood too near (the hemmed-in
+//!              person), and that other, who stood outside the corridor (a neighbour making room). A
+//!              nudge's second generation cannot pass for it: nudged people move at most 260 mm. No such
+//!              instant fails the test as INCONCLUSIVE: the scene this test exists for did not happen
 //! the walk     the walker's walk that contains it ends `arrived`, with no `stopped-short` in it
 //! restart      the committed prefix at the walker's stride just before that instant — what a crash
 //!              mid-walk leaves on disk — is run again by a new process, which resumes there and
@@ -79,8 +81,10 @@ fn to_segment2(p: Xy, a: Xy, b: Xy) -> i64 {
     (ex * ex + ey * ey) as i64
 }
 
-/// Two radii and a gap: how far a person keeps from a stride's corridor.
+/// Two radii and a gap: how far a person keeps from a stride's corridor, and from another person.
 const APART: i64 = 2 * 250 + 10;
+/// The farthest a nudge pushes anybody: NUDGE_MAX (a radius) plus the gap.
+const NUDGE_REACH: i64 = 250 + 10;
 
 /// The chained give-way, found by its facts: its instant, the walker, the hemmed-in person and the
 /// neighbours who made room, and the index of the walker's last fact before that instant.
@@ -126,11 +130,30 @@ fn chained_give_way(facts: &[EventEnvelope]) -> Option<Scene> {
             if movers.len() < 2 {
                 continue;
             }
-            let (hemmed_in, neighbours): (Vec<u64>, Vec<u64>) = movers.iter().partition(|mover| {
-                before
-                    .get(mover)
-                    .is_some_and(|stood| to_segment2(*stood, *from, *to) < APART * APART)
-            });
+            let (in_corridor, neighbours): (Vec<u64>, Vec<u64>) =
+                movers.iter().partition(|mover| {
+                    before
+                        .get(mover)
+                        .is_some_and(|stood| to_segment2(*stood, *from, *to) < APART * APART)
+                });
+            // The hemmed-in person steps farther than a nudge can push (NUDGE_MAX + GAP), onto a
+            // point a neighbour stood too near: that excludes a nudge's second generation, whose
+            // people are pushed at most 260 mm by the first.
+            let hemmed_in: Vec<u64> = in_corridor
+                .into_iter()
+                .filter(|mover| {
+                    let (Some(stood), Some(now)) = (before.get(mover), moved.get(mover)) else {
+                        return false;
+                    };
+                    let step2 = (now.0 - stood.0).pow(2) + (now.1 - stood.1).pow(2);
+                    step2 > NUDGE_REACH * NUDGE_REACH
+                        && neighbours.iter().any(|neighbour| {
+                            before.get(neighbour).is_some_and(|was| {
+                                (now.0 - was.0).pow(2) + (now.1 - was.1).pow(2) < APART * APART
+                            })
+                        })
+                })
+                .collect();
             if !hemmed_in.is_empty() && !neighbours.is_empty() {
                 return Some(Scene {
                     at,
