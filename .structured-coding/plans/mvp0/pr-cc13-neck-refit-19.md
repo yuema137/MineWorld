@@ -71,11 +71,11 @@ profile close-up; `P-1_side` frames the whole body. No gate reads the new frame.
 
 | # | Commit | Implementation | Validation | Review |
 | --- | --- | --- | --- | --- |
-| C1 | this design | [x] | N/A (docs) | [ ] |
-| C2 | `pose_sheet.gd` P-8 neck profile shot | [ ] | [ ] a before sheet renders it | [ ] |
-| C3 | the 19 re-fitted `.gltf`/`.bin` | [ ] | [ ] compare + texture SHA per body | [ ] |
-| C4 | neck blocks, findings removed, 2D walk sheets | [ ] | [ ] ground judged, check_cast, mutants | [ ] |
-| C5 | PIPELINE §15.3, step-26 F-S26-13, this ledger's evidence | [ ] | [ ] check_doc_headings | [ ] |
+| C1 | this design | [x] | N/A (docs) | [x] self-review against #662 |
+| C2 | `pose_sheet.gd` P-8 neck profile shot | [x] | [x] 38 sheets render it | [x] |
+| C3 | the 19 re-fitted `.gltf`/`.bin` | [x] | [x] parity + texture SHA per body | [x] |
+| C4 | neck blocks, findings removed, 2D walk sheets | [x] | [x] ground judged, check_cast, mutants, pytest 287 | [x] |
+| C5 | PIPELINE §15.3, step-26 F-S26-13, this ledger's evidence | [x] | [x] check_doc_headings | [x] |
 
 ## 6. Evidence
 
@@ -123,6 +123,18 @@ between `main` and the new run: 18 bodies identical. Alice Moreau: `ground.arms.
 `hand_mm` 68.0 -> 67.9 (both shallower), and the frame index of the walk's and jog's lowest point (28 -> 29,
 27 -> 0; the depth unchanged). The full blocks are recorded as measured. `ground_findings.json` unchanged; CC-9,
 CC-10, CC-11 pass.
+
+**I-3, the S34-f sit gates.** `cast.py sit-gates --zones` over every body (scratch, not recorded): every gated row
+of the 19 (ROM, ground, G-13, shoulder girdle, cuts) is unchanged. Only zone readings move, on 5 bodies:
+`trunk_back_mm` (the farthest hips-to-neck vertex behind the pelvis point, so it includes the re-weighted neck) by at
+most 3.6 mm (Celia, Dario, Erin, Grace, Hugo), arm zones by at most 0.3 mm, and in the aggregate
+`clients/3d-spike/assets/characters/sit_zones.json` the 0.75 m trunk band 0.1338 -> 0.1372 m and the −0.20 band
+0.2281 -> 0.2296 m. The same run also moved Wes Calloway's recorded girdle rows by up to 0.3° though his body is
+untouched here, so the probe is not exactly reproducible on that row. **Bounded discovery D-1, not recorded here:**
+`sit_zones.json` is pinned by SHA in `tools/cli/tests/fixtures/seat-surfaces.json` and drives furniture clearance
+(`pieces.gd`, `streetscape.gd`), which is the sitting lane's; re-recording it with the zones and the fixture is a
+follow-up for that lane. The diff is kept at
+`/Users/yuema137/mineworld-worktrees/cast-scratch-refit19c/sit-zones-refit.diff`.
 
 **Validation.**
 - `scripts/check_cast.py`: PASS (exit 0); with `MINEWORLD_CC13_REAL_BYTES` naming all 19 (every tilt re-read from
