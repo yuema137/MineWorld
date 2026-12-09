@@ -121,13 +121,21 @@ class ExecutionTests(unittest.TestCase):
         files, others, weights = ci_python_shard.units(ci_layer.PYTHON_AREA_COMMANDS, ci_layer.ROOT)
         self.assertGreater(len(files), 50)
         probe = [w for c, w in zip(others, weights[len(files):]) if ci_layer.MEMORY_SCALE_PROBE in c]
-        self.assertEqual(probe, [ci_python_shard.COMMAND_SECONDS["test_memory_scale_probe"]])
+        # Measured 1083 and 1175 s on windows-2025; an estimate below that is what overran 2/3 on #683's run.
+        self.assertEqual(len(probe), 1)
+        self.assertGreaterEqual(probe[0], 1083.5)
 
         def loads(count: int) -> list[float]:
             shard_of = ci_python_shard.place(weights, count)
             return [sum(w for u, w in enumerate(weights) if shard_of[u] == k) for k in range(count)]
 
         self.assertLessEqual(max(loads(ci_python_shard.FULL_SHARDS)), ci_python_shard.NATIVE_SHARD_SECONDS)
+        # Every measured file still exists (a renamed file would silently fall back to DEFAULT_FILE), and the
+        # shards stay within 10 % of one another by the measured weights (2026-12-09: Windows 3/4 was 59 min).
+        names = {Path(name).name for name in files}
+        self.assertFalse(set(ci_python_shard.LM_FILE_SECONDS) - names)
+        balanced = loads(ci_python_shard.FULL_SHARDS)
+        self.assertLessEqual(max(balanced), 1.1 * min(balanced), balanced)
         self.assertGreater(max(loads(3)), ci_python_shard.NATIVE_SHARD_SECONDS, "three shards are not enough")
 
     def test_the_workflow_runs_every_python_shard_on_every_os(self):
