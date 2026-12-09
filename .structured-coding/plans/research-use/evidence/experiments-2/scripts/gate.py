@@ -6,7 +6,7 @@ require(record, labels) reads RECORD, a committed text file with one line `<sha2
   - the degeneracy file exists and its SHA-256 equals the recorded one (N3: the hash comes from the committed
     record, never from the caller);
   - every row is LM-scoped and its bound is at most the pre-registered 0.10 (N2);
-  - every session label the outcome script is about to use has a row (N1: a missing session is refused, never
+  - the label list is not empty, and every session label the outcome script is about to use has a row (N1: a missing session is refused, never
     read as "not degenerate").
 It returns the set of those labels marked degenerate, which the outcome script excludes (with their paired seeds)
 and reports.
@@ -21,6 +21,9 @@ PREREGISTERED_BOUND = 0.10
 
 
 def require(record, labels):
+    labels = list(labels)
+    if not labels:
+        raise SystemExit("gate: no session labels given; an outcome script must name the sessions it uses")
     record = Path(record)
     try:
         sha, _, rel = record.read_text(encoding="utf-8").strip().partition("  ")
