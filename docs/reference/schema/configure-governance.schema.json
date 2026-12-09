@@ -52,6 +52,37 @@
       ],
       "type": "object"
     },
+    "RawChange": {
+      "additionalProperties": false,
+      "description": "One scheduled ballot-free change as written.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/TimeOfDay",
+          "description": "The local time it applies at, HH:MM; it must lie after the world's beginning."
+        },
+        "change": {
+          "$ref": "#/$defs/Change",
+          "description": "enact or repeal. A change that makes no difference when it comes due is stated as passed over."
+        },
+        "day": {
+          "description": "The world day it applies on, 0 … 36 500; day 0 is the day the world begins.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "provision": {
+          "$ref": "#/$defs/ProvisionId",
+          "description": "The provision it changes: one `provisions` declares."
+        }
+      },
+      "required": [
+        "provision",
+        "change",
+        "day",
+        "at"
+      ],
+      "type": "object"
+    },
     "RawProvision": {
       "additionalProperties": false,
       "description": "One provision as written.",
@@ -181,6 +212,13 @@
         }
       },
       "type": "object"
+    },
+    "scheduled": {
+      "description": "Ballot-free changes the author schedules, at most 64 (`ARC-385`): each enacts or repeals a provision at its instant, with no vote. Never within a scheduled ballot's window on the same provision, and never two for one provision at one instant; at one instant, applied in list order.",
+      "items": {
+        "$ref": "#/$defs/RawChange"
+      },
+      "type": "array"
     }
   },
   "required": [

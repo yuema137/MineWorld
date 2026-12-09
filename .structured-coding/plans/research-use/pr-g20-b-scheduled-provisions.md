@@ -214,3 +214,32 @@ type, and replaying version-1 facts cannot reproduce. The evidence saves stay re
 
 ### Not run locally
 The full workspace suite. CI is the gate.
+
+### C4 — brought onto main (2026-12-24)
+
+G20-A1 is on main (#796), so B's three commits were applied alone to `origin/main @ b86282874`, on the branch
+`impl/g20-b-on-main`. The first two applied without a conflict; in the third both sides had added tests at the end of
+`systems/conversation/tests/provisions.rs`, and all are kept.
+
+What no longer fitted, and what was done:
+
+- [x] **Wording (`ARC-396`, after this freeze).** The pack's sentence for `provision-enacted` and `-repealed` named a
+  ballot. A scheduled change has none, so its sentence ends at the instant and claims no vote.
+  `scheduled-change-passed-over` is a new kind that a Person perceives, so it is worded, and the samples and
+  `wordings.fingerprint` cover the three.
+- [x] **`motivation` answers Provisions too (since MT-1).** It reads only `provision`, so it needs no change.
+- [ ] **The fixture `pre-g20b-governed` is stale.** Six packs of that town have a new version since `94488cea5`
+  (bodies, conversation, economy, employment, group-activity, movement), so the save is expected to be refused for one
+  of them before `governance` is reached. `a_save_from_before_g20b_is_refused_by_name_and_left_as_it_was` is expected to fail
+  until the fixture is written again by a build of the commit just before this one.
+- [ ] §1 says that the provisions line announces the change. Since FR-1 (§6.3) a language-model seat reads no such
+  line. What reaches a Person now: the worded fact at the instant, refusals and offers, and, where the employer has an
+  `announce_topic`, the staff notice, which employment posts for a scheduled change as for a ballot's. A test of that
+  notice for a scheduled change is to be added.
+
+**ENGINEERING_RULES §23.** A scheduled change is a world rule (class (a)): it is declared by the author, applies to every
+Person and chooses for nobody. Its effect reaches everybody as a plain fact, with no reminder and no announcement before
+the instant. Anticipation is therefore not possible unless the author gives a notice of their own.
+
+Validation on this base: `cargo check -p mineworld-governance --tests` passes. No test has been run on it yet; the
+results of C1 to C3 above are from 2026-12-09.
