@@ -1,6 +1,6 @@
 # PR SA: scheduled acts in decision lists
 
-**Lifecycle:** DRAFT r2 (red team 799 R1, R2, N1, N2 addressed; design only; nothing is built until the operator freezes it). Requested by the coordinator on
+**Lifecycle:** DRAFT r3 (red team 799 R1, R2, N1, N2, N3 addressed; design only; nothing is built until the operator freezes it). Requested by the coordinator on
 2026-12-09 for T2 (#766: news seeded through the in-world notices inbox). Scope changed the same day after the red
 team's #798 review: build one shared capability, not a one-off `announcer` model.
 **Base:** `origin/main` at the docs PR's base. Worktree `/Users/yuema137/mineworld-worktrees/plan-announcer`.
@@ -175,7 +175,18 @@ the seat's model:
     accepted answer's action id is reflected in an observation (`acted_through ≥ that id`, the SDK's existing marker)
     that shows the notice. Only observations with `acted_through` at or past the act's action id are used for its
     "done" check, so a stale observation can never trigger a resubmit.
-  - This is per-process state, but reconstructible: after a restart, the board check (issued at or after `P`) covers
+  - **A submit that fails or goes unanswered** (red team 799 N3) must not leave the act pending until a restart. The
+    SDK raises `AnswerLost` when the connection carrying a submit ends before its answer, and `NotConnected` when
+    nothing was sent. The band also stops waiting after `SCHEDULED_ANSWER_S = 30` wall seconds without an answer
+    (a hosted answer normally takes milliseconds). In each case `pending` is cleared and the board check decides, but
+    only on an observation that cannot predate the submit's dispatch:
+    - after `AnswerLost` or `NotConnected`, an observation from a later connection (the SDK's connection number);
+    - after the 30 s timeout, an observation received after the timeout ends.
+    If that observation shows the notice (issued at or after `P`), the act is done; if not, it fires again inside its
+    window. A duplicate is then possible only if the server took more than 30 s to dispatch the first submit; the
+    world's own record would show it, and the schedule report lists every `notice-published` an act caused, so it
+    is never silent. The timeout is wall time, but it only decides when to look again; what the seat does is still
+    decided by the board.  - This is per-process state, but reconstructible: after a restart, the board check (issued at or after `P`) covers
     a post already made, and a submit whose answer was lost is either on the board or not in the world.
   - In-process seats need no `pending`: `run` and the server's in-server controller observe, decide and dispatch
     in one synchronous step, so the next observation always reflects the post.
@@ -194,6 +205,9 @@ the seat's model:
   - not offered: nothing, then fired at the first offered consult inside the window;
   - delayed observation (R2): after a submit, an observation with `acted_through` before the act's id and no notice
     yields nothing (pending), not a second request;
+  - unanswered submit (N3): after a submit with no answer within 30 s, an observation received after the timeout
+    that shows the notice issued at or after `P` yields nothing (done); one without it yields the request again;
+    an observation received before the timeout yields nothing (still pending);
   - a walk stride (`run`): the band does not run.
 
 ### 4.3b Where the code lives (red team 799 N1)
