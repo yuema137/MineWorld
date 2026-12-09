@@ -1,6 +1,6 @@
 # PR design — `home`: each Person's home Place
 
-**Lifecycle: DRAFT r2, 2026-12-09 (red-team B1, B2 and nits addressed). NOT FROZEN.** Nothing in this document authorizes implementation. It becomes
+**Lifecycle: DRAFT r3, 2026-12-09 (red team: r2 passed with nits, applied in r3). NOT FROZEN.** Nothing in this document authorizes implementation. It becomes
 implementable only after the operator approves a freeze. §16 lists the operator questions. The execution contract
 in §17 is a draft until then.
 
@@ -247,14 +247,20 @@ fact type rather than reusing `housed`.
 - **Other packs read `Home` server-side** through the read API (§8). That is world state read by Systems, not
   disclosure. What they reveal in their own facts is their own design's decision; for example, `messages`'
   `recipient-unreachable` is governed by `pr-messages-pack.md`.
-- **Whether a known person can receive letters (red team B2; a requirement on `messages`, recorded here because
-  `home` is what makes it possible).** MSG-b's prompt line "people I can write to: known people who have a home"
-  needs each sender to learn, about each person they know, whether a letter can reach them. Neither design provided
-  that disclosure. The rule is:
-  - `messages`, not `home`, discloses it, because "can receive letters" is a post concept. A world with `home` and
+- **Whether a known person has a postal address. PROPOSED; not binding until Q9 is ruled** (red team B2). It is a
+  requirement on `messages`, recorded here because `home` is what makes it possible. Once the operator rules on Q9,
+  the amended `pr-messages-pack.md` becomes the authority for this rule, and this paragraph only points to it.
+
+  MSG-b's prompt line "people I can write to: known people who have a home" needs each sender to learn, about each
+  person they know, whether that person has an address a letter can be sent to. Neither design provided that
+  disclosure. The proposed rule:
+  - `messages`, not `home`, discloses it, because a postal address is a post concept. A world with `home` and
     without `messages` must reveal nothing about anybody's home.
-  - It is a **boolean per known person**, for example `{ "can-receive-letters": true }`, true exactly when
-    `home_of(person)` is `Some`.
+  - It is a **boolean per known person**, `{ "has-postal-address": true }`, true exactly when `home_of(person)` is
+    `Some`.
+  - It promises an address, not delivery. A full mailbox or a recipient's death is still discovered only at
+    delivery time, as a `message-undeliverable` return under `messages`' existing rules. The name says "address", not
+    "can receive", so that it never claims more.
   - It is disclosed only to an observer who knows that person, by `messages`' own rule for "known".
   - It **never names or implies which home**: no PlaceId, no place name, no housemates. Two people who share a home
     are indistinguishable from two who do not.
@@ -685,7 +691,7 @@ change.
 | M9 | The reduction is moved into `seed` (a write at load, not a reduction), so replay from the log loses `Home` | a2 `kill_and_resume` (replay) |
 | M10 (HOME-b) | One Social Café person file's home differs from Market Town's copy | b1 `ac1_composability` check 3 |
 | M11 (HOME-b) | One person's home differs from their routine's `home` segment | b1 `homes.rs` |
-| M12 | A build in which installing `home` perturbs worlds that do not enable it. Planted as a one-line change reachable from every world, for example `home`'s registration also adding it to an extension list that every world consults, or failing that, any one-step perturbation of a shared constant in the mutant build | a2 base-build parity: `summary-300` differs from `baselines.txt` and `ci_parity.py diff` names the world |
+| M12 | A build in which installing `home` perturbs worlds that do not enable it. Planted through `home`'s own registration in `systems/installed/src/lib.rs`: `HomeSystem` is also added to an extension list that every world consults (for example an `advance` stop or a presence arrival resolver), so a world that never names `home` is still perturbed. The implementer picks the list whose consultation is unconditional and records which. No unrelated constant is touched | a2 base-build parity: `summary-300` differs from `baselines.txt` and `ci_parity.py diff` names the world |
 | M13 | A refused `housed` still records a fact (the refusal is turned into an accepted no-op) | a1 (iii) log-length assertion |
 
 ## 16. Operator questions (each with a recommendation)
@@ -738,11 +744,15 @@ change.
   - (b) Split The Flats into per-flat Places now, or add the relation now.
 
   **Recommend (a).** Per-flat Places (A-3) and the relation with households (A-2) come later.
-- **Q9. A messages amendment: "can receive letters" (red team B2).** MSG-b's "people I can write to: known people
-  who have a home" needs a disclosure that neither design has. **Recommend:** `messages` discloses, to an observer,
-  for each person that observer knows, one boolean `can-receive-letters` (true exactly when `home_of` is `Some`),
-  and never which home (§7). It is recorded as a revision of the frozen messages design, in MSG-a or MSG-b, as the
-  messages lane proposes. `home` itself discloses nothing to others. This does not block HOME-a.
+- **Q9. A messages amendment: "has a postal address" (red team B2).** MSG-b's "people I can write to: known people
+  who have a home" needs a disclosure that neither design has. **Recommend:**
+  - `messages` discloses, to an observer, for each person that observer knows, one boolean `has-postal-address`,
+    true exactly when `home_of` is `Some`. It never reveals which home (§7, proposed).
+  - The boolean is an address, not a delivery promise. A full mailbox or a death stays a `message-undeliverable`
+    return.
+  - Once ruled, it is recorded as a revision of the frozen `pr-messages-pack.md`, in MSG-a or MSG-b as the messages
+    lane proposes. That document then becomes the authority, and §7 here only points to it.
+  - `home` itself discloses nothing to others. This does not block HOME-a.
 - **Q10. A messages amendment: postal locality for a sender with no home.** The frozen messages design decides
   local (1 day) or far (2–5 days) from the sender's and the recipient's homes. A sender without a home (`wanderer`,
   a newcomer) has none to measure from. The options:
@@ -754,6 +764,12 @@ change.
   **Recommend (a).** A postmark records where a letter was posted, so this is the realistic rule, and it keeps
   `wanderer` able to write. A sender without a home has no address for returns, so a `message-undeliverable` still
   reaches them as their own fact, which needs no address. This is the messages lane's change, reviewed with Q9.
+
+  **Note for the messages lane.** (a) makes `messages` read the sender's current Place at dispatch. That is
+  `presence`'s state (its `Presence` component / `present-in`), read through presence's published API, never
+  decoded from a copy of its shape. The messages design must then record `presence` as a read. It already uses
+  presence-priced spatial requirements, so check whether `presence` is already a declared dependency or must
+  become one.
 
 ## Later amendments (not in this PR; each its own design)
 
@@ -828,6 +844,12 @@ NORMAL STOP:             each PR READY FOR OPERATOR REVIEW with CI green on the 
     - I-H6 normalizes event ids inside payloads, and names divergence from fact-sequence-keyed randomness as a stop;
     - b1 audits the MCP agent's view tests, goldens and fixtures;
     - a1 (iii) asserts that a refusal records no fact (M13).
+- **r3** (2026-12-09): the red team passed r2 with nits.
+  - N-r2-1: §7's messages rule is marked PROPOSED; after Q9 the amended `pr-messages-pack.md` is the authority.
+  - N-r2-2: `can-receive-letters` is renamed `has-postal-address`, and the text states that a full mailbox or a death
+    stays a `message-undeliverable` return.
+  - N-r2-3: Q10 (a) carries a note for the messages lane: it reads presence's location.
+  - N-r2-4: M12 goes only through `home`'s registration; the shared-constant fallback is dropped.
 
 ## 18. Progress and evidence
 
@@ -835,3 +857,5 @@ NORMAL STOP:             each PR READY FOR OPERATOR REVIEW with CI green on the 
   production code.
 - 2026-12-09: r2 addresses the red team's B1, B2 and nits (Revisions). Awaiting the re-review and the operator's
   answers to Q1–Q10.
+- 2026-12-09: r2 passed the red team with nits; r3 applies N-r2-1 … N-r2-4. Awaiting the operator's answers to
+  Q1–Q10, then the freeze.
