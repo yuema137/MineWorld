@@ -299,12 +299,14 @@ The 12-person gate on Windows has outgrown the 120 minutes of the note of 2026-1
 
 | Night | Run | Windows | Linux | macOS |
 | --- | --- | --- | --- | --- |
-| 12-02 | 46837570854 | 98.7 min (about 89 of them the test) | 63.0 | 87.7 |
-| 12-06 | 47687140210 | 108.3 | 63.7 | 64.3 |
+| 12-02 | 46837570854 | 98.7 min (about 89 of them the test), failure | 63.0, failure | 87.7, failure |
+| 12-06 | 47687140210 | 108.3, failure | 63.7, failure | 64.3, failure |
 | 12-07 (dispatch) | 47927508779 | cancelled at 120: an uncached 11.3 min build, then the test still running after 107 min | 61.8 | 71.9 |
 | 12-07 | 47948251700 | 93.2 | 102.7 | 65.2 |
 | 12-08 | 48170943626 | 72.5 | 100.7 | 75.3 |
 
 - **Windows now has 240** (about 2.2x the slowest finished night). A cancelled night proves nothing about the gate; a longer cap costs only when the job actually runs long.
+- On 12-02 and 12-06 every OS's job ended in failure (12-06: the S-7 steady state, #736). A failing gate may stop before its end, so those times are lower bounds; the later rows succeeded.
 - **Linux now has 180.** It took 102.7 min on 12-07 (47948251700) and 100.7 on 12-08 (48170943626), only a 1.17x margin under 120. 180 is about 1.75x the slowest.
+- **The Linux jump is open as #779.** From about 63 min to about 101 min between 7d9236e6 and c6324fcd. The higher cap must not hide a regression, and #779 holds the cause until it is found.
 - **macOS keeps 120.** Its worst was 87.7 min on 12-02 (46837570854), about 1.37x margin.
