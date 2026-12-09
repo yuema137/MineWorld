@@ -135,7 +135,7 @@ macOS、Linux 和 Windows 上运行。或者用几句话描述一个世界，让
 | **无头模拟** | ✅ Market Town 只靠规则控制器就能活几个月的游戏时间：人们睡觉、工作、领工资、买食物吃（以千卡计），还会聊天。同一个种子，同一个结果。崩溃后存档能接着运行；`inspect`、`biography`、`perceived` 和 `replay` 读取存档。 |
 | **研究工具** | 🚧 实验运行器（参数扫描、重复运行）和数据导出，排在社会模拟里程碑之后。 |
 | **2D 客户端** | ✅ Market Town：走路、说话、邀请、购买、赠送和吃东西，全部通过服务器提供的菜单。 |
-| **3D 客户端** | ✅ Social Café 和 Market Town：走、跑、跳、进入建筑、说话、购买、坐下。🚧 在 Market Town 通过启动时间检查之前，3D 启动器打开的是 Social Café；Lakeside 的 3D。 |
+| **3D 客户端** | ✅ Social Café 和 Market Town：走、跑、跳、进入建筑、说话、购买。🚧 坐下和站起；在 Market Town 通过启动时间检查之前，3D 启动器打开的是 Social Café；Lakeside 的 3D。 |
 | **控制器** | ✅ 规则、motivated、语言模型（本地或在线）、真人或外部 agent，每个 Person 单独选择。 |
 | **agent 当玩家** | ✅ 一个 Python 库和一个 MCP 服务器，所以 Claude Code 等 agent 和人遵守同样的规则来玩（[`clients/agent`](clients/agent/README.md)）。 |
 | **一起玩** | ✅ 邀请码、断线重连，以及一个没人在线时也继续活着的托管小镇。 |

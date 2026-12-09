@@ -145,7 +145,7 @@ let your own coding agent build it: [`docs/onboarding/`](docs/onboarding/README.
 | **Headless simulation** | ✅ Market Town lives for months of game time with rule controllers only: people sleep, work, are paid, buy and eat food (counted in kcal), and talk. Same seed, same result. Saves resume after a crash; `inspect`, `biography`, `perceived` and `replay` read a save. |
 | **Research tooling** | 🚧 An experiment runner (sweeps, repeated runs) and data export come after the social-simulation milestone. |
 | **2D client** | ✅ Market Town: walk, talk, invite, buy, give and eat, all through menus the server provides. |
-| **3D client** | ✅ Social Café and Market Town: walk, run, jump, enter buildings, talk, buy, sit. 🚧 The 3D launcher opens Social Café until Market Town passes a start-time check; Lakeside in 3D. |
+| **3D client** | ✅ Social Café and Market Town: walk, run, jump, enter buildings, talk, buy. 🚧 Sitting down and standing up; the 3D launcher opens Social Café until Market Town passes a start-time check; Lakeside in 3D. |
 | **Controllers** | ✅ Rules, motivated, a language model (local or online), a human, or an outside agent, per Person. |
 | **Agents as players** | ✅ A Python library and an MCP server, so Claude Code and other agents play under the same rules as humans ([`clients/agent`](clients/agent/README.md)). |
 | **Playing together** | ✅ Invite codes, reconnects, and a hosted town that keeps living while nobody is online. |
