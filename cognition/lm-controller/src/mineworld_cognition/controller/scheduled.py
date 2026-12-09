@@ -8,7 +8,8 @@ its triggers, and calls no model for it:
 due        the acts with P ≤ t ≤ P + 60·window_minutes, earliest by (P, list order)
 skipped    an act already submitted (its answer logged: the world's outcome, a refusal final) or waiting
            (`SeatBand`); an act my own notice-board shows done since P
-offered    the first remaining act the world offers now (publish-notice, no target, available) → its request
+offered    the first remaining act, if the world offers it now (publish-notice, no target, available) → its
+           request; when it is not offered, nothing (the seat decides as usual; red team 807 N3)
 ```
 
 The pure half is the same function as the Rust band, held to it by the shared vectors
@@ -84,8 +85,10 @@ class ScheduledAct(CognitionModel):
 # ── The pure band: the Rust band's rules ───────────────────────────────────────────────────────────
 
 
-def offered(observation: Observation) -> bool:
-    """`publish-notice` offered with no target and available now."""
+def offered(act: ScheduledAct, observation: Observation) -> bool:
+    """`act`'s offer is available now: for `publish-notice`, offered with no target and available. Per act, as the
+    Rust adapter's `offered`, so an act kind whose offer differs per act (`send-message`, #798) fits unchanged."""
+    del act  # every publish-notice act shares the one offer
     return any(
         affordance.action_type == PUBLISH_NOTICE
         and affordance.target is None
@@ -146,15 +149,15 @@ def request_for(act: ScheduledAct, observation: Observation) -> ActionRequest:
 def due(
     acts: Sequence[ScheduledAct], observation: Observation, skipped: Iterable[int]
 ) -> int | None:
-    """The act to perform now: due, not skipped, not done, offered — earliest by (P, list order)."""
+    """The act to perform now: the earliest due act, by (P, list order), neither skipped nor done — and only if the
+    world offers it; when it is not offered, none (the seat decides as usual; no later act fires in its place)."""
     skip = set(skipped)
     order = sorted(range(len(acts)), key=lambda index: (acts[index].instant, index))
     for index in order:
         act = acts[index]
-        if index in skip or not act.covers(observation.at):
+        if index in skip or not act.covers(observation.at) or done(act, observation):
             continue
-        if not done(act, observation) and offered(observation):
-            return index
+        return index if offered(act, observation) else None
     return None
 
 

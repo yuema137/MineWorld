@@ -279,3 +279,71 @@ fn a_dispatched_request_realises_its_act_only_inside_the_window_and_once() {
         None
     );
 }
+
+/// An act whose offer is its own (as `send-message`'s will be, #798): offered only when `offered` says so.
+#[derive(Debug)]
+struct OwnOffer {
+    offered: bool,
+}
+
+impl mineworld_decision::ScheduledAct for OwnOffer {
+    fn request(&self, actor: EntityId) -> ActionRequest {
+        ActionRequest::new(
+            actor,
+            mineworld_contracts::ActionRecord::new::<PublishNotice>(b"{}".to_vec()),
+        )
+    }
+
+    fn offered(&self, _: &Observation<Value>) -> bool {
+        self.offered
+    }
+
+    fn done(&self, _: &Observation<Value>, _: WorldTime) -> bool {
+        false
+    }
+
+    fn realised_by(&self, _: &mineworld_contracts::ActionRecord) -> bool {
+        false
+    }
+
+    fn window_below(&self) -> Option<u32> {
+        None
+    }
+
+    fn exclusive_key(&self) -> Option<String> {
+        None
+    }
+}
+
+/// §4.2 step 4 (red team 807 N3): when the earliest due act is not offered, the band returns nothing — the
+/// seat's model decides — even though a later due act is offered; once the earliest is offered, it fires.
+#[test]
+fn an_earliest_act_not_offered_leaves_the_consult_to_the_model() {
+    let entry = |minute: u16, offered: bool| ScheduledEntry {
+        day: 1,
+        minute,
+        window_minutes: 60,
+        act: mineworld_decision::Act::new(
+            "own-offer",
+            std::sync::Arc::new(OwnOffer { offered }),
+            Map::new(),
+        ),
+        at: Position { line: 1, column: 1 },
+    };
+    let seen = Observation::new(
+        EntityId::from_raw(7),
+        WorldTime::from_seconds(86_400 + 455 * 60),
+    );
+    let none = Submitted::new();
+    let blocked = Scheduled::new(vec![entry(450, false), entry(452, true)]).expect("acts");
+    assert_eq!(blocked.due(&seen, &none).map(|(index, _)| index), None);
+    let open = Scheduled::new(vec![entry(450, true), entry(452, true)]).expect("acts");
+    assert_eq!(open.due(&seen, &none).map(|(index, _)| index), Some(0));
+    let mut first_done = Submitted::new();
+    first_done.insert(0);
+    assert_eq!(
+        blocked.due(&seen, &first_done).map(|(index, _)| index),
+        Some(1),
+        "a submitted earliest act is skipped, and the next is tried"
+    );
+}

@@ -382,7 +382,9 @@ DONE:              C1..C5 implemented, validated and reviewed with evidence; eve
 
 **Session:** implementation session, 2026-12-09. Worktree `/Users/yuema137/mineworld-worktrees/impl-sa-scheduled`, branch
 `research-use/pr-sa-scheduled-acts` from `origin/main` `e40c664a1`, with #799's design branch (`255265d7a`) merged in
-(`f8b1ad9c3`) because it was not yet on main. Lifecycle: **IN EXECUTION**. Endpoint authority: implementation, local
+(`f8b1ad9c3`) because it was not yet on main. **PR #807.** Lifecycle: **READY FOR OPERATOR REVIEW — red team
+PASS-WITH-NITS (`_reviews/807-20261209.md`), nits N1–N4 addressed in §9.13; awaiting CI on the final head and the
+coordinator's merge. Implementation context CLOSED / AWAITING OPERATOR ACTION.** Endpoint authority: implementation, local
 checks, semantic commits, branch push, PR creation and CI repair authorized by §8 PUBLICATION and the coordinator's
 kickoff of 2026-12-09; merge is the coordinator's only. Spend $0.
 
@@ -704,3 +706,44 @@ calls it for every seat with acts, and the vector test calls it too. `cargo test
   The hosted test still pins the observable claim (one submit across a delayed observation, then the answer).
 - Mutant 10b does not break the lockstep resume test: after an accepted post the board guards it; the restarted
   hosted test with a refused act owns the log rebuild.
+
+### 9.13 Red-team review of #807 (PASS-WITH-NITS) and the follow-up push
+
+- **N3: the code now matches the frozen §4.2 step 4.** Before, `due` fired the first remaining act that *was*
+  offered, so an earliest act that was not offered let a later one fire in its place. The frozen text takes the
+  earliest remaining act (neither submitted nor done) and, if the world does not offer it, returns nothing: the
+  seat's model decides. Both bands now do exactly that: Rust `Scheduled::due`, and Python `due`, whose `offered`
+  now takes the act as the Rust adapter's does. With `publish-notice` alone the two rules give the same result
+  (every act shares one offer); they differ once an act kind's offer varies per act (`send-message`, #798).
+  Pinned with a stub act whose offer is its own: Rust `an_earliest_act_not_offered_leaves_the_consult_to_the_model`;
+  Python `test_an_earliest_act_not_offered_leaves_the_seat_to_its_model`. Planting the old rule fails both.
+- **N1: the board check as the only guard, hosted.**
+  `test_with_the_log_gone_the_board_alone_keeps_an_accepted_act_from_a_second_post`: an accepted act; the
+  decision log removed; a restart inside the window. With the notice on the board, nothing is sent. Without the
+  notice, one submit is sent (with neither the log nor the board, nothing else guards the act). This is now the
+  integration home for mutant 10: the LM board check dropped fails it.
+- **N2: the in-server `answered` branch.** `tools/cli/tests/scheduled.rs`
+  `the_in_server_seat_submits_a_refused_act_once` runs the real `server --town --solo --time-scale 60 --cadence 1`
+  with `--save`. hana's act on an undeclared topic is refused once and never tried again over eight further
+  wall seconds of lattice consults; the check reads the schedule report. Mutant: marking submitted on
+  `HostedAnswer::Refused` instead of `Answered` gives nine refusals and fails the test. No server-crate change:
+  the test goes through the real binary, not a test-only constructor.
+- **Red team edge (recorded):** if the LM seat's *own*, model-driven `publish-notice` on the same topic
+  supersedes the scheduled copy on the board, the act no longer reads as done. The Python band, which does not see
+  a Rust-fallback post, could then post the act again inside its window. This is rare, journaled, and listed by
+  the schedule report (every attempt). It lies inside §4.2's tolerance for repeated attempts that the observation
+  cannot disclose.
+- **The realism gap is filed:** #810, "notices offers publish-notice to sleepers (realism)".
+- **N4: size, existing debt that grew.** `tools/cli/src/run.rs` (808 → ~840 lines) and
+  `cognition/lm-controller/src/mineworld_cognition/controller/seat.py` (~840 → ~930) were already past the 800-line
+  strong warning before this PR. The scheduled logic itself lives in new modules (`cognition/scheduled`,
+  `tools/cli/src/scheduled.rs`, `schedule_report.rs`, `controller/scheduled.py`); the two files only wire it in.
+  Recorded as existing debt that grew, not new debt; a split of `run.rs` (its consult and its `Begun`) and of
+  `seat.py` (its task bodies) is a follow-up for their owners. The duplicated `copy_dir` / `replaced_once` test
+  helpers (`tests/scheduled.rs` and `tests/notices.rs`) are minor test debt.
+- **Validation of this push (local, through slots):** `cargo test -p mineworld-scheduled` 16 PASS (13 read,
+  3 band); `-p mineworld-cli --test scheduled` 7 PASS; clippy `-D warnings` and `fmt --check` PASS. Python:
+  `test_scheduled_band.py` 22, `test_scheduled_seat.py` 3, plus `test_lockstep_scheduled.py`,
+  `test_lockstep_seat.py`, `test_controller_seat.py` (53) PASS; ruff, ruff format and strict pyright PASS. The whole
+  lm-controller directory passed at `ed246d63b` (941 passed, 5 skipped, 57 deselected). This push changes only
+  `scheduled.py`'s `due`/`offered` and adds tests, and the affected test files were re-run.

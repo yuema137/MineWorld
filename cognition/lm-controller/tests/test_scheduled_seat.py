@@ -241,3 +241,37 @@ def test_a_restarted_process_rebuilds_what_it_submitted_from_its_log(tmp_path: P
     (record,) = _scheduled(tmp_path)
     assert record["answer"] == "rejected:unknown-topic"
     assert run(second()) == 0, "the refused act is not sent again by a restarted process"
+
+
+def test_with_the_log_gone_the_board_alone_keeps_an_accepted_act_from_a_second_post(
+    tmp_path: Path,
+) -> None:
+    """Red team 807 N1: the board check as the only guard. An accepted act, then its decision log removed (lost or
+    rotated away), then a restart inside the window: the notice on the seat's board says the act is done, so nothing
+    is sent; and without the notice, it is sent again — so the board check alone decides."""
+
+    async def first() -> None:
+        link = Link(welcome(resume=1), _observation(1, P, acted_through=None, posted=False))
+        task = asyncio.create_task(_runner(tmp_path, ScriptedServer(link)).run())
+        await until(lambda: len(_submits(link)) == 1, "the scheduled submit")
+        token = _submits(link)[0]["token"]
+        accepted = {"accepted": {"events": ["9"]}}
+        link.say(json.dumps({"t": "result", "token": token, "action_id": "5", "result": accepted}))
+        await until(lambda: len(_scheduled(tmp_path)) == 1, "the scheduled record")
+        await _stop(task)
+
+    async def restarted(posted: bool) -> int:
+        link = Link(welcome(resume=2), _observation(1, P + 900, acted_through=None, posted=posted))
+        task = asyncio.create_task(_runner(tmp_path, ScriptedServer(link)).run())
+        await until(lambda: "join" in link.kinds(), "the join")
+        link.say(_observation(2, P + 1_800, acted_through=None, posted=posted))
+        await _settle()
+        sent = len(_submits(link))
+        await _stop(task)
+        return sent
+
+    run(first())
+    for log in (tmp_path / "store").glob("alice.decisions.jsonl*"):
+        log.unlink()
+    assert run(restarted(posted=True)) == 0, "the board shows the act done"
+    assert run(restarted(posted=False)) == 1, "with neither log nor notice, nothing else guards it"

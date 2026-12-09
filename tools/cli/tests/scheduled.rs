@@ -26,6 +26,7 @@
 //! Test 5 (an empty schedule changes nothing) is the template test, `decision_models.rs`, unchanged.
 
 mod headless;
+mod support;
 
 use std::path::{Path, PathBuf};
 
@@ -438,5 +439,86 @@ fn the_schedule_report_names_each_outcome() {
     assert_eq!(
         document["acts"][2]["attempts"][0]["answer"],
         "unknown-topic"
+    );
+}
+
+/// Red team 807 N2: the in-server seat's `answered` branch (`server --town`). hana posts on the undeclared
+/// `nowhere` at day 0 07:05; at time scale 60 and cadence 1 her lattice consults come once a wall second, so the
+/// window holds dozens of them. The world refuses the act (`HostedAnswer::Answered` with a rejection); marking it
+/// submitted on that answer is what keeps it from being tried again, so after several more consults the save
+/// still holds exactly one attempt.
+#[tokio::test]
+async fn the_in_server_seat_submits_a_refused_act_once() {
+    let decisions = format!(
+        "scheduled:\n  - seat: hana\n    acts:\n      - {{ day: 0, at: \"07:05\", act: publish-notice, \
+         topic: nowhere, text: \"{TEXT}\", valid_for_minutes: 240 }}\n"
+    );
+    let town = Town::new("scheduled-hosted", &decisions);
+    let (world, file, save) = (town.world(), town.decisions(), town.save("save"));
+    let mut server = support::Server::start(&[
+        "server",
+        &world,
+        "--town",
+        "--solo",
+        "--time-scale",
+        "60",
+        "--cadence",
+        "1",
+        "--save",
+        &save,
+        "--decisions",
+        &file,
+    ])
+    .await;
+    let attempts = || -> usize {
+        let output = mineworld(&[
+            "decisions",
+            &world,
+            "--decisions",
+            &file,
+            "--schedule-report",
+            &save,
+            "--json",
+        ]);
+        if !output.status.success() {
+            return 0;
+        }
+        let document: serde_json::Value =
+            serde_json::from_str(&stdout(&output)).unwrap_or(serde_json::Value::Null);
+        document["acts"][0]["attempts"]
+            .as_array()
+            .map_or(0, Vec::len)
+    };
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(90);
+    while attempts() == 0 {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "hana never submitted her act"
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    }
+    // Eight more wall seconds: eight more lattice consults of hana's inside the window.
+    tokio::time::sleep(std::time::Duration::from_secs(8)).await;
+    let died = server.kill();
+    assert!(died.killed(), "{died:?}");
+    drop(server);
+    let output = mineworld(&[
+        "decisions",
+        &world,
+        "--decisions",
+        &file,
+        "--schedule-report",
+        &save,
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let printed = stdout(&output);
+    let line = printed
+        .lines()
+        .find(|line| line.contains("publish-notice on nowhere"))
+        .unwrap_or_else(|| panic!("{printed}"));
+    assert_eq!(
+        line.matches("refused unknown-topic").count(),
+        1,
+        "one attempt only: {line}"
     );
 }

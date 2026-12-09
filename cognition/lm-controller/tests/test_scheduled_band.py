@@ -16,6 +16,7 @@ from typing import Any, cast
 import pytest
 from mineworld_sdk.wire.contract import Observation
 
+from mineworld_cognition.controller import scheduled
 from mineworld_cognition.controller.scheduled import ScheduledAct, SeatBand
 
 VECTORS = Path(__file__).resolve().parents[2] / "scheduled" / "tests" / "vectors.json"
@@ -131,3 +132,31 @@ def test_the_shared_vectors_hold_for_the_lm_band(case: dict[str, Any]) -> None:
 def test_every_shared_case_for_python_ran() -> None:
     names = [case["name"] for case in _cases()]
     assert len(names) == 20, names
+
+
+def test_an_earliest_act_not_offered_leaves_the_seat_to_its_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """§4.2 step 4 (red team 807 N3): when the earliest due act is not offered, the band fires nothing, even though a
+    later due act is offered (an act kind whose offer is per act, as `send-message`'s will be)."""
+    case = next(case for case in _cases() if case["name"].startswith("two acts due"))
+    acts = tuple(_act(act) for act in case["acts"])
+    observe = {"t": 114_600, "offered": True, "board": None}
+    observation = _observation(_vectors(), observe)
+
+    def only_bus(act: ScheduledAct, seen: Observation) -> bool:
+        del seen
+        return act.fields.topic == "bus"  # the earliest act, on rail, is not offered
+
+    def every(act: ScheduledAct, seen: Observation) -> bool:
+        del act, seen
+        return True
+
+    monkeypatch.setattr(scheduled, "offered", only_bus)
+    assert scheduled.due(acts, observation, ()) is None
+    monkeypatch.setattr(scheduled, "offered", every)
+    assert scheduled.due(acts, observation, ()) == 1, "the earliest, rail, once offered"
+    monkeypatch.setattr(scheduled, "offered", only_bus)
+    assert scheduled.due(acts, observation, (1,)) == 0, (
+        "a skipped earliest act lets the next be tried"
+    )

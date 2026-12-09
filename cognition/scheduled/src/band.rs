@@ -5,8 +5,8 @@
 //! 1  due        the seat's acts with P ≤ t ≤ P + W, earliest by (P, list order)
 //! 2  skipped    an act this seat already submitted (D-SA-1: its outcome is the world's, a refusal final)
 //!               or that its own observation shows done since P
-//! 3  offered    the first remaining act the world offers now → its request
-//! 4  otherwise  the seat's model decides, unchanged
+//! 3  offered    the first remaining act, if the world offers it now → its request
+//! 4  otherwise  (none remains, or the first is not offered) the seat's model decides, unchanged
 //! ```
 //!
 //! The band is a pure function of (schedule, observation, acts already submitted): no clock, no state of
@@ -80,14 +80,17 @@ impl Scheduled {
             .min_by_key(|(window, _)| window.seconds())
     }
 
-    /// The act to perform now, with its index: due, not submitted, not done, and offered (§4.2 steps 1–4).
+    /// The act to perform now, with its index (§4.2 steps 1–4): the earliest due act, by (P, list order), that
+    /// is neither submitted nor done — and only if the world offers it. When that act is not offered, nothing:
+    /// the seat's model decides, and no later act is fired in its place (red team 807 N3; the frozen text).
     pub fn due(
         &self,
         observation: &Observation<Value>,
         submitted: &Submitted,
     ) -> Option<(usize, ActionRequest)> {
         let now = observation.at();
-        self.order
+        let index = self
+            .order
             .iter()
             .copied()
             .filter(|&index| self.acts[index].covers(now))
@@ -95,12 +98,10 @@ impl Scheduled {
             .find(|&index| {
                 let entry = &self.acts[index];
                 !entry.act.act().done(observation, entry.instant())
-                    && entry.act.act().offered(observation)
-            })
-            .map(|index| {
-                let request = self.acts[index].act.act().request(observation.observer());
-                (index, request)
-            })
+            })?;
+        let act = self.acts[index].act.act();
+        act.offered(observation)
+            .then(|| (index, act.request(observation.observer())))
     }
 
     /// A lattice consult: the band, else the seat's model (and, for a walker the model leaves idle, its next
