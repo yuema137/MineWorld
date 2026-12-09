@@ -16,6 +16,11 @@
 # cut-over (scripts/ci_runner/slot-cutover) is a separate operator step, run afterwards as the operator;
 # until it runs, /Users/Shared/mineworld-slots holds a PAUSE, so a CI job here would wait.
 set -eu
+# A known PATH (gh and git-lfs are Homebrew's), and root's own HOME for the root steps: sudo may keep the
+# operator's HOME, and an installer run as root must never write into it. Operator steps use `sudo -H`.
+PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
+HOME=/var/root
+export PATH HOME
 
 REPO=yuema137/MineWorld
 RUNNER_NAME=mw-mac-1
@@ -120,8 +125,10 @@ if ! dscl . -read "/Groups/$SLOT_GROUP" >/dev/null 2>&1; then
   dscl . -create "/Groups/$SLOT_GROUP" PrimaryGroupID "$sgid"
   dscl . -create "/Groups/$SLOT_GROUP" RealName "MineWorld machine slots"
 fi
-dseditgroup -o edit -a "$OP" -t user "$SLOT_GROUP"
-dseditgroup -o edit -a "$CI_USER" -t user "$SLOT_GROUP"
+for member in "$OP" "$CI_USER"; do
+  dsmemberutil checkmembership -U "$member" -G "$SLOT_GROUP" | grep -q "is a member" ||
+    dseditgroup -o edit -a "$member" -t user "$SLOT_GROUP"
+done
 mkdir -p "$SLOTS"
 chown "root:$SLOT_GROUP" "$SLOTS"
 chmod 0770 "$SLOTS"
@@ -165,7 +172,7 @@ if [ ! -x "$CARGO_HOME/bin/rustup" ]; then
   "$TOOLCHAINS/rustup-init" -y --no-modify-path --default-toolchain none --profile minimal
   rm -f "$TOOLCHAINS/rustup-init"
 fi
-"$CARGO_HOME/bin/rustup" toolchain install "$channel" --profile minimal --component rustfmt,clippy
+"$CARGO_HOME/bin/rustup" toolchain install "$channel" --profile minimal -c rustfmt -c clippy
 if ! "$TOOLCHAINS/bin/cargo-nextest" nextest --version 2>/dev/null | grep -q " $nextest"; then
   CARGO_TARGET_DIR="$TOOLCHAINS/build" "$CARGO_HOME/bin/cargo" +"$channel" install --locked \
     "cargo-nextest@$nextest" --root "$TOOLCHAINS"
@@ -180,7 +187,8 @@ for candidate in "$OP_HOME/.local/bin/uv" /opt/homebrew/bin/uv; do
 done
 [ -n "$uv" ] || die "no uv in $OP_HOME/.local/bin or /opt/homebrew/bin"
 install -m 755 "$uv" "$TOOLCHAINS/bin/uv"
-UV_PYTHON_INSTALL_DIR="$TOOLCHAINS/python" UV_CACHE_DIR="$TOOLCHAINS/uv-cache" "$TOOLCHAINS/bin/uv" python install 3.12
+UV_PYTHON_INSTALL_DIR="$TOOLCHAINS/python" UV_PYTHON_BIN_DIR="$TOOLCHAINS/bin" UV_CACHE_DIR="$TOOLCHAINS/uv-cache" \
+  "$TOOLCHAINS/bin/uv" python install 3.12
 rm -rf "$TOOLCHAINS/uv-cache"
 unset RUSTUP_HOME CARGO_HOME
 chown -R root:wheel "$TOOLCHAINS"
@@ -259,7 +267,7 @@ as_op mkdir -p "$OP_HOME/.config/mineworld"
 
 # --- 9. Preflight as mwci, then start. ----------------------------------------------------------
 step "Preflight as $CI_USER"
-if ! (cd / && as_ci env RUSTUP_HOME="$TOOLCHAINS/rustup" CARGO_HOME="$CI_HOME/.cargo" \
+if ! (cd / && as_ci env TMPDIR=/private/tmp RUSTUP_HOME="$TOOLCHAINS/rustup" CARGO_HOME="$CI_HOME/.cargo" \
   UV_PYTHON_INSTALL_DIR="$TOOLCHAINS/python" UV_PYTHON_DOWNLOADS=never PATH="$JOB_PATH" "$LIBEXEC/preflight"); then
   die "preflight failed (lines above); the daemon is installed but not loaded"
 fi

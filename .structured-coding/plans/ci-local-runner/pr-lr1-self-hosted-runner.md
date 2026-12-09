@@ -487,3 +487,16 @@ Checklist (implementation / validation / review, each with evidence):
   (`ci_impact.GLOBAL_PREFIXES` holds `scripts/ci_`).
 - **F-12 (stray kill guard).** job-completed kills only when it runs as `mwci` itself (`id -un`). Run by anyone
   else, it would otherwise kill the wrong user's processes.
+- **F-13 (install review, commit 5).** A self-review of the root script before publication found these, and
+  each is fixed:
+  - `sudo` may keep the operator's `HOME`, so the script sets `HOME=/var/root` and a fixed `PATH`;
+  - `uv python install` writes `python3.12` shims into `~/.local/bin` unless told otherwise, so it gets
+    `UV_PYTHON_BIN_DIR=$TOOLCHAINS/bin`;
+  - `rustup` components are passed as `-c rustfmt -c clippy`;
+  - a group member already present is not re-added;
+  - preflight runs with `TMPDIR=/private/tmp`, because the operator's per-user temporary directory is closed to
+    `mwci`.
+
+  Run without root, the install refuses at once (`install: refused: run it with sudo`, exit 1). Both plist
+  templates pass `plutil -lint`. The install itself is unexecuted until the operator runs it: **INCONCLUSIVE**
+  until then.
