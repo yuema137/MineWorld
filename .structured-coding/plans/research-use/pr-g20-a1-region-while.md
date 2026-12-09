@@ -309,5 +309,37 @@ and every open PR at commit time.
   `PersistedSystemOutdated` path. No base-build save is committed. The two earlier-build fixtures still name `sleep`
   and `needs`.
 
+### Review round 1 (red team `_reviews/796-20261209.md`, PASS with nits)
+- [x] **N1, a parameter under `while:`.**
+  - Test: `systems/conversation/tests/provisions.rs::a_parameter_under_while_applies_only_while_the_provision_holds`.
+    `{ while: cafe-quiet, range: 500 }` makes Alice and Bob (900 mm apart) `TooFarAway` while the provision holds;
+    the default range is back once it is lifted. 5 tests pass.
+  - Mutant: `talk_terms` reading `range` through `parameters` instead of `parameters_while` fails it.
+- [x] **N2, employment's id check.** The D-A1-1 fix (`interactions::conditions` reads every place) also tightens
+  `employment`'s undeclared-id check: it now sees region-held conditions too. That is harmless today, because
+  employment's region parameter entries cannot carry `while:` and employment declares no regional action under a
+  conditional rule. It would matter if employment later wrote a region rule under `while:`.
+- [x] **N3, exact commands and heads.**
+  - Long record, on head `b319c212c`, through the slot, 2 646 s, Darwin/arm64:
+    `cast-slots/with-slot.sh python3.12 scripts/ci_parity.py record --binary
+    _target-g20/debug/mineworld --profile long --out _evidence/gov-a/a1-long.txt`.
+  - Before the splice:
+    `python3.12 scripts/ci_parity.py baseline check _evidence/gov-a/a1-long.txt scripts/baselines.txt`.
+    FAIL: `sealed-300s` in the four worlds only.
+  - The splice:
+    `python3.12 scripts/ci_parity.py baseline write _evidence/gov-a/a1-long.txt _evidence/gov-a/a1-scratch.txt`
+    (a copy of `scripts/baselines.txt`), then
+    `python3.12 _evidence/gov-a/splice_all.py _evidence/gov-a/a1-scratch.txt scripts/baselines.txt "<reason>"`.
+    It printed `moved: ['sealed-300s']` for each world.
+  - After the splice: the same `baseline check`, PASS for all four worlds. Committed as `94488cea5`. The merge with
+    main `f2d554485` brought in only #774 and CI changes, so nothing touching baseline worlds.
+  - Fixtures, on the C3 working tree of head `000835740`, plus the `conditions` fix later committed in `b319c212c`:
+    `cargo test -p mineworld-cli --test sleep_until --test food_energy --test inspect --test social_composition
+    --test social_sections --test social_interactions --test governance_vote --test posture_life`
+    (log `_evidence/gov-a/a1-cli.log`).
+    - `sleep_until` 7 pass, including
+      `a_market_town_save_from_before_n2_is_refused_by_drift_on_sleep_and_left_as_it_was`.
+    - `food_energy` 7 pass: the pre-fe fixture is still drift on `needs`.
+
 ### Not run locally
 The full workspace suite, LM tests and Godot. CI is the gate.

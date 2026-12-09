@@ -310,3 +310,23 @@ fn no_use_means_no_change_and_an_undeclared_id_is_refused() {
     assert_eq!(ruled.talk(0, 1, HOUR), unruled.talk(0, 1, HOUR));
     let _ = Spoke::EVENT_TYPE;
 }
+
+/// A parameter under `while:` (review N1): `range` narrowed to 500 mm while `cafe-quiet` holds, so Alice and
+/// Bob, 900 mm apart, are too far to talk; restored when it is lifted.
+#[test]
+fn a_parameter_under_while_applies_only_while_the_provision_holds() {
+    let narrow = r#"{ "parameters": [ { "while": "cafe-quiet", "range": 500 } ] }"#;
+    let mut town = town(narrow, BALLOTS, false).expect("begins");
+    assert!(accepted(&town.talk(0, 1, HOUR)), "the default range first");
+    town.vote(1, 2 * HOUR + MINUTE);
+    assert_eq!(
+        town.talk(0, 1, 3 * HOUR),
+        ActionResult::Rejected(Rejection::TooFarAway),
+        "500 mm while it holds"
+    );
+    town.vote(2, 4 * HOUR + MINUTE);
+    assert!(
+        accepted(&town.talk(0, 1, 5 * HOUR)),
+        "lifted: the default again"
+    );
+}
