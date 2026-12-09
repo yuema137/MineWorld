@@ -156,6 +156,17 @@ impl Mode {
         }
     }
 
+    /// The scratch directory's name: `correction-memory`, or `correction-memory-<variant>` for a B2 dry case.
+    pub fn scratch(&self) -> String {
+        match self {
+            Self::Scripted {
+                variant: Some(variant),
+                ..
+            } => format!("correction-memory-{variant}"),
+            _ => "correction-memory".to_owned(),
+        }
+    }
+
     /// The environment of the cognition process: the dry case's name, for its scripted model.
     pub fn env(&self) -> Vec<(&'static str, &'static str)> {
         match self {

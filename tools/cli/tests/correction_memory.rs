@@ -126,7 +126,9 @@ struct Positioned {
 /// hold moves; the clock runs at 3 600× to 07:00 and then at Market Town's 12×. Alice is shown to be at her
 /// counter by her own observation, before any cognition process exists: no model is asked.
 async fn position(mode: &Mode) -> (Run, Hosting, Positioned) {
-    let directory = SaveDir::new("correction-memory");
+    // One scratch per scenario run in this process: the B2 dry cases may run side by side (support's `SaveDir` refuses
+    // a name already in use by another test of the process).
+    let directory = SaveDir::new(&mode.scratch());
     let root = PathBuf::from(directory.path());
     std::fs::create_dir_all(&root).expect("the scratch directory");
     let save = root.join("save").to_str().expect("UTF-8").to_owned();

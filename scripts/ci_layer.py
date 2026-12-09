@@ -484,7 +484,7 @@ PYTHON_AREA_COMMANDS: list[tuple[str, list[str]]] = [
     # the gate's configuration with scripted models (`correction_b2_cognition.py`).
     ("cognition/lm-controller", [
         "cargo", "test", "-p", "mineworld-cli", "--test", "correction_memory", "--",
-        "--ignored", "b2_dry_case_",
+        "--ignored", "b2_dry_case_", "--test-threads=1",
     ]),
     # S31-d AC-d-11: the price clerk on a scripted LM (the real cognition process) and on `price-reporter`
     # post the same kind of notice, in two worlds; ignored in `core` for the same reason as Milestone D.
