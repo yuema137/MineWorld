@@ -2,9 +2,9 @@
 
 **Status.** `DRAFT` pre-registration under the approved plan [`research-plan-social-sim.md`](research-plan-social-sim.md)
 (APPROVED 2026-12-07).
-- Per §9 Q-RP-4, the **persuasion confirmatory sessions** (H3.3) need the operator's budget decision, taken after
-  T2's pilots.
-- The **pilots and the response part** are in the pre-approval.
+- **Operator ruling (2026-12-09, plan §9 Q-RP-9).** The persuasion confirmatory sessions are approved; the budget is
+  US$100 with a hard stop at US$95.0; confirmatory n comes from the pilots, at most 7 per arm, and more goes back to
+  the operator. The talk-forbidden arms return as a matched pair, because they add evidence (below).
 - No luna call is made before #751 and #768 merge and the coordinator gives the go.
 
 **Base.** `origin/main @ 0d446145b`. Worlds come from `_evidence/exp-social-2/scripts/make_variants.py`; decision lists
@@ -76,8 +76,9 @@ that fails the check is **void**: it is excluded and reported.
 | S-ballot-{rule,mot}-p{300,500,700} | ballot | all scripted | `t3-<model>-p<base>` | 1…30 | 7 |
 | S-advocate-{rule,mot}-p500 | ballot-advocate | all scripted | `t3-<model>-p500` | 1…30 | 7 |
 | S-resp-{on,off}-{rule,mot} | resp | all scripted | `t3-resp-<on/off>-<model>` | 1…30 | 3 |
-| L-persuade-{adv,noadv} | ballot-advocate / ballot | all luna | stance not used by LM | pilots 101–102; confirmatory 1…n (operator decision) | 3 |
+| L-persuade-{adv,noadv} | ballot-advocate / ballot | all luna | stance not used by LM | pilots 101–102; confirmatory 1…n, n ≤ 7 (Q-RP-9) | 3 |
 | L-resp-{on,off} | resp | the 6 workers on luna; voters and others scripted | `t3-resp-<on/off>-rule` for the scripted seats | 1…5 each, paired | 3 |
+| L-cut-adv, L-cut-noadv | ballot-advocate / ballot, `talk` forbidden everywhere | all luna | — | 1…3 each | 3 |
 | Q-persuade | ballot / advocate | all Qwen | — | 1…3 each | 3 |
 
 **LM settings:**
@@ -109,9 +110,14 @@ Tests follow plan §2.1: the exact one-sided sign-flip test on d_s − Δ, paire
   electorate** (non-Grace yes ÷ non-Grace electorate), which is secondary. Persuasion may move abstention as well as
   choice.
 
-**Leakage (red-team F4).** H3.3-c and its talk-forbidden arm are dropped. Leakage is controlled by the phrase audit
-(§6), which also checks that the advocate's sentence appears only in Grace's persona. There is no extra arm, so no
-extra spend.
+**Leakage (red-team F4 on #770; reinstated by Q-RP-9).** The phrase audit (§6) checks that the advocate's sentence
+appears only in Grace's persona. In addition, the red team's **matched talk-forbidden pair** runs:
+- **L-cut-adv** (advocate world, `talk` forbidden everywhere) and **L-cut-noadv** (ballot world, `talk` forbidden
+  everywhere), all luna, 3 sessions each, seeds 1–3.
+- **H3.3-c (check, not tested):** cut-adv − cut-noadv yes share (cast, non-Grace), per seed. Its interval must include
+  0. Without talk, Grace's view can reach the other voters only by leakage. Comparing the two cut arms with each
+  other avoids confounding the advocate with the mere availability of talk.
+- The worlds `mt-jobs-ballot-cut` and `mt-jobs-ballot-advocate-cut` are added to `make_variants.py` before the pilots.
 
 ## 6. Prompt-leak audit
 
@@ -121,12 +127,13 @@ extra spend.
 
 ## 7. Cost
 
-- Pilots: 2 × (adv + noadv) at about US$0.42 per session = US$1.7. **This exceeds the plan's US$0.84 for T3
-  pilots,** because persuasion needs paired advocate and no-advocate pilots to estimate SD_d.
-- Response (6 LM seats, 3 days, about US$0.21 per session): 5 + 5 = US$2.1.
-- So T3 within the pre-approval is US$3.8, against the plan's US$2.9.
-- With T2 at US$6.1 and T1 at US$8.4, the pre-approved total is **US$18.3**, still under the US$19.0 hard stop.
-- The confirmatory persuasion sessions (≈ US$6.4) await the operator's decision.
+- Basis (plan §7): about US$0.42 per 3-day, 12-seat session; US$0.21 for the response arm (6 LM seats).
+- Pilots: 2 × (adv + noadv) = US$1.7; they estimate SD_d for H3.3.
+- Persuasion, confirmatory at n ≤ 7: 7 × 2 = US$5.9. Talk-forbidden matched pair: 3 + 3 = US$2.5.
+- Response, n ≤ 7: 7 × 2 = US$2.9.
+- **T3 at n = 7: US$13.0** (plan §7, Q-RP-9 table). At n = 5: US$10.6.
+- Plan total at n = 7 in every theme: US$69.5, under the US$95.0 hard stop (Q-RP-9).
+- **Stop:** n > 7, or a cost above the estimate, returns to the operator.
 
 ## 8. What this does not show
 

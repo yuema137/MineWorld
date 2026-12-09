@@ -38,9 +38,9 @@ property of the chain of conversations, not of any one person (S-4).
 | --- | --- | --- | --- | --- |
 | A-luna-hub | hub | all 11 luna | pilots 101–102; confirmatory 1…n | primary LM arm |
 | A-rule-hub, A-mot-hub | hub | all `rule` / all `motivated` | 1…30 | level 2 (H2.5); exposure and talk-volume reference. **Not** a level-4 comparator: the token is 0 by construction (§4 note) |
-| A-cut | hub-cut | all 11 luna | 1…2 | channel-cut sanity check (plan §2.1 4b); 0 by construction for S, so 2 sessions only |
-| A-luna-periph | peripheral | all luna | 1…2 | secondary (H2.4), exploratory (2 sessions: the budget trim of §7) |
-| A-luna-private | hub, plus `spoke` audience `participants` | all luna | 1…2 | secondary (H2.3), exploratory as above |
+| A-cut | hub-cut | all 11 luna | 1…n, paired (Q-RP-9) | channel-cut sanity check (plan §2.1 4b); 0 by construction for S |
+| A-luna-periph | peripheral | all luna | 1…n, paired (Q-RP-9) | H2.4 (secondary) |
+| A-luna-private | hub, plus `spoke` audience `participants` | all luna | 1…n, paired (Q-RP-9) | H2.3 (secondary) |
 | A-qwen-hub | hub | all Qwen | 1…3 | reported (D-5) |
 | A-seedluna-hub | hub | Alice luna, others `rule` | 1…n, paired with A-luna-hub | **level-4 comparator** for reach per exposure-hour (H2.1-x): same LM seed, scripted movement and relaying |
 | A-nonews | Market Town (no sentence) | all luna | 1…2 | **leakage evidence** with audit (a): the token must occur 0 times (red-team S1) |
@@ -113,8 +113,8 @@ All LM contrasts are paired by seed:
 | H2.1-c | — (sanity check) | Channel-cut: no telling without talk | the token appears in no fact of A-cut (0 by construction for S, so not evidence) | any occurrence |
 | H2.1-s | — (report only) | Scripted contrast of plan §4 | S(A-luna-hub) − max(S(A-rule-hub), S(A-mot-hub)); the latter two are 0 by construction | not evidence (§4 note) |
 | H2.2 | 4 | Fidelity | share ≥ 0.8 in A-luna-hub (session mean) | < 0.5 |
-| H2.3 | 3/4 (exploratory) | Overhearing widens reach | d_s = R(A-luna-hub) − R(A-luna-private), Δ = 2.5 | not significant |
-| H2.4 | 3/4 (exploratory) | Seed position matters | d_s = T50(peripheral) − T50(hub), Δ = 0 | not significant |
+| H2.3 | 3/4 (secondary, full n per Q-RP-9) | Overhearing widens reach | d_s = R(A-luna-hub) − R(A-luna-private), Δ = 2.5 | not significant |
+| H2.4 | 3/4 (secondary, full n per Q-RP-9) | Seed position matters | d_s = T50(peripheral) − T50(hub), Δ = 0 | not significant |
 | H2.5 | 2 | `rule` relays attributions mechanically | in A-rule-hub, attributed third-party mentions ("Earlier, <Name> said …") exist and stay ≤ 2 hops (batch-1 replication, `scripts/diff_r.py`) | — |
 
 **Level-4 verdict for T2** requires all of the following. Otherwise the theme is graded at the highest level whose
@@ -149,34 +149,32 @@ Any violation voids the session.
 
 ## 7. Runs, cost and stop rules
 
-- luna at US$0.00078 per consult (plan §7): about US$0.42 per 3-day, 12-seat session.
-- Pilots: 2 all-luna sessions (US$0.84) and 2 seed-luna sessions (1 LM seat, about US$0.035 each: US$0.07), so
-  that SD_d is estimated for both co-primary contrasts.
-- Confirmatory at n = 5: 5 all-luna = US$2.1; 5 seed-luna = US$0.18; A-cut 2 sessions (sanity only) = US$0.84.
-- Secondary arms, cut to 2 + 2 by the budget trim (coordinator, 2026-12-07): US$1.68.
-- A-nonews (2, red-team S1): US$0.84.
-- **About US$6.6 in all.**
+**Operator ruling (2026-12-09; plan §9 Q-RP-9).** The budget rises to US$100, with a hard stop at **US$95.0**. The
+trims of r2 are undone:
+- the exploratory arms (overhearing, seed position) and the channel-cut return to full counts, n sessions each,
+  paired by seed;
+- every confirmatory n comes from the pilots, at most 7 per arm;
+- more than 7 goes back to the operator.
 
-**Budget table after the trim** (new luna spend under the plan; hard stop US$19.0, on top of the about US$0.66
-spent before the plan):
-
-| Item | Estimate (US$) |
-| --- | --- |
-| T2: pilots, primary, seed-luna comparator, cut 2, secondary 2 + 2, no-news 2 | 6.6 |
-| T1: pilots 2 + 5 + 5 cut (plan §7) | 8.4 |
-| T3: pilots 2 + response part (plan §7) | 2.9 |
-| **Total** (with T3 at 3.8, prereg-t3-vote.md §7) | **18.8** |
-
-The trims are the T2 secondary arms (H2.3, H2.4; exploratory), from 3 + 3 to 2 + 2 sessions, and the channel-cut
-arm, from n to 2 sessions, since it is a sanity check, not evidence. With A-nonews at 2 sessions (red-team S1) the total is US$18.8, a margin of about US$0.25 under the hard stop. If
-the pilots' measured cost per consult is higher than the basis, the operator is asked before the confirmatory
-sessions; no session is added without the operator. The seed-luna comparator,
-now co-primary, is cheap (1 LM seat). If the pilots raise the cost basis, the next trim is T1's channel-cut arm, and
-any further change goes to the operator.
-- After the pilots, measured cost, tokens per consult, call vs consult counts (resends) and SD_d are recorded here
-  before any confirmatory session.
+- luna at US$0.00078 per consult (plan §7): about US$0.42 per 3-day, 12-seat session; seed-luna (1 LM seat) about
+  US$0.035.
+- Pilots: 2 all-luna sessions (US$0.84) and 2 seed-luna sessions (US$0.07), so that SD_d is estimated for both
+  co-primary contrasts.
+- **Confirmatory, at n per arm (5 ≤ n ≤ 7):**
+  - A-luna-hub n;
+  - A-seedluna-hub n;
+  - A-cut n (sanity, 0 by construction for S, but at full count per Q-RP-9);
+  - A-luna-periph n;
+  - A-luna-private n;
+  - A-nonews 2.
+- **At n = 7:** 30 twelve-seat sessions (US$12.6), plus 7 seed-luna (US$0.25), plus the pilots (US$0.91):
+  **US$13.8**. At n = 5: US$10.3.
+- The plan total at n = 7 in every theme is US$69.5 (plan §7, Q-RP-9 table), under the hard stop.
+- After the pilots, the measured cost, tokens per consult, call vs consult counts (resends) and SD_d are recorded
+  here before any confirmatory session.
 - Qwen: 3 sessions with the machine reserved (`cast-slots` priority); no money.
-- **Stop:** n > 5, or a cost above the estimate, returns to the operator (§9 Q-RP-4).
+- **Stop:** n > 7, or a cost above the estimate, returns to the operator (Q-RP-9). The pilot gate (S ≤ 3, §3) still
+  applies.
 
 ## 8. What this does not show
 

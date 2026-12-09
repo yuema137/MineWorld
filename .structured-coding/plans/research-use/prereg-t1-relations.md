@@ -43,7 +43,7 @@ contacts depend on how others treated them before.
 | S-sc-rule, S-sc-mot | Social Café (shipped) | all `rule` / all `motivated` | 1…30, 14 days | robustness |
 | L-luna | decay30 (decline −30) | all luna | pilots 101–102; confirmatory 1…n, n ≥ 6 (§5 Holm) | H1.4 C, D |
 | S-rule-5d, S-mot-5d | decay30 (decline −30), **5 days** | all `rule` / all `motivated` | 1…n and 101–102 | the paired scripted baselines for C and D, same duration as the LM arm |
-| L-cut | decay30 without `relationships`, LM memory off (if G-14 confirms a no-memory policy) | all luna | 1…3 | channel-cut check (§5; not Holm-tested) |
+| L-cut | decay30 without `relationships`, LM memory off (if G-14 confirms a no-memory policy) | all luna | 1…n, paired with L-luna (Q-RP-9) | channel-cut check (§5; not Holm-tested) |
 | L-qwen | decay30 | all Qwen | 1…3 | reported |
 
 **If G-14 cannot turn memory off (red-team N1 on #770),** L-cut keeps the L3 "People I know" familiarity cue and is not a
@@ -104,7 +104,7 @@ Tests follow plan §2.1.
 | **H1.4-C (co-primary)** | 4 | **Regard acts apart from familiarity: a well-known person whose relation soured is invited less** | Session value: the divergence gap of §4, P(invite \| regard < 0) − P(invite \| regard ≥ 100) within familiarity terciles. d_s = (luna gap) − (the more negative of the `rule` and `motivated` 5-day gaps, same seed); decreasing direction, Δ = 0.10; tested on −d_s − Δ. **Only paired differences count:** the `rule` gap is not 0 (+0.10/+0.17; positions are not facts, G-15) | not significant under Holm; or below the feasibility minimum (dropped) |
 | **H1.4-D (co-primary)** | 4 | **luna people form a network that `motivated` does not: ties beyond co-presence** | Session value: friendly-tie clustering − co-presence null at the same density (§4). d_s = (luna value) − (the larger of the `rule` and `motivated` 5-day values, same seed); Δ = 0.10. Second outcome, **isolates** (persons with no friendly tie): luna minus the smaller scripted count; reported with a t-interval, not tested | not significant under Holm; or below the feasibility minimum (dropped) |
 | H1.4-(i) | — (descriptive) | Familiarity percentile of chosen partners | reported for every arm, also conditioned on prompt list position and on L3 rank (§4); **not a test** | — |
-| H1.4-cut | — (check) | No C or D without relation information | in L-cut (3 sessions, if G-14 allows), the C and D session values lie within the scripted range | an effect without relation information, reported as a threat to C and D |
+| H1.4-cut | — (check) | No C or D without relation information | in L-cut (n sessions paired by seed, if G-14 allows), the C and D session values lie within the scripted range | an effect without relation information, reported as a threat to C and D |
 | H1.5 | 4 (report) | Qwen, same protocol | reported; a Qwen-only shortfall is a model limitation | — |
 
 **Pilot feasibility rule (operator ruling).** Before any confirmatory session, the 2 pilot luna sessions must reach
@@ -150,12 +150,12 @@ feasible at this setting", and the Holm family shrinks to the remaining outcome.
 ## 7. Cost and stop rules
 
 - About US$0.70 per 5-day, 12-seat session (plan §7 basis). Scripted 5-day baselines cost nothing.
-- At the minimum n = 6 (Holm): 2 pilots + 6 confirmatory + 3 channel-cut = 11 sessions = **US$7.7**. This is less
-  than the plan's US$8.4: the channel cut is now a 3-session check, not a paired n-session arm.
-- Plan total with T2 US$6.6 and T3 US$3.8: **US$18.1** against the US$19.0 hard stop. A pilot-derived n of 7
-  still fits (US$18.8); n ≥ 8 does not.
-- **Operator gates (rulings Q-RP-4, Q-RP-8):** n of 6 or 7 is approved (2026-12-08); n ≥ 8 is put to the operator
-  first, as is a cost above the estimate. The pilots themselves (US$1.4) are inside the pre-approval.
+- **Q-RP-9 (2026-12-09):** budget US$100 with a hard stop at **US$95.0**. The channel-cut trim is undone: L-cut runs
+  **n sessions, paired by seed** with L-luna, if G-14 allows it at all.
+- At n = 6 (the Holm minimum): 2 pilots + 6 + 6 cut = 14 sessions = **US$9.8**. At n = 7: 16 sessions = **US$11.2**.
+- Plan total at n = 7 in every theme: **US$69.5** (plan §7 Q-RP-9 table), under the hard stop.
+- **Operator gates (Q-RP-8, Q-RP-9):** n up to 7 per arm is approved; n ≥ 8 goes to the operator, as does a cost
+  above the estimate.
 
 ## 8. What this does not show
 
@@ -169,6 +169,10 @@ feasible at this setting", and the Holm family shrinks to the remaining outcome.
 **Operator ruling (2026-12-08, relayed by the coordinator; plan §9 Q-RP-8).** T1 confirmatory runs are approved at
 **up to 7 sessions per arm**, within the US$19.0 hard stop. A pilot-derived n of 6 or 7 therefore needs no further
 question. n ≥ 8 must be asked again. The luna go still waits for #768 to merge and the coordinator's word.
+
+**Operator ruling (2026-12-09; plan §9 Q-RP-9).** The budget rises to US$100 with a hard stop at US$95.0. The
+channel-cut trim is undone (L-cut: n sessions, paired by seed). The 7-per-arm ceiling stands; more than 7 goes back to
+the operator.
 
 `mt-two-quarters-decay30` at decline −30 / 0 / −100, 30 seeds × 14 days each, plus Social Café. Faults 0. Evidence:
 `evidence/experiments-2/results/phase1-t1-*.tsv`.

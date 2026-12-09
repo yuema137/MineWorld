@@ -654,7 +654,24 @@ reproduce the model's setting; "level" is the highest level this plan aims for.
 
 ---
 
-## 7. luna budget (within the US$20 pre-approval)
+## 7. luna budget (within the US$20 pre-approval; superseded by Q-RP-9, 2026-12-09)
+
+**Q-RP-9 update (2026-12-09).** The budget is now US$100, with a **hard stop at US$95.0** cumulative luna spend under
+this plan. The trims below are undone, and every theme's confirmatory n comes from its pilots, at most 7 per arm.
+The full table is computed at the worst case of n = 7 per arm, on the cost basis of this section (US$0.00078 per
+consult, 15 consults per seat-day). Each pre-registration's §7 has the detail.
+
+| Theme | Sessions at n = 7 (luna) | Per session (US$) | Estimate (US$) |
+| --- | --- | --- | --- |
+| T1 relations, 5 days, 12 seats: 2 pilots + 7 + 7 channel-cut | 16 | 0.70 | 11.2 |
+| T2 diffusion, 3 days, 12 seats: 2 + 7 hub + 7 cut + 7 peripheral + 7 participants-only + 2 no-news; seed-luna 2 + 7 (1 seat, US$0.035) | 32 + 9 | 0.42 / 0.035 | 13.8 |
+| T3 vote, 3 days: persuasion 2 × 2 pilots + 7 × 2 + talk-forbidden advocate and no-advocate 3 + 3 (12 seats); response 7 × 2 (6 seats, US$0.21) | 24 + 14 | 0.42 / 0.21 | 13.0 |
+| T6 adaptation, 14 days, 12 seats: 2 pilots + 7 + 7 memory-off | 16 | 1.97 | 31.5 |
+| **Total at n = 7 everywhere** | | | **69.5** |
+
+That is under the US$95.0 hard stop, with a US$25 margin for a higher measured cost per consult: the pilots measure
+it before every confirmatory block. The luna spent before the plan (about US$0.66) is outside this figure. The
+original §7 below is kept as the record of the r2/r3 staged budget.
 
 **Cost basis (r2, red-team N2–N4).**
 - **Prices.** US$0.20 per 1 M input tokens and US$1.20 per 1 M output tokens (spend ledger). Output tokens cost 6×
@@ -755,6 +772,7 @@ by the primary coordinator. They replace the open questions of r1–r3.
 | Q-RP-6 | **Agreed:** `rule` stays relation-blind, as the null baseline | G-2 |
 | Q-RP-7 | **Agreed:** G-13 is resolved by `shuffle_people` in its own `lm-controller` PR, default off | §2.1 item 6, §8 phase 2b |
 | Q-RP-8 (2026-12-08) | **Agreed:** T1 confirmatory runs at **up to 7 sessions per arm**, within the US$19.0 hard stop (Holm across T1's co-primary outcomes C and D needs n ≥ 6; `prereg-t1-relations.md` §5). **8 or more sessions per arm needs asking again.** | §7 stop rules; T1 pre-registration §7, §9 |
+| Q-RP-9 (2026-12-09) | **Agreed** ("实验必须完整必须全面，预算可以加到100美元": the experiments must be complete and comprehensive; the budget may rise to US$100). **(a)** The luna budget rises from the US$20 pre-approval to **US$100**, and the hard stop from US$19.0 to **US$95.0** cumulative luna spend under this plan. **(b)** T3's persuasion confirmatory runs and T6 are approved. **(c)** The money-saving trims are undone: the T1 channel-cut, the T2 exploratory arms (overhearing, seed position) and the T2 channel-cut return to full counts, and T3's talk-forbidden arms return where they add evidence. **(d)** Confirmatory session counts come from the pilot power analysis, at most **7 per arm in every theme**; more than 7 goes back to the operator | supersedes Q-RP-4's spending limits and §7's US$19.0 hard stop; Q-RP-8's 7-session ceiling now applies to every theme. Budget table: §7 note below and each pre-registration |
 
 **Go conditions for luna.** No luna call is made under this plan until all three hold:
 - MA-3b (#751) has merged;
