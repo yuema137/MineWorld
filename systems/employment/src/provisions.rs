@@ -50,6 +50,9 @@ pub struct ProvisionsState {
     /// The provisions `governance-configured` says are in force when the world begins (#769): answered
     /// with `provision-applied` once the section is known too, exactly as an enactment is. Absent from the
     /// encoding when empty, so a world whose provisions all start out of force keeps its bytes.
+    ///
+    /// Genesis-only input, not "currently in force": it is read once, when the second genesis fact is
+    /// reduced, and stays in the state after a repeal. What is in force now is `in_force`.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     in_force_at_genesis: BTreeSet<Condition>,
     in_force: BTreeSet<Condition>,
