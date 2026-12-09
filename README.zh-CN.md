@@ -66,7 +66,7 @@ Vera 走到柜台前再请求一次。这次 System 接受了，把这个事实�
   <img src="docs/assets/readme/compose-packs.webp" alt="Social Café 里你自己的菜单（走、坐），旁边是装了经济包的 Market Town（买咖啡、蛋糕等）；然后是 Lakeside，一个第三方钓鱼包给 Nils 的菜单加上了钓鱼" width="100%">
 </p>
 
-控制器也是一样：把 Alice 从规则切换成语言模型，只是决策文件里的一行。Alice 还是同一个 Person，历史不变，
+控制器也是一样：把 Alice 从规则切换成语言模型，只是决策文件（世界里说明每个 Person 由哪个控制器驱动的清单）里的一行。Alice 还是同一个 Person，历史不变，
 变的只是驱动她的东西。
 
 ## 试一试
@@ -104,7 +104,7 @@ cargo run -p mineworld-cli -- inspect ../market-town-run --last 5     # 最新�
 cargo run -p mineworld-cli -- biography worlds/market-town --save ../market-town-run --person alice
 ```
 
-只想做模拟？一个约 33 MB 的稀疏克隆可以跳过美术资源和 3D 工具：
+只想做模拟？一个约 33 MB 的稀疏克隆（只检出你需要的文件夹的 Git 克隆）可以跳过美术资源和 3D 工具：
 [`docs/HEADLESS_INSTALL.md`](docs/HEADLESS_INSTALL.md)。
 
 ### 2. 走进去（需要 Godot 和 Git LFS）
@@ -137,9 +137,9 @@ macOS、Linux 和 Windows 上运行。或者用几句话描述一个世界，让
 | **2D 客户端** | ✅ Market Town：走路、说话、邀请、购买、赠送和吃东西，全部通过服务器提供的菜单。 |
 | **3D 客户端** | ✅ Social Café 和 Market Town：走、跑、跳、进入建筑、说话、购买。🚧 坐下和站起；在 Market Town 通过启动时间检查之前，3D 启动器打开的是 Social Café；Lakeside 的 3D。 |
 | **控制器** | ✅ 规则、motivated、语言模型（本地或在线）、真人或外部 agent，每个 Person 单独选择。 |
-| **agent 当玩家** | ✅ 一个 Python 库和一个 MCP 服务器，所以 Claude Code 等 agent 和人遵守同样的规则来玩（[`clients/agent`](clients/agent/README.md)）。 |
+| **agent 当玩家** | ✅ 一个 Python 库和一个 MCP 服务器（MCP 即 Model Context Protocol，是 AI agent 调用外部工具的方式），所以 Claude Code 等 agent 和人遵守同样的规则来玩（[`clients/agent`](clients/agent/README.md)）。 |
 | **一起玩** | ✅ 邀请码、断线重连，以及一个没人在线时也继续活着的托管小镇。 |
-| **包** | ✅ 对话、关系、物品、商店、工作、食物、睡眠、天气等 System Pack，其中一个来自另一个仓库；每个世界的规则以数据形式写在它的 Interaction List 里。 |
+| **包** | ✅ 对话、关系、物品、商店、工作、食物、睡眠、天气等 System Pack，其中一个来自另一个仓库；每个世界的规则以数据形式写在它的 Interaction List 里，这是一组说明谁可以在哪里对谁做什么的文件。 |
 | **下载** | 🚧 macOS、Windows 和 Linux 的开箱即用版本随第一个发布版提供。 |
 | **第一个里程碑** | 🚧 分成两部分：MVP-0A 无头社会模拟，MVP-0B 可玩的小镇（[`docs/MVP.md`](docs/MVP.md) §13）。 |
 
@@ -171,6 +171,7 @@ macOS、Linux 和 Windows 上运行。或者用几句话描述一个世界，让
 ## 许可证
 
 MIT，但 `clients/3d-spike/tools/blender/` 里的 Blender 脚本除外：它们使用 Blender 的 GPL 接口，因此是
-GPL-2.0-or-later。来自他人的美术资源是 CC0。每一份美术资源的来源，包括用 AI 工具制作的部分，都列在
+GPL-2.0-or-later。有两类随附文件保留各自的条款，不受 MIT 覆盖：Noto Sans SC 字体，采用 SIL Open Font License 1.1；
+以及用 CMU 动作捕捉数据制作的 3D 坐下动画，可用于研究和商业产品，但不得直接转售。其他第三方美术资源是 CC0。每一份美术资源的来源，包括用 AI 工具制作的部分，都列在
 [`NOTICE`](NOTICE) 里。`docs/images/readme/` 和 `docs/assets/readme/` 里的截图、短片和图表是为本项目制作的；
 短片剪自[介绍视频](https://github.com/yuema137/MineWorld/releases/tag/promo-v2.2)，视频旁白是 AI 生成的声音。

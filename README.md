@@ -74,7 +74,7 @@ editing the engine:
 </p>
 
 The same holds for controllers: switching Alice from rules to a language model is one line in a
-decisions file. Alice stays the same Person with the same history; only what drives her changes.
+decisions file (the world's list saying which controller drives each Person). Alice stays the same Person with the same history; only what drives her changes.
 
 ## Try it
 
@@ -113,7 +113,7 @@ cargo run -p mineworld-cli -- inspect ../market-town-run --last 5     # the newe
 cargo run -p mineworld-cli -- biography worlds/market-town --save ../market-town-run --person alice
 ```
 
-Only want simulation? A sparse clone of about 33 MB skips the art and the 3D tools:
+Only want simulation? A sparse clone (a Git checkout of only the folders you need) of about 33 MB skips the art and the 3D tools:
 [`docs/HEADLESS_INSTALL.md`](docs/HEADLESS_INSTALL.md).
 
 ### 2. Walk around in it (needs Godot and Git LFS)
@@ -147,9 +147,9 @@ let your own coding agent build it: [`docs/onboarding/`](docs/onboarding/README.
 | **2D client** | ✅ Market Town: walk, talk, invite, buy, give and eat, all through menus the server provides. |
 | **3D client** | ✅ Social Café and Market Town: walk, run, jump, enter buildings, talk, buy. 🚧 Sitting down and standing up; the 3D launcher opens Social Café until Market Town passes a start-time check; Lakeside in 3D. |
 | **Controllers** | ✅ Rules, motivated, a language model (local or online), a human, or an outside agent, per Person. |
-| **Agents as players** | ✅ A Python library and an MCP server, so Claude Code and other agents play under the same rules as humans ([`clients/agent`](clients/agent/README.md)). |
+| **Agents as players** | ✅ A Python library and an MCP server (MCP, the Model Context Protocol, is how AI agents call outside tools), so Claude Code and other agents play under the same rules as humans ([`clients/agent`](clients/agent/README.md)). |
 | **Playing together** | ✅ Invite codes, reconnects, and a hosted town that keeps living while nobody is online. |
-| **Packs** | ✅ System Packs for conversation, relationships, items, shops, jobs, food, sleep, weather and more, including one from another repository; each world's rules are set as data in its Interaction List. |
+| **Packs** | ✅ System Packs for conversation, relationships, items, shops, jobs, food, sleep, weather and more, including one from another repository; each world's rules are set as data in its Interaction List, a set of files saying who may do what to whom, and where. |
 | **Downloads** | 🚧 Ready-to-run builds for macOS, Windows and Linux arrive with the first release. |
 | **First milestone** | 🚧 Split in two: MVP-0A, the headless social simulation, and MVP-0B, the playable town ([`docs/MVP.md`](docs/MVP.md) §13). |
 
@@ -183,7 +183,10 @@ Model Context Protocol. If you want worlds like this to exist, a ⭐ helps other
 ## License
 
 MIT, except the Blender scripts in `clients/3d-spike/tools/blender/`, which are GPL-2.0-or-later because
-they use Blender's GPL interface. Art from other people is CC0. Where every piece of art came from,
+they use Blender's GPL interface. Two bundled files keep their own terms, which MIT does not cover: the
+Noto Sans SC font, under the SIL Open Font License 1.1, and the 3D sitting clips, made from CMU motion-capture
+data, which may be used in research and commercial products but may not be resold directly. Other
+third-party art is CC0. Where every piece of art came from,
 including the parts made with AI tools, is listed in [`NOTICE`](NOTICE). The screenshots, clips and diagrams
 in `docs/images/readme/` and `docs/assets/readme/` were made for this project; the clips are cut from the
 [intro video](https://github.com/yuema137/MineWorld/releases/tag/promo-v2.2), whose narration is an
