@@ -516,20 +516,20 @@ change.
      - `dev` left without a home.
    - **Non-goals:** no bundled world changes.
 3. **Implementation plan.**
-   - [ ] `genesis_refusals_by_validate`: `mineworld validate` fails, naming each of:
+   - [x] `genesis_refusals_by_validate`: `mineworld validate` fails, naming each of:
      - `home:` in `places/cafe.yaml` (`SectionNotCarriedHere`);
      - `place: alice` (`SectionNamesUnknownEntity`);
      - `place: nowhere`;
      - `home:` in a copy whose `systems:` lacks `home` (`ContentNeedsASystem` naming `home`).
-   - [ ] `own_home_through_the_server`: a protocol client joins `alice`. Her observation's record about herself has
+   - [x] `own_home_through_the_server`: a protocol client joins `alice`. Her observation's record about herself has
      `home` with her home's PlaceId: the id the loader resolved `apartments` to, read from the save's key table, not
      from `home` itself. A second client on `bob`, in the same Place as Alice, sees no `home` record about Alice.
      `dev`'s own observation has no `home`.
-   - [ ] `kill_and_resume`: the server dies of SIGKILL, and the same command starts it again. Alice's observation
+   - [x] `kill_and_resume`: the server dies of SIGKILL, and the same command starts it again. Alice's observation
      still has the same `home`. `mineworld replay` verifies the save.
-   - [ ] `housed_is_in_nobodys_export`: `mineworld perceived --json --person P` for alice, bob, carol and dev lists
+   - [x] `housed_is_in_nobodys_export`: `mineworld perceived --json --person P` for alice, bob, carol and dev lists
      no `housed`. The save's log holds exactly three `housed`, all with `WorldGenesis` causation.
-   - [ ] `removal_is_refused_until_the_sections_go`: the fixture with `home` removed from `systems:` but its sections
+   - [x] `removal_is_refused_until_the_sections_go`: the fixture with `home` removed from `systems:` but its sections
      kept fails `validate` with `ContentNeedsASystem` naming `home`. With the sections also removed, it validates and
      runs one headless day (seed 7). This is a sanity check of the removal path only. It is **not** the byte-identity
      proof: a stripped copy run by the head binary compares the head with itself (red team B1).
@@ -1034,3 +1034,39 @@ MERGE AUTHORITY:
   non-Person; the place goes through `Seeding::resolve(…, Place)`. `discloses` compares `observer == subject`
   before reading anything; it does not depend on what the observer perceives (M1). The reduction is the only write;
   the declaration owns `Home`, emits and subscribes to `Housed`, and declares no dependency (I-H1, I-H4).
+
+#### a2 — the real binary (evidence)
+
+- **Implementation.** `tools/cli/tests/home.rs`, on the `notices.rs` pattern: a scratch copy of
+  `worlds/social-cafe` with `  - home` appended after `  - posture` in `systems:` and `home: { place: apartments }`
+  appended to `alice`, `bob` and `carol`; `dev` untouched. Five tests, as planned. The file does not depend on
+  `mineworld-home`: the expected place id comes from the World Pack loader's key table
+  (`WorldPack::read(..).load(..).ids()`), the audience from the wire observation and `mineworld perceived`, and the
+  facts from the save's rows (`headless::Tables`).
+- **Bounded deviations.**
+  - *"The save's key table".* The save stores no key table of its own that a test reads; the established oracle in
+    `tools/cli/tests` (`governance_vote.rs`, `routine_places`) is the loader's `ids()`, which is independent of
+    `home`. Used here; the claim (the id the loader resolved `apartments` to, not a value `home` reports) holds.
+  - *`housed_is_in_nobodys_export` makes its save with one headless day* (`run --headless --seed 7 --days 1
+    --save`), as `perceived` needs a save; the server tests make theirs by hosting.
+  - *Kill during genesis (§13 a2 item 6), confirmed rather than assumed:* `SqliteBackend::initialize`
+    (`persistence/src/sqlite.rs`) writes the manifest and revision 1, with every genesis fact, in one SQLite
+    transaction. A kill during genesis leaves no save or a whole genesis; `housed` adds no new case.
+- **Validation (local, macOS arm64, through `with-slot.sh`).**
+  - `cargo test -p mineworld-cli --test home`: 5 passed, 0 failed, 1.9–2.7 s test time (build 1 min 35 s cold).
+    **PASS.**
+  - `cargo clippy -p mineworld-cli --tests -- -D warnings`: clean. `cargo fmt --all -- --check`: clean. **PASS.**
+  - Linux / Windows: CI on the PR head (recorded separately below when it runs).
+- **Mutants (planted in the pack, the a2 test run, the original restored and byte-compared):**
+
+  | # | Planted | Result |
+  | --- | --- | --- |
+  | M1 | `discloses` skips the self guard | caught: `own_home_through_the_server` ("her housemate, beside her, is not told her home": got Alice's PlaceId) |
+  | M2 | `housed` emitted `Entities{person}` | caught: `housed_is_in_nobodys_export` (alice's export lists `housed`) |
+  | M5 | `references` returns nothing | caught: `genesis_refusals_by_validate` (got the generic `SectionRefusedByOwner … PreconditionFailed` for `place: alice`) |
+  | M6 | `CARRIED_BY` includes `Place` | caught: `genesis_refusals_by_validate` (got `SectionRefusedByOwner` for `places/cafe.yaml`, not `SectionNotCarriedHere`) |
+  | M9 | the reduction moved into `seed` | **not plantable**: `AuthoredSection::seed` receives `Seeding`, whose only world is a `&WorldRead`, and returns emissions; a write at load does not compile, and genesis facts are the kernel's only way to seed state (`World::genesis` docs). The type system owns this class. `kill_and_resume` still shows `Home` restored after SIGKILL and `mineworld replay` verifying the save. |
+- **Review.** No test reads an expected value from `home`'s API (the CLI crate has no `mineworld-home`
+  dependency). The fixture's `dev` has no section: only alice, bob and carol are appended, and
+  `housed_is_in_nobodys_export` asserts the three `housed` are about exactly alice, bob and carol. The bundled
+  `worlds/social-cafe` carries no `home:` on this base, so the copy starts from no section at all.
