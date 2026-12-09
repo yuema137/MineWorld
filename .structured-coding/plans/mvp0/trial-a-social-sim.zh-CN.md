@@ -229,7 +229,7 @@ $MW run worlds/market-town --headless --seed 7 --days 1 \
 grep -E '^\[mineworld\]|faults' $T/alice-lm-run.txt
 ```
 
-应看到：列表里是 `alice lm → rule (run hosts no out-of-process model)`，运行开头行以
+应看到：列表里是 `alice lm → rule (run hosts no out-of-process model unless run --cognition hosts it in lockstep)`（列表提到 `run --cognition`，ARC-383），运行开头行以
 `(11 rule); alice: lm → rule (run hosts no out-of-process model)` 结尾，运行正常结束，Alice 由她的后备 `rule` 驱动。
 世界从不需要模型。（这个示例列表替换了 Market Town 自己的 `decisions.yaml`，所以它的运行没有起床错开；这是列表的选择，
 不是故障。）
@@ -388,6 +388,27 @@ cat $TL/calls/*.jsonl $TL/calls.jsonl | grep -o '"input_tokens": [0-9]*\|"output
 #716 之前，示例里是 `structured_output = "none"`，也没有 `[budgets]` 表。在 `68a312f05` 上复制它、只改 `model` 的那次运行失败了：
 - 14 次决策里，Alice 通过模型行动 0 次，无效回答 14 次（`not_offered`、`unknown_person`、超时）；
 - 大约七次决策之后，默认的 token 预算拒绝了之后的所有调用。
+
+### Check 11 — 无界面运行中的模型座位（A-5、A-7）· main；qwen
+
+`mineworld run --cognition` 以锁步方式托管 Alice 的 `lm` 座位（`ARC-383`）：世界等待每一次决策，所以用本地模型跑一个模拟日，
+耗时取决于决策本身。使用 Check 10 的 qwen 配置（`$TQ/local.toml`），去掉 `server` 那一行，并用一个新的文件夹：
+
+```sh
+TH=$T/headless; mkdir -p $TH
+grep -v '^server' $TQ/local.toml > $TH/local.toml
+$MW decisions worlds/market-town --decisions cognition/lm-controller/examples/alice-lm.decisions.yaml --json > $TH/seats.json
+# 在 $TH/local.toml 中设置 decisions_json = "seats.json" 和 store = "cognition-state"
+$MW run worlds/market-town --headless --seed 7 --days 1 --save $TH/save \
+    --decisions cognition/lm-controller/examples/alice-lm.decisions.yaml \
+    --cognition -- .venv/bin/python -m mineworld_cognition --lockstep --config $TH/local.toml > $TH/run.txt
+grep -E '^\[mineworld\]|^lockstep|faults|talk' $TH/run.txt
+$MW replay worlds/market-town --save $TH/save
+```
+
+应看到：运行开头行以 `alice: lm (lockstep cognition)` 结尾，有一行 `lockstep   2880 steps, …`，至少一行
+`requests   talk accepted`，`faults     0`，并且在没有任何 cognition 进程的情况下 replay 通过。如果模型连续失败三次，运行会停止并说明原因；
+再次运行同一命令即可从存档继续。
 
 ## 3. 要回报什么
 

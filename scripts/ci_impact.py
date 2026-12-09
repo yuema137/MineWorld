@@ -166,6 +166,10 @@ NATIVE_RUNS = "macOS and Windows run the Rust selection, and the Python areas th
 
 # The repository-scan suite: joins every non-empty Rust selection.
 SCAN_PACKAGE_DIR = "tests/acceptance"
+# The repository-scan tests that read the clients' own files (scripts, scenes, resources, shaders): a change to one
+# of those files selects them by this rule, whatever else it reaches.
+CLIENT_SCANS = ("client_rules", "client_text", "attribute_labels", "attribute_consumers", "currency_names")
+CLIENT_FILE_SUFFIXES = (".gd", ".tscn", ".tres", ".gdshader", ".gdshaderinc")
 
 # Seconds of selected tests per Linux shard (ARC-110 weights are Windows seconds, ~1.3x Linux): a hub change
 # lands on 6 shards, like the full run, and a single crate on one.
@@ -641,6 +645,16 @@ def select(paths: list[str], workspace: Workspace, readers: Readers, changed_lin
     scan = workspace.scan_package()
     if rust and scan is not None:
         selection.packages.add(scan)
+    # The scans that read the clients' own files, explicitly, for any client script, scene, resource or shader
+    # (#608's red-team note, coordinator 2026-12-07): today a client path reaches them only because some Rust files
+    # happen to name the client prefixes; this must not rest on that.
+    client_files = [path for path in paths if path.startswith("clients/") and path.endswith(CLIENT_FILE_SUFFIXES)]
+    if client_files and scan is not None:
+        present = [t for t in CLIENT_SCANS if t in workspace.packages[scan].tests]
+        for target in present:
+            selection.add_test(target, scan)
+        if present:
+            selection.reasons.append(f"{client_files[0]}: a client file the client scans read: {', '.join(present)}")
     cover_selected(selection, workspace)
     return selection
 
