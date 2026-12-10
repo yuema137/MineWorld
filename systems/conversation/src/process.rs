@@ -18,7 +18,7 @@
 //!
 //! Whether a line begins or continues a conversation is still decided by the rule this pack has
 //! stated since PR 05a (`continues_a_conversation` in `closing.rs`); the Process only records the
-//! extent of what that rule calls one conversation. The closing rules are in [`crate::closing`].
+//! extent of what that rule calls one conversation. The closing rules are in `closing.rs`.
 //!
 //! The silence wake is the first instant at which the silence is *longer* than the gap, so a line said
 //! exactly `gap` seconds after the last one still continues the conversation — the rule this pack has

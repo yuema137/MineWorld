@@ -2,7 +2,7 @@
 //!
 //! Three of them. Two because two different things happen when somebody speaks: an exchange, which
 //! happens every time, and the beginning of a conversation, which does not. The third is the end of a
-//! conversation, stated with how it ended ([`Closing`], [`crate::closing`]). A single fact carrying a
+//! conversation, stated with how it ended ([`Closing`]; the rules are `closing.rs`). A single fact carrying a
 //! `started: bool` would make every reader re-derive the distinction, and a client that wanted to show
 //! "Alice has started talking to you" would have to know the rule.
 

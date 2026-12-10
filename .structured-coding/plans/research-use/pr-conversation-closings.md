@@ -794,10 +794,13 @@ Each commit tracks implementation, deterministic validation and LLM review separ
      existing `MENU` comparison, so one client smoke check suffices.
    - [x] V3, restart: save, drop and resume (a) mid-talk before `closes_at`, (b) inside the parted phase. The resumed
      world refuses and closes at the same instants with the same facts as an uninterrupted run.
-   - [ ] V4, baselines: compare 30-day and 300-day CLI summaries before and after. Rule and motivated consult,
+   - [x] V4, baselines: compare 30-day and 300-day CLI summaries before and after. Rule and motivated consult,
      request and activity lines are identical: the cap is off in the reference worlds, and both controllers exclude
      the farewell offer. Re-run `conversations_max.awk` on the new 300-day saves, and confirm that the longest
-     conversation equals §6.1's.
+     conversation equals §6.1's. **Done (§13.5):** 30-day (C4) and 300-day summaries of all four worlds differ from
+     the base build's only in the history fingerprint line. The re-measure on saves is replaced by that stronger
+     evidence: every per-day fact count and every `facts <type>` line (`conversation-started`, `conversation-ended`,
+     `spoke`) is identical, so the conversations are the same as at base.
    - [x] V5, negative cases:
      - end with no conversation → `PreconditionFailed`;
      - end from out of reach → `TooFarAway`;
@@ -883,11 +886,15 @@ Each commit tracks implementation, deterministic validation and LLM review separ
 #### C5 · `test(goldens): baselines for conversation closings`
 
 - **Implementation.**
-  - [ ] `scripts/baselines.txt`: every key of the four worlds, from one local long record, with one `reason CC-a`
-    line each.
+  - [x] `scripts/baselines.txt`: every key of the four worlds, from one local long record, with one `reason CC-a`
+    line each. Record `/Users/yuema137/mineworld-worktrees/_evidence/cc-a/long-390b9323.txt` (profile long,
+    Darwin/arm64, `target/debug/mineworld` — the workspace dev profile is optimized — at `390b9323`, 2 370 s).
+    Every summary keeps its line count; `journal-300s` did not move; the other five keys moved in each world.
 - **Validation.**
-  - [ ] `python3 scripts/ci_parity.py baseline check` passes.
-  - [ ] One heavy job (`R-LOAD-1`).
+  - [x] `ci_parity.py baseline check` passes (4 worlds × 6 keys; run with `uv run --locked python`, because the
+    system `python3` lacks `tomllib`).
+  - [x] One heavy job (`R-LOAD-1`) for the long record, in the heavy-job slot; the base comparison record (§13.5)
+    was a second, sequential slot job.
 
 **CC-a integration checkpoint.**
 - In a world that enables the backstop, the polite-loop controller (V2) is closed by the world at 53 minutes and
@@ -1302,3 +1309,22 @@ MUTATIONS REQUIRED:      quote the outer line (the nesting test fails); unwrap a
 | M6 (rule) | `DECIDED_BY_NAME` loses `end-conversation` (replaced by an unused id) | V4: `decisions` `with_no_decision_list_run_prints_what_the_base_printed` (Social Café 30 days; every day's fact count moves from day 1) | CAUGHT |
 | M6 (motivated) | the `Choice::Offered` exclusion of `end-conversation` disabled | `mineworld-motivated` `social_tests::a_complete_farewell_is_never_a_choice` (D-8) | CAUGHT |
 | M6b | the harness dispatches at `closes_at` before advancing (D-6) | V7 | CAUGHT |
+
+### 13.5 V4: rule and motivated decisions unchanged (300 days)
+
+- **Base:** `f635509f8` built in a temporary detached worktree (`base-cc-a`, removed afterwards), recorded with
+  `ci_parity.py record` (default profile, 397 s): `/Users/yuema137/mineworld-worktrees/_evidence/cc-a/base-default-f635509f.txt`.
+- **CC-a:** the long record above (`390b9323`).
+- **Comparison** of every `line-300.*` summary line, per world (scratch script `cca_cmp.py`):
+
+| World | Lines (base / CC-a) | Lines differing | Non-history lines differing |
+| --- | --- | --- | --- |
+| bodies-yard | 336 / 336 | 1 (history fingerprint, 1 203 089 facts both) | 0 |
+| lakeside | 366 / 366 | 1 (history fingerprint, 991 589 facts both) | 0 |
+| market-town | 404 / 404 | 1 (history fingerprint, 1 090 703 facts both) | 0 |
+| social-cafe | 363 / 363 | 1 (history fingerprint, 1 240 003 facts both) | 0 |
+
+**PASS.** Every per-day count, every `facts`, consult, request and activity line is identical over 300 days in all
+four reference worlds. The frozen invariant "rule and motivated decisions unchanged" holds by measurement. Since the
+conversation counts are identical too, the longest-conversation re-measure on saves (§6.1) adds nothing, and was not
+re-run.

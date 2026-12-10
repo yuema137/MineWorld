@@ -113,7 +113,7 @@ impl System for ConversationSystem {
     /// For `talk`, the world's Interaction List is asked once the request names two people and the
     /// speaker has a place to ask it at, and before space is judged (`ARC-63` item 8): a forbidden
     /// pair is refused `PermissionDenied` however near or far they stand, as its offer is. Then a
-    /// parted pair is refused `conversation-closed` ([`closing::parted`]). The range space is judged
+    /// parted pair is refused `conversation-closed` (`closing.rs` `parted`). The range space is judged
     /// with is the one the list gives this pair here.
     ///
     /// For `end-conversation`, the two must be talking now — a running conversation, not parted —
@@ -151,7 +151,7 @@ impl System for ConversationSystem {
     /// projection of the log.
     ///
     /// For `end-conversation`, the last line if one is given, exactly as `talk` states it, then
-    /// `conversation-ended { how: farewell { by } }`; the pair is parted ([`closing::take_leave`]).
+    /// `conversation-ended { how: farewell { by } }`; the pair is parted (`closing.rs` `take_leave`).
     ///
     /// The two audiences differ, and both are judgements this pack is the only one able to make: an
     /// exchange can be overheard by anyone in the place, while two people beginning to talk is
@@ -267,7 +267,7 @@ impl System for ConversationSystem {
     }
 
     /// The conversation's Process has reached its expected end: the silence passed the gap, it reached
-    /// the length the world allows, or a parted pair's gap has passed ([`closing::wake`]).
+    /// the length the world allows, or a parted pair's gap has passed (`closing.rs` `wake`).
     fn wake(
         &self,
         world: &mut WorldView<'_, Self>,
