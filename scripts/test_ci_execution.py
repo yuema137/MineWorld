@@ -121,13 +121,23 @@ class ExecutionTests(unittest.TestCase):
         files, others, weights = ci_python_shard.units(ci_layer.PYTHON_AREA_COMMANDS, ci_layer.ROOT)
         self.assertGreater(len(files), 50)
         probe = [w for c, w in zip(others, weights[len(files):]) if ci_layer.MEMORY_SCALE_PROBE in c]
-        self.assertEqual(probe, [ci_python_shard.COMMAND_SECONDS["test_memory_scale_probe"]])
+        # Measured 1083 and 1175 s on windows-2025; an estimate below that is what overran 2/3 on #683's run.
+        self.assertEqual(len(probe), 1)
+        self.assertGreaterEqual(probe[0], 1083.5)
 
         def loads(count: int) -> list[float]:
             shard_of = ci_python_shard.place(weights, count)
             return [sum(w for u, w in enumerate(weights) if shard_of[u] == k) for k in range(count)]
 
         self.assertLessEqual(max(loads(ci_python_shard.FULL_SHARDS)), ci_python_shard.NATIVE_SHARD_SECONDS)
+        # Every measured file still exists (a renamed file would silently fall back to DEFAULT_FILE), and the
+        # shards stay within 10 % of one another by the measured weights (2026-12-09: Windows 3/4 was 59 min).
+        # The 10 % check tests the placement (no unit too heavy for a quarter), not the weights: whether the tables
+        # match real runner times only a hosted run shows (#795 review).
+        names = {Path(name).name for name in files}
+        self.assertFalse(set(ci_python_shard.LM_FILE_SECONDS) - names)
+        balanced = loads(ci_python_shard.FULL_SHARDS)
+        self.assertLessEqual(max(balanced), 1.1 * min(balanced), balanced)
         self.assertGreater(max(loads(3)), ci_python_shard.NATIVE_SHARD_SECONDS, "three shards are not enough")
 
     def test_the_workflow_runs_every_python_shard_on_every_os(self):
@@ -223,6 +233,59 @@ class ExecutionTests(unittest.TestCase):
         self.assertEqual(gate.count('if [ "$WANT_FARFIELD" = true ]'), 1, "judged in one place")
         impact = text[text.index("\n  impact-godot:\n") :]
         self.assertIn("layer: clients-impact", impact[: impact.index("\n\n")])
+
+    def test_the_linux_impact_python_job_is_sharded_like_the_native_legs(self):
+        """#773's run 48367925973: lm-controller's whole area (3348 s) and clients/agent in one Linux impact-python
+        job outran 75 minutes. The job is a matrix over `impact_python_shards` (ci_python_shard.shard_count over the
+        selected areas, the probe excepted), every shard passing its K/N and the areas to the layer; the shards are
+        1/N..N/N, none dropped, and together run every selected unit once."""
+        import ci_changes
+        import ci_impact
+
+        def outputs(path: str) -> dict:
+            mode, _, found = ci_changes.resolve("impact", [path], ci_impact.synthetic, lambda prefix: [],
+                                                lambda: ["    return 1"], lambda: lambda p: [""])
+            self.assertEqual(mode, "impact", path)
+            return found
+
+        heavy = outputs("cognition/lm-controller/src/mineworld_cognition/controller/consult.py")
+        shards = json.loads(heavy["python_shards"])
+        areas = set(heavy["python"].split(","))
+        chosen = [(a, c) for a, c in ci_layer.PYTHON_AREA_COMMANDS if a in areas]
+        count = ci_python_shard.shard_count(chosen, ci_layer.ROOT)
+        self.assertGreater(count, 1, "lm-controller's area needs more than one shard")
+        self.assertEqual(shards, [f"{k}/{count}" for k in range(1, count + 1)])
+        self.assertEqual(json.loads(outputs("sdk/python/mineworld/client.py")["python_shards"]), ["1/1"])
+        # Together the shards run each selected unit exactly once (as the full run's shards do).
+        files, others, _ = ci_python_shard.units(chosen, ci_layer.ROOT)
+        seen_files: list[str] = []
+        seen_others: list[list[str]] = []
+        for shard in shards:
+            lm, rest = ci_python_shard.shard_commands(chosen, ci_layer.ROOT, [int(shard.split("/")[0])], count)
+            seen_files += [name for command in lm for name in command[4:]]
+            seen_others += rest
+        self.assertEqual(sorted(seen_files), sorted(files))
+        self.assertEqual(sorted(map(tuple, seen_others)), sorted(map(tuple, others)))
+        # The probe is never part of the shard basis (it has its own job, #797): a probe-only selection has no areas'
+        # shards, and lm-controller plus the probe shards exactly as lm-controller alone (#809 review mutant).
+        def with_python(python: set[str]) -> dict:
+            chosen_selection = ci_impact.Selection(python=set(python))
+            with patch.object(ci_impact, "select", return_value=chosen_selection):
+                return outputs("cognition/lm-controller/src/mineworld_cognition/memory/store.py")
+
+        probe_only = with_python({ci_layer.PROBE_AREA})
+        self.assertEqual((probe_only["python_shards"], probe_only["python_probe"], probe_only["python"]),
+                         ("[]", "true", ""))
+        lm_alone = with_python({"cognition/lm-controller"})
+        lm_and_probe = with_python({"cognition/lm-controller", ci_layer.PROBE_AREA})
+        self.assertEqual(lm_and_probe["python_shards"], lm_alone["python_shards"])
+        self.assertEqual(lm_and_probe["python_probe"], "true")
+        text = (ci_layer.ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn("impact_python_shards: ${{ steps.classify.outputs.impact_python_shards }}", text)
+        job = self._gate(text, "impact-python")
+        self.assertIn("shard: ${{ fromJSON(needs.changes.outputs.impact_python_shards) }}", job)
+        self.assertIn("          areas: ${{ needs.changes.outputs.impact_python }}\n          shard: ${{ matrix.shard }}",
+                      job)
 
     def test_the_memory_probe_runs_in_its_own_impact_job_and_test_judges_it(self):
         """#788's run 48228567320: lm-controller's whole area and the memory scale probe in one `impact-python` job
