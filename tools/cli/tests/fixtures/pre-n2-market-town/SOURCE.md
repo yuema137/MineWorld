@@ -7,7 +7,7 @@ Both files were written by the `mineworld` binary built from `origin/main @ bdb8
 | File | sha256 | What |
 | --- | --- | --- |
 | `world.sqlite` | `7c0ef090d23f736c1bdfa872a2eae4af89f8c1f74bd685c3d642dcd02fe11140` (999 424 bytes) | A genesis-only Market Town save (220 facts): its `sleep-interactions-configured` fact and its `sleep` v1 composition are the earlier build's own bytes. N2-I14: the N2 binary refuses it by name as configuration drift |
-| `run-seed-7-days-2.txt` | `06bacfbc3615a5b62de4432f236bb02bb8d3cc58914d3dbdefd7ae6413e4e841` | `mineworld run worlds/market-town --headless --seed 7 --days 2`'s summary without its first line (the save path), its `history` line (a fingerprint of every fact, which the changed configuration fact moves) and its `wall` line. N2-I1b: the N2 binary prints the same lines |
+| `run-seed-7-days-2.txt` | `9adde17b2692d44cbeac840d7360fcfa59190184fe0adff3398abd5db8308289` | `mineworld run worlds/market-town --headless --seed 7 --days 2`'s summary without its first line (the save path), its `history` line (a fingerprint of every fact, which the changed configuration fact moves) and its `wall` line. N2-I1b: the N2 binary prints the same lines |
 
 How `world.sqlite` was made:
 
@@ -71,3 +71,12 @@ run may end with a conversation open); every consult, request and activity line 
 withheld-offer method on this commit: a local, uncommitted build with `offered()` returning `vec![sleep]`, then the same
 2-day seed-7 run with the three lines removed. The unmodified build printed the identical 88 compared lines (N2-I1b holds
 on AD-a); its sha256 is the one in the table (previous `3a60fb22…`).
+
+**Re-recorded 2026-12-09 for F-Ni-4 (#733, bodies v12: R2 makes room for an idle person hemmed in by idle people;
+`fix/giveway-sleeper` after its merge with main `cf9beafd`).** Day 1 is unchanged. On day 2 at 15:02:08 the run has its
+first chained give-way (in the café, a person in a walker's corridor and a neighbour who stood outside it move at one
+instant), and the day-2 counts follow from there: `gave-way` 222 → 226, `stopped-short` 66 → 68, and the walks,
+conversations, sits and per-person activity that come after. Same withheld-offer method on this commit: a local,
+uncommitted build with `offered()` returning `vec![sleep]`, then the same 2-day seed-7 run with the three lines removed.
+The unmodified build printed the identical 88 compared lines (N2-I1b holds on #733); its sha256 is the one in the table
+(previous `06bacfbc…`).
