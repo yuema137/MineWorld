@@ -1269,3 +1269,24 @@ head (a3 changes documentation only, and no binary embeds any of it).
   300- and 1000-day logs were not compared fact by fact, which would need a base long record beyond the budget), one
   added summary line and day counts higher by N. The cross-platform equality of the written keys (§13 b2 item 4) is
   left to the nightly's long records on its other platforms (`ARC-49`); it is not claimed here.
+
+#### CI on PR #818 — first head feb230bba (remote, recorded separately from the local runs)
+
+- Run 48496546710 (full selection: `worlds/` is a content root). The cargo test, python and platform legs that had
+  finished when it was read passed on all three systems; the cli tests below failed on Linux and Windows and in the
+  removability shards. Every failure was a test that reads Social Café or Market Town by exact text and was not in
+  the local targeted set; none is a behaviour change:
+  - `tools/cli/tests/home.rs` (HOME-a's five tests): the fixture appended `home` and three `home:` sections to a copy
+    of the bundled Social Café, which now has both ("enables the system 'home' twice", a duplicate `home` key). The
+    fixture now first removes the bundled homes (`without_bundled_homes`: `  - home` out of `systems:`, every
+    person file's `home:` line out), so each test starts from no section, as it did on HOME-a; the removal test
+    takes `home` out of `systems:` by its one line instead of copying the bundled manifest back. Every assertion is
+    unchanged (three `housed`, about alice, bob and carol; dev without a home).
+  - `social_composition.rs` `without_schedule…`, `without_group_activity…` and `commands.rs`
+    `validate_reports_the_world_the_pack_describes_and_succeeds`: exact `systems` lines gain `home v1` / `home`.
+  - `variants/mod.rs` `governed` (all six `governance_vote` tests) and `governance_vote.rs`: governance was inserted
+    after `  - posture\n\n`, which is now followed by `home`; it is now inserted after `  - home\n\n` (and removed
+    from after it), still last.
+- Local after the fix (macOS arm64, slot): `cargo test -p mineworld-cli --test home --test commands --test
+  governance_vote` 5 + 4 + 7 passed; `--test social_composition` the two failing tests passed; fmt and clippy
+  (`-p mineworld-cli --tests -D warnings`) clean. **PASS.** CI on the new head is recorded below when it runs.

@@ -159,7 +159,8 @@ pub fn no_flag() -> Variant {
 pub fn governed(governance: &str, employment: &str, order: [&str; 2]) -> Variant {
     let variant = copied(MARKET, "governed");
     rewrite(&variant.path.join("world.yaml"), |text| {
-        let text = text.replacen("  - posture\n\n", "  - posture\n  - governance\n\n", 1);
+        // Appended after `home`, the last of Market Town's `systems:` since HOME-b (ARC-388).
+        let text = text.replacen("  - home\n\n", "  - home\n  - governance\n\n", 1);
         let configured = format!("  - needs\n  - {}\n  - {}\n\n", order[0], order[1]);
         let text = text.replacen("  - needs\n\n", &configured, 1);
         assert!(text.contains("  - governance\n\n") && text.contains(&configured));
