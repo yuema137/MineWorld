@@ -3,28 +3,37 @@
 A continuation aid only. The authority for each PR is its design document; this file never overrides it. One
 section per active PR; a finished PR's section is replaced, not appended.
 
-## HOME-a — the `home` System Pack (active)
+## HOME-b — homes in the default worlds (active)
 
-- **PROJECT / PR:** research-use — HOME-a "the home System Pack" (commits a1–a3).
-- **PRIMARY DESIGN DOC:** `.structured-coding/plans/research-use/pr-home-pack.md` (DESIGN FROZEN r3, 2026-12-09).
-- **RELATED / BINDING DOCS:** as §17 of the design lists (CLAUDE.md; CORE_CONCEPTS §6.2, §8, §9, §11; MODULE_SPEC
-  §4.1; ENGINEERING_RULES; ENGINEERING_STANDARDS; ARC-26, 28, 31, 35, 43, 49, 83, 90, 121, 363; pr-messages-pack.md
-  §7, §16; systems/naming, systems/employment; tools/cli/tests/notices.rs; scripts/ci_parity.py).
-- **Branch / worktree:** `mvp1/pr-home-a-pack`, `/Users/yuema137/mineworld-worktrees/impl-home-a`.
-- **Implementation base:** origin/main e40c664a1, fast-forwarded to #805's design head 7bb9e72fd (doc only).
+- **PROJECT / PR:** research-use — HOME-b "homes in the default worlds" (commits b1–b2). HOME-a merged as #808
+  (672c2003c); its section here is replaced.
+- **PRIMARY DESIGN DOC:** `.structured-coding/plans/research-use/pr-home-pack.md` (DESIGN FROZEN r3, 2026-12-09),
+  §12, §13 HOME-b, §17; evidence in §18 "HOME-b execution".
+- **RELATED / BINDING DOCS:** as §17 lists (CLAUDE.md; CORE_CONCEPTS; MODULE_SPEC §4.1; ENGINEERING_RULES;
+  ENGINEERING_STANDARDS; ARC-35, 49, 83, 388; scripts/ci_parity.py); red-team record
+  `/Users/yuema137/mineworld-worktrees/_reviews/805-20261209.md`.
+- **Branch / worktree:** `mvp1/pr-home-b-worlds`, `/Users/yuema137/mineworld-worktrees/impl-home-b`.
+- **Implementation base:** origin/main 672c2003c (HOME-a merged).
 - **Current HEAD / fingerprint:** see `git log -1` and `git status`; refreshed at each milestone below.
-- **Approved scope:** §13 a1 (pack + registration), a2 (real-binary tests + base-build parity with M12), a3 (docs,
-  ARC record, regenerated reference). No edit to any other pack, the kernel, presence, cognition or a client.
-- **Frozen invariants:** I-H1 … I-H6; §4 section form and refusals; §5 fact, visibility, causation, refusal codes;
-  §7 self-only disclosure; §8 API; no system dependency, relation, Python API, runtime change, `residential` rule.
+- **Approved scope:** b1 — the 32 person files (Social Café and Market Town: ten residents plus `visitor` →
+  `apartments`; Lakeside: six → `cottages`, four → `boathouse`), three `world.yaml` (`home` appended; in Market
+  Town after the six market packs), AC-1 `GENERIC_PACKS` + ARC-35 note, `worldpack/tests/social_cafe.rs` strip list,
+  new `worldpack/tests/homes.rs`, the MCP agent audit, and tests that read these worlds' exact history;
+  b2 — `scripts/baselines.txt` for social-cafe, market-town, lakeside. No edit to any pack, kernel, presence,
+  cognition or client.
+- **Frozen invariants:** I-H1 … I-H6; §12/Q5 exactly the listed people housed (`wanderer` and bodies-yard none);
+  I-H6: after id normalization (envelope and payload) only the `housed` facts and the composition entry differ; any
+  other divergence is a stop.
 - **Endpoint authority:** implementation, commits, own-branch push, PR creation/update, CI repair: authorized
   (operator freeze 2026-12-09; CLAUDE.md §3.4). Merge: never by this session.
-- **Implementation sequence:** a1 → a2 → a3 → push → PR → CI on exact head → red team requested.
+- **Implementation sequence:** b1 → b2 → push → PR → CI on exact head → red team requested.
 - **Validation budget:** targeted tests through `cast-slots/with-slot.sh`; no local full-workspace suite; heavy jobs
-  once each: base and head release `ci_parity.py record` (four worlds) and the M12 counter-run. $0 spend.
-- **Stop conditions:** §17 (frozen content change; edit needed in another pack; a world without `home` moves;
-  loosening an assertion; spend).
-- **Current checkpoint:** a1 (08fb87337), a2 (9241f4b20) and a3 committed; base-build parity PASS and M12 caught
-  (evidence in the design §18 and `_evidence/home-a/`). No background job running.
-- **Exact next action:** push `mvp1/pr-home-a-pack`, open the PR, watch CI on the exact head, request the red
-  team; keep `target/` for the coordinator's planted mutant.
+  once each: 30-day seed-7 before/after runs of three worlds; one long `ci_parity.py` record. $0 spend.
+- **Stop conditions:** §17 (frozen content change; edit needed in another pack/kernel/presence/cognition/client; a
+  difference beyond I-H6 after normalization; loosening an assertion; spend; heavy job beyond budget).
+- **Current checkpoint:** b1 committed (content, AC-1 note, tests, re-recorded goldens; I-H6 PASS in all three
+  worlds; evidence in design §18). No background job running.
+- **Exact next action:** run the b1 mutants (`scripts/mutants.py`, needs a clean tree: it restores `worlds/` with
+  git); fetch origin/main and merge if it moved; one long `ci_parity.py record --profile long` through a slot;
+  `baseline write`; reason lines; b2 commit; push; PR.
+- **Evidence directory:** `/Users/yuema137/mineworld-worktrees/_evidence/home-b/`.

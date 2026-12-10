@@ -606,10 +606,10 @@ change.
      - that place is tagged `residential`;
      - the people without a home are exactly the §12 list.
 3. **Implementation plan.**
-   - [ ] Content edits.
-   - [ ] AC-1 allow-list and the `ARC-35` note.
-   - [ ] Test updates.
-   - [ ] New content test.
+   - [x] Content edits.
+   - [x] AC-1 allow-list and the `ARC-35` note.
+   - [x] Test updates.
+   - [x] New content test.
 4. **Validation.**
    - `cargo test -p mineworld-worldpack`.
    - `cargo test -p mineworld-acceptance --test ac1_composability`.
@@ -636,8 +636,8 @@ change.
 7. **Evidence.** In §18.
 8. **Commit boundary.** World content and the tests that read it.
 
-- [ ] Implementation · [ ] Validation · [ ] Review (AC-1 delta still exactly "Social Café + configuration"; no
-  person outside §12 gained a home)
+- [x] Implementation · [x] Validation · [x] Review (AC-1 delta still exactly "Social Café + configuration"; no
+  person outside §12 gained a home) — evidence in §18 "HOME-b execution"
 
 #### b2 — baselines re-recorded
 
@@ -1122,3 +1122,109 @@ head (a3 changes documentation only, and no binary embeds any of it).
 - **Review.** Terminology against `CORE_CONCEPTS.md`: Person, Place, Component, Relation, Organization, System Pack
   used as defined; "memory home" kept distinct and always written in full (ARC-388). No requirement lives only in a
   README: the rules are in `MODULE_SPEC.md` §4.1, ARC-388 and this design; the READMEs orient and link.
+
+### HOME-b execution (branch `mvp1/pr-home-b-worlds`, worktree `impl-home-b`)
+
+- **Session start, 2026-12-09.** Fresh implementation session. Base: origin/main 672c2003c (HOME-a #808 merged).
+  Handoff section HOME-b replaces HOME-a's in `handoff.md`. Evidence directory (durable, outside the repository):
+  `/Users/yuema137/mineworld-worktrees/_evidence/home-b/`, with every script under `scripts/`.
+
+#### b1 — homes in Social Café, Market Town and Lakeside (evidence)
+
+- **Implementation.**
+  - 32 person files gain `home: { place: … }` directly after `routine:`, with a one-line comment (two for the
+    visitor), inserted by `scripts/add_homes.py`, which checks each file's routine's last part names the stated
+    place (label `home`, or `stay` for the visitor) before writing anything: Social Café and Market Town
+    `{alice, bob, carol, dev, erin, felix, grace, hana, ivan, otto, visitor}` → `apartments`; Lakeside
+    `{alba, bruno, celia, elin, greta, ines}` → `cottages`, `{dario, finn, hugo, nils}` → `boathouse`. `wanderer`
+    and bodies-yard untouched. The eleven Market Town files receive the same lines as Social Café's.
+  - `worlds/{social-cafe,lakeside}/world.yaml`: `home` appended last, with a comment; `worlds/market-town/world.yaml`:
+    appended after `posture`, the end of the generic tail that follows the six market packs. Market Town's header
+    (its list of market-appended sections) is unchanged: `home:` is one of Social Café's own sections.
+  - `docs/decisions/ARC-35.md`: note of 2026-12-09, `home` joins the allow-list (Q5).
+    `tests/acceptance/tests/ac1_composability.rs`: `GENERIC_PACKS` gains `"home"` with its doc-comment history.
+  - `worldpack/tests/social_cafe.rs`: `home:` joins the stripped keys and `  - home` the stripped systems of
+    `sections_do_not_move_the_facts_stated_before_them`; `the_pack_says_what_world_it_is` lists
+    `Capability::Home` last (an exact-list assertion, updated, not loosened).
+  - New `worldpack/tests/homes.rs` (`every_resident_lives_where_their_routine_says_home`), with `mineworld-home`
+    a dev-dependency of `mineworld-worldpack`: the three real packs loaded through the real loader and kernel;
+    `home_of` for every person against the routine's `home` part read from the person file's YAML (the visitor's
+    `stay`), the home's `residential` tag as the world records it, and the people without a home equal to §12's
+    list (`wanderer`, `wanderer`, none).
+  - READMEs (human orientation): `worlds/social-cafe/README.md` gains a `home` bullet (its stale count "ten
+    systems" replaced by "systems that include these"); `worlds/lakeside/README.md`'s bundled-pack row gains
+    `bodies, posture, home` (the first two were already enabled and missing from the row).
+- **Tests that read these worlds' exact history (§13 b1 item 6), each re-recorded from a real run, never by hand:**
+
+  | File | Test | Moved | How re-recorded |
+  | --- | --- | --- | --- |
+  | `tools/cli/tests/fixtures/decisions/social-cafe-seed-7-30-days.txt` | `decisions.rs` `with_no_decision_list_run_prints_what_the_base_printed` | every day's count +11 (30 of 30), one `facts housed 11` line, the `history` line | this build's own in-memory `run` (`scripts/regolden-decisions.sh`); doc comment extended |
+  | `tools/cli/tests/fixtures/pre-n2-market-town/run-seed-7-days-2.txt` | `sleep_until.rs` `residents_decide_exactly_as_before_sleep_until` | day lines 3925 → 3936, 7562 → 7573, one `facts housed 11` line | the SOURCE.md's withheld-offer method: a local, uncommitted debug build with `offered()` returning `vec![sleep]` (`scripts/regolden-sleep-until.sh`), reverted after (`git diff` of `systems/` empty); the unmodified build printed the identical 89 lines (the failing assertion's left side); SOURCE.md table hash and a dated paragraph |
+  | `tools/cli/tests/fixtures/lakeside/doorways-only-30d-seed7.txt` | `lakeside_bodies.rs` `without_bodies_only_the_doorways_moved` | every day's count +10 (30 of 30), one `facts housed 10` line, the `history` line | the test's own output, captured by a temporary, uncommitted write in the test (reverted; the file is byte-equal to main); a dated `# reason` line |
+  | `tools/cli/tests/fixtures/posture_life/{lakeside,market-town,social-cafe}-seed-7-3-days.txt` | `posture_life.rs` `a_world_without_posture_decides_as_before` | every day's count +10 / +11 / +11, one `facts housed N` line each, the `history` line | the test's writer (`MINEWORLD_WRITE_NO_POSTURE=1`); independence check repeated with the posture System Pack withheld (local, reverted; `validate worlds/market-town` refused for want of `posture`): **PASS byte for byte**; SOURCE.md dated paragraph |
+  | `tools/cli/tests/inspect.rs` | `inspect_reports_a_run_s_save_and_every_cause_in_it_resolves` | the `systems` line of a Social Café save gains `home v1` | the exact line updated |
+
+  No test hardcoded a genesis length or an event id of these worlds (`git grep` of `tools/cli/tests`,
+  `worldpack/tests`, `tests/acceptance`, `packages/tests`: every genesis count is computed from the loaded pack).
+- **Deviation (bounded): the summaries differ by more lines than "one `facts housed N` line".** §13 b1 says the
+  printed summaries differ only by that line. In fact every `day N … facts F` line's cumulative count is exactly N
+  higher (the counts include genesis) and the `history` line's count and fingerprint move. Both are arithmetic
+  consequences of the N added genesis facts, not behaviour; every revision count, consult, request, fact-type and
+  activity line is identical. The fact-level comparison below is the I-H6 proof; the summary claim is restated
+  here, and b2's reason lines say it this way.
+- **I-H6 default parity (heavy job, once; `scripts/parity-runs.sh` through `with-slot.sh`).** One release binary,
+  built at 672c2003c (`cargo build --release -p mineworld-cli --bin mineworld`, 2 min 8 s; copied to
+  `mineworld-672c2003c`), because HOME-b compiles nothing into it (no world is embedded in the binary). "Before" ran
+  copies of the three base worlds (`before-worlds/`), "after" the edited ones: `mineworld run <world> --headless
+  --seed 7 --days 30 --save <dir> --packs entities --packs presentation/mineworld-default`. Wall: social-cafe 12 s,
+  market-town 18 s / 17 s, lakeside 7 s each. Darwin arm64.
+  - *Comparison* (`scripts/ih6_compare.py BEFORE AFTER N`): reads every fact of each save (the `facts` table and every
+    sealed block's facts frame, decompressed with `zstd`), decodes each envelope and its inner payload, drops
+    AFTER's `housed` facts (must number N, all `world_genesis`), pairs the rest one to one in order, and requires
+    each pair equal after normalization: the envelope id is mapped, and any other differing value anywhere (envelope
+    or inner payload) is accepted only if it is an event id that maps exactly to BEFORE's value; each such field path
+    is reported. It also requires the manifests to differ only by the instance and by added composition entries.
+  - *Result: **PASS** in all three worlds* (`ih6-<world>.txt`):
+
+    | World | Facts before / after | `housed` | Embedded ids normalized | Composition |
+    | --- | --- | --- | --- | --- |
+    | social-cafe | 125 169 / 125 180 | 11, ids 51…99 (interleaved with other genesis facts) | `caused_by.event` × 20 933 | 12 → 13 entries; only `home` v1 added |
+    | market-town | 109 625 / 109 636 | 11, ids 120…213 | `caused_by.event` × 15 246 | 22 → 23; only `home` v1 added |
+    | lakeside | 99 126 / 99 136 | 10, ids 65…120 | `caused_by.event` × 17 126 | 15 → 16; only `home` v1 added |
+
+    The only place an event id is embedded in these logs is `caused_by.event`; no inner payload cites an event that
+    moved. No residual divergence, so no stop.
+  - *Counterfactual* (`ih6-counterfactual.txt`): a copy of Lakeside's "after" save with one fact's `emitted_by`
+    changed fails with "first divergence at before 92470 / after 92480: fact.provenance.emitted_by". The comparison
+    is load-bearing.
+- **MCP agent audit (§13 b1).**
+  - `clients/agent/tests/`: no test asserts an exact component list, an inspect payload or a byte budget for a
+    seat's *own* entity in these worlds. The live-server tests (`test_play_*.py`, `test_mcp_same_answers.py`) look
+    components up by type (`display-name`, `posture-state`, `asks`, `item-catalogue`, `loose-objects`) or inspect a
+    place; `test_play_market_mcp.py` asserts that inspecting *another* person (Grace) shows none of a set of private
+    components, which `home` cannot enter (it is disclosed only to its own person, I-H3). `test_roles.py`'s budget
+    line inspects a place.
+  - `golden/play_prompt.txt` is the static `play` prompt (no world data). The recorded fixtures
+    (`fixtures/market-town-*.json`, `social-cafe-*.json`, `renamed-sit-points.json`; `SOURCE.md`) are frozen inputs
+    of the view tests, written only by `record.py` / `record_sit_points.py` run by hand; no test compares them with
+    a live server. Nothing to re-record, and no expectation changed.
+  - Cognition: the perceived streams are unchanged except for event ids (I-H6; `housed` is system-internal, so it
+    is in no stream), and `situation.py` reads only the components it names. No cassette or golden is re-recorded
+    here; the CI cognition selection is the check (recorded below when it runs).
+- **Validation (local, macOS arm64, through `with-slot.sh`; logs `b1-tests-1.log`, `b1-tests-2.log`).**
+  - `cargo test -p mineworld-worldpack`: 159 passed, 0 failed (all 17 targets, `homes` 1 and `social_cafe` 16
+    among them). **PASS.**
+  - `cargo test -p mineworld-acceptance --test ac1_composability`: 17 passed. **PASS.**
+  - `cargo test -p mineworld-cli --test sleep_until` (2), `--test decisions` (7), `--test lakeside_bodies` (4),
+    `--test posture_life` (7, 1 ignored), `--test inspect` (4): all passed after the re-recordings. **PASS.**
+    (Before them, `residents_decide_exactly_as_before_sleep_until` failed exactly by the housed lines, as expected.)
+  - `cargo fmt --all -- --check`: clean. `cargo clippy -p mineworld-worldpack -p mineworld-acceptance -p
+    mineworld-cli --tests -- -D warnings`: clean. **PASS.**
+  - No local full-workspace suite (R-LOAD-1); the CI impact selection is broad for `worlds/`.
+- **Review (logic).** AC-1: Social Café enables `home` itself, so its `home:` sections are base fields; Market Town
+  holds each byte for byte and lists `home` after the six market packs, so check 3's delta is still "Social Café +
+  configuration" (and `check_3_the_world_delta` passes). No person outside §12 gained a home: the insertion script
+  names exactly 32 files, and `homes.rs` asserts the homeless set per world. `home` was appended last in every
+  `systems:` list, so no earlier reducer order moved — confirmed by I-H6 (every non-`housed` fact equal). No
+  pack, kernel, presence, cognition or client file is changed; the temporary patches to `systems/sleep` and
+  `systems/installed` used for re-recording were reverted before commit (`git diff -- systems/` empty).
