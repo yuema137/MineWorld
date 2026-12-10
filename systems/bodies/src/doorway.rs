@@ -13,9 +13,10 @@
 //!                    them, nearest the walker first, to the nearest free lattice point out of the
 //!                    walker's corridor, within GIVE_WAY_MAX, reached without crossing a solid, from
 //!                    which a route can start and lead back (route.rs Starts; Q-S34d1-3, F-Ni-3) —
-//!                    THRESHOLD_CLEAR from
-//!                    every doorway point when such a point exists; the result is verified (V1–V4)
-//!                    like every candidate (stride.rs)
+//!                    THRESHOLD_CLEAR from every doorway point when such a point exists; a person in
+//!                    the way with no such point may take one that up to two idle neighbours step
+//!                    aside from, by the same rule (F-Ni-4); the result is verified (V1–V4) like every
+//!                    candidate (stride.rs)
 //! ```
 //!
 //! Neither rule names a place, a person or a world. Integers only.
@@ -66,21 +67,32 @@ pub(crate) fn off_the_threshold(p: Point, doors: &[Point]) -> bool {
 /// doorway is what this rule exists for.
 const GIVE_WAY_PEOPLE: usize = 2 * NUDGED_MAX;
 
-/// R2 (`ARC-330`), widened by `ARC-333` R1: the people of `others` (indexes, with their new points)
-/// who give way so that a walker at `start` can stride to `target` along a clear corridor — or
-/// [`None`] when one of the people in the way does not yield to this walker (`yields[index]` false:
-/// a walker whose walk ranks higher), has no point to go to, or the corridor still is not clear
-/// after [`GIVE_WAY_PEOPLE`] of them moved.
+/// The most idle neighbours who may step aside so that one blocked-in person in the way can take
+/// their place's neighbourhood (`ARC-330` R2, F-Ni-4 note): two, one generation — a neighbour steps
+/// aside only to a point that is already free, never by moving somebody else in turn.
+const MAKE_ROOM_MAX: usize = 2;
+
+/// R2 (`ARC-330`), widened by `ARC-333` R1 and by the F-Ni-4 note (make room): the people of `others`
+/// (indexes, with their new points) who give way so that a walker at `start` can stride to `target`
+/// along a clear corridor — or [`None`] when one of the people in the way does not yield to this
+/// walker (`yields[index]` false: a walker whose walk ranks higher, or an anchored person), has no point
+/// to go to and nobody can make room for one, or the corridor still is not clear after
+/// [`GIVE_WAY_PEOPLE`] of them moved.
 ///
 /// The people in the way are taken nearest the walker first (by their projection on the stride, then
-/// by index). Each goes to the nearest point (entry's E3 order from where they stand) within
-/// [`GIVE_WAY_MAX`] that is free (a radius inside the floor and from every solid, two radii and a gap
-/// from everyone, a radius from every object), out of the walker's corridor and reached by a segment
-/// that meets no solid — preferring a point [`THRESHOLD_CLEAR`] from every doorway, and taking the
-/// nearest one off the corridor only when none is. Every such point is one a route can start from and
-/// lead back to where they stood ([`Starts`]): a person who gives way can always set off again
-/// (Q-S34d1-3, F-Ni-3). Like a nudge, the step aside sweeps against the fixed geometry only; the
+/// by index). Each goes to the nearest point (entry's E3 order from where they stand: distance, then
+/// y, then x) within [`GIVE_WAY_MAX`] that is free (a radius inside the floor and from every solid, two
+/// radii and a gap from everyone, a radius from every object), out of the walker's corridor and reached
+/// by a segment that meets no solid — preferring a point [`THRESHOLD_CLEAR`] from every doorway, and
+/// taking the nearest one off the corridor only when none is. Every such point is one a route can start
+/// from and lead back to where they stood ([`Starts`]): a person who gives way can always set off
+/// again (Q-S34d1-3, F-Ni-3). Like a nudge, the step aside sweeps against the fixed geometry only; the
 /// result is verified against everyone by the caller.
+///
+/// When no such point exists (F-Ni-4: a sleeper on the walker's way along a wall, the band beside the
+/// corridor full of other sleepers), [`Aside::make_room`] lets the person take the nearest point that
+/// only up to [`MAKE_ROOM_MAX`] idle neighbours stand too near, each of whom then steps aside by the
+/// same rule, with the person already there.
 pub(crate) fn give_way(
     here: &Here,
     others: &[Point],
@@ -89,19 +101,23 @@ pub(crate) fn give_way(
     start: Point,
     target: Point,
 ) -> Option<Vec<(usize, Point)>> {
-    let (room, doors) = (&here.room, &here.doors);
     let placed: Vec<Placed> = here.objects.iter().map(|(_, placed)| *placed).collect();
-    let starts = Starts::new(room, &placed);
-    let apart = 2 * PERSON_RADIUS.value() + GAP.value();
-    let reach = i64::from(GIVE_WAY_MAX.value());
+    let aside = Aside {
+        room: &here.room,
+        doors: &here.doors,
+        starts: Starts::new(&here.room, &placed),
+        objects,
+        start,
+        target,
+    };
     let mut now = others.to_vec();
     let mut moved: Vec<(usize, Point)> = Vec::new();
     loop {
         let in_the_way = (0..now.len())
-            .filter(|index| !segment_clear_of(start, target, now[*index], apart))
+            .filter(|index| !segment_clear_of(start, target, now[*index], APART))
             .min_by_key(|index| (along(start, target, now[*index]), *index));
         let Some(index) = in_the_way else {
-            return (!moved.is_empty() && room.passable(start, target, &now)).then_some(moved);
+            return (!moved.is_empty() && here.room.passable(start, target, &now)).then_some(moved);
         };
         if moved.len() >= GIVE_WAY_PEOPLE
             || !yields[index]
@@ -109,30 +125,120 @@ pub(crate) fn give_way(
         {
             return None;
         }
-        let from = now[index];
-        let mut everyone: Vec<Point> = now
+        let steps = match aside.spot(index, &now) {
+            Some(to) => vec![(index, to)],
+            None => aside.make_room(index, &now, yields, &moved)?,
+        };
+        if moved.len() + steps.len() > GIVE_WAY_PEOPLE {
+            return None;
+        }
+        for (person, to) in steps {
+            now[person] = to;
+            moved.push((person, to));
+        }
+    }
+}
+
+/// Two radii and a gap: how far apart two people stand, and how far a person keeps from a corridor.
+const APART: i32 = 2 * PERSON_RADIUS.value() + GAP.value();
+
+/// One stride's give-way rule: where a person may step aside to, out of the corridor from `start` to
+/// `target`.
+struct Aside<'a> {
+    room: &'a Room,
+    doors: &'a [Point],
+    starts: Starts<'a>,
+    objects: &'a [Footprint],
+    start: Point,
+    target: Point,
+}
+
+impl Aside<'_> {
+    /// Whether a person standing at `from` may step aside to `p`, everybody else aside: within
+    /// [`GIVE_WAY_MAX`], a radius inside the floor and from every solid, out of the corridor, a radius
+    /// clear of every object, reached by a segment that meets no solid, and a point the moved person can
+    /// set off from ([`Starts`]).
+    fn allows(&self, from: Point, p: Point) -> bool {
+        let reach = i64::from(GIVE_WAY_MAX.value());
+        distance2(p, from) <= reach * reach
+            && self.room.free_at(p, &[self.start])
+            && segment_clear_of(self.start, self.target, p, APART)
+            && self
+                .objects
+                .iter()
+                .all(|footprint| !footprint.within(p, PERSON_RADIUS.value()))
+            && clear_of_solids(self.room, from, p)
+            && self.starts.lands(from, p)
+    }
+
+    /// R2's point for person `who` of `positions`: the nearest point [`Aside::allows`] that is also
+    /// two radii and a gap from everyone else in `positions` — [`THRESHOLD_CLEAR`] from every doorway
+    /// when such a point exists — or [`None`].
+    fn spot(&self, who: usize, positions: &[Point]) -> Option<Point> {
+        let from = positions[who];
+        let reach = i64::from(GIVE_WAY_MAX.value());
+        let everyone: Vec<Point> = positions
             .iter()
             .enumerate()
-            .filter(|(other, _)| *other != index)
+            .filter(|(other, _)| *other != who)
             .map(|(_, at)| *at)
             .collect();
-        everyone.push(start);
-        let aside = |p: Point| {
-            distance2(p, from) <= reach * reach
-                && room.free_at(p, &everyone)
-                && segment_clear_of(start, target, p, apart)
-                && objects
-                    .iter()
-                    .all(|footprint| !footprint.within(p, PERSON_RADIUS.value()))
-                && clear_of_solids(room, from, p)
-                && starts.lands(from, p)
-        };
-        let to = nearest_free_within(room, from, reach, &|p| {
-            aside(p) && off_the_threshold(p, doors)
+        let free = |p: Point| self.allows(from, p) && self.room.free_at(p, &everyone);
+        nearest_free_within(self.room, from, reach, &|p| {
+            free(p) && off_the_threshold(p, self.doors)
         })
-        .or_else(|| nearest_free_within(room, from, reach, &aside))?;
-        now[index] = to;
-        moved.push((index, to));
+        .or_else(|| nearest_free_within(self.room, from, reach, &free))
+    }
+
+    /// F-Ni-4: room for person `who`, who has no [`Aside::spot`]. The nearest point (E3 order from where
+    /// they stand) that [`Aside::allows`] and that at most [`MAKE_ROOM_MAX`] other people stand nearer
+    /// than two radii and a gap to — each of whom yields, has not moved in this give-way yet, and has a
+    /// [`Aside::spot`] of their own with `who` already at that point (taken in `positions` order, each
+    /// with those before already moved). The point and the neighbours' points, `who` first; [`None`]
+    /// when no point qualifies.
+    ///
+    /// Terminates without cycles: a neighbour steps aside only by [`Aside::spot`], never by making room
+    /// in turn (one generation), and a person already moved in this give-way is never a neighbour, so
+    /// nobody moves twice in one resolution.
+    fn make_room(
+        &self,
+        who: usize,
+        positions: &[Point],
+        yields: &[bool],
+        moved: &[(usize, Point)],
+    ) -> Option<Vec<(usize, Point)>> {
+        let from = positions[who];
+        let reach = i64::from(GIVE_WAY_MAX.value());
+        let apart2 = i64::from(APART) * i64::from(APART);
+        let found = std::cell::RefCell::new(None);
+        nearest_free_within(self.room, from, reach, &|p| {
+            if !self.allows(from, p) {
+                return false;
+            }
+            let near: Vec<usize> = (0..positions.len())
+                .filter(|other| *other != who && distance2(positions[*other], p) < apart2)
+                .collect();
+            if near.len() > MAKE_ROOM_MAX
+                || near
+                    .iter()
+                    .any(|n| !yields[*n] || moved.iter().any(|(done, _)| done == n))
+            {
+                return false;
+            }
+            let mut after = positions.to_vec();
+            after[who] = p;
+            let mut steps = vec![(who, p)];
+            for n in near {
+                let Some(to) = self.spot(n, &after) else {
+                    return false;
+                };
+                after[n] = to;
+                steps.push((n, to));
+            }
+            *found.borrow_mut() = Some(steps);
+            true
+        })?;
+        found.into_inner()
     }
 }
 
@@ -161,3 +267,6 @@ fn clear_of_solids(room: &Room, from: Point, to: Point) -> bool {
         room.clear_of_solids(at, margin)
     })
 }
+
+#[cfg(test)]
+mod tests;

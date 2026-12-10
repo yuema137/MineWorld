@@ -444,3 +444,46 @@ fn a_person_who_gives_way_on_market_towns_street_is_not_sealed_in() {
         "the wanderer, moved aside to {wanderer:?}, can still walk to the bakery"
     );
 }
+
+/// F-Ni-4 (Market Town, all seats `motivated`, seed 7, day 16 05:00; no controller here): the
+/// apartments as the world draws them, its twelve residents where they slept. Erin slept at her R1
+/// arrival spot (800, 400), on the line from Alice's corner bed (300, 250) to the door (2 000, 400).
+/// Alice's first stride, the start snap's step to (350, 350), nudges Erin 58 mm along that line, and
+/// her next stride is blocked by Erin. Every point Erin could step aside to is either in Alice's
+/// corridor (190 lattice points) or within two radii and a gap of another sleeper (669); none fails
+/// another check. Before the fix R2 found no point, every stride was stopped short by Erin and the
+/// walk ended; now Erin takes a point the sleepers beside it step aside for, and Alice's walk out
+/// arrives.
+#[test]
+fn a_sleeper_hemmed_in_by_sleepers_still_gives_way() {
+    let apartments = shape((0, 0, 8_000, 6_000), &[((0, 4_200, 2_400, 6_000), 3_000)]);
+    let mut yard = Yard::new(&Plan {
+        places: vec![("apartments", Some(apartments)), ("street", None)],
+        people: vec![
+            ("alice", "apartments", Some((300, 250))),
+            ("bob", "apartments", Some((250, 1_200))),
+            ("carol", "apartments", Some((1_200, 1_300))),
+            ("dev", "apartments", Some((3_200, 350))),
+            ("erin", "apartments", Some((800, 400))),
+            ("felix", "apartments", Some((2_800, 1_300))),
+            ("grace", "apartments", Some((700, 950))),
+            ("hana", "apartments", Some((1_700, 1_100))),
+            ("ivan", "apartments", Some((700, 1_500))),
+            ("otto", "apartments", Some((6_000, 4_000))),
+            ("vera", "apartments", Some((2_000, 1_600))),
+            ("wes", "apartments", Some((3_300, 950))),
+        ],
+        passages: vec![(("apartments", (2_000, 400)), ("street", (0, 0)))],
+        ..Plan::default()
+    });
+    let street = Location::in_place(yard.places["street"]);
+    walk_to(&mut yard, "alice", street);
+    let (ended, _) = step_all(&mut yard, &["alice"], "apartments", 10);
+    let erin = yard.point("erin").expect("erin is still in the apartments");
+    println!("alice: {ended:?}; erin now at {erin:?}");
+    assert_eq!(ended[0].map(|(_, outcome)| outcome), Some(Ended::Arrived));
+    assert!(
+        ended[0].is_some_and(|(round, _)| round <= 4),
+        "out in four strides: {ended:?}"
+    );
+}
