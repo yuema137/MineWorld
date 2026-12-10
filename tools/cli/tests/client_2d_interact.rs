@@ -178,6 +178,71 @@ async fn talks_to_alice_from_the_door() {
     assert_eq!(listed, acquainted, "the panel shows what is disclosed");
 }
 
+/// CC-a S-1 (`pr-conversation-closings.md` §9.1, re-review N2): what a player sees of a farewell. In a
+/// conversation with Alice, her menu lists `end-conversation` as an enabled, complete entry with a
+/// readable label (never the raw id); chosen, it is sent as offered and parts the pair; reopened, the
+/// talk entry is greyed with the readable reason "conversation closed". No client change makes this
+/// so: both menus build their entries from the affordances, and the 3D client shares the entry model.
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_2d_interact -- --ignored"]
+async fn takes_leave_of_alice_and_sees_the_conversation_closed() {
+    let town = ids(MARKET_TOWN);
+    let (alice, visitor) = (town["alice"].clone(), town["visitor"].clone());
+    let save = SaveDir::new("2d-cc-s1");
+    let mut world = World::start(&owned(&hosted(MARKET_TOWN, &save)), None).await;
+    let steps = json!([
+        { "open": alice }, { "choose": { "walk": true } },
+        { "open": alice }, { "choose": { "action_type": "talk" }, "input": COFFEE_PLEASE },
+        { "await": { "offered": { "action_type": "end-conversation", "target": alice } } },
+        { "open": alice }, { "choose": { "action_type": "end-conversation" } },
+        { "sleep": 1 },
+        { "open": alice }, { "report": true }
+    ]);
+    let (status, lines) = play(world.address, "visitor", "2d-cc-s1-steps", &steps, &[]).await;
+    assert!(status.success() && passed(&lines), "the drive passes");
+    world.kill();
+
+    let entry = |menu: &Value, action: &str| {
+        menu["entries"]
+            .as_array()
+            .expect("entries")
+            .iter()
+            .find(|e| e["action_type"] == action)
+            .cloned()
+    };
+    let shown = menus(&lines, &alice);
+    let farewell = shown
+        .iter()
+        .find_map(|menu| entry(menu, "end-conversation"))
+        .expect("the farewell is listed in the conversation");
+    assert_eq!(farewell["enabled"], true, "{farewell}");
+    assert_eq!(farewell["complete"], true, "{farewell}");
+    let label = farewell["label"].as_str().expect("a label");
+    assert!(
+        !label.contains("end-conversation") && label.to_lowercase().contains("end conversation"),
+        "a readable label: {label}"
+    );
+
+    let last = shown.last().expect("Alice's menu was reopened");
+    let talk = entry(last, "talk").expect("talk is still listed");
+    assert_eq!(talk["available"], false, "{talk}");
+    assert_eq!(talk["enabled"], true, "greyed but choosable: {talk}");
+    assert!(
+        talk["label"]
+            .as_str()
+            .is_some_and(|l| l.contains("conversation closed")),
+        "the readable reason: {talk}"
+    );
+    assert_eq!(talk["reason"]["system"]["code"], "conversation-closed");
+
+    // The save: the farewell is the visitor's, and the conversation ended by it.
+    let ended = facts(&save)
+        .into_iter()
+        .find(|(t, p)| t == "conversation-ended" && !p["how"]["farewell"]["by"].is_null())
+        .expect("the conversation ended by farewell");
+    assert_eq!(id(&ended.1["how"]["farewell"]["by"]), visitor);
+}
+
 /// AC-I2's steps: buy a coffee and drink it, walk to Bob and give him the scarf, eat the apple.
 fn item_steps(town: &std::collections::BTreeMap<String, String>) -> Value {
     json!([

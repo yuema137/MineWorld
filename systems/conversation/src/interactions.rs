@@ -25,6 +25,10 @@
 //!              remembered    entries a listener's history keeps, 1 … 64, default 32
 //!              forget_after_days   days a listener keeps a line, 0 … 3 650, default 0 (for ever);
 //!                            target only, never by place or in a region (ARC-86)
+//!              longest_minutes     world minutes until the world closes a conversation, 0 … 1 440,
+//!                            default 0 (never); looked up once, when it starts (ARC-384)
+//!              part_after_length   whether a length closing parts the pair, default false
+//! action      end-conversation   not in the section: taking leave is never forbidden
 //! facts       spoke                  audience place → participants, biography configurable (off)
 //!              conversation-started   audience participants, biography configurable (off)
 //!              conversation-ended     audience participants, biography configurable (off)
@@ -59,6 +63,11 @@ mineworld_sdk::parameters! {
         remembered: u16 = 32, 1 ..= 64;
         /// Days a listener keeps a line; 0 keeps it until `remembered` pushes it out (`ARC-86`).
         forget_after_days: u16 = 0, 0 ..= 3_650;
+        /// World minutes from a conversation's first line until the world closes it; 0 never closes
+        /// one by length. An anti-degeneracy backstop, off by default (`ARC-384`, D-CC-4).
+        longest_minutes: u16 = 0, 0 ..= 1_440;
+        /// Whether a length closing parts the pair until the gap has passed; a farewell always does.
+        part_after_length: bool = false, false ..= true;
     }
 }
 
@@ -164,9 +173,12 @@ mod tests {
     /// compiled default, or the names the section is stored under, is a version change.
     #[test]
     fn the_default_section_is_pinned_to_the_version() {
-        assert_eq!(ConversationSystem::VERSION.get(), 5);
+        assert_eq!(ConversationSystem::VERSION.get(), 6);
         let defaults = ConversationParameters::default();
         assert_eq!(defaults.forget_after_days, 0, "a line is kept for ever");
+        // The length backstop is off unless a world sets it (D-CC-4, Q-CC-2 option A).
+        assert_eq!(defaults.longest_minutes, 0, "no length closing by default");
+        assert!(!defaults.part_after_length, "a length closing parts nobody");
         assert_eq!(i64::from(defaults.gap), CONVERSATION_GAP.seconds());
         assert_eq!(CONVERSATION_GAP.seconds(), 300);
         assert_eq!(

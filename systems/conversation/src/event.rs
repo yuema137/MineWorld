@@ -2,8 +2,7 @@
 //!
 //! Three of them. Two because two different things happen when somebody speaks: an exchange, which
 //! happens every time, and the beginning of a conversation, which does not. The third is the end of a
-//! conversation, stated by the `conversation` Process when the pair has fallen silent
-//! ([`crate::process`]). A single fact carrying a
+//! conversation, stated with how it ended ([`Closing`], [`crate::closing`]). A single fact carrying a
 //! `started: bool` would make every reader re-derive the distinction, and a client that wanted to show
 //! "Alice has started talking to you" would have to know the rule.
 
@@ -50,13 +49,44 @@ impl ConversationStarted {
     }
 }
 
-/// A conversation is over: the two have been silent for longer than the gap.
+/// How a conversation ended (`pr-conversation-closings.md` D-CC-3).
 ///
-/// Recorded at the instant the silence became longer than the gap, caused by the `conversation`
-/// Process, and stated for the same audience as [`ConversationStarted`]. The conversation's extent in
-/// world time is `first_line_at … last_line_at`; the instant of this fact is when the world decided it
-/// was over, not when it was. `speaker` and `listener` are the ones its [`ConversationStarted`] named:
-/// who spoke first, and to whom.
+/// ```text
+/// silence     the pair fell silent for longer than the gap                caused by the Process
+/// farewell    one of them took leave, `end-conversation`                   caused by the action
+/// length      it ran the `longest_minutes` a world allows, a backstop      caused by the Process
+/// begun-anew  a line the start rule begins anew (`remember: off`)          caused by the action
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Closing {
+    /// The silence passed the gap. The only end a schema-1 fact could state, so it is what one
+    /// without `how` decodes as.
+    #[default]
+    Silence,
+    /// `by` took leave of the other: the terminal exchange (Schegloff & Sacks 1973).
+    Farewell {
+        /// Who took leave.
+        by: PersonId,
+    },
+    /// The world closed it at its `longest_minutes`: an anti-degeneracy backstop, not a model of how
+    /// long people talk.
+    Length,
+    /// A line the start rule began anew while it ran.
+    BegunAnew,
+}
+
+/// A conversation is over, and how it ended.
+///
+/// Recorded at the instant the world decided it was over — the silence passing the gap, a farewell,
+/// the length a world allows, or a line begun anew — and stated for the same audience as
+/// [`ConversationStarted`]. The conversation's extent in world time is `first_line_at …
+/// last_line_at`; the instant of this fact is when the world decided it was over, not when it was.
+/// `speaker` and `listener` are the ones its [`ConversationStarted`] named: who spoke first, and to
+/// whom.
+///
+/// Schema 2 added `how`. A schema-1 payload has none and decodes as [`Closing::Silence`], so a reader
+/// of an old journal never fails.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConversationEnded {
     speaker: PersonId,
@@ -64,24 +94,32 @@ pub struct ConversationEnded {
     first_line_at: WorldTime,
     last_line_at: WorldTime,
     lines: u32,
+    #[serde(default)]
+    how: Closing,
 }
 
 impl Event for ConversationEnded {
     const EVENT_TYPE: EventTypeId = EventTypeId::from_static("conversation-ended");
     const OWNER: SystemId = ConversationSystem::ID;
-    const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(1);
+    const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(2);
 }
 
 impl ConversationEnded {
-    /// States that the conversation `state` describes is over.
-    pub const fn of(state: &ConversationState) -> Self {
+    /// States that the conversation `state` describes is over, and `how`.
+    pub const fn of(state: &ConversationState, how: Closing) -> Self {
         Self {
             speaker: state.speaker(),
             listener: state.listener(),
             first_line_at: state.first_line_at(),
             last_line_at: state.last_line_at(),
             lines: state.lines(),
+            how,
         }
+    }
+
+    /// How it ended.
+    pub const fn how(&self) -> Closing {
+        self.how
     }
 
     /// Who spoke first.

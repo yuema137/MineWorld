@@ -1,25 +1,26 @@
 //! The installable system: what it declares, and the four things a world asks of it.
 
 use mineworld_contracts::{
-    Action, ActionIntent, ComponentRecord, EntityId, EntityType, Event, EventEnvelope,
-    LifecycleState, PersonId, PlaceId, Rejection, RejectionCode, SimDuration, SpatialRequirement,
-    SystemId, WorldTime,
+    Action, ActionIntent, ComponentRecord, Entity, EntityId, EntityType, Event, EventEnvelope,
+    LifecycleState, Location, PersonId, PlaceId, Rejection, RejectionCode, SimDuration,
+    SpatialRequirement, SystemId, WorldTime,
 };
 use mineworld_kernel::{
-    Declarations, Emission, KernelError, Process, ProcessStart, System, SystemDeclaration,
-    SystemIdentity, SystemVersion, WorldRead, WorldView,
+    Declarations, Emission, KernelError, Process, System, SystemDeclaration, SystemIdentity,
+    SystemVersion, WorldRead, WorldView,
 };
 use mineworld_presence::{Offer, PerceptionProvider, Presence, PresenceSystem};
 use mineworld_sdk::SystemPack;
 use mineworld_sdk::interactions::{self, Role, Roles};
+use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::action::{Talk, range, talk_requirement, talk_requirement_within};
+use crate::action::{EndConversation, Talk, range, talk_requirement, talk_requirement_within};
+use crate::closing;
 use crate::codec;
 use crate::component::{ConversationHistory, Heard, REMEMBERED_AT_MOST};
 use crate::event::{ConversationEnded, ConversationStarted, Spoke};
 use crate::interactions::{kept_for, owner_default};
-use crate::process::{self, Conversation, ConversationState};
 use crate::utterance::Utterance;
 
 /// How long a silence has to be before the next exchange starts a new conversation.
@@ -69,7 +70,10 @@ impl System for ConversationSystem {
     /// 4 since S24's PR FG-a: the section gained `forget_after_days` (D-FGA-9).
     /// 5 since AD-a: the declaration gained `conversation-ended` and the section its consequence; a
     /// conversation is the `conversation` Process (action-duration D-AD-1).
-    const VERSION: SystemVersion = SystemVersion::new(5);
+    /// 6 since CC-a: the declaration gained `end-conversation`, the section `longest_minutes` and
+    /// `part_after_length`, `conversation-ended` its `how`, and the Process state its closing and
+    /// phase (`pr-conversation-closings.md` D-CC-8, `ARC-384`).
+    const VERSION: SystemVersion = SystemVersion::new(6);
 
     fn declaration(&self) -> SystemDeclaration {
         interactions::declare::<Self>(
@@ -77,6 +81,7 @@ impl System for ConversationSystem {
                 .depending_on([PresenceSystem::ID])
                 .owning::<ConversationHistory>()
                 .providing::<Talk>()
+                .providing::<EndConversation>()
                 .emitting::<ConversationStarted>()
                 .emitting::<Spoke>()
                 .emitting::<ConversationEnded>()
@@ -89,7 +94,8 @@ impl System for ConversationSystem {
         tables.component::<ConversationHistory>()
     }
 
-    /// Decides whether this person can speak to that one, reading state and writing nothing.
+    /// Decides whether this person can speak to that one, or take leave of them, reading state and
+    /// writing nothing.
     ///
     /// The order is deliberate, and it is the order a player experiences: first whether the request
     /// makes sense at all, then whether it is possible here and now. Everything spatial is answered by
@@ -104,33 +110,30 @@ impl System for ConversationSystem {
     /// decision on the server. A world that later wants to honour an unapplied client position gains
     /// it by having a movement system apply it, not by this system trusting it.
     ///
-    /// The world's Interaction List is asked once the request names two people and the speaker has a
-    /// place to ask it at, and before space is judged (`ARC-63` item 8): a forbidden pair is refused
-    /// `PermissionDenied` however near or far they stand, as its offer is. The range space is judged
+    /// For `talk`, the world's Interaction List is asked once the request names two people and the
+    /// speaker has a place to ask it at, and before space is judged (`ARC-63` item 8): a forbidden
+    /// pair is refused `PermissionDenied` however near or far they stand, as its offer is. Then a
+    /// parted pair is refused `conversation-closed` ([`closing::parted`]). The range space is judged
     /// with is the one the list gives this pair here.
+    ///
+    /// For `end-conversation`, the two must be talking now — a running conversation, not parted —
+    /// or it is refused `PreconditionFailed`; then a farewell must be heard, so space is judged as for
+    /// `talk`. The list is not asked: taking leave is never forbidden.
     fn validate(&self, world: &WorldRead<'_>, intent: &ActionIntent) -> Result<(), Rejection> {
-        let _talk: Talk =
-            codec::action_payload(intent.payload()).map_err(|error| Rejection::System {
-                code: MALFORMED_PAYLOAD,
-                detail: Some(error.to_string()),
-            })?;
-
-        let speaker = intent.actor();
-        let listener = intent.target().ok_or(Rejection::PreconditionFailed)?;
-        if listener == speaker {
-            return Err(Rejection::NoSupportedInteraction);
+        let farewell = *intent.action_type() == EndConversation::ACTION_TYPE;
+        if farewell {
+            readable::<EndConversation>(intent)?;
+        } else {
+            readable::<Talk>(intent)?;
         }
-        if !is_person(world, speaker) {
-            return Err(Rejection::NoSupportedInteraction);
-        }
-        let listener_record = world.entity(listener).ok_or(Rejection::TargetUnavailable)?;
-        if listener_record.entity_type() != EntityType::Person {
-            return Err(Rejection::NoSupportedInteraction);
-        }
-
+        let (speaker, listener, listener_record) = parties(world, intent)?;
         let here = located(world, speaker).ok_or(Rejection::PreconditionFailed)?;
         let (permitted, requirement) = talk_terms(world, here.place(), speaker, listener);
-        permitted?;
+        if farewell {
+            closing::talking(world, speaker, listener).ok_or(Rejection::PreconditionFailed)?;
+        } else {
+            permitted?;
+        }
         let there = located(world, listener);
         requirement.evaluate(
             &here,
@@ -141,11 +144,14 @@ impl System for ConversationSystem {
 
     /// States what happened.
     ///
-    /// One or two facts: the exchange always, and the beginning of a conversation when the two have
-    /// been silent for longer than [`CONVERSATION_GAP`]. The only state written here is the
+    /// For `talk`, one or two facts: the exchange always, and the beginning of a conversation when the
+    /// two have been silent for longer than [`CONVERSATION_GAP`]. The only state written here is the
     /// `conversation` Process (begun, or kept going by this line, [`crate::process`]); the component
     /// this pack owns is written while *reducing* the exchange, which is what makes the history a
     /// projection of the log.
+    ///
+    /// For `end-conversation`, the last line if one is given, exactly as `talk` states it, then
+    /// `conversation-ended { how: farewell { by } }`; the pair is parted ([`closing::take_leave`]).
     ///
     /// The two audiences differ, and both are judgements this pack is the only one able to make: an
     /// exchange can be overheard by anyone in the place, while two people beginning to talk is
@@ -157,29 +163,34 @@ impl System for ConversationSystem {
     ) -> Result<Vec<Emission>, KernelError> {
         let exchange = Exchange::of(&world.read(), intent)?;
         let roles = pair(exchange.speaker.entity_id(), exchange.listener.entity_id());
-        let gap = interactions::parameters::<Self>(&world.read(), exchange.place, &roles).gap;
-        let (ended, starts) =
-            keep_or_begin(world, &exchange, SimDuration::from_seconds(i64::from(gap)))?;
+        let parameters = interactions::parameters::<Self>(&world.read(), exchange.place, &roles);
 
-        // Each fact's audience is its owner default unless the world's list narrows it here, for
-        // this pair (`ARC-65`); the default is written once, in the fact's declaration.
-        let audience = |fact| {
-            interactions::consequence::<Self>(
-                &world.read(),
-                Some(exchange.place),
-                fact,
-                &roles,
-                owner_default(fact, exchange.place),
-            )
-            .visibility
-        };
-        let (started_audience, spoke_audience) = (
-            audience(&ConversationStarted::EVENT_TYPE),
-            audience(&Spoke::EVENT_TYPE),
-        );
+        if *intent.action_type() == EndConversation::ACTION_TYPE {
+            let farewell: EndConversation = codec::action_payload(intent.payload())?;
+            let last = farewell.into_utterance();
+            let said = last.is_some();
+            let mut emissions: Vec<Emission> = last
+                .map(|utterance| spoke(&world.read(), &exchange, &roles, utterance))
+                .into_iter()
+                .collect();
+            emissions.push(closing::take_leave(world, &exchange, parameters.gap, said)?);
+            return Ok(emissions);
+        }
 
+        let talk: Talk = codec::action_payload(intent.payload())?;
+        let (ended, starts) = closing::keep_or_begin(world, &exchange, &parameters)?;
         let mut emissions: Vec<Emission> = ended.into_iter().collect();
         if starts {
+            // Each fact's audience is its owner default unless the world's list narrows it here, for
+            // this pair (`ARC-65`); the default is written once, in the fact's declaration.
+            let started_audience = interactions::consequence::<Self>(
+                &world.read(),
+                Some(exchange.place),
+                &ConversationStarted::EVENT_TYPE,
+                &roles,
+                owner_default(&ConversationStarted::EVENT_TYPE, exchange.place),
+            )
+            .visibility;
             emissions.push(
                 Emission::new::<ConversationStarted>(
                     codec::encode(&ConversationStarted::new(
@@ -193,20 +204,12 @@ impl System for ConversationSystem {
                 .at_place(exchange.place),
             );
         }
-        let both = exchange.both();
-        emissions.push(
-            Emission::new::<Spoke>(
-                codec::encode(&Spoke::new(
-                    exchange.speaker,
-                    exchange.listener,
-                    exchange.utterance,
-                )),
-                spoke_audience,
-            )
-            .about(vec![exchange.listener.entity_id()])
-            .with_participants(both)
-            .at_place(exchange.place),
-        );
+        emissions.push(spoke(
+            &world.read(),
+            &exchange,
+            &roles,
+            talk.into_utterance(),
+        ));
         Ok(emissions)
     }
 
@@ -263,29 +266,20 @@ impl System for ConversationSystem {
         Ok(Vec::new())
     }
 
-    /// The pair has been silent for longer than the gap: the conversation ends, stating its first and
-    /// last line and how many lines it had.
-    ///
-    /// The kernel wakes a process only at its current expected end, and every line moves that end
-    /// (`reschedule_process`), so a wake that arrives is a wake with no newer line.
+    /// The conversation's Process has reached its expected end: the silence passed the gap, it reached
+    /// the length the world allows, or a parted pair's gap has passed ([`closing::wake`]).
     fn wake(
         &self,
         world: &mut WorldView<'_, Self>,
         process: &Process,
     ) -> Result<Vec<Emission>, KernelError> {
-        let missing = || KernelError::ProcessNotRunning {
-            process: process.id(),
-        };
-        let state = process::state_of(process).ok_or_else(missing)?;
-        let place = process.place().ok_or_else(missing)?;
-        let ending = ended(&world.read(), &state, place);
-        world.end_process::<Conversation>(process.id())?;
-        Ok(vec![ending])
+        closing::wake(world, process)
     }
 }
 
 impl PerceptionProvider for ConversationSystem {
-    /// Offers `talk` against every person the observer is not.
+    /// Offers `talk` against every person the observer is not, and `end-conversation` against the
+    /// partner of a conversation the observer is talking in now.
     ///
     /// This is the answer perception cannot produce: which of this pack's actions apply to this pair,
     /// what `talk` requires of space, and whether the listener is available — a domain question, which
@@ -295,11 +289,15 @@ impl PerceptionProvider for ConversationSystem {
     /// Those are perception's two jobs, and duplicating either here would create a second answer that
     /// could disagree with dispatch.
     ///
-    /// What it does answer is the world's Interaction List, through the same call `validate` makes: a
-    /// forbidden pair's `talk` is offered refused `PermissionDenied`, with its requirement still shown,
-    /// and the requirement carries the range the list gives this pair at the observer's place. An
-    /// observer with no place is answered with the compiled default, as its dispatch is refused
-    /// `PreconditionFailed` before the list is asked.
+    /// What it does answer is the world's Interaction List and parting, through the same call
+    /// `validate` makes: a forbidden pair's `talk` is offered refused `PermissionDenied`, a parted
+    /// pair's refused `conversation-closed`, with its requirement still shown, and the requirement
+    /// carries the range the list gives this pair at the observer's place. An observer with no place is
+    /// answered with the compiled default, as its dispatch is refused `PreconditionFailed` before the
+    /// list is asked.
+    ///
+    /// `end-conversation` is offered **complete**, `{ "utterance": null }`, so a controller, an agent
+    /// or a client that was never compiled against this pack can take leave (D-CC-2).
     fn offers(
         &self,
         world: &WorldRead<'_>,
@@ -325,10 +323,18 @@ impl PerceptionProvider for ConversationSystem {
         };
         let (permitted, requirement) = talk_terms(world, here.place(), observer, target);
         let offer = Offer::new::<Talk>(requirement).with_target_available(available);
-        vec![match permitted {
+        let mut offers = vec![match permitted {
             Ok(()) => offer,
             Err(reason) => offer.refused(reason),
-        }]
+        }];
+        if closing::talking(world, observer, target).is_some() {
+            offers.push(
+                Offer::complete(&EndConversation::new(None), requirement)
+                    .expect("a farewell is JSON-representable")
+                    .with_target_available(available),
+            );
+        }
+        offers
     }
 
     /// Discloses a person's [`ConversationHistory`] **in that person's own observation, and nowhere
@@ -400,16 +406,42 @@ const fn before(at: WorldTime, span: SimDuration) -> WorldTime {
     WorldTime::from_seconds(at.seconds() - span.seconds())
 }
 
-/// What `resolve` needs, established once from state `validate` has already checked.
-struct Exchange {
-    speaker: PersonId,
-    listener: PersonId,
-    place: PlaceId,
-    utterance: Utterance,
+/// Refuses a request whose payload is not a readable `A`, with this pack's own code.
+fn readable<A: Action + DeserializeOwned>(intent: &ActionIntent) -> Result<A, Rejection> {
+    codec::action_payload(intent.payload()).map_err(|error| Rejection::System {
+        code: MALFORMED_PAYLOAD,
+        detail: Some(error.to_string()),
+    })
+}
+
+/// The two people a request is between, and the target's record: refused when either is not a
+/// person, the target is the actor, or the target is missing.
+fn parties<'w>(
+    world: &WorldRead<'w>,
+    intent: &ActionIntent,
+) -> Result<(EntityId, EntityId, &'w Entity), Rejection> {
+    let speaker = intent.actor();
+    let listener = intent.target().ok_or(Rejection::PreconditionFailed)?;
+    if listener == speaker || !is_person(world, speaker) {
+        return Err(Rejection::NoSupportedInteraction);
+    }
+    let listener_record = world.entity(listener).ok_or(Rejection::TargetUnavailable)?;
+    if listener_record.entity_type() != EntityType::Person {
+        return Err(Rejection::NoSupportedInteraction);
+    }
+    Ok((speaker, listener, listener_record))
+}
+
+/// What `resolve` needs, established once from state `validate` has already checked: who speaks (or
+/// takes leave), to whom, and where.
+pub(crate) struct Exchange {
+    pub(crate) speaker: PersonId,
+    pub(crate) listener: PersonId,
+    pub(crate) place: PlaceId,
 }
 
 impl Exchange {
-    /// Reads the request and the world into the four things an exchange is.
+    /// Reads the request and the world into the three things an exchange is.
     ///
     /// Every failure here is a case [`ConversationSystem::validate`] already refuses, and dispatch
     /// always validates before it resolves. They are still errors rather than assumptions, because the
@@ -419,7 +451,6 @@ impl Exchange {
     /// `resolve` to mean: a bug in a system, not a refused request. The alternative, a panic, would
     /// take down a running world.
     fn of(world: &WorldRead<'_>, intent: &ActionIntent) -> Result<Self, KernelError> {
-        let talk: Talk = codec::action_payload(intent.payload())?;
         let listener = intent.target().ok_or_else(|| unresolvable(intent))?;
         let speaker_record = world.require_entity(intent.actor())?;
         let listener_record = world.require_entity(listener)?;
@@ -431,15 +462,39 @@ impl Exchange {
             speaker: PersonId::new(speaker_record.id(), speaker_record.entity_type())?,
             listener: PersonId::new(listener_record.id(), listener_record.entity_type())?,
             place,
-            utterance: talk.into_utterance(),
         })
     }
 
     /// Both parties, speaker first: the order is part of the fact, so it is stated once here rather
     /// than at each emission.
-    fn both(&self) -> Vec<EntityId> {
+    pub(crate) fn both(&self) -> Vec<EntityId> {
         vec![self.speaker.entity_id(), self.listener.entity_id()]
     }
+}
+
+/// `spoke` for `utterance` said in `exchange`, for the audience the world's list gives the pair here
+/// (the place unless it says otherwise): a line of `talk`, or a farewell's last line.
+fn spoke(
+    world: &WorldRead<'_>,
+    exchange: &Exchange,
+    roles: &Roles,
+    utterance: Utterance,
+) -> Emission {
+    let audience = interactions::consequence::<ConversationSystem>(
+        world,
+        Some(exchange.place),
+        &Spoke::EVENT_TYPE,
+        roles,
+        owner_default(&Spoke::EVENT_TYPE, exchange.place),
+    )
+    .visibility;
+    Emission::new::<Spoke>(
+        codec::encode(&Spoke::new(exchange.speaker, exchange.listener, utterance)),
+        audience,
+    )
+    .about(vec![exchange.listener.entity_id()])
+    .with_participants(exchange.both())
+    .at_place(exchange.place)
 }
 
 /// The refusal for a case `validate` has already excluded — see [`Exchange::of`].
@@ -451,16 +506,19 @@ fn unresolvable(intent: &ActionIntent) -> KernelError {
 }
 
 /// The roles of an exchange: the speaker acts, the listener is its target.
-fn pair(speaker: EntityId, listener: EntityId) -> Roles {
+pub(crate) fn pair(speaker: EntityId, listener: EntityId) -> Roles {
     Roles::new()
         .with(Role::Actor, speaker)
         .with(Role::Target, listener)
 }
 
-/// What the world's Interaction List says about `speaker` talking to `listener` at `place`: whether it
-/// is permitted, and what it requires of space there. One function for `validate` and `offers`, so a
-/// dispatch and an affordance cannot ask different questions (`ARC-63` item 8). With nothing
-/// configured: permitted, and [`talk_requirement`].
+/// What the world says about `speaker` talking to `listener` at `place`: whether it is permitted, and
+/// what it requires of space there. One function for `validate` and `offers`, so a dispatch and an
+/// affordance cannot ask different questions (`ARC-63` item 8).
+///
+/// Permitted means the Interaction List does not forbid it (`PermissionDenied`) and, after that, the
+/// pair is not parted (`conversation-closed`, [`closing::parted`]). With nothing configured and no
+/// closing: permitted, and [`talk_requirement`].
 fn talk_terms(
     world: &WorldRead<'_>,
     place: PlaceId,
@@ -469,7 +527,8 @@ fn talk_terms(
 ) -> (Result<(), Rejection>, SpatialRequirement) {
     let roles = pair(speaker, listener);
     let permitted =
-        interactions::permits::<ConversationSystem>(world, place, &Talk::ACTION_TYPE, &roles);
+        interactions::permits::<ConversationSystem>(world, place, &Talk::ACTION_TYPE, &roles)
+            .and_then(|()| closing::parted(world, speaker, listener));
     let reach = interactions::parameters::<ConversationSystem>(world, place, &roles).range;
     (permitted, talk_requirement_within(range(reach)))
 }
@@ -486,109 +545,6 @@ fn is_person(world: &WorldRead<'_>, entity: EntityId) -> bool {
 /// [`None`] is *unknown*, not *nowhere*: a component whose owning system is not installed reads as
 /// absent, which is what lets this pack tolerate a world where presence has been disabled without
 /// pretending to know positions.
-fn located(world: &WorldRead<'_>, entity: EntityId) -> Option<mineworld_contracts::Location> {
+fn located(world: &WorldRead<'_>, entity: EntityId) -> Option<Location> {
     world.component::<Presence>(entity).map(Presence::location)
-}
-
-/// Keeps the pair's running conversation going with this line, or begins one. Returns the end of an
-/// earlier conversation this line closes, if any, and whether a conversation begins.
-///
-/// Whether the two are still talking is decided as it has been since PR 05a, by
-/// [`continues_a_conversation`] (red-team B1 of #669: one start rule); the Process records the extent
-/// of what that rule calls a conversation (D-AD-1). The two agree in every world that leaves the
-/// section's `remember` and `gap` alone: the Process ends at the first instant the silence is longer
-/// than the gap, which is when the rule stops continuing it. Where they part, the rule decides and the
-/// Process follows it:
-///
-/// ```text
-/// rule continues, Process running    the line keeps it: one more line, its end moved
-/// rule begins, Process running       the earlier conversation ends at this line, before the new one
-///                                    begins (a listener who keeps nothing, `remember: off`)
-/// rule continues, no Process         a conversation begins (a longer gap here than where the last
-///                                    line was said, which had already ended it)
-/// rule begins, no Process            a conversation begins
-/// ```
-///
-/// Either of the two may say the line: the Process is keyed on the unordered pair, and a reply is
-/// part of the same conversation.
-fn keep_or_begin(
-    world: &mut WorldView<'_, ConversationSystem>,
-    exchange: &Exchange,
-    gap: SimDuration,
-) -> Result<(Option<Emission>, bool), KernelError> {
-    let now = world.at();
-    let until = process::ends_after(now, gap);
-    let (speaker, listener) = (exchange.speaker.entity_id(), exchange.listener.entity_id());
-    let continues =
-        continues_a_conversation(&world.read(), exchange.speaker, exchange.listener, now, gap);
-    let mut closed = None;
-    if let Some((id, state)) = process::between(&world.read(), speaker, listener) {
-        if continues {
-            world.set_process_state::<Conversation>(id, codec::encode(&state.with_line_at(now)))?;
-            world.reschedule_process::<Conversation>(id, Some(until))?;
-            return Ok((None, false));
-        }
-        let place = world.read().process(id).and_then(Process::place);
-        closed = Some(ended(
-            &world.read(),
-            &state,
-            place.unwrap_or(exchange.place),
-        ));
-        world.end_process::<Conversation>(id)?;
-    }
-    let state = ConversationState::begun(exchange.speaker, exchange.listener, now);
-    world.start_process(
-        ProcessStart::<Conversation>::new(codec::encode(&state))
-            .with_participants(exchange.both())
-            .at_place(exchange.place)
-            .ending_at(until),
-    )?;
-    Ok((closed, true))
-}
-
-/// `conversation-ended` for the conversation `state` describes, stated where it began, for the
-/// audience the world's list gives the pair there (participants unless it says otherwise).
-fn ended(world: &WorldRead<'_>, state: &ConversationState, place: PlaceId) -> Emission {
-    let (speaker, listener) = (state.speaker().entity_id(), state.listener().entity_id());
-    let audience = interactions::consequence::<ConversationSystem>(
-        world,
-        Some(place),
-        &ConversationEnded::EVENT_TYPE,
-        &pair(speaker, listener),
-        owner_default(&ConversationEnded::EVENT_TYPE, place),
-    )
-    .visibility;
-    Emission::new::<ConversationEnded>(codec::encode(&ConversationEnded::of(state)), audience)
-        .about(vec![speaker, listener])
-        .with_participants(vec![speaker, listener])
-        .at_place(place)
-}
-
-/// Whether these two are already in a conversation, from what either of them remembers hearing.
-///
-/// Both directions, because a reply is part of the same conversation: Alice's history records what Bob
-/// said to her and Bob's records what she said to him, so asking only one would make every reply start a
-/// second conversation. Checked against the world's clock and the gap this world's section gives the
-/// pair here ([`CONVERSATION_GAP`] when it configures none).
-fn continues_a_conversation(
-    world: &WorldRead<'_>,
-    speaker: PersonId,
-    listener: PersonId,
-    now: WorldTime,
-    gap: SimDuration,
-) -> bool {
-    [(listener, speaker), (speaker, listener)]
-        .into_iter()
-        .any(|(holder, other)| {
-            world
-                .component::<ConversationHistory>(holder.entity_id())
-                .and_then(|history| history.last_heard_from(other))
-                .is_some_and(|heard| within_the_gap(heard.at(), now, gap))
-        })
-}
-
-/// Whether `then` is recent enough for a conversation to still be going on at `now`.
-fn within_the_gap(then: WorldTime, now: WorldTime, gap: SimDuration) -> bool {
-    now.duration_since(then)
-        .is_some_and(|elapsed| elapsed <= gap)
 }

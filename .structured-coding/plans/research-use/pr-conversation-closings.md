@@ -742,38 +742,40 @@ Each commit tracks implementation, deterministic validation and LLM review separ
 
    Unchanged: the start rule, `spoke`, audiences, `remember`, `forget_after_days`, range.
 3. **Implementation.**
-   - [ ] `Closing` enum and schema 2 with a v1 decode test vector.
-   - [ ] State, phase and `closes_at` set at the start from `longest_minutes` (0 means none).
-   - [ ] Wake: length, then silence, then the silent end of the parted phase.
-   - [ ] `end-conversation` validate, resolve and offer.
-   - [ ] The parted refusal in `talk_terms`, so validate and offers agree.
-   - [ ] `DECIDED_BY_NAME` and the motivated exclusion.
-   - [ ] `VERSION` 6.
+   - [x] `Closing` enum and schema 2 with a v1 decode test vector. (`event.rs`; §13 L-1)
+   - [x] State, phase and `closes_at` set at the start from `longest_minutes` (0 means none). (`process.rs`,
+     `closing.rs` `keep_or_begin`; §13 D-1, D-2)
+   - [x] Wake: length, then silence, then the silent end of the parted phase. (`closing.rs` `wake`, `wake_at`)
+   - [x] `end-conversation` validate, resolve and offer. (`action.rs` `EndConversation`; `system.rs`;
+     `closing.rs` `take_leave`, `talking`)
+   - [x] The parted refusal in `talk_terms`, so validate and offers agree. (`closing.rs` `parted`)
+   - [x] `DECIDED_BY_NAME` and the motivated exclusion.
+   - [x] `VERSION` 6.
 4. **Validation** (new `tests/conversation_closings.rs`, real SQLite save through `PersistentWorld`, the path a
    headless run or a server takes):
-   - [ ] V1, farewell: A→B, B→A, A ends "Bye, Bob". The facts are `spoke`, then `conversation-ended { how: farewell
+   - [x] V1, farewell: A→B, B→A, A ends "Bye, Bob". The facts are `spoke`, then `conversation-ended { how: farewell
      { by: A }, lines: 3 }`. B→A is refused `conversation-closed`, and B's offer is refused with the same code. At
      `since + gap + 1` B→A is accepted with a new `conversation-started`.
-   - [ ] V2, the **polite-loop controller.** A test controller makes A and B alternate two fixed lines every 30 world
+   - [x] V2, the **polite-loop controller.** A test controller makes A and B alternate two fixed lines every 30 world
      seconds, for 3 world hours, through dispatch, in a world configured
      `{ longest_minutes: 53, part_after_length: true }`.
      - The world closes at exactly `first + 53 min` with `how: length`.
      - It refuses for `gap`, then a new conversation starts and closes again at 53 min.
      - Over 3 h, the number of conversations, lines and refusals each equal the closed-form count.
-   - [ ] V2b, the same loop with `part_after_length: false`. Each length closing is followed at the next line by a
+   - [x] V2b, the same loop with `part_after_length: false`. Each length closing is followed at the next line by a
      new `conversation-started`, with no refusal at all: the player-safe split.
-   - [ ] V2c, the same loop **unconfigured** (the framework default `longest_minutes: 0`). No `length` closing and no
+   - [x] V2c, the same loop **unconfigured** (the framework default `longest_minutes: 0`). No `length` closing and no
      refusal in 3 h: the one conversation runs on, as today.
-   - [ ] V7, **wake against a line at `closes_at` (N3).** A line requested at exactly `closes_at`:
+   - [x] V7, **wake against a line at `closes_at` (N3).** A line requested at exactly `closes_at`:
      - the facts show `conversation-ended { how: length }` before the request's answer;
      - with parting, the request is refused `conversation-closed`;
      - without parting, it starts a new conversation.
      A line at `closes_at − 1 s` is accepted into the old conversation.
-   - [ ] V8, **client-facing affordances (D-CC-11).** During a conversation the observer's observation carries
+   - [x] V8, **client-facing affordances (D-CC-11).** During a conversation the observer's observation carries
      `end-conversation` as a complete, available affordance against the partner. While parted, the `talk` affordance
      is unavailable with `System { code: "conversation-closed" }`. These are the fields the 2D and 3D menus and the
      MCP view read.
-   - [ ] S-1, **client smoke check: what a player sees (re-review N2).** It uses the 2D client's scripted drive
+   - [x] S-1, **client smoke check: what a player sees (re-review N2).** It uses the 2D client's scripted drive
      (`clients/2d/scripts/harness/interact.gd`, `--drive=steps`), from a Rust test beside
      `tools/cli/tests/client_2d_interact.rs`, in the same CI job as that test (Godot available).
 
@@ -790,20 +792,20 @@ Each commit tracks implementation, deterministic validation and LLM review separ
 
      The 3D client shares 13b's entry model and the same `text.gd` fallback. Its parity with 2D is held by the
      existing `MENU` comparison, so one client smoke check suffices.
-   - [ ] V3, restart: save, drop and resume (a) mid-talk before `closes_at`, (b) inside the parted phase. The resumed
+   - [x] V3, restart: save, drop and resume (a) mid-talk before `closes_at`, (b) inside the parted phase. The resumed
      world refuses and closes at the same instants with the same facts as an uninterrupted run.
    - [ ] V4, baselines: compare 30-day and 300-day CLI summaries before and after. Rule and motivated consult,
      request and activity lines are identical: the cap is off in the reference worlds, and both controllers exclude
      the farewell offer. Re-run `conversations_max.awk` on the new 300-day saves, and confirm that the longest
      conversation equals §6.1's.
-   - [ ] V5, negative cases:
+   - [x] V5, negative cases:
      - end with no conversation → `PreconditionFailed`;
      - end from out of reach → `TooFarAway`;
      - end while parted → `PreconditionFailed`;
      - a section with `longest_minutes: 1441` is refused at load;
      - a rule naming `end-conversation` is refused at load;
      - `longest_minutes: 0` never closes by length (3 h loop).
-   - [ ] V6, existing tests: `tests/conversation_process.rs` (silence, each pair, restart, begun-anew, now with
+   - [x] V6, existing tests: `tests/conversation_process.rs` (silence, each pair, restart, begun-anew, now with
      `how`), `conversation_and_presence.rs`, `forgetting.rs`.
 5. **Acceptance.** V1–V8 and S-1 pass. Offer and dispatch agree on every parted case (an assertion per case, as the range
    test does). No kernel or contract file is changed.
@@ -1197,3 +1199,80 @@ MUTATIONS REQUIRED:      quote the outer line (the nesting test fails); unwrap a
 - **F4** is filed as issue **#812**, owned by `cognition/lm-controller` (Q-CC-8).
 - **The 300-day saves** (303 MB, `/Users/yuema137/mineworld-worktrees/_evidence/cc-design/runs/`) are deleted after
   #811 merges. The tables they produced are committed under `evidence/cc-design/`.
+
+---
+
+## 13. CC-a execution ledger (live)
+
+**Session:** the CC-a implementation session (a Claude Opus 5.5 subagent), 2026-12-09. Worktree
+`/Users/yuema137/mineworld-worktrees/impl-cc-a`, branch `impl/cc-a-conversation-closings`, base
+`origin/main @ f635509f8` (#811 merged). Handoff: `handoff-cc-a.md`.
+
+### 13.1 C1: implementation facts
+
+- **Files.** `systems/conversation/src/{action,event,process,closing,system,interactions,lib}.rs`;
+  `cognition/rule-controller/src/paced.rs` (`DECIDED_BY_NAME`, 13 → 14); `cognition/motivated/src/options.rs` (the
+  `Choice::Offered` exclusion); tests `systems/conversation/tests/{conversation_closings,conversation_process,
+  conversation_and_presence}.rs`; S-1 in `tools/cli/tests/client_2d_interact.rs`.
+- **`closing.rs`** holds `wake_at`, `parted`, `talking`, `keep_or_begin` (moved), `take_leave`, `wake`, `ended`
+  (moved) and `continues_a_conversation` (moved, with `within_the_gap` folded in). `system.rs` keeps the four System
+  methods, `offers`, `talk_terms`, `Exchange` (now without the utterance, shared by both actions) and a `spoke`
+  builder shared by `talk` and a farewell's last line. `validate`'s shared prelude became `parties` and `readable`.
+- **Sizes (N4).** `system.rs` 594 → 550 lines (budget ≤ 650); `closing.rs` 282 (budget ≤ 300). Both within budget.
+- **L-1, the v1 decode vector.** An integration test, `a_schema_1_conversation_ended_decodes_as_silence`: a farewell's
+  real payload with `how` removed (exactly schema 1's fields) decodes as `silence`, and the recorded envelope says
+  schema 2.
+
+### 13.2 C1: bounded deviations
+
+- **D-1. The state stores `parts_after_length` too.** Previous assumption (§9.1 C1 scope): the state gains
+  `closes_at`, `gap_s` and `phase`. Audit: D-CC-4 says both values are looked up once, at the start, so
+  `part_after_length` must be stored as well, or the wake would have to look it up again. Consequence: one more bool
+  in the state. Validation: V2/V2b, M4.
+- **D-2. `gap_s` follows the latest line.** Each line stores the gap the list gives the pair where it is said, which
+  is exactly the gap the pre-CC-a silence wake used (`ends_after(now, gap at this line)`); a farewell stores the gap
+  where it is taken, and a length closing parts for the stored gap. So the silence wake is unchanged and "the parted
+  length uses the gap stored at closing" (§9.1 edge case) holds. Validation: V1, V7, the unchanged
+  `conversation_process.rs`.
+- **D-3. The closing decision is owned by integration tests, not by unit tests in `closing.rs`.** §9.3 lists
+  "Unit (Rust): closing decision in `closing.rs`". The decision is exercised on the real save path at every branch
+  (silence, length parted and unparted, parted wake, farewell, begun-anew, restart), and `closing.rs` is 282 of its
+  300-line budget; a duplicate unit layer would own no failure class the integration tests do not (test rules §5).
+- **D-4. `conversation_and_presence.rs` lists the farewell.** The AC-2 test asserts the observer's affordance types
+  in a running conversation; the list gains `end-conversation` (Social, after `talk`). This is the new behaviour,
+  not a loosening.
+- **D-5. M5, as applied.** No resume-time reconfiguration exists on the real path (a section is a genesis fact), so a
+  mutant that "recomputes `closes_at` from configuration" can differ only where the lookup's roles differ. V3 therefore
+  configures Bob (class `staff`) with his own `longest_minutes: 10` beside the world's 53, and asserts the
+  conversation Alice began closes at her 53 minutes, across a restart in each phase. The applied mutant recomputes
+  `closes_at` from the configuration each line looks up.
+- **D-6. M6b, as applied.** The harness was mutated to dispatch the request at `closes_at` before advancing. The
+  kernel itself refuses it (`ScheduledWorkDue`), so the order V7 pins is guaranteed by the kernel, and V7 turns red.
+- **D-7. The LM controller sees the farewell offer.** `controller/situation.py` lists every available complete
+  affordance under "Offers", so in CC-a an LM seat in a conversation is shown `N. end-conversation with <name>` and
+  may `attempt` it. That is the world's offer reaching a controller exactly as D-CC-2 intends, with no LM controller
+  code change; CC-b adds the dedicated `end` act. Any recorded prompt fixture that captured a consult during a
+  conversation moves; none was found in the scripted cassettes on audit (only `milestone_d.jsonl` and
+  `price-reporter.jsonl` hold real prompts, both with `Offers: none`). CI's python job is the check.
+
+### 13.3 C1: validation evidence (local, base `f635509f8` + working tree)
+
+| Check | Result |
+| --- | --- |
+| `cargo test -p mineworld-conversation` | PASS: lib 2, `conversation_and_presence` 14, `conversation_closings` 8, `conversation_process` 4, `forgetting` 1 |
+| `cargo test -p mineworld-rule-controller -p mineworld-motivated` | PASS: 108 + 67 (14 s wall) |
+| `cargo clippy -p mineworld-conversation -p mineworld-rule-controller -p mineworld-motivated --all-targets -- -D warnings` | PASS |
+| `cargo fmt --check` (the three crates, `mineworld-cli`) | PASS |
+| S-1, `cargo test -p mineworld-cli --test client_2d_interact -- --ignored takes_leave_of_alice` (Godot 4.7.2, local) | PASS (15.9 s test, 1 min 42 s with build). The farewell entry is enabled, complete, labelled readably; the reopened talk entry is greyed and choosable, its label carries "conversation closed", its reason code `conversation-closed`; the save's `conversation-ended` is `farewell { by: visitor }`. The catalog fallback is readable, so no catalog string was added |
+
+### 13.4 Mutations (each run with `cargo test -p mineworld-conversation --test conversation_closings`)
+
+| Mutant | Applied as | Caught by | Result |
+| --- | --- | --- | --- |
+| M1 | `talk_terms` drops the parted check | V1, V2, V7 | CAUGHT |
+| M2 | `offers` ignores a `System` refusal (dispatch still refuses) | V1, V7 (the offer/dispatch agreement, farewell and length parting) | CAUGHT |
+| M3 | `wake_at` measures `closes_at` from the latest line | V2, V2b, V7, V3 | CAUGHT |
+| M4 | the length wake never parts / inverted: always parts | V2, V7 / V2b, V7 | CAUGHT both |
+| M5 | `closes_at` recomputed from each line's lookup (D-5) | V3 | CAUGHT |
+| M6 | (V4: goldens) | pending C4 | — |
+| M6b | the harness dispatches at `closes_at` before advancing (D-6) | V7 | CAUGHT |
