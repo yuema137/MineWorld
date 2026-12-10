@@ -34,6 +34,10 @@
 //!                                  heard by the buyer and whoever may answer, nobody else
 //! owns        Proposals            on a seller: its live proposals, lazily expiring (ARC-118)
 //! discloses   proposals            incoming and outgoing, about the observer itself (ARC-118)
+//! hears       postage-requested    messages', decoded through mineworld-messages-postage (ARC-28): the
+//!                                  postage is settled in the same cascade (pr-messages-pack.md §3.3)
+//! emits       postage-paid, postage-refused   the answer, to the payer only; the payment beside it
+//!                                  is a money-transferred heard by payer and payee
 //! hears       wage-due,            employment's, decoded through their types — no system dependency
 //!             wage-deduction-due   (ARC-28, ARC-287)
 //!             happening-began/-ended  happenings', likewise; answered only where configured
@@ -78,6 +82,7 @@ pub mod event;
 pub mod haggle;
 pub mod hours;
 pub mod money;
+pub mod postage;
 pub mod proposal;
 pub mod system;
 
@@ -104,6 +109,7 @@ pub use event::{
 pub use haggle::{AcceptProposal, DeclineProposal, ProposePrice, WithdrawProposal};
 pub use hours::{Hours, HoursError, MAX_OPENINGS, Opening};
 pub use money::{PRICE_MAX, admit_payment, balance, price_in_range};
+pub use postage::{PostagePaid, PostageRefusal, PostageRefused};
 pub use proposal::{
     PROPOSAL_VALID_FOR, PROPOSALS_PER_SELLER, Proposal, ProposalId, ProposalLine, ProposalStatus,
     Proposals, ProposalsView,
