@@ -670,3 +670,12 @@ otherwise.
   `cargo test -p mineworld-cli --test messages` (1) and `--test reference` (9), clippy `-D warnings`
   (messages, messages-postage, economy, cli `messages` test, installed), fmt, decision index. NOT RUN locally
   (R-LOAD-1; CI on the exact head gates): economy's own suite, the full workspace, Windows/Linux. Spend: $0.
+
+  **CI round 1 (#816, head b942864a7, run 48495561118): FAIL, one class.** 43 checks passed; every failing shard
+  (`test 5/6`, `test-macos core 3/4`, `test-windows 8/8`, `removability-shard 3d 5/6` and `lm 5/6`, plus their
+  aggregates) failed only `mineworld-acceptance::client_text::the_catalogs_are_complete_and_consistent`: the
+  shared client catalogs had no `action.send-message` / `action.read-message` (AC-SET-4: every action code a pack
+  sends has a label). *Diagnosis:* implementation omission (a new pack's actions need catalog labels; notices'
+  precedent `action.publish-notice`). *Fix (C4):* the four labels (`…`, `….done`) in `en.po` and `zh_Hans.po`,
+  `messages.pot` regenerated with `MINEWORLD_WRITE_POT=1`. *Validation:* `cargo test -p mineworld-acceptance --test
+  client_text` 6 PASS locally. No assertion changed.

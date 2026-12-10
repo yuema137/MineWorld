@@ -1092,6 +1092,22 @@ msgstr ""
 msgid "action.unsubscribe.done"
 msgstr ""
 
+#. Write a letter
+msgid "action.send-message"
+msgstr ""
+
+#. You posted a letter
+msgid "action.send-message.done"
+msgstr ""
+
+#. Read the letter
+msgid "action.read-message"
+msgstr ""
+
+#. You read the letter
+msgid "action.read-message.done"
+msgstr ""
+
 #. Sit down
 msgid "action.sit"
 msgstr ""
