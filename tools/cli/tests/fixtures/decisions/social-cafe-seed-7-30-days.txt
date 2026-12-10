@@ -10,74 +10,74 @@ day 8  revision -  facts 33681
 day 9  revision -  facts 37795
 day 10  revision -  facts 42099
 day 11  revision -  facts 46240
-day 12  revision -  facts 50379
+day 12  revision -  facts 50360
 day 13  revision -  facts 54482
-day 14  revision -  facts 58576
-day 15  revision -  facts 62771
-day 16  revision -  facts 66971
-day 17  revision -  facts 71227
-day 18  revision -  facts 75359
-day 19  revision -  facts 79660
-day 20  revision -  facts 83961
-day 21  revision -  facts 88017
-day 22  revision -  facts 91917
-day 23  revision -  facts 96263
-day 24  revision -  facts 100499
-day 25  revision -  facts 104638
-day 26  revision -  facts 108796
-day 27  revision -  facts 112934
-day 28  revision -  facts 117054
-day 29  revision -  facts 121201
-day 30  revision -  facts 125501
-consults   85249
-requests   accept-invitation accepted 923
-requests   decline-invitation accepted 409
-requests   invite accepted 1463
-requests   join-group-activity accepted 513
-requests   leave-group-activity accepted 428
-requests   shove accepted 1469
-requests   sit accepted 685
-requests   talk accepted 8421
+day 14  revision -  facts 58500
+day 15  revision -  facts 62701
+day 16  revision -  facts 66916
+day 17  revision -  facts 71135
+day 18  revision -  facts 75232
+day 19  revision -  facts 79417
+day 20  revision -  facts 83729
+day 21  revision -  facts 87842
+day 22  revision -  facts 91728
+day 23  revision -  facts 96030
+day 24  revision -  facts 100179
+day 25  revision -  facts 104231
+day 26  revision -  facts 108347
+day 27  revision -  facts 112506
+day 28  revision -  facts 116654
+day 29  revision -  facts 120766
+day 30  revision -  facts 125169
+consults   85343
+requests   accept-invitation accepted 911
+requests   decline-invitation accepted 381
+requests   invite accepted 1423
+requests   join-group-activity accepted 490
+requests   leave-group-activity accepted 443
+requests   shove accepted 1414
+requests   sit accepted 666
+requests   talk accepted 8541
 requests   throw accepted 2
-requests   walk-step accepted 54071
-requests   walk-to accepted 11310
-requests   walk-to rejected System { code: RejectionCode("no-route"), detail: Some("no way leads there inside the place") } 6
+requests   walk-step accepted 54168
+requests   walk-to accepted 11337
+requests   walk-to rejected System { code: RejectionCode("no-route"), detail: Some("no way leads there inside the place") } 5
 facts      agenda-changed 1182
 facts      appeared 12
-facts      arrived 62488
+facts      arrived 62278
 facts      became-acquainted 132
 facts      body-formed 4
 facts      calendar-configured 1
-facts      conversation-ended 5514
-facts      conversation-started 5514
+facts      conversation-ended 5597
+facts      conversation-started 5597
 facts      day-began 31
 facts      daylight-changed 180
-facts      gave-way 6574
-facts      group-activity-ended 918
-facts      group-activity-started 921
-facts      invitation-accepted 923
-facts      invitation-declined 409
-facts      invited 1463
-facts      joined-group-activity 515
-facts      left-group-activity 572
+facts      gave-way 6335
+facts      group-activity-ended 908
+facts      group-activity-started 909
+facts      invitation-accepted 911
+facts      invitation-declined 381
+facts      invited 1423
+facts      joined-group-activity 492
+facts      left-group-activity 584
 facts      named 12
 facts      object-moved 2
 facts      object-placed 4
 facts      passage-opened 8
 facts      person-entered-place 2167
-facts      person-shoved 1469
+facts      person-shoved 1414
 facts      persona-authored 9
 facts      place-named 9
 facts      place-shaped 9
 facts      place-sit-points 3
-facts      relationship-changed 348
+facts      relationship-changed 354
 facts      routine-assigned 12
-facts      sat-down 685
-facts      spoke 8421
-facts      stood-up 685
-facts      stopped-short 1685
-facts      walk-ended 11310
-facts      walk-started 11310
-activity   days 1-30  alice move 4534 talk 709  bob move 7031 talk 729  carol move 4085 talk 898  dev move 4106 talk 774  erin move 5588 talk 812  felix move 4200 talk 835  grace move 3704 talk 916  hana move 3664 talk 710  ivan move 6870 talk 742  visitor move 5167 talk 737  wanderer move 5122 talk 559
+facts      sat-down 666
+facts      spoke 8541
+facts      stood-up 666
+facts      stopped-short 1662
+facts      walk-ended 11337
+facts      walk-started 11337
+activity   days 1-30  alice move 4498 talk 725  bob move 7173 talk 742  carol move 4133 talk 888  dev move 4121 talk 758  erin move 5529 talk 850  felix move 4277 talk 873  grace move 3719 talk 925  hana move 3696 talk 713  ivan move 6777 talk 775  visitor move 5091 talk 747  wanderer move 5154 talk 545
 faults     0
-history    125501 facts, fingerprint 26f55296f06e5859 (FNV-1a 64, for reading; not evidence)
+history    125169 facts, fingerprint 04f68bfe69d3f76f (FNV-1a 64, for reading; not evidence)

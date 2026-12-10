@@ -28,7 +28,7 @@ import time
 from collections.abc import Callable
 from itertools import pairwise
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import pytest
 from garbage import Drawn, draw_attempt
@@ -68,6 +68,10 @@ STRIDE_MM = 2_000
 IN_REACH_MM = 1_800
 """Inside the three-metre talk range the cafe offers (`people/visitor.yaml`)."""
 PATIENCE_S = 30.0
+HANDBACK_S = 10
+"""The runner's `handback_s` here: after a consult that falls back, the seat is the fallback's for this long."""
+HANDBACK_OUTCOMES = frozenset({"fell_back", "budget", "disconnected"})
+"""The outcomes after which the runner hands the seat back (`seat.FALLBACK_OUTCOMES`)."""
 HOLD_S, PACE_S = 3, 1
 LINES = 15
 """Scenario A: the visitor's lines (AP6-1, AP6-3)."""
@@ -76,6 +80,13 @@ FAILURE_PERMILLE = 50
 SEED = 7
 MAX_CALLS = 5
 """AP6-2: no consult makes more than `max_calls` model calls (the default, `[controller] max_calls`)."""
+CALLS_PER_WALL_HOUR = 2 * LINES * MAX_CALLS
+"""Scenario A's `[budgets] calls_per_wall_hour`. The scenario is about garbage and failure (AP6-1/2/3), not the budget,
+so it must not run out: each line starts a consult, other consults (greetings) come at most about one per line, and
+each makes at most `MAX_CALLS` calls. With the default of 20, the seeded schedule spent the budget by about line 11
+every run (#793), and each later line ended `budget`. Each such line handed the seat back for `handback_s` and made
+the next line's 30 s wait cover a rejoin, which is the server's timing, not the runner's. Budget refusals have their
+own tests (`test_budget.py`); this scenario asserts that it saw none."""
 TERMINAL = frozenset({"acted", "chose", "fell_back", "budget", "disconnected", "dropped"})
 """The terminal outcomes of a consult (`consult.ConsultOutcome`)."""
 MARKER = "<<<"
@@ -101,9 +112,15 @@ def _talkable(text: str) -> bool:
     )
 
 
-def _config(handback_s: int = 10) -> CognitionConfig:
+def _config(handback_s: int = 10, calls_per_wall_hour: int | None = None) -> CognitionConfig:
+    budgets = (
+        {}
+        if calls_per_wall_hour is None
+        else {"budgets": {"calls_per_wall_hour": calls_per_wall_hour}}
+    )
     return CognitionConfig.model_validate(
         {
+            **budgets,
             "recording": {"mode": "scripted"},
             "tiers": {"social": "local"},
             "backends": {
@@ -119,9 +136,11 @@ def _config(handback_s: int = 10) -> CognitionConfig:
     )
 
 
-def _start_with(server: Server, store: Path, backend: ScriptedBackend) -> asyncio.Task[None]:
+def _start_with(
+    server: Server, store: Path, backend: ScriptedBackend, calls_per_wall_hour: int | None = None
+) -> asyncio.Task[None]:
     """The seat runner for Alice, in-process, against `server` and `backend`."""
-    config = _config(handback_s=10)
+    config = _config(handback_s=HANDBACK_S, calls_per_wall_hour=calls_per_wall_hour)
     router = build_router(config, scripted=backend)
     return asyncio.create_task(
         serve(
@@ -603,7 +622,7 @@ def _assert_provider_free(store: Path, prompts: list[str]) -> None:
 
 
 def test_a_the_world_stays_valid_under_thirty_percent_garbage_and_five_percent_failure(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """AP6-1 (no garbage reaches the world), AP6-2 (one terminal outcome per consult, at most `max_calls` calls),
     AP6-3 (inspect and replay succeed; the save resumes), AP6-11 (no movement request), AP6-12 (no provider concept).
@@ -611,11 +630,24 @@ def test_a_the_world_stays_valid_under_thirty_percent_garbage_and_five_percent_f
     save = tmp_path / "save"
     store = tmp_path / "store"
     prompts: list[str] = []
+    welcomes: list[float] = []
+    rejoins: list[float] = []
+    """For each handback, seconds from the test seeing its record to the runner's rejoin (printed)."""
+    """When each of the runner's joins to Alice's seat was welcomed: a rejoin after a handback adds one."""
+    join = SeatSession.join
+
+    async def counted(_: type[SeatSession], *args: Any, **kwargs: Any) -> SeatSession:  # noqa: ANN401
+        session = await join(*args, **kwargs)
+        if kwargs.get("seat") == ALICE:
+            welcomes.append(time.monotonic())
+        return session
+
+    monkeypatch.setattr(SeatSession, "join", classmethod(counted))
     server = Server(save)
     try:
 
         async def scenario() -> tuple[EntityId, int]:
-            task = _start_with(server, store, ScriptedBackend(script))
+            task = _start_with(server, store, ScriptedBackend(script), CALLS_PER_WALL_HOUR)
             await _wait_for(lambda: (store / "alice.resume").exists(), "the runner joined Alice")
             visitor = await _visitor(server.url)
             said = 0
@@ -629,7 +661,22 @@ def test_a_the_world_stays_valid_under_thirty_percent_garbage_and_five_percent_f
                     before = len(_decisions(store))
                     await _say_to_alice(visitor, alice, server.save, f"Line {line}.")
                     said += 1
+                    joined = len(welcomes)
                     await _await_record(store, before, f"a consult for line {line}")
+                    if any(
+                        r.record.outcome in HANDBACK_OUTCOMES for r in _decisions(store)[before:]
+                    ):
+                        handed_back = time.monotonic()
+                        # The seed's five percent failure ends a consult `fell_back`, and the runner hands the seat
+                        # back for `HANDBACK_S`. Wait for its rejoin (a new welcome) before the next line, so that each
+                        # line's wait covers a consult, not a handback. A rejoin slower than the handback plus the
+                        # patience is the server's join, named here (#760/#767).
+                        await _wait_for(
+                            lambda before=joined: len(welcomes) > before,
+                            f"the runner's rejoin after the handback at line {line} (#760)",
+                            HANDBACK_S + PATIENCE_S,
+                        )
+                        rejoins.append(round(welcomes[joined] - handed_back, 3))
             await _stop(task)
             return alice, said
 
@@ -655,12 +702,17 @@ def test_a_the_world_stays_valid_under_thirty_percent_garbage_and_five_percent_f
         garbage = logged.count("garbage")
         print(
             f"AP6-1/2/3: {said} lines said, {len(records)} consults, outcomes {outcomes}, {len(requests)} acted, "
+            f"handback-to-rejoin {rejoins} s, "
             f"{garbage} content failures logged of {len(logged)} logged calls, {len(script.drawn)} calls drawn "
             f"{script.drawn}; Alice's spoke facts {len(spoken)}; Alice's arrivals {len(moved)} in places "
             f"{sorted(set(moved))}; "
             f"inspect exit {inspect_code}, replay exit {replay_code}"
         )
         assert said == LINES, "the visitor did not say every line: the scenario did not run in full"
+        assert "budget" not in outcomes, (
+            f"scenario A ran out of its budget: it tests garbage and failure, not the budget; its CALLS_PER_WALL_HOUR is "
+            f"{CALLS_PER_WALL_HOUR} and {len(script.drawn)} calls were drawn"
+        )
         # Each call drew what the schedule fixed for its index before the run, and every logged call is read back
         # as that draw; a call the stop cut short is not logged, so the log is a prefix (D-P6b-43).
         assert script.drawn == _schedule(len(script.drawn)), (
