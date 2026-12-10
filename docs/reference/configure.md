@@ -1034,3 +1034,120 @@ How long a notice on a topic may stay valid: from `min` to `max`, with `min` at 
 | --- | --- | --- | --- | --- | --- |
 | `max` | [NoticeDuration](#configure-notices-noticeduration) | yes | — | — | The longest validity a notice on this topic may ask for, such as "48h"; at least `min`. |
 | `min` | [NoticeDuration](#configure-notices-noticeduration) | yes | — | — | The shortest validity a notice on this topic may ask for, such as "1h". |
+
+<a id="configure-messages"></a>
+
+## `configure/messages.yaml`
+
+Read when `world.yaml` lists `messages` under `configure:`.
+Read by the `messages` system (package `mineworld-messages`), which a world enables in `systems:`.
+
+The world's letter rules, checked.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `letter` | [RawLetter](#configure-messages-rawletter) | no | — | — | How letters travel and what they cost. |
+| `mailbox_max` | whole number | no | `null` | 0 to 65535 | The letters a home mailbox holds before further letters are returned, 1 to 256; default 64. |
+| `max_body_bytes` | whole number | no | `null` | at least 0 | The longest body, in bytes after NFC normalization, 1 to 16 000; default 4 000. |
+| `max_recipients` | whole number | no | `null` | 0 to 65535 | The most recipients one letter may name, 1 to 32; default 8. |
+| `postage_payee` | [EntityKey](#configure-messages-entitykey) | no | `null` | — | The Organization postage is paid to; required when postage is above 0, and it must hold an `economy: { wallet }`. |
+| `postal_areas` | mapping: each key is text, each value is list of [EntityKey](#configure-messages-entitykey) | no | `{}` | — | Postal areas: a name, then the Places in it. A Place in no area is its own area; empty (the default) puts the whole world in one area, so every letter is local. |
+| `seed` | whole number | no | `null` | at least 0 | The far-delay draw's seed; part of the world, not of a run's `--seed`. Default 20261209. |
+
+Any other key is refused with `unknown field`, naming the key.
+
+Example:
+
+```yaml
+letter:
+  far:
+    max: "5d"
+    min: "2d"
+  local: "1d"
+  per_day: 20
+  post_hours: "10:00..16:00"
+  postage:
+    amount: "0.82"
+    currency: USD
+mailbox_max: 64
+max_body_bytes: 4000
+max_recipients: 8
+postage_payee: post-office
+postal_areas:
+  farm:
+    - farmhouse
+  town:
+    - apartments
+    - cafe
+seed: 20261209
+```
+
+### Types used above
+
+<a id="configure-messages-amount"></a>
+
+#### `Amount`
+
+A postage amount as written: a decimal in the world currency's major units, such as `"0.82"`.
+
+**Type:** text. **Bounds:** matches `^[0-9]+(\.[0-9]{1,4})?$`.
+
+<a id="configure-messages-delay"></a>
+
+#### `Delay`
+
+A configured length of world time, written `"<count><unit>"` with unit `m`, `h` or `d`, such as `"1d"` or `"36h"`, from one hour to sixty days.
+
+**Type:** text. **Bounds:** matches `^[0-9]+[mhd]$`.
+
+<a id="configure-messages-entitykey"></a>
+
+#### `EntityKey`
+
+An authoring key: the name of a file in people/, places/, items/ or organizations/ without .yaml. 1 to 64 lowercase letters, digits, - and _, not starting or ending with - or _.
+
+**Type:** text. **Bounds:** 1 to 64 characters; matches `^[a-z0-9]([a-z0-9_-]*[a-z0-9])?$`.
+
+<a id="configure-messages-posthours"></a>
+
+#### `PostHours`
+
+The daily hours within which a letter is put in a mailbox, `"HH:MM..HH:MM"`: from the first instant to before the second, both within one day, the first earlier.
+
+**Type:** text. **Bounds:** matches `^[0-2][0-9]:[0-5][0-9]\.\.[0-2][0-9]:[0-5][0-9]$`.
+
+<a id="configure-messages-postage"></a>
+
+#### `Postage`
+
+`letter.postage`: what one letter costs to post, in the world's currency (ruling Q7).
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `amount` | [Amount](#configure-messages-amount) | yes | — | — | The amount, a decimal in major units; `"0"` (the default) moves no money and consults no economy. |
+| `currency` | text | no | — | — | The world currency, by the name or the symbol `configure/economy.yaml` declares, such as `USD`. Required when the amount is above 0, and checked against economy's currency at genesis. |
+
+<a id="configure-messages-rawfar"></a>
+
+#### `RawFar`
+
+`letter.far` as written.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `max` | [Delay](#configure-messages-delay) | yes | — | — | The longest delay between postal areas. |
+| `min` | [Delay](#configure-messages-delay) | yes | — | — | The shortest delay between postal areas. |
+
+<a id="configure-messages-rawletter"></a>
+
+#### `RawLetter`
+
+`letter:` as written.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `far` | [RawFar](#configure-messages-rawfar) | no | — | — | Delivery between postal areas, drawn uniformly in `[min, max]`; default 2d … 5d. |
+| `local` | [Delay](#configure-messages-delay) | no | `null` | — | Delivery within one postal area; default `"1d"`. |
+| `per_day` | whole number | no | `null` | 0 to 65535 | The most letters one sender may post in any 24 hours, 1 to 96; default 20. |
+| `post_hours` | [PostHours](#configure-messages-posthours) | no | `null` | — | The daily hours a letter is put in a mailbox; default `"10:00..16:00"`. |
+| `postage` | [Postage](#configure-messages-postage) | no | `null` | — | The postage; default 0. |
