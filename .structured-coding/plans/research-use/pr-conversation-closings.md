@@ -1,7 +1,36 @@
 # PR CC: conversation closings, a world norm with a controller guard
 
-**Lifecycle:** `DRAFT FOR FREEZE`. This design is not frozen. No implementation starts until the operator approves
-it and records a `DESIGN FROZEN` header here.
+## DESIGN FROZEN
+
+**Design revision:** r3: r2 (head `aaa404ce9`, which passed the red team's re-review in `_reviews/811-20261209.md`
+§"r2 re-review") plus the two re-review nits folded in (C-5 renamed; the client smoke check S-1).
+
+**Approved by / evidence:** the operator, 2026-12-09, relayed by the coordinator: "全部照建议并定稿" ("everything as
+recommended, and finalise"). Every question of §11 was answered as recommended:
+
+| Question | Ruling |
+| --- | --- |
+| Q-CC-1 | No per-line speaking time |
+| Q-CC-2 | Option A. The framework default `longest_minutes` is 0 (off). The research worlds use 53 min with `part_after_length: true`. The playable worlds stay off |
+| Q-CC-2b | After a farewell, and after a length closing with `part_after_length`, the pair is parted until `gap` passes; players included |
+| Q-CC-3 | Accepted |
+| Q-CC-4 | Each prereg decides workplace narrowing, with its source |
+| Q-CC-5 | The repeat check, keeping digits |
+| Q-CC-5b | The consult-budget fallback ships off, activated by §7.1's rule at 11 min |
+| Q-CC-6 | Drop "answer them" |
+| Q-CC-7 | F3 becomes CC-c |
+| Q-CC-8 | F4 gets a separate issue, filed by the design session |
+| Q-CC-9 | Gate 1: at most 2 sessions, ≤ US$1.00 in total, from the exploratory allowance |
+| Q-CC-10 | Two PRs (CC-a, then CC-b), plus CC-c |
+| Q-CC-11 | Suppression counts by arm in every prereg |
+
+**Implementation base:** `origin/main` once this docs PR (#811) has merged. Each PR records its exact base commit in
+its handoff.
+
+**Execution contract:** §12 (CC-a, CC-b, CC-c).
+
+**Lifecycle:** FROZEN. Scope, invariants and acceptance are frozen. Progress, evidence and bounded discoveries stay
+writable.
 **Revision 2 (2026-12-09), after the red team failed r1** (`_reviews/811-20261209.md`: B1, B2, B3, M1–M3, N1–N4):
 - **Gate 1** gains criteria independent of the guard's measure (§7.1), and a pre-registered consult budget for
   wording-varied loops (D-CC-10).
@@ -602,7 +631,7 @@ plan's estimate it costs about US$0.07.
 | C-2 | **Calls per LM seat-day** | ≤ 26 | The same estimate in calls, at round 1's measured US$0.000456 per call (US$0.9724 / 2 131) |
 | C-3 | **Median lines per conversation** (all conversations an LM seat is in) | ≥ 2 | Lower bound (M3): a conversation is at least one adjacency pair. A greeting is normally returned (Schegloff & Sacks 1973). Round 1's healthy bulk had median 2. Below 2, the model is ending at the opener: `end` overuse, which would shrink diffusion and persuasion |
 | C-4 | **Median minutes per conversation** | ≤ 11 | Upper bound: Study 1's median real conversation (gamma 10.97; reported 10.00), with intimates. Workplace talk is shorter still (Whittaker: mean 1.89 min) |
-| C-5 | **p90 minutes per conversation** | ≤ 36.6 | Upper bound: Study 1's gamma p95 (§2.1). A p90 above the real p95 is a distribution too heavy to be talk |
+| C-5 | **p90 ≤ real p95:** the p90 of minutes per conversation must not exceed the real distribution's 95th percentile | ≤ 36.6 | Study 1's gamma p95 (§2.1). Deliberately lenient: it compares our p90 with the real p95, not the real p90. It catches only a distribution too heavy to be talk, never ordinary long talk |
 | C-6 | **Closing mix:** `length` closings | ≤ 5 % of conversations | Report threshold. A world that has to stop more than 1 in 20 conversations is stopping loops, not people |
 | C-7 | **Consults per conversation** (LM seat, `spoken_to` triggers that reached the model) | reported, with median and max | No bound of its own; C-1 and C-2 bound it. It is the signal that decides D-CC-10's activation |
 
@@ -675,7 +704,8 @@ Each commit tracks implementation, deterministic validation and LLM review separ
   implementation);
 - `docs/reference/**` (generated);
 - `scripts/baselines.txt`;
-- `tools/cli/tests/**` (version strings and re-recorded fixtures only).
+- `tools/cli/tests/**`: version strings, re-recorded fixtures, and the new S-1 smoke test;
+- `clients/shared/settings/**` catalog strings, only if S-1 finds no readable fallback (bounded discovery).
 
 **Non-goals:**
 - no kernel, contract, server-protocol, client or `ARC-67` change;
@@ -743,6 +773,23 @@ Each commit tracks implementation, deterministic validation and LLM review separ
      `end-conversation` as a complete, available affordance against the partner. While parted, the `talk` affordance
      is unavailable with `System { code: "conversation-closed" }`. These are the fields the 2D and 3D menus and the
      MCP view read.
+   - [ ] S-1, **client smoke check: what a player sees (re-review N2).** It uses the 2D client's scripted drive
+     (`clients/2d/scripts/harness/interact.gd`, `--drive=steps`), from a Rust test beside
+     `tools/cli/tests/client_2d_interact.rs`, in the same CI job as that test (Godot available).
+
+     The test:
+     1. opens the partner's menu during a conversation;
+     2. asserts that the `MENU` line's entry for action type `end-conversation` is enabled, and that its label is
+        readable text, "end conversation" or a catalog wording, never the raw id `end-conversation`;
+     3. chooses it;
+     4. reopens the menu, and asserts that the talk entry's label carries the readable reason "conversation closed".
+
+     If the 2D client labels actions from a per-type table with no readable fallback, CC-a adds the
+     `end-conversation` label and the `conversation-closed` reason to the catalog (English, plus the zh-CN mirror).
+     That is presentation data, not logic, and is recorded as a bounded discovery.
+
+     The 3D client shares 13b's entry model and the same `text.gd` fallback. Its parity with 2D is held by the
+     existing `MENU` comparison, so one client smoke check suffices.
    - [ ] V3, restart: save, drop and resume (a) mid-talk before `closes_at`, (b) inside the parted phase. The resumed
      world refuses and closes at the same instants with the same facts as an uninterrupted run.
    - [ ] V4, baselines: compare 30-day and 300-day CLI summaries before and after. Rule and motivated consult,
@@ -758,7 +805,7 @@ Each commit tracks implementation, deterministic validation and LLM review separ
      - `longest_minutes: 0` never closes by length (3 h loop).
    - [ ] V6, existing tests: `tests/conversation_process.rs` (silence, each pair, restart, begun-anew, now with
      `how`), `conversation_and_presence.rs`, `forgetting.rs`.
-5. **Acceptance.** V1–V8 pass. Offer and dispatch agree on every parted case (an assertion per case, as the range
+5. **Acceptance.** V1–V8 and S-1 pass. Offer and dispatch agree on every parted case (an assertion per case, as the range
    test does). No kernel or contract file is changed.
 6. **Failure and edge cases.**
    - A line at exactly `closes_at`: the kernel runs the due wake first, so the line is refused when parted, and starts
@@ -1013,7 +1060,8 @@ fallback** for wording-varied loops.
 
 **Q-CC-8 · F4 (whitespace padding): handle it here?**
 
-**No.** Open a separate issue: it is about 0.2 % of spend. The candidates are in §8.2.
+**No.** Open a separate issue: it is about 0.2 % of spend. The candidates are in §8.2. Ruled as recommended; filed as
+issue #812.
 
 **Q-CC-9 · Spend for CC-b's Gate 1.**
 
@@ -1035,28 +1083,117 @@ coordinator informs the experiments lane.
 
 ---
 
-## 12. Execution contract (draft; filled at freeze)
+## 12. Execution contracts (filled at freeze, 2026-12-09)
+
+Three PRs, each implemented in its own fresh session and its own worktree under
+`/Users/yuema137/mineworld-worktrees/`, never `/tmp`. These contracts specialise the structured-coding working rules
+and test rules, which each session reads in full. Every endpoint line names its source.
+
+### 12.1 Common to CC-a, CC-b and CC-c
 
 ```text
-PROJECT / PR:            research-use CC-a (world norm), then CC-b (LM guard); each its own fresh session
-PRIMARY DESIGN DOC:      .structured-coding/plans/research-use/pr-conversation-closings.md
-RELATED / BINDING DOCS:  CLAUDE.md; CORE_CONCEPTS §§10, 12; ENGINEERING_RULES; ENGINEERING_STANDARDS;
-                         MODULE_SPEC §4.2; ARC-67, ARC-151, ARC-281, ARC-383; action-duration overall (D-AD-1)
-IMPLEMENTATION BASE:     origin/main at freeze (CC-b: after CC-a merges, or CC-a's frozen contract for parallel work)
-APPROVED SCOPE:          §9.1 (CC-a), §9.2 (CC-b)
-FROZEN INVARIANTS:       conversation owns closings and parting; no kernel/contract/client/ARC-67 change; offers and
-                         dispatch share one parted check; closes_at fixed at start and persisted; longest_minutes
-                         defaults to 0 and part_after_length to false; rule and motivated never draw the farewell
-                         offer, and their decisions in the reference worlds are unchanged (measured margin, §6.1,
-                         at pace 900 s; a world with pace < gap and the cap on re-measures before relying on it);
-                         the LM guard never changes what the world allows; G5 and the budget are computed from the
-                         store only; the guard keeps digits
-VALIDATION BUDGET:       unit/integration/static unrestricted; one long baseline record (heavy-job slot); Gate 1
-                         per Q-CC-9 (unresolved until the operator answers)
-ENDPOINT AUTHORITY:      implementation + local validation: unresolved until freeze
-                         semantic commits / branch push / PR creation / CI repair: the standing grants of
-                         CLAUDE.md §3.4 (operator, 2026-11-27), confirmed at freeze
-                         merge: the primary per CLAUDE.md §3.4 grants; never the implementing session
-POST-MERGE SYNC OWNER:   the primary coordinator (research-use overall and the experiments-2 plan)
-STOP CONDITION:          PR READY FOR OPERATOR REVIEW: implementation + validation + PR + CI green on the exact head
+PRIMARY DESIGN DOC:      .structured-coding/plans/research-use/pr-conversation-closings.md (this file, FROZEN r3)
+RELATED / BINDING DOCS:  CLAUDE.md; docs/CORE_CONCEPTS.md §§10, 12, 17; docs/ENGINEERING_RULES.md;
+                         docs/ENGINEERING_STANDARDS.md; docs/MODULE_SPEC.md §4.2; ARC-67, ARC-151, ARC-281, ARC-383;
+                         .structured-coding/plans/action-duration/overall.md (D-AD-1);
+                         .structured-coding/standards.md (review.trigger = commit)
+CONTEXT HANDOFF FILE:    .structured-coding/plans/research-use/handoff-cc-<a|b|c>.md, one per PR, initialised at the
+                         session's start with the fields the working rules list
+PR CONTEXT SCOPE:        this PR only; cross-PR knowledge comes from merged main and this document
+ENDPOINT AUTHORITY:
+  implementation + local validation   authorized. Source: operator freeze, 2026-12-09 ("全部照建议并定稿")
+  semantic commits                    authorized, no approval per commit. Source: working rules §14; CLAUDE.md §3.1
+  branch push (own branch only;       authorized. Source: CLAUDE.md §3.4, operator grant 2026-11-27
+    never force-push, never main)
+  PR creation / update                authorized. Source: CLAUDE.md §3.4, operator grant 2026-11-27
+  CI repair to review readiness       authorized. Source: working rules §21; CLAUDE.md §3.4
+  merge                               never by the implementing session. The primary merges under CLAUDE.md §3.4
+                                      (green exact-head CI with relevant tests, red-team pass, the primary's review
+                                      with a planted mutation caught), squash only
+VALIDATION RULES:        local first, smallest sufficient (R-LOAD-1: no local full-workspace test run; one heavy job
+                         at a time in the shared heavy-job slot); CI impact selection per scripts/ci_impact.py; never
+                         the `milestone` label; local and remote results recorded separately
+POST-MERGE SYNC OWNER:   the primary coordinator (research-use overall, the experiments-2 plan, the progress page).
+                         The implementing session owns its PR section's evidence, deviations and merge identity.
+STOP CONDITION:          PR READY FOR OPERATOR REVIEW: implementation + planned validation + review items complete,
+                         PR open, CI green on the exact final head. Then CLOSED / AWAITING OPERATOR ACTION
+MERGE AUTHORITY:         never the implementing session
 ```
+
+### 12.2 CC-a: the conversation closing norm
+
+```text
+PROJECT / PR:            research-use CC-a, `systems/conversation` closings (§9.1)
+IMPLEMENTATION BASE:     origin/main after #811 merges (record the exact commit in the handoff)
+APPROVED SCOPE:          §9.1 affected paths only; commits C1–C5 as planned (a planned commit may split into
+                         coherent commits, mapped back in the ledger)
+FROZEN INVARIANTS:
+  - conversation alone owns closings and parting; no other pack or controller ends a conversation Process
+  - no kernel, contract, server-protocol, client-logic or ARC-67 change; conversation-closed is a System code
+  - offers and dispatch share one parted check (talk_terms); asserted for every parted case
+  - longest_minutes defaults to 0 and part_after_length to false; no reference world sets either
+  - closes_at and the parting gap are fixed at the start or closing and persisted; restart-identical (V3)
+  - end-conversation is outside the Interaction List section; it is complete; rule (DECIDED_BY_NAME) and
+    motivated (the Choice::Offered exclusion) never draw it
+  - rule and motivated decisions in the reference worlds are unchanged (V4); a world with pace < gap and the cap
+    on re-measures with ended_max.sh before relying on this
+  - conversation-ended schema 2 decodes v1 as silence
+  - system.rs ≤ 650 lines and closing.rs ≤ 300 after C1, or fixed before readiness
+APPROVED SEQUENCE:       C1 pack + exclusions + V1–V8 + S-1 → C2 memory wording → C3 MODULE_SPEC, README, ARC-384,
+                         reference → C4 CLI goldens → C5 baselines (one long record)
+VALIDATION BUDGET:       unit/integration/static unrestricted; one local long record for C5 (heavy-job slot, about
+                         30 min); the S-1 Godot drive once locally if Godot is present, otherwise in CI; no LLM
+                         call; US$0
+MUTATIONS REQUIRED:      M1–M6b (§9.1), each caught by its named test, recorded in the ledger
+```
+
+### 12.3 CC-b: the LM controller's guard
+
+```text
+PROJECT / PR:            research-use CC-b, `cognition/lm-controller` guard (§9.2)
+IMPLEMENTATION BASE:     origin/main after CC-a merges. Development may start earlier against CC-a's frozen
+                         contract in its own worktree; the PR is rebased onto CC-a's merge before review
+APPROVED SCOPE:          §9.2 affected paths only; commits B1–B3
+FROZEN INVARIANTS:
+  - the guard changes only when a consult is spent, never what the world allows
+  - SOCIAL_CHOICE_SCHEMA golden byte-identical when end-conversation is not offered
+  - G4 suppresses only on a talk offer refused with conversation-closed (not on out of reach)
+  - G5: the guard's normal form keeps digits; window 3; K = 4; computed from the memory store only
+  - the consult budget ships off (consult_minutes = 0); its activation (§7.1 over-talk failure with
+    norm_share ≤ 0.10) sets 11 min, with one Gate 1 re-run
+  - suppression counted per seat, by reason (closed, repeat, budget)
+APPROVED SEQUENCE:       B1 end act + prompt → B2 G4/G5/budget + lockstep scripted tests → B3 Gate 1
+VALIDATION BUDGET:       unit/integration/static unrestricted; scripted cassettes re-recorded at US$0;
+                         Gate 1 (real luna): at most 2 sessions of the §7.1 scenario, ≤ US$1.00 in total, from the
+                         experiments-2 exploratory allowance. Source: operator ruling Q-CC-9, 2026-12-09.
+                         Each call is logged in the spend ledger. A projected overrun stops before launch
+GATE 1 CLASSIFICATION:   §7.1 (PASS / FAIL by over-talk → budget on, one re-run / FAIL by under-talk → operator /
+                         INCONCLUSIVE)
+MUTATIONS REQUIRED:      M7–M11 (§9.2)
+```
+
+### 12.4 CC-c: the rule echo no longer nests (F3)
+
+```text
+PROJECT / PR:            research-use CC-c, `cognition/rule-controller` echo (§8.1)
+IMPLEMENTATION BASE:     origin/main after CC-a merges (so each golden re-record shows one cause); independent of
+                         CC-b
+APPROVED SCOPE:          cognition/rule-controller/src/act.rs `reply_to` (and `quoted` if needed) and its tests;
+                         the goldens and baselines its wording moves; one line in this document's ledger
+FROZEN INVARIANTS:
+  - when the heard line is itself a rule echo, the reply quotes the innermost quoted words, never the whole echo;
+    nesting depth of any rule reply ≤ 1
+  - AC-15's second clause (what someone else said) is unchanged in meaning; tests ac15_* stay green
+  - no change to when rule answers (ANSWERS, windows, draws): only the words
+APPROVED SEQUENCE:       X1 reply_to + unit vectors (echo of echo of echo; a non-echo line unchanged) + a 2-rule
+                         integration showing depth ≤ 1 over a day → X2 goldens → X3 baselines (one long record)
+VALIDATION BUDGET:       unit/integration/static unrestricted; one long record; no LLM call; US$0
+MUTATIONS REQUIRED:      quote the outer line (the nesting test fails); unwrap a line that only contains the prefix
+                         mid-sentence (the non-echo vector fails)
+```
+
+### 12.5 Follow-ups owned elsewhere
+
+- **F4** is filed as issue **#812**, owned by `cognition/lm-controller` (Q-CC-8).
+- **The 300-day saves** (303 MB, `/Users/yuema137/mineworld-worktrees/_evidence/cc-design/runs/`) are deleted after
+  #811 merges. The tables they produced are committed under `evidence/cc-design/`.
