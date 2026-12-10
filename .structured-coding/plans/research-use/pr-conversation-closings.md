@@ -866,11 +866,19 @@ Each commit tracks implementation, deterministic validation and LLM review separ
 #### C4 · `test(goldens): conversation v6 in composition lines and summaries`
 
 - **Implementation.**
-  - [ ] `inspect.rs` and `social_composition.rs` version strings.
-  - [ ] Re-record the CLI fixtures with a SOURCE note.
+  - [x] `inspect.rs` and `social_composition.rs` version strings (three lines, conversation v5 → v6).
+  - [x] Re-record the CLI fixtures with a SOURCE note: `decisions/social-cafe-seed-7-30-days.txt` (from this build's
+    `run`; note in `decisions.rs`), `lakeside/doorways-only-30d-seed7.txt` (from the test's own output; a dated
+    `# reason` line), `posture_life/*-seed-7-3-days.txt` (the test's writer, `MINEWORLD_WRITE_NO_POSTURE=1`; a
+    `SOURCE.md` entry). `pre-n2-market-town/run-seed-7-days-2.txt` holds no `history` line and did not move
+    (`sleep_until` PASS unchanged).
 - **Validation.**
-  - [ ] The affected CLI test binaries pass.
-  - [ ] The diff shows only `conversation-ended` payloads, versions and fingerprints, unless V4 recorded otherwise.
+  - [x] The affected CLI test binaries pass: `decisions` 7, `lakeside_bodies` 4, `posture_life` 7 (+1 ignored, the
+    30-day set), `sleep_until` 2, `inspect` 4, `social_composition` 5 — PASS locally.
+  - [x] The diff shows only `conversation-ended` payloads, versions and fingerprints: **only the `history`
+    fingerprint line moved in all five summaries** (Social Café 30 d `04f68bfe…` → `bef8d7c2…`, 125 169 facts both;
+    Lakeside doorways-only 30 d `61baa27e…` → `664481f2…`, 78 760 facts both; the three posture-less 3-day
+    summaries likewise). Every day, facts, consult, request and activity line is identical: V4's 30-day half holds.
 
 #### C5 · `test(goldens): baselines for conversation closings`
 

@@ -149,7 +149,10 @@ fn list_file(name: &str, contents: &str) -> (mineworld_test_support::Scratch, St
 /// chained give-way of this run is on day 12 at 09:46:30 (in the café, a person in a walker's corridor and a
 /// neighbour who stood outside it moving at one instant), and the counts move from day 12 on (`gave-way`
 /// 6574 → 6335, `stopped-short` 1685 → 1662, and the consults and activities that follow); from this
-/// build's own `run`.
+/// build's own `run`. Re-captured by CC-a (`pr-conversation-closings.md`, `ARC-384`, conversation v6):
+/// `conversation-ended` gains its `how`, so only the history fingerprint moves (04f68bfe69d3f76f →
+/// bef8d7c22bb4cbea); every day, facts, consult, request and activity line is unchanged (V4); from
+/// this build's own `run`.
 #[test]
 fn with_no_decision_list_run_prints_what_the_base_printed() {
     let (ok, stdout, stderr) =
