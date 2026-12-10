@@ -267,19 +267,29 @@ def conversation_ended(
     first_line_at: int,
     last_line_at: int,
     lines: int,
+    how: str | None = None,
+    farewell_by: EntityId | None = None,
 ) -> PerceivedEvent:
-    """The conversation pack's `conversation-ended` (action-duration D-AD-1), stated for the pair."""
+    """The conversation pack's `conversation-ended` (action-duration D-AD-1), stated for the pair.
+
+    `how` (schema 2, pr-conversation-closings D-CC-3) is `silence`, `length` or `begun-anew`, or a farewell
+    when `farewell_by` names who took leave; with neither it is left out, as schema 1 did."""
+    payload: dict[str, JsonValue] = {
+        "speaker": _ref(speaker),
+        "listener": _ref(listener),
+        "first_line_at": first_line_at,
+        "last_line_at": last_line_at,
+        "lines": lines,
+    }
+    if farewell_by is not None:
+        payload["how"] = {"farewell": {"by": _ref(farewell_by)}}
+    elif how is not None:
+        payload["how"] = how
     return fact(
         event,
         at,
         "conversation-ended",
-        {
-            "speaker": _ref(speaker),
-            "listener": _ref(listener),
-            "first_line_at": first_line_at,
-            "last_line_at": last_line_at,
-            "lines": lines,
-        },
+        payload,
         subjects=[speaker, listener],
         participants=[speaker, listener],
         place=place,

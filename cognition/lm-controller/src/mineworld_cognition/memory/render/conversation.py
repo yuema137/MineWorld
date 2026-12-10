@@ -1,6 +1,7 @@
 """The conversation pack's facts: `spoke {speaker, listener, utterance}`, `conversation-started
-{speaker, listener}` and `conversation-ended {speaker, listener, first_line_at, last_line_at, lines}`
-(action-duration D-AD-1: the end gives the conversation its extent in world time)."""
+{speaker, listener}` and `conversation-ended {speaker, listener, first_line_at, last_line_at, lines, how}`
+(action-duration D-AD-1: the end gives the conversation its extent in world time; pr-conversation-closings
+D-CC-3: `how` it ended, absent before schema 2)."""
 
 from __future__ import annotations
 
@@ -37,12 +38,22 @@ class Started(Payload):
     listener: PersonRef
 
 
+class Farewell(Payload):
+    by: PersonRef
+
+
+class TookLeave(Payload):
+    farewell: Farewell
+
+
 class Ended(Payload):
     speaker: PersonRef
     listener: PersonRef
     first_line_at: int
     last_line_at: int
     lines: int
+    how: Literal["silence", "length", "begun-anew"] | TookLeave = "silence"
+    """How it ended (pr-conversation-closings D-CC-3, schema 2). A schema-1 payload has none: a silence."""
 
 
 def _between(
@@ -114,5 +125,28 @@ def conversation_ended(fact: PerceivedEvent, me: EntityId, names: NameBook) -> R
     if me == listener:
         speaker, listener = listener, speaker
     gist = f"{_between(speaker, listener, me, names, 'talked with')}, {span} ({counted(payload.lines, 'exchange')})"
+    gist += _closing(payload.how, speaker, listener, me, names)
     importance = ENDED_WITH_ME if me in (speaker, listener) else ENDED_WITHOUT_ME
     return Rendered(gist, counterparts(fact, me), "notable", began, importance)
+
+
+def _closing(
+    how: Literal["silence", "length", "begun-anew"] | TookLeave,
+    speaker: EntityId,
+    listener: EntityId,
+    me: EntityId,
+    names: NameBook,
+) -> str:
+    """How it ended, as the fact states it and nothing more (pr-conversation-closings C2): a farewell by
+    either, `; Bob and I said goodbye`; a length closing, `; we talked until we had to stop`; a silence or a
+    line begun anew adds nothing to the extent line."""
+    if me in (speaker, listener):
+        other = names.person(listener if speaker == me else speaker)
+        pair, we = f"{other} and I", "we"
+    else:
+        pair, we = f"{names.person(speaker)} and {names.person(listener)}", "they"
+    if isinstance(how, TookLeave):
+        return f"; {pair} said goodbye"
+    if how == "length":
+        return f"; {we} talked until {we} had to stop"
+    return ""

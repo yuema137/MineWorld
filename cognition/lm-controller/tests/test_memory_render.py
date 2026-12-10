@@ -83,6 +83,55 @@ def test_a_conversations_end_is_remembered_with_its_extent_from_each_side() -> N
     assert [unlabelled_digits(gists[key]) for key in ("10", "11", "12")] == [None, None, None]
 
 
+def test_how_a_conversation_ended_is_remembered_as_the_fact_states_it() -> None:
+    # pr-conversation-closings C2: a farewell by either party, a length closing, a silence, a line begun
+    # anew; the schema-1 fact above has no `how` and reads as before.
+    noon = 12 * 3600
+    gists, report = _gists(
+        [
+            conversation_ended(
+                20, noon + 301, BOB, ALICE, CAFE, noon, noon + 300, 4, farewell_by=ALICE
+            ),
+            conversation_ended(
+                21, noon + 301, ALICE, BOB, CAFE, noon, noon + 300, 4, farewell_by=BOB
+            ),
+            conversation_ended(
+                22, noon + 3180, ALICE, BOB, CAFE, noon, noon + 3150, 106, how="length"
+            ),
+            conversation_ended(
+                23, noon + 601, BOB, ALICE, CAFE, noon, noon + 300, 4, how="silence"
+            ),
+            conversation_ended(24, noon + 60, BOB, ALICE, CAFE, noon, noon, 1, how="begun-anew"),
+            conversation_ended(
+                25, noon + 301, BOB, CAROL, CAFE, noon, noon + 300, 2, farewell_by=CAROL
+            ),
+            conversation_ended(
+                26, noon + 3180, BOB, CAROL, CAFE, noon, noon + 3150, 9, how="length"
+            ),
+        ]
+    )
+    extent = "Day 1, 12:00\N{EN DASH}12:05 (4 exchanges)"
+    assert (
+        gists["20"] == f"I talked with Bob Achterberg, {extent}; Bob Achterberg and I said goodbye"
+    )
+    assert (
+        gists["21"] == f"I talked with Bob Achterberg, {extent}; Bob Achterberg and I said goodbye"
+    )
+    assert gists["22"] == (
+        "I talked with Bob Achterberg, Day 1, 12:00\N{EN DASH}12:52 (106 exchanges);"
+        " we talked until we had to stop"
+    )
+    assert gists["23"] == f"I talked with Bob Achterberg, {extent}"
+    assert gists["24"] == "I talked with Bob Achterberg, Day 1, 12:00\N{EN DASH}12:00 (1 exchange)"
+    assert gists["25"] == (
+        "Bob Achterberg talked with Carol Mensah, Day 1, 12:00\N{EN DASH}12:05 (2 exchanges);"
+        " Bob Achterberg and Carol Mensah said goodbye"
+    )
+    assert gists["26"].endswith("; they talked until they had to stop")
+    assert report.decode_fallbacks == 0
+    assert all(unlabelled_digits(gists[key]) is None for key in gists)
+
+
 def test_quoted_words_cannot_close_the_quote_or_break_the_line() -> None:
     # AP4-4 (b).
     gists, _ = _gists([spoke(10, 100, BOB, ALICE, "a » b « c\nd", CAFE)])

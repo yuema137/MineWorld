@@ -832,14 +832,19 @@ Each commit tracks implementation, deterministic validation and LLM review separ
 #### C2 · `feat(cognition): remember how a conversation ended`
 
 - **Implementation.**
-  - [ ] `conversation_ended` wording: "Bob and I said goodbye" (farewell, by either), "we talked until we had to
-    stop" (length), or the existing extent line (silence).
-  - [ ] Importance unchanged.
+  - [x] `conversation_ended` wording: "Bob and I said goodbye" (farewell, by either), "we talked until we had to
+    stop" (length), or the existing extent line (silence). Implemented as a suffix to the extent line, so the
+    labelled span and count stay (AP4-4 (d)): `…, Day 1, 12:00–12:05 (4 exchanges); Bob and I said goodbye`;
+    between others, `; Bob and Carol said goodbye` and `; they talked until they had to stop`. `begun-anew`, like
+    `silence`, adds nothing. `Ended.how` defaults to `silence`, so a schema-1 payload reads as before.
+  - [x] Importance unchanged (`ENDED_WITH_ME` 300, `ENDED_WITHOUT_ME` 100).
 - **Validation.**
-  - [ ] `pytest cognition/lm-controller/tests/test_memory_render.py` with fixtures for each `how` and for v1 without
-    `how`.
-  - [ ] ruff, pyright.
-- **Review.** The wording states only what the fact says. No inference.
+  - [x] `pytest cognition/lm-controller/tests/test_memory_render.py` with fixtures for each `how` and for v1 without
+    `how`: PASS, 18 tests (with `test_memory_summarizers.py`, 26), including the new
+    `test_how_a_conversation_ended_is_remembered_as_the_fact_states_it`; the existing v1 test is unchanged.
+  - [x] ruff check, ruff format --check: PASS; pyright (strict, whole workspace): 0 errors.
+- **Review.** The wording states only what the fact says. No inference. Done: the suffix reads only `how`; "by
+  either" is not distinguished, as designed; no entity id or unlabelled number enters the line (asserted).
 
 #### C3 · `docs(spec): conversation closings in MODULE_SPEC 4.2, the pack README and ARC-384`
 
