@@ -904,6 +904,7 @@ appearance: { look: alice-moreau }   # a section owned by the `appearance` syste
 routine:                   # a section owned by the `schedule` system (below)
   - { from: "05:30", place: cafe, label: work }
   - { from: "18:00", place: apartments, label: home }
+home: { place: apartments }          # a section owned by the `home` system (below)
 persona:                   # a section owned by the `persona` system (below)
   summary: Runs the counter. Warm with regulars, dry with strangers.
 attributes:                # a section owned by the `attributes` system (below, "Attributes"; S30-c)
@@ -1154,6 +1155,23 @@ job       employment people   { employer: <organization key>, workplace: <place 
                               of the staff's `late-for-shift` and, with deduction on, offered
                               `penalize` (`ARC-287`). Lateness patience and the optional deduction
                               are employment's Interaction List parameters, configure/employment.yaml
+home      home       people   { place: <place key> }: the person's home, their usual residence; the map
+                              form only (`home: apartments` is refused), `place` required, unknown keys
+                              refused, with line and column. Several people may name one place; they
+                              are housemates. A person without the section has no home, which is a
+                              legitimate state. The place need not carry `residential` or any tag.
+                              Refused by the loader: the section in a place's, item's or
+                              organization's file (only person files carry it), a place key that is
+                              undeclared or names another kind (`expected: place`), and the section
+                              in a world that does not enable `home`. Seeds the system-internal
+                              genesis fact `housed { person, place }`, reduced by `home` alone into
+                              the person's `Home` (component `home`, schema 1, `{ "place": <PlaceId>
+                              }`); a `housed` not caused by genesis, a second one for the same person,
+                              or one naming what is not a person or not a place is refused by code
+                              (`housed-after-genesis`, `already-housed`, `not-a-person`,
+                              `not-a-place`). No home changes at runtime. Disclosed to the person
+                              only; other packs read it through `home_of` and `residents_of`, which
+                              make no liveness claim (`ARC-388`)
 body      bodies     places,  Two forms, one per kind of file; mixing them, or neither, is refused,
                      items    naming the keys, and a form on the other kind of file is refused
                               (`bodies-section-kind`). Unknown keys refused.
@@ -2183,7 +2201,9 @@ parameters:
   (`InvalidGenesisContent`, `ARC-370`), so a typo never makes an entry silently inert. `employment` is the first
   owner: its conditions are `governance`'s Provisions (`configure/governance.yaml`, §4.1), answered with its own
   `provision-applied` and `provision-lifted`; the parameters in force at the instant of `late-for-shift` decide
-  what that lateness costs.
+  what that lateness costs. A provision in force at genesis is answered at genesis with the same
+  `provision-applied` an enactment gets, caused by whichever of `governance-configured` and the owner's
+  configured section is reduced second (`ARC-380` note of 2026-12-07, #769).
 
 **A rule decided in a reaction.** A pack may declare a rule name for a yes/no decision it makes while
 reducing another pack's fact rather than while validating an action — `relationships`' `acquaint`, asked

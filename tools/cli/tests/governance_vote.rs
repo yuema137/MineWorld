@@ -112,7 +112,18 @@ impl Arm {
 
     /// An arm with `motivated` seats driven by `motivated` besides Bob and Grace.
     fn with(name: &str, base: i32, per_lateness: i32, motivated: &[&str]) -> Self {
-        let world = variants::governed(GOVERNANCE, EMPLOYMENT, ["governance", "employment"]);
+        Self::governed_by(name, GOVERNANCE, base, per_lateness, motivated)
+    }
+
+    /// An arm over the governed world whose `configure/governance.yaml` is `governance`.
+    fn governed_by(
+        name: &str,
+        governance: &str,
+        base: i32,
+        per_lateness: i32,
+        motivated: &[&str],
+    ) -> Self {
+        let world = variants::governed(governance, EMPLOYMENT, ["governance", "employment"]);
         let scratch = fresh(&format!("gov-decisions-{name}"));
         std::fs::create_dir_all(&scratch).expect("writable");
         let list = scratch.join("decisions.yaml");
@@ -442,4 +453,67 @@ fn market_towns_decision_digest_is_unchanged_by_arc_380() {
         header.ends_with("decisions a2a0e779a366a6e1 (11 rule)"),
         "{header}"
     );
+}
+
+/// #769 end to end: `lateness-fines` declared in force at genesis, with no ballot. Employment answers it at
+/// genesis with `provision-applied`, the workers' latenesses then cost (each deduction after it, caused by a
+/// `late-for-shift` and answered by economy), and a save stopped at day 1 resumes to the uninterrupted
+/// history byte for byte and replays.
+#[test]
+fn a_provision_in_force_at_genesis_applies_and_survives_a_restart() {
+    let in_force = GOVERNANCE
+        .replace(
+            "    title: Fines for lateness\n",
+            "    title: Fines for lateness\n    in_force: true\n",
+        )
+        .replace(
+            "ballots:\n  - { provision: lateness-fines, change: enact, day: 0, at: \"18:00\" }\n",
+            "",
+        );
+    assert!(in_force.contains("in_force: true") && !in_force.contains("ballots"));
+    let arm = Arm::governed_by("in-force", &in_force, 0, 0, &[]);
+    let straight = fresh("gov-in-force-straight");
+    arm.run(1, DAYS, &straight);
+    let all = facts(&straight);
+    let applied: Vec<&Fact> = all
+        .iter()
+        .filter(|f| f.kind == "provision-applied")
+        .collect();
+    assert_eq!(applied.len(), 1, "answered once");
+    assert!(
+        !all.iter()
+            .any(|f| f.kind == "ballot-opened" || f.kind == "provision-enacted"),
+        "no ballot: in force from genesis"
+    );
+    deductions_follow_enactment(&all, true, "in force at genesis");
+    let first_late = all
+        .iter()
+        .find(|f| f.kind == "late-for-shift")
+        .map(|f| f.id)
+        .expect("a lateness");
+    assert!(
+        all.iter()
+            .any(|f| f.kind == "wage-deduction-due" && f.cause == Some(first_late)),
+        "the very first lateness already costs"
+    );
+    let stopped = fresh("gov-in-force-stopped");
+    arm.run(1, 1, &stopped);
+    arm.run(1, DAYS, &stopped);
+    Tables::read(&stopped).assert_same_history(
+        &Tables::read(&straight),
+        "in force at genesis: resumed at day 1 vs uninterrupted",
+    );
+    for save in [&straight, &stopped] {
+        let output = mineworld(&[
+            "replay",
+            arm.world.path(),
+            "--save",
+            save.to_str().expect("a printable path"),
+        ]);
+        assert!(
+            output.status.success(),
+            "replay: {}",
+            headless::stderr(&output)
+        );
+    }
 }
