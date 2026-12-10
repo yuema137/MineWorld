@@ -73,4 +73,5 @@ mineworld_sdk::installed! {
     Notices => mineworld_notices::NoticesSystem,
     PriceSurvey => mineworld_price_survey::PriceSurveySystem,
     Home => mineworld_home::HomeSystem,
+    Messages => mineworld_messages::MessagesSystem,
 }
