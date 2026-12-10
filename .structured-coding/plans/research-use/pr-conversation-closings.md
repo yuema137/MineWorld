@@ -1273,6 +1273,13 @@ MUTATIONS REQUIRED:      quote the outer line (the nesting test fails); unwrap a
   conversation moves; none was found in the scripted cassettes on audit (only `milestone_d.jsonl` and
   `price-reporter.jsonl` hold real prompts, both with `Offers: none`). CI's python job is the check.
 
+- **D-8. M6's motivated half needs its own test.** §9.1 names V4 for M6, but no golden or baseline runs a
+  `motivated` seat (the reference worlds' seats are `rule`; `scripts/baselines.txt` has no decision list with
+  `motivated`), so V4 cannot see the motivated exclusion. Added `social_tests::a_complete_farewell_is_never_a_choice`
+  in `mineworld-motivated`: a complete, available `end-conversation` offer beside another complete offer; only the
+  other becomes `Choice::Offered`. It owns exactly the failure class "a motivated person takes leave by chance". The
+  rule half stays V4's (the 30-day `decisions` golden catches it).
+
 ### 13.3 C1: validation evidence (local, base `f635509f8` + working tree)
 
 | Check | Result |
@@ -1292,5 +1299,6 @@ MUTATIONS REQUIRED:      quote the outer line (the nesting test fails); unwrap a
 | M3 | `wake_at` measures `closes_at` from the latest line | V2, V2b, V7, V3 | CAUGHT |
 | M4 | the length wake never parts / inverted: always parts | V2, V7 / V2b, V7 | CAUGHT both |
 | M5 | `closes_at` recomputed from each line's lookup (D-5) | V3 | CAUGHT |
-| M6 | (V4: goldens) | pending C4 | — |
+| M6 (rule) | `DECIDED_BY_NAME` loses `end-conversation` (replaced by an unused id) | V4: `decisions` `with_no_decision_list_run_prints_what_the_base_printed` (Social Café 30 days; every day's fact count moves from day 1) | CAUGHT |
+| M6 (motivated) | the `Choice::Offered` exclusion of `end-conversation` disabled | `mineworld-motivated` `social_tests::a_complete_farewell_is_never_a_choice` (D-8) | CAUGHT |
 | M6b | the harness dispatches at `closes_at` before advancing (D-6) | V7 | CAUGHT |
