@@ -209,6 +209,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-382](ARC-382.md) | Unmet needs have consequences: a `needs` overrun and a `health` pack whose grade facts fall at predicted instants |
 | [ARC-383](ARC-383.md) | Headless lockstep hosting of out-of-process controllers: `run --cognition` waits for its model seats |
 | [ARC-388](ARC-388.md) | A per-Person home: the `home` System Pack, one Place per Person, set at genesis |
+| [ARC-384](ARC-384.md) | Conversations close by farewell, by an optional length backstop, or by silence, and a parted pair waits |
 
 ## DEP — Dependencies, and building our own instead
 

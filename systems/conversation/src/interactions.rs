@@ -64,7 +64,7 @@ mineworld_sdk::parameters! {
         /// Days a listener keeps a line; 0 keeps it until `remembered` pushes it out (`ARC-86`).
         forget_after_days: u16 = 0, 0 ..= 3_650;
         /// World minutes from a conversation's first line until the world closes it; 0 never closes
-        /// one by length. An anti-degeneracy backstop, off by default (`ARC-384`, D-CC-4).
+        /// one by length. An anti-degeneracy backstop, off by default (`ARC-384`).
         longest_minutes: u16 = 0, 0 ..= 1_440;
         /// Whether a length closing parts the pair until the gap has passed; a farewell always does.
         part_after_length: bool = false, false ..= true;

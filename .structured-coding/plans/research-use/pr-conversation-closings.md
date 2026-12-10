@@ -849,14 +849,19 @@ Each commit tracks implementation, deterministic validation and LLM review separ
 #### C3 · `docs(spec): conversation closings in MODULE_SPEC 4.2, the pack README and ARC-384`
 
 - **Implementation.**
-  - [ ] MODULE_SPEC §4.2: the section's new parameter, the action, `how`, parting, v6.
-  - [ ] README: the parameter table row, a closings paragraph, and the facts table.
-  - [ ] ARC-384, with §2's sources.
-  - [ ] The generated reference.
+  - [x] MODULE_SPEC §4.2: the section's new parameter, the action, `how`, parting, v6. (A new paragraph,
+    "Conversation closings and parting", after the AD-a paragraph.)
+  - [x] README: the parameter table rows (two), a closings paragraph with a `how` table, and the facts header.
+  - [x] ARC-384, with §2's sources. The number was free (`check_decision_ids.py`); the index regenerated.
+  - [x] The generated reference (`mineworld reference --out docs/reference`): `interaction-list.md` and
+    `schema/configure-conversation.schema.json` gain the two parameters.
 - **Validation.**
-  - [ ] `check_doc_headings.py`, `check_decision_ids.py`.
-  - [ ] Reference regeneration is clean.
-- **Review.** Terminology is fixed. Every default cites its source. ARC-67 is stated as unchanged.
+  - [x] `check_doc_headings.py` (274 sections, none duplicated), `check_decision_ids.py` (286 ids, index current).
+  - [x] Reference regeneration is clean: `mineworld reference --check docs/reference` matches the build.
+- **Review.** Terminology is fixed. Every default cites its source. ARC-67 is stated as unchanged. Done: the
+  defaults (0, false) cite Q-CC-2 option A and the 53-minute content value cites Study 1's gamma p99, stated as a
+  model of the tail; ARC-384 and MODULE_SPEC both say `longest_minutes` is world time like `gap` and that ARC-67 is
+  unchanged; no synonym for a defined term is introduced (`Process`, `World`, `System Pack` used as defined).
 
 #### C4 · `test(goldens): conversation v6 in composition lines and summaries`
 
