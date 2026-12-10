@@ -649,10 +649,10 @@ change.
      `facts housed N`."
    `bodies-yard` is unchanged.
 3. **Implementation plan.**
-   - [ ] One long record (`scripts/ci_parity.py`, long profile, seed 7) on the merge with main, through a heavy-job
+   - [x] One long record (`scripts/ci_parity.py`, long profile, seed 7) on the merge with main, through a heavy-job
      slot.
-   - [ ] `ci_parity.py baseline write`.
-   - [ ] Verify that the `bodies-yard` keys are unchanged.
+   - [x] `ci_parity.py baseline write`.
+   - [x] Verify that the `bodies-yard` keys are unchanged.
 4. **Validation.** The written keys equal a second platform's record, where CI provides one (`ARC-49`). The
    reason-line claims are checked against the b1 parity comparison.
 5. **Acceptance.** Only the three sections moved. Every reason claim is evidenced.
@@ -661,7 +661,8 @@ change.
 7. **Evidence.** Commit, platform and wall time of the long record (precedent: about 1 725 s for all worlds).
 8. **Commit boundary.** `scripts/baselines.txt` only.
 
-- [ ] Implementation · [ ] Validation · [ ] Review
+- [x] Implementation · [x] Validation (local; the second-platform comparison is the nightly's, `ARC-49`) · [x] Review
+  — evidence in §18 "HOME-b execution", b2
 
 ### Acceptance (whole design)
 
@@ -1228,3 +1229,43 @@ head (a3 changes documentation only, and no binary embeds any of it).
   `systems:` list, so no earlier reducer order moved — confirmed by I-H6 (every non-`housed` fact equal). No
   pack, kernel, presence, cognition or client file is changed; the temporary patches to `systems/sleep` and
   `systems/installed` used for re-recording were reverted before commit (`git diff -- systems/` empty).
+- **Mutants (on the b1 commit 3caa87032; `scripts/mutants.py` plants each, runs the named test, restores `worlds/`
+  with git; `mutants.log`):**
+
+  | # | Planted | Result |
+  | --- | --- | --- |
+  | M10 | Market Town's `bob` lives at `cafe`, Social Café's at `apartments` | caught: `check_3_the_world_delta` ("people/bob.yaml: `home` differs from Social Café's") |
+  | M11 | `carol`'s home is `park` in both towns (so AC-1 stays equal), their routine's `home` part The Flats | caught: `every_resident_lives_where_their_routine_says_home` ("social-cafe/carol: home is park, the routine's home part is at apartments", and the same for market-town) |
+  | M14 (added) | the `wanderer` gains a home at The Flats in both towns (their routine says `stay`, so only the homeless list can see it) | caught: the same test ("the people without a home are [], §12 rules [\"wanderer\"]") |
+
+  Each file was restored and the tree was clean afterwards.
+
+#### b2 — baselines re-recorded (evidence)
+
+- **Long record (heavy job, once; `scripts/long-record.sh` through `with-slot.sh`).** On the b1 commit 3caa87032,
+  which is main 672c2003c plus b1 (main had not moved: `git fetch`, `HEAD..origin/main` empty). `cargo build --release
+  -p mineworld-cli --bin mineworld` (59 s), then `python3.12 scripts/ci_parity.py record --binary
+  target/release/mineworld --profile long --out long.record --timings long-timings.json`: bodies-yard 207.6 s,
+  lakeside 227.9 s, market-town 807.6 s (the machine was shared with other lanes), social-cafe 405.8 s; **1 649 s** in
+  all. Darwin arm64, rustc 1.97.1.
+- **Write.** `python3.12 scripts/ci_parity.py baseline write long.record scripts/baselines.txt`, then one reason line per
+  moved section, added by `scripts/add_reasons.py` after each section's last reason. No number edited by hand.
+- **Result: PASS.**
+  - Only the social-cafe, market-town and lakeside sections moved (18 key lines); every bodies-yard key is
+    unchanged (no bodies-yard line in `git diff`, and `baseline check` before the write listed no bodies-yard key).
+  - Each world's `summary-300`, `summary-1000` and `summary-300s` is exactly one line longer (lakeside 366 → 367,
+    1090 → 1091, 365 → 366; market-town 404 → 405, 1129 → 1130, 403 → 404; social-cafe 363 → 364, 1087 → 1088,
+    362 → 363), and the record holds that line, `facts housed N` (10, 11, 11), in each summary of each world. The
+    `facts-300s`, `journal-300s` and `sealed-300s` row and block counts are unchanged; their digests move with the
+    shifted event ids and the genesis composition.
+  - `python3.12 scripts/ci_parity.py baseline check long.record scripts/baselines.txt`: "baselines PASS" (4 worlds,
+    6 keys each).
+- **Bounded deviation: the reason line names the branch, not "#<n>".** §13 b2 wrote "HOME-b #<n>". The PR number
+  does not exist until the branch is pushed, and adding it afterwards would be a second acceptance-affecting push and
+  CI run for one word. The line names `mvp1/pr-home-b-worlds` and ARC-388 instead (the FG-a and SR-b reason lines
+  name no number either); the PR number is in this ledger and the PR.
+- **Review.** The reason lines claim only what the b1 comparison shows: N system-internal `housed` facts, `home` v1
+  in the composition, shifted event ids, no later fact's type or payload moved (the 30-day normalized comparison;
+  300- and 1000-day logs were not compared fact by fact, which would need a base long record beyond the budget), one
+  added summary line and day counts higher by N. The cross-platform equality of the written keys (§13 b2 item 4) is
+  left to the nightly's long records on its other platforms (`ARC-49`); it is not claimed here.

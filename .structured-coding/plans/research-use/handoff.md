@@ -31,9 +31,8 @@ section per active PR; a finished PR's section is replaced, not appended.
   once each: 30-day seed-7 before/after runs of three worlds; one long `ci_parity.py` record. $0 spend.
 - **Stop conditions:** §17 (frozen content change; edit needed in another pack/kernel/presence/cognition/client; a
   difference beyond I-H6 after normalization; loosening an assertion; spend; heavy job beyond budget).
-- **Current checkpoint:** b1 committed (content, AC-1 note, tests, re-recorded goldens; I-H6 PASS in all three
-  worlds; evidence in design §18). No background job running.
-- **Exact next action:** run the b1 mutants (`scripts/mutants.py`, needs a clean tree: it restores `worlds/` with
-  git); fetch origin/main and merge if it moved; one long `ci_parity.py record --profile long` through a slot;
-  `baseline write`; reason lines; b2 commit; push; PR.
+- **Current checkpoint:** b1 (3caa87032) and b2 committed; I-H6 PASS in all three worlds; mutants M10, M11, M14
+  caught; long record 1 649 s, `baseline check` PASS, bodies-yard unchanged. No background job running.
+- **Exact next action:** push `mvp1/pr-home-b-worlds`, open the PR (body `_evidence/home-b/pr-body.md`), watch CI
+  on the exact head, request the red team; keep `target/` for the coordinator's planted mutant.
 - **Evidence directory:** `/Users/yuema137/mineworld-worktrees/_evidence/home-b/`.

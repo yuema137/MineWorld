@@ -32,7 +32,7 @@ const WORLDS: [(&str, &[&str]); 3] = [
     ("lakeside", &[]),
 ];
 
-/// The visitor's routine ends at her lodging with the label `stay`, not `home` (Q5): for her, that
+/// The visitor's routine ends at their lodging with the label `stay`, not `home` (Q5): for them, that
 /// segment names the home.
 const LODGERS: [&str; 1] = ["visitor"];
 
