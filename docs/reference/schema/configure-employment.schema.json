@@ -295,6 +295,11 @@
                     "forbid"
                   ],
                   "type": "string"
+                },
+                "while": {
+                  "description": "A condition this pack answers: the rule applies at this place only while it holds. Between rules of equal specificity, a held conditional rule wins over an unconditional one; between held conditional rules, forbid.",
+                  "pattern": "^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$",
+                  "type": "string"
                 }
               },
               "required": [
