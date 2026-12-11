@@ -1421,3 +1421,11 @@ refused at load.
 
 **Local validation:** PASS for `cargo test -p mineworld-conversation` (lib 3, presence 14, closings 8, process 4,
 forgetting 1, provisions 7), clippy and fmt.
+
+**CI on `60542ebe5` was red, with one real failure, from this branch** (impact-core 5/6; removability 3d 3/6 and lm
+3/6). `tools/cli/tests/reference.rs` `the_checked_in_reference_is_what_this_build_generates` failed: the ARC-384 →
+ARC-390 renumbering in §13.6 changed the `longest_minutes` doc comment, which the generated reference
+(`interaction-list.md`, `schema/configure-conversation.schema.json`) prints, and the reference had not been
+regenerated after the merge. Fixed by regenerating it (`mineworld reference --out docs/reference`); the diff is
+exactly `ARC-384` → `ARC-390` in three descriptions. `cargo test -p mineworld-cli --test reference`: 9 passed. Not
+a flake.

@@ -128,7 +128,7 @@
           },
           "longest_minutes": {
             "default": 0,
-            "description": "World minutes from a conversation's first line until the world closes it; 0 never closes one by length. An anti-degeneracy backstop, off by default (`ARC-384`).",
+            "description": "World minutes from a conversation's first line until the world closes it; 0 never closes one by length. An anti-degeneracy backstop, off by default (`ARC-390`).",
             "format": "uint16",
             "maximum": 1440,
             "minimum": 0,
@@ -273,7 +273,7 @@
                 },
                 "longest_minutes": {
                   "default": 0,
-                  "description": "World minutes from a conversation's first line until the world closes it; 0 never closes one by length. An anti-degeneracy backstop, off by default (`ARC-384`).",
+                  "description": "World minutes from a conversation's first line until the world closes it; 0 never closes one by length. An anti-degeneracy backstop, off by default (`ARC-390`).",
                   "format": "uint16",
                   "maximum": 1440,
                   "minimum": 0,
