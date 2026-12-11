@@ -130,21 +130,32 @@ impl System for ConversationSystem {
     ///
     /// For `end-conversation`, the two must be talking now — a running conversation, not parted —
     /// or it is refused `PreconditionFailed`; then a farewell must be heard, so space is judged as for
-    /// `talk`. The list is not asked: taking leave is never forbidden.
+    /// `talk`. Taking leave is never forbidden, but a last line is speech: a farewell with words is
+    /// refused for the reason `talk` would be (the Interaction List, Provisions included), and an
+    /// unreadable in-force record refuses any farewell as it refuses `talk` (`pr-conversation-closings.md`
+    /// §13.7 D-10). A wordless farewell is never refused by the list.
     fn validate(&self, world: &WorldRead<'_>, intent: &ActionIntent) -> Result<(), Rejection> {
-        let farewell = *intent.action_type() == EndConversation::ACTION_TYPE;
-        if farewell {
-            readable::<EndConversation>(intent)?;
+        // `Some(with_words)` for a farewell, `None` for a line.
+        let farewell = if *intent.action_type() == EndConversation::ACTION_TYPE {
+            Some(readable::<EndConversation>(intent)?.utterance().is_some())
         } else {
             readable::<Talk>(intent)?;
-        }
+            None
+        };
         let (speaker, listener, listener_record) = parties(world, intent)?;
         let here = located(world, speaker).ok_or(Rejection::PreconditionFailed)?;
         let (permitted, requirement) = talk_terms(world, here.place(), speaker, listener);
-        if farewell {
-            closing::talking(world, speaker, listener).ok_or(Rejection::PreconditionFailed)?;
-        } else {
-            permitted?;
+        match farewell {
+            // Taking leave is never forbidden, but a last line is speech: with words, it is refused
+            // for the reason `talk` would be (D-10). Unreadable Provisions refuse it as they refuse `talk`.
+            Some(with_words) => {
+                closing::talking(world, speaker, listener).ok_or(Rejection::PreconditionFailed)?;
+                provisions::in_force(world).map_err(|_| Rejection::PreconditionFailed)?;
+                if with_words {
+                    permitted?;
+                }
+            }
+            None => permitted?,
         }
         let there = located(world, listener);
         requirement.evaluate(

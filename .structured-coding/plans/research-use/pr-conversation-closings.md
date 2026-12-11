@@ -1393,3 +1393,31 @@ itself; the number is merge bookkeeping. No frozen invariant changed.
   head's long record by `ci_parity baseline write`. It holds exactly **four** `reason CC-a #815 …` lines, one per world,
   each naming ARC-390, SystemVersion 7 and the record `c19b509bf`. `baseline check` PASSES locally (4 worlds × 6
   keys). The parity check runs nightly, not on a pull request, so the remote check is the next nightly.
+
+### 13.7 Red-team re-check at `be989ce3`: D-10 and two nits (2026-12-11)
+
+**D-10, a bounded clarification consistent with the frozen rule** (coordinator, 2026-12-11; `_reviews/815-20261209.md`,
+C1). The frozen rule protects **leave-taking**, not speech ("taking leave is never forbidden", D-CC-2).
+- **Previous behaviour.** A farewell's optional last line was stated as `spoke` without asking talk's permission. So
+  a mid-conversation talk `forbid`, for instance a Provision enacted while the pair talked, could be bypassed by one
+  line.
+- **Now.** `validate` asks talk's permission for a farewell **with words**, and refuses it with the permission's own
+  reason (`PermissionDenied`). A **wordless** farewell is never refused by the list. A parted pair is already refused
+  `PreconditionFailed` before this check.
+- **The offer.** The complete farewell offer stays wordless, so it remains available, which is correct.
+- **Docs.** MODULE_SPEC §4.2 and ARC-390 say so.
+- **Test.** `tests/provisions.rs`
+  `a_talk_forbidding_provision_refuses_a_farewells_words_but_never_the_leave_taking`: the Provision is enacted at
+  02:15, mid-conversation. The farewell with words is refused `PermissionDenied`, with no `spoke` and no end. The
+  wordless farewell a minute later is accepted, states `conversation-ended { farewell }`, and parts the pair.
+- **Mutant M-D10.** The words-permission check was removed. **CAUGHT** by that test.
+
+**Nit: unreadable Provisions.** A farewell now refuses `PreconditionFailed` when the in-force record cannot be read,
+exactly as `talk` does, instead of judging space with the default reach.
+
+**Nit: load-time refusal.** `tests/provisions.rs` `a_rule_naming_end_conversation_is_refused_at_load_with_or_without_a_provision`
+checks two rules that name `end-conversation`: a region rule under `while: cafe-quiet`, and a plain rule. Both are
+refused at load.
+
+**Local validation:** PASS for `cargo test -p mineworld-conversation` (lib 3, presence 14, closings 8, process 4,
+forgetting 1, provisions 7), clippy and fmt.

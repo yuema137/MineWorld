@@ -2340,8 +2340,10 @@ gap has passed.
 - **The action `end-conversation { utterance: Option<Utterance> }`** (actor = who takes leave, target = the other
   party). It is **not** an action of the section: taking leave is never forbidden, and a rule naming it is refused at
   load as an undeclared action. It is refused `malformed-payload` for an unreadable payload, `PreconditionFailed` when
-  the two have no running conversation or are parted, and then by the same `SpatialRequirement` as `talk` for that
-  pair (a farewell must be heard). Accepted, it records the last line as a `spoke` exactly as `talk` would (if one is
+  the two have no running conversation or are parted, `PreconditionFailed` when the in-force Provisions cannot be
+  read (as `talk` is), then — **only when it carries a last line**, which is speech — for the reason the Interaction
+  List gives `talk` for that pair (Provisions included; a wordless farewell is never forbidden), and then by the same
+  `SpatialRequirement` as `talk` for that pair (a farewell must be heard). Accepted, it records the last line as a `spoke` exactly as `talk` would (if one is
   given), then `conversation-ended { …, how: farewell { by } }`, caused by the action. It is offered **complete**,
   payload `{ "utterance": null }`, against the partner of each running, unparted conversation of the observer.
 - **The parameters `longest_minutes`** (world minutes from a conversation's first line until the world closes it,
