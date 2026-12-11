@@ -390,6 +390,15 @@ class ControllerConfig(ConfigModel):
             " The prompt's own frame stays English."
         ),
     )
+    consult_minutes: Annotated[int, Field(ge=0, le=1440)] = Field(
+        default=0,
+        description=(
+            "World minutes from a conversation's start during which a line spoken to the seat in it is consulted"
+            " (pr-conversation-closings D-CC-10), from 0 to 1440; later lines are remembered, not consulted. 0, the"
+            " default, is no budget. Its pre-registered value, when §7.1's over-talk outcome switches it on, is 11:"
+            " the median real conversation (Mastroianni et al. 2021, Study 1)."
+        ),
+    )
 
 
 TOPIC_ID = r"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$"

@@ -1,0 +1,11 @@
+# CC-b live luna check: Alice alone on the LM controller, the rest on rule (as round 1's t3-resp-on-lm6.yaml).
+models:
+  rule:
+    parameters:
+      commute: { mode: at-boundary }
+      needs: { chance_spend_permille: 0, wake_spread_minutes: 180 }
+      governance: { stances: [ { provision: lateness-fines, base: 2000, per_own_lateness: 0 } ] }
+  lm: { fallback: rule }
+default: rule
+assign:
+  - { seat: alice, model: lm }

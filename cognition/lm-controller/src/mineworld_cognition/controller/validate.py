@@ -91,6 +91,18 @@ class Sleep(CognitionModel):
     """Every quote the answer claimed, resolved or rejected (DM-20261128-4 A2')."""
 
 
+class End(CognitionModel):
+    """Take leave of a conversation partner (pr-conversation-closings G1): one `end-conversation`, with `words` as
+    the last line, or none when empty. The world decides whether the farewell, and its words, are allowed."""
+
+    kind: Literal["end"]
+    to: EntityId
+    words: str
+    recalls: tuple[str, ...]
+    quoted: tuple[Quoted, ...] = Field(default=(), exclude_if=_no_quotes)
+    """Every quote the answer claimed, resolved or rejected (DM-20261128-4 A2')."""
+
+
 class Nothing(CognitionModel):
     kind: Literal["nothing"]
     recalls: tuple[str, ...]
@@ -111,7 +123,7 @@ class Fill(CognitionModel):
     """Every quote the answer claimed, resolved or rejected (DM-20261128-4 A2')."""
 
 
-Proposal = Say | Attempt | Go | Sleep | Fill | Nothing
+Proposal = Say | Attempt | End | Go | Sleep | Fill | Nothing
 """What the model proposed, validated. The only shapes a request may be built from (`ARC-72`, `INV-10`)."""
 
 
@@ -133,6 +145,10 @@ def validate(
             return proposal
     elif choice.act == "attempt":
         proposal = _attempt(choice, situation)
+        if isinstance(proposal, ContentFailure):
+            return proposal
+    elif choice.act == "end":
+        proposal = _end(choice, situation)
         if isinstance(proposal, ContentFailure):
             return proposal
     elif choice.act == "go":
@@ -160,11 +176,37 @@ def _say(choice: SocialChoice, situation: Situation) -> Say | ContentFailure:
         return ContentFailure(reason="unknown_person", detail="the person is not here")
     if choice.words == "":
         return ContentFailure(reason="empty_words", detail="there is nothing to say")
-    if len(choice.words.encode("utf-8")) > WORDS_MAX_BYTES or len(choice.words) > WORDS_MAX_CHARS:
-        return ContentFailure(reason="words_too_long", detail="the words exceed 480 bytes")
-    if any(token in choice.words for token in DELIMITERS) or CITATION.search(choice.words):
-        return ContentFailure(reason="leak", detail="the words contain a control token")
+    refused = _words_refused(choice.words)
+    if refused is not None:
+        return refused
     return Say(kind="say", to=entity, words=choice.words, recalls=())
+
+
+def _end(choice: SocialChoice, situation: Situation) -> End | ContentFailure:
+    """`end` names a person conversation offers me `end-conversation` with; its words may be empty (a wordless
+    farewell), and otherwise are checked as `say`'s are."""
+    if not situation.end_with:
+        return ContentFailure(
+            reason="unknown_offer", detail="ending a conversation is not offered now"
+        )
+    label = choice.to
+    if label is None or label not in situation.end_with:
+        return ContentFailure(reason="unknown_person", detail="I am not talking with that person")
+    entity = next((person.entity for person in situation.present if person.label == label), None)
+    if entity is None:
+        return ContentFailure(reason="unknown_person", detail="the person is not here")
+    refused = None if choice.words == "" else _words_refused(choice.words)
+    if refused is not None:
+        return refused
+    return End(kind="end", to=entity, words=choice.words, recalls=())
+
+
+def _words_refused(words: str) -> ContentFailure | None:
+    if len(words.encode("utf-8")) > WORDS_MAX_BYTES or len(words) > WORDS_MAX_CHARS:
+        return ContentFailure(reason="words_too_long", detail="the words exceed 480 bytes")
+    if any(token in words for token in DELIMITERS) or CITATION.search(words):
+        return ContentFailure(reason="leak", detail="the words contain a control token")
+    return None
 
 
 def _attempt(choice: SocialChoice, situation: Situation) -> Attempt | ContentFailure:

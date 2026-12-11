@@ -1,6 +1,7 @@
 """`build`: a proposal becomes an `ActionRequest`, through `mineworld_sdk.offers` only (pr-s10-p6 §5.3, C6).
 
-`Say` is a `talk` request with the words as its payload; `Attempt` is the complete affordance the observation
+`Say` is a `talk` request with the words as its payload; `End` is an `end-conversation` request with the words as its
+last line, or none (pr-conversation-closings G1); `Attempt` is the complete affordance the observation
 offered, unchanged except for a chosen `amount`; `Go` is one `walk-to` the place; `Nothing` builds no request.
 This module is the only place in `controller/` that builds an `ActionRequest` (I-P6-2). AP6-11 as amended by
 `ARC-282` (`pr-le-leave-early.md` §0.4 item 3): no `move`; `walk-to` only from a `go` choice; `walk-step` only from
@@ -20,6 +21,7 @@ from mineworld_sdk.wire.ids import ActionTypeId
 from mineworld_cognition.backend.model import CognitionModel
 from mineworld_cognition.controller.validate import (
     Attempt,
+    End,
     Fill,
     Go,
     Nothing,
@@ -29,6 +31,7 @@ from mineworld_cognition.controller.validate import (
 )
 
 TALK = ActionTypeId("talk")
+END_CONVERSATION = ActionTypeId("end-conversation")
 WALK_TO = ActionTypeId("walk-to")
 SLEEP = ActionTypeId("sleep")
 
@@ -53,6 +56,8 @@ def build(proposal: Proposal, observation: Observation) -> ActionRequest | Seman
             )
         except NotOffered:
             return SemanticFailure(reason="not_offered", detail="no talk is offered to that person")
+    if isinstance(proposal, End):
+        return _end(proposal, observation)
     if isinstance(proposal, Go):
         return _go(proposal, observation)
     if isinstance(proposal, Sleep):
@@ -71,6 +76,21 @@ def _fill(proposal: Fill, observation: Observation) -> ActionRequest | SemanticF
         )
     except NotOffered:
         return SemanticFailure(reason="not_offered", detail="that offer is no longer available")
+
+
+def _end(proposal: End, observation: Observation) -> ActionRequest | SemanticFailure:
+    """conversation's `end-conversation { utterance }`: empty words take leave without a last line."""
+    try:
+        return offers.request(
+            observation,
+            END_CONVERSATION,
+            target=proposal.to,
+            payload={"utterance": proposal.words or None},
+        )
+    except NotOffered:
+        return SemanticFailure(
+            reason="not_offered", detail="ending a conversation with that person is not offered"
+        )
 
 
 def _sleep(proposal: Sleep, observation: Observation) -> ActionRequest | SemanticFailure:

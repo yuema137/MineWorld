@@ -73,6 +73,7 @@ from mineworld_cognition.controller.triggers import (
     Felt,
     Greetings,
     GreetingsState,
+    Guard,
     Pending,
     body_of,
     detect,
@@ -170,6 +171,7 @@ class LockstepSeat:
         self._held: HeldSeat | None = None
         self._store: SeatView | None = None
         self._pending = Pending()
+        self._guard = Guard(self._controller.consult_minutes * 60)
         self._greetings = Greetings()
         self._last_line: dict[EntityId, EventId] = {}
         self._felt: Felt | None = None
@@ -242,7 +244,7 @@ class LockstepSeat:
         for trigger in found:
             if trigger.kind == "arrived":
                 self._greetings.arrived(trigger, heard_at[trigger.event])
-            else:
+            elif self._guard.admits(trigger, store, observation):
                 self._pending.offer(trigger, heard_at[trigger.event], 0.0)
         self._offer_upcoming(store, observation)
         self._offer_feeling(store, observation)
@@ -458,7 +460,7 @@ class LockstepSeat:
 
     def _counters(self) -> Counters:
         return counters_from(self._records).model_copy(
-            update={"handbacks": self._handbacks} | self._pending.counts()
+            update={"handbacks": self._handbacks} | self._pending.counts() | self._guard.counts()
         )
 
     def _store_or_raise(self) -> SeatView:

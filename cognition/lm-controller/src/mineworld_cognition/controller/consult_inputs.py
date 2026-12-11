@@ -2,7 +2,8 @@
 
 Shared by the hosted `SeatRunner` and the lockstep `LockstepSeat` (`pr-ma-3-world-day-budgets.md` §4.4), so both
 hosts build the same consult from the same observation, trigger and memory: the seat's state lives in its host, the
-assembly here. Recall is made at the later of the observation's `at` and the trigger's `heard_at` (D-P6-41).
+assembly here. Recall is made at the later of the observation's `at` and the trigger's `heard_at` (D-P6-41). A line
+spoken to me carries its conversation's extent as my memory holds it (pr-conversation-closings G3, `repeats`).
 """
 
 from __future__ import annotations
@@ -19,8 +20,9 @@ from mineworld_cognition.controller.consult import ConsultInput
 from mineworld_cognition.controller.log import DecisionInput
 from mineworld_cognition.controller.memory_view import recall_view
 from mineworld_cognition.controller.persona import Persona
-from mineworld_cognition.controller.prompt import Trigger
+from mineworld_cognition.controller.prompt import Talking, Trigger
 from mineworld_cognition.controller.provenance import SaidFrom
+from mineworld_cognition.controller.repeats import exchange
 from mineworld_cognition.controller.situation import Situation, anchors_of
 from mineworld_cognition.memory.home import SeatView
 from mineworld_cognition.memory.names import NameBook
@@ -55,6 +57,7 @@ def prepare(
 ) -> Prepared:
     """The consult on `trigger`, whose fact is at world time `heard_at`, from `observation` and the seat's memory."""
     names = NameBook.load(store)
+    trigger = with_talking(store, trigger)
     situation = Situation.of(observation, names, stride_s=stride_s, locale=controller.locale)
     persona, _absent = Persona.of(observation)
     attributes = SelfAttributes.of(observation, controller.locale)
@@ -99,3 +102,14 @@ def prepare(
         world_at=world_at,
         defects=tuple(recalled.defects),
     )
+
+
+def with_talking(store: SeatView, trigger: Trigger) -> Trigger:
+    """`trigger` with its conversation's start and lines (G3) when it is a line spoken to me in a conversation whose
+    start my memory holds; otherwise unchanged."""
+    if trigger.kind != "spoken_to" or trigger.speaker is None:
+        return trigger
+    held = exchange(store, trigger.speaker, trigger.event)
+    if held.since is None:
+        return trigger
+    return trigger.model_copy(update={"talking": Talking(since=held.since, lines=held.lines)})

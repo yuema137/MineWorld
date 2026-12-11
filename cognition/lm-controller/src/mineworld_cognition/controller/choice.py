@@ -48,7 +48,8 @@ ContentReason = Literal[
 class SocialChoice(CognitionModel):
     """What the model answers. Strict and closed; `words` and `recalls` are bounded for the model too."""
 
-    act: Literal["say", "attempt", "go", "sleep", "fill", "nothing"]
+    act: Literal["say", "attempt", "end", "go", "sleep", "fill", "nothing"]
+    """`end` (pr-conversation-closings G1): take leave of `to`, saying `words` last if not empty."""
     to: str | None
     words: Annotated[str, Field(max_length=WORDS_MAX_CHARS)]
     offer: int | None
@@ -93,16 +94,33 @@ SOCIAL_CHOICE_SCHEMA: dict[str, JsonValue] = {
 """The schema every decision request carries (§5.2.5). Generated once, committed as a golden (C6)."""
 
 
-def choice_schema(*, go: bool, amount: bool, sleep: bool = False) -> dict[str, JsonValue]:
+def choice_schema(
+    *, go: bool, amount: bool, sleep: bool = False, end: bool = False
+) -> dict[str, JsonValue]:
     """The schema of one request: the base schema when the seat can neither walk to a listed place, choose an
-    amount, nor sleep, so such a request is the same as before; otherwise the base schema with the `go` act
-    and the `place` and `amount` keys (`pr-le-leave-early.md` §0.4 and §0.5), and with the `sleep` act and its
-    `minutes` key when sleep is offered (S35 N-e, §4.7). A seat without the sleep pack keeps the LE-c schema."""
+    amount, sleep, nor end a conversation, so such a request is the same as before; otherwise the base schema with
+    the `go` act and the `place` and `amount` keys (`pr-le-leave-early.md` §0.4 and §0.5), and with the `sleep` act
+    and its `minutes` key when sleep is offered (S35 N-e, §4.7). A seat without the sleep pack keeps the LE-c schema.
+
+    `end` (pr-conversation-closings G1): conversation offers me `end-conversation`. It adds only the `end` act, which
+    uses the base keys `to` and `words`; with nothing else offered, the schema is the base schema with that one act
+    more."""
     if not go and not amount and not sleep:
-        return SOCIAL_CHOICE_SCHEMA
+        if not end:
+            return SOCIAL_CHOICE_SCHEMA
+        base = SOCIAL_CHOICE_SCHEMA["properties"]
+        assert isinstance(base, dict)
+        return {
+            **SOCIAL_CHOICE_SCHEMA,
+            "properties": {
+                **base,
+                "act": {"type": "string", "enum": ["say", "attempt", "end", "nothing"]},
+            },
+        }
     acts: list[JsonValue] = [
         "say",
         "attempt",
+        *(["end"] if end else []),
         *(["go"] if go else []),
         *(["sleep"] if sleep else []),
         "nothing",

@@ -126,6 +126,12 @@ class Counters(CognitionModel):
     preempted_consults: int = Field(ge=0, default=0)
     """Consults abandoned because a person's newer words superseded their trigger (`Pending.unless_preempted`)."""
     """Triggers lost in the pending slot (`triggers.Pending.offer`): displaced, or dropped behind a person's words."""
+    suppressed_closed: int = Field(ge=0, default=0)
+    """Lines spoken to the seat not consulted because the world parted the pair (pr-conversation-closings G4)."""
+    suppressed_repeat: int = Field(ge=0, default=0)
+    """Repeated lines not consulted once the conversation held a closing section (G5)."""
+    suppressed_budget: int = Field(ge=0, default=0)
+    """Lines not consulted past the conversation's consult budget (`consult_minutes`, D-CC-10)."""
     dropped: int = Field(ge=0, default=0)
     handbacks: int = Field(ge=0, default=0)
     unconfirmed_leaves: int = Field(ge=0, default=0)

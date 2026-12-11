@@ -98,6 +98,7 @@ The `[controller]` table: the consult's bounds and the seat's timing (pr-s10-p6 
 | `shuffle_people` | true or false | no | `false` | none | Whether the prompt shows `People here` and `I can talk to` in an order drawn per consult from the seat, the trigger and the world instant (G-13), so that a person's place in a list carries no information; `false` keeps the world's order. The draw is seeded, so a recording replays. |
 | `feeling` | true or false | no | `true` | none | Whether a change of the seat's need words, or waking, asks the model to think (the `feeling` trigger, S35 N-e). `false` pins it off, as a bounded live check does (DM-20261128-4 A3). |
 | `locale` | text | no | `"en"` | none | The language the seat reads people's attribute text in (who I am, how I speak, who I see), such as `zh_Hans` (`zh-Hans` is accepted): the world's offered locale of it, else English. The prompt's own frame stays English. |
+| `consult_minutes` | whole number | no | `0` | >= 0, <= 1440 | World minutes from a conversation's start during which a line spoken to the seat in it is consulted (pr-conversation-closings D-CC-10), from 0 to 1440; later lines are remembered, not consulted. 0, the default, is no budget. Its pre-registered value, when §7.1's over-talk outcome switches it on, is 11: the median real conversation (Mastroianni et al. 2021, Study 1). |
 
 ## `[memory]`
 

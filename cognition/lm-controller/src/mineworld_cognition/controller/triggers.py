@@ -10,6 +10,11 @@ Two kinds come from `pr-le-leave-early.md` (LE-c). `complaint` (§0.5): a `late-
 employee or the manager, rendered as one line in my words. `upcoming` (§0.4 item 2): not a fact but the time; the
 runner asks `upcoming_due` at each observation, once when a punctual next part is within `horizon_minutes`, then
 every `reask_minutes` until I set out, arrive, or the part begins. Neither decides anything: the model does.
+
+`Guard` (pr-conversation-closings D-CC-9 G4, G5, D-CC-10) decides only whether a line spoken to me is worth a
+consult, never what the world allows: a line from someone the world has parted me from (`closed`), a repeated line
+once the conversation has had room for a closing section (`repeat`), or a line past the conversation's consult budget
+(`budget`) is absorbed into memory and not consulted. Each is counted per seat, by reason.
 """
 
 from __future__ import annotations
@@ -17,13 +22,14 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Coroutine, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, NamedTuple
+from typing import Any, Literal, NamedTuple
 
-from mineworld_sdk.wire.contract import Observation, PerceivedEvent, PlaceId
+from mineworld_sdk.wire.contract import Observation, PerceivedEvent, PlaceId, SystemRejection
 from mineworld_sdk.wire.ids import EntityId, EntityIdField, JsonValue
 
 from mineworld_cognition.backend.model import CognitionModel
 from mineworld_cognition.controller.prompt import Trigger
+from mineworld_cognition.controller.repeats import exchange, repeated
 from mineworld_cognition.controller.situation import NextPart, Situation
 from mineworld_cognition.memory.home import SeatView
 from mineworld_cognition.memory.names import SOMEONE, NameBook
@@ -294,6 +300,73 @@ class Pending:
         if waiting is None or waiting.trigger.kind != "spoken_to":
             return False
         return current.kind != "spoken_to" or current.speaker == waiting.trigger.speaker
+
+
+CLOSED = "conversation-closed"
+"""conversation's refusal of `talk` between a parted pair (D-CC-6)."""
+CLOSING_SECTION = 4
+"""K of G5 (b): the lines a conversation must already hold before a repeated line is suppressed. The minimal closing
+section, a pre-closing pair plus a terminal pair (Schegloff & Sacks 1973, pp. 303-304; design §2)."""
+SUPPRESSIONS = ("closed", "repeat", "budget")
+
+
+class Guard:
+    """Whether a trigger is worth a consult (G4, G5, D-CC-10), counting each one it suppresses by reason.
+
+    Only a `spoken_to` trigger is ever suppressed, and every condition is read from the newest observation (G4) or the
+    seat's memory store (G5, the budget), never from process memory, so a resumed seat decides the same way
+    (`ARC-383`). `consult_s` is `[controller] consult_minutes` in world seconds; 0, the default, is no budget."""
+
+    def __init__(self, consult_s: int = 0) -> None:
+        self.consult_s = consult_s
+        self.suppressed = dict.fromkeys(SUPPRESSIONS, 0)
+
+    def admits(self, trigger: Trigger, store: SeatView, observation: Observation | None) -> bool:
+        reason = suppression(trigger, store, observation, self.consult_s)
+        if reason is None:
+            return True
+        self.suppressed[reason] += 1
+        return False
+
+    def counts(self) -> dict[str, int]:
+        """The guard's counters, as the decision log names them."""
+        return {f"suppressed_{reason}": count for reason, count in self.suppressed.items()}
+
+
+def suppression(
+    trigger: Trigger, store: SeatView, observation: Observation | None, consult_s: int
+) -> Literal["closed", "repeat", "budget"] | None:
+    """Why `trigger` gets no consult, or `None`. In order:
+
+    - `closed` (G4): the observation shows my `talk` to the speaker refused `conversation-closed`. Out of reach alone
+      never suppresses: I may decide to walk over.
+    - `repeat` (G5): the line, in the guard's normal form (digits kept), repeats one of the speaker's last 3 lines to
+      me, and the conversation already held `CLOSING_SECTION` lines before it.
+    - `budget` (D-CC-10): the line came `consult_s` or more world seconds after the conversation started."""
+    speaker = trigger.speaker
+    if trigger.kind != "spoken_to" or speaker is None:
+        return None
+    if observation is not None and _parted(observation, speaker):
+        return "closed"
+    held = exchange(store, speaker, trigger.event)
+    if held.lines - 1 >= CLOSING_SECTION and repeated(held):
+        return "repeat"
+    if consult_s > 0 and held.since is not None and held.at - held.since >= consult_s:
+        return "budget"
+    return None
+
+
+def _parted(observation: Observation, speaker: EntityId) -> bool:
+    for offer in observation.affordances:
+        reason = offer.unavailable_reason
+        if (
+            offer.action_type == "talk"
+            and offer.target == speaker
+            and isinstance(reason, SystemRejection)
+            and reason.system.code == CLOSED
+        ):
+            return True
+    return False
 
 
 class GreetingsState(CognitionModel):
