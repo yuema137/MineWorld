@@ -143,7 +143,7 @@ macOS、Linux 和 Windows 上运行。或者用几句话描述一个世界，让
 | **下载** | 🚧 macOS、Windows 和 Linux 的开箱即用版本随第一个发布版提供。 |
 | **第一个里程碑** | 🚧 分成两部分：MVP-0A 无头社会模拟，MVP-0B 可玩的小镇（[`docs/MVP.md`](docs/MVP.md) §13）。 |
 
-每个里程碑必须展示什么，列在 [`docs/MVP.md`](docs/MVP.md) §13；按能力记录的证据日志是 [`docs/MVP_STATUS.md`](docs/MVP_STATUS.md)。第一个小镇之后的路线图，从火车连接的
+每个里程碑必须展示什么，列在 [`docs/MVP.md`](docs/MVP.md) §13；按能力记录的历史证据日志（2026 年 10 月）是 [`docs/MVP_STATUS.md`](docs/MVP_STATUS.md)。第一个小镇之后的路线图，从火车连接的
 多个地区到市场和制度，见 [`docs/VISION.md`](docs/VISION.md) §5。
 
 ## 接下来去哪
