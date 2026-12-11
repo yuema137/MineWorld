@@ -107,6 +107,35 @@ fn a_sender_who_cannot_pay_is_refused_by_name() {
     assert_eq!(town.state(), state);
 }
 
+/// The `cannot-pay` boundary: a sender holding exactly the postage (82) posts and ends at 0; one cent
+/// less (81) is refused `cannot-pay` with nothing recorded.
+#[test]
+fn exactly_the_postage_is_enough_and_one_cent_less_is_not() {
+    let mut town =
+        Town::begin(&Recipe::messages(POSTAGE).with_wallets(&[("ana", 82), ("post-office", 0)]));
+    let (result, facts) = town.send("ana", &["cy"], "My last stamp.", NINE);
+    accepted(&result, "exactly the postage");
+    assert_eq!(
+        kinds(&facts),
+        [
+            "postage-requested",
+            "money-transferred",
+            "postage-paid",
+            "message-sent"
+        ]
+    );
+    let wallet: Wallet = town.component(town.id("ana")).expect("ana's wallet");
+    assert_eq!(wallet.balance(), 0);
+
+    let mut town =
+        Town::begin(&Recipe::messages(POSTAGE).with_wallets(&[("ana", 81), ("post-office", 0)]));
+    let state = town.state();
+    let (result, facts) = town.send("ana", &["cy"], "One cent short.", NINE);
+    assert_eq!(result, ActionResult::Rejected(code("cannot-pay")));
+    assert!(facts.is_empty(), "nothing is recorded");
+    assert_eq!(town.state(), state);
+}
+
 /// F2: economy refuses letter 1's postage — forced by a payee that can no longer be paid — so its id
 /// `(ana, 1)` is spent, and the next letter is `(ana, 2)`, never `(ana, 1)` again.
 ///
