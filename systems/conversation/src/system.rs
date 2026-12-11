@@ -21,7 +21,9 @@ use crate::codec;
 use crate::component::{ConversationHistory, Heard, REMEMBERED_AT_MOST};
 use crate::event::{ConversationEnded, ConversationStarted, Spoke};
 use crate::interactions::{kept_for, owner_default};
+use crate::provisions::{self, ProvisionApplied, ProvisionLifted};
 use crate::utterance::Utterance;
+use mineworld_governance::{GovernanceConfigured, ProvisionEnacted, ProvisionRepealed};
 
 /// How long a silence has to be before the next exchange starts a new conversation.
 ///
@@ -70,10 +72,13 @@ impl System for ConversationSystem {
     /// 4 since S24's PR FG-a: the section gained `forget_after_days` (D-FGA-9).
     /// 5 since AD-a: the declaration gained `conversation-ended` and the section its consequence; a
     /// conversation is the `conversation` Process (action-duration D-AD-1).
-    /// 6 since CC-a: the declaration gained `end-conversation`, the section `longest_minutes` and
+    /// 6 since G20-A1 (`ARC-384`): it answers Provisions — governance's three facts heard, its own
+    /// `conversation-provision-applied` and `-lifted`, the `conversation-provisions` Process, and a region's
+    /// `talk` rule under `while:`.
+    /// 7 since CC-a: the declaration gained `end-conversation`, the section `longest_minutes` and
     /// `part_after_length`, `conversation-ended` its `how`, and the Process state its closing and
-    /// phase (`pr-conversation-closings.md` D-CC-8, `ARC-384`).
-    const VERSION: SystemVersion = SystemVersion::new(6);
+    /// phase (`pr-conversation-closings.md` D-CC-8, `ARC-390`).
+    const VERSION: SystemVersion = SystemVersion::new(7);
 
     fn declaration(&self) -> SystemDeclaration {
         interactions::declare::<Self>(
@@ -85,7 +90,14 @@ impl System for ConversationSystem {
                 .emitting::<ConversationStarted>()
                 .emitting::<Spoke>()
                 .emitting::<ConversationEnded>()
-                .subscribing_to::<Spoke>(),
+                .emitting::<ProvisionApplied>()
+                .emitting::<ProvisionLifted>()
+                .subscribing_to::<Spoke>()
+                .subscribing_to::<GovernanceConfigured>()
+                .subscribing_to::<ProvisionEnacted>()
+                .subscribing_to::<ProvisionRepealed>()
+                .subscribing_to::<ProvisionApplied>()
+                .subscribing_to::<ProvisionLifted>(),
         )
     }
 
@@ -163,7 +175,9 @@ impl System for ConversationSystem {
     ) -> Result<Vec<Emission>, KernelError> {
         let exchange = Exchange::of(&world.read(), intent)?;
         let roles = pair(exchange.speaker.entity_id(), exchange.listener.entity_id());
-        let parameters = interactions::parameters::<Self>(&world.read(), exchange.place, &roles);
+        let held = provisions::in_force(&world.read())?;
+        let parameters =
+            interactions::parameters_while::<Self>(&world.read(), exchange.place, &roles, &held);
 
         if *intent.action_type() == EndConversation::ACTION_TYPE {
             let farewell: EndConversation = codec::action_payload(intent.payload())?;
@@ -227,7 +241,13 @@ impl System for ConversationSystem {
         world: &mut WorldView<'_, Self>,
         event: &EventEnvelope,
     ) -> Result<Vec<Emission>, KernelError> {
-        if interactions::reduce(world, event)? || *event.event_type() != Spoke::EVENT_TYPE {
+        let section = interactions::reduce(world, event)?;
+        // Provisions (`src/provisions.rs`, `ARC-384`): the section's `while:` ids checked once
+        // governance's are known, and governance's facts answered.
+        if let Some(answered) = provisions::react(world, event, section) {
+            return answered;
+        }
+        if section || *event.event_type() != Spoke::EVENT_TYPE {
             return Ok(Vec::new());
         }
         let spoke: Spoke = codec::event_payload(event.payload())?;
@@ -245,8 +265,11 @@ impl System for ConversationSystem {
         if knobs.remember == Some(false) {
             return Ok(Vec::new());
         }
+        let held = provisions::in_force(&read)?;
         let at_most = event.place().map_or(REMEMBERED_AT_MOST, |place| {
-            usize::from(interactions::parameters::<Self>(&read, place, &roles).remembered)
+            usize::from(
+                interactions::parameters_while::<Self>(&read, place, &roles, &held).remembered,
+            )
         });
         let heard = Heard::new(spoke.speaker(), event.at(), spoke.into_utterance());
 
@@ -259,7 +282,7 @@ impl System for ConversationSystem {
             .cloned()
             .unwrap_or_default();
         history.remember_within(heard, at_most);
-        if let Some(kept) = kept_for(&world.read(), listener) {
+        if let Some(kept) = kept_for(&world.read(), listener)? {
             history.forget_older_than(before(event.at(), kept));
         }
         world.insert(listener, history)?;
@@ -383,7 +406,8 @@ impl PerceptionProvider for ConversationSystem {
         };
         // A line older than the world lets this listener keep is never shown, even before the next
         // line heard drops it from the state (`forget_after_days`, `ARC-86`).
-        let Some(kept) = kept_for(world, observer) else {
+        // A perception cannot fail: an unreadable in-force record keeps every line in view.
+        let Some(kept) = kept_for(world, observer).ok().flatten() else {
             return vec![ComponentRecord::new::<ConversationHistory>(
                 observer,
                 codec::to_value(history),
@@ -526,10 +550,21 @@ fn talk_terms(
     listener: EntityId,
 ) -> (Result<(), Rejection>, SpatialRequirement) {
     let roles = pair(speaker, listener);
-    let permitted =
-        interactions::permits::<ConversationSystem>(world, place, &Talk::ACTION_TYPE, &roles)
-            .and_then(|()| closing::parted(world, speaker, listener));
-    let reach = interactions::parameters::<ConversationSystem>(world, place, &roles).range;
+    // The in-force set after every earlier fact, at this instant included (A1-N1); an unreadable record
+    // refuses rather than reading as "nothing in force".
+    let Ok(held) = provisions::in_force(world) else {
+        return (Err(Rejection::PreconditionFailed), talk_requirement());
+    };
+    let permitted = interactions::permits_while::<ConversationSystem>(
+        world,
+        place,
+        &Talk::ACTION_TYPE,
+        &roles,
+        &held,
+    )
+    .and_then(|()| closing::parted(world, speaker, listener));
+    let reach =
+        interactions::parameters_while::<ConversationSystem>(world, place, &roles, &held).range;
     (permitted, talk_requirement_within(range(reach)))
 }
 

@@ -26,7 +26,7 @@
 //!              forget_after_days   days a listener keeps a line, 0 … 3 650, default 0 (for ever);
 //!                            target only, never by place or in a region (ARC-86)
 //!              longest_minutes     world minutes until the world closes a conversation, 0 … 1 440,
-//!                            default 0 (never); looked up once, when it starts (ARC-384)
+//!                            default 0 (never); looked up once, when it starts (ARC-390)
 //!              part_after_length   whether a length closing parts the pair, default false
 //! action      end-conversation   not in the section: taking leave is never forbidden
 //! facts       spoke                  audience place → participants, biography configurable (off)
@@ -40,11 +40,13 @@
 //! so a world that does not configure the section decides exactly as before.
 
 use mineworld_contracts::{
-    Action, ComponentTypeId, EntityId, Event, EventTypeId, PlaceId, SimDuration, Visibility,
+    Action, ComponentTypeId, EntityId, Event, EventTypeId, PlaceId, SimDuration, SystemId,
+    Visibility,
 };
 use mineworld_kernel::WorldRead;
 use mineworld_sdk::interactions::{
     self, ActionDecl, Audience, FactDecl, InteractionSection, Position, Resolved, Role, Roles,
+    Section,
 };
 
 use crate::action::Talk;
@@ -64,7 +66,7 @@ mineworld_sdk::parameters! {
         /// Days a listener keeps a line; 0 keeps it until `remembered` pushes it out (`ARC-86`).
         forget_after_days: u16 = 0, 0 ..= 3_650;
         /// World minutes from a conversation's first line until the world closes it; 0 never closes
-        /// one by length. An anti-degeneracy backstop, off by default (`ARC-384`).
+        /// one by length. An anti-degeneracy backstop, off by default (`ARC-390`).
         longest_minutes: u16 = 0, 0 ..= 1_440;
         /// Whether a length closing parts the pair until the gap has passed; a farewell always does.
         part_after_length: bool = false, false ..= true;
@@ -129,6 +131,27 @@ impl InteractionSection for ConversationSystem {
     // (`pr-fg-a-relationship-forgetting.md` §4.2).
     const FIELD_ROLES: &'static [(&'static str, &'static [Role])] =
         &[("forget_after_days", &[Role::Target])];
+    // A region's `talk` rule, or a parameter entry, may apply only while a Provision is in force
+    // (`ARC-384`; `src/provisions.rs`).
+    const CONDITIONS: bool = true;
+
+    /// `governance`, when a region's rule or a parameter entry names a provision with `while:`: removing
+    /// governance and leaving the entries behind is refused by name, never silently inert (`ARC-384`).
+    fn requires(section: &Section<Self>) -> Vec<SystemId> {
+        let entries = core::iter::once(&section.entries).chain(section.regions.values());
+        let conditional = entries.into_iter().any(|entries| {
+            entries.rules.iter().any(|rule| rule.condition.is_some())
+                || entries
+                    .parameters
+                    .iter()
+                    .any(|entry| entry.condition.is_some())
+        });
+        if conditional {
+            vec![<mineworld_governance::GovernanceSystem as mineworld_kernel::SystemIdentity>::ID]
+        } else {
+            Vec::new()
+        }
+    }
 
     fn encode(resolved: &Resolved<Self>) -> Vec<u8> {
         codec::encode(resolved)
@@ -141,11 +164,19 @@ impl InteractionSection for ConversationSystem {
 
 /// How long `listener` keeps a line, looked up with the listener alone and no place; [`None`] keeps it
 /// for ever (the default, 0), so an unconfigured world forgets nothing.
-pub(crate) fn kept_for(read: &WorldRead<'_>, listener: EntityId) -> Option<SimDuration> {
+///
+/// # Errors
+///
+/// The in-force set's, when its record cannot be read (`provisions::in_force`).
+pub(crate) fn kept_for(
+    read: &WorldRead<'_>,
+    listener: EntityId,
+) -> Result<Option<SimDuration>, mineworld_kernel::KernelError> {
     let roles = Roles::new().with(Role::Target, listener);
-    let days =
-        interactions::parameters_unplaced::<ConversationSystem>(read, &roles).forget_after_days;
-    (days > 0).then(|| SimDuration::from_seconds(i64::from(days) * 86_400))
+    let held = crate::provisions::in_force(read)?;
+    let days = interactions::parameters_unplaced_while::<ConversationSystem>(read, &roles, &held)
+        .forget_after_days;
+    Ok((days > 0).then(|| SimDuration::from_seconds(i64::from(days) * 86_400)))
 }
 
 /// The audience this pack states `fact` with when no list narrows it, from the fact's `FactDecl` — the
@@ -173,7 +204,7 @@ mod tests {
     /// compiled default, or the names the section is stored under, is a version change.
     #[test]
     fn the_default_section_is_pinned_to_the_version() {
-        assert_eq!(ConversationSystem::VERSION.get(), 6);
+        assert_eq!(ConversationSystem::VERSION.get(), 7);
         let defaults = ConversationParameters::default();
         assert_eq!(defaults.forget_after_days, 0, "a line is kept for ever");
         // The length backstop is off unless a world sets it (D-CC-4, Q-CC-2 option A).

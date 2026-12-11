@@ -113,7 +113,7 @@ has passed; then a line starts a new conversation. `end-conversation` is offered
 party of a running conversation and is never forbidden by the list. Real conversations end through a
 closing, not by stopping, and most end without a "bye"; the length closing is only an
 anti-degeneracy backstop. The reasoning and sources are
-[`../../docs/decisions/ARC-384.md`](../../docs/decisions/ARC-384.md); the rule is
+[`../../docs/decisions/ARC-390.md`](../../docs/decisions/ARC-390.md); the rule is
 [`../../docs/MODULE_SPEC.md`](../../docs/MODULE_SPEC.md) §4.2.
 
 A forbidden `talk` is refused `PermissionDenied`, and the affordance shows it unavailable for that

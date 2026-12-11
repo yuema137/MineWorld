@@ -2125,8 +2125,8 @@ declarations into [`docs/reference/interaction-list.md`](reference/interaction-l
 - An entity class is a tag, fixed during play. Holding an Office is a Relation that may change.
 - A **rule** here is a permission (`permit` or `forbid`). An obligation is a **Commitment** (CORE_CONCEPTS §9.2),
   never a rule.
-- A list's conditions are places and regions, and — on parameter entries only — a **condition** an owner answers
-  (`while:`, below; `ARC-380`), such as a **Provision** being in force.
+- A list's conditions are places and regions, and — on parameter entries and on a region's rule entries — a
+  **condition** an owner answers (`while:`, below; `ARC-380`, `ARC-384`), such as a **Provision** being in force.
 
 **Classes** (`ARC-64`). `configure/classes.yaml`, listed as `classes` in `configure:`:
 
@@ -2166,8 +2166,9 @@ disagree on a field are **refused at load**, naming both.
 
 **Conditional parameter entries, `while:`** (`ARC-380`; *added 2026-12-06*, PR GOV-a). One optional key, on
 parameter entries only (the frozen design's wording): those of the world's section, and those of an owner's
-compiled reference lists, which the owner writes in code and which resolve as any level does. A region never
-carries one:
+compiled reference lists, which the owner writes in code and which resolve as any level does. A region's
+parameter entries never carry one. *Amended 2026-12-09 (`ARC-384`, PR G20-A1):* a **region's rule entries** may
+carry one too (below, "Conditional region rules"):
 
 ```yaml
 parameters:
@@ -2179,8 +2180,8 @@ parameters:
   letters, digits and inner `-`, at most 64 bytes). The section's **owner** says which of its own facts make it
   hold and passes the set that holds to the lookup; the SDK never learns what a condition stands for.
 - *Opt-in.* An owner declares that it answers conditions (`InteractionSection::CONDITIONS`). `while` in the
-  section of an owner that does not is refused at its line and column; so is `while` in a rule, a consequence or
-  a region, of any owner.
+  section of an owner that does not is refused at its line and column; so is `while` on a world-level rule, on a
+  consequence or on a region's parameter entry, of any owner.
 - *Precedence: specificity first, then condition.* Levels and specificity decide as above. Only between entries
   of **equal specificity** does a conditional entry whose condition holds win over an unconditional one; an entry
   naming more roles still wins over a held conditional entry naming fewer. So `{ actor: exempt,
@@ -2204,6 +2205,26 @@ parameters:
   what that lateness costs. A provision in force at genesis is answered at genesis with the same
   `provision-applied` an enactment gets, caused by whichever of `governance-configured` and the owner's
   configured section is reduced second (`ARC-380` note of 2026-12-07, #769).
+
+**Conditional region rules, `while:` on a region's rule entries** (`ARC-384`; *added 2026-12-09*, PR G20-A1;
+amends `ARC-380`).
+
+```yaml
+# configure/conversation.yaml
+regions:
+  cafe: { rules: [ { action: talk, effect: forbid, while: cafe-quiet } ] }
+```
+
+- *Where.* Only a region's rule entries of an owner that answers conditions. A world-level rule never carries
+  `while:`; nor does a rule of an owner that answers no condition. Each is refused at its line and column.
+- *Precedence.* Specificity first, unchanged. At equal specificity a held conditional rule beats an unconditional
+  one; among the rules that then decide, `forbid` wins. A conditional rule whose condition does not hold is ignored.
+  A higher level's unconditional rule with the same action and selectors replaces a lower level's conditional one.
+- *Lookup.* `permits_while`, `ruling_while` and `Resolution::rule_effect_while` take the set of conditions that
+  hold; with an empty set each answers exactly what `permits`, `ruling` and `rule_effect` answer. A rule's
+  condition is absent from the encoding when it has none, so a section without it encodes as before.
+- *Owner duties* are those of conditional parameter entries (above). `conversation` is the first owner: `talk` in
+  a region whose rule forbids it while a Provision is in force is refused `PermissionDenied`, and is not offered.
 
 **A rule decided in a reaction.** A pack may declare a rule name for a yes/no decision it makes while
 reducing another pack's fact rather than while validating an action — `relationships`' `acquaint`, asked
@@ -2239,7 +2260,8 @@ like any other, but it names no action a client can send (`ARC-63` note of 2026-
   parameter outside its bound or unknown; a parameter field set under a role its owner does not let
   scope it, or in a region when its owner does not let a place scope it; an audience wider than the
   owner's default or narrower than its narrowest; `biography` on a fact whose owner does not allow it;
-  a region rule for an action that is not regional; `while` in a rule, a consequence or a region, in the
+  a region rule for an action that is not regional; `while` on a world-level rule, a consequence or a region's
+  parameter entry, in the
   section of an owner that answers no condition, or naming an id outside the condition grammar (`ARC-380`);
   an `extends` naming no reference list, or a cyclic
   or over-long chain;
@@ -2311,7 +2333,7 @@ unordered pair:
   `SystemVersion` 5, and a save composed with an earlier version is refused at resume as drift.
 
 **Conversation closings and parting** (*added 2026-12-09*, PR CC-a, `.structured-coding/plans/research-use/
-pr-conversation-closings.md` D-CC-2 … D-CC-8, [`decisions/ARC-384.md`](decisions/ARC-384.md)). A conversation also
+pr-conversation-closings.md` D-CC-2 … D-CC-8, [`decisions/ARC-390.md`](decisions/ARC-390.md)). A conversation also
 ends by a farewell, and, where a world sets a backstop, by its length; after a farewell the pair is parted until the
 gap has passed.
 
@@ -2342,9 +2364,9 @@ gap has passed.
   unchanged start rule. Parting is per pair, and applies to every controller alike, players and agents included.
 - **`conversation-ended` is at schema 2:** it gains `how`, one of `silence`, `farewell { by }`, `length` and
   `begun-anew` (the line the rule begins anew, above). A schema-1 payload, which has no `how`, decodes as `silence`.
-- Since this change the pack is at `SystemVersion` 6: the declaration gained `end-conversation`, the section its two
-  parameters, `conversation-ended` its shape and the Process state its closing and phase. A save composed with
-  version 5 is refused at resume as drift.
+- Since this change the pack is at `SystemVersion` 7 (6 was G20-A1's Provisions, `ARC-384`): the declaration
+  gained `end-conversation`, the section its two parameters, `conversation-ended` its shape and the Process state
+  its closing and phase. A save composed with version 6 is refused at resume as drift.
 
 **The `sleep` and `needs` sections** (*added 2026-10-18, step 35, DOC-S35*; [`DECISIONS.md`](DECISIONS.md)
 `ARC-283`, `ARC-284`). `sleep` is installed since PR N-a and `needs` since PR N-b (2026-10-19). Both are ordinary sections of the shape

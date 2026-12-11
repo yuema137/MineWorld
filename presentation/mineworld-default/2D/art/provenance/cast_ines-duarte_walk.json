@@ -60,9 +60,9 @@
     "hold_slide_mm": 110.3,
     "source": "the 3D client's own Stand and Walk poses of this export, dumped by cast.py ground --dump-pose",
     "source_file": "ines-duarte.gltf",
-    "source_sha256": "0ca0efe9c5e1fa5e85e1f01f0069326dc78f84a5cf2b22d36ce4a9002eb0e56a",
-    "source_bin_sha256": "cb9a11dee46d4d86e42ff7eac0fa93444d6f31f27cf0860b81a09b2924ed6aca",
-    "pose_sha256": "c089655d2003d4e0a9d6f5eb198a2e1a100c67311b91a4e0843f9d2487e4a405",
+    "source_sha256": "2d7f92a3254a8d200a99de6845d20d4c3b7e278a7fe6e9028a3d9c8a4c6528b0",
+    "source_bin_sha256": "8400b3974f1012c873927cc0b67bb8064f2f20f2fb104d624780c04a5bbbd8a1",
+    "pose_sha256": "08f85ea5b9c72c9a21e139d1bc24ea5e65e4082d58ef4c8b308b8b04584b0203",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",

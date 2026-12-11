@@ -1,5 +1,5 @@
 //! How a conversation closes, and when a parted pair may talk again (`pr-conversation-closings.md`
-//! D-CC-2, D-CC-3, D-CC-4, D-CC-6; `docs/decisions/ARC-384.md`).
+//! D-CC-2, D-CC-3, D-CC-4, D-CC-6; `docs/decisions/ARC-390.md`).
 //!
 //! ```text
 //! silence    the pair is silent for longer than the gap            the Process ends

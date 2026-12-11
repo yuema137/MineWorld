@@ -1,5 +1,5 @@
 //! CC-a — conversations close by farewell, by length or by silence, and a parted pair waits
-//! (`.structured-coding/plans/research-use/pr-conversation-closings.md` §9.1 C1, V1–V8; `ARC-384`).
+//! (`.structured-coding/plans/research-use/pr-conversation-closings.md` §9.1 C1, V1–V8; `ARC-390`).
 //!
 //! ```text
 //! end-conversation in a running conversation   spoke (if words), conversation-ended { farewell { by } }
