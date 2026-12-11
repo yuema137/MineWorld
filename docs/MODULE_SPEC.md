@@ -915,6 +915,7 @@ appearance: { look: alice-moreau }   # a section owned by the `appearance` syste
 routine:                   # a section owned by the `schedule` system (below)
   - { from: "05:30", place: cafe, label: work }
   - { from: "18:00", place: apartments, label: home }
+home: { place: apartments }          # a section owned by the `home` system (below)
 persona:                   # a section owned by the `persona` system (below)
   summary: Runs the counter. Warm with regulars, dry with strangers.
 attributes:                # a section owned by the `attributes` system (below, "Attributes"; S30-c)
@@ -1165,6 +1166,23 @@ job       employment people   { employer: <organization key>, workplace: <place 
                               of the staff's `late-for-shift` and, with deduction on, offered
                               `penalize` (`ARC-287`). Lateness patience and the optional deduction
                               are employment's Interaction List parameters, configure/employment.yaml
+home      home       people   { place: <place key> }: the person's home, their usual residence; the map
+                              form only (`home: apartments` is refused), `place` required, unknown keys
+                              refused, with line and column. Several people may name one place; they
+                              are housemates. A person without the section has no home, which is a
+                              legitimate state. The place need not carry `residential` or any tag.
+                              Refused by the loader: the section in a place's, item's or
+                              organization's file (only person files carry it), a place key that is
+                              undeclared or names another kind (`expected: place`), and the section
+                              in a world that does not enable `home`. Seeds the system-internal
+                              genesis fact `housed { person, place }`, reduced by `home` alone into
+                              the person's `Home` (component `home`, schema 1, `{ "place": <PlaceId>
+                              }`); a `housed` not caused by genesis, a second one for the same person,
+                              or one naming what is not a person or not a place is refused by code
+                              (`housed-after-genesis`, `already-housed`, `not-a-person`,
+                              `not-a-place`). No home changes at runtime. Disclosed to the person
+                              only; other packs read it through `home_of` and `residents_of`, which
+                              make no liveness claim (`ARC-388`)
 body      bodies     places,  Two forms, one per kind of file; mixing them, or neither, is refused,
                      items    naming the keys, and a form on the other kind of file is refused
                               (`bodies-section-kind`). Unknown keys refused.
@@ -2118,8 +2136,8 @@ declarations into [`docs/reference/interaction-list.md`](reference/interaction-l
 - An entity class is a tag, fixed during play. Holding an Office is a Relation that may change.
 - A **rule** here is a permission (`permit` or `forbid`). An obligation is a **Commitment** (CORE_CONCEPTS §9.2),
   never a rule.
-- A list's conditions are places and regions, and — on parameter entries only — a **condition** an owner answers
-  (`while:`, below; `ARC-380`), such as a **Provision** being in force.
+- A list's conditions are places and regions, and — on parameter entries and on a region's rule entries — a
+  **condition** an owner answers (`while:`, below; `ARC-380`, `ARC-384`), such as a **Provision** being in force.
 
 **Classes** (`ARC-64`). `configure/classes.yaml`, listed as `classes` in `configure:`:
 
@@ -2159,8 +2177,9 @@ disagree on a field are **refused at load**, naming both.
 
 **Conditional parameter entries, `while:`** (`ARC-380`; *added 2026-12-06*, PR GOV-a). One optional key, on
 parameter entries only (the frozen design's wording): those of the world's section, and those of an owner's
-compiled reference lists, which the owner writes in code and which resolve as any level does. A region never
-carries one:
+compiled reference lists, which the owner writes in code and which resolve as any level does. A region's
+parameter entries never carry one. *Amended 2026-12-09 (`ARC-384`, PR G20-A1):* a **region's rule entries** may
+carry one too (below, "Conditional region rules"):
 
 ```yaml
 parameters:
@@ -2172,8 +2191,8 @@ parameters:
   letters, digits and inner `-`, at most 64 bytes). The section's **owner** says which of its own facts make it
   hold and passes the set that holds to the lookup; the SDK never learns what a condition stands for.
 - *Opt-in.* An owner declares that it answers conditions (`InteractionSection::CONDITIONS`). `while` in the
-  section of an owner that does not is refused at its line and column; so is `while` in a rule, a consequence or
-  a region, of any owner.
+  section of an owner that does not is refused at its line and column; so is `while` on a world-level rule, on a
+  consequence or on a region's parameter entry, of any owner.
 - *Precedence: specificity first, then condition.* Levels and specificity decide as above. Only between entries
   of **equal specificity** does a conditional entry whose condition holds win over an unconditional one; an entry
   naming more roles still wins over a held conditional entry naming fewer. So `{ actor: exempt,
@@ -2197,6 +2216,26 @@ parameters:
   what that lateness costs. A provision in force at genesis is answered at genesis with the same
   `provision-applied` an enactment gets, caused by whichever of `governance-configured` and the owner's
   configured section is reduced second (`ARC-380` note of 2026-12-07, #769).
+
+**Conditional region rules, `while:` on a region's rule entries** (`ARC-384`; *added 2026-12-09*, PR G20-A1;
+amends `ARC-380`).
+
+```yaml
+# configure/conversation.yaml
+regions:
+  cafe: { rules: [ { action: talk, effect: forbid, while: cafe-quiet } ] }
+```
+
+- *Where.* Only a region's rule entries of an owner that answers conditions. A world-level rule never carries
+  `while:`; nor does a rule of an owner that answers no condition. Each is refused at its line and column.
+- *Precedence.* Specificity first, unchanged. At equal specificity a held conditional rule beats an unconditional
+  one; among the rules that then decide, `forbid` wins. A conditional rule whose condition does not hold is ignored.
+  A higher level's unconditional rule with the same action and selectors replaces a lower level's conditional one.
+- *Lookup.* `permits_while`, `ruling_while` and `Resolution::rule_effect_while` take the set of conditions that
+  hold; with an empty set each answers exactly what `permits`, `ruling` and `rule_effect` answer. A rule's
+  condition is absent from the encoding when it has none, so a section without it encodes as before.
+- *Owner duties* are those of conditional parameter entries (above). `conversation` is the first owner: `talk` in
+  a region whose rule forbids it while a Provision is in force is refused `PermissionDenied`, and is not offered.
 
 **A rule decided in a reaction.** A pack may declare a rule name for a yes/no decision it makes while
 reducing another pack's fact rather than while validating an action — `relationships`' `acquaint`, asked
@@ -2232,7 +2271,8 @@ like any other, but it names no action a client can send (`ARC-63` note of 2026-
   parameter outside its bound or unknown; a parameter field set under a role its owner does not let
   scope it, or in a region when its owner does not let a place scope it; an audience wider than the
   owner's default or narrower than its narrowest; `biography` on a fact whose owner does not allow it;
-  a region rule for an action that is not regional; `while` in a rule, a consequence or a region, in the
+  a region rule for an action that is not regional; `while` on a world-level rule, a consequence or a region's
+  parameter entry, in the
   section of an owner that answers no condition, or naming an id outside the condition grammar (`ARC-380`);
   an `extends` naming no reference list, or a cyclic
   or over-long chain;

@@ -60,9 +60,9 @@
     "hold_slide_mm": 118.8,
     "source": "the 3D client's own Stand and Walk poses of this export, dumped by cast.py ground --dump-pose",
     "source_file": "finn-halvorsen.gltf",
-    "source_sha256": "6622ea32dba413993491c2eb8ea93fe51fef23a3fb7218598d70f9bfd9fc4a29",
-    "source_bin_sha256": "21f88170de998ff61a984ff416ef14bee2abe6db5c468037d6a29afdd5a3ec90",
-    "pose_sha256": "8be5fd3849804ef68ea977ec56ecd533f08d9a1dd4fcbe2b4311ca6feea9aa49",
+    "source_sha256": "dc8bf647394a935c62597cfcc47adb05555fb0e100e1609844ed451af8e055b4",
+    "source_bin_sha256": "e2d53bce560846d95e540a2f9f7f2b448797762d5557f5813756ed7254540acf",
+    "pose_sha256": "a6cfd828006f94cad51c7e1218e54bfb8bf0e07197cbf049f372cde60864e37b",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",

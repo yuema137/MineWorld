@@ -31,7 +31,7 @@ how Social Café becomes Market Town: same people and places, more packs.
 | Area | Packs |
 | --- | --- |
 | Being somewhere | `presence`, `movement`, `bodies` (walls, furniture, pushing), `posture` (sitting) |
-| People | `naming`, `persona`, `appearance`, `attributes`, `schedule`, `needs`, `sleep` |
+| People | `naming`, `persona`, `appearance`, `attributes`, `schedule`, `needs`, `sleep`, `home` (where each person lives) |
 | Social life | `conversation`, `relationships`, `group-activity`, `notices`, `governance` (rules put to a vote) |
 | Things and money | `item`, `inventory`, `item-transfer`, `economy`, `employment`, `consumption`, `price-survey` |
 | The world around | `calendar`, `weather`, `happenings` (market days, festivals) |
