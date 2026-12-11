@@ -1320,3 +1320,15 @@ head (a3 changes documentation only, and no binary embeds any of it).
 - **Local targeted tests on the merge (slot): PASS.** cli `inspect` 4, `social_composition` 5, `region_while` 2,
   `governance_vote` 7, `home` 5, `commands` 4, `decisions` 7, `sleep_until` 2; worldpack `homes` 1, `social_cafe` 16;
   `ac1_composability` 17; fmt and clippy clean. CI on the pushed head is recorded on the PR.
+
+#### Second merge with main (2026-12-11)
+
+- Main gained #817 (Python tests and the Python SDK) and #792 (README rewrites) since f49211e46; #816 (messages) was
+  not on main. The merge conflicted only in `worlds/social-cafe/README.md`: #792's rewrite was taken and HOME-b's
+  facts re-added (`home` in its pack list; ten residents at The Flats, the visitor lodging, the wanderer homeless).
+- **No compiled behaviour changed, so nothing was re-recorded.** `git diff --name-only f49211e46` of the merge, other
+  than Markdown: `cognition/lm-controller/tests/{realserver,test_controller_resilience}.py`,
+  `sdk/python/src/mineworld_sdk/{errors,session}.py`, `sdk/python/tests/test_session_state.py`. No Rust source, no
+  `Cargo` file, no world data file (only the README) and no script changed, so the binary, every world's history,
+  `scripts/baselines.txt` and the goldens are those evidenced for f49211e46 (I-H6 on the main of that merge, the long
+  record, `baseline check` PASS). `check_doc_headings.py` and `check_decision_ids.py` pass.

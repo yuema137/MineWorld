@@ -1,23 +1,42 @@
-# systems/item/
+# item
 
-**`mineworld-item`**: what kinds of things exist.
+**`mineworld-item` says what kinds of things exist in a world**: coffee, bread, a scarf. It does not
+track who holds them. That is [`inventory`](../inventory/README.md). A shop's prices are
+[`economy`](../economy/README.md).
+
+## How it fits
+
+An item file in a World Pack declares a *kind*, not one object. This pack records that the kind
+exists, so every other pack (inventory, economy, consumption) uses the same vocabulary. An item file
+without an `item:` section is an inert thing that nobody trades.
+
+## One example
+
+`worlds/market-town/items/coffee.yaml` contains:
+
+```yaml
+item: { category: drink, name: "Coffee (black)" }
+```
+
+At genesis this becomes a public `item-kind-declared` fact. Anyone who perceives a place is shown the
+catalogue of kinds, with each kind's category and name.
 
 ```text
-section     item                 an item file's `item: { category: drink, name: Coffee }`
+section     item                 an item file's `item:` section
 emits       item-kind-declared   at genesis, from that section; public
-owns        ItemKind             component `item-kind`, payload { "category": "drink", "name": "Coffee" }
-discloses   item-catalogue       on a place, to whoever perceives it: every kind's item, category, name
+owns        ItemKind             component `item-kind`
+discloses   item-catalogue       on a place, to whoever perceives it
 depends on  nothing
 ```
 
-An item file declares a kind, not one object (`ARC-36`). This pack says the kind exists, so that
-`inventory`, and later the market's other packs, share one vocabulary. Ask `is_declared(world, item)`;
-an item file without an `item:` section is an inert entity nobody trades.
+Other packs ask `is_declared(world, item)`.
 
 ```sh
 cargo test -p mineworld-item
 ```
 
-The decision is [`ARC-37`](../../docs/DECISIONS.md). The section format is
-[`MODULE_SPEC.md`](../../docs/MODULE_SPEC.md) §4.1. Design and evidence:
-[`step-10-market.md`](../../.structured-coding/plans/mvp0/step-10-market.md) §4.4 (D-C2).
+## Read next
+
+- [`docs/MODULE_SPEC.md`](../../docs/MODULE_SPEC.md) §4.1: the item file format.
+- [`docs/DECISIONS.md`](../../docs/DECISIONS.md) `ARC-36` (an item file is a kind) and `ARC-37`
+  (this pack, with its design record).
