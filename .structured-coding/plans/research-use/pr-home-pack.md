@@ -1290,3 +1290,33 @@ head (a3 changes documentation only, and no binary embeds any of it).
 - Local after the fix (macOS arm64, slot): `cargo test -p mineworld-cli --test home --test commands --test
   governance_vote` 5 + 4 + 7 passed; `--test social_composition` the two failing tests passed; fmt and clippy
   (`-p mineworld-cli --tests -D warnings`) clean. **PASS.** CI on the new head is recorded below when it runs.
+
+#### Red team and merge with main (2026-12-10/11)
+
+- The red team passed #818 (`_reviews/818-20261210.md`); the coordinator's planted mutant (alba's home removed) was
+  caught. CI on 53e3fa6cc was green (run 48513816747: 52 pass, 0 fail, 13 skipped). The PR then became CONFLICTING:
+  main gained #796 (G20-A1, conversation v6, baselines' sealed-300s re-recorded), #780 and #787.
+- **Merge ce24dc4d9** (origin/main 4ec7cddc5). Conflicts resolved as a combination: `inspect.rs` and
+  `social_composition.rs` systems lines carry `conversation v6` and `home v1`; `scripts/baselines.txt` took main's text
+  and was re-recorded; #796's new `variants::quiet_cafe` inserts governance after `home`, as `governed` does.
+- **Evidence (one slot, serially; `scripts/remerge-evidence.sh`, `_evidence/home-b/remerge/`).** Release build of the
+  merge (1 min 51 s); Darwin arm64.
+  - *I-H6 on the new main: PASS.* 30-day seed-7 runs of main's three worlds (`main-root/`, `git archive origin/main`)
+    and the merge's, same binary, compared by `ih6_compare.py`: social-cafe 125 169 / 125 180, market-town
+    109 625 / 109 636, lakeside 99 126 / 99 136; only the 11 / 11 / 10 `housed` facts and the `home` v1 composition
+    entry differ; `caused_by.event` the only embedded id.
+  - *One long record of ce24dc4d9:* 1 766 s (bodies-yard 242.9 s, lakeside 240.5 s, market-town 830.6 s, social-cafe
+    rest). `baseline check` against main's `baselines.txt`: bodies-yard equal in all six keys (the merged binary
+    reproduces main), the three worlds differ in all six.
+  - *Every moved key explained, two ways.* (a) Against HOME-b's own record on 672c2003c (53e3fa6cc's keys) only
+    `sealed-300s` differs in the three worlds, which is #796's conversation v6 composition, exactly as #796's reason
+    lines say of main. (b) Against main's own record: `main_summaries.py` ran main's worlds in memory for 300 and
+    1 000 days with the same binary; each digest equals main's `summary-300` / `summary-1000` key (so these are main's
+    own lines), and the merge's record differs from them only by one `facts housed N` line, every day line's count
+    +N and the `history` line's count +N (its fingerprint moves with the event ids): **PASS** for all six summaries.
+    `summary-300s`, `facts-300s`, `journal-300s` and `sealed-300s` follow from (a) and the I-H6 fact comparison.
+  - `ci_parity.py baseline write`, the reason lines rewritten (`scripts/add_reasons.py`) to cite ce24dc4d9 and both
+    comparisons; `baseline check` against the new file: **PASS**.
+- **Local targeted tests on the merge (slot): PASS.** cli `inspect` 4, `social_composition` 5, `region_while` 2,
+  `governance_vote` 7, `home` 5, `commands` 4, `decisions` 7, `sleep_until` 2; worldpack `homes` 1, `social_cafe` 16;
+  `ac1_composability` 17; fmt and clippy clean. CI on the pushed head is recorded on the PR.

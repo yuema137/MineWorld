@@ -33,6 +33,8 @@ section per active PR; a finished PR's section is replaced, not appended.
   difference beyond I-H6 after normalization; loosening an assertion; spend; heavy job beyond budget).
 - **Current checkpoint:** b1 (3caa87032) and b2 committed; I-H6 PASS in all three worlds; mutants M10, M11, M14
   caught; long record 1 649 s, `baseline check` PASS, bodies-yard unchanged. No background job running.
-- **Exact next action:** push `mvp1/pr-home-b-worlds`, open the PR (body `_evidence/home-b/pr-body.md`), watch CI
-  on the exact head, request the red team; keep `target/` for the coordinator's planted mutant.
+- **Update 2026-12-11:** PR #818 opened, red team passed, coordinator's mutant caught; merged with main 4ec7cddc5
+  (ce24dc4d9), baselines re-recorded from one long record, every moved key explained (design §18 "Red team and merge
+  with main").
+- **Exact next action:** CI on the pushed head; report it. Keep `target/`.
 - **Evidence directory:** `/Users/yuema137/mineworld-worktrees/_evidence/home-b/`.
