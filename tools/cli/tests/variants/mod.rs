@@ -182,6 +182,38 @@ pub fn governed(governance: &str, employment: &str, order: [&str; 2]) -> Variant
     variant
 }
 
+/// quiet-café Market Town (`pr-g20-a1-region-while.md` §5.3): `governance` enabled and configured with
+/// `governance`, `conversation` configured with `conversation`, and every person but the visitor and the
+/// wanderer tagged `resident`.
+pub fn quiet_cafe(governance: &str, conversation: &str) -> Variant {
+    let variant = copied(MARKET, "quiet-cafe");
+    rewrite(&variant.path.join("world.yaml"), |text| {
+        let text = text.replacen("  - posture\n\n", "  - posture\n  - governance\n\n", 1);
+        let configured = "  - needs\n  - governance\n  - conversation\n\n";
+        let text = text.replacen("  - needs\n\n", configured, 1);
+        assert!(text.contains("  - governance\n\n") && text.contains(configured));
+        text
+    });
+    std::fs::write(variant.path.join("configure/governance.yaml"), governance).expect("writable");
+    std::fs::write(
+        variant.path.join("configure/conversation.yaml"),
+        conversation,
+    )
+    .expect("writable");
+    for person in files(&variant.path.join("people")) {
+        let name = person
+            .file_stem()
+            .map(|stem| stem.to_string_lossy().into_owned());
+        if matches!(name.as_deref(), Some("visitor" | "wanderer")) {
+            continue;
+        }
+        rewrite(&person, |text| {
+            text.replacen("\ntags:\n", "\ntags:\n  - resident\n", 1)
+        });
+    }
+    variant
+}
+
 // ------------------------------------------------------------------ posture variants (S34-d1 SD-d-6)
 
 /// Rewrites every place file's `sit-points:` section of `variant` through `edit`, which receives the

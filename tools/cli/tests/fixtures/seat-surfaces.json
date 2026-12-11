@@ -5,6 +5,9 @@
     "2026-12-08 (#781, PR #783)": [
       "worlds/lakeside/places/{bakery,pier,square,station,station-platform}.yaml: old pins 9f53a5a9e6d5.., fc286e82a03a.., 1ea5fc6270f5.., 75d80cb81c30.., 3d06017bacaf.. equal each file at 842f699d4^ (before #601); #601 (842f699d4) changed only `name:` (a string to {default, forms.zh_Hans})",
       "clients/3d-spike/scripts/slice/furnishings.gd: old pin 1eacc2bfd585.. equals the file at ec19501e3 (#608's branch before its client-rules fix); #608 (da08e17f5) changed only the sit-points read, obs.component_value(here, \"sit-points\") to MineWorldSitRule.disclosed_of(obs), the same value"
+    ],
+    "2026-12-08 (CC-13 neck refit, PR #787)": [
+      "clients/3d-spike/assets/characters/sit_zones.json: old pin 1792c4dca737.. equals the file at be60c2bec (main before #787); `cast.py sit-gates --zones --write` over every body after the 19 neck re-fits changed only three measured reaches: the 0.45 m seat's arm_lateral_by_forward_m band -0.20 (0.2281 -> 0.2296 m), trunk_back_by_height_m band 0.75 (0.1338 -> 0.1372 m, above every back slat, 0.055-0.385 m) and grace-liu's arm_right_m (0.3064 -> 0.3066 m); no seat height, seat depth or drawing anchor is read from them"
     ]
   },
   "source_sha256": {
@@ -26,7 +29,7 @@
     "clients/3d-spike/assets/models/bar_chair_round_01/bar_chair_round_01.bin": "2bda85d89beb91097998b25293f10e72686b972aecffd2c14d1b5412cc1da276",
     "clients/3d-spike/assets/models/bar_chair_round_01/bar_chair_round_01.gltf.import": "ecd308a8c9e903333c53cbd700e76f6f37a9f8afd9c128440533ba2d377bf7bb",
     "clients/3d-spike/scripts/station/pieces.gd": "4e007dc2a57e31c140899887f3dc0b3f0f00042145699a637c485575ccaa6a98",
-    "clients/3d-spike/assets/characters/sit_zones.json": "1792c4dca737e0e3d83af8159f8caf61c67704ffd9349aa71005c83f22a45992",
+    "clients/3d-spike/assets/characters/sit_zones.json": "d0806c50735c47d891b947bdc36870c8da2435a1704e63f54a22f09d36cf2659",
     "worlds/lakeside/places/bakery.yaml": "69036c748da6fbc9f28b99a687b0b42e0b7ea4a86df6162853128b435a5edaba",
     "worlds/lakeside/places/pier.yaml": "14ef6a326833a1066a1a676dc777c34c86e2b2c36752f4f8c1da8aa5eb98106d",
     "worlds/lakeside/places/square.yaml": "09d56de2b7e0abbeba6c3a0047ac1008980d0d449d2a1d77f8fa7b6ce0ef73f2",

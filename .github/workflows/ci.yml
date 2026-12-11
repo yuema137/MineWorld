@@ -77,6 +77,7 @@ jobs:
       impact_select: ${{ steps.classify.outputs.impact_select }}
       impact_shards: ${{ steps.classify.outputs.impact_shards }}
       impact_python: ${{ steps.classify.outputs.impact_python }}
+      impact_python_shards: ${{ steps.classify.outputs.impact_python_shards }}
       impact_python_probe: ${{ steps.classify.outputs.impact_python_probe }}
       impact_godot: ${{ steps.classify.outputs.impact_godot }}
       impact_farfield: ${{ steps.classify.outputs.impact_farfield }}
@@ -352,12 +353,19 @@ jobs:
 
   # The selected Python areas on Linux (ci_layer.py `python --areas`): the static checks always, the
   # binary only when an area needs it. Judged by `test`.
+  # Sharded by ci_python_shard.shard_count, as the native legs are (#773's run 48367925973: lm-controller's whole
+  # area, 3348 s, then clients/agent, outran 75 minutes in one job). Each shard runs its share of the selected areas'
+  # units; shard 1 also runs the static checks.
   impact-python:
-    name: impact-python
+    name: impact-python (${{ matrix.shard }})
     needs: changes
     if: >-
       needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_python != '' &&
       github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.changes.outputs.impact_python_shards) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
@@ -369,6 +377,7 @@ jobs:
         with:
           layer: python
           areas: ${{ needs.changes.outputs.impact_python }}
+          shard: ${{ matrix.shard }}
 
   # The memory scale probe (#736: the café for 70 days through the debug binary, about 13 min) in its own job, when
   # the impact selection chose it (ci_impact.py PROBE_PATHS, unchanged). Beside lm-controller's whole area in
