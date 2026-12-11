@@ -30,7 +30,7 @@ use std::time::Duration;
 
 use axum::extract::ws::{CloseFrame, Message, WebSocket, close_code};
 use futures_util::stream::{SplitSink, SplitStream};
-use futures_util::{Sink, SinkExt, StreamExt};
+use futures_util::{FutureExt, Sink, SinkExt, StreamExt};
 use tokio::time::Instant;
 
 use crate::admin::registry::{Joined, Registered, Registry};
@@ -50,7 +50,9 @@ mod join;
 pub(crate) use backfill::Backfills;
 
 type Outgoing = SplitSink<WebSocket, Message>;
-type Incoming = SplitStream<WebSocket>;
+/// Peekable, so that the check before a welcome reads what has arrived without taking a text frame from the
+/// stream (#760).
+type Incoming = futures_util::stream::Peekable<SplitStream<WebSocket>>;
 
 /// What arrived on the socket.
 enum Received {
@@ -92,7 +94,8 @@ pub(crate) struct Connection {
 
 /// Runs one connection to completion, then releases its subscription.
 pub(crate) async fn run(socket: WebSocket, connection: Connection) {
-    let (mut outgoing, mut incoming) = socket.split();
+    let (mut outgoing, incoming) = socket.split();
+    let mut incoming = incoming.peekable();
     let Some((mut seated, nickname, credential, backfill)) =
         handshake(&mut outgoing, &mut incoming, &connection).await
     else {
@@ -124,7 +127,21 @@ pub(crate) async fn run(socket: WebSocket, connection: Connection) {
         welcome,
         clock,
     };
-    let ending = if let Some(listed) = greet(&mut outgoing, &connection.registry, greeting).await {
+    // A seat is held only for a welcomed connection (`PROTOCOL.md` §4.2, #760): a client already gone
+    // before its welcome is written gives the seat back as `leave` does — no `resume` reached anybody.
+    if gone_before_welcome(&mut incoming) {
+        connection.host.leave(seated, Departure::Left);
+        return;
+    }
+    let listed = match greet(&mut outgoing, &connection.registry, greeting).await {
+        Greeted::Welcomed(listed) => Some(listed),
+        Greeted::NotWelcomed => {
+            connection.host.leave(seated, Departure::Left);
+            return;
+        }
+        Greeted::GoneAfterWelcome => None,
+    };
+    let ending = if let Some(listed) = listed {
         let ending = stream(
             (&mut outgoing, &mut incoming),
             &connection.host,
@@ -186,25 +203,52 @@ struct Greeting {
     clock: ServerFrame,
 }
 
+/// How a greeting went.
+enum Greeted {
+    /// The welcome and the clock were written; the session is listed.
+    Welcomed(Registered),
+    /// The welcome could not be written: the connection was never welcomed (#760).
+    NotWelcomed,
+    /// The welcome was written, and the connection went before the clock was.
+    GoneAfterWelcome,
+}
+
+/// Whether the client is already gone — its close, or the end of its socket, has arrived — before its
+/// welcome is written (`PROTOCOL.md` §4.2, #760). Waits for nothing: it reads only what has arrived, takes a
+/// ping or pong (axum answers pings as they are read), and leaves any other frame for the stream.
+fn gone_before_welcome(incoming: &mut Incoming) -> bool {
+    loop {
+        let control = match std::pin::Pin::new(&mut *incoming).peek().now_or_never() {
+            None => return false,
+            Some(None | Some(Err(_) | Ok(Message::Close(_)))) => return true,
+            Some(Some(Ok(Message::Ping(_) | Message::Pong(_)))) => true,
+            Some(Some(Ok(_))) => false,
+        };
+        if !control {
+            return false;
+        }
+        let _ = incoming.next().now_or_never();
+    }
+}
+
 /// Lists the session on the admin surface, then sends the welcome and the clock as it stood at the
 /// welcome (`PROTOCOL.md` §5.9); the backfill follows in the stream (pr-ca13 §3.2). `None` if the
 /// connection went while they were being sent — and the session is off the list again, because the
 /// guard is dropped with it.
-async fn greet<S>(
-    outgoing: &mut S,
-    registry: &Arc<Registry>,
-    greeting: Greeting,
-) -> Option<Registered>
+async fn greet<S>(outgoing: &mut S, registry: &Arc<Registry>, greeting: Greeting) -> Greeted
 where
     S: Sink<Message> + Unpin,
 {
     // Listed first: the welcome is the client's proof that it is seated, so from the moment it can
     // be read the admin surface must list this session (F-SD1).
     let listed = registry.register(greeting.session, greeting.joined);
-    for frame in [greeting.welcome, greeting.clock] {
-        send(outgoing, &frame).await.ok()?;
+    if send(outgoing, &greeting.welcome).await.is_err() {
+        return Greeted::NotWelcomed;
     }
-    Some(listed)
+    if send(outgoing, &greeting.clock).await.is_err() {
+        return Greeted::GoneAfterWelcome;
+    }
+    Greeted::Welcomed(listed)
 }
 
 /// Reads frames until the connection has a seat, refusing everything else.

@@ -20,12 +20,14 @@ employment/      jobs from a person's `job:` section; a shift is a Process, work
 economy/         wallets and shops from the `economy:` section, `buy`, and wages — the only mover of money
 consumption/     `eat` food and `drink` drinks a person carries; states inventory's fact, owns nothing
 happenings/      market days, festivals and other happenings, from the calendar and a seeded draw
+home/            where each person lives, from their `home:` section; told to that person only
 ```
 
-All fourteen are real packs, not examples. The first seven are what the vertical slice runs on; the
+All fifteen are real packs, not examples (more live beside them; this list is the reading path). The first seven are what the vertical slice runs on; the
 next six are Market Town ([`DECISIONS.md` `ARC-37`, `ARC-38`](../docs/DECISIONS.md)). `happenings`
 is a generic pack Market Town also enables, with `calendar` and `weather`
-([`ARC-88`](../docs/DECISIONS.md)). The first
+([`ARC-88`](../docs/DECISIONS.md)); `home` is a prerequisite of post
+([`ARC-388`](../docs/decisions/ARC-388.md)). The first
 three are also the
 worked example every later pack copies, so they are written to be read in this order —
 `src/lib.rs` first, then the action, the event, the component, and `src/system.rs` last.

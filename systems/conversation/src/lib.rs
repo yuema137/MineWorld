@@ -56,6 +56,7 @@ pub mod error;
 pub mod event;
 pub mod interactions;
 pub mod process;
+pub mod provisions;
 pub mod system;
 pub mod utterance;
 
@@ -64,5 +65,6 @@ pub use component::{ConversationHistory, Heard, REMEMBERED_AT_MOST};
 pub use error::ConversationError;
 pub use event::{ConversationEnded, ConversationStarted, Spoke};
 pub use process::{Conversation, ConversationState};
+pub use provisions::{ProvisionApplied, ProvisionLifted, ProvisionsProcess, WHILE_UNDECLARED};
 pub use system::{CONVERSATION_GAP, ConversationSystem};
 pub use utterance::{UTTERANCE_MAX_BYTES, Utterance};

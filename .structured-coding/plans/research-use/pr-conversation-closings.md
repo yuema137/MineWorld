@@ -1,0 +1,1199 @@
+# PR CC: conversation closings, a world norm with a controller guard
+
+## DESIGN FROZEN
+
+**Design revision:** r3: r2 (head `aaa404ce9`, which passed the red team's re-review in `_reviews/811-20261209.md`
+§"r2 re-review") plus the two re-review nits folded in (C-5 renamed; the client smoke check S-1).
+
+**Approved by / evidence:** the operator, 2026-12-09, relayed by the coordinator: "全部照建议并定稿" ("everything as
+recommended, and finalise"). Every question of §11 was answered as recommended:
+
+| Question | Ruling |
+| --- | --- |
+| Q-CC-1 | No per-line speaking time |
+| Q-CC-2 | Option A. The framework default `longest_minutes` is 0 (off). The research worlds use 53 min with `part_after_length: true`. The playable worlds stay off |
+| Q-CC-2b | After a farewell, and after a length closing with `part_after_length`, the pair is parted until `gap` passes; players included |
+| Q-CC-3 | Accepted |
+| Q-CC-4 | Each prereg decides workplace narrowing, with its source |
+| Q-CC-5 | The repeat check, keeping digits |
+| Q-CC-5b | The consult-budget fallback ships off, activated by §7.1's rule at 11 min |
+| Q-CC-6 | Drop "answer them" |
+| Q-CC-7 | F3 becomes CC-c |
+| Q-CC-8 | F4 gets a separate issue, filed by the design session |
+| Q-CC-9 | Gate 1: at most 2 sessions, ≤ US$1.00 in total, from the exploratory allowance |
+| Q-CC-10 | Two PRs (CC-a, then CC-b), plus CC-c |
+| Q-CC-11 | Suppression counts by arm in every prereg |
+
+**Implementation base:** `origin/main` once this docs PR (#811) has merged. Each PR records its exact base commit in
+its handoff.
+
+**Execution contract:** §12 (CC-a, CC-b, CC-c).
+
+**Lifecycle:** FROZEN. Scope, invariants and acceptance are frozen. Progress, evidence and bounded discoveries stay
+writable.
+**Revision 2 (2026-12-09), after the red team failed r1** (`_reviews/811-20261209.md`: B1, B2, B3, M1–M3, N1–N4):
+- **Gate 1** gains criteria independent of the guard's measure (§7.1), and a pre-registered consult budget for
+  wording-varied loops (D-CC-10).
+- **The length cap** is a labelled backstop. It is off by default, and set to 53 min (Study 1 gamma p99) in the
+  research worlds, with `part_after_length` (D-CC-4, Q-CC-2).
+- **The clients' presentation** is audited (D-CC-11).
+- **The rule and motivated invariant** now rests on measurement in 903 experiments-1 sessions and four 300-day runs
+  (§6.1), not on an estimate.
+- **The motivated exclusion** the first draft missed is added (D-CC-7).
+- **The guard keeps digits** (M1). **Per-arm suppression counts** are added (M2).
+- **Nits:** the Whittaker quotation is completed; player parting is stated; a wake/line ordering test is added; the
+  `system.rs` budget is recorded.
+**Effort:** `research-use`. This is one combined step/PR document for two PRs, CC-a and CC-b (§9), plus an optional
+CC-c (§8.1). It is the only authority for this work.
+**Requested by:** the coordinator, 2026-12-09, after exploratory round 1 (F1, F3, F4).
+**Operator ruling, 2026-12-09:** "世界规则 + 控制器兜底" ("a world rule, with the controller as the fallback").
+- The primary fix is a realistic, configurable world norm in `systems/conversation` that applies to every controller
+  alike.
+- The secondary guard is in `cognition/lm-controller`.
+- Realism comes first ("我们要做的尽量真实", "what we build should be as realistic as possible"). Mechanisms are
+  grounded in conversation research and use cited real-world values. No number is hand-tuned.
+**Base:** `origin/main @ 7ffe88677`. Worktree `/Users/yuema137/mineworld-worktrees/design-conv-closings`, branch
+`design/conversation-closings`.
+**Author:** the CC design session, 2026-12-09 (a Claude Opus 5.5 subagent of the primary coordinator).
+**Binding parents:**
+- `CLAUDE.md` §§1, 2, 4: rules 1 (single ownership), 2 (kernel ignorance), 3, 5, 7, 8, 9, 10, 15.
+- `docs/CORE_CONCEPTS.md`: §10 Process, §12.1 (what the world answers), §12.2 (joint Process), §17 Time.
+- `docs/decisions/ARC-67.md`: two time domains. This effort leaves it unchanged.
+- `.structured-coding/plans/action-duration/overall.md`: D-AD-1 (a conversation is a Process) and §3.3 (no per-line
+  speech duration, deferred).
+- `ARC-151`: what a rule decides by name is not drawn again. `ARC-281`: no durations disclosed for embodied acts.
+- `ARC-383`: lockstep.
+- The realism memory rule: information reaches people through in-world channels.
+
+---
+
+## 0. Short answer
+
+Two LM people looped "You're welcome, Bob. Enjoy the quiet start." / "Thanks, Alice. I will." 484 times. The cause:
+1. The world gives a conversation no way to close except by silence.
+2. The LM controller asks its model on every line spoken to it.
+3. The prompt says "When someone has just spoken to you … answer them".
+
+Conversation analysis predicted exactly this. Schegloff and Sacks (1973, p. 294) observe that a turn-taking machinery
+in which every utterance's completion makes a next turn relevant "generates an indefinitely extendable string of
+turns to talk". Simply stopping does not end a conversation: it is heard as a silence within it. Real conversations
+end through a **closing section**: an optional pre-closing ("O.K.", "We-ell"), then a **terminal exchange** such as
+"bye" / "bye".
+
+So this design gives the world what it lacks, in three parts, all owned by `conversation`:
+
+1. **A farewell (the terminal exchange).** A new action, `end-conversation`. Either party of a running conversation
+   may use it, optionally with a last line. The conversation ends at once, with
+   `conversation-ended { …, how: farewell { by } }`.
+2. **A length closing (an anti-degeneracy backstop, not a realism claim).** A conversation that has run
+   `longest_minutes` world minutes is closed by the world, with `conversation-ended { …, how: length }`.
+   - Long conversations (a dinner, an evening at the café) are ordinary. No research value is a natural upper bound
+     on talk. So the cap is labelled as what it is: a guard against degenerate loops.
+   - **Recommended (Q-CC-2, option A): the framework default is `0` (off).** The headless research worlds set it in
+     content to **53 minutes**, the 99th percentile of real conversation length. That value comes from a gamma fit to
+     Mastroianni et al.'s Study 1 (most recent real conversation, mean 13.97 min, SD 11.51; §2).
+   - The playable reference worlds leave it off, so no player is cut off.
+3. **Parting.** After a farewell, and after a length closing where a world enables one, the pair is *parted*.
+   - A `talk` between them is refused with the pack's code `conversation-closed`, and is offered refused for the same
+     reason, until they have been apart longer than the existing `gap`.
+   - Then a line starts a new conversation, exactly as today.
+   - Parting after a farewell applies to players and MCP agents alike, because the world does not know who drives a
+     person (D-CC-6).
+
+The existing idle closing (`gap`, 300 s) stays. It becomes `how: silence`.
+
+**The LM guard (CC-b)** makes the model use what the world now offers. It also stops paying for lines that cannot
+matter:
+- The model gets an `end` act, shown when the world offers `end-conversation`.
+- The prompt no longer orders a reply to every line.
+- The prompt shows how long the conversation has run.
+- No consult runs on a line from someone the world has parted me from.
+- No consult runs on a repeated line once a conversation has at least four lines. Four is the minimal closing
+  section: a pre-closing pair plus a terminal pair. The repeat check keeps digits, so a counteroffer is never taken
+  for a repeat (M1).
+- A **per-conversation consult budget** is pre-registered for loops that change their wording (D-CC-10). It is built
+  and off by default, and is switched on by a stated Gate 1 outcome, not by a new design round.
+
+**What each half buys.**
+- **CC-a** gives every controller (rule, motivated, LM, human, MCP agent) a terminal exchange and a world that can
+  close talk, with no kernel or contract change. **Measured:** in about 900 existing rule and motivated sessions and
+  four 300-day golden runs, no rule or motivated conversation comes near any cap (§6.1).
+- **CC-a alone does not fix the cost.** With a 53-minute backstop and a 5-minute parting, a degenerate LM pair would
+  still loop about 91 % of the time.
+- **CC-b** carries the cost. In the F1 loop the repeat guard stops consults from about the fifth line, and the idle
+  closing ends the conversation 5 world minutes later. Gate 1 judges CC-b on criteria **independent** of the repeat
+  measure it shares with the guard: calls and US$ per seat-day against the plan's estimate, and the lines and minutes
+  per conversation, each bounded both ways (§7.1).
+
+---
+
+## 1. Evidence (exploratory round 1)
+
+Source: `/Users/yuema137/mineworld-worktrees/exp-social-2/.structured-coding/plans/research-use/evidence/experiments-2/explore-round1.md`.
+Session: `/Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/explore/x-t3-resp-on-s201/`.
+- World `mt-jobs-resp`, 6 luna seats, lockstep, seed 201, 2 days, 2 131 calls, US$0.97.
+- Measured again for this design from `facts.tsv.gz` (2 164 `spoke` facts; conversations split at the 300 s gap, the
+  pack's own rule):
+
+| Measure | Value |
+| --- | --- |
+| Conversations | 153 (equals `counts.tsv`'s `conversation-started` 153) |
+| Lines per conversation | median 2, p75 2, p90 5 |
+| Longest | Alice–Bob: **973 lines**, 07:00–11:03 world time (14 580 s). It ended only because Bob's routine took him elsewhere at 11:00 |
+| Next | Carol–Felix: 286 lines over 4 287 s; 284 over 4 257 s; 118 over 1 797 s; Felix–(18): 104 over 1 557 s |
+| Lines repeating the speaker's previous line to the same listener (exact, window 1) | 1 556 / 2 164 = **71.9 %** |
+
+The script used is the scratch `conv.awk` (session scratchpad, not committed). The pre-registered measure is
+`loop_share.py` (§7).
+
+What the distribution shows:
+- Most conversations are short and realistic. The median of 2 lines matches the workplace data in §2.
+- A few pairs run without bound, because nothing in the world or the controller ends them.
+- The loops are not "long conversations". They are closing exchanges that never terminate, which is exactly the
+  failure Schegloff and Sacks describe.
+
+**F3**, the `rule` echo template nesting into itself, and **F4**, 19 completions padded with whitespace to
+`finish: length`, are treated in §8.
+
+---
+
+## 2. Research grounding and defaults
+
+Every default below has a source. Where research gives a distribution rather than a rule, the design takes a
+documented statistic of it and says which one.
+
+| Source | What it measured | What this design takes from it |
+| --- | --- | --- |
+| Schegloff, E. A. & Sacks, H. (1973). *Opening up closings.* Semiotica 8(4), 289–327. doi:10.1515/semi.1973.8.4.289 | How conversations end. A machinery where each utterance's completion makes a next turn relevant "generates an indefinitely extendable string of turns to talk" (p. 294). "Simply to stop talking is not a solution to the closing problem" (p. 295). The terminal exchange (an adjacency pair such as "bye"/"bye") lifts the transition relevance (p. 295 ff.). Possible pre-closings ("We-ell", "O.K.", "So-oo") may be answered by a return pass ("O.K." / "O.K."), and that begins the closing section (pp. 303–304) | (a) The world needs an explicit terminal act: `end-conversation`. (b) Silence alone stays a valid end: the `gap`. (c) The minimal closing section is **4 turns** (a pre-closing pair plus a terminal pair). This is the LM guard's K = 4 (D-CC-9) |
+| Mastroianni, A. M., Gilbert, D. T., Cooney, G. & Wilson, T. D. (2021). *Do conversations end when people want them to?* PNAS 118(10), e2011809118. PMC7958231 | Study 1: 806 people's most recent conversation with an intimate. Actual duration mean 13.97 min, SD 11.51, median 10.00. Study 2: 252 stranger pairs in a lab, free to talk from 1 up to **45 minutes**. Actual duration mean 20.19 min, SD 11.80, median 19.00. Only 1.59 % ended when both wanted | (a) Study 2's 45 minutes is the **experimenters' imposed ceiling**, not an observed bound, so it is not used as a default. (b) Study 1 is the real-life distribution: right-skewed (mean > median). A gamma fit by its mean and SD (shape 1.473, scale 9.483 min) gives median 10.97 (reported 10.00), p95 36.6 and **p99 53.3 min**. A lognormal fit by its median and mean gives p99 67.0, but an SD of 13.63 against the reported 11.51, so it fits worse. The script is in §2.1. (c) **53 min** (gamma p99) is the backstop recommended for headless research worlds. It is labelled an anti-degeneracy backstop: 1 % of real conversations with intimates run longer (D-CC-4, Q-CC-2). (d) Study 1's median of 10 min is the upper bound of Gate 1's median conversation length (§7.1) |
+| Whittaker, S., Frohlich, D. & Daly-Jones, O. (1994). *Informal workplace communication: what is it like and how might we support it?* CHI '94, 131–137. doi:10.1145/191666.191726 | Video of informal face-to-face workplace talk (N = 294). Mean duration 1.89 min overall: 2.37 in one's own office, 1.38 roaming. "50% of interactions last less than 38s." Frequent interactants 37.8 s; infrequent 219.0 s (Fig. 1, Fig. 2, p. 134). On closings, over the 152 own-office interactions analysed for structure (p. 134): "Only 3% of occasions ended with formal farewells ("bye", "see you"). There were also few verbal or visual orienting signs (e.g. turning away) given to indicate conversations were about to close: these only occurred on 21% of occasions." | (a) Workplace talk is brief. The measured round-1 median of 2 lines is realistic; the loops are not. (b) Most real conversations end without a "bye", so the idle closing stays the ordinary end and a farewell is optional. (c) It is a citable value a world author may use to narrow `longest_minutes` at workplaces (Q-CC-4). It is not a framework default |
+| Levinson, S. C. (2016). *Turn-taking in human communication.* Trends Cogn. Sci. 20(1), 6–14 | Turns average about 2 s. The modal inter-turn gap is about 200 ms | Used only to show why a line cap would be wrong (D-CC-5): 53 minutes is about 1 590 turns of real speech, but a headless line is one 30 s consult |
+| Yuan, J., Liberman, M. & Cieri, C. (2006). *Towards an integrated understanding of speaking rate in conversation.* Interspeech/ICSLP, 541–544 | Conversational English averages about 196 words per minute (111–291 per conversation) | Used only for Q-CC-1: a 7-word line takes about 2 s of speech. That is far below the 30 s headless consult stride, so a per-line speech duration would not bound the loop |
+
+Sources read for this design: the PMC full text of Mastroianni et al. (tables of Studies 1 and 2); the scanned
+CHI '94 paper (pp. 133–134, Fig. 1 and Fig. 2); the full text of Schegloff and Sacks (pp. 294–304). Levinson and Yuan
+et al. were confirmed through secondary citations and the LDC abstract only. They support no default, only the two
+arguments above.
+
+### 2.1 The Study 1 tail, computed
+
+- **Script:** `evidence/cc-design/study1_tail.py`. It uses only the standard library and is run with `python3 -I`.
+- **Output, verbatim:**
+
+```text
+gamma k=1.473 theta=9.483 median=10.97 p95=36.6 p99=53.3
+lognormal mu=2.303 sigma=0.818 sd=13.63 p95=38.4 p99=67.0
+```
+
+**Why the gamma fit is chosen.** It reproduces both reported moments exactly, and the reported median within 10 %. The
+lognormal fit reproduces the median and mean, but misses the SD by 18 %.
+
+**What the fits rest on.** Study 1 reports only the mean, the SD and the median, so either fit is a model of the
+tail, not an observation of it. This is stated wherever 53 appears.
+
+---
+
+## 3. Source audit (origin/main @ 7ffe88677)
+
+| Area | File / symbol | Finding |
+| --- | --- | --- |
+| Conversation Process | `systems/conversation/src/process.rs` `ConversationState { speaker, listener, first_line_at, last_line_at, lines }`, `ends_after = last + gap + 1 s`, `between`, `state_of` | One Process per unordered pair. Its only end is idle. The state has no phase and no cap |
+| System | `systems/conversation/src/system.rs` (594 lines, above the ~500 review trigger). `VERSION = 5`. `validate` checks the payload, the people, the place, then `talk_terms` (permits plus range), then `SpatialRequirement::evaluate`. `resolve` calls `keep_or_begin`, then emits `conversation-started` and `spoke`. `wake` ends the Process and emits `conversation-ended`. `offers` uses the same `talk_terms` | Nothing refuses talk for a social reason other than an Interaction List `forbid`. `MALFORMED_PAYLOAD` is the precedent for a pack's own `Rejection::System` code |
+| Facts | `event.rs`. `ConversationEnded { speaker, listener, first_line_at, last_line_at, lines }`, schema 1 | It carries no reason for the end |
+| Section | `interactions.rs`. Parameters `gap` (300, 1…86 400), `range`, `remembered`, `forget_after_days`. One action, `talk`. Test `the_default_section_is_pinned_to_the_version` pins `VERSION == 5` | The new parameter goes here. `wake` in `sleep` is the precedent for an action deliberately not in a section (a farewell is never forbidden) |
+| Spec | `docs/MODULE_SPEC.md` §4.2, "The `conversation` section and the `conversation` Process" (lines ~2268–2293). A save composed with an earlier `SystemVersion` is refused at resume as drift | Updated by CC-a |
+| Rule controller | `cognition/rule-controller/src/paced.rs`. `answer` replies with probability `ANSWERS = 75` to an in-window line, gated on `may_talk_to` (`read.rs`: an *available* talk affordance). `greet` is also gated on `may_talk_to`. `DECIDED_BY_NAME` (13 types) is excluded from the `offered.rs` band, which draws a complete affordance 20 % of the time | A refused talk offer stops rule replies and greetings with no rule code change. A complete `end-conversation` offer **would** be drawn by `offered.rs` unless it is added to `DECIDED_BY_NAME` (`ARC-151`) |
+| Rule echo (F3) | `cognition/rule-controller/src/act.rs` `reply_to`: `I remember you. You said "{mine}". Earlier, {who} said "{theirs}" to me.`, `quoted` keeps 80 chars | `mine` is the heard line verbatim. Between two `rule` people it nests |
+| Motivated | `cognition/motivated/src/options.rs` `choices`: `Greet` only when `may_talk_to`. `model.rs` `reply` replies by a scored yes/no to an in-window line. `choices` also turns **every available complete affordance** into `Choice::Offered(index)`, except a listed set: `boss::is_penalty`, the fetch hands, `SleepUntil`, sit/stand, governance (options.rs ~403–421) | Its greet and reply are gated by the same affordance. A complete `end-conversation` offer **would** become a scored choice unless it is added to that exclusion list. The first draft missed this; corrected in revision 2 (D-CC-7) |
+| LM triggers | `cognition/lm-controller/src/mineworld_cognition/controller/triggers.py` `detect`: T1 is every `spoke` with listener == me. `Pending` holds one trigger; a newer line of the same speaker supersedes. `talkable(observation)` reads available `talk` offers | No suppression by conversation state or repetition. `talkable` already excludes refused offers |
+| LM lockstep | `controller/lockstep.py` step: absorb → detect → offer → stride → **one consult on the waiting trigger** | Each line from a partner is one consult per stride |
+| LM prompt | `controller/prompt.py` `_system`: "When someone has just spoken to you and is listed there, answer them." `_acts`: say, attempt, [sleep], [fill] or nothing | The prompt mandates a reply. There is no end act |
+| LM schema | `controller/choice.py`. `SOCIAL_CHOICE_SCHEMA` is a committed golden. `choice_schema(go, amount, sleep)` adds acts only when offered | `end` follows the `sleep` precedent: added only when offered, so the base schema golden stays |
+| LM memory | `memory/render/conversation.py` `conversation_ended`: "I talked with Bob, Day 1, 12:30–12:34 (4 exchanges)" | Gains the `how` wording |
+| Cassettes | `cognition/lm-controller/tests/cassettes/*.jsonl`: 181 `scripted`, 4 `scripted-remembers`, 3 `test-model` | Every recorded cassette is scripted. Re-recording after the prompt change costs US$0 |
+| Backend (F4) | `backend/providers.py`: the `openai` preset uses strict `json_schema` and `max_completion_tokens`. The round-1 request carries `max_output_tokens: 256`. The padded text is whitespace inside the object after a complete value | Strict structured output does not stop JSON-legal whitespace |
+| Loop measure | `exp-social-2` branch `research/experiments-2 @ 728dd16e7`, `…/experiments-2/scripts/loop_share.py`: normal form (NFC, casefold, punctuation removed, digits to `#`), window 3, `norm_share` gate with a pre-registered bound of 0.10 | Already pre-registered. Adopted, not reinvented (§7) |
+| Kernel / contracts | `contracts/src/action.rs` `Rejection::{Busy, TooFarAway, PermissionDenied, NoSupportedInteraction, TargetUnavailable, Unavailable, PreconditionFailed, System { code, detail }}` | No contract change is needed: `conversation-closed` is a `System` code |
+
+**Spec/code gap, recorded (CLAUDE.md §2.1 rule 4).** `CORE_CONCEPTS.md` §12.2 says a joint Process "discloses its
+situation type to its participants". The `conversation` Process discloses nothing. This design does not close that
+gap: controllers see the conversation through its facts and offers. It is noted as a follow-up (§10), not silently
+left.
+
+---
+
+## 4. Decisions (proposed; each is final only at freeze)
+
+### D-CC-1 · Ownership
+
+`conversation` owns the norm: when a conversation closes, and whether a pair may talk again.
+- Controllers only propose `talk` and `end-conversation`.
+- No controller ends a conversation Process, and no other pack does (INV-7).
+- The LM guard (CC-b) decides only when the LM controller spends a consult. It never changes what the world allows.
+
+### D-CC-2 · The farewell: a new action `end-conversation`
+
+```text
+end-conversation { utterance: Option<Utterance> }      actor = who takes leave, target = the other party
+```
+
+- **Validate.** It is refused in these cases:
+  - malformed payload: `malformed-payload`;
+  - no running, unparted conversation between the two: `PreconditionFailed`;
+  - out of reach: the same `SpatialRequirement` as `talk` for that pair, from `talk_terms`, giving `TooFarAway`, etc.
+
+  A farewell must be heard. When the partner has walked away, the conversation ends by silence instead.
+- **Resolve.** It emits, in order:
+  - `spoke` with the utterance, if one is given, exactly as `talk` would (same audience, same history reduction);
+  - `conversation-ended { …, how: farewell { by } }`, caused by the action.
+
+  The Process moves to its *parted* phase (D-CC-6).
+- **Section.** It is **not** an action of the Interaction List section, following `sleep`'s `wake`: taking leave is
+  never forbidden. A rule naming it is refused at load as an undeclared action.
+- **Offer.** It is offered against the partner of each running, unparted conversation of the observer. It is
+  **complete**, with payload `{ "utterance": null }`, so any controller, an MCP agent or a client can attempt it.
+- **One-sided.** The second "bye" of a terminal exchange is carried by the leave-taker's own line, or omitted. After a
+  farewell the other party's `talk` is refused `conversation-closed`, like any line in the parted phase.
+
+  Why: modelling the two-part exchange would need a "closing" phase that accepts exactly one more line. That adds
+  state for a turn that Whittaker et al. found is absent in 97 % of real workplace closings. Recorded as a deliberate
+  simplification.
+
+### D-CC-3 · `conversation-ended` states how it ended
+
+The payload gains `how`, and the schema goes from 1 to 2:
+
+| `how` | When | Caused by |
+| --- | --- | --- |
+| `silence` | the Process wakes `gap` + 1 s after the last line, as today | the Process |
+| `farewell { by }` | `end-conversation` | the action |
+| `length` | the Process reaches its `closes_at` (D-CC-4) | the Process |
+| `begun-anew` | a line the start rule begins anew while the Process runs (`remember: off`, BD-a2 of AD-a) | the action |
+
+- Decoding a schema-1 payload without `how` yields `silence`, through `#[serde(default)]`. That was the only way a
+  v1 conversation could end other than `begun-anew`, which v1 did not distinguish. Readers of old journals (the CLI,
+  cognition renderers) therefore never fail.
+- Saves are still refused across the version bump (D-CC-8).
+
+### D-CC-4 · The length closing: parameter `longest_minutes`
+
+```yaml
+# configure/conversation.yaml of a headless research world (content, not a framework default)
+parameters:
+  - { longest_minutes: 53, part_after_length: true }   # Study 1 gamma p99 (§2.1); an anti-degeneracy backstop
+```
+
+| Parameter | Unit | Default | Bound | Roles |
+| --- | --- | --- | --- | --- |
+| `longest_minutes` | world minutes from a conversation's first line until the world closes it; `0` = no length closing | **0** (off), recommended option A of Q-CC-2 | 0 … 1 440 | actor, target, place |
+| `part_after_length` | whether a length closing parts the pair (D-CC-6); a farewell always parts | **false** | false … true | actor, target, place |
+
+**What the cap is.** An **anti-degeneracy backstop**, not a model of how long people talk. Long conversations are
+ordinary, and no research value is a natural upper bound (§2).
+
+**Where it is on.** The framework default is off. So an unconfigured world, including every playable reference world
+(social-cafe, market-town, lakeside, bodies-yard), behaves exactly as today. No player is cut off.
+
+**The research worlds.** The headless research worlds of experiments-2 enable it in content, with the source in the
+file:
+- `longest_minutes: 53`, the gamma p99 of real conversations (§2.1);
+- `part_after_length: true`, because their seats are controllers and a loop that restarts at once would make the cap
+  pointless.
+
+**Why `part_after_length` exists.** Nobody chose to end a length closing. A world that does enable the cap with players
+in it gets a split conversation, not a refusal. That is option B's protection, kept available to world authors.
+
+Both values are looked up once, when the conversation starts.
+
+- **Fixed at the start.** It is looked up once, when the conversation starts, with the starter as actor, the
+  listener as target, and the place. `closes_at = first_line_at + 60 × longest_minutes` is stored in the Process
+  state, so a restart and a configuration read agree, and a later line elsewhere does not move it.
+- **The wake** is `min(last_line_at + gap + 1 s, closes_at)`.
+  - At a wake at or after `closes_at`, the pack emits `conversation-ended { how: length }`.
+    - With `part_after_length`, it parts the pair (D-CC-6).
+    - Without it, it ends the Process. The next line starts a new conversation at once: a fact boundary and no
+      refusal.
+  - Otherwise the conversation has gone silent: it ends as today, with `how: silence`.
+- **Calendar time, not embodied time.** Like `gap`, it is `WorldTime` (`ARC-67` item 1). In a hosted world at 12×,
+  53 world minutes are 4.4 wall minutes. That is why the recommended default is off and the playable worlds leave it
+  off (Q-CC-2, Q-CC-3).
+
+### D-CC-5 · No line cap, and no per-line speech time
+
+- A line count cannot be grounded. A line is one consult: 30 world seconds headless, `time_scale` seconds hosted,
+  whenever a player presses a key. So "N lines" would mean a different real length under every host. That is the
+  `ARC-281` argument against disclosing durations for cadence-made acts.
+- A per-line speech duration (words ÷ about 196 wpm) would amend `ARC-67` and reopen action-duration's deferred
+  Q-AD-3. It would also not bound the loop: a 7-word line takes about 2 s, far below the 30 s stride. Q-CC-1
+  recommends keeping it deferred.
+
+### D-CC-6 · Parting: the closed phase, and the refusal `conversation-closed`
+
+After `farewell`, and after `length` where `part_after_length` is set (not after `silence`, which already *is* the
+parting, and not after `begun-anew`):
+- The Process stays, in phase `Parted { how, since }`, with expected end `since + gap + 1 s`, where `gap` is the one
+  the list gives the pair at the Process's place, stored in the state.
+- **Talk is refused while parted.** A `talk` from either to the other is refused
+  `Rejection::System { code: "conversation-closed", detail: "<A> and <B> parted at <instant>; a new conversation may
+  begin after <instant>" }`.
+  - The check comes after the Interaction List's `forbid` and before space.
+  - The talk offer between them is shown refused for the same reason, through the same function `validate` uses.
+    `talk_terms` gains the parted check, so the offer and the dispatch cannot disagree.
+- **When the parted wake fires,** the Process ends with **no fact**. The conversation's end was already stated. The
+  next line starts a new conversation, because by then neither history holds a line from the other within `gap`. The
+  pack's one start rule (`continues_a_conversation`) is untouched.
+- **Third parties are unaffected.** Parting is per pair.
+- **Realism.** After a terminal exchange the parties have suspended the turn-taking machinery (Schegloff and Sacks).
+  Speaking again at once is a marked event: re-opening a closed conversation. The world approximates that by
+  requiring the same silence that defines a new conversation.
+
+  A hard refusal is a simplification. Real people can call after somebody who has just said goodbye. The
+  alternative, a closing that is only a fact, lets a degenerate pair restart at once (Q-CC-2b).
+- **Players are parted too (N2).** The world does not know who drives a person, so a farewell parts a human player or
+  an MCP agent exactly as it parts an NPC. When an NPC takes leave of a player, the player's next line to that NPC is
+  refused for `gap`.
+
+  That is realistic: the NPC has turned away. The player sees:
+  - the talk entry greyed with the reason "conversation closed" (§4, D-CC-11);
+  - the NPC's farewell line in their history.
+
+  The refusal's `detail` names the instant they may speak again. No client shows that instant today:
+  - the MCP agent's `ReasonLine` carries `reason` and `system_code` only (`clients/agent/src/mineworld_agent/models.py`);
+  - the 2D and 3D clients show the code's wording only.
+
+  So a player learns *that* the conversation is closed, not *until when*. Carrying the instant to players and agents
+  is a presentation and agent-view follow-up (§10), not a world change.
+
+### D-CC-7 · Baseline controllers
+
+- **`rule`.** `end-conversation` joins `DECIDED_BY_NAME` (`ARC-151`), so `offered.rs` never draws a farewell by
+  chance. `rule` gains no farewell policy.
+
+  Its replies and greetings already stop while parted, because `may_talk_to` reads the refused offer.
+- **The invariant rests on measurement, not on an estimate (B3).** The first draft's "0.75^89 ≈ 10^-11" was wrong.
+  A conversation lasts while *some* line between the pair falls within `gap`, and lines also come from `greet` and the
+  offered band. §6.1 measures it instead, in every existing record:
+  - **Golden worlds:** the cap is off by default (D-CC-4), so a rule or motivated decision cannot change in them.
+    Only the farewell offer is new there, and `DECIDED_BY_NAME` keeps it out of `rule`'s draws.
+  - **The 300-day golden runs** (§6.1, four worlds, 218 448 conversations): the longest conversation of any pair is
+    **0.2 minutes and 2 lines**.
+  - **experiments-1** (903 sessions, rule and motivated, market-town, lakeside, social-cafe, 3–30 days): the longest
+    conversation is **1.4 minutes and 2 lines**, and none reaches 10 minutes.
+  - **Conclusion.** With a 53-minute backstop in the research worlds, rule and motivated decisions are unchanged
+    with measured margin. If a future world's rule pair reaches the cap, that is a measured, reported movement
+    (C1-V4), not a broken invariant.
+- **`motivated`.** One line in `options.rs` `choices`: `end-conversation` joins the exclusions from `Choice::Offered`,
+  beside `SleepUntil` and sit/stand, so nobody takes leave by chance.
+
+  Its greet and reply are gated on `may_talk_to`, so parting stops them with no further change. Like `rule`, it gains
+  no farewell policy. A baseline farewell policy is a later, separate decision, deliberately not made here, so the
+  baselines stay comparable with experiments-1.
+- **LM.** CC-b.
+
+### D-CC-8 · Version, saves and replay
+
+- `ConversationSystem::VERSION` goes from 5 to 6. The declaration gains `end-conversation`, the section gains
+  `longest_minutes`, `conversation-ended` changes shape, and the Process state changes shape.
+- **Saves:**
+  - a save composed with v5 is refused at resume as drift, the established rule (MODULE_SPEC §4.2, §9);
+  - round-1 saves cannot be resumed under v6. They are evidence, never resumed: the experiments re-run after the fix
+    anyway.
+- **Replay:**
+  - a v6 world replays deterministically from its own log;
+  - the CLI and cognition readers decode v1 `conversation-ended` (default `silence`, D-CC-3), so `history`,
+    `perceived` and memory rendering of old journals keep working.
+- **Composition lines.** The CLI tests that print composition versions move (`tools/cli/tests/inspect.rs`,
+  `social_composition.rs`).
+
+### D-CC-9 · The LM guard (CC-b)
+
+Each item is a controller decision about spending a consult or presenting a choice. None changes what the world
+allows.
+
+1. **G1 · the `end` act.**
+   - When the observation offers `end-conversation` to a person, the schema gains the act `end` (with `to` and
+     `words`, words optional). The system prompt gains one line saying so.
+   - `end` is submitted as `end-conversation` with the offer's target.
+   - Not offered: the schema is the existing golden, byte for byte (the `sleep` precedent).
+2. **G2 · the prompt no longer orders a reply.** "When someone has just spoken to you and is listed there, answer
+   them." becomes: "When someone has just spoken to you, you may answer them, end the conversation with \"end\", or
+   do nothing. Conversations end; you need not reply to every line."
+   - The existing memory-taking-up rules stay.
+   - The wording is a prompt rule, not a persona injection: it states the options the world offers.
+3. **G3 · the conversation's extent, in my own knowledge.** `WHAT JUST HAPPENED` gains one line when the trigger's
+   speaker and I are in a conversation, for example "(Bob and I have been talking since 10:05: 24 lines.)".
+   - It is computed from facts the seat has perceived (`conversation-started` and `spoke`, from its memory store).
+   - It is not disclosed by the world (§3, spec gap). A person knows how long they have been talking.
+4. **G4 · no consult on a line I cannot answer.** A `spoken_to` trigger is not offered when the newest observation
+   shows the talk offer to its speaker refused with code `conversation-closed`.
+   - The line is still absorbed into memory.
+   - Out of reach alone does not suppress: I may decide to walk over.
+5. **G5 · the repeat guard.** A `spoken_to` trigger is not offered when both hold:
+   - (a) its line, in the **guard's** normal form, equals one of the same speaker's last **3** lines to me (the
+     pre-registered window). The guard's form is `loop_share.py`'s with one deliberate difference: it **keeps
+     digits**, so "I'll pay 5" and "I'll pay 7" differ (M1). Prices, counteroffers, times and vote counts are content,
+     and a consult guard must never drop content. The measure may fold digits, because there a false positive costs
+     only a little bias;
+   - (b) the current conversation with that speaker already holds at least **4** lines, the minimal closing section
+     (§2).
+
+   Consequences:
+   - The pair then falls silent, and the world closes the conversation by `silence` after `gap`.
+   - Both conditions are computed from the seat's memory store, never from process memory. A resumed lockstep seat
+     therefore decides identically (`ARC-383`).
+   - The normal form is ported into the controller. A shared vector file pins agreement with `loop_share.py` on
+     every vector without digits, and pins the one difference on vectors with digits.
+6. **Logging.** Each suppressed trigger is counted in the decision log, per seat and by reason (`closed`, `repeat`,
+   `budget`), next to `superseded_triggers`.
+   - The per-seat counts let every experiment report them **by arm** (M2). In T3, G5 could suppress an advocate's
+     repeated persuasion in one arm only, which would be an intervention on the outcome's causal path.
+   - Each pre-registration's degeneracy block therefore pre-registers `suppressed_repeat`, `suppressed_closed` and
+     `suppressed_budget` per arm, with its own threshold for flagging a material difference between arms. The
+     threshold is set in the prereg, not here. The coordinator informs the experiments lane.
+
+### D-CC-10 · Pre-registered fallback for wording-varied loops: a per-conversation consult budget (CC-b)
+
+**The risk (B1).** A loop that varies its wording ("Thanks, Alice. I will." / "Thank you, Alice, I will!") escapes G5,
+and once G2 frees the prompt the model may do exactly that. Then only the length backstop would bound it.
+
+**The fallback chosen now:**
+- An LM seat is consulted on `spoken_to` lines of one conversation only during that conversation's first
+  `consult_minutes` world minutes. Later lines in it are absorbed into memory, not consulted, and counted
+  `suppressed_budget`.
+- The partner then gets no reply, so the world closes the conversation by `silence` after `gap`. A later conversation
+  starts with a fresh budget.
+
+**The value.** `consult_minutes = 11`, the **median** real conversation length: Study 1's gamma median 10.97,
+reported 10.00 (§2.1). By construction, half of real conversations with intimates are shorter.
+
+A stricter "new content word" rule was considered and declined: it needs an English stop-word list, so it is
+language-bound and hand-made.
+
+**Shipped state and activation:**
+- **Shipped off.** It is in CC-b, configured `[controller] consult_minutes = 0`, with tests (B2).
+- **Activation, pre-registered.** If Gate 1 (§7.1) fails a cost criterion or a lines-or-minutes upper bound while
+  `norm_share` ≤ 0.10, the loop is wording-varied. The budget is then set to 11 in every experiments-2 LM
+  configuration, and Gate 1 is re-run once.
+- **No new design round** is needed: the activation and the value are frozen here. If the re-run fails too, the
+  effort returns to the operator with the evidence.
+
+### D-CC-11 · How clients and agents present the farewell and the refusal (two-gate check)
+
+Audited on `origin/main @ 7ffe88677`. "No client change" holds, and each point below is pinned by a CC-a test.
+
+| Client | `end-conversation` (a complete affordance) | `conversation-closed` |
+| --- | --- | --- |
+| 2D (`clients/2d/scripts/menu.gd`) | Listed in the person's interaction menu as a **complete** entry: enabled, and when chosen it is sent exactly as offered (`intents.submit_offered`). The label is the action type's text key. A missing key falls back to the readable code "end conversation" (`clients/shared/settings/text.gd` `text` → `readable`) | The talk entry stays listed, greyed but choosable, with "the server's reason", worded by `Words.reason`. An unknown code reads as "conversation closed" (the same fallback) |
+| 3D (`clients/3d-spike/scripts/slice/offer_menu.gd`) | The same entry model (13b's, field for field): complete, sent as offered | The same: unavailable, greyed, with the reason |
+| MCP agent (`clients/agent`) | Appears among the offers. `attempt` submits a complete offer as given (`player.py` `attempt`) | The offer's `ReasonLine { reason: "system", system_code: "conversation-closed" }` (`view.py` `_reason`) |
+
+- **Neither gate needs a client change.** Both clients and the agent present the capability from affordances alone,
+  and no client evaluates a rule.
+- **Optional presentation data:** English and Chinese catalog strings for `action.end-conversation` and
+  `reason.conversation-closed`, in place of the readable fallback. These are presentation strings, not logic, and are
+  listed as an optional follow-up (§10).
+- **CC-a pins it.** A test asserts that the observation's affordance for `end-conversation` is complete, and that a
+  parted pair's `talk` affordance is unavailable with `System { code: "conversation-closed" }`. Those are the two
+  fields both menus read.
+
+---
+
+## 5. Facts and refusals (the observable contract)
+
+| Situation | World answer | Facts |
+| --- | --- | --- |
+| A line after a silence longer than `gap` | accepted | `conversation-started`, `spoke` |
+| A reply within `gap`, before `closes_at` | accepted | `spoke` |
+| `end-conversation` in a running conversation, in reach | accepted | `spoke` (if words), then `conversation-ended { how: farewell { by } }` |
+| `end-conversation` with no running conversation, or while parted | `PreconditionFailed` | none |
+| The Process reaches `closes_at` (only where a world sets `longest_minutes` > 0) | n/a (a wake, which the kernel runs before any request at that instant) | `conversation-ended { how: length }`; parted only with `part_after_length` |
+| Silence past `gap` while talking | n/a (a wake) | `conversation-ended { how: silence }` |
+| `talk` between a parted pair | `System { code: conversation-closed, detail }`; the offer is shown refused with the same code | none |
+| The parted phase's wake | n/a | none: the Process ends silently |
+| `talk` after the parted wake | accepted | `conversation-started`, `spoke` (a new conversation) |
+| `remember: off` begins anew | accepted | `conversation-ended { how: begun-anew }`, `conversation-started`, `spoke` |
+
+---
+
+## 6. Effect on goldens, baselines and research evidence
+
+| Artefact | CC-a | CC-b |
+| --- | --- | --- |
+| `scripts/baselines.txt`, every world composing `conversation` (bodies-yard, lakeside, market-town, social-cafe) | moves: the genesis composition (v6) and every `conversation-ended` payload (`how: silence`). The cap is off in these worlds, and `rule` never draws the new farewell offer (`DECIDED_BY_NAME`), so no decision can move. Summaries are therefore identical apart from fingerprints. One re-record with a `reason CC-a` line per world, from one long record (`R-LOAD-1`: one heavy job) | none |
+| CLI summary goldens (`decisions` 30-day, lakeside doorways-only, posture_life, pre-n2) | `conversation-ended` payload lines and fingerprints only. Consult, request and activity lines are identical (C1-V4 asserts it) | none |
+| `tools/cli/tests/inspect.rs`, `social_composition.rs` | conversation v5 → v6 | none |
+| LM prompt goldens and scripted cassettes | none | re-recorded (scripted, US$0): the prompt line (G2) and, where offered, the schema with `end` |
+| `SOCIAL_CHOICE_SCHEMA` golden | none | unchanged (G1 adds `end` only when offered) |
+| experiments-1 rule and motivated results | unaffected. Measured (§6.1): the longest conversation in 903 sessions is 1.4 min, so a 53-minute backstop, had it been on, would not have closed one | none |
+| experiments-2 LM sessions (round 1) | invalid as outcome data: they ran without the norm. They remain exploratory evidence, as the round-1 note already says | invalid; re-estimate cost after CC-b (Q-CC-9) |
+
+### 6.1 Measured: how long rule and motivated conversations run today (B3)
+
+**Method.** Conversations are rebuilt from `spoke` facts with the pack's own rule: one unordered pair, a new
+conversation after more than 300 s of silence. The script is
+`evidence/cc-design/conversations_max.awk`.
+
+For each session it prints:
+- the conversations;
+- the longest, in minutes and in lines;
+- how many reach 10, 30 and 45 minutes.
+
+**experiments-1.** Every `facts.tsv.gz` under `/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/runs/`:
+903 sessions, 3–30 days, rule and motivated, market-town, lakeside and social-cafe, including the population-×8
+and talk-ban arms. Per arm: `evidence/cc-design/experiments1-by-arm.tsv`.
+
+| Summary over all 903 sessions | Value |
+| --- | --- |
+| Longest conversation | **1.4 min** (pop-mt-nb-x8, market-town at 8× population); every other arm ≤ 0.7 min |
+| Most lines in one conversation | **2** |
+| Conversations reaching 10 / 30 / 45 minutes | **0 / 0 / 0** |
+
+**The 300-day golden worlds.** `mineworld run worlds/<w> --headless --seed 7 --days 300 --save`, the long profile's
+saved run, at the CI pace. Built from `impl-home-a` at `6993bf818`; the `conversation` and controller code is identical
+to `origin/main`.
+
+The facts are read from each save with the same script. The output is under
+`/Users/yuema137/mineworld-worktrees/_evidence/cc-design/runs/`.
+
+The facts are read with `evidence/cc-design/ended_max.sh`: the union of every seat's `mineworld perceived --json`,
+deduplicated by fact id, from the pack's own `conversation-ended` facts. Each world's count of ended conversations
+equals its run summary's `facts conversation-ended` line, so no conversation is missed.
+
+| World (300 days, seed 7, pace 900 s) | Conversations | Longest | Most lines | ≥ 10 / 30 / 53 min | Wall |
+| --- | --- | --- | --- | --- | --- |
+| market-town | 23 921 | **0.2 min** | 2 | 0 / 0 / 0 | 170 s |
+| social-cafe | 54 983 | **0.2 min** | 2 | 0 / 0 / 0 | 115 s |
+| bodies-yard | 89 130 | **0.2 min** | 2 | 0 / 0 / 0 | 66 s |
+| lakeside (`--packs entities --packs presentation/mineworld-default`) | 50 414 | **0.1 min** | 2 | 0 / 0 / 0 | 69 s |
+
+Run note: market-town, social-cafe and bodies-yard ran without `--packs`, as none `requires:` a pack. Lakeside requires
+`mineworld-default-2d`, so it was re-run with the long profile's pack roots.
+
+**Conclusion.** Across 218 448 conversations in 1 200 world-days, and 903 experiments-1 sessions, the longest rule or
+motivated conversation is 1.4 min. Nothing comes within a factor of 38 of the 53-minute backstop.
+
+**The structural reason, and its limit.** Every measured run, the 300-day ones, experiments-1 and round 1 alike, uses
+`run`'s pace of **900 s**. A rule or motivated seat is consulted once per 900 s, but a conversation continues only
+while lines are at most 300 s apart. So a conversation between two scripted seats is an opener plus at most a reply
+in the same window. It cannot be renewed the way the reviewer's renewal model supposes.
+
+The limit: this measurement says nothing about a rule seat consulted at a finer cadence. Such seats exist:
+- hosted `--agent` seats, every `time_scale` world seconds;
+- a future `run --pace` below 300 s.
+
+There, rule conversations can be longer. They are unaffected anyway in every reference world, where the cap is off by
+default. A research world that both lowers the pace below `gap` and enables the cap must re-measure with this script
+before it relies on the invariant. That is recorded as a condition in §12.
+
+**Reading.** Rule and motivated conversations are greetings and one reply: at most 2 lines and a minute or so. They
+are 38 or more times shorter than the 53-minute backstop. The invariant "rule and motivated decisions unchanged" is
+kept on that measured margin, not on an estimate. C1-V4 re-asserts it on the re-recorded goldens.
+
+---
+
+## 7. Loop-share measure for experiments
+
+- **Adopted:** `loop_share.py` from `research/experiments-2 @ 728dd16e7`, pre-registered after the red-team review
+  of 2026-12-09.
+  - `norm_share` (normal form, window 3) is the gate, with bound 0.10.
+  - Reported beside it: `exact_share`, `distinct_ratio`, `top_pair_share`, `longest_run`.
+- **This effort adds two companion measures,** read from `conversation-ended` facts, as a new section of the same
+  script on the experiments branch, owned there:
+  - **conversation length distribution:** median, p90 and maximum lines and minutes;
+  - **closing mix:** the shares of `silence`, `farewell`, `length` and `begun-anew`.
+
+  A session whose `length` share is large has people the world had to stop. That is reported, like loop share.
+- Round 1, measured with this design's exact window-1 variant, has a loop share of 0.719. `loop_share.py`'s window-3
+  `norm_share` will be at least as high.
+The analysis script lives on the experiments branch and is not a framework module, so CC-a and CC-b do not import
+it. CC-b ports only the normal form, pinned by shared vectors (D-CC-9 G5).
+
+### 7.1 Gate 1 criteria, independent of the guard (B1, M3)
+
+**Why the old gate was weak.** G5 and `norm_share` share one normal form and one window. A gate on `norm_share`
+alone would pass largely by construction, and wording-varied loops would escape both.
+
+**What changes.** Gate 1 is judged on criteria that do not use that normal form. `norm_share` stays, but only as a
+reported degeneracy row.
+
+**Scenario.** The round-1 world and seats, so the result compares directly with the evidence:
+- `mt-jobs-resp`, seed 201;
+- 6 luna seats (Alice, Bob, Carol, Erin, Felix, Ivan), lockstep, the round-1 `luna.toml`;
+- **1 world day** (round 1 ran 2);
+- the research world's content `longest_minutes: 53, part_after_length: true`.
+
+**Cost envelope.** At round 1's degenerate rate (US$0.081 per seat-day) the run costs at most about US$0.49. At the
+plan's estimate it costs about US$0.07.
+
+| # | Criterion (all must hold) | Bound | Source of the bound |
+| --- | --- | --- | --- |
+| C-1 | **US$ per LM seat-day** | ≤ US$0.012 | The experiments plan's own estimate (plan §7: US$0.42 for 12 seats × 3 days) and its stop rule: "a cost above the estimate returns to the operator" |
+| C-2 | **Calls per LM seat-day** | ≤ 26 | The same estimate in calls, at round 1's measured US$0.000456 per call (US$0.9724 / 2 131) |
+| C-3 | **Median lines per conversation** (all conversations an LM seat is in) | ≥ 2 | Lower bound (M3): a conversation is at least one adjacency pair. A greeting is normally returned (Schegloff & Sacks 1973). Round 1's healthy bulk had median 2. Below 2, the model is ending at the opener: `end` overuse, which would shrink diffusion and persuasion |
+| C-4 | **Median minutes per conversation** | ≤ 11 | Upper bound: Study 1's median real conversation (gamma 10.97; reported 10.00), with intimates. Workplace talk is shorter still (Whittaker: mean 1.89 min) |
+| C-5 | **p90 ≤ real p95:** the p90 of minutes per conversation must not exceed the real distribution's 95th percentile | ≤ 36.6 | Study 1's gamma p95 (§2.1). Deliberately lenient: it compares our p90 with the real p95, not the real p90. It catches only a distribution too heavy to be talk, never ordinary long talk |
+| C-6 | **Closing mix:** `length` closings | ≤ 5 % of conversations | Report threshold. A world that has to stop more than 1 in 20 conversations is stopping loops, not people |
+| C-7 | **Consults per conversation** (LM seat, `spoken_to` triggers that reached the model) | reported, with median and max | No bound of its own; C-1 and C-2 bound it. It is the signal that decides D-CC-10's activation |
+
+**Reported beside them, not gating:**
+- `norm_share` (it must still be ≤ 0.10, as the pre-registered degeneracy gate of every LM session);
+- `exact_share` and `distinct_ratio`;
+- the suppression counts by reason (`closed`, `repeat`, `budget`).
+
+**Classification:**
+- **PASS:** C-1 to C-6 hold.
+- **FAIL by over-talk:** C-1, C-2, C-4, C-5 or C-6 fail while `norm_share` ≤ 0.10. The loop is wording-varied, so
+  D-CC-10 activates (budget 11 min) and the gate is re-run once.
+- **FAIL by under-talk:** C-3 fails. The `end` act is overused. This goes back to the operator with the transcripts.
+  The remedy is a prompt-wording decision, not a number.
+- **INCONCLUSIVE:** the run did not complete, or fewer than 20 conversations involve an LM seat.
+
+**Spend.** At most two runs, each ≤ US$0.50, so ≤ US$1.00 in all, from the exploratory allowance (Q-CC-9).
+
+---
+
+## 8. F3 and F4
+
+### 8.1 F3: the rule echo nests (recommended as CC-c, a separate small PR)
+
+- **Not this effort's defect.** It is `rule`'s wording, and the world norm does not touch it: nesting appears within
+  2–3 lines, long before any closing.
+- **Fix, in `act.rs` `reply_to`.** When the heard line is itself one of `rule`'s echoes (it begins with the echo
+  prefix), quote the innermost quoted words instead of the whole line. So "I remember you. You said "I remember you.
+  You said "Bu…"…"" quotes "Bu…".
+- **AC-15's second clause** (what someone else said) is unchanged.
+- **Moves:** every rule golden with echo-of-echo lines.
+- **Order.** Kept separate so that CC-a's golden re-record shows only the norm's effect. It may run in parallel with
+  CC-b and merge after CC-a. Q-CC-7.
+
+### 8.2 F4: whitespace padding to `finish: length` (recommended: a separate issue, out of this effort)
+
+- **Cost.** 19 of 2 131 calls. At about 190 padded tokens each, about 3.6 k output tokens: under 1 % of output and
+  about 0.2 % of spend.
+- **Cause.** Strict `json_schema` permits JSON-legal whitespace between tokens, and the model degenerates into it.
+  Parsing succeeded.
+- **Mitigation candidates,** for that issue:
+  - size `max_output_tokens` to the schema's need, measured from the cassette's longest complete answer, instead of
+    256;
+  - treat `finish: length` with a parseable prefix as a counted `padded` outcome in the decision log, so it is
+    visible.
+- **No coupling** to the conversation norm. Q-CC-8.
+
+---
+
+## 9. PR split and commit plans
+
+**Two PRs** (Q-CC-10):
+- **CC-a (world norm)** stands alone and merges first.
+- **CC-b (LM guard)** depends on CC-a's `end-conversation` offer and `conversation-closed` code for G1 and G4. It may
+  be developed in parallel against CC-a's frozen contract, but merges after it.
+
+Each commit tracks implementation, deterministic validation and LLM review separately.
+
+### 9.1 CC-a — the conversation closing norm (`systems/conversation`)
+
+**Affected paths:**
+- `systems/conversation/**`: a new `src/closing.rs` (D-CC-3, D-CC-4, D-CC-6 rules), `process.rs`, `system.rs`,
+  `event.rs`, `action.rs`, `interactions.rs`, `README.md`, and tests;
+- `cognition/rule-controller/src/paced.rs` (`DECIDED_BY_NAME` only) and `cognition/motivated/src/options.rs` (the
+  `Choice::Offered` exclusion only);
+- `cognition/lm-controller/src/mineworld_cognition/memory/render/conversation.py` and its tests (the `how` wording;
+  the AD-a precedent of a renderer for the pack's own fact);
+- `docs/MODULE_SPEC.md` §4.2;
+- `docs/decisions/ARC-384` (a new record: closings and parting; the number is checked by `check_decision_ids.py` at
+  implementation);
+- `docs/reference/**` (generated);
+- `scripts/baselines.txt`;
+- `tools/cli/tests/**`: version strings, re-recorded fixtures, and the new S-1 smoke test;
+- `clients/shared/settings/**` catalog strings, only if S-1 finds no readable fallback (bounded discovery).
+
+**Non-goals:**
+- no kernel, contract, server-protocol, client or `ARC-67` change;
+- no per-line duration;
+- no LM controller behaviour change other than the memory renderer;
+- no rule or motivated policy change other than the two exclusion lines;
+- no disclosure of the conversation situation;
+- no `longest_minutes` set in any reference world (the research worlds' content is the experiments lane's).
+
+**Size (N4), existing debt plus planned growth, recorded.** `system.rs` is 594 lines at the base, already past the
+~500 review trigger. That is debt from AD-a, not introduced here.
+- **The plan.** The closing rules go into a new `closing.rs`: the wake decision, the parted check, `closes_at`, and
+  `keep_or_begin` and `ended` moved out of `system.rs`. `system.rs` gains only the new action's `validate`, `resolve`
+  and `offers` arms.
+- **Budget:** `system.rs` ≤ 650 lines after C1, and `closing.rs` ≤ 300.
+- **Exceeding it** is a review finding fixed before readiness, not waived. The C1 review records the before and after
+  line counts.
+
+#### C1 · `feat(conversation): conversations close by farewell, by length or by silence, and a parted pair waits`
+
+1. **Goal.** D-CC-2, D-CC-3, D-CC-4 and D-CC-6 in the pack. It is one commit because the phase, the cap and the
+   farewell share one state shape and one version bump.
+2. **Scope.**
+   - `EndConversation` action (`action.rs`);
+   - `ConversationEnded.how: Closing` (schema 2, serde default);
+   - `ConversationState` gains `closes_at: Option<WorldTime>`, `gap_s: u32` and `phase: Talking | Parted { how,
+     since }`;
+   - `closing.rs` holds `wake_at(state)`, `parted(world, a, b)` and the wake decision;
+   - `talk_terms` gains the parted refusal;
+   - `validate`, `resolve` and `offers` gain `end-conversation`;
+   - `interactions.rs` gains `longest_minutes` (default 0) and `part_after_length` (default false);
+   - `VERSION` 6, and the pinned test is updated;
+   - `paced.rs` `DECIDED_BY_NAME` gains `end-conversation`, and the motivated `choices` exclusion gains it.
+
+   Unchanged: the start rule, `spoke`, audiences, `remember`, `forget_after_days`, range.
+3. **Implementation.**
+   - [ ] `Closing` enum and schema 2 with a v1 decode test vector.
+   - [ ] State, phase and `closes_at` set at the start from `longest_minutes` (0 means none).
+   - [ ] Wake: length, then silence, then the silent end of the parted phase.
+   - [ ] `end-conversation` validate, resolve and offer.
+   - [ ] The parted refusal in `talk_terms`, so validate and offers agree.
+   - [ ] `DECIDED_BY_NAME` and the motivated exclusion.
+   - [ ] `VERSION` 6.
+4. **Validation** (new `tests/conversation_closings.rs`, real SQLite save through `PersistentWorld`, the path a
+   headless run or a server takes):
+   - [ ] V1, farewell: A→B, B→A, A ends "Bye, Bob". The facts are `spoke`, then `conversation-ended { how: farewell
+     { by: A }, lines: 3 }`. B→A is refused `conversation-closed`, and B's offer is refused with the same code. At
+     `since + gap + 1` B→A is accepted with a new `conversation-started`.
+   - [ ] V2, the **polite-loop controller.** A test controller makes A and B alternate two fixed lines every 30 world
+     seconds, for 3 world hours, through dispatch, in a world configured
+     `{ longest_minutes: 53, part_after_length: true }`.
+     - The world closes at exactly `first + 53 min` with `how: length`.
+     - It refuses for `gap`, then a new conversation starts and closes again at 53 min.
+     - Over 3 h, the number of conversations, lines and refusals each equal the closed-form count.
+   - [ ] V2b, the same loop with `part_after_length: false`. Each length closing is followed at the next line by a
+     new `conversation-started`, with no refusal at all: the player-safe split.
+   - [ ] V2c, the same loop **unconfigured** (the framework default `longest_minutes: 0`). No `length` closing and no
+     refusal in 3 h: the one conversation runs on, as today.
+   - [ ] V7, **wake against a line at `closes_at` (N3).** A line requested at exactly `closes_at`:
+     - the facts show `conversation-ended { how: length }` before the request's answer;
+     - with parting, the request is refused `conversation-closed`;
+     - without parting, it starts a new conversation.
+     A line at `closes_at − 1 s` is accepted into the old conversation.
+   - [ ] V8, **client-facing affordances (D-CC-11).** During a conversation the observer's observation carries
+     `end-conversation` as a complete, available affordance against the partner. While parted, the `talk` affordance
+     is unavailable with `System { code: "conversation-closed" }`. These are the fields the 2D and 3D menus and the
+     MCP view read.
+   - [ ] S-1, **client smoke check: what a player sees (re-review N2).** It uses the 2D client's scripted drive
+     (`clients/2d/scripts/harness/interact.gd`, `--drive=steps`), from a Rust test beside
+     `tools/cli/tests/client_2d_interact.rs`, in the same CI job as that test (Godot available).
+
+     The test:
+     1. opens the partner's menu during a conversation;
+     2. asserts that the `MENU` line's entry for action type `end-conversation` is enabled, and that its label is
+        readable text, "end conversation" or a catalog wording, never the raw id `end-conversation`;
+     3. chooses it;
+     4. reopens the menu, and asserts that the talk entry's label carries the readable reason "conversation closed".
+
+     If the 2D client labels actions from a per-type table with no readable fallback, CC-a adds the
+     `end-conversation` label and the `conversation-closed` reason to the catalog (English, plus the zh-CN mirror).
+     That is presentation data, not logic, and is recorded as a bounded discovery.
+
+     The 3D client shares 13b's entry model and the same `text.gd` fallback. Its parity with 2D is held by the
+     existing `MENU` comparison, so one client smoke check suffices.
+   - [ ] V3, restart: save, drop and resume (a) mid-talk before `closes_at`, (b) inside the parted phase. The resumed
+     world refuses and closes at the same instants with the same facts as an uninterrupted run.
+   - [ ] V4, baselines: compare 30-day and 300-day CLI summaries before and after. Rule and motivated consult,
+     request and activity lines are identical: the cap is off in the reference worlds, and both controllers exclude
+     the farewell offer. Re-run `conversations_max.awk` on the new 300-day saves, and confirm that the longest
+     conversation equals §6.1's.
+   - [ ] V5, negative cases:
+     - end with no conversation → `PreconditionFailed`;
+     - end from out of reach → `TooFarAway`;
+     - end while parted → `PreconditionFailed`;
+     - a section with `longest_minutes: 1441` is refused at load;
+     - a rule naming `end-conversation` is refused at load;
+     - `longest_minutes: 0` never closes by length (3 h loop).
+   - [ ] V6, existing tests: `tests/conversation_process.rs` (silence, each pair, restart, begun-anew, now with
+     `how`), `conversation_and_presence.rs`, `forgetting.rs`.
+5. **Acceptance.** V1–V8 and S-1 pass. Offer and dispatch agree on every parted case (an assertion per case, as the range
+   test does). No kernel or contract file is changed.
+6. **Failure and edge cases.**
+   - A line at exactly `closes_at`: the kernel runs the due wake first, so the line is refused when parted, and starts
+     a new conversation when not. Pinned by V7.
+   - `gap` configured differently at another place: the parted length uses the gap stored at closing.
+   - The partner leaves the place during parted: still parted. Parting is about the pair, not the room.
+   - `remember: off` in a parted pair: talk is refused before the start rule is asked.
+   - A v1 journal: decodes as `silence`.
+7. **Commands.**
+   - `cargo test -p mineworld-conversation`
+   - `cargo test -p mineworld-rule-controller`
+   - `cargo test -p mineworld-motivated`
+   - `cargo clippy -p mineworld-conversation -p mineworld-rule-controller -p mineworld-motivated -- -D warnings`
+   - `cargo fmt --check`
+
+   Record counts and wall time.
+8. **Boundary.** The pack, its tests, and the two exclusion lines only. No goldens.
+   - Review: every consumer of `ConversationEnded` decodes `how`, or ignores it safely. The audited consumers are
+     `tools/cli/tests/decisions.rs` and the cognition renderer (`memory/render/{__init__,conversation}.py`); no other
+     System Pack reads the fact; `offers` and `validate` share `talk_terms`; the wake ordering; size of `system.rs`.
+
+#### C2 · `feat(cognition): remember how a conversation ended`
+
+- **Implementation.**
+  - [ ] `conversation_ended` wording: "Bob and I said goodbye" (farewell, by either), "we talked until we had to
+    stop" (length), or the existing extent line (silence).
+  - [ ] Importance unchanged.
+- **Validation.**
+  - [ ] `pytest cognition/lm-controller/tests/test_memory_render.py` with fixtures for each `how` and for v1 without
+    `how`.
+  - [ ] ruff, pyright.
+- **Review.** The wording states only what the fact says. No inference.
+
+#### C3 · `docs(spec): conversation closings in MODULE_SPEC 4.2, the pack README and ARC-384`
+
+- **Implementation.**
+  - [ ] MODULE_SPEC §4.2: the section's new parameter, the action, `how`, parting, v6.
+  - [ ] README: the parameter table row, a closings paragraph, and the facts table.
+  - [ ] ARC-384, with §2's sources.
+  - [ ] The generated reference.
+- **Validation.**
+  - [ ] `check_doc_headings.py`, `check_decision_ids.py`.
+  - [ ] Reference regeneration is clean.
+- **Review.** Terminology is fixed. Every default cites its source. ARC-67 is stated as unchanged.
+
+#### C4 · `test(goldens): conversation v6 in composition lines and summaries`
+
+- **Implementation.**
+  - [ ] `inspect.rs` and `social_composition.rs` version strings.
+  - [ ] Re-record the CLI fixtures with a SOURCE note.
+- **Validation.**
+  - [ ] The affected CLI test binaries pass.
+  - [ ] The diff shows only `conversation-ended` payloads, versions and fingerprints, unless V4 recorded otherwise.
+
+#### C5 · `test(goldens): baselines for conversation closings`
+
+- **Implementation.**
+  - [ ] `scripts/baselines.txt`: every key of the four worlds, from one local long record, with one `reason CC-a`
+    line each.
+- **Validation.**
+  - [ ] `python3 scripts/ci_parity.py baseline check` passes.
+  - [ ] One heavy job (`R-LOAD-1`).
+
+**CC-a integration checkpoint.**
+- In a world that enables the backstop, the polite-loop controller (V2) is closed by the world at 53 minutes and
+  parted, on the real persistence path, identically across a restart (V3).
+- An unconfigured world is unchanged in decisions (V2c, V4).
+- The clients' two fields are pinned (V8).
+
+**Planted mutations** (each must turn a named test red):
+- M1: drop the parted check from `talk_terms`. V1 and V2 fail (talk accepted while parted).
+- M2: check parting in `validate` only, not in `offers`. The offer and dispatch agreement assertion fails.
+- M3: compute `closes_at` from `last_line_at`. V2 fails (never closes).
+- M4: ignore `part_after_length` (always end the Process at the length wake). V2 fails (immediate restart).
+  Inverting it (always part) makes V2b fail.
+- M5: forget to store `closes_at` and recompute it from configuration on resume, with a changed section. V3 fails.
+- M6: remove `end-conversation` from `DECIDED_BY_NAME`, or from motivated's exclusion. V4 fails (farewells drawn by
+  chance).
+- M6b: run the request at `closes_at` before the wake (swap the order in a test double of the queue). V7 fails.
+
+### 9.2 CC-b — the LM controller's guard (`cognition/lm-controller`)
+
+**Affected paths:**
+- `controller/{triggers,prompt,choice,intent,lockstep,seat,log}.py`;
+- a new `controller/repeats.py` (normal form and window);
+- `tests/**` (new tests; scripted cassettes re-recorded);
+- the prompt goldens;
+- the lm-controller README section on triggers.
+
+**Non-goals:** no world change, no rule or motivated change, no backend change (F4).
+
+#### B1 · `feat(cognition): an end act when the world offers end-conversation, and no order to answer every line`
+
+- **Implementation.**
+  - [ ] `choice_schema(..., end=True)` adds `end`.
+  - [ ] `intent.py` maps `end` to the `end-conversation` offer for `to`.
+  - [ ] `prompt.py`: G1 line, G2 wording, G3 extent line.
+- **Validation.**
+  - [ ] Schema golden unchanged when not offered.
+  - [ ] A scripted model answering `end` produces `end-conversation`, which the world accepts.
+  - [ ] Prompt golden diffs show only the G1, G2 and G3 lines.
+  - [ ] Scripted cassettes re-recorded (US$0).
+
+#### B2 · `feat(cognition): no consult on a line from someone I have parted from, on a repeated line after four, or past the consult budget`
+
+- **Implementation.**
+  - [ ] `repeats.py`: the guard's `normal`, which is `loop_share.py`'s form **without digit folding** (M1). A shared
+    vector file is read by a test here and by a test of `loop_share.py` on the experiments branch. It is copied with
+    its SHA-256 recorded, and it marks the digit vectors on which the two deliberately differ.
+  - [ ] `detect` gains the G4 and G5 filters, from store and observation.
+  - [ ] The D-CC-10 budget: `[controller] consult_minutes` (0 = off, the default), read from the store's
+    `conversation-started` instant.
+  - [ ] Per-seat log counters `suppressed_closed`, `suppressed_repeat` and `suppressed_budget`.
+- **Validation.**
+  - [ ] Unit: G5 vectors:
+    - alternation A, B, A, B is suppressed from the third line on;
+    - a new line resets;
+    - fewer than 4 lines never suppresses;
+    - "I'll pay 5" after "I'll pay 7" is **not** suppressed (M1).
+  - [ ] Unit: the budget. With `consult_minutes = 11`, a line 11 min + 1 s into a conversation is not consulted,
+    while one at 10 min 59 s is. A new conversation resets the budget. With 0, nothing is ever suppressed.
+  - [ ] Lockstep integration (`tests/test_lockstep_run.py` style, the real `mineworld run --cognition` with a
+    **scripted polite-loop backend**): two LM seats that always reply with a fixed thank-you.
+    - Without CC-b: consults grow with time (pinned as the baseline count).
+    - With CC-b: consults per encounter ≤ 5. The world records `conversation-ended { how: silence }` within
+      `gap` + one stride of the last line.
+    - Resume mid-encounter: identical decisions (`ARC-383`).
+- **Mutations.**
+  - M7: compute G5 from in-process memory. The resume test diverges.
+  - M8: suppress on any line from a non-talkable speaker. A test with an out-of-reach player's line fails.
+  - M9: K = 0. A test where a greeting repeated in a new conversation is still answered fails.
+  - M10: fold digits in the guard. The counteroffer vector fails.
+  - M11: read the budget from the seat's first consult instead of `conversation-started`. The budget unit test and
+    the resume test fail.
+  - [ ] Lockstep integration, the **wording-varied** loop: a scripted backend that cycles through 5 different
+    thank-you phrasings. G5 does not catch it, which the test pins as the known limit. With `consult_minutes = 11`
+    consults stop at 11 min, and the world closes by `silence`.
+
+#### B3 · `test(gate): Gate 1 on the round-1 world` (real LLM; spend per Q-CC-9)
+
+- **Implementation.**
+  - [ ] The §7.1 scenario: `mt-jobs-resp`, seed 201, 6 luna seats, 1 world day, research content
+    `{ longest_minutes: 53, part_after_length: true }`.
+- **Validation.**
+  - [ ] C-1 to C-6 of §7.1. C-7, `norm_share`, `exact_share`, `distinct_ratio` and the suppression counts are
+    reported.
+  - [ ] Calls and US$ recorded in the spend ledger.
+  - [ ] Classified PASS, FAIL by over-talk (D-CC-10 activates; one re-run), FAIL by under-talk (to the operator), or
+    INCONCLUSIVE, by §7.1's rules.
+
+**CC-b integration checkpoint.**
+- The scripted polite loop costs at most 5 consults per encounter and is closed by the world.
+- The wording-varied loop is bounded by the budget when the budget is on.
+- Gate 1 passes the independent criteria of §7.1.
+
+### 9.3 Test ownership (test rules §26)
+
+| Layer | Owns |
+| --- | --- |
+| Static | clippy, rustfmt, ruff, pyright. Schema goldens (base schema unchanged) |
+| Unit (Rust) | closing decision in `closing.rs`. The v1 decode vector |
+| Integration (Rust, real save) | farewell, length, parting, offer/dispatch agreement, restart in both phases, the polite-loop controller (CC-a V1–V5) |
+| Unit (Python) | repeat normal form and window vectors; the G4/G5 filters on fixtures; memory wording |
+| Gate 2 (real lifecycle, no LLM) | lockstep `mineworld run --cognition` with the scripted polite-loop backend, including resume (B2) |
+| Gate 1 (real LLM) | the round-1 world under luna (B3), judged on §7.1's independent criteria. Its spend is gated by Q-CC-9 |
+| CI impact | CC-a reaches `systems/conversation`, rule-controller, cognition memory, CLI goldens and baselines, so `ci_impact.py` selects those plus `fast`. The baseline keys move, so one long record. CC-b reaches `cognition/lm-controller` only. Neither is a `milestone` PR |
+
+---
+
+## 10. Out of scope, recorded
+
+- **Disclosing the conversation's situation** to its participants (`CORE_CONCEPTS` §12.2 gap, §3). A follow-up for
+  when a controller needs more than facts and offers.
+- **The parting instant for players and agents.** Today the instant is in the refusal's `detail`, which neither client
+  nor the MCP `ReasonLine` shows (D-CC-6). Carrying it is a presentation and agent-view follow-up.
+- **Catalog wording** for `action.end-conversation` and `reason.conversation-closed`, English and the Chinese mirror,
+  in place of the readable fallback (D-CC-11). Optional presentation data.
+- **A farewell policy for `rule` and `motivated`.** Deliberately not added, so the baselines stay comparable with
+  experiments-1 (D-CC-7).
+- **Per-line speech duration** (Q-CC-1).
+- **Group conversations** of more than two. The pack is pairwise.
+- **A conversation ending because one party walks out of range.** Today it ends by silence after `gap`. Making
+  "walking away" an immediate closing would need the pack to react to `presence` facts.
+- **A "people have other things to do" norm inside `conversation`.** Routines, shifts and needs already pull people
+  away: round 1's longest loop ended when Bob's routine moved him at 11:00. The LM prompt already shows "my day".
+
+---
+
+## 11. Operator questions (each with a recommendation)
+
+Revision 2 (red team #811: B1, B2, B3, M1, M2, M3, N1–N4).
+
+**Q-CC-1 · Add per-line speaking time (words ÷ rate) now?** The ruling gave it as an example.
+
+**No, keep it deferred.**
+- It would amend `ARC-67` (embodied time is not world time) and reopen action-duration's Q-AD-3.
+- It would not bound the loop: about 2 s of speech per line against a 30 s headless stride (Yuan et al. 2006).
+
+**Q-CC-2 · Where and how is the length backstop on?** (B2)
+
+**Recommended: A.**
+
+| Option | What it means | Costs |
+| --- | --- | --- |
+| **A** | Framework default `longest_minutes: 0` (off). The headless research worlds set `longest_minutes: 53` (Study 1 gamma p99, §2.1) with `part_after_length: true` in content. The playable reference worlds stay off | No player is ever cut off. The reference goldens' decisions cannot move. Research worlds keep an anti-degeneracy bound |
+| B | Default `longest_minutes: 53` everywhere, with `part_after_length: false` | A length closing only splits a conversation; nobody is refused. It does not bound a degenerate loop at all (it restarts at once). So it adds facts, not protection |
+| C | The first draft: 45 everywhere, with parting | Rejected by the red team. 45 was Study 2's imposed lab ceiling, not a natural bound. At 12× it cuts a player off after 3.75 wall minutes, then refuses their next line |
+
+**Q-CC-2b · After a farewell, refuse talk between the pair until `gap` passes?** And after a length closing, only
+where `part_after_length` is set.
+
+**Yes, reuse `gap`.** There is no new number, and `gap` is the pack's own definition of a new conversation.
+- It applies to players too (N2). The client shows "conversation closed", but not the instant.
+- Alternatives:
+  - no refusal: a farewell becomes only a fact;
+  - a separate `parted_minutes`: no source was found for one.
+
+**Q-CC-3 · Hosted, playable worlds.** Under option A the cap is off there, so only farewell parting reaches players.
+Accept?
+
+**Accept.** The farewell parting is realistic: the NPC has turned away. A world author who enables the cap with
+players in it should leave `part_after_length: false`.
+
+**Q-CC-4 · Should the research worlds narrow `longest_minutes` at workplaces,** citing Whittaker et al. (infrequent
+interactants 219 s)?
+
+**Not in this effort.** It is a content choice for each pre-registration, stated with its source.
+
+**Q-CC-5 · How should the LM controller skip re-consults?** A repeat guard, a phatic lexicon, or the model's own
+label?
+
+**The repeat guard** (normal form keeping digits, window 3, K = 4), **plus the D-CC-10 budget as the pre-registered
+fallback** for wording-varied loops.
+- A lexicon is English-only and hand-made.
+- A self-label costs tokens, and trusts the model that loops.
+
+**Q-CC-5b · The consult budget (D-CC-10).** Ship it off and activate it by Gate 1's pre-registered rule, or ship it on?
+
+**Ship it off; activate it by rule.** The value is 11 min, Study 1's median.
+- On by default would end half of real-length conversations from the LM side.
+- The activation rule (over-talk failure with `norm_share` ≤ 0.10) is frozen now, so no design round is needed later.
+
+**Q-CC-6 · Remove "answer them" from the LM prompt (G2)?**
+
+**Yes.** It is the controller-side cause of the loop.
+- The risk of `end` overuse (M3) is caught by Gate 1's lower bound C-3.
+- If C-3 fails, the result returns to the operator with the transcripts.
+
+**Q-CC-7 · F3 (rule echo nesting): a separate PR, CC-c?**
+
+**Yes,** separate and after CC-a, so each golden re-record shows one cause.
+
+**Q-CC-8 · F4 (whitespace padding): handle it here?**
+
+**No.** Open a separate issue: it is about 0.2 % of spend. The candidates are in §8.2. Ruled as recommended; filed as
+issue #812.
+
+**Q-CC-9 · Spend for CC-b's Gate 1.**
+
+**At most two runs of the §7.1 scenario, each ≤ US$0.50, ≤ US$1.00 in all, from the exploratory allowance** (US$0.97
+of US$3.00 used).
+- At the plan's estimate a run costs about US$0.07.
+- The post-fix cost re-estimate for experiments-2 belongs to that plan, under its own stop rule.
+- This design PR spends US$0.
+
+**Q-CC-10 · One PR or two?**
+
+**Two:** CC-a (world norm), then CC-b (LM guard). CC-b can be built in parallel against CC-a's frozen contract, and
+merges after it.
+
+**Q-CC-11 · Per-arm suppression counts (M2):** pre-register them in every LM prereg's degeneracy block?
+
+**Yes.** The counts are logged per seat (D-CC-9 item 6). The flagging threshold belongs to each prereg, and the
+coordinator informs the experiments lane.
+
+---
+
+## 12. Execution contracts (filled at freeze, 2026-12-09)
+
+Three PRs, each implemented in its own fresh session and its own worktree under
+`/Users/yuema137/mineworld-worktrees/`, never `/tmp`. These contracts specialise the structured-coding working rules
+and test rules, which each session reads in full. Every endpoint line names its source.
+
+### 12.1 Common to CC-a, CC-b and CC-c
+
+```text
+PRIMARY DESIGN DOC:      .structured-coding/plans/research-use/pr-conversation-closings.md (this file, FROZEN r3)
+RELATED / BINDING DOCS:  CLAUDE.md; docs/CORE_CONCEPTS.md §§10, 12, 17; docs/ENGINEERING_RULES.md;
+                         docs/ENGINEERING_STANDARDS.md; docs/MODULE_SPEC.md §4.2; ARC-67, ARC-151, ARC-281, ARC-383;
+                         .structured-coding/plans/action-duration/overall.md (D-AD-1);
+                         .structured-coding/standards.md (review.trigger = commit)
+CONTEXT HANDOFF FILE:    .structured-coding/plans/research-use/handoff-cc-<a|b|c>.md, one per PR, initialised at the
+                         session's start with the fields the working rules list
+PR CONTEXT SCOPE:        this PR only; cross-PR knowledge comes from merged main and this document
+ENDPOINT AUTHORITY:
+  implementation + local validation   authorized. Source: operator freeze, 2026-12-09 ("全部照建议并定稿")
+  semantic commits                    authorized, no approval per commit. Source: working rules §14; CLAUDE.md §3.1
+  branch push (own branch only;       authorized. Source: CLAUDE.md §3.4, operator grant 2026-11-27
+    never force-push, never main)
+  PR creation / update                authorized. Source: CLAUDE.md §3.4, operator grant 2026-11-27
+  CI repair to review readiness       authorized. Source: working rules §21; CLAUDE.md §3.4
+  merge                               never by the implementing session. The primary merges under CLAUDE.md §3.4
+                                      (green exact-head CI with relevant tests, red-team pass, the primary's review
+                                      with a planted mutation caught), squash only
+VALIDATION RULES:        local first, smallest sufficient (R-LOAD-1: no local full-workspace test run; one heavy job
+                         at a time in the shared heavy-job slot); CI impact selection per scripts/ci_impact.py; never
+                         the `milestone` label; local and remote results recorded separately
+POST-MERGE SYNC OWNER:   the primary coordinator (research-use overall, the experiments-2 plan, the progress page).
+                         The implementing session owns its PR section's evidence, deviations and merge identity.
+STOP CONDITION:          PR READY FOR OPERATOR REVIEW: implementation + planned validation + review items complete,
+                         PR open, CI green on the exact final head. Then CLOSED / AWAITING OPERATOR ACTION
+MERGE AUTHORITY:         never the implementing session
+```
+
+### 12.2 CC-a: the conversation closing norm
+
+```text
+PROJECT / PR:            research-use CC-a, `systems/conversation` closings (§9.1)
+IMPLEMENTATION BASE:     origin/main after #811 merges (record the exact commit in the handoff)
+APPROVED SCOPE:          §9.1 affected paths only; commits C1–C5 as planned (a planned commit may split into
+                         coherent commits, mapped back in the ledger)
+FROZEN INVARIANTS:
+  - conversation alone owns closings and parting; no other pack or controller ends a conversation Process
+  - no kernel, contract, server-protocol, client-logic or ARC-67 change; conversation-closed is a System code
+  - offers and dispatch share one parted check (talk_terms); asserted for every parted case
+  - longest_minutes defaults to 0 and part_after_length to false; no reference world sets either
+  - closes_at and the parting gap are fixed at the start or closing and persisted; restart-identical (V3)
+  - end-conversation is outside the Interaction List section; it is complete; rule (DECIDED_BY_NAME) and
+    motivated (the Choice::Offered exclusion) never draw it
+  - rule and motivated decisions in the reference worlds are unchanged (V4); a world with pace < gap and the cap
+    on re-measures with ended_max.sh before relying on this
+  - conversation-ended schema 2 decodes v1 as silence
+  - system.rs ≤ 650 lines and closing.rs ≤ 300 after C1, or fixed before readiness
+APPROVED SEQUENCE:       C1 pack + exclusions + V1–V8 + S-1 → C2 memory wording → C3 MODULE_SPEC, README, ARC-384,
+                         reference → C4 CLI goldens → C5 baselines (one long record)
+VALIDATION BUDGET:       unit/integration/static unrestricted; one local long record for C5 (heavy-job slot, about
+                         30 min); the S-1 Godot drive once locally if Godot is present, otherwise in CI; no LLM
+                         call; US$0
+MUTATIONS REQUIRED:      M1–M6b (§9.1), each caught by its named test, recorded in the ledger
+```
+
+### 12.3 CC-b: the LM controller's guard
+
+```text
+PROJECT / PR:            research-use CC-b, `cognition/lm-controller` guard (§9.2)
+IMPLEMENTATION BASE:     origin/main after CC-a merges. Development may start earlier against CC-a's frozen
+                         contract in its own worktree; the PR is rebased onto CC-a's merge before review
+APPROVED SCOPE:          §9.2 affected paths only; commits B1–B3
+FROZEN INVARIANTS:
+  - the guard changes only when a consult is spent, never what the world allows
+  - SOCIAL_CHOICE_SCHEMA golden byte-identical when end-conversation is not offered
+  - G4 suppresses only on a talk offer refused with conversation-closed (not on out of reach)
+  - G5: the guard's normal form keeps digits; window 3; K = 4; computed from the memory store only
+  - the consult budget ships off (consult_minutes = 0); its activation (§7.1 over-talk failure with
+    norm_share ≤ 0.10) sets 11 min, with one Gate 1 re-run
+  - suppression counted per seat, by reason (closed, repeat, budget)
+APPROVED SEQUENCE:       B1 end act + prompt → B2 G4/G5/budget + lockstep scripted tests → B3 Gate 1
+VALIDATION BUDGET:       unit/integration/static unrestricted; scripted cassettes re-recorded at US$0;
+                         Gate 1 (real luna): at most 2 sessions of the §7.1 scenario, ≤ US$1.00 in total, from the
+                         experiments-2 exploratory allowance. Source: operator ruling Q-CC-9, 2026-12-09.
+                         Each call is logged in the spend ledger. A projected overrun stops before launch
+GATE 1 CLASSIFICATION:   §7.1 (PASS / FAIL by over-talk → budget on, one re-run / FAIL by under-talk → operator /
+                         INCONCLUSIVE)
+MUTATIONS REQUIRED:      M7–M11 (§9.2)
+```
+
+### 12.4 CC-c: the rule echo no longer nests (F3)
+
+```text
+PROJECT / PR:            research-use CC-c, `cognition/rule-controller` echo (§8.1)
+IMPLEMENTATION BASE:     origin/main after CC-a merges (so each golden re-record shows one cause); independent of
+                         CC-b
+APPROVED SCOPE:          cognition/rule-controller/src/act.rs `reply_to` (and `quoted` if needed) and its tests;
+                         the goldens and baselines its wording moves; one line in this document's ledger
+FROZEN INVARIANTS:
+  - when the heard line is itself a rule echo, the reply quotes the innermost quoted words, never the whole echo;
+    nesting depth of any rule reply ≤ 1
+  - AC-15's second clause (what someone else said) is unchanged in meaning; tests ac15_* stay green
+  - no change to when rule answers (ANSWERS, windows, draws): only the words
+APPROVED SEQUENCE:       X1 reply_to + unit vectors (echo of echo of echo; a non-echo line unchanged) + a 2-rule
+                         integration showing depth ≤ 1 over a day → X2 goldens → X3 baselines (one long record)
+VALIDATION BUDGET:       unit/integration/static unrestricted; one long record; no LLM call; US$0
+MUTATIONS REQUIRED:      quote the outer line (the nesting test fails); unwrap a line that only contains the prefix
+                         mid-sentence (the non-echo vector fails)
+```
+
+### 12.5 Follow-ups owned elsewhere
+
+- **F4** is filed as issue **#812**, owned by `cognition/lm-controller` (Q-CC-8).
+- **The 300-day saves** (303 MB, `/Users/yuema137/mineworld-worktrees/_evidence/cc-design/runs/`) are deleted after
+  #811 merges. The tables they produced are committed under `evidence/cc-design/`.

@@ -325,6 +325,12 @@ func _run() -> void:
 	_cam.position = eye + Vector3(sin(face), 0, cos(face)) * 2.5
 	_cam.look_at(eye, Vector3.UP)
 	await _capture("P-8_face", "P-8", "face close-up, 2.5 m", s, {})
+	# P-8 side: the head and neck in profile, the same field, centred on the Head joint (the CC-13 neck review)
+	var profile := _facing + deg_to_rad(90.0)
+	var nape := Vector3(head.x, head.y + 0.02, head.z)
+	_cam.position = nape + Vector3(sin(profile), 0, cos(profile)) * 2.5
+	_cam.look_at(nape, Vector3.UP)
+	await _capture("P-8_neck-side", "P-8", "head and neck in profile, 2.5 m", s, {})
 	# P-9: each hand close up, the same stand (the operator's 2026-11-29 hand review)
 	for side in ["Left", "Right"]:
 		_frame_hand(s, side)

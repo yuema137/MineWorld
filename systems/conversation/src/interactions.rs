@@ -36,11 +36,13 @@
 //! so a world that does not configure the section decides exactly as before.
 
 use mineworld_contracts::{
-    Action, ComponentTypeId, EntityId, Event, EventTypeId, PlaceId, SimDuration, Visibility,
+    Action, ComponentTypeId, EntityId, Event, EventTypeId, PlaceId, SimDuration, SystemId,
+    Visibility,
 };
 use mineworld_kernel::WorldRead;
 use mineworld_sdk::interactions::{
     self, ActionDecl, Audience, FactDecl, InteractionSection, Position, Resolved, Role, Roles,
+    Section,
 };
 
 use crate::action::Talk;
@@ -120,6 +122,27 @@ impl InteractionSection for ConversationSystem {
     // (`pr-fg-a-relationship-forgetting.md` §4.2).
     const FIELD_ROLES: &'static [(&'static str, &'static [Role])] =
         &[("forget_after_days", &[Role::Target])];
+    // A region's `talk` rule, or a parameter entry, may apply only while a Provision is in force
+    // (`ARC-384`; `src/provisions.rs`).
+    const CONDITIONS: bool = true;
+
+    /// `governance`, when a region's rule or a parameter entry names a provision with `while:`: removing
+    /// governance and leaving the entries behind is refused by name, never silently inert (`ARC-384`).
+    fn requires(section: &Section<Self>) -> Vec<SystemId> {
+        let entries = core::iter::once(&section.entries).chain(section.regions.values());
+        let conditional = entries.into_iter().any(|entries| {
+            entries.rules.iter().any(|rule| rule.condition.is_some())
+                || entries
+                    .parameters
+                    .iter()
+                    .any(|entry| entry.condition.is_some())
+        });
+        if conditional {
+            vec![<mineworld_governance::GovernanceSystem as mineworld_kernel::SystemIdentity>::ID]
+        } else {
+            Vec::new()
+        }
+    }
 
     fn encode(resolved: &Resolved<Self>) -> Vec<u8> {
         codec::encode(resolved)
@@ -132,11 +155,19 @@ impl InteractionSection for ConversationSystem {
 
 /// How long `listener` keeps a line, looked up with the listener alone and no place; [`None`] keeps it
 /// for ever (the default, 0), so an unconfigured world forgets nothing.
-pub(crate) fn kept_for(read: &WorldRead<'_>, listener: EntityId) -> Option<SimDuration> {
+///
+/// # Errors
+///
+/// The in-force set's, when its record cannot be read (`provisions::in_force`).
+pub(crate) fn kept_for(
+    read: &WorldRead<'_>,
+    listener: EntityId,
+) -> Result<Option<SimDuration>, mineworld_kernel::KernelError> {
     let roles = Roles::new().with(Role::Target, listener);
-    let days =
-        interactions::parameters_unplaced::<ConversationSystem>(read, &roles).forget_after_days;
-    (days > 0).then(|| SimDuration::from_seconds(i64::from(days) * 86_400))
+    let held = crate::provisions::in_force(read)?;
+    let days = interactions::parameters_unplaced_while::<ConversationSystem>(read, &roles, &held)
+        .forget_after_days;
+    Ok((days > 0).then(|| SimDuration::from_seconds(i64::from(days) * 86_400)))
 }
 
 /// The audience this pack states `fact` with when no list narrows it, from the fact's `FactDecl` — the
@@ -164,7 +195,7 @@ mod tests {
     /// compiled default, or the names the section is stored under, is a version change.
     #[test]
     fn the_default_section_is_pinned_to_the_version() {
-        assert_eq!(ConversationSystem::VERSION.get(), 5);
+        assert_eq!(ConversationSystem::VERSION.get(), 6);
         let defaults = ConversationParameters::default();
         assert_eq!(defaults.forget_after_days, 0, "a line is kept for ever");
         assert_eq!(i64::from(defaults.gap), CONVERSATION_GAP.seconds());

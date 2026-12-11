@@ -31,7 +31,7 @@
     },
     "walk": {
       "min_mm": -0.5,
-      "min_at_frame": 24,
+      "min_at_frame": 29,
       "min_bone": "LeftToes",
       "frame_low_max_mm": -0.0,
       "foot_contact_mm": [
@@ -50,7 +50,7 @@
     },
     "jog": {
       "min_mm": -0.7,
-      "min_at_frame": 19,
+      "min_at_frame": 0,
       "min_bone": "LeftToes",
       "frame_low_max_mm": 227.2,
       "foot_contact_mm": [
@@ -118,138 +118,6 @@
           "limb": "",
           "hand": ""
         },
-        "sides": {
-          "Left": {
-            "limb_mm": 0.0,
-            "hand_mm": 0.0
-          },
-          "Right": {
-            "limb_mm": 0.0,
-            "hand_mm": 0.0
-          }
-        },
-        "frames": 1,
-        "judged": true
-      },
-      "stand": {
-        "limb_mm": 0.0,
-        "hand_mm": 0.0,
-        "keys": {
-          "limb": "self.limb_in_trunk",
-          "hand": "self.hand_in_trunk"
-        },
-        "at": {
-          "limb": "",
-          "hand": ""
-        },
-        "sides": {
-          "Left": {
-            "limb_mm": 0.0,
-            "hand_mm": 0.0
-          },
-          "Right": {
-            "limb_mm": 0.0,
-            "hand_mm": 0.0
-          }
-        },
-        "frames": 132,
-        "judged": true
-      },
-      "walk": {
-        "limb_mm": 23.4,
-        "hand_mm": 0.0,
-        "keys": {
-          "limb": "self.arm_in_thigh",
-          "hand": "self.hand_in_trunk"
-        },
-        "at": {
-          "limb": "walk:15 Left upper_arm",
-          "hand": ""
-        },
-        "sides": {
-          "Left": {
-            "limb_mm": 23.4,
-            "hand_mm": 0.0
-          },
-          "Right": {
-            "limb_mm": 19.2,
-            "hand_mm": 0.0
-          }
-        },
-        "frames": 40,
-        "judged": false
-      },
-      "jog": {
-        "limb_mm": 9.9,
-        "hand_mm": 0.0,
-        "keys": {
-          "limb": "self.limb_in_trunk",
-          "hand": "self.hand_in_trunk"
-        },
-        "at": {
-          "limb": "jog:10 Right upper_arm",
-          "hand": ""
-        },
-        "sides": {
-          "Left": {
-            "limb_mm": 0.0,
-            "hand_mm": 0.0
-          },
-          "Right": {
-            "limb_mm": 9.9,
-            "hand_mm": 0.0
-          }
-        },
-        "frames": 28,
-        "judged": false
-      },
-      "blend": {
-        "limb_mm": 19.6,
-        "hand_mm": 11.7,
-        "keys": {
-          "limb": "self.arm_in_thigh",
-          "hand": "self.arm_in_thigh"
-        },
-        "at": {
-          "limb": "blend:62 Left upper_arm",
-          "hand": "blend:69 Right hand"
-        },
-        "sides": {
-          "Left": {
-            "limb_mm": 19.6,
-            "hand_mm": 0.0
-          },
-          "Right": {
-            "limb_mm": 19.2,
-            "hand_mm": 11.7
-          }
-        },
-        "frames": 90,
-        "judged": false
-      }
-    },
-    "arms_asset": {
-      "rest": {
-        "limb_mm": 0.0,
-        "hand_mm": 0.0,
-        "keys": {
-          "limb": "self.limb_in_trunk",
-          "hand": ""
-        },
-        "at": {
-          "limb": "",
-          "hand": ""
-        },
-        "sides": {
-          "Left": {
-            "limb_mm": 0.0,
-            "hand_mm": 0.0
-          },
-          "Right": {
-            "limb_mm": 0.0,
-            "hand_mm": 0.0
-          }
-        },
         "frames": 1,
         "judged": true
       },
@@ -264,16 +132,6 @@
           "limb": "stand:321 Left sleeve",
           "hand": "stand:294 Right hand"
         },
-        "sides": {
-          "Left": {
-            "limb_mm": 82.6,
-            "hand_mm": 45.3
-          },
-          "Right": {
-            "limb_mm": 80.9,
-            "hand_mm": 61.1
-          }
-        },
         "frames": 132,
         "judged": true
       },
@@ -285,18 +143,8 @@
           "hand": "self.hand_in_trunk"
         },
         "at": {
-          "limb": "walk:15 Left upper_arm",
+          "limb": "walk:20 Left upper_arm",
           "hand": ""
-        },
-        "sides": {
-          "Left": {
-            "limb_mm": 23.4,
-            "hand_mm": 0.0
-          },
-          "Right": {
-            "limb_mm": 19.2,
-            "hand_mm": 0.0
-          }
         },
         "frames": 40,
         "judged": false
@@ -309,44 +157,10 @@
           "hand": "self.hand_in_trunk"
         },
         "at": {
-          "limb": "jog:10 Right upper_arm",
+          "limb": "jog:19 Right upper_arm",
           "hand": ""
         },
-        "sides": {
-          "Left": {
-            "limb_mm": 0.0,
-            "hand_mm": 0.0
-          },
-          "Right": {
-            "limb_mm": 9.9,
-            "hand_mm": 0.0
-          }
-        },
         "frames": 28,
-        "judged": false
-      },
-      "blend": {
-        "limb_mm": 77.7,
-        "hand_mm": 54.3,
-        "keys": {
-          "limb": "self.arm_in_thigh",
-          "hand": "self.arm_in_thigh"
-        },
-        "at": {
-          "limb": "blend:0 Left sleeve",
-          "hand": "blend:0 Right hand"
-        },
-        "sides": {
-          "Left": {
-            "limb_mm": 77.7,
-            "hand_mm": 38.9
-          },
-          "Right": {
-            "limb_mm": 77.5,
-            "hand_mm": 54.3
-          }
-        },
-        "frames": 90,
         "judged": false
       }
     },
@@ -366,42 +180,42 @@
     },
     "gates": {
       "G-4w": "PASS",
-      "G-9w": "PASS"
+      "G-9w": "FAIL"
     },
-    "pass": true,
+    "pass": false,
     "tolerances_sha256": "fd271e6488faf8136f9644977cba33ca833da1f9385828ea5274a110def25785",
     "neck": {
       "bind_mm": 92.4,
-      "rest_mm": 99.8,
+      "rest_mm": 100.0,
       "stand_mm": [
-        89.6,
-        90.9
+        85.7,
+        87.5
       ],
       "stand_change_mm": [
-        -2.7,
-        -1.4
+        -6.6,
+        -4.9
       ],
       "stand_ratio": [
-        0.0533,
-        0.0541
+        0.051,
+        0.0521
       ],
       "bind_ratio": 0.055,
-      "worst_ratio": 0.0533,
+      "worst_ratio": 0.051,
       "band_ratio": [
         0.0508,
         0.0798
       ],
       "stature_m": 1.68,
       "head_pitch_deg": [
-        2.8,
-        7.0
+        -0.7,
+        3.5
       ],
       "head_agreement_mm": 2.2,
       "rest_fixes_deg": {
         "Spine": 0.0,
         "Chest": 0.0,
         "UpperChest": 0.0,
-        "Neck": 24.3,
+        "Neck": 20.7,
         "LeftShoulder": 16.3,
         "RightShoulder": 16.2,
         "LeftUpperArm": 61.2,
@@ -414,8 +228,8 @@
         "RightLowerLeg": 0.0
       },
       "frames": 132,
-      "tilt_deg": 24.3,
-      "scene_sha256": "a3ad70dea33aad5d3138b1ed61d5afd1b1abdc02bd227cd0ad5c31024f4559b7",
+      "tilt_deg": 20.7,
+      "scene_sha256": "99c0fdd54e087277e9828eb4ebbef26999da7c689392532faf982b41d6c27e9b",
       "sex": "female",
       "reference": "tools/character_pipeline/neck_reference.json"
     },
@@ -468,28 +282,28 @@
     "sides": {
       "Left": {
         "gated": true,
-        "palm_deg": 62.8,
+        "palm_deg": 46.1,
         "thumb_ahead_mm": 57.7,
         "reach_mm": -146.3,
         "rom_deg": {
           "shoulder_flexion": [
-            8.5,
-            10.5
+            5.1,
+            7.3
           ],
           "shoulder_abduction": [
-            20.1,
-            20.5
+            2.9,
+            4.2
           ],
           "shoulder_rotation": [
-            -4.7,
-            -4.1
+            -3.5,
+            -3.0
           ],
           "elbow_flexion": [
             3.1,
             3.6
           ],
           "forearm_pronation": [
-            20.2,
+            20.1,
             21.2
           ],
           "wrist_flexion": [
@@ -504,21 +318,21 @@
       },
       "Right": {
         "gated": true,
-        "palm_deg": 88.3,
+        "palm_deg": 74.1,
         "thumb_ahead_mm": 12.2,
         "reach_mm": -57.8,
         "rom_deg": {
           "shoulder_flexion": [
-            3.2,
-            5.5
+            6.3,
+            8.4
           ],
           "shoulder_abduction": [
-            19.7,
-            20.2
+            2.3,
+            3.1
           ],
           "shoulder_rotation": [
-            -4.5,
-            -3.7
+            -8.5,
+            -7.7
           ],
           "elbow_flexion": [
             3.1,

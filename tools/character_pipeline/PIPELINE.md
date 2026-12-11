@@ -398,6 +398,7 @@ sun's azimuth. The floor is a neutral grey plane.
 | --- | --- | --- |
 | `P-1_front`, `P-1_three-quarter`, `P-1_side`, `P-1_rear` | P-1 | the `Stand` loop 1 s in; full body from 0°, 35°, 90°, 180°, fov 30°, distance from the skinned stature so nothing crops |
 | `P-8_face` | P-8 | the same stand; the camera 2.5 m from the eyes, 8° off the front, fov 13.7° |
+| `P-8_neck-side` | P-8 (CC-13 neck review, 2026-12-08) | the same stand; the head and neck in profile (90° from the front), 2.5 m from a point 20 mm above the Head joint, fov 13.7° |
 | `P-9_hand-left`, `P-9_hand-right` | P-9 (operator hand review, 2026-11-29) | the same stand; each hand from 0.55 m, between the front and that side, aimed at the middle of the hand (wrist to the middle finger's second joint), a 0.26 m field |
 | `P-1_lineup-with-vera` | P-1, §6.3 | the subject and the protagonist side by side, front, same light (the quality-tier control) |
 | `P-6_two-shot-with-vera` | P-6 | facing the protagonist at 1.1 m, three-quarter on the subject; idle (no gesture clip exists yet) |
@@ -727,10 +728,10 @@ rest fixer turned it (`rest_fixes_deg`).
   pointer: the recorded tilt decides, and only when the pointer's `oid sha256:` is the recorded SHA-256. A pointer
   is never parsed as joints, and a stale record fails by name.
 - A reading this lane cannot fix is excused by a finding in `neck_reference.json` (`findings`) while it stays at
-  its recorded value; a finding whose reading passes is stale and fails. The only findings left are the bodies
-  fitted before the neck fix: their tilt, and for Felix Okafor, Greta Novak and Nils Aaltonen the runtime change
-  (−16.6, +17.5 and +16.0 mm), which the re-fitted bodies bring to −11.9..−8.4, −5.5..+2.9 and −4.6..+6.6 mm (a
-  scratch probe of the follow-up branch's bodies, 2026-12-05). The re-fit is the follow-up PR.
+  its recorded value; a finding whose reading passes is stale and fails. No finding is recorded: the 19 bodies
+  fitted before the neck fix (tilts 17.3–29.3°; Felix Okafor's, Greta Novak's and Nils Aaltonen's runtime change
+  −16.6, +17.5 and +16.0 mm) were re-fitted through stage 7 from their own downloads (operator ruling 2026-12-08,
+  MVP B-4; `.structured-coding/plans/mvp0/pr-cc13-neck-refit-19.md`), and every named Person passes.
 - **CI.** `fast` checks out without Git LFS, so there CC-13b holds each recorded tilt to the pointer's SHA-256.
   On a pull request, `fast` then runs `scripts/ci_cast_lfs.py`: it pulls through Git LFS the `.bin` of every body
   the change reaches (every body when the tilt rule `cast_neck_check.py`, `neck_reference.json`, the step itself,

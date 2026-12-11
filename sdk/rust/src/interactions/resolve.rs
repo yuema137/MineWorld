@@ -86,21 +86,49 @@ impl<S: InteractionSection> Resolution<S> {
         action: &ActionTypeId,
         subjects: &RoleSubjects<'_>,
     ) -> Option<Effect> {
+        self.rule_effect_while(classes, action, subjects, &BTreeSet::new())
+    }
+
+    /// [`rule_effect`](Self::rule_effect) while the conditions `held` hold (`ARC-384`): a conditional rule
+    /// applies only when its condition is held. Specificity first; at equal specificity a held conditional
+    /// rule beats an unconditional one; among the rules that then decide, a `forbid` wins. With nothing held
+    /// this is exactly what it was before conditions existed.
+    pub fn rule_effect_while(
+        &self,
+        classes: &EntityClasses,
+        action: &ActionTypeId,
+        subjects: &RoleSubjects<'_>,
+        held: &BTreeSet<Condition>,
+    ) -> Option<Effect> {
         let start = self.rules.partition_point(|rule| rule.action < *action);
-        let mut best: Option<(usize, Effect)> = None;
+        let mut best: Option<((usize, bool), Effect)> = None;
         for rule in self.rules[start..]
             .iter()
             .take_while(|rule| rule.action == *action)
+            .filter(|rule| rule.condition.as_ref().is_none_or(|c| held.contains(c)))
             .filter(|rule| rule.selectors.matches(classes, subjects))
         {
-            let specificity = rule.selectors.specificity();
+            let rank = (rule.selectors.specificity(), rule.condition.is_some());
             best = match best {
-                Some((s, effect)) if s > specificity => Some((s, effect)),
-                Some((s, effect)) if s == specificity => Some((s, effect.max(rule.effect))),
-                _ => Some((specificity, rule.effect)),
+                Some((r, effect)) if r > rank => Some((r, effect)),
+                Some((r, effect)) if r == rank => Some((r, effect.max(rule.effect))),
+                _ => Some((rank, rule.effect)),
             };
         }
         best.map(|(_, effect)| effect)
+    }
+
+    /// [`permits`](Self::permits) while the conditions `held` hold (`ARC-384`).
+    pub fn permits_while(
+        &self,
+        classes: &EntityClasses,
+        action: &ActionTypeId,
+        subjects: &RoleSubjects<'_>,
+        held: &BTreeSet<Condition>,
+    ) -> bool {
+        self.rule_effect_while(classes, action, subjects, held)
+            .unwrap_or(self.default)
+            == Effect::Permit
     }
 
     /// The parameters for these subjects: the base, then every matching scoped entry, least specific
@@ -209,8 +237,17 @@ impl<S: InteractionSection> Resolved<S> {
     pub fn conditions(&self) -> BTreeSet<Condition> {
         core::iter::once(&self.base)
             .chain(self.regions.iter().map(|(_, resolution)| resolution))
-            .flat_map(|resolution| &resolution.conditional)
-            .filter_map(|entry| entry.condition.clone())
+            .flat_map(|resolution| {
+                let parameters = resolution
+                    .conditional
+                    .iter()
+                    .filter_map(|e| e.condition.clone());
+                let rules = resolution
+                    .rules
+                    .iter()
+                    .filter_map(|rule| rule.condition.clone());
+                parameters.chain(rules).collect::<Vec<_>>()
+            })
             .collect()
     }
 }
@@ -406,6 +443,7 @@ impl<S: InteractionSection> Section<S> {
 }
 
 type ParamMap<P> = BTreeMap<Selectors, (P, EntryAt)>;
+type RuleMap = BTreeMap<(ActionTypeId, Selectors, Option<Condition>), Effect>;
 type CondMap<P> = BTreeMap<(Selectors, Condition), (P, EntryAt)>;
 type ConsMap<K> = BTreeMap<(EventTypeId, Selectors), (ConsEntry<K>, EntryAt)>;
 
@@ -479,19 +517,31 @@ fn resolve_levels<S: InteractionSection>(
     default: Effect,
     classes: &EntityClasses,
 ) -> Result<Resolution<S>, ConfigurationRefusal> {
-    let mut rules: BTreeMap<(ActionTypeId, Selectors), Effect> = BTreeMap::new();
+    let mut rules: RuleMap = BTreeMap::new();
     let mut parameters: ParamMap<Partial<S>> = BTreeMap::new();
     let mut conditional: CondMap<Partial<S>> = BTreeMap::new();
     let mut consequences: ConsMap<S::Knobs> = BTreeMap::new();
     for level in levels {
         // Within one level, entries with the same key combine: forbid wins between rules, and two
         // parameter or consequence entries disagreeing on a field are ambiguous.
-        let mut level_rules: BTreeMap<(ActionTypeId, Selectors), Effect> = BTreeMap::new();
+        let mut level_rules: RuleMap = BTreeMap::new();
         for rule in &level.entries.rules {
             level_rules
-                .entry((rule.action.clone(), rule.selectors.clone()))
+                .entry((
+                    rule.action.clone(),
+                    rule.selectors.clone(),
+                    rule.condition.clone(),
+                ))
                 .and_modify(|effect| *effect = (*effect).max(rule.effect))
                 .or_insert(rule.effect);
+        }
+        // A higher level's unconditional rule replaces a lower level's rules with the same action and
+        // selectors, conditional ones included, as it takes back a conditional parameter entry's fields
+        // (`ARC-384`): levels still come first.
+        for (action, selectors, condition) in level_rules.keys() {
+            if condition.is_none() {
+                rules.retain(|(a, s, c), _| c.is_none() || a != action || s != selectors);
+            }
         }
         rules.extend(level_rules);
 
@@ -586,10 +636,11 @@ fn resolve_levels<S: InteractionSection>(
         default,
         rules: rules
             .into_iter()
-            .map(|((action, selectors), effect)| RuleEntry {
+            .map(|((action, selectors, condition), effect)| RuleEntry {
                 action,
                 selectors,
                 effect,
+                condition,
             })
             .collect(),
         parameters: base,
