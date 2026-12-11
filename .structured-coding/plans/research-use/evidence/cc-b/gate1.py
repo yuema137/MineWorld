@@ -106,9 +106,8 @@ def main(argv):
             s, l = body["speaker"]["entity"], body["listener"]["entity"]
             text = str(body.get("utterance", "")).replace("\t", " ").replace("\n", " ")
             spoke_rows.append(f"{f['id']}\t{f['at']}\tspoke\t-\tspeaker={s}|listener={l}|text={text}")
-        if kind == "conversation-started":
-            if {body["speaker"]["entity"], body["listener"]["entity"]} & set(lm):
-                started += 1
+        if kind == "conversation-started" and {body["speaker"]["entity"], body["listener"]["entity"]} & set(lm):
+            started += 1
         if kind != "conversation-ended":
             continue
         pair = {body["speaker"]["entity"], body["listener"]["entity"]}
