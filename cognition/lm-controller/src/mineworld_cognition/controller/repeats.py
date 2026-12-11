@@ -6,9 +6,14 @@ words cut at `QUOTE_LIMIT` characters; the words are read back from between the 
 `quote` guarantees are the gist's own (a `«` or `»` inside the words becomes `"`).
 
 A conversation is the pack's own: it begins with the `conversation-started` fact between the pair and ends with
-their `conversation-ended` (D-CC-3). Only facts whose people are exactly me and the speaker count. When memory holds
-no `conversation-started` of the current conversation (forgotten, or the seat's memory began during it), the extent
-is unknown: G3 adds no line and G5's length condition is not met. Every unknown errs towards consulting.
+their `conversation-ended` (D-CC-3). Only facts whose people are exactly me and the speaker count.
+
+When memory holds no `conversation-started` of the current conversation, its start is unknown: G3 adds no line and
+the budget does not apply. That happens to every conversation that runs across a retention pass: the day pass
+consolidates the day's records into episodes and keeps the `spoke` lines but not the conversation's start or end
+(ledger §14, D-b7), and a loop that runs on overnight is exactly the case the repeat guard is for. So G5's length
+condition counts the pair's lines held back to the nearest held start or end, or all of them when none is held: a
+conversation that crossed a pass has had at least its lines before the pass.
 """
 
 from __future__ import annotations
@@ -34,9 +39,10 @@ CUT = "…"
 class Exchange:
     """A line spoken to me and its conversation, as my memory holds them.
 
-    `words`: the line's words as held, or `None` when the line is not held; `at`: its world second. `since`: the world second the current
-    conversation started, or `None` when memory holds no start of it. `lines`: the lines of the current conversation
-    up to and including this one (0 when `since` is `None`). `earlier`: the speaker's previous lines to me as held,
+    `words`: the line's words as held, or `None` when the line is not held; `at`: its world second. `since`: the world second the
+    current conversation started, or `None` when memory holds no start of it. `lines`: the pair's lines held up to and
+    including this one, back to the nearest held start or end of a conversation between us (all of them when none is
+    held); with `since` set, the current conversation's lines. `earlier`: the speaker's previous lines to me as held,
     newest first, at most `WINDOW`, across conversations (the measure's window is per speaker and listener)."""
 
     words: str | None
@@ -78,8 +84,6 @@ def exchange(store: SeatView, speaker: EntityId, line: EventId) -> Exchange:
             since = at if kind == STARTED else None
         if not talking and len(earlier) == WINDOW:
             break
-    if since is None:
-        return Exchange(words=words, at=first[2], since=None, lines=0, earlier=tuple(earlier))
     return Exchange(words=words, at=first[2], since=since, lines=lines, earlier=tuple(earlier))
 
 

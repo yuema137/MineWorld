@@ -463,3 +463,15 @@ def test_only_lines_spoken_to_me_are_ever_suppressed() -> None:
     )
     arrived = Trigger(event=facts[-1].id, kind="arrived", speaker=BOB, words="")
     assert suppression(arrived, store, observation(parted), 1) is None
+
+
+def test_a_loop_whose_start_memory_no_longer_holds_is_still_a_repeat() -> None:
+    """D-b7: the day's retention pass keeps a conversation's lines but not its start; a loop running across it is
+    judged on the pair's held lines."""
+    lines = [(BOB, A), (ALICE, OK_A), (BOB, B), (ALICE, OK_B), (BOB, A)]
+    facts = conversation(lines)[1:]  # the start is not held
+    store = store_with(*facts)
+    obs = observation(TALK_BOB, END_BOB)
+    assert suppression(heard(facts), store, obs, 11 * 60) == "repeat"
+    short = conversation([(BOB, A), (ALICE, OK_A), (BOB, A)])[1:]
+    assert suppression(heard(short), store_with(*short), obs, 11 * 60) is None, "3 held lines"

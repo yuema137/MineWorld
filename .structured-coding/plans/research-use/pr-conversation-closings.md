@@ -1429,3 +1429,96 @@ ARC-390 renumbering in §13.6 changed the `longest_minutes` doc comment, which t
 regenerated after the merge. Fixed by regenerating it (`mineworld reference --out docs/reference`); the diff is
 exactly `ARC-384` → `ARC-390` in three descriptions. `cargo test -p mineworld-cli --test reference`: 9 passed. Not
 a flake.
+
+---
+
+## 14. CC-b execution ledger (live)
+
+**Session:** the CC-b implementation session (a Claude Opus 5.5 subagent), 2026-12-11. Worktree
+`/Users/yuema137/mineworld-worktrees/impl-cc-b`, branch `impl/cc-b-lm-guard`, base CC-a's branch
+`impl/cc-a-conversation-closings @ 60542ebe5` (#815 open at the start; §12.3 allows development against CC-a's frozen
+contract, rebased onto main after CC-a merges). Handoff: `handoff-cc-b.md`.
+
+### 14.1 B1: implementation facts
+
+- **G1, the `end` act.** `situation.py`: `Situation.end_with`, the labels of the people offered an available
+  `end-conversation` (left out of the log when empty, so older logs read the same). `choice.py`: `SocialChoice.act`
+  gains `end`; `choice_schema(..., end=)` adds only the `end` act, which uses the base keys `to` and `words`. With
+  nothing else offered the schema is the base schema with the enum `say, attempt, end, nothing`; not offered, it is
+  `SOCIAL_CHOICE_SCHEMA` itself (the golden, byte for byte). `validate.py`: `End { to, words }`; `to` must be in
+  `end_with` (else `unknown_person`), not offered is `unknown_offer` (the `sleep` precedent), empty words are a
+  wordless farewell, other words get `say`'s length and leak checks. `intent.py`: `End` is
+  `end-conversation { utterance: words or null }` through `offers.request` on the offer's target.
+- **G1's rule line** (system prompt, only when offered): `You may also use "end" with "to" set to someone you are
+  talking with, listed under Offers as "end-conversation with" them, to take leave of them; "words" is what you say
+  last, or "".` The `Acts` list names `end` only when offered.
+- **G2.** `When someone has just spoken to you and is listed there, answer them.` becomes `When someone has just
+  spoken to you, you may answer them, end the conversation with "end", or do nothing. Conversations end; you need not
+  reply to every line.` when `end` is offered, and `... you may answer them or do nothing. ...` otherwise.
+- **G3.** `prompt.Talking { since, lines }` on `Trigger.talking` (left out of the log when absent), attached in
+  `consult_inputs.prepare` from the memory store (`repeats.exchange`); `WHAT JUST HAPPENED` gains
+  `(Bob and I have been talking since 10:05: 24 lines.)` after the heard line.
+- **`repeats.py`** (new): `exchange(store, speaker, line)` reads, from the seat's store only, the facts whose people are
+  exactly me and the speaker (`spoke`, `conversation-started`, `conversation-ended`) at or before the line: the line's
+  held words and instant, the current conversation's start and line count (the line included), and the speaker's
+  previous 3 lines to me across conversations.
+
+### 14.2 B1/B2: bounded deviations and decisions
+
+- **D-b1. G2 without an `end` offer.** The frozen G2 wording names `end`. When `end-conversation` is not offered (for
+  example a line from someone not in a conversation the world lets me close), naming `end` would point at an act the
+  schema does not carry. So the sentence names `end` only when it is offered. Same rule as G1 ("shown only when
+  offered").
+- **D-b2. The second "answer them".** The memory-taking-up rule began `When someone speaks to you, answer them as
+  yourself, …`, which restates the order G2 removes (Q-CC-6: drop "answer them"). It becomes `When you answer someone,
+  answer as yourself, using what you remember of them, and quote the memories you used.` The memory rules themselves
+  are unchanged. The prompt goldens therefore differ in this line too, beside the G1, G2 and G3 lines.
+- **D-b3. "Already holds at least 4 lines" counts the lines before the line heard.** G5 (b) suppresses a repeated line
+  only when the conversation held `CLOSING_SECTION` = 4 lines before it, so a full closing section (pre-closing pair
+  plus terminal pair) always gets its consults, and the guard acts from the fifth line. With the greeting consult this
+  gives the polite loop at most 5 consults per encounter, the frozen checkpoint.
+- **D-b4. Lines cut in memory are never repeats.** The store keeps a `spoke`'s words cut at `QUOTE_LIMIT` (100)
+  characters. Two cut lines may differ after the cut, so a cut line is never judged a repeat (a consult guard never
+  drops content, M1's principle). A long, exactly repeated loop is then left to the budget and the length backstop.
+- **D-b5. Where the guard lives.** `triggers.Guard` (G4, G5, budget, the per-reason counters) is applied by both hosts
+  (`lockstep.py` and the hosted `seat.py`) before a trigger reaches the pending slot. G4 reads the observation the host
+  holds (lockstep: the step's; hosted: the newest seen); G5 and the budget read the store only.
+- **D-b6. Counters are per invocation,** as `superseded_triggers` is: `suppressed_closed`, `suppressed_repeat`,
+  `suppressed_budget` in the decision log's `counters` line.
+- **D-b7. A conversation's start is forgotten by the day's retention pass; G5 then counts the held lines.** Previous
+  assumption: memory holds a running conversation's `conversation-started` (the first cut failed open, no
+  suppression, when it did not). Audit evidence: the wording-varied lockstep run (§14.3) looped from 21:00 day 1 to
+  the next evening; after the day pass (`retention_passes`: `day`, `consolidate`) Alice's store held 1 683 `spoke`
+  lines and no `conversation-started` or `conversation-ended` at all (`access ⋈ fact` by kind). So the guard went
+  blind on exactly the overnight loop it exists for. Corrected understanding: the pass keeps lines, not boundaries.
+  Implementation consequence: `repeats.exchange` counts the pair's held lines back to the nearest held start or end,
+  or all of them when none is held, and G5 (b) uses that count; `since` (G3 and the budget) still needs the held
+  start, so both stay off for such a conversation. Validation: `test_a_loop_whose_start_memory_no_longer_holds_is_still_a_repeat`
+  and the varied run, where the loop now ends by `repeat` once the start is forgotten.
+- **D-b8. The save's `facts` table holds only the history after its last sealed block.** The lockstep tests and the
+  Gate 1 script read facts through `mineworld perceived` (every person's, deduplicated, for Gate 1), never the table.
+
+### 14.3 B1/B2 validation (local, Darwin arm64, `target/debug/mineworld` built from this branch)
+
+| Check | Result |
+| --- | --- |
+| `pytest tests/test_conversation_guard.py` (B1 G1–G3; B2 vectors, G4, G5, budget, D-b7) | PASS, 19 |
+| `pytest tests/test_lockstep_closings.py` (Gate 2: real binary, shipped `--lockstep`, scripted polite loop) | PASS, 4 (about 2 min) |
+| fixed loop, 1 day, Alice + Bob on `lm` | 12 encounters, 4 consults on the pair's lines each (≤ 5), all ended `silence` within gap + one stride; 63 consults in all against the **baseline 5 580** at CC-a `60542ebe5` (one 723-line conversation 07:00–10:00, then the loop again until the day ended; `_evidence/cc-b/baseline-fixed/`) |
+| stopped by a failing model at Bob's consult on Alice's first thank-you, resumed | history and both decision logs equal the uninterrupted run's |
+| varied loop | without the budget one conversation ran 20 h (the known limit while the start is held); with `consult_minutes = 11` no consult later than 11 min + one stride into a conversation, every encounter ended `silence`, `suppressed_budget` ≥ 1 |
+| `end` at 3 lines | the world states `conversation-ended { farewell }` with 4 lines; no consult on a goodbye; `suppressed_closed` ≥ the farewells |
+| cognition package suite, `-m "not real_binary"` (one run, before the re-records) | 927 passed, 5 skipped, 3 failed: the two Milestone D replays (prompt changed, expected) and the stale reference page (regenerated); after the re-records those 3 files PASS (15 + 1 skipped) |
+| ruff check, ruff format --check, pyright (strict) on the package and the new tests | PASS, 0 errors |
+| Milestone D cassette and decision log re-recorded with the scripted stub over loopback (no model, US$0, `_evidence/cc-b/record_md.sh`) | only cassette keys (and the logged `world_instance`) changed; proposals identical |
+| price-clerk cassette re-recorded (`PRICE_REPORTER_RECORD=1`) | only the two G2 / D-b2 lines changed |
+
+### 14.4 Mutations
+
+| Mutant | Applied as | Caught by | Result |
+| --- | --- | --- | --- |
+| M7 | G5's window from process memory (a module dict of the lines each guard saw) | `test_a_run_stopped_inside_an_encounter_resumes_into_the_same_history` (history differs) | CAUGHT (a first stop point, Alice's consult on Bob's first thank-you, did not catch it; the stop was moved to Bob's consult on Alice's first, before the fifth line) |
+| M8 | suppress on any unavailable talk to the speaker | `test_a_line_from_someone_the_world_parted_me_from_is_closed_but_out_of_reach_is_not` | CAUGHT |
+| M9 | K = 0 | `test_a_greeting_repeated_in_a_new_conversation_is_answered`, `test_a_new_line_resets_and_a_short_conversation_never_suppresses` | CAUGHT |
+| M10 | the guard folds digits | the vectors test, `test_a_counteroffer_that_differs_only_in_a_number_is_never_a_repeat` | CAUGHT |
+| M11 | the budget from the first admitted consult, not `conversation-started` | `test_the_budget_counts_from_the_conversations_start_not_from_the_first_consult` | CAUGHT |

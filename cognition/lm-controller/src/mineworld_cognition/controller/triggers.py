@@ -349,11 +349,9 @@ def suppression(
     if observation is not None and _parted(observation, speaker):
         return "closed"
     held = exchange(store, speaker, trigger.event)
-    if held.since is None:
-        return None
     if held.lines - 1 >= CLOSING_SECTION and repeated(held):
         return "repeat"
-    if consult_s > 0 and held.at - held.since >= consult_s:
+    if consult_s > 0 and held.since is not None and held.at - held.since >= consult_s:
         return "budget"
     return None
 
