@@ -25,7 +25,7 @@ ledger is §13.
 
 - [x] C1 pack + exclusions + V1–V3, V5–V8 + S-1 (`2746e2e82`); C1b motivated M6 test (`390b93230`)
 - [x] C2 memory wording (`f3adea9e8`)
-- [x] C3 MODULE_SPEC, README, ARC-384, reference (`71df074e6`)
+- [x] C3 MODULE_SPEC, README, ARC-390, reference (`71df074e6`)
 - [x] C4 CLI goldens (`63e1f2618`): only history fingerprints moved
 - [x] C5 baselines (long record of `390b9323`, baseline check PASS), output
   `/Users/yuema137/mineworld-worktrees/_evidence/cc-a/long-390b9323.txt`, log `…/long-390b9323.log`
@@ -33,7 +33,19 @@ ledger is §13.
 - [x] V4 300-day half: only history fingerprints differ from a base `f635509f` record (ledger §13.5)
 - [x] PR #815 opened; CI on the exact head: see the PR
 
+## LM hold (red-team #815, D-7)
+
+No LM session and no LM demo, hosted ones included, resumes between CC-a's merge and CC-b's merge. Until CC-b, the
+LM prompt still says "answer them" and has no G4, so a seat may `talk` to a partner who has taken leave and be
+refused `conversation-closed`. The primary coordinator owns the hold; the design records it in §12.5 and §13.2 D-7.
+
+## State after the merge with main 4ec7cddc5 (G20-A1)
+
+CC-a is renumbered ARC-390 and conversation v7; CI's two real failures (catalog, guide) are fixed; the CLI goldens
+did not move. Ledger §13.6.
+
 ## Exact next action
 
-Watch CI on #815; repair routine failures (D-7: LM prompt fixtures may move). Keep `target/` until the primary has
-planted their mutant. Merge is the primary's.
+When the slot job finishes: write the baselines from `_evidence/cc-a/long-c19b509bf.txt` (with reason lines), compare
+the 300-day summaries with `_evidence/cc-a/base-default-4ec7cddc.txt`, commit, and push to #815. Keep `target/` for the
+primary's mutant. The merge is the primary's.

@@ -855,7 +855,7 @@ Each commit tracks implementation, deterministic validation and LLM review separ
   - [x] MODULE_SPEC §4.2: the section's new parameter, the action, `how`, parting, v6. (A new paragraph,
     "Conversation closings and parting", after the AD-a paragraph.)
   - [x] README: the parameter table rows (two), a closings paragraph with a `how` table, and the facts header.
-  - [x] ARC-384, with §2's sources. The number was free (`check_decision_ids.py`); the index regenerated.
+  - [x] ARC-390, with §2's sources. The number was free (`check_decision_ids.py`); the index regenerated.
   - [x] The generated reference (`mineworld reference --out docs/reference`): `interaction-list.md` and
     `schema/configure-conversation.schema.json` gain the two parameters.
 - **Validation.**
@@ -863,7 +863,7 @@ Each commit tracks implementation, deterministic validation and LLM review separ
   - [x] Reference regeneration is clean: `mineworld reference --check docs/reference` matches the build.
 - **Review.** Terminology is fixed. Every default cites its source. ARC-67 is stated as unchanged. Done: the
   defaults (0, false) cite Q-CC-2 option A and the 53-minute content value cites Study 1's gamma p99, stated as a
-  model of the tail; ARC-384 and MODULE_SPEC both say `longest_minutes` is world time like `gap` and that ARC-67 is
+  model of the tail; ARC-390 and MODULE_SPEC both say `longest_minutes` is world time like `gap` and that ARC-67 is
   unchanged; no synonym for a defined term is introduced (`Process`, `World`, `System Pack` used as defined).
 
 #### C4 · `test(goldens): conversation v6 in composition lines and summaries`
@@ -1222,6 +1222,9 @@ MUTATIONS REQUIRED:      quote the outer line (the nesting test fails); unwrap a
 ### 12.5 Follow-ups owned elsewhere
 
 - **F4** is filed as issue **#812**, owned by `cognition/lm-controller` (Q-CC-8).
+- **LM hold between CC-a and CC-b** (added 2026-12-10, red-team review of #815): no LM session and no LM demo,
+  hosted ones included, resumes between CC-a's merge and CC-b's merge. The reason is ledger §13.2 D-7. Owned by the
+  primary coordinator.
 - **The 300-day saves** (303 MB, `/Users/yuema137/mineworld-worktrees/_evidence/cc-design/runs/`) are deleted after
   #811 merges. The tables they produced are committed under `evidence/cc-design/`.
 
@@ -1280,6 +1283,12 @@ MUTATIONS REQUIRED:      quote the outer line (the nesting test fails); unwrap a
   conversation moves; none was found in the scripted cassettes on audit (only `milestone_d.jsonl` and
   `price-reporter.jsonl` hold real prompts, both with `Offers: none`). CI's python job is the check.
 
+  **Hold (red-team #815, D-7 point 1): no LM session and no LM demo, hosted ones included, resumes between CC-a's
+  merge and CC-b's.** Until CC-b, the LM prompt still says "answer them" and has no G4, so a seat may `talk` to a
+  partner who has taken leave and be refused `conversation-closed`: a wasted, journaled call, not a world error. The
+  experiments-2 research hold already covers research sessions; this line also covers hosted and demo LM seats,
+  which are not research sessions. The hold lifts when CC-b merges.
+
 - **D-8. M6's motivated half needs its own test.** §9.1 names V4 for M6, but no golden or baseline runs a
   `motivated` seat (the reference worlds' seats are `rule`; `scripts/baselines.txt` has no decision list with
   `motivated`), so V4 cannot see the motivated exclusion. Added `social_tests::a_complete_farewell_is_never_a_choice`
@@ -1328,3 +1337,59 @@ MUTATIONS REQUIRED:      quote the outer line (the nesting test fails); unwrap a
 four reference worlds. The frozen invariant "rule and motivated decisions unchanged" holds by measurement. Since the
 conversation counts are identical too, the longest-conversation re-measure on saves (§6.1) adds nothing, and was not
 re-run.
+
+**Which tree V4 above measured (red-team #815 N2).** The CC-a record was taken from the committed tree at
+`390b93230` (before the rebase; its rebased twin is `dbfe54789`). The commits after it on the reviewed head
+`8cda103a9` were: the rebase onto HOME-a `672c2003c` (the `home` pack, which no reference world enables);
+`3199d1a8f` (baselines, plus doc-comment-only edits); `9fed91bec` (the decision index); `8cda103a9` (the handoff).
+None changes CC-a's compiled behaviour. §13.6 repeats V4 on the merged head.
+
+### 13.6 Merge with main after G20-A1 (#796), and the CI repair (2026-12-10/11)
+
+**CI on `8cda103a9` was red, with two real failures, both from CC-a. Neither was a flake.**
+- `mineworld-acceptance` `client_text::the_catalogs_are_complete_and_consistent` failed in impact-core 3/6 and in
+  removability 3d 5/6 and lm 5/6: `action.end-conversation` had no entry in `en.po` and `zh_Hans.po`. Fixed with the
+  catalog entries `action.end-conversation` ("Say goodbye to {target}" / "和{target}道别"), `.done`, and
+  `reason.conversation-closed` ("conversation closed" / "对话已结束"); `messages.pot` was regenerated. This is the
+  bounded discovery that §9.1 S-1 anticipated, and S-1 now asserts the catalog label. No assertion was loosened.
+- `mineworld-cli` `guide::the_guide_in_this_repository_runs_green` failed in impact-core 6/6 and in removability
+  3d 6/6 and lm 6/6. Two guide pages (`07-rules-of-the-world`, `compare/a-forbidden-action`, each with its zh-CN
+  mirror) print the resolved conversation section, which now holds `longest_minutes: 0` and
+  `part_after_length: false`. Regenerated with `MINEWORLD_WRITE_GUIDE=1`; the diff is exactly those two lines in
+  each of the four blocks. The writer run passed.
+
+**The merge with `origin/main @ 4ec7cddc5`** (G20-A1, "while: on region rule entries; conversation answers
+Provisions") collided with CC-a in four places:
+
+| Collision | Resolution |
+| --- | --- |
+| G20-A1 took **ARC-384** | CC-a's record becomes **ARC-390**. ARC-385 to 387 are taken on open branches (`pr-home-pack.md`), 388 is HOME, and 389 is MSG-a (#816); 390 appeared in no ref (`git log --all -S`). All of CC-a's references were renumbered, on CC-a's own lines only |
+| G20-A1 took **conversation v6** | CC-a is **v7**. The version doc lists both; MODULE_SPEC says "7 (6 was G20-A1's Provisions)", and a v6 save is refused at resume as drift. The composition lines in `inspect.rs` and `social_composition.rs` read v7 |
+| `system.rs`: G20-A1 reads parameters and permissions through the in-force Provisions | CC-a's `resolve` takes `parameters_while` (so `closes_at`, `part_after_length` and the gap honour a `while:` entry). `talk_terms` is `permits_while(...).and_then(parted)`, so the parted check still comes after the Interaction List, now Provision-aware. `react` and `discloses` keep G20-A1's code |
+| `scripts/baselines.txt` | Takes main's; CC-a's keys are re-recorded from a long record of the merged head (below) |
+
+**Bounded deviation D-9:** the version number and the ARC id follow main. The frozen invariant is the version bump
+itself; the number is merge bookkeeping. No frozen invariant changed.
+
+**Size:** `system.rs` is 585 lines after the merge (budget 650); `closing.rs` is 282.
+
+**Validation on the merged head `c19b509bf`** (one heavy-job slot hold, `_evidence/cc-a/slot-job-2.sh`):
+- PASS: `mineworld-conversation` (lib 3, presence 14, closings 8, process 4, forgetting 1, provisions 5),
+  rule-controller 108, motivated 68.
+- PASS: clippy `-D warnings` on the three crates.
+- PASS: `client_text` 6 tests.
+- PASS: `lakeside_bodies` 4, `inspect` 4, `social_composition`, `sleep_until` 2, `posture_life`'s writer.
+- **The CLI goldens did not move:** the decisions 30-day summary equals the committed fixture byte for byte, and
+  lakeside's and posture's records are unchanged.
+- **V4 repeated on the merged head: PASS.** Two records were compared:
+  - CC-a: the long record of `c19b509bf` (2 511 s), `_evidence/cc-a/long-c19b509bf.txt`;
+  - base: main `4ec7cddc5`, built in a temporary worktree (`base-cc-a2`), default profile, 434 s,
+    `_evidence/cc-a/base-default-4ec7cddc.txt`.
+
+  Every `line-300.*` summary line of bodies-yard (336), lakeside (366), market-town (404) and social-cafe (363) is
+  identical, except the history fingerprint line, and the fact counts are equal. The fingerprints are the same as the
+  pre-merge record's, because G20-A1's Provisions are inactive in the reference worlds.
+- **Baselines (red-team N1).** `scripts/baselines.txt` takes main's sections, then is rewritten from the merged
+  head's long record by `ci_parity baseline write`. It holds exactly **four** `reason CC-a #815 …` lines, one per world,
+  each naming ARC-390, SystemVersion 7 and the record `c19b509bf`. `baseline check` PASSES locally (4 worlds × 6
+  keys). The parity check runs nightly, not on a pull request, so the remote check is the next nightly.
