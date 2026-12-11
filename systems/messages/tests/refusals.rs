@@ -92,11 +92,15 @@ fn every_refusal_by_name_in_order() {
         NINE,
         code("body-too-large"),
     );
-    let blank = SendMessage::letter(to(&town, &["cy"]), LetterBody::new("   \n "));
-    let invalid = town.act("ana", &blank, NINE).0;
-    assert!(
-        matches!(&invalid, ActionResult::Rejected(Rejection::System { code, .. }) if code.as_str() == "body-invalid"),
-        "{invalid:?}"
+    let blank = || Rejection::System {
+        code: mineworld_contracts::RejectionCode::from_static("body-invalid"),
+        detail: Some("the letter is blank".to_owned()),
+    };
+    refused(
+        &mut town,
+        |town| SendMessage::letter(to(town, &["cy"]), LetterBody::new("   \n ")),
+        NINE,
+        blank(),
     );
     refused(
         &mut town,
@@ -111,6 +115,31 @@ fn every_refusal_by_name_in_order() {
         |town| letter(town, &["vic"], "This body is far too long").on(ChannelName::new("call")),
         NINE,
         code("unknown-channel"),
+    );
+    // Adjacent pairs, each pinning one step of the order.
+    refused(
+        &mut town,
+        |town| letter(town, &["vic"], "This body is far too long"),
+        NINE,
+        code("recipient-unreachable"),
+    );
+    refused(
+        &mut town,
+        |town| {
+            letter(town, &["cy"], "This body is far too long")
+                .replying_to(MessageId::new(town.person("cy"), 9))
+        },
+        NINE,
+        code("body-too-large"),
+    );
+    refused(
+        &mut town,
+        |town| {
+            SendMessage::letter(to(town, &["cy"]), LetterBody::new("  "))
+                .replying_to(MessageId::new(town.person("cy"), 9))
+        },
+        NINE,
+        blank(),
     );
 
     // A dead recipient is unknown at the post office.
@@ -163,4 +192,44 @@ fn the_twenty_first_letter_in_a_day_is_over_the_daily_limit() {
     accepted(&result, "another sender");
     let (result, _) = town.send("ana", &["cy"], "A new day.", first + DAY + 1);
     accepted(&result, "the window rolled");
+}
+
+/// A far window that cannot hold a post-hours instant is refused at load (red team N2): under the
+/// default 10:00–16:00 the post is closed 18 h a day, so max − min must be at least 18 h.
+#[test]
+fn a_far_window_with_no_opening_is_refused_at_load() {
+    for (far, admitted) in [
+        ("{ min: \"2d\", max: \"2d\" }", false),
+        ("{ min: \"2d\", max: \"65h\" }", false),
+        ("{ min: \"2d\", max: \"66h\" }", true),
+    ] {
+        let yaml = format!("letter: {{ far: {far} }}\n");
+        match support::decode_messages(&yaml) {
+            Ok(_) => assert!(admitted, "{far} should be refused"),
+            Err(refused) => {
+                assert!(!admitted, "{far}: {refused}");
+                assert!(refused.contains("letter.far"), "{refused}");
+            }
+        }
+    }
+    // With the window admitted, the narrowest far letter still lands within [min, max] and in hours.
+    let mut town = Town::begin(&Recipe::messages(&format!(
+        "{}letter: {{ far: {{ min: \"2d\", max: \"66h\" }} }}\n",
+        support::TWO_AREAS
+    )));
+    for (index, at) in [0, 7 * HOUR, 9 * HOUR + 30 * MINUTE, 13 * HOUR]
+        .into_iter()
+        .enumerate()
+    {
+        let sender = ["ana", "ben", "cy", "ana"][index];
+        let (result, facts) = town.send(sender, &["dee"], "Far.", HOUR + at);
+        accepted(&result, "a far letter");
+        let letter = support::of::<mineworld_messages::MessageSent>(&facts)[0]
+            .letter()
+            .clone();
+        let delay = letter.deliver_at.seconds() - letter.sent_at.seconds();
+        assert!((2 * DAY..=66 * HOUR).contains(&delay), "{delay}");
+        let of_day = letter.deliver_at.seconds().rem_euclid(DAY);
+        assert!((10 * HOUR..16 * HOUR).contains(&of_day), "{of_day}");
+    }
 }

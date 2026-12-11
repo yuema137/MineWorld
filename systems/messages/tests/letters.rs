@@ -336,3 +336,61 @@ fn a_full_mailbox_returns_the_letter() {
     assert_eq!(returned[0].id().sender(), town.person("ben"));
     assert_eq!(returned[0].reason(), Undeliverable::MailboxFull);
 }
+
+/// r6 Q10: a sender with no home posts from where they are, like a postmark. Vic, homeless, posts from
+/// the street (the town's area) and later from the farm (the country's): each letter is local to the
+/// recipient in the same area — a day, to the next opening — and far to the other.
+#[test]
+fn a_homeless_sender_posts_from_where_they_are() {
+    let mut town = Town::begin(&Recipe::messages(TWO_AREAS));
+    let delay = |letter: &mineworld_messages::Letter| {
+        letter.deliver_at.seconds() - letter.sent_at.seconds()
+    };
+    let far = 2 * DAY..=5 * DAY;
+
+    // From the street, in the town's area.
+    let (result, facts) = town.send("vic", &["cy"], "From the street, to the cottage.", NINE);
+    accepted(&result, "vic posts in town");
+    let to_town = sent(&facts);
+    assert_eq!(
+        to_town.deliver_at.seconds(),
+        DAY + 10 * HOUR,
+        "local: a day, to the next opening"
+    );
+    let (_, facts) = town.send(
+        "vic",
+        &["dee"],
+        "From the street, to the farm.",
+        NINE + MINUTE,
+    );
+    let to_country = sent(&facts);
+    assert!(
+        far.contains(&delay(&to_country)),
+        "far: {}",
+        delay(&to_country)
+    );
+
+    // From the farm, in the country's area: the same recipients, the other way round.
+    town.walk("vic", "farm", NINE + HOUR);
+    let (_, facts) = town.send(
+        "vic",
+        &["dee"],
+        "From the farm, to the farm.",
+        NINE + 2 * HOUR,
+    );
+    let local = sent(&facts);
+    assert_eq!(
+        local.deliver_at.seconds(),
+        DAY + 11 * HOUR,
+        "local from the farm"
+    );
+    let (_, facts) = town.send(
+        "vic",
+        &["cy"],
+        "From the farm, to the cottage.",
+        NINE + 3 * HOUR,
+    );
+    let back = sent(&facts);
+    assert!(far.contains(&delay(&back)), "far: {}", delay(&back));
+    assert!(hours().contains(back.deliver_at) && hours().contains(to_country.deliver_at));
+}

@@ -1509,7 +1509,8 @@ empty file takes the defaults. `letter.local` (default `"1d"`) is the delay with
 `"<n>h"` or `"<n>d"` within 1 hour … 60 days; `letter.post_hours` (default `"10:00..16:00"`) the daily hours a
 letter is put in a mailbox; `letter.postage: { amount, currency }` (default `"0"`) a decimal in the world
 currency's major units, with `currency` naming economy's currency by name or symbol, required above 0;
-`letter.per_day` (1 … 96, default 20) the letters one sender may post in any 24 hours. `max_recipients`
+`letter.per_day` (1 … 96, default 20) the letters one sender may post in any 24 hours, a rolling window. A `far`
+window shorter than the post's daily closed time (`24 h − post_hours`) is refused. `max_recipients`
 (1 … 32, default 8), `max_body_bytes` (1 … 16 000, default 4 000, counted after NFC normalization) and
 `mailbox_max` (1 … 256, default 64) bound a letter and a home mailbox. `postal_areas` maps an area name to
 Places (each in at most one area; a Place in none is its own area; empty puts the whole world in one area).

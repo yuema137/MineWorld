@@ -258,6 +258,20 @@ impl TryFrom<RawMessagesConfiguration> for MessagesConfiguration {
         if far.0 > far.1 {
             return Err("letter.far: min is longer than max".to_owned());
         }
+        let post_hours = raw
+            .letter
+            .post_hours
+            .unwrap_or_else(|| PostHours::new(36_000, 57_600));
+        // Every far letter must be able to arrive inside post hours within [min, max] (§12): the
+        // window, max − min long, must span the daily closed time, whatever hour it starts.
+        let closed = 86_400 - (post_hours.close() - post_hours.open());
+        if far.1.seconds() - far.0.seconds() < closed {
+            return Err(format!(
+                "letter.far: max − min is {} s, shorter than the {closed} s a day the post is \
+                 closed under post_hours, so a far letter could find no opening between min and max",
+                far.1.seconds() - far.0.seconds()
+            ));
+        }
         let postage = raw.letter.postage.unwrap_or_default();
         if !postage.amount.is_zero() {
             if raw.postage_payee.is_none() {
@@ -292,10 +306,7 @@ impl TryFrom<RawMessagesConfiguration> for MessagesConfiguration {
         Ok(Self {
             local: raw.letter.local.unwrap_or_else(|| delay("1d")),
             far,
-            post_hours: raw
-                .letter
-                .post_hours
-                .unwrap_or_else(|| PostHours::new(36_000, 57_600)),
+            post_hours,
             postage,
             per_day: bounded("letter.per_day", raw.letter.per_day, 20, (1, PER_DAY_MAX))?,
             max_recipients: bounded("max_recipients", raw.max_recipients, 8, (1, RECIPIENTS_MAX))?,

@@ -679,3 +679,22 @@ otherwise.
   precedent `action.publish-notice`). *Fix (C4):* the four labels (`…`, `….done`) in `en.po` and `zh_Hans.po`,
   `messages.pot` regenerated with `MINEWORLD_WRITE_POT=1`. *Validation:* `cargo test -p mineworld-acceptance --test
   client_text` 6 PASS locally. No assertion changed.
+
+  **CI round 2 (head 6cf3c6a31): PASS** — 53 checks pass, none fail (PR comment on #816).
+
+  **Red team (`_reviews/816-20261210.md`): PASS-WITH-NITS on condition C1.** One push (C5), with origin/main merged:
+  - *C1 (Q10 untested):* `letters::a_homeless_sender_posts_from_where_they_are` — vic, homeless, posts from the
+    street (town) to cy (local: day 1 10:00) and to dee (far, [2d, 5d]), then from the farm (country) to dee (local:
+    day 1 11:00) and to cy (far). Mutant M10 (drop `.or_else(location)` in `delivery::origin`): see results below.
+  - *N1:* `body-invalid` now goes through `refused()` (exact rejection with its detail, no facts, unchanged state);
+    three adjacent-pair cases pin the order: unreachable + too large → `recipient-unreachable`; too large + unknown
+    reply → `body-too-large`; blank + unknown reply → `body-invalid`. Mutant M11 (swap reachability and the body
+    check in `judge.rs`): see below.
+  - *N2:* a `far` window shorter than the post's daily closed time (`24 h − post_hours`) is refused at load
+    (`letter.far: …`); `refusals::a_far_window_with_no_opening_is_refused_at_load` (2d/2d and 2d/65h refused, 2d/66h
+    admitted, and four letters in that narrowest window land in [min, max] and in hours). `far_arrival`'s fallback is
+    now unreachable for any admitted configuration.
+  - *N3:* ARC-389, MODULE_SPEC and the README state the rolling 24 h window (and the N2 rule).
+  - *N4:* `KNOWS_RELATION` (pub const, comment naming the owner) and `privacy::the_knows_id_is_relationships_own`,
+    asserting it equals `mineworld_relationships::knows()`.
+  - *N5:* process only (recorded above).

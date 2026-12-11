@@ -289,10 +289,15 @@ fn no_target(intent: &ActionIntent) -> Result<(), Rejection> {
     }
 }
 
-/// The relation type whose edges say whom a person knows: relationships' `knows`, named by its id —
+/// The id of the relation type whose edges say whom a person knows. **Owned by `relationships`**
+/// (`systems/relationships/src/system.rs`, `knows()`, `ARC-28`); restated here by id because
 /// relationships will hear `message-read` (MSG-c), so this crate cannot depend on it.
+/// `tests/privacy.rs` `the_knows_id_is_relationships_own` fails if relationships renames it.
+pub const KNOWS_RELATION: &str = "knows";
+
+/// [`KNOWS_RELATION`] as a relation type id.
 fn knows() -> RelationTypeId {
-    RelationTypeId::new("knows").expect("a legal relation type name")
+    RelationTypeId::new(KNOWS_RELATION).expect("a legal relation type name")
 }
 
 impl PerceptionProvider for MessagesSystem {

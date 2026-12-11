@@ -129,3 +129,12 @@ fn known_people_are_disclosed_with_has_postal_address_only() {
     let seen = town.observe("cy", NINE + 2 * MINUTE);
     assert!(record::<PostalAddresses>(&seen, ana, "postal-addresses").is_none());
 }
+
+/// Red team N4: messages reads relationships' `knows` edges by id; this pins the id to the owner's.
+#[test]
+fn the_knows_id_is_relationships_own() {
+    assert_eq!(
+        mineworld_messages::KNOWS_RELATION,
+        mineworld_relationships::knows().as_str()
+    );
+}

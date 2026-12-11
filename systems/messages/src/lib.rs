@@ -66,5 +66,5 @@ pub use event::{
 };
 pub use mineworld_messages_postage::{MessageId, PostageRequested};
 pub use post::{DeliveryProcess, PostProcess};
-pub use system::{BIOGRAPHICAL, MessagesSystem};
+pub use system::{BIOGRAPHICAL, KNOWS_RELATION, MessagesSystem};
 pub use timing::{Delay, PostHours};

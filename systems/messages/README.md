@@ -12,7 +12,7 @@ letter:
   far: { min: "2d", max: "5d" }   # between postal areas, drawn per letter
   post_hours: "10:00..16:00"      # letters reach mailboxes only within these hours
   postage: { amount: "0" }        # e.g. { amount: "0.82", currency: USD } with postage_payee
-  per_day: 20                     # letters one sender may post in any 24 hours
+  per_day: 20                     # letters one sender may post in any 24 hours (rolling, not per date)
 max_recipients: 8
 max_body_bytes: 4000
 mailbox_max: 64
