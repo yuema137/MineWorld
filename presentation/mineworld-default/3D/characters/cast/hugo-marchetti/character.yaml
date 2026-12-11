@@ -184,36 +184,38 @@
     },
     "pass": false,
     "tolerances_sha256": "fd271e6488faf8136f9644977cba33ca833da1f9385828ea5274a110def25785",
-    "tolerances": "tools/character_pipeline/contact_tolerances.json",
-    "measured_by": "tools/character_pipeline/cast.py ground (pose_sheet.gd --ground-only --dump-frames, mwcast/gait.py, Godot 4.7.2-stable (official))",
     "neck": {
       "bind_mm": 129.8,
-      "rest_mm": 124.4,
+      "rest_mm": 126.4,
       "stand_mm": [
-        126.3,
-        128.0
+        126.1,
+        127.3
+      ],
+      "stand_change_mm": [
+        -3.8,
+        -2.5
       ],
       "stand_ratio": [
-        0.0761,
-        0.0771
+        0.0759,
+        0.0767
       ],
       "bind_ratio": 0.0782,
-      "worst_ratio": 0.0771,
+      "worst_ratio": 0.0767,
       "band_ratio": [
         0.0469,
         0.0758
       ],
       "stature_m": 1.66,
       "head_pitch_deg": [
-        2.0,
-        6.1
+        -0.8,
+        3.3
       ],
-      "head_agreement_mm": 1.2,
+      "head_agreement_mm": 1.1,
       "rest_fixes_deg": {
         "Spine": 0.0,
         "Chest": 0.0,
         "UpperChest": 0.0,
-        "Neck": 23.4,
+        "Neck": 20.7,
         "LeftShoulder": 16.3,
         "RightShoulder": 15.2,
         "LeftUpperArm": 54.5,
@@ -226,11 +228,13 @@
         "RightLowerLeg": 0.0
       },
       "frames": 132,
-      "tilt_deg": 23.4,
-      "scene_sha256": "6038fcbd5d61a772c29cd9ad3912e83fb366b67a2b4ac04c8ebb759931627bd7",
+      "tilt_deg": 20.7,
+      "scene_sha256": "f5567fb540c2b46c5e0638b2e86d25f739d58251dfc17da1c41df0eae87092fb",
       "sex": "male",
       "reference": "tools/character_pipeline/neck_reference.json"
-    }
+    },
+    "tolerances": "tools/character_pipeline/contact_tolerances.json",
+    "measured_by": "tools/character_pipeline/cast.py ground (pose_sheet.gd --ground-only --dump-frames, mwcast/gait.py, Godot 4.7.2-stable (official))"
   },
   "stand_gates": {
     "frames": 395,
@@ -675,7 +679,7 @@
             "trunk_back_mm": [
               -274.7,
               4,
-              218.8,
+              218.9,
               88
             ]
           },

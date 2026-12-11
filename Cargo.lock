@@ -1091,6 +1091,7 @@ name = "mineworld-conversation"
 version = "0.1.0"
 dependencies = [
  "mineworld-contracts",
+ "mineworld-governance",
  "mineworld-kernel",
  "mineworld-movement",
  "mineworld-persistence",

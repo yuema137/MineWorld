@@ -60,9 +60,9 @@
     "hold_slide_mm": 109.2,
     "source": "the 3D client's own Stand and Walk poses of this export, dumped by cast.py ground --dump-pose",
     "source_file": "carol-mensah.gltf",
-    "source_sha256": "fa19912f98f077947cb31a747408f668efa3c43316b9909ee61a0902ed2c115d",
-    "source_bin_sha256": "11a95824437de67dd07dd65ad2100d58c758cdd368d2ff37f95d35b604f07101",
-    "pose_sha256": "b644e1ffe408a5c7a052cdf3cfba251f94a6185606e6a58bbd5ba4e9e7436b4d",
+    "source_sha256": "f831681c1bc1e399289118c4626da62c1898b96a138fd227a90f6af5411025d5",
+    "source_bin_sha256": "f4f7fb51a1ea10735c10fe8043af20523e6fc93264eedeeb15387bfae2070977",
+    "pose_sha256": "bc33c539714d9427418284da75d33fa1c5eb326911d2a18049e4a78697940c0a",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",
