@@ -1,34 +1,34 @@
 [mineworld] run Social Café (social-cafe): seats alice, bob, carol, dev, erin, felix, grace, hana, ivan, visitor, wanderer; seed 7; to day 30; pace 900s; in memory
-day 1  revision -  facts 4527
-day 2  revision -  facts 8576
-day 3  revision -  facts 12782
-day 4  revision -  facts 16976
-day 5  revision -  facts 21129
-day 6  revision -  facts 25463
-day 7  revision -  facts 29662
-day 8  revision -  facts 33681
-day 9  revision -  facts 37795
-day 10  revision -  facts 42099
-day 11  revision -  facts 46240
-day 12  revision -  facts 50360
-day 13  revision -  facts 54482
-day 14  revision -  facts 58500
-day 15  revision -  facts 62701
-day 16  revision -  facts 66916
-day 17  revision -  facts 71135
-day 18  revision -  facts 75232
-day 19  revision -  facts 79417
-day 20  revision -  facts 83729
-day 21  revision -  facts 87842
-day 22  revision -  facts 91728
-day 23  revision -  facts 96030
-day 24  revision -  facts 100179
-day 25  revision -  facts 104231
-day 26  revision -  facts 108347
-day 27  revision -  facts 112506
-day 28  revision -  facts 116654
-day 29  revision -  facts 120766
-day 30  revision -  facts 125169
+day 1  revision -  facts 4538
+day 2  revision -  facts 8587
+day 3  revision -  facts 12793
+day 4  revision -  facts 16987
+day 5  revision -  facts 21140
+day 6  revision -  facts 25474
+day 7  revision -  facts 29673
+day 8  revision -  facts 33692
+day 9  revision -  facts 37806
+day 10  revision -  facts 42110
+day 11  revision -  facts 46251
+day 12  revision -  facts 50371
+day 13  revision -  facts 54493
+day 14  revision -  facts 58511
+day 15  revision -  facts 62712
+day 16  revision -  facts 66927
+day 17  revision -  facts 71146
+day 18  revision -  facts 75243
+day 19  revision -  facts 79428
+day 20  revision -  facts 83740
+day 21  revision -  facts 87853
+day 22  revision -  facts 91739
+day 23  revision -  facts 96041
+day 24  revision -  facts 100190
+day 25  revision -  facts 104242
+day 26  revision -  facts 108358
+day 27  revision -  facts 112517
+day 28  revision -  facts 116665
+day 29  revision -  facts 120777
+day 30  revision -  facts 125180
 consults   85343
 requests   accept-invitation accepted 911
 requests   decline-invitation accepted 381
@@ -55,6 +55,7 @@ facts      daylight-changed 180
 facts      gave-way 6335
 facts      group-activity-ended 908
 facts      group-activity-started 909
+facts      housed 11
 facts      invitation-accepted 911
 facts      invitation-declined 381
 facts      invited 1423
@@ -80,4 +81,4 @@ facts      walk-ended 11337
 facts      walk-started 11337
 activity   days 1-30  alice move 4498 talk 725  bob move 7173 talk 742  carol move 4133 talk 888  dev move 4121 talk 758  erin move 5529 talk 850  felix move 4277 talk 873  grace move 3719 talk 925  hana move 3696 talk 713  ivan move 6777 talk 775  visitor move 5091 talk 747  wanderer move 5154 talk 545
 faults     0
-history    125169 facts, fingerprint 04f68bfe69d3f76f (FNV-1a 64, for reading; not evidence)
+history    125180 facts, fingerprint bf821ce783ed582a (FNV-1a 64, for reading; not evidence)
