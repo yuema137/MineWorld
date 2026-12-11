@@ -13,6 +13,10 @@ mineworld-kernel = { workspace = true }
 mineworld-presence = { workspace = true }
 # What the build needs to know about this pack, said by the pack (DECISIONS.md ARC-33).
 mineworld-sdk = { workspace = true }
+# governance-configured, provision-enacted and provision-repealed's published types only (ARC-384, ARC-88's
+# pattern): conversation hears them and is not a dependent of governance's system — a world without
+# governance installs conversation, and a section naming `while:` requires it.
+mineworld-governance = { path = "../governance" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
