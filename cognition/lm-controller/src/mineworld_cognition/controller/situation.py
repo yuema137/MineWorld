@@ -48,6 +48,7 @@ VOTE = ActionTypeId("vote")
 PROPOSE = ActionTypeId("propose")
 SLEEP = ActionTypeId("sleep")
 TALK = ActionTypeId("talk")
+END_CONVERSATION = ActionTypeId("end-conversation")
 DAY_S = 86_400
 
 
@@ -141,6 +142,9 @@ class Situation(CognitionModel):
     """When my alarm rings, while I sleep and sleep discloses it (to the sleeper only)."""
     sleep_offered: bool = False
     """Whether sleep offers me `sleep` now (S35 N-e): the act takes `minutes`, so its offer is never complete."""
+    end_with: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
+    """The people conversation offers me `end-conversation` with now, by label (pr-conversation-closings G1): the
+    partners of my running, unparted conversations. Empty, and left out of the log, when none is offered."""
     governance: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
     """The provisions and my open ballots, as `governance` discloses them to me (ARC-380), one line each;
     empty, and left out of the log, in a world without governance."""
@@ -177,6 +181,13 @@ class Situation(CognitionModel):
             label = None if affordance.target is None else labels.get(affordance.target)
             if label is not None and label not in talk_to:
                 talk_to.append(label)
+        end_with: list[str] = []
+        for affordance in observation.affordances:
+            if affordance.action_type != END_CONVERSATION or not affordance.available:
+                continue
+            label = None if affordance.target is None else labels.get(affordance.target)
+            if label is not None and label not in end_with:
+                end_with.append(label)
         ballots = _ballots(observation)
         offers = tuple(
             Offer(
@@ -210,6 +221,7 @@ class Situation(CognitionModel):
             at=observation.at,
             present=tuple(present),
             talk_to=tuple(talk_to),
+            end_with=tuple(end_with),
             offers=offers,
             plans=_plans(next_part, places),
             places=places,

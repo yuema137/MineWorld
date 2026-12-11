@@ -85,6 +85,7 @@ from mineworld_cognition.controller.triggers import (
     Asked,
     Felt,
     Greetings,
+    Guard,
     Pending,
     body_of,
     cancel_until_done,
@@ -210,6 +211,7 @@ class SeatRunner:
         self._held: HeldSeat | None = None
         self._store: SeatView | None = None
         self._pending = Pending()
+        self._guard = Guard(self._controller.consult_minutes * 60)
         self._newest: Seen | None = None
         self._observed = asyncio.Event()
         self._written: int | None = None
@@ -434,10 +436,11 @@ class SeatRunner:
             # A seat no filler lists detects exactly as before fillers (I-d-8): no `due_events` is passed.
             due = self._due_events(store)
             found = detect(*arguments, due_events=due) if due else detect(*arguments)
+            newest = None if self._newest is None else self._newest.frame.observation
             for trigger in found:
                 if trigger.kind == "arrived":
                     self._greetings.arrived(trigger, heard_at[trigger.event])
-                else:
+                elif self._guard.admits(trigger, store, newest):
                     self._pending.offer(trigger, heard_at[trigger.event], self._clock())
             if self._newest is not None:
                 self._greetings.offer(self._newest.frame.observation, self._pending, self._clock())
@@ -784,7 +787,7 @@ class SeatRunner:
 
     def _counters(self) -> Counters:
         return counters_from(self._records).model_copy(
-            update=self._runner_counts | self._pending.counts()
+            update=self._runner_counts | self._pending.counts() | self._guard.counts()
         )
 
     def _close(self) -> None:

@@ -1,0 +1,115 @@
+{
+ "about": "Shared normal-form vectors of the loop measure (loop_share.py) and the LM controller's repeat guard (pr-conversation-closings D-CC-9 G5, M1). 'measure' was computed by running the real loop_share.py; 'guard' equals it on every vector without digits and keeps the digits (written by hand) on the others ('digits': true).",
+ "source": "research/experiments-2 @ 728dd16e7, .structured-coding/plans/research-use/evidence/experiments-2/scripts/loop_share.py",
+ "source_sha256": "b565a6058ba4a9f9fc6a6c0774f8cb14804fa4a7cb2f136e67b95f8092d80a31",
+ "vectors": [
+  {
+   "text": "Thanks, Alice. I will.",
+   "measure": "thanks alice i will",
+   "guard": "thanks alice i will",
+   "digits": false
+  },
+  {
+   "text": "thanks alice i will",
+   "measure": "thanks alice i will",
+   "guard": "thanks alice i will",
+   "digits": false
+  },
+  {
+   "text": "Thanks,  Alice!  I will...",
+   "measure": "thanks alice i will",
+   "guard": "thanks alice i will",
+   "digits": false
+  },
+  {
+   "text": "You're welcome, Bob. Enjoy the quiet start.",
+   "measure": "you re welcome bob enjoy the quiet start",
+   "guard": "you re welcome bob enjoy the quiet start",
+   "digits": false
+  },
+  {
+   "text": "You’re welcome, Bob — enjoy the quiet start!",
+   "measure": "you re welcome bob enjoy the quiet start",
+   "guard": "you re welcome bob enjoy the quiet start",
+   "digits": false
+  },
+  {
+   "text": "THANK YOU, ALICE, I WILL!",
+   "measure": "thank you alice i will",
+   "guard": "thank you alice i will",
+   "digits": false
+  },
+  {
+   "text": "Café crème?",
+   "measure": "café crème",
+   "guard": "café crème",
+   "digits": false
+  },
+  {
+   "text": "Café crème?",
+   "measure": "café crème",
+   "guard": "café crème",
+   "digits": false
+  },
+  {
+   "text": "Straße",
+   "measure": "strasse",
+   "guard": "strasse",
+   "digits": false
+  },
+  {
+   "text": "「こんにちは」、ボブ。",
+   "measure": "こんにちは ボブ",
+   "guard": "こんにちは ボブ",
+   "digits": false
+  },
+  {
+   "text": "I'll pay 5",
+   "measure": "i ll pay #",
+   "guard": "i ll pay 5",
+   "digits": true
+  },
+  {
+   "text": "I'll pay 7",
+   "measure": "i ll pay #",
+   "guard": "i ll pay 7",
+   "digits": true
+  },
+  {
+   "text": "See you at 10:30.",
+   "measure": "see you at ## ##",
+   "guard": "see you at 10 30",
+   "digits": true
+  },
+  {
+   "text": "See you at 11:00.",
+   "measure": "see you at ## ##",
+   "guard": "see you at 11 00",
+   "digits": true
+  },
+  {
+   "text": "Ballot 2: 3 votes yes.",
+   "measure": "ballot # # votes yes",
+   "guard": "ballot 2 3 votes yes",
+   "digits": true
+  },
+  {
+   "text": "Ballot 2: 4 votes yes.",
+   "measure": "ballot # # votes yes",
+   "guard": "ballot 2 4 votes yes",
+   "digits": true
+  },
+  {
+   "text": "Room ٣ please",
+   "measure": "room # please",
+   "guard": "room ٣ please",
+   "digits": true
+  },
+  {
+   "text": "",
+   "measure": "",
+   "guard": "",
+   "digits": false
+  }
+ ]
+}
