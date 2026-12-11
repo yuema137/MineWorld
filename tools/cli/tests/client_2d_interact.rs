@@ -219,8 +219,8 @@ async fn takes_leave_of_alice_and_sees_the_conversation_closed() {
     assert_eq!(farewell["complete"], true, "{farewell}");
     let label = farewell["label"].as_str().expect("a label");
     assert!(
-        !label.contains("end-conversation") && label.to_lowercase().contains("end conversation"),
-        "a readable label: {label}"
+        !label.contains("end-conversation") && label.starts_with("Say goodbye to "),
+        "the catalog's label (`action.end-conversation`), never the raw id: {label}"
     );
 
     let last = shown.last().expect("Alice's menu was reopened");
