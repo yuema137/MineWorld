@@ -482,12 +482,15 @@ class _PreemptedCalls:
     def __init__(self, drawn: list[Drawn]) -> None:
         self.drawn = drawn
         self.ranges: list[tuple[int, int]] = []
+        self.slots: set[int] = set()
+        """The pending slots (one per LM seat) that ran consults: the cut assumes one (`_loggable`)."""
 
     def wrap(self, run: Any) -> Any:  # noqa: ANN401
         """`Pending.unless_preempted`, recording the draws made while each preempted consult ran."""
         ranges, drawn = self.ranges, self.drawn
 
         async def tracked(pending: Pending, consult: Any, current: Any) -> Any:  # noqa: ANN401
+            self.slots.add(id(pending))
             start, before = len(drawn), pending.preempted
             result = await run(pending, consult, current)
             if pending.preempted > before:
@@ -498,7 +501,11 @@ class _PreemptedCalls:
 
 
 def _loggable(drawn: list[Drawn], preempted: list[tuple[int, int]]) -> list[Drawn]:
-    """The draws a decision log can hold: every draw but exactly the calls of preempted consults."""
+    """The draws a decision log can hold: every draw but exactly the calls of preempted consults.
+
+    Precondition: one LM seat drives the script. Its consults then run one at a time, so the draws made while a
+    preempted consult ran are that consult's alone. With two seats another seat's calls could fall inside the range.
+    Scenario A asserts it (`_PreemptedCalls.slots`)."""
     cut = {index for start, end in preempted for index in range(start, end)}
     return [draw for index, draw in enumerate(drawn) if index not in cut]
 
@@ -763,6 +770,9 @@ def test_a_the_world_stays_valid_under_thirty_percent_garbage_and_five_percent_f
         # Each call drew what the schedule fixed for its index before the run, and every logged call is read back
         # as that draw. The calls of a preempted consult are never logged (#813), and a call the stop cut short is
         # not logged either, so the log is a prefix of the draws without exactly those of preempted consults.
+        assert len(preempted.slots) <= 1, (
+            f"scenario A drives one LM seat, as `_loggable` assumes, but {len(preempted.slots)} consulted"
+        )
         assert len(preempted.ranges) == _count(_last_counters(store), "preempted_consults"), (
             f"the preempted consults seen ({preempted.ranges}) are not the runner's count"
         )
