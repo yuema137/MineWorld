@@ -6,15 +6,15 @@
  "plant_arm_adduct_deg": 0.0,
  "hips_m": 0.9675,
  "inputs": {
-  "clients/3d-spike/assets/characters/cast/dev-raman/dev-raman.bin": "f9042d5bf2d86c18b9c9afddfdfe8b65515719d23756673d80363fbafd20128d",
-  "clients/3d-spike/assets/characters/cast/dev-raman/dev-raman.gltf": "8a593e701c0513dd3d09ae2e4d9b37077ac2155518f569b0de837ff415b1cdb1",
+  "clients/3d-spike/assets/characters/cast/dev-raman/dev-raman.bin": "b4fb0f259accef66bac2cb85c0e7a496bcbd34d257d83dffb4c8acdf3ae9f1ae",
+  "clients/3d-spike/assets/characters/cast/dev-raman/dev-raman.gltf": "dcd2b4c39508cc446bda0692782124a8c8c407e3fa6a88fe0b19e23b95e5d5de",
   "clients/3d-spike/assets/characters/stand_lib.glb": "a632e3c2c3c0543908123f1ae50f8e26e27798137e0682aee0097fa665f1a1cb",
   "clients/3d-spike/scripts/hand_pose.gd": "bebc6daedabba0afdf7a57d314f647b68df901a4747b924f6c8cbaf3d00b168f",
   "clients/3d-spike/scripts/posture.gd": "430d926439ba6835d314e04a5a6b7ed0ca8fbb9a7ee69726a0b7dd3a5eff672f",
   "tools/character_pipeline/contact_tolerances.json": "fd271e6488faf8136f9644977cba33ca833da1f9385828ea5274a110def25785",
   "tools/character_pipeline/mwcast/arm_bake.py": "00ebe603f5ff8c783cce1b399048124803f9abd2490a08dd025edee43ef94061"
  },
- "inputs_sha256": "cc091e6b9080bdaba9f9924badafc1ffd74e6081a5759ffe5db08681188077cf",
+ "inputs_sha256": "a122d0e9bf2445f060866dfa367943f406c7a6a9a7ddf03d7c143c5d0e4faca8",
  "measured_by": "tools/character_pipeline/cast.py arm-bake (pose_sheet.gd --ground-only --arm-clearance off --stand-full, mwcast/arm_bake.py, Godot 4.7.2-stable (official))",
  "frames": 395,
  "fps": 30.0,

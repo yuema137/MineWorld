@@ -6,15 +6,15 @@
  "plant_arm_adduct_deg": 0.0,
  "hips_m": 0.9741,
  "inputs": {
-  "clients/3d-spike/assets/characters/cast/bruno-lindqvist/bruno-lindqvist.bin": "a7f4604d58bc43e97c4ab76e87d90a1bcdf344010599972918ec038c04656c2a",
-  "clients/3d-spike/assets/characters/cast/bruno-lindqvist/bruno-lindqvist.gltf": "3e74090012ef675052ee5dd625ba3ba571358a4e4d5943948a61f091129b5d63",
+  "clients/3d-spike/assets/characters/cast/bruno-lindqvist/bruno-lindqvist.bin": "ddafb2b709cbf627bd95e4520ba4c12131cace2a4a98be1fc3007be1393c14d8",
+  "clients/3d-spike/assets/characters/cast/bruno-lindqvist/bruno-lindqvist.gltf": "6f271e76d62e7065265f0e031d2667858d8d3dbfd73df9223afc88d5dd30f2ac",
   "clients/3d-spike/assets/characters/stand_lib.glb": "a632e3c2c3c0543908123f1ae50f8e26e27798137e0682aee0097fa665f1a1cb",
   "clients/3d-spike/scripts/hand_pose.gd": "bebc6daedabba0afdf7a57d314f647b68df901a4747b924f6c8cbaf3d00b168f",
   "clients/3d-spike/scripts/posture.gd": "430d926439ba6835d314e04a5a6b7ed0ca8fbb9a7ee69726a0b7dd3a5eff672f",
   "tools/character_pipeline/contact_tolerances.json": "fd271e6488faf8136f9644977cba33ca833da1f9385828ea5274a110def25785",
   "tools/character_pipeline/mwcast/arm_bake.py": "00ebe603f5ff8c783cce1b399048124803f9abd2490a08dd025edee43ef94061"
  },
- "inputs_sha256": "0379b4ca1c7822b22a803ef34074ae37da3f0946cf902be51af27ca1c37aa795",
+ "inputs_sha256": "eb0d7a55dec71f39e005e5c1a99593b801db9a7331e453c8f101bb5d04f35c84",
  "measured_by": "tools/character_pipeline/cast.py arm-bake (pose_sheet.gd --ground-only --arm-clearance off --stand-full, mwcast/arm_bake.py, Godot 4.7.2-stable (official))",
  "frames": 395,
  "fps": 30.0,

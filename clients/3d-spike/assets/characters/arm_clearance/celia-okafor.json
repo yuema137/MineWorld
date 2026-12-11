@@ -6,15 +6,15 @@
  "plant_arm_adduct_deg": 0.0,
  "hips_m": 0.9634,
  "inputs": {
-  "clients/3d-spike/assets/characters/cast/celia-okafor/celia-okafor.bin": "b7e287b0c11baff343b7e407ff4a7125748236cc1147470a57a88ec0cfc06569",
-  "clients/3d-spike/assets/characters/cast/celia-okafor/celia-okafor.gltf": "51e1181d26b5e9129f513a5757ff297ccf6136f664cbc1242aecdec695f46a8c",
+  "clients/3d-spike/assets/characters/cast/celia-okafor/celia-okafor.bin": "e4fc98972ecf673009642db1940780a012b226dd6242c3ed9c7082c602923314",
+  "clients/3d-spike/assets/characters/cast/celia-okafor/celia-okafor.gltf": "aa65aefbb9409dc2976d61addd9e56c9ed750dc968fa074e8845d2c2c2ccebe7",
   "clients/3d-spike/assets/characters/stand_lib.glb": "a632e3c2c3c0543908123f1ae50f8e26e27798137e0682aee0097fa665f1a1cb",
   "clients/3d-spike/scripts/hand_pose.gd": "bebc6daedabba0afdf7a57d314f647b68df901a4747b924f6c8cbaf3d00b168f",
   "clients/3d-spike/scripts/posture.gd": "430d926439ba6835d314e04a5a6b7ed0ca8fbb9a7ee69726a0b7dd3a5eff672f",
   "tools/character_pipeline/contact_tolerances.json": "fd271e6488faf8136f9644977cba33ca833da1f9385828ea5274a110def25785",
   "tools/character_pipeline/mwcast/arm_bake.py": "00ebe603f5ff8c783cce1b399048124803f9abd2490a08dd025edee43ef94061"
  },
- "inputs_sha256": "901e0f6614c8f75f9503f22010fbbad4c30f6825c1fd195935049ac98af97c16",
+ "inputs_sha256": "b413aaf8bba1f759a514f68637da11bca37952e3438fbc3075a79458725dd533",
  "measured_by": "tools/character_pipeline/cast.py arm-bake (pose_sheet.gd --ground-only --arm-clearance off --stand-full, mwcast/arm_bake.py, Godot 4.7.2-stable (official))",
  "frames": 395,
  "fps": 30.0,

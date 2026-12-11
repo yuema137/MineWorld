@@ -23,14 +23,6 @@
         "lane": "grip lane (the strap arm's pose, design S26-ac \u00a79a.4b option (a); operator ruling 2026-12-09 excludes it from S26-ac AC-1 and AC-11)",
         "why": "G-9w stand, Left sleeve 37.2 mm and Left upper_arm 18.3 mm inside the body core on stand frames 0-393 (self.limb_in_trunk, bound 5 mm). The left arm holds the backpack strap (the grip's rest_relative pose), so the S26-ac arm table leaves it alone; the right arm is cleared. Owed by the grip lane"
       }
-    ],
-    "grace-liu": [
-      {
-        "reading": "arms.blend.Right.limb_mm",
-        "mm": 42.0,
-        "lane": "S26-ad, the walking and jogging arm bake (design PR #802, issue #794); operator ruling 2026-12-09 (S26-ac header ruling 6)",
-        "why": "AC-11 (S26-ac, revised bound): the Stand -> Walk -> Stand cross-fade reads 42.0 mm (Right sleeve, blend frame 71) against the allowed 41.9 mm (the walk end 41.8 mm + 0.1). The depth is the walk's own swing (walk frame 27, 41.8 mm with and without the table); the Stand table's residual weight on the ramp back to walk adds 0.2 mm. Owed by S26-ad, which clears the walk end"
-      }
     ]
   }
 }

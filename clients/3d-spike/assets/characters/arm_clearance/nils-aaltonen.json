@@ -6,15 +6,15 @@
  "plant_arm_adduct_deg": 0.0,
  "hips_m": 1.0534,
  "inputs": {
-  "clients/3d-spike/assets/characters/cast/nils-aaltonen/nils-aaltonen.bin": "82c58c1042b5818ec7da0b1ebd8a2b03038822d3f876ea43285065e966706002",
-  "clients/3d-spike/assets/characters/cast/nils-aaltonen/nils-aaltonen.gltf": "e77aa54987dfb1cd50eba968a9a185934c5efbff7c6b838135b0b7704a419f0d",
+  "clients/3d-spike/assets/characters/cast/nils-aaltonen/nils-aaltonen.bin": "5bf9eff877cc73d3889877c5d473db4d7a6f799ef13936f7b5e6e76488c7f6a7",
+  "clients/3d-spike/assets/characters/cast/nils-aaltonen/nils-aaltonen.gltf": "3868269ad11b8463d81f47ef110a1b7c40955d9c9dd91647808da0e16f99b266",
   "clients/3d-spike/assets/characters/stand_lib.glb": "a632e3c2c3c0543908123f1ae50f8e26e27798137e0682aee0097fa665f1a1cb",
   "clients/3d-spike/scripts/hand_pose.gd": "bebc6daedabba0afdf7a57d314f647b68df901a4747b924f6c8cbaf3d00b168f",
   "clients/3d-spike/scripts/posture.gd": "430d926439ba6835d314e04a5a6b7ed0ca8fbb9a7ee69726a0b7dd3a5eff672f",
   "tools/character_pipeline/contact_tolerances.json": "fd271e6488faf8136f9644977cba33ca833da1f9385828ea5274a110def25785",
   "tools/character_pipeline/mwcast/arm_bake.py": "00ebe603f5ff8c783cce1b399048124803f9abd2490a08dd025edee43ef94061"
  },
- "inputs_sha256": "164bfb13bb961a8d4624a9a9a71b2a1af51bf5c536a79fc175e02b5ccbf0847a",
+ "inputs_sha256": "a556d1f498c17871ae52fde65f77ad2c7c58936f489962ece5b2a5510e86106a",
  "measured_by": "tools/character_pipeline/cast.py arm-bake (pose_sheet.gd --ground-only --arm-clearance off --stand-full, mwcast/arm_bake.py, Godot 4.7.2-stable (official))",
  "frames": 395,
  "fps": 30.0,

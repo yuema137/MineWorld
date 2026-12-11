@@ -6,15 +6,15 @@
  "plant_arm_adduct_deg": 0.0,
  "hips_m": 0.8891,
  "inputs": {
-  "clients/3d-spike/assets/characters/cast/greta-novak/greta-novak.bin": "69cb69b209969d4a1b9900edb5430234c051b52f8e72a508ca7156067d3f33d9",
-  "clients/3d-spike/assets/characters/cast/greta-novak/greta-novak.gltf": "53674968c5462bf26cc75d571b1dbf00b1a189ed0b89d01ba0cbf266a48fb1d0",
+  "clients/3d-spike/assets/characters/cast/greta-novak/greta-novak.bin": "35e5b3954b79fa7d01d5f4ccf43eec759324234c30807bdb9dd4495ef03b5fa1",
+  "clients/3d-spike/assets/characters/cast/greta-novak/greta-novak.gltf": "214ac28930a82562c729c1a5af9fe46cd0f98b31d583c2aa915d48a9606e9456",
   "clients/3d-spike/assets/characters/stand_lib.glb": "a632e3c2c3c0543908123f1ae50f8e26e27798137e0682aee0097fa665f1a1cb",
   "clients/3d-spike/scripts/hand_pose.gd": "bebc6daedabba0afdf7a57d314f647b68df901a4747b924f6c8cbaf3d00b168f",
   "clients/3d-spike/scripts/posture.gd": "430d926439ba6835d314e04a5a6b7ed0ca8fbb9a7ee69726a0b7dd3a5eff672f",
   "tools/character_pipeline/contact_tolerances.json": "fd271e6488faf8136f9644977cba33ca833da1f9385828ea5274a110def25785",
   "tools/character_pipeline/mwcast/arm_bake.py": "00ebe603f5ff8c783cce1b399048124803f9abd2490a08dd025edee43ef94061"
  },
- "inputs_sha256": "5d7741dd12f0eaed8690b3aca11ebf49985b408b65a25c492f88704df655662a",
+ "inputs_sha256": "834b115c0c2090b6ccc47e4aa174e56834f0a5f210562e53e7bcf204cea50795",
  "measured_by": "tools/character_pipeline/cast.py arm-bake (pose_sheet.gd --ground-only --arm-clearance off --stand-full, mwcast/arm_bake.py, Godot 4.7.2-stable (official))",
  "frames": 395,
  "fps": 30.0,

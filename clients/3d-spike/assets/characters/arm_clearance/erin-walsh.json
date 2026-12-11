@@ -6,15 +6,15 @@
  "plant_arm_adduct_deg": 0.0,
  "hips_m": 0.9101,
  "inputs": {
-  "clients/3d-spike/assets/characters/cast/erin-walsh/erin-walsh.bin": "a4c2600033d45570e8303e33324f7651d58cac96a2bf42237a9924e45b17d0c8",
-  "clients/3d-spike/assets/characters/cast/erin-walsh/erin-walsh.gltf": "e4041d7d9d15c20f282f54730994db1dd70fb0a653d065d41a3a2e9656e2e64d",
+  "clients/3d-spike/assets/characters/cast/erin-walsh/erin-walsh.bin": "8766820563f8f97401326be288b0f5ad78100037d734c2a60944e7b9f3f121e4",
+  "clients/3d-spike/assets/characters/cast/erin-walsh/erin-walsh.gltf": "c1df9a2f1eacbdf317f8660492515f828a9f998937dba581564871abac463235",
   "clients/3d-spike/assets/characters/stand_lib.glb": "a632e3c2c3c0543908123f1ae50f8e26e27798137e0682aee0097fa665f1a1cb",
   "clients/3d-spike/scripts/hand_pose.gd": "bebc6daedabba0afdf7a57d314f647b68df901a4747b924f6c8cbaf3d00b168f",
   "clients/3d-spike/scripts/posture.gd": "430d926439ba6835d314e04a5a6b7ed0ca8fbb9a7ee69726a0b7dd3a5eff672f",
   "tools/character_pipeline/contact_tolerances.json": "fd271e6488faf8136f9644977cba33ca833da1f9385828ea5274a110def25785",
   "tools/character_pipeline/mwcast/arm_bake.py": "00ebe603f5ff8c783cce1b399048124803f9abd2490a08dd025edee43ef94061"
  },
- "inputs_sha256": "9416dd39b2a3e5b2072204dcf2d668b4b54bbd119f101bac5250d7bea51d702f",
+ "inputs_sha256": "1c747c56e08c896aec8f2c84ed0ffa5e1ac1d1aff5e83a6cd0feb810c9b4b82c",
  "measured_by": "tools/character_pipeline/cast.py arm-bake (pose_sheet.gd --ground-only --arm-clearance off --stand-full, mwcast/arm_bake.py, Godot 4.7.2-stable (official))",
  "frames": 395,
  "fps": 30.0,

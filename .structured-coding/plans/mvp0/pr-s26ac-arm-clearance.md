@@ -8,7 +8,10 @@ AC-5(b) is restated, AC-10 is moot, AC-11 (blends) is added, and AC-1 excludes t
   fields, queries and search become the bake's offline instrument (§9a.2).
 - **Ruling 2026-12-09 (operator-approved revision, relayed by the coordinator), all as recommended:**
   1. **The stance is accepted:** shoulder abduction of 12–20°, each arm's measured minimum per frame (§9a.4a,
-     §9a.4c). The look gate is closed.
+     §9a.4c). The look gate is closed. *Recorded correction, 2026-12-11:* the baked minima span 9.6–26.4°, not
+     12–20°. Most arms fall in 12–20°; the outliers are Ines's right arm (9.6–10.4°) and Grace's right arm
+     (25.6–26.4°). Both were already in the tables the operator judged (Grace was in the stills), and #787's refit
+     did not change them.
   2. **The offline bake is the approved design:** the arm table is baked per Stand frame in the pipeline, and the
      client looks it up (§9a.2). Revision 5 is operator-approved as dated here. This includes the sampled blend
      check (AC-11: G-9w on the Stand ↔ Walk cross-fade; the end of #608's stand-up from sitting is recorded as the
@@ -23,7 +26,9 @@ AC-5(b) is restated, AC-10 is moot, AC-11 (blends) is added, and AC-1 excludes t
   6. **Grace's AC-11 exception (operator, 2026-12-09, option (a)):** her right arm's Stand ↔ Walk cross-fade reads
      42.0 mm against AC-11's 41.9 mm. It is recorded as a finding at exactly that value
      (`ground_findings.json`, `arms.blend.Right.limb_mm`, 42.0 mm), so any growth fails CC-10. Its single owner is
-     S26-ad, the walking and jogging arm bake (design PR #802, tracked by #794).
+     S26-ad, the walking and jogging arm bake (design PR #802, tracked by #794). **2026-12-11:** after #787's refit
+     and the re-bake, the fade reads 41.9 mm, exactly at the bound (walk 41.8 + 0.1). It passes, so CC-10 called
+     the finding stale and it is removed. S26-ad still judges this fade at its 5 mm transition rule (#802 §2.5).
 - **The relaxed hanging hand (C3) is not in this PR.** It folds the skin at the knuckles on every body (§9a.4c), which
   is step-26 F-S26-12's weight defect. The tool route is a re-derivation of the hand weights in pipeline stage 8b,
   which re-exports every body: a separate batch, not a pose fix. So every body keeps the clip's default hand pose
@@ -593,7 +598,8 @@ operator froze revision 5 on 2026-12-06. C1 onward is implemented on this branch
 fails on one arm (Grace's right, by 0.1 mm beyond the slack), recorded as a finding owed by S26-ad (#802) under
 header ruling 6. C3 is out (#789). **Before merge (#801 red-team condition 2):** #787 merges first; then this
 branch merges `main`, re-bakes the 19 re-fitted bodies' tables, re-records every neck block with the tables applied
-(dropping this branch's Felix and Greta neck findings), and shows all 19 within bounds.
+(dropping this branch's Felix and Greta neck findings), and shows all 19 within bounds. **Done 2026-12-11**,
+§10 "Condition 2".
 
 ### C0 — issue #704: the record path, reproducible by one command (bounded tooling fix, before C1)
 
@@ -753,3 +759,31 @@ Implementation, validation and review per commit group:
     and 258 (`arm_clearance.gd`) lines.
   - The neck estimator moving with the arm pose is noted in PIPELINE §15.3 as a known artefact owned by the neck
     lane.
+
+### Condition 2 (#801 red team): after #787's neck refit (2026-12-11)
+
+- [x] Implementation:
+  - Merged `origin/main` with #787 (`a66b9050f`). `neck_reference.json` and the 19 re-fitted manifests take
+    `main`, so this branch's Felix and Greta neck findings are dropped. The `check_cast` self-test count is
+    reconciled (base 46, `main` +4, this branch +13).
+  - CC-15 then marked exactly the 19 re-fitted bodies' tables stale (their `.gltf` and `.bin` changed). They were
+    re-baked fresh from the asset pose: `cast.py arm-bake --batch 3 --write --only <19>`, through the general slot
+    (`_evidence/s26ac/rebake19.log`). Each batch settled in 4–5 rounds, with 0 unreached arm-frames.
+  - The angles are unchanged from before the refit within 0.1°: θ spans 9.6–26.4° over all 22 bodies, and every
+    s is 0. Only the input hashes and bisection crumbs moved.
+  - `cast.py ground --write` on all 22 with the tables applied (`_evidence/s26ac/ground22b/`) re-recorded every
+    ground block, neck included.
+- [x] Deterministic validation:
+  - AC-1: G-9w stand 0.0 mm (limb and hand, both arms) on all 21 bodies and Vera's right arm. The run fails only
+    on the two recorded findings (Vera's strap arm 37.2 mm; Bob's walk planted float 10.5/10.6 mm).
+  - CC-13 with no neck findings left: every body is inside its CC-13a bound. The closest are Felix −9.2..−5.8 mm
+    of ±13.0 (71 %), Carol −7.8..−5.3 of ±11.6 (67 %) and Nils −4.2..+6.9 of ±13.2 (52 %).
+  - Applying the tables moves a neck reading by at most 2.7 mm (Grace) against `main`'s records, which were taken
+    without tables. That is the artefact noted in PIPELINE §15.3.
+  - AC-11: Grace's right arm reads 41.9 mm, exactly at the bound, so it passes. Her finding was stale and is
+    removed (header ruling 6). Every other arm passes.
+  - `check_cast.py` reports nothing but `valid`; `--self-test` 79 cases; CC-15 clean. The pipeline's
+    `ruff check` and 301 tests pass.
+- [x] Logic review: no rule code changed in this step. The merge resolution was checked by the self-test, by
+  CC-15 marking exactly the 19 refit bodies stale before the re-bake and none after, and by CC-10 catching the
+  stale Grace finding.
