@@ -1,0 +1,31 @@
+# CC-b Gate 1 (pr-conversation-closings §7.1): round 1's luna.toml (experiments-2 explore), plus the per-seat world-day
+# call cap that bounds a session's spend, and the consult budget (0 = off, D-CC-10).
+store          = "cognition-state"
+decisions_json = "seats.json"
+
+[recording]
+mode = "record"
+cassette = "calls.jsonl"
+
+[tiers]
+social    = "luna"
+summarize = "none"
+
+[controller]
+recall_episodes    = 8
+greet_cooldown_s   = 1800
+shuffle_people     = true
+consult_minutes    = @CM@
+
+[backends.luna]
+preset    = "openai"
+model     = "gpt-5.6-luna"
+reasoning = "off"
+
+[budgets]
+ledger              = "cognition-state/budget.sqlite"
+calls_per_wall_hour = 3000
+tokens_per_wall_day = 6000000
+max_in_flight       = 4
+call_timeout_s      = 30
+calls_per_world_day = @CAP@

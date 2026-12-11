@@ -23,11 +23,14 @@ live ledger for this PR is §14.
 
 ## Checkpoint
 
-- [ ] B1 end act + prompt (G1, G2, G3)
-- [ ] B2 G4/G5/budget + counters + lockstep scripted tests; mutants M7–M11
-- [ ] B3 Gate 1 (live luna)
-- [ ] rebase onto main after #815; PR; CI
+- [x] B1 end act + prompt (G1, G2, G3) and B2 guard (`f26384e9b`)
+- [x] B2 lockstep scripted tests, D-b7, Milestone D re-record; mutants M7–M11 all caught (`ae745db6f`)
+- [x] B3 Gate 1: live check + s1 = US$0.0920. **FAIL on C-1/C-2 with norm_share 0.129** (outside the
+  pre-registered activation case; the budget could not change it). Session 2 not launched. Ledger §14.6
+- [x] rebased onto CC-a's branch `628762fb0` (main merged into it); stacked PR on that branch
+- [ ] retarget/rebase onto main once #815 merges; CI on the exact head
 
 ## Exact next action
 
-Implement B1.
+Awaiting the operator's decision on Gate 1 (ledger §14.6). Keep `target/` for the primary's mutant. Gate evidence:
+`_evidence/cc-b/gate1/` (18 MB). Base worktree for the baseline was removed.

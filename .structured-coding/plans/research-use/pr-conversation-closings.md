@@ -1522,3 +1522,59 @@ contract, rebased onto main after CC-a merges). Handoff: `handoff-cc-b.md`.
 | M9 | K = 0 | `test_a_greeting_repeated_in_a_new_conversation_is_answered`, `test_a_new_line_resets_and_a_short_conversation_never_suppresses` | CAUGHT |
 | M10 | the guard folds digits | the vectors test, `test_a_counteroffer_that_differs_only_in_a_number_is_never_a_repeat` | CAUGHT |
 | M11 | the budget from the first admitted consult, not `conversation-started` | `test_the_budget_counts_from_the_conversations_start_not_from_the_first_consult` | CAUGHT |
+
+### 14.5 B3: Gate 1 specification (written before launch)
+
+- **Claim:** with CC-b, luna LM seats in the round-1 world talk within §7.1's independent bounds (C-1 to C-6).
+- **Owner:** Gate 1 (real LLM). **Executable:** this branch at `237081c5c` (controller), `target/debug/mineworld` built from
+  it; the Rust is CC-a's `60542ebe5`.
+- **Scenario:** `_evidence/cc-b/worlds/gate/mt-jobs-resp`, round 1's world copied byte for byte plus
+  `configure/conversation.yaml` `{ longest_minutes: 53, part_after_length: true }` (and `conversation` in `configure:`);
+  seed 201; 1 day; round 1's decision list `t3-resp-on-lm6.yaml` (Alice, Bob, Carol, Erin, Felix, Ivan on luna);
+  round 1's `luna.toml` plus `calls_per_world_day = 65` and `consult_minutes = 0`.
+- **Spend bound:** `session.sh` refuses to start unless the worst case (2 world days touched × 6 seats × 65 calls ×
+  US$0.0006) ≤ US$0.50 and the CC-b total stays ≤ US$1.00. The cap is 2.5 × C-2's bound per world day, so reaching it is
+  already an over-talk failure.
+- **Evidence:** `_evidence/cc-b/gate1/<label>/` (cassette, decision logs, save); measured by
+  `evidence/cc-b/gate1.py` (the real `loop_share.py`, SHA-256 b565a605…0a31). The script reproduces round 1 exactly
+  on round 1's session (US$0.9724, 2 131 calls, `norm_share` 0.789).
+- **Live check first (done):** Alice alone, 3 calls per world day: 6 calls, US$0.0020; every request carried G2,
+  every answer parsed.
+
+### 14.6 B3: Gate 1 result, session s1 — FAIL on C-1 and C-2, outside the pre-registered activation case; stopped
+
+Run `_evidence/cc-b/gate1/s1/` (349 s wall, exit 0, the whole day ran; no seat reached its 65-call cap). Measured by
+`evidence/cc-b/gate1.py`; verbatim output in `evidence/cc-b/gate1-s1.txt`.
+
+| Criterion | Bound | s1 | Round 1 (same world, seats and seed, no CC-a/CC-b; per day) | |
+| --- | --- | --- | --- | --- |
+| C-1 US$ per LM seat-day | ≤ 0.012 | **0.0150** | 0.0810 | FAILS |
+| C-2 calls per LM seat-day | ≤ 26 | **33.5** | 177.6 | FAILS |
+| C-3 median lines | ≥ 2 | 2 | 2 | ok |
+| C-4 median minutes | ≤ 11 | 0.4 | 0.4 | ok |
+| C-5 p90 minutes | ≤ 36.6 | 1.6 | 3.0 | ok |
+| C-6 length closings | ≤ 5 % | 0 % | 0 % | ok |
+| C-7 consults per conversation | reported | median 1, max 13 (86 in 49 conversations) | median 1, max 595 | |
+| longest conversation | | 14 lines, 5.0 min | 973 lines, 243 min | |
+| closing mix | | farewell 4, silence 45 | silence 97 | |
+| `norm_share` / `exact_share` / `distinct_ratio` | ≤ 0.10 (reported) | **0.129** / 0.129 / 0.871 (101 LM lines, longest run 4) | 0.789 / 0.784 / 0.204 | |
+| suppressed closed / repeat / budget | reported | 4 / 0 / 0 (closed: Felix 2, Ivan 2) | n/a | |
+
+**Where the calls went** (201 model calls, 186 consults): `spoken_to` 86 calls (14.3 per seat-day), `arrived` 56,
+`feeling` 55, `upcoming` 4. Conversation lines alone are within C-2's bound; the excess is arrival and feeling consults,
+which CC-b does not touch (no frozen item names them). 17 completions ended `finish: length` (the F4 whitespace padding,
+issue #812), which re-asked 13 `arrived` consults. The 13 normal-form repeats are greetings re-said in later
+conversations (window 3 spans conversations in the measure), not loops: no run is longer than 4.
+
+**Classification by §7.1.** Not PASS (C-1, C-2 fail). Not under-talk (C-3 holds). The over-talk rule activates the
+consult budget only "while `norm_share` ≤ 0.10"; here it is 0.129, so the pre-registered activation does not apply.
+It would also not change the result: no conversation lasted longer than 5 minutes, so an 11-minute budget suppresses
+nothing. Re-running it (session 2) would spend about US$0.09 to reproduce this outcome, so it was not launched. The
+effort returns to the operator with this evidence (D-CC-10: "if the re-run fails too, the effort returns to the
+operator"; here the activation case itself is not met). **Spend:** live check US$0.0020 + s1 US$0.0900 = **US$0.0920**
+of the US$1.00 allowance (spend ledger row 2026-12-11).
+
+**Decision needed (operator):** whether C-1/C-2, bounds taken from the experiments plan's estimate, should count the
+non-conversation triggers (arrival, feeling) that CC-b does not govern, or whether a separate change to those triggers
+(or to the estimate) is wanted before experiments-2 resumes. CC-b's own claim, that conversations no longer run away,
+holds on every conversation criterion.
