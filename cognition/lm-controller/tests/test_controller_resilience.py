@@ -40,6 +40,10 @@ from mineworld_sdk.wire.ids import ActionTypeId, EntityId, EntityKey
 from pydantic import JsonValue
 from realserver import INVITE, REPOSITORY, Server, binary
 from support import completion, run
+from test_controller_server import (
+    _count,  # pyright: ignore[reportPrivateUsage]
+    _last_counters,  # pyright: ignore[reportPrivateUsage]
+)
 from test_provider_scan import PATTERN
 
 from mineworld_cognition.__main__ import serve
@@ -49,6 +53,7 @@ from mineworld_cognition.config import CognitionConfig, build_router
 from mineworld_cognition.controller.assignment import LmSeat
 from mineworld_cognition.controller.failures import RATE_LIMITED
 from mineworld_cognition.controller.log import DecisionRecord, read_decisions
+from mineworld_cognition.controller.triggers import Pending
 
 pytestmark = pytest.mark.real_binary
 
@@ -469,6 +474,42 @@ class _AttemptDraws:
         return answer
 
 
+class _PreemptedCalls:
+    """The model calls of preempted consults, as index ranges into a script's draws (#813). A consult that a person's
+    newer words preempt (`Pending.unless_preempted`) is abandoned with no decision record, so the calls it already made
+    are drawn but never logged: a preemption after a call removes that call from the middle of the log, not its end."""
+
+    def __init__(self, drawn: list[Drawn]) -> None:
+        self.drawn = drawn
+        self.ranges: list[tuple[int, int]] = []
+        self.slots: set[int] = set()
+        """The pending slots (one per LM seat) that ran consults: the cut assumes one (`_loggable`)."""
+
+    def wrap(self, run: Any) -> Any:  # noqa: ANN401
+        """`Pending.unless_preempted`, recording the draws made while each preempted consult ran."""
+        ranges, drawn = self.ranges, self.drawn
+
+        async def tracked(pending: Pending, consult: Any, current: Any) -> Any:  # noqa: ANN401
+            self.slots.add(id(pending))
+            start, before = len(drawn), pending.preempted
+            result = await run(pending, consult, current)
+            if pending.preempted > before:
+                ranges.append((start, len(drawn)))
+            return result
+
+        return tracked
+
+
+def _loggable(drawn: list[Drawn], preempted: list[tuple[int, int]]) -> list[Drawn]:
+    """The draws a decision log can hold: every draw but exactly the calls of preempted consults.
+
+    Precondition: one LM seat drives the script. Its consults then run one at a time, so the draws made while a
+    preempted consult ran are that consult's alone. With two seats another seat's calls could fall inside the range.
+    Scenario A asserts it (`_PreemptedCalls.slots`)."""
+    cut = {index for start, end in preempted for index in range(start, end)}
+    return [draw for index, draw in enumerate(drawn) if index not in cut]
+
+
 def _logged_draws(records: list[DecisionRecord]) -> list[Drawn]:
     """What each model call the decision log records drew, read back from its attempt, in log order: a content
     failure is a garbage draw, an `unreachable` transport failure a failure draw, anything else (no failure, or a
@@ -631,6 +672,9 @@ def test_a_the_world_stays_valid_under_thirty_percent_garbage_and_five_percent_f
     store = tmp_path / "store"
     prompts: list[str] = []
     welcomes: list[float] = []
+    script = _AttemptDraws(prompts)
+    preempted = _PreemptedCalls(script.drawn)
+    monkeypatch.setattr(Pending, "unless_preempted", preempted.wrap(Pending.unless_preempted))
     rejoins: list[float] = []
     """For each handback, seconds from the test seeing its record to the runner's rejoin (printed)."""
     """When each of the runner's joins to Alice's seat was welcomed: a rejoin after a handback adds one."""
@@ -685,8 +729,18 @@ def test_a_the_world_stays_valid_under_thirty_percent_garbage_and_five_percent_f
         assert "garbage" in _schedule(LINES), (
             "AP6-1: the seed draws no garbage in the first LINES calls"
         )
-        script = _AttemptDraws(prompts)
-        alice, said = run(scenario(), timeout_s=300)
+        try:
+            alice, said = run(scenario(), timeout_s=300)
+        except BaseException:
+            # #813: a failure says whether the server was still running and what it wrote, so a dropped session or a
+            # missing consult can be told apart from a server that stopped.
+            code = server.exit_code()
+            print(
+                f"scenario A failed; the server is {'running' if code is None else f'gone (exit {code})'}; "
+                f"its stderr ends:\n{server.stderr()[-8000:]}",
+                flush=True,
+            )
+            raise
         # AP6-3 is about the save the run left: the server stops before it is inspected, replayed and
         # resumed (D-P6b-42). Inspected live, the server's own commits raced the inspection's two passes.
         server.stop()
@@ -714,13 +768,20 @@ def test_a_the_world_stays_valid_under_thirty_percent_garbage_and_five_percent_f
             f"{CALLS_PER_WALL_HOUR} and {len(script.drawn)} calls were drawn"
         )
         # Each call drew what the schedule fixed for its index before the run, and every logged call is read back
-        # as that draw; a call the stop cut short is not logged, so the log is a prefix (D-P6b-43).
+        # as that draw. The calls of a preempted consult are never logged (#813), and a call the stop cut short is
+        # not logged either, so the log is a prefix of the draws without exactly those of preempted consults.
+        assert len(preempted.slots) <= 1, (
+            f"scenario A drives one LM seat, as `_loggable` assumes, but {len(preempted.slots)} consulted"
+        )
+        assert len(preempted.ranges) == _count(_last_counters(store), "preempted_consults"), (
+            f"the preempted consults seen ({preempted.ranges}) are not the runner's count"
+        )
         assert script.drawn == _schedule(len(script.drawn)), (
             f"AP6-3: the calls did not draw the seeded per-attempt schedule ({script.drawn})"
         )
-        assert logged == script.drawn[: len(logged)], (
+        assert logged == _loggable(script.drawn, preempted.ranges)[: len(logged)], (
             "AP6-1/AP6-3: the decision log's attempts do not match the seeded per-attempt draws "
-            f"(logged {logged}, drawn {script.drawn})"
+            f"(logged {logged}, drawn {script.drawn}, preempted consults' calls {preempted.ranges})"
         )
         assert len(logged) >= LINES, "AP6-2: fewer logged model calls than visitor lines"
         assert garbage >= 1, "AP6-1: no garbage was drawn, so the scenario proves nothing"
@@ -823,3 +884,43 @@ def test_b_a_late_answer_after_the_visitor_walks_out_is_dropped_locally(tmp_path
         )
     finally:
         server.stop()
+
+
+def test_a_consult_preempted_after_its_call_takes_exactly_that_call_out_of_the_loggable_draws() -> (
+    None
+):
+    """#813: scenario A compares the decision log with the seeded draws. A consult preempted after it made a call has no
+    record, so that call must leave the comparison, and only that call. Here a real `Pending` preempts a consult that
+    has drawn one call (an arrival greeting overtaken by a person's words), between two consults that run to their
+    end."""
+    from mineworld_sdk.wire.ids import EntityId, EventId
+
+    from mineworld_cognition.controller.prompt import Trigger
+
+    drawn: list[Drawn] = []
+    tracker = _PreemptedCalls(drawn)
+    run_consult = tracker.wrap(Pending.unless_preempted)
+    vera = EntityId("20")
+    arrived = Trigger(event=EventId("1"), kind="arrived", speaker=vera, words="")
+    line = Trigger(event=EventId("2"), kind="spoken_to", speaker=vera, words="Morning")
+
+    async def consult(draw: Drawn, then: float) -> str:
+        drawn.append(draw)  # the model call
+        await asyncio.sleep(then)  # e.g. its submit, still waiting
+        return "done"
+
+    async def scenario() -> list[object]:
+        pending = Pending()
+        results: list[object] = [await run_consult(pending, consult("valid", 0), line)]
+        greeting = asyncio.ensure_future(run_consult(pending, consult("garbage", 5), arrived))
+        await asyncio.sleep(0.05)
+        pending.offer(line, 3, 0.0)
+        results.append(await asyncio.wait_for(greeting, 2))
+        await pending.take()
+        results.append(await run_consult(pending, consult("valid", 0), line))
+        return results
+
+    assert run(scenario()) == ["done", None, "done"]
+    assert tracker.ranges == [(1, 2)], "the greeting's one call, drawn second"
+    assert _loggable(drawn, tracker.ranges) == ["valid", "valid"]
+    assert _loggable(["valid", "garbage", "garbage", "valid"], [(1, 3)]) == ["valid", "valid"]
