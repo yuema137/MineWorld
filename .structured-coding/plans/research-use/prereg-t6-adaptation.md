@@ -207,10 +207,10 @@ runs on this world, seeds 1–30 per arm, which are T6's scripted baselines. Evi
 
 ## 9. Cost and stop rules
 
-- About US$1.97 per 14-day, 12-seat session (plan §7 basis).
-- At n = 7: 2 pilots + 7 + 7 L-nomem = 16 sessions = **US$31.5**. At n = 5: 12 sessions = US$23.6.
-- Plan total at n = 7 in every theme: US$69.5, under the US$95.0 hard stop (Q-RP-9).
-- If L-nomem is invalid, T6 costs US$17.7 at n = 7.
+- Basis: **US$0.015 per LM seat-day**, measured in CC-b Gate 1 (`_evidence/cc-b/gate1/`, PR #819 §14) and accepted by the operator on 2026-12-11; 11 LM seats in an all-LM Market Town session (plan §7, measured basis). The pilots re-measure it before the confirmatory block. About **US$2.31** per 14-day session.
+- At n = 7: 2 pilots + 7 + 7 L-nomem = 16 sessions = **US$36.96**. At n = 5: 12 sessions = US$27.72.
+- Plan total at n = 7 in every theme: US$82.07, with a margin of US$9.93 under the US$95.0 hard stop after the US$3 exploratory allowance (plan §7). T6 is the largest item.
+- If L-nomem is invalid, T6 costs US$20.79 at n = 7.
 - **Stop:** n > 7, or a cost above the estimate, returns to the operator.
 
 ## 10. If G-20 lands: the scheduled perturbation becomes primary (G-20 frozen, operator 2026-12-09)

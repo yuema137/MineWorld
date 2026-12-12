@@ -302,17 +302,16 @@ Any violation of (a), (a′), (b) or (c) voids the session.
 - The secondary arms and the channel cut run at full counts, paired by seed.
 
 Per-session cost:
-- luna at US$0.00078 per consult (plan §7): about US$0.42 per 3-day session with 11 LM seats. The clerk is not an
-  LM seat, so r3 leaves this unchanged.
-- seed-luna (1 LM seat): about US$0.035.
+-  About **US$0.495** per 3-day session with 11 LM seats; the clerk is not an LM seat.
+- seed-luna (1 LM seat): about US$0.045.
 
 Planned spend:
-- **Exploratory (phase 2c, own ledger line).** 1–3 all-luna sessions of 1–2 days (US$0.14–0.28 each) plus one
-  seed-luna session: at most about **US$0.9**.
-- **Pilots.** 2 all-luna sessions (US$0.84) and 2 seed-luna sessions (US$0.07).
+- **Exploratory (phase 2c, own ledger line).** 1–3 all-luna sessions of 1–2 days (US$0.17–0.33 each) plus one
+  seed-luna session: at most about **US$1.0**, inside the plan's US$3 exploratory allowance.
+- **Pilots.** 2 all-luna sessions (US$0.99) and 2 seed-luna sessions (US$0.09).
 - **Confirmatory, at n per arm (5 ≤ n ≤ 7):** A-luna-hub, A-seedluna-hub, A-cut, A-luna-periph and A-luna-private,
   n each; A-nonews 2.
-- **At n = 7:** US$13.8 as before, plus exploration (≤ US$0.9): **≤ US$14.7**. At n = 5: about US$11.2.
+- **At n = 7:** 32 all-luna sessions (US$15.84) plus 9 seed-luna (US$0.41): **US$16.25**, plus exploration (≤ US$1.0, counted in the plan's exploratory allowance). At n = 5: about US$12.20. Plan total at n = 7 in every theme: US$82.07, with a margin of US$9.93 under the US$95.0 hard stop (plan §7).
 
 Afterwards and limits:
 - After the pilots, the measured cost, tokens per consult, call vs consult counts and SD_d are recorded here before

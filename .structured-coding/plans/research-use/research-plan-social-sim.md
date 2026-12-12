@@ -662,7 +662,48 @@ reproduce the model's setting; "level" is the highest level this plan aims for.
 
 ## 7. luna budget (within the US$20 pre-approval; superseded by Q-RP-9, 2026-12-09)
 
-**Q-RP-9 update (2026-12-09).** The budget is now US$100, with a **hard stop at US$95.0** cumulative luna spend under
+**Measured cost basis (2026-12-11; supersedes the per-consult basis below).** Measured cost is **US$0.015 per LM
+seat-day**: luna, with conversation closings and the LM guard (CC-a #815, CC-b #819).
+- **Source.** CC-b's Gate 1, one luna session of the T3 response design (6 LM workers, 2 days), in
+  `_evidence/cc-b/gate1/` and PR #819 §14. The longest conversation fell from 973 lines to 14. Cost per LM seat-day
+  fell from US$0.081 (exploratory round 1, before the fix) to US$0.015.
+- **Ruling.** The operator accepted US$0.015 as the measured cost on 2026-12-11. The old estimate was US$0.012
+  (15 consults × US$0.00078).
+- **Seat count.** The old table priced 12 seats per world. Market Town has 11 seats (Otto has none), so every
+  all-LM session below is priced at **11 LM seats**.
+- **Re-measured before use.** The pilots still measure each theme's cost before its confirmatory block. The cost
+  re-estimate session (§8, phase 2c) runs once CC-a and CC-b have both merged.
+
+| Theme | LM sessions at n = 7 | Per session (US$) | Estimate (US$) |
+| --- | --- | --- | --- |
+| T1 relations, 5 days, 11 LM seats: 2 pilots + 7 + 7 channel-cut | 16 | 0.825 | 13.20 |
+| T2 diffusion, 3 days, 11 LM seats: 2 pilots + 7 hub + 7 cut + 7 peripheral + 7 participants-only + 2 no-news; seed-luna 2 + 7 (1 LM seat) | 32 + 9 | 0.495 / 0.045 | 16.25 |
+| T3 vote, 3 days: persuasion 2 × 2 pilots + 7 × 2 + talk-forbidden 3 + 3 (11 LM seats); response 7 × 2 (6 LM seats) | 24 + 14 | 0.495 / 0.27 | 15.66 |
+| T6 adaptation, 14 days, 11 LM seats: 2 pilots + 7 + 7 memory-off | 16 | 2.31 | 36.96 |
+| **Total at n = 7 everywhere** | | | **82.07** |
+
+**The US$95.0 stop margin at n = 7:**
+
+| Item | US$ |
+| --- | --- |
+| Hard stop (luna under this plan, Q-RP-9) | 95.00 |
+| − total at n = 7 | 82.07 |
+| − exploratory allowance (phase 2c, including the re-estimate session; US$0.97 of it already spent) | 3.00 |
+| **Margin** | **9.93** |
+
+The margin is about 12 % of the n = 7 total, so a measured cost of up to about US$0.0168 per LM seat-day still fits.
+Above that, the n = 7 plan does not fit, and the order of §8 decides what goes back to the operator first. T6, the
+largest item at US$36.96, is already gated on an operator decision (Q-RP-4). At n = 5 everywhere the total is about
+US$62.4:
+
+| Theme | US$ at n = 5 |
+| --- | --- |
+| T1 | 9.90 |
+| T2 | 12.20 |
+| T3 | 12.60 |
+| T6 | 27.72 |
+
+**Q-RP-9 update (2026-12-09; its cost figures superseded by the measured basis above).** The budget is now US$100, with a **hard stop at US$95.0** cumulative luna spend under
 this plan. The trims below are undone, and every theme's confirmatory n comes from its pilots, at most 7 per arm.
 The full table is computed at the worst case of n = 7 per arm, on the cost basis of this section (US$0.00078 per
 consult, 15 consults per seat-day). Each pre-registration's §7 has the detail.

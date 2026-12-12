@@ -197,11 +197,11 @@ feasible at this setting", and the Holm family shrinks to the remaining outcome.
 
 ## 7. Cost and stop rules
 
-- About US$0.70 per 5-day, 12-seat session (plan §7 basis). Scripted 5-day baselines cost nothing.
+- Basis: **US$0.015 per LM seat-day**, measured in CC-b Gate 1 (`_evidence/cc-b/gate1/`, PR #819 §14) and accepted by the operator on 2026-12-11; 11 LM seats in an all-LM Market Town session (plan §7, measured basis). The pilots re-measure it before the confirmatory block. About **US$0.825** per 5-day session. Scripted 5-day baselines cost nothing.
 - **Q-RP-9 (2026-12-09):** budget US$100 with a hard stop at **US$95.0**. The channel-cut trim is undone: L-cut runs
   **n sessions, paired by seed** with L-luna, if G-14 allows it at all.
-- At n = 6 (the Holm minimum): 2 pilots + 6 + 6 cut = 14 sessions = **US$9.8**. At n = 7: 16 sessions = **US$11.2**.
-- Plan total at n = 7 in every theme: **US$69.5** (plan §7 Q-RP-9 table), under the hard stop.
+- At n = 6 (the Holm minimum): 2 pilots + 6 + 6 cut = 14 sessions = **US$11.55**. At n = 7: 16 sessions = **US$13.20**.
+- Plan total at n = 7 in every theme: **US$82.07**, with a margin of US$9.93 under the US$95.0 hard stop after the US$3 exploratory allowance (plan §7).
 - **Operator gates (Q-RP-8, Q-RP-9):** n up to 7 per arm is approved; n ≥ 8 goes to the operator, as does a cost
   above the estimate.
 

@@ -193,12 +193,12 @@ appears only in Grace's persona. In addition, the red team's **matched talk-forb
 
 ## 7. Cost
 
-- Basis (plan §7): about US$0.42 per 3-day, 12-seat session; US$0.21 for the response arm (6 LM seats).
-- Pilots: 2 × (adv + noadv) = US$1.7; they estimate SD_d for H3.3.
-- Persuasion, confirmatory at n ≤ 7: 7 × 2 = US$5.9. Talk-forbidden matched pair: 3 + 3 = US$2.5.
-- Response, n ≤ 7: 7 × 2 = US$2.9.
-- **T3 at n = 7: US$13.0** (plan §7, Q-RP-9 table). At n = 5: US$10.6.
-- Plan total at n = 7 in every theme: US$69.5, under the US$95.0 hard stop (Q-RP-9).
+- Basis: **US$0.015 per LM seat-day**, measured in CC-b Gate 1 (`_evidence/cc-b/gate1/`, PR #819 §14) and accepted by the operator on 2026-12-11; 11 LM seats in an all-LM Market Town session (plan §7, measured basis). The pilots re-measure it before the confirmatory block. About **US$0.495** per 3-day all-LM session; **US$0.27** for the response arm (6 LM seats).
+- Pilots: 2 × (adv + noadv) = US$1.98; they estimate SD_d for H3.3.
+- Persuasion, confirmatory at n ≤ 7: 7 × 2 = US$6.93. Talk-forbidden matched pair: 3 + 3 = US$2.97.
+- Response, n ≤ 7: 7 × 2 = US$3.78.
+- **T3 at n = 7: US$15.66.** At n = 5: US$12.60.
+- Plan total at n = 7 in every theme: US$82.07, with a margin of US$9.93 under the US$95.0 hard stop after the US$3 exploratory allowance (plan §7).
 - **Stop:** n > 7, or a cost above the estimate, returns to the operator.
 
 ## 8. What this does not show
