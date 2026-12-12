@@ -132,6 +132,8 @@ section  conversation:
     "parameters": {
       "forget_after_days": 0,
       "gap": 300,
+      "longest_minutes": 0,
+      "part_after_length": false,
       "range": 3000,
       "remembered": 32
     },

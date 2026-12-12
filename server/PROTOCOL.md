@@ -210,8 +210,8 @@ Every seat is in exactly one of four states, and the server is the only writer o
 free        nobody drives the Person; it stands
 hosted      an in-server controller drives it (mineworld server --agent SEAT, --town)
 connected   one connection drives it
-held        its connection dropped without `leave`; nobody drives it — not even its in-server
-            controller — until the hold ends or the connection's `resume` comes back
+held        its connection was welcomed and then dropped without `leave`; nobody drives it — not
+            even its in-server controller — until the hold ends or the connection's `resume` comes back
 ```
 
 A seat's **default** is `hosted` when the server runs an in-server controller for it, and `free`
@@ -247,10 +247,26 @@ amended by `ARC-97`). A seat is never driven by two controllers at once: the dis
 unbound before the new one is welcomed.
 
 **Leaving and dropping.** A connection that sends `leave` gives its seat back at once: the seat returns
-to its default. A connection whose socket ends without `leave` leaves its seat **held** for the
+to its default. A **welcomed** connection whose socket ends without `leave` leaves its seat **held** for the
 server's hold (`welcome.hold_seconds`, wall seconds; `mineworld server --hold`, default 30; `0` means no
 hold, and a dropped seat returns to its default at once). When the hold ends the seat returns to its
 default. During a hold the world goes on — every other Person acts — and the held Person stands.
+
+A connection granted a seat but **never welcomed** gives the seat back as `leave` does: it returns to its
+default at once, and nothing is held, because no `resume` reached anybody. Never welcomed means the server
+found the client gone before its `welcome` was written — its close, or the end of its socket, had already
+arrived — or the `welcome` could not be written. No `closing` is sent to it. The server cannot know whether a
+written `welcome` was read, so a client whose close crosses its `welcome` in flight is a dropped, welcomed
+connection, and its seat is held. (Amended 2026-12-07 by operator ruling on #760: §4.2 was frozen in S11-B;
+`.structured-coding/plans/mvp0/pr-760-prewelcome-release.md`.) The frozen text before the amendment, kept for
+the record:
+
+> held — its connection dropped without `leave`; nobody drives it — not even its in-server controller — until
+> the hold ends or the connection's `resume` comes back
+>
+> A connection whose socket ends without `leave` leaves its seat **held** for the server's hold
+> (`welcome.hold_seconds`, wall seconds; `mineworld server --hold`, default 30; `0` means no hold, and a dropped
+> seat returns to its default at once).
 
 **Resuming.** `welcome.resume` is a secret for this connection's binding. A client whose socket drops
 may join the same seat presenting it, within the hold, and is welcomed `took_over: "held"`, as the same

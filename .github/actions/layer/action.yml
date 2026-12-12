@@ -18,7 +18,8 @@ inputs:
     default: ""
   shard:
     description: >-
-      Optional K/N: run shard K of N of the layer (`core` only; docs/DECISIONS.md ARC-110). The Cargo
+      Optional K/N: run shard K of N of the layer (a SHARDABLE layer of ci_layer.py: `core` per ARC-110, `python`
+      per #611 and, with `areas`, the impact areas' shards). The Cargo
       cache key stays the layer's, so every shard restores the same dependencies.
     required: false
     default: ""

@@ -349,6 +349,11 @@ in §3 that the art declares is checked when it is exported (`export_place_art.g
 client built is still measured by `--measure`. The parity of the frames before and after is recorded in
 `.structured-coding/plans/mvp0/pr-16f-presentation-pack-3d.md` §15.
 
+*Note, 2026-12-08:* the World Pack side of the same café, `worlds/social-cafe/places/cafe.yaml`, is laid out to the
+slice's own geometry, so a person standing at the drawn counter is within `talk` range of Alice behind it. That
+choice and its measurements are recorded in `.structured-coding/plans/mvp0/step-09-social.md` §2.5. Until this
+note, the world's README was the only pointer to it.
+
 ## 10. The character slot
 
 The slice carries a **stable presentation slot** for the player character, so that the reference

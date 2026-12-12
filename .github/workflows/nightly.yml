@@ -386,14 +386,16 @@ jobs:
   # The memory scale gate (pr-s28g): 12 people for 300 days, through the
   # shipped memory code; the cost formulas checked. Modelled line for line on the stability jobs.
   # The 12-person gate only, one job per OS (ARC-83 notes of 2026-11-30): it took 46-65 min of test on every
-  # OS (nightly 46296821527), so its jobs have 120. The 100-person gate runs weekly and before every release
-  # (operator ruling 2026-11-30), in weekly.yml.
+  # OS (nightly 46296821527), so its jobs had 120; since 2026-12-08 Linux 180 and Windows 240 (below), macOS 120.
+  # The 100-person gate runs weekly and before every release (operator ruling 2026-11-30), in weekly.yml.
+  # Linux 180 (coordinator ruling 2026-12-08; ARC-83 note): 102.7 min on 12-07 (nightly 47948251700) and 100.7 on
+  # 12-08 (48170943626), a 1.17x margin under 120.
   memory-scale-12-linux:
     name: memory-scale-12-linux
     needs: gate
     if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',memory-scale,')
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -477,12 +479,15 @@ jobs:
           path: artifacts/nightly/
           if-no-files-found: warn
 
+  # Windows 240 (coordinator ruling 2026-12-08; ARC-83 note): the job took 98.7 min on 12-02 (nightly 46837570854,
+  # about 89 of them the test) and 108.3 on 12-06 (47687140210), and nightly 47927508779 cancelled it at 120 after
+  # an uncached 11.3 min build with the test still running. Linux has 180 (above); macOS keeps 120 (at most 87.7 min).
   memory-scale-12-windows:
     name: memory-scale-12-windows
     needs: gate
     if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',memory-scale,')
     runs-on: windows-2025
-    timeout-minutes: 120
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

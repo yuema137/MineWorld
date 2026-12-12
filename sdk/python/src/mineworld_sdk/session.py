@@ -425,10 +425,13 @@ class SeatSession:
         try:
             while self._ended is None:
                 self.route(await _receive(self._connection))
-        except ConnectionClosed:
+        except ConnectionClosed as closed:
             # A socket that drops between `refused { lagged }` and its `closing` ended for the same
-            # reason (design C2's failure cases).
-            self._end(SessionClosed("lagged" if self._lagging else None))
+            # reason (design C2's failure cases). How the socket closed is kept, as the cause and in the
+            # message, so that a drop says whose close frame there was, if any (#813).
+            error = SessionClosed("lagged" if self._lagging else None, socket_close(closed))
+            error.__cause__ = closed
+            self._end(error)
         except MineWorldError as error:
             self._end(error)
         finally:
@@ -543,6 +546,13 @@ class SeatSession:
                 if current is not None and current.cancelling():
                     raise
         await self._connection.close()
+
+
+def socket_close(closed: ConnectionClosed) -> str:
+    """How a websocket closed, for a message: the close frame received and the one sent, or that there was none."""
+    received = "none" if closed.rcvd is None else f"code {closed.rcvd.code} {closed.rcvd.reason!r}"
+    sent = "none" if closed.sent is None else f"code {closed.sent.code} {closed.sent.reason!r}"
+    return f"close frame received: {received}; sent: {sent}"
 
 
 async def _receive(connection: Connection) -> ServerFrame:

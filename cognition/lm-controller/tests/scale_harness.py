@@ -57,10 +57,6 @@ CONTINUITY_FROM_DAY = 8
 EXPLAINED_IDS = 1_000
 SAMPLE_SEED = 7
 FILE_SLACK = 8 * MIB
-RSS_SLACK = 256 * MIB
-RECORD_BYTES = 512
-CACHE_RECORDS = 0
-"""No record LRU exists (QS28f-1 as ruled), so AS28-17's `cache_records` term is 0 (R-S28g-f-1)."""
 SHARED_STATE = 0.70
 """AS28-12' (a) (step-28 §15.1, operator 2026-12-06): the shareable part's physical bytes at most 0.70 of what the
 seats would store alone. A measured bound with a margin, as `K_FILE` is: the largest measured value, 0.577 at

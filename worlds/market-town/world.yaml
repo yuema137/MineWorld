@@ -131,6 +131,13 @@ systems:
   # reduction order above stays as it was. Leave it out, with every `sit-points:` section, and nobody
   # sits and everything else stays as it was.
   - posture
+  # Where each person lives (`ARC-388`, HOME-b), as in Social Café: the `home:` section of a person
+  # file, The Flats for its ten residents and for the visitor, who lodges there (the operator's Q5); the
+  # wanderer has none. A generic pack (`ARC-35`'s note of 2026-12-09), so it follows the six market
+  # packs; appended, so every reduction order above stays as it was. Its genesis facts are
+  # system-internal, and each person sees only their own home. Leave it out, with every `home:`
+  # section, and people still keep their days, only with no home recorded.
+  - home
 
 # The packs this world configures (`ARC-61`): each names configure/<key>.yaml. `economy`'s file names
 # the town's currency (`ARC-111`), which a world with wallets and prices must declare, and its reaction

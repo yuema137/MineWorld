@@ -1480,7 +1480,9 @@ small new PRs, each mergeable on its own.
   ANSUR II D20 standing neck link, and the scene's neck tilt against CharMorph's). The other 20 bodies were fitted
   before the fix: tilts 17.3-29.3 deg, heads -4.6..+11.1 deg from their authored pitch in the Stand loop. Each is
   recorded as a finding in `neck_reference.json`; re-fitting them is a follow-up batch for the operator to schedule
-  (each re-fit also refreshes its 2D walk sheet). The same measurement shows the rest fixer re-rests both shoulders
+  (each re-fit also refreshes its 2D walk sheet). **Re-fitted 2026-12-08** (operator ruling "现在就重新贴合 19 人",
+  MVP B-4; [`pr-cc13-neck-refit-19.md`](pr-cc13-neck-refit-19.md)): all 19 through stage 7 from their own
+  downloads; the 22 neck findings are removed and every named Person passes CC-13. The same measurement shows the rest fixer re-rests both shoulders
   16-23 deg on most bodies (the shoulder lane's cause of the seated shrug).
 - **F-S26-14** (2026-12-01, the neck lane; validated 2026-12-05; **ruled 2026-12-05**) **The neck estimator's
   cervicale anchor reads men's necks long.** Eight bodies' standing neck links (the first CC-13a, PIPELINE.md §15.3)

@@ -18,8 +18,20 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import cast
 
+from mwcast import (
+    arm_record,
+    compare,
+    feet,
+    ground,
+    identifiers,
+    mask,
+    meshy,
+    pipeline,
+    pose_sheet,
+    standard,
+    texture,
+)
 from mwcast import blender as blender_cli
-from mwcast import compare, feet, ground, identifiers, mask, meshy, pipeline, pose_sheet, standard, texture
 from mwcast.brief import parse_brief
 from mwcast.gates import GateResult, Verdict, run_static_gates
 from mwcast.glb import GlbError, read_glb
@@ -54,6 +66,7 @@ SUBCOMMANDS: dict[str, str] = {
     "contact-items": "C-3 floor rest and C-4 part overlap over every prop of a model library (S36-P1)",
     "contact-scene": "the drawn props of a props dump against their place's solids and support (S36-P5)",
     "walk-sheets": "the 2D walk atlas of every cast body, from its dumped Walk cycle (Blender)",
+    "arm-bake": "the standing arm-clearance table of every body the 3D client draws (Godot 4.7; §15.5)",
 }
 
 
@@ -168,6 +181,37 @@ def build_parser() -> argparse.ArgumentParser:
                 help="S36-CC10 plant: turn both upper arms toward the body by this much in every frame",
             )
             subparser.add_argument("--keep-dumps", action="store_true", help="keep <out>/dumps/*.mwcf")
+            subparser.add_argument(
+                "--arm-clearance",
+                choices=("on", "off"),
+                default="on",
+                help="each body with its baked arm table (on, the judged pose) or the asset alone (off)",
+            )
+            subparser.add_argument(
+                "--no-asset-reading",
+                action="store_true",
+                help="with --arm-clearance on: skip the second, asset-only run (arms_asset, recorded only)",
+            )
+        if name == "arm-bake":
+            subparser.add_argument("--out", type=Path, required=True)
+            subparser.add_argument("--only", nargs="*", default=None, metavar="ID")
+            subparser.add_argument("--batch", type=int, default=2, help="bodies per probe run (dump disk)")
+            subparser.add_argument(
+                "--from-tables",
+                type=Path,
+                default=None,
+                metavar="DIR",
+                help="go on from these tables as round 1 (a finished bake's) instead of baking it again",
+            )
+            subparser.add_argument("--write", action="store_true", help="copy the tables into the 3D client")
+            subparser.add_argument("--keep-dumps", action="store_true")
+            subparser.add_argument(
+                "--plant-arm-adduct",
+                type=float,
+                default=0.0,
+                metavar="DEGREES",
+                help="AC-5(b): bake the planted pose (never written to the client)",
+            )
         if name == "feet":
             subparser.add_argument("report", type=Path, nargs="?", default=None, help="a feet.json to judge")
             subparser.add_argument(
@@ -529,6 +573,7 @@ def _ground(args: argparse.Namespace) -> int:
         report = cast(dict[str, object], json.loads(Path(args.from_judged).read_text()))
     else:
         try:
+            both = args.arm_clearance == "on" and not args.no_asset_reading
             report = ground.run(
                 REPO_ROOT,
                 Path(args.out),
@@ -536,8 +581,13 @@ def _ground(args: argparse.Namespace) -> int:
                 os.environ,
                 bool(args.dump_pose),
                 plants=plants,
-                keep_dumps=bool(args.keep_dumps),
+                keep_dumps=bool(args.keep_dumps) or both,
+                arm_clearance=str(args.arm_clearance),
             )
+            if both:
+                arm_record.add_asset_reading(
+                    REPO_ROOT, Path(args.out), chosen, os.environ, report, plants, bool(args.keep_dumps)
+                )
         except (ground.GroundError, pose_sheet.PoseSheetError) as exc:
             print(f"ground: {exc}", file=sys.stderr)
             return 1
@@ -552,6 +602,40 @@ def _ground(args: argparse.Namespace) -> int:
             print(f"ground: wrote {path}")
     print(f"ground: {len(rows)} bodies; failing {failing or 'none'}")
     return 1 if failing else 0
+
+
+def _arm_bake(args: argparse.Namespace) -> int:
+    from mwcast import arm_bake, arm_tables
+
+    chosen = ground.bodies(REPO_ROOT)
+    if args.only:
+        chosen = [b for b in chosen if b.id in set(args.only)]
+    try:
+        tables = arm_tables.run(
+            REPO_ROOT,
+            Path(args.out),
+            chosen,
+            os.environ,
+            batch=int(args.batch),
+            plant_deg=float(args.plant_arm_adduct),
+            write=bool(args.write),
+            keep_dumps=bool(args.keep_dumps),
+            from_tables=args.from_tables,
+        )
+    except (
+        arm_tables.ArmTableError,
+        arm_bake.BakeError,
+        ground.GroundError,
+        pose_sheet.PoseSheetError,
+    ) as exc:
+        print(f"arm-bake: {exc}", file=sys.stderr)
+        return 1
+    print(arm_tables.summary(tables))
+    unreached = [f"{t['body']}: {u}" for t in tables for u in cast(list[str], t["unreached"])]
+    for line in unreached:
+        print(f"arm-bake: unreached {line}")
+    print(f"arm-bake: {len(tables)} bodies; {len(unreached)} unreached arm-frames")
+    return 1 if unreached else 0
 
 
 def _depiction_depths() -> list[float]:
@@ -850,6 +934,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _ground(args)
     if command == "feet":
         return _feet(args)
+    if command == "arm-bake":
+        return _arm_bake(args)
     if command == "sit-gates":
         return _sit_gates(args)
     if command == "fps-invariance":

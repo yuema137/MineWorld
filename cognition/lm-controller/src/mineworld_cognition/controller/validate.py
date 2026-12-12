@@ -2,37 +2,72 @@
 
 Every rule is one row of the table in §5.2.6, applied in order for the chosen `act`. Fields that do not belong to
 the chosen act are ignored, not refused. A proposal names people and offers by id and position, never by label.
-A recall is `{"quote": "<words>"}` (DM-20261128-4 A2', operator 2026-11-29, replacing A2's `{"memory": N}`): any
-other shape is `malformed_recall`, never repaired. The controller resolves the quote to the one citable shown line
-whose words contain it and keeps that line's token (`[#N]` or `[#A-B]`); a quote that matches no line or several is
-rejected and left out. `forged_recall` is no longer raised; the reason stays so that older decision logs parse.
+A recall is `{"fact": "<a fact the answer states>", "quote": "<words>"}` (`pr-dialogue-b2-fact-recalls.md` §1,
+replacing DM-20261128-4 A2''s `{"quote"}`): any other shape is `malformed_recall`, never repaired. The controller
+resolves the quote to the one citable shown line whose words contain it (or traces a line of mine back to its sources,
+§11.20) and checks the fact against that line and against the words said (C1 to C4, `memory/attribution.py`). A recall
+that passes is kept as that line's token (`[#N]` or `[#A-B]`). An answer with a recall that fails is `Unattributed`:
+the consult re-asks it once, or finishes it under §5 (`Unattributed.kept`). `forged_recall` is no longer raised; the
+reason stays so that older decision logs parse.
 """
 
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from typing import Literal
 
 from mineworld_sdk.wire.ids import ActionTypeId, EntityId, JsonValue
 from pydantic import Field
 
 from mineworld_cognition.backend.model import CognitionModel
-from mineworld_cognition.controller.choice import WORDS_MAX_CHARS, ContentFailure, SocialChoice
+from mineworld_cognition.controller.choice import (
+    WORDS_MAX_CHARS,
+    ContentFailure,
+    ContentReason,
+    SocialChoice,
+)
 from mineworld_cognition.controller.fill.base import Fillable
 from mineworld_cognition.controller.situation import Offer, Situation
-from mineworld_cognition.memory.retrieve import MemorySection
+from mineworld_cognition.memory.attribution import (
+    DEFAULT_LOCALE,
+    FactWords,
+    anchored,
+    missing,
+    uncovered,
+    value_words,
+)
+from mineworld_cognition.memory.retrieve import MemorySection, SectionLine, citable
 
 CITATION = re.compile(r"\[#[^\]]*\]")
 DELIMITERS = ("<<<", ">>>")
 WORDS_MAX_BYTES = 480
 
-QuoteOutcome = Literal["resolved", "no_line", "ambiguous", "own_line", "traced"]
-"""`own_line` (§11.17): the quote is held only by a record of my own act or words, and its recorded citations lead
-to no other person's shown line. `traced` (§11.20): held by one line of mine whose recorded citations led back to
-other people's shown lines (`sources`)."""
+QuoteOutcome = Literal[
+    "resolved",
+    "no_line",
+    "ambiguous",
+    "own_line",
+    "traced",
+    "value_missing",
+    "no_value",
+    "fact_not_said",
+]
+"""`resolved` and `traced`: the recall is supported (C1 to C3 hold) by the line it resolved to, or by the `sources` a trace
+through a line of mine reached (§11.20). `no_value` (B2 §3): supported by C1 alone, since every token of the fact was
+in the words heard; never valid for gate criterion (e). `own_line` (§11.17): held only by a record of my own act or
+words whose citations lead to no other person's line. `no_line`, `ambiguous`, `own_line`: no single line, so no line
+states the fact. `value_missing`: the line does not state the fact (C1 or C2). `fact_not_said`: the words do not say
+it (C3). Every outcome but `resolved`, `traced` and `no_value` leaves the recall out of `recalls`."""
+
+SUPPORTED: frozenset[QuoteOutcome] = frozenset({"resolved", "traced", "no_value"})
 
 
 def _empty(value: tuple[str, ...]) -> bool:
+    return not value
+
+
+def _blank(value: str) -> bool:
     return not value
 
 
@@ -43,6 +78,8 @@ class Quoted(CognitionModel):
     quote: str
     resolved: str | None
     outcome: QuoteOutcome
+    fact: str = Field(default="", exclude_if=_blank)
+    """The fact the recall claims (B2 §1); empty, and left out, in a record written before B2."""
     chain: tuple[str, ...] = Field(default=(), exclude_if=_empty)
     sources: tuple[str, ...] = Field(default=(), exclude_if=_empty)
 
@@ -60,6 +97,10 @@ class Say(CognitionModel):
     quoted: tuple[Quoted, ...] = Field(default=(), exclude_if=_no_quotes)
     """Every quote the answer claimed, resolved or rejected (DM-20261128-4 A2')."""
 
+    def delivered(self) -> str | None:
+        """The words, said to `to`: what the attribution checks C3 and C4 read (B2 §3)."""
+        return self.words
+
 
 class Attempt(CognitionModel):
     kind: Literal["attempt"]
@@ -69,6 +110,10 @@ class Attempt(CognitionModel):
     """Every quote the answer claimed, resolved or rejected (DM-20261128-4 A2')."""
     amount: int | None = None
     """The amount chosen for an offer with an `up_to`; `None` takes the offer as it stands."""
+
+    def delivered(self) -> str | None:
+        """None: an attempt delivers no words of the model's; the `words` field is not part of it."""
+        return None
 
 
 class Go(CognitionModel):
@@ -80,6 +125,10 @@ class Go(CognitionModel):
     quoted: tuple[Quoted, ...] = Field(default=(), exclude_if=_no_quotes)
     """Every quote the answer claimed, resolved or rejected (DM-20261128-4 A2')."""
 
+    def delivered(self) -> str | None:
+        """None: this act delivers no words of the model's to anyone."""
+        return None
+
 
 class Sleep(CognitionModel):
     """Lie down to sleep here, for `minutes` (S35 N-e). The world decides whether that length is allowed here."""
@@ -90,12 +139,20 @@ class Sleep(CognitionModel):
     quoted: tuple[Quoted, ...] = Field(default=(), exclude_if=_no_quotes)
     """Every quote the answer claimed, resolved or rejected (DM-20261128-4 A2')."""
 
+    def delivered(self) -> str | None:
+        """None: this act delivers no words of the model's to anyone."""
+        return None
+
 
 class Nothing(CognitionModel):
     kind: Literal["nothing"]
     recalls: tuple[str, ...]
     quoted: tuple[Quoted, ...] = Field(default=(), exclude_if=_no_quotes)
     """Every quote the answer claimed, resolved or rejected (DM-20261128-4 A2')."""
+
+    def delivered(self) -> str | None:
+        """None: this act delivers no words of the model's to anyone."""
+        return None
 
 
 class Fill(CognitionModel):
@@ -109,6 +166,12 @@ class Fill(CognitionModel):
     recalls: tuple[str, ...]
     quoted: tuple[Quoted, ...] = Field(default=(), exclude_if=_no_quotes)
     """Every quote the answer claimed, resolved or rejected (DM-20261128-4 A2')."""
+    delivered_text: str | None = Field(default=None, exclude=True)
+    """What the filler says this fill delivers to other people (`Filler.delivered`); not logged."""
+
+    def delivered(self) -> str | None:
+        """The text the filler declares delivered: what the attribution checks C3 and C4 read (B2 §3)."""
+        return self.delivered_text
 
 
 Proposal = Say | Attempt | Go | Sleep | Fill | Nothing
@@ -120,9 +183,15 @@ def validate(
     situation: Situation,
     memory: MemorySection,
     fillables: tuple[Fillable, ...] = (),
-) -> Proposal | ContentFailure:
+    *,
+    heard: str = "",
+    locale: str = DEFAULT_LOCALE,
+) -> Proposal | ContentFailure | Unattributed:
     """Applies §5.2.6's rules to one parsed answer, in table order for the chosen act. `fill` is checked by the
-    listed filler it names (`fillables`); with none listed the parser has already refused it."""
+    listed filler it names (`fillables`); with none listed the parser has already refused it. Then the recalls are
+    resolved and checked (B2 §3): `heard` is the words that triggered the answer (the trigger's), `locale` the seat's,
+    which selects the stop list. An answer whose recalls all hold is the proposal; one with a failing recall is
+    `Unattributed`."""
     if choice.act == "fill":
         proposal = _fill(choice, fillables)
         if isinstance(proposal, ContentFailure):
@@ -145,10 +214,12 @@ def validate(
             return proposal
     else:
         proposal = Nothing(kind="nothing", recalls=())
-    recalls = _recalls(choice.recalls, memory)
-    if isinstance(recalls, ContentFailure):
-        return recalls
-    return _with_recalls(proposal, recalls)
+    claims = _claims(choice.recalls)
+    if isinstance(claims, ContentFailure):
+        return claims
+    delivered = proposal.delivered()
+    spoken = None if delivered is None else value_words(delivered)
+    return _attributed(proposal, claims, memory, _Reading(value_words(heard), spoken, locale))
 
 
 def _say(choice: SocialChoice, situation: Situation) -> Say | ContentFailure:
@@ -215,53 +286,232 @@ def _fill(choice: SocialChoice, fillables: tuple[Fillable, ...]) -> Fill | Conte
         target=checked.target,
         payload=checked.payload,
         recalls=(),
+        delivered_text=listed.filler.delivered(answer.get(listed.filler.key)),
     )
 
 
-def _recalls(
-    recalls: list[JsonValue], memory: MemorySection
-) -> tuple[tuple[str, ...], tuple[Quoted, ...]] | ContentFailure:
-    """The recalls as the tokens of the lines they quote (DM-20261128-4 A2'), with every quote the model claimed
-    and what it resolved to; or `malformed_recall` for a shape other than `{"quote": "<words>"}` (never
-    repaired). A quote is resolved by `MemorySection.quoted`: one line → that line's token; no line, or several,
-    → the recall is rejected and left out of `recalls` (kept in `quoted`), and the answer itself stands."""
-    tokens: dict[str, None] = {}
-    claimed: list[Quoted] = []
+class Unattributed(CognitionModel):
+    """An answer with a recall that fails C1 to C3, or words that fail C4 (B2 §4): the consult re-asks it once with
+    `failure`, or, when no re-ask is left or affordable, finishes it under §5 with `kept`."""
+
+    failure: ContentFailure
+    checked: Proposal
+    """The proposal with every failing recall left out of `recalls` and recorded in `quoted` with its outcome; the
+    words are never rewritten."""
+    unsafe: bool
+    """An unsupported or uncovered value carries a digit (a code, a number, a price)."""
+
+    @property
+    def kept(self) -> Proposal | None:
+        """§5: `checked`, or `None` when `unsafe`: the act is then invalid and handed back, so a wrong number is never
+        spoken as remembered."""
+        return None if self.unsafe else self.checked
+
+
+FACT_SHOWN_CHARS = 120
+"""The most characters of a fact a re-ask's reason repeats."""
+SPLIT_FACTS = (
+    "A fact joined from different lines is several facts: give one recall for each fact, each quoting the line"
+    " that states it."
+)
+"""Added to a re-ask's reason when a recall is unsupported (B2 §4: the reason names the failure). Probed on luna's
+turn 7 of 2026-12-07, whose first answer joined the place and the code in one recall: 0/4 re-asked answers split
+without it, 4/4 with it (`dialogue-memory-evidence/reask-probe-20261207/`)."""
+
+
+@dataclass(frozen=True)
+class _Claim:
+    fact: str
+    quote: str
+
+
+@dataclass(frozen=True)
+class _Reading:
+    """What every recall of one answer is checked against: the words heard (`value_words` of the trigger's), the words
+    said (`None` for an act that speaks nothing: C3 and C4 protect what is spoken), and the seat's locale."""
+
+    heard: tuple[str, ...]
+    spoken: tuple[str, ...] | None
+    locale: str
+
+
+@dataclass(frozen=True)
+class _Resolved:
+    """The lines a quote names: the one line it resolved to, or the sources a trace reached; none, with `outcome`."""
+
+    lines: tuple[SectionLine, ...]
+    traced: bool
+    outcome: QuoteOutcome
+    resolved: str | None = None
+    chain: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class _Checked:
+    quoted: Quoted
+    tokens: tuple[str, ...]
+    """The lines the recall is kept as: empty unless it is supported."""
+    covers: frozenset[str]
+    """The value tokens a supported recall covers for C4."""
+    failure: tuple[ContentReason, str] | None
+    unsafe: bool
+    """A failing recall whose fact has a digit-bearing value the lines do not state (§5's safety rule)."""
+
+
+def _claims(recalls: list[JsonValue]) -> tuple[_Claim, ...] | ContentFailure:
+    """Each recall as `{fact, quote}`, both non-blank strings, nothing else; any other shape, the retired `{"quote"}`
+    and `{"memory": N}` included, is `malformed_recall`, never repaired (B2 §1)."""
+    claims: list[_Claim] = []
     for recall in recalls:
-        quote = recall.get("quote") if isinstance(recall, dict) and len(recall) == 1 else None
-        if not isinstance(quote, str) or not quote.strip():
+        fact = recall.get("fact") if isinstance(recall, dict) and len(recall) == 2 else None
+        quote = recall.get("quote") if isinstance(recall, dict) and len(recall) == 2 else None
+        if not (
+            isinstance(fact, str) and fact.strip() and isinstance(quote, str) and quote.strip()
+        ):
             return ContentFailure(
                 reason="malformed_recall",
-                detail='a recall is not {"quote": "<words of a memory line>"}',
+                detail='a recall is not {"fact": "<a fact you state>", "quote": "<words of a memory line>"}',
             )
-        found = memory.quoted(quote)
-        if len(found) == 1:
-            tokens.setdefault(found[0], None)
-            claimed.append(Quoted(quote=quote, resolved=found[0], outcome="resolved"))
-            continue
-        if found:
-            claimed.append(Quoted(quote=quote, resolved=None, outcome="ambiguous"))
-            continue
-        claimed.append(_traced(quote, memory, tokens))
-    return tuple(tokens), tuple(claimed)
+        claims.append(_Claim(fact=fact, quote=quote))
+    return tuple(claims)
 
 
-def _traced(quote: str, memory: MemorySection, tokens: dict[str, None]) -> Quoted:
-    """A quote no citable line holds: if exactly one line of mine holds it, that line's recorded citations are
-    followed back to another person's lines (operator ruling 2026-11-30, §11.20), which become recalls; a trace that
-    reaches none is `own_line`, and a quote no line holds is `no_line`."""
+def _attributed(
+    proposal: Proposal, claims: tuple[_Claim, ...], memory: MemorySection, reading: _Reading
+) -> Proposal | Unattributed:
+    """C1 to C3 per recall, then C4 over the words said (B2 §3). All hold: the proposal with the supported lines as its
+    recalls. Otherwise `Unattributed`, its reason the first failure's, its detail every failure's."""
+    checked = [_check(number, claim, memory, reading) for number, claim in enumerate(claims, 1)]
+    tokens: dict[str, None] = {}
+    covered: set[str] = set()
+    for item in checked:
+        if item.failure is None:
+            tokens.update(dict.fromkeys(item.tokens))
+            covered |= item.covers
+    failures = [item.failure for item in checked if item.failure is not None]
+    loose = () if reading.spoken is None else uncovered(reading.spoken, reading.heard, covered)
+    if loose:
+        failures.append(
+            (
+                "uncovered_value",
+                f"your words say {', '.join(loose)}, which no recall states from the memory line it quotes; cite that line, or do not say it",
+            )
+        )
+    kept = proposal.model_copy(
+        update={"recalls": tuple(tokens), "quoted": tuple(item.quoted for item in checked)}
+    )
+    if not failures:
+        return kept
+    unsafe = bool(loose) or any(item.unsafe for item in checked)
+    detail = "; ".join(text for _, text in failures)
+    if any(reason == "unsupported_fact" for reason, _ in failures):
+        detail = f"{detail}. {SPLIT_FACTS}"
+    failure = ContentFailure(reason=failures[0][0], detail=detail)
+    return Unattributed(failure=failure, checked=kept, unsafe=unsafe)
+
+
+def _check(number: int, claim: _Claim, memory: MemorySection, reading: _Reading) -> _Checked:
+    """One recall: resolved (§11.14, §11.17, §11.20), then C1 and C2 against each line it names (a traced recall is
+    supported by the sources that state the fact), then C3 against the words said."""
+    fact = FactWords.of(claim.fact, reading.heard, reading.locale)
+    named = _resolve(claim.quote, memory)
+    shown = (
+        claim.fact if len(claim.fact) <= FACT_SHOWN_CHARS else claim.fact[:FACT_SHOWN_CHARS] + "…"
+    )
+    which = f'recall {number} ("{shown}")'
+    if not named.lines:
+        why = (
+            "matches several memory lines"
+            if named.outcome == "ambiguous"
+            else "names no memory line"
+        )
+        return _failed(
+            claim,
+            named,
+            named.outcome,
+            fact,
+            f"{which}: its quote {why} of what someone told you; quote the line that states it",
+        )
+    supporting = tuple(
+        line
+        for line in named.lines
+        if anchored(fact, value_words(line.text)) and not missing(fact, value_words(line.text))
+    )
+    if not supporting:
+        anchoring = [line for line in named.lines if anchored(fact, value_words(line.text))]
+        why = (
+            f"does not state {', '.join(missing(fact, value_words(anchoring[0].text)))}"
+            if anchoring
+            else "says nothing of it"
+        )
+        return _failed(
+            claim,
+            named,
+            "value_missing",
+            fact,
+            f"{which}: the line you quoted {why}; quote the line that states it",
+        )
+    unsaid = () if reading.spoken is None else missing(fact, reading.spoken)
+    if unsaid:
+        quoted = _quoted(claim, named, "fact_not_said")
+        reason = f"{which}: your words do not say {', '.join(unsaid)}; cite only facts you state"
+        return _Checked(quoted, (), frozenset(), ("fact_not_said", reason), unsafe=False)
+    tokens = tuple(line.citation.token() for line in supporting)
+    outcome: QuoteOutcome = (
+        "no_value" if not fact.values else "traced" if named.traced else "resolved"
+    )
+    quoted = _quoted(claim, named, outcome, sources=tokens if named.traced else ())
+    return _Checked(quoted, tokens, fact.values, None, unsafe=False)
+
+
+def _failed(
+    claim: _Claim, named: _Resolved, outcome: QuoteOutcome, fact: FactWords, reason: str
+) -> _Checked:
+    """A recall no line supports (`unsupported_fact`): unsafe when its fact carries a digit-bearing value."""
+    return _Checked(
+        _quoted(claim, named, outcome),
+        (),
+        frozenset(),
+        ("unsupported_fact", reason),
+        unsafe=bool(fact.digit_values()),
+    )
+
+
+def _quoted(
+    claim: _Claim, named: _Resolved, outcome: QuoteOutcome, sources: tuple[str, ...] = ()
+) -> Quoted:
+    return Quoted(
+        quote=claim.quote,
+        resolved=named.resolved,
+        outcome=outcome,
+        fact=claim.fact,
+        chain=named.chain,
+        sources=sources,
+    )
+
+
+def _resolve(quote: str, memory: MemorySection) -> _Resolved:
+    """The quote's one citable line (`MemorySection.quoted`); several is `ambiguous`. A quote no citable line holds: if
+    exactly one line of mine holds it, its recorded citations are followed back to other people's lines (operator
+    ruling 2026-11-30, §11.20); a trace that reaches none is `own_line`, and a quote no line holds is `no_line`."""
+    found = memory.quoted(quote)
+    if len(found) == 1:
+        return _Resolved(_lines(memory, found), traced=False, outcome="resolved", resolved=found[0])
+    if found:
+        return _Resolved((), traced=False, outcome="ambiguous")
     own = memory.own_lines_holding(quote)
     if len(own) != 1:
-        return Quoted(quote=quote, resolved=None, outcome="own_line" if own else "no_line")
+        return _Resolved((), traced=False, outcome="own_line" if own else "no_line")
     sources, chain = memory.trace(own[0])
     if not sources:
-        return Quoted(quote=quote, resolved=None, outcome="own_line", chain=chain)
-    for source in sources:
-        tokens.setdefault(source, None)
-    return Quoted(quote=quote, resolved=None, outcome="traced", chain=chain, sources=sources)
+        return _Resolved((), traced=True, outcome="own_line", chain=chain)
+    return _Resolved(_lines(memory, sources), traced=True, outcome="traced", chain=chain)
 
 
-def _with_recalls(
-    proposal: Proposal, recalls: tuple[tuple[str, ...], tuple[Quoted, ...]]
-) -> Proposal:
-    return proposal.model_copy(update={"recalls": recalls[0], "quoted": recalls[1]})
+def _lines(memory: MemorySection, tokens: tuple[str, ...]) -> tuple[SectionLine, ...]:
+    """The citable shown line of each token, in the tokens' order."""
+    by_token: dict[str, SectionLine] = {}
+    for line in memory.lines:
+        if citable(line):
+            by_token.setdefault(line.citation.token(), line)
+    return tuple(by_token[token] for token in tokens if token in by_token)

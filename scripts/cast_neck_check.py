@@ -361,6 +361,18 @@ def _pointer_self_test(ref: dict[str, object], good: dict[str, object]) -> list[
             )
         if not run({**good, "tilt_deg": 39.2, "scene_sha256": oid}):
             problems.append("a recorded tilt off CharMorph's passed behind a pointer")
+        # The bound itself, TILT_TOL_DEG = 1.0 about the template's 20.7 deg: every re-fitted body reads exactly
+        # 20.7, so the cast does not exercise it (#787 review mutant: 1.0 -> 10.0 survived). 0.5 off passes, 1.5 fails.
+        for off in (-0.5, 0.5):
+            if run({**good, "tilt_deg": round(20.7 + off, 1), "scene_sha256": oid}):
+                problems.append(
+                    f"a tilt {off:+} deg from CharMorph's (within 1.0) failed"
+                )
+        for off in (-1.5, 1.5):
+            if not run({**good, "tilt_deg": round(20.7 + off, 1), "scene_sha256": oid}):
+                problems.append(
+                    f"a tilt {off:+} deg from CharMorph's (outside 1.0) passed"
+                )
         if not run({**good, "tilt_deg": 20.7, "scene_sha256": "cd" * 32}):
             problems.append("a pointer to another scene passed on a stale record")
         if not run(dict(good)):

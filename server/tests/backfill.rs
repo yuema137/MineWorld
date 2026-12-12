@@ -30,7 +30,7 @@ mod scripted;
 
 use std::net::SocketAddr;
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use futures_util::{SinkExt, StreamExt};
@@ -699,5 +699,103 @@ async fn live_facts_follow_the_backfill_with_none_lost_or_doubled() {
     assert_eq!(
         after, live,
         "every live fact once, in order, after the backfill"
+    );
+}
+
+// ---------------------------------------------------------------------------------------------
+// #760: a seat is held only for a welcomed connection (`PROTOCOL.md` §4.2, operator ruling 2026-12-07).
+// ---------------------------------------------------------------------------------------------
+
+/// P-1: a client joins `bob` — hosted by an in-server controller — and goes before its welcome can be written
+/// (its history's open waits at a gate). It never held a `resume`, so its seat is released, not held: the
+/// fallback drives `bob` again, and an immediate join is welcomed `took_over: hosted`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_connection_gone_before_its_welcome_releases_the_seat() {
+    let decisions = Arc::new(AtomicUsize::new(0));
+    let script = Arc::new(Script {
+        hold_open: true,
+        hosted_decisions: Some(Arc::clone(&decisions)),
+        ..Script::new()
+    });
+    let (_host, address) = serve(&script, 10, 8, false).await;
+    assert!(
+        within(Duration::from_secs(5), || decisions.load(Ordering::SeqCst)
+            > 0)
+        .await
+        .is_some(),
+        "the fallback drives bob before anyone joins"
+    );
+
+    let mut gone = Client::connect(address).await;
+    gone.send(
+        &json!({ "t": "join", "protocol": 2, "invite": INVITE, "nickname": "t", "seat": BOB,
+                       "perceived": { "since": null } }),
+    )
+    .await;
+    assert!(
+        within(Duration::from_secs(5), || script
+            .opens
+            .load(Ordering::SeqCst)
+            == 1)
+        .await
+        .is_some(),
+        "the join is granted and waits on the history's open"
+    );
+    // The seat is the joiner's: the fallback no longer decides.
+    let granted = decisions.load(Ordering::SeqCst);
+    tokio::time::sleep(Duration::from_millis(1_500)).await;
+    let held_still = decisions.load(Ordering::SeqCst);
+    assert!(held_still <= granted + 1, "the fallback yielded the seat");
+
+    // The client gives up before its welcome, then the welcome could be written.
+    drop(gone);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    script.open_gate.open();
+
+    assert!(
+        within(Duration::from_secs(5), || decisions.load(Ordering::SeqCst)
+            > held_still)
+        .await
+        .is_some(),
+        "released, not held: the fallback drives bob again"
+    );
+    let mut next = Client::connect(address).await;
+    let answer = next.join(BOB, json!({})).await;
+    assert!(
+        matches!(
+            answer,
+            ServerFrame::Welcome {
+                took_over: mineworld_server::TookOver::Hosted,
+                ..
+            }
+        ),
+        "an immediate join takes the seat from the fallback: {answer:?}"
+    );
+}
+
+/// P-2: a welcomed connection that drops without `leave` still leaves its seat held: a plain join is refused
+/// `seat_occupied`, and the welcome's `resume` takes it back.
+#[tokio::test]
+async fn a_welcomed_connection_that_drops_still_holds_its_seat() {
+    let script = Arc::new(Script::new());
+    let (_host, address) = serve(&script, 10, 8, false).await;
+    let mut first = Client::connect(address).await;
+    let resume = welcomed(&first.join(BOB, json!({})).await);
+    drop(first);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+
+    let mut other = Client::connect(address).await;
+    refused(&other.join(BOB, json!({})).await, RefusalCode::SeatOccupied);
+    let mut again = Client::connect(address).await;
+    let answer = again.join(BOB, json!({ "resume": resume })).await;
+    assert!(
+        matches!(
+            answer,
+            ServerFrame::Welcome {
+                took_over: mineworld_server::TookOver::Held,
+                ..
+            }
+        ),
+        "the held seat is resumed: {answer:?}"
     );
 }

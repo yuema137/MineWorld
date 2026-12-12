@@ -55,6 +55,49 @@ class ExecutionTests(unittest.TestCase):
             self.assertEqual(stream.call_count, 3)
             self.assertIn("exit 23", ci_layer.FAILED_TESTS.read_text())
 
+    def test_a_test_killed_at_its_limit_makes_the_layer_inconclusive_never_a_pass(self):
+        """#777: a `cargo test` whose every failure panicked with `INCONCLUSIVE:` (a Godot check killed at its slice
+        limit) is recorded `inconclusive at:` with the test and its first message line, and the layer still fails;
+        one real failure beside it, a non-INCONCLUSIVE panic, or counts that do not match, and it is `failed at:`.
+        The lines are libtest's own, as farfield-windows printed them (job 147014777372)."""
+        unreached = ["thread 'the_plain_shot_set' (10180) panicked at tools\\cli\\tests\\client_far_field.rs:578:9:",
+                     "INCONCLUSIVE: the shots did not finish in 3600s; reached: [farfield] shot ff_plain_n at 3383 s"]
+        real = ["thread 'other' panicked at tools/cli/tests/client_far_field.rs:90:5:", "assertion failed: x"]
+        summary = lambda n: [f"test result: FAILED. 11 passed; {n} failed; 0 ignored; 0 measured; 0 filtered out"]
+        self.assertEqual(ci_layer.inconclusive_in([*unreached, *summary(1)]),
+                         ["the_plain_shot_set: " + unreached[1]])
+        self.assertEqual(ci_layer.inconclusive_in([*unreached, *real, *summary(2)]), [])
+        self.assertEqual(ci_layer.inconclusive_in([*unreached, *summary(2)]), [], "a failure with no panic line")
+        self.assertEqual(ci_layer.inconclusive_in(summary(1)), [])
+        self.assertEqual(ci_layer.inconclusive_in([*unreached]), [], "no count: nothing proved")
+        # stream() keeps exactly what inconclusive_in reads: the panic line, its message, the summary.
+        with tempfile.TemporaryDirectory() as directory:
+            printer = Path(directory) / "printer.py"
+            noise = ["test the_plain_shot_set ... [godot] Godot Engine v4.7.2", "[godot] [startup] 5561 ms"]
+            printer.write_text(f"print({chr(10).join([*noise, *unreached, *summary(1)])!r})\n", encoding="utf-8")
+            with contextlib.redirect_stdout(io.TextIOWrapper(io.BytesIO())):  # stream() echoes to stdout's buffer
+                status, kept = ci_layer.stream([sys.executable, str(printer)])
+        self.assertEqual(status, 0)
+        self.assertEqual(kept, [*unreached, *summary(1)])
+        command = ["cargo", "test", "-p", "mineworld-cli", "--test", "client_far_field", "--", "--ignored"]
+        for lines, want in (([*unreached, *summary(1)], "inconclusive at: "), ([*real, *summary(1)], "failed at: ")):
+            recorded: list[str] = []
+            with (
+                tempfile.TemporaryDirectory() as directory,
+                patch.object(ci_layer, "FAILED_TESTS", Path(directory) / "fail.md"),
+                patch.object(ci_layer, "commands_of", return_value=[command]),
+                patch.object(ci_layer, "report"),
+                patch.object(ci_layer, "disk"),
+                patch.object(ci_layer, "result", side_effect=lambda _layer, line: recorded.append(line)),
+                patch.object(ci_layer, "stream", return_value=(101, lines)),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                self.assertEqual(ci_layer.run("farfield-3d"), 101)
+            self.assertEqual(len(recorded), 2, recorded)
+            self.assertTrue(recorded[1].startswith(want), recorded)
+            if want == "inconclusive at: ":
+                self.assertIn("the_plain_shot_set: INCONCLUSIVE: the shots did not finish", recorded[1])
+
     def test_build_failure_stops(self):
         commands = ci_shard.commands(["x", ci_shard.DOC])
         with (
@@ -114,6 +157,32 @@ class ExecutionTests(unittest.TestCase):
 
         self.assertEqual(units(both), units(shards[0]) | units(shards[2]))
 
+    def test_every_full_run_python_shard_fits_its_windows_budget(self):
+        """2026-12-08: with three shards Windows 2/3 outran 75 minutes (the memory scale probe, weighed at an
+        estimated 300 s, took 1083 s there). Over the repository's real units, each of the FULL_SHARDS shards carries at
+        most NATIVE_SHARD_SECONDS Windows seconds, and three would not have fitted."""
+        files, others, weights = ci_python_shard.units(ci_layer.PYTHON_AREA_COMMANDS, ci_layer.ROOT)
+        self.assertGreater(len(files), 50)
+        probe = [w for c, w in zip(others, weights[len(files):]) if ci_layer.MEMORY_SCALE_PROBE in c]
+        # Measured 1083 and 1175 s on windows-2025; an estimate below that is what overran 2/3 on #683's run.
+        self.assertEqual(len(probe), 1)
+        self.assertGreaterEqual(probe[0], 1083.5)
+
+        def loads(count: int) -> list[float]:
+            shard_of = ci_python_shard.place(weights, count)
+            return [sum(w for u, w in enumerate(weights) if shard_of[u] == k) for k in range(count)]
+
+        self.assertLessEqual(max(loads(ci_python_shard.FULL_SHARDS)), ci_python_shard.NATIVE_SHARD_SECONDS)
+        # Every measured file still exists (a renamed file would silently fall back to DEFAULT_FILE), and the
+        # shards stay within 10 % of one another by the measured weights (2026-12-09: Windows 3/4 was 59 min).
+        # The 10 % check tests the placement (no unit too heavy for a quarter), not the weights: whether the tables
+        # match real runner times only a hosted run shows (#795 review).
+        names = {Path(name).name for name in files}
+        self.assertFalse(set(ci_python_shard.LM_FILE_SECONDS) - names)
+        balanced = loads(ci_python_shard.FULL_SHARDS)
+        self.assertLessEqual(max(balanced), 1.1 * min(balanced), balanced)
+        self.assertGreater(max(loads(3)), ci_python_shard.NATIVE_SHARD_SECONDS, "three shards are not enough")
+
     def test_the_workflow_runs_every_python_shard_on_every_os(self):
         """#622 review: the python job's matrix is exactly {ubuntu, windows, macos} x {1/N .. N/N}, and every leg
         passes its shard to the layer, so a shard dropped from the matrix cannot leave a Python area unrun on a
@@ -133,6 +202,8 @@ class ExecutionTests(unittest.TestCase):
         count = len(listed)
         self.assertGreater(count, 0)
         self.assertEqual(listed, [f"{k}/{count}" for k in range(1, count + 1)])
+        # The placement plans for the matrix's count (2026-12-08: four, so a Windows shard fits its 75 minutes).
+        self.assertEqual(count, ci_python_shard.FULL_SHARDS)
         self.assertIn("shard: ${{ matrix.shard }}", job)
         # Off Linux the shard goes through the shared native action (#713), which passes it to the layer.
         self.assertIn("uses: ./.github/actions/python-native\n        with:\n          shard: ${{ matrix.shard }}", job)
@@ -205,6 +276,98 @@ class ExecutionTests(unittest.TestCase):
         self.assertEqual(gate.count('if [ "$WANT_FARFIELD" = true ]'), 1, "judged in one place")
         impact = text[text.index("\n  impact-godot:\n") :]
         self.assertIn("layer: clients-impact", impact[: impact.index("\n\n")])
+
+    def test_the_linux_impact_python_job_is_sharded_like_the_native_legs(self):
+        """#773's run 48367925973: lm-controller's whole area (3348 s) and clients/agent in one Linux impact-python
+        job outran 75 minutes. The job is a matrix over `impact_python_shards` (ci_python_shard.shard_count over the
+        selected areas, the probe excepted), every shard passing its K/N and the areas to the layer; the shards are
+        1/N..N/N, none dropped, and together run every selected unit once."""
+        import ci_changes
+        import ci_impact
+
+        def outputs(path: str) -> dict:
+            mode, _, found = ci_changes.resolve("impact", [path], ci_impact.synthetic, lambda prefix: [],
+                                                lambda: ["    return 1"], lambda: lambda p: [""])
+            self.assertEqual(mode, "impact", path)
+            return found
+
+        heavy = outputs("cognition/lm-controller/src/mineworld_cognition/controller/consult.py")
+        shards = json.loads(heavy["python_shards"])
+        areas = set(heavy["python"].split(","))
+        chosen = [(a, c) for a, c in ci_layer.PYTHON_AREA_COMMANDS if a in areas]
+        count = ci_python_shard.shard_count(chosen, ci_layer.ROOT)
+        self.assertGreater(count, 1, "lm-controller's area needs more than one shard")
+        self.assertEqual(shards, [f"{k}/{count}" for k in range(1, count + 1)])
+        self.assertEqual(json.loads(outputs("sdk/python/mineworld/client.py")["python_shards"]), ["1/1"])
+        # Together the shards run each selected unit exactly once (as the full run's shards do).
+        files, others, _ = ci_python_shard.units(chosen, ci_layer.ROOT)
+        seen_files: list[str] = []
+        seen_others: list[list[str]] = []
+        for shard in shards:
+            lm, rest = ci_python_shard.shard_commands(chosen, ci_layer.ROOT, [int(shard.split("/")[0])], count)
+            seen_files += [name for command in lm for name in command[4:]]
+            seen_others += rest
+        self.assertEqual(sorted(seen_files), sorted(files))
+        self.assertEqual(sorted(map(tuple, seen_others)), sorted(map(tuple, others)))
+        # The probe is never part of the shard basis (it has its own job, #797): a probe-only selection has no areas'
+        # shards, and lm-controller plus the probe shards exactly as lm-controller alone (#809 review mutant).
+        def with_python(python: set[str]) -> dict:
+            chosen_selection = ci_impact.Selection(python=set(python))
+            with patch.object(ci_impact, "select", return_value=chosen_selection):
+                return outputs("cognition/lm-controller/src/mineworld_cognition/memory/store.py")
+
+        probe_only = with_python({ci_layer.PROBE_AREA})
+        self.assertEqual((probe_only["python_shards"], probe_only["python_probe"], probe_only["python"]),
+                         ("[]", "true", ""))
+        lm_alone = with_python({"cognition/lm-controller"})
+        lm_and_probe = with_python({"cognition/lm-controller", ci_layer.PROBE_AREA})
+        self.assertEqual(lm_and_probe["python_shards"], lm_alone["python_shards"])
+        self.assertEqual(lm_and_probe["python_probe"], "true")
+        text = (ci_layer.ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn("impact_python_shards: ${{ steps.classify.outputs.impact_python_shards }}", text)
+        job = self._gate(text, "impact-python")
+        self.assertIn("shard: ${{ fromJSON(needs.changes.outputs.impact_python_shards) }}", job)
+        self.assertIn("          areas: ${{ needs.changes.outputs.impact_python }}\n          shard: ${{ matrix.shard }}",
+                      job)
+
+    def test_the_memory_probe_runs_in_its_own_impact_job_and_test_judges_it(self):
+        """#788's run 48228567320: lm-controller's whole area and the memory scale probe in one `impact-python` job
+        outran 75 minutes with every test passed. The probe is its own job, selected by the same rule (a probe path puts
+        PROBE_AREA in the selection), never among `impact_python`'s areas; `test` judges it when wanted."""
+        import ci_changes
+        import ci_impact
+
+        def outputs(path: str) -> dict:
+            mode, _, found = ci_changes.resolve("impact", [path], ci_impact.synthetic, lambda prefix: [],
+                                                lambda: ["    return 1"], lambda: lambda p: [""])
+            self.assertEqual(mode, "impact", path)
+            return found
+
+        memory = outputs("cognition/lm-controller/src/mineworld_cognition/memory/store.py")
+        self.assertEqual(memory["python_probe"], "true")
+        self.assertNotIn(ci_layer.PROBE_AREA, memory["python"].split(","))
+        self.assertIn("cognition/lm-controller", memory["python"].split(","))
+        other = outputs("cognition/lm-controller/src/mineworld_cognition/controller/consult.py")
+        self.assertEqual(other["python_probe"], "false")
+        text = (ci_layer.ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn("impact_python_probe: ${{ steps.classify.outputs.impact_python_probe }}", text)
+        job = self._gate(text, "impact-python-probe")
+        self.assertIn("needs.changes.outputs.impact_python_probe == 'true'", job)
+        self.assertIn(f"          areas: {ci_layer.PROBE_AREA}\n", job + "\n")
+        self.assertIn("          layer: python\n", job)
+        gate = self._gate(text, "test")
+        needs = re.search(r"^    needs: \[(.*)\]$", gate, re.MULTILINE)
+        self.assertIn("impact-python-probe", [n.strip() for n in needs.group(1).split(",")])
+        impact = {"CHANGES": "success", "CODE": "true", "MODE": "impact", "WANT_CORE": "false", "WANT_PYTHON": "",
+                  "WANT_GODOT": "false", "WANT_FARFIELD": "false", "WANT_PROBE": "true", "PROBE": "success"}
+        self._run_gate(gate, [
+            ("probe wanted and green", impact, 0),
+            ("probe wanted and cancelled at its cap", {**impact, "PROBE": "cancelled"}, 1),
+            ("probe wanted and skipped", {**impact, "PROBE": "skipped"}, 1),
+            ("probe not wanted: not judged", {**impact, "WANT_PROBE": "false", "PROBE": "skipped"}, 0),
+            ("areas green, probe red", {**impact, "WANT_PYTHON": "cognition/lm-controller", "PYTHON": "success",
+                                        "PROBE": "failure"}, 1),
+        ])
 
     def _gate(self, text: str, name: str) -> str:
         start = text.index(f"\n  {name}:\n")

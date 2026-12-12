@@ -13,18 +13,37 @@ from typing import cast
 
 from binary import REPOSITORY
 from scale_harness import (
-    CACHE_RECORDS,
     EXPLAINED_IDS,
     FILE_SLACK,
     K_FILE,
+    MIB,
     PLATEAU,
-    RECORD_BYTES,
-    RSS_SLACK,
     SHARED_STATE,
     ScaleRun,
     ScaleSpec,
     SeatResult,
 )
+
+RSS_PEAKS: dict[str, tuple[int, str]] = {
+    "linux": (240_586_752, "nightly 47948251700, memory-scale-12-linux"),
+    "darwin": (269_287_424, "nightly 47948251700, memory-scale-12-mac"),
+    "win32": (200_835_072, "nightly 48170943626, memory-scale-12-windows"),
+}
+"""S-4's measured peaks (AS28-17 as amended by the operator, 2026-12-09, #739): per OS, the largest `peak_rss` of a
+worker in a completed 12-person gate on the current harness (after #736), with the run that measured it. Also
+measured: Linux 240 111 616 (47927508779) and 240 218 112 (48170943626); macOS 259 850 240 (47927508779) and
+261 210 112 (48170943626); Windows 181 018 624 (47948251700). Before #736: macOS 275 480 576 (46837570854) and
+283 541 504 (#642's dispatch 46412434902), Windows 180 764 672 (46837570854); all under the bounds below."""
+RSS_MARGIN_PERMILLE = 1250
+"""The margin over the measured peak: x 1.25, as `K_FILE`'s (QS28g-3)."""
+
+
+def rss_bound(platform: str) -> int:
+    """S-4's bound on `platform` (`sys.platform`): its measured peak x 1.25, rounded up to a whole MiB. A platform
+    with no measured peak has no bound yet: a `KeyError`, never a guess."""
+    peak, _ = RSS_PEAKS[platform]
+    return -(-peak * RSS_MARGIN_PERMILLE // (1000 * MIB)) * MIB
+
 
 # ── The checks (§5.5) ───────────────────────────────────────────────────────────────────────────
 
@@ -65,9 +84,11 @@ def check(run: ScaleRun) -> list[str]:
             out.append(
                 f"S-3 {home.path}: file {home.file_bytes} B > {limit} B (physical * {K_FILE} + 8 MiB)"
             )
-        rss = run.page_cache_kib * 1024 + CACHE_RECORDS * RECORD_BYTES + RSS_SLACK
+        rss = rss_bound(sys.platform)
         if home.peak_rss > rss:
-            out.append(f"S-4 {home.path}: peak RSS {home.peak_rss} B > {rss} B")
+            out.append(
+                f"S-4 {home.path}: peak RSS {home.peak_rss} B > {rss} B ({sys.platform}'s measured peak x 1.25)"
+            )
         if home.anchor_rows_max > home.anchors_max:
             out.append(
                 f"S-6 {home.path}: {home.anchor_rows_max} anchor rows > anchors_max {home.anchors_max}"

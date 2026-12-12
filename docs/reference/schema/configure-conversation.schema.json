@@ -56,7 +56,8 @@
             "description": "The fact the entry is about: one this pack lets a list govern.",
             "enum": [
               "spoke",
-              "conversation-started"
+              "conversation-started",
+              "conversation-ended"
             ],
             "type": "string"
           },
@@ -125,6 +126,19 @@
             "minimum": 1,
             "type": "integer"
           },
+          "longest_minutes": {
+            "default": 0,
+            "description": "World minutes from a conversation's first line until the world closes it; 0 never closes one by length. An anti-degeneracy backstop, off by default (`ARC-390`).",
+            "format": "uint16",
+            "maximum": 1440,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "part_after_length": {
+            "default": false,
+            "description": "Whether a length closing parts the pair until the gap has passed; a farewell always does.",
+            "type": "boolean"
+          },
           "place": {
             "description": "* for anyone, or an entity class: one defined in configure/classes.yaml, or an implicit class (person, place, item, organization).",
             "pattern": "^(\\*|[a-z0-9]([a-z0-9_-]*[a-z0-9])?)$",
@@ -149,6 +163,11 @@
           "target": {
             "description": "* for anyone, or an entity class: one defined in configure/classes.yaml, or an implicit class (person, place, item, organization).",
             "pattern": "^(\\*|[a-z0-9]([a-z0-9_-]*[a-z0-9])?)$",
+            "type": "string"
+          },
+          "while": {
+            "description": "A condition this pack answers: the entry applies only while it holds. Between entries of equal specificity, a held conditional entry wins over an unconditional one; an entry naming more roles still wins.",
+            "pattern": "^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$",
             "type": "string"
           }
         },
@@ -197,7 +216,8 @@
                   "description": "The fact the entry is about: one this pack lets a list govern.",
                   "enum": [
                     "spoke",
-                    "conversation-started"
+                    "conversation-started",
+                    "conversation-ended"
                   ],
                   "type": "string"
                 },
@@ -250,6 +270,19 @@
                   "maximum": 86400,
                   "minimum": 1,
                   "type": "integer"
+                },
+                "longest_minutes": {
+                  "default": 0,
+                  "description": "World minutes from a conversation's first line until the world closes it; 0 never closes one by length. An anti-degeneracy backstop, off by default (`ARC-390`).",
+                  "format": "uint16",
+                  "maximum": 1440,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "part_after_length": {
+                  "default": false,
+                  "description": "Whether a length closing parts the pair until the gap has passed; a farewell always does.",
+                  "type": "boolean"
                 },
                 "place": {
                   "description": "* for anyone, or an entity class: one defined in configure/classes.yaml, or an implicit class (person, place, item, organization).",
@@ -316,6 +349,11 @@
                 "target": {
                   "description": "* for anyone, or an entity class: one defined in configure/classes.yaml, or an implicit class (person, place, item, organization).",
                   "pattern": "^(\\*|[a-z0-9]([a-z0-9_-]*[a-z0-9])?)$",
+                  "type": "string"
+                },
+                "while": {
+                  "description": "A condition this pack answers: the rule applies at this place only while it holds. Between rules of equal specificity, a held conditional rule wins over an unconditional one; between held conditional rules, forbid.",
+                  "pattern": "^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$",
                   "type": "string"
                 }
               },

@@ -290,3 +290,46 @@ The earlier ones:
 - a #298 failure swallowed;
 - an overdue key changing nightly;
 - the dedupe reading the first comment.
+
+## ARC-83 note: a test killed at its limit is INCONCLUSIVE, by name (2026-12-08, #777)
+
+**Date** 2026-12-08 · **Status** accepted. Coordinator ruling of 2026-12-08 on #777 (option 3) · **Design** `scripts/ci_layer.py` (`inconclusive_in`, `inconclusive at:`), `scripts/ci_nightly.py` (`judge_job`), `tools/cli/tests/client_far_field.rs`
+
+farfield-windows killed `the_plain_shot_set_is_the_same_for_a_setting_and_its_source_world` at its 60 min `SLICE_LIMIT` on WARP, and the night read that as a FAIL. Nothing was compared; Linux runs the comparison.
+
+- **The test.** A run killed at its limit now panics with `INCONCLUSIVE: the shots did not finish in <limit>; reached: <stages>`.
+  - The stages are the scene becoming visible, the far-field warm-up and each shot, each with the second it arrived (`godot_timed`, `stages`).
+  - The sibling checks already began their limit messages with `INCONCLUSIVE:`.
+- **The layer.** A `cargo test` command counts as inconclusive only when its output shows all of:
+  - at least one panic;
+  - every panic message beginning `INCONCLUSIVE:`;
+  - libtest's `test result: FAILED. … M failed` counts equal to the number of panics.
+  - Such a command is recorded `inconclusive at: <command> (exit N): <test>: <first message line>` instead of `failed at:`.
+  - Any other failure in that command keeps `failed at:`. The layer and the job still fail, so no per-PR gate reads it as green.
+- **The night.** `judge_job` reads `inconclusive at:` as INCONCLUSIVE, with that line as the detail, so #298's table names the test and how far it got.
+  - Beside a real failure, the job is FAIL and carries both lines.
+  - It is never PASS.
+- **Tests.**
+  - `test_ci_execution.py`: libtest's own lines as farfield-windows printed them (job 147014777372); `stream()` keeping them; `run()` recording either line.
+  - `ci_nightly.py --self-test`: three judge cases.
+  - Five mutants, all caught.
+
+## ARC-83 note: memory-scale-12 gets 240 minutes on Windows and 180 on Linux (2026-12-08)
+
+**Date** 2026-12-08 · **Status** accepted. Coordinator rulings of 2026-12-08 · **Design** `.github/workflows/nightly.yml` (`memory-scale-12-windows`, `memory-scale-12-linux`)
+
+The 12-person gate on Windows has outgrown the 120 minutes of the note of 2026-11-30, and Linux is close to it. Job times, start to end:
+
+| Night | Run | Windows | Linux | macOS |
+| --- | --- | --- | --- | --- |
+| 12-02 | 46837570854 | 98.7 min (about 89 of them the test), failure | 63.0, failure | 87.7, failure |
+| 12-06 | 47687140210 | 108.3, failure | 63.7, failure | 64.3, failure |
+| 12-07 (dispatch) | 47927508779 | cancelled at 120: an uncached 11.3 min build, then the test still running after 107 min | 61.8 | 71.9 |
+| 12-07 | 47948251700 | 93.2 | 102.7 | 65.2 |
+| 12-08 | 48170943626 | 72.5 | 100.7 | 75.3 |
+
+- **Windows now has 240** (about 2.2x the slowest finished night). A cancelled night proves nothing about the gate; a longer cap costs only when the job actually runs long.
+- On 12-02 and 12-06 every OS's job ended in failure (12-06: the S-7 steady state, #736). A failing gate may stop before its end, so those times are lower bounds; the later rows succeeded.
+- **Linux now has 180.** It took 102.7 min on 12-07 (47948251700) and 100.7 on 12-08 (48170943626), only a 1.17x margin under 120. 180 is about 1.75x the slowest.
+- **The Linux jump is open as #779.** From about 63 min to about 101 min between 7d9236e6 and c6324fcd. The higher cap must not hide a regression, and #779 holds the cause until it is found.
+- **macOS keeps 120.** Its worst was 87.7 min on 12-02 (46837570854), about 1.37x margin.

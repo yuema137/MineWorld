@@ -79,6 +79,7 @@ fn the_pack_says_what_world_it_is() {
             Capability::Appearance,
             Capability::Calendar,
             Capability::Posture,
+            Capability::Home,
         ],
         "in the order the pack states, which is installation order",
     );
@@ -413,7 +414,7 @@ fn every_person_has_the_look_their_file_authors() {
 
 #[test]
 fn sections_do_not_move_the_facts_stated_before_them() {
-    // The same pack without `naming`, `schedule`, `bodies`, `persona`, `appearance` and `calendar`, and
+    // The same pack without `naming`, `schedule`, `bodies`, `persona`, `appearance`, `home` and `calendar`, and
     // without their sections (a world that does not enable a section's owner refuses the section; the loose objects
     // are then inert items): the bare pack's genesis facts (its passages and arrivals) must be the same bytes with or without
     // sections — passages and arrivals keep their event ids (ARC-31).
@@ -431,7 +432,7 @@ fn sections_do_not_move_the_facts_stated_before_them() {
                 .lines()
                 .take_while(|line| !line.starts_with("body:"))
                 .filter(|line| {
-                    if ["name:", "routine:", "appearance:", "persona:"]
+                    if ["name:", "routine:", "appearance:", "persona:", "home:"]
                         .iter()
                         .any(|key| line.starts_with(key))
                     {
@@ -461,6 +462,8 @@ fn sections_do_not_move_the_facts_stated_before_them() {
             .replace("  - bodies\n", "")
             .replace("  - persona\n", "")
             .replace("  - appearance\n", "")
+            // `home` (ARC-388, HOME-b) goes with its `home:` sections; its genesis facts follow theirs.
+            .replace("  - home\n", "")
             // `calendar` (ARC-269) and its configuration go too: its genesis fact follows the sections.
             .replace("configure:\n  - calendar\n", "")
             .replace("  - calendar\n", ""),
