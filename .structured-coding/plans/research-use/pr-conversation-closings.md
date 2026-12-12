@@ -1578,3 +1578,12 @@ of the US$1.00 allowance (spend ledger row 2026-12-11).
 non-conversation triggers (arrival, feeling) that CC-b does not govern, or whether a separate change to those triggers
 (or to the estimate) is wanted before experiments-2 resumes. CC-b's own claim, that conversations no longer run away,
 holds on every conversation criterion.
+
+### 14.7 Gate 1 disposition (operator ruling, 2026-12-11)
+
+**Gate 1: FAIL on C-1 (US$0.0150 per LM seat-day against 0.012) and C-2 (33.5 calls per LM seat-day against 26),
+accepted by the operator.** Relayed by the coordinator, 2026-12-11: the measured LM cost of about US$0.015 per
+seat-day is accepted; CC-b's conversation claims hold (C-3 to C-6); the excess is attributed to arrival and feeling
+consults (56 + 55 of 201 calls in s1), which stay unchanged for realism, and to the F4 whitespace-padding re-asks
+(17 `finish: length` completions), which are fixed first in their own PR (#812). No second session, no budget
+activation. The evidence in §14.6 and `_evidence/cc-b/gate1/` is kept unchanged.

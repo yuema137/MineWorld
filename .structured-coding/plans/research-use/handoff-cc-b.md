@@ -32,5 +32,5 @@ live ledger for this PR is §14.
 
 ## Exact next action
 
-Awaiting the operator's decision on Gate 1 (ledger §14.6). Keep `target/` for the primary's mutant. Gate evidence:
+Gate 1 disposition recorded (§14.7: FAIL on C-1/C-2, accepted by the operator 2026-12-11). Not pushed: push together with the retarget/rebase onto main after #815 merges. Keep `target/` for the primary's mutant. Gate evidence:
 `_evidence/cc-b/gate1/` (18 MB). Base worktree for the baseline was removed.
