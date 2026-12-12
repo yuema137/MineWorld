@@ -1,64 +1,52 @@
-# `social-cafe`
+# Social Café
 
-A small town around a café, and the world the MVP-0 vertical slice is set in. It has five places
-joined by a street, twelve people, four loose objects, and ten systems:
-- `presence`, `movement` and `conversation` make being there mean anything;
-- `group-activity` lets people do things together;
-- `relationships` lets them come to know each other;
-- `naming` gives everybody a name (each person file's `name:`);
-- `schedule` gives everybody a day (each person file's `routine:`) that they may follow;
-- `bodies` gives every place walls and furniture (each place file's `body:`) and puts a box and a ball
-  in the café and on the pavement outside it (`items/`). Nobody walks through a wall, a counter or
-  somebody else, and leaving a room is through its door. People may `kick`, `throw` and `shove`.
-- `persona` gives nine people a character to speak from (each person file's `persona:`);
-- `appearance` gives everybody a look (each person file's `appearance:`), which a Presentation Pack draws.
+**A small town around a café, where people walk, sit, talk and get to know each other.** It is
+MineWorld's base world. The 3D client opens it by default, and
+[Market Town](../market-town/README.md) is this same town plus more packs.
 
-Every part of a day lasts at least four hours. People walk slowly in a headless run, and a shorter
-part of the day would be over before anybody got there. No part of anybody's day begins between
-00:00 and 05:00, and the restart tests check that (`people/alice.yaml` explains why).
+## What is in it
 
-Run it headless, then read Alice's life out of the log:
+- **Places:** the café, a street every other place opens onto, apartments, a park, a convenience store
+  (drawn in 3D as The Flower Room), an office, and a station with a ticket office and a platform.
+- **People:** twelve, from Alice behind the counter and Bob at it to two visitors. Each has a name and
+  a daily routine. Everyone except Otto is a *seat*: a person that a player, an agent or a rule
+  controller can drive. Ten live at The Flats and the visitor lodges there; the wanderer has no home
+  here.
+- **Things:** a box and a ball in the café, and another pair on the pavement outside. People can kick
+  and throw them, and walls, furniture and other people stop anyone walking through them.
+
+It is content, not code. No rule is written here. What happens comes from the System Packs listed in
+[`world.yaml`](world.yaml): `presence`, `movement`, `conversation`, `group-activity`, `relationships`,
+`naming`, `schedule`, `bodies`, `persona`, `appearance`, `calendar`, `posture` and `home`. There is no money and
+no shop till; those packs make it Market Town.
+
+## One example: run it, then read Alice's day
 
 ```sh
-mineworld run worlds/social-cafe --headless --seed 7 --days 30 --save cafe-save
+mineworld run worlds/social-cafe --headless --seed 7 --days 3 --save cafe-save
 mineworld biography worlds/social-cafe --save cafe-save --person alice
 ```
 
+The first command runs three days with every seat driven by seeded rules and no graphics. The second
+reads Alice's life out of the saved log: who she met, when, and where:
+
 ```text
-world.yaml           what this world is, what it enables, who is in it, and which seats may be occupied
-places/cafe.yaml     the café, laid out as the 3D slice draws it (reference 03): the door at the west end
-                     of the shopfront, the counter across the back of the room, its walls and tables
-places/street.yaml   the street every other place opens onto, with the slice's lamps, trees and tables
-places/*.yaml        the apartments, the park, the convenience store (the slice's Flower Room) and the
-                     office: one door each, onto a door the 3D slice draws
-items/*.yaml         four loose objects: a box and a ball in the café, a crate and a ball outside it
-people/*.yaml        Alice behind the counter, Bob at it, two visitors, and the town's other eight people,
-                     each with a name and a day
+t29700      day 1    08:15:00  #681      group-activity-started   at cafe       with grace "Grace Liu"
+t29700      day 1    08:15:00  #682      became-acquainted        at cafe       with grace "Grace Liu"
 ```
 
-Every Person but Otto is a seat, so a client, an agent or a headless rule controller can drive any of
-them. The café's interior follows the 3D slice's own geometry, so a person standing at the counter
-there can talk to Alice behind it ([`step-09-social.md`](../../.structured-coding/plans/mvp0/step-09-social.md)
-§2.5).
+To walk around in it, run `./mineworld-slice --world` (3D) or `./mineworld-2d --world worlds/social-cafe`
+(2D) from the repository root.
 
-Host it, with Alice driven by a rule controller:
+## Worth knowing
 
-```sh
-mineworld server worlds/social-cafe --agent alice
-```
+- The café is laid out to the 3D client's own geometry, so standing at the drawn counter puts you
+  within talking range of Alice.
+- Every part of a person's day lasts at least four hours, and none starts between 00:00 and 05:00;
+  [`people/alice.yaml`](people/alice.yaml) explains why.
 
-Then connect two clients, on the `visitor` and `wanderer` seats. Speak to Alice from one and walk up
-to her from the other, and she knows it happened. That is `AC-15`, the criterion this world exists to
-demonstrate ([`docs/MVP.md`](../../docs/MVP.md) §9). Walking is `move`, in strides of at most 2 m that
-the server accepts or refuses `too_far_away`; a stride into a wall or a table stops short at it. Walk
-through a door and the world records that you entered the next place
-([`server/PROTOCOL.md`](../../server/PROTOCOL.md) §6.2).
+## Read next
 
-Or run the whole town headless, every seat driven by a seeded rule:
-
-```sh
-mineworld run worlds/social-cafe --headless --seed 7 --days 300
-```
-
-It is content, not code: no rule of the simulation is written here, and none can be. What a pack may
-say is specified in [`docs/MODULE_SPEC.md`](../../docs/MODULE_SPEC.md) §4.
+- [`docs/MODULE_SPEC.md`](../../docs/MODULE_SPEC.md) §4: what a World Pack may say.
+- [`docs/reference/`](../../docs/reference/README.md): every field these files use.
+- [The guide](../../docs/guide/README.md): build a world like this yourself.

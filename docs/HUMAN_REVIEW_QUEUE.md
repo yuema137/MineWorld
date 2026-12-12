@@ -4,7 +4,9 @@
 dependency choices or refactors — the pi-agent owns routine engineering review. A milestone earns
 a place here when a coherent capability can be *experienced* as a whole.
 
-Engineering progress is tracked separately in [`MVP_STATUS.md`](MVP_STATUS.md). A milestone parked
+Engineering progress is tracked separately: the acceptance lists in [`MVP.md`](MVP.md) §13 and the
+requirement coverage in `.structured-coding/plans/mvp0/overall.md` §4. [`MVP_STATUS.md`](MVP_STATUS.md) is
+the historical evidence log as of October 2026 (its banner says what in it is still live). A milestone parked
 here does not block anything else.
 
 **Updated:** 2026-10-12 (Milestone E accepted by the operator; B and C accepted 2026-10-07)

@@ -360,7 +360,7 @@ fn an_undeclared_while_id_and_a_missing_governance_are_refused() {
     let yaml = world.path.join("world.yaml");
     let text = std::fs::read_to_string(&yaml).expect("readable");
     let without = text
-        .replacen("  - posture\n  - governance\n", "  - posture\n", 1)
+        .replacen("  - home\n  - governance\n", "  - home\n", 1)
         .replacen("  - governance\n  - employment\n", "  - employment\n", 1);
     std::fs::write(&yaml, without).expect("writable");
     std::fs::remove_file(world.path.join("configure/governance.yaml")).expect("removable");
