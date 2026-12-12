@@ -1,13 +1,12 @@
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["act", "to", "words", "offer", "recalls", "fill"],
+  "required": ["act", "to", "words", "offer", "fill", "recalls"],
   "properties": {
     "act": {"type": "string", "enum": ["say", "attempt", "fill", "nothing"]},
     "to": {"type": ["string", "null"]},
     "words": {"type": "string", "maxLength": 480},
     "offer": {"type": ["integer", "null"]},
-    "recalls": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["quote"], "properties": {"quote": {"type": "string"}}}, "maxItems": 8},
     "fill": {
       "type": ["object", "null"],
       "additionalProperties": false,
@@ -36,6 +35,7 @@
           }
         }
       }
-    }
+    },
+    "recalls": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["quote"], "properties": {"quote": {"type": "string"}}}, "maxItems": 8}
   }
 }
