@@ -83,8 +83,9 @@ def test_a_fresh_world_in_the_same_store_does_not_inherit_the_old_worlds_citatio
 
 
 def test_a_decision_of_no_instance_said_nothing_or_cited_nothing_adds_nothing() -> None:
-    acted = _acted_say()
-    assert (acted.said, acted.world_instance) == ((), None), "the Milestone D fixture predates both"
+    # Built here with neither, not read from the fixture: the Milestone D recording now carries both (#812 re-record).
+    acted = _acted_say().model_copy(update={"said": (), "world_instance": None})
+    assert (acted.said, acted.world_instance) == ((), None)
     index = SaidFrom(FIRST_WORLD)
     index.add(acted.model_copy(update={"said": (EventId("1"),)}))
     index.add(acted.model_copy(update={"world_instance": FIRST_WORLD}))
