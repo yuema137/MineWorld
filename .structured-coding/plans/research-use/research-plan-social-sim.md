@@ -538,7 +538,9 @@ Axelrod's iterated prisoner's dilemma (row 4, as a 2-person special case).
 - 30 days.
 
 **Manipulated.**
-- Production (3 levels).
+- Production (3 levels), through `employment`'s **`produce_permille`** (G-20 A2, operator ruling Q-G20-1b, 2026-12-09:
+  "under T5, not T6"; [`pr-g20-a2-produce-permille.md`](pr-g20-a2-produce-permille.md)). It can also be changed mid-run
+  under a Provision (`while:`), scheduled by G-20 B, so a supply shock can hit a running market.
 - Wage dispersion (equal vs unequal).
 - Shop pricing rule: `fixed` vs `scarcity` (existing pricing modes).
 
@@ -616,8 +618,12 @@ Batch 1's findings are marked **[B1]**. The class terms are as in `experiments-1
 | G-17 | No controller responds to fines or deductions | T3 (H3.4 baseline) | mechanism | `cognition/rule-controller` (`commute`), `cognition/motivated` (lateness consideration). The baseline staying at 0 is acceptable, since it is the scripted null |
 | G-18 | Persons cannot enter or leave mid-run | none here (excluded) | kernel and contracts | `mineworld-kernel` and `mineworld-contracts`: A1-a retirement, `pr-a1a-retirement.md` (#687, CONVERGED r4, awaiting freeze). It changes `EventEnvelope`, `LifecycleState`, `RelationTypeDeclaration`, `SystemDeclaration`, `WorldView` and dispatch, so that a declared System retires a Person and each owner cleans its own state. Entry, and the population or family pack that uses it, are later A-1 PRs |
 | G-19 | Conversation has no end or duration | T2 (turn-taking) | mechanism | `conversation`, AD-a (#683) |
+| G-21 | **LM people answer each other without end** (exploratory round 1 F1, 2026-12-09): in one session 72 % of `spoke` lines repeated the speaker's previous line to the same listener, and two pairs made 83 % of talk. Cost about 7× the §7 estimate; talk-based measures dominated by the loops. Supersedes G-19's priority for every LM theme | T1–T3, T6 (all LM arms) | mechanism / defect | operator ruling 2026-12-09 "世界规则 + 控制器兜底": a realistic conversation norm in `systems/conversation` plus an LM-controller guard (an end-conversation act, no re-consult on phatic closings) in `cognition/lm-controller`; a design session is drafting it. **All LM sessions hold until it merges** |
+| G-22 | **`rule`'s reply template nests into itself and reads as non-human in mixed LM–`rule` worlds** (round 1 F3): "I remember you. You said "I remember you. You said "…"…"". It extends G-8 to the listeners of T2's seed-only-luna comparator and T3's mixed L-resp arm | T2, T3 | defect | `cognition/rule-controller` (`act.rs` `reply_to`); in the design session's brief |
+| G-23 | **LM completions padded to the length limit** (round 1 F4): 19 of 2 131 completions ended `finish: length`, with whitespace after a complete answer. Parsing succeeded; output was 21 % of spend. When fixed, the cost re-estimate checks that no estimate still assumes padded output lengths | all LM themes | defect | `cognition/lm-controller` (backend request / output bound); in the design session's brief |
 
 **Prerequisites for the targets:**
+- **Every LM theme** additionally needs G-21 merged. Then one short cost re-estimate session revises §7 and each pre-registration's cost; those go to the coordinator before any confirmatory run.
 - **T1 to level 4** needs G-1, G-3, G-4, G-7, **G-13 resolved** (§2.1 item 6) and G-14 confirmed.
 - **T2 to level 4** needs G-1 and **G-13 resolved**.
 - **T3 to level 4** needs G-1 and a jobs-world copy. G-13 does not gate T3: a vote is not a partner choice. The pilots still report list-position effects on who the advocate talks to.
@@ -654,7 +660,65 @@ reproduce the model's setting; "level" is the highest level this plan aims for.
 
 ---
 
-## 7. luna budget (within the US$20 pre-approval)
+## 7. luna budget (within the US$20 pre-approval; superseded by Q-RP-9, 2026-12-09)
+
+**Measured cost basis (2026-12-11; supersedes the per-consult basis below).** Measured cost is **US$0.015 per LM
+seat-day**: luna, with conversation closings and the LM guard (CC-a #815, CC-b #819).
+- **Source.** CC-b's Gate 1, one luna session of the T3 response design (6 LM workers, 2 days), in
+  `_evidence/cc-b/gate1/` and PR #819 §14. The longest conversation fell from 973 lines to 14. Cost per LM seat-day
+  fell from US$0.081 (exploratory round 1, before the fix) to US$0.015.
+- **Ruling.** The operator accepted US$0.015 as the measured cost on 2026-12-11. The old estimate was US$0.012
+  (15 consults × US$0.00078).
+- **Seat count.** The old table priced 12 seats per world. Market Town has 11 seats (Otto has none), so every
+  all-LM session below is priced at **11 LM seats**.
+- **Re-measured before use.** The pilots still measure each theme's cost before its confirmatory block. The cost
+  re-estimate session (§8, phase 2c) runs once CC-a and CC-b have both merged.
+
+| Theme | LM sessions at n = 7 | Per session (US$) | Estimate (US$) |
+| --- | --- | --- | --- |
+| T1 relations, 5 days, 11 LM seats: 2 pilots + 7 + 7 channel-cut | 16 | 0.825 | 13.20 |
+| T2 diffusion, 3 days, 11 LM seats: 2 pilots + 7 hub + 7 cut + 7 peripheral + 7 participants-only + 2 no-news; seed-luna 2 + 7 (1 LM seat) | 32 + 9 | 0.495 / 0.045 | 16.25 |
+| T3 vote, 3 days: persuasion 2 × 2 pilots + 7 × 2 + talk-forbidden 3 + 3 (11 LM seats); response 7 × 2 (6 LM seats) | 24 + 14 | 0.495 / 0.27 | 15.66 |
+| T6 adaptation, 14 days, 11 LM seats: 2 pilots + 7 + 7 memory-off | 16 | 2.31 | 36.96 |
+| **Total at n = 7 everywhere** | | | **82.07** |
+
+**The US$95.0 stop margin at n = 7:**
+
+| Item | US$ |
+| --- | --- |
+| Hard stop (luna under this plan, Q-RP-9) | 95.00 |
+| − total at n = 7 | 82.07 |
+| − exploratory allowance (phase 2c, including the re-estimate session; US$0.97 of it already spent) | 3.00 |
+| **Margin** | **9.93** |
+
+The margin is about 12 % of the n = 7 total, so a measured cost of up to about US$0.0168 per LM seat-day still fits.
+Above that, the n = 7 plan does not fit, and the order of §8 decides what goes back to the operator first. T6, the
+largest item at US$36.96, is already gated on an operator decision (Q-RP-4). At n = 5 everywhere the total is about
+US$62.4:
+
+| Theme | US$ at n = 5 |
+| --- | --- |
+| T1 | 9.90 |
+| T2 | 12.20 |
+| T3 | 12.60 |
+| T6 | 27.72 |
+
+**Q-RP-9 update (2026-12-09; its cost figures superseded by the measured basis above).** The budget is now US$100, with a **hard stop at US$95.0** cumulative luna spend under
+this plan. The trims below are undone, and every theme's confirmatory n comes from its pilots, at most 7 per arm.
+The full table is computed at the worst case of n = 7 per arm, on the cost basis of this section (US$0.00078 per
+consult, 15 consults per seat-day). Each pre-registration's §7 has the detail.
+
+| Theme | Sessions at n = 7 (luna) | Per session (US$) | Estimate (US$) |
+| --- | --- | --- | --- |
+| T1 relations, 5 days, 12 seats: 2 pilots + 7 + 7 channel-cut | 16 | 0.70 | 11.2 |
+| T2 diffusion, 3 days, 12 seats: 2 + 7 hub + 7 cut + 7 peripheral + 7 participants-only + 2 no-news; seed-luna 2 + 7 (1 seat, US$0.035) | 32 + 9 | 0.42 / 0.035 | 13.8 |
+| T3 vote, 3 days: persuasion 2 × 2 pilots + 7 × 2 + talk-forbidden advocate and no-advocate 3 + 3 (12 seats); response 7 × 2 (6 seats, US$0.21) | 24 + 14 | 0.42 / 0.21 | 13.0 |
+| T6 adaptation, 14 days, 12 seats: 2 pilots + 7 + 7 memory-off | 16 | 1.97 | 31.5 |
+| **Total at n = 7 everywhere** | | | **69.5** |
+
+That is under the US$95.0 hard stop, with a US$25 margin for a higher measured cost per consult: the pilots measure
+it before every confirmatory block. The luna spent before the plan (about US$0.66) is outside this figure. The
+original §7 below is kept as the record of the r2/r3 staged budget.
 
 **Cost basis (r2, red-team N2–N4).**
 - **Prices.** US$0.20 per 1 M input tokens and US$1.20 per 1 M output tokens (spend ledger). Output tokens cost 6×
@@ -720,6 +784,7 @@ Qwen costs nothing in money, but needs the machine reserved (§2.1 item 5).
 | 1 | Scripted levels 2–3: T1 (H1.1–H1.3), T2 H2.5 and the scripted baselines for H2.1, T3 H3.1–H3.2, and the scripted response arms; 30 seeds each | phase 0 | 0 |
 | 2a | Per-theme pre-registration documents for the LM arms, red-teamed | this plan agreed; phase 1 numbers in hand | 0 |
 | 2b | **G-13 resolved** for T1 and T2: the seeded per-consult permutation lands in its own `lm-controller` PR (designed, reviewed, tested), or the independence route of §2.1 item 6 is pre-registered for the pilots | this plan agreed | 0 |
+| 2c | **Exploratory luna rounds** (operator direction 2026-12-09, below). Per theme: 1–3 short sessions on exploratory seeds 201+, read for what actually happens; a findings note per round; any proposed pre-registration change goes to the red team, and to the coordinator and operator when it alters thresholds or arms | #768 merged; for T2, its notices seeding (prereg-t2 §2) | a few dollars in total, on its own ledger line |
 | 3 | LM pilots, 2 sessions per theme's primary arm with cassette and replay check. They measure cost per seat-day, tokens per consult, call vs consult counts (resends), the between-session SD of the primary difference, and, on the independence route, list-position correlations. Then n and the budget are recomputed | MA-3b #751 merged; 2b | ≈ 0.8 per theme (included in §7) |
 | 4 | **T2 level 4** (luna, then Qwen) | phase 3; n fits the budget | ≈ 7.5 |
 | 5 | **T1 level 4** | phase 3; n fits the budget | ≈ 8.4 |
@@ -728,6 +793,35 @@ Qwen costs nothing in money, but needs the machine reserved (§2.1 item 5).
 | 7 | T5 at level 3 | G-10…G-12 merged | 0 |
 | 8 | T4 at level 2 | G-9 (`commons` pack) merged | 0 |
 | 9 | T6 stretch | operator budget decision (Q-RP-4) | ≈ 11.8 |
+
+**Exploratory phase 2c (operator direction, 2026-12-09):** "多做小规模实验，收集规律，确保有一些有价值的现象之后再上大规模的"
+("run more small experiments, collect regularities, and make sure there are some valuable phenomena before scaling
+up").
+- **What a round is.** For each theme, 1–3 luna sessions of 1–2 world days, a few tens of cents each.
+- **What is read.** What actually happens, from the facts and the transcripts:
+  - who talks to whom;
+  - whether news spreads;
+  - whether votes move;
+  - whether itineraries shift.
+
+  Patterns and surprises are collected, with transcript examples.
+- **Kept apart from confirmatory evidence.**
+  - Exploratory sessions use their own seeds, **201 and up**. They never reuse a pilot seed (101–102) or a
+    confirmatory seed (1…n).
+  - They are labelled **exploratory** in the evidence directory, in the findings and in the spend ledger.
+  - Their results never enter a confirmatory test and never set a threshold silently.
+- **After each round:**
+  - a short findings note: what was seen, examples, what looks valuable;
+  - proposed pre-registration changes. These go to the red team, and to the coordinator and operator when they
+    alter thresholds or arms.
+- **Gate.** A theme scales to its pilots and confirmatory sessions only once exploration shows a phenomenon worth
+  testing. A theme whose exploration shows nothing goes back to the coordinator, not to more sessions.
+- **Spend.** A running exploratory line in `spend-ledger.md`, expected to total a few dollars, inside the US$95.0
+  hard stop and metered by the same `spend.py` stop.
+- **Order.** Exploration starts when #768 merges. T2 explores on its notices-seeded design (prereg-t2 §2), once
+  its prerequisite `announcer` controller (prereg-t2 §2.1; design with the MA-3b lane, frozen with Q-T2-1) has
+  merged; until then T2 waits, exploration included. T1, T3 and T6 do not wait for T2.
+- **Status (2026-12-09).** Round 1 ran one session and stopped on G-21 (LM talk loops; `evidence/experiments-2/explore-round1.md`). Exploration resumes only after G-21 merges, starting with one short cost re-estimate session, metered against the US$100 cap and gated like any other LM run (spend.py stop, ledger line); the revised costs go to the coordinator before any confirmatory run.
 
 **Why T2 first among the LM themes:**
 - It is the cheapest per session.
@@ -754,6 +848,8 @@ by the primary coordinator. They replace the open questions of r1–r3.
 | Q-RP-5 | **Agreed:** world variants (`mt-two-quarters`, the jobs-world) stay in the study evidence directory only, not under `worlds/` | §4 settings, G-7 |
 | Q-RP-6 | **Agreed:** `rule` stays relation-blind, as the null baseline | G-2 |
 | Q-RP-7 | **Agreed:** G-13 is resolved by `shuffle_people` in its own `lm-controller` PR, default off | §2.1 item 6, §8 phase 2b |
+| Q-RP-8 (2026-12-08) | **Agreed:** T1 confirmatory runs at **up to 7 sessions per arm**, within the US$19.0 hard stop (Holm across T1's co-primary outcomes C and D needs n ≥ 6; `prereg-t1-relations.md` §5). **8 or more sessions per arm needs asking again.** | §7 stop rules; T1 pre-registration §7, §9 |
+| Q-RP-9 (2026-12-09) | **Agreed** ("实验必须完整必须全面，预算可以加到100美元": the experiments must be complete and comprehensive; the budget may rise to US$100). **(a)** The luna budget rises from the US$20 pre-approval to **US$100**, and the hard stop from US$19.0 to **US$95.0** cumulative luna spend under this plan. **(b)** T3's persuasion confirmatory runs and T6 are approved. **(c)** The money-saving trims are undone: the T1 channel-cut, the T2 exploratory arms (overhearing, seed position) and the T2 channel-cut return to full counts, and T3's talk-forbidden arms return where they add evidence. **(d)** Confirmatory session counts come from the pilot power analysis, at most **7 per arm in every theme**; more than 7 goes back to the operator | supersedes Q-RP-4's spending limits and §7's US$19.0 hard stop; Q-RP-8's 7-session ceiling now applies to every theme. Budget table: §7 note below and each pre-registration |
 
 **Go conditions for luna.** No luna call is made under this plan until all three hold:
 - MA-3b (#751) has merged;

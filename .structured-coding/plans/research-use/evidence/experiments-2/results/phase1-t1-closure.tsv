@@ -1,0 +1,8 @@
+t1-mt-two-quarters-decay30-rule	clustering_friendly − clustering_copresence_null	30	-0.141	[-0.187, -0.0986]
+t1-mt-two-quarters-decay30-motivated	clustering_friendly − clustering_copresence_null	30	-0.59	[-0.661, -0.513]
+t1-mt-two-quarters-decay30-decl0-rule	clustering_friendly − clustering_copresence_null	30	-0.0883	[-0.126, -0.0527]
+t1-mt-two-quarters-decay30-decl0-motivated	clustering_friendly − clustering_copresence_null	30	-0.643	[-0.699, -0.579]
+t1-mt-two-quarters-decay30-decl100-rule	clustering_friendly − clustering_copresence_null	30	-0.363	[-0.419, -0.305]
+t1-mt-two-quarters-decay30-decl100-motivated	clustering_friendly − clustering_copresence_null	30	-0.266	[-0.41, -0.134]
+t1-sc-rule	clustering_friendly − clustering_copresence_null	30	0	[0, 0]
+t1-sc-motivated	clustering_friendly − clustering_copresence_null	30	-0.158	[-0.236, -0.0817]

@@ -1,0 +1,11 @@
+# T3 response arm "off" (research-plan-social-sim §4 T3 H3.4): every seat rule with boundary commute; the
+# three voters of mt-jobs-resp (dev, grace, hana) vote no on lateness-fines with certainty, so the Provision is
+# never in force from about 07:30 on day 0. A stance with base 2000 always favours, -1000 never (rule-controller
+# governance.rs). Non-voters hold the same stance and are simply not offered a vote.
+models:
+  rule:
+    parameters:
+      commute: { mode: at-boundary }
+      needs: { chance_spend_permille: 0, wake_spread_minutes: 180 }
+      governance: { stances: [ { provision: lateness-fines, base: -1000, per_own_lateness: 0 } ] }
+default: rule
