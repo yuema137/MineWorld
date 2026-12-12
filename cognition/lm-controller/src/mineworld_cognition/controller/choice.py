@@ -92,6 +92,28 @@ SOCIAL_CHOICE_SCHEMA: dict[str, JsonValue] = {
 }
 """The schema every decision request carries (§5.2.5). Generated once, committed as a golden (C6)."""
 
+LAST = "recalls"
+"""The key every schema ends with (#812). Strict structured output produces the keys in the schema's order, and the
+prompt describes and shows `recalls` as the object's last key. With keys after it, a model that has just written
+`"recalls": []` wants to close the object, the grammar refuses `}`, and the one thing it may still write is JSON
+whitespace: on luna that ran to `max_output_tokens` (`finish: length`, then a re-ask) in 17 of 201 calls of CC-b's
+Gate 1 and 19 of 2 131 of round 1, every time right after `recalls`. Probe: 8 of 51 padded as recorded, 0 of 51 with
+`recalls` last (`research-use/evidence/f4-812/`)."""
+
+
+def _recalls_last(schema: dict[str, JsonValue]) -> dict[str, JsonValue]:
+    """`schema` with `recalls` moved to the end of its `properties` and `required`; the same schema otherwise (a JSON
+    object's member order carries no meaning to a validator, only to a model that generates in that order)."""
+    properties, required = schema["properties"], schema["required"]
+    assert isinstance(properties, dict) and isinstance(required, list)
+    ordered = {key: value for key, value in properties.items() if key != LAST}
+    ordered[LAST] = properties[LAST]
+    return {
+        **schema,
+        "required": [key for key in required if key != LAST] + [LAST],
+        "properties": ordered,
+    }
+
 
 def choice_schema(*, go: bool, amount: bool, sleep: bool = False) -> dict[str, JsonValue]:
     """The schema of one request: the base schema when the seat can neither walk to a listed place, choose an
@@ -120,12 +142,14 @@ def choice_schema(*, go: bool, amount: bool, sleep: bool = False) -> dict[str, J
     if sleep:
         required.append("minutes")
         properties["minutes"] = {"type": ["integer", "null"]}
-    return {
-        "type": "object",
-        "additionalProperties": False,
-        "required": required,
-        "properties": properties,
-    }
+    return _recalls_last(
+        {
+            "type": "object",
+            "additionalProperties": False,
+            "required": required,
+            "properties": properties,
+        }
+    )
 
 
 def with_fill(
@@ -157,7 +181,7 @@ def with_fill(
         "act": {**act, "enum": [*acts[:-1], "fill", acts[-1]]},
         "fill": fill,
     }
-    return {**schema, "required": [*required, "fill"], "properties": extended}
+    return _recalls_last({**schema, "required": [*required, "fill"], "properties": extended})
 
 
 def parse_choice(completion: Completion, *, fillers: bool = False) -> SocialChoice | ContentFailure:

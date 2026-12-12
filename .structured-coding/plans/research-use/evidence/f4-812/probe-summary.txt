@@ -1,0 +1,17 @@
+#812 (F4) root-cause probe, 2026-12-11, gpt-5.6-luna through the `openai` preset (strict json_schema), reasoning off.
+Input: the 17 requests of CC-b Gate 1 session s1 (_evidence/cc-b/gate1/s1/calls.jsonl) whose answers ran to
+finish: length; each sent 3 times as recorded and 3 times with `recalls` moved to the end of the schema's keys
+(probe_padding.py; raw answers in _evidence/f4-812/probe-{1,2,3}.jsonl).
+
+arm            answers  padded (>= 8 whitespace chars)  finish: length
+recorded       51       8 (every one right after `"recalls": []`)   3
+recalls-last   51       0                                           0
+
+Field data: round 1 (x-t3-resp-on-s201) 19 of 2 131 calls finished `length`, 18 padding right after `"recalls": []`
+(the 19th after a non-empty recalls array); CC-b s1 17 of 201, all 17 right after `"recalls": []`. Every padded
+request had keys after `recalls` (place, amount; the LE-c schema). The prompt describes and shows `recalls` as the last
+key. Strict structured output generates keys in schema order, so after `recalls` the model may not write `}`; JSON
+whitespace is the only other token the grammar allows before the next `,`.
+
+Spend: 102 calls, 173 916 input + 5 223 output tokens = US$0.0411 (0.01341 + 0.01401 + 0.01363), within the
+US$0.05 allowance (coordinator, 2026-12-11).
