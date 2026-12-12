@@ -184,6 +184,70 @@ for the token search). `extract.py` keeps `notice-published`, `subscribed` and `
 - Both are needed. Prompt leakage is controlled by the identical seed fact and seed prompts in both arms, plus the
   audit (§6). Position bias is controlled by `shuffle_people` (§6 c–d).
 
+### Normal life: a validity check on every LM session (pre-registered 2026-12-12, before any run)
+
+Operator direction, 2026-12-12: "社会模拟我们一定要让人们正常生活 而不是纯对话；越真实越好" ("in social simulation people must
+live normal lives, not only converse; the more realistic the better"). A session is evidence only if its LM people
+lived recognisable days: sleep, meals, work and pay, errands, moving between places, with talk as one part of life.
+
+- **Measure.** `scripts/daylife.py` on extracted facts. The world begins at 07:00, so person-day d is
+  [07:00 + d days, 07:00 + d + 1 days). Each minute of a person-day is assigned once, in the order sleep > meal >
+  work > travel > talk > idle:
+
+  | Category | Interval |
+  | --- | --- |
+  | sleep | `fell-asleep` to the next `woke` |
+  | meal | `meal-ended` [started, at] |
+  | work | `shift-ended` [at − worked, at] |
+  | travel | `walk-started` to the next `walk-ended` |
+  | talk | `conversation-ended` [first line, last line], at least 60 s |
+  | idle | the rest |
+
+  Talk is also reported non-exclusively, as the union of conversation time including talk at work.
+- **Reference.** U.S. Bureau of Labor Statistics, *American Time Use Survey — 2025 annual averages*, Table 1, "Time
+  spent in primary activities", people 15 and over, average hours per day
+  (<https://www.bls.gov/news.release/atus.t01.htm>, read 2026-12-12):
+
+  | ATUS activity | Hours per day (all persons) | Hours per day (people who did it) |
+  | --- | --- | --- |
+  | Sleeping | 9.03 | 9.04 (99.9 % sleep on a given day) |
+  | Eating and drinking | 1.21 | 1.25 (96.9 % eat) |
+  | Working | 3.03 | 7.65 (39.6 % work on a given day) |
+  | Purchasing goods and services | 0.69 | 1.74 |
+  | Household activities | 1.99 | 2.46 |
+  | Leisure and sports | 5.16 | — |
+  | Socializing and communicating | 0.58 | 1.92 (30.4 %) |
+
+  ATUS counts related travel inside each category (its footnote 1). The world's separate travel share is therefore
+  reported, not compared.
+- **Report.** Mean hours per person-day by category, for LM people and, as a reference, for scripted people,
+  beside the ATUS column.
+- **Flags per LM person-day.** These are gross-deviation thresholds, fixed now from ATUS, not fitted to any session:
+
+  | Flag | Condition | Basis |
+  | --- | --- | --- |
+  | `sleep_low` | sleep < 4 h | ATUS 9.03 h |
+  | `sleep_high` | sleep > 16 h | |
+  | `no_meal` | no meal ended | 96.9 % eat on a given day |
+  | `talk_high` | non-exclusive talk > 4 h | about 2 × the 1.92 h of people who socialised |
+  | `work_low` | a shift ended with worked < 50 % of its scheduled length | |
+  | `still` | no `person-entered-place` | never moved between places |
+
+  A person-day with any flag is abnormal.
+- **Verdict.** A session is **INVALID** when more than **25 %** of its LM person-days are abnormal. An invalid
+  session is kept in the evidence, excluded from the primary test, and counted by arm. It is subject to the same
+  guards as the loop-share rule: the theme stops on an arm difference of 2 or more; seed pairs are removed and
+  replaced from the pre-listed seeds 61–65; the n floor is re-checked; and an all-seeds sensitivity analysis is
+  reported. The verdict file is committed with its hash before outcomes are read, as for loop share.
+- **Applied to round 1 (exploratory, after the fact; the thresholds were set from ATUS, not from it).** 12 of 12 LM
+  person-days were abnormal, so the session is INVALID.
+  - The LM workers **never slept**: 0 h in 2 days, against 9.03 h.
+  - 7 of 12 LM person-days had no place change.
+  - 2 had no meal.
+  - 2 talked more than 4 h.
+
+  Evidence: `evidence/experiments-2/explore-round1.md` §6.
+
 ### Loop share: a degeneracy check on every LM session (r2, after red-team review 2026-12-09)
 
 Added after exploratory round 1 (`evidence/experiments-2/explore-round1.md`, F1). In the one session run, LM people

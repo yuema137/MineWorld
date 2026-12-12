@@ -129,3 +129,34 @@ prompt defect worth reporting.
 | **Total** | | | | **0.9724** of the US$3.00 exploratory allowance |
 
 The project's luna total is now US$1.6648. The overall ledger total is US$3.2048 of US$100, under the US$95.0 stop.
+
+## 6. Normal-life re-analysis (2026-12-12, no spend)
+
+Operator direction, 2026-12-12: people must live normal lives, not only converse. Round 1 was re-extracted from its
+kept `all.jsonl.gz` (`explore/x-t3-resp-on-s201/reextract-20261212/`) and measured with `scripts/daylife.py`
+(prereg block "Normal life"; reference ATUS 2025 Table 1). The scripted reference is the same world on the CC-a
+build (`worlds-v7/mt-jobs-resp`, decision list `t3-resp-on-rule`, seed 1, 2 days, free), with the same six
+workers.
+
+| Mean hours per person-day | sleep | meal | work | travel | talk (exclusive) | idle | talk (union) | Abnormal person-days |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Round 1, six LM workers | **0.00** | 0.46 | 3.70 | 0.42 | 1.37 | 18.05 | 1.61 | **12 / 12, INVALID** |
+| The same six workers under `rule` (v7) | 7.64 | 1.09 | 3.53 | 1.72 | 0.31 | 9.71 | 0.41 | 0 / 12, valid |
+| ATUS 2025 (all persons) | 9.03 | 1.21 | 3.03 (7.65 on days worked) | in categories | 0.58 (1.92 among those who did) | — | — | — |
+
+**What the LM workers' days lacked, and why (read from the cassette and the controller code):**
+- **No sleep in 2 days.**
+  - At 22:00 Alice's prompt reads "How I feel: hunger: hungry; tiredness: exhausted", "My food energy: 250 of 2000
+    kcal". The act choices offered are `["say", "attempt", "go", "nothing"]`, with no `sleep`.
+  - Her places to walk to are listed as "High Street, somewhere, somewhere (2), … somewhere (7), The Daily Bean",
+    so she cannot name her home.
+  - `tiredness: exhausted` reached 7 LM prompts. No LM consult chose sleep.
+- **No movement after work.** The LM controller consults a seat only when it is spoken to, when a remembered person
+  arrives, when a *punctual* routine part is near, on a lateness complaint, when a need word changes, or on a
+  filler fact (`controller/triggers.py`). Non-punctual routine parts ("walk" at 14:00, "home" at 18:00) raise no
+  consult. 7 of 12 LM person-days had no place change.
+- **Meals:** 2 LM person-days had none, although the worker was hungry with "eat" offered.
+
+These are realism gaps in the controller and the world, listed for the coordinator in the plan (§5 G-24 to G-27).
+They are not patched around here. Round 1 predates CC-a and CC-b; the re-estimate session will show which of
+these persist once the loops are gone. The normal-life check decides it.

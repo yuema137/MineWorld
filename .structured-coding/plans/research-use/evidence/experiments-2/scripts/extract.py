@@ -36,6 +36,8 @@ KEEP = {
     # begun-anew); conversation's own provision answers (G20-A1); notices (T2 r3 seeding).
     "conversation-ended", "conversation-provision-applied", "conversation-provision-lifted",
     "notice-published", "subscribed", "unsubscribed",
+    # normal-life check (daylife.py, 2026-12-12): travel intervals.
+    "walk-started", "walk-ended",
 }
 
 
