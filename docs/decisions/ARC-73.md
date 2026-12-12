@@ -58,3 +58,9 @@ failed, the trigger only aged out. This applies, for example, to a person's line
 handback periods. Once a call has been made, the deadline still ends the consult `fell_back` with cause `deadline`,
 and the seat is handed back as before. The breaker does not count `stale`. Code:
 `mineworld_cognition/controller/consult.py` (outcome contract) and `seat.py` (`_consult_once`).
+
+**Dated note, 2026-12-12, later the same day (#822 review; F1 ruled by the operator):**
+- `stale` is decided by whether a request reached the model, not by the call count. An attempt that ended in the slot queue (`queue_timeout`) or was refused by the budget sent nothing. So a stall between the deadline check and the send still ends `stale` (R1).
+- **Stale streak.** Three consecutive `stale` consults on a seat hand it back. The third is logged as a decision, `fell_back` with cause `stale-streak`, and the seat is handed back like any fallback. The breaker does not count it. Any non-stale consult resets the streak.
+- **Why:** a runner too slow to reach the model in time must not leave its Person inert behind a held seat.
+- **Code:** `consult.py` (`deadline_end`, `unsent`, `STALE_STREAK`, `stale_streak_record`) and `seat.py` (`_consult_once`).

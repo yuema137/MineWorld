@@ -924,6 +924,74 @@ def test_a_consult_whose_deadline_passes_before_its_first_call_is_stale_and_keep
     assert _stale_triggers(tmp_path) == 1
 
 
+def _scripted_outcomes(monkeypatch: pytest.MonkeyPatch, outcomes: list[str]) -> list[str]:
+    """Makes the seat's consults end with `outcomes` in turn (`stale` or `chose`), recording each one run."""
+    from mineworld_cognition.controller import consult as consult_module
+
+    ran: list[str] = []
+
+    async def scripted(input: object, deps: object) -> object:
+        outcome = outcomes[len(ran)]
+        ran.append(outcome)
+        cause = "deadline" if outcome == "stale" else None
+        return consult_module._end(outcome, cause, [])  # pyright: ignore[reportPrivateUsage, reportArgumentType]
+
+    monkeypatch.setattr(seat_module, "consult", scripted)
+    return ran
+
+
+def _stale_streak_run(tmp_path: Path, ran: list[str], lines: int) -> list[str]:
+    """A hosted seat hears `lines` lines, one consult each; returns the message kinds the runner sent."""
+
+    async def scenario() -> list[str]:
+        link = Link(welcome(resume=1, took_over="hosted"), observation(1))
+        task = asyncio.create_task(
+            _runner(
+                tmp_path,
+                ScriptedServer(link),
+                FakeClock(),
+                ScriptedAnswers(lambda request: REFUSING),
+            ).run()
+        )
+        await until(lambda: "join" in link.kinds(), "the join")
+        for n in range(lines):
+            link.say(perceived(str(n + 2), spoke(str(n + 2), speaker="5")))
+            await until(lambda n=n: len(ran) > n, f"consult {n + 1}")
+            await _settle()
+        kinds = list(link.kinds())
+        await _cancel(task)
+        return kinds
+
+    return run(scenario())
+
+
+def test_three_stale_consults_in_a_row_hand_the_seat_back_as_a_stale_streak(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Operator, 2026-12-12 (#822 F1): a runner too slow to reach the model in time must not leave its Person inert.
+    # The third consecutive `stale` consult is logged as a handback (cause `stale-streak`) and the seat is given back.
+    ran = _scripted_outcomes(monkeypatch, ["stale", "stale", "stale"])
+    kinds = _stale_streak_run(tmp_path, ran, 3)
+    assert "leave" in kinds, kinds
+    assert [(r.record.outcome, r.record.cause) for r in _decisions(tmp_path)] == [
+        ("fell_back", "stale-streak")
+    ]
+    assert _stale_triggers(tmp_path) == 3
+
+
+def test_a_non_stale_consult_resets_the_stale_streak(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Any non-stale consult resets the streak: stale, stale, chose, stale is one stale after the reset, not three, so
+    # the seat is kept (the coordinator's "stale, acted, stale" with one more stale before, which also catches a
+    # streak that is never reset).
+    ran = _scripted_outcomes(monkeypatch, ["stale", "stale", "chose", "stale"])
+    kinds = _stale_streak_run(tmp_path, ran, 4)
+    assert "leave" not in kinds, kinds
+    assert [r.record.outcome for r in _decisions(tmp_path)] == ["chose"]
+    assert _stale_triggers(tmp_path) == 3
+
+
 class _PastTheDeadline:
     """A backend whose one call takes longer than the whole consult deadline and then fails transiently."""
 

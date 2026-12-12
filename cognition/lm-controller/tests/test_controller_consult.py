@@ -276,6 +276,21 @@ def test_a_deadline_reached_after_a_call_still_falls_back_with_cause_deadline() 
     assert (record.outcome, record.cause, len(record.attempts)) == ("fell_back", "deadline", 1)
 
 
+def test_a_stall_between_the_deadline_check_and_the_send_is_stale() -> None:
+    # #822 review R1: the consult checks the deadline, then builds and sends the request. When the expiry passes in
+    # between, the gateway sends nothing (`queue_timeout`, no slot in time): no request reached the model, so the
+    # consult is `stale`, as a deadline before the first call is, not `fell_back`. Decided by the attempts, not by
+    # the call count, which already counts the unsent call.
+    clock = FakeClock()
+
+    async def stalled(request: CompletionRequest, timeout: float) -> GateOutcome:
+        clock.now += 25.0  # the expiry passed before the request could be sent
+        return Failed(BackendFailure(reason="queue_timeout"))
+
+    record = _go(_deps(clock, stalled))
+    assert (record.outcome, record.cause, len(record.attempts)) == ("stale", "deadline", 1)
+
+
 def test_a_budget_refusal_is_budget_and_is_not_retried() -> None:
     refusal = BudgetRefusal(limit="calls_per_wall_hour", spent=20, asked=1, ceiling=20)
 

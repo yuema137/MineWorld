@@ -448,6 +448,10 @@ trigger ─► ConsultInput (persona, situation, memory, trigger, based_on) ─�
   `stale` (cause `deadline`), is counted in `stale_triggers`, logs no decision, is not counted by the breaker, and
   does not hand the seat back. A deadline reached after a call still ends `fell_back` (cause `deadline`) and hands
   back (`ARC-73`'s note of the same date).
+  **Later the same day (#822 review; F1 by the operator):** "before its first call" means before any request reached
+  the model. An attempt cut in the slot queue (`queue_timeout`) or refused by the budget sent nothing, so a stall
+  before the send is still `stale`. Three consecutive `stale` consults hand the seat back, logged as `fell_back`
+  with cause `stale-streak` and not counted by the breaker. Any other consult resets the streak.
 - T2 (invitations), T4 (agenda), T5 (heartbeat) are not P6's (QP6-3). An invitation that arrives while a
   consult runs is visible to the model as a numbered offer if the group-activity pack offers it complete.
 
