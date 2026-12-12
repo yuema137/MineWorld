@@ -261,6 +261,21 @@ def test_a_slow_model_is_cut_by_the_deadline_and_no_sleep_passes_it() -> None:
     assert all(seconds <= 20.0 for seconds in clock.sleeps)
 
 
+def test_a_deadline_reached_after_a_call_still_falls_back_with_cause_deadline() -> None:
+    # #822 review: the other half of the 2026-12-12 rule (#821). Only a deadline reached before the FIRST call is
+    # `stale`; once a call was made, a deadline found at the next attempt ends `fell_back` (cause `deadline`), so the
+    # runner hands the seat back. Here the first call fails transiently and the retry's sleep wakes past the expiry.
+    clock = FakeClock()
+
+    async def late(seconds: float) -> None:
+        clock.sleeps.append(seconds)
+        clock.now += seconds + 30.0  # woke well after the expiry
+
+    deps = replace(_deps(clock, _answer_ask(BackendFailure(reason="unreachable"))), sleep=late)
+    record = _go(deps)
+    assert (record.outcome, record.cause, len(record.attempts)) == ("fell_back", "deadline", 1)
+
+
 def test_a_budget_refusal_is_budget_and_is_not_retried() -> None:
     refusal = BudgetRefusal(limit="calls_per_wall_hour", spent=20, asked=1, ceiling=20)
 

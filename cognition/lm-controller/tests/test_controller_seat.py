@@ -924,6 +924,44 @@ def test_a_consult_whose_deadline_passes_before_its_first_call_is_stale_and_keep
     assert _stale_triggers(tmp_path) == 1
 
 
+class _PastTheDeadline:
+    """A backend whose one call takes longer than the whole consult deadline and then fails transiently."""
+
+    def __init__(self, clock: FakeClock) -> None:
+        self.clock = clock
+        self.calls = 0
+
+    async def complete(self, request: CompletionRequest) -> Completion | BackendFailure:
+        self.calls += 1
+        self.clock.now += 30.0
+        return BackendFailure(reason="unreachable")
+
+    async def aclose(self) -> None:
+        return None
+
+
+def test_a_deadline_reached_after_a_call_falls_back_and_hands_the_hosted_seat_back(
+    tmp_path: Path,
+) -> None:
+    # #822 review: a deadline reached after the model was asked is still `fell_back` (cause `deadline`), logged, and
+    # the hosted seat is handed back; only a deadline before the first call is `stale` (#821).
+    async def scenario() -> int:
+        clock = FakeClock()
+        backend = _PastTheDeadline(clock)
+        link = Link(welcome(resume=1, took_over="hosted"), observation(1))
+        task = asyncio.create_task(_runner(tmp_path, ScriptedServer(link), clock, backend).run())
+        await until(lambda: "join" in link.kinds(), "the join")
+        link.say(perceived("2", spoke("2", speaker="5")))
+        await until(lambda: "leave" in link.kinds(), "the handback after the post-call deadline")
+        await _cancel(task)
+        return backend.calls
+
+    assert run(scenario()) == 1
+    (record,) = _decisions(tmp_path)
+    assert (record.record.outcome, record.record.cause) == ("fell_back", "deadline")
+    assert _stale_triggers(tmp_path) == 0
+
+
 class _EachHeld:
     """A backend whose every call waits for its own release; `started` counts the calls that reached it."""
 
