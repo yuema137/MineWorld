@@ -7,8 +7,8 @@ never edited by hand.
 
 | File | Recorded |
 | --- | --- |
-| `lakeside-seed-7-3-days.txt`, `social-cafe-seed-7-3-days.txt` | S34-d1 (`pr-s34d1-*.md` §13), unchanged since |
-| `market-town-seed-7-3-days.txt` | 2026-12-01, `fix/wake-spread-goldens` on `origin/main @ 4dd0fdd9`; re-written for FE-d (#620) and FE-b (#597), for AD-b 2026-12-05 (Lakeside too), and Lakeside for S33-h 2026-12-06, below; all three for CC-a 2026-12-09, below |
+| `lakeside-seed-7-3-days.txt`, `social-cafe-seed-7-3-days.txt` | S34-d1 (`pr-s34d1-*.md` §13); re-written as noted below, last for HOME-b 2026-12-09 |
+| `market-town-seed-7-3-days.txt` | 2026-12-01, `fix/wake-spread-goldens` on `origin/main @ 4dd0fdd9`; re-written for FE-d (#620) and FE-b (#597), for AD-b 2026-12-05 (Lakeside too), and Lakeside for S33-h 2026-12-06, and all three for HOME-b 2026-12-09, below |
 
 **Re-recorded 2026-12-01 (Market Town only).** #656 (operator ruling 2026-11-30) gave Market Town a `decisions.yaml`
 whose `needs.wake_spread_minutes: 180` makes residents wake at seeded times across 06:00–09:00, so the no-posture
@@ -71,4 +71,12 @@ worlds/market-town` refusing because the world enables 'posture', which the buil
 byte-for-byte** against the committed files.
 
 
-**CC-a, 2026-12-09 (`impl/cc-a-conversation-closings` on main `f635509f`; `pr-conversation-closings.md`, ARC-390).** Conversation v6: `conversation-ended` gains its `how` and the genesis composition names conversation v6, so all three files' `history` fingerprint line moved (Lakeside 9 255 facts `797e83f7…` → `3eda48ba…`; Market Town 10 759 facts `fde458a6…` → `21153718…`; Social Café 12 206 facts `e9ca6dfe…` → `999cc1da…`); every other line, facts and counts included, is unchanged, since no reference world sets the length backstop and rule never draws the farewell. Re-written by the test's writer. The posture-withheld independence check was not repeated: nothing posture-related changed, and only the fingerprint line moved.
+**HOME-b, 2026-12-09 (`mvp1/pr-home-b-worlds` on main `672c2003`, after HOME-a #808; `ARC-388`).** All three worlds
+enable `home` and their residents (and Social Café's and Market Town's visitor) have a `home:` section, which the
+no-posture variants keep, so genesis gains system-internal `housed` facts: each file gains one `facts housed N` line
+(Lakeside 10, Market Town 11, Social Café 11), every day line's fact count rises by exactly N, and the `history` line
+moves; every consult, request, fact-type and activity line is unchanged, so no decision moved. Re-written by the
+test's writer (`MINEWORLD_WRITE_NO_POSTURE=1`). Independence check repeated on this head: with the posture System
+Pack withheld (`systems/installed/src/lib.rs` without its `Posture` entry and with `register_anchorings: []`, never
+committed, reverted; confirmed by `validate worlds/market-town` refusing because the world enables 'posture', which
+the build does not provide), the test **PASSES byte-for-byte** against the committed files.

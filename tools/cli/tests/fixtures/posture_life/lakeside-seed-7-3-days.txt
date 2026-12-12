@@ -1,6 +1,6 @@
-day 1  revision 1945  facts 3237
-day 2  revision 3858  facts 6328
-day 3  revision 5704  facts 9255
+day 1  revision 1945  facts 3247
+day 2  revision 3858  facts 6338
+day 3  revision 5704  facts 9265
 consults   5769
 requests   accept-invitation accepted 92
 requests   decline-invitation accepted 45
@@ -27,6 +27,7 @@ facts      fishing-started 33
 facts      gave-way 369
 facts      group-activity-ended 91
 facts      group-activity-started 92
+facts      housed 10
 facts      invitation-accepted 92
 facts      invitation-declined 45
 facts      invited 145
@@ -52,4 +53,4 @@ facts      walk-ended 929
 facts      walk-started 929
 activity   days 1-3  alba move 275 talk 85  bruno move 275 talk 86  celia move 324 talk 109  dario move 246 talk 97  elin move 299 talk 86  finn move 266 talk 94  greta move 333 talk 99  hugo move 339 talk 59  ines move 287 talk 89  nils move 245 talk 91
 faults     0
-history    9255 facts, fingerprint 3eda48bab3043016 (FNV-1a 64, for reading; not evidence)
+history    9265 facts, fingerprint 99ac2b6fb93f2261 (FNV-1a 64, for reading; not evidence)
