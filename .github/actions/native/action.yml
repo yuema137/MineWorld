@@ -49,8 +49,10 @@ runs:
           ~/.cargo/registry
           ~/.cargo/git
           target
-        key: native-${{ runner.os }}-${{ inputs.cache || inputs.layer }}@${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
-        restore-keys: native-${{ runner.os }}-${{ inputs.cache || inputs.layer }}@
+        # The architecture and the runner kind are in the key (LR1 §4): a local runner's warm target/ is
+        # never uploaded over a hosted runner's, nor restored from one.
+        key: native-${{ runner.os }}-${{ runner.arch }}-${{ runner.environment == 'self-hosted' && 'local' || 'hosted' }}-${{ inputs.cache || inputs.layer }}@${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+        restore-keys: native-${{ runner.os }}-${{ runner.arch }}-${{ runner.environment == 'self-hosted' && 'local' || 'hosted' }}-${{ inputs.cache || inputs.layer }}@
 
     # The line endings the checkout produced are part of the evidence: on Windows, Git's default
     # core.autocrlf gives CRLF YAML and lock files, as a Windows user's checkout would (PD-p2, PD-q1).

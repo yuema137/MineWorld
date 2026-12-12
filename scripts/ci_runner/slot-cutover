@@ -1,0 +1,75 @@
+#!/bin/sh
+# The one-time slot cut-over of LR1 §3 (C-2): the lanes' slots, PAUSE and PRIORITY_ONLY move from
+# ~/mineworld-worktrees/cast-slots to /Users/Shared/mineworld-slots, never with two live directories.
+# Usage: scripts/ci_runner/slot-cutover   (as the operator, without sudo, after scripts/ci_runner/install)
+#
+#   1. cast-slots/PAUSE: no new heavy job starts under the old script.
+#   2. Drain by filling. Every second, each absent cast-slots/slot-1..4 is created at once with no pid
+#      file, and a slot whose holder is dead loses its pid file. The old script reclaims only a slot whose
+#      pid names a dead process, so a pid-less slot is busy to it forever: a lane already past its PAUSE
+#      check finds every slot busy, and as each running job ends its slot is refilled before the old
+#      script's next 10 s pass. It ends when all four slots have no pid file on two passes in a row.
+#   3. /Users/Shared/mineworld-slots/PAUSE, so nothing starts in the new directory before the operator says.
+#   4. The new with-slot.sh replaces the old by rename (a running `sh` keeps its open file), and a MOVED
+#      note is left. cast-slots keeps its PAUSE and its four pid-less slots permanently.
+#   5. It lists the lanes still waiting on the old script, to restart. Then the operator removes the new
+#      PAUSE when ready.
+set -u
+OLD="${MINEWORLD_OLD_SLOTS:-$HOME/mineworld-worktrees/cast-slots}"
+NEW="${MINEWORLD_SLOTS:-/Users/Shared/mineworld-slots}"
+KIT="$(cd "$(dirname "$0")" && pwd)"
+LOG_EVERY="${MWCI_LOG_EVERY:-60}"
+
+die() {
+  echo "slot-cutover: $*" >&2
+  exit 1
+}
+[ -d "$OLD" ] && [ -f "$OLD/with-slot.sh" ] || die "no $OLD/with-slot.sh"
+[ -e "$OLD/MOVED" ] && die "already done: $OLD/MOVED exists"
+why="$(ls "$NEW" 2>&1 >/dev/null)" || die "cannot use $NEW (run scripts/ci_runner/install first): $why"
+probe="$NEW/.cutover-probe.$$"
+mkdir "$probe" 2>/dev/null && rmdir "$probe" || die "cannot create a slot in $NEW"
+
+echo "1. $OLD/PAUSE"
+: >"$OLD/PAUSE"
+
+echo "2. Draining $OLD by filling its slots"
+stable=0
+waited=0
+while [ "$stable" -lt 2 ]; do
+  busy=""
+  for i in 1 2 3 4; do
+    d="$OLD/slot-$i"
+    mkdir "$d" 2>/dev/null && continue
+    pid="$(cat "$d/pid" 2>/dev/null)"
+    if [ -n "$pid" ] && ! ps -p "$pid" >/dev/null 2>&1; then
+      rm -f "$d/pid"
+      pid=""
+    fi
+    if [ -e "$d/pid" ]; then busy="$busy slot-$i(${pid:-?})"; fi
+  done
+  if [ -z "$busy" ]; then stable=$((stable + 1)); else stable=0; fi
+  if [ -n "$busy" ] && [ $((waited % LOG_EVERY)) -eq 0 ]; then
+    echo "   waiting for running jobs to end:$busy (${waited}s so far)"
+  fi
+  sleep 1
+  waited=$((waited + 1))
+done
+
+echo "3. $NEW/PAUSE"
+: >"$NEW/PAUSE"
+
+echo "4. Installing the new with-slot.sh by rename"
+cp "$KIT/with-slot.sh" "$OLD/with-slot.sh.new"
+chmod 755 "$OLD/with-slot.sh.new"
+mv -f "$OLD/with-slot.sh.new" "$OLD/with-slot.sh"
+cat >"$OLD/MOVED" <<EOF
+The machine slots moved to $NEW on $(date -u +%Y-%m-%dT%H:%M:%SZ) (LR1, scripts/ci_runner/slot-cutover).
+This directory's PAUSE and its four slots with no pid file stay, so a lane still running the old script
+waits forever instead of taking a slot here. with-slot.sh here is the new script; it uses $NEW only.
+EOF
+
+echo "5. Lanes waiting on the old script (restart them; the new script takes their place):"
+ps -A -o pid=,command= | grep -F "$OLD/with-slot.sh" | grep -v grep || echo "   none"
+echo
+echo "Done. When the lanes are restarted: rm $NEW/PAUSE"

@@ -498,7 +498,8 @@ class ExecutionTests(unittest.TestCase):
             job = text[text.index(f"\n  {leg}:\n") :]
             job = job[: job.index("\n\n")]
             self.assertIn(selected, job, leg)
-            self.assertIn(f"runs-on: {runner}", job, leg)
+            # The macOS leg routes through LR1's expression, whose hosted fallback is `macos-26` (ARC-387).
+            self.assertRegex(job, rf"runs-on: ({runner}|\$\{{\{{ .* \|\| '{runner}' \}}\}})\n", leg)
             self.assertIn("shard: ${{ fromJSON(needs.changes.outputs.impact_python_native_shards) }}", job, leg)
             self.assertIn("uses: ./.github/actions/python-native", job, leg)
             self.assertIn("areas: ${{ needs.changes.outputs.impact_python_native }}", job, leg)
@@ -552,6 +553,65 @@ class ExecutionTests(unittest.TestCase):
             else:
                 targets.add(name)
         self.assertEqual(targets, set(ci_impact.CLIENT_SCANS))
+
+    def test_macos_jobs_run_locally_only_when_ci_runner_is_local_and_never_for_a_fork(self):
+        """LR1 (ARC-387): exactly the macOS jobs carry the routing expression. CI_RUNNER unset or `hosted`
+        keeps them on `macos-26`; `local` sends them to the operator's runner unless the run is a fork's pull
+        request. Nothing else in any workflow names the self-hosted labels, and no workflow has
+        `pull_request_target`. The workflow's routing is defence in depth; the runner's hook is the control
+        (scripts/ci_runner/selftest.py)."""
+        workflows = ci_layer.ROOT / ".github" / "workflows"
+        text = (workflows / "ci.yml").read_text(encoding="utf-8")
+        local = (
+            "vars.CI_RUNNER == 'local' && (github.event_name != 'pull_request' || "
+            "github.event.pull_request.head.repo.full_name == github.repository) && "
+            "fromJSON('[\"self-hosted\",\"mineworld\",\"macOS\"]')"
+        )
+        single = "${{ " + local + " || 'macos-26' }}"
+        matrix = "${{ matrix.os == 'macos-26' && " + local + " || matrix.os }}"
+        jobs = text.index("\njobs:\n")
+        jobs_at = [(m.group(1), m.start()) for m in re.finditer(r"^  ([a-z0-9-]+):\n", text[jobs:], re.MULTILINE)]
+        jobs_at = [(name, jobs + start) for name, start in jobs_at]
+        runs_on = {}
+        for (name, start), (_, end) in zip(jobs_at, [*jobs_at[1:], ("", len(text))], strict=True):
+            found = re.findall(r"^    runs-on: (.*)$", text[start:end], re.MULTILINE)
+            self.assertEqual(len(found), 1, name)
+            runs_on[name] = found[0]
+        moved = {
+            "test-macos-archive": single,
+            "test-macos-shard": single,
+            "impact-python-macos": single,
+            "mac": single,
+            "impact-core-native": matrix,
+            "python": matrix,
+        }
+        for name, expected in moved.items():
+            self.assertEqual(runs_on[name], expected, name)
+        for name, value in runs_on.items():
+            if name not in moved:
+                self.assertNotIn("macos", value, name)
+                self.assertNotIn("self-hosted", value, name)
+        # The matrix legs that are not macOS keep their own label: the expression falls back to matrix.os.
+        for name in ("impact-core-native", "python"):
+            start = text.index(f"\n  {name}:\n")
+            self.assertIn("macos-26", text[start : text.index("runs-on:", start)], name)
+        self.assertEqual(text.count("self-hosted"), len(moved) + 1)  # the expressions and the header comment
+        for path in sorted(workflows.glob("*.yml")):
+            body = path.read_text(encoding="utf-8")
+            self.assertNotIn("pull_request_target", body, path.name)
+            if path.name != "ci.yml":
+                self.assertNotIn("self-hosted", body, path.name)
+
+    def test_a_native_cargo_cache_names_the_architecture_and_the_runner_kind(self):
+        """LR1 §4: a local runner's warm target/ and a hosted runner's never overwrite or restore each other,
+        and a self-hosted job never runs `rustup toolchain install` into its read-only toolchain."""
+        actions = ci_layer.ROOT / ".github" / "actions"
+        native = (actions / "native" / "action.yml").read_text(encoding="utf-8")
+        kind = "native-${{ runner.os }}-${{ runner.arch }}-${{ runner.environment == 'self-hosted' && 'local' || 'hosted' }}-"
+        self.assertRegex(native, r"(?m)^\s+key: " + re.escape(kind))
+        self.assertRegex(native, r"(?m)^\s+restore-keys: " + re.escape(kind))
+        python = (actions / "python-native" / "action.yml").read_text(encoding="utf-8")
+        self.assertIn("if: runner.environment != 'self-hosted'\n      shell: bash\n      run: rustup toolchain install", python)
 
     def test_fast_installs_godot_only_when_the_change_can_reach_the_parse(self):
         """DP-2 (operator, 2026-12-05): `fast`'s Godot action, the GDScript parse and the slice-probe regression run
