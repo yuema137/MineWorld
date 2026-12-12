@@ -1,8 +1,8 @@
 //! MSG-a a5 — letters through the real World Pack loader and the export (`pr-messages-pack.md` §10,
 //! §12; `docs/decisions/ARC-389.md`).
 //!
-//! A scratch copy of `worlds/social-cafe` enables `home` and `messages`, configures messages with the
-//! defaults, and houses alice and carol at the apartments (carol starts there). A save is created from
+//! A scratch copy of `worlds/social-cafe`, which enables `home` and houses alice and carol at the
+//! apartments (carol starts there; HOME-b), adds `messages` with the default configuration. A save is created from
 //! the loaded pack; alice posts a letter to carol; two days later carol reads it at home.
 //!
 //! ```text
@@ -49,21 +49,24 @@ fn replaced_once(text: &str, old: &str, new: &str) -> String {
 
 /// The scratch copy: `systems` gains `extra` after posture, `configure/messages.yaml` holds
 /// `configuration`, and alice and carol live at the apartments.
-fn town(name: &str, extra: &str, configuration: &str) -> (Scratch, PathBuf) {
+fn town(name: &str, configuration: &str) -> (Scratch, PathBuf) {
     let scratch = fresh(name);
     let world = scratch.join("social-cafe");
     copy_dir(Path::new(headless::PACK), &world);
     let manifest = world.join("world.yaml");
     let original = std::fs::read_to_string(&manifest).expect("reads");
-    let text = replaced_once(&original, "  - posture\n", &format!("  - posture\n{extra}"));
+    // Social Café enables `home` and houses its people (HOME-b, ARC-388); only `messages` is added.
+    let text = replaced_once(&original, "  - home\n", "  - home\n  - messages\n");
     let text = replaced_once(&text, "\nconfigure:\n", "\nconfigure:\n  - messages\n");
     std::fs::write(&manifest, text).expect("writes");
     std::fs::write(world.join("configure/messages.yaml"), configuration).expect("writes");
     for person in ["alice", "carol"] {
-        let file = world.join(format!("people/{person}.yaml"));
-        let original = std::fs::read_to_string(&file).expect("reads");
-        std::fs::write(&file, format!("{original}home: {{ place: apartments }}\n"))
-            .expect("writes");
+        let file =
+            std::fs::read_to_string(world.join(format!("people/{person}.yaml"))).expect("reads");
+        assert!(
+            file.contains("home: { place: apartments }"),
+            "{person} lives at the apartments in the default world"
+        );
     }
     (scratch, world)
 }
@@ -107,7 +110,7 @@ fn exported(world: &Path, save: &Path, person: &str) -> (Vec<String>, Vec<Percei
 
 #[test]
 fn export_lists_the_outbox_and_the_inbox() {
-    let (scratch, world) = town("messages-export", "  - home\n  - messages\n", "{}\n");
+    let (scratch, world) = town("messages-export", "{}\n");
     let save = scratch.join("save");
     std::fs::create_dir_all(&save).expect("writable");
     let pack = WorldPack::read(&world).expect("reads");

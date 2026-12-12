@@ -16,6 +16,9 @@ routine:
   - { from: "16:00", place: store, label: errands }
   - { from: "20:00", place: apartments, label: home }
 
+# Home (the `home` System Pack's section, ARC-388): the place of the routine's `home` part.
+home: { place: apartments }
+
 tags:
   - regular
 

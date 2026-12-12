@@ -524,7 +524,9 @@ inside its `impl SystemPack`: its section *is* its configuration, decoded, resol
 SDK. Its `declaration()` passes through `interactions::declare`, its `install()` calls
 `interactions::install`, and its `react` calls `interactions::reduce` first; it looks up `permits`,
 `parameters` and `consequence` where it decides. The installed set's `Capability::interaction_section()`
-names its declared actions and facts for the tools.
+names its declared actions and facts for the tools. The pack's README says, for humans, what its section lets a world
+choose and links to the generated reference for the fields. This rule was previously stated only in
+`systems/README.md`.
 
 **Dependencies between packs.** A pack that depends on another pack — to state its facts under
 `ARC-26`, or to decode them as a subscriber under `ARC-28` — names it by path:
@@ -721,6 +723,15 @@ it accepts. Fields of §4's model that MVP-0 does not implement — `era`, `cale
 `cognition_profile`, `network_profile` — and the two `requires:` replaced, `entity_packs` and
 `presentation_profile`, are **refused by name**, not ignored: a silently accepted field is a world its
 author believes they authored.
+
+**The loader's route** (`mineworld-worldpack`). `WorldPack::read` validates a pack or reports what is wrong and where.
+`load` then installs the systems, creates the entities, resolves keys and states the initial facts. Authoring keys
+resolve to ids deterministically: places, then people, then item kinds, then organizations, each in key order
+(`ARC-36`). That order reaches the event log, so it is a property of the pack, never of the run. Initial state is a
+recorded genesis fact that the owning system reduces, not a direct write. The loader reaches every pack through the
+build's installed set (`systems/installed`) and names only `presence` and `movement`, whose fields `location` and
+`passages` are (`ARC-33`). The reasoning behind this route is in `.structured-coding/plans/mvp0/pr-05c-world-packs.md`.
+Until this paragraph, the loader's README was its only pointer.
 
 **The field-level reference is generated** ([`DECISIONS.md`](DECISIONS.md) `ARC-90`). This subsection
 and §4.2 state the shape of each file and the rules every file shares. Every field of every file — its

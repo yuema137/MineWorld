@@ -149,7 +149,11 @@ fn list_file(name: &str, contents: &str) -> (mineworld_test_support::Scratch, St
 /// chained give-way of this run is on day 12 at 09:46:30 (in the café, a person in a walker's corridor and a
 /// neighbour who stood outside it moving at one instant), and the counts move from day 12 on (`gave-way`
 /// 6574 → 6335, `stopped-short` 1685 → 1662, and the consults and activities that follow); from this
-/// build's own `run`.
+/// build's own `run`. Re-captured by HOME-b (`ARC-388`, pr-home-pack.md §12): Social Café enables `home`
+/// and eleven people have a `home:` section, so genesis gains 11 system-internal `housed` facts, every
+/// day's count is exactly 11 higher, a `facts housed 11` line appears and the `history` line moves;
+/// nothing else moved (the normalized fact comparison of pr-home-pack.md §18); from this build's own
+/// `run` on main 672c2003.
 #[test]
 fn with_no_decision_list_run_prints_what_the_base_printed() {
     let (ok, stdout, stderr) =

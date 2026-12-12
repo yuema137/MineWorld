@@ -153,8 +153,8 @@ let your own coding agent build it: [`docs/onboarding/`](docs/onboarding/README.
 | **Downloads** | 🚧 Ready-to-run builds for macOS, Windows and Linux arrive with the first release. |
 | **First milestone** | 🚧 Split in two: MVP-0A, the headless social simulation, and MVP-0B, the playable town ([`docs/MVP.md`](docs/MVP.md) §13). |
 
-What each milestone must show is listed in [`docs/MVP.md`](docs/MVP.md) §13, and the evidence log per
-capability is [`docs/MVP_STATUS.md`](docs/MVP_STATUS.md). The roadmap after the
+What each milestone must show is listed in [`docs/MVP.md`](docs/MVP.md) §13, and the historical evidence log
+per capability (October 2026) is [`docs/MVP_STATUS.md`](docs/MVP_STATUS.md). The roadmap after the
 first town, from regions linked by train to markets and institutions, is in
 [`docs/VISION.md`](docs/VISION.md) §5.
 

@@ -1,5 +1,5 @@
-day 1  revision 2702  facts 3925
-day 2  revision 5402  facts 7562
+day 1  revision 2702  facts 3936
+day 2  revision 5402  facts 7573
 consults   6081
 requests   accept-invitation accepted 37
 requests   buy accepted 30
@@ -40,6 +40,7 @@ facts      happening-announced 1
 facts      happening-withheld 1
 facts      happenings-configured 1
 facts      hired 3
+facts      housed 11
 facts      invitation-accepted 37
 facts      invitation-declined 13
 facts      invited 51
