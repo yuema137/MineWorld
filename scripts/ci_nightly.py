@@ -680,6 +680,29 @@ def weekly_overdue(runs: list[dict[str, object]], now: datetime.datetime) -> tup
     return None
 
 
+WEEKLY_ACTIVE = frozenset({"queued", "in_progress", "waiting", "requested", "pending"})
+"""The statuses of a weekly run that has not finished: while one exists, nothing is dispatched (idempotent)."""
+
+
+def weekly_to_dispatch(runs: list[dict[str, object]], now: datetime.datetime) -> str | None:
+    """Why the nightly should dispatch the weekly now, or None (#775). GitHub's scheduler starts this repository's
+    schedules 8 to 17 hours late and dropped weekly.yml's first Sunday (ARC-83 note of 2026-12-12), so the nightly
+    starts an overdue weekly itself, but never while a weekly run on main is queued or in progress, whatever event
+    started it: one dispatch per overdue fact, and a night that repeats finds the first one still active."""
+    overdue = weekly_overdue(runs, now)
+    if overdue is None:
+        return None
+    active = [run for run in runs if run.get("status") in WEEKLY_ACTIVE]
+    if active:
+        return None
+    return overdue[0]
+
+
+def dispatch_weekly(repo: str) -> None:
+    """Start weekly.yml on main (`report`'s token has `actions: write` for this, nightly.yml)."""
+    gh("workflow", "run", WEEKLY_WORKFLOW, "-R", repo, "--ref", "main")
+
+
 def overdue_marker(key: str) -> str:
     """The line an overdue comment carries, so the next night comments only when the fact changed (#721 review)."""
     return f"<!-- weekly-overdue: {key} -->"
@@ -703,17 +726,26 @@ def check_weekly(repo: str) -> None:
     A failure raises: `report` runs this after the nightly's own issue and turns a failure into a red job."""
     answer = gh("api", f"repos/{repo}/actions/workflows/{WEEKLY_WORKFLOW}/runs?branch=main&per_page=20")
     runs = list(json.loads(answer)["workflow_runs"])
-    overdue = weekly_overdue(runs, datetime.datetime.now(datetime.timezone.utc))
+    now = datetime.datetime.now(datetime.timezone.utc)
+    overdue = weekly_overdue(runs, now)
     print(f"[report] weekly check: {overdue[0] if overdue else 'on time'}", flush=True)
     if overdue is None:
         return
+    dispatched = weekly_to_dispatch(runs, now) is not None
+    if dispatched:
+        dispatch_weekly(repo)
+        print("[report] weekly check: dispatched weekly.yml on main", flush=True)
+    else:
+        print("[report] weekly check: a weekly run is already queued or in progress; nothing dispatched", flush=True)
     why, key = overdue
     marker = overdue_marker(key)
     if already_said(repo, marker):
         print("[report] weekly check: already said on the weekly issue; no new comment", flush=True)
         return
-    body = (f"## {WEEKLY.issue_title}: overdue\n\n{why}; the weekly gate has no recent result. Dispatch it "
-            f"(`gh workflow run {WEEKLY_WORKFLOW}`) or find why its schedule did not start.\n\n{marker}\n")
+    started = ("The nightly dispatched it now (`gh workflow run weekly.yml`)." if dispatched else
+               "A weekly run is already queued or in progress, so the nightly dispatched nothing.")
+    body = (f"## {WEEKLY.issue_title}: overdue\n\n{why}; the weekly gate has no recent result. {started} If its "
+            f"schedule keeps not starting, see ARC-83's note of 2026-12-12 (GitHub's scheduler delay).\n\n{marker}\n")
     handle_issue(repo, WEEKLY.label, True, body, "", "", WEEKLY)
 
 
@@ -1103,6 +1135,20 @@ def self_test() -> int:
             ("a scratch push does not count", [_weekly_run("push", "success", 1)], False),
             ("a cancelled run does not count", [_weekly_run("schedule", "cancelled", 1)], False),
             ("one in progress does not count", [{**_weekly_run("schedule", "", 1), "status": "in_progress"}], False),
+        )],
+        # #775: an overdue weekly is dispatched by the nightly, once: never while a weekly run is queued or running.
+        *[(f"weekly dispatch: {name}", (weekly_to_dispatch(runs_, NOW) is not None) == want) for name, runs_, want in (
+            ("no run at all: dispatch", [], True),
+            ("the last completed run 9 days ago: dispatch", [_weekly_run("schedule", "success", 9)], True),
+            ("a completed run 3 days ago: on time, no dispatch", [_weekly_run("schedule", "success", 3)], False),
+            ("overdue but one already queued: no dispatch",
+             [_weekly_run("schedule", "success", 9), {**_weekly_run("workflow_dispatch", "", 0), "status": "queued"}],
+             False),
+            ("overdue but one in progress: no dispatch",
+             [{**_weekly_run("schedule", "", 0), "status": "in_progress"}], False),
+            ("overdue and a cancelled run only: dispatch", [_weekly_run("workflow_dispatch", "cancelled", 1)], True),
+            ("exactly 8 days: dispatch (WEEKLY_STALE_DAYS)", [_weekly_run("schedule", "success", 8)], True),
+            ("7 days: no dispatch", [_weekly_run("schedule", "success", 7)], False),
         )],
         ("this run itself is never the last night", decide("schedule", MAIN, sha, "8", "", "", runs[1:2]).run),
         ("a scratch push runs its named group",

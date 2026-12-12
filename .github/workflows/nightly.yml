@@ -1190,7 +1190,9 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      actions: read
+      # write, for one call: an overdue weekly is dispatched here (ci_nightly.py dispatch_weekly, #775). This job
+      # only; every other job keeps its own narrower token.
+      actions: write
       issues: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

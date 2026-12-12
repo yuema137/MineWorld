@@ -333,3 +333,25 @@ The 12-person gate on Windows has outgrown the 120 minutes of the note of 2026-1
 - **Linux now has 180.** It took 102.7 min on 12-07 (47948251700) and 100.7 on 12-08 (48170943626), only a 1.17x margin under 120. 180 is about 1.75x the slowest.
 - **The Linux jump is open as #779.** From about 63 min to about 101 min between 7d9236e6 and c6324fcd. The higher cap must not hide a regression, and #779 holds the cause until it is found.
 - **macOS keeps 120.** Its worst was 87.7 min on 12-02 (46837570854), about 1.37x margin.
+
+## ARC-83 note: GitHub's scheduler runs late here, so the nightly dispatches an overdue weekly (2026-12-12, #775)
+
+**Date** 2026-12-12 · **Status** accepted. Coordinator request of 2026-12-12 · **Design** `scripts/ci_nightly.py` (`weekly_to_dispatch`, `dispatch_weekly`, `check_weekly`), `.github/workflows/nightly.yml` (`report`'s permissions)
+
+- **The nightly's real cadence.** `nightly.yml`'s cron is `17 10 * * *`, but GitHub starts its scheduled runs 8 to 17 hours late, and the delay grew over the week. Measured start times of the scheduled runs:
+  - 2026-12-04: 19:09
+  - 2026-12-05: 18:47
+  - 2026-12-06: 18:44
+  - 2026-12-07: 23:50
+  - 2026-12-08: 21:57
+  - 2026-12-10: 00:55
+  - 2026-12-11: 03:33
+  - 2026-12-12: 03:25
+  A "night" is therefore the run GitHub starts, not 10:17Z. The gate's skipped-night logic keys on the commit, not the clock, so it is unaffected.
+- **The weekly never ran.** `weekly.yml`'s cron (`41 3 * * 0`) is valid and the workflow is active (id 436241773), but its first Sunday, 2026-12-06, created no run at all. GitHub documents that scheduled runs may be delayed or dropped under load. Run 49013316755 was its first, dispatched by hand on 2026-12-12.
+- **Now the nightly's report starts an overdue weekly itself.** It does so when the last completed scheduled or dispatched weekly run on main is `WEEKLY_STALE_DAYS` (8) days old or more, or there is none.
+  - **Idempotent:** it dispatches nothing while any weekly run on main is queued, in progress, waiting, requested or pending, whatever started it.
+  - The weekly issue's overdue comment says whether it dispatched.
+  - A failed dispatch fails the report step loudly; it never touches the night's verdict.
+- **Permission:** `actions: write` is granted to the `report` job only, the finest scope GitHub offers. `test_ci_execution.py` pins that it appears once in `nightly.yml`, inside `report`, and not at the workflow level.
+- **Checks:** `ci_nightly.py --self-test` adds 8 dispatch cases (no run; 9 days; 3 days; overdue but queued; overdue but in progress; a cancelled run only; exactly 8 days; 7 days). Four mutants, all caught.
