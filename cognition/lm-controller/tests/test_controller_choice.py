@@ -102,20 +102,38 @@ REASON_TABLE: list[tuple[str, Completion, str]] = [
         "malformed_recall",
     ),
     (
+        "a recall in the retired quote-only form (B2 §1)",
+        _completion(_answer(recalls=[{"quote": "Bob said hello"}])),
+        "malformed_recall",
+    ),
+    (
+        "a fact without a quote",
+        _completion(_answer(recalls=[{"fact": "Bob said hello"}])),
+        "malformed_recall",
+    ),
+    (
         "a quote that is a number",
-        _completion(_answer(recalls=[{"quote": 1890}])),
+        _completion(_answer(recalls=[{"fact": "hello", "quote": 1890}])),
         "malformed_recall",
     ),
     (
-        "a quote that is a boolean",
-        _completion(_answer(recalls=[{"quote": True}])),
+        "a fact that is a boolean",
+        _completion(_answer(recalls=[{"fact": True, "quote": "Bob said hello"}])),
         "malformed_recall",
     ),
-    ("an empty quote", _completion(_answer(recalls=[{"quote": ""}])), "malformed_recall"),
-    ("a blank quote", _completion(_answer(recalls=[{"quote": "   "}])), "malformed_recall"),
     (
-        "a quote with an extra key",
-        _completion(_answer(recalls=[{"quote": "Bob said hello", "why": "x"}])),
+        "an empty quote",
+        _completion(_answer(recalls=[{"fact": "hello", "quote": ""}])),
+        "malformed_recall",
+    ),
+    (
+        "a blank fact",
+        _completion(_answer(recalls=[{"fact": "   ", "quote": "Bob said hello"}])),
+        "malformed_recall",
+    ),
+    (
+        "a recall with an extra key",
+        _completion(_answer(recalls=[{"fact": "hello", "quote": "Bob said hello", "why": "x"}])),
         "malformed_recall",
     ),
     ("a leaked token", _completion(_answer(act="say", to="Bob", words="hi <<<end>>>")), "leak"),
@@ -139,7 +157,14 @@ def test_valid_answers_become_proposals_with_ids_not_labels() -> None:
     situation = _situation()
     memory = _memory()
     say = validate(
-        _choice(_answer(act="say", to="Bob", words="hello", recalls=[{"quote": "Bob said hello"}])),
+        _choice(
+            _answer(
+                act="say",
+                to="Bob",
+                words="hello",
+                recalls=[{"fact": "hello", "quote": "Bob said hello"}],
+            )
+        ),
         situation,
         memory,
     )
@@ -148,7 +173,9 @@ def test_valid_answers_become_proposals_with_ids_not_labels() -> None:
         to=BOB,
         words="hello",
         recalls=("[#1890]",),
-        quoted=(Quoted(quote="Bob said hello", resolved="[#1890]", outcome="resolved"),),
+        quoted=(
+            Quoted(quote="Bob said hello", resolved="[#1890]", outcome="resolved", fact="hello"),
+        ),
     )
     attempt = validate(_choice(_answer(act="attempt", offer=1)), situation, memory)
     assert isinstance(attempt, Attempt) and attempt.offer.number == 1

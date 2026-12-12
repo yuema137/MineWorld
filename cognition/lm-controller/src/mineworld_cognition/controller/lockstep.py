@@ -422,6 +422,9 @@ class LockstepSeat:
                 sleep=asyncio.sleep,
                 policies=self._policies,
                 limits=ConsultLimits(expiry=NEVER, max_calls=self._controller.max_calls),
+                affordable=lambda request: self._gateway.affords(
+                    self._key, request, world_at=world_at, world_instance=self._instance
+                ),
             ),
         )
         self._account(prepared.decision, record, tuple(answers), tuple(said))

@@ -36,6 +36,36 @@ pub async fn hold(server: &Server, seat: &str) -> Held {
     }
 }
 
+/// `hold`, waiting while a seat a process just left is still held for it (`--hold`): a seat handed back mid-run
+/// (B2 §5: an invalid act falls back and the seat is handed back) is free again within `HOLD` seconds.
+pub async fn hold_when_free(server: &Server, seat: &str, within: std::time::Duration) -> Held {
+    let deadline = std::time::Instant::now() + within;
+    loop {
+        let mut client = Client::connect(server.address).await;
+        match client.join_as(join_frame(seat)).await {
+            ServerFrame::Welcome {
+                observer,
+                took_over,
+                ..
+            } => {
+                return Held {
+                    client,
+                    id: observer,
+                    took_over,
+                };
+            }
+            ServerFrame::Refused {
+                code: mineworld_server::RefusalCode::SeatOccupied,
+                ..
+            } if std::time::Instant::now() < deadline => {
+                client.disconnect().await;
+                tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+            }
+            other => panic!("{seat} is welcomed: {other:?}"),
+        }
+    }
+}
+
 pub async fn leave(mut held: Held) {
     held.client.send(json!({ "t": "leave" })).await;
     held.client.disconnect().await;

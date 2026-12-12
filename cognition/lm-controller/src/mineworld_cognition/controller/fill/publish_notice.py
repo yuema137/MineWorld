@@ -193,6 +193,14 @@ class PublishNoticeFiller:
             payload={"topic": book.topic, "body": {"prices": body}, "valid_for": book.valid_for},
         )
 
+    def delivered(self, content: JsonValue) -> str | None:
+        """None: a notice's lines are typed fields, a kind from the shown book, a suggested price and a count of
+        the shown notes, which the notices pack judges against the book (`judge_publish`); none is a remembered
+        value the model could quote from WHAT I REMEMBER (the book is under TO FILL). Requiring a memory citation
+        for each price would refuse every notice. Its numbers are computed suggestions judged deterministically by the
+        notices pack (AC-S31-11), not remembered facts (B2 §12, coordinator ruling 2026-12-06)."""
+        return None
+
 
 def _book(shown: FillShown) -> BookShown:
     if not isinstance(shown, BookShown):

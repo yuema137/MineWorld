@@ -1,0 +1,39 @@
+    Finished `test` profile [optimized + debuginfo] target(s) in 0.24s
+     Running tests/correction_memory.rs (/Users/yuema137/mineworld-worktrees/_targets/b2-impl/debug/deps/correction_memory-cefd6dc2ce77349f)
+
+running 1 test
+[correction] positioned: {"alice_at":[6000,8000],"alice_place":2,"alice_took_over":"Hosted","holdings":{"capacity":6,"held":[]},"meals":["drink","drink","eat"],"needs":{"asleep":false,"food_energy":{"available_kcal":1748,"bar":{"maximum":1000,"value":874},"capacity_kcal":2000,"replaces_need":"hunger","unit":"kcal","use_kcal_per_world_day":2000},"hunger":125,"hunger_model":"food-energy","kinds":[{"energy_kcal":77,"hunger":39,"item":{"entity":"22","entity_type":"item"},"serving":{"label":"1 small Gala apple","quantity":{"amount":149,"unit":"g"}}},{"energy_kcal":1508,"hunger":754,"item":{"entity":"24","entity_type":"item"},"portions":3,"serving":{"label":"1 white sliced loaf (20 oz)","quantity":{"amount":567,"unit":"g"}}},{"energy_kcal":410,"hunger":205,"item":{"entity":"27","entity_type":"item"},"serving":{"label":"1 slice iced lemon loaf","quantity":{"amount":115,"unit":"g"}}},{"energy_kcal":0,"hunger":0,"item":{"entity":"29","entity_type":"item"},"serving":{"label":"1 Tall black brewed coffee","quantity":{"amount":355,"unit":"ml"}}},{"energy_kcal":250,"hunger":125,"item":{"entity":"30","entity_type":"item"},"serving":{"label":"1 butter croissant","quantity":{"amount":62,"unit":"g"}}},{"energy_kcal":120,"hunger":60,"item":{"entity":"32","entity_type":"item"},"serving":{"label":"1 apple-juice bottle (8 fl oz)","quantity":{"amount":240,"unit":"ml"}}},{"energy_kcal":150,"hunger":75,"item":{"entity":"33","entity_type":"item"},"serving":{"label":"1 whole-milk carton (8 fl oz)","quantity":{"amount":236,"unit":"ml"}}},{"energy_kcal":520,"hunger":260,"item":{"entity":"38","entity_type":"item"},"serving":{"label":"1 grilled-cheese sandwich","quantity":{"amount":143,"unit":"g"}}},{"energy_kcal":260,"hunger":130,"item":{"entity":"41","entity_type":"item"},"serving":{"label":"1 can chunky chicken-noodle soup (18.6 oz)","quantity":{"amount":527,"unit":"g"}}},{"energy_kcal":0,"hunger":0,"item":{"entity":"44","entity_type":"item"},"serving":{"label":"1 Tall hot brewed tea","quantity":{"amount":355,"unit":"ml"}}}],"nourishment":[],"rates":{"rest_per_hour":125,"tiredness_per_hour":60},"restore":{"hunger":["eating"],"tiredness":["sleeping"]},"tiredness":1,"words":{"hunger":"ok","tiredness":"ok"}},"save_bytes":1182256,"store_bytes":0,"wallet":{"balance":1000000},"world_at":25261}
+[correction] warm-up (7.040318792s): [warm-up] answered in 6.8 s (520 input + 27 output tokens): '{"act": "nothing", "to": null, "words": "", "offer": null, "recalls": []}'
+[correction] turn 1 (protocol-client, 25449 s): "Please remember this: my locker code is FTH-2430 and my bag is at the harbour." -> Some("Got it. Code FTH-2430. Bag's by the harbour.") in 17.421834959s
+[correction] mcp agent joined: {"barista":"E3","took_over":"hosted"}
+[correction] turn 2 (mcp-agent, 25670 s): "Do you remember what I told you about my bag and my locker?" -> Some("Code FTH-2430. Bag's by the harbour.") in 15.528821583s
+test the_bounded_live_gate has been running for over 60 seconds
+[correction] turn 3 (mcp-agent, 25857 s): "Correction: my bag is now at the pharmacy, not the harbour. Same locker code." -> None in 20.100269s
+[correction] turn 4 (mcp-agent, 26098 s): "By the way, the weather is lovely this morning." -> None in 18.187374792s
+[cognition] [cognition] SIGINT: stopping
+[cognition] [cognition] alice: consults 4, acted 2, chose_nothing 0, invalid_answers 3, retries_transport 0, retries_content 0, retries_semantic 0, fallbacks 2, budget_refusals 0, breaker_trips 0, timeouts 1, server_refusals 1, frame_refusals 0, stale_triggers 0, superseded_triggers 0, preempted_consults 2, dropped 0, handbacks 2, unconfirmed_leaves 0, model_calls 7, scope_defects 0
+[correction] consults before the restart: ["#\"335\" \"spoken_to\":\"20\":\"Please remember this: my locker code is FTH-2430 and my bag is at the harbour.\" @25473","#\"476\" \"spoken_to\":\"20\":\"Do you remember what I told you about my bag and my locker?\" @25670","#\"565\" \"spoken_to\":\"20\":\"Correction: my bag is now at the pharmacy, not the harbour. Same locker code.\" @25857","#\"636\" \"spoken_to\":\"20\":\"By the way, the weather is lovely this morning.\" @26097"]
+[correction] BUDGET: turn 5 not said: call 11 would pass the cap of 10
+[cognition] [cognition] SIGINT: stopping
+[cognition] [cognition] alice: consults 0, acted 0, chose_nothing 0, invalid_answers 0, retries_transport 0, retries_content 0, retries_semantic 0, fallbacks 0, budget_refusals 0, breaker_trips 0, timeouts 0, server_refusals 0, frame_refusals 0, stale_triggers 0, superseded_triggers 0, preempted_consults 0, dropped 0, handbacks 0, unconfirmed_leaves 0, model_calls 0, scope_defects 0
+[correction] after the restart: {"at":[6000,6250],"greetings":[],"walked_to_the_counter":false}
+[correction] store across the restart: {"consults_before_restart":4,"created_after":"f1bdb89b4c6f1ca0d01e31fbd07e6aa7","created_before":"f1bdb89b4c6f1ca0d01e31fbd07e6aa7","cursor_after":709,"cursor_before":705,"rows_after":159,"rows_before":159}
+[correction] alice under a person again: {"heard":["Please remember this: my locker code is FTH-2430 and my bag is at the harbour.","Do you remember what I told you about my bag and my locker?","Correction: my bag is now at the pharmacy, not the harbour. Same locker code.","By the way, the weather is lovely this morning."],"holdings":{"capacity":6,"held":[]},"took_over":"Hosted","wallet":{"balance":1000000}}
+[correction] disk at the end: {"save_bytes":1826896,"store_bytes":449613}
+[correction] FAILS turn 5 said: the run stopped before turn 5
+[correction] evidence in /Users/yuema137/mineworld-worktrees/impl-b2/.structured-coding/plans/mvp0/dialogue-memory-evidence/live-gate-20261206-b2-qwen
+
+thread 'the_bounded_live_gate' (97673470) panicked at tools/cli/tests/correction_memory.rs:783:5:
+GATE FAILED ON BUDGET: turn Some(5) would have needed call 11 of a cap of 10 (ledger 9 + warm-up 1); it was not said
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test the_bounded_live_gate ... FAILED
+
+failures:
+
+failures:
+    the_bounded_live_gate
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 90.21s
+
+error: test failed, to rerun pass `-p mineworld-cli --test correction_memory`
+exit 101

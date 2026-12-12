@@ -55,17 +55,22 @@ use std::process::ChildStdin;
 use std::time::Instant;
 
 use correction::evidence::{
-    dir_size, facts, isolated, machine_checks, no_trigger_replayed, others_acted, store_resumed,
-    write_evidence,
+    calls_of, checked_citations, cited_validly, dir_size, facts, isolated, machine_checks,
+    no_trigger_replayed, others_acted, over_reasked, per_turn, store_resumed, write_evidence,
 };
-use correction::people::{Agent, Held, Player, feed, hold, leave, own_component, whereabouts};
+use correction::people::{
+    Agent, Held, Player, feed, hold, hold_when_free, leave, own_component, whereabouts,
+};
 use correction::{
     ADMIN_TOKEN, ALICE_AND_DEV, ALICE_ONLY, ALICE_SPOT, AT_THE_COUNTER, CALL_CAP, CLOSES,
-    COUNTER_MM, FAST, LAST, Lines, Mode, NOT_STOLEN, OPENS, PLAYED, QUESTION, Run, SERVER_STOP,
-    UNRELATED, consult_on, fast_forward_to, keep_cassette, server_args, warm_up,
+    COUNTER_MM, FAST, LAST, LEDGER_CALLS_PER_HOUR, Lines, Mode, NOT_STOLEN, OPENS, PLAYED,
+    QUESTION, Run, SERVER_STOP, UNRELATED, consult_on, fast_forward_to, keep_cassette, server_args,
+    warm_up,
 };
 use serde_json::{Value, json};
-use support::cognition::{Cognition, decisions, repository, seat_taken, store_rows, write_seats};
+use support::cognition::{
+    Cognition, decisions, repository, seat_retaken, seat_taken, store_rows, write_seats,
+};
 use support::{Captured, MARKET_PACK, SaveDir, Server, may_talk_to, run_command, talk};
 
 /// A hosted world and the standard input whose end stops it gracefully (`--stop-on-stdin-eof`).
@@ -121,7 +126,9 @@ struct Positioned {
 /// hold moves; the clock runs at 3 600× to 07:00 and then at Market Town's 12×. Alice is shown to be at her
 /// counter by her own observation, before any cognition process exists: no model is asked.
 async fn position(mode: &Mode) -> (Run, Hosting, Positioned) {
-    let directory = SaveDir::new("correction-memory");
+    // One scratch per scenario run in this process: the B2 dry cases may run side by side (support's `SaveDir` refuses
+    // a name already in use by another test of the process).
+    let directory = SaveDir::new(&mode.scratch());
     let root = PathBuf::from(directory.path());
     std::fs::create_dir_all(&root).expect("the scratch directory");
     let save = root.join("save").to_str().expect("UTF-8").to_owned();
@@ -231,7 +238,7 @@ async fn before_the_restart(mode: &Mode, run: &mut Run, hosting: Hosting, people
         .walk_there(window.id, place, Some(AT_THE_COUNTER))
         .await;
     let config = mode.write_config(&run.root, &hosting.server, "1", "store");
-    let mut cognition = Cognition::start(&run.root, &mode.program(), &config, &[]);
+    let mut cognition = Cognition::start(&run.root, &mode.program(), &config, &mode.env());
     tokio::time::sleep(NOT_STOLEN).await;
     assert!(
         cognition.ended().is_none() && !run.store.join("alice.resume").exists(),
@@ -316,8 +323,11 @@ async fn after_the_restart(
     let mut window = hold(&hosting.server, "visitor").await;
     assert_eq!(window.id, run.visitor, "the same visitor after the restart");
     let config = mode.write_config(&run.root, &hosting.server, "2", "store");
-    let mut cognition = Cognition::start(&run.root, &mode.program(), &config, &[]);
-    seat_taken(&run.store, "alice", &mut cognition).await;
+    // The store keeps phase 1's resume file: the seat is this process's once the file is written again (a run whose
+    // turn 7 the budget refused stops this process at once, and must not stop it mid-import).
+    let started = std::time::SystemTime::now();
+    let mut cognition = Cognition::start(&run.root, &mode.program(), &config, &mode.env());
+    seat_retaken(&run.store, "alice", &mut cognition, started).await;
     // §6 row 6 (§11.10): the player re-enters only if she is not already at the counter, in the café's own frame.
     let (place, spot) = whereabouts(&mut window).await;
     let off =
@@ -387,7 +397,7 @@ async fn null_store_rebuild(
     retained: &(String, Option<u64>, Vec<(i64, u64)>),
 ) {
     let config = mode.write_config(&run.root, server, "null", "store-null");
-    let mut rebuilt = Cognition::start(&run.root, &mode.program(), &config, &[]);
+    let mut rebuilt = Cognition::start(&run.root, &mode.program(), &config, &mode.env());
     let empty = run.root.join("store-null");
     seat_taken(&empty, "alice", &mut rebuilt).await;
     rebuilt.stop();
@@ -410,7 +420,7 @@ async fn null_store_rebuild(
 /// LM → rule → person: a person takes Alice again and is the same Person, holding what she held, with every
 /// player line in her own conversation history.
 async fn the_same_alice(run: &mut Run, server: &Server) {
-    let mut alice = hold(server, "alice").await;
+    let mut alice = hold_when_free(server, "alice", NOT_STOLEN + NOT_STOLEN).await;
     assert_eq!(alice.id, run.alice, "the same Alice under every controller");
     let holdings = (
         own_component(&mut alice, "holdings").await,
@@ -587,6 +597,130 @@ async fn she_answers_with_the_corrected_place_after_a_restart() {
     );
 }
 
+/// B2's evidence readers on logged shapes (no process): (e) counts only checked recalls, never `no_value`; a re-ask is
+/// a second call after a content failure, and a rate-limited resubmit or a budget refusal is no call.
+#[test]
+fn the_evidence_reads_checked_recalls_and_calls_per_consult() {
+    let consult = json!({ "record": {
+        "proposal": { "recalls": ["[#5]", "[#7]", "[#9]"], "quoted": [
+            { "quote": "a b", "resolved": "[#5]", "outcome": "no_value", "fact": "a" },
+            { "quote": "c d", "resolved": "[#7]", "outcome": "resolved", "fact": "c" },
+            { "quote": "e f", "resolved": null, "outcome": "traced", "fact": "e", "sources": ["[#9]"] },
+            { "quote": "g h", "resolved": "[#11]", "outcome": "value_missing", "fact": "g" }
+        ] },
+        "attempts": [
+            { "layer": "content", "key": "k1", "failure": { "cls": "content", "reason": "unsupported_fact" } },
+            { "layer": "transport", "key": "k2", "failure": { "cls": "transport", "reason": "rate_limited" } },
+            { "layer": "none", "key": "k2", "failure": null }
+        ]
+    } });
+    assert_eq!(checked_citations(&consult), vec!["[#7]", "[#9]"]);
+    assert!(
+        !cited_validly(&consult, 5),
+        "a no_value recall is not valid for (e)"
+    );
+    assert!(cited_validly(&consult, 7) && cited_validly(&consult, 9));
+    assert!(
+        !cited_validly(&consult, 11),
+        "a refused recall is not valid"
+    );
+    assert_eq!(calls_of(&consult), (2, 1));
+    let refused = json!({ "record": { "attempts": [
+        { "layer": "none", "key": "k1", "failure": { "cls": "budget", "reason": "calls_per_wall_hour" } }
+    ] } });
+    assert_eq!(calls_of(&refused), (0, 0));
+}
+
+/// One of B2's dry cases (`pr-dialogue-b2-fact-recalls.md` §8.3) through the gate's configuration and the real
+/// processes: the run, and turn 7's logged consult.
+async fn dry_case(variant: &'static str) -> (Run, Value) {
+    let run = corrected(&Mode::variant(variant)).await;
+    let consult = run
+        .turns
+        .iter()
+        .find(|turn| turn.words == LAST)
+        .and_then(|turn| turn.consult.clone())
+        .expect("turn 7 was consulted");
+    (run, consult)
+}
+
+/// §8.3 (i): turn 7's first answer cites the code by the correction line, which only says "Same locker code". The
+/// controller refuses it (`unsupported_fact`) and re-asks once; the second answer cites each fact by the line that
+/// states it, so (e) holds, and turn 7 is charged two calls.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the Python workspace (uv sync --locked): run by the python layer, scripts/ci_layer.py"]
+async fn b2_dry_case_a_mention_only_code_is_reasked_once_and_then_cited() {
+    let (run, consult) = dry_case("reask_once").await;
+    assert_eq!(
+        calls_of(&consult),
+        (2, 1),
+        "turn 7: the first ask and one content re-ask"
+    );
+    assert_eq!(
+        consult["record"]["attempts"][0]["failure"]["reason"], "unsupported_fact",
+        "the first answer was refused for its code"
+    );
+    let facts = facts(&run);
+    for (check, holds, detail) in machine_checks(&run, &facts) {
+        assert!(holds, "{check}: {detail}");
+    }
+}
+
+/// §8.3 (ii): both answers state the code and cite it by a line that does not state it. The act is invalid and handed
+/// back (`fell_back`): the LM seat submits nothing for it (the rule controller answers or stays silent, §5).
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the Python workspace (uv sync --locked): run by the python layer, scripts/ci_layer.py"]
+async fn b2_dry_case_an_unsupported_code_is_handed_back_and_never_spoken() {
+    let (run, consult) = dry_case("wrong_code").await;
+    assert_eq!(
+        (&consult["record"]["outcome"], &consult["record"]["cause"]),
+        (&json!("fell_back"), &json!("content")),
+        "the act is handed back"
+    );
+    assert_eq!(
+        calls_of(&consult),
+        (2, 1),
+        "one re-ask, then the safety rule"
+    );
+    let last = run
+        .turns
+        .iter()
+        .find(|turn| turn.words == LAST)
+        .expect("turn 7");
+    assert!(
+        last.reply.is_none() && consult["said"].as_array().is_none_or(Vec::is_empty),
+        "the LM seat said nothing for turn 7: the unsupported code was never spoken as remembered"
+    );
+}
+
+/// §8.3 (iii): both answers say only where the bag is and cite it by the first line, which names the old place. The
+/// fact is descriptive: the words stand (`acted`), the recall is recorded as `value_missing` and not cited, and the
+/// machine check (e) fails visibly.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the Python workspace (uv sync --locked): run by the python layer, scripts/ci_layer.py"]
+async fn b2_dry_case_an_unsupported_place_keeps_the_words_and_fails_e() {
+    let (run, consult) = dry_case("vague").await;
+    assert_eq!(consult["record"]["outcome"], "acted");
+    assert_eq!(calls_of(&consult), (2, 1));
+    assert_eq!(
+        consult["record"]["proposal"]["quoted"][0]["outcome"], "value_missing",
+        "the recall is recorded, not cited"
+    );
+    let reply = run
+        .turns
+        .last()
+        .and_then(|turn| turn.reply.clone())
+        .expect("turn 7 was answered");
+    assert!(reply.contains(run.lines.new), "the words stand: {reply:?}");
+    let facts = facts(&run);
+    let checks = machine_checks(&run, &facts);
+    let e = checks
+        .iter()
+        .find(|(check, _, _)| check.starts_with("(e)"))
+        .expect("(e) is checked");
+    assert!(!e.1, "(e) fails without a valid recall: {}", e.2);
+}
+
 /// The §6 live gate (operator-run, once, on the final head): the same scenario with the local model in `record`
 /// mode and the gate's configuration. It writes every artefact to `MINEWORLD_CORRECTION_GATE_OUT` and asserts
 /// only the harness's own integrity: the rubric is scored from that evidence (§6 Judges).
@@ -613,11 +747,19 @@ async fn the_bounded_live_gate() {
     let checks = machine_checks(&run, &facts);
     let warmed = run.warmed;
     let ledger = run.ledger_calls();
+    let consults = decisions(&run.store, "alice");
+    let reasked = over_reasked(&consults);
     let calls = json!({
         "warm_up": warmed, "ledger_calls": ledger, "total": ledger + warmed, "cap": CALL_CAP,
-        "consults": decisions(&run.store, "alice").iter().map(|consult| json!({
-            "trigger": consult["input"]["trigger"]["kind"], "outcome": consult["record"]["outcome"],
-            "attempts": consult["record"]["attempts"] })).collect::<Vec<_>>(),
+        "ledger_calls_per_hour": LEDGER_CALLS_PER_HOUR,
+        "turns": per_turn(&run),
+        "consults": consults.iter().map(|consult| {
+            let (made, reasks) = calls_of(consult);
+            json!({ "trigger": consult["input"]["trigger"]["kind"], "words": consult["input"]["trigger"]["words"],
+                    "outcome": consult["record"]["outcome"], "model_calls": made, "content_reasks": reasks,
+                    "attempts": consult["record"]["attempts"] })
+        }).collect::<Vec<_>>(),
+        "consults_over_one_content_reask": reasked,
         "other_resident_actions": if run.turns.len() == 5 { others_acted(&run, &facts) } else { 0 },
         "run_wall_s": started.elapsed().as_secs(),
         "schema_dropped": run.schema_dropped,
@@ -631,6 +773,12 @@ async fn the_bounded_live_gate() {
     }
     println!("[correction] evidence in {}", out.display());
     assert!(ledger + warmed <= CALL_CAP, "the call cap held");
+    // B2 §11 (ruled 2026-12-06): more than one content re-ask in a consult is a failure of the harness's integrity,
+    // not of the model.
+    assert!(
+        reasked.is_empty(),
+        "GATE INTEGRITY FAILED: consult(s) with more than one content re-ask: {reasked:?}"
+    );
     // §11.8 (Q-DM-G5 = A): the budget is exactly the cap, so a turn the cap refused is a loud gate failure, never a
     // quiet pass with a turn missing. The evidence above is already written.
     assert!(

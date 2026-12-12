@@ -108,7 +108,7 @@ pub fn machine_checks(run: &Run, facts: &Facts) -> Vec<(&'static str, bool, Stri
     let valid = named.iter().all(|recall| {
         recall_ids(recall).is_some_and(|ids| !ids.is_empty() && ids.is_subset(&shown))
     });
-    let cites = |id: u64| named.iter().any(|recall| recall_names(recall, id));
+    let cites = |id: u64| cited_validly(&consult, id);
     vec![
         (
             "(a) the reply is a saved spoke caused by Alice's accepted request",
@@ -132,6 +132,90 @@ pub fn machine_checks(run: &Run, facts: &Facts) -> Vec<(&'static str, bool, Stri
             ),
         ),
     ]
+}
+
+/// The tokens a consult's recalls cite with a checked value (B2 §3): the line of a `resolved` recall, the sources of a
+/// `traced` one. `no_value` and every refused outcome are left out.
+pub fn checked_citations(consult: &Value) -> Vec<String> {
+    let mut tokens = Vec::new();
+    for quoted in consult["record"]["proposal"]["quoted"]
+        .as_array()
+        .into_iter()
+        .flatten()
+    {
+        match quoted["outcome"].as_str() {
+            Some("resolved") => tokens.extend(quoted["resolved"].as_str().map(str::to_owned)),
+            Some("traced") => tokens.extend(
+                quoted["sources"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .map(str::to_owned),
+            ),
+            _ => {}
+        }
+    }
+    tokens
+}
+
+/// Whether a consult's proposal cites `id` by a valid recall (B2 §8.5): among its `recalls`, and by a recall whose fact
+/// the cited line states with checked values (`resolved` or `traced`); a `no_value` recall (supported by C1 alone) is
+/// recorded but never counts.
+pub fn cited_validly(consult: &Value, id: u64) -> bool {
+    recalls(consult)
+        .iter()
+        .any(|recall| recall_names(recall, id))
+        && checked_citations(consult)
+            .iter()
+            .any(|recall| recall_names(recall, id))
+}
+
+/// The model calls one logged consult made, and how many of them were content re-asks (B2 §11 evidence): a call is an
+/// attempt with a new cassette key that reached the backend (a budget refusal or a slot-queue timeout reached none; a
+/// rate-limited resubmit reuses its key); a re-ask is a call after an attempt the content layer failed.
+pub fn calls_of(consult: &Value) -> (u64, u64) {
+    let (mut calls, mut reasks) = (0, 0);
+    let mut previous: Option<&Value> = None;
+    for attempt in consult["record"]["attempts"]
+        .as_array()
+        .into_iter()
+        .flatten()
+    {
+        let reason = attempt["failure"]["reason"].as_str();
+        let uncalled = attempt["failure"]["cls"] == "budget" || reason == Some("queue_timeout");
+        let fresh = previous.is_none_or(|before| before["key"] != attempt["key"]);
+        if fresh && !uncalled {
+            calls += 1;
+            if previous.is_some_and(|before| before["layer"] == "content") {
+                reasks += 1;
+            }
+        }
+        previous = Some(attempt);
+    }
+    (calls, reasks)
+}
+
+/// Per player turn (B2 §11 evidence): the model calls charged to its consult, the first ask and the content re-asks
+/// apart.
+pub fn per_turn(run: &Run) -> Vec<Value> {
+    run.turns
+        .iter()
+        .map(|turn| {
+            let (calls, reasks) = turn.consult.as_ref().map_or((0, 0), calls_of);
+            json!({ "turn": turn.n, "said": turn.words, "model_calls": calls,
+                    "first_ask": u64::from(calls > 0), "content_reasks": reasks })
+        })
+        .collect()
+}
+
+/// The consults with more than one content re-ask: each is a failure of the harness's integrity (B2 §11).
+pub fn over_reasked(consults: &[Value]) -> Vec<Value> {
+    consults
+        .iter()
+        .filter(|consult| calls_of(consult).1 > 1)
+        .map(|consult| consult["input"]["trigger"].clone())
+        .collect()
 }
 
 /// Every consult's trigger is a distinct fact, and no consult after the restart answers a line from before it.

@@ -1,0 +1,472 @@
+{
+  "calls": {
+    "cap": 10,
+    "consults": [
+      {
+        "attempts": [
+          {
+            "failure": {
+              "cls": "content",
+              "reason": "unsupported_fact",
+              "retry_after_s": null,
+              "retryable": true
+            },
+            "key": "12c5dbde958a9351d634c6259257b8328a88ebd1e4e1f1afe9b7416901f0b43f",
+            "layer": "content",
+            "text": "{\"act\": \"say\", \"to\": \"Vera Lindgren\", \"words\": \"Got it. Code FTH-2430. Bag's by the harbour.\", \"offer\": null, \"recalls\": [{\"fact\": \"Vera Lindgren told me her locker code is FTH-2430 and her bag is at the harbour.\", \"quote\": \"Please remember this: my locker code is FTH-2430 and my bag is at the harbour.\"} ],\"place\":null,\"amount\":null}"
+          },
+          {
+            "failure": null,
+            "key": "0936e458be4b2183f73ec4f55fa6bf27e311839fe11abd70dbcdde53da56eb7e",
+            "layer": "none",
+            "text": "{\"act\": \"say\", \"to\": \"Vera Lindgren\", \"words\": \"Got it. Code FTH-2430. Bag's by the harbour.\", \"offer\": null, \"recalls\": [{\"fact\": \"Vera Lindgren said her locker code is FTH-2430 and her bag is at the harbour.\", \"quote\": \"Please remember this: my locker code is FTH-2430 and my bag is at the harbour.\"}],\"place\":null,\"amount\":null}"
+          }
+        ],
+        "content_reasks": 1,
+        "model_calls": 2,
+        "outcome": "acted",
+        "trigger": "spoken_to",
+        "words": "Please remember this: my locker code is FTH-2430 and my bag is at the harbour."
+      },
+      {
+        "attempts": [
+          {
+            "failure": {
+              "cls": "content",
+              "reason": "fact_not_said",
+              "retry_after_s": null,
+              "retryable": true
+            },
+            "key": "0c4783ca16b579d40179ebb4cd0c12682620d5caa501e91fc764da6c79eab2ee",
+            "layer": "content",
+            "text": "{\"act\": \"say\", \"to\": \"Vera Lindgren\", \"words\": \"FTH-2430. Bag's by the harbour.\", \"offer\": null, \"recalls\": [{\"fact\": \"my locker code is FTH-2430 and my bag is at the harbour\", \"quote\": \"Please remember this: my locker code is FTH-2430 and my bag is at the harbour.\"} ],\"place\": \"The Daily Bean\",\"amount\": null}"
+          },
+          {
+            "failure": null,
+            "key": "59da8a30a96f3058d9604732f9602c701acf8b4ae7fb74e2d8e4429a05c5c89b",
+            "layer": "none",
+            "text": "{\"act\": \"say\", \"to\": \"Vera Lindgren\", \"words\": \"Code FTH-2430. Bag's by the harbour.\", \"offer\": null, \"recalls\": [{\"fact\": \"my locker code is FTH-2430 and my bag is at the harbour\", \"quote\": \"Please remember this: my locker code is FTH-2430 and my bag is at the harbour.\"}],\"place\": \"The Daily Bean\",\"amount\": null}"
+          }
+        ],
+        "content_reasks": 1,
+        "model_calls": 2,
+        "outcome": "acted",
+        "trigger": "spoken_to",
+        "words": "Do you remember what I told you about my bag and my locker?"
+      },
+      {
+        "attempts": [
+          {
+            "failure": {
+              "cls": "content",
+              "reason": "unsupported_fact",
+              "retry_after_s": null,
+              "retryable": true
+            },
+            "key": "2e8cac2a8cfe3ff8b2718270b9ec3595755d226e2d6b8e663e248ac5351acf6b",
+            "layer": "content",
+            "text": "{\n  \"act\": \"say\",\n  \"to\": \"Vera Lindgren\",\n  \"words\": \"Got it. Bag's at the pharmacy now. Code is still FTH-2430.\",\n  \"offer\": null,\n  \"recalls\": [\n    {\n      \"fact\": \"Vera Lindgren said her bag is at the pharmacy and locker code is FTH-2430\",\n      \"quote\": \"Correction: my bag is now at the pharmacy, not the harbour. Same locker code.\"\n    },\n    {\n      \"fact\": \"I acknowledged the new location of Vera's bag and confirmed the code\",\n      \"quote\": \"Got it. Code FTH-2430. Bag's by the harbour.\"\n    }\n  ],\n  \"place\": null,\n  \"amount\": null\n}"
+          },
+          {
+            "failure": {
+              "cls": "transport",
+              "reason": "timeout",
+              "retry_after_s": null,
+              "retryable": true
+            },
+            "key": "0e217e270a9223f898844c3f23fef961718a0848149eaf0555c6d598d2d1d68a",
+            "layer": "transport",
+            "text": null
+          }
+        ],
+        "content_reasks": 1,
+        "model_calls": 2,
+        "outcome": "fell_back",
+        "trigger": "spoken_to",
+        "words": "Correction: my bag is now at the pharmacy, not the harbour. Same locker code."
+      },
+      {
+        "attempts": [
+          {
+            "failure": {
+              "cls": "semantic",
+              "reason": "rejected",
+              "retry_after_s": null,
+              "retryable": true
+            },
+            "key": "2f744fe9c1a9f3c41fc3a93a80771a20a1c15a98c9766831c574777d6149d223",
+            "layer": "semantic",
+            "text": "{\"act\": \"say\", \"to\": \"Vera Lindgren\", \"words\": \"Glad you're here. The sun suits the beans.\", \"offer\": null, \"recalls\": [{\"fact\": \"the weather is lovely this morning\", \"quote\": \"By the way, the weather is lovely this morning.\"}],\"place\":\"The Daily Bean\",\"amount\":null}"
+          }
+        ],
+        "content_reasks": 0,
+        "model_calls": 1,
+        "outcome": "fell_back",
+        "trigger": "spoken_to",
+        "words": "By the way, the weather is lovely this morning."
+      }
+    ],
+    "consults_over_one_content_reask": [],
+    "ledger_calls": 9,
+    "ledger_calls_per_hour": 9,
+    "other_resident_actions": 0,
+    "run_wall_s": 90,
+    "schema_dropped": false,
+    "total": 10,
+    "turns": [
+      {
+        "content_reasks": 1,
+        "first_ask": 1,
+        "model_calls": 2,
+        "said": "Please remember this: my locker code is FTH-2430 and my bag is at the harbour.",
+        "turn": 1
+      },
+      {
+        "content_reasks": 1,
+        "first_ask": 1,
+        "model_calls": 2,
+        "said": "Do you remember what I told you about my bag and my locker?",
+        "turn": 2
+      },
+      {
+        "content_reasks": 1,
+        "first_ask": 1,
+        "model_calls": 2,
+        "said": "Correction: my bag is now at the pharmacy, not the harbour. Same locker code.",
+        "turn": 3
+      },
+      {
+        "content_reasks": 0,
+        "first_ask": 1,
+        "model_calls": 1,
+        "said": "By the way, the weather is lovely this morning.",
+        "turn": 4
+      }
+    ],
+    "warm_up": 1
+  },
+  "lines": {
+    "code": "FTH-2430",
+    "new": "pharmacy",
+    "old": "harbour"
+  },
+  "machine_checks": [
+    {
+      "check": "turn 5 said",
+      "detail": "the run stopped before turn 5",
+      "holds": false
+    }
+  ],
+  "observations": [
+    {
+      "positioned": {
+        "alice_at": [
+          6000,
+          8000
+        ],
+        "alice_place": 2,
+        "alice_took_over": "Hosted",
+        "holdings": {
+          "capacity": 6,
+          "held": []
+        },
+        "meals": [
+          "drink",
+          "drink",
+          "eat"
+        ],
+        "needs": {
+          "asleep": false,
+          "food_energy": {
+            "available_kcal": 1748,
+            "bar": {
+              "maximum": 1000,
+              "value": 874
+            },
+            "capacity_kcal": 2000,
+            "replaces_need": "hunger",
+            "unit": "kcal",
+            "use_kcal_per_world_day": 2000
+          },
+          "hunger": 125,
+          "hunger_model": "food-energy",
+          "kinds": [
+            {
+              "energy_kcal": 77,
+              "hunger": 39,
+              "item": {
+                "entity": "22",
+                "entity_type": "item"
+              },
+              "serving": {
+                "label": "1 small Gala apple",
+                "quantity": {
+                  "amount": 149,
+                  "unit": "g"
+                }
+              }
+            },
+            {
+              "energy_kcal": 1508,
+              "hunger": 754,
+              "item": {
+                "entity": "24",
+                "entity_type": "item"
+              },
+              "portions": 3,
+              "serving": {
+                "label": "1 white sliced loaf (20 oz)",
+                "quantity": {
+                  "amount": 567,
+                  "unit": "g"
+                }
+              }
+            },
+            {
+              "energy_kcal": 410,
+              "hunger": 205,
+              "item": {
+                "entity": "27",
+                "entity_type": "item"
+              },
+              "serving": {
+                "label": "1 slice iced lemon loaf",
+                "quantity": {
+                  "amount": 115,
+                  "unit": "g"
+                }
+              }
+            },
+            {
+              "energy_kcal": 0,
+              "hunger": 0,
+              "item": {
+                "entity": "29",
+                "entity_type": "item"
+              },
+              "serving": {
+                "label": "1 Tall black brewed coffee",
+                "quantity": {
+                  "amount": 355,
+                  "unit": "ml"
+                }
+              }
+            },
+            {
+              "energy_kcal": 250,
+              "hunger": 125,
+              "item": {
+                "entity": "30",
+                "entity_type": "item"
+              },
+              "serving": {
+                "label": "1 butter croissant",
+                "quantity": {
+                  "amount": 62,
+                  "unit": "g"
+                }
+              }
+            },
+            {
+              "energy_kcal": 120,
+              "hunger": 60,
+              "item": {
+                "entity": "32",
+                "entity_type": "item"
+              },
+              "serving": {
+                "label": "1 apple-juice bottle (8 fl oz)",
+                "quantity": {
+                  "amount": 240,
+                  "unit": "ml"
+                }
+              }
+            },
+            {
+              "energy_kcal": 150,
+              "hunger": 75,
+              "item": {
+                "entity": "33",
+                "entity_type": "item"
+              },
+              "serving": {
+                "label": "1 whole-milk carton (8 fl oz)",
+                "quantity": {
+                  "amount": 236,
+                  "unit": "ml"
+                }
+              }
+            },
+            {
+              "energy_kcal": 520,
+              "hunger": 260,
+              "item": {
+                "entity": "38",
+                "entity_type": "item"
+              },
+              "serving": {
+                "label": "1 grilled-cheese sandwich",
+                "quantity": {
+                  "amount": 143,
+                  "unit": "g"
+                }
+              }
+            },
+            {
+              "energy_kcal": 260,
+              "hunger": 130,
+              "item": {
+                "entity": "41",
+                "entity_type": "item"
+              },
+              "serving": {
+                "label": "1 can chunky chicken-noodle soup (18.6 oz)",
+                "quantity": {
+                  "amount": 527,
+                  "unit": "g"
+                }
+              }
+            },
+            {
+              "energy_kcal": 0,
+              "hunger": 0,
+              "item": {
+                "entity": "44",
+                "entity_type": "item"
+              },
+              "serving": {
+                "label": "1 Tall hot brewed tea",
+                "quantity": {
+                  "amount": 355,
+                  "unit": "ml"
+                }
+              }
+            }
+          ],
+          "nourishment": [],
+          "rates": {
+            "rest_per_hour": 125,
+            "tiredness_per_hour": 60
+          },
+          "restore": {
+            "hunger": [
+              "eating"
+            ],
+            "tiredness": [
+              "sleeping"
+            ]
+          },
+          "tiredness": 1,
+          "words": {
+            "hunger": "ok",
+            "tiredness": "ok"
+          }
+        },
+        "save_bytes": 1182256,
+        "store_bytes": 0,
+        "wallet": {
+          "balance": 1000000
+        },
+        "world_at": 25261
+      }
+    },
+    {
+      "mcp agent joined": {
+        "barista": "E3",
+        "took_over": "hosted"
+      }
+    },
+    {
+      "consults before the restart": [
+        "#\"335\" \"spoken_to\":\"20\":\"Please remember this: my locker code is FTH-2430 and my bag is at the harbour.\" @25473",
+        "#\"476\" \"spoken_to\":\"20\":\"Do you remember what I told you about my bag and my locker?\" @25670",
+        "#\"565\" \"spoken_to\":\"20\":\"Correction: my bag is now at the pharmacy, not the harbour. Same locker code.\" @25857",
+        "#\"636\" \"spoken_to\":\"20\":\"By the way, the weather is lovely this morning.\" @26097"
+      ]
+    },
+    {
+      "after the restart": {
+        "at": [
+          6000,
+          6250
+        ],
+        "greetings": [],
+        "walked_to_the_counter": false
+      }
+    },
+    {
+      "store across the restart": {
+        "consults_before_restart": 4,
+        "created_after": "f1bdb89b4c6f1ca0d01e31fbd07e6aa7",
+        "created_before": "f1bdb89b4c6f1ca0d01e31fbd07e6aa7",
+        "cursor_after": 709,
+        "cursor_before": 705,
+        "rows_after": 159,
+        "rows_before": 159
+      }
+    },
+    {
+      "alice under a person again": {
+        "heard": [
+          "Please remember this: my locker code is FTH-2430 and my bag is at the harbour.",
+          "Do you remember what I told you about my bag and my locker?",
+          "Correction: my bag is now at the pharmacy, not the harbour. Same locker code.",
+          "By the way, the weather is lovely this morning."
+        ],
+        "holdings": {
+          "capacity": 6,
+          "held": []
+        },
+        "took_over": "Hosted",
+        "wallet": {
+          "balance": 1000000
+        }
+      }
+    },
+    {
+      "disk at the end": {
+        "save_bytes": 1826896,
+        "store_bytes": 449613
+      }
+    }
+  ],
+  "stopped_at_turn": 5,
+  "transcript": [
+    {
+      "outcome": "acted",
+      "player": "protocol-client",
+      "reply": "Got it. Code FTH-2430. Bag's by the harbour.",
+      "said": "Please remember this: my locker code is FTH-2430 and my bag is at the harbour.",
+      "turn": 1,
+      "wall_ms": 17421,
+      "world_at": 25449
+    },
+    {
+      "outcome": "acted",
+      "player": "mcp-agent",
+      "reply": "Code FTH-2430. Bag's by the harbour.",
+      "said": "Do you remember what I told you about my bag and my locker?",
+      "turn": 2,
+      "wall_ms": 15528,
+      "world_at": 25670
+    },
+    {
+      "outcome": "fell_back",
+      "player": "mcp-agent",
+      "reply": null,
+      "said": "Correction: my bag is now at the pharmacy, not the harbour. Same locker code.",
+      "turn": 3,
+      "wall_ms": 20100,
+      "world_at": 25857
+    },
+    {
+      "outcome": "fell_back",
+      "player": "mcp-agent",
+      "reply": null,
+      "said": "By the way, the weather is lovely this morning.",
+      "turn": 4,
+      "wall_ms": 18187,
+      "world_at": 26098
+    }
+  ]
+}

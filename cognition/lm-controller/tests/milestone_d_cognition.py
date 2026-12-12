@@ -23,8 +23,18 @@ import sys
 from mineworld_cognition.__main__ import main
 from mineworld_cognition.backend.model import BackendFailure, Completion, CompletionRequest, Usage
 from mineworld_cognition.backend.scripted import ScriptedBackend
+from mineworld_cognition.memory.attribution import FactWords
 
 TALK_LINE = "I can talk to: "
+WHOLE_LINE_RULE = "If those words appear in more than one line, quote the whole line, its time and speaker included."
+"""The prompt's rule for a quote whose words more than one line holds (`controller/prompt.py`); the scripted model
+follows it only when the request carries it.
+
+The sentence is duplicated here on purpose, not imported from the prompt: a rewording of the prompt then stops the
+scripted model from quoting whole lines, and the 100-day fallback bound (`test_milestone_d_fallback.py`) fails loudly
+instead of drifting silently (red team 774-771 N5). Change both together, deliberately."""
+MINE = re.compile(r"^(?:Day \d+ \d\d:\d\d: )?I said to ")
+"""A line of my own words as the prompt shows it (`I said to Vera: «…»`): never citable (§11.17)."""
 REMEMBERED = re.compile(
     r"^(?:Day (?P<day>\d+) (?P<hm>\d\d:\d\d): )?(?P<who>.+?) said to me: «(?P<words>[^»]*)»$"
 )
@@ -36,30 +46,41 @@ not quoted."""
 def remembers(request: CompletionRequest) -> Completion | BackendFailure:
     """Answer the person who just spoke to me, if I can talk to them, with the earliest line I remember them
     telling me, citing it; else nothing."""
+    system = request.messages[0].text if request.messages else ""
     user = request.messages[1].text if len(request.messages) > 1 else ""
     speaker = speaker_of(user)
     lines = [(words, line) for who, words, line in remembered(user) if who == speaker]
     if speaker is None or speaker not in talk_to(user) or not lines:
         return answer({"act": "nothing", "to": None, "words": "", "offer": None, "recalls": []})
     words, line = lines[0]
-    # The reply echoes all but the first word: a verbatim echo of the whole line would hold every word of it, and a
-    # quote of a line that another shown line holds whole names neither (DM-20261128-4 A2', quotes inside «…»).
+    # The reply echoes all but the first word (DM-20261128-4 A2'), unless those words state nothing but stop words
+    # ("Hello again." → "again."): then it echoes the whole line, so the fact it cites names something (B2 C1).
     echo = words.split(" ", 1)[-1]
+    if not FactWords.of(echo, ()).terms:
+        echo = words
     return answer(
         {
             "act": "say",
             "to": speaker,
             "words": f'I remember you told me: "…{echo}"',
             "offer": None,
-            "recalls": [cited(line)],
+            "recalls": [cited(line, echo, user, whole_line=WHOLE_LINE_RULE in system)],
         }
     )
 
 
-def cited(line: str) -> dict[str, str]:
-    """A shown line as the answer cites it (DM-20261128-4 A2'): the words said in it, inside `«…»`, quoted whole,
-    since a quote is matched against the words said, never the time or attribution prefix."""
-    return {"quote": line.split("«", 1)[-1].rsplit("»", 1)[0]}
+def cited(line: str, fact: str, user: str = "", *, whole_line: bool = False) -> dict[str, str]:
+    """A shown line as the answer cites it (`pr-dialogue-b2-fact-recalls.md` §1): the fact the answer states, as the
+    words state it, and the words said in the line, inside `«…»`, quoted whole. When another line said to me under
+    WHAT I REMEMBER (`user`, the request's user message) holds the same words, and the prompt's rules ask for it
+    (`whole_line`: the system message carries `WHOLE_LINE_RULE`), the whole line is quoted instead, its time and
+    speaker included, so the quote names the one line it means (B2: an ambiguous quote supports nothing; red team
+    774-771 R1: the scripted model does only what the prompt tells a model). Lines of my own are never citable
+    (§11.17), so they do not make a quote ambiguous."""
+    words = line.split("«", 1)[-1].rsplit("»", 1)[0]
+    section = user.split("WHAT I REMEMBER", 1)[-1].split("WHAT JUST HAPPENED", 1)[0]
+    holding = [shown for shown in section.splitlines() if words in shown and not MINE.search(shown)]
+    return {"fact": fact, "quote": line if whole_line and len(holding) > 1 else words}
 
 
 def speaker_of(user: str) -> str | None:
