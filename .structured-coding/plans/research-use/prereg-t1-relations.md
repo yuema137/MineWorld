@@ -126,6 +126,20 @@ hold** until the conversation norm and the LM-controller guard merge (operator r
     session label the script uses has no row (red-team N1–N3). It returns the degenerate labels to exclude.
   - Report only (N5): `ack_share`, the share of repeats that are 1–2 word acknowledgements. It never enters the
     gate.
+- **Closings (CC-a, conversation v7; added 2026-12-12).** Every LM world of this study carries the research
+  closings content: `longest_minutes: 53, part_after_length: true` (Q-CC-2), built by `make_variants.py … --closings`
+  into `worlds-v7/`. `scripts/closings.py` reads each `conversation-ended` fact's `how` field and reports, per
+  session and by arm:
+  - counts by `how`: silence, farewell, length, begun-anew;
+  - median lines and minutes;
+  - the longest conversation.
+
+  A `length` closing means a pair reached the 53-minute anti-degeneracy backstop. The share of LM conversations
+  ending by `length` is reported beside loop share as a second degeneracy signal. It is **report only**; the gate
+  stays `norm_share` > B.
+  The validation run (`rule`, seed 1, 2 days, `worlds-v7/mt-two-quarters-decay30`) read 193 conversations, all
+  `how: silence`. It also confirmed F2: `rule`'s reference loop share is 0.150, above B, because its replies are
+  templated.
   - The scripted arms' existing analyses are not gated (F2).
 
 ## 5. Hypotheses

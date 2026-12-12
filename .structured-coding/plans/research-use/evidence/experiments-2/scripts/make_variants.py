@@ -129,8 +129,13 @@ def governed(dst, response):
     the decision list fixes its outcome."""
     path = os.path.join(dst, "world.yaml")
     text = read(path)
-    text, n = re.subn(r"^  - posture\n\n", "  - posture\n  - governance\n\n", text, count=1, flags=re.M)
-    assert n == 1, "posture"
+    # After the last of Market Town's `systems:`: `home` since HOME-b (ARC-388), `posture` before it, as the
+    # CLI test variant `governed` does.
+    for last in ("home", "posture"):
+        text, n = re.subn(rf"^  - {last}\n\n", f"  - {last}\n  - governance\n\n", text, count=1, flags=re.M)
+        if n:
+            break
+    assert n == 1, "last system"
     text, n = re.subn(r"^(configure:\n(?:  - .*\n)+)", r"\1  - governance\n  - employment\n", text, count=1,
                       flags=re.M)
     assert n == 1, "configure"
@@ -179,6 +184,33 @@ def forbid_talk_everywhere(dst):
     text, n = re.subn(r"^(configure:\n(?:  - .*\n)+)", r"\1  - conversation\n", text, count=1, flags=re.M)
     assert n == 1
     write(path, text)
+
+
+CLOSINGS = "  - { longest_minutes: 53, part_after_length: true }\n"
+"""Research-world content for conversation closings (CC-a #815, operator ruling Q-CC-2 option A): a 53-minute
+length closing, the gamma p99 of Mastroianni et al. (2021) Study 1 (pr-conversation-closings.md §2.1, D-CC-4),
+labelled an anti-degeneracy backstop, with parting after it (Q-CC-2b). Playable worlds stay off."""
+
+
+def research_closings(dst):
+    """Add the closings entry to configure/conversation.yaml (creating it, or a `parameters:` list, as needed) and
+    list `conversation` under configure: when it is not yet there."""
+    os.makedirs(os.path.join(dst, "configure"), exist_ok=True)
+    path = os.path.join(dst, "configure", "conversation.yaml")
+    text = read(path) if os.path.exists(path) else ""
+    assert "longest_minutes" not in text, dst
+    if re.search(r"^parameters:\n", text, flags=re.M):
+        text, n = re.subn(r"^(parameters:\n)", r"\1" + CLOSINGS, text, count=1, flags=re.M)
+        assert n == 1, dst
+    else:
+        text = (text.rstrip("\n") + "\n" if text else "") + "parameters:\n" + CLOSINGS
+    write(path, text)
+    world = os.path.join(dst, "world.yaml")
+    text = read(world)
+    if not re.search(r"^configure:\n(?:  - .*\n)*  - conversation\n", text, flags=re.M):
+        text, n = re.subn(r"^(configure:\n(?:  - .*\n)+)", r"\1  - conversation\n", text, count=1, flags=re.M)
+        assert n == 1, dst
+        write(world, text)
 
 
 def decline_level(dst, declined):
@@ -232,6 +264,16 @@ def main():
         decay(dst)
         decline_level(dst, declined)
     main_core(repo, out)
+    # `--closings` (third argument): every generated world gets the research closings content (CC-a, Q-CC-2).
+    # Used for worlds-v7/, the worlds of every LM session from the cost re-estimate on; worlds/ keeps the phase-1
+    # worlds as their runs recorded them.
+    if len(sys.argv) > 3 and sys.argv[3] == "--closings":
+        for name in sorted(os.listdir(out)):
+            if name.startswith("t2-news"):
+                # The r2 persona-seeded T2 worlds are superseded by prereg-t2 r3 (notices seeding, after #799).
+                shutil.rmtree(os.path.join(out, name))
+                continue
+            research_closings(os.path.join(out, name))
 
 
 def main_core(repo, out):

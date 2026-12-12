@@ -32,6 +32,10 @@ KEEP = {
     # governance (T3): votes, ballots and the provision lifecycle, and employment's answers to it.
     "voted", "ballot-opened", "ballot-closed", "ballot-passed-over", "provision-enacted", "provision-repealed",
     "provision-applied", "provision-lifted",
+    # conversation closings (CC-a, conversation v7): how each conversation ended (silence, farewell, length,
+    # begun-anew); conversation's own provision answers (G20-A1); notices (T2 r3 seeding).
+    "conversation-ended", "conversation-provision-applied", "conversation-provision-lifted",
+    "notice-published", "subscribed", "unsubscribed",
 }
 
 
