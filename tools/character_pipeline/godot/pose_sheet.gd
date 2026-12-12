@@ -53,8 +53,10 @@ const MWCF_VERSION := 1
 ## The Stand loop writes every vertex in every this-many-th frame and the ground set only in the others. G-9w
 ## judges the arms on every full Stand frame (PR S36-CC10, Q-CC10-2: every 3rd, about 126 frames).
 const STAND_FULL_EVERY := 3
+## AC-11's cross-fade: 3 s at 30 fps (up 1 s, held 1 s, down 1 s).
+const BLEND_FRAMES := 90
 ## A Stand frame's playback step counts as advance up to this many frame times (1 at rate 1; a reset back or a
-## jump forward does not count).
+## jump forward does not count). It assumes the probe's `--fixed-fps 30` (`FPS`): a frame is 1/30 s of clip time.
 const STEP_ALLOW := 2.0
 ## The stance-lift plant lifts the left foot while its ankle moves backward faster than this share of the gait speed
 ## (a plant's choice of frames, not a gate's rule; G-4w's planted rule is `mwcast/gait.py`'s).
@@ -115,6 +117,10 @@ func _initialize() -> void:
 	_sole_offset = float(_args.get("plant-sole-offset", "0"))
 	_stance_lift = float(_args.get("plant-stance-lift", "0"))
 	_arm_adduct = float(_args.get("plant-arm-adduct", "0"))
+	# the arms' clearance (PR S26-ac): on, the drawn pose the gate judges; off, the asset-only reading and the bake's
+	# input. A table baked under another plant is refused, so the plant is the modifier's to know.
+	ArmClearance.enabled = String(_args.get("arm-clearance", "on")) != "off"
+	ArmClearance.plant_deg = _arm_adduct
 	if _args.has("dump-frames"):
 		DirAccess.make_dir_recursive_absolute(_args["dump-frames"])
 	if _args.has("outfit"):
@@ -895,10 +901,19 @@ func _ground(h: Human, walk_mps: float, jog_mps: float, gates: RefCounted = null
 	h.set_gait(0.0)
 	await _frames_n(4)
 	var n := roundi(Human._stand_clip().length * FPS)
+	# the Stand loop plays continuously through two full loops and the second is measured (PR S26-ac §4.5): a
+	# modifier that carries state between frames (a rate limit) is judged as it runs, across the wrap from the
+	# last frame to the first, never posed in isolation. The first loop is played, not dumped.
+	await _frames_n(n)
 	var lo := INF
 	var hi := -INF
 	var hips_lo := INF
 	var lifts := PackedFloat32Array()
+	# every Stand frame carries every vertex for the arm bake (`--stand-full`, `cast.py arm-bake`); each frame's
+	# Stand clip position is recorded, the table's index
+	var full_every := 1 if _args.has("stand-full") else STAND_FULL_EVERY
+	var positions := PackedFloat32Array()
+	var theta := {"Left": PackedFloat32Array(), "Right": PackedFloat32Array()}
 	# the positive signal that the Stand loop played (`mwcast/ground.py` `unmeasured`): how far any bone's pose
 	# changed over the loop from its first frame, and how far the Stand clip's own playback advanced, counting only
 	# forward steps of at most STEP_ALLOW frames and the one wrap at the clip's end (a reset back is no advance),
@@ -946,13 +961,31 @@ func _ground(h: Human, walk_mps: float, jog_mps: float, gates: RefCounted = null
 		hi = maxf(hi, y)
 		hips_lo = minf(hips_lo, (sk.global_transform * (poses[hips] as Transform3D)).origin.y - h.global_position.y)
 		lifts.append(_last_lift(h))
-		_dump_frame(dump, "stand:%d" % k, k % STAND_FULL_EVERY == 0, poses)
+		positions.append(float(pos_v) if typeof(pos_v) in [TYPE_FLOAT, TYPE_INT] else -1.0)
+		for side: String in theta:
+			var applied: Dictionary = h._arms.last.get(side, {}) if h._arms != null else {}
+			(theta[side] as PackedFloat32Array).append(float(applied.get("theta", 0.0)))
+		_dump_frame(dump, "stand:%d" % k, k % full_every == 0, poses)
 		if gates != null:
 			gates.frame(poses, k)
 		if k == 0 and _dump != null:
 			_dump["stand"] = _deltas(h, poses)
 	out["stand"] = {"min_mm": _mm(lo), "max_mm": _mm(hi), "hips_m": snappedf(hips_lo, 0.0001), "frames": n,
 		"lift_mm": _lift_stats(lifts)}
+	# the recording and where in it each dumped Stand frame was (the arm bake's index), and the arms' correction as
+	# drawn (none when the body has no table or the clearance is off)
+	out["stand_clip"] = {"sha256": ArmClearance.clip_sha256(Human._stand_clip()), "fps": FPS,
+		"length_s": Human._stand_clip().length, "positions_s": Array(positions),
+		"arm_clearance": "applied" if h._arms != null else ("off" if not ArmClearance.enabled else "none"),
+		"theta_deg": {"Left": Array(theta["Left"]), "Right": Array(theta["Right"])}}
+	# AC-11 (PR S26-ac): the cross-fade out of Stand and back, every frame full: the blend position ramped to walking
+	# pace over 1 s, held 1 s, ramped back over 1 s (the table is scaled by Stand's weight, a linear guess there)
+	for k in BLEND_FRAMES:
+		var t := k / FPS
+		var v := walk_mps * minf(t, 1.0) if t < 2.0 else walk_mps * maxf(3.0 - t, 0.0)
+		h.set_gait(v)
+		await process_frame
+		_dump_frame(dump, "blend:%d" % k, true, _poses[sk])
 	out["stand_motion"] = {"position_readable": readable, "loop_change_deg": snappedf(change, 0.01),
 		"clip_advanced_s": snappedf(advanced, 0.001), "clip_length_s": snappedf(length, 0.001),
 		"longest_stall_s": snappedf(longest_stall / FPS, 0.001)}

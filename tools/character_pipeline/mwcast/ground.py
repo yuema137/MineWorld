@@ -42,6 +42,7 @@ RECORDED = (
     "feet",
     "shin_sink_mm",
     "arms",
+    "arms_asset",
     "ground_contact_lift_mm",
     "gates",
     "pass",
@@ -65,7 +66,9 @@ COMMAND = "uv run --locked python tools/character_pipeline/cast.py ground --out 
 NEEDED = {"numpy": "numpy", "igl": "libigl"}
 # What says the Stand loop played (filters, not bounds; PR #738 review, measured through the real probe):
 # - some bone's pose changed at least this much over the loop from its first frame (a frozen body reads about
-#   0; the turn from the global rest cannot tell, an unanimated body reads 71° from it);
+#   0; the turn from the global rest cannot tell, an unanimated body reads 71° from it). Measured on the
+#   100STYLE `Neutral` idle (2026-12-06): animated 4.66-4.87°, frozen 0.06°. A change of Stand clip must
+#   re-measure both before this value is kept, since a stiller idle could read under it;
 STAND_CHANGE_DEG = 1.0
 # - the Stand clip's playback advanced at least this share of the clip, forward steps only (an animated body
 #   reads 1.000 of it, a frozen tree 0.0);
@@ -236,13 +239,32 @@ def run(
     plants: Plants | None = None,
     keep_dumps: bool = False,
     tolerances: Tolerances | None = None,
+    arm_clearance: str = "on",
+    stand_full: bool = False,
+    judge: bool = True,
+    tables: Path | None = None,
 ) -> dict[str, object]:
-    """Run the probe and judge every body from its dump. Each dump is deleted once read, unless kept."""
+    """Run the probe and judge every body from its dump. Each dump is deleted once read, unless kept.
+
+    `arm_clearance` "on" draws each body with its baked arm table (the pose the gate judges); "off" draws the
+    asset alone (the asset-only reading, and the arm bake's first input). `stand_full` dumps every Stand frame
+    with every vertex (the arm bake's input). With `judge` False the dumps are kept unjudged for the caller
+    (the bake). `tables`, when given, replaces the client's arm tables in the scratch project (the bake's
+    later
+    rounds, drawn with the previous round's tables)."""
+    if arm_clearance not in ("on", "off"):
+        raise GroundError(f"--arm-clearance is on or off, not {arm_clearance!r}")
     plants = plants or Plants()
     require_judge()
     godot = pose_sheet.find_godot(environ)
     project = out / ".project"
     stage(repo_root, project, chosen)
+    if tables is not None:
+        # the arm bake's later rounds draw each body with the previous round's tables, not the committed ones
+        target = project / "assets/characters/arm_clearance"
+        target.mkdir(parents=True, exist_ok=True)
+        for table in sorted(tables.glob("*.json")):
+            shutil.copy2(table, target / table.name)
     out.mkdir(parents=True, exist_ok=True)
     dumps = out / "dumps"
     if dumps.exists():
@@ -279,6 +301,9 @@ def run(
         "--dump-frames",
         str(dumps.resolve()),
         *plants.args(),
+        "--arm-clearance",
+        arm_clearance,
+        *(["--stand-full"] if stand_full else []),
     ]
     if dump_pose:
         (out / "poses").mkdir(parents=True, exist_ok=True)
@@ -303,6 +328,22 @@ def run(
     problems = unmeasured(report, chosen)
     if problems:
         raise GroundError(f"the probe did not measure every body: {'; '.join(problems)}")
+    report["arm_clearance"] = arm_clearance
+    if arm_clearance == "on" and not plants.arm_adduct_deg:
+        # the gate forces the clearance on (§4.5): a body drawn without its table (none, or refused as stale)
+        # is not the pose the client draws
+        missing = [
+            f"{r['id']}: {_get(r.get('stand_clip'), 'arm_clearance') or 'not reported'}"
+            for r in cast(list[dict[str, object]], report["bodies"])
+            if _get(r.get("stand_clip"), "arm_clearance") != "applied"
+        ]
+        if missing:
+            raise GroundError(
+                "--arm-clearance on, but these bodies were drawn without their arm table (re-bake: cast.py "
+                f"arm-bake --write; see probe.log): {'; '.join(missing)}"
+            )
+    if not judge:
+        return report
     tol = tolerances or Tolerances.load(repo_root / TOLERANCES)
     for row in cast(list[dict[str, object]], report["bodies"]):
         dump = dumps / f"{row['id']}.mwcf"

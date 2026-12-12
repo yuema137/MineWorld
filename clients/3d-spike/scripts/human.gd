@@ -104,6 +104,9 @@ var _posture: Posture
 var _ground: GroundContact
 ## Each planted foot on its own ground (`foot_grounding.gd`, PR S36-P4); null when [member foot_grounding] was off.
 var _feet: FootGrounding
+## The standing arms clear the body (`arm_clearance.gd`, PR S26-ac): null for a body with no baked table (the town
+## figure), when [member ArmClearance.enabled] is off, or when its table was refused.
+var _arms: ArmClearance
 var _speed := 0.0
 ## The seat logic ([HumanSeat]), made with the body.
 var seat := HumanSeat.new(self)
@@ -405,6 +408,8 @@ static func build(height_m: float, skin: Color, hair: Color,
 	h._stand_on_soles(inst)
 
 	h._build_tree(inst, pack.a > 0.0, body)
+	if body == Body.REFERENCE:
+		h._clear_arms(ArmClearance.reference_id())
 	return h
 
 
@@ -450,6 +455,7 @@ static func build_character(m: Dictionary) -> Human:
 	h.skeleton.add_child(h._posture)
 	h._stand_on_soles(inst)
 	h._build_tree(inst, false, Body.TOWN, path)
+	h._clear_arms(String(m.get("id", "")))
 	return h
 
 
@@ -494,6 +500,12 @@ func ik_state() -> String:
 ## instance is raised by its rest sole's depth (the cast exports' soles are at y = -0.0177, pipeline
 ## standard G-4), and a `GroundContact` modifier, after `Posture`, keeps the lowest sole on the floor
 ## through every clip. Every body takes the same path; nothing here is per person.
+## The standing arms' clearance (`arm_clearance.gd`), from the body's baked table, after the tree is built and after
+## `GroundContact` and `FootGrounding` in the skeleton's modifier order. Nothing here is per person.
+func _clear_arms(id: String) -> void:
+	_arms = ArmClearance.for_body(self, skeleton, id, _stand_clip())
+
+
 func _stand_on_soles(inst: Node3D) -> void:
 	var chain := Transform3D.IDENTITY
 	var n: Node = skeleton
@@ -718,17 +730,28 @@ static func _stand_clip() -> Animation:
 
 
 ## The `Stand` clip's playback position, seconds, or null when the tree has no Stand point. The pipeline's ground
-## probe reads it to tell a played Stand loop from a frozen one (`tools/character_pipeline/godot/pose_sheet.gd`); the
-## path is this file's tree layout, so it is kept here, beside the tree it names: the locomotion blend space at the
-## root of the blend tree, or under the state machine's `move` state (PR #608's layout, `stand_animates_check.gd`).
+## probe reads it to tell a played Stand loop from a frozen one (`tools/character_pipeline/godot/pose_sheet.gd`), and
+## `ArmClearance` indexes its baked table by it; the path is this file's tree layout (the locomotion blend space under
+## the state machine's `move` state), so it is kept here, beside the tree it names.
 func stand_clip_position() -> Variant:
 	if _tree == null:
 		return null
-	for path in ["parameters/Locomotion/Stand/current_position", "parameters/move/Locomotion/Stand/current_position"]:
-		var at: Variant = _tree.get(path)
-		if typeof(at) in [TYPE_FLOAT, TYPE_INT]:
-			return at
-	return null
+	var at: Variant = _tree.get("parameters/move/Locomotion/Stand/current_position")
+	return at if typeof(at) in [TYPE_FLOAT, TYPE_INT] else null
+
+
+## Stand's weight in what the body draws, 0..1: 1 standing, falling linearly to 0 at walking pace in the locomotion
+## blend, and 0 in any state but `move` (sitting down, seated, getting up). `ArmClearance` scales its correction by it.
+func stand_weight() -> float:
+	if _tree == null or is_sitting():
+		return 0.0
+	var playback := _tree.get("parameters/playback") as AnimationNodeStateMachinePlayback
+	if playback != null and String(playback.get_current_node()) != "move":
+		return 0.0
+	var blend: Variant = _tree.get("parameters/move/Locomotion/blend_position")
+	if typeof(blend) not in [TYPE_FLOAT, TYPE_INT]:
+		return 0.0
+	return clampf(1.0 - float(blend) / maxf(_walk_mps, 1e-3), 0.0, 1.0)
 
 
 ## Drive the body from a ground speed measured elsewhere -- the same contract the
@@ -747,6 +770,8 @@ func set_gait(speed_mps: float) -> void:
 		return
 	var s := maxf(scale.y, 0.01)
 	var want := maxf(speed_mps, 0.0) / s
+	if _arms != null and absf(speed_mps - _speed) > 1e-4:
+		_arms.reset_limit()
 	_speed = speed_mps
 
 	# Below walking pace the blend is idle-to-walk, which scales the stride

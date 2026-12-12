@@ -106,6 +106,7 @@ Any other number in a Blender script is a parameter, and a review question (B7) 
 | `pose-sheet <asset.glb or .gltf> --out <dir> [--character-yaml <path>] [--label <name>] [--grip] [--project <dir>] [--plant-seat-gap <m>]` | the step-26 §6.4 pose sheet (§15): frames, `report.json`, `sheet.html`; exit 1 when any frame is flagged | Godot 4.7, windowed |
 | `contact <asset.glb> [--outfit <outfit_manifest.json>] [--tolerances <pack file>]` | C-1 on a body at rest; with `--outfit`, C-2 on an assembled outfit (§18); exit 1 on any FAIL | the root uv environment (numpy, libigl, trimesh, python-fcl) |
 | `ground --out <dir> [--only <id> …] [--write] [--keep-dumps] [--dump-pose]` | the ground and arm contact of every body the 3D client draws (§15.1, G-4w, G-9w, CC-11's readings); `--write` records the blocks CC-9, CC-10 and CC-11 re-judge; exit 1 when a body fails. Run as `uv run --locked python tools/character_pipeline/cast.py ground …` (§15.1, "The reproducing command") | Godot 4.7, headless; the root uv environment |
+| `arm-bake --out <dir> [--only <id> …] [--batch N] [--write] [--keep-dumps] [--plant-arm-adduct <deg>]` | the standing arm-clearance table of every body the 3D client draws (§15.5, CC-15); `--write` copies the tables into the client; exit 1 on any unreached frame. Run as `uv run --locked python tools/character_pipeline/cast.py arm-bake …` | Godot 4.7, headless; the root uv environment |
 | `contact-items [--root <model library>] [--tolerances <pack file>]` | C-3 and C-4 over every prop of the library (§18); exit 1 on a failure that is not a recorded finding | the root uv environment |
 | `contact-scene <dump dir> [--root <model library>] [--tolerances <pack file>]` | the drawn props of a props dump (every `props-*.json` under the directory) against their places' solids and support (§18); exit 1 on a failure that is not a recorded finding | the root uv environment |
 
@@ -775,6 +776,15 @@ For Wes Calloway before the neck fix the error ran the other way: the rest fixer
 his runtime lift as +15.3..+20.0 mm; carried with the upper chest it is +36.9..+41.0 mm. The first reading
 understated the lift.
 
+**Known artefact: the upper chest still moves a little with the arms.** The upper-chest vertex set the cervicale
+rides is chosen by dominant weight (`UpperChest`), so it includes vertices near the armpit that are partly weighted
+to the arm chain. When S26-ac's arm table abducts the standing arms (§15.5), those vertices follow the upper arms by
+skinning, the Kabsch fit turns a little, and the standing link reading moves through the whole loop. It moved by
++2.6 mm on Felix Okafor and +1.5 mm on Greta Novak in S26-ac's all-body run (2026-12-09). The neck itself does not
+change, and an arm correction should not move a neck reading. The fix, owned by the neck lane, is to fit only
+vertices with no arm-chain weight. Until that lands, compare neck readings only between runs that apply the same
+arm tables.
+
 `cast.py ground --write --write-keys neck` records only the neck block, and `--from-judged <out>/judged.json`
 records a finished run without running the probe again.
 
@@ -849,6 +859,63 @@ end, the seat is `cut` for that body: the client draws it seated in one frame an
 when its flexion really passes `ROM_DEG` / `SIT_ROM_DEG`'s end, and count it neither as a pass nor as a miss. The client
 reads the range from `clients/3d-spike/assets/characters/sit_joint_ranges.json` (the same rows, each with its source);
 CC-14 fails when that file differs from `SIT_ROM_DEG`.
+
+### 15.5 The standing arms' clearance (`arm-bake`, CC-15)
+
+Authority: PR S26-ac revision 5 (`.structured-coding/plans/mvp0/pr-s26ac-arm-clearance.md` §9a). The recorded idle
+(`Stand`) crosses a broad or bulky-clothed body's own surface with its arms (G-9w measured up to 103 mm). The
+correction is baked offline per body and applied by the client (`clients/3d-spike/scripts/arm_clearance.gd`,
+PRESENTATION.md §2.2 step 6). Nothing is authored: the table is derived from the body's own surface.
+
+**Command.** From the repository root, through the heavy-job slot:
+
+```sh
+uv run --locked python tools/character_pipeline/cast.py arm-bake --out <dir> [--only <id> …] [--batch 2] [--write]
+```
+
+Per batch of bodies it runs the ground probe with `--arm-clearance off --stand-full`: the asset as drawn (animation,
+`Posture`, the hands as the client draws them, `GroundContact`), every `Stand` frame dumped with every vertex, and each frame's `Stand`
+clip position and the recording's hash in `ground.json` (`stand_clip`). A full-Stand dump is about 0.3 GB and is
+deleted once baked (`--keep-dumps` keeps it). `mwcast/arm_bake.py` then solves every clip frame for every arm except
+the protagonist's strap arm (her index entry's `grip`):
+
+1. the smallest shoulder abduction θ (the arm chain turned outward about the body's horizontal forward axis through
+   the `UpperArm` joint, each vertex by its limb weight share) at which every `upper_arm` and `sleeve` query vertex is
+   at least c outside the body core: a 2° scan, then bisection to 0.1°;
+2. where the `sleeve` and `hand` vertices are still not clear, the smallest outward wrist offset s along the body's
+   lateral axis (a two-bone solve with the elbow's pole held): a 10 mm scan, then bisection to 1 mm;
+3. a trunk re-check after the solve, at most two rounds.
+
+"Clear" is G-9w's own instrument (§15.1): `arm_queries`, the outermost layer, `core_shell`, inside by winding number
+and the pseudonormal sign. c is the largest of `self.limb_in_trunk`, `self.hand_in_trunk` and `self.arm_in_thigh`
+(5 mm). A frame that does not clear inside the AAOS caps (abduction to 180°, elbow flexion to 150°) keeps θ = s = 0
+and is listed as unreached with its residual; the command then exits 1. The table is written to
+`<out>/tables/<id>.json`, and with `--write` to `clients/3d-spike/assets/characters/arm_clearance/<id>.json`. A
+planted bake (`--plant-arm-adduct`, AC-5(b)) is never written.
+
+**The table.** `frames` and `fps` (the clip's own frames), `arms.<side>.theta_deg` and `shift_m` (one per frame),
+`skip`, `unreached`, `clearance_mm`, `stand_clip_sha256` (the client's `ArmClearance.clip_sha256` of the playing
+`Stand`; the client refuses a table that names another), `plant_arm_adduct_deg`, `hips_m` (the offset scales with the
+body), `inputs` (each input file's content SHA-256: the recording, `posture.gd`, `hand_pose.gd`, the tolerance file,
+`arm_bake.py`, and the body's scene and buffers) and `inputs_sha256`.
+
+**CC-15** (`scripts/cast_arm_check.py`, run by `scripts/check_cast.py`): every drawn body has its table; each input's
+content SHA-256 is today's (a Git LFS pointer's `oid` is its content's, so a checkout without the LFS objects reads
+the same); no plant; one row per frame; θ inside 0–180°; s at least 0 and under a metre; no unreached frame. A stale
+table fails naming the file that changed: re-bake.
+
+**The gate.** `cast.py ground` draws every body with its table (`--arm-clearance on`, the default) and refuses a run
+in which a body was drawn without it (no table, or refused as stale). It then runs the same probe again with
+`--arm-clearance off` and records that body's G-9w arms block as `ground.arms_asset` (recorded, never judged;
+`--no-asset-reading` skips it). The `Stand` loop plays twice continuously and the second loop is measured (§15.1), so
+the rate limit is judged as it runs. The asset-only reading's record path and AC-11 live in `mwcast/arm_record.py`:
+`add_asset_reading` compares the drawn and asset-only dumps frame by frame (`arm_drawn.compare`, AC-2 and AC-5,
+recorded as `arms_drawn`). `blend_failures` judges each arm's Stand ↔ Walk cross-fade, which must be no deeper than
+the worse drawn end or the asset-only fade, + 0.1 mm. `cast.py ground` judges AC-11 raw. CC-10 re-judges it on the
+committed blocks with `ground_findings.json`, where a finding is `arms.blend.<Side>.<kind>_mm`. A reference body's
+strap arm is not judged. The readings are recorded at 0.1 mm, and AC-11 compares at that precision. A
+finding is stale only once its reading is clear of it by more than one 0.1 mm step, so a raw depth at a rounding
+edge (Grace's 41.950 mm) does not flip the finding between excused and stale.
 
 ## 16. Route B and the garment pipeline (S32-p)
 
