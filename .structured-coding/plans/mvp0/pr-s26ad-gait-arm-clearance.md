@@ -456,3 +456,27 @@ each built by `Human.build_character` exactly as the client builds them, with `A
     the identity check and G-9w are run by the evaluation script. C4 wires both into the gate.
   - Review: the applier's refusal covers every block (a stale Walk recording refuses the whole table, never a
     partial correction); `clip_weights` is 0 in every sit state, so no table applies while seated (as S26-ac).
+
+### C3a — the look gate (N1): Wes alone, real client
+
+- [x] Implementation: Wes Calloway's format-2 table from the C3 bake (`_evidence/s26ad/bake-c3/tables/
+  wes-calloway.json`, settled in 5 rounds, 0 unreached) committed to `clients/3d-spike/assets/characters/
+  arm_clearance/wes-calloway.json`. No other table changes here.
+- [x] Deterministic validation (evidence only):
+  - CC-15: Wes's table passes; the other 21 still fail as format 1 (expected until C4's re-bake).
+  - Real-client stills and a clip (`_evidence/s26ad/stills/gait_stills.gd`, `run_stills.sh`, windowed Godot
+    4.7.2 through the general slot; log `stills/out/wes-calloway.log`): Wes built by `Human.build_character`, lit
+    like the pose sheet, ArmClearance off (before) and on (after). Walk at clip positions 0.1667 s (his deepest
+    asset frame, `walk:11`, 60.5 mm Left upper arm), 0.5, 0.8333, 1.1667 s; jog at 0.9 s (his deepest, `jog:13`,
+    30.9 mm Right upper arm), 0.2333, 0.4667, 0.7 s; the tree paused for each shot so front, three-quarter and
+    side show one pose; plus a stand → walk → jog → walk → stand run at 30 fps.
+  - Drawn correction in the stills (from the log): walk θ 2.6–7.8° per arm (Left 5.4° at the deepest frame);
+    jog 0–7.8° (Right 7.75° at the deepest frame, 0 on half the jog frames). The swing's reach is the recording's
+    (AC-2 forward 0.0 mm in the C3 probe).
+  - Delivered for the progress page: `/Users/yuema137/mineworld-demos/progress/visual/evidence-20261212/s26ad/`
+    (`wes-calloway_{walk0..3,jog0..3}_before_above_after.png`, before above after, front / three-quarter / side;
+    `wes-calloway_stand-walk-jog_before_after.mp4`, before left, after right).
+  - Seen in both before and after (not this PR's): torn-looking shards at the jacket's front edge in the jog frames,
+    a garment-mesh artefact of the asset.
+- [x] Logic review: none planned (evidence only, §8.1).
+- **C4 waits for the operator's look ruling** (§4, §8.3 stop 4), relayed by the coordinator.
