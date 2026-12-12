@@ -436,7 +436,8 @@ def test_the_consult_spends_the_expiry_it_is_given_and_starts_no_fresh_deadline(
     assert bounds == [5.0]
     clock.now = 20.0
     record = _go(_deps(clock, ask))
-    assert (record.outcome, record.cause, record.attempts) == ("fell_back", "deadline", ())
+    # #821 (operator, 2026-12-12): no call was made, so the trigger only aged out: `stale`, not a fallback.
+    assert (record.outcome, record.cause, record.attempts) == ("stale", "deadline", ())
     assert bounds == [5.0]
 
 

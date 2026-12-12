@@ -50,3 +50,11 @@ the submit is checked again once the submit lock is held. Each ends `fell_back` 
 sent before the expiry may be answered after it; that answer is uncertain and never sent again. The gateway
 side (the bound covers the in-flight slot; a cancelled started call is charged) is the 2026-11-27 note on
 `ARC-57`. Design: `.structured-coding/plans/mvp0/pr-playable-dialogue-memory.md` DM-20261127-3 §4 items 4 to 7.
+
+**Dated note, 2026-12-12 (operator ruling on #821): a deadline that passes before the first model call is a stale
+trigger, not a fallback.** A consult whose expiry passes before it has asked the model anything ends `stale` (cause
+`deadline`). The runner counts it in `stale_triggers`, logs no decision, and does **not** hand the seat back: nothing
+failed, the trigger only aged out. This applies, for example, to a person's line carried in the pending slot across
+handback periods. Once a call has been made, the deadline still ends the consult `fell_back` with cause `deadline`,
+and the seat is handed back as before. The breaker does not count `stale`. Code:
+`mineworld_cognition/controller/consult.py` (outcome contract) and `seat.py` (`_consult_once`).

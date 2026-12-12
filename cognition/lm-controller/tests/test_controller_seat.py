@@ -872,6 +872,58 @@ def test_a_trigger_whose_deadline_passes_before_the_first_observation_is_discard
     assert _stale_triggers(tmp_path) == 1
 
 
+def test_a_consult_whose_deadline_passes_before_its_first_call_is_stale_and_keeps_the_seat(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # #821 (operator, 2026-12-12): a person's line carried across handback periods can reach its consult just before
+    # its deadline, and the deadline then passes before the model is asked. That consult ends `stale`: counted in
+    # `stale_triggers`, no decision logged, and the hosted seat is NOT handed back (before the ruling it ended
+    # `fell_back` and the runner left the seat for another `handback_s`). The consult is made to end `stale` here;
+    # a refused consult on the next line shows the seat was still served and still hands back as before.
+    from mineworld_cognition.controller import consult as consult_module
+
+    real = seat_module.consult  # pyright: ignore[reportPrivateImportUsage]
+    calls: list[str] = []
+
+    async def first_stale(input: object, deps: object) -> object:
+        calls.append("consult")
+        if len(calls) == 1:
+            return consult_module._end("stale", "deadline", [])  # pyright: ignore[reportPrivateUsage]
+        return await real(input, deps)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(seat_module, "consult", first_stale)
+
+    async def scenario() -> list[str]:
+        link = Link(welcome(resume=1, took_over="hosted"), observation(1))
+        task = asyncio.create_task(
+            _runner(
+                tmp_path,
+                ScriptedServer(link),
+                FakeClock(),
+                ScriptedAnswers(lambda request: REFUSING),
+            ).run()
+        )
+        await until(lambda: "join" in link.kinds(), "the join")
+        link.say(perceived("2", spoke("2", speaker="5")))
+        await until(lambda: len(calls) >= 1, "the stale consult")
+        await _settle()
+        kinds_after_stale = list(link.kinds())
+        link.say(perceived("3", spoke("3", speaker="5")))
+        await until(lambda: "leave" in link.kinds(), "the refused consult's handback")
+        await _cancel(task)
+        return kinds_after_stale
+
+    kinds_after_stale = run(scenario())
+    assert "leave" not in kinds_after_stale, (
+        f"a stale consult handed the seat back: {kinds_after_stale}"
+    )
+    records = _decisions(tmp_path)
+    assert [record.record.outcome for record in records] == ["fell_back"], (
+        "only the refused consult is logged"
+    )
+    assert _stale_triggers(tmp_path) == 1
+
+
 class _EachHeld:
     """A backend whose every call waits for its own release; `started` counts the calls that reached it."""
 

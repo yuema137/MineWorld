@@ -708,6 +708,11 @@ class SeatRunner:
             ),
         )
         record = await consult(prepared.consult, deps)
+        if record.outcome == "stale":
+            # The deadline passed before the first model call (#821, operator 2026-12-12): like a trigger found stale
+            # before its consult, it is counted, not logged, and does not hand the seat back.
+            self._runner_counts["stale_triggers"] += 1
+            return record
         self._account(seat, prepared.decision, record, tuple(answers), tuple(said))
         return record
 

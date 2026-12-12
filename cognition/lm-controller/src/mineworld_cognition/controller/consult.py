@@ -10,9 +10,13 @@ never submits an unvalidated proposal (`ARC-72`). It ends in exactly one termina
     budget       the gateway refused the call (not retried, not counted by the breaker)
     disconnected the seat ended or was lost mid-consult (not counted by the breaker)
     dropped      a newer line arrived before the submit, so the proposal is not sent (not counted)
+    stale        the deadline passed before the first model call: nothing was asked (not counted, no handback)
 
 The deadline is the trigger's absolute `Expiry` (`deadline.py`): no model call and no submit begins at or after it, and
-an answer that arrives at or after it is not acted on; each ends `fell_back` with cause `deadline`.
+an answer that arrives at or after it is not acted on. A consult whose deadline passes before its first model call
+ends `stale` (cause `deadline`): the trigger aged out and nothing failed, so the runner counts it among its stale
+triggers, logs no decision and keeps the seat (operator, 2026-12-12, #821). Once a call was made, the deadline ends it
+`fell_back` with cause `deadline`.
 
 A frame refusal (`paused`) is `fell_back` with cause `frame`, which the breaker does not count. A `rate_limited`
 refusal is the one exception: the same request is sent again after the transport layer's wait (D-P6b-35).
@@ -65,7 +69,9 @@ from mineworld_cognition.memory.retrieve import MemorySection
 
 LAYERS = ("transport", "content", "semantic")
 Layer = Literal["transport", "content", "semantic"]
-ConsultOutcome = Literal["acted", "chose", "fell_back", "budget", "disconnected", "dropped"]
+ConsultOutcome = Literal[
+    "acted", "chose", "fell_back", "budget", "disconnected", "dropped", "stale"
+]
 Cause = Literal[
     "transport", "content", "semantic", "deadline", "cap", "budget", "disconnected", "frame"
 ]
@@ -237,7 +243,8 @@ async def consult(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
 
     while True:
         if remaining() <= 0:
-            return _end("fell_back", "deadline", attempts)
+            # Before the first call the trigger merely aged out (#821): `stale`, which hands nothing back.
+            return _end("stale" if calls == 0 else "fell_back", "deadline", attempts)
         if calls >= limits.max_calls:
             return _end("fell_back", "cap", attempts)
         calls += 1
@@ -374,7 +381,7 @@ def breaker_outcome(record: ConsultRecord) -> BreakerOutcome | None:
     """What the breaker counts from a consult (§5.6): `None` for the outcomes the model is not at fault for."""
     if record.outcome in ("acted", "chose"):
         return "success"
-    if record.outcome in ("budget", "disconnected", "dropped"):
+    if record.outcome in ("budget", "disconnected", "dropped", "stale"):
         return None
     if record.cause == "frame":
         return None
