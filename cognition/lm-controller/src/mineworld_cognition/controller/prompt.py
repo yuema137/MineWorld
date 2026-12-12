@@ -225,11 +225,14 @@ def _system(
             'Use "say" only to speak to someone listed under "I can talk to"; when it says nobody,'
             ' choose "nothing". When someone has just spoken to you and is listed there, answer them.'
             ' Use "attempt" only with a number listed under Offers.',
-            'Each recall is an object {"quote": "<words>"}, where <words> are a few words copied exactly from'
-            " one line under WHAT I REMEMBER that you rely on, enough to tell that line apart from the others."
+            'Each recall is an object {"fact": "<one fact you state, as you state it>", "quote": "<words copied'
+            ' exactly from the line under WHAT I REMEMBER that states that fact>"}: one recall for each fact you'
+            " state. The quoted line must contain the fact itself: a code or a number must be written out in it."
+            " If those words appear in more than one line, quote the whole line, its time and speaker included."
             " Never write a recall in any other form.",
             'For example: {"act": "say", "to": "<someone you can talk to>", "words": "<what you say>",'
-            ' "offer": null, "recalls": [<{"quote": "<words copied from a line>"} for each line you rely on>]}',
+            ' "offer": null, "recalls": [<{"fact": "<a fact you state>", "quote": "<words copied from the line'
+            ' that states it>"} for each fact>]}',
             "Choose only among the people and offers listed. Never invent people, events or numbers.",
             "When someone speaks to you, answer them as yourself, using what you remember of them, and"
             " quote the memories you used.",
