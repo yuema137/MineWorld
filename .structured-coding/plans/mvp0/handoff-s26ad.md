@@ -21,11 +21,11 @@ Continuation aid only. The authority is the PR design and ledger,
   - merge: never by this session.
 - **Validation budget:** local targeted checks; heavy Godot/bake jobs through `cast-slots/with-slot.sh`, general
   slot only; no local full-workspace run (R-LOAD-1); no paid generation.
-- **Current checkpoint:** C1 (78ced2628) and C2 (78c211465) committed. C3 code in the working tree (applier format 2,
-  `Human` accessors, `arm_drawn.transition_identity`, PRESENTATION.md). Bake of Wes + Grace running
-  (`_evidence/s26ad/bake-c3`, `bake-c3.log`, background, general slot). Do not edit staged client/pipeline files
-  while a probe runs.
-- **Next actions:** after the bake: C3 two-body probe (tables copied in temporarily, `--keep-dumps`), evaluate with
-  `_evidence/s26ad/tools/c3_eval.py`; commit C3; commit Wes table (C3a); stills via
-  `_evidence/s26ad/stills/run_stills.sh wes-calloway`; copy to
-  `mineworld-demos/progress/visual/evidence-20261212/s26ad/`; push; hand back at the look gate (C4 waits).
+- **Current checkpoint:** C3a (c07b0c51e) committed; branch pushed. **Stopped at the look gate**: C4 waits for the
+  operator's ruling on Wes's walk/jog stills (`mineworld-demos/progress/visual/evidence-20261212/s26ad/`), relayed by
+  the coordinator. Grace's C3 table (not committed) is in `_evidence/s26ad/bake-c3/tables/grace-liu.json`.
+- **Next actions (after an approving ruling):** C4: `gait.JUDGED_G9W` += walk, jog; transition rule on blend and
+  switch at the 5 mm region bound (Vera's strap arm excluded on the ramp only), switch settle-window check,
+  `arm_drawn.transition_identity` and per-clip AC-2/AC-5 wired into `arm_record`; `check_cast` `ARMS_JUDGED` +=
+  walk, jog; re-bake all 22 (`cast.py arm-bake --batch 3 --write`, slot); `cast.py ground --write` all 22; delete
+  Grace's `arms.blend.Right.limb_mm` finding once stale; mutants per §8.1. Then C5 (2D walk sheets).
