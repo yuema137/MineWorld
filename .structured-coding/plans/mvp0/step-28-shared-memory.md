@@ -976,7 +976,10 @@ open.
 | **AS28-14 Scopes write nothing** | Scope modules receive no connection, path, clock or gateway (signature scan). Only the home executes SQL writes (grep for `INSERT` / `DELETE` outside `memory.home` and the person scope's ingest). |
 | **AS28-15 Degradation** | Removing `place` from a stack, uninstalling its package (`UnknownScope` named with the installed ids), and reinstalling it all behave as §5.7 states. A rebuilt index is identical to an uninterrupted one. The world's save and `mineworld replay` are unaffected throughout. |
 | **AS28-16 One step to the cause** | (a) A planted wrong gist in seat B's access row is named by `inspect recall --trace` (seat, scope, key, row) in one command. (b) A planted oversized scope row is named by `inspect bytes` (scope, table). (c) A planted bound below 20 MiB fails at start with `BoundBelowDefault` naming the seat and the source span. |
-| **AS28-17 Scale** | Nightly, on all three platforms: 12 × 300 days, and the generated 100-person world × 300 days. Every seat view ≤ bound at every pass point. Home file ≤ physical × 1.25 + 8 MiB. Process RSS ≤ `page_cache_kib` + `cache_records` × 512 B + 256 MiB. Rebuild determinism on a sampled 10 seats. |
+| **AS28-17 Scale** | Nightly, on all three platforms: 12 × 300 days, and the generated 100-person world × 300 days. Every seat view ≤ bound at every pass point. Home file ≤ physical × 1.25 + 8 MiB. ~~Process RSS ≤ `page_cache_kib` + `cache_records` × 512 B + 256 MiB.~~ **Amended 2026-12-09 (operator, #739):** a
+worker's peak RSS ≤ its OS's largest measured peak × 1.25, rounded up to a MiB (Linux 287 MiB, macOS 322 MiB, Windows
+240 MiB; derivation in `pr-s28g-scale-gates.md` S-4). The struck formula was not a measurement: macOS reported 99.5 %
+of it on 2026-12-02 and 102.4 % on 2026-11-30. Rebuild determinism on a sampled 10 seats. |
 | **AS28-18 Continuity C-1 … C-8** | Each criterion of §9.2 as its own test, on social-cafe, 30 days (CI) and 300 days (nightly). |
 | **AS28-19 Configuration errors** | Each named error of §5.5 is raised by a fixture with its exact type and fields, and never echoes a parameter's value. |
 

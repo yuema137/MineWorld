@@ -95,6 +95,7 @@ fn rule(selectors: Selectors, effect: Effect) -> RuleEntry {
         action: ACT,
         selectors,
         effect,
+        condition: None,
     }
 }
 

@@ -16,6 +16,7 @@ from typing import Any
 import pytest
 import support
 from websockets.exceptions import ConnectionClosedError
+from websockets.frames import Close
 
 from mineworld_sdk import offers
 from mineworld_sdk.errors import MineWorldError
@@ -30,6 +31,7 @@ from mineworld_sdk.session import (
     RefusedRequest,
     SeatSession,
     SessionClosed,
+    socket_close,
 )
 from mineworld_sdk.wire import codec
 from mineworld_sdk.wire.contract import (
@@ -445,6 +447,30 @@ def test_a_socket_dropped_between_lagged_and_its_closing_still_ends_as_lagged() 
 
     error = run(scenario())
     assert isinstance(error, SessionClosed) and error.reason == "lagged", repr(error)
+
+
+def test_a_dropped_socket_keeps_how_it_closed_as_the_cause_and_in_the_message() -> None:
+    # #813: a drop used to say only "the connection dropped without closing" and discard the socket's close,
+    # so a CI failure could not tell a server that vanished from a client keepalive timeout. The error is the same
+    # (`reason` None, nothing a caller branches on changes); the message and `__cause__` now carry the close.
+    async def scenario() -> MineWorldError:
+        script = Dropped(welcome())
+        session, _ = await perceiving(script)
+        with pytest.raises(MineWorldError) as ended:
+            await session.changed(since=10**6)
+        return ended.value
+
+    error = run(scenario())
+    assert isinstance(error, SessionClosed) and error.reason is None, repr(error)
+    assert isinstance(error.__cause__, ConnectionClosedError), repr(error.__cause__)
+    assert str(error) == (
+        "the connection dropped without closing (close frame received: none; sent: none)"
+    ), str(error)
+    keepalive = ConnectionClosedError(None, Close(1011, "keepalive ping timeout"))
+    assert (
+        socket_close(keepalive)
+        == "close frame received: none; sent: code 1011 'keepalive ping timeout'"
+    )
 
 
 class SlowClose(Script):

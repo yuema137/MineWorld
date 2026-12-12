@@ -208,6 +208,8 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-380](ARC-380.md) | Provisions: a governance pack; conditional parameter entries answered by their owner |
 | [ARC-382](ARC-382.md) | Unmet needs have consequences: a `needs` overrun and a `health` pack whose grade facts fall at predicted instants |
 | [ARC-383](ARC-383.md) | Headless lockstep hosting of out-of-process controllers: `run --cognition` waits for its model seats |
+| [ARC-384](ARC-384.md) | `while:` on a region's rule entries; `conversation` answers Provisions |
+| [ARC-388](ARC-388.md) | A per-Person home: the `home` System Pack, one Place per Person, set at genesis |
 
 ## DEP — Dependencies, and building our own instead
 

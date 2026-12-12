@@ -74,6 +74,13 @@ systems:
   # reduction order above stays as it was. Leave it out, with every `sit-points:` section, and nobody
   # sits and everything else stays as it was.
   - posture
+  # Where each person lives (`ARC-388`, HOME-b): the `home:` section of a person file, The Flats for its
+  # ten residents and for the visitor, who lodges there (the operator's Q5); the wanderer, passing
+  # through, has none. It depends on nothing and nothing depends on it, so it is appended and every
+  # reduction order above stays as it was. Its genesis facts are system-internal: nobody's perceived
+  # stream changes, and each person sees only their own home. Leave it out, with every `home:` section,
+  # and people still keep their days, only with no home recorded.
+  - home
 
 # The packs this world configures (`ARC-61`): each names configure/<key>.yaml.
 configure:
