@@ -2343,6 +2343,44 @@ unordered pair:
   uninterrupted run (AC-AD-4). Individual lines remain instants (`ARC-67` item 2). Since this change the pack is at
   `SystemVersion` 5, and a save composed with an earlier version is refused at resume as drift.
 
+**Conversation closings and parting** (*added 2026-12-09*, PR CC-a, `.structured-coding/plans/research-use/
+pr-conversation-closings.md` D-CC-2 … D-CC-8, [`decisions/ARC-390.md`](decisions/ARC-390.md)). A conversation also
+ends by a farewell, and, where a world sets a backstop, by its length; after a farewell the pair is parted until the
+gap has passed.
+
+- **The action `end-conversation { utterance: Option<Utterance> }`** (actor = who takes leave, target = the other
+  party). It is **not** an action of the section: taking leave is never forbidden, and a rule naming it is refused at
+  load as an undeclared action. It is refused `malformed-payload` for an unreadable payload, `PreconditionFailed` when
+  the two have no running conversation or are parted, `PreconditionFailed` when the in-force Provisions cannot be
+  read (as `talk` is), then — **only when it carries a last line**, which is speech — for the reason the Interaction
+  List gives `talk` for that pair (Provisions included; a wordless farewell is never forbidden), and then by the same
+  `SpatialRequirement` as `talk` for that pair (a farewell must be heard). Accepted, it records the last line as a `spoke` exactly as `talk` would (if one is
+  given), then `conversation-ended { …, how: farewell { by } }`, caused by the action. It is offered **complete**,
+  payload `{ "utterance": null }`, against the partner of each running, unparted conversation of the observer.
+- **The parameters `longest_minutes`** (world minutes from a conversation's first line until the world closes it,
+  0 … 1 440, default **0**: never) **and `part_after_length`** (false … true, default **false**), roles actor, target,
+  place. Both are looked up once, when the conversation starts, with the starter as actor, the listener as target and
+  the place; `closes_at = first_line_at + 60 × longest_minutes` and `part_after_length` are stored in the Process's
+  state. The length closing is an anti-degeneracy backstop, never a model of how long people talk; no reference world
+  sets it. Like `gap`, it is world time (`ARC-67` item 1).
+- **The Process's expected end** is, while talking, the earlier of the last line + `gap` + 1 s and `closes_at`. At a
+  wake at or after `closes_at` the pack records `conversation-ended { …, how: length }`, caused by the Process; with
+  `part_after_length` it parts the pair, otherwise it ends the Process, and the next line begins a new conversation at
+  once. Otherwise the wake is the silence: `conversation-ended { …, how: silence }`. The kernel runs a wake due at an
+  instant before any request at that instant, so a line at `closes_at` always follows the length closing.
+- **Parting.** After a farewell, and after a length closing with `part_after_length`, the Process stays in a parted
+  phase until `since + gap + 1 s`, `gap` being the one stored at the closing. A `talk` between the two, either way, is
+  refused `Rejection::System { code: "conversation-closed", detail }`, the detail naming when they parted and when a
+  new conversation may begin; the check comes after the Interaction List's `forbid` and before space, in the one
+  function `validate` and the offer share, so the `talk` offer between them is shown refused for the same reason.
+  When the parted wake fires the Process ends with **no** fact; the next line begins a new conversation under the
+  unchanged start rule. Parting is per pair, and applies to every controller alike, players and agents included.
+- **`conversation-ended` is at schema 2:** it gains `how`, one of `silence`, `farewell { by }`, `length` and
+  `begun-anew` (the line the rule begins anew, above). A schema-1 payload, which has no `how`, decodes as `silence`.
+- Since this change the pack is at `SystemVersion` 7 (6 was G20-A1's Provisions, `ARC-384`): the declaration
+  gained `end-conversation`, the section its two parameters, `conversation-ended` its shape and the Process state
+  its closing and phase. A save composed with version 6 is refused at resume as drift.
+
 **The `sleep` and `needs` sections** (*added 2026-10-18, step 35, DOC-S35*; [`DECISIONS.md`](DECISIONS.md)
 `ARC-283`, `ARC-284`). `sleep` is installed since PR N-a and `needs` since PR N-b (2026-10-19). Both are ordinary sections of the shape
 above. A world that does not configure them gets the defaults below, and a world that does not enable the packs

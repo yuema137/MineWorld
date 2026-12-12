@@ -22,7 +22,7 @@ use mineworld_contracts::{
     WorldTime,
 };
 use mineworld_conversation::{
-    CONVERSATION_GAP, Conversation, ConversationEnded, ConversationSystem, Talk, Utterance,
+    CONVERSATION_GAP, Closing, Conversation, ConversationEnded, ConversationSystem, Talk, Utterance,
 };
 use mineworld_kernel::{Emission, ProcessKind, World};
 use mineworld_persistence::{
@@ -240,6 +240,7 @@ fn a_conversation_ends_when_the_silence_passes_the_gap_and_a_later_line_starts_a
         (end.first_line_at(), end.last_line_at(), end.lines()),
         (t(10), t(last), 3)
     );
+    assert_eq!(end.how(), Closing::Silence, "CC-a: it ended by silence");
     assert_eq!(
         due[0].at(),
         t(last + GAP + 1),
@@ -390,6 +391,11 @@ fn a_line_the_start_rule_begins_anew_ends_the_running_conversation_first() {
     assert_eq!(
         (end.first_line_at(), end.last_line_at(), end.lines()),
         (t(10), t(10), 1)
+    );
+    assert_eq!(
+        end.how(),
+        Closing::BegunAnew,
+        "CC-a: ended by the line begun anew"
     );
     assert!(matches!(again[0].caused_by(), Causation::Action(_)));
     assert_eq!(cafe.running(), 1);

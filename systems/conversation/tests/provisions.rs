@@ -13,7 +13,8 @@ use mineworld_contracts::{
     Visibility, WorldTime,
 };
 use mineworld_conversation::{
-    ConversationSystem, ProvisionApplied, ProvisionLifted, Spoke, Talk, Utterance, WHILE_UNDECLARED,
+    Closing, ConversationEnded, ConversationSystem, EndConversation, ProvisionApplied,
+    ProvisionLifted, Spoke, Talk, Utterance, WHILE_UNDECLARED,
 };
 use mineworld_governance::{
     BallotId, Choice, GovernanceConfiguration, GovernanceConfigured, GovernanceSystem, Vote,
@@ -329,4 +330,77 @@ fn a_parameter_under_while_applies_only_while_the_provision_holds() {
         accepted(&town.talk(0, 1, 5 * HOUR)),
         "lifted: the default again"
     );
+}
+
+/// CC-a D-10 (red-team re-check of #815, C1): taking leave is never forbidden, but a farewell's last line is
+/// speech. With talk forbidden mid-conversation by a Provision, a farewell with words is refused for talk's own
+/// reason and states nothing; a wordless farewell is accepted, ends the conversation and parts the pair.
+#[test]
+fn a_talk_forbidding_provision_refuses_a_farewells_words_but_never_the_leave_taking() {
+    let mut town = town(QUIET, BALLOTS, false).expect("begins");
+    town.vote(1, 2 * HOUR + MINUTE);
+    assert!(accepted(&town.talk(0, 1, 2 * HOUR + 12 * MINUTE)));
+    assert!(accepted(&town.talk(1, 0, 2 * HOUR + 14 * MINUTE)));
+    // The ballot closes at 02:15 and `act` advances to it first: the provision holds mid-conversation.
+    let words = EndConversation::new(Some(Utterance::new("Bye, Bob").expect("words")));
+    let (result, facts) = town.act(
+        town.people[0],
+        Some(town.people[1]),
+        &words,
+        2 * HOUR + 15 * MINUTE,
+    );
+    assert_eq!(
+        count::<ProvisionApplied>(&facts),
+        1,
+        "the provision now holds"
+    );
+    assert_eq!(result, ActionResult::Rejected(Rejection::PermissionDenied));
+    assert_eq!(
+        count::<Spoke>(&facts) + count::<ConversationEnded>(&facts),
+        0,
+        "nothing said, nothing ended"
+    );
+
+    let (result, facts) = town.act(
+        town.people[0],
+        Some(town.people[1]),
+        &EndConversation::new(None),
+        2 * HOUR + 16 * MINUTE,
+    );
+    assert!(accepted(&result), "{result:?}");
+    assert_eq!(count::<Spoke>(&facts), 0);
+    let ended: Vec<ConversationEnded> = facts
+        .iter()
+        .filter(|fact| *fact.event_type() == ConversationEnded::EVENT_TYPE)
+        .map(|fact| serde_json::from_slice(fact.payload().payload()).expect("decodes"))
+        .collect();
+    assert_eq!(ended.len(), 1);
+    assert!(matches!(ended[0].how(), Closing::Farewell { .. }));
+    // Parted, and forbidden: the Interaction List's refusal comes first, as before.
+    assert_eq!(
+        town.talk(1, 0, 2 * HOUR + 17 * MINUTE),
+        ActionResult::Rejected(Rejection::PermissionDenied)
+    );
+}
+
+/// CC-a (red-team re-check of #815, nit): `end-conversation` is not an action of the section, so a rule naming
+/// it — under a Provision or not — is refused at load.
+#[test]
+fn a_rule_naming_end_conversation_is_refused_at_load_with_or_without_a_provision() {
+    for rule in [
+        r#"{ "regions": { "cafe": { "rules": [
+            { "action": "end-conversation", "effect": "forbid", "while": "cafe-quiet" } ] } } }"#,
+        r#"{ "rules": [ { "action": "end-conversation", "effect": "forbid" } ] }"#,
+    ] {
+        let refused = Section::<ConversationSystem>::deserialize(
+            &mut serde_json::Deserializer::from_str(rule),
+        )
+        .map_err(|error| error.to_string())
+        .and_then(|section| {
+            interactions::resolve(&section, &serde_json::from_str("[]").expect("no classes"))
+                .map(|_| ())
+                .map_err(|refusal| format!("{refusal:?}"))
+        });
+        assert!(refused.is_err(), "{rule}");
+    }
 }

@@ -675,6 +675,12 @@ msgstr "Talk to {target}"
 msgid "action.talk.done"
 msgstr "You spoke to {target}"
 
+msgid "action.end-conversation"
+msgstr "Say goodbye to {target}"
+
+msgid "action.end-conversation.done"
+msgstr "You said goodbye to {target}"
+
 msgid "action.invite"
 msgstr "Invite {target} to…"
 
@@ -897,6 +903,10 @@ msgstr "not possible now"
 
 msgid "reason.malformed-payload"
 msgstr "the world did not understand that"
+
+# conversation (ARC-390): the pair parted after a farewell; a new conversation may begin once the gap has passed.
+msgid "reason.conversation-closed"
+msgstr "conversation closed"
 
 # Refusal codes (server/PROTOCOL.md §5.5): the frame was not accepted at all. In English each reads as
 # the 3D client showed it before S20 (the code made readable), so its English is unchanged (INV-SET-7).

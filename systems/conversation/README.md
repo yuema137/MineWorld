@@ -4,11 +4,12 @@
 
 ```text
 owns        ConversationHistory   who spoke to this person, when, and about what
-runs        conversation          a Process: one conversation, from its first line to its silence
+runs        conversation          a Process: one conversation, from its first line to its closing
 provides    talk                  one person speaks to another, in reach of being heard
+            end-conversation      one of a talking pair takes leave, perhaps with a last line
 emits       conversation-started  the first exchange after a silence
             spoke                 every exchange
-            conversation-ended    the silence after the last exchange: first and last line, how many
+            conversation-ended    first and last line, how many, and how it ended
 subscribes  spoke                 so the history above is a projection of the event log
 depends on  presence              because space is that pack's state, not this one's
 ```
@@ -80,6 +81,8 @@ Roles: `actor` is the speaker, `target` the listener, `place` where the speaker 
 | `range` | millimetres a voice reaches | 3 000 | 1 … 100 000 |
 | `remembered` | entries a listener's history keeps | 32 | 1 … 64 |
 | `forget_after_days` | days a listener keeps a line; 0 = for ever | 0 | 0 … 3 650 |
+| `longest_minutes` | world minutes until the world closes a conversation; 0 = never | 0 | 0 … 1 440 |
+| `part_after_length` | whether a length closing parts the pair | false | false … true |
 
 `forget_after_days` is about the listener, so it may be scoped by `target` only: an entry with
 `actor:` or `place:`, or a region, that sets it is refused at load. A line older than that many days
@@ -93,10 +96,25 @@ aging out never changes who is in a conversation.
 | `conversation-started` | participants | configurable (off) |
 | `conversation-ended` | participants | configurable (off) |
 
-A conversation has an end. When the two have been silent for longer than `gap`, the pack records
-`conversation-ended { speaker, listener, first_line_at, last_line_at, lines }`, so a reader of history
-sees how long they talked without knowing the gap rule. It survives a save and restart mid-conversation.
-The rule is [`../../docs/MODULE_SPEC.md`](../../docs/MODULE_SPEC.md) §4.2.
+A conversation has an end, and the pack records it as `conversation-ended { speaker, listener,
+first_line_at, last_line_at, lines, how }`, so a reader of history sees how long they talked and how it
+ended without knowing the rules. It survives a save and restart mid-conversation.
+
+| `how` | When |
+| --- | --- |
+| `silence` | the two have been silent for longer than `gap` — the ordinary end |
+| `farewell { by }` | one of them took leave with `end-conversation` |
+| `length` | it ran `longest_minutes`, where a world sets that backstop (none does by default) |
+| `begun-anew` | a line the start rule began anew (`remember: off`, below) |
+
+A farewell, and a length closing where `part_after_length` is set, **parts** the pair: a `talk`
+between them is refused `conversation-closed`, and offered refused for the same reason, until `gap`
+has passed; then a line starts a new conversation. `end-conversation` is offered complete to each
+party of a running conversation and is never forbidden by the list. Real conversations end through a
+closing, not by stopping, and most end without a "bye"; the length closing is only an
+anti-degeneracy backstop. The reasoning and sources are
+[`../../docs/decisions/ARC-390.md`](../../docs/decisions/ARC-390.md); the rule is
+[`../../docs/MODULE_SPEC.md`](../../docs/MODULE_SPEC.md) §4.2.
 
 A forbidden `talk` is refused `PermissionDenied`, and the affordance shows it unavailable for that
 reason, before distance is judged. The knob `remember: off` means the listener's history keeps

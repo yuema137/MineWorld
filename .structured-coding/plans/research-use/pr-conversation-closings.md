@@ -742,38 +742,40 @@ Each commit tracks implementation, deterministic validation and LLM review separ
 
    Unchanged: the start rule, `spoke`, audiences, `remember`, `forget_after_days`, range.
 3. **Implementation.**
-   - [ ] `Closing` enum and schema 2 with a v1 decode test vector.
-   - [ ] State, phase and `closes_at` set at the start from `longest_minutes` (0 means none).
-   - [ ] Wake: length, then silence, then the silent end of the parted phase.
-   - [ ] `end-conversation` validate, resolve and offer.
-   - [ ] The parted refusal in `talk_terms`, so validate and offers agree.
-   - [ ] `DECIDED_BY_NAME` and the motivated exclusion.
-   - [ ] `VERSION` 6.
+   - [x] `Closing` enum and schema 2 with a v1 decode test vector. (`event.rs`; §13 L-1)
+   - [x] State, phase and `closes_at` set at the start from `longest_minutes` (0 means none). (`process.rs`,
+     `closing.rs` `keep_or_begin`; §13 D-1, D-2)
+   - [x] Wake: length, then silence, then the silent end of the parted phase. (`closing.rs` `wake`, `wake_at`)
+   - [x] `end-conversation` validate, resolve and offer. (`action.rs` `EndConversation`; `system.rs`;
+     `closing.rs` `take_leave`, `talking`)
+   - [x] The parted refusal in `talk_terms`, so validate and offers agree. (`closing.rs` `parted`)
+   - [x] `DECIDED_BY_NAME` and the motivated exclusion.
+   - [x] `VERSION` 6.
 4. **Validation** (new `tests/conversation_closings.rs`, real SQLite save through `PersistentWorld`, the path a
    headless run or a server takes):
-   - [ ] V1, farewell: A→B, B→A, A ends "Bye, Bob". The facts are `spoke`, then `conversation-ended { how: farewell
+   - [x] V1, farewell: A→B, B→A, A ends "Bye, Bob". The facts are `spoke`, then `conversation-ended { how: farewell
      { by: A }, lines: 3 }`. B→A is refused `conversation-closed`, and B's offer is refused with the same code. At
      `since + gap + 1` B→A is accepted with a new `conversation-started`.
-   - [ ] V2, the **polite-loop controller.** A test controller makes A and B alternate two fixed lines every 30 world
+   - [x] V2, the **polite-loop controller.** A test controller makes A and B alternate two fixed lines every 30 world
      seconds, for 3 world hours, through dispatch, in a world configured
      `{ longest_minutes: 53, part_after_length: true }`.
      - The world closes at exactly `first + 53 min` with `how: length`.
      - It refuses for `gap`, then a new conversation starts and closes again at 53 min.
      - Over 3 h, the number of conversations, lines and refusals each equal the closed-form count.
-   - [ ] V2b, the same loop with `part_after_length: false`. Each length closing is followed at the next line by a
+   - [x] V2b, the same loop with `part_after_length: false`. Each length closing is followed at the next line by a
      new `conversation-started`, with no refusal at all: the player-safe split.
-   - [ ] V2c, the same loop **unconfigured** (the framework default `longest_minutes: 0`). No `length` closing and no
+   - [x] V2c, the same loop **unconfigured** (the framework default `longest_minutes: 0`). No `length` closing and no
      refusal in 3 h: the one conversation runs on, as today.
-   - [ ] V7, **wake against a line at `closes_at` (N3).** A line requested at exactly `closes_at`:
+   - [x] V7, **wake against a line at `closes_at` (N3).** A line requested at exactly `closes_at`:
      - the facts show `conversation-ended { how: length }` before the request's answer;
      - with parting, the request is refused `conversation-closed`;
      - without parting, it starts a new conversation.
      A line at `closes_at − 1 s` is accepted into the old conversation.
-   - [ ] V8, **client-facing affordances (D-CC-11).** During a conversation the observer's observation carries
+   - [x] V8, **client-facing affordances (D-CC-11).** During a conversation the observer's observation carries
      `end-conversation` as a complete, available affordance against the partner. While parted, the `talk` affordance
      is unavailable with `System { code: "conversation-closed" }`. These are the fields the 2D and 3D menus and the
      MCP view read.
-   - [ ] S-1, **client smoke check: what a player sees (re-review N2).** It uses the 2D client's scripted drive
+   - [x] S-1, **client smoke check: what a player sees (re-review N2).** It uses the 2D client's scripted drive
      (`clients/2d/scripts/harness/interact.gd`, `--drive=steps`), from a Rust test beside
      `tools/cli/tests/client_2d_interact.rs`, in the same CI job as that test (Godot available).
 
@@ -790,20 +792,23 @@ Each commit tracks implementation, deterministic validation and LLM review separ
 
      The 3D client shares 13b's entry model and the same `text.gd` fallback. Its parity with 2D is held by the
      existing `MENU` comparison, so one client smoke check suffices.
-   - [ ] V3, restart: save, drop and resume (a) mid-talk before `closes_at`, (b) inside the parted phase. The resumed
+   - [x] V3, restart: save, drop and resume (a) mid-talk before `closes_at`, (b) inside the parted phase. The resumed
      world refuses and closes at the same instants with the same facts as an uninterrupted run.
-   - [ ] V4, baselines: compare 30-day and 300-day CLI summaries before and after. Rule and motivated consult,
+   - [x] V4, baselines: compare 30-day and 300-day CLI summaries before and after. Rule and motivated consult,
      request and activity lines are identical: the cap is off in the reference worlds, and both controllers exclude
      the farewell offer. Re-run `conversations_max.awk` on the new 300-day saves, and confirm that the longest
-     conversation equals §6.1's.
-   - [ ] V5, negative cases:
+     conversation equals §6.1's. **Done (§13.5):** 30-day (C4) and 300-day summaries of all four worlds differ from
+     the base build's only in the history fingerprint line. The re-measure on saves is replaced by that stronger
+     evidence: every per-day fact count and every `facts <type>` line (`conversation-started`, `conversation-ended`,
+     `spoke`) is identical, so the conversations are the same as at base.
+   - [x] V5, negative cases:
      - end with no conversation → `PreconditionFailed`;
      - end from out of reach → `TooFarAway`;
      - end while parted → `PreconditionFailed`;
      - a section with `longest_minutes: 1441` is refused at load;
      - a rule naming `end-conversation` is refused at load;
      - `longest_minutes: 0` never closes by length (3 h loop).
-   - [ ] V6, existing tests: `tests/conversation_process.rs` (silence, each pair, restart, begun-anew, now with
+   - [x] V6, existing tests: `tests/conversation_process.rs` (silence, each pair, restart, begun-anew, now with
      `how`), `conversation_and_presence.rs`, `forgetting.rs`.
 5. **Acceptance.** V1–V8 and S-1 pass. Offer and dispatch agree on every parted case (an assertion per case, as the range
    test does). No kernel or contract file is changed.
@@ -830,44 +835,66 @@ Each commit tracks implementation, deterministic validation and LLM review separ
 #### C2 · `feat(cognition): remember how a conversation ended`
 
 - **Implementation.**
-  - [ ] `conversation_ended` wording: "Bob and I said goodbye" (farewell, by either), "we talked until we had to
-    stop" (length), or the existing extent line (silence).
-  - [ ] Importance unchanged.
+  - [x] `conversation_ended` wording: "Bob and I said goodbye" (farewell, by either), "we talked until we had to
+    stop" (length), or the existing extent line (silence). Implemented as a suffix to the extent line, so the
+    labelled span and count stay (AP4-4 (d)): `…, Day 1, 12:00–12:05 (4 exchanges); Bob and I said goodbye`;
+    between others, `; Bob and Carol said goodbye` and `; they talked until they had to stop`. `begun-anew`, like
+    `silence`, adds nothing. `Ended.how` defaults to `silence`, so a schema-1 payload reads as before.
+  - [x] Importance unchanged (`ENDED_WITH_ME` 300, `ENDED_WITHOUT_ME` 100).
 - **Validation.**
-  - [ ] `pytest cognition/lm-controller/tests/test_memory_render.py` with fixtures for each `how` and for v1 without
-    `how`.
-  - [ ] ruff, pyright.
-- **Review.** The wording states only what the fact says. No inference.
+  - [x] `pytest cognition/lm-controller/tests/test_memory_render.py` with fixtures for each `how` and for v1 without
+    `how`: PASS, 18 tests (with `test_memory_summarizers.py`, 26), including the new
+    `test_how_a_conversation_ended_is_remembered_as_the_fact_states_it`; the existing v1 test is unchanged.
+  - [x] ruff check, ruff format --check: PASS; pyright (strict, whole workspace): 0 errors.
+- **Review.** The wording states only what the fact says. No inference. Done: the suffix reads only `how`; "by
+  either" is not distinguished, as designed; no entity id or unlabelled number enters the line (asserted).
 
 #### C3 · `docs(spec): conversation closings in MODULE_SPEC 4.2, the pack README and ARC-384`
 
 - **Implementation.**
-  - [ ] MODULE_SPEC §4.2: the section's new parameter, the action, `how`, parting, v6.
-  - [ ] README: the parameter table row, a closings paragraph, and the facts table.
-  - [ ] ARC-384, with §2's sources.
-  - [ ] The generated reference.
+  - [x] MODULE_SPEC §4.2: the section's new parameter, the action, `how`, parting, v6. (A new paragraph,
+    "Conversation closings and parting", after the AD-a paragraph.)
+  - [x] README: the parameter table rows (two), a closings paragraph with a `how` table, and the facts header.
+  - [x] ARC-390, with §2's sources. The number was free (`check_decision_ids.py`); the index regenerated.
+  - [x] The generated reference (`mineworld reference --out docs/reference`): `interaction-list.md` and
+    `schema/configure-conversation.schema.json` gain the two parameters.
 - **Validation.**
-  - [ ] `check_doc_headings.py`, `check_decision_ids.py`.
-  - [ ] Reference regeneration is clean.
-- **Review.** Terminology is fixed. Every default cites its source. ARC-67 is stated as unchanged.
+  - [x] `check_doc_headings.py` (274 sections, none duplicated), `check_decision_ids.py` (286 ids, index current).
+  - [x] Reference regeneration is clean: `mineworld reference --check docs/reference` matches the build.
+- **Review.** Terminology is fixed. Every default cites its source. ARC-67 is stated as unchanged. Done: the
+  defaults (0, false) cite Q-CC-2 option A and the 53-minute content value cites Study 1's gamma p99, stated as a
+  model of the tail; ARC-390 and MODULE_SPEC both say `longest_minutes` is world time like `gap` and that ARC-67 is
+  unchanged; no synonym for a defined term is introduced (`Process`, `World`, `System Pack` used as defined).
 
 #### C4 · `test(goldens): conversation v6 in composition lines and summaries`
 
 - **Implementation.**
-  - [ ] `inspect.rs` and `social_composition.rs` version strings.
-  - [ ] Re-record the CLI fixtures with a SOURCE note.
+  - [x] `inspect.rs` and `social_composition.rs` version strings (three lines, conversation v5 → v6).
+  - [x] Re-record the CLI fixtures with a SOURCE note: `decisions/social-cafe-seed-7-30-days.txt` (from this build's
+    `run`; note in `decisions.rs`), `lakeside/doorways-only-30d-seed7.txt` (from the test's own output; a dated
+    `# reason` line), `posture_life/*-seed-7-3-days.txt` (the test's writer, `MINEWORLD_WRITE_NO_POSTURE=1`; a
+    `SOURCE.md` entry). `pre-n2-market-town/run-seed-7-days-2.txt` holds no `history` line and did not move
+    (`sleep_until` PASS unchanged).
 - **Validation.**
-  - [ ] The affected CLI test binaries pass.
-  - [ ] The diff shows only `conversation-ended` payloads, versions and fingerprints, unless V4 recorded otherwise.
+  - [x] The affected CLI test binaries pass: `decisions` 7, `lakeside_bodies` 4, `posture_life` 7 (+1 ignored, the
+    30-day set), `sleep_until` 2, `inspect` 4, `social_composition` 5 — PASS locally.
+  - [x] The diff shows only `conversation-ended` payloads, versions and fingerprints: **only the `history`
+    fingerprint line moved in all five summaries** (Social Café 30 d `04f68bfe…` → `bef8d7c2…`, 125 169 facts both;
+    Lakeside doorways-only 30 d `61baa27e…` → `664481f2…`, 78 760 facts both; the three posture-less 3-day
+    summaries likewise). Every day, facts, consult, request and activity line is identical: V4's 30-day half holds.
 
 #### C5 · `test(goldens): baselines for conversation closings`
 
 - **Implementation.**
-  - [ ] `scripts/baselines.txt`: every key of the four worlds, from one local long record, with one `reason CC-a`
-    line each.
+  - [x] `scripts/baselines.txt`: every key of the four worlds, from one local long record, with one `reason CC-a`
+    line each. Record `/Users/yuema137/mineworld-worktrees/_evidence/cc-a/long-390b9323.txt` (profile long,
+    Darwin/arm64, `target/debug/mineworld` — the workspace dev profile is optimized — at `390b9323`, 2 370 s).
+    Every summary keeps its line count; `journal-300s` did not move; the other five keys moved in each world.
 - **Validation.**
-  - [ ] `python3 scripts/ci_parity.py baseline check` passes.
-  - [ ] One heavy job (`R-LOAD-1`).
+  - [x] `ci_parity.py baseline check` passes (4 worlds × 6 keys; run with `uv run --locked python`, because the
+    system `python3` lacks `tomllib`).
+  - [x] One heavy job (`R-LOAD-1`) for the long record, in the heavy-job slot; the base comparison record (§13.5)
+    was a second, sequential slot job.
 
 **CC-a integration checkpoint.**
 - In a world that enables the backstop, the polite-loop controller (V2) is closed by the world at 53 minutes and
@@ -1195,5 +1222,236 @@ MUTATIONS REQUIRED:      quote the outer line (the nesting test fails); unwrap a
 ### 12.5 Follow-ups owned elsewhere
 
 - **F4** is filed as issue **#812**, owned by `cognition/lm-controller` (Q-CC-8).
+- **LM hold between CC-a and CC-b** (added 2026-12-10, red-team review of #815): no LM session and no LM demo,
+  hosted ones included, resumes between CC-a's merge and CC-b's merge. The reason is ledger §13.2 D-7. Owned by the
+  primary coordinator.
 - **The 300-day saves** (303 MB, `/Users/yuema137/mineworld-worktrees/_evidence/cc-design/runs/`) are deleted after
   #811 merges. The tables they produced are committed under `evidence/cc-design/`.
+
+---
+
+## 13. CC-a execution ledger (live)
+
+**Session:** the CC-a implementation session (a Claude Opus 5.5 subagent), 2026-12-09. Worktree
+`/Users/yuema137/mineworld-worktrees/impl-cc-a`, branch `impl/cc-a-conversation-closings`, base
+`origin/main @ f635509f8` (#811 merged). Handoff: `handoff-cc-a.md`.
+
+### 13.1 C1: implementation facts
+
+- **Files.** `systems/conversation/src/{action,event,process,closing,system,interactions,lib}.rs`;
+  `cognition/rule-controller/src/paced.rs` (`DECIDED_BY_NAME`, 13 → 14); `cognition/motivated/src/options.rs` (the
+  `Choice::Offered` exclusion); tests `systems/conversation/tests/{conversation_closings,conversation_process,
+  conversation_and_presence}.rs`; S-1 in `tools/cli/tests/client_2d_interact.rs`.
+- **`closing.rs`** holds `wake_at`, `parted`, `talking`, `keep_or_begin` (moved), `take_leave`, `wake`, `ended`
+  (moved) and `continues_a_conversation` (moved, with `within_the_gap` folded in). `system.rs` keeps the four System
+  methods, `offers`, `talk_terms`, `Exchange` (now without the utterance, shared by both actions) and a `spoke`
+  builder shared by `talk` and a farewell's last line. `validate`'s shared prelude became `parties` and `readable`.
+- **Sizes (N4).** `system.rs` 594 → 550 lines (budget ≤ 650); `closing.rs` 282 (budget ≤ 300). Both within budget.
+- **L-1, the v1 decode vector.** An integration test, `a_schema_1_conversation_ended_decodes_as_silence`: a farewell's
+  real payload with `how` removed (exactly schema 1's fields) decodes as `silence`, and the recorded envelope says
+  schema 2.
+
+### 13.2 C1: bounded deviations
+
+- **D-1. The state stores `parts_after_length` too.** Previous assumption (§9.1 C1 scope): the state gains
+  `closes_at`, `gap_s` and `phase`. Audit: D-CC-4 says both values are looked up once, at the start, so
+  `part_after_length` must be stored as well, or the wake would have to look it up again. Consequence: one more bool
+  in the state. Validation: V2/V2b, M4.
+- **D-2. `gap_s` follows the latest line.** Each line stores the gap the list gives the pair where it is said, which
+  is exactly the gap the pre-CC-a silence wake used (`ends_after(now, gap at this line)`); a farewell stores the gap
+  where it is taken, and a length closing parts for the stored gap. So the silence wake is unchanged and "the parted
+  length uses the gap stored at closing" (§9.1 edge case) holds. Validation: V1, V7, the unchanged
+  `conversation_process.rs`.
+- **D-3. The closing decision is owned by integration tests, not by unit tests in `closing.rs`.** §9.3 lists
+  "Unit (Rust): closing decision in `closing.rs`". The decision is exercised on the real save path at every branch
+  (silence, length parted and unparted, parted wake, farewell, begun-anew, restart), and `closing.rs` is 282 of its
+  300-line budget; a duplicate unit layer would own no failure class the integration tests do not (test rules §5).
+- **D-4. `conversation_and_presence.rs` lists the farewell.** The AC-2 test asserts the observer's affordance types
+  in a running conversation; the list gains `end-conversation` (Social, after `talk`). This is the new behaviour,
+  not a loosening.
+- **D-5. M5, as applied.** No resume-time reconfiguration exists on the real path (a section is a genesis fact), so a
+  mutant that "recomputes `closes_at` from configuration" can differ only where the lookup's roles differ. V3 therefore
+  configures Bob (class `staff`) with his own `longest_minutes: 10` beside the world's 53, and asserts the
+  conversation Alice began closes at her 53 minutes, across a restart in each phase. The applied mutant recomputes
+  `closes_at` from the configuration each line looks up.
+- **D-6. M6b, as applied.** The harness was mutated to dispatch the request at `closes_at` before advancing. The
+  kernel itself refuses it (`ScheduledWorkDue`), so the order V7 pins is guaranteed by the kernel, and V7 turns red.
+- **D-7. The LM controller sees the farewell offer.** `controller/situation.py` lists every available complete
+  affordance under "Offers", so in CC-a an LM seat in a conversation is shown `N. end-conversation with <name>` and
+  may `attempt` it. That is the world's offer reaching a controller exactly as D-CC-2 intends, with no LM controller
+  code change; CC-b adds the dedicated `end` act. Any recorded prompt fixture that captured a consult during a
+  conversation moves; none was found in the scripted cassettes on audit (only `milestone_d.jsonl` and
+  `price-reporter.jsonl` hold real prompts, both with `Offers: none`). CI's python job is the check.
+
+  **Hold (red-team #815, D-7 point 1): no LM session and no LM demo, hosted ones included, resumes between CC-a's
+  merge and CC-b's.** Until CC-b, the LM prompt still says "answer them" and has no G4, so a seat may `talk` to a
+  partner who has taken leave and be refused `conversation-closed`: a wasted, journaled call, not a world error. The
+  experiments-2 research hold already covers research sessions; this line also covers hosted and demo LM seats,
+  which are not research sessions. The hold lifts when CC-b merges.
+
+- **D-8. M6's motivated half needs its own test.** §9.1 names V4 for M6, but no golden or baseline runs a
+  `motivated` seat (the reference worlds' seats are `rule`; `scripts/baselines.txt` has no decision list with
+  `motivated`), so V4 cannot see the motivated exclusion. Added `social_tests::a_complete_farewell_is_never_a_choice`
+  in `mineworld-motivated`: a complete, available `end-conversation` offer beside another complete offer; only the
+  other becomes `Choice::Offered`. It owns exactly the failure class "a motivated person takes leave by chance". The
+  rule half stays V4's (the 30-day `decisions` golden catches it).
+
+### 13.3 C1: validation evidence (local, base `f635509f8` + working tree)
+
+| Check | Result |
+| --- | --- |
+| `cargo test -p mineworld-conversation` | PASS: lib 2, `conversation_and_presence` 14, `conversation_closings` 8, `conversation_process` 4, `forgetting` 1 |
+| `cargo test -p mineworld-rule-controller -p mineworld-motivated` | PASS: 108 + 67 (14 s wall) |
+| `cargo clippy -p mineworld-conversation -p mineworld-rule-controller -p mineworld-motivated --all-targets -- -D warnings` | PASS |
+| `cargo fmt --check` (the three crates, `mineworld-cli`) | PASS |
+| S-1, `cargo test -p mineworld-cli --test client_2d_interact -- --ignored takes_leave_of_alice` (Godot 4.7.2, local) | PASS (15.9 s test, 1 min 42 s with build). The farewell entry is enabled, complete, labelled readably; the reopened talk entry is greyed and choosable, its label carries "conversation closed", its reason code `conversation-closed`; the save's `conversation-ended` is `farewell { by: visitor }`. The catalog fallback is readable, so no catalog string was added |
+
+### 13.4 Mutations (each run with `cargo test -p mineworld-conversation --test conversation_closings`)
+
+| Mutant | Applied as | Caught by | Result |
+| --- | --- | --- | --- |
+| M1 | `talk_terms` drops the parted check | V1, V2, V7 | CAUGHT |
+| M2 | `offers` ignores a `System` refusal (dispatch still refuses) | V1, V7 (the offer/dispatch agreement, farewell and length parting) | CAUGHT |
+| M3 | `wake_at` measures `closes_at` from the latest line | V2, V2b, V7, V3 | CAUGHT |
+| M4 | the length wake never parts / inverted: always parts | V2, V7 / V2b, V7 | CAUGHT both |
+| M5 | `closes_at` recomputed from each line's lookup (D-5) | V3 | CAUGHT |
+| M6 (rule) | `DECIDED_BY_NAME` loses `end-conversation` (replaced by an unused id) | V4: `decisions` `with_no_decision_list_run_prints_what_the_base_printed` (Social Café 30 days; every day's fact count moves from day 1) | CAUGHT |
+| M6 (motivated) | the `Choice::Offered` exclusion of `end-conversation` disabled | `mineworld-motivated` `social_tests::a_complete_farewell_is_never_a_choice` (D-8) | CAUGHT |
+| M6b | the harness dispatches at `closes_at` before advancing (D-6) | V7 | CAUGHT |
+
+### 13.5 V4: rule and motivated decisions unchanged (300 days)
+
+- **Base:** `f635509f8` built in a temporary detached worktree (`base-cc-a`, removed afterwards), recorded with
+  `ci_parity.py record` (default profile, 397 s): `/Users/yuema137/mineworld-worktrees/_evidence/cc-a/base-default-f635509f.txt`.
+- **CC-a:** the long record above (`390b9323`).
+- **Comparison** of every `line-300.*` summary line, per world (scratch script `cca_cmp.py`):
+
+| World | Lines (base / CC-a) | Lines differing | Non-history lines differing |
+| --- | --- | --- | --- |
+| bodies-yard | 336 / 336 | 1 (history fingerprint, 1 203 089 facts both) | 0 |
+| lakeside | 366 / 366 | 1 (history fingerprint, 991 589 facts both) | 0 |
+| market-town | 404 / 404 | 1 (history fingerprint, 1 090 703 facts both) | 0 |
+| social-cafe | 363 / 363 | 1 (history fingerprint, 1 240 003 facts both) | 0 |
+
+**PASS.** Every per-day count, every `facts`, consult, request and activity line is identical over 300 days in all
+four reference worlds. The frozen invariant "rule and motivated decisions unchanged" holds by measurement. Since the
+conversation counts are identical too, the longest-conversation re-measure on saves (§6.1) adds nothing, and was not
+re-run.
+
+**Which tree V4 above measured (red-team #815 N2).** The CC-a record was taken from the committed tree at
+`390b93230` (before the rebase; its rebased twin is `dbfe54789`). The commits after it on the reviewed head
+`8cda103a9` were: the rebase onto HOME-a `672c2003c` (the `home` pack, which no reference world enables);
+`3199d1a8f` (baselines, plus doc-comment-only edits); `9fed91bec` (the decision index); `8cda103a9` (the handoff).
+None changes CC-a's compiled behaviour. §13.6 repeats V4 on the merged head.
+
+### 13.6 Merge with main after G20-A1 (#796), and the CI repair (2026-12-10/11)
+
+**CI on `8cda103a9` was red, with two real failures, both from CC-a. Neither was a flake.**
+- `mineworld-acceptance` `client_text::the_catalogs_are_complete_and_consistent` failed in impact-core 3/6 and in
+  removability 3d 5/6 and lm 5/6: `action.end-conversation` had no entry in `en.po` and `zh_Hans.po`. Fixed with the
+  catalog entries `action.end-conversation` ("Say goodbye to {target}" / "和{target}道别"), `.done`, and
+  `reason.conversation-closed` ("conversation closed" / "对话已结束"); `messages.pot` was regenerated. This is the
+  bounded discovery that §9.1 S-1 anticipated, and S-1 now asserts the catalog label. No assertion was loosened.
+- `mineworld-cli` `guide::the_guide_in_this_repository_runs_green` failed in impact-core 6/6 and in removability
+  3d 6/6 and lm 6/6. Two guide pages (`07-rules-of-the-world`, `compare/a-forbidden-action`, each with its zh-CN
+  mirror) print the resolved conversation section, which now holds `longest_minutes: 0` and
+  `part_after_length: false`. Regenerated with `MINEWORLD_WRITE_GUIDE=1`; the diff is exactly those two lines in
+  each of the four blocks. The writer run passed.
+
+**The merge with `origin/main @ 4ec7cddc5`** (G20-A1, "while: on region rule entries; conversation answers
+Provisions") collided with CC-a in four places:
+
+| Collision | Resolution |
+| --- | --- |
+| G20-A1 took **ARC-384** | CC-a's record becomes **ARC-390**. ARC-385 to 387 are taken on open branches (`pr-home-pack.md`), 388 is HOME, and 389 is MSG-a (#816); 390 appeared in no ref (`git log --all -S`). All of CC-a's references were renumbered, on CC-a's own lines only |
+| G20-A1 took **conversation v6** | CC-a is **v7**. The version doc lists both; MODULE_SPEC says "7 (6 was G20-A1's Provisions)", and a v6 save is refused at resume as drift. The composition lines in `inspect.rs` and `social_composition.rs` read v7 |
+| `system.rs`: G20-A1 reads parameters and permissions through the in-force Provisions | CC-a's `resolve` takes `parameters_while` (so `closes_at`, `part_after_length` and the gap honour a `while:` entry). `talk_terms` is `permits_while(...).and_then(parted)`, so the parted check still comes after the Interaction List, now Provision-aware. `react` and `discloses` keep G20-A1's code |
+| `scripts/baselines.txt` | Takes main's; CC-a's keys are re-recorded from a long record of the merged head (below) |
+
+**Bounded deviation D-9:** the version number and the ARC id follow main. The frozen invariant is the version bump
+itself; the number is merge bookkeeping. No frozen invariant changed.
+
+**Size:** `system.rs` is 585 lines after the merge (budget 650); `closing.rs` is 282.
+
+**Validation on the merged head `c19b509bf`** (one heavy-job slot hold, `_evidence/cc-a/slot-job-2.sh`):
+- PASS: `mineworld-conversation` (lib 3, presence 14, closings 8, process 4, forgetting 1, provisions 5),
+  rule-controller 108, motivated 68.
+- PASS: clippy `-D warnings` on the three crates.
+- PASS: `client_text` 6 tests.
+- PASS: `lakeside_bodies` 4, `inspect` 4, `social_composition`, `sleep_until` 2, `posture_life`'s writer.
+- **The CLI goldens did not move:** the decisions 30-day summary equals the committed fixture byte for byte, and
+  lakeside's and posture's records are unchanged.
+- **V4 repeated on the merged head: PASS.** Two records were compared:
+  - CC-a: the long record of `c19b509bf` (2 511 s), `_evidence/cc-a/long-c19b509bf.txt`;
+  - base: main `4ec7cddc5`, built in a temporary worktree (`base-cc-a2`), default profile, 434 s,
+    `_evidence/cc-a/base-default-4ec7cddc.txt`.
+
+  Every `line-300.*` summary line of bodies-yard (336), lakeside (366), market-town (404) and social-cafe (363) is
+  identical, except the history fingerprint line, and the fact counts are equal. The fingerprints are the same as the
+  pre-merge record's, because G20-A1's Provisions are inactive in the reference worlds.
+- **Baselines (red-team N1).** `scripts/baselines.txt` takes main's sections, then is rewritten from the merged
+  head's long record by `ci_parity baseline write`. It holds exactly **four** `reason CC-a #815 …` lines, one per world,
+  each naming ARC-390, SystemVersion 7 and the record `c19b509bf`. `baseline check` PASSES locally (4 worlds × 6
+  keys). The parity check runs nightly, not on a pull request, so the remote check is the next nightly.
+
+### 13.7 Red-team re-check at `be989ce3`: D-10 and two nits (2026-12-11)
+
+**D-10, a bounded clarification consistent with the frozen rule** (coordinator, 2026-12-11; `_reviews/815-20261209.md`,
+C1). The frozen rule protects **leave-taking**, not speech ("taking leave is never forbidden", D-CC-2).
+- **Previous behaviour.** A farewell's optional last line was stated as `spoke` without asking talk's permission. So
+  a mid-conversation talk `forbid`, for instance a Provision enacted while the pair talked, could be bypassed by one
+  line.
+- **Now.** `validate` asks talk's permission for a farewell **with words**, and refuses it with the permission's own
+  reason (`PermissionDenied`). A **wordless** farewell is never refused by the list. A parted pair is already refused
+  `PreconditionFailed` before this check.
+- **The offer.** The complete farewell offer stays wordless, so it remains available, which is correct.
+- **Docs.** MODULE_SPEC §4.2 and ARC-390 say so.
+- **Test.** `tests/provisions.rs`
+  `a_talk_forbidding_provision_refuses_a_farewells_words_but_never_the_leave_taking`: the Provision is enacted at
+  02:15, mid-conversation. The farewell with words is refused `PermissionDenied`, with no `spoke` and no end. The
+  wordless farewell a minute later is accepted, states `conversation-ended { farewell }`, and parts the pair.
+- **Mutant M-D10.** The words-permission check was removed. **CAUGHT** by that test.
+
+**Nit: unreadable Provisions.** A farewell now refuses `PreconditionFailed` when the in-force record cannot be read,
+exactly as `talk` does, instead of judging space with the default reach.
+
+**Nit: load-time refusal.** `tests/provisions.rs` `a_rule_naming_end_conversation_is_refused_at_load_with_or_without_a_provision`
+checks two rules that name `end-conversation`: a region rule under `while: cafe-quiet`, and a plain rule. Both are
+refused at load.
+
+**Local validation:** PASS for `cargo test -p mineworld-conversation` (lib 3, presence 14, closings 8, process 4,
+forgetting 1, provisions 7), clippy and fmt.
+
+**CI on `60542ebe5` was red, with one real failure, from this branch** (impact-core 5/6; removability 3d 3/6 and lm
+3/6). `tools/cli/tests/reference.rs` `the_checked_in_reference_is_what_this_build_generates` failed: the ARC-384 →
+ARC-390 renumbering in §13.6 changed the `longest_minutes` doc comment, which the generated reference
+(`interaction-list.md`, `schema/configure-conversation.schema.json`) prints, and the reference had not been
+regenerated after the merge. Fixed by regenerating it (`mineworld reference --out docs/reference`); the diff is
+exactly `ARC-384` → `ARC-390` in three descriptions. `cargo test -p mineworld-cli --test reference`: 9 passed. Not
+a flake.
+
+### 13.8 Merge with main after HOME-b (#818), re-recorded once (2026-12-11)
+
+- **The merge.** HOME-b re-recorded the same goldens and baselines, and added `home v1` to the composition lines.
+  Main's fixtures and `baselines.txt` were taken, and the composition lines carry both `home v1` and
+  `conversation v7`. Merge commit `5a3b7b55d`.
+- **One heavy-job slot hold** (`_evidence/cc-a/slot-job-3.sh`) ran the following.
+  - Tests, all PASS: conversation (provisions 7), rule-controller 108, motivated 68; clippy; `client_text`;
+    `reference`; `inspect`; `social_composition`; `sleep_until`.
+  - The three summary goldens, re-recorded: the decisions 30-day golden (from the binary), the posture writer, and
+    lakeside (from its test's output, with a dated `# reason` line). Each moved **only its history fingerprint line**
+    against HOME-b's fixtures.
+  - A long record of `5a3b7b55d` (2 491 s).
+  - A long record of **main `3066650a8` itself** (2 033 s, temporary worktree `base-cc-a3`, since removed). It passes
+    main's committed `baselines.txt`, so it is main's own record.
+- **V4 against main's own record: PASS** (scratch `cca_cmp2.py`; every key of the four worlds compared).
+  - **Summary lines.** Across all four summaries per world (30 days saved, 300 in memory, 300 saved, 1 000 in memory),
+    the only lines that differ are the four `history` fingerprint lines per world. The fact counts are equal.
+  - **Other moved keys, each explained:**
+    - `manifest` and `manifest-300s` move with the composition (conversation v7);
+    - `summary-*` digests move with their fingerprint line;
+    - `table*.facts` chunks move with the `conversation-ended` payloads, which gain `how`;
+    - `table*.sealed` and `table*.snapshots` move with those facts and with the Process state shape.
+  - **Unchanged:** every table's row count, and the journal tables (`journal-300s`).
+- **`baselines.txt`.** Written from `5a3b7b55d`'s record. Five keys move in each world; `journal-300s` does not.
+  There are exactly four `reason CC-a #815 … after HOME-b #818` lines, one per world. `baseline check` PASSES.

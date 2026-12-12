@@ -856,6 +856,14 @@ msgstr ""
 msgid "action.talk.done"
 msgstr ""
 
+#. Say goodbye to {target}
+msgid "action.end-conversation"
+msgstr ""
+
+#. You said goodbye to {target}
+msgid "action.end-conversation.done"
+msgstr ""
+
 #. Invite {target} to…
 msgid "action.invite"
 msgstr ""
@@ -1146,6 +1154,10 @@ msgstr ""
 
 #. the world did not understand that
 msgid "reason.malformed-payload"
+msgstr ""
+
+#. conversation closed
+msgid "reason.conversation-closed"
 msgstr ""
 
 #. malformed frame
