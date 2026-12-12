@@ -553,6 +553,17 @@ class ExecutionTests(unittest.TestCase):
                 targets.add(name)
         self.assertEqual(targets, set(ci_impact.CLIENT_SCANS))
 
+    def test_only_the_nightly_report_may_dispatch_workflows(self):
+        """#775: the nightly's report job dispatches an overdue weekly, so it alone holds `actions: write`; no other
+        job of nightly.yml, and no workflow-level `permissions`, grants it."""
+        text = (ci_layer.ROOT / ".github" / "workflows" / "nightly.yml").read_text(encoding="utf-8")
+        self.assertEqual(text.count("actions: write"), 1)
+        before = text[: text.index("actions: write")]
+        jobs = re.findall(r"^  ([a-z][a-z0-9-]*):$", before, re.MULTILINE)
+        self.assertEqual(jobs[-1], "report")
+        top = text[: text.index("\njobs:\n")]
+        self.assertNotIn("actions: write", top)
+
     def test_fast_installs_godot_only_when_the_change_can_reach_the_parse(self):
         """DP-2 (operator, 2026-12-05): `fast`'s Godot action, the GDScript parse and the slice-probe regression run
         only when `changes` says `gdscript`; no other step of `fast` is gated on it. Read as text."""
