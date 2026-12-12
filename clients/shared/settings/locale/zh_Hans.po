@@ -648,6 +648,12 @@ msgstr "和{target}说话"
 msgid "action.talk.done"
 msgstr "你和{target}说了话"
 
+msgid "action.end-conversation"
+msgstr "和{target}道别"
+
+msgid "action.end-conversation.done"
+msgstr "你和{target}道了别"
+
 msgid "action.invite"
 msgstr "邀请{target}去…"
 
@@ -867,6 +873,9 @@ msgstr "现在还做不到"
 
 msgid "reason.malformed-payload"
 msgstr "世界没有理解这个请求"
+
+msgid "reason.conversation-closed"
+msgstr "对话已结束"
 
 msgid "reason.malformed_frame"
 msgstr "消息格式有误"

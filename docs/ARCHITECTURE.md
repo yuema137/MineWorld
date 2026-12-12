@@ -171,6 +171,15 @@ third time, while neither reduction changes what the other reads. And the persis
 all its facts in one transaction, so a crash leaves the whole sale or none of it. Each owner still writes only its
 own state.
 
+**How `mineworld-kernel` enforces it.** A write needs the owning system's `WriteToken`. Tokens are never
+constructed, only granted, and the one act that grants one is installing a system into a `World`. A running system
+is handed a `WorldView`, never the store. Reads stay open: any system may read any component, and a component whose
+owner is not installed reads as absent, not as an error. The cases that must not compile (a write to state the
+system does not own, a forged token, an outside crate building its own issuer of write capability) are tests in
+`kernel/tests/compile_fail/`. The rule's edges, including the attempts that do compile and what closes them, are
+recorded in `.structured-coding/plans/mvp0/step-03-kernel-and-systems.md` §2.10.2 and §4.8. Until this paragraph,
+the kernel's README was their only pointer.
+
 ---
 
 # 5. Time, scheduling, and processes

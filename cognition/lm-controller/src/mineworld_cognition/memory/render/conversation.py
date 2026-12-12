@@ -1,5 +1,7 @@
-"""The conversation pack's facts: `spoke {speaker, listener, utterance}` and `conversation-started
-{speaker, listener}`."""
+"""The conversation pack's facts: `spoke {speaker, listener, utterance}`, `conversation-started
+{speaker, listener}` and `conversation-ended {speaker, listener, first_line_at, last_line_at, lines, how}`
+(action-duration D-AD-1: the end gives the conversation its extent in world time; pr-conversation-closings
+D-CC-3: `how` it ended, absent before schema 2)."""
 
 from __future__ import annotations
 
@@ -8,6 +10,7 @@ from typing import Literal
 from mineworld_sdk.wire.contract import PerceivedEvent
 from mineworld_sdk.wire.ids import EntityId, EntityIdField
 
+from mineworld_cognition.compress.summarize import clock, counted, day_number
 from mineworld_cognition.memory.names import NameBook
 from mineworld_cognition.memory.render import (
     Payload,
@@ -35,6 +38,24 @@ class Started(Payload):
     listener: PersonRef
 
 
+class Farewell(Payload):
+    by: PersonRef
+
+
+class TookLeave(Payload):
+    farewell: Farewell
+
+
+class Ended(Payload):
+    speaker: PersonRef
+    listener: PersonRef
+    first_line_at: int
+    last_line_at: int
+    lines: int
+    how: Literal["silence", "length", "begun-anew"] | TookLeave = "silence"
+    """How it ended (pr-conversation-closings D-CC-3, schema 2). A schema-1 payload has none: a silence."""
+
+
 def _between(
     speaker: EntityId, listener: EntityId, me: EntityId, names: NameBook, verb: str
 ) -> str:
@@ -51,8 +72,12 @@ SPOKEN_BY_ME = 600
 OVERHEARD = 200
 STARTED_WITH_ME = 400
 STARTED_WITHOUT_ME = 150
+ENDED_WITH_ME = 300
+ENDED_WITHOUT_ME = 100
 """Base importance (pr-fg-b §5.4): a line addressed to me, said by me, overheard; a conversation I am in,
-or one between others."""
+or one between others. A conversation's end ranks below its start and below the generic 500: what was said
+is already held line by line, and the end adds only the extent (action-duration D-AD-1; structural
+constants, never fitted, ARC-23)."""
 
 EXCHANGE_KINDS: tuple[str, ...] = ("spoke",)
 """The event types that are words exchanged between two people. A record of one of them whose only
@@ -79,3 +104,49 @@ def conversation_started(fact: PerceivedEvent, me: EntityId, names: NameBook) ->
     gist = _between(speaker, listener, me, names, "started talking with")
     importance = STARTED_WITH_ME if me in (speaker, listener) else STARTED_WITHOUT_ME
     return Rendered(gist, counterparts(fact, me), "notable", speaker == me, importance)
+
+
+def conversation_ended(fact: PerceivedEvent, me: EntityId, names: NameBook) -> Rendered:
+    """`I talked with Bob, Day 1, 12:30\N{EN DASH}12:34 (4 exchanges)`, or `Bob talked with Carol, …`.
+
+    The span and the count are written in recall's labelled fields (an episode's `Day n, HH:MM\N{EN DASH}HH:MM`,
+    `Day n HH:MM` at each end when it crosses midnight, and `n exchanges`), so no other number stands in the line
+    (pr-s10-p4 §5.5, AP4-4 (d))."""
+    payload = decode(Ended, fact)
+    if payload is None:
+        return fallback(fact, me, names)
+    speaker, listener = payload.speaker.entity, payload.listener.entity
+    began = speaker == me
+    first, last = payload.first_line_at, payload.last_line_at
+    if day_number(last) == day_number(first):
+        span = f"Day {day_number(first)}, {clock(first)}\N{EN DASH}{clock(last)}"
+    else:
+        span = f"Day {day_number(first)} {clock(first)} to Day {day_number(last)} {clock(last)}"
+    if me == listener:
+        speaker, listener = listener, speaker
+    gist = f"{_between(speaker, listener, me, names, 'talked with')}, {span} ({counted(payload.lines, 'exchange')})"
+    gist += _closing(payload.how, speaker, listener, me, names)
+    importance = ENDED_WITH_ME if me in (speaker, listener) else ENDED_WITHOUT_ME
+    return Rendered(gist, counterparts(fact, me), "notable", began, importance)
+
+
+def _closing(
+    how: Literal["silence", "length", "begun-anew"] | TookLeave,
+    speaker: EntityId,
+    listener: EntityId,
+    me: EntityId,
+    names: NameBook,
+) -> str:
+    """How it ended, as the fact states it and nothing more (pr-conversation-closings C2): a farewell by
+    either, `; Bob and I said goodbye`; a length closing, `; we talked until we had to stop`; a silence or a
+    line begun anew adds nothing to the extent line."""
+    if me in (speaker, listener):
+        other = names.person(listener if speaker == me else speaker)
+        pair, we = f"{other} and I", "we"
+    else:
+        pair, we = f"{names.person(speaker)} and {names.person(listener)}", "they"
+    if isinstance(how, TookLeave):
+        return f"; {pair} said goodbye"
+    if how == "length":
+        return f"; {we} talked until {we} had to stop"
+    return ""

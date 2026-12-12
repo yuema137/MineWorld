@@ -124,6 +124,10 @@ class Server:
         """What the server has written to its standard error so far (for a failure message)."""
         return "".join(self._stderr)
 
+    def exit_code(self) -> int | None:
+        """The server process's exit code, or `None` while it runs (for a failure message)."""
+        return self._process.poll()
+
     def stop(self) -> None:
         """Kills the process (`TerminateProcess` / `SIGKILL`, no graceful shutdown) and waits for it to exit, so
         its save is closed before anything reads it."""

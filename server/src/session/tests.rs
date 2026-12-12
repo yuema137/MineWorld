@@ -13,7 +13,7 @@ use axum::extract::ws::Message;
 use futures_util::sink;
 use mineworld_contracts::{EntityId, EntityKey, WorldTime};
 
-use super::{Greeting, greet};
+use super::{Greeted, Greeting, greet};
 use crate::admin::registry::{Joined, Registry};
 use crate::admission::{Credential, CredentialKind, Nickname, SeatRights};
 use crate::protocol::{
@@ -100,7 +100,10 @@ async fn a_session_is_listed_before_its_welcome_is_sent() {
 
     let listed = greet(&mut socket, &registry, greeting()).await;
 
-    assert!(listed.is_some(), "both frames were sent");
+    assert!(
+        matches!(listed, Greeted::Welcomed(_)),
+        "both frames were sent"
+    );
     assert_eq!(
         *seen.lock().unwrap_or_else(PoisonError::into_inner),
         vec![
@@ -125,7 +128,10 @@ async fn a_connection_that_goes_during_its_welcome_is_not_left_listed() {
 
     let listed = greet(&mut socket, &registry, greeting()).await;
 
-    assert!(listed.is_none(), "the welcome could not be sent");
+    assert!(
+        matches!(listed, Greeted::NotWelcomed),
+        "the welcome could not be sent: never welcomed, so nothing is held (#760)"
+    );
     assert!(
         registry.listed().is_empty(),
         "a session that was never seated on the wire is not listed"

@@ -1,0 +1,42 @@
+# F-Ni-4 fixture (ARC-330 F-Ni-4 note; pr-s35-nj-chained-give-way.md; tools/cli/tests/give_way_restart.rs):
+# Market Town's apartments as the town draws them, with its twelve residents where they lay at 05:00 on
+# day 16 (seed 7, all seats motivated). Only Alice is a seat, with a routine that sends her to the street
+# from the first consult; the other eleven are not seats, so they never act and stand where they lay. No
+# needs, sleep or decision list: the scene is the geometry and the people, not any controller's tuning.
+world:
+  id: give-way-apartments
+  name: Give-way Apartments
+  version: 0.1.0
+  license: MIT
+
+mineworld: "^0.1"
+
+systems:
+  - presence
+  - movement
+  - bodies
+  - schedule
+
+places:
+  - apartments
+  - street
+
+population:
+  - alice
+  - bob
+  - carol
+  - dev
+  - erin
+  - felix
+  - grace
+  - hana
+  - ivan
+  - otto
+  - vera
+  - wes
+
+seats:
+  - alice
+
+settlement:
+  kind: none

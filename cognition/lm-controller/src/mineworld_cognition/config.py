@@ -194,6 +194,16 @@ class BackendConfig(ConfigModel):
         ),
     )
 
+    consult_deadline_s: Annotated[int, Field(ge=1, le=120)] | None = Field(
+        default=None,
+        description=(
+            "Wall seconds from a trigger's receipt to the submit for the seats whose `social` tier uses this "
+            "backend, from 1 to 120: a slow local model may need more than a hosted one. It is keyed on the backend "
+            "of the `social` tier, and applies to every consult of those seats, even one routed to another tier. "
+            "Between a seat's own override and `[controller]` consult_deadline_s; unset uses `[controller]`."
+        ),
+    )
+
     retry: RetryConfig | None = Field(
         default=None,
         description=(
@@ -367,6 +377,14 @@ class ControllerConfig(ConfigModel):
             " part begin, from 5 to 120."
         ),
     )
+    shuffle_people: bool = Field(
+        default=False,
+        description=(
+            "Whether the prompt shows `People here` and `I can talk to` in an order drawn per consult from the seat,"
+            " the trigger and the world instant (G-13), so that a person's place in a list carries no information;"
+            " `false` keeps the world's order. The draw is seeded, so a recording replays."
+        ),
+    )
     feeling: bool = Field(
         default=True,
         description=(
@@ -449,6 +467,9 @@ class ControllerOverrides(ConfigModel):
     locale: SeatLocale | None = Field(
         default=None, description="Overrides `[controller]` locale for this seat."
     )
+    shuffle_people: bool | None = Field(
+        default=None, description="Overrides `[controller]` shuffle_people for this seat."
+    )
 
 
 class LayerConfig(ConfigModel):
@@ -527,9 +548,15 @@ def layer_policy(
 
 
 def controller_for(config: CognitionConfig, seat: str) -> ControllerConfig:
-    """The seat's controller bounds: `[controller]` with the seat's overrides applied, validated."""
+    """The seat's controller bounds: `[controller]`, then the `consult_deadline_s` of the backend its `social` tier
+    uses (B2, operator ruling 2026-12-07: a reply deadline per backend), then the seat's own overrides, validated."""
     seat_override = config.seat_overrides.get(seat)
     merged = config.controller.model_dump()
+    # Keyed on the `social` tier's backend: a seat's consults go through that tier today, and the deadline applies to
+    # every consult of the seat, even one a later change routes to another tier (red team 774-771 N4).
+    social = config.backends.get(config.tiers.get("social", ""))
+    if social is not None and social.consult_deadline_s is not None:
+        merged["consult_deadline_s"] = social.consult_deadline_s
     if seat_override is not None:
         merged.update(seat_override.controller.model_dump(exclude_none=True))
     return ControllerConfig.model_validate(merged)

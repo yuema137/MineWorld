@@ -77,10 +77,12 @@ impl System for BodiesSystem {
     /// (`ARC-330`'s 2026-11-29 note), which changes results, so a version-9 save is refused too. Version
     /// 11: a person moved by somebody else lands only where the wayfinder can plan a route back to where
     /// they stood (`ARC-330`'s F-Ni-3 note), which changes results, so a version-10 save is refused too.
-    /// A Rapier upgrade also
+    /// Version 12: a person in the way with nowhere to step may take a point up to two idle neighbours
+    /// step aside from (`ARC-330`'s F-Ni-4 note), which changes results, so a version-11 save is
+    /// refused too. A Rapier upgrade also
     /// changes results, so it bumps this version with it (`DEP-13`; `tests/rapier_pin.rs` holds the
     /// two together).
-    const VERSION: SystemVersion = SystemVersion::new(11);
+    const VERSION: SystemVersion = SystemVersion::new(12);
 
     /// Depends on presence (where people are, and the seam this pack resolves through); owns the
     /// shapes of places and objects and where the objects lie; provides `kick`, `throw` and `shove`;

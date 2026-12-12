@@ -159,7 +159,8 @@ pub fn no_flag() -> Variant {
 pub fn governed(governance: &str, employment: &str, order: [&str; 2]) -> Variant {
     let variant = copied(MARKET, "governed");
     rewrite(&variant.path.join("world.yaml"), |text| {
-        let text = text.replacen("  - posture\n\n", "  - posture\n  - governance\n\n", 1);
+        // Appended after `home`, the last of Market Town's `systems:` since HOME-b (ARC-388).
+        let text = text.replacen("  - home\n\n", "  - home\n  - governance\n\n", 1);
         let configured = format!("  - needs\n  - {}\n  - {}\n\n", order[0], order[1]);
         let text = text.replacen("  - needs\n\n", &configured, 1);
         assert!(text.contains("  - governance\n\n") && text.contains(&configured));
@@ -176,6 +177,39 @@ pub fn governed(governance: &str, employment: &str, order: [&str; 2]) -> Variant
         }
         rewrite(&person, |text| {
             assert!(text.contains("\ntags:\n"), "{person:?} lists its tags");
+            text.replacen("\ntags:\n", "\ntags:\n  - resident\n", 1)
+        });
+    }
+    variant
+}
+
+/// quiet-café Market Town (`pr-g20-a1-region-while.md` §5.3): `governance` enabled and configured with
+/// `governance`, `conversation` configured with `conversation`, and every person but the visitor and the
+/// wanderer tagged `resident`.
+pub fn quiet_cafe(governance: &str, conversation: &str) -> Variant {
+    let variant = copied(MARKET, "quiet-cafe");
+    rewrite(&variant.path.join("world.yaml"), |text| {
+        // After `home`, the last of Market Town's `systems:` since HOME-b (ARC-388).
+        let text = text.replacen("  - home\n\n", "  - home\n  - governance\n\n", 1);
+        let configured = "  - needs\n  - governance\n  - conversation\n\n";
+        let text = text.replacen("  - needs\n\n", configured, 1);
+        assert!(text.contains("  - governance\n\n") && text.contains(configured));
+        text
+    });
+    std::fs::write(variant.path.join("configure/governance.yaml"), governance).expect("writable");
+    std::fs::write(
+        variant.path.join("configure/conversation.yaml"),
+        conversation,
+    )
+    .expect("writable");
+    for person in files(&variant.path.join("people")) {
+        let name = person
+            .file_stem()
+            .map(|stem| stem.to_string_lossy().into_owned());
+        if matches!(name.as_deref(), Some("visitor" | "wanderer")) {
+            continue;
+        }
+        rewrite(&person, |text| {
             text.replacen("\ntags:\n", "\ntags:\n  - resident\n", 1)
         });
     }

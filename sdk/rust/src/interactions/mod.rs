@@ -39,7 +39,7 @@ pub use decl::{ActionDecl, Audience, Effect, FactDecl, Position, Role, SectionDe
 pub use lookup::{
     Consequence, Interactions, Ruling, SectionConfigured, conditions, consequence, declare,
     install, parameters, parameters_unplaced, parameters_unplaced_while, parameters_while, permits,
-    reduce, ruling,
+    permits_while, reduce, ruling, ruling_while,
 };
 pub use resolve::{Chosen, Resolution, Resolved, resolve};
 pub use schema::Declarations;
@@ -100,7 +100,9 @@ pub trait InteractionSection:
     /// `while: <condition>`, an opaque [`Condition`] id that applies the entry only while the condition
     /// holds. Which facts make a condition hold is the pack's to say; it passes the set that holds to
     /// [`parameters_while`]. Off by default: a `while` in the section of a pack that does not answer
-    /// conditions is refused at its line and column. Rules, consequences and regions never carry one.
+    /// conditions is refused at its line and column. A region's rule entry may carry one too (`ARC-384`),
+    /// looked up with [`permits_while`] and [`ruling_while`]; world-level rules, consequences and a region's
+    /// parameter entries never do.
     const CONDITIONS: bool = false;
 
     /// Its compiled reference lists (`ARC-63` item 4): always `default`, today's behaviour.

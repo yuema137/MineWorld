@@ -916,3 +916,35 @@ Which kinds a surveyor tracks.
 The sort of thing an item kind is, such as drink, food or goods: 1 to 32 of a-z, 0-9 and -, not beginning or ending with -.
 
 **Type:** text. **Bounds:** matches `^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$`.
+
+<a id="section-home"></a>
+
+## `home`
+
+Written under the key `home` in `people/<key>.yaml`.
+Read by the `home` system (package `mineworld-home`), which a world enables in `systems:`. A file whose world does not enable it is refused.
+
+This person's home.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `place` | [EntityKey](#section-home-entitykey) | yes | — | — | This person's home: a place key. Several people may name the same place; they are housemates. Leave the section out for someone with no home here. |
+
+Any other key is refused with `unknown field`, naming the key.
+
+Example:
+
+```yaml
+home:
+  place: apartments
+```
+
+### Types used above
+
+<a id="section-home-entitykey"></a>
+
+#### `EntityKey`
+
+An authoring key: the name of a file in people/, places/, items/ or organizations/ without .yaml. 1 to 64 lowercase letters, digits, - and _, not starting or ending with - or _.
+
+**Type:** text. **Bounds:** 1 to 64 characters; matches `^[a-z0-9]([a-z0-9_-]*[a-z0-9])?$`.

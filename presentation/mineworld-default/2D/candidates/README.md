@@ -32,7 +32,7 @@ the cutouts.
 
 Everything except `ground_*` has a real alpha channel and has been normalized (alpha peak raised
 to 255, edge colour bled 8px outwards so scaling does not produce a dark fringe). See
-`tools/asset_generation/README.md`.
+`tools/asset_generation/GENERATION.md`.
 
 ## What was filtered, and what was not
 

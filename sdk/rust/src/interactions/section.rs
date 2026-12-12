@@ -329,7 +329,7 @@ macro_rules! parameters {
 /// A parameter block's partial twin, for a section of `S`.
 pub type Partial<S> = <<S as InteractionSection>::Parameters as Parameters>::Partial;
 
-/// A rule: an action, its selectors, and what it says.
+/// A rule: an action, its selectors, what it says, and the condition it applies under.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct RuleEntry {
     /// The action.
@@ -338,6 +338,11 @@ pub struct RuleEntry {
     pub selectors: Selectors,
     /// Permit or forbid.
     pub effect: Effect,
+    /// `while:` — the condition the rule applies under, or none: it always applies. Only a region's rule of a
+    /// pack that answers conditions carries one (`ARC-384`). Absent from the encoding when none, so a section
+    /// without it encodes as before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub condition: Option<Condition>,
 }
 
 /// A parameter entry: its selectors, the condition it applies under, and the fields it sets.
@@ -740,6 +745,7 @@ fn rule<'de, S: InteractionSection, A: MapAccess<'de>>(
 ) -> Result<RuleEntry, A::Error> {
     let mut action = None;
     let mut effect = None;
+    let mut condition = None;
     let mut selectors = Selectors::any();
     let mut named: Vec<Role> = Vec::new();
     while let Some(key) = map.next_key::<String>()? {
@@ -768,7 +774,7 @@ fn rule<'de, S: InteractionSection, A: MapAccess<'de>>(
                 action = Some(declared);
             }
             "effect" => effect = Some(map.next_value::<Effect>()?),
-            "while" => return Err(A::Error::custom(WHILE_ON_PARAMETERS_ONLY)),
+            "while" => condition = Some(rule_condition::<S, A>(&mut map, in_region)?),
             other => match Role::named(other) {
                 Some(role) => {
                     let selector: Selector = map.next_value()?;
@@ -799,11 +805,32 @@ fn rule<'de, S: InteractionSection, A: MapAccess<'de>>(
         action: action.action.clone(),
         selectors,
         effect,
+        condition,
     })
 }
 
+/// A rule's `while` value (`ARC-384`): accepted on a region's rule of a pack that answers conditions
+/// ([`InteractionSection::CONDITIONS`]); refused, while the decoder stands at it, on a world-level rule and in
+/// the section of a pack that answers none.
+fn rule_condition<'de, S: InteractionSection, A: MapAccess<'de>>(
+    map: &mut A,
+    in_region: bool,
+) -> Result<Condition, A::Error> {
+    if !S::CONDITIONS {
+        return Err(A::Error::custom(format!(
+            "'while' is not a key of the rules of '{}': it answers no condition",
+            S::ID.as_str()
+        )));
+    }
+    if !in_region {
+        return Err(A::Error::custom(WHILE_ON_PARAMETERS_ONLY));
+    }
+    map.next_value()
+}
+
 /// The refusal of `while` anywhere but a parameter entry of the world's section (`ARC-380`).
-const WHILE_ON_PARAMETERS_ONLY: &str = "'while' is a key of parameter entries only: a rule, a consequence or a region carries no condition";
+const WHILE_ON_PARAMETERS_ONLY: &str = "'while' is a key of parameter entries and of a region's rules only: \
+     a world-level rule, a consequence or a region's parameter entry carries no condition";
 
 fn param<'de, S: InteractionSection, A: MapAccess<'de>>(
     mut map: A,

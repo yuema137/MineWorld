@@ -176,9 +176,10 @@ fn a_pack_that_answers_no_condition_refuses_while_at_its_line_and_column() {
     decoded::<Silent>("{ \"parameters\": [ { \"rate\": 5 } ] }").expect("decodes");
 }
 
-/// `while` belongs to the world's parameter entries only.
+/// `while` belongs to the world's parameter entries and a region's rules (`ARC-384`): a world-level rule, a
+/// consequence and a region's parameter entry are refused.
 #[test]
-fn while_in_a_rule_a_consequence_or_a_region_is_refused() {
+fn while_in_a_world_rule_a_consequence_or_a_region_parameter_is_refused() {
     for json in [
         r#"{ "rules": [ { "action": "probe-act", "effect": "forbid", "while": "fines" } ] }"#,
         r#"{ "consequences": [ { "fact": "probe-fact", "while": "fines", "biography": "on" } ] }"#,
@@ -186,7 +187,7 @@ fn while_in_a_rule_a_consequence_or_a_region_is_refused() {
     ] {
         let refusal = decoded::<Answers>(json).expect_err(json);
         assert!(
-            refusal.contains("'while' is a key of parameter entries only")
+            refusal.contains("'while' is a key of parameter entries and of a region's rules only")
                 && refusal.contains("line 1"),
             "{refusal}"
         );
@@ -320,4 +321,103 @@ fn a_section_without_while_encodes_no_new_key() {
         resolved(r#"{ "parameters": [ { "while": "fines", "rate": 5 } ] }"#).expect("resolves");
     let encoded = Answers::encode(&with);
     assert_eq!(Answers::decode(&encoded).expect("decodes"), with);
+}
+
+// ---- `while:` on a region's rule entries (`ARC-384`; `pr-g20-a1-region-while.md`) -----------------------------
+
+/// The effect of `probe-act` at the café, for a person with `tags`, while `ids` hold.
+fn at_cafe(json: &str, tags: &Tags, ids: &[&str]) -> Option<mineworld_sdk::interactions::Effect> {
+    let resolved = resolved(json).expect("resolves");
+    let subjects = RoleSubjects::none().with(Role::Actor, EntityType::Person, tags);
+    resolved
+        .at(Some(&EntityKey::new("cafe").expect("a key")))
+        .rule_effect_while(&classes(), &ACT, &subjects, &held(ids))
+}
+
+/// A region's rule may carry `while`; a world-level rule may not, nor any rule of a pack that answers no
+/// condition — each refused at its line and column.
+#[test]
+fn while_on_a_region_rule_is_accepted_only_for_a_pack_that_answers_conditions() {
+    let region = r#"{ "regions": { "cafe": { "rules": [
+        { "action": "probe-act", "effect": "forbid", "while": "quiet" } ] } } }"#;
+    let resolved = resolved(region).expect("accepted");
+    assert_eq!(resolved.conditions(), held(&["quiet"]));
+    let refusal = decoded::<Silent>(region).expect_err("refused");
+    assert!(
+        refusal.contains("'while' is not a key of the rules of 'silent'")
+            && refusal.contains("line 2"),
+        "{refusal}"
+    );
+    let world = decoded::<Answers>(
+        r#"{ "rules": [ { "action": "probe-act", "effect": "forbid", "while": "quiet" } ] }"#,
+    )
+    .expect_err("refused");
+    assert!(
+        world.contains("region's rules only") && world.contains("line 1"),
+        "{world}"
+    );
+}
+
+/// The five precedence cases (A1 acceptance 2), at the café.
+#[test]
+fn region_rule_precedence_is_specificity_then_held_condition_then_forbid() {
+    use mineworld_sdk::interactions::Effect::{Forbid, Permit};
+    let (plain, exempt) = (person(&[]), person(&["exempt"]));
+    // An unconditional permit against a held conditional forbid of equal specificity: forbid.
+    let quiet = r#"{ "regions": { "cafe": { "rules": [
+        { "action": "probe-act", "effect": "permit" },
+        { "action": "probe-act", "effect": "forbid", "while": "quiet" } ] } } }"#;
+    assert_eq!(at_cafe(quiet, &plain, &["quiet"]), Some(Forbid));
+    // A conditional rule whose condition does not hold is ignored.
+    assert_eq!(at_cafe(quiet, &plain, &[]), Some(Permit));
+    assert_eq!(at_cafe(quiet, &plain, &["other"]), Some(Permit));
+    // A held conditional permit against an unconditional forbid: permit.
+    let open = r#"{ "regions": { "cafe": { "rules": [
+        { "action": "probe-act", "effect": "forbid" },
+        { "action": "probe-act", "effect": "permit", "while": "open" } ] } } }"#;
+    assert_eq!(at_cafe(open, &plain, &["open"]), Some(Permit));
+    assert_eq!(at_cafe(open, &plain, &[]), Some(Forbid));
+    // Two held conditionals disagreeing: forbid.
+    let both = r#"{ "regions": { "cafe": { "rules": [
+        { "action": "probe-act", "effect": "permit", "while": "open" },
+        { "action": "probe-act", "effect": "forbid", "while": "quiet" } ] } } }"#;
+    assert_eq!(at_cafe(both, &plain, &["open", "quiet"]), Some(Forbid));
+    assert_eq!(at_cafe(both, &plain, &["open"]), Some(Permit));
+    // A more specific unconditional rule beats a less specific held conditional one.
+    let specific = r#"{ "regions": { "cafe": { "rules": [
+        { "action": "probe-act", "actor": "exempt", "effect": "permit" },
+        { "action": "probe-act", "effect": "forbid", "while": "quiet" } ] } } }"#;
+    assert_eq!(at_cafe(specific, &exempt, &["quiet"]), Some(Permit));
+    assert_eq!(at_cafe(specific, &plain, &["quiet"]), Some(Forbid));
+}
+
+/// With nothing held, the lookup is exactly `rule_effect`; a world rule elsewhere is untouched, and a
+/// section without `while` on a rule encodes no new key.
+#[test]
+fn nothing_held_is_the_old_lookup_and_the_old_encoding() {
+    let json = r#"{ "rules": [ { "action": "probe-act", "effect": "permit" } ],
+        "regions": { "cafe": { "rules": [
+        { "action": "probe-act", "effect": "forbid", "while": "quiet" } ] } } }"#;
+    let resolved = resolved(json).expect("resolves");
+    let tags = person(&[]);
+    let subjects = RoleSubjects::none().with(Role::Actor, EntityType::Person, &tags);
+    let cafe = resolved.at(Some(&EntityKey::new("cafe").expect("a key")));
+    assert_eq!(
+        cafe.rule_effect(&classes(), &ACT, &subjects),
+        cafe.rule_effect_while(&classes(), &ACT, &subjects, &BTreeSet::new())
+    );
+    assert_eq!(
+        resolved
+            .base
+            .rule_effect_while(&classes(), &ACT, &subjects, &held(&["quiet"])),
+        Some(mineworld_sdk::interactions::Effect::Permit),
+        "the condition lives in the café's region only"
+    );
+    let plain = self::resolved(
+        r#"{ "regions": { "cafe": { "rules": [
+        { "action": "probe-act", "effect": "forbid" } ] } } }"#,
+    )
+    .expect("resolves");
+    let bytes = String::from_utf8(Answers::encode(&plain)).expect("utf-8");
+    assert!(!bytes.contains("condition"), "{bytes}");
 }

@@ -69,6 +69,10 @@ class DecisionInput(CognitionModel):
         default=NO_ATTRIBUTES, exclude_if=lambda value: value == NO_ATTRIBUTES
     )
     """Who I am and how I speak (S30-f §5.6); empty in a log written before them, and then left out."""
+    shuffle_people: bool = Field(default=False, exclude_if=lambda value: not value)
+    """Whether the consult showed its people and person-targeted offers in a drawn order (`[controller]
+    shuffle_people`, G-13); the order shown follows from it, the seat, the trigger and `situation.at`
+    (`prompt.shown_situation`). Left out when false, so a log without the switch reads as before."""
 
 
 def _nothing_said(value: tuple[object, ...]) -> bool:
@@ -383,6 +387,7 @@ async def _replay_one(gateway: ModelGateway, logged: DecisionRecord) -> ConsultR
             memory=inputs.memory,
             trigger=inputs.trigger,
             attributes=inputs.attributes,
+            shuffle_people=inputs.shuffle_people,
         ),
         deps,
     )

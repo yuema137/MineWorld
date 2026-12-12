@@ -1,51 +1,42 @@
-# contracts/
+# contracts
 
-The typed vocabulary every other layer speaks: **`mineworld-contracts`**, a Rust crate of pure
-data plus validation and serialization. No storage, no dispatch, no scheduling, no persistence —
-the kernel and the systems depend on this crate, and nothing here depends back.
+**`mineworld-contracts` is the shared vocabulary every part of MineWorld speaks.** It defines the
+typed values that cross a boundary: identifiers (a Person's id is not a Place's id), entities and
+components, an action intent and its answer, an event and its cause, a location, and what an
+observer is shown. It is pure data with validation. There is no storage, no scheduling and no
+networking here.
 
-What exists today:
+## How it fits
 
-```text
-identity     EntityId, EntityKey, EntityType, PersonId / PlaceId / ItemId / OrganizationId,
-             SystemId, ComponentTypeId, RelationTypeId, EventId, ActionId, ProcessId
-entity       Entity, Tag, Tags, LifecycleState, Metadata
-components   Component, ComponentDeclaration, ComponentRecord, ComponentSchemaVersion
-relations    RelationTypeDeclaration, Relation, EntityTypeSet, RelationDirection, SelfEdges
-actions      ActionTypeId, Action, ActionRecord, ActionIntent, ActionResult, Rejection,
-             RejectionCode
-events       EventTypeId, Event, EventRecord, EventEnvelope, Causation, Visibility, Provenance
-spatial      Millimetres, Millidegrees, LocalPosition, Orientation, Location,
-             PlaceRequirement, SpatialRequirement
-observation  Observation, PerceivedEntity, PerceivedEvent, Affordance
-time         WorldTime, SimDuration
-errors       ContractError, IdentifierKind, RelationEnd, MAX_IDENTIFIER_LENGTH
+Everything depends on this crate, and it depends on nothing of MineWorld's. The
+[kernel](../kernel/README.md), the [System Packs](../systems/README.md), the
+[server](../server/README.md) and the clients' protocol all use these types. That is why a 2D client,
+a 3D client and an AI agent can send the same request and read the same answer.
+
+## One example: a position the simulation can replay
+
+A location is a semantic place, optionally refined by a position in it. The position is whole
+millimetres, never floating point:
+
+```rust
+// "6 m along and 8 m across the café's floor": whole millimetres (i32)
+LocalPosition::on_ground(Millimetres::new(6000), Millimetres::new(8000))
 ```
 
-Still to come, in this order: the `System` interface, then the world clock and scheduler.
-
-Five rules govern anything added here, and the crate documentation states them in full: no domain
-concept (no `Money`, no `Hunger`, no `Employment` — those are System Packs), order-deterministic
-collections only, everything serializes, one documented payload-erasure boundary per family
-(`ComponentRecord`, `ActionRecord`, `EventRecord`), and validation in constructors that rejects
-rather than repairs.
-
-Two more, which the spatial and observation contracts exist to keep: **no floating point** — a
-position is `i32` millimetres and an angle is `i32` millidegrees, because positions reach the event
-log and a replay must be exact — and **no renderer concept**, so no mesh, navmesh, collider, camera,
-scene node, animation, skeleton or physics. A client maps a `Location` onto whatever its engine
-uses; the simulation never learns what that was.
+Positions reach the event log, and a replay must give exactly the same world, so the crate has no
+floating-point type at all (`tests/spatial.rs` checks that). It also has no renderer concept: no mesh,
+camera, collider or animation. Each client maps a location onto its own engine.
 
 ```sh
 cargo test -p mineworld-contracts
 cargo doc -p mineworld-contracts --open      # the crate docs are the reference
 ```
 
-Some of the guarantees are checked by code that must *not* compile — a place used where a person
-is required, a component without an owner, a recorded event edited after the fact — in
-[`contracts/tests/compile_fail/`](tests/compile_fail/). One is checked by reading the crate's own
-sources: `tests/spatial.rs` asserts that no floating-point type appears in any of them.
+## Read next
 
-What belongs here and what must never leak in is specified in
-[`../docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) and
-[`../docs/CORE_CONCEPTS.md`](../docs/CORE_CONCEPTS.md).
+- The crate docs ([`src/lib.rs`](src/lib.rs)): the five rules for anything added here, and
+  [`src/spatial.rs`](src/spatial.rs) for the spatial rules.
+- [`tests/compile_fail/`](tests/compile_fail/): mistakes that must not compile, such as a Place
+  used where a Person is required.
+- [`docs/CORE_CONCEPTS.md`](../docs/CORE_CONCEPTS.md): what each term means.
+- [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md): what may and may not leak into this layer.

@@ -9,6 +9,9 @@ routine:
   - { from: "15:00", place: square, label: rounds }
   - { from: "19:00", place: cottages, label: home }
 
+# Home (the `home` System Pack's section, ARC-388): the place of the routine's `home` part.
+home: { place: cottages }
+
 tags:
   - nurse
 

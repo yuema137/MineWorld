@@ -60,9 +60,9 @@
     "hold_slide_mm": 122.2,
     "source": "the 3D client's own Stand and Walk poses of this export, dumped by cast.py ground --dump-pose",
     "source_file": "bob-achterberg.gltf",
-    "source_sha256": "1af70b9b92efb60cca2198244f7c78abab52c5caae8acc3dec16a2a395214033",
-    "source_bin_sha256": "70b4eeca39dc22f96540a61ee9b1ff2d0e0ee0b4f5928ae2777096076e6c43a3",
-    "pose_sha256": "ca41100f85eed2826df6eed0d7ad219a68dec024a302222ca75b7da39492c300",
+    "source_sha256": "b5835e54519e7a625638377b7133e7ca6a1d7f9d416e801050e82c1f85c7d9d4",
+    "source_bin_sha256": "a656ba01c32faedf964310af83d9c56dbd28f222d745078ea2fd1d757040449f",
+    "pose_sha256": "35f6ab1de38d3858ce154c8c37faf3e8aac93b680be8a251ea5fb92899778a0e",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",

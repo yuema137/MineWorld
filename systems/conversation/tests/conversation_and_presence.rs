@@ -548,7 +548,11 @@ fn disabling_conversation_makes_talk_unavailable_with_nothing_else_changing() {
     };
     // Movement offers `walk-to` beside `move` since S15's PR 12n-1 (ARC-75): the other pack's stay.
     // `talk` is Social and comes first since S27-g (offers ordered by declared action category).
-    assert_eq!(offered(&talkative), vec!["talk", "move", "walk-to"]);
+    // Alice and Bob are talking, so the farewell is offered too, also Social (CC-a, D-CC-2).
+    assert_eq!(
+        offered(&talkative),
+        vec!["talk", "end-conversation", "move", "walk-to"]
+    );
     assert_eq!(offered(&silent), vec!["move", "walk-to"]);
 
     // ── What it did not change. ─────────────────────────────────────────────────────────────
@@ -710,6 +714,10 @@ fn a_reply_continues_the_conversation_and_a_later_greeting_starts_another() {
     assert_eq!(event_types(&again), vec!["spoke"]);
 
     let later = WorldTime::from_seconds(NOW.seconds() + CONVERSATION_GAP.seconds() + 1);
+    // The silence passes the gap: the conversation's Process ends it before the next line is heard,
+    // as a run loop advances the clock before a request (`tests/conversation_process.rs` pins the end).
+    let silence = cafe.world.advance_to(later).expect("advances");
+    assert_eq!(event_types(silence.events()), vec!["conversation-ended"]);
     let (_, after_a_silence) = cafe.talk(cafe.alice, cafe.bob, "still here?", later);
     assert_eq!(
         event_types(&after_a_silence),

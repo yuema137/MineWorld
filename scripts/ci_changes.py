@@ -209,8 +209,10 @@ def resolve(mode: str, paths: list[str], workspace: Callable[[], ci_impact.Works
     """The final mode, why, and the impact outputs. An `impact` run whose change set is unknown, whose
     selection fails (a file's text unreadable among them, #713 R2), or that touches a global path becomes `full`
     (fail closed). `versions` builds the reader of a changed file's texts at the merge base and the head."""
-    empty = {"core": "false", "select": "{}", "shards": "[]", "python": "", "godot": "false", "farfield": "false",
-             "removability": "false", "platforms": "false", "python_native": "", "python_native_shards": "[]"}
+    empty = {"core": "false", "select": "{}", "shards": "[]", "python": "", "python_shards": "[]",
+             "python_probe": "false", "godot": "false",
+             "farfield": "false", "removability": "false", "platforms": "false", "python_native": "",
+             "python_native_shards": "[]"}
     if mode != "impact":
         return mode, [], empty
     if not paths:
@@ -227,7 +229,14 @@ def resolve(mode: str, paths: list[str], workspace: Callable[[], ci_impact.Works
         "core": "true" if core["units"] else "false",
         "select": json.dumps(core, separators=(",", ":")),
         "shards": json.dumps(selection.shards(built)),
-        "python": ",".join(sorted(selection.python)),
+        # The memory scale probe (#736, about 13 min) is its own job, `impact-python-probe`, never added to the areas'
+        # job: lm-controller's whole area plus the probe outran 75 minutes on Linux (#788's run 48228567320). Same
+        # selection rule as before (ci_impact PROBE_PATHS puts PROBE_AREA in `selection.python`), split at output.
+        "python": ",".join(sorted(selection.python - {ci_layer.PROBE_AREA})),
+        # The areas' job on Linux, sharded like the native legs so no shard carries more than NATIVE_SHARD_SECONDS:
+        # lm-controller's whole area and `clients/agent` serially outran 75 minutes (#773's run 48367925973).
+        "python_shards": json.dumps(native_shards(selection.python - {ci_layer.PROBE_AREA})),
+        "python_probe": str(ci_layer.PROBE_AREA in selection.python).lower(),
         "godot": str(selection.godot).lower(),
         "farfield": str(selection.farfield).lower(),
         "removability": str(selection.removability).lower(),
@@ -241,7 +250,8 @@ def resolve(mode: str, paths: list[str], workspace: Callable[[], ci_impact.Works
 
 
 def native_shards(areas: set[str]) -> list[str]:
-    """`K/N` for each native Python shard the areas need; none when no area is native."""
+    """`K/N` for each Python shard the areas need (ci_python_shard.shard_count); none for no areas. Used for the
+    native legs and, since #773's cap, for the Linux areas' job too."""
     if not areas:
         return []
     chosen = [(area, command) for area, command in ci_layer.PYTHON_AREA_COMMANDS if area in areas]
