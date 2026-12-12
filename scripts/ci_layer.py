@@ -768,6 +768,11 @@ CARGO_RUNNING = re.compile(r"^\s*(?:Running|Doc-tests)\s+(.*)$")
 # nextest's status line for a failed test: `FAIL [   0.010s] (1/9) mineworld-cli::far_field name` (the
 # counter appears in newer versions); TIMEOUT and SIGSEGV-style aborts are failures too (DEP-163).
 NEXTEST_FAILED = re.compile(r"^\s*(?:FAIL|TIMEOUT|SIGSEGV|SIGABRT|ABORT)\s+\[[^\]]*\]\s+(?:\([^)]*\)\s+)?(\S+)\s+(.+?)\s*$")
+# A test that could not reach its judgement says so: its panic message begins `INCONCLUSIVE:` (the Godot checks
+# killed at their slice limit, client_far_field.rs). libtest prints `thread '<name>' (<id>) panicked at <file>:` and
+# the message on the next line; its summary `test result: FAILED. N passed; M failed; …` counts the failures.
+PANICKED = re.compile(r"^thread '([^']+)'(?: \(\d+\))? panicked at ")
+TEST_RESULT = re.compile(r"^test result: FAILED\. \d+ passed; (\d+) failed;")
 
 
 def is_test(command: list[str]) -> bool:
@@ -787,6 +792,7 @@ def stream(command: list[str]) -> tuple[int, list[str]]:
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
     )
     lines: list[str] = []
+    after_panic = False
     assert process.stdout is not None
     for raw in process.stdout:
         sys.stdout.flush()
@@ -794,9 +800,30 @@ def stream(command: list[str]) -> tuple[int, list[str]]:
         sys.stdout.buffer.flush()
         line = raw.decode("utf-8", errors="replace")
         clean = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", line).rstrip("\r\n")
-        if CARGO_RUNNING.match(clean) or TEST_FAILED.match(clean) or NEXTEST_FAILED.match(clean):
+        if (after_panic or CARGO_RUNNING.match(clean) or TEST_FAILED.match(clean) or NEXTEST_FAILED.match(clean)
+                or PANICKED.match(clean) or TEST_RESULT.match(clean)):
             lines.append(clean)
+        after_panic = bool(PANICKED.match(clean))
     return process.wait(), lines
+
+
+def inconclusive_in(lines: list[str]) -> list[str]:
+    """`test: first line of its message` for each test whose panic message begins `INCONCLUSIVE:`, when every
+    test that failed was one (the `test result:` counts match the panics); otherwise [] and the command failed.
+    A command with no panic and no count proves nothing either way, so it is a failure too."""
+    panics: list[tuple[str, str]] = []
+    failed = 0
+    for index, line in enumerate(lines):
+        panicked = PANICKED.match(line)
+        if panicked:
+            message = lines[index + 1] if index + 1 < len(lines) else ""
+            panics.append((panicked.group(1), message))
+        counted = TEST_RESULT.match(line)
+        if counted:
+            failed += int(counted.group(1))
+    if not panics or failed != len(panics) or not all(m.startswith("INCONCLUSIVE:") for _, m in panics):
+        return []
+    return [f"{name}: {message}" for name, message in panics]
 
 
 def failures_in(lines: list[str]) -> list[str]:
@@ -849,6 +876,7 @@ def run(layer: str, shard: str | None = None, archive: Path | None = None, selec
     commands = commands_of(layer, shard, archive, selection, areas)
     failed: list[tuple[list[str], int]] = []
     failures: list[str] = []
+    inconclusive: dict[int, list[str]] = {}  # index into `failed`: a test command whose every failure was one
     for command in commands:
         print(f"[ci] $ {shlex.join(command)}", flush=True)
         began = time.monotonic()
@@ -865,8 +893,11 @@ def run(layer: str, shard: str | None = None, archive: Path | None = None, selec
                 print(f"[ci] invalid/missing nextest result: {error}", flush=True)
                 status = status or 2
         if status != 0:
+            unreached = inconclusive_in(lines) if is_test(command) and command[:2] == ["cargo", "test"] else []
+            if unreached:
+                inconclusive[len(failed)] = unreached
             failed.append((command, status))
-            failures += failures_in(lines)
+            failures += failures_in(lines) or [f"`{test}`" for test in unreached]
             # A failing `cargo test` does not stop the layer: every later test binary still runs and
             # reports (F-1), and the layer fails at the end. Any other failure stops it, as before.
             if not is_test(command):
@@ -874,7 +905,14 @@ def run(layer: str, shard: str | None = None, archive: Path | None = None, selec
     if failed:
         if measured:
             disk("after (failed)")
-        for command, status in failed:
+        for index, (command, status) in enumerate(failed):
+            if index in inconclusive:
+                # The night reads `inconclusive at:` as INCONCLUSIVE, never as a pass (ci_nightly.judge_job); the
+                # job still fails, so a per-PR gate never reads it as green either.
+                tests = "; ".join(inconclusive[index])
+                print(f"[ci] layer {layer} INCONCLUSIVE at: {shlex.join(command)}: {tests}", flush=True)
+                result(layer, f"inconclusive at: {shlex.join(command)} (exit {status}): {tests}")
+                continue
             print(f"[ci] layer {layer} FAILED at: {shlex.join(command)}", flush=True)
             result(layer, f"failed at: {shlex.join(command)} (exit {status})")
         write_failure_summary(layer, shard, failed, failures)

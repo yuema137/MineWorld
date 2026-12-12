@@ -70,6 +70,8 @@ jobs:
       impact_select: ${{ steps.classify.outputs.impact_select }}
       impact_shards: ${{ steps.classify.outputs.impact_shards }}
       impact_python: ${{ steps.classify.outputs.impact_python }}
+      impact_python_shards: ${{ steps.classify.outputs.impact_python_shards }}
+      impact_python_probe: ${{ steps.classify.outputs.impact_python_probe }}
       impact_godot: ${{ steps.classify.outputs.impact_godot }}
       impact_farfield: ${{ steps.classify.outputs.impact_farfield }}
       impact_removability: ${{ steps.classify.outputs.impact_removability }}
@@ -344,12 +346,19 @@ jobs:
 
   # The selected Python areas on Linux (ci_layer.py `python --areas`): the static checks always, the
   # binary only when an area needs it. Judged by `test`.
+  # Sharded by ci_python_shard.shard_count, as the native legs are (#773's run 48367925973: lm-controller's whole
+  # area, 3348 s, then clients/agent, outran 75 minutes in one job). Each shard runs its share of the selected areas'
+  # units; shard 1 also runs the static checks.
   impact-python:
-    name: impact-python
+    name: impact-python (${{ matrix.shard }})
     needs: changes
     if: >-
       needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_python != '' &&
       github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.changes.outputs.impact_python_shards) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
@@ -361,6 +370,29 @@ jobs:
         with:
           layer: python
           areas: ${{ needs.changes.outputs.impact_python }}
+          shard: ${{ matrix.shard }}
+
+  # The memory scale probe (#736: the café for 70 days through the debug binary, about 13 min) in its own job, when
+  # the impact selection chose it (ci_impact.py PROBE_PATHS, unchanged). Beside lm-controller's whole area in
+  # `impact-python` it outran 75 minutes with every test passed (#788's run 48228567320, job 148128012741, cancelled
+  # at 4453 s), so it never shares that job. Judged by `test`.
+  impact-python-probe:
+    name: impact-python-probe
+    needs: changes
+    if: >-
+      needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_python_probe == 'true' &&
+      github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/layer
+        with:
+          layer: python
+          areas: memory-scale-probe
 
   # The Python areas that hold a platform-marked changed file, natively (scripts/ci_impact.py: a platform path, or
   # a changed `.py` that names the platform anywhere at the base or the head). Only those areas: a binary fan-out
@@ -442,7 +474,7 @@ jobs:
 
   test:
     name: test
-    needs: [changes, test-archive, test-shard, impact-core, impact-python, impact-godot, farfield, python]
+    needs: [changes, test-archive, test-shard, impact-core, impact-python, impact-python-probe, impact-godot, farfield, python]
     if: >-
       always() && !cancelled() && (
       github.event_name == 'workflow_dispatch' ||
@@ -467,6 +499,8 @@ jobs:
           CORE: ${{ needs.impact-core.result }}
           WANT_PYTHON: ${{ needs.changes.outputs.impact_python }}
           PYTHON: ${{ needs.impact-python.result }}
+          WANT_PROBE: ${{ needs.changes.outputs.impact_python_probe }}
+          PROBE: ${{ needs.impact-python-probe.result }}
           WANT_GODOT: ${{ needs.changes.outputs.impact_godot }}
           GODOT: ${{ needs.impact-godot.result }}
           # farfield's own selection, both modes (its `if`): a full run whose clients changed (#697), or an impact
@@ -486,8 +520,9 @@ jobs:
             status=$farfield
             if [ "$WANT_CORE" = true ]; then echo "impact-core: $CORE" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$CORE" = success ] || status=1; fi
             if [ -n "$WANT_PYTHON" ]; then echo "impact-python ($WANT_PYTHON): $PYTHON" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$PYTHON" = success ] || status=1; fi
+            if [ "$WANT_PROBE" = true ]; then echo "impact-python-probe: $PROBE" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$PROBE" = success ] || status=1; fi
             if [ "$WANT_GODOT" = true ]; then echo "impact-godot: $GODOT" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$GODOT" = success ] || status=1; fi
-            if [ "$WANT_CORE" != true ] && [ -z "$WANT_PYTHON" ] && [ "$WANT_GODOT" != true ] && [ "$WANT_FARFIELD" != true ]; then
+            if [ "$WANT_CORE" != true ] && [ -z "$WANT_PYTHON" ] && [ "$WANT_PROBE" != true ] && [ "$WANT_GODOT" != true ] && [ "$WANT_FARFIELD" != true ]; then
               echo "impact: no test reachable from this change beyond fast" | tee -a "$GITHUB_STEP_SUMMARY"
             fi
             exit "$status"
@@ -816,9 +851,11 @@ jobs:
   # (rust-toolchain.toml) and uv (DEP-26) on the runner, and Python from uv, at the floor
   # `requires-python` declares (ARC-48's note of 2026-10-08). macOS installs them the same way as Windows;
   # it ran inside `test-macos (b)` until the ARC-110 re-weigh note of 2026-10-21.
-  # Three shards per platform (#611): one job ran out its 75 minutes on Windows (lm-controller alone took
-  # 3 772 s in run 46100024262); scripts/ci_python_shard.py spreads the area commands and lm-controller's
-  # test files by measured weight, about 1 600 Linux seconds of tests per shard.
+  # Four shards per platform (#611; four since 2026-12-08, ARC-154's note): one job ran out its 75 minutes on
+  # Windows (lm-controller alone took 3 772 s in run 46100024262), and with three the Windows 2/3 shard outran it
+  # again with the memory scale probe (1083 s) beside a 2264 s pytest (job 147060001481). scripts/ci_python_shard.py
+  # spreads the area commands and lm-controller's test files by measured Windows weight, about 2 600 Windows
+  # seconds of tests per shard (FULL_SHARDS; the count here and there must agree).
   python:
     name: python (${{ matrix.os }}, ${{ matrix.shard }})
     needs: changes
@@ -834,7 +871,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-2025, macos-26]
-        shard: [1/3, 2/3, 3/3]
+        shard: [1/4, 2/4, 3/4, 4/4]
     runs-on: ${{ matrix.os }}
     # 75 (S10 P7, D-P7-10): Milestone D adds two 100-simulated-day tests (the store bound and the fallback
     # bound), about 10 minutes each on windows-2025; with them the cognition suite alone took 38 minutes (run 39009565380:

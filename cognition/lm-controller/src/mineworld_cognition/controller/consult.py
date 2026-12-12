@@ -48,7 +48,14 @@ from mineworld_cognition.controller.failures import (
 from mineworld_cognition.controller.fill.base import Fillable
 from mineworld_cognition.controller.intent import SemanticFailure, build
 from mineworld_cognition.controller.persona import Persona
-from mineworld_cognition.controller.prompt import Feedback, Reask, Replan, Trigger, build_request
+from mineworld_cognition.controller.prompt import (
+    Feedback,
+    Reask,
+    Replan,
+    Trigger,
+    build_request,
+    shown_situation,
+)
 from mineworld_cognition.controller.retry import BoundRetry
 from mineworld_cognition.controller.situation import Situation
 from mineworld_cognition.controller.validate import Proposal, Unattributed, validate
@@ -117,6 +124,8 @@ class ConsultInput:
     """The fillers listed for this consult's observation (S31-d §5.8); none, and the consult is as before."""
     locale: str = DEFAULT_LOCALE
     """The seat's locale: it selects the attribution checks' stop list (B2 §2, Q4)."""
+    shuffle_people: bool = False
+    """Show the people lists in a seeded per-consult order (`[controller] shuffle_people`, G-13); off by default."""
 
 
 class AttemptRecord(CognitionModel):
@@ -176,11 +185,18 @@ async def consult(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
 
     attribution_reasked = False
 
+    def shown_of(current: Situation) -> Situation:
+        """G-13: with the switch on, the people and person-targeted offers in a drawn order (seeded, so the same
+        situation is always shown the same way); the answer is validated against this same shown situation."""
+        return (
+            shown_situation(input.seat, input.trigger, current) if input.shuffle_people else current
+        )
+
     def request_for(notes: Feedback) -> CompletionRequest:
         return build_request(
             input.seat,
             input.persona,
-            situation,
+            shown_of(situation),
             input.memory,
             input.trigger,
             notes,
@@ -225,6 +241,9 @@ async def consult(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
         if calls >= limits.max_calls:
             return _end("fell_back", "cap", attempts)
         calls += 1
+        # G-13: with the switch on, the people and person-targeted offers are shown in a drawn order, and the answer is
+        # validated against that same shown situation, so an offer number keeps meaning what was shown beside it.
+        shown = shown_of(situation)
         request = request_for(feedback)
         key = str(cassette_key(request))
         gate = await deps.ask(request, remaining())
@@ -253,7 +272,7 @@ async def consult(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
         if isinstance(parsed, SocialChoice):
             proposal = validate(
                 parsed,
-                situation,
+                shown,
                 input.memory,
                 input.fillables,
                 heard=input.trigger.words,

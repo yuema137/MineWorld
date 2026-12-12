@@ -86,6 +86,7 @@ def prepare(
             attributes=attributes,
             fillables=fill.listed(observation, names, fill_config),
             locale=controller.locale,
+            shuffle_people=controller.shuffle_people,
         ),
         decision=DecisionInput(
             persona=persona,
@@ -94,6 +95,7 @@ def prepare(
             trigger=trigger,
             observation=observation,
             attributes=attributes,
+            shuffle_people=controller.shuffle_people,
         ),
         world_at=world_at,
         defects=tuple(recalled.defects),

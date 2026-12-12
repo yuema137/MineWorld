@@ -140,7 +140,20 @@ fn list_file(name: &str, contents: &str) -> (mineworld_test_support::Scratch, St
 /// days 1–4 are unchanged and the counts move from day 5; taken from CI's own output of this test on Linux
 /// (milestone run 46355920823, head 8dc2c877, #613). Re-captured by S34-d1 #551 (the rest band: residents
 /// sit) and again by fix/rest-band-group-activity (D-d1-4: the band never acts for a group-activity member),
-/// from this build's own `run`.
+/// from this build's own `run`. Re-captured by AD-a (action-duration D-AD-1, 2026-12-05): every
+/// conversation now ends with a `conversation-ended` fact, so each day's count moves by the conversations
+/// ended that day and a `facts conversation-ended 5514` line appears (here as many as `conversation-started`;
+/// not a rule: a run may end with a conversation open); every
+/// consult, request and activity line is unchanged; from this build's own `run`. Re-captured by #733 (F-Ni-4,
+/// bodies v12: R2 makes room for an idle person hemmed in by idle people): days 1–11 are unchanged; the first
+/// chained give-way of this run is on day 12 at 09:46:30 (in the café, a person in a walker's corridor and a
+/// neighbour who stood outside it moving at one instant), and the counts move from day 12 on (`gave-way`
+/// 6574 → 6335, `stopped-short` 1685 → 1662, and the consults and activities that follow); from this
+/// build's own `run`. Re-captured by HOME-b (`ARC-388`, pr-home-pack.md §12): Social Café enables `home`
+/// and eleven people have a `home:` section, so genesis gains 11 system-internal `housed` facts, every
+/// day's count is exactly 11 higher, a `facts housed 11` line appears and the `history` line moves;
+/// nothing else moved (the normalized fact comparison of pr-home-pack.md §18); from this build's own
+/// `run` on main 672c2003.
 #[test]
 fn with_no_decision_list_run_prints_what_the_base_printed() {
     let (ok, stdout, stderr) =

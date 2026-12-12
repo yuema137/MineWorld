@@ -6,8 +6,8 @@ use mineworld_contracts::{
     SystemId, WorldTime,
 };
 use mineworld_kernel::{
-    Declarations, Emission, KernelError, System, SystemDeclaration, SystemIdentity, SystemVersion,
-    WorldRead, WorldView,
+    Declarations, Emission, KernelError, Process, ProcessStart, System, SystemDeclaration,
+    SystemIdentity, SystemVersion, WorldRead, WorldView,
 };
 use mineworld_presence::{Offer, PerceptionProvider, Presence, PresenceSystem};
 use mineworld_sdk::SystemPack;
@@ -17,9 +17,12 @@ use serde_json::Value;
 use crate::action::{Talk, range, talk_requirement, talk_requirement_within};
 use crate::codec;
 use crate::component::{ConversationHistory, Heard, REMEMBERED_AT_MOST};
-use crate::event::{ConversationStarted, Spoke};
+use crate::event::{ConversationEnded, ConversationStarted, Spoke};
 use crate::interactions::{kept_for, owner_default};
+use crate::process::{self, Conversation, ConversationState};
+use crate::provisions::{self, ProvisionApplied, ProvisionLifted};
 use crate::utterance::Utterance;
+use mineworld_governance::{GovernanceConfigured, ProvisionEnacted, ProvisionRepealed};
 
 /// How long a silence has to be before the next exchange starts a new conversation.
 ///
@@ -66,7 +69,12 @@ impl System for ConversationSystem {
     /// 3 since PR IL-e: the section gained the `talk` rule, `range`, `remembered`, its two facts'
     /// consequences and the `remember` knob, so a configured fact's payload changed shape (`ARC-25`).
     /// 4 since S24's PR FG-a: the section gained `forget_after_days` (D-FGA-9).
-    const VERSION: SystemVersion = SystemVersion::new(4);
+    /// 5 since AD-a: the declaration gained `conversation-ended` and the section its consequence; a
+    /// conversation is the `conversation` Process (action-duration D-AD-1).
+    /// 6 since G20-A1 (`ARC-384`): it answers Provisions — governance's three facts heard, its own
+    /// `conversation-provision-applied` and `-lifted`, the `conversation-provisions` Process, and a region's
+    /// `talk` rule under `while:`.
+    const VERSION: SystemVersion = SystemVersion::new(6);
 
     fn declaration(&self) -> SystemDeclaration {
         interactions::declare::<Self>(
@@ -76,7 +84,15 @@ impl System for ConversationSystem {
                 .providing::<Talk>()
                 .emitting::<ConversationStarted>()
                 .emitting::<Spoke>()
-                .subscribing_to::<Spoke>(),
+                .emitting::<ConversationEnded>()
+                .emitting::<ProvisionApplied>()
+                .emitting::<ProvisionLifted>()
+                .subscribing_to::<Spoke>()
+                .subscribing_to::<GovernanceConfigured>()
+                .subscribing_to::<ProvisionEnacted>()
+                .subscribing_to::<ProvisionRepealed>()
+                .subscribing_to::<ProvisionApplied>()
+                .subscribing_to::<ProvisionLifted>(),
         )
     }
 
@@ -135,11 +151,13 @@ impl System for ConversationSystem {
         )
     }
 
-    /// States what happened, and writes nothing.
+    /// States what happened.
     ///
     /// One or two facts: the exchange always, and the beginning of a conversation when the two have
-    /// been silent for longer than [`CONVERSATION_GAP`]. The component this pack owns is written while
-    /// *reducing* the exchange, not here, which is what makes the history a projection of the log.
+    /// been silent for longer than [`CONVERSATION_GAP`]. The only state written here is the
+    /// `conversation` Process (begun, or kept going by this line, [`crate::process`]); the component
+    /// this pack owns is written while *reducing* the exchange, which is what makes the history a
+    /// projection of the log.
     ///
     /// The two audiences differ, and both are judgements this pack is the only one able to make: an
     /// exchange can be overheard by anyone in the place, while two people beginning to talk is
@@ -151,14 +169,12 @@ impl System for ConversationSystem {
     ) -> Result<Vec<Emission>, KernelError> {
         let exchange = Exchange::of(&world.read(), intent)?;
         let roles = pair(exchange.speaker.entity_id(), exchange.listener.entity_id());
-        let gap = interactions::parameters::<Self>(&world.read(), exchange.place, &roles).gap;
-        let starts = !continues_a_conversation(
-            &world.read(),
-            exchange.speaker,
-            exchange.listener,
-            world.at(),
-            SimDuration::from_seconds(i64::from(gap)),
-        );
+        let held = provisions::in_force(&world.read())?;
+        let gap =
+            interactions::parameters_while::<Self>(&world.read(), exchange.place, &roles, &held)
+                .gap;
+        let (ended, starts) =
+            keep_or_begin(world, &exchange, SimDuration::from_seconds(i64::from(gap)))?;
 
         // Each fact's audience is its owner default unless the world's list narrows it here, for
         // this pair (`ARC-65`); the default is written once, in the fact's declaration.
@@ -177,7 +193,7 @@ impl System for ConversationSystem {
             audience(&Spoke::EVENT_TYPE),
         );
 
-        let mut emissions = Vec::new();
+        let mut emissions: Vec<Emission> = ended.into_iter().collect();
         if starts {
             emissions.push(
                 Emission::new::<ConversationStarted>(
@@ -223,7 +239,13 @@ impl System for ConversationSystem {
         world: &mut WorldView<'_, Self>,
         event: &EventEnvelope,
     ) -> Result<Vec<Emission>, KernelError> {
-        if interactions::reduce(world, event)? || *event.event_type() != Spoke::EVENT_TYPE {
+        let section = interactions::reduce(world, event)?;
+        // Provisions (`src/provisions.rs`, `ARC-384`): the section's `while:` ids checked once
+        // governance's are known, and governance's facts answered.
+        if let Some(answered) = provisions::react(world, event, section) {
+            return answered;
+        }
+        if section || *event.event_type() != Spoke::EVENT_TYPE {
             return Ok(Vec::new());
         }
         let spoke: Spoke = codec::event_payload(event.payload())?;
@@ -241,8 +263,11 @@ impl System for ConversationSystem {
         if knobs.remember == Some(false) {
             return Ok(Vec::new());
         }
+        let held = provisions::in_force(&read)?;
         let at_most = event.place().map_or(REMEMBERED_AT_MOST, |place| {
-            usize::from(interactions::parameters::<Self>(&read, place, &roles).remembered)
+            usize::from(
+                interactions::parameters_while::<Self>(&read, place, &roles, &held).remembered,
+            )
         });
         let heard = Heard::new(spoke.speaker(), event.at(), spoke.into_utterance());
 
@@ -255,11 +280,31 @@ impl System for ConversationSystem {
             .cloned()
             .unwrap_or_default();
         history.remember_within(heard, at_most);
-        if let Some(kept) = kept_for(&world.read(), listener) {
+        if let Some(kept) = kept_for(&world.read(), listener)? {
             history.forget_older_than(before(event.at(), kept));
         }
         world.insert(listener, history)?;
         Ok(Vec::new())
+    }
+
+    /// The pair has been silent for longer than the gap: the conversation ends, stating its first and
+    /// last line and how many lines it had.
+    ///
+    /// The kernel wakes a process only at its current expected end, and every line moves that end
+    /// (`reschedule_process`), so a wake that arrives is a wake with no newer line.
+    fn wake(
+        &self,
+        world: &mut WorldView<'_, Self>,
+        process: &Process,
+    ) -> Result<Vec<Emission>, KernelError> {
+        let missing = || KernelError::ProcessNotRunning {
+            process: process.id(),
+        };
+        let state = process::state_of(process).ok_or_else(missing)?;
+        let place = process.place().ok_or_else(missing)?;
+        let ending = ended(&world.read(), &state, place);
+        world.end_process::<Conversation>(process.id())?;
+        Ok(vec![ending])
     }
 }
 
@@ -356,7 +401,8 @@ impl PerceptionProvider for ConversationSystem {
         };
         // A line older than the world lets this listener keep is never shown, even before the next
         // line heard drops it from the state (`forget_after_days`, `ARC-86`).
-        let Some(kept) = kept_for(world, observer) else {
+        // A perception cannot fail: an unreadable in-force record keeps every line in view.
+        let Some(kept) = kept_for(world, observer).ok().flatten() else {
             return vec![ComponentRecord::new::<ConversationHistory>(
                 observer,
                 codec::to_value(history),
@@ -447,9 +493,20 @@ fn talk_terms(
     listener: EntityId,
 ) -> (Result<(), Rejection>, SpatialRequirement) {
     let roles = pair(speaker, listener);
-    let permitted =
-        interactions::permits::<ConversationSystem>(world, place, &Talk::ACTION_TYPE, &roles);
-    let reach = interactions::parameters::<ConversationSystem>(world, place, &roles).range;
+    // The in-force set after every earlier fact, at this instant included (A1-N1); an unreadable record
+    // refuses rather than reading as "nothing in force".
+    let Ok(held) = provisions::in_force(world) else {
+        return (Err(Rejection::PreconditionFailed), talk_requirement());
+    };
+    let permitted = interactions::permits_while::<ConversationSystem>(
+        world,
+        place,
+        &Talk::ACTION_TYPE,
+        &roles,
+        &held,
+    );
+    let reach =
+        interactions::parameters_while::<ConversationSystem>(world, place, &roles, &held).range;
     (permitted, talk_requirement_within(range(reach)))
 }
 
@@ -467,6 +524,80 @@ fn is_person(world: &WorldRead<'_>, entity: EntityId) -> bool {
 /// pretending to know positions.
 fn located(world: &WorldRead<'_>, entity: EntityId) -> Option<mineworld_contracts::Location> {
     world.component::<Presence>(entity).map(Presence::location)
+}
+
+/// Keeps the pair's running conversation going with this line, or begins one. Returns the end of an
+/// earlier conversation this line closes, if any, and whether a conversation begins.
+///
+/// Whether the two are still talking is decided as it has been since PR 05a, by
+/// [`continues_a_conversation`] (red-team B1 of #669: one start rule); the Process records the extent
+/// of what that rule calls a conversation (D-AD-1). The two agree in every world that leaves the
+/// section's `remember` and `gap` alone: the Process ends at the first instant the silence is longer
+/// than the gap, which is when the rule stops continuing it. Where they part, the rule decides and the
+/// Process follows it:
+///
+/// ```text
+/// rule continues, Process running    the line keeps it: one more line, its end moved
+/// rule begins, Process running       the earlier conversation ends at this line, before the new one
+///                                    begins (a listener who keeps nothing, `remember: off`)
+/// rule continues, no Process         a conversation begins (a longer gap here than where the last
+///                                    line was said, which had already ended it)
+/// rule begins, no Process            a conversation begins
+/// ```
+///
+/// Either of the two may say the line: the Process is keyed on the unordered pair, and a reply is
+/// part of the same conversation.
+fn keep_or_begin(
+    world: &mut WorldView<'_, ConversationSystem>,
+    exchange: &Exchange,
+    gap: SimDuration,
+) -> Result<(Option<Emission>, bool), KernelError> {
+    let now = world.at();
+    let until = process::ends_after(now, gap);
+    let (speaker, listener) = (exchange.speaker.entity_id(), exchange.listener.entity_id());
+    let continues =
+        continues_a_conversation(&world.read(), exchange.speaker, exchange.listener, now, gap);
+    let mut closed = None;
+    if let Some((id, state)) = process::between(&world.read(), speaker, listener) {
+        if continues {
+            world.set_process_state::<Conversation>(id, codec::encode(&state.with_line_at(now)))?;
+            world.reschedule_process::<Conversation>(id, Some(until))?;
+            return Ok((None, false));
+        }
+        let place = world.read().process(id).and_then(Process::place);
+        closed = Some(ended(
+            &world.read(),
+            &state,
+            place.unwrap_or(exchange.place),
+        ));
+        world.end_process::<Conversation>(id)?;
+    }
+    let state = ConversationState::begun(exchange.speaker, exchange.listener, now);
+    world.start_process(
+        ProcessStart::<Conversation>::new(codec::encode(&state))
+            .with_participants(exchange.both())
+            .at_place(exchange.place)
+            .ending_at(until),
+    )?;
+    Ok((closed, true))
+}
+
+/// `conversation-ended` for the conversation `state` describes, stated where it began, for the
+/// audience the world's list gives the pair there (participants unless it says otherwise).
+fn ended(world: &WorldRead<'_>, state: &ConversationState, place: PlaceId) -> Emission {
+    let (speaker, listener) = (state.speaker().entity_id(), state.listener().entity_id());
+    let audience = interactions::consequence::<ConversationSystem>(
+        world,
+        Some(place),
+        &ConversationEnded::EVENT_TYPE,
+        &pair(speaker, listener),
+        owner_default(&ConversationEnded::EVENT_TYPE, place),
+    )
+    .visibility;
+    Emission::new::<ConversationEnded>(codec::encode(&ConversationEnded::of(state)), audience)
+        .about(vec![speaker, listener])
+        .with_participants(vec![speaker, listener])
+        .at_place(place)
 }
 
 /// Whether these two are already in a conversation, from what either of them remembers hearing.
