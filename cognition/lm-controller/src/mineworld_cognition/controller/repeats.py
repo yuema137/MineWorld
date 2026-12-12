@@ -8,12 +8,14 @@ words cut at `QUOTE_LIMIT` characters; the words are read back from between the 
 A conversation is the pack's own: it begins with the `conversation-started` fact between the pair and ends with
 their `conversation-ended` (D-CC-3). Only facts whose people are exactly me and the speaker count.
 
-When memory holds no `conversation-started` of the current conversation, its start is unknown: G3 adds no line and
-the budget does not apply. That happens to every conversation that runs across a retention pass: the day pass
-consolidates the day's records into episodes and keeps the `spoke` lines but not the conversation's start or end
-(ledger §14, D-b7), and a loop that runs on overnight is exactly the case the repeat guard is for. So G5's length
-condition counts the pair's lines held back to the nearest held start or end, or all of them when none is held: a
-conversation that crossed a pass has had at least its lines before the pass.
+Memory does not always hold the boundaries. The day's retention pass consolidates the day's records into episodes and
+keeps the `spoke` lines but not a conversation's start or end (ledger §14, D-b7), and a loop that runs on overnight is
+exactly the case the repeat guard is for. So the boundary is rebuilt from the held lines with the pack's own start rule
+(`continues_a_conversation`): a line more than `GAP_S` after the pair's previous line begins a new conversation. The
+current conversation therefore begins at the nearest of: a held `conversation-started`; the first line after a held
+`conversation-ended`; the first line after a silence longer than `GAP_S`; the oldest held line. `GAP_S` is the pack's
+default `gap`. A world that sets a longer gap is undercounted here (fewer lines, a later start), which errs towards
+consulting; red team #819 (ledger §14.9).
 """
 
 from __future__ import annotations
@@ -27,6 +29,8 @@ from mineworld_cognition.memory.home import SeatView
 from mineworld_cognition.memory.records import event_key
 from mineworld_cognition.memory.render import QUOTE_LIMIT
 
+GAP_S = 300
+"""conversation's default `gap` in world seconds: a pair silent longer than this begins a new conversation."""
 WINDOW = 3
 """The speaker's previous lines to me a repeat is judged against: `loop_share.py`'s pre-registered window."""
 SPOKE = "spoke"
@@ -40,9 +44,8 @@ class Exchange:
     """A line spoken to me and its conversation, as my memory holds them.
 
     `words`: the line's words as held, or `None` when the line is not held; `at`: its world second. `since`: the world second the
-    current conversation started, or `None` when memory holds no start of it. `lines`: the pair's lines held up to and
-    including this one, back to the nearest held start or end of a conversation between us (all of them when none is
-    held); with `since` set, the current conversation's lines. `earlier`: the speaker's previous lines to me as held,
+    current conversation started as memory holds it (the module's rule); `None` only when the line is not held.
+    `lines`: the current conversation's held lines up to and including this one. `earlier`: the speaker's previous lines to me as held,
     newest first, at most `WINDOW`, across conversations (the measure's window is per speaker and listener)."""
 
     words: str | None
@@ -72,16 +75,20 @@ def exchange(store: SeatView, speaker: EntityId, line: EventId) -> Exchange:
     if first is None or first[0] != key or first[1] != SPOKE or first[4]:
         return UNKNOWN
     words = held_words(first[3])
-    talking, since, lines = True, None, 1
+    talking, since, lines = True, first[2], 1
     earlier: list[str] = []
     for _, kind, at, gist, mine in rows:
         if kind == SPOKE:
-            lines += talking
+            if talking and since - at > GAP_S:
+                talking = False
+            elif talking:
+                lines, since = lines + 1, at
             if not mine and len(earlier) < WINDOW:
                 earlier.append(held_words(gist))
         elif talking:
             talking = False
-            since = at if kind == STARTED else None
+            if kind == STARTED:
+                since = at
         if not talking and len(earlier) == WINDOW:
             break
     return Exchange(words=words, at=first[2], since=since, lines=lines, earlier=tuple(earlier))

@@ -106,8 +106,8 @@ def prepare(
 
 
 def with_talking(store: SeatView, trigger: Trigger) -> Trigger:
-    """`trigger` with its conversation's start and lines (G3) when it is a line spoken to me in a conversation whose
-    start my memory holds; otherwise unchanged."""
+    """`trigger` with its conversation's start and lines (G3) when it is a line spoken to me that my memory holds, the
+    start as `repeats.exchange` rebuilds it; otherwise unchanged."""
     if trigger.kind != "spoken_to" or trigger.speaker is None:
         return trigger
     held = exchange(store, trigger.speaker, trigger.event)

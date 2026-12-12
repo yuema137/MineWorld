@@ -295,13 +295,17 @@ def test_a_line_carries_its_conversation_start_and_lines_from_memory() -> None:
     )
 
 
-def test_a_line_whose_conversation_start_memory_does_not_hold_gets_no_extent() -> None:
+def test_a_line_whose_conversation_start_memory_does_not_hold_counts_from_the_rebuilt_start() -> (
+    None
+):
+    """Red team #819 N2: with the start forgotten, the start is rebuilt from the held lines (the pack's 300 s rule)."""
     store = store_with(
+        spoke(10, TEN_O_FIVE - 3600, BOB, ALICE, "Earlier today.", CAFE),
         spoke(11, TEN_O_FIVE, BOB, ALICE, "Morning, Alice.", CAFE),
         spoke(12, TEN_O_FIVE + 30, BOB, ALICE, "Busy day?", CAFE),
     )
     trigger = Trigger(event=EventId("12"), kind="spoken_to", speaker=BOB, words="Busy day?")
-    assert with_talking(store, trigger) == trigger
+    assert with_talking(store, trigger).talking == Talking(since=TEN_O_FIVE, lines=2)
 
 
 def test_a_new_conversation_counts_from_its_own_start() -> None:
@@ -430,13 +434,14 @@ def test_the_budget_counts_from_the_conversations_start_not_from_the_first_consu
     facts = [
         started(200, start, ALICE, BOB),
         spoke(201, start, ALICE, BOB, "Morning, Bob.", CAFE),
-        spoke(202, start + 300, BOB, ALICE, "Morning.", CAFE),
-        spoke(203, start + 659, BOB, ALICE, "How was it?", CAFE),
-        spoke(204, start + 661, BOB, ALICE, "Anything new?", CAFE),
+        spoke(202, start + 240, BOB, ALICE, "Morning.", CAFE),
+        spoke(203, start + 480, ALICE, BOB, "Coffee?", CAFE),
+        spoke(204, start + 659, BOB, ALICE, "How was it?", CAFE),
+        spoke(205, start + 661, BOB, ALICE, "Anything new?", CAFE),
     ]
     store = store_with(*facts)
     obs = observation(TALK_BOB, END_BOB)
-    admitted = [guard.admits(heard(facts[: n + 1]), store, obs) for n in (2, 3, 4)]
+    admitted = [guard.admits(heard(facts[: n + 1]), store, obs) for n in (2, 4, 5)]
     assert admitted == [True, True, False], "10 min 59 s consulted; 11 min 1 s not"
     assert guard.counts() == {
         "suppressed_closed": 0,
@@ -445,7 +450,7 @@ def test_the_budget_counts_from_the_conversations_start_not_from_the_first_consu
     }
     again = [
         *facts,
-        ended(205, start + 962, ALICE, BOB, 4),
+        ended(206, start + 962, ALICE, BOB, 5),
         *conversation([(BOB, "Back.")], start=start + 3600, first=210),
     ]
     assert guard.admits(heard(again), store_with(*again), obs), (
@@ -475,3 +480,37 @@ def test_a_loop_whose_start_memory_no_longer_holds_is_still_a_repeat() -> None:
     assert suppression(heard(facts), store, obs, 11 * 60) == "repeat"
     short = conversation([(BOB, A), (ALICE, OK_A), (BOB, A)])[1:]
     assert suppression(heard(short), store_with(*short), obs, 11 * 60) is None, "3 held lines"
+
+
+MIDNIGHT = 86_400
+
+
+def test_a_fresh_conversation_after_the_days_pass_is_not_counted_with_the_days_older_ones() -> None:
+    """Red team #819 (D-b7 flaw): the day's pass dropped every start and end. Bob and Alice talked at 20:00; at 23:59
+    Alice greets Bob again and at 00:01 he answers with a line he said at 20:00. It is line 2 of a fresh conversation
+    (the 20:00 lines are hours older than the pack's 300 s gap), so it is consulted, and G3 and the budget count
+    from 23:59, not from 20:00."""
+    evening = MIDNIGHT - 4 * 3600
+    facts = [
+        spoke(300, evening, BOB, ALICE, "Hi Alice.", CAFE),
+        spoke(301, evening + 30, ALICE, BOB, "Hi.", CAFE),
+        spoke(302, evening + 60, BOB, ALICE, "How are you?", CAFE),
+        spoke(303, evening + 90, ALICE, BOB, "Fine.", CAFE),
+        spoke(304, MIDNIGHT - 60, ALICE, BOB, "Bob!", CAFE),
+        spoke(305, MIDNIGHT + 60, BOB, ALICE, "Hi Alice.", CAFE),
+    ]
+    store = store_with(*facts)
+    obs = observation(TALK_BOB, END_BOB)
+    assert suppression(heard(facts), store, obs, 0) is None
+    talking = with_talking(store, heard(facts)).talking
+    assert talking == Talking(since=MIDNIGHT - 60, lines=2)
+    assert suppression(heard(facts), store, obs, 11 * 60) is None, "2 minutes into it, not 4 hours"
+    late = [
+        *facts,
+        spoke(306, MIDNIGHT + 300, ALICE, BOB, "Good.", CAFE),
+        spoke(307, MIDNIGHT + 540, ALICE, BOB, "And you?", CAFE),
+        spoke(308, MIDNIGHT - 60 + 11 * 60, BOB, ALICE, "Still here.", CAFE),
+    ]
+    assert suppression(heard(late), store_with(*late), obs, 11 * 60) == "budget", (
+        "11 min since 23:59"
+    )

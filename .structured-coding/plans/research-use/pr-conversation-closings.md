@@ -1636,3 +1636,28 @@ activation. The evidence in §14.6 and `_evidence/cc-b/gate1/` is kept unchanged
   - The cognition reference regenerates unchanged.
 - **How it reached the PR:** no force-push. The pushed branch (`2c08ee453`) gains the disposition commit, then one merge
   of `origin/main` whose tree is exactly the rebased and validated tree (`cc-b-rebased`, local).
+
+### 14.9 Red-team #819 nits (`_reviews/819-20261212.md`), 2026-12-12
+
+- **The D-b7 flaw.**
+  - Previous fix: once the day's pass dropped every boundary, G5 counted the pair's held lines all the way back, through
+    older conversations.
+  - What broke: a fresh conversation just after midnight (Alice "Bob!" at 23:59, Bob at 00:01 repeating a line he said
+    at 20:00) was judged to hold 5 lines, so its second line was skipped as a repeat.
+  - Corrected: `repeats.exchange` rebuilds the boundary from the held lines with the pack's own start rule. A pair line
+    more than `GAP_S` = 300 s (the pack's default `gap`) after the pair's previous line begins a new conversation.
+  - The current conversation begins at the nearest of: a held start, the first line after a held end, the first line
+    after such a silence, or the oldest held line.
+  - A world with a longer `gap` is undercounted (fewer lines, a later start), which errs towards consulting.
+  - Test: `test_a_fresh_conversation_after_the_days_pass_is_not_counted_with_the_days_older_ones`. The 00:01 line is
+    consulted; G3 shows "since 23:59: 2 lines"; the budget counts from 23:59 and binds 11 minutes after it.
+- **N2.** G3 and the budget now use the rebuilt start, so they no longer go off when memory forgot the start.
+  `test_a_line_whose_conversation_start_memory_does_not_hold_counts_from_the_rebuilt_start` replaces the "no extent"
+  test.
+- **Test data.** The budget unit test's lines were 359 s apart, a silence the world itself would have closed. They
+  now come every 4 minutes or less. M11 is still caught: its first consult is at +240 s, so the mutant sees 421 s.
+- **Mutant: no silence rule** (`GAP_S` effectively infinite). **CAUGHT** by both tests above.
+- **Memory's owner:** issue #824. The day's retention pass drops conversation-started and conversation-ended.
+- **#820 is still open,** so the `recalls`-last ordering is still left to whichever PR merges second (§14.8).
+- **Local:** `test_conversation_guard` 20, `test_lockstep_closings` 4, `test_controller_choice` and
+  `test_controller_seat` all PASS (46 together with the lockstep tests); ruff, ruff format and pyright clean.

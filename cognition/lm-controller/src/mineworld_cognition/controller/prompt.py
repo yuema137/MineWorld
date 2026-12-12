@@ -59,7 +59,7 @@ class Trigger(CognitionModel):
     words: str
     talking: Talking | None = Field(default=None, exclude_if=lambda value: value is None)
     """A `spoken_to` line's conversation, attached when the consult is prepared (G3); `None`, and left out of the
-    log, for every other trigger and when memory holds no start of the conversation."""
+    log, for every other trigger and when the line is not held."""
 
 
 class Reask(CognitionModel):
