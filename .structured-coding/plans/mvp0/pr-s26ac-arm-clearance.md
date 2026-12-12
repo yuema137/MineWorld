@@ -7,11 +7,8 @@ AC-5(b) is restated, AC-10 is moot, AC-11 (blends) is added, and AC-1 excludes t
 - **Where r5 governs.** Wherever §§3–6 (revision 4) and §9a differ, §9a governs. In particular §§4.1–4.3's runtime
   fields, queries and search become the bake's offline instrument (§9a.2).
 - **Ruling 2026-12-09 (operator-approved revision, relayed by the coordinator), all as recommended:**
-  1. **The stance is accepted:** shoulder abduction of 12–20°, each arm's measured minimum per frame (§9a.4a,
-     §9a.4c). The look gate is closed. *Recorded correction, 2026-12-11:* the baked minima span 9.6–26.4°, not
-     12–20°. Most arms fall in 12–20°; the outliers are Ines's right arm (9.6–10.4°) and Grace's right arm
-     (25.6–26.4°). Both were already in the tables the operator judged (Grace was in the stills), and #787's refit
-     did not change them.
+  1. **The stance is accepted:** each arm's measured minimum shoulder abduction per frame (§9a.4a, §9a.4c). The
+     look gate is closed. The range is as baked, superseded by ruling 7 below; "12–20°" was an understatement.
   2. **The offline bake is the approved design:** the arm table is baked per Stand frame in the pipeline, and the
      client looks it up (§9a.2). Revision 5 is operator-approved as dated here. This includes the sampled blend
      check (AC-11: G-9w on the Stand ↔ Walk cross-fade; the end of #608's stand-up from sitting is recorded as the
@@ -29,6 +26,11 @@ AC-5(b) is restated, AC-10 is moot, AC-11 (blends) is added, and AC-1 excludes t
      S26-ad, the walking and jogging arm bake (design PR #802, tracked by #794). **2026-12-11:** after #787's refit
      and the re-bake, the fade reads 41.9 mm, exactly at the bound (walk 41.8 + 0.1). It passes, so CC-10 called
      the finding stale and it is removed. S26-ad still judges this fade at its 5 mm transition rule (#802 §2.5).
+  7. **The stance's range is the baked one (operator, 2026-12-11, "接受，按实际角度合并", relayed by the
+     coordinator):** the stance is the baked minimum abduction, 9.6–26.4° over all 22 bodies. That replaces the
+     "12–20°" wording of ruling 1. Most arms fall in 12–20°; the outliers are Ines's right arm (9.6–10.4°) and
+     Grace's right arm (25.6–26.4°). Both were already in the tables the operator judged, and #787's refit did
+     not change them.
 - **The relaxed hanging hand (C3) is not in this PR.** It folds the skin at the knuckles on every body (§9a.4c), which
   is step-26 F-S26-12's weight defect. The tool route is a re-derivation of the hand weights in pipeline stage 8b,
   which re-exports every body: a separate batch, not a pose fix. So every body keeps the clip's default hand pose
