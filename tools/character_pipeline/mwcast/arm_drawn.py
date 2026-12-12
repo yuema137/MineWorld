@@ -136,3 +136,123 @@ def compare(
 def _speeds(dirs: Sequence[Any], fps: float) -> list[float]:
     """Frame-to-frame angular speed of a direction, cyclic (the second loop wraps into itself), deg/s."""
     return [_angle(dirs[k], dirs[(k + 1) % len(dirs)]) * fps for k in range(len(dirs))]
+
+
+# --- the per-clip identity check at weights below 1 (PR S26-ad §2.5, AC-5(a))
+# ----------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class IdentityReport:
+    """AC-5(a) over the transition frames of one arm: the frames checked, how many of those had a clip at a
+    weight strictly between 0 and 1, how many had a summed row of 0 (the design's literal case), the worst
+    disagreement between the drawn turn and the turn the summed row asks for, and the failures."""
+
+    side: str
+    checked: int
+    partial: int
+    zero: int
+    worst_deg: float
+    failures: tuple[str, ...]
+
+
+def row_at(block: Mapping[str, object], side: str, t: float) -> tuple[float, float]:
+    """A clip block's θ and s for `side` at clip time `t`, interpolated between frames as the client does
+    (`ArmClearance.at`). A side the block did not bake reads 0."""
+    arms = cast(Mapping[str, Mapping[str, list[float]]], block["arms"])
+    if side not in arms:
+        return 0.0, 0.0
+    n = int(cast(int, block["frames"]))
+    f = (t * float(cast(float, block["fps"]))) % n
+    i0 = int(math.floor(f)) % n
+    i1 = (i0 + 1) % n
+    u = f - math.floor(f)
+    th, sh = arms[side]["theta_deg"], arms[side]["shift_m"]
+    return th[i0] + (th[i1] - th[i0]) * u, sh[i0] + (sh[i1] - sh[i0]) * u
+
+
+CLIP_ORDER = ("Stand", "Walk", "Jog_Fwd")  # the order of a track entry's `w` and `pos` (`probe_gait.gd`)
+
+
+def summed(
+    clips: Mapping[str, Mapping[str, object]], side: str, entry: Mapping[str, object]
+) -> tuple[float, float]:
+    """The client's summed correction (θ degrees, s metres) for `side` in a recorded frame: Σ weight × the
+    clip's row at its recorded position (`ArmClearance.summed`)."""
+    w = cast(Sequence[float], entry["w"])
+    pos = cast(Sequence[float], entry["pos"])
+    theta = shift = 0.0
+    for clip, wc, pc in zip(CLIP_ORDER, w, pos, strict=True):
+        if wc > 0.0:
+            th, sh = row_at(clips[clip], side, pc)
+            theta += wc * th
+            shift += wc * sh
+    return theta, shift
+
+
+def _turned(u: Floats, axis: Floats, deg: float) -> float:
+    """The angle (degrees) between `u` and `u` turned by `deg` about the unit `axis` (Rodrigues)."""
+    t = math.radians(deg)
+    v = u * math.cos(t) + np.cross(axis, u) * math.sin(t) + axis * float(axis @ u) * (1.0 - math.cos(t))
+    return _angle(u, v)
+
+
+def transition_identity(
+    drawn: Any,
+    asset: Any,
+    clips: Mapping[str, Mapping[str, object]],
+    tracks: Mapping[str, Sequence[Mapping[str, object]]],
+    max_deg_per_s: float,
+    fps: float = 30.0,
+) -> list[IdentityReport]:
+    """AC-5(a) per clip at weights below 1 (PR S26-ad §2.5) on the transition frames (`tracks`: dump tag ->
+    each dumped frame's recorded weights and positions; `blend_track` and `switch`): the drawn upper arm is
+    the asset's turned by the summed row the record asks for, within 0.5°. Where the summed row is 0 (the
+    design's literal case) that is "drawn as the clip"; elsewhere it is the same comparison with the expected
+    turn, the angle between the asset's upper arm and that arm turned by θ about the body's forward axis. The
+    positions are the probe's record, read independently of the client's own reading, so a client that reads a
+    clip at another position than the one recorded, or weights the clips otherwise, turns the arm by another
+    angle, and fails. A frame with a wrist offset (s ≠ 0) is not checked here (the turn alone does not model
+    the two-bone solve); a frame within the rate limiter's reach of a larger target change (more than
+    `max_deg_per_s` / `fps` from the previous frame's) is skipped for as many frames as the limiter
+    needs."""
+    sides = sorted({s for block in clips.values() for s in cast(Mapping[str, object], block["arms"])})
+    step = max(max_deg_per_s, 1e-6) / fps
+    out: list[IdentityReport] = []
+    for side in sides:
+        checked = partial = zero = 0
+        worst = 0.0
+        for tag, track in tracks.items():
+            on, off = drawn.clip(tag), asset.clip(tag)
+            if len(on) != len(track) or len(off) != len(track):
+                raise ValueError(f"{tag}: {len(on)} drawn, {len(off)} asset frames, {len(track)} recorded")
+            previous: float | None = None
+            lag = 0
+            for a, b, entry in zip(on, off, track, strict=True):
+                theta, shift = summed(clips, side, entry)
+                if previous is not None and abs(theta - previous) > step:
+                    lag = int(math.ceil(abs(theta - previous) / step)) - 1
+                elif lag > 0:
+                    lag -= 1
+                previous = theta
+                if lag > 0 or shift != 0.0:
+                    continue
+                ja, jb = _joints(drawn, a), _joints(asset, b)
+                ub = jb[f"{side}LowerArm"] - jb[f"{side}UpperArm"]
+                turn = _angle(ja[f"{side}LowerArm"] - ja[f"{side}UpperArm"], ub)
+                axis = np.array([a.fwd[0], 0.0, a.fwd[1]], dtype=np.float64)
+                axis /= max(float(np.linalg.norm(axis)), 1e-12)
+                worst = max(worst, abs(turn - _turned(ub, axis, theta)))
+                checked += 1
+                zero += int(theta == 0.0)
+                partial += int(any(0.0 < float(w) < 1.0 for w in cast(Sequence[float], entry["w"])))
+        failures = (
+            (
+                f"AC-5(a) {side}: the drawn arm is {worst:.2f} deg off the clips turned by the summed table "
+                "(transitions)",
+            )
+            if worst > IDLE_DEG
+            else ()
+        )
+        out.append(IdentityReport(side, checked, partial, zero, round(worst, 3), failures))
+    return out

@@ -387,3 +387,72 @@ each built by `Human.build_character` exactly as the client builds them, with `A
   - Review: the bake's per-clip input is the ground row's own block, so a clip the probe did not report is refused
     by name (`_clip_blocks`) rather than baked from the wrong frames. Vera's left arm: `skips` gives `["Left"]` for
     `Stand` only; her Walk and Jog_Fwd blocks carry both arms.
+
+### C3 — the client sums per-clip corrections by the blend weights
+
+- [x] Implementation:
+  - `clients/3d-spike/scripts/arm_clearance.gd`: format 2 only; `for_body(h, sk, id, anims)` takes the playing
+    clips by name and refuses a table any of whose blocks names another recording (`clip_sha256`), a missing
+    block, a missing key or rows not one per frame; `summed(side, weights)` = Σ_c w_c · row_c(pos_c), each clip read
+    at `Human.clip_position(c)`; `at(clip, side, t)`; a side a clip did not bake reads 0 (Vera's strap arm in
+    Stand); the limiter's chains are every side some clip baked.
+  - `human.gd`: `_clear_arms` passes `Stand`, `Walk`, `Jog_Fwd`; `stand_clip_position()` and `stand_weight()`
+    removed (replaced by C1's `clip_position` / `clip_weights`, design §2.3).
+  - **Bounded additions to §8's file list** (renames of the removed accessor's callers, one line each, same
+    semantics): `clients/3d-spike/tools/fps_invariance.gd` and `clients/3d-spike/scripts/checks/
+    stand_animates_check.gd` read `clip_position("Stand")` / `clip_position(clip)`. `pose_sheet.gd`'s two Stand
+    reads and its comment likewise; `ground.py`'s two messages name `Human.clip_position`.
+  - `mwcast/arm_drawn.py`: `transition_identity` (AC-5(a) per clip at weights below 1, below), `summed`, `row_at`
+    (the client's interpolation, mirrored).
+  - PRESENTATION.md §2.2 step 6.
+- **AC-5(a) as implemented (bounded strengthening, same 0.5° bound).** The two-body bake (below) found that no
+  `Stand` row and no `Walk` row is 0 on Wes or Grace (θ ≥ 1.1° on every frame); only `Jog_Fwd` has zero rows. So
+  the design's literal check ("a frame whose summed row is θ = s = 0 is drawn as the clip") is vacuous on every
+  Stand ↔ Walk ramp frame, as S26-ac's AC-5(a) was on Stand. The check is therefore stated on every transition
+  frame: the drawn upper arm is the asset's turned by the summed row the probe's record asks for (the angle between
+  the asset's upper arm and that arm turned by θ about the body's forward axis), within 0.5°. Where the summed row
+  is 0 that is exactly the design's "drawn as the clip"; elsewhere it is the same comparison with the expected
+  turn. Positions and weights come from the probe's record, independently of the client's own reading. Frames
+  with s ≠ 0 are skipped (none on these bodies), and frames within the rate limiter's reach of a larger target
+  change than one frame's allowance (720°/s ÷ 30) are skipped for the frames it needs (none occurred).
+- **Bake of Wes and Grace** (`cast.py arm-bake --only wes-calloway grace-liu --batch 2`, general slot,
+  `_evidence/s26ad/bake-c3.log`, tables in `bake-c3/tables/`): settled in 5 rounds, 0 unreached arm-frames, every
+  s = 0. θ per clip (min / mean / max):
+
+  | Body | Arm | Stand | Walk | Jog_Fwd (zero rows) |
+  | --- | --- | --- | --- | --- |
+  | wes-calloway | Left | 14.2 / 15.0 / 15.4 | 2.2 / 4.2 / 5.6 | 0.0 / 0.5 / 3.8 (22 of 28) |
+  | wes-calloway | Right | 17.3 / 18.5 / 19.2 | 2.4 / 5.1 / 8.6 | 0.0 / 1.6 / 7.8 (20 of 28) |
+  | grace-liu | Left | 15.9 / 16.6 / 17.2 | 1.1 / 2.6 / 4.2 | 0.0 / 0.0 / 0.0 (28 of 28) |
+  | grace-liu | Right | 25.6 / 26.1 / 26.4 | 10.4 / 12.1 / 13.9 | 0.0 / 2.2 / 8.9 (18 of 28) |
+
+  The Stand rows match S26-ac's committed tables within the bisection's 0.1° (only their block layout changes).
+- [x] Deterministic validation (two-body probe with both new tables copied in, `cast.py ground --only wes-calloway
+  grace-liu --keep-dumps`, `_evidence/s26ad/c3-ground.log`, evaluated by `_evidence/s26ad/tools/c3_eval.py`,
+  `c3-eval.txt`):
+  - The edited GDScript parsed and ran (no `SCRIPT ERROR`; every round of the bake drew with the format-2 applier,
+    which `ground.run` checks: "applied"). `scripts/ci_gdparse.py clients/3d-spike`: PASS, 170 scripts, 0 failed to
+    load (`c3-gdparse.log`; covers `fps_invariance.gd` and `stand_animates_check.gd`, which the probe does not load).
+  - **AC-5(a) at weights below 1: PASS.** Per arm 210 transition frames checked (58 at a clip weight strictly
+    between 0 and 1; 31–60 with a summed row of 0), worst 0.000° (bound 0.5°), both bodies.
+  - Walk and jog cycles (`arm_drawn.compare` per clip block): AC-2 forward 0.0 mm; arm speed at most 2.7°/s over
+    the asset's own (jitter clause); the drawn turn equals the table (Wes walk 5.5° / 8.4°, Grace walk 4.3° / 13.9°).
+  - G-9w drawn (limb / hand, per arm): stand, walk, jog and switch 0.0 mm on both bodies; the Stand ↔ Walk
+    cross-fade 0.0 mm (Grace, both arms) and 3.1 mm (Wes, left upper arm, `blend:18`), within the 5 mm transition
+    rule. **Grace's right-arm fade reads 0.0 mm** (S26-ac's 42.0 mm finding will be stale in C4).
+  - Asset-only (AC-6's reference): Wes walk 60.5 mm (`walk:11 Left upper_arm`), jog 30.9 mm; Grace walk 41.8 mm:
+    exactly §1's readings.
+  - `ground` exit 0 (Grace's raw AC-11 now passes). `test_arm_drawn.py` 7 passed (three new: a client reading each
+    clip where recorded passes; one reading Walk 0.5 s off fails; one weighting Stand alone fails); pipeline ruff,
+    format, pyright clean.
+- [x] Logic review (planted mutants, each a real client run on the same two bodies, drawn dumps against the C3
+  run's asset dumps; `_evidence/s26ad/tools/mutant_eval.py`, `c3-mutant-*.eval.txt`):
+  - **weights not summed (Stand weight only)**, `summed` over `["Stand"]`: AC-5(a) fails on every arm (2.8–13.9°
+    off; Grace right 13.86°, Wes right 8.37°), and G-9w drawn walk reads the asset's 60.5 mm (Wes) / 41.8 mm
+    (Grace): caught.
+  - **clip position swapped for the master's** (every clip read at Stand's position): AC-5(a) fails on every arm
+    (2.83–8.93°), G-9w drawn walk 20.1 mm (Wes) / 9.2 mm (Grace), jog 30.8 / 15.7 mm: caught.
+  - Neither mutant fails `cast.py ground` yet (exit 0): walk, jog and the transitions are judged from C4 on; at C3
+    the identity check and G-9w are run by the evaluation script. C4 wires both into the gate.
+  - Review: the applier's refusal covers every block (a stale Walk recording refuses the whole table, never a
+    partial correction); `clip_weights` is 0 in every sit state, so no table applies while seated (as S26-ac).

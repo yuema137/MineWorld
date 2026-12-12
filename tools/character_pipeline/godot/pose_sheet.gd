@@ -916,7 +916,7 @@ func _ground(h: Human, walk_mps: float, jog_mps: float, gates: RefCounted = null
 	# the positive signal that the Stand loop played (`mwcast/ground.py` `unmeasured`): how far any bone's pose
 	# changed over the loop from its first frame, and how far the Stand clip's own playback advanced, counting only
 	# forward steps of at most STEP_ALLOW frames and the one wrap at the clip's end (a reset back is no advance),
-	# with the longest run of frames that did not advance. The position is read through `Human.stand_clip_position`,
+	# with the longest run of frames that did not advance. The position is read through `Human.clip_position("Stand")`,
 	# which follows the client's tree layout; a body whose position cannot be read is reported so, never guessed. A
 	# body the probe never animated (issue #704) reads about 0 for the change and the advance; the lowest point
 	# alone cannot say, since a body standing still on the floor reads the same lowest point throughout
@@ -930,7 +930,7 @@ func _ground(h: Human, walk_mps: float, jog_mps: float, gates: RefCounted = null
 	var readable := true
 	var length := Human._stand_clip().length
 	var allow := STEP_ALLOW / FPS
-	var last_pos: Variant = h.stand_clip_position()
+	var last_pos: Variant = h.clip_position("Stand")
 	readable = typeof(last_pos) in [TYPE_FLOAT, TYPE_INT]
 	for k in n:
 		await process_frame
@@ -941,7 +941,7 @@ func _ground(h: Human, walk_mps: float, jog_mps: float, gates: RefCounted = null
 				first.append(q)
 			else:
 				change = maxf(change, rad_to_deg((first[b] as Quaternion).angle_to(q)))
-		var pos_v: Variant = h.stand_clip_position()
+		var pos_v: Variant = h.clip_position("Stand")
 		if readable and typeof(pos_v) in [TYPE_FLOAT, TYPE_INT]:
 			var step := float(pos_v) - float(last_pos)
 			if step < 0.0:

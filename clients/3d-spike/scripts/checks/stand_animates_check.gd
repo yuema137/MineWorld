@@ -60,11 +60,10 @@ func _off_rest(n: NPC) -> float:
 	return worst
 
 
-## A locomotion clip's playback position, seconds: Stand through the body's own accessor (`Human.stand_clip_position`,
-## #738), Walk at its blend point in the `move` state; -1 when the tree has none (then no advance is counted).
+## A locomotion clip's playback position, seconds, through the body's own accessor (`Human.clip_position`, #738,
+## PR S26-ad); -1 when the tree has none (then no advance is counted).
 func _clip_position(n: NPC, clip: String) -> float:
-	var at: Variant = n.body.stand_clip_position() if clip == "Stand" else \
-		n.body._tree.get("parameters/move/Locomotion/%s/current_position" % clip)
+	var at: Variant = n.body.clip_position(clip)
 	return float(at) if typeof(at) in [TYPE_FLOAT, TYPE_INT] else -1.0
 
 

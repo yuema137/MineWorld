@@ -21,5 +21,11 @@ Continuation aid only. The authority is the PR design and ledger,
   - merge: never by this session.
 - **Validation budget:** local targeted checks; heavy Godot/bake jobs through `cast-slots/with-slot.sh`, general
   slot only; no local full-workspace run (R-LOAD-1); no paid generation.
-- **Current checkpoint:** C1, the position verification bench (`_evidence/s26ad/bench/positions.gd`).
-- **Next actions:** read the bench; if (i)–(iii) hold, build `godot/probe_gait.gd` and the probe dumps.
+- **Current checkpoint:** C1 (78ced2628) and C2 (78c211465) committed. C3 code in the working tree (applier format 2,
+  `Human` accessors, `arm_drawn.transition_identity`, PRESENTATION.md). Bake of Wes + Grace running
+  (`_evidence/s26ad/bake-c3`, `bake-c3.log`, background, general slot). Do not edit staged client/pipeline files
+  while a probe runs.
+- **Next actions:** after the bake: C3 two-body probe (tables copied in temporarily, `--keep-dumps`), evaluate with
+  `_evidence/s26ad/tools/c3_eval.py`; commit C3; commit Wes table (C3a); stills via
+  `_evidence/s26ad/stills/run_stills.sh wes-calloway`; copy to
+  `mineworld-demos/progress/visual/evidence-20261212/s26ad/`; push; hand back at the look gate (C4 waits).

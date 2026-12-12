@@ -116,7 +116,7 @@ def import_errors(log: str) -> list[str]:
 def unmeasured(report: Mapping[str, object], chosen: Sequence[Body]) -> list[str]:
     """The positive check, whatever Godot printed: every body asked for has a row with numeric rest and Stand
     readings, and its Stand loop played. "Played" is the probe's own `stand_motion` (`pose_sheet.gd`): the
-    Stand clip's position could be read (`Human.stand_clip_position`, which follows the client's tree layout),
+    Stand clip's position could be read (`Human.clip_position`, which follows the client's tree layout),
     some bone's pose changed at least `STAND_CHANGE_DEG` over the loop, the clip advanced at least
     `STAND_ADVANCE_SHARE` of its length in forward steps, and it never stalled longer than `STAND_STALL_S`.
     The lowest point alone cannot say: a body standing still on the floor reads the same at rest and through
@@ -142,7 +142,7 @@ def unmeasured(report: Mapping[str, object], chosen: Sequence[Body]) -> list[str
         if readable is False:
             problems.append(
                 f"{body.id}: no Stand position: the probe could not read the Stand clip's playback position "
-                "(Human.stand_clip_position returned no number; does it follow the client's tree layout?)"
+                "(Human.clip_position returned no number; does it follow the client's tree layout?)"
             )
         elif readable is not True or None in (change, advanced, length, stall):
             problems.append(f"{body.id}: no Stand motion reading in the probe's result")
