@@ -860,11 +860,12 @@ when its flexion really passes `ROM_DEG` / `SIT_ROM_DEG`'s end, and count it nei
 reads the range from `clients/3d-spike/assets/characters/sit_joint_ranges.json` (the same rows, each with its source);
 CC-14 fails when that file differs from `SIT_ROM_DEG`.
 
-### 15.5 The standing arms' clearance (`arm-bake`, CC-15)
+### 15.5 The arms' clearance (`arm-bake`, CC-15)
 
-Authority: PR S26-ac revision 5 (`.structured-coding/plans/mvp0/pr-s26ac-arm-clearance.md` §9a). The recorded idle
-(`Stand`) crosses a broad or bulky-clothed body's own surface with its arms (G-9w measured up to 103 mm). The
-correction is baked offline per body and applied by the client (`clients/3d-spike/scripts/arm_clearance.gd`,
+Authority: PR S26-ac revision 5 (`.structured-coding/plans/mvp0/pr-s26ac-arm-clearance.md` §9a) and PR S26-ad
+(`pr-s26ad-gait-arm-clearance.md`, per-clip tables). The recorded idle (`Stand`) and the UAL `Walk` and `Jog_Fwd`
+cross a broad or bulky-clothed body's own surface with its arms (G-9w measured up to 103 mm standing, 60.5 mm
+walking). The correction is baked offline per body and per clip and applied by the client (`clients/3d-spike/scripts/arm_clearance.gd`,
 PRESENTATION.md §2.2 step 6). Nothing is authored: the table is derived from the body's own surface.
 
 **Command.** From the repository root, through the heavy-job slot:
@@ -874,10 +875,15 @@ uv run --locked python tools/character_pipeline/cast.py arm-bake --out <dir> [--
 ```
 
 Per batch of bodies it runs the ground probe with `--arm-clearance off --stand-full`: the asset as drawn (animation,
-`Posture`, the hands as the client draws them, `GroundContact`), every `Stand` frame dumped with every vertex, and each frame's `Stand`
-clip position and the recording's hash in `ground.json` (`stand_clip`). A full-Stand dump is about 0.3 GB and is
-deleted once baked (`--keep-dumps` keeps it). `mwcast/arm_bake.py` then solves every clip frame for every arm except
-the protagonist's strap arm (her index entry's `grip`):
+`Posture`, the hands as the client draws them, `GroundContact`), every `Stand` frame and every frame of one walk and
+one jog cycle (each at weight 1 and rate 1, `godot/probe_gait.gd`) dumped with every vertex, and each frame's clip
+position and the recording's hash in `ground.json` (`stand_clip`, `walk_clip`, `jog_clip`). Each clip is indexed
+by its own playback position (`Human.clip_position`, the blend point's `current_position`): under the blend
+space's `sync` a hidden clip keeps advancing at the tree's rate, wrapped at its own length (verified on Godot
+4.7.2, PR S26-ad AC-12), so a clip that takes over is read where it has got to. A full-Stand dump is about 0.3 GB and is
+deleted once baked (`--keep-dumps` keeps it). `mwcast/arm_bake.py` then solves every frame of each clip for every arm, except
+the protagonist's strap arm (her index entry's `grip`) in `Stand`; it is baked in `Walk` and `Jog_Fwd`, where her hand has
+let go of the strap (`Posture.grip_weight` is 0 from half walking pace):
 
 1. the smallest shoulder abduction θ (the arm chain turned outward about the body's horizontal forward axis through
    the `UpperArm` joint, each vertex by its limb weight share) at which every `upper_arm` and `sleeve` query vertex is
@@ -893,15 +899,19 @@ and is listed as unreached with its residual; the command then exits 1. The tabl
 `<out>/tables/<id>.json`, and with `--write` to `clients/3d-spike/assets/characters/arm_clearance/<id>.json`. A
 planted bake (`--plant-arm-adduct`, AC-5(b)) is never written.
 
-**The table.** `frames` and `fps` (the clip's own frames), `arms.<side>.theta_deg` and `shift_m` (one per frame),
-`skip`, `unreached`, `clearance_mm`, `stand_clip_sha256` (the client's `ArmClearance.clip_sha256` of the playing
-`Stand`; the client refuses a table that names another), `plant_arm_adduct_deg`, `hips_m` (the offset scales with the
-body), `inputs` (each input file's content SHA-256: the recording, `posture.gd`, `hand_pose.gd`, the tolerance file,
-`arm_bake.py`, and the body's scene and buffers) and `inputs_sha256`.
+**The table** (format 2; format 1, the Stand-only table, is refused by CC-15 and the client). Per body:
+`plant_arm_adduct_deg`, `hips_m` (the offset scales with the body), `clearance_mm`, `inputs` (each input file's
+content SHA-256: the two recordings `stand_lib.glb` and `quaternius_ual.glb`, `posture.gd`, `hand_pose.gd`, the
+tolerance file, `arm_bake.py`, and the body's scene and buffers) and `inputs_sha256`. Per clip, under
+`clips.Stand`, `clips.Walk`, `clips.Jog_Fwd`: `source` and `source_sha256` (the recording file and its content
+hash), `clip_sha256` (the client's `ArmClearance.clip_sha256` of the clip; the client refuses a table one of whose
+blocks names another), `frames` and `fps` (the clip's own frames: 395, 40 and 28 at 30 fps), `arms.<side>.theta_deg`
+and `shift_m` (one per frame), `skip` and `unreached`.
 
-**CC-15** (`scripts/cast_arm_check.py`, run by `scripts/check_cast.py`): every drawn body has its table; each input's
-content SHA-256 is today's (a Git LFS pointer's `oid` is its content's, so a checkout without the LFS objects reads
-the same); no plant; one row per frame; θ inside 0–180°; s at least 0 and under a metre; no unreached frame. A stale
+**CC-15** (`scripts/cast_arm_check.py`, run by `scripts/check_cast.py`): every drawn body has its table, in format 2; each
+input's content SHA-256 is today's (a Git LFS pointer's `oid` is its content's, so a checkout without the LFS objects
+reads the same); no plant; every clip block present, its recording file's hash today's, one row per clip frame,
+θ inside 0–180°, s at least 0 and under a metre, no unreached frame. A stale
 table fails naming the file that changed: re-bake.
 
 **The gate.** `cast.py ground` draws every body with its table (`--arm-clearance on`, the default) and refuses a run

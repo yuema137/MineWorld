@@ -352,3 +352,38 @@ each built by `Human.build_character` exactly as the client builds them, with `A
   - Review: `probe_gait.gd` reads positions and weights only through `Human`; `pose_sheet.gd`'s remaining callers of
     the moved loops: none (`BLEND_FRAMES` was used only by the ramp). The `_dump` member (the 2D sheet's pose
     dump) is passed through unchanged, so `walk_cycle`, `stride_a`, `stride_b` are written as before.
+
+### C2 — the bake per clip, table format 2, CC-15 per clip
+
+- [x] Implementation:
+  - `mwcast/arm_bake.py`: `CLIPS` (client clip → dump tag, ground row block, recording file); `INPUTS` gains
+    `quaternius_ual.glb` (the Walk and Jog_Fwd recording); `clip_rows` (each clip frame → the dumped frame whose
+    recorded position is nearest; refuses a dump that leaves a clip frame further than half a frame from all);
+    `bake(..., tag=)` solves one clip. The search itself (`solve`, the steps and tolerances) is unchanged.
+  - `mwcast/arm_tables.py`: `FORMAT = 2`; one block per clip (`source`, `source_sha256`, `clip_sha256`, `frames`,
+    `fps`, `arms`, `skip`, `unreached`); body-level `clearance_mm`; `skips` (the strap grip's arm skipped in
+    `Stand` only, §2.4); rounds, `_adds` and `_combined` per clip; `unreached` and `summary` name the clip.
+    `cli.py` reads unreached frames through `arm_tables.unreached`.
+  - `scripts/cast_arm_check.py` (CC-15): format 2 required (format 1 refused, no adapter); per clip block: its
+    recording file and that file's current hash (`source_sha256`), a `clip_sha256` for the client, exactly the
+    clip's frame count (395 / 40 / 28) and one row per frame per arm, AAOS, the offset's range, no unreached frame;
+    unknown clip blocks refused. Self-test: 13 cases (fresh passes; format 1; stale input; edited combined hash;
+    planted; missing Walk block; stale Jog_Fwd clip hash; short Walk row; Jog row one too many; Walk frames off by
+    one; past AAOS; unreached; another body). `check_cast.py`'s case count 79 → 84.
+  - `mwcast/arm_record.py`: AC-2/AC-5's Stand comparison reads the table's `clips.Stand` block (the rest of the
+    record path is C4's).
+  - PIPELINE.md §15.5: the per-clip bake, indexing, table format 2 and CC-15 (the gate paragraph is C4's).
+- [x] Deterministic validation: `tests/test_arm_tables.py` rewritten for format 2 (rounds add per clip; a round
+  that adds nothing in any clip ends them; the grip skipped in Stand only; Walk indexed by its own position from
+  mid-clip at a half-frame offset; a Jog read from 0 would map row 0 elsewhere; an uncovered clip refused): with
+  `test_arm_bake.py`, `test_arm_drawn.py`, `test_ground.py` 48 passed. Pipeline `ruff check`, `ruff format`,
+  `pyright` 0 errors. `check_cast.py --self-test` 84 cases. `check_doc_headings.py` clean.
+  - **Expected until the re-bake:** `check_cast.py` on the repository now fails CC-15 on all 22 committed tables
+    ("not a format-2 arm-clearance table"). They are format 1 until C3a (Wes) and C4 (all 22) re-bake them. Any CI
+    run on a head between C2 and C4 is red on `check_cast` for exactly this reason.
+- [x] Logic review (mutants, both caught by the CC-15 self-test):
+  - per-clip hash check disabled (`if False and now != recorded`): "a stale Jog_Fwd clip hash table should fail";
+  - a Jog row one too many accepted (row length allowed `frames + 1`): "a Jog row one too many table should fail".
+  - Review: the bake's per-clip input is the ground row's own block, so a clip the probe did not report is refused
+    by name (`_clip_blocks`) rather than baked from the wrong frames. Vera's left arm: `skips` gives `["Left"]` for
+    `Stand` only; her Walk and Jog_Fwd blocks carry both arms.

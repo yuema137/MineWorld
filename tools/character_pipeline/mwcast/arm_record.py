@@ -163,7 +163,7 @@ def add_asset_reading(
         if on.is_file() and off.is_file() and table_path.is_file():
             positions = cast(list[float], cast(dict[str, object], row["stand_clip"])["positions_s"])
             reports = arm_drawn.compare(
-                read(on), read(off), json.loads(table_path.read_text()), positions, rate
+                read(on), read(off), json.loads(table_path.read_text())["clips"]["Stand"], positions, rate
             )
             row["arms_drawn"] = {
                 r.side: {k: v for k, v in r.__dict__.items() if k != "side"} for r in reports
