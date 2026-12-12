@@ -42,6 +42,22 @@ def _mm(block: object, *path: str) -> float | None:
     return float(value) if isinstance(value, int | float) and not isinstance(value, bool) else None
 
 
+class PrecisionError(ValueError):
+    """A reading reached AC-11 at more than the recorded 0.1 mm precision."""
+
+
+def _recorded(path: str, name: str, value: float) -> float:
+    """`value` unchanged if it is already at the recorded 0.1 mm; otherwise refuse loudly. Rounding each
+    difference to 0.1 mm is only sound on inputs at that precision: on raw depths, round(diff, 1) <= 0.1
+    would let up to 0.149 mm through."""
+    if value != round(value, PRECISION_DP):
+        raise PrecisionError(
+            f"{path}: {name} {value!r} mm is not at the recorded 0.1 mm; "
+            "AC-11 compares recorded readings only"
+        )
+    return value
+
+
 def blend_failures(
     arms: Mapping[str, object],
     asset: Mapping[str, object] | None,
@@ -76,7 +92,14 @@ def blend_failures(
                 if recorded is not None:
                     out.append(f"{path}: a finding names a reading the block does not have")
                 continue
-            allowed = max(*cast(list[float], ends), fade)
+            depth = _recorded(path, "the cross-fade", depth)
+            fade = _recorded(path, "the asset-only fade", fade)
+            ends = [
+                _recorded(path, f"the {c} end", cast(float, e)) for c, e in zip(BLEND_ENDS, ends, strict=True)
+            ]
+            if recorded is not None:
+                recorded = _recorded(path, "the finding", recorded)
+            allowed = max(*ends, fade)
             if round(depth - allowed, PRECISION_DP) <= BLEND_SLACK_MM:
                 if recorded is not None and round(recorded - depth, PRECISION_DP) > STALE_STEP_MM:
                     out.append(

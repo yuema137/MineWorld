@@ -419,3 +419,15 @@ def test_a_cross_fade_finding_at_a_rounding_edge_is_neither_stale_nor_widened() 
     assert arm_record.blend_failures(_arms(0.0, 41.8, 41.9), asset, (), finding) == []
     assert any("stale" in f for f in arm_record.blend_failures(_arms(0.0, 41.8, 41.8), asset, (), finding))
     assert arm_record.blend_failures(_arms(0.0, 41.8, 42.2), asset, (), finding)
+
+
+def test_a_raw_reading_is_refused_by_ac11() -> None:
+    # AC-11 rounds each difference to the recorded 0.1 mm, which is only sound on recorded inputs: a raw depth
+    # (41.950 mm) or a raw finding is refused loudly, not compared
+    asset = _arms(0.0, 0.0, 41.8)
+    with pytest.raises(arm_record.PrecisionError, match="the cross-fade"):
+        arm_record.blend_failures(_arms(0.0, 41.8, 41.95), asset)
+    with pytest.raises(arm_record.PrecisionError, match="the walk end"):
+        arm_record.blend_failures(_arms(0.0, 41.787, 41.9), asset)
+    with pytest.raises(arm_record.PrecisionError, match="the finding"):
+        arm_record.blend_failures(_arms(0.0, 41.8, 42.0), asset, (), {"arms.blend.Right.limb_mm": 42.04})

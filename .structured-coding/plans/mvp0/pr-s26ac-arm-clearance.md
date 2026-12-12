@@ -825,3 +825,8 @@ Implementation, validation and review per commit group:
   the committed JSON; CI's Linux `check_cast` run on the pushed head confirms the verdict.
 - [x] Logic review: mutants caught: the naive float comparison (`depth <= allowed + slack`) fails the 0.1 mm
   test; the stale step removed fails the rounding-edge test.
+- [x] Red-team nit (C2-1 pass): AC-11 refuses an input that is not already at 0.1 mm
+  (`arm_record.PrecisionError`, for the cross-fade, either end, the asset-only fade and the finding). On raw
+  depths, `round(diff, 1) <= 0.1` would let up to 0.149 mm through. `test_a_raw_reading_is_refused_by_ac11`
+  covers a raw fade (41.95), a raw end (41.787) and a raw finding (42.04). Mutant caught: the guard disabled.
+  `test_ground.py` 33 passed; pipeline 303 passed; `check_cast.py` valid on the records (all recorded at 0.1 mm).
