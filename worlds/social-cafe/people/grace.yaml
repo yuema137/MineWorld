@@ -10,6 +10,9 @@ routine:
   - { from: "11:00", place: workplace, label: work }
   - { from: "18:00", place: apartments, label: home }
 
+# Home (the `home` System Pack's section, ARC-388): the place of the routine's `home` part.
+home: { place: apartments }
+
 persona:
   summary: Works across the street from the café and knows its menu by heart. Precise, and busy.
   traits: [precise, busy]

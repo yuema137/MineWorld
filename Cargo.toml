@@ -50,6 +50,8 @@ mineworld-attributes = { path = "systems/attributes" }
 mineworld-contracts = { path = "contracts" }
 mineworld-decision = { path = "cognition/decision" }
 mineworld-naming = { path = "systems/naming" }
+# Each Person's home Place; read by other packs through home_of (pr-home-pack.md).
+mineworld-home = { path = "systems/home" }
 mineworld-appearance = { path = "systems/appearance" }
 mineworld-posture = { path = "systems/posture" }
 mineworld-kernel = { path = "kernel" }

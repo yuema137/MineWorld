@@ -31,7 +31,7 @@ redistributed from the MIT-licensed repository; no model weights are redistribut
 `.provenance.yaml` sidecar per candidate under `presentation/mineworld-default/2D/candidates/lakeside/` and a row in
 `presentation/mineworld-default/2D/art/PROVENANCE.md`.
 
-**Alternatives.** A local model was not reconsidered: `tools/asset_generation/README.md` records why an API backend
+**Alternatives.** A local model was not reconsidered: `tools/asset_generation/GENERATION.md` records why an API backend
 is used (reference conditioning under a permissive licence). Hand-drawn or CC0 sprites in the `town` style do not
 exist for these subjects; drawing them by hand would not match the generated set the 2D pack already uses.
 

@@ -1092,6 +1092,7 @@ name = "mineworld-conversation"
 version = "0.1.0"
 dependencies = [
  "mineworld-contracts",
+ "mineworld-governance",
  "mineworld-kernel",
  "mineworld-movement",
  "mineworld-persistence",
@@ -1219,6 +1220,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "mineworld-home"
+version = "0.1.0"
+dependencies = [
+ "mineworld-authoring",
+ "mineworld-contracts",
+ "mineworld-kernel",
+ "mineworld-presence",
+ "mineworld-sdk",
+ "schemars",
+ "serde",
+ "serde-saphyr",
+ "serde_json",
+]
+
+[[package]]
 name = "mineworld-installed-models"
 version = "0.1.0"
 dependencies = [
@@ -1247,6 +1263,7 @@ dependencies = [
  "mineworld-governance",
  "mineworld-group-activity",
  "mineworld-happenings",
+ "mineworld-home",
  "mineworld-inventory",
  "mineworld-item",
  "mineworld-item-transfer",
@@ -1700,6 +1717,7 @@ dependencies = [
  "mineworld-authoring",
  "mineworld-contracts",
  "mineworld-conversation",
+ "mineworld-home",
  "mineworld-installed-systems",
  "mineworld-kernel",
  "mineworld-movement",
