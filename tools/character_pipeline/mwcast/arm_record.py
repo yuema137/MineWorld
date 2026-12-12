@@ -21,6 +21,14 @@ if TYPE_CHECKING:
     from mwcast.ground import Body, Plants
 
 BLEND_SLACK_MM = 0.1  # AC-11 (operator 2026-12-09): the correction may not deepen a fade by more than this
+# G-9w records every arm reading rounded to 0.1 mm (`gait._r`), so AC-11 compares at that precision: each
+# difference is rounded to 0.1 mm before it meets a slack, and a float sum (0.7 + 0.1 < 0.8) never decides.
+PRECISION_DP = 1
+# A finding is stale only once its reading is clear of it by more than one recorded step (0.1 mm). A raw
+# depth at a rounding edge reads one step either way from run to run (Grace's right arm: raw 41.950 mm,
+# recorded 41.9 or 42.0; PR S26-ac §10, condition C2-1), and the finding must not flip between excused and
+# stale on that.
+STALE_STEP_MM = 0.1
 FINDING_SLACK_MM = 0.1  # a recorded finding excuses its reading up to its value + this (CC-9/CC-10's slack)
 BLEND_ENDS = ("stand", "walk")
 KINDS = ("limb_mm", "hand_mm")
@@ -48,8 +56,8 @@ def blend_failures(
     reading, is not judged by it.
 
     `findings` (`arms.blend.<Side>.<kind>_mm` -> recorded mm) excuses a failing reading up to its
-    recorded value + 0.1 mm; a finding whose reading passes, or names an arm the block does not judge,
-    fails."""
+    recorded value + 0.1 mm. A finding whose reading passes and sits more than one recorded step (0.1 mm)
+    below it is stale and fails, as does one naming an arm the block does not judge."""
     excused = {k: v for k, v in (findings or {}).items() if k.startswith("arms.blend.")}
     sides = _mm_sides(arms)
     out: list[str] = []
@@ -69,14 +77,14 @@ def blend_failures(
                     out.append(f"{path}: a finding names a reading the block does not have")
                 continue
             allowed = max(*cast(list[float], ends), fade)
-            if depth <= allowed + BLEND_SLACK_MM:
-                if recorded is not None:
+            if round(depth - allowed, PRECISION_DP) <= BLEND_SLACK_MM:
+                if recorded is not None and round(recorded - depth, PRECISION_DP) > STALE_STEP_MM:
                     out.append(
                         f"{path}: stale finding ({recorded} mm recorded, now {depth} mm within AC-11's "
                         f"{allowed} mm); remove it from ground_findings.json"
                     )
                 continue
-            if recorded is not None and depth <= recorded + FINDING_SLACK_MM:
+            if recorded is not None and round(depth - recorded, PRECISION_DP) <= FINDING_SLACK_MM:
                 continue
             out.append(
                 f"AC-11 blend {side} {kind}: {depth} mm, deeper than both the worse drawn end and the "

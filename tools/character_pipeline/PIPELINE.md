@@ -913,7 +913,9 @@ the rate limit is judged as it runs. The asset-only reading's record path and AC
 recorded as `arms_drawn`). `blend_failures` judges each arm's Stand ↔ Walk cross-fade, which must be no deeper than
 the worse drawn end or the asset-only fade, + 0.1 mm. `cast.py ground` judges AC-11 raw. CC-10 re-judges it on the
 committed blocks with `ground_findings.json`, where a finding is `arms.blend.<Side>.<kind>_mm`. A reference body's
-strap arm is not judged.
+strap arm is not judged. The readings are recorded at 0.1 mm, and AC-11 compares at that precision. A
+finding is stale only once its reading is clear of it by more than one 0.1 mm step, so a raw depth at a rounding
+edge (Grace's 41.950 mm) does not flip the finding between excused and stale.
 
 ## 16. Route B and the garment pipeline (S32-p)
 

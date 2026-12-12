@@ -24,8 +24,10 @@ AC-5(b) is restated, AC-10 is moot, AC-11 (blends) is added, and AC-1 excludes t
      42.0 mm against AC-11's 41.9 mm. It is recorded as a finding at exactly that value
      (`ground_findings.json`, `arms.blend.Right.limb_mm`, 42.0 mm), so any growth fails CC-10. Its single owner is
      S26-ad, the walking and jogging arm bake (design PR #802, tracked by #794). **2026-12-11:** after #787's refit
-     and the re-bake, the fade reads 41.9 mm, exactly at the bound (walk 41.8 + 0.1). It passes, so CC-10 called
-     the finding stale and it is removed. S26-ad still judges this fade at its 5 mm transition rule (#802 §2.5).
+     and the re-bake, the 22-body run recorded 41.9 mm, at the bound. The finding was removed as stale, then
+     **restored at 42.0 mm** under condition C2-1 (§10): at raw precision the fade is 41.950 mm against the walk's
+     41.787 mm, 0.064 mm over the slack, and recorded at 0.1 mm it reads 41.9 or 42.0 from run to run. S26-ad
+     still judges this fade at its 5 mm transition rule (#802 §2.5).
   7. **The stance's range is the baked one (operator, 2026-12-11, "接受，按实际角度合并", relayed by the
      coordinator):** the stance is the baked minimum abduction, 9.6–26.4° over all 22 bodies. That replaces the
      "12–20°" wording of ruling 1. Most arms fall in 12–20°; the outliers are Ines's right arm (9.6–10.4°) and
@@ -776,16 +778,50 @@ Implementation, validation and review per commit group:
   - `cast.py ground --write` on all 22 with the tables applied (`_evidence/s26ac/ground22b/`) re-recorded every
     ground block, neck included.
 - [x] Deterministic validation:
-  - AC-1: G-9w stand 0.0 mm (limb and hand, both arms) on all 21 bodies and Vera's right arm. The run fails only
-    on the two recorded findings (Vera's strap arm 37.2 mm; Bob's walk planted float 10.5/10.6 mm).
+  - AC-1: G-9w stand 0.0 mm (limb and hand, both arms) on all 21 bodies and Vera's right arm.
+  - **The `ground` run's exit code 1 is the two recorded findings, not a regression.** `cast.py ground` judges
+    raw and never reads `ground_findings.json`; CC-10 and CC-9 excuse findings on the committed records. Its two
+    failing bodies are exactly the recorded ones: Vera's strap arm (G-9w stand, 37.2 mm, grip lane) and Bob's
+    walk planted float (G-4w, 10.5/10.6 mm, recorded on `main` before this PR). `check_cast.py` on the
+    recorded blocks reports every manifest valid.
   - CC-13 with no neck findings left: every body is inside its CC-13a bound. The closest are Felix −9.2..−5.8 mm
     of ±13.0 (71 %), Carol −7.8..−5.3 of ±11.6 (67 %) and Nils −4.2..+6.9 of ±13.2 (52 %).
   - Applying the tables moves a neck reading by at most 2.7 mm (Grace) against `main`'s records, which were taken
     without tables. That is the artefact noted in PIPELINE §15.3.
-  - AC-11: Grace's right arm reads 41.9 mm, exactly at the bound, so it passes. Her finding was stale and is
-    removed (header ruling 6). Every other arm passes.
+  - AC-11: every arm passes but Grace's right arm, which is restored as a finding (C2-1 below). The 22-body run
+    recorded 41.9 mm, exactly at the bound (walk 41.8 + 0.1).
   - `check_cast.py` reports nothing but `valid`; `--self-test` 79 cases; CC-15 clean. The pipeline's
     `ruff check` and 301 tests pass.
 - [x] Logic review: no rule code changed in this step. The merge resolution was checked by the self-test, by
   CC-15 marking exactly the 19 refit bodies stale before the re-bake and none after, and by CC-10 catching the
   stale Grace finding.
+
+### C2-1 (#801 red team): Grace's fade at the bound (2026-12-11)
+
+- **Raw values.** A single-body re-run with the dumps kept (`cast.py ground --only grace-liu --keep-dumps`,
+  `_evidence/s26ac/grace_raw.log`), replayed through `gate_g9w` with the rounding off
+  (`_evidence/s26ac/raw_depths.py`):
+
+  | Right sleeve | Drawn | Asset-only |
+  | --- | --- | --- |
+  | stand | 0.000 mm | 36.932 mm |
+  | walk end | 41.787 mm | 41.787 mm |
+  | cross-fade | **41.950 mm** (blend frame 71) | 41.787 mm |
+
+  The raw margin over AC-11's bound (41.787 + 0.1 = 41.887) is **+0.064 mm, a fail at raw precision**. The
+  rounded record reads 42.0 in this run and 41.9 in the 22-body run: the raw value sits at the 41.95 rounding
+  edge, and a sub-micrometre difference between runs decides the rounded digit.
+- **Precision AC-11 compares at.** G-9w records arm readings rounded to 0.1 mm (`gait._r`). AC-11 now compares
+  explicitly at that precision (`arm_record.PRECISION_DP`): each difference is rounded to 0.1 mm before it meets
+  the slack, so a float sum (0.7 + 0.1 = 0.7999…) never decides a verdict. The bound is not widened.
+- **The finding.** Restored at exactly 42.0 mm (the deeper rounded reading), owner S26-ad (#802). A finding is
+  stale only once its reading is clear of it by more than one recorded step (`STALE_STEP_MM` = 0.1 mm), so it does
+  not flip between excused and stale on the rounding edge. Growth past 42.1 mm fails. A reading of 41.8 or less
+  makes it stale.
+- [x] Implementation: `mwcast/arm_record.py` (`PRECISION_DP`, `STALE_STEP_MM`); `ground_findings.json`.
+- [x] Deterministic validation: `test_ground.py` 32 passed, with two new tests (the 0.1 mm comparison, and the
+  rounding-edge finding at 41.9 / 42.0 / 41.8 / 42.2); pipeline tests 302 passed; ruff, format and pyright clean;
+  `check_cast.py` valid with the finding, `--self-test` 79 cases. **Second platform:** CC-10 is pure Python on
+  the committed JSON; CI's Linux `check_cast` run on the pushed head confirms the verdict.
+- [x] Logic review: mutants caught: the naive float comparison (`depth <= allowed + slack`) fails the 0.1 mm
+  test; the stale step removed fails the rounding-edge test.

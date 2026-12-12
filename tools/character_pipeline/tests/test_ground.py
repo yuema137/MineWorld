@@ -404,3 +404,18 @@ def test_the_cross_fade_may_not_be_deeper_than_its_ends_or_the_uncorrected_fade(
     assert arm_record.blend_failures(_arms(0.0, 0.0, 0.0, grip_blend=41.9), asset, ["Left"]) == []
     assert arm_record.blend_failures(_arms(0.0, 0.0, 0.0, grip_blend=41.9), asset)
     assert arm_record.blend_failures(_arms(0.0, 0.0, 30.0), None) == []
+    # compared at the readings' 0.1 mm: 0.8 over a 0.7 end is exactly the slack
+    # (0.7 + 0.1 is 0.7999... as a float)
+    assert arm_record.blend_failures(_arms(0.0, 0.7, 0.8), _arms(0.0, 0.0, 0.0)) == []
+    assert arm_record.blend_failures(_arms(0.0, 0.7, 0.9), _arms(0.0, 0.0, 0.0))
+
+
+def test_a_cross_fade_finding_at_a_rounding_edge_is_neither_stale_nor_widened() -> None:
+    # Grace's right arm (PR S26-ac C2-1): raw 41.950 mm records as 41.9 or 42.0 from run to run; the finding
+    # at 42.0 excuses both, is not stale one step below, is stale two steps below, and 42.2 still fails
+    finding = {"arms.blend.Right.limb_mm": 42.0}
+    asset = _arms(0.0, 0.0, 41.8)
+    assert arm_record.blend_failures(_arms(0.0, 41.8, 42.0), asset, (), finding) == []
+    assert arm_record.blend_failures(_arms(0.0, 41.8, 41.9), asset, (), finding) == []
+    assert any("stale" in f for f in arm_record.blend_failures(_arms(0.0, 41.8, 41.8), asset, (), finding))
+    assert arm_record.blend_failures(_arms(0.0, 41.8, 42.2), asset, (), finding)
