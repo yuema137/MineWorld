@@ -80,3 +80,9 @@ test's writer (`MINEWORLD_WRITE_NO_POSTURE=1`). Independence check repeated on t
 Pack withheld (`systems/installed/src/lib.rs` without its `Posture` entry and with `register_anchorings: []`, never
 committed, reverted; confirmed by `validate worlds/market-town` refusing because the world enables 'posture', which
 the build does not provide), the test **PASSES byte-for-byte** against the committed files.
+
+**CC-a #815, 2026-12-11 (on main `3066650a`, after HOME-b; `pr-conversation-closings.md`, ARC-390).** Conversation v7:
+`conversation-ended` gains its `how`, so all three files' `history` fingerprint line moved (Lakeside 9 265 facts
+`99ac2b6f…` → `cb6e4324…`; Market Town 10 770 facts `7d9457df…` → `895f3ae1…`; Social Café 12 217 facts
+`3df4a1bf…` → `163a331f…`); every other line, facts and counts included, is unchanged. Re-written by the test's
+writer. Nothing posture-related changed, so the posture-withheld independence check was not repeated.

@@ -1429,3 +1429,29 @@ ARC-390 renumbering in §13.6 changed the `longest_minutes` doc comment, which t
 regenerated after the merge. Fixed by regenerating it (`mineworld reference --out docs/reference`); the diff is
 exactly `ARC-384` → `ARC-390` in three descriptions. `cargo test -p mineworld-cli --test reference`: 9 passed. Not
 a flake.
+
+### 13.8 Merge with main after HOME-b (#818), re-recorded once (2026-12-11)
+
+- **The merge.** HOME-b re-recorded the same goldens and baselines, and added `home v1` to the composition lines.
+  Main's fixtures and `baselines.txt` were taken, and the composition lines carry both `home v1` and
+  `conversation v7`. Merge commit `5a3b7b55d`.
+- **One heavy-job slot hold** (`_evidence/cc-a/slot-job-3.sh`) ran the following.
+  - Tests, all PASS: conversation (provisions 7), rule-controller 108, motivated 68; clippy; `client_text`;
+    `reference`; `inspect`; `social_composition`; `sleep_until`.
+  - The three summary goldens, re-recorded: the decisions 30-day golden (from the binary), the posture writer, and
+    lakeside (from its test's output, with a dated `# reason` line). Each moved **only its history fingerprint line**
+    against HOME-b's fixtures.
+  - A long record of `5a3b7b55d` (2 491 s).
+  - A long record of **main `3066650a8` itself** (2 033 s, temporary worktree `base-cc-a3`, since removed). It passes
+    main's committed `baselines.txt`, so it is main's own record.
+- **V4 against main's own record: PASS** (scratch `cca_cmp2.py`; every key of the four worlds compared).
+  - **Summary lines.** Across all four summaries per world (30 days saved, 300 in memory, 300 saved, 1 000 in memory),
+    the only lines that differ are the four `history` fingerprint lines per world. The fact counts are equal.
+  - **Other moved keys, each explained:**
+    - `manifest` and `manifest-300s` move with the composition (conversation v7);
+    - `summary-*` digests move with their fingerprint line;
+    - `table*.facts` chunks move with the `conversation-ended` payloads, which gain `how`;
+    - `table*.sealed` and `table*.snapshots` move with those facts and with the Process state shape.
+  - **Unchanged:** every table's row count, and the journal tables (`journal-300s`).
+- **`baselines.txt`.** Written from `5a3b7b55d`'s record. Five keys move in each world; `journal-300s` does not.
+  There are exactly four `reason CC-a #815 … after HOME-b #818` lines, one per world. `baseline check` PASSES.

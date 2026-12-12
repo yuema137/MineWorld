@@ -154,6 +154,10 @@ fn list_file(name: &str, contents: &str) -> (mineworld_test_support::Scratch, St
 /// day's count is exactly 11 higher, a `facts housed 11` line appears and the `history` line moves;
 /// nothing else moved (the normalized fact comparison of pr-home-pack.md §18); from this build's own
 /// `run` on main 672c2003.
+/// Re-captured by CC-a #815 (`pr-conversation-closings.md`, `ARC-390`, conversation v7) on main 3066650a:
+/// `conversation-ended` gains its `how`, so only the history fingerprint moves (bf821ce783ed582a →
+/// a8571c7716f760ff, 125 180 facts both); every day, facts, consult, request and activity line is unchanged
+/// (V4); from this build's own `run`.
 #[test]
 fn with_no_decision_list_run_prints_what_the_base_printed() {
     let (ok, stdout, stderr) =
