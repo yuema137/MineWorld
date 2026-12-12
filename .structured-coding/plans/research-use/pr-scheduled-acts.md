@@ -747,3 +747,20 @@ calls it for every seat with acts, and the vector test calls it too. `cargo test
   `test_lockstep_seat.py`, `test_controller_seat.py` (53) PASS; ruff, ruff format and strict pyright PASS. The whole
   lm-controller directory passed at `ed246d63b` (941 passed, 5 skipped, 57 deselected). This push changes only
   `scheduled.py`'s `due`/`offered` and adds tests, and the affected test files were re-run.
+
+### 9.14 CI red on the merge with main (`97cfdb30a`): one missed format pin
+
+- **Finding.** Every failing job (`test (1/6)`, `test-windows (3/8)`, `test-macos core 4/4`, `removability-shard 3d 1/6`
+  and `lm 1/6`) failed one assertion: `tools/launch/tests/launcher/cognition.rs:302` `assert_eq!(document["format"],
+  3)` against the launcher's real `run/assignment.json`, which is now format 4. This is this PR's own miss, not main's:
+  C1's audit grepped for `"format": 3` spellings and did not match `document["format"], 3`. Nothing from CC-a, HOME
+  or B2 moved any test this PR owns.
+- **Fix.** The launcher test pins format 4 and names why. Stale "format 3" mentions of the *current* document are
+  corrected: `tools/launch/src/cognition.rs` (doc comment), `cognition/lm-controller/examples/local.toml`,
+  `docs/cognition-supervised.md`. Historical mentions ("format 3 added scopes") are left as they are. No golden
+  re-recorded and no bound changed.
+- **Validation** (local, at origin/main merged in again as `fca70f8a1`): `-p mineworld-launch --test launcher` 10 PASS
+  (it was the failing test); `-p mineworld-cli --test scheduled` 7, `--test decisions` 7, `--test reference` 9,
+  `--test decision_models` 1 (template); `-p mineworld-decision` 20, `-p mineworld-scheduled` 16,
+  `-p mineworld-installed-models` 5; Python scheduled band/seat, lockstep scheduled, assignment and lockstep seat 56.
+  All PASS. `cargo fmt --check` PASS.

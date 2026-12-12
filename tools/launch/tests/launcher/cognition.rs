@@ -298,8 +298,11 @@ pub fn cognition_child_is_started_with_its_own_environment_and_stopped_before_th
     );
     let document: Value =
         serde_json::from_str(&fs::read_to_string(&assignment).expect("the assignment"))
-            .expect("format-3 JSON");
-    assert_eq!(document["format"], 3);
+            .expect("format-4 JSON");
+    assert_eq!(
+        document["format"], 4,
+        "the decisions JSON the cognition process reads (format 4 since scheduled acts)"
+    );
     let lm: Vec<&str> = document["seats"]
         .as_array()
         .expect("seats")
