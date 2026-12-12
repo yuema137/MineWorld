@@ -260,6 +260,29 @@ class ModelGateway:
         )
         return Completed(answer)
 
+    def affords(
+        self,
+        seat: EntityKey,
+        request: CompletionRequest,
+        *,
+        world_at: int | None = None,
+        world_instance: WorldInstanceId | None = None,
+    ) -> bool:
+        """Whether `complete` would admit this request now: the same wall and world-day prechecks, made without a
+        call, a charge, a reservation or a notice (`pr-dialogue-b2-fact-recalls.md` §4: asked before a re-ask)."""
+        budget = self._budget
+        held = reservation(request)
+        refusal = precheck(
+            budget.policy, budget.ledger, budget.reservations, seat, budget.clock.now(), held
+        )
+        if refusal is not None:
+            return False
+        day = WorldDay.of(world_instance, world_at)
+        return (
+            precheck_world_day(budget.policy, budget.ledger, budget.reservations, seat, day, held)
+            is None
+        )
+
     def sharing[G: ModelGateway](self, kind: type[G]) -> G:
         """A gateway of another kind over this one's backend and budget: one ledger, one recording, one
         in-flight limit. How a seat's assisted memory policy sees the router's `summarize` gateway through

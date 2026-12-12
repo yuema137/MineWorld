@@ -310,3 +310,171 @@ otherwise.
 ## 12. Progress and evidence
 
 - 2026-12-06: frozen (this commit). Implementation not started.
+- 2026-12-06, execution session (branch `mvp0/pr-dialogue-b2-impl` from `main` @ `01472b3c7`, worktree
+  `mineworld-worktrees/impl-b2`, evidence `mineworld-worktrees/_evidence/b2-impl/`). The luna total read from
+  `spend-ledger.md` on `main` at start: **US$0.5604** (#743 not yet merged); that figure, not §11's, is the base.
+- **Commit 1 — `value_words`, the stop list, C1–C4 as pure functions** (`memory/attribution.py`).
+  - [x] Implementation: `value_words` (clitics dropped, one trailing plural `s`), `STOP_WORDS` keyed by locale
+    (English; a listed word is stopped in its normalized form too, "does" → "doe"), `FactWords` (`terms` = F,
+    `values` = the value tokens), `anchored` (C1), `states`/`missing` (C2 against a line, C3 against the words),
+    `uncovered` (C4).
+  - [x] Deterministic validation: `tests/test_attribution.py` 9 passed (local, `uv run --locked pytest`); ruff,
+    ruff format, strict pyright clean on the new files. The §3 table, clitics, plurals, the fail-closed cases
+    (harbor/harbour, bakes/baked, ice-cream/icecream, nine/9, 8:30/half past eight both ways), M1's confirmation
+    question, C4. Lines from the luna gate's turn-7 memory (`fixtures/luna_turn7_memory.json`).
+  - [x] Planted mutations (`_evidence/b2-impl/mutations-1.log`): no trigger subtraction, digits subtracted with
+    the trigger, stop list ignored, plural normalization removed, C1 removed, C4 removed — 6/6 KILLED. The
+    validate-level mutations (quote instead of line, C1/C3/C4 in the controller, the safety rule) are commit 2's.
+  - [x] Logic review: the trigger subtraction can only shrink the value set, never C1's terms (C1 uses `terms`);
+    a digit token is a value even when heard (C2/C3) but exempt from C4 when heard, as §3 states; the plural rule
+    is applied to every side through `value_words`, so it is symmetric.
+- **Bounded interpretations recorded during execution (coordinator, 2026-12-06):**
+  - *C3 and C4 read what an act delivers to other people.* §3 writes `W = value_words(words)`, but only some acts
+    deliver words: a `go`, `sleep`, `attempt` or `nothing` ignores `words`, and applying C3 literally would refuse
+    every value-bearing recall on such an act (with a digit, the safety rule would hand it back). H1's purpose is that
+    another person never receives an uncited number, so the coordinator ruled: C3/C4 apply to every act whose text is
+    delivered, derived in one place (`Proposal.delivered()`): a `say` delivers its words; a `fill` delivers what its
+    filler declares (`Filler.delivered`, by default every value the model answered, `answered_text`, so a new
+    text-publishing filler is covered by default); the other acts deliver none. C1, C2 and the digit safety rule apply
+    to every act.
+  - *publish-notice declares no delivered text* (`PublishNoticeFiller.delivered` → `None`; coordinator agreed,
+    2026-12-06): its numbers are computed suggestions judged deterministically by the notices pack
+    (`judge_publish`, AC-S31-11), not remembered facts. Its fields are a kind from the shown book, a suggested price and a count of book notes,
+    which the notices pack judges against the book (`judge_publish`); none is a remembered value a quote could reach
+    (the book is under TO FILL, not WHAT I REMEMBER), so C4 would refuse every LM notice. A free-text filler is tested
+    instead (`test_fact_recalls.py`, `_MessageFiller`).
+  - *An unresolved quote fails C1* (no single line states the fact): `no_line`, `ambiguous` and `own_line` recalls are
+    `unsupported_fact`, re-asked, and after the re-ask dropped (or handed back when the fact has a digit). This is the
+    §11.30 probe B reading, where Qwen's unresolved combined quote was what the re-ask fixed.
+  - *One content re-ask per consult:* an attribution re-ask is made only when no content re-ask preceded it, and no
+    content re-ask follows it, whatever the content layer's attempts.
+- **Commit 2 — schema, validation outcomes, the re-ask and the safety rule; prompt and goldens** (`ded18a5fc`).
+  - [x] Implementation: `RECALL_SCHEMA` `{fact, quote}`; `ContentReason` gains `unsupported_fact`, `fact_not_said`,
+    `uncovered_value`; `validate` returns `Unattributed(failure, checked, unsafe)` with `kept` (§5);
+    `Quoted.fact` and the outcomes `value_missing`, `no_value`, `fact_not_said` (left out when empty, so older logs
+    parse); `Proposal.delivered()`, `Filler.delivered` + `answered_text`; `consult` re-asks once through the
+    existing `Reask` (reason names the recall, its fact, and what the line or words lack) after
+    `ConsultDeps.affordable` (`ModelGateway.affords`, the same wall/world-day prechecks without a call, charge,
+    reservation or notice); `ConsultInput.locale`; the seat passes both. The prompt's recall rule and example are
+    §11.30 probe B's words; the four goldens follow (same text replaced mechanically).
+  - [x] Deterministic validation (local): `test_fact_recalls.py` 15, `test_recall_quotes.py` 18 (moved to the new
+    shape: resolution isolated with fact = quote on a `nothing` act; gate-6 and gate-7 fixtures now show B2 refusing
+    their own-line and mention-only codes), `test_controller_choice.py`, `test_budget.py::…affords…`; ruff, ruff
+    format, strict pyright on `cognition/lm-controller` clean. The whole cognition test directory:
+    `_evidence/b2-impl/cognition-suite-2.log`, 856 passed, 17 failed + 20 errors, every one either the missing
+    `target/debug/mineworld` binary (this lane builds under its own target dir; rerun with `MINEWORLD_BIN` below)
+    or the Milestone D replay's cassette miss (commit 3 re-records it).
+  - [x] Planted mutations (`_evidence/b2-impl/mutations-2.log`): value checked against the quote; C1 removed in the
+    controller; C3 removed; C4 removed; the digit safety rule removed; C3/C4 applied to a `go`; a fill's text not
+    checked; the filler default delivering nothing; no attribution re-ask; the ledger precheck ignored; a second
+    content re-ask after an attribution re-ask — 11/11 KILLED.
+  - [x] Logic review: a failing recall never adds its tokens; `no_value` adds its token to `recalls` (it is
+    supported) but is not "valid" for (e), which the harness now reads from `quoted` (commit 4). The safety rule
+    covers unresolved and unsupported digit facts and any uncovered spoken digit; `fact_not_said` alone is not unsafe
+    (nothing unsupported is spoken; a spoken wrong number is caught by C4). Not covered by a test: the seat's
+    `affordable` lambda wiring (`seat.py`); the gateway method it calls is.
+- **Commit 3 — stubs and re-recordings** (`9f4501a79`). Milestone D cassette and decision log re-recorded over
+  loopback with `remembers` (no model, $0; `_evidence/b2-impl/record_md.sh`), price-clerk cassette with
+  `PRICE_REPORTER_RECORD=1`; diff-reviewed (prompt rule, schema, keys, each quote's fact; the Milestone D log also
+  gains `said`, `world_instance`, `cites`, which main added since its last recording, so `test_provenance` builds the
+  old shape itself now). Local: Milestone D IC-8 `she_remembers_across_the_two_views` PASS; replay tests PASS.
+- **Commit 4 — gate harness caps and evidence; §8.3 dry cases** (`544723921`). Local: clippy `-D warnings` clean;
+  `she_answers_with_the_corrected_place_after_a_restart` PASS; `b2_dry_case_*` 3/3 PASS; g16 dry gate ×4 PASS
+  (evidence records calls per turn; 0 consults over one re-ask). The `cited_validly` refactor and its unit test were
+  added after those runs and are not yet run (cargo, slot) — nor are the four harness mutants
+  (`_evidence/b2-impl/mutations-4.json`).
+- **Real-binary cognition suite** (`MINEWORLD_BIN`, `_evidence/b2-impl/heavy-2/real_py.log`): 893 passed, **1 failed:
+  `test_milestone_d_fallback` 118/1200 = 9.8 % > the ruled 5 % bound**. The scripted `remembers` behind 30 % garbage
+  often quotes an ambiguous line or states a fact with no non-stop token ("again."); each now costs the attribution
+  re-ask, and with no content re-ask allowed after it, the next garbage answer falls back. Not fixed (stop condition):
+  narrowing "one content re-ask per consult" to "one attribution re-ask" restores the content layer's other retries,
+  and needs a ruling.
+- **speech_both_ways** (main's version): 2/5 pass, 3 fail at line 490 on the "…" echo elision that #748 fixes, before
+  any recall assertion. Not yet run with #748's version.
+- **Live gate, luna** (`dialogue-memory-evidence/live-gate-20261206-b2-luna/`, head `544723921`): **PASS** (a)–(f).
+  Turn 7: first answer cited the code by the correction line → `unsupported_fact` → re-asked → code cited by #282,
+  place by #340. Calls: warm-up 1 + ledger 8 = 9 ≤ 10; content re-asks on turns 4 and 7, one each. US$0.0045,
+  luna total US$0.6579 (`spend-ledger.md`).
+- **Live gate, Qwen 9B pin** (`dialogue-memory-evidence/live-gate-20261206-b2-qwen/`, pin `9c36a8f31547`, load
+  3.0–4.2, under PRIORITY_ONLY): **FAIL — GATE FAILED ON BUDGET**, turn 7 not said (ledger 9 + warm-up 1 = cap 10
+  after turn 4). Turns 1 and 2 each needed a re-ask (facts phrased "Vera Lindgren told me…", values "told" not in
+  the line; words without "code"); turn 3's re-ask hit the 20 s deadline (`fell_back`); turn 4 a semantic
+  rejection. **Stopped and reported to the coordinator**, as the contract requires when one model passes and the
+  other fails.
+- **Operator rulings, 2026-12-07** (relayed by the coordinator; "qwen我们不要费劲调了，如果是模型本身的限制我们也没办法的"):
+  luna gates the acceptance; Qwen is run and reported, and a Qwen-only shortfall from the model's own limits is
+  recorded, not blocking. No prompt iteration for Qwen. A reply deadline per backend (hosted 20 s, local 40 s) is
+  infrastructure, implemented; the cap stays 10. One content re-ask per consult stays as frozen (no extra
+  attribution re-ask). A harness artefact in the scripted stub is fixed.
+- **Resumed execution** (main merged twice, normal merges; head `4811dc209` before the gates):
+  - [x] *Reply deadline per backend:* `[backends.<name>] consult_deadline_s` (1–120), between a seat's override and
+    `[controller]`, read from the backend the seat's `social` tier uses (`controller_for`). The gate writes 20 s for
+    a preset, 40 s for a local base URL (`HOSTED_REPLY_S`, `LOCAL_REPLY_S`). Test
+    `test_controller_config.py::test_the_social_backend_sets_the_reply_deadline…`; mutants (backend ignored;
+    backend beating the seat) 2/2 KILLED (`mutations-6.log`).
+  - [x] *The 100-day fallback was a stub artefact:* re-validating the 191 refused first answers of the failing run
+    offline (`_evidence/b2-impl/why_unsupported.py`) gave 159 `ambiguous` quotes (the stub quoted the words of a line
+    that other lines said to Alice also hold: "Hello again.", nested "I remember you…") and 32 `value_missing` (an
+    echo of stop words only, "again."). `remembers` now quotes the whole line with its time and speaker when another
+    non-own line holds its words, and echoes the whole line when the shortened echo names nothing. Result: 47 of
+    1 200 consults fell back (3.9 % ≤ 5 %), 2 first answers refused for attribution; test PASS
+    (`heavy-6/fallback.log`). Milestone D's recording is unchanged by it (replay PASS on the committed cassette).
+  - [x] *A race B2 exposed:* in dry case (ii) the LM seat hands back after the invalid act, and the seat can still be
+    held when a person takes Alice again; `hold_when_free` waits for it (bounded). Dry cases 3/3 PASS after it.
+  - [x] Local, on this head: clippy `-D warnings`, ruff, strict pyright clean; Milestone D IC-8, correction
+    scripted, `b2_dry_case_*` 3/3, g16 ×4, `the_evidence_reads…` PASS; harness mutants 4/4 KILLED
+    (`mutations-4.log`, `mutations-4b.log`); `speech_both_ways` with #748's version of the test: 5/5 PASS
+    (its `quote`/`outcome`/`resolved` assertions hold with `fact` added).
+  - **luna gate at `4811dc209`: FAIL on turn 7**, recorded (`live-gate-20261207-b2-luna/`). The first answer joined
+    the place and the code in one recall citing the correction line; the re-ask's reason named what the line lacked,
+    and luna then quoted its own reply, traced to the same line; the safety rule handed the act back (no code spoken,
+    as designed), so (a), (c), (e) failed. Not rerun for luck (§6): a probe of that re-ask
+    (`reask-probe-20261207/`, 8 calls, US$0.0049) gave 0/4 split answers with the reason as written and 4/4 with one
+    added sentence ("A fact joined from different lines is several facts: give one recall for each fact, each quoting
+    the line that states it."), which `3ff9d976c` adds to every re-ask with an unsupported recall (`SPLIT_FACTS`;
+    mutant killed). No check, outcome, cap or rubric changed.
+  - **luna gate at `3ff9d976c`: PASS (a)–(f)** (`live-gate-20261207-b2-luna-2/`). Turn 7 "Your bag is at the bakery,
+    not the bookshop, and your locker code is HLY-2859." (6.0 s): place → #339, code → #280, both `resolved`, one call.
+    Calls warm-up 1 + ledger 8 = 9 ≤ 10; content re-asks per turn 1, 0, 0, 0, 0 (turn 1's first answer joined facts).
+    (d): "not the bookshop" names the superseded place only as superseded; for the judges.
+  - **Qwen 9B pin gate** (pin `9c36a8f31547`; local reply deadline 40 s; load 6.5–16.4 under other lanes' jobs):
+    at `3ff9d976c` the run stopped on budget before turn 7 and then panicked in the harness (phase 2's process stopped
+    mid-import; fixed by `seat_retaken`, `98fa02548`; evidence `live-gate-20261207-b2-qwen-harness-panic/`). Rerun at
+    `98fa02548` (`live-gate-20261207-b2-qwen/`): turn 7 answered "The code stays YWE-2996. But the bag moved to the
+    theatre now." (14.8 s): (a), (b), (c), (d) hold; **(e) FAILS**: the code is cited by #332 (`resolved`), but the
+    place fact "bag moved to the theatre" is `value_missing` against the correction line ("moved" is not in it: the
+    fail-closed inflection rule, §2), and the ledger had no call left for its re-ask (turns 1 and 2 each needed one;
+    warm-up 1 + ledger 9 = 10 = cap), so it finished under §5. Per the operator's ruling this is **recorded as a
+    Qwen 9B limitation, not blocking**: the model paraphrases its facts and needs a re-ask on most turns.
+  - The 100-day fallback bound (scripted model, not Qwen) is 3.9 % after the stub fix, so no Qwen ledger entry is
+    needed for it.
+- **PR #771; red team `_reviews/774-771-20261208.md`: FAIL on R1, nits N3, N4.** Coordinator's call on R1: add the
+  instruction to the prompt and keep the stub.
+  - [x] *R1:* the prompt's recall rule gains "If those words appear in more than one line, quote the whole line, its
+    time and speaker included." (prompt goldens, the price-clerk cassette and the Milestone D recording follow, each
+    with its writer). The scripted `remembers` now quotes a whole line **only when the request's rules say so**
+    (`WHOLE_LINE_RULE` in the system message), so the 100-day bound measures the prompt: with the rule, 37 of 1 200
+    consults fall back (3.1 %), 2 first answers refused for attribution; with the rule removed (stub kept), 88 of
+    1 200 (7.3 %) and the test fails. Mutants (`_evidence/b2-impl/mutations-8.log`): the instruction removed is
+    killed by the prompt golden (`test_controller_choice.py::test_the_prompt_golden_equals_the_built_request…`) and,
+    separately, by the 100-day bound (`test_milestone_d_fallback.py`).
+  - [x] *N4:* `consult_deadline_s` is keyed on the `social` tier's backend and applies to every consult of those
+    seats, even one routed to another tier: stated in the field's description (`docs/reference` regenerated) and in
+    `controller_for`.
+  - [x] *N3:* one fresh luna session, 8 minutes, Market Town with trial-A check 10's setup (not the gate's
+    conversation; `dialogue-memory-evidence/luna-session-20261208-n3/`, 13 calls, US$0.0063). 8 consults: 3 acted,
+    3 chose nothing, 1 fell back, 1 dropped (a newer line before the submit).
+    - The re-ask sentence fired once: an arrival consult whose fact "Bob Achterberg asked me, …" was
+      `unsupported_fact` ("asked" is not in the line). The re-asked answer gave one recall per fact; its fact named
+      Bob in full while the words did not (`fact_not_said`), so, descriptive, the words were kept without the recall
+      (the consult was then dropped by a newer line, as designed).
+    - The act was handed back once: a greeting to Grace whose words said "350", "07:19" and "07:11" while its facts
+      named "Grace Liu" (the words say "Grace"): both recalls `fact_not_said`, so the numbers were uncovered (C4),
+      re-asked once, and handed back by the safety rule. As designed and fail-closed; it shows the cost of C3 on
+      full names, recorded for the operator's view, not changed.
+  - [x] Ledger: the Qwen 9B (e) result recorded as a model limitation with its numbers and the 2026-12-07 ruling.
+  - [x] The merge of main took main's `consult_inputs.prepare` (the seat's locale now set there) and gave the new
+    lockstep seat the same ledger precheck before a re-ask (`lockstep.py`).
+  - Local on this head: ruff, strict pyright, clippy `-D warnings` clean; Milestone D IC-8, the correction scenario,
+    `b2_dry_case_*` 3/3, g16 ×4, the 100-day bound, the replay tests PASS; the whole cognition test directory with
+    the real binary: 931 passed, 0 failed (`_evidence/b2-impl/heavy-12/real_py.log`).

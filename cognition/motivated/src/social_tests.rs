@@ -8,7 +8,7 @@ use mineworld_contracts::{
     Action, Affordance, ComponentRecord, EntityId, EntityType, EventId, LocalPosition, Location,
     Millimetres, Observation, PerceivedEntity, PersonId, PlaceId, SpatialRequirement, WorldTime,
 };
-use mineworld_conversation::{Talk, talk_requirement};
+use mineworld_conversation::{EndConversation, Talk, talk_requirement};
 use mineworld_group_activity::{Invite, JoinGroupActivity};
 use mineworld_movement::{WalkTo, move_offer_requirement};
 use mineworld_relationships::{Acquaintances, RelationshipValues};
@@ -165,4 +165,34 @@ fn greeting_approaching_and_inviting_rise_with_time_since_contact() {
         );
     }
     assert_eq!(score(&lonely, &join), score(&recent, &join));
+}
+
+/// CC-a (`pr-conversation-closings.md` D-CC-7, M6): `conversation` offers the farewell complete in every
+/// running conversation, and this model has no farewell policy, so the offer never becomes a scored
+/// `Offered` choice — nobody takes leave by chance. A complete offer of another kind, beside it, does.
+#[test]
+fn a_complete_farewell_is_never_a_choice() {
+    let me = PerceivedEntity::new(id(ME), EntityType::Person).at(at(1_200));
+    let one = PerceivedEntity::new(id(ONE), EntityType::Person).at(at(2_000));
+    let complete = |action| {
+        Affordance::available(action, Some(id(ONE)), talk_requirement())
+            .with_payload(json!({ "utterance": null }))
+    };
+    let observation = Observation::new(id(ME), WorldTime::from_seconds(EVENING))
+        .at_location(at(1_200))
+        .perceiving(vec![me, one])
+        .offering(vec![
+            Affordance::available(Talk::ACTION_TYPE, Some(id(ONE)), talk_requirement()),
+            complete(EndConversation::ACTION_TYPE),
+            complete(mineworld_contracts::ActionTypeId::from_static("wave")),
+        ]);
+    let entries = crate::explain(&Settings::defaults(), &observation).expect("I am in it");
+    let offered: Vec<usize> = entries
+        .iter()
+        .filter_map(|entry| match entry.choice {
+            Choice::Offered(index) => Some(index),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(offered, [2], "only the other complete offer: {entries:?}");
 }
