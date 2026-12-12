@@ -201,8 +201,8 @@ def test_bytes_are_the_dumps_lines(synthetic: Path) -> None:
 
 def test_the_bound_comes_from_the_decision_json(synthetic: Path, tmp_path: Path) -> None:
     decisions = tmp_path / "decisions.json"
-    document = {
-        "format": 3,
+    document: dict[str, object] = {
+        "format": 4,
         "world": "synthetic",
         "digest": "0" * 64,
         "seats": [
@@ -210,6 +210,7 @@ def test_the_bound_comes_from_the_decision_json(synthetic: Path, tmp_path: Path)
                 "seat": "alice",
                 "model": {"id": "lm", "assigned": "lm"},
                 "memory": {"policy": "consolidate", "store_bound_mib": 64},
+                "scheduled": [],
             }
         ],
     }

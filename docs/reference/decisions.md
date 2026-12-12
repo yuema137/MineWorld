@@ -21,6 +21,7 @@ Which decision model drives each seat of the world, and which memory policy each
 | `default` | one of `rule`, `motivated`, `price-reporter`, `lm` | no | — | — | The model that drives every seat no assignment names. Absent, the rule model. |
 | `memory` | [Memory](#decisions-memory) | no | — | — | Which memory policy each seat's controller uses. Absent, the cognition process's own default for every seat. |
 | `models` | [`models`](#decisions-models) | no | — | — | The models this file configures, each once, by id: an in-process model's parameters, an out-of-process model's fallback. A model used but not listed runs with its defaults. |
+| `scheduled` | list of [ScheduledSeat](#decisions-scheduledseat) | no | — | — | Acts a seat performs at set world instants, through the world's own offers and judgement, before whatever model decides the rest of its day. One entry per seat. |
 
 Any other key is refused with `unknown field`, naming the key.
 
@@ -448,6 +449,33 @@ The tags that make a place a role (§5.4): the first role whose tags intersect a
 | `outdoor` | list of text | no | — | at most 8 entries | Places a person is outdoors in. |
 | `shop` | list of text | no | — | at most 8 entries | Places a person shops in. |
 | `work` | list of text | no | — | at most 8 entries | Places a person works in. |
+
+<a id="decisions-scheduledseat"></a>
+
+#### `ScheduledSeat`
+
+One seat's scheduled acts.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `acts` | list of [`ScheduledSeat.acts`](#decisions-scheduledseat-acts) | no | — | — | The acts, each fired at most once: at the first consult at or after its instant at which the world offers it, inside its window; skipped when the window ends unfired. No two acts at one instant. |
+| `seat` | text | yes | — | — | A person of the world listed under seats: in world.yaml. |
+
+<a id="decisions-scheduledseat-acts"></a>
+
+#### `ScheduledSeat.acts`
+
+A scheduled publish-notice.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `act` | `publish-notice` | yes | — | — | The act, named by the action type it requests. |
+| `at` | text | yes | — | matches `^([01][0-9]\|2[0-3]):[0-5][0-9]$` | The time of day, HH:MM, 00:00 … 23:59. |
+| `day` | whole number | yes | — | 0 to 4294967295 | The absolute world day: world seconds // 86 400. A pack's begins: gives the first day of its runs; mineworld decisions prints each act's instant. |
+| `text` | text | yes | — | at least 1 characters | The notice's one line: 1 … 280 UTF-8 bytes, no control character. |
+| `topic` | text | yes | — | — | The topic it is posted on, as configure/notices.yaml declares it. Whether the topic is declared, and whether the seat may publish it, the world judges when the act fires. |
+| `valid_for_minutes` | whole number | yes | — | 1 to 43200 | How long the notice is valid, in minutes; the topic's own bounds are the world's check. window_minutes must be less. |
+| `window_minutes` | whole number | no | `60` | 15 to 1440 | How long after its instant the act may still fire, in minutes: at a consult t with P ≤ t ≤ P + 60·window_minutes. Fixed, whatever the pace. |
 
 <a id="decisions-sell"></a>
 

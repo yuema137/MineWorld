@@ -126,7 +126,7 @@ def config(tmp_path: Path, *, budgets: dict[str, int] | None = None) -> Cognitio
     decisions.write_text(
         json.dumps(
             {
-                "format": 3,
+                "format": 4,
                 "world": "test",
                 "digest": "0",
                 "seats": [
@@ -134,6 +134,7 @@ def config(tmp_path: Path, *, budgets: dict[str, int] | None = None) -> Cognitio
                         "seat": "alice",
                         "model": {"id": "rule", "assigned": "lm", "chain": ["lm", "rule"]},
                         "memory": None,
+                        "scheduled": [],
                     }
                 ],
             }

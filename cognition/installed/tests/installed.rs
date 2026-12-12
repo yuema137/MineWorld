@@ -39,11 +39,12 @@ fn manifest_dependencies() -> BTreeSet<String> {
     names
 }
 
-/// The crate each listed in-process model's type comes from.
+/// The crate each listed in-process model's type, and each listed act adapter's, comes from.
 fn listed_crates() -> BTreeSet<String> {
     AVAILABLE
         .iter()
         .filter_map(|model| model.type_name())
+        .chain(Model::act_type_names())
         .map(|path| {
             path.split("::")
                 .next()
@@ -109,6 +110,20 @@ fn every_id_is_spelled_by_the_rule_listed_once_and_not_none() {
             .all(|model| model.package().is_some() && model.defaults().is_some()),
         "every in-process model has a package and its defaults"
     );
+}
+
+/// Every act is named once, by an action type's spelling, and has a package (`pr-scheduled-acts.md`
+/// §4.3b): two adapters with one name would make the catalog decode with whichever is listed first.
+#[test]
+fn every_act_is_listed_once_with_its_package() {
+    let acts = Model::acts();
+    assert_eq!(acts, ["publish-notice"], "the acts this build installs");
+    assert!(listed_twice(acts).is_empty(), "two acts answer to one name");
+    for act in acts {
+        mineworld_contracts::ActionTypeId::new(*act)
+            .unwrap_or_else(|error| panic!("act '{act}' is not an action type's name: {error}"));
+    }
+    assert_eq!(Model::act_packages().len(), acts.len());
 }
 
 #[test]

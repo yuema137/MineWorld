@@ -37,6 +37,9 @@ mineworld-packages = { workspace = true }
 mineworld-persistence = { workspace = true }
 mineworld-presence = { workspace = true }
 mineworld-rule-controller = { workspace = true }
+# The scheduled band the hosts run before a seat's model, and the acts already submitted they rebuild from
+# the journal (pr-scheduled-acts.md §4.2, D-SA-1).
+mineworld-scheduled = { workspace = true }
 mineworld-server = { workspace = true }
 mineworld-worldpack = { workspace = true }
 # `mineworld reference` reads the JSON Schemas the decoding types derive (DECISIONS.md ARC-90, DEP-49).

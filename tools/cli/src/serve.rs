@@ -12,10 +12,10 @@
 use std::net::SocketAddr;
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use mineworld_contracts::{EntityKey, EventEnvelope, WorldTime};
+use mineworld_contracts::{EntityId, EntityKey, EventEnvelope, WorldTime};
 use mineworld_decision::{ResolvedDecisions, SeatModel};
 use mineworld_persistence::{
     Creation, Durability, PersistError, PersistenceBackend, PersistentWorld, SqliteBackend,
@@ -31,7 +31,7 @@ use mineworld_worldpack::{PackRoots, WorldPack};
 use crate::decisions::{self, DecisionArgs};
 use crate::history::SavedHistory;
 use crate::perceive::{PackEventPerception, PackPerception};
-use crate::{described, hosted, invite, listed};
+use crate::{described, hosted, invite, listed, scheduled};
 
 /// The largest scale that is a day in 24 hours (`ARC-69` item 5): above it, only `--solo` may run.
 const DAY_LENGTH_SCALE: u32 = 24;
@@ -86,6 +86,8 @@ enum Driver {
     Modelled {
         k: usize,
         model: Arc<dyn SeatModel>,
+        /// The seat's scheduled acts, run before its model (`pr-scheduled-acts.md` §4.2).
+        schedule: Option<hosted::SharedSchedule>,
     },
 }
 
@@ -96,6 +98,7 @@ fn drivers(
     agents: &[EntityKey],
     town: bool,
     resolved: &ResolvedDecisions,
+    schedules: &[Option<hosted::SharedSchedule>],
 ) -> Vec<(EntityKey, Driver, hosted::Tally)> {
     seats
         .iter()
@@ -105,7 +108,8 @@ fn drivers(
                 Driver::Reactive
             } else if town {
                 let model = Arc::clone(resolved.drives(k)?.model());
-                Driver::Modelled { k, model }
+                let schedule = schedules.get(k).cloned().flatten();
+                Driver::Modelled { k, model, schedule }
             } else {
                 return None;
             };
@@ -240,7 +244,12 @@ pub async fn serve(request: ServeRequest) -> Result<(), String> {
         }
     }
 
-    let driven = drivers(&roster, &agents, town, &resolved);
+    let schedules: Vec<Option<hosted::SharedSchedule>> = scheduled::bands(&resolved)
+        .into_iter()
+        .map(|schedule| schedule.map(|schedule| Arc::new(Mutex::new(schedule))))
+        .collect();
+    let rebuilt = schedules.clone();
+    let driven = drivers(&roster, &agents, town, &resolved, &schedules);
     let tallies: Vec<(EntityKey, hosted::Tally)> = driven
         .iter()
         .map(|(seat, _, tally)| (seat.clone(), Arc::clone(tally)))
@@ -266,6 +275,10 @@ pub async fn serve(request: ServeRequest) -> Result<(), String> {
             }
             Some(save) => {
                 let (persisted, providers) = persisted(&pack, &save, epoch)?;
+                // The acts each scheduled seat already submitted, from the journal (D-SA-1).
+                if rebuilt.iter().any(Option::is_some) {
+                    rebuild_submitted(&persisted, &save, pack.seats().iter(), &rebuilt)?;
+                }
                 let events = PackEventPerception::seeded(persisted.world());
                 HostedWorld::persisted(persisted, recent)?
                     .perceiving(PackPerception::new(providers))
@@ -283,19 +296,16 @@ pub async fn serve(request: ServeRequest) -> Result<(), String> {
                     Driver::Reactive => hosted.hosting(seat, move |bound| {
                         Box::new(hosted::ReactiveSeat::bound(bound.at, bound.scale, &tally))
                     }),
-                    Driver::Modelled { k, model } => hosted.hosting(seat, move |bound| {
+                    Driver::Modelled { k, model, schedule } => hosted.hosting(seat, move |bound| {
                         // The scale in force when this controller is bound (`ARC-69` item 2).
                         let pacing = hosted::Pacing {
                             scale: bound.scale,
                             ..pacing
                         };
-                        Box::new(hosted::PacedSeat::new(
-                            pacing,
-                            epoch,
-                            k,
-                            Arc::clone(&model),
-                            &tally,
-                        ))
+                        Box::new(
+                            hosted::PacedSeat::new(pacing, epoch, k, Arc::clone(&model), &tally)
+                                .scheduled(schedule.clone()),
+                        )
                     }),
                 });
         Ok(hosted.seating(seats))
@@ -495,6 +505,30 @@ pub(crate) fn saved_genesis(backend: &SqliteBackend) -> Result<Vec<EventEnvelope
         .iter()
         .map(|row| format::decode(&row.bytes, "fact"))
         .collect()
+}
+
+/// Each scheduled seat's submitted acts, read from the save's journal on a second, read-only connection
+/// (`pr-scheduled-acts.md` D-SA-1): a restarted server never submits an act its world already judged.
+fn rebuild_submitted<'a>(
+    world: &PersistentWorld,
+    save: &Path,
+    seats: impl Iterator<Item = &'a EntityKey>,
+    schedules: &[Option<hosted::SharedSchedule>],
+) -> Result<(), HostError> {
+    let read = world.world().read();
+    let observers: Vec<EntityId> = seats
+        .map(|seat| read.resolve_key(seat).map_err(HostError::build))
+        .collect::<Result<_, _>>()?;
+    let backend = SqliteBackend::open(save, Durability::PowerLoss).map_err(HostError::build)?;
+    scheduled::rebuild(&backend, &observers, |k, record, at| {
+        if let Some(schedule) = schedules.get(k).and_then(Option::as_ref) {
+            schedule
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .record(record, at);
+        }
+    })
+    .map_err(HostError::build)
 }
 
 /// The pack's world with a save in `save`: created from the pack, beginning at `epoch`, if `save` holds

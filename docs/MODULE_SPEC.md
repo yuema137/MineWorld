@@ -837,6 +837,11 @@ memory:                            # controller-owned memory policies (§5.2); d
   assign:
     - { seat: alice, policy: lm-summarise, fallback: consolidate,
         parameters: { calls_per_sim_day: 4 } }
+scheduled:                         # acts a seat performs at set world instants (rule 9); one entry per seat
+  - seat: hana
+    acts:
+      - { day: 19742, at: "07:30", act: publish-notice, topic: rail,
+          text: "The 08:10 to the coast is cancelled.", valid_for_minutes: 240, window_minutes: 60 }
 ```
 
 Rules:
@@ -875,8 +880,9 @@ Rules:
 7. **Reproducibility without seeding.** When a decision list is in effect (a key or a flag), `run`
    appends `; decisions <digest> (<n> <model>, …)` to its header line, and `server --town` the same
    clause to its `town:` statement. The digest is FNV-1a 64 over the resolved list's canonical encoding
-   (each seat's key, effective model, canonical parameters, chain, and, when `memory:` is present, its
-   memory choice without source positions), for reading, not evidence, so two files that resolve alike
+   (each seat's key, effective model, canonical parameters, chain, when `memory:` is present its
+   memory choice without source positions, and, when any seat has scheduled acts, each seat's acts —
+   act, instant, window and fields — without positions), for reading, not evidence, so two files that resolve alike
    print alike. With no list in effect nothing is printed, so every reference world's output is
    unchanged (QDLa-5). A save does not store the list, and resuming with a different list is allowed;
    the header of every invocation shows which list was in effect. Storing it in a save as
@@ -895,6 +901,43 @@ Rules:
    choice is resolved seat > class > default and emitted by `mineworld decisions <world> --json`
    (§8.1) as the `MemoryPolicyChoice` the cognition process validates when it starts; an unknown policy
    id therefore fails then, naming the file, line and column, not at `run`'s load.
+9. **`scheduled:` — acts at set world instants** (`.structured-coding/plans/research-use/pr-scheduled-acts.md`,
+   operator rulings Q-SA-1 … Q-SA-4 and D-SA-1, 2026-12-09). Each entry names one `seat` (a seat of the roster,
+   once) and its `acts`. Each act writes `day` (the absolute world day, `world seconds // 86 400`, 0 … 2³² − 1),
+   `at` (`HH:MM`, 00:00 … 23:59), `act` (an act this build installs: `publish-notice`, one `act` line per adapter in
+   `cognition/installed`, §5.1), optional `window_minutes` (15 … 1 440, default 60) and the act's own fields. For
+   `publish-notice` they are `topic`, `text` (1 … 280 UTF-8 bytes, no control character, the notices pack's bound)
+   and `valid_for_minutes` (1 … 43 200), and `window_minutes` must be **less** than `valid_for_minutes`. The act's
+   instant is `P = day·86 400 + at`, its window `[P, P + 60·window_minutes]`, both edges included.
+   - **Refused at load**, with file, line and column: an unknown act, an unknown or duplicate key, a missing field,
+     a value out of its bound, a text over its byte bound or holding a control character, a malformed `at`, a seat
+     that is not a seat or is named twice, two acts of one seat at one instant, and two `publish-notice` acts of
+     one seat on one topic, whatever their texts, whose windows overlap (the board keeps only the newest notice of
+     each topic and publisher, so the two would supersede each other).
+   - **Not refusable at load**, because the list does not see the world's configuration: an undeclared topic, or a
+     seat that may not publish it — the world refuses those when the act fires, journaled with their code — and an
+     instant before the run starts or resumes, which is simply never consulted (`mineworld decisions` marks an act
+     before the pack's `begins:` `(before the world begins)`, a warning).
+   - **Firing.** At each lattice consult `t` of the seat (never a walk's stride), before the seat's model, the band
+     takes the seat's acts whose window covers `t`, earliest by `(P, list order)`, skips one the seat already
+     submitted and one its own `notice-board` shows done (a current notice by the seat, on this topic, with this
+     text, issued at or after `P`), and requests the first remaining one the world offers now (`publish-notice`
+     offered with no target, available); with none, the seat's model decides, unchanged. An act not offered is
+     tried at every consult inside its window and skipped once the window ends. A refused act is **final**: the
+     host gives the band the acts the seat already submitted, rebuilt from durable records — `run` and
+     `server --town` from the journal, an `lm` seat from its `scheduled` decision-log records — so it is never
+     submitted twice, across a restart included (D-SA-1). `run` refuses at start, by name, a `--pace` longer than
+     the shortest window of any act. An `lm` seat runs the same band (§5.1; its hosted form also waits for each
+     submit's answer, and lets the board decide after a lost answer or 30 wall seconds without one).
+   - **Recorded, never logged by the band.** What became of each act is read from a save by
+     `mineworld decisions <world> --schedule-report SAVE` (§8.1): `fired at <t>` with the facts it caused,
+     `refused <code>`, `not offered in its window`, `window open` or `not yet due` at the save's head. A study
+     therefore never mistakes a missing post for a quiet day.
+   - **Realism.** A scheduled act is an act of a Person in a seat, offered and judged by the world (INV-1): the
+     station clerk posting the morning's service notice at 07:30. Nothing is placed in anyone's persona or memory;
+     readers learn of it through their own subscriptions. Example (T2, news seeded through the notices inbox,
+     #766): the clerk `hana` publishes `rail`, which the treated residents follow; her decision list carries the
+     day's notice as above, and the harness reads the schedule report beside each run.
 
 A world does not name a provider, a model name, a URL or a key in this file. The decision list names
 models, never backends; the backend binding stays in the operator's `cognition.toml`.
@@ -2758,8 +2801,18 @@ mineworld_decision::models! {
     Motivated => mineworld_motivated::Motivated,
     PriceReporter => mineworld_price_reporter::PriceReporter,   // S31-d
     external "lm",                                // out-of-process: an id only (step-17 P6 adds it)
+    act mineworld_scheduled::PublishNoticeAct,    // a scheduled act's adapter (§4.1 rule 9)
 }
 ```
+
+An `act` line installs a scheduled act's adapter (`ActAdapter`, declared in `mineworld-decision` as
+`DecisionModel` is, implemented beside the System Pack whose published types it builds requests from:
+`cognition/scheduled`, crate `mineworld-scheduled`). The decision-list reader reads `scheduled:` generically and
+hands each act's own fields to the adapter the act names; the hosts wrap a seat with acts in the band
+(`mineworld_scheduled::Scheduled`), which runs before the seat's model at lattice consults; the LM controller
+runs the same band in Python, held to the Rust one by one shared vector file
+(`cognition/scheduled/tests/vectors.json`). Installing an act is one line here and one in the manifest; the
+guard test counts act adapter crates as listed crates and refuses two acts with one name.
 
 `decisions.yaml` model ids resolve through that list, as System ids resolve through `systems/installed`
 (ARC-33). Each model crate is a Controller Pack with its own package identity (ARC-53); `mineworld packs
@@ -3971,16 +4024,22 @@ cognition process reads (QFGb-1):
 
 ```json
 {
-  "format": 2,
+  "format": 4,
   "world": "social-cafe",
   "digest": "00f3…",
   "seats": [
     { "seat": "alice",
       "model": { "id": "rule", "assigned": "lm", "chain": ["lm", "rule"] },
       "memory": { "policy": "lm-summarise", "fallback": "consolidate",
-                  "parameters": { "calls_per_sim_day": 4 }, "store_bound_mib": 40,
-                  "source": { "file": "decisions.yaml", "line": 12, "column": 7 } } },
-    { "seat": "bob", "model": { "id": "rule" }, "memory": null }
+                  "parameters": { "calls_per_sim_day": 4 }, "store_bound_mib": 40, "scopes": null,
+                  "source": { "file": "decisions.yaml", "line": 12, "column": 7 } },
+      "scheduled": [] },
+    { "seat": "hana", "model": { "id": "rule" }, "memory": null,
+      "scheduled": [ { "act": "publish-notice", "day": 19742, "at": "07:30", "instant": 1705735800,
+                       "window_minutes": 60,
+                       "fields": { "text": "The 08:10 to the coast is cancelled.", "topic": "rail",
+                                   "valid_for_minutes": 240 },
+                       "source": { "file": "decisions.yaml", "line": 20, "column": 9 } } ] }
   ]
 }
 ```
@@ -3993,7 +4052,23 @@ default applies (the cognition process then uses its default); otherwise it is t
 `policy`, `fallback` (`null` when absent), `parameters` (`{}` when absent; keys sorted),
 `store_bound_mib` (`null` when absent: the host's 20 MiB; §5.2 host rule 7) and `source`: the
 file as written in `world.yaml`'s `decisions:` or as passed to `--decisions`, and the line and column of
-the winning entry's mapping. `format` 2 added `store_bound_mib`. The command is read-only.
+the winning entry's mapping. `scheduled` is the seat's scheduled acts in the order written (`[]` when none,
+§4.1 rule 9): each with its `act`, `day`, `at`, its instant `P` computed once by the reader, `window_minutes`, the
+act's own `fields` as its adapter writes them back (typed, keys sorted) and the act's `source`. `format` 2 added
+`store_bound_mib`, 3 `scopes`, 4 `scheduled`. Without `--json`, each act follows its seat's line as
+`scheduled day D HH:MM +W min: <act> on <topic> (file:line:column)`, with `(before the world begins)` appended
+when `P` lies before the pack's `begins:`. The command is read-only.
+
+`--schedule-report SAVE` reads the save instead (refused, by name, when it holds no save or a save of another
+pack) and prints what became of each scheduled act, in roster then list order: `fired at <t> (<event type> <id>,
+…)` for a request of the seat's that realised the act and was accepted, with the facts it caused; `refused <code>
+at <t>` (a system's code such as `unknown-topic`, or a kernel rejection such as `PermissionDenied`); `not offered
+in its window` when the window ended before the save's head with no such request; `window open at the save's head`;
+`not yet due at the save's head`. A request realises an act when the seat dispatched it inside the act's window and
+the act's adapter recognises it (for `publish-notice`, its topic and text). With `--json`, one document:
+`{ world, head, acts: [ { seat, act, day, at, instant, window_minutes, fields, source, outcome: fired | refused |
+not-offered | window-open | not-yet-due, attempts: [ { at, answer, caused } ] } ] }`, every attempt listed, so a
+second request realising one act is shown, never hidden.
 
 **`inspect`.** Reads `DIR/world.sqlite` and prints the manifest (pack, instance, composition), the
 head revision and its instant, the journal counted by input kind and outcome, the snapshots the save

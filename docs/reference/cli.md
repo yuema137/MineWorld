@@ -110,6 +110,7 @@ Each seat's decision model and memory choice, read as `run` reads them; starts n
 | `--decisions FILE` | no | — | A decision list to use instead of the pack's decisions.yaml. |
 | `--seat-model SEAT=MODEL` … | no | — | Drive that seat with that installed decision model; repeatable. |
 | `--json` | no | `false` | One JSON document, the form the cognition process reads. |
+| `--schedule-report SAVE` | no | — | What became of each scheduled act in a save: fired, refused, or not offered in its window. |
 | `--packs DIR` … | no | — | A directory whose immediate subdirectories are packs, searched for the world's requires:. Repeat it for more; MINEWORLD_PACKS adds more after these. |
 
 ## `mineworld biography`
