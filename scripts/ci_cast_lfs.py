@@ -14,18 +14,21 @@ neck check pulls nothing and says so by name.
 Usage:
 
     python3 scripts/ci_cast_lfs.py --base SHA --head SHA
-    python3 scripts/ci_cast_lfs.py checkout --cache-hit true|false
+    python3 scripts/ci_cast_lfs.py checkout --cache-hit true|false [--from cache|artifact]
     python3 scripts/ci_cast_lfs.py --self-test
 
 `checkout` (the seat gate, S34-f X-34f-2; operator ruling 2026-12-06; `.github/actions/cast-lfs`): every cast
 `.bin` and `.png` from the restored `.git/lfs/objects` (`git lfs checkout`, no network), pulling only what the
 objects lacked; it prints the bytes downloaded (the job summary carries them) and exits 1 if any file is still a
-pointer.
+pointer, or if any file's SHA-256 is not the one its pointer names (`git lfs ls-files --long`; #765 review N1: `git
+lfs checkout` does not re-hash, so a truncated or corrupt cache entry or artifact would otherwise feed a wrong body
+to the seat gate). `--from` names where the objects came from, for the summary line.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import re
 import subprocess
@@ -126,6 +129,24 @@ def objects_bytes(root: Path) -> int:
     return sum(p.stat().st_size for p in objects.rglob("*") if p.is_file()) if objects.is_dir() else 0
 
 
+LS_LONG = re.compile(r"^([0-9a-f]{64}) [*-] (.+)$")
+
+
+def pointer_oids(listing: str) -> dict[str, str]:
+    """`path -> sha256` from `git lfs ls-files --long` (lines `<oid> <*|-> <path>`)."""
+    return {m.group(2): m.group(1) for m in map(LS_LONG.match, listing.splitlines()) if m}
+
+
+def mismatched(root: Path, paths: list[str], oids: dict[str, str]) -> list[str]:
+    """The cast files whose bytes do not hash to their pointer's oid, or that no pointer names (fail closed)."""
+    bad = []
+    for name in paths:
+        digest = hashlib.sha256((root / name).read_bytes()).hexdigest()
+        if oids.get(name) != digest:
+            bad.append(name)
+    return bad
+
+
 def checkout(cache_hit: bool, root: Path = ROOT, git: list[str] | None = None,
              source: str = "cache") -> tuple[int, str]:
     """The seat gate's cast (operator ruling 2026-12-06): the cast's files from the restored objects, pulling only
@@ -143,9 +164,13 @@ def checkout(cache_hit: bool, root: Path = ROOT, git: list[str] | None = None,
         subprocess.run([*git, "lfs", "pull", "--include", ",".join(missing)], cwd=root, check=True)
     downloaded = objects_bytes(root) - before
     still = still_pointers(root, paths)
+    listing = subprocess.run([*git, "lfs", "ls-files", "--long", "--include", CLIENT_CAST], cwd=root,
+                             capture_output=True, text=True, check=True).stdout
+    corrupt = [] if still else mismatched(root, paths, pointer_oids(listing))
     line = (f"cast LFS: {source} {'hit' if cache_hit else 'miss'}; {len(paths)} files; downloaded "
-            f"{downloaded / 1048576:.1f} MB" + (f"; FAIL: still pointers: {', '.join(still)}" if still else ""))
-    return (1 if still else 0), line
+            f"{downloaded / 1048576:.1f} MB" + (f"; FAIL: still pointers: {', '.join(still)}" if still else "")
+            + (f"; FAIL: not the bytes their pointer names: {', '.join(corrupt)}" if corrupt else ""))
+    return (1 if still or corrupt else 0), line
 
 
 def self_test() -> int:
@@ -180,11 +205,19 @@ def self_test() -> int:
             return 1
         # checkout: a git that does nothing (no network): real files pass with 0 MB downloaded; a file still a
         # pointer afterwards fails, by name.
-        noop = [sys.executable, "-c", "pass"]
+        # The stub git does nothing, except answer `lfs ls-files --long` from `listing.txt` (the pointers' oids).
+        stub = root / "gitstub.py"
+        stub.write_text("import sys, pathlib\n"
+                        "if 'ls-files' in sys.argv:\n"
+                        "    print(pathlib.Path('listing.txt').read_text(), end='')\n", encoding="utf-8")
+        noop = [sys.executable, str(stub)]
         cast = root / CLIENT_CAST / "alba-ferreira"
         cast.mkdir(parents=True)
         (cast / "alba-ferreira.bin").write_bytes(b"\x00real")
         (cast / "alba-ferreira_base_color.png").write_bytes(b"\x89PNGreal")
+        rel = [f"{CLIENT_CAST}/alba-ferreira/alba-ferreira.bin", f"{CLIENT_CAST}/alba-ferreira/alba-ferreira_base_color.png"]
+        listing = "".join(f"{hashlib.sha256((root / name).read_bytes()).hexdigest()} * {name}\n" for name in rel)
+        (root / "listing.txt").write_text(listing, encoding="utf-8")
         code, line = checkout(True, root, noop)
         if code != 0 or "cache hit; 2 files; downloaded 0.0 MB" not in line:
             print(f"self-test: checkout of real files: {code} {line}")
@@ -196,6 +229,20 @@ def self_test() -> int:
         if main(["checkout", "--cache-hit", "true", "--from", "elsewhere"]) != 2:
             print("self-test: an unknown --from was accepted")
             return 1
+        # #765 review N1: a truncated object (bytes that do not hash to the pointer's oid) fails by name, and so does
+        # a file no pointer names.
+        (cast / "alba-ferreira.bin").write_bytes(b"\x00re")
+        code, line = checkout(True, root, noop, source="artifact")
+        if code != 1 or "FAIL: not the bytes their pointer names" not in line or "alba-ferreira.bin" not in line:
+            print(f"self-test: a truncated object passed: {code} {line}")
+            return 1
+        (cast / "alba-ferreira.bin").write_bytes(b"\x00real")
+        (root / "listing.txt").write_text(listing.splitlines(keepends=True)[1], encoding="utf-8")
+        code, line = checkout(True, root, noop)
+        if code != 1 or "alba-ferreira.bin" not in line:
+            print(f"self-test: a file no pointer names passed: {code} {line}")
+            return 1
+        (root / "listing.txt").write_text(listing, encoding="utf-8")
         (cast / "alba-ferreira_base_color.png").write_bytes(POINTER + b"v1\n")
         code, line = checkout(False, root, noop)
         if code != 1 or "cache miss" not in line or "FAIL: still pointers" not in line or "base_color.png" not in line:
