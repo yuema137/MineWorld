@@ -1,6 +1,6 @@
 #!/bin/sh
 # The cost re-estimate session (plan section 8, phase 2c; research-plan section 7 measured basis).
-# Runs ONLY after CC-a (#815), CC-b (#819) and #820 have merged and the binary and the LM controller are rebuilt
+# Runs ONLY after CC-a (#815), CC-b (#819), #820, G-24 and G-25 have merged and the binary and the LM controller are rebuilt
 # from a head containing them; the coordinator gives the go. Metered against the US$100 cap and gated like any
 # other LM run: explore.sh refuses to start at or above the exploratory allowance (ALLOW_USD, default 3.00).
 #
