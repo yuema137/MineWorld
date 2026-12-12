@@ -40,6 +40,7 @@ mineworld-needs = { path = "../needs" }
 mineworld-notices = { path = "../notices" }
 mineworld-price-survey = { path = "../price-survey" }
 mineworld-home = { workspace = true }
+mineworld-messages = { path = "../messages" }
 
 [dev-dependencies]
 # The consistency guard's negative control installs two stub packs, which are systems.

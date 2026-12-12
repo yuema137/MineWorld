@@ -73,6 +73,8 @@ mineworld-bodies = { path = "../../systems/bodies" }
 mineworld-posture = { path = "../../systems/posture" }
 # Every test's saves and pack copies are scratch removed when the test ends (DEP-29).
 mineworld-test-support = { workspace = true }
+# The messages export test posts and reads a letter with messages' own act types (MSG-a a5).
+mineworld-messages = { path = "../../systems/messages" }
 # The save-format refusal test (SR ASR-8) marks a save as format 2 directly, as an older build's file
 # would read; the workspace's own SQLite binding, already a dependency of the binary.
 rusqlite = { workspace = true }

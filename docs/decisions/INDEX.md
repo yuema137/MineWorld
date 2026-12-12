@@ -210,6 +210,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-383](ARC-383.md) | Headless lockstep hosting of out-of-process controllers: `run --cognition` waits for its model seats |
 | [ARC-384](ARC-384.md) | `while:` on a region's rule entries; `conversation` answers Provisions |
 | [ARC-388](ARC-388.md) | A per-Person home: the `home` System Pack, one Place per Person, set at genesis |
+| [ARC-389](ARC-389.md) | Letters between people: the `messages` System Pack, delivered to a home mailbox |
 
 ## DEP — Dependencies, and building our own instead
 
@@ -300,3 +301,4 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [DEP-164](DEP-164.md) | The macOS bundle renders through Vulkan (MoltenVK), not Godot's Metal driver |
 | [DEP-165](DEP-165.md) | psutil for test-side process inspection |
 | [DEP-166](DEP-166.md) | Adopted: CMU motion capture takes for sitting down, sitting and getting up |
+| [DEP-167](DEP-167.md) | unicode-normalization for a letter's NFC body |

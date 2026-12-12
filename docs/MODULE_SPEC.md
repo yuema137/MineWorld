@@ -1514,6 +1514,23 @@ the vocabulary `notices.topics`, its topic keys sorted (§4.1 "Vocabularies"; `A
 it stops being current at its `valid_until`, with no fact stated. Every field is in the generated
 [`docs/reference/configure.md`](reference/configure.md).
 
+**`configure/messages.yaml`** (`ARC-389`) is the `messages` pack's configuration; every key is optional and an
+empty file takes the defaults. `letter.local` (default `"1d"`) is the delay within one postal area and
+`letter.far: { min, max }` (default 2d … 5d) the range a far letter's delay is drawn from, each `"<n>m"`,
+`"<n>h"` or `"<n>d"` within 1 hour … 60 days; `letter.post_hours` (default `"10:00..16:00"`) the daily hours a
+letter is put in a mailbox; `letter.postage: { amount, currency }` (default `"0"`) a decimal in the world
+currency's major units, with `currency` naming economy's currency by name or symbol, required above 0;
+`letter.per_day` (1 … 96, default 20) the letters one sender may post in any 24 hours, a rolling window. A `far`
+window shorter than the post's daily closed time (`24 h − post_hours`) is refused. `max_recipients`
+(1 … 32, default 8), `max_body_bytes` (1 … 16 000, default 4 000, counted after NFC normalization) and
+`mailbox_max` (1 … 256, default 64) bound a letter and a home mailbox. `postal_areas` maps an area name to
+Places (each in at most one area; a Place in none is its own area; empty puts the whole world in one area).
+`seed` (default 20261209) seeds the far-delay draw and belongs to the world, not a run. `postage_payee`, an
+Organization key, is required when postage is above 0 (`postage-payee-missing`), and the configuration then
+requires `economy` (`postage-needs-economy`); a currency other than economy's is refused at genesis
+(`postage-currency-mismatch`). Every field is in the generated
+[`docs/reference/configure.md`](reference/configure.md).
+
 A world without `configure:` loads exactly as before the key existed. A save remembers its
 configuration: resuming or replaying it against a World Pack whose configuration differs — changed,
 added or removed — is refused, naming the system (`ConfigurationDrift`). Only facts genesis states
