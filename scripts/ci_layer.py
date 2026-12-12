@@ -390,6 +390,9 @@ LAYERS.update({
 # The nightly's layers record how they ended (artifacts/nightly/layer-<layer>.txt): `started`, then
 # `passed` or `failed at: <command>`. The night's verdict reads it, so that a layer that never started is
 # INCONCLUSIVE and one that ran and failed is FAIL (I-13c-3). Per-PR layers write nothing.
+# `farfield` is also the per-PR `farfield` job's layer (ci.yml), so that job writes a nightly status file too. That
+# is harmless: only nightly.yml's jobs upload artifacts/nightly/, and the per-PR job is judged by its exit status
+# through `test` (#763 review N1).
 NIGHTLY_LAYERS = {
     "parity-long", "stability", "stability-replay", "stability-slow", "farfield", "core-repeat", "clients", "clients-probes", "agent-observer", "farfield-3d",
     "memory-scale-12", "memory-scale-100", "speech", "optional",
