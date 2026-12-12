@@ -53,8 +53,6 @@ const MWCF_VERSION := 1
 ## The Stand loop writes every vertex in every this-many-th frame and the ground set only in the others. G-9w
 ## judges the arms on every full Stand frame (PR S36-CC10, Q-CC10-2: every 3rd, about 126 frames).
 const STAND_FULL_EVERY := 3
-## AC-11's cross-fade: 3 s at 30 fps (up 1 s, held 1 s, down 1 s).
-const BLEND_FRAMES := 90
 ## A Stand frame's playback step counts as advance up to this many frame times (1 at rate 1; a reset back or a
 ## jump forward does not count). It assumes the probe's `--fixed-fps 30` (`FPS`): a frame is 1/30 s of clip time.
 const STEP_ALLOW := 2.0
@@ -64,6 +62,7 @@ const STANCE_SHARE := 0.25
 
 const TORSO := ["Spine", "Chest", "UpperChest"]
 const StandGates := preload("res://stand_gates.gd")
+const ProbeGait := preload("res://probe_gait.gd")
 const SEAT := ["Hips", "LeftUpperLeg", "RightUpperLeg"]
 
 var _args := {}
@@ -978,66 +977,15 @@ func _ground(h: Human, walk_mps: float, jog_mps: float, gates: RefCounted = null
 		"length_s": Human._stand_clip().length, "positions_s": Array(positions),
 		"arm_clearance": "applied" if h._arms != null else ("off" if not ArmClearance.enabled else "none"),
 		"theta_deg": {"Left": Array(theta["Left"]), "Right": Array(theta["Right"])}}
-	# AC-11 (PR S26-ac): the cross-fade out of Stand and back, every frame full: the blend position ramped to walking
-	# pace over 1 s, held 1 s, ramped back over 1 s (the table is scaled by Stand's weight, a linear guess there)
-	for k in BLEND_FRAMES:
-		var t := k / FPS
-		var v := walk_mps * minf(t, 1.0) if t < 2.0 else walk_mps * maxf(3.0 - t, 0.0)
-		h.set_gait(v)
-		await process_frame
-		_dump_frame(dump, "blend:%d" % k, true, _poses[sk])
+	# the locomotion frames (`probe_gait.gd`, PR S26-ad): the Stand <-> Walk cross-fade, the walk and jog cycles, and
+	# the Walk <-> Jog switch, each frame with its clips' weights and positions
+	var gait := ProbeGait.new(self, h)
+	out["blend_track"] = await gait.ramp(walk_mps, dump)
 	out["stand_motion"] = {"position_readable": readable, "loop_change_deg": snappedf(change, 0.01),
 		"clip_advanced_s": snappedf(advanced, 0.001), "clip_length_s": snappedf(length, 0.001),
 		"longest_stall_s": snappedf(longest_stall / FPS, 0.001)}
-	for g in [["walk", "Walk", walk_mps], ["jog", "Jog_Fwd", jog_mps]]:
-		h.set_gait(g[2])
-		var period := roundi((h._player().get_animation(g[1]).length) * FPS)
-		await _frames_n(period)
-		var g_lo := INF
-		var g_lo_at := 0
-		var g_lo_bone := ""
-		var frame_hi := -INF
-		var feet := [INF, INF]
-		var h_lo := INF
-		var h_hi := -INF
-		lifts = PackedFloat32Array()
-		for k in period:
-			await process_frame
-			var poses: Array = _poses[sk]
-			var low := _ground_low(h, gset, poses)
-			if low[0] < g_lo:
-				g_lo = low[0]
-				g_lo_at = k
-				g_lo_bone = sk.get_bone_name(low[3]) if low[3] >= 0 else ""
-			frame_hi = maxf(frame_hi, low[0])
-			feet[0] = minf(feet[0], low[1])
-			feet[1] = minf(feet[1], low[2])
-			var hy := (sk.global_transform * (poses[hips] as Transform3D)).origin.y - h.global_position.y
-			h_lo = minf(h_lo, hy)
-			h_hi = maxf(h_hi, hy)
-			lifts.append(_last_lift(h))
-			_dump_frame(dump, "%s:%d" % [g[0], k], true, poses)
-			if g[0] == "walk" and _dump != null:
-				# the whole cycle for the 2D walk sheet (2D walk cycle design): every frame at 30 fps, and the
-				# distance one cycle covers at this gait, so the client advances frames by metres walked
-				if k == 0:
-					_dump["walk_cycle"] = []
-					_dump["walk_cycle_m"] = float(g[2]) * float(period) / float(FPS)
-					# world metres per unit of the export: the renderer works in the export's units
-					_dump["body_scale"] = h._inst.global_transform.basis.get_scale().y
-				(_dump["walk_cycle"] as Array).append(_deltas(h, poses))
-				# the stride frames for the 2D sprites: the largest left-foot-forward and right-foot-forward separations
-				var sep := ((poses[sk.find_bone("LeftFoot")] as Transform3D).origin - (poses[sk.find_bone("RightFoot")] as Transform3D).origin).z
-				if sep > float(_dump.get("_sep_a", -INF)):
-					_dump["_sep_a"] = sep
-					_dump["stride_a"] = _deltas(h, poses)
-				if sep < float(_dump.get("_sep_b", INF)):
-					_dump["_sep_b"] = sep
-					_dump["stride_b"] = _deltas(h, poses)
-		out[g[0]] = {"min_mm": _mm(g_lo), "min_at_frame": g_lo_at, "min_bone": g_lo_bone,
-			"frame_low_max_mm": _mm(frame_hi),
-			"foot_contact_mm": [_mm(feet[0]), _mm(feet[1])], "hips_m": [snappedf(h_lo, 0.0001), snappedf(h_hi, 0.0001)],
-			"frames": period, "lift_mm": _lift_stats(lifts)}
+	out.merge(await gait.cycles(gset, walk_mps, jog_mps, dump, _dump))
+	out["switch"] = await gait.switch(walk_mps, jog_mps, dump)
 	h.set_gait(0.0)
 	if lift_plant != null:
 		out["planted_stance_lift_frames"] = lift_plant.lifted

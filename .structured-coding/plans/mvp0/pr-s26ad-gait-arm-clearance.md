@@ -267,4 +267,88 @@ mutants, and the new debt.
 
 ## 9. Execution ledger (writable after freeze)
 
-Empty until implementation starts.
+Branch `impl/s26ad-gait-arm-clearance`, worktree `/Users/yuema137/mineworld-worktrees/impl-s26ad`, base `origin/main`
+`06ae6b3cb68fbd5083b1b6d244a191dd7dd4ed84` (S26-ac #801 merged, with its post-#787 re-bake). Fresh implementation
+session, 2026-12-12. Evidence under `/Users/yuema137/mineworld-worktrees/_evidence/s26ad/`. Continuation aid:
+[`handoff-s26ad.md`](handoff-s26ad.md) (a bounded addition to §8's file list: the workflow's handoff, no design
+content).
+
+### C1 — position verification (AC-12) and the gait probe
+
+**AC-12 bench** (`_evidence/s26ad/bench/positions.gd`, `run_positions.sh`, log `positions.log`; Godot
+4.7.2.stable.official.ed1daf0bf, headless, `--fixed-fps 30`, through the general slot). Wes Calloway and Grace Liu,
+each built by `Human.build_character` exactly as the client builds them, with `ArmClearance` off and every
+`SkeletonModifier3D` inactive, so the drawn pose is the AnimationTree's own output. The tree is driven directly
+(blend position and `Rate/scale`), so the rate can be set apart from the speed.
+
+- **(i) A zero-weight point keeps advancing under `sync = true`: PASS.** Over 60 frames at each blend (pinned walk,
+  pinned jog, half-way Stand ↔ Walk, standing) and each rate, every point, including those at weight 0, advanced
+  every frame: 0 frozen frames in 2 bodies × 3 rates × 4 blends × 3 clips.
+- **(ii) Each point's position is its own clip time modulo its own length: PASS.** The per-frame step equals
+  `Rate/scale` / 30 s to the printed 10⁻⁶ s (worst step error 0.000000 s), wrapped at each clip's length (Stand
+  13.1664 s, Walk 1.3333 s, Jog_Fwd 0.9333 s), at rates 1, 1.5 and 0.8: total advance 2.0000, 3.0000 and 1.6000 s
+  for every clip.
+- **(iii) The drawn arm equals the clips at the reported positions: PASS.** Per frame, the drawn local rotation of
+  the eight arm bones (`Shoulder`, `UpperArm`, `LowerArm`, `Hand`, both sides) against the clips sampled at each
+  point's reported `current_position` (`Animation.rotation_track_interpolate`), blended as AnimationMixer's
+  deterministic blend does (from the rest rotation, each clip's rotation relative to rest slerped from identity by
+  its weight, composed):
+  - at weights below 1 (Stand ↔ Walk at w_Walk = 0.25, 0.5, 0.75): worst 0.056–0.069°;
+  - at weight 1 (walk and jog, rates 1, 1.5 and 0.8): worst 0.056°;
+  - right after a Walk → Jog and a Jog → Walk switch, at four walk phases each (held 7, 13, 22 and 31 frames):
+    worst 0.040–0.056°.
+  - **Counterfactuals:** the same reconstruction one frame earlier reads 0.9–12.0° off; reading the newly weighted
+    clip from 0 at the switch reads 11.1–44.9° off. So the 0.5° check discriminates a wrong position.
+- **Decision:** the tree's per-point position is used (`Human.clip_position`). The tracked-time fallback (§2.1) is
+  not needed and is not built. §8.3 stop 1 does not apply.
+- Observed in passing: under `sync = true` a hidden Walk and Jog_Fwd keep their own positions while Stand plays
+  (ramp25's first frame: W 0.0200, J 0.0200 s), as R3(a) said; the table is therefore read where each clip has got
+  to, never from 0.
+
+**Implementation.**
+- `tools/character_pipeline/godot/probe_gait.gd` (new): the Stand ↔ Walk cross-fade (`blend:<k>`, moved out of
+  `pose_sheet.gd` unchanged, now recording each frame's weights and positions as `blend_track`), the walk and jog
+  cycles (moved out unchanged, now recording `walk_clip` and `jog_clip`: hash, fps, length and the dumped frames'
+  positions, like `stand_clip`), and the Walk ↔ Jog switch (`switch:<n>`): the speed stepped 2 % over and under
+  (walk + jog) / 2, 15 frames each way, at four leads of the walk (11, 20, 29, 37 frames), each frame recorded with
+  its direction, lead, frame since the step, weights and positions.
+- `godot/pose_sheet.gd`: the two loops replaced by three dispatch lines and a preload; `BLEND_FRAMES` moved with
+  the ramp. 1,676 → 1,624 lines (it shrinks; N2).
+- `clients/3d-spike/scripts/human.gd`: `clip_position(clip)` and `clip_weights()` (the tree layout stays in
+  `Human`; the probe reads what `ArmClearance` will read). **Bounded deviation:** §4 lists them under C3; the
+  probe needs them first, so they land in C1 beside `stand_weight()` / `stand_clip_position()`, which C3 removes.
+- `mwcast/ground.py` `stage`, `mwcast/pose_sheet.py`: stage `probe_gait.gd` beside `pose_sheet.gd`.
+- Order in the probe is kept (Stand loops, cross-fade, walk, jog), and the switch runs last, so the walk and jog
+  phases of the existing records do not move.
+
+- [x] Implementation: as above (commit C1).
+- [x] Deterministic validation:
+  - AC-12 bench: PASS (above).
+  - `cast.py ground --out _evidence/s26ad/c1-ground --only wes-calloway grace-liu` through the general slot
+    (`c1-ground.log`, `c1-ground/judged.json`; compared by `_evidence/s26ad/tools/c1_compare.py`). The probe log
+    has no `SCRIPT ERROR` (so `pose_sheet.gd`, `probe_gait.gd` and `human.gd` parsed and ran; `ci_gdparse.py` is not
+    usable on `tools/character_pipeline/godot`, S26-ac §10). Both bodies carry `walk_clip` (40 positions),
+    `jog_clip` (28), `blend_track` (90 frames, weights 0.5/0.5 at frame 15) and `switch` (120 frames, window 15,
+    each step's first frame at weight 1 for the new clip, positions as accumulated: e.g. Grace walk → jog at lead
+    11, Jog_Fwd at 0.1234 s, not 0).
+  - **Wes: every recorded ground key identical to his committed block** (0 differences).
+  - **Grace: frame-index churn only, from the Stand loop on**, before any code this commit moved runs: the asset
+    Stand worst moves `stand:78` → `stand:81` (75.9 → 76.0 mm), `walk.min_at_frame` 9 → 10, `jog` 17 → 18, the
+    walk and jog worst frames by one index with the same values, and the blend readings by up to 0.4 mm (her fade
+    42.0 mm, the known rounding edge of S26-ac C2-1). Bounded discovery: her clips' phases differ by one frame
+    from the 22-body run that recorded her (she is the first body of this two-body batch; Wes, the second, is
+    unchanged, and the code path is the same for both). The same churn was recorded in S26-ac §10 C2(part).
+    Nothing is re-recorded in C1.
+  - `ground` exit code 1 is Grace's raw AC-11 fade (42.0 mm against 41.8 + 0.1), the recorded finding of S26-ac
+    ruling 6 that `cast.py ground` does not read (CC-10 excuses it on the committed block); owed by C4.
+  - Pipeline `ruff check`, `ruff format --check`, `pyright` (0 errors); `tests/test_ground.py`,
+    `tests/test_pose_sheet.py` 36 passed.
+- [x] Logic review (mutants):
+  - **A probe that reads the newly weighted clip from 0 at the switch:** the AC-12 identity check reads it 11.1–44.9°
+    off (bound 0.5°): caught. (The production identity check of AC-5(a) lands with C3/C4 on baked tables.)
+  - **`probe_gait.gd` not staged** (its line removed from `ground.stage`): `cast.py ground --only wes-calloway`
+    refuses with "the probe's scratch project did not build (… Preload file "res://probe_gait.gd" does not
+    exist.)" (`_evidence/s26ad/c1-mutant-unstaged.log`): caught by C0's broken-build refusal.
+  - Review: `probe_gait.gd` reads positions and weights only through `Human`; `pose_sheet.gd`'s remaining callers of
+    the moved loops: none (`BLEND_FRAMES` was used only by the ramp). The `_dump` member (the 2D sheet's pose
+    dump) is passed through unchanged, so `walk_cycle`, `stride_a`, `stride_b` are written as before.
