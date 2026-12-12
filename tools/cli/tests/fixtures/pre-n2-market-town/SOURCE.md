@@ -7,7 +7,7 @@ Both files were written by the `mineworld` binary built from `origin/main @ bdb8
 | File | sha256 | What |
 | --- | --- | --- |
 | `world.sqlite` | `7c0ef090d23f736c1bdfa872a2eae4af89f8c1f74bd685c3d642dcd02fe11140` (999 424 bytes) | A genesis-only Market Town save (220 facts): its `sleep-interactions-configured` fact and its `sleep` v1 composition are the earlier build's own bytes. N2-I14: the N2 binary refuses it by name as configuration drift |
-| `run-seed-7-days-2.txt` | `9adde17b2692d44cbeac840d7360fcfa59190184fe0adff3398abd5db8308289` | `mineworld run worlds/market-town --headless --seed 7 --days 2`'s summary without its first line (the save path), its `history` line (a fingerprint of every fact, which the changed configuration fact moves) and its `wall` line. N2-I1b: the N2 binary prints the same lines |
+| `run-seed-7-days-2.txt` | `e3491fc39b2c7180e50de4b8e31a48b6950e0eb1dc4454e7cac41e1628c814f2` | `mineworld run worlds/market-town --headless --seed 7 --days 2`'s summary without its first line (the save path), its `history` line (a fingerprint of every fact, which the changed configuration fact moves) and its `wall` line. N2-I1b: the N2 binary prints the same lines |
 
 How `world.sqlite` was made:
 
@@ -80,3 +80,12 @@ conversations, sits and per-person activity that come after. Same withheld-offer
 uncommitted build with `offered()` returning `vec![sleep]`, then the same 2-day seed-7 run with the three lines removed.
 The unmodified build printed the identical 88 compared lines (N2-I1b holds on #733); its sha256 is the one in the table
 (previous `06bacfbc…`).
+
+**Re-recorded 2026-12-09 for HOME-b (`mvp1/pr-home-b-worlds` on main `672c2003`, after HOME-a #808; `ARC-388`).** Market
+Town now enables `home`, and its ten residents and the visitor have a `home:` section, so genesis gains 11
+system-internal `housed` facts: both day lines' fact counts move by exactly 11 (3925 → 3936, 7562 → 7573; revisions
+unchanged) and one line is added, `facts housed 11`; every consult, request, fact-type and activity line is unchanged, so
+no decision moved (the 30-day normalized fact comparison, pr-home-pack.md §18, shows the same for the whole log). Same
+withheld-offer method on this commit: a local, uncommitted debug build with `offered()` returning `vec![sleep]`, then
+the same 2-day seed-7 run with the three lines removed. The unmodified build printed the identical 89 compared lines
+(N2-I1b holds on HOME-b); its sha256 is the one in the table (previous `9adde17b…`).

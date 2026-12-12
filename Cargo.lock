@@ -1702,6 +1702,7 @@ dependencies = [
  "mineworld-authoring",
  "mineworld-contracts",
  "mineworld-conversation",
+ "mineworld-home",
  "mineworld-installed-systems",
  "mineworld-kernel",
  "mineworld-movement",

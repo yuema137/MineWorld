@@ -264,7 +264,7 @@ def test_go_names_a_listed_place_and_builds_one_walk_to_it() -> None:
     assert not isinstance(choice, ContentFailure)
     proposal = validate(choice, situation, MemorySection(lines=()))
     assert proposal == Go(kind="go", place=CAFE, recalls=())
-    assert not isinstance(proposal, ContentFailure)
+    assert isinstance(proposal, Go)
     request = build(proposal, observation)
     assert request is not None and not hasattr(request, "reason")
     assert request.model_dump(mode="json")["payload"] == {

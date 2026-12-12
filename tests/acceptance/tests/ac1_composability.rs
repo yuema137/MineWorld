@@ -1041,13 +1041,16 @@ fn market_section(key: &str) -> bool {
 /// with WE-a (`ARC-88`; `ARC-35`'s note of 2026-10-15); `sleep` and `needs` with S35 N-d (`ARC-35`'s note
 /// of 2026-10-19, Q-Nd-1).
 /// `posture` with S34-c1 (#368; `ARC-35`'s note of 2026-10-20): sitting is a person's, not a market's.
-const GENERIC_PACKS: [&str; 6] = [
+/// `home` with HOME-b (`ARC-388`; `ARC-35`'s note of 2026-12-09, the operator's Q5): where a person lives
+/// is a person's, not a market's.
+const GENERIC_PACKS: [&str; 7] = [
     "calendar",
     "weather",
     "happenings",
     "sleep",
     "needs",
     "posture",
+    "home",
 ];
 
 /// Whether `key` is a section owned, by this build's own catalog, by an allow-listed generic pack

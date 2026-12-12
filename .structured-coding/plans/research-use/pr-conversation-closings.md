@@ -1430,6 +1430,32 @@ regenerated after the merge. Fixed by regenerating it (`mineworld reference --ou
 exactly `ARC-384` → `ARC-390` in three descriptions. `cargo test -p mineworld-cli --test reference`: 9 passed. Not
 a flake.
 
+### 13.8 Merge with main after HOME-b (#818), re-recorded once (2026-12-11)
+
+- **The merge.** HOME-b re-recorded the same goldens and baselines, and added `home v1` to the composition lines.
+  Main's fixtures and `baselines.txt` were taken, and the composition lines carry both `home v1` and
+  `conversation v7`. Merge commit `5a3b7b55d`.
+- **One heavy-job slot hold** (`_evidence/cc-a/slot-job-3.sh`) ran the following.
+  - Tests, all PASS: conversation (provisions 7), rule-controller 108, motivated 68; clippy; `client_text`;
+    `reference`; `inspect`; `social_composition`; `sleep_until`.
+  - The three summary goldens, re-recorded: the decisions 30-day golden (from the binary), the posture writer, and
+    lakeside (from its test's output, with a dated `# reason` line). Each moved **only its history fingerprint line**
+    against HOME-b's fixtures.
+  - A long record of `5a3b7b55d` (2 491 s).
+  - A long record of **main `3066650a8` itself** (2 033 s, temporary worktree `base-cc-a3`, since removed). It passes
+    main's committed `baselines.txt`, so it is main's own record.
+- **V4 against main's own record: PASS** (scratch `cca_cmp2.py`; every key of the four worlds compared).
+  - **Summary lines.** Across all four summaries per world (30 days saved, 300 in memory, 300 saved, 1 000 in memory),
+    the only lines that differ are the four `history` fingerprint lines per world. The fact counts are equal.
+  - **Other moved keys, each explained:**
+    - `manifest` and `manifest-300s` move with the composition (conversation v7);
+    - `summary-*` digests move with their fingerprint line;
+    - `table*.facts` chunks move with the `conversation-ended` payloads, which gain `how`;
+    - `table*.sealed` and `table*.snapshots` move with those facts and with the Process state shape.
+  - **Unchanged:** every table's row count, and the journal tables (`journal-300s`).
+- **`baselines.txt`.** Written from `5a3b7b55d`'s record. Five keys move in each world; `journal-300s` does not.
+  There are exactly four `reason CC-a #815 … after HOME-b #818` lines, one per world. `baseline check` PASSES.
+
 ---
 
 ## 14. CC-b execution ledger (live)
@@ -1587,3 +1613,26 @@ seat-day is accepted; CC-b's conversation claims hold (C-3 to C-6); the excess i
 consults (56 + 55 of 201 calls in s1), which stay unchanged for realism, and to the F4 whitespace-padding re-asks
 (17 `finish: length` completions), which are fixed first in their own PR (#812). No second session, no budget
 activation. The evidence in §14.6 and `_evidence/cc-b/gate1/` is kept unchanged.
+
+### 14.8 Retarget onto main after CC-a (#815, merge `0adda02f8`), 2026-12-12
+
+- **Rebase** of CC-b's commits onto `origin/main @ 06ae6b3cb`, which includes CC-a and Dialogue B2 (#771).
+- **Conflicts and their resolutions:**
+  - `prompt.py`: B2's `{fact, quote}` recall rule is kept, and G2's `_answering` sentence replaces "answer them".
+  - The two prompt goldens are main's, with the G2 and D-b2 lines applied.
+  - The price-clerk cassette and the Milestone D cassette and decision log were re-recorded with the scripted models (US$0).
+  - The design ledger keeps CC-a's §13.8 before this §14.
+  - The spend ledger is main's, plus CC-b's Gate 1 row, recomputed: running total US$2.3491, luna US$0.8091.
+- **D-b9.** B2 added `Proposal.delivered()` for its attribution checks. `End.delivered()` returns the farewell's words,
+  or `None` when the farewell has none, as `Say` does. Without it, validating an `end` raised `AttributeError`.
+- **#820 (recalls last) is still open.** CC-b's `end` adds only an act to the enum and no key, and its end-only schema
+  already ends with `recalls`. So whichever of the two PRs merges second takes the other's `choice_schema` and applies
+  `_recalls_last` to the extended path. That is a one-function merge, and #820's ordering test pins it.
+- **Validation after the rebase (local):**
+  - The cognition package suite (`-m "not real_binary"`) passes: 619 + 356 passed, 5 skipped. The first pass stopped
+    at Milestone D, which had not yet been re-recorded; the remaining files were then run after the re-record.
+  - `test_lockstep_closings.py` passes, 4 tests, on a binary rebuilt from this tree.
+  - ruff, ruff format and pyright (strict) are clean.
+  - The cognition reference regenerates unchanged.
+- **How it reached the PR:** no force-push. The pushed branch (`2c08ee453`) gains the disposition commit, then one merge
+  of `origin/main` whose tree is exactly the rebased and validated tree (`cc-b-rebased`, local).

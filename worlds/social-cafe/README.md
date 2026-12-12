@@ -10,13 +10,14 @@ MineWorld's base world. The 3D client opens it by default, and
   (drawn in 3D as The Flower Room), an office, and a station with a ticket office and a platform.
 - **People:** twelve, from Alice behind the counter and Bob at it to two visitors. Each has a name and
   a daily routine. Everyone except Otto is a *seat*: a person that a player, an agent or a rule
-  controller can drive.
+  controller can drive. Ten live at The Flats and the visitor lodges there; the wanderer has no home
+  here.
 - **Things:** a box and a ball in the café, and another pair on the pavement outside. People can kick
   and throw them, and walls, furniture and other people stop anyone walking through them.
 
 It is content, not code. No rule is written here. What happens comes from the System Packs listed in
 [`world.yaml`](world.yaml): `presence`, `movement`, `conversation`, `group-activity`, `relationships`,
-`naming`, `schedule`, `bodies`, `persona`, `appearance`, `calendar` and `posture`. There is no money and
+`naming`, `schedule`, `bodies`, `persona`, `appearance`, `calendar`, `posture` and `home`. There is no money and
 no shop till; those packs make it Market Town.
 
 ## One example: run it, then read Alice's day

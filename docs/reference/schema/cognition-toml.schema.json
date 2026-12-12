@@ -9,6 +9,21 @@
           "title": "Base Url",
           "type": "string"
         },
+        "consult_deadline_s": {
+          "anyOf": [
+            {
+              "maximum": 120,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Wall seconds from a trigger's receipt to the submit for the seats whose `social` tier uses this backend, from 1 to 120: a slow local model may need more than a hosted one. It is keyed on the backend of the `social` tier, and applies to every consult of those seats, even one routed to another tier. Between a seat's own override and `[controller]` consult_deadline_s; unset uses `[controller]`.",
+          "title": "Consult Deadline S"
+        },
         "key_env": {
           "default": "",
           "description": "The NAME of the environment variable that holds the API key, for example `DEEPSEEK_API_KEY`: upper-case letters, digits and `_`, not starting with a digit. Empty when the server needs no key. A preset fills it when this table leaves it out. The key itself is never written in this file.",

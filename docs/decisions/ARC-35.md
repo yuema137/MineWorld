@@ -342,6 +342,17 @@ list also turns chance buying off (`chance_spend_permille: 0` for `rule`), so th
 note of 2026-11-28 above admitted the file for that, per file. Check 3's `DECISION_LIST_ALLOWED` now lists
 `needs.chance_spend_permille` beside `needs.wake_spread_minutes`; nothing else is admitted.
 
+**Note, 2026-12-09 (HOME-b; `.structured-coding/plans/research-use/pr-home-pack.md` §12, the operator's ruling
+Q5 of 2026-12-09) — `home` joins the allow-list.** The operator ruled that the residents of Social Café, Market
+Town and Lakeside get homes, and that the visitor lodges at The Flats (`ARC-388`). Where a person lives is a
+person's, not a market's, so `home` is generic by the 2026-10-09 rule: `GENERIC_PACKS` is now `["calendar",
+"weather", "happenings", "sleep", "needs", "posture", "home"]`. Both towns enable it: appended last in Social
+Café, where a generic pack's place is free (the 2026-10-20 note), and after the six market packs in Market
+Town. Its `home:` section on people is one of Social Café's own fields, because Social Café enables `home`
+itself; Market Town holds each of those sections unchanged, so the eleven person files that gain one are
+still Social Café's plus market sections, and the market delta is still measured exactly. `home` has no
+configuration and no `data/`. Checks 1 and 2 are untouched.
+
 ## ARC-35 note — controllers read the market by slug (2026-10-26, S31-d)
 
 Check 2 is unchanged: no framework crate links a market pack, and no file under `cognition/` names a market

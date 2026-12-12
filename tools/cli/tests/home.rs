@@ -1,6 +1,7 @@
 //! HOME-a a2 — the `home` System Pack through the real binary (`pr-home-pack.md` §13 a2, AC-H1 … AC-H3).
 //!
-//! A scratch copy of `worlds/social-cafe` appends `home` to `systems:` and gives three people a home:
+//! A scratch copy of `worlds/social-cafe`, with the homes the bundled world has had since HOME-b removed
+//! first (`without_bundled_homes`), appends `home` to `systems:` and gives three people a home:
 //!
 //! ```text
 //! alice → apartments    home: { place: apartments }   (starts in the café)
@@ -63,6 +64,23 @@ fn replaced_once(text: &str, old: &str, new: &str) -> String {
     text.replacen(old, new, 1)
 }
 
+/// The copied social-cafe as it was before HOME-b gave it homes: `home` out of `systems:` and every
+/// person file's `home:` line removed, so each test starts from no section at all and states its own.
+fn without_bundled_homes(world: &Path) {
+    let manifest = world.join("world.yaml");
+    let original = std::fs::read_to_string(&manifest).expect("reads");
+    std::fs::write(&manifest, replaced_once(&original, "  - home\n", "")).expect("writes");
+    for entry in std::fs::read_dir(world.join("people")).expect("readable") {
+        let file = entry.expect("an entry").path();
+        let original = std::fs::read_to_string(&file).expect("reads");
+        let kept: String = original
+            .split_inclusive('\n')
+            .filter(|line| !line.starts_with("home:"))
+            .collect();
+        std::fs::write(&file, kept).expect("writes");
+    }
+}
+
 /// A scratch social-cafe, with or without `home` in `systems:`, and `sections` (a file relative to the
 /// pack, text appended to it).
 struct Town {
@@ -83,6 +101,7 @@ impl Town {
         let scratch = fresh(name);
         let world = scratch.join("social-cafe");
         copy_dir(Path::new(headless::PACK), &world);
+        without_bundled_homes(&world);
         if enabled {
             let manifest = world.join("world.yaml");
             let original = std::fs::read_to_string(&manifest).expect("reads");
@@ -361,12 +380,10 @@ fn housed_is_in_nobodys_export() {
 fn removal_is_refused_until_the_sections_go() {
     let town = Town::new("home-removal");
     let world = town.world();
-    // `home` out of `systems:`: the manifest returns to the bundled pack's text, byte for byte.
-    std::fs::copy(
-        Path::new(headless::PACK).join("world.yaml"),
-        world.join("world.yaml"),
-    )
-    .expect("restored");
+    // `home` out of `systems:` (its one line; the bundled pack's own was removed at the copy).
+    let manifest = world.join("world.yaml");
+    let text = std::fs::read_to_string(&manifest).expect("reads");
+    std::fs::write(&manifest, replaced_once(&text, "  - home\n", "")).expect("writes");
     let (ok, printed) = town.validate();
     assert!(!ok, "the sections left behind are refused");
     assert!(

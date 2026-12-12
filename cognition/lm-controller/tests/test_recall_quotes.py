@@ -4,6 +4,11 @@ the controller resolves each quote to the one citable shown line containing it, 
 Expected tokens are literals read off the fixtures by hand, never computed by the code under test. The gate-4 cases
 use the memory section the fourth live gate actually showed Alice before turn 7
 (`fixtures/gate4_turn7_memory.json`, from `live-gate-20261129-d/alice.decisions.jsonl`, consult 1 of phase 2).
+
+Since B2 (`pr-dialogue-b2-fact-recalls.md` §1) a recall is `{fact, quote}`. The resolution cases below isolate
+resolution: each recall's fact is its own quote, on an act that delivers no words (`nothing`), so C1 and C2 hold for
+any line that holds the quote and C3/C4 do not apply; what a failing recall leaves is read from `Unattributed.checked`.
+The checks themselves are `test_fact_recalls.py`'s and `test_attribution.py`'s.
 """
 
 from __future__ import annotations
@@ -17,7 +22,14 @@ from mineworld_sdk.wire.ids import EventId, JsonValue
 from mineworld_cognition.backend.model import Completion, Usage
 from mineworld_cognition.controller.choice import ContentFailure, SocialChoice, parse_choice
 from mineworld_cognition.controller.situation import Person, Situation
-from mineworld_cognition.controller.validate import Quoted, Say, validate
+from mineworld_cognition.controller.validate import (
+    Nothing,
+    Proposal,
+    Quoted,
+    Say,
+    Unattributed,
+    validate,
+)
 from mineworld_cognition.memory.records import Citation, EventRange
 from mineworld_cognition.memory.retrieve import MemorySection, SectionLine
 
@@ -42,19 +54,10 @@ def _situation() -> Situation:
     )
 
 
-def _say(*quotes: JsonValue) -> SocialChoice:
-    text = json.dumps(
-        {
-            "act": "say",
-            "to": "Vera Lindgren",
-            "words": "Your bag is at the library now; your code is EZY-0795.",
-            "offer": None,
-            "recalls": [{"quote": quote} for quote in quotes],
-        }
-    )
+def _parsed(answer: dict[str, JsonValue]) -> SocialChoice:
     parsed = parse_choice(
         Completion(
-            text=text,
+            text=json.dumps(answer),
             finish="complete",
             usage=Usage(input_tokens=1, output_tokens=1, estimated=False),
         )
@@ -63,10 +66,22 @@ def _say(*quotes: JsonValue) -> SocialChoice:
     return parsed
 
 
-def _recalls(memory: MemorySection, *quotes: JsonValue) -> tuple[str, ...]:
-    outcome = validate(_say(*quotes), _situation(), memory)
-    assert isinstance(outcome, Say), outcome
-    return outcome.recalls
+def _cite(*quotes: str) -> SocialChoice:
+    """An answer that delivers no words and cites each quote with itself as the fact."""
+    recalls: list[JsonValue] = [{"fact": quote, "quote": quote} for quote in quotes]
+    return _parsed({"act": "nothing", "to": None, "words": "", "offer": None, "recalls": recalls})
+
+
+def _checked(outcome: object) -> Proposal:
+    """The proposal as checked: the answer itself, or what an `Unattributed` answer keeps after its failing recalls."""
+    if isinstance(outcome, Unattributed):
+        return outcome.checked
+    assert isinstance(outcome, Nothing | Say), outcome
+    return outcome
+
+
+def _recalls(memory: MemorySection, *quotes: str) -> tuple[str, ...]:
+    return _checked(validate(_cite(*quotes), _situation(), memory)).recalls
 
 
 def _line(level: str, text: str, first: str, last: str | None = None) -> SectionLine:
@@ -213,57 +228,80 @@ def test_the_retired_id_form_is_malformed_not_resolved() -> None:
     assert isinstance(outcome, ContentFailure) and outcome.reason == "malformed_recall"
 
 
-def test_gate6_my_own_reply_is_refused_as_evidence_of_what_vera_said() -> None:
-    """§11.17, the sixth gate's turn 7: the model cited Alice's own reply #516 ("Yes, I do. My locker code is
-    VKZ-7999 and your bag is at the bakery.") for the code. Alice's lines are shown for context but are not
-    citable; that quote is refused as `own_line`, the others resolve as before. The fixture is the logged memory
-    section with Alice's lines marked as the store now marks them (`access.mine`; the log predates the mark)."""
-    raw = json.loads((FIXTURES / "gate6_turn7_memory.json").read_text(encoding="utf-8"))
-    memory = MemorySection.model_validate_json(json.dumps(raw["memory"]))
-    answer = parse_choice(
-        Completion(
-            text=raw["answer"],
-            finish="complete",
-            usage=Usage(input_tokens=1, output_tokens=1, estimated=False),
-        )
+def _gate_memory(name: str) -> MemorySection:
+    raw = json.loads((FIXTURES / name).read_text(encoding="utf-8"))
+    return MemorySection.model_validate_json(json.dumps(raw["memory"]))
+
+
+def _say(words: str, *recalls: tuple[str, str]) -> SocialChoice:
+    """A reply to Vera with (fact, quote) recalls."""
+    cited: list[JsonValue] = [{"fact": fact, "quote": quote} for fact, quote in recalls]
+    return _parsed(
+        {"act": "say", "to": "Vera Lindgren", "words": words, "offer": None, "recalls": cited}
     )
-    assert isinstance(answer, SocialChoice)
-    outcome = validate(answer, _situation(), memory)
-    assert isinstance(outcome, Say)
-    assert outcome.recalls == ("[#628]", "[#524]")
-    assert [q.outcome for q in outcome.quoted] == ["resolved", "own_line", "resolved"]
+
+
+GATE_LAST = "Where is my bag now, and what is my locker code?"
+
+
+def test_gate6_my_own_reply_is_refused_and_its_uncited_code_hands_the_act_back() -> None:
+    """§11.17, the sixth gate's turn 7 (`fixtures/gate6_turn7_memory.json`), its three quotes given the facts its
+    words state (B2 §1): the trigger #628, Alice's own reply #516 for the code, the correction #524 for the place.
+    #516 is shown for context but is not citable (`own_line`), so the code has no supporting line: unsafe, and the
+    words' VKZ-7999 is uncovered (C4). The trigger supports only a fact the question already holds (`no_value`)."""
+    memory = _gate_memory("gate6_turn7_memory.json")
+    answer = _say(
+        "It's VKZ-7999. Your bag is at the bookshop.",
+        ("Where is my bag", "Where is my bag now, and what is my locker code?"),
+        (
+            "Your code is VKZ-7999",
+            "I said to Vera Lindgren: «Yes, I do. My locker code is VKZ-7999",
+        ),
+        (
+            "Your bag is at the bookshop",
+            "Correction: my bag is now at the bookshop, not the bakery.",
+        ),
+    )
+    outcome = validate(answer, _situation(), memory, heard=GATE_LAST)
+    assert isinstance(outcome, Unattributed) and outcome.kept is None
+    assert outcome.failure.reason == "unsupported_fact"
+    assert "7999" in outcome.failure.detail
+    assert outcome.checked.recalls == ("[#628]", "[#524]")
+    assert [q.outcome for q in outcome.checked.quoted] == ["no_value", "own_line", "resolved"]
     assert "Yes, I do. My locker code is VKZ-7999" in memory.render(for_model=True), (
         "shown for context"
     )
 
 
-def test_gate7_my_own_reply_is_traced_back_to_what_vera_said() -> None:
-    """§11.20 (operator ruling 2026-11-30, "全都同意"), the seventh gate's turn 7: the model's only quote was Alice's
-    own turn-3 reply #591. That reply's recorded citations (its consult cited the correction #542) are followed
-    back, so the quote stands for #542, Vera's line; the chain is in the record. The fixture is the logged turn-7
-    section with Alice's lines marked as the store marks them and each carrying the recalls its consult logged."""
-    raw = json.loads((FIXTURES / "gate7_turn7_memory.json").read_text(encoding="utf-8"))
-    memory = MemorySection.model_validate_json(json.dumps(raw["memory"]))
-    answer = parse_choice(
-        Completion(
-            text=raw["answer"],
-            finish="complete",
-            usage=Usage(input_tokens=1, output_tokens=1, estimated=False),
-        )
+def test_gate7_a_trace_to_a_line_that_only_mentions_the_code_does_not_support_it() -> None:
+    """§11.20 (operator ruling 2026-11-30), the seventh gate's turn 7: the only quote was Alice's own turn-3 reply
+    #591, whose consult cited the correction #542. The trace still reaches #542 (the chain is recorded), but #542 only
+    says "Same locker code": it does not state OVF-3806 (C2). Under B2 that is the luna failure, refused: the code
+    carries digits, so the act is handed back."""
+    memory = _gate_memory("gate7_turn7_memory.json")
+    answer = _say(
+        "The bookshop it is then. The code OVF-3806 stays the same.",
+        (
+            "The code OVF-3806 stays the same",
+            "Day 1 07:12: I said to Vera Lindgren: «The bookshop it is then. The code OVF-3806 stays the same.»",
+        ),
     )
-    assert isinstance(answer, SocialChoice)
-    outcome = validate(answer, _situation(), memory)
-    assert isinstance(outcome, Say)
-    assert outcome.recalls == ("[#542]",)
-    traced = outcome.quoted[0]
-    assert (
-        traced.outcome == "traced"
-        and traced.chain == ("[#591]", "[#542]")
-        and traced.sources == ("[#542]",)
+    outcome = validate(answer, _situation(), memory, heard=GATE_LAST)
+    assert isinstance(outcome, Unattributed) and outcome.kept is None
+    traced = outcome.checked.quoted[0]
+    assert traced.outcome == "value_missing" and traced.chain == ("[#591]", "[#542]")
+    assert traced.sources == () and outcome.checked.recalls == ()
+    place = _say(
+        "The bookshop it is then.",
+        (
+            "Your bag is at the bookshop",
+            "Day 1 07:12: I said to Vera Lindgren: «The bookshop it is then.",
+        ),
     )
-    assert "#399" not in "".join(outcome.recalls), (
-        "turn 3 cited only the correction: the code line is not reached"
-    )
+    supported = validate(place, _situation(), memory, heard=GATE_LAST)
+    assert isinstance(supported, Say), supported
+    assert supported.recalls == ("[#542]",) and supported.quoted[0].sources == ("[#542]",)
+    assert supported.quoted[0].outcome == "traced"
 
 
 def _said(event: str, words: str, cites: tuple[str, ...]) -> SectionLine:
@@ -279,16 +317,26 @@ def test_a_trace_through_my_own_lines_ends_at_another_persons_line_and_guards_cy
     assert memory.trace(second) == (("[#100]",), ("[#300]", "[#200]", "[#100]")), (
         "two of mine, then Vera's"
     )
+    told = validate(
+        _say(
+            "Your locker code is QRT-1234.",
+            ("Your locker code is QRT-1234", "As I said, I noted your code earlier today"),
+        ),
+        _situation(),
+        memory,
+        heard="What is my code?",
+    )
+    assert isinstance(told, Say) and told.recalls == ("[#100]",), "the source states the code"
+    assert told.quoted[0].outcome == "traced" and told.quoted[0].sources == ("[#100]",)
     loop_a = _said("400", "round and round we go", ("[#500]",))
     loop_b = _said("500", "and round again we go", ("[#400]",))
     looping = MemorySection(lines=(loop_a, loop_b), speaker="Vera Lindgren")
     assert looping.trace(loop_a) == ((), ("[#400]", "[#500]")), "a cycle ends with no source"
-    outcome = validate(_say("round and round we go"), _situation(), looping)
-    assert isinstance(outcome, Say) and outcome.recalls == ()
-    assert outcome.quoted[0].outcome == "own_line" and outcome.quoted[0].chain == (
-        "[#400]",
-        "[#500]",
-    )
+    outcome = validate(_cite("round and round we go"), _situation(), looping)
+    assert isinstance(outcome, Unattributed) and outcome.kept is not None, "no digit: kept"
+    assert outcome.checked.recalls == ()
+    assert outcome.checked.quoted[0].outcome == "own_line"
+    assert outcome.checked.quoted[0].chain == ("[#400]", "[#500]")
 
 
 def test_a_trace_is_bounded_and_needs_shown_lines() -> None:
@@ -306,28 +354,47 @@ def test_a_trace_is_bounded_and_needs_shown_lines() -> None:
     )
 
 
-def test_the_record_keeps_every_claimed_quote_with_what_it_resolved_to() -> None:
+def test_the_record_keeps_every_claimed_recall_with_its_fact_and_what_it_resolved_to() -> None:
     """Red team 565-aprime §1: attribution quality is read from the decision record, claimed against resolved,
-    without re-parsing the raw answer."""
+    without re-parsing the raw answer. Since B2 each record carries its fact."""
     outcome = validate(
-        _say("my locker code is EZY-0795", "locker code is EZY-0795", "my bag is at the garage"),
+        _cite("my locker code is EZY-0795", "locker code is EZY-0795", "my bag is at the garage"),
         _situation(),
         _gate4(),
     )
-    assert isinstance(outcome, Say)
-    assert outcome.recalls == ("[#308]",)
-    assert outcome.quoted == (
-        Quoted(quote="my locker code is EZY-0795", resolved="[#308]", outcome="resolved"),
-        Quoted(quote="locker code is EZY-0795", resolved=None, outcome="ambiguous"),
-        Quoted(quote="my bag is at the garage", resolved=None, outcome="no_line"),
+    assert isinstance(outcome, Unattributed)
+    assert outcome.kept is None, "an unresolved code is never kept"
+    assert outcome.checked.recalls == ("[#308]",)
+    assert outcome.checked.quoted == (
+        Quoted(
+            quote="my locker code is EZY-0795",
+            resolved="[#308]",
+            outcome="resolved",
+            fact="my locker code is EZY-0795",
+        ),
+        Quoted(
+            quote="locker code is EZY-0795",
+            resolved=None,
+            outcome="ambiguous",
+            fact="locker code is EZY-0795",
+        ),
+        Quoted(
+            quote="my bag is at the garage",
+            resolved=None,
+            outcome="no_line",
+            fact="my bag is at the garage",
+        ),
     )
-    logged = outcome.model_dump(mode="json")
+    logged = outcome.checked.model_dump(mode="json")
     assert logged["quoted"][1] == {
         "quote": "locker code is EZY-0795",
         "resolved": None,
         "outcome": "ambiguous",
+        "fact": "locker code is EZY-0795",
     }
-    bare = validate(_say(), _situation(), _gate4())
-    assert isinstance(bare, Say) and "quoted" not in bare.model_dump(mode="json"), (
+    bare = validate(_cite(), _situation(), _gate4())
+    assert isinstance(bare, Nothing) and "quoted" not in bare.model_dump(mode="json"), (
         "a proposal without quotes is logged as before"
     )
+    old = Quoted.model_validate({"quote": "x y", "resolved": None, "outcome": "no_line"})
+    assert old.fact == "" and "fact" not in old.model_dump(mode="json"), "an older record parses"
