@@ -1,0 +1,12 @@
+# RP design measurements, 2026-12-12. Inputs: the parity audit's saves (_reviews/research-parity-audit-scratch, Market Town, seed 201, 2 days, rule only),
+# extracted with experiments-2 scripts/extract.py (research/experiments-2 @ 51ae806e2), then daylife.py --days 2 and convstats.py.
+
+label	scope	person_days	abnormal	abnormal_share	verdict	mean_sleep_h	mean_meal_h	mean_work_h	mean_travel_h	mean_talk_h	mean_idle_h	mean_talk_union_h	flag_counts
+r30-900	all	24	2	0.08	reference	7.24	1.01	0.91	1.47	0.38	13.00	0.44	no_meal:2,sleep_low:2,still:2
+r12-900	all	24	2	0.08	reference	7.35	1.03	0.91	0.69	0.33	13.70	0.39	no_meal:2,sleep_low:2,still:2
+r12-60	all	24	24	1.00	reference	7.32	0.99	0.93	4.70	4.07	5.99	5.42	no_meal:2,sleep_low:2,still:2,talk_high:22
+
+label	conversations	mean_s	median_s	p90_s	mean_lines	started	spoke
+r30-900	177	3	3	8	1.7	177	298
+r12-900	156	2	2	8	1.6	156	246
+r12-60	981	179	60	420	4.9	987	4866

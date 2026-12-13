@@ -46,13 +46,12 @@ design's ledger (linked per row).
 | 2026-12-11 | CC-b Gate 1 (research-use, #819; Q-CC-9 allowance US$1.00 from the experiments-2 exploratory allowance): live check + session s1 | OpenAI · `gpt-5.6-luna` | 207 (357 149 in, 17 159 out tokens): live check 6, s1 201 | 0.0920 | 2.3491 | `research-use/pr-conversation-closings.md` §14.6; `_evidence/cc-b/gate1/` (cassettes), meter `gate1/spend.py` at US$0.20 / US$1.20 per 1M |
 | 2026-12-11 | #812 F4 root-cause probe (#820; allowance US$0.05, coordinator 2026-12-11) | OpenAI · `gpt-5.6-luna` | 102 (173 916 in, 5 223 out tokens) | 0.0411 | 2.3902 | `research-use/evidence/f4-812/probe-summary.txt`; answers in `_evidence/f4-812/` (the local Qwen re-check cost nothing) |
 
-**Running total: US$2.3902 of US$100.00** (last updated 2026-12-13 by LDL's provisional base, which merges #819 and #820: main's US$2.2571
-plus CC-b's Gate 1 row, US$0.0920, and #812's probe row, US$0.0411. Before it,
-2026-12-11 by the merge of main into the B2 fact-recalls lane: its six rows, US$0.0247, then main's two MVP-0A dry-run rows, US$0.0390; before them, the experiments-1 lane,
+**Running total: US$2.3902 of US$100.00** (last updated 2026-12-13 by #820, merged after #819: main's US$2.3491 plus
+#812's probe row, US$0.0411. Before it, 2026-12-12 by CC-b #819: main's US$2.2571 plus its Gate 1 row, US$0.0920. Before it, 2026-12-11 by the merge of main into the B2 fact-recalls lane: its six rows, US$0.0247, then main's two MVP-0A dry-run rows, US$0.0390; before them, the experiments-1 lane,
 #743, reconciling with #718). The running totals continue from the exact sum before them, US$2.0886 (1.54 + 0.5250 +
 0.0236), not from the rounded 2.09.
 
-**Luna running total (test LM `gpt-5.6-luna`): US$0.8502 of the pre-approved US$20.00** (2026-12-12: CC-b Gate 1's US$0.0920 and #812's probe US$0.0411 added to main's US$0.7171) (2026-12-08: the MVP-0A dry
+**Luna running total (test LM `gpt-5.6-luna`): US$0.8502 of the pre-approved US$20.00** (2026-12-13: #812's probe US$0.0411 added to US$0.8091) (2026-12-12: CC-b Gate 1's US$0.0920 added to main's US$0.7171) (2026-12-08: the MVP-0A dry
 run's check 10 US$0.0191 and its re-run from the corrected text US$0.0199, measured; the N3 session
 US$0.0063; 2026-12-07: the B2 rows
 below the first B2 gate add US$0.0139: the 4811dc209 gate 12 832 + 944 tokens answered, the probe 17 284 + 1 202, the
