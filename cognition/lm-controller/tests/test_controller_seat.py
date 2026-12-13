@@ -110,7 +110,7 @@ def _nothing(request: CompletionRequest) -> Completion:
     return completion(NOTHING)
 
 
-def _config() -> CognitionConfig:
+def _config(*, daily_life: bool = True) -> CognitionConfig:
     return CognitionConfig.model_validate(
         {
             "recording": {"mode": "scripted"},
@@ -123,7 +123,7 @@ def _config() -> CognitionConfig:
                     "structured_output": "none",
                 }
             },
-            "controller": {"handback_s": 10, "consult_deadline_s": 20},
+            "controller": {"handback_s": 10, "consult_deadline_s": 20, "daily_life": daily_life},
         }
     )
 
@@ -135,11 +135,12 @@ def _runner(
     backend: ModelBackend,
     key: EntityKey = ALICE,
     policy: BudgetPolicy | None = None,
+    daily_life: bool = True,
 ) -> SeatRunner:
     budget = Budget.of(policy or BudgetPolicy(), MemoryLedger(), _WallClock())
     router = Router({"social": ModelGateway(backend, budget)}, budget)
     return SeatRunner(
-        _config(),
+        _config(daily_life=daily_life),
         LmSeat(key=key, memory=None),
         router=router,
         connector=server,
@@ -391,6 +392,9 @@ def _world_day_capped_seat(where: Path, backend: ModelBackend) -> list[str]:
                 FakeClock(),
                 backend,
                 policy=BudgetPolicy(calls_per_world_day=1),
+                # The observations jump whole world days, so the thinking rhythm (pr-lm-daily-life r4) would add a
+                # consult of its own at day 4; this case counts line consults only.
+                daily_life=False,
             ).run()
         )
         await until(lambda: "join" in first.kinds(), "the first join")
