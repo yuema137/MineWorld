@@ -5,11 +5,22 @@
 **Lifecycle:** DRAFT. This is a design for review. Nothing here authorizes implementation. The design freezes only on
 an explicit operator approval recorded in a `DESIGN FROZEN` header (CLAUDE.md §3.1). The operator questions are in §13.
 
-**Effort:** `research-use`. This is one combined step document. It covers six implementation PRs (§6), LT-a … LT-f.
-Two of them, LT-c (the generator) and LT-d (the content), are designed here to commit level. The other four change a
-frozen decision (`ARC-340`, `ARC-281`/`ARC-341`, `ARC-383` Q-MA3b-4) or a public section. For those four this document
-settles the decision and its acceptance; each then gets a short PR design of its own, written after the operator's
-ruling and before its implementation session. This file is the only authority for this work. It resolves the
+**Effort:** `research-use`. This is one combined step document. It covers five implementation PRs (§6): LT-a and
+LT-c … LT-f. LT-b was withdrawn in r2.
+- LT-c (the generator) and LT-d (the content) are designed here to commit level.
+- LT-a and LT-e each change a frozen decision (`ARC-340`; `ARC-383` Q-MA3b-4). For those two this document settles the
+  decision and its acceptance. Each then gets a short PR design of its own, written after the operator's ruling and
+  before its implementation session.
+- LT-f fixes the scale gates.
+
+**Dependency on the parity design.** Real-speed walking is **not** a PR of this step. The operator ruled on 2026-12-12
+that walking at ≈ 1.34 m/s is a world rule in every entry point. `pr-research-parity.md` (worktree `design-parity`)
+designs it, together with ATUS-derived consult rates per world hour. This step depends on it (§4.7).
+
+**Revision r2 (2026-12-12),** on the coordinator's alignment with that ruling:
+- LT-b (an opt-in `--walk-cadence`) and Q-LT-6 are withdrawn.
+- §4.7 now states what this step requires of the parity design.
+- LT-e's round length follows the parity design's consult cadence. This file is the only authority for this work. It resolves the
 experiments plan's gaps **G-28** (no 30–100-person world content) and **G-29** (lockstep wall time). Those are the gap
 numbers of `research-plan-social-sim.md` §7.H on `origin/research/experiments-2`, not LDL's own G-numbers.
 
@@ -40,7 +51,8 @@ outside Git, with the release binary of `impl-home-b` (`b5d99a758`, main plus HO
 ## 0. Summary for the reviewer
 
 A town of 30 or 100 people **cannot be built on today's main by adding content alone.** The audit found three framework
-blockers. Each sits in a frozen decision, so each needs an operator ruling:
+blockers, each in a frozen decision. The operator has already ruled on the second (it goes to the parity design). The
+first and third need rulings here:
 
 1. **Floor capacity (`ARC-340`).** `bodies` refuses a world at genesis unless every place's floor could hold every
    person who can reach it. In a connected town that is the whole population. At 100 people each flat, shop and
@@ -53,8 +65,11 @@ blockers. Each sits in a frozen decision, so each needs an operator ruling:
    step*. That is every 30 world seconds by default, so 0.045 m/s, 30 times slower than a real walk. A 100-seat run
    must use `--stride` ≥ 101, which makes it 0.013 m/s or slower. Crossing even today's 93 m street takes hours, and a
    larger town would make travel swallow the day.
-   **Fix (LT-b):** `run` paces walks at the real cadence, one stride per world second, for every walking person, apart
-   from the consult cadence. The number of strides per metre does not change, so facts per metre do not grow.
+   **Fix: not in this step.** The operator ruled on 2026-12-12 that walking speed becomes a **world rule** at real speed
+   (≈ 1.34 m/s), the same in every entry point, the game included. That ruling reverses QTW-13 and step-19 D. A
+   separate design, `pr-research-parity.md` (worktree `design-parity`), implements it together with consult rates per
+   world hour derived from ATUS. This step **depends on** that design (§4.7). The number of strides per metre does not
+   change, so facts per metre do not grow.
 3. **Sequential lockstep (`ARC-383`, Q-MA3b-4).** The full 100-person H4 run is about 95 000 model calls. In series
    that is about 45 h of wall time at the measured 1.7 s per call. Even then, the per-round parallelism a stride allows
    is small (§7.3).
@@ -221,7 +236,7 @@ Also measured:
   Market Town, with the full system list, runs about 1 s per day at 12 people. Even at 5× for that system list and a
   connected town, 30 days at 100 people stay under ~30 min. The LM is the bottleneck by two orders of magnitude (§7.3).
 - **Facts grow linearly with people:** 306 facts per person-day at both 30 and 100 people, 70 % of them walking. With
-  realistic walking (LT-b) and a larger town, the strides per person-day grow with the metres walked, not with the
+  realistic walking (the parity design's world rule, §4.7) and a larger town, the strides per person-day grow with the metres walked, not with the
   cadence (§7.2).
 - **Save size is small per fact** once the sealed blocks amortize: 89 B per fact at 100 people over 30 days (82 MB for
   918 k facts) and 115 B at 30 people. The 3-day saves are dominated by fixed snapshot cost.
@@ -400,41 +415,38 @@ implement.
 - Segment lengths are not hand-tuned. The generator draws activity windows from the ATUS 2024 activity timing tables
   (the share of people doing an activity by hour of day) by seeded sampling, and the result must pass the normal-life
   check in a rule run (§10.2).
-- Today's "every part of a day lasts at least four hours" constraint (`alice.yaml`) is an artefact of F-LT-2. With LT-b
-  it falls away, and routine segments may be as short as the activity requires (≥ 30 min, the schedule's practical
+- Today's "every part of a day lasts at least four hours" constraint (`alice.yaml`) is an artefact of F-LT-2. With the
+  parity design's real-speed walking (§4.7) it falls away, and routine segments may be as short as the activity requires (≥ 30 min, the schedule's practical
   resolution).
 
-### 4.7 D-LT-7 (LT-b): walking at real speed in world time in headless runs [Q-LT-6]
+### 4.7 D-LT-7: walking at real speed comes from the parity design (dependency, not a PR of this step)
 
-This amends `ARC-341`'s cadence coupling. It needs its own PR design after the ruling.
+**Operator ruling, 2026-12-12, relayed by the coordinator:**
+- Walking speed becomes a world rule at real speed (≈ 1.34 m/s), the same in every entry point: headless `run`,
+  lockstep, the hosted game and agents.
+- The ruling reverses QTW-13 and step-19 D.
+- It is designed in `pr-research-parity.md` (worktree `/Users/yuema137/mineworld-worktrees/design-parity`), together
+  with consult rates per world hour derived from ATUS.
 
-1. **What changes.** `run` drives every *walking* person, rule and LM seats alike, at **one `walk-step` per world
-   second**, the cadence `WALK_STRIDE`'s 1.34 m/s already assumes. This is decoupled from the seat's consult stride
-   (`--stride`).
-   - `ARC-281` stays true: cadence belongs to the sender. The sender is `run`'s walk pacer, and LT-b changes only that
-     pacer's cadence.
-   - The movement pack, its constants and its rules are unchanged.
-2. **Determinism.** At each world second with walkers, `run` steps the walkers in roster order before any seat instant at
-   that second. The rule controller's walk and the LM seat's `go` already delegate strides to a deterministic pacer
-   (Q-LE2-1), so no consult is involved.
-   - This is the ordering `ARC-341` declined for seat instants, option (b). It is acceptable here because a walk-step is
-     not a consult: it is a pure function of the route and the world.
-   - LT-b's design must re-prove the resume arithmetic (`ARC-27`), with walk ticks part of the run's deterministic
-     schedule, and test a kill and resume mid-walk.
-3. **Cost.** Strides per metre are unchanged (distance ÷ 1.34 m), so facts per metre are unchanged. Loop iterations grow
-   only on seconds that have walkers; seconds without walkers are skipped by advancing to the next scheduled work.
-4. **Hosted game.** `time_scale` 12 keeps its present world-time speed (a game choice: the player sees 1.34 m/s on
-   screen). This divergence between headless research and hosted play is recorded, not hidden. The mechanics, rules and
-   paths are identical and only the sender's cadence differs. Parity tests (§10.3) compare paths and stride counts, not
-   world-time durations.
-   - The question whether hosted play should also move at world-time-real speed is a separate game-design question
-     (Q-LT-6 part b). The recommendation is no change for now.
-5. **Consequence for existing goldens.** Default `run` output changes for every world. Either LT-b is opt-in
-   (`--walk-cadence real|stride`, default `stride`, and Larkfield's research decisions and scripts pass `real`) or it
-   changes the default and re-baselines.
-   - **Recommendation: opt-in.** Existing goldens and the 865 experiments-1 sessions stay comparable, and research
-     scripts for every world can choose `real`.
-   - If the operator prefers realism everywhere, the default flips in a later PR with its re-baseline.
+This step therefore has **no walking PR of its own.** The earlier draft's LT-b (an opt-in `--walk-cadence` flag) and
+Q-LT-6 are withdrawn. In their place:
+
+1. **Dependency.** LT-c's rule-run acceptance (C5), LT-f's gates P-1/P-8 and every Larkfield research run require the
+   parity design's walking rule merged. Without it, F-LT-2 makes travel crowd out the day in a town of Larkfield's size,
+   and the normal-life check's `travel_high` would flag it.
+2. **What this step asks of the parity design.** These are requirements, which that design is free to meet as it
+   chooses:
+   - (a) Walking time is (path length ÷ 1.34 m/s) plus door and give-way time, in world time, and it is independent of
+     the number of seats and of any consult stride. 100 walkers at once must not slow anyone.
+   - (b) Strides stay distance-based (1.34 m), so facts per metre do not change (§7.2's disk estimate relies on it).
+   - (c) The headless run stays deterministic and resumable mid-walk (`ARC-27`).
+   - (d) The consult cadence the parity design derives per world hour determines LT-e's round length and its λ (§7.3).
+     LT-e's design re-derives §7.3's table from the parity design's consult rates, instead of from the 30-s stride.
+3. **What this step keeps.**
+   - The walking-realism test (§10.3): 20 sampled walks within [0.9, 1.25] × length ÷ 1.34 m/s.
+   - The `travel_high` normal-life flag (§10.2).
+   - Mutant M-7.
+   - These become acceptance checks *on Larkfield* of the parity design's rule, not tests of a pack this step owns.
 
 ### 4.8 D-LT-8 (LT-e): round-snapshot lockstep, deterministic parallel consults [Q-LT-7]
 
@@ -473,7 +485,9 @@ PR design after the ruling.
    re-asking the model. A mismatch is refused by name, as today.
 6. **Version.** The frames bump `LOCKSTEP_VERSION`, and `--lockstep round|sequential` defaults to `sequential`, so every
    existing run is unchanged. Larkfield H4 sessions use `round`.
-7. **Seat cap.**
+7. **Seat cap.** Under the parity design, walking no longer rides the consult stride. The stride is then only the
+   consult lattice, and the parity design's ATUS-derived consult rates per world hour set it. LT-e's PR design takes the
+   round length from that design. The figures below assume today's 30-s lattice.
    - In round mode, decisions do not depend on the instant inside the round, so the `ARC-341` seat cap (seats < stride)
      can be lifted **for round mode only**: seats share instants when N ≥ stride, ordered by roster.
    - This lets 100 LM seats keep a 30-second stride instead of ≥ 101 s. A 101-s stride would slow conversation turns and
@@ -588,20 +602,21 @@ tools/worldgen/tests/test_town.py   unit + real-binary cases
 | PR | Scope | Depends on | Size | Design status |
 | --- | --- | --- | --- | --- |
 | **LT-a** occupancy | `bodies`: `body.occupancy`, derived default, capacity uses min(reach, occupancy), `place-full` admission; MODULE_SPEC `body:`; ARC-340 amendment record | Q-LT-2 ruling | M | decision here (§4.4); own PR design after the ruling |
-| **LT-b** real-time walking | `tools/cli` `run`: walk pacer at 1 world s, `--walk-cadence`; resume proof; ARC-341 note | Q-LT-6 ruling | M | decision here (§4.7); own PR design |
-| **LT-c** town generator | `tools/worldgen/town.py`, data tables with provenance, tests, decision record | LT-a (output must validate) | L | **designed here to commit level (§6.2)** |
+| ~~LT-b~~ | Withdrawn. Real-speed walking is the parity design's world rule (`pr-research-parity.md`, §4.7) | — | — | external dependency **PARITY-walk** |
+| **LT-c** town generator | `tools/worldgen/town.py`, data tables with provenance, tests, decision record | LT-a (output must validate); PARITY-walk for C5 only | L | **designed here to commit level (§6.2)** |
 | **LT-d** Larkfield content | generated packs, far fields, READMEs | LT-a, LT-c | M (generated) | **designed here (§6.2)** |
-| **LT-e** round-snapshot lockstep | `tools/cli/src/lockstep/*`, `mineworld_sdk.wire.lockstep`, `controller/lockstep*.py`, config, ARC-383 amendment | Q-LT-7 ruling; CC-b, LDL merged | L | decision here (§4.8); own PR design |
-| **LT-f** scale gates | `tests/` scale scripts for P-1 … P-8, the weekly workflow entry, evidence | LT-a … LT-e | S–M | gates fixed here (§7.5) |
+| **LT-e** round-snapshot lockstep | `tools/cli/src/lockstep/*`, `mineworld_sdk.wire.lockstep`, `controller/lockstep*.py`, config, ARC-383 amendment | Q-LT-7 ruling; CC-b, LDL merged; the parity design's consult rates (frozen, at least) | L | decision here (§4.8); own PR design |
+| **LT-f** scale gates | `tests/` scale scripts for P-1 … P-8, the weekly workflow entry, evidence | LT-a, LT-c, LT-d, LT-e, PARITY-walk | S–M | gates fixed here (§7.5) |
 
 **Order:**
-- LT-a and LT-b in parallel; then LT-c → LT-d.
-- LT-e in parallel with LT-a … LT-d, once CC-b and LDL merge.
+- LT-a and the parity design's walking rule in parallel (the latter is owned by that design); then LT-c → LT-d.
+  LT-c's C0–C4 need only LT-a; C5 needs PARITY-walk merged.
+- LT-e in parallel with LT-a … LT-d, once CC-b and LDL merge and the parity design's consult cadence is frozen.
 - LT-f last.
 - Then the paid H4-0 pilot.
 
 Under the operator's model split, implementation of frozen designs may go to Haiku implementers. LT-c and LT-d are
-mechanical once frozen. LT-a, LT-b and LT-e touch determinism and should go to Opus implementers (Q-LT-10).
+mechanical once frozen. LT-a and LT-e touch determinism and should go to Opus implementers (Q-LT-10).
 
 ### 6.1 Procedure for every commit
 Re-read the file before editing. Implement. Run the cheapest sufficient validation. Make the logic review a separate
@@ -704,7 +719,7 @@ item. Record evidence in §15. Inspect the staged diff. Commit with `git commit 
    (the reuse record of §5.2).
 3. **Plan:**
    - [ ] Implementation: as stated in Scope.
-   - [ ] Validation: a 7-day rule run (seed 1) of each size, with LT-b's `--walk-cadence real`, passes `daylife.py`
+   - [ ] Validation: a 7-day rule run (seed 1) of each size, on a base with the parity design's real-speed walking (PARITY-walk), passes `daylife.py`
      (vendored path with SHA-256, as LDL Q-LDL-7) on ≥ 95 % of person-days, plus the §10.2 additions.
    - [ ] Review: read the flags breakdown.
 4. **Validation:** as above; mutants M-1 … M-4 (§10.5).
@@ -753,7 +768,7 @@ item. Record evidence in §15. Inspect the staged diff. Commit with `git commit 
   ~60 places, so the worst place (the plaza at lunch) holds tens, not 100.
 - **Gate P-1** measures this.
 
-### 7.2 Walking volume with LT-b
+### 7.2 Walking volume with real-speed walking (PARITY-walk)
 - A person in Larkfield-100 makes about 6 trips a day of ~150–350 m: ≈ 1.5 km, ≈ 1 100 strides, ≈ 19 min of walking.
   ATUS: travel time for all purposes ≈ 1.1–1.2 h per day, most of it by car; a walkable town without cars is below that.
 - That is about 8× the tiled town's 140 strides per person-day (§3.1), so walking facts grow about 8×, from ≈ 215 to
@@ -767,7 +782,8 @@ item. Record evidence in §15. Inspect the staged diff. Commit with `git commit 
 
 ### 7.3 LM consults: throughput, parallelism and wall time
 
-**Inputs:**
+**Inputs** (today's 30-s lattice and calls per seat-day; LT-e re-derives this table from the parity design's consult
+rates per world hour once that design freezes):
 - Calls per LM seat-day: 31.6 (LDL projection) to 33.5 (CC-b Gate 1); upper bound 41.3.
 - Latency: 1.7 s per call (CC-b Gate 1: 349 s for 201 calls, luna, in series; Haiku is expected similar or faster, and
   H1 measures it).
@@ -826,7 +842,7 @@ bound is fixed before measuring (`ARC-23`).
 
 | Gate | Measurement | Pass bound |
 | --- | --- | --- |
-| P-1 | Larkfield-100 rule run, 30 days, `--walk-cadence real` | wall ≤ 60 min; world tick p99 ≤ 50 ms (CP-B4) |
+| P-1 | Larkfield-100 rule run, 30 days, on a base with PARITY-walk | wall ≤ 60 min; world tick p99 ≤ 50 ms (CP-B4) |
 | P-2 | the same run's peak RSS | ≤ 1 GB |
 | P-3 | Larkfield-100, all 100 seats `lm` on the **scripted** backend with 1.7 s injected latency, round mode, 2 days | completes; cognition RSS ≤ 4 GB; wall within ±20 % of the §7.3 model for 2 days |
 | P-4 | consult preparation time per call (memory retrieval plus prompt build) at day 30 of a scripted 100-seat run | p95 ≤ 250 ms (≤ 15 % of a model call) |
@@ -921,8 +937,9 @@ The experiments lane owns the preregs. This design only provides the worlds and 
 - **Same mechanisms:** the Larkfield system list equals Market Town's (a test diffs the two `systems:` lists).
 - **Same rules:** a hosted `server --solo` session of Larkfield-30 for one world hour and the headless run of the same
   seed take the same paths. Every completed walk's route (sequence of places and door crossings) and its stride count
-  are equal. World-time durations are compared only with `--walk-cadence real` against the predicted
-  `strides × 1 s` (D-LT-7 4).
+  are equal. Under the parity ruling, walking is one world rule in every entry point, so world-time
+  durations are compared too (equal within door and give-way differences). The parity design owns the cross-entry-point
+  test; this step runs it on Larkfield-30.
 - **Walking time realism:** for 20 sampled completed walks, (walk-ended − walk-started) ÷ (path length ÷ 1.34 m/s) lies
   in [0.9, 1.25]. The upper slack covers doors and give-way; give-way is reported.
 - **No interpenetration:** the existing bodies guard never fires (no `bodies` invariant panic) over P-1, and a
@@ -946,8 +963,8 @@ The experiments lane owns the preregs. This design only provides the worlds and 
 | M-4 | Generator gives two households the same home Place | C2 plan invariant (one household per home) |
 | M-5 | LT-a: occupancy ignored at admission | §10.3 occupancy test (the 9th person admitted) |
 | M-6 | LT-a: capacity uses reach again | LT-a genesis test on Larkfield-100 (refused) |
-| M-7 | LT-b: walk-step once per seat stride | §10.3 walking-time test (ratio ≈ 30); `travel_high` |
-| M-8 | LT-b: walkers stepped in hash order | P-6 determinism (fact log differs across runs) |
+| M-7 | Walking reverts to one stride per seat stride (the pre-parity cadence) | §10.3 walking-time test on Larkfield (ratio ≈ 30); `travel_high` |
+| M-8 | Generator places a home door more than 400 m of walk from the town centre | C3 longest-walk report bound (§4.3) |
 | M-9 | LT-e: dispatch in completion order | P-6 with randomized latency |
 | M-10 | LT-e: a seat's round-n request includes a fact after T_n | a round-input test asserting `through ≤ T_n` for every first call |
 | M-11 | LT-e: resume re-asks the model instead of re-dispatching | the kill-and-resume test with a `replay` cassette (an `exhausted` miss) |
@@ -960,7 +977,7 @@ The experiments lane owns the preregs. This design only provides the worlds and 
 
 | Failure class | Owner |
 | --- | --- |
-| Format, types, lint | ruff, pyright strict (Python); `cargo fmt`, `clippy -D warnings` (LT-a, LT-b, LT-e Rust) |
+| Format, types, lint | ruff, pyright strict (Python); `cargo fmt`, `clippy -D warnings` (LT-a, LT-e Rust) |
 | Allocation, plan invariants, refusals | Unit tests in `tools/worldgen/tests` |
 | Pack loads, routes exist, normal life | Real-binary tests (`real_binary`, `slow`), through `with-slot.sh` locally; CI impact-selected |
 | Occupancy, walking cadence, round determinism | Integration tests in the owning crates (`systems/bodies/tests`, `tools/cli/tests`) and `cognition/lm-controller/tests` with the scripted backend |
@@ -975,7 +992,7 @@ The experiments lane owns the preregs. This design only provides the worlds and 
 | Risk | Mitigation |
 | --- | --- |
 | Occupancy changes a frozen bodies guarantee | min(reach, occupancy) keeps E3's promise for every admitted arrival; admission is refused before placement; unchanged fingerprints on all existing worlds |
-| Real-time walking changes resume arithmetic | opt-in flag; kill-and-resume mid-walk test; LT-b's own design proves `ARC-27` |
+| The parity design slips, or its walking rule misses §4.7's requirements | LT-a, LT-c C0–C4 and LT-e proceed; C5, LT-f and H4 wait; §4.7's requirements (a)–(d) are sent to the parity design's review |
 | Round mode changes conversational dynamics | opt-in; the lag is stated (≤ one stride); a reported round-vs-sequential comparison; the preregs declare the mode |
 | 100-person prompts exceed the 2× input factor | H4-0 re-measures; the 100-person session waits for it; Q-LT-12 cuts days before seeds |
 | Rate limits throttle concurrent sessions | `max_parallel_consults` bounded; Q-LT-11 (the account's tier); the lockstep gateway already retries identically below the consult |
@@ -994,11 +1011,11 @@ The experiments lane owns the preregs. This design only provides the worlds and 
 | **Q-LT-3** | Adults-only residents for now (children and schools recorded as gap G-LT-1)? | **Yes.** No school or guardianship pack exists; a child living an adult's day is less real than none |
 | **Q-LT-4** | Town scale: one 5-minute pedestrian shed (≈ 400 × 300 m for 100 people; ≈ 200 × 120 m for 30), houses/flats at San Diego County structure shares? | **Yes.** It keeps walks at 1–5 minutes, as in a real walkable small town |
 | **Q-LT-5** | All jobs in town at the ≈ 60 % employment rate, with a work-from-home share from ATUS; no commuting out until a transit pack exists? | **Yes.** Commuting out without travel time would be less real than local jobs |
-| **Q-LT-6** | (a) Headless walking at real world-time speed (one stride per world second, 1.34 m/s), opt-in `--walk-cadence real` for research runs? (b) Change the hosted game's world-time walking speed too? | **(a) Yes, opt-in. (b) No change now;** hosted time compression is a game choice, recorded as a divergence |
+| ~~Q-LT-6~~ | Withdrawn: the operator ruled on 2026-12-12 that walking at ≈ 1.34 m/s is a world rule in every entry point (`pr-research-parity.md`). This step depends on it (§4.7) | — |
 | **Q-LT-7** | Round-snapshot lockstep (deterministic parallel consults, perception up to one stride old), opt-in; and in round mode, may seats share instants so 100 seats keep a 30-s stride? | **Yes to both.** Fallback if shared instants cannot be proven safe: stride 120 with the cap kept (faster, but slower conversation turns) |
 | **Q-LT-8** | Build the town generator as `tools/worldgen/town.py`, the base ON-f later extends for onboarding? | **Yes.** One generator, not two |
 | **Q-LT-9** | F-LT-4: the tiler's output fails today's town rule. Should a small fix PR (tiler drops `settlement` or declares `kind: none`) be queued for the weekly 100-person memory gate? | **Yes, a separate small PR** (not LT), after checking the weekly run's last result |
-| **Q-LT-10** | Implementation model split: LT-c and LT-d on Haiku implementers; LT-a, LT-b and LT-e on Opus? | **Yes.** The latter three touch determinism and frozen decisions |
+| **Q-LT-10** | Implementation model split: LT-c and LT-d on Haiku implementers; LT-a and LT-e on Opus? | **Yes.** The latter two touch determinism and frozen decisions |
 | **Q-LT-11** | The Anthropic account's rate-limit tier for Haiku, so 4 concurrent sessions × 8 in flight (≈ 150 requests per minute at peak) are allowed? | **Check before H4;** if Tier 1, run 2 sessions at a time (≈ 2 days of wall time instead of ≈ 1.3) |
 | **Q-LT-12** | If the H4-0 pilot projects H4 above US$67.69, cut the 100-person session to 20 days before cutting the 30-person seeds? | **Yes.** Three 30-person seeds give the replication; the 100-person run is exploratory |
 | **Q-LT-13** | Scale order: T1 at 30 people × 3 seeds first, T3 embedded as a secondary measure (vote on day 21), then 100 people? | **Yes** (§9); the experiments lane writes the preregs |
@@ -1009,7 +1026,8 @@ The experiments lane owns the preregs. This design only provides the worlds and 
 
 ```text
 PROJECT / PR:            Step LT — larger research towns; PRs LT-a … LT-f (this file designs LT-c and LT-d to
-                         commit level; LT-a, LT-b, LT-e get their own short PR designs after Q-LT-2/6/7)
+                         commit level; LT-a and LT-e get their own short PR designs after Q-LT-2/7;
+                         real-speed walking is the dependency PARITY-walk, pr-research-parity.md)
 PRIMARY DESIGN DOC:      .structured-coding/plans/research-use/pr-large-towns.md
 RELATED / BINDING DOCS:  docs/CORE_CONCEPTS.md, docs/ENGINEERING_RULES.md, docs/ENGINEERING_STANDARDS.md,
                          docs/MODULE_SPEC.md (§4 body:, §4.3 settlement), ARC-340, ARC-341, ARC-281, ARC-383, ARC-58,
@@ -1041,7 +1059,9 @@ NORMAL STOP CONDITION:   each PR READY FOR OPERATOR REVIEW — DO NOT MERGE
 - **I-LT-4:** No persona carries knowledge of another person or event, nor a direction. Relationships start at zero
   except housemates.
 - **I-LT-5:** The headless run is deterministic: same pack, seed, flags and answers give the same history, in every mode.
-- **I-LT-6:** Every new behaviour is opt-in (`--walk-cadence`, `--lockstep round`). Defaults reproduce today's outputs.
+- **I-LT-6:** This step's new behaviours are opt-in or invisible to existing worlds (`--lockstep round`; occupancy
+  derived ≥ reach in every bundled world). Defaults reproduce today's outputs, except where the parity design's world
+  walking rule changes them, which that design owns and re-baselines.
 - **I-LT-7:** `bodies` alone owns admission and placement. `movement` gains no new writer.
 
 ---
