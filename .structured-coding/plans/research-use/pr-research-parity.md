@@ -978,7 +978,7 @@ and `cognition/decision/src/model.rs` (`Consult`). Whichever PR merges second re
 | --- | --- | --- | --- |
 | b1 `3e4f2fa40` | [x] ARC-392 and its notes on ARC-27, ARC-341 and Q-MA3b-1; `PerHour`, `chance_ppm`, `longest_gap`, `check_period`, `Draw::ppm`; `Consult { elapsed, period }`; `busiest_draw` and `addressed` on the model traits; `reply_instant` and `reply_lookback` | [x] six cognition crates' tests pass, with 9 new rate tests; clippy `-D warnings` on those and on `mineworld-cli --all-targets`; fmt | [x] every host passes the pace to both fields, so no behaviour changes; the bound is refused by model name; integer arithmetic only |
 | b2 | [x] rule's initiatives become `PerHour` (draws 0, 9, 13, 14, 16); answer window and price slots use `elapsed`; condition rungs use `period`; class table in `paced.rs` | [x] rule-controller tests (111 pass, 3 new: busiest covers every band, greeting rate at 60/900 ± 3 SE (M-b1), answer chance unchanged by Δt (M-b5)); 900 s fixed point on the goldens, unchanged byte for byte: `cargo test -p mineworld-cli --test decisions --test posture_life --test lakeside_bodies --test sleep_until` PASS (20 tests, among them the social café 30-day summary, Lakeside doorways-only 30 days and the pre-N2 two-day comparison); clippy and fmt clean | [x] conversions are only on initiative draws; reactive draws 1 and 8 untouched; cumulative bands keep their order, so the passing-through branch picks the same band at 900 s; `BUSIEST_DRAW` covers every shared draw (tested) |
-| b3 | [ ] | [ ] | [ ] |
+| b3 | [x] `motivated`'s initiative gate, draw 6, `λ` 1 per 900 s (D-b-12); `Choice::is_discretionary`; `score::gated`; reply window `[t − elapsed, t)` (D-b-6); price slots on `elapsed`; `busiest_draw` = the gate | [x] `cargo test -p mineworld-motivated` 69 PASS (new: gate rate at 60/300 s = `w·λΔt` ± 3 SE); `cargo test -p mineworld-cli --test motivated --test motivated_town --test decision_models` PASS (at 900 s the gate is always open); clippy and fmt clean; `q₉₀₀` measured and recorded (`evidence/research-parity/motivated-q900.txt`) | [x] the literal §5.3 gate broke three tests at 900 s, and the reason is recorded (D-b-12); the implemented gate is exact at 900 s and rate-invariant elsewhere; flagged to the red team |
 | b4 | [ ] | [ ] | [ ] |
 | b5 | [ ] | [ ] | [ ] |
 
@@ -1020,6 +1020,29 @@ and `cognition/decision/src/model.rs` (`Consult`). Whichever PR merges second re
   is recorded as a limitation.
 - **D-b-10 an external seat's fallback consult is told `elapsed = pace`.** The cognition process, not `run`, tracks
   that seat.
+- **D-b-12 motivated's gate offers every choice when open (flagged for the red team; it departs from §5.3's literal
+  mechanism, not from its aim).**
+  - *Previous assumption (§5.3):* when the gate opens (`λ_init = q₉₀₀/900 s`), selection runs over the discretionary
+    choices with `Stay` removed; when it is closed, over the routine choices.
+  - *Evidence:* `q₉₀₀` was measured as specified: 36 441 of 84 710 consults, 0.430, on Market Town, seeds 1–5, 30 days
+    (`evidence/research-parity/motivated-q900.txt`). With that gate, three existing tests that pin behaviour at
+    900 s failed:
+    - a hungry resident at lunch bought food in 38 of 64 seeds, against 64;
+    - a fed resident at dinner bought in 30 of 64, against 0;
+    - a candle was bought at a meal in 16 of 64, against 0 (#677: nobody buys a non-food by chance).
+
+    With `Stay` removed, an open gate makes the only discretionary option certain, however low it scores.
+    Routing the routine choices first fixed the first two, not the third.
+  - *Implemented:* open, every choice is offered, `Stay` included (the selection made before the gate existed).
+    Closed, only the routine choices and `Stay` are offered. `λ` is 1 per 900 s (`INITIATIVE`, 4 per world hour).
+  - *Consequences:*
+    - At 900 s the gate is always open, so `motivated` decides exactly as before. This is §5.3's aim, "the rate
+      that reproduces today's behaviour at the 900 s pace", met exactly rather than in counts.
+    - At a gap Δt the discretionary choices are offered at the same rate per world hour, so INV-RP-6 holds.
+      *Which* choice, `Stay` included, stays the scores'.
+    - The busiest-draw bound for `motivated` becomes 900 s.
+  - *Validation:* all 69 `motivated` tests pass, including the new gate-rate test (`seat_tests.rs`: the share
+    acting at 60 s and 300 s is `w·λΔt` within 3 SE, where `w` is the share at 900 s).
 - **D-b-11 rule's tests that assert a per-consult share at `PACE = 600`** (the street-crossing share) now consult
   with `since(900)`, the cadence the band was set at. No assertion is loosened.
 - [ ] CC-d design (commissioned 2026-12-13; its own document).

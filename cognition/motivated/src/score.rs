@@ -96,6 +96,36 @@ pub fn select<'a>(
     weighted(&doors, door_key % door_total).map(|entry| &entry.choice)
 }
 
+/// The choice under the initiative gate (`ARC-392`; `pr-research-parity.md` §5.3 as implemented, D-b-12):
+///
+/// ```text
+/// open     every choice is offered, staying included: the selection made before the gate existed
+/// closed   only the routine choices (Choice::is_discretionary false: the agenda, a commute, sleep, eating, a
+///          penalty, a vote) and staying: with none of them, staying wins
+/// ```
+///
+/// The gate opens with `p = min(1, λ·Δt)`, `λ` one per 900 s ([`crate::settings::INITIATIVE`]). So at the 900 s pace
+/// it is always open and every consult decides exactly as before; at a shorter gap the discretionary choices are
+/// offered at the same rate per world hour, and *which* is taken, staying included, is still the scores'. Routine
+/// choices are conditions: offered at every consult, so the cadence changes only their latency.
+pub fn gated(
+    scored: &[Scored],
+    initiative: bool,
+    top_band: u32,
+    draw: &Draw,
+    door_key: u64,
+) -> Option<Choice> {
+    if initiative {
+        return select(scored, top_band, draw, door_key).cloned();
+    }
+    let routine: Vec<Scored> = scored
+        .iter()
+        .filter(|entry| !entry.choice.is_discretionary())
+        .cloned()
+        .collect();
+    select(&routine, top_band, draw, door_key).cloned()
+}
+
 /// The entry at `point` in the cumulative score of `entries`, where `point` is below their total.
 fn weighted<'a>(entries: &[&'a Scored], point: u64) -> Option<&'a Scored> {
     let mut accumulated = 0_u64;

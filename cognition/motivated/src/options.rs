@@ -91,6 +91,28 @@ pub enum Choice {
     Vote(usize),
 }
 
+impl Choice {
+    /// Whether the choice is a discretionary initiative, gated by the rate (`ARC-392`, §5.3): greeting,
+    /// approaching, inviting, joining, leaving an activity, a doorway, an offered affordance, wandering, sitting
+    /// and seeking a seat. Routine choices — the agenda, a commute, sleep, eating, a penalty, a vote — and staying
+    /// are not: they are conditions the scores weigh against staying at every consult.
+    pub const fn is_discretionary(&self) -> bool {
+        matches!(
+            self,
+            Self::Greet(_)
+                | Self::Approach(_)
+                | Self::Invite(_)
+                | Self::Join(_)
+                | Self::Leave
+                | Self::Door(_)
+                | Self::Offered(_)
+                | Self::Wander
+                | Self::Sit(_)
+                | Self::SeekSeat(_)
+        )
+    }
+}
+
 /// A punctual next part of my day I am not at yet, and how urgent setting out for it is (§0.4).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Pending {
