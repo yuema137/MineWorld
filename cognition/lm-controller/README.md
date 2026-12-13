@@ -43,13 +43,11 @@ your own profile there, where POSIX permissions are not checked.
 `base_url = "https://api.anthropic.com"`, a `model`, `key_env = "ANTHROPIC_API_KEY"`. It sends schema-
 constrained output natively and omits the temperature unless you set `temperature = "send"`. Pointing
 `kind = "openai-compatible"` at Anthropic is refused: that layer ignores `response_format` and `seed`.
-On current Claude models (Claude Haiku 5.5 among them; older models refuse these settings with an HTTP 400),
-`reasoning = "off"` turns thinking off, `reasoning = "low"`, `"medium"` or `"high"` sets the effort with the
-model's adaptive thinking, and `effort` pins the effort on its own. The social-simulation experiments run
-`model = "claude-haiku-5-5"` with `reasoning = "off"` and `effort = "medium"` (the model's default, pinned), so
-an answer fits the same 256-token decision cap as on the primary model (`pr-haiku-backend.md` D-H-3).
-`prompt_cache = "system"` lets Claude cache each request's system prompt for 5 minutes, which makes repeated
-prompts cheaper and never changes an answer; token ceilings still count cached tokens in full.
+Three Claude settings: `reasoning = "off"` turns thinking off, `effort` pins how much effort the model spends,
+and `prompt_cache = "system"` caches the system prompt for 5 minutes (cheaper, same answers; token ceilings
+still count cached tokens). The social-simulation experiments run `claude-haiku-5-5` with `reasoning = "off"`,
+`effort = "medium"` and `prompt_cache = "system"`
+([why](../../.structured-coding/plans/research-use/pr-haiku-backend.md#d-h-3--thinking-and-effort-pre-registered-not-tuned)).
 
 A hosted API costs you money; MineWorld never calls one in a test.
 

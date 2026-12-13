@@ -180,8 +180,8 @@ class BackendConfig(ConfigModel):
             "How much effort a Claude model spends, set apart from whether it thinks: `low`, `medium` "
             'or `high`. `unset` sends none, leaving the model\'s default. Only with `kind = "anthropic"`, '
             "and not together with `reasoning` set to `low`, `medium` or `high`. Pin the model's "
-            'default (`medium` on Claude Haiku 5.5) with `reasoning = "off"` for a run that must not '
-            "drift if the server's default changes."
+            'documented default with `reasoning = "off"` for a run that must not drift if the server\'s '
+            "default changes."
         ),
     )
     prompt_cache: PromptCache = Field(
