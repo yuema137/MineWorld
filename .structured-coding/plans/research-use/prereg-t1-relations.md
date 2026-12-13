@@ -168,6 +168,23 @@ hold** until the conversation norm and the LM-controller guard merge (operator r
   scripted loop share is high by design. It is reported as a **reference** row and **never gates**.
 - **Bound (F3).** **B = 0.10, fixed now**, before any further session. The cost re-estimate session after the fix
   is a pilot outside the confirmatory data. Through a recorded amendment it may **tighten** B, never loosen it.
+- **Amendment LS-1 (pre-confirmatory, 2026-12-12; operator ruling relayed by the coordinator).** "loop_share's repeat
+  window stays within one conversation. Re-greetings in later conversations are not repeats."
+  - The window of the last 3 lines now holds only the current conversation's lines.
+  - A `conversation-started` or `conversation-ended` fact for the pair (CC-a, conversation v7) empties both
+    speakers' windows and ends their runs. Facts are taken in id order.
+  - A file without those facts, and any line with no listener, falls back to 300 s of silence in the pair
+    (conversation's default `gap`).
+  - B stays **0.10**. The gate, the scope (LM speakers only) and every guard are unchanged.
+  - Made before any confirmatory session, and recorded in every pre-registration.
+  - Values under LS-1:
+
+    | Session | LM-speaker `norm_share` | Lines | Verdict at B = 0.10 |
+    | --- | --- | --- | --- |
+    | Round 1 (x-t3-resp-on-s201, before CC-a and CC-b) | **0.778** | 2 021 | degenerate |
+    | CC-b Gate 1 (`_evidence/cc-b/gate1/s1`, re-extracted from a copy of its save) | **0.020** | 101 | under B |
+
+    Gate 1's spoke-only file under the 300 s fallback gives the same 0.020.
 - **Degenerate session.** An LM-scoped session with `norm_share` > B. It is kept in the evidence and excluded from
   the primary test, with the count stated.
 - **Guards on exclusion (F4).** Degeneracy can depend on the arm, so exclusion selects on a post-treatment

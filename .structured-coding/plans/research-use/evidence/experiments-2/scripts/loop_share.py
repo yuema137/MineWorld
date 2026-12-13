@@ -14,6 +14,11 @@ Definitions (per session; only `spoke` facts):
   repeat          a line whose normal form equals any of the speaker's last 3 lines to the same key (window 3,
                   so alternation A, B, A, B counts from the third line on) (F1). The exact-text variant uses the
                   raw text with the same window.
+  conversation    the window holds lines of the current conversation only (operator ruling 2026-12-12: a
+                  re-greeting in a later conversation is not a repeat). A conversation-started or
+                  conversation-ended fact for the pair (CC-a, conversation v7) empties both speakers' windows and
+                  ends their runs; facts are taken in id order. A file with no such facts, and any line with no
+                  listener, falls back to 300 s of silence in the pair (conversation's default `gap`).
   norm_share      repeats (normal form) / lines in scope.  THE GATE.
   exact_share     repeats (exact text) / lines in scope.   Reported beside it.
   distinct_ratio  distinct normal forms / lines in scope.  A model-free third signal (F1).
@@ -49,15 +54,6 @@ def normal(text):
     return " ".join(text.split())
 
 
-def spoke_payloads(path):
-    opener = gzip.open if path.endswith(".gz") else open
-    with opener(path, "rt", encoding="utf-8") as handle:
-        for line in handle:
-            parts = line.rstrip("\n").split("\t")
-            if len(parts) >= 5 and parts[2] == "spoke":
-                yield parts[4]
-
-
 def fields(payload, path):
     head, sep, text = payload.partition("|text=")
     if not sep:
@@ -68,32 +64,74 @@ def fields(payload, path):
     return out.get("speaker", "-"), out.get("listener") or "-", text
 
 
+SILENCE_S = 300
+"""The fallback conversation boundary: conversation's default `gap` (300 s of silence), used only for a file
+that carries no conversation-started / conversation-ended facts, and for lines with no listener."""
+
+
+def rows(path):
+    opener = gzip.open if path.endswith(".gz") else open
+    with opener(path, "rt", encoding="utf-8") as handle:
+        out = []
+        for line in handle:
+            parts = line.rstrip("\n").split("\t")
+            if len(parts) >= 5 and parts[2] in ("spoke", "conversation-started", "conversation-ended"):
+                out.append((int(parts[0]), int(parts[1]), parts[2], parts[4]))
+    out.sort()
+    return out
+
+
+def pair_of(payload):
+    head = payload.partition("|text=")[0]
+    out = dict(item.split("=", 1) for item in head.split("|") if "=" in item)
+    return frozenset((out.get("speaker", "-"), out.get("listener") or "-"))
+
+
 def measure(path, speakers):
-    recent_n, recent_x = {}, {}
+    """Repeats are judged within one conversation (operator ruling 2026-12-12): a conversation-started or
+    conversation-ended fact for the pair empties both speakers' windows; without such facts, more than SILENCE_S
+    of silence in the pair does."""
+    facts = rows(path)
+    bounded = any(kind != "spoke" for _, _, kind, _ in facts)
+    recent_n, recent_x, last_at = {}, {}, {}
     run = Counter()
     lines = rep_n = rep_x = longest = acks = 0
     forms = set()
     pairs = Counter()
-    for payload in spoke_payloads(path):
-        speaker, listener, text = fields(payload, path)
-        if speakers is not None and speaker not in speakers:
+
+    def reset(pair):
+        for key in list(recent_n):
+            if frozenset(key) == pair:
+                recent_n[key].clear()
+                recent_x[key].clear()
+                run[key] = 0
+
+    for _, at, kind, payload in facts:
+        if kind != "spoke":
+            reset(pair_of(payload))
             continue
+        speaker, listener, text = fields(payload, path)
+        pair = frozenset((speaker, listener))
+        if (not bounded or listener == "-") and pair in last_at and at - last_at[pair] > SILENCE_S:
+            reset(pair)
+        last_at[pair] = at
         key = (speaker, listener)
-        form = normal(text)
-        lines += 1
-        forms.add(form)
-        pairs[tuple(sorted(key))] += 1
         window_n = recent_n.setdefault(key, deque(maxlen=WINDOW))
         window_x = recent_x.setdefault(key, deque(maxlen=WINDOW))
-        if form in window_n:
-            rep_n += 1
-            acks += len(form.split()) <= 2
-            run[key] += 1
-            longest = max(longest, run[key])
-        else:
-            run[key] = 0
-        if text in window_x:
-            rep_x += 1
+        form = normal(text)
+        if speakers is None or speaker in speakers:
+            lines += 1
+            forms.add(form)
+            pairs[tuple(sorted(key))] += 1
+            if form in window_n:
+                rep_n += 1
+                acks += len(form.split()) <= 2
+                run[key] += 1
+                longest = max(longest, run[key])
+            else:
+                run[key] = 0
+            if text in window_x:
+                rep_x += 1
         window_n.append(form)
         window_x.append(text)
     share = (lambda k: k / lines if lines else 0.0)

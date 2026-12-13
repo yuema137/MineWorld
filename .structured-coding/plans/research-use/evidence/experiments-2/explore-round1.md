@@ -93,7 +93,8 @@ Between two `rule` people the echo nests:
 answer. That is a small cost (output was 21 % of spend) and parsing still succeeded, but it is a controller or
 prompt defect worth reporting.
 
-**Loop share** (`scripts/loop_share.py` r2, window 3, normal form; `explore/degeneracy-round1.tsv`, sha256 `6f4da541ec507b3135be080b20237ce7881bf257fa334905a987141a575194ed` in `degeneracy-round1.tsv.sha256`; ack share 0.000): LM speakers 0.789 (1 594 of 2 021 lines; exact 0.784; distinct ratio 0.204; longest run 483), degenerate at B = 0.10. All speakers (reference, `explore/loop-share-round1.tsv`): 0.750.
+**Loop share under amendment LS-1** (2026-12-12; the window is limited to one conversation): LM speakers 0.778, still degenerate (`explore/degeneracy-round1.tsv`, sha256 `3b4c99b9e918ebb24e316f9da404e67e0896db6ba21b5ab20b6a409fbafd4128`, from the re-extracted facts). CC-b Gate 1, for comparison: 0.020 (`explore/degeneracy-gate1.tsv`).
+Superseded first measurement: **Loop share** (`scripts/loop_share.py` r2, window 3, normal form; `explore/degeneracy-round1.tsv`, sha256 `6f4da541ec507b3135be080b20237ce7881bf257fa334905a987141a575194ed` in `degeneracy-round1.tsv.sha256`; ack share 0.000): LM speakers 0.789 (1 594 of 2 021 lines; exact 0.784; distinct ratio 0.204; longest run 483), degenerate at B = 0.10. All speakers (reference, `explore/loop-share-round1.tsv`): 0.750.
 
 ## 3. What looks valuable
 

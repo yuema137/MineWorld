@@ -1,0 +1,2 @@
+label	scope	lines	norm_repeats	norm_share	exact_share	distinct_ratio	top_pair_share	longest_run	ack_share	bound	degenerate
+cc-b-gate1-s1	lm	101	2	0.020	0.020	0.871	0.277	1	0.000	0.10	no
