@@ -782,6 +782,24 @@ is drawn (a short glide, a snap) is the client's.
 Turning on the spot is a `move` to the same position with a new `facing`. A world that models no
 continuous position moves within a place and through passages with `local: null`.
 
+**Walking somewhere** (`DECISIONS.md` `ARC-75`, `ARC-391`). A client asks `walk-to { to }` once; the
+server plans the route and walks it as world time passes — one stride per world second at the walker's
+speed, 1 340 mm/s unless the world or the person says otherwise. There is no request for a stride
+(`walk-step` was removed by `ARC-391`; a client that sends it is answered `unavailable`). A walking
+person is disclosed to whoever perceives them as
+`walking { destination, next, speed_mm_s }`, and a person is told their own speed as
+`gait { speed_mm_s }`. A client draws a walk — anybody's, its own player's included — by interpolating
+the disclosed positions at `speed_mm_s × time_scale` millimetres per wall second (`time_scale` from the
+welcome and the `clock` frame, §5, `ARC-69`); at time scale 12 that is 16 m/s on screen, which is the
+honest picture of a fast-forwarded world. A `move` ends the walk (`walk-ended { stopped }`).
+
+**A player's keys** remain client physics reported by `move`. A client that moves its player at
+`own speed_mm_s × time_scale` (`pr-research-parity.md` Q-RP-2 A) reports a `move` every
+`max(500 mm, drawn speed ÷ 8 per second)`, never more than 1 900 mm ahead of the last accepted position,
+so that every request stays within `MAX_STRIDE` and below a budget of 10 requests per second. With
+`MAX_STRIDE` 2 m and that budget no budgeted client walks faster than 20 m/s of wall time: at 24× the
+keys are capped below everybody else's speed until a world-time speed bound on `move` exists.
+
 ## 7. Numbers, and the one rule a client with a single number type must follow
 
 **Identities are decimal strings.** `EntityId`, `EventId`, `ActionId`, `ProcessId` and `SessionId` are

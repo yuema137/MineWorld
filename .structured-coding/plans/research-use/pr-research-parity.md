@@ -434,9 +434,20 @@ Each commit tracks implementation, deterministic validation and LLM logic review
   option (a)), ARC-281, ARC-341, step-19 §4 (a pointer note under QTW-13 and option D), and step-09 L-12 (closed).
   `CORE_CONCEPTS.md` §17: walking is calendar time. `server/PROTOCOL.md` §6.2: no `walk-step`; `walking.speed_mm_s`.
   `MODULE_SPEC.md` where it names `--pace`/`--stride`.
-- [ ] Implementation: the records above.
-- [ ] Validation: `scripts/check_docs` (or the repository's link checker) is clean; every amended record links ARC-391.
-- [ ] Review: terminology (`Process`, `Event`, `World Pack`) per `CORE_CONCEPTS.md`; no requirement relaxed silently.
+- [x] Implementation: the records above. `docs/decisions/ARC-391.md` (new) and its index row; dated notes on
+  `ARC-67` (`## ARC-67 note`), `ARC-75` (Amendment 2), `ARC-281`, `ARC-341`; step-19 §4.2 (option D stays rejected)
+  and §4.4 (under QTW-13); step-09 L-12 (CLOSED); `CORE_CONCEPTS.md` §17 (calendar time includes walking; rule 5);
+  `server/PROTOCOL.md` §6.2 (walking somewhere; key report spacing, N2); `MODULE_SPEC.md` (the walk paragraph,
+  `WAITS_MAX` in seconds, `Consult::stride`/`step` removed, the LM pacer, `server --town` and `run` rows, the
+  `run` consult paragraph, the activity column); D-LDL-7 note in `pr-lm-daily-life.md`.
+- [x] Validation: the repository has no Markdown link checker; `python3 scripts/check_decision_ids.py` → "292
+  decision ids, all distinct; index current" (PASS); `python3 scripts/check_doc_headings.py` → "274 numbered
+  sections across 381 documents, none duplicated" (PASS); `git grep -n "walk-step\|RUN_STEP\|--stride" docs/*.md
+  server/PROTOCOL.md` leaves only `docs/guide/13-when-something-is-refused*.md`'s sample `run` output (re-recorded
+  in a6 from a real run) and `MVP_STATUS.md`'s history rows (PASS). Every amended record names `ARC-391`.
+- [x] Review: terms checked against `CORE_CONCEPTS.md` (`Process`, `Event`, `System Pack`, `World Pack`); the
+  amendments state what is reversed and what stays (option D, `ARC-67` item 3, QTW-13's rule, `ARC-26` L-1); the
+  three bounded deviations of a2 (§4.12) are recorded in ARC-391 rather than hidden. No requirement relaxed.
 - **Acceptance:** each record in §1.5 carries a dated note pointing to ARC-391; no spec still says walking takes no
   calendar time.
 
@@ -552,6 +563,64 @@ the launcher's fast-forward still offering 6/12/24, and the trial-a step that as
     place closer than twice `PERSON_RADIUS` after the facts of any instant (the no-interpenetration rule). The check is
     a small evidence script committed with a6.
   - Every re-recorded golden names its reason.
+
+### 4.12 RP-a implementation ledger (live; implementation session, 2026-12-13)
+
+Base `origin/main @ ce6b9dec0`; worktree `/Users/yuema137/mineworld-worktrees/impl-rp-a`, branch
+`impl/rp-a-walking-speed`. Handoff: `handoff-rp-a.md`.
+
+**Bounded deviations** (each within the frozen invariants; recorded in `ARC-391`):
+
+- **D-a-1 · One stride-clock tick per walker, not one world-level Process (§4.2).**
+  - *Previous assumption:* one Process wakes once a second and strides every walker in rank order in one wake.
+  - *Audit evidence:* a wake's emissions are recorded and reduced only after the wake returns
+    (`kernel/src/dispatch.rs` `fire_wake` → `call` → `reduce`), so walker *k + 1*'s stride, resolved by presence's
+    `arrivals()` against `Presence`, would not see walker *k*'s `arrived`. Reductions chained through facts are
+    bounded by `CASCADE_DEPTH_LIMIT` (16) generations, too few for a town. The kernel fully reduces each wake before
+    the next wake at the same instant (`kernel/src/advance.rs` `fire_instant`), and neither `reschedule_process`
+    nor `defer` accepts the current instant.
+  - *Corrected understanding:* rank order with each stride seeing the strides above it needs one wake per stride.
+  - *Implementation consequence:* `systems/movement/src/clock.rs`: anonymous `stride-clock` ticks, exactly as many
+    as walkers; each wake strides the highest-ranked walker not yet strided at its instant (`Walking.strode <
+    now`), so the order is `ARC-333`'s rank whatever the kernel's sequence numbers. `walk-to` by a person not
+    walking winds a tick (due now + 1); a walk ending outside a tick's own wake (arrived in `react`, `move`)
+    unwinds one, preferring a tick due at now + 1; a tick with nobody to stride reschedules, or ends when surplus.
+  - *Validation consequence:* `clock.rs` (iii) asserts the rank order at a shared instant; (iv) asserts one tick
+    per walker at every second.
+- **D-a-2 · Speed bound 300 … 2 000 mm/s, not 300 … 2 500 (§4.1).** Two strides a second for one walker would need
+  two ticks for that walker and a per-instant stride budget per walker. Weidmann's mean + 2.5 SD is 1.99 m/s, and
+  no shipped world asks for more. The bound equals `MAX_STRIDE` (a compile-time assertion in `gait.rs`).
+- **D-a-3 · The walker's own speed is disclosed as `gait { speed_mm_s }`, not inside `ways` (§4.4).** `ways` is a
+  bare list that every consumer builds as `Ways(vec![…])` and reads (rule controller, motivated, SDK, 2D HUD);
+  a separate self-disclosed record keeps its shape. `walking` gains `speed_mm_s` as designed.
+- **D-a-4 · `walkers.rs` queue case reformulated (§4.11 a2 validation).** The old case kept a higher-ranked walker
+  standing still with a walk in progress — a sender that stopped stepping. With the stride clock that state does
+  not exist: every walk strides each second. The case is now five people single-file through one door
+  (`a_queue_at_a_single_file_door_waits_and_clears`), all arriving; the longest consecutive wait of the last of
+  the queue was 1 s. The "queue never clears → `stalled` by `WAITS_MAX`" path is reachable only when a jam's head
+  is itself stopped each second, which a6's N3 breakdown measures; it is no longer pinned by a unit scenario.
+
+**Discoveries.**
+
+- An ended tick leaves its already-queued wake in the schedule; it fires as stale (`Firing::Stale`) one second
+  later and does nothing. `World::next_instant` therefore names that second once after the last walk ends.
+- `World::restore` of an in-memory snapshot carries no schedule, so movement's old in-memory "restored world
+  continues the walk" test became the persisted `clock.rs` (v)/(vi) test, through `PersistentWorld::resume`.
+- `worldpack/tests/configuration.rs`'s "an enabled system that takes no configuration is refused" used `movement`
+  as its example; movement now takes `configure/movement.yaml`, so the example is `presence`.
+- `systems/bodies/tests/isolation.rs` refuses the word "bodies" in movement's source; the clock's comments name
+  "the registered resolvers" instead.
+- Mutation tooling: restoring a mutated file from a copy keeps the copy's older mtime, so cargo keeps the mutant
+  build; the mutation script rewrites the original content in place instead (a fresh mtime).
+
+**Mutants (M-a1 … M-a4, run 2026-12-13 on the a2 working tree, `cargo test -p mineworld-movement --test clock`):**
+
+| Mutant | Change | Result |
+| --- | --- | --- |
+| M-a1 | the tick reschedules at now + 2 | killed: `clock.rs` (i) `an_open_walk…`, (ii) `a_gait…`, (iii) `walkers_stride…` |
+| M-a2 | stride length the default 1 340 mm, ignoring `Gait` and the configured default | killed: (ii) `a_gait_and_a_configured_default_set_the_speed` |
+| M-a3 | walkers chosen in entity-id order, not rank | killed: (iii) `walkers_stride_in_rank_order_at_a_shared_instant`; `bodies/tests/walkers.rs` head-on survives it, because both walks start at one instant, where id order is rank order (equivalent there) |
+| M-a4 | no tick unwound when a walk ends by arrival | killed: (iv) `the_clock_exists_while_somebody_walks` (one tick per walker at every second) |
 
 ---
 

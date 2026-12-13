@@ -50,3 +50,16 @@ The question is how the two kinds of time relate without the kernel learning wha
 calendar time by this decision's rule; making them configurable content is QTW-15 (IL-b). FX-24
 (step-19 §9.2) measures whether agendas remain feasible at 24×; its remedies are content, never a
 controller that reads the scale.
+
+## ARC-67 note — 2026-12-13: walking is calendar time (ARC-391)
+
+**Item 2 is reversed for walking.** Walking speed is a world rule owned by `movement`: a walk is a
+Process that strides once a world second at the walker's speed (1 340 mm/s by default), the same in
+`run`, lockstep, the server and both clients (`ARC-391`, operator ruling R-1, 2026-12-12). Of the
+2026-10-08 requirement, "the scale must not change how fast a character walks" is withdrawn: at scale
+*s* a walk is drawn *s* times faster on screen. Speaking, typing, animation and physics impulses stay
+embodied, and the scale must still not change them. **Item 4's rule stays and its rationale changes:**
+the hosted consult lattice may stay in wall seconds because, once strides are the world's and
+initiative chances are rates (RP-b1, `ARC-392`), a lattice period changes only granularity — not because
+walking is embodied. Item 3 (no rule reads the scale) is unchanged, and so is the rejection of
+"embodied actions take world durations divided by the scale".

@@ -320,6 +320,12 @@ server resolves each request at the instant it arrives, and the wall-clock rate 
 It is met *by the cadence rule* for hosted controllers (§4.4). The residue — world-time constants that in
 practice measure a human's embodied response — is audited in §4.5.
 
+> **Note, 2026-12-13 (`ARC-391`, RP-a).** Option D **stays rejected**: no world duration is divided by the
+> scale, and no rule reads it. What RP-a reverses is the classification of *walking* as embodied (`ARC-67`
+> item 2, `ARC-75` option (a)): a walk is now movement's world-time Process at 1 340 mm per world second,
+> so the scale does speed walking up on screen (16 m/s at 12×), and playable worlds default to scale 1
+> (Q-RP-1 B). Speaking, impulses and animation stay embodied. `pr-research-parity.md` §3.
+
 ## 4.3 Live scale changes and pause are recorded inputs
 
 - **Owner.** The host (the `server` crate, S11's lane). Not a System Pack: no rule may depend on them.
@@ -353,6 +359,11 @@ and walking is embodied. Proposed (QTW-13, operator-material because it amends a
   wall-clock stride rate never jumps. **Pause** freezes them all (the clock does not move, nothing is due).
 - **Headless `run` is unchanged**: its paced controller keeps `pace = 900` world seconds — a time-lapse in
   which embodied cadence is notionally `900 / s` wall seconds. `run` has no scale (§4.6).
+
+> **Note, 2026-12-13 (`ARC-391`, RP-a), under QTW-13.** QTW-13's rule — the hosted lattice in wall seconds —
+> stays; its rationale changes. A hosted Person no longer walks "one stride per consult": movement strides
+> every walker once a world second, so the lattice period no longer sets walking speed, and after RP-b1
+> (initiative chances as rates) it changes only granularity. `pr-research-parity.md` §1.5, §3.
 
 ## 4.5 World-time constants that are embodied in practice (audit result)
 
