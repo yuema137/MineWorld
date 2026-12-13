@@ -36,6 +36,7 @@ import httpx2
 from mineworld_sdk.wire.ids import JsonValue
 
 from mineworld_cognition.backend.model import (
+    SENT_EVENT,
     BackendFailure,
     Completion,
     CompletionRequest,
@@ -175,15 +176,34 @@ class AnthropicMessagesBackend:
             follow_redirects=False,
             transport=transport,
         )
+        self.requests_sent = 0
+        """Every request whose body this backend has finished writing, for the gateway's charge of a call cut
+        mid-flight (`gateway.requests_begun`), exactly as the OpenAI-compatible adapter counts (pr-haiku-backend.md
+        D-H-5, HB-a C2): on the HTTP transport's `send_request_body.complete` trace event, or, for a transport that
+        emits no trace (httpx2's mock), once it answered. A call cut before its body left is not a request sent. The
+        same accepted residual (pr-playable-dialogue-memory.md §11.27): a cancellation delivered on the trace
+        callback's own `await`, after the last byte left but before it is counted, leaves that request uncharged."""
 
     async def complete(self, request: CompletionRequest) -> Completion | BackendFailure:
         content = json.dumps(request_body(self._config, request), ensure_ascii=False).encode()
+        sent = False
+
+        async def trace(event: str, _: object) -> None:
+            nonlocal sent
+            if not sent and event.endswith(SENT_EVENT):
+                sent = True
+                self.requests_sent += 1
+
         try:
-            response = await self._client.post(self._url, content=content)
+            response = await self._client.post(
+                self._url, content=content, extensions={"trace": trace}
+            )
         except httpx2.TimeoutException:
             return BackendFailure(reason="timeout")
         except httpx2.TransportError:
             return BackendFailure(reason="unreachable")
+        if not sent:
+            self.requests_sent += 1
         retry_after = retry_after_seconds(response.headers.get("retry-after"))
         if response.status_code in (401, 403):
             return BackendFailure(reason="unauthorized", retry_after_s=retry_after)

@@ -114,6 +114,11 @@ class BackendFailure(CognitionModel):
         return self
 
 
+SENT_EVENT = "send_request_body.complete"
+"""The HTTP client's trace event (`http11.` or `http2.` prefixed) once a request's body is written: a request sent.
+Both HTTP adapters count `requests_sent` on it (`gateway.requests_begun`); kept here so neither adapter imports the
+other (pr-haiku-backend.md HB-a C2)."""
+
 RETRY_AFTER_CAP_S = 3600
 """The longest `Retry-After` the controller will honour (pr-s10-p6 §5.5.2; ARC-57 dated note)."""
 
