@@ -1,12 +1,53 @@
-# Step LT: larger research towns with 30 and 100 residents (design, DRAFT)
+# Step LT: larger research towns with 30 and 100 residents
 
-## Status: DRAFT, not frozen
+## DESIGN FROZEN
 
-**Lifecycle:** DRAFT. This is a design for review. Nothing here authorizes implementation. The design freezes only on
-an explicit operator approval recorded in a `DESIGN FROZEN` header (CLAUDE.md §3.1). The operator questions are in §13.
+**Design revision:** r4. That is r3 (head `8db9a37ce`), which the red team passed in its re-review
+(`_reviews/827-20261212.md`: "Verdict: PASS … One nit remains, N5"), with N5 folded into §4.8 rule 5 and I-LT-9. The
+r1 → r3 history is below.
 
-**Effort:** `research-use`. This is one combined step document. It covers five implementation PRs (§6): LT-a and
-LT-c … LT-f. LT-b was withdrawn in r2.
+**Approved by / evidence:** the operator, 2026-12-13, relayed by the coordinator: "全部照建议并定稿" ("everything as
+recommended, and finalise"). Every question of §13 was answered as recommended:
+
+| Question | Ruling |
+| --- | --- |
+| Q-LT-1 | A new generated world family, "Larkfield" (a placeholder name), in two sizes. Market Town stays unchanged |
+| Q-LT-2 | Amend `ARC-340`: per-place occupancy from IBC 2021 Table 1004.5 by default. Residential occupancy is max(IBC, residents + 4). Entry to a full place is refused `place-full`. Residents are always admitted to their own home, and an unmapped role tag gets no limit |
+| Q-LT-3 | Adults-only residents. Children and schools are gap G-LT-1 |
+| Q-LT-4 | One 5-minute pedestrian shed. Houses and flats follow San Diego County structure shares |
+| Q-LT-5 | All jobs in town at ≈ 60 % employment, with an ATUS work-from-home share. No commuting out until a transit pack exists |
+| Q-LT-6 | Withdrawn in r2. Walking at real speed is the parity design's world rule (operator, 2026-12-12) |
+| Q-LT-7 | Round-snapshot lockstep, opt-in. Shared instants are allowed in round mode. If they cannot be proven safe, the fallback is stride 120 with the cap kept |
+| Q-LT-8 | `tools/worldgen/town.py` is the generator ON-f later extends |
+| Q-LT-9 | A separate small PR fixes the tiler, or the weekly gate's use of it, against the town rule (F-LT-4) |
+| Q-LT-10 | LT-c and LT-d go to Haiku implementers. LT-a, LT-e and LT-s go to Opus |
+| Q-LT-11 | Check the account's Haiku rate-limit tier before H4. On Tier 1, run 2 sessions at a time |
+| Q-LT-12 | The 100-person session defaults to 20 days, with the §8.5 ladder below that. It returns to 30 days only on measured cost and with ≈ US$18 moved from H6 |
+| Q-LT-13 | T1 at 30 people × 3 seeds first, with T3 embedded. Then 100 people |
+| Q-LT-14 | **The own-home or invited-sleep world rule comes first** (LT-s, its own short design, before H4). Gate P-10 stays |
+| Q-LT-15 | HR-1.5's measured cache-hit rate decides which Haiku lines survive, by §7.H's bottom-up rule |
+
+**Implementation base:** `origin/main` at each PR's start, with the prerequisites of §6 and §14 merged. Each
+implementation session records the exact commit in its handoff.
+
+**Execution contract:** §14.
+
+**Lifecycle:** FROZEN.
+- **Frozen:** scope (§1, §6), the decisions D-LT-1 … D-LT-8 (§4), the invariants (§14.1), the gates and their bounds
+  (§7.5), the tests and mutants (§10), and the cost envelope (§8).
+- **Writable:** progress, evidence and bounded discoveries, in §15.
+- LT-a, LT-e and LT-s each get a short PR design that implements the frozen decision. That design is reviewed and
+  frozen before its implementation session.
+
+**Revision r4 (2026-12-13):**
+- the operator's freeze;
+- N5: retried timeouts are charged to the Haiku meter at their bounded estimate;
+- LT-s added to the PR order;
+- the execution contract filled.
+
+**Effort:** `research-use`. This is one combined step document. It covers six implementation PRs (§6): LT-s, LT-a and
+LT-c … LT-f. LT-b was withdrawn in r2. LT-s, the own-home or invited-sleep rule, was added at the freeze under Q-LT-14
+and gets its own short design.
 - LT-c (the generator) and LT-d (the content) are designed here to commit level.
 - LT-a and LT-e each change a frozen decision (`ARC-340`; `ARC-383` Q-MA3b-4). For those two this document settles the
   decision and its acceptance. Each then gets a short PR design of its own, written after the operator's ruling and
@@ -556,6 +597,13 @@ PR design after the ruling.
    - The retry uses exponential backoff with jitter, which is wall time only.
    - A retry **does not count** toward `max_calls`, any call or token budget, or the world-day ceilings. It never ends a
      consult `fell_back`.
+   - **The spend meter is the exception (red team N5).** A timed-out attempt may have been processed and billed by the
+     provider even though no response arrived. Each retried timeout is therefore charged to the Haiku meter at its
+     bounded estimate, request estimate plus `max_output_tokens` (#826 D-H-7). This keeps the US$190 stop from being
+     undercounted during an outage storm.
+     - A 429 or a 5xx returned before processing is charged nothing.
+     - The meter is cost bookkeeping, not a world-facing budget, so it never changes a decision.
+     - P-6b checks that the meter total equals billed usage plus one bounded estimate per retried timeout.
    - Retries stop only on success, or after `transport_patience_s` of wall time (default 1 800 s). After that the child
      reports `fatal`, and the run stops with a resumable save, as `ARC-383` already does for a model that stays
      unavailable. It never falls back.
@@ -722,14 +770,19 @@ tools/worldgen/tests/test_town.py   unit + real-binary cases
 | **LT-c** town generator | `tools/worldgen/town.py`, data tables with provenance, tests, decision record | LT-a (output must validate); PARITY-walk for C5 only | L | **designed here to commit level (§6.2)** |
 | **LT-d** Larkfield content | generated packs, far fields, READMEs | LT-a, LT-c | M (generated) | **designed here (§6.2)** |
 | **LT-e** round-snapshot lockstep | `tools/cli/src/lockstep/*`, `mineworld_sdk.wire.lockstep`, `controller/lockstep*.py`, config, ARC-383 amendment | Q-LT-7 ruling; CC-b, LDL merged; the parity design's consult rates (frozen, at least) | L | decision here (§4.8); own PR design |
-| **LT-f** scale gates | `tests/` scale scripts for P-1 … P-11 (with P-6b), the weekly workflow entry, evidence | LT-a, LT-c, LT-d, LT-e, PARITY-walk | S–M | gates fixed here (§7.5) |
+| **LT-s** own-home sleep rule | `sleep`: sleep in a `residential` place is accepted only in one's own home (`home_of`) or as a resident's invited guest; the home pack's A-7; `sleep` → `home` read API, one way | Q-LT-14 (ruled yes, 2026-12-13); LDL merged | S–M | **its own short design first** (with the LDL and sleep owners); not designed here |
+| **LT-f** scale gates | `tests/` scale scripts for P-1 … P-11 (with P-6b), the weekly workflow entry, evidence | LT-a, LT-c, LT-d, LT-e, LT-s, PARITY-walk | S–M | gates fixed here (§7.5) |
 
-**Order:**
-- LT-a and the parity design's walking rule in parallel (the latter is owned by that design); then LT-c → LT-d.
-  LT-c's C0–C4 need only LT-a; C5 needs PARITY-walk merged.
-- LT-e in parallel with LT-a … LT-d, once CC-b and LDL merge and the parity design's consult cadence is frozen.
-- LT-f last.
-- Then the paid H4-0 pilot.
+**Order (frozen 2026-12-13):**
+1. **LT-s's short design and LT-a's short design** are written first, in parallel. Q-LT-14 rules that the
+   own-home/invited-sleep world rule comes first. LT-s's implementation follows LDL's merge.
+2. **LT-a** (occupancy), in parallel with the parity design's walking rule, which that design owns.
+3. **LT-c → LT-d.** LT-c's C0–C4 need only LT-a. C5 needs PARITY-walk and LT-s merged, so that its normal-life check
+   includes the world-enforced sleep rule.
+4. **LT-e**: its short design, then its implementation. It runs in parallel with 2–3, once CC-b and LDL have merged and
+   the parity design's consult cadence is frozen.
+5. **LT-f** last: gates P-1 … P-11 with P-6b.
+6. Then the paid H4-0 pilot (experiments lane, under §7.H's meter), then H4 on §8.5's ladder.
 
 Under the operator's model split, implementation of frozen designs may go to Haiku implementers. LT-c and LT-d are
 mechanical once frozen. LT-a and LT-e touch determinism and should go to Opus implementers (Q-LT-10).
@@ -1226,7 +1279,7 @@ The experiments lane owns the preregs. This design only provides the worlds and 
 
 ---
 
-## 13. Operator questions (each with a recommendation)
+## 13. Operator questions (each with a recommendation; all ruled as recommended on 2026-12-13, see the header)
 
 | ID | Question | Recommendation |
 | --- | --- | --- |
@@ -1248,47 +1301,74 @@ The experiments lane owns the preregs. This design only provides the worlds and 
 
 ---
 
-## 14. Execution contract (draft; completed per PR at freeze)
+## 14. Execution contract (filled at freeze, 2026-12-13)
 
 ```text
-PROJECT / PR:            Step LT — larger research towns; PRs LT-a … LT-f (this file designs LT-c and LT-d to
-                         commit level; LT-a and LT-e get their own short PR designs after Q-LT-2/7;
-                         real-speed walking is the dependency PARITY-walk, pr-research-parity.md)
-PRIMARY DESIGN DOC:      .structured-coding/plans/research-use/pr-large-towns.md
+PROJECT / PR:            Step LT — larger research towns. PRs, in the frozen order of §6: LT-s, LT-a, LT-c, LT-d,
+                         LT-e, LT-f. LT-c and LT-d are designed here to commit level. LT-a, LT-e and LT-s each start
+                         from a short PR design of their own, which implements the decision frozen here (§4.4, §4.8,
+                         F-LT-6 / Q-LT-14), is reviewed, and is frozen before its implementation session. Real-speed
+                         walking is the external dependency PARITY-walk (pr-research-parity.md).
+PRIMARY DESIGN DOC:      .structured-coding/plans/research-use/pr-large-towns.md (this file); for LT-a, LT-e and
+                         LT-s, their own PR designs, bound by this file's frozen sections
 RELATED / BINDING DOCS:  docs/CORE_CONCEPTS.md, docs/ENGINEERING_RULES.md, docs/ENGINEERING_STANDARDS.md,
-                         docs/MODULE_SPEC.md (§4 body:, §4.3 settlement), ARC-340, ARC-341, ARC-281, ARC-383, ARC-58,
-                         pr-home-pack.md, pr-lm-daily-life.md, research-plan-social-sim.md §7.H (experiments-2)
-IMPLEMENTATION BASE:     origin/main after the operator's rulings; LT-e also after CC-b (#819) and LDL merge
-APPROVED SCOPE:          unresolved until freeze
-FROZEN INVARIANTS:       unresolved until freeze; proposed: §14.1 below
-APPROVED SEQUENCE:       §6
-VALIDATION BUDGET:       ordinary tests unrestricted; real-binary runs through with-slot.sh; no paid model call in
-                         LT-a … LT-f (source: operator rule "no paid model calls" for this design session; the H4-0
-                         pilot belongs to the experiments lane under §7.H's meter)
-ENDPOINT AUTHORITY:      implementation + local validation: unresolved (awaits freeze)
-                         semantic commits: default authorized after freeze (working rules §14)
-                         branch push / PR create-update: authorized for delegated agents' own branches (operator
-                         grant 2026-11-27, CLAUDE.md §3.4)
-                         CI repair to review readiness: default authorized
-                         merge: explicit operator authorization only (the primary may merge code PRs only under
-                         CLAUDE.md §3.4's conditions)
-POST-MERGE SYNC OWNER:   the primary session owns overall.md and the research plan; each implementation session owns
-                         this file's §15 rows for its PR
+                         docs/MODULE_SPEC.md (§4 body:, §4.3 settlement), docs/REUSE_POLICY.md, ARC-340, ARC-341,
+                         ARC-281, ARC-383, ARC-58, pr-home-pack.md, pr-lm-daily-life.md, pr-haiku-backend.md (#826),
+                         pr-research-parity.md, research-plan-social-sim.md §7.H (experiments-2)
+IMPLEMENTATION BASE:     origin/main at each PR's start, recorded in its handoff. Prerequisites per §6:
+                         LT-a none; LT-c C0–C4 LT-a merged; LT-c C5 and LT-d LT-a, PARITY-walk and LT-s merged;
+                         LT-e CC-b (#819) and LDL merged, parity consult cadence frozen; LT-s LDL merged;
+                         LT-f all of the above
+APPROVED SCOPE:          §1.1–§1.3 and §6. LT-a: bodies occupancy, admission and resident rule (§4.4). LT-c/LT-d: the
+                         generator, data tables, Larkfield 30/100 and their far fields (§5, §6.2). LT-e: round-snapshot
+                         lockstep, opt-in (§4.8 rules 1–9). LT-s: the own-home/invited-sleep rule (F-LT-6). LT-f: the
+                         gates of §7.5. Nothing else; LT-b is withdrawn.
+FROZEN INVARIANTS:       §14.1
+APPROVED SEQUENCE:       §6 order; LT-c/LT-d commits §6.2; the others per their own frozen PR designs
+VALIDATION BUDGET:       ordinary unit/integration/static tests unrestricted; real-binary and scale runs through
+                         /Users/yuema137/mineworld-worktrees/cast-slots/with-slot.sh, each bounded ≤ ~1 h wall
+                         (P-1 ≤ 60 min; P-3 2 world days); no paid model call in any LT PR (source: operator rule
+                         for this effort's design and the CLAUDE.md §3.4 spending limits; the H4-0 pilot and H4
+                         belong to the experiments lane under §7.H's US$190 Haiku meter, priced per §8)
+ENDPOINT AUTHORITY:      implementation + local validation: authorized
+                           source: operator freeze 2026-12-13, "全部照建议并定稿", relayed by the coordinator
+                         semantic commits: authorized (working rules §14)
+                           source: same; default
+                         branch push / PR create-update: authorized for each implementer's own feature branch;
+                         never force-push, never push main
+                           source: operator grant 2026-11-27 (CLAUDE.md §3.4)
+                         CI repair to review readiness: authorized
+                           source: default; CLAUDE.md §3.4
+                         merge: never by the implementation session. The primary merges a code PR only under
+                         CLAUDE.md §3.4's conditions (green exact-head CI with relevant tests, red-team PASS, the
+                         primary's own review with a planted mutation caught, no frozen scope/spending/release action)
+POST-MERGE SYNC OWNER:   the primary session owns overall.md, the research plan and this file's §0/§6 status; each
+                         implementation session owns its PR's §15 rows, merge identity, evidence and deviations
 NORMAL STOP CONDITION:   each PR READY FOR OPERATOR REVIEW — DO NOT MERGE
+STOP CONDITION:          implementation complete + required validation complete (its §7.5 gates where it owns them)
+                         + PR opened/updated + impact-selected CI green on the exact final head
+MATERIAL-DEVIATION STOP: any change to §14.1, to a frozen decision D-LT-1 … D-LT-8, to a public contract beyond what
+                         §4.4/§4.8/F-LT-6 state, or to the cost envelope stops and goes back to the operator
+MERGE AUTHORITY:         never without explicit authorization as above
 ```
 
-### 14.1 Proposed frozen invariants
+### 14.1 Frozen invariants
 - **I-LT-1:** No kernel change. No change to Market Town, Social Café or Lakeside content, nor to their fingerprints and
-  goldens.
+  goldens, except where the parity design's walking rule re-baselines them; that design owns the re-baseline.
 - **I-LT-2:** Larkfield's system list equals Market Town's.
 - **I-LT-3:** Every generated number traces to a cited table cell. No hand-tuned constant in the generator.
 - **I-LT-4:** No persona carries knowledge of another person or event, nor a direction. Relationships start at zero
-  except housemates.
+  except between housemates, a pre-registered modelling choice (§9).
 - **I-LT-5:** The headless run is deterministic: same pack, seed, flags and answers give the same history, in every mode.
-- **I-LT-6:** This step's new behaviours are opt-in or invisible to existing worlds (`--lockstep round`; occupancy
-  derived ≥ reach in every bundled world). Defaults reproduce today's outputs, except where the parity design's world
-  walking rule changes them, which that design owns and re-baselines.
-- **I-LT-7:** `bodies` alone owns admission and placement. `movement` gains no new writer.
+  In round mode, the cassette and log files are byte-identical too, with only `meta.recorded_at` and `meta.latency_ms`
+  differing. No wall-clock event (latency, a 429, a 5xx, a timeout) reaches history.
+- **I-LT-6:** This step's new behaviours are opt-in or invisible to existing worlds (`--lockstep round`; occupancy derived
+  ≥ reach in every bundled world).
+- **I-LT-7:** `bodies` alone owns admission and placement. `sleep` alone owns where sleep is accepted. Each reads `home`
+  through its read API only, one way. `movement` gains no new writer.
+- **I-LT-8:** No contrast mixes round-mode and sequential-mode sessions (§4.8 rule 9).
+- **I-LT-9:** Every retried timeout is charged to the Haiku meter at its bounded estimate (N5). No LT PR spends model
+  money.
 
 ---
 
@@ -1298,6 +1378,10 @@ NORMAL STOP CONDITION:   each PR READY FOR OPERATOR REVIEW — DO NOT MERGE
 - 2026-12-12, design session. Measurements §3.1 (macOS, release `b5d99a758`, `with-slot.sh`). Scratch files:
   `/Users/yuema137/mineworld-worktrees/design-large-towns-meas/{mt3,t30,t100,L30,L100,mt30}.{out,err}` and the tiled
   packs `town-30`, `town-100` (tile, `--drop settlement`, `settlement: {kind: none}`).
+- 2026-12-12: red-team review `_reviews/827-20261212.md`.
+  - r1 → r3 FAIL (B1–B3, M1–M4); all folded into r3.
+  - The re-review of r3 (`8db9a37ce`) gave PASS with nit N5, which is folded into r4.
+- 2026-12-13: operator freeze ("全部照建议并定稿"); every §13 question ruled as recommended. Design revision r4.
 
 ### 15.2 Gaps raised (not patched around)
 - **G-LT-1:** no children, schools or guardianship (owner: a future pack).
