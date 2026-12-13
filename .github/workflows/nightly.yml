@@ -538,6 +538,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The cast's bodies (Git LFS; #720): the Lakeside --sit-points probe and the 3D sit tests measure them, and a
+      # checkout without LFS leaves pointers, so every body is drawn as the town figure and the probe fails
+      # (nightly 49013483602). Operator ruling 2026-12-12, option 1: main's cache first (`role: warm`), up to
+      # about 205 MB of LFS on a miss, which it then saves.
+      - uses: ./.github/actions/cast-lfs
+        with:
+          role: warm
       # S36-P5: clients-probes ends with `uv run --locked python tools/character_pipeline/cast.py contact-scene`
       - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
         with:
@@ -642,6 +649,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The cast's bodies (Git LFS; #720): the Lakeside --sit-points probe and the 3D sit tests measure them, and a
+      # checkout without LFS leaves pointers, so every body is drawn as the town figure and the probe fails
+      # (nightly 49013483602). Operator ruling 2026-12-12, option 1: main's cache first (`role: warm`), up to
+      # about 205 MB of LFS on a miss, which it then saves.
+      - uses: ./.github/actions/cast-lfs
+        with:
+          role: warm
       # S36-P5: clients-probes ends with `uv run --locked python tools/character_pipeline/cast.py contact-scene`
       - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
         with:

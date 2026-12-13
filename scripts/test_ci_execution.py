@@ -623,6 +623,13 @@ class ExecutionTests(unittest.TestCase):
                          {"seat3d-lfs": "source", "seat3d": "consumer", "seat3d-fps": "consumer"})
         nightly = (root / ".github" / "workflows" / "nightly.yml").read_text(encoding="utf-8")
         self.assertIn("uses: ./.github/actions/cast-lfs\n        with:\n          role: warm\n", nightly)
+        # Operator ruling 2026-12-12 (option 1): the nightly clients jobs that measure cast bodies (the Lakeside
+        # --sit-points probe, the 3D sit tests) check the cast out, cache first, before Godot runs.
+        for job in ("clients-linux", "clients-mac"):
+            start = nightly.index(f"\n  {job}:\n")
+            body = nightly[start : nightly.index("\n\n", start + 1)]
+            step = body.index("uses: ./.github/actions/cast-lfs\n        with:\n          role: warm\n")
+            self.assertLess(step, body.index("uses: ./.github/actions/godot"), job)
         action = (root / ".github" / "actions" / "cast-lfs" / "action.yml").read_text(encoding="utf-8")
         steps = action.split("\n    - ")[1:]
         def step(word: str) -> str:
