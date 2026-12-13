@@ -1,0 +1,13 @@
+note: "A hall whose tag maps to no IBC 2021 use, so `occupancy: ibc` gives it no limit."
+
+tags:
+  - hall
+
+passages:
+  - to: street
+    here: { x: 3000, y: 400 }
+    there: { x: 15000, y: 2000 }
+
+body:
+  floor: { min: { x: 0, y: 0 }, max: { x: 9000, y: 12000 } }
+  occupancy: ibc

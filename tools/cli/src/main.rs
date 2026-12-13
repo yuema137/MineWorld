@@ -923,6 +923,11 @@ fn validate(world: &PathBuf, roots: &PackRoots) -> Result<(), String> {
             list.default_model(),
         );
     }
+    // Only when an owner has something to say, so a pack without notes reports exactly what it did
+    // before they existed (`AuthoredSection::notes`; the occupancy listing of ARC-394, M2).
+    for (key, section, note) in pack.notes() {
+        println!("  note       {key} {section}: {note}");
+    }
     println!();
     // In identity order rather than key order: these are the ids the event log refers to, and the
     // order they were allocated in is the fact an author is checking.

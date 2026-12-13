@@ -1248,7 +1248,20 @@ body      bodies     places,  Two forms, one per kind of file; mixing them, or n
                               disclosed, `ARC-332`): two solids whose footprints share any area
                               must share a `group` or name one `furnishing`, or the place is refused
                               when decoded (`bodies-solids-overlap`, naming both by index from 0 and
-                              the overlap in mm); touching edges share no area. At genesis the pack
+                              the overlap in mm); touching edges share no area. Optional
+                              `occupancy: ibc | <1–10 000>` (`ARC-394`): the most people the place
+                              admits besides its residents. `ibc` derives it once, at seeding, as
+                              max(1, ⌊floor area ÷ factor⌋) with IBC 2021 Table 1004.5's factor for
+                              the place's first mapped role tag (residential 200 ft² gross; office,
+                              workplace, clinic 150; shop, store, bakery, pharmacy, hardware 60;
+                              cafe, diner, restaurant 15 net; station, ticket-office 15; library 50
+                              net); `outdoor` or an unmapped tag gives no limit, and `mineworld
+                              validate` lists the place. Absent: no limit. A place someone lives in
+                              (`residents_of`) admits non-residents while fewer than load + residents
+                              people are present; a resident is always admitted to their own home;
+                              any other entry into a place that holds its limit is refused
+                              `place-full`, and a walk that meets it ends `turned-away`. Anything
+                              else is refused when decoded; an object's body may not carry it. At genesis the pack
                               refuses two people closer than 2r − 5 = 495 mm, a centre outside the
                               floor shrunk by r or within r of a solid, a floor that cannot hold the
                               people who can reach the place — those standing in a place its chain

@@ -206,6 +206,13 @@ pub trait AuthoredSection: SystemIdentity {
         Vec::new()
     }
 
+    /// What `mineworld validate` should tell an author about the section on a file with these tags —
+    /// information, never a refusal (a refusal is decoding's or seeding's). None by default.
+    fn notes(authored: &Self::Authored, tags: &mineworld_contracts::Tags) -> Vec<String> {
+        let _ = (authored, tags);
+        Vec::new()
+    }
+
     /// The genesis facts the section becomes, about `subject` — in this pack's own vocabulary and
     /// built with its own codec. The loader refuses a fact of any other pack's vocabulary.
     ///

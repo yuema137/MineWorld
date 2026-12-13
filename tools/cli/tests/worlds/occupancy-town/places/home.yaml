@@ -1,0 +1,15 @@
+note: >-
+  Ann and Ben's home, 6 m x 6 m = 36 m². IBC 2021 residential, 200 ft² gross per occupant: load 1;
+  with its two residents the limit besides them is 1 + 2 = 3.
+
+tags:
+  - residential
+
+passages:
+  - to: street
+    here: { x: 3000, y: 400 }
+    there: { x: 9000, y: 2000 }
+
+body:
+  floor: { min: { x: 0, y: 0 }, max: { x: 6000, y: 6000 } }
+  occupancy: ibc

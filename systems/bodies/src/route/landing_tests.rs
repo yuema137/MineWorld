@@ -50,7 +50,7 @@ fn shipped_places() -> Vec<(PathBuf, PlaceShape)> {
         .filter_map(|path| {
             let text = std::fs::read_to_string(&path).expect("a place file");
             match serde_saphyr::from_str::<File>(&text).ok()?.body? {
-                Body::Place(shape) => Some((path, shape)),
+                Body::Place(shape, _) => Some((path, shape)),
                 Body::Object { .. } => None,
             }
         })

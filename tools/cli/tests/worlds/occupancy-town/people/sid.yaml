@@ -1,0 +1,9 @@
+routine:
+  - { from: "00:00", place: street, label: out }
+  - { from: "08:00", place: shop, label: shopping }
+
+location:
+  place: street
+  position:
+    x: 15000
+    y: 3500

@@ -2,7 +2,8 @@
 //! forms, one for each kind of file that may carry it.
 //!
 //! ```text
-//! place form    floor (required), solids (optional)    a place's walls and furniture   place-shaped
+//! place form    floor (required), solids, furnishings,  a place's walls, furniture and  place-shaped
+//!               occupancy (optional)                    occupancy limit (ARC-394)
 //! object form   shape and at (both required)          one loose object (ARC-36 note)  body-formed
 //! ```
 //!
@@ -20,6 +21,7 @@ use serde::Deserialize;
 use crate::component::{BodyShape, Corner, Floor, PlaceShape, Solid};
 use crate::event::{body_formed, place_shaped};
 use crate::furnishing::{self, Furnishing, FurnishingKey};
+use crate::occupancy::{self, AuthoredOccupancy};
 use crate::system::BodiesSystem;
 
 /// Why a form was refused on the kind of file it was found in.
@@ -139,8 +141,9 @@ pub struct Lies {
     ]
 }))]
 pub enum Body {
-    /// A place's floor and solids.
-    Place(PlaceShape),
+    /// A place's floor and solids, and its occupancy as authored — resolved against the place's tags
+    /// when the section is seeded (`ARC-394`).
+    Place(PlaceShape, Option<AuthoredOccupancy>),
     /// One loose object: its shape, and where it lies.
     Object {
         /// The object's shape.
@@ -165,6 +168,12 @@ struct Written {
     /// units: at most 64 (`ARC-307`). Each is named by at least one solid's `furnishing`; a
     /// Presentation Pack draws it by its `kind`.
     furnishings: Option<Vec<Furnishing>>,
+    /// The most people a place admits besides its residents (`ARC-394`): `ibc`, to derive it from the
+    /// floor and the place's role tag with the occupant-load factors of IBC 2021 Table 1004.5, or a
+    /// whole number of people, 1 to 10000. Absent: no limit. A resident is always admitted to their
+    /// own home, whatever the count. A place whose tags map to no IBC use gets no limit, and
+    /// `mineworld validate` lists it.
+    occupancy: Option<AuthoredOccupancy>,
     /// An object's shape. Required, with `at`, in an item's body.
     shape: Option<BodyShape>,
     /// Where an object lies: a place and a point on its floor. Required, with `shape`, in an item's
@@ -180,10 +189,12 @@ impl TryFrom<Written> for Body {
             floor,
             solids,
             furnishings,
+            occupancy,
             shape,
             at,
         } = written;
-        let place_keys = floor.is_some() || solids.is_some() || furnishings.is_some();
+        let place_keys =
+            floor.is_some() || solids.is_some() || furnishings.is_some() || occupancy.is_some();
         let object_keys = shape.is_some() || at.is_some();
         match (floor, shape, at) {
             (Some(floor), None, None) => {
@@ -194,9 +205,11 @@ impl TryFrom<Written> for Body {
                     solids.into_iter().map(AuthoredSolid::into_solid).collect(),
                     furnishings.unwrap_or_default(),
                 )?;
-                apart.map(|()| Self::Place(shape))
+                apart.map(|()| Self::Place(shape, occupancy))
             }
-            (None, Some(shape), Some(at)) if solids.is_none() && furnishings.is_none() => {
+            (None, Some(shape), Some(at))
+                if solids.is_none() && furnishings.is_none() && occupancy.is_none() =>
+            {
                 Ok(Self::Object { shape, at })
             }
             _ if place_keys && object_keys => Err(
@@ -248,11 +261,21 @@ impl AuthoredSection for BodiesSystem {
     /// The object form names the place it lies in, which must be a place.
     fn references(authored: &Body) -> Vec<Reference<'_>> {
         match authored {
-            Body::Place(_) => Vec::new(),
+            Body::Place(..) => Vec::new(),
             Body::Object { at, .. } => vec![Reference {
                 key: &at.place,
                 entity_type: EntityType::Place,
             }],
+        }
+    }
+
+    /// A place whose `occupancy: ibc` resolves to no limit, for `mineworld validate` (M2).
+    fn notes(authored: &Body, tags: &mineworld_contracts::Tags) -> Vec<String> {
+        match authored {
+            Body::Place(_, Some(occupancy)) => occupancy::unmapped_note(*occupancy, tags)
+                .into_iter()
+                .collect(),
+            _ => Vec::new(),
         }
     }
 
@@ -269,10 +292,20 @@ impl AuthoredSection for BodiesSystem {
             .map(|record| record.entity_type())
             .ok_or(Rejection::PreconditionFailed)?;
         match (authored, entity_type) {
-            (Body::Place(shape), EntityType::Place) => {
+            (Body::Place(shape, authored), EntityType::Place) => {
                 let place = PlaceId::new(subject, entity_type)
                     .map_err(|_| Rejection::PreconditionFailed)?;
-                Ok(vec![place_shaped(place, shape.clone())])
+                let tags = seeding
+                    .world()
+                    .entity(subject)
+                    .map(|record| record.tags().clone())
+                    .unwrap_or_default();
+                let limit = authored
+                    .and_then(|authored| occupancy::resolved(authored, shape.floor(), &tags));
+                Ok(vec![place_shaped(
+                    place,
+                    shape.clone().with_occupancy(limit),
+                )])
             }
             (Body::Object { shape, at }, EntityType::Item) => {
                 let object =
@@ -285,7 +318,7 @@ impl AuthoredSection for BodiesSystem {
                     Location::in_place(place).with_local(LocalPosition::on_ground(at.x, at.y));
                 Ok(vec![body_formed(object, *shape, lies)])
             }
-            (Body::Place(_), _) => Err(wrong_kind("place (floor, solids)", "a place")),
+            (Body::Place(..), _) => Err(wrong_kind("place (floor, solids)", "a place")),
             (Body::Object { .. }, _) => Err(wrong_kind("object (shape, at)", "an item")),
         }
     }

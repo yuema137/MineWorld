@@ -483,11 +483,11 @@ Commit with `git commit -F`. Re-read every file before editing.
    `event.rs` (encode), the generated schema (`docs/reference/schema/…`), `docs/MODULE_SPEC.md` `body:`,
    `systems/bodies/README.md`, `tools/cli` `validate` listing. Non-goal: admission.
 3. **Plan.**
-   - [ ] Implementation: the two forms; `Occupancy { load, basis }`; the table with its citation, read date and URL
+   - [x] Implementation (§11.1 C2): the two forms; `Occupancy { load, basis }`; the table with its citation, read date and URL
      re-read from the ICC public-access text; `skip_serializing_if`; the `validate` listing.
-   - [ ] Validation: unit loads for the §2.3 rooms; decode refusals; a bundled world's `place-shaped` facts
+   - [x] Validation (§11.1 C2): unit loads for the §2.3 rooms; decode refusals; a bundled world's `place-shaped` facts
      byte-identical (no field); `validate` lists an unmapped `ibc` place; M-20 planted and caught.
-   - [ ] Review: no factor typed without its citation; integer arithmetic only; the mapping is in one module.
+   - [x] Review (§11.1 C2): no factor typed without its citation; integer arithmetic only; the mapping is in one module.
 4. **Validation.** As above.
 5. **Acceptance.** Every bundled world's genesis facts are byte-identical; the table cites and dates every row.
 6. **Edge cases.** A row not yet re-read → `bodies-occupancy-unverified` at seeding, never a guess. A floor so small
@@ -765,8 +765,42 @@ MERGE AUTHORITY:         never without explicit authorization
   only when `enters()`, so no pack can refuse inside a place; a non-`System` refusal is passed through unchanged
   (test `the_first_refusal_in_system_id_order_is_the_answer`); with no override `admission == admit` (test
   `where_no_resolver_has_state_admission_is_admit`). The ARC-394 text names the one power and its read limits.
-  Process note: one `sed -i` was used on `resolve.rs` to renumber ARC-392 → ARC-394 before the rule was recalled;
+  Process note (C1–C2): one `sed -i` and one `python3 -` heredoc were used on `resolve.rs` to renumber ARC-392 → ARC-394 before the rule was recalled;
   every later edit used scripted replacements or the editor.
+
+- 2026-12-13, **C2 (`body.occupancy`: decode, derivation, table, report)**. Implementation:
+  `systems/bodies/src/occupancy.rs` (new): `Use` (six IBC rows), `ROWS` (factor in ft² and the role tags, first
+  match in table order, `outdoor` first → none), exact integer derivation `⌊area_mm² · 100 / (ft² · 9 290 304)⌋`,
+  min 1 (the design's mm² column rounds two factors; the exact conversion is used instead, a bounded refinement),
+  `Occupancy { load, basis }` with `Basis::{Stated, Ibc2021(Use)}`, `AuthoredOccupancy::{Ibc, Stated(1..=10 000)}`
+  decoded with the author's message, `resolved` and `unmapped_note`; the citation and read date in its doc comment
+  (DEV-a-3). `component.rs`: `PlaceShape.occupancy: Option<Occupancy>`, `skip_serializing_if` (the `ARC-307`
+  precedent; schema 1 unchanged), `occupancy()`, `with_occupancy`. `section.rs`: `Written.occupancy`;
+  `Body::Place(PlaceShape, Option<AuthoredOccupancy>)` (the authored form is resolved against the place's tags at
+  `seed`, which is the only place tags are in reach; three test patterns updated); an object's body refuses it.
+  **Bounded deviation DEV-a-4:** §3.5 asks `validate` to list unmapped `ibc` places, and the audit of
+  `tools/cli/src/main.rs` `validate` found no seam through which a pack reports anything: added
+  `AuthoredSection::notes(authored, tags) -> Vec<String>` (default none) and its erased `AuthoredContent::notes`
+  (default none, so outside implementations keep compiling), `WorldPack::notes()` in `worldpack/src/read.rs`, and
+  one `note` line per note in `validate`, printed only when there is one (every existing world's `validate` output
+  is unchanged). Information only, never a refusal; no pack name appears in the CLI. Docs: `docs/MODULE_SPEC.md`
+  `body` row, `systems/bodies/README.md`, `ARC-394` items 7–9, `docs/reference` regenerated (`mineworld reference
+  --out docs/reference`: `section-body.schema.json`, `sections.md`).
+  Validation (working tree on `2c8e1aecc`): `cargo test -p mineworld-bodies` — lib 33 (3 new occupancy unit tests:
+  the §2.3 rooms by hand, the tag mapping, the unmapped case) and `tests/occupancy_section.rs` 3 (both forms,
+  10 000, 0/−1/10 001/many/2.5 refused at the line, an object's body refused) PASS; the suite's other binaries PASS
+  up to `isolation`, which then held C3's already-written expectation (re-run on C3); `cargo test -p
+  mineworld-authoring -p mineworld-worldpack` PASS (every binary); `cargo test -p mineworld-cli --test reference`
+  PASS (9, the regenerated reference is current); clippy `-D warnings` on bodies, authoring, worldpack and cli
+  PASS; `mineworld validate tools/cli/tests/worlds/occupancy-town` prints exactly one note, "hall body: occupancy:
+  ibc, but no role tag maps to an IBC 2021 Table 1004.5 use (tags: hall): no limit", and 35 genesis facts.
+  Existing worlds: no place file states `occupancy`, so every `place-shaped` encodes as before (the field is
+  skipped when absent); proven by the journal-row parity at C4.
+  M-20 (an unmapped `ibc` tag resolves to a limit of 1, planted in `resolved`) — caught by the lib test
+  `an_unmapped_ibc_place_resolves_to_no_limit_and_is_noted` (FAILED under the mutant; restored from the index).
+  Review: every factor is in `ROWS` with its row's name in `Use`'s docs and the citation in the module header; no
+  float; the tag vocabulary is read in this one module; the resolved number is stored, never recomputed (M-a5's
+  claim, tested at C4).
 
 ### 11.2 Deviations from the parent
 - D-LT-4 rule 3–4 ("movement asks no new question"): amended by the operator's ruling of Q-LTa-1 (A), 2026-12-13.
@@ -799,6 +833,8 @@ Deviations from this design found in implementation:
 - **DEV-a-3 (bounded): the IBC factors are read from Washington's adopted text of the 2021 IBC (WAC 51-54A-1004),
   because the ICC viewer refuses automated reads.** Evidence: C0-8. Every factor matches §3.2; no row stays
   unverified, so the `bodies-occupancy-unverified` refusal has no row to apply to and is not implemented.
+- **DEV-a-4 (bounded): a defaulted authoring seam for `validate`'s listing.** See §11.1 C2. No existing pack
+  overrides it, so no output changes; the CLI names no pack.
 - **DEV-a-5 (bounded): C1's Market Town base-build parity run is combined with C4's.** C1 changes no world's
   journal by construction (no resolver overrides `admits` in any bundled world until C3, and C3 adds limits only
   where `occupancy` is authored, which no bundled world does); one journal-row parity run of every bundled world at
