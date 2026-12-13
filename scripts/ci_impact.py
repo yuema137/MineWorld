@@ -123,6 +123,67 @@ FARFIELD_CLIENT_PREFIXES = ("clients/2d/", "clients/3d-spike/", "clients/shared/
                             "clients/runtime/", "tools/far-field/")
 GODOT_FILES = frozenset({"mineworld-2d", "mineworld-3d", "mineworld-slice"})
 
+# S34-f X-34f-2: the 3D seat gate (`seat3d`: `--sit-points` items 1-5 at fixed frame rates, the variant, the
+# frame-rate invariance check) runs on an impact run only for a change that can move a seated or standing body or
+# the seat under it (coordinator, 2026-12-06: "each PR runs what its change can reach, and no more"). Each entry:
+# why it reaches, then the paths (a trailing `/` is a directory). Not all of tools/cli, not every Godot file, not a
+# world's whole pack: a world's decisions or prices cannot move a calf into a chair. What this misses (a server-side
+# change elsewhere to where a seated Person is placed, the kernel's spatial model, the protocol's pose fields, the
+# slice's own scene wiring) is left to the full runs, whose seat3d runs unconditionally (ARC-154).
+SEAT3D_PATHS: dict[str, tuple[str, ...]] = {
+    "the server's posture system: where a seated or standing Person is and how": ("systems/posture/",),
+    "the 3D client's bodies, their skinning, feet, joints and seat contact": (
+        "clients/3d-spike/scripts/human.gd", "clients/3d-spike/scripts/human_seat.gd",
+        "clients/3d-spike/scripts/npc.gd", "clients/3d-spike/scripts/player.gd",
+        "clients/3d-spike/scripts/posture.gd", "clients/3d-spike/scripts/seat_contact.gd",
+        "clients/3d-spike/scripts/foot_grounding.gd", "clients/3d-spike/scripts/ground_contact.gd",
+        "clients/3d-spike/scripts/joint_angles.gd", "clients/3d-spike/scripts/skin_arrays.gd",
+    ),
+    "the slice's seating, bodies and furnishings": (
+        "clients/3d-spike/scripts/slice/seating.gd", "clients/3d-spike/scripts/slice/player_seat.gd",
+        "clients/3d-spike/scripts/slice/clip_contact.gd", "clients/3d-spike/scripts/slice/furnishings.gd",
+        "clients/3d-spike/scripts/slice/client_bodies.gd", "clients/3d-spike/scripts/slice/cast_binding.gd",
+        "clients/3d-spike/scripts/slice/character_slot.gd",
+    ),
+    "the station's pieces: the depot's bench rows a seated body rests on are built there (pieces.gd)": (
+        "clients/3d-spike/scripts/station/",
+    ),
+    "the sit chain both clients share": ("clients/3d-spike/mineworld_sitting/", "clients/shared/sitting/"),
+    "the character assets and their clips": ("clients/3d-spike/assets/characters/",),
+    "the character pipeline: the cast, the clips, their fitting": ("tools/character_pipeline/",),
+    "the 3D pack's characters, sit-point depictions, furniture, place depictions and shells": (
+        "presentation/mineworld-default/3D/characters/", "presentation/mineworld-default/3D/sit_points/",
+        "presentation/mineworld-default/3D/furniture/", "presentation/mineworld-default/3D/depictions/",
+        "presentation/mineworld-default/3D/places/",
+    ),
+    "the gated worlds' places: their floors, solids, furnishings and sit points": (
+        "worlds/social-cafe/places/", "worlds/market-town/places/", "worlds/lakeside/places/",
+    ),
+    # A gated world's composition decides whether anybody sits at all (world.yaml loads `sitting` and `posture`
+    # and lists the places), and its people decide which bodies the probe requests and where they start
+    # (people/<key>.yaml: `appearance.look` binds the cast body, `location` its first place). A change there can
+    # leave a body unbuilt or a sitter without a seat, so it runs the gate (#765 review R1; ARC-154's note).
+    "the gated worlds' composition and people: which systems seat a body, which bodies, starting where": (
+        "worlds/social-cafe/world.yaml", "worlds/market-town/world.yaml", "worlds/lakeside/world.yaml",
+        "worlds/social-cafe/people/", "worlds/market-town/people/", "worlds/lakeside/people/",
+    ),
+    "the seat gate itself: its probes, tools, the variant generator and the launcher flags it runs with": (
+        "clients/3d-spike/scripts/slice/slice_probe_seat.gd", "clients/3d-spike/scripts/slice/slice_probe_sit.gd",
+        "clients/3d-spike/scripts/slice/slice_probe_bodies.gd", "clients/3d-spike/tools/sit_gates.gd",
+        "clients/3d-spike/tools/fps_invariance.gd", "clients/3d-spike/tools/feet_course.gd",
+        "tools/presentation/sit_point_variant.py", "tools/presentation/sit_point_depictions.py",
+        "mineworld-slice", "scripts/ci_seat3d.py",
+    ),
+}
+
+
+def reaches_seat3d(path: str) -> str | None:
+    """Why `path` can move a seated or standing body or the seat under it (SEAT3D_PATHS), or None."""
+    for why, paths in SEAT3D_PATHS.items():
+        if any(path.startswith(p) if p.endswith("/") else path in (p, p + ".uid") for p in paths):
+            return why
+    return None
+
 # IC-7 and ARC-347 (ci_removability.py): what deleting the LM controller or the 3D client touches, by path,
 # and by a changed line that names them (a new reader breaks removability too; red-team M-3).
 REMOVABILITY_PREFIXES = ("cognition/lm-controller/", "clients/3d-spike/", "sdk/python/", "clients/agent/")
@@ -260,6 +321,7 @@ class Selection:
     python: set[str] = field(default_factory=set)
     godot: bool = False
     farfield: bool = False  # a Godot target an impact run gives its own job (ci_godot.IMPACT_OWN_JOB)
+    seat3d: bool = False  # the 3D seat gate (SEAT3D_PATHS)
     removability: bool = False
     platforms: bool = False
     native_python: set[str] = field(default_factory=set)  # areas holding a platform-marked changed file (#713)
@@ -596,6 +658,9 @@ def select(paths: list[str], workspace: Workspace, readers: Readers, changed_lin
         if path in GLOBAL_FILES or path.startswith(GLOBAL_PREFIXES):
             selection.full.append(f"{path}: a build root or the CI definition")
             continue
+        if (seat := reaches_seat3d(path)) is not None:
+            selection.seat3d = True
+            selection.reasons.append(f"{path}: {seat}: seat3d runs")
         area_script = path in PYTHON_AREA_SCRIPTS
         if area_script:
             # Checked before `fast`: a script `fast` runs one way (a scan, a self-test) may also be run another
