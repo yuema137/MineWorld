@@ -1,7 +1,10 @@
 # Person internal states with consequences: sleep pressure, sleepiness, stress, mood (step plan)
 
-**Lifecycle:** `DRAFT` r1 (2026-12-13). Step plan only; it authorizes no code. Its first PR has its own design,
-[`pr-ps1-sleep-pressure.md`](pr-ps1-sleep-pressure.md) (`DRAFT`, not frozen).
+**Lifecycle:** `AGREED DIRECTION (operator 2026-12-13)`, r2. The operator answered every question of §10 as
+recommended ("全部照建议，审过即定稿", relayed by the coordinator), and the red team passed r1 (head `0ab36b405`) with nits
+(`/Users/yuema137/mineworld-worktrees/_reviews/841-20261213.md`); C1–C3 and N1–N5 are folded in (r2). This is
+direction: each later stage still needs its own PR design and `DESIGN FROZEN` approval. Its first PR is
+[`pr-ps1-sleep-pressure.md`](pr-ps1-sleep-pressure.md), **`DESIGN FROZEN` 2026-12-13**.
 **Audit base:** `origin/main @ 634db98df`. Worktree `/Users/yuema137/mineworld-worktrees/design-states`, branch
 `docs/pr-design-person-states`.
 **Operator direction (2026-12-13, translated):**
@@ -106,7 +109,11 @@ log), so a plain refused act cannot cause an appraisal (G-PS-4).
 | Phillips–Robinson (2007) | mutual-inhibition neuronal ODE | equations | needs numerical integration per step; overkill | rejected for now |
 | Arcascope `circadian` (Forger99, Jewett99, Hannay19) | light-driven circadian oscillators | Python; licence not confirmed | needs light exposure history; a later chronobiology option once `calendar` light reaches people | deferred |
 
-### 2.2 TPM as adopted (FIPS `simulation_threeprocessmodel.R`, defaults `TPM_make_pvec`, read 2026-12-13)
+### 2.2 TPM as adopted
+
+Equations and parameters are taken from the primary literature (Folkard & Åkerstedt 1992; Åkerstedt & Folkard 1995,
+1997; Åkerstedt, Folkard & Portin 2004; full citations in PS-1 D-PS1-1). FIPS's `simulation_threeprocessmodel.R` and
+`TPM_make_pvec` (read 2026-12-13) were used only to cross-check them; no FIPS code is ported (red team N1).
 
 ```text
 awake:  S(t) = la + (S_wake − la)·e^{d·t}                                   t = hours awake
@@ -156,6 +163,9 @@ match the time-of-day peak of sleep-related accidents (Horne & Reyner 1995, *BMJ
 | ≥ 85 | 9: extremely sleepy, fighting sleep | `fighting-sleep` |
 
 Thresholds are a world parameter (`sleepiness_thresholds: [55, 65, 75, 85]`), defaulting to the scale's own rounding.
+The words are MineWorld's own short words for the anchors' meaning; the KSS instrument text is © T. Åkerstedt 1990
+with a no-adaptation notice (Shahid et al. 2012, ch. 47), so no disclosed string quotes it. Under `three-process` no
+`tiredness` word is disclosed at all (one tiredness-related row; red team N3).
 With the defaults a 07:00 riser first feels `drowsy` at about 22:45 and `sleepy` at about 00:15 if still up: **that
 crossing is the bedtime cue that replaces the LDL `night` clock trigger** (§4.2).
 
@@ -189,9 +199,10 @@ The dependency direction is solved as health-affect §1.3 solves it: a **types-o
 
 | State and threshold (defaults) | Consequence (explicit rule) | Owner | Stage |
 | --- | --- | --- | --- |
-| sleepiness ≥ `overcome_from_kss_tenths` 95 (≈ 02:30 of the second night awake) | **falls asleep where they are**, whatever the place rules; `fell-asleep { how: overcome }` | `needs` states `overcome-by-sleep`; `sleep` reacts | **PS-1** |
-| asleep after being overcome | `wake` (asked) refused `Unavailable` until the alarm; the alarm is the instant T recovers to `overcome_wake_tiredness` 150 (≈ 10 h from 45 h awake), bounded by `longest_minutes`; talk still wakes (`woken_by_talk`) | `sleep` | **PS-1** |
-| woken early while still over the limit | overcome again no sooner than `overcome_refractory_minutes` 15 later | `needs` | **PS-1** |
+| sleepiness ≥ `overcome_from_kss_tenths` 95 (≈ 02:30 of the second night awake; the extended KSS's level 10 "can't keep awake" under .5 rounding) | **falls asleep where they are**, whatever the place rules; `fell-asleep { how: overcome }` | `needs` states `overcome-by-sleep`; `sleep` reacts | **PS-1** |
+| asleep after being overcome | **only the act `wake` is refused** (`Unavailable`) until the alarm; the alarm is the instant T recovers to `overcome_wake_tiredness` 150 (≈ 10 h from 45 h awake), bounded by `longest_minutes`. **Talk (`woken_by_talk`) and the sleeper's own acts (walking, speaking) still wake them**, until PS-4 (G-PS-2) | `sleep` | **PS-1** |
+| woken early while still over the limit | overcome again no sooner than `overcome_refractory_minutes` 15 later (pinned by PS-1 T-8b) | `needs` | **PS-1** |
+| overcome-asleep (PS-4) | `sleep` contributes faculty `awareness 0` through `mineworld-health-facts`, so every owner refuses every act: a body overcome by sleep cannot walk or speak (closes G-PS-2) | `sleep` + every faculty consumer | PS-4 |
 | T ≥ 588 (24 h awake) | `health.sleep-deprivation` `impaired`: work 700 ‰, awareness 800 ‰ | `health` | PS-3 (health-affect §2.2, H-3) |
 | T ≥ 823 (48 h awake) | `severe`: work 300 ‰, mobility 700 ‰; no terminal grade (health-affect-research §2.3) | `health` | PS-3 |
 | faculty `work` below the declared floor | `start-shift` refused; the shift records an excused absence | `employment` | PS-4 (= H-2) |
@@ -217,8 +228,15 @@ Every pack that owns a fast state adds to its **holder-only** record one list:
           { "state": "hunger", "word": "peckish", "band": 1, "bands": 4 } ]
 ```
 
-- `state` and `word` are the pack's own slugs (localised by clients as `word.<slug>`); `band` 0 … `bands − 1` lets a
-  controller compare severity without knowing the words. No thresholds, no numbers that are not already disclosed.
+- `state` and `word` are the pack's own slugs; `band` 0 … `bands − 1` lets a controller compare severity without
+  knowing the words. No thresholds, no numbers that are not already disclosed. Each entry also carries `texts`:
+  server-rendered labels per offered locale on **ARC-129's route** (English is the owner's declaration, other locales
+  the owner's label packs, readers select). The client `.po` need-word keys are retired, so there is one localisation
+  route (red team C2a).
+- **`felt` and FR-1's `Wording` (C2a):** `felt` words describe a state one is in now; a `Wording`
+  ([`pr-fr-worded-facts.md`](pr-fr-worded-facts.md) §4.1) describes a fact, offer or refusal. Both are owner-authored
+  presentation data under the same ARC-129 rules. No cognition or client code composes domain text for either (FR
+  I-FR-1).
 - Controllers and clients read **every** own record's `felt` list generically. A new pack (affect, health) reaches the
   LM prompt, the `feeling` trigger, the HUD and the MCP agent with **no edit** to any of them (change-amplification
   test, CLAUDE.md §4 rule 5).
@@ -255,6 +273,11 @@ Each stressor entry is a reduction of an existing fact (health-affect §2.4 rule
 its cause EventId (INV-15).
 
 ### 5.2 Default stressors (authored magnitudes, signs and order from the sources; every number a parameter)
+
+**Note for AF-1's own design (red team N5).** The magnitudes below are placeholders showing sign and order only (for
+example SRRS gives 11 : 38 LCU = 0.29 for fine : financial change, the table 120 : 250 = 0.48). AF-1 derives them from
+**one** cited scale, preferring the daily-hassles scale (Kanner et al. 1981) over SRRS life events for everyday events,
+with a single calibration constant fitted to the ATUS Well-Being stress distribution (`tools-first-no-hand-tuning`).
 
 | Cause fact (owner) | Role | Load | Anchor |
 | --- | --- | --- | --- |
@@ -338,7 +361,7 @@ theory source; each is removed by not installing it, and the others still run (A
 | --- | --- | --- | --- |
 | PS-0 | this plan; rulings Q-PS-*; health-affect §3.1 amendment text | — | doc |
 | **PS-1** | `three-process` model in `needs`, sleepiness and `felt`; `mineworld-needs-facts`; `overcome-by-sleep` and `sleep`'s involuntary sleep (G-26); LM and clients read `felt`. **No bundled world adopts.** Design: [`pr-ps1-sleep-pressure.md`](pr-ps1-sleep-pressure.md) | — (coordinates needs/sleep version numbers with H-1a and LT-s) | 4 commits, 1 PR |
-| PS-2 | `rule` and `motivated` read sleepiness when disclosed (no C double count); research worlds and then Market Town adopt `three-process` + overcome; ATUS *Sleeping* re-check (the `motivated` fit test's row); LDL amendment removing `night`/`meal` triggers (LDL owner) | PS-1 | 2 PRs + content |
+| PS-2 | `rule` and `motivated` read sleepiness when disclosed (no C double count); research worlds and then Market Town adopt `three-process` + overcome; ATUS *Sleeping* re-check (the `motivated` fit test's row); LDL amendment removing `night`/`meal` triggers (LDL owner). **Precondition (red team C1c, PS-1 I-PS1-8):** a research world whose measures rely on involuntary sleep (G-26) is not run until G-PS-2 is closed by PS-4 | PS-1; for G-26-reliant research worlds also PS-4 | 2 PRs + content |
 | H-1a, H-1b | hunger overrun; `health` with malnutrition (frozen, unchanged) | — | 2 PRs |
 | PS-3 | `health.sleep-deprivation` grades from T (pulled forward from H-3) | H-1b, PS-1 | 1 PR |
 | PS-4 (= H-2) | faculty consumers: movement, employment, conversation; LM/HUD words arrive via `felt` with no edit | PS-3 | 2–3 PRs |
@@ -359,7 +382,8 @@ from a felt crossing (PS-2). AC-PS-4 (AF-2) a fine raises the fined person's fel
 | ID | Gap | Placement |
 | --- | --- | --- |
 | G-PS-1 | Chronic sleep restriction (6 h × 14 nights) is under-represented by TPM (fast recovery) | `unified` model value, later |
-| G-PS-2 | An asleep person's own walk or speech wakes them (`acted`), so an adversarial controller can walk out of an involuntary sleep | faculties: `awareness` while overcome-asleep (PS-4), or a `movement` admission rule; not in PS-1 |
+| G-PS-2 | An asleep person's own walk or speech wakes them (`acted`), so an adversarial controller can walk out of an involuntary sleep (re-collapsing after the refractory, bounded) | **PS-4**: `sleep` contributes `awareness 0` while overcome-asleep through `mineworld-health-facts`; every owner already refuses all acts at `awareness 0` (health-affect §3.1). Not in PS-1: the alternatives teach `movement`/`conversation` about sleep or add a kernel hook (PS-1 D-PS1-5). Prerequisite for G-26-reliant research worlds |
+| G-PS-6 | A-1 retirement: `needs`' overcome-watch Process must end at retirement (red team N4) | `needs` declares `observing_lifecycle(Person)` with A-1; added to health-affect §5.3's `needs` row |
 | G-PS-3 | Light (calendar) does not shift the circadian phase | Arcascope-style light model, later |
 | G-PS-4 | Rejections are not facts, so a refused act cannot cause stress | deliberate (realism: the actor perceives the reply; memory holds it); revisit with AF-2 evidence |
 | G-PS-5 | Falling asleep while walking: `movement` does not hear `fell-asleep`; the arrival wakes the sleeper | same as G-PS-2 |
@@ -367,6 +391,11 @@ from a felt crossing (PS-2). AC-PS-4 (AF-2) a fine raises the fined person's fel
 ---
 
 ## 10. Operator questions (only the gaps; recommendations first)
+
+**Ruled 2026-12-13: every question as recommended** ("全部照建议，审过即定稿"). Q-PS-4's evidence, gathered after the
+ruling at the red team's request (C3), is in PS-1 D-PS1-4 "Why 9.5": the extended KSS defines 10 as "extremely sleepy,
+can't keep awake", and 9.5 is its .5-rounding boundary; the driving studies found steep rises at high KSS but no
+irresistible-sleep threshold at 9.0. The evidence supports the ruled value.
 
 | Q | Question | Recommendation |
 | --- | --- | --- |
