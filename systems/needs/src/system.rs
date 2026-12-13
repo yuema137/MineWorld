@@ -54,8 +54,9 @@ impl SystemPack for NeedsSystem {
 
 impl System for NeedsSystem {
     /// 2 since food energy (`ARC-370`): every component and fact of this pack changed shape. 3 since food
-    /// is eaten by the portion (`ARC-375`): `meal_kcal`, and inventory's `portion-used` heard.
-    const VERSION: SystemVersion = SystemVersion::new(3);
+    /// is eaten by the portion (`ARC-375`): `meal_kcal`, and inventory's `portion-used` heard. 4 since
+    /// `tiredness_model` (PS-1, Q-PS-12): the resolved section it owns changed encoding.
+    const VERSION: SystemVersion = SystemVersion::new(4);
 
     /// Depends on nothing in the registry: it hears inventory's `items-consumed` and sleep's
     /// `fell-asleep` and `woke` through their published types (`ARC-28`). No Process: decay is lazy.

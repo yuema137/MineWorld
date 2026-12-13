@@ -79,7 +79,22 @@ pub enum Kind {
     /// food-energy's world with a 1 508 kcal loaf, bigger than the default 600 kcal meal, and hal at
     /// 500 kcal: eaten by the portion (`ARC-375`, D-E1).
     Portions,
+    /// flat-and-cafe's layout with `tiredness_model: three-process` (PS-1): ann starts at tiredness 40,
+    /// a steady 23:00–07:00 sleeper at her 07:00 waking (FIPS fixture `crossings-after-day-8-wake.csv`).
+    ThreeProcess,
+    /// [`Kind::ThreeProcess`] with `overcome_from_kss_tenths: 95` (PS-1 C3).
+    Overcome,
 }
+
+/// three-process's `configure/needs.yaml`, rendered as JSON.
+pub const THREE_PROCESS_SECTION: &str = r#"{
+  "parameters": [ { "tiredness_model": "three-process" } ]
+}"#;
+
+/// overcome's `configure/needs.yaml`, rendered as JSON.
+pub const OVERCOME_SECTION: &str = r#"{
+  "parameters": [ { "tiredness_model": "three-process", "overcome_from_kss_tenths": 95 } ]
+}"#;
 
 /// food-energy's classes: `big` people use 2 400 kcal a day.
 pub const BIG_CLASSES: &str = r#"[ { "class": "big", "of": "person", "tag": "big" } ]"#;
@@ -204,6 +219,16 @@ fn layout(kind: Kind) -> Layout {
                 ("ivy", &[], 1, 1_000, "{ loaf: 1 }", None),
             ],
         },
+        Kind::ThreeProcess | Kind::Overcome => {
+            let mut shape = layout(Kind::FlatAndCafe);
+            shape.people[0].5 = Some("{ tiredness: 40 }");
+            shape.people[1].5 = Some("{ hunger: 900, tiredness: 40 }");
+            if kind == Kind::Overcome {
+                // ann stands in the cafe, where nobody may sleep by choice (not residential).
+                shape.people[0].2 = 1;
+            }
+            shape
+        }
         Kind::Portions => {
             let mut shape = layout(Kind::FoodEnergy);
             shape.kinds[0].2 = Some(
@@ -308,6 +333,12 @@ pub fn assemble(kind: Kind, needs: bool) -> Assembled {
     if needs && matches!(kind, Kind::FoodEnergy | Kind::Portions) {
         facts.push(configured(FOOD_ENERGY_SECTION, BIG_CLASSES));
     }
+    if needs && kind == Kind::ThreeProcess {
+        facts.push(configured(THREE_PROCESS_SECTION, "[]"));
+    }
+    if needs && kind == Kind::Overcome {
+        facts.push(configured(OVERCOME_SECTION, "[]"));
+    }
     let entity_keys: BTreeMap<EntityKey, EntityId> = keys
         .iter()
         .map(|(key, id)| (EntityKey::new(key.as_str()).expect("a key"), *id))
@@ -365,22 +396,32 @@ impl Town {
         Self::from_assembled(kind, assemble(kind, needs))
     }
 
+    /// `kind`, with the needs pack, begun at `genesis` rather than 00:00 on day 0.
+    pub fn begun_at(kind: Kind, genesis: WorldTime) -> Self {
+        Self::from_assembled_at(kind, assemble(kind, true), genesis)
+    }
+
     /// An assembled world (perhaps with a test's own system installed after the packs), begun.
     pub fn from_assembled(kind: Kind, assembled: Assembled) -> Self {
+        Self::from_assembled_at(kind, assembled, GENESIS)
+    }
+
+    /// An assembled world, begun at `genesis`.
+    pub fn from_assembled_at(kind: Kind, assembled: Assembled, genesis: WorldTime) -> Self {
         let Assembled {
             mut world,
             providers,
             keys,
             facts,
         } = assembled;
-        let log = world.genesis(GENESIS, facts).expect("begins");
+        let log = world.genesis(genesis, facts).expect("begins");
         Self {
             kind,
             world,
             providers,
             keys,
             log,
-            clock: GENESIS.seconds(),
+            clock: genesis.seconds(),
             next_action: 1,
         }
     }
@@ -460,6 +501,29 @@ impl Town {
     /// `who` gets up now.
     pub fn wake(&mut self, who: &str) -> ActionResult {
         self.submit(self.id(who), record(&Wake {})).0
+    }
+
+    /// `who` walks into `place` now, stepping until the walk ends; every fact on the way.
+    pub fn walk(&mut self, who: &str, place: &str) -> (ActionResult, Vec<EventEnvelope>) {
+        use mineworld_movement::{Destination, WalkEnded, WalkStep, WalkTo};
+        let actor = self.id(who);
+        let place = PlaceId::new(self.id(place), EntityType::Place).expect("a place");
+        let to = Destination::Place(Location::in_place(place));
+        let (result, mut facts) = self.submit(actor, record(&WalkTo::new(to)));
+        if !accepted(&result) {
+            return (result, facts);
+        }
+        for _ in 0..40 {
+            let (_, events) = self.submit(actor, record(&WalkStep::default()));
+            let ended = events
+                .iter()
+                .any(|fact| *fact.event_type() == WalkEnded::EVENT_TYPE);
+            facts.extend(events);
+            if ended {
+                return (result, facts);
+            }
+        }
+        panic!("the walk did not end in 40 steps");
     }
 
     /// `who`'s stored needs.

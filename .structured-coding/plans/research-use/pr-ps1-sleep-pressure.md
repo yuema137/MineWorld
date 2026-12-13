@@ -386,3 +386,128 @@ evidence; `[x]` requires the work and the evidence; an inapplicable item is `N/A
 - **AC-PS1-6** No cognition or client code composes text for the new states or facts (I-PS1-9; T-9).
 
 ## 6. Ledger (live; empty until implementation)
+
+**Execution session:** 2026-12-13, worktree `/Users/yuema137/mineworld-worktrees/impl-ps1`, branch
+`impl/ps1-sleep-pressure`, base `origin/main @ d1d535bc0`. Handoff: `handoff-ps1.md`. FR-1 C1/C2 are **not** on the
+base (no `Wording` type in `sdk`, `kernel`, `systems`): D-PS1-6's second branch applies (no text composed; T-12 N/A).
+
+### 6.1 Progress
+
+| Commit | Implementation | Deterministic validation | LLM logic review |
+| --- | --- | --- | --- |
+| C1 three-process + felt sleepiness | see §6.3 | see §6.4 | see §6.5 |
+| C2 `felt` on ARC-129's route | **STOPPED** at the D-PS1-3 stop condition (F-PS1-5); returned to the operator | — | — |
+| C3 overcome by sleep | see §6.3 | see §6.4 | see §6.5 |
+| C4 docs, ARC/DEP, goldens | not started (waits on the C2 ruling for MODULE_SPEC's `felt` text) | — | — |
+
+### 6.2 Findings and bounded deviations
+
+- **F-PS1-1 (parameters, N1).** FIPS 0.2.1's `TPM_make_pvec()` cites Ingre et al. 2014 (*PLoS ONE* 9(10):e108679) as
+  its default source. That paper is open access (PMC4203690); its Methods "The model equations", eqs. 1.1–1.9, state
+  la 2.4, ha 14.3, d −0.0353, g ≈ −0.3813, bl 12.2, Wc −5.72, Wd −1.51, Cm 0, Ca 2.5, p 16.8, Um −0.5, Ua 0.5, KSS
+  10.6 / −0.6, attributing the main ones to Åkerstedt & Folkard (1990) and their publication to Åkerstedt et al. (2004,
+  2007). **No parameter differs between the paper and FIPS**, so the stop condition does not apply. Limitation: the
+  page-level location inside Åkerstedt, Folkard & Portin (2004) was not checked (not open access); SOURCE.md records the
+  equation numbers in Ingre et al. 2014 instead. The model is written from the equations; FIPS's source was read only
+  to learn its call conventions and cross-check the defaults.
+- **F-PS1-2 (a sleep that starts above the break level).** FIPS computes the break time `(bl − S₀)/(g·(bl − ha))`
+  even when it is negative and then evaluates the exponential from that negative instant, which makes S jump at sleep
+  onset. The papers' equations do not define the case; `three_process::asleep` applies the exponential from the onset
+  level (continuous). Neither committed curve contains the case (every onset is below bl), so parity is unaffected.
+- **F-PS1-3 (`awake_since` derived, not stored).** Tiredness is folded only at genesis, `fell-asleep` and `woke` (a meal
+  folds hunger alone), so an awake tiredness level's instant is the waking (or genesis) instant. `Needs::awake_since()`
+  reads it; the stored `Needs` shape and schema stay as they were, so a linear world's state bytes are unchanged
+  (I-PS1-1). Deviation from §1.3's "`Needs` gains `awake_since`"; same value, no new state.
+- **F-PS1-4 (sleep inertia reaches the overcome limit; for the operator before PS-2).** The raw KSS includes W
+  (D-PS1-2, as FIPS's KSS vector does). W is −5.72 at waking, worth +3.4 KSS. So (a) a person woken in the night after a
+  short sleep reads well above 9.5 for the first minutes, and the watch overcomes them about a minute after any
+  non-overcome waking at night (e.g. woken at 03:00 after 4 h: S + C + U + W ≈ 0.1, KSS ≈ 10.5); (b) at genesis
+  `awake_since` is the genesis instant, so a person authored with a high tiredness (the section default is 700) is
+  overcome at once: at 07:00 with T = 700, KSS ≈ 11.7. Both are the model taken literally (involuntary return to sleep
+  while groggy is real), but they interact with every controller's wake decision. PS-1 ships no world that adopts it
+  (I-PS1-1); PS-2 adoption must decide whether the overcome limit reads the KSS with or without W, and what genesis
+  means for `awake_since`. Not changed here: either choice changes a frozen formula (D-PS1-2).
+- **F-PS1-5 (D-PS1-3 stop condition: ARC-129's loader cannot serve `needs`).** Audit of
+  `authoring/attributes/src/labels.rs` and `context.rs`: label files are decoded by the **attributes** pack's owner
+  context (`AttributesContext`, `Labels::build(label_files, &catalogue)`), every key is a `QualifiedId` checked against
+  the attribute catalogue (`UnknownAttribute` otherwise), the per-entry shape is attribute-specific (`label`, `phrase`,
+  `flag`, `words` by value slug, `perceived_as`), and a provider reaches them only through
+  `Labels::from_contexts`, which is `None` unless the world enables `attributes` (notices and employment use it because
+  they own attributes). `needs` could use it only by declaring felt states as attributes (a different concept, and
+  attributes becomes required) or by a second loader (forbidden). **C2 is stopped**; the smallest revision for the
+  operator: move the generic part (`format: 1`, `locale` = stem, merge order world > packs, `DuplicateLabel`, the
+  string bounds, `JoiningWords`) into `mineworld-authoring` as `LabelPack<K>` keyed by an owner-validated key, read
+  from each owner's own `labels/` directory by its own context, with attributes' entries one instance; `needs` then
+  declares `felt.<state>.<word>` keys. That is a cross-pack authoring change (ARC-129 amendment), so it needs the
+  operator's ruling. C1 and C3 do not depend on it: the LM seat already reads `words` generically
+  (`situation.py` `_feelings`), so a three-process `sleepiness` word reaches the `feeling` trigger today; the 2D HUD has
+  no `.po` keys for the five sleepiness words, which matters only once a world adopts `three-process` (PS-2).
+- **F-PS1-6 (test placement).** `mineworld-needs` has no dev-dependencies by design (its integration tests live in
+  `systems/consumption/tests/needs_*.rs`, avoiding a crate cycle). T-3/T-4/T-5/T-6/T-7 therefore live there
+  (`needs_sleepiness.rs`, `needs_linear_unchanged.rs`, `needs_overcome.rs`); T-1/T-2 are unit tests in
+  `three_process.rs` reading `systems/needs/tests/fixtures/tpm-fips/` with `include_str!`, as designed.
+- **F-PS1-7 (crate path).** `mineworld-needs-facts` is `systems/needs/facts`, listed as a workspace member, following the
+  `systems/messages/postage` precedent (a nested vocabulary crate, outside the `systems/*` pack glob).
+- **F-PS1-8 (`how` without a schema bump).** `how` is written only when `overcome` (`skip_serializing_if` chosen) on
+  `fell-asleep`, `alarm-set` and `Asleep`, and decodes with a default, so every chosen sleep's facts and state are the
+  bytes they were and no event or component schema changes. Deviation from D-PS1-5's "`FellAsleep` schema +1"; it keeps
+  I-PS1-1 strictly (a schema bump would change every chosen `fell-asleep` envelope in every bundled world).
+  `SleepSystem` 2 → 3 and `NeedsSystem` 3 → 4 as Q-PS-12 says (H-1a, not yet merged, re-numbers if it lands second).
+- **F-PS1-9 (the watch's kernel idiom).** `reschedule_process(id, None)` parks a process (no expected end), and a
+  later `reschedule_process(id, Some(t))` resumes it; a wake for a superseded end is ignored (`kernel/src/view.rs`).
+  The stop condition "no reschedule/park idiom" does not apply. Which process watches a person is kept in a small owned
+  component `overcome-watched`, written only in worlds that set the limit.
+- **F-PS1-10 (the D-PS1-5 reaction's bounds).** The alarm is `clamp(rested_at, now + shortest_minutes, now +
+  longest_minutes)` with the terms in force at the person's place; with the defaults (15 … 840) a recovery from ≈ 795
+  takes ≈ 9.8 h and is not clamped.
+
+### 6.3 Implementation
+
+- `systems/needs/src/three_process.rs` (new, `#![deny(clippy::float_arithmetic)]`): `ThreeProcess` parameters in
+  integers; `awake`, `asleep` (linear then exponential), `alertness_micro`, `kss_tenths` (raw, rounded half up),
+  `disclosed_kss` (10 … 90); committed tables `HALVING` (2^(−i/64)·10⁹) and `COSINE` (96 points a day), both computed
+  with R 4.6.2; `SleepinessWord` (five words, MineWorld's own).
+- `level.rs`: `Rates.tiredness: Curve { Linear | ThreeProcess }`; `current` dispatches; the linear path is the
+  unchanged code (M-9).
+- `interactions.rs`: `tiredness_model`, `three_process`, `circadian_peak_minute` (actor-scoped), `sleepiness_thresholds`,
+  `overcome_from_kss_tenths` (none by default), `overcome_wake_tiredness` 150, `overcome_refractory_minutes` 15;
+  configured schema 3 → 4; `validate_authored` split into `hunger_fields` and `tiredness_fields`
+  (`needs-tiredness-parameter-conflict`, `needs-overcome-needs-three-process`); `requires` adds `sleep` when overcome.
+- `component.rs`: `Needs::awake_since`, `Needs::raw_kss_tenths`.
+- `disclose.rs`: under three-process `words { hunger, sleepiness? }`, `sleepiness { kss_tenths, word }` awake only,
+  `tiredness_model`, tiredness rates omitted; linear unchanged.
+- `watch.rs` (new, float-denied): `OvercomeWatch`, `WatchState`, `Watched`, `predict` (5-min steps, minute refine,
+  72 h horizon), `rested_at` (bisection), `watching`.
+- `system.rs` (needs): version 4; starts the watch at `needs-assigned`; parks on `fell-asleep`; re-arms on `woke`
+  (refractory after an early overcome waking); `wake` consults and states `overcome-by-sleep` to the holder.
+- `systems/needs/facts` (new crate): `OvercomeBySleep`, `NEEDS`.
+- `systems/sleep`: `How`; `fell-asleep`/`alarm-set`/`Asleep` carry it; reacts to `overcome-by-sleep` with no place
+  rule; `may_wake` refuses `Unavailable` while overcome, and the offer asks `may_wake` (I-PS1-7); version 3.
+- **F-PS1-11 (T-8b through the binary).** No hosted controller of `mineworld run` acts while asleep: the rule
+  controller takes no stride and answers nothing asleep (`cognition/rule-controller/src/act.rs` `step`,
+  `needs.rs` `asleep`, `ARC-286`), and scheduled acts cover only `publish-notice` / `send-message`. So the binary
+  cannot produce "a controller sends `walk-to` while overcome-asleep". T-8b's claim (own act wakes, overcome again
+  after exactly the refractory, I-PS1-6 bound over a night of walking every 5 minutes) is pinned in-process with the
+  real packs by `needs_overcome.rs::a_walk_wakes_her_and_the_watch_waits_out_the_refractory`; the CLI test covers
+  T-8 (kill/resume, replay identity). A binary T-8b would need a test controller kind, which is out of scope.
+- **F-PS1-12 (T-5 M-5 seam).** The design's M-5 ("the watch fires without consulting") is not observable once
+  `fell-asleep` parks the watch: a sleeper's watch never falls due. The catching test is therefore a person who goes
+  to bed before the predicted minute (`going_to_bed_before_the_limit_is_never_overcome`), and the mutant removes both
+  the park and the consult.
+
+### 6.4 Validation (local; GitHub CI does not gate, operator 2026-12-13)
+
+All runs on the working tree based on `d1d535bc0`, through `cast-slots/with-slot.sh`, one package per command, sccache
+on; machine load 8–34 (other lanes).
+
+| Claim | Command | Result |
+| --- | --- | --- |
+| T-1 FIPS parity (every 15-min sample, 72 h wake and 7 nights + 48 h; \|ΔT\| ≤ 2, \|ΔKSS\| ≤ 1 tenth) | `cargo test -p mineworld-needs --lib` | **PASS** (19 tests) |
+| T-2 break point; 804 → 150 at FIPS's 586 min ± 3 | same | **PASS** |
+| T-3 crossing minutes ± 3 (FIPS: drowsy 941, sleepy 1031, struggling 1154, fighting 2456 min after 07:00); nothing asleep; no tiredness word | `cargo test -p mineworld-consumption --test needs_sleepiness` | **PASS** |
+| T-4 linear record byte-identical to the base build's (433 lines, written with the base sources stashed, `MINEWORLD_WRITE_NEEDS_GOLDEN=1`) | `--test needs_linear_unchanged` | **PASS** |
+| T-5/T-6 overcome at the predicted minute (181 020 s = 07:00 + 2 597 min; FIPS 2 598), holder-only, cafe (not residential), alarm = `rested_at`, `wake` `Unavailable` at dispatch and offer, alarm wakes; walk wakes and re-overcome exactly 15 min later, bounded; normal sleeper none in 7 days; bed before the limit none | `--test needs_overcome` | **PASS** (5 tests) |
+| T-7 configuration refusals and bounds | `--test needs_sleepiness` | **PASS** |
+| existing needs/sleep/consumption suites | `cargo test --no-fail-fast -p mineworld-consumption`, `-p mineworld-sleep`, `-p mineworld-needs-facts` | **PASS** |
+| clippy `-D warnings`, all targets, incl. `#![deny(clippy::float_arithmetic)]` in `three_process.rs` and `watch.rs` | `cargo clippy -p mineworld-needs -p mineworld-needs-facts -p mineworld-sleep -p mineworld-consumption --all-targets -- -D warnings` | **PASS** |
+| generated reference | `cargo run -p mineworld-cli -- reference --out docs/reference` | regenerated: `interaction-list.md`, `schema/configure-needs.schema.json` |

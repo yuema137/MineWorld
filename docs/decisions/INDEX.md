@@ -305,3 +305,4 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [DEP-166](DEP-166.md) | Adopted: CMU motion capture takes for sitting down, sitting and getting up |
 | [DEP-167](DEP-167.md) | unicode-normalization for a letter's NFC body |
 | [DEP-169](DEP-169.md) | A small town generator of our own over cited federal tables; no city, name or synthetic-population tool |
+| [DEP-170](DEP-170.md) | FIPS as an offline oracle for the three-process tiredness model |

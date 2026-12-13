@@ -20,9 +20,11 @@ use serde_json::Value;
 use crate::codec;
 use crate::component::{Hunger, Needs, Nourishment};
 use crate::food_energy::{BAR_MAXIMUM, Reading, Serving, UNIT};
+use crate::interactions::TirednessModel;
 use crate::interactions::{HungerModel, NeedsParameters, Restore, parameters, rates};
 use crate::level::{HungerWord, Mode, TirednessWord};
 use crate::portion::portions;
+use crate::three_process::{self, SleepinessWord};
 
 /// The need a food-energy reserve stands for, by the identifier readers already know.
 const RESERVE_REPLACES: &str = "hunger";
@@ -44,23 +46,43 @@ struct Disclosed {
     kinds: Vec<Nourishing>,
     #[serde(skip_serializing_if = "Option::is_none")]
     food_energy: Option<FoodEnergy>,
+    /// `three-process` only (absent in `linear`, so a linear record is unchanged, I-PS1-1).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tiredness_model: Option<TirednessModel>,
+    /// How sleepy I feel: `three-process` and awake only (KSS rates waking states, D-PS1-2).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sleepiness: Option<Sleepiness>,
 }
 
+/// One word per need I feel. In `three-process`, sleepiness replaces tiredness: one row, never two
+/// (D-PS1-2, N3); asleep, neither.
 #[derive(Debug, Serialize)]
 struct Words {
     hunger: HungerWord,
-    tiredness: TirednessWord,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tiredness: Option<TirednessWord>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sleepiness: Option<SleepinessWord>,
 }
 
-/// The rates in force; hunger's only in the unitless model.
+/// Felt sleepiness on the standard Karolinska Sleepiness Scale, in tenths (10 … 90), and its word.
+#[derive(Debug, Serialize)]
+struct Sleepiness {
+    kss_tenths: u16,
+    word: SleepinessWord,
+}
+
+/// The rates in force; hunger's only in the unitless model, tiredness's only in the linear one.
 #[derive(Debug, Serialize)]
 struct DisclosedRates {
     #[serde(skip_serializing_if = "Option::is_none")]
     hunger_per_hour: Option<u16>,
     #[serde(skip_serializing_if = "Option::is_none")]
     hunger_asleep_per_hour: Option<u16>,
-    tiredness_per_hour: u16,
-    rest_per_hour: u16,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tiredness_per_hour: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rest_per_hour: Option<u16>,
 }
 
 #[derive(Debug, Serialize)]
@@ -174,6 +196,14 @@ fn view(
                 .collect()
         })
         .unwrap_or_default();
+    let linear = found.tiredness_model == TirednessModel::Linear;
+    let sleepiness = needs
+        .raw_kss_tenths(world.at(), found)
+        .map(three_process::disclosed_kss)
+        .map(|kss_tenths| Sleepiness {
+            kss_tenths,
+            word: SleepinessWord::of(kss_tenths, found.sleepiness_thresholds.0),
+        });
     Disclosed {
         hunger_model: if unitless {
             HungerModel::Unitless
@@ -184,15 +214,18 @@ fn view(
         tiredness,
         words: Words {
             hunger: HungerWord::of(hunger, thresholds),
-            tiredness: TirednessWord::of(tiredness, thresholds),
+            tiredness: linear.then(|| TirednessWord::of(tiredness, thresholds)),
+            sleepiness: sleepiness.as_ref().map(|felt| felt.word),
         },
         asleep: needs.mode() == Mode::Asleep,
         rates: DisclosedRates {
             hunger_per_hour: unitless.then_some(found.hunger_per_hour),
             hunger_asleep_per_hour: unitless.then_some(found.hunger_asleep_per_hour),
-            tiredness_per_hour: found.tiredness_per_hour,
-            rest_per_hour: found.rest_per_hour,
+            tiredness_per_hour: linear.then_some(found.tiredness_per_hour),
+            rest_per_hour: linear.then_some(found.rest_per_hour),
         },
+        tiredness_model: (!linear).then_some(found.tiredness_model),
+        sleepiness,
         restore: found.restore.clone(),
         nourishment,
         kinds: world

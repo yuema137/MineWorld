@@ -5,8 +5,10 @@ use mineworld_kernel::owned_component;
 use serde::{Deserialize, Serialize};
 
 use crate::food_energy::{Reserve, Serving, motivation};
+use crate::interactions::{NeedsParameters, TirednessModel, rates};
 use crate::level::{Level, Mode, Need, Rates, current, fold};
 use crate::system::NeedsSystem;
+use crate::three_process;
 
 /// A person's hunger, in the model their world chose: a unitless deficit (`ARC-284`) or a kcal reserve
 /// (`ARC-370`). One state per person; never both.
@@ -73,6 +75,38 @@ impl Needs {
         Some((
             hunger,
             current(&self.tiredness, Need::Tiredness, now, rates),
+        ))
+    }
+
+    /// When the person last woke, in a world whose tiredness is `three-process`: the instant tiredness
+    /// was stored at while awake. Tiredness is folded only at genesis, `fell-asleep` and `woke` (a meal
+    /// folds hunger alone), so an awake level's instant is the waking (or genesis) instant; `None`
+    /// asleep. (D-PS1-2's `awake_since`, derived rather than stored: §6 F-PS1-3.)
+    pub const fn awake_since(&self) -> Option<WorldTime> {
+        match self.tiredness.mode() {
+            Mode::Awake => Some(self.tiredness.at()),
+            Mode::Asleep => None,
+        }
+    }
+
+    /// The raw KSS in tenths at `now` (unclamped, for the overcome limit), when the world's tiredness is
+    /// `three-process` and the person is awake; `None` otherwise (KSS rates waking states).
+    pub fn raw_kss_tenths(&self, now: WorldTime, parameters: &NeedsParameters) -> Option<i32> {
+        if parameters.tiredness_model != TirednessModel::ThreeProcess {
+            return None;
+        }
+        let since = self.awake_since()?;
+        let rates = rates(parameters);
+        let pressure =
+            three_process::pressure_of(current(&self.tiredness, Need::Tiredness, now, &rates));
+        Some(three_process::kss_tenths(
+            &parameters.three_process,
+            &three_process::Moment {
+                pressure,
+                instant: now.seconds(),
+                awake_seconds: now.seconds() - since.seconds(),
+                peak_minute: parameters.circadian_peak_minute,
+            },
         ))
     }
 

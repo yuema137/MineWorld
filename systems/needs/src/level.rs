@@ -17,6 +17,8 @@ use mineworld_contracts::WorldTime;
 use mineworld_sleep::recovery::recovered;
 use serde::{Deserialize, Serialize};
 
+use crate::three_process::{self, ThreeProcess};
+
 /// The fullest deficit: famished, exhausted.
 pub const MAX: u16 = 1_000;
 
@@ -95,6 +97,18 @@ pub struct Rates {
     pub rest_per_hour: u16,
     /// Whether `sleeping` restores tiredness in this world.
     pub sleep_rests: bool,
+    /// How tiredness moves: the linear rates above, or the three-process model (`tiredness_model`,
+    /// D-PS1-1), which ignores `tiredness_per_hour` and `rest_per_hour`.
+    pub tiredness: Curve,
+}
+
+/// How tiredness moves in a world (`tiredness_model`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Curve {
+    /// Linear rise awake, proportional recovery asleep (`ARC-284`, Q-Nc3-5): today's behaviour.
+    Linear,
+    /// The Three-Process Model's S (`src/three_process.rs`).
+    ThreeProcess(ThreeProcess),
 }
 
 impl Rates {
@@ -114,6 +128,16 @@ pub fn current(level: &Level, need: Need, now: WorldTime, rates: &Rates) -> u16 
     let elapsed = now.seconds() - level.at.seconds();
     debug_assert!(elapsed >= 0, "a need is never read before it was stored");
     let elapsed = elapsed.max(0);
+    if let (Need::Tiredness, Curve::ThreeProcess(model)) = (need, rates.tiredness) {
+        let from = three_process::pressure_of(level.level);
+        // Without `sleeping` as a restorer, sleep does not rest: S keeps falling as awake.
+        let now = if level.mode == Mode::Asleep && rates.sleep_rests {
+            three_process::asleep(&model, from, elapsed)
+        } else {
+            three_process::awake(&model, from, elapsed)
+        };
+        return three_process::level_of(now);
+    }
     // Asleep in a world where sleep rests, tiredness recovers the two-process model's way: in proportion
     // to its level (Q-Nc3-5, amending I-S35-7; `mineworld_sleep::recovery`).
     if need == Need::Tiredness && level.mode == Mode::Asleep && rates.sleep_rests {
@@ -206,6 +230,7 @@ mod tests {
         tiredness_per_hour: 60,
         rest_per_hour: 125,
         sleep_rests: true,
+        tiredness: Curve::Linear,
     };
 
     const THRESHOLDS: [u16; 3] = [400, 600, 900];
