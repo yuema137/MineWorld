@@ -1508,6 +1508,22 @@ msgstr ""
 msgid "ui.input.hint"
 msgstr ""
 
+#. Waiting to say to {target}
+msgid "ui.talk.waiting"
+msgstr ""
+
+#. Waiting to say to {target}: {who} is still speaking until {time}
+msgid "ui.talk.waiting-speaking"
+msgstr ""
+
+#. Waiting to say to {target}: you are still speaking until {time}
+msgid "ui.talk.waiting-speaking-self"
+msgstr ""
+
+#. Not said to {target}: the connection dropped
+msgid "ui.talk.not-sent"
+msgstr ""
+
 #. Quit (Esc)
 msgid "loading.quit"
 msgstr ""

@@ -54,8 +54,9 @@ const REPORT_HEIGHT := false
 ## display labels: never an entity id (the ids go to the log only). The HUD words
 ## it in the language selected (S20). `notice` marks the ones worth a toast.
 signal said(key: String, args: Dictionary, notice: bool)
-## One line of conversation, as a player reads it: `Barista: words`.
-signal spoke(line: String)
+## One line of conversation, as a player reads it: `Barista: words`, with the world seconds it was said
+## from and until (PR CC-d: a heard line's history entry carries both; `null` when the record does not).
+signal spoke(line: String, at: Variant, until: Variant)
 ## Every observation the link receives, before anything is drawn (S35 N-e: the needs rows show in any place).
 signal observed(obs: MineWorldObservation)
 ## The player asked to say something to `target` (E facing them, or "talk" in their menu): the
@@ -521,7 +522,7 @@ func _hear(obs: MineWorldObservation) -> void:
 		var who := ""
 		if typeof(e.get("speaker")) == TYPE_DICTIONARY:
 			who = String(e["speaker"].get("entity", ""))
-		_speak(who, e.get("utterance"), "heard from %s" % who)
+		_speak(who, e.get("utterance"), "heard from %s" % who, e.get("at"), e.get("until"))
 
 
 ## Put one line of conversation on screen and in the log. The words are shown
@@ -529,13 +530,14 @@ func _hear(obs: MineWorldObservation) -> void:
 ## escaping it is a transport's business, not the player's. The speaker is named
 ## in English in the log and in the language selected on screen (S20); the words
 ## are the world's and are never translated.
-func _speak(who: String, utterance: Variant, log_detail: String) -> void:
+func _speak(who: String, utterance: Variant, log_detail: String, at: Variant = null,
+		until: Variant = null) -> void:
 	var words := (String(utterance) if typeof(utterance) == TYPE_STRING
 		else str(utterance)).strip_edges()
 	var logged := display_label(who) if who != "" else "Someone"
 	var shown := shown_text(who) if who != "" else MineWorldText.text("link.someone")
 	print("[link] %s  [%s]" % ["%s: %s" % [logged, words], log_detail])
-	spoke.emit("%s: %s" % [shown, words])
+	spoke.emit("%s: %s" % [shown, words], at, until)
 
 
 ## The player's own body follows the Person the world seated it as: the observer's
@@ -787,6 +789,17 @@ func talk_to(target: String, utterance: String) -> String:
 			false, "target %s" % target)
 	return intents.talk(client, target, utterance,
 		_location(here, to_world(here, player.global_position)))
+
+
+## A typed line is held while the world offers talking to `target` `busy` (PR CC-d; `SliceTalkLine`): the
+## status line and a toast say so, in `words` (`MineWorldHeldLine.waiting_words`), each person by their label.
+func say_held(target: String, words: Dictionary) -> void:
+	var args: Dictionary = (words["args"] as Dictionary).duplicate()
+	args["target"] = shown_label(target)
+	if args.has("who"):
+		args["who"] = shown_label(String(args["who"]))
+	_say("holding a line for %s: the world says talking is busy" % display_label(target), words["key"], args,
+		true, "target %s" % target)
 
 
 ## A server's reason code, as words: `too_far_away` -> "too far away".

@@ -37,7 +37,16 @@ The rules, on code with comments removed:
   R8  (PR 13e, ARC-343) no .gd under clients/2d/scripts/ holds a string literal equal to an event
       type, or a payload field, that the default pack's renderer/godot.yaml `events.types` names,
       except a (file, literal) pair R8_ADMITTED names with its reason; an admission that admits
-      nothing fails. Which facts are shown, and how, is the pack's.
+      nothing fails. Which facts are shown, and how, is the pack's. (A bubble's `until` field, PR
+      CC-d, is not scanned: the payload field shares its spelling with the table key and with other
+      components' fields the panels read; `--check-pack` checks that it names a field.)
+
+  R9  (PR CC-d, Q-CCd-6 (A), ARC-393) a typed line waits on the server's verdict, never on a clock:
+      (a) clients/shared/hud/held_line.gd, the one file that decides whether a typed line is held,
+      compares nothing (no <, >, <=, >=; the `->` of a return type is not one) and reads no clock
+      (`Time.`, `get_ticks`, `estimate(`, `display_seconds(`, `time_scale`, `.at()`); (b) no .gd
+      under clients/2d/**, clients/3d-spike/scripts/** or clients/shared/hud/** but held_line.gd
+      holds the literal "speaking": the disclosed `speaking { until }` is read only there, for wording.
 
 Symlinked directories are not walked (clients/2d/mineworld is the shared module), so the verdict does
 not depend on the Python version's rglob. Standard library only. Fail-closed: a missing directory, git
@@ -259,6 +268,7 @@ def check_rules() -> list[str]:
                             "remove the admission")
     findings.extend(check_r7())
     findings.extend(check_r8())
+    findings.extend(check_r9())
     return findings
 
 
@@ -376,6 +386,40 @@ def check_r7() -> list[str]:
     return findings
 
 
+# R9 (PR CC-d): the held line decides on the offer alone (ARC-393, Q-CCd-6 (A)).
+HELD_LINE = ROOT / "clients" / "shared" / "hud" / "held_line.gd"
+SHARED_HUD = ROOT / "clients" / "shared" / "hud"
+CLOCK_READ = re.compile(r"\bTime\.|get_ticks|\bestimate\s*\(|\bdisplay_seconds\s*\(|\btime_scale\b|\.at\s*\(\s*\)")
+SPEAKING_LITERAL = "speaking"
+
+
+def r9(name: str, lines: list[tuple[int, str]], decides: bool) -> list[str]:
+    """R9 on one file's code lines (comments removed). `decides`: the held line's own file, (a)."""
+    found: list[str] = []
+    for n, code in lines:
+        if decides:
+            bare = STRING_LITERAL.sub('""', code).replace("->", "")
+            if COMPARISON.search(bare):
+                found.append(f"{name}:{n}: R9 compares in the file that decides whether a line is held — "
+                             "it reads the offer's verdict and nothing else (ARC-393)")
+            if CLOCK_READ.search(bare):
+                found.append(f"{name}:{n}: R9 reads a clock where a held line is decided (ARC-393)")
+        elif SPEAKING_LITERAL in literals(code):
+            found.append(f"{name}:{n}: R9 names \"{SPEAKING_LITERAL}\" — the disclosure is read only by "
+                         "clients/shared/hud/held_line.gd, for wording (ARC-393)")
+    return found
+
+
+def check_r9() -> list[str]:
+    if not HELD_LINE.is_file():
+        return [f"{rel(HELD_LINE)}: missing — the shared held line R9 covers must exist"]
+    findings = r9(rel(HELD_LINE), code_lines(HELD_LINE), decides=True)
+    for path in scripts_of_client() + gd_files(THREE_D_SCRIPTS) + gd_files(SHARED_HUD):
+        if path != HELD_LINE:
+            findings.extend(r9(rel(path), code_lines(path), decides=False))
+    return findings
+
+
 def self_test() -> list[str]:
     """R7's own cases (the planted violations it must find, and the clean code it must pass)."""
     cases = [
@@ -403,6 +447,22 @@ def self_test() -> list[str]:
         ("an event type in a comment is not", "var n := 1  # spoke", {}, False),
         ("a key built from data is not", 'var key := "ui.event." + type', {}, False),
     ]
+    r9_cases = [
+        ("a time comparison planted in the held line is found (until against a clock)",
+         "if obs.at() >= until:", True, True),
+        ("a clock read planted in the held line is found", "var now := Time.get_ticks_msec()", True, True),
+        ("an equality on the verdict is not", 'return offer.get("unavailable_reason") == BUSY', True, False),
+        ("a return type is not", "func holds(observation, target: String) -> bool:", True, False),
+        ("the speaking literal planted in a client script is found",
+         'var c = obs.component(id, "speaking")', False, True),
+        ("the speaking literal in a comment is not", "var n := 1  # speaking", False, False),
+    ]
+    for claim, text, decides, expect in r9_cases:
+        found = r9("self-test", [(1, strip_comment(text))], decides)
+        if bool(found) != expect:
+            failures.append(f"R9 self-test FAIL: {claim}: {found}")
+        else:
+            print(f"R9 self-test PASS: {claim}")
     for claim, text, admitted, expect in r8_cases:
         found = r8("self-test", [(1, strip_comment(text))], vocabulary, admitted)
         if bool(found) != expect:
@@ -413,6 +473,10 @@ def self_test() -> list[str]:
         ("a bubble without its text field is found", {"spoke": {"show": "bubble"}}, True),
         ("an unknown way to show is found", {"spoke": {"show": "shout"}}, True),
         ("a well-formed table passes", {"spoke": {"show": "bubble", "text": "utterance"}}, False),
+        ("a bubble naming its until field passes (CC-d)",
+         {"spoke": {"show": "bubble", "text": "utterance", "until": "until"}}, False),
+        ("an until that names no field is found (CC-d)",
+         {"spoke": {"show": "bubble", "text": "utterance", "until": 5}}, True),
     ]
     role_cases = [
         ("a dressing role with no binding is found (M1, S33-h)",
@@ -625,14 +689,15 @@ def check_pack(directory: str) -> list[str]:
 
 def check_events(renderer: dict) -> list[str]:
     """PR 13e's `events` table (PRESENTATION.md §4.1): optional; when present, positive durations and
-    each type shown as `bubble` (naming its `text` field) or `notice`."""
+    each type shown as `bubble` (naming its `text` field, and optionally its `until` field, PR CC-d) or
+    `notice`."""
     events = renderer.get("events")
     if events is None:
         return []
     if not isinstance(events, dict) or not isinstance(events.get("types", {}), dict):
         return ["renderer/godot.yaml: events must be an object whose types is an object"]
     findings = []
-    for key in ("bubble_seconds", "notice_seconds"):
+    for key in ("bubble_seconds", "bubble_min_seconds", "notice_seconds"):
         value = events.get(key, 1)
         if not isinstance(value, (int, float)) or value <= 0:
             findings.append(f"renderer/godot.yaml: events.{key} must be a positive number")
@@ -644,6 +709,9 @@ def check_events(renderer: dict) -> list[str]:
             findings.append(f"renderer/godot.yaml: events.types.{event_type}: a bubble names its text field")
         elif "who" in how and not (isinstance(how["who"], str) and how["who"]):
             findings.append(f"renderer/godot.yaml: events.types.{event_type}: who names a payload field")
+        elif "until" in how and not (show == "bubble" and isinstance(how["until"], str) and how["until"]):
+            # PR CC-d: a bubble's `until` names the payload field holding the instant its line ends.
+            findings.append(f"renderer/godot.yaml: events.types.{event_type}: until names a bubble's payload field")
     return findings
 
 
