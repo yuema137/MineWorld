@@ -28,6 +28,13 @@
 # they do not run at all, so the nightly's flake sampler (ci_nightly.py, which reads main's push run) never
 # mistakes a deferred gate for a passing test sample. There is deliberately no workflow-level
 # `paths-ignore`: a workflow that never starts leaves the required checks pending forever.
+#
+# Where the macOS jobs run (LR1, docs/decisions/ARC-387.md): on GitHub-hosted `macos-26`, unless the
+# repository variable CI_RUNNER is `local` and the run is not a fork's pull request; then on the operator's
+# Mac, the runner labelled [self-hosted, mineworld, macOS]. Every macOS `runs-on` is the same
+# expression (scripts/test_ci_execution.py pins it). Linux, Windows, `changes` and the gates stay hosted.
+# This routing is not the security control: the runner's own job-started hook refuses fork code
+# (scripts/ci_runner/event-gate), whatever a pull request's copy of this file says.
 name: CI
 
 on:
@@ -331,7 +338,7 @@ jobs:
       matrix:
         os: [windows-2025, macos-26]
         shard: ${{ fromJSON(needs.changes.outputs.impact_shards) }}
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-26' && vars.CI_RUNNER == 'local' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","mineworld","macOS"]') || matrix.os }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -433,7 +440,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: ${{ fromJSON(needs.changes.outputs.impact_python_native_shards) }}
-    runs-on: macos-26
+    runs-on: ${{ vars.CI_RUNNER == 'local' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","mineworld","macOS"]') || 'macos-26' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -671,7 +678,7 @@ jobs:
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
        !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
-    runs-on: macos-26
+    runs-on: ${{ vars.CI_RUNNER == 'local' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","mineworld","macOS"]') || 'macos-26' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -709,7 +716,7 @@ jobs:
           - { part: "b: core 2/4", layers: "core", shard: "2/4" }
           - { part: "c: core 3/4", layers: "core", shard: "3/4" }
           - { part: "d: core 4/4", layers: "core", shard: "4/4" }
-    runs-on: macos-26
+    runs-on: ${{ vars.CI_RUNNER == 'local' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","mineworld","macOS"]') || 'macos-26' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -872,7 +879,7 @@ jobs:
       matrix:
         os: [ubuntu-24.04, windows-2025, macos-26]
         shard: [1/4, 2/4, 3/4, 4/4]
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-26' && vars.CI_RUNNER == 'local' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","mineworld","macOS"]') || matrix.os }}
     # 75 (S10 P7, D-P7-10): Milestone D adds two 100-simulated-day tests (the store bound and the fallback
     # bound), about 10 minutes each on windows-2025; with them the cognition suite alone took 38 minutes (run 39009565380:
     # every cognition test passed, then the job hit 45 minutes before the agent library and milestone_d ran).
@@ -1063,7 +1070,7 @@ jobs:
       (github.event_name == 'workflow_dispatch' && needs.changes.outputs.mode == 'full') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/scratch/') &&
        endsWith(github.ref, '-scenario')))
-    runs-on: macos-26
+    runs-on: ${{ vars.CI_RUNNER == 'local' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","mineworld","macOS"]') || 'macos-26' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

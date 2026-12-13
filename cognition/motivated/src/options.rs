@@ -10,7 +10,7 @@ use mineworld_contracts::{
     Action, ActionRequest, EntityId, LocalPosition, Location, Observation, PerceivedEntity,
     PersonId, PlaceId, SimDuration, Tag,
 };
-use mineworld_conversation::{Talk, Utterance};
+use mineworld_conversation::{EndConversation, Talk, Utterance};
 use mineworld_group_activity::{
     ActivityKind, Invite, JoinGroupActivity, LeaveGroupActivity, Participation,
 };
@@ -409,6 +409,9 @@ pub fn choices(context: &Context<'_>) -> Vec<Choice> {
             // Offered complete with the next morning (pr-nightlife N2-I1b, F1): this model sleeps by
             // `Choice::Sleep`, never until 07:00 by chance.
             && *affordance.action_type() != SleepUntil::ACTION_TYPE
+            // conversation's farewell, offered complete in every running conversation: this model has
+            // no farewell policy, so nobody takes leave by chance (`pr-conversation-closings.md` D-CC-7).
+            && *affordance.action_type() != EndConversation::ACTION_TYPE
             // Sitting is its own two options below, and nobody stands by chance (S34-d1 SD-d-4, F-d-7).
             && ![rest::SIT, rest::STAND].contains(&affordance.action_type().as_str())
             // A vote is the stance's, a proposal nobody's here (`ARC-380`).

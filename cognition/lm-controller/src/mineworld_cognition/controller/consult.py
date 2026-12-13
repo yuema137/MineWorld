@@ -10,9 +10,16 @@ never submits an unvalidated proposal (`ARC-72`). It ends in exactly one termina
     budget       the gateway refused the call (not retried, not counted by the breaker)
     disconnected the seat ended or was lost mid-consult (not counted by the breaker)
     dropped      a newer line arrived before the submit, so the proposal is not sent (not counted)
+    stale        the deadline passed before any request reached the model: nothing was asked (not counted, no handback)
 
 The deadline is the trigger's absolute `Expiry` (`deadline.py`): no model call and no submit begins at or after it, and
-an answer that arrives at or after it is not acted on; each ends `fell_back` with cause `deadline`.
+an answer that arrives at or after it is not acted on. A consult whose deadline passes before any request reached the
+model ends `stale` (cause `deadline`): the trigger aged out and nothing failed, so the runner counts it among its stale
+triggers, logs no decision and keeps the seat (operator, 2026-12-12, #821). "Reached" is decided by the attempts, not
+by the call count: an attempt that ended in the slot queue (`queue_timeout`) or was refused by the budget sent nothing,
+so a stall between the deadline check and the send is still `stale` (#822 review R1). Once a request was sent, the
+deadline ends the consult `fell_back` with cause `deadline`. The runner hands a seat back after `STALE_STREAK`
+consecutive `stale` consults (`stale_streak_record`, cause `stale-streak`; operator, 2026-12-12).
 
 A frame refusal (`paused`) is `fell_back` with cause `frame`, which the breaker does not count. A `rate_limited`
 refusal is the one exception: the same request is sent again after the transport layer's wait (D-P6b-35).
@@ -58,15 +65,26 @@ from mineworld_cognition.controller.prompt import (
 )
 from mineworld_cognition.controller.retry import BoundRetry
 from mineworld_cognition.controller.situation import Situation
-from mineworld_cognition.controller.validate import Proposal, validate
+from mineworld_cognition.controller.validate import Proposal, Unattributed, validate
 from mineworld_cognition.gateway import Completed, Failed, GateOutcome, Refused
+from mineworld_cognition.memory.attribution import DEFAULT_LOCALE
 from mineworld_cognition.memory.retrieve import MemorySection
 
 LAYERS = ("transport", "content", "semantic")
 Layer = Literal["transport", "content", "semantic"]
-ConsultOutcome = Literal["acted", "chose", "fell_back", "budget", "disconnected", "dropped"]
+ConsultOutcome = Literal[
+    "acted", "chose", "fell_back", "budget", "disconnected", "dropped", "stale"
+]
 Cause = Literal[
-    "transport", "content", "semantic", "deadline", "cap", "budget", "disconnected", "frame"
+    "transport",
+    "content",
+    "semantic",
+    "deadline",
+    "cap",
+    "budget",
+    "disconnected",
+    "frame",
+    "stale-streak",
 ]
 
 
@@ -106,6 +124,9 @@ class ConsultDeps:
     sleep: Callable[[float], Awaitable[None]]
     policies: LayerPolicies
     limits: ConsultLimits
+    affordable: Callable[[CompletionRequest], bool] = lambda _request: True
+    """The gateway's ledger precheck for one more call, made without calling (B2 §4): asked before an attribution
+    re-ask, which is finished under §5 instead when the ledger would refuse it. Always true without a ledger."""
 
 
 @dataclass(frozen=True)
@@ -118,6 +139,8 @@ class ConsultInput:
     attributes: SelfAttributes = NO_ATTRIBUTES
     fillables: tuple[Fillable, ...] = ()
     """The fillers listed for this consult's observation (S31-d §5.8); none, and the consult is as before."""
+    locale: str = DEFAULT_LOCALE
+    """The seat's locale: it selects the attribution checks' stop list (B2 §2, Q4)."""
     shuffle_people: bool = False
     """Show the people lists in a seeded per-consult order (`[controller] shuffle_people`, G-13); off by default."""
 
@@ -177,42 +200,75 @@ async def consult(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
     def remaining() -> float:
         return limits.expiry.remaining(deps.clock())
 
+    def deadline_end() -> ConsultRecord:
+        """The deadline's terminal record: `stale` while no request has reached the model (#821, #822 R1), else
+        `fell_back`."""
+        sent = any(attempt.failure is None or not unsent(attempt.failure) for attempt in attempts)
+        return _end("fell_back" if sent else "stale", "deadline", attempts)
+
+    attribution_reasked = False
+
+    def shown_of(current: Situation) -> Situation:
+        """G-13: with the switch on, the people and person-targeted offers in a drawn order (seeded, so the same
+        situation is always shown the same way); the answer is validated against this same shown situation."""
+        return (
+            shown_situation(input.seat, input.trigger, current) if input.shuffle_people else current
+        )
+
+    def request_for(notes: Feedback) -> CompletionRequest:
+        return build_request(
+            input.seat,
+            input.persona,
+            shown_of(situation),
+            input.memory,
+            input.trigger,
+            notes,
+            attributes=input.attributes,
+            fillables=input.fillables,
+        )
+
     async def retry_or_end(layer: Layer, failure: FailureRecord) -> ConsultRecord | None:
-        """The layer's decision for a failed attempt: `None` to go on, or the terminal record."""
+        """The layer's decision for a failed attempt: `None` to go on, or the terminal record. After an attribution
+        re-ask no other content re-ask follows: one content re-ask per consult is what B2 §4 allows it."""
         counts[layer] += 1
         decision = bound[layer].decide(counts[layer], failure, jitter[layer])
-        if not (failure.retryable and decision.retry):
+        if not (failure.retryable and decision.retry) or (
+            layer == "content" and attribution_reasked
+        ):
             return _end("fell_back", layer, attempts)
         if calls >= limits.max_calls:
             return _end("fell_back", "cap", attempts)
         if decision.delay_s >= remaining():
-            return _end("fell_back", "deadline", attempts)
+            return deadline_end()
         await deps.sleep(decision.delay_s)
         return None
 
+    async def reask_attribution(failure: FailureRecord, note: Reask) -> bool:
+        """B2 §4: whether an attribution failure is re-asked. Once per consult, and only when no content re-ask was
+        made before it, the content layer allows one, the call cap and the deadline leave room, and the ledger would
+        admit the call (`ConsultDeps.affordable`). Otherwise the answer is finished under §5 without a call."""
+        if counts["content"] > 0 or calls >= limits.max_calls:
+            return False
+        decision = bound["content"].decide(counts["content"] + 1, failure, jitter["content"])
+        if not decision.retry or decision.delay_s >= remaining():
+            return False
+        if not deps.affordable(request_for((*feedback, note))):
+            return False
+        counts["content"] += 1
+        await deps.sleep(decision.delay_s)
+        return True
+
     while True:
         if remaining() <= 0:
-            return _end("fell_back", "deadline", attempts)
+            # Before the first call the trigger merely aged out (#821): `stale`, which hands nothing back.
+            return deadline_end()
         if calls >= limits.max_calls:
             return _end("fell_back", "cap", attempts)
         calls += 1
         # G-13: with the switch on, the people and person-targeted offers are shown in a drawn order, and the answer is
         # validated against that same shown situation, so an offer number keeps meaning what was shown beside it.
-        shown = (
-            shown_situation(input.seat, input.trigger, situation)
-            if input.shuffle_people
-            else situation
-        )
-        request = build_request(
-            input.seat,
-            input.persona,
-            shown,
-            input.memory,
-            input.trigger,
-            feedback,
-            attributes=input.attributes,
-            fillables=input.fillables,
-        )
+        shown = shown_of(situation)
+        request = request_for(feedback)
         key = str(cassette_key(request))
         gate = await deps.ask(request, remaining())
 
@@ -236,11 +292,38 @@ async def consult(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
             attempts.append(AttemptRecord(layer="none", key=key, failure=None, text=text))
             return _end("fell_back", "deadline", attempts)
         parsed = parse_choice(gate.completion, fillers=bool(input.fillables))
-        proposal: Proposal | ContentFailure
+        proposal: Proposal | ContentFailure | Unattributed
         if isinstance(parsed, SocialChoice):
-            proposal = validate(parsed, shown, input.memory, input.fillables)
+            proposal = validate(
+                parsed,
+                shown,
+                input.memory,
+                input.fillables,
+                heard=input.trigger.words,
+                locale=input.locale,
+            )
         else:
             proposal = parsed
+        if isinstance(proposal, Unattributed):
+            failure = from_content(proposal.failure)
+            failed = AttemptRecord(layer="content", key=key, failure=failure, text=text)
+            note = Reask(
+                kind="reask",
+                previous=text,
+                reason=proposal.failure.reason,
+                detail=proposal.failure.detail,
+            )
+            if await reask_attribution(failure, note):
+                attempts.append(failed)
+                attribution_reasked = True
+                feedback = (*feedback, note)
+                continue
+            if proposal.kept is None:
+                # §5's safety rule: an unsupported or uncovered number is never spoken as remembered.
+                attempts.append(failed)
+                return _end("fell_back", "content", attempts)
+            # §5, descriptive facts only: the words stand; the failing recalls are in `quoted`, not in `recalls`.
+            proposal = proposal.kept
         if isinstance(proposal, ContentFailure):
             failure = from_content(proposal)
             attempts.append(AttemptRecord(layer="content", key=key, failure=failure, text=text))
@@ -311,12 +394,28 @@ async def consult(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
             return ended
 
 
+STALE_STREAK = 3
+"""Consecutive `stale` consults after which the runner hands the seat back (operator, 2026-12-12): a runner too slow
+to reach the model in time must not leave its Person inert behind a held seat."""
+
+
+def unsent(failure: FailureRecord) -> bool:
+    """Whether a failed attempt sent nothing to the model: refused by the budget, or cut in the slot queue."""
+    return failure.cls == "budget" or failure.reason == "queue_timeout"
+
+
+def stale_streak_record(stale: ConsultRecord) -> ConsultRecord:
+    """The decision the runner logs when the `STALE_STREAK`-th consecutive consult is `stale`: a handback, cause
+    `stale-streak`, with that consult's attempts. The breaker does not count it (`breaker_outcome`)."""
+    return _end("fell_back", "stale-streak", list(stale.attempts))
+
+
 def breaker_outcome(record: ConsultRecord) -> BreakerOutcome | None:
     """What the breaker counts from a consult (§5.6): `None` for the outcomes the model is not at fault for."""
     if record.outcome in ("acted", "chose"):
         return "success"
-    if record.outcome in ("budget", "disconnected", "dropped"):
+    if record.outcome in ("budget", "disconnected", "dropped", "stale"):
         return None
-    if record.cause == "frame":
+    if record.cause in ("frame", "stale-streak"):
         return None
     return "failure"

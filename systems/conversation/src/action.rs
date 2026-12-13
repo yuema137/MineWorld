@@ -1,4 +1,4 @@
-//! The action this pack provides, and what it requires of space.
+//! The actions this pack provides, and what they require of space.
 
 use mineworld_contracts::{
     Action, ActionCategory, ActionTypeId, Millimetres, SpatialRequirement, SystemId,
@@ -54,6 +54,44 @@ impl Talk {
     }
 }
 
+/// One person takes leave of the other party of a running conversation, perhaps with a last line:
+/// the terminal exchange of a conversation (`pr-conversation-closings.md` D-CC-2; Schegloff & Sacks
+/// 1973).
+///
+/// The actor takes leave; the intent's target is the other party. The conversation ends at once,
+/// `conversation-ended { how: farewell { by } }`, and the pair is parted until the gap has passed.
+///
+/// Not an action of the World's Interaction List section: taking leave is never forbidden, as
+/// `sleep`'s `wake` is never forbidden. It is offered **complete**, `{ "utterance": null }`, against
+/// the partner of each running conversation, so any controller, agent or client can attempt it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EndConversation {
+    utterance: Option<Utterance>,
+}
+
+impl Action for EndConversation {
+    const ACTION_TYPE: ActionTypeId = ActionTypeId::from_static("end-conversation");
+    const OWNER: SystemId = ConversationSystem::ID;
+    const CATEGORY: ActionCategory = ActionCategory::Social;
+}
+
+impl EndConversation {
+    /// Asks to take leave, saying `utterance` last if one is given.
+    pub const fn new(utterance: Option<Utterance>) -> Self {
+        Self { utterance }
+    }
+
+    /// The last line, if any.
+    pub const fn utterance(&self) -> Option<&Utterance> {
+        self.utterance.as_ref()
+    }
+
+    /// The last line, if any, taken out of the request.
+    pub fn into_utterance(self) -> Option<Utterance> {
+        self.utterance
+    }
+}
+
 /// What `talk` requires of space: the same place, within reach, of somebody available.
 ///
 /// A **value**, which is the point of `ENGINEERING_RULES.md` §7: the requirement belongs to this
@@ -79,7 +117,8 @@ impl Talk {
 ///
 /// This is the requirement of the compiled default. A world's section may give a speaker, a listener or
 /// a place another `range` (S17's PR IL-e); the pack then validates and offers
-/// [`talk_requirement_within`] that range, so the requirement shown is the one enforced.
+/// [`talk_requirement_within`] that range, so the requirement shown is the one enforced. A farewell
+/// must be heard, so `end-conversation` requires the same of space as `talk` for that pair.
 pub fn talk_requirement() -> SpatialRequirement {
     talk_requirement_within(INTERACTION_RANGE)
 }
