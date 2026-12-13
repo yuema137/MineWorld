@@ -896,6 +896,42 @@ up").
 - **Status (2026-12-09).** Round 1 ran one session and stopped on G-21 (LM talk loops; `evidence/experiments-2/explore-round1.md`). Exploration resumes only after G-21 merges, starting with one short cost re-estimate session, metered against the US$100 cap and gated like any other LM run (spend.py stop, ledger line); the revised costs go to the coordinator before any confirmatory run.
 - **Prepared (2026-12-12, no spend).** The re-estimate session is `evidence/experiments-2/explore/reestimate.sh`: round 1's T3-response session again (6 LM workers, 2 days, seed 201) on `worlds-v7` (closings content `longest_minutes: 53, part_after_length: true`, Q-CC-2). It reports cost per LM seat-day against US$0.015, calls per seat-day against Gate 1's 26, loop share (gate B = 0.10) and closings by `how`. It runs once CC-b (#819), #820, G-24 and G-25 (LM people go home and sleep; routine, bedtime, meal and idle triggers; coordinator 2026-12-12) have all merged and the binary and controller are rebuilt from that head, so it cannot come back INVALID on the normal-life check for a known reason. The check itself stays exactly as pre-registered.
 
+**Exploration questions and analyses (operator, 2026-12-12; rounds on Haiku, H2 of §7.H).** The operator wants
+interesting, readable phenomena: "是否会更喜欢跟熟人聊天，然后会跟熟人聊什么。当人们可以对政策投票的时候会有什么现象 等等" ("do people prefer to chat
+with acquaintances, and what do they talk about with them; what happens when people can vote on policy, and so
+on"). The first exploratory rounds are shaped to answer:
+
+1. **Ties.**
+   - Do people seek out acquaintances over strangers, and how does that change over days? `scripts/ties.py`: per
+     day, the share of conversations started with an acquaintance against the chance rate among the people present
+     (lift), by tie class.
+   - What do they talk about with close ties against strangers? The codebook
+     [`codebook-talk.md`](codebook-talk.md) (DRAFT, written before any coding) covers topics, self-disclosure,
+     gossip, plans, money and work, and small talk.
+   - The codes are applied by Haiku, with a second shuffled-codebook pass and a 100-unit human sample. Agreement is
+     Cohen's κ, with thresholds fixed in the codebook §3. Analysis: `content_by_tie.py`.
+2. **Voting on policy.** `scripts/voting.py` reports:
+   - turnout and outcome;
+   - each vote with the voter's employer;
+   - blocs: pairs voting alike, split by tie and by workplace;
+   - the advocate's effect: the yes share of voters who talked with the advocate before voting, against those who
+     did not;
+   - after enactment: lateness and deductions per employee-day, before and after;
+   - policy talk by phase with stance, and complaints after enactment, from the codes.
+
+   Vote changes are not observable, because a voter votes once per ballot; arguments are read from the coded talk.
+3. **Anything else surprising,** with transcript evidence, in the round's findings note.
+
+**Output.** `scripts/cards.py` turns each finding into a plain-language card for the coordinator's results page:
+- the question;
+- what happened, with numbers and n;
+- 2–3 excerpts, chosen by the script with seed 1, never hand-picked;
+- the confidence and why;
+- whether it is exploratory or confirmatory.
+
+The pipeline was checked end to end on CC-b Gate 1's re-extracted facts with **synthetic test codes**, which are
+not results. `ties.py` on the real facts of Gate 1 and round 1 is exploratory output only.
+
 **Why T2 first among the LM themes:**
 - It is the cheapest per session.
 - Batch 1 already showed the measure works.
