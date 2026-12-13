@@ -1,0 +1,582 @@
+# PR LT-a: per-place occupancy, `place-full` at the door, residents always admitted
+
+## DRAFT — NOT FROZEN
+
+**Lifecycle:** DRAFT, awaiting red-team review and the operator's answers to §9. Not frozen. No implementation may
+start from this revision.
+
+**Design revision:** r1 (2026-12-13).
+
+**Parent:** `.structured-coding/plans/research-use/pr-large-towns.md` (Step LT, DESIGN FROZEN r4, merged as #827).
+This document implements the parent's frozen decision **D-LT-4** (§4.4), under its invariants **I-LT-1, I-LT-6 and
+I-LT-7** (§14.1), its gates **P-11** and the occupancy test of §10.3, and its mutants **M-5, M-6, M-19, M-20**
+(§10.5). The parent says: "LT-a, LT-e and LT-s each get a short PR design that implements the frozen decision. That
+design is reviewed and frozen before its implementation session." This is that design for LT-a.
+
+**Base audited:** `origin/main @ 3b85e933e` (#827). Worktree `/Users/yuema137/mineworld-worktrees/design-lt-a`,
+branch `docs/pr-design-lt-a-occupancy`.
+
+**Author:** an LT design subagent (Claude Opus 5.5) of the primary coordinator, 2026-12-13. Spend: US$0.
+
+**Binding documents read for this design:** `CLAUDE.md`; `docs/CORE_CONCEPTS.md`; `docs/ENGINEERING_RULES.md`
+(§§4–9, 15–22); `docs/ENGINEERING_STANDARDS.md`; `docs/decisions/ARC-39.md`, `ARC-340.md`, `ARC-26.md`, `ARC-75.md`;
+`pr-home-pack.md` §§4–8; the structured-coding skill (PR-design phase: `prompts/pr-design-requirements.md`,
+`prompts/test-ci-gate-rules.md`, the contract block of `prompts/implementation-working-rules.md`).
+
+---
+
+## 0. Summary for the reviewer
+
+D-LT-4 says: each place gets an occupancy limit, by default derived from its floor area with IBC 2021 occupant-load
+factors; the capacity check counts `min(reach, occupancy + residents)`; an entry into a full place is refused
+`place-full`; a resident is always admitted to their own home; an unmapped role tag gets no limit; existing worlds
+behave as now.
+
+The source audit (§2) confirms the shape and finds **two places where the frozen text cannot be implemented as
+written**. Both are brought to the operator (§9) with a recommendation; neither is resolved silently.
+
+1. **The arrival seam cannot refuse an entry today (Q-LTa-1).** D-LT-4 rule 3–4 says "movement asks no new question.
+   The admission refusal is `bodies`' answer at the entry it already resolves." But `bodies` answers arrivals through
+   presence's `ArrivalResolver` (`ARC-39`), whose contract forbids exactly this: "a resolver can neither refuse an
+   arrival nor end it elsewhere" (`systems/bodies/src/entry.rs` header, rule (a); `ARC-39` note 2 item 3, "A resolver
+   cannot refuse"), and presence's `check` refuses a resolution that "ended the arrival in another place"
+   (`systems/presence/src/resolve.rs` `check`). **Recommendation:** amend `ARC-39` with one narrow, explicitly named
+   power: a resolver may refuse an arrival that *enters* a place (`ArrivalResolver::admits`, default "admitted"). It
+   is asked in one presence function that both the dispatch (`move`'s `validate`) and every arrival build use, so
+   they cannot disagree. A walk whose next stride is refused ends at the door as `walk-ended { turned-away }`.
+2. **Derived occupancy is below reach in four existing places (Q-LTa-2).** D-LT-4 rule 5 says "Every existing place's
+   derived occupancy is ≥ its current reach, or the place is outdoor." Measured from the place files (§2.3), it is
+   not: Market Town's store (10 < 12) and workplace (4 < 12), and Lakeside's bakery (8 < 10) and boathouse (8 < 10).
+   A default-on derivation would therefore be able to refuse entries in existing worlds, against I-LT-6.
+   **Recommendation:** derivation is opt-in per place: `body.occupancy: ibc` (derive) or a whole number (state it);
+   absent means no limit, exactly as today. The Larkfield generator (LT-c) writes `occupancy: ibc` on every place.
+
+Everything else in D-LT-4 is implemented as frozen. Q-LTa-3 asks to settle the residential rule's final form (which
+D-LT-4 explicitly leaves to this design), and Q-LTa-4 asks whether version bumps that move genesis fingerprints, with
+every journal row unchanged, are acceptable under I-LT-1 (the N2 precedent).
+
+---
+
+## 1. Goal, scope, non-goals
+
+### 1.1 Goal
+A place can carry an occupancy limit. A person who is not a resident of a place and tries to walk into it while it
+holds its limit is refused `place-full` at the door, by `bodies`, through one seam that the dispatch and the arrival
+build share. A resident is always admitted to their own home. `bodies`' genesis capacity check (`ARC-340`) counts
+`min(reach, limit + residents)` instead of `reach`, so a 100-person connected town loads. A place without a limit
+behaves exactly as today.
+
+### 1.2 Integration checkpoint (observable)
+A real-binary scenario on a small fixture town (§6, C4):
+`create world → load → walk limit + 1 non-residents into the shop → the last is refused place-full and stays at the
+door (walk-ended turned-away) → fill a home with guests → its resident walks in and is admitted → the next guest is
+refused → persist → SIGKILL → restart → the same occupancy, the same refusal, byte-identical facts to an
+uninterrupted run`. Plus: every bundled world's journal is byte-identical to the base build's over its existing
+parity run.
+
+### 1.3 In scope
+- presence: one new, defaulted method on `ArrivalResolver`, and one public function `admission` (Q-LTa-1).
+- movement: `move`'s `validate` asks `admission` for a stride that crosses a passage; a `walk-step` whose crossing is
+  refused ends the walk `turned-away` and moves nobody.
+- bodies: `body.occupancy` (optional; `ibc` or a whole number); the IBC 2021 Table 1004.5 table and the role-tag
+  mapping, cited; `admits` (the `place-full` refusal, resident exemption); the genesis capacity formula; a genesis
+  refusal for more non-residents authored into a place than its limit; a crate dependency on `mineworld-home` for
+  `home_of` / `residents_of`, read-only.
+- `mineworld validate`: lists places whose `occupancy: ibc` matches no mapped role tag (they get no limit, M2/M-20).
+- The shared client locale: `reason.place-full` and the `turned-away` walk ending, in `en`, `zh_Hans` and the `.pot`
+  (both clients read the one file; no client logic).
+- Decision records: an amendment of `ARC-39` and of `ARC-340` (one new ARC record each, or one record amending both,
+  as `docs/decisions/INDEX.md`'s conventions require); `docs/MODULE_SPEC.md` `body:`; the generated schema reference.
+
+### 1.4 Non-goals (unchanged by this PR)
+- No change to any bundled world's content (I-LT-1). No place file gains `occupancy` here; Larkfield (LT-c/LT-d) is
+  the first content that uses it.
+- No change to `home` (it stays genesis-only, no runtime state, no new API; `home_of` and `residents_of` are used as
+  published, `pr-home-pack.md` §8).
+- No change to sleep (that is LT-s), the kernel, the wire protocol, cognition prompts, or either client's logic.
+- No runtime capacity re-check when passages or people are added after genesis (`ARC-340` "Limitation" stands).
+- No queueing at doors, no "waiting" state. The controller decides what to do after `turned-away` (D-LT-4 rule 3).
+- No occupancy for outdoor places (they keep reach), and no limit for an unmapped role tag (M2).
+
+---
+
+## 2. Source audit (at `3b85e933e`)
+
+### 2.1 Anchors
+
+| Area | Files / symbols | Finding |
+| --- | --- | --- |
+| Capacity at genesis | `systems/bodies/src/genesis.rs` `reach`, `fits` (place-shaped), and the object-placed check (same file, ~l. 224) | `needed = 4·(reach − 1) + 1` points of the 650 mm grid; `reach` = living Persons in the place's passage-connected component plus every living Person without a presence. Refused `bodies-capacity`. Two call sites, both must change. |
+| Entry placement | `systems/bodies/src/entry.rs` `entry` (E1–E3) | "It always ends in this place — a resolver can neither refuse an arrival nor end it elsewhere (rule (a))". E3 panics if no free point: "the place's capacity, checked at genesis, is exhausted". The capacity bound is what keeps E3 from panicking, so the new count must still cover every arrival that can be admitted. |
+| The resolver | `systems/bodies/src/resolve.rs` `impl ArrivalResolver for BodiesSystem` (l. 176) | `resolve(world, arriving, so_far) -> Resolution`; no way to refuse. |
+| The seam | `systems/presence/src/resolve.rs` `ArrivalResolver` (l. 157), `resolve` (l. 265), `check` (l. 296) | The driver calls `admit`, builds `Arriving { person, from, to }` from presence's own record, folds the resolvers in `SystemId` order and checks each answer. `check` refuses "ended the arrival in another place". The trait contract (doc comment l. 128–151): pure, inert where its state is absent, "it narrows, and presence checks". |
+| Presence's admit | `systems/presence/src/event.rs` `admit` (l. 192), `arrivals` (l. 136) | `admit` checks only that person and place exist and are not destroyed; "Nothing here is about distance or reachability. Whether somebody may *go* somewhere is the deciding system's question (`ARC-26`)". It is asked at three moments (validate, arrival build, reduction), so it must stay a pure state check: the new question must not be added to `admit` itself (it would be re-asked at reduction, after the person is already counted). |
+| Movement's dispatch | `systems/movement/src/system.rs` `validate` (l. 103), `resolve` (l. 141), `arrived` (l. 345) | `move`: `admit(to)` then `reachable(from, to)`. `walk-step` validate only checks a `Walking` exists; its resolution computes the stride (`walk::step`) and calls `arrived` → `arrivals`, mapping any `Rejection` to `KernelError::FactRefusedByOwner`. A resolution-time refusal would leave the `Walking` recorded and the host would step it again every stride (`is_walking`, l. 366: "what a host asks to decide whether to step a seat"), so a refusal there must end the walk. |
+| Walk endings | `systems/movement/src/event.rs` `Ended` (l. 42), `WalkEnded` (schema 1, `rename_all = "kebab-case"`) | `Arrived, Stalled, NoRoute, Replaced, Stopped`. None says "the door refused me". |
+| Offers | `systems/movement/src/system.rs` `offers` (l. 425) | `move` and `walk-to` are offered parametric, with no per-destination verdict. So "the affordance shows it" means: the refusal comes back as the intent's `Rejection`, as `TooFarAway` does today (`ENGINEERING_RULES.md` §8). |
+| `body:` section | `systems/bodies/src/section.rs`; `component.rs` `PlaceShape`; `event.rs` `place_shaped` | The place form is `floor` + `solids` (+ furnishings). No occupancy. The section's JSON Schema is generated (`ARC-90`). |
+| Home's read API | `systems/home/src/system.rs` `home_of`, `residents_of`; `Cargo.toml` deps: authoring, contracts, kernel, presence, sdk | `home` depends on nothing that depends on `bodies`, so `bodies → home` (crate only) creates no cycle. `residents_of` is O(people with a home), adequate at 100 people (`pr-home-pack.md` §8). |
+| Crate-dependency guard | `systems/bodies/tests/isolation.rs`; `Cargo.toml` comments for `mineworld-item`, `mineworld-movement` | The precedent for a one-read crate dependency with no system dependency, held by a structural test (`ARC-39` note 2 point 4). |
+| Client reasons | `clients/shared/settings/locale/en.po` `reason.*` (l. 889–932), e.g. `reason.conversation-closed` | System rejection codes get a shared locale label; both clients read the one file. |
+
+### 2.2 Findings
+
+- **F-a-1 (contract, Q-LTa-1).** The frozen sentence "movement asks no new question" and the existing `ARC-39` rule
+  "a resolver cannot refuse" cannot both hold while `bodies` refuses at the door. The smallest honest change is a
+  named, separately-asked admission question on the existing seam (§3.1). Movement then makes **one extra call** to a
+  presence function in `move`'s `validate` and handles one new refusal in `walk-step`'s resolution. That is not a new
+  writer (I-LT-7 holds) but it is a change to the seam's public contract, so it needs the operator.
+- **F-a-2 (invariant, Q-LTa-2).** Derived occupancy vs. current reach, from the place files (§2.3): four places fall
+  below reach. Default-on derivation therefore changes what existing worlds *may* do, even if today's runs happen
+  never to fill those rooms. I-LT-6 requires the new behaviour to be opt-in or invisible.
+- **F-a-3 (safety).** E3's no-free-point panic is guarded only by the genesis count. Three counts must therefore cover
+  every admissible arrival: (i) non-residents up to the limit, (ii) every resident on top, (iii) people authored into
+  the place at genesis. (iii) can exceed the limit if an author puts more non-residents in a room than it admits;
+  §3.4 refuses that at genesis.
+- **F-a-4 (order).** Whether `Home` is reduced before `place-shaped` is checked at genesis is not visible from the
+  sections alone (`bodies/src/genesis.rs` header describes locations → items → places in one generation; `housed`
+  is a person section). C0 settles it from the kernel's genesis order; §3.4 gives the rule for either answer.
+- **F-a-5 (runtime first placements).** Arrivals "from nowhere" at runtime (the newcomer admission in
+  `systems/attributes/src/newcomers.rs`; a hosted seat's first placement) go through the same presence driver and
+  count toward reach today. C0 enumerates every runtime caller of `presence::arrivals` with `from = None` and records
+  it; the admission question applies to them too (§3.1), so a newcomer cannot overfill a room and break E3.
+
+### 2.3 Derived occupancy of the existing places (the measurement behind Q-LTa-2)
+
+Floor rectangles from the place files at `3b85e933e`; IBC 2021 Table 1004.5 factors as listed in §3.2 (gross floor =
+the floor rectangle). Reach = everyone (each bundled world is one connected component).
+
+| World (people) | Place (tags) | Floor m² | Use, factor | Derived load | vs reach |
+| --- | --- | --- | --- | --- | --- |
+| Market Town (12) | `store` (store, shop) | 7.9 × 7.35 = 58.1 | mercantile 5.57 | 10 | **< 12** |
+| Market Town | `workplace` (workplace, office) | 9 × 7 = 63 | business 13.94 | 4 | **< 12** (6 people's routines send them there) |
+| Market Town | `cafe` | 85.9 | assembly, tables and chairs 1.39 | 61 | ≥ 12 |
+| Market Town | `apartments` (residential; 11 residents) | 48 | residential 18.58 | 2 → with residents ≥ 12 | ≥ 12 |
+| Market Town | `station-tickets`, `station` | 27.6, 870 | waiting 1.39 | 19, 626 | ≥ 12 |
+| Lakeside (10) | `bakery` (bakery, indoor) | 48 | mercantile 5.57 | 8 | **< 10** |
+| Lakeside | `boathouse` (residential; 4 residents) | 72 | residential 18.58 | 3 → max(3, 4 + 4) = 8 | **< 10** |
+| Lakeside | `cottages` (residential; 6 residents) | 84 | residential 18.58 | 4 → max(4, 6 + 4) = 10 | = 10 |
+| Social Café | as Market Town's places | — | — | same as above | store, workplace below reach |
+| bodies-yard | `hall`, `court` | 108, 100 | unmapped / outdoor-like | no limit | — |
+
+So rule 5 as written ("derived ≥ reach, or outdoor") is false for four places. Opt-in derivation (Q-LTa-2 A) makes it
+vacuously true: no existing place states `occupancy`, so none has a limit.
+
+---
+
+## 3. Design
+
+### 3.1 The admission seam (presence, movement) — the `ARC-39` amendment [Q-LTa-1]
+
+**presence** (`systems/presence/src/resolve.rs`):
+
+```rust
+pub trait ArrivalResolver: Send + Sync {
+    fn resolver_of(&self) -> SystemId;
+    fn resolve(&self, world: &WorldRead<'_>, arriving: &Arriving, so_far: Resolution) -> Resolution;
+
+    /// Whether this resolver's pack admits `arriving` into its place at all, asked only for an arrival
+    /// that enters a place: `from` is None, or `from`'s place differs from `to`'s. Default: admitted.
+    /// Pure and inert where the pack's state is absent, as `resolve` is. A refusal is the pack's own
+    /// `Rejection::System { code, detail }`, never a generic code.
+    fn admits(&self, _world: &WorldRead<'_>, _arriving: &Arriving) -> Result<(), Rejection> { Ok(()) }
+}
+
+/// Whether `person` may arrive at `to`: presence's own `admit`, then — for an arrival that enters a place —
+/// every registered resolver's `admits`, in `SystemId` order; the first refusal is the answer.
+pub fn admission(world: &WorldRead<'_>, person: PersonId, to: Location) -> Result<(), Rejection>;
+```
+
+- `resolve()` (the driver every `arrivals` call goes through) calls `admission` instead of `admit` as its first step.
+  So **every** arrival build asks the same question as the dispatch does, with the same world, and cannot disagree.
+- `admit` itself is **unchanged** and still the reduction-time check (`PresenceSystem::react`), because re-asking
+  occupancy at reduction would count the arriving person against themself.
+- Within-place arrivals (strides, nudges, shoves: `from.place == to.place`) never ask `admits`. Displaced people are
+  never asked (they stay in their place).
+- **Genesis first placements are not asked.** They are not built through `arrivals` at genesis (C0 confirms; §2.2
+  F-a-4/F-a-5); `bodies`' genesis checks cover them (§3.4).
+- A world with no resolver registered, or whose resolvers do not override `admits`, is byte-identical: `admission`
+  then equals `admit`.
+
+**movement** (`systems/movement/src/system.rs`, `walk.rs`, `event.rs`):
+
+- `move`'s `validate`: `admit(to)` becomes `admission(to)`. A `move` through a doorway into a full place is refused
+  with `bodies`' `place-full`, decided on the server; the client shows the reason (`reason.place-full`).
+- `walk-to`'s `validate` keeps `admit` only. Setting out towards a full place is allowed; it may empty on the way.
+- `walk-step`'s resolution: when `walk::step` yields a stride that crosses a passage and `admission` refuses it, the
+  walk ends `walk-ended { outcome: turned-away }` at the walker's current place, **nobody moves**, and `Walking` is
+  removed. The host stops stepping (no `Walking`), and the controller decides (wait and walk again, go elsewhere).
+  This is checked before `arrived` is called, so no `FactRefusedByOwner` surfaces.
+- `Ended` gains `TurnedAway` (`"turned-away"`). C0 decides from the repository's schema-version precedent whether
+  `walk-ended` moves to schema 2 and `MovementSystem` to the next version (Q-LTa-4). Consumers of `walk-ended` (the
+  Python controllers, both clients' walker readers) are audited in C1 and must treat an unknown outcome as "the walk
+  ended" (they already distinguish only `arrived` from the rest; C1 records what it finds).
+
+**Why this placement keeps single ownership.** `bodies` decides admission (its floor, its count); presence asks and
+records; movement only routes the answer it is given. No pack writes another's state. The dependency directions are
+unchanged: `movement → presence`, `bodies → presence`, `bodies → home` (crate, read-only).
+
+### 3.2 Occupancy data (bodies) [Q-LTa-2, Q-LTa-5]
+
+**Authoring** (`body:` place form, `systems/bodies/src/section.rs`):
+
+```yaml
+body:
+  floor: { min: { x: 0, y: 0 }, max: { x: 7900, y: 7350 } }
+  occupancy: ibc        # derive from the floor and the place's role tag (IBC 2021 Table 1004.5)
+  # occupancy: 12       # or state it: a whole number of people, 1 … 10 000
+  # (absent)            # no limit: today's behaviour
+```
+
+- `occupancy` is optional and has exactly two forms: the literal `ibc`, or a whole number in `1 ..= 10_000`. Anything
+  else is refused by the section's decode at its line. `0` is refused (a place nobody may enter is a passage
+  question, not an occupancy).
+- **Resolution at seeding.** The derived limit is computed when the section is seeded and stored as a whole number in
+  `PlaceShape` (`occupancy: Option<Occupancy>`, with `Occupancy { load: u32, basis: Basis }`, `Basis` one of
+  `Stated` or `Ibc2021(Use)`). It is never recomputed from the table at runtime, so a later table edit cannot change a
+  running save (`ARC-25`). The field is `skip_serializing_if = "Option::is_none"`, so every existing `place-shaped`
+  fact encodes byte for byte as before.
+- **The derivation** (`systems/bodies/src/occupancy.rs`, new): `load = max(1, ⌊floor_area_m² ÷ factor_m²⌋)` over the
+  floor rectangle (gross area; the net-area uses are applied to the same rectangle and the record says so — a place's
+  floor is its interior, solids are furniture). Integer arithmetic in mm²; the factor table in mm² per occupant.
+- **The table** — IBC 2021 Table 1004.5, *Maximum Floor Area Allowances per Occupant*; ft² × 0.09290304 = m²:
+
+  | Use (IBC row) | Factor | mm² per occupant | Role tags mapped (first match in this order) |
+  | --- | --- | --- | --- |
+  | Residential | 200 ft² gross | 18 580 608 | `residential` |
+  | Business areas | 150 ft² gross | 13 935 456 | `office`, `workplace`, `clinic` |
+  | Mercantile | 60 ft² gross | 5 574 182 | `shop`, `store`, `bakery`, `pharmacy`, `hardware` |
+  | Assembly without fixed seats, unconcentrated (tables and chairs) | 15 ft² net | 1 393 546 | `cafe`, `diner`, `restaurant` |
+  | Airport terminal, waiting areas (the closest row for a rail station hall or ticket office) | 15 ft² gross | 1 393 546 | `station`, `ticket-office` |
+  | Library, reading rooms | 50 ft² net | 4 645 152 | `library` |
+  | Outdoor | none | — | any place tagged `outdoor`: no limit (checked first) |
+  | Any other role tag | none | — | no limit; listed by `validate` (M2, M-20) |
+
+  The tag names are content vocabulary read in one module, as `sleep` reads `residential` in one place
+  (`systems/sleep/src/place.rs` `SLEEPING_TAG`). The mapping is part of the pack's version: changing it changes
+  results and bumps the pack's version. Q-LTa-5 asks the operator to confirm the station row. **The implementer
+  re-reads every factor from the ICC's public-access text of the 2021 IBC and records the URL and read date in the
+  module's doc comment and in §11; until read, the row is `status: verify` and the derivation for it refuses
+  (`bodies-occupancy-unverified`) rather than guessing (tools-first).**
+- **The residential form [Q-LTa-3].** For a place with recorded residents (`residents_of(place)` non-empty — a home
+  is a place someone lives in, whatever its tags; `home` does not depend on `sleep`'s vocabulary, `pr-home-pack.md`
+  Q7), the effective limit is:
+  - **(A, frozen wording)** `max(load, residents + 4)`; or
+  - **(B, recommended)** `load + residents`: a household may host as many guests as the code load of its floor. For
+    the frozen design's reference flat (75 m² → load 4) the two agree; B removes the constant 4, which was itself
+    "the IBC's figure for a residential room of 75 m²" (D-LT-4 rule 1).
+
+  The residents count is read at the moment of the question, so it needs no stored copy and follows `home` exactly.
+
+### 3.3 Admission (bodies `admits`)
+
+`BodiesSystem::admits(world, arriving)`:
+
+1. The place `to.place` has no `PlaceShape` with an `occupancy` → admitted (inert where its state is absent).
+2. `home_of(arriving.person) == Some(to.place)` → admitted: **a resident is never refused at their own door (M2,
+   M-19).**
+3. `present` = the living Persons whose presence is in `to.place` (`standing_in`, plus any with a position-less
+   presence there). `present ≥ limit(to.place)` → refused
+   `Rejection::System { code: "place-full", detail: "<place name> holds its occupancy of <limit>" }`.
+4. Otherwise admitted.
+
+Everyone present counts toward `present`, residents included (D-LT-4 rule 3: "a place that holds `occupancy`
+people"). Guests can therefore fill a home while its residents are out, and the residents still get in (rule 2).
+
+### 3.4 The genesis capacity count (bodies)
+
+For a place with a limit, the population its floor must hold becomes
+
+```text
+held = min(reach, limit + residents)        needed = 4·(held − 1) + 1  (+ the objects' blocks, unchanged)
+```
+
+- `limit + residents` is the most people the place can ever hold: non-residents are admitted only while fewer than
+  `limit` are present, and then every resident may still arrive.
+- For a place without a limit, `held = reach`: `ARC-340` unchanged.
+- Both call sites in `genesis.rs` (place-shaped and object-placed) use one function `held(world, place, shape)`.
+- **Authored over-occupancy (F-a-3):** a place whose non-residents authored into it at genesis exceed `limit` is
+  refused `bodies-over-occupancy`, naming the place, the count and the limit. Otherwise E3's guarantee could fail on
+  the first resident who walks in.
+- **Order (F-a-4):** if C0 finds `Home` already reduced when `place-shaped` is checked, `residents_of` is read
+  directly. If not, `bodies` additionally re-runs `held` for a home place when it hears `housed` (decoded through
+  home's published `Housed` type, `ARC-28`), so the check is made once the residents are known, whatever the order.
+  C0 records which applies; the second is the existing object-placed precedent (a check deferred to the generation
+  where its inputs exist).
+
+### 3.5 What `validate` reports
+`mineworld validate` lists, under one heading, every place with `occupancy: ibc` whose tags map to no use, with "no
+limit". C2 audits the `validate` report seam (`tools/cli/src/main.rs` ~l. 866) and adds the listing there; it is
+information, not a refusal (M2).
+
+### 3.6 The two gate questions (`CLAUDE.md` §4, `ENGINEERING_RULES.md` §§11–12, 22)
+- **3D embodied client.** Admission is decided at the doorway crossing, on the server, from semantic state (who is in
+  the place, whose home it is). A Minecraft-like client walking through a door sends the same `walk-step`/`move` and
+  receives `place-full` or a `turned-away` walk end. No client geometry or navmesh is involved. **Yes.**
+- **2D and 3D share it with no duplicated logic.** Both clients only render the rejection reason and the walk ending
+  from the one shared locale file (`clients/shared/settings/locale`). Neither evaluates occupancy. **Yes.**
+
+### 3.7 The reuse question, both halves (`REUSE_POLICY.md`)
+- **Are we reinventing a wheel?** Occupancy *data* is reused: the IBC table is the published standard, not a
+  MineWorld invention. The *mechanism* (count people present against a number at a door) is a few lines over state
+  `bodies` and `presence` already own. Crowd-simulation libraries (e.g. Vadere, JuPedSim, MIT/LGPL) model egress
+  flow and density, not admission to a semantic Place, and would force their own execution model on movement.
+  Declined; no new dependency, so no `DEP-` record is required; the choice is recorded in the ARC amendment.
+- **Are we forcing a wheel where it does not fit?** Using an egress-design maximum as an admission limit is a stated
+  approximation (D-LT-4 rule 1), kept explicit in the record and opt-in per place (Q-LTa-2).
+
+---
+
+## 4. Invariants this PR keeps (from the parent §14.1, specialised)
+
+- **I-a-1 (= I-LT-1, I-LT-6).** No bundled world changes behaviour: with no `occupancy` authored anywhere, every
+  journal row of every bundled world's parity run is byte-identical to the base build's. Fingerprint lines that name
+  pack versions may move only as Q-LTa-4 allows.
+- **I-a-2 (= I-LT-7).** `bodies` alone decides admission and placement. presence asks and records. movement routes
+  the answer and writes only its own `Walking` and `walk-ended`. `bodies` reads `home` through `home_of` and
+  `residents_of` only; `home` gains nothing.
+- **I-a-3.** One function (`presence::admission`) answers the question for the dispatch and for every arrival build.
+- **I-a-4.** E3 never panics in a world that passed genesis: every admissible population fits (§3.4).
+- **I-a-5.** A resident is never refused `place-full` at their own home.
+- **I-a-6.** An unmapped role tag never yields a limit.
+- **I-a-7.** The kernel is untouched.
+
+---
+
+## 5. Tests and their owners (test rules §26)
+
+| Failure class | Owner | Test |
+| --- | --- | --- |
+| Seam semantics: `admits` asked only on entering; first refusal wins; default inert | Unit/contract in `systems/presence` | a test resolver that refuses one place; within-place arrivals never ask it; no resolver → `admission == admit` |
+| `move` and `walk-step` route the refusal; the walk ends `turned-away`, nobody moves, host stops stepping | Integration in `systems/movement/tests` with a test resolver | facts listed exactly; `is_walking` false after |
+| Derivation arithmetic and table lookups; decode forms and refusals | Unit in `systems/bodies` (`occupancy.rs`) and section decode tests (`tests/layout_section.rs` pattern) | hand-computed loads for the §2.3 rooms; `ibc`, `12`, `0`, `-1`, `"many"` |
+| Admission and resident exemption against real geometry | Integration in `systems/bodies/tests` (`scenarios.rs` pattern) | limit + 1 non-residents; full home + resident; unmapped tag |
+| Genesis count, over-occupancy refusal, housed order | Integration in `systems/bodies/tests/genesis.rs` | a 100-reach world whose shop has limit 10 loads; the same with `occupancy` removed is refused `bodies-capacity` (M-6) |
+| Crate isolation | `systems/bodies/tests/isolation.rs` | `bodies` uses only `home_of`, `residents_of`, `Housed` from `mineworld-home` |
+| Real-binary lifecycle: create → load → act → refuse → persist → restart → verify | `tools/cli/tests/occupancy.rs` (new), the `home.rs` `kill_and_resume` and `bodies_yard_restart.rs` patterns | §6 C4 |
+| Existing-world parity | `tools/cli/tests` base-build parity (`scripts/ci_parity.py`, the N2 journal-row method) | journal rows byte-identical for Market Town, Social Café, Lakeside, bodies-yard |
+| Real-LLM Gate | **NOT REQUIRED.** No LLM-facing semantics change; no paid call (I-LT-9) | — |
+| Terminal CI | impact-selected CI on the exact final head (`scripts/ci_impact.py`) | — |
+
+Mutants (each must turn a named test red; recorded in §11):
+
+| ID | Mutation | Caught by |
+| --- | --- | --- |
+| M-5 (parent) | occupancy ignored at admission | C3/C4 occupancy test (the limit + 1-th person admitted) |
+| M-6 (parent) | capacity uses reach again | C3 genesis test (100-reach world refused) |
+| M-19 (parent) | residents counted against occupancy at their own door | C3/C4 resident test (P-11 shape) |
+| M-20 (parent) | an unmapped role tag defaults to occupancy 0 or 1 | C2 unmapped-tag test; C3 (no refusal) |
+| M-a1 | `admission` asked in `move`'s validate but not in the arrival build | C1 walk-step test (a walk crosses into a full place) |
+| M-a2 | `walk-step` refusal leaves `Walking` recorded | C1 (`is_walking` true after; the host would step forever) |
+| M-a3 | `held` omits `+ residents` | C3 E3 test: fill a home with guests, walk every resident in — panics |
+| M-a4 | `admits` asked for within-place strides | C1 (a full place's own occupants cannot take a step) |
+| M-a5 | derived load recomputed at runtime instead of stored | C4 restart test with a table edit simulated in a unit seam: stored load wins |
+
+---
+
+## 6. Commit plan
+
+Each commit tracks implementation, validation and review separately (`[ ]` until done with evidence in §11).
+Commit with `git commit -F`. Re-read every file before editing.
+
+### C0 — Base and re-audit (Markdown only)
+1. **Goal.** Confirm the base and settle the four audit items this design leaves to repository truth (F-a-4, F-a-5,
+   the schema-version precedent, consumers of `walk-ended`), before code.
+2. **Scope.** §11 of this file only. Non-goal: any code.
+3. **Plan.**
+   - [ ] Implementation: record the base commit; record the kernel's genesis order of `housed` vs `place-shaped`
+     (F-a-4); list every runtime caller of `presence::arrivals` with `from = None` (F-a-5); read the ARC-25 /
+     ARC-370 precedent and state which versions this PR bumps (Q-LTa-4); list every consumer of `walk-ended`'s
+     outcome in Rust, Python and GDScript.
+   - [ ] Validation: N/A (no code). Each finding cites file and line.
+   - [ ] Review: check each finding against this design's §3; any that contradicts it is a recorded deviation.
+4. **Validation.** None.
+5. **Acceptance.** §11 holds the base, the four findings with citations, and the version list.
+6. **Edge cases.** A runtime first placement that cannot be refused by its caller (no error path) stops the PR and
+   goes to the operator.
+7. **Commands.** `git log`, `grep`, reading.
+8. **Boundary.** Markdown only.
+
+### C1 — presence's admission question and movement's routing (`ARC-39` amendment)
+1. **Goal.** The seam exists and is inert: §3.1. Separate from bodies so that the contract change is reviewable on
+   its own and proven not to move any world.
+2. **Scope.** `systems/presence/src/resolve.rs` (`ArrivalResolver::admits`, `admission`, driver), `src/lib.rs`
+   (export), `systems/movement/src/system.rs` (`move` validate; `walk-step` resolution), `src/event.rs` (`Ended::
+   TurnedAway`), `systems/movement/README.md`, `systems/presence/README.md`, `docs/decisions/ARC-<n>.md` (amends
+   `ARC-39`) and `INDEX.md`, `docs/MODULE_SPEC.md` (walk endings), the shared locale `walk` ending string if one is
+   shown. Non-goal: any `bodies` change.
+3. **Plan.**
+   - [ ] Implementation: add `admits` with the default; add `admission`; make the driver call it; route it in
+     `move` validate; end a refused walk `turned-away` before `arrived`; consumers found in C0 accept the outcome.
+   - [ ] Validation: presence unit tests with a test resolver (entering vs within-place; first refusal wins; default
+     inert); movement integration tests (`move` refused with the resolver's code; `walk-step` ends `turned-away`,
+     no `arrived`, `Walking` removed); M-a1, M-a2, M-a4 planted and caught; the full movement and presence test
+     suites green; a Market Town 2-day base-build parity run, journal rows identical.
+   - [ ] Review: every arrival path still goes through one driver; no pack can now refuse inside a place; the
+     amendment text states the one new power and nothing else.
+4. **Validation.** As above. Negative: a resolver refusing with a non-`System` rejection is still passed through
+   (presence does not re-code it); no resolver registered → identical.
+5. **Acceptance.** With no resolver overriding `admits`, the Market Town and bodies-yard parity runs are
+   journal-identical to the base build; the new tests pass; each mutant turns a named test red.
+6. **Edge cases.** An admission refusal of a newcomer's first placement propagates through the newcomer path's
+   existing refusal (C0's list); a `move` whose stride is within the place never asks.
+7. **Commands.** `cargo test -p mineworld-presence -p mineworld-movement`, `cargo clippy -p … -D warnings`,
+   `cargo fmt --check`; parity through `/Users/yuema137/mineworld-worktrees/cast-slots/with-slot.sh`.
+8. **Boundary.** Seam and routing only.
+
+### C2 — `body.occupancy`: decode, derivation, table, report
+1. **Goal.** Occupancy is place data, stored resolved, cited (§3.2, §3.5).
+2. **Scope.** `systems/bodies/src/section.rs`, `component.rs` (`PlaceShape.occupancy`), new `occupancy.rs`,
+   `event.rs` (encode), the generated schema (`docs/reference/schema/…`), `docs/MODULE_SPEC.md` `body:`,
+   `systems/bodies/README.md`, `tools/cli` `validate` listing. Non-goal: admission.
+3. **Plan.**
+   - [ ] Implementation: the two forms; `Occupancy { load, basis }`; the table with its citation, read date and URL
+     re-read from the ICC public-access text; `skip_serializing_if`; the `validate` listing.
+   - [ ] Validation: unit loads for the §2.3 rooms; decode refusals; a bundled world's `place-shaped` facts
+     byte-identical (no field); `validate` lists an unmapped `ibc` place; M-20 planted and caught.
+   - [ ] Review: no factor typed without its citation; integer arithmetic only; the mapping is in one module.
+4. **Validation.** As above.
+5. **Acceptance.** Every bundled world's genesis facts are byte-identical; the table cites and dates every row.
+6. **Edge cases.** A row not yet re-read → `bodies-occupancy-unverified` at seeding, never a guess. A floor so small
+   the load is 0 → 1.
+7. **Commands.** `cargo test -p mineworld-bodies`, clippy, fmt; schema regeneration command per `ARC-90`.
+8. **Boundary.** Data and report only.
+
+### C3 — Admission, resident exemption, the genesis count
+1. **Goal.** §3.3 and §3.4: `place-full`, residents always in, `min(reach, limit + residents)`, over-occupancy
+   refused, housed order handled.
+2. **Scope.** `systems/bodies/src/resolve.rs` (`admits`), `genesis.rs` (`held`, both call sites,
+   `bodies-over-occupancy`, the `housed` re-check if C0 needs it), `system.rs` (subscription if needed),
+   `Cargo.toml` (`mineworld-home`, commented as the precedent), `tests/isolation.rs`, `docs/decisions/ARC-<n>.md`
+   amending `ARC-340`, `docs/MODULE_SPEC.md`.
+3. **Plan.**
+   - [ ] Implementation: as stated, with Q-LTa-3's chosen residential form.
+   - [ ] Validation: bodies integration tests: limit + 1; a home of residents r filled with guests, each resident
+     admitted, the next guest refused, the floor holds everyone (P-11 shape, no E3 panic); a 100-reach town whose
+     rooms have limits loads, the same without `occupancy` is refused `bodies-capacity`; over-occupancy refused;
+     isolation test; M-5, M-6, M-19, M-a3 planted and caught.
+   - [ ] Review: E3's guarantee re-derived in the record; no write to `home`; `admits` pure.
+4. **Validation.** As above; the full bodies suite green.
+5. **Acceptance.** The tests above pass; the mutants are red; bundled worlds' journals still identical (no limits).
+6. **Edge cases.** A person whose home is the place but who is dead → `home_of` makes no liveness claim; a dead
+   person cannot act, so no case arises; recorded. A place with residents but no `occupancy` → no limit.
+7. **Commands.** `cargo test -p mineworld-bodies`, clippy, fmt.
+8. **Boundary.** bodies only.
+
+### C4 — Real-binary lifecycle, clients' reason, parity evidence
+1. **Goal.** The integration checkpoint of §1.2, and the shared client label.
+2. **Scope.** `tools/cli/tests/occupancy.rs` and a fixture world under `tools/cli/tests/worlds/occupancy-town/`
+   (a street, a shop with a small stated limit, a 2-resident home with `occupancy: ibc`, people placed to fill
+   them); `clients/shared/settings/locale/{en.po,zh_Hans.po,messages.pot}` (`reason.place-full`, the `turned-away`
+   string); §11 evidence. Non-goal: bundled content.
+3. **Plan.**
+   - [ ] Implementation: the fixture and the test, following `home.rs` `kill_and_resume` (server, client join,
+     intents, SIGKILL, restart) and `bodies_yard_restart.rs` (two processes, identical bytes, `replay`).
+   - [ ] Validation: the scenario passes; the run is byte-identical across two processes and after kill/restart;
+     `mineworld replay` re-executes it identically; the base-build parity of every bundled world (journal rows) is
+     recorded; one 2D client smoke shows the `place-full` reason (the `client_2d_interact.rs` pattern) — the 3D client
+     reads the same locale and needs no separate logic, recorded as such.
+   - [ ] Review: the test cannot pass vacuously (it counts a `place-full` refusal and a `turned-away` before any
+     comparison, `ARC-23`).
+4. **Validation.** As above.
+5. **Acceptance.** §1.2 observed; evidence rows in §11 with counts and wall time.
+6. **Edge cases.** Restart between a refusal and the controller's next act: the refusal left no state, so the next
+   attempt is decided afresh against the restored count.
+7. **Commands.** `cargo test -p mineworld-cli --test occupancy`; parity commands per the N2 method
+   (`sqlite3 … select revision, at, action_id, hex(entry) from journal where revision > 1`), through `with-slot.sh`.
+8. **Boundary.** Tests, fixture, locale, evidence.
+
+---
+
+## 7. Risks
+
+| Risk | Mitigation |
+| --- | --- |
+| The seam change is used later to refuse arrivals for reasons unrelated to admission | `admits` is asked only on entering a place, returns the pack's own code, and the amendment record names admission as its only purpose |
+| E3 panics in a town where a count was missed | §3.4's three counts, M-a3, the P-11 scenario; LT-f's P-1 run on Larkfield-100 |
+| A refused walk loops in the host | the walk ends (`turned-away`), M-a2 |
+| Version bumps move existing fingerprints | Q-LTa-4; journal-row parity is the proof that behaviour did not move |
+| Performance at 100 people: `residents_of` and the present count per door crossing | both O(n) scans, only on entering a place; LT-f P-1 measures |
+
+---
+
+## 8. Execution contract (filled, not approved)
+
+```text
+PROJECT / PR:            research-use — LT-a "per-place occupancy, place-full, residents admitted" (Step LT,
+                         pr-large-towns.md §6). One PR, commits C0–C4.
+PRIMARY DESIGN DOC:      .structured-coding/plans/research-use/pr-lt-a-occupancy.md (this file)
+RELATED / BINDING DOCS:  pr-large-towns.md (FROZEN r4: §4.4, §6, §7.5 P-11, §10.3, §10.5, §14.1); CLAUDE.md;
+                         docs/CORE_CONCEPTS.md; docs/ENGINEERING_RULES.md; docs/ENGINEERING_STANDARDS.md;
+                         docs/MODULE_SPEC.md (body:); docs/REUSE_POLICY.md; ARC-39, ARC-340, ARC-26, ARC-28,
+                         ARC-75, ARC-90, ARC-25; pr-home-pack.md §8
+IMPLEMENTATION BASE:     origin/main at the PR's start, recorded in its handoff. Prerequisites: none (parent §14);
+                         this design frozen by the operator
+APPROVED SCOPE:          §1.3 of this file; nothing in §1.4
+FROZEN INVARIANTS:       §4 (I-a-1 … I-a-7) and the parent's I-LT-1, I-LT-6, I-LT-7, I-LT-9
+APPROVED SEQUENCE:       C0 → C1 → C2 → C3 → C4 (§6)
+VALIDATION BUDGET:       unit/integration/static tests unrestricted; real-binary and parity runs through
+                         /Users/yuema137/mineworld-worktrees/cast-slots/with-slot.sh, each ≤ ~15 min, total
+                         ≤ ~1 h wall; no local full-workspace test run while other lanes are active
+                         (memory local-load-ci-gate; CI is the gate); no paid model call (I-LT-9)
+REQUIRED LIVE DOCS:      this file §11
+HANDOFF FILE:            .structured-coding/plans/research-use/handoff-lt-a.md (created by the implementation
+                         session)
+ENDPOINT AUTHORITY:      implementation + local validation: authorized once frozen
+                           source: the parent's execution contract (§14, operator freeze 2026-12-13); unresolved
+                           until this design is frozen by the operator
+                         semantic commits: authorized
+                           source: same; working rules §14
+                         branch push / PR create-update: authorized for the implementer's own feature branch;
+                         never force-push, never push main
+                           source: operator grant 2026-11-27 (CLAUDE.md §3.4)
+                         CI repair to review readiness: authorized
+                           source: CLAUDE.md §3.4; working rules §21
+                         merge: never by the implementation session; the primary merges only under CLAUDE.md
+                         §3.4's conditions
+IMPLEMENTER MODEL:       Opus (parent Q-LT-10: LT-a touches determinism and a frozen decision)
+POST-MERGE SYNC OWNER:   the primary owns pr-large-towns.md §6/§15 and overall.md; the implementation session owns
+                         this file's §11, merge identity, evidence and deviations
+NORMAL STOP CONDITION:   LT-a READY FOR OPERATOR REVIEW — DO NOT MERGE
+STOP CONDITION:          C0–C4 complete + their validation + PR opened + impact-selected CI green on the exact
+                         final head
+MATERIAL-DEVIATION STOP: any change to §3's contracts beyond the operator's §9 answers, to §4, or to the parent's
+                         frozen sections
+MERGE AUTHORITY:         never without explicit authorization
+```
+
+---
+
+## 9. Questions for the operator
+
+| # | Question | Options | Recommendation |
+| --- | --- | --- | --- |
+| **Q-LTa-1** | The arrival seam (`ARC-39`) forbids a resolver to refuse an arrival, and D-LT-4 says "movement asks no new question". Admission at the door needs one of them to change. How? | **A.** Amend `ARC-39`: a resolver may refuse an arrival that *enters* a place (`admits`, default admitted), asked by one presence function that `move`'s validate and every arrival build share; a refused walk ends `turned-away`. **B.** movement reads `bodies`' occupancy directly. **C.** Refuse only at resolution, no movement change | **A.** It keeps `bodies` the only decider and presence the only recorder (I-LT-7). B moves a `bodies` rule into movement (two owners). C leaves the walk recorded, so the host steps a refused walker every stride for ever |
+| **Q-LTa-2** | Derived occupancy is below reach in four existing places (§2.3: Market Town store 10 < 12, workplace 4 < 12; Lakeside bakery 8 < 10, boathouse 8 < 10), so D-LT-4 rule 5 is false and default-on derivation is not invisible (I-LT-6). How should derivation be enabled? | **A.** Opt-in per place: `body.occupancy: ibc` or a number; absent = no limit; LT-c writes `ibc` on every Larkfield place. **B.** Default on; re-baseline Market Town, Social Café and Lakeside where it matters. **C.** Default on, with a world-level switch | **A.** No existing world changes, rule 5 holds vacuously, and the generator states the limit on every place it builds. B breaks I-LT-1. C needs a world-level section `bodies` does not have |
+| **Q-LTa-3** | D-LT-4 leaves the residential rule's final form to this design. Which? | **A.** `max(load, residents + 4)` (the frozen wording). **B.** `load + residents` | **B.** It is the same for the reference 75 m² flat and removes the constant 4 (`tools-first-no-hand-tuning`): a household may host as many guests as its floor's code load |
+| **Q-LTa-4** | Version bumps required by `ARC-25` (bodies, possibly movement's `walk-ended` schema) move the genesis/composition fingerprint lines of every bundled world with bodies, while every journal row stays byte-identical. Is that within I-LT-1? | **A.** Yes, as for N2 (`sleep-until`, commit `e0f22c7b0`: "summary identical except … fact fingerprint"). **B.** No: no bump, accept that an older binary could resume a newer save | **A.** It is the repository's precedent, and journal identity proves behaviour did not move |
+| **Q-LTa-5** | Which IBC row applies to a rail station hall and ticket office? IBC Table 1004.5 has no rail-station row | **A.** "Airport terminal — waiting areas", 15 ft² gross. **B.** "Assembly — standing space", 5 ft² net. **C.** No limit (as outdoor) | **A.** It is the closest published row for a passenger waiting area, and is the more conservative of A and B |
+
+---
+
+## 10. Fit with the other LT designs
+- **LT-s** (`pr-lt-s-sleep-home.md`) uses the same read of `home` (`home_of`, `residents_of`) from `sleep`. An invited
+  guest is still subject to the home's occupancy: an invitation is permission to sleep, not admission past a full
+  door.
+- **LT-c** writes `occupancy: ibc` on every generated place if Q-LTa-2 is answered A, and prints the derived limits in
+  its plan report (parent §5.3 step 7).
+- **LT-f** P-9 tabulates `place-full` refusals by roster position; P-11 is this PR's C3/C4 scenario at Larkfield
+  scale.
+
+---
+
+## 11. Ledger (live)
+
+### 11.1 Evidence
+- 2026-12-13, design session: the audit of §2 at `3b85e933e`; the occupancy table of §2.3 computed from the place
+  files listed there.
+
+### 11.2 Deviations from the parent
+- D-LT-4 rule 3–4 ("movement asks no new question"): proposed amendment Q-LTa-1.
+- D-LT-4 rule 1/5 (derived by default; derived ≥ reach in every existing world): measured false, proposed Q-LTa-2.
+- Neither is applied until the operator rules.
