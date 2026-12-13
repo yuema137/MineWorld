@@ -19,7 +19,25 @@ PR #826, head `11d177dee`); this file never overrides it.
 
 ## Current checkpoint
 
-Started 2026-12-12. Worktree created; C1 in progress.
+- C1 `d125bf36a` (reasoning + effort), C1b `d2336d7cc` (caching + Usage), C2 `e7f352a4e` (requests_sent): committed.
+- C3 (gate route) in progress: harness `config_text` extracted; fixtures `tools/cli/tests/fixtures/correction-gate/`
+  {qwen,luna,haiku}.toml; Python loader test `test_gate_routes.py`; warm-up `--kind`.
+
+## Ledger (pending transfer into the design's §10 once #826 is on this branch)
+
+The design doc is not on main yet (#826 open), so its live ledger cannot be edited on this branch without
+duplicating the whole file into the PR. Decision: keep the entries here and fold them into §10 when HB-a rebases
+on a main containing #826 (before C4, which needs a rebase anyway).
+
+| Date | Event | Evidence |
+| --- | --- | --- |
+| 2026-12-12 | Base `e4c93825b`; branch `feat/haiku-backend-hb-a` | git |
+| 2026-12-12 | C1: mapping per D-H-3; `unset`/`unset` byte golden verified against the base adapter (test run with the base `anthropic_messages.py` stashed: PASS). Mutants M1, M2, M3, M10, M15 caught (5, 5, 5, 1, 2 failing tests). `Effort` and `PromptCache` literals live in `backend/providers.py` beside `Reasoning` | targeted pytest 70 passed; ruff, pyright clean |
+| 2026-12-12 | C1b: `Usage` fields + validator; `_parse` total. Bounded deviation: the design names `tests/fixtures/` for cassettes, but the committed cassettes are `tests/cassettes/*.jsonl` (fixtures holds only a decisions file); the golden covers `tests/cassettes/` (4) + 32 evidence cassettes, sha256 frozen at `e4c93825b`. A completeness check was dropped (it would make every evidence-adding PR edit this test); instead any later cassette must round-trip too. Mutants M11, M12, M14 caught (2, 3, 35). Adapter test helpers moved to `tests/anthropic_support.py` | targeted pytest 151 passed |
+| 2026-12-12 | C1b review: the only runtime reader of `Usage` is `gateway.py` (charges input+output, now the total: intended). `record.py` serializes it (golden). Follow-ups out of scope: `research-use/evidence/experiments-1/lm/spend.py` prices raw `input_tokens` (with caching, over-reports; HB-b replaces it); `cli_bridge.py` reports the Claude CLI's own `input_tokens` (pre-existing, not touched) | source audit |
+| 2026-12-12 | C2: `SENT_EVENT` moved to `backend/model.py`. Mutants M4 (answered path), M4b (no trace hook), M4c (no once-guard) caught | 4 new tests; 41 adapter/fallback tests pass |
+| 2026-12-12 | C3 bounded deviation: D-H-8's written block predates R1; the §9 invariant "reasoning off, effort medium, prompt_cache system for every Haiku run" binds, so the `anthropic` route also writes `effort = "medium"` and `prompt_cache = "system"` | design §9 |
+| 2026-12-12 | Process notes: one python heredoc (editing `providers.py`) and one shell heredoc (writing the C1 commit-message file) were used against the session rules; no further use (Write/Edit tools instead) | — |
 
 ## Exact next actions
 
