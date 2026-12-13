@@ -16,12 +16,13 @@
 //! controller speaks first and walks.
 //!
 //! **It is a function.** [`PacedRuleController::decide`] takes `&self`: what it attempts is a pure
-//! function of its seed, its pace and the observation, and the compiler says so. Every choice is a
-//! mix of `(seed, observer, instant)`. "Answer each line once" is kept without a record of having
-//! answered: the run consults each seat once per `pace`, never two seats at one instant, so a line
-//! heard at `h` lies in exactly one of its listener's windows `[t − pace, t)` (`ARC-27` note 2026-11-27:
-//! a line stamped at a consult's own instant reaches the listener after that consult, so it is the next
-//! window's). A controller rebuilt
+//! function of its seed, its pace, the time since its last consult and the observation, and the compiler
+//! says so. Every choice is a mix of `(seed, observer, instant)`. "Answer each line once" is kept without a
+//! record of having answered: each consult's window is `[t − elapsed, t)`, the world time since the seat's
+//! previous consult, so consecutive windows tile time and a line heard at `h` lies in exactly one of them
+//! (`ARC-27` note 2026-11-27: a line stamped at a consult's own instant reaches the listener after that
+//! consult, so it is the next window's; `ARC-392`: a host consults an addressed seat one second after the
+//! line). A controller rebuilt
 //! after a restart therefore decides exactly as the one that died — which is what lets a killed run
 //! finish the same world (`AC-6` with controllers in the loop).
 //!
@@ -34,6 +35,24 @@
 //! world's geometry holds (`DECISIONS.md` `ARC-75`). The strides are asked one at a time through
 //! [`PacedRuleController::step`], at the cadence of whoever drives the controller. No route, stride or
 //! wall is computed here.
+//!
+//! # Classes of chance (`ARC-392`)
+//!
+//! ```text
+//! condition    fires when the world says so; no draw, or a draw of which    asleep, commute, vote, eat, bed,
+//!              one; cadence changes only its latency                         fetch, boss, price; draws 2–6,
+//!                                                                            10–12, 15
+//! reactive     a chance per stimulus, never converted: each line and each    1 (answer, 75), 8 (accept, 70)
+//!              invitation is considered once
+//! initiative   a rate per world hour, converted at each consult to           0 (greet, approach, door,
+//!              p = min(1, λ·elapsed) (chance_ppm); the 900 s chances read    wander), 9 (invite, join,
+//!              as rates, so at 900 s nothing moves                           leave), 13 (agenda), 14
+//!                                                                            (offered), 16 (sit)
+//! thinning     a fixed share in front of initiatives, never converted        16 while seated (the hold)
+//! ```
+//!
+//! RP-b2 replaces the social rates (draw 0's greeting, draw 9) by a calibration to ATUS 2025 once lines take
+//! speaking time (CC-d); every other rate stays its 900 s chance (`pr-research-parity.md` §5.4).
 //!
 //! # The draws
 //!
@@ -74,7 +93,7 @@ use mineworld_group_activity::{
     AcceptInvitation, DeclineInvitation, Invite, JoinGroupActivity, LeaveGroupActivity,
 };
 // The seeded draws, moved verbatim to the trait crate every model shares (DL-a SD-DLa-2).
-use mineworld_decision::{Draw, PerHour, mix};
+use mineworld_decision::{Draw, PerHour, chance_ppm, mix};
 use mineworld_movement::{Destination, Passage, WalkStep, WalkTo};
 use mineworld_sleep::SleepUntil;
 use serde_json::Value;
@@ -101,29 +120,36 @@ const CLOSE_ENOUGH: i64 = 1_500;
 const WANDER_AXIS: i64 = 1_400;
 
 /// Out of 100: how often an in-window line is answered at all. Below 100 so that conversations end
-/// and people get on with walking — a rule's version of losing interest.
+/// and people get on with walking — a rule's version of losing interest. *Reactive*: a chance per line,
+/// never converted (`ARC-392`).
 const ANSWERS: u64 = 75;
 
-/// Out of 100, cumulative: greet, approach, head for a doorway, wander; the rest is standing still.
-const GREETS_BELOW: u64 = 20;
-const APPROACHES_BELOW: u64 = 50;
-const LEAVES_BELOW: u64 = 62;
-const WANDERS_BELOW: u64 = 85;
+/// The walking roll's *initiatives*, sharing draw 0 (`ARC-392`): greet, approach, head for a doorway, wander;
+/// the rest is standing still. Each is its 900 s per-consult band read as a rate (20, 30, 12 and 23 in 100),
+/// and the bands stay cumulative: `[0, λ_greet·Δt)`, then `+ λ_approach·Δt`, and so on.
+pub(crate) const GREETS: PerHour = PerHour::per_consult(20, 900);
+pub(crate) const APPROACHES: PerHour = PerHour::per_consult(30, 900);
+pub(crate) const LEAVES: PerHour = PerHour::per_consult(12, 900);
+pub(crate) const WANDERS: PerHour = PerHour::per_consult(23, 900);
 
 /// In a place with more than one doorway — a street, which every other place opens onto — heading
-/// for a door takes the bands from greeting up to here: people greet whoever they pass, and otherwise
-/// mostly walk on. Without it a person on a street of five doors twelve to eighteen metres apart
-/// spends most of a day getting to any of them (`step-09-social.md` C3).
-const PASSES_THROUGH_BELOW: u64 = 80;
+/// for a door takes the band after greeting, 60 in 100 per 900 s consult read as a rate: people greet whoever
+/// they pass, and otherwise mostly walk on. Without it a person on a street of five doors twelve to eighteen
+/// metres apart spends most of a day getting to any of them (`step-09-social.md` C3).
+pub(crate) const PASSES_THROUGH: PerHour = PerHour::per_consult(60, 900);
 
 /// How long a person keeps heading for the same door, in simulated seconds: six hours. Which door is a
 /// draw over `(seed, observer, instant ÷ this)`, so it is still a pure function of the observation —
 /// and it keeps a person from changing their mind about where they are going at every consult.
 const DOOR_WINDOW: i64 = 21_600;
 
-/// The busiest of this rule's draws, as a rate (`ARC-392`): the agenda's 90 in 100 per 900 s consult, which is
-/// above the walking roll's 85. A host refuses a consult period longer than its inverse, 1 000 s.
-pub(crate) const BUSIEST_DRAW: PerHour = PerHour::per_consult(agenda::FOLLOWS_AGENDA as u32, 900);
+/// The busiest of this rule's draws, as a rate (`ARC-392`): the agenda's 90 in 100 per 900 s consult (draw 13), above
+/// the walking roll's 85 (draw 0), the social roll's 18 (draw 9), the rest band's 50 (16) and the offered band's 20
+/// (14). A host refuses a consult period longer than its inverse, 1 000 s.
+pub(crate) const BUSIEST_DRAW: PerHour = agenda::FOLLOWS_AGENDA;
+
+/// The walking roll's busiest sum, which `BUSIEST_DRAW` must cover (checked in `paced_tests.rs`).
+pub(crate) const WALKING_ROLL: PerHour = GREETS.plus(APPROACHES).plus(LEAVES).plus(WANDERS);
 
 /// Every action type this rule builds a request for by name: its own bands decide them, so the generic
 /// offered band leaves them out of its draw (`offered.rs`, `DECISIONS.md` `ARC-151`). A band that comes to
@@ -151,11 +177,16 @@ pub(crate) const DECIDED_BY_NAME: [ActionTypeId; 14] = [
     ActionTypeId::from_static(crate::rest::STAND),
 ];
 
-/// A Person whose actions are a seeded rule, consulted every `pace` simulated seconds.
+/// A Person whose actions are a seeded rule, consulted on a lattice of `pace` simulated seconds and, when
+/// addressed, one second after the line (`ARC-392`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PacedRuleController {
     seed: u64,
+    /// The host's lattice period: the look-ahead of the condition rungs (`Consult::period`).
     pace: SimDuration,
+    /// The world time since the previous consult: the answer window and every initiative's exposure
+    /// (`Consult::elapsed`, `ARC-392`).
+    elapsed: SimDuration,
     /// The commute policy and the host's stride cadence; [`None`] plans no commute (`commute.rs`).
     commute: Option<(Commute, SimDuration)>,
     /// The boss policy, for a manager offered `penalize`; [`None`] penalizes nobody (`boss.rs`).
@@ -172,12 +203,13 @@ impl PacedRuleController {
     /// A controller with this seed, consulted every `pace` seconds by whoever drives it, planning no
     /// commute: it sets out for every part of its day when the part begins.
     ///
-    /// The pace is the controller's to know because its answering window is one pace long; a driver
-    /// that consulted it at another rate would make it answer lines twice or never.
+    /// The pace is the look-ahead of its condition rungs, and the answer window and initiative exposure of a
+    /// consult one pace after the last; a consult sooner says so with [`Self::since`].
     pub const fn new(seed: u64, pace: SimDuration) -> Self {
         Self {
             seed,
             pace,
+            elapsed: pace,
             commute: None,
             boss: None,
             needs: None,
@@ -186,6 +218,14 @@ impl PacedRuleController {
                 stances: Vec::new(),
             },
         }
+    }
+
+    /// The same controller, consulted `elapsed` after its previous consult rather than one pace (`ARC-392`): a
+    /// host's reply consult, or a lattice consult after one.
+    #[must_use]
+    pub const fn since(mut self, elapsed: SimDuration) -> Self {
+        self.elapsed = elapsed;
+        self
     }
 
     /// The same controller, voting by `governance`'s stances where a ballot is open (`ARC-380`).
@@ -314,7 +354,8 @@ impl PacedRuleController {
         }
         // A seller prices one ask per slot of its pricing period, with no draw (`price/`, `ARC-117`). The
         // default block holds every price, so nothing here changes.
-        if let Some(priced) = price::seller_band(observation, self.pace, &self.pricing) {
+        // Slot windows tile time like answer windows, so they are the time since the last consult.
+        if let Some(priced) = price::seller_band(observation, self.elapsed, &self.pricing) {
             return Some(priced);
         }
         // Tired where the world lets me sleep: go to bed, with the alarm set for work, no draw
@@ -360,7 +401,7 @@ impl PacedRuleController {
                 .as_ref()
                 .is_some_and(|agenda| agenda::is_there(observation, agenda));
         if let Some(agenda) = mine.as_ref().filter(|_| !at_agenda)
-            && agenda::follows(&draw)
+            && agenda::follows(&draw, self.elapsed)
             && let Some(walked) = head_for(observation, agenda.place())
         {
             return walked.request();
@@ -369,9 +410,9 @@ impl PacedRuleController {
         // place would leave it anyway. Part of nothing: sometimes invite somebody, or join somebody.
         let member = in_activity(observation);
         let social = if member {
-            social::maybe_leave(observation, &draw)
+            social::maybe_leave(observation, &draw, self.elapsed)
         } else {
-            social::initiative(observation, &draw)
+            social::initiative(observation, &draw, self.elapsed)
         };
         if social.is_some() {
             return social;
@@ -382,7 +423,7 @@ impl PacedRuleController {
         // activity's talk and walks, so the band neither takes its draw nor sends it to a seat
         // (AC-FAD-1; bounded correction D-d1-4).
         let staying = !member && (mine.is_none() || at_agenda);
-        if let Some(decided) = rest::band(observation, &draw, staying) {
+        if let Some(decided) = rest::band(observation, &draw, staying, self.elapsed) {
             return decided;
         }
         // What the world offers complete — an action of a pack this controller was never compiled
@@ -395,9 +436,14 @@ impl PacedRuleController {
                     || NeedsPolicy::nourishes_by_chance(observation, affordance)
             })
         };
-        if let Some(offered) =
-            offered::attempt(observation, &draw, &DECIDED_BY_NAME, &beyond, &self.pricing)
-        {
+        if let Some(offered) = offered::attempt(
+            observation,
+            &draw,
+            &DECIDED_BY_NAME,
+            &beyond,
+            &self.pricing,
+            self.elapsed,
+        ) {
             return Some(offered);
         }
         // Heading for a door: never while part of an activity, never away from the agenda's place, and
@@ -408,24 +454,25 @@ impl PacedRuleController {
             Some(agenda) => head_for(observation, agenda.place()),
             None => self.leave(observation),
         };
-        let roll = draw.below(100, 0);
+        let roll = draw.ppm(0);
+        let band = |rate| chance_ppm(rate, self.elapsed);
         let passing_through = observation
             .self_location()
             .and_then(|here| doorways(observation, *here))
             .is_some_and(|doors| doors.iter().count() > 1);
-        if roll < GREETS_BELOW {
+        if roll < band(GREETS) {
             greet(observation, &draw)
-        } else if passing_through && roll < PASSES_THROUGH_BELOW {
+        } else if passing_through && roll < band(GREETS.plus(PASSES_THROUGH)) {
             leave(observation)
                 .or_else(|| wander(observation, &draw))
                 .and_then(Walked::request)
-        } else if roll < APPROACHES_BELOW {
+        } else if roll < band(GREETS.plus(APPROACHES)) {
             approach(observation, &draw)
                 .or_else(|| wander(observation, &draw))
                 .and_then(Walked::request)
-        } else if roll < LEAVES_BELOW {
+        } else if roll < band(GREETS.plus(APPROACHES).plus(LEAVES)) {
             leave(observation).and_then(Walked::request)
-        } else if roll < WANDERS_BELOW {
+        } else if roll < band(WALKING_ROLL) {
             wander(observation, &draw).and_then(Walked::request)
         } else {
             None
@@ -449,10 +496,10 @@ impl PacedRuleController {
         let history = disclosed_history(observation.entity(me)?)?;
         let newest = newest_per_speaker(&history, me);
         let now = observation.at().seconds();
-        let opened = now.checked_sub(self.pace.seconds())?;
+        let opened = now.checked_sub(self.elapsed.seconds())?;
         let (speaker, heard) = newest.iter().find(|(speaker, heard)| {
             let at = heard.at().seconds();
-            // `[now − pace, now)`: a line stamped at a consult instant is applied after that consult
+            // `[now − elapsed, now)`: a line stamped at a consult instant is applied after that consult
             // (a hosted player's line, ARC-27 note 2026-11-27), so it belongs to the next window.
             opened <= at && at < now && may_talk_to(observation, **speaker)
         })?;

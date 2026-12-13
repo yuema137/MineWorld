@@ -18,7 +18,7 @@
 //!    (ties by key)                             too_far_away, or that is not offered at all (posture offers
 //!                                              sit only within its offer range, Q-S34c3-3)
 //!    a seat refused for any other reason       never chosen: taken, crowded, forbidden, busy
-//! both on draw REST_DRAW below SITS_BELOW
+//! both on draw REST_DRAW below SITS · elapsed (ARC-392)
 //! ```
 //!
 //! Seated and staying, it holds the consult on the same draw (Q-S34d1-1, ruled 2026-11-27), so a spell lasts
@@ -34,9 +34,9 @@
 //! links a market pack (`ARC-35` check 2), as `needs` is read (`needs.rs`).
 
 use mineworld_contracts::{
-    ActionRequest, Affordance, LocalPosition, Millimetres, Observation, Rejection,
+    ActionRequest, Affordance, LocalPosition, Millimetres, Observation, Rejection, SimDuration,
 };
-use mineworld_decision::Draw;
+use mineworld_decision::{Draw, PerHour, chance_ppm};
 use mineworld_movement::Destination;
 use serde::Deserialize;
 use serde_json::Value;
@@ -56,10 +56,15 @@ pub const SIT_POINTS: &str = "sit-points";
 /// The component type posture discloses a seated person's row on, by its slug.
 pub const POSTURE_STATE: &str = "posture-state";
 
-/// Out of 100, at a consult where this band could act: how often the person sits, or sets off for a free
-/// seat. An even chance, so a person staying near a free seat sits within two consults on average. A
-/// literal, set once and never derived from what it produces (`ARC-23` rule 2), like `FOLLOWS_AGENDA`.
-pub(crate) const SITS_BELOW: u64 = 50;
+/// Where this band could act: how often the person sits, or sets off for a free seat, an *initiative*
+/// (`ARC-392`): an even chance per 900 s consult, read as a rate. A literal, set once and never derived from
+/// what it produces (`ARC-23` rule 2), like `FOLLOWS_AGENDA`.
+pub(crate) const SITS: PerHour = PerHour::per_consult(50, 900);
+
+/// Out of 100, seated and staying: how often the consult is held seated. Not converted (`ARC-392`): it is a
+/// fixed share that thins the initiatives below it, whose own chances carry the consult's exposure, so a seated
+/// person's rate of setting off stays invariant; scaling it too would scale those initiatives twice.
+pub(crate) const STAYS_SEATED_BELOW: u64 = 50;
 
 /// The draw index this band uses: new, independent of every other band's (0-6, 8-15).
 pub(crate) const REST_DRAW: u64 = 16;
@@ -214,6 +219,7 @@ pub(crate) fn band(
     observation: &Observation<Value>,
     draw: &Draw,
     staying: bool,
+    elapsed: SimDuration,
 ) -> Option<Option<ActionRequest>> {
     if !staying {
         return None;
@@ -221,10 +227,10 @@ pub(crate) fn band(
     // Seated and staying: stay seated on the same draw, before the walking roll (operator ruling
     // 2026-11-27 on Q-S34d1-1, "坐姿按推荐"). No new constant, no new draw index.
     if seated(observation) {
-        return (draw.below(100, REST_DRAW) < SITS_BELOW).then_some(None);
+        return (draw.below(100, REST_DRAW) < STAYS_SEATED_BELOW).then_some(None);
     }
     let rest = choose(observation)?;
-    if draw.below(100, REST_DRAW) >= SITS_BELOW {
+    if draw.ppm(REST_DRAW) >= chance_ppm(SITS, elapsed) {
         return None;
     }
     // `Some(None)`: already on my way there, so nothing to ask and nothing else this consult.

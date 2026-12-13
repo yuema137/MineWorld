@@ -8,7 +8,7 @@
 //! ```text
 //! the available complete affordances, in observation order,
 //!   less the action types the caller decides by name             none → this band takes no part
-//! draw OFFER_DRAW below ATTEMPTS_OFFERED (out of 100)           otherwise → this band takes no part
+//! draw OFFER_DRAW below ATTEMPTS_OFFERED · elapsed (ARC-392)      otherwise → this band takes no part
 //! the one chosen by draw OFFERED_CHOICE_DRAW                    submitted through Affordance::request
 //! ```
 //!
@@ -28,14 +28,15 @@
 //! pack offering a complete affordance to every person everywhere (step-10 C-C6, §9.3) and are never
 //! retuned for a world that behaves badly: the remedy for that is in what its packs offer.
 
-use mineworld_contracts::{ActionRequest, ActionTypeId, Affordance, Observation};
-use mineworld_decision::Draw;
+use mineworld_contracts::{ActionRequest, ActionTypeId, Affordance, Observation, SimDuration};
+use mineworld_decision::{Draw, PerHour, chance_ppm};
 use serde_json::Value;
 
 use crate::price::{self, Pricing};
 
-/// Out of 100: how often a consult that is offered something complete attempts one of the offers.
-pub(crate) const ATTEMPTS_OFFERED: u64 = 20;
+/// How often a person offered something complete attempts one of the offers, an *initiative* (`ARC-392`): the
+/// frozen 20 in 100 per 900 s consult, read as a rate.
+pub(crate) const ATTEMPTS_OFFERED: PerHour = PerHour::per_consult(20, 900);
 
 /// The draw index deciding whether to attempt: new, independent of every other band's (0–6, 8–13).
 pub(crate) const OFFER_DRAW: u64 = 14;
@@ -55,6 +56,7 @@ pub(crate) fn attempt(
     decided_by_name: &[ActionTypeId],
     excluded: &dyn Fn(&Affordance<Value>) -> bool,
     pricing: &Pricing,
+    elapsed: SimDuration,
 ) -> Option<ActionRequest> {
     let offered: Vec<&Affordance<Value>> = observation
         .affordances()
@@ -71,7 +73,7 @@ pub(crate) fn attempt(
         // A purchase a policy says is beyond what I spend by chance (`fetch.rs`, S35 N-h round 3).
         .filter(|affordance| !excluded(affordance))
         .collect();
-    if offered.is_empty() || draw.below(100, OFFER_DRAW) >= ATTEMPTS_OFFERED {
+    if offered.is_empty() || draw.ppm(OFFER_DRAW) >= chance_ppm(ATTEMPTS_OFFERED, elapsed) {
         return None;
     }
     let chosen = draw.below(offered.len() as u64, OFFERED_CHOICE_DRAW);

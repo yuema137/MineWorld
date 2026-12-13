@@ -962,6 +962,65 @@ fast-forward", and a6 updates the checklist to say so.
 - [x] Operator answers to §12 (2026-12-13; header).
 - [x] `DESIGN FROZEN` for RP-a and RP-b1 (2026-12-13).
 - [ ] RP-a implementation (fresh session, §13).
-- [ ] RP-b1 implementation.
+- [ ] RP-b1 implementation (branch `impl/rp-b1-cadence`, base `ce6b9dec0`; ledger in §14.2).
+
+### 14.2 RP-b1 implementation ledger (live)
+
+**Base deviation (bounded, coordinator 2026-12-13).** §13 says RP-b1's base is `origin/main` after RP-a merges. The
+coordinator dispatched RP-b1 in parallel with RP-a on `ce6b9dec0`. RP-b1 therefore still sees `walk-step`, stride
+rounds and `Consult::stride`, and leaves them alone. The files shared with RP-a are `tools/cli/src/run.rs` (RP-b1 keeps
+the stride rounds and adds the reply consults through a new `run/replies.rs`), `tools/cli/src/hosted.rs` (`PacedSeat`)
+and `cognition/decision/src/model.rs` (`Consult`). Whichever PR merges second rebases, as the coordinator ruled.
+
+**Commits.**
+
+| Commit | Implementation | Deterministic validation | LLM logic review |
+| --- | --- | --- | --- |
+| b1 `3e4f2fa40` | [x] ARC-392 and its notes on ARC-27, ARC-341 and Q-MA3b-1; `PerHour`, `chance_ppm`, `longest_gap`, `check_period`, `Draw::ppm`; `Consult { elapsed, period }`; `busiest_draw` and `addressed` on the model traits; `reply_instant` and `reply_lookback` | [x] six cognition crates' tests pass, with 9 new rate tests; clippy `-D warnings` on those and on `mineworld-cli --all-targets`; fmt | [x] every host passes the pace to both fields, so no behaviour changes; the bound is refused by model name; integer arithmetic only |
+| b2 | [x] rule's initiatives become `PerHour` (draws 0, 9, 13, 14, 16); answer window and price slots use `elapsed`; condition rungs use `period`; class table in `paced.rs` | [x] rule-controller tests (111 pass, 3 new: busiest covers every band, greeting rate at 60/900 ± 3 SE (M-b1), answer chance unchanged by Δt (M-b5)); 900 s fixed point on the goldens, unchanged byte for byte: `cargo test -p mineworld-cli --test decisions --test posture_life --test lakeside_bodies --test sleep_until` PASS (20 tests, among them the social café 30-day summary, Lakeside doorways-only 30 days and the pre-N2 two-day comparison); clippy and fmt clean | [x] conversions are only on initiative draws; reactive draws 1 and 8 untouched; cumulative bands keep their order, so the passing-through branch picks the same band at 900 s; `BUSIEST_DRAW` covers every shared draw (tested) |
+| b3 | [ ] | [ ] | [ ] |
+| b4 | [ ] | [ ] | [ ] |
+| b5 | [ ] | [ ] | [ ] |
+
+**Bounded discoveries (each resolved within the frozen principles).**
+
+- **D-b-1 `Consult::period` is kept, renamed from `pace`.** §5.2 removes `Consult::pace`. The answer window becomes
+  `elapsed`, as designed. The condition rungs, though, need the lattice look-ahead ("would waiting until the next
+  consult make me late?": `commute::due`, `holds`, `errand_fits`, `needs::asleep`). With `elapsed` alone, a commute
+  checked at a 1 s reply consult would look 1 s ahead while the next lattice consult is a pace away, so people would
+  set out late. §9's #807 row already names the "host's lattice period". Price slots tile time like answer windows,
+  so they read `elapsed`.
+- **D-b-2 `Draw::ppm` is percent-major.** §5.1 writes the draw as `draw.below(1_000_000, n)`. That draw is not
+  `below(100, n)` scaled, so b2's acceptance ("at elapsed = 900, every band chooses exactly as before") could not
+  hold. `ppm(n) = below(100, n)·10 000 + four more digits of the same mix` makes `ppm < p·10 000 ⇔ below(100) < p`
+  exact. The draw indices and salts are unchanged, as §5.1 requires.
+- **D-b-3 rule's busiest draw is the agenda's.** §5.1's example takes draw 0 (85 %, Δt_max ≈ 1 059 s). The busiest
+  draw is draw 13, the agenda's 90 % (Δt_max 1 000 s). The default 900 s still passes.
+- **D-b-4 the seated hold stays unconverted.** Draw 16 has two uses. Sitting down (or seeking a seat) is an initiative
+  and is converted. Holding the seat while seated is a fixed 50 % that thins the initiatives below it. Converting it
+  too would scale those initiatives twice, and the seated person's rate of setting off would then depend on Δt.
+- **D-b-5 resume is a position, not an instant.** With shared instants, "a request at the head ⇒ resume at head + 1"
+  would skip the consults ranked after the head's seat at the head's instant. Resume starts at `(head instant, head
+  seat + 1)`, or at the head seat itself for an external seat re-stepped (`ARC-383`). Reply consults and each seat's
+  last deciding consult are recomputed from every fact at or after `start − pace − reply_lookback()`, with no upper
+  bound, so a line at the head instant ordered before the head (LT-e red team R1) owes its reply at `+ 1`. This
+  matches LT-e's D-LTe-10 item 4.
+- **D-b-6 motivated's reply window becomes `[t − elapsed, t)`.** It was `(t − pace, t]`. Under reply consults, a
+  line said at a shared instant after the listener's consult there would fall in no window. Rule's window has been
+  `[ , )` since the ARC-27 note of 2026-11-27.
+- **D-b-7 hosted reply consults are held by `HostedSlot`.** They are a set of instants, separate from the
+  controller's chain. The runtime re-reads the earliest due consult after each one, so a reply consult runs at
+  h + 1 inside the same tick at any scale. A consult the runtime cannot make (the world will not advance, or the
+  seat's Person is missing) is passed. Otherwise the re-read loop would ask for it forever.
+- **D-b-8 `HostedController::heard(observer, fact) -> Option<WorldTime>`, default `None`.** §5.2 names
+  `heard(envelope)`, with `PacedSeat` setting its own next consult. The slot holds the reply instead, because the
+  slot owns the due instant.
+- **D-b-9 the hosted bound is checked at start against the start scale.** That scale is the flag's, else the pack's.
+  A save's journal scale or a live rescale (`ARC-69`) can exceed the bound. The chance then saturates at 1, and this
+  is recorded as a limitation.
+- **D-b-10 an external seat's fallback consult is told `elapsed = pace`.** The cognition process, not `run`, tracks
+  that seat.
+- **D-b-11 rule's tests that assert a per-consult share at `PACE = 600`** (the street-crossing share) now consult
+  with `since(900)`, the cadence the band was set at. No assertion is loosened.
 - [ ] CC-d design (commissioned 2026-12-13; its own document).
 - [ ] RP-b2 design detail and freeze (after CC-d).

@@ -20,8 +20,8 @@
 //! its own. Perception applies the same bound to the answers it offers (S27-b, D-b-1), so the offer
 //! and this check agree; the controller keeps its own check so it does not depend on what is listed.
 
-use mineworld_contracts::{ActionRequest, EntityId, Observation};
-use mineworld_decision::Draw;
+use mineworld_contracts::{ActionRequest, EntityId, Observation, SimDuration};
+use mineworld_decision::{Draw, PerHour, chance_ppm};
 use mineworld_group_activity::{
     AcceptInvitation, ActivityKind, DeclineInvitation, Invitations, Invite, JoinGroupActivity,
     LeaveGroupActivity,
@@ -32,14 +32,17 @@ use crate::act::request;
 use crate::needs::sleeping;
 use crate::read::{available, disclosed, people_offering};
 
-/// Out of 100: how often an invitation the controller may accept is accepted; otherwise declined.
+/// Out of 100: how often an invitation the controller may accept is accepted; otherwise declined. *Reactive*:
+/// a chance per invitation, never converted (`ARC-392`).
 const ACCEPTS: u64 = 70;
-/// Out of 100, at a consult while part of an activity: how often the person leaves it.
-const LEAVES_ACTIVITY: u64 = 10;
-/// Out of 100, at a consult while part of nothing: invite somebody below this, join somebody below the
-/// next. The rest falls through to the walking-and-talking scheme, unchanged.
-const INVITES_BELOW: u64 = 10;
-const JOINS_BELOW: u64 = 18;
+/// While part of an activity: how often the person leaves it, an *initiative* (`ARC-392`): 10 in 100 per 900 s
+/// consult, read as a rate.
+pub(crate) const LEAVES_ACTIVITY: PerHour = PerHour::per_consult(10, 900);
+/// While part of nothing: how often the person invites somebody, and joins somebody, *initiatives* sharing one
+/// draw (`ARC-392`): 10 and 8 in 100 per 900 s consult, read as rates. The rest falls through to the
+/// walking-and-talking scheme. RP-b2 replaces these social rates by a calibration to ATUS 2025, after CC-d.
+pub(crate) const INVITES: PerHour = PerHour::per_consult(10, 900);
+pub(crate) const JOINS: PerHour = PerHour::per_consult(8, 900);
 /// What a rule proposes doing. A fixed set, because a rule does not invent pastimes.
 const KINDS: [&str; 3] = ["coffee", "chat", "walk"];
 
@@ -76,17 +79,25 @@ pub(crate) fn answer_invitation(
 }
 
 /// Leaving one's activity, sometimes — or nothing, and the walking scheme carries on.
-pub(crate) fn maybe_leave(observation: &Observation<Value>, draw: &Draw) -> Option<ActionRequest> {
-    (draw.below(100, INITIATIVE_DRAW) < LEAVES_ACTIVITY
+pub(crate) fn maybe_leave(
+    observation: &Observation<Value>,
+    draw: &Draw,
+    elapsed: SimDuration,
+) -> Option<ActionRequest> {
+    (draw.ppm(INITIATIVE_DRAW) < chance_ppm(LEAVES_ACTIVITY, elapsed)
         && available::<LeaveGroupActivity>(observation, None))
     .then(|| request(observation.observer(), &LeaveGroupActivity {}))
 }
 
 /// Inviting somebody, or joining what somebody here is doing — or nothing.
-pub(crate) fn initiative(observation: &Observation<Value>, draw: &Draw) -> Option<ActionRequest> {
+pub(crate) fn initiative(
+    observation: &Observation<Value>,
+    draw: &Draw,
+    elapsed: SimDuration,
+) -> Option<ActionRequest> {
     let me = observation.observer();
-    let roll = draw.below(100, INITIATIVE_DRAW);
-    if roll < INVITES_BELOW {
+    let roll = draw.ppm(INITIATIVE_DRAW);
+    if roll < chance_ppm(INVITES, elapsed) {
         // Nobody invites a sleeper; with nobody asleep the list is unchanged (SD-Nc-6).
         let invitable: Vec<EntityId> = people_offering::<Invite>(observation)
             .into_iter()
@@ -97,7 +108,7 @@ pub(crate) fn initiative(observation: &Observation<Value>, draw: &Draw) -> Optio
         let kind = ActivityKind::new(kind).ok()?;
         return Some(request(me, &Invite::new(kind)).with_target(invitee));
     }
-    if roll < JOINS_BELOW {
+    if roll < chance_ppm(INVITES.plus(JOINS), elapsed) {
         let joinable = people_offering::<JoinGroupActivity>(observation);
         let member = *pick(&joinable, draw, JOINED_DRAW)?;
         return Some(request(me, &JoinGroupActivity {}).with_target(member));

@@ -94,6 +94,7 @@ impl<'de> Visitor<'de> for Fields {
 impl Rule {
     fn controller(parameters: &RuleParameters, consult: &Consult<'_>) -> PacedRuleController {
         PacedRuleController::new(consult.seed.raw(), consult.period)
+            .since(consult.elapsed)
             .commuting(parameters.commute, consult.stride)
             .bossing(parameters.boss)
             .needing(parameters.needs.clone())

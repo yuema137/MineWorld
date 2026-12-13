@@ -25,7 +25,8 @@ fn publish(parameters: &ReporterParameters, consult: &Consult<'_>) -> Option<Act
     let observation = consult.observation;
     let due = publish_due(
         observation.at().seconds(),
-        consult.period.seconds(),
+        // Slot windows tile time like answer windows: the time since the last consult (ARC-392).
+        consult.elapsed.seconds(),
         parameters.first_minute,
         parameters.last_minute,
         parameters.every_minutes,
