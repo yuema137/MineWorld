@@ -1143,6 +1143,31 @@ Implementation session: a Claude Opus 5.5 subagent of the primary coordinator, f
     threshold before LDL and still under 800; the added readers
     (`_home`, `_now_part`, `_sleep_until_detail`) are the record readers that file already holds.
 
+### 14.4 r3 → r4 — the operator's rulings of 2026-12-13
+
+- **History.** C2 (`c7a3949bb`) was committed locally with the five r2 triggers before the HOLD reached the session.
+  Nothing was pushed. r3 (rulings 1–2: a 15-minute `cadence`, `part`/`idle`/`reached` kept, then `part`/`idle` dropped)
+  was implemented locally and replaced by r4 (ruling 3, Q-EM-1/Q-EM-2) before any push: commit `936f91f8c`. The PR is
+  published once, at r4.
+- [x] Implementation (r4): `controller/daily.py` rewritten — `DailyState(last_consult_at, walk_to)`, `phase_s`,
+  `rhythm_due`, `reached_line`, `due`, `offer(…, seat=…)`, `armed`, `walk_destination`, `consulted`; kinds `rhythm`,
+  `reached` (`prompt.DailyKind`); `Pending` keeps a waiting `feeling` like `upcoming`; `[controller]
+  think_every_minutes` (60, 15–240) replaces the r2 fields; reference regenerated; the scripted C3 model reads only
+  body words and the `Now:` clock (no meal-hour rule).
+- **Audit of `feeling` (ruling 1, "make it fire on every word change"):** `triggers.feeling_due` compares the need-word
+  pairs of consecutive observations and names every pair that changed, for every need the `needs` record's `words` map
+  holds (hunger and tiredness in Market Town), either direction; on waking it says so once; asleep, nothing. Both
+  runners call it at every observation with `[controller] feeling = true` by default. No change was needed; the one gap
+  was the slot (a newer trigger could displace a waiting `feeling`), closed for rhythm triggers. Pinned by
+  `test_every_word_change_of_hunger_and_tiredness_is_a_feeling_consult_and_none_while_asleep` (both scales, up and
+  down, and waking).
+- **D-LDL-6 (audit D-7):** kept as the interim controller drop, explained in the r4 header (the perception rule is
+  G-29's, a System Pack change outside this PR).
+- **Base:** `origin/main @ 3b634a18d` merged (`2ded5cd18`): #820 is on main as a squash, so the PR diff is LDL only
+  (23 files). The Milestone D cassette and decisions fixture were re-recorded on the merged code (scripted stub, US$0):
+  3 consults (2 `spoken_to`, 1 `arrived`), none a rhythm consult in that short scene.
+- Validation and the Gate: §14.5.
+
 - **Process slips, recorded honestly:** one empty `python3 - <<EOF` and one `python3 -c "print(1)"` were run by
   mistake (no effect), and one `sed -i ''` edited `tests/test_daily_render.py` (one literal); the brief forbids all
   three. Three `perl -pi` in-place edits (same class as `sed -i`) were also used for test and import edits during C2;

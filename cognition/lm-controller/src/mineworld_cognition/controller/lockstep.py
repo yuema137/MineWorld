@@ -295,6 +295,8 @@ class LockstepSeat:
             event=store.cursor() or EventId("0"),
             received_at=0.0,
         )
+        if asleep:
+            self._asleep_dropped += self._greetings.drop_waiting()
         self._greetings.offer(observation, self._pending, 0.0)
 
         if self._stride_taken:

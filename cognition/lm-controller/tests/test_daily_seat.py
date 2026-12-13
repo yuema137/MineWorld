@@ -169,3 +169,39 @@ def test_an_arrival_while_i_sleep_is_dropped_and_counted_and_one_while_awake_is_
     counters = [json.loads(line) for line in lines if '"kind":"counters"' in line.replace(" ", "")]
     assert counters and counters[-1]["asleep_dropped"] == (1 if asleep else 0)
     assert len(held) == (0 if asleep else 1)
+
+
+def _arrival_on_its_fact(
+    fresh: tuple[Any, ...], *_arguments: object, **_named: object
+) -> list[Trigger]:
+    """`detect`, patched: person 5's arrival, only in the step that carries its fact (id 7200)."""
+    return _arrival() if any(str(fact.id) == str(2 * H) for fact in fresh) else []
+
+
+def _talk_to_5(frame: dict[str, Any]) -> dict[str, Any]:
+    offer = _offer("talk")
+    offer["target"] = "5"
+    frame["observation"]["affordances"].append(offer)
+    return frame
+
+
+def test_an_arrival_held_while_awake_is_dropped_when_i_fall_asleep(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The arrival waits for reach while I am awake; I fall asleep before Bob is in reach: no greeting consult while
+    asleep (the C3 run found three such before this was closed), one counted drop."""
+    monkeypatch.setattr(lockstep, "detect", _arrival_on_its_fact)
+    fact = spoke(str(2 * H), speaker="5", listener="6", at=2 * H)
+    frames = [
+        hello(),
+        _day_step(2 * H, fact),
+        _talk_to_5(_day_step(2 * H + 30, asleep=True)),
+        {"t": "bye"},
+    ]
+    status, _ = serve(tmp_path, frames, ScriptedBackend(lambda _: completion(NOTHING)))
+    assert status == 0
+    path = tmp_path / "store" / "alice.decisions.jsonl"
+    assert [d.input.trigger.kind for d in read_decisions(path)] == []
+    lines = path.read_text(encoding="utf-8").splitlines()
+    counters = [json.loads(line) for line in lines if '"kind":"counters"' in line.replace(" ", "")]
+    assert counters[-1]["asleep_dropped"] == 1

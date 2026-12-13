@@ -482,7 +482,7 @@ class SeatRunner:
                 elif self._guard.admits(trigger, store, newest):
                     self._pending.offer(trigger, heard_at[trigger.event], self._clock())
             if self._newest is not None:
-                self._greetings.offer(self._newest.frame.observation, self._pending, self._clock())
+                self._offer_greetings(self._newest.frame.observation)
 
     def _due_events(self, store: SeatView) -> Mapping[str, str]:
         """The fact types that raise a `due` consult now: those of the fillers the newest observation lists
@@ -545,7 +545,14 @@ class SeatRunner:
                     event=self._store.cursor() or EventId("0"),
                     received_at=self._clock(),
                 )
-            self._greetings.offer(seen.frame.observation, self._pending, self._clock())
+            self._offer_greetings(seen.frame.observation)
+
+    def _offer_greetings(self, observation: Observation) -> None:
+        """The waiting arrivals the observation lets me talk to; asleep, none: they are forgotten and counted
+        (D-LDL-6, interim until G-29)."""
+        if observer_asleep(observation):
+            self._runner_counts["asleep_dropped"] += self._greetings.drop_waiting()
+        self._greetings.offer(observation, self._pending, self._clock())
 
     def _offer_feeling(self, observation: Observation) -> None:
         """The `feeling` trigger (S35 N-e, §4.7): when my needs' words change, or on waking. Its event is the newest
