@@ -154,6 +154,17 @@ def cases() -> list[tuple[str, list[str], list[str], dict]]:
         ("probe: the scale harness selects the cognition area and the probe",
          ["cognition/lm-controller/tests/scale_harness.py"], [],
          {"full": False, "python": {"cognition/lm-controller", PROBE_AREA}}),
+        # Data a Python area's tests read from outside the area (#829 red-team N2): an evidence cassette (inside
+        # the docs set, so is_docs must let it through) and a live gate route fixture select the cognition area.
+        ("python data: an evidence cassette under the plans selects the cognition area",
+         [".structured-coding/plans/mvp0/dialogue-memory-evidence/session-x/calls.jsonl"], [],
+         {"full": False, "python": {"cognition/lm-controller"}}),
+        ("python data: a plan's Markdown stays docs and selects nothing",
+         [".structured-coding/plans/research-use/overall.md"], [],
+         {"full": False, "python": set()}),
+        ("python data: a live gate route fixture selects the cognition area",
+         ["tools/cli/tests/fixtures/correction-gate/haiku.toml"], [],
+         {"python_has": {"cognition/lm-controller"}}),
         ("probe: a controller module selects the cognition area only",
          ["cognition/lm-controller/src/mineworld_cognition/controller/seat.py"], [],
          {"full": False, "python": {"cognition/lm-controller"}}),
