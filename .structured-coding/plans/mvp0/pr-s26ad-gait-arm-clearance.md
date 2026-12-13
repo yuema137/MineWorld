@@ -537,3 +537,45 @@ findings).
   - the switch not judged (`TRANSITIONS = ("blend",)`): `test_ground.py` and the CC-10 self-test (the lagging 6 mm
     switch frame) fail;
   - `ARMS_JUDGED` without `walk`: the CC-10 self-test fails.
+
+**C4b — the 21 re-baked tables, the re-recorded blocks, the findings.**
+- [x] Implementation:
+  - Re-bake of the 21 other bodies (`cast.py arm-bake --batch 7 --only <21>`, general slot, 2026-12-12/13,
+    `_evidence/s26ad/bake22.log`, summary `bake22-summary.txt`): three batches settled in 5, 5 and 6 rounds;
+    **0 unreached arm-frames; every wrist offset s = 0** (abduction alone clears). Walk θ up to 13.9° (Grace
+    right), then Greta 8.5°, Elin 8.5°, Hugo 8.2°, Dario 8.0°; several bodies need no walk or jog correction at all
+    (Bruno, Alba's left arm). Tables copied to `clients/3d-spike/assets/characters/arm_clearance/` (Wes's from C3a
+    unchanged).
+  - `cast.py ground --out _evidence/s26ad/ground22 --write --dump-pose` on all 22 (general slot): every `ground`
+    block re-recorded (walk and jog judged, `blend` and `switch` per arm with keys, neck and stand gates
+    re-recorded with the tables applied); the pose dumps kept for C5.
+  - `ground_findings.json`: Grace's `arms.blend.Right.limb_mm` (42.0 mm) removed. CC-10 reported it stale ("42.0 mm
+    recorded, now 0.0 mm"), exactly as §2.5 required. No other finding changes.
+- [x] Deterministic validation (`_evidence/s26ad/tools/c4_report.py`, `c4-report.txt`):
+  - **AC-1 PASS:** G-9w drawn walk and jog 0.0 mm (limb and hand) on every arm of all 22 bodies, Vera's strap arm
+    included (it is baked in walk and jog). `arms.stand` as S26-ac left it (0.0 mm except Vera's recorded strap
+    arm, 37.2 mm). `ground_findings.json` keeps no `arms.walk.*`, `arms.jog.*` or `arms.blend.*` entry.
+  - **AC-11 PASS (the transition rule, both transitions):** the Stand ↔ Walk fade reads at most 3.6 mm (Alba), 3.1
+    (Wes), 1.9 (Carol), 1.6 (Dario), 1.0 (Hugo), 0.7 (Erin), 0.0 elsewhere; **Grace's right arm 0.0 mm**; the
+    Walk ↔ Jog switch, both ways at four phases, every frame 0.0 mm on all 22. Switch window 15 frames, over the
+    3 the limiter needs for the largest θ (26.4°). §8.3 stops 2, 3 and 5 do not apply.
+  - **AC-2 PASS:** the wrist's forward displacement ≤ 0.63 mm on every arm-frame of Stand, walk and jog (bound 1 mm).
+  - **AC-3 / AC-4:** CC-11 (supination, palm, AAOS) passes on every body's recorded Stand gates; every table's θ is
+    inside AAOS and `unreached` = 0 (CC-15). On walk and jog frames CC-11 is not measured by the probe
+    (`stand_gates.gd` runs on Stand frames only); there the correction is an upper-arm abduction alone (s = 0
+    everywhere, so no two-bone solve), which leaves the forearm's twist relative to the upper arm the clip's by
+    construction. Recorded as a limitation, not a measurement.
+  - **AC-5 PASS:** (a) at weights below 1, `transition_identity` worst 0.045° (Finn) over every transition frame of
+    every arm (bound 0.5°); (b) the jitter clause per clip holds on every arm (no `arms_drawn` failure).
+  - **AC-6 PASS:** the asset-only walk and jog readings equal the pre-PR records (`origin/main`) on every body, to
+    0.0 mm (Wes 60.5 / 30.9, Grace 41.8 / 15.7, Hugo 35.3, Dario 32.0 / 24.7, Greta 31.4 / 19.7, Carol 21.9 / 18.8).
+  - **AC-9 PASS** (`_evidence/s26ad/bench/arm_cost_gait.gd`, `run_cost.sh`, `cost.out`; S26-ac's bench, 21 cast
+    bodies headless, off vs on, two rounds): p95 walk 1.482 → 1.396 and 1.242 → 1.416 ms (−0.09 and +0.17 ms), jog
+    1.204 → 1.400 and 1.213 → 1.490 ms (+0.20 and +0.28 ms); medians +0.17 to +0.18 ms. Within the +0.3 ms bound, with
+    jog's second round the closest (+0.28 ms). Walking costs about twice standing (S26-ac +0.10 ms): more clips are
+    read and more rows are non-zero.
+  - `cast.py ground` exit 1 is the two recorded findings only (Vera's strap arm, G-9w stand 37.2 mm; Bob's G-4w walk
+    planted float 10.5 / 10.6 mm, recorded on `main` before S26-ac). `check_cast.py` on the records: every manifest
+    valid (CC-9, CC-10 with the transition rule, CC-13, CC-15 on all 22 format-2 tables); `--self-test` 86 cases.
+- [x] Logic review: no rule code changed in C4b. The re-recording moved no recorded asset reading (AC-6 at 0.0 mm);
+  CC-10 caught Grace's stale finding before its removal.
