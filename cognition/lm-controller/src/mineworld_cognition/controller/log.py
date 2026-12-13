@@ -135,6 +135,9 @@ class Counters(CognitionModel):
     suppressed_budget: int = Field(ge=0, default=0)
     """Lines not consulted past the conversation's consult budget (`consult_minutes`, D-CC-10)."""
     dropped: int = Field(ge=0, default=0)
+    asleep_dropped: int = Field(ge=0, default=0)
+    """Arrivals not consulted because I was asleep (pr-lm-daily-life D-LDL-6, an interim measure until G-29); the
+    memory home still holds them. Counted by the runner."""
     handbacks: int = Field(ge=0, default=0)
     unconfirmed_leaves: int = Field(ge=0, default=0)
     """Gives-back (`leave`) the server did not confirm (pr-p6-unconfirmed-leave.md, #709): at a handback or at a

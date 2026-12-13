@@ -55,7 +55,7 @@ from mineworld_cognition.config import (
     controller_for,
     layer_policy,
 )
-from mineworld_cognition.controller import fill, resume_file
+from mineworld_cognition.controller import daily, fill, resume_file
 from mineworld_cognition.controller.assignment import LmSeat
 from mineworld_cognition.controller.breaker import BreakerRegistry, CircuitBreaker
 from mineworld_cognition.controller.consult import (
@@ -70,6 +70,7 @@ from mineworld_cognition.controller.consult import (
     stale_streak_record,
 )
 from mineworld_cognition.controller.consult_inputs import prepare
+from mineworld_cognition.controller.daily import DailyState
 from mineworld_cognition.controller.deadline import NEVER, Expired, Expiry, before, send_locked
 from mineworld_cognition.controller.homes import HeldSeat, SeatHomes
 from mineworld_cognition.controller.log import (
@@ -91,7 +92,7 @@ from mineworld_cognition.controller.scheduled import (
     logged_answer,
     submitted_from_logs,
 )
-from mineworld_cognition.controller.situation import WALKING_COMPONENT, Situation
+from mineworld_cognition.controller.situation import WALKING_COMPONENT, Situation, observer_asleep
 from mineworld_cognition.controller.triggers import (
     Asked,
     Felt,
@@ -233,10 +234,19 @@ class SeatRunner:
         self._consult_count = 0
         self._records: list[DecisionRecord] = []
         self._runner_counts = dict.fromkeys(
-            ("breaker_trips", "stale_triggers", "handbacks", "unconfirmed_leaves", "scope_defects"),
+            (
+                "breaker_trips",
+                "stale_triggers",
+                "handbacks",
+                "unconfirmed_leaves",
+                "scope_defects",
+                "asleep_dropped",
+            ),
             0,
         )
         self._asked: Asked | None = None
+        self._daily: DailyState | None = None
+        """The daily-life triggers' state (pr-lm-daily-life D-LDL-7), in process memory as `_asked` is."""
         self._felt: Felt | None = None
         """How I felt at the newest observation the `feeling` trigger compared (S35 N-e)."""
         self._time_scale = 1
@@ -463,8 +473,11 @@ class SeatRunner:
             due = self._due_events(store)
             found = detect(*arguments, due_events=due) if due else detect(*arguments)
             newest = None if self._newest is None else self._newest.frame.observation
+            asleep = newest is not None and observer_asleep(newest)
             for trigger in found:
-                if trigger.kind == "arrived":
+                if trigger.kind == "arrived" and asleep:
+                    self._runner_counts["asleep_dropped"] += 1  # D-LDL-6, interim until G-29
+                elif trigger.kind == "arrived":
                     self._greetings.arrived(trigger, heard_at[trigger.event])
                 elif self._guard.admits(trigger, store, newest):
                     self._pending.offer(trigger, heard_at[trigger.event], self._clock())
@@ -519,6 +532,18 @@ class SeatRunner:
             self._observed.set()
             self._offer_upcoming(seen.frame.observation)
             self._offer_feeling(seen.frame.observation)
+            if self._store is not None and self._walking(seat) != "unseen":
+                # Only an observation that reflects my last request: one from before an accepted `go` would read
+                # as the walk's end (`reached`, D-LDL-7).
+                self._daily = daily.offer(
+                    self._daily,
+                    self._newest_state().situation,
+                    seen.frame.observation,
+                    self._controller,
+                    self._pending,
+                    event=self._store.cursor() or EventId("0"),
+                    received_at=self._clock(),
+                )
             self._greetings.offer(seen.frame.observation, self._pending, self._clock())
 
     def _offer_feeling(self, observation: Observation) -> None:
@@ -774,8 +799,10 @@ class SeatRunner:
             answers.append(_answer_kind(answer))
             if isinstance(answer, Answered) and isinstance(answer.result, Accepted):
                 said.extend(answer.result.accepted.events)
-            if walk and _accepted(answer) and self._pacer is not None:
-                await self._pacer.start()
+            if walk and _accepted(answer):
+                self._daily = daily.armed(self._daily, request)
+                if self._pacer is not None:
+                    await self._pacer.start()
             return answer
 
         # MA-3a: every model call of this consult is made for one world instant, the instant its recall is made
@@ -803,6 +830,7 @@ class SeatRunner:
             ),
         )
         record = await consult(prepared.consult, deps)
+        self._daily = daily.consulted(self._daily, self._observation().at)
         if record.outcome == "stale":
             # The deadline passed before any request reached the model (#821, operator 2026-12-12): like a trigger
             # found stale before its consult, it is counted, not logged, and does not hand the seat back, unless it is

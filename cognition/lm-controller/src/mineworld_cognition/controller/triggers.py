@@ -28,7 +28,7 @@ from mineworld_sdk.wire.contract import Observation, PerceivedEvent, PlaceId, Sy
 from mineworld_sdk.wire.ids import EntityId, EntityIdField, JsonValue
 
 from mineworld_cognition.backend.model import CognitionModel
-from mineworld_cognition.controller.prompt import Trigger
+from mineworld_cognition.controller.prompt import DAILY_KINDS, Trigger
 from mineworld_cognition.controller.repeats import exchange, repeated
 from mineworld_cognition.controller.situation import NextPart, Situation
 from mineworld_cognition.memory.home import SeatView
@@ -216,7 +216,9 @@ class Pending:
     `offer` replaces a waiting trigger with the newer one, except that a waiting `spoken_to` (a person's words to
     me) is never displaced by another kind of trigger: the newer one is dropped instead (PR-B red-team #565: an
     `arrived` once overwrote a player's unanswered line), nor by another speaker's words (red-team P-1): only a newer
-    line of the same speaker supersedes it (a burst is answered at its newest line, §4.5). Every trigger lost either way is counted in `superseded`."""
+    line of the same speaker supersedes it (a burst is answered at its newest line, §4.5). Nor is a waiting `upcoming`
+    (the commute to a Commitment) displaced by a daily-life trigger (pr-lm-daily-life D-LDL-4, red team #825 C3). Every
+    trigger lost either way is counted in `superseded`."""
 
     def __init__(self) -> None:
         self._waiting: Waiting | None = None
@@ -236,6 +238,8 @@ class Pending:
             if kept.kind == "spoken_to" and (
                 trigger.kind != "spoken_to" or trigger.speaker != kept.speaker
             ):
+                return
+            if kept.kind == "upcoming" and trigger.kind in DAILY_KINDS:
                 return
         self._waiting = Waiting(trigger, heard_at, received_at)
         self._ready.set()

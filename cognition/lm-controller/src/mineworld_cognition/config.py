@@ -68,6 +68,8 @@ __all__ = [
 Mode = Literal["live", "record", "replay", "scripted"]
 
 KEY_ENV = re.compile(r"^[A-Z_][A-Z0-9_]*$")
+CLOCK = r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+"""A time of day, `HH:MM` on the 24-hour clock (`[controller]` night_from, night_until, meal_times)."""
 """An environment variable's name. A pasted key (lowercase, `-`) never matches (R-P5-12)."""
 BACKEND_NAME = r"^[a-z0-9](?:[a-z0-9_-]*[a-z0-9])?$"
 NO_BACKEND = "none"
@@ -409,6 +411,61 @@ class ControllerConfig(ConfigModel):
             " the median real conversation (Mastroianni et al. 2021, Study 1)."
         ),
     )
+    daily_life: bool = Field(
+        default=True,
+        description=(
+            "Whether the seat is asked to think at the turns of its day (pr-lm-daily-life D-LDL-4): a routine part"
+            " beginning (`part`), the night (`night`), a meal time (`meal`), a long spell away from its routine"
+            " (`idle`) and arriving where it walked to (`reached`). `false` pins the five off, as a bounded live"
+            " check or a counterfactual does; the home and day lines of the prompt stay, since they only state"
+            " disclosed facts."
+        ),
+    )
+    night_from: Annotated[str, Field(pattern=CLOCK)] = Field(
+        default="22:00",
+        description=(
+            "When the night begins for the `night` trigger, `HH:MM`. The default is the rule controller's `Night`"
+            " (cognition/rule-controller/src/needs.rs, ARC-286): ATUS *Sleeping* is at least 471 per mille of"
+            " people from 22:00 to 06:00 (BLS ATUS 2025 Table A-3, cognition/motivated/data/atus-a3-2025.tsv), so"
+            " the LM and rule arms of an experiment share one night."
+        ),
+    )
+    night_until: Annotated[str, Field(pattern=CLOCK)] = Field(
+        default="06:00",
+        description=(
+            "When the night ends for the `night` trigger, `HH:MM`; it may wrap midnight and must differ from"
+            " `night_from`. The default is the same `Night` window, from the same source."
+        ),
+    )
+    meal_times: tuple[Annotated[str, Field(pattern=CLOCK)], ...] = Field(
+        default=("08:00", "12:00", "18:00"),
+        min_length=0,
+        max_length=8,
+        description=(
+            "The times of day, `HH:MM`, at which the seat is asked to think once (the `meal` trigger), whatever"
+            " its hunger word. The default is the strict local maxima of BLS ATUS 2025 Table A-3's *Eating and"
+            " drinking* row (share of people eating, by hour): 76 per mille at 08:00, 144 at 12:00 and 153 at"
+            " 18:00 (cognition/motivated/data/atus-a3-2025.tsv)."
+        ),
+    )
+    reconsider_minutes: Annotated[int, Field(ge=15, le=480)] = Field(
+        default=60,
+        description=(
+            "World minutes between two `night` asks of a seat still awake at night, the length of a `meal` time's"
+            " window, and the spell with no consult after which a seat away from its routine is asked (`idle`),"
+            " from 15 to 480. The default is a modelling choice anchored to the hour resolution of ATUS Table A-3,"
+            " the experiments' normal-life reference: one chance to reconsider per hour of the reference, not a"
+            " measured behaviour."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _a_night_has_length(self) -> Self:
+        if self.night_from == self.night_until:
+            raise ValueError(
+                "night_from and night_until are the same time: the night has no length"
+            )
+        return self
 
 
 TOPIC_ID = r"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$"
@@ -478,6 +535,21 @@ class ControllerOverrides(ConfigModel):
     )
     shuffle_people: bool | None = Field(
         default=None, description="Overrides `[controller]` shuffle_people for this seat."
+    )
+    daily_life: bool | None = Field(
+        default=None, description="Overrides `[controller]` daily_life for this seat."
+    )
+    night_from: Annotated[str, Field(pattern=CLOCK)] | None = Field(
+        default=None, description="Overrides `[controller]` night_from for this seat."
+    )
+    night_until: Annotated[str, Field(pattern=CLOCK)] | None = Field(
+        default=None, description="Overrides `[controller]` night_until for this seat."
+    )
+    meal_times: tuple[Annotated[str, Field(pattern=CLOCK)], ...] | None = Field(
+        default=None, max_length=8, description="Overrides `[controller]` meal_times for this seat."
+    )
+    reconsider_minutes: Annotated[int, Field(ge=15, le=480)] | None = Field(
+        default=None, description="Overrides `[controller]` reconsider_minutes for this seat."
     )
 
 

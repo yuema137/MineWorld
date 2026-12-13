@@ -50,11 +50,17 @@ class Talking(CognitionModel):
     lines: int
 
 
+DailyKind = Literal["part", "night", "meal", "idle", "reached"]
+"""The daily-life triggers (pr-lm-daily-life D-LDL-4), raised by `controller.daily`."""
+DAILY_KINDS: frozenset[str] = frozenset(("part", "night", "meal", "idle", "reached"))
+
+
 class Trigger(CognitionModel):
     event: EventId
-    kind: Literal["spoken_to", "arrived", "upcoming", "complaint", "feeling", "due"]
+    kind: Literal["spoken_to", "arrived", "upcoming", "complaint", "feeling", "due"] | DailyKind
     """`feeling` (S35 N-e): a change in how I feel, or my waking; `words` is the line the seat is told. `due`
-    (S31-d §5.8.4): a fact a listed filler names, such as calendar's `day-began`; `words` is its line."""
+    (S31-d §5.8.4): a fact a listed filler names, such as calendar's `day-began`; `words` is its line. The daily-life
+    kinds (D-LDL-4) carry their perceived line in `words` too."""
     speaker: EntityId | None
     words: str
     talking: Talking | None = Field(default=None, exclude_if=lambda value: value is None)
@@ -440,7 +446,7 @@ def _heard(trigger: Trigger, situation: Situation) -> str:
         return "Someone I know came into this place."
     if trigger.kind == "upcoming":
         return "I think about what comes next in my day."
-    if trigger.kind in ("complaint", "feeling", "due"):
+    if trigger.kind in ("complaint", "feeling", "due") or trigger.kind in DAILY_KINDS:
         return trigger.words
     labels = {person.entity: person.label for person in situation.present}
     speaker = labels.get(trigger.speaker, "Someone") if trigger.speaker is not None else "Someone"
