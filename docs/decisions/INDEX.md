@@ -213,6 +213,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-388](ARC-388.md) | A per-Person home: the `home` System Pack, one Place per Person, set at genesis |
 | [ARC-389](ARC-389.md) | Letters between people: the `messages` System Pack, delivered to a home mailbox |
 | [ARC-390](ARC-390.md) | Conversations close by farewell, by an optional length backstop, or by silence, and a parted pair waits |
+| [ARC-393](ARC-393.md) | A line takes speaking time, which belongs to conversation; its speaker holds the floor until it ends |
 
 ## DEP — Dependencies, and building our own instead
 
@@ -304,3 +305,4 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [DEP-165](DEP-165.md) | psutil for test-side process inspection |
 | [DEP-166](DEP-166.md) | Adopted: CMU motion capture takes for sitting down, sitting and getting up |
 | [DEP-167](DEP-167.md) | unicode-normalization for a letter's NFC body |
+| [DEP-168](DEP-168.md) | unicode-segmentation and unicode-script for a line's speaking time |

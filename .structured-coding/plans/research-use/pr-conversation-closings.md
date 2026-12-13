@@ -10,7 +10,7 @@ recommended, and finalise"). Every question of §11 was answered as recommended:
 
 | Question | Ruling |
 | --- | --- |
-| Q-CC-1 | No per-line speaking time |
+| Q-CC-1 | No per-line speaking time. **Reversed 2026-12-13** by `ARC-393` (PR CC-d, [`pr-cc-d-speaking-time.md`](pr-cc-d-speaking-time.md) §3) |
 | Q-CC-2 | Option A. The framework default `longest_minutes` is 0 (off). The research worlds use 53 min with `part_after_length: true`. The playable worlds stay off |
 | Q-CC-2b | After a farewell, and after a length closing with `part_after_length`, the pair is parted until `gap` passes; players included |
 | Q-CC-3 | Accepted |
