@@ -2,8 +2,12 @@
 
 ## Status
 
-**DRAFT — awaiting operator freeze.** Not frozen; no implementation starts before the operator approves a
-`DESIGN FROZEN` header on this file. The operator questions are in §9, each with a recommendation.
+**DESIGN FROZEN — 2026-12-13.** The operator answered Q-TB-1 … Q-TB-6 as recommended and approved the freeze after
+review ("全部同意，审过即定稿", relayed by the primary coordinator). That includes authorization for the two `release.yml`
+dispatch dry runs of Q-TB-1 (`-f draft=false`; no publish, no tag, no upload). Red team (second reviewer)
+`_reviews/837-20261213.md`: PASS-WITH-NITS. Its C1, C2 and N1–N8 are folded in below (§10 maps each one). Q-TB-7
+(N1) is added with its recommendation; it follows the operator's "as recommended" unless the operator says
+otherwise. Scope, invariants and acceptance are frozen; progress, evidence and bounded corrections stay writable.
 
 - Design branch `docs/pr-mvp0b-trial-bundle`, worktree `/Users/yuema137/mineworld-worktrees/design-bundle`.
 - Implementation (after freeze): branch `impl/mvp0b-bundle`, worktree
@@ -79,6 +83,21 @@ python3 scripts/trial_bundle.py --root DIR --from-run RUN_ID [--targets T,…] [
    (a dry run; a tag run is a release and is refused here), the run is completed, and every `bundle (<target>)`,
    `server (linux-arm64)` and `smoke (<leg>)` job of a requested target, plus `verify-tag`, concluded `success`. The run's
    `headSha` becomes `source_sha`; with `--rev`, it must equal that commit or the script refuses.
+   **Provenance (red team C2).** A dry run may come from any ref, including a `release-dry-run/**` branch whose
+   `release.yml` was edited. So the script also refuses unless (i) `headSha` equals `--rev`, or, without `--rev`, is
+   an ancestor of `origin/main` (`git merge-base --is-ancestor`), and (ii) the blob of
+   `.github/workflows/release.yml` at `headSha` equals the blob at `origin/main` (or at `--rev` when given), compared
+   by `git rev-parse <commit>:.github/workflows/release.yml`. A `headSha` this checkout lacks is refused, with the
+   instruction to `git fetch origin`. Each refusal names the condition that failed. It also checks, read-only, that
+   no release `test-<run id>` exists (`gh release view`; "not found" is the pass) and records the result (N6 b).
+   **Per-mode smoke (red team C1).** On a dry run, the `Steps 4+5, 6: the launcher with both clients` step runs with
+   `continue-on-error`, so its job can conclude `success` after a 2D + 3D failure. The script reads every smoke job's
+   **steps** from the same `jobs` JSON and records each leg's per-mode results: `2d` and `3d` from step
+   `Steps 2, 4-6: the launcher with the 2D and the 3D client`, and `both` from the both-clients step. `ci` is
+   recorded only for a step whose own conclusion is `success`; a step that failed is `ci-failed`; a missing or
+   skipped step is `not-run`. A target whose `both` is anything but `ci` (or `local`, §3.2 step 4) keeps its 2D +
+   3D line on START-HERE, under the heading "未经验证" ("not verified on this run"), with the step's conclusion.
+   A failed 2D or 3D step fails the target.
 2. `gh run download RUN_ID --name MineWorld-<target> --dir DIR/<stamp>/download/<target>` per target
    (the release workflow's artifact interface; `gh` is the read-only GitHub CLI, already required by `package.py`
    for Godot's notices). Downloaded files are untrusted data: only read, hashed and copied by the script.
@@ -88,9 +107,17 @@ python3 scripts/trial_bundle.py --root DIR --from-run RUN_ID [--targets T,…] [
    size and SHA-256; and the digest `package.py file_digest` would compute from them is compared with the member
    `runtime/BUNDLE.toml`'s `files_sha256` and its `target`. A member whose path is absolute or holds `..` fails
    the target.
+   **Members that are not regular files (N2).** These are treated as `package.py file_digest` sees an unpacked
+   bundle: it walks `rglob` with `is_file()`, which follows links.
+   - Directory entries are skipped.
+   - A symbolic-link member, or a tar hard-link member, is digested under its own path with the content of the
+     regular member it resolves to inside the archive.
+   - A link whose target leaves the bundle's top folder, is absolute, is missing, or forms a cycle fails the target.
+   - Any other member type (device, FIFO) fails the target.
 4. Optional `--smoke`, host target only: `package.py smoke <archive> --modes 2d,3d,both --sums <archive>.sha256`,
-   under the shared heavy-job slot when run by an agent. Other targets are recorded `smoke: "ci"` with their CI
-   job names and conclusions; the script never claims a local run it did not make.
+   under the shared heavy-job slot when run by an agent. Its per-mode results are read from `smoke`'s step lines
+   and recorded `local` for each mode this script ran and passed. Other targets keep the per-mode CI results of
+   step 1; the script never claims a local run it did not make.
 5. The trial layout (§3.3) and one carry archive per target.
 
 Default `--targets`: every target the run built (`macos-universal`, `linux-x86_64`, `linux-arm64`,
@@ -120,18 +147,37 @@ the unpacked files. The old top-level `START-HERE.txt`, `bundle/` and `trial-dat
 `manifest.json` (schema `trial-bundle/2`; the old flat form had no version):
 
 ```text
-schema, source_sha, subject, rev?, run?: {id, url, event, head_sha, conclusion, jobs: [{name, conclusion}]},
+schema, source_sha, subject, rev?, run?: {id, url, event, head_sha, conclusion, jobs: [{name, conclusion}],
+                                          release_yml_blob, provenance: {ancestor_of, workflow_matches},
+                                          draft_release: "none" | <what gh reported>, artifacts_expire},
 started, seconds, verdict, tools, steps,
 targets: {<target>: {archive?: {name, bytes, sha256}, bundle: {version, files_sha256, digest_ok},
-                     files: [{path, bytes, sha256}], bundle_files, bundle_bytes,
-                     smoke: "local" | "ci" | "not-run", smoke_evidence, overlay: {path, sha256},
+                     files: [{path, bytes, sha256, link_to?}], bundle_files, bundle_bytes,
+                     smoke: {2d, 3d, both: "local" | "ci" | "ci-failed" | "not-run"}, smoke_evidence,
+                     overlay: {path, sha256, state: "written" | "kept existing", worlds: {2d, 3d, both}},
                      carry?: {name, bytes, sha256}}}
 ```
+
+`overlay.worlds` holds the worlds the profile in `trial-data` names, parsed by the §6 grammar reader, whether it was
+written or kept (N7). `verdict` is PASS only if every target's worlds are all `market-town`. When an operator
+profile was kept and names another world, the verdict is FAIL and the message names the profile.
+`artifacts_expire` is the run's creation time plus the 7-day dry-run retention (§3.5).
 
 ### 3.4 START-HERE.txt per target
 
 Chinese, the operator's language, as today (a plain-text note beside a local bundle; `CLAUDE.md` §2.1 governs
-Markdown only). Every path relative to the target folder. Each page says: unpack the archive into `bundle/`
+Markdown only). Every path relative to the target folder.
+
+**The first step on every page goes into this target's folder (N3):** `cd <this folder>` on macOS and Linux,
+`Set-Location <this folder>` on Windows, with the sentence "every line below must run from here: elsewhere it opens
+an empty user folder and plays the default worlds". Getting there:
+- If the folder arrived as a carry zip, the page first says how to unpack it.
+- macOS: double-click it, or `ditto -x -k`.
+- Windows: Explorer "Extract All".
+- Linux: `unzip`, or, when that is not installed, `python3 -m zipfile -e MineWorld-trial-<sha8>-<target>.zip .`
+  (N4).
+
+Each page then says: unpack the archive into `bundle/`
 (macOS: `ditto -x -k <zip> bundle`; Linux: `mkdir bundle && tar -xzf <tar.gz> -C bundle`; Windows: Explorer
 "Extract All" to `bundle`, or `tar -xf <zip> -C bundle` in PowerShell), then one start line per mode, every line on
 `trial-data`:
@@ -145,8 +191,17 @@ Markdown only). Every path relative to the target folder. Each page says: unpack
 It keeps today's notes (3D Market Town is the trial's choice and its first Q-LS7 observation; close every window to
 save and stop; switch modes only after closing; controls; rule-driven residents, no model, no network), states that
 starting over is `--fresh` added to a line (never deleting `trial-data`, which holds the overlay), and carries the
-first-open note of `packaging/PLAY.txt` for that OS (unsigned app; Windows SmartScreen; Linux executable bit is kept
-by `tar`). Windows pages use CRLF line ends and UTF-8; the others LF.
+first-open note of `packaging/PLAY.txt` for that OS:
+- unsigned app;
+- Windows SmartScreen;
+- the Linux executable bit is kept by `tar`;
+- on macOS, explicitly (N5): a carry zip moved by AirDrop or a browser gets the quarantine attribute. Clear it with
+  `xattr -dr com.apple.quarantine .` in the folder, or use "Open Anyway".
+
+The page also states that in 2D + 3D the 3D window plays `wanderer`, who in Market Town is a resident, the homeless
+wanderer of LT-s §2.3 (N1, Q-TB-7). The 2D window and the single-mode lines play `visitor`.
+
+Windows pages use CRLF line ends and UTF-8; the others LF.
 
 ### 3.5 What does not change
 
@@ -156,18 +211,32 @@ by `tar`). Windows pages use CRLF line ends and UTF-8; the others LF.
   Town, through a per-user file.
 - No upload, release, tag, draft or publication of any kind. The trial folder stays on this machine; the operator
   moves a carry zip to another machine by their own means.
+- **Stated plainly (N6 c).** The dispatched dry run itself stores its archives as GitHub Actions artifacts for
+  **7 days**. On this public repository, any signed-in GitHub user can download them. That is an ordinary property
+  of CI on a public repository, not a publication by this PR. Those artifacts do not carry the trial overlay.
+- The authorized dispatch is always `gh workflow run release.yml --ref <ref> -f draft=false`, with the input given
+  explicitly, never the bare form (N6 a).
 
 ## 4. Invariants
 
 - **I-TB-1** The delivered bundle of every target is byte-identical to what was built and smoke-tested: for a
   `--from-run` target, the archive's SHA-256 equals the run's `.sha256`; for every target, `BUNDLE.toml`'s
   `files_sha256` matches the listed files.
-- **I-TB-2** Every target, every mode plays `worlds/market-town` on one `trial-data` save, through the per-user
-  profile only; no file under `runtime/` and no file of `worlds/market-town` is written.
-- **I-TB-3** One commit: every target's bundle comes from one `source_sha`; a run whose jobs did not all succeed for
-  a requested target, or whose head is not `--rev`, is refused, never partially delivered as PASS.
-- **I-TB-4** Evidence is honest: `smoke` is `local` only for a smoke this script ran, `ci` names the run's jobs, and
-  anything else is `not-run`. `verdict` is PASS only when every requested target passed §3.2 steps 1–3.
+- **I-TB-2** Every mode of every target plays `worlds/market-town` on one `trial-data` save. The world is chosen
+  only through the per-user profile, and the profile's parsed worlds are recorded and must all be `market-town`
+  (N7). No file under `runtime/` and no file of `worlds/market-town` is written.
+- **I-TB-3** One commit, one trusted recipe. Every target's bundle comes from one `source_sha`, and it is refused,
+  never partially delivered as PASS, when:
+  - the run's jobs did not all succeed for a requested target;
+  - its head is not `--rev`, or, without `--rev`, is not an ancestor of `origin/main`;
+  - its `release.yml` differs from main's (or from `--rev`'s).
+- **I-TB-4** Evidence is honest, per mode:
+  - `local` only for a mode this script smoked and passed;
+  - `ci` only for a CI step whose own conclusion is `success`;
+  - `ci-failed` or `not-run` otherwise.
+
+  A 2D + 3D line that is not `local` or `ci` is shown as not verified. `verdict` is PASS only when every requested
+  target passed §3.2 steps 1–3, with 2D and 3D verified.
 - **I-TB-5** No path in any START-HERE.txt or manifest the operator reads is absolute (the trial folder can move);
   the manifest's `steps` and `logs` may hold this machine's paths, as today.
 - **I-TB-6** Standard library and `gh` only; nothing extracted from an untrusted archive except by `package.py
@@ -192,8 +261,14 @@ by `tar`). Windows pages use CRLF line ends and UTF-8; the others LF.
    - `--self-test`: (a) the planted bundle's files, `BUNDLE.toml` digest included, are unchanged after `finish`
      (I-TB-1) — a planted mutant that writes into `runtime/` must FAIL it; (b) the profile is parsed by the §6
      grammar reader into Market Town for `2d`, `3d`, `both` and holds no cognition key; (c) for each of the four
-     targets the start lines are exactly the §3.4 lines, relative, on `trial-data`, Windows CRLF; (d) manifest
-     totals agree with its file list; (e) no absolute path in START-HERE or the target manifest.
+     targets the start lines are exactly the §3.4 lines, relative, on `trial-data`, Windows CRLF, and the
+     `cd`/`Set-Location` step comes before them (N3); (d) manifest totals agree with its file list; (e) no absolute
+     path in START-HERE or the target manifest; (f) an existing `profile.toml` is kept byte for byte and its worlds
+     are recorded, and a kept profile naming `social-cafe` makes the verdict FAIL (N7); (g) a target whose `both` is
+     `ci-failed` or `not-run` prints its 2D + 3D line under "未经验证" and one whose `both` is `ci` does not (red team
+     C1).
+   - Planted mutants (each must turn its named case red; recorded with the output): **M-0** a write into `runtime/`
+     → (a); **M-d** Windows pages written with LF → (c); **M-f** an existing `profile.toml` overwritten → (f).
    - Launcher semantics check (real, macOS, bounded): the C1 local trial (`--root … --smoke`) and one 3D start
      from its START-HERE line under the slot, then `[slice] world` in the client log names `market-town` and
      `saves/market-town/` exists under `trial-data` (the prototype of §7 is this check's first run).
@@ -224,16 +299,33 @@ by `tar`). Windows pages use CRLF line ends and UTF-8; the others LF.
      planted `run view` JSON and planted artifact folders: (a) PASS path for four targets; (b) a byte changed in an
      archive → its sha check FAILS; (c) a member changed after `BUNDLE.toml` was written → digest FAILS; (d) a
      member `../x` → path guard FAILS; (e) a failed `smoke (windows-2025)` job → windows refused, verdict FAIL;
-     (f) a tag-push run → refused; (g) `--rev` ≠ head → refused; (h) the carry zip holds exactly the target folder.
-     A planted mutant that skips the digest comparison must make (c) FAIL to be caught.
-   - Real (needs Q-TB-1): one dispatch of `release.yml` on `main`, then `--from-run <id> --smoke` here: four targets
-     PASS steps 1–3, macOS `smoke: local` PASS on the CI-built archive, the others `smoke: ci` naming their legs.
+     (f) a tag-push run → refused; (g) `--rev` ≠ head → refused; (h) the carry zip holds exactly the target folder;
+     (i) provenance (red team C2), in a temporary Git repository: a head that is not an ancestor of `main` (no
+     `--rev`) → refused, and a head whose `release.yml` blob differs from `main`'s → refused, each naming its
+     condition; (j) a smoke job concluded `success` with its both-clients step `failure` → `both: ci-failed`, the
+     2D + 3D line not verified, the verdict still PASS for 2D and 3D; and a failed 2D/3D step → the target FAILS;
+     (k) a symlink member resolving inside the bundle is digested by its target's content and matches
+     `file_digest`, while a link escaping the top folder → FAILS (N2); (l) the host-target smoke stub not run →
+     `not-run`, never `local`.
+   - Planted mutants, each turning its named case red (red team §5), recorded with the output:
+     - **M-c0**: skip the digest comparison → (c);
+     - **M-a**: remove the path guard → (d);
+     - **M-b**: remove the tag-run refusal → (f);
+     - **M-c**: record `local` for a target not smoked → (l);
+     - **M-e**: skip the provenance check → (i).
+   - Real (Q-TB-1, authorized): one dispatch `gh workflow run release.yml --ref main -f draft=false`, then
+     `--from-run <id> --smoke` here. Expected:
+     - all four targets PASS steps 1–3;
+     - macOS `local` for 2D, 3D and 2D + 3D, on the CI-built archive;
+     - the others `ci` per mode, naming their legs;
+     - the draft-release check records "none".
 5. **Acceptance.** As (a)–(h) and the real run; `manifest.json` `verdict` PASS with four targets, each with
    `digest_ok: true`.
 6. **Failure cases.** `gh` missing or not logged in → FAIL naming `gh auth status`; artifact expired (7-day dry-run
    retention) → FAIL naming the expiry and the dispatch to run again; partial download → FAIL; a requested target
    the run did not build → FAIL. None falls back to another source silently.
-7. **Commands/evidence.** `--self-test`; `gh workflow run release.yml --ref main` (operator-authorized only);
+7. **Commands/evidence.** `--self-test`; `gh workflow run release.yml --ref main -f draft=false` (operator-authorized,
+   Q-TB-1);
    `trial_bundle.py --root /Users/yuema137/mineworld-worktrees/_trial --from-run <id> --smoke` under the slot.
 8. **Boundary.** The same script (or its one split module) plus this ledger.
 
@@ -250,7 +342,7 @@ by `tar`). Windows pages use CRLF line ends and UTF-8; the others LF.
    English does not.
 6. **Boundary.** Docs only.
 
-## 6. Validation budget and execution contract (proposed; filled at freeze)
+## 6. Validation budget and execution contract (filled at freeze, 2026-12-13)
 
 ```text
 PROJECT / PR:        PR TB — MVP-0B trial bundle on every platform (B-5)
@@ -264,8 +356,9 @@ APPROVED SCOPE:      scripts/trial_bundle.py (and at most one split module scrip
                      the docs of C3; this ledger
 FROZEN INVARIANTS:   I-TB-1 … I-TB-6; package.py, release.yml, launcher, clients, server, worlds untouched
 AUTONOMOUS BUDGET:   self-tests unrestricted; local macOS trial builds and smokes through
-                     cast-slots/with-slot.sh, at most 3 builds (~25 min each); release.yml dispatches only
-                     as the operator authorizes (Q-TB-1); no paid call; no release, tag, draft or upload
+                     cast-slots/with-slot.sh, at most 3 builds (~25 min each); exactly two release.yml
+                     dispatches, `-f draft=false` (Q-TB-1: one on main for C2's evidence, one on the
+                     milestone head); no paid call; no release, tag, draft or upload
 MERGE GATE:          operator 2026-12-13: local relevant tests + red team + primary's planted mutant; GitHub CI
                      does not block. CI impact: scripts/ → fast layer (self-test)
 STOP AND ASK:        any change to package.py, release.yml or the launcher; any publication; a second dispatch
@@ -281,8 +374,9 @@ Results are recorded here when they arrive (§8).
 
 | Item | Result |
 | --- | --- |
-| Prototype local build + smoke at `ce6b9dec0` | pending |
-| Prototype 3D start on the profile overlay (Market Town) | pending |
+| Prototype local build + smoke at `ce6b9dec0` | NOT RUN: it waited for a heavy-job slot and was stopped at freeze. C1's slotted local trial replaces it. |
+| Prototype 3D start on the profile overlay (Market Town) | NOT RUN: C1's launcher semantics check is this evidence. The freeze precedes it deliberately (N8): `config::profile` was read in source by the designer and the red team. |
+| Dry run on main for C2 (Q-TB-1, first of two) | dispatched 2026-12-13, run 49156265967 at `25c92fe3d`, `-f draft=false`; result pending |
 
 ## 9. Operator questions (each with a recommendation)
 
@@ -306,3 +400,25 @@ Results are recorded here when they arrive (§8).
 - **Q-TB-6. Delivery.** **Recommend:** the trial stays in `/Users/yuema137/mineworld-worktrees/_trial/<date>-<sha8>/`
   on this machine with one carry zip per target; nothing is uploaded anywhere. (GitHub's own Actions artifacts of
   the run remain downloadable for 7 days, but they lack the trial overlay.)
+- **Q-TB-7 (red team N1). The 3D player in 2D + 3D.** The launcher's default second seat is `wanderer`, which in
+  Market Town is a resident. This is unchanged from the old `launch.toml` trial, and Market Town has no second
+  non-resident player seat. **Recommend: keep the default and state it on START-HERE** (§3.4). It follows "as
+  recommended" unless the operator rules otherwise.
+
+**Rulings, 2026-12-13.** Q-TB-1 … Q-TB-6: as recommended ("全部同意，审过即定稿").
+
+## 10. Red-team findings and disposition (`_reviews/837-20261213.md`)
+
+| Finding | Disposition |
+| --- | --- |
+| C1: the dry run's 2D + 3D smoke is non-blocking | §3.2 step 1 "Per-mode smoke"; manifest `smoke` per mode; I-TB-4; C1 case (g), C2 case (j) |
+| C2: provenance of `release.yml` | §3.2 step 1 "Provenance"; I-TB-3; C2 case (i), mutant M-e |
+| N1: `wanderer` is a Market Town resident | §3.4 note; Q-TB-7 |
+| N2: non-regular members | §3.2 step 3; C2 case (k) |
+| N3: `$PWD` dependence | §3.4 first step; C1 case (c) |
+| N4: no `unzip` on Linux | §3.4 `python3 -m zipfile -e` |
+| N5: macOS quarantine | §3.4 macOS note |
+| N6: `draft=false` explicit; draft-release check; 7-day artifacts stated | §3.5; §3.2 step 1; manifest `draft_release`, `artifacts_expire`; C2 §7 |
+| N7: kept profile's worlds | §3.3 `overlay.worlds`; I-TB-2; C1 case (f) |
+| N8: freeze before the prototype | §8 |
+| §5 extra mutants M-a … M-f | C1 (M-d, M-f) and C2 (M-a, M-b, M-c, M-e) validation, each naming its case |
