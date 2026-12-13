@@ -48,6 +48,8 @@ INPUTS = (
 CLIPS = {"Stand": (STAND_LIB, 395), "Walk": (UAL_LIB, 40), "Jog_Fwd": (UAL_LIB, 28)}
 LFS_POINTER = b"version https://git-lfs.github.com/spec/v1"
 ABDUCTION_MAX_DEG = 180.0
+# The 2D walk sheets' sidecars (`mwcast/walk_sheets.py`), each bound to the arm table it was drawn with.
+SHEETS = Path("presentation/mineworld-default/2D/art/provenance")
 
 
 def content_sha256(path: Path) -> str:
@@ -153,8 +155,33 @@ def table_failures(table: object, character: str, scene: str, root: Path = ROOT)
     return out
 
 
+def sheet_failures(character: str, table_sha256: str, root: Path = ROOT) -> list[str]:
+    """The 2D walk sheet was drawn with today's table (PR S26-ad red-team N1): its sidecar's
+    `render.arm_table_sha256` is the committed table's content SHA-256, so a re-bake whose sheets were not re-rendered
+    (`cast.py ground --dump-pose`, then `cast.py walk-sheets --write`) fails here."""
+    path = SHEETS / f"cast_{character}_walk.json"
+    if not (root / path).is_file():
+        return [f"no 2D walk sheet sidecar {path} (cast.py walk-sheets --write)"]
+    try:
+        doc: object = json.loads((root / path).read_text(encoding="utf-8"))
+    except json.JSONDecodeError as error:
+        return [f"{path.name}: not JSON: {error.msg}"]
+    got = _sheet_table(doc)
+    if got != table_sha256:
+        return [
+            f"{path.name}: the walk sheet was drawn with arm table {str(got)[:12]}, not today's {table_sha256[:12]}; "
+            "re-render it (cast.py ground --dump-pose, then cast.py walk-sheets --write)"
+        ]
+    return []
+
+
+def _sheet_table(doc: object) -> object:
+    render = cast(dict[str, object], doc).get("render") if isinstance(doc, dict) else None
+    return cast(dict[str, object], render).get("arm_table_sha256") if isinstance(render, dict) else None
+
+
 def body_failures(character: str, scene: str, root: Path = ROOT) -> list[str]:
-    """CC-15 for one drawn body: its table exists and is today's."""
+    """CC-15 for one drawn body: its table exists and is today's, and its 2D walk sheet was drawn with it."""
     path = root / "clients" / "3d-spike" / "assets" / "characters" / "arm_clearance" / f"{character}.json"
     if not path.is_file():
         return [f"no arm-clearance table {path.relative_to(root)} (cast.py arm-bake --write)"]
@@ -162,7 +189,16 @@ def body_failures(character: str, scene: str, root: Path = ROOT) -> list[str]:
         doc: object = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as error:
         return [f"{path.name}: not JSON: {error.msg}"]
-    return [f"{path.name}: {f}" for f in table_failures(doc, character, scene, root)]
+    return drawn_failures(path.name, doc, content_sha256(path), character, scene, root)
+
+
+def drawn_failures(
+    name: str, doc: object, table_sha256: str, character: str, scene: str, root: Path = ROOT
+) -> list[str]:
+    """The table `doc` (file `name`, content hash `table_sha256`) is today's derived table of `character`, and the
+    body's 2D walk sheet was drawn with it."""
+    out = [f"{name}: {f}" for f in table_failures(doc, character, scene, root)]
+    return out + sheet_failures(character, table_sha256, root)
 
 
 def _good_block(clip: str) -> dict[str, object]:
@@ -222,4 +258,15 @@ def self_test() -> list[str]:
         found = table_failures({**good, **change}, "test-body", scene)
         if not any(word in f for f in found):
             problems.append(f"a {label} table should fail naming {word!r}: {found}")
+    # N1: a walk sheet drawn with another table than today's fails; one drawn with it, and one with no sidecar, as named
+    sheet = {"render": {"arm_table_sha256": "a" * 64}}
+    if _sheet_table(sheet) != "a" * 64 or _sheet_table({"render": {}}) is not None:
+        problems.append("a walk sheet sidecar's arm_table_sha256 should be read from render")
+    if not any("no 2D walk sheet sidecar" in f for f in sheet_failures("no-such-body", "a" * 64)):
+        problems.append("a body without a walk sheet sidecar should fail")
+    grace = TABLES / "grace-liu.json"
+    grace_doc: object = json.loads(grace.read_text(encoding="utf-8"))
+    grace_scene = "res://assets/characters/cast/grace-liu/grace-liu.gltf"
+    if not any("not today's" in f for f in drawn_failures(grace.name, grace_doc, "0" * 64, "grace-liu", grace_scene)):
+        problems.append("a re-baked table whose walk sheet was not re-rendered should fail")
     return problems

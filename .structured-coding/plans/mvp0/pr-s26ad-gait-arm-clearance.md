@@ -614,3 +614,45 @@ findings).
   A later clip or crowd growth should re-measure it.
 - **CI expectation:** relevant tests only (character pipeline, `check_cast`, the Godot client jobs the edited scripts
   reach); no `milestone` label.
+
+### Red-team conditions (#831 review `_reviews/831-20261213.md`, relayed by the coordinator 2026-12-13)
+
+**C1 (CC-11 on walk and jog frames): STOP. CC-11 fails on the walk and jog clips themselves.**
+- Bounded addition: an evidence probe (`_evidence/s26ad/gaitgates/gait_gates.gd`, `run.sh`, `gates.json`, judged by
+  the committed rule `check_cast.stand_failures` in `tools/gaitgates_eval.py`, `eval.txt`). The five bodies with the
+  largest walk θ (Grace, Greta, Elin, Hugo, Dario); one walk and one jog cycle after an undumped cycle, every 4th
+  frame (10 walk, 7 jog), drawn with the tables (on) and without (off).
+- **Result: FAIL on every body, clip and arm, on and off alike.** The failures are the UAL clips' own:
+  - forearm rotation (walk) −26.1 to +4.4°, (jog) −47.1 to +10.3°, outside the relaxed band 0–60° (supination);
+  - wrist deviation (walk) up to 25.8°, (jog) 22.8°, outside AAOS's −30..20°.
+- The correction changes neither: forearm rotation and wrist deviation are identical on and off (to the 0.1°
+  recorded; Grace's off run differs by ≤ 0.5° on sampled frames, a one-frame phase difference as in C1). What it
+  changes is shoulder abduction (e.g. Grace's right walk 16.2–18.4° → 27.3–30.5°, inside AAOS's 0–180) and the palm
+  angle by up to about 5° (recorded only, not a bound).
+- So AC-3 as frozen ("CC-11 passes on every frame of all three clips") cannot pass on the recordings, with or without
+  this PR. Changing AC-3's statement, or the walk and jog clips' forearm pose, is the operator's (§8.3 stop 6: a bound
+  or a frozen invariant). Proposed: AC-3 restated for walk and jog as "the correction changes no CC-11 forearm or wrist
+  reading (on = off within 0.5°), and abduction stays inside AAOS", with the clips' own CC-11 misses recorded as an
+  issue for the animation lane.
+
+**C2 (AC-9 noise), six rounds** (`_evidence/s26ad/bench/cost6.out`, `tools/cost_stats.py`; S26-ac's bench, 21 bodies
+headless, off vs on per round):
+
+| Gait | Frame-time median, on − off | Frame-time p95, on − off |
+| --- | --- | --- |
+| walk | median 0.188 ms, range 0.157–0.215 | median 0.200 ms, range 0.051–0.615 |
+| jog | median 0.169 ms, range 0.140–0.195 | median 0.243 ms, range −0.147–0.453 |
+
+- The median delta's upper end is within 0.3 ms (PASS on the median). The p95 delta, AC-9's frozen statistic, swings
+  by 0.6 ms between rounds on this shared machine; its upper end exceeds 0.3 ms, so p95 is **INCONCLUSIVE**, not PASS.
+- Follow-up filed: #832 (restate AC-9 as a share of the frame budget per body on the slowest supported platform, with a
+  noise-robust statistic).
+
+**N1 (2D sheets bound to the arm table): done.**
+- `mwcast/walk_sheets.py` (bounded addition to §8's list) stamps each sidecar with `render.arm_table_sha256`, the
+  content SHA-256 of the committed table the poses were drawn with. The 22 C5 sidecars are stamped with the C4b tables
+  they were rendered from (`tools/n1_stamp.py`).
+- `scripts/cast_arm_check.py` CC-15 fails a body whose walk sheet names another table (`sheet_failures`, via
+  `drawn_failures`): a re-bake without re-rendered sheets fails CI. Self-test 89 cases.
+- Mutants caught: a table re-baked (a θ changed) without a re-render fails `check_cast` naming the sheet; the sheet
+  check removed from `drawn_failures` fails the CC-15 self-test.

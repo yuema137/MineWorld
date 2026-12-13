@@ -74,7 +74,8 @@
       "downsample": "premultiplied box",
       "outline_px": 1,
       "rule": "pixel height of the standing frame = stature_m * 64"
-    }
+    },
+    "arm_table_sha256": "1c62526e26a23a8845833d5495832b37055c1ded538624544d5f709486a808a1"
   },
   "license": {
     "redistribution_allowed": true,

@@ -1234,7 +1234,7 @@ def self_test() -> int:
     if neck_problems:
         print("self-test: CC-13: " + "; ".join(neck_problems))
         return 1
-    print(f"self-test: {len(cases) + 70} cases, all as expected")
+    print(f"self-test: {len(cases) + 73} cases, all as expected")
     return 0
 
 
