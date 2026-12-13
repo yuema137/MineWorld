@@ -5,6 +5,9 @@ when 0, so no cassette written before them, and no entry from a backend that rep
 The file list and each file's sha256 were frozen from main at the implementation base `e4c93825b`, before the
 `Usage` change: a cassette edited since fails the hash first, and a serialization change fails the line compare
 (M14: a new field written when 0 changes every line).
+
+`tests/cassettes/milestone_d.jsonl` and `price-reporter.jsonl` are not frozen: a prompt change re-records them
+(#819, then #820), so a hash would only make every such PR edit this test. They round-trip as later cassettes do.
 """
 
 from __future__ import annotations
@@ -26,10 +29,6 @@ EVIDENCE = ".structured-coding/plans/mvp0/dialogue-memory-evidence"
 FROZEN: dict[str, str] = {
     f"{CASSETTES}/example.jsonl": "4cd71d6e0a7a0ec1c3c310851b75ecf22f861274cc57d8bd23ace516de21b9eb",
     f"{CASSETTES}/lm-summarise.jsonl": "39c01773bdb6c1ccbe077b0514113bc5309aaea6153e2a5926c14221ac057411",
-    # Re-recorded by #819 (CC-b, its prompt change) with main's recorder, which has no cache fields: re-frozen at
-    # #819's bytes (02c2ab161), still written before the `Usage` change.
-    f"{CASSETTES}/milestone_d.jsonl": "cb4b1f34ca5666ca6b6b7862852760b06f21cb8be19d869fb39c163758ed3a4f",
-    f"{CASSETTES}/price-reporter.jsonl": "2d5f3c9b51779a1488d0fe0d7031ee624888ba07b39f9d2ac5a005ef5e70eeb1",
     f"{EVIDENCE}/live-gate-20261128-b/cassette-1.jsonl": "415ede53270d1f7e5df26790c337c28034437618859f592a435690e32f7fb5eb",
     f"{EVIDENCE}/live-gate-20261128-b/cassette-2.jsonl": "e529c3bfbbe9b567affa574f13d7a16c91ef775ed19478076e7c5c0fa34271b4",
     f"{EVIDENCE}/live-gate-20261128/cassette-1.jsonl": "9e789a94305f25ef7cb9e41163951a3986047af725e5cd38a4edc3a787a2f8bd",
