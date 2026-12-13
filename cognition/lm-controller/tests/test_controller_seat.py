@@ -695,7 +695,7 @@ def test_an_assisted_seat_with_no_summarize_model_resolves_to_its_no_model_fallb
     )
 
 
-FORMAT_3 = Path(__file__).parent / "fixtures" / "decisions_format3.json"
+FORMAT_4 = Path(__file__).parent / "fixtures" / "decisions_format4.json"
 
 
 def _retention_for(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, seat: LmSeat) -> Retention:
@@ -737,7 +737,7 @@ def test_a_seats_configured_store_bound_reaches_its_retention_host(
 ) -> None:
     """D-P6b-39: format 2's `store_bound_mib: 40` read from the decision JSON is the bound, target and size
     trigger `absorb` and the retention host run with (FG-b2 §4.1), not the 20 MiB default."""
-    (alice,) = read_assignment(FORMAT_3, None).seats
+    (alice,) = read_assignment(FORMAT_4, None).seats
     bounds = _retention_for(tmp_path, monkeypatch, alice).bounds
     assert (bounds.bound, bounds.target, bounds.trigger) == (41_943_040, 31_457_280, 39_321_600)
 
@@ -870,6 +870,164 @@ def test_a_trigger_whose_deadline_passes_before_the_first_observation_is_discard
     assert backend.requests == []
     assert _decisions(tmp_path) == []
     assert _stale_triggers(tmp_path) == 1
+
+
+def test_a_consult_whose_deadline_passes_before_its_first_call_is_stale_and_keeps_the_seat(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # #821 (operator, 2026-12-12): a person's line carried across handback periods can reach its consult just before
+    # its deadline, and the deadline then passes before the model is asked. That consult ends `stale`: counted in
+    # `stale_triggers`, no decision logged, and the hosted seat is NOT handed back (before the ruling it ended
+    # `fell_back` and the runner left the seat for another `handback_s`). The consult is made to end `stale` here;
+    # a refused consult on the next line shows the seat was still served and still hands back as before.
+    from mineworld_cognition.controller import consult as consult_module
+
+    real = seat_module.consult  # pyright: ignore[reportPrivateImportUsage]
+    calls: list[str] = []
+
+    async def first_stale(input: object, deps: object) -> object:
+        calls.append("consult")
+        if len(calls) == 1:
+            return consult_module._end("stale", "deadline", [])  # pyright: ignore[reportPrivateUsage]
+        return await real(input, deps)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(seat_module, "consult", first_stale)
+
+    async def scenario() -> list[str]:
+        link = Link(welcome(resume=1, took_over="hosted"), observation(1))
+        task = asyncio.create_task(
+            _runner(
+                tmp_path,
+                ScriptedServer(link),
+                FakeClock(),
+                ScriptedAnswers(lambda request: REFUSING),
+            ).run()
+        )
+        await until(lambda: "join" in link.kinds(), "the join")
+        link.say(perceived("2", spoke("2", speaker="5")))
+        await until(lambda: len(calls) >= 1, "the stale consult")
+        await _settle()
+        kinds_after_stale = list(link.kinds())
+        link.say(perceived("3", spoke("3", speaker="5")))
+        await until(lambda: "leave" in link.kinds(), "the refused consult's handback")
+        await _cancel(task)
+        return kinds_after_stale
+
+    kinds_after_stale = run(scenario())
+    assert "leave" not in kinds_after_stale, (
+        f"a stale consult handed the seat back: {kinds_after_stale}"
+    )
+    records = _decisions(tmp_path)
+    assert [record.record.outcome for record in records] == ["fell_back"], (
+        "only the refused consult is logged"
+    )
+    assert _stale_triggers(tmp_path) == 1
+
+
+def _scripted_outcomes(monkeypatch: pytest.MonkeyPatch, outcomes: list[str]) -> list[str]:
+    """Makes the seat's consults end with `outcomes` in turn (`stale` or `chose`), recording each one run."""
+    from mineworld_cognition.controller import consult as consult_module
+
+    ran: list[str] = []
+
+    async def scripted(input: object, deps: object) -> object:
+        outcome = outcomes[len(ran)]
+        ran.append(outcome)
+        cause = "deadline" if outcome == "stale" else None
+        return consult_module._end(outcome, cause, [])  # pyright: ignore[reportPrivateUsage, reportArgumentType]
+
+    monkeypatch.setattr(seat_module, "consult", scripted)
+    return ran
+
+
+def _stale_streak_run(tmp_path: Path, ran: list[str], lines: int) -> list[str]:
+    """A hosted seat hears `lines` lines, one consult each; returns the message kinds the runner sent."""
+
+    async def scenario() -> list[str]:
+        link = Link(welcome(resume=1, took_over="hosted"), observation(1))
+        task = asyncio.create_task(
+            _runner(
+                tmp_path,
+                ScriptedServer(link),
+                FakeClock(),
+                ScriptedAnswers(lambda request: REFUSING),
+            ).run()
+        )
+        await until(lambda: "join" in link.kinds(), "the join")
+        for n in range(lines):
+            link.say(perceived(str(n + 2), spoke(str(n + 2), speaker="5")))
+            await until(lambda n=n: len(ran) > n, f"consult {n + 1}")
+            await _settle()
+        kinds = list(link.kinds())
+        await _cancel(task)
+        return kinds
+
+    return run(scenario())
+
+
+def test_three_stale_consults_in_a_row_hand_the_seat_back_as_a_stale_streak(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Operator, 2026-12-12 (#822 F1): a runner too slow to reach the model in time must not leave its Person inert.
+    # The third consecutive `stale` consult is logged as a handback (cause `stale-streak`) and the seat is given back.
+    ran = _scripted_outcomes(monkeypatch, ["stale", "stale", "stale"])
+    kinds = _stale_streak_run(tmp_path, ran, 3)
+    assert "leave" in kinds, kinds
+    assert [(r.record.outcome, r.record.cause) for r in _decisions(tmp_path)] == [
+        ("fell_back", "stale-streak")
+    ]
+    assert _stale_triggers(tmp_path) == 3
+
+
+def test_a_non_stale_consult_resets_the_stale_streak(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Any non-stale consult resets the streak: stale, stale, chose, stale is one stale after the reset, not three, so
+    # the seat is kept (the coordinator's "stale, acted, stale" with one more stale before, which also catches a
+    # streak that is never reset).
+    ran = _scripted_outcomes(monkeypatch, ["stale", "stale", "chose", "stale"])
+    kinds = _stale_streak_run(tmp_path, ran, 4)
+    assert "leave" not in kinds, kinds
+    assert [r.record.outcome for r in _decisions(tmp_path)] == ["chose"]
+    assert _stale_triggers(tmp_path) == 3
+
+
+class _PastTheDeadline:
+    """A backend whose one call takes longer than the whole consult deadline and then fails transiently."""
+
+    def __init__(self, clock: FakeClock) -> None:
+        self.clock = clock
+        self.calls = 0
+
+    async def complete(self, request: CompletionRequest) -> Completion | BackendFailure:
+        self.calls += 1
+        self.clock.now += 30.0
+        return BackendFailure(reason="unreachable")
+
+    async def aclose(self) -> None:
+        return None
+
+
+def test_a_deadline_reached_after_a_call_falls_back_and_hands_the_hosted_seat_back(
+    tmp_path: Path,
+) -> None:
+    # #822 review: a deadline reached after the model was asked is still `fell_back` (cause `deadline`), logged, and
+    # the hosted seat is handed back; only a deadline before the first call is `stale` (#821).
+    async def scenario() -> int:
+        clock = FakeClock()
+        backend = _PastTheDeadline(clock)
+        link = Link(welcome(resume=1, took_over="hosted"), observation(1))
+        task = asyncio.create_task(_runner(tmp_path, ScriptedServer(link), clock, backend).run())
+        await until(lambda: "join" in link.kinds(), "the join")
+        link.say(perceived("2", spoke("2", speaker="5")))
+        await until(lambda: "leave" in link.kinds(), "the handback after the post-call deadline")
+        await _cancel(task)
+        return backend.calls
+
+    assert run(scenario()) == 1
+    (record,) = _decisions(tmp_path)
+    assert (record.record.outcome, record.record.cause) == ("fell_back", "deadline")
+    assert _stale_triggers(tmp_path) == 0
 
 
 class _EachHeld:

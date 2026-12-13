@@ -35,6 +35,8 @@ use mineworld_movement::{WalkStep, WalkTo};
 use mineworld_rule_controller::{RuleController, walks};
 use mineworld_server::{HostedAnswer, HostedController, WireObservation};
 
+use crate::scheduled::SeatSchedule;
+
 /// What one hosted seat's controllers did, across every rebinding of the seat.
 #[derive(Debug, Default)]
 pub struct SeatStatistics {
@@ -182,7 +184,15 @@ pub struct PacedSeat {
     /// `--cadence` in wall seconds: the lattice's period in wall time, which never changes with the scale.
     cadence: i64,
     counting: Counting,
+    /// The seat's scheduled acts, shared by every controller the seat's factory builds, so a rebinding never
+    /// forgets what was submitted (`pr-scheduled-acts.md` §4.2, D-SA-1); `None` for a seat without acts.
+    schedule: Option<SharedSchedule>,
+    /// The act the band asked for at the last consult, submitted once the world considers it.
+    fired: Option<usize>,
 }
+
+/// One seat's band and its submitted acts, shared across rebindings; the world thread is the only user.
+pub type SharedSchedule = Arc<Mutex<SeatSchedule>>;
 
 /// What a paced seat is told: the seed, `--cadence` in wall seconds, and the time scale.
 #[derive(Clone, Copy)]
@@ -222,7 +232,15 @@ impl PacedSeat {
             straddling: false,
             cadence: i64::from(pacing.pace.get()),
             counting: Counting::new(tally),
+            schedule: None,
+            fired: None,
         }
+    }
+
+    /// With the seat's scheduled acts, run before its model at each lattice consult.
+    pub fn scheduled(mut self, schedule: Option<SharedSchedule>) -> Self {
+        self.schedule = schedule;
+        self
     }
 
     /// The first `first + m·period` (m ≥ 0) strictly after `after`.
@@ -278,10 +296,23 @@ impl HostedController for PacedSeat {
                 stride: SimDuration::from_seconds(self.step),
                 observation,
             };
-            self.model
-                .decide(&asked)
-                .or_else(|| self.model.step(&asked))
+            match &self.schedule {
+                Some(schedule) => {
+                    let schedule = schedule.lock().unwrap_or_else(PoisonError::into_inner);
+                    let (decided, fired) =
+                        schedule
+                            .band
+                            .decide(&*self.model, &asked, &schedule.submitted);
+                    self.fired = fired;
+                    decided
+                }
+                None => self
+                    .model
+                    .decide(&asked)
+                    .or_else(|| self.model.step(&asked)),
+            }
         } else {
+            self.fired = None;
             let asked = Consult {
                 seed: self.seed,
                 pace: self.answer,
@@ -304,6 +335,17 @@ impl HostedController for PacedSeat {
     }
 
     fn answered(&mut self, answer: &HostedAnswer) {
+        // The world considered it, so the journal holds it: the act is submitted, whatever the answer
+        // (D-SA-1). A request refused before the world saw it was never journaled, and may be tried again.
+        if let (Some(index), Some(schedule), HostedAnswer::Answered(_)) =
+            (self.fired.take(), &self.schedule, answer)
+        {
+            schedule
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .submitted
+                .insert(index);
+        }
         self.counting.answered(answer);
     }
 
@@ -476,6 +518,60 @@ mod tests {
         Observation::new(me, WorldTime::from_seconds(at))
             .perceiving(vec![person])
             .offering(offers)
+    }
+
+    /// `pr-scheduled-acts.md` §4.2 in the in-server seat: the band fires at a lattice consult inside the act's
+    /// window; a request the server refused before the world considered it was never journaled, so it is tried
+    /// again at the next lattice consult; a stride consult never runs the band.
+    #[test]
+    fn a_paced_seat_runs_its_band_on_the_lattice_only() {
+        use mineworld_contracts::{Affordance, SpatialRequirement};
+        use mineworld_decision::{ActAdapter, Position, ScheduledEntry};
+        use mineworld_scheduled::{PublishNoticeAct, Scheduled, Submitted};
+
+        let fields =
+            serde_json::json!({ "topic": "rail", "text": "Delayed.", "valid_for_minutes": 240 });
+        let entry = ScheduledEntry {
+            day: 0,
+            minute: 16,
+            window_minutes: 60,
+            act: PublishNoticeAct::decode(fields.as_object().expect("an object")).expect("decodes"),
+            at: Position { line: 1, column: 1 },
+        };
+        let schedule = SeatSchedule {
+            band: Scheduled::new(vec![entry]).expect("one act"),
+            submitted: Submitted::new(),
+        };
+        let mut seat = paced(2, 5, 1).scheduled(Some(Arc::new(Mutex::new(schedule))));
+        let offered = |at: i64, walking: bool| {
+            let seen = alone(at, walking);
+            let mut offers = seen.affordances().to_vec();
+            offers.push(Affordance::available(
+                mineworld_contracts::ActionTypeId::from_static("publish-notice"),
+                None,
+                SpatialRequirement::NONE,
+            ));
+            seen.offering(offers)
+        };
+        let publishes = |request: Option<ActionRequest>| {
+            request.is_some_and(|request| request.action_type().as_str() == "publish-notice")
+        };
+        assert!(
+            publishes(seat.decide(&offered(1_002, false))),
+            "fired on the lattice in the window"
+        );
+        seat.answered(&HostedAnswer::Refused(
+            mineworld_server::RefusalCode::MalformedFrame,
+        ));
+        assert!(
+            publishes(seat.decide(&offered(1_007, false))),
+            "refused before the world saw it: tried again"
+        );
+        seat.walking = true;
+        assert!(
+            !publishes(seat.decide(&offered(1_008, true))),
+            "a stride consult never runs the band"
+        );
     }
 
     /// A step consult asks for the stride while the walk is disclosed, and the first one that answers

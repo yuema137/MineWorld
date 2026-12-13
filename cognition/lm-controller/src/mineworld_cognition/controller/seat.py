@@ -3,7 +3,9 @@
 A `SeatRunner` joins one `lm` seat of the decision file as a protocol client (`ARC-56`) and keeps it. Three tasks
 serve a joined seat: `_ingest` absorbs every perceived batch into the store and only then detects triggers (I-P6-6);
 `_watch` keeps the newest observation and rewrites the resume secret when the connection number grows; `_consults`
-runs one consult at a time on the pending trigger. The runner never writes world state and never builds a backend:
+runs one consult at a time on the pending trigger. A seat with scheduled acts has a fourth, `_scheduled`: at each
+observation the band's due act is submitted, with no model (`controller.scheduled`, `pr-scheduled-acts.md` §4.3).
+The runner never writes world state and never builds a backend:
 every model call goes through the router's social gateway, every submit through the seat.
 
 Handback (§5.8): a consult that fell back, a budget refusal, a disconnect, or an open breaker hands the seat back by
@@ -57,6 +59,7 @@ from mineworld_cognition.controller import fill, resume_file
 from mineworld_cognition.controller.assignment import LmSeat
 from mineworld_cognition.controller.breaker import BreakerRegistry, CircuitBreaker
 from mineworld_cognition.controller.consult import (
+    STALE_STREAK,
     ConsultDeps,
     ConsultLimits,
     ConsultRecord,
@@ -64,6 +67,7 @@ from mineworld_cognition.controller.consult import (
     NewestState,
     breaker_outcome,
     consult,
+    stale_streak_record,
 )
 from mineworld_cognition.controller.consult_inputs import prepare
 from mineworld_cognition.controller.deadline import NEVER, Expired, Expiry, before, send_locked
@@ -80,11 +84,19 @@ from mineworld_cognition.controller.log import (
 from mineworld_cognition.controller.prompt import Trigger
 from mineworld_cognition.controller.provenance import SaidFrom
 from mineworld_cognition.controller.retry import BoundRetry, RetryRegistry
+from mineworld_cognition.controller.scheduled import (
+    SCHEDULED_ANSWER_S,
+    ScheduledRecord,
+    SeatBand,
+    logged_answer,
+    submitted_from_logs,
+)
 from mineworld_cognition.controller.situation import WALKING_COMPONENT, Situation
 from mineworld_cognition.controller.triggers import (
     Asked,
     Felt,
     Greetings,
+    Guard,
     Pending,
     body_of,
     cancel_until_done,
@@ -210,6 +222,9 @@ class SeatRunner:
         self._held: HeldSeat | None = None
         self._store: SeatView | None = None
         self._pending = Pending()
+        self._guard = Guard(self._controller.consult_minutes * 60)
+        self._stale_streak = 0
+        """Consecutive `stale` consults (#821); any other consult resets it."""
         self._newest: Seen | None = None
         self._observed = asyncio.Event()
         self._written: int | None = None
@@ -228,6 +243,10 @@ class SeatRunner:
         self._submit_lock = asyncio.Lock()
         self._last_action: tuple[int, ActionId] | None = None
         self._pacer: Pacer | None = None
+        self._acts = seat.scheduled
+        self._band: SeatBand | None = None
+        """The seat's scheduled acts (`pr-scheduled-acts.md` §4.3): built once the welcome names the world instance,
+        with what the log says this instance already submitted (D-SA-1); `None` for a seat without acts."""
 
     async def run(self) -> None:
         try:
@@ -316,6 +335,12 @@ class SeatRunner:
             self._said_from = SaidFrom.from_logs(
                 self._store_dir / f"{self._key}.decisions.jsonl", seat.instance
             )
+            if self._acts:
+                log = self._store_dir / f"{self._key}.decisions.jsonl"
+                self._band = SeatBand(
+                    acts=self._acts,
+                    submitted=submitted_from_logs(log, seat.instance, self._acts),
+                )
             self._held = held = await self._homes.hold(identity)
             self._store = held.view
             # pr-s28d §5.9: the stack decides which scope rows the seat has; a change is logged once. Binding
@@ -374,8 +399,11 @@ class SeatRunner:
         ingest = asyncio.create_task(self._ingest(seat, store))
         watch = asyncio.create_task(self._watch(seat))
         consults = asyncio.create_task(self._consults(seat))
+        tasks = [ingest, watch, consults]
+        if self._band is not None:
+            tasks.append(asyncio.create_task(self._scheduled(seat, self._band)))
         try:
-            await asyncio.wait({ingest, watch, consults}, return_when=asyncio.FIRST_COMPLETED)
+            await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
         except asyncio.CancelledError:
             await self._stop_pacing()
             await self._leave_on_stop(seat)
@@ -384,8 +412,8 @@ class SeatRunner:
             await self._stop_pacing()
             # Each until it has ended, not once (#703): `ingest` can be in a `summarize` call's connect, where one
             # cancellation was seen to be absorbed, and a stop must not wait out that call's timeout.
-            await asyncio.gather(*(cancel_until_done(task) for task in (ingest, watch, consults)))
-        for task in (ingest, watch, consults):
+            await asyncio.gather(*(cancel_until_done(task) for task in tasks))
+        for task in tasks:
             error = None if task.cancelled() else task.exception()
             if error is not None:
                 raise error
@@ -434,10 +462,11 @@ class SeatRunner:
             # A seat no filler lists detects exactly as before fillers (I-d-8): no `due_events` is passed.
             due = self._due_events(store)
             found = detect(*arguments, due_events=due) if due else detect(*arguments)
+            newest = None if self._newest is None else self._newest.frame.observation
             for trigger in found:
                 if trigger.kind == "arrived":
                     self._greetings.arrived(trigger, heard_at[trigger.event])
-                else:
+                elif self._guard.admits(trigger, store, newest):
                     self._pending.offer(trigger, heard_at[trigger.event], self._clock())
             if self._newest is not None:
                 self._greetings.offer(self._newest.frame.observation, self._pending, self._clock())
@@ -544,6 +573,72 @@ class SeatRunner:
     def _stride(self) -> int:
         """World seconds per stride of a walk paced at one `walk-step` per wall second: the time scale."""
         return max(1, self._time_scale)
+
+    # ── Scheduled acts (`pr-scheduled-acts.md` §4.3) ──────────────────────────────────────────────
+
+    async def _scheduled(self, seat: ResumingSeat, band: SeatBand) -> None:
+        """At each observation, the act due now, submitted under the submit lock; no model is called. An act
+        waits for its answer and is never sent twice meanwhile (R2); an unanswered one waits `SCHEDULED_ANSWER_S`,
+        a lost one a later connection's observation, and then the board decides (N3)."""
+        seen: Seen | None = None
+        while True:
+            seen = await seat.changed(seen)
+            fired = band.next(seen.frame.observation, seen.connection, self._clock())
+            if fired is None:
+                continue
+            index, request = fired
+            outcome = await self._send_scheduled(seat, band, index, request, seen)
+            self._log.scheduled(self._scheduled_record(seat, band, index, seen, outcome))
+
+    async def _send_scheduled(
+        self, seat: ResumingSeat, band: SeatBand, index: int, request: ActionRequest, seen: Seen
+    ) -> str:
+        """One scheduled submit and what became of it, for its log record."""
+        sent = asyncio.ensure_future(self._submit(seat, request))
+        try:
+            answer = await before(
+                Expiry.after(self._clock(), SCHEDULED_ANSWER_S),
+                self._clock,
+                lambda: asyncio.shield(sent),
+            )
+        except (AnswerLost, NotConnected) as lost:
+            band.lost(index, seen.connection)
+            return "lost" if isinstance(lost, AnswerLost) else "not_connected"
+        if isinstance(answer, Expired):
+            # The band frees the act on the clock; a late answer still makes it submitted, and is logged.
+            record = self._scheduled_record(seat, band, index, seen, "late")
+            sent.add_done_callback(lambda done: self._late(band, index, record, done))
+            return "timeout"
+        band.answered(index, considered=isinstance(answer, Answered))
+        return logged_answer(answer)
+
+    def _late(
+        self,
+        band: SeatBand,
+        index: int,
+        record: ScheduledRecord,
+        done: asyncio.Future[Answered | RefusedRequest | Expired],
+    ) -> None:
+        """A scheduled submit answered after `SCHEDULED_ANSWER_S`: the world's answer is final, and logged."""
+        if done.cancelled() or done.exception() is not None:
+            return
+        answer = done.result()
+        if isinstance(answer, Answered | RefusedRequest):
+            band.answered(index, considered=isinstance(answer, Answered))
+            self._log.scheduled(record.model_copy(update={"answer": logged_answer(answer)}))
+
+    def _scheduled_record(
+        self, seat: ResumingSeat, band: SeatBand, index: int, seen: Seen, outcome: str
+    ) -> ScheduledRecord:
+        act = band.acts[index]
+        return ScheduledRecord(
+            seat=str(self._key),
+            world_instance=seat.instance,
+            act=act.identity(),
+            instant=act.instant,
+            at=seen.frame.observation.at,
+            answer=outcome,
+        )
 
     # ── Walking (a `go` choice) ───────────────────────────────────────────────────────────────────
 
@@ -708,6 +803,16 @@ class SeatRunner:
             ),
         )
         record = await consult(prepared.consult, deps)
+        if record.outcome == "stale":
+            # The deadline passed before any request reached the model (#821, operator 2026-12-12): like a trigger
+            # found stale before its consult, it is counted, not logged, and does not hand the seat back, unless it is
+            # the `STALE_STREAK`-th in a row, which is logged as a handback (cause `stale-streak`).
+            self._runner_counts["stale_triggers"] += 1
+            self._stale_streak += 1
+            if self._stale_streak < STALE_STREAK:
+                return record
+            record = stale_streak_record(record)
+        self._stale_streak = 0
         self._account(seat, prepared.decision, record, tuple(answers), tuple(said))
         return record
 
@@ -787,7 +892,7 @@ class SeatRunner:
 
     def _counters(self) -> Counters:
         return counters_from(self._records).model_copy(
-            update=self._runner_counts | self._pending.counts()
+            update=self._runner_counts | self._pending.counts() | self._guard.counts()
         )
 
     def _close(self) -> None:

@@ -1455,3 +1455,209 @@ a flake.
   - **Unchanged:** every table's row count, and the journal tables (`journal-300s`).
 - **`baselines.txt`.** Written from `5a3b7b55d`'s record. Five keys move in each world; `journal-300s` does not.
   There are exactly four `reason CC-a #815 … after HOME-b #818` lines, one per world. `baseline check` PASSES.
+
+---
+
+## 14. CC-b execution ledger (live)
+
+**Session:** the CC-b implementation session (a Claude Opus 5.5 subagent), 2026-12-11. Worktree
+`/Users/yuema137/mineworld-worktrees/impl-cc-b`, branch `impl/cc-b-lm-guard`, base CC-a's branch
+`impl/cc-a-conversation-closings @ 60542ebe5` (#815 open at the start; §12.3 allows development against CC-a's frozen
+contract, rebased onto main after CC-a merges). Handoff: `handoff-cc-b.md`.
+
+### 14.1 B1: implementation facts
+
+- **G1, the `end` act.** `situation.py`: `Situation.end_with`, the labels of the people offered an available
+  `end-conversation` (left out of the log when empty, so older logs read the same). `choice.py`: `SocialChoice.act`
+  gains `end`; `choice_schema(..., end=)` adds only the `end` act, which uses the base keys `to` and `words`. With
+  nothing else offered the schema is the base schema with the enum `say, attempt, end, nothing`; not offered, it is
+  `SOCIAL_CHOICE_SCHEMA` itself (the golden, byte for byte). `validate.py`: `End { to, words }`; `to` must be in
+  `end_with` (else `unknown_person`), not offered is `unknown_offer` (the `sleep` precedent), empty words are a
+  wordless farewell, other words get `say`'s length and leak checks. `intent.py`: `End` is
+  `end-conversation { utterance: words or null }` through `offers.request` on the offer's target.
+- **G1's rule line** (system prompt, only when offered): `You may also use "end" with "to" set to someone you are
+  talking with, listed under Offers as "end-conversation with" them, to take leave of them; "words" is what you say
+  last, or "".` The `Acts` list names `end` only when offered.
+- **G2.** `When someone has just spoken to you and is listed there, answer them.` becomes `When someone has just
+  spoken to you, you may answer them, end the conversation with "end", or do nothing. Conversations end; you need not
+  reply to every line.` when `end` is offered, and `... you may answer them or do nothing. ...` otherwise.
+- **G3.** `prompt.Talking { since, lines }` on `Trigger.talking` (left out of the log when absent), attached in
+  `consult_inputs.prepare` from the memory store (`repeats.exchange`); `WHAT JUST HAPPENED` gains
+  `(Bob and I have been talking since 10:05: 24 lines.)` after the heard line.
+- **`repeats.py`** (new): `exchange(store, speaker, line)` reads, from the seat's store only, the facts whose people are
+  exactly me and the speaker (`spoke`, `conversation-started`, `conversation-ended`) at or before the line: the line's
+  held words and instant, the current conversation's start and line count (the line included), and the speaker's
+  previous 3 lines to me across conversations.
+
+### 14.2 B1/B2: bounded deviations and decisions
+
+- **D-b1. G2 without an `end` offer.** The frozen G2 wording names `end`. When `end-conversation` is not offered (for
+  example a line from someone not in a conversation the world lets me close), naming `end` would point at an act the
+  schema does not carry. So the sentence names `end` only when it is offered. Same rule as G1 ("shown only when
+  offered").
+- **D-b2. The second "answer them".** The memory-taking-up rule began `When someone speaks to you, answer them as
+  yourself, …`, which restates the order G2 removes (Q-CC-6: drop "answer them"). It becomes `When you answer someone,
+  answer as yourself, using what you remember of them, and quote the memories you used.` The memory rules themselves
+  are unchanged. The prompt goldens therefore differ in this line too, beside the G1, G2 and G3 lines.
+- **D-b3. "Already holds at least 4 lines" counts the lines before the line heard.** G5 (b) suppresses a repeated line
+  only when the conversation held `CLOSING_SECTION` = 4 lines before it, so a full closing section (pre-closing pair
+  plus terminal pair) always gets its consults, and the guard acts from the fifth line. With the greeting consult this
+  gives the polite loop at most 5 consults per encounter, the frozen checkpoint.
+- **D-b4. Lines cut in memory are never repeats.** The store keeps a `spoke`'s words cut at `QUOTE_LIMIT` (100)
+  characters. Two cut lines may differ after the cut, so a cut line is never judged a repeat (a consult guard never
+  drops content, M1's principle). A long, exactly repeated loop is then left to the budget and the length backstop.
+- **D-b5. Where the guard lives.** `triggers.Guard` (G4, G5, budget, the per-reason counters) is applied by both hosts
+  (`lockstep.py` and the hosted `seat.py`) before a trigger reaches the pending slot. G4 reads the observation the host
+  holds (lockstep: the step's; hosted: the newest seen); G5 and the budget read the store only.
+- **D-b6. Counters are per invocation,** as `superseded_triggers` is: `suppressed_closed`, `suppressed_repeat`,
+  `suppressed_budget` in the decision log's `counters` line.
+- **D-b7. A conversation's start is forgotten by the day's retention pass; G5 then counts the held lines.** Previous
+  assumption: memory holds a running conversation's `conversation-started` (the first cut failed open, no
+  suppression, when it did not). Audit evidence: the wording-varied lockstep run (§14.3) looped from 21:00 day 1 to
+  the next evening; after the day pass (`retention_passes`: `day`, `consolidate`) Alice's store held 1 683 `spoke`
+  lines and no `conversation-started` or `conversation-ended` at all (`access ⋈ fact` by kind). So the guard went
+  blind on exactly the overnight loop it exists for. Corrected understanding: the pass keeps lines, not boundaries.
+  Implementation consequence: `repeats.exchange` counts the pair's held lines back to the nearest held start or end,
+  or all of them when none is held, and G5 (b) uses that count; `since` (G3 and the budget) still needs the held
+  start, so both stay off for such a conversation. Validation: `test_a_loop_whose_start_memory_no_longer_holds_is_still_a_repeat`
+  and the varied run, where the loop now ends by `repeat` once the start is forgotten.
+- **D-b8. The save's `facts` table holds only the history after its last sealed block.** The lockstep tests and the
+  Gate 1 script read facts through `mineworld perceived` (every person's, deduplicated, for Gate 1), never the table.
+
+### 14.3 B1/B2 validation (local, Darwin arm64, `target/debug/mineworld` built from this branch)
+
+| Check | Result |
+| --- | --- |
+| `pytest tests/test_conversation_guard.py` (B1 G1–G3; B2 vectors, G4, G5, budget, D-b7) | PASS, 19 |
+| `pytest tests/test_lockstep_closings.py` (Gate 2: real binary, shipped `--lockstep`, scripted polite loop) | PASS, 4 (about 2 min) |
+| fixed loop, 1 day, Alice + Bob on `lm` | 12 encounters, 4 consults on the pair's lines each (≤ 5), all ended `silence` within gap + one stride; 63 consults in all against the **baseline 5 580** at CC-a `60542ebe5` (one 723-line conversation 07:00–10:00, then the loop again until the day ended; `_evidence/cc-b/baseline-fixed/`) |
+| stopped by a failing model at Bob's consult on Alice's first thank-you, resumed | history and both decision logs equal the uninterrupted run's |
+| varied loop | without the budget one conversation ran 20 h (the known limit while the start is held); with `consult_minutes = 11` no consult later than 11 min + one stride into a conversation, every encounter ended `silence`, `suppressed_budget` ≥ 1 |
+| `end` at 3 lines | the world states `conversation-ended { farewell }` with 4 lines; no consult on a goodbye; `suppressed_closed` ≥ the farewells |
+| cognition package suite, `-m "not real_binary"` (one run, before the re-records) | 927 passed, 5 skipped, 3 failed: the two Milestone D replays (prompt changed, expected) and the stale reference page (regenerated); after the re-records those 3 files PASS (15 + 1 skipped) |
+| ruff check, ruff format --check, pyright (strict) on the package and the new tests | PASS, 0 errors |
+| Milestone D cassette and decision log re-recorded with the scripted stub over loopback (no model, US$0, `_evidence/cc-b/record_md.sh`) | only cassette keys (and the logged `world_instance`) changed; proposals identical |
+| price-clerk cassette re-recorded (`PRICE_REPORTER_RECORD=1`) | only the two G2 / D-b2 lines changed |
+
+### 14.4 Mutations
+
+| Mutant | Applied as | Caught by | Result |
+| --- | --- | --- | --- |
+| M7 | G5's window from process memory (a module dict of the lines each guard saw) | `test_a_run_stopped_inside_an_encounter_resumes_into_the_same_history` (history differs) | CAUGHT (a first stop point, Alice's consult on Bob's first thank-you, did not catch it; the stop was moved to Bob's consult on Alice's first, before the fifth line) |
+| M8 | suppress on any unavailable talk to the speaker | `test_a_line_from_someone_the_world_parted_me_from_is_closed_but_out_of_reach_is_not` | CAUGHT |
+| M9 | K = 0 | `test_a_greeting_repeated_in_a_new_conversation_is_answered`, `test_a_new_line_resets_and_a_short_conversation_never_suppresses` | CAUGHT |
+| M10 | the guard folds digits | the vectors test, `test_a_counteroffer_that_differs_only_in_a_number_is_never_a_repeat` | CAUGHT |
+| M11 | the budget from the first admitted consult, not `conversation-started` | `test_the_budget_counts_from_the_conversations_start_not_from_the_first_consult` | CAUGHT |
+
+### 14.5 B3: Gate 1 specification (written before launch)
+
+- **Claim:** with CC-b, luna LM seats in the round-1 world talk within §7.1's independent bounds (C-1 to C-6).
+- **Owner:** Gate 1 (real LLM). **Executable:** this branch at `237081c5c` (controller), `target/debug/mineworld` built from
+  it; the Rust is CC-a's `60542ebe5`.
+- **Scenario:** `_evidence/cc-b/worlds/gate/mt-jobs-resp`, round 1's world copied byte for byte plus
+  `configure/conversation.yaml` `{ longest_minutes: 53, part_after_length: true }` (and `conversation` in `configure:`);
+  seed 201; 1 day; round 1's decision list `t3-resp-on-lm6.yaml` (Alice, Bob, Carol, Erin, Felix, Ivan on luna);
+  round 1's `luna.toml` plus `calls_per_world_day = 65` and `consult_minutes = 0`.
+- **Spend bound:** `session.sh` refuses to start unless the worst case (2 world days touched × 6 seats × 65 calls ×
+  US$0.0006) ≤ US$0.50 and the CC-b total stays ≤ US$1.00. The cap is 2.5 × C-2's bound per world day, so reaching it is
+  already an over-talk failure.
+- **Evidence:** `_evidence/cc-b/gate1/<label>/` (cassette, decision logs, save); measured by
+  `evidence/cc-b/gate1.py` (the real `loop_share.py`, SHA-256 b565a605…0a31). The script reproduces round 1 exactly
+  on round 1's session (US$0.9724, 2 131 calls, `norm_share` 0.789).
+- **Live check first (done):** Alice alone, 3 calls per world day: 6 calls, US$0.0020; every request carried G2,
+  every answer parsed.
+
+### 14.6 B3: Gate 1 result, session s1 — FAIL on C-1 and C-2, outside the pre-registered activation case; stopped
+
+Run `_evidence/cc-b/gate1/s1/` (349 s wall, exit 0, the whole day ran; no seat reached its 65-call cap). Measured by
+`evidence/cc-b/gate1.py`; verbatim output in `evidence/cc-b/gate1-s1.txt`.
+
+| Criterion | Bound | s1 | Round 1 (same world, seats and seed, no CC-a/CC-b; per day) | |
+| --- | --- | --- | --- | --- |
+| C-1 US$ per LM seat-day | ≤ 0.012 | **0.0150** | 0.0810 | FAILS |
+| C-2 calls per LM seat-day | ≤ 26 | **33.5** | 177.6 | FAILS |
+| C-3 median lines | ≥ 2 | 2 | 2 | ok |
+| C-4 median minutes | ≤ 11 | 0.4 | 0.4 | ok |
+| C-5 p90 minutes | ≤ 36.6 | 1.6 | 3.0 | ok |
+| C-6 length closings | ≤ 5 % | 0 % | 0 % | ok |
+| C-7 consults per conversation | reported | median 1, max 13 (86 in 49 conversations) | median 1, max 595 | |
+| longest conversation | | 14 lines, 5.0 min | 973 lines, 243 min | |
+| closing mix | | farewell 4, silence 45 | silence 97 | |
+| `norm_share` / `exact_share` / `distinct_ratio` | ≤ 0.10 (reported) | **0.129** / 0.129 / 0.871 (101 LM lines, longest run 4) | 0.789 / 0.784 / 0.204 | |
+| suppressed closed / repeat / budget | reported | 4 / 0 / 0 (closed: Felix 2, Ivan 2) | n/a | |
+
+**Where the calls went** (201 model calls, 186 consults): `spoken_to` 86 calls (14.3 per seat-day), `arrived` 56,
+`feeling` 55, `upcoming` 4. Conversation lines alone are within C-2's bound; the excess is arrival and feeling consults,
+which CC-b does not touch (no frozen item names them). 17 completions ended `finish: length` (the F4 whitespace padding,
+issue #812), which re-asked 13 `arrived` consults. The 13 normal-form repeats are greetings re-said in later
+conversations (window 3 spans conversations in the measure), not loops: no run is longer than 4.
+
+**Classification by §7.1.** Not PASS (C-1, C-2 fail). Not under-talk (C-3 holds). The over-talk rule activates the
+consult budget only "while `norm_share` ≤ 0.10"; here it is 0.129, so the pre-registered activation does not apply.
+It would also not change the result: no conversation lasted longer than 5 minutes, so an 11-minute budget suppresses
+nothing. Re-running it (session 2) would spend about US$0.09 to reproduce this outcome, so it was not launched. The
+effort returns to the operator with this evidence (D-CC-10: "if the re-run fails too, the effort returns to the
+operator"; here the activation case itself is not met). **Spend:** live check US$0.0020 + s1 US$0.0900 = **US$0.0920**
+of the US$1.00 allowance (spend ledger row 2026-12-11).
+
+**Decision needed (operator):** whether C-1/C-2, bounds taken from the experiments plan's estimate, should count the
+non-conversation triggers (arrival, feeling) that CC-b does not govern, or whether a separate change to those triggers
+(or to the estimate) is wanted before experiments-2 resumes. CC-b's own claim, that conversations no longer run away,
+holds on every conversation criterion.
+
+### 14.7 Gate 1 disposition (operator ruling, 2026-12-11)
+
+**Gate 1: FAIL on C-1 (US$0.0150 per LM seat-day against 0.012) and C-2 (33.5 calls per LM seat-day against 26),
+accepted by the operator.** Relayed by the coordinator, 2026-12-11: the measured LM cost of about US$0.015 per
+seat-day is accepted; CC-b's conversation claims hold (C-3 to C-6); the excess is attributed to arrival and feeling
+consults (56 + 55 of 201 calls in s1), which stay unchanged for realism, and to the F4 whitespace-padding re-asks
+(17 `finish: length` completions), which are fixed first in their own PR (#812). No second session, no budget
+activation. The evidence in §14.6 and `_evidence/cc-b/gate1/` is kept unchanged.
+
+### 14.8 Retarget onto main after CC-a (#815, merge `0adda02f8`), 2026-12-12
+
+- **Rebase** of CC-b's commits onto `origin/main @ 06ae6b3cb`, which includes CC-a and Dialogue B2 (#771).
+- **Conflicts and their resolutions:**
+  - `prompt.py`: B2's `{fact, quote}` recall rule is kept, and G2's `_answering` sentence replaces "answer them".
+  - The two prompt goldens are main's, with the G2 and D-b2 lines applied.
+  - The price-clerk cassette and the Milestone D cassette and decision log were re-recorded with the scripted models (US$0).
+  - The design ledger keeps CC-a's §13.8 before this §14.
+  - The spend ledger is main's, plus CC-b's Gate 1 row, recomputed: running total US$2.3491, luna US$0.8091.
+- **D-b9.** B2 added `Proposal.delivered()` for its attribution checks. `End.delivered()` returns the farewell's words,
+  or `None` when the farewell has none, as `Say` does. Without it, validating an `end` raised `AttributeError`.
+- **#820 (recalls last) is still open.** CC-b's `end` adds only an act to the enum and no key, and its end-only schema
+  already ends with `recalls`. So whichever of the two PRs merges second takes the other's `choice_schema` and applies
+  `_recalls_last` to the extended path. That is a one-function merge, and #820's ordering test pins it.
+- **Validation after the rebase (local):**
+  - The cognition package suite (`-m "not real_binary"`) passes: 619 + 356 passed, 5 skipped. The first pass stopped
+    at Milestone D, which had not yet been re-recorded; the remaining files were then run after the re-record.
+  - `test_lockstep_closings.py` passes, 4 tests, on a binary rebuilt from this tree.
+  - ruff, ruff format and pyright (strict) are clean.
+  - The cognition reference regenerates unchanged.
+- **How it reached the PR:** no force-push. The pushed branch (`2c08ee453`) gains the disposition commit, then one merge
+  of `origin/main` whose tree is exactly the rebased and validated tree (`cc-b-rebased`, local).
+
+### 14.9 Red-team #819 nits (`_reviews/819-20261212.md`), 2026-12-12
+
+- **The D-b7 flaw.**
+  - Previous fix: once the day's pass dropped every boundary, G5 counted the pair's held lines all the way back, through
+    older conversations.
+  - What broke: a fresh conversation just after midnight (Alice "Bob!" at 23:59, Bob at 00:01 repeating a line he said
+    at 20:00) was judged to hold 5 lines, so its second line was skipped as a repeat.
+  - Corrected: `repeats.exchange` rebuilds the boundary from the held lines with the pack's own start rule. A pair line
+    more than `GAP_S` = 300 s (the pack's default `gap`) after the pair's previous line begins a new conversation.
+  - The current conversation begins at the nearest of: a held start, the first line after a held end, the first line
+    after such a silence, or the oldest held line.
+  - A world with a longer `gap` is undercounted (fewer lines, a later start), which errs towards consulting.
+  - Test: `test_a_fresh_conversation_after_the_days_pass_is_not_counted_with_the_days_older_ones`. The 00:01 line is
+    consulted; G3 shows "since 23:59: 2 lines"; the budget counts from 23:59 and binds 11 minutes after it.
+- **N2.** G3 and the budget now use the rebuilt start, so they no longer go off when memory forgot the start.
+  `test_a_line_whose_conversation_start_memory_does_not_hold_counts_from_the_rebuilt_start` replaces the "no extent"
+  test.
+- **Test data.** The budget unit test's lines were 359 s apart, a silence the world itself would have closed. They
+  now come every 4 minutes or less. M11 is still caught: its first consult is at +240 s, so the mutant sees 421 s.
+- **Mutant: no silence rule** (`GAP_S` effectively infinite). **CAUGHT** by both tests above.
+- **Memory's owner:** issue #824. The day's retention pass drops conversation-started and conversation-ended.
+- **#820 is still open,** so the `recalls`-last ordering is still left to whichever PR merges second (§14.8).
+- **Local:** `test_conversation_guard` 20, `test_lockstep_closings` 4, `test_controller_choice` and
+  `test_controller_seat` all PASS (46 together with the lockstep tests); ruff, ruff format and pyright clean.

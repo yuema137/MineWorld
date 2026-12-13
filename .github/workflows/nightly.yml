@@ -578,6 +578,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The cast's bodies (Git LFS; #720): the 3D sit tests (client_3d_sit_player, client_sit_checks) measure them, and a
+      # checkout without LFS leaves pointers, so every body is drawn as the town figure and the probe fails
+      # (nightly 49013483602). Operator ruling 2026-12-12, option 1: main's cache first (`role: warm`), up to
+      # about 205 MB of LFS on a miss, which it then saves.
+      - uses: ./.github/actions/cast-lfs
+        with:
+          role: warm
       # S36-P5: clients-probes ends with `uv run --locked python tools/character_pipeline/cast.py contact-scene`
       - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
         with:
@@ -682,6 +689,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The cast's bodies (Git LFS; #720): the 3D sit tests (client_3d_sit_player, client_sit_checks) measure them, and a
+      # checkout without LFS leaves pointers, so every body is drawn as the town figure and the probe fails
+      # (nightly 49013483602). Operator ruling 2026-12-12, option 1: main's cache first (`role: warm`), up to
+      # about 205 MB of LFS on a miss, which it then saves.
+      - uses: ./.github/actions/cast-lfs
+        with:
+          role: warm
       # S36-P5: clients-probes ends with `uv run --locked python tools/character_pipeline/cast.py contact-scene`
       - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
         with:
@@ -1217,6 +1231,12 @@ jobs:
         with:
           layer: removability-${{ matrix.target }}-warm
           cache: removability-${{ matrix.target }}
+      # S34-f X-34f-2 (operator ruling 2026-12-06): main writes the cast's Git LFS objects' cache too, so a pull
+      # request's seat3d-lfs restores main's entry instead of downloading 205 MB; one leg of the matrix does it.
+      - if: matrix.target == '3d'
+        uses: ./.github/actions/cast-lfs
+        with:
+          role: warm
 
   # --------------------------------------------------------------------------------------- report
   # The night's verdict, its summary, and the one issue. The only job with a write permission (13c QC-1),

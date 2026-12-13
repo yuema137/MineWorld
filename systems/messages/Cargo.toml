@@ -1,0 +1,47 @@
+[package]
+name = "mineworld-messages"
+description = "MineWorld's MessagesSystem: letters between people, paid for before posting, carried for days and put in the recipient's home mailbox, read only at home. Delivery is an owned Process deciding at its wake; the far delay is a pure seeded draw."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+# The seam a pack takes a world-level configuration through (DECISIONS.md ARC-61).
+mineworld-authoring = { workspace = true }
+mineworld-contracts = { workspace = true }
+# economy's wallet, read for the `cannot-pay` precondition, and its published `postage-paid`,
+# `postage-refused` and `currency-declared` types (ARC-28). Money moves only in economy; no system
+# dependency, so a world without economy installs messages with postage 0.
+mineworld-economy = { path = "../economy" }
+# home_of: a person's home Place (ARC-388). Read only; no system dependency (pr-home-pack.md §7).
+mineworld-home = { workspace = true }
+mineworld-kernel = { workspace = true }
+# postage-requested and the letter id, published apart so economy can decode them (r6, S2(a)).
+mineworld-messages-postage = { workspace = true }
+# Where people are (the reader at home, a homeless sender's posting Place, r6 Q10), and the perception
+# trait every pack offers and discloses through. A declared dependency, as conversation's.
+mineworld-presence = { workspace = true }
+# What the build needs to know about this pack, said by the pack (DECISIONS.md ARC-33).
+mineworld-sdk = { workspace = true }
+# The configuration's JSON Schema, for the generated reference (ARC-90, DEP-49).
+schemars = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+# A letter's body is stored NFC-normalized (DEP-167, r6 S3).
+unicode-normalization = { workspace = true }
+
+[dev-dependencies]
+# The tests run the real economy (and the inventory it depends on) and home beside messages, decode
+# configurations and sections from YAML as the loader does, walk people with the real movement pack,
+# and restart from a real SQLite save (ARC-25).
+mineworld-inventory = { path = "../inventory" }
+mineworld-item = { path = "../item" }
+# People come to know each other by talking, for the `postal-addresses` record (r6 Q9). Test-only.
+mineworld-conversation = { workspace = true }
+mineworld-relationships = { workspace = true }
+mineworld-movement = { workspace = true }
+mineworld-persistence = { workspace = true }
+mineworld-test-support = { workspace = true }
+serde-saphyr = { workspace = true }

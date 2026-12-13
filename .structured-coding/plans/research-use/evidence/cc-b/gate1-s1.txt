@@ -1,0 +1,20 @@
+session /Users/yuema137/mineworld-worktrees/_evidence/cc-b/gate1/s1
+lm seats 6 (alice, bob, carol, erin, felix, ivan); days 1; calls 201; tokens in 348640 out 16907; cost US$0.0900
+conversations with an LM seat: ended 49, still running at the stop 0
+C-1 usd_per_seat_day	0.0150	FAILS
+C-2 calls_per_seat_day	33.5000	FAILS
+C-3 median_lines	2.0000	ok
+C-4 median_minutes	0.4000	ok
+C-5 p90_minutes	1.5900	ok
+C-6 length_share	0.0000	ok
+C-7 consults_per_conversation	median 1	max 13	total 86
+lines p90 5.0 max 14; minutes max 5.0
+closing mix {"farewell": 4, "silence": 45}
+loop_share norm_share 0.129 exact_share 0.129 distinct_ratio 0.871 longest_run 4 lines 101
+suppressed_closed	4	{"alice": 0, "bob": 0, "carol": 0, "erin": 0, "felix": 2, "ivan": 2}
+suppressed_repeat	0	{"alice": 0, "bob": 0, "carol": 0, "erin": 0, "felix": 0, "ivan": 0}
+suppressed_budget	0	{"alice": 0, "bob": 0, "carol": 0, "erin": 0, "felix": 0, "ivan": 0}
+superseded_triggers	3	{"alice": 0, "bob": 0, "carol": 1, "erin": 0, "felix": 1, "ivan": 1}
+consults	186	{"alice": 29, "bob": 31, "carol": 42, "erin": 23, "felix": 27, "ivan": 34}
+handbacks	2	{"alice": 1, "bob": 0, "carol": 1, "erin": 0, "felix": 0, "ivan": 0}
+VERDICT FAIL (over-talk criteria fail with norm_share > 0.10: not the pre-registered activation case)

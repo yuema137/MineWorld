@@ -13,6 +13,7 @@ use mineworld_kernel::{
     Declarations, Emission, KernelError, ProcessKind, ProcessStart, System, SystemDeclaration,
     SystemIdentity, SystemVersion, WorldRead, WorldView,
 };
+use mineworld_messages_postage::PostageRequested;
 use mineworld_presence::{Offer, PerceptionProvider, PresenceSystem};
 use mineworld_sdk::SystemPack;
 use serde_json::Value;
@@ -33,6 +34,7 @@ use crate::haggle::{self, AcceptProposal, DeclineProposal, ProposePrice, Withdra
 use crate::listing::{self, judge_listing, seller_offers};
 use crate::money::{admit_payment, balance, is_holder, pay, price_in_range};
 use crate::offer::{asks_of, asks_view, listing, living_person, shop_stock, wealth};
+use crate::postage::{self, PostagePaid, PostageRefused};
 use crate::proposal::{self, Proposals};
 use crate::sale;
 
@@ -152,8 +154,10 @@ impl System for EconomySystem {
     /// written by version 1 is refused by name (`ARC-25`). 3 since PR LE-b (`ARC-287`): it answers
     /// `wage-deduction-due` and states `deduction-unpaid`. 4 since S31-a (`ARC-111`, `ARC-112`): the
     /// currency is required configuration, and prices are the sellers' asks. 5 since S31-h
-    /// (`ARC-118`): it owns `proposals`, provides four haggling actions and states four facts.
-    const VERSION: SystemVersion = SystemVersion::new(5);
+    /// (`ARC-118`): it owns `proposals`, provides four haggling actions and states four facts. 6 since
+    /// MSG-a (`ARC-389`): it answers messages' `postage-requested` with `postage-paid` or
+    /// `postage-refused`.
+    const VERSION: SystemVersion = SystemVersion::new(6);
 
     /// Depends on inventory, whose `items-transferred` a purchase states and whose stock a listing
     /// reads (`ARC-26`), and on presence, whose positions it reads. Subscribes to employment's
@@ -195,6 +199,8 @@ impl System for EconomySystem {
             .emitting::<MoneyTransferred>()
             .emitting::<WageUnpaid>()
             .emitting::<DeductionUnpaid>()
+            .emitting::<PostagePaid>()
+            .emitting::<PostageRefused>()
             .emitting::<ItemsTransferred>()
             .emitting::<EconomyConfigured>()
             .emitting::<PricesAdjusted>()
@@ -208,6 +214,8 @@ impl System for EconomySystem {
             .subscribing_to::<Withdrawn>()
             .subscribing_to::<MoneyTransferred>()
             .subscribing_to::<WageDue>()
+            // messages' postage, with no dependency on messages: a world without it never asks.
+            .subscribing_to::<PostageRequested>()
             .subscribing_to::<WageDeductionDue>()
             .subscribing_to::<EconomyConfigured>()
             .subscribing_to::<HappeningBegan>()
@@ -377,6 +385,9 @@ impl System for EconomySystem {
                 .ok_or_else(overflow)?;
             world.insert(moved.from(), Wallet::new(from))?;
             world.insert(moved.to(), Wallet::new(to))?;
+        } else if *kind == PostageRequested::EVENT_TYPE {
+            let request: PostageRequested = codec::event_payload(event.payload())?;
+            return Ok(postage::answer(&world.read(), &request));
         } else if *kind == WageDue::EVENT_TYPE {
             let due: WageDue = codec::event_payload(event.payload())?;
             return Ok(vec![answer(&world.read(), &due)]);

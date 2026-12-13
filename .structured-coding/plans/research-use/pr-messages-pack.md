@@ -381,6 +381,31 @@ MSG-a and MSG-b are the MVP of the feature; MSG-c and MSG-d follow.
   never a body), with privacy tests and a raw-disclosure mutant; F2, `n` advances at the first fact naming the id
   (`postage-requested`, or `message-sent` at postage 0), so a refused postage never reuses `(sender, n)`, with a
   vector and a mutant.
+- **r6, operator-ruled amendments 2026-12-09** (relayed by the coordinator, on MSG-a's start-up stop, §16):
+  - **S1(a):** a Person's home comes from a small **`home` System Pack**, designed, frozen and merged as its own
+    prerequisite PR. `messages` reads it as an **optional dependency**; a person without a home is covered by
+    the existing `recipient-unreachable` (at send) and `no-home` (at delivery). The "existing home component"
+    of §7 and §15 is replaced by this pack's component. **MSG-a resumes only after the `home` pack merges.**
+  - **S2(a):** `PostageRequested` (owner still `messages`) lives in a tiny shared crate holding only that type,
+    added by an explicit workspace-member line, so `economy` and `messages` both depend on it without a Cargo
+    cycle (`ARC-28` item 3 kept). `economy`'s change in §9 gains that one Cargo line.
+  - **S3:** the body's NFC normalization adopts `unicode-normalization`, with a `DEP-` record in
+    `docs/decisions/`.
+  - **`max_body_bytes`:** accepted as an optional key of `configure/messages.yaml` with the default 4 000.
+  - **Q9 (with the `home` pack freeze):** `messages` discloses to an observer, for each person the observer
+    knows, one boolean **`has-postal-address`**, computed from `home_of`; never which home, never housemates.
+    It promises an address, not delivery: a full mailbox or a death stays a `message-undeliverable` return.
+    MSG-b's "People I can write to" reads this record.
+  - **Q10 (with the `home` pack freeze):** a sender without a home has as **postal origin the Place the
+    letter is posted from**, like a postmark; locality (§3.2) compares that Place's postal area with the
+    recipient's home's. `messages` reads the sender's current Place through presence's published API
+    (`mineworld_presence::Presence`). *Dependency check (audit 2026-12-09):* presence is **not** in §7's
+    dependency list, and `messages` does not exist yet, so nothing declares it. `messages` already needs
+    presence's current Place for the at-home envelope projection, the read offers and this origin, and links
+    `mineworld-presence` for `PerceptionProvider` as every pack does; it declares
+    `depending_on([PresenceSystem::ID])`, as `conversation` and `economy` do
+    (`systems/conversation/src/system.rs`, `systems/economy/src/system.rs`). A bounded consequence of Q10, not
+    a further change.
 
 ## 15. Execution contract
 
@@ -479,3 +504,197 @@ otherwise.
 ## 16. Progress and evidence
 
 - 2026-12-09: frozen at r5 (this commit). Implementation not started.
+- 2026-12-09, MSG-a implementation session (worktree `impl-msg-a`, branch `mvp1/pr-msg-a-pack` from
+  `origin/main` e40c664a1 merged with `docs/messages-design` e7ba1c2bd). **STOPPED before a1 on §15 stop
+  conditions.** No production code written. The start-up audit found two false premises in the frozen design
+  and one dependency the design implies but does not record.
+
+  **S1. No home component exists (stop: a central assumption is false; resolving it changes ownership).**
+  - *Previous assumption:* "Reads, never writes: the home of each Person (the existing home component)" (§7);
+    §15 lists "the home component" as on main already.
+  - *Audit evidence:* no component, relation, section or attribute names a Person's home anywhere in
+    `systems/`, `contracts/`, `kernel/`, `worldpack/`, `authoring/` or `cognition/` (searched `home`,
+    `residence`, `household`, `lives`, `dwelling`). What exists: `sleep` treats any Place tagged `residential`
+    as somewhere to sleep (`systems/sleep/src/place.rs`, not per Person); `motivated` gives a Place the role
+    Home from configured tags (`cognition/motivated/src/considerations.rs` `role_of`, not per Person); people's
+    schedules carry a free-text segment label `home` (`worlds/*/people/*.yaml`, a world's own word, e.g.
+    `{ place: apartments, label: home }`). `CORE_CONCEPTS.md` names `PersonMovedHome` only as an example
+    event.
+  - *Consequence:* `recipient-unreachable`, the `Mailbox` on the home Place, `read-message`'s
+    `Specific(home)`, `no-home` returns and postal locality (the sender's and recipient's homes) all need a
+    per-Person home Place that no pack owns. Choosing who owns "home" and how a world authors it is an
+    ownership and ontology decision.
+  - *Options:* (a) a small `home` (or `residence`) System Pack, its own PR first: `Home { place }` on a
+    Person from a person-file section, genesis only in r1, `messages` reading it as an optional dependency
+    (generic; `sleep` and `motivated` could later read the same); (b) `messages` owns a mailing address of its
+    own: a `messages: { address: <place> }` person-file section and a `MailingAddress` component, scoped to
+    post so it does not claim the ontology word "home"; (c) derive it from the schedule label `home` or the
+    `residential` tag: rejected, a free-text label and a non-personal tag.
+  - *Recommendation:* (a), as the ontology-correct and reusable concept; (b) is acceptable if the operator
+    prefers no new pack now.
+
+  **S2. Crate cycle between `messages` and `economy` (stop: the honest fixes change structure or ownership).**
+  - *Audit evidence:* `messages` must read economy's `Wallet`/`balance` for the `cannot-pay` precondition
+    (§3.3 step 1) and decode economy's `postage-paid`/`postage-refused` (§3.3 step 4), so
+    `mineworld-messages` depends on `mineworld-economy`. `economy` must decode `postage-requested`, a
+    `messages` fact (§4, §7), and `ARC-28` item 3 requires decoding through the owner crate's published type
+    ("a local mirror of another pack's payload is refused in review"), so `mineworld-economy` would depend on
+    `mineworld-messages`. Cargo refuses the cycle.
+  - *Options:* (a) a vocabulary crate for the postage request, e.g. `systems/messages/postage`
+    (`mineworld-messages-postage`), holding `PostageRequested` with `OWNER = messages`; `economy` and
+    `messages` both depend on it; one explicit workspace-member line (the `systems/*` glob does not reach a
+    nested crate). Ownership, facts and `ARC-28` are unchanged; `economy`'s change gains one Cargo line
+    beyond §9. (b) Make `postage-requested` economy's vocabulary stated by `messages` (`ARC-26`): changes the
+    frozen ownership and forces a declared dependency on `economy`, breaking the optional dependency and
+    removability with postage 0. (c) Drop the wallet precondition: changes the frozen `cannot-pay` refusal.
+  - *Recommendation:* (a).
+
+  **S3. NFC normalization needs a new dependency (recorded for the operator's confirmation).**
+  - §3 requires the body "NFC-normalized". No Unicode normalization exists in the workspace or `Cargo.lock`.
+    The reuse path is to adopt `unicode-normalization` (MIT/Apache-2.0, pure Rust) with a `DEP-` record, per
+    `REUSE_POLICY.md`; the alternative is to drop NFC from r1.
+
+  **Bounded note (no decision needed):** §3 names `max_body_bytes` (default 4 000) but §3.1's YAML omits it;
+  the implementation would accept it as an optional configuration key with that default.
+
+  **Not a conflict:** #799 (`pr-scheduled-acts.md` on `impl-sa-scheduled`) defers `send-message` to "#798,
+  with fields from that pack's own types"; it names no payload that differs from §3.
+- 2026-12-09: **operator ruled on S1–S3** (recorded as r6 in §14): S1(a) a separate `home` pack first, read as an
+  optional dependency; S2(a) a shared crate holding only `PostageRequested`; S3 adopt `unicode-normalization`
+  with a `DEP-` record; `max_body_bytes` optional, default 4 000. With the `home` pack freeze, Q9
+  (`has-postal-address` disclosure) and Q10 (a homeless sender's postal origin is the posting Place; presence a
+  declared dependency) were added to r6. **MSG-a is WAITING for the `home` pack to
+  merge**; then main is merged into `impl-msg-a` and a1 begins. Worktree kept, branch not pushed.
+- 2026-12-09: **HOME-a merged (#808, 672c2003c)**; main merged into `impl-msg-a` (a3adb532c). MSG-a implemented.
+
+  **Files.** `systems/messages/postage/` (`mineworld-messages-postage`: `MessageId`, `PostageRequested`, owner
+  `messages`; explicit workspace member); `systems/messages/` (`mineworld-messages`: `src/{lib, system,
+  configuration, timing, body, action, judge, delivery, post, event, component, codec}.rs`, tests `letters`,
+  `postage`, `refusals`, `privacy`, `removable`); `systems/economy/src/postage.rs` + 4 lines in `system.rs`
+  (version 5 → 6) + one Cargo line; `systems/installed`; `tools/cli/tests/messages.rs`; `ARC-389`, `DEP-167`,
+  index; `MODULE_SPEC.md` (configure/messages.yaml); READMEs; generated reference.
+
+  **Commit mapping (bounded deviation).** The planned a1–a5 are committed as: C1 = a4's economy half with the
+  postage crate (economy's own commit); C2 = a1 + a2 + a3 + a4's messages half (the pack: one crate whose
+  `system.rs` dispatches all of them, so intermediate states would be throwaway code); C3 = a5 (CLI export test,
+  `ARC-389`, `DEP-167`, MODULE_SPEC, READMEs, reference). Each commit lists its implementation, validation and
+  review below.
+
+  **Implementation decisions recorded (bounded, within the frozen scope):**
+  - *Configuration reaches the world as `messages-configured`* (SystemInternal genesis fact, `ARC-61` item 8),
+    reduced into a never-woken `messages-post` Process — the standard configured-pack mechanism (`notices-configured`,
+    `currency-declared`); not a fact any person perceives.
+  - *Postage in minor units.* `letter.postage.amount` is a decimal in the currency's major units; economy's currency
+    has a name, symbol and exponent but no ISO code, so `currency` names it by name or symbol. The post converts once
+    both `messages-configured` and economy's `currency-declared` are reduced (either order); a mismatch is refused at
+    genesis as `postage-currency-mismatch`. Economy's API is unchanged (no currency reader added).
+  - *Composition refusals.* `postage-payee-missing` is the decoder's refusal (and the genesis reduction's, for a payee
+    that is not an Organization); `postage-needs-economy` is the loader's `requires` (economy) and, for a world
+    composed without the loader, the genesis reduction's (economy declares no component).
+  - *The pending letter.* `postage-requested` carries only `{letter, payer, payee, amount}` (§4), so the letter
+    itself is held by its `delivery` Process, started at dispatch in the same cascade with expected end
+    `deliver_at`. Economy's `postage-paid` makes `messages` state `message-sent` from it; `postage-refused` ends it
+    and states `message-not-sent`. The cascade is atomic (kernel `reduce`, generation order verified in
+    `kernel/src/dispatch.rs`), so no Process outlives a refused postage.
+  - *The wake writes the Mailbox* beside its `letter-delivered` facts (the body is in the Process state, not in
+    `letter-delivered`); replay re-executes the advance, so the Mailbox is reproduced (`verify` passes).
+  - *A letter is local only when every recipient's home is in the origin's area*; one `deliver_at` per letter.
+  - *Far delay within [min, max] and inside post hours (§12).* The drawn instant is moved to the next opening; when
+    that passes `sent_at + max`, the last post-hours instant at or before `sent_at + max` is used (always ≥ min for
+    the defaults). Without this, §3.2's "moved to the next opening" could exceed 5 days, contradicting §12.
+  - *`per_day`* counts `Correspondence.recent` (send times of the last 24 h, pruned at each send): a third field on
+    `correspondence`, disclosed to its owner only.
+  - *`unknown-reply`*: `reply_to` must name a letter in the sender's `unanswered` list.
+  - *`read-message` refusals*: `no-such-letter` for a letter not waiting for this reader (says nothing about anyone
+    else's letters), then the home requirement (`TooFarAway` / `PreconditionFailed` without a position).
+  - *A duplicate recipient, a dead person, or an id that is not a Person* is `recipient-unknown`. A body with a control
+    character other than a line break or a tab, or blank, is `body-invalid`.
+  - *Q9 record* `postal-addresses { known: [{ person, has-postal-address }] }` about the observer, from
+    relationships' `knows` edges read by relation id (relationships will hear `message-read` in MSG-c, so this crate
+    must not depend on it); omitted when the observer knows nobody.
+  - *Letters waiting* are disclosed as `letters-waiting { envelopes: [{id, from, sent_at}] }` about the observer, only
+    at home; the raw `mailbox` component is never returned by `discloses`.
+  - *F2 test vector, deviation in the vector, not the assertion.* Past the wallet precondition, economy can only be
+    driven to refuse by a payee it cannot pay (destroyed), which stays unpayable, so letter 2 is refused too; the test
+    pins letter 2's id `(ana, 2)` (the F2 property). Consecutive paid ids across restart and replay are pinned by
+    `ids_advance_at_the_first_fact_and_survive_restart_and_replay`.
+  - *Lane-rule slip:* one test-file rewrite was done with a `python3` heredoc (refusals.rs) instead of the Edit tool;
+    it touched only that test file, and was not repeated.
+  - *Review (size):* `system.rs` reached 570 lines; the reductions moved to `src/reduce.rs` (system.rs 388). Economy's
+    `system.rs` (720 → 731, existing debt) grew by 11 lines only; its postage logic is its own `src/postage.rs`.
+
+  **Commits.**
+  - C1 `feat(economy): settle a letter's postage in the same cascade` (a4, economy's own).
+    - [x] Implementation: `mineworld-messages-postage`; `economy/src/postage.rs` (`PostagePaid`, `PostageRefused`,
+      `answer`); `system.rs` subscription, two `emitting`, one `react` branch, VERSION 6; Cargo line.
+    - [x] Validation: exercised through the real economy by `messages/tests/postage.rs` (all 6 PASS): order and
+      visibilities of `postage-requested → money-transferred → postage-paid → message-sent`, balances 918/82,
+      forced `postage-refused`. Clippy `-D warnings` on economy PASS.
+    - [x] Review: money moves only through `pay` (admit re-checked at reduction); the payment's audience is
+      `Entities{payer, payee}`; no system dependency on messages; postage 0 states nothing economy hears.
+  - C2 `feat(messages): letters delivered to a home mailbox and read there` (a1–a3, a4's messages half).
+    - [x] Implementation: the crate as listed above; installed.
+    - [x] Validation: `cargo test -p mineworld-messages` 24 PASS (6 unit, 18 integration); clippy `-D warnings` PASS;
+      fmt PASS. Mutants below.
+    - [x] Review: one judge for offer and dispatch; §3 refusal order; F1 projection; replay via `verify` in the
+      lifecycle, far and id tests; no kernel change; no other pack changed but economy (§9) and installed.
+  **Planted mutants (§15, MSG-a's nine), all CAUGHT** — patches, runner and logs in
+  `/Users/yuema137/mineworld-worktrees/_evidence/msg-a/mutants/` (run on C2, 38a715936; clean run after: exit 0):
+
+  | # | Mutant | Catching test | How |
+  | --- | --- | --- | --- |
+  | M1 | reading allowed away from home | `letters::reading_away_from_home_is_too_far_away` | `Accepted` instead of `TooFarAway` |
+  | M2 | delivery decided at dispatch, not at the wake | `letters::a_recipient_who_dies_in_transit_returns_it` | no `died` return |
+  | M3 | the draw keyed by an unpersisted counter | `letters::far_letters_take_two_to_five_days_inside_post_hours` | resume `ReplayDiverged` |
+  | M4 | postage moved by `messages` | (compile) | `E0624`: economy's `Wallet::new` is private; the ownership gate holds statically |
+  | M5 | a letter sent before `postage-paid` | `postage::postage_is_paid_before_the_letter_is_sent` | dispatch faults: `message-sent` refused by the id check |
+  | M6 | the raw `Mailbox` disclosed | `privacy::each_resident_sees_only_their_own_envelopes_and_no_body_anywhere` | body found in a frame |
+  | M7 | `n` advanced only at `message-sent` | `postage::a_refused_postage_spends_its_id` | letter 2 got `(ana, 1)` |
+  | M8 | a far delay outside [2d, 5d] | `letters::far_letters_take_two_to_five_days_inside_post_hours` | a 102 754 s delay |
+  | M9 | a delivery outside post hours | `letters::a_letter_from_posting_to_reading_survives_two_restarts` | `deliver_at` 09:00, not 10:00 |
+
+  - C3 `test+docs(messages): the export through the real loader, ARC-389, the reference` (a5).
+    - [x] Implementation: `tools/cli/tests/messages.rs` (a scratch Social Café with `home` and `messages`, alice and
+      carol housed at the apartments; a save from the real loader; alice posts, carol reads two days later at home;
+      `mineworld perceived --json` per person); `ARC-389`; `MODULE_SPEC.md` (configure/messages.yaml); READMEs;
+      `docs/reference` regenerated (`configure.md`, `configure-messages.schema.json`, README); this ledger.
+    - [x] Validation: `cargo test -p mineworld-cli --test messages` 1 PASS (alice's export lists `message-sent`;
+      carol's lists one `message-read` whose body decodes to the text sent, and no `message-sent` or
+      `letter-delivered`; bob's lists no letter fact; the save holds the `letter-delivered`); `--test reference` 9
+      PASS (checked-in reference is what the build generates); `scripts/check_decision_ids.py` PASS (index
+      current); clippy `-D warnings` on the test and installed PASS; `cargo fmt --all --check` PASS.
+    - [x] Review: the export oracle is presence's audience rule run by the binary, independent of messages' own
+      reporting; `letter-delivered` (SystemInternal) appears in nobody's export, as §10 states.
+
+  **Local validation summary (exact-tree, before push).** PASS: `cargo test -p mineworld-messages` (24),
+  `cargo test -p mineworld-cli --test messages` (1) and `--test reference` (9), clippy `-D warnings`
+  (messages, messages-postage, economy, cli `messages` test, installed), fmt, decision index. NOT RUN locally
+  (R-LOAD-1; CI on the exact head gates): economy's own suite, the full workspace, Windows/Linux. Spend: $0.
+
+  **CI round 1 (#816, head b942864a7, run 48495561118): FAIL, one class.** 43 checks passed; every failing shard
+  (`test 5/6`, `test-macos core 3/4`, `test-windows 8/8`, `removability-shard 3d 5/6` and `lm 5/6`, plus their
+  aggregates) failed only `mineworld-acceptance::client_text::the_catalogs_are_complete_and_consistent`: the
+  shared client catalogs had no `action.send-message` / `action.read-message` (AC-SET-4: every action code a pack
+  sends has a label). *Diagnosis:* implementation omission (a new pack's actions need catalog labels; notices'
+  precedent `action.publish-notice`). *Fix (C4):* the four labels (`…`, `….done`) in `en.po` and `zh_Hans.po`,
+  `messages.pot` regenerated with `MINEWORLD_WRITE_POT=1`. *Validation:* `cargo test -p mineworld-acceptance --test
+  client_text` 6 PASS locally. No assertion changed.
+
+  **CI round 2 (head 6cf3c6a31): PASS** — 53 checks pass, none fail (PR comment on #816).
+
+  **Red team (`_reviews/816-20261210.md`): PASS-WITH-NITS on condition C1.** One push (C5), with origin/main merged:
+  - *C1 (Q10 untested):* `letters::a_homeless_sender_posts_from_where_they_are` — vic, homeless, posts from the
+    street (town) to cy (local: day 1 10:00) and to dee (far, [2d, 5d]), then from the farm (country) to dee (local:
+    day 1 11:00) and to cy (far). Mutant M10 (drop `.or_else(location)` in `delivery::origin`): see results below.
+  - *N1:* `body-invalid` now goes through `refused()` (exact rejection with its detail, no facts, unchanged state);
+    three adjacent-pair cases pin the order: unreachable + too large → `recipient-unreachable`; too large + unknown
+    reply → `body-too-large`; blank + unknown reply → `body-invalid`. Mutant M11 (swap reachability and the body
+    check in `judge.rs`): see below.
+  - *N2:* a `far` window shorter than the post's daily closed time (`24 h − post_hours`) is refused at load
+    (`letter.far: …`); `refusals::a_far_window_with_no_opening_is_refused_at_load` (2d/2d and 2d/65h refused, 2d/66h
+    admitted, and four letters in that narrowest window land in [min, max] and in hours). `far_arrival`'s fallback is
+    now unreachable for any admitted configuration.
+  - *N3:* ARC-389, MODULE_SPEC and the README state the rolling 24 h window (and the N2 rule).
+  - *N4:* `KNOWS_RELATION` (pub const, comment naming the owner) and `privacy::the_knows_id_is_relationships_own`,
+    asserting it equals `mineworld_relationships::knows()`.
+  - *N5:* process only (recorded above).

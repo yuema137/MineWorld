@@ -15,7 +15,7 @@ from mineworld_sdk.wire.ids import EntityKey
 from mineworld_cognition.config import ConfigError
 from mineworld_cognition.controller.assignment import read_assignment
 
-FIXTURE = Path(__file__).parent / "fixtures" / "decisions_format3.json"
+FIXTURE = Path(__file__).parent / "fixtures" / "decisions_format4.json"
 
 
 def _write(directory: Path, data: dict[str, object]) -> Path:
@@ -42,6 +42,14 @@ def test_the_fixture_selects_alice_with_her_memory_choice() -> None:
         ("person", "decisions.yaml:6:9")
     ]
     assert memory.scopes[0].parameters == {"l0_window_s": 43200}
+    # Format 4's scheduled acts reach the seat, in the order written (pr-scheduled-acts.md §4.3).
+    (act,) = assignment.seats[0].scheduled
+    assert (act.act, act.instant, act.window_minutes) == (
+        "publish-notice",
+        19_742 * 86_400 + 27_000,
+        60,
+    )
+    assert (act.fields.topic, act.fields.valid_for_minutes) == ("rail", 240)
 
 
 def test_narrowing_to_an_lm_seat_keeps_it_and_a_non_lm_seat_is_refused(tmp_path: Path) -> None:
@@ -50,13 +58,14 @@ def test_narrowing_to_an_lm_seat_keeps_it_and_a_non_lm_seat_is_refused(tmp_path:
         read_assignment(FIXTURE, ["bob"])
 
 
-@pytest.mark.parametrize("version", [1, 2, 4])
+@pytest.mark.parametrize("version", [1, 2, 3, 5])
 def test_an_unknown_format_is_refused_by_name(tmp_path: Path, version: int) -> None:
-    """Format 1 predates `store_bound_mib`, format 2 `scopes` (F-S28c-12); format 4 is from a newer binary.
-    Each is refused by name, with no compatibility layer."""
+    """Format 1 predates `store_bound_mib`, format 2 `scopes` (F-S28c-12), format 3 `scheduled`
+    (pr-scheduled-acts.md §4.3); format 5 is from a newer binary. Each is refused by name, with no compatibility
+    layer."""
     data = _fixture()
     data["format"] = version
-    with pytest.raises(ConfigError, match="this reader reads format 3") as refused:
+    with pytest.raises(ConfigError, match="this reader reads format 4") as refused:
         read_assignment(_write(tmp_path, data), None)
     assert str(tmp_path) in str(refused.value)
 

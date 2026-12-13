@@ -148,23 +148,23 @@ def _arms(result: gait.Arms, clip: str) -> dict[str, object]:
     return entry
 
 
-def test_g9w_passes_hanging_arms_and_records_a_walking_hand_8_mm_inside_the_trunk(tmp_path: Path) -> None:
+def test_g9w_passes_hanging_arms_and_fails_a_walking_hand_8_mm_inside_the_trunk(tmp_path: Path) -> None:
     clean = gait.gate_g9w(read(build(tmp_path, name="clean.mwcf")), TOL)
     assert clean.result.verdict is Verdict.PASS, clean.result.reasons
     assert [_arms(clean, c)["frames"] for c in ("rest", "stand", "walk", "jog")] == [1, 3, 30, 30]
-    assert [_arms(clean, c)["judged"] for c in ("rest", "stand", "walk", "jog")] == [True, True, False, False]
+    assert [_arms(clean, c)["judged"] for c in ("rest", "stand", "walk", "jog")] == [True, True, True, True]
 
     # the hand's innermost corner (x 0.27 m) moved to 8 mm inside the trunk's side (x 0.18 m) in walk and jog:
-    # recorded, not judged (Q-S36P2-2)
+    # judged since PR S26-ad (#794 lifted Q-S36P2-2's "recorded" for arms)
     planted = gait.gate_g9w(read(build(tmp_path, arm_in=0.098)), TOL)
-    assert planted.result.verdict is Verdict.PASS, planted.result.reasons
+    assert planted.result.verdict is Verdict.FAIL
     walk = _arms(planted, "walk")
     assert walk["hand_mm"] == pytest.approx(8.0, abs=0.1)
     assert cast(dict[str, str], walk["keys"])["hand"] == "self.hand_in_trunk"
     assert any(
-        line.startswith("recorded: G-9w Left hand, walk frames 0–29, 8.0 mm inside the core")
+        line.startswith("G-9w Left hand, walk frames 0–29, 8.0 mm inside the core")
         and "self.hand_in_trunk" in line
-        for line in planted.result.looked_at
+        for line in planted.result.reasons
     )
 
 
@@ -182,12 +182,11 @@ def test_g9w_fails_a_standing_hand_7_mm_inside_the_thigh_and_passes_3_mm(tmp_pat
     assert _arms(shallow, "stand")["hand_mm"] == pytest.approx(3.0, abs=0.1)
 
 
-def test_g9w_records_a_walking_forearm_6_mm_inside_the_flank_without_failing(tmp_path: Path) -> None:
+def test_g9w_fails_a_walking_forearm_6_mm_inside_the_flank(tmp_path: Path) -> None:
     result = gait.gate_g9w(read(build(tmp_path, forearm_in_flank={5: 0.006})), TOL)
-    assert result.result.verdict is Verdict.PASS, result.result.reasons
-    assert (
-        "recorded: G-9w Left sleeve, walk frame 5, 6.0 mm inside the core (bound 5 mm, self.limb_in_trunk)"
-        in result.result.looked_at
+    assert result.result.verdict is Verdict.FAIL
+    assert result.result.reasons == (
+        "G-9w Left sleeve, walk frame 5, 6.0 mm inside the core (bound 5 mm, self.limb_in_trunk)",
     )
     assert _arms(result, "walk")["limb_mm"] == pytest.approx(6.0, abs=0.1)
 

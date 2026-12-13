@@ -197,18 +197,23 @@ link is a `SkeletonModifier3D` on the body's skeleton, in this order:
    pipeline's G-4w gate still judges the asset, because it measures bodies with grounding off
    (`Human.foot_grounding = false` in the pose-sheet probe).
 5. **`LimitAngularVelocityModifier3D`**: holds the leg bones' turn rate, so a correction never pops.
-6. **`ArmClearance`** (`arm_clearance.gd`, PR S26-ac revision 5): the standing arms clear the body. The pipeline
-   bakes, per body and per `Stand` clip frame, the smallest shoulder abduction (and, where the forearm still meets
-   the thigh, the smallest outward wrist offset) at which every arm query vertex is the contact tolerance outside the
-   body core, on the drawn pose (`cast.py arm-bake`; PIPELINE.md §15.5). The client reads the table
-   (`assets/characters/arm_clearance/<id>.json`) by the `Stand` clip's own playback position, scaled by Stand's
-   weight (`Human.stand_weight`: 0 from walking pace on, 0 in every sit state); both are read through `Human`, which
-   knows the tree layout. It turns the upper arm outward about the body's
-   forward axis and moves the wrist outward only, never forward, back or up. A `LimitAngularVelocityModifier3D` after
-   it holds the arm chains at `max_arm_deg_per_s` (`assets/characters/arm_clearance.json`, a reference to
-   `foot_grounding.json`'s `max_leg_deg_per_s`). A table baked from another `Stand` recording is refused and logged,
-   never applied; a body without a table (the town figure) is drawn as its clip. The protagonist's strap arm is
-   `Posture`'s, never the table's. Its cost is a table lookup per arm per frame.
+6. **`ArmClearance`** (`arm_clearance.gd`, PR S26-ac revision 5, PR S26-ad): the arms clear the body standing,
+   walking and jogging. The pipeline bakes, per body, per locomotion clip (`Stand`, `Walk`, `Jog_Fwd`) and per clip
+   frame, the smallest shoulder abduction (and, where the forearm still meets the thigh, the smallest outward wrist
+   offset) at which every arm query vertex is the contact tolerance outside the body core, on the drawn pose
+   (`cast.py arm-bake`; PIPELINE.md §15.5). The client reads the table (`assets/characters/arm_clearance/<id>.json`,
+   format 2, one block per clip) by each clip's own playback position (`Human.clip_position`: under the blend
+   space's `sync` a hidden clip keeps advancing, so a clip that takes over is read where it has got to) and sums the
+   clips' rows by their blend weights (`Human.clip_weights`: the 1D blend space's own; all 0 in every sit state);
+   both are read through `Human`, which knows the tree layout. The sum is exact at weight 1 and a linear
+   approximation on the Stand ↔ Walk cross-fade, which the pipeline judges at the full contact bound. It turns the
+   upper arm outward about the body's forward axis and moves the wrist outward only, never forward, back or up. A
+   `LimitAngularVelocityModifier3D` after it holds the arm chains at `max_arm_deg_per_s`
+   (`assets/characters/arm_clearance.json`, a reference to `foot_grounding.json`'s `max_leg_deg_per_s`). A table
+   whose clip block was baked from another recording is refused and logged, never applied; a body without a table
+   (the town figure) is drawn as its clips. The protagonist's strap arm is `Posture`'s while she holds the strap
+   (no `Stand` rows), and baked in `Walk` and `Jog_Fwd`, where her hand has let go. Its cost is three table lookups
+   per arm per frame.
 
 Every tunable of step 4 is in `assets/characters/foot_grounding.json` with its reason; the bounds its probe
 (`tools/feet_course.gd`, judged by `cast.py feet`) is held to are in

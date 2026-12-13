@@ -117,6 +117,8 @@ LAYERS: dict[str, list[list[str]]] = {
         # otherwise be found only by a red night that never comes.
         ["python3", "scripts/ci_nightly.py", "--self-test"],
         ["python3", "scripts/ci_godot.py", "--self-test"],
+        # The seat gate's own verdicts (#765 review): its judge, the fps verdict, the variant rule, the limits.
+        ["python3", "scripts/ci_seat3d.py", "--self-test"],
         ["python3", "scripts/ci_gdparse.py", "--self-test"],
         ["python3", "scripts/ci_repeat.py", "--self-test"],
         ["python3", "scripts/ci_stability.py", "--self-test"],
@@ -295,6 +297,16 @@ LAYERS.update({
     # a client, a Presentation Pack or a launcher changed (the `farfield` job of ci.yml) -- the hosted Linux
     # run of the 3D check; the nightly `farfield-3d` layer runs the 3D check on Windows, and the `clients`
     # layer the 2D check and the validators on all three OSes (ci_godot.py SKIPS and DEDICATED, R-FF-1).
+    # S34-f X-34f-2: the binary the seat gate's slices and its variant servers run (ci.yml `seat3d`, which then runs
+    # scripts/ci_seat3d.py per world and frame rate)
+    # The seat shards' server (ci_seat3d.py SERVER): built here, then copied out of target/, because the native
+    # action prunes target/ after the layer (`--prune-cache`) and a variant shard hosts its copy with this binary
+    # after that (#765: run 49013976724's four variant shards found target/debug/mineworld gone). Linux only.
+    "seat3d-build": [
+        ["cargo", "build", "-p", "mineworld-cli"],
+        ["mkdir", "-p", "artifacts/seat3d-bin"],
+        ["cp", "target/debug/mineworld", "artifacts/seat3d-bin/mineworld"],
+    ],
     "farfield": [
         ["cargo", "build", "-p", "mineworld-cli"],
         # S33-d: Lakeside's 3D check runs nightly on Windows (farfield-3d), not in this 50-min job
@@ -325,15 +337,10 @@ LAYERS.update({
         # S33-f the bakery's and the boat shed's rooms (S33-d sec.15, C11; D-S33d-16)
         ["python3", "scripts/ci_godot.py", "slice", "--world=lakeside", "--link"],
         ["python3", "scripts/ci_godot.py", "slice", "--world=lakeside", "--geometry"],
-        # S33-f (AC-f-2, AC-S33-3): every Lakeside sit point holds every body the cast names within
-        # 20 mm of the drawn seat; a body it cannot build (LFS pointers) FAILS by name, and ci_godot
-        # asserts `bodies N requested, 0 not built` (S34-f, red team R6)
-        ["python3", "scripts/ci_godot.py", "slice", "--world=lakeside", "--sit-points"],
-        # S34-f (SD-34f-7 items 1-3, 5): Social Café's and Market Town's disclosed points (the café's and the
-        # street benches') each have a depiction, a pelvis over the drawn seat with margin, and every body within
-        # 20 mm; 15 points x 23 bodies take ~870 s locally, so the limit is twice the default
-        ["python3", "scripts/ci_godot.py", "slice", "--limit", "1800", "--world=social-cafe", "--sit-points"],
-        ["python3", "scripts/ci_godot.py", "slice", "--limit", "1800", "--world=market-town", "--sit-points"],
+        # The three worlds' `--sit-points` probes (S33-f AC-f-2, S34-f SD-34f-7 items 1-5) are not here: ci.yml's
+        # seat3d gate runs them per pull request, with the cast's real bodies, on every full run and every change
+        # that can move a seat (scripts/ci_seat3d.py, ARC-154). Here, with real bodies, Lakeside's outran ci_godot's
+        # 900 s (nightly 49079289981; the gate measured 1565-3980 s). Operator ruling 2026-12-12, option (b).
         # SJ C3: the world-agnostic join check (seated, a place disclosed, then leave; nothing submitted),
         # self-hosted so CI needs no external server
         ["python3", "scripts/ci_godot.py", "slice", "--world=market-town", "--join-check"],

@@ -500,10 +500,14 @@ func ik_state() -> String:
 ## instance is raised by its rest sole's depth (the cast exports' soles are at y = -0.0177, pipeline
 ## standard G-4), and a `GroundContact` modifier, after `Posture`, keeps the lowest sole on the floor
 ## through every clip. Every body takes the same path; nothing here is per person.
-## The standing arms' clearance (`arm_clearance.gd`), from the body's baked table, after the tree is built and after
-## `GroundContact` and `FootGrounding` in the skeleton's modifier order. Nothing here is per person.
+## The arms' clearance standing, walking and jogging (`arm_clearance.gd`), from the body's baked table (one block per
+## locomotion clip, each checked against the playing clip), after the tree is built and after `GroundContact` and
+## `FootGrounding` in the skeleton's modifier order. Nothing here is per person.
 func _clear_arms(id: String) -> void:
-	_arms = ArmClearance.for_body(self, skeleton, id, _stand_clip())
+	var ap := _player()
+	var anims := {"Stand": _stand_clip(), "Walk": ap.get_animation("Walk") if ap else null,
+		"Jog_Fwd": ap.get_animation("Jog_Fwd") if ap else null}
+	_arms = ArmClearance.for_body(self, skeleton, id, anims)
 
 
 func _stand_on_soles(inst: Node3D) -> void:
@@ -729,29 +733,47 @@ static func _stand_clip() -> Animation:
 	return _stand
 
 
-## The `Stand` clip's playback position, seconds, or null when the tree has no Stand point. The pipeline's ground
-## probe reads it to tell a played Stand loop from a frozen one (`tools/character_pipeline/godot/pose_sheet.gd`), and
-## `ArmClearance` indexes its baked table by it; the path is this file's tree layout (the locomotion blend space under
-## the state machine's `move` state), so it is kept here, beside the tree it names.
-func stand_clip_position() -> Variant:
-	if _tree == null:
+## The locomotion clips of the blend space, in the order of their points (`_build_tree`).
+const LOCOMOTION := ["Stand", "Walk", "Jog_Fwd"]
+
+
+## A locomotion clip's playback position, seconds, or null when the tree has no such point: the blend point's own
+## `current_position`. Under `sync = true` a point whose weight is 0 keeps advancing at the tree's rate, wrapped at
+## its own clip's length (verified on Godot 4.7.2, PR S26-ad AC-12), so a clip that takes over is read where it has
+## got to, never from 0. `ArmClearance` indexes each clip's baked rows by it, and the pipeline's ground probe reads it
+## to tell a played Stand loop from a frozen one and to index its dumps (`tools/character_pipeline/godot/pose_sheet.gd`,
+## `probe_gait.gd`). The path is this file's tree layout, kept here beside the tree it names.
+func clip_position(clip: String) -> Variant:
+	if _tree == null or clip not in LOCOMOTION:
 		return null
-	var at: Variant = _tree.get("parameters/move/Locomotion/Stand/current_position")
+	var at: Variant = _tree.get("parameters/move/Locomotion/%s/current_position" % clip)
 	return at if typeof(at) in [TYPE_FLOAT, TYPE_INT] else null
 
 
-## Stand's weight in what the body draws, 0..1: 1 standing, falling linearly to 0 at walking pace in the locomotion
-## blend, and 0 in any state but `move` (sitting down, seated, getting up). `ArmClearance` scales its correction by it.
-func stand_weight() -> float:
+## Each locomotion clip's weight in what the body draws, {clip: 0..1}: the 1D blend space's own, linear between
+## neighbouring points (below walking pace Stand 1 - b / walk and Walk b / walk; above it `set_gait` pins the blend
+## to the walk or the jog point, so one of them is 1). All 0 in any state but `move` (sitting down, seated, getting
+## up). `ArmClearance` sums its per-clip corrections by them.
+func clip_weights() -> Dictionary:
+	var out := {"Stand": 0.0, "Walk": 0.0, "Jog_Fwd": 0.0}
 	if _tree == null or is_sitting():
-		return 0.0
+		return out
 	var playback := _tree.get("parameters/playback") as AnimationNodeStateMachinePlayback
-	if playback != null and String(playback.get_current_node()) != "move":
-		return 0.0
+	if playback != null and String(playback.get_current_node()) != MOVE_STATE:
+		return out
 	var blend: Variant = _tree.get("parameters/move/Locomotion/blend_position")
 	if typeof(blend) not in [TYPE_FLOAT, TYPE_INT]:
-		return 0.0
-	return clampf(1.0 - float(blend) / maxf(_walk_mps, 1e-3), 0.0, 1.0)
+		return out
+	var b := clampf(float(blend), 0.0, _jog_mps)
+	if b <= _walk_mps:
+		var u := b / maxf(_walk_mps, 1e-3)
+		out["Stand"] = 1.0 - u
+		out["Walk"] = u
+	else:
+		var v := (b - _walk_mps) / maxf(_jog_mps - _walk_mps, 1e-3)
+		out["Walk"] = 1.0 - v
+		out["Jog_Fwd"] = v
+	return out
 
 
 ## Drive the body from a ground speed measured elsewhere -- the same contract the

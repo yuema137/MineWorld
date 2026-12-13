@@ -444,6 +444,14 @@ trigger ─► ConsultInput (persona, situation, memory, trigger, based_on) ─�
 - **One consult in flight per seat.** A trigger arriving meanwhile marks the seat dirty; when the consult
   ends, one more consult runs on the newest trigger (step-17 §3.4.5). Triggers older than the consult
   deadline are dropped and counted (`stale_triggers`).
+  **Operator ruling, 2026-12-12 (#821):** so is a consult whose deadline passes before its first model call. It ends
+  `stale` (cause `deadline`), is counted in `stale_triggers`, logs no decision, is not counted by the breaker, and
+  does not hand the seat back. A deadline reached after a call still ends `fell_back` (cause `deadline`) and hands
+  back (`ARC-73`'s note of the same date).
+  **Later the same day (#822 review; F1 by the operator):** "before its first call" means before any request reached
+  the model. An attempt cut in the slot queue (`queue_timeout`) or refused by the budget sent nothing, so a stall
+  before the send is still `stale`. Three consecutive `stale` consults hand the seat back, logged as `fell_back`
+  with cause `stale-streak` and not counted by the breaker. Any other consult resets the streak.
 - T2 (invitations), T4 (agenda), T5 (heartbeat) are not P6's (QP6-3). An invitation that arrives while a
   consult runs is visible to the model as a numbered offer if the group-activity pack offers it complete.
 

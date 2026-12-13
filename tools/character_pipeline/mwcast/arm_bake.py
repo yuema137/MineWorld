@@ -1,7 +1,9 @@
-"""The standing arm clearance, baked offline per body and per Stand frame (PR S26-ac revision 5, §9a).
+"""The arm clearance, baked offline per body, per locomotion clip and per clip frame (PR S26-ac revision 5,
+§9a; PR S26-ad §2: `Stand`, `Walk` and `Jog_Fwd`, each indexed by its own playback position).
 
 The search is §4.3's, run on the drawn pose the ground probe dumped (the AnimationTree, then `Posture`, then
-`GroundContact`; every Stand frame full, `pose_sheet.gd --stand-full`). Per arm and frame:
+`GroundContact`; every Stand frame full, `pose_sheet.gd --stand-full`, and every frame of one walk and one jog
+cycle, each at weight 1 and rate 1). Per arm and frame:
 
 1. **Shoulder abduction θ.** The arm chain turned outward about the body's forward axis, through the
    `UpperArm` joint. θ is the smallest angle at which every `upper_arm` and `sleeve` query vertex is at least
@@ -63,8 +65,8 @@ _UP = np.array([0.0, 1.0, 0.0])
 
 
 class BakeError(Exception):
-    """The dump cannot be baked: no Stand frame, a Stand frame that carries the ground set only, or no arm
-    query."""
+    """The dump cannot be baked: no frame of the clip, a frame that carries the ground set only, positions
+    that do not cover the clip, or no arm query."""
 
 
 @dataclass(frozen=True)
@@ -371,11 +373,22 @@ def joints_as_tuples(at: Mapping[str, Floats]) -> dict[str, tuple[float, float, 
 # --------------------------------------------------------------
 
 TABLES = Path("clients/3d-spike/assets/characters/arm_clearance")
+STAND_LIB = "clients/3d-spike/assets/characters/stand_lib.glb"
+UAL_LIB = "clients/3d-spike/assets/characters/quaternius_ual.glb"
+# The baked locomotion clips (PR S26-ad §2.2): the client's clip name -> the probe's dump tag, the ground
+# row's clip block, the recording's file. `Stand` is the 100STYLE idle (DEP-146); `Walk` and `Jog_Fwd` are the
+# UAL library's, the blend space's other two points (`human.gd` `_build_tree`).
+CLIPS = {
+    "Stand": ("stand", "stand_clip", STAND_LIB),
+    "Walk": ("walk", "walk_clip", UAL_LIB),
+    "Jog_Fwd": ("jog", "jog_clip", UAL_LIB),
+}
 # The files whose content the table depends on, besides the body's own scene and buffers (§9a.2's input hash):
-# the recording, the layers that pose the arms before the table applies (`Posture`, the hands), the bounds,
+# the recordings, the layers that pose the arms before the table applies (`Posture`, the hands), the bounds,
 # this search.
 INPUTS = (
-    "clients/3d-spike/assets/characters/stand_lib.glb",
+    STAND_LIB,
+    UAL_LIB,
     "clients/3d-spike/scripts/posture.gd",
     "clients/3d-spike/scripts/hand_pose.gd",
     "tools/character_pipeline/contact_tolerances.json",
@@ -418,38 +431,53 @@ def inputs_sha256(files: Mapping[str, str]) -> str:
     return hashlib.sha256(json.dumps(dict(sorted(files.items())), sort_keys=True).encode()).hexdigest()
 
 
-def bake(
-    frames: Any,
-    stand_clip: Mapping[str, object],
-    skip: Sequence[str],
-    tolerances: Tolerances,
-    progress: Any = None,
-) -> dict[str, object]:
-    """Every Stand frame of one body's dump (`--stand-full`), solved per arm, indexed by the Stand clip's own
-    frame: the table's row i is the dumped frame nearest clip time i / fps (cyclic). Refuses a dump whose
-    Stand frames do not all carry every vertex, or that does not cover the clip."""
-    from mwcast import gait
-
-    stand = frames.clip("stand")
-    if not stand or not all(f.full for f in stand):
-        raise BakeError(
-            "the dump's Stand frames do not all carry every vertex (run the probe with --stand-full)"
-        )
-    fps = float(cast(float, stand_clip["fps"]))
-    length = float(cast(float, stand_clip["length_s"]))
-    positions = [float(p) for p in cast(list[float], stand_clip["positions_s"])]
-    if len(positions) != len(stand):
-        raise BakeError(f"{len(positions)} clip positions for {len(stand)} Stand frames")
-    n = int(round(length * fps))
-    at = np.mod(np.asarray(positions) * fps, length * fps)
+def clip_rows(positions_s: Sequence[float], length_s: float, fps: float) -> list[int]:
+    """Per clip frame i (i / fps seconds into the clip, cyclic), the dumped frame whose recorded playback
+    position is nearest; refuses a dump that leaves a clip frame further than half a frame from every dumped
+    one. The positions are the clip's own (`Human.clip_position`), so the rows follow the clip, never the
+    order the frames were dumped in."""
+    n = int(round(length_s * fps))
+    span = length_s * fps
+    at = np.mod(np.asarray(positions_s, dtype=np.float64) * fps, span)
     nearest: list[int] = []
     for i in range(n):
         gap = np.abs(at - i)
-        gap = np.minimum(gap, length * fps - gap)
+        gap = np.minimum(gap, span - gap)
         k = int(np.argmin(gap))
         if float(gap[k]) > 0.5 + 1e-6:
-            raise BakeError(f"no dumped Stand frame within half a frame of clip frame {i}")
+            raise BakeError(f"no dumped frame within half a frame of clip frame {i}")
         nearest.append(k)
+    return nearest
+
+
+def bake(
+    frames: Any,
+    clip_block: Mapping[str, object],
+    skip: Sequence[str],
+    tolerances: Tolerances,
+    progress: Any = None,
+    tag: str = "stand",
+) -> dict[str, object]:
+    """Every dumped frame of one clip (`tag`: "stand", "walk" or "jog") of one body, solved per arm, indexed
+    by the clip's own frame (`clip_rows`). `clip_block` is the ground row's block for the clip (`stand_clip`,
+    `walk_clip`, `jog_clip`: the recording's hash, fps, length and the dumped frames' positions). Refuses a
+    dump whose frames of the clip do not all carry every vertex, or that does not cover the clip."""
+    from mwcast import gait
+
+    dumped = frames.clip(tag)
+    if not dumped or not all(f.full for f in dumped):
+        raise BakeError(
+            f"the dump's {tag} frames do not all carry every vertex (run the probe with --stand-full)"
+        )
+    fps = float(cast(float, clip_block["fps"]))
+    length = float(cast(float, clip_block["length_s"]))
+    positions = [float(p) for p in cast(list[float], clip_block["positions_s"])]
+    if len(positions) != len(dumped):
+        raise BakeError(f"{len(positions)} clip positions for {len(dumped)} {tag} frames")
+    try:
+        nearest = clip_rows(positions, length, fps)
+    except BakeError as exc:
+        raise BakeError(f"{tag}: {exc}") from None
     c = clearance_m(tolerances)
     keep = gait.outermost(frames)
     dominant = [contact_gates.humanoid(b) for b in frames.dominant()]
@@ -457,7 +485,7 @@ def bake(
     limb = frames.labels["limb"].astype(np.float64)
     solved: dict[int, dict[str, ArmFrame]] = {}
     for k in sorted(set(nearest)):
-        frame = stand[k]
+        frame = dumped[k]
         joints = {contact_gates.humanoid(name): p for name, p in frames.joints(frame).items()}
         arms = poses(frame.positions, frames.faces, dominant, trunk, limb, keep, joints, frame.fwd, skip)
         solved[k] = {side: solve(pose, c) for side, pose in arms.items()}
@@ -465,13 +493,14 @@ def bake(
             progress(k, solved[k])
     sides = [s for s in SIDES if s not in skip]
     unreached = [
-        f"{side} clip frame {i} (dump {stand[k].tag}): {solved[k][side].residual_mm} mm"
+        f"{side} clip frame {i} (dump {dumped[k].tag}): {solved[k][side].residual_mm} mm"
         for i, k in enumerate(nearest)
         for side in sides
         if solved[k][side].unreached
     ]
     return {
-        "frames": n,
+        "clip_sha256": clip_block["sha256"],
+        "frames": len(nearest),
         "fps": fps,
         "arms": {
             side: {
@@ -482,5 +511,4 @@ def bake(
         },
         "skip": list(skip),
         "unreached": unreached,
-        "clearance_mm": round(c * 1000.0, 3),
     }

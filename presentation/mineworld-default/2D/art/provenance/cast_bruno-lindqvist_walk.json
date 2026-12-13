@@ -62,7 +62,7 @@
     "source_file": "bruno-lindqvist.gltf",
     "source_sha256": "6f271e76d62e7065265f0e031d2667858d8d3dbfd73df9223afc88d5dd30f2ac",
     "source_bin_sha256": "ddafb2b709cbf627bd95e4520ba4c12131cace2a4a98be1fc3007be1393c14d8",
-    "pose_sha256": "1d7cd13d8766c3bed472262f5a778fa002d5c906ffd20a0e2d3cf8d4eeeed9d4",
+    "pose_sha256": "4aca7faae3f5d65fc0186a603c979a3b83fd813521c2f0df46dd1525be93e247",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",
@@ -74,7 +74,8 @@
       "downsample": "premultiplied box",
       "outline_px": 1,
       "rule": "pixel height of the standing frame = stature_m * 64"
-    }
+    },
+    "arm_table_sha256": "b01154121e5dde9c57e3a25368360c72b31c7d9e8ac1155eb5697dc6711c0db4"
   },
   "license": {
     "redistribution_allowed": true,
