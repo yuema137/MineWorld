@@ -41,11 +41,13 @@ pub mod level;
 pub mod portion;
 pub mod section;
 pub mod system;
+pub mod three_process;
 
 pub use component::{Hunger, Needs, Nourishment};
 pub use event::{NeedsAssigned, NourishmentAssigned, StartingHunger};
 pub use food_energy::{Quantity, QuantityUnit, Reserve, Serving};
-pub use level::{HungerWord, Level, Mode, Need, Rates, TirednessWord};
+pub use level::{Curve, HungerWord, Level, Mode, Need, Rates, TirednessWord};
 pub use portion::portions;
 pub use section::{AuthoredNeeds, SECTION_KIND};
 pub use system::{INITIAL_ENERGY_OUT_OF_RANGE, MODEL_MISMATCH, NeedsSystem, PORTION_COUNT_DIFFERS};
+pub use three_process::{SleepinessWord, ThreeProcess};
