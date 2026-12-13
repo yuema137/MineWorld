@@ -10,9 +10,16 @@ never submits an unvalidated proposal (`ARC-72`). It ends in exactly one termina
     budget       the gateway refused the call (not retried, not counted by the breaker)
     disconnected the seat ended or was lost mid-consult (not counted by the breaker)
     dropped      a newer line arrived before the submit, so the proposal is not sent (not counted)
+    stale        the deadline passed before any request reached the model: nothing was asked (not counted, no handback)
 
 The deadline is the trigger's absolute `Expiry` (`deadline.py`): no model call and no submit begins at or after it, and
-an answer that arrives at or after it is not acted on; each ends `fell_back` with cause `deadline`.
+an answer that arrives at or after it is not acted on. A consult whose deadline passes before any request reached the
+model ends `stale` (cause `deadline`): the trigger aged out and nothing failed, so the runner counts it among its stale
+triggers, logs no decision and keeps the seat (operator, 2026-12-12, #821). "Reached" is decided by the attempts, not
+by the call count: an attempt that ended in the slot queue (`queue_timeout`) or was refused by the budget sent nothing,
+so a stall between the deadline check and the send is still `stale` (#822 review R1). Once a request was sent, the
+deadline ends the consult `fell_back` with cause `deadline`. The runner hands a seat back after `STALE_STREAK`
+consecutive `stale` consults (`stale_streak_record`, cause `stale-streak`; operator, 2026-12-12).
 
 A frame refusal (`paused`) is `fell_back` with cause `frame`, which the breaker does not count. A `rate_limited`
 refusal is the one exception: the same request is sent again after the transport layer's wait (D-P6b-35).
@@ -65,9 +72,19 @@ from mineworld_cognition.memory.retrieve import MemorySection
 
 LAYERS = ("transport", "content", "semantic")
 Layer = Literal["transport", "content", "semantic"]
-ConsultOutcome = Literal["acted", "chose", "fell_back", "budget", "disconnected", "dropped"]
+ConsultOutcome = Literal[
+    "acted", "chose", "fell_back", "budget", "disconnected", "dropped", "stale"
+]
 Cause = Literal[
-    "transport", "content", "semantic", "deadline", "cap", "budget", "disconnected", "frame"
+    "transport",
+    "content",
+    "semantic",
+    "deadline",
+    "cap",
+    "budget",
+    "disconnected",
+    "frame",
+    "stale-streak",
 ]
 
 
@@ -183,6 +200,12 @@ async def consult(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
     def remaining() -> float:
         return limits.expiry.remaining(deps.clock())
 
+    def deadline_end() -> ConsultRecord:
+        """The deadline's terminal record: `stale` while no request has reached the model (#821, #822 R1), else
+        `fell_back`."""
+        sent = any(attempt.failure is None or not unsent(attempt.failure) for attempt in attempts)
+        return _end("fell_back" if sent else "stale", "deadline", attempts)
+
     attribution_reasked = False
 
     def shown_of(current: Situation) -> Situation:
@@ -216,7 +239,7 @@ async def consult(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
         if calls >= limits.max_calls:
             return _end("fell_back", "cap", attempts)
         if decision.delay_s >= remaining():
-            return _end("fell_back", "deadline", attempts)
+            return deadline_end()
         await deps.sleep(decision.delay_s)
         return None
 
@@ -237,7 +260,8 @@ async def consult(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
 
     while True:
         if remaining() <= 0:
-            return _end("fell_back", "deadline", attempts)
+            # Before the first call the trigger merely aged out (#821): `stale`, which hands nothing back.
+            return deadline_end()
         if calls >= limits.max_calls:
             return _end("fell_back", "cap", attempts)
         calls += 1
@@ -370,12 +394,28 @@ async def consult(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
             return ended
 
 
+STALE_STREAK = 3
+"""Consecutive `stale` consults after which the runner hands the seat back (operator, 2026-12-12): a runner too slow
+to reach the model in time must not leave its Person inert behind a held seat."""
+
+
+def unsent(failure: FailureRecord) -> bool:
+    """Whether a failed attempt sent nothing to the model: refused by the budget, or cut in the slot queue."""
+    return failure.cls == "budget" or failure.reason == "queue_timeout"
+
+
+def stale_streak_record(stale: ConsultRecord) -> ConsultRecord:
+    """The decision the runner logs when the `STALE_STREAK`-th consecutive consult is `stale`: a handback, cause
+    `stale-streak`, with that consult's attempts. The breaker does not count it (`breaker_outcome`)."""
+    return _end("fell_back", "stale-streak", list(stale.attempts))
+
+
 def breaker_outcome(record: ConsultRecord) -> BreakerOutcome | None:
     """What the breaker counts from a consult (§5.6): `None` for the outcomes the model is not at fault for."""
     if record.outcome in ("acted", "chose"):
         return "success"
-    if record.outcome in ("budget", "disconnected", "dropped"):
+    if record.outcome in ("budget", "disconnected", "dropped", "stale"):
         return None
-    if record.cause == "frame":
+    if record.cause in ("frame", "stale-streak"):
         return None
     return "failure"
