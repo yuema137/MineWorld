@@ -778,6 +778,74 @@ original §7 below is kept as the record of the r2/r3 staged budget.
 
 Qwen costs nothing in money, but needs the machine reserved (§2.1 item 5).
 
+## 7.H Haiku replication budget (operator, 2026-12-12; DRAFT allocation)
+
+**Resource.** The operator, 2026-12-12, relayed by the coordinator:
+- a US$200 Claude platform credit for Claude Haiku 5.5 (`claude-haiku-5-5`), at US$0.10 per 1 M input tokens and
+  US$0.50 per 1 M output tokens;
+- a **replication arm**: luna stays primary;
+- no per-run approval within it; **hard stop US$190**. The operator wants it used for maximum value, ideally all of
+  about US$190.
+
+The backend is being added by `pr-haiku-backend.md` (PR pending). This allocation is a draft. **Nothing runs until
+CC-b (#819), LDL (`pr-lm-daily-life.md`, the G-24/G-25 fix) and the Haiku backend have merged**, and a short Haiku
+pilot (H1) has re-measured the cost.
+
+**Pricing basis, measured.**
+- **Tokens per call:** CC-b Gate 1 (`_evidence/cc-b/gate1/s1/gate1.txt`: 201 calls, 348 640 input and 16 907 output
+  tokens) gives 1 735 input and 84 output tokens per call.
+- **Cost per call at Haiku's prices:** 1 735 × 0.10 + 84 × 0.50 = 173.5 + 42 µUS$, so **US$0.000216**.
+- **Calls per LM seat-day:** 33.5 (Gate 1, before LDL). LDL projects 31.6; the larger figure is used.
+- **H = US$0.00722 per LM seat-day.** luna on the same basis is US$0.0150, which matches the operator-accepted
+  measured figure.
+- **Haiku is therefore about 2.1× cheaper than luna here, not 5–10×.** The calls are input-dominated (input is 90 %
+  of tokens), and Haiku's input price is only 2× lower. If the backend uses Anthropic prompt caching, the stable
+  part of each prompt would be billed at the cache-read rate and the factor would grow. Only the H1 pilot can say by
+  how much, so nothing below assumes it.
+- **Larger worlds.** Prompts grow with the people present and remembered. Lines H4 and H8 apply a size factor:
+  1.25 for 30 people, 2.0 for 100. H1 and the first H4 session re-measure it.
+
+**Discipline.**
+- Every Haiku session passes the normal-life check and the loop-share gate, as pre-registered.
+- **Replication** sessions reuse the luna seeds, so luna and Haiku are paired by seed and arm. **Exploratory** Haiku
+  seeds are 301 and up; **large-world** seeds 401 and up. Neither overlaps the pilot (101–102), confirmatory (1…n),
+  replacement (61–65) or luna exploratory (201+) seeds.
+- A confirmatory Haiku allocation (H3, H5, H6, and H8 when used) is fixed in the theme's pre-registration before any
+  of its results are seen. Exploratory lines (H2, H4) inform pre-registration changes only through the §8 phase 2c
+  procedure.
+- **Spend.** A separate meter and ledger line from the luna US$95 stop: Haiku usage summed from each cassette at the
+  prices above, with the hard stop at US$190.
+
+**Allocation, ranked by scientific value.** Sessions are priced as LM seat-days × H × size factor.
+
+| Rank | Line | Content | LM seat-days | US$ | Why this rank |
+| --- | --- | --- | --- | --- | --- |
+| 1 | **H1** pilot and re-measure | T3-response design, 6 LM seats × 2 days × 2 sessions; one all-LM Market Town day (11) | 35 | 0.25 | Prerequisite: re-measures calls and tokens per seat-day, the caching effect and the size factor before anything else |
+| 2 | **H3** full replication at the luna n | Every theme's LM arms on Haiku at the luna pilots' n (≤ 7 per arm): T1 880, T2 1 083, T3 1 044, T6 2 464 seat-days (the §7 measured table ÷ US$0.015) | 5 471 | 39.50 | Tells whether each finding is a property of the world or of one model; the replication the operator asked for |
+| 3 | **H2** broad exploration | 4 themes × 3 sessions × 11 LM seats × 3 days, seeds 301+ | 396 | 2.86 | Cheap search for phenomena before confirmatory work (operator 2026-12-09) |
+| 4 | **H5** power for T1–T3 | The primary arms to n = 15: T1 L-luna and cut +8 each (880); T2 hub and seed-only +8 (288); T3 persuasion 2 arms +8 (528) and response 2 arms +8 (288) | 1 984 | 14.32 | Halves the minimum detectable effect's variance; n fixed in each pre-registration before running |
+| 5 | **H4** larger worlds and longer runs (exploratory) | 30 people × 30 days × 3 seeds (factor 1.25); 100 people × 30 days × 1 seed (factor 2.0) | 5 700 | 67.69 | Network structure, norm formation and inequality may appear only at scale and over weeks; contingent on G-28 and G-29 below |
+| 6 | **H8** follow-up of an H4 phenomenon | Pre-registered after H4's findings note: paired sessions on the larger world | (to be designed) | 23.00 | Turns an observed large-world pattern into a test; unspent if H4 finds nothing |
+| 7 | **H7** sensitivity | Controller mix in the T1 world (3 and 6 LM seats of 11, the rest `motivated`) × 5 seeds × 5 days (225); T1 decline variants 0 and −100, all-LM × 5 seeds × 5 days (550) | 775 | 5.59 | Robustness of T1's conclusions to who else is in the world, and to the decline penalty |
+| 8 | **H6** T6 power | T6 primary and memory-off arms to n = 15: +8 × 2 × 154 seat-days | 2 464 | 17.79 | T6 is the noisiest theme; most expensive per added session |
+| — | **Reserve** | Replacement seeds for sessions that fail the normal-life or loop-share check; a measured cost above H; resends | | 19.00 | 10 % of the stop |
+| | **Total** | | | **190.00** | at the hard stop |
+
+**New gaps the larger worlds need (for the coordinator; not patched around).**
+- **G-28: no 30–100-person world content.** Market Town has 12 people. A larger research world needs authored or
+  generated people, homes, jobs and routines (the population profiles of `attributes` cover attributes, not a whole
+  town). Owner: world content, or a population generator (A-1 family).
+- **G-29: lockstep wall time.**
+  - Round 1, 6 LM seats for 2 days, took 62 minutes with the loops; Gate 1 took a fraction of that.
+  - A 100-person 30-day lockstep run is about 3 000 seat-days. At Gate 1's call rate that is about 100 000
+    sequentially awaited calls. That could take days of wall time unless `max_in_flight` parallelism across seats
+    holds.
+  - H1 measures calls per wall-minute. If H4 is infeasible, its US$67.69 moves to H6 and H8.
+
+**Re-ranking after H1.** If H1 measures a cost per seat-day H′ ≠ H, every line is rescaled by H′ / H, and the lines
+are cut from the bottom of the ranking (H6 first, then H7) until the total fits US$190. If H′ < H (caching), the
+freed budget goes first to H4 (more seeds), then to H8.
+
 ---
 
 ## 8. Run order
