@@ -65,11 +65,21 @@ def slice_command(world: str, fps: int, extra: Sequence[str] = ()) -> list[str]:
             "--sit-points", "--slice-seat-clips=groups", f"--fixed-fps={fps}", *extra]
 
 
+SERVER = ROOT / "artifacts" / "seat3d-bin" / "mineworld"
+"""The variant shards' server: ci_layer.py's `seat3d-build` copies the built binary here, out of target/, which the
+native action prunes after the layer (#765, run 49013976724)."""
+
+
+def server_binary() -> Path:
+    """SERVER when the CI layer made it; a local run's own `target/debug/mineworld` otherwise."""
+    return SERVER if SERVER.is_file() else ROOT / "target" / "debug" / "mineworld"
+
+
 def variant_commands(seed: int, out: Path) -> tuple[list[str], list[str]]:
     """The seeded copy's generator, and the server that hosts its world on a free port."""
     generate = [sys.executable, "-I", "tools/presentation/sit_point_variant.py", VARIANT_WORLD, str(seed), str(out)]
     world = out / "worlds" / VARIANT_WORLD
-    server = [str(ROOT / "target" / "debug" / "mineworld"), "server", str(world), "--listen", "127.0.0.1:0"]
+    server = [str(server_binary()), "server", str(world), "--listen", "127.0.0.1:0"]
     if (world / "people" / "alice.yaml").is_file():
         server += ["--agent", "alice"]
     return generate, server

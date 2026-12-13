@@ -292,8 +292,13 @@ LAYERS.update({
     # layer the 2D check and the validators on all three OSes (ci_godot.py SKIPS and DEDICATED, R-FF-1).
     # S34-f X-34f-2: the binary the seat gate's slices and its variant servers run (ci.yml `seat3d`, which then runs
     # scripts/ci_seat3d.py per world and frame rate)
+    # The seat shards' server (ci_seat3d.py SERVER): built here, then copied out of target/, because the native
+    # action prunes target/ after the layer (`--prune-cache`) and a variant shard hosts its copy with this binary
+    # after that (#765: run 49013976724's four variant shards found target/debug/mineworld gone). Linux only.
     "seat3d-build": [
         ["cargo", "build", "-p", "mineworld-cli"],
+        ["mkdir", "-p", "artifacts/seat3d-bin"],
+        ["cp", "target/debug/mineworld", "artifacts/seat3d-bin/mineworld"],
     ],
     "farfield": [
         ["cargo", "build", "-p", "mineworld-cli"],

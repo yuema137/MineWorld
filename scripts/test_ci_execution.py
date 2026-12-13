@@ -534,6 +534,19 @@ class ExecutionTests(unittest.TestCase):
         self.assertFalse([c for c in flat if c not in setup and "clients/agent" in " ".join(c)],
                          "an unselected area's tests never run (the static checks cover every area, as on Linux)")
 
+    def test_the_variant_shards_server_survives_the_target_prune(self):
+        """#765, run 49013976724: the native action prunes target/ after the layer, and the four variant shards then
+        found target/debug/mineworld gone. `seat3d-build` copies the binary to ci_seat3d.SERVER, outside target/."""
+        import ci_seat3d
+
+        layer = ci_layer.LAYERS["seat3d-build"]
+        self.assertEqual(layer[0], ["cargo", "build", "-p", "mineworld-cli"])
+        copy = [c for c in layer if c[0] == "cp"]
+        self.assertEqual(len(copy), 1)
+        self.assertEqual(copy[0][1], "target/debug/mineworld")
+        self.assertEqual(ci_layer.ROOT / copy[0][2], ci_seat3d.SERVER)
+        self.assertNotIn("target", ci_seat3d.SERVER.relative_to(ci_layer.ROOT).parts)
+
     def test_the_seat_gate_is_judged_by_test_when_selected_and_only_then(self):
         """S34-f X-34f-2: `seat3d` (worlds x frame rates) and `seat3d-fps` run on every full code run and on an
         impact run whose selection reached SEAT3D_PATHS; `test` judges both exactly then, as farfield: selected, only
