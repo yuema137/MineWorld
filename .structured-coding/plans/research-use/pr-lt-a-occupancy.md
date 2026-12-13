@@ -1,11 +1,36 @@
 # PR LT-a: per-place occupancy, `place-full` at the door, residents always admitted
 
-## DRAFT — NOT FROZEN
+## DESIGN FROZEN
 
-**Lifecycle:** DRAFT, awaiting red-team review and the operator's answers to §9. Not frozen. No implementation may
-start from this revision.
+**Design revision:** r2. That is r1 (head `248ea985b`), which the red team passed with nits
+(`/Users/yuema137/mineworld-worktrees/_reviews/835-20261213.md`: "PASS-WITH-NITS. No blocker"), with N1, N2, the
+optional resident-exemption mutant and the §3.4 "effective limit" sentence folded in.
 
-**Design revision:** r1 (2026-12-13).
+**Approved by / evidence:** the operator, 2026-12-13, relayed by the coordinator: "全部照建议，审过即定稿"
+("everything as recommended; once reviewed, finalise"). Every question of §9 was answered as recommended:
+
+| Question | Ruling |
+| --- | --- |
+| Q-LTa-1 | A: amend `ARC-39` with `ArrivalResolver::admits`, asked only for an arrival that enters a place, through one presence function (`admission`) that `move`'s validate and every arrival build share. A refused walk ends `walk-ended { turned-away }` |
+| Q-LTa-2 | A: occupancy is opt-in per place, `body.occupancy: ibc` or a whole number 1 … 10 000; absent means no limit. LT-c writes `ibc` on every Larkfield place |
+| Q-LTa-3 | B: a home's effective limit is `load + residents` |
+| Q-LTa-4 | A: version bumps that move fingerprint lines, with every journal row byte-identical, are within I-LT-1 (the N2 precedent) |
+| Q-LTa-5 | A: a station hall and ticket office use IBC's "airport terminal — waiting areas", 15 ft² gross |
+
+**Implementation base:** `origin/main` at the PR's start, recorded in the handoff (no prerequisite, parent §14).
+
+**Execution contract:** §8.
+
+**Lifecycle:** FROZEN. Scope (§1), the design (§3, with the rulings above), the invariants (§4), the tests and mutants
+(§5) and the acceptance criteria (§6) are frozen. Progress, evidence and bounded discoveries stay writable in §11.
+
+**Revision r2 (2026-12-13), on review #835:**
+- N1: the client's own key-walk at a full door holds at the door, stated in §3.6 and tested in C4.
+- N2: admissions within one wake are evaluated in `ARC-333` rank order with earlier admissions counted (§3.1); mutant
+  M-a6. `admits` may read only its own pack's state and published read APIs (§3.1).
+- Mutant M-a7: the resident exemption keyed on any home rather than this home.
+- §3.4 states that "limit" is the effective limit, so a home holds `load + 2·residents` at worst.
+- The rulings are written into §0, §3.2 and §9.
 
 **Parent:** `.structured-coding/plans/research-use/pr-large-towns.md` (Step LT, DESIGN FROZEN r4, merged as #827).
 This document implements the parent's frozen decision **D-LT-4** (§4.4), under its invariants **I-LT-1, I-LT-6 and
@@ -32,8 +57,8 @@ factors; the capacity check counts `min(reach, occupancy + residents)`; an entry
 `place-full`; a resident is always admitted to their own home; an unmapped role tag gets no limit; existing worlds
 behave as now.
 
-The source audit (§2) confirms the shape and finds **two places where the frozen text cannot be implemented as
-written**. Both are brought to the operator (§9) with a recommendation; neither is resolved silently.
+The source audit (§2) confirms the shape and found **two places where the frozen text cannot be implemented as
+written**. Both were brought to the operator (§9), who ruled as recommended on 2026-12-13 (see the header).
 
 1. **The arrival seam cannot refuse an entry today (Q-LTa-1).** D-LT-4 rule 3–4 says "movement asks no new question.
    The admission refusal is `bodies`' answer at the entry it already resolves." But `bodies` answers arrivals through
@@ -51,9 +76,9 @@ written**. Both are brought to the operator (§9) with a recommendation; neither
    **Recommendation:** derivation is opt-in per place: `body.occupancy: ibc` (derive) or a whole number (state it);
    absent means no limit, exactly as today. The Larkfield generator (LT-c) writes `occupancy: ibc` on every place.
 
-Everything else in D-LT-4 is implemented as frozen. Q-LTa-3 asks to settle the residential rule's final form (which
-D-LT-4 explicitly leaves to this design), and Q-LTa-4 asks whether version bumps that move genesis fingerprints, with
-every journal row unchanged, are acceptable under I-LT-1 (the N2 precedent).
+Everything else in D-LT-4 is implemented as frozen. Q-LTa-3 settled the residential rule's final form (which D-LT-4
+explicitly left to this design) as `load + residents`, and Q-LTa-4 accepted version bumps that move genesis
+fingerprints, with every journal row unchanged, under I-LT-1 (the N2 precedent).
 
 ---
 
@@ -197,6 +222,17 @@ pub fn admission(world: &WorldRead<'_>, person: PersonId, to: Location) -> Resul
   F-a-4/F-a-5); `bodies`' genesis checks cover them (§3.4).
 - A world with no resolver registered, or whose resolvers do not override `admits`, is byte-identical: `admission`
   then equals `admit`.
+- **What `admits` may read (review #835).** Only its own pack's state and other packs' *published read APIs* (for
+  `bodies`: its `PlaceShape`, presence's `Presence` through presence's published types, `home_of` and
+  `residents_of`). It writes nothing, emits nothing and keeps nothing between calls, as `resolve` does. The `ARC-39`
+  amendment states this, so the seam cannot grow into a cross-pack writer.
+- **Simultaneous entries within one wake (review #835 N2).** Today each `walk-step` is its own request, so
+  admissions are already sequential. Under RP-a (`pr-research-parity.md`, merged as #828) every walker strides in one
+  wake. The amendment therefore states: within one wake, `admission` is evaluated walker by walker in `ARC-333` rank
+  order, and each walker is asked against the world **with every earlier walker's admitted arrival of that wake
+  already counted**. Two walkers can never both take the last place. If RP-a's batch resolves its strides against one
+  snapshot rather than sequentially, its driver passes the arrivals already admitted in the wake to the count; C0
+  audits which applies on the merged base and records it. Mutant M-a6 pins it.
 
 **movement** (`systems/movement/src/system.rs`, `walk.rs`, `event.rs`):
 
@@ -258,13 +294,12 @@ body:
   re-reads every factor from the ICC's public-access text of the 2021 IBC and records the URL and read date in the
   module's doc comment and in §11; until read, the row is `status: verify` and the derivation for it refuses
   (`bodies-occupancy-unverified`) rather than guessing (tools-first).**
-- **The residential form [Q-LTa-3].** For a place with recorded residents (`residents_of(place)` non-empty — a home
-  is a place someone lives in, whatever its tags; `home` does not depend on `sleep`'s vocabulary, `pr-home-pack.md`
-  Q7), the effective limit is:
-  - **(A, frozen wording)** `max(load, residents + 4)`; or
-  - **(B, recommended)** `load + residents`: a household may host as many guests as the code load of its floor. For
-    the frozen design's reference flat (75 m² → load 4) the two agree; B removes the constant 4, which was itself
-    "the IBC's figure for a residential room of 75 m²" (D-LT-4 rule 1).
+- **The residential form [Q-LTa-3, ruled B].** For a place with recorded residents (`residents_of(place)` non-empty —
+  a home is a place someone lives in, whatever its tags; `home` does not depend on `sleep`'s vocabulary,
+  `pr-home-pack.md` Q7), the **effective limit** is `load + residents`: a household may host as many guests as the
+  code load of its floor. For the frozen design's reference flat (75 m² → load 4) this agrees with the parent's
+  wording `max(load, residents + 4)`, and it removes the constant 4, which was itself "the IBC's figure for a
+  residential room of 75 m²" (D-LT-4 rule 1). For a place without residents the effective limit is `load`.
 
   The residents count is read at the moment of the question, so it needs no stored copy and follows `home` exactly.
 
@@ -291,8 +326,10 @@ For a place with a limit, the population its floor must hold becomes
 held = min(reach, limit + residents)        needed = 4·(held − 1) + 1  (+ the objects' blocks, unchanged)
 ```
 
-- `limit + residents` is the most people the place can ever hold: non-residents are admitted only while fewer than
-  `limit` are present, and then every resident may still arrive.
+- `limit` here is the **effective** limit of §3.2 (`load + residents` for a home, `load` otherwise), not `load`.
+  `limit + residents` is the most people the place can ever hold: non-residents are admitted only while fewer than
+  `limit` are present, and then every resident may still arrive. So a home holds at worst `load + 2·residents`:
+  guests fill it to `load + residents` while its residents are out, and then every resident returns.
 - For a place without a limit, `held = reach`: `ARC-340` unchanged.
 - Both call sites in `genesis.rs` (place-shaped and object-placed) use one function `held(world, place, shape)`.
 - **Authored over-occupancy (F-a-3):** a place whose non-residents authored into it at genesis exceed `limit` is
@@ -315,6 +352,17 @@ information, not a refusal (M2).
   receives `place-full` or a `turned-away` walk end. No client geometry or navmesh is involved. **Yes.**
 - **2D and 3D share it with no duplicated logic.** Both clients only render the rejection reason and the walk ending
   from the one shared locale file (`clients/shared/settings/locale`). Neither evaluates occupancy. **Yes.**
+- **The client's own key-walk at a full door (review #835 N1).** A player's key-walk is embodied input: the body
+  moves locally, "never running more than a stride ahead of the last accepted position", reports `move`s, and when a
+  request is refused "the next observation puts the body where the world says" (`clients/2d/scripts/walker.gd`
+  header; step-11 §7.1 rule 4; `ARC-26`). A key-walk that reaches the doorway of a full place is refused at `move`
+  with `place-full`. The rule this PR states and C4 tests: **the body holds at the door.** It returns to the last
+  accepted position on the near side of the doorway and does not cross it locally until a `move` across is accepted.
+  At no rendered frame, during the refusal or the reconciliation, is the avatar inside the far place, inside the door
+  frame's solids, or interpenetrating another person (memory `no-interpenetration`). This is the existing
+  reconciliation rule applied to a new refusal, not new client logic. If C0's audit or C4's test shows a client
+  moving the body *through* the frame on reconciliation (for example by interpolating across it), that is recorded as
+  a deviation and brought back. It is not patched silently in this PR.
 
 ### 3.7 The reuse question, both halves (`REUSE_POLICY.md`)
 - **Are we reinventing a wheel?** Occupancy *data* is reused: the IBC table is the published standard, not a
@@ -371,6 +419,8 @@ Mutants (each must turn a named test red; recorded in §11):
 | M-a3 | `held` omits `+ residents` | C3 E3 test: fill a home with guests, walk every resident in — panics |
 | M-a4 | `admits` asked for within-place strides | C1 (a full place's own occupants cannot take a step) |
 | M-a5 | derived load recomputed at runtime instead of stored | C4 restart test with a table edit simulated in a unit seam: stored load wins |
+| M-a6 | within one wake, admissions are asked against the wake's starting count, so both of two same-instant entrants are admitted at limit − 1 (review #835 N2) | C1/C3 same-wake test: two walkers reach the door of a place holding limit − 1 in one wake; exactly one is admitted, the higher-ranked by `ARC-333`, and the other ends `turned-away` |
+| M-a7 | the resident exemption is keyed on having *any* home (`home_of(p).is_some()`) rather than this home (`home_of(p) == Some(to)`) | C3 resident test: a resident of another home walking into a full home is refused `place-full` |
 
 ---
 
@@ -387,7 +437,9 @@ Commit with `git commit -F`. Re-read every file before editing.
    - [ ] Implementation: record the base commit; record the kernel's genesis order of `housed` vs `place-shaped`
      (F-a-4); list every runtime caller of `presence::arrivals` with `from = None` (F-a-5); read the ARC-25 /
      ARC-370 precedent and state which versions this PR bumps (Q-LTa-4); list every consumer of `walk-ended`'s
-     outcome in Rust, Python and GDScript.
+     outcome in Rust, Python and GDScript; record whether RP-a's one-wake stride batch on the base resolves
+     sequentially or against one snapshot (§3.1, N2); record how the 2D (`walker.gd`) and 3D clients reconcile a
+     refused `move` at a doorway (§3.6, N1).
    - [ ] Validation: N/A (no code). Each finding cites file and line.
    - [ ] Review: check each finding against this design's §3; any that contradicts it is a recorded deviation.
 4. **Validation.** None.
@@ -410,7 +462,8 @@ Commit with `git commit -F`. Re-read every file before editing.
      `move` validate; end a refused walk `turned-away` before `arrived`; consumers found in C0 accept the outcome.
    - [ ] Validation: presence unit tests with a test resolver (entering vs within-place; first refusal wins; default
      inert); movement integration tests (`move` refused with the resolver's code; `walk-step` ends `turned-away`,
-     no `arrived`, `Walking` removed); M-a1, M-a2, M-a4 planted and caught; the full movement and presence test
+     no `arrived`, `Walking` removed); the same-wake rank-order case with a test resolver that admits one more;
+     M-a1, M-a2, M-a4, M-a6 planted and caught; the full movement and presence test
      suites green; a Market Town 2-day base-build parity run, journal rows identical.
    - [ ] Review: every arrival path still goes through one driver; no pack can now refuse inside a place; the
      amendment text states the one new power and nothing else.
@@ -454,7 +507,8 @@ Commit with `git commit -F`. Re-read every file before editing.
    - [ ] Validation: bodies integration tests: limit + 1; a home of residents r filled with guests, each resident
      admitted, the next guest refused, the floor holds everyone (P-11 shape, no E3 panic); a 100-reach town whose
      rooms have limits loads, the same without `occupancy` is refused `bodies-capacity`; over-occupancy refused;
-     isolation test; M-5, M-6, M-19, M-a3 planted and caught.
+     isolation test; a resident of another home refused at a full home; M-5, M-6, M-19, M-a3, M-a7 planted and
+     caught.
    - [ ] Review: E3's guarantee re-derived in the record; no write to `home`; `admits` pure.
 4. **Validation.** As above; the full bodies suite green.
 5. **Acceptance.** The tests above pass; the mutants are red; bundled worlds' journals still identical (no limits).
@@ -474,8 +528,10 @@ Commit with `git commit -F`. Re-read every file before editing.
      intents, SIGKILL, restart) and `bodies_yard_restart.rs` (two processes, identical bytes, `replay`).
    - [ ] Validation: the scenario passes; the run is byte-identical across two processes and after kill/restart;
      `mineworld replay` re-executes it identically; the base-build parity of every bundled world (journal rows) is
-     recorded; one 2D client smoke shows the `place-full` reason (the `client_2d_interact.rs` pattern) — the 3D client
-     reads the same locale and needs no separate logic, recorded as such.
+     recorded; the door-hold S-test (§3.6, N1) in both clients: a 2D client key-walk into the doorway of the full
+     shop (the `client_2d_interact.rs` / `client_2d_bodies.rs` pattern) and a 3D headless key-walk probe (the
+     `client_3d_market.rs` pattern) each assert the `place-full` reason is shown and that at every sampled frame the
+     avatar stays on the near side, outside the frame's solids and clear of other people.
    - [ ] Review: the test cannot pass vacuously (it counts a `place-full` refusal and a `turned-away` before any
      comparison, `ARC-23`).
 4. **Validation.** As above.
@@ -522,9 +578,9 @@ VALIDATION BUDGET:       unit/integration/static tests unrestricted; real-binary
 REQUIRED LIVE DOCS:      this file §11
 HANDOFF FILE:            .structured-coding/plans/research-use/handoff-lt-a.md (created by the implementation
                          session)
-ENDPOINT AUTHORITY:      implementation + local validation: authorized once frozen
-                           source: the parent's execution contract (§14, operator freeze 2026-12-13); unresolved
-                           until this design is frozen by the operator
+ENDPOINT AUTHORITY:      implementation + local validation: authorized
+                           source: operator ruling 2026-12-13, "全部照建议，审过即定稿", relayed by the coordinator,
+                           with review #835 PASS-WITH-NITS folded in (r2); the parent's §14
                          semantic commits: authorized
                            source: same; working rules §14
                          branch push / PR create-update: authorized for the implementer's own feature branch;
@@ -547,7 +603,7 @@ MERGE AUTHORITY:         never without explicit authorization
 
 ---
 
-## 9. Questions for the operator
+## 9. Questions for the operator (all ruled as recommended, 2026-12-13; see the header)
 
 | # | Question | Options | Recommendation |
 | --- | --- | --- | --- |
@@ -562,7 +618,9 @@ MERGE AUTHORITY:         never without explicit authorization
 ## 10. Fit with the other LT designs
 - **LT-s** (`pr-lt-s-sleep-home.md`) uses the same read of `home` (`home_of`, `residents_of`) from `sleep`. An invited
   guest is still subject to the home's occupancy: an invitation is permission to sleep, not admission past a full
-  door.
+  door. `home` is a hard, read-only crate dependency of both `bodies` (here) and `sleep` (LT-s); neither writes it.
+  LT-s §7 records the cross-design check order in `sleep`'s validate (place permission before CC-d's speaking `Busy`);
+  LT-a does not touch `sleep`.
 - **LT-c** writes `occupancy: ibc` on every generated place if Q-LTa-2 is answered A, and prints the derived limits in
   its plan report (parent §5.3 step 7).
 - **LT-f** P-9 tabulates `place-full` refusals by roster position; P-11 is this PR's C3/C4 scenario at Larkfield
@@ -577,6 +635,12 @@ MERGE AUTHORITY:         never without explicit authorization
   files listed there.
 
 ### 11.2 Deviations from the parent
-- D-LT-4 rule 3–4 ("movement asks no new question"): proposed amendment Q-LTa-1.
-- D-LT-4 rule 1/5 (derived by default; derived ≥ reach in every existing world): measured false, proposed Q-LTa-2.
-- Neither is applied until the operator rules.
+- D-LT-4 rule 3–4 ("movement asks no new question"): amended by the operator's ruling of Q-LTa-1 (A), 2026-12-13.
+- D-LT-4 rule 1/5 (derived by default; derived ≥ reach in every existing world): measured false; amended by the
+  ruling of Q-LTa-2 (A), opt-in per place, 2026-12-13.
+- D-LT-4 rule 1 residential form: settled as `load + residents` by Q-LTa-3 (B), 2026-12-13.
+- The primary records these in pr-large-towns.md §15.3 at merge (post-merge sync owner).
+
+### 11.3 Review
+- 2026-12-13: red-team review `_reviews/835-20261213.md`, PASS-WITH-NITS on r1 (`248ea985b`); N1, N2, the M-a7
+  suggestion and the §3.4 sentence folded into r2.
