@@ -45,7 +45,6 @@ import json
 import os
 import platform
 import plistlib
-import re
 import shutil
 import signal
 import subprocess
@@ -282,23 +281,14 @@ def start_here(target: str, bundle_name: str, sha: str, subject: str, archive: s
 
 # ------------------------------------------------------------------------------------------ smoke results
 
-SMOKE_LINE = re.compile(r"^\[smoke\] step (\S+) (PASS|FAIL|NOT RUN): (.*)$", re.M)
 
 
 def local_smoke(text: str, modes: tuple[str, ...]) -> dict[str, str]:
     """Each mode's verdict from `package.py smoke` output: `local` only when its entry-point step and the clean
     exit after it both passed (I-TB-4)."""
-    names = {mode: product for _l, product, _f, mode in MODES}
-    result = {}
-    for mode in ("2d", "3d", "both"):
-        if mode not in modes:
-            result[mode] = "not-run"
-            continue
-        ran = [(v, what) for _n, v, what in SMOKE_LINE.findall(text) if f"--smoke={mode}," in what or
-               what.startswith(f"clean exit after {names[mode]!r}")]
-        result[mode] = "local" if len(ran) == 2 and all(v == "PASS" for v, _w in ran) else \
-            "local-failed" if ran else "not-run"
-    return result
+    seen = trial_sources.smoke_pairs(text)
+    return {mode: "not-run" if mode not in modes or seen[mode] is None else
+            "local" if seen[mode] == "pass" else "local-failed" for mode in ("2d", "3d", "both")}
 
 
 # -------------------------------------------------------------------------------------------- 3D timing
@@ -481,8 +471,13 @@ def from_run(args, rev_sha: str | None, out: Path, record: Recorder, manifest: d
         folder.mkdir(parents=True, exist_ok=True)
         for file in (archive, archive.with_name(archive.name + ".sha256")):
             shutil.copy2(file, folder / file.name)
-        smoke = trial_sources.ci_smoke(facts, target)
-        evidence = [f"smoke ({leg})" for leg in trial_sources.SMOKE_LEGS[target]]
+        logs = {leg: trial_sources.smoke_log(args.from_run, leg, out / "download" / "smoke-logs", run)
+                for leg in trial_sources.SMOKE_LEGS[target]}
+        smoke = trial_sources.ci_smoke(facts, target, logs)
+        evidence = {"legs": [f"smoke ({leg})" for leg in trial_sources.SMOKE_LEGS[target]],
+                    "api_steps": trial_sources.step_conclusions(facts, target),
+                    "logs": {leg: trial_sources.smoke_pairs(text) if text is not None else "missing"
+                             for leg, text in logs.items()}, "local": None}
         if args.smoke and target == host_target():
             record.run(f"smoke-{target}", [sys.executable, "scripts/package.py", "smoke", str(folder / archive.name),
                                            "--modes", "2d,3d,both", "--sums",
@@ -490,13 +485,13 @@ def from_run(args, rev_sha: str | None, out: Path, record: Recorder, manifest: d
             local = local_smoke(Path(record.steps[-1]["log"]).read_text(encoding="utf-8"), ("2d", "3d", "both"))
             # A mode smoked here records this machine's verdict; a mode not run here keeps the CI's.
             smoke = {mode: smoke[mode] if local[mode] == "not-run" else local[mode] for mode in smoke}
-            evidence.append("package.py smoke on this machine, logs/")
+            evidence["local"] = {"modes": local, "log": "logs/" + Path(str(record.steps[-1]["log"])).name}
         entry: dict[str, object] = {
             "source": f"run {args.from_run}",
             "archive": {"name": archive.name, "bytes": archive.stat().st_size,
                         "sha256": trial_sources.sha256_file(archive)},
             "bundle": {"name": listed["top"], "version": listed["version"], "files_sha256": listed["files_sha256"],
-                       "digest_ok": listed["digest_ok"]},
+                       "digest_ok": listed["digest_ok"], "links": listed["links"]},
             "files": listed["files"], "bundle_files": len(listed["files"]),
             "bundle_bytes": sum(int(f["bytes"]) for f in listed["files"]),
             "smoke": smoke, "smoke_evidence": evidence}

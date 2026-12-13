@@ -79,12 +79,32 @@ def run_json(event: str = "workflow_dispatch", branch: str = "main", failed_job:
             "html_url": "https://example.invalid/run/7", "jobs": jobs}
 
 
-def planted_runner(root: Path, facts: dict, ancestor: bool = True, blob_at_head: str = MAIN_BLOB):
+def smoke_log_text(failed: tuple[str, ...] = ()) -> str:
+    """A leg's `release-smoke-<leg>.log` as package.py smoke prints it; modes in `failed` print FAIL."""
+    lines = []
+    for mode, step in (("2d", "4"), ("3d", "5"), ("both", "4+5")):
+        verdict = "FAIL" if mode in failed else "PASS"
+        lines += [f"[smoke] step {step} {verdict}: '{ts.PRODUCTS[mode]}' --smoke={mode}, headless, through the launcher",
+                  f"[smoke] step 6 PASS: clean exit after '{ts.PRODUCTS[mode]}'"]
+    return "\n".join(lines) + "\n"
+
+
+def planted_runner(root: Path, facts: dict, ancestor: bool = True, blob_at_head: str = MAIN_BLOB,
+                   logs: dict[str, str | None] | None = None):
+    """Planted `gh` and `git`. `logs` maps a leg to its smoke log text (None: the artifact is missing); a leg not
+    named gets an all-PASS log."""
     def run(argv: list[str]) -> tuple[int, str]:
         if argv[:2] == ["gh", "api"]:
             return 0, json.dumps({k: v for k, v in facts.items() if k != "jobs"})
         if argv[:3] == ["gh", "run", "view"]:
             return 0, json.dumps({"jobs": facts["jobs"]})
+        if argv[:3] == ["gh", "run", "download"] and argv[argv.index("--name") + 1].startswith("release-ac8-"):
+            leg = argv[argv.index("--name") + 1][len("release-ac8-"):]
+            text = (logs or {}).get(leg, smoke_log_text())
+            if text is None:
+                return 1, "no artifact matches"
+            (Path(argv[argv.index("--dir") + 1]) / f"release-smoke-{leg}.log").write_text(text, encoding="utf-8")
+            return 0, ""
         if argv[:3] == ["gh", "run", "download"]:
             target = argv[argv.index("--name") + 1][len("MineWorld-"):]
             for file in (root / "artifacts" / target).iterdir():
@@ -306,6 +326,18 @@ def source_cases(root: Path, problems: list[str]) -> None:
     if not isinstance(result, tuple) or not any("linux-x86_64" in p for p in result[1]):
         problems.append(f"(j) a failed 2D/3D step did not fail its target: {result}")
 
+    # (m) the log must agree with the step (#842 C1, option b): a step the API calls `success` whose log says FAIL
+    # is `ci-failed`; a leg whose log artifact is missing is `not-run`, never `ci`.
+    _out, manifest, result = trial("log-says-fail", run_json(), logs={"macos-15": smoke_log_text(("both",))})
+    mac = manifest.get("targets", {}).get("macos-universal", {}).get("smoke", {})
+    if mac != {"2d": "ci", "3d": "ci", "both": "ci-failed"}:
+        problems.append(f"(m) a success step whose log says FAIL read as {mac} (result {result})")
+    _out, manifest, result = trial("log-missing", run_json(), logs={"windows-2025": None})
+    win = manifest.get("targets", {}).get("windows-x86_64", {}).get("smoke", {})
+    if win.get("both") != "not-run" or not isinstance(result, tuple) or \
+            not any("windows-x86_64" in p for p in result[1]):
+        problems.append(f"(m) a missing smoke log read as {win}, result {result}")
+
     # (k) links: inside the bundle digested by their target's content, as file_digest follows them; escaping fails.
     linked = plant_bundle(root / "linked", "linux-x86_64", {"runtime/data/real.txt": b"real\n"})
     (linked / "runtime" / "data" / "alias.txt").symlink_to("real.txt")
@@ -325,9 +357,12 @@ def source_cases(root: Path, problems: list[str]) -> None:
         info = tarfile.TarInfo("MineWorld-0.0.0-x/evil")
         info.type, info.linkname = tarfile.SYMTYPE, "../../etc/passwd"
         tar.addfile(info)
-    why = refused(lambda: ts.listing(out_link, windows=False)) or ""
+    try:
+        why = refused(lambda: ts.listing(out_link, windows=False)) or ""
+    except Exception as error:  # noqa: BLE001 — a crash is this case's failure, reported by the case (N3)
+        why = f"crashed: {type(error).__name__}: {error}"
     if "leaves the archive" not in why:
-        problems.append(f"(k) a link leaving the bundle was not refused for leaving it: {why!r}")
+        problems.append(f"(k) escape not refused: a link leaving the bundle gave {why!r}")
 
     # (l) a smoke this script did not run is never `local`.
     if tb.local_smoke("", ("2d", "3d", "both")) != {"2d": "not-run", "3d": "not-run", "both": "not-run"}:
@@ -336,6 +371,8 @@ def source_cases(root: Path, problems: list[str]) -> None:
                "[smoke] step 6 PASS: clean exit after 'MineWorld 2D'\n")
     if tb.local_smoke(passing, ("2d",)) != {"2d": "local", "3d": "not-run", "both": "not-run"}:
         problems.append(f"(l) modes not smoked read as {tb.local_smoke(passing, ('2d',))}")
+    if tb.local_smoke(smoke_log_text(), ("2d",)) != {"2d": "local", "3d": "not-run", "both": "not-run"}:
+        problems.append("(l) a mode this run did not ask for was recorded from stray log lines")
     log = ("[smoke] step 4 PASS: 'MineWorld 2D' --smoke=2d, headless, through the launcher\n"
            "[smoke] step 6 PASS: clean exit after 'MineWorld 2D'\n"
            "[smoke] step 5 FAIL: 'MineWorld 3D' --smoke=3d, headless, through the launcher (x)\n"

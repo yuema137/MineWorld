@@ -9,6 +9,12 @@
 3. download each target's artifact (`MineWorld-<target>`), check the archive against its `.sha256`, and list its
    members without extracting any, recomputing `BUNDLE.toml`'s `files_sha256` as `package.py file_digest` would.
 
+Links in an archive (N1 of the #842 review) are digested as `file_digest` sees them when they end at a regular
+file of the archive. A link to a **folder** (such as a framework's `Versions/Current -> A`) is refused, which
+fails closed: `file_digest`'s `rglob` would follow it, and this listing does not reproduce that walk. The
+release recipe (`package.py write_archive`) writes regular files only, so a real archive holds no link. The
+manifest records each target's link count.
+
 Every external command goes through a `Runner` (a function from argv to (exit code, standard output)), so the
 self-test plants `gh` and `git` answers. Standard library only (macOS's python3 is 3.9).
 """
@@ -92,7 +98,8 @@ def check_run(facts: dict, targets: List[str], rev_sha: Optional[str], run: Runn
         reference = main
     ran, expected = blob(head, run), blob(reference, run)
     if ran is None or ran != expected:
-        raise Refused(f"{WORKFLOW} at the run's head ({ran}) is not the one at {reference} ({expected})")
+        raise Refused(f"{WORKFLOW} at the run's head ({ran}) is not the one at {reference} ({expected}); "
+                      "an older run is refused once main changes the workflow: give --rev <its head> to use it")
     jobs = {j["name"]: j for j in facts.get("jobs", [])}
     required = ["verify-tag"] + [n for t in targets for n in BUILD_JOBS[t]] + \
                [f"smoke ({leg})" for t in targets for leg in SMOKE_LEGS[t]]
@@ -107,22 +114,62 @@ def check_run(facts: dict, targets: List[str], rev_sha: Optional[str], run: Runn
                                                     "ancestor_of": None if rev_sha else main}}
 
 
-def ci_smoke(facts: dict, target: str) -> Dict[str, str]:
-    """Each mode's CI verdict for `target`, from its legs' own steps: `ci` only when every leg's step concluded
-    `success`, `ci-failed` when one failed, else `not-run` (I-TB-4)."""
+PRODUCTS = {"2d": "MineWorld 2D", "3d": "MineWorld 3D", "both": "MineWorld 2D + 3D"}
+SMOKE_LINE = re.compile(r"^\[smoke\] step (\S+) (PASS|FAIL|NOT RUN): (.*?)\r?$", re.M)
+
+
+def smoke_pairs(text: str) -> Dict[str, Optional[str]]:
+    """Each mode's result in `package.py smoke` output: `pass` only when its entry-point step and the clean exit
+    after it both passed, `fail` when either line is there but not both PASS, None when neither is."""
+    found: Dict[str, Optional[str]] = {}
+    for mode, product in PRODUCTS.items():
+        ran = [verdict for _n, verdict, what in SMOKE_LINE.findall(text)
+               if f"--smoke={mode}," in what or what.startswith(f"clean exit after {product!r}")]
+        found[mode] = None if not ran else "pass" if len(ran) == 2 and all(v == "PASS" for v in ran) else "fail"
+    return found
+
+
+def smoke_log(run_id: str, leg: str, into: Path, run: Runner) -> Optional[str]:
+    """`release-smoke-<leg>.log` from the leg's `release-ac8-<leg>` artifact (uploaded `if: always()`), or None
+    when it cannot be had."""
+    folder = into / leg
+    folder.mkdir(parents=True, exist_ok=True)
+    code, _text = run(["gh", "run", "download", run_id, "--name", f"release-ac8-{leg}", "--dir", str(folder)])
+    log = folder / f"release-smoke-{leg}.log"
+    return log.read_text(encoding="utf-8", errors="replace") if code == 0 and log.is_file() else None
+
+
+def ci_smoke(facts: dict, target: str, logs: Dict[str, Optional[str]]) -> Dict[str, str]:
+    """Each mode's CI verdict for `target`. A mode is `ci` only when, on every leg, its step's own conclusion is
+    `success` **and** that leg's smoke log shows the mode's step and clean exit PASS (red team #842 C1: the
+    verdict must not rest on how the jobs API reports a `continue-on-error` step). A failed step or a FAIL in the
+    log is `ci-failed`; a missing step or a log without the mode is `not-run` (I-TB-4)."""
     jobs = {j["name"]: j for j in facts.get("jobs", [])}
 
-    def verdict(step_name: str) -> str:
-        seen = []
+    def verdict(step_name: str, mode: str) -> str:
+        results = []
         for leg in SMOKE_LEGS[target]:
             steps = {s["name"]: s.get("conclusion") for s in jobs.get(f"smoke ({leg})", {}).get("steps", [])}
-            seen.append(steps.get(step_name))
-        if all(c == "success" for c in seen):
-            return "ci"
-        return "ci-failed" if any(c == "failure" for c in seen) else "not-run"
+            in_log = smoke_pairs(logs.get(leg) or "")[mode]
+            if steps.get(step_name) == "failure" or in_log == "fail":
+                results.append("ci-failed")
+            elif steps.get(step_name) == "success" and in_log == "pass":
+                results.append("ci")
+            else:
+                results.append("not-run")
+        for outcome in ("ci-failed", "not-run"):
+            if outcome in results:
+                return outcome
+        return "ci"
 
-    pair = verdict(STEP_2D_3D)
-    return {"2d": pair, "3d": pair, "both": verdict(STEP_BOTH)}
+    return {"2d": verdict(STEP_2D_3D, "2d"), "3d": verdict(STEP_2D_3D, "3d"), "both": verdict(STEP_BOTH, "both")}
+
+
+def step_conclusions(facts: dict, target: str) -> Dict[str, Dict[str, Optional[str]]]:
+    """What the jobs API reported for each leg's two smoke steps, recorded beside the log verdict (option a)."""
+    jobs = {j["name"]: j for j in facts.get("jobs", [])}
+    return {leg: {s["name"]: s.get("conclusion") for s in jobs.get(f"smoke ({leg})", {}).get("steps", [])
+                  if s["name"] in (STEP_2D_3D, STEP_BOTH)} for leg in SMOKE_LEGS[target]}
 
 
 def draft_release(run_id: str, run: Runner) -> str:
@@ -282,4 +329,4 @@ def listing(archive: Path, windows: bool) -> dict:
     computed = hashlib.sha256(lines.encode()).hexdigest()
     return {"top": top, "files": files, "version": info.get("version"), "target": info.get("target"),
             "files_sha256": info.get("files_sha256"), "computed_sha256": computed,
-            "digest_ok": computed == info.get("files_sha256")}
+            "digest_ok": computed == info.get("files_sha256"), "links": len(links)}
