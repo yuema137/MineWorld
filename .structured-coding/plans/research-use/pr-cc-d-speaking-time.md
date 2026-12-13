@@ -684,3 +684,32 @@ independent of RP-b1 at once; c3 (`addressed` and the resume window) last, on RP
   after a line waits for it to end.
 - `cognition/{rule-controller,motivated}` tests: `Heard::new` takes `until` (`at + 1`, the old reply instant; c3
   revisits).
+
+**c2 mutants** (planted one at a time, the named test binary run, the file restored; script and logs
+`_evidence/cc-d/mut-c2/`, summary `_evidence/cc-d/mutants-c2*.txt`):
+
+| Mutant | Planted | Caught by |
+| --- | --- | --- |
+| M-1 | `until = t` for `talk` | `speaking.rs`: all 9 fail |
+| M-2 | continuation from `heard.at()` | (iv) `silence_counts_from_the_end_of_the_last_line` |
+| M-3 | `may_say` ignores the listener | (iii) and three others |
+| M-7 | a Han segment counted as one word | `units_golden.rs` (Chinese, mixed, worst case) |
+| M-8 | the floor clears at `until + 1` | (ii), (iii), (v), (v-d), (v-e) |
+| M-9 | a wordless farewell refused mid-line | (v), (v-c) |
+| M-10 | a worded farewell not subject to the floor | (v-b) |
+| M-11 | the 1 s minimum dropped; `floor` for `ceil` | `units_golden.rs` emoji/punctuation; every rounding vector |
+| M-13 | kana by `Script` not `Script_Extensions`; Thai per code point; a Katakana run as one unit | `units_golden.rs` `each_script_class_counts_its_own_unit` (sugoi, Thai, katakana) |
+| M-14 | the clear wake does not remove `Speaking` | (v-e) and six others |
+| M-15 | a pending farewell as `WorldView::defer` | (v-c) `a_pending_farewell_after_the_end_is_a_no_op` |
+| M-16 | `is_speaking` panics without the `speaking` table | `sleep/tests/without_conversation.rs` |
+| M-17 (extra) | `wake` closes by length although the floor is held | **survived: equivalent.** `wake_at` already defers `closes_at` to the line's end, and the floor clears first in that same wake; the guard is defensive |
+| M-17b (extra) | `wake_at` does not defer `closes_at` | (v-d) `the_length_closing_defers_once_to_a_line_in_flight` |
+| M-18 (extra) | sleep checks the floor before the place | `without_conversation.rs` `the_place_is_refused_before_the_floor` (LT-s order) |
+
+M-4, M-5, M-6, M-12 belong to c3/c4/c5 and are recorded there.
+
+**Lanes (2026-12-13).** c4 (LM controller) and c5 (2D/3D clients; `clients/agent`) are delegated to three Claude
+Opus 5.5 implementer subagents, each in its own worktree branched at `d3e5772a9` (`impl-cc-d-lm`, `impl-cc-d-clients`,
+`impl-cc-d-agent`); RP-b1 touches none of their files. Their commits are merged into this branch with their evidence.
+c3 waits for RP-b1 (`impl/rp-b1-cadence`, which already exposes `reply_instant` and `reply_lookback` as the one place
+CC-d changes).
