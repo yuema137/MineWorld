@@ -13,6 +13,12 @@ of its own. Its rules are the OpenAI-compatible adapter's (D-P5-4):
 The request's schema is lowered to Anthropic's strict subset on a **copy** (`strict_schema`): the cassette
 key, computed by the recorder on the unlowered request, is unchanged. A failure never carries a response
 body, a header or the URL: only a typed reason and a status.
+
+Thinking and effort (pr-haiku-backend.md D-H-3): `reasoning = "off"` sends `thinking: {"type": "disabled"}`;
+`low`/`medium`/`high` send that `output_config.effort` and leave thinking at the model's adaptive default;
+`effort` sends `output_config.effort` on its own, beside `format` when a schema is sent. `unset` sends nothing,
+so a table that sets neither gets exactly the body it got before. Both are configuration, never request, so
+the cassette key is unchanged.
 """
 
 from __future__ import annotations
@@ -61,10 +67,20 @@ def request_body(config: BackendConfig, request: CompletionRequest) -> dict[str,
         body["system"] = "\n".join(system)
     if config.temperature == "send":
         body["temperature"] = request.sampling.temperature_milli / 1000
+    output_config: dict[str, object] = {}
+    if config.reasoning == "off":
+        body["thinking"] = {"type": "disabled"}
+    elif config.reasoning != "unset":
+        output_config["effort"] = config.reasoning  # thinking stays the model's adaptive default
+    if config.effort != "unset":  # the config refuses it beside reasoning low|medium|high
+        output_config["effort"] = config.effort
     if request.output_schema is not None and config.structured_output == "json_schema":
-        body["output_config"] = {
-            "format": {"type": "json_schema", "schema": lower_schema(request.output_schema)}
+        output_config["format"] = {
+            "type": "json_schema",
+            "schema": lower_schema(request.output_schema),
         }
+    if output_config:
+        body["output_config"] = output_config
     return body
 
 
