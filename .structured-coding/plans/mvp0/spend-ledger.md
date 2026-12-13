@@ -71,3 +71,25 @@ Cost of the #565 gate row, from the cassettes' recorded usage at the prices the 
 output tokens): 5 answered calls 8 403 input + 453 output tokens; warm-up 550 + 25; the preempted call's usage is
 not reported, so it is bounded at 2 000 input + 256 output (the request size and the output cap). Total ≤ 10 953
 input + 734 output tokens = US$0.0022 + US$0.0009 = **US$0.0031**.
+
+## Claude platform credit (Haiku): separate cap
+
+**Authority (operator, 2026-12-12):** there is US$200 of Claude platform credit. Claude Haiku 5.5 (`claude-haiku-5-5`)
+is the replication arm of the social-simulation experiments, and luna stays primary. The operator ruled "haiku那边你可以随便用":
+**hard stop at US$190.00 cumulative**, and no per-run approval. Confirmatory runs still follow their pre-registration and gates.
+
+This cap is **separate** from the US$100.00 total above and from luna's plan stop. Haiku rows are never added to the
+running total above.
+
+The rules above apply with US$190.00 in place of 100.00. Every Haiku call or batch gets a row here.
+
+Prices are US$0.10 per 1M input tokens and US$0.50 per 1M output tokens for prompts of 100K tokens or fewer, and
+US$0.50 / US$2.50 above that, decided per call. Cache reads are 0.1× and 5-minute cache writes 1.25× of the input
+rate (claude-api reference, cached 2026-11-03). Design: `research-use/pr-haiku-backend.md` §5 D-H-7.
+
+| Date | Lane / PR | Provider · model | Calls | Cost (USD) | Haiku running total (USD) | Detail |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-12 | Haiku backend design smoke check (docs/pr-design-haiku-backend) | Anthropic · `claude-haiku-5-5` | 14 (10 structured-output and thinking checks, 2 of them an accidental repeat; 4 prompt-caching checks) | 0.0024 (0.002394) | 0.0024 | `research-use/evidence/haiku-smoke-20261212/results.md`; token counts and cost per call measured from each response's usage |
+
+**Haiku running total: US$0.0024 of the US$190.00 hard stop** (US$200.00 credit). Last updated 2026-12-12 by the
+Haiku backend design.
