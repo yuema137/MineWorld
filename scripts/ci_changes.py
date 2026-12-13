@@ -92,7 +92,7 @@ def guide_link_targets() -> set[str]:
 
 def is_docs(path: str) -> bool:
     """Whether a changed path is in the audited docs set."""
-    if path.startswith(GENERATED_PREFIXES) or path in guide_link_targets():
+    if path.startswith(GENERATED_PREFIXES) or path in guide_link_targets() or ci_impact.python_data_areas(path):
         return False
     if path.startswith(DOCS_PREFIXES) or path in DOCS_FILES:
         return True

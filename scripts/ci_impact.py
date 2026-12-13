@@ -101,6 +101,20 @@ BINARY_AREAS = tuple(
 PYTHON_ROOT_FILES = frozenset({"pyproject.toml", "uv.lock", ".python-version"})
 # The area whose tests scan the whole repository's Python manifests (`test_mcp_confined.py`, INV-S27-9).
 CONFINEMENT_AREA = "clients/agent"
+# Data outside a Python area that the area's own tests read (#829 red-team N2), as (prefix, suffix, area): the live
+# gate's route fixtures, each loaded through the real `config.load` by `test_gate_routes.py`, and every `.jsonl`
+# under the plans, which `test_cassette_roundtrip.py` opens to find the committed cassettes by their header line.
+# The second is inside the audited docs set, so ci_changes.is_docs excludes these from it (a PR that adds only
+# evidence cassettes still runs the round-trip).
+PYTHON_AREA_DATA = (
+    ("tools/cli/tests/fixtures/correction-gate/", "", "cognition/lm-controller"),
+    (".structured-coding/plans/", ".jsonl", "cognition/lm-controller"),
+)
+
+
+def python_data_areas(path: str) -> set[str]:
+    """The Python areas whose tests read `path` as data (PYTHON_AREA_DATA); empty for any other path."""
+    return {area for prefix, suffix, area in PYTHON_AREA_DATA if path.startswith(prefix) and path.endswith(suffix)}
 # The package that builds the `mineworld` binary. Every Godot client test and every Python real_server test
 # drives it, so a selection that reaches this package (any crate it links, by reverse dependency) also runs
 # the Godot client tests and the binary-driving Python areas (red-team M-1).
@@ -544,6 +558,10 @@ def flag_data(selection: Selection, path: str) -> bool:
             selection.python.add(area)
             selection.reasons.append(f"{path}: Python area {area}")
             claimed = True
+    for area in sorted(python_data_areas(path)):
+        selection.python.add(area)
+        selection.reasons.append(f"{path}: data that Python area {area}'s tests read")
+        claimed = True
     if posixpath.basename(path) == "pyproject.toml" and CONFINEMENT_AREA not in selection.python:
         # clients/agent's confinement test (INV-S27-9, test_mcp_confined.py) reads every pyproject.toml in the
         # repository: a member's manifest that declares `mcp` breaks it (#631).
