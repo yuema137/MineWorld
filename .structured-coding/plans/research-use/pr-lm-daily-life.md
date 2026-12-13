@@ -5,7 +5,16 @@
 **Lifecycle:** DRAFT, awaiting operator review. Nothing here authorizes implementation. The operator's answers to §12
 and an explicit `DESIGN FROZEN` header are required first (CLAUDE.md §3.1).
 
-**Design revision:** r1 (this draft).
+**Design revision:** r2. The red team passed r1 (head `6225fb69d`) with three conditions and three nits
+(`_reviews/825-20261212.md`). All six are folded in:
+- **C1:** D-LDL-6 is labelled an interim measure; new follow-up G-29 names perception as the owner; memory still
+  holds dropped arrivals until G-29.
+- **C2:** I-LDL-5, A-4 and D-3 count only LM-choice acts; fallbacks are reported by outcome; C3 asserts zero
+  fallbacks; mutant M14.
+- **C3:** `upcoming` outranks every daily kind in `Pending`; mutant M13.
+- **N1:** `reconsider_minutes` is called a modelling choice.
+- **N2:** Q-LDL-8 states the LS-1 loop-share window ruling.
+- **N3:** A-1 checks that a `go` to an appended home is accepted.
 
 **Effort:** `research-use`. One combined step/PR document for one implementation PR, **LDL**, which resolves the
 experiments plan's gaps **G-24** and **G-25**. It also proposes follow-up designs for **G-26**, **G-27** and the new
@@ -245,7 +254,7 @@ proposes that LDL's Gate be that very session on LDL's exact head, so one paid r
 - No change to any System Pack, the kernel, the wire contract, `rule`, `motivated`, or either client. G-24 and G-25
   are controller-side gaps (§2.1, §2.4). Where to sleep stays `sleep`'s rule.
 - No new act. `go`, `sleep` and `attempt` exist.
-- No involuntary sleep (G-26), no household or leisure activities (G-27), no place-name or item-name disclosure (G-28).
+- No involuntary sleep (G-26), no household or leisure activities (G-27), no place-name or item-name disclosure (G-28), no perception rule for sleepers (G-29).
   Each is a follow-up design (§11).
 - No advice in the prompt. Trigger lines state facts the person perceives: the time, their own day, their arrival.
   They never say "you should sleep" (pr-le-leave-early §0.4: "Facts only: no advice about when to leave").
@@ -323,9 +332,16 @@ consult. Its prompts are unchanged except for D-LDL-1/2, which themselves need t
 
 **One consult per instant.** When several are due at the same observation (18:00: `part` and `meal`), the runner
 offers one, in the precedence `reached > part > night > meal > idle`, and marks every due one as asked. The consult
-shows the whole situation (time, part, home, feelings, offers), so one consult covers them all. The `Pending` slot's
-rules are unchanged: a waiting `spoken_to` is never displaced, and a newer non-`spoken_to` trigger replaces an older
-one. Every trigger lost there is counted in `superseded_triggers`, as today.
+shows the whole situation (time, part, home, feelings, offers), so one consult covers them all.
+
+**The `Pending` slot ranks `upcoming` above every daily kind** (red team #825 C3).
+- A waiting `spoken_to` is still never displaced.
+- A waiting `upcoming` (the commute to a punctual part, a Commitment) is never displaced by `part`, `night`, `meal`,
+  `idle` or `reached`. The newer daily trigger is dropped instead and counted in `superseded_triggers`.
+- Otherwise a newer trigger replaces an older one, as today.
+
+`Pending.offer` gains this one rank, beside the `spoken_to` rule. It is pinned by test M13 (§10). The existing kinds
+keep their present behaviour among themselves.
 
 **Why these are triggers and not advice.** Each line is a perceived fact: the clock, my own agenda, my own arrival. The
 model decides. This is the same contract as `upcoming` and `feeling`.
@@ -337,7 +353,7 @@ model decides. This is the same contract as `upcoming` and `feeling`.
 | `daily_life: bool` | `true` | A switch, like `feeling`, so a bounded live check or a counterfactual can pin the five triggers off. It does not switch off D-LDL-1/2/3, which only render disclosed facts |
 | `night_from`, `night_until: "HH:MM"` | `"22:00"`, `"06:00"` | **`rule`'s `Night` default** (`cognition/rule-controller/src/needs.rs` `Night::default`, step-35 §6.2, ARC-286): "ATUS *Sleeping* ≥ 471 ‰ of people from 22:00 to 06:00" (BLS ATUS Table A-3, 2025, `cognition/motivated/data/atus-a3-2025.tsv`). The same window for LM and `rule` keeps the experiments' LM-vs-`rule` arms comparable (Q-LDL-2) |
 | `meal_times: ["HH:MM", …]` | `["08:00", "12:00", "18:00"]` | **The strict local maxima of ATUS Table A-3 2025's *Eating and drinking* row** (share of people eating, by hour, ‰): 76 at 08:00 (07:00: 50, 09:00: 67), 144 at 12:00 (11:00: 69, 13:00: 99) and 153 at 18:00 (17:00: 93, 19:00: 139). There are no other strict maxima, and all three are above the row's mean of 55.4 ‰. A unit test recomputes them from the committed TSV, so the default cannot drift from its source |
-| `reconsider_minutes: int` (15 … 480) | `60` | **The resolution of the reference.** ATUS Table A-3 states what people do hour by hour, and the experiments' normal-life reference is ATUS. A person away from their routine, or awake in the night, is given a chance to reconsider once per hour of the reference. It is the interval for the `night` re-ask, the `meal` window and `idle`, so there is one number with one source (Q-LDL-4) |
+| `reconsider_minutes: int` (15 … 480) | `60` | **A modelling choice, anchored to the reference's resolution; not a measured behaviour** (red team #825 N1). ATUS Table A-3 states what people do hour by hour, and the experiments' normal-life reference is ATUS. The choice is that a person away from their routine, or awake in the night, gets one chance to reconsider per hour of the reference. No study measures how often people reconsider. It is the interval for the `night` re-ask, the `meal` window and `idle`: one number, one stated anchor (Q-LDL-4) |
 
 The configuration schema (`docs/reference/schema/cognition-toml.schema.json`) and reference
 (`docs/reference/cognition-toml.md`) gain these fields, as CC-b added `consult_minutes`.
@@ -355,6 +371,19 @@ The configuration schema (`docs/reference/schema/cognition-toml.schema.json`) an
 
   The Gate counts consults while asleep, by kind, so any further case is measured, not guessed (§8, D-3).
 - The five new triggers are never due while asleep (D-LDL-4).
+- **This is an interim controller measure, not the owner of the rule** (red team #825 C1).
+  - "A sleeper does not perceive who walks in" is a rule about perception, so it belongs to the world. Today the world
+    still discloses the arrival to the sleeper:
+    - presence discloses every arrival to everyone in the place;
+    - an MCP agent or a human client of the same person sees it.
+  - The real owner is follow-up **G-29** (§11): presence's audience rule, or a `sleep` narrowing of a sleeping
+    observer's perception, as a configurable world rule.
+  - D-LDL-6 only stops the LM controller from *acting* on such an arrival.
+  - **Memory still holds it until G-29.** The arrival is perceived, so the seat's memory home absorbs it as it absorbs
+    every perceived fact. "Bob came in at 02:00" can appear in WHAT I REMEMBER.
+    - LDL deliberately does not filter memory: a controller-side filter would make memory differ from the perceived
+      stream that every other client sees. It would also put a perception rule in one controller.
+    - The design therefore claims only "no consult while asleep", never "the sleeper did not perceive it".
 
 ### D-LDL-7 · State, persistence and both runners
 
@@ -395,8 +424,16 @@ The configuration schema (`docs/reference/schema/cognition-toml.schema.json`) an
   worlds.
 - **I-LDL-4 (determinism and replay).** Every due-function is pure in world time. Record then replay of a run with
   the new triggers is identical. A stopped and resumed lockstep run equals an uninterrupted one.
-- **I-LDL-5 (no budget masking).** No acceptance check passes on a run with a budget refusal or a handback of an LM
-  seat. Every LM person's sleep counted as a pass began with that seat's own accepted `sleep` or `sleep-until`.
+- **I-LDL-5 (no fallback masking).** An act counts toward any acceptance check only if its decision record is an
+  **LM choice**: a `DecisionRecord` of that seat whose consult outcome is `acted`, meaning the model's own parsed
+  choice was submitted and accepted.
+  - **Excluded and counted separately:**
+    - every act the fallback model (`rule`) submits through the same seat after a consult ends `fell_back` (deadline,
+      call cap or content failure; red team #825 C2), `budget` or `disconnected`;
+    - every act at a handback.
+  - **Fallbacks are reported by outcome** (`fell_back`, `budget`, `disconnected`), and handbacks separately.
+  - A sleep counts as a pass only if it began with an LM-choice `sleep` or `sleep-until`. A `fell-asleep` that follows
+    a `rule`-decided sleep is never counted for the LM person-day, even though it came through the same seat.
 - **I-LDL-6 (no hand-tuned numbers).** Every default cites its source as in D-LDL-5. Test-oracle constants in the
   scripted model are test fixtures, not defaults, and are labelled so.
 - **I-LDL-7 (CC-b untouched).** The Guard's decisions on `spoken_to` are unchanged. CC-b's tests stay green
@@ -430,7 +467,10 @@ The projection is uncertain in the scaling step. Two measurements settle it:
 
 - **A-1 (G-24, render).** For a frozen production-shaped observation of Alice away from home (built from round 1's
   22:00 observation shape), the prompt names her home as `my home`, or as `The Flats (my home)` once her name book
-  holds the name. A `go` to that label resolves to the `apartments` PlaceId. The `sleep-until` offer reads
+  holds the name. A `go` to that label resolves to the `apartments` PlaceId. This is checked both when the home is
+  among `ways` and when it is not and was appended (red team #825 N3). In the appended case, the scripted C3 run or a
+  unit fixture shows that the resolved `walk-to` is **accepted** by movement, so the appended place is walkable and not
+  only listed. The `sleep-until` offer reads
   `(until 07:00)`. At The Flats, the act enum contains `sleep`.
 - **A-2 (G-25, render).** `MY DAY` states the part in force and whether I am at its place. A world without
   `home`/`schedule` renders exactly as on the base.
@@ -441,8 +481,9 @@ The projection is uncertain in the scaling step. Two measurements settle it:
   six LM seats (Alice, Bob, Carol, Erin, Felix, Ivan), seed 7, 2 days, no world-day budget:
   - `daylife.py --days 2 --lm-speakers <their ids>` reports **valid**;
   - no LM person-day carries `sleep_low`, `no_meal` or `still`, the flags G-24/G-25 own. Other flags are reported;
-  - every LM `fell-asleep` follows an accepted `sleep`/`sleep-until` of that seat;
-  - handbacks and budget refusals are 0;
+  - every LM `fell-asleep` follows an LM-choice `sleep`/`sleep-until` of that seat (I-LDL-5);
+  - **fallbacks are 0 for every outcome (`fell_back`, `budget`, `disconnected`)**, and handbacks are 0. A scripted
+    model has no reason to fall back, so any fallback is a defect (red team #825 C2);
   - per-kind consult counts are within D-LDL-4's ceilings.
 - **A-5 (resume).** The existing lockstep resume test (2 days then 1 equals 3 days) holds with the new triggers on.
 - **A-6 (real model, Gate).** §9's criteria D-1 to D-4 hold for luna.
@@ -522,6 +563,7 @@ this is a draft.
 3. **Implementation.**
    - [ ] Pure due-functions exactly as D-LDL-4, with the inertness rules.
    - [ ] Precedence and once-per-instant marking.
+   - [ ] `Pending.offer`: a waiting `upcoming` is never displaced by a daily kind (D-LDL-4, red team C3).
    - [ ] `DailyState` persisted in `SeatState` and restored.
    - [ ] Hosted parity.
    - [ ] Sleep gate: drop `arrived` while asleep, counted.
@@ -536,6 +578,7 @@ this is a draft.
      - `idle` resets on any consult and is off at the agenda's place;
      - `reached` only for a `go`-started walk, with the "stopped" wording off-destination;
      - precedence at 18:00;
+     - a waiting `upcoming` survives every daily kind offered after it (M13);
      - inert without each pack's record.
    - Unit, provenance: `meal_times` default == strict local maxima of the TSV's `eating-and-drinking` row;
      `night_from`/`night_until` == `"22:00"`/`"06:00"`, with a comment citing `rule`'s `Night::default`.
@@ -596,7 +639,8 @@ this is a draft.
      `calls_per_world_day`.
    - [ ] For each person, `mineworld perceived … --person p --json` into one stream. Then `extract.py`, then
      `daylife.py --days 2 --lm-speakers <ids>`.
-   - [ ] The decision-log checks of A-4.
+   - [ ] The decision-log checks of A-4. Only LM-choice acts (outcome `acted`) count. Fallbacks are tallied by
+     outcome and asserted 0, and handbacks asserted 0 (I-LDL-5).
 5. **Validation.** The test itself, once locally (single test, R-LOAD-1), and in CI by impact selection.
    - **Counterfactuals, recorded as evidence and not in CI:** the same run with `daily_life = false`, and on the base
      revision. Each must report INVALID with `sleep_low`/`still` flags. Record the TSV rows.
@@ -647,9 +691,9 @@ this is a draft.
 | --- | --- | --- | --- |
 | D-1 | `daylife.py` verdict over the LM person-days | **valid** (≤ 25 % abnormal) | the pre-registered normal-life check |
 | D-2 | LM person-days with `sleep_low`, `no_meal` or `still` | reported per flag; mean sleep reported against `rule`'s 7.64 h and ATUS 9.03 h | G-24/G-25's own flags |
-| D-3 | Every LM `fell-asleep` began with that seat's accepted `sleep`/`sleep-until`; handbacks = 0; budget refusals = 0 | exact | I-LDL-5 |
+| D-3 | Every LM `fell-asleep` counted began with an LM-choice `sleep`/`sleep-until` of that seat (decision outcome `acted`). Budget refusals = 0 and handbacks = 0. `fell_back` consults are reported, and any act they let `rule` decide is excluded from D-1/D-2 and listed | exact | I-LDL-5 (red team #825 C2) |
 | D-4 | US$ per LM seat-day | **≤ 0.015** | operator-accepted figure (coordinator, 2026-12-12) |
-| D-5 | calls per LM seat-day by trigger kind; consults while asleep by kind; `asleep_dropped`; CC-b's loop share and closings | reported | §6, D-LDL-6, CC-b |
+| D-5 | calls per LM seat-day by trigger kind; fallbacks by outcome; consults while asleep by kind; `asleep_dropped`; CC-b's loop share and closings | reported | §6, D-LDL-6, CC-b |
 
 - **PASS:** D-1, D-3 and D-4 hold.
 - **FAIL:**
@@ -673,6 +717,8 @@ this is a draft.
 | M10 | `meal_times` default changed to `["08:00","13:00","19:00"]` | C2 provenance test |
 | M11 | The first-observation baseline skipped (part never asked at start when away) | C2 table |
 | M12 | A daily trigger displaces a waiting `spoken_to` in `Pending` | existing `Pending` tests (#565) plus a C2 case |
+| M13 | A daily trigger (`night`, `meal`, `idle`, `part`, `reached`) displaces a waiting `upcoming` in `Pending` | a new C2 `Pending` case: an `upcoming` waits, each daily kind is offered, and the consult's trigger is still `upcoming` (red team #825 C3) |
+| M14 | A `fell_back` consult's `rule`-decided sleep counted as an LM sleep | C3's decision-log check, with a fixture in which one consult is forced to fall back (red team #825 C2) |
 
 Each mutant is applied by hand to the implementation, the named test is run, and the red output is recorded in the
 ledger (working rules §12).
@@ -715,6 +761,23 @@ ledger (working rules §12).
 - **Recommendation.** Approve a design session for the generic pack. Defaults per kind from ATUS Table A-1/A-3
   (average duration, time of day), with content for Market Town's flats and park.
 
+### G-29 — New (red team #825 C1): what a sleeper perceives is the world's rule
+
+- **Problem.** Presence discloses every arrival to everyone in the place, asleep or not. So a sleeping person's
+  perceived stream, and with it an LM seat's memory, an MCP agent's view and a human client, all learn "Bob came in at
+  02:00", although a sleeper would not have perceived it.
+- **Interim.** LDL's D-LDL-6 only keeps the LM controller from consulting on such an arrival. Memory still holds it.
+- **Owner.** Perception is the world's.
+  - Either presence's audience rule excludes a sleeping observer from sight-based facts (arrivals, departures);
+  - or `sleep` narrows a sleeping observer's perception through an audience hook, if presence offers one, so presence
+    does not learn that sleep exists. This mirrors how `movement` and `conversation` never learn of sleep.
+  - Facts that wake a sleeper (being spoken to, under `woken_by_talk`) stay perceived.
+- **Recommended shape.** A configurable world rule: `sleep`'s `perceives_while_asleep: { sight: false, speech: true }`.
+  It is off by default for compatibility and on in the research worlds. Its sources are sleep research on arousal
+  thresholds: the auditory arousal threshold rises in deep sleep. The follow-up design must cite and verify them.
+- **Recommendation.** Design it with or right after G-28. When it merges, D-LDL-6 becomes redundant and is removed in
+  the same PR, with no compatibility shim (CLAUDE.md §4 rule 12).
+
 ### G-28 — New in this audit: places and items the person cannot name
 
 - **Evidence (§1).** Round 1's prompts listed:
@@ -742,10 +805,10 @@ ledger (working rules §12).
 | Q-LDL-5 | Include the `reached` trigger (a consult on arriving where I chose to walk)? | **A.** Yes. **B.** No: the next timed trigger decides at the destination | **A.** Arriving home at 22:10 should lead to bed at 22:10, not at 23:00's re-ask. It costs one call per `go`, about 3 per seat-day |
 | Q-LDL-6 | If Gate D-4 measures above US$0.015 | **A.** Return with the per-kind breakdown, and the operator decides (raise the figure, or drop `reached`/`meal`). **B.** Drop `reached` automatically and re-run | **A.** The figure is the operator's, so the implementation must not trade realism for it on its own |
 | Q-LDL-7 | The integration test needs `daylife.py`/`extract.py`, which are in open PR #770 | **A.** LDL's implementation waits until #770 merges, and the test reads the scripts from their repository path with a SHA-256 check. **B.** Vendor a copy into the tests | **A.** One pre-registered check, never a fork of it |
-| Q-LDL-8 | Make LDL's Gate the experiments lane's cost re-estimate session (`reestimate.sh`) on LDL's exact head? | **A.** Yes: one paid run serves both, provided the head merges with no further code change. **B.** A separate Gate run, then the re-estimate after merge | **A.** It saves about US$0.17 and a duplicate run (memory `no-duplicate-validation`). If the head changes before merge, the re-estimate is re-run |
-| Q-LDL-9 | Should a sleeper still be consulted about arrivals? | **A.** No: drop `arrived` while asleep (D-LDL-6). **B.** Keep as today | **A.** A sleeper does not perceive who comes in. Consulting them can wake them by their own `say` |
+| Q-LDL-8 | Make LDL's Gate the experiments lane's cost re-estimate session (`reestimate.sh`) on LDL's exact head? | **A.** Yes: one paid run serves both, provided the head merges with no further code change. **B.** A separate Gate run, then the re-estimate after merge | **A.** It saves about US$0.17 and a duplicate run (memory `no-duplicate-validation`). If the head changes before merge, the re-estimate is re-run. For experiments-2 the shared session is judged by the experiments' own pre-registered rules, not by §9 alone. That includes the loop-share (`norm_share`) gate, whose window ruling is now made (**LS-1: the window is within one conversation**), so `loop_share.py` must be at the LS-1 revision on the run's base (red team #825 N2) |
+| Q-LDL-9 | Should a sleeper still be consulted about arrivals? | **A.** No: drop `arrived` while asleep (D-LDL-6). **B.** Keep as today | **A**, as the interim measure. A sleeper does not perceive who comes in, and consulting them can wake them by their own `say`. The real owner is the world's perception rule (G-29), and memory still holds the arrival until then (D-LDL-6) |
 | Q-LDL-10 | Implementation PR shape | **A.** One PR (C1–C4 plus Gate). **B.** Two PRs: render (G-24), then triggers (G-25) | **A.** Neither half passes the normal-life check alone: a nameable home without a consult at 18:00 is never used, and a consult without a nameable home cannot lead home |
-| Q-LDL-11 | Follow-ups G-26, G-27, G-28 (§11) | Approve design sessions for each, or defer | G-28 first (small and blocking realism in every prompt), then G-27. G-26 only if the Gate's D-2 shows remaining sleepless person-days |
+| Q-LDL-11 | Follow-ups G-26, G-27, G-28, G-29 (§11) | Approve design sessions for each, or defer | G-28 first (small, and it blocks realism in every prompt), with G-29 right after (a perception rule, replacing D-LDL-6), then G-27. G-26 only if the Gate's D-2 shows sleepless person-days remaining |
 
 ## 13. Execution contract (to be confirmed at freeze)
 
