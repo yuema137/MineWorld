@@ -309,6 +309,8 @@ feasible at this setting", and the Holm family shrinks to the remaining outcome.
 
 ## 9. Phase-1 status (scripted arms, run 2026-12-07 on `0d446145b`), and rulings
 
+**Exploratory context only (2026-12-12).** These runs used the old `run` cadence (stride 30, pace 900) and pre-home, pre-closings worlds (plan §8). The scripted baselines are re-run on `worlds-v7` at the hosted cadence (`--stride 12 --pace 60`) before any confirmatory use.
+
 **Operator ruling (2026-12-08, relayed by the coordinator; plan §9 Q-RP-8).** T1 confirmatory runs are approved at
 **up to 7 sessions per arm**, within the US$19.0 hard stop. A pilot-derived n of 6 or 7 therefore needs no further
 question. n ≥ 8 must be asked again. The luna go still waits for #768 to merge and the coordinator's word.

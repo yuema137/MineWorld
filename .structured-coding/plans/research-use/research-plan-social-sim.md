@@ -805,6 +805,35 @@ pilot (H1) has re-measured the cost.
 - **Larger worlds.** Prompts grow with the people present and remembered. Lines H4 and H8 apply a size factor:
   1.25 for 30 people, 2.0 for 100. H1 and the first H4 session re-measure it.
 
+**Rescaled 2026-12-12 to the Haiku design's measurement (#826, superseding H = US$0.00722 above).** For the same
+request, Haiku's tokenizer counts **1.65–1.9×** luna's input tokens. The Haiku backend design (#826), which now
+includes prompt caching, therefore prices Haiku at:
+
+| Basis | US$ per LM seat-day |
+| --- | --- |
+| **H_c, with caching (the planning basis)** | **0.0084** |
+| H_u, without caching | 0.0116 |
+
+So Haiku is about 1.8× cheaper than luna (US$0.015) with caching, and about 1.3× without. The cadence also changes
+(the hosted `--stride 12 --pace 60`, §8), which may change calls per seat-day. H1 re-measures all of it before any
+other line runs.
+
+| Rank | Line | LM seat-days (size-weighted) | US$ at H_c (cached) | Funded (cached) | US$ at H_u (uncached) | Funded (uncached) |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | **H1** pilot and re-measure | 35 | 0.29 | yes | 0.41 | yes |
+| 2 | **H3** full replication at the luna n | 5 471 | 45.96 | yes | 63.46 | yes |
+| 3 | **H2** broad exploration | 396 | 3.33 | yes | 4.59 | yes |
+| 4 | **H5** T1–T3 to n = 15 | 1 984 | 16.67 | yes | 23.01 | yes |
+| 5 | **H4** larger and longer worlds: 30 people × 30 days × 3 seeds (× 1.25), and 100 people × 30 days × 1 seed (× 2.0) | 9 375 | 78.75 | yes, all four sessions | 108.75 | only the three 30-person sessions (US$39.15); the 100-person session is dropped |
+| 6 | **H8** follow-up of an H4 phenomenon | — | 23.00 | yes | 23.00 | yes |
+| 7 | **H7** sensitivity | 775 | 6.51 | **no** (cut by the re-ranking rule) | 8.99 | yes |
+| 8 | **H6** T6 to n = 15 | 2 464 | 20.70 | **no** (cut first) | 28.58 | no |
+| — | **Reserve** | | 22.00 | | 27.39 | |
+| | **Total funded** | | **190.00** | | **190.00** | |
+
+If H1 measures something else, the same rule applies: rescale every line, cut from the bottom of the ranking, and
+put any saving first into H4, then H8.
+
 **Discipline.**
 - Every Haiku session passes the normal-life check and the loop-share gate, as pre-registered.
 - **Replication** sessions reuse the luna seeds, so luna and Haiku are paired by seed and arm. **Exploratory** Haiku
@@ -816,7 +845,7 @@ pilot (H1) has re-measured the cost.
 - **Spend.** A separate meter and ledger line from the luna US$95 stop: Haiku usage summed from each cassette at the
   prices above, with the hard stop at US$190.
 
-**Allocation, ranked by scientific value.** Sessions are priced as LM seat-days × H × size factor.
+**Allocation, ranked by scientific value (first draft at H = US$0.00722; superseded by the rescaled table above).** Sessions are priced as LM seat-days × H × size factor.
 
 | Rank | Line | Content | LM seat-days | US$ | Why this rank |
 | --- | --- | --- | --- | --- | --- |
@@ -894,6 +923,27 @@ up").
   its prerequisite `announcer` controller (prereg-t2 §2.1; design with the MA-3b lane, frozen with Q-T2-1) has
   merged; until then T2 waits, exploration included. T1, T3 and T6 do not wait for T2.
 - **Status (2026-12-09).** Round 1 ran one session and stopped on G-21 (LM talk loops; `evidence/experiments-2/explore-round1.md`). Exploration resumes only after G-21 merges, starting with one short cost re-estimate session, metered against the US$100 cap and gated like any other LM run (spend.py stop, ledger line); the revised costs go to the coordinator before any confirmatory run.
+- **Cadence and world versions (operator ruling 2026-12-12, research-parity audit
+  `_reviews/research-parity-audit-20261212.md`).**
+  - `run` defaulted to stride 30 s and pace 900 s, while the game hosts Market Town at stride 12 s and pace 60 s.
+    Research runs therefore walked 2.5× slower, and `rule` and `motivated` acted about 16× less, purely from the
+    host's cadence.
+  - The operator ruled that walking speed becomes a world rule at real speed and initiative scales with world time
+    (`pr-research-parity.md`, design session).
+  - **Interim, effective 2026-12-12:** every research script runs Market Town at the hosted cadence, `--stride 12
+    --pace 60` (`run_one.sh`, `explore.sh`, and through it `reestimate.sh`; `make_variants.py` only builds worlds
+    and runs nothing).
+  - **Status of earlier evidence.** The **1 104 phase-1 runs** (scripted, 2026-12-07/08) and the **2026-12-09 LM
+    session** (exploratory round 1) all ran at the old 30 / 900 cadence, on pre-home and pre-closings worlds. They
+    describe the game **as it was then**, and are **exploratory context only**. The scripted baselines that the
+    pre-registrations cite are re-run, free, on `worlds-v7` at the hosted cadence before any confirmatory use.
+  - **First reading at the hosted cadence** (free; `rule`, seed 1, 1 day, `worlds-v7/mt-two-quarters-decay30`):
+    - mean talk was 5.7 h per person-day (union), 11 of 12 person-days above the normal-life check's 4 h line;
+    - travel was 5.1 h;
+    - sleep was 7.5 h.
+
+    The check gates LM sessions only, and its thresholds stay as pre-registered. The scripted reference is reported
+    for the parity design session.
 - **Prepared (2026-12-12, no spend).** The re-estimate session is `evidence/experiments-2/explore/reestimate.sh`: round 1's T3-response session again (6 LM workers, 2 days, seed 201) on `worlds-v7` (closings content `longest_minutes: 53, part_after_length: true`, Q-CC-2). It reports cost per LM seat-day against US$0.015, calls per seat-day against Gate 1's 26, loop share (gate B = 0.10) and closings by `how`. It runs once CC-b (#819), #820, G-24 and G-25 (LM people go home and sleep; routine, bedtime, meal and idle triggers; coordinator 2026-12-12) have all merged and the binary and controller are rebuilt from that head, so it cannot come back INVALID on the normal-life check for a known reason. The check itself stays exactly as pre-registered.
 
 **Exploration questions and analyses (operator, 2026-12-12; rounds on Haiku, H2 of §7.H).** The operator wants

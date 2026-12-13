@@ -44,7 +44,7 @@ A scripted resident follows its authored routine, so its itinerary does not resp
 | People | 12 (11 seats) |
 | Duration | 14 world days. Days 1–7 are the exposure period; days 8–14 the response period. |
 | LM | luna for **all 11 seats** (Q-RP-9 undoes the 6-seat trim); Qwen reported. MA-3b lockstep and record mode; `summarize = "none"`; `shuffle_people = true` for every seat in every LM session (#768). |
-| Scripted | `rule`, and `motivated` after #689. Their 14-day runs on this world (seeds 1–30) already exist from T1 phase 1 and are the scripted baselines; the LM seeds are paired with seeds 1…n of those runs. |
+| Scripted | `rule`, and `motivated` after #689. Their 14-day runs on this world (seeds 1–30) already exist from T1 phase 1 and are the scripted baselines; the LM seeds are paired with seeds 1…n of those runs. Those runs used the old cadence (stride 30, pace 900) and the pre-home, pre-closings world, so they are exploratory context only (plan §8, 2026-12-12); the baselines are re-run on `worlds-v7` at `--stride 12 --pace 60` before any confirmatory use. |
 
 ## 4. Arms and seeds
 

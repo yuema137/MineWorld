@@ -304,6 +304,8 @@ appears only in Grace's persona. In addition, the red team's **matched talk-forb
 
 ## 9. Phase-1 status (scripted arms, run 2026-12-07 on `0d446145b`)
 
+**Exploratory context only (2026-12-12).** These runs used the old `run` cadence (stride 30, pace 900) and pre-home, pre-closings worlds (plan §8). The scripted baselines are re-run on `worlds-v7` at the hosted cadence (`--stride 12 --pace 60`) before any confirmatory use.
+
 30 seeds per arm, faults 0. Evidence: `evidence/experiments-2/results/phase1-t3.tsv` and per-run `t3.tsv`.
 
 | Arm | P(enacted) | yes share (cast, non-Grace) | turnout | late min per shift (from day 0 10:00) | deductions per run |

@@ -425,6 +425,8 @@ Afterwards and limits:
 
 ## 9. Phase-1 status (scripted arms, run 2026-12-07 on `0d446145b`, under the r2 persona seed)
 
+**Exploratory context only (2026-12-12).** These runs used the old `run` cadence (stride 30, pace 900) and pre-home, pre-closings worlds (plan §8). The scripted baselines are re-run on `worlds-v7` at the hosted cadence (`--stride 12 --pace 60`) before any confirmatory use.
+
 Each arm ran 30 seeds × 3 days with faults 0. Evidence: `evidence/experiments-2/results/phase1-t2-*.tsv`.
 
 | Arm | `spoke` / 3 days | distinct pairs | token "Harbor City" in any fact | attributed third-party mentions told (pairs) |

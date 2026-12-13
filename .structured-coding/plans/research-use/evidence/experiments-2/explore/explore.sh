@@ -21,7 +21,10 @@ cd "$REPO" || exit 1
 export OPENAI_API_KEY
 test -n "${OPENAI_API_KEY:-}" || { echo "explore: no key in the environment" >&2; exit 3; }
 date > "$T/started.txt"
-"$MW" run "$WORLD" --headless --seed "$SEED" --days "$DAYS" --save "$T/save" --decisions "$DEC" \
+# The hosted cadence (operator ruling 2026-12-12, research-parity audit): stride 12 s, pace 60 s for Market Town,
+# as the game hosts it. The 2026-12-09 session ran at the old 30 / 900.
+STRIDE=${STRIDE:-12}; PACE=${PACE:-60}
+"$MW" run "$WORLD" --headless --seed "$SEED" --days "$DAYS" --stride "$STRIDE" --pace "$PACE" --save "$T/save" --decisions "$DEC" \
   --cognition -- uv run --project "$REPO/cognition/lm-controller" python -m mineworld_cognition --lockstep \
   --config "$T/local.toml" > "$T/run.txt" 2> "$T/stderr.txt"
 status=$?
@@ -35,7 +38,7 @@ for p in $people; do
 done
 "$PY" -I "$E/scripts/extract.py" "$T/all.jsonl" "$T" --keep-text
 gzip -f "$T/all.jsonl"
-printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$LABEL" "$WORLD" "$SEED" "$DAYS" "$DEC" "$status" > "$T/manifest.tsv"
+printf '%s\t%s\t%s\t%s\t%s\t%s\tstride=%s pace=%s\n' "$LABEL" "$WORLD" "$SEED" "$DAYS" "$DEC" "$status" "$STRIDE" "$PACE" > "$T/manifest.tsv"
 "$PY" -I "$X/spend.py" > "$T/spend-after.txt"
 cat "$T/spend-after.txt"
 exit "$status"

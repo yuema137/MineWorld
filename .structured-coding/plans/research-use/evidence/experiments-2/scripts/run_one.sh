@@ -14,7 +14,9 @@ SAVE=$E/saves/$ARM-s$SEED-d$DAYS
 mkdir -p "$OUT" "$E/saves"
 rm -rf "$SAVE"
 cd "$REPO" || exit 1
-"$MW" run "$WORLD" --headless --seed "$SEED" --days "$DAYS" --save "$SAVE" "$@" > "$OUT/run.txt" 2>&1
+# The hosted cadence (operator ruling 2026-12-12): stride 12 s, pace 60 s for Market Town. Phase 1 ran at 30 / 900.
+STRIDE=${STRIDE:-12}; PACE=${PACE:-60}
+"$MW" run "$WORLD" --headless --seed "$SEED" --days "$DAYS" --stride "$STRIDE" --pace "$PACE" --save "$SAVE" "$@" > "$OUT/run.txt" 2>&1
 status=$?
 if [ "$status" != 0 ] || ! grep -q '^history' "$OUT/run.txt"; then
   echo "run_one: $ARM seed $SEED failed (status $status); see $OUT/run.txt" >&2
