@@ -25,7 +25,7 @@ from mineworld_cognition.backend.model import BackendFailure, Completion, Comple
 from mineworld_cognition.backend.scripted import ScriptedBackend
 from mineworld_cognition.shutdown import FORCED_STATUS, Stopper
 
-DECISIONS = Path(__file__).parent / "fixtures" / "decisions_format3.json"
+DECISIONS = Path(__file__).parent / "fixtures" / "decisions_format4.json"
 STOPPED_WITHIN_S = 10.0
 """The seats' 5 s `leave` bound plus margin for a loaded CI runner."""
 CONFIG = """\

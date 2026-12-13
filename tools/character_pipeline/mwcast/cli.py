@@ -631,7 +631,7 @@ def _arm_bake(args: argparse.Namespace) -> int:
         print(f"arm-bake: {exc}", file=sys.stderr)
         return 1
     print(arm_tables.summary(tables))
-    unreached = [f"{t['body']}: {u}" for t in tables for u in cast(list[str], t["unreached"])]
+    unreached = [f"{t['body']}: {u}" for t in tables for u in arm_tables.unreached(t)]
     for line in unreached:
         print(f"arm-bake: unreached {line}")
     print(f"arm-bake: {len(tables)} bodies; {len(unreached)} unreached arm-frames")

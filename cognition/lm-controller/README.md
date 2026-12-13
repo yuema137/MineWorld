@@ -75,6 +75,14 @@ day; a refused consult runs the fallback at that instant. Record with `[recordin
 `replay` from the cassette to reproduce the same history. `mineworld replay` of the save needs no model at all.
 Specification: [`pr-ma-3-world-day-budgets.md`](../../.structured-coding/plans/research-use/pr-ma-3-world-day-budgets.md) §4.
 
+**Conversations.** A seat is asked about a line spoken to it, but it need not answer every line: when the world offers
+`end-conversation`, the model may also choose `end` to take leave, and the prompt says how long the conversation has
+run. No model call is spent on a line from someone the world has parted the seat from, or on a repeated line once the
+conversation has had four lines; those lines are still remembered. `[controller] consult_minutes` (0, off, by default)
+also stops consults on lines later than that many minutes into one conversation. The decision log counts every
+skipped line by reason (`suppressed_closed`, `suppressed_repeat`, `suppressed_budget`). Specification:
+[`pr-conversation-closings.md`](../../.structured-coding/plans/research-use/pr-conversation-closings.md) D-CC-9, D-CC-10.
+
 **Subscriptions** (`ARC-60`). API keys, above, are the recommended route for every hosted model. A
 subscription is your account with a vendor, and its terms decide what another program may do with it:
 

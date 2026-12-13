@@ -1,0 +1,12 @@
+[package]
+name = "mineworld-messages-postage"
+description = "The one fact `messages` asks `economy` to settle postage with: `postage-requested`, and the letter id it names. A vocabulary crate of the `messages` System Pack, so economy can decode it without a Cargo cycle (pr-messages-pack.md r6, S2(a))."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+mineworld-contracts = { workspace = true }
+serde = { workspace = true }

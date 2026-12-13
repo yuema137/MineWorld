@@ -9,10 +9,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::resolve::ResolvedDecisions;
+use crate::schedule_json::ScheduledActJson;
 
-/// The document's version: 3 since `memory.scopes` (`pr-s28c-memory-scopes.md` §5.9); 2 added
-/// `memory.store_bound_mib` (`pr-fg-b2-size-trigger.md` §5).
-pub const JSON_FORMAT: u32 = 3;
+/// The document's version: 4 since each seat's `scheduled` acts (`pr-scheduled-acts.md` §4.3); 3 added
+/// `memory.scopes` (`pr-s28c-memory-scopes.md` §5.9); 2 added `memory.store_bound_mib`
+/// (`pr-fg-b2-size-trigger.md` §5).
+pub const JSON_FORMAT: u32 = 4;
 
 /// The whole document.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -38,6 +40,8 @@ pub struct SeatJson {
     pub model: ModelJson,
     /// Its memory choice; `null` when none applies.
     pub memory: Option<MemoryPolicyChoiceJson>,
+    /// Its scheduled acts, in the order written; `[]` when none (format 4, `pr-scheduled-acts.md` §4.3).
+    pub scheduled: Vec<ScheduledActJson>,
 }
 
 /// A seat's model.
@@ -143,6 +147,11 @@ impl ResolvedDecisions {
                             column: memory.source.column,
                         },
                     }),
+                    scheduled: seat
+                        .scheduled
+                        .iter()
+                        .map(|entry| ScheduledActJson::of(entry, self.file()))
+                        .collect(),
                 })
                 .collect(),
         }

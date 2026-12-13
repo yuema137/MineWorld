@@ -104,3 +104,69 @@ def test_a_jump_faster_than_the_rate_limit_fails_the_jitter_clause() -> None:
     reports = arm_drawn.compare(_Run(jumpy), _Run([0.0] * FRAMES), _table([40.0] * FRAMES), POSITIONS, 720.0)
 
     assert any(f.startswith("AC-5 Left") for f in reports[0].failures)
+
+
+# --- AC-5(a) per clip at weights below 1 (PR S26-ad §2.5): a Stand -> Walk ramp of 60 frames, recorded with
+# each frame's weights and positions; the Walk block turns the arm on its frames 10-19 and holds 0 elsewhere,
+# Stand holds 0
+
+
+class _Tagged(_Run):
+    def __init__(self, turns_deg: list[float], tag: str = "blend") -> None:
+        super().__init__(turns_deg)
+        self.tag = tag
+
+    def clip(self, name: str) -> list[_Frame]:
+        return self.frames if name == self.tag else []
+
+
+WALK_N = 40
+WALK_THETA = [8.0 if 10 <= i < 20 else 0.0 for i in range(WALK_N)]
+
+
+def _block(theta: list[float]) -> dict[str, object]:
+    rows = {"theta_deg": theta, "shift_m": [0.0] * len(theta)}
+    return {"frames": len(theta), "fps": 30.0, "arms": {"Left": rows}}
+
+
+CLIPS = {"Stand": _block([0.0] * 395), "Walk": _block(WALK_THETA), "Jog_Fwd": _block([0.0] * 28)}
+# Walk's weight rises over the ramp; its position is where the clip has got to (it started at 0.5 s, hidden)
+TRACK = [
+    {"w": [1.0 - k / FRAMES, k / FRAMES, 0.0], "pos": [k / 30.0, 0.5 + k / 30.0, k / 30.0]}
+    for k in range(FRAMES)
+]
+
+
+def _client(read_walk_at: float = 0.0) -> list[float]:
+    """The client's summed θ per ramp frame, reading Walk `read_walk_at` seconds off the recorded position."""
+    out: list[float] = []
+    for entry in TRACK:
+        w, pos = entry["w"], entry["pos"]
+        f = int(round((pos[1] + read_walk_at) * 30.0)) % WALK_N
+        out.append(w[1] * WALK_THETA[f])
+    return out
+
+
+def test_a_client_that_reads_each_clip_where_it_was_recorded_passes_at_weights_below_1() -> None:
+    (left,) = arm_drawn.transition_identity(
+        _Tagged(_client()), _Tagged([0.0] * FRAMES), CLIPS, {"blend": TRACK}, 720.0
+    )
+    assert left.failures == ()
+    assert left.checked == FRAMES and left.partial == FRAMES - 1  # all but frame 0 (Stand alone) are mid-ramp
+    assert 0 < left.zero < FRAMES  # the literal "drawn as the clip" frames, and the turned ones
+
+
+def test_a_client_that_reads_walk_from_another_position_fails_at_weights_below_1() -> None:
+    # e.g. Walk read from 0 when it took over, or at the master's (Stand's) position: 0.5 s off the record
+    (left,) = arm_drawn.transition_identity(
+        _Tagged(_client(read_walk_at=-0.5)), _Tagged([0.0] * FRAMES), CLIPS, {"blend": TRACK}, 720.0
+    )
+    assert any(f.startswith("AC-5(a) Left") for f in left.failures)
+
+
+def test_a_client_that_weights_stand_alone_fails_at_weights_below_1() -> None:
+    # the correction scaled by Stand's weight only (S26-ac's applier): Walk's rows never reach the drawn arm
+    (left,) = arm_drawn.transition_identity(
+        _Tagged([0.0] * FRAMES), _Tagged([0.0] * FRAMES), CLIPS, {"blend": TRACK}, 720.0
+    )
+    assert any(f.startswith("AC-5(a) Left") for f in left.failures)

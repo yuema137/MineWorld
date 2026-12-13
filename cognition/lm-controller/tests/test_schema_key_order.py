@@ -54,6 +54,10 @@ def test_every_schema_ends_with_recalls_and_the_base_schema_is_unchanged() -> No
     assert _keys(choice_schema(go=True, amount=True, sleep=True)) == (asleep, asleep)
     filled = ["act", "to", "words", "offer", "place", "amount", "fill", "recalls"]
     assert _keys(with_fill(choice_schema(go=True, amount=False), FILL)) == (filled, filled)
+    ended = choice_schema(go=True, amount=False, end=True)
+    assert _keys(ended) == (walk, walk), "CC-b's end act adds no key; recalls stays last"
+    end_only = ["act", "to", "words", "offer", "recalls"]
+    assert _keys(choice_schema(go=False, amount=False, end=True)) == (end_only, end_only)
     base_filled = ["act", "to", "words", "offer", "fill", "recalls"]
     assert _keys(with_fill(SOCIAL_CHOICE_SCHEMA, FILL)) == (base_filled, base_filled)
 

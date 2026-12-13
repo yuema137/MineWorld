@@ -545,9 +545,11 @@ groups against the trunk band as before. An arm vertex is inside the core when i
 on an open or layered surface the winding number sums every sheet, so a garment hanging open round an arm lifts it
 over 0.5 while the surface nearest the arm faces it from outside (F-CC10-3, F-CC10-8). Its depth is the distance to
 the core, bounded by the region of its closest face: a thigh face `self.arm_in_thigh`, a trunk or Hips face
-`self.hand_in_trunk` for the hand and `self.limb_in_trunk` otherwise. **Rest and stand frames are judged**; walk and
-jog frames are measured by the same rule and **recorded, not judged** (Q-S36P2-2: the walking arm pose is being
-replaced): their lines are reported prefixed "recorded:". A failure names the limb, the clip, the frames, the depth,
+`self.hand_in_trunk` for the hand and `self.limb_in_trunk` otherwise. **Rest, stand, walk and jog frames are judged**
+(walk and jog since PR S26-ad, which lifted Q-S36P2-2's "recorded, not judged" for arms once the walking arms were
+baked, §15.5). The Stand ↔ Walk cross-fade (`blend:<k>`) and the Walk ↔ Jog switch (`switch:<n>`) are measured by the
+same rule and recorded per arm with each reading's bound key (`arms.<clip>.sides.<Side>`); the transition rule judges
+them (§15.5). Lines of a recorded clip are reported prefixed "recorded:". A failure names the limb, the clip, the frames, the depth,
 the bound and the key, for example "G-9w Left hand, stand frames 120–141, 7.2 mm inside the core (bound 5 mm,
 self.arm_in_thigh)".
 
@@ -556,8 +558,9 @@ index entry): `rest_mm`; `stand` / `walk` / `jog` (`min_mm`, `max_mm`, `frame_lo
 `frames`, with Godot's own diagnosis beside them: `hips_m`, `min_bone`, `lift_mm`); `worst_sink_mm`,
 `worst_float_mm`; `feet.{left,right}.{stand,walk,jog}` (`sink_mm`: the lowest foot height, signed;
 `planted_float_mm`: the highest planted foot height; `planted_share`); `shin_sink_mm`; `arms` (per clip `rest`,
-`stand`, `walk`, `jog`: `limb_mm` and `hand_mm`, the reading furthest over its bound; `keys`, their bound keys; `at`,
-the frame and limb; `frames`; `judged`); `ground_contact_lift_mm` (`GroundContact.last_lift`
+`stand`, `walk`, `jog`, `blend`, `switch`: `limb_mm` and `hand_mm`, the reading furthest over its bound; `keys`,
+their bound keys; `at`, the frame and limb; `sides`, each arm's deepest limb and hand readings with their keys;
+`frames`; `judged`); `ground_contact_lift_mm` (`GroundContact.last_lift`
 per clip, max and mean: reported, not judged; S36-P4 decides a bound); `gates` (`G-4w`, `G-9w`); `pass`;
 `tolerances_sha256` (the SHA-256 of the tolerance file it was judged under); `tolerances`;
 `measured_by`. The run also checks the dump against Godot's own lowest-vertex reading (`probe_agreement_mm`, printed
@@ -572,11 +575,11 @@ readings that fail on a shipped body for a reason the probe cannot fix, each wit
 reading up to its recorded value + 0.1 mm; a deeper reading fails, and a finding whose reading now passes is stale and
 fails until it is removed.
 
-**CC-10 (PR S36-CC10).** `scripts/check_cast.py` re-judges every body's `ground.arms`: for each judged clip (rest,
-stand), `limb_mm` and `hand_mm` within the tolerance file's bound for their recorded key, the block measured under the
-current file; the walk and jog entries must be present and are not judged. A reading is excused only by a finding in
-`ground_findings.json` (`arms.stand.hand_mm`, up to its recorded mm + 0.1); a finding whose reading now passes is
-stale and fails.
+**CC-10 (PR S36-CC10, PR S26-ad).** `scripts/check_cast.py` re-judges every body's `ground.arms`: for each judged clip
+(rest, stand, walk, jog), `limb_mm` and `hand_mm` within the tolerance file's bound for their recorded key, the block
+measured under the current file; and the transition rule on `blend` and `switch` (§15.5). A reading is excused only
+by a finding in `ground_findings.json` (`arms.stand.hand_mm`, `arms.blend.Right.limb_mm`, up to its recorded mm +
+0.1); a finding whose reading now passes is stale and fails.
 
 **Commands.** The pose sheet adds a `ground` block to `report.json` (judged the same way, from `ground.mwcf`).
 `cast.py ground --out <dir> [--only <id> …] [--write] [--solve-stance] [--keep-dumps]` stages one scratch project
@@ -860,11 +863,12 @@ when its flexion really passes `ROM_DEG` / `SIT_ROM_DEG`'s end, and count it nei
 reads the range from `clients/3d-spike/assets/characters/sit_joint_ranges.json` (the same rows, each with its source);
 CC-14 fails when that file differs from `SIT_ROM_DEG`.
 
-### 15.5 The standing arms' clearance (`arm-bake`, CC-15)
+### 15.5 The arms' clearance (`arm-bake`, CC-15)
 
-Authority: PR S26-ac revision 5 (`.structured-coding/plans/mvp0/pr-s26ac-arm-clearance.md` §9a). The recorded idle
-(`Stand`) crosses a broad or bulky-clothed body's own surface with its arms (G-9w measured up to 103 mm). The
-correction is baked offline per body and applied by the client (`clients/3d-spike/scripts/arm_clearance.gd`,
+Authority: PR S26-ac revision 5 (`.structured-coding/plans/mvp0/pr-s26ac-arm-clearance.md` §9a) and PR S26-ad
+(`pr-s26ad-gait-arm-clearance.md`, per-clip tables). The recorded idle (`Stand`) and the UAL `Walk` and `Jog_Fwd`
+cross a broad or bulky-clothed body's own surface with its arms (G-9w measured up to 103 mm standing, 60.5 mm
+walking). The correction is baked offline per body and per clip and applied by the client (`clients/3d-spike/scripts/arm_clearance.gd`,
 PRESENTATION.md §2.2 step 6). Nothing is authored: the table is derived from the body's own surface.
 
 **Command.** From the repository root, through the heavy-job slot:
@@ -874,10 +878,15 @@ uv run --locked python tools/character_pipeline/cast.py arm-bake --out <dir> [--
 ```
 
 Per batch of bodies it runs the ground probe with `--arm-clearance off --stand-full`: the asset as drawn (animation,
-`Posture`, the hands as the client draws them, `GroundContact`), every `Stand` frame dumped with every vertex, and each frame's `Stand`
-clip position and the recording's hash in `ground.json` (`stand_clip`). A full-Stand dump is about 0.3 GB and is
-deleted once baked (`--keep-dumps` keeps it). `mwcast/arm_bake.py` then solves every clip frame for every arm except
-the protagonist's strap arm (her index entry's `grip`):
+`Posture`, the hands as the client draws them, `GroundContact`), every `Stand` frame and every frame of one walk and
+one jog cycle (each at weight 1 and rate 1, `godot/probe_gait.gd`) dumped with every vertex, and each frame's clip
+position and the recording's hash in `ground.json` (`stand_clip`, `walk_clip`, `jog_clip`). Each clip is indexed
+by its own playback position (`Human.clip_position`, the blend point's `current_position`): under the blend
+space's `sync` a hidden clip keeps advancing at the tree's rate, wrapped at its own length (verified on Godot
+4.7.2, PR S26-ad AC-12), so a clip that takes over is read where it has got to. A full-Stand dump is about 0.3 GB and is
+deleted once baked (`--keep-dumps` keeps it). `mwcast/arm_bake.py` then solves every frame of each clip for every arm, except
+the protagonist's strap arm (her index entry's `grip`) in `Stand`; it is baked in `Walk` and `Jog_Fwd`, where her hand has
+let go of the strap (`Posture.grip_weight` is 0 from half walking pace):
 
 1. the smallest shoulder abduction θ (the arm chain turned outward about the body's horizontal forward axis through
    the `UpperArm` joint, each vertex by its limb weight share) at which every `upper_arm` and `sleeve` query vertex is
@@ -893,29 +902,47 @@ and is listed as unreached with its residual; the command then exits 1. The tabl
 `<out>/tables/<id>.json`, and with `--write` to `clients/3d-spike/assets/characters/arm_clearance/<id>.json`. A
 planted bake (`--plant-arm-adduct`, AC-5(b)) is never written.
 
-**The table.** `frames` and `fps` (the clip's own frames), `arms.<side>.theta_deg` and `shift_m` (one per frame),
-`skip`, `unreached`, `clearance_mm`, `stand_clip_sha256` (the client's `ArmClearance.clip_sha256` of the playing
-`Stand`; the client refuses a table that names another), `plant_arm_adduct_deg`, `hips_m` (the offset scales with the
-body), `inputs` (each input file's content SHA-256: the recording, `posture.gd`, `hand_pose.gd`, the tolerance file,
-`arm_bake.py`, and the body's scene and buffers) and `inputs_sha256`.
+**The table** (format 2; format 1, the Stand-only table, is refused by CC-15 and the client). Per body:
+`plant_arm_adduct_deg`, `hips_m` (the offset scales with the body), `clearance_mm`, `inputs` (each input file's
+content SHA-256: the two recordings `stand_lib.glb` and `quaternius_ual.glb`, `posture.gd`, `hand_pose.gd`, the
+tolerance file, `arm_bake.py`, and the body's scene and buffers) and `inputs_sha256`. Per clip, under
+`clips.Stand`, `clips.Walk`, `clips.Jog_Fwd`: `source` and `source_sha256` (the recording file and its content
+hash), `clip_sha256` (the client's `ArmClearance.clip_sha256` of the clip; the client refuses a table one of whose
+blocks names another), `frames` and `fps` (the clip's own frames: 395, 40 and 28 at 30 fps), `arms.<side>.theta_deg`
+and `shift_m` (one per frame), `skip` and `unreached`.
 
-**CC-15** (`scripts/cast_arm_check.py`, run by `scripts/check_cast.py`): every drawn body has its table; each input's
-content SHA-256 is today's (a Git LFS pointer's `oid` is its content's, so a checkout without the LFS objects reads
-the same); no plant; one row per frame; θ inside 0–180°; s at least 0 and under a metre; no unreached frame. A stale
+**CC-15** (`scripts/cast_arm_check.py`, run by `scripts/check_cast.py`): every drawn body has its table, in format 2; each
+input's content SHA-256 is today's (a Git LFS pointer's `oid` is its content's, so a checkout without the LFS objects
+reads the same); no plant; every clip block present, its recording file's hash today's, one row per clip frame,
+θ inside 0–180°, s at least 0 and under a metre, no unreached frame. A stale
 table fails naming the file that changed: re-bake.
 
 **The gate.** `cast.py ground` draws every body with its table (`--arm-clearance on`, the default) and refuses a run
-in which a body was drawn without it (no table, or refused as stale). It then runs the same probe again with
-`--arm-clearance off` and records that body's G-9w arms block as `ground.arms_asset` (recorded, never judged;
-`--no-asset-reading` skips it). The `Stand` loop plays twice continuously and the second loop is measured (§15.1), so
-the rate limit is judged as it runs. The asset-only reading's record path and AC-11 live in `mwcast/arm_record.py`:
-`add_asset_reading` compares the drawn and asset-only dumps frame by frame (`arm_drawn.compare`, AC-2 and AC-5,
-recorded as `arms_drawn`). `blend_failures` judges each arm's Stand ↔ Walk cross-fade, which must be no deeper than
-the worse drawn end or the asset-only fade, + 0.1 mm. `cast.py ground` judges AC-11 raw. CC-10 re-judges it on the
-committed blocks with `ground_findings.json`, where a finding is `arms.blend.<Side>.<kind>_mm`. A reference body's
-strap arm is not judged. The readings are recorded at 0.1 mm, and AC-11 compares at that precision. A
-finding is stale only once its reading is clear of it by more than one 0.1 mm step, so a raw depth at a rounding
-edge (Grace's 41.950 mm) does not flip the finding between excused and stale.
+in which a body was drawn without it (no table, or refused as stale). G-9w judges the drawn Stand loop, walk and jog
+(§15.1). It then runs the same probe again with `--arm-clearance off` and records that body's G-9w arms block as
+`ground.arms_asset` (recorded, never judged; `--no-asset-reading` skips it). The `Stand` loop plays twice continuously
+and the second loop is measured (§15.1), so the rate limit is judged as it runs; the walk and jog cycles are dumped
+after one undumped cycle.
+
+- **The transition rule** (`mwcast/arm_record.py` `transition_failures`, PR S26-ad §2.5). Both ends of every sampled
+  transition are baked, so every frame of the Stand ↔ Walk cross-fade (`blend`, the blend position ramped to walking
+  pace over 1 s, held 1 s, ramped back) and of the Walk ↔ Jog switch (`switch`: the speed stepped 2 % over and under
+  (walk + jog) / 2, 15 frames each way, at four leads of the walk, the rate limiter running as in the client) is held,
+  per arm, to G-9w's bound for its region key (5 mm). A reference body's strap arm is not judged on the cross-fade,
+  where its grip fades; it is judged on the switch. `cast.py ground` judges it raw (`ground.judge_transitions`);
+  CC-10 re-judges it on the committed blocks with `ground_findings.json`, where a finding is
+  `arms.<blend|switch>.<Side>.<kind>_mm`. The readings are recorded at 0.1 mm and compared at that precision (a raw
+  reading is refused); a finding is stale only once its reading is clear of it by more than one 0.1 mm step.
+  `switch_window_failures` fails a switch dump whose window is shorter than the rate limiter's settle time from 0 to
+  the table's largest θ. S26-ac's form (no deeper than the worse end and the asset-only fade, + 0.1 mm) applied only
+  while the walk end was uncorrected; no sampled transition has an uncorrected end now (#608's stand-up end is not
+  sampled, the S26-ac limitation).
+- **The drawn against the asset** (`add_asset_reading`, `drawn_failures`, recorded as `arms_drawn` per clip):
+  `arm_drawn.compare` on the Stand loop and the walk and jog cycles (AC-2: the wrist's displacement along the body's
+  forward axis ≤ 1 mm; AC-5(a) on frames whose row is 0; AC-5's jitter clause: the drawn upper arm's angular speed ≤
+  the asset's largest + `max_arm_deg_per_s`), and `arm_drawn.transition_identity` over the cross-fade and the switch
+  (AC-5(a) at weights below 1: the drawn upper arm is the asset's turned by the summed row the probe recorded, within
+  0.5°; the positions and weights are the probe's record, independent of the client's own reading).
 
 ## 16. Route B and the garment pipeline (S32-p)
 
