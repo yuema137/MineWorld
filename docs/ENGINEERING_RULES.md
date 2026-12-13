@@ -705,8 +705,12 @@ MineWorld should grow through independently composable capability, not increasin
 
 and, earlier the same day, the companion principle: *every mechanism's effect on a person reaches that person as
 perceivable plain feedback, and every rule is explicit*; and the addition: *every mechanism is pluggable and
-tunable, and there are exactly two families of mechanism, a person's own motivation and behaviour, and objective
-social institutions, which interact.*
+tunable, and there are two families of mechanism, a person's own motivation and behaviour, and objective
+social institutions, which interact and act on the world's physics and physiology.*
+
+The rulings on PR #840 (operator, 2026-12-13, "全部照建议，审过即定稿", relayed by the coordinator) approved this
+section's rules and the audit's recommendations Q-EM-1 … Q-EM-11 and Q-EM-14, with two amendments written into
+E-6 and E-9 below; Q-EM-12 and Q-EM-13 are pending.
 
 This section states those rulings as rules. It binds every Controller (rule, `motivated`, LM, scheduled, agent
 adapters), every System Pack whose rules shape what a Person does, and every experiment configuration. It
@@ -764,6 +768,17 @@ of perceived information. A patch is a defect. Typical forms:
    Person from which that frequency would follow;
 6. **privileged knowledge**: a Controller reading world truth the Person could not perceive to decide.
 
+**Attention policy is family M, and bounded.** Which perceived changes a Person attends to (a cooldown on
+repeated arrivals of one person, attending only to people one remembers) is family-M policy. It is allowed only
+when it is declared in data, names no act, treats every change of its kind alike, and its filtered count is
+reported. A filter keyed on an act (whether `talk` is offered, whether a greeting is possible) or on an expected
+behaviour is a special-purpose trigger, form 2.
+
+**A content guard is a declared temporary patch.** A check that refuses one kind of content in a Person's
+decision (an unsupported number in spoken words) is form 3, whatever its motive. It is kept only under E-1: as a
+declared confound, switched by configuration, counted per seat and world day, and named beside every finding it
+could touch. Whether research-integrity guards become a class of their own is pending (audit Q-EM-12).
+
 **(d) Cost control.** A bound on what an experiment spends on cognition: calls, tokens or money per seat-day,
 per wall hour or per call (`ARCHITECTURE.md` §9.1). A cost control is not a world rule and claims nothing about
 the Person. It is declared in experiment or operator configuration, never in a World Pack. When it triggers, the
@@ -781,8 +796,9 @@ that refuses one kind of act, a re-ask text that suggests an act) is a patch.
 
 ### 23.3 The two families of mechanism
 
-Every mechanism of class (a) or of a Controller's decision policy belongs to one of two families, and the two
-interact only through facts and Observations:
+Every social world rule of class (a) and every part of a Controller's decision policy belongs to one of two
+families of mechanism; the two interact only through facts and Observations, and both act on the world's physics
+and physiology (below):
 
 | Family | What it is | Where it lives | Examples |
 | --- | --- | --- | --- |
@@ -832,10 +848,14 @@ institution (I) may answer. Neither family reaches into the other's state.
    follows. **Calibration** of a property against an observed aggregate (pattern-oriented modelling: choosing a
    need's weight so that the population's eating hours match a time-use survey) is allowed and recorded with the
    target and the fit; the calibrated value stays a property, and the aggregate used for calibration is never then
-   cited as evidence that the behaviour emerged. Feeding an aggregate in as an input (a population's hourly
+   cited as evidence that the behaviour emerged. The calibration targets and the evaluation targets of a study are
+   **disjoint and pre-registered** before the run (operator, Q-EM-9, 2026-12-13): an evaluation is a held-out
+   comparison. Feeding an aggregate in as an input (a population's hourly
    share of an activity used as each Person's hourly propensity) is not calibration: it is a hard-coded outcome.
    A deliberately simple baseline Controller (`rule`, `ARC-23` rule 2) may keep declared literal rates as a null
-   model, provided they live in its policy data and every report names them as inputs, not results.
+   model, provided they live in its policy data and every report names them as inputs, not results (Q-EM-6,
+   approved). `rule` is also the fallback that drives an LM seat's Person after a handback; every act it takes
+   there is likewise an input, not a result, of the LM arm, and is reported as such.
 7. **E-7 Pluggable and tunable.** Every mechanism of family M or I lives in an installable pack or in a
    Controller's policy data, never as an unparameterised constant in Controller code. Its parameters are
    declared with defaults, bounds and sources; it can be removed or replaced without editing another mechanism;
@@ -848,14 +868,18 @@ institution (I) may answer. Neither family reaches into the other's state.
 9. **E-9 Information, not privilege.** A Controller decides only from the Person's Observations and its own memory
    of them (INV-4). It does not read world truth, other seats' memory, or the clock as a cue the Person does not
    perceive. Knowing the time of day is perceivable (a clock or daylight) where the world discloses it; using it
-   to fire a behaviour is a patch under E-4.
+   to fire a behaviour is a patch under E-4. Knowledge of other places, such as what a shop has in stock, is held
+   only as the Person saw it there or heard or read of it; every Controller kind, `rule` included, keeps the memory
+   this needs (operator, Q-EM-10, 2026-12-13: `rule` gains a memory of the shops it has visited; this reverses
+   `pr-s35-nh-hands-and-errands.md` Q-Nh-4 and `ARC-364` N1-I6, which disclosed every shop's stock everywhere so a
+   memoryless controller could skip an empty shop).
 
 ### 23.5 How a reviewer judges a mechanism
 
 Answer, in order, with evidence (file and line):
 
 1. **Who decides?** If the server decides for every Person by a declared rule, it is (a). If it only changes what
-   the Person perceives, it is (b). If it decides for the Person, or changes when they are asked, it is a
+   the Person perceives, as plain description of what is (E-5), it is (b). If it decides for the Person, or changes when they are asked, it is a
    candidate patch: continue.
 2. **Counterfactual perception test.** Hold everything the Person perceives fixed and change only the mechanism.
    If the Person's behaviour changes, the mechanism acts on behaviour directly and is a patch unless it is the

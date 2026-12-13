@@ -96,8 +96,9 @@ Person perceives, never from mechanisms that decide for them when to think what:
 not add external mechanisms as patches; these behaviours and thoughts should
 emerge"). Every effect of a mechanism reaches the Person as perceivable plain
 feedback, every rule is explicit, and every mechanism is pluggable and tunable and
-belongs to one of two families: a Person's own motivation and behaviour, or
-objective social institutions. Cost ceilings on cognition are experiment controls,
+belongs to one of two families of mechanism, a Person's own motivation and
+behaviour or objective social institutions, both acting on the world's physics
+and physiology. Cost ceilings on cognition are experiment controls,
 not world rules, and are reported whenever they act. The complete rules, their
 definitions and the review test are
 [`ENGINEERING_RULES.md`](ENGINEERING_RULES.md) §23.
