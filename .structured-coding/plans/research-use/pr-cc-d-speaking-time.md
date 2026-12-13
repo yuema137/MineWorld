@@ -1,9 +1,45 @@
 # PR CC-d: a line takes speaking time — conversation length becomes a world rule
 
-## DRAFT — ready for operator review, not frozen
+## DESIGN FROZEN
 
-**Lifecycle:** DRAFT, revision 2. Ready for the operator's answers to §10. Nothing in it authorises implementation.
-Freezing it requires an operator-approved `DESIGN FROZEN` header and the execution contract (§11).
+**Design revision:** r3. It is r2 (head `14b805203`), which passed the red team's re-review with nits
+(`_reviews/834-20261213.md`, "Re-review of r2"), plus C1, C2 and the nits N-r2-1 … N-r2-7, and mutants M-14 and M-15
+folded in.
+
+**Approved by / evidence:** the operator, 2026-12-13, relayed by the coordinator: "全部照建议，复审通过即定稿"
+("everything as recommended; freeze once the re-review passes"). Every question of §10 was answered as recommended:
+
+| Question | Ruling |
+| --- | --- |
+| Q-CCd-1 | (A). A line is heard at its start; `spoke` carries `until` |
+| Q-CCd-2 | (A) now: no interruptions, refused `Busy`. (C), a separate `interrupt` act, if a world needs it |
+| Q-CCd-3 | Accepted: 193 wpm, 228 Han characters/min and a derived 345 morae/min. SA scripts are counted as grapheme clusters at the Han rate. Per-world overrides within bounds |
+| Q-CCd-4 | Adopt `unicode-segmentation` and `unicode-script`, pinned, with golden vectors |
+| Q-CCd-5 | Decided at RP-b2's design, from c6's lines per conversation by model |
+| Q-CCd-6 | (A). The client or adapter queues the line and sends it when `talk` is re-offered. The server refuses a premature line and never queues |
+| Q-CCd-7 | (A). #807 D-SA-1 stands: a scheduled act refused `Busy` is final and reported. Revisit only if c6's counts are not near zero |
+| Q-CCd-8 | (A). `sleep` and `sleep-until` are refused `Busy` while the person is speaking. `conversation` stays optional for `sleep` (C2, §4.3) |
+| Q-CCd-9 | Yes. No confirmatory session on conversation-length measures runs before CC-d merges. A session that must run earlier carries a dated preregistration amendment naming the pre-CC-d build |
+
+**Implementation base:** `origin/main` after RP-b1 merges. CC-d amends RP-b1's `addressed` and its resume window, so
+**CC-d merges after RP-b1**. The exact base is recorded in the handoff.
+**Execution contract:** §11.
+**Lifecycle:** FROZEN. Scope, invariants and acceptance are frozen. Progress, evidence and bounded discoveries stay
+writable.
+
+**Revision 3 (2026-12-13), after the r2 re-review (PASS-WITH-NITS):**
+- **C1.** `Speaking` is a component that the conversation Process's wake at `until` *removes*. It is therefore
+  disclosed exactly while the person is speaking, and no reader compares a time (§4.2).
+  - Clients grey `talk` from the offer's availability alone.
+  - A test checks that the record has disappeared from the first observation at or after `until`.
+- **C2.** Sleep reads conversation's `Speaking` through the published type only, as it already reads `spoke` (ARC-28).
+  It declares no system dependency, so a world with `sleep` and without `conversation` composes. In such a world the
+  table does not exist and the check answers "not speaking". A removability test covers this (§4.3).
+- **N-r2-1 … N-r2-7:** proceedings page numbers; the elapsed-time rate includes pauses; morae are an assumption; the
+  kana edge cases via `Script_Extensions`, and Hangul as a stated approximation; the length wake defers only for a line
+  inside this conversation, and at most once; a pending farewell is a Process state, so a conversation that has already
+  ended makes it a no-op; the §0 wording.
+- **Mutants:** M-14 (a stale `speaking` disclosed) and M-15 (a pending farewell after the conversation has ended).
 
 **Revision 2 (2026-12-13), after the red team's FAIL on r1** (`_reviews/834-20261213.md`). The core decisions stand.
 This revision fixes R1–R8 and folds in N1–N6:
@@ -59,7 +95,7 @@ and action-duration's §3.3, "no per-line speech duration" (§3).
 - **Every controller acts at the world's instant.**
   - In-process seats reply at `until`.
   - LM seats hold a reply until the observation's time reaches `until`.
-  - Clients and the agent adapter grey `talk`, and queue a line, while the server discloses the person as speaking.
+  - Clients and the agent adapter grey `talk`, and queue a line, while the server offers `talk` unavailable.
 - **An honest limit:** rule people say about five short lines, so their conversations will last roughly 10–20 s.
   CC-d measures this. Whether a turn-continuation model is needed before RP-b2 is Q-CCd-5.
 
@@ -123,17 +159,20 @@ becomes world time.
 for seg in unicode_segmentation::UnicodeSegmentation::split_word_bounds(utterance):   # UAX #29
     letters = [c in seg if c.is_alphanumeric()]               # General Category L* or N*
     if letters is empty: continue                             # spaces, punctuation, emoji-only
-    script = unicode_script::UnicodeScript::script(letters[0])   # the Unicode Script property
-    match script:
-        Han                                  → han   += len(letters)        # 1 per ideograph (WB999 already splits them)
-        Hiragana | Katakana                  → mora  += morae(seg)          # see below; a Katakana run is one segment (WB13)
+    scx = unicode_script::UnicodeScript::script_extension(letters[0])  # Script_Extensions, not Script:
+                                                              # ー (U+30FC, Script=Common) and the iteration
+                                                              # marks ゝゞヽヾ carry {Hira, Kana}; 々 carries Han
+    match:
+        scx contains Hiragana or Katakana    → mora  += morae(seg)          # see below; a Katakana run is one segment (WB13);
+                                                                            # after Hiragana, ー is its own segment ("すごーい" = 4)
+        scx contains Han                     → han   += len(letters)        # 1 per ideograph (WB999 already splits them)
         Thai | Lao | Khmer | Myanmar         → sa    += graphemes(seg) that contain a letter
                                                                             # SA scripts: UAX #29 has no dictionary,
                                                                             # so the segment is a run; marks attach
         _                                    → words += 1                   # Latin, Cyrillic, Greek, Hangul words, digits …
-morae(seg)   = count of kana in seg, excluding the small kana that combine with the one before
-               (ぁぃぅぇぉゃゅょゎ, ァィゥェォャュョヮ and ㇰ…ㇿ), and including っ/ッ and the prolonged mark ー
-               (both are one mora each)
+morae(seg)   = count of the letters in seg whose scx contains Hiragana or Katakana, excluding the small kana that
+               combine with the one before (ぁぃぅぇぉゃゅょゎ, ァィゥェォャュョヮ and ㇰ…ㇿ), and including
+               っ/ッ, the prolonged mark ー and the iteration marks (each one mora)
 d_us         = words·60 000 000 ÷ wpm + han·60 000 000 ÷ han_pm + mora·60 000 000 ÷ mora_pm
                + sa·60 000 000 ÷ han_pm                    # u64, each term rounded up
 d            = max(1, ceil(d_us ÷ 1 000 000)) seconds
@@ -144,6 +183,10 @@ Stated approximations (N1):
 - **Emoji-only and punctuation-only lines take the 1 s minimum.**
 - **Han in Japanese text is counted at the Han rate,** because the Script property cannot tell kanji from hanzi. A
   kanji averages more than one mora, so Japanese text heavy in kanji comes out short.
+- **A Hangul eojeol (a space-separated word) is one word,** although it is two or three syllables. Korean comes out
+  roughly as English words do, which is an approximation (N-r2-4).
+- **Pellegrino's Japanese units are taken to be morae** (N-r2-3). If they were syllables, the derived mora rate is too
+  low, and kana durations come out up to about 1.2× too long.
 - **SA scripts (Thai, Lao, Khmer, Myanmar) count one grapheme cluster per unit, at the Han character rate.** A Thai
   syllable is typically one to three grapheme clusters, so SA durations can be up to about 2× too long. ICU4X's
   `icu_segmenter` (dictionary and LSTM word segmentation) was considered and rejected for now. Its segmentation data
@@ -154,15 +197,19 @@ Stated approximations (N1):
 
 | Unit | Default | Source (read for this revision) | Kind |
 | --- | --- | --- | --- |
-| Word (`wpm`) | **193 words/min** | Yuan, Liberman & Cieri (2006), *Towards an integrated understanding of speaking rate in conversation*, Interspeech 2006, p. 3, Table 2: "English Fisher 193±0.71 wpm" (conversational telephone speech between strangers, LDC2004T19/S13, the WordWave part) | Conversational, words over elapsed time |
-| Han character (`han_pm`) | **228 characters/min** (3.8/s) | The same paper, p. 3, Table 2: "Chinese Fisher 228±2.85 cpm" (HKUST Mandarin conversational telephone speech, LDC2005T32/S15; characters, because that corpus is not word-segmented, p. 3 §3) | Conversational, the same method and the same kind of corpus as the English rate |
+| Word (`wpm`) | **193 words/min** | Yuan, Liberman & Cieri (2006), *Towards an integrated understanding of speaking rate in conversation*, Interspeech 2006, p. 543, Table 2: "English Fisher 193±0.71 wpm" (conversational telephone speech between strangers, LDC2004T19/S13, the WordWave part) | Conversational, words over elapsed time |
+| Han character (`han_pm`) | **228 characters/min** (3.8/s) | The same paper, p. 543, Table 2: "Chinese Fisher 228±2.85 cpm" (HKUST Mandarin conversational telephone speech, LDC2005T32/S15; characters, because that corpus is not word-segmented, p. 543 §3) | Conversational, the same method and the same kind of corpus as the English rate |
 | Kana mora (`mora_pm`) | **345 morae/min** (5.75/s), derived | 228 × 7.84 ÷ 5.18. The ratio of Japanese to Mandarin syllable rate is from Pellegrino, Coupé & Marsico (2011), *A cross-language perspective on speech information rate*, Language 87(3):539–558, p. 544, Table 1: Japanese 7.84 (±0.09), Mandarin 5.18 (±0.15) syllables/s. That is read speech from the MULTEXT corpus, with silences over 150 ms removed (p. 542), and Japanese units counted "according to language-specific rules" (p. 542), taken here as morae | Derived. The *ratio* comes from read speech; the *level* comes from Mandarin conversation |
 
 - **Why these figures:**
   - English and Mandarin come from one study, one method (all words or characters divided by elapsed conversational
     time) and one kind of corpus (Fisher: telephone calls between strangers). Durations in the two scripts are
     therefore comparable, which answers R3(b).
-  - The earlier 196 wpm figure (p. 2) is Switchboard. 193 (Table 2) is used to match the Chinese Fisher figure.
+  - The earlier 196 wpm figure (p. 542) is Switchboard. 193 (Table 2) is used to match the Chinese Fisher figure.
+  - **These are elapsed-time rates** (N-r2-2): both speakers' words divided by the whole call. They therefore already
+    include pauses and turn gaps, and are slightly inflated by overlap. The within-speech "net" rate is 236 wpm on
+    Switchboard (p. 542). The elapsed-time rate is the one wanted here, because a line's world-time extent includes
+    its pauses. It also means no separate turn-gap term is added.
   - Pellegrino's 5.18 is read speech with pauses removed. It is used only as a ratio, never as a rate, which answers
     R3's warning about mixing kinds of speech.
 - **What was not found:** a conversational, elapsed-time Japanese rate. The CSJ's 8.01 morae/s (NINJAL, *CSJ
@@ -210,15 +257,25 @@ an upgrade is a save-format event: the conversation `VERSION` is bumped and the 
   - `last_line_at` is set to the line's `until`;
   - the silence wake is at `until + gap + 1`;
   - `closes_at` still counts from `first_line_at`; §4.3 covers what happens when it falls during a line.
-- **`Speaking { until, listener }`** is a new component owned by conversation and written on the speaker at
-  resolution.
-  - It is *current* while `until > now`, where `now` is the intent's `issued_at`, or the instant of the wake or
-    deferred fact.
-  - It is overwritten by the speaker's next accepted line. No wake clears it.
-  - `pub fn is_speaking(world, person, at) -> bool` is exported, like movement's `is_walking`.
+- **`Speaking { until, listener }`** is a new component owned by conversation. It is written on the speaker at
+  resolution and **removed by the pair's Conversation Process wake at `until`** (C1).
+  - The Process's expected end becomes the earliest of: the speaker's `until`, a pending farewell (§4.3), the silence
+    wake, and `closes_at`.
+  - The kernel fires every wake due at an instant before it admits a request at that instant (`process.rs:24-28`). So
+    a request at exactly `until` already finds the component gone.
+  - The component's presence *is* the floor. No reader compares a time with a clock, and `PerceptionProvider`, which
+    has no instant, needs none.
+  - Every line starts or continues a Process for its pair (`closing.rs`), so a Process always exists to clear it. A
+    speaker's next line can only be accepted after the clear, so at most one `Speaking` exists per person.
+  - `pub fn is_speaking(world, person) -> bool` (the component is present) is exported, like movement's `is_walking`.
+    In a world without `conversation` the table does not exist, and it answers `false` (`ComponentStore::get` →
+    `None`).
 - **Disclosure.**
-  - `speaking { until }` is disclosed to whoever perceives the speaker. It is a new component type with schema
-    version 1, which the observation contract allows: clients ignore component types they do not know.
+  - `speaking { until }` is disclosed to whoever perceives the speaker, exactly while the component exists. It
+    disappears from the first observation at or after `until` (C1).
+  - It is a new component type with schema version 1, which the observation contract allows: clients ignore component
+    types they do not know.
+  - Readers use `until` only for wording ("still speaking until T"), never to decide anything.
   - Its readers are the LM situation, the 2D, 3D and agent clients, and the SDK models. Rule and motivated seats read
     `spoke.until` through `addressed`.
   - `talk` offered *to* a person who is speaking, or *by* a speaker whose own line is in flight, carries
@@ -228,23 +285,48 @@ an upgrade is a save-format event: the conversation `VERSION` is bumped and the 
 
 | Request at `t` | Condition | Answer |
 | --- | --- | --- |
-| `talk` by A | A is speaking (`A.until > t`) | `Busy` |
+| `talk` by A | A is speaking (A's `Speaking` exists) | `Busy` |
 | `talk` to A by anyone | A is speaking | `Busy` |
 | `talk` by C to B | B is listening to A, and B is not speaking | Accepted. Listening holds no floor (N4) |
 | `end-conversation` **with** words, by A | A is speaking | `Busy`, as for `talk` (R5) |
 | `end-conversation` **with** words, to A | A is speaking | `Busy` (R5) |
 | `end-conversation` with words, otherwise | — | Accepted. The words take `d`, and the farewell takes effect at their `until` |
 | `end-conversation` **without** words, by A | any | Accepted, never refused (CC-a D-10). It takes effect at `max(t, A.until)`: you finish your sentence, then leave (R6) |
-| `walk-to`, `move` and everything else | any | Unchanged: people talk while walking. Sleep is Q-CCd-8 |
+| `sleep`, `sleep-until` by A | A is speaking | `Busy` (Q-CCd-8 (A); see "Sleep" below) |
+| `walk-to`, `move` and everything else | any | Unchanged: people talk while walking |
 
-**"Takes effect at" (R6).** When the effective instant is after `t`, `conversation-ended { farewell }` is stated with
-`WorldView::defer(effective, …)`, and the parting (CC-a's `parted`, `gap`) starts at the effective instant. Until then
-the leaver is speaking, so the floor rules above already govern every line. When the listener B takes leave without
-words while A is mid-line, B's own `Speaking` decides: if B is not speaking, the leave takes effect at `t`. A's line
-was already heard at its start (Q-CCd-1).
+**"Takes effect at" (R6, N-r2-6).**
+- When the effective instant `e` is after `t`, the farewell is recorded as Process state, not as a deferred fact. The
+  pair's Conversation Process state gains `leaving { by, at: e }` and its wake moves to `e`.
+- At that wake, the Process ends with `conversation-ended { farewell { by } }`, and parting (CC-a's `parted`, `gap`)
+  starts at `e`.
+- **The guard is structural.** If the conversation has already ended before `e` (the other party took leave first,
+  the length closing fired, or silence), the Process is no longer running. The kernel ignores a wake left behind by an
+  ended Process (`kernel/src/system.rs:575-577`), so the pending farewell is a no-op and there is never a second end.
+- Two pending farewells: the earlier `e` ends the conversation, and the later one is ignored.
+- `WorldView::defer` is **not** used for this, because a deferred fact is stated unconditionally.
+- Until `e` the leaver is speaking, so the floor rules above govern every line.
+- When the listener B takes leave without words while A is mid-line, B's own `Speaking` decides: if B is not speaking,
+  the leave takes effect at `t`. A's line was already heard at its start (Q-CCd-1).
 
-**CC-a's length wake (R6).** At `closes_at`, if either party is speaking past `closes_at`, the wake reschedules itself
-to the later `until`, so the line finishes and then the length closing applies. Otherwise it closes as today.
+**CC-a's length wake (R6, N-r2-5).** At `closes_at`:
+- if a line *of this conversation* is in flight (a party's `Speaking.listener` is the other party), the wake
+  reschedules itself **once**, to that line's `until`, and the length closing then applies regardless;
+- a line to a third party never defers it;
+- otherwise it closes as today.
+
+**Sleep (Q-CCd-8 (A), C2).**
+- `sleep`'s validate refuses `sleep` and `sleep-until` with `Busy` while `mineworld_conversation::is_speaking(world,
+  person)`.
+- The `sleep` crate already depends on `mineworld-conversation` for types only, with no system dependency
+  (`systems/sleep/Cargo.toml`: "Types only: conversation's `spoke`, heard with no system dependency (ARC-28)").
+  Reading the published `Speaking` type through `is_speaking` stays within that: sleep's declaration gains **no**
+  `depending_on(conversation)`.
+- In a world that composes `sleep` without `conversation`, the `Speaking` table is never declared, so `is_speaking`
+  answers `false` and sleep behaves exactly as today.
+- **Test:** `systems/sleep/tests/without_conversation.rs` composes a world with presence, sleep and no conversation.
+  It must assemble, and a `sleep` there is accepted. A second case, with conversation, refuses `sleep` mid-line and
+  accepts it at `until`.
 
 **`Busy` detail (R7).** The detail stays diagnostic text, for example "speaking until 25 230". No client, controller
 or adapter parses it. They read `until` from the disclosed `speaking` record.
@@ -264,8 +346,9 @@ or adapter parses it. They read `until` from the disclosed `speaking` record.
     decided a non-conversation act (an LDL `go` home, sleep).
   - The situation text says "Bob is still speaking" while the floor is held.
 - **Players (2D and 3D).**
-  - The client greys `talk` while the server discloses `speaking`, or offers `talk` unavailable. A line the player
-    types meanwhile is queued and shown as "waiting".
+  - The client greys `talk` from the offer's availability alone (`with_target_available(false)`). It uses the disclosed
+    `speaking { until }` only for the wording "still speaking until T" (C1). A line the player types meanwhile is
+    queued and shown as "waiting".
   - It is sent when an observation re-offers `talk` as available. The client evaluates no floor rule; it reacts to
     server-disclosed availability. The server's `Busy` remains the authority and is rendered if it happens.
   - The bubble lasts `max(events.bubble_min_seconds, (until − at) ÷ time_scale)` wall seconds. This is a presentation
@@ -327,14 +410,19 @@ Each commit tracks implementation, deterministic validation and LLM logic review
   - `component.rs`: `Speaking`, and history entries with `until`.
   - `event.rs`: `Spoke` schema 2.
   - A new `floor.rs`: the floor table and `is_speaking`.
-  - `system.rs`: validate calls `floor.rs`; resolve writes `until`, `Speaking` and deferred farewells.
+  - `system.rs`: validate calls `floor.rs`; resolve writes `until`, `Speaking` and a pending farewell (`leaving`); the
+    Process wake removes `Speaking` at `until`, ends a pending farewell, and applies the length wake's single
+    deferral.
+  - `systems/sleep`: the `Busy` check through `is_speaking`, with no new system dependency, and
+    `tests/without_conversation.rs` (C2).
   - `closing.rs` and `process.rs`: silence counted from `until`, and the length wake deferring to a line in flight.
   - `interactions.rs`: the three rate parameters.
   - A `VERSION` bump. The pinned dependencies.
 - [ ] Implementation
 - [ ] Validation:
   - `systems/conversation/tests/units_golden.rs`, with fixed vectors and frozen counts:
-    - English; Chinese; Hiragana with small kana and っ; a Katakana run with ー; Thai (grapheme clusters); Hangul;
+    - English; Chinese; Hiragana with small kana and っ; a Katakana run with ー; "すごーい" (= 4 morae); the
+      iteration marks ゝ and 々; Thai (grapheme clusters); a Hangul eojeol (= 1 word);
     - digits; emoji-only; punctuation-only; mixed scripts;
     - the 480-byte worst case of each class.
   - `systems/conversation/tests/speaking.rs`:
@@ -343,10 +431,16 @@ Each commit tracks implementation, deterministic validation and LLM logic review
     - (iii) B to A mid-line is `Busy`; C to B while B listens is accepted;
     - (iv) a silence of `gap` from `until` continues, and `gap + 1` starts anew;
     - (v) a wordless farewell mid-line is accepted, and `conversation-ended` lands at `until`, with parting from then;
+    - (v-c) a pending farewell whose conversation has already ended (the other party left first; the length closing
+      fired) states nothing at its instant: exactly one `conversation-ended` (N-r2-6);
+    - (v-d) the length wake defers once, for a line inside this conversation only; a line to a third party does not
+      defer it (N-r2-5);
+    - (v-e) `speaking` is disclosed in the observation at `until − 1` and absent from the observation at `until`. The
+      `talk` offer is unavailable at `until − 1` and available at `until` (C1);
     - (v-b) a worded farewell by or to a speaker mid-line is `Busy`; otherwise it takes `d` and ends at its `until`;
     - (vi) `last_line_at = until`;
     - (vii) the length wake falling during a line defers to `until`;
-    - (viii) save, resume and replay are identical across a deferred farewell;
+    - (viii) save, resume and replay are identical across a pending farewell and across a `Speaking` clear;
     - (ix) a pre-CC-d save is refused by name;
     - (x) `max_line_duration` is 75 s at the defaults and 240 s at the minimum `wpm`;
     - bad rate values are refused at assembly.
@@ -422,12 +516,15 @@ Each commit tracks implementation, deterministic validation and LLM logic review
 | M-5: the LM hold on wall time | c4's scale-12 test with a fake wall clock |
 | M-6: the time scale applied at a named site. The sites are (a) `utterance::duration` multiplied by the scale; (b) the host reply schedule computing `h + d × scale`; (c) the client bubble *not* dividing by the scale | (a) and (b): the AC13-style parity case (`run` vs the hosted runtime at scales 1 and 12, the same `until` and reply instants). (c): the bubble check at scale 12 |
 | M-7: a whitespace word count (a Chinese line as 1 word) | `units_golden.rs`, Chinese |
-| M-8: the floor boundary `>=` instead of `>` | (ii), at exactly `until` |
+| M-8: the floor boundary off by one (the clear wake at `until + 1`, or a refusal at exactly `until`) | (ii), at exactly `until`; (v-e) |
 | M-9: a wordless farewell refused mid-line | (v) |
 | M-10: a worded farewell not subject to the floor, or taking no time | (v-b) |
 | M-11: the 1 s minimum dropped, or `floor` used instead of `ceil` | (i); `units_golden.rs` emoji-only |
 | M-12: the resume window as a constant (31 s) | c3's kill-and-resume across the longest configured line (75 s) |
-| M-13: Katakana counted as one unit per run, or Thai counted per code point | `units_golden.rs`, Katakana and Thai |
+| M-13: Katakana counted as one unit per run, Thai counted per code point, or ー classified by `Script` instead of `Script_Extensions` | `units_golden.rs`: Katakana, Thai, "すごーい" |
+| M-14: a stale `speaking` still disclosed (the clear wake removed, or disclosure not tied to the component) | (v-e) |
+| M-15: a pending farewell that ends a conversation which has already ended (implemented with `defer`) | (v-c) |
+| M-16: sleep declares a system dependency on conversation, or `is_speaking` panics on a missing table | `systems/sleep/tests/without_conversation.rs` |
 
 ---
 
@@ -439,7 +536,7 @@ Each commit tracks implementation, deterministic validation and LLM logic review
 | RP-b1 (being implemented on `impl/rp-b1-cadence`) | A prerequisite. CC-d amends `addressed` (from bool to an instant) and the resume window (it reads `max_line_duration`). The RP-b1 session is told by the coordinator so that it keeps the trait easy to extend. RP-b1 itself is unchanged |
 | RP-b2 | CC-d is its precondition |
 | CC-a / CC-b (#819) | Closings, parting and the guard keep their meaning. Silence, parting and the length wake are now anchored on `until` (§4.3). CC-b counts lines, so its threshold of 4 lines holds |
-| #825 LDL | `spoken_to` is unchanged. A held reply is dropped by the stale rule when the seat chose `go` home or sleep (c4). Sleep during a line is Q-CCd-8 |
+| #825 LDL | `spoken_to` is unchanged. A held reply is dropped by the stale rule when the seat chose `go` home or sleep (c4). Sleep during one's own line is refused `Busy` (Q-CCd-8 (A), §4.3), so LDL's `night` consult mid-line is answered `Busy` by the world and retried at a later trigger |
 | #807 scheduled acts | **Conflict (R8).** D-SA-1 makes a refused act final: it is not retried within its window, and it is reported (`pr-scheduled-acts.md` l.157, l.297, l.307; mutants 6/6b). A scheduled `talk` that meets the floor is therefore lost, reported `refused busy`. See Q-CCd-7 |
 | #816 MSG-a | Letters are not speech. Unaffected |
 | `research/experiments-2` preregistrations | CC-d changes conversation length, `spoke` (schema 2) and the silence rule. These are measures and properties of the luna preregistrations' treatment worlds. See Q-CCd-9 |
@@ -481,26 +578,36 @@ from it and are small.
 
 ---
 
-## 11. Execution contract (to fill at freeze)
+## 11. Execution contract (filled at freeze, 2026-12-13)
 
 | Item | Value |
 | --- | --- |
-| Base | `origin/main` after RP-b1 merges |
-| Worktree / branch | `/Users/yuema137/mineworld-worktrees/impl-cc-d`, `impl/cc-d-speaking-time` |
-| Owner | One implementer subagent. The red team reviews the PR |
-| Local validation | Crate-scoped per commit. Heavy runs through `cast-slots/with-slot.sh`. No local full-workspace runs (R-LOAD-1) |
-| CI | Impact-selected. Client jobs on macOS, Linux and Windows. No `milestone` label |
+| Authorised scope | §4 and §5 (c1–c6), as frozen in r3 |
+| Merge order | **After RP-b1.** CC-d changes RP-b1's `SeatModel::addressed` (from `bool` to `Option<WorldTime>`) and its resume window (which reads `max_line_duration`). It must not merge before RP-b1, and it rebases onto RP-b1's merged head. If RP-b1's merged trait or window differs from RP design §5.2, the difference is resolved in c3 and recorded as a bounded discovery |
+| Base | `origin/main` after RP-b1 merges; the exact base commit goes in the handoff |
+| Worktree / branch | `/Users/yuema137/mineworld-worktrees/impl-cc-d`, `impl/cc-d-speaking-time`. A fresh implementation session; one worktree per branch, held by one session |
+| Handoff | `.structured-coding/plans/research-use/handoff-cc-d.md` |
+| Owner | One implementer subagent (Claude, Opus 5.5 preferred). The red-team lead reviews the PR |
+| Commits | c1–c6, semantic. Each tracks implementation, deterministic validation and LLM review separately, with evidence |
+| Local validation | Crate-scoped per commit (`cargo test -p mineworld-conversation -p mineworld-sleep`, the cognition crates, `pytest` for the LM controller and the agent client). Godot checks and the c6 measurements through `cast-slots/with-slot.sh`. No local full-workspace runs (R-LOAD-1) |
+| CI | Impact-selected. Client jobs on macOS, Linux and Windows. No `milestone` label. Pushes are batched |
+| Acceptance | §5 c2–c6 criteria; mutants M-1 … M-16 caught and recorded in the PR evidence |
+| Goldens | Re-recorded only in c6 (and c2 for the conversation-pack fixtures), each with its reason. The save break is listed in ARC-393 |
 | Spending | None. LM checks use recorded cassettes |
-| Stop conditions | A rule reading the time scale; a server change that names conversation vocabulary; RP-b1's invariance failing after c3; a golden Unicode vector changing without a version bump |
-| Merge | By the primary under the 2026-11-27 grants: CI green on the exact head, red-team review passed, a planted mutant caught. The save break is logged |
+| Autonomous | Bounded discoveries: test migrations, refusal names in legacy-save tests, and file splits under the size triggers. Each is recorded |
+| Stop and escalate | A rule reading the time scale; a server change that names conversation vocabulary; RP-b1's invariance failing after c3; a golden Unicode vector changing without a version bump; `sleep` needing a system dependency on `conversation`; a need to change #807's D-SA-1 |
+| Merge | By the primary under the 2026-11-27 grants: CI green on the exact head, red-team review passed, the primary's review with a planted mutant caught. The save break is logged for the operator's milestone review |
+| After merge | Update this document, the RP design's §5.7 (RP-b2 can be detailed now), `research-use/overall.md`, and the experiments lane (Q-CCd-9: confirmatory sessions may proceed on the new build) |
 
 ---
 
 ## 12. Progress
 
 - [x] Audit (§1).
-- [x] Red-team review r1 (`_reviews/834-20261213.md`): FAIL. Revision 2 addresses R1–R8 and N1–N6.
+- [x] Red-team review r1 (`_reviews/834-20261213.md`): FAIL. Revision 2 addressed R1–R8 and N1–N6.
 - [x] Rates verified against the papers (§4.1.2), 2026-12-13.
-- [ ] Operator answers to §10.
-- [ ] Red-team re-review of r2.
-- [ ] `DESIGN FROZEN`.
+- [x] Red-team re-review of r2: PASS-WITH-NITS. Revision 3 folds in C1, C2, N-r2-1 … N-r2-7, M-14 and M-15 (and
+  M-16 for C2).
+- [x] Operator answers to §10 (2026-12-13; header).
+- [x] `DESIGN FROZEN` (2026-12-13).
+- [ ] CC-d implementation (fresh session, after RP-b1 merges, §11).
