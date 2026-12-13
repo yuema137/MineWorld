@@ -12,10 +12,11 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+from typing import cast
 
 import pytest
 
-from mineworld_cognition.record import Cassette
+from mineworld_cognition.record import CASSETTE_KIND, Cassette
 
 PACKAGE = Path(__file__).resolve().parent.parent
 REPOSITORY = PACKAGE.parent.parent
@@ -25,8 +26,10 @@ EVIDENCE = ".structured-coding/plans/mvp0/dialogue-memory-evidence"
 FROZEN: dict[str, str] = {
     f"{CASSETTES}/example.jsonl": "4cd71d6e0a7a0ec1c3c310851b75ecf22f861274cc57d8bd23ace516de21b9eb",
     f"{CASSETTES}/lm-summarise.jsonl": "39c01773bdb6c1ccbe077b0514113bc5309aaea6153e2a5926c14221ac057411",
-    f"{CASSETTES}/milestone_d.jsonl": "b7cd60a83eee88cb6293af0735d0646778fbc1f400cea0dedf7bea20475acba3",
-    f"{CASSETTES}/price-reporter.jsonl": "2666651871ff2e9eaad34d296e8ad7d64c0c933cc9202f34f0188c480976acb3",
+    # Re-recorded by #819 (CC-b, its prompt change) with main's recorder, which has no cache fields: re-frozen at
+    # #819's bytes (02c2ab161), still written before the `Usage` change.
+    f"{CASSETTES}/milestone_d.jsonl": "cb4b1f34ca5666ca6b6b7862852760b06f21cb8be19d869fb39c163758ed3a4f",
+    f"{CASSETTES}/price-reporter.jsonl": "2d5f3c9b51779a1488d0fe0d7031ee624888ba07b39f9d2ac5a005ef5e70eeb1",
     f"{EVIDENCE}/live-gate-20261128-b/cassette-1.jsonl": "415ede53270d1f7e5df26790c337c28034437618859f592a435690e32f7fb5eb",
     f"{EVIDENCE}/live-gate-20261128-b/cassette-2.jsonl": "e529c3bfbbe9b567affa574f13d7a16c91ef775ed19478076e7c5c0fa34271b4",
     f"{EVIDENCE}/live-gate-20261128/cassette-1.jsonl": "9e789a94305f25ef7cb9e41163951a3986047af725e5cd38a4edc3a787a2f8bd",
@@ -59,7 +62,34 @@ FROZEN: dict[str, str] = {
     f"{EVIDENCE}/live-gate-20261207-b2-luna/cassette-2.jsonl": "560df11b97ed49dad62b41a3afbe545b1868857db53c009a45f1b206af70d31b",
     f"{EVIDENCE}/live-gate-20261207-b2-qwen/cassette-1.jsonl": "308387d0ba360e4eb5db25ce0d0576eb53155a288b690c60b159f3251b003927",
     f"{EVIDENCE}/live-gate-20261207-b2-qwen/cassette-2.jsonl": "2f23c1a1b86b7278acedca5d2f066736803bda51a3b2874aff803e34947431bd",
+    f"{EVIDENCE}/luna-session-20261208-n3/calls.jsonl": "7614ce909a959c1d26e4774611e406e029967095ea2dc22c811b24621d2218e1",
 }  # fmt: skip
+
+# Where committed cassettes live: the package's own and every plan's evidence. A file there is a cassette when its
+# header line says so, whatever its name (a session's `calls.jsonl` as much as a gate's `cassette-1.jsonl`).
+ROOTS = (CASSETTES, ".structured-coding/plans")
+
+
+def _is_cassette(path: Path) -> bool:
+    with path.open("rb") as handle:
+        first = handle.readline()
+    try:
+        header: object = json.loads(first)
+    except ValueError:
+        return False
+    return (
+        isinstance(header, dict)
+        and cast("dict[str, object]", header).get("cassette") == CASSETTE_KIND
+    )
+
+
+def _committed_cassettes() -> list[Path]:
+    return sorted(
+        path
+        for root in ROOTS
+        for path in (REPOSITORY / root).rglob("*.jsonl")
+        if _is_cassette(path)
+    )
 
 
 def _reserializes(path: Path, data: bytes) -> None:
@@ -81,14 +111,11 @@ def test_a_frozen_cassette_reserializes_byte_for_byte(relative: str) -> None:
 
 def test_a_cassette_committed_after_the_freeze_reserializes_too() -> None:
     # Later evidence (a new live gate's cassettes) has no frozen hash, but must round-trip the same way. Listing it
-    # by hand would make every evidence-adding PR edit this test, so it is found, not listed.
-    later = [
-        path
-        for path in [
-            *(REPOSITORY / CASSETTES).glob("*.jsonl"),
-            *(REPOSITORY / EVIDENCE).glob("*/cassette-*.jsonl"),
-        ]
-        if path.relative_to(REPOSITORY).as_posix() not in FROZEN
-    ]
+    # by hand would make every evidence-adding PR edit this test, so it is found by its header line, not listed.
+    found = _committed_cassettes()
+    assert {path.relative_to(REPOSITORY).as_posix() for path in found} >= set(FROZEN), (
+        "the scan misses a cassette"
+    )
+    later = [path for path in found if path.relative_to(REPOSITORY).as_posix() not in FROZEN]
     for path in later:
         _reserializes(path, path.read_bytes())
