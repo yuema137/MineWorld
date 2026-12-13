@@ -4,8 +4,8 @@
 last line, or none (pr-conversation-closings G1); `Attempt` is the complete affordance the observation
 offered, unchanged except for a chosen `amount`; `Go` is one `walk-to` the place; `Nothing` builds no request.
 This module is the only place in `controller/` that builds an `ActionRequest` (I-P6-2). AP6-11 as amended by
-`ARC-282` (`pr-le-leave-early.md` §0.4 item 3): no `move`; `walk-to` only from a `go` choice; `walk-step` only from
-the seat's pacer. A `NotOffered` from `offers` is a semantic failure (ruling 3f): the affordance is no longer
+`ARC-282` (`pr-le-leave-early.md` §0.4 item 3): no `move`; `walk-to` only from a `go` choice, which the world then
+walks (`ARC-391`). A `NotOffered` from `offers` is a semantic failure (ruling 3f): the affordance is no longer
 offered in the newest observation.
 """
 

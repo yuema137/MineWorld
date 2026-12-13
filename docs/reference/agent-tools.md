@@ -207,8 +207,8 @@ Act in the world: one call; `act.kind` chooses what to do. Each kind is:
 `say`: Say `words` to the person `to`, when the newest view offers talking to that person. The answer says
 whether the world took it; a reply, if any, arrives as an event (see `wait`).
 
-`walk_to`: Walk to the place, person or point `to`. Once the world accepts the walk, it goes on one step a second
-until the seat arrives or the walk is stopped.
+`walk_to`: Walk to the place, person or point `to`. Once the world accepts the walk, the world walks it, one stride a
+world second at my walking speed, until the seat arrives or the walk is stopped.
 
 `move`: Take one stride toward the point `to`, with an optional facing in degrees. It ends any walk.
 
@@ -890,7 +890,7 @@ schedule's next part of my day (`agenda.next`), with movement's way to it (`pr-l
 | `label` | [`WorldText`](#model-worldtext) | yes |  | What the next part is for, in the world's words. |
 | `place` | string | yes | matches `^E[1-9][0-9]{0,8}$` | Where it is. |
 | `punctual` | boolean | yes |  | Whether I mean to be there when it begins, rather than set out then. |
-| `walk_minutes` | integer or null | yes |  | About how many world minutes walking there takes at this session's time scale (one `walk-step` per wall second, so one stride per `time_scale` world seconds; `mineworld_sdk.ways.estimate`). `None` when movement discloses no way to it. |
+| `walk_minutes` | integer or null | yes |  | About how many world minutes walking there takes: a stride a world second at my walking speed (`gait`, `ARC-391`; `mineworld_sdk.ways.estimate`), whatever the time scale. `None` when movement discloses no way to it. |
 
 ### Model Point
 

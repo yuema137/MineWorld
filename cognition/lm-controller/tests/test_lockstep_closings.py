@@ -35,7 +35,7 @@ MARKET = "worlds/market-town"
 GAP_S = 300
 """conversation's `gap` in Market Town (the pack's default; the world sets none)."""
 STRIDE_S = 30
-"""`run`'s stride (`RUN_STEP`): a seat is stepped every 30 world seconds."""
+"""`run`'s lockstep step (`--step`, `LOCKSTEP_STEP`): an external seat is stepped every 30 world seconds."""
 DECISIONS = """\
 models:
   lm: { fallback: rule }

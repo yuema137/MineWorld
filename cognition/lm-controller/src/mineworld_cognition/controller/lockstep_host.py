@@ -192,7 +192,6 @@ def _seats(
             store_dir=store_dir,
             instance=hello.world_instance,
             entity=named.entity,
-            stride_s=hello.stride,
         )
     return seats
 

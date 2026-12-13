@@ -564,12 +564,36 @@ Each commit tracks implementation, deterministic validation and LLM logic review
   how long a way takes, from the disclosed speed, in minutes. If LDL's implementation (#825's design) is on `main` by
   then, its `reached` trigger is re-anchored on the disclosed `walking` record (§9), and LDL's resume-equality test (M7)
   and C3 scripted count are re-run.
-- [ ] Implementation.
-- [ ] Validation: `pytest cognition/lm-controller/tests/test_lockstep_seat.py
+- [x] Implementation. SDK: `ways.py` (speed-based `strides`/`estimate`, `speed()` from `gait`,
+  `WALKING_SPEED_MM_S`), `pacer.py` and `test_pacer.py` removed, `wire/lockstep.py` `Hello.step` (with a3). LM
+  controller: `lockstep.py` (`_stride`, `_walking`, `_stride_taken`, `SeatState.walking`, `stride_s` removed),
+  `seat.py` (the pacer, `_walking`, `_step`, `_time_scale` removed), `situation.py`/`consult_inputs.py` (minutes
+  from the seat's `gait`), `lockstep_host.py`, comments in `intent.py`, `validate.py`, `deadline.py`. Agent client:
+  `player.py`, `handle.py` (no pacer), `view.py`/`disclosed.py` (`plans` from `gait`), `models.py`;
+  `docs/reference/agent-tools.{json,md}` regenerated (`mineworld-agent schema [--markdown]`). Tests: `test_ways.py`,
+  `test_lockstep_seat.py` (a walking instant submits no stride), `test_leave_early.py`, `test_controller_resilience.py`,
+  `scale_harness.py`, `test_info.py`, `test_play_market_town.py`/`test_play_mcp.py` (no `walk-step` frame at all);
+  the fixture recorders no longer send `walk-step`, and `clients/agent/tests/fixtures/SOURCE.md` notes that the
+  recordings predate RP-a (kept as recorded; the renderer ignores the action). LDL (#825) has not landed, so its
+  `reached` re-anchoring is LDL's (D-LDL-7 note, a1).
+- [~] Validation: `pytest cognition/lm-controller/tests/test_lockstep_seat.py
   cognition/lm-controller/tests/test_controller_resilience.py sdk/python/tests clients/agent/tests` (ruff and pyright
   per `.structured-coding/standards.md`); a recorded-cassette lockstep run (no paid call) of one world day completes
   with the same fact log twice.
-- [ ] Review: no wall-clock pacing left in any walking path.
+  - **Evidence (2026-12-13):** `ruff check`, `ruff format --check`, `pyright` over `sdk/python
+    cognition/lm-controller clients/agent`: clean (PASS). `pytest sdk/python/tests`: 172 passed (PASS).
+    `pytest clients/agent/tests`: 357 passed, 7 failed on first run — the regenerated tool reference and the two
+    play tests' pacing assertions — then the 15 re-run all passed (PASS). Through `with-slot.sh`, `pytest
+    test_lockstep_seat test_leave_early test_place_labels test_lockstep_closings test_controller_resilience
+    test_lockstep_run`: 46 passed, 2 failed. `test_leave_early`'s script rule waited for now ≥ leave-by, which a
+    one-minute walk puts between two asks; it now goes when the next ask would be late (10/10 PASS).
+    **Open (FAIL):** `test_lockstep_closings::test_a_fixed_polite_loop_costs_at_most_five_consults_and_the_world_
+    closes_it_by_silence` — 6 encounters, 5 suppressed repeats (`repeats >= len(met)`); every encounter still ends
+    by silence within 5 consults. Not diagnosed: an encounter that ends without its repeat being consulted, under
+    world-time walking. CC-b's relation; brought to the coordinator rather than loosened.
+  - The recorded-cassette lockstep run is `test_lockstep_run.py` (passed in the set above).
+- [x] Review: no wall-clock pacing left in any walking path (`git grep -n "pacer\|walk-step\|WALK_STEP" --
+  sdk/python/src cognition/lm-controller/src clients/agent/src` is empty).
 - **Acceptance:** no Python sender of `walk-step`; cassette replay is deterministic.
 
 #### a5 — clients draw the world's speed

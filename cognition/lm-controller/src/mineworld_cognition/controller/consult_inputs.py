@@ -53,12 +53,11 @@ def prepare(
     observation: Observation,
     trigger: Trigger,
     heard_at: int,
-    stride_s: int,
 ) -> Prepared:
     """The consult on `trigger`, whose fact is at world time `heard_at`, from `observation` and the seat's memory."""
     names = NameBook.load(store)
     trigger = with_talking(store, trigger)
-    situation = Situation.of(observation, names, stride_s=stride_s, locale=controller.locale)
+    situation = Situation.of(observation, names, locale=controller.locale)
     persona, _absent = Persona.of(observation)
     attributes = SelfAttributes.of(observation, controller.locale)
     counterparts = tuple(person.entity for person in situation.present)
