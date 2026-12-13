@@ -1,6 +1,14 @@
 # PR HB — Claude Haiku 5.5 as a model backend and as the replication arm of the social-simulation experiments
 
-**Lifecycle: DRAFT. Not frozen. No implementation is authorized.**
+## DESIGN FROZEN
+
+| Field | Value |
+| --- | --- |
+| Design revision | §§0–8 as at commit `2a8ba9934`, sha256 prefix `d3c7fc123717f064` of those sections. The operator's rulings (§0.1) bind wherever the text still presents an option |
+| Approved by | The operator, 2026-12-12: "全部照建议并定稿". Q1–Q11 were answered as recommended, relayed by the coordinator |
+| Implementation base | HB-a: `origin/main` at the merge commit of this docs PR (#826), recorded by the implementation session at start; main is `e4c93825b` at freeze. HB-b: `research/experiments-2` after HB-a merges |
+| Execution contract | §9 |
+| Lifecycle | **FROZEN.** Scope, invariants and acceptance are frozen. Progress, evidence and bounded corrections stay writable |
 
 This file is the PR-level design and live ledger. It covers two PRs on two bases:
 - **HB-a** changes main's code.
@@ -36,6 +44,22 @@ This file is the PR-level design and live ledger. It covers two PRs on two bases
   - DEP-27 and DEP-33.
   - The pre-registrations on `research/experiments-2`.
   - The plan's validity gates: normal life, and loop share with amendment LS-1.
+
+### 0.1 Freeze rulings (operator, 2026-12-12, "全部照建议并定稿")
+
+| Q | Ruling (as recommended) | Where it binds |
+| --- | --- | --- |
+| Q1 | Keep DEP-33's native `httpx2` adapter at runtime. The `anthropic` SDK is used only in tooling and probes, with `max_retries=0`. No new runtime dependency | D-H-2 |
+| Q2 | Pin `effort = "medium"` explicitly, through the new anthropic-only `effort` field | D-H-3, HB-a C1 |
+| Q3 | If the projected Haiku total passes US$185, cut the T6 Haiku twins first, then the T3 persuasion twins. luna is never affected | D-H-10 |
+| Q4 | A Haiku FAIL on the dialogue gate is recorded and reported, not blocking | D-H-8 |
+| Q5 | If Haiku fails normal life or loop share in its re-estimate session, stop and ask before Haiku pilots. No Haiku-specific prompt tuning | HR-1.5 |
+| Q6 | No change to runtime replay. The cassette-model guard lives in the analysis gate | D-H-6 |
+| Q7 | Pre-register the HR-1.3/HR-1.4 replication rule as written: no pooling, no best-of, intersection–union "replicated", descriptive agreement only | D-H-9 |
+| Q8 | `Usage` gains `cache_read_tokens` and `cache_write_tokens` (zero-excluded), and `input_tokens` means total input | D-H-11, HB-a C1b |
+| Q9 | No prompt reorder for caching | D-H-11 |
+| Q10 | The HR-1.2a validity rows (V-len > 2%, V-ref > 2%, V-fb > 5%) apply to **both** models, luna included | HR-1.2a, HB-b C1/C3 |
+| Q11 | Both arms are bounded by call ceilings. `tokens_per_world_day` is unset. Haiku's `tokens_per_wall_day` = luna's × 2.0, recorded | D-H-7, HB-b C2 |
 
 ## 1. Goal
 
@@ -724,7 +748,7 @@ Each prereg gains one dated section, "§R Replication arm: Claude Haiku 5.5 (ame
 | M17 | A Haiku-side stop also marks luna's theme stopped | HB-b C3 gate test: a Haiku degenerate-difference fixture leaves luna's verdict input unchanged |
 | M18 | `haiku.toml` copies luna's `tokens_per_wall_day`, or sets `tokens_per_world_day` | HB-b C2 config diff test: the only allowed differences from `luna.toml` are the three listed lines |
 
-## 8. Operator questions (each with a recommendation)
+## 8. Operator questions (each with a recommendation; all answered as recommended on 2026-12-12, see §0.1)
 
 | # | Question | Recommendation |
 | --- | --- | --- |
@@ -740,39 +764,68 @@ Each prereg gains one dated section, "§R Replication arm: Claude Haiku 5.5 (ame
 | **Q10** | The output-capacity validity rows of HR-1.2a (V-len > 2%, V-ref > 2%, V-fb > 5% makes a session INVALID for that model) apply to **luna as well**. That amends luna's validity gates before any confirmatory luna outcome exists. Approve applying them to both models? | **Yes, to both.** Symmetric rows cannot favour either vendor. They are fixed before any confirmatory data. They also guard luna against a return of its own #812 padding. If you prefer luna untouched, the rows apply to Haiku only, and the report says so as an asymmetry |
 | **Q11** | Token ceilings (red-team C1): both arms bounded by `calls_per_world_day` and `calls_per_wall_hour` only; `tokens_per_world_day` unset; Haiku's runaway `tokens_per_wall_day` set to luna's × 2.0 and recorded. Approve? | **Yes.** It removes the only budget asymmetry between the arms. Cached reads still count in full, which is conservative |
 
-## 9. Execution contract (draft; unresolved until freeze)
+## 9. Execution contract (FROZEN 2026-12-12)
 
 ```text
-PROJECT / PR:        HB-a (main) then HB-b (research/experiments-2) — Haiku backend and replication arm
-PRIMARY DESIGN DOC:  .structured-coding/plans/research-use/pr-haiku-backend.md
-RELATED / BINDING:   research-plan-social-sim.md (branch), prereg-t{1,2,3,6}-*.md (branch),
+PROJECT / PR:        HB-a (main, code) then HB-b (research/experiments-2, scripts + prereg docs) —
+                     Claude Haiku 5.5 backend and replication arm. Each is its own PR, branch and worktree,
+                     each started in a fresh implementation session.
+PRIMARY DESIGN DOC:  .structured-coding/plans/research-use/pr-haiku-backend.md (this file)
+RELATED / BINDING:   research-plan-social-sim.md and prereg-t{1,2,3,6}-*.md (research/experiments-2),
                      pr-playable-dialogue-memory.md §6 §11.28, pr-dialogue-b2-fact-recalls.md,
-                     docs/decisions/DEP-27.md, DEP-33.md, ../mvp0/spend-ledger.md, CLAUDE.md §4
-IMPLEMENTATION BASE: HB-a: origin/main after this design merges (exact SHA at freeze);
-                     C4 waits for #819 and #820 on main. HB-b: research/experiments-2 after HB-a merges.
-APPROVED SCOPE:      §2; commits §6
-FROZEN INVARIANTS:   luna stays primary; no luna arm, seed, n, gate or verdict rule changes
-                     (sole exception: HR-1.2a validity rows, only if Q10 approves them for both);
+                     pr-conversation-closings.md (#819), the #820 design, docs/decisions/DEP-27.md, DEP-33.md,
+                     ../mvp0/spend-ledger.md, CLAUDE.md §§2–4, docs/ENGINEERING_STANDARDS.md
+IMPLEMENTATION BASE / DEPENDENCIES:
+  HB-a C1, C1b, C2, C3: origin/main at #826's merge commit. They do not depend on #819 or #820
+                        (no schema change).
+  HB-a C4 (live Haiku gate): needs #819 AND #820 merged on main. HB-a is rebased on them before C4.
+                        Until then C4 is NOT RUN (it would certify a schema the experiments do not use).
+                        HB-a may be opened for review with C4 pending. It is READY only with C4 classified.
+  HB-b C1 (prereg amendment HR-1): may be drafted at once on research/experiments-2. It is committed and hashed
+                        before any Haiku session and before any confirmatory luna outcome is computed.
+  HB-b C2–C4: after HB-a merges to main and is brought into research/experiments-2. The Haiku re-estimate
+                        session additionally waits on the plan's own prerequisites (#819, #820, G-24, G-25).
+APPROVED SCOPE:      §2 and the commit plan of §6, with the §0.1 rulings
+FROZEN INVARIANTS:   luna stays primary; no luna arm, seed, n or verdict rule changes; luna's validity gates
+                     change only by HR-1.2a (Q10, applied to both models);
                      a Haiku-side stop ends only the Haiku arm ("replication not obtained");
                      reasoning = "off", effort = "medium", prompt_cache = "system" for every Haiku run;
-                     both arms bounded by call ceilings; token ceilings unset or scaled and recorded (D-H-7);
+                     both arms bounded by call ceilings; tokens_per_world_day unset; Haiku
+                     tokens_per_wall_day = luna × 2.0, recorded (raised only, from the re-estimate session);
                      no prompt reorder (luna's request byte-identical); no schema-drop resend for Anthropic;
-                     no provider concept in cognition contracts; no model name in code;
-                     no pooling or best-of across models (HR-1.4); Haiku hard stop US$190
+                     runtime replay unchanged; no provider concept in cognition contracts beyond the
+                     provider-neutral Usage cache counts (Q8); no model name in code; no new runtime dependency;
+                     no pooling or best-of across models (HR-1.4); Haiku hard stop US$190 cumulative
+APPROVED IMPLEMENTATION SEQUENCE:
+  HB-a: C1 reasoning+effort → C1b caching + Usage → C2 requests_sent → C3 gate route → [rebase on
+        #819+#820] → C4 live Haiku gate (Gate 1) → DEP-33 dated note → PR CI (impact-selected)
+  HB-b: C1 HR-1 amendment + plan §7/§8 → C2 haiku.toml, runner key handling, US$190 stop → C3 spend.py
+        price table, validity_rows.py, fallback split, cassette-model guard → C4 ledger + report template
+        → Haiku re-estimate session (Gate 1) → then pilots and confirmatory runs per plan §8 and HR-1.5
 AUTONOMOUS VALIDATION BUDGET:
-  - unit / static / dry runs: unrestricted
-  - Haiku calls: no per-run approval (R-HB-2), within the US$190 cumulative stop, every call
-    ledgered; confirmatory runs only under the amended preregs
+  - unit / static / dry / replay runs: unrestricted
+  - Haiku calls: no per-run approval (operator, 2026-12-12), within the US$190 cumulative hard stop;
+    every call ledgered in spend-ledger.md's Haiku section; confirmatory runs only under the amended
+    preregs and their gates; the HB-a C4 gate is one run (a rerun only after a diagnosed INCONCLUSIVE)
   - luna calls: none in this effort beyond the plan's own
+  - no local full-workspace test runs (R-LOAD-1); CI on the exact head is the gate
 ENDPOINT AUTHORITY:
-  - implementation + local validation: authorized at freeze   source: unresolved until operator freeze
-  - semantic commits:                  authorized              source: CLAUDE.md §3.1 / working rules §14
-  - branch push / PR create, update:   authorized              source: operator grant 2026-11-27 (CLAUDE.md §3.4)
-  - CI repair to review readiness:     authorized              source: same
-  - merge:                             explicit authorization only (primary merges per CLAUDE.md §3.4 grant
-                                       when its conditions hold; prereg amendment = research decision → operator)
-POST-MERGE SYNC OWNER: primary coordinator (overall.md, plan); implementation session owns this PR doc
-STOP CONDITION:      each PR READY FOR OPERATOR REVIEW with exact-head CI green — DO NOT MERGE without authority
+  - implementation + local validation: authorized   source: operator freeze 2026-12-12 ("全部照建议并定稿")
+  - semantic commits:                  authorized   source: CLAUDE.md §3.1; working rules §14
+  - branch push / PR create, update:   authorized   source: operator grant 2026-11-27 (CLAUDE.md §3.4)
+  - CI repair to review readiness:     authorized   source: same
+  - merge:                             HB-a: the primary merges under the CLAUDE.md §3.4 grant when all its
+                                       conditions hold (exact-head CI green, red-team pass, primary review with
+                                       a planted mutant caught). HB-b's prereg amendment is a research decision,
+                                       and the operator's freeze approved its text; its merge follows the
+                                       same grant. Never merged by the implementation session.
+CONTEXT HANDOFF:     .structured-coding/plans/research-use/handoff-hb.md (initialized per PR by its session)
+POST-MERGE SYNC OWNER: the primary coordinator owns overall.md and the experiments plan; each implementation
+                     session owns this PR document's progress, evidence, deviations and merge identity
+NORMAL STOP CONDITION: HB-a (then HB-b) READY FOR OPERATOR REVIEW — DO NOT MERGE
+STOP CONDITION:      implementation complete + required validation (incl. HB-a C4 classified) + PR
+                     opened/updated + impact-selected CI green on the exact final head
+MERGE AUTHORITY:     never by the implementation session
 ```
 
 ## 10. Live ledger
@@ -787,3 +840,4 @@ STOP CONDITION:      each PR READY FOR OPERATOR REVIEW with exact-head CI green 
 | 2026-12-12 | DRAFT opened as a docs-only PR | PR link in the coordinator's report |
 | 2026-12-12 | The red team passed #826 at `4414a01a7` with conditions (`_reviews/826-20261212.md`), and they are folded in. C1: call ceilings bound both arms; token ceilings unset or scaled ×2.0 and recorded; cached reads count in full (D-H-7). C2: the HR-1.2a validity rows V-len, V-ref, V-fb, and fallback acts counted separately. R1: `effort = "medium"` pinned (D-H-3; Q2 now B). N1: a Haiku-side stop ends only the Haiku arm. N2: the schema in the cached prefix is cited from calls 11–14. N3: refusal categories only from raw probe responses. Required implementation tests added to HB-a C1b (cache-to-total mapping, round-trip golden). New questions Q10 and Q11 | this file |
 | 2026-12-12 | Process note: one `sed -i` (fixing three backticks in the Q10 and Q11 rows) was used, against the session rule. Docs only. No further use | — |
+| 2026-12-12 | **DESIGN FROZEN.** The operator answered Q1–Q11 as recommended ("全部照建议并定稿"). The §0.1 rulings table and the §9 contract are finalized, and the PR is marked ready for review. Implementation starts in a fresh session | this file; #826 |
