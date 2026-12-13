@@ -824,7 +824,7 @@ pilot (H1) has re-measured the cost.
 | 2 | **H3** full replication at the luna n | Every theme's LM arms on Haiku at the luna pilots' n (≤ 7 per arm): T1 880, T2 1 083, T3 1 044, T6 2 464 seat-days (the §7 measured table ÷ US$0.015) | 5 471 | 39.50 | Tells whether each finding is a property of the world or of one model; the replication the operator asked for |
 | 3 | **H2** broad exploration | 4 themes × 3 sessions × 11 LM seats × 3 days, seeds 301+ | 396 | 2.86 | Cheap search for phenomena before confirmatory work (operator 2026-12-09) |
 | 4 | **H5** power for T1–T3 | The primary arms to n = 15: T1 L-luna and cut +8 each (880); T2 hub and seed-only +8 (288); T3 persuasion 2 arms +8 (528) and response 2 arms +8 (288) | 1 984 | 14.32 | Halves the minimum detectable effect's variance; n fixed in each pre-registration before running |
-| 5 | **H4** larger worlds and longer runs (exploratory) | 30 people × 30 days × 3 seeds (factor 1.25); 100 people × 30 days × 1 seed (factor 2.0) | 5 700 | 67.69 | Network structure, norm formation and inequality may appear only at scale and over weeks; contingent on G-28 and G-29 below |
+| 5 | **H4** larger worlds and longer runs (exploratory) | 30 people × 30 days × 3 seeds (factor 1.25); 100 people × 30 days × 1 seed (factor 2.0) | 5 700 | 67.69 | Network structure, norm formation and inequality may appear only at scale and over weeks; contingent on G-30 and G-31 below |
 | 6 | **H8** follow-up of an H4 phenomenon | Pre-registered after H4's findings note: paired sessions on the larger world | (to be designed) | 23.00 | Turns an observed large-world pattern into a test; unspent if H4 finds nothing |
 | 7 | **H7** sensitivity | Controller mix in the T1 world (3 and 6 LM seats of 11, the rest `motivated`) × 5 seeds × 5 days (225); T1 decline variants 0 and −100, all-LM × 5 seeds × 5 days (550) | 775 | 5.59 | Robustness of T1's conclusions to who else is in the world, and to the decline penalty |
 | 8 | **H6** T6 power | T6 primary and memory-off arms to n = 15: +8 × 2 × 154 seat-days | 2 464 | 17.79 | T6 is the noisiest theme; most expensive per added session |
@@ -832,10 +832,10 @@ pilot (H1) has re-measured the cost.
 | | **Total** | | | **190.00** | at the hard stop |
 
 **New gaps the larger worlds need (for the coordinator; not patched around).**
-- **G-28: no 30–100-person world content.** Market Town has 12 people. A larger research world needs authored or
+- **G-30: no 30–100-person world content** (renumbered from G-28, which LDL #825 uses; in scope of `pr-large-towns.md`). Market Town has 12 people. A larger research world needs authored or
   generated people, homes, jobs and routines (the population profiles of `attributes` cover attributes, not a whole
   town). Owner: world content, or a population generator (A-1 family).
-- **G-29: lockstep wall time.**
+- **G-31: lockstep wall time** (renumbered from G-29, which LDL #825 uses; in scope of `pr-large-towns.md` and the Haiku backend design, which now includes prompt caching).
   - Round 1, 6 LM seats for 2 days, took 62 minutes with the loops; Gate 1 took a fraction of that.
   - A 100-person 30-day lockstep run is about 3 000 seat-days. At Gate 1's call rate that is about 100 000
     sequentially awaited calls. That could take days of wall time unless `max_in_flight` parallelism across seats
