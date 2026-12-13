@@ -1,11 +1,37 @@
 # PR LDL: language-model people live a normal day (go home, sleep, keep a routine)
 
-## DRAFT — NOT FROZEN
+## DESIGN FROZEN
 
-**Lifecycle:** DRAFT, awaiting operator review. Nothing here authorizes implementation. The operator's answers to §12
-and an explicit `DESIGN FROZEN` header are required first (CLAUDE.md §3.1).
+**Design revision:** r2. This is r1 (head `6225fb69d`), which the red team passed with conditions in
+`_reviews/825-20261212.md`, plus C1–C3 and N1–N3 folded in at head `98a0b8c17`.
 
-**Design revision:** r2. The red team passed r1 (head `6225fb69d`) with three conditions and three nits
+**Approved by / evidence:** the operator, 2026-12-12, relayed by the coordinator: "全部照建议并定稿" ("everything as
+recommended, and finalise"). Every question of §12 was answered as recommended:
+
+| Question | Ruling |
+| --- | --- |
+| Q-LDL-1 | A: the home is labelled `my home`, which becomes `<name> (my home)` once `naming` has disclosed the name. No change to `naming` |
+| Q-LDL-2 | A: night 22:00–06:00, the same window as `rule`'s `Night` default |
+| Q-LDL-3 | A: meal-time consults at 08:00, 12:00 and 18:00, whatever the hunger word |
+| Q-LDL-4 | A: `reconsider_minutes` = 60, a modelling choice anchored to ATUS A-3's resolution |
+| Q-LDL-5 | A: the `reached` trigger is included |
+| Q-LDL-6 | A: if Gate D-4 is above US$0.015, return to the operator with the per-kind breakdown; the implementer trades nothing away on its own |
+| Q-LDL-7 | A: implementation waits for #770; the test reads `daylife.py` and `extract.py` from their repository path with a SHA-256 check |
+| Q-LDL-8 | A: the Gate is the experiments lane's `reestimate.sh` on LDL's exact head. For experiments-2 it is judged by the experiments' own rules, LS-1 included |
+| Q-LDL-9 | A: no `arrived` consult while asleep, as an interim measure until G-29 |
+| Q-LDL-10 | A: one implementation PR (C1–C4 plus the Gate) |
+| Q-LDL-11 | Follow-ups in the order G-28, G-29, G-27; G-26 only if the Gate's D-2 shows sleepless person-days remaining. Each is its own design session |
+
+**Implementation base:** `origin/main` once **#819 (CC-b), #820 (the padding fix) and #770 (`daylife.py`,
+`extract.py`)** have all merged, and after this docs PR (#825) has merged. The implementation session records the
+exact commit in its handoff. It does not start before all four have merged.
+
+**Execution contract:** §13.
+
+**Lifecycle:** FROZEN. Scope, invariants (§5), acceptance (§7), the Gate (§9) and the mutants (§10) are frozen.
+Progress, evidence and bounded discoveries stay writable in §14.
+
+**Revision history, r1 → r2:** the red team passed r1 (head `6225fb69d`) with three conditions and three nits
 (`_reviews/825-20261212.md`). All six are folded in:
 - **C1:** D-LDL-6 is labelled an interim measure; new follow-up G-29 names perception as the owner; memory still
   holds dropped arrivals until G-29.
@@ -810,7 +836,7 @@ ledger (working rules §12).
 | Q-LDL-10 | Implementation PR shape | **A.** One PR (C1–C4 plus Gate). **B.** Two PRs: render (G-24), then triggers (G-25) | **A.** Neither half passes the normal-life check alone: a nameable home without a consult at 18:00 is never used, and a consult without a nameable home cannot lead home |
 | Q-LDL-11 | Follow-ups G-26, G-27, G-28, G-29 (§11) | Approve design sessions for each, or defer | G-28 first (small, and it blocks realism in every prompt), with G-29 right after (a perception rule, replacing D-LDL-6), then G-27. G-26 only if the Gate's D-2 shows sleepless person-days remaining |
 
-## 13. Execution contract (to be confirmed at freeze)
+## 13. Execution contract (final; operator freeze 2026-12-12)
 
 ```text
 PROJECT / PR:
@@ -825,8 +851,11 @@ RELATED / BINDING DOCS:
   §5 (on #770); evidence/experiments-2/scripts/daylife.py (on #770)
 
 IMPLEMENTATION BASE:
-  origin/main after #819 (CC-b), #820 (padding fix) and #770 (daylife.py, extract.py) have merged, and after this
-  docs PR merges. The exact commit is recorded in the handoff.
+  origin/main after ALL of #819 (CC-b), #820 (padding fix), #770 (daylife.py, extract.py) and #825 (this design)
+  have merged. The exact commit is recorded in the handoff. If any of them is not merged, do not start; report.
+  Branch: impl/ldl-daily-life. Worktree: /Users/yuema137/mineworld-worktrees/impl-ldl (never /tmp).
+  Before C3, verify daylife.py and extract.py SHA-256 against the "Binding parents" values. On a mismatch, stop and
+  report: the pre-registration owns the check.
 
 APPROVED SCOPE:
   cognition/lm-controller (situation, prompt, new daily.py, lockstep, seat, log, config), its tests and scripted
@@ -842,15 +871,33 @@ APPROVED IMPLEMENTATION SEQUENCE:
 AUTONOMOUS VALIDATION BUDGET:
   - unit / integration / static / scripted runs: unrestricted, but no local full-workspace suite (R-LOAD-1); CI on
     the exact head is the gate
-  - real LLM: luna only, Gate 1 per §9, total ≤ US$1.00 (source: operator approval at freeze, pending), ledger row
-    per session, at most two sessions
+  - real LLM: luna only (gpt-5.6-luna, memory test-lm-model-luna), the live check then Gate 1 per §9.
+    Total ≤ US$1.00, counted against the US$100 generation cap. Source: operator freeze 2026-12-12, "全部照建议并定稿",
+    Q-LDL-8.
+    A ledger row per session; at most two Gate sessions, the second only after a diagnosed, fixed defect.
+    The API key is called via the sourced secrets file, never printed, copied or committed (memory
+    api-keys-call-not-read).
+  - per-Gate wall time: one 2-day session (CC-b's comparable 1-day session took 349 s); whole envelope ~1 h
   - anything beyond: stop with a cost projection
 
 REQUIRED LIVE DOCUMENTATION:  this file
 CONTEXT HANDOFF / MEMORY FILE:  .structured-coding/plans/research-use/handoff-ldl.md
+EVIDENCE:  .structured-coding/plans/research-use/evidence/lm-daily-life/ (scripts, summaries); bulky run output under
+  /Users/yuema137/mineworld-worktrees/_evidence/lm-daily-life/
+
+PR CONTEXT:
+  This context belongs to PR LDL only. Begin in a fresh implementation session. Before editing:
+    1. inspect branch / HEAD / status / history;
+    2. confirm #819, #820, #770 and #825 are merged;
+    3. read this file in full, plus the binding parents;
+    4. read the working rules and the test rules in full;
+    5. initialize handoff-ldl.md with the fields the working rules require.
+  Authority on resume: repository truth > this file > binding parents > handoff > conversational memory.
+  Compaction does not start a new PR.
 
 ENDPOINT AUTHORITY:
-  - implementation + local validation:  authorized once frozen      source: freeze approval (pending)
+  - implementation + local validation:  authorized, once the base     source: operator freeze 2026-12-12
+                                        above exists                 ("全部照建议并定稿")
   - semantic commits:                   authorized                   source: CLAUDE.md §3.1; working rules §14
   - branch push:                        authorized (never force)     source: operator grant 2026-11-27 (CLAUDE.md §3.4)
   - PR creation / update:               authorized                   source: operator grant 2026-11-27
@@ -866,7 +913,12 @@ NORMAL STOP CONDITION:
   PR LDL READY FOR OPERATOR REVIEW — DO NOT MERGE
 
 STOP CONDITION:
-  implementation complete + C3 green + Gate 1 PASS (or returned per §9) + PR open + CI green on the exact head
+  implementation complete + C3 green + mutants M1–M14 recorded red + Gate 1 PASS (or returned per §9) + PR open
+  + CI green on the exact head (impact-selected per ci_impact.py; never the `milestone` label)
+
+PAUSE (stop and report with evidence):
+  a change to any frozen invariant, scope or System Pack; Gate D-1/D-3 FAIL after diagnosis; D-4 FAIL (Q-LDL-6);
+  spend about to exceed US$1.00; a daylife.py / extract.py hash mismatch
 
 MERGE AUTHORITY:
   NEVER merge without explicit operator approval.
