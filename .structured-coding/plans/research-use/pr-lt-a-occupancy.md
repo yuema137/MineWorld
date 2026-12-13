@@ -434,14 +434,14 @@ Commit with `git commit -F`. Re-read every file before editing.
    the schema-version precedent, consumers of `walk-ended`), before code.
 2. **Scope.** §11 of this file only. Non-goal: any code.
 3. **Plan.**
-   - [ ] Implementation: record the base commit; record the kernel's genesis order of `housed` vs `place-shaped`
+   - [x] Implementation (§11.1 C0-1 … C0-8): record the base commit; record the kernel's genesis order of `housed` vs `place-shaped`
      (F-a-4); list every runtime caller of `presence::arrivals` with `from = None` (F-a-5); read the ARC-25 /
      ARC-370 precedent and state which versions this PR bumps (Q-LTa-4); list every consumer of `walk-ended`'s
      outcome in Rust, Python and GDScript; record whether RP-a's one-wake stride batch on the base resolves
      sequentially or against one snapshot (§3.1, N2); record how the 2D (`walker.gd`) and 3D clients reconcile a
      refused `move` at a doorway (§3.6, N1).
-   - [ ] Validation: N/A (no code). Each finding cites file and line.
-   - [ ] Review: check each finding against this design's §3; any that contradicts it is a recorded deviation.
+   - [x] Validation: N/A (no code). Each finding cites file and line.
+   - [x] Review: check each finding against this design's §3; any that contradicts it is a recorded deviation (DEV-a-1, DEV-a-2, DEV-a-3).
 4. **Validation.** None.
 5. **Acceptance.** §11 holds the base, the four findings with citations, and the version list.
 6. **Edge cases.** A runtime first placement that cannot be refused by its caller (no error path) stops the PR and
@@ -634,12 +634,139 @@ MERGE AUTHORITY:         never without explicit authorization
 - 2026-12-13, design session: the audit of §2 at `3b85e933e`; the occupancy table of §2.3 computed from the place
   files listed there.
 
+- 2026-12-13, implementation session, **C0 (base and re-audit)**. Worktree
+  `/Users/yuema137/mineworld-worktrees/impl-lt-a`, branch `impl/lt-a-occupancy`, **base `origin/main @ ee648196e`**
+  (#836 on top of #835, this design). No prerequisite (parent §14).
+
+  **C0-1 — genesis order of `housed` vs `place-shaped` (F-a-4).** `worldpack/src/load.rs` `initial_facts`
+  (l. 349–420): passages, then authored locations (`catalog::located`), then configuration, then context facts,
+  then sections in `sectioned_files` order — items', organizations', **places'**, **people's** — each in key order.
+  `home:` is a person section (`systems/home/src/section.rs`, `CARRIED_BY = [Person]`), `body:` a place section.
+  `kernel/src/dispatch.rs` `Dispatcher::genesis` (l. 510) records every initial fact as one generation and `reduce`
+  (l. 606) reduces it fact by fact, in order. So **`Home` is not yet reduced when `place-shaped` is checked**: the
+  second branch of §3.4 "Order" applies (bodies re-runs `held` for a home place when it hears `housed`).
+  Consequence found here (see C0-7): the same order also blocks §3.4's over-occupancy refusal.
+
+  **C0-2 — arrival builds with `from = None` (F-a-5).** Every caller of presence's `arrival` / `arrivals` outside
+  tests: `systems/movement/src/system.rs` `arrived` (l. 345; `move`, `walk-step`), `systems/bodies/src/shove.rs`
+  (l. 136, 162; within one place), `systems/posture/src/system.rs` (l. 142, 284; a seat in the actor's place),
+  `worldpack/src/catalog.rs` `located` (l. 77; genesis). **No production runtime arrival has `from = None`.** The
+  newcomer admission (`systems/attributes/src/newcomers.rs`) states only attribute facts and places nobody; a hosted
+  seat joins a person placed at genesis (`server/src` states no `arrived`). The genesis `located` facts are built by
+  `initial_facts` against the assembled world *before* any genesis fact is reduced, so when they pass through the
+  driver no `PlaceShape` exists and `bodies`' `admits` is inert (step 1 of §3.3). **Corrected understanding:** §3.1's
+  "genesis first placements are not built through `arrivals`" is true of `arrivals`, but `arrival` (singular) shares
+  the driver `resolve::resolve`. Asking `admission` in that driver is still correct and changes nothing at genesis,
+  because the state it would read does not exist yet. No caller lacks an error path, so the C0 stop condition (§6 C0
+  item 6) does not trigger.
+
+  **C0-3 — versions (Q-LTa-4, `ARC-25`, `ARC-370`).** Precedents: `ARC-370` "a persisted version is per System and
+  per component/event type, not per variant"; `ARC-307` added `PlaceShape.furnishings` with
+  `skip_serializing_if` and kept schema 1 (`systems/bodies/src/component.rs` l. 156–158). This PR bumps:
+  `MovementSystem` 3 → 4 and `walk-ended` schema 1 → 2 (a new `outcome` variant, `turned-away`); `BodiesSystem`
+  12 → 13 (admission changes results). `place-shape` (component) and `place-shaped` (event) stay schema 1, by the
+  `ARC-307` precedent: the field is absent unless authored, so every existing encoding is byte-identical, and a
+  save with it can only be written by a build that is already at version 13. `PresenceSystem` stays 1: with no
+  resolver overriding `admits` its results are unchanged, and it gains no vocabulary. **Shared-file conflict:**
+  RP-a (`impl/rp-a-walking-speed`, uncommitted in `/Users/yuema137/mineworld-worktrees/impl-rp-a`) also moves
+  `MovementSystem` 3 → 4; whichever lands second takes 5 (reported to the coordinator).
+
+  **C0-4 — consumers of `walk-ended`'s outcome.** Rust: only `tools/cli/tests/give_way_restart.rs` (asserts
+  `Arrived`), no production consumer outside `systems/movement`. Python: `cognition/lm-controller/src/
+  mineworld_cognition/memory/render/movement.py` `ENDINGS` maps an unknown outcome to "stopped walking" (l. 19–27),
+  so `turned-away` renders as "stopped walking" — accepted unchanged, since cognition prompts are a non-goal (§1.4);
+  a dedicated phrase is a follow-up for the LT-f/LM lane. `clients/agent` reads `walk-ended` only as a wake-up kind
+  (`inbox.py` l. 55, `player.py` l. 534), never the outcome. GDScript: `clients/2d/scripts/walker.gd` ends its pacing
+  when the `walking` record disappears (l. 340) and emits `walk_ended(completed)`; `clients/shared/sitting/
+  sit_chain.gd` and `clients/3d-spike/scripts/slice/player_seat.gd` read only that boolean. **Every consumer already
+  treats an unknown outcome as "the walk ended".** No consumer change is needed in C1.
+
+  **C0-5 — RP-a's one-wake stride batch (§3.1, N2).** On the base there is no batch: each `walk-step` is its own
+  request, so admissions are sequential in request order. On RP-a's branch (read, not written:
+  `impl-rp-a/systems/movement/src/clock.rs`, uncommitted) `walk-step` is removed and replaced by a `stride-clock`
+  Process with **one tick (one wake) per walker per world second**; each wake strides the highest-ranked walker
+  not yet strided at that instant (`next_walker`: `(walking.started, id)`, `ARC-333` R1), and the kernel reduces
+  each wake fully before the next wake at the same instant ("one wake per stride is what lets walker k + 1 see
+  walker k", `clock.rs` header). **So RP-a resolves strides sequentially in rank order, against the world with
+  every earlier stride of the instant already reduced**: §3.1's first case applies and no driver change is needed for
+  N2. **Shared-file conflict:** RP-a deletes `walk-step` and moves the stride into `clock::stride`; this PR's
+  `turned-away` routing (C1) is written as one movement function both `walk-step` (base) and `clock::stride` (RP-a)
+  can call, so the second branch to land re-homes one call (reported to the coordinator). On the base, M-a6 is
+  tested as two strides at one instant in sequence; its rank-order half becomes testable when RP-a lands.
+
+  **C0-6 — clients at a refused doorway crossing (§3.6, N1).** 2D (`clients/2d/scripts/walker.gd` `_walk_keys`
+  l. 368–399): a key-walk that reaches a disclosed doorway (`DOOR_STEP_M`) or steps into another place sends the
+  crossing `move` and `return`s **without moving the body**; the body's `body_plan` changes only on an accepted
+  result (`resolved`, l. 251–260). A refusal sets `_reconcile_next` and the next observation puts the body where the
+  world says (l. 129–142). **The 2D body holds at the door**, as §3.6 requires; while the key stays held it re-asks
+  the crossing once per answered request (doors stay armed after a refusal), which is recorded, not changed.
+  3D (`clients/3d-spike/scripts/slice/slice_link.gd` `_physics_process` l. 596–640, `player.gd` `correct_to`
+  l. 452): the body is simulated locally and **walks through the doorway first**; once it is in the far place's
+  volume the link reports "the body on the far side, now" (`at != here`), and a refused `move` is answered by the
+  correction rule, which glides (≤ 1 m, `GLIDE_UP_TO`) or snaps the body back. **So in 3D the avatar is drawn inside
+  the far place for the frames between the crossing and the correction**, which §3.6 says must not happen. §3.6:
+  "If C0's audit … shows a client moving the body *through* the frame on reconciliation … that is recorded as a
+  deviation and brought back. It is not patched silently in this PR." Recorded as **DEV-a-2** (§11.2) and brought
+  to the coordinator; C4's 3D door-hold S-test is held until it is ruled.
+
+  **C0-7 — the over-occupancy refusal cannot be decided at genesis as written (follows from C0-1).** §3.4 refuses
+  "a place whose non-residents authored into it at genesis exceed `limit`". Whether an authored person is a
+  non-resident is known only after every `housed` is reduced; `place-shaped` is reduced before any of them. Checked
+  at `place-shaped`, every resident authored at home counts as a non-resident, so a household larger than its
+  home's `load` (e.g. four people in a 60 m² flat, load 3) would be refused — exactly what LT-c will generate (people
+  start at home). Re-checked at each `housed` (the mechanism §3.4 gives for `held`), the condition
+  `authored − present residents ≤ load + residents` becomes *easier* as homes are reduced, so an intermediate check
+  refuses what the final state admits (a 5-person household in a load-1 home is refused at its first `housed`).
+  `held`, in contrast, only grows as residents are known, so its re-check at `housed` is sound. No kernel hook
+  marks the end of genesis, and the only later moment, generation 2, exists only for a fact stated in generation 1.
+  The honest options are a new genesis fact (new vocabulary) or a changed §3.4 rule; both are material (working
+  rules §7). Recorded as **DEV-a-1** (§11.2), brought to the coordinator with a recommendation; C3 implements
+  everything else of §3.3–§3.4 and leaves only this refusal pending.
+
+  **C0-8 — the IBC factors (§3.2, "re-read every factor").** The ICC's public-access viewer refuses automated reads
+  (`codes.iccsafe.org/content/IBC2021P1/chapter-10-means-of-egress`, HTTP 403, 2026-12-13). Read instead: Washington
+  State's adoption of the 2021 IBC, WAC 51-54A-1004 (Table 1004.5 reproduced in the adopted text),
+  `https://lawfilesext.leg.wa.gov/Law/WAC/WAC%20%2051%20%20TITLE/WAC%20%2051%20-%2054A%20CHAPTER/WAC%20%2051%20-%2054A-1004.htm`,
+  read 2026-12-13: Residential 200 gross; Business areas 150 gross; Mercantile 60 gross; Assembly without fixed
+  seats, unconcentrated (tables and chairs) 15 net; Airport terminal, waiting areas 15 gross; Library, reading rooms
+  50 net; no Washington amendment mark on these rows. Every factor of §3.2's table matches. The rows are therefore
+  read (none stays `status: verify`), and C2 cites this source in `occupancy.rs`. Bounded deviation **DEV-a-3**.
+
+  **Review of C0 against §3.** C0-1, C0-2, C0-4, C0-5 confirm §3 (C0-2 corrects one premise without a consequence).
+  C0-3 fixes the version list. C0-6 and C0-7 contradict §3.6 and §3.4 respectively and are recorded deviations,
+  escalated; C0-8 is a bounded substitution of source.
+
 ### 11.2 Deviations from the parent
 - D-LT-4 rule 3–4 ("movement asks no new question"): amended by the operator's ruling of Q-LTa-1 (A), 2026-12-13.
 - D-LT-4 rule 1/5 (derived by default; derived ≥ reach in every existing world): measured false; amended by the
   ruling of Q-LTa-2 (A), opt-in per place, 2026-12-13.
 - D-LT-4 rule 1 residential form: settled as `load + residents` by Q-LTa-3 (B), 2026-12-13.
 - The primary records these in pr-large-towns.md §15.3 at merge (post-merge sync owner).
+
+Deviations from this design found in implementation:
+
+- **DEV-a-1 (material, open, raised 2026-12-13): the over-occupancy refusal of §3.4.** Evidence: C0-1, C0-7.
+  Options:
+  **A.** `bodies`, reducing `place-shaped` of a place with `occupancy`, defers that place's occupancy checks (`held`
+  and over-occupancy) to a new genesis-only fact of its own, stated then and reduced in generation 2, when every
+  `housed` is known — the `body-formed` → `object-placed` precedent the design cites. New vocabulary (one event
+  type), present only in worlds that author `occupancy`; no bundled world changes.
+  **B.** No separate refusal: the authored population is folded into the count,
+  `held = min(reach, max(limit, authored) + residents)`, re-checked at each `housed` (monotone, so sound). E3 is
+  still safe (I-a-4), no new vocabulary, but `bodies-over-occupancy` disappears and a place may start above its
+  limit (it then admits no non-resident until it drains below it).
+  **C.** Check at `place-shaped` with nobody known as a resident: refuses Larkfield homes whose household exceeds
+  the home's load. Not viable.
+  Recommendation: **A** (keeps §3.4's refusal as frozen; one check at one moment, where its inputs exist).
+  Implementation of the refusal is held until ruled; the rest of C3 proceeds.
+- **DEV-a-2 (material per §3.6, open, raised 2026-12-13): the 3D client crosses a doorway locally before the
+  server answers.** Evidence: C0-6. §3.6 forbids patching it in this PR. Options: **A.** a 3D client PR (outside
+  LT-a) that holds the body on the near side of a doorway until a crossing `move` is accepted, as 2D does; LT-a's
+  C4 tests the 2D door hold and records the 3D gap. **B.** widen LT-a to change the 3D slice link. Recommendation:
+  **A**. C4's 3D door-hold S-test is not written until ruled.
+- **DEV-a-3 (bounded): the IBC factors are read from Washington's adopted text of the 2021 IBC (WAC 51-54A-1004),
+  because the ICC viewer refuses automated reads.** Evidence: C0-8. Every factor matches §3.2; no row stays
+  unverified, so the `bodies-occupancy-unverified` refusal has no row to apply to and is not implemented.
 
 ### 11.3 Review
 - 2026-12-13: red-team review `_reviews/835-20261213.md`, PASS-WITH-NITS on r1 (`248ea985b`); N1, N2, the M-a7
